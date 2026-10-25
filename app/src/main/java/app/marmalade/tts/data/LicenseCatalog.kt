@@ -430,7 +430,8 @@ object LicenseCatalog {
         ),
         Component(
             key = "pocket-weights",
-            name = "Pocket TTS (Kyutai) — model weights", role = "Neural voice model (English)",
+            name = "Pocket TTS (Kyutai) — model weights",
+            role = "Neural voice models (English, German, French, Spanish, Portuguese, Italian, Dutch)",
             shipsIn = "Engine bundle",
             licenseId = "CC-BY-4.0",
             copyright = listOf(

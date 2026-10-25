@@ -93,8 +93,9 @@ Full detail, including the MIT notice for the weights:
   ALBERT, on public-domain books (PG-19) and CC0 sentences (Common Voice
   sentence collector).
 - **Pocket TTS** — Kyutai. Model weights CC-BY-4.0
-  (https://huggingface.co/kyutai/pocket-tts; converted to ONNX, main
-  transformer quantized to 8-bit); model/inference code MIT
+  (https://huggingface.co/kyutai/pocket-tts; English and Kyutai's German,
+  French, Spanish, Portuguese, Italian and Dutch models, converted to
+  ONNX, main transformer quantized to 8-bit); model/inference code MIT
   (https://github.com/kyutai-labs/pocket-tts); voices per-license
   (above).
 - **rhasspy/piper-voices** — the VITS checkpoints the VITS Marmalade
