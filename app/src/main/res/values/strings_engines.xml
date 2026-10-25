@@ -58,6 +58,7 @@
     <string name="language_sv">Swedish</string>
     <string name="language_kk">Kazakh</string>
     <string name="language_nb">Norwegian (Bokmål)</string>
+    <string name="language_nl">Dutch</string>
 
     <!-- Audio-quality grades (QualityGrade) for voice packs and engines. Linear
          scale, shown wherever a pack or one of its voices is offered; the

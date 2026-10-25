@@ -178,6 +178,7 @@
     <string name="language_sv">Suédois</string>
     <string name="language_kk">Kazakh</string>
     <string name="language_nb">Norvégien (bokmål)</string>
+    <string name="language_nl">Néerlandais</string>
 
     <!-- Qualité audio des packs de voix (QualityGrade) -->
     <string name="pack_quality_excellent">Excellente</string>

@@ -174,6 +174,7 @@
     <string name="language_sv">スウェーデン語</string>
     <string name="language_kk">カザフ語</string>
     <string name="language_nb">ノルウェー語（ブークモール）</string>
+    <string name="language_nl">オランダ語</string>
 
     <!-- 音声パックの音質 (QualityGrade) -->
     <string name="pack_quality_excellent">非常に良い</string>

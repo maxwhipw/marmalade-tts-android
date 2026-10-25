@@ -176,6 +176,7 @@
     <string name="language_sv">स्वीडिश</string>
     <string name="language_kk">कज़ाख़</string>
     <string name="language_nb">नॉर्वेजियन (बोकमाल)</string>
+    <string name="language_nl">डच</string>
 
     <!-- आवाज़ पैक की ऑडियो गुणवत्ता (QualityGrade) -->
     <string name="pack_quality_excellent">उत्कृष्ट</string>

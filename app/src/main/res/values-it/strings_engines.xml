@@ -178,6 +178,7 @@
     <string name="language_sv">Svedese</string>
     <string name="language_kk">Kazako</string>
     <string name="language_nb">Norvegese (bokmål)</string>
+    <string name="language_nl">Olandese</string>
 
     <!-- Qualità audio dei pacchetti di voci (QualityGrade) -->
     <string name="pack_quality_excellent">Eccellente</string>
