@@ -4,6 +4,16 @@
     <string name="engines_title">引擎</string>
     <string name="engines_back">返回</string>
     <string name="engines_show_more">展开</string>
+    <!-- #99: the recommended engines for the user's languages first, the rest behind this. -->
+    <plurals name="engines_show_more_count">
+        <item quantity="one">再显示 %1$d 个引擎</item>
+        <item quantity="other">再显示 %1$d 个引擎</item>
+    </plurals>
+    <string name="engines_show_fewer">收起引擎</string>
+    <!-- The Recommended pill when the recommendations serve several languages; %1$s: language names. -->
+    <string name="engines_recommended_for">推荐用于%1$s</string>
+    <!-- %1$s: the user's languages no engine speaks, e.g. "Bulgarian". -->
+    <string name="engines_unspoken_languages">目前还没有引擎能说%1$s，因此推荐的是英语引擎。</string>
     <string name="engines_developer_badge">开发者</string>
     <string name="engines_size_summary">下载 %1$s · 安装后占用 %2$s</string>
     <string name="engines_downloading_progress">正在下载 · %1$s / %2$s</string>

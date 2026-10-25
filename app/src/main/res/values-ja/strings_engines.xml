@@ -4,6 +4,16 @@
     <string name="engines_title">エンジン</string>
     <string name="engines_back">戻る</string>
     <string name="engines_show_more">もっと見る</string>
+    <!-- #99: the recommended engines for the user's languages first, the rest behind this. -->
+    <plurals name="engines_show_more_count">
+        <item quantity="one">ほかのエンジンを%1$d件表示</item>
+        <item quantity="other">ほかのエンジンを%1$d件表示</item>
+    </plurals>
+    <string name="engines_show_fewer">表示するエンジンを減らす</string>
+    <!-- The Recommended pill when the recommendations serve several languages; %1$s: language names. -->
+    <string name="engines_recommended_for">%1$sにおすすめ</string>
+    <!-- %1$s: the user's languages no engine speaks, e.g. "Bulgarian". -->
+    <string name="engines_unspoken_languages">%1$sを話せるエンジンはまだないため、英語向けのおすすめを表示しています。</string>
     <string name="engines_developer_badge">開発者向け</string>
     <string name="engines_size_summary">ダウンロード %1$s · インストール後 %2$s</string>
     <string name="engines_downloading_progress">ダウンロード中 · %1$s / %2$s</string>

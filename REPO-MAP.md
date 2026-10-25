@@ -1094,6 +1094,24 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   Pocket's cost (2.39) is the v27 bundle's render, from #38's ABBA against
   v21 scaled by that session's v21 re-measure (see the KDoc).
   `predictedRtf` feeds the speed-up warning before measured RTFs accrue.
+- `perf/LanguageRecommender.kt` (#99, Max on GitHub #30) — language first,
+  then speed: one `LanguagePick` per distinct language in the user's system
+  list (`lang/UserLanguages.kt`: `Resources.getSystem()`'s LocaleList, not
+  the per-app language). English keeps `EngineRecommender`'s pick. Any
+  other language takes only engines that speak it natively (never the
+  accented `partialLanguageCodes` tier, Max 2026-09-20), best first: its
+  own Pocket, a one-language Kokoro (Kokoro German), the multilingual
+  Kokoro, the rest; the first predicted ≤ 0.6, else the fastest (then it
+  also wears "May be slow"); with no probe signal, the best. A language
+  nothing speaks gets the English pick, flagged (`native = false`), and
+  the UI says so (`UnspokenLanguagesNote`). `LocaleRecommendation.split`
+  is Max's #30 layout, used by setup and the Engines screen alike: the
+  picks, then the user's own engines (installed or mid-install; setup:
+  the built-in Kitten), then the rest behind "Show N more engines"
+  (`ui/components/EnginePills.kt`). The pill names the languages only when
+  the picks serve more than one ("RECOMMENDED FOR GERMAN"). Setup ticks
+  every pick; the voice step (`firstVoiceGroups`) orders voices by the
+  language list and leads with the first language's engine.
 - `perf/SpeedPerfWarning.kt` — the speed-up warning, and chunk mode's
   decision (#54, `behind`): measured RTF × effective speed > 0.6, else the
   probe prediction, else the static 1.35 (0.8 before #54, where streaming

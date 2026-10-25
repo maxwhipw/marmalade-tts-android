@@ -4,6 +4,16 @@
     <string name="engines_title">इंजन</string>
     <string name="engines_back">वापस</string>
     <string name="engines_show_more">और दिखाएँ</string>
+    <!-- #99: the recommended engines for the user's languages first, the rest behind this. -->
+    <plurals name="engines_show_more_count">
+        <item quantity="one">%1$d और इंजन दिखाएँ</item>
+        <item quantity="other">%1$d और इंजन दिखाएँ</item>
+    </plurals>
+    <string name="engines_show_fewer">कम इंजन दिखाएँ</string>
+    <!-- The Recommended pill when the recommendations serve several languages; %1$s: language names. -->
+    <string name="engines_recommended_for">%1$s के लिए सुझाया गया</string>
+    <!-- %1$s: the user's languages no engine speaks, e.g. "Bulgarian". -->
+    <string name="engines_unspoken_languages">अभी कोई इंजन %1$s नहीं बोलता, इसलिए सुझाव अंग्रेज़ी के लिए है।</string>
     <string name="engines_developer_badge">डेवलपर</string>
     <string name="engines_size_summary">%1$s डाउनलोड · इंस्टॉल होने पर %2$s</string>
     <string name="engines_downloading_progress">डाउनलोड हो रहा है · %1$s / %2$s</string>

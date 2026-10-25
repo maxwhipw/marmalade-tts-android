@@ -59,6 +59,12 @@ its entry here in the same change.
   e.g. the English "Jenny (Dioco)" pack. Code: `VoicePack` in
   `install/VoicePackCatalog.kt`. Unreleased packs (`released = false`) appear
   only in developer mode, and never in the Play build.
+- **Recommended engine.** The engine setup and the Engines screen put first
+  for one of the user's languages (their system language list, in order):
+  one that speaks it natively, then the fastest that keeps up on this phone
+  (#99). A language no engine speaks gets the English recommendation, and
+  the screen says so. The other engines wait behind "Show more". Code:
+  `LanguageRecommender` in `perf/`.
 - **Quality grade.** How good an engine or a voice pack sounds, on one ranked
   scale: Excellent, Good, Basic, Rough. Shown as a four-segment meter like
   speed; TalkBack reads the word. Grades are Max's listening judgement and

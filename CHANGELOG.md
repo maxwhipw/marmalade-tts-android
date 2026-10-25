@@ -14,6 +14,15 @@ This project follows [Semantic Versioning](https://semver.org/).
   languages get its Pocket voice once it is installed, and someone who reads
   with a Pocket voice keeps that voice: Jenny reads German as Jenny.
 
+### Changed
+- **Engines are recommended by your languages** (GitHub #30): setup and the
+  Engines screen now recommend an engine for each language in your phone's
+  language list, one that speaks it natively and keeps up on your phone, so a
+  German speaker is offered Pocket TTS German rather than English Pocket.
+  Recommended engines and the ones you have come first; the rest sit behind
+  "Show more engines". If no engine speaks one of your languages yet, the
+  screen says so and recommends for English.
+
 ### Fixed
 - **Stopping a cloud voice is instant**: with a cloud voice speaking for
   other apps, a stop (TalkBack sends one on almost every gesture) left the

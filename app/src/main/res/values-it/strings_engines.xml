@@ -4,6 +4,16 @@
     <string name="engines_title">Motori</string>
     <string name="engines_back">Indietro</string>
     <string name="engines_show_more">Mostra altro</string>
+    <!-- #99: the recommended engines for the user's languages first, the rest behind this. -->
+    <plurals name="engines_show_more_count">
+        <item quantity="one">Mostra %1$d altro motore</item>
+        <item quantity="other">Mostra altri %1$d motori</item>
+    </plurals>
+    <string name="engines_show_fewer">Mostra meno motori</string>
+    <!-- The Recommended pill when the recommendations serve several languages; %1$s: language names. -->
+    <string name="engines_recommended_for">CONSIGLIATO IN %1$s</string>
+    <!-- %1$s: the user's languages no engine speaks, e.g. "Bulgarian". -->
+    <string name="engines_unspoken_languages">Nessun motore parla ancora %1$s, quindi il consiglio è per l\'inglese.</string>
     <string name="engines_developer_badge">Sviluppatore</string>
     <string name="engines_size_summary">%1$s da scaricare · %2$s installati</string>
     <string name="engines_downloading_progress">Download · %1$s / %2$s</string>

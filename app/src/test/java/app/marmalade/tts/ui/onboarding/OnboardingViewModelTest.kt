@@ -383,7 +383,8 @@ class OnboardingViewModelTest {
             .filter { it.languageCode.startsWith("es") }
             .minBy { it.sortOrder }
         assertEquals(firstSpanish.id, vm.selectedVoice.value?.id)
-        assertTrue("Pocket still carries the Recommended label", groups.first { it.engine.name == POCKET }.isRecommended)
+        // Pocket Spanish is the recommendation (#99), and it isn't installed.
+        assertTrue("English Pocket isn't recommended for Spanish", groups.none { it.isRecommended })
     }
 
     @Test
@@ -439,7 +440,7 @@ class OnboardingViewModelTest {
         // Catalog order (Kitten, Kokoro, Pocket) with the static
         // isRecommended flag is what the step shows before the probe lands:
         // the flagged card is Kitten, already first.
-        val vm = newViewModel()
+        val vm = newViewModel(deviceProbe = NeverAnswers())
 
         assertEquals(
             CATALOG_CARDS,
@@ -545,7 +546,7 @@ class OnboardingViewModelTest {
 
         vm.probeDone.first { it }
 
-        assertEquals(POCKET, vm.recommendation.value?.recommended)
+        assertEquals(listOf(POCKET), vm.recommendation.value?.engines)
         assertEquals(POCKET, vm.engines.value.first().descriptor.name)
         assertEquals(setOf(KITTEN, POCKET), vm.selectedEngineIds.value)
     }
@@ -557,7 +558,7 @@ class OnboardingViewModelTest {
 
         vm.probeDone.first { it }
 
-        assertNull(vm.recommendation.value)
+        assertNull(vm.recommendation.value?.speed)
         assertStaticList(vm)
     }
 
@@ -571,7 +572,7 @@ class OnboardingViewModelTest {
 
         vm.probeDone.first { it }
 
-        assertNull(vm.recommendation.value)
+        assertNull(vm.recommendation.value?.speed)
         assertStaticList(vm)
     }
 
@@ -588,15 +589,53 @@ class OnboardingViewModelTest {
         assertFalse("still inside the cap", vm.probeDone.value)
         advanceTimeBy(2)
         assertTrue("the cap ends the wait", vm.probeDone.value)
-        assertNull(vm.recommendation.value)
+        assertNull(vm.recommendation.value?.speed)
         assertStaticList(vm)
 
         // The verdict lands while the list is visible: it re-sorts and
         // relabels (the screen scrolls to the top) but ticks nothing.
         probe.complete(FAST_PHONE)
-        vm.recommendation.first { it != null }
+        vm.recommendation.first { it?.speed != null }
         assertEquals(POCKET, vm.engines.value.first().descriptor.name)
         assertEquals(setOf(KITTEN), vm.selectedEngineIds.value)
+    }
+
+    // -- the user's languages first (#99) -----------------------------------
+
+    @Test
+    fun aGermanAndEnglishPhoneIsOfferedEachLanguagesPocketTicked() = runTest {
+        val vm = newViewModel(deviceProbe = FakeDeviceProbe(FAST_PHONE), languages = listOf(Locale.GERMANY, Locale.US))
+        vm.probeDone.first { it }
+
+        val cards = vm.engines.value
+        assertEquals(listOf(POCKET_DE, POCKET, KITTEN), cards.filter { !it.isMore }.map { it.descriptor.name })
+        assertEquals(CATALOG_CARDS - setOf(POCKET_DE, POCKET, KITTEN), cards.filter { it.isMore }.map { it.descriptor.name })
+        assertEquals(listOf(POCKET_DE, POCKET), cards.filter { it.showsRecommended }.map { it.descriptor.name })
+        assertEquals(setOf(KITTEN, POCKET_DE, POCKET), vm.selectedEngineIds.value)
+    }
+
+    @Test
+    fun aSlowJapanesePhoneIsOfferedKokoroWithTheSlowWarning() = runTest {
+        val vm = newViewModel(
+            deviceProbe = FakeDeviceProbe(DeviceProbe(measuredKittenRtf = 0.9, computeScore = 4.0)),
+            languages = listOf(Locale.JAPAN),
+        )
+        vm.probeDone.first { it }
+
+        val kokoro = vm.engines.value.first()
+        assertEquals(KOKORO, kokoro.descriptor.name)
+        assertTrue(kokoro.showsRecommended)
+        assertTrue("its only native engine, slow here", kokoro.mayBeSlow)
+        assertEquals(setOf(KITTEN, KOKORO), vm.selectedEngineIds.value)
+    }
+
+    @Test
+    fun withoutASpeedVerdictAGermanPhoneIsStillOfferedPocketGerman() = runTest {
+        val vm = newViewModel(languages = listOf(Locale.GERMANY))
+        vm.probeDone.first { it }
+
+        assertEquals(POCKET_DE, vm.engines.value.first().descriptor.name)
+        assertEquals(setOf(KITTEN, POCKET_DE), vm.selectedEngineIds.value)
     }
 
     private fun assertStaticList(vm: OnboardingViewModel) {
@@ -664,10 +703,10 @@ class OnboardingViewModelTest {
         voices: List<VoiceMeta> = KittenDirectVoiceCatalog.voices,
         player: RecordingPlayer = RecordingPlayer(),
         phone: Locale = Locale.US,
+        languages: List<Locale> = listOf(phone),
     ): OnboardingViewModel {
         val voiceDao = FakeDao(voices = voices)
-        return OnboardingViewModel(installer, settings, aliasDao, voiceDao, deviceProbe, player)
-            .apply { phoneLocale = { phone } }
+        return OnboardingViewModel(installer, settings, aliasDao, voiceDao, deviceProbe, player) { languages }
     }
 
     private fun alias(name: String) = VoiceAlias(
@@ -688,6 +727,7 @@ class OnboardingViewModelTest {
         const val KOKORO = KokoroDirectVoiceCatalog.ENGINE
         const val KOKORO_DE = KokoroGermanVoiceCatalog.ENGINE
         const val POCKET = PocketVoiceCatalog.ENGINE
+        val POCKET_DE = PocketLanguages.GERMAN.engine
         const val VITS = VoicePackCatalog.VITS_MARMALADE_ENGINE
 
         /** The engine's default pack — released for v1.1. */

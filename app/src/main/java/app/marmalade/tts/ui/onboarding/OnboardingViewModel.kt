@@ -19,10 +19,12 @@ import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.EngineDescriptor
 import app.marmalade.tts.install.EngineInstaller
 import app.marmalade.tts.install.InstallState
+import app.marmalade.tts.lang.UserLanguages
+import app.marmalade.tts.perf.DeviceProbe
 import app.marmalade.tts.perf.DeviceProbeSource
 import app.marmalade.tts.perf.EngineFit
-import app.marmalade.tts.perf.EngineRecommendation
-import app.marmalade.tts.perf.EngineRecommender
+import app.marmalade.tts.perf.LanguageRecommender
+import app.marmalade.tts.perf.LocaleRecommendation
 import app.marmalade.tts.ui.screen.PreviewState
 import app.marmalade.tts.ui.screen.VoicePreviewer
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -53,8 +55,10 @@ import kotlinx.coroutines.launch
 //     ├── engines        ◄────── OnboardingViewModel.engines
 //     │                              ▲
 //     │                              │ EngineCatalog.visibleTo(false),
-//     │                              │ Recommended first, labelled by
-//     │                              │ EngineRecommender.recommend(
+//     │                              │ Recommended first, the rest behind
+//     │                              │ Show more, by
+//     │                              │ LanguageRecommender.recommend(the
+//     │                              │     user's languages,
 //     │                              │     DeviceProbeSource.probe())
 //     ├── selectedIds    ◄────── OnboardingViewModel.selectedEngineIds
 //     ├── installStates  ◄────── OnboardingViewModel.installStates (per engine)
@@ -186,12 +190,19 @@ enum class OnboardingStep {
  *   [EngineDescriptor.isRecommended] flag.
  * @property isBuiltIn The engine ships inside the APK, so there is nothing
  *   to download and nothing to opt out of.
+ * @property mayBeSlow Predicted to stutter here. Usually [fit] says so; a
+ *   recommended engine can be slow too, when it is the only one that speaks
+ *   one of the user's languages (#99).
+ * @property isMore Listed behind "Show more": not recommended, not built in
+ *   (#99, Max's #30 design).
  */
 data class EngineCardState(
     val descriptor: EngineDescriptor,
     val isSelected: Boolean,
     val fit: EngineFit? = null,
     val isBuiltIn: Boolean = false,
+    val mayBeSlow: Boolean = fit == EngineFit.MAY_BE_SLOW,
+    val isMore: Boolean = false,
 ) {
     /** The card wears the Recommended pill: this device's verdict, else the catalog's flag. */
     val showsRecommended: Boolean
@@ -213,14 +224,25 @@ data class EngineCardState(
  * progress step.
  */
 @HiltViewModel
-class OnboardingViewModel @Inject constructor(
+class OnboardingViewModel internal constructor(
     private val installer: EngineInstaller,
     private val settings: SettingsRepository,
     private val aliasDao: VoiceAliasDao,
     private val voiceDao: VoiceMetaDao,
     private val deviceProbe: DeviceProbeSource,
     private val player: SpeechPlayer,
+    /** The user's languages, first first ([UserLanguages]); tests hand in their own. */
+    private val userLanguages: () -> List<Locale>,
 ) : ViewModel() {
+
+    @Inject constructor(
+        installer: EngineInstaller,
+        settings: SettingsRepository,
+        aliasDao: VoiceAliasDao,
+        voiceDao: VoiceMetaDao,
+        deviceProbe: DeviceProbeSource,
+        player: SpeechPlayer,
+    ) : this(installer, settings, aliasDao, voiceDao, deviceProbe, player, UserLanguages::current)
 
     /**
      * Clock indirection for tests, mirroring [AliasViewModel.now]. Hilt's
@@ -258,12 +280,13 @@ class OnboardingViewModel @Inject constructor(
     val installStates: StateFlow<Map<String, InstallState>> = _installStates.asStateFlow()
 
     /**
-     * This device's engine fit + ordering, or null: still checking, or the
-     * check gave no verdict ([EngineRecommender.recommend] returned null, or
-     * the probe threw). [probeDone] tells the two apart.
+     * What to recommend for the user's languages on this phone (#99), or
+     * null while the phone check runs. A check with no speed verdict (no
+     * signal, a failed probe, or [PROBE_WAIT_MS] passing first) still
+     * recommends by language ([LocaleRecommendation.speed] is then null).
      */
-    private val _recommendation = MutableStateFlow<EngineRecommendation?>(null)
-    val recommendation: StateFlow<EngineRecommendation?> = _recommendation.asStateFlow()
+    private val _recommendation = MutableStateFlow<LocaleRecommendation?>(null)
+    val recommendation: StateFlow<LocaleRecommendation?> = _recommendation.asStateFlow()
 
     /**
      * The phone check has finished: a verdict, no verdict, a failure, or
@@ -280,15 +303,13 @@ class OnboardingViewModel @Inject constructor(
      * never offered to new users in onboarding; they're an opt-in via
      * Settings afterward.
      *
-     * Labels come from [_recommendation]; with no verdict (none, a failed
-     * probe, or [PROBE_WAIT_MS] passing first) the catalog's static
-     * `isRecommended` flag stands in. The screen shows these only once
-     * [probeDone] (issue #76, Max 2026-10-13: no cards until the check
-     * finishes). The card wearing the Recommended pill comes first, the
-     * rest keep the catalog's order (issue #63, Max 2026-10-12:
-     * "Recommended engine should be boosted to the top"). With the static
-     * flag that is the built-in Kitten, already first, so a card only moves
-     * when a verdict lands on another engine.
+     * Labels come from [_recommendation]; while it is null the catalog's
+     * static `isRecommended` flag stands in. The screen shows these only
+     * once [probeDone] (issue #76, Max 2026-10-13: no cards until the check
+     * finishes). The recommended cards come first (issue #63, Max
+     * 2026-10-12: "Recommended engine should be boosted to the top"), one
+     * per user language (#99), then the built-in Kitten; the rest keep the
+     * catalog's order behind "Show more" ([EngineCardState.isMore]).
      */
     val engines: StateFlow<List<EngineCardState>> =
         combine(_recommendation, _selectedEngineIds, ::cardsFor)
@@ -299,17 +320,26 @@ class OnboardingViewModel @Inject constructor(
             )
 
     private fun cardsFor(
-        recommendation: EngineRecommendation?,
+        recommendation: LocaleRecommendation?,
         selected: Set<String>,
     ): List<EngineCardState> {
-        return EngineCatalog.visibleTo(showDeveloper = false).map { d ->
+        val catalog = EngineCatalog.visibleTo(showDeveloper = false)
+        val isBuiltIn = { d: EngineDescriptor -> d.name == KittenDirectVoiceCatalog.ENGINE }
+        if (recommendation == null) {
+            return catalog.map { d -> EngineCardState(d, selected.contains(d.name), isBuiltIn = isBuiltIn(d)) }
+                .sortedByDescending { it.showsRecommended } // stable: the rest keep catalog order
+        }
+        val (first, more) = recommendation.split(catalog, { it.name }, kept = isBuiltIn)
+        return (first + more).map { d ->
             EngineCardState(
                 descriptor = d,
                 isSelected = selected.contains(d.name),
-                fit = recommendation?.fits?.get(d.name),
-                isBuiltIn = d.name == KittenDirectVoiceCatalog.ENGINE,
+                fit = recommendation.fitOf(d.name),
+                isBuiltIn = isBuiltIn(d),
+                mayBeSlow = recommendation.mayBeSlow(d.name),
+                isMore = d in more,
             )
-        }.sortedByDescending { it.showsRecommended } // stable: the rest keep catalog order
+        }
     }
 
     // Kick the capability probe off as soon as onboarding starts, so the
@@ -324,31 +354,37 @@ class OnboardingViewModel @Inject constructor(
             val check = async { checkPhone() }
             val inTime = withTimeoutOrNull(PROBE_WAIT_MS) { check.join() } != null
             if (inTime) {
-                val recommendation = check.await()
+                val recommendation = recommendFor(check.await())
                 // Tick before publishing the verdict, and publish it before
                 // [probeDone], so the cards appear sorted, labelled and
-                // ticked in one frame.
-                if (recommendation != null && !selectionTouched) {
-                    _selectedEngineIds.update { it + recommendation.recommended }
+                // ticked in one frame. Every recommended engine is ticked:
+                // one per user language (#99).
+                if (!selectionTouched) {
+                    _selectedEngineIds.update { it + recommendation.engines }
                 }
                 _recommendation.value = recommendation
                 _probeDone.value = true
                 Log.i(TAG, "Phone check done in ${SystemClock.elapsedRealtime() - started} ms: " +
-                    (recommendation?.recommended ?: "no verdict"))
+                    recommendation.picks.joinToString { "${it.language.toLanguageTag()}=${it.engine}" + if (it.native) "" else " (fallback)" } +
+                    if (recommendation.speed == null) ", no speed verdict" else "")
             } else {
-                // Too slow: show the static list now. A late verdict still
-                // relabels and re-sorts it (the screen scrolls back to the
-                // top), but no longer ticks anything: the user may be about
-                // to tap Install.
+                // Too slow: show the list by language alone now. A late
+                // verdict still relabels and re-sorts it (the screen scrolls
+                // back to the top), but no longer ticks anything: the user
+                // may be about to tap Install.
+                _recommendation.value = recommendFor(null)
                 _probeDone.value = true
-                Log.i(TAG, "Phone check passed ${PROBE_WAIT_MS} ms; showing the static list")
-                _recommendation.value = check.await()
+                Log.i(TAG, "Phone check passed ${PROBE_WAIT_MS} ms; recommending by language alone")
+                _recommendation.value = recommendFor(check.await())
             }
         }
     }
 
-    /** The probe's verdict, or null when it has none or fails. */
-    private suspend fun checkPhone(): EngineRecommendation? = try {
+    private fun recommendFor(probe: DeviceProbe?): LocaleRecommendation =
+        LanguageRecommender.recommend(userLanguages(), probe, EngineCatalog.visibleTo(showDeveloper = false))
+
+    /** The probe's answer, or null when it fails. */
+    private suspend fun checkPhone(): DeviceProbe? = try {
         // The Tier 2 benchmark synthesizes on the baked Kitten engine, so
         // it waits on the same first-run asset seed runInstall waits for.
         // If the seed never lands the probe still answers, from CPU
@@ -356,10 +392,7 @@ class OnboardingViewModel @Inject constructor(
         withTimeoutOrNull(SEED_WAIT_TIMEOUT_MS) {
             settings.bakedDefaultSeeded.firstOrNull { it }
         }
-        EngineRecommender.recommend(
-            deviceProbe.probe(),
-            offered = EngineCatalog.visibleTo(showDeveloper = false).map { it.name },
-        )
+        deviceProbe.probe()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -531,12 +564,6 @@ class OnboardingViewModel @Inject constructor(
         )
 
     /**
-     * The phone's language, which the voice step lists first. Indirection
-     * for tests, like [now].
-     */
-    internal var phoneLocale: () -> Locale = { Locale.getDefault() }
-
-    /**
      * What is on disk, probed by [prepareVoiceStep] when the voice step opens
      * (every install has settled by then); null until that first probe, so
      * the step doesn't flash its empty state. Room is seeded with every
@@ -555,13 +582,15 @@ class OnboardingViewModel @Inject constructor(
     val voiceGroups: StateFlow<List<VoiceGroup>?> =
         combine(voiceDao.getAll(), _installedAssets, _recommendation) { all, assets, recommendation ->
             assets ?: return@combine null
+            val downloaded = recommendation?.engines.orEmpty()
+                .filter { it in assets.engines && it != KittenDirectVoiceCatalog.ENGINE }
             firstVoiceGroups(
                 voices = all.pickableVoices(assets, showDeveloper = false),
-                engineOrder = listOf(preferredEngine(assets, recommendation)) +
+                engineOrder = downloaded + preferredEngine(assets, recommendation) +
                     EngineCatalog.visibleTo(showDeveloper = false).map { it.name },
-                phone = phoneLocale(),
-                recommendedEngine = recommendation?.recommended
-                    ?: EngineCatalog.all.firstOrNull { it.isRecommended }?.name,
+                languages = userLanguages(),
+                recommendedEngines = recommendation?.engines?.toSet()
+                    ?: EngineCatalog.all.filter { it.isRecommended }.map { it.name }.toSet(),
             )
         }.stateIn(
             scope = viewModelScope,
@@ -749,23 +778,24 @@ class OnboardingViewModel @Inject constructor(
     }
 
     /**
-     * The engine the voice step leads with, unless another installed engine
-     * speaks the phone's language and this one doesn't ([firstVoiceGroups]):
-     * the downloadable engine this device was recommended (issue #19: Pocket
-     * on most phones), then Kokoro over Kitten. "Installed" is what
+     * The engine the voice step leads with after the installed recommended
+     * downloads, unless another installed engine speaks the user's language
+     * and this one doesn't ([firstVoiceGroups]): the downloadable engine
+     * this device's speed check picked for English (issue #19: Pocket on
+     * most phones), then Kokoro over Kitten. "Installed" is what
      * [prepareVoiceStep] found on disk (the baked Kitten after a skipped
      * engine step).
      */
     private fun preferredEngine(
         assets: InstalledVoiceAssets,
-        recommendation: EngineRecommendation?,
+        recommendation: LocaleRecommendation?,
     ): String {
         val installedEngines = EngineCatalog.visibleTo(showDeveloper = false)
             .map { it.name }
             .filter { it in assets.engines }
         // The baked Kitten is "recommended" on slow phones only as the floor;
         // a download the user chose there still wins.
-        val recommended = recommendation?.recommended
+        val recommended = recommendation?.speed?.recommended
             ?.takeIf { it != KittenDirectVoiceCatalog.ENGINE }
         return installedEngines.firstOrNull { it == recommended }
             ?: installedEngines.firstOrNull { it.startsWith("kokoro") }
