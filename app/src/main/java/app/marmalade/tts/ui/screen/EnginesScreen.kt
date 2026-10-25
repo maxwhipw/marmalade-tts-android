@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
@@ -180,7 +181,20 @@ fun EnginesScreen(
                 )
             } else {
                 val (first, more) = recommendation.split(engines, { it.name }) { it.name in ownEngines }
+                // The phone check answers after the first frame and can move a
+                // new engine above the first card; a lazy list keeps the old
+                // first card in view, which hid the recommended one. Follow a
+                // changed recommendation back to the top, but not on a return
+                // from an engine's details, which keeps the reader's place.
+                val listState = rememberLazyListState()
+                val recommended = recommendation.engines.joinToString(",")
+                var shownFor by rememberSaveable { mutableStateOf<String?>(null) }
+                LaunchedEffect(recommended) {
+                    if (shownFor != null && shownFor != recommended) listState.scrollToItem(0)
+                    shownFor = recommended
+                }
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
