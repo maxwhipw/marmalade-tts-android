@@ -24,7 +24,8 @@ import app.marmalade.tts.service.TtsLocales
 //       │ speaks it?                          the alias list's own order)
 //       ▼ none
 //     an installed, released, on-device     → that voice, dry, at 1.0x
-//       │ voice of that language?             (Kokoro first, catalog order —
+//       │ voice of that language?             (the language's Pocket first,
+//       │                                    then Kokoro, catalog order —
 //       │                                    TtsLocales.defaultVoiceFor)
 //       ▼ none
 //     primary alias (the old behaviour)
@@ -168,7 +169,7 @@ object VoiceForLanguage {
             )
         }
 
-        installedVoiceFor(language, onDevice)?.let { voice ->
+        installedVoiceFor(language, onDevice, TtsLocales.pocketVoiceKeyOf(primaryVoice.id))?.let { voice ->
             return VoiceDecision(
                 voice = VoiceChoice.Installed(voiceId = voice.id, engine = voice.engine),
                 language = language,
@@ -180,12 +181,14 @@ object VoiceForLanguage {
 
     /**
      * The on-device voice among [voices] that speaks [language], or null:
-     * Kokoro first, then catalog order ([TtsLocales.defaultVoiceFor]). Region
-     * is deliberately not asked for: detection knows the language, not the
-     * country. Never a cloud voice (the privacy rule above).
+     * the language's Pocket engine first (in [preferVoiceKey], the voice the
+     * user is on, when they are on a Pocket voice), then Kokoro, then catalog
+     * order ([TtsLocales.defaultVoiceFor]). Region is deliberately not asked
+     * for: detection knows the language, not the country. Never a cloud voice
+     * (the privacy rule above).
      */
-    fun installedVoiceFor(language: String, voices: List<VoiceMeta>): VoiceMeta? =
-        TtsLocales.defaultVoiceFor(language, null, voices.filter { it.engine != CloudApiVoiceCatalog.ENGINE })
+    fun installedVoiceFor(language: String, voices: List<VoiceMeta>, preferVoiceKey: String? = null): VoiceMeta? =
+        TtsLocales.defaultVoiceFor(language, null, voices.filter { it.engine != CloudApiVoiceCatalog.ENGINE }, preferVoiceKey)
 
     /**
      * The one log line for [decision] about a [subject] (`article`, `share`),

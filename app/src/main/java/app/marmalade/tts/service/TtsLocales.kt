@@ -2,6 +2,7 @@ package app.marmalade.tts.service
 
 import android.speech.tts.TextToSpeech
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
+import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.db.VoiceMeta
 import java.util.Locale
 
@@ -73,30 +74,49 @@ internal object TtsLocales {
      * Pick the voice to speak a [lang]/[country] request with, out of
      * [voices] (already filtered to what's installed).
      *
-     * Kokoro wins ties: it is the only multilingual on-device engine, so
-     * for anything but English it is usually the only real answer, and
-     * for English it is the catalog's own default engine. Within an
-     * engine the first catalog row for the language wins, which keeps
-     * the choice stable across calls.
+     * Engine order: the language's own Pocket engine first (#68: trained on
+     * that one language, the engine setup recommends for it, as Pocket is
+     * for English), then Kokoro, the multilingual engine and for most
+     * languages the only other answer, then the rest. Within an engine the
+     * first catalog row for the language wins, which keeps the choice stable
+     * across calls, except that a Pocket language engine speaks with
+     * [preferVoiceKey] when it has that voice: every Pocket language has
+     * English Pocket's voices, so a user who reads in Pocket's Jenny hears
+     * Jenny in German too.
      */
     fun defaultVoiceFor(
         lang: String?,
         country: String?,
         voices: List<VoiceMeta>,
+        preferVoiceKey: String? = null,
     ): VoiceMeta? {
         val language = toIso2Language(lang) ?: return null
         val region = toIso2Region(country)
         val candidates = voices.filter { parse(it.languageCode)?.first == language }
         if (candidates.isEmpty()) return null
-        val kokoroFirst = compareByDescending<VoiceMeta> {
-            it.engine == KokoroDirectVoiceCatalog.ENGINE
-        }
+        val order = compareBy<VoiceMeta> {
+            when {
+                it.engine in PocketLanguages.engineNames -> 0
+                it.engine == KokoroDirectVoiceCatalog.ENGINE -> 1
+                else -> 2
+            }
+        }.thenBy { !(it.engine in PocketLanguages.engineNames && it.id.substringAfter(':') == preferVoiceKey) }
         // Exact region first (en-GB request → bf_alice, not af_alloy),
         // then any voice of the language.
         return candidates
             .filter { region != null && parse(it.languageCode)?.second == region }
-            .minWithOrNull(kokoroFirst)
-            ?: candidates.minWithOrNull(kokoroFirst)
+            .minWithOrNull(order)
+            ?: candidates.minWithOrNull(order)
+    }
+
+    /**
+     * The voice key a Pocket language engine should keep for a user on
+     * [voiceId] ([defaultVoiceFor]'s `preferVoiceKey`): the key when the
+     * voice is a Pocket one (English or a language), else null.
+     */
+    fun pocketVoiceKeyOf(voiceId: String?): String? {
+        val engine = voiceId?.substringBefore(':', "") ?: return null
+        return if (PocketLanguages.isPocket(engine)) voiceId.substringAfter(':') else null
     }
 
     /** `Locale` to hand the framework for a voice's `languageCode`. */
@@ -162,7 +182,8 @@ internal object TtsLocales {
     // 2026-09-20) — the multilingual voices phonemize it accented, with no
     // trained voice of its own, so it carries no VoiceMeta row and stays
     // LANG_NOT_SUPPORTED; it is mapped here only so the code shape is
-    // expressible. Grow the maps as new engines/voices land — keep them small
+    // expressible. Dutch (nl-NL) arrived with Pocket Dutch (#68), the first
+    // language only a Pocket engine speaks. Grow the maps as new engines/voices land — keep them small
     // and obviously correct.
     private val LANG_2_TO_3: Map<String, String> = mapOf(
         "en" to "eng",
@@ -175,6 +196,7 @@ internal object TtsLocales {
         "zh" to "zho",
         "de" to "deu",
         "bg" to "bul",
+        "nl" to "nld",
     )
 
     private val REGION_2_TO_3: Map<String, String> = mapOf(
@@ -189,6 +211,7 @@ internal object TtsLocales {
         "CN" to "CHN",
         "DE" to "DEU",
         "BG" to "BGR",
+        "NL" to "NLD",
     )
 
     private val LANG_3_TO_2: Map<String, String> =

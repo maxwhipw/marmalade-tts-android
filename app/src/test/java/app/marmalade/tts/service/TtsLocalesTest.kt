@@ -2,6 +2,7 @@ package app.marmalade.tts.service
 
 import android.speech.tts.TextToSpeech
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
+import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.db.VoiceMeta
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -141,6 +142,37 @@ class TtsLocalesTest {
             TtsLocales.defaultVoiceFor("en", "AU", voices)?.id,
         )
         assertNull(TtsLocales.defaultVoiceFor("deu", "DEU", voices))
+    }
+
+    @Test
+    fun `a language's own Pocket outranks Kokoro and Kokoro German (#68)`() {
+        val german = PocketLanguages.GERMAN.voices
+        val french = PocketLanguages.FRENCH.voices
+        val voices = listOf(
+            voice("$kokoro:ff_siwis", kokoro, "fr-FR"),
+            voice("kokoro-de-v1_0:thorsten", "kokoro-de-v1_0", "de-DE"),
+        ) + german + french
+        assertEquals(PocketLanguages.GERMAN.defaultVoiceId, TtsLocales.defaultVoiceFor("deu", "DEU", voices)?.id)
+        assertEquals(PocketLanguages.FRENCH.defaultVoiceId, TtsLocales.defaultVoiceFor("fr", null, voices)?.id)
+        // Kokoro still answers a language no Pocket engine speaks, or one not installed.
+        assertEquals("$kokoro:ff_siwis", TtsLocales.defaultVoiceFor("fr", "FR", voices - french.toSet())?.id)
+        // Dutch: only Pocket speaks it.
+        assertEquals("pocket-tts-nl:alba", TtsLocales.defaultVoiceFor("nld", "NLD", PocketLanguages.DUTCH.voices)?.id)
+        assertEquals(TextToSpeech.LANG_COUNTRY_AVAILABLE, TtsLocales.availability("nld", "NLD", listOf("nl-NL")))
+    }
+
+    @Test
+    fun `a Pocket voice keeps its voice in the language's Pocket`() {
+        val voices = PocketLanguages.GERMAN.voices
+        assertEquals(
+            "pocket-tts-de:jenny",
+            TtsLocales.defaultVoiceFor("de", null, voices, TtsLocales.pocketVoiceKeyOf("pocket-tts-en-v2026_04:jenny"))?.id,
+        )
+        assertEquals("jenny", TtsLocales.pocketVoiceKeyOf("pocket-tts-fr:jenny"))
+        assertNull(TtsLocales.pocketVoiceKeyOf("$kokoro:af_heart"))
+        assertNull(TtsLocales.pocketVoiceKeyOf(null))
+        // A key the language lacks falls back to catalog order (Alba).
+        assertEquals("pocket-tts-de:alba", TtsLocales.defaultVoiceFor("de", null, voices, "nobody")?.id)
     }
 
     @Test
