@@ -778,6 +778,44 @@ When investigating **{concern}**, start at **{files}**:
     `pocket chunk=i prof …` (AR split main/state/flow) and `… decode=…`, per
     slice `pocket slice …`, per request `pocket hold=…`, per held chunk `pocket chunk-mode release …`. Bench driver and
     analysis scripts: `~/coding/scratch/pocket-speed/`.
+- **Pocket languages** (#68, GitHub #30): `data/PocketLanguages.kt` lists
+  Kyutai's six 6-layer checkpoints (German, French, Spanish, Portuguese,
+  Italian, Dutch; the `_24l` ones are out of scope), each its own engine
+  `pocket-tts-<code>` run by the same `PocketEngine` class
+  (`engine/PocketLanguageEngines.kt` builds one per language; the name is
+  the constructor's third argument). Kyutai trains one model per language
+  with its own SentencePiece tokenizer and no language token, and every one
+  shares English Pocket's Mimi codec bit for bit, so a bundle is English
+  Pocket's layout: its own `flow_lm_main`, `flow_lm_flow`,
+  `text_conditioner`, BOS and tokenizer; v27's `mimi_decoder_dyncache`
+  byte for byte; v27's `mimi_encoder` with the language's speaker
+  projection as `val_419` (the ungated repo again); the same ten voice WAVs
+  and their `voice_cache/` through that projection, so a user's Pocket
+  voice is the same voice in every language (`PocketLanguage.voices`,
+  same keys and credits). `bundle.json` carries upstream's
+  `replace_characters` / `remove_semicolons` and a `language`.
+  - **Text** (`engine/pocket/PocketLanguageText.kt`): before the shared
+    Pocket step, digits become words (the models were trained on spelled
+    numbers; "18 Uhr" spoke as noise in all six), German through Kokoro
+    German's `GermanTextNormalizer`, the others through ICU's `spellout`
+    via `android.icu.text.MessageFormat` (RuleBasedNumberFormat is hidden
+    from the compile SDK) plus each language's clock/decimal/percent words;
+    then upstream `prepare_text_prompt`'s character rewrites. English
+    Pocket never runs it, so its text is unchanged. Robolectric tests
+    (`PocketLanguageTextTest`): a JVM `android.icu` is stubs only.
+  - **Routing**: `TtsLocales.defaultVoiceFor` ranks a language's Pocket
+    above Kokoro and Kokoro German, and keeps the user's Pocket voice key
+    (`preferVoiceKey`, from the primary alias or the request's voice), so
+    an Alba alias reads German in Pocket German's Alba; the reader's
+    `VoiceForLanguage` and system TTS's auto-language step share it.
+  - **Catalog**: `EngineCatalog.pocketLanguage(...)` builds each card; one
+    archive per language, `pocket-tts-<code>-v2026_10.tar.gz` on engines
+    release v30. Costs = English Pocket's (same graphs and shapes):
+    `EngineRecommender.POCKET_LANGUAGE_*_COST`. Quality is GOOD,
+    provisional until Max listens (pinned in EngineCatalogTest).
+  - **Tooling**: export, bundle assembly (`build_bundle.py`), codec check
+    and desktop WER in `~/coding/scratch/pocket-langs-68/` on the hub;
+    the exporter is the heavy-work box's `~/coding/scratch/pocket-2026-09/tools/`.
 - `engine/SherpaEngine.kt` — abstract base (loadLock, ensureModelLoaded,
   synthesize, release, floatToPcm16, sampleRate)
 - `engine/KittenEngine.kt`, `engine/KokoroEngine.kt` — subclasses,
@@ -1111,7 +1149,7 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   (MODERATE), HEAVY only the Pocket clean-reference build.
 - `install/QualityGrade.kt` — the card's Quality meter (`EngineDescriptor.quality`)
   and the voice-pack meter share this ranked scale (#78): Pocket and Kokoro 4,
-  Kitten 3, VITS 2. Max's listening grades, pinned by EngineCatalogTest and
+  Kitten 3, VITS 2; the Pocket languages 3 for now (#68, provisional). Max's listening grades, pinned by EngineCatalogTest and
   QualityGradeTest; agents never change them.
 
 ### Preprocessing
@@ -1393,7 +1431,8 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   (`MarmaladeTtsService`) keeps its own per-utterance rerouting, only for
   an auto-detect Kitten/Pocket alias and only to an installed voice
   (`resolveUtteranceLanguage` → `VoiceForLanguage.installedVoiceFor`, the
-  reader's step: Kokoro first, then e.g. Kokoro German, never cloud; #60).
+  reader's step: the language's own Pocket first (#68), then Kokoro, then
+  e.g. Kokoro German, never cloud; #60).
   `request.voiceName` doesn't block it: Android fills it in from
   `onGetDefaultVoiceNameFor` for any client that calls `setLanguage`
   (emulator-verified), and a deliberate pick never carries "auto"

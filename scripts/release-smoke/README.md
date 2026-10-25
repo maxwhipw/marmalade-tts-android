@@ -22,6 +22,9 @@ device shows: JNI, missing assets, classes R8 stripped.
    test-only APK that drives the app through Android's public
    `TextToSpeech` API: the same path TalkBack and every other app use, and
    one that works however R8 renamed the app's classes.
+   Given `-e locale de-DE` and no `-e voice`, it sends a request that names
+   only a language, as TalkBack does, and reports the voice the engine
+   picked: a manual check of language routing (#68).
 4. Checks that every engine under test is on the download the build's
    catalog offers. It restarts the app (`am force-stop`) and reads the lines
    its TTS service logs on start (tag `EngineBundle`, one per engine and voice
@@ -97,10 +100,13 @@ whole before sending it, which the gate treats like chunk mode. VITS renders
 whole sentences anyway and logs no such line.
 
 - **Rows.** One voice per engine (`SPEED_VOICES` in `speed.py`: Kitten Leo,
-  Kokoro Heart, Kokoro German Thorsten, Pocket Alba, plus the first voice of
-  every released VITS pack) × the four speeds. Every row reads the same
-  sentence pair, `speed:en` in `sentences.tsv` (Kokoro German: `speed:de`): a
-  short sentence then a long one, the hardest common case for chunking.
+  Kokoro Heart, Kokoro German Thorsten, Pocket Alba, each Pocket language's
+  Alba (#68; the list comes from `data/PocketLanguages.kt`), plus the first
+  voice of every released VITS pack) × the four speeds. Every row reads the
+  same sentence pair in its engine's language, `speed:en` in `sentences.tsv`
+  (Kokoro German and Pocket German: `speed:de`, Pocket French: `speed:fr`,
+  …): a short sentence then a long one, the hardest common case for
+  chunking.
   The engine is warmed up first, and each row is rendered `--takes` times
   (default 2, interleaved across speeds) and judged on the best take.
 - **Every take starts cold.** After each render the gate waits until its

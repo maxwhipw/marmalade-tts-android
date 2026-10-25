@@ -16,6 +16,11 @@ its entry here in the same change.
   names each by its short name (`displayName`: "Pocket TTS", "Kokoro");
   the version or date (`releaseName`) shows only under About on the
   engine's detail screen (#85). Nothing keys on either: code uses the id.
+- **Pocket language.** One of Kyutai's per-language Pocket models (German,
+  French, Spanish, Portuguese, Italian, Dutch), shipped as its own engine,
+  "Pocket TTS German" (`pocket-tts-de`), with English Pocket's ten voices
+  under the same names (#68). Code: `PocketLanguage` in
+  `data/PocketLanguages.kt`. "Pocket" alone means the English one.
 - **Voice.** One speaker an engine can speak as, e.g. Kokoro "Heart" or
   Pocket "Alba".
 - **Alias.** A user-named bundle of a voice, a speed and an effect, e.g.
