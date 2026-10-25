@@ -799,8 +799,14 @@ When investigating **{concern}**, start at **{files}**:
     numbers; "18 Uhr" spoke as noise in all six), German through Kokoro
     German's `GermanTextNormalizer`, the others through ICU's `spellout`
     via `android.icu.text.MessageFormat` (RuleBasedNumberFormat is hidden
-    from the compile SDK) plus each language's clock/decimal/percent words;
-    then upstream `prepare_text_prompt`'s character rewrites. English
+    from the compile SDK; ordinals and gendered cardinals through named
+    rule sets like `%spellout-ordinal-feminine`, falling back to the default
+    if an ICU lacks one), plus each language's words for dates, clock times
+    (10.30 in it/nl/es, 18 h 30 in French), ordinals (1er, 2ª, 3e), prices
+    with cents, temperatures, decimals with grouped thousands (1.234,56) and
+    percent; then upstream `prepare_text_prompt`'s character rewrites; then
+    `PocketSymbols`: none of the six tokenizers has `% € $ £ ° + & @` (German
+    not even `-`), so each becomes a word instead of an unknown token. English
     Pocket never runs it, so its text is unchanged. Robolectric tests
     (`PocketLanguageTextTest`): a JVM `android.icu` is stubs only.
   - **Routing**: `TtsLocales.defaultVoiceFor` ranks a language's Pocket

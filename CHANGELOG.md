@@ -9,10 +9,11 @@ This project follows [Semantic Versioning](https://semver.org/).
 - **Pocket TTS speaks German, French, Spanish, Portuguese, Italian and
   Dutch** (GitHub #30): six new downloads on the Engines screen, one per
   language, each Kyutai's Pocket model trained on that language, with the
-  same ten voices as English Pocket. Numbers, times and percentages are read
-  in the engine's own language. Apps that ask Marmalade for one of these
-  languages get its Pocket voice once it is installed, and someone who reads
-  with a Pocket voice keeps that voice: Jenny reads German as Jenny.
+  same ten voices as English Pocket. Numbers, times, dates, prices,
+  temperatures and percentages are read in the engine's own language. Apps
+  that ask Marmalade for one of these languages get its Pocket voice once it
+  is installed, and someone who reads with a Pocket voice keeps that voice:
+  Jenny reads German as Jenny.
 
 ### Changed
 - **Engines are recommended by your languages** (GitHub #30): setup and the

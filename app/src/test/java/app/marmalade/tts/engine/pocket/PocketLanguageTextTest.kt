@@ -39,6 +39,62 @@ class PocketLanguageTextTest {
     }
 
     @Test
+    fun `grouped thousands keep their decimals, and dates and dotted times are not decimals`() {
+        assertEquals("mil doscientos treinta y cuatro coma cincuenta y seis", numbers("1.234,56", "es"))
+        assertEquals("mille deux cent trente-quatre virgule cinquante-six", numbers("1 234,56", "fr"))
+        assertEquals("alle dieci e trenta", numbers("alle 10.30", "it"))
+        assertEquals("om tien uur dertig", numbers("om 10.30 uur", "nl"))
+        assertEquals("ventiquattro dieci duemilaventisei", numbers("24.10.2026", "it"))
+        assertEquals("el veinticuatro diez dos mil veintiséis", numbers("el 24/10/2026", "es"))
+        assertEquals("à dix-huit heures trente", numbers("à 18 h 30", "fr"))
+        // A colon after a number is not a time.
+        assertEquals("Note trois: voir", numbers("Note 3: voir", "fr"))
+    }
+
+    @Test
+    fun `prices are read with their currency, cents after`() {
+        assertEquals("mil doscientos treinta y cuatro euros con cincuenta y seis", numbers("1.234,56 €", "es"))
+        assertEquals("douze euros cinquante", numbers("12,50 €", "fr"))
+        assertEquals("tre euro", numbers("€ 3", "it"))
+        assertEquals("um euro", numbers("1 €", "pt"))
+        assertEquals("twee euro vijftig", numbers("€ 2,50", "nl"))
+        assertEquals("veinte dólares", numbers("\$20", "es"))
+        assertEquals("deux livres", numbers("2 £", "fr"))
+    }
+
+    @Test
+    fun `temperatures, ordinals, and digits against letters`() {
+        assertEquals("veinte grados", numbers("20 °C", "es"))
+        assertEquals("moins cinq degrés", numbers("-5 °C", "fr"))
+        assertEquals("un grado", numbers("1°", "it"))
+        assertEquals("premier janvier", numbers("1er janvier", "fr"))
+        assertEquals("la première fois", numbers("la 1re fois", "fr"))
+        assertEquals("deuxième étage", numbers("2e étage", "fr"))
+        assertEquals("primero", numbers("1º", "es"))
+        assertEquals("segunda", numbers("2ª", "es"))
+        assertEquals("primeira vez", numbers("1ª vez", "pt"))
+        assertEquals("il secondo posto", numbers("il 2º posto", "it"))
+        assertEquals("de derde keer", numbers("de 3e keer", "nl"))
+        assertEquals("MP tres", numbers("MP3", "es"))
+        assertEquals("A quatre", numbers("A4", "fr"))
+    }
+
+    @Test
+    fun `symbols the tokenizers lack become words`() {
+        fun prepare(text: String, language: String) = PocketLanguageText.prepare(text, language, emptyMap())
+        assertEquals("cincuenta por ciento", prepare("50 %", "es"))
+        assertEquals("fünfzig Prozent", prepare("50 %", "de"))
+        assertEquals("zwanzig Grad", prepare("20 °C", "de"))
+        assertEquals("E Mail", prepare("E-Mail", "de"))
+        assertEquals("Tom y Jerry", prepare("Tom & Jerry", "es"))
+        assertEquals("dos más dos", prepare("2 + 2", "es"))
+        assertEquals("info arobase exemple.fr", prepare("info@exemple.fr", "fr"))
+        assertEquals("Le prix en euros.", prepare("Le prix en € .", "fr"))
+        // Only the language engines: English Pocket keeps its symbols.
+        assertEquals("50 %", PocketSymbols.words("50 %", "en"))
+    }
+
+    @Test
     fun `phone numbers and zero-led strings read digit by digit`() {
         assertEquals("cero seis uno dos tres cuatro cinco seis siete ocho", numbers("0612345678", "es"))
         assertEquals("zéro zéro sept", numbers("007", "fr"))
@@ -69,10 +125,15 @@ class PocketLanguageTextTest {
             "Rendez-vous à 18:30 – « au cinéma » : 3,5 % de remise." to "fr",
             "Der Zug fährt um 7:15 Uhr, am 3. Mai 2026, für 12,50 €." to "de",
             "El 50% de 1.200 personas." to "es",
+            "Il 1º maggio, alle 10.30, 20 °C e 3,50 € a testa: 2ª volta & più." to "it",
+            "Le 1er janvier à 18 h, 1 234,56 € & 50 %." to "fr",
+            "Op 24.10.2026 om 10.30 uur, -3 °C, € 2,50 en MP3." to "nl",
         )) {
             val once = PocketLanguageText.prepare(text, language, map)
             assertEquals(once, PocketLanguageText.prepare(once, language, map))
             assertFalse("digits left in '$once'", once.any { it.isDigit() })
+            assertFalse("symbols left in '$once'", once.any { it in "%€$£°ºª+&@" })
+            assertFalse("soft hyphen in '$once'", once.contains('\u00AD'))
         }
     }
 }
