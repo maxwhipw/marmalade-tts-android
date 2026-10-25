@@ -812,8 +812,15 @@ When investigating **{concern}**, start at **{files}**:
   - **Routing**: `TtsLocales.defaultVoiceFor` ranks a language's Pocket
     above Kokoro and Kokoro German, and keeps the user's Pocket voice key
     (`preferVoiceKey`, from the primary alias or the request's voice), so
-    an Alba alias reads German in Pocket German's Alba; the reader's
+    an Alba alias reads German in Pocket German's Alba, and a Pocket German
+    primary reads English in English Pocket's Alba; the reader's
     `VoiceForLanguage` and system TTS's auto-language step share it.
+    **Dutch is not detectable yet:** `LangDetector`'s table (trained by the
+    CLI's `tools/langdetect-train`, mirrored exactly) has no `nl`, and Dutch
+    text detects as `de`. A client asking for Dutch reaches Pocket Dutch
+    (its auto-filled voice isn't the primary's, so nothing reroutes it),
+    but the reader and an auto alias's per-utterance step send Dutch text
+    to a German voice if one is installed.
   - **Catalog**: `EngineCatalog.pocketLanguage(...)` builds each card; one
     archive per language, `pocket-tts-<code>-v2026_10.tar.gz` on engines
     release v30. Costs = English Pocket's (same graphs and shapes):

@@ -3,6 +3,7 @@ package app.marmalade.tts.service
 import android.speech.tts.TextToSpeech
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
+import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.db.VoiceMeta
 import java.util.Locale
 
@@ -79,10 +80,12 @@ internal object TtsLocales {
      * for English), then Kokoro, the multilingual engine and for most
      * languages the only other answer, then the rest. Within an engine the
      * first catalog row for the language wins, which keeps the choice stable
-     * across calls, except that a Pocket language engine speaks with
-     * [preferVoiceKey] when it has that voice: every Pocket language has
-     * English Pocket's voices, so a user who reads in Pocket's Jenny hears
-     * Jenny in German too.
+     * across calls, except that a Pocket engine speaks with [preferVoiceKey]
+     * when it has that voice: every Pocket language has English Pocket's
+     * voices, so a user who reads in Pocket's Jenny hears Jenny in German
+     * too. The same holds on the way back: with a Pocket voice to keep (a
+     * Pocket German primary reading English), English Pocket counts as the
+     * language's own Pocket. Without one, English keeps its order.
      */
     fun defaultVoiceFor(
         lang: String?,
@@ -97,10 +100,11 @@ internal object TtsLocales {
         val order = compareBy<VoiceMeta> {
             when {
                 it.engine in PocketLanguages.engineNames -> 0
+                it.engine == PocketVoiceCatalog.ENGINE && preferVoiceKey != null -> 0
                 it.engine == KokoroDirectVoiceCatalog.ENGINE -> 1
                 else -> 2
             }
-        }.thenBy { !(it.engine in PocketLanguages.engineNames && it.id.substringAfter(':') == preferVoiceKey) }
+        }.thenBy { !(PocketLanguages.isPocket(it.engine) && it.id.substringAfter(':') == preferVoiceKey) }
         // Exact region first (en-GB request → bf_alice, not af_alloy),
         // then any voice of the language.
         return candidates

@@ -3,6 +3,7 @@ package app.marmalade.tts.service
 import android.speech.tts.TextToSpeech
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
+import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.db.VoiceMeta
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -173,6 +174,17 @@ class TtsLocalesTest {
         assertNull(TtsLocales.pocketVoiceKeyOf(null))
         // A key the language lacks falls back to catalog order (Alba).
         assertEquals("pocket-tts-de:alba", TtsLocales.defaultVoiceFor("de", null, voices, "nobody")?.id)
+    }
+
+    @Test
+    fun `a Pocket German primary reading English keeps its voice in English Pocket`() {
+        val voices = listOf(voice("$kokoro:af_heart", kokoro, "en-US")) + PocketVoiceCatalog.voices
+        assertEquals(
+            "${PocketVoiceCatalog.ENGINE}:jenny",
+            TtsLocales.defaultVoiceFor("en", null, voices, TtsLocales.pocketVoiceKeyOf("pocket-tts-de:jenny"))?.id,
+        )
+        // With no Pocket voice to keep, English keeps Kokoro first, as before #68.
+        assertEquals("$kokoro:af_heart", TtsLocales.defaultVoiceFor("en", null, voices)?.id)
     }
 
     @Test
