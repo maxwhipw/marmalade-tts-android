@@ -47,6 +47,13 @@ class EngineCatalogTest {
                 // sits with the Kokoro family, ahead of Pocket.
                 "kokoro-de-v1_0",
                 "pocket-tts-en-v2026_04",
+                // Pocket's language engines (#68), right after English Pocket.
+                "pocket-tts-de",
+                "pocket-tts-fr",
+                "pocket-tts-es",
+                "pocket-tts-pt",
+                "pocket-tts-it",
+                "pocket-tts-nl",
                 // Developer-only clean-room Pocket (diagnostic; shares the
                 // production Pocket bundle payload).
                 "pocket-tts-en-v2026_04-dev",
@@ -70,6 +77,12 @@ class EngineCatalogTest {
                 "kokoro-direct-v1_0" to "Kokoro",
                 "kokoro-de-v1_0" to "Kokoro German",
                 "pocket-tts-en-v2026_04" to "Pocket TTS",
+                "pocket-tts-de" to "Pocket TTS German",
+                "pocket-tts-fr" to "Pocket TTS French",
+                "pocket-tts-es" to "Pocket TTS Spanish",
+                "pocket-tts-pt" to "Pocket TTS Portuguese",
+                "pocket-tts-it" to "Pocket TTS Italian",
+                "pocket-tts-nl" to "Pocket TTS Dutch",
                 "pocket-tts-en-v2026_04-dev" to "Pocket TTS Clean",
                 "vits-marmalade-v1" to "VITS Marmalade",
             ),
@@ -453,7 +466,11 @@ class EngineCatalogTest {
             "kokoro-de-v1_0" to QualityGrade.EXCELLENT,
             "kitten-direct-v0_8" to QualityGrade.GOOD,
             "vits-marmalade-v1" to QualityGrade.BASIC,
-        )
+        ) + listOf("de", "fr", "es", "pt", "it", "nl").associate {
+            // PROVISIONAL (#68, 2026-10-24): Max has not graded the Pocket
+            // languages yet. Replace with his grades, then drop this comment.
+            "pocket-tts-$it" to QualityGrade.GOOD
+        }
         assertEquals(expected, EngineCatalog.all.associate { it.name to it.quality })
         // Pocket and Kokoro fill the meter; Kitten is one below, VITS two.
         assertEquals(4, QualityGrade.EXCELLENT.meterFill)

@@ -5,6 +5,7 @@ import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.PocketDevVoiceCatalog
+import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.engine.api.CloudApiEngine
@@ -38,11 +39,15 @@ class EngineRegistry internal constructor(engines: List<TtsEngine>) {
         kokoroGerman: KokoroGermanEngine,
         kittenDirect: KittenDirectEngine,
         pocket: PocketEngine,
+        pocketLanguages: PocketLanguageEngines,
         pocketDev: PocketDevEngine,
         vits: VitsDirectEngine,
         cloudApi: CloudApiEngine,
         buildTypeEngines: Set<@JvmSuppressWildcards TtsEngine>,
-    ) : this(listOf(kokoroDirect, kokoroGerman, kittenDirect, pocket, pocketDev, vits, cloudApi) + buildTypeEngines)
+    ) : this(
+        listOf(kokoroDirect, kokoroGerman, kittenDirect, pocket) + pocketLanguages.all +
+            listOf(pocketDev, vits, cloudApi) + buildTypeEngines,
+    )
 
     private val table: Map<String, TtsEngine> = engines.associateByTo(LinkedHashMap()) { it.engineName }
 
@@ -83,6 +88,7 @@ class EngineRegistry internal constructor(engines: List<TtsEngine>) {
             KokoroGermanVoiceCatalog.ENGINE,
             KittenDirectVoiceCatalog.ENGINE,
             PocketVoiceCatalog.ENGINE,
+        ) + PocketLanguages.engineNames + listOf(
             PocketDevVoiceCatalog.ENGINE,
             VitsVoiceCatalog.ENGINE,
             CloudApiVoiceCatalog.ENGINE,

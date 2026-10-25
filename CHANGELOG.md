@@ -5,6 +5,15 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Pocket TTS speaks German, French, Spanish, Portuguese, Italian and
+  Dutch** (GitHub #30): six new downloads on the Engines screen, one per
+  language, each Kyutai's Pocket model trained on that language, with the
+  same ten voices as English Pocket. Numbers, times and percentages are read
+  in the engine's own language. Apps that ask Marmalade for one of these
+  languages get its Pocket voice once it is installed, and someone who reads
+  with a Pocket voice keeps that voice: Jenny reads German as Jenny.
+
 ### Fixed
 - **Stopping a cloud voice is instant**: with a cloud voice speaking for
   other apps, a stop (TalkBack sends one on almost every gesture) left the

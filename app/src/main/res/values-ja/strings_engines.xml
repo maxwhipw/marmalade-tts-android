@@ -205,4 +205,6 @@
     <string name="engine_pocket_tagline">最も表現力があり、個性的な英語ボイス。</string>
     <string name="engine_pocket_desc">英語のボイスは最も表現力があります。内蔵ボイスは 10 種類。ほとんどのミドルレンジ端末でなめらかに再生されますが、古い端末や低価格の端末では途切れることがあります。英語のみ。Kyutai Labs のモデルを、クリアな音質のために混合精度でビルドしたものです。</string>
     <string name="engine_pocket_license">モデルの重みは CC-BY-4.0、モデルのコードは MIT、ランタイム（onnxruntime-android）も MIT。ボイスは CC0 / CC-BY-4.0 / Jenny (Dioco)。GPL コンポーネントはありません。</string>
+    <string name="engine_pocket_language_tagline">この言語で学習した、表現力豊かなボイス。</string>
+    <string name="engine_pocket_language_desc">この言語で学習した Kyutai Labs の Pocket モデル。ボイスは英語版 Pocket TTS と同じ 10 種類です。ほとんどのミドルレンジ端末でなめらかに再生されますが、古い端末や低価格の端末では途切れることがあります。この言語のみ。</string>
 </resources>

@@ -5,6 +5,7 @@ import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.PocketDevVoiceCatalog
+import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.engine.kitten.KittenDirectEngine
@@ -55,7 +56,7 @@ class EngineRegistryTest {
             PocketDevVoiceCatalog.ENGINE,
             VitsVoiceCatalog.ENGINE,
             CloudApiVoiceCatalog.ENGINE,
-        )
+        ) + PocketLanguages.engineNames
         for (engine in engines) {
             assertEquals(engine, EngineRegistry.knownEngineOrDefault(engine))
             assertEquals(engine, EngineRegistry.engineNameFor("$engine:voice"))
@@ -111,8 +112,7 @@ class EngineRegistryTest {
                 KokoroGermanVoiceCatalog.ENGINE,
                 KittenDirectVoiceCatalog.ENGINE,
                 PocketVoiceCatalog.ENGINE,
-                VitsVoiceCatalog.ENGINE,
-            ),
+            ) + PocketLanguages.engineNames + VitsVoiceCatalog.ENGINE,
             registry.warmable.map { it.engineName },
         )
     }

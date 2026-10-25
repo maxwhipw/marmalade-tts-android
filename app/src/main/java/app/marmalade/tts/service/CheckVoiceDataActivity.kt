@@ -13,6 +13,7 @@ import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.data.db.VoiceMetaDao
 import app.marmalade.tts.engine.PocketEngine
+import app.marmalade.tts.engine.PocketLanguageEngines
 import app.marmalade.tts.engine.kitten.KittenDirectEngine
 import app.marmalade.tts.engine.kokoro.KokoroDirectEngine
 import app.marmalade.tts.engine.kokoro.KokoroGermanEngine
@@ -54,6 +55,7 @@ class CheckVoiceDataActivity : ComponentActivity() {
     @Inject lateinit var kokoroDirect: KokoroDirectEngine
     @Inject lateinit var kokoroGerman: KokoroGermanEngine
     @Inject lateinit var pocket: PocketEngine
+    @Inject lateinit var pocketLanguages: PocketLanguageEngines
     @Inject lateinit var vits: VitsDirectEngine
     @Inject lateinit var cloudApi: CloudApiEngine
 
@@ -103,7 +105,7 @@ class CheckVoiceDataActivity : ComponentActivity() {
         KittenDirectVoiceCatalog.ENGINE -> kittenDirect.isInstalled()
         PocketVoiceCatalog.ENGINE -> pocket.isInstalled()
         CloudApiVoiceCatalog.ENGINE -> cloudApi.isInstalled()
-        else -> false
+        else -> pocketLanguages.all.firstOrNull { it.engineName == engineName }?.isInstalled() == true
     }
 
     companion object {

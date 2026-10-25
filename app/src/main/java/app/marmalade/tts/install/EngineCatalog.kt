@@ -3,6 +3,8 @@ package app.marmalade.tts.install
 import androidx.annotation.StringRes
 import app.marmalade.tts.BuildConfig
 import app.marmalade.tts.R
+import app.marmalade.tts.data.PocketLanguage
+import app.marmalade.tts.data.PocketLanguages
 
 // -----------------------------------------------------------------------------
 // Data flow
@@ -502,6 +504,59 @@ object EngineCatalog {
     )
 
     /**
+     * Pocket TTS in Kyutai's other languages (#68): one engine per language
+     * ([PocketLanguages]), each the language's 6-layer checkpoint
+     * (`kyutai/pocket-tts-without-voice-cloning` `languages/<language>/` at
+     * 1e08e6a2, weights retrained 2026-10-01, CC-BY-4.0) exported like
+     * [POCKET_TTS_EN]'s v27 bundle and laid out the same way: the language's
+     * flow LM (int8, symbolic cache), flow head, text conditioner, BOS and
+     * SentencePiece tokenizer; English's `mimi_decoder` byte for byte (every
+     * codec tensor is identical across languages); English's `mimi_encoder`
+     * graph with the language's speaker projection; English Pocket's ten
+     * voice WAVs and their embeddings through that encoder. bundle.json adds
+     * Kyutai's `replace_characters` and `remove_semicolons` for the language.
+     * Tooling and checks: `~/coding/scratch/pocket-langs-68/` (README).
+     *
+     * Quality is provisional until Max grades them (agents never set a grade).
+     */
+    private fun pocketLanguage(
+        language: PocketLanguage,
+        sha256: String,
+        sizeBytes: Long,
+        installedSizeBytes: Long,
+    ): EngineDescriptor = EngineDescriptor(
+        name = language.engine,
+        displayName = language.displayName,
+        releaseName = "${language.displayName} (2026-10)",
+        descriptionRes = R.string.engine_pocket_language_desc,
+        downloadSizeBytes = sizeBytes,
+        installedSizeBytes = installedSizeBytes,
+        isRecommended = false,
+        archive = EngineArchive(
+            url = "https://github.com/maxwhipw/marmalade-tts-android-engines/releases/download/v30/" +
+                "${language.engine}-v2026_10.tar.gz",
+            sha256 = sha256,
+            sizeBytes = sizeBytes,
+            archiveRoot = "${language.engine}/",
+        ),
+        licenseNotice = "LICENSES/pocket-tts.md",
+        licenseSummaryRes = R.string.engine_pocket_license,
+        taglineRes = R.string.engine_pocket_language_tagline,
+        speedTier = SpeedTier.FAST,
+        quality = QualityGrade.GOOD,
+        languageCodes = listOf(language.languageTag),
+    )
+
+    private val POCKET_TTS_LANGUAGES: List<EngineDescriptor> = listOf(
+        pocketLanguage(PocketLanguages.GERMAN, "c5feb7b08c2bfeaaa90ebc975cb7c0de93ae80e61e5b1882d8ec219ddd7625e2", 116_144_773L, 224_999_298L),
+        pocketLanguage(PocketLanguages.FRENCH, "3d0e54ca191473db2650a31069b660e2f28d5380464a6856bed86d8f13c979bc", 115_589_550L, 224_999_639L),
+        pocketLanguage(PocketLanguages.SPANISH, "0a4b1d5cd4605a50a3a2186281f15754dd4c04145345ca82e4d2ec079846e716", 116_911_498L, 225_000_029L),
+        pocketLanguage(PocketLanguages.PORTUGUESE, "4c1f0e92a77330a55c649a5b18bca7149f033a8121fa78a0c9d906d633ec2a49", 117_731_614L, 225_000_295L),
+        pocketLanguage(PocketLanguages.ITALIAN, "54263f90ffed2c9f3e2cc1c7a59476d5a2f623ae233865056624088533b92b58", 116_875_671L, 224_999_843L),
+        pocketLanguage(PocketLanguages.DUTCH, "896c0050b7f07374cfc57595f3dffa5d7d19d30769d54e5ba4f850eb2532c21d", 116_997_311L, 224_998_388L),
+    )
+
+    /**
      * Pocket TTS Clean Reference (`pocket-tts-en-v2026_04-dev`) — the
      * same bundle as [POCKET_TTS_EN], installed to its own directory,
      * driven by [app.marmalade.tts.engine.PocketDevEngine] which is a
@@ -611,6 +666,7 @@ object EngineCatalog {
         KOKORO_DIRECT,
         KOKORO_GERMAN,
         POCKET_TTS_EN,
+    ) + POCKET_TTS_LANGUAGES + listOf(
         POCKET_TTS_EN_DEV,
         VITS_MARMALADE,
     )

@@ -3,6 +3,7 @@ package app.marmalade.tts.install
 import android.content.res.AssetManager
 import android.util.Log
 import app.marmalade.tts.data.KokoroGermanVoiceCatalog
+import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketDevVoiceCatalog
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.db.VoiceMeta
@@ -1538,6 +1539,8 @@ open class EngineInstaller @Inject constructor(
         return when (descriptor.name) {
             "pocket-tts-en-v2026_04"   -> verifyPocketLayout(dir, PocketVoiceCatalog.voices)
             "pocket-tts-en-v2026_04-dev" -> verifyPocketLayout(dir, PocketDevVoiceCatalog.voices)
+            in PocketLanguages.engineNames ->
+                verifyPocketLayout(dir, PocketLanguages.byEngine(descriptor.name)!!.voices)
             "kitten-direct-v0_8"       -> verifyKittenDirectLayout(dir)
             "kokoro-direct-v1_0"       -> verifyKokoroDirectLayout(dir)
             "kokoro-de-v1_0"           -> verifyKokoroDeLayout(dir)

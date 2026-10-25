@@ -4,6 +4,7 @@ import app.marmalade.tts.audio.EffectPreset
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroGermanVoiceCatalog
+import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.VoiceAlias
@@ -700,8 +701,10 @@ class OnboardingViewModelTest {
          * Kokoro (`kokoro-de-v1_0`) sits with the Kokoro family. Pocket ships
          * on both flavors since issue #29. VITS Marmalade went user-visible
          * for v1.1 (Max, 2026-09-22), so it appears last on this list.
+         * Pocket's language engines (#68) follow English Pocket.
          */
-        val CATALOG_CARDS: List<String> = listOf(KITTEN, KOKORO, KOKORO_DE, POCKET, VITS)
+        val CATALOG_CARDS: List<String> = listOf(KITTEN, KOKORO, KOKORO_DE, POCKET) +
+            PocketLanguages.engineNames + VITS
 
         /** The built-in Kitten on disk, nothing else: a fresh install after Skip. */
         val KITTEN_ON_DISK: EngineInstaller

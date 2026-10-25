@@ -1,5 +1,7 @@
 package app.marmalade.tts.preprocessing
 
+import app.marmalade.tts.data.PocketLanguages
+
 // -----------------------------------------------------------------------------
 // Data flow
 // -----------------------------------------------------------------------------
@@ -124,6 +126,20 @@ object EngineProfiles {
     )
 
     /**
+     * Pocket's language engines (#68) default rules: the language-agnostic
+     * structural cleanup only. Every expander among the rules writes English
+     * words ("50 percent", "user at example dot com", "plus"), which a German
+     * or French model would read as English inside its own language; the
+     * engine spells out numbers in its own language instead
+     * ([app.marmalade.tts.engine.pocket.PocketNumbers]). No espeak fixups:
+     * Pocket has no espeak.
+     */
+    private val POCKET_LANGUAGE_DEFAULTS: Set<String> = setOf(
+        "linebreaks", "markdown", "html", "separators", "parens",
+        "emoji", "repeated_punctuation", "terminal_punctuation",
+    )
+
+    /**
      * Default preprocessing rule sets per engine name. Kitten Direct uses the
      * Kitten defaults; Kokoro Direct uses the Kokoro defaults. Pocket TTS uses
      * [POCKET_DEFAULTS] (no espeak, so no heteronym/respell).
@@ -133,6 +149,7 @@ object EngineProfiles {
         "kokoro-direct-v1_0" to KOKORO_DEFAULTS,
         "kokoro-de-v1_0" to KOKORO_GERMAN_DEFAULTS,
         "pocket-tts-en-v2026_04" to POCKET_DEFAULTS,
+        *PocketLanguages.engineNames.map { it to POCKET_LANGUAGE_DEFAULTS }.toTypedArray(),
         // Developer-only clean-room Pocket engine — same profile as production Pocket.
         "pocket-tts-en-v2026_04-dev" to POCKET_DEFAULTS,
         // VITS Marmalade: the checkpoints normalize nothing upstream — espeak
