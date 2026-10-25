@@ -515,7 +515,7 @@ object EngineCatalog {
      * graph with the language's speaker projection; English Pocket's ten
      * voice WAVs and their embeddings through that encoder. bundle.json adds
      * Kyutai's `replace_characters` and `remove_semicolons` for the language.
-     * Tooling and checks: `~/coding/scratch/pocket-langs-68/` (README).
+     * Tooling and checks live on the build machine (REPO-MAP, "Pocket languages").
      *
      * Quality is provisional until Max grades them (agents never set a grade).
      */

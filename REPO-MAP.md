@@ -820,7 +820,7 @@ When investigating **{concern}**, start at **{files}**:
     text detects as `de`. A client asking for Dutch reaches Pocket Dutch
     (its auto-filled voice isn't the primary's, so nothing reroutes it),
     but the reader and an auto alias's per-utterance step send Dutch text
-    to a German voice if one is installed.
+    to a German voice if one is installed. Retraining with Dutch is Forgejo #100.
   - **Catalog**: `EngineCatalog.pocketLanguage(...)` builds each card; one
     archive per language, `pocket-tts-<code>-v2026_10.tar.gz` on engines
     release v30. Costs = English Pocket's (same graphs and shapes):
