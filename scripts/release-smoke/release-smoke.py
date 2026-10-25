@@ -47,7 +47,7 @@ PROBE_APK = HERE / "build" / "probe.apk"
 # the phone is a FAIL, not a skip: a gate that passes because an engine isn't
 # installed proves nothing.
 EXPECTED_ENGINES = ["kitten-direct-v0_8", "kokoro-direct-v1_0", "kokoro-de-v1_0",
-                    "pocket-tts-en-v2026_04", "vits-marmalade-v1"]
+                    "pocket-tts-en-v2026_04", *speed.POCKET_LANGUAGES, "vits-marmalade-v1"]
 # Advertised but not spoken by the gate: needs a network and an API key.
 SKIPPED_ENGINES = {"cloud-api-v1": "cloud voices need a network and a key"}
 VITS_ENGINE = "vits-marmalade-v1"
@@ -574,7 +574,7 @@ def speed_stage(phone: Phone, pkg: str, picks: list[tuple[str, str | None]], tex
                 r.reasons.append(f"phone too warm to measure: skin {skin:.1f} °C, status {status}, "
                                  f"after {cool_timeout_s / 60:.0f} min")
             continue
-        text = texts["de" if engine == "kokoro-de-v1_0" else "en"]
+        text = texts[speed.text_language(engine)]
         text64 = base64.b64encode(text.encode()).decode()
         print(f"[speed] {voice}: skin {skin:.1f} °C, {group[0].mem_available_mb} MB free; warm-up", flush=True)
         ready_at = cold_after(probe(phone, engine=pkg, mode="speak", voice=voice, rate="1.0", out="speed-warmup",
@@ -618,7 +618,7 @@ def speed_stage(phone: Phone, pkg: str, picks: list[tuple[str, str | None]], tex
 
 def whisper(rows: list[speed.SpeedRow], texts: dict[str, str], python: str, out: Path) -> None:
     """Transcribe each row's clip (needs a Python with faster_whisper; offline)."""
-    jobs = [{"wav": str(out / r.takes[0].wav), "lang": "de" if r.engine == "kokoro-de-v1_0" else "en"}
+    jobs = [{"wav": str(out / r.takes[0].wav), "lang": speed.text_language(r.engine)}
             for r in rows if r.takes and r.takes[0].wav]
     if not jobs:
         return
@@ -630,7 +630,7 @@ def whisper(rows: list[speed.SpeedRow], texts: dict[str, str], python: str, out:
     for r in rows:
         if r.takes and r.takes[0].wav and str(out / r.takes[0].wav) in heard:
             r.whisper = heard[str(out / r.takes[0].wav)]
-            r.whisper_match = speed.word_match(texts["de" if r.engine == "kokoro-de-v1_0" else "en"], r.whisper)
+            r.whisper_match = speed.word_match(texts[speed.text_language(r.engine)], r.whisper)
 
 
 def main() -> int:
@@ -732,7 +732,7 @@ def main() -> int:
         results["rows"] = [asdict(r) for r in rows]
 
     if a.stage in ("all", "speed"):
-        texts = {"en": sentences["speed:en"], "de": sentences["speed:de"]}
+        texts = {k.split(":", 1)[1]: v for k, v in sentences.items() if k.startswith("speed:")}
         screen = wake_state(phone)
         if screen == "Awake":  # measure as when listening: screen off
             phone.sh("input keyevent KEYCODE_SLEEP")
