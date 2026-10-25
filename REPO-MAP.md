@@ -1781,6 +1781,17 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
 
 ## Known quirks / recent gotchas
 
+- **A reordered lazy list hides its new first item (#99).** `LazyColumn`
+  keeps the previously first visible key in view, so when the phone check
+  answers late and moves Pocket above Kitten, the recommended card sits
+  above the viewport. Setup's engine step and the Engines tab scroll back to
+  item 0 when the recommendation changes; the Engines tab skips that on a
+  return from an engine's details, so the reader keeps their place.
+
+- **An engine language with no entry in `languageNameResOrNull` reads as
+  "English"** on its card (Pocket Dutch did, #68). `EngineLanguageNamesTest`
+  fails until every catalog language has a name and a flag.
+
 - **`EngineResidency.beginSynth` can block (#119).** The sweep marks an
   engine `evicting` in the same locked section where it decides the engine
   is idle, and `beginSynth` waits until that release finishes, so a new
