@@ -7,6 +7,7 @@
     <!-- #99: the recommended engines for the user's languages first, the rest behind this. -->
     <plurals name="engines_show_more_count">
         <item quantity="one">Mostra %1$d altro motore</item>
+        <item quantity="many">Mostra altri %1$d motori</item>
         <item quantity="other">Mostra altri %1$d motori</item>
     </plurals>
     <string name="engines_show_fewer">Mostra meno motori</string>

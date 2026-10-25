@@ -106,6 +106,17 @@ class EnginesViewModel @Inject constructor(
     private val _installStates = MutableStateFlow<Map<String, InstallState>>(emptyMap())
     val installStates: StateFlow<Map<String, InstallState>> = _installStates.asStateFlow()
 
+    /**
+     * The engines on the phone (or on their way) as of the screen's last
+     * [refresh]: they stay above "Show more" with the recommended ones (#99).
+     * Taken once per visit, not live, so a card doesn't jump between the two
+     * groups under the user's finger as an install starts or ends.
+     */
+    private val _ownEngines = MutableStateFlow<Set<String>>(
+        EngineCatalog.all.filter { installer.state(it.name).value != InstallState.NotInstalled }.mapTo(HashSet()) { it.name },
+    )
+    val ownEngines: StateFlow<Set<String>> = _ownEngines.asStateFlow()
+
     init {
         // Mirror the installer's live state for every engine for as long as
         // this VM lives, so a download started elsewhere (onboarding, the
@@ -203,6 +214,7 @@ class EnginesViewModel @Inject constructor(
                     current + (engine.name to packStates)
                 }
             }
+            _ownEngines.value = _installStates.value.filterValues { it != InstallState.NotInstalled }.keys
         }
     }
 

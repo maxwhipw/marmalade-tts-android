@@ -116,7 +116,7 @@ object LanguageRecommender {
         val distinct = languages.distinctBy { it.language }.ifEmpty { listOf(Locale.ENGLISH) }
         val picks = distinct.map { locale ->
             if (locale.language == "en") return@map LanguagePick(locale, english, native = true)
-            val native = offered.filter { d -> d.languageCodes.any { languageOf(it) == locale.language } }
+            val native = offered.filter { d -> !isCantonese(locale) && d.languageCodes.any { languageOf(it) == locale.language } }
                 .sortedBy(::preference)
             val pick = when {
                 native.isEmpty() -> null
@@ -140,6 +140,13 @@ object LanguageRecommender {
     }
 
     private fun languageOf(tag: String): String = Locale.forLanguageTag(tag).language
+
+    /**
+     * Hong Kong and Macau Chinese is Cantonese, which Kokoro's Mandarin
+     * voices don't speak; Taiwan's is Mandarin, which they do.
+     */
+    private fun isCantonese(locale: Locale): Boolean =
+        locale.language == "yue" || (locale.language == "zh" && locale.country in setOf("HK", "MO"))
 
     private const val KITTEN = KittenDirectVoiceCatalog.ENGINE
 }

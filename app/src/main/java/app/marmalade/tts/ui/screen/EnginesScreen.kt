@@ -119,6 +119,7 @@ fun EnginesScreen(
     val states by viewModel.installStates.collectAsStateWithLifecycle()
     val packSummaries by viewModel.packSummaries.collectAsStateWithLifecycle()
     val recommendation by viewModel.recommendation.collectAsStateWithLifecycle()
+    val ownEngines by viewModel.ownEngines.collectAsStateWithLifecycle()
 
     var pendingInstall by remember { mutableStateOf<EngineDescriptor?>(null) }
     var pendingUninstall by remember { mutableStateOf<EngineDescriptor?>(null) }
@@ -178,9 +179,7 @@ fun EnginesScreen(
                         .weight(1f),
                 )
             } else {
-                val (first, more) = recommendation.split(engines, { it.name }) {
-                    (states[it.name] ?: InstallState.NotInstalled) != InstallState.NotInstalled
-                }
+                val (first, more) = recommendation.split(engines, { it.name }) { it.name in ownEngines }
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()

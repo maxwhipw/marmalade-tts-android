@@ -107,6 +107,14 @@ class LanguageRecommenderTest {
     }
 
     @Test
+    fun `Cantonese isn't Kokoro's Mandarin, Taiwan's Mandarin is`() {
+        for (tags in listOf("zh-HK", "zh-Hant-HK", "yue")) {
+            assertFalse(tags, recommend(tags, fastPhone).picks.single().native)
+        }
+        assertEquals(listOf(kokoro), recommend("zh-TW", fastPhone).engines)
+    }
+
+    @Test
     fun `German with neither German engine offered is never routed to accented Kokoro`() {
         val r = recommend("de-DE", fastPhone, fdroid.filter { it.name != pocketDe && it.name != kokoroDe })
         assertEquals(listOf(pocket), r.engines)

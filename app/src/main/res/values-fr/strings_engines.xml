@@ -7,6 +7,7 @@
     <!-- #99: the recommended engines for the user's languages first, the rest behind this. -->
     <plurals name="engines_show_more_count">
         <item quantity="one">Afficher %1$d autre moteur</item>
+        <item quantity="many">Afficher %1$d autres moteurs</item>
         <item quantity="other">Afficher %1$d autres moteurs</item>
     </plurals>
     <string name="engines_show_fewer">Afficher moins de moteurs</string>
