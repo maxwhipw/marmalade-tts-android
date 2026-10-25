@@ -116,6 +116,11 @@ internal object PocketNumbers {
         val degree: Unit,
         /** Between the price's whole part and its cents: "doce euros con cincuenta". */
         val cents: String,
+        /**
+         * Currencies written with letters, which the bare-symbol rule would
+         * misread: "R$ 12,50" is reais, not "R" and dollars.
+         */
+        val lettered: Map<String, Unit>,
         /** Digits + ordinal suffix; group 1 the digits, group 2 the suffix. */
         val ordinal: Regex,
         val feminineOrdinal: (String) -> Boolean,
@@ -149,6 +154,7 @@ internal object PocketNumbers {
             "pour cent", "virgule", { h, m -> if (m == null) "$h heures" else "$h heures $m" }, clockPattern = CLOCK_FR, minus = "moins",
             euro = Unit("un euro", "euros"), dollar = Unit("un dollar", "dollars"), pound = Unit("une livre", "livres", feminine = true),
             degree = Unit("un degré", "degrés"), cents = " ",
+            lettered = mapOf("CHF" to Unit("un franc", "francs")),
             ordinal = Regex("""(?<![0-9])([0-9]+)(er|re|ère|ème|eme|e)(?![\p{L}0-9])"""),
             feminineOrdinal = { it == "re" || it == "ère" },
             cardinalM = "%spellout-cardinal-masculine", cardinalF = "%spellout-cardinal-feminine",
@@ -158,6 +164,7 @@ internal object PocketNumbers {
             "por ciento", "coma", { h, m -> if (m == null) h else "$h y $m" }, clockPattern = CLOCK_OR_DOT, minus = "menos",
             euro = Unit("un euro", "euros"), dollar = Unit("un dólar", "dólares"), pound = Unit("una libra", "libras", feminine = true),
             degree = Unit("un grado", "grados"), cents = " con ",
+            lettered = mapOf("US$" to Unit("un dólar", "dólares")),
             ordinal = INDICATOR, feminineOrdinal = FEMININE_INDICATOR,
             cardinalM = "%spellout-cardinal-masculine", cardinalF = "%spellout-cardinal-feminine",
             ordinalM = "%spellout-ordinal-masculine", ordinalF = "%spellout-ordinal-feminine",
@@ -166,6 +173,7 @@ internal object PocketNumbers {
             "por cento", "vírgula", { h, m -> if (m == null) h else "$h e $m" }, clockPattern = CLOCK, minus = "menos",
             euro = Unit("um euro", "euros"), dollar = Unit("um dólar", "dólares"), pound = Unit("uma libra", "libras", feminine = true),
             degree = Unit("um grau", "graus"), cents = " e ",
+            lettered = mapOf("R$" to Unit("um real", "reais"), "US$" to Unit("um dólar", "dólares")),
             ordinal = INDICATOR, feminineOrdinal = FEMININE_INDICATOR,
             cardinalM = "%spellout-cardinal-masculine", cardinalF = "%spellout-cardinal-feminine",
             ordinalM = "%spellout-ordinal-masculine", ordinalF = "%spellout-ordinal-feminine",
@@ -174,6 +182,7 @@ internal object PocketNumbers {
             "per cento", "virgola", { h, m -> if (m == null) h else "$h e $m" }, clockPattern = CLOCK_OR_DOT, minus = "meno",
             euro = Unit("un euro", "euro"), dollar = Unit("un dollaro", "dollari"), pound = Unit("una sterlina", "sterline", feminine = true),
             degree = Unit("un grado", "gradi"), cents = " e ",
+            lettered = mapOf("CHF" to Unit("un franco", "franchi")),
             ordinal = INDICATOR, feminineOrdinal = FEMININE_INDICATOR,
             cardinalM = "%spellout-cardinal-masculine", cardinalF = "%spellout-cardinal-feminine",
             ordinalM = "%spellout-ordinal-masculine", ordinalF = "%spellout-ordinal-feminine",
@@ -182,6 +191,7 @@ internal object PocketNumbers {
             "procent", "komma", { h, m -> if (m == null) "$h uur" else "$h uur $m" }, clockPattern = CLOCK_OR_DOT_NL, minus = "min",
             euro = Unit("een euro", "euro"), dollar = Unit("een dollar", "dollar"), pound = Unit("een pond", "pond"),
             degree = Unit("een graad", "graden"), cents = " ",
+            lettered = emptyMap(),
             ordinal = Regex("""(?<![0-9])([0-9]+)(ste|de|e)(?![\p{L}0-9])"""), feminineOrdinal = { false },
             cardinalM = null, cardinalF = null, ordinalM = "%spellout-ordinal", ordinalF = "%spellout-ordinal",
         ),
@@ -214,8 +224,13 @@ internal object PocketNumbers {
         }
         // "MP3", "A4", "2x": a digit run against letters is its own word.
         s = LETTER_DIGIT.replace(s, " ")
-        s = p.moneyAfter.replace(s) { m -> money(m.groupValues[1], m.groupValues[2][0], language, w) }
-        s = p.moneyBefore.replace(s) { m -> money(m.groupValues[2], m.groupValues[1][0], language, w) }
+        s = p.moneyAfter.replace(s) { m -> money(m.groupValues[1], m.groupValues[2], language, w) }
+        // A symbol against a letter ("BR$ 5") keeps a space before its words.
+        val beforeMoney = s
+        s = p.moneyBefore.replace(s) { m ->
+            val glued = m.range.first > 0 && beforeMoney[m.range.first - 1].isLetter()
+            (if (glued) " " else "") + money(m.groupValues[2], m.groupValues[1], language, w)
+        }
         s = p.degree.replace(s) { m ->
             val n = m.groupValues[2]
             val amount = if (n == "1") w.degree.one else number(n, w, spell) + " " + w.degree.many
@@ -226,9 +241,9 @@ internal object PocketNumbers {
         return INTEGER.replace(s) { m -> spellDigits(m.value, spell) }
     }
 
-    /** "12,50" + € → "doce euros con cincuenta"; "1" + € → "un euro". */
-    private fun money(raw: String, symbol: Char, language: String, w: Words): String {
-        val unit = when (symbol) { '€' -> w.euro; '$' -> w.dollar; else -> w.pound }
+    /** "12,50" + € → "doce euros con cincuenta"; "1" + € → "un euro"; "1,00" + R$ → "um real". */
+    private fun money(raw: String, symbol: String, language: String, w: Words): String {
+        val unit = w.lettered[symbol] ?: when (symbol) { "€" -> w.euro; "$" -> w.dollar; else -> w.pound }
         val spell = speller(language, if (unit.feminine) w.cardinalF else w.cardinalM)
         val (whole, frac) = split(raw)
         val cents = frac?.let { (it + "0").take(2).toInt() }?.takeIf { it > 0 }
@@ -283,22 +298,27 @@ internal object PocketNumbers {
 
     private class Patterns(val number: Regex, val percent: Regex, val moneyAfter: Regex, val moneyBefore: Regex, val degree: Regex)
 
-    /** French groups thousands with plain spaces too, its usual way of writing them; the others only with dots or no-break spaces. */
-    private fun patterns(language: String): Patterns = if (language == "fr") PATTERNS_FR else PATTERNS
+    private fun patterns(language: String): Patterns = PATTERNS.getValue(language)
 
-    private fun patternsFor(groupSeparators: String): Patterns {
+    private fun patternsFor(groupSeparators: String, lettered: Set<String>): Patterns {
         val num = """(?:[0-9]{1,3}(?:[$groupSeparators][0-9]{3})+(?:,[0-9]+)?|[0-9]+(?:[.,][0-9]+)?)"""
         val start = """(?<![0-9.,])"""
         val end = """(?![0-9]|[.,][0-9])"""
+        // Lettered currencies first, so "R$" is not read as a lone "$"; never
+        // inside a longer word ("BR$").
+        val currency = (lettered.sortedByDescending { it.length }.map { """(?<!\p{L})${Regex.escape(it)}(?!\p{L})""" } + "[€$£]")
+            .joinToString("|", "(", ")")
         return Patterns(
             number = Regex("$start$num$end"),
             percent = Regex("$start($num)$end\\s?%"),
-            moneyAfter = Regex("$start($num)$end\\s?([€$£])"),
-            moneyBefore = Regex("([€$£])\\s?($num)$end"),
+            moneyAfter = Regex("$start($num)$end\\s?$currency"),
+            moneyBefore = Regex("$currency\\s?($num)$end"),
             degree = Regex("""(?<![0-9.,\p{L}-])([-−])?""" + "($num)$end" + """\s?°\s?([CF](?!\p{L}))?"""),
         )
     }
 
-    private val PATTERNS = patternsFor(".\u00A0\u202F")
-    private val PATTERNS_FR = patternsFor(". \u00A0\u202F")
+    /** French groups thousands with plain spaces too, its usual way of writing them; the others only with dots or no-break spaces. */
+    private val PATTERNS: Map<String, Patterns> = WORDS.mapValues { (language, w) ->
+        patternsFor(if (language == "fr") ". \u00A0\u202F" else ".\u00A0\u202F", w.lettered.keys)
+    }
 }

@@ -63,6 +63,19 @@ class PocketLanguageTextTest {
     }
 
     @Test
+    fun `currencies written with letters are read as their own money`() {
+        assertEquals("doze reais e cinquenta", numbers("R\$ 12,50", "pt"))
+        assertEquals("um real", numbers("R\$ 1,00", "pt"))
+        assertEquals("mil e duzentos reais", numbers("R\$1.200", "pt"))
+        assertEquals("cinco dólares", numbers("US\$ 5", "pt"))
+        assertEquals("veinte dólares", numbers("US\$20", "es"))
+        assertEquals("douze francs cinquante", numbers("CHF 12.50", "fr"))
+        assertEquals("tre franchi", numbers("3 CHF", "it"))
+        // Only as a word of its own.
+        assertEquals("BR cinco dólares", numbers("BR\$ 5", "pt"))
+    }
+
+    @Test
     fun `temperatures, ordinals, and digits against letters`() {
         assertEquals("veinte grados", numbers("20 °C", "es"))
         assertEquals("moins cinq degrés", numbers("-5 °C", "fr"))
@@ -128,6 +141,7 @@ class PocketLanguageTextTest {
             "Il 1º maggio, alle 10.30, 20 °C e 3,50 € a testa: 2ª volta & più." to "it",
             "Le 1er janvier à 18 h, 1 234,56 € & 50 %." to "fr",
             "Op 24.10.2026 om 10.30 uur, -3 °C, € 2,50 en MP3." to "nl",
+            "Custa R\$ 12,50 ou US\$ 3, às 18:30." to "pt",
         )) {
             val once = PocketLanguageText.prepare(text, language, map)
             assertEquals(once, PocketLanguageText.prepare(once, language, map))
