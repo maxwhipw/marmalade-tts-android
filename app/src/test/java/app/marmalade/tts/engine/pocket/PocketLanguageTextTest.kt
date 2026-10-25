@@ -46,6 +46,7 @@ class PocketLanguageTextTest {
         assertEquals("om tien uur dertig", numbers("om 10.30 uur", "nl"))
         assertEquals("ventiquattro dieci duemilaventisei", numbers("24.10.2026", "it"))
         assertEquals("el veinticuatro diez dos mil veintiséis", numbers("el 24/10/2026", "es"))
+        assertEquals("op drie elf tweeduizendzesentwintig", numbers("op 3-11-2026", "nl"))
         assertEquals("à dix-huit heures trente", numbers("à 18 h 30", "fr"))
         // A colon after a number is not a time.
         assertEquals("Note trois: voir", numbers("Note 3: voir", "fr"))

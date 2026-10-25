@@ -132,7 +132,8 @@ internal object PocketNumbers {
     )
 
     // Declared before [WORDS], which holds the clock patterns.
-    private val DATE = Regex("""(?<![0-9.,/])([0-9]{1,2})([./])([0-9]{1,2})\2([0-9]{4}|[0-9]{2})(?![0-9]|[.,][0-9])""")
+    /** 24.10.2026, 24/10/2026, and Dutch's usual 24-10-2026. */
+    private val DATE = Regex("""(?<![0-9.,/-])([0-9]{1,2})([./-])([0-9]{1,2})\2([0-9]{4}|[0-9]{2})(?![0-9]|[.,][0-9])""")
     /** 18:30, 18h30. */
     private val CLOCK = Regex("""(?<![0-9])([0-9]{1,2})(?::([0-9]{2})|h([0-9]{2}))(?![0-9]|\p{L})""")
     /** French also writes 18 h 30 and 18 h. */
@@ -206,7 +207,7 @@ internal object PocketNumbers {
     private fun expandWith(text: String, language: String, w: Words): String {
         val spell = speller(language, null)
         val p = patterns(language)
-        // Dates first (24.10.2026, 24/10/2026): each part a number, so neither
+        // Dates first (24.10.2026, 24/10/2026, 24-10-2026): each part a number, so neither
         // the clock nor the decimal reads them.
         var s = DATE.replace(text) { m ->
             val (d, mo, y) = Triple(m.groupValues[1], m.groupValues[3], m.groupValues[4])
