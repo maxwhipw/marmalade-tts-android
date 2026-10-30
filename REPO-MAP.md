@@ -1109,8 +1109,9 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   `predictedRtf` feeds the speed-up warning before measured RTFs accrue.
 - `perf/LanguageRecommender.kt` (#99, Max on GitHub #30) — language first,
   then speed: one `LanguagePick` per distinct language in the user's system
-  list (`lang/UserLanguages.kt`: `Resources.getSystem()`'s LocaleList, not
-  the per-app language). English keeps `EngineRecommender`'s pick. Any
+  list (`lang/UserLanguages.kt`: `Resources.getSystem()`'s LocaleList,
+  which on Android 13+ puts a per-app language first; kept on purpose, it's
+  a language the user reads). English keeps `EngineRecommender`'s pick. Any
   other language takes only engines that speak it natively (never the
   accented `partialLanguageCodes` tier, Max 2026-09-20), best first: its
   own Pocket, a one-language Kokoro (Kokoro German), the multilingual

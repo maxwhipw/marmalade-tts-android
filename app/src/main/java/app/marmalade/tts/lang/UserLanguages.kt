@@ -5,8 +5,10 @@ import java.util.Locale
 
 /**
  * The user's languages, in the order Android's Settings → Languages lists
- * them (#99). The system list, not this app's: a per-app language choice
- * sets Marmalade's UI, while recommendations follow what the user reads.
+ * them (#99). A per-app language (Settings → Apps → Marmalade → Language)
+ * comes first: Android folds it into this process's LocaleList, so
+ * `Resources.getSystem()` reads it too (Pixel 6a, Android 16, 2026-10-29).
+ * Kept on purpose: a language the user picked for the app is one they read.
  */
 object UserLanguages {
     fun current(): List<Locale> {
