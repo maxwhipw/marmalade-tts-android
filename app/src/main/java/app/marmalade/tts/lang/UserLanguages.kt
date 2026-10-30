@@ -7,7 +7,7 @@ import java.util.Locale
  * The user's languages, in the order Android's Settings → Languages lists
  * them (#99). A per-app language (Settings → Apps → Marmalade → Language)
  * comes first: Android folds it into this process's LocaleList, so
- * `Resources.getSystem()` reads it too (Pixel 6a, Android 16, 2026-10-29).
+ * `Resources.getSystem()` reads it too (seen on the Pixel 6a, 2026-10-29).
  * Kept on purpose: a language the user picked for the app is one they read.
  */
 object UserLanguages {
