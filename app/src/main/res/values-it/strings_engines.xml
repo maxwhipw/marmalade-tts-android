@@ -13,7 +13,6 @@
     <string name="engines_show_fewer">Mostra meno motori</string>
     <!-- The Recommended pill when the recommendations serve several languages; %1$s: language names. -->
     <string name="engines_recommended_for">CONSIGLIATO IN %1$s</string>
-    <string name="engines_recommended_for_short">In %1$s</string>
     <!-- %1$s: the user's languages no engine speaks, e.g. "Bulgarian". -->
     <string name="engines_unspoken_languages">Nessun motore parla ancora %1$s, quindi il consiglio è per l\'inglese.</string>
     <string name="engines_developer_badge">Sviluppatore</string>

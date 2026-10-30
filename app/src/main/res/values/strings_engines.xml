@@ -12,7 +12,6 @@
     <string name="engines_show_fewer">Show fewer engines</string>
     <!-- The Recommended pill when the recommendations serve several languages; %1$s: language names. -->
     <string name="engines_recommended_for">RECOMMENDED FOR %1$s</string>
-    <string name="engines_recommended_for_short">For %1$s</string>
     <!-- %1$s: the user's languages no engine speaks, e.g. "Bulgarian". -->
     <string name="engines_unspoken_languages">No engine speaks %1$s yet, so the recommendation is for English.</string>
     <string name="engines_developer_badge">Developer</string>

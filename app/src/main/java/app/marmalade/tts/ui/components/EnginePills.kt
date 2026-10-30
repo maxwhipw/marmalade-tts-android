@@ -2,7 +2,6 @@ package app.marmalade.tts.ui.components
 
 import android.icu.text.ListFormatter
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -15,72 +14,39 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.marmalade.tts.R
 import app.marmalade.tts.perf.LocaleRecommendation
 import java.util.Locale
 
 /**
- * The Recommended pill's words: [full] as the pill reads today, and the
- * user's [languages] it serves ("German"; null for a one-language user,
- * whose pill just says "Recommended").
+ * The Recommended pill's words, and whether they name the user's languages
+ * ("Recommended for German") or are the plain "Recommended" of a
+ * one-language user.
  */
-data class RecommendedLabel(val full: String, val languages: String? = null)
-
-/**
- * Which pill design the cards draw (#99): Max asked to see three on the
- * phone before choosing, because "Recommended for German" wraps against the
- * rounded ends. Only the debug build's DevStateService sets it; null is
- * today's pill. Remove once he picks, keeping only the chosen design.
- */
-object RecommendedPillVariant {
-    @Volatile var variant: String? = null
-}
+data class RecommendedLabel(val text: String, val namesLanguages: Boolean = false)
 
 /**
  * Small "Recommended" pill. Toast-family container (never the precious accent
- * orange) so it stays warm without flooding the card. Its label names the
- * user's languages when the recommendations serve more than one (#99).
+ * orange) so it stays warm without flooding the card. A label naming the
+ * user's languages (#99) can take two lines, so it gets smaller corners and
+ * more room at the sides: in the round pill the second line hugged the
+ * curved ends (Max picked this "squarer" pill from the lab, 2026-10-30).
  */
 @Composable
 fun RecommendedPill(label: RecommendedLabel = RecommendedLabel(stringResource(R.string.onboarding_recommended))) {
-    val languages = label.languages
-    when (RecommendedPillVariant.variant.takeIf { languages != null }) {
-        // P1: the plain one-line pill, the language as a small line under it.
-        "P1" -> Column {
-            Pill(stringResource(R.string.onboarding_recommended))
-            Text(
-                text = stringResource(R.string.engines_recommended_for_short, languages!!),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 8.dp, top = 2.dp),
-            )
-        }
-        // P2: today's words in a squarer pill with more room at the sides.
-        "P2" -> Pill(label.full, shape = RoundedCornerShape(6.dp), horizontal = 12.dp, vertical = 4.dp)
-        // P3: just the language, starred.
-        "P3" -> Pill("\u2605 " + languages!!.uppercase(LocalConfiguration.current.locales[0]))
-        else -> Pill(label.full)
-    }
-}
-
-@Composable
-private fun Pill(
-    text: String,
-    shape: RoundedCornerShape = RoundedCornerShape(50),
-    horizontal: Dp = 8.dp,
-    vertical: Dp = 2.dp,
-) {
     Text(
-        text = text,
+        text = label.text,
         style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onTertiaryContainer,
         modifier = Modifier
-            .clip(shape)
+            .clip(if (label.namesLanguages) RoundedCornerShape(6.dp) else RoundedCornerShape(50))
             .background(MaterialTheme.colorScheme.tertiaryContainer)
-            .padding(horizontal = horizontal, vertical = vertical),
+            .padding(
+                horizontal = if (label.namesLanguages) 12.dp else 8.dp,
+                vertical = if (label.namesLanguages) 4.dp else 2.dp,
+            ),
     )
 }
 
@@ -115,8 +81,10 @@ fun recommendedLabel(recommendation: LocaleRecommendation, engine: String): Reco
     val languages = recommendation.languagesOf(engine)
     if (!recommendation.namesLanguages || languages.isEmpty()) return RecommendedLabel(stringResource(R.string.onboarding_recommended))
     val ui = LocalConfiguration.current.locales[0]
-    val names = languageNames(languages, ui)
-    return RecommendedLabel(stringResource(R.string.engines_recommended_for, names.uppercase(ui)), names)
+    return RecommendedLabel(
+        stringResource(R.string.engines_recommended_for, languageNames(languages, ui).uppercase(ui)),
+        namesLanguages = true,
+    )
 }
 
 /** "Bulgarian", "Japanese and Chinese": [languages] named in the UI's language [ui]. */
