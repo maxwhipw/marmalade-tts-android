@@ -12,6 +12,7 @@ import app.marmalade.tts.reader.ArticleBlock
 import app.marmalade.tts.reader.ReaderArticle
 import app.marmalade.tts.reader.ReaderPlaybackController
 import app.marmalade.tts.service.MarmaladeSynthService
+import app.marmalade.tts.ui.components.RecommendedPillVariant
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +38,11 @@ import kotlinx.coroutines.launch
 // next launch). `kittenRtf` stores that Kitten benchmark RTF, as if the probe
 // had measured it; a value <= 0 clears it, so the next probe measures again.
 // Each extra is optional. The resulting state is logged under DevState.
+//
+// Issue #99: `--es pill P1|P2|P3` draws the Recommended pill in that design
+// for this process (any other value: today's pill), for the lab's
+// screenshots while Max chooses. Start the activity after it, without a
+// force-stop.
 //
 // Issue #52: `--es speakFile <name> --es voice <voice id>` [`--ef speed <x>`]
 // speaks `files/bench/<name>` in that voice through MarmaladeSynthService,
@@ -71,6 +77,10 @@ class DevStateService : Service() {
             try {
                 if (intent?.hasExtra(EXTRA_ONBOARDED) == true) {
                     settings.setOnboarded(intent.getBooleanExtra(EXTRA_ONBOARDED, true))
+                }
+                if (intent?.hasExtra(EXTRA_PILL) == true) {
+                    RecommendedPillVariant.variant = intent.getStringExtra(EXTRA_PILL)
+                    Log.i(TAG, "pill=${RecommendedPillVariant.variant}")
                 }
                 if (intent?.hasExtra(EXTRA_KITTEN_RTF) == true) {
                     val rtf = intent.getFloatExtra(EXTRA_KITTEN_RTF, 0f).toDouble()
@@ -146,6 +156,7 @@ class DevStateService : Service() {
         const val TAG = "DevState"
         const val EXTRA_ONBOARDED = "onboarded"
         const val EXTRA_KITTEN_RTF = "kittenRtf"
+        const val EXTRA_PILL = "pill"
         const val EXTRA_SPEAK_FILE = "speakFile"
         const val EXTRA_VOICE = "voice"
         const val EXTRA_SPEED = "speed"

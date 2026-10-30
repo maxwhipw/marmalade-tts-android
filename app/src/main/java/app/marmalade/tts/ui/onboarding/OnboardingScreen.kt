@@ -78,6 +78,7 @@ import app.marmalade.tts.install.EngineDescriptor
 import app.marmalade.tts.install.InstallState
 import app.marmalade.tts.perf.LocaleRecommendation
 import app.marmalade.tts.ui.components.MayBeSlowPill
+import app.marmalade.tts.ui.components.RecommendedLabel
 import app.marmalade.tts.ui.components.RecommendedPill
 import app.marmalade.tts.ui.components.ShowMoreEnginesButton
 import app.marmalade.tts.ui.components.UnspokenLanguagesNote
@@ -398,7 +399,7 @@ private fun EnginePickStep(
                             mayBeSlow = card.mayBeSlow,
                             recommendedLabel = if (card.showsRecommended) {
                                 recommendation?.let { recommendedLabel(it, card.descriptor.name) }
-                                    ?: stringResource(R.string.onboarding_recommended)
+                                    ?: RecommendedLabel(stringResource(R.string.onboarding_recommended))
                             } else {
                                 null
                             },
@@ -480,7 +481,7 @@ private fun EngineCard(
     engine: EngineDescriptor,
     isSelected: Boolean,
     mayBeSlow: Boolean,
-    recommendedLabel: String?,
+    recommendedLabel: RecommendedLabel?,
     isBuiltIn: Boolean,
     onToggle: () -> Unit,
 ) {

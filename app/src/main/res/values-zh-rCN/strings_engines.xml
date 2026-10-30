@@ -12,6 +12,7 @@
     <string name="engines_show_fewer">收起引擎</string>
     <!-- The Recommended pill when the recommendations serve several languages; %1$s: language names. -->
     <string name="engines_recommended_for">推荐用于%1$s</string>
+    <string name="engines_recommended_for_short">适用于%1$s</string>
     <!-- %1$s: the user's languages no engine speaks, e.g. "Bulgarian". -->
     <string name="engines_unspoken_languages">目前还没有引擎能说%1$s，因此推荐的是英语引擎。</string>
     <string name="engines_developer_badge">开发者</string>

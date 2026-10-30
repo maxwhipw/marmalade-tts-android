@@ -12,6 +12,7 @@
     <string name="engines_show_fewer">कम इंजन दिखाएँ</string>
     <!-- The Recommended pill when the recommendations serve several languages; %1$s: language names. -->
     <string name="engines_recommended_for">%1$s के लिए सुझाया गया</string>
+    <string name="engines_recommended_for_short">%1$s के लिए</string>
     <!-- %1$s: the user's languages no engine speaks, e.g. "Bulgarian". -->
     <string name="engines_unspoken_languages">अभी कोई इंजन %1$s नहीं बोलता, इसलिए सुझाव अंग्रेज़ी के लिए है।</string>
     <string name="engines_developer_badge">डेवलपर</string>

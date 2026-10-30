@@ -65,6 +65,7 @@ import app.marmalade.tts.install.VoicePackSummary
 import app.marmalade.tts.ui.components.EngineSpecColumn
 import app.marmalade.tts.ui.components.MarmaladeCard
 import app.marmalade.tts.ui.components.MayBeSlowPill
+import app.marmalade.tts.ui.components.RecommendedLabel
 import app.marmalade.tts.ui.components.RecommendedPill
 import app.marmalade.tts.ui.components.ShowMoreEnginesButton
 import app.marmalade.tts.ui.components.UnspokenLanguagesNote
@@ -330,7 +331,7 @@ private fun SourceSegment(
 private fun EngineCard(
     engine: EngineDescriptor,
     /** The Recommended pill's text ([recommendedLabel]); null for no pill. */
-    recommendedLabel: String?,
+    recommendedLabel: RecommendedLabel?,
     /** Predicted to stutter on this phone (#99): the warning pill. */
     mayBeSlow: Boolean,
     state: InstallState,
