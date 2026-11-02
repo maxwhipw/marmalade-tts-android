@@ -16,6 +16,9 @@ This project follows [Semantic Versioning](https://semver.org/).
   rebuild its database from scratch, the voice lists stayed empty ("No voices
   available") until you cleared the app's data. Marmalade now restores its
   voice catalog on the next start.
+- **Setup is readable with Android 16's expanded dark theme** (GitHub #39):
+  the screens no longer turn light behind light text when the phone's dark
+  theme is set to darken every app.
 
 ## [1.3.3] - 2026-10-23
 

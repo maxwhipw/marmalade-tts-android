@@ -134,7 +134,8 @@ app/src/main/
     ui/               Compose screens, ViewModels, navigation, theme
   res/
     drawable/         9 mascot vectors (3 used: happy, speaking, focused)
-    values/           strings.xml, themes.xml, colors.xml
+    values/           strings*.xml, themes.xml
+    values-night/     themes.xml (dark window theme, see Known quirks)
     xml/              tts_engine.xml (TTS engine descriptor)
   assets/             (currently empty)
   AndroidManifest.xml
@@ -1674,6 +1675,14 @@ patterns. Don't read SherpaTTS source files into a context that will
 write Marmalade code.
 
 ## Known quirks / recent gotchas
+
+- **The window theme must be dark at night, or Android 16 inverts the app
+  (#106, GitHub #39).** Android 16 QPR2's "Expanded" dark theme inverts any
+  window whose theme has `isLightTheme=true`; HWUI inverts filled areas only,
+  so Compose's own dark page turned cream under light text. Compose draws
+  both themes, so `values-night/themes.xml` gives `Theme.MarmaladeTts` a dark
+  parent (`isLightTheme=false`), which is Android's opt-out
+  (`ViewRootImpl.determineForceDarkType`). Keep the two theme files in step.
 
 - **The fdroid release APK carries no ART baseline profile (#90).** F-Droid
   rebuilds the app and byte-compares it with our GitHub APK. AGP's compiled
