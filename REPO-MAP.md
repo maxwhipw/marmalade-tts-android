@@ -1185,7 +1185,16 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   `OneShotVoice.Explicit.sentencePauseMs`, `EXTRA_SENTENCE_PAUSE_MS`,
   `SynthParams.sentencePauseMs`).
 - `data/db/AppAliasMapping.kt` + DAO — per-app routing (packageName
-  → aliasId)
+  → aliasId). `aliasId` is deliberately **not a foreign key**: the alias
+  upsert is a REPLACE (delete + insert), so a cascade would drop an app's
+  routing on every alias edit (`text_rule.scope` has the same trap). So
+  `AliasViewModel.delete` and `promoteToPrimary` call
+  `releaseAppsRoutedTo`, `AppRoutingViewModel` runs `deleteOrphans()` when
+  it starts, and its `mappings` hides rows naming a missing alias. The
+  routing sheet never shows an alias id (GitHub #32 showed "Routed to
+  <uuid>" and regressed once; `AppRoutingViewModelTest`,
+  `AliasViewModelTest.deletingAnAlias_freesItsAppsToBeRoutedElsewhere`,
+  `AppAliasMappingDaoTest` guard it).
 - `data/SettingsRepository.kt` — DataStore Prefs (theme preset, theme
   mode, primary alias name, keep-engine-loaded, per-engine preprocessing
   enables, the last "What's new" notes seen — see Navigation). `keepEngineLoaded` is **stored but unused** as of v0.1.16

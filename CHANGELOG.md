@@ -19,6 +19,11 @@ This project follows [Semantic Versioning](https://semver.org/).
 - **Setup is readable with Android 16's expanded dark theme** (GitHub #39):
   the screens no longer turn light behind light text when the phone's dark
   theme is set to darken every app.
+- **Per-app routing after deleting an alias** (GitHub #32): deleting an
+  alias now frees the apps that were routed to it, so they can be routed to
+  another alias again. Before, the routing sheet showed such an app as
+  "Routed to" a long code and wouldn't let it be ticked. Apps left stuck
+  this way by earlier versions are freed when you open the Aliases tab.
 
 ## [1.3.3] - 2026-10-23
 
