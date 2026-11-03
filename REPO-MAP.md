@@ -1720,7 +1720,8 @@ write Marmalade code.
   engine `evicting` in the same locked section where it decides the engine
   is idle, and `beginSynth` waits until that release finishes, so a new
   synthesis never runs into a release (`PocketEngine.release()` aborts a
-  running synthesis). The wait is one release of an idle engine.
+  running synthesis). The wait lasts as long as that release (closing the
+  engine's sessions, after any warmup or benchmark holding its locks).
 
 - **Release builds keep `Log.i/w/e`; only `Log.d/v` are stripped (#117).**
   `proguard-rules.pro` removes debug and verbose calls, so any spoken text in

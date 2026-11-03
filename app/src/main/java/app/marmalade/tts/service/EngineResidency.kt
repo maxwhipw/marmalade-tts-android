@@ -102,7 +102,8 @@ class EngineResidency internal constructor(
      */
     override fun beginSynth(engineName: String) {
         synchronized(stateLock) {
-            // Bounded by one release of an idle engine: closing its sessions.
+            // As long as that release takes: closing the engine's sessions,
+            // after any warmup or benchmark holding its locks.
             while (engineName in evicting) (stateLock as Object).wait()
             inFlight[engineName] = (inFlight[engineName] ?: 0) + 1
             lastActivated[engineName] = clock()

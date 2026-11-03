@@ -26,7 +26,6 @@ import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
@@ -195,8 +194,8 @@ class CloudApiEngine @Inject constructor(
             try {
                 block { action ->
                     abort.set(action)
-                    // Cancelled before the request could register: abort now.
-                    if (!isActive) abort.getAndSet(null)?.invoke()
+                    // Cancelled before the request registered: don't start it.
+                    ensureActive()
                 }
             } catch (e: IOException) {
                 ensureActive()
