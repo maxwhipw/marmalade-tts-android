@@ -30,24 +30,22 @@ and its own sessions, not here.
 
 ## Guardrails that have bitten before
 
-- **One Gradle build at a time on marmalade, across all sessions.** Wrap
-  every build as `flock ~/.cache/marmalade-gradle.lock ./gradlew ...`.
-  Parallel child builds ran marmalade out of memory (2026-10-08 OOM;
-  2026-10-09: 3 builds, 1.2 GB free, 23 GB swap). Do NOT run
-  `./gradlew --stop`: it kills every session's daemon, including a build
-  another session is running. Idle daemons exit on their own after 10 min
-  (`org.gradle.daemon.idletimeout` in ~/.gradle/gradle.properties).
-  **Add `--no-daemon -Pkotlin.compiler.execution.strategy=in-process`** so
-  the memory frees the moment the build ends. A warm Gradle daemon (4 GB
-  heap) plus its Kotlin daemon (~2 GB) idling for those 10 minutes, next to
-  another project's build daemon and a dozen Claude sessions, froze marmalade
-  until it had to be reset (2026-10-17 17:54-18:02).
-  **Prefix with `nice -n 19 ionice -c3`** and, while iterating, build only
-  what you need (`compileFdroidDebugKotlin`, one `--tests` class); run the
-  full two-flavour suite + R8 smoke once before reporting. A full child
-  build pushed the hub to load 30 and 28 GB swap and stalled Max's voice
-  assistant (2026-11-02). The heavy-work box has the SDK but no JDK yet; builds
-  move there once Max installs `openjdk-21-jdk-headless`.
+- **Full Gradle builds run on the heavy-work box, not the hub** (the hub
+  hosts Max's voice assistant and every session; a full child build pushed
+  it to load 30 and 28 GB swap, 2026-11-02). Use the local helper
+  `tts-remote-build <checkout> <gradle args>`: it copies the checkout's
+  tracked + untracked-not-ignored files over, runs Gradle there under its
+  build lock, copies `app/build/outputs` and `test-results` back (install
+  on the 6a from the hub as before), and exits 3 without building when a
+  game is running: wait, don't fall back to a full build on the hub. Hosts
+  and the game rule: the global `max-machines` skill.
+  On the hub, only small steps (e.g. `compileFdroidDebugKotlin`, one
+  `--tests` class), as `nice -n 19 ionice -c3 flock
+  ~/.cache/marmalade-gradle.lock ./gradlew --no-daemon
+  -Pkotlin.compiler.execution.strategy=in-process ...`: one build at a time
+  across sessions, and the flags free the memory when it ends (a warm 4 GB
+  Gradle daemon + 2 GB Kotlin daemon froze the hub, 2026-10-17). Never
+  `./gradlew --stop`: it kills every session's daemon.
 - **Benches and automated device tests run on the Pixel 6a** (agents'
   test phone, always connected; see global CLAUDE.md). The Pixel 8a is
   Max's daily phone: install there only builds Max is to test himself.
