@@ -1305,6 +1305,13 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     if listed), and `resolveSynthParams` treats that substitute as an
     auto-fill echo, so the primary still speaks. Reproduce a client's view
     with the smoke probe's `voices` mode (`scripts/release-smoke/README.md`).
+  - **Cloud voices are listed last** (`advertisableVoices`, #117): the DAO
+    orders by engine id and `cloud-api-v1` sorts first. Locale defaults go
+    through `localeDefaultVoice`: an on-device voice of the language beats a
+    cloud voice of the exact region (the in-app rule,
+    `VoiceForLanguage.installedVoiceFor`); a cloud voice answers only for a
+    language no on-device voice speaks. Whether other apps may pick or be
+    offered cloud voices at all is #122.
 - `service/CheckVoiceDataActivity.kt` — Android invokes this to
   enumerate installed voices (BCP-47 → ISO-639-3 conversion). Filters
   through `MarmaladeTtsService.advertisableVoices`, the same rule the
@@ -1684,6 +1691,15 @@ patterns. Don't read SherpaTTS source files into a context that will
 write Marmalade code.
 
 ## Known quirks / recent gotchas
+
+- **Release builds keep `Log.i/w/e`; only `Log.d/v` are stripped (#117).**
+  `proguard-rules.pro` removes debug and verbose calls, so any spoken text in
+  an info, warn or error line reaches logcat and bug-report zips. Log lengths
+  and counts there; text goes in `Log.d` or nowhere. `ReleaseLogHygieneTest`
+  scans the sources for the shapes that leaked (a `text="…"` summary field,
+  `$text`/`$line`-style interpolation anywhere in a `Log.[iwe](…)` call,
+  multi-line calls included; extend its variable list when a new name holds
+  user text).
 
 - **The window theme must be dark at night, or Android 16 inverts the app
   (#106, GitHub #39).** Android 16 QPR2's "Expanded" dark theme inverts any
