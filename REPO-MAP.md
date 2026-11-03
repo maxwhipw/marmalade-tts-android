@@ -152,7 +152,26 @@ app/src/main/
 - **Data**: Room (v13 schema, 4 entities) for voice/alias/per-app/effect
   mappings; DataStore Preferences for user settings (theme, primary
   alias, per-engine preprocessing rule toggles).
-- **Engines**: Vendored Sherpa-ONNX AAR (`libs/sherpa-onnx-static-link-onnxruntime-1.13.2.aar`).
+- **Engines**: every shipping engine runs its ONNX graphs directly on
+  Microsoft's `com.microsoft.onnxruntime:onnxruntime-android` (1.26.0, from
+  Maven; the vendored sherpa-onnx AAR is gone). **Stay at ORT 1.28 or lower
+  (#126).** From 1.29.0 on the AAR declares a ContentProvider
+  (`ai.onnxruntime.TelemetryInitializer`, authority
+  `${applicationId}.onnxruntime_telemetry_initializer`) that starts a 1DS
+  telemetry client at every launch, merges `ACCESS_NETWORK_STATE`, and its
+  `libonnxruntime.so` posts to `mobile.events.data.microsoft.com` (checked in
+  the 1.30.0 and 1.31.1 AARs; 1.26.0 and 1.28.0 have none of it). PRIVACY.md
+  promises no telemetry. Two build guards in `app/build.gradle.kts` fail a
+  bump: `check<Variant>TelemetryManifest` (merged manifest: the provider, its
+  authority or `ACCESS_NETWORK_STATE`; before every assemble, bundle and unit
+  test run) and `check<Variant>NativeTelemetry` (the endpoint in any packaged
+  `.so`; after every assemble). A bump past 1.28 is Max's decision (frozen
+  build input, F-Droid reproducibility) and would need: the provider and the
+  permission removed (`tools:node="remove"`), `ORT_DISABLE_TELEMETRY=1` set
+  before ORT starts, `OrtEnvironment.setTelemetry(false)`, proof on a phone
+  that nothing reaches Microsoft, and the native guard relaxed, since the
+  client code would still ship in the `.so`. Same pin and guards as
+  marmalade-stt-android (#138, its ARCHITECTURE D3).
   Models download separately per engine (setup recommends one per
   device: see "Engine speed + recommendation"). Since v0.1.19 Kokoro is **multi-language** — 53 voices
   (52 offered since Sky's retirement, issue #2) across American + British English, Spanish, French, Hindi, Italian,
