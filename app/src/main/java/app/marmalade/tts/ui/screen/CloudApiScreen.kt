@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -292,8 +293,12 @@ private fun ProviderCard(
             val modelSummary = provider.models.joinToString { it.displayName }
             Text(
                 text = when {
-                    keyed && voiceCount > 0 ->
-                        stringResource(R.string.engines_cloud_voice_summary, voiceCount, modelSummary)
+                    keyed && voiceCount > 0 -> pluralStringResource(
+                        R.plurals.engines_cloud_voice_summary,
+                        voiceCount,
+                        voiceCount,
+                        modelSummary,
+                    )
                     keyed -> stringResource(R.string.engines_cloud_syncing)
                     else -> stringResource(R.string.engines_cloud_key_hint, provider.keyHint)
                 },
