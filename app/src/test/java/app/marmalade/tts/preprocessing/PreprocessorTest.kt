@@ -173,6 +173,31 @@ class PreprocessorTest {
     }
 
     @Test
+    fun currency_oneDigitFractionIsTenthsNotCents() {
+        // #121 CORRECT-10: "$3.5" is three and a half dollars. Before, the
+        // fraction's digits were read as the cent count ("5 cents").
+        assertEquals("3 dollars and 50 cents", only("currency", "\$3.5"))
+        assertEquals("50 cents", only("currency", "\$0.5"))
+        assertEquals("2 pounds and 10 pennies", only("currency", "£2.1"))
+    }
+
+    @Test
+    fun currency_scaleWordKeepsTheAmountWhole() {
+        // #121 CORRECT-10: "$1.5 billion" is not "1 dollar and 5 cents
+        // billion". The amount and its scale word come first, the currency
+        // name after, and the number rule reads the decimal.
+        assertEquals("1.5 billion dollars", only("currency", "\$1.5 billion"))
+        assertEquals("5 million dollars ago", only("currency", "\$5 million ago"))
+        assertEquals("1 million euros", only("currency", "€1 million"))
+        assertEquals(
+            "one point five billion dollars",
+            preprocessor.apply("\$1.5 billion", setOf("currency", "number")),
+        )
+        // A word that only starts like a scale word is no scale word.
+        assertEquals("5 dollars thousandfold", only("currency", "\$5 thousandfold"))
+    }
+
+    @Test
     fun currency_overflowingAmountIsLeftUnchanged() {
         // >19 digits overflows Long. Must pass through untouched instead
         // of throwing NumberFormatException out of the synthesis pipeline

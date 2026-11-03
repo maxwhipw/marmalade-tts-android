@@ -186,7 +186,11 @@ object PreprocessingRules {
     // The fraction capture spans the full run (`\d+`, not `\d{1,2}`) so
     // over-long decimals ($3.501) can be rejected in the callback rather than
     // partially matched ($3.50 + a stray "1"). Mirrors ts/src/preprocessing.ts.
-    private val currencyRegex = Regex("([\$£€¥])($INT_GROUPED(?:\\.\\d+)?)")
+    // A scale word after the amount ("$1.5 billion") is captured too: the
+    // amount and the scale come first and the currency name after ("1.5
+    // billion dollars"), leaving the decimal to the number rule (#121).
+    private val currencyRegex =
+        Regex("([\$£€¥])($INT_GROUPED(?:\\.\\d+)?)(?:\\s+((?i:thousand|million|billion|trillion))\\b)?")
 
     // Singular/plural names per unit. Plurals are explicit per currency:
     // yen is invariant (no "s"), so "¥100" reads "100 yen", not "100 yens".
@@ -215,7 +219,10 @@ object PreprocessingRules {
             val sym = m.groupValues[1]
             val amount = m.groupValues[2]
             val names = currencySymbols[sym] ?: CurrencyNames("units", "units", "", "")
-            if ("." in amount) {
+            val scale = m.groupValues[3]
+            if (scale.isNotEmpty()) {
+                "$amount $scale ${names.majorPlural}"
+            } else if ("." in amount) {
                 val parts = amount.split(".", limit = 2)
                 // Over-long decimal (>2 fraction digits) is not a currency minor
                 // unit — "$3.501" is not "3 dollars 50 cents 1". Leave the token
@@ -226,7 +233,8 @@ object PreprocessingRules {
                 // match unchanged rather than throwing out of the pipeline
                 // (same policy as expandOrdinal / expandNumber).
                 val majorN = parts[0].replace(",", "").ifEmpty { "0" }.toLongOrNull() ?: return@replace m.value
-                val minorN = parts[1].ifEmpty { "0" }.toLongOrNull() ?: return@replace m.value
+                // One fraction digit is tenths: "$3.5" is 50 cents, not 5 (#121).
+                val minorN = parts[1].padEnd(2, '0').toLongOrNull() ?: return@replace m.value
                 val pieces = mutableListOf<String>()
                 if (majorN > 0L) {
                     pieces += "$majorN ${if (majorN == 1L) names.majorSingular else names.majorPlural}"

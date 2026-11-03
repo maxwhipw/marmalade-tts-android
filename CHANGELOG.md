@@ -48,6 +48,9 @@ This project follows [Semantic Versioning](https://semver.org/).
   initial ("Prof. Smith", "Fig. 3", "J. R. Tolkien") either. Before, a
   Kitten voice took a full sentence pause there, and a VITS voice could
   read "Prof." on its own.
+- **Prices with one decimal and a scale word**: "$3.5" is read as "3
+  dollars and 50 cents", not "5 cents", and "$1.5 billion" as "1.5 billion
+  dollars", not "1 dollar and 5 cents billion".
 
 ## [1.3.3] - 2026-10-23
 
