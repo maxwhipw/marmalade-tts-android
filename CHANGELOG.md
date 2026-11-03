@@ -43,6 +43,14 @@ This project follows [Semantic Versioning](https://semver.org/).
 - **Kokoro voices read through abbreviations**: a Kokoro voice no longer
   breaks off after the period of an abbreviation, an initial or an acronym
   ("Fig. 3", "Dr. Smith", "the U.S. Army") as if the sentence had ended.
+- **Effect names in your language**: the built-in effects ("Cave",
+  "Telephone" and the rest) showed in English in every language. On the
+  Effects tab they now follow the app's language, and a duplicated effect is
+  named "… copy" in your language too.
+- **Smaller fixes**: an open dialog or sheet stays open when you rotate the
+  phone; a cloud provider with one voice says "1 voice", not "1 voices";
+  TalkBack's heading navigation finds each screen's title, and it reads an
+  effect's chips in full ("Low-pass, 3446 Hz" rather than "LP 3446Hz").
 
 ## [1.3.3] - 2026-10-23
 
