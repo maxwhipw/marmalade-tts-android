@@ -535,9 +535,10 @@ object PreprocessingRules {
     // "<3" (or "<33") standing alone is a heart, read "heart". The html
     // rule is where it stopped being eaten as a tag (#121), and where
     // "&lt;3" becomes "<3". Left alone, the number rule made it "<three".
-    // Spaced ("x < 3") and glued ("x<3") comparisons don't match. The CLI
-    // still reads "<three".
-    private val heartRegex = Regex("(?<!\\S)<3+(?![^\\s\\p{P}])")
+    // Spaced ("x < 3") and glued ("x<3") comparisons don't match, nor does
+    // "<" before a number ("<3%", "<3.5", "<3,000"). The CLI still reads
+    // "<three".
+    private val heartRegex = Regex("(?<![^\\s(\\[\"'‘“])<3+(?=$|\\s|[.,!?;:)\\]\"'’”](?!\\w))")
 
     private fun stripHtml(text: String): String {
         // Tag-strip first (kills real tags), THEN entity-decode so literal

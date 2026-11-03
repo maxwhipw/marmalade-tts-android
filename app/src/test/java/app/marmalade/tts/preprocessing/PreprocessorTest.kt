@@ -449,7 +449,7 @@ class PreprocessorTest {
     fun html_leavesAngleBracketsThatAreNoTag() {
         // #121 CORRECT-9: the tag rule ate everything from a "<" to the next
         // ">", whatever lay between.
-        assertEquals("I <3 you. Later -> go", only("html", "I <3 you. Later -> go"))
+        assertEquals("I heart you. Later -> go", only("html", "I <3 you. Later -> go"))
         assertEquals("if x < 5 and y > 3", only("html", "if x < 5 and y > 3"))
         assertEquals("a <\nb> c", only("html", "a <\nb> c"))
     }
@@ -610,6 +610,11 @@ class PreprocessorTest {
         assertEquals("x less than three.", kitten("x < 3"))
         assertEquals("x<3", only("html", "x<3"))
         assertEquals("a <3b", only("html", "a <3b"))
+        assertEquals("inflation <3% now", only("html", "inflation <3% now"))
+        assertEquals("files <3.5 GB", only("html", "files <3.5 GB"))
+        assertEquals("<3,000 users", only("html", "<3,000 users"))
+        assertEquals("<3-5 days", only("html", "<3-5 days"))
+        assertEquals("(heart), heart", only("html", "(<3), <3"))
         // Accepted: shorthand without a space after "<" reads as a heart.
         assertEquals("n heart items", only("html", "n <3 items"))
     }
