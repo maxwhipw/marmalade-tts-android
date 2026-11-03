@@ -40,6 +40,9 @@ This project follows [Semantic Versioning](https://semver.org/).
   only.
 - **Licences**: the licence list now credits Apache Commons IO and Apache
   Commons Lang, which ship with Commons Compress.
+- **Kokoro voices read through abbreviations**: a Kokoro voice no longer
+  breaks off after the period of an abbreviation, an initial or an acronym
+  ("Fig. 3", "Dr. Smith", "the U.S. Army") as if the sentence had ended.
 
 ## [1.3.3] - 2026-10-23
 
