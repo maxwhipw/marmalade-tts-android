@@ -1216,7 +1216,11 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   said", "approx. 5") or the period ends an abbreviation, an initial or
   letters joined by periods ("Fig.", "Dr.", "J.", "U.S."). Clause marks and
   word cuts never take one. A blank line takes the paragraph pause (1.5×),
-  inside the same engine request.
+  inside the same engine request. Kokoro's `planByTokens` doesn't cut a piece
+  at such an abbreviation's period either (`SentenceGaps.isAbbreviation`,
+  #98); only that part of the rule, so text without an abbreviation plans
+  exactly as before. The other engines' chunkers (`TextChunker.chunk`,
+  `clauseChunks`) still cut there.
 - **Who adds it.** `TtsEngine.synthesize/synthesizeStream(…, sentencePauseMs)`
   carries it; each engine puts it where its audio has a sentence end:
   - Kitten: on its own gap after a chunk (`kittenGapMs`); it already renders

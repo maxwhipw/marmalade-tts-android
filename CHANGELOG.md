@@ -24,6 +24,9 @@ This project follows [Semantic Versioning](https://semver.org/).
   another alias again. Before, the routing sheet showed such an app as
   "Routed to" a long code and wouldn't let it be ticked. Apps left stuck
   this way by earlier versions are freed when you open the Aliases tab.
+- **Kokoro voices read through abbreviations**: a Kokoro voice no longer
+  breaks off after the period of an abbreviation, an initial or an acronym
+  ("Fig. 3", "Dr. Smith", "the U.S. Army") as if the sentence had ended.
 
 ## [1.3.3] - 2026-10-23
 
