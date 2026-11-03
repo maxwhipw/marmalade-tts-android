@@ -13,6 +13,7 @@ import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroGermanVoiceCatalog
+import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.VoiceMeta
@@ -1542,6 +1543,34 @@ class MarmaladeTtsServiceTest {
         installCloudVoices("bf_alice")
 
         assertEquals(jennyVoiceId, service.onGetDefaultVoiceNameFor("eng", "GBR", ""))
+    }
+
+    private val cloudAlice = VoiceMeta(
+        id = "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:bf_alice",
+        engine = CloudApiVoiceCatalog.ENGINE,
+        displayName = "Alice",
+        languageCode = "en-GB",
+        sampleRate = 24_000,
+        gender = null,
+    )
+
+    @Test
+    fun englishDefaultVoiceId_anOnDeviceVoiceOfTheLanguageBeatsACloudVoiceOfTheRegion() {
+        // Only en-US voices on device (Pocket) and a cloud en-GB voice: an
+        // en-GB request must still get an on-device voice, the in-app rule
+        // (VoiceForLanguage.installedVoiceFor). Region matching used to pick
+        // the cloud voice before language matching was tried.
+        val advertised = listOf(cloudAlice) + PocketVoiceCatalog.voices
+
+        val picked = MarmaladeTtsService.englishDefaultVoiceId(null, "GBR", advertised)
+        assertEquals(PocketVoiceCatalog.ENGINE, advertised.single { it.id == picked }.engine)
+    }
+
+    @Test
+    fun localeDefaultVoice_fallsBackToACloudVoiceOnlyWhenNoOnDeviceVoiceSpeaksTheLanguage() {
+        // Whether such a voice should be offered at all is #122; until then
+        // a cloud-only language keeps its cloud default.
+        assertEquals(cloudAlice, MarmaladeTtsService.localeDefaultVoice("eng", "GBR", listOf(cloudAlice)))
     }
 
     // ----------------------------------------------------------------------
