@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -105,7 +106,8 @@ fun EffectsScreen(
         }
     }
     val preview by viewModel.preview.collectAsStateWithLifecycle()
-    var pendingDelete by remember { mutableStateOf<EffectCard?>(null) }
+    // By id, so the confirm survives rotation and other config changes (#118 UI-13).
+    var pendingDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -153,22 +155,24 @@ fun EffectsScreen(
                     onStop = viewModel::stopPreview,
                     onEdit = { onEdit(card.id) },
                     onDuplicate = { onDuplicate(card.id) },
-                    onDelete = { pendingDelete = card },
+                    onDelete = { pendingDeleteId = card.id },
                 )
             }
         }
     }
 
-    pendingDelete?.let { card ->
+    effects.firstOrNull { it.id == pendingDeleteId }?.let { card ->
         AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text(stringResource(R.string.effects_delete_title, card.name)) },
+            onDismissRequest = { pendingDeleteId = null },
+            title = {
+                Text(stringResource(R.string.effects_delete_title, effectDisplayName(card.id, card.name)))
+            },
             text = { Text(stringResource(R.string.effects_delete_message)) },
             confirmButton = {
                 Button(
                     onClick = {
                         viewModel.delete(card.id)
-                        pendingDelete = null
+                        pendingDeleteId = null
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
@@ -177,7 +181,7 @@ fun EffectsScreen(
                 ) { Text(stringResource(R.string.effects_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
+                TextButton(onClick = { pendingDeleteId = null }) {
                     Text(stringResource(R.string.effects_cancel))
                 }
             },
