@@ -504,11 +504,12 @@ object PreprocessingRules {
     // Strip tags, decode entities. CLI: _html_strip + _html.
     //
     // A tag is "<", an optional "/", "!" or "?", a letter, then anything but
-    // angle brackets and line breaks up to ">"; a comment is <!-- … -->.
+    // angle brackets up to ">" (attributes may wrap lines); a comment is
+    // <!-- … -->.
     // "<[^>]+>" ate the prose between any "<" and the next ">" ("I <3 you
     // -> me", "x < 5 and y > 3"; #121). The CLI still has the old pattern.
 
-    private val htmlTagRegex = Regex("<!--[\\s\\S]*?-->|<[/!?]?[A-Za-z][^<>\\n]*>")
+    private val htmlTagRegex = Regex("<!--[\\s\\S]*?-->|<[/!?]?[A-Za-z][^<>]*>")
     private val HTML_ENTITIES: Map<String, String> = mapOf(
         "&amp;" to "&",
         "&lt;" to "<",

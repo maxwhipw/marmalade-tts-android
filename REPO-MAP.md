@@ -1096,7 +1096,7 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   (numbers, abbreviations, symbols, etc.); `ALL`'s order is the order they
   run. Deliberate differences from the CLI's `ts/src/preprocessing.ts`
   (#121): the html rule strips only tag-shaped text
-  (`<!--…-->|<[/!?]?[A-Za-z][^<>\n]*>`), and the currency rule reads a
+  (`<!--…-->|<[/!?]?[A-Za-z][^<>]*>`), and the currency rule reads a
   one-digit fraction as tenths and keeps a following scale word ("$1.5
   billion" → "1.5 billion dollars"). `hashtag` runs right before `number`,
   as in the CLI, so "#1" is "number one".

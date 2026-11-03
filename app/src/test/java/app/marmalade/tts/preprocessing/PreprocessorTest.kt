@@ -460,6 +460,8 @@ class PreprocessorTest {
             "Read this now",
             only("html", "<a href=\"https://example.com\">Read</a> <b>this</b><br/> <!-- note --> now"),
         )
+        // A tag whose attributes wrap onto a second line.
+        assertEquals("Hi", only("html", "<div style=\"color: red;\"\n class=\"x\">Hi</div>"))
     }
 
     @Test
