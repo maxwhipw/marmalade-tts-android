@@ -87,9 +87,8 @@ import app.marmalade.tts.ui.theme.depth
 // -----------------------------------------------------------------------------
 
 /**
- * The effects catalog — the seeded CLI presets (Cave, Robot, Telephone,
- * Chipmunk, Deep, Whisper, Stadium, Megaphone, Slow deep, Fast high) plus any
- * user-created effects, shown as cards. Mirrors the Engines screen idiom.
+ * The effects catalog — the seeded built-ins ([app.marmalade.tts.data.BuiltinEffects])
+ * plus any user-created effects, shown as cards. Mirrors the Engines screen idiom.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
