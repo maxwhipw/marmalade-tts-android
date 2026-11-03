@@ -517,7 +517,8 @@ object PreprocessingRules {
     // angle brackets up to ">" (attributes may wrap lines); a comment is
     // <!-- … -->.
     // "<[^>]+>" ate the prose between any "<" and the next ">" ("I <3 you
-    // -> me", "x < 5 and y > 3"; #121). The CLI still has the old pattern.
+    // -> me", "x < 5 and y > 3"; #121). The CLI's HTML_TAG is the same
+    // pattern (marmalade-tts-cli #46).
 
     private val htmlTagRegex = Regex("<!--[\\s\\S]*?-->|<[/!?]?[A-Za-z][^<>]*>")
     private val HTML_ENTITIES: Map<String, String> = mapOf(
