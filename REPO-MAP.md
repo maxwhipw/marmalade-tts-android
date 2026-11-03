@@ -1092,8 +1092,14 @@ and `MarmaladeSynthService` is its foreground host. System TTS
 
 ### Preprocessing
 - `preprocessing/Preprocessor.kt` — applies the rule set
-- `preprocessing/PreprocessingRules.kt` — 15 rules ported from CLI
-  (numbers, abbreviations, symbols, etc.)
+- `preprocessing/PreprocessingRules.kt` — 23 rules ported from CLI
+  (numbers, abbreviations, symbols, etc.); `ALL`'s order is the order they
+  run. Deliberate differences from the CLI's `ts/src/preprocessing.ts`
+  (#121): the html rule strips only tag-shaped text
+  (`<!--…-->|<[/!?]?[A-Za-z][^<>]*>`), and the currency rule reads a
+  one-digit fraction as tenths and keeps a following scale word ("$1.5
+  billion" → "1.5 billion dollars"). `hashtag` runs right before `number`,
+  as in the CLI, so "#1" is "number one".
 - `preprocessing/EngineProfiles.kt` — default rule sets per engine
 - `preprocessing/EmojiProsody.kt` — detects emoji → emotion mapping
 - `preprocessing/ProsodyApplier.kt` — applies emotion to engine
@@ -1216,11 +1222,16 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   said", "approx. 5") or the period ends an abbreviation, an initial or
   letters joined by periods ("Fig.", "Dr.", "J.", "U.S."). Clause marks and
   word cuts never take one. A blank line takes the paragraph pause (1.5×),
-  inside the same engine request. Kokoro's `planByTokens` doesn't cut a piece
-  at such an abbreviation's period either (`SentenceGaps.isAbbreviation`,
-  #98); only that part of the rule, so text without an abbreviation plans
-  exactly as before. The other engines' chunkers (`TextChunker.chunk`,
-  `clauseChunks`) still cut there.
+  inside the same engine request. No `TextChunker` split cuts at such an
+  abbreviation's period either (`SentenceGaps.isAbbreviation`): Kokoro's
+  `planByTokens` (#98), `chunk` for Pocket, VITS and cloud, and Kitten's
+  `clauseChunks` (#124). A line break after it still splits. "I" and a
+  lower-case letter not before a digit ("did I.", "Così è.") are words, not
+  initials (#124 review); "plan B." still reads as an initial. Only that part
+  of the rule, so text without an abbreviation chunks exactly as before. With
+  the default text rules the `abbreviation` rule has already rewritten "Dr.",
+  "Mr.", "St.", "U.S." and the like, so what reaches the chunkers is "Prof.",
+  "Fig.", "vol.", initials, and everything when that rule is off.
 - **Who adds it.** `TtsEngine.synthesize/synthesizeStream(…, sentencePauseMs)`
   carries it; each engine puts it where its audio has a sentence end:
   - Kitten: on its own gap after a chunk (`kittenGapMs`); it already renders
