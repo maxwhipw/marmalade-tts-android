@@ -47,6 +47,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -57,6 +59,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.marmalade.tts.R
 import app.marmalade.tts.audio.EffectBlock
 import app.marmalade.tts.ui.components.MarmaladeCard
+import app.marmalade.tts.ui.components.effectDisplayName
+import app.marmalade.tts.ui.components.effectDisplayOrder
 import app.marmalade.tts.ui.theme.depth
 
 // -----------------------------------------------------------------------------
@@ -92,7 +96,14 @@ fun EffectsScreen(
     onDuplicate: (String) -> Unit,
     viewModel: EffectsViewModel = hiltViewModel(),
 ) {
-    val effects by viewModel.effects.collectAsStateWithLifecycle()
+    val stored by viewModel.effects.collectAsStateWithLifecycle()
+    val resources = LocalContext.current.resources
+    val locale = LocalConfiguration.current.locales[0]
+    val effects = remember(stored, locale) {
+        effectDisplayOrder(stored, locale, EffectCard::isBuiltin) {
+            effectDisplayName(resources, it.id, it.name)
+        }
+    }
     val preview by viewModel.preview.collectAsStateWithLifecycle()
     var pendingDelete by remember { mutableStateOf<EffectCard?>(null) }
 
@@ -198,11 +209,12 @@ private fun EffectCardItem(
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val name = effectDisplayName(card.id, card.name)
     MarmaladeCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = card.name,
+                    text = name,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
@@ -258,7 +270,7 @@ private fun EffectCardItem(
                             } else {
                                 R.string.effects_preview_card
                             },
-                            card.name,
+                            name,
                         ),
                     )
                 }
@@ -268,7 +280,7 @@ private fun EffectCardItem(
                             Icons.Filled.Edit,
                             contentDescription = stringResource(
                                 R.string.effects_edit_card,
-                                card.name,
+                                name,
                             ),
                         )
                     }
@@ -278,7 +290,7 @@ private fun EffectCardItem(
                         ContentCopyIcon,
                         contentDescription = stringResource(
                             R.string.effects_duplicate_card,
-                            card.name,
+                            name,
                         ),
                     )
                 }
@@ -288,7 +300,7 @@ private fun EffectCardItem(
                             Icons.Filled.Delete,
                             contentDescription = stringResource(
                                 R.string.effects_delete_card,
-                                card.name,
+                                name,
                             ),
                             tint = MaterialTheme.colorScheme.error,
                         )
