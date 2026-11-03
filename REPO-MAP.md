@@ -1828,12 +1828,18 @@ write Marmalade code.
   NavBackStackEntry can't use `hiltViewModel()`. Use `viewModel()` at
   the AppRoot + OnboardingScreen entry points.
 - **Effect framework status**: `EffectChain.kt` is real pure-Kotlin
-  DSP (3-tap comb-filter reverb for CAVE, bit-crush + LPF + vibrato
-  for ROBOT, HPF+LPF+softclip for TELEPHONE). Not a stub. Effects
-  bind to aliases (`VoiceAlias.effectPreset`), not voices, so they
+  DSP (3-tap comb-filter reverb for CAVE, HPF+LPF+softclip for
+  TELEPHONE). Not a stub. Effects
+  bind to aliases (`VoiceAlias.effectId`), not voices, so they
   only fire when an alias is active. `SpeakViewModel` auto-applies
   the primary alias on init (v0.1.18) so effects fire on first
   Speak without needing the user to tap the alias chip manually.
+- **Built-in effect names are seeded in English**: the `effect` rows of
+  the built-ins (`BuiltinEffects`) keep English names, the CLI's. Show any
+  effect's name through `effectDisplayName` (`ui/components/EffectNames.kt`),
+  which reads a built-in's name from `effects_preset_*` strings by id and
+  keeps a custom effect's own name; and list them in `effectDisplayOrder`, as
+  the DAO sorts built-ins by the English name (#118 UI-1).
 - **Voice list filtering**: Room holds every catalog voice, so disk
   state decides what's pickable. `data/VoiceAvailability.kt`:
   `probeInstalledVoiceAssets` (engine `verify` + per-pack `verifyPack`)
