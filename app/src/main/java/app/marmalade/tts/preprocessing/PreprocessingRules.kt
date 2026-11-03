@@ -489,15 +489,25 @@ object PreprocessingRules {
     // (#121). A digit right before the "#" ("q=1#f") gets a space: the "#"
     // gave it the word boundary the number rule needs, and a letter glued
     // onto it would leave the digit unspoken.
+    //
+    // A "#" glued onto a letter is neither (#125): "abc#def" stays as
+    // written, except a note letter standing alone, which reads "sharp":
+    // "C#7" → "C sharp 7", "F#m" → "F sharp m", "I write C#" → "C sharp".
 
-    private val hashtagRegex = Regex("#(\\w+)")
-    private fun expandHashtag(text: String): String =
-        hashtagRegex.replace(text) { m ->
+    private val sharpRegex = Regex("(?<!\\w)([A-G])#")
+    private val hashtagRegex = Regex("(?<!\\p{L})#(\\w+)")
+    private fun expandHashtag(text: String): String {
+        val sharp = sharpRegex.replace(text) { m ->
+            val glued = text.getOrNull(m.range.last + 1)?.isLetterOrDigit() == true
+            "${m.groupValues[1]} sharp" + if (glued) " " else ""
+        }
+        return hashtagRegex.replace(sharp) { m ->
             val body = m.groupValues[1]
             val word = if (body.all { it.isDigit() }) "number $body" else "hashtag $body"
             val start = m.range.first
-            if (start > 0 && text[start - 1].isDigit()) " $word" else word
+            if (start > 0 && sharp[start - 1].isDigit()) " $word" else word
         }
+    }
 
     // -- HTML rule ------------------------------------------------------------
     //

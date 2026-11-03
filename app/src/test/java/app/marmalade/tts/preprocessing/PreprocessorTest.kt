@@ -578,6 +578,27 @@ class PreprocessorTest {
         assertEquals("hashtag hello", only("hashtag", "#hello"))
     }
 
+    @Test
+    fun hashtag_noteLetterReadsSharp() {
+        // #125: "C#7" read "Cnumber 7". A note letter standing alone before
+        // "#" is a chord or the C#/F# languages: both say "sharp".
+        val rules = setOf("number", "hashtag")
+        assertEquals("C sharp seven", preprocessor.apply("C#7", rules))
+        assertEquals("F sharp m", preprocessor.apply("F#m", rules))
+        assertEquals("I write C sharp", preprocessor.apply("I write C#", rules))
+        assertEquals("F sharp seven", preprocessor.apply("F# 7", rules))
+        assertEquals("Play C sharp seven, then G.", kitten("Play C#7, then G."))
+    }
+
+    @Test
+    fun hashtag_notAfterALetter() {
+        // #125: a "#" glued onto a word is no hashtag or number sign.
+        assertEquals("abc#def", only("hashtag", "abc#def"))
+        assertEquals("x#1", only("hashtag", "x#1"))
+        // H is no note letter, so it stays as written too.
+        assertEquals("H#7", only("hashtag", "H#7"))
+    }
+
     // ── composition ─────────────────────────────────────────────────
 
     @Test
