@@ -1158,7 +1158,10 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   "rows-absent" gate which left existing installs stranded when a
   catalog *expanded* (the bug that hid 52 of the 53 multi-lang Kokoro
   voices from upgraders). Bump the constant when you change any
-  `*VoiceCatalog`.
+  `*VoiceCatalog`. The gate (`needsCatalogSeed`) also reseeds when the
+  Kitten default's row is missing under a current stamp: Room's destructive
+  fallback wipes the tables but not DataStore, which left every voice list
+  empty for good (#110).
 - `data/db/VoiceMeta.kt` + DAO — installed voices (engine, voice id,
   display name, gender, language, isInstalled flag)
 - `data/db/VoiceAlias.kt` + DAO — user "personas" (name + engine +
@@ -1281,6 +1284,17 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
 - `service/MarmaladeTtsService.kt` — `TextToSpeechService` subclass;
   handles `onSynthesizeText`, `onIsLanguageAvailable`, `onLoadLanguage`,
   `onGetLanguage`, `onLoadVoice`
+  - **Invariant: `onGetDefaultVoiceNameFor` only names a voice
+    `onGetVoices` lists** (#108). The framework looks the name up in the
+    list: an unlisted one makes `getDefaultVoice()`/`getVoice()` return null
+    and `setLanguage()` return `LANG_NOT_SUPPORTED`, while speaking keeps
+    working (reproduced on the 6a). Found chasing Samsung Routines' "Couldn't
+    load voices" (GitHub #37); whether it is that report's cause is
+    unconfirmed without a Samsung phone. English answers come from `englishDefaultVoiceId` (primary
+    alias's voice → Kitten default → an installed English voice, each only
+    if listed), and `resolveSynthParams` treats that substitute as an
+    auto-fill echo, so the primary still speaks. Reproduce a client's view
+    with the smoke probe's `voices` mode (`scripts/release-smoke/README.md`).
 - `service/CheckVoiceDataActivity.kt` — Android invokes this to
   enumerate installed voices (BCP-47 → ISO-639-3 conversion). Filters
   through `MarmaladeTtsService.advertisableVoices`, the same rule the
