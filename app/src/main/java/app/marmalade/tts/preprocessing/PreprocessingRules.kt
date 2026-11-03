@@ -484,29 +484,35 @@ object PreprocessingRules {
 
     // -- Hashtag rule ---------------------------------------------------------
     //
-    // #100 → number 100, #hello → hashtag hello. CLI: _hashtag.
+    // #100 → number 100, #hello → hashtag hello. CLI: hashtagSub. Runs just
+    // before the number rule, so "#1" is "number one", not "hashtag one"
+    // (#121). A digit right before the "#" ("q=1#f") gets a space: the "#"
+    // gave it the word boundary the number rule needs, and a letter glued
+    // onto it would leave the digit unspoken.
 
     private val hashtagRegex = Regex("#(\\w+)")
     private fun expandHashtag(text: String): String =
         hashtagRegex.replace(text) { m ->
             val body = m.groupValues[1]
-            if (body.all { it.isDigit() }) "number $body" else "hashtag $body"
+            val word = if (body.all { it.isDigit() }) "number $body" else "hashtag $body"
+            val start = m.range.first
+            if (start > 0 && text[start - 1].isDigit()) " $word" else word
         }
 
     // -- HTML rule ------------------------------------------------------------
     //
     // Strip tags, decode entities. CLI: _html_strip + _html.
+    //
+    // A tag is "<", an optional "/", "!" or "?", a letter, then anything but
+    // angle brackets and line breaks up to ">"; a comment is <!-- … -->.
+    // "<[^>]+>" ate the prose between any "<" and the next ">" ("I <3 you
+    // -> me", "x < 5 and y > 3"; #121). The CLI still has the old pattern.
 
     private val htmlTagRegex = Regex("<!--[\\s\\S]*?-->|<[/!?]?[A-Za-z][^<>\\n]*>")
     private val HTML_ENTITIES: Map<String, String> = mapOf(
         "&amp;" to "&",
         "&lt;" to "<",
         "&gt;" to ">",
-    //
-    // A tag is "<", an optional "/", "!" or "?", a letter, then anything but
-    // angle brackets and line breaks up to ">"; a comment is <!-- … -->.
-    // "<[^>]+>" ate the prose between any "<" and the next ">" ("I <3 you
-    // -> me", "x < 5 and y > 3"; #121). The CLI still has the old pattern.
         "&quot;" to "\"",
         "&apos;" to "'",
         "&nbsp;" to " ",
@@ -1103,6 +1109,14 @@ object PreprocessingRules {
             description = "Expand filenames: example.txt → example dot T X T",
             transform = ::expandFilename,
         ),
+        // 6b. Hashtags right before numbers: "#1" → "number 1" → "number
+        //     one". After number, "#one" read as a hashtag (#121; the CLI's
+        //     order since 9467e67).
+        PreprocessingRule(
+            name = "hashtag",
+            description = "Hashtags: #100 → number 100, #hello → hashtag hello",
+            transform = ::expandHashtag,
+        ),
         // 7. Bare numbers last so currency / dates / ordinals get first crack.
         //    Years 1900-2099 stay as digits.
         PreprocessingRule(
@@ -1124,8 +1138,8 @@ object PreprocessingRules {
             description = "Built-in respellings for words espeak misreads (biweekly → bi-weekly)",
             transform = ::respell,
         ),
-        // 8. Tail end — math / ampersand / hashtag operate on the already-
-        //    normalized text.
+        // 8. Tail end — math / ampersand operate on the already-normalized
+        //    text.
         PreprocessingRule(
             name = "math",
             description = "Math symbols to words: + → plus (only when standalone)",
@@ -1135,11 +1149,6 @@ object PreprocessingRules {
             name = "ampersand",
             description = "Ampersand: & → and",
             transform = ::expandAmpersand,
-        ),
-        PreprocessingRule(
-            name = "hashtag",
-            description = "Hashtags: #100 → number 100, #hello → hashtag hello",
-            transform = ::expandHashtag,
         ),
         // 9. Collapse repeated terminal punctuation BEFORE the final
         //    terminal-punctuation backstop runs, so the backstop sees

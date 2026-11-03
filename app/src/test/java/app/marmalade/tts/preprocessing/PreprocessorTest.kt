@@ -561,6 +561,17 @@ class PreprocessorTest {
     }
 
     @Test
+    fun hashtag_numberInTheFullPipeline() {
+        // #121 CORRECT-19: the number rule ran first and turned "#1" into
+        // "#one", which the hashtag rule then read as a hashtag.
+        assertEquals("number one", preprocessor.apply("#1", setOf("number", "hashtag")))
+        assertEquals("We're number one.", kitten("We're #1."))
+        assertEquals("hashtag hello", preprocessor.apply("#hello", setOf("number", "hashtag")))
+        // A digit before the "#" keeps its word boundary for the number rule.
+        assertEquals("q=one hashtag f", preprocessor.apply("q=1#f", setOf("number", "hashtag")))
+    }
+
+    @Test
     fun hashtag_word() {
         assertEquals("hashtag hello", only("hashtag", "#hello"))
     }
