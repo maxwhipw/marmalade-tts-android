@@ -532,6 +532,13 @@ object PreprocessingRules {
     private val numericEntityRegex = Regex("&#(\\d+);")
     private val hexEntityRegex = Regex("&#x([0-9a-fA-F]+);")
 
+    // "<3" (or "<33") standing alone is a heart, read "heart". The html
+    // rule is where it stopped being eaten as a tag (#121), and where
+    // "&lt;3" becomes "<3". Left alone, the number rule made it "<three".
+    // Spaced ("x < 3") and glued ("x<3") comparisons don't match. The CLI
+    // still reads "<three".
+    private val heartRegex = Regex("(?<!\\S)<3+(?![^\\s\\p{P}])")
+
     private fun stripHtml(text: String): String {
         // Tag-strip first (kills real tags), THEN entity-decode so literal
         // &lt; in remaining text isn't re-eaten by a second strip.
@@ -553,7 +560,7 @@ object PreprocessingRules {
                 String(Character.toChars(cp))
             } else m.value
         }
-        return out
+        return heartRegex.replace(out, "heart")
     }
 
     // -- Markdown rule --------------------------------------------------------

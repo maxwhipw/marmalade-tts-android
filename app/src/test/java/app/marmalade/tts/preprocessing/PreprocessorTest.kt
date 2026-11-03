@@ -599,6 +599,21 @@ class PreprocessorTest {
         assertEquals("H#7", only("hashtag", "H#7"))
     }
 
+    @Test
+    fun html_heartEmoticonReadsHeart() {
+        // "<3" left the html rule intact (#121) and the number rule then
+        // read "<three". Standing alone it is a heart.
+        assertEquals("I heart you.", kitten("I <3 you."))
+        assertEquals("heart heart!", only("html", "<3 <333!"))
+        assertEquals("I heart you", only("html", "I &lt;3 you"))
+        // Comparisons stay comparisons.
+        assertEquals("x less than three.", kitten("x < 3"))
+        assertEquals("x<3", only("html", "x<3"))
+        assertEquals("a <3b", only("html", "a <3b"))
+        // Accepted: shorthand without a space after "<" reads as a heart.
+        assertEquals("n heart items", only("html", "n <3 items"))
+    }
+
     // ── composition ─────────────────────────────────────────────────
 
     @Test
