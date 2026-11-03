@@ -1305,6 +1305,11 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     if listed), and `resolveSynthParams` treats that substitute as an
     auto-fill echo, so the primary still speaks. Reproduce a client's view
     with the smoke probe's `voices` mode (`scripts/release-smoke/README.md`).
+  - **Cloud voices are listed last** (`advertisableVoices`, #117). The DAO
+    orders by engine id and `cloud-api-v1` sorts first; locale defaults
+    (`TtsLocales.defaultVoiceFor`) break ties by list order, so the sort also
+    keeps a cloud voice from becoming a language's default when an on-device
+    one exists. Whether other apps may pick cloud voices at all is #122.
 - `service/CheckVoiceDataActivity.kt` — Android invokes this to
   enumerate installed voices (BCP-47 → ISO-639-3 conversion). Filters
   through `MarmaladeTtsService.advertisableVoices`, the same rule the
@@ -1684,6 +1689,19 @@ patterns. Don't read SherpaTTS source files into a context that will
 write Marmalade code.
 
 ## Known quirks / recent gotchas
+
+- **Release builds keep `Log.i/w/e`; only `Log.d/v` are stripped (#117).**
+  `proguard-rules.pro` removes debug and verbose calls, so any spoken text in
+  an info, warn or error line reaches logcat and bug-report zips. Log lengths
+  and counts there; text goes in `Log.d` or nowhere. `ReleaseLogHygieneTest`
+  scans the sources for the shapes that leaked (a `text="…"` summary field,
+  `$text`/`$line`-style interpolation in a `Log.[iwe]` line).
+
+- **No app data leaves through Android backup (#117).** `allowBackup="false"`
+  stops cloud backup but, for targetSdk 31+, not device-to-device transfer,
+  which copies everything when `<device-transfer>` is absent.
+  `res/xml/data_extraction_rules.xml` excludes every domain in both sections
+  (`BackupRulesTest`). Android 11 and lower honour `allowBackup="false"` alone.
 
 - **The window theme must be dark at night, or Android 16 inverts the app
   (#106, GitHub #39).** Android 16 QPR2's "Expanded" dark theme inverts any

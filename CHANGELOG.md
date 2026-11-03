@@ -24,6 +24,24 @@ This project follows [Semantic Versioning](https://semver.org/).
   another alias again. Before, the routing sheet showed such an app as
   "Routed to" a long code and wouldn't let it be ticked. Apps left stuck
   this way by earlier versions are freed when you open the Aliases tab.
+- **On-device voices come first in other apps' voice lists**: once you added
+  a cloud API key, apps listing Marmalade's voices saw the cloud voices
+  first, so an app that takes the first voice of a language could pick one.
+  On-device voices now come first, and an app asking for a language's
+  default voice gets an on-device one whenever there is one.
+- **The API key field hides your key**: the key field under Engines → Cloud
+  voices is now a password field. The key is masked unless you tick "Show
+  key", and the keyboard doesn't suggest it or learn it.
+- **Spoken text stays out of the system log**: the Pocket engine wrote the
+  start of every sentence it spoke to Android's system log, and Japanese text
+  could land there when it failed to parse. Those lines now record lengths
+  only.
+- **Moving to a new phone no longer copies Marmalade's data**: backups were
+  already off, but Android's phone-to-phone transfer still copied the app's
+  data, cloud API keys included. It now copies nothing, so set Marmalade up
+  again on the new phone.
+- **Licences**: the licence list now credits Apache Commons IO and Apache
+  Commons Lang, which ship with Commons Compress.
 
 ## [1.3.3] - 2026-10-23
 
