@@ -966,7 +966,12 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   Text over `maxInputChars` (1000) is sent as several requests:
   sentence-packed chunks, `splitToFit` for a single oversize sentence.
   One engine for all providers; the voice id carries provider + model:
-  `cloud-api-v1:<provider>:<model>:<voice>`.
+  `cloud-api-v1:<provider>:<model>:<voice>`. A cancel can't interrupt
+  `HttpURLConnection`'s blocking I/O, so `CloudSpeechHttp.post` hands an
+  abort action (`disconnect`) to `abortOnCancel`, whose watcher runs it on
+  cancel: a system-TTS stop ends the request at once instead of after the
+  60 s read timeout (#120). The resulting IOException surfaces as a
+  cancellation.
 - `data/cloud/CloudProviders.kt` — provider descriptors as data
   (parse of `cloud-providers.json` + of live `/models?type=tts`).
 - `data/cloud/CloudProviderStore.kt` — merges bundled asset, remotely
@@ -1094,12 +1099,16 @@ and `MarmaladeSynthService` is its foreground host. System TTS
 - `preprocessing/Preprocessor.kt` — applies the rule set
 - `preprocessing/PreprocessingRules.kt` — 23 rules ported from CLI
   (numbers, abbreviations, symbols, etc.); `ALL`'s order is the order they
-  run. Deliberate differences from the CLI's `ts/src/preprocessing.ts`
-  (#121): the html rule strips only tag-shaped text
+  run. The html rule strips only tag-shaped text
   (`<!--…-->|<[/!?]?[A-Za-z][^<>]*>`), and the currency rule reads a
   one-digit fraction as tenths and keeps a following scale word ("$1.5
-  billion" → "1.5 billion dollars"). `hashtag` runs right before `number`,
-  as in the CLI, so "#1" is "number one".
+  billion" → "1.5 billion dollars") (#121); the CLI's
+  `ts/src/preprocessing.ts` matches since its #46. Deliberate differences
+  from the CLI: the £ minor plural ("pennies" here, "pennys" there); a "#"
+  glued onto a letter is no hashtag, and a note letter before it reads
+  "sharp" ("C#7" → "C sharp seven", #125); the html rule reads a
+  standalone "<3" as "heart" (the CLI reads "<three").
+  `hashtag` runs right before `number`, as in the CLI, so "#1" is "number one".
 - `preprocessing/EngineProfiles.kt` — default rule sets per engine
 - `preprocessing/EmojiProsody.kt` — detects emoji → emotion mapping
 - `preprocessing/ProsodyApplier.kt` — applies emotion to engine
@@ -1706,6 +1715,12 @@ patterns. Don't read SherpaTTS source files into a context that will
 write Marmalade code.
 
 ## Known quirks / recent gotchas
+
+- **`EngineResidency.beginSynth` can block (#119).** The sweep marks an
+  engine `evicting` in the same locked section where it decides the engine
+  is idle, and `beginSynth` waits until that release finishes, so a new
+  synthesis never runs into a release (`PocketEngine.release()` aborts a
+  running synthesis). The wait is one release of an idle engine.
 
 - **Release builds keep `Log.i/w/e`; only `Log.d/v` are stripped (#117).**
   `proguard-rules.pro` removes debug and verbose calls, so any spoken text in

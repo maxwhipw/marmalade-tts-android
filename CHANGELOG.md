@@ -6,6 +6,17 @@ This project follows [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- **Stopping a cloud voice is instant**: with a cloud voice speaking for
+  other apps, a stop (TalkBack sends one on almost every gesture) left the
+  next sentence waiting until the cancelled request finished or timed out,
+  up to a minute. A stop now ends the request at once.
+- **A sentence starting while Marmalade unloads an idle voice is no longer
+  cut off**: in a rare race, a Pocket sentence that began just as Marmalade
+  freed the idle Pocket voice's memory stopped within a word.
+- **"C#7" reads "C sharp seven"**: a note letter followed by "#" was read
+  as "Cnumber seven", and a "#" inside a word as "hashtag" ("abc#def").
+  A "#" after a letter is now left alone, except after a note letter, which
+  reads "sharp" (chords, and the C# and F# languages).
 - **Apps that ask for Marmalade's default voice get one**: when your primary
   alias used a voice Marmalade doesn't offer to other apps (one whose engine
   or voice pack has been removed, or a developer voice), apps asking for the
@@ -58,7 +69,7 @@ This project follows [Semantic Versioning](https://semver.org/).
   read "Prof." on its own.
 - **Text with "<" and ">" in it is read whole**: "I <3 you" or "x < 5 and
   y > 3" no longer loses the words between the two signs. Only real HTML
-  tags are removed.
+  tags are removed, and a standalone "<3" reads "heart".
 - **"#1" is read as "number one"**, not "hashtag one".
 - **A sentence ending in "I" gets its pause**: with a pause between
   sentences set, "Neither did I. Then we left." now pauses after "I", as
