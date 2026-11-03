@@ -1341,6 +1341,11 @@ class MarmaladeTtsService : TextToSpeechService() {
          * missing one speaks with the default voice, so each needs its key in
          * [installedPocketVoices]. Cloned Pocket voices aren't catalog voices
          * and follow the engine.
+         *
+         * Cloud voices come last (#117), after every on-device voice. The DAO
+         * orders by engine id, and "cloud-api-v1" sorts first, so a client
+         * taking the first voice of a locale got a cloud one, and so did a
+         * locale default that fell to list order ([TtsLocales.defaultVoiceFor]).
          */
         internal fun advertisableVoices(
             voices: List<VoiceMeta>,
@@ -1359,7 +1364,7 @@ class MarmaladeTtsService : TextToSpeechService() {
                     engineInstalled.getOrPut(meta.engine) { isEngineInstalled(meta.engine) } &&
                         (meta.engine != PocketVoiceCatalog.ENGINE || PocketVoiceFiles.isOffered(meta.id, pocketVoices))
                 }
-            }
+            }.sortedBy { it.engine == CloudApiVoiceCatalog.ENGINE }
         }
 
         /**
