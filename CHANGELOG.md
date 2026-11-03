@@ -27,8 +27,10 @@ This project follows [Semantic Versioning](https://semver.org/).
 - **On-device voices come first in other apps' voice lists**: once you added
   a cloud API key, apps listing Marmalade's voices saw the cloud voices
   first, so an app that takes the first voice of a language could pick one.
-  On-device voices now come first, and an app asking for a language's
-  default voice gets an on-device one whenever there is one.
+  On-device voices now come first. An app asking for a language's default
+  voice now gets an on-device voice whenever one speaks that language, even
+  when a cloud voice matches the region more closely (an on-device American
+  English voice over a cloud British one for British English).
 - **The API key field hides your key**: the key field under Engines → Cloud
   voices is now a password field. The key is masked unless you tick "Show
   key", and the keyboard doesn't suggest it or learn it.
@@ -36,10 +38,6 @@ This project follows [Semantic Versioning](https://semver.org/).
   start of every sentence it spoke to Android's system log, and Japanese text
   could land there when it failed to parse. Those lines now record lengths
   only.
-- **Moving to a new phone no longer copies Marmalade's data**: backups were
-  already off, but Android's phone-to-phone transfer still copied the app's
-  data, cloud API keys included. It now copies nothing, so set Marmalade up
-  again on the new phone.
 - **Licences**: the licence list now credits Apache Commons IO and Apache
   Commons Lang, which ship with Commons Compress.
 
