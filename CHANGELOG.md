@@ -5,6 +5,18 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- **Apps that ask for Marmalade's default voice get one**: when your primary
+  alias used a voice Marmalade doesn't offer to other apps (one whose engine
+  or voice pack has been removed, or a developer voice), apps asking for the
+  default or current voice got nothing back, and setting the language to
+  English failed, though speaking still worked. Marmalade now offers an
+  installed voice as the default, and your primary alias keeps speaking.
+- **Voices come back after the app's database is reset**: when the app had to
+  rebuild its database from scratch, the voice lists stayed empty ("No voices
+  available") until you cleared the app's data. Marmalade now restores its
+  voice catalog on the next start.
+
 ## [1.3.3] - 2026-10-23
 
 ### Added
