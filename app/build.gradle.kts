@@ -1,4 +1,5 @@
 import java.util.Properties
+import java.util.zip.ZipFile
 
 plugins {
     id("com.android.application")
@@ -498,5 +499,96 @@ run {
     // Same implicit-dependency problem as generateEspeakData above.
     tasks.matching { it.name.contains("lint", ignoreCase = true) }.configureEach {
         dependsOn(copyPrivacyPolicy)
+    }
+}
+
+// -----------------------------------------------------------------------------
+// Telemetry guards: no ONNX Runtime telemetry in the APK (#126)
+// -----------------------------------------------------------------------------
+// From 1.29 on, Microsoft's onnxruntime-android AAR declares a ContentProvider
+// (ai.onnxruntime.TelemetryInitializer) that starts a 1DS telemetry client at
+// every app launch, merges ACCESS_NETWORK_STATE, and its libonnxruntime.so
+// posts device and model-load events to mobile.events.data.microsoft.com.
+// PRIVACY.md promises no telemetry, so ORT stays at 1.28 or lower (REPO-MAP,
+// "Engines"). Two guards make a version bump fail instead of shipping it.
+// They only read build outputs; the APK is unchanged.
+//
+// check<Variant>TelemetryManifest fails the variant's APK, AAB and unit tests
+// (so the merge gate) when its merged manifest has the provider, its
+// authority, or ACCESS_NETWORK_STATE, which nothing else we use asks for.
+abstract class TelemetryManifestGuard : DefaultTask() {
+    @get:InputFile
+    abstract val manifest: RegularFileProperty
+
+    @TaskAction
+    fun scan() {
+        val text = manifest.get().asFile.readText()
+        val hits = listOf(
+            "onnxruntime_telemetry_initializer",
+            "ai.onnxruntime.TelemetryInitializer",
+            "android.permission.ACCESS_NETWORK_STATE",
+        ).filter { it in text }
+        if (hits.isNotEmpty()) {
+            throw GradleException(
+                "Telemetry entries in the merged manifest ${manifest.get().asFile} (see #126, REPO-MAP " +
+                    "\"Engines\"): " + hits.joinToString(", "),
+            )
+        }
+    }
+}
+
+// check<Variant>NativeTelemetry runs after assemble<Variant> and fails it when
+// any lib/**.so in the APK carries the telemetry endpoint. It covers what the
+// manifest can't show: the client itself, which lives in the native library
+// and would still ship with the provider removed, or in another library's copy
+// of libonnxruntime.so (the pickFirsts above). Bundles aren't scanned; the
+// manifest guard covers them.
+abstract class NativeTelemetryGuard : DefaultTask() {
+    @get:InputFiles
+    abstract val apkDir: DirectoryProperty
+
+    @TaskAction
+    fun scan() {
+        val endpoint = "events.data.microsoft.com"
+        val apks = apkDir.get().asFile.walk().filter { it.extension == "apk" }.toList()
+        if (apks.isEmpty()) throw GradleException("No APK found in ${apkDir.get().asFile}")
+        val hits = mutableListOf<String>()
+        var scanned = 0
+        for (apk in apks) {
+            ZipFile(apk).use { zip ->
+                for (entry in zip.entries().asSequence().filter { it.name.endsWith(".so") }) {
+                    scanned++
+                    // ISO-8859-1 maps every byte to one char, so this searches the raw bytes.
+                    val text = zip.getInputStream(entry).use { String(it.readBytes(), Charsets.ISO_8859_1) }
+                    if (endpoint in text) hits += "${apk.name}!${entry.name}"
+                }
+            }
+        }
+        if (hits.isNotEmpty()) {
+            throw GradleException(
+                "Telemetry endpoint \"$endpoint\" in packaged native libraries (see #126, REPO-MAP " +
+                    "\"Engines\"):\n" + hits.joinToString("\n"),
+            )
+        }
+        logger.lifecycle("Native telemetry guard: $scanned .so file(s) in ${apks.size} APK(s), no telemetry endpoint.")
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val cap = variant.name.replaceFirstChar { it.uppercase() }
+        val manifestGuard = tasks.register<TelemetryManifestGuard>("check${cap}TelemetryManifest") {
+            group = "verification"
+            description = "Fail if the ${variant.name} merged manifest has ONNX Runtime's telemetry provider or ACCESS_NETWORK_STATE."
+            manifest.set(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.MERGED_MANIFEST))
+        }
+        tasks.matching { it.name in setOf("assemble$cap", "bundle$cap", "test${cap}UnitTest") }
+            .configureEach { dependsOn(manifestGuard) }
+        val nativeGuard = tasks.register<NativeTelemetryGuard>("check${cap}NativeTelemetry") {
+            group = "verification"
+            description = "Fail if any .so in the ${variant.name} APK contains ONNX Runtime's telemetry endpoint."
+            apkDir.set(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.APK))
+        }
+        tasks.matching { it.name == "assemble$cap" }.configureEach { finalizedBy(nativeGuard) }
     }
 }
