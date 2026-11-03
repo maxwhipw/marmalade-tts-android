@@ -42,6 +42,12 @@ and its own sessions, not here.
   heap) plus its Kotlin daemon (~2 GB) idling for those 10 minutes, next to
   another project's build daemon and a dozen Claude sessions, froze marmalade
   until it had to be reset (2026-10-17 17:54-18:02).
+  **Prefix with `nice -n 19 ionice -c3`** and, while iterating, build only
+  what you need (`compileFdroidDebugKotlin`, one `--tests` class); run the
+  full two-flavour suite + R8 smoke once before reporting. A full child
+  build pushed the hub to load 30 and 28 GB swap and stalled Max's voice
+  assistant (2026-11-02). The heavy-work box has the SDK but no JDK yet; builds
+  move there once Max installs `openjdk-21-jdk-headless`.
 - **Benches and automated device tests run on the Pixel 6a** (agents'
   test phone, always connected; see global CLAUDE.md). The Pixel 8a is
   Max's daily phone: install there only builds Max is to test himself.
