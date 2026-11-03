@@ -92,6 +92,7 @@ fun EffectEditorScreen(
                                 R.string.effects_editor_title_new
                             },
                         ),
+                        modifier = Modifier.semantics { heading() },
                     )
                 },
                 windowInsets = WindowInsets(0),

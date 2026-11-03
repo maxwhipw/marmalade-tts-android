@@ -167,7 +167,7 @@ fun EngineDetailScreen(
         topBar = {
             CenterAlignedTopAppBar(
                 title = {
-                    Text(descriptor?.displayName ?: engineName)
+                    Text(descriptor?.displayName ?: engineName, modifier = Modifier.semantics { heading() })
                 },
                 windowInsets = WindowInsets(0),
                 navigationIcon = {

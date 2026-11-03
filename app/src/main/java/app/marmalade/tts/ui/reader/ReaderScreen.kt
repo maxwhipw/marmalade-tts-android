@@ -231,7 +231,12 @@ fun ReaderScreen(
                 ?: MaterialTheme.colorScheme.background,
             topBar = {
                 CenterAlignedTopAppBar(
-                    title = { Text(stringResource(R.string.reader_title)) },
+                    title = {
+                        Text(
+                            stringResource(R.string.reader_title),
+                            modifier = Modifier.semantics { heading() },
+                        )
+                    },
                     windowInsets = WindowInsets(0),
                     navigationIcon = {
                         IconButton(onClick = leaveReader) {
