@@ -497,11 +497,16 @@ object PreprocessingRules {
     //
     // Strip tags, decode entities. CLI: _html_strip + _html.
 
-    private val htmlTagRegex = Regex("<[^>]+>")
+    private val htmlTagRegex = Regex("<!--[\\s\\S]*?-->|<[/!?]?[A-Za-z][^<>\\n]*>")
     private val HTML_ENTITIES: Map<String, String> = mapOf(
         "&amp;" to "&",
         "&lt;" to "<",
         "&gt;" to ">",
+    //
+    // A tag is "<", an optional "/", "!" or "?", a letter, then anything but
+    // angle brackets and line breaks up to ">"; a comment is <!-- … -->.
+    // "<[^>]+>" ate the prose between any "<" and the next ">" ("I <3 you
+    // -> me", "x < 5 and y > 3"; #121). The CLI still has the old pattern.
         "&quot;" to "\"",
         "&apos;" to "'",
         "&nbsp;" to " ",

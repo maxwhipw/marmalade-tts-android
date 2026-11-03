@@ -48,6 +48,9 @@ This project follows [Semantic Versioning](https://semver.org/).
   initial ("Prof. Smith", "Fig. 3", "J. R. Tolkien") either. Before, a
   Kitten voice took a full sentence pause there, and a VITS voice could
   read "Prof." on its own.
+- **Text with "<" and ">" in it is read whole**: "I <3 you" or "x < 5 and
+  y > 3" no longer loses the words between the two signs. Only real HTML
+  tags are removed.
 - **Prices with one decimal and a scale word**: "$3.5" is read as "3
   dollars and 50 cents", not "5 cents", and "$1.5 billion" as "1.5 billion
   dollars", not "1 dollar and 5 cents billion".

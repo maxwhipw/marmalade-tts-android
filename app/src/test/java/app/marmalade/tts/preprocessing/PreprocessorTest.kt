@@ -446,6 +446,23 @@ class PreprocessorTest {
     }
 
     @Test
+    fun html_leavesAngleBracketsThatAreNoTag() {
+        // #121 CORRECT-9: the tag rule ate everything from a "<" to the next
+        // ">", whatever lay between.
+        assertEquals("I <3 you. Later -> go", only("html", "I <3 you. Later -> go"))
+        assertEquals("if x < 5 and y > 3", only("html", "if x < 5 and y > 3"))
+        assertEquals("a <\nb> c", only("html", "a <\nb> c"))
+    }
+
+    @Test
+    fun html_stillStripsTagsWithAttributesAndComments() {
+        assertEquals(
+            "Read this now",
+            only("html", "<a href=\"https://example.com\">Read</a> <b>this</b><br/> <!-- note --> now"),
+        )
+    }
+
+    @Test
     fun html_decodes_named_entities() {
         assertEquals(
             "1 < 2 & 3 > 0",
