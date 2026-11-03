@@ -1225,7 +1225,9 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   inside the same engine request. No `TextChunker` split cuts at such an
   abbreviation's period either (`SentenceGaps.isAbbreviation`): Kokoro's
   `planByTokens` (#98), `chunk` for Pocket, VITS and cloud, and Kitten's
-  `clauseChunks` (#124). A line break after it still splits. Only that part
+  `clauseChunks` (#124). A line break after it still splits. "I" and a
+  lower-case letter not before a digit ("did I.", "Così è.") are words, not
+  initials (#124 review); "plan B." still reads as an initial. Only that part
   of the rule, so text without an abbreviation chunks exactly as before. With
   the default text rules the `abbreviation` rule has already rewritten "Dr.",
   "Mr.", "St.", "U.S." and the like, so what reaches the chunkers is "Prof.",

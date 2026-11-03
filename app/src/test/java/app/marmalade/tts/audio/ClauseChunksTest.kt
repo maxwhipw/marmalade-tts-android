@@ -132,6 +132,14 @@ class ClauseChunksTest {
     }
 
     @Test
+    fun `a one-letter word that is no initial still ends the sentence`() {
+        assertEquals(
+            listOf("Neither did I.", "Then we left.", "See p. 12 here."),
+            texts(TextChunker.clauseChunks("Neither did I. Then we left. See p. 12 here.")),
+        )
+    }
+
+    @Test
     fun `a line break after an abbreviation still splits`() {
         assertEquals(
             listOf("Ask Prof.", "Smith knows."),

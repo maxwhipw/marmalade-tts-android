@@ -52,6 +52,10 @@ This project follows [Semantic Versioning](https://semver.org/).
   y > 3" no longer loses the words between the two signs. Only real HTML
   tags are removed.
 - **"#1" is read as "number one"**, not "hashtag one".
+- **A sentence ending in "I" gets its pause**: with a pause between
+  sentences set, "Neither did I. Then we left." now pauses after "I", as
+  does a sentence ending in another one-letter word ("Così è."). Initials
+  ("J. Smith") and "p. 12" still take none.
 - **Prices with one decimal and a scale word**: "$3.5" is read as "3
   dollars and 50 cents", not "5 cents", and "$1.5 billion" as "1.5 billion
   dollars", not "1 dollar and 5 cents billion".

@@ -212,6 +212,19 @@ class TextChunkerTest {
     }
 
     @Test
+    fun aOneLetterWordThatIsNoInitialStillEndsTheSentence() {
+        // #124 review: "I" and a lower-case letter not before a digit are no
+        // initials, so their period ends the sentence.
+        val text = "Neither did I. Then we left. See p. 12 here."
+        assertEquals(
+            listOf("Neither did I.", "Then we left.", "See p. 12 here."),
+            TextChunker.chunk(text, maxChars = 255, packSentences = false, sentenceOnly = true),
+        )
+        // Kokoro: the first sentence stands alone, the tiny rest merges.
+        assertEquals(listOf("Neither did I.", "Then we left. See p. 12 here."), plan(text).map { it.text })
+    }
+
+    @Test
     fun aLineBreakAfterAnAbbreviationStillSplits() {
         assertEquals(
             listOf("Ask Prof.", "Smith knows."),
