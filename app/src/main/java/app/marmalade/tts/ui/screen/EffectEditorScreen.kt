@@ -647,8 +647,9 @@ private val BLOCK_FACTORIES: List<Pair<Int, () -> EffectBlock>> = listOf(
     R.string.effects_block_monotone to { EffectBlock.Monotone(targetHz = 160f) },
 )
 
+/** The block's full name, as the editor titles it; also the start of a chip's spoken label. */
 @StringRes
-private fun blockTitleRes(block: EffectBlock): Int = when (block) {
+internal fun blockTitleRes(block: EffectBlock): Int = when (block) {
     is EffectBlock.Reverb -> R.string.effects_block_reverb
     is EffectBlock.Echo -> R.string.effects_block_echo
     is EffectBlock.Overdrive -> R.string.effects_block_overdrive

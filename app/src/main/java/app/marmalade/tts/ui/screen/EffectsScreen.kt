@@ -1,5 +1,6 @@
 package app.marmalade.tts.ui.screen
 
+import android.content.res.Resources
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -249,10 +250,12 @@ private fun EffectCardItem(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (card.chain.isEmpty()) {
-                    BlockChip(stringResource(R.string.effects_chip_none))
+                    val none = stringResource(R.string.effects_chip_none)
+                    BlockChip(none, none)
                 } else {
+                    val resources = LocalContext.current.resources
                     for (block in card.chain) {
-                        BlockChip(blockChipLabel(block))
+                        BlockChip(blockChipLabel(block), blockSpokenLabel(resources, block))
                     }
                 }
             }
@@ -324,11 +327,6 @@ private fun EffectCardItem(
     }
 }
 
-// Outlined chip to match the Engines screen idiom (border, no fill), but tinted
-// with the theme accent (`primary`) so the blocks keep an orange identity and
-// read as the card's primary content — distinct from the muted, gray "Built-in"
-// AssistChip tag. `primary` is theme-aware, so the chips track the user's chosen
-// accent (orange by default, blue under Midnight, etc.).
 /**
  * Material "stop" glyph — a filled square. Hand-built for the same reason as
  * [ContentCopyIcon]: core has no stop icon and the extended set is multi-MB.
@@ -442,9 +440,60 @@ private fun blockChipLabel(block: EffectBlock): String = when (block) {
     is EffectBlock.Monotone -> stringResource(R.string.effects_chip_monotone, block.targetHz.toInt())
 }
 
+/**
+ * What TalkBack reads for a block's chip (#118 UI-17): the block's full name
+ * and its values with spoken units, from the editor's own strings, e.g.
+ * "Low-pass, 3446 Hz" for the chip "LP 3446Hz". The chip's short labels
+ * ("LP", "Comp", "Crush") are spelled out letter by letter otherwise.
+ */
+internal fun blockSpokenLabel(resources: Resources, block: EffectBlock): String {
+    fun s(id: Int, vararg args: Any): String = resources.getString(id, *args)
+    val values: List<String> = when (block) {
+        is EffectBlock.Reverb -> listOf(s(R.string.effects_value_plain0, block.reverberance))
+        is EffectBlock.Echo -> emptyList()
+        is EffectBlock.Overdrive -> listOf(s(R.string.effects_value_db, block.gainDb))
+        is EffectBlock.Pitch -> listOf(s(R.string.effects_value_cents, signedRounded(block.cents)))
+        is EffectBlock.Tempo -> listOf(s(R.string.effects_value_multiplier, block.factor))
+        is EffectBlock.Bandpass -> listOf(
+            s(R.string.effects_value_hz0, block.lowHz),
+            s(R.string.effects_value_hz0, block.highHz),
+        )
+        is EffectBlock.Vol -> listOf(s(R.string.effects_value_multiplier, block.factor))
+        is EffectBlock.Treble -> listOf(s(R.string.effects_value_db_signed, signedRounded(block.db)))
+        is EffectBlock.Bass -> listOf(s(R.string.effects_value_db_signed, signedRounded(block.db)))
+        is EffectBlock.Mid -> listOf(
+            s(R.string.effects_value_hz0, block.freqHz),
+            s(R.string.effects_value_db_signed, signedRounded(block.gainDb)),
+        )
+        is EffectBlock.Lowpass -> listOf(s(R.string.effects_value_hz0, block.freqHz))
+        is EffectBlock.Highpass -> listOf(s(R.string.effects_value_hz0, block.freqHz))
+        is EffectBlock.Tremolo -> listOf(s(R.string.effects_value_hz1, block.speedHz))
+        is EffectBlock.Flanger -> listOf(s(R.string.effects_value_hz2, block.speedHz))
+        is EffectBlock.Chorus -> listOf(s(R.string.effects_value_hz2, block.speedHz))
+        is EffectBlock.Phaser -> listOf(s(R.string.effects_value_hz2, block.speedHz))
+        is EffectBlock.Compressor -> listOf(
+            s(R.string.effects_value_db, block.thresholdDb),
+            s(R.string.effects_value_ratio, block.ratio),
+        )
+        is EffectBlock.Bitcrush -> listOf(
+            s(R.string.effects_value_bits, block.bits),
+            s(R.string.effects_value_times, block.downsample.toInt()),
+        )
+        is EffectBlock.RingMod -> listOf(s(R.string.effects_value_hz0, block.freqHz))
+        is EffectBlock.Monotone -> listOf(s(R.string.effects_value_hz0, block.targetHz))
+    }
+    return (listOf(s(blockTitleRes(block))) + values).joinToString(", ")
+}
+
+// Outlined chip to match the Engines screen idiom (border, no fill), but tinted
+// with the theme accent (`primary`) so the blocks keep an orange identity and
+// read as the card's primary content — distinct from the muted, gray "Built-in"
+// AssistChip tag. `primary` is theme-aware, so the chips track the user's chosen
+// accent (orange by default, blue under Midnight, etc.).
 @Composable
-private fun BlockChip(label: String) {
+private fun BlockChip(label: String, spoken: String) {
     Surface(
+        modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
         color = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.primary,
         shape = MaterialTheme.shapes.small,
