@@ -1692,46 +1692,22 @@ flip their `isInstalled` flag.
   v0.1.17). Package names and applicationId stay lowercase
   (`app.marmalade.tts`).
 
-## Open architectural decision — sherpa-onnx vs onnxruntime-direct
+## Decided: onnxruntime-direct, no sherpa-onnx
 
-**Current state:** marmalade-tts-android bundles
-`libs/sherpa-onnx-static-link-onnxruntime-1.13.2.aar` (Apache-2.0). That AAR
-wraps Microsoft's ONNX Runtime with TTS-specific helpers
-(`OfflineTts`, `OfflineTtsKokoroModelConfig`, voices.bin parsing, lexicon
-+ espeak phonemiser, multi-lang routing).
+Every engine runs its ONNX graphs directly on
+`com.microsoft.onnxruntime:onnxruntime-android` (MIT), with the TTS layer
+written in-app; the vendored `libs/sherpa-onnx-*.aar` is gone. Sherpa's
+config quirks (lexicon paths, `lang`, int8/fp32 pairing, hidden
+`speaker_speed_priors`) caused the Kokoro and Kitten quality regressions
+that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
 
-**Alternative:** depend on `com.microsoft.onnxruntime:onnxruntime-android`
-(MIT, v1.26.0+ as of May 2026) directly and write the TTS layer in-app.
-
-**When to consider switching:** every Kokoro audio-quality regression
-we've hit (v0.1.19's `kokoro-int8-multi-lang-v1_0` tinny output is the
-latest) traces back to sherpa-onnx config quirks — lexicon paths,
-`lang="en"` vs `""`, the int8 vs fp32 model pairing, `ruleFsts` on the
-outer config vs inner. Direct onnxruntime would let us feed phoneme IDs
-straight into Kokoro and skip the whole lexicon/espeak class of bugs.
-**Maise** (Mobile-Artificial-Intelligence/maise, MIT) is a working
-reference for this path — ~120 LoC for the Kokoro ONNX session and
-~200 LoC for **OpenPhonemizer** (BSD-3 English G2P, ONNX-based, no
-spaCy/pyopenjtalk/espeak dependency). Audited GREEN 2026-05-23 for
-code and weights; but (2026-10-12) its model was trained on
-`mrfakename/ipa-phonemes-word-pairs`, espeak-generated and labelled
-CC-BY-SA-4.0, so treat anything derived from it as share-alike. The repo is archived.
-
-**Trade-off:** sherpa-onnx gives multi-language G2P routing for free
-(via lexicon + jieba + espeak fallback); onnxruntime-direct + a single
-phonemiser is English-only. For the "accented English via non-English
-Kokoro voices" use case (the actual goal of v0.1.19), English-only
-G2P is sufficient — the voice embedding alone produces the accent.
-For real multi-language *text* synthesis (Japanese text → Japanese
-speech), you'd need a Misaki-equivalent G2P per language.
-
-**GPL boundary note:** `woheller69/ttsengine` (SherpaTTS, the engine
-Max uses as fallback on his device) is **GPL-3.0**. Its
-`TtsEngine.kt` Kokoro setup confirms the team uses fp32 `model.onnx`,
-not the int8 variant we shipped — independent corroboration of the
-v0.1.19 bug. But we **cannot port any code** from it; only observe
-patterns. Don't read SherpaTTS source files into a context that will
-write Marmalade code.
+- **Phonemizer:** espeak-ng, compiled into the APK (see CLAUDE.md, "Engine
+  bundle licensing"). The OpenPhonemizer path (Maise, BSD-3 weights) was
+  dropped: its weights were trained on espeak-generated CC-BY-SA-4.0 data
+  (found 2026-10-12), so treat anything derived from it as share-alike.
+- **GPL boundary:** `woheller69/ttsengine` (SherpaTTS) is GPL-3.0. Observe
+  its behaviour only; don't read its source into a context that writes
+  Marmalade code.
 
 ## Known quirks / recent gotchas
 
