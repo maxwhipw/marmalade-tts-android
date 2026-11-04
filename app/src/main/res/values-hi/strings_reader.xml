@@ -5,6 +5,11 @@
     <string name="reader_back">वापस</string>
     <string name="reader_loading">लेख लाया जा रहा है…</string>
 
+    <!-- A link handed over by another app: asked before anything is fetched -->
+    <string name="reader_confirm_title">यह पेज पढ़ें?</string>
+    <string name="reader_confirm_read">पढ़ें</string>
+    <string name="reader_confirm_cancel">रद्द करें</string>
+
     <!-- विफलता की स्थितियाँ -->
     <string name="reader_failed_title">यह पेज पढ़ा नहीं जा सकता</string>
     <string name="reader_failed_network">Marmalade साइट तक नहीं पहुँच सका। अपना कनेक्शन जाँचें और फिर कोशिश करें।</string>
@@ -12,6 +17,7 @@
     <string name="reader_failed_too_large">यह पेज पढ़ने के लिए बहुत बड़ा है।</string>
     <string name="reader_failed_not_html">यह लिंक कोई वेब पेज नहीं है।</string>
     <string name="reader_failed_extraction">इस पेज पर लेख का कोई टेक्स्ट नहीं मिला।</string>
+    <string name="reader_failed_not_public">Marmalade दूसरे ऐप्स से आए ऐसे लिंक नहीं खोलता जो इस फ़ोन या किसी निजी नेटवर्क की ओर जाते हैं।</string>
     <string name="reader_open_in_browser">ब्राउज़र में खोलें</string>
     <string name="reader_read_as_is">टेक्स्ट जैसा है वैसा पढ़ें</string>
 

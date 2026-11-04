@@ -1,6 +1,8 @@
 package app.marmalade.tts.service
 
+import android.app.KeyguardManager
 import android.app.Notification
+import android.os.PowerManager
 import android.support.v4.media.session.PlaybackStateCompat
 import app.marmalade.tts.playback.ArticleView
 import app.marmalade.tts.playback.NarratorState
@@ -8,7 +10,10 @@ import app.marmalade.tts.playback.OneShotView
 import app.marmalade.tts.playback.Origin
 import app.marmalade.tts.playback.PausedBy
 import app.marmalade.tts.playback.Status
+import androidx.core.app.NotificationCompat
+import app.marmalade.tts.R
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,5 +68,56 @@ class MarmaladeSynthServiceNotificationTest {
     @Test
     fun `dismissing the loading notification stops the read`() {
         assertDismissStops(service.loadingNotification("https://example.org/a"), "loading")
+    }
+
+    /**
+     * #128 (SEC-3): the notification quotes the start of what is being read,
+     * which may be a private message. It follows the phone's "hide sensitive
+     * content" setting: private, with a public version for the lock screen
+     * that only says what the app is doing.
+     */
+    @Test
+    fun `the lock screen version never quotes the text being read`() {
+        val states = mapOf(
+            "share playing" to (NarratorState(oneShot = shot(Status.Playing)) to R.string.service_synth_state_speaking),
+            "article playing" to (NarratorState(article = article(Status.Playing)) to R.string.service_synth_state_speaking),
+            "article paused" to
+                (NarratorState(article = article(Status.Paused(PausedBy.User))) to R.string.service_synth_state_paused),
+        )
+        for ((what, pair) in states) {
+            val (state, expected) = pair
+            val n = service.buildNotification(ServiceUi.render(state, PlaybackStateCompat.STATE_NONE))
+            assertEquals("$what: visibility", NotificationCompat.VISIBILITY_PRIVATE, n.visibility)
+            val public = n.publicVersion
+            assertNotNull("$what: no public version", public)
+            val text = public!!.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+            assertEquals(what, service.getString(expected), text)
+            val all = public.extras.keySet().joinToString { public.extras.get(it).toString() }
+            assertFalse("$what: public version quotes the text: $all", "shared text" in all || "Paragraph" in all)
+        }
+    }
+
+    /**
+     * #128: the lock screen's media player (Android 13+) is drawn from the full
+     * notification, public version or not, so the quote goes whenever the phone
+     * is locked or its screen is off.
+     */
+    @Test
+    fun `the quote shows only while the phone is unlocked with the screen on`() {
+        val ui = ServiceUi.render(NarratorState(oneShot = shot(Status.Playing)), PlaybackStateCompat.STATE_NONE)
+        fun text() = service.buildNotification(ui).extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+        val quoted = service.getString(R.string.service_synth_state_speaking_text, "A shared text.")
+        val plain = service.getString(R.string.service_synth_state_speaking)
+        val keyguard = shadowOf(service.getSystemService(KeyguardManager::class.java))
+        val power = shadowOf(service.getSystemService(PowerManager::class.java))
+
+        assertEquals(quoted, text())
+        keyguard.setKeyguardLocked(true)
+        assertEquals(plain, text())
+        keyguard.setKeyguardLocked(false)
+        power.setIsInteractive(false)
+        assertEquals(plain, text())
+        power.setIsInteractive(true)
+        assertEquals(quoted, text())
     }
 }

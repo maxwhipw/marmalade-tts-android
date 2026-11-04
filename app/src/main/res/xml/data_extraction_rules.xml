@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  What leaves the phone through Android's backup machinery (#128, SEC-5).
+
+  Cloud backup: nothing. allowBackup="false" already turns it off; every
+  domain is excluded here too, so the two can't disagree.
+
+  Device-to-device transfer (a new phone, by cable or Wi-Fi): everything but
+  the cloud API keys. Aliases, engines and settings move; the keys sit in
+  their own Keystore-encrypted file under files/secrets/ (EncryptedCloudApiKeys),
+  which stays behind, and are re-entered on the new phone. allowBackup="false"
+  may not stop this transfer on Android 12+ (the docs: "on devices from some
+  device manufacturers"), and a missing <device-transfer> section copies
+  everything, so the rule is spelled out. The Keystore key never leaves the
+  phone, so even a copied file couldn't be read.
+
+  Android 11 and lower ignore this file; allowBackup="false" turns off all
+  backup and transfer there.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+        <exclude domain="device_root" path="." />
+        <exclude domain="device_file" path="." />
+        <exclude domain="device_database" path="." />
+        <exclude domain="device_sharedpref" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="secrets/" />
+    </device-transfer>
+</data-extraction-rules>

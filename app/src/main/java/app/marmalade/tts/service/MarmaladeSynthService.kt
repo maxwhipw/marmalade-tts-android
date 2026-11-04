@@ -148,11 +148,17 @@ class MarmaladeSynthService : Service() {
     /** The shared article being loaded under [ArticleLoadHold], or null. */
     private var loading: String? = null
 
+    /** Locking or unlocking re-renders the notification, with or without its quote (#128). */
+    private val lockWatch = LockScreenWatch(this) {
+        ui?.takeIf { it.onAir }?.let { notificationManager?.notify(NOTIFICATION_ID, buildNotification(it)) }
+    }
+
     override fun onCreate() {
         super.onCreate()
         notificationManager = getSystemService(NotificationManager::class.java)
         ensureNotificationChannel()
         ensureMediaSession()
+        lockWatch.start()
         shim.onSettled = {
             scope.launch {
                 leaveForegroundIfIdle()
@@ -239,6 +245,7 @@ class MarmaladeSynthService : Service() {
             narrator.onHostChanged(false)
         }
         shim.onSettled = {}
+        lockWatch.stop()
         scope.cancel()
         mediaSession?.release()
         mediaSession = null
@@ -488,7 +495,7 @@ class MarmaladeSynthService : Service() {
     internal fun buildNotification(ui: ServiceUi?): Notification {
         val stateText = when (ui?.text) {
             ServiceUi.Text.Speaking ->
-                if (ui.snippet.isNotBlank()) {
+                if (ui.snippet.isNotBlank() && lockWatch.mayQuote) {
                     getString(R.string.service_synth_state_speaking_text, ui.snippet)
                 } else {
                     getString(R.string.service_synth_state_speaking)
@@ -537,13 +544,30 @@ class MarmaladeSynthService : Service() {
             add(stopAction)
         }
         val ongoing = ui?.ongoing ?: true
+        // The snippet may be private (a shared message), so the notification
+        // follows the phone's "hide sensitive content" setting: a locked screen
+        // that hides it shows the public version, which never quotes (#128).
+        // The lock screen's media player ignores that, hence LockScreenWatch.
+        val publicText = if (ui?.text == ServiceUi.Text.Speaking) getString(R.string.service_synth_state_speaking) else stateText
+        val public = playbackBuilder(ui, publicText, actions, ongoing)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .build()
+        return playbackBuilder(ui, stateText, actions, ongoing).setPublicVersion(public).build()
+    }
+
+    private fun playbackBuilder(
+        ui: ServiceUi?,
+        stateText: String,
+        actions: List<NotificationCompat.Action>,
+        ongoing: Boolean,
+    ): NotificationCompat.Builder {
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(R.string.service_synth_notification_title))
             .setContentText(stateText)
             .setSmallIcon(R.drawable.ic_stat_marmalade_speaking)
             .setOnlyAlertOnce(true)
             .setOngoing(ongoing)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
         actions.forEach(builder::addAction)
         // Dismissing the notification stops the read (#94): Android 14+ lets
         // the user dismiss a foreground service's notification despite
@@ -566,7 +590,7 @@ class MarmaladeSynthService : Service() {
                     .setShowActionsInCompactView(*compact),
             )
         }
-        return builder.build()
+        return builder
     }
 
     /** What startForeground shows: the playback notification, or "Loading article…" while one loads. */
@@ -616,7 +640,7 @@ class MarmaladeSynthService : Service() {
      * the URL current when the user moves on to a different article.
      */
     private fun readerPendingIntent(url: String): PendingIntent {
-        val intent = Intent(this, MainActivity::class.java)
+        val intent = MainActivity.readerIntent(this)
             .putExtra(MainActivity.EXTRA_READER_URL, url)
             .putExtra(MainActivity.EXTRA_READER_SHARED_TEXT, "")
             .addFlags(

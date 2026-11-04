@@ -1084,9 +1084,13 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   approximation (limits documented on `registrableDomain`). Any change to
   the engines repo's `cloud-providers.json` needs Max's manual review;
   agents never merge it.
-- "Installed" = any provider key in `SettingsRepository.cloudApiKeys`
-  (`cloud_api_key_<provider>` prefs; legacy `cloud_api_key` reads as
-  Venice). Configure UI: Engines tab → Cloud voices card →
+- "Installed" = any provider key in `SettingsRepository.cloudApiKeys`,
+  which reads `data/cloud/CloudApiKeys.kt`'s `EncryptedCloudApiKeys` (#128):
+  `files/secrets/cloud-api-keys.bin`, AES-GCM under an Android Keystore key,
+  excluded from device transfer by `res/xml/data_extraction_rules.xml`. The
+  first read moves the old plaintext DataStore prefs (`cloud_api_key_<provider>`,
+  legacy `cloud_api_key` as Venice) into it and deletes them. A
+  `SettingsRepository` built by hand in a test gets `InMemoryCloudApiKeys`. Configure UI: Engines tab → Cloud voices card →
   `ui/screen/CloudApiScreen.kt`.
 
 ### Install / download
@@ -1607,7 +1611,18 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   link-only blocks, and the headings standing over nothing but those.
   `ArticleCleanup` then filters the block list. Entered from ShareIntentActivity (or the
   playback notification), which starts MainActivity with
-  `EXTRA_READER_URL`. MainActivity takes a request only from a fresh
+  `EXTRA_READER_URL` through the non-exported `ReaderEntry` activity-alias
+  (`MainActivity.readerIntent`). **A reader URL that reaches MainActivity any
+  other way is a link from another app (#128, SEC-6)**: the reader route
+  carries `fromAnotherApp` (absent = true), the ViewModel starts in
+  `ReaderUiState.Confirm` ("Read this page?" + host) and fetches only after
+  the tap, with `ArticleFetcher.fetch(publicOnly = true)`, which checks every
+  hop's host with `reader/PublicAddress` (resolves; loopback, private,
+  link-local, CGNAT/Tailscale, ULA and NAT64-wrapped private refused) and
+  fails as `ReaderFailure.NotPublic`. Every fetch drops tracking query
+  parameters on every hop (`reader/TrackingParameters`). Note `am start` of
+  MainActivity with extras while its task is up only brings the task forward
+  (no `onNewIntent`), so emulator checks of this path start cold. MainActivity takes a request only from a fresh
   launch or `onNewIntent` — not a recreation or a Recents replay (a
   request still pending when onboarding was up survives via saved
   state). AppRoot navigates with `popUpTo(ReaderPattern) { inclusive }`
@@ -1909,6 +1924,44 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   synthesis never runs into a release (`PocketEngine.release()` aborts a
   running synthesis). The wait lasts as long as that release (closing the
   engine's sessions, after any warmup or benchmark holding its locks).
+
+- **The lock screen's media player ignores a notification's public version
+  (#128).** The playback notification is `VISIBILITY_PRIVATE` with a
+  quote-free public version, but Android 13+ draws the lock-screen media player
+  from the full notification (Android 16 emulator: "hide sensitive content"
+  on, PIN set, the player showed the quoted text). So `service/LockScreenWatch`
+  drops the quote while the phone is locked or the screen off (SCREEN_OFF /
+  USER_PRESENT broadcasts set the state; `KeyguardManager.isKeyguardLocked` can
+  still read true while USER_PRESENT is delivered) and re-renders on each.
+  Its receiver is registered **exported**: SystemUI, under its own uid, sends
+  USER_PRESENT, and a `RECEIVER_NOT_EXPORTED` receiver never gets it.
+
+- **Low memory overrides keep-loaded only on a critical signal (#128).**
+  Under pressure `EngineResidency` ignores Persistent keepalive and releases
+  engines idle longer than `PRESSURE_IDLE_MS` (1 min), never the selected one
+  or one mid-synthesis. The trigger, per API level:
+  - **API ≤ 33:** `onTrimMemory` (from the Application) with RUNNING_CRITICAL
+    or COMPLETE. Never UI_HIDDEN, BACKGROUND, RUNNING_LOW, RUNNING_MODERATE or
+    MODERATE: those arrive in ordinary use, and a trigger that fires there
+    leaves Smart keep-loaded never keeping anything (Max, 2026-11-03).
+  - **API 34+:** `ActivityManager.MemoryInfo.lowMemory`, checked on every
+    sweep (each synthesis start sweeps). Since API 34 `onTrimMemory` never
+    gets RUNNING_* or COMPLETE, `onLowMemory` is never called, and a process
+    held by a foreground service never gets BACKGROUND either, so there is no
+    callback to wait for. Skipped below API 34, where the trim levels serve.
+    Measured on the Pixel 6a (Android 14, 2026-11-04) over 11.5 min of
+    switching between two browsers, Maps, Settings and other apps: lowMemory
+    was false in 230 of 230 samples, with availMem 1.1-2.2 GB against a 216 MB
+    threshold. So one true reading is taken as is; no run of readings is
+    required. Debug probe: `DevStateService --ei memPollSeconds <n>`.
+
+- **Device transfer carries everything but the cloud API keys (#128).**
+  `allowBackup="false"` may not stop Android 12+ device-to-device transfer
+  (the docs: "on devices from some device manufacturers"), and a missing
+  `<device-transfer>` copies everything. `res/xml/data_extraction_rules.xml`
+  excludes every domain from cloud backup and only `files/secrets/` (the key
+  file) from transfer (`BackupRulesTest`). Android 11 and lower honour
+  `allowBackup="false"` alone.
 
 - **Release builds keep `Log.i/w/e`; only `Log.d/v` are stripped (#117).**
   `proguard-rules.pro` removes debug and verbose calls, so any spoken text in

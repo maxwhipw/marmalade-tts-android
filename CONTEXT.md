@@ -93,6 +93,11 @@ its entry here in the same change.
 - **Speed override.** A reader speed the user set that differs from the
   reading alias's own speed. It survives alias switches until the user moves
   back to the alias's own speed. It applies to the current article only.
+- **Link from another app.** A reader link that reaches `MainActivity` from
+  any app other than our own share trampoline or playback notification (which
+  enter through the non-exported `ReaderEntry` alias). It asks "Read this
+  page?" first and may only fetch public hosts (#128). The opposite is
+  **the user's own share**.
 - **One-shot.** A single utterance, e.g. a "Speak" or share-sheet request, as
   opposed to an **article session** in the reader. Both run through the
   `Narrator`, and all audio plays through `MarmaladeSynthService`.

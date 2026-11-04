@@ -46,7 +46,8 @@
       provider-list refresh (cloud-providers.json from this repo's GitHub
       raw URL), and (3) reader mode (ArticleFetcher GETs the article URL
       the user shared — that host and its redirects only, no hardcoded
-      third-party endpoint of any kind, and never without a user share).
+      third-party endpoint of any kind, and never without a user share, or
+      for a link another app hands over, the user's tap on "Read this page?").
       No telemetry, no analytics, no backend of our own.
       See PRIVACY.md / SECURITY.md for details.
     -->
@@ -104,6 +105,7 @@
     <application
         android:name="app.marmalade.tts.MarmaladeTtsApplication"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:localeConfig="@xml/locales_config"
@@ -131,6 +133,18 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!--
+          Our own way into the reader (#128, SEC-6): the share trampoline and
+          the playback notification start MainActivity through this alias.
+          Not exported, so no other app can; a reader link that reaches
+          MainActivity under its own name came from another app, and the
+          reader asks "Read this page?" and fetches public hosts only.
+        -->
+        <activity-alias
+            android:name="app.marmalade.tts.ReaderEntry"
+            android:exported="false"
+            android:targetActivity="app.marmalade.tts.MainActivity" />
 
         <!--
           System TTS engine — registered so Android Settings can select it.

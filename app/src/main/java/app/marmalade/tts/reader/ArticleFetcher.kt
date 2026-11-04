@@ -26,6 +26,15 @@ import kotlinx.coroutines.withContext
 // upgraded to https before it is requested. Nearly every site that still
 // hands out http:// links serves the same page over TLS.
 //
+// TRACKING PARAMETERS (#128): utm_*, fbclid and the like are dropped from
+// every hop before it is requested (TrackingParameters).
+//
+// LINKS FROM OTHER APPS (#128, SEC-6): `publicOnly` refuses any hop, the
+// first or a redirect, to a host that isn't on the public internet
+// (PublicAddress): another app must not point the reader at the phone or the
+// home network. the user's own shares are not limited; intranet links are a real
+// use.
+//
 // PRIVACY INVARIANT (F-Droid posture, see PRIVACY.md): this class contacts
 // the URL the user shared and nothing else. There are no hardcoded
 // endpoints here — no favicon service, no image proxy, no unshortener, no
@@ -67,6 +76,9 @@ sealed class FetchResult {
     /** Redirect chain exceeded [ArticleFetcher.MAX_REDIRECTS] hops. */
     object TooManyRedirects : FetchResult()
 
+    /** A `publicOnly` fetch reached a host that isn't on the public internet; nothing was sent to it. */
+    object NotPublic : FetchResult()
+
     /**
      * `Content-Type` says this is unambiguously not a web page (an image, a
      * PDF, a video). Ambiguous or absent types are *not* reported here — they
@@ -90,6 +102,8 @@ open class ArticleFetcher internal constructor(
      * server, which an https upgrade would make unreachable.
      */
     private val secureHop: (URL) -> URL,
+    /** [PublicAddress.isPublicHost] in the app; injectable so a JVM test can stand a loopback host in for a public one. */
+    private val isPublicHost: (String) -> Boolean = PublicAddress::isPublicHost,
 ) {
 
     @Inject
@@ -97,16 +111,18 @@ open class ArticleFetcher internal constructor(
 
     /**
      * GET [url], following redirects manually, and return the raw body.
+     * [publicOnly] (a link from another app) refuses every hop to a host that
+     * isn't public, before anything is sent to it.
      *
      * Never throws: every failure mode is a [FetchResult] variant.
      */
-    open suspend fun fetch(url: String): FetchResult = withContext(Dispatchers.IO) {
+    open suspend fun fetch(url: String, publicOnly: Boolean = false): FetchResult = withContext(Dispatchers.IO) {
         var current = url
         // One iteration per request: the initial GET plus up to MAX_REDIRECTS
         // hops. Falling out of the loop means the chain was longer than that.
         for (attempt in 0..MAX_REDIRECTS) {
             val parsed = try {
-                URL(current)
+                URL(TrackingParameters.strip(current))
             } catch (e: Exception) {
                 return@withContext FetchResult.NetworkError("Malformed URL: ${e.message}")
             }
@@ -119,6 +135,10 @@ open class ArticleFetcher internal constructor(
             // resolves against and what finalUrl reports.
             val requested = secureHop(parsed)
             current = requested.toString()
+            if (publicOnly && !isPublicHost(requested.host)) {
+                Log.i(TAG, "Refusing a non-public host for a link from another app")
+                return@withContext FetchResult.NotPublic
+            }
 
             val conn = try {
                 openConnection(requested)

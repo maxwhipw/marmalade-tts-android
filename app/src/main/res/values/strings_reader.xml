@@ -5,6 +5,11 @@
     <string name="reader_back">Back</string>
     <string name="reader_loading">Fetching the article…</string>
 
+    <!-- A link handed over by another app: asked before anything is fetched -->
+    <string name="reader_confirm_title">Read this page?</string>
+    <string name="reader_confirm_read">Read</string>
+    <string name="reader_confirm_cancel">Cancel</string>
+
     <!-- Failure states: one message per category, plus the two escapes -->
     <string name="reader_failed_title">Can\'t read this page</string>
     <string name="reader_failed_network">Marmalade couldn\'t reach the site. Check your connection and try again.</string>
@@ -12,6 +17,7 @@
     <string name="reader_failed_too_large">That page is too large to read.</string>
     <string name="reader_failed_not_html">That link isn\'t a web page.</string>
     <string name="reader_failed_extraction">No article text was found on that page.</string>
+    <string name="reader_failed_not_public">Marmalade doesn\'t open links from other apps that point to this phone or a private network.</string>
     <string name="reader_open_in_browser">Open in browser</string>
     <string name="reader_read_as_is">Read text as-is</string>
 

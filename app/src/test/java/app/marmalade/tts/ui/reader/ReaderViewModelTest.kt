@@ -510,6 +510,86 @@ class ReaderViewModelTest {
         assertNull("a held article must not be fetched again", fetcher.seenUrl)
     }
 
+    /**
+     * #128 (SEC-6): a link another app hands Marmalade (not the user's own share)
+     * asks "Read this page?" first; nothing is fetched until he taps.
+     */
+    @Test
+    fun `a link from another app is not fetched before the tap`() = runTest {
+        val fetcher = FakeFetcher(success())
+
+        val vm = newViewModel(fetcher = fetcher, savedState = fromAnotherApp)
+        h.settle()
+
+        assertNull("fetched before the user agreed", fetcher.seenUrl)
+        assertEquals(ReaderUiState.Confirm, vm.state.value)
+        assertEquals("example.com", vm.pageHost)
+
+        vm.onConfirmRead()
+        h.settle()
+
+        assertEquals(url, fetcher.seenUrl)
+        assertEquals("public hosts only", true, fetcher.seenPublicOnly)
+    }
+
+    @Test
+    fun `the user's own share fetches at once with no address limit`() = runTest {
+        val fetcher = FakeFetcher(success())
+
+        newViewModel(fetcher = fetcher)
+        h.settle()
+
+        assertEquals(url, fetcher.seenUrl)
+        assertEquals(false, fetcher.seenPublicOnly)
+    }
+
+    @Test
+    fun `a route without the flag counts as another app`() = runTest {
+        val fetcher = FakeFetcher(success())
+        val handle = SavedStateHandle(mapOf(ReaderViewModel.ARG_URL to url))
+
+        val vm = newViewModel(fetcher = fetcher, handle = handle)
+        h.settle()
+
+        assertEquals(ReaderUiState.Confirm, vm.state.value)
+        assertNull(fetcher.seenUrl)
+    }
+
+    @Test
+    fun `a confirmed link is not asked again after process death`() = runTest {
+        val fetcher = FakeFetcher(success())
+
+        newViewModel(fetcher = fetcher, savedState = fromAnotherApp + (ReaderViewModel.KEY_CONFIRMED to true))
+        h.settle()
+
+        assertEquals(url, fetcher.seenUrl)
+    }
+
+    @Test
+    fun `a private address from another app fails with its own reason`() = runTest {
+        val vm = newViewModel(fetch = FetchResult.NotPublic, savedState = fromAnotherApp)
+        vm.onConfirmRead()
+
+        assertEquals(ReaderUiState.Failed(ReaderFailure.NotPublic), vm.state.first { it is ReaderUiState.Failed })
+    }
+
+    /** Declining another app's link must not pause what Max is already listening to. */
+    @Test
+    fun `leaving the confirm leaves the playing article alone`() = runTest {
+        val controller = newController()
+        controller.open(heldArticle().copy(url = "https://example.com/other"))
+        controller.play()
+        h.settle()
+
+        val vm = newViewModel(controller = controller, savedState = fromAnotherApp)
+        vm.onBackFromReader()
+        h.settle()
+
+        assertEquals(ReaderPlaybackStatus.Playing, controller.state.value.status)
+    }
+
+    private val fromAnotherApp: Map<String, Any> = mapOf(ReaderViewModel.ARG_FROM_ANOTHER_APP to true)
+
     /** Rebinding is not a fresh open, so it must not restart the article. */
     @Test
     fun `rebinding leaves playback exactly where it was`() = runTest {
@@ -988,14 +1068,18 @@ class ReaderViewModelTest {
         mapOf(
             ReaderViewModel.ARG_URL to url,
             ReaderViewModel.ARG_TEXT to sharedText,
+            // The user's own share, unless a test says otherwise.
+            ReaderViewModel.ARG_FROM_ANOTHER_APP to false,
         ) + saved,
     )
 
     private class FakeFetcher(private val result: FetchResult) : ArticleFetcher() {
         var seenUrl: String? = null
+        var seenPublicOnly: Boolean? = null
 
-        override suspend fun fetch(url: String): FetchResult {
+        override suspend fun fetch(url: String, publicOnly: Boolean): FetchResult {
             seenUrl = url
+            seenPublicOnly = publicOnly
             return result
         }
     }

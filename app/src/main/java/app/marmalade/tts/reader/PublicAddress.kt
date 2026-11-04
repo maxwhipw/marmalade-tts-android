@@ -1,0 +1,66 @@
+package app.marmalade.tts.reader
+
+import java.net.Inet4Address
+import java.net.Inet6Address
+import java.net.InetAddress
+
+/**
+ * Is a host on the public internet? The reader asks before every hop of a
+ * link another app handed it (#128, SEC-6): such a link must not reach the
+ * phone itself, the home network, a VPN's private range (Tailscale's
+ * 100.64/10) or any other address that isn't routed publicly.
+ *
+ * The check resolves the name the same way the connection will
+ * ([InetAddress.getAllByName]; Android caches the answer for a couple of
+ * seconds, which keeps a DNS-rebinding window narrow but not closed) and
+ * requires every address to be public. A name that doesn't resolve is
+ * refused.
+ */
+internal object PublicAddress {
+
+    fun isPublicHost(host: String): Boolean {
+        val bare = host.removePrefix("[").removeSuffix("]")
+        if (bare.isEmpty()) return false
+        val addresses = try {
+            InetAddress.getAllByName(bare)
+        } catch (e: Exception) {
+            // UnknownHostException, or a SecurityException where the network is revoked.
+            return false
+        }
+        return addresses.isNotEmpty() && addresses.all(::isPublic)
+    }
+
+    fun isPublic(address: InetAddress): Boolean {
+        if (address.isAnyLocalAddress || address.isLoopbackAddress || address.isLinkLocalAddress ||
+            address.isSiteLocalAddress || address.isMulticastAddress
+        ) {
+            return false
+        }
+        val b = address.address.map { it.toInt() and 0xff }
+        return when (address) {
+            is Inet4Address -> isPublicV4(b)
+            is Inet6Address -> when {
+                (b[0] and 0xfe) == 0xfc -> false // fc00::/7, unique local
+                // 64:ff9b::/96 (NAT64, IPv6-only networks): judge the IPv4 inside.
+                b.take(12) == NAT64_PREFIX -> isPublicV4(b.takeLast(4))
+                else -> true
+            }
+            else -> false
+        }
+    }
+
+    /** Private ranges InetAddress doesn't flag itself. */
+    private fun isPublicV4(b: List<Int>): Boolean = when {
+        b[0] == 0 || b[0] == 10 || b[0] == 127 -> false
+        b[0] == 100 && b[1] in 64..127 -> false // carrier-grade NAT, Tailscale
+        b[0] == 169 && b[1] == 254 -> false
+        b[0] == 172 && b[1] in 16..31 -> false
+        b[0] == 192 && b[1] == 168 -> false
+        b[0] == 192 && b[1] == 0 && b[2] == 0 -> false // IETF protocol assignments
+        b[0] == 198 && b[1] in 18..19 -> false // benchmarking
+        b[0] >= 224 -> false // multicast, reserved, broadcast
+        else -> true
+    }
+
+    private val NAT64_PREFIX = listOf(0, 0x64, 0xff, 0x9b, 0, 0, 0, 0, 0, 0, 0, 0)
+}
