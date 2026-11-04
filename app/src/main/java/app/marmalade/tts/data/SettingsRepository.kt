@@ -460,6 +460,9 @@ open class SettingsRepository internal constructor(
      * downloaded provider list may move such a provider only within that
      * URL's site ([cloudApiKeyBaseUrls],
      * [app.marmalade.tts.data.cloud.CloudProviders.pinKeyedSites]).
+     *
+     * Throws [app.marmalade.tts.data.cloud.KeysUnavailable], changing
+     * nothing, when the Keystore can't open the saved keys right now.
      */
     open suspend fun setCloudApiKey(providerId: String, value: String, baseUrl: String) {
         val trimmed = value.trim()

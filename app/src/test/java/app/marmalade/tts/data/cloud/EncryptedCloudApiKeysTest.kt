@@ -6,6 +6,10 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import java.io.File
+import java.security.InvalidKeyException
+import java.security.KeyStoreException
+import java.security.ProviderException
+import java.security.UnrecoverableKeyException
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import kotlinx.coroutines.CoroutineScope
@@ -13,8 +17,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -109,5 +115,108 @@ class EncryptedCloudApiKeysTest {
 
         assertEquals(emptyMap<String, String>(), store().keys.first())
         assertFalse(keyFile.exists())
+    }
+
+    // -- Keystore failures (#128 review) ----------------------------------------
+
+    /** Fails the way the Keystore can while [failure] is set; works otherwise. */
+    private class FlakyCipher(private val real: KeyCipher) : KeyCipher {
+        var failure: (() -> Exception)? = null
+        override fun encrypt(plain: ByteArray): ByteArray = failure?.let { throw it() } ?: real.encrypt(plain)
+        override fun decrypt(sealed: ByteArray): ByteArray = failure?.let { throw it() } ?: real.decrypt(sealed)
+    }
+
+    /** Failures that may pass: BACKEND_BUSY and the like. */
+    private val passing = listOf<() -> Exception>(
+        { KeyStoreException("BACKEND_BUSY") },
+        { ProviderException("Keystore operation failed") },
+        { UnrecoverableKeyException("Failed to obtain information about key") },
+        { InvalidKeyException("Keystore operation failed") },
+        { java.io.IOException("read failed") },
+    )
+
+    private val both = mapOf("venice" to "sk-venice", "openai" to "sk-openai")
+
+    private suspend fun saveBoth() {
+        keyFile.delete()
+        store().set("venice", "sk-venice")
+        store().set("openai", "sk-openai")
+    }
+
+    @Test
+    fun `a Keystore failure that may pass keeps the file, and a save fails instead of replacing it`() = runTest {
+        for (failure in passing) {
+            saveBoth()
+            val sealed = keyFile.readBytes()
+            val cipher = FlakyCipher(AesGcm { phoneKey }).apply { this.failure = failure }
+            val keys = EncryptedCloudApiKeys(keyFile, cipher, settings)
+
+            assertEquals("no keys while the Keystore fails", emptyMap<String, String>(), keys.keys.first())
+            val thrown = runCatching { keys.set("venice", "sk-new") }.exceptionOrNull()
+            assertTrue("${failure()}: save must fail, got $thrown", thrown is KeysUnavailable)
+            assertArrayEquals("${failure()}: file changed", sealed, keyFile.readBytes())
+
+            cipher.failure = null
+            assertEquals("${failure()}: nothing cached, so the next read retries", both, keys.keys.first())
+        }
+    }
+
+    @Test
+    fun `keys come back by themselves once the Keystore recovers`() = runTest {
+        saveBoth()
+        val cipher = FlakyCipher(AesGcm { phoneKey }).apply { failure = { KeyStoreException("BACKEND_BUSY") } }
+        val keys = EncryptedCloudApiKeys(keyFile, cipher, settings)
+        val seen = mutableListOf<Map<String, String>>()
+        keys.keys.take(2).collect {
+            seen += it
+            cipher.failure = null // recovers after the first (empty) report
+        }
+
+        assertEquals(listOf(emptyMap(), both), seen)
+    }
+
+    @Test
+    fun `a failure while saving leaves the saved keys as they were`() = runTest {
+        saveBoth()
+        val sealed = keyFile.readBytes()
+        val cipher = FlakyCipher(AesGcm { phoneKey })
+        val keys = EncryptedCloudApiKeys(keyFile, cipher, settings)
+        assertEquals(both, keys.keys.first())
+
+        cipher.failure = { ProviderException("Keystore operation failed") }
+        assertTrue(runCatching { keys.set("venice", "") }.exceptionOrNull() is KeysUnavailable)
+
+        assertArrayEquals(sealed, keyFile.readBytes())
+        assertEquals(both, keys.keys.first())
+    }
+
+    @Test
+    fun `a damaged file reads as no keys and is deleted`() = runTest {
+        val damaged = listOf(
+            byteArrayOf(9, 12) + ByteArray(40), // unknown version
+            byteArrayOf(1, 12, 1, 2, 3), // truncated
+            byteArrayOf(1, 0) + ByteArray(40), // no IV
+            byteArrayOf(),
+        )
+        for (bytes in damaged) {
+            keyFile.parentFile!!.mkdirs()
+            keyFile.writeBytes(bytes)
+            assertEquals(emptyMap<String, String>(), store().keys.first())
+            assertFalse("${bytes.toList()}: kept", keyFile.exists())
+        }
+    }
+
+    @Test
+    fun `contents that don't decode read as no keys and are deleted`() = runTest {
+        for (plain in listOf("@@@:###", "no-separator")) {
+            keyFile.parentFile!!.mkdirs()
+            keyFile.writeBytes(byteArrayOf(1))
+            val opensToJunk = object : KeyCipher {
+                override fun encrypt(plain: ByteArray) = plain
+                override fun decrypt(sealed: ByteArray) = plain.toByteArray()
+            }
+            assertEquals(emptyMap<String, String>(), EncryptedCloudApiKeys(keyFile, opensToJunk, settings).keys.first())
+            assertFalse("$plain: kept", keyFile.exists())
+        }
     }
 }

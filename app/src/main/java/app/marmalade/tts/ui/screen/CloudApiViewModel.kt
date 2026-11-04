@@ -8,6 +8,7 @@ import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.cloud.CloudProvider
 import app.marmalade.tts.data.cloud.CloudProviderStore
+import app.marmalade.tts.data.cloud.KeysUnavailable
 import app.marmalade.tts.data.db.VoiceMetaDao
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -120,7 +121,13 @@ class CloudApiViewModel @Inject constructor(
         viewModelScope.launch {
             // The URL is the pin for a provider the app doesn't bundle
             // (CloudProviders.pinKeyedSites): where the user agreed to send it.
-            settings.setCloudApiKey(provider.id, value, provider.baseUrl)
+            try {
+                settings.setCloudApiKey(provider.id, value, provider.baseUrl)
+            } catch (e: KeysUnavailable) {
+                _errors.update { it + (provider.id to appContext.getString(R.string.engines_cloud_key_save_failed)) }
+                return@launch
+            }
+            _errors.update { it - provider.id }
             store.sync()
             if (value.isNotBlank() && provider.discoverVoices) {
                 refreshVoices(provider)

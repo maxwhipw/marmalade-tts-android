@@ -92,6 +92,7 @@
     <string name="engines_cloud_save">保存</string>
     <string name="engines_cloud_remove_key">移除密钥</string>
     <string name="engines_cloud_discovery_failed">语音发现失败</string>
+    <string name="engines_cloud_key_save_failed">无法保存密钥，请重试。</string>
 
     <!-- BenchmarkScreen (debug-only) -->
     <string name="bench_title">性能测试</string>

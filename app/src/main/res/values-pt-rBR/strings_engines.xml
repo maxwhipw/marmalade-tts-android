@@ -95,6 +95,7 @@
     <string name="engines_cloud_save">Salvar</string>
     <string name="engines_cloud_remove_key">Remover chave</string>
     <string name="engines_cloud_discovery_failed">Falha ao descobrir as vozes</string>
+    <string name="engines_cloud_key_save_failed">Não foi possível salvar a chave. Tente novamente.</string>
 
     <!-- BenchmarkScreen (somente em debug) -->
     <string name="bench_title">Benchmark</string>
