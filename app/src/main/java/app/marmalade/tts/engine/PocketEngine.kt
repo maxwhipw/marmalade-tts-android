@@ -731,7 +731,11 @@ open class PocketEngine(
         // cancels and then WAITS for an in-flight decode before withLock
         // releases — otherwise release() could close mimi_decoder mid-run()
         // (native SIGSEGV).
-        synthLock.withLock { coroutineScope {
+        // A release can run while this waits on the lock (an uninstall, an
+        // update's swap): withLockLoaded then loads the engine again, and the
+        // render uses that load's bundle (#142).
+        synthLock.withLockLoaded({ ensureLoadedSuspending() }, { env != null }) { coroutineScope {
+            val loaded = this@PocketEngine.bundle ?: error("bundle missing after load")
             // Under the lock: a first-use voice encodes through mimi_encoder.
             val voiceEmb = embeddingForVoice(voiceName)
             seed?.let { random.setSeed(it) }
@@ -739,7 +743,7 @@ open class PocketEngine(
             Log.d(TAG, "request temperature=${Expressiveness.pocketTemperature(expressiveness)}" +
                 if (expressiveness == null) " (default)" else " (alias)")
             streamChunks(
-                this@channelFlow, bundle, voiceEmb, miniChunks, playbackRate, pace, streamStartNs, loadWaitMs,
+                this@channelFlow, loaded, voiceEmb, miniChunks, playbackRate, pace, streamStartNs, loadWaitMs,
                 pauseAfter,
             )
             if (profileRequestsLeft > 0 && --profileRequestsLeft == 0) endOrtProfiling()
