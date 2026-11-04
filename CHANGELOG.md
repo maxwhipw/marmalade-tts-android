@@ -76,6 +76,9 @@ This project follows [Semantic Versioning](https://semver.org/).
   de noviembre de dos mil veintiséis", day first), "R$ 12,50" "ere dólar doce
   coma cincuenta" and "US$ 5" "us dólar cinco". Pocket's French and Italian
   voices now read "R$" and "US$" as reais and dollars too.
+- **Kokoro German reads "%", "&" and math signs in German**: "50%" was read
+  "fünfzig percent", "Kinder & Eltern" "Kinder and Eltern" and "2 × 3 = 6"
+  "zwei times drei equals sechs".
 - **Chinese with a "・" in a name is no longer read as Japanese**: with
   automatic language on, "迈克尔・乔丹说" was read with Japanese rules.
 - **"°C" reads "degrees Celsius"**: Kokoro, Kitten and the English voice pack

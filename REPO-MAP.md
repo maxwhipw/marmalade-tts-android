@@ -1299,8 +1299,14 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   (`encodeTextToTokens`) turns its digits into Chinese numerals
   (`ChineseNumbers.expand`: 九点三十分, 百分之七十五, 二零二六年三月十一日,
   摄氏度) so the Mandarin lexicon reads them; espeak en-us read them in
-  English. Still on the full English set: VITS packs in other languages
-  (their rules are Kitten's).
+  English. A VITS pack in another language narrows the same way (#140); a
+  VITS voice has no phonemization language, so `forUtterance` takes the
+  voice id and reads the pack's `languageCode`. Kokoro German runs no rule
+  outside its defaults, which since #121 (CORRECT-8) leave out `percentage`,
+  `math` and `ampersand`: espeak-de reads "50%", "&", "×", "=" itself.
+  **espeak drops a bare "<" or ">" in every language** (en, es, fr, de
+  checked), so on a narrowed voice "x < 7" reads "x 7", as on Pocket's
+  language engines.
 - `preprocessing/EmojiProsody.kt` — detects emoji → emotion mapping
 - `preprocessing/ProsodyApplier.kt` — applies emotion to engine
   params (speed, energy)
