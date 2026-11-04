@@ -127,9 +127,10 @@ Always keep the letter assignments in your task tracker.
 
 Land each lettered atom *individually* on the device before moving to
 the next. Each step is small enough that:
-- Compile-check via `./gradlew :app:compileFdroidDebugKotlin` catches
-  trivially-bad refactors before the longer `assembleFdroidDebug`; the
-  unit suite is `testFdroidDebugUnitTest`.
+- Compile-check via `tts-remote-build . :app:compileFdroidDebugKotlin`
+  catches trivially-bad refactors before the longer `assembleFdroidDebug`;
+  the unit suite is `testFdroidDebugUnitTest` (same helper: no Gradle on
+  the hub).
 - Per-change logcat traces let you attribute deltas correctly. Bundling
   A+B+C into one APK and seeing a 40% speedup tells you nothing about
   *which* change earned it.
