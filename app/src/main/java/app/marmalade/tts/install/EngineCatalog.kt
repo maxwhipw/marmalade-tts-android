@@ -55,6 +55,12 @@ import app.marmalade.tts.data.PocketLanguages
  *               container (#65: Pocket v27's tar.bz2 repacked as tar.gz). An
  *               install from one of them stays current, so nobody is asked
  *               to download the same files again.
+ * @property contentFingerprint SHA-256 of the `SHA256SUMS` file the archive
+ *               carries (the checksums of its other files), or null when it
+ *               carries none. An install whose own `SHA256SUMS` hashes to it
+ *               holds these files whatever its install meta recorded, so it
+ *               stays current: Kitten copied from the APK by 1.3.x recorded
+ *               v22's sha but holds v31's files (#112).
  */
 data class EngineArchive(
     val url: String,
@@ -62,6 +68,7 @@ data class EngineArchive(
     val sizeBytes: Long,
     val archiveRoot: String = "",
     val sameContentAs: Set<String> = emptySet(),
+    val contentFingerprint: String? = null,
 ) {
     /** Whether an install recorded with [installedSha256] holds this archive's files. */
     fun holdsSameFiles(installedSha256: String?): Boolean =
@@ -295,6 +302,9 @@ object EngineCatalog {
             sha256 = "9370e0b6f808984c632bb11793d26502cdeef897e906fa3d72d62bc32304323d",
             sizeBytes = 46_294_229L,
             archiveRoot = "kitten-direct-v0_8/",
+            // The same files 1.3.x copied from the APK: those installs recorded
+            // v22's sha and stay current through this (#112).
+            contentFingerprint = "2cf088028b3acbda3e3c1651070432ee3ed10c4e1447efe3d46ec735d0c98c2f",
         ),
         licenseNotice = "LICENSES/kitten-direct.md",
         licenseSummaryRes = R.string.engine_kitten_license,

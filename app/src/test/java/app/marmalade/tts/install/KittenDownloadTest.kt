@@ -115,30 +115,48 @@ class KittenDownloadTest {
         assertEquals(InstallState.Installed, withSeed.verify(kitten))
     }
 
+    /** A Kitten in the streaming layout with placeholder files, [sums] as its SHA256SUMS, recorded as v22. */
+    private fun kittenRecordedAsV22(sums: ByteArray) {
+        dir.mkdirs()
+        File(dir, "planner.onnx").writeBytes(ByteArray(1_100_000))
+        File(dir, "gen.onnx").writeBytes(ByteArray(1_100_000))
+        for (voice in KittenDirectVoiceCatalog.voices) {
+            for (table in listOf("voices", "genstats")) {
+                File(dir, "$table/${voice.displayName.lowercase()}.bin").apply { parentFile!!.mkdirs() }.writeBytes(ByteArray(16))
+            }
+        }
+        File(dir, "SHA256SUMS").writeBytes(sums)
+        File(dir, ".install_meta.json").writeText("""{"archive_sha256":"$V22_SHA256"}""")
+    }
+
+    private fun installer() = EngineInstaller(
+        filesDir = { tmp.root },
+        engineHandle = { },
+        httpFetcher = { _ -> throw IOException("no downloads in this test") },
+    )
+
     @Test
-    fun `a Kitten seeded under the v22 entry is re-copied from the seed once`() = runTest {
-        // Every seeded install recorded the catalog entry of its day, v22, in its
-        // install meta. This build reads that as an older download: the app-start
-        // refresh copies the seed again and records v31, once. (A build without
-        // the seed can't do that and would offer those users the download.)
-        val installer = EngineInstaller(
-            filesDir = { tmp.root },
-            engineHandle = { },
-            httpFetcher = { _ -> throw IOException("no downloads in this test") },
-            seedAssets = { assets },
+    fun `a Kitten copied from the APK by 1_3 counts as installed and current`() = runTest {
+        // 1.3.x copied Kitten from the APK and recorded the catalog entry of its
+        // day, v22; its files are v31's. A build without the seed must not offer
+        // those users a download of the same files.
+        kittenRecordedAsV22(V31_SUMS)
+
+        assertEquals(InstallState.Installed, installer().verify(kitten))
+        assertTrue(
+            "re-stamped as v31",
+            File(dir, ".install_meta.json").readText().contains(catalog.archive.sha256),
         )
-        assertTrue(installer.seedFromAssets(assets, kitten).isSuccess)
-        File(dir, ".install_meta.json").writeText(
-            """{"archive_sha256":"591e1e163f7804c9673c8d2b63d6eb5f43bb2f2b620580af84dd32c55b283199"}""",
-        )
-        assertTrue(installer.verify(kitten) is InstallState.Outdated)
-        File(dir, "marker").writeText("left alone")
-        assertTrue(installer.refreshSeed(assets, kitten).isSuccess)
-        assertFalse("re-copied", File(dir, "marker").exists())
-        assertEquals(InstallState.Installed, installer.verify(kitten))
-        File(dir, "marker").writeText("left alone")
-        assertTrue(installer.refreshSeed(assets, kitten).isSuccess)
-        assertTrue("only once", File(dir, "marker").exists())
+    }
+
+    @Test
+    fun `an older Kitten under the v22 entry is offered the update`() = runTest {
+        // 1.2.x copied the pre-#17 planner (other SHA256SUMS, or none before #17 B).
+        kittenRecordedAsV22("not v31\n".toByteArray())
+        assertTrue(installer().verify(kitten) is InstallState.Outdated)
+
+        File(dir, "SHA256SUMS").delete()
+        assertTrue(installer().verify(kitten) is InstallState.Outdated)
     }
 
     @Test
@@ -159,6 +177,13 @@ class KittenDownloadTest {
     }
 
     private companion object {
+        /** The Kitten entry up to 1.3.x: the pre-1.2 single kitten.onnx, never fetched by them. */
+        const val V22_SHA256 = "591e1e163f7804c9673c8d2b63d6eb5f43bb2f2b620580af84dd32c55b283199"
+
+        /** The v31 bundle's SHA256SUMS, as 1.3.x copied it from the APK. */
+        val V31_SUMS: ByteArray =
+            KittenDownloadTest::class.java.getResourceAsStream("/kitten-direct-v31.SHA256SUMS")!!.use { it.readBytes() }
+
         /**
          * sha256 of each published Kitten download → sha256 of the seed's
          * SHA256SUMS it was packed from (pack.py).

@@ -1962,10 +1962,22 @@ open class EngineInstaller @Inject constructor(
         val recorded = runCatching {
             org.json.JSONObject(metaFile.readText()).getString("archive_sha256")
         }.getOrNull()
-        if (!archive.holdsSameFiles(recorded)) {
-            return InstallState.Outdated(installedSha256 = recorded, expectedSha256 = expected)
+        if (archive.holdsSameFiles(recorded)) return null
+        if (holdsFingerprintedFiles(archive, dir)) {
+            // Same files under another record (Kitten copied from the APK by
+            // 1.3.x recorded v22's sha): re-stamp it, so this check stays cheap.
+            writeInstallMeta(dir, archive)
+            return null
         }
-        return null
+        return InstallState.Outdated(installedSha256 = recorded, expectedSha256 = expected)
+    }
+
+    /** Whether [dir]'s `SHA256SUMS` hashes to [archive]'s [EngineArchive.contentFingerprint]. */
+    private fun holdsFingerprintedFiles(archive: EngineArchive, dir: File): Boolean {
+        val fingerprint = archive.contentFingerprint ?: return false
+        val sums = File(dir, CONTENT_FINGERPRINT_FILE)
+        if (!sums.isFile) return false
+        return MessageDigest.getInstance("SHA-256").digest(sums.readBytes()).toHex() == fingerprint
     }
 
     companion object {
@@ -1986,14 +1998,12 @@ open class EngineInstaller @Inject constructor(
         // numbers (which would force a code change every bundle bump).
         private const val MIN_MODEL_BYTES: Long = 1L * 1024L * 1024L
 
-        // APK assets subdir holding baked engine trees (Apache model+voices
-        // committed). See [seedFromAssets].
+        // A bundle's list of its other files' SHA-256s (Kitten's, made by
+        // scripts/kitten-stream/split.py). Its own hash is the archive's
+        // [EngineArchive.contentFingerprint].
+        internal const val CONTENT_FINGERPRINT_FILE = "SHA256SUMS"
         private const val SEED_ASSET_DIR = "engines-seed"
-
-        // A seed's content fingerprint: the SHA-256 of every other file in
-        // it (made by scripts/kitten-stream/split.py, pinned to the files by
-        // EngineInstallerSeedTest). Copied with the seed like any file.
-        internal const val SEED_FINGERPRINT = "SHA256SUMS"
+        internal const val SEED_FINGERPRINT = CONTENT_FINGERPRINT_FILE
 
         // String shown in the per-engine progress UI while the archive is
         // downloading. v0.1's per-file labels are gone with the per-file
