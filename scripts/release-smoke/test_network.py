@@ -76,6 +76,10 @@ class DnsTest(unittest.TestCase):
         v = network.judge_dns(network.dns_queries(clean_run_capture([(170.0, "g.co")])), MARKERS)
         self.assertFalse(v.ok)
 
+    def test_a_reversed_window_fails(self):
+        swapped = {"start": MARKERS["end"], "end": MARKERS["start"]}
+        self.assertFalse(network.judge_dns(network.dns_queries(clean_run_capture()), swapped).ok)
+
     def test_no_markers_means_no_dns_was_seen(self):
         v = network.judge_dns([(1.0, "www.google.com")], MARKERS)
         self.assertFalse(v.ok)
@@ -95,10 +99,13 @@ class RecordedTest(unittest.TestCase):
         # Android's own marks (low bits only) are not the app's; the CONNMARK bit is.
         self.assertEqual({("tcp", "10.0.2.15", "45156", "10.0.2.2", "22")}, flows)
 
+    def test_in_app_plays(self):
+        logcat = (FIXTURES / "topapphold-logcat.txt").read_text()
+        self.assertEqual(2, network.in_app_plays(logcat))
+        self.assertEqual(0, network.in_app_plays(""))
+
     def test_recorded_clean_capture(self):
         cap = FIXTURES / "clean-dns.pcap"
-        if not cap.is_file():
-            self.skipTest("no recorded capture")
         markers = dict(line.split("=", 1) for line in (FIXTURES / "clean-markers.txt").read_text().split())
         v = network.judge_dns(network.dns_queries(cap.read_bytes()), markers)
         self.assertTrue(v.ok, v.lines)

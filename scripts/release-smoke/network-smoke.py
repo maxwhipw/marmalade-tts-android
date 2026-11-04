@@ -8,7 +8,8 @@ Play services), booted and wiped by this script in an AVD of its own:
      app UID's packets (an iptables owner match) and marking its connections (CONNMARK, sampled from
      conntrack every second).
   2. Offline use: a cold launch, the setup guide (engines skipped, so nothing downloads; a voice preview
-     plays through MarmaladeSynthService), a sentence typed and spoken from the Speak tab, every tab, then
+     plays through MarmaladeSynthService), a sentence typed and spoken from the Speak tab (both plays must
+     show in logcat), every tab, then
      every built-in Kitten voice speaks a sentence through the public TextToSpeech API (the probe), as
      another app would. No cloud voice, no download, no shared link.
   3. Looks up a second marker name. Pass: the app's UID sent 0 packets and opened no connection, and every
@@ -16,7 +17,8 @@ Play services), booted and wiped by this script in an AVD of its own:
      (network.SYSTEM_NAMES). DNS leaves from Android's resolver, not from the app's UID, so it is judged
      from the capture.
   4. Positive control: one UDP packet sent as the app's UID (su) after the window must show on the counter
-     and as a marked connection, or the counters proved nothing.
+     and as a marked connection, or the counters proved nothing. It goes over IPv4: the ip6tables rules are
+     the same, but no control proves them.
 
 Run it on the emulator host (KVM), from a checkout:
 
@@ -115,14 +117,18 @@ class Device:
     def tap(self, pattern: str, tries: int = 15) -> None:
         """Tap the first visible node whose text or content description matches [pattern] in full."""
         rx = re.compile(pattern)
+        nodes = []
         for _ in range(tries):
-            for text, desc, b in self.nodes():
+            nodes = self.nodes()
+            for text, desc, b in nodes:
                 if b[2] > b[0] and b[3] > b[1] and (rx.fullmatch(text) or rx.fullmatch(desc)):
                     self.sh(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
                     time.sleep(1.5)
                     return
             time.sleep(1)
-        raise NoVerdict(f"UI: nothing matches {pattern!r} (the screen changed? see the walk in network-smoke.py)")
+        shown = " | ".join(t or d for t, d, _ in nodes if t or d)[:600]
+        raise NoVerdict(f"UI: nothing matches {pattern!r} (the screen changed? see the walk in network-smoke.py); "
+                        f"on screen: {shown}")
 
 
 def boot(work: Path, port: int) -> tuple[Device, subprocess.Popen]:
@@ -141,20 +147,34 @@ def boot(work: Path, port: int) -> tuple[Device, subprocess.Popen]:
     proc = subprocess.Popen(cmd, env=env, stdout=open(work / "emulator.log", "w"), stderr=subprocess.STDOUT,
                             stdin=subprocess.DEVNULL, start_new_session=True)
     dev = Device(f"emulator-{port}")
-    deadline = time.time() + 600
-    while dev.sh("getprop sys.boot_completed", check=False).strip() != "1":
-        if proc.poll() is not None:
-            raise NoVerdict(f"the emulator exited (see {work / 'emulator.log'})")
-        if time.time() > deadline:
-            raise NoVerdict("the emulator did not boot in 10 minutes")
+    try:
+        deadline = time.time() + 600
+        while dev.sh("getprop sys.boot_completed", check=False).strip() != "1":
+            if proc.poll() is not None:
+                raise NoVerdict(f"the emulator exited (see {work / 'emulator.log'})")
+            if time.time() > deadline:
+                raise NoVerdict("the emulator did not boot in 10 minutes")
+            time.sleep(3)
+        dev.adb("root")
         time.sleep(3)
-    dev.adb("root")
-    time.sleep(3)
-    dev.adb("wait-for-device")
-    dev.sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; "
-           "settings put global animator_duration_scale 0; svc power stayon true; input keyevent KEYCODE_WAKEUP; "
-           "wm dismiss-keyguard")
+        dev.adb("wait-for-device")
+        dev.sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; "
+               "settings put global animator_duration_scale 0; svc power stayon true; input keyevent KEYCODE_WAKEUP; "
+               "wm dismiss-keyguard")
+    except BaseException:
+        stop(dev, proc)
+        raise
     return dev, proc
+
+
+def stop(dev: Device, proc: subprocess.Popen) -> None:
+    """Shut the emulator down; it runs in a session of its own, so nothing else would."""
+    dev.adb("emu", "kill", check=False, timeout=30)
+    try:
+        proc.wait(60)
+    except subprocess.TimeoutExpired:
+        os.killpg(proc.pid, 9)
+        proc.wait()
 
 
 def wait_for_network(dev: Device) -> None:
@@ -208,7 +228,7 @@ def probe(dev: Device, **extras: str) -> dict[str, str]:
 
 
 def offline_use(dev: Device, pkg: str) -> list[str]:
-    """The UI walk and the probe's speaking run; returns the probe's verdict per voice."""
+    """The UI walk and the probe's speaking run; returns a verdict per in-app play and per voice."""
     log("cold launch and the setup guide (engines skipped)")
     dev.sh(f"am start -W -n {pkg}/app.marmalade.tts.MainActivity")
     dev.tap("Get started")
@@ -230,11 +250,16 @@ def offline_use(dev: Device, pkg: str) -> list[str]:
         dev.tap(tab)
         time.sleep(2)
     dev.sh("input keyevent HOME")
+    # Each in-app play holds a TTS session to the app's own engine while it plays (TopAppHold, an Info line
+    # R8 keeps): the preview and the Speak tab make two, or the walk didn't reach the Narrator.
+    plays = network.in_app_plays(dev.sh("logcat -d -s TopAppHold:I", check=False))
+    spoke = ["ok"] * min(plays, 2) + [f"in-app: {plays} of 2 plays started (no TopAppHold line)"] * (2 - min(plays, 2))
     log("every Kitten voice through the public TTS API")
     voices = [v.split(",")[0] for v in probe(dev, engine=pkg, mode="list").get("voices", "").split(";")
               if v.startswith(f"{KITTEN}:")]
     text = base64.b64encode("The quick brown fox reads this sentence aloud, offline.".encode()).decode()
-    spoke = []
+    if not voices:
+        spoke.append(f"no {KITTEN} voice listed")
     for i, voice in enumerate(voices):
         res = probe(dev, engine=pkg, mode="speak", voice=voice, text64=text, out=f"net{i}")
         ok = res.get("status") == "ok" and int(res.get("samples", "0")) > 0
@@ -287,8 +312,8 @@ def main() -> None:
         dev.sh(f"echo smoke | timeout 3 su {uid},{uid},3003 toybox nc -u 10.0.2.2 9", check=False)
         time.sleep(3)
         control_packets, control_flows = uid_packets(dev), set(sampler.flows)
-    except NoVerdict as e:
-        report.append(f"NO VERDICT: {e}")
+    except Exception as e:  # a setup or harness error: no verdict, never a FAIL or a PASS
+        report.append(f"NO VERDICT: {e if isinstance(e, NoVerdict) else repr(e)}")
         (work / "report.txt").write_text("\n".join(report) + "\n")
         print("\n".join(report))
         sys.exit(2)
@@ -297,13 +322,8 @@ def main() -> None:
             sampler.stop.set()
         if logcat:
             logcat.terminate()
-        if dev:
-            dev.adb("emu", "kill", check=False)
-        if proc:
-            try:
-                proc.wait(60)
-            except subprocess.TimeoutExpired:
-                proc.kill()
+        if dev and proc:
+            stop(dev, proc)
         shutil.rmtree(work / "avd", ignore_errors=True)
 
     # The capture is complete once the emulator has exited.

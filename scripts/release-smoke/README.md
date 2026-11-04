@@ -275,8 +275,10 @@ provision` installs; its disk images are deleted afterwards) it:
 2. walks the app as a new user would, offline: cold launch, the setup guide
    (engines skipped, so nothing downloads; a voice preview through
    `MarmaladeSynthService`), a typed sentence spoken from the Speak tab, every
-   tab. Then every built-in Kitten voice speaks a sentence through the public
-   TTS API, as another app would. No cloud voice, download or shared link;
+   tab. Both in-app plays must show in logcat (`TopAppHold: self session
+   bound`). Then every built-in Kitten voice speaks a sentence through the
+   public TTS API, as another app would. No cloud voice, download or shared
+   link;
 3. looks up a second marker name. PASS needs 0 packets and 0 connections from
    the app's UID, and every DNS query in the capture between the two markers
    must be Android's own (network validation, network time, key
@@ -284,6 +286,10 @@ provision` installs; its disk images are deleted afterwards) it:
    answers from its cache never reaches the capture, and sends nothing either;
 4. sends one UDP packet as the app's UID (`su`) after the window. The counter
    and the connection marks must see it, or the clean numbers prove nothing.
+   It goes over IPv4; the IPv6 rules are the same, but nothing proves them.
+
+What one run can't see: anything the app would only do later (a periodic job,
+a flush on the next launch), and what screens the walk doesn't open.
 
 Exit 0 PASS, 1 FAIL, 2 no verdict (setup error, or the UI changed: the walk
 taps by text, see `offline_use`). The report goes to `<work>/report.txt`, next

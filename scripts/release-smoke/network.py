@@ -57,6 +57,11 @@ def marked_flows(conntrack: str) -> set[tuple[str, str, str | None, str, str | N
     return flows
 
 
+def in_app_plays(logcat: str) -> int:
+    """In-app plays started: each holds a TTS session to the app's own engine (TopAppHold, #52)."""
+    return sum("self session bound" in line for line in logcat.splitlines())
+
+
 # -- DNS queries from the packet capture -----------------------------------------------------------------------
 def dns_queries(pcap: bytes) -> list[tuple[float, str]]:
     """(capture time, name) of every DNS query (UDP to port 53) in a pcap with Ethernet framing."""
@@ -117,6 +122,8 @@ def judge_dns(queries: list[tuple[float, str]], markers: dict[str, str]) -> DnsV
     if None in at.values():
         missing = ", ".join(markers[k] for k, t in at.items() if t is None)
         return DnsVerdict(False, [f"DNS: the capture holds no lookup of {missing}, so it saw no DNS: FAIL"])
+    if at["end"] < at["start"]:
+        return DnsVerdict(False, ["DNS: the end marker comes before the start marker: FAIL"])
     judged = sorted({n for t, n in queries if at["start"] <= t <= at["end"] and not n.endswith(MARKER_ZONE)})
     system = [n for n in judged if n in SYSTEM_NAMES]
     others = [n for n in judged if n not in SYSTEM_NAMES]
@@ -134,7 +141,7 @@ class Run:
     flows: set                        # the app UID's connections during the offline run
     queries: list[tuple[float, str]]  # every DNS query in the capture
     markers: dict[str, str]
-    spoke: list[str]                  # the probe's verdict per voice: "ok" or why not
+    spoke: list[str]                  # per in-app play and probe voice: "ok" or why not
     control_packets: int              # after the window: the counter once the control packet went out
     control_flows: set                # ... and the connections seen then
 
@@ -143,7 +150,7 @@ def judge(run: Run) -> tuple[bool, list[str]]:
     lines = []
     spoke_ok = bool(run.spoke) and all(s == "ok" for s in run.spoke)
     how = "all spoke" if spoke_ok else "not all spoke: " + "; ".join(run.spoke) if run.spoke else "none ran"
-    lines.append(f"Speaking: {len(run.spoke)} probe request(s), {how}: {'PASS' if spoke_ok else 'FAIL'}")
+    lines.append(f"Speaking: {len(run.spoke)} play(s) and probe request(s), {how}: {'PASS' if spoke_ok else 'FAIL'}")
     net_ok = run.packets == 0 and not run.flows
     lines.append(f"App UID during the offline run: {run.packets} packet(s), {len(run.flows)} connection(s): "
                  f"{'PASS' if net_ok else 'FAIL'}")
