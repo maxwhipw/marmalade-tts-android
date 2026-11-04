@@ -247,7 +247,10 @@ class EngineDetailViewModelTest {
         installer.packState(packId).first { it is InstallState.Downloading }
 
         val secondVisit = newViewModel(VoicePackCatalog.VITS_MARMALADE_ENGINE, installer = installer)
-        secondVisit.refreshPacks()
+        // Joined, so the probe lands while the download runs (#137): one
+        // still in flight when the gate opens below would read the disk after
+        // the failure and replace Failed with NotInstalled.
+        secondVisit.refreshPacks().join()
 
         val busy = secondVisit.packGroups
             .map { groups -> groups.flatMap { it.rows }.first { it.pack.id == packId } }
