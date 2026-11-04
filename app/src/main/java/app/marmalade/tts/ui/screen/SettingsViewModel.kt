@@ -3,8 +3,8 @@ package app.marmalade.tts.ui.screen
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.marmalade.tts.BuildConfig
-import app.marmalade.tts.audio.SpeechPlayer
 import app.marmalade.tts.data.SettingsRepository
+import app.marmalade.tts.service.EngineResidency
 import app.marmalade.tts.service.KeepaliveCoordinator
 import app.marmalade.tts.service.KeepaliveMode
 import app.marmalade.tts.ui.theme.ThemePreset
@@ -60,7 +60,7 @@ import kotlinx.coroutines.launch
 class SettingsViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val keepaliveCoordinator: KeepaliveCoordinator,
-    private val synthesizer: SpeechPlayer,
+    private val residency: EngineResidency,
 ) : ViewModel() {
 
     /**
@@ -140,10 +140,11 @@ class SettingsViewModel @Inject constructor(
             settings.setIntraOpThreads(count)
             // The thread count is only read when an engine builds its ORT
             // sessions, so a warm engine keeps the old value until the process
-            // dies. Release all engines now so the next synth reloads with the
-            // new count — otherwise the setting is a silent no-op (re-opening
-            // the app keeps the singleton/process alive).
-            synthesizer.releaseAll()
+            // dies. Release all engines so the next synth reloads with the new
+            // count — otherwise the setting is a silent no-op (re-opening the
+            // app keeps the singleton/process alive). One that is reading
+            // reloads once its read ends.
+            residency.reloadAll()
         }
     }
 

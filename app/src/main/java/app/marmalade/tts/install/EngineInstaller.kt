@@ -60,18 +60,35 @@ fun interface NativeEngineHandle {
      */
     fun release(engineName: String)
 
+    /**
+     * Drop only the voice pack [packId] of [engineName], before that pack's
+     * files are deleted. The engine's other packs keep reading: releasing the
+     * whole engine killed a read in another pack (#119 CORRECT-4). Defaults to
+     * [release] for a handle that can't tell packs apart.
+     */
+    fun releasePack(engineName: String, packId: String) = release(engineName)
+
     companion object {
         /**
          * A handle that releases only the engine whose catalog name is
-         * asked for, via [releasers] (catalog name → release). A name nothing
-         * claims releases every engine: an engine added to the catalog but
-         * not wired here must never have its files deleted while mapped.
+         * asked for, via [releasers] (catalog name → release), and one pack
+         * via [packReleasers] (catalog name → release of a pack id). A name
+         * nothing claims releases every engine: an engine added to the catalog
+         * but not wired here must never have its files deleted while mapped.
          */
-        fun routing(releasers: Map<String, () -> Unit>): NativeEngineHandle =
-            NativeEngineHandle { engineName ->
+        fun routing(
+            releasers: Map<String, () -> Unit>,
+            packReleasers: Map<String, (packId: String) -> Unit> = emptyMap(),
+        ): NativeEngineHandle = object : NativeEngineHandle {
+            override fun release(engineName: String) {
                 val release = releasers[engineName]
                 if (release != null) release() else releasers.values.forEach { it() }
             }
+
+            override fun releasePack(engineName: String, packId: String) {
+                packReleasers[engineName]?.invoke(packId) ?: release(engineName)
+            }
+        }
     }
 }
 
@@ -696,7 +713,7 @@ open class EngineInstaller @Inject constructor(
         val key = packStateKey(packId)
         installMutex(key).withLock {
             try {
-                engineHandle.release(pack.engine)
+                engineHandle.releasePack(pack.engine, pack.id)
                 val dir = packDirFor(pack)
                 if (dir.exists() && !dir.deleteRecursively()) {
                     throw IOException("Could not delete ${dir.absolutePath}")

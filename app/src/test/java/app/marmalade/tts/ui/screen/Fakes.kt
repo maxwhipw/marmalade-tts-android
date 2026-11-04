@@ -112,11 +112,6 @@ internal class RecordingPlayer(
      */
     var warm: Boolean = true
     override fun isWarm(voiceId: String): Boolean = warm
-
-    var releaseAllCount = 0
-    override suspend fun releaseAll() {
-        releaseAllCount += 1
-    }
 }
 
 /**

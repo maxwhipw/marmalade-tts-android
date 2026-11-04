@@ -54,7 +54,8 @@ import kotlinx.coroutines.sync.withLock
  *    synthesis starting sweeps, so a read checks it every chunk.
  *
  * Everything else gets [app.marmalade.tts.engine.TtsEngine.release]d on the
- * next [sweep]. The cloud engine is deliberately absent: it holds no model,
+ * next [sweep]. A [reloadAll] (a setting read only at load changed) releases
+ * every engine once, each as soon as no synthesis is running on it. The cloud engine is deliberately absent: it holds no model,
  * so there is nothing to evict.
  *
  * Thread model: [beginSynth] / [endSynth] / [select] are called from
@@ -119,6 +120,12 @@ class EngineResidency internal constructor(
     private val evicting = HashSet<String>()
 
     /**
+     * Engines to release at the next sweep that finds them idle, whatever
+     * keeps them otherwise ([reloadAll]).
+     */
+    private val pendingReload = HashSet<String>()
+
+    /**
      * A synthesis is starting on [engineName]. Marks the engine active and
      * sweeps — a new synthesis is exactly the moment the *other* engines
      * became least likely to be needed.
@@ -140,11 +147,24 @@ class EngineResidency internal constructor(
      * measures from the END of the utterance, not its start.
      */
     override fun endSynth(engineName: String) {
-        synchronized(stateLock) {
+        val reloadDue = synchronized(stateLock) {
             val n = (inFlight[engineName] ?: 0) - 1
             if (n <= 0) inFlight.remove(engineName) else inFlight[engineName] = n
             lastActivated[engineName] = clock()
+            n <= 0 && engineName in pendingReload
         }
+        if (reloadDue) sweep()
+    }
+
+    /**
+     * Release every engine so it reloads with settings it reads only when
+     * loading (the ONNX thread count). An engine mid-synthesis is released
+     * when its last synthesis ends instead: releasing it now kills that read
+     * at its next chunk (#119 CORRECT-4).
+     */
+    fun reloadAll() {
+        synchronized(stateLock) { pendingReload += releasers.keys }
+        sweep()
     }
 
     /**
@@ -175,24 +195,27 @@ class EngineResidency internal constructor(
      */
     internal suspend fun sweepNow(underPressure: Boolean = false) = sweepLock.withLock {
         val pressure = underPressure || lowMemory()
-        if (!pressure && keepaliveMode() == KeepaliveMode.Persistent) return@withLock
+        val keepAll = !pressure && keepaliveMode() == KeepaliveMode.Persistent
         val idleLimitMs = if (pressure) minOf(PRESSURE_IDLE_MS, idleTimeoutMs) else idleTimeoutMs
         val now = clock()
         for ((name, release) in releasers) {
-            val idleMs = synchronized(stateLock) {
-                if (name == selected) return@synchronized null
+            val why = synchronized(stateLock) {
                 // Re-checked here, inside the serialized section, and not at
                 // the top of the sweep: PocketEngine.release() CANCELS an
                 // in-flight synthesis, so a stale "idle" reading would cut a
                 // live utterance off mid-word.
                 if ((inFlight[name] ?: 0) > 0) return@synchronized null
+                if (pendingReload.remove(name)) {
+                    evicting += name
+                    return@synchronized "reload"
+                }
+                if (keepAll || name == selected) return@synchronized null
                 val last = lastActivated[name]
                 val idle = if (last == null) Long.MAX_VALUE else now - last
                 if (idle <= idleLimitMs) return@synchronized null
                 evicting += name
-                idle
+                if (idle == Long.MAX_VALUE) "never activated" else "idle ${idle / 1000}s"
             } ?: continue
-            val why = if (idleMs == Long.MAX_VALUE) "never activated" else "idle ${idleMs / 1000}s"
             Log.i(TAG, "evicting $name: $why, selected=$selected${if (pressure) ", low memory" else ""}")
             try {
                 // Idempotent on an unloaded engine (two uncontended mutexes,

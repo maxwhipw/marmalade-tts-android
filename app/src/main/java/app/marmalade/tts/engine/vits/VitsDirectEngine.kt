@@ -319,6 +319,27 @@ open class VitsDirectEngine @Inject constructor(
         }
     }
 
+    /**
+     * Close one pack's session, before its files are deleted. A read in
+     * another pack keeps going: releasing the whole engine there killed it
+     * (#119 CORRECT-4). The last pack takes espeak with it, as [release] does.
+     */
+    override fun releasePack(packId: String) {
+        kotlinx.coroutines.runBlocking {
+            synthLock.withLock {
+                loadLock.withLock {
+                    val pack = loaded.remove(packId) ?: return@withLock
+                    try {
+                        pack.session.close()
+                    } catch (t: Throwable) {
+                        Log.w(TAG, "closing session for pack $packId failed", t)
+                    }
+                    if (loaded.isEmpty()) releaseInternal()
+                }
+            }
+        }
+    }
+
     // -- load -----------------------------------------------------------------
 
     /**

@@ -147,6 +147,13 @@ interface TtsEngine {
     fun release()
 
     /**
+     * Release only the voice pack [packId], before its files are deleted
+     * (`EngineInstaller.uninstallPack`). Engines without packs release
+     * everything.
+     */
+    fun releasePack(packId: String) = release()
+
+    /**
      * Streaming variant of [synthesize]: emit one or more PCM chunks as
      * they become available. Each emitted [SynthAudio] is mono PCM16
      * at the engine's sample rate.

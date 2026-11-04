@@ -662,8 +662,9 @@ class EngineInstallerTest {
         assertTrue("pack uninstall should succeed, got $result", result.isSuccess)
         assertFalse(File(filesDir, "engines/${pack.engine}/packs/${pack.id}").exists())
         assertTrue("sibling pack must survive", File(siblingDir, "model.onnx").isFile)
-        assertTrue("native handle should be released before deleting", fakeEngine.released)
-        assertEquals(listOf(pack.engine), fakeEngine.releasedEngines)
+        // Only that pack: releasing the engine killed a read in another (#119).
+        assertEquals(listOf("${pack.engine}:${pack.id}"), fakeEngine.releasedPacks)
+        assertTrue(fakeEngine.releasedEngines.isEmpty())
         assertEquals(InstallState.NotInstalled, installer.verifyPackAgainst(pack))
     }
 
@@ -693,6 +694,26 @@ class EngineInstallerTest {
         released.clear()
         handle.release("some-future-engine")
         assertEquals(listOf("kokoro", "pocket"), released)
+    }
+
+    @Test
+    fun theRoutingHandleReleasesOnlyTheNamedPack() {
+        val released = mutableListOf<String>()
+        val handle = NativeEngineHandle.routing(
+            mapOf(
+                "vits" to { released += "vits" },
+                "kokoro" to { released += "kokoro" },
+            ),
+            mapOf("vits" to { id: String -> released += "vits:$id" }),
+        )
+
+        handle.releasePack("vits", "en-jenny")
+        assertEquals(listOf("vits:en-jenny"), released)
+
+        // An engine with no pack releaser releases as a whole.
+        released.clear()
+        handle.releasePack("kokoro", "x")
+        assertEquals(listOf("kokoro"), released)
     }
 
     @Test
@@ -1031,10 +1052,17 @@ internal class TestInstaller(
 internal class FakeNativeEngineHandle : NativeEngineHandle {
     val releasedEngines: MutableList<String> = mutableListOf()
 
+    /** `<engine>:<pack>` of every [releasePack]. */
+    val releasedPacks: MutableList<String> = mutableListOf()
+
     val released: Boolean get() = releasedEngines.isNotEmpty()
 
     override fun release(engineName: String) {
         releasedEngines += engineName
+    }
+
+    override fun releasePack(engineName: String, packId: String) {
+        releasedPacks += "$engineName:$packId"
     }
 }
 
