@@ -9,6 +9,8 @@ import android.os.Build
 import android.util.Log
 import app.marmalade.tts.audio.TextChunker
 import app.marmalade.tts.data.Expressiveness
+import app.marmalade.tts.data.PocketLanguage
+import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.engine.pocket.NpyReader
 import app.marmalade.tts.engine.pocket.PocketAudio
@@ -16,6 +18,7 @@ import app.marmalade.tts.engine.pocket.PocketBundle
 import app.marmalade.tts.engine.pocket.PocketClonedVoice
 import app.marmalade.tts.engine.pocket.PocketClonedVoiceStore
 import app.marmalade.tts.engine.pocket.PocketClonedVoiceSummary
+import app.marmalade.tts.engine.pocket.PocketLanguageText
 import app.marmalade.tts.engine.pocket.PocketLineBreaks
 import app.marmalade.tts.engine.pocket.pocketNoiseStd
 import app.marmalade.tts.engine.pocket.PocketStates
@@ -94,12 +97,27 @@ import kotlinx.coroutines.withContext
  * request the decoder runs on a second coroutine, on its own state.
  */
 @Singleton
-open class PocketEngine @Inject constructor(
-    @ApplicationContext private val ctx: Context,
+open class PocketEngine(
+    private val ctx: Context,
     private val settingsRepository: app.marmalade.tts.data.SettingsRepository,
+    /**
+     * English Pocket ([ENGINE_NAME]) or one of the language engines
+     * ([app.marmalade.tts.data.PocketLanguages], #68, built by
+     * [PocketLanguageEngines]): the same code over another bundle directory.
+     * A language's differences live in its bundle.json (tokenizer, character
+     * rewrites, semicolons), never in a branch on the name.
+     */
+    override val engineName: String,
 ) : TtsEngine {
 
-    override val engineName: String = ENGINE_NAME
+    @Inject
+    constructor(
+        @ApplicationContext ctx: Context,
+        settingsRepository: app.marmalade.tts.data.SettingsRepository,
+    ) : this(ctx, settingsRepository, ENGINE_NAME)
+
+    /** The language engine's language; null for English Pocket. */
+    private val language: PocketLanguage? = PocketLanguages.byEngine(engineName)
 
     override val sampleRate: Int
         get() = bundle?.sampleRate ?: PocketVoiceCatalog.SAMPLE_RATE
@@ -120,7 +138,7 @@ open class PocketEngine @Inject constructor(
      */
     override val supportsNativeSpeed: Boolean = false
 
-    private val engineDir: File get() = File(ctx.filesDir, "engines/$ENGINE_NAME")
+    private val engineDir: File get() = File(ctx.filesDir, "engines/$engineName")
     private val voicesDir: File get() = File(engineDir, "voices")
     private val voiceCacheDir: File get() = File(engineDir, "voice_cache")
     private val clonedVoicesDir: File get() = File(engineDir, "cloned_voices")
@@ -321,7 +339,7 @@ open class PocketEngine @Inject constructor(
         if (env != null) return
         loadLock.withLock {
             if (env != null) return
-            if (!isInstalled()) throw EngineNotInstalledException(ENGINE_NAME)
+            if (!isInstalled()) throw EngineNotInstalledException(engineName)
             Log.i(TAG, "Loading Pocket TTS bundle from $engineDir …")
             val t0 = System.currentTimeMillis()
             // Resolve intra-op thread count: manual override takes priority,
@@ -392,7 +410,7 @@ open class PocketEngine @Inject constructor(
         val decodeKnob = knob("pocket.decode")
 
         val files = bundle!!.onnxFiles
-        Log.i(TAG, "Loading Pocket bundle (quantization=${bundle!!.quantizationVariant}): " +
+        Log.i(TAG, "Loading Pocket bundle $engineName (language=${bundle!!.language}, quantization=${bundle!!.quantizationVariant}): " +
             "text_cond=${files.textConditioner}, mimi_enc=${files.mimiEncoder}, " +
             "mimi_dec=${files.mimiDecoder}, flow_main=${files.flowLmMain}, " +
             "flow_flow=${files.flowLmFlow}")
@@ -1396,7 +1414,7 @@ open class PocketEngine @Inject constructor(
             PocketClonedVoiceStore.write(clonedVoicesDir, voice)
             voiceEmbeddings[localId] = embedding
             Log.i(TAG, "Cloned voice '$displayName' as $localId ($numFrames frames)")
-            "${PocketVoiceCatalog.ENGINE}:$localId"
+            "$engineName:$localId"
         }
     }
 
@@ -1982,6 +2000,11 @@ open class PocketEngine @Inject constructor(
      */
     private fun preprocessForPocket(raw: String, bundle: PocketBundle): String {
         var s = raw.trim()
+        if (s.isEmpty()) return s
+        // #68 — a language engine first spells out numbers in its language and
+        // applies its bundle's character rewrites (before the fold below, which
+        // would turn the en dash the rewrites map to a comma into a hyphen).
+        language?.let { s = PocketLanguageText.prepare(s, it.code, bundle.replaceCharacters).trim() }
         if (s.isEmpty()) return s
         // P-AG — fold smart punctuation to ASCII BEFORE tokenizing. The
         // bundled SentencePiece vocab has exactly one apostrophe piece: a

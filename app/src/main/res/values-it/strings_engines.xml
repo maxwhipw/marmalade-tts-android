@@ -4,6 +4,17 @@
     <string name="engines_title">Motori</string>
     <string name="engines_back">Indietro</string>
     <string name="engines_show_more">Mostra altro</string>
+    <!-- #99: the recommended engines for the user's languages first, the rest behind this. -->
+    <plurals name="engines_show_more_count">
+        <item quantity="one">Mostra %1$d altro motore</item>
+        <item quantity="many">Mostra altri %1$d motori</item>
+        <item quantity="other">Mostra altri %1$d motori</item>
+    </plurals>
+    <string name="engines_show_fewer">Mostra meno motori</string>
+    <!-- The Recommended pill when the recommendations serve several languages; %1$s: language names. -->
+    <string name="engines_recommended_for">CONSIGLIATO IN %1$s</string>
+    <!-- %1$s: the user's languages no engine speaks, e.g. "Bulgarian". -->
+    <string name="engines_unspoken_languages">Nessun motore parla ancora %1$s, quindi il consiglio è per l\'inglese.</string>
     <string name="engines_developer_badge">Sviluppatore</string>
     <string name="engines_size_summary">%1$s da scaricare · %2$s installati</string>
     <string name="engines_downloading_progress">Download · %1$s / %2$s</string>
@@ -167,6 +178,7 @@
     <string name="language_sv">Svedese</string>
     <string name="language_kk">Kazako</string>
     <string name="language_nb">Norvegese (bokmål)</string>
+    <string name="language_nl">Olandese</string>
 
     <!-- Qualità audio dei pacchetti di voci (QualityGrade) -->
     <string name="pack_quality_excellent">Eccellente</string>
@@ -214,4 +226,6 @@
     <string name="engine_pocket_tagline">Le voci inglesi più espressive e ricche di carattere.</string>
     <string name="engine_pocket_desc">Le voci inglesi più espressive — 10 voci integrate. Scorre senza intoppi sulla maggior parte dei telefoni di fascia media; può risultare a scatti su hardware più datato o economico. Solo inglese. Il modello di Kyutai Labs in una build a precisione mista, per un audio pulito.</string>
     <string name="engine_pocket_license">Pesi del modello CC-BY-4.0, codice del modello MIT + runtime MIT (onnxruntime-android); voci CC0 / CC-BY-4.0 / Jenny (Dioco). Nessun componente GPL.</string>
+    <string name="engine_pocket_language_tagline">Voci espressive, addestrate su questa lingua.</string>
+    <string name="engine_pocket_language_desc">Il modello Pocket di Kyutai Labs addestrato su questa lingua, con le stesse 10 voci di Pocket TTS in inglese. Scorre fluido sulla maggior parte dei telefoni di fascia media; può incepparsi su hardware più vecchio o economico. Parla solo questa lingua.</string>
 </resources>

@@ -41,12 +41,30 @@ SPEEDS = [1.0, 1.25, 1.5, 2.0]
 # One voice per engine (VITS: one per released pack, picked from what the
 # phone advertises). Changing one makes its baseline rows missing: refresh
 # them on purpose (README, "Baseline").
+def pocket_languages(repo: Path) -> dict[str, str]:
+    """Pocket's language engines (#68) → their language, from PocketLanguages.kt."""
+    src = (repo / "app/src/main/java/app/marmalade/tts/data/PocketLanguages.kt").read_text()
+    return {engine: code for code, engine in re.findall(r'PocketLanguage\("(\w+)", "([\w.-]+)"', src)}
+
+
+POCKET_LANGUAGES = pocket_languages(Path(__file__).resolve().parents[2])
+
+# The language each engine's text is in (sentences.tsv `speed:<lang>`; smoke
+# Whisper): English, unless the engine speaks one other language only.
+ENGINE_LANGUAGE = {"kokoro-de-v1_0": "de", **POCKET_LANGUAGES}
+
+
+def text_language(engine: str) -> str:
+    return ENGINE_LANGUAGE.get(engine, "en")
+
+
 SPEED_VOICES = {
     # Not Bella: the app's default voice is spoken by the primary alias (routing.py).
     "kitten-direct-v0_8": "kitten-direct-v0_8:Leo",
     "kokoro-direct-v1_0": "kokoro-direct-v1_0:af_heart",
     "kokoro-de-v1_0": "kokoro-de-v1_0:thorsten",
     "pocket-tts-en-v2026_04": "pocket-tts-en-v2026_04:alba",
+    **{engine: f"{engine}:alba" for engine in POCKET_LANGUAGES},
 }
 
 # A gap in the replayed audio shorter than this is jitter the audio buffer
@@ -271,6 +289,8 @@ def read_warning_model(repo: Path) -> WarningModel:
              for m in re.finditer(r"private const val (\w+) = (\w+)\.ENGINE", rec)}
     block = re.search(r"REFERENCE_COST[^=]*= mapOf\((.*?)\)", rec, re.S).group(1)
     costs = {alias[k]: float(v) for k, v in re.findall(r"(\w+) to ([\d.]+)", block)}
+    language_cost = float(re.search(r"POCKET_LANGUAGE_REFERENCE_COST = ([\d.]+)", rec).group(1))
+    costs.update({engine: language_cost for engine in POCKET_LANGUAGES})
     anchor = float(re.search(r"ANCHOR_PROBE_RTF: Double = ([\d.]+)", rec).group(1))
     threshold = float(re.search(r"EFFECTIVE_RTF_THRESHOLD: Double = ([\d.]+)", warn).group(1))
     return WarningModel(anchor, costs, threshold)
@@ -429,7 +449,8 @@ TABLE_COLS = ["engine", "voice", "speed", "bundle", "result", "mode", "first sou
 
 ENGINE_NAMES = {"kitten-direct-v0_8": "Kitten", "kokoro-direct-v1_0": "Kokoro",
                 "kokoro-de-v1_0": "Kokoro German", "pocket-tts-en-v2026_04": "Pocket",
-                "vits-marmalade-v1": "VITS"}
+                "vits-marmalade-v1": "VITS",
+                **{engine: f"Pocket ({code})" for engine, code in POCKET_LANGUAGES.items()}}
 
 
 def write_lab(out: Path, rows: list[SpeedRow], meta: dict, texts: dict[str, str]) -> Path:
@@ -459,7 +480,7 @@ def write_lab(out: Path, rows: list[SpeedRow], meta: dict, texts: dict[str, str]
                      _gaps_cell(r, "waits", "longest_wait_ms"), _gaps_cell(r, "stalls", "longest_stall_ms"),
                      "yes" if r.warns else "no", whisper, escape("; ".join(r.reasons + r.notes)) or "-"]
             trs.append("<tr>" + "".join(f"<td>{c}</td>" for c in cells) + "</tr>")
-        lang = "de" if engine == "kokoro-de-v1_0" else "en"
+        lang = text_language(engine)
         sections.append(f"""
 <h2>{escape(ENGINE_NAMES.get(engine, engine))} <small>({escape(voice)})</small></h2>
 <p class="meta">Warning model on the 6a: predicted RTF {f'{pred:.2f}' if pred else '-'} at 1.0×, so the app warns

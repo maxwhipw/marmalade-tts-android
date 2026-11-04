@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
@@ -63,6 +64,12 @@ import app.marmalade.tts.install.InstallState
 import app.marmalade.tts.install.VoicePackSummary
 import app.marmalade.tts.ui.components.EngineSpecColumn
 import app.marmalade.tts.ui.components.MarmaladeCard
+import app.marmalade.tts.ui.components.MayBeSlowPill
+import app.marmalade.tts.ui.components.RecommendedLabel
+import app.marmalade.tts.ui.components.RecommendedPill
+import app.marmalade.tts.ui.components.ShowMoreEnginesButton
+import app.marmalade.tts.ui.components.UnspokenLanguagesNote
+import app.marmalade.tts.ui.components.recommendedLabel
 import app.marmalade.tts.ui.onboarding.formatBytes
 
 // -----------------------------------------------------------------------------
@@ -113,6 +120,8 @@ fun EnginesScreen(
     val engines by viewModel.engines.collectAsStateWithLifecycle()
     val states by viewModel.installStates.collectAsStateWithLifecycle()
     val packSummaries by viewModel.packSummaries.collectAsStateWithLifecycle()
+    val recommendation by viewModel.recommendation.collectAsStateWithLifecycle()
+    val ownEngines by viewModel.ownEngines.collectAsStateWithLifecycle()
 
     var pendingInstall by remember { mutableStateOf<EngineDescriptor?>(null) }
     var pendingUninstall by remember { mutableStateOf<EngineDescriptor?>(null) }
@@ -125,6 +134,12 @@ fun EnginesScreen(
     // provider per request. Saveable so the choice survives rotation / process
     // death.
     var showCloud by rememberSaveable { mutableStateOf(false) }
+
+    // The engines recommended for the user's languages, then the ones on the
+    // phone (or on their way); the rest wait behind "Show more" (#99, Max's
+    // #30 design). Developer engines are never recommended, so they sit in
+    // the rest unless installed.
+    var showAll by rememberSaveable { mutableStateOf(false) }
 
     // Verify install state once when the screen is composed — covers the
     // case where the user installed engines in onboarding and is now
@@ -166,16 +181,36 @@ fun EnginesScreen(
                         .weight(1f),
                 )
             } else {
+                val (first, more) = recommendation.split(engines, { it.name }) { it.name in ownEngines }
+                // The phone check answers after the first frame and can move a
+                // new engine above the first card; a lazy list keeps the old
+                // first card in view, which hid the recommended one. Follow a
+                // changed recommendation back to the top, but not on a return
+                // from an engine's details, which keeps the reader's place.
+                val listState = rememberLazyListState()
+                val recommended = recommendation.engines.joinToString(",")
+                var shownFor by rememberSaveable { mutableStateOf<String?>(null) }
+                LaunchedEffect(recommended) {
+                    if (shownFor != null && shownFor != recommended) listState.scrollToItem(0)
+                    shownFor = recommended
+                }
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(items = engines, key = { it.name }) { engine ->
+                    if (recommendation.unspoken.isNotEmpty()) {
+                        item(key = "unspoken") { UnspokenLanguagesNote(recommendation, Modifier.animateItem()) }
+                    }
+                    items(items = if (showAll) first + more else first, key = { it.name }) { engine ->
                         EngineCard(
+                            modifier = Modifier.animateItem(),
                             engine = engine,
+                            recommendedLabel = recommendedLabel(recommendation, engine.name),
+                            mayBeSlow = recommendation.mayBeSlow(engine.name),
                             state = states[engine.name] ?: InstallState.NotInstalled,
                             packSummary = packSummaries[engine.name],
                             onInstallRequested = { pendingInstall = engine },
@@ -184,6 +219,18 @@ fun EnginesScreen(
                             onRemoveDownload = { viewModel.removeDownload(engine.name) },
                             onEngineSettings = { onEngineSettings(engine) },
                         )
+                    }
+                    if (more.isNotEmpty()) {
+                        item(key = "show-more") {
+                            ShowMoreEnginesButton(
+                                expanded = showAll,
+                                hidden = more.size,
+                                onToggle = { showAll = !showAll },
+                                modifier = Modifier
+                                    .animateItem()
+                                    .fillMaxWidth(),
+                            )
+                        }
                     }
                 }
             }
@@ -283,6 +330,10 @@ private fun SourceSegment(
 @Composable
 private fun EngineCard(
     engine: EngineDescriptor,
+    /** The Recommended pill's text ([recommendedLabel]); null for no pill. */
+    recommendedLabel: RecommendedLabel?,
+    /** Predicted to stutter on this phone (#99): the warning pill. */
+    mayBeSlow: Boolean,
     state: InstallState,
     /** Pack counts for a pack-based engine; null for every other engine. */
     packSummary: VoicePackSummary?,
@@ -291,6 +342,7 @@ private fun EngineCard(
     onRetry: () -> Unit,
     onRemoveDownload: () -> Unit,
     onEngineSettings: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     // Resting card leads with the A3 spec column (Speed / Quality / Languages)
     // + one line of prose + the download/installed sizes. "Show more" reveals
@@ -309,7 +361,7 @@ private fun EngineCard(
     // (their own merge boundaries, so their live regions keep announcing)
     // remain separate stops.
     MarmaladeCard(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {},
     ) {
@@ -337,6 +389,15 @@ private fun EngineCard(
                         if (engine.developerOnly) {
                             DeveloperBadge()
                         }
+                    }
+                    // The pills sit under the name, as on setup's cards.
+                    if (recommendedLabel != null) {
+                        Spacer(Modifier.height(4.dp))
+                        RecommendedPill(recommendedLabel)
+                    }
+                    if (mayBeSlow) {
+                        Spacer(Modifier.height(4.dp))
+                        MayBeSlowPill()
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(

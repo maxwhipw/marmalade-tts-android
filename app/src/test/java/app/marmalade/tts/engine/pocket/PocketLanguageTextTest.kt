@@ -1,0 +1,165 @@
+package app.marmalade.tts.engine.pocket
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * The Pocket language engines' text step (#68). Robolectric, because the
+ * spell-out is `android.icu` (a plain JVM test has only stubs).
+ */
+@RunWith(RobolectricTestRunner::class)
+class PocketLanguageTextTest {
+
+    private fun numbers(text: String, language: String) = PocketNumbers.expand(text, language)
+
+    @Test
+    fun `numbers are spelled out in the engine's language`() {
+        assertEquals("Nous nous retrouvons à dix-huit heures trente.", numbers("Nous nous retrouvons à 18:30.", "fr"))
+        assertEquals("Nos vemos a las dieciocho horas.", numbers("Nos vemos a las 18 horas.", "es"))
+        assertEquals("Vamos às dezoito horas.", numbers("Vamos às 18 horas.", "pt"))
+        assertEquals("Ci vediamo alle diciotto.", numbers("Ci vediamo alle 18.", "it"))
+        assertEquals("We spreken om achttien uur af.", numbers("We spreken om 18 uur af.", "nl"))
+        assertEquals("Wir treffen uns um achtzehn Uhr.", numbers("Wir treffen uns um 18 Uhr.", "de"))
+    }
+
+    @Test
+    fun `clock times, decimals, percent and grouped thousands`() {
+        assertEquals("om negen uur", numbers("om 9:00", "nl"))
+        assertEquals("a las nueve y cuarenta y cinco", numbers("a las 9:45", "es"))
+        assertEquals("trois virgule cinq pour cent", numbers("3,5 %", "fr"))
+        assertEquals("tre virgola zero cinque", numbers("3,05", "it"))
+        assertEquals("cinquanta per cento", numbers("50%", "it"))
+        assertEquals("douze mille cinq cents habitants", numbers("12 500 habitants", "fr"))
+        assertEquals("un millón", numbers("1.000.000", "es"))
+        // Outside French a plain space separates two numbers, not thousands.
+        assertEquals("tres quinientos", numbers("3 500", "es"))
+    }
+
+    @Test
+    fun `grouped thousands keep their decimals, and dates and dotted times are not decimals`() {
+        assertEquals("mil doscientos treinta y cuatro coma cincuenta y seis", numbers("1.234,56", "es"))
+        assertEquals("mille deux cent trente-quatre virgule cinquante-six", numbers("1 234,56", "fr"))
+        assertEquals("alle dieci e trenta", numbers("alle 10.30", "it"))
+        assertEquals("om tien uur dertig", numbers("om 10.30 uur", "nl"))
+        assertEquals("ventiquattro dieci duemilaventisei", numbers("24.10.2026", "it"))
+        assertEquals("el veinticuatro diez dos mil veintiséis", numbers("el 24/10/2026", "es"))
+        assertEquals("op drie elf tweeduizendzesentwintig", numbers("op 3-11-2026", "nl"))
+        assertEquals("à dix-huit heures trente", numbers("à 18 h 30", "fr"))
+        // A colon after a number is not a time.
+        assertEquals("Note trois: voir", numbers("Note 3: voir", "fr"))
+    }
+
+    @Test
+    fun `prices are read with their currency, cents after`() {
+        assertEquals("mil doscientos treinta y cuatro euros con cincuenta y seis", numbers("1.234,56 €", "es"))
+        assertEquals("douze euros cinquante", numbers("12,50 €", "fr"))
+        assertEquals("tre euro", numbers("€ 3", "it"))
+        assertEquals("um euro", numbers("1 €", "pt"))
+        assertEquals("twee euro vijftig", numbers("€ 2,50", "nl"))
+        assertEquals("veinte dólares", numbers("\$20", "es"))
+        assertEquals("deux livres", numbers("2 £", "fr"))
+    }
+
+    @Test
+    fun `currencies written with letters are read as their own money`() {
+        assertEquals("doze reais e cinquenta", numbers("R\$ 12,50", "pt"))
+        assertEquals("um real", numbers("R\$ 1,00", "pt"))
+        assertEquals("mil e duzentos reais", numbers("R\$1.200", "pt"))
+        assertEquals("cinco dólares", numbers("US\$ 5", "pt"))
+        assertEquals("veinte dólares", numbers("US\$20", "es"))
+        assertEquals("douze francs cinquante", numbers("CHF 12.50", "fr"))
+        assertEquals("tre franchi", numbers("3 CHF", "it"))
+        // Only as a word of its own.
+        assertEquals("BR cinco dólares", numbers("BR\$ 5", "pt"))
+    }
+
+    @Test
+    fun `temperatures, ordinals, and digits against letters`() {
+        assertEquals("veinte grados", numbers("20 °C", "es"))
+        assertEquals("moins cinq degrés", numbers("-5 °C", "fr"))
+        assertEquals("un grado", numbers("1°", "it"))
+        assertEquals("premier janvier", numbers("1er janvier", "fr"))
+        assertEquals("la première fois", numbers("la 1re fois", "fr"))
+        assertEquals("deuxième étage", numbers("2e étage", "fr"))
+        assertEquals("primero", numbers("1º", "es"))
+        assertEquals("segunda", numbers("2ª", "es"))
+        assertEquals("primeira vez", numbers("1ª vez", "pt"))
+        assertEquals("il secondo posto", numbers("il 2º posto", "it"))
+        assertEquals("de derde keer", numbers("de 3e keer", "nl"))
+        assertEquals("MP tres", numbers("MP3", "es"))
+        assertEquals("A quatre", numbers("A4", "fr"))
+    }
+
+    @Test
+    fun `symbols the tokenizers lack become words`() {
+        fun prepare(text: String, language: String) = PocketLanguageText.prepare(text, language, emptyMap())
+        assertEquals("cincuenta por ciento", prepare("50 %", "es"))
+        assertEquals("fünfzig Prozent", prepare("50 %", "de"))
+        assertEquals("zwanzig Grad", prepare("20 °C", "de"))
+        assertEquals("E Mail", prepare("E-Mail", "de"))
+        assertEquals("Tom y Jerry", prepare("Tom & Jerry", "es"))
+        assertEquals("dos más dos", prepare("2 + 2", "es"))
+        assertEquals("info arobase exemple.fr", prepare("info@exemple.fr", "fr"))
+        assertEquals("Le prix en euros.", prepare("Le prix en € .", "fr"))
+        // Only the language engines: English Pocket keeps its symbols.
+        assertEquals("50 %", PocketSymbols.words("50 %", "en"))
+    }
+
+    @Test
+    fun `number signs and angle brackets the tokenizers lack are dropped`() {
+        fun prepare(text: String, language: String) = PocketLanguageText.prepare(text, language, emptyMap())
+        // Missing from all six vocabularies, they'd be unknown-token noise.
+        // Their readings depend on use, so they go rather than get a word.
+        assertEquals("Ich drei dich", prepare("Ich <3 dich", "de"))
+        assertEquals("Platz fünf, C sieben, Urlaub.", prepare("Platz #5, C#7, #Urlaub.", "de"))
+        assertEquals("si x cinq", prepare("si x > 5", "fr"))
+        assertEquals("#5 <3", PocketSymbols.words("#5 <3", "en"))
+    }
+
+    @Test
+    fun `phone numbers and zero-led strings read digit by digit`() {
+        assertEquals("cero seis uno dos tres cuatro cinco seis siete ocho", numbers("0612345678", "es"))
+        assertEquals("zéro zéro sept", numbers("007", "fr"))
+    }
+
+    @Test
+    fun `text without digits, and languages without an expander, are untouched`() {
+        val text = "Bonjour, ça va ?"
+        assertEquals(text, numbers(text, "fr"))
+        assertEquals("Room 101", numbers("Room 101", "en"))
+    }
+
+    @Test
+    fun `character rewrites follow Kyutai's prepare_text_prompt`() {
+        val german = mapOf('"' to "", '„' to "", '“' to "", '’' to "'", '(' to "", ')' to "", '–' to ",")
+        assertEquals("Er sagte: Hallo! und ging.", PocketLanguageText.replaceCharacters("Er sagte: „Hallo!“, und ging.", german))
+        assertEquals("Das geht's – so", PocketLanguageText.replaceCharacters("Das geht’s – so", german - '–'))
+        assertEquals("Das geht's , so", PocketLanguageText.replaceCharacters("Das geht’s – so", german))
+        assertEquals("ein Test", PocketLanguageText.replaceCharacters("(ein Test)", german))
+        // English bundles carry no map.
+        assertEquals("“Hi”", PocketLanguageText.replaceCharacters("“Hi”", emptyMap()))
+    }
+
+    @Test
+    fun `the step is idempotent, as Pocket prepares a paragraph and then each chunk`() {
+        val map = mapOf('«' to "", '»' to "", ':' to ",", '–' to ",")
+        for ((text, language) in listOf(
+            "Rendez-vous à 18:30 – « au cinéma » : 3,5 % de remise." to "fr",
+            "Der Zug fährt um 7:15 Uhr, am 3. Mai 2026, für 12,50 €." to "de",
+            "El 50% de 1.200 personas." to "es",
+            "Il 1º maggio, alle 10.30, 20 °C e 3,50 € a testa: 2ª volta & più." to "it",
+            "Le 1er janvier à 18 h, 1 234,56 € & 50 %." to "fr",
+            "Op 24.10.2026 om 10.30 uur, -3 °C, € 2,50 en MP3." to "nl",
+            "Custa R\$ 12,50 ou US\$ 3, às 18:30." to "pt",
+        )) {
+            val once = PocketLanguageText.prepare(text, language, map)
+            assertEquals(once, PocketLanguageText.prepare(once, language, map))
+            assertFalse("digits left in '$once'", once.any { it.isDigit() })
+            assertFalse("symbols left in '$once'", once.any { it in "%€$£°ºª+&@" })
+            assertFalse("soft hyphen in '$once'", once.contains('\u00AD'))
+        }
+    }
+}

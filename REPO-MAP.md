@@ -795,6 +795,57 @@ When investigating **{concern}**, start at **{files}**:
     `pocket chunk=i prof …` (AR split main/state/flow) and `… decode=…`, per
     slice `pocket slice …`, per request `pocket hold=…`, per held chunk `pocket chunk-mode release …`. Bench driver and
     analysis scripts: `~/coding/scratch/pocket-speed/`.
+- **Pocket languages** (#68, GitHub #30): `data/PocketLanguages.kt` lists
+  Kyutai's six 6-layer checkpoints (German, French, Spanish, Portuguese,
+  Italian, Dutch; the `_24l` ones are out of scope), each its own engine
+  `pocket-tts-<code>` run by the same `PocketEngine` class
+  (`engine/PocketLanguageEngines.kt` builds one per language; the name is
+  the constructor's third argument). Kyutai trains one model per language
+  with its own SentencePiece tokenizer and no language token, and every one
+  shares English Pocket's Mimi codec bit for bit, so a bundle is English
+  Pocket's layout: its own `flow_lm_main`, `flow_lm_flow`,
+  `text_conditioner`, BOS and tokenizer; v27's `mimi_decoder_dyncache`
+  byte for byte; v27's `mimi_encoder` with the language's speaker
+  projection as `val_419` (the ungated repo again); the same ten voice WAVs
+  and their `voice_cache/` through that projection, so a user's Pocket
+  voice is the same voice in every language (`PocketLanguage.voices`,
+  same keys and credits). `bundle.json` carries upstream's
+  `replace_characters` / `remove_semicolons` and a `language`.
+  - **Text** (`engine/pocket/PocketLanguageText.kt`): before the shared
+    Pocket step, digits become words (the models were trained on spelled
+    numbers; "18 Uhr" spoke as noise in all six), German through Kokoro
+    German's `GermanTextNormalizer`, the others through ICU's `spellout`
+    via `android.icu.text.MessageFormat` (RuleBasedNumberFormat is hidden
+    from the compile SDK; ordinals and gendered cardinals through named
+    rule sets like `%spellout-ordinal-feminine`, falling back to the default
+    if an ICU lacks one), plus each language's words for dates, clock times
+    (10.30 in it/nl/es, 18 h 30 in French), ordinals (1er, 2ª, 3e), prices
+    with cents, temperatures, decimals with grouped thousands (1.234,56) and
+    percent; then upstream `prepare_text_prompt`'s character rewrites; then
+    `PocketSymbols`: none of the six tokenizers has `% € $ £ ° + & @` (German
+    not even `-`), so each becomes a word instead of an unknown token. English
+    Pocket never runs it, so its text is unchanged. Robolectric tests
+    (`PocketLanguageTextTest`): a JVM `android.icu` is stubs only.
+  - **Routing**: `TtsLocales.defaultVoiceFor` ranks a language's Pocket
+    above Kokoro and Kokoro German, and keeps the user's Pocket voice key
+    (`preferVoiceKey`, from the primary alias or the request's voice), so
+    an Alba alias reads German in Pocket German's Alba, and a Pocket German
+    primary reads English in English Pocket's Alba; the reader's
+    `VoiceForLanguage` and system TTS's auto-language step share it.
+    **Dutch is not detectable yet:** `LangDetector`'s table (trained by the
+    CLI's `tools/langdetect-train`, mirrored exactly) has no `nl`, and Dutch
+    text detects as `de`. A client asking for Dutch reaches Pocket Dutch
+    (its auto-filled voice isn't the primary's, so nothing reroutes it),
+    but the reader and an auto alias's per-utterance step send Dutch text
+    to a German voice if one is installed. Retraining with Dutch is Forgejo #100.
+  - **Catalog**: `EngineCatalog.pocketLanguage(...)` builds each card; one
+    archive per language, `pocket-tts-<code>-v2026_10.tar.gz` on engines
+    release v30. Costs = English Pocket's (same graphs and shapes):
+    `EngineRecommender.POCKET_LANGUAGE_*_COST`. Quality is GOOD,
+    provisional until Max listens (pinned in EngineCatalogTest).
+  - **Tooling**: export, bundle assembly (`build_bundle.py`), codec check
+    and desktop WER in `~/coding/scratch/pocket-langs-68/` on the hub;
+    the exporter is the heavy-work box's `~/coding/scratch/pocket-2026-09/tools/`.
 - `engine/SherpaEngine.kt` — abstract base (loadLock, ensureModelLoaded,
   synthesize, release, floatToPcm16, sampleRate)
 - `engine/KittenEngine.kt`, `engine/KokoroEngine.kt` — subclasses,
@@ -1073,6 +1124,30 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   Pocket's cost (2.39) is the v27 bundle's render, from #38's ABBA against
   v21 scaled by that session's v21 re-measure (see the KDoc).
   `predictedRtf` feeds the speed-up warning before measured RTFs accrue.
+- `perf/LanguageRecommender.kt` (#99, Max on GitHub #30) — language first,
+  then speed: one `LanguagePick` per distinct language in the user's system
+  list (`lang/UserLanguages.kt`: `Resources.getSystem()`'s LocaleList,
+  which on Android 13+ puts a per-app language first; kept on purpose, it's
+  a language the user reads). English keeps `EngineRecommender`'s pick. Any
+  other language takes only engines that speak it natively (never the
+  accented `partialLanguageCodes` tier, Max 2026-09-20), best first: a
+  one-language Kokoro (Kokoro German), the multilingual Kokoro, its own
+  Pocket, the rest, with Pocket moved first where
+  `PocketLanguages.PREFERRED_ENGINE` says so. That table is #99 decision 1,
+  open until an intelligibility measurement: Kokoro for de/fr/es/pt/it
+  today, a one-line flip per language, also read by
+  `TtsLocales.defaultVoiceFor` for routing. Then the first predicted ≤ 0.6,
+  else the fastest (then it
+  also wears "May be slow"); with no probe signal, the best. A language
+  nothing speaks gets the English pick, flagged (`native = false`), and
+  the UI says so (`UnspokenLanguagesNote`). `LocaleRecommendation.split`
+  is Max's #30 layout, used by setup and the Engines screen alike: the
+  picks, then the user's own engines (installed or mid-install; setup:
+  the built-in Kitten), then the rest behind "Show N more engines"
+  (`ui/components/EnginePills.kt`). The pill names the languages only when
+  the picks serve more than one ("RECOMMENDED FOR GERMAN"). Setup ticks
+  every pick; the voice step (`firstVoiceGroups`) orders voices by the
+  language list and leads with the first language's engine.
 - `perf/SpeedPerfWarning.kt` — the speed-up warning, and chunk mode's
   decision (#54, `behind`): measured RTF × effective speed > 0.6, else the
   probe prediction, else the static 1.35 (0.8 before #54, where streaming
@@ -1128,12 +1203,12 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   (MODERATE), HEAVY only the Pocket clean-reference build.
 - `install/QualityGrade.kt` — the card's Quality meter (`EngineDescriptor.quality`)
   and the voice-pack meter share this ranked scale (#78): Pocket and Kokoro 4,
-  Kitten 3, VITS 2. Max's listening grades, pinned by EngineCatalogTest and
+  Kitten 3, VITS 2; the Pocket languages 3 for now (#68, provisional). Max's listening grades, pinned by EngineCatalogTest and
   QualityGradeTest; agents never change them.
 
 ### Preprocessing
 - `preprocessing/Preprocessor.kt` — applies the rule set
-- `preprocessing/PreprocessingRules.kt` — 23 rules ported from CLI
+- `preprocessing/PreprocessingRules.kt` — 25 rules ported from CLI
   (numbers, abbreviations, symbols, etc.); `ALL`'s order is the order they
   run. The html rule strips only tag-shaped text
   (`<!--…-->|<[/!?]?[A-Za-z][^<>]*>`), and the currency rule reads a
@@ -1142,10 +1217,21 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   `ts/src/preprocessing.ts` matches since its #46. Deliberate differences
   from the CLI: the £ minor plural ("pennies" here, "pennys" there); a "#"
   glued onto a letter is no hashtag, and a note letter before it reads
-  "sharp" ("C#7" → "C sharp seven", #125); the html rule reads a
-  standalone "<3" as "heart" (the CLI reads "<three").
-  `hashtag` runs right before `number`, as in the CLI, so "#1" is "number one".
-- `preprocessing/EngineProfiles.kt` — default rule sets per engine
+  "sharp" ("C#7" → "C sharp seven", #125); a standalone "<3" reads
+  "heart" (the CLI reads "<three"). Rules that write English words are
+  split out so non-English profiles can skip them: `heart` (after `html`,
+  which decodes "&lt;3") and `number_sign` ("#5" → "number 5", "C#" → "C
+  sharp"; the CLI's hashtag rule does both), next to `hashtag` ("#word" →
+  "hashtag word", German too). Both run right before `number`, as in the
+  CLI, so "#1" is "number one".
+- `preprocessing/EngineProfiles.kt` — default rule sets per engine. Kokoro
+  German and Pocket's language engines get no rule that writes English
+  ("Ich <3 dich" read "Ich heart dich"); their engines read numbers and
+  symbols in their own language. **A new default rule never reaches a
+  customised rule set** (Forgejo #130): once someone toggles any rule for an
+  engine, the stored CSV is the whole set, so e.g. `heart`/`number_sign` are
+  off for them (an English profile customised before the split reads "<3"
+  as "<three" again) until they tap "Reset to defaults".
 - `preprocessing/EmojiProsody.kt` — detects emoji → emotion mapping
 - `preprocessing/ProsodyApplier.kt` — applies emotion to engine
   params (speed, energy)
@@ -1410,7 +1496,9 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   (`MarmaladeTtsService`) keeps its own per-utterance rerouting, only for
   an auto-detect Kitten/Pocket alias and only to an installed voice
   (`resolveUtteranceLanguage` → `VoiceForLanguage.installedVoiceFor`, the
-  reader's step: Kokoro first, then e.g. Kokoro German, never cloud; #60).
+  reader's step: Kokoro (or Kokoro German) and the language's own Pocket
+  (#68) in the order `PocketLanguages.PREFERRED_ENGINE` sets, then the
+  rest, never cloud; #60).
   `request.voiceName` doesn't block it: Android fills it in from
   `onGetDefaultVoiceNameFor` for any client that calls `setLanguage`
   (emulator-verified), and a deliberate pick never carries "auto"
@@ -1727,6 +1815,17 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   Marmalade code.
 
 ## Known quirks / recent gotchas
+
+- **A reordered lazy list hides its new first item (#99).** `LazyColumn`
+  keeps the previously first visible key in view, so when the phone check
+  answers late and moves Pocket above Kitten, the recommended card sits
+  above the viewport. Setup's engine step and the Engines tab scroll back to
+  item 0 when the recommendation changes; the Engines tab skips that on a
+  return from an engine's details, so the reader keeps their place.
+
+- **An engine language with no entry in `languageNameResOrNull` reads as
+  "English"** on its card (Pocket Dutch did, #68). `EngineLanguageNamesTest`
+  fails until every catalog language has a name and a flag.
 
 - **`EngineResidency.beginSynth` can block (#119).** The sweep marks an
   engine `evicting` in the same locked section where it decides the engine

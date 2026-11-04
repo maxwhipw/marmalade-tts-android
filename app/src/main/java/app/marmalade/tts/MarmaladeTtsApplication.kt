@@ -6,6 +6,7 @@ import app.marmalade.tts.data.cloud.CloudProviderStore
 import app.marmalade.tts.data.PocketDevVoiceCatalog
 import app.marmalade.tts.engine.BuildTypeEngines
 import app.marmalade.tts.data.VitsVoiceCatalog
+import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
@@ -181,6 +182,7 @@ class MarmaladeTtsApplication : Application() {
                 dao.upsertAll(KokoroGermanVoiceCatalog.voices)
                 dao.upsertAll(KittenDirectVoiceCatalog.voices)
                 dao.upsertAll(PocketVoiceCatalog.voices)
+                PocketLanguages.all.forEach { dao.upsertAll(it.voices) }
                 dao.upsertAll(PocketDevVoiceCatalog.voices)
                 dao.upsertAll(VitsVoiceCatalog.voices)
                 // Built-in effects. REPLACE-on-conflict refreshes them on each
@@ -433,7 +435,10 @@ class MarmaladeTtsApplication : Application() {
          *    Pocket's "Jenny" → "Jenny (Dioco)". Ids are unchanged, so aliases
          *    and system-TTS clients keep working; an installed pack's row is
          *    this same catalog row, so it is renamed too.
+         *  - v43: Pocket's language engines (#68, [PocketLanguages]): German,
+         *    French, Spanish, Portuguese, Italian and Dutch, each with English
+         *    Pocket's ten voices under its own engine id (60 rows).
          */
-        const val CATALOG_VERSION: Int = 42
+        const val CATALOG_VERSION: Int = 43
     }
 }

@@ -17,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -38,7 +39,9 @@ import java.util.concurrent.TimeUnit;
  * "getVoicesMs", a warm "getVoicesAgainMs"), and reports every field of every
  * Voice, including the ISO 639-2 / 3166 alpha-3 codes a picker derives from the
  * locale ("!" + the exception when the locale has none), then
- * getDefaultVoice(), getVoice(), and setLanguage() for each listed locale. "speak" renders the text with that voice to
+ * getDefaultVoice(), getVoice(), and setLanguage() for each listed locale. "speak" renders the text with that voice (or, given {@code -e locale de-DE}
+ * and no voice, with whatever voice the engine picks for that language, as for a
+ * client that only calls setLanguage; reported as "voice") to
  * {@code <external files>/<out>.wav} (nothing is played) and reports what came
  * out. {@code -e lang deu} sends that request language (ISO 639-2) with the
  * voice, as a client reading German with a multilingual voice would: the
@@ -166,18 +169,27 @@ public class SmokeProbe extends Instrumentation {
     }
 
     private void speak(TextToSpeech tts, Bundle out) throws Exception {
-        String voiceName = required("voice");
+        String voiceName = args.getString("voice");
         String text = new String(Base64.decode(required("text64"), Base64.DEFAULT), StandardCharsets.UTF_8);
         long timeoutS = Long.parseLong(args.getString("timeout", "180"));
 
-        Voice voice = null;
-        Set<Voice> voices = tts.getVoices();
-        if (voices != null) {
-            for (Voice v : voices) if (v.getName().equals(voiceName)) voice = v;
+        if (voiceName == null) {
+            // A client that only names a language, as TalkBack does: the
+            // engine picks the voice (onGetDefaultVoiceNameFor), reported back.
+            int set = tts.setLanguage(Locale.forLanguageTag(required("locale")));
+            if (set < TextToSpeech.LANG_AVAILABLE) throw new IllegalStateException("setLanguage returned " + set);
+            Voice picked = tts.getVoice();
+            out.putString("voice", picked == null ? "" : picked.getName());
+        } else {
+            Voice voice = null;
+            Set<Voice> voices = tts.getVoices();
+            if (voices != null) {
+                for (Voice v : voices) if (v.getName().equals(voiceName)) voice = v;
+            }
+            if (voice == null) throw new IllegalStateException("voice not advertised: " + voiceName);
+            int set = tts.setVoice(voice);
+            if (set != TextToSpeech.SUCCESS) throw new IllegalStateException("setVoice returned " + set);
         }
-        if (voice == null) throw new IllegalStateException("voice not advertised: " + voiceName);
-        int set = tts.setVoice(voice);
-        if (set != TextToSpeech.SUCCESS) throw new IllegalStateException("setVoice returned " + set);
 
         File dir = getContext().getExternalFilesDir(null);
         File wav = new File(dir, required("out") + ".wav");

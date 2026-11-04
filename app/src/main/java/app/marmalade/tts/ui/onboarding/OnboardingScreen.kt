@@ -11,7 +11,6 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -31,7 +30,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -53,10 +51,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
@@ -78,7 +76,13 @@ import app.marmalade.tts.R
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.install.EngineDescriptor
 import app.marmalade.tts.install.InstallState
-import app.marmalade.tts.perf.EngineFit
+import app.marmalade.tts.perf.LocaleRecommendation
+import app.marmalade.tts.ui.components.MayBeSlowPill
+import app.marmalade.tts.ui.components.RecommendedLabel
+import app.marmalade.tts.ui.components.RecommendedPill
+import app.marmalade.tts.ui.components.ShowMoreEnginesButton
+import app.marmalade.tts.ui.components.UnspokenLanguagesNote
+import app.marmalade.tts.ui.components.recommendedLabel
 import app.marmalade.tts.ui.components.EngineSpecColumn
 import app.marmalade.tts.ui.components.JarMascot
 import app.marmalade.tts.ui.components.JarMascotState
@@ -154,6 +158,7 @@ fun OnboardingScreen(
     val selectedVoice by viewModel.selectedVoice.collectAsStateWithLifecycle()
     val previewState by viewModel.previewState.collectAsStateWithLifecycle()
     val probeDone by viewModel.probeDone.collectAsStateWithLifecycle()
+    val recommendation by viewModel.recommendation.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     // Each step arrives with the lab's rise (8 dp up and a fade) while the
@@ -178,6 +183,7 @@ fun OnboardingScreen(
                     OnboardingStep.EnginePick -> EnginePickStep(
                         padding = padding,
                         cards = engines,
+                        recommendation = recommendation,
                         probePending = !probeDone,
                         selectedIds = selected,
                         onToggle = viewModel::toggle,
@@ -305,6 +311,7 @@ private fun WelcomeStep(
 private fun EnginePickStep(
     padding: PaddingValues,
     cards: List<EngineCardState>,
+    recommendation: LocaleRecommendation?,
     probePending: Boolean,
     selectedIds: Set<String>,
     onToggle: (String) -> Unit,
@@ -358,6 +365,12 @@ private fun EnginePickStep(
                 )
             }
         } else {
+            UnspokenLanguagesNote(
+                recommendation,
+                Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+            )
             val listState = rememberLazyListState()
             // The list opens at the top, Recommended card first. If a late
             // verdict re-sorts it while visible, LazyColumn would keep the
@@ -365,13 +378,17 @@ private fun EnginePickStep(
             // follow the order back to the top.
             val order = cards.map { it.descriptor.name }
             LaunchedEffect(order) { listState.scrollToItem(0) }
+            // The recommended engines and the built-in one; the rest wait
+            // behind "Show more" (#99, Max's #30 design).
+            var showAll by rememberSaveable { mutableStateOf(false) }
+            val (first, more) = cards.partition { !it.isMore }
             LazyColumn(
                 state = listState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
             ) {
-                items(items = cards, key = { it.descriptor.name }) { card ->
+                items(items = if (showAll || more.isEmpty()) cards else first, key = { it.descriptor.name }) { card ->
                     // A late verdict moves the Recommended card to the top
                     // (#63); animateItem slides it there instead of the
                     // list snapping.
@@ -379,12 +396,29 @@ private fun EnginePickStep(
                         EngineCard(
                             engine = card.descriptor,
                             isSelected = selectedIds.contains(card.descriptor.name),
-                            fit = card.fit,
-                            showsRecommended = card.showsRecommended,
+                            mayBeSlow = card.mayBeSlow,
+                            recommendedLabel = if (card.showsRecommended) {
+                                recommendation?.let { recommendedLabel(it, card.descriptor.name) }
+                                    ?: RecommendedLabel(stringResource(R.string.onboarding_recommended))
+                            } else {
+                                null
+                            },
                             isBuiltIn = card.isBuiltIn,
                             onToggle = { onToggle(card.descriptor.name) },
                         )
                         Spacer(Modifier.height(12.dp))
+                    }
+                }
+                if (more.isNotEmpty()) {
+                    item(key = "show-more") {
+                        ShowMoreEnginesButton(
+                            expanded = showAll,
+                            hidden = more.size,
+                            onToggle = { showAll = !showAll },
+                            modifier = Modifier
+                                .animateItem()
+                                .fillMaxWidth(),
+                        )
                     }
                 }
             }
@@ -438,16 +472,16 @@ private fun EnginePickStep(
  * statement: the baked engine is already in the APK, so a checkbox and a
  * download size would both be lies.
  *
- * [fit] is this device's measured verdict; null means the probe hasn't
- * answered. [showsRecommended] ([EngineCardState.showsRecommended]) then
- * falls back to the catalog's static flag.
+ * [recommendedLabel] is the Recommended pill's text ([recommendedLabel]),
+ * null for an engine not recommended; [mayBeSlow] adds the warning pill
+ * ([EngineCardState.mayBeSlow]).
  */
 @Composable
 private fun EngineCard(
     engine: EngineDescriptor,
     isSelected: Boolean,
-    fit: EngineFit?,
-    showsRecommended: Boolean,
+    mayBeSlow: Boolean,
+    recommendedLabel: RecommendedLabel?,
     isBuiltIn: Boolean,
     onToggle: () -> Unit,
 ) {
@@ -526,13 +560,15 @@ private fun EngineCard(
                 // The fit pill sits under the title (Max's pick after seeing
                 // the top-right corner variant, 2026-08-08), on its own line
                 // so a long engine name can never crush it
-                // (recommended-badge-lab R1).
-                if (showsRecommended) {
+                // (recommended-badge-lab R1). A recommended engine can be slow
+                // too: the only one that speaks one of the user's languages.
+                if (recommendedLabel != null) {
                     Spacer(Modifier.height(4.dp))
-                    RecommendedTag()
-                } else if (fit == EngineFit.MAY_BE_SLOW) {
+                    RecommendedPill(recommendedLabel)
+                }
+                if (mayBeSlow) {
                     Spacer(Modifier.height(4.dp))
-                    MayBeSlowTag()
+                    MayBeSlowPill()
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -571,44 +607,6 @@ private fun EngineCard(
 
 /** How strongly a ticked engine card, or a picked voice row, warms in light mode (#83 M). */
 internal const val LIGHT_TICK_WASH = 0.35f
-
-/**
- * Small "Recommended" pill. Toast-family container (never the precious accent
- * orange) so it stays warm without flooding the card.
- */
-@Composable
-private fun RecommendedTag() {
-    Text(
-        text = stringResource(R.string.onboarding_recommended),
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onTertiaryContainer,
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.tertiaryContainer)
-            .padding(horizontal = 8.dp, vertical = 2.dp),
-    )
-}
-
-/**
- * Warning counterpart to [RecommendedTag], shown when the device probe
- * predicts this engine will synthesize slower than real time. Error-container
- * tinted rather than error-solid: it's a caveat on an install the user may
- * still legitimately want, not a blocked action.
- */
-@Composable
-private fun MayBeSlowTag() {
-    Text(
-        text = stringResource(R.string.onboarding_may_be_slow),
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Medium,
-        color = MaterialTheme.colorScheme.onErrorContainer,
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.errorContainer)
-            .padding(horizontal = 8.dp, vertical = 2.dp),
-    )
-}
 
 // -- step 3 -----------------------------------------------------------------
 

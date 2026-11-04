@@ -5,6 +5,26 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Pocket TTS speaks German, French, Spanish, Portuguese, Italian and
+  Dutch** (GitHub #30): six new downloads on the Engines screen, one per
+  language, each Kyutai's Pocket model trained on that language, with the
+  same ten voices as English Pocket. Numbers, times, dates, prices,
+  temperatures and percentages are read in the engine's own language. Where
+  Kokoro also speaks the language and is installed, Kokoro still answers apps
+  that ask for it; Dutch, or a language whose Kokoro you don't have, gets its
+  Pocket voice, and someone who reads with a Pocket voice keeps it there:
+  Jenny reads German as Jenny.
+
+### Changed
+- **Engines are recommended by your languages** (GitHub #30): setup and the
+  Engines screen now recommend an engine for each language in your phone's
+  language list, one that speaks it natively and keeps up on your phone, so a
+  German speaker is offered Kokoro German rather than English Pocket.
+  Recommended engines and the ones you have come first; the rest sit behind
+  "Show more engines". If no engine speaks one of your languages yet, the
+  screen says so and recommends for English.
+
 ### Fixed
 - **Stopping a cloud voice is instant**: with a cloud voice speaking for
   other apps, a stop (TalkBack sends one on almost every gesture) left the
@@ -69,8 +89,10 @@ This project follows [Semantic Versioning](https://semver.org/).
   read "Prof." on its own.
 - **Text with "<" and ">" in it is read whole**: "I <3 you" or "x < 5 and
   y > 3" no longer loses the words between the two signs. Only real HTML
-  tags are removed, and a standalone "<3" reads "heart".
+  tags are removed, and a standalone "<3" reads "heart" in English.
 - **"#1" is read as "number one"**, not "hashtag one".
+- **Kokoro German reads "#5" as "Nummer fünf"**, not the English "number
+  fünf". "C#" is no longer read with the English "sharp" there either.
 - **A sentence ending in "I" gets its pause**: with a pause between
   sentences set, "Neither did I. Then we left." now pauses after "I", as
   does a sentence ending in another one-letter word ("Così è."). Initials

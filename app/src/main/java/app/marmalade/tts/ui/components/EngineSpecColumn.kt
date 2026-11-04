@@ -420,6 +420,7 @@ fun languageNameResOrNull(code: String): Int? = when (code) {
     "kk-KZ", "kk" -> R.string.language_kk
     // The NVCC corpus is Bokmål; upstream's config spells the language "no".
     "nb-NO", "nb", "no" -> R.string.language_nb
+    "nl-NL", "nl" -> R.string.language_nl
     "en" -> R.string.language_english
     else -> null
 }
@@ -473,6 +474,7 @@ fun languageFlagOrNull(code: String): String? = when (code) {
     "sv-SE", "sv" -> "🇸🇪"
     "kk-KZ", "kk" -> "🇰🇿"
     "nb-NO", "nb", "no" -> "🇳🇴"
+    "nl-NL", "nl" -> "🇳🇱"
     "en" -> "🇺🇸"
     else -> null
 }

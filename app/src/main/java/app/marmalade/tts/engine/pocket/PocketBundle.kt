@@ -48,6 +48,17 @@ data class PocketBundle(
     val insertBosBeforeVoice: Boolean,
     /** When true, replace `;` with `,` before tokenizing. */
     val removeSemicolons: Boolean,
+    /**
+     * Per-character rewrites applied before tokenizing (`""` deletes), from
+     * Kyutai's language configs (#68): quotes, brackets and guillemets the
+     * training text never had are dropped, curly apostrophes straightened,
+     * dashes turned into commas; their embeddings are untrained, and the
+     * model speaks filler where they occur. Empty for English, whose bundle
+     * has no such block.
+     */
+    val replaceCharacters: Map<Char, String> = emptyMap(),
+    /** The checkpoint the bundle was exported from (`english_2026-09`, `german`), for the load log. */
+    val language: String = "",
     /** When true, prepend 8 spaces to inputs with <5 words. */
     val padWithSpacesForShortInputs: Boolean,
     /**
@@ -158,6 +169,8 @@ data class PocketBundle(
                 insertBosBeforeVoice = json.optBoolean("insert_bos_before_voice", false),
                 removeSemicolons = json.optBoolean("remove_semicolons", false),
                 padWithSpacesForShortInputs = json.optBoolean("pad_with_spaces_for_short_inputs", false),
+                replaceCharacters = parseReplaceCharacters(json.optJSONObject("replace_characters")),
+                language = json.optString("language", ""),
                 modelRecommendedFramesAfterEos = if (json.isNull("model_recommended_frames_after_eos")) {
                     null
                 } else {
@@ -195,6 +208,17 @@ data class PocketBundle(
                 flowLmMain = obj.getString("flow_lm_main"),
                 flowLmFlow = obj.getString("flow_lm_flow"),
             )
+        }
+
+        /** `{"«": "", "’": "'"}` → char map. Upstream builds it with `str.maketrans`, so every key is one character. */
+        private fun parseReplaceCharacters(obj: JSONObject?): Map<Char, String> {
+            if (obj == null) return emptyMap()
+            val out = LinkedHashMap<Char, String>()
+            for (key in obj.keys()) {
+                check(key.length == 1) { "replace_characters key '$key' is not one character" }
+                out[key[0]] = obj.getString(key)
+            }
+            return out
         }
 
         private fun parseManifest(arr: org.json.JSONArray): List<StateSpec> {

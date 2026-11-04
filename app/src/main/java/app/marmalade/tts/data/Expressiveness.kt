@@ -33,7 +33,7 @@ object Expressiveness {
 
     /** Engines whose sampler reads the setting. */
     fun appliesTo(engine: String): Boolean =
-        engine == PocketVoiceCatalog.ENGINE || engine == PocketDevVoiceCatalog.ENGINE
+        PocketLanguages.isPocket(engine) || engine == PocketDevVoiceCatalog.ENGINE
 
     /** The temperature Pocket samples at for [expressiveness] (null = default). */
     fun pocketTemperature(expressiveness: Float?): Float =

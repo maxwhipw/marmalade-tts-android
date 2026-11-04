@@ -4,6 +4,16 @@
     <string name="engines_title">引擎</string>
     <string name="engines_back">返回</string>
     <string name="engines_show_more">展开</string>
+    <!-- #99: the recommended engines for the user's languages first, the rest behind this. -->
+    <plurals name="engines_show_more_count">
+        <item quantity="one">再显示 %1$d 个引擎</item>
+        <item quantity="other">再显示 %1$d 个引擎</item>
+    </plurals>
+    <string name="engines_show_fewer">收起引擎</string>
+    <!-- The Recommended pill when the recommendations serve several languages; %1$s: language names. -->
+    <string name="engines_recommended_for">推荐用于%1$s</string>
+    <!-- %1$s: the user's languages no engine speaks, e.g. "Bulgarian". -->
+    <string name="engines_unspoken_languages">目前还没有引擎能说%1$s，因此推荐的是英语引擎。</string>
     <string name="engines_developer_badge">开发者</string>
     <string name="engines_size_summary">下载 %1$s · 安装后占用 %2$s</string>
     <string name="engines_downloading_progress">正在下载 · %1$s / %2$s</string>
@@ -164,6 +174,7 @@
     <string name="language_sv">瑞典语</string>
     <string name="language_kk">哈萨克语</string>
     <string name="language_nb">挪威语（书面挪威语）</string>
+    <string name="language_nl">荷兰语</string>
 
     <!-- 语音包的音质 (QualityGrade) -->
     <string name="pack_quality_excellent">优秀</string>
@@ -205,4 +216,6 @@
     <string name="engine_pocket_tagline">最富表现力、最有个性的英语语音。</string>
     <string name="engine_pocket_desc">英语语音最富表现力 — 内置 10 个语音。在大多数中端手机上播放流畅；在较旧和入门级设备上可能卡顿。仅支持英语。采用 Kyutai Labs 的模型，以混合精度构建，输出干净。</string>
     <string name="engine_pocket_license">模型权重为 CC-BY-4.0，模型代码为 MIT，运行时（onnxruntime-android）同为 MIT；语音采用 CC0 / CC-BY-4.0 / Jenny (Dioco)。不含 GPL 组件。</string>
+    <string name="engine_pocket_language_tagline">基于该语言训练的富有表现力的语音。</string>
+    <string name="engine_pocket_language_desc">Kyutai Labs 的 Pocket 模型，基于该语言训练，提供与英文版 Pocket TTS 相同的 10 种语音。在大多数中端手机上可流畅播放；在较旧或入门级设备上可能会卡顿。仅支持该语言。</string>
 </resources>

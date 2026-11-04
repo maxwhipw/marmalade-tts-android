@@ -5,7 +5,11 @@ on-demand from `marmalade-tts-android-engines` (release `v29`,
 `pocket-tts-en-v2026_09-mixed.tar.gz`, the same files as release `v27`'s
 `pocket-tts-en-v2026_09-mixed.tar.bz2`; v21 before it) into
 `${filesDir}/engines/pocket-tts-en-v2026_04/` when the user opts in via
-the onboarding wizard or Settings → Engines.
+the onboarding wizard or Settings → Engines. The language engines
+(German, French, Spanish, Portuguese, Italian, Dutch) download the same
+way, one bundle each (release `v30`, `pocket-tts-<code>-v2026_10.tar.gz`,
+into `${filesDir}/engines/pocket-tts-<code>/`); see "Language bundles"
+below.
 
 Three upstream projects contribute to the downloaded bundle. **None of
 them are GPL** — this is the only engine in the catalog without GPL
@@ -48,6 +52,37 @@ converted, so CC-BY-4.0 is the licence that governs them.
   the 2026-04 Mimi encoder graph; the main transformer's and the
   decoder's cache length is made a variable dimension (`*_dyncache`), with
   the weights unchanged.
+
+### Language bundles (German, French, Spanish, Portuguese, Italian, Dutch)
+
+- **Files per bundle:** the same names as the English bundle. From the
+  language's own checkpoint: `flow_lm_main_int8_dyncache.onnx`,
+  `flow_lm_flow.onnx`, `text_conditioner.onnx`, `bos_before_voice.npy`,
+  `tokenizer.model`. From the English bundle: `mimi_decoder_dyncache.onnx`
+  (byte-identical: every Mimi tensor outside the zeroed encoder is
+  bit-identical across Kyutai's language checkpoints and
+  `english_2026-09`) and `mimi_encoder.onnx` with the language's speaker
+  projection in place of English's.
+- **Model versions:** Kyutai's 6-layer `german`, `french`, `spanish`,
+  `portuguese`, `italian` and `dutch` checkpoints (retrained 2026-10-01,
+  kyutai-labs/pocket-tts PR #344), taken from
+  https://huggingface.co/kyutai/pocket-tts-without-voice-cloning
+  `languages/<language>/` at revision
+  `1e08e6a23401048648a9fdcfde2f89348215c2a7` (model card licence:
+  `cc-by-4.0`, checked 2026-10-24). Nothing gated was accepted.
+- **License:** **CC-BY-4.0**, as above.
+- **Attribution:** "Pocket TTS" by Kyutai,
+  https://huggingface.co/kyutai/pocket-tts, licensed CC-BY-4.0.
+- **Changes made:** as for the English bundle (converted to ONNX with
+  the same exporter, the main transformer quantized to 8-bit, cache
+  length made a variable dimension); the English bundle's Mimi graphs
+  stand in for the language's identical codec. `bundle.json` adds the
+  language config's character rewrites and semicolon rule
+  (`replace_characters`, `remove_semicolons`, from Kyutai's MIT
+  `pocket_tts/config/<language>.yaml`).
+- **Voices:** the English bundle's ten WAVs, unchanged, with their
+  embeddings made through the language's encoder (section 2 applies to
+  every bundle).
 
 ### Code (MIT)
 

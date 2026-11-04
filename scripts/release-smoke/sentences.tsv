@@ -15,15 +15,22 @@ fr	Bonjour. Aujourd'hui, il fait beau et le vent est léger.
 de	Guten Morgen. Heute scheint die Sonne, und es weht ein leichter Wind.
 it	Buongiorno. Oggi c'è il sole e soffia una brezza leggera.
 pt	Bom dia. Hoje está fazendo sol e soprando uma brisa leve.
+nl	Goedemorgen. Vandaag schijnt de zon en waait er een zacht briesje.
 hi	सुप्रभात। आज धूप निकली है और हल्की हवा चल रही है।
 ja	おはようございます。今日は晴れていて、そよ風が吹いています。
 zh	早上好。今天阳光明媚，微风轻轻地吹着。
 accented:de	Der Schlüssel liegt auf dem Küchentisch.
 accented:bg	Добро утро. Днес времето е слънчево и духа лек вятър.
 # `speed:<lang>` is the speed stage's sentence pair (speed.py): every engine
-# reads the same two sentences at 1.0x to 2.0x, Kokoro German its German twin.
+# reads the same two sentences at 1.0x to 2.0x; an engine that speaks one other
+# language (Kokoro German, the Pocket languages) its twin in that language.
 # A short sentence, then a long one: the next chunk must be ready before the
 # short one has played out, so a chunk seam falls where stalls show. Common in
 # real text ("Good morning.", "Chapter one.") and the hardest case for it.
 speed:en	Good morning. The sun is out today, and a light breeze is moving over the hills while we walk down to the river after lunch to watch the boats go by.
 speed:de	Guten Morgen. Heute scheint die Sonne, und über den Hügeln weht ein leichter Wind, während wir nach dem Mittagessen zum Fluss hinuntergehen und den Booten zuschauen.
+speed:fr	Bonjour. Aujourd'hui, le soleil brille, et une brise légère souffle sur les collines pendant que nous descendons à la rivière après le déjeuner pour regarder passer les bateaux.
+speed:es	Buenos días. Hoy hace sol, y una brisa suave sopla sobre las colinas mientras bajamos al río después de comer para ver pasar los barcos.
+speed:pt	Bom dia. Hoje o sol está brilhando, e uma brisa leve sopra sobre as colinas enquanto descemos até o rio depois do almoço para ver os barcos passarem.
+speed:it	Buongiorno. Oggi c'è il sole, e una brezza leggera soffia sulle colline mentre scendiamo al fiume dopo pranzo per guardare passare le barche.
+speed:nl	Goedemorgen. Vandaag schijnt de zon, en er waait een zacht briesje over de heuvels terwijl we na de lunch naar de rivier lopen om de boten voorbij te zien varen.

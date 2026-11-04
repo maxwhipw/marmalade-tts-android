@@ -3,6 +3,7 @@ package app.marmalade.tts.perf
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroGermanVoiceCatalog
+import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VitsVoiceCatalog
 
@@ -132,7 +133,7 @@ object EngineRecommender {
         KOKORO_DE to 2.12,
         POCKET to 1.70,
         VITS to 0.37,
-    )
+    ) + PocketLanguages.engineNames.associateWith { POCKET_LANGUAGE_REFERENCE_COST }
 
     /**
      * The pre-#52 costs, for phones whose reader can't hold its TTS session
@@ -147,7 +148,15 @@ object EngineRecommender {
         KOKORO_DE to 4.62,
         POCKET to 2.39,
         VITS to 0.79,
-    )
+    ) + PocketLanguages.engineNames.associateWith { POCKET_LANGUAGE_FOREGROUND_COST }
+
+    /**
+     * The Pocket language engines (#68) run English Pocket's graphs at
+     * English Pocket's shapes (same layers, widths, vocabulary size, codec),
+     * so they cost what it costs; #68's 6a RTF baselines check that.
+     */
+    private const val POCKET_LANGUAGE_REFERENCE_COST = 1.70
+    private const val POCKET_LANGUAGE_FOREGROUND_COST = 2.39
 
     /** The cost table for where this phone's in-app reader runs. */
     fun costs(probe: DeviceProbe): Map<String, Double> =

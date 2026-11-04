@@ -2,6 +2,8 @@ package app.marmalade.tts.ui.onboarding
 
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
+import app.marmalade.tts.data.PocketLanguages
+import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.db.VoiceMeta
 import java.util.Locale
 import org.junit.Assert.assertEquals
@@ -19,8 +21,8 @@ class FirstVoiceTest {
         val groups = firstVoiceGroups(
             voices = KittenDirectVoiceCatalog.voices.reversed(),
             engineOrder = listOf(kitten),
-            phone = Locale.US,
-            recommendedEngine = kitten,
+            languages = listOf(Locale.US),
+            recommendedEngines = setOf(kitten),
         )
 
         assertEquals(KittenDirectVoiceCatalog.voices.map { it.id }, groups.single().voices.map { it.id })
@@ -33,8 +35,8 @@ class FirstVoiceTest {
         val voices = firstVoiceGroups(
             voices = KokoroDirectVoiceCatalog.voices,
             engineOrder = listOf(kokoro),
-            phone = Locale.UK,
-            recommendedEngine = null,
+            languages = listOf(Locale.UK),
+            recommendedEngines = emptySet(),
         ).single().voices
 
         val british = voices.takeWhile { it.languageCode == "en-GB" }
@@ -48,8 +50,8 @@ class FirstVoiceTest {
         val groups = firstVoiceGroups(
             voices = KokoroDirectVoiceCatalog.voices.reversed(),
             engineOrder = listOf(kokoro),
-            phone = Locale.US,
-            recommendedEngine = kokoro,
+            languages = listOf(Locale.US),
+            recommendedEngines = setOf(kokoro),
         )
 
         assertEquals(KokoroDirectVoiceCatalog.DEFAULT_VOICE_ID, groups.defaultVoice()?.id)
@@ -60,12 +62,41 @@ class FirstVoiceTest {
         val groups = firstVoiceGroups(
             voices = KittenDirectVoiceCatalog.voices + KokoroDirectVoiceCatalog.voices,
             engineOrder = listOf(kitten, kokoro),
-            phone = Locale.GERMANY,
-            recommendedEngine = null,
+            languages = listOf(Locale.GERMANY),
+            recommendedEngines = emptySet(),
         )
 
         assertEquals(listOf(kitten, kokoro), groups.map { it.engine.name })
         assertEquals("Rosie", groups.defaultVoice()?.displayName)
+    }
+
+    @Test
+    fun `a German and English user leads with Pocket German, then English Pocket`() {
+        val german = PocketLanguages.GERMAN
+        val groups = firstVoiceGroups(
+            voices = PocketVoiceCatalog.voices + german.voices + KittenDirectVoiceCatalog.voices,
+            engineOrder = listOf(kitten, PocketVoiceCatalog.ENGINE, german.engine),
+            languages = listOf(Locale.GERMANY, Locale.US),
+            recommendedEngines = setOf(german.engine, PocketVoiceCatalog.ENGINE),
+        )
+
+        assertEquals(listOf(german.engine, kitten, PocketVoiceCatalog.ENGINE), groups.map { it.engine.name })
+        assertEquals(german.defaultVoiceId, groups.defaultVoice()?.id)
+        assertEquals(listOf(true, false, true), groups.map { it.isRecommended })
+    }
+
+    @Test
+    fun `each language's voices follow the list's order within an engine`() {
+        val voices = firstVoiceGroups(
+            voices = KokoroDirectVoiceCatalog.voices,
+            engineOrder = listOf(kokoro),
+            languages = listOf(Locale.JAPAN, Locale.UK),
+            recommendedEngines = setOf(kokoro),
+        ).single().voices
+
+        val japanese = voices.takeWhile { it.languageCode == "ja-JP" }
+        assertEquals(KokoroDirectVoiceCatalog.voices.count { it.languageCode == "ja-JP" }, japanese.size)
+        assertEquals("then the British voices", "en-GB", voices[japanese.size].languageCode)
     }
 
     @Test
@@ -74,8 +105,8 @@ class FirstVoiceTest {
         val groups = firstVoiceGroups(
             voices = KittenDirectVoiceCatalog.voices + stray,
             engineOrder = listOf(kitten, "cloud-api"),
-            phone = Locale.US,
-            recommendedEngine = null,
+            languages = listOf(Locale.US),
+            recommendedEngines = emptySet(),
         )
 
         assertEquals(listOf(kitten), groups.map { it.engine.name })
@@ -83,7 +114,7 @@ class FirstVoiceTest {
 
     @Test
     fun `nothing installed gives no groups and no default`() {
-        val groups = firstVoiceGroups(emptyList(), listOf(kitten), Locale.US, kitten)
+        val groups = firstVoiceGroups(emptyList(), listOf(kitten), listOf(Locale.US), setOf(kitten))
         assertTrue(groups.isEmpty())
         assertEquals(null, groups.defaultVoice())
     }

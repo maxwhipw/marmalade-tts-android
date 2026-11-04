@@ -14,6 +14,11 @@ import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.install.VoicePackSummary
 import app.marmalade.tts.install.isInFlight
 import app.marmalade.tts.install.voicePackSummary
+import app.marmalade.tts.lang.UserLanguages
+import app.marmalade.tts.perf.DeviceProbe
+import app.marmalade.tts.perf.DeviceProbeSource
+import app.marmalade.tts.perf.LanguageRecommender
+import app.marmalade.tts.perf.LocaleRecommendation
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -35,6 +40,10 @@ import kotlinx.coroutines.launch
 //     │
 //     ├── engines       ◄────── EngineCatalog.all (static StateFlow)
 //     ├── installStates ◄────── EnginesViewModel.installStates (per engine)
+//     ├── recommendation ◄───── LanguageRecommender.recommend(the user's
+//     │                         languages, DeviceProbeSource.probe()): the
+//     │                         recommended engines first, the rest behind
+//     │                         "Show more" (#99)
 //     ├── packSummaries ◄────── EnginesViewModel.packSummaries
 //     │                         (pack-based engines: installer.verifyPack per
 //     │                          pack → voicePackSummary)
@@ -62,8 +71,24 @@ import kotlinx.coroutines.launch
 class EnginesViewModel @Inject constructor(
     private val installer: EngineInstaller,
     private val settings: SettingsRepository,
+    private val deviceProbe: DeviceProbeSource,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
+
+    /**
+     * What to recommend for the user's languages (#99), the same rule as
+     * setup. By language alone until the phone check answers (instant once
+     * setup has measured the phone; the check is persisted), then by speed
+     * too. Recomputed on each [refresh], so a language added in Settings
+     * shows when the user comes back.
+     */
+    private val _recommendation = MutableStateFlow(recommendFor(probed = null))
+    val recommendation: StateFlow<LocaleRecommendation> = _recommendation.asStateFlow()
+
+    private var probe: DeviceProbe? = null
+
+    private fun recommendFor(probed: DeviceProbe?): LocaleRecommendation =
+        LanguageRecommender.recommend(UserLanguages.current(), probed, EngineCatalog.visibleTo(showDeveloper = false))
 
     /**
      * Catalog engines to render, filtered by the "show developer engines"
@@ -80,6 +105,17 @@ class EnginesViewModel @Inject constructor(
 
     private val _installStates = MutableStateFlow<Map<String, InstallState>>(emptyMap())
     val installStates: StateFlow<Map<String, InstallState>> = _installStates.asStateFlow()
+
+    /**
+     * The engines on the phone (or on their way) as of the screen's last
+     * [refresh]: they stay above "Show more" with the recommended ones (#99).
+     * Taken once per visit, not live, so a card doesn't jump between the two
+     * groups under the user's finger as an install starts or ends.
+     */
+    private val _ownEngines = MutableStateFlow<Set<String>>(
+        EngineCatalog.all.filter { installer.state(it.name).value != InstallState.NotInstalled }.mapTo(HashSet()) { it.name },
+    )
+    val ownEngines: StateFlow<Set<String>> = _ownEngines.asStateFlow()
 
     init {
         // Mirror the installer's live state for every engine for as long as
@@ -152,6 +188,13 @@ class EnginesViewModel @Inject constructor(
      * available packs are actually on the phone.
      */
     fun refresh() {
+        _recommendation.value = recommendFor(probe)
+        viewModelScope.launch {
+            if (probe == null) {
+                probe = runCatching { deviceProbe.probe() }.getOrNull()
+                _recommendation.value = recommendFor(probe)
+            }
+        }
         viewModelScope.launch {
             for (engine in EngineCatalog.all) {
                 val state = installer.verify(engine.name)
@@ -171,6 +214,7 @@ class EnginesViewModel @Inject constructor(
                     current + (engine.name to packStates)
                 }
             }
+            _ownEngines.value = _installStates.value.filterValues { it != InstallState.NotInstalled }.keys
         }
     }
 

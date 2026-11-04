@@ -4,6 +4,16 @@
     <string name="engines_title">エンジン</string>
     <string name="engines_back">戻る</string>
     <string name="engines_show_more">もっと見る</string>
+    <!-- #99: the recommended engines for the user's languages first, the rest behind this. -->
+    <plurals name="engines_show_more_count">
+        <item quantity="one">ほかのエンジンを%1$d件表示</item>
+        <item quantity="other">ほかのエンジンを%1$d件表示</item>
+    </plurals>
+    <string name="engines_show_fewer">表示するエンジンを減らす</string>
+    <!-- The Recommended pill when the recommendations serve several languages; %1$s: language names. -->
+    <string name="engines_recommended_for">%1$sにおすすめ</string>
+    <!-- %1$s: the user's languages no engine speaks, e.g. "Bulgarian". -->
+    <string name="engines_unspoken_languages">%1$sを話せるエンジンはまだないため、英語向けのおすすめを表示しています。</string>
     <string name="engines_developer_badge">開発者向け</string>
     <string name="engines_size_summary">ダウンロード %1$s · インストール後 %2$s</string>
     <string name="engines_downloading_progress">ダウンロード中 · %1$s / %2$s</string>
@@ -164,6 +174,7 @@
     <string name="language_sv">スウェーデン語</string>
     <string name="language_kk">カザフ語</string>
     <string name="language_nb">ノルウェー語（ブークモール）</string>
+    <string name="language_nl">オランダ語</string>
 
     <!-- 音声パックの音質 (QualityGrade) -->
     <string name="pack_quality_excellent">非常に良い</string>
@@ -205,4 +216,6 @@
     <string name="engine_pocket_tagline">最も表現力があり、個性的な英語ボイス。</string>
     <string name="engine_pocket_desc">英語のボイスは最も表現力があります。内蔵ボイスは 10 種類。ほとんどのミドルレンジ端末でなめらかに再生されますが、古い端末や低価格の端末では途切れることがあります。英語のみ。Kyutai Labs のモデルを、クリアな音質のために混合精度でビルドしたものです。</string>
     <string name="engine_pocket_license">モデルの重みは CC-BY-4.0、モデルのコードは MIT、ランタイム（onnxruntime-android）も MIT。ボイスは CC0 / CC-BY-4.0 / Jenny (Dioco)。GPL コンポーネントはありません。</string>
+    <string name="engine_pocket_language_tagline">この言語で学習した、表現力豊かなボイス。</string>
+    <string name="engine_pocket_language_desc">この言語で学習した Kyutai Labs の Pocket モデル。ボイスは英語版 Pocket TTS と同じ 10 種類です。ほとんどのミドルレンジ端末でなめらかに再生されますが、古い端末や低価格の端末では途切れることがあります。この言語のみ。</string>
 </resources>

@@ -16,6 +16,11 @@ its entry here in the same change.
   names each by its short name (`displayName`: "Pocket TTS", "Kokoro");
   the version or date (`releaseName`) shows only under About on the
   engine's detail screen (#85). Nothing keys on either: code uses the id.
+- **Pocket language.** One of Kyutai's per-language Pocket models (German,
+  French, Spanish, Portuguese, Italian, Dutch), shipped as its own engine,
+  "Pocket TTS German" (`pocket-tts-de`), with English Pocket's ten voices
+  under the same names (#68). Code: `PocketLanguage` in
+  `data/PocketLanguages.kt`. "Pocket" alone means the English one.
 - **Voice.** One speaker an engine can speak as, e.g. Kokoro "Heart" or
   Pocket "Alba".
 - **Alias.** A user-named bundle of a voice, a speed and an effect, e.g.
@@ -54,6 +59,12 @@ its entry here in the same change.
   e.g. the English "Jenny (Dioco)" pack. Code: `VoicePack` in
   `install/VoicePackCatalog.kt`. Unreleased packs (`released = false`) appear
   only in developer mode, and never in the Play build.
+- **Recommended engine.** The engine setup and the Engines screen put first
+  for one of the user's languages (their system language list, in order):
+  one that speaks it natively, then the fastest that keeps up on this phone
+  (#99). A language no engine speaks gets the English recommendation, and
+  the screen says so. The other engines wait behind "Show more". Code:
+  `LanguageRecommender` in `perf/`.
 - **Quality grade.** How good an engine or a voice pack sounds, on one ranked
   scale: Excellent, Good, Basic, Rough. Shown as a four-segment meter like
   speed; TalkBack reads the word. Grades are Max's listening judgement and

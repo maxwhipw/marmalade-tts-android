@@ -4,6 +4,16 @@
     <string name="engines_title">Engines</string>
     <string name="engines_back">Back</string>
     <string name="engines_show_more">Show more</string>
+    <!-- #99: the recommended engines for the user's languages first, the rest behind this. -->
+    <plurals name="engines_show_more_count">
+        <item quantity="one">Show %1$d more engine</item>
+        <item quantity="other">Show %1$d more engines</item>
+    </plurals>
+    <string name="engines_show_fewer">Show fewer engines</string>
+    <!-- The Recommended pill when the recommendations serve several languages; %1$s: language names. -->
+    <string name="engines_recommended_for">RECOMMENDED FOR %1$s</string>
+    <!-- %1$s: the user's languages no engine speaks, e.g. "Bulgarian". -->
+    <string name="engines_unspoken_languages">No engine speaks %1$s yet, so the recommendation is for English.</string>
     <string name="engines_developer_badge">Developer</string>
     <string name="engines_size_summary">%1$s download · %2$s installed</string>
     <string name="engines_downloading_progress">Downloading · %1$s / %2$s</string>
@@ -48,6 +58,7 @@
     <string name="language_sv">Swedish</string>
     <string name="language_kk">Kazakh</string>
     <string name="language_nb">Norwegian (Bokmål)</string>
+    <string name="language_nl">Dutch</string>
 
     <!-- Audio-quality grades (QualityGrade) for voice packs and engines. Linear
          scale, shown wherever a pack or one of its voices is offered; the
@@ -108,6 +119,8 @@
     <string name="engine_pocket_tagline">The most expressive, characterful English voices.</string>
     <string name="engine_pocket_desc">The most expressive English voices — 10 built-in voices. Keeps up on most mid-range phones; can stutter on older and budget hardware. English only. Kyutai Labs\' model in a mixed-precision build for clean output.</string>
     <string name="engine_pocket_license">CC-BY-4.0 model weights, MIT model code + MIT runtime (onnxruntime-android); voices CC0 / CC-BY-4.0 / Jenny (Dioco). No GPL components.</string>
+    <string name="engine_pocket_language_tagline">Expressive voices, trained on this language.</string>
+    <string name="engine_pocket_language_desc">Kyutai Labs\' Pocket model trained on this language, with the same 10 voices as English Pocket TTS. Keeps up on most mid-range phones; can stutter on older and budget hardware. Speaks this language only.</string>
 
     <!-- Developer-only diagnostic engine: English only, by design. -->
     <string name="engine_pocket_dev_tagline" translatable="false">Diagnostic clean-room build of the Pocket TTS pipeline.</string>
