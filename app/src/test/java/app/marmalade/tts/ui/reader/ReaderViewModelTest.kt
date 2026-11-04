@@ -590,6 +590,24 @@ class ReaderViewModelTest {
 
     private val fromAnotherApp: Map<String, Any> = mapOf(ReaderViewModel.ARG_FROM_ANOTHER_APP to true)
 
+    /**
+     * #128: the confirm card must not name public.example for a link that
+     * connects to 127.0.0.1 (java.net.URL and OkHttp disagree on the host
+     * when the authority holds a backslash or user info).
+     */
+    @Test
+    fun `the confirm card shows an ambiguous authority whole`() = runTest {
+        for ((link, shown) in listOf(
+            "https://127.0.0.1\\@public.example/x" to "127.0.0.1\\@public.example",
+            "https://user@public.example/x" to "user@public.example",
+        )) {
+            val vm = newViewModel(savedState = fromAnotherApp + (ReaderViewModel.ARG_URL to link))
+            h.settle()
+            assertEquals(ReaderUiState.Confirm, vm.state.value)
+            assertEquals(shown, vm.pageHost)
+        }
+    }
+
     /** Rebinding is not a fresh open, so it must not restart the article. */
     @Test
     fun `rebinding leaves playback exactly where it was`() = runTest {

@@ -32,8 +32,10 @@ import kotlinx.coroutines.withContext
 // LINKS FROM OTHER APPS (#128, SEC-6): `publicOnly` refuses any hop, the
 // first or a redirect, to a host that isn't on the public internet
 // (PublicAddress): another app must not point the reader at the phone or the
-// home network. the user's own shares are not limited; intranet links are a real
-// use.
+// home network. Nor may it carry user info or a backslash in its authority
+// (PublicAddress.hasAmbiguousAuthority), where java.net.URL and the OkHttp
+// that actually connects disagree on the host. The user's own shares are not
+// limited; intranet links are a real use.
 //
 // PRIVACY INVARIANT (F-Droid posture, see PRIVACY.md): this class contacts
 // the URL the user shared and nothing else. There are no hardcoded
@@ -121,8 +123,10 @@ open class ArticleFetcher internal constructor(
         // One iteration per request: the initial GET plus up to MAX_REDIRECTS
         // hops. Falling out of the loop means the chain was longer than that.
         for (attempt in 0..MAX_REDIRECTS) {
+            val link = TrackingParameters.strip(current)
+            if (publicOnly && PublicAddress.hasAmbiguousAuthority(link)) return@withContext refuseNotPublic()
             val parsed = try {
-                URL(TrackingParameters.strip(current))
+                URL(link)
             } catch (e: Exception) {
                 return@withContext FetchResult.NetworkError("Malformed URL: ${e.message}")
             }
@@ -135,10 +139,7 @@ open class ArticleFetcher internal constructor(
             // resolves against and what finalUrl reports.
             val requested = secureHop(parsed)
             current = requested.toString()
-            if (publicOnly && !isPublicHost(requested.host)) {
-                Log.i(TAG, "Refusing a non-public host for a link from another app")
-                return@withContext FetchResult.NotPublic
-            }
+            if (publicOnly && !isPublicHost(requested.host)) return@withContext refuseNotPublic()
 
             val conn = try {
                 openConnection(requested)
@@ -161,6 +162,11 @@ open class ArticleFetcher internal constructor(
                 if (code in REDIRECT_CODES) {
                     val location = conn.getHeaderField("Location")
                         ?: return@withContext FetchResult.HttpError(code)
+                    // Before resolving: the JDK's URL would reject some of
+                    // these as malformed, Android's accepts them.
+                    if (publicOnly && PublicAddress.hasAmbiguousAuthority(location)) {
+                        return@withContext refuseNotPublic()
+                    }
                     // Location is allowed to be relative ("/article/2026/x") —
                     // resolve it against the URL we just requested.
                     current = try {
@@ -258,6 +264,11 @@ open class ArticleFetcher internal constructor(
         val rejected = REJECTED_PREFIXES.any { mediaType.startsWith(it) } ||
             mediaType in REJECTED_TYPES
         return if (rejected) mediaType else null
+    }
+
+    private fun refuseNotPublic(): FetchResult {
+        Log.i(TAG, "Refusing a non-public or ambiguous host for a link from another app")
+        return FetchResult.NotPublic
     }
 
     companion object {

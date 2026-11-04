@@ -10,9 +10,11 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.security.KeyStore
 import java.util.Base64
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -20,6 +22,7 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
@@ -37,9 +40,15 @@ import kotlinx.coroutines.withContext
 interface CloudApiKeys {
     val keys: Flow<Map<String, String>>
 
-    /** Save [providerId]'s key; blank removes it. */
+    /**
+     * Save [providerId]'s key; blank removes it. Throws [KeysUnavailable]
+     * when the stored keys can't be read right now, rather than replace them.
+     */
     suspend fun set(providerId: String, value: String)
 }
+
+/** The Keystore failed, maybe only for now (busy, or an error that may pass). Nothing was changed. */
+class KeysUnavailable(cause: Throwable) : IOException("Cloud API keys unavailable: ${cause.javaClass.simpleName}", cause)
 
 /** Keys held in memory only: the default for tests that build a SettingsRepository by hand. */
 class InMemoryCloudApiKeys : CloudApiKeys {
@@ -56,9 +65,13 @@ class InMemoryCloudApiKeys : CloudApiKeys {
  * encrypted with AES-GCM under a key in the Android Keystore. The rest of the
  * app's data moves to a new phone with Android's device-to-device transfer;
  * `res/xml/data_extraction_rules.xml` keeps this file out of it (and out of
- * cloud backup, which is off anyway), so Max re-enters his keys on a new phone.
+ * cloud backup, which is off anyway), so the user re-enters them on a new phone.
  * The Keystore key never leaves the phone, so a copy of the file made some
- * other way can't be read: an unreadable file is deleted and reads as no keys.
+ * other way can't be read: a file that can never be read (its tag fails
+ * under this phone's key, or its layout is damaged) is deleted and reads as
+ * no keys. Any other Keystore failure may pass (KeyStoreException with
+ * BACKEND_BUSY, ProviderException, ...), so it deletes nothing and caches
+ * nothing: [keys] reports no keys meanwhile and retries, and [set] throws.
  *
  * Keys used to sit in plain text in the settings DataStore
  * (`cloud_api_key_<provider>`, and `cloud_api_key` from the single-provider
@@ -86,7 +99,16 @@ class EncryptedCloudApiKeys internal constructor(
     private val state = MutableStateFlow<Map<String, String>?>(null)
 
     override val keys: Flow<Map<String, String>> = flow {
-        if (state.value == null) mutex.withLock { loadLocked() }
+        var failures = 0
+        while (state.value == null) {
+            try {
+                mutex.withLock { loadLocked() }
+            } catch (e: KeysUnavailable) {
+                failures++
+                if (failures == EMPTY_AFTER_FAILURES) emit(emptyMap())
+                delay(minOf(RETRY_FIRST_MS shl (failures - 1).coerceAtMost(8), RETRY_MAX_MS))
+            }
+        }
         emitAll(state.filterNotNull())
     }
 
@@ -117,27 +139,36 @@ class EncryptedCloudApiKeys internal constructor(
         return keys
     }
 
+    /** Throws [KeysUnavailable] when the file may be readable later. */
     private suspend fun read(): Map<String, String> = withContext(Dispatchers.IO) {
         if (!file.exists()) return@withContext emptyMap()
         try {
             decode(cipher.decrypt(file.readBytes()))
         } catch (e: Exception) {
-            // Another phone's file, a Keystore key that was wiped, or damage:
-            // it can never be read again, so start over.
+            if (!neverReadable(e)) {
+                Log.w(TAG, "Cloud API keys unavailable for now (${e.javaClass.simpleName}); file kept")
+                throw KeysUnavailable(e)
+            }
             Log.w(TAG, "Cloud API key file unreadable (${e.javaClass.simpleName}); keys must be re-entered")
             file.delete()
             emptyMap()
         }
     }
 
+    /** Throws [KeysUnavailable] when the Keystore fails; the file is left as it was. */
     private suspend fun write(keys: Map<String, String>) = withContext(Dispatchers.IO) {
         file.parentFile?.mkdirs()
         if (keys.isEmpty()) {
             file.delete()
             return@withContext
         }
+        val sealed = try {
+            cipher.encrypt(encode(keys))
+        } catch (e: Exception) {
+            throw KeysUnavailable(e)
+        }
         val tmp = File(file.path + ".tmp")
-        tmp.writeBytes(cipher.encrypt(encode(keys)))
+        tmp.writeBytes(sealed)
         if (!tmp.renameTo(file)) error("Couldn't replace ${file.name}")
     }
 
@@ -148,6 +179,20 @@ class EncryptedCloudApiKeys internal constructor(
         const val DIR = "secrets"
         private const val FILE = "cloud-api-keys.bin"
         private const val KEY_ALIAS = "marmalade.cloud_api_keys"
+
+        /** Failed reads before [keys] reports no keys; it keeps retrying after. */
+        private const val EMPTY_AFTER_FAILURES = 3
+        private const val RETRY_FIRST_MS = 200L
+        private const val RETRY_MAX_MS = 30_000L
+
+        /**
+         * A file that no retry will open: its tag fails under this phone's key
+         * (another phone's file, or the Keystore key was wiped and a new one
+         * made, which is what a missing alias does here), or its layout or
+         * contents are damaged. Anything else (KeyStoreException,
+         * ProviderException, UnrecoverableKeyException, I/O) may pass.
+         */
+        private fun neverReadable(e: Exception) = e is AEADBadTagException || e is DamagedKeyFile
 
         // The settings DataStore's former key names.
         private const val PLAINTEXT_PREFIX = "cloud_api_key_"
@@ -172,11 +217,12 @@ class EncryptedCloudApiKeys internal constructor(
         private fun encode(keys: Map<String, String>): ByteArray =
             keys.entries.joinToString("\n") { (id, key) -> "${b64(id)}:${b64(key)}" }.toByteArray()
 
-        private fun decode(bytes: ByteArray): Map<String, String> =
+        private fun decode(bytes: ByteArray): Map<String, String> = damagedIfThrows {
             String(bytes).lineSequence().filter { it.isNotEmpty() }.associate { line ->
                 val (id, key) = line.split(':', limit = 2)
                 unb64(id) to unb64(key)
             }
+        }
 
         private fun b64(s: String) = Base64.getEncoder().encodeToString(s.toByteArray())
         private fun unb64(s: String) = String(Base64.getDecoder().decode(s))
@@ -198,6 +244,15 @@ class EncryptedCloudApiKeys internal constructor(
                 .generateKey()
         }
     }
+}
+
+/** The key file's layout or contents are damaged: no key will ever read it. */
+internal class DamagedKeyFile(cause: Throwable) : Exception(cause)
+
+internal inline fun <T> damagedIfThrows(block: () -> T): T = try {
+    block()
+} catch (e: RuntimeException) {
+    throw DamagedKeyFile(e)
 }
 
 /** Seals the key file. [AesGcm] in the app; a test can supply its own key. */
@@ -223,10 +278,13 @@ class AesGcm(private val key: () -> SecretKey) : KeyCipher {
     }
 
     override fun decrypt(sealed: ByteArray): ByteArray {
-        val buf = ByteBuffer.wrap(sealed)
-        require(buf.get() == VERSION) { "Unknown key file version" }
-        val iv = ByteArray(buf.get().toInt()).also { buf.get(it) }
-        val body = ByteArray(buf.remaining()).also { buf.get(it) }
+        val (iv, body) = damagedIfThrows {
+            val buf = ByteBuffer.wrap(sealed)
+            require(buf.get() == VERSION) { "Unknown key file version" }
+            val iv = ByteArray(buf.get().toInt()).also { buf.get(it) }
+            require(iv.isNotEmpty() && buf.remaining() >= TAG_BITS / 8) { "Truncated key file" }
+            iv to ByteArray(buf.remaining()).also { buf.get(it) }
+        }
         val cipher = Cipher.getInstance(TRANSFORMATION)
             .apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, iv)) }
         return cipher.doFinal(body)

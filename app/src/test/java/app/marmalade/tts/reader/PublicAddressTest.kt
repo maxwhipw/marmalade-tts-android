@@ -3,6 +3,7 @@ package app.marmalade.tts.reader
 import java.net.InetAddress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** #128 (SEC-6): which addresses a link from another app may reach. IP literals only, so no DNS. */
@@ -38,5 +39,27 @@ class PublicAddressTest {
         assertFalse(PublicAddress.isPublicHost("localhost"))
         assertFalse(PublicAddress.isPublicHost(""))
         assertEquals(true, PublicAddress.isPublicHost("93.184.216.34"))
+    }
+
+    @Test
+    fun `user info or a backslash in the authority is ambiguous, wherever it sits`() {
+        val ambiguous = listOf(
+            "https://127.0.0.1\\@public.example/x",
+            "https://user:pw@public.example/",
+            "HTTPS://127.0.0.1@public.example",
+            "//127.0.0.1\\@public.example/x", // a scheme-relative Location
+            "https://public.example\\.127.0.0.1/",
+            "  https://a@public.example/",
+        )
+        val plain = listOf(
+            "https://medium.com/@writer/post",
+            "https://public.example/?next=https://a@b.example/",
+            "https://public.example/#me@here",
+            "/@writer/post",
+            "relative\\path@x",
+            "https://public.example:8443/x",
+        )
+        for (link in ambiguous) assertTrue(link, PublicAddress.hasAmbiguousAuthority(link))
+        for (link in plain) assertFalse(link, PublicAddress.hasAmbiguousAuthority(link))
     }
 }

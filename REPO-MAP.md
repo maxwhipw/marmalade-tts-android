@@ -1086,7 +1086,12 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   `files/secrets/cloud-api-keys.bin`, AES-GCM under an Android Keystore key,
   excluded from device transfer by `res/xml/data_extraction_rules.xml`. The
   first read moves the old plaintext DataStore prefs (`cloud_api_key_<provider>`,
-  legacy `cloud_api_key` as Venice) into it and deletes them. A
+  legacy `cloud_api_key` as Venice) into it and deletes them. Only a file
+  that can never be read (AEADBadTagException, damaged layout or contents)
+  is deleted; any other Keystore failure (BACKEND_BUSY and the like) keeps
+  it and caches nothing: `keys` emits empty after a few failed reads and
+  keeps retrying, `set` throws `KeysUnavailable` (CloudApiViewModel shows
+  it on the card). A
   `SettingsRepository` built by hand in a test gets `InMemoryCloudApiKeys`. Configure UI: Engines tab → Cloud voices card →
   `ui/screen/CloudApiScreen.kt`.
 
@@ -1631,7 +1636,13 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   the tap, with `ArticleFetcher.fetch(publicOnly = true)`, which checks every
   hop's host with `reader/PublicAddress` (resolves; loopback, private,
   link-local, CGNAT/Tailscale, ULA and NAT64-wrapped private refused) and
-  fails as `ReaderFailure.NotPublic`. Every fetch drops tracking query
+  fails as `ReaderFailure.NotPublic`. It also refuses a link or `Location`
+  whose authority holds user info or a backslash
+  (`PublicAddress.hasAmbiguousAuthority`, read from the raw string):
+  Android's java.net.URL reads `https://127.0.0.1\@public.example/` as host
+  public.example while the OkHttp that connects goes to 127.0.0.1, and the
+  JDK's URL rejects it outright, so a parsed URL can't be trusted there. The
+  confirm card shows such an authority whole. Every fetch drops tracking query
   parameters on every hop (`reader/TrackingParameters`). Note `am start` of
   MainActivity with extras while its task is up only brings the task forward
   (no `onNewIntent`), so emulator checks of this path start cold. MainActivity takes a request only from a fresh
@@ -1949,6 +1960,11 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   still read true while USER_PRESENT is delivered) and re-renders on each.
   Its receiver is registered **exported**: SystemUI, under its own uid, sends
   USER_PRESENT, and a `RECEIVER_NOT_EXPORTED` receiver never gets it.
+  Power-menu **Lockdown** can't be handled: it locks with the screen on, apps
+  get no broadcast (CLOSE_SYSTEM_DIALOGS goes to system/SystemUI only), and
+  the lock-screen player freezes on what it showed when Lockdown was tapped,
+  ignoring later notification updates and session metadata (Android 16
+  emulator, 2026-11-04).
 
 - **Low memory overrides keep-loaded only on a critical signal (#128).**
   Under pressure `EngineResidency` ignores Persistent keepalive and releases

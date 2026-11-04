@@ -93,6 +93,7 @@
     <string name="engines_cloud_save">सेव करें</string>
     <string name="engines_cloud_remove_key">कुंजी हटाएँ</string>
     <string name="engines_cloud_discovery_failed">वॉइस की सूची नहीं मिल सकी</string>
+    <string name="engines_cloud_key_save_failed">कुंजी सहेजी नहीं जा सकी। फिर से कोशिश करें।</string>
 
     <!-- BenchmarkScreen (debug-only) -->
     <string name="bench_title">बेंचमार्क</string>

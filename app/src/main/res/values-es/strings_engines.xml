@@ -95,6 +95,7 @@
     <string name="engines_cloud_save">Guardar</string>
     <string name="engines_cloud_remove_key">Quitar la clave</string>
     <string name="engines_cloud_discovery_failed">Falló la detección de voces</string>
+    <string name="engines_cloud_key_save_failed">No se pudo guardar la clave. Inténtalo de nuevo.</string>
 
     <!-- BenchmarkScreen (solo en depuración) -->
     <string name="bench_title">Banco de pruebas</string>

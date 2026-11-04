@@ -18,6 +18,12 @@ import androidx.core.content.ContextCompat
  * ignores both (Android 16 emulator, 2026-11-03: "hide sensitive content" on,
  * PIN set, the player showed the quoted text). So the quote leaves the
  * notification whenever the phone locks, and comes back on unlock.
+ *
+ * Power-menu Lockdown is out of reach: it locks with the screen on and
+ * sends apps no broadcast (CLOSE_SYSTEM_DIALOGS reaches only the system and
+ * SystemUI), and the lock screen's player then stays frozen on what it
+ * showed at that moment. Neither a notification update nor new media-session
+ * metadata changed it (Android 16 emulator, 2026-11-04).
  */
 internal class LockScreenWatch(private val context: Context, private val onChange: () -> Unit) {
 

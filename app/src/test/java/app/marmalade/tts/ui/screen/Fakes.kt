@@ -192,7 +192,10 @@ internal class FakeSettings(
     override val cloudApiKeys: Flow<Map<String, String>> = cloudKeys
     private val cloudKeyUrls = MutableStateFlow<Map<String, String>>(emptyMap())
     override val cloudApiKeyBaseUrls: Flow<Map<String, String>> = cloudKeyUrls
+    /** Set to make every key save fail as the real store does when the Keystore is unavailable. */
+    var keysUnavailable = false
     override suspend fun setCloudApiKey(providerId: String, value: String, baseUrl: String) {
+        if (keysUnavailable) throw app.marmalade.tts.data.cloud.KeysUnavailable(java.security.KeyStoreException("BACKEND_BUSY"))
         if (value.isBlank()) {
             cloudKeys.value -= providerId
             cloudKeyUrls.value -= providerId

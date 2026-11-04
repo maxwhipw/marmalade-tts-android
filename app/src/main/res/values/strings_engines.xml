@@ -211,6 +211,7 @@
     <string name="engines_cloud_save">Save</string>
     <string name="engines_cloud_remove_key">Remove key</string>
     <string name="engines_cloud_discovery_failed">Voice discovery failed</string>
+    <string name="engines_cloud_key_save_failed">Couldn\'t save the key. Try again.</string>
 
     <!-- BenchmarkScreen (debug-only) -->
     <string name="bench_title">Benchmark</string>

@@ -106,6 +106,54 @@ class ArticleFetcherTest {
         }
     }
 
+    /**
+     * java.net.URL reads `127.0.0.1\@public.invalid` as user info plus the
+     * host public.invalid; the OkHttp that connects on Android reads the
+     * backslash as a slash and the host as 127.0.0.1. Every host passes the
+     * public check here, so only the authority rule can refuse these.
+     * (`.invalid` never resolves, so a regression fails without touching
+     * the internet.)
+     */
+    private val everyHostPublic = ArticleFetcher(secureHop = { it }, isPublicHost = { true })
+
+    private val ambiguous = listOf(
+        "http://127.0.0.1\\@public.invalid/x",
+        "http://127.0.0.1:8080\\@public.invalid/x",
+        "http://user:secret@public.invalid/x",
+        "http://127.0.0.1@public.invalid/x",
+        "http://public.invalid\\.127.0.0.1/x",
+    )
+
+    @Test
+    fun `a link from another app with user info or a backslash in its authority is refused`() = runTest {
+        for (link in ambiguous) {
+            val result = everyHostPublic.fetch(link, publicOnly = true)
+            assertTrue("$link: expected NotPublic, got $result", result === FetchResult.NotPublic)
+        }
+    }
+
+    @Test
+    fun `a redirect to user info or a backslash authority is refused before it is requested`() = runTest {
+        for (target in ambiguous) {
+            LoopbackHttpServer { path ->
+                if (path == "/start") redirect(302, target) else ok(html("<p>x</p>"))
+            }.use { server ->
+                val result = everyHostPublic.fetch(server.url("/start"), publicOnly = true)
+
+                assertTrue("$target: expected NotPublic, got $result", result === FetchResult.NotPublic)
+                assertEquals(1, server.requestCount)
+            }
+        }
+    }
+
+    @Test
+    fun `an at sign in the path is not user info`() = runTest {
+        LoopbackHttpServer { ok(html("<p>post</p>")) }.use { server ->
+            val result = everyHostPublic.fetch(server.url("/@writer/post"), publicOnly = true)
+            assertTrue("expected Success, got $result", result is FetchResult.Success)
+        }
+    }
+
     @Test
     fun `the user's own share may reach a private host`() = runTest {
         LoopbackHttpServer { ok(html("<p>intranet</p>")) }.use { server ->

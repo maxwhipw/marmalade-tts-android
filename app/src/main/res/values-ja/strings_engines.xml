@@ -92,6 +92,7 @@
     <string name="engines_cloud_save">保存</string>
     <string name="engines_cloud_remove_key">キーを削除</string>
     <string name="engines_cloud_discovery_failed">ボイスの取得に失敗しました</string>
+    <string name="engines_cloud_key_save_failed">キーを保存できませんでした。もう一度お試しください。</string>
 
     <!-- BenchmarkScreen (debug-only) -->
     <string name="bench_title">ベンチマーク</string>

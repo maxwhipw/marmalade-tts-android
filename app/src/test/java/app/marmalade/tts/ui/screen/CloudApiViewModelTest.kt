@@ -2,6 +2,7 @@ package app.marmalade.tts.ui.screen
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import app.marmalade.tts.R
 import app.marmalade.tts.data.cloud.CloudJsonHttp
 import app.marmalade.tts.data.cloud.CloudProviderStore
 import app.marmalade.tts.util.MainDispatcherRule
@@ -10,6 +11,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -85,5 +87,18 @@ class CloudApiViewModelTest {
         viewModel()
         assertTrue(http.firstCall.await(5, TimeUnit.SECONDS))
         assertEquals(listOf(CloudProviderStore.REMOTE_PROVIDERS_URL), http.urls)
+    }
+
+    /** #128 review: a save the Keystore refuses shows on the provider's card, and nothing is saved. */
+    @Test
+    fun `a key the Keystore can't save shows an error instead of crashing`() {
+        val vm = viewModel()
+        val provider = CloudProviderStore(context, http, FakeDao(emptyList()), settings).providers().first()
+        settings.keysUnavailable = true
+
+        vm.setKey(provider, "sk-new")
+
+        assertEquals(context.getString(R.string.engines_cloud_key_save_failed), vm.errors.value[provider.id])
+        assertEquals(emptyMap<String, String>(), runBlocking { settings.cloudApiKeys.first() })
     }
 }
