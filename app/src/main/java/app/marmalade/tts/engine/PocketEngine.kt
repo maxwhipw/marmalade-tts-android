@@ -1401,10 +1401,8 @@ open class PocketEngine(
     ): String = withContext(Dispatchers.Default) {
         require(displayName.isNotBlank()) { "Cloned voice display name must not be blank" }
         require(pcm.isNotEmpty()) { "Cloned voice PCM is empty" }
-        ensureLoadedSuspending()
-        val bundle = bundle ?: error("bundle missing after load")
-
-        synthLock.withLock {
+        synthLock.withLockLoaded({ ensureLoadedSuspending() }, { env != null }) {
+            val bundle = bundle ?: error("bundle missing after load")
             val embedding = encodePcm(pcm, srcSampleRate)
             val numFrames = embedding.size / bundle.conditioningDim
             val localId = CLONED_VOICE_PREFIX + java.util.UUID.randomUUID().toString()

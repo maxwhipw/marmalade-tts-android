@@ -1166,13 +1166,16 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     engine. Locks are always taken engine first. `uninstall` cancels any
     install of the engine and its packs, then takes all their locks and
     resets the pack states; `uninstallPack` cancels that pack's install the
-    same way (#141), then re-probes the pack's engine (`publishProbe`), so the
-    engine's card leaves Installed with its last pack (#142). The Engines screen's pack count mirrors every pack's
-    state flow (as the engine page does), so it follows an engine uninstall. `uninstallPack` and a pack's update release
-    only that pack (`NativeEngineHandle.releasePack` →
-    `TtsEngine.releasePack`, which `VitsDirectEngine` overrides), so a read
-    in another pack keeps going. A pack-based engine's card settles even
-    when the screen that started its install closes mid-way.
+    same way (#141). A pack's uninstall, and its successful install, re-probe
+    the pack's engine (`probePackEngine` → `publishProbe`), so the engine's
+    card leaves Installed with its last pack and comes back with a new one
+    (#142). The Engines screen's pack count mirrors every pack's state flow
+    (as the engine page does), so it follows an engine uninstall.
+    `uninstallPack` and a pack's update release only that pack
+    (`NativeEngineHandle.releasePack` → `TtsEngine.releasePack`, which
+    `VitsDirectEngine` overrides), so a read in another pack keeps going. A
+    pack-based engine's card settles even when the screen that started its
+    install closes mid-way.
     The voice lists use `usableOnDisk` / `packUsableOnDisk`: `verify`, but
     mid-install a disk probe, so an engine's voices stay pickable while its
     update downloads. `EngineFilesChanged` runs `NonCancellable` (a caller

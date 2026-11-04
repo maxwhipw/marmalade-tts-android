@@ -200,6 +200,23 @@ class EngineInstallerRaceTest {
     }
 
     @Test
+    fun `a pack installed after the last one was removed puts the card back on Installed`() = runTest {
+        val engine = EngineCatalog.byName(VoicePackCatalog.VITS_MARMALADE_ENGINE)!!
+        val (first, firstArchive) = pack()
+        val (second, secondArchive) = pack(VoicePackCatalog.SV_NST_MEDIUM)
+        fetcher.payloads[first.archive.url] = firstArchive
+        fetcher.payloads[second.archive.url] = secondArchive
+        assertTrue(installer.installPackBasedEngine(engine, first) {}.isSuccess)
+        assertTrue(installer.uninstallPack(first.id).isSuccess)
+        assertEquals(InstallState.NotInstalled, installer.state(engine.name).value)
+
+        // From the engine's detail page, which stays open.
+        assertTrue(installer.installPack(second) {}.isSuccess)
+
+        assertEquals(InstallState.Installed, installer.state(engine.name).value)
+    }
+
+    @Test
     fun `removing one of two packs leaves the engine installed`() = runTest {
         val engine = EngineCatalog.byName(VoicePackCatalog.VITS_MARMALADE_ENGINE)!!
         val (first, firstArchive) = pack()

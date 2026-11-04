@@ -12,8 +12,10 @@ import kotlinx.coroutines.sync.withLock
  * `release()` (an uninstall, an update's swap): it then finds the engine
  * unloaded and loads it again, rather than reading the state the release
  * cleared (#142: PocketDev hit a null `bundle!!`, Pocket deleted a voice's
- * prepared embedding). With the files gone, the reload fails with
- * [EngineNotInstalledException] like any synthesis on an uninstalled engine.
+ * prepared embedding). The reload sees whatever is on disk at that moment,
+ * as a synthesis that started then would: after an uninstall's delete it
+ * fails with [EngineNotInstalledException]; in the middle of an update's swap
+ * it can fail to load, or load the old copy until the next release.
  */
 internal suspend inline fun <T> Mutex.withLockLoaded(
     load: () -> Unit,
