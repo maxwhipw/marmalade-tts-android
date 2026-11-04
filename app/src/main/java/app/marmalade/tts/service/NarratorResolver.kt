@@ -20,6 +20,7 @@ import app.marmalade.tts.playback.ResolvedVoice
 import app.marmalade.tts.playback.SegmentPreparer
 import app.marmalade.tts.playback.SessionResolver
 import app.marmalade.tts.preprocessing.EmojiProsody
+import app.marmalade.tts.preprocessing.EngineProfiles
 import app.marmalade.tts.preprocessing.Preprocessor
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -145,7 +146,9 @@ class NarratorResolver internal constructor(
  * [app.marmalade.tts.audio.runSynthesisPipeline] — emotion from the raw text
  * (the emoji are the signal), the user's preprocessing rules, then the emoji
  * strip. The phonemizer language is resolved per segment
- * ([UtteranceLanguage]), so a mixed-language page follows its paragraphs.
+ * ([UtteranceLanguage]), so a mixed-language page follows its paragraphs,
+ * and a non-English segment on Kokoro keeps only the language-neutral rules
+ * ([EngineProfiles.forUtterance], #136).
  */
 @Singleton
 class NarratorPreparer @Inject constructor(
@@ -155,7 +158,6 @@ class NarratorPreparer @Inject constructor(
 
     override suspend fun prepare(text: String, voice: ResolvedVoice): PreparedSegment {
         val emotion = EmojiProsody.detect(text).emotion
-        val stripped = EmojiProsody.stripEmojis(preprocessor.apply(text, voice.rules))
         val language = UtteranceLanguage.resolve(
             route = languageRoute,
             engineName = voice.engine,
@@ -163,6 +165,8 @@ class NarratorPreparer @Inject constructor(
             stored = voice.phonemizationLanguage,
             text = text,
         )
+        val rules = EngineProfiles.forUtterance(voice.engine, voice.rules, language)
+        val stripped = EmojiProsody.stripEmojis(preprocessor.apply(text, rules))
         return PreparedSegment(stripped, language, emotion)
     }
 }

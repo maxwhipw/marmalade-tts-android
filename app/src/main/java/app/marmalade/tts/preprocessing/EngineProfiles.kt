@@ -1,5 +1,6 @@
 package app.marmalade.tts.preprocessing
 
+import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 
 // -----------------------------------------------------------------------------
@@ -141,6 +142,33 @@ object EngineProfiles {
         "linebreaks", "markdown", "html", "separators", "parens",
         "emoji", "repeated_punctuation", "terminal_punctuation",
     )
+
+    /**
+     * The language-neutral rules: [POCKET_LANGUAGE_DEFAULTS]. All a
+     * multilingual engine runs on an utterance that isn't English
+     * ([forUtterance]).
+     */
+    val STRUCTURAL: Set<String> get() = POCKET_LANGUAGE_DEFAULTS
+
+    /**
+     * The rules [engineName] runs on one utterance phonemized as
+     * [espeakLanguage]: [enabled], except that multilingual Kokoro reading
+     * anything but English keeps only the [STRUCTURAL] ones among them
+     * (#136). Every other rule writes English words ("nine thirty", "March
+     * eleventh", "number 5", "heart") and reads slash dates month first,
+     * which French, Spanish, Italian or Portuguese speech would say as
+     * English; espeak reads the digits and symbols left alone in the
+     * utterance's own language. English (`en-us`, `en-gb`) is unchanged.
+     *
+     * Known gap: Chinese phonemizes as `en-us` (Han runs take Kokoro's
+     * lexicon path), so a Chinese utterance still gets the English rules.
+     */
+    fun forUtterance(engineName: String, enabled: Set<String>, espeakLanguage: String?): Set<String> =
+        if (engineName == KokoroDirectVoiceCatalog.ENGINE && espeakLanguage != null && !espeakLanguage.startsWith("en")) {
+            enabled intersect STRUCTURAL
+        } else {
+            enabled
+        }
 
     /**
      * Default preprocessing rule sets per engine name. Kitten Direct uses the

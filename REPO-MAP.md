@@ -1236,6 +1236,15 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   engine, the stored CSV is the whole set, so e.g. `heart`/`number_sign` are
   off for them (an English profile customised before the split reads "<3"
   as "<three" again) until they tap "Reset to defaults".
+  **Per utterance (#136):** multilingual Kokoro reading anything but English
+  (its phonemization language not `en-*`) keeps only `EngineProfiles.STRUCTURAL`
+  (the Pocket language set) among the enabled rules
+  (`EngineProfiles.forUtterance`, called by `MarmaladeTtsService` and
+  `NarratorPreparer`, which now resolves the language before preprocessing),
+  so espeak reads "9:30", "3/11/2026", "75%" and "#5" in the utterance's own
+  language instead of "nine thirty" / "March eleventh". Known gap: Chinese
+  phonemizes as `en-us`, so it still gets the English rules; Kitten on auto
+  is untouched.
 - `preprocessing/EmojiProsody.kt` — detects emoji → emotion mapping
 - `preprocessing/ProsodyApplier.kt` — applies emotion to engine
   params (speed, energy)

@@ -1,0 +1,49 @@
+package app.marmalade.tts.service
+
+import app.marmalade.tts.data.KokoroDirectVoiceCatalog
+import app.marmalade.tts.lang.LangDetector
+import app.marmalade.tts.lang.LanguageRoute
+import app.marmalade.tts.playback.ResolvedVoice
+import app.marmalade.tts.preprocessing.EngineProfiles
+import app.marmalade.tts.preprocessing.PreprocessingRules
+import app.marmalade.tts.preprocessing.Preprocessor
+import java.io.File
+import java.util.Locale
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** The Narrator's per-segment language and rules (#134, #136): reader, share and Speak screen. */
+class NarratorPreparerTest {
+
+    private val preparer = NarratorPreparer(
+        Preprocessor(rulesByName = PreprocessingRules.ALL.associateBy { it.name }),
+        LanguageRoute(LangDetector(File("src/main/assets/langdetect.tab").readLines(), systemCjk = null)) { Locale.ENGLISH },
+    )
+
+    private val bella = ResolvedVoice(
+        engine = KokoroDirectVoiceCatalog.ENGINE,
+        voiceId = KokoroDirectVoiceCatalog.DEFAULT_VOICE_ID,
+        effectBlocks = emptyList(),
+        phonemizationLanguage = null,
+        aliasSpeed = 1f,
+        cloud = false,
+        rules = EngineProfiles.defaultsFor(KokoroDirectVoiceCatalog.ENGINE),
+    )
+
+    @Test
+    fun `a Spanish paragraph on Kokoro keeps its numbers for espeak`() = runBlocking {
+        val p = preparer.prepare("Nos vemos mañana a las 9:30 en la estación de tren.", bella)
+
+        assertEquals("es", p.phonemizationLanguage)
+        assertEquals("Nos vemos mañana a las 9:30 en la estación de tren.", p.text)
+    }
+
+    @Test
+    fun `an English paragraph with a name keeps the English rules`() = runBlocking {
+        val p = preparer.prepare("Marco Polo left at 9:30.", bella)
+
+        assertEquals("en-us", p.phonemizationLanguage)
+        assertEquals("Marco Polo left at nine thirty.", p.text)
+    }
+}

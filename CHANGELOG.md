@@ -26,6 +26,11 @@ This project follows [Semantic Versioning](https://semver.org/).
   screen says so and recommends for English.
 
 ### Fixed
+- **Kokoro no longer reads English words into French, Spanish, Italian or
+  Portuguese**: times, dates, "#5" and "<3" were spelled out in English
+  ("à 9:30" as "nine thirty", "3/11/2026" as "March eleventh", month first).
+  In those languages Kokoro now reads numbers and symbols itself, in the
+  sentence's language. English is unchanged.
 - **Names and borrowed words no longer switch the language**: with
   automatic language on, short English sentences with a name or a borrowed
   word in them could be read in another language ("Marco Polo traveled to

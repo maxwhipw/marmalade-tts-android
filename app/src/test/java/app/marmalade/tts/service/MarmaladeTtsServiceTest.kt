@@ -942,6 +942,22 @@ class MarmaladeTtsServiceTest {
     }
 
     @Test
+    fun onSynthesizeText_frenchOnKokoroGetsNoEnglishRules() {
+        // #136: a French utterance on Kokoro keeps only the language-neutral
+        // rules; "9:30" used to reach the engine as "nine thirty".
+        installKokoroPrimary(phonemizationLanguage = null)
+        fakeKokoroDirectEngine.nextPcm = ShortArray(1024)
+
+        service.onSynthesizeText(
+            SynthesisRequest("Le train de ce matin part à 9:30 le 3/11/2026 de la gare.", Bundle()),
+            FakeSynthesisCallback(),
+        )
+
+        assertEquals("fr-fr", fakeKokoroDirectEngine.languages.single())
+        assertEquals("Le train de ce matin part à 9:30 le 3/11/2026 de la gare.", fakeKokoroDirectEngine.calls.single().first)
+    }
+
+    @Test
     fun onSynthesizeText_bulgarianRequestKeepsKokorosAccentedTier() {
         // The release smoke's "bg (accented)" row: Cyrillic gives the trigram
         // table no evidence, so the requested Bulgarian stands (#134).

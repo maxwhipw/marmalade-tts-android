@@ -40,6 +40,7 @@ import app.marmalade.tts.lang.UtteranceLanguage
 import app.marmalade.tts.lang.VoiceForLanguage
 import app.marmalade.tts.preprocessing.EmojiProsody
 import app.marmalade.tts.preprocessing.Emotion
+import app.marmalade.tts.preprocessing.EngineProfiles
 import app.marmalade.tts.preprocessing.Preprocessor
 import dagger.hilt.android.AndroidEntryPoint
 import java.util.concurrent.ConcurrentHashMap
@@ -550,9 +551,13 @@ class MarmaladeTtsService : TextToSpeechService() {
         // preserved even on first synthesis after install. Rules are
         // looked up per-engine so a user who curates kokoro's ruleset
         // separately from kitten's gets the right behaviour.
-        val enabled = rulesCache[engineName]
-            ?: runBlocking { settings.enabledRules(engineName).first() }
-                .also { rulesCache[engineName] = it }
+        val enabled = EngineProfiles.forUtterance(
+            engineName,
+            rulesCache[engineName]
+                ?: runBlocking { settings.enabledRules(engineName).first() }
+                    .also { rulesCache[engineName] = it },
+            params.phonemizationLanguage,
+        )
 
         // Info, so release builds keep it: the release gate checks that each
         // row was spoken by the voice it asked for, at its rate (#50: a
