@@ -33,6 +33,8 @@ This project follows [Semantic Versioning](https://semver.org/).
   screen says so and recommends for English.
 
 ### Fixed
+- **A time no longer runs into the next word**: "at 9:30 tomorrow" was read
+  as "nine thirtytomorrow", and "3:15 p.m. today" as "three fifteenp.m.".
 - **Kokoro no longer reads English words into French, Spanish, Italian or
   Portuguese**: times, dates, "#5" and "<3" were spelled out in English
   ("à 9:30" as "nine thirty", "3/11/2026" as "March eleventh", month first).
