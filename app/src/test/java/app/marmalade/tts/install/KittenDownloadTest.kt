@@ -116,6 +116,32 @@ class KittenDownloadTest {
     }
 
     @Test
+    fun `a Kitten seeded under the v22 entry is re-copied from the seed once`() = runTest {
+        // Every seeded install recorded the catalog entry of its day, v22, in its
+        // install meta. This build reads that as an older download: the app-start
+        // refresh copies the seed again and records v31, once. (A build without
+        // the seed can't do that and would offer those users the download.)
+        val installer = EngineInstaller(
+            filesDir = { tmp.root },
+            engineHandle = { },
+            httpFetcher = { _ -> throw IOException("no downloads in this test") },
+            seedAssets = { assets },
+        )
+        assertTrue(installer.seedFromAssets(assets, kitten).isSuccess)
+        File(dir, ".install_meta.json").writeText(
+            """{"archive_sha256":"591e1e163f7804c9673c8d2b63d6eb5f43bb2f2b620580af84dd32c55b283199"}""",
+        )
+        assertTrue(installer.verify(kitten) is InstallState.Outdated)
+        File(dir, "marker").writeText("left alone")
+        assertTrue(installer.refreshSeed(assets, kitten).isSuccess)
+        assertFalse("re-copied", File(dir, "marker").exists())
+        assertEquals(InstallState.Installed, installer.verify(kitten))
+        File(dir, "marker").writeText("left alone")
+        assertTrue(installer.refreshSeed(assets, kitten).isSuccess)
+        assertTrue("only once", File(dir, "marker").exists())
+    }
+
+    @Test
     fun `the v22 layout fails the install`() = runTest {
         // What the old catalog entry delivered (#112's repro): one kitten.onnx and the voices.
         val v22 = buildMap {
