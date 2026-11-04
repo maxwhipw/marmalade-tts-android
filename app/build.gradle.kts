@@ -561,9 +561,13 @@ abstract class ManifestAllowlistGuard : DefaultTask() {
     @get:Input
     abstract val applicationId: Property<String>
 
-    /** The variant's name, build type and flavor: what a list line's selectors may name. */
+    /** The variant's name, build type and flavor: the selectors that make a line hold for it. */
     @get:Input
     abstract val variantNames: SetProperty<String>
+
+    /** Every variant, build type and flavor name: anything else in a selector is a typo. */
+    @get:Input
+    abstract val knownSelectors: SetProperty<String>
 
     @TaskAction
     fun verify() {
@@ -595,6 +599,10 @@ abstract class ManifestAllowlistGuard : DefaultTask() {
         val allowed = listFile.readLines().map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }
             .map { it.split(Regex("\\s+")) }
             .onEach { if (it.size < 2) throw GradleException("$listFile: \"${it.joinToString(" ")}\" is not \"<kind> <name> [selector ...]\"") }
+            .onEach { line ->
+                val unknown = line.drop(2) - knownSelectors.get()
+                if (unknown.isNotEmpty()) throw GradleException("$listFile: \"${line.joinToString(" ")}\": no variant, build type or flavor is called ${unknown.joinToString(", ")}")
+            }
             .filter { it.size == 2 || it.drop(2).any { s -> s in names } }
             .map { "${it[0]} ${it[1]}" }.toSortedSet()
         val unlisted = found - allowed
@@ -616,7 +624,8 @@ abstract class ManifestAllowlistGuard : DefaultTask() {
 // check<Variant>ApkContents and check<Variant>BundleContents (#127) fail
 // assemble<Variant>, install<Variant> and bundle<Variant> when any entry of the
 // APK or AAB (native libraries, dex, assets, resources, the manifest; not the
-// signature or AGP's encrypted dependency blob) carries an endpoint or a package
+// signature, AGP's encrypted dependency blob, or our privacy policy and licence
+// texts, which may name what we don't use) carries an endpoint or a package
 // name of ONNX Runtime's telemetry client or of a common analytics, crash-
 // reporting or ad SDK. Endpoints matter as much as package names: R8 can rename
 // an SDK's packages in a release build, its hosts survive. The match is
@@ -638,30 +647,41 @@ abstract class PackagedBytesGuard : DefaultTask() {
 
     @TaskAction
     fun scan() {
-        // Lowercase, with '/' written as '.'.
-        val denied = listOf(
-            // ONNX Runtime 1.29+ (#126): the 1DS endpoint, its auto-start provider.
-            "events.data.microsoft.com", "vortex.data.microsoft.com", "onnxruntime_telemetry_initializer",
-            "telemetryinitializer", "ai.onnxruntime.telemetry",
-            // Endpoints.
-            "app-measurement.com", "firebaselogging", "crashlytics", "google-analytics.com", "googletagmanager.com",
+        // Lowercase, with '/' written as '.'. A host needs no letter, digit, '_' or '-' right after it, so a
+        // package such as audio/amplitude/compressor doesn't read as amplitude.com. Nothing is required before
+        // a hit: dex, protobuf and binary XML put a length byte there, which can be any character.
+        val hosts = listOf(
+            // ONNX Runtime 1.29+ (#126): its 1DS endpoint.
+            "events.data.microsoft.com", "vortex.data.microsoft.com",
+            "app-measurement.com", "firebaselogging-pa.googleapis.com", "firebaselogging.googleapis.com",
+            "crashlytics.com", "crashlyticsreports-pa.googleapis.com", "google-analytics.com", "googletagmanager.com",
             "doubleclick.net", "googlesyndication.com", "googleadservices.com", "sentry.io", "in.appcenter.ms",
             "api.mixpanel.com", "amplitude.com", "bugsnag.com", "datadoghq.com", "newrelic.com", "flurry.com",
             "appsflyer.com", "app.adjust.com", "api.segment.io", "api2.branch.io", "onesignal.com",
             "graph.facebook.com", "applovin.com", "unityads.unity3d.com", "supersonicads.com", "instabug.com",
-            "appmetrica.yandex", "mc.yandex.ru",
-            // Packages.
+            "appmetrica.yandex.net", "mc.yandex.ru",
+        )
+        val names = listOf(
+            // ONNX Runtime 1.29+ (#126): its auto-start provider's authority and package.
+            "onnxruntime_telemetry_initializer", "ai.onnxruntime.telemetry",
             "com.google.firebase.", "com.google.android.gms.measurement", "com.google.android.gms.ads.",
             "com.google.android.gms.analytics.", "com.google.ads.", "com.google.android.datatransport.",
             "io.sentry.", "com.bugsnag.", "com.microsoft.appcenter.", "io.opentelemetry.", "com.segment.analytics",
             "com.newrelic.", "com.datadog.", "com.instabug.", "com.flurry.", "com.appsflyer.", "com.adjust.sdk.",
-            "io.branch.", "com.mixpanel.", "com.amplitude.", "com.onesignal.", "com.facebook.ads.",
+            "io.branch.referral.", "com.mixpanel.", "com.amplitude.", "com.onesignal.", "com.facebook.ads.",
             "com.facebook.appevents.", "com.applovin.", "com.unity3d.ads.", "com.unity3d.services.",
             "com.ironsource.", "com.vungle.", "com.chartboost.", "com.inmobi.", "com.mbridge.",
             "com.bytedance.sdk.openadsdk.", "com.yandex.mobile.ads.", "com.yandex.metrica.", "io.appmetrica.",
-            "com.huawei.hms.analytics.", "com.huawei.hms.ads.", "com.kochava.", "ly.count.android.", "org.acra.",
+            "com.huawei.hms.analytics.", "com.huawei.hms.ads.", "com.kochava.", "ly.count.android.sdk.", "org.acra.",
             "com.startapp.", "com.mopub.", "com.microsoft.clarity.",
         )
+        fun word(c: Char?) = c != null && (c.isLetterOrDigit() || c == '_' || c == '-')
+        fun find(text: String, pattern: String, host: Boolean): Int {
+            var at = text.indexOf(pattern)
+            while (at >= 0 && host && word(text.getOrNull(at + pattern.length))) at = text.indexOf(pattern, at + 1)
+            return at
+        }
+        val denied = hosts.map { it to true } + names.map { it to false }
         val files = archives.files.flatMap { f -> if (f.isDirectory) f.walk().filter { it.extension == "apk" }.toList() else listOf(f) }
         if (files.isEmpty()) throw GradleException("No APK or AAB found in ${archives.files}")
         val hits = mutableListOf<String>()
@@ -673,6 +693,9 @@ abstract class PackagedBytesGuard : DefaultTask() {
                 for (entry in zip.entries().asSequence()) {
                     val name = entry.name
                     if (entry.isDirectory || name.startsWith("META-INF/") || name.startsWith("BUNDLE-METADATA/")) continue
+                    // Our own prose may name what we don't use: the privacy policy, licence texts.
+                    val asset = name.removePrefix("base/")
+                    if (asset == "assets/PRIVACY.md" || asset.startsWith("assets/licenses/")) continue
                     when {
                         name.endsWith(".so") -> "so"
                         name.endsWith(".dex") -> "dex"
@@ -687,8 +710,8 @@ abstract class PackagedBytesGuard : DefaultTask() {
                     }
                     // ISO-8859-1 maps every byte to one char, so this searches the raw bytes.
                     val text = String(bytes, Charsets.ISO_8859_1).lowercase().replace('/', '.')
-                    for (pattern in denied) {
-                        val at = text.indexOf(pattern)
+                    for ((pattern, host) in denied) {
+                        val at = find(text, pattern, host)
                         if (at < 0) continue
                         val context = text.substring(maxOf(0, at - 20), minOf(text.length, at + pattern.length + 20))
                             .replace(Regex("[^\\x20-\\x7e]"), ".")
@@ -727,6 +750,9 @@ androidComponents {
             allowlist.set(layout.projectDirectory.file("manifest-allowlist.txt"))
             applicationId.set(variant.applicationId)
             variantNames.set(listOfNotNull(variant.name, variant.buildType, variant.flavorName).filter { it.isNotEmpty() })
+            val buildTypes = android.buildTypes.names
+            val flavors = android.productFlavors.names
+            knownSelectors.set(buildTypes + flavors + flavors.flatMap { f -> buildTypes.map { f + it.replaceFirstChar(Char::uppercase) } })
         }
         tasks.matching { it.name in setOf("assemble$cap", "bundle$cap", "test${cap}UnitTest") }
             .configureEach { dependsOn(manifestGuard, allowlistGuard) }
