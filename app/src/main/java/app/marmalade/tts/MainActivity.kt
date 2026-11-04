@@ -1,5 +1,7 @@
 package app.marmalade.tts
 
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -91,21 +93,25 @@ class MainActivity : ComponentActivity() {
         readerRequest.value?.let {
             outState.putString(STATE_PENDING_READER_URL, it.url)
             outState.putString(STATE_PENDING_READER_TEXT, it.sharedText)
+            outState.putBoolean(STATE_PENDING_READER_FROM_ANOTHER_APP, it.fromAnotherApp)
         }
     }
 
     /**
      * This activity is exported, so these extras can come from any app, not
-     * just our own share trampoline — [ReaderRequest.of] validates them.
+     * just our own share trampoline — [ReaderRequest.of] validates them, and
+     * only a start through [READER_ENTRY] counts as ours (#128).
      */
     private fun readerRequestFrom(intent: Intent?): ReaderRequest? = ReaderRequest.of(
         url = intent?.getStringExtra(EXTRA_READER_URL),
         sharedText = intent?.getStringExtra(EXTRA_READER_SHARED_TEXT),
+        fromAnotherApp = !isOwnReaderStart(this, intent),
     )
 
     private fun Bundle.pendingReaderRequest(): ReaderRequest? = ReaderRequest.of(
         url = getString(STATE_PENDING_READER_URL),
         sharedText = getString(STATE_PENDING_READER_TEXT),
+        fromAnotherApp = getBoolean(STATE_PENDING_READER_FROM_ANOTHER_APP, true),
     )
 
     companion object {
@@ -115,8 +121,25 @@ class MainActivity : ComponentActivity() {
         /** The full share payload the link came from; the reader's read-as-is fallback. */
         const val EXTRA_READER_SHARED_TEXT = "app.marmalade.tts.extra.READER_SHARED_TEXT"
 
+        /**
+         * Our own way into the reader: a non-exported `<activity-alias>` of this
+         * activity (manifest), so no other app can start it. The share
+         * trampoline and the playback notification come through it; a reader
+         * request arriving any other way is from another app, which gets
+         * "Read this page?" and public hosts only (#128, SEC-6).
+         */
+        const val READER_ENTRY = "app.marmalade.tts.ReaderEntry"
+
+        /** An intent for [READER_ENTRY], for our own reader starts. */
+        fun readerIntent(context: Context): Intent = Intent().setClassName(context, READER_ENTRY)
+
+        /** Started through [READER_ENTRY]: Android only lets this app do that. */
+        internal fun isOwnReaderStart(context: Context, intent: Intent?): Boolean =
+            intent?.component == ComponentName(context, READER_ENTRY)
+
         /** Saved-state keys for a reader request not yet handled when we were recreated. */
         private const val STATE_PENDING_READER_URL = "pending_reader_url"
         private const val STATE_PENDING_READER_TEXT = "pending_reader_text"
+        private const val STATE_PENDING_READER_FROM_ANOTHER_APP = "pending_reader_from_another_app"
     }
 }

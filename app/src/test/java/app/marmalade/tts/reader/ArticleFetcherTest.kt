@@ -64,6 +64,55 @@ class ArticleFetcherTest {
         }
     }
 
+    // -- tracking parameters (#128) -----------------------------------------
+
+    @Test
+    fun `tracking parameters are stripped before the request, the rest kept`() = runTest {
+        val seen = mutableListOf<String>()
+        LoopbackHttpServer { path ->
+            seen += path
+            if (path.startsWith("/hop")) redirect(302, "/end?ref=feed&utm_medium=email&gclid=abc") else ok(html("<p>x</p>"))
+        }.use { server ->
+            val result = fetcher.fetch(server.url("/hop?utm_source=news&id=7&fbclid=XYZ&UTM_Campaign=a&mc_eid=1#top"))
+
+            assertTrue("expected Success, got $result", result is FetchResult.Success)
+            assertEquals(listOf("/hop?id=7", "/end?ref=feed"), seen)
+        }
+    }
+
+    // -- links from other apps: public hosts only (#128) ---------------------
+
+    @Test
+    fun `a link from another app to a loopback address is refused before any request`() = runTest {
+        LoopbackHttpServer { ok(html("<p>router admin</p>")) }.use { server ->
+            val result = fetcher.fetch(server.url("/admin"), publicOnly = true)
+
+            assertTrue("expected NotPublic, got $result", result === FetchResult.NotPublic)
+            assertEquals(0, server.requestCount)
+        }
+    }
+
+    @Test
+    fun `a redirect from a public host into a private one is refused before it is requested`() = runTest {
+        // 127.0.0.1 stands in for a public site, "localhost" for the home network.
+        val publicOnlyAt = ArticleFetcher(secureHop = { it }, isPublicHost = { it == "127.0.0.1" })
+        LoopbackHttpServer { path ->
+            if (path == "/start") redirect(302, "http://localhost:1/admin") else ok(html("<p>x</p>"))
+        }.use { server ->
+            val result = publicOnlyAt.fetch(server.url("/start"), publicOnly = true)
+
+            assertTrue("expected NotPublic, got $result", result === FetchResult.NotPublic)
+            assertEquals(1, server.requestCount)
+        }
+    }
+
+    @Test
+    fun `Max's own share may reach a private host`() = runTest {
+        LoopbackHttpServer { ok(html("<p>intranet</p>")) }.use { server ->
+            assertTrue(fetcher.fetch(server.url("/wiki")) is FetchResult.Success)
+        }
+    }
+
     // -- redirects ---------------------------------------------------------
 
     @Test

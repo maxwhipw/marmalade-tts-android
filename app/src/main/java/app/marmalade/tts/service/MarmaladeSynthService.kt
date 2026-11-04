@@ -632,7 +632,7 @@ class MarmaladeSynthService : Service() {
      * the URL current when the user moves on to a different article.
      */
     private fun readerPendingIntent(url: String): PendingIntent {
-        val intent = Intent(this, MainActivity::class.java)
+        val intent = MainActivity.readerIntent(this)
             .putExtra(MainActivity.EXTRA_READER_URL, url)
             .putExtra(MainActivity.EXTRA_READER_SHARED_TEXT, "")
             .addFlags(

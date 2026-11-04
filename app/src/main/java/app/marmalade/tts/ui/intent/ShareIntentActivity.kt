@@ -87,7 +87,8 @@ class ShareIntentActivity : ComponentActivity() {
     private fun openReader(route: ShareRoute.Reader) {
         loadHold.begin(route.url)
         startActivity(
-            Intent(this, MainActivity::class.java).apply {
+            // Through our own entry, so the reader knows this is the user's share (#128).
+            MainActivity.readerIntent(this).apply {
                 putExtra(MainActivity.EXTRA_READER_URL, route.url)
                 putExtra(MainActivity.EXTRA_READER_SHARED_TEXT, route.sharedText)
                 // CLEAR_TOP + SINGLE_TOP so a second share reuses the running

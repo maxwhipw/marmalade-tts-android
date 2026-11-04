@@ -45,10 +45,12 @@ import kotlinx.coroutines.withContext
 // -----------------------------------------------------------------------------
 //   ReaderViewModel
 //     │
-//     ├── nav args (SavedStateHandle): url, text
+//     ├── nav args (SavedStateHandle): url, text, fromAnotherApp
 //     │     url  → the link SharedUrlDetector found in the share
 //     │     text → the ORIGINAL shared text, kept only so the failure UI can
 //     │            fall back to the plain "speak what you shared" behaviour
+//     │     fromAnotherApp → not Max's own share (#128): ask "Read this
+//     │            page?" first (Confirm), and fetch public hosts only
 //     │
 //     ├── init: ArticleFetcher.fetch(url) → ArticleExtractor.extract(bytes)
 //     │           │   (the extract runs on @ReaderParseDispatcher, off Main)
@@ -97,10 +99,16 @@ enum class ReaderFailure {
 
     /** The page was fetched but Readability found no article in it. */
     ExtractionFailed,
+
+    /** A link from another app pointed at this phone or a private network (#128). */
+    NotPublic,
 }
 
 /** What the reader screen renders. */
 sealed interface ReaderUiState {
+
+    /** A link from another app: nothing is fetched until the user taps Read (#128). */
+    data object Confirm : ReaderUiState
 
     /** Fetch and extraction in flight. */
     data object Loading : ReaderUiState
@@ -169,10 +177,22 @@ class ReaderViewModel @Inject constructor(
     /** The original share payload, for the failure UI's "read text as-is" action. */
     val sharedText: String = savedStateHandle[ARG_TEXT] ?: ""
 
+    /**
+     * The link came from another app, not from Max's own share (#128, SEC-6).
+     * Absent counts as true: only our own entry points say otherwise.
+     */
+    private val fromAnotherApp: Boolean = savedStateHandle[ARG_FROM_ANOTHER_APP] ?: true
+
     /** Host of [url], shown while loading so the user sees who we're contacting. */
     val pageHost: String = hostOf(url)
 
-    private val _state = MutableStateFlow<ReaderUiState>(ReaderUiState.Loading)
+    private val _state = MutableStateFlow<ReaderUiState>(
+        if (fromAnotherApp && url.isNotEmpty() && savedStateHandle.get<Boolean>(KEY_CONFIRMED) != true) {
+            ReaderUiState.Confirm
+        } else {
+            ReaderUiState.Loading
+        },
+    )
     val state: StateFlow<ReaderUiState> = _state.asStateFlow()
 
     /**
@@ -341,6 +361,21 @@ class ReaderViewModel @Inject constructor(
         }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     init {
+        if (_state.value == ReaderUiState.Loading) startLoad()
+        // Probe once, off the load path. The warning falls back to the static
+        // rule until this lands, so a slow probe never blocks the sheet.
+        viewModelScope.launch { deviceProbeState.value = deviceProbe.probe() }
+    }
+
+    /** The user tapped Read on a link from another app: fetch it now. */
+    fun onConfirmRead() {
+        if (_state.value != ReaderUiState.Confirm) return
+        savedStateHandle[KEY_CONFIRMED] = true
+        _state.value = ReaderUiState.Loading
+        startLoad()
+    }
+
+    private fun startLoad() {
         viewModelScope.launch {
             // The share's load hold (ArticleLoadHold) ends with the load:
             // played, failed, rebound, or cancelled by backing out.
@@ -353,9 +388,6 @@ class ReaderViewModel @Inject constructor(
             // new reader, and there is nothing left to load.
             loadHold.loading.collect { if (it == url) loadHold.end(url) }
         }
-        // Probe once, off the load path. The warning falls back to the static
-        // rule until this lands, so a slow probe never blocks the sheet.
-        viewModelScope.launch { deviceProbeState.value = deviceProbe.probe() }
     }
 
     fun onDismissShortExtractionNotice() {
@@ -397,7 +429,10 @@ class ReaderViewModel @Inject constructor(
      * NOT come through here — the FGS/MediaSession keeps that audio alive on
      * purpose. See [ReaderPlaybackController.pauseForNavigation].
      */
-    fun onBackFromReader() = playbackController.pauseForNavigation()
+    fun onBackFromReader() {
+        // Declining another app's link leaves whatever is playing alone.
+        if (_state.value != ReaderUiState.Confirm) playbackController.pauseForNavigation()
+    }
 
     fun onNextBlock() = playbackController.next()
 
@@ -434,7 +469,7 @@ class ReaderViewModel @Inject constructor(
             )
             return
         }
-        _state.value = when (val fetched = fetcher.fetch(url)) {
+        _state.value = when (val fetched = fetcher.fetch(url, publicOnly = fromAnotherApp)) {
             is FetchResult.Success -> extractFrom(fetched)
             is FetchResult.HttpError -> ReaderUiState.Failed(ReaderFailure.Http)
             is FetchResult.NotHtml -> ReaderUiState.Failed(ReaderFailure.NotHtml)
@@ -443,6 +478,7 @@ class ReaderViewModel @Inject constructor(
             // same dead end as an unreachable host: retry or open a browser.
             FetchResult.TooManyRedirects -> ReaderUiState.Failed(ReaderFailure.Network)
             is FetchResult.NetworkError -> ReaderUiState.Failed(ReaderFailure.Network)
+            FetchResult.NotPublic -> ReaderUiState.Failed(ReaderFailure.NotPublic)
         }
     }
 
@@ -512,6 +548,10 @@ class ReaderViewModel @Inject constructor(
         /** Nav argument names — see `Routes.reader`. */
         const val ARG_URL = "url"
         const val ARG_TEXT = "text"
+        const val ARG_FROM_ANOTHER_APP = "fromAnotherApp"
+
+        /** Saved-state flag: the user tapped Read on a link from another app. */
+        internal const val KEY_CONFIRMED = "reader_confirmed"
 
         /** Saved-state flag: this ViewModel has already started the article once. */
         internal const val KEY_AUTOPLAYED = "reader_autoplayed"

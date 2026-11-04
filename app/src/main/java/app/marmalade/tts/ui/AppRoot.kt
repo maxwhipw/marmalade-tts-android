@@ -201,16 +201,18 @@ object Routes {
      * popUpTo target when a new link replaces the article on screen.
      */
     const val ReaderPattern = "$Reader?${ReaderViewModel.ARG_URL}={${ReaderViewModel.ARG_URL}}" +
-        "&${ReaderViewModel.ARG_TEXT}={${ReaderViewModel.ARG_TEXT}}"
+        "&${ReaderViewModel.ARG_TEXT}={${ReaderViewModel.ARG_TEXT}}" +
+        "&${ReaderViewModel.ARG_FROM_ANOTHER_APP}={${ReaderViewModel.ARG_FROM_ANOTHER_APP}}"
 
     /**
      * Build the reader route for [url]. [sharedText] is the original share
      * payload, carried along so the failure screen can fall back to speaking
      * what the user actually shared.
      */
-    fun reader(url: String, sharedText: String): String =
+    fun reader(url: String, sharedText: String, fromAnotherApp: Boolean): String =
         "$Reader?${ReaderViewModel.ARG_URL}=${Uri.encode(url)}" +
-            "&${ReaderViewModel.ARG_TEXT}=${Uri.encode(sharedText)}"
+            "&${ReaderViewModel.ARG_TEXT}=${Uri.encode(sharedText)}" +
+            "&${ReaderViewModel.ARG_FROM_ANOTHER_APP}=$fromAnotherApp"
 
     /**
      * Debug-only benchmark surface — measures per-engine synth timings
@@ -274,7 +276,12 @@ private fun usesMarmaladePalette(preset: ThemePreset): Boolean =
  * A link the user shared, waiting to be opened in reader mode.
  * [sharedText] is the whole share payload; [url] is the link found inside it.
  */
-data class ReaderRequest(val url: String, val sharedText: String) {
+data class ReaderRequest(
+    val url: String,
+    val sharedText: String,
+    /** Not from our own share trampoline or notification (#128): ask before fetching. */
+    val fromAnotherApp: Boolean = true,
+) {
     companion object {
         /**
          * A request from intent extras, or null when there is no usable one.
@@ -285,7 +292,7 @@ data class ReaderRequest(val url: String, val sharedText: String) {
          * [sharedText] is capped like every other way text reaches the speak
          * service.
          */
-        fun of(url: String?, sharedText: String?): ReaderRequest? {
+        fun of(url: String?, sharedText: String?, fromAnotherApp: Boolean = true): ReaderRequest? {
             if (url == null) return null
             val scheme = url.substringBefore("://", missingDelimiterValue = "")
             if (!scheme.equals("http", ignoreCase = true) &&
@@ -296,6 +303,7 @@ data class ReaderRequest(val url: String, val sharedText: String) {
             return ReaderRequest(
                 url = url,
                 sharedText = sharedText.orEmpty().take(SpeakDispatcher.MAX_TEXT_LENGTH),
+                fromAnotherApp = fromAnotherApp,
             )
         }
     }
@@ -346,7 +354,7 @@ fun AppRoot(
         // keep showing the first article. popUpTo drops any older reader so
         // back never walks through a stack of them.
         if (!showingThisArticle) {
-            navController.navigate(Routes.reader(request.url, request.sharedText)) {
+            navController.navigate(Routes.reader(request.url, request.sharedText, request.fromAnotherApp)) {
                 popUpTo(Routes.ReaderPattern) { inclusive = true }
             }
         }
@@ -571,6 +579,10 @@ fun AppRoot(
                     navArgument(ReaderViewModel.ARG_TEXT) {
                         type = NavType.StringType
                         defaultValue = ""
+                    },
+                    navArgument(ReaderViewModel.ARG_FROM_ANOTHER_APP) {
+                        type = NavType.BoolType
+                        defaultValue = true
                     },
                 ),
             ) {

@@ -294,6 +294,11 @@ fun ReaderScreen(
         ) { innerPadding ->
             Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
                 when (val current = state) {
+                    ReaderUiState.Confirm -> ConfirmBody(
+                        host = viewModel.pageHost,
+                        onRead = viewModel::onConfirmRead,
+                        onCancel = leaveReader,
+                    )
                     ReaderUiState.Loading -> LoadingBody(host = viewModel.pageHost)
                     is ReaderUiState.Failed -> FailedBody(
                         reason = current.reason,
@@ -340,6 +345,46 @@ fun ReaderScreen(
             onSpeedChange = viewModel::onSpeedChange,
             onDismiss = { showDialSheet = false },
         )
+    }
+}
+
+/**
+ * A link another app handed over (#128): name the site and fetch nothing until
+ * the user taps Read. Cancel leaves the reader like Back.
+ */
+@Composable
+private fun ConfirmBody(host: String, onRead: () -> Unit, onCancel: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(READING_MARGIN),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.semantics(mergeDescendants = true) {},
+        ) {
+            Text(
+                text = stringResource(R.string.reader_confirm_title),
+                style = MaterialTheme.typography.headlineSmall,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() },
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = host,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
+        Spacer(Modifier.height(24.dp))
+        Button(onClick = onRead, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.reader_confirm_read))
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.reader_confirm_cancel))
+        }
     }
 }
 
@@ -1020,6 +1065,7 @@ private fun ReaderFailure.messageRes(): Int = when (this) {
     ReaderFailure.TooLarge -> R.string.reader_failed_too_large
     ReaderFailure.NotHtml -> R.string.reader_failed_not_html
     ReaderFailure.ExtractionFailed -> R.string.reader_failed_extraction
+    ReaderFailure.NotPublic -> R.string.reader_failed_not_public
 }
 
 /**
