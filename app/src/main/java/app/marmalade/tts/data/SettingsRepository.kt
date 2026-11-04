@@ -9,6 +9,9 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.marmalade.tts.BuildConfig
+import app.marmalade.tts.data.cloud.CloudApiKeys
+import app.marmalade.tts.data.cloud.EncryptedCloudApiKeys
+import app.marmalade.tts.data.cloud.InMemoryCloudApiKeys
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.perf.KittenRtfMeasurement
 import app.marmalade.tts.perf.RollingRtf
@@ -58,8 +61,13 @@ open class SettingsRepository internal constructor(
     private val dataStore: DataStore<Preferences>,
     /** This build's versionCode; stamps the measured RTFs ([engineRtf]). */
     private val appVersionCode: Int,
+    /** The cloud API keys' own encrypted file (#128); in memory when a test builds this by hand. */
+    private val apiKeys: CloudApiKeys = InMemoryCloudApiKeys(),
 ) {
-    @Inject constructor(dataStore: DataStore<Preferences>) : this(dataStore, BuildConfig.VERSION_CODE)
+    @Inject constructor(dataStore: DataStore<Preferences>, apiKeys: EncryptedCloudApiKeys) :
+        this(dataStore, BuildConfig.VERSION_CODE, apiKeys)
+
+    internal constructor(dataStore: DataStore<Preferences>) : this(dataStore, BuildConfig.VERSION_CODE)
 
     /**
      * Emits the persisted default voice ID, falling back to
@@ -410,27 +418,11 @@ open class SettingsRepository internal constructor(
      * unconfigured, which the app treats as "not installed"
      * ([app.marmalade.tts.engine.api.CloudApiEngine.isInstalled]).
      *
-     * The single-provider era stored one key under `cloud_api_key`; it is
-     * read here as Venice's key until a per-provider write replaces it.
-     *
-     * Plain DataStore is acceptable here: the file is app-private and
-     * `android:allowBackup="false"` keeps it out of device backups.
+     * They live in their own Keystore-encrypted file, which never moves to a
+     * new phone ([EncryptedCloudApiKeys], #128), not in this DataStore.
      * Never log these values.
      */
-    open val cloudApiKeys: Flow<Map<String, String>> = dataStore.data.map { prefs ->
-        val keys = mutableMapOf<String, String>()
-        for ((key, value) in prefs.asMap()) {
-            val providerId = key.name.removePrefix(CLOUD_API_KEY_PREFIX)
-            if (providerId != key.name && value is String && value.isNotBlank()) {
-                keys[providerId] = value
-            }
-        }
-        val legacy = prefs[KEY_CLOUD_API_KEY]
-        if (!legacy.isNullOrBlank() && LEGACY_CLOUD_PROVIDER !in keys) {
-            keys[LEGACY_CLOUD_PROVIDER] = legacy
-        }
-        keys
-    }
+    open val cloudApiKeys: Flow<Map<String, String>> = apiKeys.keys
 
     /** One provider's Cloud API key; blank when unconfigured. */
     open fun cloudApiKeyFor(providerId: String): Flow<String> =
@@ -470,20 +462,11 @@ open class SettingsRepository internal constructor(
      * [app.marmalade.tts.data.cloud.CloudProviders.pinKeyedSites]).
      */
     open suspend fun setCloudApiKey(providerId: String, value: String, baseUrl: String) {
+        val trimmed = value.trim()
+        apiKeys.set(providerId, trimmed)
         dataStore.edit { prefs ->
-            val trimmed = value.trim()
-            val key = stringPreferencesKey("$CLOUD_API_KEY_PREFIX$providerId")
             val urlKey = stringPreferencesKey("$CLOUD_API_KEY_BASE_URL_PREFIX$providerId")
-            if (trimmed.isEmpty()) {
-                prefs.remove(key)
-                prefs.remove(urlKey)
-            } else {
-                prefs[key] = trimmed
-                prefs[urlKey] = baseUrl
-            }
-            // Any per-provider write for Venice supersedes the
-            // single-provider era's key — drop it so remove actually removes.
-            if (providerId == LEGACY_CLOUD_PROVIDER) prefs.remove(KEY_CLOUD_API_KEY)
+            if (trimmed.isEmpty()) prefs.remove(urlKey) else prefs[urlKey] = baseUrl
         }
     }
 
@@ -788,13 +771,9 @@ open class SettingsRepository internal constructor(
         // BuildConfig.DEBUG (shown in debug, hidden in release). v0.3.0-alpha.10.Z.
         private val KEY_SHOW_DEVELOPER_ENGINES = booleanPreferencesKey("show_developer_engines")
 
-        // Cloud API engine keys, one pref per provider:
-        // "cloud_api_key_<providerId>". No provider keyed => unconfigured.
-        private const val CLOUD_API_KEY_PREFIX = "cloud_api_key_"
-
         // The baseUrl each cloud key was saved for, "cloud_key_base_url_<id>".
-        // Must not start with CLOUD_API_KEY_PREFIX: [cloudApiKeys] scans by
-        // prefix and would read these as keys of a provider "url_<id>".
+        // Must not start with "cloud_api_key_": the keys' old plaintext prefix,
+        // which EncryptedCloudApiKeys moves out of this file by prefix (#128).
         private const val CLOUD_API_KEY_BASE_URL_PREFIX = "cloud_key_base_url_"
 
         // Cloud disclaimer acceptance. Absent ⇒ never shown, so existing
@@ -811,11 +790,6 @@ open class SettingsRepository internal constructor(
         // with LATENCY_PREFIX — [latencySamples] scans by prefix, and a
         // quota key nested under it would be picked up as a sample list.
         private const val LATENCY_QUOTA_PREFIX = "latency_quota_"
-
-        // Single-provider era key (v0.3.0-alpha.11 dev builds); read as
-        // Venice's key until a per-provider write supersedes it.
-        private val KEY_CLOUD_API_KEY = stringPreferencesKey("cloud_api_key")
-        private const val LEGACY_CLOUD_PROVIDER = "venice"
 
         // Device benchmark (Feature P). Derived data — safe to drop; the
         // benchmark just re-runs. Deliberately NOT semver-frozen for that

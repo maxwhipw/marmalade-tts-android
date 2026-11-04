@@ -285,6 +285,18 @@ class SettingsRepositoryTest {
         assertEquals(emptyMap<String, String>(), repo.cloudApiKeys.first())
     }
 
+    /** #128 (SEC-5): keys live in their own encrypted file, never in the settings DataStore that transfers. */
+    @Test
+    fun cloudApiKey_neverLandsInTheSettingsDataStore() = runTest {
+        val ds = newDataStore()
+        val repo = SettingsRepository(ds)
+        repo.setCloudApiKey("newco", "sk-secret-123", "https://tts.newco.example/v1")
+
+        assertEquals(mapOf("newco" to "sk-secret-123"), repo.cloudApiKeys.first())
+        val stored = ds.data.first().asMap().values.map { it.toString() }
+        assertFalse("the key is in the settings DataStore: $stored", stored.any { "sk-secret-123" in it })
+    }
+
     @Test
     fun recordCloudApiKeyBaseUrls_fillsGapsButNeverOverwrites() = runTest {
         val repo = newRepo()

@@ -7,10 +7,12 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.core.app.ApplicationProvider
+import app.marmalade.tts.BuildConfig
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.ui.screen.FakeDao
 import java.io.File
 import java.io.IOException
+import javax.crypto.KeyGenerator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -57,7 +59,10 @@ class CloudProviderStoreTest {
         scope = CoroutineScope(Job() + Dispatchers.Default)
         val file = File(tempFolder.newFolder(), "settings.preferences_pb")
         dataStore = PreferenceDataStoreFactory.create(scope = scope) { file }
-        settings = SettingsRepository(dataStore)
+        // The real key store, so a 1.1.0-era plaintext key takes the migration path (#128).
+        val phoneKey = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val keys = EncryptedCloudApiKeys(File(file.parentFile, "keys.bin"), AesGcm { phoneKey }, dataStore)
+        settings = SettingsRepository(dataStore, BuildConfig.VERSION_CODE, keys)
     }
 
     @After
