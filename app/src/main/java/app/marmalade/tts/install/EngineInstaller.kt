@@ -734,6 +734,7 @@ open class EngineInstaller @Inject constructor(
                 val archiveTmp = packArchiveTmpFor(pack)
                 if (archiveTmp.exists()) archiveTmp.delete()
                 stateFlow(key).value = InstallState.NotInstalled
+                probePackEngine(pack)
                 Result.success(Unit)
             } catch (t: Throwable) {
                 Log.w(TAG, "Uninstall of pack $packId failed", t)
@@ -778,8 +779,24 @@ open class EngineInstaller @Inject constructor(
                     mirror = mirror,
                     onProgress = onProgress,
                 ) { dir -> verifyPackLayout(pack, dir) }
-            }.also { if (it.isSuccess) notifyFilesChanged(pack.engine) }
+            }.also {
+                if (it.isSuccess) {
+                    notifyFilesChanged(pack.engine)
+                    probePackEngine(pack)
+                }
+            }
         }
+    }
+
+    /**
+     * Re-probe [pack]'s engine after the pack came or went: the engine's card
+     * reads the engine's own flow, which leaves Installed with its last pack
+     * and comes back with a new one (#142). An engine install or uninstall
+     * holding the engine's lock settles that flow itself ([publishProbe]).
+     */
+    private fun probePackEngine(pack: VoicePack) {
+        val engine = EngineCatalog.byName(pack.engine) ?: return
+        publishProbe(engine.name) { probeEngine(engine) }
     }
 
     /** [verifyPack] against a caller-supplied pack; see [installPackInternal]. */

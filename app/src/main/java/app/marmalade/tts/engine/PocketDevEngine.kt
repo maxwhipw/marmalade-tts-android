@@ -232,8 +232,8 @@ class PocketDevEngine @Inject constructor(
         expressiveness: Float?,
         sentencePauseMs: Int,
     ): Flow<SynthAudio> = flow {
-        ensureLoadedSuspending()
-        synthLock.withLock {
+        // Rechecks under the lock: a release can run while this waits on it (#142).
+        synthLock.withLockLoaded({ ensureLoadedSuspending() }, { env != null }) {
             val bundle = bundle!!
             val tokenizer = tokenizer!!
             val voiceName = voiceNameOf(voiceId)
