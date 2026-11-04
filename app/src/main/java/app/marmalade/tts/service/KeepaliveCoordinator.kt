@@ -17,10 +17,10 @@ import kotlinx.coroutines.launch
  * the engine warm appropriately."
  *
  * Owns reading the current [KeepaliveMode] from settings and translating
- * it into the right [MarmaladeKeepaliveService] action. Synth paths
- * (in-app [app.marmalade.tts.audio.Synthesizer], share-sheet
- * [MarmaladeSynthService], system-TTS [MarmaladeTtsService]) inject and
- * call [onSynthCompleted] — no other coordination required.
+ * it into the right [MarmaladeKeepaliveService] action. The only synth
+ * caller is the Narrator, which calls [onSynthCompleted] when a read
+ * starts (through `KeepalivePort` in NarratorModule). System-TTS
+ * requests ([MarmaladeTtsService]) never refresh the keepalive.
  *
  * Persistent-mode bootstrap (when the user toggles ON in Settings or
  * when the app launches with the toggle already ON) calls
