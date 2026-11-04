@@ -1165,9 +1165,11 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     progress into the engine's state flow: the card and onboarding watch the
     engine. Locks are always taken engine first. `uninstall` cancels any
     install of the engine and its packs, then takes all their locks and
-    resets the pack states; `uninstallPack` releases only that pack
-    (`NativeEngineHandle.releasePack` → `TtsEngine.releasePack`, which
-    `VitsDirectEngine` overrides), so a read in another pack keeps going.
+    resets the pack states. `uninstallPack` and a pack's update release
+    only that pack (`NativeEngineHandle.releasePack` →
+    `TtsEngine.releasePack`, which `VitsDirectEngine` overrides), so a read
+    in another pack keeps going. A pack-based engine's card settles even
+    when the screen that started its install closes mid-way.
     The voice lists use `usableOnDisk` / `packUsableOnDisk`: `verify`, but
     mid-install a disk probe, so an engine's voices stay pickable while its
     update downloads. `EngineFilesChanged` runs `NonCancellable` (a caller
@@ -1176,7 +1178,10 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     `<name>.old`, the scratch dir to `<name>`, then deletes `.old`; if the
     second rename fails the old one moves back. The startup sweep moves a
     `.old` back when `<name>` is missing (a crash between the two renames),
-    else deletes it; uninstalls delete it too, or a leftover would come back.
+    else deletes it. A `.old` that won't fully delete is renamed to a `.tmp`
+    name (`discardMovedAside`), which the sweep deletes and never restores;
+    uninstalls clear it before deleting `<name>`, or the next start would put
+    it back.
     `renameDir` is the test seam (`EngineInstallerRaceTest` copies `files/`
     between the steps to simulate a crash).
 

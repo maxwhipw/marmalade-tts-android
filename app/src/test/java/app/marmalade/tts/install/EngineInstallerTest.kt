@@ -728,6 +728,18 @@ class EngineInstallerTest {
         assertEquals(listOf(descriptor.name), fakeEngine.releasedEngines)
     }
 
+    @Test
+    fun aPackUpdateReleasesOnlyThatPack() = runTest {
+        val pack = stagePack(VITS_PACK_LAYOUT)
+        assertTrue(installer.installPack(pack) {}.isSuccess)
+
+        assertTrue(installer.installPack(pack) {}.isSuccess)
+
+        // Not the engine: that killed a read in another pack (#119).
+        assertEquals(listOf("${pack.engine}:${pack.id}"), fakeEngine.releasedPacks)
+        assertTrue(fakeEngine.releasedEngines.isEmpty())
+    }
+
     // -- failure kinds, free space, leftovers (L7 / L9) -------------------
 
     @Test

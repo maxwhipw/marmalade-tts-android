@@ -6,6 +6,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -66,9 +67,13 @@ class EngineResidencyTest {
         r.sweepNow()
         assertEquals("the reading engine stays", listOf(kokoro, pocket), released.names)
 
+        // Run the sweeps queued so far: none may release the reading engine.
+        runCurrent()
+        assertFalse(kitten in released.names)
+
         released.names.clear()
         r.endSynth(kitten)
-        r.sweepNow()
+        runCurrent() // the sweep endSynth starts
         assertEquals(listOf(kitten), released.names)
 
         released.names.clear()

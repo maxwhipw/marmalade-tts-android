@@ -615,7 +615,14 @@ open class EngineInstaller @Inject constructor(
         val engineState = stateFlow(descriptor.name)
         return withContext(Dispatchers.IO) {
             installMutex(descriptor.name).withLock {
-                val result = installPackInternal(pack, onProgress, ticket, mirror = engineState)
+                val result = try {
+                    installPackInternal(pack, onProgress, ticket, mirror = engineState)
+                } catch (e: CancellationException) {
+                    // The caller went away (its screen closed), possibly after
+                    // the install ran: don't leave the card on its progress.
+                    engineState.value = probeEngine(descriptor)
+                    throw e
+                }
                 engineState.value = if (result.isSuccess) {
                     InstallState.Installed
                 } else if (result.exceptionOrNull() is InstallCancelledException) {
@@ -715,10 +722,10 @@ open class EngineInstaller @Inject constructor(
             try {
                 engineHandle.releasePack(pack.engine, pack.id)
                 val dir = packDirFor(pack)
+                if (!discardMovedAside(dir)) throw IOException("Could not delete ${movedAside(dir).absolutePath}")
                 if (dir.exists() && !dir.deleteRecursively()) {
                     throw IOException("Could not delete ${dir.absolutePath}")
                 }
-                movedAside(dir).deleteRecursively()
                 val scratch = packScratchDirFor(pack)
                 if (scratch.exists()) scratch.deleteRecursively()
                 val archiveTmp = packArchiveTmpFor(pack)
@@ -755,7 +762,9 @@ open class EngineInstaller @Inject constructor(
                 packsRootFor(pack).mkdirs()
                 runArchiveInstall(
                     stateKey = key,
-                    engineName = pack.engine,
+                    // Only this pack: an update of one pack must not stop a
+                    // read in another (#119).
+                    release = { engineHandle.releasePack(pack.engine, pack.id) },
                     label = "pack ${pack.id}",
                     archive = pack.archive,
                     installedSizeBytes = pack.installedSizeBytes,
@@ -833,7 +842,7 @@ open class EngineInstaller @Inject constructor(
             installMutex(descriptor.name).withLock {
                 runArchiveInstall(
                     stateKey = descriptor.name,
-                    engineName = descriptor.name,
+                    release = { engineHandle.release(descriptor.name) },
                     label = descriptor.name,
                     archive = descriptor.archive,
                     installedSizeBytes = descriptor.installedSizeBytes,
@@ -874,8 +883,8 @@ open class EngineInstaller @Inject constructor(
      * can't drift.
      *
      * @param stateKey key into the per-target [InstallState] flows.
-     * @param engineName catalog engine whose native handle must be released
-     *        before an existing install is swapped out.
+     * @param release drops the native handles on the files an existing
+     *        install's swap replaces: the engine, or just the pack.
      * @param label human-readable target name for log lines.
      * @param verify post-extract layout check; [InstallState.Corrupt] tears
      *        the install down and fails.
@@ -887,7 +896,7 @@ open class EngineInstaller @Inject constructor(
      */
     private fun runArchiveInstall(
         stateKey: String,
-        engineName: String,
+        release: () -> Unit,
         label: String,
         archive: EngineArchive,
         installedSizeBytes: Long,
@@ -992,7 +1001,7 @@ open class EngineInstaller @Inject constructor(
             // 5. Swap the new bundle in. Only now — with the download and
             // extraction fully succeeded — does a reinstall/update drop the
             // old working engine.
-            swapIn(engineName, scratchDir, finalDir)
+            swapIn(release, scratchDir, finalDir)
 
             // 6. Stamp the install meta. Records which catalog entry produced
             // this on-disk bundle so [verifyLayout] can detect when the
@@ -1105,14 +1114,14 @@ open class EngineInstaller @Inject constructor(
      * step is a single atomic inode flip. If the new copy can't move in, the
      * old one moves back and the user keeps a working engine.
      */
-    private fun swapIn(engineName: String, scratchDir: File, finalDir: File) {
+    private fun swapIn(release: () -> Unit, scratchDir: File, finalDir: File) {
         val old = movedAside(finalDir)
         // A copy a failed delete left behind; the move aside needs the name.
-        if (old.exists()) old.deleteRecursively()
+        if (!discardMovedAside(finalDir)) throw IOException("Could not delete ${old.absolutePath}")
         if (finalDir.exists()) {
             // The engine could be holding open mmap'd model bytes.
             try {
-                engineHandle.release(engineName)
+                release()
             } catch (_: Throwable) {
                 // Best effort — release() should be idempotent and
                 // exception-free, but a faulty native build shouldn't
@@ -1133,11 +1142,22 @@ open class EngineInstaller @Inject constructor(
         }
     }
 
-    /**
-     * Where [swapIn] moves an install aside. An uninstall deletes it too, or
-     * the next start would put a leftover back in place of the uninstalled one.
-     */
+    /** Where [swapIn] moves an install aside. */
     private fun movedAside(finalDir: File): File = File(finalDir.parentFile, finalDir.name + OLD_SUFFIX)
+
+    /**
+     * Get [finalDir]'s moved-aside copy out of the way: delete it, or, when
+     * some of it won't go, rename it to a `.tmp` name, which the startup
+     * sweep deletes and never restores. False when neither works. An
+     * uninstall runs this before deleting [finalDir]: a `.old` left with
+     * [finalDir] gone would be put back at the next start.
+     */
+    private fun discardMovedAside(finalDir: File): Boolean {
+        val old = movedAside(finalDir)
+        if (!old.exists() || old.deleteRecursively()) return true
+        Log.w(TAG, "Could not delete all of ${old.absolutePath}; renaming it for the next start's sweep")
+        return renameDir(old, File(old.parentFile, "${old.name}-${System.nanoTime()}.tmp"))
+    }
 
     /** [File.renameTo]; a seam so tests can stop the swap between its steps. */
     internal open fun renameDir(from: File, to: File): Boolean = from.renameTo(to)
@@ -1217,10 +1237,10 @@ open class EngineInstaller @Inject constructor(
                 engineHandle.release(engineName)
 
                 val dir = engineDirFor(engineName)
+                if (!discardMovedAside(dir)) throw IOException("Could not delete ${movedAside(dir).absolutePath}")
                 if (dir.exists() && !dir.deleteRecursively()) {
                     throw IOException("Could not delete ${dir.absolutePath}")
                 }
-                movedAside(dir).deleteRecursively()
                 // Also clean any stale scratch dir + partial archive lying around.
                 discardLeftovers(scratchDirFor(engineName), archiveTmpFor(engineName))
 

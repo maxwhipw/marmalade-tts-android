@@ -23,8 +23,9 @@ import org.junit.rules.TemporaryFolder
 
 /**
  * Install, uninstall and probe racing each other (#119, blind review
- * CORRECT-1, 5, 6, 16, 17). Downloads are held mid-stream by [GateStream]
- * (latches, no sleeps), so each interleaving is deterministic.
+ * CORRECT-1, 5, 6, 16, 17). Downloads are held mid-body by [GateStream] or
+ * mid-connect by [GatedFetcher] (latches, no sleeps), so each interleaving is
+ * deterministic.
  */
 class EngineInstallerRaceTest {
 
@@ -77,7 +78,29 @@ class EngineInstallerRaceTest {
 
         installer.cancelInstall(engine)
         assertTrue(install.await().exceptionOrNull() is InstallCancelledException)
+        assertFalse("the cancel's abort never reached the download", stream.timedOut)
         assertEquals(InstallState.NotInstalled, installer.state(engine).value)
+    }
+
+    @Test
+    fun `a pack-based engine's card settles when the screen that installed it closes`() = runTest {
+        val engine = EngineCatalog.byName(VoicePackCatalog.VITS_MARMALADE_ENGINE)!!
+        val (pack, archive) = pack()
+        val stream = GateStream(archive, servedBytes = archive.size / 2)
+        fetcher.streams[pack.archive.url] = { stream }
+
+        val screen = Job()
+        launch(screen, start = CoroutineStart.UNDISPATCHED) { installer.installPackBasedEngine(engine, pack) {} }
+        stream.awaitStall()
+        screen.cancel()
+        stream.open()
+        screen.join()
+
+        assertEquals(
+            "the card stayed on the install's last progress",
+            InstallState.Installed,
+            installer.state(engine.name).value,
+        )
     }
 
     // -- CORRECT-5: uninstall vs a running install ------------------------
@@ -94,6 +117,7 @@ class EngineInstallerRaceTest {
         connecting.open()
         install.await()
 
+        assertFalse("the uninstall's cancel never reached the download", connecting.timedOut)
         assertFalse(
             "the install brought the engine back after the uninstall",
             File(filesDir, "engines/${descriptor.name}").exists(),
@@ -113,8 +137,32 @@ class EngineInstallerRaceTest {
         connecting.open()
         install.await()
 
+        assertFalse("the uninstall's cancel never reached the download", connecting.timedOut)
         assertFalse(File(filesDir, "engines/${VoicePackCatalog.VITS_MARMALADE_ENGINE}").exists())
         assertEquals(InstallState.NotInstalled, installer.packState(pack.id).value)
+    }
+
+    @Test
+    fun `an uninstall waits for an install that is already swapping in`() = runTest {
+        val (descriptor, archive) = bundle()
+        fetcher.payloads[descriptor.archive.url] = archive
+        val swapping = CountDownLatch(1)
+        val proceed = CountDownLatch(1)
+        installer.onRename = { _, _, rename ->
+            swapping.countDown()
+            assertTrue(proceed.await(10, TimeUnit.SECONDS))
+            rename()
+        }
+
+        val install = async(start = CoroutineStart.UNDISPATCHED) { installer.install(descriptor) {} }
+        assertTrue(swapping.await(10, TimeUnit.SECONDS))
+        // Past the cancel point, so the uninstall can only wait for the lock.
+        val uninstall = async(start = CoroutineStart.UNDISPATCHED) { installer.uninstall(descriptor.name) }
+        proceed.countDown()
+
+        assertTrue(install.await().isSuccess)
+        assertTrue(uninstall.await().isSuccess)
+        assertFalse(File(filesDir, "engines/${descriptor.name}").exists())
     }
 
     // -- CORRECT-6: an engine's voices stay listed while it updates -------
@@ -156,6 +204,14 @@ class EngineInstallerRaceTest {
 
             assertTrue("the update failed: $result", result.isSuccess)
             assertEquals(InstallState.Installed, installer.verifyAgainst(descriptor))
+            // The undeletable part of the old copy is still there.
+            assertTrue("the next update failed", installer.install(descriptor) {}.isSuccess)
+            assertTrue(installer.uninstall(descriptor.name).isSuccess)
+            newInstaller()
+            assertFalse(
+                "the next start brought the uninstalled engine back",
+                File(filesDir, "engines/${descriptor.name}").exists(),
+            )
         } finally {
             filesDir.walk().forEach { it.setWritable(true) }
         }
@@ -332,6 +388,11 @@ internal class GatedFetcher(private val bytes: ByteArray) : HttpFetcher {
     @Volatile
     private var aborted = false
 
+    /** The gate was never opened or aborted: the install's error then hides it. */
+    @Volatile
+    var timedOut = false
+        private set
+
     fun awaitStall() {
         assertTrue("the download never started connecting", stalled.await(10, TimeUnit.SECONDS))
     }
@@ -350,8 +411,8 @@ internal class GatedFetcher(private val bytes: ByteArray) : HttpFetcher {
             gate.countDown()
         }
         stalled.countDown()
-        assertTrue("the gate never opened", gate.await(10, TimeUnit.SECONDS))
-        if (aborted) throw IOException("Socket closed")
+        if (!gate.await(10, TimeUnit.SECONDS)) timedOut = true
+        if (aborted || timedOut) throw IOException("Socket closed")
         return RangeResult(stream = java.io.ByteArrayInputStream(bytes), startedAtBytes = 0L)
     }
 }
@@ -371,6 +432,11 @@ internal class GateStream(
     @Volatile
     private var closed = false
 
+    /** The gate was never opened or closed: the install's error then hides it. */
+    @Volatile
+    var timedOut = false
+        private set
+
     fun awaitStall() {
         assertTrue("download never reached the gate", stalled.await(10, TimeUnit.SECONDS))
     }
@@ -386,9 +452,9 @@ internal class GateStream(
     override fun read(b: ByteArray, off: Int, len: Int): Int {
         if (position == servedBytes) {
             stalled.countDown()
-            assertTrue("the gate never opened", gate.await(10, TimeUnit.SECONDS))
+            if (!gate.await(10, TimeUnit.SECONDS)) timedOut = true
         }
-        if (closed) throw IOException("Socket closed")
+        if (closed || timedOut) throw IOException("Socket closed")
         if (position >= bytes.size) return -1
         // Never read across the gate.
         val end = if (position < servedBytes) servedBytes else bytes.size
