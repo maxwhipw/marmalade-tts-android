@@ -366,6 +366,8 @@ tasks.withType<Test>().configureEach {
         temporaryDir.listFiles { f -> f.name.startsWith("robolectric-") }
             ?.forEach { it.deleteRecursively() }
     }
+    // DependencyDenylistTest reads the lockfile (#127): a changed lockfile reruns it.
+    inputs.file("gradle.lockfile").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 // -----------------------------------------------------------------------------
@@ -503,14 +505,15 @@ run {
 }
 
 // -----------------------------------------------------------------------------
-// Telemetry guards: no ONNX Runtime telemetry in the APK (#126)
+// Telemetry guards: no tracking or telemetry in any APK or AAB (#126, #127)
 // -----------------------------------------------------------------------------
 // From 1.29 on, Microsoft's onnxruntime-android AAR declares a ContentProvider
 // (ai.onnxruntime.TelemetryInitializer) that starts a 1DS telemetry client at
 // every app launch, merges ACCESS_NETWORK_STATE, and its libonnxruntime.so
 // posts device and model-load events to mobile.events.data.microsoft.com.
 // PRIVACY.md promises no telemetry, so ORT stays at 1.28 or lower (REPO-MAP,
-// "Engines"). Two guards make a version bump fail instead of shipping it.
+// "Engines"). The guards below make a version bump, or any other library that
+// brings telemetry, analytics or ads, fail the build instead of shipping.
 // They only read build outputs; the APK is unchanged.
 //
 // check<Variant>TelemetryManifest fails the variant's APK, AAB and unit tests
@@ -537,40 +540,102 @@ abstract class TelemetryManifestGuard : DefaultTask() {
     }
 }
 
-// check<Variant>NativeTelemetry runs after assemble<Variant> and fails it when
-// any lib/**.so in the APK carries the telemetry endpoint. It covers what the
-// manifest can't show: the client itself, which lives in the native library
-// and would still ship with the provider removed, or in another library's copy
-// of libonnxruntime.so (the pickFirsts above). Bundles aren't scanned; the
-// manifest guard covers them.
-abstract class NativeTelemetryGuard : DefaultTask() {
+// check<Variant>ApkContents and check<Variant>BundleContents (#127) fail
+// assemble<Variant>, install<Variant> and bundle<Variant> when any entry of the
+// APK or AAB (native libraries, dex, assets, resources, the manifest; not the
+// signature or AGP's encrypted dependency blob) carries an endpoint or a package
+// name of ONNX Runtime's telemetry client or of a common analytics, crash-
+// reporting or ad SDK. Endpoints matter as much as package names: R8 can rename
+// an SDK's packages in a release build, its hosts survive. The match is
+// case-insensitive, '/' reads as '.' (dex names classes Lcom/foo/Bar;, the
+// manifest com.foo.Bar), and NUL bytes are dropped from binary XML, the
+// resource table and an AAB's protobuf files, so UTF-16 strings match too. The
+// list follows marmalade-stt-android's PackagedBytesGuard (its #145) plus the
+// ad SDKs. app/src/test/.../deps/DependencyDenylistTest.kt checks the lockfile
+// for the same SDKs on every unit test run; this is the backstop on the bytes
+// that ship. The #126 audit found none of these in any release.
+abstract class PackagedBytesGuard : DefaultTask() {
+    /** A directory of APKs (SingleArtifact.APK), or an AAB file. */
     @get:InputFiles
-    abstract val apkDir: DirectoryProperty
+    abstract val archives: ConfigurableFileCollection
+
+    /** What was scanned; also lets Gradle skip an unchanged archive. */
+    @get:OutputFile
+    abstract val report: RegularFileProperty
 
     @TaskAction
     fun scan() {
-        val endpoint = "events.data.microsoft.com"
-        val apks = apkDir.get().asFile.walk().filter { it.extension == "apk" }.toList()
-        if (apks.isEmpty()) throw GradleException("No APK found in ${apkDir.get().asFile}")
+        // Lowercase, with '/' written as '.'.
+        val denied = listOf(
+            // ONNX Runtime 1.29+ (#126): the 1DS endpoint, its auto-start provider.
+            "events.data.microsoft.com", "vortex.data.microsoft.com", "onnxruntime_telemetry_initializer",
+            "telemetryinitializer", "ai.onnxruntime.telemetry",
+            // Endpoints.
+            "app-measurement.com", "firebaselogging", "crashlytics", "google-analytics.com", "googletagmanager.com",
+            "doubleclick.net", "googlesyndication.com", "googleadservices.com", "sentry.io", "in.appcenter.ms",
+            "api.mixpanel.com", "amplitude.com", "bugsnag.com", "datadoghq.com", "newrelic.com", "flurry.com",
+            "appsflyer.com", "app.adjust.com", "api.segment.io", "api2.branch.io", "onesignal.com",
+            "graph.facebook.com", "applovin.com", "unityads.unity3d.com", "supersonicads.com", "instabug.com",
+            "appmetrica.yandex", "mc.yandex.ru",
+            // Packages.
+            "com.google.firebase.", "com.google.android.gms.measurement", "com.google.android.gms.ads.",
+            "com.google.android.gms.analytics.", "com.google.ads.", "com.google.android.datatransport.",
+            "io.sentry.", "com.bugsnag.", "com.microsoft.appcenter.", "io.opentelemetry.", "com.segment.analytics",
+            "com.newrelic.", "com.datadog.", "com.instabug.", "com.flurry.", "com.appsflyer.", "com.adjust.sdk.",
+            "io.branch.", "com.mixpanel.", "com.amplitude.", "com.onesignal.", "com.facebook.ads.",
+            "com.facebook.appevents.", "com.applovin.", "com.unity3d.ads.", "com.unity3d.services.",
+            "com.ironsource.", "com.vungle.", "com.chartboost.", "com.inmobi.", "com.mbridge.",
+            "com.bytedance.sdk.openadsdk.", "com.yandex.mobile.ads.", "com.yandex.metrica.", "io.appmetrica.",
+            "com.huawei.hms.analytics.", "com.huawei.hms.ads.", "com.kochava.", "ly.count.android.", "org.acra.",
+            "com.startapp.", "com.mopub.", "com.microsoft.clarity.",
+        )
+        val files = archives.files.flatMap { f -> if (f.isDirectory) f.walk().filter { it.extension == "apk" }.toList() else listOf(f) }
+        if (files.isEmpty()) throw GradleException("No APK or AAB found in ${archives.files}")
         val hits = mutableListOf<String>()
-        var scanned = 0
-        for (apk in apks) {
-            ZipFile(apk).use { zip ->
-                for (entry in zip.entries().asSequence().filter { it.name.endsWith(".so") }) {
+        val summary = mutableListOf<String>()
+        for (file in files) {
+            val seen = mutableMapOf("so" to 0, "dex" to 0, "assets" to 0, "manifest" to 0)
+            var scanned = 0
+            ZipFile(file).use { zip ->
+                for (entry in zip.entries().asSequence()) {
+                    val name = entry.name
+                    if (entry.isDirectory || name.startsWith("META-INF/") || name.startsWith("BUNDLE-METADATA/")) continue
+                    when {
+                        name.endsWith(".so") -> "so"
+                        name.endsWith(".dex") -> "dex"
+                        name.startsWith("assets/") || name.startsWith("base/assets/") -> "assets"
+                        name == "AndroidManifest.xml" || name == "base/manifest/AndroidManifest.xml" -> "manifest"
+                        else -> null
+                    }?.let { seen[it] = seen.getValue(it) + 1 }
                     scanned++
+                    var bytes = zip.getInputStream(entry).use { it.readBytes() }
+                    if (name.endsWith(".xml") || name.endsWith(".arsc") || name.endsWith(".pb")) {
+                        bytes = bytes.filter { it != 0.toByte() }.toByteArray()
+                    }
                     // ISO-8859-1 maps every byte to one char, so this searches the raw bytes.
-                    val text = zip.getInputStream(entry).use { String(it.readBytes(), Charsets.ISO_8859_1) }
-                    if (endpoint in text) hits += "${apk.name}!${entry.name}"
+                    val text = String(bytes, Charsets.ISO_8859_1).lowercase().replace('/', '.')
+                    for (pattern in denied) {
+                        val at = text.indexOf(pattern)
+                        if (at < 0) continue
+                        val context = text.substring(maxOf(0, at - 20), minOf(text.length, at + pattern.length + 20))
+                            .replace(Regex("[^\\x20-\\x7e]"), ".")
+                        hits += "${file.name}!$name: $pattern in \"$context\""
+                    }
                 }
             }
+            // A layout change must not leave the scan with nothing to read.
+            val missing = seen.filterValues { it == 0 }.keys
+            if (missing.isNotEmpty()) throw GradleException("${file.name}: no ${missing.joinToString("/")} entries to scan")
+            summary += "${file.name}: $scanned entries ($seen)"
         }
         if (hits.isNotEmpty()) {
             throw GradleException(
-                "Telemetry endpoint \"$endpoint\" in packaged native libraries (see #126, REPO-MAP " +
-                    "\"Engines\"):\n" + hits.joinToString("\n"),
+                "Telemetry, analytics or ad SDK strings in the packaged app (see #127, REPO-MAP \"Engines\"):\n" +
+                    hits.joinToString("\n"),
             )
         }
-        logger.lifecycle("Native telemetry guard: $scanned .so file(s) in ${apks.size} APK(s), no telemetry endpoint.")
+        report.get().asFile.writeText(summary.joinToString("\n", postfix = "\n"))
+        logger.lifecycle("Packaged-bytes guard: no telemetry, analytics or ad SDK strings in ${summary.joinToString("; ")}.")
     }
 }
 
@@ -584,11 +649,20 @@ androidComponents {
         }
         tasks.matching { it.name in setOf("assemble$cap", "bundle$cap", "test${cap}UnitTest") }
             .configureEach { dependsOn(manifestGuard) }
-        val nativeGuard = tasks.register<NativeTelemetryGuard>("check${cap}NativeTelemetry") {
+        // dependsOn, not finalizedBy: nothing counts as built or gets installed before its scan passed.
+        val apkGuard = tasks.register<PackagedBytesGuard>("check${cap}ApkContents") {
             group = "verification"
-            description = "Fail if any .so in the ${variant.name} APK contains ONNX Runtime's telemetry endpoint."
-            apkDir.set(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.APK))
+            description = "Fail if the ${variant.name} APK carries telemetry, analytics or ad SDK strings."
+            archives.from(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.APK))
+            report.set(layout.buildDirectory.file("reports/packaged-bytes/${variant.name}-apk.txt"))
         }
-        tasks.matching { it.name == "assemble$cap" }.configureEach { finalizedBy(nativeGuard) }
+        tasks.matching { it.name in setOf("assemble$cap", "install$cap") }.configureEach { dependsOn(apkGuard) }
+        val bundleGuard = tasks.register<PackagedBytesGuard>("check${cap}BundleContents") {
+            group = "verification"
+            description = "Fail if the ${variant.name} AAB carries telemetry, analytics or ad SDK strings."
+            archives.from(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.BUNDLE))
+            report.set(layout.buildDirectory.file("reports/packaged-bytes/${variant.name}-aab.txt"))
+        }
+        tasks.matching { it.name == "bundle$cap" }.configureEach { dependsOn(bundleGuard) }
     }
 }
