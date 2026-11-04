@@ -261,6 +261,31 @@ class EngineInstallerRaceTest {
     }
 
     @Test
+    fun `an update whose new files fail the layout check keeps the old install`() = runTest {
+        val (descriptor, archive) = bundle()
+        fetcher.payloads[descriptor.archive.url] = archive
+        assertTrue(installer.install(descriptor) {}.isSuccess)
+        File(filesDir, "engines/${descriptor.name}/$OLD_MARKER").writeText("old")
+        // A bundle whose sha256 matches its catalog entry, but with a graph missing.
+        val malformed = buildArchive(EngineInstallerTest.KITTEN_LAYOUT - "gen.onnx", EngineInstallerTest.ARCHIVE_ROOT)
+        val update = descriptor.copy(
+            archive = descriptor.archive.copy(url = "https://test/kitten-direct/v2.tar.bz2", sha256 = sha256Hex(malformed), sizeBytes = malformed.size.toLong()),
+        )
+        fetcher.payloads[update.archive.url] = malformed
+
+        val result = installer.install(update) {}
+
+        assertTrue("the malformed update succeeded", result.isFailure)
+        assertTrue(installer.state(descriptor.name).value is InstallState.Failed)
+        val engine = File(filesDir, "engines/${descriptor.name}")
+        assertTrue("the old install is gone", File(engine, OLD_MARKER).isFile)
+        assertTrue(File(engine, "gen.onnx").isFile)
+        assertFalse(File(filesDir, "engines/${descriptor.name}.old").exists())
+        assertFalse(File(filesDir, "engines/${descriptor.name}.tmp").exists())
+        assertEquals(InstallState.Installed, installer.verifyAgainst(descriptor))
+    }
+
+    @Test
     fun `an uninstall also removes a copy left moved aside`() = runTest {
         val (descriptor, archive) = bundle()
         fetcher.payloads[descriptor.archive.url] = archive
