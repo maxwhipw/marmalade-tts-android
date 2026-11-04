@@ -41,7 +41,9 @@ internal object PocketLanguageText {
  * `tokenizer.model` vocabularies, 2026-10-24): the model would read each one as
  * an unknown token, which comes out as noise like an unspelled digit. Numbers
  * with a symbol ("12,50 €", "20 °C", "50 %") are read by [PocketNumbers]
- * first; this catches the rest. `º`/`ª` left after the ordinals are dropped.
+ * first; this catches the rest. `º`/`ª` left after the ordinals are dropped,
+ * and so are `#`, `<` and `>` (also missing, 2026-11-03), whose readings
+ * depend on use: "#5", "#Urlaub" and "<3" read "fünf", "Urlaub" and "drei".
  */
 internal object PocketSymbols {
 
@@ -62,13 +64,14 @@ internal object PocketSymbols {
 
     fun words(text: String, language: String): String {
         val map = WORDS[language] ?: return text
-        if (text.none { it in map || it == 'º' || it == 'ª' }) return text
+        if (text.none { it in map || it in DROPPED || it in INDICATORS }) return text
         // "°C" and "°F" after the numbers: the scale letter goes with the word.
         var s = DEGREE_SCALE.replace(text) { m -> " " + map.getValue('°') + if (m.groupValues[1] == "F") " Fahrenheit " else " " }
         val sb = StringBuilder(s.length + 16)
         for (ch in s) {
             when {
-                ch == 'º' || ch == 'ª' -> {}
+                ch in INDICATORS -> {}
+                ch in DROPPED -> sb.append(' ')
                 // German's tokenizer has no hyphen: "E-Mail" reads as "E Mail".
                 ch == '-' && language == "de" -> sb.append(' ')
                 else -> map[ch]?.let { sb.append(' ').append(it).append(' ') } ?: sb.append(ch)
@@ -78,6 +81,8 @@ internal object PocketSymbols {
         return SPACE_BEFORE_MARK.replace(s, "$1").trim(' ')
     }
 
+    private val INDICATORS = setOf('º', 'ª')
+    private val DROPPED = setOf('#', '<', '>')
     private val DEGREE_SCALE = Regex("""\s?°\s?([CF])(?!\p{L})""")
     private val SPACES = Regex("""[ \t]{2,}""")
     private val SPACE_BEFORE_MARK = Regex(""" ([.,;:!?…])""")

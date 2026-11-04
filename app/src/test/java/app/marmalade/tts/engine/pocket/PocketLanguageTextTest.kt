@@ -109,6 +109,17 @@ class PocketLanguageTextTest {
     }
 
     @Test
+    fun `number signs and angle brackets the tokenizers lack are dropped`() {
+        fun prepare(text: String, language: String) = PocketLanguageText.prepare(text, language, emptyMap())
+        // Missing from all six vocabularies, they'd be unknown-token noise.
+        // Their readings depend on use, so they go rather than get a word.
+        assertEquals("Ich drei dich", prepare("Ich <3 dich", "de"))
+        assertEquals("Platz fünf, C sieben, Urlaub.", prepare("Platz #5, C#7, #Urlaub.", "de"))
+        assertEquals("si x cinq", prepare("si x > 5", "fr"))
+        assertEquals("#5 <3", PocketSymbols.words("#5 <3", "en"))
+    }
+
+    @Test
     fun `phone numbers and zero-led strings read digit by digit`() {
         assertEquals("cero seis uno dos tres cuatro cinco seis siete ocho", numbers("0612345678", "es"))
         assertEquals("zéro zéro sept", numbers("007", "fr"))
