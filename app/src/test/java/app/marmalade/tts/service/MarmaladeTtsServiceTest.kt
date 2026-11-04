@@ -832,7 +832,12 @@ class MarmaladeTtsServiceTest {
 
         service.onSynthesizeText(newRequestWithVoice("hello", KittenDirectVoiceCatalog.DEFAULT_VOICE_ID), callback)
 
-        assertEquals(listOf(FakeSynthesisCallback.Event.Error(TextToSpeech.ERROR_NOT_INSTALLED_YET)), callback.events)
+        // done() after error(): it is what dispatches the error to the client
+        // when start() was never called (AOSP's SynthesisCallback implementations).
+        assertEquals(
+            listOf(FakeSynthesisCallback.Event.Error(TextToSpeech.ERROR_NOT_INSTALLED_YET), FakeSynthesisCallback.Event.Done),
+            callback.events,
+        )
         assertTrue(fakeEngine.calls.isEmpty())
     }
 

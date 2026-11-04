@@ -546,9 +546,13 @@ class MarmaladeTtsService : TextToSpeechService() {
         }
         if (installedVoices().isEmpty()) {
             // No voice yet (the APK carries none, #112): the framework's code
-            // for "voice data not downloaded", before any start().
+            // for "voice data not downloaded", without a start(). error() only
+            // records it; done() is what tells the client (AOSP's Playback-
+            // and FileSynthesisCallback dispatch onError from done(), and the
+            // framework calls done() for us only after a start()).
             Log.i(TAG, "onSynthesizeText: no voice installed")
             callback.error(TextToSpeech.ERROR_NOT_INSTALLED_YET)
+            callback.done()
             return
         }
 
