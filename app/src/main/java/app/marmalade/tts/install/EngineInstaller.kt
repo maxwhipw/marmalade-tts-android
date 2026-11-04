@@ -595,8 +595,7 @@ open class EngineInstaller @Inject constructor(
      * version an update was replacing) and returns [InstallCancelledException].
      * A pack-based engine's card installs its default pack, so that's stopped
      * too. No-op when nothing is installing, and too late once the install has
-     * reached its final folder swap. A copy from the APK's seed isn't stopped:
-     * it's local and quick.
+     * reached its final folder swap.
      *
      * Suspends on [Dispatchers.IO]: aborting a live HTTP connection closes its
      * socket, which can touch the network, and the main thread mustn't.
