@@ -1,6 +1,6 @@
 # Privacy Policy — Marmalade TTS
 
-_Last updated: 2026-10-20_
+_Last updated: 2026-11-03_
 
 Marmalade TTS is a **text-to-speech app that speaks entirely on your
 device by default** — offline, with no internet connection needed —
@@ -24,21 +24,31 @@ described in full below.
   you add a provider's API key and select one of its voices, your text
   goes to that company, under *their* privacy policy and terms — not
   ours. See below.
-- **Your API keys stay on your device** and are sent only to the
-  provider they belong to.
+- **Your API keys stay on your device.** They are stored encrypted, sent
+  only to the provider they belong to, and never copied to a new phone.
 - **Reader mode contacts only the page you shared.** Sharing a link makes
   the app fetch that one page, text only, held in memory and never saved.
-  See below.
+  A link another app sends is only fetched after you agree. See below.
 
 ## What stays on your device
 
 - **Your settings and voice choices** — voice selections, aliases /
   personas, audio-effect presets, per-app voice routing, and history are
   stored in app-private storage.
-- **Your provider API keys** — stored in app-private storage. They are
+- **Your provider API keys** — stored encrypted in app-private storage,
+  with the encryption key held in Android's secure key store. They are
   never sent anywhere except to the provider they authenticate against.
 - **Text spoken with an on-device voice** — synthesis happens locally
   and the text is never transmitted.
+- **The "Speaking" notification** quotes the start of the text only while
+  your phone is unlocked. On the lock screen it just says "Speaking".
+
+## Moving to a new phone
+
+Marmalade does not use Android's cloud backup. If you move to a new phone
+with Android's phone-to-phone transfer, your settings, aliases, effects,
+per-app voices and installed engines come along. Your API keys do not:
+enter them again on the new phone.
 
 ## Cloud voice providers (optional)
 
@@ -96,6 +106,12 @@ the article aloud. This is the only thing that triggers a fetch: there is
 no background or speculative fetching, nothing is pre-loaded, and links
 *inside* an article are never followed unless you share one yourself.
 
+- **Links from other apps ask first.** If another app hands Marmalade a
+  link (rather than you sharing it), the app shows the site's name and
+  asks "Read this page?". Nothing is fetched until you tap Read. Such a
+  link can't reach your phone itself or your home network.
+- **Tracking tags are removed.** Before fetching, Marmalade drops known
+  tracking parameters from the link, such as `utm_source` or `fbclid`.
 - **Only the page you shared is contacted** — that host, and any host it
   redirects you to, exactly as a browser would. No favicon service, no
   image proxy, no link unshortener, no third-party "reader" or parsing
@@ -137,8 +153,9 @@ key is not required for it.
 GitHub's handling of that request (e.g. server logs) is governed by
 [GitHub's Privacy Statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
 
-Apart from the two GitHub requests above, a page you share to reader mode,
-and any cloud provider you explicitly configure, the app contacts no other
+Apart from the two GitHub requests above, a page you share to reader mode
+(or agree to read when another app sends it), and any cloud provider you
+explicitly configure, the app contacts no other
 server. Marmalade has no server of its own.
 
 ## Deleting your data

@@ -31,6 +31,24 @@ This project follows [Semantic Versioning](https://semver.org/).
   Recommended engines and the ones you have come first; the rest sit behind
   "Show more engines". If no engine speaks one of your languages yet, the
   screen says so and recommends for English.
+- **Your cloud API keys are stored encrypted and stay on this phone**: they
+  move to their own file, encrypted with a key in Android's secure key store,
+  the first time the app starts. Moving to a new phone with Android's
+  phone-to-phone transfer now carries your settings, aliases, effects and
+  engines, but not the keys: enter them again on the new phone. Cloud backup
+  stays off.
+- **Links other apps send ask before loading**: when an app (rather than your
+  own share) hands Marmalade a link, it shows the site's name and asks "Read
+  this page?", and fetches nothing until you tap Read. Such links can't reach
+  your phone itself or your home network, not even through a redirect. Your
+  own shares work as before.
+- **Tracking tags are removed from links before they load**: `utm_source`,
+  `fbclid`, `gclid` and similar parameters are dropped from every page reader
+  mode fetches.
+- **The lock screen no longer shows what is being read**: the "Speaking"
+  notification quotes the start of the text only while the phone is unlocked.
+  On the lock screen, the notification and the media player say just
+  "Speaking".
 
 ### Fixed
 - **Kokoro no longer reads English words into French, Spanish, Italian or
@@ -45,6 +63,10 @@ This project follows [Semantic Versioning](https://semver.org/).
   phone's language (or the one the app asks for), or in your voice's own
   language if it isn't English, unless a sentence is clearly in another
   language.
+- **Low memory no longer kills a read under "Keep engine loaded: Always"**:
+  when the phone runs low on memory, Marmalade now unloads engines it hasn't
+  used for a minute, never the one speaking, instead of letting Android close
+  the whole app.
 - **Stopping a cloud voice is instant**: with a cloud voice speaking for
   other apps, a stop (TalkBack sends one on almost every gesture) left the
   next sentence waiting until the cancelled request finished or timed out,
