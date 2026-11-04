@@ -183,7 +183,7 @@ class NarratorPreparer @Inject constructor(
             text = text,
             base = voice.textLanguage,
         )
-        val rules = EngineProfiles.forUtterance(voice.engine, voice.rules, language)
+        val rules = EngineProfiles.forUtterance(voice.engine, voice.rules, language, text)
         val stripped = EmojiProsody.stripEmojis(preprocessor.apply(text, rules))
         return PreparedSegment(stripped, language, emotion)
     }

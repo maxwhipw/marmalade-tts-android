@@ -1286,9 +1286,14 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   (`EngineProfiles.forUtterance`, called by `MarmaladeTtsService` and
   `NarratorPreparer`, which now resolves the language before preprocessing),
   so espeak reads "9:30", "3/11/2026", "75%" and "#5" in the utterance's own
-  language instead of "nine thirty" / "March eleventh". Known gap: Chinese
-  phonemizes as `en-us`, so it still gets the English rules; Kitten on auto
-  is untouched.
+  language instead of "nine thirty" / "March eleventh". Chinese phonemizes as `en-us` on Kokoro, so it is told by its text
+  (`lang/ChineseNumbers.isChinese`: Han, no kana, at least as many Han
+  characters as other-script words), and Kokoro's zh path
+  (`encodeTextToTokens`) turns its digits into Chinese numerals
+  (`ChineseNumbers.expand`: 九点三十分, 百分之七十五, 二零二六年三月十一日,
+  摄氏度) so the Mandarin lexicon reads them; espeak en-us read them in
+  English (#138). Still on the full English set: Kitten on auto, and VITS
+  packs in other languages (their rules are Kitten's).
 - `preprocessing/EmojiProsody.kt` — detects emoji → emotion mapping
 - `preprocessing/ProsodyApplier.kt` — applies emotion to engine
   params (speed, energy)

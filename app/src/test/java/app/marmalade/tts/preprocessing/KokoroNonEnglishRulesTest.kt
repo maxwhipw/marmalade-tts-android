@@ -29,7 +29,7 @@ class KokoroNonEnglishRulesTest {
     private val englishWords = Regex("\\b(nine|thirty|March|eleventh|number|heart|percent|euros?|dollars?)\\b")
 
     private fun kokoroFor(text: String, espeak: String) =
-        preprocessor.apply(text, EngineProfiles.forUtterance(kokoro, defaults, espeak))
+        preprocessor.apply(text, EngineProfiles.forUtterance(kokoro, defaults, espeak, text))
 
     @Test
     fun `non-English Kokoro text gets no English words`() {
@@ -50,8 +50,8 @@ class KokoroNonEnglishRulesTest {
 
     @Test
     fun `English Kokoro text is unchanged`() {
-        assertEquals(defaults, EngineProfiles.forUtterance(kokoro, defaults, "en-us"))
-        assertEquals(defaults, EngineProfiles.forUtterance(kokoro, defaults, "en-gb"))
+        assertEquals(defaults, EngineProfiles.forUtterance(kokoro, defaults, "en-us", "Meet at 9:30"))
+        assertEquals(defaults, EngineProfiles.forUtterance(kokoro, defaults, "en-gb", "Meet at 9:30"))
         assertEquals(
             preprocessor.apply("Meet at 9:30, ticket #5 <3", defaults),
             kokoroFor("Meet at 9:30, ticket #5 <3", "en-us"),
@@ -61,17 +61,27 @@ class KokoroNonEnglishRulesTest {
     @Test
     fun `a user's own rule set is narrowed, never widened`() {
         val custom = setOf("markdown", "currency", "date")
-        assertEquals(setOf("markdown"), EngineProfiles.forUtterance(kokoro, custom, "es"))
+        assertEquals(setOf("markdown"), EngineProfiles.forUtterance(kokoro, custom, "es", "Hola"))
+    }
+
+    @Test
+    fun `Chinese on Kokoro gets no English words, though it phonemizes as en-us (#138)`() {
+        val text = "会议在9:30开始，打75%折。"
+        // Before: "会议在nine thirty开始，打75 percent折。"
+        assertEquals(text, preprocessor.apply(text, EngineProfiles.forUtterance(kokoro, defaults, "en-us", text)))
+        // An English sentence with a Chinese name in it is still English.
+        val english = "I met 王伟 at 9:30."
+        assertEquals(defaults, EngineProfiles.forUtterance(kokoro, defaults, "en-us", english))
     }
 
     @Test
     fun `other engines keep their rules`() {
         val kitten = EngineProfiles.defaultsFor(KittenDirectVoiceCatalog.ENGINE)
-        assertEquals(kitten, EngineProfiles.forUtterance(KittenDirectVoiceCatalog.ENGINE, kitten, "es"))
+        assertEquals(kitten, EngineProfiles.forUtterance(KittenDirectVoiceCatalog.ENGINE, kitten, "es", "Hola a las 9:30"))
     }
 
     @Test
     fun `an unresolved language keeps the full set`() {
-        assertEquals(defaults, EngineProfiles.forUtterance(kokoro, defaults, null))
+        assertEquals(defaults, EngineProfiles.forUtterance(kokoro, defaults, null, "Meet at 9:30"))
     }
 }

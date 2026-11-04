@@ -569,6 +569,7 @@ class MarmaladeTtsService : TextToSpeechService() {
                 ?: runBlocking { settings.enabledRules(engineName).first() }
                     .also { rulesCache[engineName] = it },
             params.phonemizationLanguage,
+            rawText,
         )
 
         // Info, so release builds keep it: the release gate checks that each

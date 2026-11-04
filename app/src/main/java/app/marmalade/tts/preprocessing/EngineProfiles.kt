@@ -2,6 +2,7 @@ package app.marmalade.tts.preprocessing
 
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
+import app.marmalade.tts.lang.ChineseNumbers
 
 // -----------------------------------------------------------------------------
 // Data flow
@@ -151,7 +152,7 @@ object EngineProfiles {
     val STRUCTURAL: Set<String> get() = POCKET_LANGUAGE_DEFAULTS
 
     /**
-     * The rules [engineName] runs on one utterance phonemized as
+     * The rules [engineName] runs on one utterance, [text], phonemized as
      * [espeakLanguage]: [enabled], except that multilingual Kokoro reading
      * anything but English keeps only the [STRUCTURAL] ones among them
      * (#136). Every other rule writes English words ("nine thirty", "March
@@ -160,15 +161,18 @@ object EngineProfiles {
      * English; espeak reads the digits and symbols left alone in the
      * utterance's own language. English (`en-us`, `en-gb`) is unchanged.
      *
-     * Known gap: Chinese phonemizes as `en-us` (Han runs take Kokoro's
-     * lexicon path), so a Chinese utterance still gets the English rules.
+     * Chinese phonemizes as `en-us` on Kokoro (Han runs take its lexicon),
+     * so it is told by its text ([ChineseNumbers.isChinese]); Kokoro reads
+     * its numbers in Chinese itself (#138).
      */
-    fun forUtterance(engineName: String, enabled: Set<String>, espeakLanguage: String?): Set<String> =
-        if (engineName == KokoroDirectVoiceCatalog.ENGINE && espeakLanguage != null && !espeakLanguage.startsWith("en")) {
-            enabled intersect STRUCTURAL
-        } else {
-            enabled
+    fun forUtterance(engineName: String, enabled: Set<String>, espeakLanguage: String?, text: String): Set<String> {
+        val nonEnglish = espeakLanguage != null && !espeakLanguage.startsWith("en")
+        val narrow = when (engineName) {
+            KokoroDirectVoiceCatalog.ENGINE -> nonEnglish || ChineseNumbers.isChinese(text)
+            else -> false
         }
+        return if (narrow) enabled intersect STRUCTURAL else enabled
+    }
 
     /**
      * Default preprocessing rule sets per engine name. Kitten Direct uses the
