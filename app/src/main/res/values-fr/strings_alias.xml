@@ -30,6 +30,10 @@
     <string name="alias_delete">Supprimer</string>
     <string name="alias_cancel">Annuler</string>
 
+    <string name="alias_discard_title">Abandonner les modifications&#160;?</string>
+    <string name="alias_discard">Abandonner</string>
+    <string name="alias_keep_editing">Continuer à modifier</string>
+
     <!-- Editor sheet -->
     <string name="alias_edit_title">Modifier %1$s</string>
     <string name="alias_name_label">Nom</string>

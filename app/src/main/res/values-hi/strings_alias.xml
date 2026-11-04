@@ -30,6 +30,10 @@
     <string name="alias_delete">मिटाएँ</string>
     <string name="alias_cancel">रद्द करें</string>
 
+    <string name="alias_discard_title">बदलाव छोड़ दें?</string>
+    <string name="alias_discard">छोड़ दें</string>
+    <string name="alias_keep_editing">बदलाव जारी रखें</string>
+
     <!-- Editor sheet -->
     <string name="alias_edit_title">%1$s में बदलाव करें</string>
     <string name="alias_name_label">नाम</string>

@@ -19,6 +19,9 @@ This project follows [Semantic Versioning](https://semver.org/).
   voice pack row) has a Cancel button, also offered to TalkBack as an action
   on the card. Cancelling deletes what was downloaded so far and puts the card
   back to Install; cancelling an update keeps the version you have.
+- **The alias editor asks before throwing edits away**: closing it with
+  unsaved changes (swipe down, a tap outside it, or Back) asks "Discard
+  changes?". With nothing changed it closes as before.
 
 ### Changed
 - **Engines are recommended by your languages** (GitHub #30): setup and the

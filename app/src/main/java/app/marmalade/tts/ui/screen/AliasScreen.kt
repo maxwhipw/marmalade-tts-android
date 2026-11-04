@@ -1,5 +1,6 @@
 package app.marmalade.tts.ui.screen
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -50,6 +51,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ModalBottomSheetProperties
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -57,6 +60,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -107,6 +112,7 @@ import app.marmalade.tts.ui.theme.MarmaladeToast
 import app.marmalade.tts.ui.theme.MarmaladeToastInk
 import app.marmalade.tts.ui.theme.depth
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 // -----------------------------------------------------------------------------
 // Data flow
@@ -310,6 +316,7 @@ fun AliasScreen(
                 pendingDelete = aliases.firstOrNull { it.id == editorState.editingId }
             },
             onSave = { viewModel.save() },
+            hasUnsavedEdits = viewModel::hasUnsavedEdits,
             onDismiss = viewModel::dismissEditor,
         )
     }
@@ -711,6 +718,13 @@ private fun AllAppsIcon(size: Dp) {
  *
  * Delete lives here. On the list row it was a permanent hazard beside a tap
  * target; here it sits with the thing it deletes, behind a confirmation.
+ *
+ * Leaving with unsaved edits (swipe, scrim tap, Back) asks "Discard changes?"
+ * first (#131); with none it closes silently. Swipe and scrim tap ask through
+ * the sheet's `confirmValueChange`, which keeps the sheet up when it says no.
+ * Back doesn't consult it (material3 1.3.1 hides the sheet, then reports the
+ * dismissal), so the sheet's own Back is off and a [BackHandler] inside the
+ * sheet, which lands on the sheet window's dispatcher, does the same check.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -733,11 +747,37 @@ private fun AliasEditorSheet(
     onPhonemizationLanguageChange: (String?) -> Unit,
     onDelete: () -> Unit,
     onSave: () -> Unit,
+    hasUnsavedEdits: () -> Boolean,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { target ->
+            if (target == SheetValue.Hidden && hasUnsavedEdits()) {
+                confirmDiscard = true
+                false
+            } else {
+                true
+            }
+        },
+    )
+    val scope = rememberCoroutineScope()
 
-    MarmaladeSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    MarmaladeSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
+    ) {
+        BackHandler {
+            if (hasUnsavedEdits()) {
+                confirmDiscard = true
+            } else {
+                scope.launch { sheetState.hide() }.invokeOnCompletion {
+                    if (!sheetState.isVisible) onDismiss()
+                }
+            }
+        }
         Column(
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
@@ -928,6 +968,26 @@ private fun AliasEditorSheet(
                 Button(onClick = onSave) { Text(stringResource(R.string.alias_save)) }
             }
         }
+    }
+
+    if (confirmDiscard) {
+        AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text(stringResource(R.string.alias_discard_title)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmDiscard = false
+                        onDismiss()
+                    },
+                ) { Text(stringResource(R.string.alias_discard)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDiscard = false }) {
+                    Text(stringResource(R.string.alias_keep_editing))
+                }
+            },
+        )
     }
 }
 

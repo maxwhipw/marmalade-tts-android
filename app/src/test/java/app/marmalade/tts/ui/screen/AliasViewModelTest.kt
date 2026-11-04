@@ -806,6 +806,77 @@ class AliasViewModelTest {
         assertEquals("ja", vm.editorState.first().phonemizationLanguage)
     }
 
+    // -- Unsaved edits (issue #131) ----------------------------------------------
+
+    @Test
+    fun `an untouched editor has no unsaved edits, new or existing`() = runTest {
+        val existing = alias("narrator", speed = 1.2f, phonemizationLanguage = "en-us")
+        val vm = newViewModel(aliases = listOf(existing))
+        vm.aliases.first { it.isNotEmpty() }
+
+        vm.openEditor()
+        assertFalse("a fresh editor closes silently", vm.hasUnsavedEdits())
+        vm.dismissEditor()
+        vm.openEditor(existing)
+        assertFalse("an opened alias closes silently", vm.hasUnsavedEdits())
+    }
+
+    @Test
+    fun `any field edit is unsaved, and undoing it is not`() = runTest {
+        val existing = alias("narrator")
+        val vm = newViewModel(aliases = listOf(existing))
+        vm.aliases.first { it.isNotEmpty() }
+        vm.openEditor(existing)
+
+        vm.onEditorSpeedChange(1.5f)
+        assertTrue("a speed change asks before closing", vm.hasUnsavedEdits())
+        vm.onEditorSpeedChange(1.0f)
+        assertFalse("back to how it opened", vm.hasUnsavedEdits())
+
+        vm.onEditorNameChange("reader")
+        assertTrue(vm.hasUnsavedEdits())
+        vm.onEditorNameChange("narrator")
+        vm.onEditorSentencePauseChange(SentencePause.LONG)
+        assertTrue(vm.hasUnsavedEdits())
+    }
+
+    @Test
+    fun `a new alias with a name or a voice has unsaved edits`() = runTest {
+        val vm = newViewModel()
+        vm.openEditor()
+        vm.onEditorNameChange("bedtime")
+        assertTrue(vm.hasUnsavedEdits())
+
+        vm.dismissEditor()
+        vm.openEditor()
+        vm.onEditorVoiceChange(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        assertTrue(vm.hasUnsavedEdits())
+    }
+
+    @Test
+    fun `a save error alone is not an unsaved edit`() = runTest {
+        val vm = newViewModel()
+        vm.openEditor()
+        assertFalse(vm.save())
+        assertNotNull(vm.editorState.first().error)
+        assertFalse(vm.hasUnsavedEdits())
+    }
+
+    @Test
+    fun `nothing is unsaved once the editor is saved or dismissed`() = runTest {
+        val vm = newViewModel()
+        vm.openEditor()
+        vm.onEditorNameChange("bedtime")
+        vm.onEditorVoiceChange(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        assertTrue(vm.save())
+        assertFalse(vm.hasUnsavedEdits())
+
+        vm.openEditor()
+        vm.onEditorNameChange("other")
+        vm.dismissEditor()
+        assertFalse(vm.hasUnsavedEdits())
+    }
+
     // -- Expressiveness (issue #36) ---------------------------------------------
 
     @Test

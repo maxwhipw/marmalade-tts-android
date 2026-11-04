@@ -30,6 +30,10 @@
     <string name="alias_delete">Elimina</string>
     <string name="alias_cancel">Annulla</string>
 
+    <string name="alias_discard_title">Ignorare le modifiche?</string>
+    <string name="alias_discard">Ignora</string>
+    <string name="alias_keep_editing">Continua a modificare</string>
+
     <!-- Riquadro di modifica -->
     <string name="alias_edit_title">Modifica %1$s</string>
     <string name="alias_name_label">Nome</string>
