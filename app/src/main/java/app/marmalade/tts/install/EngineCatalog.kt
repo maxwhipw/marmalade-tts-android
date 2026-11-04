@@ -243,7 +243,7 @@ object EngineCatalog {
 
     // Unpacked sizes (sum of file sizes after tar extraction). Compute via
     //   find <extracted-dir> -type f -exec stat -c %s {} + | awk '{s+=$1} END {print s}'
-    private const val KITTEN_DIRECT_INSTALLED_SIZE_BYTES: Long = 78_417_260L
+    private const val KITTEN_DIRECT_INSTALLED_SIZE_BYTES: Long = 50_226_259L
     private const val KOKORO_DIRECT_INSTALLED_SIZE_BYTES: Long = 306_245_266L
     private const val KOKORO_DE_INSTALLED_SIZE_BYTES: Long = 170_513_746L
     // v27 bundle: english_2026-09 weights, symbolic-cache graphs, v21's
@@ -271,7 +271,7 @@ object EngineCatalog {
         displayName = "Kitten TTS Nano",
         releaseName = "Kitten Nano (v0.8)",
         descriptionRes = R.string.engine_kitten_desc,
-        downloadSizeBytes = 64_218_626L,
+        downloadSizeBytes = 46_294_229L,
         installedSizeBytes = KITTEN_DIRECT_INSTALLED_SIZE_BYTES,
         // Recommended + onboarding-preselected default: it's baked into the
         // APK (works instantly + offline on first run) and the fastest engine
@@ -283,13 +283,15 @@ object EngineCatalog {
         // built-in voice.
         isRecommended = true,
         archive = EngineArchive(
-            // v22: legacy libttsespeak.so removed (bundles carry no executable
-            // code at rest) and espeak-ng-data rebuilt from the 1.52.0 tag —
-            // the same tag compiled into the APK. tar.gz since v16 (~5× faster
-            // on-device install than bzip2).
-            url = "https://github.com/maxwhipw/marmalade-tts-android-engines/releases/download/v22/kitten-direct-v0_8.tar.gz",
-            sha256 = "591e1e163f7804c9673c8d2b63d6eb5f43bb2f2b620580af84dd32c55b283199",
-            sizeBytes = 64_218_626L,
+            // v31 (#112): the APK's seed, packed by
+            // scripts/kitten-stream/pack.py (planner.onnx with the X2 text
+            // encoder + gen.onnx + genstats/ + voices/ + SHA256SUMS); no
+            // espeak-ng-data, the app reads its own. v22 still had the
+            // pre-1.2 single kitten.onnx, which the layout check rejects.
+            // KittenDownloadTest pins this archive to the seed it was packed from.
+            url = "https://github.com/maxwhipw/marmalade-tts-android-engines/releases/download/v31/kitten-direct-v0_8.tar.gz",
+            sha256 = "9370e0b6f808984c632bb11793d26502cdeef897e906fa3d72d62bc32304323d",
+            sizeBytes = 46_294_229L,
             archiveRoot = "kitten-direct-v0_8/",
         ),
         licenseNotice = "LICENSES/kitten-direct.md",

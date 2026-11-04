@@ -514,9 +514,9 @@ open class EngineInstaller @Inject constructor(
      * starts clean.
      *
      * An engine baked into the APK (Kitten) is copied from there instead of
-     * downloaded: the APK's copy is the layout this build's engine reads (the
-     * v22 Kitten download still has the single kitten.onnx that 1.2's
-     * streaming engine replaced), and it needs no network.
+     * downloaded: it needs no network. (The catalog's v31 Kitten download
+     * holds the same files, #112; the v22 one before it still had the
+     * single kitten.onnx that 1.2's streaming engine replaced.)
      *
      * @return Result.success(Unit) on success, Result.failure(IOException)
      *   on any download / verification / I/O error. The state flow has
@@ -1674,8 +1674,8 @@ open class EngineInstaller @Inject constructor(
      * gen.onnx, and per voice voices/<name>.bin (style table) and
      * genstats/<name>.bin (generator norm table), 8 voices. The pre-1.2
      * layout (one kitten.onnx: older seeds and the v22 download) fails here,
-     * which is what makes [refreshSeed] replace it. Bundles (and pre-1.0
-     * baked seeds) also carry phonemizer/ trees — harmless leftovers;
+     * which is what makes [refreshSeed] replace it. Older bundles (and
+     * pre-1.0 baked seeds) also carry phonemizer/ trees — harmless leftovers;
      * espeak's library ships inside the APK and its data is the app-level
      * shared tree (SharedEspeakData), so the installer no longer requires or
      * checks them.
