@@ -464,8 +464,8 @@ run {
     }
 
     // The generated dir is an extra assets source root; AGP unions it with
-    // src/main/assets (disjoint paths — engines-seed/ committed, espeak/
-    // generated — so no collision).
+    // src/main/assets (disjoint paths: espeak/ is generated here and never
+    // committed there, so no collision).
     android.sourceSets.getByName("main").assets.srcDir(seedAssetsDir)
 
     // Every flavor×buildType's asset merge must wait for generation.
