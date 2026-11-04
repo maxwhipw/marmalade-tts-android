@@ -1134,6 +1134,13 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     (`Failed.partialDownloadBytes`); "Remove download" →
     `discardDownload` / `discardPackDownload` deletes it. Stale `*.tmp`
     scratch dirs/archives are swept when the installer is constructed.
+  - **A probe replaces Failed** (#140 item 4, open question): `verify` /
+    `verifyPack` publish their disk probe into the shared state flow
+    (`publishProbe`), so a failed download reads NotInstalled ("Install",
+    no Remove download) after any re-probe: reopening Engines or an engine's
+    detail screen, or any screen that runs `probeInstalledVoiceAssets`.
+    Engines and packs behave alike. The partial archive stays and a tap on
+    Install resumes it.
   - **Cancel (#131):** `cancelInstall(engine)` / `cancelPackInstall(id)`
     bump a per-target cancel generation. Each install takes an
     `InstallTicket` when called (before waiting on the install mutex), so a
