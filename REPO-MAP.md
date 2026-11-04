@@ -1134,6 +1134,13 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     (`Failed.partialDownloadBytes`); "Remove download" →
     `discardDownload` / `discardPackDownload` deletes it. Stale `*.tmp`
     scratch dirs/archives are swept when the installer is constructed.
+  - **A probe replaces Failed** (#140 item 4, open question): `verify` /
+    `verifyPack` publish their disk probe into the shared state flow
+    (`publishProbe`), so a failed download reads NotInstalled ("Install",
+    no Remove download) after any re-probe: reopening Engines or an engine's
+    detail screen, or any screen that runs `probeInstalledVoiceAssets`.
+    Engines and packs behave alike. The partial archive stays and a tap on
+    Install resumes it.
   - **Cancel (#131):** `cancelInstall(engine)` / `cancelPackInstall(id)`
     bump a per-target cancel generation. Each install takes an
     `InstallTicket` when called (before waiting on the install mutex), so a
@@ -1580,6 +1587,13 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     `VoiceForLanguage.installedVoiceFor`); a cloud voice answers only for a
     language no on-device voice speaks. Whether other apps may pick or be
     offered cloud voices at all is #122.
+  - **Country matches** (`TtsLocales.availability`): a language/region is
+    `LANG_COUNTRY_AVAILABLE` when an installed voice carries that region;
+    English with any voice installed is at least `LANG_AVAILABLE`, and en-US
+    always a country match (en-GB is one only with a British voice, #116).
+    `TtsLocalesTest` walks every released catalog row, so a pack released in
+    a language the ISO maps lack (the staged is/uk/sv/kk/nb packs) fails
+    there instead of shipping as `LANG_NOT_SUPPORTED`.
   - **No voice installed** (a fresh install: the APK carries none, #112):
     English is `LANG_MISSING_DATA` (`TtsLocales.availability`, matching
     CheckVoiceDataActivity's "eng-USA unavailable"), `onGetVoices` is

@@ -56,6 +56,10 @@ This project follows [Semantic Versioning](https://semver.org/).
   "Speaking".
 
 ### Fixed
+- **Other apps see British English as fully supported**: with a British
+  voice installed (Kokoro's British voices or the Jenny pack), Marmalade told
+  apps it spoke English but not British English, so a voice picker that
+  groups voices by country could leave it out.
 - **A time no longer runs into the next word**: "at 9:30 tomorrow" was read
   as "nine thirtytomorrow", and "3:15 p.m. today" as "three fifteenp.m.".
 - **Kokoro no longer reads English words into French, Spanish, Italian or
