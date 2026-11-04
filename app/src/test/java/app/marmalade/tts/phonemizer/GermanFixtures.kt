@@ -4,7 +4,9 @@ import org.json.JSONObject
 
 /**
  * Loads the golden vectors in `german/fixtures.json` (copied verbatim from
- * scratch/kokoro-german-lab/fixtures/fixtures.json). Parsing uses `org.json`,
+ * scratch/kokoro-german-lab/fixtures/fixtures.json, then #138's ordinal
+ * endings: "am vierzehnten Mai", where misaki says "vierzehnte", with the
+ * changed span's IPA from the real espeak via tools/espeak-shim-check). Parsing uses `org.json`,
  * so callers must run under Robolectric — the plain-JVM `org.json` stub
  * returns empty objects.
  */

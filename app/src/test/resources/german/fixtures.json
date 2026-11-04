@@ -42,7 +42,7 @@
     },
     {
       "input": "Am 3. Okt. beginnt das Fest, im Dez. endet es.",
-      "expected": "Am dritte Oktober beginnt das Fest, im Dezember endet es."
+      "expected": "Am dritten Oktober beginnt das Fest, im Dezember endet es."
     },
     {
       "input": "Der Preis beträgt €49,99 für Mitglieder.",
@@ -66,7 +66,7 @@
     },
     {
       "input": "Am 24.12.2024 ist Heiligabend.",
-      "expected": "Am vierundzwanzigste Dezember zweitausendvierundzwanzig ist Heiligabend."
+      "expected": "Am vierundzwanzigsten Dezember zweitausendvierundzwanzig ist Heiligabend."
     },
     {
       "input": "Der 32.01.2024 existiert nicht.",
@@ -74,7 +74,7 @@
     },
     {
       "input": "Am 3. Mai beginnt die Messe.",
-      "expected": "Am dritte Mai beginnt die Messe."
+      "expected": "Am dritten Mai beginnt die Messe."
     },
     {
       "input": "Im Jahr 1985 wurde er geboren, 2044 wird er alt sein.",
@@ -118,7 +118,7 @@
     },
     {
       "input": "Das Meeting ist am 14. Mai 2026 um 9 Uhr.",
-      "expected": "Das Meeting ist am vierzehnte Mai zweitausendsechsundzwanzig um neun Uhr."
+      "expected": "Das Meeting ist am vierzehnten Mai zweitausendsechsundzwanzig um neun Uhr."
     }
   ],
   "lookup": [
@@ -199,14 +199,14 @@
     },
     {
       "text": "Am 14. Mai 2026 beginnt die Konferenz pünktlich um 9 Uhr.",
-      "normalized": "Am vierzehnte Mai zweitausendsechsundzwanzig beginnt die Konferenz pünktlich um neun Uhr.",
+      "normalized": "Am vierzehnten Mai zweitausendsechsundzwanzig beginnt die Konferenz pünktlich um neun Uhr.",
       "spans": [
         {
-          "text": "Am vierzehnte Mai zweitausendsechsundzwanzig beginnt die Konferenz pünktlich um neun Uhr.",
-          "tied": "am fˈiːɾt^seːntə mˈa^ɪ t^svˈa^ɪta^ʊzˌɛndzɛksˌʊntt^svant^sˌɪç bəɡˈɪnt diː kɔnfeːrˈɛnt^s pˈʏŋktlɪç ʊm nˈɔ^øn ˈuːɾ . "
+          "text": "Am vierzehnten Mai zweitausendsechsundzwanzig beginnt die Konferenz pünktlich um neun Uhr.",
+          "tied": "am fˈiːɾt^seːntən mˈa^ɪ t^svˈa^ɪta^ʊzˌɛndzɛksˌʊntt^svant^sˌɪç bəɡˈɪnt diː kɔnfeːrˈɛnt^s pˈʏŋktlɪç ʊm nˈɔ^øn ˈuːɾ . "
         }
       ],
-      "expected": "am fˈiːɾʦeːntə mˈI ʦvˈItWzˌɛndzɛksˌʊntʦvanʦˌɪç bəɡˈɪnt diː kɔnfeːrˈɛnʦ pˈyŋktlɪç ʊm nˈɔøn ˈuːɾ ."
+      "expected": "am fˈiːɾʦeːntən mˈI ʦvˈItWzˌɛndzɛksˌʊntʦvanʦˌɪç bəɡˈɪnt diː kɔnfeːrˈɛnʦ pˈyŋktlɪç ʊm nˈɔøn ˈuːɾ ."
     },
     {
       "text": "Die Donaudampfschifffahrtsgesellschaft sucht dringend neue Mitarbeiter.",

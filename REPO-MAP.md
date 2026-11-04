@@ -824,7 +824,12 @@ When investigating **{concern}**, start at **{files}**:
   - **Text** (`engine/pocket/PocketLanguageText.kt`): before the shared
     Pocket step, digits become words (the models were trained on spelled
     numbers; "18 Uhr" spoke as noise in all six), German through Kokoro
-    German's `GermanTextNormalizer`, the others through ICU's `spellout`
+    German's `GermanTextNormalizer` (a misaki port that departs from misaki
+    on purpose since #138: "am vierzehnten März" after am/vom/zum/den…, and
+    a yearless "28.02." as a date when a part is zero-padded or a date word
+    comes before it, so "Python 3.12." stays a number; its golden vectors in
+    `src/test/resources/german/fixtures.json` carry the new readings), the
+    others through ICU's `spellout`
     via `android.icu.text.MessageFormat` (RuleBasedNumberFormat is hidden
     from the compile SDK; ordinals and gendered cardinals through named
     rule sets like `%spellout-ordinal-feminine`, falling back to the default
