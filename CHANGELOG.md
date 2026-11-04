@@ -121,6 +121,11 @@ This project follows [Semantic Versioning](https://semver.org/).
 - **The Google Play version no longer links to GitHub Sponsors** from
   Settings, because Play's payment rules don't allow links to outside
   payment pages. The F-Droid and GitHub versions keep the link.
+- **Kitten's download is the same Kitten as the built-in one**: the
+  engines release Kitten downloads from is now v31, which holds exactly the
+  files built into the app (44.1 MB instead of 61.2 MB, with no
+  pronunciation data the app doesn't read). The v22 download it replaces
+  held an older model layout that this version can't use.
 
 ### Fixed
 - **Swiping away "Loading article…" cancels the article**: on Android 14 and

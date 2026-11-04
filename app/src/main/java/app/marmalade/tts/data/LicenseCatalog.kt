@@ -185,8 +185,8 @@ object LicenseCatalog {
             key = "espeak-ng",
             name = "espeak-ng", role = "Phonemizer (English / multi-language)",
             shipsIn = "APK (library and full espeak-ng-data, both built from " +
-                "source); Kitten engine bundles and Kokoro bundles up to v23 " +
-                "also carry a copy of espeak-ng-data",
+                "source); Kitten engine bundles up to v22 and Kokoro bundles " +
+                "up to v23 also carry a copy of espeak-ng-data",
             licenseId = "GPL-3.0-or-later",
             // Holders and years as stated in the headers of the pinned
             // third_party/espeak-ng sources the APK compiles.
@@ -398,7 +398,7 @@ object LicenseCatalog {
                 "Copyright (c) KittenML contributors",
                 "Replacement text encoder: Copyright (c) 2026 marmalade-tts contributors",
             ),
-            note = "Modified: the APK's copy is the model cut into two graphs " +
+            note = "Modified: the model is cut into two graphs " +
                 "so it can stream, with the vocoder's normalization layers " +
                 "replaced by fixed per-voice values computed from the model " +
                 "itself. Its text encoder (ALBERT) is replaced by a smaller one " +

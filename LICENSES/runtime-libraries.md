@@ -124,9 +124,9 @@ zero espeak code. Because of this component the distributed APK is a
 GPL-3.0-or-later combined work — see `../NOTICE.md`.
 
 The full `espeak-ng-data` tree is also generated from that same pinned
-source at build time and ships in the APK. The Kitten and Kokoro engine
-bundles still carry a copy of `espeak-ng-data` too, built from the same
-commit since the v22 bundles; the app reads the APK's copy.
+source at build time and ships in the APK. Kitten engine bundles up to v22
+and Kokoro bundles up to v23 also carry a copy of `espeak-ng-data` (built
+from the same commit since v22); the app reads the APK's copy.
 
 - **Upstream / corresponding source:** https://github.com/espeak-ng/espeak-ng
   (exact source: the submodule pin in this repository)

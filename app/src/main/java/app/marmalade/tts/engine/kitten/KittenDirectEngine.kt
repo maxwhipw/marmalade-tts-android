@@ -85,7 +85,8 @@ import kotlinx.coroutines.withContext
 //                                       ignored — the APK carries both the
 //                                       lib and the shared data
 // An older bundle (one kitten.onnx: the v22 download, seeds before 1.2) fails
-// the layout check and is replaced from the APK's seed (EngineInstaller).
+// the layout check and is replaced from the APK's seed (EngineInstaller). The
+// v31 download is the seed's files (#112).
 //
 // Carries over the Pocket engine perf lessons (A-G atoms):
 //   - direct ByteBuffers for ONNX inputs

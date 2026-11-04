@@ -88,10 +88,10 @@ Full detail, including the MIT notice for the weights:
   the **Thorsten-Voice dataset**, which he recorded and released
   **CC0** himself. **Apache-2.0**.
   https://huggingface.co/Thorsten-Voice/Kokoro
-- **KittenTTS** (nano) — KittenML. Apache-2.0. The APK's copy uses a
-  smaller text encoder trained by Marmalade to stand in for Kitten's
-  ALBERT, on public-domain books (PG-19) and CC0 sentences (Common Voice
-  sentence collector).
+- **KittenTTS** (nano) — KittenML. Apache-2.0. The APK's copy (and the
+  download since engines v31) uses a smaller text encoder trained by
+  Marmalade to stand in for Kitten's ALBERT, on public-domain books
+  (PG-19) and CC0 sentences (Common Voice sentence collector).
 - **Pocket TTS** — Kyutai. Model weights CC-BY-4.0
   (https://huggingface.co/kyutai/pocket-tts; English and Kyutai's German,
   French, Spanish, Portuguese, Italian and Dutch models, converted to

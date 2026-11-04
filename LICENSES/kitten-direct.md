@@ -12,14 +12,16 @@ The nano engine is **baked into the APK** as a seed
 Apache-2.0) so the app speaks offline from first launch, with no
 download. Since 1.2 the baked model is the upstream `kitten.onnx` cut
 into two graphs so it can stream, and since issue #17 its text encoder
-is a smaller one trained by Marmalade (see section 1); the downloadable
-bundle still carries the unmodified `kitten.onnx`.
+is a smaller one trained by Marmalade (see section 1). The downloadable
+bundle carries the same files since v31 (issue #112); up to v22 it
+carried the unmodified `kitten.onnx`.
 
 ## License posture — APK vs bundle
 
 | Layer | Contents | License |
 |---|---|---|
 | Marmalade APK | Kotlin engine code, ORT bindings, JNI shim, **libespeak-ng.so (compiled from source)**, full espeak-ng-data (build-time generated), baked nano model + voices | Source files MIT; model files Apache-2.0; **APK distributed under GPL-3.0-or-later** because of espeak-ng |
+| Engine bundle (v31 download) | The baked model files: `planner.onnx`, `gen.onnx`, `genstats/`, `voices/`, `SHA256SUMS`; no code, no espeak-ng-data | Apache-2.0 |
 
 The JNI shim (`app/src/main/cpp/espeak_jni.c`) links no espeak code at
 build time — it `dlopen()`s the APK's own `libespeak-ng.so`, built from
@@ -30,34 +32,38 @@ the pinned `third_party/espeak-ng` submodule. See
 
 - **Files:** baked into the APK: `planner.onnx`, `gen.onnx`,
   `genstats/<voice>.bin`, `voices/<voice>.bin` for the 8 voices (bella,
-  jasper, luna, bruno, rosie, hugo, kiki, leo). The v22 engine bundle:
-  `kitten.onnx` and `voices/<voice>.bin`.
+  jasper, luna, bruno, rosie, hugo, kiki, leo). The engine bundle (v31,
+  issue #112) holds the same files plus the seed's `SHA256SUMS`; earlier
+  bundles (up to v22) held upstream's `kitten.onnx` and
+  `voices/<voice>.bin`.
 - **Upstream:** https://github.com/KittenML/KittenTTS
 - **Distribution:** https://huggingface.co/KittenML/kitten-tts-nano-0.8-fp32
 - **License:** Apache License, Version 2.0
 - **Notice:** Copyright (c) KittenML contributors. Voices were extracted
   from upstream's `voices.npz` and saved as per-voice little-endian
   float32 binaries.
-- **Modifications (APK, since 1.2):** `planner.onnx` and `gen.onnx` are
-  upstream's `kitten.onnx` cut into two graphs: the planner holds the
-  text model, durations, pitch, the decoder's front and the harmonic
-  source; the generator holds the iSTFTNet vocoder, with its
-  InstanceNormalization layers replaced by a per-channel scale and shift
-  read from an input. `genstats/<voice>.bin` holds those scales and
-  shifts per voice, computed from the generator's activations on 17 test
-  sentences. Kitten's own weights are unchanged and none was retrained.
-- **Replaced text encoder (APK, issue #17):** in `planner.onnx`, Kitten's
-  text encoder (ALBERT + `bert_encoder`, 5.8M weights) is replaced by the
-  "X2 student", a 4-layer encoder (3.4M weights) that Marmalade trained
-  to produce the same output from the same phoneme token ids. Its
-  training data was Kitten's own ALBERT outputs on public-domain text
-  (PG-19, books published before 1919) and CC0 sentences (Common Voice
-  sentence collector, release v1.60.0), turned into token ids by
-  espeak-ng run as a separate program; no audio and no other model was
-  used. The student only works together with Kitten's duration, pitch
-  and vocoder weights. Copyright (c) 2026 marmalade-tts contributors;
-  distributed under Apache-2.0 as part of the modified `planner.onnx`.
-  `genstats/` was recomputed with the new planner.
+- **Modifications (APK since 1.2, engine bundle since v31):**
+  `planner.onnx` and `gen.onnx` are upstream's `kitten.onnx` cut into
+  two graphs: the planner holds the text model, durations, pitch, the
+  decoder's front and the harmonic source; the generator holds the
+  iSTFTNet vocoder, with its InstanceNormalization layers replaced by a
+  per-channel scale and shift read from an input. `genstats/<voice>.bin`
+  holds those scales and shifts per voice, computed from the generator's
+  activations on 17 test sentences. Kitten's own weights are unchanged
+  and none was retrained.
+- **Replaced text encoder (APK since issue #17, engine bundle since
+  v31):** in `planner.onnx`, Kitten's text encoder (ALBERT +
+  `bert_encoder`, 5.8M weights) is replaced by the "X2 student", a
+  4-layer encoder (3.4M weights) that Marmalade trained to produce the
+  same output from the same phoneme token ids. Its training data was
+  Kitten's own ALBERT outputs on public-domain text (PG-19, books
+  published before 1919) and CC0 sentences (Common Voice sentence
+  collector, release v1.60.0), turned into token ids by espeak-ng run as
+  a separate program; no audio and no other model was used. The student
+  only works together with Kitten's duration, pitch and vocoder weights.
+  Copyright (c) 2026 marmalade-tts contributors; distributed under
+  Apache-2.0 as part of the modified `planner.onnx`. `genstats/` was
+  recomputed with the new planner.
 - Each graph's `doc_string` states the change. Made by
   `scripts/kitten-stream/split.py`; the source models' SHA-256 sums are
   pinned in it, and the outputs' sums are in the seed's own `SHA256SUMS`.
@@ -69,10 +75,10 @@ the pinned `third_party/espeak-ng` submodule. See
   `app/src/main/cpp/espeak-ng/CMakeLists.txt`.
 - **Data:** the full `espeak-ng-data` tree is generated at build time
   from the same pinned submodule and ships in the **APK**, which is the
-  copy the app reads. The bundle still carries its own
-  `phonemizer/espeak-ng-data/`, built from that same commit since the v22
-  bundle (earlier bundles derived it from Debian's
-  `espeak-ng-data 1.51+dfsg-12build1`).
+  copy the app reads. The engine bundle carries none since v31. The v22
+  bundle carried its own `phonemizer/espeak-ng-data/` built from that same
+  commit; earlier bundles derived it from Debian's
+  `espeak-ng-data 1.51+dfsg-12build1`.
 - **Legacy:** bundles ≤v16 also carried `phonemizer/<abi>/libttsespeak.so`
   (lifted from espeak-ng's official 1.52.0 Android APK). The app no
   longer loads it; it remains covered by the same GPL terms.

@@ -15,6 +15,13 @@ copy of it differs is re-copied once at app start
 (`EngineInstaller.seedFromAssets`), so **regenerate it whenever any file
 here changes** (`EngineInstallerSeedTest` fails until you do).
 
+**The catalog's Kitten download is this directory**, packed by
+`scripts/kitten-stream/pack.py` (reproducible; the files plus `SHA256SUMS`,
+no espeak data) and published as an engines release (v31, issue #112). A
+change here therefore also needs a new download: `KittenDownloadTest` fails
+until `EngineCatalog`'s `KITTEN_DIRECT` points at an archive packed from the
+new seed.
+
 **Never commit `phonemizer/espeak-ng-data/` here.** That data is
 **GPL-3.0-or-later** and is generated at build time from the pinned
 `third_party/espeak-ng` submodule by `tools/espeak-hostgen` (see the

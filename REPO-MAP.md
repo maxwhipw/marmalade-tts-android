@@ -510,8 +510,12 @@ When investigating **{concern}**, start at **{files}**:
   installed old copy (old layout, or old/missing `SHA256SUMS`) from the
   seed at start (`EngineInstaller.refreshSeed`; an uninstalled Kitten stays
   uninstalled) and `EngineInstaller.install`
-  copies a baked engine from the APK (`SeedAssets`) instead of downloading
-  — the v22 download still has the old layout. Only a piece's first slice
+  copies a baked engine from the APK (`SeedAssets`) instead of downloading.
+  The catalog's download is the seed itself since engines release v31
+  (#112): `scripts/kitten-stream/pack.py` packs the seed's files and its
+  `SHA256SUMS` reproducibly (no espeak-ng-data), and `KittenDownloadTest`
+  fails when the seed changes without a new download (v22 had the old
+  single-`kitten.onnx` layout, which the layout check rejects). Only a piece's first slice
   is a `SynthAudio.resumePoint` (see the Narrator's resume points).
 - **Kokoro streams** (issue #13 "E", `engine/kokoro/KokoroDirectEngine.kt`,
   prototyped in #5): a bundle with `planner.onnx` + `gen.onnx`
