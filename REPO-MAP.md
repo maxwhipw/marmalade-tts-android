@@ -46,6 +46,15 @@ the previous run's leftovers. A fresh worktree has no
 `git -c protocol.file.allow=always submodule update --init third_party/espeak-ng`
 first (the shared submodule URL points at the main checkout's copy).
 
+Robolectric runs the real `MarmaladeTtsApplication` unless a test's
+`@Config(application = …)` says otherwise, and its `onCreate` seeds
+`marmalade_db` on `Dispatchers.IO`. A test that wipes or counts that
+database must use a plain `Application` (`CatalogSeedGateTest`, #137), or
+the seed lands in it whenever it starts late. To shake out a flake, loop
+the class under load on the build machine (a repeat rule or
+`ParameterizedRobolectricTestRunner`, plus niced busy loops under
+`timeout`); #137's two races failed about half the runs that way.
+
 **Release smoke gate (#28), before every release:**
 `scripts/release-smoke/release-smoke.py --apk <-PsmokeRelease APK>` makes
 every engine × language the build advertises speak one sentence on the
