@@ -64,9 +64,9 @@ This project follows [Semantic Versioning](https://semver.org/).
   language if it isn't English, unless a sentence is clearly in another
   language.
 - **Low memory no longer kills a read under "Keep engine loaded: Always"**:
-  when the phone runs critically low on memory, Marmalade now unloads engines it hasn't
-  used for a minute, never the one speaking, instead of letting Android close
-  the whole app.
+  when the phone runs critically low on memory, Marmalade now unloads engines
+  it hasn't used for a minute, never the one speaking, instead of letting
+  Android close the whole app.
 - **Stopping a cloud voice is instant**: with a cloud voice speaking for
   other apps, a stop (TalkBack sends one on almost every gesture) left the
   next sentence waiting until the cancelled request finished or timed out,
