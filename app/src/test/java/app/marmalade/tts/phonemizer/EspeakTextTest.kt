@@ -29,6 +29,7 @@ class EspeakTextTest {
         assertEquals("il tre novembre duemilaventisei", text("il 3/11/2026", "it"))
         assertEquals("em três de novembro de dois mil e vinte e seis", text("em 3/11/2026", "pt-br"))
         assertEquals("hasta el veintiocho de febrero", text("hasta el 28/02", "es"))
+        assertEquals("el veinticuatro de octubre de dos mil veintiséis", text("el 24.10.2026", "es"))
     }
 
     @Test
@@ -49,7 +50,8 @@ class EspeakTextTest {
     @Test
     fun `other numbers are left to espeak`() {
         // espeak reads clock times, percent and plain numbers in the language.
-        for (s in listOf("a las 9:30, un 75% menos", "1.234,56", "24/7", "8/10")) {
+        // A version number is no date (review): "3.12.10" was "tres de diciembre de diez".
+        for (s in listOf("a las 9:30, un 75% menos", "1.234,56", "24/7", "8/10", "Python 3.12.10")) {
             assertEquals(s, text(s, "es"))
         }
     }

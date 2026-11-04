@@ -74,8 +74,9 @@ This project follows [Semantic Versioning](https://semver.org/).
   Portuguese** on Kokoro (and Kitten with automatic language on):
   "3/11/2026" was read "tres barra once barra dos mil veintiséis" (now "tres
   de noviembre de dos mil veintiséis", day first), "R$ 12,50" "ere dólar doce
-  coma cincuenta" and "US$ 5" "us dólar cinco". Pocket's French and Italian
-  voices now read "R$" and "US$" as reais and dollars too.
+  coma cincuenta" and "US$ 5" "us dólar cinco". Pocket's French, Spanish
+  and Italian voices now read "R$" (and French and Italian "US$") as reais
+  and dollars too.
 - **Kokoro German reads "%", "&" and math signs in German**: "50%" was read
   "fünfzig percent", "Kinder & Eltern" "Kinder and Eltern" and "2 × 3 = 6"
   "zwei times drei equals sechs".

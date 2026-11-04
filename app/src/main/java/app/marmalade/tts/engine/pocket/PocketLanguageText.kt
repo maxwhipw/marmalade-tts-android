@@ -237,12 +237,14 @@ internal object PocketNumbers {
      * itself, but a slash date digit by digit ("tres barra once barra…") and
      * a currency symbol before the number ("R$ 12,50" as "ere dólar doce coma
      * cincuenta"). French, Spanish, Portuguese and Italian; other languages
-     * come back unchanged.
+     * come back unchanged. A dotted date with a two-digit year stays as
+     * written: "Python 3.12.10" is a version, which espeak reads with its
+     * points.
      */
     fun datesAndMoney(text: String, language: String): String {
         if (language !in ESPEAK_LANGUAGES || !text.any { it in '0'..'9' }) return text
         val w = WORDS.getValue(language)
-        return prices(dates(text, language, w), language, w)
+        return prices(dates(text, language, w, dottedShortYear = false), language, w)
     }
 
     private val ESPEAK_LANGUAGES = setOf("fr", "es", "pt", "it")
@@ -280,8 +282,9 @@ internal object PocketNumbers {
      * was "cinco siete dos mil veinticinco", "28/02" "veintiocho/cero dos").
      * Day first: all five languages write it so.
      */
-    private fun dates(text: String, language: String, w: Words): String {
+    private fun dates(text: String, language: String, w: Words, dottedShortYear: Boolean = true): String {
         val s = DATE.replace(text) { m ->
+            if (!dottedShortYear && m.groupValues[2] == "." && m.groupValues[4].length == 2) return@replace m.value
             date(m.groupValues[1], m.groupValues[3], m.groupValues[4], language, w) ?: m.value
         }
         return DAY_MONTH.replace(s) { m ->
