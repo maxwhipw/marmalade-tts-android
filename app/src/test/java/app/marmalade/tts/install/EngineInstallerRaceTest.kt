@@ -180,6 +180,40 @@ class EngineInstallerRaceTest {
         assertEquals(InstallState.NotInstalled, installer.packState(pack.id).value)
     }
 
+    // -- #142: the engine card follows a pack uninstall ----------------------
+
+    @Test
+    fun `removing a pack-based engine's last pack takes its card off Installed`() = runTest {
+        val engine = EngineCatalog.byName(VoicePackCatalog.VITS_MARMALADE_ENGINE)!!
+        val (pack, archive) = pack()
+        fetcher.payloads[pack.archive.url] = archive
+        assertTrue(installer.installPackBasedEngine(engine, pack) {}.isSuccess)
+        assertEquals(InstallState.Installed, installer.state(engine.name).value)
+
+        assertTrue(installer.uninstallPack(pack.id).isSuccess)
+
+        assertEquals(
+            "the engine's card after its last pack was removed",
+            InstallState.NotInstalled,
+            installer.state(engine.name).value,
+        )
+    }
+
+    @Test
+    fun `removing one of two packs leaves the engine installed`() = runTest {
+        val engine = EngineCatalog.byName(VoicePackCatalog.VITS_MARMALADE_ENGINE)!!
+        val (first, firstArchive) = pack()
+        val (second, secondArchive) = pack(VoicePackCatalog.SV_NST_MEDIUM)
+        fetcher.payloads[first.archive.url] = firstArchive
+        fetcher.payloads[second.archive.url] = secondArchive
+        assertTrue(installer.installPackBasedEngine(engine, first) {}.isSuccess)
+        assertTrue(installer.installPack(second) {}.isSuccess)
+
+        assertTrue(installer.uninstallPack(first.id).isSuccess)
+
+        assertEquals(InstallState.Installed, installer.state(engine.name).value)
+    }
+
     @Test
     fun `an uninstall waits for an install that is already swapping in`() = runTest {
         val (descriptor, archive) = bundle()
@@ -418,8 +452,8 @@ class EngineInstallerRaceTest {
     }
 
     /** A VITS pack under a real catalog id (so `uninstall` resolves its paths) and its bytes. */
-    private fun pack(): Pair<VoicePack, ByteArray> {
-        val root = "${VoicePackCatalog.UK_LADA_X_LOW.id}/"
+    private fun pack(base: VoicePack = VoicePackCatalog.UK_LADA_X_LOW): Pair<VoicePack, ByteArray> {
+        val root = "${base.id}/"
         val archive = buildArchive(
             mapOf(
                 "model.onnx" to ByteArray(1_500_000) { (it and 0xFF).toByte() },
@@ -427,9 +461,9 @@ class EngineInstallerRaceTest {
             ),
             archiveRootName = root,
         )
-        val pack = VoicePackCatalog.UK_LADA_X_LOW.copy(
+        val pack = base.copy(
             archive = EngineArchive(
-                url = "https://test/vits/pack.tar.bz2",
+                url = "https://test/vits/${base.id}.tar.bz2",
                 sha256 = sha256Hex(archive),
                 sizeBytes = archive.size.toLong(),
                 archiveRoot = root,
