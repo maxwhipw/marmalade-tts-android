@@ -537,13 +537,29 @@ class MarmaladeSynthService : Service() {
             add(stopAction)
         }
         val ongoing = ui?.ongoing ?: true
+        // The snippet may be private (a shared message), so the notification
+        // follows the phone's "hide sensitive content" setting: a locked screen
+        // that hides it shows the public version, which never quotes (#128).
+        val publicText = if (ui?.text == ServiceUi.Text.Speaking) getString(R.string.service_synth_state_speaking) else stateText
+        val public = playbackBuilder(ui, publicText, actions, ongoing)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .build()
+        return playbackBuilder(ui, stateText, actions, ongoing).setPublicVersion(public).build()
+    }
+
+    private fun playbackBuilder(
+        ui: ServiceUi?,
+        stateText: String,
+        actions: List<NotificationCompat.Action>,
+        ongoing: Boolean,
+    ): NotificationCompat.Builder {
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(R.string.service_synth_notification_title))
             .setContentText(stateText)
             .setSmallIcon(R.drawable.ic_stat_marmalade_speaking)
             .setOnlyAlertOnce(true)
             .setOngoing(ongoing)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
         actions.forEach(builder::addAction)
         // Dismissing the notification stops the read (#94): Android 14+ lets
         // the user dismiss a foreground service's notification despite
@@ -566,7 +582,7 @@ class MarmaladeSynthService : Service() {
                     .setShowActionsInCompactView(*compact),
             )
         }
-        return builder.build()
+        return builder
     }
 
     /** What startForeground shows: the playback notification, or "Loading article…" while one loads. */

@@ -8,7 +8,10 @@ import app.marmalade.tts.playback.OneShotView
 import app.marmalade.tts.playback.Origin
 import app.marmalade.tts.playback.PausedBy
 import app.marmalade.tts.playback.Status
+import androidx.core.app.NotificationCompat
+import app.marmalade.tts.R
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,5 +66,32 @@ class MarmaladeSynthServiceNotificationTest {
     @Test
     fun `dismissing the loading notification stops the read`() {
         assertDismissStops(service.loadingNotification("https://example.org/a"), "loading")
+    }
+
+    /**
+     * #128 (SEC-3): the notification quotes the start of what is being read,
+     * which may be a private message. It follows the phone's "hide sensitive
+     * content" setting: private, with a public version for the lock screen
+     * that only says what the app is doing.
+     */
+    @Test
+    fun `the lock screen version never quotes the text being read`() {
+        val states = mapOf(
+            "share playing" to (NarratorState(oneShot = shot(Status.Playing)) to R.string.service_synth_state_speaking),
+            "article playing" to (NarratorState(article = article(Status.Playing)) to R.string.service_synth_state_speaking),
+            "article paused" to
+                (NarratorState(article = article(Status.Paused(PausedBy.User))) to R.string.service_synth_state_paused),
+        )
+        for ((what, pair) in states) {
+            val (state, expected) = pair
+            val n = service.buildNotification(ServiceUi.render(state, PlaybackStateCompat.STATE_NONE))
+            assertEquals("$what: visibility", NotificationCompat.VISIBILITY_PRIVATE, n.visibility)
+            val public = n.publicVersion
+            assertNotNull("$what: no public version", public)
+            val text = public!!.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+            assertEquals(what, service.getString(expected), text)
+            val all = public.extras.keySet().joinToString { public.extras.get(it).toString() }
+            assertFalse("$what: public version quotes the text: $all", "shared text" in all || "Paragraph" in all)
+        }
     }
 }
