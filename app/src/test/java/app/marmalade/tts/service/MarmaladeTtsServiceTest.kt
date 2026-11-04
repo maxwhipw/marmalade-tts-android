@@ -27,6 +27,7 @@ import app.marmalade.tts.engine.kokoro.KokoroDirectEngine
 import app.marmalade.tts.engine.kokoro.KokoroGermanEngine
 import app.marmalade.tts.engine.vits.VitsDirectEngine
 import app.marmalade.tts.lang.LangDetector
+import app.marmalade.tts.lang.LanguageRoute
 import app.marmalade.tts.preprocessing.EngineProfiles
 import app.marmalade.tts.preprocessing.Preprocessor
 import app.marmalade.tts.preprocessing.PreprocessingRules
@@ -84,6 +85,9 @@ class MarmaladeTtsServiceTest {
     private lateinit var fakeDao: FakeVoiceMetaDao
     private lateinit var fakeSettings: FakePreprocessSettings
     private lateinit var preprocessor: Preprocessor
+
+    /** The system locale [LanguageRoute] reads (#134); English unless a test sets it. */
+    private var systemLocale: Locale = Locale.ENGLISH
 
     @Before
     fun setUp() {
@@ -159,8 +163,10 @@ class MarmaladeTtsServiceTest {
         // assets to unit tests.
         setField(
             service,
-            "langDetector",
-            LangDetector(java.io.File("src/main/assets/langdetect.tab").readLines()),
+            "languageRoute",
+            LanguageRoute(LangDetector(java.io.File("src/main/assets/langdetect.tab").readLines(), systemCjk = null)) {
+                systemLocale
+            },
         )
         setField(
             service,
@@ -845,9 +851,9 @@ class MarmaladeTtsServiceTest {
     // there is left completely alone — and having opted in, a non-English
     // utterance prefers an installed Kokoro voice of that language, with
     // Kitten rendering it itself (accented) when there is none. The
-    // system request's
-    // language is no longer allowed to pick a voice or a language; it
-    // survives purely as the fallback for when detection abstains.
+    // system request's language is no longer allowed to pick a voice or a
+    // language; text that isn't clearly in another language is in the
+    // system locale's (#134), or a non-English Kokoro voice's own (#44b).
 
     @Test
     fun onSynthesizeText_requestLanguageNoLongerSwitchesTheVoice() {
@@ -912,17 +918,96 @@ class MarmaladeTtsServiceTest {
     }
 
     @Test
-    fun onSynthesizeText_autoAliasFallsBackToTheRequestLanguageWhenUnsure() {
+    fun onSynthesizeText_autoAliasUnclearTextFollowsTheRequestLanguage() {
         installKokoroPrimary(phonemizationLanguage = "auto")
         fakeKokoroDirectEngine.nextPcm = ShortArray(1024)
 
-        // Two letters is far below the detector's floor — it abstains, and
-        // the system request's locale is what that fallback is still for.
-        val request = newRequestWithLanguage("OK", "fra", "FRA")
-        service.onSynthesizeText(request, FakeSynthesisCallback())
+        // "OK" is no evidence of any language: it is the prior's (#134),
+        // and on system TTS the request's language is the prior.
+        service.onSynthesizeText(newRequestWithLanguage("OK", "fra", "FRA"), FakeSynthesisCallback())
 
         assertEquals("kokoro-direct-v1_0:af_bella", fakeKokoroDirectEngine.calls.single().second)
         assertEquals("fr-fr", fakeKokoroDirectEngine.languages.single())
+    }
+
+    @Test
+    fun onSynthesizeText_autoAliasUnclearTextWithNoRequestLanguageFollowsTheSystemLocale() {
+        installKokoroPrimary(phonemizationLanguage = "auto")
+        fakeKokoroDirectEngine.nextPcm = ShortArray(1024)
+        systemLocale = Locale.FRANCE
+
+        service.onSynthesizeText(SynthesisRequest("OK", Bundle()), FakeSynthesisCallback())
+
+        assertEquals("fr-fr", fakeKokoroDirectEngine.languages.single())
+    }
+
+    @Test
+    fun onSynthesizeText_frenchOnKokoroGetsNoEnglishRules() {
+        // #136: a French utterance on Kokoro keeps only the language-neutral
+        // rules; "9:30" used to reach the engine as "nine thirty".
+        installKokoroPrimary(phonemizationLanguage = null)
+        fakeKokoroDirectEngine.nextPcm = ShortArray(1024)
+
+        service.onSynthesizeText(
+            SynthesisRequest("Le train de ce matin part à 9:30 le 3/11/2026 de la gare.", Bundle()),
+            FakeSynthesisCallback(),
+        )
+
+        assertEquals("fr-fr", fakeKokoroDirectEngine.languages.single())
+        assertEquals("Le train de ce matin part à 9:30 le 3/11/2026 de la gare.", fakeKokoroDirectEngine.calls.single().first)
+    }
+
+    @Test
+    fun onSynthesizeText_bulgarianRequestKeepsKokorosAccentedTier() {
+        // The release smoke's "bg (accented)" row: Cyrillic gives the trigram
+        // table no evidence, so the requested Bulgarian stands (#134).
+        installKokoroPrimary(phonemizationLanguage = "auto")
+        fakeKokoroDirectEngine.nextPcm = ShortArray(1024)
+
+        service.onSynthesizeText(
+            newRequestWithLanguage("Изтеглянето приключи и файлът е готов.", "bul", "BGR"),
+            FakeSynthesisCallback(),
+        )
+
+        assertEquals("bg", fakeKokoroDirectEngine.languages.single())
+    }
+
+    @Test
+    fun onSynthesizeText_autoAliasNamesNeverFlipTheLanguage() {
+        // #134: "Marco Polo" read as Italian before, "MiMo" as Spanish.
+        installKokoroPrimary(phonemizationLanguage = "auto")
+        fakeKokoroDirectEngine.nextPcm = ShortArray(1024)
+
+        service.onSynthesizeText(SynthesisRequest("Marco Polo traveled to China.", Bundle()), FakeSynthesisCallback())
+        service.onSynthesizeText(SynthesisRequest("Okay to delete MiMo?", Bundle()), FakeSynthesisCallback())
+
+        assertEquals(listOf("en-us", "en-us"), fakeKokoroDirectEngine.languages)
+    }
+
+    @Test
+    fun onSynthesizeText_frenchKokoroVoiceKeepsUnclearTextFrench() {
+        // #44b: auto on a Kokoro voice that isn't English puts its language
+        // in the locale's place.
+        installKokoroPrimary(phonemizationLanguage = null, voiceId = "kokoro-direct-v1_0:ff_siwis")
+        fakeKokoroDirectEngine.nextPcm = ShortArray(1024)
+
+        service.onSynthesizeText(SynthesisRequest("Marco Polo", Bundle()), FakeSynthesisCallback())
+
+        assertEquals("fr-fr", fakeKokoroDirectEngine.languages.single())
+    }
+
+    @Test
+    fun onSynthesizeText_autoKittenNameDoesNotReroute() {
+        // A lone name on an auto Kitten alias used to reach a foreign
+        // Kokoro voice (the detector alone read "Chiara sent a photo." as
+        // Portuguese).
+        installKittenPrimary(phonemizationLanguage = "auto")
+        fakeEngine.nextPcm = ShortArray(1024)
+
+        service.onSynthesizeText(SynthesisRequest("Chiara sent a photo.", Bundle()), FakeSynthesisCallback())
+
+        assertEquals(0, fakeKokoroDirectEngine.calls.size)
+        assertEquals("kitten-direct-v0_8:Bella", fakeEngine.calls.single().second)
     }
 
     @Test
@@ -1194,12 +1279,12 @@ class MarmaladeTtsServiceTest {
     }
 
     @Test
-    fun onSynthesizeText_japaneseVoice_abstainFallsBackToTheRequestLocale() {
+    fun onSynthesizeText_japaneseVoice_unclearLatinTextIsWeighedAgainstEnglish() {
         installJapaneseAutoAlias()
 
-        // Two letters is far below the detector's floor. The request's
-        // locale is the fallback, and it goes through the same mapping —
-        // so English there also has to name a region.
+        // The voice's Japanese is the prior (#44b), but the trigram stage
+        // can't score Japanese, so Latin text with no clear language is
+        // English — and English there also has to name a region.
         val request = newRequestWithLanguage("OK", "eng", "USA")
         service.onSynthesizeText(request, FakeSynthesisCallback())
 

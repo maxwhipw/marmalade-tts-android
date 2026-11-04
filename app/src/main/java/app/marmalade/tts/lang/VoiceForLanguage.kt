@@ -15,8 +15,9 @@ import app.marmalade.tts.service.TtsLocales
 //   English speaker. So once per article (reader; again when the primary alias
 //   changes, #66) or per shared text (share):
 //
-//     text language (LangDetector)
-//       │   unknown → primary alias (the old behaviour)
+//     text language (LanguageRoute: unclear text is the primary's own
+//       │   language when that is one non-English language, else the
+//       │   system locale's, #134)
 //       ▼
 //     primary alias's voice speaks it?      → primary alias
 //       ▼ no
@@ -66,14 +67,11 @@ sealed interface VoiceChoice {
 /** A choice plus why it was made, for the one log line per text. */
 data class VoiceDecision(
     val voice: VoiceChoice,
-    /** The detected language (ISO-639-1), or null when detection abstained. */
-    val language: String?,
+    /** The text's language (ISO-639-1). */
+    val language: String,
     val reason: Reason,
 ) {
     enum class Reason {
-        /** Detection abstained — no reason to move off the primary. */
-        LanguageUnknown,
-
         /**
          * The primary route's voice language is unknown: it has no catalog
          * row, or it is a multilingual cloud voice with no one language.
@@ -119,7 +117,7 @@ object VoiceForLanguage {
     /**
      * The voice to speak in, given:
      *
-     * @param language     the text's detected language, or null.
+     * @param language     the text's language ([LanguageRoute]).
      * @param primary      the primary alias, or null when none is set.
      * @param primaryVoice the catalog row for the voice the primary route
      *                     speaks with — the primary alias's voice, or the
@@ -135,7 +133,7 @@ object VoiceForLanguage {
      * user's own primary, which this keeps like any other primary.
      */
     fun choose(
-        language: String?,
+        language: String,
         primary: VoiceAlias?,
         primaryVoice: VoiceMeta?,
         aliases: List<VoiceAlias>,
@@ -143,7 +141,6 @@ object VoiceForLanguage {
     ): VoiceDecision {
         fun keep(reason: VoiceDecision.Reason) = VoiceDecision(VoiceChoice.Primary, language, reason)
 
-        if (language == null) return keep(VoiceDecision.Reason.LanguageUnknown)
         val primaryLanguage = primaryVoice?.let(::spokenLanguage)
             ?: return keep(VoiceDecision.Reason.PrimaryVoiceUnknown)
         if (speaks(primaryLanguage, language)) {
@@ -197,12 +194,11 @@ object VoiceForLanguage {
      * kokoro-direct-v1_0:zf_xiaobei (installed voice)`.
      */
     fun describe(subject: String, decision: VoiceDecision, primaryVoiceId: String?): String {
-        val head = "$subject lang=${decision.language ?: "?"} primary=${primaryVoiceId ?: "none"}"
+        val head = "$subject lang=${decision.language} primary=${primaryVoiceId ?: "none"}"
         return head + when (val voice = decision.voice) {
             is VoiceChoice.Alias -> " unsupported -> ${voice.voiceId} (alias ${voice.aliasId})"
             is VoiceChoice.Installed -> " unsupported -> ${voice.voiceId} (installed voice)"
             VoiceChoice.Primary -> when (decision.reason) {
-                VoiceDecision.Reason.LanguageUnknown -> " language undetected -> primary"
                 VoiceDecision.Reason.PrimaryVoiceUnknown -> " voice language unknown -> primary"
                 VoiceDecision.Reason.NoVoiceForLanguage ->
                     " unsupported, no installed voice speaks it -> primary"

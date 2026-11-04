@@ -286,6 +286,12 @@ data class ResolvedVoice(
      * segments (paragraphs). 0 = Natural; always 0 for a cloud voice.
      */
     val sentencePauseMs: Int = 0,
+    /**
+     * The language of the whole article or one-shot text (#134): the prior
+     * each segment is judged under, so a heading or caption in an English
+     * article stays English whatever the phone's locale. Null = the locale's.
+     */
+    val textLanguage: String? = null,
 )
 
 sealed interface ResolveTarget {

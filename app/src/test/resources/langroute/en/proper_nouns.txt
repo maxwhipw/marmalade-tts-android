@@ -1,0 +1,421 @@
+# English sentences whose foreign-looking content is names of people, places, organisations and works.
+Last design question: a proper Bengali engine.
+Marco Polo traveled to China.
+Giuseppe Verdi wrote Aida.
+Jose Martinez sent you an email.
+José Martínez called this morning.
+Call Giovanni tomorrow.
+Lucia replied.
+Meet me at Café Florian.
+Jean-Luc Picard gave the order.
+Priya Raghunathan joined the call.
+Takahashi is running late.
+Mr. Müller approved the budget.
+Ana Gonçalves sent the slides.
+The flight to São Paulo is full.
+We landed in Milano at noon.
+Bordeaux is famous for its wine.
+Barcelona won again last night.
+Lyon is about two hours from Paris by train.
+Napoli has the best pizza, apparently.
+Porto is lovely in the spring.
+Kyoto was the old capital of Japan.
+Bengal tigers are endangered.
+Francesca loved the gift.
+Ask Matteo about the keys.
+Sofia is on her way.
+Alejandro said yes.
+Carmen will bring dessert.
+Luis Fernández is the new manager.
+Thanks, Pedro.
+Remind Isabella about Friday.
+Antonio fixed the sink.
+Chiara sent a photo.
+Valentina won the race.
+Lorenzo is driving.
+Elena Rossi wrote back.
+Text Giulia when you land.
+Rafael Nadal won Roland Garros fourteen times.
+Pablo Picasso painted Guernica.
+Leonardo da Vinci painted the Mona Lisa.
+Michelangelo carved the David in Florence.
+Dante wrote the Divine Comedy.
+Galileo Galilei improved the telescope.
+Cristiano Ronaldo signed a new contract.
+Lionel Messi scored twice.
+Gabriel García Márquez wrote One Hundred Years of Solitude.
+Frida Kahlo painted many self-portraits.
+Antoni Gaudí designed the Sagrada Família.
+Victor Hugo wrote Les Misérables.
+Claude Monet painted water lilies at Giverny.
+Napoleon Bonaparte was born in Corsica.
+Johann Sebastian Bach wrote the Goldberg Variations.
+Wolfgang Amadeus Mozart died at 35.
+Ludwig van Beethoven went deaf.
+Hayao Miyazaki directed Spirited Away.
+Akira Kurosawa made Seven Samurai.
+Haruki Murakami has a new novel out.
+Rabindranath Tagore won the Nobel Prize in 1913.
+Satyajit Ray was a filmmaker from Kolkata.
+Mahatma Gandhi led the Salt March.
+Puccini wrote La Bohème.
+Rossini wrote The Barber of Seville.
+Vivaldi composed The Four Seasons.
+Don Giovanni is my favorite opera.
+Madama Butterfly opens next week.
+We saw Carmen at the opera house.
+Tosca was sold out.
+La Traviata starts at seven.
+Rigoletto has a famous tenor aria.
+Don Quixote is a long book.
+Cervantes wrote Don Quixote in two parts.
+Read The Name of the Rose by Umberto Eco.
+Italo Calvino wrote Invisible Cities.
+Elena Ferrante wrote My Brilliant Friend.
+Isabel Allende has a new book.
+Jorge Luis Borges wrote short stories.
+Pablo Neruda won the Nobel Prize.
+Fernando Pessoa used many pen names.
+José Saramago wrote Blindness.
+Paulo Coelho wrote The Alchemist.
+Juventus lost at home.
+AC Milan signed a new striker.
+Inter Milan topped the table.
+Real Madrid won the Champions League.
+Atlético Madrid drew again.
+Benfica beat Porto on Sunday.
+Sporting Lisbon is playing tonight.
+Bayern Munich scored four.
+Borussia Dortmund has a young squad.
+Paris Saint-Germain bought another star.
+Olympique Lyonnais is rebuilding.
+Napoli won the league.
+Roma fired their coach.
+Lazio is struggling this season.
+Fiorentina plays in purple.
+Sevilla won the Europa League again.
+Valencia has a new stadium.
+Saint Francis of Assisi loved animals.
+Santa Maria Novella is near the station.
+San Francisco is foggy today.
+Los Angeles traffic is terrible.
+Las Vegas is in the desert.
+Santa Fe is the capital of New Mexico.
+San Diego has great weather.
+Sacramento is the capital of California.
+Saint Petersburg is beautiful in summer.
+Montreal hosted the 1976 Olympics.
+Quebec City has an old town.
+Buenos Aires is huge.
+Rio de Janeiro hosted the Olympics in 2016.
+Mexico City sits at high altitude.
+Lima is the capital of Peru.
+Santiago is surrounded by mountains.
+Bogotá is pretty high up too.
+Havana has classic cars everywhere.
+Venice is sinking slowly.
+Florence is full of art.
+Verona has a Roman arena.
+Bologna is known for its food.
+Torino hosted the Winter Olympics.
+Genova has a big port.
+Palermo is the capital of Sicily.
+Sardinia has beautiful beaches.
+Tuscany is famous for its hills.
+Lake Como is stunning.
+Amalfi is on the coast.
+Sevilla gets very hot in summer.
+Granada has the Alhambra.
+Madrid is the capital of Spain.
+We flew into Málaga on Tuesday.
+Valencia is famous for oranges.
+Bilbao has the Guggenheim.
+Toledo is a medieval city.
+Lisbon has steep hills.
+Coimbra has an old university.
+Faro is in the Algarve.
+Marseille is on the Mediterranean.
+Nice is lovely in winter.
+Toulouse is called the pink city.
+Strasbourg is close to Germany.
+Montpellier is a student town.
+Grenoble is near the Alps.
+Avignon was once home to the popes.
+Chamonix is great for skiing.
+München is the German name for Munich.
+Düsseldorf has a long riverside promenade.
+Köln has a huge cathedral.
+Hamburg has more bridges than Venice.
+Zürich is expensive.
+Genève hosts many international organizations.
+Salzburg is Mozart's birthplace.
+Vienna has wonderful coffee houses.
+Osaka is known for street food.
+Tokyo is enormous.
+Hokkaido gets lots of snow.
+Nara has friendly deer.
+Hiroshima has a peace memorial.
+Yokohama has a big Chinatown.
+Mumbai is busy all year.
+Kolkata used to be called Calcutta.
+Chennai is on the east coast.
+Bengaluru is a tech hub.
+Hyderabad is famous for biryani.
+Kerala has beautiful backwaters.
+Goa has great beaches.
+Jaipur is called the pink city too.
+Varanasi sits on the Ganges.
+Darjeeling is known for tea.
+Meet me on Via Roma.
+The shop is on Rue de Rivoli.
+The office moved to Calle Mayor.
+Turn left onto Avenida Paulista.
+The hotel is on Rua Augusta.
+Take the Champs-Élysées to the Arc de Triomphe.
+The bar is just off Las Ramblas.
+We had dinner at Trattoria da Enzo.
+Book a table at La Taverna.
+Osteria Francescana is hard to get into.
+El Bulli closed years ago.
+Pizzeria Bianco is worth the wait.
+Le Bernardin needs a reservation.
+Café de Flore is always crowded.
+The meeting is at Hotel Danieli.
+Meet at Piazza San Marco.
+Piazza Navona is packed.
+Plaza Mayor is right around the corner.
+Plaça de Catalunya is the main square.
+The Uffizi Gallery opens at nine.
+The Louvre is closed on Tuesdays.
+The Prado has a Velázquez exhibition.
+Musée d'Orsay has the Impressionists.
+The Vatican Museums were crowded.
+The Colosseum tickets are sold out.
+The Duomo is beautiful at sunset.
+The Sagrada Família is still being built.
+Mont Saint-Michel is cut off at high tide.
+Machu Picchu is worth the hike.
+Fushimi Inari has thousands of gates.
+The Taj Mahal is in Agra.
+Giovanni is here.
+Call Marco back.
+Paolo said no.
+Pierre just arrived.
+Ask Hiroshi.
+Thanks, Ramón.
+Lucia says hi.
+Email Dominique today.
+Raúl is on leave.
+Stefano left early.
+Beatriz will call later.
+Ignacio missed the meeting.
+Joaquín is in the lobby.
+Sebastián sent the invoice.
+Mateo starts on Monday.
+Inés booked the room.
+Margarida is out sick.
+João fixed the bug.
+Gonçalo sent a draft.
+Tiago cancelled lunch.
+Rodrigo needs a ride.
+Klaus approved it.
+Jürgen sent the contract.
+Frau Schneider called.
+Herr Becker is waiting.
+Yuki is typing.
+Kenji will join later.
+Haruto shared the file.
+Sakura's birthday is Sunday.
+Aiko loved the movie.
+Mr. Tanaka confirmed.
+Ms. Suzuki is in Osaka.
+Arjun replied.
+Rahul is presenting.
+Ananya finished the report.
+Deepika booked the flights.
+Vikram will drive.
+Lakshmi sent the menu.
+Sanjay is online.
+Ravi called twice.
+Kavya says thanks.
+Aditya joined the team.
+Sophie Dubois accepted.
+Amélie loved Paris.
+François is cooking tonight.
+Hélène sent flowers.
+Benoît will be late.
+Céline is singing tonight.
+Thierry signed the lease.
+Gérard needs the forms.
+Mathieu forgot his keys.
+Camille won the prize.
+Chloé is at the gym.
+Guillaume called again.
+Margaux replied yes.
+Agnès is in Lyon.
+Giovanni moved the call to Friday.
+Maria Garcia booked the conference room for Thursday.
+I've added Carlos Mendoza to the guest list.
+Your package from Yamamoto Trading has shipped.
+Dr. Patel's office called to reschedule.
+Professor Bianchi posted the exam results.
+Sergio and Alessandra are getting married in June.
+The email from Hans Weber is about the invoice.
+Natalia Romero wants to know if you're free for lunch.
+Fatima and Diego are coming to dinner.
+Akiko Nakamura will present the quarterly results.
+Pietro asked whether the deadline can move.
+I'll forward the notes to Mariana Silva.
+Nicolás left a voicemail about the car.
+Mrs. López will water the plants while you're away.
+Gianluca recommended a restaurant near the station.
+The book club is reading something by Natsume Soseki.
+Esperanza is the name of the new boat.
+Your dentist, Dr. Moreau, is running twenty minutes behind.
+I found the receipt from Bar Italia.
+Rosa's flight lands at 4:15.
+Fernando and Lucía just bought a house in Valencia.
+Grandma Rosaria turns ninety on Saturday.
+Uncle Vittorio sent a birthday card.
+Aunt Concetta called while you were out.
+Your cousin Hiroko is visiting in April.
+Mr. Gómez left a message.
+Matilde from accounting needs your signature.
+The quote from Ferreira Builders came in lower than expected.
+Ramírez Plumbing can come out on Tuesday.
+I've booked you a table at Osteria del Ponte for 8.
+Marcello recommended the carbonara at Da Enzo.
+The Gutiérrez family moved in next door.
+Mr. and Mrs. Kobayashi sent a thank-you note.
+Shreya Venkataraman accepted the meeting.
+Your appointment with Dr. Iyer is at 10:30.
+Kiran Chatterjee shared a document with you.
+Anand Krishnamurthy is presenting at the conference.
+Siddharth Banerjee will review the pull request.
+Meera Subramanian sent the final draft.
+Jean-Luc Picard is the captain of the Enterprise in The Next Generation.
+I think Giuseppe will want to see the numbers before Friday's meeting.
+Our train from Milano Centrale to Venezia Santa Lucia leaves at 9:05.
+The conference in Lisbon was moved online because of the strike.
+After Florence, we're driving down to Siena and then to Montepulciano.
+José told me the restaurant on Calle de Alcalá closed last year.
+Priya Raghunathan and Takahashi are leading the new project together.
+The Bengali translation needs a second reviewer before it ships.
+If you're in Bordeaux, the wine tours in Saint-Émilion are worth a day.
+Ask Dr. Fischer whether the results are back from the lab.
+The documentary about Ayrton Senna is really well made.
+Michelangelo spent four years painting the Sistine Chapel ceiling.
+The Medici family ruled Florence for generations.
+Lorenzo de' Medici was a major patron of the arts.
+Hernán Cortés arrived in Mexico in 1519.
+Vasco da Gama sailed to India around Africa.
+Ferdinand Magellan died before his crew finished the voyage.
+Amerigo Vespucci gave his name to the Americas.
+Christopher Columbus sailed from Palos de la Frontera in 1492.
+Simón Bolívar is a national hero in several South American countries.
+Che Guevara was born in Rosario, Argentina.
+Eva Perón was known as Evita.
+Joan of Arc was burned at the stake in Rouen.
+Marie Curie won two Nobel Prizes.
+Louis Pasteur developed the rabies vaccine.
+Jacques Cousteau co-invented the Aqua-Lung.
+Albert Camus won the Nobel Prize in Literature in 1957.
+Jean-Paul Sartre declined the Nobel Prize.
+Antoine de Saint-Exupéry wrote The Little Prince.
+Alexandre Dumas wrote The Three Musketeers.
+Jules Verne imagined submarines before they were practical.
+Gustave Eiffel designed the tower in Paris.
+Coco Chanel opened her first shop in 1910.
+Édith Piaf sang about having no regrets.
+Luciano Pavarotti sang at the World Cup concert in 1990.
+Andrea Bocelli is touring next year.
+Enrico Caruso was a famous tenor.
+Maria Callas was one of the greatest sopranos.
+Federico Fellini directed La Dolce Vita.
+Sophia Loren won an Academy Award.
+Roberto Benigni won an Oscar for Life Is Beautiful.
+Pedro Almodóvar has a new film coming out.
+Penélope Cruz starred in that one.
+Antonio Banderas voiced Puss in Boots.
+Salvador Dalí painted melting clocks.
+Diego Velázquez painted Las Meninas.
+Francisco Goya painted dark scenes late in life.
+Joan Miró used bright colors.
+Rembrandt lived in Amsterdam.
+Vincent van Gogh painted The Starry Night.
+Albrecht Dürer was a master printmaker.
+Friedrich Nietzsche wrote Thus Spoke Zarathustra.
+Goethe wrote Faust.
+Franz Kafka wrote The Metamorphosis.
+Thomas Mann wrote The Magic Mountain.
+Yukio Mishima was also a playwright.
+Ichiro Suzuki played for the Seattle Mariners.
+Shohei Ohtani signed with the Dodgers.
+Naomi Osaka won the US Open.
+Kei Nishikori reached the final.
+Sachin Tendulkar scored a hundred international centuries.
+Virat Kohli made another fifty.
+Srinivasa Ramanujan was a self-taught mathematician.
+Aryabhata gave a close approximation of pi.
+Amartya Sen won the Nobel Prize in Economics.
+Indira Gandhi was prime minister of India.
+A. R. Rahman composed the score.
+Lata Mangeshkar recorded thousands of songs.
+Shah Rukh Khan has a new film out.
+Pelé won three World Cups.
+Ronaldinho had amazing skills.
+Neymar is injured again.
+Kylian Mbappé moved to Madrid.
+Zinedine Zidane coached Real Madrid.
+Thierry Henry is Arsenal's top scorer.
+Andrea Pirlo was a great passer.
+Francesco Totti played his whole career for Roma.
+Paolo Maldini spent his entire career at Milan.
+Gianluigi Buffon kept goal for decades.
+Diego Maradona scored the Hand of God goal.
+Sergio Agüero scored the title winner for City.
+Iker Casillas captained Spain.
+Andrés Iniesta scored in the World Cup final.
+Xavi Hernández is coaching now.
+Luka Modrić won the Ballon d'Or.
+Fernando Alonso is still racing.
+Carlos Sainz moved to Williams.
+Charles Leclerc drives for Ferrari.
+Michael Schumacher won seven titles.
+Sebastian Vettel retired from Formula One.
+Valentino Rossi won nine world titles.
+Marc Márquez is back on top.
+Saint Augustine wrote the Confessions.
+Thomas Aquinas wrote the Summa Theologica.
+Saint Teresa of Ávila was a mystic.
+Saint Ignatius of Loyola founded the Jesuits.
+Saint Francis Xavier traveled to Japan.
+Padre Pio is buried in San Giovanni Rotondo.
+The Basilica of Saint Anthony is in Padova.
+Ask Bianca.
+Nadia is here.
+Hugo wants coffee.
+Fabio sent flowers.
+Emilio is on holiday.
+Rocío loved the book.
+Alessandro needs help.
+Vincenzo is calling.
+Mariko said thanks.
+Ryo booked the hotel.
+Pooja is driving tonight.
+Nikhil fixed it.
+Reply to Federica.
+Forward this to Enzo.
+Call Mrs. Bassi.
+Lunch with Rosalía on Friday.
+Dinner at Luigi's tonight.
+Meet Joaquim at the station.
+Inés and Tomás arrived.
+We're flying to Napoli.
+The train to Firenze is delayed.
+Pick up Matías from school.
+Bastien says hello.
+Is Giorgio coming?
+Did Esteban call?
+Send the photos to Ottavio.
+We're hiking near Cortina next week.

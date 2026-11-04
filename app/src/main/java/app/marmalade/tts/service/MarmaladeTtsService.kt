@@ -35,10 +35,12 @@ import app.marmalade.tts.engine.pocket.PocketVoiceFiles
 import app.marmalade.tts.engine.SynthAudio
 import app.marmalade.tts.engine.TtsEngine
 import app.marmalade.tts.lang.LangDetector
+import app.marmalade.tts.lang.LanguageRoute
 import app.marmalade.tts.lang.UtteranceLanguage
 import app.marmalade.tts.lang.VoiceForLanguage
 import app.marmalade.tts.preprocessing.EmojiProsody
 import app.marmalade.tts.preprocessing.Emotion
+import app.marmalade.tts.preprocessing.EngineProfiles
 import app.marmalade.tts.preprocessing.Preprocessor
 import dagger.hilt.android.AndroidEntryPoint
 import java.util.concurrent.ConcurrentHashMap
@@ -179,7 +181,7 @@ class MarmaladeTtsService : TextToSpeechService() {
 
     @Inject lateinit var latency: VoiceLatencyTracker
 
-    @Inject lateinit var langDetector: LangDetector
+    @Inject lateinit var languageRoute: LanguageRoute
 
     @Inject lateinit var installer: EngineInstaller
 
@@ -549,9 +551,13 @@ class MarmaladeTtsService : TextToSpeechService() {
         // preserved even on first synthesis after install. Rules are
         // looked up per-engine so a user who curates kokoro's ruleset
         // separately from kitten's gets the right behaviour.
-        val enabled = rulesCache[engineName]
-            ?: runBlocking { settings.enabledRules(engineName).first() }
-                .also { rulesCache[engineName] = it }
+        val enabled = EngineProfiles.forUtterance(
+            engineName,
+            rulesCache[engineName]
+                ?: runBlocking { settings.enabledRules(engineName).first() }
+                    .also { rulesCache[engineName] = it },
+            params.phonemizationLanguage,
+        )
 
         // Info, so release builds keep it: the release gate checks that each
         // row was spoken by the voice it asked for, at its rate (#50: a
@@ -1025,8 +1031,11 @@ class MarmaladeTtsService : TextToSpeechService() {
      *   with no language, so it never opts in. A voice name that echoes the
      *   alias's own (Android's auto-fill) does not stop the reroute.
      * - The **request's** language no longer picks a voice or a language.
-     *   It survives solely as the fallback for when detection abstains —
-     *   too little text, or two languages too close to call.
+     *   Text that isn't clearly in another language is in its prior's
+     *   (#134, [LanguageRoute]): the voice's own when it speaks one
+     *   non-English language (a Kokoro `ff_siwis`), else the request's
+     *   (which is the system locale's for a client that sets none). A lone
+     *   name or loanword never moves it.
      * - Detection is per utterance, never per chunk, and never guesses a
      *   region: the en-US / en-GB split comes from the voice's own
      *   catalog default, via `LangDetector.espeakCodeFor`.
@@ -1040,10 +1049,13 @@ class MarmaladeTtsService : TextToSpeechService() {
         val stored = params.phonemizationLanguage
         if (!UtteranceLanguage.isAuto(engine, stored)) return params
 
-        // Detection first; the request's locale is only the uncertainty
-        // fallback now.
-        val detected = langDetector.detect(text)
-        val language = detected ?: TtsLocales.toIso2Language(request.language)
+        val prior = languageRoute.priorFor(
+            engine,
+            params.voiceId,
+            stored,
+            base = languageRoute.requestOrLocale(TtsLocales.toIso2Language(request.language)),
+        )
+        val language = languageRoute.utteranceLanguage(text, prior)
 
         // What the voice we already have would do with this language.
         // Kokoro phonemizes through espeak in every language we ship, so
@@ -1057,7 +1069,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         if (engine == KokoroDirectVoiceCatalog.ENGINE) {
             Log.d(
                 TAG,
-                "auto language: detected=$detected → " +
+                "auto language: prior=$prior → $language, " +
                     "phonemization=${selfRendered.phonemizationLanguage}",
             )
             return selfRendered
@@ -1069,7 +1081,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         // installed the voice stands and renders it itself (Max,
         // 2026-08-08: Kitten's accented non-English is "not good but not
         // unusable — better than nothing").
-        if (language == null || language == TtsLocales.BASELINE_LANGUAGE) {
+        if (language == TtsLocales.BASELINE_LANGUAGE) {
             return selfRendered
         }
         // No check of request.voiceName here: a caller's deliberate pick
@@ -1095,7 +1107,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         val voiceEspeak = UtteranceLanguage.espeakFor(voice.engine, voice.id, language)
         Log.d(
             TAG,
-            "auto language: detected=$language on ${params.voiceId} → " +
+            "auto language: prior=$prior → $language on ${params.voiceId} → " +
                 "voice=${voice.id} phonemization=$voiceEspeak",
         )
         // The alias's offline fallback is dropped: it points at another

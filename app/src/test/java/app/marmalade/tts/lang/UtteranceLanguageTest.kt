@@ -4,6 +4,7 @@ import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.PocketVoiceCatalog
 import java.io.File
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -17,9 +18,10 @@ import org.junit.Test
  */
 class UtteranceLanguageTest {
 
-    private val detector = LangDetector(
-        File("src/main/assets/langdetect.tab").readLines(),
-    )
+    private var locale: Locale = Locale.ENGLISH
+    private val route = LanguageRoute(
+        LangDetector(File("src/main/assets/langdetect.tab").readLines(), systemCjk = null),
+    ) { locale }
 
     private val kokoro = KokoroDirectVoiceCatalog.ENGINE
     private val kitten = KittenDirectVoiceCatalog.ENGINE
@@ -52,8 +54,8 @@ class UtteranceLanguageTest {
     fun anExplicitCodeIsNeverDetection() {
         assertFalse(UtteranceLanguage.isAuto(kokoro, "ja"))
         assertFalse(UtteranceLanguage.isAuto(kitten, "en-us"))
-        assertEquals("ja", UtteranceLanguage.resolve(detector, kokoro, bella, "ja", spanish))
-        assertEquals("en-us", UtteranceLanguage.resolve(detector, kitten, kittenBella, "en-us", spanish))
+        assertEquals("ja", UtteranceLanguage.resolve(route, kokoro, bella, "ja", spanish))
+        assertEquals("en-us", UtteranceLanguage.resolve(route, kitten, kittenBella, "en-us", spanish))
     }
 
     // -- Kitten renders the detected language itself -------------------------
@@ -62,7 +64,7 @@ class UtteranceLanguageTest {
     fun kittenAutoEnglishStaysEnglish() {
         assertEquals(
             "en-us",
-            UtteranceLanguage.resolve(detector, kitten, kittenBella, LangDetector.AUTO, english),
+            UtteranceLanguage.resolve(route, kitten, kittenBella, LangDetector.AUTO, english),
         )
     }
 
@@ -73,7 +75,7 @@ class UtteranceLanguageTest {
         // the system TTS service's business, above this.
         assertEquals(
             "es",
-            UtteranceLanguage.resolve(detector, kitten, kittenBella, LangDetector.AUTO, spanish),
+            UtteranceLanguage.resolve(route, kitten, kittenBella, LangDetector.AUTO, spanish),
         )
     }
 
@@ -84,19 +86,32 @@ class UtteranceLanguageTest {
         assertEquals(
             "ja",
             UtteranceLanguage.resolve(
-                detector, kitten, kittenBella, LangDetector.AUTO, "\u3053\u3093\u306b\u3061\u306f\u3001\u5143\u6c17\u3067\u3059\u304b\uff1f",
+                route, kitten, kittenBella, LangDetector.AUTO, "\u3053\u3093\u306b\u3061\u306f\u3001\u5143\u6c17\u3067\u3059\u304b\uff1f",
             ),
         )
     }
 
     @Test
-    fun kittenAutoFallsBackToTheRequestLanguageWhenUnsure() {
-        assertEquals(
-            "fr-fr",
-            UtteranceLanguage.resolve(
-                detector, kitten, kittenBella, LangDetector.AUTO, "OK", fallback = "fr",
-            ),
-        )
+    fun unclearTextFollowsTheSystemLocale() {
+        // #134: "OK" is no evidence of any language, so it is the locale's.
+        locale = Locale.FRANCE
+        assertEquals("fr-fr", UtteranceLanguage.resolve(route, kitten, kittenBella, LangDetector.AUTO, "OK"))
+        assertEquals("fr-fr", UtteranceLanguage.resolve(route, kokoro, bella, null, "OK"))
+        locale = Locale.US
+        assertEquals("en-us", UtteranceLanguage.resolve(route, kokoro, bella, null, "OK"))
+    }
+
+    @Test
+    fun unclearTextOnANonEnglishKokoroVoiceFollowsTheVoice() {
+        // #44b: an auto Kokoro voice that isn't English is the prior.
+        val siwis = KokoroDirectVoiceCatalog.voiceId("ff_siwis")
+        assertEquals("fr-fr", UtteranceLanguage.resolve(route, kokoro, siwis, null, "Marco Polo"))
+        assertEquals("en-us", UtteranceLanguage.resolve(route, kokoro, siwis, null, english))
+    }
+
+    @Test
+    fun aLoneNameNeverFlipsTheLanguage() {
+        assertEquals("en-us", UtteranceLanguage.resolve(route, kokoro, bella, null, "Marco Polo traveled to China."))
     }
 
     @Test
@@ -117,7 +132,7 @@ class UtteranceLanguageTest {
         assertEquals("en-gb", UtteranceLanguage.espeakFor(kokoro, lewis, "en"))
         assertEquals(
             "es",
-            UtteranceLanguage.resolve(detector, kokoro, bella, null, spanish),
+            UtteranceLanguage.resolve(route, kokoro, bella, null, spanish),
         )
     }
 
@@ -129,7 +144,7 @@ class UtteranceLanguageTest {
         assertEquals("de", UtteranceLanguage.espeakFor(kokoro, bella, "de"))
         assertEquals("bg", UtteranceLanguage.espeakFor(kokoro, lewis, "bg"))
         // Explicit codes always pass through resolve untouched (never detection).
-        assertEquals("de", UtteranceLanguage.resolve(detector, kokoro, bella, "de", english))
+        assertEquals("de", UtteranceLanguage.resolve(route, kokoro, bella, "de", english))
     }
 
     @Test
@@ -140,7 +155,7 @@ class UtteranceLanguageTest {
         assertNull(UtteranceLanguage.espeakFor(pocket, PocketVoiceCatalog.DEFAULT_VOICE_ID, "es"))
         assertNull(
             UtteranceLanguage.resolve(
-                detector, pocket, PocketVoiceCatalog.DEFAULT_VOICE_ID, LangDetector.AUTO, spanish,
+                route, pocket, PocketVoiceCatalog.DEFAULT_VOICE_ID, LangDetector.AUTO, spanish,
             ),
         )
     }

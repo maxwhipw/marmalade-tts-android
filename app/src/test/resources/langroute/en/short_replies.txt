@@ -1,0 +1,261 @@
+# Short English replies and interjections, one to four words each.
+Not quite.
+Linux rules.
+Sure thing.
+Got it.
+Fair point.
+Nope.
+On it!
+Sounds good to me.
+Hmm, maybe.
+Done and dusted.
+Yes.
+No.
+Okay.
+Alright.
+Absolutely.
+Definitely not.
+Of course.
+No problem.
+No worries.
+You bet.
+Will do.
+Makes sense.
+Good call.
+Nice one!
+Thanks!
+Thank you.
+Thanks a lot.
+Much appreciated.
+Cheers!
+Right away.
+Coming up.
+Hold on.
+One sec.
+Just a moment.
+Give me a minute.
+Let me check.
+Checking now.
+Looking into it.
+Good question.
+Tough call.
+Hard to say.
+Not sure.
+I think so.
+I don't think so.
+Probably not.
+Maybe later.
+Not yet.
+Almost there.
+Nearly done.
+All done.
+Finished!
+That works.
+That's fine.
+Fine by me.
+Works for me.
+Perfect.
+Great!
+Excellent.
+Brilliant!
+Lovely.
+Awesome.
+Cool.
+Neat.
+Sweet!
+Wow.
+Whoa!
+Oops.
+My bad.
+Sorry about that.
+Apologies.
+Never mind.
+Forget it.
+Moving on.
+Next one.
+What else?
+Anything else?
+Really?
+Seriously?
+Are you sure?
+Why not?
+How so?
+Since when?
+Like what?
+Such as?
+Go ahead.
+Go for it.
+Carry on.
+Keep going.
+Stop there.
+That's enough.
+Hang on a sec.
+Wait, what?
+Say that again?
+Pardon?
+Come again?
+I see.
+Understood.
+Noted.
+Roger that.
+Copy that.
+Agreed.
+Totally agree.
+Same here.
+Me too.
+Me neither.
+Not me.
+Exactly!
+Precisely.
+Spot on.
+Close enough.
+Not bad.
+Pretty good.
+Could be better.
+Good enough.
+So far so good.
+Fingers crossed.
+Good luck!
+Have fun!
+Take care.
+See you soon.
+See you later.
+Good night.
+Good morning!
+Morning!
+Hello!
+Hey.
+Welcome back.
+Long time no see.
+Bye for now.
+Goodbye.
+Happy to help.
+Anytime.
+My pleasure.
+Glad it worked.
+Nice work.
+Well done!
+Great job.
+Good job
+Keep it up.
+You're right.
+You're welcome.
+Fair enough.
+Point taken.
+Good to know.
+Interesting.
+Huh.
+Uh oh.
+Yikes.
+Ouch.
+Oh no.
+Oh well.
+Oh, nice.
+Ah, got it.
+Ah, I see.
+Right.
+Right, okay.
+Okay then.
+Okay, sure.
+Sure, why not?
+Not really.
+More or less.
+Not at all.
+Not exactly.
+Not today.
+Tomorrow, then.
+Sounds like a plan.
+Deal.
+It's a deal.
+Count me in.
+Count me out.
+I'm in.
+I'm out.
+Skip it.
+Try again.
+Retry?
+One more time.
+Final answer.
+That's it.
+That's everything.
+No luck.
+No change.
+Still broken.
+Fixed it.
+It works!
+It's live.
+Ship it!
+Merged.
+Pushed.
+Saved.
+Sent!
+Confirmed.
+Already done.
+Piece of cake.
+No sweat.
+Big if true.
+Love it!
+Not a fan.
+Big fan.
+Bad idea.
+Great idea!
+Smart move.
+Makes no sense.
+Strange, huh?
+Very funny.
+Haha, nice.
+lol
+Yep.
+Yup!
+Yeah.
+Yeah, sure.
+Nah.
+Nah, I'm good.
+All good.
+All set.
+Ready when you are.
+Let's go!
+Let's do it.
+Here we go.
+There you go.
+Bingo!
+Nailed it.
+Close call.
+Finally!
+Just kidding.
+Honestly?
+Frankly, no.
+Absolutely not.
+Without a doubt.
+For sure.
+Certainly.
+With pleasure.
+Easy peasy.
+Good catch.
+Thanks for asking.
+Python it is.
+Vim forever.
+Rust rocks.
+Tabs, not spaces.
+Coffee first.
+Back soon.
+I'm back.
+brb
+Over to you.
+Your call.
+Up to you.
+Either works.
+Both, please.
+The second one.
+Option B.
+Plan A.
+Yes, please.
+No, thanks.
+Maybe tomorrow?
+Why?
+When?
+Which one?
+How long?
+What time?
+Five more minutes.
+Never.

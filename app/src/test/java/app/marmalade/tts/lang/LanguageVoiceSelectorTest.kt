@@ -8,6 +8,7 @@ import app.marmalade.tts.ui.screen.FakeAliasDao
 import app.marmalade.tts.ui.screen.FakeDao
 import app.marmalade.tts.ui.screen.FakeSettings
 import java.io.File
+import java.util.Locale
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -21,6 +22,7 @@ import org.junit.Test
 class LanguageVoiceSelectorTest {
 
     private val kokoro = KokoroDirectVoiceCatalog.ENGINE
+    private var locale: Locale = Locale.ENGLISH
     private val heart = alias("id-heart", "af_heart", createdAt = 1)
 
     private val chinese = "这是一个关于果酱的故事。我们今天去市场买了很多橙子，他们说这个应用可以读出文章。"
@@ -109,10 +111,34 @@ class LanguageVoiceSelectorTest {
         assertEquals(VoiceChoice.Alias(heart.id, heart.voiceId, kokoro, 1.0f), choice)
     }
 
-    /** Detection abstains: the German voice keeps reading, it is never swapped for an English default. */
+    /** Unclear text is the German voice's language (#134): it is never swapped for an English default. */
     @Test
     fun `text the detector can't place stays on a German primary`() = runBlocking {
         assertEquals(VoiceChoice.Primary, selector(thorsten, heart, assets = bothEngines).select("OK 42", "article", "ReaderVoice"))
+    }
+
+    /** #134: names carry no evidence ("Marco Polo" read as Italian before). */
+    @Test
+    fun `a share full of names stays on an English primary`() = runBlocking {
+        val sara = alias("id-sara", "if_sara", createdAt = 2)
+        assertEquals(VoiceChoice.Primary, selector(heart, sara).select("Marco Polo traveled to China.", "share", "ShareVoice"))
+    }
+
+    /** #134: unclear text is in the system locale's language when the primary's voice is English. */
+    @Test
+    fun `unclear text on an English primary follows the locale`() = runBlocking {
+        locale = Locale.FRANCE
+        val choice = selector(heart).select("OK 42", "share", "ShareVoice")
+
+        choice as VoiceChoice.Installed
+        assertEquals("fr-FR", KokoroDirectVoiceCatalog.languageFor(choice.voiceId.substringAfter(':')))
+    }
+
+    /** #44b: a primary voice in one non-English language keeps unclear text, whatever the locale. */
+    @Test
+    fun `unclear text stays on a French primary`() = runBlocking {
+        val siwis = alias("id-siwis", "ff_siwis", createdAt = 1)
+        assertEquals(VoiceChoice.Primary, selector(siwis, heart).select("OK 42", "share", "ShareVoice"))
     }
 
     // -- Helpers -------------------------------------------------------------------
@@ -125,7 +151,7 @@ class LanguageVoiceSelectorTest {
         val settings = FakeSettings(initialId = primary.voiceId)
         runBlocking { settings.setPrimaryAliasId(primary.id) }
         return LanguageVoiceSelector(
-            detector = LangDetector(File("src/main/assets/langdetect.tab").readLines(), systemCjk = null),
+            route = LanguageRoute(LangDetector(File("src/main/assets/langdetect.tab").readLines(), systemCjk = null)) { locale },
             settings = settings,
             aliasDao = FakeAliasDao(initial = listOf(primary) + others),
             voiceDao = FakeDao(KokoroDirectVoiceCatalog.voices + KokoroGermanVoiceCatalog.voices),

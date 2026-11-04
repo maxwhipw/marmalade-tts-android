@@ -116,6 +116,11 @@ its entry here in the same change.
 - **Phonemes.** The sound symbols an engine speaks from. Kitten, Kokoro and
   VITS take phonemes; Pocket reads text directly and learned pronunciation
   itself.
+- **Prior language.** The language text is taken to be in when nothing in
+  it clearly says otherwise (#134): an alias's explicit language, else the
+  voice's own when it isn't English, else the system locale's (on system
+  TTS, the request's). A lone name or loanword never moves text off it.
+  Code: `LanguageRoute` in `lang/`.
 - **G2P (grapheme-to-phoneme).** Turning written words into phonemes. Today
   that is espeak-ng (built into the APK) plus our per-language fixups. See
   the agent-wiki long-term plan for the alternatives.
