@@ -116,17 +116,6 @@ class LangDetector(
         return if (han >= HAN_ZH_MIN) "zh" else systemCjk
     }
 
-    /**
-     * [requested] with the [AUTO] sentinel replaced by a detection on
-     * [text]. Any other value passes through untouched — an explicit
-     * choice always outranks detection.
-     *
-     * [voiceDefault] is the voice's own catalog espeak code, which
-     * [espeakCodeFor] needs to decide the English region.
-     */
-    fun resolve(requested: String?, text: String, voiceDefault: String?): String? =
-        if (requested != AUTO) requested else espeakCodeFor(detect(text), voiceDefault)
-
     private fun trigramDetect(text: String): String? {
         val norm = normalize(text)
         if (norm.isEmpty()) return null

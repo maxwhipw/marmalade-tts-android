@@ -239,22 +239,6 @@ class LangDetectorTest {
         assertEquals("zh", detector.detect("𠀀𠀁 我们今天"))
     }
 
-    // -- the AUTO sentinel ---------------------------------------------------
-
-    @Test
-    fun resolveOnlyActsOnTheAutoSentinel() {
-        assertEquals("ja", detector.resolve("ja", "Votre téléchargement est terminé.", "en-us"))
-        assertNull(detector.resolve(null, "Votre téléchargement est terminé.", "en-us"))
-        assertEquals(
-            "fr-fr",
-            detector.resolve(
-                LangDetector.AUTO,
-                "Votre téléchargement est terminé et le fichier est prêt.",
-                "ja",
-            ),
-        )
-    }
-
     // -- the espeak mapping --------------------------------------------------
 
     @Test
