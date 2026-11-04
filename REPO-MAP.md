@@ -1166,7 +1166,8 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     engine. Locks are always taken engine first. `uninstall` cancels any
     install of the engine and its packs, then takes all their locks and
     resets the pack states; `uninstallPack` cancels that pack's install the
-    same way (#141). The Engines screen's pack count mirrors every pack's
+    same way (#141), then re-probes the pack's engine (`publishProbe`), so the
+    engine's card leaves Installed with its last pack (#142). The Engines screen's pack count mirrors every pack's
     state flow (as the engine page does), so it follows an engine uninstall. `uninstallPack` and a pack's update release
     only that pack (`NativeEngineHandle.releasePack` →
     `TtsEngine.releasePack`, which `VitsDirectEngine` overrides), so a read
@@ -2044,6 +2045,21 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   synthesis never runs into a release (`PocketEngine.release()` aborts a
   running synthesis). The wait lasts as long as that release (closing the
   engine's sessions, after any warmup or benchmark holding its locks).
+
+- **A synthesis can queue on an engine's synth lock behind a `release()`
+  (#142).** It passed the loaded check (`env != null`) before the release
+  began, so clearing fields in another order can't help. Pocket and PocketDev
+  hold `synthLock` for the whole utterance and take it through
+  `withLockLoaded` (`engine/LoadedLock.kt`), which rechecks `env` under the
+  lock and loads again if a release ran meanwhile. PocketDev NPE'd on
+  `bundle!!`; Pocket's `readEmbCache` threw inside a catch-all that deleted
+  the voice's `.emb`. Kitten, Kokoro and VITS take the lock per ORT call and
+  read fields with `?: error(...)` (VITS's captured pack hits ORT's own
+  closed-session check), so theirs fails as an ordinary error, like a release
+  between chunks. `PocketReleaseRaceTest` fakes a loaded engine on the JVM:
+  `ShadowOrtEnvironment` (Robolectric, `instrumentedPackages =
+  ["ai.onnxruntime"]`) skips ORT's native static init, and an
+  `OrtEnvironment` allocated without its constructor stands in as `env`.
 
 - **Never call `TtsEngine.release()` on an engine that may be reading.**
   Kokoro, Kitten and VITS check `env` per chunk and Pocket aborts, so a

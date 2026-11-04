@@ -141,6 +141,12 @@ This project follows [Semantic Versioning](https://semver.org/).
 - **The VITS Marmalade card's voice pack count updates after an uninstall**:
   it kept counting the deleted packs until you left the Engines screen and
   came back.
+- **Removing VITS Marmalade's last voice pack takes it off the Installed
+  list**: the engine stayed listed as installed, with no voices, until you
+  left the Engines screen and came back.
+- **Updating or removing Pocket no longer damages a voice**: a sentence
+  waiting to start at that moment could delete its voice's prepared data, so
+  that voice's next sentence took longer to start.
 - **The speed estimate resets after an engine update even if you leave the
   screen**: an update that finished after you left the Engines screen kept
   the old version's measured speed, which drives the speed-up warning.
