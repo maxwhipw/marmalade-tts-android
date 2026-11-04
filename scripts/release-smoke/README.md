@@ -247,11 +247,60 @@ it is updated the same way (Engines → Update).
 - New engine: add it to `EXPECTED_ENGINES` in `release-smoke.py`, its speed
   voice to `SPEED_VOICES` in `speed.py`, then measure its baseline rows
   (`--engines <name> --write-baseline`).
-- Speed-stage logic: `python3 -m unittest discover scripts/release-smoke`.
+- Speed-stage and network-smoke logic: `python3 -m unittest discover scripts/release-smoke`.
 - A log line that is harmless but matches the error check: add a regex to
   `logcat-allow.txt`, with a comment saying why it is harmless.
 - The probe builds from the SDK's build tools (`build-probe.sh`), outside
   Gradle, so the app's reproducible build is untouched.
+
+## Network smoke (#127)
+
+`network-smoke.py`, also before every release: the rc build sends nothing
+during offline use. PRIVACY.md promises no telemetry, and the build guards
+(`check<Variant>ApkContents`, `…BundleContents`, `…ManifestAllowlist`)
+only catch the libraries we know of; this checks what the app actually does.
+
+It runs on an emulator, not the 6a. Judging the app's traffic needs root:
+an iptables owner match counts the app UID's packets, CONNMARK marks its
+connections, and the emulator's packet capture shows DNS. DNS leaves from
+Android's resolver (netd), not from the app's UID, so no per-UID counter on
+an unrooted phone sees a lookup, and the 6a has neither iptables access nor
+a capture. Same approach as marmalade-stt-android's `network-smoke.py`.
+
+On a fresh, wiped AVD of its own (the AOSP image `scripts/emulator/emulator.sh
+provision` installs; its disk images are deleted afterwards) it:
+
+1. looks up a marker name, installs the rc build and the probe, and starts
+   counting the app UID's packets and connections;
+2. walks the app as a new user would, offline: cold launch, the setup guide
+   (engines skipped, so nothing downloads; a voice preview through
+   `MarmaladeSynthService`), a typed sentence spoken from the Speak tab, every
+   tab. Then every built-in Kitten voice speaks a sentence through the public
+   TTS API, as another app would. No cloud voice, download or shared link;
+3. looks up a second marker name. PASS needs 0 packets and 0 connections from
+   the app's UID, and every DNS query in the capture between the two markers
+   must be Android's own (network validation, network time, key
+   provisioning: `SYSTEM_NAMES` in `network.py`). A repeat that Android
+   answers from its cache never reaches the capture, and sends nothing either;
+4. sends one UDP packet as the app's UID (`su`) after the window. The counter
+   and the connection marks must see it, or the clean numbers prove nothing.
+
+Exit 0 PASS, 1 FAIL, 2 no verdict (setup error, or the UI changed: the walk
+taps by text, see `offline_use`). The report goes to `<work>/report.txt`, next
+to the capture and logcat. Run it on the emulator host (KVM), from a checkout
+there:
+
+```bash
+./gradlew :app:assembleFdroidRelease -PsmokeRelease   # -PsmokeRelease adds x86_64
+scripts/release-smoke/build-probe.sh
+scripts/release-smoke/network-smoke.py --apk app/build/outputs/apk/fdroid/release/app-fdroid-release.apk
+```
+
+A run takes about two minutes. To see it fail,
+`--during 'su {uid},{uid},3003 ping -c 1 -W 2 example.org'` runs a command
+as the app's UID inside the window. The judging logic is in `network.py`,
+tested by `test_network.py` (fixtures: a recorded clean run's DNS, iptables
+and conntrack output).
 
 ## The voice list as other apps see it
 

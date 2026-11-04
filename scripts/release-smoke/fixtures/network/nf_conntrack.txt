@@ -1,0 +1,4 @@
+ipv4     2 unknown  2 409 src=10.0.2.16 dst=224.0.0.22 [UNREPLIED] src=224.0.0.22 dst=10.0.2.16 mark=84 secctx=u:object_r:unlabeled:s0 use=2
+ipv4     2 unknown  2 395 src=0.0.0.0 dst=224.0.0.22 [UNREPLIED] src=224.0.0.22 dst=0.0.0.0 mark=65136 secctx=u:object_r:unlabeled:s0 use=2
+ipv4     2 unknown  2 409 src=10.0.2.15 dst=224.0.0.22 [UNREPLIED] src=224.0.0.22 dst=10.0.2.15 mark=132 secctx=u:object_r:unlabeled:s0 use=2
+ipv4     2 tcp      6 9 CLOSE src=10.0.2.15 dst=10.0.2.2 sport=45156 dport=22 src=10.0.2.2 dst=10.0.2.15 sport=22 dport=45156 [ASSURED] mark=2147483748 secctx=u:object_r:unlabeled:s0 use=2

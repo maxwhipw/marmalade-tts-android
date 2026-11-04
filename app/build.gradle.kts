@@ -187,6 +187,9 @@ android {
             if (project.hasProperty("smokeRelease")) {
                 applicationIdSuffix = ".rc"
                 signingConfig = signingConfigs.getByName("debug")
+                // The emulator's ABI too, for the network smoke test
+                // (scripts/release-smoke/network-smoke.py, #127).
+                ndk { abiFilters += "x86_64" }
             }
         }
     }
