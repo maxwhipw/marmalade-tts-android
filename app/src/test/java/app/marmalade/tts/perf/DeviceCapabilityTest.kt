@@ -21,8 +21,7 @@ import org.robolectric.RobolectricTestRunner
  * [DeviceCapability]'s Tier 1 score and its benchmark-retry policy.
  *
  * Robolectric only for the Context the Kitten engine is constructed with; no
- * model is ever loaded — the fake reports the engine as not installed, which
- * is one of the benchmark's failure exits.
+ * model is ever loaded: the fake is not installed, or fails to load.
  */
 @RunWith(RobolectricTestRunner::class)
 class DeviceCapabilityTest {
@@ -64,7 +63,8 @@ class DeviceCapabilityTest {
     // -- Tier 2 retry policy ---------------------------------------------------
 
     @Test
-    fun `a failed benchmark is not re-run on every probe`() = runTest {
+    fun `without Kitten a probe checks the disk and loads nothing`() = runTest {
+        // A fresh install: the APK carries no engine (#112).
         val ctx: Context = ApplicationProvider.getApplicationContext()
         val settings = NoMeasurementSettings()
         val kitten = CountingKitten(ctx, settings)
@@ -72,9 +72,24 @@ class DeviceCapabilityTest {
 
         assertNull(capability.probe().measuredKittenRtf)
         assertNull(capability.probe().measuredKittenRtf)
+
+        assertEquals(2, kitten.installChecks)
+        assertEquals(0, kitten.loads)
+    }
+
+    @Test
+    fun `Kitten downloaded later is measured by the next probe, and a failed run is not repeated`() = runTest {
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        val settings = NoMeasurementSettings()
+        val kitten = CountingKitten(ctx, settings)
+        val capability = DeviceCapability(kitten, settings)
         assertNull(capability.probe().measuredKittenRtf)
 
-        assertEquals(1, kitten.installChecks)
+        kitten.installed = true
+        assertNull(capability.probe().measuredKittenRtf)
+        assertNull(capability.probe().measuredKittenRtf)
+
+        assertEquals(1, kitten.loads)
     }
 
     @Test
@@ -84,9 +99,10 @@ class DeviceCapabilityTest {
         val settings = NoMeasurementSettings(stale)
         val kitten = CountingKitten(ctx, settings)
 
-        // The re-run fails here (no engine), so the probe falls back to Tier 1.
+        // The re-run fails here (the model doesn't load), so the probe falls back to Tier 1.
+        kitten.installed = true
         assertNull(DeviceCapability(kitten, settings).probe().measuredKittenRtf)
-        assertEquals(1, kitten.installChecks)
+        assertEquals(1, kitten.loads)
     }
 
     @Test
@@ -100,15 +116,14 @@ class DeviceCapabilityTest {
         assertEquals(0, kitten.installChecks)
     }
 
-    /** [stored] as the persisted measurement (none by default); the baked seed already landed. */
+    /** [stored] as the persisted measurement (none by default). */
     private class NoMeasurementSettings(
         stored: KittenRtfMeasurement? = null,
     ) : SettingsRepository(NoOpPreferencesDataStore) {
         override val kittenRtfMeasurement: Flow<KittenRtfMeasurement?> = flowOf(stored)
-        override val bakedDefaultSeeded: Flow<Boolean> = flowOf(true)
     }
 
-    /** Never installed, so every benchmark attempt fails; counts the attempts. */
+    /** Not installed until [installed] is set, and then fails to load; counts both checks. */
     private class CountingKitten(ctx: Context, settings: SettingsRepository) : KittenDirectEngine(
         ctx,
         settings,
@@ -118,11 +133,18 @@ class DeviceCapabilityTest {
             copyAssets = { },
         ),
     ) {
+        var installed = false
         var installChecks = 0
+        var loads = 0
 
         override fun isInstalled(): Boolean {
             installChecks++
-            return false
+            return installed
+        }
+
+        override fun ensureModelLoaded() {
+            loads++
+            throw IllegalStateException("no model in this test")
         }
     }
 }

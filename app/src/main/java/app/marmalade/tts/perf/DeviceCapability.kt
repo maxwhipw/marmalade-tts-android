@@ -9,7 +9,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -18,8 +17,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 // -----------------------------------------------------------------------------
 // Data flow
 // -----------------------------------------------------------------------------
-//   OnboardingViewModel
-//     │  (after the baked Kitten seed has landed)
+//   OnboardingViewModel (and the reader and alias screens)
+//     │
 //     ▼
 //   DeviceProbeSource.probe()
 //     │
@@ -29,7 +28,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 //     └── Tier 2: SettingsRepository.kittenRtfMeasurement
 //                   │
 //                   ├── present ──► use it (benchmark already ran)
-//                   └── absent  ──► KittenDirectEngine.synthesize(BENCH_TEXT)
+//                   └── absent  ──► KittenDirectEngine.synthesize(BENCH_TEXT),
+//                                     │  only once Kitten is downloaded
 //                                     │  wall-clock ÷ audio duration = RTF
 //                                     └──► SettingsRepository.setKittenRtfMeasurement
 //     │
@@ -76,9 +76,8 @@ interface DeviceProbeSource {
      * capability. Safe to call concurrently; safe to call repeatedly —
      * only the first call on a given install pays for the benchmark.
      *
-     * The caller must ensure the baked Kitten engine is on disk first
-     * (see `OnboardingViewModel`'s baked-seed wait); a probe run before
-     * that degrades to Tier 1 rather than failing.
+     * Without Kitten on disk (a fresh install: the APK carries no engine,
+     * #112) the probe degrades to Tier 1 rather than failing.
      */
     suspend fun probe(): DeviceProbe
 }
@@ -91,12 +90,13 @@ interface DeviceProbeSource {
  * always available, including before any engine is installed. It's a proxy,
  * not a measurement — it can't see memory bandwidth or thermal behaviour.
  *
- * **Tier 2** is a real synthesis benchmark on the baked Kitten engine, which
- * is the one engine guaranteed present on a fresh install. That gives a true
- * RTF for this silicon running our actual ORT graph, and
+ * **Tier 2** is a real synthesis benchmark on Kitten, once it is installed.
+ * That gives a true RTF for this silicon running our actual ORT graph, and
  * [EngineRecommender] extrapolates the heavier engines from it. Runs at most
  * once per install (the result is persisted) and is capped so a wedged
- * session can't stall onboarding.
+ * session can't stall onboarding. Up to #112 Kitten shipped inside the APK,
+ * so setup always had Tier 2; now setup on a fresh install has Tier 1 only,
+ * and the reader and alias screens measure Tier 2 once Kitten is downloaded.
  */
 @Singleton
 class DeviceCapability @Inject constructor(
@@ -111,8 +111,7 @@ class DeviceCapability @Inject constructor(
      * Set when the benchmark came back empty-handed in this process, so the
      * reader and alias screens — which probe on every open — don't pay for
      * another model load and synthesis each time. In memory on purpose: what
-     * makes it fail (the seed not landed yet, a timeout on a busy device, an
-     * ORT init failure) is usually transient, and persisting the failure
+     * makes it fail (a timeout on a busy device, an ORT init failure) is usually transient, and persisting the failure
      * would pin the device to Tier 1 for good. One attempt per app start.
      * Guarded by [benchLock].
      */
@@ -164,6 +163,12 @@ class DeviceCapability @Inject constructor(
         settings.kittenRtfMeasurement.first()
             ?.takeIf { it.measuredAtMillis >= MEASURED_SINCE_MILLIS }
             ?.let { return@withLock it.rtf }
+        // Not a failure: Kitten may be downloaded later in this process
+        // (setup), and the next screen to ask should measure it then.
+        if (!kitten.isInstalled()) {
+            Log.i(TAG, "Kitten benchmark skipped: engine not installed")
+            return@withLock null
+        }
         if (benchmarkFailed) return@withLock null
         val rtf = runBenchmark() ?: run {
             benchmarkFailed = true
@@ -183,18 +188,6 @@ class DeviceCapability @Inject constructor(
      */
     private suspend fun runBenchmark(): Double? = withTimeoutOrNull(BENCH_TIMEOUT_MS) {
         runCatching {
-            // On a truly fresh install the baked Kitten seed may still be
-            // copying when onboarding starts the probe — racing it turned a
-            // fast phone into a Tier-1 "may be slow" verdict (seen on the
-            // Pixel 8a, 2026-08-08). Wait for the seed inside the benchmark
-            // cap; a genuine seed failure still falls through to Tier 1.
-            withTimeoutOrNull(SEED_WAIT_MS) {
-                settings.bakedDefaultSeeded.firstOrNull { it }
-            }
-            if (!kitten.isInstalled()) {
-                Log.i(TAG, "Kitten benchmark skipped: engine not installed")
-                return@runCatching null
-            }
             kitten.ensureModelLoaded()
             val startNanos = System.nanoTime()
             val audio = kitten.synthesize(
@@ -248,13 +241,6 @@ class DeviceCapability @Inject constructor(
 
         /** Below this the synth clearly produced nothing usable. */
         private const val MIN_BENCH_AUDIO_MS = 200.0
-
-        /**
-         * How long the benchmark will wait for the baked Kitten seed on a
-         * fresh install before giving up and letting Tier 1 answer. Inside
-         * [BENCH_TIMEOUT_MS], so the overall cap still holds.
-         */
-        private const val SEED_WAIT_MS = 15_000L
     }
 }
 

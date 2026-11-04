@@ -39,7 +39,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -103,23 +102,14 @@ import kotlinx.coroutines.launch
 private const val TAG = "Onboarding"
 
 /**
- * Max wait for the first-run baked-default seed to finish before onboarding
- * decides whether to install (download) it. The seed copies ~58 MB from assets
- * — a couple of seconds — so this only ever elapses if the seed genuinely
- * failed, in which case the normal download path takes over.
- */
-private const val SEED_WAIT_TIMEOUT_MS = 15_000L
-
-/**
  * Longest the engine step hides its cards behind the phone check, counted
- * from onboarding's start (the check overlaps the Welcome step), seed wait
- * included (issue #76). The real check is the ~58 MB seed copy (a couple of
- * seconds), Kitten's model load and ~2 s of Kitten audio: under a second of
- * synthesis on the Pixel 6a (probe RTF 0.21), about 2 s at the slowest probe
- * that still gets a verdict worth having (0.9). A phone still checking after
- * 20 s renders Kitten at RTF ~5 or worse, where the verdict would be Kitten
- * alone, which is what the static flags already say. The probe's own caps
- * (15 s seed + 30 s benchmark) are too long to stare at a spinner.
+ * from onboarding's start (the check overlaps the Welcome step; issue #76).
+ * On a fresh install the check is the CPU score alone (a few sysfs reads):
+ * the APK carries no Kitten to benchmark (#112). Setup run again with
+ * Kitten on disk adds its model load and ~2 s of Kitten audio: under a
+ * second of synthesis on the Pixel 6a (probe RTF 0.21), about 2 s at the
+ * slowest probe that still gets a verdict worth having (0.9). The probe's
+ * own 30 s benchmark cap is too long to stare at a spinner.
  */
 internal const val PROBE_WAIT_MS = 20_000L
 
@@ -189,19 +179,16 @@ enum class OnboardingStep {
  *   the capability probe is still running or when it gave no verdict — the
  *   card then falls back to the catalog's static
  *   [EngineDescriptor.isRecommended] flag.
- * @property isBuiltIn The engine ships inside the APK, so there is nothing
- *   to download and nothing to opt out of.
  * @property mayBeSlow Predicted to stutter here. Usually [fit] says so; a
  *   recommended engine can be slow too, when it is the only one that speaks
  *   one of the user's languages (#99).
- * @property isMore Listed behind "Show more": not recommended, not built in
- *   (#99, Max's #30 design).
+ * @property isMore Listed behind "Show more": not recommended (#99, Max's
+ *   #30 design).
  */
 data class EngineCardState(
     val descriptor: EngineDescriptor,
     val isSelected: Boolean,
     val fit: EngineFit? = null,
-    val isBuiltIn: Boolean = false,
     val mayBeSlow: Boolean = fit == EngineFit.MAY_BE_SLOW,
     val isMore: Boolean = false,
 ) {
@@ -256,17 +243,15 @@ class OnboardingViewModel internal constructor(
     val step: StateFlow<OnboardingStep> = _step.asStateFlow()
 
     /**
-     * Initial selection: the built-in Kitten (the catalog's `isRecommended`
-     * flag), which stays selected because it is not a choice ([toggle]) and
-     * its install step is what waits for the offline seed. When the probe
-     * answers, the engine it recommends is ticked too (issue #63 follow-up,
-     * Max 2026-10-12), so on a slow phone, where Kitten is the
-     * recommendation, nothing else is. A user who already ticked or unticked
-     * something keeps their own selection ([selectionTouched]).
+     * Nothing until the phone check finishes; then every engine it
+     * recommends, one per user language (issue #63 follow-up, Max
+     * 2026-10-12; #99), also when the check ran past [PROBE_WAIT_MS] and
+     * recommends by language alone. The APK carries no voice (#112), so
+     * setup downloads the language's engine like any other. A user who
+     * already ticked or unticked something keeps their own selection
+     * ([selectionTouched]).
      */
-    private val _selectedEngineIds = MutableStateFlow<Set<String>>(
-        EngineCatalog.all.filter { it.isRecommended }.map { it.name }.toSet(),
-    )
+    private val _selectedEngineIds = MutableStateFlow<Set<String>>(emptySet())
     val selectedEngineIds: StateFlow<Set<String>> = _selectedEngineIds.asStateFlow()
 
     /** The user has toggled a card, so the probe's verdict no longer ticks one. */
@@ -309,8 +294,8 @@ class OnboardingViewModel internal constructor(
      * once [probeDone] (issue #76, Max 2026-10-13: no cards until the check
      * finishes). The recommended cards come first (issue #63, Max
      * 2026-10-12: "Recommended engine should be boosted to the top"), one
-     * per user language (#99), then the built-in Kitten; the rest keep the
-     * catalog's order behind "Show more" ([EngineCardState.isMore]).
+     * per user language (#99); the rest keep the catalog's order behind
+     * "Show more" ([EngineCardState.isMore]).
      */
     val engines: StateFlow<List<EngineCardState>> =
         combine(_recommendation, _selectedEngineIds, ::cardsFor)
@@ -325,18 +310,16 @@ class OnboardingViewModel internal constructor(
         selected: Set<String>,
     ): List<EngineCardState> {
         val catalog = EngineCatalog.visibleTo(showDeveloper = false)
-        val isBuiltIn = { d: EngineDescriptor -> d.name == KittenDirectVoiceCatalog.ENGINE }
         if (recommendation == null) {
-            return catalog.map { d -> EngineCardState(d, selected.contains(d.name), isBuiltIn = isBuiltIn(d)) }
+            return catalog.map { d -> EngineCardState(d, selected.contains(d.name)) }
                 .sortedByDescending { it.showsRecommended } // stable: the rest keep catalog order
         }
-        val (first, more) = recommendation.split(catalog, { it.name }, kept = isBuiltIn)
+        val (first, more) = recommendation.split(catalog, { it.name }, kept = { false })
         return (first + more).map { d ->
             EngineCardState(
                 descriptor = d,
                 isSelected = selected.contains(d.name),
                 fit = recommendation.fitOf(d.name),
-                isBuiltIn = isBuiltIn(d),
                 mayBeSlow = recommendation.mayBeSlow(d.name),
                 isMore = d in more,
             )
@@ -369,11 +352,15 @@ class OnboardingViewModel internal constructor(
                     recommendation.picks.joinToString { "${it.language.toLanguageTag()}=${it.engine}" + if (it.native) "" else " (fallback)" } +
                     if (recommendation.speed == null) ", no speed verdict" else "")
             } else {
-                // Too slow: show the list by language alone now. A late
-                // verdict still relabels and re-sorts it (the screen scrolls
-                // back to the top), but no longer ticks anything: the user
-                // may be about to tap Install.
-                _recommendation.value = recommendFor(null)
+                // Too slow: show and tick the list by language alone now. A
+                // late verdict still relabels and re-sorts it (the screen
+                // scrolls back to the top), but no longer ticks anything: the
+                // user may be about to tap Install.
+                val byLanguage = recommendFor(null)
+                if (!selectionTouched) {
+                    _selectedEngineIds.update { it + byLanguage.engines }
+                }
+                _recommendation.value = byLanguage
                 _probeDone.value = true
                 Log.i(TAG, "Phone check passed ${PROBE_WAIT_MS} ms; recommending by language alone")
                 _recommendation.value = recommendFor(check.await())
@@ -386,13 +373,6 @@ class OnboardingViewModel internal constructor(
 
     /** The probe's answer, or null when it fails. */
     private suspend fun checkPhone(): DeviceProbe? = try {
-        // The Tier 2 benchmark synthesizes on the baked Kitten engine, so
-        // it waits on the same first-run asset seed runInstall waits for.
-        // If the seed never lands the probe still answers, from CPU
-        // topology alone.
-        withTimeoutOrNull(SEED_WAIT_TIMEOUT_MS) {
-            settings.bakedDefaultSeeded.firstOrNull { it }
-        }
         deviceProbe.probe()
     } catch (e: CancellationException) {
         throw e
@@ -403,10 +383,6 @@ class OnboardingViewModel internal constructor(
 
     /** Toggle the selection state of [engineName] in the picker. */
     fun toggle(engineName: String) {
-        // The baked engine is already inside the APK — there is nothing to
-        // opt out of, and dropping it would strand a fresh offline install
-        // with no usable voice.
-        if (engineName == KittenDirectVoiceCatalog.ENGINE) return
         selectionTouched = true
         _selectedEngineIds.update { current ->
             if (current.contains(engineName)) current - engineName else current + engineName
@@ -469,10 +445,28 @@ class OnboardingViewModel internal constructor(
     }
 
     /**
+     * An engine is already on disk as setup opens (setup run again, or a
+     * Kitten an older build copied from its APK), so the engine step offers
+     * Skip: the voice step then lists its voices. On a fresh install there
+     * is nothing to skip to (the APK carries no voice, #112) and no Skip.
+     * False until the disk is probed.
+     */
+    private val _canSkipDownloads = MutableStateFlow(false)
+    val canSkipDownloads: StateFlow<Boolean> = _canSkipDownloads.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            _canSkipDownloads.value =
+                probeInstalledVoiceAssets(installer, anyCloudKeySet = false).engines.isNotEmpty()
+        }
+    }
+
+    /**
      * Skip engine installation entirely — download nothing (regardless
      * of what's pre-selected) and jump straight to [OnboardingStep.ChooseVoice],
-     * which then offers the built-in Kitten voices. Engines can always be
-     * installed later from the Engines tab.
+     * which then offers the voices already installed. Only offered when
+     * there are some ([canSkipDownloads]). Engines can always be installed
+     * later from the Engines tab.
      */
     fun skipEngineInstall() {
         _step.value = OnboardingStep.ChooseVoice
@@ -500,23 +494,8 @@ class OnboardingViewModel internal constructor(
      * before the final emission lands.
      */
     private suspend fun runInstall(engineName: String) {
-        // The baked default (Kitten) is seeded from APK assets by a
-        // fire-and-forget coroutine at app start. If the user reaches this
-        // step before that copy finishes, wait for it rather than racing it
-        // into a download — otherwise a fresh OFFLINE install would attempt a
-        // (failing) network fetch. Bounded so a genuine seed failure still
-        // falls through to the normal download path instead of hanging.
-        if (engineName == KittenDirectVoiceCatalog.ENGINE) {
-            // firstOrNull (not first): production's DataStore flow is infinite
-            // so it suspends until `true`; a finite test flow that only ever
-            // emits `false` returns null instead of throwing NoSuchElement.
-            withTimeoutOrNull(SEED_WAIT_TIMEOUT_MS) {
-                settings.bakedDefaultSeeded.firstOrNull { it }
-            }
-        }
-        // Skip the download if the engine is already installed — notably the
-        // baked default just seeded above. Re-downloading it would need the
-        // network and defeat the "works offline on first run" guarantee.
+        // Skip the download if the engine is already installed (setup run
+        // again, or a Kitten an older build copied from its APK).
         if (installer.verify(engineName) is InstallState.Installed) {
             updateInstallState(engineName, InstallState.Installed)
             return
@@ -584,7 +563,7 @@ class OnboardingViewModel internal constructor(
         combine(voiceDao.getAll(), _installedAssets, _recommendation) { all, assets, recommendation ->
             assets ?: return@combine null
             val downloaded = recommendation?.engines.orEmpty()
-                .filter { it in assets.engines && it != KittenDirectVoiceCatalog.ENGINE }
+                .filter { it in assets.engines }
             firstVoiceGroups(
                 voices = all.pickableVoices(assets, showDeveloper = false),
                 engineOrder = downloaded + preferredEngine(assets, recommendation) +
@@ -784,8 +763,7 @@ class OnboardingViewModel internal constructor(
      * and this one doesn't ([firstVoiceGroups]): the downloadable engine
      * this device's speed check picked for English (issue #19: Pocket on
      * most phones), then Kokoro over Kitten. "Installed" is what
-     * [prepareVoiceStep] found on disk (the baked Kitten after a skipped
-     * engine step).
+     * [prepareVoiceStep] found on disk.
      */
     private fun preferredEngine(
         assets: InstalledVoiceAssets,
@@ -794,10 +772,7 @@ class OnboardingViewModel internal constructor(
         val installedEngines = EngineCatalog.visibleTo(showDeveloper = false)
             .map { it.name }
             .filter { it in assets.engines }
-        // The baked Kitten is "recommended" on slow phones only as the floor;
-        // a download the user chose there still wins.
         val recommended = recommendation?.speed?.recommended
-            ?.takeIf { it != KittenDirectVoiceCatalog.ENGINE }
         return installedEngines.firstOrNull { it == recommended }
             ?: installedEngines.firstOrNull { it.startsWith("kokoro") }
             ?: installedEngines.firstOrNull { it.startsWith("kitten") }

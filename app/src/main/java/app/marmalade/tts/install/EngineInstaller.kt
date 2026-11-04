@@ -1,6 +1,5 @@
 package app.marmalade.tts.install
 
-import android.content.res.AssetManager
 import android.util.Log
 import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
@@ -114,20 +113,8 @@ class InstallCancelledException : IOException("Install cancelled")
  * fetcher so they don't need to stand up a real TCP server.
  */
 /**
- * The APK's assets, where baked engine trees live under `engines-seed/`
- * ([EngineInstaller.seedFromAssets]). Null when there are none (JVM tests).
- */
-fun interface SeedAssets {
-    fun get(): AssetManager?
-
-    companion object {
-        val NONE = SeedAssets { null }
-    }
-}
-
-/**
- * Told after an install puts new files under an engine: its bundle, a voice
- * pack, or a fresh copy of the APK seed. Production drops the engine's
+ * Told after an install puts new files under an engine: its bundle or a voice
+ * pack. Production drops the engine's
  * measured RTF ([app.marmalade.tts.data.SettingsRepository.clearEngineRtf]),
  * since new files can run at a different speed.
  */
@@ -477,7 +464,7 @@ val InstallState.isInFlight: Boolean
  *  3. **Zip-slip protection.** Each archive entry's normalized path is
  *     checked to make sure it stays inside the scratch directory.
  *  4. **Single concurrent install per engine / pack.** A per-target
- *     [Mutex] serialises install, pack uninstall, seeding and partial-
+ *     [Mutex] serialises install, pack uninstall and partial-
  *     download removal. While it's held, that operation owns the target's
  *     state flow: [verify]/[verifyPack] report the live state rather than
  *     publishing a disk probe over an in-flight download.
@@ -500,7 +487,6 @@ open class EngineInstaller @Inject constructor(
     private val filesDir: EngineFilesDir,
     private val engineHandle: NativeEngineHandle,
     private val httpFetcher: HttpFetcher,
-    private val seedAssets: SeedAssets = SeedAssets.NONE,
     private val filesChanged: EngineFilesChanged = EngineFilesChanged.NONE,
 ) {
 
@@ -517,11 +503,9 @@ open class EngineInstaller @Inject constructor(
 
     /**
      * Per-engine lock serializing operations that mutate `engines/<name>` and
-     * `engines/<name>.tmp` — namely [installViaDescriptor] (download) and
-     * [seedFromAssets] (first-run asset copy). Without it the fire-and-forget
-     * first-run seed could interleave with an onboarding download on the same
-     * paths (racing `deleteRecursively`/`renameTo`) and clobber each other's
-     * state-flow value.
+     * `engines/<name>.tmp` (a download, an uninstall, a partial-download
+     * removal). Without it two of them could race `deleteRecursively` /
+     * `renameTo` on the same paths and clobber each other's state-flow value.
      */
     private val installMutexes = mutableMapOf<String, Mutex>()
     private fun installMutex(engineName: String): Mutex = synchronized(installMutexes) {
@@ -568,11 +552,6 @@ open class EngineInstaller @Inject constructor(
      * the existing engine directory is removed first so the new install
      * starts clean.
      *
-     * An engine baked into the APK (Kitten) is copied from there instead of
-     * downloaded: it needs no network. (The catalog's v31 Kitten download
-     * holds the same files, #112; the v22 one before it still had the
-     * single kitten.onnx that 1.2's streaming engine replaced.)
-     *
      * @return Result.success(Unit) on success, Result.failure(IOException)
      *   on any download / verification / I/O error. The state flow has
      *   already been updated to Failed before the Result returns, or, after
@@ -606,7 +585,6 @@ open class EngineInstaller @Inject constructor(
             }
             return result
         }
-        seedAssets.get()?.takeIf { hasSeed(it, engineName) }?.let { return seedFromAssets(it, engineName) }
         return installViaDescriptor(descriptor, onProgress)
     }
 
@@ -786,138 +764,6 @@ open class EngineInstaller @Inject constructor(
         val config = File(dir, PACK_CONFIG_FILE)
         if (!config.isFile || config.length() == 0L) return InstallState.Corrupt
         return InstallState.Installed
-    }
-
-    /**
-     * Seed [engineName] from a bundle baked into the APK assets under
-     * `assets/engines-seed/<engineName>/`, instead of downloading it. Used to
-     * make the default engine work instantly and offline on first run.
-     *
-     * No-op (returns success) if the engine is already installed from this
-     * seed — the copy is a first-run cost, not a per-launch one. "This seed"
-     * means the layout check passes and the installed copy of the seed's
-     * content fingerprint ([SEED_FINGERPRINT]) matches the APK's byte for
-     * byte, so an app update that changes the baked files re-copies them
-     * exactly once (issue #17). Otherwise recursively copies
-     * the asset tree into a scratch dir, atomically swaps it into place,
-     * stamps the install meta from the catalog descriptor, and runs the same
-     * post-install layout check the download path uses.
-     *
-     * Returns success (a no-op) if the engine isn't a catalog entry or has no
-     * baked asset tree — callers seed opportunistically and shouldn't treat
-     * "nothing to seed" as an error.
-     *
-     * [assets] is passed in (rather than injected) so the installer stays
-     * free of an Android `Context` dependency for unit tests.
-     */
-    open suspend fun seedFromAssets(
-        assets: AssetManager,
-        engineName: String,
-    ): Result<Unit> = withContext(Dispatchers.IO) {
-        val descriptor = EngineCatalog.byName(engineName)
-            ?: return@withContext Result.success(Unit)
-        installMutex(engineName).withLock {
-        val sf = stateFlow(engineName)
-        val finalDir = engineDirFor(engineName)
-        val scratchDir = scratchDirFor(engineName)
-
-        // Already installed from this seed — leave it.
-        // The directory check comes first, as in probeEngine: verifyLayout's
-        // install-meta bootstrap writes into the directory, which on a first
-        // run doesn't exist yet (logged as an ENOENT warning on every seed).
-        if (finalDir.isDirectory && verifyLayout(descriptor, finalDir) is InstallState.Installed &&
-            seedFingerprintMatches(assets, engineName, finalDir)
-        ) {
-            sf.value = InstallState.Installed
-            return@withLock Result.success(Unit)
-        }
-
-        val assetRoot = "$SEED_ASSET_DIR/$engineName"
-        // No baked tree for this engine — nothing to do.
-        if (!hasSeed(assets, engineName)) {
-            return@withLock Result.success(Unit)
-        }
-
-        if (scratchDir.exists()) scratchDir.deleteRecursively()
-        scratchDir.mkdirs()
-        try {
-            copyAssetTree(assets, assetRoot, scratchDir)
-
-            if (finalDir.exists()) {
-                runCatching { engineHandle.release(engineName) }
-                finalDir.deleteRecursively()
-            }
-            if (!scratchDir.renameTo(finalDir)) {
-                throw IOException(
-                    "Could not rename ${scratchDir.absolutePath} to ${finalDir.absolutePath}",
-                )
-            }
-            writeInstallMeta(finalDir, descriptor.archive)
-
-            val verified = verifyLayout(descriptor, finalDir)
-            if (verified is InstallState.Corrupt) {
-                finalDir.deleteRecursively()
-                throw IOException("Seeded layout for $engineName failed verification")
-            }
-            sf.value = InstallState.Installed
-            Log.i(TAG, "Seeded $engineName from APK assets")
-            notifyFilesChanged(engineName)
-            Result.success(Unit)
-        } catch (t: Throwable) {
-            Log.w(TAG, "Seeding $engineName from assets failed", t)
-            if (scratchDir.exists()) scratchDir.deleteRecursively()
-            sf.value = InstallState.Failed(t.message ?: t::class.java.simpleName)
-            Result.failure(if (t is IOException) t else IOException(t))
-        }
-        } // installMutex.withLock
-    }
-
-    /**
-     * Re-seed [engineName] when it is installed but not from the APK's
-     * current seed: an app update changed the baked files (1.2: Kitten's
-     * kitten.onnx became planner.onnx + gen.onnx + genstats/; #17: a new
-     * planner.onnx, seen through [SEED_FINGERPRINT]) or the files were
-     * damaged. An engine the user uninstalled stays uninstalled, and a copy
-     * of the current seed is left alone ([seedFromAssets] is a no-op for it).
-     */
-    open suspend fun refreshSeed(assets: AssetManager, engineName: String): Result<Unit> =
-        if (engineDirFor(engineName).isDirectory) seedFromAssets(assets, engineName) else Result.success(Unit)
-
-    private fun hasSeed(assets: AssetManager, engineName: String): Boolean =
-        !assets.list("$SEED_ASSET_DIR/$engineName").isNullOrEmpty()
-
-    /**
-     * Whether [dir]'s copy of the seed's [SEED_FINGERPRINT] equals the APK's.
-     * A seed without one always matches (the layout check alone decides); an
-     * install without one (seeded before #17, or downloaded) doesn't.
-     */
-    private fun seedFingerprintMatches(assets: AssetManager, engineName: String, dir: File): Boolean {
-        val baked = runCatching {
-            assets.open("$SEED_ASSET_DIR/$engineName/$SEED_FINGERPRINT").use { it.readBytes() }
-        }.getOrNull() ?: return true
-        val installed = File(dir, SEED_FINGERPRINT)
-        return installed.isFile && installed.readBytes().contentEquals(baked)
-    }
-
-    /**
-     * Recursively copy an APK asset subtree at [assetPath] into [dest].
-     * `AssetManager.list()` returns child names for a directory and an empty
-     * array for a file (APKs carry no empty directories), so an empty list
-     * means "copy this asset as a file".
-     */
-    private fun copyAssetTree(assets: AssetManager, assetPath: String, dest: File) {
-        val children = assets.list(assetPath) ?: emptyArray()
-        if (children.isEmpty()) {
-            dest.parentFile?.mkdirs()
-            assets.open(assetPath).use { input ->
-                dest.outputStream().use { input.copyTo(it) }
-            }
-        } else {
-            dest.mkdirs()
-            for (child in children) {
-                copyAssetTree(assets, "$assetPath/$child", File(dest, child))
-            }
-        }
     }
 
     /**
@@ -1368,7 +1214,7 @@ open class EngineInstaller @Inject constructor(
         }
 
     /**
-     * Publish a disk probe to [key]'s state flow — unless an install, seed or
+     * Publish a disk probe to [key]'s state flow — unless an install or
      * uninstall of that target holds its lock. That operation owns the flow
      * until it finishes: mid-download the new files aren't on disk yet, so a
      * probe would read NotInstalled and wipe the progress off every screen
@@ -1819,9 +1665,9 @@ open class EngineInstaller @Inject constructor(
      * KittenDirect layout (1.2, issue #10): the streaming pair planner.onnx +
      * gen.onnx, and per voice voices/<name>.bin (style table) and
      * genstats/<name>.bin (generator norm table), 8 voices. The pre-1.2
-     * layout (one kitten.onnx: older seeds and the v22 download) fails here,
-     * which is what makes [refreshSeed] replace it. Older bundles (and
-     * pre-1.0 baked seeds) also carry phonemizer/ trees — harmless leftovers;
+     * layout (one kitten.onnx: the APK's copy before 1.2, and the v22
+     * download) fails here. Older bundles (and the APK's pre-1.0 copies)
+     * also carry phonemizer/ trees — harmless leftovers;
      * espeak's library ships inside the APK and its data is the app-level
      * shared tree (SharedEspeakData), so the installer no longer requires or
      * checks them.
@@ -2002,8 +1848,6 @@ open class EngineInstaller @Inject constructor(
         // scripts/kitten-stream/split.py). Its own hash is the archive's
         // [EngineArchive.contentFingerprint].
         internal const val CONTENT_FINGERPRINT_FILE = "SHA256SUMS"
-        private const val SEED_ASSET_DIR = "engines-seed"
-        internal const val SEED_FINGERPRINT = CONTENT_FINGERPRINT_FILE
 
         // String shown in the per-engine progress UI while the archive is
         // downloading. v0.1's per-file labels are gone with the per-file

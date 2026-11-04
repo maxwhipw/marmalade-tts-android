@@ -65,7 +65,7 @@ data class EngineRecommendation(
  * **Policy** (issue #19, Max 2026-10-09: "recommend Pocket to most people
  * … Kitten for people with slower phones; people know what Kokoro is"):
  * the first of [candidates] predicted to keep up comfortably
- * ([RECOMMENDED_MAX_RTF]) takes the pill, else the baked Kitten. Pocket is
+ * ([RECOMMENDED_MAX_RTF]) takes the pill, else Kitten. Pocket is
  * the candidate where the build offers it — both flavors since issue #29
  * (Max, 2026-10-09); a build without it would fall back to Kokoro.
  */
@@ -201,7 +201,7 @@ object EngineRecommender {
 
     /**
      * The engines that may take the pill, best first, for a build offering
-     * [offered]: Pocket where offered, else Kokoro; the baked Kitten always
+     * [offered]: Pocket where offered, else Kokoro; Kitten always
      * last, as the floor.
      */
     fun candidates(offered: Collection<String>): List<String> {

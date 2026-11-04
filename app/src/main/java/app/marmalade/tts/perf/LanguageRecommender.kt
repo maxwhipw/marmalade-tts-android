@@ -87,7 +87,7 @@ data class LocaleRecommendation(
  * Pure logic, like [EngineRecommender], which it builds on.
  *
  *  - **English** keeps [EngineRecommender]'s policy: Pocket where it keeps up,
- *    else the built-in Kitten (#19). With no probe signal, the catalog's
+ *    else Kitten (#19). With no probe signal, the catalog's
  *    static pick (Kitten).
  *  - **Any other language**: only engines that speak it natively
  *    ([EngineDescriptor.languageCodes]); the accented tier

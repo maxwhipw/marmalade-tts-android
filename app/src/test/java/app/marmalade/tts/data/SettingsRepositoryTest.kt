@@ -55,8 +55,8 @@ class SettingsRepositoryTest {
     @Test
     fun defaultValueFallsBackToKittenDirectWhenUnset() = runTest {
         val repo = newRepo()
-        // Nothing written yet → fallback to the baked default (Kitten Direct),
-        // the one engine guaranteed present on a fresh/offline install.
+        // Nothing written yet → fallback to Kitten Direct, the fastest engine
+        // (a download since #112, so readers handle it being absent).
         assertEquals(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID, repo.defaultVoiceId.first())
     }
 

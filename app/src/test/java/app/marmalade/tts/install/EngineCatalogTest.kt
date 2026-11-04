@@ -36,7 +36,7 @@ class EngineCatalogTest {
     @Test
     fun catalogContainsAllVariants() {
         // Order is the display order in onboarding + Settings → Engines.
-        // Kitten Direct first (recommended, baked offline default), then
+        // Kitten Direct first (the static recommendation), then
         // Kokoro Direct, then Pocket. The clean-room Pocket diagnostic
         // engine is last because it's developer-only.
         assertEquals(
@@ -105,7 +105,7 @@ class EngineCatalogTest {
             EngineCatalog.all.count { it.isRecommended },
         )
         assertTrue(
-            "kitten-direct-v0_8 should be the recommended default (baked, offline-ready)",
+            "kitten-direct-v0_8 should be the static recommendation (fastest, smallest download)",
             EngineCatalog.byName("kitten-direct-v0_8")!!.isRecommended,
         )
         // The recommended engine must always be visible to non-developers,
