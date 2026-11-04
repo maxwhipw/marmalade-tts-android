@@ -21,6 +21,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -464,10 +465,13 @@ val InstallState.isInFlight: Boolean
  *  3. **Zip-slip protection.** Each archive entry's normalized path is
  *     checked to make sure it stays inside the scratch directory.
  *  4. **Single concurrent install per engine / pack.** A per-target
- *     [Mutex] serialises install, pack uninstall and partial-
- *     download removal. While it's held, that operation owns the target's
- *     state flow: [verify]/[verifyPack] report the live state rather than
- *     publishing a disk probe over an in-flight download.
+ *     [Mutex] serialises install, uninstall and partial-download removal;
+ *     an engine uninstall first cancels any install of the engine or its
+ *     packs. A pack-based engine's own install holds the engine's lock and
+ *     then its default pack's; locks are always taken engine first. While
+ *     one is held, that operation owns the target's state flow:
+ *     [verify]/[verifyPack] report the live state rather than publishing a
+ *     disk probe over an in-flight download.
  *  5. **No network use outside install/verify.** The single
  *     `<uses-permission android:name="android.permission.INTERNET" />`
  *     in the manifest documents that boundary.
@@ -564,28 +568,52 @@ open class EngineInstaller @Inject constructor(
         val descriptor = EngineCatalog.byName(engineName)
             ?: return failed(engineName, "Unknown engine: $engineName")
         // Pack-based engines have no monolithic bundle — installing the
-        // engine means installing its default language pack. The engine's
-        // own state flow mirrors the pack's outcome so the Engines-tab card
-        // still animates and settles.
+        // engine means installing its default language pack.
         val packId = descriptor.defaultPackId
         if (packId != null) {
-            val result = installPack(packId, onProgress)
-            stateFlow(engineName).value = if (result.isSuccess) {
-                InstallState.Installed
-            } else if (result.exceptionOrNull() is InstallCancelledException) {
-                // The engine may still have other packs on disk.
-                probeEngine(descriptor)
-            } else {
-                // The pack's own Failed carries the failure kind and the
-                // partial-download size the card's actions key off.
-                stateFlow(packStateKey(packId)).value as? InstallState.Failed
-                    ?: InstallState.Failed.from(
-                        result.exceptionOrNull() ?: IOException("pack install failed: $packId"),
-                    )
-            }
-            return result
+            val pack = VoicePackCatalog.byId(packId)
+                ?: return failed(engineName, "Unknown voice pack: $packId")
+            return installPackBasedEngine(descriptor, pack, onProgress)
         }
         return installViaDescriptor(descriptor, onProgress)
+    }
+
+    /**
+     * [install] for a pack-based engine: its default [pack]. The engine's
+     * state flow shows the pack's progress, which is what the Engines-tab card
+     * and onboarding watch, then settles on the outcome. The engine's lock is
+     * held throughout, so a re-probe of the engine (a screen opened
+     * mid-download) reports the download instead of the disk, which would
+     * offer Install again, and an engine uninstall waits for it (#119
+     * CORRECT-1). Locks are always taken engine first, then pack.
+     */
+    internal suspend fun installPackBasedEngine(
+        descriptor: EngineDescriptor,
+        pack: VoicePack,
+        onProgress: (InstallState.Downloading) -> Unit,
+    ): Result<Unit> {
+        // Taken before the lock waits, so a Cancel also stops a queued install.
+        val ticket = ticket(packStateKey(pack.id))
+        val engineState = stateFlow(descriptor.name)
+        return withContext(Dispatchers.IO) {
+            installMutex(descriptor.name).withLock {
+                val result = installPackInternal(pack, onProgress, ticket, mirror = engineState)
+                engineState.value = if (result.isSuccess) {
+                    InstallState.Installed
+                } else if (result.exceptionOrNull() is InstallCancelledException) {
+                    // The engine may still have other packs on disk.
+                    probeEngine(descriptor)
+                } else {
+                    // The pack's own Failed carries the failure kind and the
+                    // partial-download size the card's actions key off.
+                    stateFlow(packStateKey(pack.id)).value as? InstallState.Failed
+                        ?: InstallState.Failed.from(
+                            result.exceptionOrNull() ?: IOException("pack install failed: ${pack.id}"),
+                        )
+                }
+                result
+            }
+        }
     }
 
     /**
@@ -695,10 +723,11 @@ open class EngineInstaller @Inject constructor(
     internal suspend fun installPackInternal(
         pack: VoicePack,
         onProgress: (InstallState.Downloading) -> Unit,
+        // Taken before the lock wait, so a Cancel also stops a queued install.
+        ticket: InstallTicket = ticket(packStateKey(pack.id)),
+        mirror: MutableStateFlow<InstallState>? = null,
     ): Result<Unit> {
         val key = packStateKey(pack.id)
-        // Taken before the lock wait, so a Cancel also stops a queued install.
-        val ticket = ticket(key)
         return withContext(Dispatchers.IO) {
             installMutex(key).withLock {
                 // Packs live one level deeper than engines, so the shared parent
@@ -715,6 +744,7 @@ open class EngineInstaller @Inject constructor(
                     scratchDir = packScratchDirFor(pack),
                     archiveTmp = packArchiveTmpFor(pack),
                     ticket = ticket,
+                    mirror = mirror,
                     onProgress = onProgress,
                 ) { dir -> verifyPackLayout(pack, dir) }
             }.also { if (it.isSuccess) notifyFilesChanged(pack.engine) }
@@ -798,10 +828,15 @@ open class EngineInstaller @Inject constructor(
         }
     }
 
-    /** [EngineFilesChanged] must never turn a finished install into a failure. */
+    /**
+     * [EngineFilesChanged] must never turn a finished install into a failure.
+     * NonCancellable: an install outlives a caller that went away (the
+     * ViewModel's scope, when the user leaves the screen), and its files are
+     * new all the same (#119 CORRECT-17).
+     */
     private suspend fun notifyFilesChanged(engineName: String) {
         try {
-            filesChanged.onChanged(engineName)
+            withContext(NonCancellable) { filesChanged.onChanged(engineName) }
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {
@@ -826,6 +861,8 @@ open class EngineInstaller @Inject constructor(
      * @param verify post-extract layout check; [InstallState.Corrupt] tears
      *        the install down and fails.
      * @param ticket the caller's cancel ticket ([cancelInstall]).
+     * @param mirror another state flow that shows the progress too: a
+     *        pack-based engine's, while its default pack installs.
      *
      * The caller must already hold `installMutex(stateKey)`.
      */
@@ -839,10 +876,15 @@ open class EngineInstaller @Inject constructor(
         scratchDir: File,
         archiveTmp: File,
         ticket: InstallTicket,
+        mirror: MutableStateFlow<InstallState>? = null,
         onProgress: (InstallState.Downloading) -> Unit,
         verify: (File) -> InstallState,
     ): Result<Unit> {
         val sf = stateFlow(stateKey)
+        fun showProgress(state: InstallState) {
+            sf.value = state
+            mirror?.value = state
+        }
 
         // Clean up any leftover scratch dir, but KEEP the partial archive —
         // [downloadArchive] knows how to resume from it via HTTP Range
@@ -879,10 +921,12 @@ open class EngineInstaller @Inject constructor(
 
             // 1. Download the archive while computing SHA-256 and emitting
             // throttled progress updates.
-            sf.value = InstallState.Downloading(
-                bytesFetched = 0L,
-                totalBytes = totalBytes,
-                currentFile = ARCHIVE_PROGRESS_LABEL,
+            showProgress(
+                InstallState.Downloading(
+                    bytesFetched = 0L,
+                    totalBytes = totalBytes,
+                    currentFile = ARCHIVE_PROGRESS_LABEL,
+                ),
             )
 
             Log.d(TAG, "Downloading ${archive.url} → ${archiveTmp.absolutePath}")
@@ -893,7 +937,7 @@ open class EngineInstaller @Inject constructor(
                     totalBytes = totalBytes,
                     currentFile = ARCHIVE_PROGRESS_LABEL,
                 )
-                sf.value = update
+                showProgress(update)
                 onProgress(update)
             }
 
@@ -911,15 +955,9 @@ open class EngineInstaller @Inject constructor(
             // declared installed size — the UI shows a determinate bar for
             // the unpack phase instead of a stuck indeterminate spinner.
             val totalUnpackedBytes = installedSizeBytes
-            sf.value = InstallState.Extracting(
-                bytesExtracted = 0L,
-                totalBytes = totalUnpackedBytes,
-            )
+            showProgress(InstallState.Extracting(bytesExtracted = 0L, totalBytes = totalUnpackedBytes))
             extractArchive(archiveTmp, scratchDir, archive.archiveRoot, ticket) { bytes ->
-                sf.value = InstallState.Extracting(
-                    bytesExtracted = bytes,
-                    totalBytes = totalUnpackedBytes,
-                )
+                showProgress(InstallState.Extracting(bytesExtracted = bytes, totalBytes = totalUnpackedBytes))
             }
 
             val extractedAt = System.nanoTime()
@@ -1104,28 +1142,43 @@ open class EngineInstaller @Inject constructor(
     open suspend fun uninstall(engineName: String): Result<Unit> = withContext(Dispatchers.IO) {
         val descriptor = EngineCatalog.byName(engineName)
             ?: return@withContext Result.failure(IOException("Unknown engine: $engineName"))
+        val packKeys = VoicePackCatalog.forEngine(descriptor.name).map { packStateKey(it.id) }
 
-        try {
-            // Release first — deleting an mmap'd file can leak the mapping
-            // on some Android versions, even though the file system entry
-            // disappears immediately. Only this engine: release() is
-            // idempotent if it isn't loaded, and other engines keep reading.
-            engineHandle.release(engineName)
+        // An install still running would put files back after the delete
+        // (#119 CORRECT-5), so stop it and wait for its lock. Engine first,
+        // then its packs: the order every caller takes them in.
+        cancelTarget(engineName)
+        packKeys.forEach(::cancelTarget)
+        withLocks(listOf(engineName) + packKeys) {
+            try {
+                // Release first — deleting an mmap'd file can leak the mapping
+                // on some Android versions, even though the file system entry
+                // disappears immediately. Only this engine: release() is
+                // idempotent if it isn't loaded, and other engines keep reading.
+                engineHandle.release(engineName)
 
-            val dir = engineDirFor(engineName)
-            if (dir.exists() && !dir.deleteRecursively()) {
-                throw IOException("Could not delete ${dir.absolutePath}")
+                val dir = engineDirFor(engineName)
+                if (dir.exists() && !dir.deleteRecursively()) {
+                    throw IOException("Could not delete ${dir.absolutePath}")
+                }
+                // Also clean any stale scratch dir + partial archive lying around.
+                discardLeftovers(scratchDirFor(engineName), archiveTmpFor(engineName))
+
+                stateFlow(engineName).value = InstallState.NotInstalled
+                packKeys.forEach { stateFlow(it).value = InstallState.NotInstalled }
+                Result.success(Unit)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                Log.w(TAG, "Uninstall of $engineName failed", t)
+                Result.failure(if (t is IOException) t else IOException(t))
             }
-            // Also clean any stale scratch dir + partial archive lying around.
-            discardLeftovers(scratchDirFor(engineName), archiveTmpFor(engineName))
-
-            stateFlow(engineName).value = InstallState.NotInstalled
-            Result.success(Unit)
-        } catch (t: Throwable) {
-            Log.w(TAG, "Uninstall of $engineName failed", t)
-            Result.failure(if (t is IOException) t else IOException(t))
         }
     }
+
+    /** Run [block] holding the install locks of [keys], taken in that order. */
+    private suspend fun <T> withLocks(keys: List<String>, block: suspend () -> T): T =
+        if (keys.isEmpty()) block() else installMutex(keys.first()).withLock { withLocks(keys.drop(1), block) }
 
     /**
      * Inspect the on-disk engine bundle and return the matching state.
@@ -1141,6 +1194,27 @@ open class EngineInstaller @Inject constructor(
                 InstallState.NotInstalled
             }
         return verifyDescriptor(descriptor)
+    }
+
+    /**
+     * Whether [engineName]'s files on disk can speak now: [verify], except
+     * that mid-install it checks the disk rather than reporting the download.
+     * An update leaves the old files working until its final swap, so their
+     * voices stay in the pickers meanwhile (#119 CORRECT-6).
+     */
+    open suspend fun usableOnDisk(engineName: String): Boolean {
+        val state = verify(engineName)
+        if (!state.isInFlight) return state.isUsableOnDisk
+        val descriptor = EngineCatalog.byName(engineName) ?: return false
+        return withContext(Dispatchers.IO) { probeEngine(descriptor).isUsableOnDisk }
+    }
+
+    /** [usableOnDisk] for the voice pack [packId]. */
+    open suspend fun packUsableOnDisk(packId: String): Boolean {
+        val state = verifyPack(packId)
+        if (!state.isInFlight) return state.isUsableOnDisk
+        val pack = VoicePackCatalog.byId(packId) ?: return false
+        return withContext(Dispatchers.IO) { probePack(pack).isUsableOnDisk }
     }
 
     /**

@@ -161,15 +161,16 @@ suspend fun probeInstalledVoiceAssets(
 ): InstalledVoiceAssets {
     val engines = mutableSetOf<String>()
     val packs = mutableSetOf<String>()
-    // isUsableOnDisk, not `is Installed`, throughout: an engine or pack whose
+    // Usable on disk, not `is Installed`, throughout: an engine or pack whose
     // download was re-published (Outdated) still speaks, and its voices stay
-    // pickable until the user takes the update (#45).
+    // pickable until the user takes the update (#45), as they do while the
+    // update downloads (#119).
     for (engine in EngineCatalog.all) {
-        if (!installer.verify(engine.name).isUsableOnDisk) continue
+        if (!installer.usableOnDisk(engine.name)) continue
         engines += engine.name
         if (!engine.isPackBased) continue
         for (pack in VoicePackCatalog.forEngine(engine.name)) {
-            if (installer.verifyPack(pack.id).isUsableOnDisk) packs += pack.id
+            if (installer.packUsableOnDisk(pack.id)) packs += pack.id
         }
     }
     for (name in BuildTypeEngines.names) {
