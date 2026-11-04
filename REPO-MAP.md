@@ -1946,6 +1946,11 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   still read true while USER_PRESENT is delivered) and re-renders on each.
   Its receiver is registered **exported**: SystemUI, under its own uid, sends
   USER_PRESENT, and a `RECEIVER_NOT_EXPORTED` receiver never gets it.
+  Power-menu **Lockdown** can't be handled: it locks with the screen on, apps
+  get no broadcast (CLOSE_SYSTEM_DIALOGS goes to system/SystemUI only), and
+  the lock-screen player freezes on what it showed when Lockdown was tapped,
+  ignoring later notification updates and session metadata (Android 16
+  emulator, 2026-11-04).
 
 - **Low memory overrides keep-loaded only on a critical signal (#128).**
   Under pressure `EngineResidency` ignores Persistent keepalive and releases
