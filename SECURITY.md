@@ -61,14 +61,19 @@ cleartext path (see below).
    through the app's own share target or notification) is fetched only
    after the user taps "Read this page?", and never from a host that
    resolves to a loopback, private, link-local or carrier-NAT address, on
-   the first hop or any redirect.
+   the first hop or any redirect. Such a link, or a redirect it leads to,
+   is also refused if its host part carries user info (`user@`) or a
+   backslash, where URL parsers disagree on the host.
 
 ### Cloud API keys
 
 - Stored in **app-private storage**, in their own file encrypted with
   AES-GCM under an Android Keystore key. The file is excluded from cloud
   backup and device-to-device transfer, so keys never reach another device;
-  the user re-enters them on a new phone. Never written to logs,
+  the user re-enters them on a new phone. The file is deleted only when it
+  can never be read again (another phone's key, damage); a Keystore error
+  that may pass keeps it, and saving a key then fails rather than replace
+  it. Never written to logs,
   never included in diagnostics, and sent nowhere except to the provider
   that issued it, in an `Authorization: Bearer` header over HTTPS.
 - A key's blast radius is the user's own account with that provider.
