@@ -146,6 +146,17 @@ class LangDetectorTest {
         "会议改到星期四下午两点半",
     )
 
+    @Test
+    fun middleDotAndLongVowelMarkAreNoKana() {
+        // #140: Chinese writes foreign names with "・" (and "ー" turns up as a
+        // dash); each made the text Japanese.
+        assertAll("zh", "迈克尔・乔丹说", "加油ー你们")
+        // Latin text: a "・" bullet before one letter was Japanese too.
+        assertEquals(LangDetector.LATIN, detector.script("・ A"))
+        // Real kana still decides, long-vowel mark or not.
+        assertEquals("ja", detector.detect("コーヒー・ブレイク"))
+    }
+
     // -- kana-free Han tiebreak (Max, 2026-08-08) ---------------------------
 
     @Test

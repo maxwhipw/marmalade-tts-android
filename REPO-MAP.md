@@ -1306,15 +1306,27 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   (`encodeTextToTokens`) turns its digits into Chinese numerals
   (`ChineseNumbers.expand`: 九点三十分, 百分之七十五, 二零二六年三月十一日,
   摄氏度) so the Mandarin lexicon reads them; espeak en-us read them in
-  English. Still on the full English set: VITS packs in other languages
-  (their rules are Kitten's).
+  English. A VITS pack in another language narrows the same way (#140); a
+  VITS voice has no phonemization language, so `forUtterance` takes the
+  voice id and reads the pack's `languageCode`. Kokoro German runs no rule
+  outside its defaults, which since #121 (CORRECT-8) leave out `percentage`,
+  `math` and `ampersand`: espeak-de reads "50%", "&", "×", "=" itself.
+  **espeak drops a bare "<" or ">" in every language** (en, es, fr, de
+  checked), so on a narrowed voice "x < 7" reads "x 7", as on Pocket's
+  language engines.
 - `preprocessing/EmojiProsody.kt` — detects emoji → emotion mapping
 - `preprocessing/ProsodyApplier.kt` — applies emotion to engine
   params (speed, energy)
 - Per-language text fixups that every engine needs live at the espeak
-  choke point, `phonemizer/EspeakPhonemizer.phonemize`, not in the rule
+  choke point, `phonemizer/EspeakPhonemizer.phonemize` (its text step is
+  `EspeakPhonemizer.textFor`), not in the rule
   set: `EsTextFixups` (Spanish voices, before espeak: old spelling's
   standalone á/é/ó/ú → a/e/o/u, else espeak says "a acentuada", #26),
+  dates and prices for fr/es/it/pt (before espeak, #102:
+  `PocketNumbers.datesAndMoney`, Pocket's own spell-out: "3/11/2026" → "tres
+  de noviembre de dos mil veintiséis", "R$ 12,50" → "doce reales con
+  cincuenta"; espeak read "tres barra once barra…" and "ere dólar…"; clock
+  times, percent and plain numbers espeak reads right, so they stay digits),
   `DegreeFixups` (en/es/fr/it/pt/de, before espeak: "20 °C" → "20 grados
   Celsius"; espeak spells the scale letter, and drops the minus of "-5°" in
   Spanish, #138) and `EnPhonemeFixups` (English voices, after espeak: IPA
@@ -1391,6 +1403,9 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   segment is judged under it, so a heading in an English article stays
   English on a French phone. `LanguageRoute.Utterance` (fragment-to-fragment
   context) is what the eval uses.
+- `LangDetector.script` doesn't count "・", "ー" or "ｰ" as kana (#140): Chinese
+  writes foreign names with the middle dot ("迈克尔・乔丹"), so it read as
+  Japanese; `ChineseNumbers.isChinese` skips the same marks.
 - `LangDetector` normalizes by code point (as the CLI and the training script
   do): a math-styled word (𝐍𝐞𝐰) is letters, so an evidence word always has
   trigram costs.

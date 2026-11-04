@@ -565,6 +565,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         // separately from kitten's gets the right behaviour.
         val enabled = EngineProfiles.forUtterance(
             engineName,
+            voiceId,
             rulesCache[engineName]
                 ?: runBlocking { settings.enabledRules(engineName).first() }
                     .also { rulesCache[engineName] = it },

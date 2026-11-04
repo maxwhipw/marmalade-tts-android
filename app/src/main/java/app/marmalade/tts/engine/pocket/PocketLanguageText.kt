@@ -172,7 +172,7 @@ internal object PocketNumbers {
             "pour cent", "virgule", { h, m -> if (m == null) "$h heures" else "$h heures $m" }, clockPattern = CLOCK_FR, minus = "moins",
             euro = Unit("un euro", "euros"), dollar = Unit("un dollar", "dollars"), pound = Unit("une livre", "livres", feminine = true),
             degree = Unit("un degré", "degrés"), cents = " ",
-            lettered = mapOf("CHF" to Unit("un franc", "francs")),
+            lettered = mapOf("CHF" to Unit("un franc", "francs"), "R$" to Unit("un réal", "réaux"), "US$" to Unit("un dollar", "dollars")),
             ordinal = Regex("""(?<![0-9])([0-9]+)(er|re|ère|ème|eme|e)(?![\p{L}0-9])"""),
             feminineOrdinal = { it == "re" || it == "ère" },
             cardinalM = "%spellout-cardinal-masculine", cardinalF = "%spellout-cardinal-feminine",
@@ -184,7 +184,7 @@ internal object PocketNumbers {
             "por ciento", "coma", { h, m -> if (m == null) h else "$h y $m" }, clockPattern = CLOCK_OR_DOT, minus = "menos",
             euro = Unit("un euro", "euros"), dollar = Unit("un dólar", "dólares"), pound = Unit("una libra", "libras", feminine = true),
             degree = Unit("un grado", "grados"), cents = " con ",
-            lettered = mapOf("US$" to Unit("un dólar", "dólares")),
+            lettered = mapOf("R$" to Unit("un real", "reales"), "US$" to Unit("un dólar", "dólares")),
             ordinal = INDICATOR, feminineOrdinal = FEMININE_INDICATOR,
             cardinalM = "%spellout-cardinal-masculine", cardinalF = "%spellout-cardinal-feminine",
             ordinalM = "%spellout-ordinal-masculine", ordinalF = "%spellout-ordinal-feminine",
@@ -206,7 +206,7 @@ internal object PocketNumbers {
             "per cento", "virgola", { h, m -> if (m == null) h else "$h e $m" }, clockPattern = CLOCK_OR_DOT, minus = "meno",
             euro = Unit("un euro", "euro"), dollar = Unit("un dollaro", "dollari"), pound = Unit("una sterlina", "sterline", feminine = true),
             degree = Unit("un grado", "gradi"), cents = " e ",
-            lettered = mapOf("CHF" to Unit("un franco", "franchi")),
+            lettered = mapOf("CHF" to Unit("un franco", "franchi"), "R$" to Unit("un real", "reais"), "US$" to Unit("un dollaro", "dollari")),
             ordinal = INDICATOR, feminineOrdinal = FEMININE_INDICATOR,
             cardinalM = "%spellout-cardinal-masculine", cardinalF = "%spellout-cardinal-feminine",
             ordinalM = "%spellout-ordinal-masculine", ordinalF = "%spellout-ordinal-feminine",
@@ -231,21 +231,28 @@ internal object PocketNumbers {
         else -> WORDS[language]?.let { expandWith(text, language, it) } ?: text
     }
 
+    /**
+     * Only the dates and prices of [expand], for an espeak voice (#102):
+     * espeak reads clock times, percent and plain numbers in its language
+     * itself, but a slash date digit by digit ("tres barra once barra…") and
+     * a currency symbol before the number ("R$ 12,50" as "ere dólar doce coma
+     * cincuenta"). French, Spanish, Portuguese and Italian; other languages
+     * come back unchanged. A dotted date with a two-digit year stays as
+     * written: "Python 3.12.10" is a version, which espeak reads with its
+     * points.
+     */
+    fun datesAndMoney(text: String, language: String): String {
+        if (language !in ESPEAK_LANGUAGES || !text.any { it in '0'..'9' }) return text
+        val w = WORDS.getValue(language)
+        return prices(dates(text, language, w, dottedShortYear = false), language, w)
+    }
+
+    private val ESPEAK_LANGUAGES = setOf("fr", "es", "pt", "it")
+
     private fun expandWith(text: String, language: String, w: Words): String {
         val spell = speller(language, null)
         val p = patterns(language)
-        // Dates first (24.10.2026, 24/10/2026, 24-10-2026, 28/02), with the month's
-        // name, so neither the clock nor the decimal reads them (#138: "05/07/2025"
-        // was "cinco siete dos mil veinticinco", "28/02" "veintiocho/cero dos").
-        var s = DATE.replace(text) { m ->
-            date(m.groupValues[1], m.groupValues[3], m.groupValues[4], language, w) ?: m.value
-        }
-        s = DAY_MONTH.replace(s) { m ->
-            val (day, month) = m.destructured
-            // A yearless date has a zero-padded part or a day past 12.
-            if (day.toInt() < 13 && !day.startsWith('0') && !month.startsWith('0')) m.value
-            else date(day, month, null, language, w) ?: m.value
-        }
+        var s = dates(text, language, w)
         s = w.clockPattern.replace(s) { m ->
             val h = m.groupValues[1].toInt()
             val min = (m.groupValues[2].ifEmpty { m.groupValues[3] }).ifEmpty { "0" }.toInt()
@@ -258,13 +265,7 @@ internal object PocketNumbers {
         }
         // "MP3", "A4", "2x": a digit run against letters is its own word.
         s = LETTER_DIGIT.replace(s, " ")
-        s = p.moneyAfter.replace(s) { m -> money(m.groupValues[1], m.groupValues[2], language, w) }
-        // A symbol against a letter ("BR$ 5") keeps a space before its words.
-        val beforeMoney = s
-        s = p.moneyBefore.replace(s) { m ->
-            val glued = m.range.first > 0 && beforeMoney[m.range.first - 1].isLetter()
-            (if (glued) " " else "") + money(m.groupValues[2], m.groupValues[1], language, w)
-        }
+        s = prices(s, language, w)
         s = p.degree.replace(s) { m ->
             val n = m.groupValues[2]
             val amount = if (n == "1") w.degree.one else number(n, w, spell) + " " + w.degree.many
@@ -273,6 +274,36 @@ internal object PocketNumbers {
         s = p.percent.replace(s) { m -> number(m.groupValues[1], w, spell) + " " + w.percent }
         s = p.number.replace(s) { m -> number(m.value, w, spell) }
         return INTEGER.replace(s) { m -> spellDigits(m.value, spell) }
+    }
+
+    /**
+     * Dates (24.10.2026, 24/10/2026, 24-10-2026, 28/02) with the month's name,
+     * first, so neither the clock nor the decimal reads them (#138: "05/07/2025"
+     * was "cinco siete dos mil veinticinco", "28/02" "veintiocho/cero dos").
+     * Day first: all five languages write it so.
+     */
+    private fun dates(text: String, language: String, w: Words, dottedShortYear: Boolean = true): String {
+        val s = DATE.replace(text) { m ->
+            if (!dottedShortYear && m.groupValues[2] == "." && m.groupValues[4].length == 2) return@replace m.value
+            date(m.groupValues[1], m.groupValues[3], m.groupValues[4], language, w) ?: m.value
+        }
+        return DAY_MONTH.replace(s) { m ->
+            val (day, month) = m.destructured
+            // A yearless date has a zero-padded part or a day past 12.
+            if (day.toInt() < 13 && !day.startsWith('0') && !month.startsWith('0')) m.value
+            else date(day, month, null, language, w) ?: m.value
+        }
+    }
+
+    /** Prices, the symbol after the number ("12,50 €") or before it ("R$ 12,50", "$3.5"). */
+    private fun prices(text: String, language: String, w: Words): String {
+        val p = patterns(language)
+        val s = p.moneyAfter.replace(text) { m -> money(m.groupValues[1], m.groupValues[2], language, w) }
+        // A symbol against a letter ("BR$ 5") keeps a space before its words.
+        return p.moneyBefore.replace(s) { m ->
+            val glued = m.range.first > 0 && s[m.range.first - 1].isLetter()
+            (if (glued) " " else "") + money(m.groupValues[2], m.groupValues[1], language, w)
+        }
     }
 
     /** "5", "07", "2025" → "cinco de julio de dos mil veinticinco"; null when it isn't a day and month. */

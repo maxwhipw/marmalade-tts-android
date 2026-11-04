@@ -108,6 +108,7 @@ class LangDetector(
             val cp = text.codePointAt(i)
             i += Character.charCount(cp)
             when {
+                isKanaMark(cp) -> {}
                 isKana(cp) -> kana++
                 isHan(cp) -> han++
                 isDevanagari(cp) -> deva++
@@ -340,6 +341,15 @@ class LangDetector(
             "bg" -> "bg"
             else -> null
         }
+
+        /**
+         * "・" and "ー" (and the half-width "ｰ") sit in the katakana block, but
+         * Chinese writes foreign names with the middle dot ("迈克尔・乔丹") and
+         * "ー" turns up as a dash, so neither says Japanese (#140). Real
+         * Japanese has kana besides them. [ChineseNumbers.isChinese] skips
+         * them the same way.
+         */
+        private fun isKanaMark(cp: Int): Boolean = cp == 0x30FB || cp == 0x30FC || cp == 0xFF70
 
         private fun isKana(cp: Int): Boolean =
             cp in 0x3040..0x30FF || cp in 0x31F0..0x31FF || cp in 0xFF66..0xFF9F
