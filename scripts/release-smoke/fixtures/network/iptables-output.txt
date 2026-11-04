@@ -1,0 +1,5 @@
+Chain OUTPUT (policy ACCEPT 128 packets, 21189 bytes)
+    pkts      bytes target     prot opt in     out     source               destination         
+       2      120            all  --  *      *       0.0.0.0/0            0.0.0.0/0            owner UID match 10148 /* smoke-count */
+     128    21189 oem_out    all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+     128    21189 fw_OUTPUT  all  --  *      *       0.0.0.0/0            0.0.0.0/0           

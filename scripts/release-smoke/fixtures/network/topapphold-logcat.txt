@@ -1,0 +1,5 @@
+--------- beginning of main
+11-03 20:38:43.858 I/TopAppHold( 2331): self session bound
+11-03 20:38:50.688 I/TopAppHold( 2331): self session released
+11-03 20:39:10.634 I/TopAppHold( 2331): self session bound
+11-03 20:39:18.525 I/TopAppHold( 2331): self session released

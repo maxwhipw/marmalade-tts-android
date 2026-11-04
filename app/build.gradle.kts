@@ -187,6 +187,9 @@ android {
             if (project.hasProperty("smokeRelease")) {
                 applicationIdSuffix = ".rc"
                 signingConfig = signingConfigs.getByName("debug")
+                // The emulator's ABI too, for the network smoke test
+                // (scripts/release-smoke/network-smoke.py, #127).
+                ndk { abiFilters += "x86_64" }
             }
         }
     }
@@ -366,6 +369,8 @@ tasks.withType<Test>().configureEach {
         temporaryDir.listFiles { f -> f.name.startsWith("robolectric-") }
             ?.forEach { it.deleteRecursively() }
     }
+    // DependencyDenylistTest reads the lockfile (#127): a changed lockfile reruns it.
+    inputs.file("gradle.lockfile").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 // -----------------------------------------------------------------------------
@@ -503,14 +508,15 @@ run {
 }
 
 // -----------------------------------------------------------------------------
-// Telemetry guards: no ONNX Runtime telemetry in the APK (#126)
+// Telemetry guards: no tracking or telemetry in any APK or AAB (#126, #127)
 // -----------------------------------------------------------------------------
 // From 1.29 on, Microsoft's onnxruntime-android AAR declares a ContentProvider
 // (ai.onnxruntime.TelemetryInitializer) that starts a 1DS telemetry client at
 // every app launch, merges ACCESS_NETWORK_STATE, and its libonnxruntime.so
 // posts device and model-load events to mobile.events.data.microsoft.com.
 // PRIVACY.md promises no telemetry, so ORT stays at 1.28 or lower (REPO-MAP,
-// "Engines"). Two guards make a version bump fail instead of shipping it.
+// "Engines"). The guards below make a version bump, or any other library that
+// brings telemetry, analytics or ads, fail the build instead of shipping.
 // They only read build outputs; the APK is unchanged.
 //
 // check<Variant>TelemetryManifest fails the variant's APK, AAB and unit tests
@@ -537,40 +543,195 @@ abstract class TelemetryManifestGuard : DefaultTask() {
     }
 }
 
-// check<Variant>NativeTelemetry runs after assemble<Variant> and fails it when
-// any lib/**.so in the APK carries the telemetry endpoint. It covers what the
-// manifest can't show: the client itself, which lives in the native library
-// and would still ship with the provider removed, or in another library's copy
-// of libonnxruntime.so (the pickFirsts above). Bundles aren't scanned; the
-// manifest guard covers them.
-abstract class NativeTelemetryGuard : DefaultTask() {
+// check<Variant>ManifestAllowlist (#127) fails the variant's APK, AAB and unit
+// tests when its merged manifest has a permission or an auto-start component
+// (provider, receiver, service, androidx.startup initializer) that
+// app/manifest-allowlist.txt doesn't list for that variant, or when the list
+// names one the manifest no longer has. A library that adds a component under
+// any name, the way ORT's telemetry gets in, stops here until someone reads it
+// and adds the line. Activities aren't listed: nothing starts them on its own.
+abstract class ManifestAllowlistGuard : DefaultTask() {
+    @get:InputFile
+    abstract val manifest: RegularFileProperty
+
+    @get:InputFile
+    abstract val allowlist: RegularFileProperty
+
+    /** A permission named after it is written ${applicationId}.… in the list (.debug and .rc builds differ). */
+    @get:Input
+    abstract val applicationId: Property<String>
+
+    /** The variant's name, build type and flavor: the selectors that make a line hold for it. */
+    @get:Input
+    abstract val variantNames: SetProperty<String>
+
+    /** Every variant, build type and flavor name: anything else in a selector is a typo. */
+    @get:Input
+    abstract val knownSelectors: SetProperty<String>
+
+    @TaskAction
+    fun verify() {
+        val appId = applicationId.get()
+        val doc = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(manifest.get().asFile)
+        val found = sortedSetOf<String>()
+        fun add(kind: String, name: String) {
+            val listed = if (kind.endsWith("permission") && name.startsWith("$appId.")) "\${applicationId}" + name.removePrefix(appId) else name
+            found += "$kind $listed"
+        }
+        for (tag in listOf("uses-permission", "uses-permission-sdk-23", "permission", "provider", "receiver", "service")) {
+            val nodes = doc.getElementsByTagName(tag)
+            for (i in 0 until nodes.length) {
+                val name = (nodes.item(i) as org.w3c.dom.Element).getAttribute("android:name")
+                add(if (tag == "uses-permission-sdk-23") "uses-permission" else tag, name)
+            }
+        }
+        val meta = doc.getElementsByTagName("meta-data")
+        for (i in 0 until meta.length) {
+            val e = meta.item(i) as org.w3c.dom.Element
+            if (e.getAttribute("android:value") == "androidx.startup") add("startup", e.getAttribute("android:name"))
+        }
+
+        // "<kind> <name> [selector ...]": with selectors, the line holds only for a variant,
+        // build type or flavor named there.
+        val listFile = allowlist.get().asFile
+        val names = variantNames.get()
+        val allowed = listFile.readLines().map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }
+            .map { it.split(Regex("\\s+")) }
+            .onEach { if (it.size < 2) throw GradleException("$listFile: \"${it.joinToString(" ")}\" is not \"<kind> <name> [selector ...]\"") }
+            .onEach { line ->
+                val unknown = line.drop(2) - knownSelectors.get()
+                if (unknown.isNotEmpty()) throw GradleException("$listFile: \"${line.joinToString(" ")}\": no variant, build type or flavor is called ${unknown.joinToString(", ")}")
+            }
+            .filter { it.size == 2 || it.drop(2).any { s -> s in names } }
+            .map { "${it[0]} ${it[1]}" }.toSortedSet()
+        val unlisted = found - allowed
+        val stale = allowed - found
+        if (unlisted.isNotEmpty() || stale.isNotEmpty()) {
+            throw GradleException(
+                buildString {
+                    append("The merged manifest ${manifest.get().asFile} doesn't match $listFile (see #127):")
+                    unlisted.forEach { append("\n  not on the list: $it") }
+                    stale.forEach { append("\n  on the list, not in the manifest: $it") }
+                    append("\nA new permission or auto-start component needs a reason to exist (no telemetry, ")
+                    append("PRIVACY.md); once it has one, add its line to $listFile. Remove lines the app no longer has.")
+                },
+            )
+        }
+    }
+}
+
+// check<Variant>ApkContents and check<Variant>BundleContents (#127) fail
+// assemble<Variant>, install<Variant> and bundle<Variant> when any entry of the
+// APK or AAB (native libraries, dex, assets, resources, the manifest; not the
+// signature, AGP's encrypted dependency blob, or our privacy policy and licence
+// texts, which may name what we don't use) carries an endpoint or a package
+// name of ONNX Runtime's telemetry client or of a common analytics, crash-
+// reporting or ad SDK. Endpoints matter as much as package names: R8 can rename
+// an SDK's packages in a release build, its hosts survive. The match is
+// case-insensitive, '/' reads as '.' (dex names classes Lcom/foo/Bar;, the
+// manifest com.foo.Bar), and NUL bytes are dropped from binary XML, the
+// resource table and an AAB's protobuf files, so UTF-16 strings match too. The
+// list follows marmalade-stt-android's PackagedBytesGuard (its #145) plus the
+// ad SDKs. app/src/test/.../deps/DependencyDenylistTest.kt checks the lockfile
+// for the same SDKs on every unit test run; this is the backstop on the bytes
+// that ship. The #126 audit found none of these in any release.
+abstract class PackagedBytesGuard : DefaultTask() {
+    /** A directory of APKs (SingleArtifact.APK), or an AAB file. */
     @get:InputFiles
-    abstract val apkDir: DirectoryProperty
+    abstract val archives: ConfigurableFileCollection
+
+    /** What was scanned; also lets Gradle skip an unchanged archive. */
+    @get:OutputFile
+    abstract val report: RegularFileProperty
 
     @TaskAction
     fun scan() {
-        val endpoint = "events.data.microsoft.com"
-        val apks = apkDir.get().asFile.walk().filter { it.extension == "apk" }.toList()
-        if (apks.isEmpty()) throw GradleException("No APK found in ${apkDir.get().asFile}")
+        // Lowercase, with '/' written as '.'. A host needs no letter, digit, '_' or '-' right after it, so a
+        // package such as audio/amplitude/compressor doesn't read as amplitude.com. Nothing is required before
+        // a hit: dex, protobuf and binary XML put a length byte there, which can be any character.
+        val hosts = listOf(
+            // ONNX Runtime 1.29+ (#126): its 1DS endpoint.
+            "events.data.microsoft.com", "vortex.data.microsoft.com",
+            "app-measurement.com", "firebaselogging-pa.googleapis.com", "firebaselogging.googleapis.com",
+            "crashlytics.com", "crashlyticsreports-pa.googleapis.com", "google-analytics.com", "googletagmanager.com",
+            "doubleclick.net", "googlesyndication.com", "googleadservices.com", "sentry.io", "in.appcenter.ms",
+            "api.mixpanel.com", "amplitude.com", "bugsnag.com", "datadoghq.com", "newrelic.com", "flurry.com",
+            "appsflyer.com", "app.adjust.com", "api.segment.io", "api2.branch.io", "onesignal.com",
+            "graph.facebook.com", "applovin.com", "unityads.unity3d.com", "supersonicads.com", "instabug.com",
+            "appmetrica.yandex.net", "mc.yandex.ru",
+        )
+        val names = listOf(
+            // ONNX Runtime 1.29+ (#126): its auto-start provider's authority and package.
+            "onnxruntime_telemetry_initializer", "ai.onnxruntime.telemetry",
+            "com.google.firebase.", "com.google.android.gms.measurement", "com.google.android.gms.ads.",
+            "com.google.android.gms.analytics.", "com.google.ads.", "com.google.android.datatransport.",
+            "io.sentry.", "com.bugsnag.", "com.microsoft.appcenter.", "io.opentelemetry.", "com.segment.analytics",
+            "com.newrelic.", "com.datadog.", "com.instabug.", "com.flurry.", "com.appsflyer.", "com.adjust.sdk.",
+            "io.branch.referral.", "com.mixpanel.", "com.amplitude.", "com.onesignal.", "com.facebook.ads.",
+            "com.facebook.appevents.", "com.applovin.", "com.unity3d.ads.", "com.unity3d.services.",
+            "com.ironsource.", "com.vungle.", "com.chartboost.", "com.inmobi.", "com.mbridge.",
+            "com.bytedance.sdk.openadsdk.", "com.yandex.mobile.ads.", "com.yandex.metrica.", "io.appmetrica.",
+            "com.huawei.hms.analytics.", "com.huawei.hms.ads.", "com.kochava.", "ly.count.android.sdk.", "org.acra.",
+            "com.startapp.", "com.mopub.", "com.microsoft.clarity.",
+        )
+        fun word(c: Char?) = c != null && (c.isLetterOrDigit() || c == '_' || c == '-')
+        fun find(text: String, pattern: String, host: Boolean): Int {
+            var at = text.indexOf(pattern)
+            while (at >= 0 && host && word(text.getOrNull(at + pattern.length))) at = text.indexOf(pattern, at + 1)
+            return at
+        }
+        val denied = hosts.map { it to true } + names.map { it to false }
+        val files = archives.files.flatMap { f -> if (f.isDirectory) f.walk().filter { it.extension == "apk" }.toList() else listOf(f) }
+        if (files.isEmpty()) throw GradleException("No APK or AAB found in ${archives.files}")
         val hits = mutableListOf<String>()
-        var scanned = 0
-        for (apk in apks) {
-            ZipFile(apk).use { zip ->
-                for (entry in zip.entries().asSequence().filter { it.name.endsWith(".so") }) {
+        val summary = mutableListOf<String>()
+        for (file in files) {
+            val seen = mutableMapOf("so" to 0, "dex" to 0, "assets" to 0, "manifest" to 0)
+            var scanned = 0
+            ZipFile(file).use { zip ->
+                for (entry in zip.entries().asSequence()) {
+                    val name = entry.name
+                    if (entry.isDirectory || name.startsWith("META-INF/") || name.startsWith("BUNDLE-METADATA/")) continue
+                    // Our own prose may name what we don't use: the privacy policy, licence texts.
+                    val asset = name.removePrefix("base/")
+                    if (asset == "assets/PRIVACY.md" || asset.startsWith("assets/licenses/")) continue
+                    when {
+                        name.endsWith(".so") -> "so"
+                        name.endsWith(".dex") -> "dex"
+                        name.startsWith("assets/") || name.startsWith("base/assets/") -> "assets"
+                        name == "AndroidManifest.xml" || name == "base/manifest/AndroidManifest.xml" -> "manifest"
+                        else -> null
+                    }?.let { seen[it] = seen.getValue(it) + 1 }
                     scanned++
+                    var bytes = zip.getInputStream(entry).use { it.readBytes() }
+                    if (name.endsWith(".xml") || name.endsWith(".arsc") || name.endsWith(".pb")) {
+                        bytes = bytes.filter { it != 0.toByte() }.toByteArray()
+                    }
                     // ISO-8859-1 maps every byte to one char, so this searches the raw bytes.
-                    val text = zip.getInputStream(entry).use { String(it.readBytes(), Charsets.ISO_8859_1) }
-                    if (endpoint in text) hits += "${apk.name}!${entry.name}"
+                    val text = String(bytes, Charsets.ISO_8859_1).lowercase().replace('/', '.')
+                    for ((pattern, host) in denied) {
+                        val at = find(text, pattern, host)
+                        if (at < 0) continue
+                        val context = text.substring(maxOf(0, at - 20), minOf(text.length, at + pattern.length + 20))
+                            .replace(Regex("[^\\x20-\\x7e]"), ".")
+                        hits += "${file.name}!$name: $pattern in \"$context\""
+                    }
                 }
             }
+            // A layout change must not leave the scan with nothing to read.
+            val missing = seen.filterValues { it == 0 }.keys
+            if (missing.isNotEmpty()) throw GradleException("${file.name}: no ${missing.joinToString("/")} entries to scan")
+            summary += "${file.name}: $scanned entries ($seen)"
         }
         if (hits.isNotEmpty()) {
             throw GradleException(
-                "Telemetry endpoint \"$endpoint\" in packaged native libraries (see #126, REPO-MAP " +
-                    "\"Engines\"):\n" + hits.joinToString("\n"),
+                "Telemetry, analytics or ad SDK strings in the packaged app (see #127, REPO-MAP \"Engines\"):\n" +
+                    hits.joinToString("\n"),
             )
         }
-        logger.lifecycle("Native telemetry guard: $scanned .so file(s) in ${apks.size} APK(s), no telemetry endpoint.")
+        report.get().asFile.writeText(summary.joinToString("\n", postfix = "\n"))
+        logger.lifecycle("Packaged-bytes guard: no telemetry, analytics or ad SDK strings in ${summary.joinToString("; ")}.")
     }
 }
 
@@ -582,13 +743,33 @@ androidComponents {
             description = "Fail if the ${variant.name} merged manifest has ONNX Runtime's telemetry provider or ACCESS_NETWORK_STATE."
             manifest.set(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.MERGED_MANIFEST))
         }
-        tasks.matching { it.name in setOf("assemble$cap", "bundle$cap", "test${cap}UnitTest") }
-            .configureEach { dependsOn(manifestGuard) }
-        val nativeGuard = tasks.register<NativeTelemetryGuard>("check${cap}NativeTelemetry") {
+        val allowlistGuard = tasks.register<ManifestAllowlistGuard>("check${cap}ManifestAllowlist") {
             group = "verification"
-            description = "Fail if any .so in the ${variant.name} APK contains ONNX Runtime's telemetry endpoint."
-            apkDir.set(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.APK))
+            description = "Fail if the ${variant.name} merged manifest has a permission or auto-start component off app/manifest-allowlist.txt."
+            manifest.set(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.MERGED_MANIFEST))
+            allowlist.set(layout.projectDirectory.file("manifest-allowlist.txt"))
+            applicationId.set(variant.applicationId)
+            variantNames.set(listOfNotNull(variant.name, variant.buildType, variant.flavorName).filter { it.isNotEmpty() })
+            val buildTypes = android.buildTypes.names
+            val flavors = android.productFlavors.names
+            knownSelectors.set(buildTypes + flavors + flavors.flatMap { f -> buildTypes.map { f + it.replaceFirstChar(Char::uppercase) } })
         }
-        tasks.matching { it.name == "assemble$cap" }.configureEach { finalizedBy(nativeGuard) }
+        tasks.matching { it.name in setOf("assemble$cap", "bundle$cap", "test${cap}UnitTest") }
+            .configureEach { dependsOn(manifestGuard, allowlistGuard) }
+        // dependsOn, not finalizedBy: nothing counts as built or gets installed before its scan passed.
+        val apkGuard = tasks.register<PackagedBytesGuard>("check${cap}ApkContents") {
+            group = "verification"
+            description = "Fail if the ${variant.name} APK carries telemetry, analytics or ad SDK strings."
+            archives.from(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.APK))
+            report.set(layout.buildDirectory.file("reports/packaged-bytes/${variant.name}-apk.txt"))
+        }
+        tasks.matching { it.name in setOf("assemble$cap", "install$cap") }.configureEach { dependsOn(apkGuard) }
+        val bundleGuard = tasks.register<PackagedBytesGuard>("check${cap}BundleContents") {
+            group = "verification"
+            description = "Fail if the ${variant.name} AAB carries telemetry, analytics or ad SDK strings."
+            archives.from(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.BUNDLE))
+            report.set(layout.buildDirectory.file("reports/packaged-bytes/${variant.name}-aab.txt"))
+        }
+        tasks.matching { it.name == "bundle$cap" }.configureEach { dependsOn(bundleGuard) }
     }
 }

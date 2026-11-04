@@ -1,0 +1,46 @@
+# Every permission and auto-start component the app's merged manifests may
+# declare (#127). check<Variant>ManifestAllowlist (app/build.gradle.kts) fails
+# the variant's APK, AAB and unit tests on any entry this list doesn't name,
+# and on any line here the manifest no longer has.
+#
+# Before adding a line, find out which library brought the entry (the
+# manifest-merger report in app/build/outputs/logs/) and what it does. No
+# telemetry, analytics or ads, ever (PRIVACY.md). ONNX Runtime 1.29+'s
+# ai.onnxruntime.TelemetryInitializer provider and its ACCESS_NETWORK_STATE
+# are the case this list exists for (#126).
+#
+# <kind> <name> [selector ...]
+#   kind      uses-permission (uses-permission-sdk-23 too), permission,
+#             provider, receiver, service, startup (an androidx.startup
+#             initializer: meta-data with android:value="androidx.startup")
+#   name      android:name; a permission named after the app is written
+#             ${applicationId}.NAME, since .debug and .rc builds differ
+#   selector  limits the line to a build type, flavor or variant name
+#             (debug, play, fdroidRelease ...); none means every variant
+
+# Permissions
+uses-permission android.permission.INTERNET                               # downloads, cloud voices, shared links (AndroidManifest.xml says which)
+uses-permission android.permission.FOREGROUND_SERVICE                     # reading aloud in the background
+uses-permission android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK      # MarmaladeSynthService
+uses-permission android.permission.FOREGROUND_SERVICE_SPECIAL_USE         # MarmaladeKeepaliveService; the debug bench services
+uses-permission android.permission.WAKE_LOCK                              # playback with the screen off
+uses-permission android.permission.POST_NOTIFICATIONS                     # the playback notification
+uses-permission android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS   # the "Allow background activity" prompt
+permission ${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION       # androidx.core: guards its non-exported dynamic receivers
+uses-permission ${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION  # the same
+
+# Services
+service app.marmalade.tts.service.MarmaladeTtsService        # the system TTS engine other apps bind
+service app.marmalade.tts.service.MarmaladeSynthService      # the Narrator's foreground host (all in-app playback)
+service app.marmalade.tts.service.MarmaladeKeepaliveService  # keeps the engine loaded (opt-in, Settings)
+service androidx.room.MultiInstanceInvalidationService       # Room, not exported
+service app.marmalade.tts.devbench.EngineBenchService  debug # adb-only bench (src/debug), DUMP-guarded
+service app.marmalade.tts.devbench.OnnxBenchService    debug # the same
+service app.marmalade.tts.devbench.DevStateService     debug # the same
+
+# Providers, receivers and androidx.startup initializers
+provider androidx.startup.InitializationProvider              # runs the three initializers below
+startup androidx.emoji2.text.EmojiCompatInitializer           # emoji2's default font setup
+startup androidx.lifecycle.ProcessLifecycleInitializer        # ProcessLifecycleOwner
+startup androidx.profileinstaller.ProfileInstallerInitializer # writes the baseline profile on the device
+receiver androidx.profileinstaller.ProfileInstallReceiver     # profileinstaller's adb commands, DUMP-guarded

@@ -105,6 +105,13 @@ screen off runs in its own foreground service, in the `foreground` cpuset
 session to its own engine while it plays (`TopAppHold`), so it runs top-app
 too, and `REFERENCE_COST` predicts that path. README next to the script.
 
+**Network smoke (#127), also per release:** `scripts/release-smoke/network-smoke.py`
+runs the rc on a fresh emulator (root: iptables owner counter, CONNMARK, packet
+capture; the 6a can't, DNS leaves from netd, not the app's UID) through the setup
+guide, the Speak tab and every Kitten voice offline, and fails on any packet or
+connection from the app's UID or any non-system DNS lookup in that window.
+`-PsmokeRelease` builds carry x86_64 for it.
+
 **Headless emulator on the build machine (#34):** `scripts/emulator/emulator.sh`
 (`provision` / `start` / `stop`, piped over ssh:
 `ssh "$BUILD_HOST" 'bash -s' -- start < scripts/emulator/emulator.sh`) boots
@@ -161,17 +168,27 @@ app/src/main/
   telemetry client at every launch, merges `ACCESS_NETWORK_STATE`, and its
   `libonnxruntime.so` posts to `mobile.events.data.microsoft.com` (checked in
   the 1.30.0 and 1.31.1 AARs; 1.26.0 and 1.28.0 have none of it). PRIVACY.md
-  promises no telemetry. Two build guards in `app/build.gradle.kts` fail a
-  bump: `check<Variant>TelemetryManifest` (merged manifest: the provider, its
-  authority or `ACCESS_NETWORK_STATE`; before every assemble, bundle and unit
-  test run) and `check<Variant>NativeTelemetry` (the endpoint in any packaged
-  `.so`; after every assemble). A bump past 1.28 is Max's decision (frozen
+  promises no telemetry. Build guards in `app/build.gradle.kts` fail a bump
+  (#126, #127): `check<Variant>TelemetryManifest` (merged manifest: the
+  provider, its authority or `ACCESS_NETWORK_STATE`) and
+  `check<Variant>ManifestAllowlist` (every permission, provider, receiver,
+  service and androidx.startup initializer must be on
+  `app/manifest-allowlist.txt` for that variant, and every line there must
+  still be in the manifest), both before every assemble, bundle and unit test
+  run; `check<Variant>ApkContents` / `check<Variant>BundleContents` (every
+  entry of every APK and AAB, assets included, searched for the endpoints and
+  package names of ORT's 1DS client and the common telemetry, analytics and
+  ad SDKs; assemble, install and bundle depend on them, so a hit fails the
+  build before the artifact counts as built); and `DependencyDenylistTest`
+  (the same SDKs and ORT 1.29+ in `app/gradle.lockfile`, every unit test run).
+  Per release, `scripts/release-smoke/network-smoke.py` checks on an emulator
+  that the rc sends nothing during offline use. A bump past 1.28 is Max's decision (frozen
   build input, F-Droid reproducibility) and would need: the provider and the
   permission removed (`tools:node="remove"`), `ORT_DISABLE_TELEMETRY=1` set
   before ORT starts, `OrtEnvironment.setTelemetry(false)`, proof on a phone
-  that nothing reaches Microsoft, and the native guard relaxed, since the
-  client code would still ship in the `.so`. Same pin and guards as
-  marmalade-stt-android (#138, its ARCHITECTURE D3).
+  that nothing reaches Microsoft, and the content guards relaxed, since the
+  client code would still ship in the `.so`. Same pin as
+  marmalade-stt-android (#138, its ARCHITECTURE D3); the guards follow its #145.
   Models download separately per engine (setup recommends one per
   device: see "Engine speed + recommendation"). Since v0.1.19 Kokoro is **multi-language** — 53 voices
   (52 offered since Sky's retirement, issue #2) across American + British English, Spanish, French, Hindi, Italian,
