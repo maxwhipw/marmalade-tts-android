@@ -1,6 +1,8 @@
 package app.marmalade.tts.service
 
+import android.app.KeyguardManager
 import android.app.Notification
+import android.os.PowerManager
 import android.support.v4.media.session.PlaybackStateCompat
 import app.marmalade.tts.playback.ArticleView
 import app.marmalade.tts.playback.NarratorState
@@ -93,5 +95,29 @@ class MarmaladeSynthServiceNotificationTest {
             val all = public.extras.keySet().joinToString { public.extras.get(it).toString() }
             assertFalse("$what: public version quotes the text: $all", "shared text" in all || "Paragraph" in all)
         }
+    }
+
+    /**
+     * #128: the lock screen's media player (Android 13+) is drawn from the full
+     * notification, public version or not, so the quote goes whenever the phone
+     * is locked or its screen is off.
+     */
+    @Test
+    fun `the quote shows only while the phone is unlocked with the screen on`() {
+        val ui = ServiceUi.render(NarratorState(oneShot = shot(Status.Playing)), PlaybackStateCompat.STATE_NONE)
+        fun text() = service.buildNotification(ui).extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+        val quoted = service.getString(R.string.service_synth_state_speaking_text, "A shared text.")
+        val plain = service.getString(R.string.service_synth_state_speaking)
+        val keyguard = shadowOf(service.getSystemService(KeyguardManager::class.java))
+        val power = shadowOf(service.getSystemService(PowerManager::class.java))
+
+        assertEquals(quoted, text())
+        keyguard.setKeyguardLocked(true)
+        assertEquals(plain, text())
+        keyguard.setKeyguardLocked(false)
+        power.setIsInteractive(false)
+        assertEquals(plain, text())
+        power.setIsInteractive(true)
+        assertEquals(quoted, text())
     }
 }

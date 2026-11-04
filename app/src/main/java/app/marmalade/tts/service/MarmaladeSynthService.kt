@@ -148,11 +148,17 @@ class MarmaladeSynthService : Service() {
     /** The shared article being loaded under [ArticleLoadHold], or null. */
     private var loading: String? = null
 
+    /** Locking or unlocking re-renders the notification, with or without its quote (#128). */
+    private val lockWatch = LockScreenWatch(this) {
+        ui?.takeIf { it.onAir }?.let { notificationManager?.notify(NOTIFICATION_ID, buildNotification(it)) }
+    }
+
     override fun onCreate() {
         super.onCreate()
         notificationManager = getSystemService(NotificationManager::class.java)
         ensureNotificationChannel()
         ensureMediaSession()
+        lockWatch.start()
         shim.onSettled = {
             scope.launch {
                 leaveForegroundIfIdle()
@@ -239,6 +245,7 @@ class MarmaladeSynthService : Service() {
             narrator.onHostChanged(false)
         }
         shim.onSettled = {}
+        lockWatch.stop()
         scope.cancel()
         mediaSession?.release()
         mediaSession = null
@@ -488,7 +495,7 @@ class MarmaladeSynthService : Service() {
     internal fun buildNotification(ui: ServiceUi?): Notification {
         val stateText = when (ui?.text) {
             ServiceUi.Text.Speaking ->
-                if (ui.snippet.isNotBlank()) {
+                if (ui.snippet.isNotBlank() && lockWatch.mayQuote) {
                     getString(R.string.service_synth_state_speaking_text, ui.snippet)
                 } else {
                     getString(R.string.service_synth_state_speaking)
@@ -540,6 +547,7 @@ class MarmaladeSynthService : Service() {
         // The snippet may be private (a shared message), so the notification
         // follows the phone's "hide sensitive content" setting: a locked screen
         // that hides it shows the public version, which never quotes (#128).
+        // The lock screen's media player ignores that, hence LockScreenWatch.
         val publicText = if (ui?.text == ServiceUi.Text.Speaking) getString(R.string.service_synth_state_speaking) else stateText
         val public = playbackBuilder(ui, publicText, actions, ongoing)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
