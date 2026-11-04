@@ -1286,9 +1286,14 @@ and `MarmaladeSynthService` is its foreground host. System TTS
 - Per-language text fixups that every engine needs live at the espeak
   choke point, `phonemizer/EspeakPhonemizer.phonemize`, not in the rule
   set: `EsTextFixups` (Spanish voices, before espeak: old spelling's
-  standalone á/é/ó/ú → a/e/o/u, else espeak says "a acentuada", #26) and
-  `EnPhonemeFixups` (English voices, after espeak: IPA repairs like
-  "yeah", per acoustic model).
+  standalone á/é/ó/ú → a/e/o/u, else espeak says "a acentuada", #26),
+  `DegreeFixups` (en/es/fr/it/pt/de, before espeak: "20 °C" → "20 grados
+  Celsius"; espeak spells the scale letter, and drops the minus of "-5°" in
+  Spanish, #138) and `EnPhonemeFixups` (English voices, after espeak: IPA
+  repairs like "yeah", per acoustic model). Check what espeak makes of a
+  string with `tools/espeak-shim-check` on the build machine (its
+  `shimcheck-*` binary takes `<espeak-ng-data dir> <voice> [tie]` and reads
+  lines from stdin; host espeak voice names, so `fr`, not `fr-fr`).
 - Dashes (#43): espeak ends a clause at a spaced en or em dash, and the JNI
   shim re-injects the glyph into the IPA. The shared Kokoro/Kitten vocab
   (`engine/kitten/IpaTokenVocab.kt`) has only the em dash (9), so the en

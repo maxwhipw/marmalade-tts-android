@@ -63,6 +63,9 @@ This project follows [Semantic Versioning](https://semver.org/).
   ("à 9:30" as "nine thirty", "3/11/2026" as "March eleventh", month first).
   In those languages Kokoro now reads numbers and symbols itself, in the
   sentence's language. English is unchanged.
+- **"°C" reads "degrees Celsius"**: Kokoro, Kitten and the English voice pack
+  said "20 degrees C" ("veinte grados C", "zwanzig Grad C") in every language,
+  and Spanish dropped the minus of "-5 °C".
 - **Names and borrowed words no longer switch the language**: with
   automatic language on, short English sentences with a name or a borrowed
   word in them could be read in another language ("Marco Polo traveled to

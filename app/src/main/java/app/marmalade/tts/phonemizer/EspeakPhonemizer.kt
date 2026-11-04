@@ -137,7 +137,7 @@ class EspeakPhonemizer(
             Log.w(TAG, "phonemize called on a closed phonemizer")
             return ""
         }
-        val input = if (voice.startsWith("es")) EsTextFixups.apply(text) else text
+        val input = DegreeFixups.apply(if (voice.startsWith("es")) EsTextFixups.apply(text) else text, voice)
         val raw = stripInWordDots(
             stripDigits(
                 stripLanguageFlags(
