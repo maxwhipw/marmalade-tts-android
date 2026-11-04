@@ -38,7 +38,8 @@ the pinned espeak-ng submodule it is built from:
 > `app/src/main/cpp/espeak-ng/CMakeLists.txt`)
 
 The `espeak-ng-data` directory shipped in the engine bundles (v22+; the
-Kokoro bundle carries none from v26) is built from the same pinned commit,
+Kokoro bundle carries none from v26, the Kitten bundle none from v31) is
+built from the same pinned commit,
 so the library and its data cite one upstream commit. (Bundles up to v21 carried data derived from Debian
 `1.51+dfsg` plus a legacy `libttsespeak.so` the app never loaded; both
 were removed in the v22 re-spin — see the engines repo's release notes.)
