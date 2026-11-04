@@ -118,8 +118,8 @@ This project follows [Semantic Versioning](https://semver.org/).
 - **Changing the number of ONNX threads no longer stops a read**: an
   article or another app's speech playing at the time stopped with an error.
   An engine that is speaking now switches to the new setting when it
-  finishes. Removing one voice pack no longer stops a read in another pack
-  of the same engine either.
+  finishes. Removing or updating one voice pack no longer stops a read in
+  another pack of the same engine either.
 - **The VITS Marmalade card shows its download**: installing it from the
   Engines screen or setup showed no progress, and leaving the screen and
   coming back offered Install again, which downloaded the pack a second time.
