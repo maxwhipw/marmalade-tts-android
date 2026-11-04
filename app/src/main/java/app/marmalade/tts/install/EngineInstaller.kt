@@ -734,6 +734,12 @@ open class EngineInstaller @Inject constructor(
                 val archiveTmp = packArchiveTmpFor(pack)
                 if (archiveTmp.exists()) archiveTmp.delete()
                 stateFlow(key).value = InstallState.NotInstalled
+                // The engine's card reads the engine's own flow, which goes
+                // NotInstalled with its last pack (#142). An engine install
+                // holding the engine's lock settles that flow itself.
+                EngineCatalog.byName(pack.engine)?.let { engine ->
+                    publishProbe(engine.name) { probeEngine(engine) }
+                }
                 Result.success(Unit)
             } catch (t: Throwable) {
                 Log.w(TAG, "Uninstall of pack $packId failed", t)
