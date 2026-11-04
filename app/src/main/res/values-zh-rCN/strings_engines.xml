@@ -30,6 +30,7 @@
     <string name="engines_reinstall">重新安装</string>
     <string name="engines_update">更新</string>
     <string name="engines_cancel">取消</string>
+    <string name="engines_cancel_download">取消下载</string>
 
     <string name="engines_install_confirm_title">安装 %1$s？</string>
     <string name="engines_install_download_size">下载大小：%1$s</string>

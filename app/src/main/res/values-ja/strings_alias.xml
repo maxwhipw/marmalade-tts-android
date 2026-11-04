@@ -29,6 +29,10 @@
     <string name="alias_delete">削除</string>
     <string name="alias_cancel">キャンセル</string>
 
+    <string name="alias_discard_title">変更を破棄しますか？</string>
+    <string name="alias_discard">破棄</string>
+    <string name="alias_keep_editing">編集を続ける</string>
+
     <!-- Editor sheet -->
     <string name="alias_edit_title">%1$s を編集</string>
     <string name="alias_name_label">名前</string>

@@ -30,6 +30,11 @@
     <string name="alias_delete">Delete</string>
     <string name="alias_cancel">Cancel</string>
 
+    <!-- Leaving the editor (swipe, scrim tap, Back) with unsaved edits -->
+    <string name="alias_discard_title">Discard changes?</string>
+    <string name="alias_discard">Discard</string>
+    <string name="alias_keep_editing">Keep editing</string>
+
     <!-- Editor sheet -->
     <string name="alias_edit_title">Edit %1$s</string>
     <string name="alias_name_label">Name</string>

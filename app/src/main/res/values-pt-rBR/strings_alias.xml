@@ -30,6 +30,10 @@
     <string name="alias_delete">Excluir</string>
     <string name="alias_cancel">Cancelar</string>
 
+    <string name="alias_discard_title">Descartar alterações?</string>
+    <string name="alias_discard">Descartar</string>
+    <string name="alias_keep_editing">Continuar editando</string>
+
     <!-- Folha do editor -->
     <string name="alias_edit_title">Editar %1$s</string>
     <string name="alias_name_label">Nome</string>

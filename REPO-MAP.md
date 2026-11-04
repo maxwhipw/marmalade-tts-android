@@ -1106,6 +1106,24 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     (`Failed.partialDownloadBytes`); "Remove download" →
     `discardDownload` / `discardPackDownload` deletes it. Stale `*.tmp`
     scratch dirs/archives are swept when the installer is constructed.
+  - **Cancel (#131):** `cancelInstall(engine)` / `cancelPackInstall(id)`
+    bump a per-target cancel generation. Each install takes an
+    `InstallTicket` when called (before waiting on the install mutex), so a
+    Cancel stops the running install and any queued behind it, never a later
+    one. The pipeline checks the ticket per read (download and unpack) and
+    once more before the final swap; past that a cancel is too late. Cancel
+    also runs the live download's `RangeResult.abort` (`conn.disconnect()` in
+    `UrlHttpFetcher`) so a stalled read can't hang. That runs on IO because it
+    can touch the network. Never close the stream from the cancelling thread
+    instead: okio throws "Unbalanced enter/exit" when its source is closed
+    mid-read (seen on Android 16). Cleanup (partial archive,
+    scratch dir, disk probe into the state flow) happens inside
+    `runArchiveInstall` under the mutex, and the install returns
+    `InstallCancelledException`: callers show the installer's state, not a
+    Failed. The fetcher hands its abort over before connecting
+    (`openRange(…, onConnection)`), so a cancel also stops an open that hangs
+    on a dead network; before that it waited out the open's timeouts (~40 s
+    on an emulator).
 
 ### Engine speed + recommendation (issues #18, #19)
 - `perf/DeviceCapability.kt` — the probe: the baked Kitten renders one
@@ -1976,6 +1994,19 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   only fire when an alias is active. `SpeakViewModel` auto-applies
   the primary alias on init (v0.1.18) so effects fire on first
   Speak without needing the user to tap the alias chip manually.
+- **A dirty alias editor asks before closing (#131), and material3 1.3.1's
+  sheet only half helps.** Swipe and scrim tap consult the sheet state's
+  `confirmValueChange` (veto = the sheet springs back), but Back doesn't: the
+  sheet dialog calls `sheetState.hide()` and then `onDismissRequest`. So
+  `AliasEditorSheet` turns the sheet's own Back off
+  (`ModalBottomSheetProperties(shouldDismissOnBackPress = false)`) and handles
+  it with a `BackHandler` inside the sheet content, which registers on the
+  sheet window's dispatcher (the `ComponentDialog` sets itself as the decor
+  view's back-dispatcher owner). The dirty check is
+  `AliasViewModel.hasUnsavedEdits()`, the editor state compared with what
+  `openEditor` filled in. Also note `confirmValueChange` runs again when any
+  hide animation settles, so close a dirty editor by dropping its state
+  (`dismissEditor`), not by `hide()`.
 - **Built-in effect names are seeded in English**: the `effect` rows of
   the built-ins (`BuiltinEffects`) keep English names, the CLI's. Show any
   effect's name through `effectDisplayName` (`ui/components/EffectNames.kt`),

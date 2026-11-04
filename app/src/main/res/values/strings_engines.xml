@@ -143,6 +143,8 @@
     <string name="engines_reinstall">Reinstall</string>
     <string name="engines_update">Update</string>
     <string name="engines_cancel">Cancel</string>
+    <!-- TalkBack action on a downloading engine card or pack row -->
+    <string name="engines_cancel_download">Cancel download</string>
 
     <string name="engines_install_confirm_title">Install %1$s?</string>
     <string name="engines_install_download_size">Download: %1$s</string>

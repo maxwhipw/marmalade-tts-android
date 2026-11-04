@@ -16,6 +16,8 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -99,6 +101,14 @@ class InstallException(
 ) : IOException(message, cause)
 
 /**
+ * The user cancelled the install ([EngineInstaller.cancelInstall]). Not a
+ * failure: by the time it's returned the partial download is deleted and the
+ * target's state is back on what's on disk (NotInstalled, or the old version
+ * an update was replacing), so callers show that state, not an error.
+ */
+class InstallCancelledException : IOException("Install cancelled")
+
+/**
  * Abstraction over the HTTP fetch step. Production wires this to
  * `HttpURLConnection`; unit tests substitute a synchronous in-memory
  * fetcher so they don't need to stand up a real TCP server.
@@ -154,9 +164,16 @@ fun interface HttpFetcher {
      * Servers that don't speak Range/206 should still return a working
      * stream of the full body, so this method must never throw just
      * because resume isn't supported.
+     *
+     * [onConnection] gets an abort for the connection before it connects,
+     * so a cancel can stop an open that hangs (see [RangeResult.abort]).
      */
     @Throws(java.io.IOException::class)
-    fun openRange(url: String, fromBytes: Long): RangeResult {
+    fun openRange(
+        url: String,
+        fromBytes: Long,
+        onConnection: (abort: () -> Unit) -> Unit = {},
+    ): RangeResult {
         // Default implementation: ignore the offset, do a full GET. Lets
         // tests + simple stubs satisfy the interface without implementing
         // Range. Production [UrlHttpFetcher] overrides.
@@ -176,10 +193,15 @@ fun interface HttpFetcher {
  *           when the server returned the full body (HTTP 200) and the
  *           caller must discard any partial file and re-download from
  *           scratch.
+ * @property abort Ends the transfer from another thread, so a read blocked
+ *           on it throws ([EngineInstaller.cancelInstall]). Must be safe to
+ *           call while the stream is being read; closing an OkHttp-backed
+ *           stream isn't (okio throws "Unbalanced enter/exit").
  */
 data class RangeResult(
     val stream: java.io.InputStream,
     val startedAtBytes: Long,
+    val abort: () -> Unit = { stream.close() },
 )
 
 /** Production implementation: stream from a remote URL via `HttpURLConnection`. */
@@ -189,21 +211,29 @@ object UrlHttpFetcher : HttpFetcher {
     private const val READ_TIMEOUT_MS = 30_000
 
     override fun open(url: String): java.io.InputStream {
-        return openInternal(url, fromBytes = 0L).first
+        return bodyOf(openInternal(url, fromBytes = 0L).first)
     }
 
-    override fun openRange(url: String, fromBytes: Long): RangeResult {
-        val (stream, startedAt) = openInternal(url, fromBytes)
-        return RangeResult(stream = stream, startedAtBytes = startedAt)
+    override fun openRange(
+        url: String,
+        fromBytes: Long,
+        onConnection: (abort: () -> Unit) -> Unit,
+    ): RangeResult {
+        val (conn, startedAt) = openInternal(url, fromBytes, onConnection)
+        return RangeResult(stream = bodyOf(conn), startedAtBytes = startedAt, abort = conn::disconnect)
     }
 
     /**
      * Single connection-open path shared by [open] + [openRange]. Returns
-     * the body stream + the byte offset at which the body actually starts
-     * (always 0 from [open]; might be 0 or `fromBytes` from [openRange]
-     * depending on whether the server honored the Range header).
+     * the connected connection + the byte offset at which the body actually
+     * starts (always 0 from [open]; might be 0 or `fromBytes` from
+     * [openRange] depending on whether the server honored the Range header).
      */
-    private fun openInternal(url: String, fromBytes: Long): Pair<java.io.InputStream, Long> {
+    private fun openInternal(
+        url: String,
+        fromBytes: Long,
+        onConnection: (abort: () -> Unit) -> Unit = {},
+    ): Pair<HttpURLConnection, Long> {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
@@ -217,6 +247,7 @@ object UrlHttpFetcher : HttpFetcher {
                 setRequestProperty("Range", "bytes=$fromBytes-")
             }
         }
+        onConnection(conn::disconnect)
         conn.connect()
         val code = conn.responseCode
         // 206 = Range honored; 200 = ignored (or no range requested); other 2xx
@@ -233,8 +264,12 @@ object UrlHttpFetcher : HttpFetcher {
             throw IOException("HTTP $code")
         }
         val startedAt = if (code == 206 && fromBytes > 0L) fromBytes else 0L
-        val raw = conn.inputStream
-        val wrapped: java.io.InputStream = object : java.io.FilterInputStream(raw) {
+        return conn to startedAt
+    }
+
+    /** [conn]'s body; closing it also disconnects. */
+    private fun bodyOf(conn: HttpURLConnection): java.io.InputStream =
+        object : java.io.FilterInputStream(conn.inputStream) {
             override fun close() {
                 try {
                     super.close()
@@ -243,8 +278,6 @@ object UrlHttpFetcher : HttpFetcher {
                 }
             }
         }
-        return wrapped to startedAt
-    }
 }
 
 // -----------------------------------------------------------------------------
@@ -455,6 +488,12 @@ val InstallState.isInFlight: Boolean
  *     download + unpacked size) fails before fetching a byte, and a disk-full
  *     failure mid-way deletes its partial archive instead of keeping it for
  *     a resume that would only fail again.
+ *  7. **Cancellable until the swap (#131).** [cancelInstall] stops a running
+ *     or queued install of that target. The pipeline notices between reads
+ *     (a stalled read is unblocked by aborting its connection) and, still holding
+ *     the target's [Mutex], deletes the partial archive and scratch dir and
+ *     publishes the disk probe. Once the old install is being swapped out
+ *     the cancel is too late and the install finishes.
  */
 @Singleton
 open class EngineInstaller @Inject constructor(
@@ -490,6 +529,21 @@ open class EngineInstaller @Inject constructor(
     }
 
     /**
+     * Per-target cancel generation. An install takes an [InstallTicket] when
+     * it is called, before it waits for the target's lock, and counts as
+     * cancelled once [cancelInstall] has bumped the generation past it. So a
+     * Cancel stops the install running and any queued behind it, never one
+     * started after the tap.
+     */
+    private val cancelGenerations = ConcurrentHashMap<String, AtomicLong>()
+
+    /** [RangeResult.abort] of each target's running download, for [cancelInstall]. */
+    private val liveDownloads = ConcurrentHashMap<String, () -> Unit>()
+
+    private fun ticket(key: String): InstallTicket =
+        InstallTicket(cancelGenerations.computeIfAbsent(key) { AtomicLong() })
+
+    /**
      * Returns a hot [StateFlow] of [InstallState] for [engineName]. The initial
      * value is computed eagerly by inspecting the on-disk engine directory:
      *
@@ -521,7 +575,8 @@ open class EngineInstaller @Inject constructor(
      *
      * @return Result.success(Unit) on success, Result.failure(IOException)
      *   on any download / verification / I/O error. The state flow has
-     *   already been updated to Failed before the Result returns.
+     *   already been updated to Failed before the Result returns, or, after
+     *   [cancelInstall], to the disk state with [InstallCancelledException].
      */
     open suspend fun install(
         engineName: String,
@@ -538,6 +593,9 @@ open class EngineInstaller @Inject constructor(
             val result = installPack(packId, onProgress)
             stateFlow(engineName).value = if (result.isSuccess) {
                 InstallState.Installed
+            } else if (result.exceptionOrNull() is InstallCancelledException) {
+                // The engine may still have other packs on disk.
+                probeEngine(descriptor)
             } else {
                 // The pack's own Failed carries the failure kind and the
                 // partial-download size the card's actions key off.
@@ -550,6 +608,42 @@ open class EngineInstaller @Inject constructor(
         }
         seedAssets.get()?.takeIf { hasSeed(it, engineName) }?.let { return seedFromAssets(it, engineName) }
         return installViaDescriptor(descriptor, onProgress)
+    }
+
+    /**
+     * Stop the download of [engineName] running now, or queued behind one
+     * (#131). The install then deletes its partial archive and scratch dir,
+     * puts the engine's state back on what's on disk (NotInstalled, or the old
+     * version an update was replacing) and returns [InstallCancelledException].
+     * A pack-based engine's card installs its default pack, so that's stopped
+     * too. No-op when nothing is installing, and too late once the install has
+     * reached its final folder swap. A copy from the APK's seed isn't stopped:
+     * it's local and quick.
+     *
+     * Suspends on [Dispatchers.IO]: aborting a live HTTP connection closes its
+     * socket, which can touch the network, and the main thread mustn't.
+     */
+    open suspend fun cancelInstall(engineName: String): Unit = withContext(Dispatchers.IO) {
+        cancelTarget(engineName)
+        EngineCatalog.byName(engineName)?.defaultPackId?.let { cancelTarget(packStateKey(it)) }
+    }
+
+    /** [cancelInstall] for the voice pack [packId]. */
+    open suspend fun cancelPackInstall(packId: String): Unit = withContext(Dispatchers.IO) {
+        cancelTarget(packStateKey(packId))
+    }
+
+    private fun cancelTarget(key: String) {
+        cancelGenerations.computeIfAbsent(key) { AtomicLong() }.incrementAndGet()
+        // Unblocks a read stalled on a dead connection; the pipeline sees the
+        // bumped generation and cleans up under its lock.
+        liveDownloads[key]?.let { abort ->
+            try {
+                abort()
+            } catch (t: Throwable) {
+                Log.w(TAG, "Aborting the cancelled download of $key failed", t)
+            }
+        }
     }
 
     // -- voice packs ---------------------------------------------------------
@@ -624,25 +718,30 @@ open class EngineInstaller @Inject constructor(
     internal suspend fun installPackInternal(
         pack: VoicePack,
         onProgress: (InstallState.Downloading) -> Unit,
-    ): Result<Unit> = withContext(Dispatchers.IO) {
+    ): Result<Unit> {
         val key = packStateKey(pack.id)
-        installMutex(key).withLock {
-            // Packs live one level deeper than engines, so the shared parent
-            // (engines/<engine>/packs/) may not exist yet. The atomic rename
-            // still happens inside a single directory.
-            packsRootFor(pack).mkdirs()
-            runArchiveInstall(
-                stateKey = key,
-                engineName = pack.engine,
-                label = "pack ${pack.id}",
-                archive = pack.archive,
-                installedSizeBytes = pack.installedSizeBytes,
-                finalDir = packDirFor(pack),
-                scratchDir = packScratchDirFor(pack),
-                archiveTmp = packArchiveTmpFor(pack),
-                onProgress = onProgress,
-            ) { dir -> verifyPackLayout(pack, dir) }
-        }.also { if (it.isSuccess) notifyFilesChanged(pack.engine) }
+        // Taken before the lock wait, so a Cancel also stops a queued install.
+        val ticket = ticket(key)
+        return withContext(Dispatchers.IO) {
+            installMutex(key).withLock {
+                // Packs live one level deeper than engines, so the shared parent
+                // (engines/<engine>/packs/) may not exist yet. The atomic rename
+                // still happens inside a single directory.
+                packsRootFor(pack).mkdirs()
+                runArchiveInstall(
+                    stateKey = key,
+                    engineName = pack.engine,
+                    label = "pack ${pack.id}",
+                    archive = pack.archive,
+                    installedSizeBytes = pack.installedSizeBytes,
+                    finalDir = packDirFor(pack),
+                    scratchDir = packScratchDirFor(pack),
+                    archiveTmp = packArchiveTmpFor(pack),
+                    ticket = ticket,
+                    onProgress = onProgress,
+                ) { dir -> verifyPackLayout(pack, dir) }
+            }.also { if (it.isSuccess) notifyFilesChanged(pack.engine) }
+        }
     }
 
     /** [verifyPack] against a caller-supplied pack; see [installPackInternal]. */
@@ -833,20 +932,25 @@ open class EngineInstaller @Inject constructor(
     internal suspend fun installViaDescriptor(
         descriptor: EngineDescriptor,
         onProgress: (InstallState.Downloading) -> Unit,
-    ): Result<Unit> = withContext(Dispatchers.IO) {
-        installMutex(descriptor.name).withLock {
-            runArchiveInstall(
-                stateKey = descriptor.name,
-                engineName = descriptor.name,
-                label = descriptor.name,
-                archive = descriptor.archive,
-                installedSizeBytes = descriptor.installedSizeBytes,
-                finalDir = engineDirFor(descriptor.name),
-                scratchDir = scratchDirFor(descriptor.name),
-                archiveTmp = archiveTmpFor(descriptor.name),
-                onProgress = onProgress,
-            ) { dir -> verifyLayout(descriptor, dir) }
-        }.also { if (it.isSuccess) notifyFilesChanged(descriptor.name) }
+    ): Result<Unit> {
+        // Taken before the lock wait, so a Cancel also stops a queued install.
+        val ticket = ticket(descriptor.name)
+        return withContext(Dispatchers.IO) {
+            installMutex(descriptor.name).withLock {
+                runArchiveInstall(
+                    stateKey = descriptor.name,
+                    engineName = descriptor.name,
+                    label = descriptor.name,
+                    archive = descriptor.archive,
+                    installedSizeBytes = descriptor.installedSizeBytes,
+                    finalDir = engineDirFor(descriptor.name),
+                    scratchDir = scratchDirFor(descriptor.name),
+                    archiveTmp = archiveTmpFor(descriptor.name),
+                    ticket = ticket,
+                    onProgress = onProgress,
+                ) { dir -> verifyLayout(descriptor, dir) }
+            }.also { if (it.isSuccess) notifyFilesChanged(descriptor.name) }
+        }
     }
 
     /** [EngineFilesChanged] must never turn a finished install into a failure. */
@@ -876,6 +980,7 @@ open class EngineInstaller @Inject constructor(
      * @param label human-readable target name for log lines.
      * @param verify post-extract layout check; [InstallState.Corrupt] tears
      *        the install down and fails.
+     * @param ticket the caller's cancel ticket ([cancelInstall]).
      *
      * The caller must already hold `installMutex(stateKey)`.
      */
@@ -888,6 +993,7 @@ open class EngineInstaller @Inject constructor(
         finalDir: File,
         scratchDir: File,
         archiveTmp: File,
+        ticket: InstallTicket,
         onProgress: (InstallState.Downloading) -> Unit,
         verify: (File) -> InstallState,
     ): Result<Unit> {
@@ -910,7 +1016,12 @@ open class EngineInstaller @Inject constructor(
         scratchDir.mkdirs()
         archiveTmp.parentFile?.mkdirs()
 
+        // Set once the install can no longer be cancelled, so a later failure
+        // is reported as one even if a Cancel was tapped meanwhile.
+        var pastCancelPoint = false
         return try {
+            // Cancelled while it waited for the lock: nothing fetched yet.
+            ticket.throwIfCancelled()
             val totalBytes = archive.sizeBytes
 
             // 0. Make sure it fits. Peak extra usage is the rest of the
@@ -931,7 +1042,7 @@ open class EngineInstaller @Inject constructor(
 
             Log.d(TAG, "Downloading ${archive.url} → ${archiveTmp.absolutePath}")
             val startedAt = System.nanoTime()
-            val fetchedSha = downloadArchive(archive.url, archiveTmp, totalBytes) { fetched ->
+            val fetchedSha = downloadArchive(stateKey, ticket, archive.url, archiveTmp, totalBytes) { fetched ->
                 val update = InstallState.Downloading(
                     bytesFetched = fetched,
                     totalBytes = totalBytes,
@@ -959,7 +1070,7 @@ open class EngineInstaller @Inject constructor(
                 bytesExtracted = 0L,
                 totalBytes = totalUnpackedBytes,
             )
-            extractArchive(archiveTmp, scratchDir, archive.archiveRoot) { bytes ->
+            extractArchive(archiveTmp, scratchDir, archive.archiveRoot, ticket) { bytes ->
                 sf.value = InstallState.Extracting(
                     bytesExtracted = bytes,
                     totalBytes = totalUnpackedBytes,
@@ -967,6 +1078,11 @@ open class EngineInstaller @Inject constructor(
             }
 
             val extractedAt = System.nanoTime()
+
+            // The last point a Cancel is honoured: past here the old install
+            // is being replaced, and stopping halfway would lose both.
+            ticket.throwIfCancelled()
+            pastCancelPoint = true
 
             // 4. Delete the archive scratch file — it's served its purpose.
             archiveTmp.delete()
@@ -1031,6 +1147,14 @@ open class EngineInstaller @Inject constructor(
             sf.value = InstallState.Installed
             Result.success(Unit)
         } catch (t: Throwable) {
+            // A cancel shows up as InstallCancelledException from a ticket
+            // check, or as whatever the read of the stream it closed threw.
+            if (!pastCancelPoint && ticket.cancelled) {
+                Log.i(TAG, "Install of $label cancelled")
+                discardLeftovers(scratchDir, archiveTmp)
+                sf.value = if (finalDir.isDirectory) verify(finalDir) else InstallState.NotInstalled
+                return Result.failure(InstallCancelledException())
+            }
             Log.w(TAG, "Install of $label failed", t)
             // Tear down the partial scratch dir (post-extract state is
             // unrecoverable), but KEEP the partial archive on disk so the
@@ -1330,6 +1454,8 @@ open class EngineInstaller @Inject constructor(
      * @return hex-encoded SHA-256 of the downloaded bytes (lowercase).
      */
     private fun downloadArchive(
+        stateKey: String,
+        ticket: InstallTicket,
         url: String,
         target: File,
         totalBytes: Long,
@@ -1363,54 +1489,68 @@ open class EngineInstaller @Inject constructor(
         // Ask the server for the remaining bytes. The fetcher returns
         // `startedAtBytes` so we can tell whether the resume was honored
         // (206) or the server gave us the whole body (200).
-        val rangeResult = httpFetcher.openRange(url, partialBytes)
-        val rangeStart = rangeResult.startedAtBytes
-        rangeResult.stream.use { input ->
-            // Decide write mode based on whether the server honored Range.
-            //   resumeOk = server responded 206 starting at our offset
-            //   else     = server ignored Range; restart from zero
-            val resumeOk = partialBytes > 0L && rangeStart == partialBytes
-            if (resumeOk) {
-                // Re-hash the existing partial bytes into the running digest.
-                // Streaming through the same buffer keeps memory bounded; this
-                // is one extra disk read of the partial file (typically tens
-                // of MB at most), no extra network use.
-                target.inputStream().use { existing ->
-                    val rb = ByteArray(BUFFER_SIZE)
+        try {
+            val rangeResult = httpFetcher.openRange(url, partialBytes) { abort ->
+                liveDownloads[stateKey] = abort
+                // A cancel that landed before this had nothing to abort, and
+                // disconnecting before connect() wouldn't stop the connect.
+                ticket.throwIfCancelled()
+            }
+            val rangeStart = rangeResult.startedAtBytes
+            liveDownloads[stateKey] = rangeResult.abort
+            rangeResult.stream.use { input ->
+                // Same race as above, for a fetcher that has no onConnection.
+                ticket.throwIfCancelled()
+                // Decide write mode based on whether the server honored Range.
+                //   resumeOk = server responded 206 starting at our offset
+                //   else     = server ignored Range; restart from zero
+                val resumeOk = partialBytes > 0L && rangeStart == partialBytes
+                if (resumeOk) {
+                    // Re-hash the existing partial bytes into the running digest.
+                    // Streaming through the same buffer keeps memory bounded; this
+                    // is one extra disk read of the partial file (typically tens
+                    // of MB at most), no extra network use.
+                    target.inputStream().use { existing ->
+                        val rb = ByteArray(BUFFER_SIZE)
+                        while (true) {
+                            val n = existing.read(rb)
+                            if (n == -1) break
+                            digest.update(rb, 0, n)
+                        }
+                    }
+                    Log.d(TAG, "Resuming download of $url from $partialBytes / $totalBytes bytes")
+                } else if (partialBytes > 0L) {
+                    // Range not honored — discard partial bytes; the server is
+                    // sending us the full body and writing into a non-empty file
+                    // would corrupt the archive.
+                    Log.d(TAG, "Server ignored Range for $url; restarting download")
+                    target.delete()
+                }
+                var bytesSoFar = if (resumeOk) partialBytes else 0L
+                var bytesSinceEmit = 0L
+                // Append in resume mode, truncate-and-write otherwise.
+                java.io.FileOutputStream(target, /* append = */ resumeOk).use { output ->
+                    val buf = ByteArray(BUFFER_SIZE)
                     while (true) {
-                        val n = existing.read(rb)
-                        if (n == -1) break
-                        digest.update(rb, 0, n)
+                        val read = input.read(buf)
+                        ticket.throwIfCancelled()
+                        if (read == -1) break
+                        output.write(buf, 0, read)
+                        digest.update(buf, 0, read)
+                        bytesSoFar += read
+                        bytesSinceEmit += read
+                        if (bytesSinceEmit >= emitThreshold) {
+                            onProgress(bytesSoFar)
+                            bytesSinceEmit = 0L
+                        }
                     }
                 }
-                Log.d(TAG, "Resuming download of $url from $partialBytes / $totalBytes bytes")
-            } else if (partialBytes > 0L) {
-                // Range not honored — discard partial bytes; the server is
-                // sending us the full body and writing into a non-empty file
-                // would corrupt the archive.
-                Log.d(TAG, "Server ignored Range for $url; restarting download")
-                target.delete()
+                // Final emission so the bar reaches 100% before we flip to Extracting.
+                onProgress(bytesSoFar)
             }
-            var bytesSoFar = if (resumeOk) partialBytes else 0L
-            var bytesSinceEmit = 0L
-            // Append in resume mode, truncate-and-write otherwise.
-            java.io.FileOutputStream(target, /* append = */ resumeOk).use { output ->
-                val buf = ByteArray(BUFFER_SIZE)
-                while (true) {
-                    val read = input.read(buf)
-                    if (read == -1) break
-                    output.write(buf, 0, read)
-                    digest.update(buf, 0, read)
-                    bytesSoFar += read
-                    bytesSinceEmit += read
-                    if (bytesSinceEmit >= emitThreshold) {
-                        onProgress(bytesSoFar)
-                        bytesSinceEmit = 0L
-                    }
-                }
-            }
-            // Final emission so the bar reaches 100% before we flip to Extracting.
-            onProgress(bytesSoFar)
+        } finally {
+            // One install per target at a time (its mutex), so this is ours.
+            liveDownloads.remove(stateKey)
         }
         return digest.digest().toHex()
     }
@@ -1429,6 +1569,7 @@ open class EngineInstaller @Inject constructor(
         archiveFile: File,
         destDir: File,
         archiveRoot: String,
+        ticket: InstallTicket,
         onProgress: (bytesExtracted: Long) -> Unit = {},
     ) {
         val destCanonical = destDir.canonicalPath
@@ -1460,6 +1601,7 @@ open class EngineInstaller @Inject constructor(
             decompressed.use { compIn ->
                 TarArchiveInputStream(compIn).use { tarIn ->
                     while (true) {
+                        ticket.throwIfCancelled()
                         val entry = tarIn.nextEntry ?: break
                         if (entry.isDirectory) continue
                         val rawName = entry.name
@@ -1490,6 +1632,7 @@ open class EngineInstaller @Inject constructor(
                         outFile.outputStream().use { out ->
                             val buf = ByteArray(BUFFER_SIZE)
                             while (true) {
+                                ticket.throwIfCancelled()
                                 val read = tarIn.read(buf)
                                 if (read == -1) break
                                 out.write(buf, 0, read)
@@ -1894,6 +2037,20 @@ open class EngineInstaller @Inject constructor(
 private const val NOT_AVAILABLE_MESSAGE = "This download isn't available yet. Try again later."
 private const val NO_SPACE_MESSAGE =
     "Not enough free storage for this download. Free up some space and try again."
+
+/**
+ * One install's view of its target's cancel generation, taken when the install
+ * is called: [cancelled] once [EngineInstaller.cancelInstall] has bumped it.
+ */
+internal class InstallTicket(private val generation: AtomicLong) {
+    private val issued = generation.get()
+
+    val cancelled: Boolean get() = generation.get() != issued
+
+    fun throwIfCancelled() {
+        if (cancelled) throw InstallCancelledException()
+    }
+}
 
 /**
  * True when [this] or any cause is the filesystem reporting a full disk —

@@ -263,6 +263,32 @@ class EngineDetailViewModelTest {
     }
 
     @Test
+    fun aCancelledPackDownloadReturnsTheRowToInstallNotRetry() = runTest {
+        // #131: Cancel isn't a failure. The row goes back to Install, with no
+        // error text and no "Remove download" (the partial is already gone).
+        val gate = java.util.concurrent.CountDownLatch(1)
+        val installer = BlockedDownloadInstaller(gate)
+        val packId = RELEASED_PACK
+        val vm = newViewModel(VoicePackCatalog.VITS_MARMALADE_ENGINE, installer = installer)
+        vm.installPack(packId)
+        installer.packState(packId).first { it is InstallState.Downloading }
+
+        // What vm.cancelPackInstall launches, awaited here so the cancel has
+        // landed before the gate opens. It lands while the connection is still
+        // opening; the open then fails, and the installer reads that as the
+        // cancel it was.
+        installer.cancelPackInstall(packId)
+        gate.countDown()
+
+        val row = vm.packGroups
+            .map { groups -> groups.flatMap { it.rows }.first { it.pack.id == packId } }
+            .first { !it.isBusy }
+        assertEquals(InstallState.NotInstalled, row.state)
+        assertEquals(VoicePackAction.INSTALL, row.action)
+        assertNull(row.failure)
+    }
+
+    @Test
     fun withDeveloperModeOffThePackSectionShowsOnlyReleasedPacks() = runTest {
         // The release gate at the pack-management surface: an ordinary user
         // configuring the VITS engine sees exactly the released pack (Jenny),

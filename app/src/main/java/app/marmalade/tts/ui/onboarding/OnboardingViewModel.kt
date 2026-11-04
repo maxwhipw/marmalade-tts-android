@@ -18,6 +18,7 @@ import app.marmalade.tts.data.probeInstalledVoiceAssets
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.EngineDescriptor
 import app.marmalade.tts.install.EngineInstaller
+import app.marmalade.tts.install.InstallCancelledException
 import app.marmalade.tts.install.InstallState
 import app.marmalade.tts.lang.UserLanguages
 import app.marmalade.tts.perf.DeviceProbe
@@ -820,9 +821,16 @@ class OnboardingViewModel internal constructor(
  * returns) because it carries the failure kind the screen localizes and the
  * partial-download size behind "Remove download"; the exception is the
  * fallback. A blank reason makes the screen use its generic failure string.
+ * A cancelled install (#131) settles on [live], the disk state.
  */
 internal fun installOutcome(result: Result<Unit>, live: InstallState): InstallState =
     result.fold(
         onSuccess = { InstallState.Installed },
-        onFailure = { err -> live as? InstallState.Failed ?: InstallState.Failed.from(err, "") },
+        onFailure = { err ->
+            when {
+                err is InstallCancelledException -> live
+                live is InstallState.Failed -> live
+                else -> InstallState.Failed.from(err, "")
+            }
+        },
     )

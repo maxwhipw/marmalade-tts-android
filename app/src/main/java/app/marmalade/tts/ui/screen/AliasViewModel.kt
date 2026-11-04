@@ -297,6 +297,19 @@ class AliasViewModel @Inject constructor(
     private val _editorState = MutableStateFlow(EditorState())
     val editorState: StateFlow<EditorState> = _editorState.asStateFlow()
 
+    /** The editor as [openEditor] filled it in; [hasUnsavedEdits] compares against it. */
+    private var editorBaseline: EditorState? = null
+
+    /**
+     * True when the open editor differs from how it opened (#131): leaving it
+     * then asks "Discard changes?". Edits that were undone don't count, and
+     * neither does a save error.
+     */
+    fun hasUnsavedEdits(): Boolean {
+        val state = _editorState.value
+        return state.isOpen && state.copy(error = null) != editorBaseline
+    }
+
     /**
      * This device's synthesis-capability probe, resolved once. Feeds the
      * cold-start RTF prediction the speed-up warning uses before measured
@@ -547,7 +560,7 @@ class AliasViewModel @Inject constructor(
      *                            ignores its own old row.
      */
     fun openEditor(existing: VoiceAlias? = null) {
-        _editorState.value = if (existing == null) {
+        val opened = if (existing == null) {
             val defaultEngine = engines.value.firstOrNull()?.name.orEmpty()
             EditorState(
                 isOpen = true,
@@ -573,6 +586,8 @@ class AliasViewModel @Inject constructor(
                 sentencePause = SentencePause.fromMs(existing.sentencePauseMs),
             )
         }
+        editorBaseline = opened
+        _editorState.value = opened
     }
 
     /** Close the editor without saving — discards any unsaved field edits. */

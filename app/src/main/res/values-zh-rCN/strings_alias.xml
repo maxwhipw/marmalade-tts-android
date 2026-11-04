@@ -29,6 +29,10 @@
     <string name="alias_delete">删除</string>
     <string name="alias_cancel">取消</string>
 
+    <string name="alias_discard_title">要舍弃更改吗？</string>
+    <string name="alias_discard">舍弃</string>
+    <string name="alias_keep_editing">继续修改</string>
+
     <!-- Editor sheet -->
     <string name="alias_edit_title">编辑 %1$s</string>
     <string name="alias_name_label">名称</string>
