@@ -31,13 +31,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -63,8 +60,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -73,7 +68,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.marmalade.tts.R
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.install.EngineDescriptor
 import app.marmalade.tts.install.InstallState
 import app.marmalade.tts.perf.LocaleRecommendation
@@ -108,6 +102,7 @@ import app.marmalade.tts.ui.theme.riseIn
 //     ├── Welcome step:   mascot + pitch + "Get started" → vm.next()
 //     ├── EnginePick step: working dots until vm.probeDone, then
 //     │    cards + "Install selected"                    → vm.installSelected()
+//     │    (+ "Skip" only when vm.canSkipDownloads: an engine already on disk)
 //     ├── Installing step: progress per engine
 //     │    │
 //     │    ├── all engines reached terminal state (Installed/Failed)
@@ -159,6 +154,7 @@ fun OnboardingScreen(
     val previewState by viewModel.previewState.collectAsStateWithLifecycle()
     val probeDone by viewModel.probeDone.collectAsStateWithLifecycle()
     val recommendation by viewModel.recommendation.collectAsStateWithLifecycle()
+    val canSkip by viewModel.canSkipDownloads.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     // Each step arrives with the lab's rise (8 dp up and a fade) while the
@@ -189,14 +185,12 @@ fun OnboardingScreen(
                         onToggle = viewModel::toggle,
                         onInstall = viewModel::installSelected,
                         onBack = viewModel::back,
-                        onSkip = {
-                            // Installs nothing (the selection set pre-selects the
-                            // recommended engines, so installSelected() here would
-                            // silently download them) and advances to ChooseVoice.
-                            // The user still has to create an alias to finish
-                            // onboarding.
-                            viewModel.skipEngineInstall()
-                        },
+                        // Installs nothing (the selection set pre-selects the
+                        // recommended engines, so installSelected() here would
+                        // silently download them) and advances to ChooseVoice.
+                        // The user still has to create an alias to finish
+                        // onboarding, so Skip is offered only with a voice on disk.
+                        onSkip = if (canSkip) viewModel::skipEngineInstall else null,
                     )
                     OnboardingStep.Installing -> InstallingStep(
                         padding = padding,
@@ -317,7 +311,7 @@ private fun EnginePickStep(
     onToggle: (String) -> Unit,
     onInstall: () -> Unit,
     onBack: () -> Unit,
-    onSkip: () -> Unit,
+    onSkip: (() -> Unit)?,
 ) {
     Column(
         modifier = Modifier
@@ -378,8 +372,8 @@ private fun EnginePickStep(
             // follow the order back to the top.
             val order = cards.map { it.descriptor.name }
             LaunchedEffect(order) { listState.scrollToItem(0) }
-            // The recommended engines and the built-in one; the rest wait
-            // behind "Show more" (#99, Max's #30 design).
+            // The recommended engines; the rest wait behind "Show more"
+            // (#99, Max's #30 design).
             var showAll by rememberSaveable { mutableStateOf(false) }
             val (first, more) = cards.partition { !it.isMore }
             LazyColumn(
@@ -403,7 +397,6 @@ private fun EnginePickStep(
                             } else {
                                 null
                             },
-                            isBuiltIn = card.isBuiltIn,
                             onToggle = { onToggle(card.descriptor.name) },
                         )
                         Spacer(Modifier.height(12.dp))
@@ -424,12 +417,6 @@ private fun EnginePickStep(
             }
         }
 
-        // Baked Kitten is permanently selected, so the button can be "enabled"
-        // with nothing to fetch — in that state it advances the wizard rather
-        // than installing, and the label must not promise a download.
-        val downloadsSomething = cards.any {
-            !it.isBuiltIn && selectedIds.contains(it.descriptor.name)
-        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -437,8 +424,10 @@ private fun EnginePickStep(
         ) {
             TextButton(onClick = onBack) { Text(stringResource(R.string.onboarding_back)) }
             Row {
-                TextButton(onClick = onSkip) { Text(stringResource(R.string.onboarding_skip)) }
-                Spacer(Modifier.size(8.dp))
+                if (onSkip != null) {
+                    TextButton(onClick = onSkip) { Text(stringResource(R.string.onboarding_skip)) }
+                    Spacer(Modifier.size(8.dp))
+                }
                 // Off while checking: the verdict still has to tick the
                 // recommended engine, and Install now would fetch only part
                 // of what the list will show. Skip stays on: it fetches
@@ -447,12 +436,7 @@ private fun EnginePickStep(
                     onClick = onInstall,
                     enabled = !probePending && selectedIds.isNotEmpty(),
                 ) {
-                    Text(
-                        stringResource(
-                            if (downloadsSomething) R.string.onboarding_install_selected
-                            else R.string.onboarding_continue,
-                        ),
-                    )
+                    Text(stringResource(R.string.onboarding_install_selected))
                 }
             }
         }
@@ -468,10 +452,6 @@ private fun EnginePickStep(
  * gone from the resting card — the license still lives on the Engines-tab card
  * (behind "Show more") and in Settings → About → Licenses.
  *
- * [isBuiltIn] swaps the download affordances for a plain "ready to use"
- * statement: the baked engine is already in the APK, so a checkbox and a
- * download size would both be lies.
- *
  * [recommendedLabel] is the Recommended pill's text ([recommendedLabel]),
  * null for an engine not recommended; [mayBeSlow] adds the warning pill
  * ([EngineCardState.mayBeSlow]).
@@ -482,7 +462,6 @@ private fun EngineCard(
     isSelected: Boolean,
     mayBeSlow: Boolean,
     recommendedLabel: RecommendedLabel?,
-    isBuiltIn: Boolean,
     onToggle: () -> Unit,
 ) {
     // Every card is the shared MarmaladeCard: card fill, hairline edge, soft
@@ -492,11 +471,6 @@ private fun EngineCard(
     // card); in light mode a faint toast wash (full toast was "too orange",
     // Max in the #83 lab, reversing 2026-10-13's "Stronger tint"; he picked
     // the faint wash over a toast edge or the checkbox alone).
-    //
-    // The permanently-ticked built-in card keeps the plain fill: the wash
-    // means "you chose this", and Kitten isn't a choice (Max, 2026-08-08 —
-    // the loud terracotta card read as an error state in dark mode).
-    val tinted = isSelected && !isBuiltIn
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     // The toggle sits on the card's outer modifier, outside the card's
     // clip, so its ripple is drawn on the content inside instead, where it
@@ -505,24 +479,14 @@ private fun EngineCard(
     MarmaladeCard(
         modifier = Modifier
             .fillMaxWidth()
-            .then(
-                if (isBuiltIn) {
-                    // toggleable() merges each selectable card into ONE
-                    // TalkBack object; the built-in card must merge the same
-                    // way or TalkBack walks its every text fragment
-                    // separately (Max's 2026-08-09 TalkBack pass).
-                    Modifier.semantics(mergeDescendants = true) {}
-                } else {
-                    Modifier.toggleable(
-                        value = isSelected,
-                        interactionSource = interaction,
-                        indication = null,
-                        role = Role.Checkbox,
-                        onValueChange = { onToggle() },
-                    )
-                },
+            .toggleable(
+                value = isSelected,
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Checkbox,
+                onValueChange = { onToggle() },
             ),
-        selected = tinted,
+        selected = isSelected,
         selectedFill = if (isDark) null else MarmaladeToast.copy(alpha = LIGHT_TICK_WASH).compositeOver(MaterialTheme.depth.card),
     ) {
         Row(
@@ -531,25 +495,13 @@ private fun EngineCard(
                 .indication(interaction, ripple())
                 .padding(14.dp)
                 .height(IntrinsicSize.Min),
-            // Top-aligned like the Engines tab cards — centering left the
-            // short built-in column floating mid-card.
+            // Top-aligned like the Engines tab cards.
             verticalAlignment = Alignment.Top,
         ) {
-                if (isBuiltIn) {
-                // Not a checkbox: nothing here is a choice. The adjacent
-                // "Built in — ready to use" line carries the meaning, so the
-                // tick itself is decorative for screen readers.
-                Icon(
-                    imageVector = Icons.Filled.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                } else {
                 Checkbox(
                     checked = isSelected,
                     onCheckedChange = null,
                 )
-                }
                 Spacer(Modifier.size(8.dp))
                 Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -578,20 +530,12 @@ private fun EngineCard(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = if (isBuiltIn) {
-                        stringResource(R.string.onboarding_built_in_ready)
-                    } else {
-                        stringResource(
-                            R.string.onboarding_download_size,
-                            formatBytes(engine.downloadSizeBytes),
-                        )
-                    },
+                    text = stringResource(
+                        R.string.onboarding_download_size,
+                        formatBytes(engine.downloadSizeBytes),
+                    ),
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (isBuiltIn) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 }
                 Spacer(Modifier.size(12.dp))
@@ -670,7 +614,6 @@ private fun InstallingStep(
                     InstallRow(
                         engine = engine,
                         state = installStates[engine.name] ?: InstallState.NotInstalled,
-                        isBuiltIn = engine.name == KittenDirectVoiceCatalog.ENGINE,
                         onRetry = { onRetry(engine.name) },
                         onRemoveDownload = { onRemoveDownload(engine.name) },
                     )
@@ -691,48 +634,14 @@ private fun InstallingStep(
     }
 }
 
-/**
- * One engine's progress line.
- *
- * The baked engine ([isBuiltIn]) normally has nothing to download — its
- * files are seeded from APK assets — so showing it a progress bar crawling
- * to 100% would be theatre. It reports "ready to use" instead. The one case
- * where it *does* download for real is a failed asset seed, and then it
- * falls through to the ordinary progress rendering.
- */
+/** One engine's progress line. */
 @Composable
 private fun InstallRow(
     engine: EngineDescriptor,
     state: InstallState,
-    isBuiltIn: Boolean,
     onRetry: () -> Unit,
     onRemoveDownload: () -> Unit,
 ) {
-    val builtInReady = isBuiltIn &&
-        state !is InstallState.Downloading &&
-        state !is InstallState.Extracting &&
-        state !is InstallState.Failed
-    if (builtInReady) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = engine.displayName,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = stringResource(R.string.onboarding_built_in_ready),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
-        return
-    }
-
     Column(
         modifier = Modifier
             .fillMaxWidth()

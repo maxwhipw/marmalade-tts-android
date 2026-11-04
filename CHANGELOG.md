@@ -24,6 +24,11 @@ This project follows [Semantic Versioning](https://semver.org/).
   changes?". With nothing changed it closes as before.
 
 ### Changed
+- **The app no longer includes a built-in voice; setup downloads one for
+  your language** (GitHub #40): setup recommends and downloads the engine
+  for each language on your phone, so the app is about 46 MB smaller. Kitten
+  is now a download like the other engines. If you already have Kitten, it
+  stays installed and up to date; nothing is downloaded again.
 - **Engines are recommended by your languages** (GitHub #30): setup and the
   Engines screen now recommend an engine for each language in your phone's
   language list, one that speaks it natively and keeps up on your phone, so a

@@ -55,6 +55,12 @@ import app.marmalade.tts.data.PocketLanguages
  *               container (#65: Pocket v27's tar.bz2 repacked as tar.gz). An
  *               install from one of them stays current, so nobody is asked
  *               to download the same files again.
+ * @property contentFingerprint SHA-256 of the `SHA256SUMS` file the archive
+ *               carries (the checksums of its other files), or null when it
+ *               carries none. An install whose own `SHA256SUMS` hashes to it
+ *               holds these files whatever its install meta recorded, so it
+ *               stays current: Kitten copied from the APK by 1.3.x recorded
+ *               v22's sha but holds v31's files (#112).
  */
 data class EngineArchive(
     val url: String,
@@ -62,6 +68,7 @@ data class EngineArchive(
     val sizeBytes: Long,
     val archiveRoot: String = "",
     val sameContentAs: Set<String> = emptySet(),
+    val contentFingerprint: String? = null,
 ) {
     /** Whether an install recorded with [installedSha256] holds this archive's files. */
     fun holdsSameFiles(installedSha256: String?): Boolean =
@@ -121,9 +128,11 @@ enum class SpeedTier(val meterFill: Int) {
  * @property installedSizeBytes Approximate on-disk size after extraction.
  *                             Larger than [downloadSizeBytes] because the
  *                             archive is compressed.
- * @property isRecommended     True for the engine pre-checked in the
- *                             onboarding wizard. v0.1 only ships Kitten,
- *                             which is the recommended default.
+ * @property isRecommended     The static English recommendation: what setup
+ *                             and the Engines screen recommend for English
+ *                             when the phone check gives no speed verdict
+ *                             ([app.marmalade.tts.perf.LanguageRecommender]).
+ *                             Kitten, the fastest engine and smallest download.
  * @property developerOnly     True for diagnostic engines (currently the
  *                             Pocket clean-reference build) that aren't
  *                             meant for normal users. Hidden from the
@@ -232,10 +241,10 @@ data class EngineDescriptor(
 /**
  * Static catalog of installable engines.
  *
- * Ships Kitten Direct (recommended default, baked offline), Kokoro Direct,
- * Pocket TTS and VITS Marmalade — all running on `onnxruntime-android`
- * directly. The list order is also the display order in the onboarding
- * wizard and Engines tab.
+ * Kitten Direct (the static recommendation), Kokoro Direct, Pocket TTS and
+ * VITS Marmalade — all running on `onnxruntime-android` directly, all
+ * downloads (the APK carries no engine since #112). The list order is also
+ * the display order in the onboarding wizard and Engines tab.
  *
  * Most entries carry one monolithic archive. VITS Marmalade is **pack-based**
  * ([EngineDescriptor.defaultPackId]): its payload is a per-language
@@ -275,26 +284,32 @@ object EngineCatalog {
         descriptionRes = R.string.engine_kitten_desc,
         downloadSizeBytes = 46_294_229L,
         installedSizeBytes = KITTEN_DIRECT_INSTALLED_SIZE_BYTES,
-        // Recommended + onboarding-preselected default: it's baked into the
-        // APK (works instantly + offline on first run) and the fastest engine
-        // on any device. Kokoro/Pocket are optional higher-quality downloads.
-        // Baking is also an ACCESSIBILITY commitment, not just convenience
-        // (Max, 2026-08-09): a blind user can pick Marmalade as their
-        // TalkBack voice and have working speech from the very first boot,
-        // no download step. Never un-bake Kitten without an equivalent
-        // built-in voice.
+        // The static English recommendation: the fastest engine on any
+        // device and the smallest download.
+        //
+        // Kitten used to ship inside the APK as well, and Max's 2026-08-09
+        // note made that an accessibility commitment ("never un-bake Kitten
+        // without an equivalent built-in voice"). SUPERSEDED by Max on
+        // 2026-11-03 (#112): people installing Marmalade already have the
+        // phone's own screen reader and system voice, and come to Marmalade
+        // for better-quality speech. Kitten is a download like the others;
+        // setup recommends and downloads the engine for the user's language.
+        // A build with a built-in voice only if someone asks for one.
         isRecommended = true,
         archive = EngineArchive(
-            // v31 (#112): the APK's seed, packed by
+            // v31 (#112): the files the APK carried up to 1.3.x, packed by
             // scripts/kitten-stream/pack.py (planner.onnx with the X2 text
             // encoder + gen.onnx + genstats/ + voices/ + SHA256SUMS); no
             // espeak-ng-data, the app reads its own. v22 still had the
             // pre-1.2 single kitten.onnx, which the layout check rejects.
-            // KittenDownloadTest pins this archive to the seed it was packed from.
+            // KittenDownloadTest pins contentFingerprint to this archive.
             url = "https://github.com/maxwhipw/marmalade-tts-android-engines/releases/download/v31/kitten-direct-v0_8.tar.gz",
             sha256 = "9370e0b6f808984c632bb11793d26502cdeef897e906fa3d72d62bc32304323d",
             sizeBytes = 46_294_229L,
             archiveRoot = "kitten-direct-v0_8/",
+            // The same files 1.3.x copied from the APK: those installs recorded
+            // v22's sha and stay current through this (#112).
+            contentFingerprint = "2cf088028b3acbda3e3c1651070432ee3ed10c4e1447efe3d46ec735d0c98c2f",
         ),
         licenseNotice = "LICENSES/kitten-direct.md",
         licenseSummaryRes = R.string.engine_kitten_license,
@@ -347,8 +362,8 @@ object EngineCatalog {
         descriptionRes = R.string.engine_kokoro_desc,
         downloadSizeBytes = 194_966_520L,
         installedSizeBytes = KOKORO_DIRECT_INSTALLED_SIZE_BYTES,
-        // No longer the default — Kitten is baked + recommended. Kokoro stays
-        // the top optional download for best quality + widest language support.
+        // Not the static recommendation (Kitten is); setup recommends Kokoro
+        // by language and speed (LanguageRecommender).
         isRecommended = false,
         archive = EngineArchive(
             // v26: the streaming parts + per-voice generator stats, no phonemizer/

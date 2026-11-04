@@ -32,19 +32,21 @@ Usage (onnx 1.23.1, onnxruntime 1.30.0, numpy):
     split.py graphs <kitten.onnx> <student.onnx> <bundle>   writes planner.onnx + gen.onnx
     split.py stats  <kitten.onnx> <student.onnx> <bundle>   writes genstats/*.bin (reads voices/)
     split.py check  <bundle>                                compares the bundle with its SHA256SUMS
-<bundle> is app/src/main/assets/engines-seed/kitten-direct-v0_8. kitten.onnx is
-the file that directory held up to issue #10 (git show 993bf52:<bundle>/kitten.onnx),
+<bundle> is a kitten-direct-v0_8 directory: the v31 engine bundle unpacked, or
+the APK's copy up to issue #112 (git show v1.3.3:app/src/main/assets/engines-seed/
+kitten-direct-v0_8/...). kitten.onnx is the file that directory held up to issue #10
+(git show 993bf52:app/src/main/assets/engines-seed/kitten-direct-v0_8/kitten.onnx),
 also in the v22 kitten-direct-v0_8.tar.gz engine bundle. student.onnx is the d256
 student's export (x2-encoder/runs/d256/student.onnx, export_onnx.py, opset 17);
 the planner holds it byte for byte apart from names and the opset-20 conversion.
 
 `graphs` is pure protobuf surgery and byte-deterministic. `stats` seeds the
 harmonic source's two random nodes and runs single-threaded, so it reproduces
-the committed tables on the same onnxruntime version; float kernels can differ
+the published tables on the same onnxruntime version; float kernels can differ
 across CPUs and versions in the last bits, which is why the tables are
-committed data, not build outputs. The bundle's SHA256SUMS (every file but
-itself) doubles as the seed's content fingerprint: EngineInstaller re-copies an
-installed Kitten whose copy of it differs, so it must change with any file. Issue #10 (graph cut from issue #3; student
+published data (the v31 bundle), not build outputs. The bundle's SHA256SUMS
+(every file but itself) doubles as its content fingerprint: its sha256 is
+EngineCatalog's KITTEN_DIRECT contentFingerprint, so it must change with any file. Issue #10 (graph cut from issue #3; student
 from issues #14 and #17).
 """
 import hashlib

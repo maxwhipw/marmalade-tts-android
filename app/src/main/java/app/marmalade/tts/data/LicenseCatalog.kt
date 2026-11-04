@@ -392,7 +392,7 @@ object LicenseCatalog {
         Component(
             key = "kittentts",
             name = "KittenTTS (nano)", role = "Neural voice model",
-            shipsIn = "APK (baked-in) and engine bundle",
+            shipsIn = "Engine bundle",
             licenseId = "Apache-2.0",
             copyright = listOf(
                 "Copyright (c) KittenML contributors",

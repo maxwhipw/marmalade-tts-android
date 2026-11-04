@@ -101,20 +101,6 @@ class OnboardingViewModelTest {
     }
 
     @Test
-    fun bakedEngineCannotBeDeselected() = runTest {
-        val vm = newViewModel()
-        // Kitten is baked into the APK — pre-selected and not a choice.
-        assertTrue(vm.selectedEngineIds.value.contains(KITTEN))
-
-        vm.toggle(KITTEN)
-
-        assertTrue(
-            "The baked engine must survive a toggle",
-            vm.selectedEngineIds.value.contains(KITTEN),
-        )
-    }
-
-    @Test
     fun installSelectedDrivesInstallerAndLandsInstalledState() = runTest {
         val installer = RecordingInstaller(behaviour = { Result.success(Unit) })
         val vm = newViewModel(installer = installer)
@@ -122,7 +108,7 @@ class OnboardingViewModelTest {
         vm.installSelected()
 
         assertEquals(OnboardingStep.Installing, vm.step.value)
-        // Only the recommended engine (kitten) is pre-selected.
+        // Only the recommended engine (Kitten, with no speed verdict) is ticked.
         assertEquals(listOf("kitten-direct-v0_8"), installer.installCalls)
         assertEquals(InstallState.Installed, vm.installStates.value["kitten-direct-v0_8"])
     }
@@ -501,9 +487,8 @@ class OnboardingViewModelTest {
         val vm = newViewModel(deviceProbe = FakeDeviceProbe(FAST_PHONE))
         vm.recommendation.first { it != null }
 
-        // #63 follow-up: the recommended download is ticked; the built-in
-        // Kitten stays in the set (not a choice, and it waits for the seed).
-        assertEquals(setOf(KITTEN, POCKET), vm.selectedEngineIds.value)
+        // #63 follow-up: the recommended download is ticked, and only it.
+        assertEquals(setOf(POCKET), vm.selectedEngineIds.value)
     }
 
     @Test
@@ -529,7 +514,7 @@ class OnboardingViewModelTest {
         probe.complete(FAST_PHONE)
         vm.recommendation.first { it != null }
 
-        assertEquals(setOf(KITTEN, KOKORO), vm.selectedEngineIds.value)
+        assertEquals(setOf(KOKORO), vm.selectedEngineIds.value)
     }
 
     // -- the engine step waits for the phone check (#76) --------------------
@@ -555,7 +540,7 @@ class OnboardingViewModelTest {
 
         assertEquals(listOf(POCKET), vm.recommendation.value?.engines)
         assertEquals(POCKET, vm.engines.value.first().descriptor.name)
-        assertEquals(setOf(KITTEN, POCKET), vm.selectedEngineIds.value)
+        assertEquals(setOf(POCKET), vm.selectedEngineIds.value)
     }
 
     @Test
@@ -616,10 +601,10 @@ class OnboardingViewModelTest {
         vm.probeDone.first { it }
 
         val cards = vm.engines.value
-        assertEquals(listOf(KOKORO_DE, POCKET, KITTEN), cards.filter { !it.isMore }.map { it.descriptor.name })
-        assertEquals(CATALOG_CARDS - setOf(KOKORO_DE, POCKET, KITTEN), cards.filter { it.isMore }.map { it.descriptor.name })
+        assertEquals(listOf(KOKORO_DE, POCKET), cards.filter { !it.isMore }.map { it.descriptor.name })
+        assertEquals(CATALOG_CARDS - setOf(KOKORO_DE, POCKET), cards.filter { it.isMore }.map { it.descriptor.name })
         assertEquals(listOf(KOKORO_DE, POCKET), cards.filter { it.showsRecommended }.map { it.descriptor.name })
-        assertEquals(setOf(KITTEN, KOKORO_DE, POCKET), vm.selectedEngineIds.value)
+        assertEquals(setOf(KOKORO_DE, POCKET), vm.selectedEngineIds.value)
     }
 
     @Test
@@ -634,7 +619,7 @@ class OnboardingViewModelTest {
         assertEquals(KOKORO, kokoro.descriptor.name)
         assertTrue(kokoro.showsRecommended)
         assertTrue("its only native engine, slow here", kokoro.mayBeSlow)
-        assertEquals(setOf(KITTEN, KOKORO), vm.selectedEngineIds.value)
+        assertEquals(setOf(KOKORO), vm.selectedEngineIds.value)
     }
 
     @Test
@@ -643,7 +628,30 @@ class OnboardingViewModelTest {
         vm.probeDone.first { it }
 
         assertEquals(KOKORO_DE, vm.engines.value.first().descriptor.name)
-        assertEquals(setOf(KITTEN, KOKORO_DE), vm.selectedEngineIds.value)
+        assertEquals(setOf(KOKORO_DE), vm.selectedEngineIds.value)
+    }
+
+    @Test
+    fun aGermanPhonePastTheCapStillGetsKokoroGermanTicked() = runTest {
+        // The APK has no voice (#112): the language's engine must be ticked
+        // even when the phone check is too slow to give a speed verdict.
+        val vm = newViewModel(deviceProbe = NeverAnswers(), languages = listOf(Locale.GERMANY))
+
+        advanceTimeBy(PROBE_WAIT_MS + 1)
+
+        assertTrue(vm.probeDone.value)
+        assertEquals(setOf(KOKORO_DE), vm.selectedEngineIds.value)
+    }
+
+    @Test
+    fun kittenIsAnOrdinaryDownloadThatCanBeUnticked() = runTest {
+        val vm = newViewModel()
+        vm.probeDone.first { it }
+        assertTrue(vm.selectedEngineIds.value.contains(KITTEN))
+
+        vm.toggle(KITTEN)
+
+        assertFalse(vm.selectedEngineIds.value.contains(KITTEN))
     }
 
     private fun assertStaticList(vm: OnboardingViewModel) {
@@ -653,12 +661,19 @@ class OnboardingViewModelTest {
     }
 
     @Test
-    fun onlyTheBakedEngineIsMarkedBuiltIn() = runTest {
+    fun aFreshInstallHasNothingToSkipTo() = runTest {
+        // The APK carries no voice (#112): Skip would strand setup at an empty voice step.
         val vm = newViewModel()
-        assertEquals(
-            listOf(KITTEN),
-            vm.engines.value.filter { it.isBuiltIn }.map { it.descriptor.name },
-        )
+        vm.probeDone.first { it }
+
+        assertFalse(vm.canSkipDownloads.value)
+    }
+
+    @Test
+    fun anEngineAlreadyOnDiskCanBeSkippedTo() = runTest {
+        val vm = newViewModel(installer = KITTEN_ON_DISK)
+
+        assertTrue(vm.canSkipDownloads.first { it })
     }
 
     // -- voice step: only what can actually speak ---------------------------
@@ -753,7 +768,7 @@ class OnboardingViewModelTest {
         val CATALOG_CARDS: List<String> = listOf(KITTEN, KOKORO, KOKORO_DE, POCKET) +
             PocketLanguages.engineNames + VITS
 
-        /** The built-in Kitten on disk, nothing else: a fresh install after Skip. */
+        /** Kitten on disk, nothing else (a Kitten an older build copied from its APK). */
         val KITTEN_ON_DISK: EngineInstaller
             get() = DiskInstaller(engines = setOf(KITTEN), packs = emptySet())
     }

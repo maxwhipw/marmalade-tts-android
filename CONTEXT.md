@@ -51,7 +51,8 @@ its entry here in the same change.
 
 - **Engine bundle.** An engine's models and pronunciation data, downloaded
   after the user opts in into `filesDir/engines/<engine>/`. It never contains
-  executable code.
+  executable code. No engine ships inside the APK (Kitten did until #112):
+  setup downloads the recommended one.
 - **Engines release.** A numbered GitHub release (v27, v28, v29 …) that hosts
   the bundles. A new one means new download URLs and checksums in the
   catalog.

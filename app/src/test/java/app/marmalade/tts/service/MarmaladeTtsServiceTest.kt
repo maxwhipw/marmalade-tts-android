@@ -793,6 +793,68 @@ class MarmaladeTtsServiceTest {
         assertEquals("", service.onGetDefaultVoiceNameFor("eng", "USA", ""))
     }
 
+    // -- #112: no voice installed yet (the APK carries none) -------------------------
+    //
+    // A fresh install has no engine until setup downloads one, but the system
+    // can bind the service and clients (Samsung Routines, TalkBack, the
+    // Settings page) query it. Every answer must be a valid "nothing here
+    // yet", agreeing with CheckVoiceDataActivity (English unavailable).
+
+    private fun uninstallEverything() {
+        fakeEngine.synthesizeException = EngineNotInstalledException(KittenDirectVoiceCatalog.ENGINE)
+        fakeKokoroDirectEngine.synthesizeException = EngineNotInstalledException(KokoroDirectVoiceCatalog.ENGINE)
+    }
+
+    @Test
+    fun noVoiceInstalled_englishIsMissingData() {
+        uninstallEverything()
+
+        assertEquals(TextToSpeech.LANG_MISSING_DATA, service.onIsLanguageAvailable("eng", "USA", ""))
+        assertEquals(TextToSpeech.LANG_MISSING_DATA, service.onIsLanguageAvailable("en", "GB", ""))
+        assertEquals(TextToSpeech.LANG_MISSING_DATA, service.onLoadLanguage("eng", "USA", ""))
+        // Other languages stay as before: nothing installed speaks them.
+        assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("fra", "FRA", ""))
+    }
+
+    @Test
+    fun noVoiceInstalled_noVoicesAndNoDefault() {
+        uninstallEverything()
+
+        assertTrue(service.onGetVoices().isEmpty())
+        assertEquals("", service.onGetDefaultVoiceNameFor("eng", "USA", ""))
+        assertEquals("", service.onGetDefaultVoiceNameFor("fra", "FRA", ""))
+    }
+
+    @Test
+    fun noVoiceInstalled_synthesisReportsNotInstalledYetWithoutStarting() {
+        uninstallEverything()
+        val callback = FakeSynthesisCallback()
+
+        service.onSynthesizeText(newRequestWithVoice("hello", KittenDirectVoiceCatalog.DEFAULT_VOICE_ID), callback)
+
+        // done() after error(): it is what dispatches the error to the client
+        // when start() was never called (AOSP's SynthesisCallback implementations).
+        assertEquals(
+            listOf(FakeSynthesisCallback.Event.Error(TextToSpeech.ERROR_NOT_INSTALLED_YET), FakeSynthesisCallback.Event.Done),
+            callback.events,
+        )
+        assertTrue(fakeEngine.calls.isEmpty())
+    }
+
+    @Test
+    fun noPrimaryAndKittenMissing_fallsBackToAnInstalledEnglishVoice() {
+        // Setup not finished (no primary alias) and Kitten not downloaded:
+        // the absolute fallback speaks with what is installed.
+        fakeEngine.synthesizeException = EngineNotInstalledException(KittenDirectVoiceCatalog.ENGINE)
+        fakeKokoroDirectEngine.nextPcm = ShortArray(1024) { 0 }
+
+        service.onSynthesizeText(newRequestWithLanguage("hello world", "eng", "USA"), FakeSynthesisCallback())
+
+        assertTrue(fakeEngine.calls.isEmpty())
+        val voice = fakeKokoroDirectEngine.calls.single().second
+        assertTrue(voice, KokoroDirectVoiceCatalog.voices.single { it.id == voice }.languageCode.startsWith("en"))
+    }
+
     @Test
     fun onSynthesizeText_autoFilledSubstituteDefault_yieldsToPrimaryAlias() {
         // The primary is unlisted and so is the catalog default, so the
@@ -1204,8 +1266,8 @@ class MarmaladeTtsServiceTest {
         val request = newRequestWithLanguage("guten Tag", "deu", "DEU")
         service.onSynthesizeText(request, FakeSynthesisCallback())
 
-        // No German voice exists → the default voice speaks. The default is
-        // now Kitten (baked, always present), so it routes to the kitten engine.
+        // No German voice exists → the default voice speaks: Kitten, installed
+        // in this fixture, so it routes to the kitten engine.
         assertEquals(
             KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
             fakeEngine.calls.single().second,

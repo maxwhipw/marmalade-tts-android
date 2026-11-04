@@ -295,9 +295,10 @@ class MarmaladeTtsService : TextToSpeechService() {
     /**
      * Language negotiation, answered from what is actually installed.
      *
-     * English is always available — every engine speaks it, and the
-     * framework asks before the user has installed anything. Every other
-     * language is available exactly when an installed engine ships a
+     * English is available once any voice is installed, and
+     * `LANG_MISSING_DATA` before that ([TtsLocales.BASELINE_LANGUAGE]: a
+     * fresh install has no voice until setup downloads one, #112). Every
+     * other language is available exactly when an installed engine ships a
      * voice for it (Kokoro's eight non-English locales in practice), so
      * this can no longer contradict what [CheckVoiceDataActivity]
      * advertises through CHECK_TTS_DATA.
@@ -527,7 +528,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         //   2. Caller-specified voice, when a deliberate pick (not an
         //      auto-filled echo of the default).
         //   3. Primary alias.
-        //   4. Engine default voice (current behaviour).
+        //   4. An installed default voice (Kitten's when installed).
         // resolveSynthParams encodes this; see the helper kdoc.
         // resolveUtteranceLanguage then resolves an "auto" phonemization
         // alias against the text itself — before the sample rate commits,
@@ -540,6 +541,17 @@ class MarmaladeTtsService : TextToSpeechService() {
         if (rawText.isBlank()) {
             // Open + close so the system isn't left waiting on us.
             callback.start(activeSampleRate, AudioFormat.ENCODING_PCM_16BIT, 1)
+            callback.done()
+            return
+        }
+        if (installedVoices().isEmpty()) {
+            // No voice yet (the APK carries none, #112): the framework's code
+            // for "voice data not downloaded", without a start(). error() only
+            // records it; done() is what tells the client (AOSP's Playback-
+            // and FileSynthesisCallback dispatch onError from done(), and the
+            // framework calls done() for us only after a start()).
+            Log.i(TAG, "onSynthesizeText: no voice installed")
+            callback.error(TextToSpeech.ERROR_NOT_INSTALLED_YET)
             callback.done()
             return
         }
@@ -885,9 +897,9 @@ class MarmaladeTtsService : TextToSpeechService() {
      *   3. Primary alias — same fields from the user-designated primary.
      *      Also taken when the caller requested exactly the primary's
      *      voice, so the alias's speed/effect ride along.
-     *   4. Engine default voice + 1.0× speed + no effect (the v0.1.10
-     *      pre-routing behaviour). Also honors a caller-requested voice
-     *      when no primary alias is set.
+     *   4. An installed default voice + 1.0× speed + no effect (Kitten's
+     *      default voice when Kitten is installed, as before #112). Also
+     *      honors a caller-requested voice when no primary alias is set.
      *
      * Runs blocking on the synth-worker thread per the TextToSpeechService
      * contract (the system explicitly calls `onSynthesizeText` off the
@@ -967,15 +979,17 @@ class MarmaladeTtsService : TextToSpeechService() {
         }
         if (resolved != null) return applyClientRate(request, resolved)
 
-        // 4. Absolute fallback — the engine's default voice with unchanged
-        // speed and no effect. Kitten (not Kokoro): it's baked into the APK,
-        // so it's the one engine guaranteed present even on a fresh offline
-        // install before any primary alias exists. A Kokoro fallback here
-        // would error on a baked-only install (Kokoro is an optional download).
+        // 4. Absolute fallback (no primary alias yet: setup unfinished) — an
+        // installed voice with unchanged speed and no effect: the advertised
+        // English default (Kitten's when it is installed), else any installed
+        // voice. The APK carries no engine (#112), so Kitten may be missing.
+        val advertised = installedVoices()
         return applyClientRate(
             request,
             SynthParams(
-                voiceId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
+                voiceId = englishDefaultVoiceId(null, request.country, advertised)
+                    ?: advertised.firstOrNull()?.id
+                    ?: KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
                 speed = 1.0f,
                 effectBlocks = emptyList(),
             ),

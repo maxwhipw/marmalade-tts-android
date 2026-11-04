@@ -238,8 +238,7 @@ class EngineInstallerTest {
     @Test
     fun verifyCallsThePreStreamingKittenLayoutCorrupt() = runTest {
         // Up to 1.1 (and the v22 download) Kitten was one kitten.onnx. The
-        // streaming engine can't read it, so it must not pass as installed —
-        // that's what makes refreshSeed replace it from the APK.
+        // streaming engine can't read it, so it must not pass as installed.
         val descriptor = engineDescriptor(
             name = "kitten-direct-v0_8",
             url = "https://test/kitten-direct.tar.bz2",
@@ -400,8 +399,8 @@ class EngineInstallerTest {
         File(dir, "phonemizer/arm64-v8a/libttsespeak.so").writeText("elf")
         val dataDir = File(dir, "phonemizer/espeak-ng-data").apply { mkdirs() }
         // The core files English phonemization needs — verifyKittenDirectLayout
-        // checks for these specifically (so the baked English-only tree passes),
-        // not a raw entry count.
+        // checks for these specifically (so the APK's old English-only tree
+        // passes), not a raw entry count.
         for (f in listOf("phondata", "phonindex", "phontab", "intonations", "en_dict")) {
             File(dataDir, f).writeText(f)
         }
@@ -973,8 +972,8 @@ class EngineInstallerTest {
             put("gen.onnx", ByteArray(1_100_000) { (it * 7 and 0xFF).toByte() })
             put("phonemizer/arm64-v8a/libttsespeak.so", "elf".toByteArray())
             // The core espeak files English phonemization needs — checked
-            // specifically by verifyKittenDirectLayout (so the baked English-
-            // only tree passes) rather than a raw entry count.
+            // specifically by verifyKittenDirectLayout (so the APK's old
+            // English-only tree passes) rather than a raw entry count.
             for (f in listOf("phondata", "phonindex", "phontab", "intonations", "en_dict")) {
                 put("phonemizer/espeak-ng-data/$f", f.toByteArray())
             }

@@ -7,21 +7,20 @@ phonemizer. espeak-ng (GPL-3.0-or-later) is compiled from source into
 the APK, and the APK also ships the full `espeak-ng-data` dictionaries
 (generated at build time from the pinned submodule).
 
-The nano engine is **baked into the APK** as a seed
-(`assets/engines-seed/kitten-direct-v0_8/`: model + 8 voices,
-Apache-2.0) so the app speaks offline from first launch, with no
-download. Since 1.2 the baked model is the upstream `kitten.onnx` cut
-into two graphs so it can stream, and since issue #17 its text encoder
-is a smaller one trained by Marmalade (see section 1). The downloadable
-bundle carries the same files since v31 (issue #112); up to v22 it
-carried the unmodified `kitten.onnx`.
+The nano engine is a **download** (engine bundle v31: model + 8 voices,
+Apache-2.0). Up to 1.3.x the APK also carried the same files as a seed
+(`assets/engines-seed/kitten-direct-v0_8/`), copied into place on first
+run; issue #112 removed it. Since 1.2 the model is the upstream
+`kitten.onnx` cut into two graphs so it can stream, and since issue #17
+its text encoder is a smaller one trained by Marmalade (see section 1).
+Bundles up to v22 carried the unmodified `kitten.onnx`.
 
 ## License posture — APK vs bundle
 
 | Layer | Contents | License |
 |---|---|---|
-| Marmalade APK | Kotlin engine code, ORT bindings, JNI shim, **libespeak-ng.so (compiled from source)**, full espeak-ng-data (build-time generated), baked nano model + voices | Source files MIT; model files Apache-2.0; **APK distributed under GPL-3.0-or-later** because of espeak-ng |
-| Engine bundle (v31 download) | The baked model files: `planner.onnx`, `gen.onnx`, `genstats/`, `voices/`, `SHA256SUMS`; no code, no espeak-ng-data | Apache-2.0 |
+| Marmalade APK | Kotlin engine code, ORT bindings, JNI shim, **libespeak-ng.so (compiled from source)**, full espeak-ng-data (build-time generated); no model files | Source files MIT; **APK distributed under GPL-3.0-or-later** because of espeak-ng |
+| Engine bundle (v31 download) | The model files: `planner.onnx`, `gen.onnx`, `genstats/`, `voices/`, `SHA256SUMS`; no code, no espeak-ng-data | Apache-2.0 |
 
 The JNI shim (`app/src/main/cpp/espeak_jni.c`) links no espeak code at
 build time — it `dlopen()`s the APK's own `libespeak-ng.so`, built from
@@ -30,10 +29,10 @@ the pinned `third_party/espeak-ng` submodule. See
 
 ## 1. Acoustic model — KittenML/kitten-tts-nano-0.8
 
-- **Files:** baked into the APK: `planner.onnx`, `gen.onnx`,
-  `genstats/<voice>.bin`, `voices/<voice>.bin` for the 8 voices (bella,
-  jasper, luna, bruno, rosie, hugo, kiki, leo). The engine bundle (v31,
-  issue #112) holds the same files plus the seed's `SHA256SUMS`; earlier
+- **Files:** in the engine bundle (v31, issue #112): `planner.onnx`,
+  `gen.onnx`, `genstats/<voice>.bin`, `voices/<voice>.bin` for the 8
+  voices (bella, jasper, luna, bruno, rosie, hugo, kiki, leo), plus
+  `SHA256SUMS`. The APK carried the same files up to 1.3.x; earlier
   bundles (up to v22) held upstream's `kitten.onnx` and
   `voices/<voice>.bin`.
 - **Upstream:** https://github.com/KittenML/KittenTTS
@@ -42,7 +41,7 @@ the pinned `third_party/espeak-ng` submodule. See
 - **Notice:** Copyright (c) KittenML contributors. Voices were extracted
   from upstream's `voices.npz` and saved as per-voice little-endian
   float32 binaries.
-- **Modifications (APK since 1.2, engine bundle since v31):**
+- **Modifications (APK 1.2 to 1.3.x, engine bundle since v31):**
   `planner.onnx` and `gen.onnx` are upstream's `kitten.onnx` cut into
   two graphs: the planner holds the text model, durations, pitch, the
   decoder's front and the harmonic source; the generator holds the
@@ -51,7 +50,7 @@ the pinned `third_party/espeak-ng` submodule. See
   holds those scales and shifts per voice, computed from the generator's
   activations on 17 test sentences. Kitten's own weights are unchanged
   and none was retrained.
-- **Replaced text encoder (APK since issue #17, engine bundle since
+- **Replaced text encoder (APK from issue #17 to 1.3.x, engine bundle since
   v31):** in `planner.onnx`, Kitten's text encoder (ALBERT +
   `bert_encoder`, 5.8M weights) is replaced by the "X2 student", a
   4-layer encoder (3.4M weights) that Marmalade trained to produce the
@@ -66,7 +65,7 @@ the pinned `third_party/espeak-ng` submodule. See
   recomputed with the new planner.
 - Each graph's `doc_string` states the change. Made by
   `scripts/kitten-stream/split.py`; the source models' SHA-256 sums are
-  pinned in it, and the outputs' sums are in the seed's own `SHA256SUMS`.
+  pinned in it, and the outputs' sums are in the bundle's own `SHA256SUMS`.
 
 ## 2. Phonemizer — espeak-ng
 
@@ -107,6 +106,6 @@ The distributed APK compiles in espeak-ng, so the APK as a whole is a
 GPL-3.0-or-later combined work. Every other piece of code and data in
 the APK is under a GPL-3.0-compatible license (MIT, BSD, Apache-2.0,
 MPL-2.0, or the Unicode license), the brand fonts are OFL-1.1, and
-Marmalade's own source files remain MIT. The Kitten bundle adds GPL-licensed espeak-ng-data; the
-install screen discloses this before download. See
+Marmalade's own source files remain MIT. Kitten bundles up to v22 also
+carried GPL-licensed espeak-ng-data; the v31 bundle carries none. See
 [`../NOTICE.md`](../NOTICE.md).

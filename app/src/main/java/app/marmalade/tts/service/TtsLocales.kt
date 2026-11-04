@@ -30,10 +30,12 @@ import java.util.Locale
 internal object TtsLocales {
 
     /**
-     * English is available whatever is installed. Every engine we ship
-     * speaks it, and the framework enumerates the engine through this
-     * answer before the user has installed anything — saying "not
-     * supported" pre-install would hide Marmalade from the picker.
+     * English is available once any voice is installed: the English default
+     * falls back to the primary alias's voice ([MarmaladeTtsService.englishDefaultVoiceId]).
+     * With nothing installed (a fresh install: the APK carries no voice
+     * since #112) it is `LANG_MISSING_DATA`, the framework's "can be
+     * installed" answer, matching [CheckVoiceDataActivity], which then lists
+     * English as unavailable rather than hiding the engine.
      */
     const val BASELINE_LANGUAGE = "en"
 
@@ -45,7 +47,8 @@ internal object TtsLocales {
      * Returns the framework's `TextToSpeech.LANG_*` contract:
      * `LANG_COUNTRY_AVAILABLE` when language *and* country match an
      * installed voice, `LANG_AVAILABLE` for a language-only match, and
-     * `LANG_NOT_SUPPORTED` otherwise.
+     * `LANG_NOT_SUPPORTED` otherwise; English is the exception
+     * ([BASELINE_LANGUAGE]).
      */
     fun availability(
         lang: String?,
@@ -55,8 +58,9 @@ internal object TtsLocales {
         val language = toIso2Language(lang) ?: return TextToSpeech.LANG_NOT_SUPPORTED
         val region = toIso2Region(country)
         if (language == BASELINE_LANGUAGE) {
-            // Pre-existing behaviour, kept verbatim: en-US is the country
-            // match, every other English region is language-level.
+            if (installedLanguages.isEmpty()) return TextToSpeech.LANG_MISSING_DATA
+            // en-US is the country match, every other English region is
+            // language-level.
             return if (region == "US") {
                 TextToSpeech.LANG_COUNTRY_AVAILABLE
             } else {

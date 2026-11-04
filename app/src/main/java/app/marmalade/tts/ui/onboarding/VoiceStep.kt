@@ -137,8 +137,8 @@ internal fun ChooseVoiceStep(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                // Only when even the built-in Kitten is missing (its seed and
-                // its download both failed): Back leads to Retry.
+                // Every download failed (the APK carries no voice, #112):
+                // Back leads to Retry.
                 Text(
                     text = stringResource(R.string.onboarding_alias_no_voices),
                     style = MaterialTheme.typography.bodyMedium,

@@ -4,13 +4,14 @@
 On a fresh x86_64 emulator (the AOSP image scripts/emulator/emulator.sh provisions; adb root, no Google
 Play services), booted and wiped by this script in an AVD of its own:
 
-  1. Looks up a marker name, installs the rc build and the release gate's probe, and starts counting the
-     app UID's packets (an iptables owner match) and marking its connections (CONNMARK, sampled from
-     conntrack every second).
-  2. Offline use: a cold launch, the setup guide (engines skipped, so nothing downloads; a voice preview
-     plays through MarmaladeSynthService), a sentence typed and spoken from the Speak tab (both plays must
-     show in logcat), every tab, then
-     every built-in Kitten voice speaks a sentence through the public TextToSpeech API (the probe), as
+  1. Installs the rc build and the release gate's probe. The APK carries no voice (#112), so setup's
+     engine step downloads Kitten (the recommendation on this emulator, which reports no CPU
+     frequencies), before the judged window: that download is network use the app is meant to make.
+     Then looks up a marker name and starts counting the app UID's packets (an iptables owner match)
+     and marking its connections (CONNMARK, sampled from conntrack every second).
+  2. Offline use: the rest of the setup guide (a voice preview plays through MarmaladeSynthService),
+     a sentence typed and spoken from the Speak tab (both plays must show in logcat), every tab, then
+     every Kitten voice speaks a sentence through the public TextToSpeech API (the probe), as
      another app would. No cloud voice, no download, no shared link.
   3. Looks up a second marker name. Pass: the app's UID sent 0 packets and opened no connection, and every
      DNS query the emulator's packet capture holds between the two markers is Android's own
@@ -116,15 +117,19 @@ class Device:
 
     def tap(self, pattern: str, tries: int = 15) -> None:
         """Tap the first visible node whose text or content description matches [pattern] in full."""
+        b = self.wait_for(pattern, tries)
+        self.sh(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
+        time.sleep(1.5)
+
+    def wait_for(self, pattern: str, tries: int = 15) -> list[int]:
+        """The bounds of the first visible node whose text or content description matches [pattern] in full."""
         rx = re.compile(pattern)
         nodes = []
         for _ in range(tries):
             nodes = self.nodes()
             for text, desc, b in nodes:
                 if b[2] > b[0] and b[3] > b[1] and (rx.fullmatch(text) or rx.fullmatch(desc)):
-                    self.sh(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
-                    time.sleep(1.5)
-                    return
+                    return b
             time.sleep(1)
         shown = " | ".join(t or d for t, d, _ in nodes if t or d)[:600]
         raise NoVerdict(f"UI: nothing matches {pattern!r} (the screen changed? see the walk in network-smoke.py); "
@@ -227,12 +232,25 @@ def probe(dev: Device, **extras: str) -> dict[str, str]:
     return res
 
 
-def offline_use(dev: Device, pkg: str) -> list[str]:
-    """The UI walk and the probe's speaking run; returns a verdict per in-app play and per voice."""
-    log("cold launch and the setup guide (engines skipped)")
+def download_kitten(dev: Device, pkg: str) -> None:
+    """Setup's engine step, before the judged window: the APK carries no voice (#112), so the walk
+    downloads Kitten, the one engine this emulator is recommended (no CPU frequencies: no speed verdict,
+    so the static pick), and stops on any other download."""
+    log("cold launch; setup downloads Kitten (before the judged window)")
     dev.sh(f"am start -W -n {pkg}/app.marmalade.tts.MainActivity")
     dev.tap("Get started")
-    dev.tap("Skip")              # "Choose engines": never "Install selected", which downloads
+    dev.wait_for("Kitten TTS Nano", tries=40)  # the cards show once the phone check has finished
+    dev.tap("Install selected")
+    dev.wait_for("Setup complete", tries=180)  # every download finished (or failed: the check below)
+    engines = dev.sh(f"ls /data/data/{pkg}/files/engines", check=False).split()
+    if engines != [KITTEN]:
+        raise NoVerdict(f"setup should have downloaded {KITTEN} alone, found {engines or 'nothing'}")
+    dev.tap("Continue")
+
+
+def offline_use(dev: Device, pkg: str) -> list[str]:
+    """The UI walk and the probe's speaking run; returns a verdict per in-app play and per voice."""
+    log("the rest of the setup guide")
     dev.tap("Preview Rosie")     # plays through MarmaladeSynthService
     time.sleep(6)
     dev.tap("Use Rosie")
@@ -288,7 +306,6 @@ def main() -> None:
         dev.sh("svc wifi disable")  # the emulator's capture sees only its cellular interface
         time.sleep(5)
         wait_for_network(dev)
-        look_up(dev, markers["start"])
         dev.adb("install", "-g", str(a.apk))
         dev.adb("install", "-g", str(PROBE_APK))
         pkg = subprocess.run([str(sorted((SDK / "build-tools").glob("*/aapt2"))[-1]), "dump", "packagename", str(a.apk)],
@@ -296,6 +313,9 @@ def main() -> None:
         # pm matches substrings: app.marmalade.tts would match the probe too.
         uid = re.search(rf"^package:{re.escape(pkg)} uid:(\d+)", dev.sh(f"pm list packages -U {pkg}"), re.M).group(1)
         report.append(f"package {pkg}, uid {uid}; markers {markers['start']}, {markers['end']}")
+        download_kitten(dev, pkg)
+        time.sleep(10)  # the download's connections close before the window opens
+        look_up(dev, markers["start"])
         watch_uid(dev, uid)
         sampler = ConntrackSampler(dev)
         sampler.start()

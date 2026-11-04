@@ -115,9 +115,6 @@ class MarmaladeTtsApplication : Application() {
     lateinit var cloudProviders: Provider<CloudProviderStore>
 
     @Inject
-    lateinit var engineInstaller: Provider<app.marmalade.tts.install.EngineInstaller>
-
-    @Inject
     lateinit var residency: Provider<app.marmalade.tts.service.EngineResidency>
 
     /** Critically low on memory: release idle engines, even under "Keep engine loaded: Always" (#128). */
@@ -159,26 +156,9 @@ class MarmaladeTtsApplication : Application() {
         // the engine warm-up still proceeds, which is the part that kills
         // first-utterance latency. No-op when keepalive is Off.
         applicationScope.launch { keepalive.get().applyCurrentMode() }
-        // Seed the baked default engine (Kitten) from the APK assets on first
-        // run so a fresh install can speak immediately and offline — no
-        // download. Gated on a one-time flag, NOT on "is Kitten missing": a
-        // user who later uninstalls Kitten to reclaim space must stay
-        // uninstalled, so we seed exactly once ever. The flag is only set on
-        // a successful seed, so a transient failure retries next launch.
-        // After that, an installed Kitten that an app update changed (1.2:
-        // kitten.onnx → the streaming planner.onnx + gen.onnx; #17: any
-        // change to the seed's SHA256SUMS) is replaced from the same seed,
-        // once; refreshSeed leaves an uninstalled or up-to-date one alone.
-        applicationScope.launch {
-            val prefs = settings.get()
-            val installer = engineInstaller.get()
-            if (!prefs.bakedDefaultSeeded.first()) {
-                val seeded = installer.seedFromAssets(assets, KittenDirectVoiceCatalog.ENGINE)
-                if (seeded.isSuccess) prefs.setBakedDefaultSeeded(true)
-            } else {
-                installer.refreshSeed(assets, KittenDirectVoiceCatalog.ENGINE)
-            }
-        }
+        // No engine ships in the APK (#112): setup downloads one. A Kitten an
+        // older build copied from its assets stays as it is, and the installer
+        // still counts it as current (EngineArchive.contentFingerprint).
         applicationScope.launch {
             val dao = voiceDao.get()
             val prefs = settings.get()

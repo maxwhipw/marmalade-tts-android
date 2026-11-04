@@ -67,19 +67,28 @@ class TtsLocalesTest {
     // -- availability ------------------------------------------------------
 
     @Test
-    fun `english is available whatever is installed`() {
+    fun `english is available whatever voice is installed`() {
+        val japaneseOnly = listOf("ja-JP")
         assertEquals(
             TextToSpeech.LANG_COUNTRY_AVAILABLE,
-            TtsLocales.availability("eng", "USA", emptyList()),
+            TtsLocales.availability("eng", "USA", japaneseOnly),
         )
         assertEquals(
             TextToSpeech.LANG_AVAILABLE,
-            TtsLocales.availability("en", "GB", emptyList()),
+            TtsLocales.availability("en", "GB", japaneseOnly),
         )
         assertEquals(
             TextToSpeech.LANG_AVAILABLE,
-            TtsLocales.availability("en", null, emptyList()),
+            TtsLocales.availability("en", null, japaneseOnly),
         )
+    }
+
+    @Test
+    fun `with no voice installed english is missing data`() {
+        // A fresh install: the APK carries no voice (#112).
+        assertEquals(TextToSpeech.LANG_MISSING_DATA, TtsLocales.availability("eng", "USA", emptyList()))
+        assertEquals(TextToSpeech.LANG_MISSING_DATA, TtsLocales.availability("en", null, emptyList()))
+        assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, TtsLocales.availability("jpn", "JPN", emptyList()))
     }
 
     @Test
