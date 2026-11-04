@@ -1,10 +1,14 @@
 package app.marmalade.tts.service
 
+import android.app.ActivityManager
+import android.content.ComponentCallbacks2
+import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.engine.EngineRegistry
 import app.marmalade.tts.playback.ResidencyPort
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -32,7 +36,17 @@ import kotlinx.coroutines.sync.withLock
  *    in-app selection at all;
  *  - keepalive is [KeepaliveMode.Persistent] — the user has explicitly
  *    bought "everything warm forever" and the RAM cost is spelled out on
- *    the toggle.
+ *    the toggle — unless memory is low (see below).
+ *
+ * **Low memory (#128, CORRECT-12).** When the phone runs low, a sweep ignores
+ * Persistent and counts an engine as idle after [PRESSURE_IDLE_MS] instead of
+ * [idleTimeoutMs]; the selected engine and any engine mid-synthesis are still
+ * kept. Otherwise Android kills the whole process, mid-read included. Two
+ * signals: [onTrimMemory] (from the Application), and [lowMemory], checked on
+ * every sweep. The second is the one that works on Android 14+: since API 34
+ * the system sends no RUNNING_LOW/CRITICAL level and no onLowMemory, and a
+ * process held by a foreground service (keepalive, playback) never gets
+ * BACKGROUND. A synthesis starting sweeps, so a read checks it every chunk.
  *
  * Everything else gets [app.marmalade.tts.engine.TtsEngine.release]d on the
  * next [sweep]. The cloud engine is deliberately absent: it holds no model,
@@ -55,6 +69,8 @@ class EngineResidency internal constructor(
     /** Monotonic clock, injectable so tests can jump forward without sleeping. */
     private val clock: () -> Long,
     private val idleTimeoutMs: Long = SMART_TIMEOUT_MS,
+    /** Is the phone low on memory right now? [ActivityManager.MemoryInfo.lowMemory] in the app. */
+    private val lowMemory: () -> Boolean = { false },
     /**
      * Where fire-and-forget sweeps run. Application-lifetime by default —
      * never cancelled, because a sweep must survive whichever caller
@@ -64,12 +80,14 @@ class EngineResidency internal constructor(
 ) : ResidencyPort {
     @Inject
     constructor(
+        @ApplicationContext context: Context,
         settings: SettingsRepository,
         engines: EngineRegistry,
     ) : this(
         releasers = engines.onDevice.associateTo(LinkedHashMap()) { it.engineName to it::release },
         keepaliveMode = { settings.keepaliveMode.first() },
         clock = SystemClock::elapsedRealtime,
+        lowMemory = { systemLowOnMemory(context) },
     )
 
     /** Serializes sweeps so two triggers can't both decide to release the same engine. */
@@ -139,12 +157,19 @@ class EngineResidency internal constructor(
         scope.launch { sweepNow() }
     }
 
+    /** The Application's `onTrimMemory`: a low-memory [level] sweeps as under pressure. */
+    fun onTrimMemory(level: Int) {
+        if (isMemoryPressure(level)) scope.launch { sweepNow(underPressure = true) }
+    }
+
     /**
      * The eviction pass proper. Suspending + internal so tests can await it;
      * production callers go through [sweep].
      */
-    internal suspend fun sweepNow() = sweepLock.withLock {
-        if (keepaliveMode() == KeepaliveMode.Persistent) return@withLock
+    internal suspend fun sweepNow(underPressure: Boolean = false) = sweepLock.withLock {
+        val pressure = underPressure || lowMemory()
+        if (!pressure && keepaliveMode() == KeepaliveMode.Persistent) return@withLock
+        val idleLimitMs = if (pressure) minOf(PRESSURE_IDLE_MS, idleTimeoutMs) else idleTimeoutMs
         val now = clock()
         for ((name, release) in releasers) {
             val idleMs = synchronized(stateLock) {
@@ -156,12 +181,12 @@ class EngineResidency internal constructor(
                 if ((inFlight[name] ?: 0) > 0) return@synchronized null
                 val last = lastActivated[name]
                 val idle = if (last == null) Long.MAX_VALUE else now - last
-                if (idle <= idleTimeoutMs) return@synchronized null
+                if (idle <= idleLimitMs) return@synchronized null
                 evicting += name
                 idle
             } ?: continue
             val why = if (idleMs == Long.MAX_VALUE) "never activated" else "idle ${idleMs / 1000}s"
-            Log.i(TAG, "evicting $name: $why, selected=$selected")
+            Log.i(TAG, "evicting $name: $why, selected=$selected${if (pressure) ", low memory" else ""}")
             try {
                 // Idempotent on an unloaded engine (two uncontended mutexes,
                 // then a no-op), so an engine this process never touched
@@ -179,5 +204,23 @@ class EngineResidency internal constructor(
 
     companion object {
         private const val TAG = "EngineResidency"
+
+        /** Under memory pressure, an engine no synthesis touched for this long is released. */
+        const val PRESSURE_IDLE_MS = 60_000L
+
+        /**
+         * RUNNING_LOW, RUNNING_CRITICAL (Android 13 and lower) and BACKGROUND or
+         * worse. Not UI_HIDDEN: leaving the app's screen is no shortage, and
+         * Persistent exists to keep engines warm across it.
+         */
+        @Suppress("DEPRECATION")
+        internal fun isMemoryPressure(level: Int): Boolean =
+            level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
+                level in ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW until ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
+
+        private fun systemLowOnMemory(context: Context): Boolean {
+            val am = context.getSystemService(ActivityManager::class.java) ?: return false
+            return ActivityManager.MemoryInfo().also(am::getMemoryInfo).lowMemory
+        }
     }
 }

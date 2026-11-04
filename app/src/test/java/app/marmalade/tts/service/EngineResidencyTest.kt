@@ -1,5 +1,6 @@
 package app.marmalade.tts.service
 
+import android.content.ComponentCallbacks2
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -30,6 +31,7 @@ class EngineResidencyTest {
 
     private var now = 1_000L
     private var mode = KeepaliveMode.Smart
+    private var lowMemory = false
 
     /**
      * [sweepScope] is the test's `backgroundScope`, so the fire-and-forget
@@ -46,6 +48,7 @@ class EngineResidencyTest {
         keepaliveMode = { mode },
         clock = { now },
         idleTimeoutMs = SMART_TIMEOUT_MS,
+        lowMemory = { lowMemory },
         scope = sweepScope,
     )
 
@@ -105,13 +108,92 @@ class EngineResidencyTest {
     }
 
     @Test
-    fun `persistent keepalive never evicts`() = runTest {
+    fun `persistent keepalive never evicts while memory is fine`() = runTest {
         val released = Releases()
         mode = KeepaliveMode.Persistent
         val r = residency(released, backgroundScope)
         now += SMART_TIMEOUT_MS * 10
         r.sweepNow()
         assertEquals(emptyList<String>(), released.names)
+    }
+
+    // -- low memory (#128, CORRECT-12) -----------------------------------------
+
+    @Test
+    fun `low memory releases idle engines even under Always, never the selected or a running one`() = runTest {
+        val released = Releases()
+        mode = KeepaliveMode.Persistent
+        val r = residency(released, backgroundScope)
+        r.select(kokoro)
+        r.beginSynth(pocket) // still speaking
+        r.beginSynth(kitten)
+        r.endSynth(kitten)
+        now += EngineResidency.PRESSURE_IDLE_MS + 1
+        testScheduler.runCurrent()
+        assertEquals("Always holds everything", emptyList<String>(), released.names)
+
+        r.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
+        testScheduler.runCurrent()
+
+        assertEquals(listOf(kitten), released.names)
+    }
+
+    @Test
+    fun `under pressure an engine used within the last minute stays`() = runTest {
+        val released = Releases()
+        mode = KeepaliveMode.Persistent
+        val r = residency(released, backgroundScope)
+        r.beginSynth(pocket)
+        r.endSynth(pocket)
+        now += EngineResidency.PRESSURE_IDLE_MS / 2
+        r.sweepNow(underPressure = true)
+        assertEquals(listOf(kokoro, kitten), released.names)
+
+        now += EngineResidency.PRESSURE_IDLE_MS
+        released.names.clear()
+        r.sweepNow(underPressure = true)
+        assertEquals(listOf(kokoro, kitten, pocket), released.names)
+    }
+
+    /** Android 14+ sends no low-memory trim levels to a foreground process; the system's low-memory flag stands in. */
+    @Test
+    fun `a synthesis starting while the phone is low on memory sweeps under pressure`() = runTest {
+        val released = Releases()
+        mode = KeepaliveMode.Persistent
+        val r = residency(released, backgroundScope)
+        lowMemory = true
+
+        r.beginSynth(pocket)
+        testScheduler.runCurrent()
+
+        assertEquals(listOf(kokoro, kitten), released.names)
+    }
+
+    @Test
+    fun `leaving the app's screen is not memory pressure`() = runTest {
+        val released = Releases()
+        mode = KeepaliveMode.Persistent
+        val r = residency(released, backgroundScope)
+
+        r.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
+        testScheduler.runCurrent()
+
+        assertEquals(emptyList<String>(), released.names)
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun `which trim levels count as pressure`() {
+        val pressure = listOf(
+            ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW,
+            ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL,
+            ComponentCallbacks2.TRIM_MEMORY_BACKGROUND,
+            ComponentCallbacks2.TRIM_MEMORY_MODERATE,
+            ComponentCallbacks2.TRIM_MEMORY_COMPLETE,
+        )
+        val not = listOf(ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE, ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
+        for (level in pressure) assertTrue("$level", EngineResidency.isMemoryPressure(level))
+        for (level in not) assertFalse("$level", EngineResidency.isMemoryPressure(level))
     }
 
     @Test

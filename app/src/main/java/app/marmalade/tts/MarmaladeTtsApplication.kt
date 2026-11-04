@@ -117,6 +117,15 @@ class MarmaladeTtsApplication : Application() {
     @Inject
     lateinit var engineInstaller: Provider<app.marmalade.tts.install.EngineInstaller>
 
+    @Inject
+    lateinit var residency: Provider<app.marmalade.tts.service.EngineResidency>
+
+    /** Low on memory: release idle engines, even under "Keep engine loaded: Always" (#128). */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        residency.get().onTrimMemory(level)
+    }
+
     /**
      * Application-lifetime scope. SupervisorJob stops a failed launch from
      * cancelling its siblings, but does NOT swallow the exception — an
