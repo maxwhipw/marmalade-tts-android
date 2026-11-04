@@ -18,6 +18,27 @@ import java.net.InetAddress
  */
 internal object PublicAddress {
 
+    /**
+     * Does [link]'s authority hold user info (`user@`) or a backslash? A link
+     * from another app with either is refused: java.net.URL and the OkHttp
+     * under Android's HttpURLConnection read such an authority differently.
+     * For `https://127.0.0.1\@public.example/` Android's URL reports the host
+     * public.example, which passes [isPublicHost], while OkHttp, treating
+     * the backslash as a slash, connects to 127.0.0.1. A reader link never
+     * needs either.
+     *
+     * Read from the raw string, not a parsed URL: parsers disagree here (the
+     * JDK's URL rejects that link outright, Android's accepts it). [link] may
+     * be a redirect's relative Location; one with no `//` authority has none.
+     */
+    fun hasAmbiguousAuthority(link: String): Boolean =
+        authorityOf(link)?.let { '@' in it || '\\' in it } ?: false
+
+    /** The `//authority` part of [link] as java.net.URL delimits it (up to `/`, `?` or `#`), or null. */
+    fun authorityOf(link: String): String? = AUTHORITY.find(link.trim())?.groupValues?.get(1)
+
+    private val AUTHORITY = Regex("""^(?:[A-Za-z][A-Za-z0-9+.-]*:)?//([^/?#]*)""")
+
     fun isPublicHost(host: String): Boolean {
         val bare = host.removePrefix("[").removeSuffix("]")
         if (bare.isEmpty()) return false

@@ -12,6 +12,7 @@ import app.marmalade.tts.reader.ArticleExtractor
 import app.marmalade.tts.reader.ArticleFetcher
 import app.marmalade.tts.reader.ExtractionResult
 import app.marmalade.tts.reader.FetchResult
+import app.marmalade.tts.reader.PublicAddress
 import app.marmalade.tts.reader.ReaderArticle
 import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.perf.DeviceProbe
@@ -564,10 +565,18 @@ class ReaderViewModel @Inject constructor(
         }
 
         /** Host of [url], falling back to the raw string if it won't parse. */
-        private fun hostOf(url: String): String = try {
-            URL(url).host.orEmpty().ifEmpty { url }
-        } catch (e: Exception) {
-            url
+        /**
+         * The site the confirm card names. An ambiguous authority is shown
+         * whole ("127.0.0.1\@public.example", not "public.example"), so a
+         * link can't pass itself off as another site; the fetch refuses it.
+         */
+        private fun hostOf(url: String): String {
+            if (PublicAddress.hasAmbiguousAuthority(url)) return PublicAddress.authorityOf(url) ?: url
+            return try {
+                URL(url).host.orEmpty().ifEmpty { url }
+            } catch (e: Exception) {
+                url
+            }
         }
     }
 }
