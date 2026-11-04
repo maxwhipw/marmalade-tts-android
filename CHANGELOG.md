@@ -15,6 +15,10 @@ This project follows [Semantic Versioning](https://semver.org/).
   that ask for it; Dutch, or a language whose Kokoro you don't have, gets its
   Pocket voice, and someone who reads with a Pocket voice keeps it there:
   Jenny reads German as Jenny.
+- **Engine downloads can be cancelled**: a downloading engine card (and a
+  voice pack row) has a Cancel button, also offered to TalkBack as an action
+  on the card. Cancelling deletes what was downloaded so far and puts the card
+  back to Install; cancelling an update keeps the version you have.
 
 ### Changed
 - **Engines are recommended by your languages** (GitHub #30): setup and the

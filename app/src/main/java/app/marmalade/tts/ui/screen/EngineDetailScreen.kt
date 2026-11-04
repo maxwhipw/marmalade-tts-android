@@ -50,6 +50,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -209,6 +210,7 @@ fun EngineDetailScreen(
                     onInstall = viewModel::installPack,
                     onUninstall = { pendingPackUninstallId = it.id },
                     onRemoveDownload = viewModel::removePackDownload,
+                    onCancel = viewModel::cancelPackInstall,
                 )
 
                 HorizontalDivider()
@@ -268,6 +270,7 @@ private fun VoicePacksSection(
     onInstall: (String) -> Unit,
     onUninstall: (VoicePack) -> Unit,
     onRemoveDownload: (String) -> Unit,
+    onCancel: (String) -> Unit,
 ) {
     DetailSectionHeader(stringResource(R.string.engine_packs))
 
@@ -299,6 +302,7 @@ private fun VoicePacksSection(
                 onInstall = { onInstall(row.pack.id) },
                 onUninstall = { onUninstall(row.pack) },
                 onRemoveDownload = { onRemoveDownload(row.pack.id) },
+                onCancel = { onCancel(row.pack.id) },
             )
         }
     }
@@ -347,6 +351,7 @@ private fun VoicePackRowView(
     onInstall: () -> Unit,
     onUninstall: () -> Unit,
     onRemoveDownload: () -> Unit,
+    onCancel: () -> Unit,
 ) {
     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -383,7 +388,7 @@ private fun VoicePackRowView(
                 }
             }
             Spacer(Modifier.width(12.dp))
-            PackActionButton(row = row, onInstall = onInstall, onUninstall = onUninstall)
+            PackActionButton(row = row, onInstall = onInstall, onUninstall = onUninstall, onCancel = onCancel)
         }
 
         // Progress mirrors the engine card's strip: determinate while we know
@@ -448,22 +453,30 @@ private fun packProgressLabel(row: VoicePackRow): String = when (val state = row
 }
 
 /**
- * The row's one action. Busy rows get a spinner instead of a button — the same
- * rule the engine card follows, so there is never a tappable Install while a
- * download of the same thing is running.
+ * The row's one action. Busy rows get a spinner and Cancel (#131) instead —
+ * the same rule the engine card follows, so there is never a tappable Install
+ * while a download of the same thing is running.
  */
 @Composable
 private fun PackActionButton(
     row: VoicePackRow,
     onInstall: () -> Unit,
     onUninstall: () -> Unit,
+    onCancel: () -> Unit,
 ) {
     val action = row.action
     if (action == null) {
-        Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-            // .size(), not .height() — see ActionRow in EnginesScreen: an
-            // unconstrained width draws the spinner ~2x its declared height.
-            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.5.dp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                // .size(), not .height() — see ActionRow in EnginesScreen: an
+                // unconstrained width draws the spinner ~2x its declared height.
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.5.dp)
+            }
+            val cancelLabel = stringResource(R.string.engines_cancel_download)
+            TextButton(
+                onClick = onCancel,
+                modifier = Modifier.semantics { contentDescription = cancelLabel },
+            ) { Text(stringResource(R.string.engines_cancel)) }
         }
         return
     }

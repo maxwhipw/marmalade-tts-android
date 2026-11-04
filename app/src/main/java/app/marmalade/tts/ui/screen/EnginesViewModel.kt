@@ -9,6 +9,7 @@ import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.EngineDescriptor
 import app.marmalade.tts.install.EngineInstaller
+import app.marmalade.tts.install.InstallCancelledException
 import app.marmalade.tts.install.InstallState
 import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.install.VoicePackSummary
@@ -51,6 +52,7 @@ import kotlinx.coroutines.launch
 //     └── actions
 //          ├── install(name)   → installer.install(name, ::onProgress)
 //          ├── uninstall(name) → installer.uninstall(name)
+//          ├── cancelInstall(name)  → installer.cancelInstall(name)
 //          ├── removeDownload(name) → installer.discardDownload(name)
 //          └── refresh()       → installer.verify(name) for every engine
 // -----------------------------------------------------------------------------
@@ -227,7 +229,8 @@ class EnginesViewModel @Inject constructor(
      * second tarball unpack looked like a frozen UI). The terminal state from
      * `result.fold` is a fallback for an installer whose flow didn't move —
      * on failure the installer's own Failed wins, since it carries the
-     * failure kind and the partial-download size the card's actions key off.
+     * failure kind and the partial-download size the card's actions key off,
+     * and after a Cancel the installer's state (what's on disk) is the answer.
      */
     fun install(engineName: String) {
         _installStates.update { it + (engineName to InstallState.Downloading(0L, 0L, "")) }
@@ -237,15 +240,28 @@ class EnginesViewModel @Inject constructor(
                 it + (engineName to result.fold(
                     onSuccess = { InstallState.Installed },
                     onFailure = { err ->
-                        installer.state(engineName).value as? InstallState.Failed
-                            ?: InstallState.Failed.from(
+                        val live = installer.state(engineName).value
+                        when {
+                            err is InstallCancelledException -> live
+                            live is InstallState.Failed -> live
+                            else -> InstallState.Failed.from(
                                 err,
                                 appContext.getString(R.string.engines_install_failed),
                             )
+                        }
                     },
                 ))
             }
         }
+    }
+
+    /**
+     * Cancel on a downloading card (#131). The installer deletes the partial
+     * download and settles the engine on its disk state; [install]'s result
+     * handler carries that to the card.
+     */
+    fun cancelInstall(engineName: String) {
+        viewModelScope.launch { installer.cancelInstall(engineName) }
     }
 
     /**

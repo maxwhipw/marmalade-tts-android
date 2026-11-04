@@ -31,6 +31,7 @@
     <string name="engines_reinstall">Réinstaller</string>
     <string name="engines_update">Mettre à jour</string>
     <string name="engines_cancel">Annuler</string>
+    <string name="engines_cancel_download">Annuler le téléchargement</string>
 
     <string name="engines_install_confirm_title">Installer %1$s&#160;?</string>
     <string name="engines_install_download_size">Téléchargement&#160;: %1$s</string>

@@ -30,6 +30,7 @@
     <string name="engines_reinstall">दोबारा इंस्टॉल करें</string>
     <string name="engines_update">अपडेट करें</string>
     <string name="engines_cancel">रद्द करें</string>
+    <string name="engines_cancel_download">डाउनलोड रद्द करें</string>
 
     <string name="engines_install_confirm_title">%1$s इंस्टॉल करें?</string>
     <string name="engines_install_download_size">डाउनलोड: %1$s</string>

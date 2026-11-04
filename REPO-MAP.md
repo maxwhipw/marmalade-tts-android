@@ -1106,6 +1106,24 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     (`Failed.partialDownloadBytes`); "Remove download" →
     `discardDownload` / `discardPackDownload` deletes it. Stale `*.tmp`
     scratch dirs/archives are swept when the installer is constructed.
+  - **Cancel (#131):** `cancelInstall(engine)` / `cancelPackInstall(id)`
+    bump a per-target cancel generation. Each install takes an
+    `InstallTicket` when called (before waiting on the install mutex), so a
+    Cancel stops the running install and any queued behind it, never a later
+    one. The pipeline checks the ticket per read (download and unpack) and
+    once more before the final swap; past that a cancel is too late. Cancel
+    also runs the live download's `RangeResult.abort` (`conn.disconnect()` in
+    `UrlHttpFetcher`) so a stalled read can't hang. That runs on IO because it
+    can touch the network. Never close the stream from the cancelling thread
+    instead: okio throws "Unbalanced enter/exit" when its source is closed
+    mid-read (seen on Android 16). Cleanup (partial archive,
+    scratch dir, disk probe into the state flow) happens inside
+    `runArchiveInstall` under the mutex, and the install returns
+    `InstallCancelledException`: callers show the installer's state, not a
+    Failed. The fetcher hands its abort over before connecting
+    (`openRange(…, onConnection)`), so a cancel also stops an open that hangs
+    on a dead network; before that it waited out the open's timeouts (~40 s
+    on an emulator).
 
 ### Engine speed + recommendation (issues #18, #19)
 - `perf/DeviceCapability.kt` — the probe: the baked Kitten renders one

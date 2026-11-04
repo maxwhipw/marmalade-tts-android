@@ -48,8 +48,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
@@ -62,6 +65,7 @@ import app.marmalade.tts.install.EngineDescriptor
 import app.marmalade.tts.install.InstallFailure
 import app.marmalade.tts.install.InstallState
 import app.marmalade.tts.install.VoicePackSummary
+import app.marmalade.tts.install.isInFlight
 import app.marmalade.tts.ui.components.EngineSpecColumn
 import app.marmalade.tts.ui.components.MarmaladeCard
 import app.marmalade.tts.ui.components.MayBeSlowPill
@@ -88,7 +92,9 @@ import app.marmalade.tts.ui.onboarding.formatBytes
 //     ├── per card:
 //     │     NotInstalled → "Install" button → confirm dialog → vm.install(name)
 //     │     Downloading  → CircularProgressIndicator + linear progress strip
-//     │     Extracting   → CircularProgressIndicator + indeterminate strip
+//     │     Extracting   → CircularProgressIndicator + determinate strip
+//     │                    (both: "Cancel" + a TalkBack custom action →
+//     │                     vm.cancelInstall(name), #131)
 //     │     Installed    → "Uninstall" (outlined) + "Engine settings" (filled)
 //     │                    confirm dialog before uninstall;
 //     │                    Engine settings → onEngineSettings(engine) →
@@ -217,6 +223,7 @@ fun EnginesScreen(
                             onUninstallRequested = { pendingUninstall = engine },
                             onRetry = { viewModel.install(engine.name) },
                             onRemoveDownload = { viewModel.removeDownload(engine.name) },
+                            onCancel = { viewModel.cancelInstall(engine.name) },
                             onEngineSettings = { onEngineSettings(engine) },
                         )
                     }
@@ -341,6 +348,7 @@ private fun EngineCard(
     onUninstallRequested: () -> Unit,
     onRetry: () -> Unit,
     onRemoveDownload: () -> Unit,
+    onCancel: () -> Unit,
     onEngineSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -359,11 +367,22 @@ private fun EngineCard(
     // swipe stop, matching the onboarding picker's toggleable cards. The
     // action buttons, "Show more", and the transient progress/error lines
     // (their own merge boundaries, so their live regions keep announcing)
-    // remain separate stops.
+    // remain separate stops. While it downloads, Cancel is also a custom
+    // action on the card, so it's reachable without hunting for the button.
+    val cancelLabel = stringResource(R.string.engines_cancel_download)
     MarmaladeCard(
         modifier = modifier
             .fillMaxWidth()
-            .semantics(mergeDescendants = true) {},
+            .semantics(mergeDescendants = true) {
+                if (state.isInFlight) {
+                    customActions = listOf(
+                        CustomAccessibilityAction(cancelLabel) {
+                            onCancel()
+                            true
+                        },
+                    )
+                }
+            },
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -518,6 +537,7 @@ private fun EngineCard(
                 onUninstall = onUninstallRequested,
                 onRetry = onRetry,
                 onRemoveDownload = onRemoveDownload,
+                onCancel = onCancel,
                 onEngineSettings = onEngineSettings,
             )
         }
@@ -588,6 +608,7 @@ private fun ActionRow(
     onUninstall: () -> Unit,
     onRetry: () -> Unit,
     onRemoveDownload: () -> Unit,
+    onCancel: () -> Unit,
     onEngineSettings: () -> Unit,
 ) {
     val canRemoveDownload = state is InstallState.Failed && state.partialDownloadBytes > 0L
@@ -608,9 +629,9 @@ private fun ActionRow(
                 Button(onClick = onInstall) { Text(stringResource(R.string.engines_install)) }
             }
             is InstallState.Downloading, is InstallState.Extracting -> {
-                // No buttons during install — the action area is
-                // intentionally just a small spinner. Progress + label
-                // are shown above in the card body.
+                // A small spinner and Cancel (#131): progress + label are
+                // shown above in the card body. Cancelling deletes the
+                // partial download and the card returns to Install.
                 Box(
                     modifier = Modifier.height(36.dp),
                     contentAlignment = Alignment.Center,
@@ -624,6 +645,12 @@ private fun ActionRow(
                         strokeWidth = 2.5.dp,
                     )
                 }
+                Spacer(Modifier.width(8.dp))
+                val cancelLabel = stringResource(R.string.engines_cancel_download)
+                TextButton(
+                    onClick = onCancel,
+                    modifier = Modifier.semantics { contentDescription = cancelLabel },
+                ) { Text(stringResource(R.string.engines_cancel)) }
             }
             InstallState.Installed -> {
                 OutlinedButton(onClick = onUninstall) { Text(stringResource(R.string.engines_uninstall)) }

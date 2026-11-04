@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import app.marmalade.tts.BuildConfig
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.install.EngineInstaller
+import app.marmalade.tts.install.InstallCancelledException
 import app.marmalade.tts.install.InstallState
 import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.install.VoicePackLanguageGroup
@@ -57,6 +58,7 @@ import kotlinx.coroutines.launch
 //          ├── refreshPacks()            → installer.verifyPack(each pack)
 //          ├── installPack(packId)       → installer.installPack(packId)
 //          ├── uninstallPack(packId)     → installer.uninstallPack(packId)
+//          ├── cancelPackInstall(id)     → installer.cancelPackInstall(id)
 //          ├── removePackDownload(id)    → installer.discardPackDownload(id)
 //          └── install()                 → installer.install(engineName)
 //                                          (used by the in-page "Install"
@@ -246,12 +248,22 @@ class EngineDetailViewModel @Inject constructor(
             val terminal = result.fold(
                 onSuccess = { InstallState.Installed },
                 onFailure = { err ->
-                    installer.packState(packId).value as? InstallState.Failed
-                        ?: InstallState.Failed.from(err)
+                    val live = installer.packState(packId).value
+                    when {
+                        // Cancelled: the installer has put the row back on its disk state.
+                        err is InstallCancelledException -> live
+                        live is InstallState.Failed -> live
+                        else -> InstallState.Failed.from(err)
+                    }
                 },
             )
             _packStates.update { it + (packId to terminal) }
         }
+    }
+
+    /** Cancel on a downloading pack row (#131); see [EnginesViewModel.cancelInstall]. */
+    fun cancelPackInstall(packId: String) {
+        viewModelScope.launch { installer.cancelPackInstall(packId) }
     }
 
     /**

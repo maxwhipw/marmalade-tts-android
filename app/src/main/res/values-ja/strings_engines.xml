@@ -30,6 +30,7 @@
     <string name="engines_reinstall">再インストール</string>
     <string name="engines_update">更新</string>
     <string name="engines_cancel">キャンセル</string>
+    <string name="engines_cancel_download">ダウンロードをキャンセル</string>
 
     <string name="engines_install_confirm_title">%1$s をインストールしますか？</string>
     <string name="engines_install_download_size">ダウンロード: %1$s</string>
