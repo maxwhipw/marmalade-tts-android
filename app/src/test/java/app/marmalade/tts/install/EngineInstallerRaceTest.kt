@@ -23,7 +23,7 @@ import org.junit.rules.TemporaryFolder
 
 /**
  * Install, uninstall and probe racing each other (#119, blind review
- * CORRECT-1, 5, 6, 17). Downloads are held mid-stream by [GateStream]
+ * CORRECT-1, 5, 6, 16, 17). Downloads are held mid-stream by [GateStream]
  * (latches, no sleeps), so each interleaving is deterministic.
  */
 class EngineInstallerRaceTest {
@@ -139,6 +139,105 @@ class EngineInstallerRaceTest {
         assertTrue(update.await().isSuccess)
     }
 
+    // -- CORRECT-16: the final folder swap ---------------------------------
+
+    @Test
+    fun `an old install that can't be fully deleted doesn't sink the update`() = runTest {
+        val (descriptor, archive) = bundle()
+        fetcher.payloads[descriptor.archive.url] = archive
+        assertTrue(installer.install(descriptor) {}.isSuccess)
+        // A folder whose files can't be deleted, so deleting the old install
+        // stops halfway.
+        val stuck = File(filesDir, "engines/${descriptor.name}/stuck").apply { mkdirs() }
+        File(stuck, "held").writeText("x")
+        assertTrue(stuck.setWritable(false))
+        try {
+            val result = installer.install(descriptor) {}
+
+            assertTrue("the update failed: $result", result.isSuccess)
+            assertEquals(InstallState.Installed, installer.verifyAgainst(descriptor))
+        } finally {
+            filesDir.walk().forEach { it.setWritable(true) }
+        }
+    }
+
+    @Test
+    fun `a crash after the old install moved aside restores it at the next start`() = runTest {
+        val (descriptor, crashed) = crashDuringUpdate(afterStep = 1)
+
+        val restarted = newInstaller(crashed)
+
+        val engine = File(crashed, "engines/${descriptor.name}")
+        assertTrue("the old install is back", File(engine, OLD_MARKER).isFile)
+        assertFalse(File(crashed, "engines/${descriptor.name}.old").exists())
+        assertFalse(File(crashed, "engines/${descriptor.name}.tmp").exists())
+        assertEquals(InstallState.Installed, restarted.verifyAgainst(descriptor))
+    }
+
+    @Test
+    fun `a crash after the new install moved in keeps it at the next start`() = runTest {
+        val (descriptor, crashed) = crashDuringUpdate(afterStep = 2)
+
+        val restarted = newInstaller(crashed)
+
+        val engine = File(crashed, "engines/${descriptor.name}")
+        assertFalse("the new install is in place", File(engine, OLD_MARKER).exists())
+        assertTrue(File(engine, "planner.onnx").isFile)
+        assertFalse("the old copy is swept", File(crashed, "engines/${descriptor.name}.old").exists())
+        assertEquals(InstallState.Installed, restarted.verifyAgainst(descriptor))
+    }
+
+    @Test
+    fun `a new install that can't move in puts the old one back`() = runTest {
+        val (descriptor, archive) = bundle()
+        fetcher.payloads[descriptor.archive.url] = archive
+        assertTrue(installer.install(descriptor) {}.isSuccess)
+        File(filesDir, "engines/${descriptor.name}/$OLD_MARKER").writeText("old")
+        val scratch = File(filesDir, "engines/${descriptor.name}.tmp")
+        installer.onRename = { from, _, rename -> if (from == scratch) false else rename() }
+
+        val result = installer.install(descriptor) {}
+
+        assertTrue(result.isFailure)
+        assertTrue(File(filesDir, "engines/${descriptor.name}/$OLD_MARKER").isFile)
+        assertFalse(File(filesDir, "engines/${descriptor.name}.old").exists())
+        assertEquals(InstallState.Installed, installer.verifyAgainst(descriptor))
+    }
+
+    @Test
+    fun `an uninstall also removes a copy left moved aside`() = runTest {
+        val (descriptor, archive) = bundle()
+        fetcher.payloads[descriptor.archive.url] = archive
+        assertTrue(installer.install(descriptor) {}.isSuccess)
+        // What an update leaves when it can't delete all of the old copy.
+        File(filesDir, "engines/${descriptor.name}").copyRecursively(File(filesDir, "engines/${descriptor.name}.old"))
+
+        assertTrue(installer.uninstall(descriptor.name).isSuccess)
+        newInstaller()
+
+        assertFalse("the next start brought it back", File(filesDir, "engines/${descriptor.name}").exists())
+    }
+
+    /**
+     * Install, mark the install, then update and copy `files/` as it stands
+     * right after the swap's [afterStep]th rename (1: old moved aside, 2: new
+     * moved in): what a process killed at that instant leaves on disk.
+     */
+    private suspend fun crashDuringUpdate(afterStep: Int): Pair<EngineDescriptor, File> {
+        val (descriptor, archive) = bundle()
+        fetcher.payloads[descriptor.archive.url] = archive
+        assertTrue(installer.install(descriptor) {}.isSuccess)
+        File(filesDir, "engines/${descriptor.name}/$OLD_MARKER").writeText("old")
+        val crashed = tempFolder.newFolder("crashed")
+        var step = 0
+        installer.onRename = { _, _, rename ->
+            rename().also { if (++step == afterStep) filesDir.copyRecursively(crashed, overwrite = true) }
+        }
+        assertTrue(installer.install(descriptor) {}.isSuccess)
+        assertEquals("the swap renames twice", 2, step)
+        return descriptor to crashed
+    }
+
     // -- CORRECT-17: new files clear the engine's measured speed ----------
 
     @Test
@@ -167,6 +266,11 @@ class EngineInstallerRaceTest {
     }
 
     // -- fixtures ----------------------------------------------------------
+
+    private companion object {
+        /** A file only the first install has. */
+        const val OLD_MARKER = "old-install-marker"
+    }
 
     /** A KittenDirect bundle (the layout check routes by this name) and its archive bytes. */
     private fun bundle(): Pair<EngineDescriptor, ByteArray> {

@@ -1019,6 +1019,12 @@ internal class TestInstaller(
     var usableSpaceOverride: Long? = null
 
     override fun usableSpaceBytes(dir: File): Long = usableSpaceOverride ?: super.usableSpaceBytes(dir)
+
+    /** When set, runs each folder rename of the final swap: `rename` does the real one. */
+    var onRename: ((from: File, to: File, rename: () -> Boolean) -> Boolean)? = null
+
+    override fun renameDir(from: File, to: File): Boolean =
+        onRename?.invoke(from, to) { super.renameDir(from, to) } ?: super.renameDir(from, to)
 }
 
 /** Native-handle double that records which engines were released. */

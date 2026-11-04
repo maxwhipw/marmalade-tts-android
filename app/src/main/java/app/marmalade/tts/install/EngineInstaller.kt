@@ -456,7 +456,8 @@ val InstallState.isInFlight: Boolean
  *     `<name>.archive.tmp`, extracted into a scratch directory
  *     (`<name>.tmp`), and the scratch dir is renamed to the final
  *     location on success. The app never observes a partial engine
- *     directory.
+ *     directory. An update moves the old install aside to `<name>.old`
+ *     first, and a start after a crash mid-swap puts it back.
  *  2. **Hash-verified archive.** The archive's SHA-256 is checked against
  *     the manifest. Mismatch fails the install and deletes the bad bytes.
  *     Because the archive is a single sealed bundle, per-file hashes are
@@ -700,6 +701,7 @@ open class EngineInstaller @Inject constructor(
                 if (dir.exists() && !dir.deleteRecursively()) {
                     throw IOException("Could not delete ${dir.absolutePath}")
                 }
+                movedAside(dir).deleteRecursively()
                 val scratch = packScratchDirFor(pack)
                 if (scratch.exists()) scratch.deleteRecursively()
                 val archiveTmp = packArchiveTmpFor(pack)
@@ -972,26 +974,8 @@ open class EngineInstaller @Inject constructor(
 
             // 5. Swap the new bundle in. Only now — with the download and
             // extraction fully succeeded — does a reinstall/update drop the
-            // old working engine. Release the native handle first, otherwise
-            // the engine could be holding open mmap'd model bytes.
-            if (finalDir.exists()) {
-                try {
-                    engineHandle.release(engineName)
-                } catch (_: Throwable) {
-                    // Best effort — release() should be idempotent and
-                    // exception-free, but a faulty native build shouldn't
-                    // block a reinstall.
-                }
-                finalDir.deleteRecursively()
-            }
-            // Atomic rename. Scratch dir and final dir share the same
-            // parent (${filesDir}/engines/), so rename is just an inode flip
-            // — no cross-filesystem fallback needed.
-            if (!scratchDir.renameTo(finalDir)) {
-                throw IOException(
-                    "Could not rename ${scratchDir.absolutePath} to ${finalDir.absolutePath}",
-                )
-            }
+            // old working engine.
+            swapIn(engineName, scratchDir, finalDir)
 
             // 6. Stamp the install meta. Records which catalog entry produced
             // this on-disk bundle so [verifyLayout] can detect when the
@@ -1096,6 +1080,52 @@ open class EngineInstaller @Inject constructor(
     }
 
     /**
+     * Move the finished [scratchDir] to [finalDir], crash-safe (#119
+     * CORRECT-16). An old install moves aside to `<final>.old` first and is
+     * deleted only once the new one is in place, so whenever the process
+     * dies one whole copy is either at [finalDir] or at `.old`, where
+     * [sweepStaleScratch] puts it back. Renames within one directory, so each
+     * step is a single atomic inode flip. If the new copy can't move in, the
+     * old one moves back and the user keeps a working engine.
+     */
+    private fun swapIn(engineName: String, scratchDir: File, finalDir: File) {
+        val old = movedAside(finalDir)
+        // A copy a failed delete left behind; the move aside needs the name.
+        if (old.exists()) old.deleteRecursively()
+        if (finalDir.exists()) {
+            // The engine could be holding open mmap'd model bytes.
+            try {
+                engineHandle.release(engineName)
+            } catch (_: Throwable) {
+                // Best effort — release() should be idempotent and
+                // exception-free, but a faulty native build shouldn't
+                // block a reinstall.
+            }
+            if (!renameDir(finalDir, old)) {
+                throw IOException("Could not move ${finalDir.absolutePath} aside")
+            }
+        }
+        if (!renameDir(scratchDir, finalDir)) {
+            if (old.exists() && !renameDir(old, finalDir)) {
+                Log.w(TAG, "Could not move ${old.absolutePath} back; the next start restores it")
+            }
+            throw IOException("Could not rename ${scratchDir.absolutePath} to ${finalDir.absolutePath}")
+        }
+        if (old.exists() && !old.deleteRecursively()) {
+            Log.w(TAG, "Could not delete all of ${old.absolutePath}; the next start retries")
+        }
+    }
+
+    /**
+     * Where [swapIn] moves an install aside. An uninstall deletes it too, or
+     * the next start would put a leftover back in place of the uninstalled one.
+     */
+    private fun movedAside(finalDir: File): File = File(finalDir.parentFile, finalDir.name + OLD_SUFFIX)
+
+    /** [File.renameTo]; a seam so tests can stop the swap between its steps. */
+    internal open fun renameDir(from: File, to: File): Boolean = from.renameTo(to)
+
+    /**
      * Bytes this app may still write on [dir]'s volume. A seam so tests can
      * simulate a full disk.
      */
@@ -1110,6 +1140,8 @@ open class EngineInstaller @Inject constructor(
     /**
      * Construction-time cleanup of scratch dirs and partial archives
      * (`*.tmp`, `*.archive.tmp`) under `engines/` and each engine's `packs/`.
+     * A `<name>.old` (an install the process died while swapping out,
+     * [swapIn]) moves back to `<name>` when that's missing, else it goes.
      *
      * A partial archive only survives a failure so a retry *in this process*
      * can resume. After a restart its Failed state — and with it the "Remove
@@ -1125,7 +1157,17 @@ open class EngineInstaller @Inject constructor(
         val parents = listOf(enginesRoot) + engineDirs.map { File(it, PACKS_DIR_NAME) }
         for (parent in parents) {
             for (leftover in parent.listFiles().orEmpty()) {
-                if (!leftover.name.endsWith(".tmp")) continue
+                if (leftover.name.endsWith(OLD_SUFFIX)) {
+                    val final = File(parent, leftover.name.removeSuffix(OLD_SUFFIX))
+                    if (!final.exists()) {
+                        Log.i(TAG, "Restoring ${final.absolutePath}, cut off mid-update")
+                        // The only copy: never deleted, retried next start.
+                        if (!leftover.renameTo(final)) Log.w(TAG, "Could not restore ${final.absolutePath}")
+                        continue
+                    }
+                } else if (!leftover.name.endsWith(".tmp")) {
+                    continue
+                }
                 Log.i(TAG, "Removing stale install leftover ${leftover.absolutePath}")
                 leftover.deleteRecursively()
             }
@@ -1161,6 +1203,7 @@ open class EngineInstaller @Inject constructor(
                 if (dir.exists() && !dir.deleteRecursively()) {
                     throw IOException("Could not delete ${dir.absolutePath}")
                 }
+                movedAside(dir).deleteRecursively()
                 // Also clean any stale scratch dir + partial archive lying around.
                 discardLeftovers(scratchDirFor(engineName), archiveTmpFor(engineName))
 
@@ -1933,6 +1976,9 @@ open class EngineInstaller @Inject constructor(
         // The leading dot keeps the file out of casual `ls`, signalling
         // "internal bookkeeping, not part of the model bundle."
         private const val INSTALL_META_FILENAME: String = ".install_meta.json"
+
+        /** Suffix of an install moved aside while its update swaps in ([swapIn]). */
+        private const val OLD_SUFFIX: String = ".old"
 
         /** Subdirectory of a pack-based engine holding one dir per voice pack. */
         internal const val PACKS_DIR_NAME: String = "packs"
