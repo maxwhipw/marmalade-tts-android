@@ -45,6 +45,21 @@ class SentenceGapsTest {
     }
 
     @Test
+    fun `a German day before its month is no sentence end (#138)`() {
+        assertFalse(SentenceGaps.isSentenceBreak("Wir treffen uns am 14.", "März in Berlin."))
+        assertFalse(SentenceGaps.isSentenceBreak("Am 3.", "Okt. beginnt es."))
+        assertFalse(SentenceGaps.isSentenceBreak("bis zum 30.", "September"))
+        assertFalse(SentenceGaps.isSentenceBreak("Am 28.02.", "um 10 Uhr"))
+        // A number ending a sentence still ends it, and so does a yearless date.
+        assertTrue(SentenceGaps.isSentenceBreak("Es waren 14.", "Morgen mehr."))
+        assertTrue(SentenceGaps.isSentenceBreak("Bis zum 28.02.", "Danach nicht."))
+        // The follower looks far enough ahead for "September".
+        val f = SentenceGaps.Follower("Bis zum 30. September. Dann", 250)
+        assertEquals(0, f.pauseAfter("Bis zum 30."))
+        assertEquals(250, f.pauseAfter("September."))
+    }
+
+    @Test
     fun `a one-letter word ends a sentence unless it is an initial or before a digit`() {
         // #124 review: "I" and lower-case one-letter words aren't initials.
         assertTrue(SentenceGaps.isSentenceBreak("Neither did I.", "Then we left."))

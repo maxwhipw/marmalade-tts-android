@@ -1,5 +1,6 @@
 package app.marmalade.tts
 
+import android.app.Application
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
@@ -27,9 +28,14 @@ import org.robolectric.annotation.Config
  * The wipe is the real one: a database file at a version this build has no
  * path from (a newer build's, as on the 6a when a v14 sibling build was
  * replaced by a v13 one), opened through the app's own builder.
+ *
+ * A plain [Application], not the app's: [MarmaladeTtsApplication.onCreate]
+ * launches the real seed, which wrote into the database this test had just
+ * wiped (52 rows where it expected 0, or setup's CREATE TABLE finding the
+ * seed's table), whenever the seed's first database access came late (#137).
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], application = Application::class)
 class CatalogSeedGateTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
@@ -54,9 +60,6 @@ class CatalogSeedGateTest {
         context.deleteDatabase(DB_NAME)
     }
 
-    // One test, not one per claim: Robolectric's SQLite kept the first
-    // test's table at this path for the second (setup's CREATE TABLE failed
-    // in full-suite runs), and the app's builder fixes the file name.
     @Test
     fun wipedDatabase_reseedsOnce_thenNotOnANormalStart() = runBlocking {
         val dao = db.voiceMetaDao()

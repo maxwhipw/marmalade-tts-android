@@ -17,6 +17,7 @@ import app.marmalade.tts.install.voicePackSummary
 import app.marmalade.tts.preprocessing.EngineProfiles
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -221,15 +222,17 @@ class EngineDetailViewModel @Inject constructor(
      * running install, which the [init] collector is already mirroring — and
      * writing that snapshot late could land after the install finished,
      * parking the row on a stale progress bar.
+     *
+     * Returns the probe job, so a caller can tell when every pack's probe
+     * has landed.
      */
-    fun refreshPacks() {
+    fun refreshPacks(): Job =
         viewModelScope.launch {
             for (pack in VoicePackCatalog.forEngine(engineName)) {
                 val state = installer.verifyPack(pack.id)
                 if (!state.isInFlight) _packStates.update { it + (pack.id to state) }
             }
         }
-    }
 
     /**
      * Download and install one voice pack.

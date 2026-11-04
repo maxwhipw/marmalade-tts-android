@@ -63,6 +63,20 @@ This project follows [Semantic Versioning](https://semver.org/).
   ("à 9:30" as "nine thirty", "3/11/2026" as "March eleventh", month first).
   In those languages Kokoro now reads numbers and symbols itself, in the
   sentence's language. English is unchanged.
+- **Kokoro reads numbers in Chinese text in Chinese**: "会议9:30开始" was read
+  with "nine thirty" in the middle, and "75%" as "75 percent". Times,
+  percentages, prices, dates, years and temperatures now come out as Chinese
+  numerals.
+- **Kitten no longer reads English words into other languages** with
+  automatic language on: Spanish or French text got the English readings of
+  times, dates and percentages, as Kokoro did.
+- **"°C" reads "degrees Celsius"**: Kokoro, Kitten and the English voice pack
+  said "20 degrees C" ("veinte grados C", "zwanzig Grad C") in every language,
+  and Spanish dropped the minus of "-5 °C".
+- **German dates read naturally**: "am 14. März" was read "am vierzehnte
+  März" (now "vierzehnten"), and Kokoro German paused after "14." as if the
+  sentence had ended. A date without its year ("28.02.") is read as a date
+  instead of two numbers.
 - **Names and borrowed words no longer switch the language**: with
   automatic language on, short English sentences with a name or a borrowed
   word in them could be read in another language ("Marco Polo traveled to

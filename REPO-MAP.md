@@ -46,6 +46,15 @@ the previous run's leftovers. A fresh worktree has no
 `git -c protocol.file.allow=always submodule update --init third_party/espeak-ng`
 first (the shared submodule URL points at the main checkout's copy).
 
+Robolectric runs the real `MarmaladeTtsApplication` unless a test's
+`@Config(application = …)` says otherwise, and its `onCreate` seeds
+`marmalade_db` on `Dispatchers.IO`. A test that wipes or counts that
+database must use a plain `Application` (`CatalogSeedGateTest`, #137), or
+the seed lands in it whenever it starts late. To shake out a flake, loop
+the class under load on the build machine (a repeat rule or
+`ParameterizedRobolectricTestRunner`, plus niced busy loops under
+`timeout`); #137's two races failed about half the runs that way.
+
 **Release smoke gate (#28), before every release:**
 `scripts/release-smoke/release-smoke.py --apk <-PsmokeRelease APK>` makes
 every engine × language the build advertises speak one sentence on the
@@ -815,14 +824,23 @@ When investigating **{concern}**, start at **{files}**:
   - **Text** (`engine/pocket/PocketLanguageText.kt`): before the shared
     Pocket step, digits become words (the models were trained on spelled
     numbers; "18 Uhr" spoke as noise in all six), German through Kokoro
-    German's `GermanTextNormalizer`, the others through ICU's `spellout`
+    German's `GermanTextNormalizer` (a misaki port that departs from misaki
+    on purpose since #138: "am vierzehnten März" after am/vom/zum/den…, and
+    a yearless "28.02." as a date when a part is zero-padded or a date word
+    comes before it, so "Python 3.12." stays a number; its golden vectors in
+    `src/test/resources/german/fixtures.json` carry the new readings), the
+    others through ICU's `spellout`
     via `android.icu.text.MessageFormat` (RuleBasedNumberFormat is hidden
     from the compile SDK; ordinals and gendered cardinals through named
     rule sets like `%spellout-ordinal-feminine`, falling back to the default
-    if an ICU lacks one), plus each language's words for dates, clock times
-    (10.30 in it/nl/es, 18 h 30 in French), ordinals (1er, 2ª, 3e), prices
-    with cents, temperatures, decimals with grouped thousands (1.234,56) and
-    percent; then upstream `prepare_text_prompt`'s character rewrites; then
+    if an ICU lacks one), plus each language's words for dates (with month
+    names and ICU's `%spellout-numbering-year`; a yearless "28/02" only with
+    a slash, a two-digit month and a zero-padded part or a day past 12, so
+    "24/7", "1/2" and a rating "8/10" stay numbers, #138),
+    clock times (10.30 in it/nl/es, 18 h 30 in French), ordinals (1er, 2ª,
+    3e), prices with cents, temperatures, decimals with grouped thousands
+    (1.234,56) and percent; then upstream `prepare_text_prompt`'s character
+    rewrites; then
     `PocketSymbols`: none of the six tokenizers has `% € $ £ ° + & @` (German
     not even `-`), so each becomes a word instead of an unknown token. English
     Pocket never runs it, so its text is unchanged. Robolectric tests
@@ -1273,18 +1291,30 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   (`EngineProfiles.forUtterance`, called by `MarmaladeTtsService` and
   `NarratorPreparer`, which now resolves the language before preprocessing),
   so espeak reads "9:30", "3/11/2026", "75%" and "#5" in the utterance's own
-  language instead of "nine thirty" / "March eleventh". Known gap: Chinese
-  phonemizes as `en-us`, so it still gets the English rules; Kitten on auto
-  is untouched.
+  language instead of "nine thirty" / "March eleventh". Kitten too (#138):
+  an auto alias phonemizes the detected language on its English voice.
+  Chinese phonemizes as `en-us` on Kokoro, so it is told by its text
+  (`lang/ChineseNumbers.isChinese`: Han, no kana, at least as many Han
+  characters as other-script words), and Kokoro's zh path
+  (`encodeTextToTokens`) turns its digits into Chinese numerals
+  (`ChineseNumbers.expand`: 九点三十分, 百分之七十五, 二零二六年三月十一日,
+  摄氏度) so the Mandarin lexicon reads them; espeak en-us read them in
+  English. Still on the full English set: VITS packs in other languages
+  (their rules are Kitten's).
 - `preprocessing/EmojiProsody.kt` — detects emoji → emotion mapping
 - `preprocessing/ProsodyApplier.kt` — applies emotion to engine
   params (speed, energy)
 - Per-language text fixups that every engine needs live at the espeak
   choke point, `phonemizer/EspeakPhonemizer.phonemize`, not in the rule
   set: `EsTextFixups` (Spanish voices, before espeak: old spelling's
-  standalone á/é/ó/ú → a/e/o/u, else espeak says "a acentuada", #26) and
-  `EnPhonemeFixups` (English voices, after espeak: IPA repairs like
-  "yeah", per acoustic model).
+  standalone á/é/ó/ú → a/e/o/u, else espeak says "a acentuada", #26),
+  `DegreeFixups` (en/es/fr/it/pt/de, before espeak: "20 °C" → "20 grados
+  Celsius"; espeak spells the scale letter, and drops the minus of "-5°" in
+  Spanish, #138) and `EnPhonemeFixups` (English voices, after espeak: IPA
+  repairs like "yeah", per acoustic model). Check what espeak makes of a
+  string with `tools/espeak-shim-check` on the build machine (its
+  `shimcheck-*` binary takes `<espeak-ng-data dir> <voice> [tie]` and reads
+  lines from stdin; host espeak voice names, so `fr`, not `fr-fr`).
 - Dashes (#43): espeak ends a clause at a spaced en or em dash, and the JNI
   shim re-injects the glyph into the IPA. The shared Kokoro/Kitten vocab
   (`engine/kitten/IpaTokenVocab.kt`) has only the em dash (9), so the en
@@ -1445,8 +1475,13 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   `planByTokens` (#98), `chunk` for Pocket, VITS and cloud, and Kitten's
   `clauseChunks` (#124). A line break after it still splits. "I" and a
   lower-case letter not before a digit ("did I.", "Così è.") are words, not
-  initials (#124 review); "plan B." still reads as an initial. Only that part
-  of the rule, so text without an abbreviation chunks exactly as before. With
+  initials (#124 review); "plan B." still reads as an initial. A German day
+  before its month ("am 14. März", "3. Okt.") is no sentence end, nor a
+  yearless "28.02." before lower case or a digit (#138: Kokoro German cut "am
+  14." off as a piece of its own); `isAbbreviation` takes the text after the
+  period for this (`AFTER_WINDOW`, 12 characters, also the `Follower`'s
+  lookahead). Only that part of the rule, so text without an abbreviation or
+  a day number chunks exactly as before. With
   the default text rules the `abbreviation` rule has already rewritten "Dr.",
   "Mr.", "St.", "U.S." and the like, so what reaches the chunkers is "Prof.",
   "Fig.", "vol.", initials, and everything when that rule is off.

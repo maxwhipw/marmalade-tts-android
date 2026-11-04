@@ -13,6 +13,12 @@ import java.util.regex.Pattern
 // scratch/kokoro-german-lab/fixtures/gen_fixtures_de.py and the golden
 // vectors in that lab's fixtures.json.
 //
+// Deliberate differences from misaki (#138): a day before its month after
+// "am", "vom", "zum" and the like takes the weak ending ("am vierzehnten
+// März", misaki: "vierzehnte"), and a date with no year ("28.02.") is read
+// as one ("achtundzwanzigste Februar", misaki: "achtundzwanzig.zweite").
+// The fixture vectors carry these readings.
+//
 // Java-regex parity note: Python's `re` treats `\b`/`\w`/`\s` as
 // Unicode-aware, but java.util.regex is ASCII-only for those unless
 // UNICODE_CHARACTER_CLASS is set — without it ä/ö/ü/ß count as non-word
@@ -92,6 +98,19 @@ internal object GermanTextNormalizer {
     /** Ordinal stem without inflection suffix. */
     fun ordinalStem(n: Long): String =
         ORD_IRREG[n] ?: (intToDe(n, standalone = false) + if (n < 20) "t" else "st")
+
+    /**
+     * Words after which an ordinal takes the weak "-en" ending: dative and
+     * accusative articles and their contractions ("am vierzehnten",
+     * "den dritten", "seit dem ersten"). Anywhere else "-e" ("der dritte").
+     */
+    private val WEAK_ENDING_AFTER = setOf("am", "vom", "zum", "beim", "im", "dem", "den", "des", "ab", "seit", "bis")
+
+    /** The ordinal for [n] as written at [start] of [text], ending as the word before it asks. */
+    private fun ordinalAt(text: String, start: Int, n: Long): String {
+        val before = text.substring(0, start).trimEnd().takeLastWhile { it.isLetter() }.lowercase()
+        return ordinalStem(n) + if (before in WEAK_ENDING_AFTER) "en" else "e"
+    }
 
     // ── years ─────────────────────────────────────────────────────────────
 
@@ -195,6 +214,9 @@ internal object GermanTextNormalizer {
     private val CURRENCY_AFTER = ure("""(\d[\d.,]*)\s*([€$£¥])""")
     private val TIME_RE = ure("""\b(\d{1,2}):(\d{2})\b(?:\s*Uhr\b)?""")
     private val DATE_RE = ure("""\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b""")
+    private val DAY_MONTH_RE = ure("""(?<![\d.])(\d{1,2})\.(\d{1,2})\.(?!\d)""")
+    /** After a date with no year: the text ends, the line ends, or a sentence starts. */
+    private val ENDS_SENTENCE = ure("""^(?:\s*$|[ \t]*\n|[ \t]+["„(A-ZÄÖÜ])""")
     private val ORDINAL_RE = ure("""(?<!\d)(\d{1,2})\.\s""")
     private val YEAR_RE = ure("""\b(\d{4})\b""")
     private val GROUPED_NUM_RE = ure("""\b\d{1,3}(?:\.\d{3})+(?:,\d+)?\b""")
@@ -239,17 +261,39 @@ internal object GermanTextNormalizer {
         }
 
         // 6. Full dates (DD.MM.YYYY)
+        val beforeDates = text
         text = DATE_RE.replace(text) { m ->
             val d = m.groupValues[1].toInt()
             val mo = m.groupValues[2].toInt()
             val y = m.groupValues[3].toLong()
             if (d < 1 || d > 31 || mo < 1 || mo > 12) m.value
-            else ordinalStem(d.toLong()) + "e " + MONTHS[mo] + " " + yearDe(y)
+            else ordinalAt(beforeDates, m.range.first, d.toLong()) + " " + MONTHS[mo] + " " + yearDe(y)
+        }
+
+        // 6b. Dates without a year (DD.MM.): with a zero-padded part
+        // ("28.02.") or after "am", "bis zum" and the like, so a version or
+        // section number ("Python 3.12.", "Abschnitt 2.3.") stays a number.
+        // Not a time after "um" ("um 9.10."). The closing period stays where
+        // a sentence ends there.
+        val beforeDayMonth = text
+        text = DAY_MONTH_RE.replace(text) { m ->
+            val d = m.groupValues[1].toInt()
+            val mo = m.groupValues[2].toInt()
+            val word = beforeDayMonth.substring(0, m.range.first).trimEnd().takeLastWhile { it.isLetter() }
+            val padded = m.groupValues[1].startsWith('0') || m.groupValues[2].startsWith('0')
+            val dateWord = word.lowercase() in WEAK_ENDING_AFTER
+            if (d < 1 || d > 31 || mo < 1 || mo > 12 || word.equals("um", ignoreCase = true) || !(padded || dateWord)) {
+                return@replace m.value
+            }
+            val rest = beforeDayMonth.substring(m.range.last + 1)
+            val period = if (ENDS_SENTENCE.containsMatchIn(rest)) "." else ""
+            ordinalAt(beforeDayMonth, m.range.first, d.toLong()) + " " + MONTHS[mo] + period
         }
 
         // 7. Ordinals mid-sentence (e.g. "am 3. Mai") — 1-2 digit only
+        val beforeOrdinals = text
         text = ORDINAL_RE.replace(text) { m ->
-            ordinalStem(m.groupValues[1].toLong()) + "e "
+            ordinalAt(beforeOrdinals, m.range.first, m.groupValues[1].toLong()) + " "
         }
 
         // 8. Standalone years (1100-2099)

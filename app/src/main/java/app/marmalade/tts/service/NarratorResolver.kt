@@ -164,8 +164,8 @@ class NarratorResolver internal constructor(
  * (the emoji are the signal), the user's preprocessing rules, then the emoji
  * strip. The phonemizer language is resolved per segment
  * ([UtteranceLanguage]), so a mixed-language page follows its paragraphs,
- * and a non-English segment on Kokoro keeps only the language-neutral rules
- * ([EngineProfiles.forUtterance], #136).
+ * and a non-English segment on Kokoro or Kitten keeps only the
+ * language-neutral rules ([EngineProfiles.forUtterance], #136, #138).
  */
 @Singleton
 class NarratorPreparer @Inject constructor(
@@ -183,7 +183,7 @@ class NarratorPreparer @Inject constructor(
             text = text,
             base = voice.textLanguage,
         )
-        val rules = EngineProfiles.forUtterance(voice.engine, voice.rules, language)
+        val rules = EngineProfiles.forUtterance(voice.engine, voice.rules, language, text)
         val stripped = EmojiProsody.stripEmojis(preprocessor.apply(text, rules))
         return PreparedSegment(stripped, language, emotion)
     }

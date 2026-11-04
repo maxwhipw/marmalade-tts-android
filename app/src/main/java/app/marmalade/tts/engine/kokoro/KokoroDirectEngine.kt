@@ -27,6 +27,7 @@ import app.marmalade.tts.engine.TtsEngine
 import app.marmalade.tts.engine.kitten.KittenStreamSlicing
 import app.marmalade.tts.engine.kitten.PAD_TOKEN
 import app.marmalade.tts.engine.kitten.encodePhonemes
+import app.marmalade.tts.lang.ChineseNumbers
 import app.marmalade.tts.lang.LangDetector
 import app.marmalade.tts.perf.CpuClusterDetector
 import app.marmalade.tts.phonemizer.CutletJaG2P
@@ -1611,7 +1612,7 @@ open class KokoroDirectEngine @Inject constructor(
      * on misaki + pypinyin output, which is exactly what lexicon-zh.txt
      * bakes in. See [LexiconZh] for the full rationale.
      */
-    private fun encodeTextToTokens(text: String, lang: String): IntArray {
+    private fun encodeTextToTokens(source: String, lang: String): IntArray {
         val phon = phonemizer ?: error("phonemizer missing")
 
         // Japanese: Open JTalk reading (kanji→kana, mora) → cutlet IPA. This is
@@ -1619,13 +1620,15 @@ open class KokoroDirectEngine @Inject constructor(
         // Falls back to espeak if the dict isn't installed (pre-v18 bundle).
         val ojt = openJtalk
         if (lang == "ja" && ojt != null) {
-            val ipa = CutletJaG2P.convert(ojt.analyze(text))
-            Log.d(TAG, "ja encode: '$text' → '$ipa'")
+            val ipa = CutletJaG2P.convert(ojt.analyze(source))
+            Log.d(TAG, "ja encode: '$source' → '$ipa'")
             return encodePhonemesKokoro(ipa)
         }
 
-        val lex = if (LexiconZh.CJK_RUN_PATTERN.containsMatchIn(text)) mandarinLexicon() else null
-        if (lex == null) return encodePhonemesKokoro(espeakPhonemes(phon, text, lang))
+        val lex = if (LexiconZh.CJK_RUN_PATTERN.containsMatchIn(source)) mandarinLexicon() else null
+        if (lex == null) return encodePhonemesKokoro(espeakPhonemes(phon, source, lang))
+        // Chinese reads its numbers in Chinese, through the lexicon (#138).
+        val text = if (ChineseNumbers.isChinese(source)) ChineseNumbers.expand(source) else source
 
         Log.d(TAG, "zh-aware encode for '$text'")
         var out = IntArray(text.length * 8)

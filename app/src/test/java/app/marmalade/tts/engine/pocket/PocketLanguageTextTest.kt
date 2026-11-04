@@ -44,12 +44,38 @@ class PocketLanguageTextTest {
         assertEquals("mille deux cent trente-quatre virgule cinquante-six", numbers("1 234,56", "fr"))
         assertEquals("alle dieci e trenta", numbers("alle 10.30", "it"))
         assertEquals("om tien uur dertig", numbers("om 10.30 uur", "nl"))
-        assertEquals("ventiquattro dieci duemilaventisei", numbers("24.10.2026", "it"))
-        assertEquals("el veinticuatro diez dos mil veintiséis", numbers("el 24/10/2026", "es"))
-        assertEquals("op drie elf tweeduizendzesentwintig", numbers("op 3-11-2026", "nl"))
+        assertEquals("ventiquattro ottobre duemilaventisei", numbers("24.10.2026", "it"))
+        assertEquals("el veinticuatro de octubre de dos mil veintiséis", numbers("el 24/10/2026", "es"))
+        assertEquals("op drie november tweeduizendzesentwintig", numbers("op 3-11-2026", "nl"))
         assertEquals("à dix-huit heures trente", numbers("à 18 h 30", "fr"))
         // A colon after a number is not a time.
         assertEquals("Note trois: voir", numbers("Note 3: voir", "fr"))
+    }
+
+    @Test
+    fun `typed dates are read with the month's name (#138)`() {
+        // The #135 measurement heard "cinco siete dos mil veinticinco" and "veintiocho/cero dos".
+        assertEquals("el cinco de julio de dos mil veinticinco a las diez y quince", numbers("el 05/07/2025 a las 10:15", "es"))
+        assertEquals("hasta el veintiocho de febrero", numbers("hasta el 28/02", "es"))
+        assertEquals("le premier mai deux mille vingt-six", numbers("le 01/05/2026", "fr"))
+        assertEquals("il primo maggio", numbers("il 1/05", "it"))
+        assertEquals("dia primeiro de março de dois mil e vinte e seis", numbers("dia 1/3/2026", "pt"))
+        assertEquals("op vijftien augustus negentienvijfentachtig", numbers("op 15-08-1985", "nl"))
+        assertEquals("el cinco de julio de veinticinco", numbers("el 05/07/25", "es"))
+        assertEquals("el cinco de noviembre", numbers("el 05/11", "es"))
+        // Not dates: a one-digit month without a year, a fraction, a rating or
+        // score, a day or month out of range.
+        assertEquals("veinticuatro/siete", numbers("24/7", "es"))
+        assertEquals("nota ocho/diez", numbers("nota 8/10", "es"))
+        assertEquals("ganó once/doce", numbers("ganó 11/12", "es"))
+        assertEquals("uno/dos", numbers("1/2", "es"))
+        assertEquals("treinta y dos/doce", numbers("32/12", "es"))
+    }
+
+    @Test
+    fun `German dates through Kokoro German's normalizer (#138)`() {
+        assertEquals("am vierzehnten März", numbers("am 14. März", "de"))
+        assertEquals("bis zum achtundzwanzigsten Februar.", numbers("bis zum 28.02.", "de"))
     }
 
     @Test

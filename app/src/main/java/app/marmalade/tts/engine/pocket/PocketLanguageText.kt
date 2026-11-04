@@ -134,11 +134,23 @@ internal object PocketNumbers {
         val cardinalF: String?,
         val ordinalM: String,
         val ordinalF: String,
+        /** January to December. */
+        val months: List<String>,
+        /** Between the day and the month, and between the month and the year: Spanish "de". */
+        val dateOf: String,
+        /** How the first of a month is said ("premier", "primo"), or null for the plain number. */
+        val firstDay: String?,
     )
 
     // Declared before [WORDS], which holds the clock patterns.
     /** 24.10.2026, 24/10/2026, and Dutch's usual 24-10-2026. */
     private val DATE = Regex("""(?<![0-9.,/-])([0-9]{1,2})([./-])([0-9]{1,2})\2([0-9]{4}|[0-9]{2})(?![0-9]|[.,][0-9])""")
+    /**
+     * A day and month with no year, 28/02: only with a slash and a two-digit
+     * month, so "24/7" and "1/2" aren't dates. A rating or score ("8/10",
+     * "11/12") isn't either: see [expandWith].
+     */
+    private val DAY_MONTH = Regex("""(?<![0-9.,/-])([0-9]{1,2})/([0-9]{2})(?![0-9]|[.,/-][0-9])""")
     /** 18:30, 18h30. */
     private val CLOCK = Regex("""(?<![0-9])([0-9]{1,2})(?::([0-9]{2})|h([0-9]{2}))(?![0-9]|\p{L})""")
     /** French also writes 18 h 30 and 18 h. */
@@ -165,6 +177,8 @@ internal object PocketNumbers {
             feminineOrdinal = { it == "re" || it == "ère" },
             cardinalM = "%spellout-cardinal-masculine", cardinalF = "%spellout-cardinal-feminine",
             ordinalM = "%spellout-ordinal-masculine", ordinalF = "%spellout-ordinal-feminine",
+            months = listOf("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"),
+            dateOf = " ", firstDay = "premier",
         ),
         "es" to Words(
             "por ciento", "coma", { h, m -> if (m == null) h else "$h y $m" }, clockPattern = CLOCK_OR_DOT, minus = "menos",
@@ -174,6 +188,8 @@ internal object PocketNumbers {
             ordinal = INDICATOR, feminineOrdinal = FEMININE_INDICATOR,
             cardinalM = "%spellout-cardinal-masculine", cardinalF = "%spellout-cardinal-feminine",
             ordinalM = "%spellout-ordinal-masculine", ordinalF = "%spellout-ordinal-feminine",
+            months = listOf("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"),
+            dateOf = " de ", firstDay = null,
         ),
         "pt" to Words(
             "por cento", "vírgula", { h, m -> if (m == null) h else "$h e $m" }, clockPattern = CLOCK, minus = "menos",
@@ -183,6 +199,8 @@ internal object PocketNumbers {
             ordinal = INDICATOR, feminineOrdinal = FEMININE_INDICATOR,
             cardinalM = "%spellout-cardinal-masculine", cardinalF = "%spellout-cardinal-feminine",
             ordinalM = "%spellout-ordinal-masculine", ordinalF = "%spellout-ordinal-feminine",
+            months = listOf("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"),
+            dateOf = " de ", firstDay = "primeiro",
         ),
         "it" to Words(
             "per cento", "virgola", { h, m -> if (m == null) h else "$h e $m" }, clockPattern = CLOCK_OR_DOT, minus = "meno",
@@ -192,6 +210,8 @@ internal object PocketNumbers {
             ordinal = INDICATOR, feminineOrdinal = FEMININE_INDICATOR,
             cardinalM = "%spellout-cardinal-masculine", cardinalF = "%spellout-cardinal-feminine",
             ordinalM = "%spellout-ordinal-masculine", ordinalF = "%spellout-ordinal-feminine",
+            months = listOf("gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"),
+            dateOf = " ", firstDay = "primo",
         ),
         "nl" to Words(
             "procent", "komma", { h, m -> if (m == null) "$h uur" else "$h uur $m" }, clockPattern = CLOCK_OR_DOT_NL, minus = "min",
@@ -200,6 +220,8 @@ internal object PocketNumbers {
             lettered = emptyMap(),
             ordinal = Regex("""(?<![0-9])([0-9]+)(ste|de|e)(?![\p{L}0-9])"""), feminineOrdinal = { false },
             cardinalM = null, cardinalF = null, ordinalM = "%spellout-ordinal", ordinalF = "%spellout-ordinal",
+            months = listOf("januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"),
+            dateOf = " ", firstDay = null,
         ),
     )
 
@@ -212,11 +234,17 @@ internal object PocketNumbers {
     private fun expandWith(text: String, language: String, w: Words): String {
         val spell = speller(language, null)
         val p = patterns(language)
-        // Dates first (24.10.2026, 24/10/2026, 24-10-2026): each part a number, so neither
-        // the clock nor the decimal reads them.
+        // Dates first (24.10.2026, 24/10/2026, 24-10-2026, 28/02), with the month's
+        // name, so neither the clock nor the decimal reads them (#138: "05/07/2025"
+        // was "cinco siete dos mil veinticinco", "28/02" "veintiocho/cero dos").
         var s = DATE.replace(text) { m ->
-            val (d, mo, y) = Triple(m.groupValues[1], m.groupValues[3], m.groupValues[4])
-            if (d.toInt() !in 1..31 || mo.toInt() !in 1..12) m.value else listOf(d, mo, y).joinToString(" ") { spellDigits(it.trimStart('0').ifEmpty { "0" }, spell) }
+            date(m.groupValues[1], m.groupValues[3], m.groupValues[4], language, w) ?: m.value
+        }
+        s = DAY_MONTH.replace(s) { m ->
+            val (day, month) = m.destructured
+            // A yearless date has a zero-padded part or a day past 12.
+            if (day.toInt() < 13 && !day.startsWith('0') && !month.startsWith('0')) m.value
+            else date(day, month, null, language, w) ?: m.value
         }
         s = w.clockPattern.replace(s) { m ->
             val h = m.groupValues[1].toInt()
@@ -245,6 +273,16 @@ internal object PocketNumbers {
         s = p.percent.replace(s) { m -> number(m.groupValues[1], w, spell) + " " + w.percent }
         s = p.number.replace(s) { m -> number(m.value, w, spell) }
         return INTEGER.replace(s) { m -> spellDigits(m.value, spell) }
+    }
+
+    /** "5", "07", "2025" → "cinco de julio de dos mil veinticinco"; null when it isn't a day and month. */
+    private fun date(day: String, month: String, year: String?, language: String, w: Words): String? {
+        val d = day.toInt()
+        val mo = month.toInt()
+        if (d !in 1..31 || mo !in 1..12) return null
+        val dayWords = if (d == 1 && w.firstDay != null) w.firstDay else speller(language, null)(d.toLong())
+        val dayMonth = dayWords + w.dateOf + w.months[mo - 1]
+        return if (year == null) dayMonth else dayMonth + w.dateOf + speller(language, YEAR)(year.toLong())
     }
 
     /** "12,50" + € → "doce euros con cincuenta"; "1" + € → "un euro"; "1,00" + R$ → "um real". */
@@ -298,6 +336,9 @@ internal object PocketNumbers {
         val f: (Long) -> String = { n -> synchronized(format) { format.format(arrayOf<Any>(n)) }.replace("\u00AD", "") }
         f
     }
+
+    /** ICU's rule set for years: Dutch "negentienvijfentachtig" for 1985; the others read a year as a number. */
+    private const val YEAR = "%spellout-numbering-year"
 
     /** Up to 999 999 999 reads as one number; anything longer is digits. */
     private const val MAX_CARDINAL_DIGITS = 9
