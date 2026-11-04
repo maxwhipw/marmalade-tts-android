@@ -55,6 +55,8 @@ class NarratorResolver internal constructor(
     /** The language-aware choice for shared text. */
     private val shareChoice: suspend (text: String) -> VoiceChoice,
     private val rulesFor: suspend (engine: String) -> Set<String>,
+    /** The language of a whole text spoken in a voice ([ResolvedVoice.textLanguage]). */
+    private val textLanguage: (text: String, voice: ResolvedVoice) -> String? = { _, _ -> null },
 ) : SessionResolver {
 
     @Inject
@@ -63,11 +65,18 @@ class NarratorResolver internal constructor(
         effects: EffectResolver,
         languageVoices: LanguageVoiceSelector,
         settings: SettingsRepository,
+        route: LanguageRoute,
     ) : this(
         aliasFor = { id -> router.resolveAlias(callerPackage = null, aliasId = id) },
         blocksFor = effects::blocksFor,
         shareChoice = { text -> languageVoices.select(text, subject = "share", logTag = SHARE_VOICE_TAG) },
         rulesFor = { engine -> settings.enabledRules(engine).first() },
+        textLanguage = { text, voice ->
+            route.utteranceLanguage(
+                text.take(TEXT_SAMPLE_CHARS),
+                route.priorFor(voice.engine, voice.voiceId, voice.phonemizationLanguage),
+            )
+        },
     )
 
     override suspend fun resolve(target: ResolveTarget): ResolvedVoice {
@@ -81,12 +90,17 @@ class NarratorResolver internal constructor(
         }
         val engine = EngineRegistry.knownEngineOrDefault(base.engine)
         if (engine != base.engine) Log.w(TAG, "Engine '${base.engine}' not supported — using $engine")
-        return base.copy(
+        val text = when (target) {
+            is ResolveTarget.Article -> target.sampleText
+            is ResolveTarget.OneShot -> target.request.text
+        }
+        val resolved = base.copy(
             engine = engine,
             cloud = engine == CloudApiVoiceCatalog.ENGINE,
             rules = rulesFor(engine),
             sentencePauseMs = if (SentencePause.appliesTo(engine)) base.sentencePauseMs else 0,
         )
+        return resolved.copy(textLanguage = textLanguage(text, resolved))
     }
 
     private suspend fun routed(choice: VoiceChoice, fallback: OneShotVoice.Explicit?): ResolvedVoice {
@@ -111,6 +125,9 @@ class NarratorResolver internal constructor(
 
         /** Logcat tag for the share route's per-text voice decision. */
         private const val SHARE_VOICE_TAG = "ShareVoice"
+
+        /** How much of a one-shot's text decides its language: the reader's article sample. */
+        private const val TEXT_SAMPLE_CHARS = 2_000
 
         /** No alias and no caller extras: what the service always spoke then. */
         internal val DEFAULT_VOICE = OneShotVoice.Explicit(voiceId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
@@ -164,6 +181,7 @@ class NarratorPreparer @Inject constructor(
             voiceId = voice.voiceId,
             stored = voice.phonemizationLanguage,
             text = text,
+            base = voice.textLanguage,
         )
         val rules = EngineProfiles.forUtterance(voice.engine, voice.rules, language)
         val stripped = EmojiProsody.stripEmojis(preprocessor.apply(text, rules))

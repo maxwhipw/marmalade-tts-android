@@ -50,6 +50,13 @@ class LanguageRouteTest {
         assertEquals("fr", route.fragmentLanguage("Marco Polo", "fr", "en"))
     }
 
+    @Test
+    fun `letters outside the BMP are letters`() {
+        // Math-styled text (a notification's bold) is one word, not a crash.
+        assertEquals("en", en("𝐍𝐞𝐰 iPhone 16"))
+        assertEquals("fr", en("𝐍𝐨𝐮𝐯𝐞𝐚𝐮 : votre téléchargement est terminé et le fichier est prêt."))
+    }
+
     // -- clearly foreign text still switches ----------------------------------
 
     @Test

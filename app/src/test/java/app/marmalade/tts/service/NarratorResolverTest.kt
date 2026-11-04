@@ -52,6 +52,22 @@ class NarratorResolverTest {
     }
 
     @Test
+    fun `the whole text's language rides along for its segments`() = runTest {
+        val seen = mutableListOf<Pair<String, String>>()
+        val withLanguage = NarratorResolver(
+            aliasFor = { primaryId?.let { aliases[it] } },
+            blocksFor = { emptyList() },
+            shareChoice = { shareChoice },
+            rulesFor = { emptySet() },
+            textLanguage = { text, voice -> seen += text to voice.voiceId; "fr" },
+        )
+
+        assertEquals("fr", withLanguage.resolve(ResolveTarget.Article(VoiceChoice.Primary, "Bonjour.")).textLanguage)
+        assertEquals("fr", withLanguage.resolve(oneShot(OneShotVoice.Routed(VoiceChoice.Primary))).textLanguage)
+        assertEquals(listOf("Bonjour." to primary.voiceId, "Hello." to primary.voiceId), seen)
+    }
+
+    @Test
     fun `an article picked for another alias reads in that alias`() = runTest {
         val v = resolver.resolve(ResolveTarget.Article(VoiceChoice.Alias("id-zh", zh.voiceId, zh.engine, zh.speed), ""))
 

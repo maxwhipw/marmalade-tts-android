@@ -16,9 +16,10 @@ import org.junit.Test
 /** The Narrator's per-segment language and rules (#134, #136): reader, share and Speak screen. */
 class NarratorPreparerTest {
 
+    private var locale: Locale = Locale.ENGLISH
     private val preparer = NarratorPreparer(
         Preprocessor(rulesByName = PreprocessingRules.ALL.associateBy { it.name }),
-        LanguageRoute(LangDetector(File("src/main/assets/langdetect.tab").readLines(), systemCjk = null)) { Locale.ENGLISH },
+        LanguageRoute(LangDetector(File("src/main/assets/langdetect.tab").readLines(), systemCjk = null)) { locale },
     )
 
     private val bella = ResolvedVoice(
@@ -45,5 +46,13 @@ class NarratorPreparerTest {
 
         assertEquals("en-us", p.phonemizationLanguage)
         assertEquals("Marco Polo left at nine thirty.", p.text)
+    }
+
+    @Test
+    fun `a heading follows its article's language, not the locale`() = runBlocking {
+        locale = Locale.FRANCE
+        assertEquals("en-us", preparer.prepare("Introduction", bella.copy(textLanguage = "en")).phonemizationLanguage)
+        // With no article language the locale is the prior.
+        assertEquals("fr-fr", preparer.prepare("Introduction", bella).phonemizationLanguage)
     }
 }

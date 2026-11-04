@@ -143,12 +143,12 @@ class LangDetector(
     fun costs(text: String): Costs? {
         val norm = normalize(text)
         if (norm.isEmpty()) return null
-        val padded = " $norm "
-        val nTri = padded.length - 2
+        val padded = IntArray(norm.size + 2) { if (it == 0 || it == norm.size + 1) ' '.code else norm[it - 1] }
+        val nTri = padded.size - 2
         val n = langs.size
         val totals = LongArray(n)
         for (t in 0 until nTri) {
-            val at = offsets[padded.substring(t, t + 3)]
+            val at = offsets[String(padded, t, 3)]
             if (at == null) {
                 for (li in 0 until n) totals[li] += floor[li]
             } else {
@@ -175,20 +175,24 @@ class LangDetector(
         return langs[best]
     }
 
-    /** Lowercase, non-letters to space, space runs collapsed, trimmed. */
-    private fun normalize(text: String): String {
-        val out = StringBuilder(text.length)
+    /**
+     * Lowercase, non-letters to space, space runs collapsed, trimmed; as code
+     * points, as the CLI and the training script read it, so a letter outside
+     * the BMP (math-styled 𝐍𝐞𝐰) is one letter, not two non-letters.
+     */
+    private fun normalize(text: String): IntArray {
+        val out = ArrayList<Int>(text.length)
         var pendingSpace = false
-        for (ch in text.lowercase()) {
-            if (ch.isLetter()) {
-                if (pendingSpace && out.isNotEmpty()) out.append(' ')
+        text.lowercase().codePoints().forEach { cp ->
+            if (Character.isLetter(cp)) {
+                if (pendingSpace && out.isNotEmpty()) out.add(' '.code)
                 pendingSpace = false
-                out.append(ch)
+                out.add(cp)
             } else {
                 pendingSpace = true
             }
         }
-        return out.toString()
+        return out.toIntArray()
     }
 
     companion object {

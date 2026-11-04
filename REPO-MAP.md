@@ -1317,9 +1317,15 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   the default locale for a client that sets none, so it can't tell an
   explicit language from a default one; the CLI's explicit code is a hard
   override instead. The voice's own non-English language still comes first.
-- Per utterance on system TTS and per segment in the Narrator (the CLI's
-  one-shot form); `LanguageRoute.Utterance` (fragment-to-fragment context) is
-  what the eval uses.
+- Per utterance on system TTS (the CLI's one-shot form). In the Narrator,
+  `NarratorResolver` decides the whole text's language once (the article
+  sample, or a one-shot's text) into `ResolvedVoice.textLanguage`, and each
+  segment is judged under it, so a heading in an English article stays
+  English on a French phone. `LanguageRoute.Utterance` (fragment-to-fragment
+  context) is what the eval uses.
+- `LangDetector` normalizes by code point (as the CLI and the training script
+  do): a math-styled word (𝐍𝐞𝐰) is letters, so an evidence word always has
+  trigram costs.
 - Eval: `LangRouteEvalTest` scores the CLI's fixture
   (`src/test/resources/langroute`, copied verbatim; raw text, since Android
   detects before preprocessing) and prints before/after tables to the test

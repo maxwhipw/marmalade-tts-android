@@ -77,7 +77,9 @@ object UtteranceLanguage {
      *
      * An explicit language always outranks detection. Otherwise the text is
      * in its prior's language ([LanguageRoute.priorFor]: on an English voice
-     * the system locale's) unless it is clearly in another (#134).
+     * [base], else the system locale's) unless it is clearly in another
+     * (#134). The Narrator passes the whole text's language as [base], so a
+     * short segment follows the article around it.
      *
      * This is the no-rerouting form: the voice never changes. The system
      * TTS service adds the one case that does move the voice — handing a
@@ -89,9 +91,11 @@ object UtteranceLanguage {
         voiceId: String,
         stored: String?,
         text: String,
+        base: String? = null,
     ): String? {
         if (!isAuto(engineName, stored)) return stored
-        val language = route.utteranceLanguage(text, route.priorFor(engineName, voiceId, stored))
+        val prior = route.priorFor(engineName, voiceId, stored, base = base ?: route.localeLanguage())
+        val language = route.utteranceLanguage(text, prior)
         return espeakFor(engineName, voiceId, language)
     }
 }
