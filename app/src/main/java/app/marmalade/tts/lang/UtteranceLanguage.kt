@@ -42,9 +42,8 @@ object UtteranceLanguage {
      * The espeak code [engineName] should phonemize [language] with on
      * [voiceId], or null for "the engine's own default".
      *
-     * [language] is a detected ISO-639-1 code (or the request locale's,
-     * when detection abstained), not an espeak code — the region comes
-     * from the voice, never from the text.
+     * [language] is an ISO-639-1 code ([LanguageRoute]'s verdict), not an
+     * espeak code — the region comes from the voice, never from the text.
      */
     fun espeakFor(engineName: String, voiceId: String, language: String?): String? =
         when (engineName) {
@@ -76,25 +75,23 @@ object UtteranceLanguage {
     /**
      * [stored] resolved against this utterance's own [text].
      *
-     * An explicit language always outranks detection. [fallback] is the
-     * ISO-639-1 language to use when detection abstains (too little text,
-     * or two languages too close to call) — the system TTS route passes
-     * the request's locale there; the routes that have no request locale
-     * pass null and let the engine's own default stand.
+     * An explicit language always outranks detection. Otherwise the text is
+     * in its prior's language ([LanguageRoute.priorFor]: on an English voice
+     * the system locale's) unless it is clearly in another (#134).
      *
      * This is the no-rerouting form: the voice never changes. The system
      * TTS service adds the one case that does move the voice — handing a
      * non-English utterance to an installed Kokoro voice — around this.
      */
     fun resolve(
-        detector: LangDetector,
+        route: LanguageRoute,
         engineName: String,
         voiceId: String,
         stored: String?,
         text: String,
-        fallback: String? = null,
     ): String? {
         if (!isAuto(engineName, stored)) return stored
-        return espeakFor(engineName, voiceId, detector.detect(text) ?: fallback)
+        val language = route.utteranceLanguage(text, route.priorFor(engineName, voiceId, stored))
+        return espeakFor(engineName, voiceId, language)
     }
 }

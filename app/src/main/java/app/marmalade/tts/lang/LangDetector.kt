@@ -53,16 +53,17 @@ class LangDetector(
     private val systemCjk: String? = systemCjkDefault(),
 ) {
 
-    private val langs: List<String>
+    /** The trigram stage's languages, in table order (`en es fr it pt de`). */
+    val langs: List<String>
 
     /** Cost charged per language for a trigram that isn't in the table. */
     private val floor: IntArray
 
-    /** Trigram → its offset into [costs] (already multiplied by `langs.size`). */
+    /** Trigram → its offset into [table] (already multiplied by `langs.size`). */
     private val offsets: HashMap<String, Int>
 
     /** Flat uint8 cost matrix, trigram-major then language-minor. */
-    private val costs: ByteArray
+    private val table: ByteArray
 
     init {
         require(lines.size >= 6 && lines[0] == HEADER) {
@@ -71,7 +72,7 @@ class LangDetector(
         langs = lines[1].trim().split(' ')
         floor = lines[3].trim().split(' ').map { it.toInt() }.toIntArray()
         val keys = lines[4].replace('_', ' ')
-        costs = Base64.getDecoder().decode(lines[5])
+        table = Base64.getDecoder().decode(lines[5])
         val n = langs.size
         val count = keys.length / 3
         offsets = HashMap(count * 2)
@@ -86,7 +87,18 @@ class LangDetector(
      * One of `en es fr it pt de ja zh hi`, i.e. the languages a Marmalade
      * voice speaks.
      */
-    fun detect(text: String): String? {
+    fun detect(text: String): String? = when (val s = script(text)) {
+        HAN -> systemCjk
+        LATIN -> trigramDetect(text)
+        else -> s
+    }
+
+    /**
+     * Stage 1 alone: the language the text's script decides (`ja`, `zh`,
+     * `hi`), [HAN] for a short kana-free Han run that could be either ja or
+     * zh, [LATIN] for text the trigram stage scores, null for no letters.
+     */
+    fun script(text: String): String? {
         var kana = 0
         var han = 0
         var deva = 0
@@ -105,24 +117,34 @@ class LangDetector(
         val cjk = kana + han
         if (cjk > 0 && cjk >= latin) return if (kana > 0) "ja" else hanDetect(text, han)
         if (deva > 0 && deva >= latin) return "hi"
-        if (latin == 0) return null
-        return trigramDetect(text)
+        return if (latin == 0) null else LATIN
     }
 
-    /** zh/ja for a kana-free Han run — see the [HAN_ZH]/[HAN_JA] comment. */
-    private fun hanDetect(text: String, han: Int): String? {
+    /** zh/ja for a kana-free Han run, or [HAN] — see the [HAN_ZH]/[HAN_JA] comment. */
+    private fun hanDetect(text: String, han: Int): String {
         if (text.any { it in HAN_ZH }) return "zh"
         if (text.any { it in HAN_JA }) return "ja"
-        return if (han >= HAN_ZH_MIN) "zh" else systemCjk
+        return if (han >= HAN_ZH_MIN) "zh" else HAN
     }
 
-    private fun trigramDetect(text: String): String? {
+    /** The trigram stage's raw evidence for one text; see [costs]. */
+    class Costs(
+        /** Trigrams scored. */
+        val nTri: Int,
+        /** Summed scaled cost per language, in [langs] order; lower is likelier. */
+        val totals: LongArray,
+    )
+
+    /**
+     * Per-language trigram costs of [text], or null when it has no letters.
+     * No length or margin check: [trigramDetect] adds those, and the
+     * routing policy ([LanguageRoute]) weighs the raw costs itself.
+     */
+    fun costs(text: String): Costs? {
         val norm = normalize(text)
         if (norm.isEmpty()) return null
         val padded = " $norm "
         val nTri = padded.length - 2
-        if (nTri < MIN_TRIGRAMS) return null
-
         val n = langs.size
         val totals = LongArray(n)
         for (t in 0 until nTri) {
@@ -130,9 +152,18 @@ class LangDetector(
             if (at == null) {
                 for (li in 0 until n) totals[li] += floor[li]
             } else {
-                for (li in 0 until n) totals[li] += (costs[at + li].toInt() and 0xFF)
+                for (li in 0 until n) totals[li] += (table[at + li].toInt() and 0xFF)
             }
         }
+        return Costs(nTri, totals)
+    }
+
+    private fun trigramDetect(text: String): String? {
+        val c = costs(text) ?: return null
+        val nTri = c.nTri
+        if (nTri < MIN_TRIGRAMS) return null
+        val totals = c.totals
+        val n = langs.size
         var best = 0
         for (li in 1 until n) if (totals[li] < totals[best]) best = li
         var second = -1
@@ -162,6 +193,12 @@ class LangDetector(
 
     companion object {
         private const val HEADER = "marmalade-langdetect 1"
+
+        /** [script]'s answer for a short kana-free Han run: ja or zh. */
+        const val HAN = "han"
+
+        /** [script]'s answer for text the trigram stage scores. */
+        const val LATIN = "latin"
         private const val ASSET = "langdetect.tab"
 
         /**

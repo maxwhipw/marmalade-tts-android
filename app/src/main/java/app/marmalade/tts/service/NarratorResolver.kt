@@ -9,7 +9,7 @@ import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.engine.EngineRegistry
-import app.marmalade.tts.lang.LangDetector
+import app.marmalade.tts.lang.LanguageRoute
 import app.marmalade.tts.lang.LanguageVoiceSelector
 import app.marmalade.tts.lang.UtteranceLanguage
 import app.marmalade.tts.lang.VoiceChoice
@@ -150,14 +150,14 @@ class NarratorResolver internal constructor(
 @Singleton
 class NarratorPreparer @Inject constructor(
     private val preprocessor: Preprocessor,
-    private val langDetector: LangDetector,
+    private val languageRoute: LanguageRoute,
 ) : SegmentPreparer {
 
     override suspend fun prepare(text: String, voice: ResolvedVoice): PreparedSegment {
         val emotion = EmojiProsody.detect(text).emotion
         val stripped = EmojiProsody.stripEmojis(preprocessor.apply(text, voice.rules))
         val language = UtteranceLanguage.resolve(
-            detector = langDetector,
+            route = languageRoute,
             engineName = voice.engine,
             voiceId = voice.voiceId,
             stored = voice.phonemizationLanguage,

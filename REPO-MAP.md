@@ -58,10 +58,10 @@ debug-only hook is needed. The rc package's engine bundles are installed
 once through its own UI (not debuggable, so nothing can be copied in).
 Unit tests can't catch what it catches: v1.1.0's German died on ICU regex
 (#22) while every JVM test passed. Kokoro's accented de/bg rows send that
-request language with a Kokoro voice. Kokoro phonemizes in the language
-`LangDetector` finds and honours the request only when it abstains, so those
-sentences are checked to detect as that language (German, since #59) or to
-make it abstain (Cyrillic). Not
+request language with a Kokoro voice. On system TTS the request's language
+is the prior of `LanguageRoute` (#134, see "Language of unclear text"), so
+those sentences are checked to detect as that language (German, since #59) or
+to make the detector abstain (Cyrillic, which then keeps the requested bg). Not
 covered: developer-only engines (system TTS never offers them). Gotcha: a
 client that sets no rate gets the phone's system speech rate
 (`settings get secure tts_default_rate`; 1.82× on the 6a) in
@@ -1281,6 +1281,43 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   against `app/build/espeak-hostgen` and prints its IPA over a fixed
   9-language sentence set; diff two runs to see what a shim change does.
 
+### Language of unclear text (#134)
+- `lang/LanguageRoute.kt` decides the language of text that names none, for
+  all three routes: system TTS (`MarmaladeTtsService.resolveUtteranceLanguage`),
+  the Narrator's per-segment step (`UtteranceLanguage.resolve`, from
+  `NarratorPreparer`) and the reader/share voice pick (`LanguageVoiceSelector`).
+  Max's rule (2026-11-03, CLI #44): unclear text is in the **prior**'s
+  language; it switches only when clearly foreign. A port of the CLI's
+  `ts/src/lang_route.ts` over the same `langdetect.tab` (byte-identical, so
+  the thresholds are the CLI's: 3 foreign-leaning words, 2/3 of the leaning
+  words, a total cost gap of 300 over the prior; names, inner-capital
+  products and words that aren't sentence-initial capitals carry no
+  evidence). `LangDetector.detect` is now only the eval's "before".
+- **Prior** (`priorFor`): an explicit alias language; else the voice's own
+  language when it isn't English (#44b: an auto Kokoro `ff_siwis`; also Kokoro
+  German and the Pocket language engines); else the system locale's
+  (`Locale.getDefault()`, read per decision), or on system TTS the request's
+  language (`requestOrLocale`).
+- **Android's differences from the CLI policy** (agreed with the head,
+  2026-11-03): (1) a locale or request language counts when a voice can
+  phonemize it (`LangDetector.espeakCodeFor`), not only when the detector
+  scores it, so Bulgarian (Kokoro's accented tier) stays bg where the CLI
+  reads English; (2) text with no Latin letters (Cyrillic, Greek) gives the
+  trigram table no evidence and keeps the prior; (3) on system TTS the
+  request's language replaces the locale as the prior, because Android sends
+  the default locale for a client that sets none, so it can't tell an
+  explicit language from a default one; the CLI's explicit code is a hard
+  override instead. The voice's own non-English language still comes first.
+- Per utterance on system TTS and per segment in the Narrator (the CLI's
+  one-shot form); `LanguageRoute.Utterance` (fragment-to-fragment context) is
+  what the eval uses.
+- Eval: `LangRouteEvalTest` scores the CLI's fixture
+  (`src/test/resources/langroute`, copied verbatim; raw text, since Android
+  detects before preprocessing) and prints before/after tables to the test
+  XML's stdout. 112/3380 English misrouted → 0 (held-out 28/805 → 0); foreign
+  6+ words 129/129; quoted 48/48; short foreign openers 33 → 18/39 (the
+  accepted trade-off). Same numbers as the CLI.
+
 ### Persistence
 - `data/db/MarmaladeDb.kt` — RoomDatabase, schema v13 (history in its
   kdoc). Every step has a migration except 1→2 (v1 held no user data) and 9→10
@@ -1567,9 +1604,11 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   `TtsRouter.resolveAlias(aliasId=…)` in `NarratorResolver`), else an installed on-device,
   pickable voice of that language (`VoiceChoice.Installed`, dry, 1.0x), else the
   primary as before. **Never a cloud voice or cloud alias** (Max's privacy
-  rule): text reaches a provider only through a cloud primary. Undetected language keeps the
-  primary — never an English default, so a German primary keeps reading text
-  the detector can't place (#59). A rebind keeps the article's voice; logged as `D/ReaderVoice`.
+  rule): text reaches a provider only through a cloud primary. Unclear text is
+  in the primary voice's language when it speaks one non-English language
+  (`LanguageRoute.priorFor`, #134), so a German primary keeps reading text
+  the detector can't place (#59); on an English primary it is the system
+  locale's. A rebind keeps the article's voice; logged as `D/ReaderVoice`.
   **The voice follows the primary alias (#66):** the Narrator resolves an
   article's voice once per session, so before #66 a held article (re-shared,
   reopened from the notification) kept reading in the old primary forever.

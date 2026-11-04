@@ -116,15 +116,6 @@ class VoiceForLanguageTest {
         assertEquals(Reason.NoVoiceForLanguage, decision.reason)
     }
 
-    /** Detection abstained — no evidence the primary is wrong, so keep it. */
-    @Test
-    fun `an undetected language keeps the primary`() {
-        val decision = choose(null, heartAlias, heart, pickable = listOf(xiaobei))
-
-        assertEquals(VoiceChoice.Primary, decision.voice)
-        assertEquals(Reason.LanguageUnknown, decision.reason)
-    }
-
     @Test
     fun `a primary voice with no catalog row keeps the primary`() {
         val decision = choose("zh", heartAlias, primaryVoice = null, pickable = listOf(xiaobei))
@@ -290,7 +281,7 @@ class VoiceForLanguageTest {
     // -- Helpers ------------------------------------------------------------------
 
     private fun choose(
-        language: String?,
+        language: String,
         primary: VoiceAlias?,
         primaryVoice: VoiceMeta?,
         aliases: List<VoiceAlias> = listOfNotNull(primary),

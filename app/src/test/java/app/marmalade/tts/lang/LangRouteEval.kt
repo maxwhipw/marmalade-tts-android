@@ -7,7 +7,8 @@ import org.json.JSONObject
 /**
  * Language-routing evaluation (#134, the CLI's #44): how often English text
  * that comes with no language gets routed to another language, and how often
- * genuinely foreign text does get routed, on the fixture in
+ * genuinely foreign text does get routed, before ([BEFORE], the detector
+ * alone) and after ([AFTER], [LanguageRoute]), on the fixture in
  * `src/test/resources/langroute` (copied verbatim from marmalade-tts-cli
  * `ts/test/fixtures/langroute`, README there). A port of the CLI's
  * `ts/test/langroute_eval.ts`, with one difference: Android detects on the
@@ -101,20 +102,7 @@ internal object LangRouteEval {
     private fun JSONArray.strings(): List<String> = (0 until length()).map { getString(it) }
 
     /** Trigram count of the text as the detector sees it (the length axis). */
-    private fun trigrams(text: String): Int {
-        val norm = StringBuilder()
-        var pending = false
-        for (ch in text.lowercase()) {
-            if (ch.isLetter()) {
-                if (pending && norm.isNotEmpty()) norm.append(' ')
-                pending = false
-                norm.append(ch)
-            } else {
-                pending = true
-            }
-        }
-        return norm.length
-    }
+    private fun trigrams(text: String): Int = detector.costs(text)?.nTri ?: 0
 
     val BUCKETS = listOf("<8" to 8, "8-15" to 16, "16-23" to 24, "24-39" to 40, "40+" to Int.MAX_VALUE)
     private fun bucket(text: String): String = trigrams(text).let { n -> BUCKETS.first { n < it.second }.first }
@@ -176,6 +164,12 @@ internal object LangRouteEval {
 
     /** Android before #134: the detector alone, an abstention keeps English. */
     val BEFORE = Method { { text -> detector.detect(text) ?: "en" } }
+
+    /** The locale-biased policy ([LanguageRoute]) on an English phone. */
+    val AFTER = Method {
+        val utterance = LanguageRoute(detector) { java.util.Locale.ENGLISH }.Utterance("en")
+        utterance::next
+    }
 
     fun evaluate(method: Method, which: Split? = null): Metrics {
         val m = Metrics()

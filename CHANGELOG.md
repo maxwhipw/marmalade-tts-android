@@ -26,6 +26,13 @@ This project follows [Semantic Versioning](https://semver.org/).
   screen says so and recommends for English.
 
 ### Fixed
+- **Names and borrowed words no longer switch the language**: with
+  automatic language on, short English sentences with a name or a borrowed
+  word in them could be read in another language ("Marco Polo traveled to
+  China." in Italian, "Cappuccino time." too). Text now stays in your
+  phone's language (or the one the app asks for), or in your voice's own
+  language if it isn't English, unless a sentence is clearly in another
+  language.
 - **Stopping a cloud voice is instant**: with a cloud voice speaking for
   other apps, a stop (TalkBack sends one on almost every gesture) left the
   next sentence waiting until the cancelled request finished or timed out,
