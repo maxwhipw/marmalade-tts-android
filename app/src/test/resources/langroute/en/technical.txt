@@ -1,0 +1,321 @@
+# English software, devops and IT sentences: builds, tests, git, daemons, configs, APIs, errors.
+Bumped zod to 4.5.4.
+The build passed on the second try.
+All 312 tests are green.
+Two tests are failing in the parser suite.
+I rebased the branch onto main and resolved the conflicts.
+The commit message needs a body explaining why.
+I pushed the fix to the feature branch.
+The daemon crashed with a segmentation fault after about ten minutes.
+Restarting the service cleared the stale socket.
+The config file lives at ~/.config/app/config.yaml.
+That flag was renamed to --output-dir in version 3.
+The API returns a 429 when you exceed the rate limit.
+Postgres is refusing connections on port 5432.
+The Kubernetes pod keeps restarting with CrashLoopBackOff.
+Redis memory usage climbed to 2.1 gigabytes overnight.
+Bun compiles the CLI into a single binary.
+Vite's dev server starts in under a second.
+The Gradle build takes about four minutes on a cold cache.
+The ONNX model loads in 300 milliseconds.
+sox can resample the audio to 24 kHz.
+ffmpeg is converting the file to Opus.
+Run the tests with bun test.
+Type checking found three errors in the client module.
+I added a zod schema for the config file.
+The linter is complaining about an unused import.
+That function is never called anywhere in the repo.
+I deleted the dead code and the tests still pass.
+The lockfile is out of date.
+Run pnpm install to refresh the dependencies.
+The CI job timed out after sixty minutes.
+The Docker image is 1.4 gigabytes, which is too big.
+Switching to a slim base image cut it down to 180 megabytes.
+The container is bound to 127.0.0.1, so it isn't reachable from outside.
+Nginx is returning a 502 Bad Gateway.
+The upstream service isn't listening yet.
+The certificate expires in nine days.
+Certbot renewed the certificate successfully.
+The cron job runs every night at 3 am.
+The systemd unit failed to start because of a missing environment variable.
+Check the logs with journalctl --user -u tts-daemon.
+The disk on the build server is 94 percent full.
+I cleaned up old Docker volumes and freed 30 gigabytes.
+The migration added a new column to the users table.
+Rolling back the migration restores the old schema.
+The query takes 4 seconds because there's no index on that column.
+Adding an index brought it down to 12 milliseconds.
+The cache hit rate is around 85 percent.
+Memory leaks are hard to spot without a heap snapshot.
+The stack trace points to line 214 of parser.ts.
+TypeError: cannot read properties of undefined.
+ENOENT: no such file or directory.
+Permission denied when writing to /var/log.
+Connection refused on localhost port 8080.
+The process exited with code 137, which usually means it was killed for using too much memory.
+Exit code zero means success.
+The script expects Python 3.11 or newer.
+uv created a fresh virtual environment in about two seconds.
+The wheel failed to build because the compiler is missing.
+I pinned onnxruntime to 1.28.0.
+Upgrading to the new major version breaks the plugin API.
+The changelog lists three breaking changes.
+Semantic versioning says a breaking change needs a major bump.
+Tag the release as v2.4.0.
+The release workflow uploads the binaries automatically.
+The checksum doesn't match the published one.
+Don't commit the .env file.
+The secret is read from an environment variable at startup.
+The token expired, so the request was rejected with a 401.
+Refreshing the token fixed the authentication error.
+The webhook fires on every push to main.
+The pull request has two approvals and is ready to merge.
+I squashed the commits into one.
+There's a merge conflict in package.json.
+Git says the working tree is clean.
+I stashed my changes before switching branches.
+Cherry-pick that commit onto the release branch.
+The bisect narrowed it down to a single commit from last Tuesday.
+Force-pushing to a shared branch is a bad idea.
+The repo is about 600 megabytes because of old binary files.
+Git LFS would keep the large files out of the history.
+The shell script uses bash features, so it won't run under sh.
+Quote the variable so spaces in file names don't break it.
+Pipe the output through grep to filter the noise.
+The alias is defined in your .bashrc.
+PATH doesn't include the bun binary directory.
+Use an absolute path instead of a relative one.
+The symlink points to a file that no longer exists.
+chmod 600 makes the file readable only by you.
+The SSH key needs to be added to the agent.
+The server's host key changed, so SSH is warning you.
+The JSON is invalid because of a trailing comma.
+YAML is sensitive to indentation, so check the spaces.
+The response body is empty.
+The endpoint expects a POST, not a GET.
+Add a Content-Type header set to application/json.
+The REST API returns paginated results, fifty at a time.
+GraphQL lets the client ask for exactly the fields it needs.
+The websocket connection drops after thirty seconds of silence.
+Sending a ping every ten seconds keeps it alive.
+The socket file is created in the runtime directory.
+The daemon listens on a Unix socket instead of a TCP port.
+The model weights are about 330 megabytes.
+Inference runs at about three times real time on the CPU.
+The GPU isn't being used because CUDA isn't installed.
+Quantizing the model to int8 made it faster but noisier.
+The tokenizer splits that word into four pieces.
+The sample rate should be 24,000 hertz.
+The WAV header says mono, 16-bit.
+The audio clips at the start of each chunk.
+A short crossfade hides the seam between chunks.
+The output is silent, so the volume is probably zero.
+Normalizing the audio fixed the loudness difference.
+The TypeScript compiler is set to strict mode.
+Strict null checks caught a real bug.
+The type should be a union, not a plain string.
+I replaced the any with a proper interface.
+React re-renders the whole list on every keystroke.
+Memoizing the component fixed the lag.
+The useEffect hook runs twice in development mode.
+The bundle size grew by 40 kilobytes.
+Tree shaking removed the unused code.
+Source maps are missing from the production build.
+Hot module reloading stopped working after the upgrade.
+The CSS is loading after the page renders, which causes a flash.
+Kotlin coroutines make the async code much easier to read.
+The Android build needs JDK 17.
+The APK is 48 megabytes.
+The emulator is too slow on this machine.
+adb can't find any connected devices.
+Enable USB debugging in developer options.
+Logcat shows a null pointer exception on startup.
+The app crashes only on Android 14.
+ProGuard stripped a class that's loaded by reflection.
+Add a keep rule for that class.
+The Rust code compiles, but the borrow checker was not happy getting there.
+Cargo downloaded 212 crates for a hello world.
+Go builds a static binary by default.
+The Python script is single-threaded, so it only uses one core.
+Multiprocessing would let it use all eight cores.
+The load average is above 12 on an eight-core machine.
+htop shows one process using 100 percent of a core.
+The fan noise is from the build, not a hardware problem.
+The swap file is almost full.
+The OOM killer took out the database.
+Increase the memory limit to two gigabytes.
+The health check fails because the endpoint takes too long.
+The load balancer marks the instance unhealthy after three failed checks.
+Scaling to three replicas spread the load nicely.
+The Helm chart sets the resource limits.
+kubectl get pods shows everything running.
+The ingress isn't routing traffic to the new service.
+Terraform wants to destroy and recreate the database.
+Never apply that plan without reading it first.
+The state file is stored in a remote bucket.
+Ansible ran the playbook against all five hosts.
+Prometheus scrapes the metrics endpoint every fifteen seconds.
+The Grafana dashboard shows a spike in latency at midnight.
+The p99 latency jumped from 80 to 900 milliseconds.
+Alerts go to the on-call channel.
+Nobody got paged because the alert rule had a typo.
+The log level is set to debug, which is why the logs are so noisy.
+Switch the log level back to info.
+Structured logs are much easier to search.
+The error message doesn't say which file is missing.
+I made the error message say what to do next.
+The unit test mocks the network call.
+The integration test spins up a real database.
+That test is flaky; it fails about one run in twenty.
+The fixture file is missing from the repo.
+Snapshot tests broke because the output format changed.
+Code coverage is at 78 percent.
+Tests should run in under a minute.
+The benchmark shows a 15 percent speedup.
+Profiling showed most of the time is spent parsing JSON.
+Caching the parsed config made startup twice as fast.
+The regex is too greedy and eats the closing quote.
+Use a non-greedy match instead.
+The string has a trailing newline.
+Trim the whitespace before comparing.
+The file uses Windows line endings.
+UTF-8 decoding failed on byte 0xFF.
+The CSV has a header row, so skip the first line.
+The date is stored in UTC and shown in local time.
+Daylight saving time broke the scheduler again.
+The timestamp is in milliseconds, not seconds.
+Off-by-one errors are the classic bug.
+The loop never terminates because the counter isn't incremented.
+The function returns early when the list is empty.
+Recursion depth exceeded the limit.
+The promise is never awaited, so errors get swallowed.
+Wrap the call in a try block and log the error.
+That race condition only shows up under load.
+A mutex around the shared state fixes it.
+The queue backs up when the worker is slow.
+Adding a second worker cleared the backlog.
+The message broker drops messages when the disk is full.
+Kafka retains messages for seven days.
+The cron expression runs it every five minutes.
+The backup script copies the database dump to the NAS.
+Restore from last night's backup if anything goes wrong.
+The firewall blocks incoming traffic on that port.
+Open port 443 for HTTPS.
+DNS hasn't propagated yet.
+The domain resolves to the old IP address.
+Flush the DNS cache and try again.
+The VPN routes all traffic through the office.
+Tailscale makes the machines reachable without opening ports.
+The reverse proxy adds the TLS layer.
+HTTP/2 is enabled on the server.
+The CORS policy blocks requests from that origin.
+Add the origin to the allowed list.
+Cookies need the Secure flag over HTTPS.
+The session times out after thirty minutes.
+Passwords are hashed with Argon2.
+Never log the full request body; it may contain secrets.
+The dependency has a known vulnerability.
+Updating to the patched version fixes the CVE.
+That package was published two days ago, so let's wait a week before adopting it.
+Pin the exact version in package.json.
+The postinstall script tried to download a binary.
+pnpm blocks lifecycle scripts by default.
+The monorepo has fourteen packages.
+Workspace dependencies are linked locally.
+The build output goes into the dist folder.
+Clean the build directory before rebuilding.
+make install copies the binary to ~/.local/bin.
+The Makefile has a target for each engine.
+The install script checks for curl and tar first.
+The download is verified against a SHA-256 hash.
+The tarball extracts into the current directory.
+Unzip it somewhere outside the repo.
+Add that folder to .gitignore.
+The scratch directory shouldn't be committed.
+The README explains how to build from source.
+I updated the docs to match the new flag.
+The help text still mentions the old option.
+Running the command with --help prints the usage.
+The --verbose flag prints every request.
+Use --dry-run to see what would change.
+The --force flag skips the confirmation prompt.
+The CLI reads from standard input if no file is given.
+Output goes to standard out, and errors go to standard error.
+Redirect stderr to a file to capture the warnings.
+The progress bar breaks when the output isn't a terminal.
+The command hangs waiting for input.
+Press Ctrl-C to cancel.
+The process ignores SIGTERM, so it has to be killed.
+A graceful shutdown flushes the buffers first.
+The daemon writes its PID to a file on startup.
+The PID file is stale from a previous crash.
+The service restarts automatically on failure.
+The restart limit was hit after five crashes in a minute.
+The watchdog killed the process for using too much CPU.
+The thread pool has four workers.
+Each request gets its own worker.
+The connection pool is exhausted.
+Raise the pool size to twenty.
+The ORM generates one query per row, which is slow.
+Batching the inserts made it fifty times faster.
+The transaction rolled back because of a constraint violation.
+The foreign key points to a row that was deleted.
+SQLite locks the whole database on write.
+WAL mode lets readers and writers work at the same time.
+The schema version is stored in a metadata table.
+Elasticsearch reindexing took about two hours.
+The search index is out of sync with the database.
+The API version is passed in the URL.
+Deprecated endpoints will be removed in the next major release.
+The SDK wraps the HTTP calls in a nicer interface.
+The client retries three times with exponential backoff.
+The timeout is set to five seconds.
+Five seconds is too short for large uploads.
+The upload is split into ten-megabyte chunks.
+The checksum is computed on each chunk.
+The server streams the response as it's generated.
+Server-sent events are simpler than websockets for this.
+The feature flag is off in production.
+Turn the flag on for ten percent of users first.
+The staging environment mirrors production.
+The deploy went out at 4:12 pm without errors.
+We rolled back the deploy after error rates doubled.
+The hotfix is on its way.
+The incident lasted twenty-three minutes.
+The postmortem is scheduled for Thursday.
+Root cause was an expired certificate.
+I added a check so it can't happen silently again.
+The script now fails loudly instead of skipping the step.
+The cleanup task deletes logs older than thirty days.
+Log rotation keeps the last seven files.
+The temp directory filled up with cache files.
+Use the home directory for big scratch files instead of /tmp.
+The build artifacts are uploaded to the release page.
+The binary is signed with the release key.
+macOS blocks unsigned binaries by default.
+On Windows, the path separator is a backslash.
+The script works on Linux but not on macOS because sed behaves differently.
+Use GNU sed or pass an empty string after -i.
+The terminal doesn't support true color.
+The prompt is slow because of the git status check.
+Tab completion is installed for bash and zsh.
+The keyboard shortcut conflicts with the window manager.
+The editor config sets two spaces for indentation.
+Prettier reformatted every file in the repo.
+ESLint flags floating promises with the typed rules.
+The pre-commit hook runs the linter and the type checker.
+Skipping the hook with --no-verify is a bad habit.
+The PR description should say what changed and why.
+Reviewers asked for a test that reproduces the bug.
+I wrote a failing test first, then the fix.
+The test now passes on the old code, which means it doesn't catch the bug.
+The regression was introduced in 1.3.2.
+Version 1.3.3 fixes the regression.
+The minimum supported Node version is 20.
+The engine runs in its own virtual environment.
+Each engine is started as a separate process.
+The speech daemon caches the loaded model between requests.
+The first request is slow because the model has to load.
+After warm-up, each sentence takes about 200 milliseconds.
+The queue is drained before the daemon exits.
+The fragment was routed to the wrong voice.

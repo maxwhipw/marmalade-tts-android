@@ -1,0 +1,421 @@
+# Typical English assistant reply sentences, 3 to 30 words, mixed topics.
+I've added the dentist appointment to your calendar for Thursday at 2:30 pm.
+Your next meeting starts in fifteen minutes.
+You have three events tomorrow, and the first one is at 9 am.
+Do you want me to move the standup to 10:15?
+I couldn't find a free slot on Monday afternoon.
+The earliest opening next week is Tuesday at 11.
+Should I send the invite to the whole team or just the leads?
+I've blocked out two hours on Friday morning for focused work.
+Your flight leaves at 6:45 tomorrow morning, so you'll want to be at the airport by five.
+The reminder is set for 8 pm tonight.
+That clashes with your one-on-one, unfortunately.
+I moved the review to next Wednesday and let everyone know.
+Nothing is scheduled for the weekend yet.
+Would you prefer a morning or an afternoon slot?
+Your calendar is clear after 4 pm today.
+The meeting was cancelled by the organizer about an hour ago.
+I'll remind you again ten minutes before it starts.
+It's a 45-minute drive, so I'd leave by 1:15 to be safe.
+You asked me to remind you about the parcel pickup today.
+The library closes at 6 on Saturdays.
+Here's a quick summary of the thread.
+In short, the proposal was approved with two minor changes.
+The article argues that remote work boosts productivity but hurts mentoring.
+Most of the feedback was positive, with a few complaints about the price.
+The main takeaway is that the deadline has moved to the end of the month.
+There are three key points, and I'll go through them one at a time.
+First, the budget was cut by 12 percent.
+Second, the launch date is now March 3.
+Finally, they want a status update every Friday.
+The report is about forty pages long, but the conclusion fits in a paragraph.
+To summarize: the bug is fixed, the release is ready, and nobody is blocked.
+The email is mostly a thank-you note with a short request at the end.
+Nothing in the message needs a reply right away.
+The podcast episode covers sleep, caffeine and how they interact.
+Overall, the reviews average 4.3 out of 5 stars.
+The chapter ends on a cliffhanger, so I won't spoil it.
+Short version: it's worth it if you use it every day.
+Long story short, the order was lost and they're sending a new one.
+The gist is that they need your signature by Thursday.
+Here are the highlights from today's meeting.
+A leap year has 366 days because February gets an extra day.
+The sky looks blue because air scatters short wavelengths more than long ones.
+Compound interest means you earn interest on your interest, not just on what you put in.
+That's a common misconception, actually.
+The short answer is yes, but there's a catch.
+It depends on how often you plan to use it.
+Think of it like a library card for your data.
+The difference is mostly about speed versus accuracy.
+Bread rises because yeast produces carbon dioxide as it feeds on sugar.
+In most countries, the fiscal year doesn't line up with the calendar year.
+Basically, the thermostat turns the heating off once the room reaches the target.
+Rainbows only appear when the sun is behind you.
+A kilobyte is either 1,000 or 1,024 bytes, depending on who you ask.
+Your battery drains faster in the cold because the chemistry slows down.
+That's why the second option costs more up front but less over time.
+The tide comes in roughly twice a day because of the moon's gravity.
+It's not broken; it's just updating in the background.
+The noise you hear is probably the fan spinning up.
+Here's how it works, step by step.
+I'd start with the smallest task and build momentum from there.
+If you're tired, it might be better to sleep on it.
+You could try drinking a glass of water before your coffee.
+It's worth backing up your photos before you reset the phone.
+I wouldn't sign anything until you've read the fine print.
+A short walk after lunch can help with that afternoon slump.
+Try breaking the essay into sections and writing the easiest one first.
+If the price drops below 200 dollars, I'd grab it.
+Honestly, I'd wait for the reviews before buying.
+Keep the receipt in case you need to return it.
+You might want to call them instead of emailing, since it's urgent.
+Stretching for five minutes in the morning really does help.
+I'd suggest writing down three things you want to get done today.
+Don't forget to drink water during the hike.
+It's usually cheaper to book train tickets a few weeks ahead.
+If the plant's leaves are turning yellow, you may be overwatering it.
+For a first marathon, aim to finish rather than chase a time.
+Set a budget before you go shopping, and stick to it.
+I'd recommend changing that password, just to be safe.
+Putting your phone in another room can really help you fall asleep.
+Okay, I've updated your shopping list.
+Done, the alarm is set for 6:30.
+I've sent the file to your brother.
+Your note has been saved.
+Got it, I'll keep that in mind.
+That's been added to your to-do list.
+I've turned off the living room lights.
+The thermostat is now set to 21 degrees.
+I've paused the music.
+Your order has been placed and should arrive on Tuesday.
+Alright, I've unsubscribed you from that newsletter.
+I've marked all five emails as read.
+The timer is running.
+I've renamed the folder to "Taxes 2026."
+Your reply went out just now.
+Okay, the volume is at 40 percent.
+Sure, I've archived the old project notes.
+Yes, that's correct.
+Yep, it went through.
+The playlist is shuffled and ready.
+Sorry, I didn't catch that.
+I'm sorry, I can't find a contact with that name.
+Apologies for the confusion earlier.
+My mistake, the meeting is on Thursday, not Tuesday.
+Sorry, I don't have access to your bank account.
+I'm afraid that store is closed today.
+Sorry about the delay, the server was slow to respond.
+Unfortunately, I couldn't download the attachment.
+I'm sorry, but that's outside what I can help with.
+Sorry, I got the date wrong in my last message.
+I apologize, I misread your question.
+That one's on me, I should have checked first.
+Sorry, the weather service isn't responding right now.
+I'm not able to open that link, unfortunately.
+Sorry for the long answer; here's the short one.
+Which calendar should I add it to?
+Did you mean this Friday or next Friday?
+Do you want the long version or the short one?
+Should I read the message out loud?
+What time works best for you?
+Would you like me to set a reminder?
+Is this for work or personal?
+How many people are coming?
+Do you want me to save this as a draft?
+Which address should I use, home or work?
+Should I include the photos?
+Do you want directions by car or by bike?
+What would you like the subject line to say?
+Can you tell me a bit more about what went wrong?
+Shall I go ahead and book it?
+Want me to keep looking?
+Is there anything you'd like me to change?
+How strict should I be with the word limit?
+Do you want me to reply to everyone or just the sender?
+Would you rather I summarize it or read it in full?
+It's 14 degrees and cloudy right now, with rain expected after 3.
+Tomorrow looks sunny with a high of 24.
+You've walked about 6,200 steps so far today.
+Your phone battery is at 18 percent.
+The package is out for delivery.
+Traffic is light, so you should get there in about twenty minutes.
+The recipe serves four and takes roughly an hour.
+You spent 340 dollars on groceries last month, which is a bit higher than usual.
+There are two unread messages from your manager.
+That word means "a strong feeling of excitement."
+The movie runs for two hours and ten minutes.
+I found three restaurants nearby that are open now.
+The closest pharmacy is about 800 meters away.
+Your rent is due on the first of the month.
+The next bus arrives in seven minutes.
+It's currently 9:42 pm.
+Today is Tuesday, the 3rd of November.
+The exchange rate has barely moved this week.
+That's about 3.7 miles.
+One cup is roughly 240 milliliters.
+Water boils at 100 degrees Celsius at sea level.
+The game finished two to one.
+Your subscription renews on December 12.
+There's a 60 percent chance of showers this evening.
+You've got about an hour of free time before your next call.
+Let's take a look.
+Here's what I found.
+That should do it.
+Let me know if that helps.
+I hope that answers your question.
+Here's a simpler way to think about it.
+That's a great question, and the answer is a little surprising.
+I can walk you through it if you like.
+Here's the plan.
+This might take a minute.
+I'm still working on it.
+Almost finished, just one more step.
+There's one thing I should mention first.
+Keep in mind that prices can change.
+Just to be clear, this won't delete anything.
+I can't promise it'll work, but it's worth a try.
+You're all set for tomorrow.
+That's everything on your list for today.
+I'll let you know when it's done.
+Nothing new since this morning.
+I went through your inbox and found four messages that look important, including one from your landlord about the boiler.
+If you want, I can draft a polite reply that thanks them for the offer but asks for a few more days to decide.
+The cheapest option is the 7:10 train, but it has a change, so the 7:40 direct one might be less stressful.
+Based on what you told me, I'd go with the smaller apartment, since it's closer to work and the rent is 15 percent lower.
+I've put together a rough packing list for your trip, and you can tell me what to add or remove.
+The warranty covers parts and labor for two years, but accidental damage isn't included.
+I checked the opening hours, and the post office is open until noon on Saturday.
+You mentioned you wanted to cut back on sugar, so I picked recipes with no added sweeteners.
+There are a couple of ways to do this, and the right one depends on how much time you have.
+I noticed the meeting invite doesn't have a location, so you might want to ask the organizer.
+To get a refund, you'll need the order number, which should be in your confirmation email.
+If it keeps happening, the next step would be to contact their support team directly.
+I compared the two plans, and the only real difference is the amount of cloud storage.
+The forecast changed overnight, so you'll probably want an umbrella after all.
+It looks like you've been sleeping about six hours a night this week, which is less than your usual seven and a half.
+That route avoids the motorway but adds about ten minutes to the trip.
+Since the shop doesn't deliver on Sundays, the earliest it can arrive is Monday afternoon.
+I read through the contract, and the clause about early cancellation is the one to watch.
+I'd put the money toward the credit card first, since it has the highest interest rate.
+Your sister's birthday is next Saturday, and you haven't bought a present yet.
+That's the one I'd pick (assuming the price stays the same).
+You've got two options: wait until Monday or pay for express shipping.
+He said the delivery would be "sometime this week," which isn't very helpful.
+Note: the store closes early on public holidays.
+It's a good deal (about 30 percent off), but it ends tonight.
+I wasn't sure whether "next Friday" meant the 6th or the 13th.
+They'd like an answer by Wednesday, if possible.
+We're almost out of milk, eggs and bread.
+Here's the tricky part: both versions look identical.
+You'll need three things: a passport photo, the form and the fee.
+The word "literally" gets used a lot when people mean "figuratively."
+Quick reminder: your library books are due back tomorrow.
+There's a typo in the second paragraph ("recieve" should be "receive").
+I'd call it "mostly done" rather than finished.
+Heads up: the meeting room changed to 4B.
+It won't hurt to ask.
+She'll be there around 7, give or take.
+I don't know yet, but I'll find out.
+Isn't that the one you returned last month?
+Let's not overthink it.
+You reached your step goal for the fifth day in a row.
+Drinking enough water is easier if you keep a bottle on your desk.
+Your heart rate during the run averaged 148 beats per minute.
+I've logged a 30-minute walk for today.
+The washing machine should be done in about forty minutes.
+The front door is locked.
+The garage door has been open for over an hour.
+I've set the oven timer for 25 minutes.
+It's going to be cold tonight, so you might want to bring the plants inside.
+The smoke alarm battery is getting low.
+Your electricity usage was a bit lower than last month.
+The kids' school starts at 8:20 tomorrow.
+Bin day is Thursday this week because of the holiday.
+You're out of dish soap, so I've added it to the list.
+The dog's vet appointment is on the 18th.
+Your manager asked whether you can join the call at 3.
+I've drafted a reply, and you can review it before I send it.
+The client wants the revised quote by end of day.
+There's a new comment on the shared document.
+The invoice is overdue by six days.
+You have a meeting request from someone outside your company.
+The presentation is 18 slides, and the last three are appendix material.
+I've flagged the message so you don't lose track of it.
+The deadline for expense reports is this Friday.
+HR sent a reminder about the training module.
+The quarterly numbers are up 8 percent compared to last year.
+Your out-of-office reply is now turned on.
+Do you want to accept, decline or propose a new time?
+I've copied your colleague on the email, as you asked.
+It sounds like they're happy with the progress so far.
+Your hotel check-in is from 3 pm, and check-out is at 11 am.
+The gate changed to B14.
+Boarding starts in 25 minutes.
+Your flight is delayed by about forty minutes.
+The rental car is booked for pickup at 10 on Saturday.
+It's roughly a three-hour drive with one stop.
+You'll need an adapter for the outlets there.
+The train is running on time.
+I've saved your boarding pass to your wallet.
+Don't forget to pack your passport.
+Let me explain it a different way.
+The trick is to work backwards from the answer.
+Fractions are easier if you find a common denominator first.
+In chess, the bishop can only move diagonally.
+Photosynthesis turns sunlight, water and carbon dioxide into sugar and oxygen.
+The answer is 42, if I've done the math right.
+Half of 250 is 125.
+Twelve times eight is ninety-six.
+The past tense of "swim" is "swam."
+A group of crows is called a murder.
+The Pacific is the largest ocean on Earth.
+Your average score across the four tests is 87.
+That's an even number, so it's divisible by two.
+That sounds really frustrating.
+I'm glad the interview went well.
+Congratulations on the new job!
+It's completely normal to feel nervous before a big day.
+That's wonderful news.
+I'm sorry to hear you're not feeling well.
+Take it easy today if you can.
+You've done a lot this week, so don't be too hard on yourself.
+It sounds like you need a proper break.
+Happy birthday! I hope it's a great one.
+That must have been a long day.
+I hope the rest of your evening is relaxing.
+It's okay to say no sometimes.
+That's a really thoughtful gift idea.
+Good luck with the exam tomorrow.
+The jacket is available in medium and large, but not small.
+Shipping is free on orders over 50 dollars.
+That brings your total to 87.40.
+Your balance is a little over 1,200 dollars.
+The price has dropped by 20 percent since last week.
+It comes with a 30-day return policy.
+You've spent about 60 percent of this month's budget.
+I found the same model for 15 dollars less at another store.
+The sale ends at midnight.
+Your refund should show up in three to five business days.
+Preheat the oven to 180 degrees before you start mixing.
+You can swap the butter for olive oil if you like.
+Let the dough rest for at least half an hour.
+The chicken is done when the juices run clear.
+Add a pinch of salt to bring out the sweetness.
+That recipe calls for two cloves of garlic, but I'd use three.
+Soup usually tastes even better the next day.
+Rice needs about twice as much water as grain.
+You'll want to stir it every few minutes so it doesn't stick.
+Leftovers should keep in the fridge for three days.
+I'm not sure, but I can look it up.
+I don't have a strong opinion on that one.
+Both are good choices, honestly.
+That's up to you, but here's what I'd consider.
+I can't see your screen, so could you describe what's on it?
+It might help to restart the app.
+Let me double-check that before I answer.
+I'll keep an eye on it for you.
+That's all I could find on the topic.
+I couldn't find anything recent about that.
+Would you like a few more examples?
+Here's another way to phrase it.
+That sentence reads a bit awkwardly; here's a smoother version.
+I've shortened the paragraph to about half its length.
+The tone is friendly but still professional.
+I've rewritten the intro to make it punchier.
+Your essay is 1,480 words, so you're 20 under the limit.
+I removed the repeated sentence in the third paragraph.
+I'd cut the last line; it weakens the ending.
+That title is clear, but it could be catchier.
+That makes a lot of sense.
+I'll handle it.
+It's raining again.
+Lunch is at noon.
+You're running late.
+The kettle is on.
+Here's your list.
+I can do that.
+That should be fine.
+This one is cheaper.
+That's a bit expensive.
+Not much has changed.
+It's ready whenever you are.
+The store opens at nine.
+She already replied.
+He hasn't answered yet.
+They're on their way.
+We'll see how it goes.
+It's worth a shot.
+I can't do that, sorry.
+Try it now.
+That's a fair question.
+You did the right thing.
+Let's start over.
+It's not that simple.
+Here's the good news.
+Here's the bad news.
+The answer is no.
+There's still time.
+That's the latest version.
+I looked at your spending over the last three months, and subscriptions add up to about 64 dollars a month.
+You could save roughly two hours a week by batching your email into two sessions instead of checking it constantly.
+The museum is free on the first Sunday of each month, but it gets crowded around midday.
+If you leave now, you'll catch the 5:20 bus and get home just before dinner.
+I set up a recurring reminder for your medication at 8 every morning and 8 every evening.
+The school sent a note saying the trip is on, but kids need a packed lunch and a raincoat.
+I found an article that explains the difference between the two mortgage types in plain language.
+Your car is due for its annual service next month, and the garage has slots on the 9th and the 14th.
+It might be simpler to split the bill evenly, which comes to 23.50 each.
+The neighbor's parcel was left at your door, so you may want to drop it round.
+I'd suggest bringing a light jacket, since evenings there can drop to around 10 degrees.
+I've organized your photos from the weekend into a new album called "Lake Trip."
+The doctor's office called to confirm your appointment and asked you to arrive ten minutes early.
+You mentioned wanting to read more, so here are five short novels you could finish in a weekend.
+Their support line is open from 8 am to 8 pm on weekdays, and the wait is usually under ten minutes.
+There are two versions of the form, so make sure you download the one for this year.
+I'd leave a little extra time tomorrow, since there's roadwork on the main road.
+The concert tickets go on sale Friday at 10, and they usually sell out within an hour.
+I've cleaned up the list by removing duplicates and sorting it alphabetically.
+That's the third time this week the delivery has been late, so it might be worth complaining.
+Your password must be at least twelve characters long.
+That link expires in 24 hours.
+You can change this later in settings.
+I've muted notifications until tomorrow morning.
+Do Not Disturb is on until 7 am.
+The battery should last until this evening.
+There's a software update available for your phone.
+Your storage is almost full.
+I found 214 photos that look like duplicates.
+The download is about two gigabytes.
+The Wi-Fi password is on the back of the router.
+Your headphones are connected.
+The printer is out of paper.
+That app hasn't been opened in six months.
+I've cleared your browsing history from the last hour.
+Bluetooth is turned off.
+Your screen time is down 12 percent this week.
+The video is still uploading, about halfway there.
+I've shared the album with your family.
+That file is too large to attach, so I've shared a link instead.
+Sure, here's a joke: why did the scarecrow win an award? Because he was outstanding in his field.
+I can't predict the future, but the trend looks promising.
+If I had to guess, I'd say it's about 70 percent likely.
+The numbers don't quite add up, so let me check again.
+I'm going to assume you meant the newer version.
+Correct me if I'm wrong, but you wanted the blue one.
+To be honest, I'm not sure that's a good idea.
+Let's try a different approach.
+I'll stop here unless you want more detail.
+There's more, but that's the important bit.
+You might find this part interesting.
+This is the step people usually miss.
+It's easier than it sounds.
+Once you've done it once, it's quick.
+That's the gist of it.
+Does that make sense?
+Shall I continue?
+Is that what you were looking for?
+Want me to read it again?
+Anything else I can help with?
+I've moved your 3 pm call to tomorrow at the same time.
+Could you send me the file again? The last one was empty.
+Your weekly summary: 12 emails answered, 4 meetings attended and 2 tasks overdue.

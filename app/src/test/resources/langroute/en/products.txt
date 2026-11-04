@@ -1,0 +1,321 @@
+# English sentences mentioning brands, products, apps, models and software with foreign-looking names.
+Open Tesla.
+Okay to delete MiMo?
+I ordered a Lamborghini poster.
+Restart Jellyfin.
+Open Spotify.
+Play something on Spotify.
+Launch Duolingo.
+Pause Netflix.
+Start Grafana.
+Stop Nextcloud.
+Update Firefox.
+Close Chrome.
+Open Signal.
+Mute WhatsApp.
+Check Telegram.
+Open Obsidian.
+Sync Nextcloud now.
+Restart Kokoro.
+Switch to Piper.
+Use Kokoro for this.
+Try Pocket instead.
+Is Gemini any good?
+Ask Claude.
+Mistral released a new model.
+Qwen is open weights.
+Kimi handles long documents well.
+DeepSeek is cheap to run.
+Install GrapheneOS on the Pixel.
+My Pixel needs a reboot.
+The Pixel 8a battery is great.
+Charge the Pixel.
+Ferrari unveiled a new car.
+Nespresso pods are expensive.
+Lavazza is my usual coffee.
+My Peugeot needs new tires.
+The Renault is in the shop.
+I rented a Vespa for the day.
+Zara has a sale on.
+We bought a shelf at Ikea.
+Ikea instructions are a puzzle.
+Bvlgari makes jewelry and perfume.
+I need a new Moleskine notebook.
+Duolingo reminded me again.
+Spotify Wrapped is out.
+Claude wrote the first draft.
+MiMo is downloading.
+Kokoro sounds natural.
+Piper is fast on a Raspberry Pi.
+Gemini answered in two seconds.
+Mistral Small runs locally.
+Qwen3 is surprisingly good at coding.
+DeepSeek R1 thinks out loud.
+Grafana shows the CPU spike.
+Nextcloud is out of space.
+Jellyfin is transcoding a movie.
+GrapheneOS blocked the app's network access.
+The Pixel Watch needs charging.
+Tesla stock dropped today.
+Tesla pushed a software update to the car.
+My Tesla is charging.
+Lamborghini makes tractors too.
+Maserati is based in Modena.
+Alfa Romeo has a new SUV.
+Fiat 500s are everywhere in Rome.
+Lancia is making a comeback.
+Ducati makes beautiful motorcycles.
+Piaggio makes the Vespa.
+Bugatti built another hypercar.
+Porsche delivered my car late.
+Volkswagen recalled the model.
+Audi changed its logo.
+Mercedes-Benz announced electric vans.
+BMW raised its prices.
+Škoda is very popular in Europe.
+Citroën has quirky designs.
+Cupra is SEAT's sporty brand.
+The Toyota Corolla is reliable.
+The Honda Civic sold out.
+The Nissan Leaf has a short range.
+The Hyundai Ioniq charges fast.
+The Kia Sorento has seven seats.
+Volvo has a reputation for safety.
+Prada opened a new store.
+Gucci is having a show next month.
+Armani suits are pricey.
+Versace launched a perfume.
+Dolce and Gabbana had a runway show.
+Valentino showed a red collection.
+Benetton ads were controversial.
+Ferragamo shoes last forever.
+Louis Vuitton bags are everywhere.
+Hermès raised its prices.
+Chanel No. 5 is a classic.
+Dior released a new lipstick.
+Lacoste polos have a crocodile.
+L'Oréal owns a lot of brands.
+Mango has nice jackets.
+Desigual clothes are colorful.
+Uniqlo has cheap basics.
+Muji sells simple stationery.
+Nintendo announced a new Switch.
+Sony makes the PlayStation.
+Yamaha makes pianos and motorbikes.
+Kawasaki makes motorcycles.
+Shimano gears are reliable.
+Seiko watches are affordable.
+Casio still makes calculators.
+Canon or Nikon?
+Fujifilm has nice colors.
+Olympus cameras are now OM System.
+The Ricoh GR is a great pocket camera.
+Bialetti makes the moka pot.
+Illy coffee is smooth.
+Segafredo is popular in Italy.
+De'Longhi makes espresso machines.
+Smeg fridges look retro.
+Alessi kettles look nice.
+Barilla pasta is in the cupboard.
+Nutella goes on toast.
+Ferrero Rocher is a holiday classic.
+Kinder Bueno is my weakness.
+San Pellegrino or still water?
+Aperol is low in alcohol.
+Campari is bitter.
+Peroni is on tap.
+Moretti is a lager.
+I'll have a Corona with lime.
+Heineken sponsors the league.
+Bonne Maman jam is nice.
+Häagen-Dazs isn't actually Scandinavian.
+Leica cameras cost a fortune.
+Zeiss lenses are sharp.
+Bosch dishwashers are quiet.
+Miele vacuums last decades.
+Siemens makes trains too.
+Adidas or Puma?
+Birkenstock sandals are comfy.
+Haribo gummy bears are in the drawer.
+Rimowa luggage is expensive.
+Lego released a new set.
+Bang and Olufsen speakers sound great.
+Spotify is down.
+My Duolingo streak is at 200 days.
+Firefox blocked the tracker.
+Thunderbird crashed.
+LibreOffice opened the file.
+GIMP is free.
+Blender rendered the scene.
+Inkscape exported the SVG.
+Audacity recorded the clip.
+VLC plays everything.
+OBS is recording.
+Kdenlive crashed again.
+KDE Plasma updated.
+GNOME looks clean.
+Ubuntu released a new version.
+Fedora is my daily driver.
+Debian is rock solid.
+Arch Linux broke after an update.
+Proxmox runs my VMs.
+TrueNAS manages the pool.
+Home Assistant turned the lights off.
+Pi-hole blocked 30 percent of requests.
+Syncthing finished syncing.
+Vaultwarden stores my passwords.
+Bitwarden filled the password.
+Immich backed up the photos.
+Paperless scanned the receipt.
+Forgejo is up.
+Gitea and Forgejo look similar.
+Tailscale connected.
+WireGuard is fast.
+Ollama pulled the model.
+llama.cpp runs it locally.
+LM Studio has a nice UI.
+Whisper transcribed the meeting.
+Kokoro read the article aloud.
+Piper voices are small.
+Pocket can clone a voice from a short clip.
+MiMo Audio is a big model.
+Gemini Flash is quick.
+Gemini Pro is smarter but slower.
+Claude Opus took its time.
+Claude Haiku is fast.
+Mistral Large is impressive.
+Codestral writes good code.
+Qwen Coder fixed the bug.
+Kimi K2 is huge.
+DeepSeek V3 is very cheap.
+Llama models are popular.
+Gemma runs on a laptop.
+Perplexity cited its sources.
+ChatGPT was down earlier.
+Copilot suggested the fix.
+Cursor opened the project.
+Zed is a fast editor.
+Neovim starts instantly.
+VS Code needs an update.
+IntelliJ is indexing.
+Android Studio is slow.
+Xcode needs a lot of disk space.
+Slack is noisy today.
+Discord is lagging.
+Zoom keeps freezing.
+Teams crashed during the call.
+Notion is slow on my phone.
+The Trello board is updated.
+Figma is down.
+Dropbox is full.
+Google Drive synced.
+iCloud storage is full.
+OneDrive keeps nagging me.
+Proton Mail is encrypted.
+Tuta is encrypted email too.
+Fastmail works well.
+Uber is surging.
+Airbnb raised fees.
+Booking.com has a deal.
+Deliveroo is late.
+Vinted sold my jacket.
+My Etsy shop got an order.
+Amazon delivered the box.
+The eBay auction ends tonight.
+The Shopify store is live.
+Stripe sent the payout.
+PayPal flagged the payment.
+My Revolut card is frozen.
+The Wise transfer arrived.
+The Klarna payment is due.
+I've added the Nespresso capsules to your shopping list.
+Should I reorder the Lavazza beans from last time?
+The Tesla Model 3 needs a tire rotation next week.
+Your Spotify Premium renews on the 14th for 11.99.
+Jellyfin finished scanning the new episodes.
+Nextcloud says the backup completed at 3:02 am.
+Grafana alerted that disk usage passed 90 percent.
+Kokoro and Piper both support English, but Kokoro sounds more natural.
+MiMo uses about 14 gigabytes of disk, so deleting it would free a lot of space.
+I can switch the default voice from Pocket to Kokoro if you like.
+Gemini and Claude gave slightly different answers to the same question.
+DeepSeek's pricing is much lower than the others.
+Mistral is a French company, and Qwen comes from Alibaba.
+Kimi is made by Moonshot AI.
+Duolingo says you're on a 42-day streak.
+GrapheneOS just installed a security update on your Pixel.
+Your Pixel 6a is at 12 percent, so plug it in soon.
+The Ikea delivery is booked for Saturday between 8 and noon.
+The Zara return has to be dropped off by Friday.
+Your Vespa insurance renews next month.
+The Peugeot 208 got a good safety rating.
+The Renault Clio is one of the best-selling cars in Europe.
+I found a Moleskine planner on sale for half price.
+The Bvlgari store is on the second floor of the mall.
+The Ferrari museum in Maranello is open daily.
+Lamborghini's headquarters are in Sant'Agata Bolognese.
+That Lamborghini poster should arrive on Thursday.
+Do you want me to cancel the Netflix subscription?
+Should I pause Spotify while you're on the call?
+I'd use Kokoro for long articles and Piper for quick notifications.
+Okay to restart Jellyfin? Two people are watching something.
+The Home Assistant automation turned the porch light on at sunset.
+Syncthing is still copying about 3 gigabytes of photos.
+Immich found 18 new faces to label.
+Ollama has three models downloaded, totaling 22 gigabytes.
+Firefox has 47 tabs open, which might explain the memory use.
+Signal says the message was delivered but not read yet.
+WhatsApp has 12 unread messages in the family group.
+Telegram is asking you to verify a new login.
+Proton Mail flagged that email as suspicious.
+Your Uber is two minutes away, in a grey Toyota Prius.
+The Airbnb host sent the door code.
+Booking.com says check-in is from 3 pm.
+Revolut declined the payment because the card is frozen.
+The PayPal refund has been processed.
+Amazon says the package is arriving tomorrow by 9 pm.
+I can't find the Etsy order confirmation in your inbox.
+The Lego set has 1,200 pieces, so it might take a while.
+Nintendo Switch games are on sale this week.
+The PlayStation is downloading a 40-gigabyte update.
+The Bosch dishwasher finished its cycle.
+Your Miele vacuum needs a new filter.
+I've ordered more Barilla spaghetti and a jar of Nutella.
+The Bialetti needs a new rubber gasket.
+The De'Longhi machine is asking for descaling.
+Do you want the Peroni or the Moretti?
+Should I add San Pellegrino to the order?
+I'd skip the Häagen-Dazs; there's still some in the freezer.
+Leica just announced a new camera, and it's predictably expensive.
+Your Fujifilm camera is connected over Wi-Fi.
+The Canon printer is low on cyan ink.
+Bang and Olufsen headphones are on sale for 30 percent off.
+Is it okay to uninstall Kdenlive?
+Okay to remove the old Qwen model?
+Should I delete Gemma to free up space?
+Can I update Firefox now?
+Want me to open Obsidian?
+Do you want to keep DeepSeek installed?
+Shall I start Grafana?
+Mind if I restart Nextcloud?
+Should I switch to Mistral?
+Turn off the Tesla's sentry mode.
+Lock the Tesla.
+Preheat the Tesla.
+Start the Roomba.
+Pause the Roomba.
+Order more Nespresso pods.
+Reorder Lavazza.
+Book an Uber.
+Message Pedro on Signal.
+Open Duolingo for me.
+Play Kokoro's English voice.
+Read this with Piper.
+Download Pocket again.
+Delete MiMo.
+Remove Kimi from the list.
+Add Qwen to the comparison.
+Compare Gemini and Claude.
+Send it to Claude.
+Use DeepSeek instead.
+Try Mistral next.

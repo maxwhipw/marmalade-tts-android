@@ -1,0 +1,36 @@
+[
+  [["es", "¡Claro!"], ["es", "Ya he actualizado Chrome en tu portátil."], ["es", "Si vuelve a fallar, reinicia el equipo y avísame."]],
+  [["es", "Buenos días."], ["es", "Según AccuWeather, hoy en Madrid hará sol por la mañana, pero por la tarde puede llover."], ["es", "Te recomiendo llevar una chaqueta ligera."], ["es", "¿Quieres que te ponga un recordatorio?"]],
+  [["es", "Perfecto."], ["es", "He reservado la mesa para cuatro personas el sábado a las nueve."], ["es", "Te mandé la confirmación por WhatsApp."]],
+  [["es", "Vale, vamos por partes."], ["es", "Primero abre Spotify y entra en Ajustes."], ["es", "Luego busca la opción de descargas sin conexión."], ["es", "Listo."], ["es", "Así podrás escuchar tus listas en el avión."]],
+
+  [["fr", "Oui."], ["fr", "J'ai bien reçu ton message sur Slack."], ["fr", "Je regarde le problème dès que je sors de réunion."]],
+  [["fr", "Bonjour !"], ["fr", "D'après Google, il fera gris toute la journée à Paris, avec quelques averses en fin d'après-midi."], ["fr", "Pense à prendre un parapluie."]],
+  [["fr", "D'accord."], ["fr", "Pour partager l'écran sur Zoom, clique sur le bouton vert en bas."], ["fr", "Ensuite, choisis la fenêtre que tu veux montrer."], ["fr", "C'est tout."]],
+  [["fr", "Bonne nouvelle !"], ["fr", "Ta commande Amazon est arrivée ce matin."], ["fr", "Le livreur l'a laissée chez la gardienne."], ["fr", "Tu pourras la récupérer ce soir."]],
+
+  [["it", "Perfetto!"], ["it", "Ho aggiornato Chrome stamattina, adesso dovrebbe funzionare."], ["it", "Fammi sapere se il problema si ripresenta."]],
+  [["it", "Certo."], ["it", "Secondo l'app Meteo di Apple, domani a Milano ci saranno ventotto gradi e cielo sereno."], ["it", "È la giornata ideale per una passeggiata sui Navigli."]],
+  [["it", "Allora, vediamo."], ["it", "Per collegare le cuffie Bose, apri le impostazioni Bluetooth del telefono."], ["it", "Tieni premuto il tasto di accensione delle cuffie per cinque secondi."], ["it", "Fatto!"]],
+  [["it", "Ciao Marco!"], ["it", "Ho prenotato il volo con Ryanair per venerdì mattina."], ["it", "Partiamo alle sette e arriviamo a Napoli prima delle nove."], ["it", "Ti mando il biglietto su Telegram."]],
+
+  [["pt", "Claro!"], ["pt", "Já instalei o Firefox no seu computador novo."], ["pt", "Também importei os seus favoritos do navegador antigo."]],
+  [["pt", "Bom dia."], ["pt", "Olhei no Google e hoje em São Paulo vai fazer calor, com máxima de trinta e dois graus."], ["pt", "À noite pode cair uma pancada de chuva."], ["pt", "Leve um guarda-chuva por precaução."]],
+  [["pt", "Tudo certo."], ["pt", "Mandei o relatório para a Ana pelo Gmail há dez minutos."], ["pt", "Ela confirmou que recebeu."]],
+  [["pt", "Vamos lá."], ["pt", "Abra a Netflix e vá até o seu perfil."], ["pt", "Depois toque em Idioma e escolha português."], ["pt", "Pronto."]],
+
+  [["de", "Genau."], ["de", "Ich habe das Update für Windows gestern Abend installiert."], ["de", "Jetzt läuft der Rechner wieder deutlich schneller."]],
+  [["de", "Guten Morgen!"], ["de", "Laut der Wetter-App von Apple bleibt es in Berlin heute trocken, aber ziemlich windig."], ["de", "Am Nachmittag wird es bis zu zwölf Grad warm."]],
+  [["de", "Kein Problem."], ["de", "Um dein Passwort bei Netflix zu ändern, öffne dein Konto in den Einstellungen."], ["de", "Dann klickst du auf Passwort ändern und folgst den Anweisungen."], ["de", "Fertig."]],
+  [["de", "Alles klar."], ["de", "Ich habe beim Italiener einen Tisch für Samstag um acht reserviert."], ["de", "Die Bestätigung kam gerade per Mail von OpenTable."], ["de", "Soll ich Klaus auch Bescheid sagen?"]],
+
+  [["ja", "はい。"], ["ja", "Chromeを最新版にアップデートしておきました。"], ["ja", "もう一度ログインしてみてください。"]],
+  [["ja", "おはようございます。"], ["ja", "Googleの天気予報によると、今日の東京は晴れのち曇りで、最高気温は十八度です。"], ["ja", "夕方から少し冷えるので、上着があると安心です。"]],
+  [["ja", "了解です。"], ["ja", "Spotifyのプレイリストを共有するには、右上のメニューを開いてください。"], ["ja", "それから「共有」をタップして、リンクをコピーします。"], ["ja", "以上です。"]],
+  [["ja", "わかりました。"], ["ja", "金曜日の夜七時に、駅前のお店を三名で予約しました。"], ["ja", "確認のメールがGmailに届いているはずです。"]],
+
+  [["zh", "好的。"], ["zh", "我已经帮你把Chrome更新到最新版本了。"], ["zh", "如果还有问题，请重新启动电脑试试。"]],
+  [["zh", "早上好！"], ["zh", "根据Apple天气，今天北京天气晴朗，最高气温二十二度。"], ["zh", "晚上可能会有点凉，记得带件外套。"]],
+  [["zh", "没问题。"], ["zh", "要在Telegram里发送文件，先打开聊天窗口。"], ["zh", "然后点右下角的加号，选择文件就可以了。"], ["zh", "完成。"]],
+  [["zh", "明白了。"], ["zh", "我已经在Booking上订好了上海的酒店，周五入住。"], ["zh", "确认邮件已经发到你的Outlook邮箱了。"], ["zh", "祝你旅途愉快！"]]
+]

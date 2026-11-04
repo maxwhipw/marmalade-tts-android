@@ -1,0 +1,221 @@
+# Short English status and notification phrases, mostly 2 to 6 words.
+Email sent.
+Message sent.
+Payment sent.
+Build passed.
+File saved.
+Upload complete.
+Connection lost.
+Timer set for ten minutes.
+Reminder deleted.
+Invoice paid.
+Backup finished.
+Call ended.
+Email archived.
+Email deleted.
+Draft saved.
+Draft discarded.
+Message deleted.
+Message delivered.
+Reply sent.
+Photo saved.
+Photos uploaded.
+Video uploaded.
+Document shared.
+Link copied.
+Copied to clipboard.
+Password changed.
+Account created.
+Account deleted.
+Profile updated.
+Settings saved.
+Changes saved.
+Changes discarded.
+Changes reverted.
+Order placed.
+Order shipped.
+Order delivered.
+Order cancelled.
+Package delivered.
+Package picked up.
+Parcel collected.
+Refund issued.
+Refund received.
+Payment received.
+Payment failed.
+Payment declined.
+Transfer complete.
+Transfer pending.
+Bill paid.
+Subscription cancelled.
+Subscription renewed.
+Card added.
+Alarm set.
+Alarm set for 7 am.
+Alarm cancelled.
+Timer started.
+Timer stopped.
+Timer done.
+Time's up.
+Reminder set.
+Reminder set for tomorrow morning.
+Reminder updated.
+Event added.
+Event deleted.
+Meeting scheduled.
+Meeting cancelled.
+Meeting rescheduled.
+Invite sent.
+Invite accepted.
+Invite declined.
+Call started.
+Call missed.
+Call declined.
+Voicemail saved.
+Contact added.
+Contact deleted.
+Contact updated.
+Note saved.
+Note deleted.
+Task added.
+Task completed.
+Task removed.
+List cleared.
+Item added.
+Added to cart.
+Removed from cart.
+Download started.
+Download complete.
+Download failed.
+Upload failed.
+Upload paused.
+Sync complete.
+Sync failed.
+Backup failed.
+Backup started.
+Restore complete.
+Update installed.
+Update available.
+Update failed.
+Restart required.
+App installed.
+App updated.
+App removed.
+Cache cleared.
+History cleared.
+Storage full.
+Battery low.
+Battery at 20 percent.
+Fully charged.
+Wi-Fi connected.
+Wi-Fi disconnected.
+Bluetooth connected.
+Headphones connected.
+Connection restored.
+Network unavailable.
+Signal lost.
+Back online.
+Screen locked.
+Door locked.
+Door unlocked.
+Lights off.
+Lights on.
+Heating turned off.
+Thermostat set to 20 degrees.
+Volume muted.
+Music paused.
+Music resumed.
+Playback stopped.
+Song skipped.
+Track added to playlist.
+Playlist created.
+Podcast downloaded.
+Recording started.
+Recording stopped.
+Recording saved.
+Screenshot saved.
+Scan complete.
+No threats found.
+Login successful.
+Login failed.
+Signed in.
+Signed out.
+Session expired.
+Code verified.
+Verification code sent.
+Access granted.
+Access denied.
+Request approved.
+Request rejected.
+Form submitted.
+Application received.
+Ticket opened.
+Ticket closed.
+Issue resolved.
+Build failed.
+Build started.
+Tests passed.
+Tests failed.
+Deploy complete.
+Deploy failed.
+Server restarted.
+Service stopped.
+Job queued.
+Job finished.
+Export complete.
+Import finished.
+Report generated.
+Printer offline.
+Route calculated.
+Arriving in five minutes.
+You have arrived.
+Ride booked.
+Driver on the way.
+Table reserved.
+Booking confirmed.
+Booking cancelled.
+Check-in complete.
+Boarding pass saved.
+Flight delayed.
+Gate changed.
+Your coffee is ready.
+Dinner is ready.
+The report is ready.
+Your file is ready.
+Your order is ready.
+Your ride is ready.
+The download is ready.
+Your summary is ready.
+The car is ready.
+Your invoice is ready.
+The transcript is ready.
+Laundry is done.
+Dishwasher finished.
+Oven preheated.
+Kettle boiled.
+Translation complete.
+Transcription finished.
+All tasks complete.
+No new messages.
+Inbox cleared.
+Folder created.
+File moved.
+File renamed.
+File deleted.
+File restored.
+Archive extracted.
+Changes pushed.
+Branch merged.
+Pull request opened.
+Comment posted.
+Post published.
+Post scheduled.
+Friend request sent.
+Feedback submitted.
+Goal reached.
+Workout saved.
+Medication logged.
+Focus mode on.
+Do Not Disturb enabled.
+Location shared.
+Location sharing stopped.
