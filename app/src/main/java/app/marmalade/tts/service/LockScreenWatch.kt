@@ -44,7 +44,10 @@ internal class LockScreenWatch(private val context: Context, private val onChang
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_USER_PRESENT)
         }
-        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        // Exported: SystemUI (its own uid, not the system's) sends USER_PRESENT,
+        // and a not-exported receiver never gets it (Android 16 emulator). Both
+        // are protected broadcasts, so no ordinary app can send them.
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
     }
 
     fun stop() {
