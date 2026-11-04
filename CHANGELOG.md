@@ -70,6 +70,8 @@ This project follows [Semantic Versioning](https://semver.org/).
 - **Kitten no longer reads English words into other languages** with
   automatic language on: Spanish or French text got the English readings of
   times, dates and percentages, as Kokoro did.
+- **Chinese with a "・" in a name is no longer read as Japanese**: with
+  automatic language on, "迈克尔・乔丹说" was read with Japanese rules.
 - **"°C" reads "degrees Celsius"**: Kokoro, Kitten and the English voice pack
   said "20 degrees C" ("veinte grados C", "zwanzig Grad C") in every language,
   and Spanish dropped the minus of "-5 °C".

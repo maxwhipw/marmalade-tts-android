@@ -1384,6 +1384,9 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   segment is judged under it, so a heading in an English article stays
   English on a French phone. `LanguageRoute.Utterance` (fragment-to-fragment
   context) is what the eval uses.
+- `LangDetector.script` doesn't count "・", "ー" or "ｰ" as kana (#140): Chinese
+  writes foreign names with the middle dot ("迈克尔・乔丹"), so it read as
+  Japanese; `ChineseNumbers.isChinese` skips the same marks.
 - `LangDetector` normalizes by code point (as the CLI and the training script
   do): a math-styled word (𝐍𝐞𝐰) is letters, so an evidence word always has
   trigram costs.
