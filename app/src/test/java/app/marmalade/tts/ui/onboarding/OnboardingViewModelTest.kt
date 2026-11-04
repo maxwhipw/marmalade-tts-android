@@ -10,6 +10,7 @@ import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.install.EngineInstaller
+import app.marmalade.tts.install.InstallCancelledException
 import app.marmalade.tts.install.InstallException
 import app.marmalade.tts.install.InstallFailure
 import app.marmalade.tts.install.InstallState
@@ -193,6 +194,11 @@ class OnboardingViewModelTest {
             installOutcome(Result.failure(RuntimeException()), InstallState.NotInstalled),
         )
         assertEquals(InstallState.Installed, installOutcome(Result.success(Unit), live))
+        // A cancel (#131) isn't a failure: the row shows the disk state.
+        assertEquals(
+            InstallState.NotInstalled,
+            installOutcome(Result.failure(InstallCancelledException()), InstallState.NotInstalled),
+        )
     }
 
     @Test

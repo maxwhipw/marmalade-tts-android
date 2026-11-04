@@ -32,7 +32,7 @@
 
     <string name="alias_discard_title">बदलाव छोड़ दें?</string>
     <string name="alias_discard">छोड़ दें</string>
-    <string name="alias_keep_editing">बदलाव जारी रखें</string>
+    <string name="alias_keep_editing">संपादन जारी रखें</string>
 
     <!-- Editor sheet -->
     <string name="alias_edit_title">%1$s में बदलाव करें</string>

@@ -575,7 +575,8 @@ open class EngineInstaller @Inject constructor(
      *
      * @return Result.success(Unit) on success, Result.failure(IOException)
      *   on any download / verification / I/O error. The state flow has
-     *   already been updated to Failed before the Result returns.
+     *   already been updated to Failed before the Result returns, or, after
+     *   [cancelInstall], to the disk state with [InstallCancelledException].
      */
     open suspend fun install(
         engineName: String,
@@ -1015,6 +1016,9 @@ open class EngineInstaller @Inject constructor(
         scratchDir.mkdirs()
         archiveTmp.parentFile?.mkdirs()
 
+        // Set once the install can no longer be cancelled, so a later failure
+        // is reported as one even if a Cancel was tapped meanwhile.
+        var pastCancelPoint = false
         return try {
             // Cancelled while it waited for the lock: nothing fetched yet.
             ticket.throwIfCancelled()
@@ -1078,6 +1082,7 @@ open class EngineInstaller @Inject constructor(
             // The last point a Cancel is honoured: past here the old install
             // is being replaced, and stopping halfway would lose both.
             ticket.throwIfCancelled()
+            pastCancelPoint = true
 
             // 4. Delete the archive scratch file — it's served its purpose.
             archiveTmp.delete()
@@ -1144,7 +1149,7 @@ open class EngineInstaller @Inject constructor(
         } catch (t: Throwable) {
             // A cancel shows up as InstallCancelledException from a ticket
             // check, or as whatever the read of the stream it closed threw.
-            if (ticket.cancelled) {
+            if (!pastCancelPoint && ticket.cancelled) {
                 Log.i(TAG, "Install of $label cancelled")
                 discardLeftovers(scratchDir, archiveTmp)
                 sf.value = if (finalDir.isDirectory) verify(finalDir) else InstallState.NotInstalled
@@ -1487,8 +1492,9 @@ open class EngineInstaller @Inject constructor(
         try {
             val rangeResult = httpFetcher.openRange(url, partialBytes) { abort ->
                 liveDownloads[stateKey] = abort
-                // A cancel that landed before this had nothing to abort.
-                if (ticket.cancelled) abort()
+                // A cancel that landed before this had nothing to abort, and
+                // disconnecting before connect() wouldn't stop the connect.
+                ticket.throwIfCancelled()
             }
             val rangeStart = rangeResult.startedAtBytes
             liveDownloads[stateKey] = rangeResult.abort
@@ -2033,11 +2039,6 @@ private const val NO_SPACE_MESSAGE =
     "Not enough free storage for this download. Free up some space and try again."
 
 /**
- * True when [this] or any cause is the filesystem reporting a full disk —
- * Android's `ErrnoException` text is "write failed: ENOSPC (No space left on
- * device)", the JVM's "No space left on device".
- */
-/**
  * One install's view of its target's cancel generation, taken when the install
  * is called: [cancelled] once [EngineInstaller.cancelInstall] has bumped it.
  */
@@ -2051,6 +2052,11 @@ internal class InstallTicket(private val generation: AtomicLong) {
     }
 }
 
+/**
+ * True when [this] or any cause is the filesystem reporting a full disk —
+ * Android's `ErrnoException` text is "write failed: ENOSPC (No space left on
+ * device)", the JVM's "No space left on device".
+ */
 private fun Throwable.isOutOfSpace(): Boolean =
     generateSequence(this) { it.cause }.any { t ->
         val message = t.message ?: return@any false
