@@ -497,7 +497,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         // mappings); handing a French request an English alias voice is
         // how the engine ends up reading French with an American voice.
         if (TtsLocales.toIso2Language(lang) != TtsLocales.BASELINE_LANGUAGE) {
-            // A Pocket primary keeps its voice in the language's Pocket (#68).
+            // A Pocket primary keeps its voice when the language's Pocket answers (#68).
             val primaryPocketKey = TtsLocales.pocketVoiceKeyOf(runBlocking { router.resolveAlias(null)?.voiceId })
             localeDefaultVoice(lang, country, installedVoices(), primaryPocketKey)
                 ?.let { return it.id }
@@ -1014,9 +1014,10 @@ class MarmaladeTtsService : TextToSpeechService() {
      * - On Kitten and Pocket a null column is left completely alone — no
      *   detection, no reroute. The alias has to opt in.
      * - Having opted in, a non-English utterance on one of them prefers
-     *   an installed on-device voice of that language: the language's
-     *   Pocket first, then Kokoro (the reader's rule, so German reaches
-     *   Pocket German, else Kokoro German); with none installed
+     *   an installed on-device voice of that language: Kokoro and the
+     *   language's Pocket in the order PocketLanguages.PREFERRED_ENGINE sets
+     *   (the reader's rule; Kokoro first for now, so German reaches Kokoro
+     *   German, else Pocket German); with none installed
      *   the voice stands and Kitten phonemizes the utterance in its own
      *   detected language (accented, per Max 2026-08-08), while Pocket —
      *   which has no espeak in its path — speaks English.
@@ -1079,10 +1080,11 @@ class MarmaladeTtsService : TextToSpeechService() {
         // primary's voice; seen on the emulator, #60), and checking it
         // blocked this reroute for ordinary apps.
         // The reader's "installed voice of that language" step
-        // (VoiceForLanguage.installedVoiceFor): the language's own Pocket
-        // first (#68; a Pocket voice keeps its voice there), then Kokoro, any
-        // other on-device engine that speaks it next (German → Kokoro German,
-        // #60), never a cloud voice. An English-only voice can't match a
+        // (VoiceForLanguage.installedVoiceFor): Kokoro and the language's own
+        // Pocket (#68; a Pocket voice keeps its voice there) in the order
+        // PocketLanguages.PREFERRED_ENGINE sets (German → Kokoro German for
+        // now, #60), any other on-device engine that speaks it next, never a
+        // cloud voice. An English-only voice can't match a
         // non-English language, so this never swaps one accent for another.
         val voice = VoiceForLanguage.installedVoiceFor(
             language,

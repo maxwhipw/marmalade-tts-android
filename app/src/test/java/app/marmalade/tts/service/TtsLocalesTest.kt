@@ -4,6 +4,7 @@ import android.speech.tts.TextToSpeech
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.PreferredEngine
 import app.marmalade.tts.data.db.VoiceMeta
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -146,18 +147,49 @@ class TtsLocalesTest {
     }
 
     @Test
-    fun `a language's own Pocket outranks Kokoro and Kokoro German (#68)`() {
+    fun `Kokoro and Kokoro German outrank a language's own Pocket while decision 1 is open (#99)`() {
         val german = PocketLanguages.GERMAN.voices
         val french = PocketLanguages.FRENCH.voices
         val voices = listOf(
             voice("$kokoro:ff_siwis", kokoro, "fr-FR"),
             voice("kokoro-de-v1_0:thorsten", "kokoro-de-v1_0", "de-DE"),
         ) + german + french
-        assertEquals(PocketLanguages.GERMAN.defaultVoiceId, TtsLocales.defaultVoiceFor("deu", "DEU", voices)?.id)
-        assertEquals(PocketLanguages.FRENCH.defaultVoiceId, TtsLocales.defaultVoiceFor("fr", null, voices)?.id)
+        assertEquals("kokoro-de-v1_0:thorsten", TtsLocales.defaultVoiceFor("deu", "DEU", voices)?.id)
+        assertEquals("$kokoro:ff_siwis", TtsLocales.defaultVoiceFor("fr", null, voices)?.id)
+        // A Pocket primary goes to Kokoro German too, as before #68.
+        assertEquals("kokoro-de-v1_0:thorsten", TtsLocales.defaultVoiceFor("de", null, voices, "jenny")?.id)
+        // The language's Pocket still answers when Kokoro doesn't speak it here.
+        assertEquals(PocketLanguages.GERMAN.defaultVoiceId, TtsLocales.defaultVoiceFor("de", null, german + french)?.id)
+        assertEquals("pocket-tts-de:jenny", TtsLocales.defaultVoiceFor("de", null, german, "jenny")?.id)
+    }
+
+    @Test
+    fun `flipped to Pocket, a language's own Pocket outranks Kokoro and Kokoro German (#68)`() {
+        val pocketFirst = PocketLanguages.PREFERRED_ENGINE.mapValues { PreferredEngine.POCKET }
+        val german = PocketLanguages.GERMAN.voices
+        val french = PocketLanguages.FRENCH.voices
+        val voices = listOf(
+            voice("$kokoro:ff_siwis", kokoro, "fr-FR"),
+            voice("kokoro-de-v1_0:thorsten", "kokoro-de-v1_0", "de-DE"),
+        ) + german + french
+        assertEquals(
+            PocketLanguages.GERMAN.defaultVoiceId,
+            TtsLocales.defaultVoiceFor("deu", "DEU", voices, preferred = pocketFirst)?.id,
+        )
+        assertEquals(
+            PocketLanguages.FRENCH.defaultVoiceId,
+            TtsLocales.defaultVoiceFor("fr", null, voices, preferred = pocketFirst)?.id,
+        )
+        assertEquals("pocket-tts-de:jenny", TtsLocales.defaultVoiceFor("de", null, voices, "jenny", pocketFirst)?.id)
         // Kokoro still answers a language no Pocket engine speaks, or one not installed.
-        assertEquals("$kokoro:ff_siwis", TtsLocales.defaultVoiceFor("fr", "FR", voices - french.toSet())?.id)
-        // Dutch: only Pocket speaks it.
+        assertEquals(
+            "$kokoro:ff_siwis",
+            TtsLocales.defaultVoiceFor("fr", "FR", voices - french.toSet(), preferred = pocketFirst)?.id,
+        )
+    }
+
+    @Test
+    fun `Dutch, which only Pocket speaks, gets Pocket Dutch`() {
         assertEquals("pocket-tts-nl:alba", TtsLocales.defaultVoiceFor("nld", "NLD", PocketLanguages.DUTCH.voices)?.id)
         assertEquals(TextToSpeech.LANG_COUNTRY_AVAILABLE, TtsLocales.availability("nld", "NLD", listOf("nl-NL")))
     }

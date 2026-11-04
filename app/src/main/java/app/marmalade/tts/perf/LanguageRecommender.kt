@@ -2,6 +2,7 @@ package app.marmalade.tts.perf
 
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
+import app.marmalade.tts.data.PreferredEngine
 import app.marmalade.tts.install.EngineDescriptor
 import java.util.Locale
 
@@ -91,9 +92,11 @@ data class LocaleRecommendation(
  *  - **Any other language**: only engines that speak it natively
  *    ([EngineDescriptor.languageCodes]); the accented tier
  *    ([EngineDescriptor.partialLanguageCodes]) is never recommended (Max,
- *    2026-09-20). Best first: the language's own Pocket (as in English),
- *    then a Kokoro trained on the language alone (Kokoro German), then the
- *    multilingual Kokoro, then anything else. The first predicted to keep up
+ *    2026-09-20). Best first: a Kokoro trained on the language alone (Kokoro
+ *    German), then the multilingual Kokoro, then the language's own Pocket,
+ *    then anything else. Pocket moves to the front for a language that
+ *    [PocketLanguages.PREFERRED_ENGINE] sets to Pocket or leaves out (#99
+ *    decision 1, open). The first predicted to keep up
  *    ([EngineRecommender.RECOMMENDED_MAX_RTF]) is the pick; when none does,
  *    the fastest, because an engine that speaks the language beats one that
  *    can't (the card then also warns that it may be slow). With no probe
@@ -107,6 +110,7 @@ object LanguageRecommender {
         languages: List<Locale>,
         probe: DeviceProbe?,
         offered: List<EngineDescriptor>,
+        preferred: Map<String, PreferredEngine> = PocketLanguages.PREFERRED_ENGINE,
     ): LocaleRecommendation {
         val speed = probe?.let { EngineRecommender.recommend(it, offered.map { d -> d.name }) }
         val signal = probe.takeIf { speed != null }
@@ -117,7 +121,7 @@ object LanguageRecommender {
         val picks = distinct.map { locale ->
             if (locale.language == "en") return@map LanguagePick(locale, english, native = true)
             val native = offered.filter { d -> !isCantonese(locale) && d.languageCodes.any { languageOf(it) == locale.language } }
-                .sortedBy(::preference)
+                .sortedBy { preference(it, PocketLanguages.prefersPocket(locale.language, preferred)) }
             val pick = when {
                 native.isEmpty() -> null
                 signal == null -> native.first()
@@ -131,12 +135,22 @@ object LanguageRecommender {
         return LocaleRecommendation(picks, speed, signal)
     }
 
-    /** Lower is better among the engines that speak a language. */
-    private fun preference(d: EngineDescriptor): Int = when {
-        PocketLanguages.isPocket(d.name) -> 0
-        d.name.startsWith("kokoro") && d.languageCodes.size == 1 -> 1
-        d.name.startsWith("kokoro") -> 2
-        else -> 3
+    /**
+     * Lower is better among the engines that speak a language: its Pocket
+     * and the Kokoros (one-language Kokoro German before Kokoro) first, in
+     * the order [PocketLanguages.prefersPocket] gives ([pocketFirst]).
+     */
+    private fun preference(d: EngineDescriptor, pocketFirst: Boolean): Int {
+        val kokoro = when {
+            !d.name.startsWith("kokoro") -> null
+            d.languageCodes.size == 1 -> 0
+            else -> 1
+        }
+        return when {
+            PocketLanguages.isPocket(d.name) -> if (pocketFirst) 0 else 2
+            kokoro != null -> kokoro + if (pocketFirst) 1 else 0
+            else -> 3
+        }
     }
 
     private fun languageOf(tag: String): String = Locale.forLanguageTag(tag).language

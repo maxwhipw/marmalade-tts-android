@@ -181,9 +181,10 @@ object VoiceForLanguage {
 
     /**
      * The on-device voice among [voices] that speaks [language], or null:
-     * the language's Pocket engine first (in [preferVoiceKey], the voice the
-     * user is on, when they are on a Pocket voice), then Kokoro, then catalog
-     * order ([TtsLocales.defaultVoiceFor]). Region is deliberately not asked
+     * Kokoro and the language's Pocket engine (in [preferVoiceKey], the voice
+     * the user is on, when they are on a Pocket voice) in the order
+     * [app.marmalade.tts.data.PocketLanguages.PREFERRED_ENGINE] sets, then
+     * catalog order ([TtsLocales.defaultVoiceFor]). Region is deliberately not asked
      * for: detection knows the language, not the country. Never a cloud voice
      * (the privacy rule above).
      */

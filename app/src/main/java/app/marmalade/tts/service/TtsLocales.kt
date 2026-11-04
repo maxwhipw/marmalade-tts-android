@@ -2,8 +2,10 @@ package app.marmalade.tts.service
 
 import android.speech.tts.TextToSpeech
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
+import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.PreferredEngine
 import app.marmalade.tts.data.db.VoiceMeta
 import java.util.Locale
 
@@ -75,10 +77,10 @@ internal object TtsLocales {
      * Pick the voice to speak a [lang]/[country] request with, out of
      * [voices] (already filtered to what's installed).
      *
-     * Engine order: the language's own Pocket engine first (#68: trained on
-     * that one language, the engine setup recommends for it, as Pocket is
-     * for English), then Kokoro, the multilingual engine and for most
-     * languages the only other answer, then the rest. Within an engine the
+     * Engine order: Kokoro (or Kokoro German) and the language's own Pocket
+     * engine (#68) first, in the order [PocketLanguages.prefersPocket] gives
+     * for the language ([preferred], #99 decision 1: Kokoro first for now),
+     * then the rest. Within an engine the
      * first catalog row for the language wins, which keeps the choice stable
      * across calls, except that a Pocket engine speaks with [preferVoiceKey]
      * when it has that voice: every Pocket language has English Pocket's
@@ -92,16 +94,20 @@ internal object TtsLocales {
         country: String?,
         voices: List<VoiceMeta>,
         preferVoiceKey: String? = null,
+        preferred: Map<String, PreferredEngine> = PocketLanguages.PREFERRED_ENGINE,
     ): VoiceMeta? {
         val language = toIso2Language(lang) ?: return null
         val region = toIso2Region(country)
         val candidates = voices.filter { parse(it.languageCode)?.first == language }
         if (candidates.isEmpty()) return null
+        val pocketFirst = PocketLanguages.prefersPocket(language, preferred)
         val order = compareBy<VoiceMeta> {
+            val pocket = it.engine in PocketLanguages.engineNames ||
+                (it.engine == PocketVoiceCatalog.ENGINE && preferVoiceKey != null)
+            val kokoro = it.engine == KokoroDirectVoiceCatalog.ENGINE || it.engine == KokoroGermanVoiceCatalog.ENGINE
             when {
-                it.engine in PocketLanguages.engineNames -> 0
-                it.engine == PocketVoiceCatalog.ENGINE && preferVoiceKey != null -> 0
-                it.engine == KokoroDirectVoiceCatalog.ENGINE -> 1
+                pocket -> if (pocketFirst) 0 else 1
+                kokoro -> if (pocketFirst) 1 else 0
                 else -> 2
             }
         }.thenBy { !(PocketLanguages.isPocket(it.engine) && it.id.substringAfter(':') == preferVoiceKey) }

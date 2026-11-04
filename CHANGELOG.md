@@ -10,16 +10,17 @@ This project follows [Semantic Versioning](https://semver.org/).
   Dutch** (GitHub #30): six new downloads on the Engines screen, one per
   language, each Kyutai's Pocket model trained on that language, with the
   same ten voices as English Pocket. Numbers, times, dates, prices,
-  temperatures and percentages are read in the engine's own language. Apps
-  that ask Marmalade for one of these languages get its Pocket voice once it
-  is installed, and someone who reads with a Pocket voice keeps that voice:
+  temperatures and percentages are read in the engine's own language. Where
+  Kokoro also speaks the language and is installed, Kokoro still answers apps
+  that ask for it; Dutch, or a language whose Kokoro you don't have, gets its
+  Pocket voice, and someone who reads with a Pocket voice keeps it there:
   Jenny reads German as Jenny.
 
 ### Changed
 - **Engines are recommended by your languages** (GitHub #30): setup and the
   Engines screen now recommend an engine for each language in your phone's
   language list, one that speaks it natively and keeps up on your phone, so a
-  German speaker is offered Pocket TTS German rather than English Pocket.
+  German speaker is offered Kokoro German rather than English Pocket.
   Recommended engines and the ones you have come first; the rest sit behind
   "Show more engines". If no engine speaks one of your languages yet, the
   screen says so and recommends for English.

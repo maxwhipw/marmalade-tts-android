@@ -1113,9 +1113,14 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   which on Android 13+ puts a per-app language first; kept on purpose, it's
   a language the user reads). English keeps `EngineRecommender`'s pick. Any
   other language takes only engines that speak it natively (never the
-  accented `partialLanguageCodes` tier, Max 2026-09-20), best first: its
-  own Pocket, a one-language Kokoro (Kokoro German), the multilingual
-  Kokoro, the rest; the first predicted ≤ 0.6, else the fastest (then it
+  accented `partialLanguageCodes` tier, Max 2026-09-20), best first: a
+  one-language Kokoro (Kokoro German), the multilingual Kokoro, its own
+  Pocket, the rest, with Pocket moved first where
+  `PocketLanguages.PREFERRED_ENGINE` says so. That table is #99 decision 1,
+  open until an intelligibility measurement: Kokoro for de/fr/es/pt/it
+  today, a one-line flip per language, also read by
+  `TtsLocales.defaultVoiceFor` for routing. Then the first predicted ≤ 0.6,
+  else the fastest (then it
   also wears "May be slow"); with no probe signal, the best. A language
   nothing speaks gets the English pick, flagged (`native = false`), and
   the UI says so (`UnspokenLanguagesNote`). `LocaleRecommendation.split`
@@ -1474,8 +1479,9 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   (`MarmaladeTtsService`) keeps its own per-utterance rerouting, only for
   an auto-detect Kitten/Pocket alias and only to an installed voice
   (`resolveUtteranceLanguage` → `VoiceForLanguage.installedVoiceFor`, the
-  reader's step: the language's own Pocket first (#68), then Kokoro, then
-  e.g. Kokoro German, never cloud; #60).
+  reader's step: Kokoro (or Kokoro German) and the language's own Pocket
+  (#68) in the order `PocketLanguages.PREFERRED_ENGINE` sets, then the
+  rest, never cloud; #60).
   `request.voiceName` doesn't block it: Android fills it in from
   `onGetDefaultVoiceNameFor` for any client that calls `setLanguage`
   (emulator-verified), and a deliberate pick never carries "auto"
