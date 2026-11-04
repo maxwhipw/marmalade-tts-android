@@ -712,12 +712,15 @@ open class EngineInstaller @Inject constructor(
     /**
      * Remove the voice pack [packId] from disk, leaving the engine's other
      * packs alone. Idempotent. Releases the pack's engine first so we never
-     * delete a model file ORT still has mapped.
+     * delete a model file ORT still has mapped. Like [uninstall], it first
+     * cancels a running install of the pack rather than waiting out its whole
+     * download for the lock (#141).
      */
     open suspend fun uninstallPack(packId: String): Result<Unit> = withContext(Dispatchers.IO) {
         val pack = VoicePackCatalog.byId(packId)
             ?: return@withContext Result.failure(IOException("Unknown voice pack: $packId"))
         val key = packStateKey(packId)
+        cancelTarget(key)
         installMutex(key).withLock {
             try {
                 engineHandle.releasePack(pack.engine, pack.id)

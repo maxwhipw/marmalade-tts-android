@@ -143,6 +143,26 @@ class EngineInstallerRaceTest {
     }
 
     @Test
+    fun `uninstalling a pack stops its running install`() = runTest {
+        val (pack, archive) = pack()
+        val connecting = GatedFetcher(archive)
+        installer = TestInstaller(EngineFilesDir { filesDir }, FakeNativeEngineHandle(), connecting)
+
+        val install = async(start = CoroutineStart.UNDISPATCHED) { installer.installPack(pack) {} }
+        connecting.awaitStall()
+        assertTrue(installer.uninstallPack(pack.id).isSuccess)
+        connecting.open()
+
+        assertTrue(
+            "the install wasn't cancelled: ${install.await()}",
+            install.await().exceptionOrNull() is InstallCancelledException,
+        )
+        assertFalse("the uninstall's cancel never reached the download", connecting.timedOut)
+        assertFalse(File(filesDir, "engines/${pack.engine}/packs/${pack.id}").exists())
+        assertEquals(InstallState.NotInstalled, installer.packState(pack.id).value)
+    }
+
+    @Test
     fun `an uninstall waits for an install that is already swapping in`() = runTest {
         val (descriptor, archive) = bundle()
         fetcher.payloads[descriptor.archive.url] = archive
