@@ -94,7 +94,7 @@ class PocketDevEngine @Inject constructor(
     private val loadLock = Mutex()
     private val synthLock = Mutex()
 
-    private var env: OrtEnvironment? = null
+    @Volatile private var env: OrtEnvironment? = null
     private var bundle: PocketBundle? = null
     private var tokenizer: PocketTokenizer? = null
     private var bosBeforeVoice: FloatArray? = null
@@ -161,7 +161,12 @@ class PocketDevEngine @Inject constructor(
     }
 
     private fun doLoad() {
-        val ort = OrtEnvironment.getEnvironment().also { env = it }
+        // Build against the local [ort] and publish [env] last:
+        // ensureModelLoaded's unlocked fast path treats env != null as
+        // loaded, so an early publish let a synth that started mid-load (the
+        // Speak screen's preload, then a speak) find no bundle (#141
+        // CORRECT-21). Same as PocketEngine.doLoad.
+        val ort = OrtEnvironment.getEnvironment()
         bundle = PocketBundle.load(File(engineDir, "bundle.json"))
         tokenizer = PocketTokenizer.load(File(engineDir, "tokenizer.model"))
 
@@ -185,6 +190,7 @@ class PocketDevEngine @Inject constructor(
             flowLmMainSession = createSession(ort, it, files.flowLmMain)
             flowLmFlowSession = createSession(ort, it, files.flowLmFlow)
         }
+        env = ort
     }
 
     private fun createSession(ort: OrtEnvironment, opts: OrtSession.SessionOptions, name: String): OrtSession {
