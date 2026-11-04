@@ -1580,6 +1580,13 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     `VoiceForLanguage.installedVoiceFor`); a cloud voice answers only for a
     language no on-device voice speaks. Whether other apps may pick or be
     offered cloud voices at all is #122.
+  - **Country matches** (`TtsLocales.availability`): a language/region is
+    `LANG_COUNTRY_AVAILABLE` when an installed voice carries that region;
+    English with any voice installed is at least `LANG_AVAILABLE`, and en-US
+    always a country match (en-GB is one only with a British voice, #116).
+    `TtsLocalesTest` walks every released catalog row, so a pack released in
+    a language the ISO maps lack (the staged is/uk/sv/kk/nb packs) fails
+    there instead of shipping as `LANG_NOT_SUPPORTED`.
   - **No voice installed** (a fresh install: the APK carries none, #112):
     English is `LANG_MISSING_DATA` (`TtsLocales.availability`, matching
     CheckVoiceDataActivity's "eng-USA unavailable"), `onGetVoices` is

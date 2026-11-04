@@ -1,13 +1,19 @@
 package app.marmalade.tts.service
 
 import android.speech.tts.TextToSpeech
+import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
+import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.PreferredEngine
+import app.marmalade.tts.data.VitsVoiceCatalog
+import app.marmalade.tts.data.isVoiceReleased
 import app.marmalade.tts.data.db.VoiceMeta
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -81,6 +87,41 @@ class TtsLocalesTest {
             TextToSpeech.LANG_AVAILABLE,
             TtsLocales.availability("en", null, japaneseOnly),
         )
+    }
+
+    @Test
+    fun `an installed british voice makes en-GB a country match`() {
+        // #116: the English branch counted only US as a country match, so
+        // en-GB stayed LANG_AVAILABLE with Kokoro's bf_*/bm_* voices or the
+        // Jenny pack installed.
+        val british = listOf("en-US", "en-GB")
+        assertEquals(TextToSpeech.LANG_COUNTRY_AVAILABLE, TtsLocales.availability("en", "GB", british))
+        assertEquals(TextToSpeech.LANG_COUNTRY_AVAILABLE, TtsLocales.availability("eng", "GBR", british))
+        // en-US stays the country match it always was, British voices only.
+        assertEquals(TextToSpeech.LANG_COUNTRY_AVAILABLE, TtsLocales.availability("eng", "USA", listOf("en-GB")))
+        // Another English region with no voice of its own is language-level.
+        assertEquals(TextToSpeech.LANG_AVAILABLE, TtsLocales.availability("en", "AU", british))
+    }
+
+    @Test
+    fun `every language and region a listed voice carries is a country match`() {
+        // Each released catalog row the system route can advertise, with
+        // only that voice installed, in both the alpha-2 and the alpha-3
+        // forms callers use. A newly released pack in an unmapped language
+        // fails here instead of shipping as LANG_NOT_SUPPORTED.
+        val catalog = KokoroDirectVoiceCatalog.voices + KokoroGermanVoiceCatalog.voices +
+            KittenDirectVoiceCatalog.voices + PocketVoiceCatalog.voices +
+            PocketLanguages.all.flatMap { it.voices } + VitsVoiceCatalog.voices
+        val tags = catalog.filter { isVoiceReleased(it) }.map { it.languageCode }.distinct()
+        for (tag in tags) {
+            val (lang, region) = tag.split('-')
+            val iso3 = TtsLocales.iso3TripleFor(tag)
+            assertNotNull("$tag has no ISO-639-3 mapping", iso3)
+            assertEquals(tag, TextToSpeech.LANG_COUNTRY_AVAILABLE, TtsLocales.availability(lang, region, listOf(tag)))
+            assertEquals(tag, TextToSpeech.LANG_COUNTRY_AVAILABLE, TtsLocales.availability(iso3!![0], iso3[1], listOf(tag)))
+        }
+        // The catalog does reach beyond US English and the Kokoro set.
+        assertTrue(tags.containsAll(listOf("en-US", "en-GB", "de-DE", "nl-NL", "pt-BR", "zh-CN")))
     }
 
     @Test
