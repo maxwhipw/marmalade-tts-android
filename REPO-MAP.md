@@ -1936,14 +1936,19 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   Its receiver is registered **exported**: SystemUI, under its own uid, sends
   USER_PRESENT, and a `RECEIVER_NOT_EXPORTED` receiver never gets it.
 
-- **Android 14+ sends no low-memory signal to a foreground process (#128).**
-  Since API 34, `onTrimMemory` never gets RUNNING_LOW/CRITICAL/MODERATE/COMPLETE
-  and `onLowMemory` is never called; a process held by a foreground service
-  never gets BACKGROUND either. `EngineResidency` therefore checks
-  `ActivityManager.MemoryInfo.lowMemory` on every sweep (each synthesis start
-  sweeps) as well as taking `onTrimMemory` from the Application. Under
-  pressure it ignores Persistent keepalive and releases engines idle longer
-  than `PRESSURE_IDLE_MS` (1 min), never the selected one or one mid-synthesis.
+- **Low memory overrides keep-loaded only on a critical signal (#128).**
+  Under pressure `EngineResidency` ignores Persistent keepalive and releases
+  engines idle longer than `PRESSURE_IDLE_MS` (1 min), never the selected one
+  or one mid-synthesis. The trigger, per API level:
+  - **API ≤ 33:** `onTrimMemory` (from the Application) with RUNNING_CRITICAL
+    or COMPLETE. Never UI_HIDDEN, BACKGROUND, RUNNING_LOW, RUNNING_MODERATE or
+    MODERATE: those arrive in ordinary use, and a trigger that fires there
+    leaves Smart keep-loaded never keeping anything (Max, 2026-11-03).
+  - **API 34+:** `ActivityManager.MemoryInfo.lowMemory`, checked on every
+    sweep (each synthesis start sweeps). Since API 34 `onTrimMemory` never
+    gets RUNNING_* or COMPLETE, `onLowMemory` is never called, and a process
+    held by a foreground service never gets BACKGROUND either, so there is no
+    callback to wait for. Skipped below API 34, where the trim levels serve.
 
 - **Device transfer carries everything but the cloud API keys (#128).**
   `allowBackup="false"` may not stop Android 12+ device-to-device transfer
