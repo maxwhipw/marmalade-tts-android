@@ -1,6 +1,7 @@
 package app.marmalade.tts.phonemizer
 
 import android.util.Log
+import app.marmalade.tts.engine.pocket.PocketNumbers
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -129,15 +130,16 @@ class EspeakPhonemizer(
      * digits ([stripDigits], #48) and dots inside a word ([stripInWordDots],
      * #62).
      *
-     * Spanish text first goes through [EsTextFixups] (old spelling's
-     * standalone "á" otherwise reads as "a acentuada").
+     * The text first goes through [textFor]: Spanish's old-spelling accents
+     * (a standalone "á" otherwise reads as "a acentuada"), dates and prices
+     * in French, Spanish, Portuguese and Italian, and degrees.
      */
     fun phonemize(text: String, voice: String, tie: Boolean = false): String {
         if (!opened.get()) {
             Log.w(TAG, "phonemize called on a closed phonemizer")
             return ""
         }
-        val input = DegreeFixups.apply(if (voice.startsWith("es")) EsTextFixups.apply(text) else text, voice)
+        val input = textFor(text, voice)
         val raw = stripInWordDots(
             stripDigits(
                 stripLanguageFlags(
@@ -231,6 +233,20 @@ class EspeakPhonemizer(
          * in [init] — this string just gets dlopen a handle for dlsym.
          */
         const val APK_LIB_NAME: String = "libespeak-ng.so"
+
+        /**
+         * The text espeak [voice] is given for [text]: Spanish's old-spelling
+         * accents ([EsTextFixups]), then French, Spanish, Portuguese and
+         * Italian dates and prices in words (Pocket's spell-out,
+         * [PocketNumbers.datesAndMoney], #102), then degrees ([DegreeFixups]).
+         * Since #136 those four languages reach espeak with their digits and
+         * symbols as written, and espeak reads "3/11/2026" as "tres barra
+         * once barra…" and "R$ 12,50" as "ere dólar doce coma cincuenta".
+         */
+        internal fun textFor(text: String, voice: String): String {
+            val es = if (voice.startsWith("es")) EsTextFixups.apply(text) else text
+            return DegreeFixups.apply(PocketNumbers.datesAndMoney(es, voice.substringBefore('-').lowercase()), voice)
+        }
 
         /**
          * espeak language-switch flags in raw output: `(en)` / `(fr)`, or

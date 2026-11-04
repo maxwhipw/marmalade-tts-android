@@ -1305,9 +1305,15 @@ and `MarmaladeSynthService` is its foreground host. System TTS
 - `preprocessing/ProsodyApplier.kt` — applies emotion to engine
   params (speed, energy)
 - Per-language text fixups that every engine needs live at the espeak
-  choke point, `phonemizer/EspeakPhonemizer.phonemize`, not in the rule
+  choke point, `phonemizer/EspeakPhonemizer.phonemize` (its text step is
+  `EspeakPhonemizer.textFor`), not in the rule
   set: `EsTextFixups` (Spanish voices, before espeak: old spelling's
   standalone á/é/ó/ú → a/e/o/u, else espeak says "a acentuada", #26),
+  dates and prices for fr/es/it/pt (before espeak, #102:
+  `PocketNumbers.datesAndMoney`, Pocket's own spell-out: "3/11/2026" → "tres
+  de noviembre de dos mil veintiséis", "R$ 12,50" → "doce reales con
+  cincuenta"; espeak read "tres barra once barra…" and "ere dólar…"; clock
+  times, percent and plain numbers espeak reads right, so they stay digits),
   `DegreeFixups` (en/es/fr/it/pt/de, before espeak: "20 °C" → "20 grados
   Celsius"; espeak spells the scale letter, and drops the minus of "-5°" in
   Spanish, #138) and `EnPhonemeFixups` (English voices, after espeak: IPA

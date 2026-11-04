@@ -98,6 +98,13 @@ class PocketLanguageTextTest {
         assertEquals("veinte dólares", numbers("US\$20", "es"))
         assertEquals("douze francs cinquante", numbers("CHF 12.50", "fr"))
         assertEquals("tre franchi", numbers("3 CHF", "it"))
+        // Reais and US dollars in all four (#102); French and Italian read
+        // "R$ 12,50" as "R douze dollars cinquante" before.
+        assertEquals("doce reales con cincuenta", numbers("R\$ 12,50", "es"))
+        assertEquals("un réal", numbers("R\$ 1", "fr"))
+        assertEquals("dodici reais e cinquanta", numbers("R\$ 12,50", "it"))
+        assertEquals("cinq dollars", numbers("US\$ 5", "fr"))
+        assertEquals("un dollaro", numbers("US\$ 1", "it"))
         // Only as a word of its own.
         assertEquals("BR cinco dólares", numbers("BR\$ 5", "pt"))
     }

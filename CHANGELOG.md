@@ -70,6 +70,12 @@ This project follows [Semantic Versioning](https://semver.org/).
 - **Kitten no longer reads English words into other languages** with
   automatic language on: Spanish or French text got the English readings of
   times, dates and percentages, as Kokoro did.
+- **Typed dates and prices read naturally in French, Spanish, Italian and
+  Portuguese** on Kokoro (and Kitten with automatic language on):
+  "3/11/2026" was read "tres barra once barra dos mil veintiséis" (now "tres
+  de noviembre de dos mil veintiséis", day first), "R$ 12,50" "ere dólar doce
+  coma cincuenta" and "US$ 5" "us dólar cinco". Pocket's French and Italian
+  voices now read "R$" and "US$" as reais and dollars too.
 - **Chinese with a "・" in a name is no longer read as Japanese**: with
   automatic language on, "迈克尔・乔丹说" was read with Japanese rules.
 - **"°C" reads "degrees Celsius"**: Kokoro, Kitten and the English voice pack
