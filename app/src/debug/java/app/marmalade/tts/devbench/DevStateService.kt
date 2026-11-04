@@ -68,10 +68,17 @@ class DevStateService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    /**
+     * Starts still running. The service stops when the last one ends, so a
+     * quick start (a speak) can't stop it under a long one (a memory poll).
+     */
+    private val running = java.util.concurrent.atomic.AtomicInteger()
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         BenchDevice.startForeground(this, NOTIFICATION_ID, "Setting developer state")
+        running.incrementAndGet()
         scope.launch {
             try {
                 if (intent?.hasExtra(EXTRA_ONBOARDED) == true) {
@@ -105,7 +112,7 @@ class DevStateService : Service() {
                         "kittenRtf=${settings.kittenRtfMeasurement.first()?.rtf}",
                 )
             } finally {
-                stopSelf(startId)
+                if (running.decrementAndGet() == 0) stopSelf()
             }
         }
         return START_NOT_STICKY
