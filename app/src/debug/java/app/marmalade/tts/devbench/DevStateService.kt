@@ -51,6 +51,11 @@ import kotlinx.coroutines.launch
 // `--es alias <name>` (issue #96) reads it with that alias instead of the bare
 // voice (its pause between sentences, effect and speed), as the reader's
 // voice sheet does when an alias is picked.
+//
+// Issue #128: `--ei memPollSeconds <n>` [`--ei memPollEvery <s>`, default 3]
+// logs ActivityManager.MemoryInfo every s seconds for n seconds, staying in
+// the foreground meanwhile, as `DevState: mem low=… avail=…MB threshold=…MB`,
+// then a summary line: how often the phone said lowMemory in ordinary use.
 // -----------------------------------------------------------------------------
 
 @AndroidEntryPoint
@@ -90,6 +95,9 @@ class DevStateService : Service() {
                 if (intent?.getBooleanExtra(EXTRA_STOP, false) == true) {
                     narrator.stop()
                     Log.i(TAG, "stop")
+                }
+                if (intent?.hasExtra(EXTRA_MEM_POLL_SECONDS) == true) {
+                    pollMemory(intent.getIntExtra(EXTRA_MEM_POLL_SECONDS, 0), intent.getIntExtra(EXTRA_MEM_POLL_EVERY, 3))
                 }
                 Log.i(
                     TAG,
@@ -137,6 +145,25 @@ class DevStateService : Service() {
         Log.i(TAG, "read file=$name voice=$voiceId alias=${alias?.name} pauseMs=${alias?.sentencePauseMs} blocks=${paragraphs.size}")
     }
 
+    /** Logs [android.app.ActivityManager.MemoryInfo] every [everySeconds] for [seconds], then how often it was low. */
+    private suspend fun pollMemory(seconds: Int, everySeconds: Int) {
+        val am = getSystemService(android.app.ActivityManager::class.java)
+        var samples = 0
+        var low = 0
+        var minHeadroomMb = Long.MAX_VALUE
+        val end = android.os.SystemClock.elapsedRealtime() + seconds * 1000L
+        while (android.os.SystemClock.elapsedRealtime() < end) {
+            val info = android.app.ActivityManager.MemoryInfo().also(am::getMemoryInfo)
+            samples++
+            if (info.lowMemory) low++
+            val headroomMb = (info.availMem - info.threshold) / MB
+            minHeadroomMb = minOf(minHeadroomMb, headroomMb)
+            Log.i(TAG, "mem low=${info.lowMemory} avail=${info.availMem / MB}MB threshold=${info.threshold / MB}MB headroom=${headroomMb}MB")
+            kotlinx.coroutines.delay(everySeconds * 1000L)
+        }
+        Log.i(TAG, "mem summary samples=$samples low=$low minHeadroom=${minHeadroomMb}MB")
+    }
+
     override fun onDestroy() {
         scope.cancel()
         super.onDestroy()
@@ -153,6 +180,9 @@ class DevStateService : Service() {
         const val EXTRA_READ_FILE = "readFile"
         const val EXTRA_READER_SPEED = "readerSpeed"
         const val EXTRA_STOP = "stop"
+        const val EXTRA_MEM_POLL_SECONDS = "memPollSeconds"
+        const val EXTRA_MEM_POLL_EVERY = "memPollEvery"
+        const val MB = 1024L * 1024L
         const val NOTIFICATION_ID = 0xB3
     }
 }
