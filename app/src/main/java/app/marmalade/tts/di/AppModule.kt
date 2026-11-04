@@ -192,7 +192,8 @@ object AppModule {
      * Routes the installer's `NativeEngineHandle` to the live engine
      * singletons so installs, updates and uninstalls can release JNI handles
      * before replacing or deleting model files. Only the engine being touched
-     * is released — releasing all of them aborted whatever unrelated engine
+     * is released, and for a voice pack only that pack (#119): releasing all
+     * of them aborted whatever unrelated engine
      * was mid-read (and could pull a Pocket session out from under a running
      * synthesis). See [NativeEngineHandle.routing] for the unknown-name
      * fallback. Unit tests substitute a no-op.
@@ -200,7 +201,10 @@ object AppModule {
     @Provides
     @Singleton
     fun provideNativeEngineHandle(engines: EngineRegistry): NativeEngineHandle =
-        NativeEngineHandle.routing(engines.onDevice.associate { it.engineName to it::release })
+        NativeEngineHandle.routing(
+            engines.onDevice.associate { it.engineName to it::release },
+            engines.onDevice.associate { it.engineName to it::releasePack },
+        )
 
     /**
      * Device capability probe seam. Concrete impl needs an ORT session +

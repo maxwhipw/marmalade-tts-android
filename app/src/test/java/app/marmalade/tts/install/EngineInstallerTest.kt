@@ -662,8 +662,9 @@ class EngineInstallerTest {
         assertTrue("pack uninstall should succeed, got $result", result.isSuccess)
         assertFalse(File(filesDir, "engines/${pack.engine}/packs/${pack.id}").exists())
         assertTrue("sibling pack must survive", File(siblingDir, "model.onnx").isFile)
-        assertTrue("native handle should be released before deleting", fakeEngine.released)
-        assertEquals(listOf(pack.engine), fakeEngine.releasedEngines)
+        // Only that pack: releasing the engine killed a read in another (#119).
+        assertEquals(listOf("${pack.engine}:${pack.id}"), fakeEngine.releasedPacks)
+        assertTrue(fakeEngine.releasedEngines.isEmpty())
         assertEquals(InstallState.NotInstalled, installer.verifyPackAgainst(pack))
     }
 
@@ -696,6 +697,26 @@ class EngineInstallerTest {
     }
 
     @Test
+    fun theRoutingHandleReleasesOnlyTheNamedPack() {
+        val released = mutableListOf<String>()
+        val handle = NativeEngineHandle.routing(
+            mapOf(
+                "vits" to { released += "vits" },
+                "kokoro" to { released += "kokoro" },
+            ),
+            mapOf("vits" to { id: String -> released += "vits:$id" }),
+        )
+
+        handle.releasePack("vits", "en-jenny")
+        assertEquals(listOf("vits:en-jenny"), released)
+
+        // An engine with no pack releaser releases as a whole.
+        released.clear()
+        handle.releasePack("kokoro", "x")
+        assertEquals(listOf("kokoro"), released)
+    }
+
+    @Test
     fun anUpdateReleasesOnlyTheEngineBeingReplaced() = runTest {
         val descriptor = stageBundle(KITTEN_LAYOUT)
         assertTrue(installer.install(descriptor) {}.isSuccess)
@@ -705,6 +726,18 @@ class EngineInstallerTest {
         assertTrue(installer.install(descriptor) {}.isSuccess)
 
         assertEquals(listOf(descriptor.name), fakeEngine.releasedEngines)
+    }
+
+    @Test
+    fun aPackUpdateReleasesOnlyThatPack() = runTest {
+        val pack = stagePack(VITS_PACK_LAYOUT)
+        assertTrue(installer.installPack(pack) {}.isSuccess)
+
+        assertTrue(installer.installPack(pack) {}.isSuccess)
+
+        // Not the engine: that killed a read in another pack (#119).
+        assertEquals(listOf("${pack.engine}:${pack.id}"), fakeEngine.releasedPacks)
+        assertTrue(fakeEngine.releasedEngines.isEmpty())
     }
 
     // -- failure kinds, free space, leftovers (L7 / L9) -------------------
@@ -1019,16 +1052,29 @@ internal class TestInstaller(
     var usableSpaceOverride: Long? = null
 
     override fun usableSpaceBytes(dir: File): Long = usableSpaceOverride ?: super.usableSpaceBytes(dir)
+
+    /** When set, runs each folder rename of the final swap: `rename` does the real one. */
+    var onRename: ((from: File, to: File, rename: () -> Boolean) -> Boolean)? = null
+
+    override fun renameDir(from: File, to: File): Boolean =
+        onRename?.invoke(from, to) { super.renameDir(from, to) } ?: super.renameDir(from, to)
 }
 
 /** Native-handle double that records which engines were released. */
 internal class FakeNativeEngineHandle : NativeEngineHandle {
     val releasedEngines: MutableList<String> = mutableListOf()
 
+    /** `<engine>:<pack>` of every [releasePack]. */
+    val releasedPacks: MutableList<String> = mutableListOf()
+
     val released: Boolean get() = releasedEngines.isNotEmpty()
 
     override fun release(engineName: String) {
         releasedEngines += engineName
+    }
+
+    override fun releasePack(engineName: String, packId: String) {
+        releasedPacks += "$engineName:$packId"
     }
 }
 

@@ -6,6 +6,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -51,6 +52,34 @@ class EngineResidencyTest {
         lowMemory = { lowMemory },
         scope = sweepScope,
     )
+
+    @Test
+    fun `a reload releases every engine, one mid-synthesis once it ends`() = runTest {
+        // Persistent keepalive and the selection don't keep an engine from a
+        // reload (the thread count changed), but a read does (#119 CORRECT-4).
+        mode = KeepaliveMode.Persistent
+        val released = Releases()
+        val r = residency(released, backgroundScope)
+        r.select(kokoro)
+        r.beginSynth(kitten)
+
+        r.reloadAll()
+        r.sweepNow()
+        assertEquals("the reading engine stays", listOf(kokoro, pocket), released.names)
+
+        // Run the sweeps queued so far: none may release the reading engine.
+        runCurrent()
+        assertFalse(kitten in released.names)
+
+        released.names.clear()
+        r.endSynth(kitten)
+        runCurrent() // the sweep endSynth starts
+        assertEquals(listOf(kitten), released.names)
+
+        released.names.clear()
+        r.sweepNow()
+        assertTrue("one reload per change", released.names.isEmpty())
+    }
 
     @Test
     fun `untouched engines are released`() = runTest {

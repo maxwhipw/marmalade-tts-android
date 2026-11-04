@@ -115,6 +115,29 @@ This project follows [Semantic Versioning](https://semver.org/).
   as "Cnumber seven", and a "#" inside a word as "hashtag" ("abc#def").
   A "#" after a letter is now left alone, except after a note letter, which
   reads "sharp" (chords, and the C# and F# languages).
+- **Changing the number of ONNX threads no longer stops a read**: an
+  article or another app's speech playing at the time stopped with an error.
+  An engine that is speaking now switches to the new setting when it
+  finishes. Removing or updating one voice pack no longer stops a read in
+  another pack of the same engine either.
+- **The VITS Marmalade card shows its download**: installing it from the
+  Engines screen or setup showed no progress, and leaving the screen and
+  coming back offered Install again, which downloaded the pack a second time.
+- **Voices stay in the voice lists while their engine updates**: during an
+  update's download the engine's voices disappeared from the voice picker,
+  the alias editor and the language choice for reads and shares, though the
+  old version kept working until the update finished.
+- **An update cut off at its last step keeps the engine**: if the app was
+  closed (or the phone ran out of battery) just as an update replaced the old
+  files, the engine was gone and had to be downloaded again. The old version
+  now comes back on the next start. An old version that can't be fully
+  deleted no longer makes the update fail.
+- **Uninstalling VITS Marmalade while one of its voice packs downloads**
+  stops that download first: the download carried on, and the pack's row
+  ended on a failed install.
+- **The speed estimate resets after an engine update even if you leave the
+  screen**: an update that finished after you left the Engines screen kept
+  the old version's measured speed, which drives the speed-up warning.
 - **Apps that ask for Marmalade's default voice get one**: when your primary
   alias used a voice Marmalade doesn't offer to other apps (one whose engine
   or voice pack has been removed, or a developer voice), apps asking for the

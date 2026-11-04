@@ -117,14 +117,6 @@ interface SpeechPlayer {
      * showing "Loading <engine>…" and going straight to "Speaking…".
      */
     fun isWarm(voiceId: String): Boolean
-
-    /**
-     * Release every loaded engine so the next [speak]/[preload] rebuilds it.
-     * Used when a setting that's only read at engine-load time changes (the
-     * ONNX thread count) — without this, a warm engine keeps the old value
-     * until the process is killed, so the setting looks like a no-op.
-     */
-    suspend fun releaseAll()
 }
 
 /**
@@ -133,7 +125,7 @@ interface SpeechPlayer {
  * data-flow chart above). [speak] carries the request over the service's
  * intent contract and suspends until the service posts the request's
  * terminal state through [PreviewCompletions]; engine warm-up management
- * ([preload]/[isWarm]/[releaseAll]) stays here because the engines are
+ * ([preload]/[isWarm]) stays here because the engines are
  * process-wide singletons shared with the service.
  *
  * One playback at a time from the UI's perspective: the Speak screen
@@ -273,18 +265,10 @@ class Synthesizer @Inject constructor(
     override fun isWarm(voiceId: String): Boolean =
         engines[EngineRegistry.engineNameFor(voiceId)].isLoaded()
 
-    override suspend fun releaseAll() = withContext(Dispatchers.IO) {
-        // Stop any active playback first, then drop every engine's loaded
-        // sessions. The next speak()/preload() reloads on demand — picking up
-        // settings (e.g. ONNX thread count) that are only read at load time.
-        cancel()
-        engines.onDevice.forEach { runCatching { it.release() } }
-    }
-
     override fun cancel() {
         // Scoped stop: only THIS class's active request is cancelled —
         // never the whole service queue. ViewModels call cancel() from
-        // lifecycle teardown (onCleared, preview pre-cancel, releaseAll),
+        // lifecycle teardown (onCleared, preview pre-cancel),
         // and a global ACTION_STOP there would kill an unrelated
         // share-sheet read in progress, which is exactly the long-form
         // playback the foreground service exists to protect. The awaiting
