@@ -163,6 +163,24 @@ class EngineInstallerRaceTest {
     }
 
     @Test
+    fun `uninstalling the pack a pack-based engine is installing stops it`() = runTest {
+        val engine = EngineCatalog.byName(VoicePackCatalog.VITS_MARMALADE_ENGINE)!!
+        val (pack, archive) = pack()
+        val connecting = GatedFetcher(archive)
+        installer = TestInstaller(EngineFilesDir { filesDir }, FakeNativeEngineHandle(), connecting)
+
+        val install = async(start = CoroutineStart.UNDISPATCHED) { installer.installPackBasedEngine(engine, pack) {} }
+        connecting.awaitStall()
+        assertTrue(installer.uninstallPack(pack.id).isSuccess)
+        connecting.open()
+
+        assertTrue(install.await().exceptionOrNull() is InstallCancelledException)
+        assertFalse("the uninstall's cancel never reached the download", connecting.timedOut)
+        assertEquals(InstallState.NotInstalled, installer.state(engine.name).value)
+        assertEquals(InstallState.NotInstalled, installer.packState(pack.id).value)
+    }
+
+    @Test
     fun `an uninstall waits for an install that is already swapping in`() = runTest {
         val (descriptor, archive) = bundle()
         fetcher.payloads[descriptor.archive.url] = archive

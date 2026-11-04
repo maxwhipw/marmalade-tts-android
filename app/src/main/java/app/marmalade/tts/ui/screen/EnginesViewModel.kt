@@ -151,11 +151,13 @@ class EnginesViewModel @Inject constructor(
         // Mirror every pack's live state too, so the card's count follows an
         // engine uninstall (which resets its packs), and a pack installed or
         // removed on the engine page, without waiting for the next [refresh]
-        // (#141).
+        // (#141). Only states that say what's on disk: while a pack's update
+        // downloads, or after it failed, its old files still speak.
         for (engine in EngineCatalog.all.filter { it.isPackBased }) {
             for (pack in VoicePackCatalog.forEngine(engine.name)) {
                 viewModelScope.launch {
                     installer.packState(pack.id).collect { s ->
+                        if (s.isInFlight || s is InstallState.Failed) return@collect
                         _packStates.update { current ->
                             current + (engine.name to (current[engine.name].orEmpty() + (pack.id to s)))
                         }
@@ -232,7 +234,7 @@ class EnginesViewModel @Inject constructor(
                 // filters to the released set when it isn't on.
                 for (pack in VoicePackCatalog.forEngine(engine.name)) {
                     val packState = installer.verifyPack(pack.id)
-                    // In flight: the pack collector in [init] already has it.
+                    // In flight: the old files' state stands until it lands.
                     if (packState.isInFlight) continue
                     _packStates.update { current ->
                         current + (engine.name to (current[engine.name].orEmpty() + (pack.id to packState)))
