@@ -1544,7 +1544,8 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     English is `LANG_MISSING_DATA` (`TtsLocales.availability`, matching
     CheckVoiceDataActivity's "eng-USA unavailable"), `onGetVoices` is
     empty, `onGetDefaultVoiceNameFor` is "", and `onSynthesizeText` calls
-    `error(ERROR_NOT_INSTALLED_YET)` before any `start()`. With no primary
+    `error(ERROR_NOT_INSTALLED_YET)` then `done()`, no `start()` (AOSP dispatches
+    the error to the client from `done()`; without it the client hears nothing). With no primary
     alias (setup unfinished) the absolute fallback is an installed voice,
     not Kitten's default.
 - `service/CheckVoiceDataActivity.kt` — Android invokes this to
