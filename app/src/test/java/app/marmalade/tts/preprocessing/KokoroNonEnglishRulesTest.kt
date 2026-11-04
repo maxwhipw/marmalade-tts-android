@@ -65,6 +65,19 @@ class KokoroNonEnglishRulesTest {
     }
 
     @Test
+    fun `Kitten on auto reading Spanish gets no English words either (#138)`() {
+        val kitten = KittenDirectVoiceCatalog.ENGINE
+        val kittenDefaults = EngineProfiles.defaultsFor(kitten)
+        val text = "Nos vemos a las 9:30 el 3/11/2026. Cuesta 5 €, un 75% menos."
+        // Before: "a las nine thirty el March eleventh, 2026 ... 75 percent".
+        val out = preprocessor.apply(text, EngineProfiles.forUtterance(kitten, kittenDefaults, "es", text))
+        assertFalse(out, englishWords.containsMatchIn(out))
+        for (kept in listOf("9:30", "3/11/2026", "75%")) assertEquals("keeps $kept: $out", true, kept in out)
+        // English Kitten keeps its full set.
+        assertEquals(kittenDefaults, EngineProfiles.forUtterance(kitten, kittenDefaults, "en-us", "Meet at 9:30"))
+    }
+
+    @Test
     fun `Chinese on Kokoro gets no English words, though it phonemizes as en-us (#138)`() {
         val text = "会议在9:30开始，打75%折。"
         // Before: "会议在nine thirty开始，打75 percent折。"
@@ -76,8 +89,10 @@ class KokoroNonEnglishRulesTest {
 
     @Test
     fun `other engines keep their rules`() {
-        val kitten = EngineProfiles.defaultsFor(KittenDirectVoiceCatalog.ENGINE)
-        assertEquals(kitten, EngineProfiles.forUtterance(KittenDirectVoiceCatalog.ENGINE, kitten, "es", "Hola a las 9:30"))
+        for (engine in listOf("pocket-tts-en-v2026_04", "vits-marmalade-v1")) {
+            val rules = EngineProfiles.defaultsFor(engine)
+            assertEquals(rules, EngineProfiles.forUtterance(engine, rules, "es", "Hola a las 9:30"))
+        }
     }
 
     @Test

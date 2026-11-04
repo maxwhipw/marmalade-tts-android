@@ -67,6 +67,9 @@ This project follows [Semantic Versioning](https://semver.org/).
   with "nine thirty" in the middle, and "75%" as "75 percent". Times,
   percentages, prices, dates, years and temperatures now come out as Chinese
   numerals.
+- **Kitten no longer reads English words into other languages** with
+  automatic language on: Spanish or French text got the English readings of
+  times, dates and percentages, as Kokoro did.
 - **"°C" reads "degrees Celsius"**: Kokoro, Kitten and the English voice pack
   said "20 degrees C" ("veinte grados C", "zwanzig Grad C") in every language,
   and Spanish dropped the minus of "-5 °C".

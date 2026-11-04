@@ -1,5 +1,6 @@
 package app.marmalade.tts.preprocessing
 
+import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.lang.ChineseNumbers
@@ -153,22 +154,25 @@ object EngineProfiles {
 
     /**
      * The rules [engineName] runs on one utterance, [text], phonemized as
-     * [espeakLanguage]: [enabled], except that multilingual Kokoro reading
-     * anything but English keeps only the [STRUCTURAL] ones among them
-     * (#136). Every other rule writes English words ("nine thirty", "March
+     * [espeakLanguage]: [enabled], except that Kokoro and Kitten (#136, #138)
+     * reading anything but English keep only the [STRUCTURAL] ones among
+     * them. Every other rule writes English words ("nine thirty", "March
      * eleventh", "number 5", "heart") and reads slash dates month first,
      * which French, Spanish, Italian or Portuguese speech would say as
      * English; espeak reads the digits and symbols left alone in the
-     * utterance's own language. English (`en-us`, `en-gb`) is unchanged.
+     * utterance's own language. Kitten does that on an auto alias, which
+     * phonemizes the detected language on its English voice. English
+     * (`en-us`, `en-gb`) is unchanged.
      *
      * Chinese phonemizes as `en-us` on Kokoro (Han runs take its lexicon),
      * so it is told by its text ([ChineseNumbers.isChinese]); Kokoro reads
-     * its numbers in Chinese itself (#138).
+     * its numbers in Chinese itself.
      */
     fun forUtterance(engineName: String, enabled: Set<String>, espeakLanguage: String?, text: String): Set<String> {
         val nonEnglish = espeakLanguage != null && !espeakLanguage.startsWith("en")
         val narrow = when (engineName) {
             KokoroDirectVoiceCatalog.ENGINE -> nonEnglish || ChineseNumbers.isChinese(text)
+            KittenDirectVoiceCatalog.ENGINE -> nonEnglish
             else -> false
         }
         return if (narrow) enabled intersect STRUCTURAL else enabled
