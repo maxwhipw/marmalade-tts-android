@@ -1459,8 +1459,13 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   `planByTokens` (#98), `chunk` for Pocket, VITS and cloud, and Kitten's
   `clauseChunks` (#124). A line break after it still splits. "I" and a
   lower-case letter not before a digit ("did I.", "Così è.") are words, not
-  initials (#124 review); "plan B." still reads as an initial. Only that part
-  of the rule, so text without an abbreviation chunks exactly as before. With
+  initials (#124 review); "plan B." still reads as an initial. A German day
+  before its month ("am 14. März", "3. Okt.") is no sentence end, nor a
+  yearless "28.02." before lower case or a digit (#138: Kokoro German cut "am
+  14." off as a piece of its own); `isAbbreviation` takes the text after the
+  period for this (`AFTER_WINDOW`, 12 characters, also the `Follower`'s
+  lookahead). Only that part of the rule, so text without an abbreviation or
+  a day number chunks exactly as before. With
   the default text rules the `abbreviation` rule has already rewritten "Dr.",
   "Mr.", "St.", "U.S." and the like, so what reaches the chunkers is "Prof.",
   "Fig.", "vol.", initials, and everything when that rule is off.

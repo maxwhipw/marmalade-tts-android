@@ -53,31 +53,59 @@ object SentenceGaps {
         val head = before.trimEnd().trimEnd { it in CLOSERS }
         val last = head.lastOrNull() ?: return false
         if (last !in ENDERS) return false
-        val next = after.trimStart().trimStart { it in OPENERS }.firstOrNull() ?: return false
+        val rest = after.trimStart().trimStart { it in OPENERS }
+        val next = rest.firstOrNull() ?: return false
         if (next.isLowerCase() || next.isDigit()) return false
-        return !(last == '.' && isAbbreviation(head, next))
+        return !(last == '.' && isAbbreviation(head, rest))
     }
 
     /**
-     * [head] (ending in its period, [next] the first character after it)
-     * ends with an abbreviation, an initial or letters joined by periods.
-     * "U.S." and "plan B." can end a sentence too; no pause there is the
-     * lesser miss than one inside "the U.S. Army" or "J. Smith". But "I" and
-     * a lower-case letter not before a digit ("did I.", "Così è.", "n > k.")
-     * are words, not initials. No TextChunker split cuts at an abbreviation
-     * either (planByTokens #98, chunk and clauseChunks #124).
+     * [head] (ending in its period, [after] the text after it from its first
+     * non-space character) ends with an abbreviation, an initial or letters
+     * joined by periods. "U.S." and "plan B." can end a sentence too; no
+     * pause there is the lesser miss than one inside "the U.S. Army" or
+     * "J. Smith". But "I" and a lower-case letter not before a digit ("did
+     * I.", "Così è.", "n > k.") are words, not initials. A German day before
+     * its month ("am 14. März") is an ordinal's period, not a sentence end,
+     * nor is a yearless date's before lower case or a digit ("am 28.02. um
+     * 10 Uhr", #138). No TextChunker split cuts at an abbreviation either
+     * (planByTokens #98, chunk and clauseChunks #124).
      */
-    fun isAbbreviation(head: String, next: Char): Boolean {
+    fun isAbbreviation(head: String, after: CharSequence): Boolean {
+        val next = after.firstOrNull() ?: return false
         val word = head.dropLast(1).takeLastWhile { !it.isWhitespace() }.trimStart { it in OPENERS }
         if (word.length == 1 && word[0].isLetter()) {
             return if (word[0].isUpperCase()) word != "I" else next.isDigit()
         }
         if (DOTTED.matches(word)) return true
+        if (DAY.matches(word) && MONTH.containsMatchIn(after)) return true
+        // "am 28.02. um 10 Uhr": a date's closing period, where the sentence goes on.
+        if (DAY_MONTH.matches(word) && (next.isLowerCase() || next.isDigit())) return true
         return word.lowercase() in ABBREVIATIONS
     }
 
     /** Letters joined by periods, without the last one: "U.S", "e.g", "z.B". */
     private val DOTTED = Regex("(\\p{L}\\.)+\\p{L}")
+
+    /** A day of the month as German writes it before the month, without its period. */
+    private val DAY = Regex("[0-9]{1,2}")
+
+    /** A day and month as German writes them, without the closing period: "28.02", "3.5". */
+    private val DAY_MONTH = Regex("(?:0?[1-9]|[12][0-9]|3[01])\\.(?:0?[1-9]|1[0-2])")
+
+    /**
+     * A German month name, at the start ("14. März", "3. Jänner"). Its period
+     * is the day's. In any language: April, August, September and November
+     * are English too, so "We finished 12. April was …" loses its break, a
+     * rare enough miss.
+     */
+    private val MONTH = Regex(
+        "^(?:Januar|Jänner|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember" +
+            "|(?:Jan|Feb|Mär|Apr|Jun|Jul|Aug|Sep|Sept|Okt|Nov|Dez)\\.)(?!\\p{L})",
+    )
+
+    /** How much text after a period [isAbbreviation] needs: "September" and the character after it. */
+    const val AFTER_WINDOW = 12
 
     /** A paragraph break: whitespace holding a blank line. */
     fun isParagraphBreak(whitespace: CharSequence): Boolean = whitespace.count { it == '\n' } >= 2
@@ -131,7 +159,7 @@ object SentenceGaps {
             while (i < source.length && source[i].isWhitespace()) i++
             if (i >= source.length) return 0
             if (isParagraphBreak(source.subSequence(at, i))) return SentencePause.paragraphMsFor(sentencePauseMs)
-            return if (isSentenceBreak(piece, source.substring(i, minOf(source.length, i + LOOKAHEAD)))) sentencePauseMs else 0
+            return if (isSentenceBreak(piece, source.substring(i, minOf(source.length, i + AFTER_WINDOW)))) sentencePauseMs else 0
         }
 
         /** Moves past [piece] in the source; false when it isn't there. */
@@ -145,10 +173,6 @@ object SentenceGaps {
             }
             at = i
             return true
-        }
-
-        private companion object {
-            const val LOOKAHEAD = 8
         }
     }
 

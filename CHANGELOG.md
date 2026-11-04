@@ -67,8 +67,9 @@ This project follows [Semantic Versioning](https://semver.org/).
   said "20 degrees C" ("veinte grados C", "zwanzig Grad C") in every language,
   and Spanish dropped the minus of "-5 °C".
 - **German dates read naturally**: "am 14. März" was read "am vierzehnte
-  März" (now "vierzehnten"). A date without its year ("28.02.") is read as a
-  date instead of two numbers.
+  März" (now "vierzehnten"), and Kokoro German paused after "14." as if the
+  sentence had ended. A date without its year ("28.02.") is read as a date
+  instead of two numbers.
 - **Names and borrowed words no longer switch the language**: with
   automatic language on, short English sentences with a name or a borrowed
   word in them could be read in another language ("Marco Polo traveled to

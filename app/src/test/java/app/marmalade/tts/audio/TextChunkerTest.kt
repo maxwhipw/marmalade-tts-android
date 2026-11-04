@@ -451,6 +451,33 @@ class TextChunkerTest {
     }
 
     @Test
+    fun planDoesNotCutAGermanDateAtTheDaysPeriod() {
+        // #138: Kokoro German said "am 14." and "März in Berlin." as two pieces.
+        assertEquals(
+            listOf("Wir treffen uns am 14. März in Berlin.", "Dann essen wir."),
+            plan("Wir treffen uns am 14. März in Berlin. Dann essen wir.").map { it.text },
+        )
+        assertEquals(
+            listOf("Am 28.02. um 10 Uhr.", "Dann essen wir."),
+            plan("Am 28.02. um 10 Uhr. Dann essen wir.").map { it.text },
+        )
+    }
+
+    @Test
+    fun chunkDoesNotCutAGermanDateAtTheDaysPeriod() {
+        // Pocket German and VITS chunk with chunk(); Pocket spells the date out
+        // first, but a chunker must not cut it either way.
+        val chunks = TextChunker.chunk(
+            text = "Wir treffen uns am 14. März in Berlin. Dann essen wir.",
+            maxChars = 255,
+            packSentences = false,
+            sentenceOnly = true,
+            allowWordSplits = false,
+        )
+        assertEquals(listOf("Wir treffen uns am 14. März in Berlin.", "Dann essen wir."), chunks)
+    }
+
+    @Test
     fun planDoesNotCutALaterPieceAtAnAbbreviation() {
         // Before #98 "Dr." topped the 89-token sentence over the merge floor,
         // so "Smith arrived." started a piece of its own.

@@ -150,7 +150,8 @@ object TextChunker {
                         val plain = j == i + 1
                         // An abbreviation's period ends no sentence (#124); a
                         // line break after it still does, in the '\n' branch.
-                        if (plain && c == '.' && SentenceGaps.isAbbreviation(text.substring(start, j), nxt)) {
+                        val following = text.subSequence(k, minOf(text.length, k + SentenceGaps.AFTER_WINDOW))
+                        if (plain && c == '.' && SentenceGaps.isAbbreviation(text.substring(start, j), following)) {
                             i = j
                             continue
                         }
@@ -360,7 +361,10 @@ object TextChunker {
             val after = m.range.last + 1
             val sameLine = m.value.isNotEmpty() && m.value.none { it == '\n' }
             if (sameLine && at > 0 && after < paragraph.length && paragraph[at - 1] == '.' &&
-                SentenceGaps.isAbbreviation(paragraph.substring(start, at), paragraph[after])
+                SentenceGaps.isAbbreviation(
+                    paragraph.substring(start, at),
+                    paragraph.subSequence(after, minOf(paragraph.length, after + SentenceGaps.AFTER_WINDOW)),
+                )
             ) continue
             out += paragraph.substring(start, at)
             start = after
