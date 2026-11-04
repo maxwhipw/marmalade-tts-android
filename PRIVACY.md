@@ -155,8 +155,8 @@ GitHub's handling of that request (e.g. server logs) is governed by
 
 Apart from the two GitHub requests above, a page you share to reader mode
 (or agree to read when another app sends it), and any cloud provider you
-explicitly configure, the app contacts no other
-server. Marmalade has no server of its own.
+explicitly configure, the app contacts no other server. Marmalade has no
+server of its own.
 
 ## Deleting your data
 
