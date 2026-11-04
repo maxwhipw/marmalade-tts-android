@@ -75,19 +75,16 @@ Apache-2.0, CC-BY-4.0, CC-BY-SA-4.0, CC0-1.0, OFL-1.1) are shared, with
 attribution shown per component. All in-app texts are bundled in the APK
 under `assets/licenses/`.
 
-## Baked-in engine and on-demand engine bundles
+## On-demand engine bundles
 
-The APK ships one engine out of the box: **Kitten Nano** (Apache-2.0
-model weights + 8 voices, baked in as `assets/engines-seed/`; the model
-is cut into two graphs so it can stream, and its text encoder is replaced
-by a smaller one Marmalade trained, Apache-2.0 like the rest of the file —
-see [`LICENSES/kitten-direct.md`](LICENSES/kitten-direct.md)), so the app
-speaks offline from first launch. It also ships **one full
-`espeak-ng-data` set** (GPL-3.0-or-later), generated at build time from
-the pinned `third_party/espeak-ng` submodule and shared by all
-espeak-phonemized engines. All other engines download on opt-in from
+The APK ships no voice model. It ships **one full `espeak-ng-data` set**
+(GPL-3.0-or-later), generated at build time from the pinned
+`third_party/espeak-ng` submodule and shared by all espeak-phonemized
+engines. Every engine, Kitten Nano included, downloads on opt-in from
 **https://github.com/maxwhipw/marmalade-tts-android-engines/releases**
-into app-private storage. Bundles contain model weights and phonemizer
+into app-private storage. (Up to 1.3.x the APK also carried Kitten Nano's
+model files, Apache-2.0; issue #112 removed them, and the Kitten download
+holds the same files.) Bundles contain model weights and phonemizer
 data — no executable code is downloaded (older bundle versions carried
 a now-unused `libttsespeak.so`); the install screen discloses each
 bundle's licenses before download. The Pocket bundle contains no GPL
@@ -100,7 +97,7 @@ folder.
 |---|---|---|---|
 | Marmalade app code | The app | APK (source) | **MIT** |
 | Language-detection table (`assets/langdetect.tab`) | Picks the language of each piece of text | APK | **MIT** (Marmalade's own statistics, trained on public-domain Project Gutenberg books — see [`LICENSES/langdetect.md`](LICENSES/langdetect.md)) |
-| espeak-ng | Phonemizer (English/multi) | APK (library and full `espeak-ng-data`, both built from source); Kitten engine bundles and Kokoro bundles up to v23 also carry a copy of `espeak-ng-data` | **GPL-3.0-or-later** |
+| espeak-ng | Phonemizer (English/multi) | APK (library and full `espeak-ng-data`, both built from source); Kitten engine bundles up to v22 and Kokoro bundles up to v23 also carry a copy of `espeak-ng-data` | **GPL-3.0-or-later** |
 | Unicode Character Database (via espeak-ng's ucd-tools) | Unicode character tables compiled into espeak-ng | APK (compiled in) | Unicode-DFS-2016 |
 | ONNX Runtime Mobile | Inference runtime | APK | MIT |
 | ONNX Runtime third-party notices | Libraries statically linked into ONNX Runtime (XNNPACK, protobuf, Abseil, FlatBuffers, Eigen, …) | APK (inside `libonnxruntime.so`) | Per entry, as published with ONNX Runtime 1.26.0 (MIT, BSD, Apache-2.0, **MPL-2.0** for Eigen, …) |
@@ -116,7 +113,7 @@ folder.
 | misaki (German G2P port) | German text normalizer + pronunciation-override lexicon (clean-room Kotlin port) | APK (source) | Apache-2.0 (see [`LICENSES/kokoro-de.md`](LICENSES/kokoro-de.md)) |
 | Kokoro-82M | Neural voice model (from bundle v26 cut into graphs so it can stream, its text encoder stored mostly as 8-bit integers, and English text read by a smaller text encoder Marmalade trained) | Engine bundle | Apache-2.0 (see [`LICENSES/kokoro-direct.md`](LICENSES/kokoro-direct.md)) |
 | Thorsten-Voice/Kokoro (German fine-tune) | Neural voice model (German; from bundle v28 cut into graphs so it can stream, its text encoder stored mostly as 8-bit integers) | Engine bundle | Apache-2.0 (see [`LICENSES/kokoro-de.md`](LICENSES/kokoro-de.md)) |
-| KittenTTS (nano) | Neural voice model (in the APK as two graphs cut from it, its text encoder replaced by Marmalade's trained "X2 student"; Kitten's other weights unchanged) | APK (baked-in) and engine bundle | Apache-2.0 (see [`LICENSES/kitten-direct.md`](LICENSES/kitten-direct.md)) |
+| KittenTTS (nano) | Neural voice model (from bundle v31 two graphs cut from it, its text encoder replaced by Marmalade's trained "X2 student"; Kitten's other weights unchanged) | Engine bundle | Apache-2.0 (see [`LICENSES/kitten-direct.md`](LICENSES/kitten-direct.md)) |
 | Jenny (Dioco) | English VITS voice pack | Voice pack (downloaded) | Custom attribution licenses for the weights (Bryce Beattie) and the training data (Jenny, dioco-group); the voice must be credited "Jenny (Dioco)" (see [`LICENSES/vits-marmalade.md`](LICENSES/vits-marmalade.md)) |
 | Other VITS voice packs (developer mode only) | Ukrainian, Icelandic, Swedish, Kazakh and Norwegian voices | Voice pack (downloaded) | MIT weights; training data license per pack (see [`LICENSES/vits-marmalade.md`](LICENSES/vits-marmalade.md)) |
 | Pocket TTS (Kyutai) — model weights | Neural voice models (English, German, French, Spanish, Portuguese, Italian, Dutch; one engine bundle each), converted to ONNX with its main transformer quantized to 8-bit | Engine bundle | **CC-BY-4.0** (Kyutai, https://huggingface.co/kyutai/pocket-tts — see [`LICENSES/pocket-tts.md`](LICENSES/pocket-tts.md)) |

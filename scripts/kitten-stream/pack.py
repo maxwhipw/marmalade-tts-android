@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Pack the baked Kitten seed into the downloadable kitten-direct-v0_8.tar.gz.
+"""Pack a Kitten bundle directory into the downloadable kitten-direct-v0_8.tar.gz.
 
     pack.py <bundle> <out.tar.gz>
 
-<bundle> is app/src/main/assets/engines-seed/kitten-direct-v0_8. The archive
+<bundle> is a kitten-direct-v0_8 directory (split.py's output; v31 was packed
+from the APK's copy, removed by issue #112 and still in git history at
+v1.3.3:app/src/main/assets/engines-seed/kitten-direct-v0_8). The archive
 holds exactly the files its SHA256SUMS lists, plus SHA256SUMS itself (the
-seed's content fingerprint, so a downloaded Kitten and a seeded one compare
-equal), under the wrapper directory kitten-direct-v0_8/ that the catalog's
+bundle's content fingerprint, EngineCatalog's contentFingerprint), under the
+wrapper directory kitten-direct-v0_8/ that the catalog's
 archiveRoot strips. Models and data only: no espeak-ng-data (the app reads
 its own copy from the APK) and nothing executable.
 
@@ -14,8 +16,8 @@ Reproducible: entries sorted, mtime 0, owner 0:0 with no names, modes
 0755/0644, ustar headers, gzip -9 with no name or timestamp. The tar is
 byte-identical anywhere; the .gz is byte-identical on the same zlib (a
 different deflate implementation can pick other, equally valid, bytes).
-Prints the archive's sha256 and size and the unpacked size for
-EngineCatalog's KITTEN_DIRECT descriptor.
+Prints the archive's sha256 and size, the unpacked size and the sha256 of
+SHA256SUMS (contentFingerprint) for EngineCatalog's KITTEN_DIRECT descriptor.
 
 Check a rebuilt archive against the installer before publishing it:
     KITTEN_DOWNLOAD_ARCHIVE=<out.tar.gz> ./gradlew :app:testFdroidDebugUnitTest \
@@ -98,6 +100,7 @@ def main() -> None:
     print(f"size     {len(gz.getvalue())}")
     print(f"tar      {sha256(raw)} (uncompressed)")
     print(f"unpacked {unpacked} ({len(files)} files)")
+    print(f"sums     {sha256((bundle / 'SHA256SUMS').read_bytes())} (SHA256SUMS: the contentFingerprint)")
 
 
 if __name__ == "__main__":

@@ -487,17 +487,19 @@ When investigating **{concern}**, start at **{files}**:
   CC-BY-SA picks G, H, J from #30's lab (OpenSLR 83 Scottish female,
   Irish male; OpenSLR 70 Nigerian male), CC0-only for now.
 - **Kitten streams** (issue #10, `engine/kitten/KittenDirectEngine.kt`):
-  the baked bundle is `planner.onnx` + `gen.onnx` + `genstats/<voice>.bin`
+  the bundle (a download, engines release v31; the APK carried it up to
+  1.3.x, #112) is `planner.onnx` + `gen.onnx` + `genstats/<voice>.bin`
   + `voices/<voice>.bin`, cut from upstream's `kitten.onnx` by
   `scripts/kitten-stream/split.py` (the text encoder is the X2 student
   since #17, Kitten's other weights unchanged; `verify.py` checks the split
   is exact, slices join at >120 dB SNR, the fixed norm statistics sit at
   Kitten's own run-to-run noise, ~0.6 dB mel, and prints the student's
-  timing/pitch distance from ALBERT). The seed's `SHA256SUMS` lives in the
-  seed dir and is its **content fingerprint**: `seedFromAssets` (and so
-  `refreshSeed` at app start) re-copies an installed Kitten whose copy of
-  that file differs from the APK's, once; `EngineInstallerSeedTest` fails
-  if it doesn't match the seed's files.
+  timing/pitch distance from ALBERT). The bundle's `SHA256SUMS` is its
+  **content fingerprint**: its sha256 is `KITTEN_DIRECT`'s
+  `EngineArchive.contentFingerprint`, and an install whose own copy hashes
+  to it counts as current whatever its install meta says (1.3.x copied
+  Kitten from the APK and recorded v22's sha; `checkInstallMeta`
+  re-stamps it). `KittenDownloadTest` pins the fingerprint to the archive.
   Each clause chunk is planned ONCE (style row, durations, pitch, decoder
   front, harmonic source), then the generator renders its speech frames in
   slices of 0.5 s, 1 s, doubling to 4 s with 4 frames of context
@@ -506,16 +508,11 @@ When investigating **{concern}**, start at **{files}**:
   ORT call, never across a send. No non-streaming mode (one slice costs what
   the unsplit model did; each extra slice ~120 ms on an 8a). Clause chunking
   (F rules) stays: it is prosody, not latency. The layout check rejects the
-  pre-1.2 `kitten.onnx` layout, so `MarmaladeTtsApplication` replaces an
-  installed old copy (old layout, or old/missing `SHA256SUMS`) from the
-  seed at start (`EngineInstaller.refreshSeed`; an uninstalled Kitten stays
-  uninstalled) and `EngineInstaller.install`
-  copies a baked engine from the APK (`SeedAssets`) instead of downloading.
-  The catalog's download is the seed itself since engines release v31
-  (#112): `scripts/kitten-stream/pack.py` packs the seed's files and its
-  `SHA256SUMS` reproducibly (no espeak-ng-data), and `KittenDownloadTest`
-  fails when the seed changes without a new download (v22 had the old
-  single-`kitten.onnx` layout, which the layout check rejects). Only a piece's first slice
+  pre-1.2 `kitten.onnx` layout (and the v22 download, which still had it);
+  an older Kitten (old/missing `SHA256SUMS`) shows as Outdated and updates
+  by download. `scripts/kitten-stream/pack.py` packs a bundle directory and
+  its `SHA256SUMS` reproducibly (no espeak-ng-data); the files are in the
+  v31 archive and at `v1.3.3:app/src/main/assets/engines-seed/`. Only a piece's first slice
   is a `SynthAudio.resumePoint` (see the Narrator's resume points).
 - **Kokoro streams** (issue #13 "E", `engine/kokoro/KokoroDirectEngine.kt`,
   prototyped in #5): a bundle with `planner.onnx` + `gen.onnx`
@@ -1106,6 +1103,10 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     maps to `InstallFailure.NOT_AVAILABLE`. `InstallState.Failed.failure`
     carries the kind; `ui/screen/EnginesScreen.installFailureText(state)`
     is the one localized rendering (engine cards, pack rows, onboarding).
+  - An install is current when its `.install_meta.json` records the
+    catalog's sha (or one of `sameContentAs`), or when its `SHA256SUMS`
+    hashes to the archive's `contentFingerprint` (Kitten copied from the
+    APK by 1.3.x, #112). No engine ships in the APK any more.
   - A failed download keeps its partial archive for resume
     (`Failed.partialDownloadBytes`); "Remove download" →
     `discardDownload` / `discardPackDownload` deletes it. Stale `*.tmp`
@@ -1130,11 +1131,14 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     on an emulator).
 
 ### Engine speed + recommendation (issues #18, #19)
-- `perf/DeviceCapability.kt` — the probe: the baked Kitten renders one
-  fixed sentence in the app (onboarding, reader and alias screens ask),
+- `perf/DeviceCapability.kt` — the probe: Kitten, once downloaded, renders
+  one fixed sentence in the app (onboarding, reader and alias screens ask),
   stored once per install (`SettingsRepository.kittenRtfMeasurement`;
   one older than `MEASURED_SINCE_MILLIS` is measured again), plus a Tier-1
-  CPU score from sysfs for when it can't run.
+  CPU score from sysfs for when it can't run. **Setup on a fresh install
+  has Tier 1 only** (the APK carries no Kitten since #112); an uninstalled
+  Kitten doesn't latch the benchmark as failed, so a later screen measures
+  it once downloaded.
 - `perf/EngineRecommender.kt` — every engine's cost is a fixed multiple of
   that probe RTF (`REFERENCE_COST`), measured once on the reference phone
   (Pixel 6a, 2026-10-09, `~/coding/scratch/engine-speed-18/`, lab
@@ -1169,7 +1173,7 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   the UI says so (`UnspokenLanguagesNote`). `LocaleRecommendation.split`
   is Max's #30 layout, used by setup and the Engines screen alike: the
   picks, then the user's own engines (installed or mid-install; setup:
-  the built-in Kitten), then the rest behind "Show N more engines"
+  none), then the rest behind "Show N more engines"
   (`ui/components/EnginePills.kt`). The pill names the languages only when
   the picks serve more than one ("RECOMMENDED FOR GERMAN"). Setup ticks
   every pick; the voice step (`firstVoiceGroups`) orders voices by the
@@ -1194,7 +1198,7 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   when stale (#40): every value when the app's versionCode differs from
   the one stamped with them (`measured_rtf_version_code`; read as absent,
   wiped by the next `recordEngineRtf`), and one engine's when an install
-  puts new files under it (bundle, voice pack or re-seed:
+  puts new files under it (bundle or voice pack:
   `EngineInstaller`'s `EngineFilesChanged` → `clearEngineRtf`, bound in
   `AppModule`). The warning then runs on the prediction until re-measured.
   **The costs model the `top-app` cores (#52):** the in-app reader holds a
@@ -1536,6 +1540,13 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     `VoiceForLanguage.installedVoiceFor`); a cloud voice answers only for a
     language no on-device voice speaks. Whether other apps may pick or be
     offered cloud voices at all is #122.
+  - **No voice installed** (a fresh install: the APK carries none, #112):
+    English is `LANG_MISSING_DATA` (`TtsLocales.availability`, matching
+    CheckVoiceDataActivity's "eng-USA unavailable"), `onGetVoices` is
+    empty, `onGetDefaultVoiceNameFor` is "", and `onSynthesizeText` calls
+    `error(ERROR_NOT_INSTALLED_YET)` before any `start()`. With no primary
+    alias (setup unfinished) the absolute fallback is an installed voice,
+    not Kitten's default.
 - `service/CheckVoiceDataActivity.kt` — Android invokes this to
   enumerate installed voices (BCP-47 → ISO-639-3 conversion). Filters
   through `MarmaladeTtsService.advertisableVoices`, the same rule the
@@ -1730,16 +1741,18 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   come from the catalogs' `DEFAULT_VOICE_ID`s. EnginePick lists the card wearing the Recommended pill
   first (`EngineCardState.showsRecommended`: the probe's fit, else the
   catalog flag, i.e. Kitten until the probe answers), the rest in catalog
-  order (#63). The verdict also ticks the recommended engine to install,
-  unless the user already toggled a card; the built-in Kitten always stays
-  in the selection (its install step waits for the offline seed).
-  The step shows only working dots ("Checking your phone…") and disables
+  order (#63). **No engine is built in** (#112, Max 2026-11-03): nothing
+  is ticked until the check finishes, then its recommendations (one per
+  user language), unless the user already toggled a card; Kitten is an
+  ordinary download. Skip shows only when an engine is already on disk
+  (`canSkipDownloads`), since on a fresh install it would lead to an empty
+  voice step. The step shows only working dots ("Checking your phone…") and disables
   Install until `probeDone` (#76): set when the check gives a verdict, no
   verdict (`recommend` returned null) or throws, or after `PROBE_WAIT_MS`
-  (20 s from onboarding's start, seed wait included; the real check is a
-  few seconds, see its KDoc). Past the cap the static list shows; a late
-  verdict still re-sorts and relabels it but ticks nothing, and the list
-  scrolls back to the top whenever its order changes.
+  (20 s from onboarding's start; the real check is a few sysfs reads on a
+  fresh install, see its KDoc). Past the cap the list by language alone
+  shows and is ticked; a late verdict still re-sorts and relabels it but
+  ticks nothing, and the list scrolls back to the top whenever its order changes.
   `finish()` flips the onboarded flag. A failed install
   row keeps the installer's own `Failed` (localized via
   `installFailureText`) and offers Retry + "Remove download".
@@ -2188,7 +2201,7 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   count vs upstream's count−1) is audibly and measurably irrelevant.
   **Not shipped (Max, blind listen 2026-10-06):** he could not hear the
   patched 82M from today's on any clip, so the v23 bundle stays as is.
-- **Kitten nano 0.8 is trainable** (issue #7 "K0", 2026-10-06). Its baked
+- **Kitten nano 0.8 is trainable** (issue #7 "K0", 2026-10-06). Its
   `kitten.onnx` (since #10 shipped cut in two, see "Kitten streams") is an fp32 Kokoro `KModel` (hidden 128, 2 layers, a 256-wide
   decoder, the same ALBERT and 178-symbol vocab) and was trained through this
   same `CustomSTFT`. A PyTorch rebuild loading the ONNX weights matches it to
