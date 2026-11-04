@@ -1933,6 +1933,8 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   drops the quote while the phone is locked or the screen off (SCREEN_OFF /
   USER_PRESENT broadcasts set the state; `KeyguardManager.isKeyguardLocked` can
   still read true while USER_PRESENT is delivered) and re-renders on each.
+  Its receiver is registered **exported**: SystemUI, under its own uid, sends
+  USER_PRESENT, and a `RECEIVER_NOT_EXPORTED` receiver never gets it.
 
 - **Android 14+ sends no low-memory signal to a foreground process (#128).**
   Since API 34, `onTrimMemory` never gets RUNNING_LOW/CRITICAL/MODERATE/COMPLETE
