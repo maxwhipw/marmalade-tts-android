@@ -120,7 +120,7 @@ class MarmaladeTtsApplication : Application() {
     @Inject
     lateinit var residency: Provider<app.marmalade.tts.service.EngineResidency>
 
-    /** Low on memory: release idle engines, even under "Keep engine loaded: Always" (#128). */
+    /** Critically low on memory: release idle engines, even under "Keep engine loaded: Always" (#128). */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         residency.get().onTrimMemory(level)

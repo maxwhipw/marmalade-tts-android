@@ -132,7 +132,7 @@ class EngineResidencyTest {
         testScheduler.runCurrent()
         assertEquals("Always holds everything", emptyList<String>(), released.names)
 
-        r.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
+        r.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL)
         testScheduler.runCurrent()
 
         assertEquals(listOf(kitten), released.names)
@@ -169,31 +169,60 @@ class EngineResidencyTest {
         assertEquals(listOf(kokoro, kitten), released.names)
     }
 
+    @Suppress("DEPRECATION")
+    private val routineLevels = listOf(
+        ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN,
+        ComponentCallbacks2.TRIM_MEMORY_BACKGROUND,
+        ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE,
+        ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW,
+        ComponentCallbacks2.TRIM_MEMORY_MODERATE,
+    )
+
     @Test
-    fun `leaving the app's screen is not memory pressure`() = runTest {
+    fun `routine trim levels are not memory pressure`() = runTest {
         val released = Releases()
         mode = KeepaliveMode.Persistent
         val r = residency(released, backgroundScope)
 
-        r.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
+        routineLevels.forEach(r::onTrimMemory)
         testScheduler.runCurrent()
 
         assertEquals(emptyList<String>(), released.names)
     }
 
+    /**
+     * Max (#128): a trigger that fires in ordinary use would leave Smart
+     * keep-loaded never keeping anything. Speak, switch apps for minutes (the
+     * routine trims that brings), speak again: the engine was never released.
+     */
+    @Test
+    fun `Smart keeps the engine through ordinary use`() = runTest {
+        val released = Releases()
+        mode = KeepaliveMode.Smart
+        val r = residency(released, backgroundScope)
+        r.beginSynth(kokoro)
+        r.endSynth(kokoro)
+        testScheduler.runCurrent()
+
+        for (minute in 1..4) {
+            now += 60_000
+            routineLevels.forEach(r::onTrimMemory)
+            testScheduler.runCurrent()
+            r.sweepNow()
+        }
+        r.beginSynth(kokoro)
+        r.endSynth(kokoro)
+        testScheduler.runCurrent()
+
+        assertFalse("the engine in use was released: ${released.names}", kokoro in released.names)
+    }
+
     @Suppress("DEPRECATION")
     @Test
-    fun `which trim levels count as pressure`() {
-        val pressure = listOf(
-            ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW,
-            ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL,
-            ComponentCallbacks2.TRIM_MEMORY_BACKGROUND,
-            ComponentCallbacks2.TRIM_MEMORY_MODERATE,
-            ComponentCallbacks2.TRIM_MEMORY_COMPLETE,
-        )
-        val not = listOf(ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE, ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
+    fun `only the critical trim levels count as pressure`() {
+        val pressure = listOf(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL, ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
         for (level in pressure) assertTrue("$level", EngineResidency.isMemoryPressure(level))
-        for (level in not) assertFalse("$level", EngineResidency.isMemoryPressure(level))
+        for (level in routineLevels) assertFalse("$level", EngineResidency.isMemoryPressure(level))
     }
 
     @Test

@@ -3,6 +3,7 @@ package app.marmalade.tts.service
 import android.app.ActivityManager
 import android.content.ComponentCallbacks2
 import android.content.Context
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import app.marmalade.tts.data.SettingsRepository
@@ -41,12 +42,16 @@ import kotlinx.coroutines.sync.withLock
  * **Low memory (#128, CORRECT-12).** When the phone runs low, a sweep ignores
  * Persistent and counts an engine as idle after [PRESSURE_IDLE_MS] instead of
  * [idleTimeoutMs]; the selected engine and any engine mid-synthesis are still
- * kept. Otherwise Android kills the whole process, mid-read included. Two
- * signals: [onTrimMemory] (from the Application), and [lowMemory], checked on
- * every sweep. The second is the one that works on Android 14+: since API 34
- * the system sends no RUNNING_LOW/CRITICAL level and no onLowMemory, and a
- * process held by a foreground service (keepalive, playback) never gets
- * BACKGROUND. A synthesis starting sweeps, so a read checks it every chunk.
+ * kept. Otherwise Android kills the whole process, mid-read included. Only a
+ * serious signal counts (Max, 2026-11-03: a trigger that fires in ordinary use
+ * would leave Smart keep-loaded never keeping anything):
+ *  - Android 13 and lower: [onTrimMemory] RUNNING_CRITICAL or COMPLETE, never
+ *    the routine UI_HIDDEN, BACKGROUND, RUNNING_LOW or MODERATE.
+ *  - Android 14+: those levels are never sent (API 34: no RUNNING_* level, no
+ *    COMPLETE, no onLowMemory; a process held by a foreground service never
+ *    gets BACKGROUND either), so [lowMemory] stands in:
+ *    [ActivityManager.MemoryInfo.lowMemory], checked on every sweep. A
+ *    synthesis starting sweeps, so a read checks it every chunk.
  *
  * Everything else gets [app.marmalade.tts.engine.TtsEngine.release]d on the
  * next [sweep]. The cloud engine is deliberately absent: it holds no model,
@@ -159,7 +164,9 @@ class EngineResidency internal constructor(
 
     /** The Application's `onTrimMemory`: a low-memory [level] sweeps as under pressure. */
     fun onTrimMemory(level: Int) {
-        if (isMemoryPressure(level)) scope.launch { sweepNow(underPressure = true) }
+        if (!isMemoryPressure(level)) return
+        Log.i(TAG, "onTrimMemory($level): low on memory")
+        scope.launch { sweepNow(underPressure = true) }
     }
 
     /**
@@ -209,16 +216,18 @@ class EngineResidency internal constructor(
         const val PRESSURE_IDLE_MS = 60_000L
 
         /**
-         * RUNNING_LOW, RUNNING_CRITICAL (Android 13 and lower) and BACKGROUND or
-         * worse. Not UI_HIDDEN: leaving the app's screen is no shortage, and
-         * Persistent exists to keep engines warm across it.
+         * The serious levels only: RUNNING_CRITICAL (the process is still in
+         * use and the system is about to kill background work) and COMPLETE
+         * (this process is next). Both reach Android 13 and lower only.
          */
         @Suppress("DEPRECATION")
         internal fun isMemoryPressure(level: Int): Boolean =
-            level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
-                level in ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW until ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
+            level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+                level >= ComponentCallbacks2.TRIM_MEMORY_COMPLETE
 
+        /** Android 14+ only: below it, [onTrimMemory]'s critical levels are the signal. */
         private fun systemLowOnMemory(context: Context): Boolean {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return false
             val am = context.getSystemService(ActivityManager::class.java) ?: return false
             return ActivityManager.MemoryInfo().also(am::getMemoryInfo).lowMemory
         }
