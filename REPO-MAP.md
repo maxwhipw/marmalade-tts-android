@@ -833,10 +833,14 @@ When investigating **{concern}**, start at **{files}**:
     via `android.icu.text.MessageFormat` (RuleBasedNumberFormat is hidden
     from the compile SDK; ordinals and gendered cardinals through named
     rule sets like `%spellout-ordinal-feminine`, falling back to the default
-    if an ICU lacks one), plus each language's words for dates, clock times
-    (10.30 in it/nl/es, 18 h 30 in French), ordinals (1er, 2ª, 3e), prices
-    with cents, temperatures, decimals with grouped thousands (1.234,56) and
-    percent; then upstream `prepare_text_prompt`'s character rewrites; then
+    if an ICU lacks one), plus each language's words for dates (with month
+    names and ICU's `%spellout-numbering-year`; a yearless "28/02" only with
+    a slash, a two-digit month and a zero-padded part or a day past 12, so
+    "24/7", "1/2" and a rating "8/10" stay numbers, #138),
+    clock times (10.30 in it/nl/es, 18 h 30 in French), ordinals (1er, 2ª,
+    3e), prices with cents, temperatures, decimals with grouped thousands
+    (1.234,56) and percent; then upstream `prepare_text_prompt`'s character
+    rewrites; then
     `PocketSymbols`: none of the six tokenizers has `% € $ £ ° + & @` (German
     not even `-`), so each becomes a word instead of an unknown token. English
     Pocket never runs it, so its text is unchanged. Robolectric tests
