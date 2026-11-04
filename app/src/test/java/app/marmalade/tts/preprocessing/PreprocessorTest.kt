@@ -1,5 +1,6 @@
 package app.marmalade.tts.preprocessing
 
+import app.marmalade.tts.data.PocketLanguages
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -449,7 +450,7 @@ class PreprocessorTest {
     fun html_leavesAngleBracketsThatAreNoTag() {
         // #121 CORRECT-9: the tag rule ate everything from a "<" to the next
         // ">", whatever lay between.
-        assertEquals("I heart you. Later -> go", only("html", "I <3 you. Later -> go"))
+        assertEquals("I <3 you. Later -> go", only("html", "I <3 you. Later -> go"))
         assertEquals("if x < 5 and y > 3", only("html", "if x < 5 and y > 3"))
         assertEquals("a <\nb> c", only("html", "a <\nb> c"))
     }
@@ -558,31 +559,36 @@ class PreprocessorTest {
     }
 
     @Test
-    fun hashtag_number() {
-        assertEquals("number 100", only("hashtag", "#100"))
+    fun numberSign_number() {
+        assertEquals("number 100", only("number_sign", "#100"))
+        // The hashtag rule leaves a number to number_sign, or to the engine.
+        assertEquals("#100", only("hashtag", "#100"))
     }
 
     @Test
     fun hashtag_numberInTheFullPipeline() {
         // #121 CORRECT-19: the number rule ran first and turned "#1" into
         // "#one", which the hashtag rule then read as a hashtag.
-        assertEquals("number one", preprocessor.apply("#1", setOf("number", "hashtag")))
+        val rules = setOf("number", "number_sign", "hashtag")
+        assertEquals("number one", preprocessor.apply("#1", rules))
         assertEquals("We're number one.", kitten("We're #1."))
-        assertEquals("hashtag hello", preprocessor.apply("#hello", setOf("number", "hashtag")))
+        assertEquals("hashtag hello", preprocessor.apply("#hello", rules))
         // A digit before the "#" keeps its word boundary for the number rule.
-        assertEquals("q=one hashtag f", preprocessor.apply("q=1#f", setOf("number", "hashtag")))
+        assertEquals("q=one hashtag f", preprocessor.apply("q=1#f", rules))
+        assertEquals("q=one number two", preprocessor.apply("q=1#2", rules))
     }
 
     @Test
     fun hashtag_word() {
         assertEquals("hashtag hello", only("hashtag", "#hello"))
+        assertEquals("#hello", only("number_sign", "#hello"))
     }
 
     @Test
-    fun hashtag_noteLetterReadsSharp() {
+    fun numberSign_noteLetterReadsSharp() {
         // #125: "C#7" read "Cnumber 7". A note letter standing alone before
         // "#" is a chord or the C#/F# languages: both say "sharp".
-        val rules = setOf("number", "hashtag")
+        val rules = setOf("number", "number_sign", "hashtag")
         assertEquals("C sharp seven", preprocessor.apply("C#7", rules))
         assertEquals("F sharp m", preprocessor.apply("F#m", rules))
         assertEquals("I write C sharp", preprocessor.apply("I write C#", rules))
@@ -594,29 +600,69 @@ class PreprocessorTest {
     fun hashtag_notAfterALetter() {
         // #125: a "#" glued onto a word is no hashtag or number sign.
         assertEquals("abc#def", only("hashtag", "abc#def"))
-        assertEquals("x#1", only("hashtag", "x#1"))
+        assertEquals("x#1", only("number_sign", "x#1"))
         // H is no note letter, so it stays as written too.
-        assertEquals("H#7", only("hashtag", "H#7"))
+        assertEquals("H#7", only("number_sign", "H#7"))
+        // The hashtag rule says nothing about notes.
+        assertEquals("C#7", only("hashtag", "C#7"))
     }
 
     @Test
-    fun html_heartEmoticonReadsHeart() {
+    fun heart_emoticonReadsHeart() {
         // "<3" left the html rule intact (#121) and the number rule then
-        // read "<three". Standing alone it is a heart.
+        // read "<three". Standing alone it is a heart. The heart rule runs
+        // after html, which decodes "&lt;3".
         assertEquals("I heart you.", kitten("I <3 you."))
-        assertEquals("heart heart!", only("html", "<3 <333!"))
-        assertEquals("I heart you", only("html", "I &lt;3 you"))
+        assertEquals("heart heart!", only("heart", "<3 <333!"))
+        assertEquals("I heart you", preprocessor.apply("I &lt;3 you", setOf("html", "heart")))
+        assertEquals("I <3 you", only("html", "I &lt;3 you"))
         // Comparisons stay comparisons.
         assertEquals("x less than three.", kitten("x < 3"))
-        assertEquals("x<3", only("html", "x<3"))
-        assertEquals("a <3b", only("html", "a <3b"))
-        assertEquals("inflation <3% now", only("html", "inflation <3% now"))
-        assertEquals("files <3.5 GB", only("html", "files <3.5 GB"))
-        assertEquals("<3,000 users", only("html", "<3,000 users"))
-        assertEquals("<3-5 days", only("html", "<3-5 days"))
-        assertEquals("(heart), heart", only("html", "(<3), <3"))
+        assertEquals("x<3", only("heart", "x<3"))
+        assertEquals("a <3b", only("heart", "a <3b"))
+        assertEquals("inflation <3% now", only("heart", "inflation <3% now"))
+        assertEquals("files <3.5 GB", only("heart", "files <3.5 GB"))
+        assertEquals("<3,000 users", only("heart", "<3,000 users"))
+        assertEquals("<3-5 days", only("heart", "<3-5 days"))
+        assertEquals("(heart), heart", only("heart", "(<3), <3"))
         // Accepted: shorthand without a space after "<" reads as a heart.
-        assertEquals("n heart items", only("html", "n <3 items"))
+        assertEquals("n heart items", only("heart", "n <3 items"))
+    }
+
+    // ── English words stay out of the German and Pocket language profiles ──
+
+    private fun profile(engine: String, text: String): String =
+        preprocessor.apply(text, EngineProfiles.defaultsFor(engine))
+
+    @Test
+    fun heart_isReadOnlyByTheEnglishProfiles() {
+        // "Ich <3 dich" read "Ich heart dich": the heart lived in the html
+        // rule, which Kokoro German and Pocket's language engines run too.
+        val german = listOf("kokoro-de-v1_0") + PocketLanguages.engineNames
+        for (engine in german) {
+            assertEquals(engine, "Ich <3 dich.", profile(engine, "Ich <3 dich"))
+            assertEquals(engine, "Ich <3 dich.", profile(engine, "Ich &lt;3 dich"))
+        }
+        for (engine in listOf("kokoro-direct-v1_0", "pocket-tts-en-v2026_04")) {
+            assertEquals(engine, "I heart you.", profile(engine, "I <3 you"))
+            assertEquals(engine, "I heart you.", profile(engine, "I &lt;3 you"))
+        }
+    }
+
+    @Test
+    fun numberSign_isReadOnlyByTheEnglishProfiles() {
+        // Kokoro German read "#5" as "number 5" and "C#7" as "C sharp 7".
+        // Left alone, its espeak-de reads "#" as "Nummer". "Hashtag" is
+        // German too (espeak-de: hˈaʃtɑːk), so "#Urlaub" keeps that reading.
+        val kokoroGerman = "kokoro-de-v1_0"
+        assertEquals("#5.", profile(kokoroGerman, "#5"))
+        assertEquals("C#7.", profile(kokoroGerman, "C#7"))
+        assertEquals("hashtag Urlaub.", profile(kokoroGerman, "#Urlaub"))
+        // Pocket's language engines never ran the hashtag rule; the engine
+        // drops the "#" their tokenizers lack (PocketSymbols).
+        for (engine in PocketLanguages.engineNames) {
+            assertEquals(engine, "#5 C#7 #Urlaub.", profile(engine, "#5 C#7 #Urlaub"))
+        }
     }
 
     // ── composition ─────────────────────────────────────────────────

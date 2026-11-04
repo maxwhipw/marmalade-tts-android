@@ -56,11 +56,11 @@ object EngineProfiles {
      * espeak, so it needs them.
      */
     private val KITTEN_DEFAULTS: Set<String> = setOf(
-        "linebreaks", "markdown", "html", "separators", "parens",
+        "linebreaks", "markdown", "html", "heart", "separators", "parens",
         "currency", "percentage", "ordinal", "time", "date",
         "email", "url", "filename", "abbreviation", "number",
         "heteronym", "respell",
-        "math", "ampersand", "hashtag", "emoji",
+        "math", "ampersand", "number_sign", "hashtag", "emoji",
         "repeated_punctuation", "terminal_punctuation",
     )
 
@@ -77,11 +77,11 @@ object EngineProfiles {
      * Hence `heteronym` and `respell` ARE included here.
      */
     private val KOKORO_DEFAULTS: Set<String> = setOf(
-        "linebreaks", "markdown", "html", "separators", "parens",
+        "linebreaks", "markdown", "html", "heart", "separators", "parens",
         "currency", "percentage", "time", "date",
         "email", "url", "filename",
         "heteronym", "respell",
-        "math", "ampersand", "hashtag", "emoji",
+        "math", "ampersand", "number_sign", "hashtag", "emoji",
         "repeated_punctuation", "terminal_punctuation",
     )
 
@@ -97,8 +97,11 @@ object EngineProfiles {
      * text before the German normalizer ever sees it (e.g. "5 €" → "5 euros"),
      * so those are dropped here on top of the [KOKORO_DEFAULTS] omissions.
      * `heteronym`/`respell` are English espeak fixups (see [KITTEN_DEFAULTS])
-     * and are dropped too — this engine's espeak voice is German. What remains
-     * is the language-agnostic structural cleanup.
+     * and are dropped too — this engine's espeak voice is German. So are
+     * `heart` and `number_sign`, whose words are English ("Ich <3 dich" read
+     * "Ich heart dich"); espeak-de reads a "#" left alone as "Nummer". What
+     * remains is the language-agnostic structural cleanup, plus `hashtag`:
+     * "Hashtag" is German too.
      */
     private val KOKORO_GERMAN_DEFAULTS: Set<String> = setOf(
         "linebreaks", "markdown", "html", "separators", "parens",
@@ -118,19 +121,19 @@ object EngineProfiles {
      * rest of the generic normalization it has no native handling for.
      */
     private val POCKET_DEFAULTS: Set<String> = setOf(
-        "linebreaks", "markdown", "html", "separators", "parens",
+        "linebreaks", "markdown", "html", "heart", "separators", "parens",
         "currency", "percentage", "ordinal", "time", "date",
         "email", "url", "filename", "abbreviation", "number",
-        "math", "ampersand", "hashtag", "emoji",
+        "math", "ampersand", "number_sign", "hashtag", "emoji",
         "repeated_punctuation", "terminal_punctuation",
     )
 
     /**
      * Pocket's language engines (#68) default rules: the language-agnostic
      * structural cleanup only. Every expander among the rules writes English
-     * words ("50 percent", "user at example dot com", "plus"), which a German
-     * or French model would read as English inside its own language; the
-     * engine spells out numbers in its own language instead
+     * words ("50 percent", "user at example dot com", "plus", "heart"),
+     * which a German or French model would read as English inside its own
+     * language; the engine spells out numbers in its own language instead
      * ([app.marmalade.tts.engine.pocket.PocketNumbers]). No espeak fixups:
      * Pocket has no espeak.
      */
@@ -158,40 +161,40 @@ object EngineProfiles {
         "vits-marmalade-v1" to KITTEN_DEFAULTS,
         "piper" to setOf(
             // Piper does almost nothing natively — apply everything.
-            "linebreaks", "markdown", "html", "separators", "parens",
+            "linebreaks", "markdown", "html", "heart", "separators", "parens",
             "currency", "percentage", "ordinal", "time", "date",
             "email", "url", "filename", "abbreviation", "number",
             "heteronym", "respell",
-            "math", "ampersand", "hashtag", "emoji",
+            "math", "ampersand", "number_sign", "hashtag", "emoji",
         "terminal_punctuation",
         ),
         "coqui" to setOf(
             // Coqui handles basic numbers natively but not much else.
-            "linebreaks", "markdown", "html", "separators", "parens",
+            "linebreaks", "markdown", "html", "heart", "separators", "parens",
             "currency", "percentage", "time", "date",
             "email", "url", "filename", "abbreviation",
             "heteronym", "respell",
-            "math", "ampersand", "hashtag", "emoji",
+            "math", "ampersand", "number_sign", "hashtag", "emoji",
         "terminal_punctuation",
         ),
         "pocket" to setOf(
             // Legacy PocketSphinx-derived espeak engine; no native text
             // normalization (distinct from the pocket-tts-* ORT engines above,
             // which do their own phonemization and get no espeak fixups).
-            "linebreaks", "markdown", "html", "separators", "parens",
+            "linebreaks", "markdown", "html", "heart", "separators", "parens",
             "currency", "percentage", "ordinal", "time", "date",
             "email", "url", "filename", "abbreviation", "number",
             "heteronym", "respell",
-            "math", "ampersand", "hashtag", "emoji",
+            "math", "ampersand", "number_sign", "hashtag", "emoji",
         "terminal_punctuation",
         ),
         "matcha" to setOf(
             // Matcha-TTS phonemizes only — normalize everything upstream.
-            "linebreaks", "markdown", "html", "separators", "parens",
+            "linebreaks", "markdown", "html", "heart", "separators", "parens",
             "currency", "percentage", "ordinal", "time", "date",
             "email", "url", "filename", "abbreviation", "number",
             "heteronym", "respell",
-            "math", "ampersand", "hashtag", "emoji",
+            "math", "ampersand", "number_sign", "hashtag", "emoji",
         "terminal_punctuation",
         ),
         "emojivoice" to setOf(
@@ -200,11 +203,11 @@ object EngineProfiles {
             // consumes the emoji itself (it maps to the speaker id and
             // strips it inside the engine). Stripping early would force
             // every utterance to the neutral speaker.
-            "linebreaks", "markdown", "html", "separators", "parens",
+            "linebreaks", "markdown", "html", "heart", "separators", "parens",
             "currency", "percentage", "ordinal", "time", "date",
             "email", "url", "filename", "abbreviation", "number",
             "heteronym", "respell",
-            "math", "ampersand", "hashtag",
+            "math", "ampersand", "number_sign", "hashtag",
         ),
     )
 

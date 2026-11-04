@@ -88,8 +88,10 @@ This project follows [Semantic Versioning](https://semver.org/).
   read "Prof." on its own.
 - **Text with "<" and ">" in it is read whole**: "I <3 you" or "x < 5 and
   y > 3" no longer loses the words between the two signs. Only real HTML
-  tags are removed, and a standalone "<3" reads "heart".
+  tags are removed, and a standalone "<3" reads "heart" in English.
 - **"#1" is read as "number one"**, not "hashtag one".
+- **Kokoro German reads "#5" as "Nummer fünf"**, not the English "number
+  fünf". "C#" is no longer read with the English "sharp" there either.
 - **A sentence ending in "I" gets its pause**: with a pause between
   sentences set, "Neither did I. Then we left." now pauses after "I", as
   does a sentence ending in another one-letter word ("Così è."). Initials

@@ -124,6 +124,27 @@ class EngineProfilesTest {
     }
 
     @Test
+    fun english_words_only_in_english_profiles() {
+        // heart ("<3" → "heart") and number_sign ("#5" → "number 5", "C#" →
+        // "C sharp") write English; "Ich <3 dich" read "Ich heart dich".
+        val english = listOf(
+            "kitten-direct-v0_8", "kokoro-direct-v1_0", "pocket-tts-en-v2026_04",
+            "pocket-tts-en-v2026_04-dev", "vits-marmalade-v1", "piper", "coqui",
+            "matcha", "emojivoice", "pocket",
+        )
+        for (engine in english) {
+            val profile = EngineProfiles.defaultsFor(engine)
+            assertTrue("$engine must include heart", "heart" in profile)
+            assertTrue("$engine must include number_sign", "number_sign" in profile)
+        }
+        for (engine in listOf("kokoro-de-v1_0") + app.marmalade.tts.data.PocketLanguages.engineNames) {
+            val profile = EngineProfiles.defaultsFor(engine)
+            assertFalse("$engine must NOT include heart", "heart" in profile)
+            assertFalse("$engine must NOT include number_sign", "number_sign" in profile)
+        }
+    }
+
+    @Test
     fun every_engine_in_catalog_has_a_profile_defined() {
         // Forward-compat with the install catalog — every engine the
         // user can install MUST have a non-fallback profile or Settings →

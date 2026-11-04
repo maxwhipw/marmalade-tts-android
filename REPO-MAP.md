@@ -1186,7 +1186,7 @@ and `MarmaladeSynthService` is its foreground host. System TTS
 
 ### Preprocessing
 - `preprocessing/Preprocessor.kt` — applies the rule set
-- `preprocessing/PreprocessingRules.kt` — 23 rules ported from CLI
+- `preprocessing/PreprocessingRules.kt` — 25 rules ported from CLI
   (numbers, abbreviations, symbols, etc.); `ALL`'s order is the order they
   run. The html rule strips only tag-shaped text
   (`<!--…-->|<[/!?]?[A-Za-z][^<>]*>`), and the currency rule reads a
@@ -1195,10 +1195,21 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   `ts/src/preprocessing.ts` matches since its #46. Deliberate differences
   from the CLI: the £ minor plural ("pennies" here, "pennys" there); a "#"
   glued onto a letter is no hashtag, and a note letter before it reads
-  "sharp" ("C#7" → "C sharp seven", #125); the html rule reads a
-  standalone "<3" as "heart" (the CLI reads "<three").
-  `hashtag` runs right before `number`, as in the CLI, so "#1" is "number one".
-- `preprocessing/EngineProfiles.kt` — default rule sets per engine
+  "sharp" ("C#7" → "C sharp seven", #125); a standalone "<3" reads
+  "heart" (the CLI reads "<three"). Rules that write English words are
+  split out so non-English profiles can skip them: `heart` (after `html`,
+  which decodes "&lt;3") and `number_sign` ("#5" → "number 5", "C#" → "C
+  sharp"; the CLI's hashtag rule does both), next to `hashtag` ("#word" →
+  "hashtag word", German too). Both run right before `number`, as in the
+  CLI, so "#1" is "number one".
+- `preprocessing/EngineProfiles.kt` — default rule sets per engine. Kokoro
+  German and Pocket's language engines get no rule that writes English
+  ("Ich <3 dich" read "Ich heart dich"); their engines read numbers and
+  symbols in their own language. **A new default rule never reaches a
+  customised rule set** (Forgejo #130): once someone toggles any rule for an
+  engine, the stored CSV is the whole set, so e.g. `heart`/`number_sign` are
+  off for them (an English profile customised before the split reads "<3"
+  as "<three" again) until they tap "Reset to defaults".
 - `preprocessing/EmojiProsody.kt` — detects emoji → emotion mapping
 - `preprocessing/ProsodyApplier.kt` — applies emotion to engine
   params (speed, energy)

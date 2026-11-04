@@ -482,31 +482,42 @@ object PreprocessingRules {
     private fun expandAmpersand(text: String): String =
         ampersandRegex.replace(text, " and ")
 
-    // -- Hashtag rule ---------------------------------------------------------
+    // -- Number sign and hashtag rules ----------------------------------------
     //
-    // #100 → number 100, #hello → hashtag hello. CLI: hashtagSub. Runs just
-    // before the number rule, so "#1" is "number one", not "hashtag one"
-    // (#121). A digit right before the "#" ("q=1#f") gets a space: the "#"
-    // gave it the word boundary the number rule needs, and a letter glued
-    // onto it would leave the digit unspoken.
+    // number_sign: #100 → number 100, and a note letter standing alone before
+    // "#" reads "sharp": "C#7" → "C sharp 7", "F#m" → "F sharp m", "I write
+    // C#" → "C sharp" (#125). hashtag: #hello → hashtag hello. CLI:
+    // hashtagSub, one rule there. Split here because "number" and "sharp"
+    // are English, so only English profiles run number_sign, while "Hashtag"
+    // is German too (espeak-de reads it hˈaʃtɑːk); left alone, Kokoro
+    // German's espeak reads "#5" as "Nummer fünf".
     //
-    // A "#" glued onto a letter is neither (#125): "abc#def" stays as
-    // written, except a note letter standing alone, which reads "sharp":
-    // "C#7" → "C sharp 7", "F#m" → "F sharp m", "I write C#" → "C sharp".
+    // Both run just before the number rule, so "#1" is "number one", not
+    // "hashtag one" (#121). A digit right before the "#" ("q=1#f") gets a
+    // space: the "#" gave it the word boundary the number rule needs, and a
+    // letter glued onto it would leave the digit unspoken. A "#" glued onto
+    // a letter is neither (#125): "abc#def" stays as written.
 
     private val sharpRegex = Regex("(?<!\\w)([A-G])#")
     private val hashtagRegex = Regex("(?<!\\p{L})#(\\w+)")
-    private fun expandHashtag(text: String): String {
+
+    private fun expandNumberSign(text: String): String {
         val sharp = sharpRegex.replace(text) { m ->
             val glued = text.getOrNull(m.range.last + 1)?.isLetterOrDigit() == true
             "${m.groupValues[1]} sharp" + if (glued) " " else ""
         }
-        return hashtagRegex.replace(sharp) { m ->
-            val body = m.groupValues[1]
-            val word = if (body.all { it.isDigit() }) "number $body" else "hashtag $body"
-            val start = m.range.first
-            if (start > 0 && sharp[start - 1].isDigit()) " $word" else word
-        }
+        return readHash(sharp, numbers = true)
+    }
+
+    private fun expandHashtag(text: String): String = readHash(text, numbers = false)
+
+    /** "#" + digits → "number …" when [numbers], "#" + a word → "hashtag …" otherwise. */
+    private fun readHash(text: String, numbers: Boolean): String = hashtagRegex.replace(text) { m ->
+        val body = m.groupValues[1]
+        if (body.all { it.isDigit() } != numbers) return@replace m.value
+        val word = (if (numbers) "number " else "hashtag ") + body
+        val start = m.range.first
+        if (start > 0 && text[start - 1].isDigit()) " $word" else word
     }
 
     // -- HTML rule ------------------------------------------------------------
@@ -532,14 +543,6 @@ object PreprocessingRules {
     private val numericEntityRegex = Regex("&#(\\d+);")
     private val hexEntityRegex = Regex("&#x([0-9a-fA-F]+);")
 
-    // "<3" (or "<33") standing alone is a heart, read "heart". The html
-    // rule is where it stopped being eaten as a tag (#121), and where
-    // "&lt;3" becomes "<3". Left alone, the number rule made it "<three".
-    // Spaced ("x < 3") and glued ("x<3") comparisons don't match, nor does
-    // "<" before a number ("<3%", "<3.5", "<3,000"). The CLI still reads
-    // "<three".
-    private val heartRegex = Regex("(?<![^\\s(\\[\"'‘“])<3+(?=$|\\s|[.,!?;:)\\]\"'’”](?!\\w))")
-
     private fun stripHtml(text: String): String {
         // Tag-strip first (kills real tags), THEN entity-decode so literal
         // &lt; in remaining text isn't re-eaten by a second strip.
@@ -561,8 +564,23 @@ object PreprocessingRules {
                 String(Character.toChars(cp))
             } else m.value
         }
-        return heartRegex.replace(out, "heart")
+        return out
     }
+
+    // -- Heart rule -----------------------------------------------------------
+    //
+    // "<3" (or "<33") standing alone is a heart, read "heart". Runs right
+    // after html, which stopped eating it as a tag (#121) and turns "&lt;3"
+    // into "<3". Left alone, the number rule made it "<three". Its own rule,
+    // not part of html, because the word is English: Kokoro German and
+    // Pocket's language engines run html but not this ("Ich <3 dich" read
+    // "Ich heart dich"). Spaced ("x < 3") and glued ("x<3") comparisons don't
+    // match, nor does "<" before a number ("<3%", "<3.5", "<3,000"). The CLI
+    // still reads "<three".
+
+    private val heartRegex = Regex("(?<![^\\s(\\[\"'‘“])<3+(?=$|\\s|[.,!?;:)\\]\"'’”](?!\\w))")
+
+    private fun readHeart(text: String): String = heartRegex.replace(text, "heart")
 
     // -- Markdown rule --------------------------------------------------------
     //
@@ -1067,6 +1085,12 @@ object PreprocessingRules {
             description = "Strip HTML tags and decode entities (&amp; → &)",
             transform = ::stripHtml,
         ),
+        // 2a. After html, which decodes "&lt;3" to "<3". English profiles only.
+        PreprocessingRule(
+            name = "heart",
+            description = "Read the <3 emoticon as \"heart\"",
+            transform = ::readHeart,
+        ),
         PreprocessingRule(
             name = "separators",
             description = "Strip decorative separators: dinkus lines (*** / =====), stray asterisks, superscript footnote digits",
@@ -1129,12 +1153,18 @@ object PreprocessingRules {
             description = "Expand filenames: example.txt → example dot T X T",
             transform = ::expandFilename,
         ),
-        // 6b. Hashtags right before numbers: "#1" → "number 1" → "number
-        //     one". After number, "#one" read as a hashtag (#121; the CLI's
-        //     order since 9467e67).
+        // 6b. Number sign and hashtags right before numbers: "#1" → "number
+        //     1" → "number one". After number, "#one" read as a hashtag
+        //     (#121; the CLI's order since 9467e67). number_sign is English
+        //     only, so it goes first and hashtag skips digits.
+        PreprocessingRule(
+            name = "number_sign",
+            description = "Number sign and sharp, in English: #100 → number 100, C# → C sharp",
+            transform = ::expandNumberSign,
+        ),
         PreprocessingRule(
             name = "hashtag",
-            description = "Hashtags: #100 → number 100, #hello → hashtag hello",
+            description = "Hashtags: #hello → hashtag hello",
             transform = ::expandHashtag,
         ),
         // 7. Bare numbers last so currency / dates / ordinals get first crack.
