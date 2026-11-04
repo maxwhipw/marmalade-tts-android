@@ -1949,6 +1949,11 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
     gets RUNNING_* or COMPLETE, `onLowMemory` is never called, and a process
     held by a foreground service never gets BACKGROUND either, so there is no
     callback to wait for. Skipped below API 34, where the trim levels serve.
+    Measured on the Pixel 6a (Android 14, 2026-11-04) over 11.5 min of
+    switching between two browsers, Maps, Settings and other apps: lowMemory
+    was false in 230 of 230 samples, with availMem 1.1-2.2 GB against a 216 MB
+    threshold. So one true reading is taken as is; no run of readings is
+    required. Debug probe: `DevStateService --ei memPollSeconds <n>`.
 
 - **Device transfer carries everything but the cloud API keys (#128).**
   `allowBackup="false"` may not stop Android 12+ device-to-device transfer
