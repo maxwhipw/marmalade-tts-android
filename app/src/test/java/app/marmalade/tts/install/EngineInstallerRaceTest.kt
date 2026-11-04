@@ -143,6 +143,44 @@ class EngineInstallerRaceTest {
     }
 
     @Test
+    fun `uninstalling a pack stops its running install`() = runTest {
+        val (pack, archive) = pack()
+        val connecting = GatedFetcher(archive)
+        installer = TestInstaller(EngineFilesDir { filesDir }, FakeNativeEngineHandle(), connecting)
+
+        val install = async(start = CoroutineStart.UNDISPATCHED) { installer.installPack(pack) {} }
+        connecting.awaitStall()
+        assertTrue(installer.uninstallPack(pack.id).isSuccess)
+        connecting.open()
+
+        assertTrue(
+            "the install wasn't cancelled: ${install.await()}",
+            install.await().exceptionOrNull() is InstallCancelledException,
+        )
+        assertFalse("the uninstall's cancel never reached the download", connecting.timedOut)
+        assertFalse(File(filesDir, "engines/${pack.engine}/packs/${pack.id}").exists())
+        assertEquals(InstallState.NotInstalled, installer.packState(pack.id).value)
+    }
+
+    @Test
+    fun `uninstalling the pack a pack-based engine is installing stops it`() = runTest {
+        val engine = EngineCatalog.byName(VoicePackCatalog.VITS_MARMALADE_ENGINE)!!
+        val (pack, archive) = pack()
+        val connecting = GatedFetcher(archive)
+        installer = TestInstaller(EngineFilesDir { filesDir }, FakeNativeEngineHandle(), connecting)
+
+        val install = async(start = CoroutineStart.UNDISPATCHED) { installer.installPackBasedEngine(engine, pack) {} }
+        connecting.awaitStall()
+        assertTrue(installer.uninstallPack(pack.id).isSuccess)
+        connecting.open()
+
+        assertTrue(install.await().exceptionOrNull() is InstallCancelledException)
+        assertFalse("the uninstall's cancel never reached the download", connecting.timedOut)
+        assertEquals(InstallState.NotInstalled, installer.state(engine.name).value)
+        assertEquals(InstallState.NotInstalled, installer.packState(pack.id).value)
+    }
+
+    @Test
     fun `an uninstall waits for an install that is already swapping in`() = runTest {
         val (descriptor, archive) = bundle()
         fetcher.payloads[descriptor.archive.url] = archive
@@ -257,6 +295,31 @@ class EngineInstallerRaceTest {
         assertTrue(result.isFailure)
         assertTrue(File(filesDir, "engines/${descriptor.name}/$OLD_MARKER").isFile)
         assertFalse(File(filesDir, "engines/${descriptor.name}.old").exists())
+        assertEquals(InstallState.Installed, installer.verifyAgainst(descriptor))
+    }
+
+    @Test
+    fun `an update whose new files fail the layout check keeps the old install`() = runTest {
+        val (descriptor, archive) = bundle()
+        fetcher.payloads[descriptor.archive.url] = archive
+        assertTrue(installer.install(descriptor) {}.isSuccess)
+        File(filesDir, "engines/${descriptor.name}/$OLD_MARKER").writeText("old")
+        // A bundle whose sha256 matches its catalog entry, but with a graph missing.
+        val malformed = buildArchive(EngineInstallerTest.KITTEN_LAYOUT - "gen.onnx", EngineInstallerTest.ARCHIVE_ROOT)
+        val update = descriptor.copy(
+            archive = descriptor.archive.copy(url = "https://test/kitten-direct/v2.tar.bz2", sha256 = sha256Hex(malformed), sizeBytes = malformed.size.toLong()),
+        )
+        fetcher.payloads[update.archive.url] = malformed
+
+        val result = installer.install(update) {}
+
+        assertTrue("the malformed update succeeded", result.isFailure)
+        assertTrue(installer.state(descriptor.name).value is InstallState.Failed)
+        val engine = File(filesDir, "engines/${descriptor.name}")
+        assertTrue("the old install is gone", File(engine, OLD_MARKER).isFile)
+        assertTrue(File(engine, "gen.onnx").isFile)
+        assertFalse(File(filesDir, "engines/${descriptor.name}.old").exists())
+        assertFalse(File(filesDir, "engines/${descriptor.name}.tmp").exists())
         assertEquals(InstallState.Installed, installer.verifyAgainst(descriptor))
     }
 

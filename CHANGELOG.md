@@ -135,6 +135,12 @@ This project follows [Semantic Versioning](https://semver.org/).
 - **Uninstalling VITS Marmalade while one of its voice packs downloads**
   stops that download first: the download carried on, and the pack's row
   ended on a failed install.
+- **A broken update no longer removes the engine**: an update whose unpacked
+  files turned out incomplete deleted the old version too. The old version now
+  keeps working and the card shows the failed update.
+- **The VITS Marmalade card's voice pack count updates after an uninstall**:
+  it kept counting the deleted packs until you left the Engines screen and
+  came back.
 - **The speed estimate resets after an engine update even if you leave the
   screen**: an update that finished after you left the Engines screen kept
   the old version's measured speed, which drives the speed-up warning.

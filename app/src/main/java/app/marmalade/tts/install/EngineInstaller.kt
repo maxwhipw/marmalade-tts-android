@@ -712,12 +712,15 @@ open class EngineInstaller @Inject constructor(
     /**
      * Remove the voice pack [packId] from disk, leaving the engine's other
      * packs alone. Idempotent. Releases the pack's engine first so we never
-     * delete a model file ORT still has mapped.
+     * delete a model file ORT still has mapped. Like [uninstall], it first
+     * cancels a running install of the pack rather than waiting out its whole
+     * download for the lock (#141).
      */
     open suspend fun uninstallPack(packId: String): Result<Unit> = withContext(Dispatchers.IO) {
         val pack = VoicePackCatalog.byId(packId)
             ?: return@withContext Result.failure(IOException("Unknown voice pack: $packId"))
         val key = packStateKey(packId)
+        cancelTarget(key)
         installMutex(key).withLock {
             try {
                 engineHandle.releasePack(pack.engine, pack.id)
@@ -923,7 +926,7 @@ open class EngineInstaller @Inject constructor(
         // A pre-existing finalDir (reinstall/update) is deliberately NOT
         // touched here: the currently-working engine must survive a failed
         // download or extraction. It's deleted at the last moment, right
-        // before the atomic rename in step 5. The cost is transient double
+        // before the atomic rename in step 7. The cost is transient double
         // disk usage during an update (old engine + new scratch); the win is
         // that an aborted update on flaky wifi never leaves the user with no
         // engine at all.
@@ -998,33 +1001,30 @@ open class EngineInstaller @Inject constructor(
             // 4. Delete the archive scratch file — it's served its purpose.
             archiveTmp.delete()
 
-            // 5. Swap the new bundle in. Only now — with the download and
-            // extraction fully succeeded — does a reinstall/update drop the
-            // old working engine.
-            swapIn(release, scratchDir, finalDir)
+            // 5. Stamp the install meta, recording which catalog entry produced
+            // this bundle so [verifyLayout] can tell when the catalog has since
+            // changed (URL/sha256 swapped server-side) and surface
+            // InstallState.Outdated. Written into the scratch dir, so a failed
+            // install never leaves a stale meta behind.
+            writeInstallMeta(scratchDir, archive)
 
-            // 6. Stamp the install meta. Records which catalog entry produced
-            // this on-disk bundle so [verifyLayout] can detect when the
-            // catalog has since changed (URL/sha256 swapped server-side)
-            // and surface InstallState.Outdated. Written AFTER the atomic
-            // rename so a partial install never leaves a stale meta behind.
-            writeInstallMeta(finalDir, archive)
-            val swappedAt = System.nanoTime()
-
-            // 7. Post-install sanity check. The archive sha already proved
-            // the bytes are correct, so this just confirms the extraction
-            // produced the expected top-level layout — defensive against
-            // a malformed bundle slipping through.
-            val verified = verify(finalDir)
-            if (verified is InstallState.Corrupt) {
-                // Extracted shape doesn't match expectations. Tear down so a
-                // retry has a clean slate.
-                finalDir.deleteRecursively()
+            // 6. Layout check, before the swap touches the old install (#141).
+            // The archive sha already proved the bytes are correct, so this
+            // just confirms the extraction produced the expected layout —
+            // defensive against a malformed bundle slipping through. On a
+            // failure the scratch dir goes and the old engine keeps working.
+            if (verify(scratchDir) is InstallState.Corrupt) {
                 throw IOException(
                     "Post-install verification failed for $label: " +
                         "extracted layout missing required files",
                 )
             }
+            val checkedAt = System.nanoTime()
+
+            // 7. Swap the new bundle in. Only now — with the download,
+            // extraction and layout check all passed — does a reinstall or
+            // update drop the old working engine.
+            swapIn(release, scratchDir, finalDir)
 
             // One line per install, so a slow "finishing" phase can be
             // pinned on the right step from logcat (#65).
@@ -1034,8 +1034,8 @@ open class EngineInstaller @Inject constructor(
                 "Installed $label from ${archive.url.substringAfterLast('/')}: " +
                     "fetch+sha256 ${ms(startedAt, fetchedAt)} ms, " +
                     "unpack ${ms(fetchedAt, extractedAt)} ms, " +
-                    "swap ${ms(extractedAt, swappedAt)} ms, " +
-                    "check ${ms(swappedAt, System.nanoTime())} ms",
+                    "check ${ms(extractedAt, checkedAt)} ms, " +
+                    "swap ${ms(checkedAt, System.nanoTime())} ms",
             )
             sf.value = InstallState.Installed
             Result.success(Unit)
@@ -1911,8 +1911,9 @@ open class EngineInstaller @Inject constructor(
 
     /**
      * Write `.install_meta.json` to the engine directory recording which
-     * catalog archive produced the on-disk bundle. Called once after the
-     * atomic rename, so a partial install never leaves a stale meta file.
+     * catalog archive produced the on-disk bundle. An install writes it into
+     * its scratch dir before the swap, so a failed install never leaves a
+     * stale meta file.
      *
      * Failure to write is logged but non-fatal: the engine still works,
      * the only consequence is that the next [verifyLayout] will see a

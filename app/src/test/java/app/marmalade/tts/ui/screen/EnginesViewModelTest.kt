@@ -1,0 +1,104 @@
+package app.marmalade.tts.ui.screen
+
+import app.marmalade.tts.data.KittenDirectVoiceCatalog
+import app.marmalade.tts.install.EngineFilesDir
+import app.marmalade.tts.install.EngineInstaller
+import app.marmalade.tts.install.FakeHttpFetcher
+import app.marmalade.tts.install.GateStream
+import app.marmalade.tts.install.InstallState
+import app.marmalade.tts.install.VoicePackCatalog
+import app.marmalade.tts.util.MainDispatcherRule
+import java.io.File
+import java.io.IOException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import kotlin.time.Duration.Companion.seconds
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+
+/**
+ * [EnginesViewModel] over the real installer and a temp `files/` dir.
+ * Robolectric because the VM reads the system locales for its
+ * recommendation.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+class EnginesViewModelTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    @Test
+    fun `the pack count drops when the engine is uninstalled`() = runTest(timeout = 10.seconds) {
+        val vm = viewModelWithJennyOnDisk(EngineInstaller(EngineFilesDir { filesDir }, { }, { throw IOException("not used") }))
+
+        vm.uninstall(JENNY.engine)
+
+        // Times out (the test's 10 s) when the count stays on its last probe.
+        vm.packSummaries.first { it[JENNY.engine]?.installedCount == 0 }
+    }
+
+    @Test
+    fun `a pack update that downloads and then fails leaves the pack counted`() = runTest(timeout = 10.seconds) {
+        val fetcher = FakeHttpFetcher()
+        // Not the pack's bytes: the sha256 check fails once the rest goes through.
+        val stream = GateStream(ByteArray(128 * 1024), servedBytes = 64 * 1024)
+        fetcher.streams[JENNY.archive.url] = { stream }
+        val installer = object : EngineInstaller(EngineFilesDir { filesDir }, { }, fetcher) {
+            override fun usableSpaceBytes(dir: File): Long = Long.MAX_VALUE
+        }
+        val vm = viewModelWithJennyOnDisk(installer)
+        backgroundScope.launch { vm.packSummaries.collect {} }
+
+        // The old files still speak while the update downloads, and after it fails.
+        val update = async(start = CoroutineStart.UNDISPATCHED) { installer.installPack(JENNY.id) {} }
+        stream.awaitStall()
+        advanceUntilIdle()
+        try {
+            assertEquals("mid-download", 1, vm.packSummaries.value[JENNY.engine]?.installedCount)
+        } finally {
+            stream.open()
+        }
+        assertTrue(update.await().isFailure)
+        assertTrue(installer.packState(JENNY.id).value is InstallState.Failed)
+        advanceUntilIdle()
+        assertEquals("after the failure", 1, vm.packSummaries.value[JENNY.engine]?.installedCount)
+    }
+
+    private suspend fun viewModelWithJennyOnDisk(installer: EngineInstaller): EnginesViewModel {
+        File(filesDir, "engines/${JENNY.engine}/packs/${JENNY.id}").apply {
+            mkdirs()
+            File(this, "model.onnx").writeBytes(ByteArray(1_100_000))
+            File(this, "model.onnx.json").writeText("{}")
+        }
+        val vm = EnginesViewModel(
+            installer,
+            FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID),
+            FakeDeviceProbe(),
+            RuntimeEnvironment.getApplication(),
+        )
+        vm.refresh()
+        vm.packSummaries.first { it[JENNY.engine]?.installedCount == 1 }
+        return vm
+    }
+
+    private val filesDir: File by lazy { tempFolder.newFolder("files") }
+
+    private companion object {
+        val JENNY = VoicePackCatalog.EN_JENNY_DIOCO_MEDIUM
+    }
+}

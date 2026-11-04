@@ -424,9 +424,9 @@ When investigating **{concern}**, start at **{files}**:
   reads tar.gz and tar.bz2 (by magic bytes), but bzip2 goes through
   commons-compress's pure-Java decoder: Pocket's 225 MB unpacked in 15 s as
   tar.bz2 and 1.8 s as tar.gz on the build machine's emulator, the rest of the
-  install (sha256, swap, layout check) under 0.3 s. Every install logs one
+  install (sha256, layout check, swap) under 0.3 s. Every install logs one
   line, `EngineInstaller: Installed <engine> from <file>: fetch+sha256 … ms,
-  unpack … ms, swap … ms, check … ms`. To repack a bundle in another
+  unpack … ms, check … ms, swap … ms`. To repack a bundle in another
   container without changing its files, list the old archive's sha256 in
   `EngineArchive.sameContentAs`: an install from it stays current (no
   update prompt, `current` in the EngineBundle line). `InstallMetaTest`
@@ -1165,7 +1165,9 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     progress into the engine's state flow: the card and onboarding watch the
     engine. Locks are always taken engine first. `uninstall` cancels any
     install of the engine and its packs, then takes all their locks and
-    resets the pack states. `uninstallPack` and a pack's update release
+    resets the pack states; `uninstallPack` cancels that pack's install the
+    same way (#141). The Engines screen's pack count mirrors every pack's
+    state flow (as the engine page does), so it follows an engine uninstall. `uninstallPack` and a pack's update release
     only that pack (`NativeEngineHandle.releasePack` →
     `TtsEngine.releasePack`, which `VitsDirectEngine` overrides), so a read
     in another pack keeps going. A pack-based engine's card settles even
@@ -1174,6 +1176,10 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     mid-install a disk probe, so an engine's voices stay pickable while its
     update downloads. `EngineFilesChanged` runs `NonCancellable` (a caller
     that went away still clears the measured RTF).
+  - **Layout check before the swap (#141):** the install stamps its
+    `.install_meta.json` into the scratch dir and runs the layout check
+    there, so a malformed bundle (sha256 right, a file missing) fails
+    before the old install is touched.
   - **Crash-safe swap (#119):** `swapIn` renames the old install to
     `<name>.old`, the scratch dir to `<name>`, then deletes `.old`; if the
     second rename fails the old one moves back. The startup sweep moves a

@@ -46,8 +46,9 @@ import kotlinx.coroutines.launch
 //     │                         recommended engines first, the rest behind
 //     │                         "Show more" (#99)
 //     ├── packSummaries ◄────── EnginesViewModel.packSummaries
-//     │                         (pack-based engines: installer.verifyPack per
-//     │                          pack → voicePackSummary)
+//     │                         (pack-based engines: installer.packState per
+//     │                          pack, live, + verifyPack probes →
+//     │                          voicePackSummary)
 //     │
 //     └── actions
 //          ├── install(name)   → installer.install(name, ::onProgress)
@@ -137,13 +138,34 @@ class EnginesViewModel @Inject constructor(
      * Per-engine, per-pack install state, keyed engine → packId → state. Only
      * pack-based engines appear. Seeded with each such engine at an empty map
      * so the counts draw on first frame; [refresh] fills the per-pack states in
-     * after probing the disk.
+     * after probing the disk, and the installer's live pack states keep them
+     * current.
      */
     private val _packStates = MutableStateFlow(
         EngineCatalog.all
             .filter { it.isPackBased }
             .associate { it.name to emptyMap<String, InstallState>() },
     )
+
+    init {
+        // Mirror every pack's live state too, so the card's count follows an
+        // engine uninstall (which resets its packs), and a pack installed or
+        // removed on the engine page, without waiting for the next [refresh]
+        // (#141). Only states that say what's on disk: while a pack's update
+        // downloads, or after it failed, its old files still speak.
+        for (engine in EngineCatalog.all.filter { it.isPackBased }) {
+            for (pack in VoicePackCatalog.forEngine(engine.name)) {
+                viewModelScope.launch {
+                    installer.packState(pack.id).collect { s ->
+                        if (s.isInFlight || s is InstallState.Failed) return@collect
+                        _packStates.update { current ->
+                            current + (engine.name to (current[engine.name].orEmpty() + (pack.id to s)))
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     /**
      * Per-engine voice-pack counts for the card's aggregate line, keyed by
@@ -210,10 +232,13 @@ class EnginesViewModel @Inject constructor(
                 // Probe every catalog pack, released or not: developer mode
                 // needs the staged packs' states too, and voicePackSummary
                 // filters to the released set when it isn't on.
-                val packStates = VoicePackCatalog.forEngine(engine.name)
-                    .associate { pack -> pack.id to installer.verifyPack(pack.id) }
-                _packStates.update { current ->
-                    current + (engine.name to packStates)
+                for (pack in VoicePackCatalog.forEngine(engine.name)) {
+                    val packState = installer.verifyPack(pack.id)
+                    // In flight: the old files' state stands until it lands.
+                    if (packState.isInFlight) continue
+                    _packStates.update { current ->
+                        current + (engine.name to (current[engine.name].orEmpty() + (pack.id to packState)))
+                    }
                 }
             }
             _ownEngines.value = _installStates.value.filterValues { it != InstallState.NotInstalled }.keys
