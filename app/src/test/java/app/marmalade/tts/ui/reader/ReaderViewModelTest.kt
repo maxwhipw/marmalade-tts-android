@@ -511,7 +511,7 @@ class ReaderViewModelTest {
     }
 
     /**
-     * #128 (SEC-6): a link another app hands Marmalade (not Max's own share)
+     * #128 (SEC-6): a link another app hands Marmalade (not the user's own share)
      * asks "Read this page?" first; nothing is fetched until he taps.
      */
     @Test
@@ -533,7 +533,7 @@ class ReaderViewModelTest {
     }
 
     @Test
-    fun `Max's own share fetches at once with no address limit`() = runTest {
+    fun `the user's own share fetches at once with no address limit`() = runTest {
         val fetcher = FakeFetcher(success())
 
         newViewModel(fetcher = fetcher)
@@ -1068,7 +1068,7 @@ class ReaderViewModelTest {
         mapOf(
             ReaderViewModel.ARG_URL to url,
             ReaderViewModel.ARG_TEXT to sharedText,
-            // Max's own share, unless a test says otherwise.
+            // The user's own share, unless a test says otherwise.
             ReaderViewModel.ARG_FROM_ANOTHER_APP to false,
         ) + saved,
     )

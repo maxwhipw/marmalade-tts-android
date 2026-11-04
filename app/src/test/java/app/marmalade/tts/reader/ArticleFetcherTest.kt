@@ -107,7 +107,7 @@ class ArticleFetcherTest {
     }
 
     @Test
-    fun `Max's own share may reach a private host`() = runTest {
+    fun `the user's own share may reach a private host`() = runTest {
         LoopbackHttpServer { ok(html("<p>intranet</p>")) }.use { server ->
             assertTrue(fetcher.fetch(server.url("/wiki")) is FetchResult.Success)
         }

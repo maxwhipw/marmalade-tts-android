@@ -5,7 +5,7 @@ import java.net.URLDecoder
 /**
  * Drops known tracking query parameters (`utm_*`, `fbclid`, `gclid`, …) from
  * a URL before the reader fetches it (#128). Every fetch goes through it,
- * Max's own shares included, and every redirect hop too.
+ * the user's own shares included, and every redirect hop too.
  *
  * Only names on the list go; everything else, including its exact encoding
  * and order, is kept, and a URL with nothing to strip comes back unchanged.

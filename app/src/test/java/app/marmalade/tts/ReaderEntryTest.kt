@@ -14,8 +14,8 @@ import org.robolectric.RobolectricTestRunner
 import org.w3c.dom.Element
 
 /**
- * #128 (SEC-6): only our own share trampoline and notification count as Max's
- * share. They start MainActivity through a non-exported alias, which Android
+ * #128 (SEC-6): only our own share trampoline and notification count as the
+ * user's own share. They start MainActivity through a non-exported alias, which Android
  * lets no other app start; a reader link arriving any other way came from
  * another app.
  */

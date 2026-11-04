@@ -32,7 +32,7 @@ import kotlinx.coroutines.withContext
 // LINKS FROM OTHER APPS (#128, SEC-6): `publicOnly` refuses any hop, the
 // first or a redirect, to a host that isn't on the public internet
 // (PublicAddress): another app must not point the reader at the phone or the
-// home network. Max's own shares are not limited; intranet links are a real
+// home network. the user's own shares are not limited; intranet links are a real
 // use.
 //
 // PRIVACY INVARIANT (F-Droid posture, see PRIVACY.md): this class contacts

@@ -49,7 +49,7 @@ import kotlinx.coroutines.withContext
 //     │     url  → the link SharedUrlDetector found in the share
 //     │     text → the ORIGINAL shared text, kept only so the failure UI can
 //     │            fall back to the plain "speak what you shared" behaviour
-//     │     fromAnotherApp → not Max's own share (#128): ask "Read this
+//     │     fromAnotherApp → not the user's own share (#128): ask "Read this
 //     │            page?" first (Confirm), and fetch public hosts only
 //     │
 //     ├── init: ArticleFetcher.fetch(url) → ArticleExtractor.extract(bytes)
@@ -178,7 +178,7 @@ class ReaderViewModel @Inject constructor(
     val sharedText: String = savedStateHandle[ARG_TEXT] ?: ""
 
     /**
-     * The link came from another app, not from Max's own share (#128, SEC-6).
+     * The link came from another app, not from the user's own share (#128, SEC-6).
      * Absent counts as true: only our own entry points say otherwise.
      */
     private val fromAnotherApp: Boolean = savedStateHandle[ARG_FROM_ANOTHER_APP] ?: true
