@@ -540,6 +540,76 @@ abstract class TelemetryManifestGuard : DefaultTask() {
     }
 }
 
+// check<Variant>ManifestAllowlist (#127) fails the variant's APK, AAB and unit
+// tests when its merged manifest has a permission or an auto-start component
+// (provider, receiver, service, androidx.startup initializer) that
+// app/manifest-allowlist.txt doesn't list for that variant, or when the list
+// names one the manifest no longer has. A library that adds a component under
+// any name, the way ORT's telemetry gets in, stops here until someone reads it
+// and adds the line. Activities aren't listed: nothing starts them on its own.
+abstract class ManifestAllowlistGuard : DefaultTask() {
+    @get:InputFile
+    abstract val manifest: RegularFileProperty
+
+    @get:InputFile
+    abstract val allowlist: RegularFileProperty
+
+    /** A permission named after it is written ${applicationId}.… in the list (.debug and .rc builds differ). */
+    @get:Input
+    abstract val applicationId: Property<String>
+
+    /** The variant's name, build type and flavor: what a list line's selectors may name. */
+    @get:Input
+    abstract val variantNames: SetProperty<String>
+
+    @TaskAction
+    fun verify() {
+        val appId = applicationId.get()
+        val doc = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(manifest.get().asFile)
+        val found = sortedSetOf<String>()
+        fun add(kind: String, name: String) {
+            val listed = if (kind.endsWith("permission") && name.startsWith("$appId.")) "\${applicationId}" + name.removePrefix(appId) else name
+            found += "$kind $listed"
+        }
+        for (tag in listOf("uses-permission", "uses-permission-sdk-23", "permission", "provider", "receiver", "service")) {
+            val nodes = doc.getElementsByTagName(tag)
+            for (i in 0 until nodes.length) {
+                val name = (nodes.item(i) as org.w3c.dom.Element).getAttribute("android:name")
+                add(if (tag == "uses-permission-sdk-23") "uses-permission" else tag, name)
+            }
+        }
+        val meta = doc.getElementsByTagName("meta-data")
+        for (i in 0 until meta.length) {
+            val e = meta.item(i) as org.w3c.dom.Element
+            if (e.getAttribute("android:value") == "androidx.startup") add("startup", e.getAttribute("android:name"))
+        }
+
+        // "<kind> <name> [selector ...]": with selectors, the line holds only for a variant,
+        // build type or flavor named there.
+        val listFile = allowlist.get().asFile
+        val names = variantNames.get()
+        val allowed = listFile.readLines().map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }
+            .map { it.split(Regex("\\s+")) }
+            .onEach { if (it.size < 2) throw GradleException("$listFile: \"${it.joinToString(" ")}\" is not \"<kind> <name> [selector ...]\"") }
+            .filter { it.size == 2 || it.drop(2).any { s -> s in names } }
+            .map { "${it[0]} ${it[1]}" }.toSortedSet()
+        val unlisted = found - allowed
+        val stale = allowed - found
+        if (unlisted.isNotEmpty() || stale.isNotEmpty()) {
+            throw GradleException(
+                buildString {
+                    append("The merged manifest ${manifest.get().asFile} doesn't match $listFile (see #127):")
+                    unlisted.forEach { append("\n  not on the list: $it") }
+                    stale.forEach { append("\n  on the list, not in the manifest: $it") }
+                    append("\nA new permission or auto-start component needs a reason to exist (no telemetry, ")
+                    append("PRIVACY.md); once it has one, add its line to $listFile. Remove lines the app no longer has.")
+                },
+            )
+        }
+    }
+}
+
 // check<Variant>ApkContents and check<Variant>BundleContents (#127) fail
 // assemble<Variant>, install<Variant> and bundle<Variant> when any entry of the
 // APK or AAB (native libraries, dex, assets, resources, the manifest; not the
@@ -647,8 +717,16 @@ androidComponents {
             description = "Fail if the ${variant.name} merged manifest has ONNX Runtime's telemetry provider or ACCESS_NETWORK_STATE."
             manifest.set(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.MERGED_MANIFEST))
         }
+        val allowlistGuard = tasks.register<ManifestAllowlistGuard>("check${cap}ManifestAllowlist") {
+            group = "verification"
+            description = "Fail if the ${variant.name} merged manifest has a permission or auto-start component off app/manifest-allowlist.txt."
+            manifest.set(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.MERGED_MANIFEST))
+            allowlist.set(layout.projectDirectory.file("manifest-allowlist.txt"))
+            applicationId.set(variant.applicationId)
+            variantNames.set(listOfNotNull(variant.name, variant.buildType, variant.flavorName).filter { it.isNotEmpty() })
+        }
         tasks.matching { it.name in setOf("assemble$cap", "bundle$cap", "test${cap}UnitTest") }
-            .configureEach { dependsOn(manifestGuard) }
+            .configureEach { dependsOn(manifestGuard, allowlistGuard) }
         // dependsOn, not finalizedBy: nothing counts as built or gets installed before its scan passed.
         val apkGuard = tasks.register<PackagedBytesGuard>("check${cap}ApkContents") {
             group = "verification"
