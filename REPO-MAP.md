@@ -1159,6 +1159,26 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     (`openRange(…, onConnection)`), so a cancel also stops an open that hangs
     on a dead network; before that it waited out the open's timeouts (~40 s
     on an emulator).
+  - **Locks and races (#119).** One `Mutex` per target (engine, `pack:<id>`).
+    Installing a pack-based engine (VITS) holds the engine's lock, then its
+    default pack's (`installPackBasedEngine`), and mirrors the pack's
+    progress into the engine's state flow: the card and onboarding watch the
+    engine. Locks are always taken engine first. `uninstall` cancels any
+    install of the engine and its packs, then takes all their locks and
+    resets the pack states; `uninstallPack` releases only that pack
+    (`NativeEngineHandle.releasePack` → `TtsEngine.releasePack`, which
+    `VitsDirectEngine` overrides), so a read in another pack keeps going.
+    The voice lists use `usableOnDisk` / `packUsableOnDisk`: `verify`, but
+    mid-install a disk probe, so an engine's voices stay pickable while its
+    update downloads. `EngineFilesChanged` runs `NonCancellable` (a caller
+    that went away still clears the measured RTF).
+  - **Crash-safe swap (#119):** `swapIn` renames the old install to
+    `<name>.old`, the scratch dir to `<name>`, then deletes `.old`; if the
+    second rename fails the old one moves back. The startup sweep moves a
+    `.old` back when `<name>` is missing (a crash between the two renames),
+    else deletes it; uninstalls delete it too, or a leftover would come back.
+    `renameDir` is the test seam (`EngineInstallerRaceTest` copies `files/`
+    between the steps to simulate a crash).
 
 ### Engine speed + recommendation (issues #18, #19)
 - `perf/DeviceCapability.kt` — the probe: Kitten, once downloaded, renders
@@ -2013,6 +2033,17 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   synthesis never runs into a release (`PocketEngine.release()` aborts a
   running synthesis). The wait lasts as long as that release (closing the
   engine's sessions, after any warmup or benchmark holding its locks).
+
+- **Never call `TtsEngine.release()` on an engine that may be reading.**
+  Kokoro, Kitten and VITS check `env` per chunk and Pocket aborts, so a
+  release between chunks kills the read ("phonemizer missing" in the
+  Narrator's `failed` line). Residency's sweep checks `inFlight`; a setting
+  read only at load (the ONNX thread count) goes through
+  `EngineResidency.reloadAll`, which releases each engine once no synthesis
+  runs on it (#119; `Synthesizer.releaseAll` released everything at once and
+  is gone). Reproduce with `DevStateService --es readFile` on ONE long
+  paragraph: with short paragraphs the segment is rendered before the
+  release lands and the next one reloads, so nothing fails.
 
 - **The lock screen's media player ignores a notification's public version
   (#128).** The playback notification is `VISIBILITY_PRIVATE` with a
