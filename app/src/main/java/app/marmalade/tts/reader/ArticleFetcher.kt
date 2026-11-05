@@ -29,13 +29,14 @@ import kotlinx.coroutines.withContext
 // TRACKING PARAMETERS (#128): utm_*, fbclid and the like are dropped from
 // every hop before it is requested (TrackingParameters).
 //
-// LINKS FROM OTHER APPS (#128, SEC-6): `publicOnly` refuses any hop, the
+// PUBLIC HOSTS ONLY (#128 SEC-6, #144): every fetch refuses any hop, the
 // first or a redirect, to a host that isn't on the public internet
-// (PublicAddress): another app must not point the reader at the phone or the
-// home network. Nor may it carry user info or a backslash in its authority
+// (PublicAddress): no link may point the reader at the phone or the home
+// network. Nor may it carry user info or a backslash in its authority
 // (PublicAddress.hasAmbiguousAuthority), where java.net.URL and the OkHttp
-// that actually connects disagree on the host. The user's own shares are not
-// limited; intranet links are a real use.
+// that actually connects disagree on the host. The user's own shares get the
+// same check: any app can send the share target a link, and Android can't
+// tell that from a real share (Max, 2026-11-04: no setting to lift it).
 //
 // PRIVACY INVARIANT (F-Droid posture, see PRIVACY.md): this class contacts
 // the URL the user shared and nothing else. There are no hardcoded
@@ -78,7 +79,7 @@ sealed class FetchResult {
     /** Redirect chain exceeded [ArticleFetcher.MAX_REDIRECTS] hops. */
     object TooManyRedirects : FetchResult()
 
-    /** A `publicOnly` fetch reached a host that isn't on the public internet; nothing was sent to it. */
+    /** A hop's host isn't on the public internet, or its authority is ambiguous; nothing was sent to it. */
     object NotPublic : FetchResult()
 
     /**
@@ -113,18 +114,18 @@ open class ArticleFetcher internal constructor(
 
     /**
      * GET [url], following redirects manually, and return the raw body.
-     * [publicOnly] (a link from another app) refuses every hop to a host that
-     * isn't public, before anything is sent to it.
+     * Every hop to a host that isn't public is refused before anything is
+     * sent to it.
      *
      * Never throws: every failure mode is a [FetchResult] variant.
      */
-    open suspend fun fetch(url: String, publicOnly: Boolean = false): FetchResult = withContext(Dispatchers.IO) {
+    open suspend fun fetch(url: String): FetchResult = withContext(Dispatchers.IO) {
         var current = url
         // One iteration per request: the initial GET plus up to MAX_REDIRECTS
         // hops. Falling out of the loop means the chain was longer than that.
         for (attempt in 0..MAX_REDIRECTS) {
             val link = TrackingParameters.strip(current)
-            if (publicOnly && PublicAddress.hasAmbiguousAuthority(link)) return@withContext refuseNotPublic()
+            if (PublicAddress.hasAmbiguousAuthority(link)) return@withContext refuseNotPublic()
             val parsed = try {
                 URL(link)
             } catch (e: Exception) {
@@ -139,7 +140,15 @@ open class ArticleFetcher internal constructor(
             // resolves against and what finalUrl reports.
             val requested = secureHop(parsed)
             current = requested.toString()
-            if (publicOnly && !isPublicHost(requested.host)) return@withContext refuseNotPublic()
+            val isPublic = try {
+                isPublicHost(requested.host)
+            } catch (e: IOException) {
+                // The name doesn't resolve: offline, usually. Nothing was sent.
+                return@withContext FetchResult.NetworkError(e.message ?: "Unknown host")
+            } catch (e: SecurityException) {
+                return@withContext FetchResult.NetworkError(e.message ?: "Network access denied")
+            }
+            if (!isPublic) return@withContext refuseNotPublic()
 
             val conn = try {
                 openConnection(requested)
@@ -164,7 +173,7 @@ open class ArticleFetcher internal constructor(
                         ?: return@withContext FetchResult.HttpError(code)
                     // Before resolving: the JDK's URL would reject some of
                     // these as malformed, Android's accepts them.
-                    if (publicOnly && PublicAddress.hasAmbiguousAuthority(location)) {
+                    if (PublicAddress.hasAmbiguousAuthority(location)) {
                         return@withContext refuseNotPublic()
                     }
                     // Location is allowed to be relative ("/article/2026/x") —
@@ -267,7 +276,7 @@ open class ArticleFetcher internal constructor(
     }
 
     private fun refuseNotPublic(): FetchResult {
-        Log.i(TAG, "Refusing a non-public or ambiguous host for a link from another app")
+        Log.i(TAG, "Refusing a non-public or ambiguous host")
         return FetchResult.NotPublic
     }
 

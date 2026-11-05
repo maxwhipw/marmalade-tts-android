@@ -6,6 +6,7 @@ import app.marmalade.tts.reader.ArticleExtractor
 import app.marmalade.tts.reader.ArticleFetcher
 import app.marmalade.tts.reader.ExtractionResult
 import app.marmalade.tts.reader.FetchResult
+import app.marmalade.tts.reader.LoopbackHttpServer
 import app.marmalade.tts.reader.ReaderArticle
 import app.marmalade.tts.reader.ReaderPlaybackController
 import app.marmalade.tts.reader.ReaderPlaybackStatus
@@ -529,18 +530,33 @@ class ReaderViewModelTest {
         h.settle()
 
         assertEquals(url, fetcher.seenUrl)
-        assertEquals("public hosts only", true, fetcher.seenPublicOnly)
     }
 
     @Test
-    fun `the user's own share fetches at once with no address limit`() = runTest {
+    fun `the user's own share fetches at once`() = runTest {
         val fetcher = FakeFetcher(success())
 
         newViewModel(fetcher = fetcher)
         h.settle()
 
         assertEquals(url, fetcher.seenUrl)
-        assertEquals(false, fetcher.seenPublicOnly)
+    }
+
+    /**
+     * #144: the user's own share of a home-network link is refused too, with
+     * nothing sent to it. The real fetcher, against a loopback server.
+     */
+    @Test
+    fun `the user's own share of a private address is refused, nothing sent`() = runTest {
+        LoopbackHttpServer { LoopbackHttpServer.Response(status = 200, body = "<p>router</p>".toByteArray()) }.use { server ->
+            val vm = newViewModel(
+                fetcher = ArticleFetcher(secureHop = { it }),
+                savedState = mapOf(ReaderViewModel.ARG_URL to server.url("/admin")),
+            )
+
+            assertEquals(ReaderUiState.Failed(ReaderFailure.NotPublic), vm.state.first { it is ReaderUiState.Failed })
+            assertEquals(0, server.requestCount)
+        }
     }
 
     @Test
@@ -1055,7 +1071,7 @@ class ReaderViewModelTest {
         extractor: FakeExtractor = FakeExtractor(extraction),
         sharedText: String = "Marmalade Ships $url",
         settings: FakeSettings = FakeSettings(initialId = "kitten-direct-v0_8:Bella"),
-        fetcher: FakeFetcher = FakeFetcher(fetch),
+        fetcher: ArticleFetcher = FakeFetcher(fetch),
         controller: ReaderPlaybackController = newController(),
         aliasDao: FakeAliasDao = FakeAliasDao(),
         deviceProbe: FakeDeviceProbe = FakeDeviceProbe(),
@@ -1093,11 +1109,9 @@ class ReaderViewModelTest {
 
     private class FakeFetcher(private val result: FetchResult) : ArticleFetcher() {
         var seenUrl: String? = null
-        var seenPublicOnly: Boolean? = null
 
-        override suspend fun fetch(url: String, publicOnly: Boolean): FetchResult {
+        override suspend fun fetch(url: String): FetchResult {
             seenUrl = url
-            seenPublicOnly = publicOnly
             return result
         }
     }

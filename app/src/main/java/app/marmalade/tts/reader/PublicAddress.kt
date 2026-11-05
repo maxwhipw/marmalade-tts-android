@@ -5,16 +5,16 @@ import java.net.Inet6Address
 import java.net.InetAddress
 
 /**
- * Is a host on the public internet? The reader asks before every hop of a
- * link another app handed it (#128, SEC-6): such a link must not reach the
- * phone itself, the home network, a VPN's private range (Tailscale's
- * 100.64/10) or any other address that isn't routed publicly.
+ * Is a host on the public internet? The reader asks before every hop of
+ * every link it fetches, the user's own shares included (#128 SEC-6, #144):
+ * a link must not reach the phone itself, the home network, a VPN's private
+ * range (Tailscale's 100.64/10) or any other address that isn't routed
+ * publicly.
  *
  * The check resolves the name the same way the connection will
  * ([InetAddress.getAllByName]; Android caches the answer for a couple of
  * seconds, which keeps a DNS-rebinding window narrow but not closed) and
- * requires every address to be public. A name that doesn't resolve is
- * refused.
+ * requires every address to be public.
  */
 internal object PublicAddress {
 
@@ -39,15 +39,16 @@ internal object PublicAddress {
 
     private val AUTHORITY = Regex("""^(?:[A-Za-z][A-Za-z0-9+.-]*:)?//([^/?#]*)""")
 
+    /**
+     * Throws [java.net.UnknownHostException] when [host] doesn't resolve, and
+     * a SecurityException where network access is revoked. Nothing is sent
+     * either way; the reader reports them as a network failure, since being
+     * offline is the usual cause and every share now passes through here.
+     */
     fun isPublicHost(host: String): Boolean {
         val bare = host.removePrefix("[").removeSuffix("]")
         if (bare.isEmpty()) return false
-        val addresses = try {
-            InetAddress.getAllByName(bare)
-        } catch (e: Exception) {
-            // UnknownHostException, or a SecurityException where the network is revoked.
-            return false
-        }
+        val addresses = InetAddress.getAllByName(bare)
         return addresses.isNotEmpty() && addresses.all(::isPublic)
     }
 
