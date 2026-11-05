@@ -90,6 +90,11 @@ import kotlinx.coroutines.withContext
 // `--ez topApp true` (issue #52) holds the in-app reader's self TTS session
 // (TopAppHold.selfSession) for the run, so the bench renders on the cores the
 // reader now gets (top-app) rather than the screen-off service's.
+// `--ez cold true` (issue #146) renders the first sentence straight after the
+// load instead of waiting out the engine's warm-up: what the first Speak after
+// a fresh start gets (it queues behind that warm-up synth). First sound from
+// cold is the load line's loadMs plus pass 1's first ttfaMs; with `exit` each
+// run is a fresh process (the model files may still be in the OS file cache).
 // -----------------------------------------------------------------------------
 
 @AndroidEntryPoint
@@ -130,6 +135,7 @@ class EngineBenchService : Service() {
             exit = intent.getBooleanExtra(EXTRA_EXIT, false),
             rate = intent.getFloatExtra(EXTRA_RATE, 1f).takeIf { it > 0f } ?: 1f,
             pauseMs = intent.getIntExtra(EXTRA_PAUSE_MS, 0).coerceAtLeast(0),
+            cold = intent.getBooleanExtra(EXTRA_COLD, false),
         )
         running = true
         val topApp = if (intent.getBooleanExtra(EXTRA_TOP_APP, false)) TopAppHold.selfSession(this) else null
@@ -186,6 +192,7 @@ class EngineBenchService : Service() {
         val exit: Boolean,
         val rate: Float,
         val pauseMs: Int,
+        val cold: Boolean,
     )
 
     private fun engineFor(name: String): TtsEngine? = when (name) {
@@ -208,9 +215,9 @@ class EngineBenchService : Service() {
         val t0 = System.nanoTime()
         c.engine.ensureModelLoaded()
         val loadMs = (System.nanoTime() - t0) / 1_000_000
-        delay(WARMUP_SETTLE_MS) // the engine's async warm-up synth holds its lock meanwhile
-        val pssAfterKb = Debug.getPss()
-        Log.i(TAG, "load run=${c.run} engine=$name loadMs=$loadMs pssBeforeKb=$pssBeforeKb pssAfterKb=$pssAfterKb pssDeltaKb=${pssAfterKb - pssBeforeKb}")
+        if (!c.cold) delay(WARMUP_SETTLE_MS) // the engine's async warm-up synth holds its lock meanwhile
+        val pssAfterKb = if (c.cold) -1 else Debug.getPss() // getPss takes long enough to skew a cold first sound
+        Log.i(TAG, "load run=${c.run} engine=$name cold=${c.cold} loadMs=$loadMs pssBeforeKb=$pssBeforeKb pssAfterKb=$pssAfterKb pssDeltaKb=${pssAfterKb - pssBeforeKb}")
 
         val cpuStartMs = Process.getElapsedCpuTime()
         val chargeStartUah = chargeCounterUah()
@@ -341,6 +348,7 @@ class EngineBenchService : Service() {
         const val EXTRA_RATE = "rate"
         const val EXTRA_TOP_APP = "topApp"
         const val EXTRA_PAUSE_MS = "pauseMs"
+        const val EXTRA_COLD = "cold"
 
         private const val NOTIFICATION_ID = 0xB1
         private const val WARMUP_SETTLE_MS = 3_000L

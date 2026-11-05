@@ -1293,6 +1293,15 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   `adb shell cat /proc/<pid>/cpuset`. Debug
   `devbench/DevStateService` replays onboarding and forces a probe value
   (`--ez onboarded false --ef kittenRtf <x>`, <= 0 clears it).
+  **Checking the judgement itself (#146):** `DevStateService --ei
+  kittenProbeRuns <n> [--ez topApp true]` runs the shipped probe
+  (`measureKittenRtf`) n times from a released Kitten (run 0 cold, the rest
+  warm) and logs what `EngineRecommender` predicts from Tier 1 and from the
+  runs (`DevState: predict …`); `EngineBenchService --ez cold true` renders
+  the first sentence straight after the load, as the first Speak after a
+  fresh start does. On the 6a the probe reads ~0.19–0.20 cold and ~0.14
+  warm: whether Kitten was already loaded moves it by ~40%. Driver,
+  results and lab: `~/coding/scratch/mtts-speed-146/`.
 - `install/EngineCatalog.kt` `SpeedTier` — the card's 4-segment meter,
   from the same bench: Kitten/Jenny 4, Pocket 3 (v27 0.49 RTF, still FAST), Kokoro/Kokoro German 2
   (MODERATE), HEAVY only the Pocket clean-reference build.
