@@ -221,7 +221,8 @@ class EngineDetailViewModel @Inject constructor(
      * An in-flight result is not written: the probe returned a snapshot of a
      * running install, which the [init] collector is already mirroring — and
      * writing that snapshot late could land after the install finished,
-     * parking the row on a stale progress bar.
+     * parking the row on a stale progress bar. Nor is one over a row showing
+     * Failed: the error stays until the user acts (#144).
      *
      * Returns the probe job, so a caller can tell when every pack's probe
      * has landed.
@@ -230,7 +231,8 @@ class EngineDetailViewModel @Inject constructor(
         viewModelScope.launch {
             for (pack in VoicePackCatalog.forEngine(engineName)) {
                 val state = installer.verifyPack(pack.id)
-                if (!state.isInFlight) _packStates.update { it + (pack.id to state) }
+                if (state.isInFlight) continue
+                _packStates.update { if (it[pack.id] is InstallState.Failed) it else it + (pack.id to state) }
             }
         }
 
@@ -271,12 +273,15 @@ class EngineDetailViewModel @Inject constructor(
 
     /**
      * "Remove download" on a failed row: delete the partial archive kept for
-     * resume. The installer re-probes and the [init] collector carries the
-     * row back to its real state.
+     * resume. The installer re-probes and the row goes back to its real
+     * state. Also the row's Dismiss when no partial was kept (#144). Written
+     * here as well as by the [init] collector, because a failed pack
+     * uninstall's error lives only in this map.
      */
     fun removePackDownload(packId: String) {
         viewModelScope.launch {
             installer.discardPackDownload(packId)
+            _packStates.update { it + (packId to installer.packState(packId).value) }
         }
     }
 

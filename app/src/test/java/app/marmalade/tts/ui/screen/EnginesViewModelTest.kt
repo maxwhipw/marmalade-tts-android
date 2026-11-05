@@ -1,8 +1,10 @@
 package app.marmalade.tts.ui.screen
 
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
+import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.EngineFilesDir
 import app.marmalade.tts.install.EngineInstaller
+import app.marmalade.tts.install.FailingAfterStream
 import app.marmalade.tts.install.FakeHttpFetcher
 import app.marmalade.tts.install.GateStream
 import app.marmalade.tts.install.InstallState
@@ -77,6 +79,30 @@ class EnginesViewModelTest {
         assertTrue(installer.packState(JENNY.id).value is InstallState.Failed)
         advanceUntilIdle()
         assertEquals("after the failure", 1, vm.packSummaries.value[JENNY.engine]?.installedCount)
+    }
+
+    /** #144: reopening the Engines tab re-probes every engine; a failed download's card keeps its error. */
+    @Test
+    fun `a failed download keeps its error when the screen is opened again`() = runTest(timeout = 10.seconds) {
+        val kitten = EngineCatalog.byName(KittenDirectVoiceCatalog.ENGINE)!!
+        val fetcher = FakeHttpFetcher()
+        fetcher.streams[kitten.archive.url] = { FailingAfterStream(1024, IOException("connection reset")) }
+        val installer = object : EngineInstaller(EngineFilesDir { filesDir }, { }, fetcher) {
+            override fun usableSpaceBytes(dir: File): Long = Long.MAX_VALUE
+        }
+        assertTrue(installer.install(kitten.name) {}.isFailure)
+        val failed = installer.state(kitten.name).value as InstallState.Failed
+
+        val vm = EnginesViewModel(
+            installer,
+            FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID),
+            FakeDeviceProbe(),
+            RuntimeEnvironment.getApplication(),
+        )
+        vm.refresh().join()
+
+        assertEquals(failed, vm.installStates.value[kitten.name])
+        assertEquals(failed, installer.state(kitten.name).value)
     }
 
     private suspend fun viewModelWithJennyOnDisk(installer: EngineInstaller): EnginesViewModel {

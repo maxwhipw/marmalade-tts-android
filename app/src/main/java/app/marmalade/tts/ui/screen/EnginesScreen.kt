@@ -619,7 +619,7 @@ private fun ActionRow(
         // settings. Single-button states keep the CTA in its usual right corner.
         horizontalArrangement = when {
             state is InstallState.Installed || state is InstallState.Outdated -> Arrangement.SpaceBetween
-            canRemoveDownload -> Arrangement.SpaceBetween
+            state is InstallState.Failed -> Arrangement.SpaceBetween
             else -> Arrangement.End
         },
         verticalAlignment = Alignment.CenterVertically,
@@ -657,10 +657,14 @@ private fun ActionRow(
                 Button(onClick = onEngineSettings) { Text(stringResource(R.string.engines_configure)) }
             }
             is InstallState.Failed -> {
+                // The error stays until the user acts on it (#144). With no
+                // partial download to remove, Dismiss runs the same clean-up.
                 if (canRemoveDownload) {
                     OutlinedButton(onClick = onRemoveDownload) {
                         Text(stringResource(R.string.engines_remove_download))
                     }
+                } else {
+                    DismissErrorButton(onClick = onRemoveDownload)
                 }
                 Button(onClick = onRetry) { Text(stringResource(R.string.engines_retry)) }
             }
@@ -677,6 +681,16 @@ private fun ActionRow(
             }
         }
     }
+}
+
+/** Clears a failed card's or pack row's error when there's no download to remove (#144). */
+@Composable
+fun DismissErrorButton(onClick: () -> Unit) {
+    val label = stringResource(R.string.engines_dismiss_error)
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.semantics { contentDescription = label },
+    ) { Text(stringResource(R.string.engines_dismiss)) }
 }
 
 /**

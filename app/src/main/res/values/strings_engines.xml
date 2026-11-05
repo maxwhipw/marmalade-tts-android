@@ -140,6 +140,9 @@
     <!-- Failed card/row: deletes the partial download a failed install kept
          so a retry could resume. -->
     <string name="engines_remove_download">Remove download</string>
+    <!-- #144: clears a failed download's error when there is no partial download to remove; the second is its TalkBack label. -->
+    <string name="engines_dismiss">Dismiss</string>
+    <string name="engines_dismiss_error">Dismiss error</string>
     <string name="engines_reinstall">Reinstall</string>
     <string name="engines_update">Update</string>
     <string name="engines_cancel">Cancel</string>

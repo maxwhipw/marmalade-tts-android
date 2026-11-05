@@ -13,6 +13,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -247,9 +248,7 @@ class EngineDetailViewModelTest {
         installer.packState(packId).first { it is InstallState.Downloading }
 
         val secondVisit = newViewModel(VoicePackCatalog.VITS_MARMALADE_ENGINE, installer = installer)
-        // Joined, so the probe lands while the download runs (#137): one
-        // still in flight when the gate opens below would read the disk after
-        // the failure and replace Failed with NotInstalled.
+        // Joined, so the probe lands while the download runs (#137).
         secondVisit.refreshPacks().join()
 
         val busy = secondVisit.packGroups
@@ -263,6 +262,37 @@ class EngineDetailViewModelTest {
             .map { groups -> groups.flatMap { it.rows }.first { it.pack.id == packId } }
             .first { it.state is InstallState.Failed }
         assertEquals(VoicePackAction.RETRY, failed.action)
+    }
+
+    @Test
+    fun aFailedPackDownloadKeepsItsErrorWhenTheScreenIsOpenedAgain() = runTest {
+        // #144: the error, Retry and "Remove download" stay until the user acts.
+        val gate = java.util.concurrent.CountDownLatch(1)
+        val installer = BlockedDownloadInstaller(gate)
+        val packId = RELEASED_PACK
+        newViewModel(VoicePackCatalog.VITS_MARMALADE_ENGINE, installer = installer).installPack(packId)
+        installer.packState(packId).first { it is InstallState.Downloading }
+        gate.countDown()
+        installer.packState(packId).first { it is InstallState.Failed }
+
+        val nextVisit = newViewModel(VoicePackCatalog.VITS_MARMALADE_ENGINE, installer = installer)
+        backgroundScope.launch { nextVisit.packGroups.collect {} }
+        nextVisit.refreshPacks().join()
+
+        val row = nextVisit.packGroups.value.flatMap { it.rows }.first { it.pack.id == packId }
+        assertTrue("the row after a re-probe: ${row.state}", row.state is InstallState.Failed)
+        assertEquals(VoicePackAction.RETRY, row.action)
+        assertTrue(installer.packState(packId).value is InstallState.Failed)
+
+        // No partial download was kept, so the row offers Dismiss, which runs
+        // the Remove-download clean-up.
+        assertFalse(row.canRemoveDownload)
+        nextVisit.removePackDownload(packId)
+        val dismissed = nextVisit.packGroups
+            .map { groups -> groups.flatMap { it.rows }.first { it.pack.id == packId } }
+            .first { it.state !is InstallState.Failed }
+        assertEquals(InstallState.NotInstalled, dismissed.state)
+        assertNull(dismissed.failure)
     }
 
     @Test

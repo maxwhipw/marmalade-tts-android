@@ -27,6 +27,8 @@
     <string name="engines_uninstall">アンインストール</string>
     <string name="engines_retry">再試行</string>
     <string name="engines_remove_download">ダウンロードを削除</string>
+    <string name="engines_dismiss">閉じる</string>
+    <string name="engines_dismiss_error">エラーを閉じる</string>
     <string name="engines_reinstall">再インストール</string>
     <string name="engines_update">更新</string>
     <string name="engines_cancel">キャンセル</string>

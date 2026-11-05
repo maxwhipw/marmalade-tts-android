@@ -840,6 +840,46 @@ class EngineInstallerTest {
         assertEquals(InstallState.NotInstalled, installer.packState(pack.id).value)
     }
 
+    // -- #144: a probe never publishes over Failed ------------------------
+
+    @Test
+    fun aProbeLeavesAFailedPackDownloadInPlace() = runTest {
+        val pack = voicePack(ByteArray(4096))
+        fetcher.streams[pack.archive.url] = { FailingAfterStream(1024, IOException("connection reset")) }
+        assertTrue(installer.installPack(pack) {}.isFailure)
+        val failed = installer.packState(pack.id).value as InstallState.Failed
+
+        // A screen re-probing: the caller gets the disk, the row keeps its error.
+        assertEquals(InstallState.NotInstalled, installer.verifyPackAgainst(pack))
+        assertEquals(failed, installer.packState(pack.id).value)
+    }
+
+    @Test
+    fun aProbeLeavesAFailedEngineDownloadInPlace() = runTest {
+        val descriptor = stageBundle(KITTEN_LAYOUT)
+        fetcher.streams[descriptor.archive.url] = { FailingAfterStream(1024, IOException("connection reset")) }
+        assertTrue(installer.install(descriptor) {}.isFailure)
+        val failed = installer.state(descriptor.name).value as InstallState.Failed
+        assertEquals(1024L, failed.partialDownloadBytes)
+
+        assertEquals(InstallState.NotInstalled, installer.verifyAgainst(descriptor))
+        assertEquals(failed, installer.state(descriptor.name).value)
+    }
+
+    @Test
+    fun aProbeAfterAFailedUpdateReportsTheOldInstallButKeepsTheError() = runTest {
+        val descriptor = stageBundle(KITTEN_LAYOUT)
+        assertTrue(installer.install(descriptor) {}.isSuccess)
+        val update = descriptor.copy(archive = descriptor.archive.copy(url = "https://test/kitten-direct/v2.tar.bz2"))
+        fetcher.streams[update.archive.url] = { FailingAfterStream(1024, IOException("connection reset")) }
+        assertTrue(installer.install(update) {}.isFailure)
+
+        // The old files still speak (VoiceAvailability reads this), and the
+        // card still shows the failed update.
+        assertTrue(installer.verifyAgainst(descriptor).isUsableOnDisk)
+        assertTrue(installer.state(descriptor.name).value is InstallState.Failed)
+    }
+
     @Test
     fun aProbeDuringADownloadLeavesTheProgressAlone() = runTest {
         // U5: a screen re-probing mid-download used to publish NotInstalled

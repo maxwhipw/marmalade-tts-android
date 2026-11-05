@@ -27,6 +27,8 @@
     <string name="engines_uninstall">卸载</string>
     <string name="engines_retry">重试</string>
     <string name="engines_remove_download">删除下载内容</string>
+    <string name="engines_dismiss">关闭</string>
+    <string name="engines_dismiss_error">关闭错误提示</string>
     <string name="engines_reinstall">重新安装</string>
     <string name="engines_update">更新</string>
     <string name="engines_cancel">取消</string>

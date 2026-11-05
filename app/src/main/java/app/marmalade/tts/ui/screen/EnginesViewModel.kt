@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 // -----------------------------------------------------------------------------
@@ -210,8 +211,11 @@ class EnginesViewModel @Inject constructor(
      * any usable pack at all, which is what its Install/Configure button
      * reflects) and once per pack, so the card can say how many of the
      * available packs are actually on the phone.
+     *
+     * Returns the disk-probe job, so a caller can tell when every probe has
+     * landed.
      */
-    fun refresh() {
+    fun refresh(): Job {
         _recommendation.value = recommendFor(probe)
         viewModelScope.launch {
             if (probe == null) {
@@ -219,14 +223,19 @@ class EnginesViewModel @Inject constructor(
                 _recommendation.value = recommendFor(probe)
             }
         }
-        viewModelScope.launch {
+        return viewModelScope.launch {
             for (engine in EngineCatalog.all) {
                 val state = installer.verify(engine.name)
                 // An in-flight result is a snapshot of a running install the
                 // init collector already mirrors; written late, it could land
                 // after the install finished and park the card on a spinner.
+                // A card showing Failed keeps it until the user acts (#144):
+                // the probe reports the disk, and the init collector carries
+                // any change the installer makes.
                 if (!state.isInFlight) {
-                    _installStates.update { current -> current + (engine.name to state) }
+                    _installStates.update { current ->
+                        if (current[engine.name] is InstallState.Failed) current else current + (engine.name to state)
+                    }
                 }
                 if (!engine.isPackBased) continue
                 // Probe every catalog pack, released or not: developer mode
@@ -291,12 +300,18 @@ class EnginesViewModel @Inject constructor(
 
     /**
      * "Remove download" on a failed card: delete the partial archive the
-     * failed install kept for resume. The installer re-probes, and the
-     * [init] collector carries the card to whatever it finds (Install again,
-     * or the old version when an update failed).
+     * failed install kept for resume. The installer re-probes, and the card
+     * goes to whatever it finds (Install again, or the old version when an
+     * update failed). Also the card's Dismiss when no partial was kept
+     * (#144): the same clean-up and re-probe clears the error. Written here
+     * as well as by the [init] collector, because a failed uninstall's error
+     * lives only in this map and the installer's state may not change.
      */
     fun removeDownload(engineName: String) {
-        viewModelScope.launch { installer.discardDownload(engineName) }
+        viewModelScope.launch {
+            installer.discardDownload(engineName)
+            _installStates.update { it + (engineName to installer.state(engineName).value) }
+        }
     }
 
     /**
