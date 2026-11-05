@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -500,8 +501,11 @@ class OnboardingViewModel internal constructor(
             updateInstallState(engineName, InstallState.Installed)
             return
         }
+        // Not the value it holds now: that's from before this install (a
+        // retried row's old Failed stays in the installer until a new install
+        // replaces it, #144), and would put Retry back under the user's finger.
         val stateJob = viewModelScope.launch {
-            installer.state(engineName).collect { s ->
+            installer.state(engineName).drop(1).collect { s ->
                 updateInstallState(engineName, s)
             }
         }

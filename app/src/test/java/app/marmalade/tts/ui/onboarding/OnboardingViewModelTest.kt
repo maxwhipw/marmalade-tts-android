@@ -28,6 +28,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -217,6 +218,49 @@ class OnboardingViewModelTest {
         vm.retry("kitten-direct-v0_8")
         assertEquals(2, installer.installCalls.size)
         assertEquals(InstallState.Installed, vm.installStates.value["kitten-direct-v0_8"])
+    }
+
+    /**
+     * #144: the installer keeps a failed download's Failed until a new install
+     * replaces it, so Retry's collector must not replay it: the row would show
+     * the old error and a live Retry while the new download queues.
+     */
+    @Test
+    fun retryDoesNotShowTheOldFailureAgain() = runTest {
+        val gate = java.util.concurrent.CountDownLatch(1)
+        var attempt = 0
+        val filesRoot = kotlin.io.path.createTempDirectory("onboarding-retry-").toFile()
+        val installer = object : EngineInstaller(
+            filesDir = { filesRoot },
+            engineHandle = { },
+            httpFetcher = { _ ->
+                if (++attempt > 1) gate.await()
+                throw java.io.IOException("net dropped")
+            },
+        ) {
+            override fun usableSpaceBytes(dir: java.io.File): Long = Long.MAX_VALUE
+        }
+        try {
+            val vm = newViewModel(installer = installer)
+            vm.installSelected()
+            vm.installStates.first { it[KITTEN] is InstallState.Failed }
+            val seen = mutableListOf<InstallState?>()
+            backgroundScope.launch(kotlinx.coroutines.Dispatchers.Unconfined) {
+                vm.installStates.collect { seen += it[KITTEN] }
+            }
+
+            vm.retry(KITTEN)
+            installer.state(KITTEN).first { it is InstallState.Downloading }
+
+            assertTrue("the old failure came back during the retry: $seen", seen.drop(1).none { it is InstallState.Failed })
+
+            // Let the retry finish before the test (and its Main) goes away.
+            gate.countDown()
+            vm.installStates.first { it[KITTEN] is InstallState.Failed }
+        } finally {
+            gate.countDown()
+            filesRoot.deleteRecursively()
+        }
     }
 
     @Test

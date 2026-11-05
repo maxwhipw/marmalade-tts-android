@@ -2,6 +2,7 @@ package app.marmalade.tts.reader
 
 import java.net.Inet4Address
 import java.net.Inet6Address
+import java.net.IDN
 import java.net.InetAddress
 
 /**
@@ -46,10 +47,25 @@ internal object PublicAddress {
      * offline is the usual cause and every share now passes through here.
      */
     fun isPublicHost(host: String): Boolean {
-        val bare = host.removePrefix("[").removeSuffix("]")
-        if (bare.isEmpty()) return false
+        val bare = asciiHost(host) ?: return false
         val addresses = InetAddress.getAllByName(bare)
         return addresses.isNotEmpty() && addresses.all(::isPublic)
+    }
+
+    /**
+     * [host] as the connection will look it up: brackets off an IPv6 literal,
+     * and a Unicode name in punycode (java.net.URL keeps `bücher.de` as typed;
+     * the OkHttp that connects converts it). Null for an empty or invalid name.
+     */
+    fun asciiHost(host: String): String? {
+        val bare = host.removePrefix("[").removeSuffix("]")
+        if (bare.isEmpty()) return null
+        if (':' in bare) return bare // an IPv6 literal
+        return try {
+            IDN.toASCII(bare).ifEmpty { null }
+        } catch (e: IllegalArgumentException) {
+            null
+        }
     }
 
     fun isPublic(address: InetAddress): Boolean {

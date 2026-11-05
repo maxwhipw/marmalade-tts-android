@@ -1147,7 +1147,8 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     keep a Failed they show instead of writing the probe over it, and their
     remove actions write the installer's state back (a failed uninstall's
     error lives only in the screen's map). Onboarding keeps its own Failed
-    until Retry. An app restart clears it: flows start from the disk, and the
+    until Retry; its install collector skips the flow's current value
+    (`drop(1)`), which would replay the old Failed under a fresh Retry. An app restart clears it: flows start from the disk, and the
     startup sweep deletes partial downloads.
   - **Cancel (#131):** `cancelInstall(engine)` / `cancelPackInstall(id)`
     bump a per-target cancel generation. Each install takes an
@@ -1746,7 +1747,9 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   `ArticleFetcher.fetch` checks every hop's host with `reader/PublicAddress`
   (resolves; loopback, private, link-local, CGNAT/Tailscale, ULA and
   NAT64-wrapped private refused) and fails as `ReaderFailure.NotPublic`; a
-  host that doesn't resolve (offline) is a `NetworkError`, not NotPublic. JVM
+  host that doesn't resolve (offline) is a `NetworkError`, not NotPublic. A
+  Unicode host is resolved in punycode (`PublicAddress.asciiHost`): java.net.URL
+  keeps it as typed, the OkHttp that connects converts it. JVM
   tests stand the loopback server in for a public site with
   `isPublicHost = { true }`. It also refuses a link or `Location`
   whose authority holds user info or a backslash
