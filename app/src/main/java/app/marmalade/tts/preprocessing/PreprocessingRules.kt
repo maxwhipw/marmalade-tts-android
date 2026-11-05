@@ -31,7 +31,7 @@ package app.marmalade.tts.preprocessing
  * CLI config.
  *
  * Order in [ALL] = order of application (priority). The CLI's `priority`
- * list dictates this — emoji-strip first, formatting strippers next,
+ * list dictates this — code first (#143), then emoji-strip, formatting strippers next,
  * structured patterns (email/url) before generic numbers, currency before
  * numbers (so `$100` doesn't become "100"), abbreviations before
  * filenames (both have dots), bare numbers last.
@@ -586,6 +586,218 @@ object PreprocessingRules {
 
     private fun readHeart(text: String): String = heartRegex.replace(text, "heart")
 
+    // -- Code rule (#143) -----------------------------------------------------
+    //
+    // Skip code instead of reading it: a voice assistant once read a whole
+    // shell command aloud, because `markdown` unwraps fences and inline code
+    // and keeps the content. Runs first, so no later rule ever sees code.
+    // The CLI (marmalade-tts-cli #52) builds the same rule; keep them in sync.
+    //
+    // Fenced blocks go whole, content and all:
+    // - A ``` fence opens at the start of a line, with any info string, or
+    //   after text and a space or colon on its line with at most a one-word
+    //   info string ("Run: ```bash"). It closes at the first line holding a
+    //   run of backticks at least as long, else at the first such run
+    //   anywhere ("echo hi```").
+    // - A ~~~ fence needs a language glued on (~~~python) and a closing line:
+    //   a bare "~~~" is far more often a scene break, and a pair of them
+    //   would otherwise swallow the scene between (review of #143).
+    // - Unclosed: a fence with an info string runs to the end of the text
+    //   (a cut-off reply); a bare ``` goes by itself (a stray closer, or prose
+    //   about fences) and the text after it stays; a ~~~ stays.
+    //
+    // Inline `spans` go only when they look like a shell command, a path or a
+    // URL ([looksLikeCode]). Plain words and identifiers (`config`, `true`,
+    // `foo()`), bare filenames (`config.json`) and old-style `quotes' stay
+    // for `markdown` to unwrap as before.
+    //
+    // Removal is silent (Max, 2026-11-04) and leaves clean text: each piece of
+    // code first becomes a marker, then [tidyCodeGaps] closes the gap without
+    // doubled spaces, empty brackets, stray punctuation or a colon that now
+    // introduces nothing ("Run this: `ls`." → "Run this.").
+
+    /** The rule's name. */
+    const val CODE = "code"
+
+    /** Words that only ever start a shell command. One list per kind: the inline test reads only these. */
+    private val SHELL_COMMANDS = setOf(
+        "sudo", "su", "doas", "apt", "apt-get", "dpkg", "brew", "dnf", "yum", "pacman", "flatpak",
+        "git", "gh", "npm", "pnpm", "npx", "bun", "bunx", "yarn", "deno", "tsc",
+        "pip", "pip3", "pipx", "uv", "python", "python3", "conda",
+        "cargo", "rustup", "rustc", "cmake", "gcc", "clang",
+        "javac", "mvn", "gradle", "gradlew", "kotlinc",
+        "cd", "ls", "ll", "pwd", "rm", "rmdir", "cp", "mv", "mkdir", "ln", "chmod", "chown",
+        "grep", "rg", "sed", "awk", "uniq", "wc", "xargs", "printf",
+        "tar", "unzip", "gzip", "curl", "wget", "ssh", "scp", "rsync",
+        "systemctl", "journalctl", "pkill", "killall", "ps", "htop",
+        "df", "du", "umount", "nano", "vim", "vi", "nvim", "tmux",
+        "docker", "podman", "kubectl", "terraform", "adb", "fastboot",
+    )
+
+    /**
+     * Command words that are also English words ("make all", "find all
+     * references"): a command only with a second sign, an argument that is
+     * a path or a filename.
+     */
+    private val SHELL_COMMANDS_ENGLISH = setOf(
+        "make", "go", "find", "head", "tail", "more", "less", "sort", "top", "touch", "cat", "kill",
+        "source", "service", "which", "export", "mount", "env", "echo", "diff", "ping", "node", "java",
+        "kotlin", "snap", "zip", "helm", "tee", "emacs", "poetry",
+    )
+
+    private val CODE_URL = Regex("^(?:[A-Za-z][A-Za-z0-9+.-]*://|www\\.)\\S")
+    private val CODE_PATH_START = Regex("^(?:/|~/|\\./|\\.\\./|[A-Za-z]:\\\\)")
+    // A slash-separated name ending in a file extension: src/main.kt.
+    private val CODE_PATH_WITH_EXT = Regex("^[^\\s/\\\\]*(?:[/\\\\][^\\s/\\\\]+)+\\.[A-Za-z0-9]{1,10}$")
+    private val CODE_FILENAME = Regex("^[\\w.-]*\\w\\.[A-Za-z0-9]{1,10}$")
+    private val CODE_FLAG = Regex("(?:^|\\s)--?[A-Za-z]")
+    private val CODE_OPERATOR = Regex("\\||&&|>|\\$\\(|\\$\\{?[A-Za-z_]")
+    private val CODE_PROMPT = Regex("^\\$\\s+\\S")
+    // An old-style quotation (`go away!' he cried, `or ...'): an unpaired
+    // closing quote. A command's 'quoted args' come in pairs.
+    private val OLD_STYLE_QUOTE = Regex("'(?:\\s|$)")
+    private val WHITESPACE_RUN = Regex("\\s+")
+
+    /** Whether the content of an inline code span is a command, a path or a URL. */
+    private fun looksLikeCode(span: String): Boolean {
+        val s = span.trim()
+        if (s.count { it == '\'' } % 2 == 1 && OLD_STYLE_QUOTE.containsMatchIn(s)) return false
+        if (CODE_URL.containsMatchIn(s)) return true
+        if (CODE_PATH_START.containsMatchIn(s) || CODE_PATH_WITH_EXT.matches(s)) return true
+        if (CODE_FLAG.containsMatchIn(s) || CODE_OPERATOR.containsMatchIn(s) || CODE_PROMPT.containsMatchIn(s)) return true
+        // A command word alone (`git`) is just a word; with arguments it's a command.
+        val words = s.split(WHITESPACE_RUN)
+        if (words.size < 2) return false
+        if (words[0] in SHELL_COMMANDS) return true
+        return words[0] in SHELL_COMMANDS_ENGLISH && words.drop(1).any {
+            CODE_PATH_START.containsMatchIn(it) || CODE_PATH_WITH_EXT.matches(it) || CODE_FILENAME.matches(it)
+        }
+    }
+
+    // Openers. Group 1 is the fence run, group 2 the info string.
+    private val FENCE_OPEN_LINE = Regex("(?m)^[ \\t]*(`{3,})([^`\\n]*)$")
+    private val FENCE_OPEN_TILDE = Regex("(?m)^[ \\t]*(~{3,})([\\w+#.-]+)[ \\t]*$")
+    private val FENCE_OPEN_MIDLINE = Regex("(?m)(?<=[ \\t:])(`{3,})([\\w+#.-]*)[ \\t]*$")
+    private val FENCE_OPENERS = listOf(FENCE_OPEN_LINE, FENCE_OPEN_TILDE, FENCE_OPEN_MIDLINE)
+
+    // Closers: a line of the fence character alone, or (backticks only) a
+    // run glued to the last code line.
+    private val FENCE_CLOSE_LINE = mapOf('`' to Regex("(?m)^[ \\t]*(`{3,})[ \\t]*$"), '~' to Regex("(?m)^[ \\t]*(~{3,})[ \\t]*$"))
+    private val FENCE_CLOSE_GLUED = Regex("(?<!`)(`{3,})(?!`)")
+
+    private val INLINE_CODE = Regex("(?<!`)(`+)(?!`)([^\\n]+?)(?<!`)\\1(?!`)")
+    private val CRLF = Regex("\\r\\n?")
+
+    /** Stands where code was until [tidyCodeGaps] closes the gap. */
+    private const val GAP = '\u0001'
+
+    private fun stripCode(text: String): String {
+        val clean = CRLF.replace(text.replace(GAP.toString(), ""), "\n")
+        val marked = INLINE_CODE.replace(markFencedCode(clean)) { m ->
+            if (looksLikeCode(m.groupValues[2])) GAP.toString() else m.value
+        }
+        return if (GAP in marked) tidyCodeGaps(marked) else marked
+    }
+
+    /** [text] with each fenced block replaced by [GAP]. */
+    private fun markFencedCode(text: String): String {
+        val sb = StringBuilder()
+        // Each opener pattern's next match, kept until the scan passes it, so
+        // a text full of fences isn't rescanned from every block. A pattern
+        // with no match left is never searched again.
+        val next = arrayOfNulls<MatchResult>(FENCE_OPENERS.size)
+        val done = BooleanArray(FENCE_OPENERS.size)
+        var pos = 0
+        while (pos < text.length) {
+            for (i in next.indices) {
+                if (!done[i] && next[i].let { it == null || it.range.first < pos }) {
+                    next[i] = FENCE_OPENERS[i].find(text, pos)
+                    done[i] = next[i] == null
+                }
+            }
+            val open = next.filterNotNull().minByOrNull { it.range.first } ?: break
+            val fence = open.groupValues[1]
+            val hasInfo = open.groupValues[2].isNotBlank()
+            // The body starts after the opener's newline (or at the end of the text).
+            val bodyStart = (open.range.last + 2).coerceAtMost(text.length)
+            val end = fenceEnd(text, fence, bodyStart)
+                ?: when {
+                    fence[0] == '~' -> -1           // unclosed ~~~: no fence
+                    hasInfo -> text.length          // cut off mid-block
+                    else -> -2                      // a bare ```: it goes alone
+                }
+            when (end) {
+                -1 -> {
+                    sb.append(text, pos, bodyStart)
+                    pos = bodyStart
+                }
+                -2 -> {
+                    val runStart = open.range.first + open.value.indexOf(fence)
+                    sb.append(text, pos, runStart).append(GAP)
+                    pos = runStart + fence.length
+                }
+                else -> {
+                    sb.append(text, pos, open.range.first).append(GAP)
+                    pos = end
+                }
+            }
+        }
+        sb.append(text, pos, text.length)
+        return sb.toString()
+    }
+
+    /** End (exclusive) of the fence opened by [fence] whose body starts at [bodyStart]; null = unclosed. */
+    private fun fenceEnd(text: String, fence: String, bodyStart: Int): Int? {
+        val c = fence[0]
+        val lines = FENCE_CLOSE_LINE.getValue(c).findAll(text, bodyStart)
+        val glued = if (c == '`') FENCE_CLOSE_GLUED.findAll(text, bodyStart) else emptySequence()
+        val closer = (lines + glued).firstOrNull { it.groupValues[1].length >= fence.length }
+        return closer?.range?.let { it.last + 1 }
+    }
+
+    // Gap tidying, in order ("G" below is the gap). Long runs of spaces must
+    // stay linear: a rule that starts with optional spaces first checks it's
+    // at the start of the run ((?<![ \t])), and space runs are possessive
+    // (*+), so a failed match never retries every split of a run. Repeats are
+    // bounded: java.util.regex recurses once per repetition.
+    private val GAP_TIDY: List<Pair<Regex, String>> = listOf(
+        // A colon that introduced only code, on its line or on the lines
+        // below (a list of commands): it ends the sentence instead. French
+        // sets a space before it ("ceci :"); that goes too.
+        Regex("(?<![ \\t])[ \\t]*:(?=(?:[ \\t]*+(?:(?:\\n[ \\t]*+)++(?:(?:[-*+]|\\d+[.)])[ \\t]++)?)?$GAP[ \\t]*+[.,;:!?]*+){1,64}[ \\t]*+(?:\\n|$))") to ".",
+        // Punctuation that closed a sentence of code goes with it:
+        // "Run this, G." → "Run this.", "Done. G. Next" → "Done. Next".
+        Regex("[,;:][ \\t]*+$GAP[ \\t]*+([.!?…])") to "$1",
+        Regex("([.!?…])[ \\t]*+$GAP[ \\t]*+[.,;:!?…]+") to "$1",
+        // A line (or list item) that was only code goes, newline and all.
+        Regex("(?m)^[ \\t]*+(?:(?:[-*+>]|\\d+[.)])[ \\t]++)?$GAP[ \\t]*+[.,;:!?…]*+[ \\t]*+(?:\\n|$)") to "",
+        // A line or list item that opened with code loses it and the
+        // punctuation or dash after it ("- `--verbose`: prints more").
+        Regex("(?m)^([ \\t]*+(?:(?:[-*+]|\\d+[.)])[ \\t]++)?)$GAP[ \\t]*+[.,;:!?…–—-]*+[ \\t]*+") to "$1",
+        // No space before the punctuation that followed the code.
+        Regex("(?<![ \\t])[ \\t]*+$GAP[ \\t]*+(?=[.,;:!?…)\\]}\"'’”])") to "",
+        // Between words, one space; at a line edge, none.
+        Regex("(?<=\\S)[ \\t]*+$GAP[ \\t]*+(?=\\S)") to " ",
+        Regex("(?<![ \\t])[ \\t]*$GAP[ \\t]*") to "",
+    )
+
+    // Run first, each until nothing changes: brackets or quotes that held
+    // only code, nested or not ("(\"`make -j`\")"), and neighbouring gaps,
+    // which are one gap ("`a` `b`", "`a`, `b`, and `c`", "`a` or `b`").
+    private val EMPTY_WRAPPER = Regex("[(\\[{][ \\t]*$GAP[ \\t]*[)\\]}]|[\"'“‘][ \\t]*$GAP[ \\t]*[\"'”’]")
+    private val NEIGHBOUR_GAPS = Regex("$GAP[ \\t]*+(?:,[ \\t]*+)?(?:(?:and|or)[ \\t]++)?$GAP")
+
+    private fun tidyCodeGaps(text: String): String {
+        var out = text
+        while (true) {
+            val merged = NEIGHBOUR_GAPS.replace(EMPTY_WRAPPER.replace(out, "$GAP"), "$GAP")
+            if (merged == out) break
+            out = merged
+        }
+        // The last replace is a safety net: no marker ever reaches an engine.
+        return GAP_TIDY.fold(out) { acc, (re, to) -> re.replace(acc, to) }.replace(GAP.toString(), "").trimEnd()
+    }
+
     // -- Markdown rule --------------------------------------------------------
     //
     // Strip the high-value markdown syntax. Not a full parser. CLI: _markdown.
@@ -1064,6 +1276,13 @@ object PreprocessingRules {
     // in `marmalade_tts/preprocessing.py` above it.
 
     val ALL: List<PreprocessingRule> = listOf(
+        // 0. Code before everything (#143), so no later rule reads it:
+        //    linebreaks would punctuate its lines, markdown unwrap it.
+        PreprocessingRule(
+            name = CODE,
+            description = "Skip code: ``` blocks, and inline `commands`, paths and URLs (plain `words` stay)",
+            transform = ::stripCode,
+        ),
         // 1. Strip emojis first (disjoint codepoint range, but stripping
         //    early keeps later debug output readable).
         PreprocessingRule(

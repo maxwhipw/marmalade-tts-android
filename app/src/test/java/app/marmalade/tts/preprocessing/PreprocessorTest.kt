@@ -860,8 +860,12 @@ class PreprocessorTest {
     fun linebreaks_keepsFencedCodeThroughFullPipeline() {
         // Regression: linebreaks used to glue the opening ``` fence to the first
         // code line, so the markdown fence rule captured an empty body and
-        // dropped the code. Exercise the FULL pipeline.
-        val out = kitten("Here is code:\n```\nx = 1\n```\nDone.")
+        // dropped the code. Exercise the FULL pipeline, with `code` (#143)
+        // switched off: it would remove the block before linebreaks sees it.
+        val out = preprocessor.apply(
+            "Here is code:\n```\nx = 1\n```\nDone.",
+            EngineProfiles.defaultsFor("kitten-direct-v0_8") - "code",
+        )
         assertFalse("no fence markers: $out", "```" in out)
         assertTrue("Here is code survives: $out", "Here is code" in out)
         assertTrue("Done survives: $out", "Done" in out)

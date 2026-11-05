@@ -1303,9 +1303,23 @@ and `MarmaladeSynthService` is its foreground host. System TTS
 
 ### Preprocessing
 - `preprocessing/Preprocessor.kt` — applies the rule set
-- `preprocessing/PreprocessingRules.kt` — 25 rules ported from CLI
+- `preprocessing/PreprocessingRules.kt` — 26 rules ported from CLI
   (numbers, abbreviations, symbols, etc.); `ALL`'s order is the order they
-  run. The html rule strips only tag-shaped text
+  run. **`code` runs first** (#143, the CLI's #52): it silently removes
+  fenced blocks and inline spans that look like a command, path or URL
+  (`looksLikeCode`; command words in `SHELL_COMMANDS`, plus
+  `SHELL_COMMANDS_ENGLISH`, words like "make"/"find" that need a path or
+  filename argument too), then `tidyCodeGaps` closes each gap (a marker char
+  first, so it can fix "Run this: `ls`." → "Run this." and drop empty
+  brackets and code-only list items). It runs by default on books and web
+  pages, so **prose safety beats catching every block**: a ~~~ fence needs a
+  language glued on (`~~~python`) and a closer, because bare "~~~" lines are
+  scene breaks and a pair would swallow the scene; an unclosed bare ``` goes
+  alone (a stray closer when text arrives split); only an unclosed fence with
+  an info string runs to the end. Old-style `quotes' and plain `words` stay
+  for `markdown`. Its space runs are possessive and its repeats bounded
+  (quadratic scans and stack overflow on 20K-space or 1000-item inputs, found
+  in review). It's in every default profile and in `STRUCTURAL`. The html rule strips only tag-shaped text
   (`<!--…-->|<[/!?]?[A-Za-z][^<>]*>`), and the currency rule reads a
   one-digit fraction as tenths and keeps a following scale word ("$1.5
   billion" → "1.5 billion dollars") (#121); the CLI's

@@ -61,7 +61,7 @@ object EngineProfiles {
      * espeak, so it needs them.
      */
     private val KITTEN_DEFAULTS: Set<String> = setOf(
-        "linebreaks", "markdown", "html", "heart", "separators", "parens",
+        "code", "linebreaks", "markdown", "html", "heart", "separators", "parens",
         "currency", "percentage", "ordinal", "time", "date",
         "email", "url", "filename", "abbreviation", "number",
         "heteronym", "respell",
@@ -82,7 +82,7 @@ object EngineProfiles {
      * Hence `heteronym` and `respell` ARE included here.
      */
     private val KOKORO_DEFAULTS: Set<String> = setOf(
-        "linebreaks", "markdown", "html", "heart", "separators", "parens",
+        "code", "linebreaks", "markdown", "html", "heart", "separators", "parens",
         "currency", "percentage", "time", "date",
         "email", "url", "filename",
         "heteronym", "respell",
@@ -116,7 +116,7 @@ object EngineProfiles {
      * unspoken).
      */
     private val KOKORO_GERMAN_DEFAULTS: Set<String> = setOf(
-        "linebreaks", "markdown", "html", "separators", "parens",
+        "code", "linebreaks", "markdown", "html", "separators", "parens",
         "email", "url", "filename",
         "hashtag", "emoji",
         "repeated_punctuation", "terminal_punctuation",
@@ -132,7 +132,7 @@ object EngineProfiles {
      * rest of the generic normalization it has no native handling for.
      */
     private val POCKET_DEFAULTS: Set<String> = setOf(
-        "linebreaks", "markdown", "html", "heart", "separators", "parens",
+        "code", "linebreaks", "markdown", "html", "heart", "separators", "parens",
         "currency", "percentage", "ordinal", "time", "date",
         "email", "url", "filename", "abbreviation", "number",
         "math", "ampersand", "number_sign", "hashtag", "emoji",
@@ -141,7 +141,8 @@ object EngineProfiles {
 
     /**
      * Pocket's language engines (#68) default rules: the language-agnostic
-     * structural cleanup only. Every expander among the rules writes English
+     * structural cleanup only (`code` included: it removes, never writes).
+     * Every expander among the rules writes English
      * words ("50 percent", "user at example dot com", "plus", "heart"),
      * which a German or French model would read as English inside its own
      * language; the engine spells out numbers in its own language instead
@@ -149,12 +150,13 @@ object EngineProfiles {
      * Pocket has no espeak.
      */
     private val POCKET_LANGUAGE_DEFAULTS: Set<String> = setOf(
-        "linebreaks", "markdown", "html", "separators", "parens",
+        "code", "linebreaks", "markdown", "html", "separators", "parens",
         "emoji", "repeated_punctuation", "terminal_punctuation",
     )
 
     /**
-     * The language-neutral rules: [POCKET_LANGUAGE_DEFAULTS]. All a
+     * The language-neutral rules: [POCKET_LANGUAGE_DEFAULTS] (`code`, #143,
+     * among them: it removes code silently in every language). All a
      * multilingual engine runs on an utterance that isn't English
      * ([forUtterance]).
      */
@@ -214,7 +216,7 @@ object EngineProfiles {
         "vits-marmalade-v1" to KITTEN_DEFAULTS,
         "piper" to setOf(
             // Piper does almost nothing natively — apply everything.
-            "linebreaks", "markdown", "html", "heart", "separators", "parens",
+            "code", "linebreaks", "markdown", "html", "heart", "separators", "parens",
             "currency", "percentage", "ordinal", "time", "date",
             "email", "url", "filename", "abbreviation", "number",
             "heteronym", "respell",
@@ -223,7 +225,7 @@ object EngineProfiles {
         ),
         "coqui" to setOf(
             // Coqui handles basic numbers natively but not much else.
-            "linebreaks", "markdown", "html", "heart", "separators", "parens",
+            "code", "linebreaks", "markdown", "html", "heart", "separators", "parens",
             "currency", "percentage", "time", "date",
             "email", "url", "filename", "abbreviation",
             "heteronym", "respell",
@@ -234,7 +236,7 @@ object EngineProfiles {
             // Legacy PocketSphinx-derived espeak engine; no native text
             // normalization (distinct from the pocket-tts-* ORT engines above,
             // which do their own phonemization and get no espeak fixups).
-            "linebreaks", "markdown", "html", "heart", "separators", "parens",
+            "code", "linebreaks", "markdown", "html", "heart", "separators", "parens",
             "currency", "percentage", "ordinal", "time", "date",
             "email", "url", "filename", "abbreviation", "number",
             "heteronym", "respell",
@@ -243,7 +245,7 @@ object EngineProfiles {
         ),
         "matcha" to setOf(
             // Matcha-TTS phonemizes only — normalize everything upstream.
-            "linebreaks", "markdown", "html", "heart", "separators", "parens",
+            "code", "linebreaks", "markdown", "html", "heart", "separators", "parens",
             "currency", "percentage", "ordinal", "time", "date",
             "email", "url", "filename", "abbreviation", "number",
             "heteronym", "respell",
@@ -256,7 +258,7 @@ object EngineProfiles {
             // consumes the emoji itself (it maps to the speaker id and
             // strips it inside the engine). Stripping early would force
             // every utterance to the neutral speaker.
-            "linebreaks", "markdown", "html", "heart", "separators", "parens",
+            "code", "linebreaks", "markdown", "html", "heart", "separators", "parens",
             "currency", "percentage", "ordinal", "time", "date",
             "email", "url", "filename", "abbreviation", "number",
             "heteronym", "respell",
