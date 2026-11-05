@@ -1299,9 +1299,16 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   warm) and logs what `EngineRecommender` predicts from Tier 1 and from the
   runs (`DevState: predict …`); `EngineBenchService --ez cold true` renders
   the first sentence straight after the load, as the first Speak after a
-  fresh start does. On the 6a the probe reads ~0.19–0.20 cold and ~0.14
-  warm: whether Kitten was already loaded moves it by ~40%. Driver,
-  results and lab: `~/coding/scratch/mtts-speed-146/`.
+  fresh start does. Findings (6a, 2026-11-04): the probe reads 0.18–0.20
+  with Kitten unloaded and 0.13–0.15 loaded (0.39–0.49 vs ~0.27 without the
+  X1 cores), and it is stored once, so a probe taken while Kitten happens to
+  be loaded leaves every prediction ~35% optimistic. On the reference phone
+  every cost ratio still holds (Tier 1 +6…+24%, fresh probe −15…0%), but
+  without the X1 cores Pocket slows far less than Kitten (0.32 → 0.45 vs
+  0.13 → 0.26), so Tier 1 guesses it at 0.90 and the probe at 0.75: the
+  fixed ratios don't carry across hardware. The engine's own second short
+  sentence after a load predicted every engine near a line within −8…+17%.
+  Driver, results and lab: `~/coding/scratch/mtts-speed-146/`.
 - `install/EngineCatalog.kt` `SpeedTier` — the card's 4-segment meter,
   from the same bench: Kitten/Jenny 4, Pocket 3 (v27 0.49 RTF, still FAST), Kokoro/Kokoro German 2
   (MODERATE), HEAVY only the Pocket clean-reference build.
