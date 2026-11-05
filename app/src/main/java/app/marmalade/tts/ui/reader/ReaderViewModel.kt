@@ -51,7 +51,8 @@ import kotlinx.coroutines.withContext
 //     │     text → the ORIGINAL shared text, kept only so the failure UI can
 //     │            fall back to the plain "speak what you shared" behaviour
 //     │     fromAnotherApp → not the user's own share (#128): ask "Read this
-//     │            page?" first (Confirm), and fetch public hosts only
+//     │            page?" first (Confirm). Every fetch, the user's own share
+//     │            included, reaches public hosts only (#144)
 //     │
 //     ├── init: ArticleFetcher.fetch(url) → ArticleExtractor.extract(bytes)
 //     │           │   (the extract runs on @ReaderParseDispatcher, off Main)
@@ -101,7 +102,7 @@ enum class ReaderFailure {
     /** The page was fetched but Readability found no article in it. */
     ExtractionFailed,
 
-    /** A link from another app pointed at this phone or a private network (#128). */
+    /** The link pointed at this phone or a private network (#128, #144). */
     NotPublic,
 }
 
@@ -470,7 +471,7 @@ class ReaderViewModel @Inject constructor(
             )
             return
         }
-        _state.value = when (val fetched = fetcher.fetch(url, publicOnly = fromAnotherApp)) {
+        _state.value = when (val fetched = fetcher.fetch(url)) {
             is FetchResult.Success -> extractFrom(fetched)
             is FetchResult.HttpError -> ReaderUiState.Failed(ReaderFailure.Http)
             is FetchResult.NotHtml -> ReaderUiState.Failed(ReaderFailure.NotHtml)

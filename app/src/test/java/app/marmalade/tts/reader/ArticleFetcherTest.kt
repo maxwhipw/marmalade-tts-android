@@ -20,9 +20,13 @@ class ArticleFetcherTest {
     /**
      * No https upgrade: the loopback server speaks plaintext only. The upgrade
      * itself is covered by the `upgradeToHttps` tests and the hop-rewrite test
-     * at the bottom.
+     * at the bottom. The loopback server stands in for a public site; the
+     * public-hosts tests below use the real check.
      */
-    private val fetcher = ArticleFetcher(secureHop = { it })
+    private val fetcher = ArticleFetcher(secureHop = { it }, isPublicHost = { true })
+
+    /** The app's own host check ([PublicAddress.isPublicHost]). */
+    private val realHostCheck = ArticleFetcher(secureHop = { it })
 
     private fun html(body: String) = "<html><body>$body</body></html>".toByteArray()
 
@@ -80,12 +84,12 @@ class ArticleFetcherTest {
         }
     }
 
-    // -- links from other apps: public hosts only (#128) ---------------------
+    // -- public hosts only, the user's own shares included (#128, #144) -------
 
     @Test
-    fun `a link from another app to a loopback address is refused before any request`() = runTest {
+    fun `a loopback address is refused before any request`() = runTest {
         LoopbackHttpServer { ok(html("<p>router admin</p>")) }.use { server ->
-            val result = fetcher.fetch(server.url("/admin"), publicOnly = true)
+            val result = realHostCheck.fetch(server.url("/admin"))
 
             assertTrue("expected NotPublic, got $result", result === FetchResult.NotPublic)
             assertEquals(0, server.requestCount)
@@ -95,11 +99,11 @@ class ArticleFetcherTest {
     @Test
     fun `a redirect from a public host into a private one is refused before it is requested`() = runTest {
         // 127.0.0.1 stands in for a public site, "localhost" for the home network.
-        val publicOnlyAt = ArticleFetcher(secureHop = { it }, isPublicHost = { it == "127.0.0.1" })
+        val onlyLoopbackPublic = ArticleFetcher(secureHop = { it }, isPublicHost = { it == "127.0.0.1" })
         LoopbackHttpServer { path ->
             if (path == "/start") redirect(302, "http://localhost:1/admin") else ok(html("<p>x</p>"))
         }.use { server ->
-            val result = publicOnlyAt.fetch(server.url("/start"), publicOnly = true)
+            val result = onlyLoopbackPublic.fetch(server.url("/start"))
 
             assertTrue("expected NotPublic, got $result", result === FetchResult.NotPublic)
             assertEquals(1, server.requestCount)
@@ -114,7 +118,7 @@ class ArticleFetcherTest {
      * (`.invalid` never resolves, so a regression fails without touching
      * the internet.)
      */
-    private val everyHostPublic = ArticleFetcher(secureHop = { it }, isPublicHost = { true })
+    private val everyHostPublic = fetcher
 
     private val ambiguous = listOf(
         "http://127.0.0.1\\@public.invalid/x",
@@ -125,9 +129,9 @@ class ArticleFetcherTest {
     )
 
     @Test
-    fun `a link from another app with user info or a backslash in its authority is refused`() = runTest {
+    fun `a link with user info or a backslash in its authority is refused`() = runTest {
         for (link in ambiguous) {
-            val result = everyHostPublic.fetch(link, publicOnly = true)
+            val result = everyHostPublic.fetch(link)
             assertTrue("$link: expected NotPublic, got $result", result === FetchResult.NotPublic)
         }
     }
@@ -138,7 +142,7 @@ class ArticleFetcherTest {
             LoopbackHttpServer { path ->
                 if (path == "/start") redirect(302, target) else ok(html("<p>x</p>"))
             }.use { server ->
-                val result = everyHostPublic.fetch(server.url("/start"), publicOnly = true)
+                val result = everyHostPublic.fetch(server.url("/start"))
 
                 assertTrue("$target: expected NotPublic, got $result", result === FetchResult.NotPublic)
                 assertEquals(1, server.requestCount)
@@ -149,15 +153,23 @@ class ArticleFetcherTest {
     @Test
     fun `an at sign in the path is not user info`() = runTest {
         LoopbackHttpServer { ok(html("<p>post</p>")) }.use { server ->
-            val result = everyHostPublic.fetch(server.url("/@writer/post"), publicOnly = true)
+            val result = everyHostPublic.fetch(server.url("/@writer/post"))
             assertTrue("expected Success, got $result", result is FetchResult.Success)
         }
     }
 
+    /**
+     * Offline, a share's host doesn't resolve. That's a network failure
+     * ("check your connection"), not "a private network".
+     */
     @Test
-    fun `the user's own share may reach a private host`() = runTest {
-        LoopbackHttpServer { ok(html("<p>intranet</p>")) }.use { server ->
-            assertTrue(fetcher.fetch(server.url("/wiki")) is FetchResult.Success)
+    fun `a host that doesn't resolve is a network error, not a private one`() = runTest {
+        val offline = ArticleFetcher(secureHop = { it }, isPublicHost = { throw java.net.UnknownHostException(it) })
+        LoopbackHttpServer { ok(html("<p>x</p>")) }.use { server ->
+            val result = offline.fetch(server.url("/article"))
+
+            assertTrue("expected NetworkError, got $result", result is FetchResult.NetworkError)
+            assertEquals(0, server.requestCount)
         }
     }
 
@@ -352,6 +364,7 @@ class ArticleFetcherTest {
                 seen += url.path
                 URL(url.toString().replace("/plain/", "/tls/"))
             },
+            isPublicHost = { true },
         )
         val body = html("<p>secure</p>")
         LoopbackHttpServer { path ->

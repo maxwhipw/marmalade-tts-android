@@ -27,6 +27,8 @@
     <string name="engines_uninstall">अनइंस्टॉल करें</string>
     <string name="engines_retry">फिर से कोशिश करें</string>
     <string name="engines_remove_download">डाउनलोड हटाएँ</string>
+    <string name="engines_dismiss">खारिज करें</string>
+    <string name="engines_dismiss_error">त्रुटि खारिज करें</string>
     <string name="engines_reinstall">दोबारा इंस्टॉल करें</string>
     <string name="engines_update">अपडेट करें</string>
     <string name="engines_cancel">रद्द करें</string>

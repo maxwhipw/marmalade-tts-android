@@ -216,6 +216,25 @@ class EngineInstallerRaceTest {
         assertEquals(InstallState.Installed, installer.state(engine.name).value)
     }
 
+    /** #144: the engine card's Failed is its default pack's; retrying that pack from the engine page clears it. */
+    @Test
+    fun `a pack installed after the engine's download failed clears the engine card's error`() = runTest {
+        val engine = EngineCatalog.byName(VoicePackCatalog.VITS_MARMALADE_ENGINE)!!
+        val (pack, archive) = pack()
+        fetcher.streams[pack.archive.url] = { FailingAfterStream(1024, IOException("connection reset")) }
+        assertTrue(installer.installPackBasedEngine(engine, pack) {}.isFailure)
+        assertTrue(installer.state(engine.name).value is InstallState.Failed)
+        // A screen re-probing leaves it.
+        installer.verify(engine.name)
+        assertTrue(installer.state(engine.name).value is InstallState.Failed)
+
+        fetcher.streams.remove(pack.archive.url)
+        fetcher.payloads[pack.archive.url] = archive
+        assertTrue(installer.installPack(pack) {}.isSuccess)
+
+        assertEquals(InstallState.Installed, installer.state(engine.name).value)
+    }
+
     @Test
     fun `removing one of two packs leaves the engine installed`() = runTest {
         val engine = EngineCatalog.byName(VoicePackCatalog.VITS_MARMALADE_ENGINE)!!

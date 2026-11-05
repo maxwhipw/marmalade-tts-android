@@ -793,10 +793,13 @@ open class EngineInstaller @Inject constructor(
      * reads the engine's own flow, which leaves Installed with its last pack
      * and comes back with a new one (#142). An engine install or uninstall
      * holding the engine's lock settles that flow itself ([publishProbe]).
+     * The pack's install or removal is the user acting, so this one also
+     * replaces an engine card's Failed (its default pack's download failing):
+     * a retry of that pack from the engine page clears the card too.
      */
     private fun probePackEngine(pack: VoicePack) {
         val engine = EngineCatalog.byName(pack.engine) ?: return
-        publishProbe(engine.name) { probeEngine(engine) }
+        publishProbe(engine.name, overFailed = true) { probeEngine(engine) }
     }
 
     /** [verifyPack] against a caller-supplied pack; see [installPackInternal]. */
@@ -1390,13 +1393,27 @@ open class EngineInstaller @Inject constructor(
      * probe would read NotInstalled and wipe the progress off every screen
      * showing it (and offer an Install that would queue a second download).
      * In that case the live state is returned untouched.
+     *
+     * Nor does a probe replace a Failed (#144, Max 2026-11-04: an error stays
+     * until the user dismisses it). The caller still gets the disk's answer:
+     * after a failed update the old files speak, and the voice lists need to
+     * know. Failed clears only on the user's action: a new install, Remove
+     * download or the card's Dismiss ([discardDownload] /
+     * [discardPackDownload]), an uninstall, a Cancel, or [overFailed] for a
+     * pack the user installed or removed. An app restart starts every flow
+     * from the disk again.
      */
-    private inline fun publishProbe(key: String, probe: () -> InstallState): InstallState {
+    private inline fun publishProbe(
+        key: String,
+        overFailed: Boolean = false,
+        probe: () -> InstallState,
+    ): InstallState {
         val mutex = installMutex(key)
         if (!mutex.tryLock()) return stateFlow(key).value
         try {
             val computed = probe()
-            stateFlow(key).value = computed
+            val flow = stateFlow(key)
+            if (overFailed || flow.value !is InstallState.Failed) flow.value = computed
             return computed
         } finally {
             mutex.unlock()

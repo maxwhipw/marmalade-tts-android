@@ -126,7 +126,8 @@ class MainActivity : ComponentActivity() {
          * activity (manifest), so no other app can start it. The share
          * trampoline and the playback notification come through it; a reader
          * request arriving any other way is from another app, which gets
-         * "Read this page?" and public hosts only (#128, SEC-6).
+         * "Read this page?" first (#128, SEC-6). Every reader fetch reaches
+         * public hosts only (#144).
          */
         const val READER_ENTRY = "app.marmalade.tts.ReaderEntry"
 

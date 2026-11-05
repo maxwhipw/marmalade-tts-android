@@ -1134,13 +1134,22 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     (`Failed.partialDownloadBytes`); "Remove download" →
     `discardDownload` / `discardPackDownload` deletes it. Stale `*.tmp`
     scratch dirs/archives are swept when the installer is constructed.
-  - **A probe replaces Failed** (#140 item 4, open question): `verify` /
-    `verifyPack` publish their disk probe into the shared state flow
-    (`publishProbe`), so a failed download reads NotInstalled ("Install",
-    no Remove download) after any re-probe: reopening Engines or an engine's
-    detail screen, or any screen that runs `probeInstalledVoiceAssets`.
-    Engines and packs behave alike. The partial archive stays and a tap on
-    Install resumes it.
+  - **A probe never replaces Failed** (#144, Max 2026-11-04: an error stays
+    until the user dismisses it). `verify` / `verifyPack` still return the
+    disk's answer (after a failed update the old files speak, and
+    `usableOnDisk` needs that), but `publishProbe` doesn't publish it over a
+    Failed. Failed clears on Retry (a new install), Remove download, an
+    uninstall, a Cancel, a pack install or removal re-probing its engine
+    (`probePackEngine`, `overFailed = true`), or Dismiss. Dismiss is shown on
+    a failed card or pack row with no partial download, and runs the same
+    `discardDownload` / `discardPackDownload` as Remove download.
+    `EnginesViewModel.refresh` and `EngineDetailViewModel.refreshPacks` also
+    keep a Failed they show instead of writing the probe over it, and their
+    remove actions write the installer's state back (a failed uninstall's
+    error lives only in the screen's map). Onboarding keeps its own Failed
+    until Retry; its install collector skips the flow's current value
+    (`drop(1)`), which would replay the old Failed under a fresh Retry. An app restart clears it: flows start from the disk, and the
+    startup sweep deletes partial downloads.
   - **Cancel (#131):** `cancelInstall(engine)` / `cancelPackInstall(id)`
     bump a per-target cancel generation. Each install takes an
     `InstallTicket` when called (before waiting on the install mutex), so a
@@ -1746,10 +1755,17 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   other way is a link from another app (#128, SEC-6)**: the reader route
   carries `fromAnotherApp` (absent = true), the ViewModel starts in
   `ReaderUiState.Confirm` ("Read this page?" + host) and fetches only after
-  the tap, with `ArticleFetcher.fetch(publicOnly = true)`, which checks every
-  hop's host with `reader/PublicAddress` (resolves; loopback, private,
-  link-local, CGNAT/Tailscale, ULA and NAT64-wrapped private refused) and
-  fails as `ReaderFailure.NotPublic`. It also refuses a link or `Location`
+  the tap. **Every fetch is public-hosts-only (#144)**, the user's own share
+  included (an app can send `ShareIntentActivity` ACTION_SEND directly, and
+  Android can't tell that from a real share; Max: no setting).
+  `ArticleFetcher.fetch` checks every hop's host with `reader/PublicAddress`
+  (resolves; loopback, private, link-local, CGNAT/Tailscale, ULA and
+  NAT64-wrapped private refused) and fails as `ReaderFailure.NotPublic`; a
+  host that doesn't resolve (offline) is a `NetworkError`, not NotPublic. A
+  Unicode host is resolved in punycode (`PublicAddress.asciiHost`): java.net.URL
+  keeps it as typed, the OkHttp that connects converts it. JVM
+  tests stand the loopback server in for a public site with
+  `isPublicHost = { true }`. It also refuses a link or `Location`
   whose authority holds user info or a backslash
   (`PublicAddress.hasAmbiguousAuthority`, read from the raw string):
   Android's java.net.URL reads `https://127.0.0.1\@public.example/` as host

@@ -42,6 +42,14 @@ class PublicAddressTest {
     }
 
     @Test
+    fun `a Unicode host is looked up in punycode, as the connection will`() {
+        assertEquals("xn--bcher-kva.de", PublicAddress.asciiHost("bücher.de"))
+        assertEquals("example.com", PublicAddress.asciiHost("example.com"))
+        assertEquals("::1", PublicAddress.asciiHost("[::1]"))
+        assertEquals(null, PublicAddress.asciiHost(""))
+    }
+
+    @Test
     fun `user info or a backslash in the authority is ambiguous, wherever it sits`() {
         val ambiguous = listOf(
             "https://127.0.0.1\\@public.example/x",

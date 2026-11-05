@@ -427,10 +427,13 @@ private fun VoicePackRowView(
             )
             // Retry is the row's action button; the leftover partial archive
             // gets its own way out for a user who has given up on this pack.
+            // With none, Dismiss clears the error, which otherwise stays (#144).
             if (row.canRemoveDownload) {
                 TextButton(onClick = onRemoveDownload) {
                     Text(stringResource(R.string.engines_remove_download))
                 }
+            } else {
+                DismissErrorButton(onClick = onRemoveDownload)
             }
         }
     }

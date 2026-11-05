@@ -28,6 +28,8 @@
     <string name="engines_uninstall">Desinstalar</string>
     <string name="engines_retry">Reintentar</string>
     <string name="engines_remove_download">Eliminar descarga</string>
+    <string name="engines_dismiss">Descartar</string>
+    <string name="engines_dismiss_error">Descartar error</string>
     <string name="engines_reinstall">Reinstalar</string>
     <string name="engines_update">Actualizar</string>
     <string name="engines_cancel">Cancelar</string>
