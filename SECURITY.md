@@ -57,13 +57,15 @@ cleartext path (see below).
    consent screen they must accept.
 4. **Reader mode** — `ArticleFetcher` GETs a page the user shares, and the
    hosts it redirects to; nothing else. Known tracking query parameters are
-   dropped first. A link another app hands over (anything not entering
-   through the app's own share target or notification) is fetched only
-   after the user taps "Read this page?", and never from a host that
-   resolves to a loopback, private, link-local or carrier-NAT address, on
-   the first hop or any redirect. Such a link, or a redirect it leads to,
-   is also refused if its host part carries user info (`user@`) or a
-   backslash, where URL parsers disagree on the host.
+   dropped first. No link is fetched from a host that resolves to a
+   loopback, private, link-local or carrier-NAT address, on the first hop
+   or any redirect, and a link or redirect whose host part carries user
+   info (`user@`) or a backslash, where URL parsers disagree on the host,
+   is refused. This holds for the user's own shares too: any app can hand
+   the share target a link, and Android can't tell that from a real share.
+   There is no setting to lift it. A link another app hands over (anything
+   not entering through the app's own share target or notification) is
+   also fetched only after the user taps "Read this page?".
 
 ### Cloud API keys
 

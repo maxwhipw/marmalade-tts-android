@@ -44,9 +44,13 @@ This project follows [Semantic Versioning](https://semver.org/).
   stays off.
 - **Links other apps send ask before loading**: when an app (rather than your
   own share) hands Marmalade a link, it shows the site's name and asks "Read
-  this page?", and fetches nothing until you tap Read. Such links can't reach
-  your phone itself or your home network, not even through a redirect. Your
-  own shares work as before.
+  this page?", and fetches nothing until you tap Read. Your own shares still
+  load straight away.
+- **Reader mode never opens links to your phone or home network**: no link,
+  whether you shared it or an app sent it, can reach your phone itself or
+  your home network, not even through a redirect. Any app can send
+  Marmalade's share target a link, and Android can't tell that from your own
+  share.
 - **Tracking tags are removed from links before they load**: `utm_source`,
   `fbclid`, `gclid` and similar parameters are dropped from every page reader
   mode fetches.
@@ -56,6 +60,12 @@ This project follows [Semantic Versioning](https://semver.org/).
   "Speaking".
 
 ### Fixed
+- **A failed download's error stays until you deal with it**: leaving and
+  reopening the Engines screen, an engine's page, the voice picker or the
+  alias editor used to wipe a failed download's error, its Retry and its
+  "Remove download". Engines and voice packs now keep the error until you tap
+  Retry, Remove download or Dismiss (shown when there's no partial download to
+  remove), or uninstall. Restarting the app still clears it.
 - **Other apps see British English as fully supported**: with a British
   voice installed (Kokoro's British voices or the Jenny pack), Marmalade told
   apps it spoke English but not British English, so a voice picker that

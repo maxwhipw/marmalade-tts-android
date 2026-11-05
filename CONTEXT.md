@@ -97,8 +97,8 @@ its entry here in the same change.
 - **Link from another app.** A reader link that reaches `MainActivity` from
   any app other than our own share trampoline or playback notification (which
   enter through the non-exported `ReaderEntry` alias). It asks "Read this
-  page?" first and may only fetch public hosts (#128). The opposite is
-  **the user's own share**.
+  page?" first (#128). The opposite is **the user's own share**, which loads
+  at once. Both may only fetch public hosts (#144).
 - **One-shot.** A single utterance, e.g. a "Speak" or share-sheet request, as
   opposed to an **article session** in the reader. Both run through the
   `Narrator`, and all audio plays through `MarmaladeSynthService`.
