@@ -19,6 +19,12 @@ This project follows [Semantic Versioning](https://semver.org/).
   voice pack row) has a Cancel button, also offered to TalkBack as an action
   on the card. Cancelling deletes what was downloaded so far and puts the card
   back to Install; cancelling an update keeps the version you have.
+- **Code is skipped instead of read aloud**: a new `code` text rule, on by
+  default for every voice, silently drops fenced code blocks and inline
+  code that looks like a shell command, a file path or a URL, so a voice
+  assistant no longer reads out a whole command. Plain words in backticks
+  are still read. If you changed an engine's text rules before, switch
+  `code` on in its rules list or tap Reset to defaults.
 - **The alias editor asks before throwing edits away**: closing it with
   unsaved changes (swipe down, a tap outside it, or Back) asks "Discard
   changes?". With nothing changed it closes as before.
