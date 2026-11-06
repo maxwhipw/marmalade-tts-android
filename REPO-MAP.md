@@ -194,10 +194,15 @@ app/src/main/
   install and bundle depend on them, so a hit fails the build before the
   artifact counts as built; each writes `app/build/reports/packaged-bytes/
   <variant>-apk.txt` / `-aab.txt` only on a pass, so read that, not the log,
-  which an up-to-date run leaves silent); `checkNoTrackingGuards` (both scans
-  on small crafted APKs, AABs and manifests, one case per false negative
-  #149 fixed, every unit test run: a guard edit that stops catching one fails
-  the gate; add a case with any new rule); and `DependencyDenylistTest` (the
+  which an up-to-date run leaves silent); `checkNoTrackingGuards` (all three
+  guards' companion functions on small crafted APKs, AABs, manifests and
+  allowlists, one case per false negative #149 fixed plus marmalade-stt-android
+  #157's set (#151), every unit test run: a guard edit that stops catching one
+  fails the gate; add a case with any new rule, and check it fails against a
+  deliberately weakened guard); a `gradle.taskGraph.whenReady` wiring check
+  (#151: a planned assemble, install, bundle or test<Variant>UnitTest that
+  doesn't depend on its guards, or a guarded task that no longer exists under
+  its name, fails the run, `-m` dry runs included); and `DependencyDenylistTest` (the
   same SDKs and ORT 1.29+ in `app/gradle.lockfile`, and that the guard's
   `mavenGroups` copy has every denied group, every unit test run). Hosts get
   a word-boundary check in dex only: after the NULs are dropped from binary

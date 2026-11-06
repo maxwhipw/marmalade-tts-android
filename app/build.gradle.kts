@@ -532,18 +532,22 @@ abstract class TelemetryManifestGuard : DefaultTask() {
 
     @TaskAction
     fun scan() {
-        val text = manifest.get().asFile.readText()
-        val hits = listOf(
-            "onnxruntime_telemetry_initializer",
-            "ai.onnxruntime.TelemetryInitializer",
-            "android.permission.ACCESS_NETWORK_STATE",
-        ).filter { it in text }
+        val hits = hits(manifest.get().asFile.readText())
         if (hits.isNotEmpty()) {
             throw GradleException(
                 "Telemetry entries in the merged manifest ${manifest.get().asFile} (see #126, REPO-MAP " +
                     "\"Engines\"): " + hits.joinToString(", "),
             )
         }
+    }
+
+    companion object {
+        /** The telemetry entries in a merged manifest's [text]; checkNoTrackingGuards tests it. */
+        fun hits(text: String) = listOf(
+            "onnxruntime_telemetry_initializer",
+            "ai.onnxruntime.TelemetryInitializer",
+            "android.permission.ACCESS_NETWORK_STATE",
+        ).filter { it in text }
     }
 }
 
@@ -862,12 +866,14 @@ abstract class PackagedBytesGuard : DefaultTask() {
     }
 }
 
-// checkNoTrackingGuards (#149) runs the packaged-bytes scan and the manifest
-// allowlist on small crafted APKs, AABs and manifests: each case is something
-// the guards must catch, or must let through, and says why. Every unit test
-// run depends on it, so a change that stops a guard catching something fails
-// the merge gate instead of passing silently. It writes nothing outside its
-// own build directories.
+// checkNoTrackingGuards (#149, #151) runs the packaged-bytes scan, the
+// telemetry manifest check and the manifest allowlist on small crafted APKs,
+// AABs, manifests and lists: each case is something the guards must catch, or
+// must let through, and says why. Every unit test run depends on it, so a
+// change that stops a guard catching something fails the merge gate instead of
+// passing silently. A new case should fail against a deliberately weakened
+// guard before it lands (#151 checked each of its cases that way). It writes
+// nothing outside its own build directories.
 abstract class NoTrackingGuardsSelfTest : DefaultTask() {
     /** The cases that ran; also lets Gradle skip it until this script changes. */
     @get:OutputFile
@@ -890,10 +896,10 @@ abstract class NoTrackingGuardsSelfTest : DefaultTask() {
             }
             return out.toByteArray()
         }
-        fun archive(extension: String, base: Map<String, ByteArray>, extra: Array<out Pair<String, ByteArray>>) =
-            File(dir, "case${made++}.$extension").apply { writeBytes(zipBytes(base + extra)) }
+        fun archive(extension: String, base: Map<String, ByteArray>, without: String, extra: Array<out Pair<String, ByteArray>>) =
+            File(dir, "case${made++}.$extension").apply { writeBytes(zipBytes(base.filterKeys { it != without } + extra)) }
         // The entries every APK and AAB has; the scan fails an archive without them.
-        fun apk(vararg extra: Pair<String, ByteArray>) = archive(
+        fun apk(vararg extra: Pair<String, ByteArray>, without: String = "") = archive(
             "apk",
             mapOf(
                 "AndroidManifest.xml" to utf16("manifest\u0000app.marmalade.tts\u0000"),
@@ -901,9 +907,10 @@ abstract class NoTrackingGuardsSelfTest : DefaultTask() {
                 "lib/arm64-v8a/libapp.so" to bytes("\u007fELF\u0002\u0001\u0001\u0000app_main\u0000"),
                 "assets/a.txt" to bytes("hello"),
             ),
+            without,
             extra,
         )
-        fun aab(vararg extra: Pair<String, ByteArray>) = archive(
+        fun aab(vararg extra: Pair<String, ByteArray>, without: String = "") = archive(
             "aab",
             mapOf(
                 "base/manifest/AndroidManifest.xml" to bytes("\n\u0008manifest\u0012\u0011app.marmalade.tts"),
@@ -911,6 +918,7 @@ abstract class NoTrackingGuardsSelfTest : DefaultTask() {
                 "base/lib/arm64-v8a/libapp.so" to bytes("\u007fELF\u0002\u0001\u0001\u0000app_main\u0000"),
                 "base/assets/a.txt" to bytes("hello"),
             ),
+            without,
             extra,
         )
         val prose = setOf("assets/PRIVACY.md", "assets/licenses/MIT.txt")
@@ -920,15 +928,23 @@ abstract class NoTrackingGuardsSelfTest : DefaultTask() {
             } catch (e: GradleException) {
                 listOf(e.message.orEmpty())
             }
-        fun manifest(application: String, list: String): List<String> {
-            val xml = File(dir, "case${made}.xml").apply {
+        // A variant's names, and every selector the real build knows (its build types, flavors and variants).
+        val debug = setOf("fdroidDebug", "fdroid", "debug")
+        val release = setOf("fdroidRelease", "fdroid", "release")
+        val selectors = setOf("debug", "release", "fdroid", "play", "fdroidDebug", "fdroidRelease", "playDebug", "playRelease")
+        fun manifest(inside: String, list: String, variant: Set<String> = release, appId: String = "app.marmalade.tts"): List<String> {
+            val xml = File(dir, "case$made.xml").apply {
                 writeText(
                     """<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.marmalade.tts">""" +
-                        """<uses-permission android:name="android.permission.INTERNET"/>$application</manifest>""",
+                        """<uses-permission android:name="android.permission.INTERNET"/>$inside</manifest>""",
                 )
             }
             val listFile = File(dir, "case${made++}.txt").apply { writeText("uses-permission android.permission.INTERNET\n$list") }
-            return ManifestAllowlistGuard.mismatches(xml, listFile, "app.marmalade.tts", setOf("release"), setOf("debug", "release"))
+            return try {
+                ManifestAllowlistGuard.mismatches(xml, listFile, appId, variant, selectors)
+            } catch (e: GradleException) {
+                listOf(e.message.orEmpty())
+            }
         }
 
         val results = mutableListOf<String>()
@@ -952,15 +968,6 @@ abstract class NoTrackingGuardsSelfTest : DefaultTask() {
         )
         caught("binary XML: a UTF-16 host followed by NUL", "sentry.io", scan(apk("res/xml/a.xml" to utf16("https://sentry.io\u0000"))))
         passed("our privacy policy may name what we don't use", scan(apk("assets/PRIVACY.md" to bytes("No Firebase, no sentry.io, no io.sentry."))))
-        passed(
-            "a manifest that matches its list",
-            manifest("<application><service android:name=\"app.marmalade.tts.S\"/></application>", "service app.marmalade.tts.S"),
-        )
-        caught(
-            "manifest: an unlisted provider",
-            "not on the list: provider com.example.Init",
-            manifest("<application><provider android:name=\"com.example.Init\"/></application>", ""),
-        )
 
         // #149, porting marmalade-stt-android #151 (its ad1709c7): with the NULs dropped, the byte after a string
         // is the next string's length or a protobuf tag, so a host gets no word-boundary check there.
@@ -1031,20 +1038,107 @@ abstract class NoTrackingGuardsSelfTest : DefaultTask() {
         )) {
             caught("dex: $name", why, scan(apk("classes2.dex" to bytes("dex\n035\u0000\u0030$name\u0000"))))
         }
-        // #149, porting STT 26e61161: <application>'s hooks and instrumentation are on the list too.
+        // #151, porting STT #157 (its 6d2c1fae): nested payloads of every format, META-INF's other files, an APK
+        // missing a kind of entry, Maven groups and artifacts in dependencies.pb.
+        caught("a zip named like a native library outside lib/", "not scanned inside", scan(apk("assets/x.so" to zipBytes(mapOf("a.txt" to bytes("hello"))))))
+        caught("a jar at the root", "not scanned inside", scan(apk("plugin.jar" to zipBytes(mapOf("a.txt" to bytes("hello"))))))
+        for ((format, magic) in listOf(
+            "xz" to byteArrayOf(0xfd.toByte(), 0x37, 0x7a, 0x58, 0x5a, 0x00),
+            "zstd" to byteArrayOf(0x28, 0xb5.toByte(), 0x2f, 0xfd.toByte()),
+            "bzip2" to bytes("BZh9"),
+            "7z" to byteArrayOf(0x37, 0x7a, 0xbc.toByte(), 0xaf.toByte(), 0x27, 0x1c),
+        )) {
+            caught("a $format file in assets", "not scanned inside", scan(apk("assets/x.$format" to magic + bytes("payload"))))
+        }
+        caught("META-INF/services: a denied SDK's service", "META-INF/services/x.Init: io.sentry.", scan(apk("META-INF/services/x.Init" to bytes("io.sentry.android.Init"))))
+        caught("META-INF: a signature file carrying a host", "META-INF/CERT.RSA: sentry.io", scan(apk("META-INF/CERT.RSA" to bytes("0\u0082\u0001https://sentry.io"))))
+        // A layout change that leaves a kind of entry out must fail closed, not scan nothing.
+        for ((entry, kind) in listOf("assets/a.txt" to "assets", "classes.dex" to "dex", "lib/arm64-v8a/libapp.so" to "so", "AndroidManifest.xml" to "manifest")) {
+            caught("an APK with no $kind left to scan", "no $kind entries to scan", scan(apk(without = entry)))
+        }
+        caught("an AAB with no assets left to scan", "no assets entries to scan", scan(aab(without = "base/assets/a.txt")))
+        fun minifiedAab(dependencies: ByteArray) = scan(aab(proguardMap to cleanMapping.readBytes(), dependenciesPb to dependencies), minified = true)
+        caught("an AAB: an ad SDK's Maven group in dependencies.pb", "dependencies.pb: com.applovin", minifiedAab(dependency("com.applovin", "applovin-sdk")))
         caught(
-            "manifest: an unlisted appComponentFactory",
-            "not on the list: appComponentFactory com.example.Factory",
-            manifest("<application android:appComponentFactory=\"com.example.Factory\"/>", ""),
+            "an AAB: a denied artifact whose length byte is '\\n' (10 characters)",
+            "dependencies.pb: com.huawei.hms:ads",
+            minifiedAab(dependency("com.huawei.hms", "ads-native")),
         )
-        caught("manifest: an unlisted instrumentation", "not on the list: instrumentation com.example.Instrument", manifest("<application/><instrumentation android:name=\"com.example.Instrument\"/>", ""))
+        passed("an AAB: a group that only starts like a denied one (com.adjustable)", minifiedAab(dependency("com.adjustable", "lib")))
+
+        // The merged manifest: ORT's telemetry by name (#126).
+        val cleanManifest = """<provider android:name="androidx.startup.InitializationProvider"/>"""
+        passed("telemetry: a clean merged manifest", TelemetryManifestGuard.hits(cleanManifest))
+        for (entry in listOf("ai.onnxruntime.TelemetryInitializer", "onnxruntime_telemetry_initializer", "android.permission.ACCESS_NETWORK_STATE")) {
+            caught("telemetry: $entry", entry, TelemetryManifestGuard.hits("$cleanManifest<x android:name=\"$entry\"/>"))
+        }
+
+        // The manifest allowlist (#127, #149; STT #157's cases).
         passed(
-            "manifest: listed application hooks",
+            "a manifest that matches its list",
+            manifest("<application><service android:name=\"app.marmalade.tts.S\"/></application>", "service app.marmalade.tts.S"),
+        )
+        passed(
+            "uses-permission-sdk-23 is listed as uses-permission",
+            manifest("<uses-permission-sdk-23 android:name=\"android.permission.WAKE_LOCK\"/>", "uses-permission android.permission.WAKE_LOCK"),
+        )
+        passed(
+            "a permission named after the app is written \${applicationId}",
+            manifest(
+                "<permission android:name=\"app.marmalade.tts.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION\"/>",
+                "permission \${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+                debug,
+                "app.marmalade.tts.debug",
+            ),
+        )
+        caught(
+            "an unlisted permission",
+            "not on the list: uses-permission android.permission.ACCESS_COARSE_LOCATION",
+            manifest("<uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\"/>", ""),
+        )
+        for (tag in listOf("provider", "receiver", "service", "instrumentation")) {
+            caught("an unlisted $tag", "not on the list: $tag com.example.Init", manifest("<application/><$tag android:name=\"com.example.Init\"/>", ""))
+        }
+        caught(
+            "an unlisted androidx.startup initializer",
+            "not on the list: startup com.example.Init",
+            manifest("<application><meta-data android:name=\"com.example.Init\" android:value=\"androidx.startup\"/></application>", ""),
+        )
+        for ((attribute, value) in listOf(
+            "name" to "com.example.App", "appComponentFactory" to "com.example.Factory", "backupAgent" to "com.example.DoctoredAgent",
+            "zygotePreloadName" to "com.example.Preload", "networkSecurityConfig" to "@xml/doctored_nsc", "allowBackup" to "true",
+            "fullBackupContent" to "@xml/backup", "dataExtractionRules" to "@xml/rules", "usesCleartextTraffic" to "true",
+        )) {
+            val kind = if (attribute == "name") "application" else attribute
+            caught("an unlisted <application android:$attribute>", "not on the list: $kind $value", manifest("<application android:$attribute=\"$value\"/>", ""))
+        }
+        passed(
+            "listed application hooks",
             manifest(
                 "<application android:name=\"app.marmalade.tts.App\" android:allowBackup=\"false\"/>",
                 "application app.marmalade.tts.App\nallowBackup false",
             ),
         )
+        caught("a stale line", "on the list, not in the manifest: service app.marmalade.tts.Gone", manifest("<application/>", "service app.marmalade.tts.Gone"))
+        val bench = "<application><service android:name=\"app.marmalade.tts.devbench.EngineBenchService\"/></application>"
+        passed("a debug-only line, in a debug manifest", manifest(bench, "service app.marmalade.tts.devbench.EngineBenchService debug", debug))
+        passed("a debug-only line, absent from a release manifest", manifest("<application/>", "service app.marmalade.tts.devbench.EngineBenchService debug"))
+        caught(
+            "a debug-only component in a release manifest",
+            "not on the list: service app.marmalade.tts.devbench.EngineBenchService",
+            manifest(bench, "service app.marmalade.tts.devbench.EngineBenchService debug"),
+        )
+        caught(
+            "a debug-only line widened to every variant",
+            "on the list, not in the manifest: service app.marmalade.tts.devbench.EngineBenchService",
+            manifest("<application/>", "service app.marmalade.tts.devbench.EngineBenchService"),
+        )
+        caught(
+            "a selector typo",
+            "no variant, build type or flavor is called fdroidDebgu",
+            manifest(bench, "service app.marmalade.tts.devbench.EngineBenchService fdroidDebgu", debug),
+        )
+        caught("a line without a name", "is not \"<kind> <name> [selector ...]\"", manifest("<application/>", "service"))
 
         if (wrong.isNotEmpty()) {
             throw GradleException("The no-tracking guards' self-test failed (#149):\n" + wrong.joinToString("\n"))
@@ -1056,10 +1150,29 @@ abstract class NoTrackingGuardsSelfTest : DefaultTask() {
 
 val noTrackingGuardsSelfTest = tasks.register<NoTrackingGuardsSelfTest>("checkNoTrackingGuards") {
     group = "verification"
-    description = "Run the packaged-bytes and manifest-allowlist guards on crafted archives and manifests."
+    description = "Run the packaged-bytes, telemetry-manifest and manifest-allowlist guards on crafted archives and manifests."
     report.set(layout.buildDirectory.file("reports/packaged-bytes/self-test.txt"))
 }
 tasks.matching { it.name.startsWith("test") && it.name.endsWith("UnitTest") }.configureEach { dependsOn(noTrackingGuardsSelfTest) }
+
+// The wiring (#151, porting STT #157): each task named here must depend on its
+// guards, and must exist. A dropped dependsOn, or a task name that stops
+// matching, would build, install or test unguarded; once the task graph is
+// known, this fails the run instead. Filled in per variant below.
+val requiredGuards = mutableMapOf<String, MutableSet<String>>()
+fun requireGuards(task: String, vararg guards: String) {
+    requiredGuards.getOrPut(task) { mutableSetOf() } += guards
+}
+gradle.taskGraph.whenReady {
+    val unguarded = allTasks.filter { it.project == project }.flatMap { task ->
+        val deps = task.taskDependencies.getDependencies(task).map { it.name }.toSet()
+        (requiredGuards[task.name].orEmpty() - deps).map { "${task.name} doesn't depend on $it" }
+    } +
+        // A renamed task would leave its guards behind unnoticed. AGP makes install<Variant> only for a signed
+        // variant (F-Droid's buildserver builds fdroidRelease unsigned).
+        requiredGuards.keys.filterNot { it.startsWith("install") }.filter { it !in project.tasks.names }.map { "there is no task $it" }
+    if (unguarded.isNotEmpty()) throw GradleException("The no-tracking guards' wiring is broken (#151):\n  " + unguarded.joinToString("\n  "))
+}
 
 // The privacy policy (copyPrivacyPolicy) and each licence text in src/main/assets/licenses/, by name: an
 // AAR's file elsewhere under assets/licenses/ is scanned.
@@ -1109,5 +1222,10 @@ androidComponents {
             report.set(layout.buildDirectory.file("reports/packaged-bytes/${variant.name}-aab.txt"))
         }
         tasks.matching { it.name == "bundle$cap" }.configureEach { dependsOn(bundleGuard) }
+        val manifestGuards = arrayOf(manifestGuard.name, allowlistGuard.name)
+        requireGuards("test${cap}UnitTest", *manifestGuards, noTrackingGuardsSelfTest.name)
+        requireGuards("assemble$cap", *manifestGuards, apkGuard.name)
+        requireGuards("install$cap", *manifestGuards, apkGuard.name)
+        requireGuards("bundle$cap", *manifestGuards, bundleGuard.name)
     }
 }
