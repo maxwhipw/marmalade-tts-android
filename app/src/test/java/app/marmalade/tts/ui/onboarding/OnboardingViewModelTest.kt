@@ -224,11 +224,19 @@ class OnboardingViewModelTest {
      * #144: the installer keeps a failed download's Failed until a new install
      * replaces it, so Retry's collector must not replay it: the row would show
      * the old error and a live Retry while the new download queues.
+     *
+     * #150: the failed install's own result must not land either. The
+     * installer publishes Failed before `install` returns, so Retry can start
+     * while the first run is still finishing; that run's late result wrote the
+     * old Failed over the retry. The first install's return is held until the
+     * retry is downloading, which made this fail every time on the old code.
      */
     @Test
     fun retryDoesNotShowTheOldFailureAgain() = runTest {
         val gate = java.util.concurrent.CountDownLatch(1)
+        val firstReturn = CompletableDeferred<Unit>()
         var attempt = 0
+        var installs = 0
         val filesRoot = kotlin.io.path.createTempDirectory("onboarding-retry-").toFile()
         val installer = object : EngineInstaller(
             filesDir = { filesRoot },
@@ -239,6 +247,16 @@ class OnboardingViewModelTest {
             },
         ) {
             override fun usableSpaceBytes(dir: java.io.File): Long = Long.MAX_VALUE
+
+            override suspend fun install(
+                engineName: String,
+                onProgress: (InstallState.Downloading) -> Unit,
+            ): Result<Unit> {
+                val first = ++installs == 1
+                val result = super.install(engineName, onProgress)
+                if (first) firstReturn.await()
+                return result
+            }
         }
         try {
             val vm = newViewModel(installer = installer)
@@ -250,7 +268,11 @@ class OnboardingViewModelTest {
             }
 
             vm.retry(KITTEN)
-            installer.state(KITTEN).first { it is InstallState.Downloading }
+            // The installer's own Downloading, mirrored onto the row: the retry is under way.
+            vm.installStates.first { (it[KITTEN] as? InstallState.Downloading)?.totalBytes?.let { n -> n > 0 } == true }
+            // The first install returns only now.
+            firstReturn.complete(Unit)
+            advanceUntilIdle()
 
             assertTrue("the old failure came back during the retry: $seen", seen.drop(1).none { it is InstallState.Failed })
 

@@ -237,6 +237,13 @@ class EngineDetailViewModel @Inject constructor(
         }
 
     /**
+     * Each pack's latest [installPack] (#150): only the latest writes its
+     * result, since a Retry can start while the failed install is still
+     * returning (see [EnginesViewModel]'s `installRuns`). Main-thread only.
+     */
+    private val packInstallRuns = mutableMapOf<String, Int>()
+
+    /**
      * Download and install one voice pack.
      *
      * The optimistic `Downloading(0, 0)` closes the gap before the installer's
@@ -247,9 +254,13 @@ class EngineDetailViewModel @Inject constructor(
      * partial-download size the row's actions key off.
      */
     fun installPack(packId: String) {
+        val run = (packInstallRuns[packId] ?: 0) + 1
+        packInstallRuns[packId] = run
         _packStates.update { it + (packId to InstallState.Downloading(0L, 0L, "")) }
         viewModelScope.launch {
             val result = installer.installPack(packId) { /* state flow handles updates */ }
+            // A Retry has started a newer install (#150): this result is stale.
+            if (packInstallRuns[packId] != run) return@launch
             val terminal = result.fold(
                 onSuccess = { InstallState.Installed },
                 onFailure = { err ->

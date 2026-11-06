@@ -14,6 +14,8 @@ import app.marmalade.tts.perf.SpeedGuess
 import app.marmalade.tts.util.MainDispatcherRule
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -105,6 +107,64 @@ class EnginesViewModelTest {
 
         assertEquals(failed, vm.installStates.value[kitten.name])
         assertEquals(failed, installer.state(kitten.name).value)
+    }
+
+    /**
+     * #150: the installer publishes Failed before `install` returns, so a
+     * Retry can start while the failed install is still finishing. Its late
+     * result must not land over the retry's download. The first install's
+     * return is held until the card shows the retry downloading.
+     */
+    @Test
+    fun `a retry's download isn't replaced by the failed install's late result`() = runTest(timeout = 10.seconds) {
+        val kitten = EngineCatalog.byName(KittenDirectVoiceCatalog.ENGINE)!!
+        val gate = CountDownLatch(1)
+        val firstReturn = CompletableDeferred<Unit>()
+        var attempt = 0
+        var installs = 0
+        val installer = object : EngineInstaller(
+            EngineFilesDir { filesDir },
+            { },
+            { _ ->
+                if (++attempt > 1) gate.await()
+                throw IOException("net dropped")
+            },
+        ) {
+            override fun usableSpaceBytes(dir: File): Long = Long.MAX_VALUE
+
+            override suspend fun install(
+                engineName: String,
+                onProgress: (InstallState.Downloading) -> Unit,
+            ): Result<Unit> {
+                val first = ++installs == 1
+                val result = super.install(engineName, onProgress)
+                if (first) firstReturn.await()
+                return result
+            }
+        }
+        val vm = EnginesViewModel(
+            installer,
+            FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID),
+            FakeDeviceProbe(),
+            RuntimeEnvironment.getApplication(),
+        )
+        try {
+            vm.install(kitten.name)
+            vm.installStates.first { it[kitten.name] is InstallState.Failed }
+
+            vm.install(kitten.name)
+            // The installer's own Downloading, mirrored onto the card: the retry is under way.
+            vm.installStates.first { (it[kitten.name] as? InstallState.Downloading)?.totalBytes?.let { n -> n > 0 } == true }
+            firstReturn.complete(Unit)
+            advanceUntilIdle()
+
+            val card = vm.installStates.value[kitten.name]
+            assertTrue("the old failure replaced the retry's download: $card", card is InstallState.Downloading)
+        } finally {
+            gate.countDown()
+        }
+        // Let the retry finish before the test (and its Main) goes away.
+        installer.state(kitten.name).first { it is InstallState.Failed }
     }
 
     /** #145: while SpeedGuess is off, a slow phone's probe puts no "May be slow" on any card. */

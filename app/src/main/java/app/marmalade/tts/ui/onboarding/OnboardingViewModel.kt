@@ -86,7 +86,7 @@ import kotlinx.coroutines.launch
 //     ├── selectedEngineIds.value.forEach { name ->
 //     │     ├── installStates.update { it + (name -> Downloading(0,…)) }
 //     │     ├── installer.install(name) { progress -> updateState(name, progress) }
-//     │     └── installStates.update { it + (name -> Installed | Failed) }
+//     │     └── installStates.update { it + (name -> Installed | Failed) }  (latest run only, #150)
 //     │
 //     └── (UI calls next() once all-done to advance to ChooseVoice)
 //
@@ -498,10 +498,7 @@ class OnboardingViewModel internal constructor(
         val toInstall = _selectedEngineIds.value.toList()
         if (toInstall.isEmpty()) return
 
-        for (name in toInstall) {
-            updateInstallState(name, InstallState.Downloading(0L, 0L, ""))
-            viewModelScope.launch { runInstall(name) }
-        }
+        for (name in toInstall) startInstall(name)
     }
 
     /**
@@ -566,9 +563,21 @@ class OnboardingViewModel internal constructor(
      * Retry an install that failed on the progress screen. Reuses the
      * existing [installSelected] machinery but for a single engine.
      */
-    fun retry(engineName: String) {
+    fun retry(engineName: String) = startInstall(engineName)
+
+    /**
+     * Each engine's latest install run (#150). The installer publishes Failed
+     * before `install` returns, so Retry can start a new run while the failed
+     * one is still finishing; only the latest run writes the row, or the old
+     * Failed would land over the retry's download. Main-thread only.
+     */
+    private val installRuns = mutableMapOf<String, Int>()
+
+    private fun startInstall(engineName: String) {
+        val run = (installRuns[engineName] ?: 0) + 1
+        installRuns[engineName] = run
         updateInstallState(engineName, InstallState.Downloading(0L, 0L, ""))
-        viewModelScope.launch { runInstall(engineName) }
+        viewModelScope.launch { runInstall(engineName, run) }
     }
 
     /**
@@ -583,23 +592,24 @@ class OnboardingViewModel internal constructor(
      * for the (rare) case where the state-flow collector gets cancelled
      * before the final emission lands.
      */
-    private suspend fun runInstall(engineName: String) {
+    private suspend fun runInstall(engineName: String, run: Int) {
+        fun show(state: InstallState) {
+            if (installRuns[engineName] == run) updateInstallState(engineName, state)
+        }
         // Skip the download if the engine is already installed (setup run
         // again, or a Kitten an older build copied from its APK).
         if (installer.verify(engineName) is InstallState.Installed) {
-            updateInstallState(engineName, InstallState.Installed)
+            show(InstallState.Installed)
             return
         }
         // Not the value it holds now: that's from before this install (a
         // retried row's old Failed stays in the installer until a new install
         // replaces it, #144), and would put Retry back under the user's finger.
         val stateJob = viewModelScope.launch {
-            installer.state(engineName).drop(1).collect { s ->
-                updateInstallState(engineName, s)
-            }
+            installer.state(engineName).drop(1).collect { s -> show(s) }
         }
         val result = installer.install(engineName) { /* state flow handles updates */ }
-        updateInstallState(engineName, installOutcome(result, installer.state(engineName).value))
+        show(installOutcome(result, installer.state(engineName).value))
         stateJob.cancel()
     }
 
