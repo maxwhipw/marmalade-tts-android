@@ -122,7 +122,6 @@ class OnboardingViewModelTest {
 
         vm.skipEngineInstall()
 
-        assertEquals(OnboardingStep.ChooseVoice, vm.step.value)
         assertTrue("no installs expected", installer.installCalls.isEmpty())
     }
 
@@ -704,20 +703,75 @@ class OnboardingViewModelTest {
         assertEquals(setOf(KITTEN), vm.selectedEngineIds.value)
     }
 
+    // -- Skip, with or without a voice (#145) ------------------------------
+
     @Test
-    fun aFreshInstallHasNothingToSkipTo() = runTest {
-        // The APK carries no voice (#112): Skip would strand setup at an empty voice step.
-        val vm = newViewModel()
+    fun aFreshInstallSkipsTheDownloadsAndFinishesSetupWithoutAVoice() = runTest {
+        // Offline at first launch: nothing on disk, nothing downloaded.
+        val installer = RecordingInstaller(behaviour = { Result.success(Unit) })
+        val settings = FakeSettings(initialId = "kitten-direct-v0_8:Bella", initialOnboarded = false)
+        val aliasDao = FakeAliasDao()
+        val vm = newViewModel(installer = installer, settings = settings, aliasDao = aliasDao)
+        vm.next()
         vm.probeDone.first { it }
 
-        assertFalse(vm.canSkipDownloads.value)
+        vm.skipEngineInstall()
+
+        assertEquals("past the empty voice step", OnboardingStep.BackgroundUnrestricted, vm.step.value)
+        assertTrue(vm.withoutVoice.value)
+        vm.advancePastBackground()
+        vm.advancePastNotifications()
+        assertEquals(OnboardingStep.SystemDefault, vm.step.value)
+
+        assertTrue("finish() completes without an alias", vm.finish())
+        assertEquals(true, settings.onboarded.first())
+        assertNull("no primary without a voice", settings.primaryAliasId.first())
+        assertTrue(installer.installCalls.isEmpty())
+        assertTrue(aliasDao.upsertedAliases.isEmpty())
     }
 
     @Test
-    fun anEngineAlreadyOnDiskCanBeSkippedTo() = runTest {
+    fun anEngineAlreadyOnDiskSkipsToTheVoiceStep() = runTest {
         val vm = newViewModel(installer = KITTEN_ON_DISK)
+        vm.next()
 
-        assertTrue(vm.canSkipDownloads.first { it })
+        vm.skipEngineInstall()
+
+        assertEquals(OnboardingStep.ChooseVoice, vm.step.value)
+        assertFalse(vm.withoutVoice.value)
+        assertFalse("finishing still needs an alias", vm.finish())
+    }
+
+    @Test
+    fun backAfterSkippingReturnsToTheEnginesAndNeedsAVoiceAgain() = runTest {
+        val vm = newViewModel()
+        vm.next()
+        vm.skipEngineInstall()
+
+        vm.back()
+
+        assertEquals(OnboardingStep.EnginePick, vm.step.value)
+        assertFalse(vm.withoutVoice.value)
+        assertFalse(vm.finish())
+    }
+
+    @Test
+    fun whenEveryDownloadFailedTheVoiceStepSkipsOnWithoutAVoice() = runTest {
+        val vm = newViewModel(installer = RecordingInstaller(behaviour = { Result.failure(java.io.IOException("offline")) }))
+        vm.next()
+        vm.installSelected()
+        vm.next()
+        vm.prepareVoiceStep()
+        assertEquals(emptyList<VoiceGroup>(), vm.voiceGroups.first { it != null })
+
+        vm.continueWithoutVoice()
+
+        assertEquals(OnboardingStep.BackgroundUnrestricted, vm.step.value)
+        assertTrue(vm.finish())
+        // Back leads to the voice step it left, and Retry behind it.
+        vm.back()
+        assertEquals(OnboardingStep.ChooseVoice, vm.step.value)
+        assertFalse(vm.withoutVoice.value)
     }
 
     // -- voice step: only what can actually speak ---------------------------

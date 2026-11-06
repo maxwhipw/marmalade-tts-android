@@ -1901,9 +1901,18 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   order (#63). **No engine is built in** (#112, Max 2026-11-03): nothing
   is ticked until the check finishes, then its recommendations (one per
   user language), unless the user already toggled a card; Kitten is an
-  ordinary download. Skip shows only when an engine is already on disk
-  (`canSkipDownloads`), since on a fresh install it would lead to an empty
-  voice step. The step shows only working dots ("Checking your phone…") and disables
+  ordinary download. **Skip is always offered (#145, Max 2026-11-04)**, so an
+  offline first launch gets into the app: `skipEngineInstall` probes the disk
+  and goes to the voice step when something can speak, else
+  `continueWithoutVoice` (also the voice step's Skip when every download
+  failed) sets `withoutVoice` and jumps to the battery step; Back there
+  returns to where the user skipped from and re-arms the alias gate.
+  `finish()` then completes with no alias and no primary, and
+  `OnboardingScreen`'s `onComplete(withoutVoice)` makes `AppRoot` open the
+  Engines tab once (`openEngines`, a saveable one-shot). Every screen copes
+  with no voice: Speak's Speak button shows "Tap to install …" (→ Engines),
+  the Aliases editor's voice sheet says to install an engine from the Engines
+  tab, and system TTS answers ERROR_NOT_INSTALLED_YET (#112b). The step shows only working dots ("Checking your phone…") and disables
   Install until `probeDone` (#76): set when the check gives a verdict, no
   verdict (`recommend` returned null) or throws, or after `PROBE_WAIT_MS`
   (20 s from onboarding's start; the real check is a few sysfs reads on a

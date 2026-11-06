@@ -71,6 +71,7 @@ import app.marmalade.tts.ui.theme.depth
 //   row tap      → vm.pickVoice(id)       (doesn't stop a playing sample)
 //   speaker tap  → vm.togglePreview(…)    (hearing never picks)
 //   "Use Alba"   → vm.useVoice()          → the battery step
+//   "Skip"       → vm.continueWithoutVoice() (only when nothing can speak, #145)
 // -----------------------------------------------------------------------------
 
 /** Voices a section shows before "Show N more": the lead engine's, then the rest's. */
@@ -90,6 +91,7 @@ internal fun ChooseVoiceStep(
     onStopPreview: () -> Unit,
     onUse: () -> Unit,
     onFinish: () -> Unit,
+    onSkip: () -> Unit,
     onBack: () -> Unit,
 ) {
     // Probe the disk each time the step opens; a sample stops when it goes.
@@ -138,7 +140,8 @@ internal fun ChooseVoiceStep(
                 verticalArrangement = Arrangement.Center,
             ) {
                 // Every download failed (the APK carries no voice, #112):
-                // Back leads to Retry.
+                // Back leads to Retry, Skip finishes setup without a voice
+                // (#145: an offline first launch still gets into the app).
                 Text(
                     text = stringResource(R.string.onboarding_alias_no_voices),
                     style = MaterialTheme.typography.bodyMedium,
@@ -146,7 +149,11 @@ internal fun ChooseVoiceStep(
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(8.dp))
-                TextButton(onClick = onBack) { Text(stringResource(R.string.onboarding_back)) }
+                Row {
+                    TextButton(onClick = onBack) { Text(stringResource(R.string.onboarding_back)) }
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(onClick = onSkip) { Text(stringResource(R.string.onboarding_skip)) }
+                }
             }
 
             else -> LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
@@ -186,13 +193,16 @@ internal fun ChooseVoiceStep(
         }
 
         Spacer(Modifier.height(12.dp))
-        Button(
-            onClick = onUse,
-            enabled = selected != null,
-            modifier = Modifier.fillMaxWidth().animateContentSize(MarmaladeMotion.fast()),
-        ) {
-            // spokenName: no Kokoro flag emoji on the button or in TalkBack.
-            Text(stringResource(R.string.onboarding_voice_use, selected?.spokenName.orEmpty()))
+        // Nothing to use when nothing can speak: the empty state's Skip leads on.
+        if (groups?.isEmpty() != true) {
+            Button(
+                onClick = onUse,
+                enabled = selected != null,
+                modifier = Modifier.fillMaxWidth().animateContentSize(MarmaladeMotion.fast()),
+            ) {
+                // spokenName: no Kokoro flag emoji on the button or in TalkBack.
+                Text(stringResource(R.string.onboarding_voice_use, selected?.spokenName.orEmpty()))
+            }
         }
         // An alias already existed when the step opened (sideloaded data, or
         // setup restarted after an alias was saved): move on without saving

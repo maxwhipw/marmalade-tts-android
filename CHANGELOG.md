@@ -42,6 +42,11 @@ This project follows [Semantic Versioning](https://semver.org/).
   Recommended engines and the ones you have come first; the rest sit behind
   "Show more engines". If no engine speaks one of your languages yet, the
   screen says so and recommends for English.
+- **Setup can always be skipped**: the download step always offers Skip, so
+  you can get into the app without an internet connection (or before moving
+  your voices over from another phone) and download a voice later. Skipping
+  with no voice finishes setup and opens the Engines tab; if every download
+  fails, the voice step offers Skip too.
 - **Your cloud API keys are stored encrypted and stay on this phone**: they
   move to their own file, encrypted with a key in Android's secure key store,
   the first time the app starts. Moving to a new phone with Android's

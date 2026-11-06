@@ -94,9 +94,15 @@ import kotlinx.coroutines.launch
 //     ├── settings.setPrimaryAliasId(id)  — first alias is primary
 //     └── step = BackgroundUnrestricted
 //
+//   skipEngineInstall()  (always offered, #145)
+//     │
+//     ├── a voice on disk ──► ChooseVoice
+//     └── none ──► continueWithoutVoice() ──► BackgroundUnrestricted
+//                  (also the voice step's Skip when nothing can speak)
+//
 //   finish()
 //     │
-//     ├── refuses while aliasCreated == false (no-op)
+//     ├── refuses while aliasCreated == false, unless withoutVoice (no-op)
 //     └── settings.setOnboarded(true)
 // -----------------------------------------------------------------------------
 
@@ -411,7 +417,13 @@ class OnboardingViewModel internal constructor(
             OnboardingStep.EnginePick -> OnboardingStep.Welcome
             OnboardingStep.Installing -> OnboardingStep.EnginePick
             OnboardingStep.ChooseVoice -> OnboardingStep.Installing
-            OnboardingStep.BackgroundUnrestricted -> OnboardingStep.ChooseVoice
+            // Back to where the user skipped from: they may download after all.
+            OnboardingStep.BackgroundUnrestricted -> if (_withoutVoice.value) {
+                _withoutVoice.value = false
+                leftWithoutVoiceFrom
+            } else {
+                OnboardingStep.ChooseVoice
+            }
             OnboardingStep.NotificationPermission -> OnboardingStep.BackgroundUnrestricted
             OnboardingStep.SystemDefault -> OnboardingStep.NotificationPermission
         }
@@ -446,31 +458,45 @@ class OnboardingViewModel internal constructor(
     }
 
     /**
-     * An engine is already on disk as setup opens (setup run again, or a
-     * Kitten an older build copied from its APK), so the engine step offers
-     * Skip: the voice step then lists its voices. On a fresh install there
-     * is nothing to skip to (the APK carries no voice, #112) and no Skip.
-     * False until the disk is probed.
+     * Setup goes on with no voice (#145, Max 2026-11-04): the user skipped
+     * the downloads with nothing on disk (offline at first launch, or
+     * bringing settings and models over from another phone first), or every
+     * download failed. [finish] then completes without an alias, and the app
+     * opens on the Engines tab.
      */
-    private val _canSkipDownloads = MutableStateFlow(false)
-    val canSkipDownloads: StateFlow<Boolean> = _canSkipDownloads.asStateFlow()
+    private val _withoutVoice = MutableStateFlow(false)
+    val withoutVoice: StateFlow<Boolean> = _withoutVoice.asStateFlow()
 
-    init {
+    /** Where [continueWithoutVoice] left from, for Back on the battery step. */
+    private var leftWithoutVoiceFrom = OnboardingStep.ChooseVoice
+
+    /**
+     * Skip engine installation entirely: download nothing (regardless of
+     * what's pre-selected). Always offered (#145). With a voice already on
+     * disk (setup run again, or a Kitten an older build copied from its APK)
+     * the voice step lists it; with none, setup goes on without a voice
+     * ([continueWithoutVoice]). Engines can always be installed later from
+     * the Engines tab.
+     */
+    fun skipEngineInstall() {
         viewModelScope.launch {
-            _canSkipDownloads.value =
-                probeInstalledVoiceAssets(installer, anyCloudKeySet = false).engines.isNotEmpty()
+            if (probeInstalledVoiceAssets(installer, anyCloudKeySet = false).engines.isNotEmpty()) {
+                _step.value = OnboardingStep.ChooseVoice
+            } else {
+                continueWithoutVoice()
+            }
         }
     }
 
     /**
-     * Skip engine installation entirely — download nothing (regardless
-     * of what's pre-selected) and jump straight to [OnboardingStep.ChooseVoice],
-     * which then offers the voices already installed. Only offered when
-     * there are some ([canSkipDownloads]). Engines can always be installed
-     * later from the Engines tab.
+     * Go on to the battery step with no voice ([withoutVoice]): from the
+     * engine step's Skip, or the voice step's when nothing can speak.
      */
-    fun skipEngineInstall() {
-        _step.value = OnboardingStep.ChooseVoice
+    fun continueWithoutVoice() {
+        stopPreview()
+        leftWithoutVoiceFrom = _step.value
+        _withoutVoice.value = true
+        _step.value = OnboardingStep.BackgroundUnrestricted
     }
 
     /**
@@ -683,6 +709,7 @@ class OnboardingViewModel internal constructor(
                     ),
                 )
                 settings.setPrimaryAliasId(aliasId)
+                _withoutVoice.value = false
                 _step.value = OnboardingStep.BackgroundUnrestricted
             } finally {
                 savingVoice = false
@@ -737,7 +764,9 @@ class OnboardingViewModel internal constructor(
      * Mark onboarding complete and move out of the wizard.
      *
      * Gated on [aliasCreated]: refuses to flip the onboarded flag if no
-     * alias has been saved yet. Also self-heals the primary pointer — if
+     * alias has been saved yet, unless setup goes on [withoutVoice] (#145):
+     * then there is nothing to make an alias of, and no primary is set
+     * (every screen copes with none). Also self-heals the primary pointer — if
      * an alias exists but no primary is set (existing user, sideloaded
      * DB, etc.), the first alias is auto-promoted to primary before
      * flipping onboarded so downstream consumers always see a valid
@@ -747,7 +776,7 @@ class OnboardingViewModel internal constructor(
      *   "must create at least one alias" gate.
      */
     fun finish(): Boolean {
-        if (!aliasCreated.value) return false
+        if (!aliasCreated.value && !_withoutVoice.value) return false
         viewModelScope.launch {
             // Self-heal: if there's no primary set but at least one alias
             // exists, auto-promote the first alias to primary.

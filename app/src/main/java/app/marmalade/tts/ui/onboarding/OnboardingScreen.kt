@@ -102,7 +102,8 @@ import app.marmalade.tts.ui.theme.riseIn
 //     ├── Welcome step:   mascot + pitch + "Get started" → vm.next()
 //     ├── EnginePick step: working dots until vm.probeDone, then
 //     │    cards + "Install selected"                    → vm.installSelected()
-//     │    (+ "Skip" only when vm.canSkipDownloads: an engine already on disk)
+//     │    (+ "Skip" → vm.skipEngineInstall(): the voice step with a voice on
+//     │    disk, else on without one, #145)
 //     ├── Installing step: progress per engine
 //     │    │
 //     │    ├── all engines reached terminal state (Installed/Failed)
@@ -115,9 +116,11 @@ import app.marmalade.tts.ui.theme.riseIn
 //     ├── ChooseVoice step (VoiceStep.kt, #87): the installed voices with a
 //     │    speaker each, one picked → "Use Alba" → vm.useVoice() (saves the
 //     │    first alias, named after the voice) → battery step; "Finish setup"
-//     │    → vm.skipVoiceStep() when an alias already exists
+//     │    → vm.skipVoiceStep() when an alias already exists; "Skip" →
+//     │    vm.continueWithoutVoice() when nothing can speak (#145)
 //     │
-//     └── Battery → Notifications → System default → vm.finish() + onComplete()
+//     └── Battery → Notifications → System default → vm.finish() +
+//          onComplete(vm.withoutVoice): the host opens Engines without a voice
 // -----------------------------------------------------------------------------
 
 /**
@@ -136,12 +139,13 @@ import app.marmalade.tts.ui.theme.riseIn
  *
  * On the final "Continue" tap the VM flips `SettingsRepository.onboarded`
  * to true and the supplied [onComplete] callback navigates the host out
- * of the wizard.
+ * of the wizard. Its argument is true when setup finished without a voice
+ * (#145), so the host can open the Engines tab.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OnboardingScreen(
-    onComplete: () -> Unit,
+    onComplete: (withoutVoice: Boolean) -> Unit,
     viewModel: OnboardingViewModel = viewModel(),
 ) {
     val step by viewModel.step.collectAsStateWithLifecycle()
@@ -154,7 +158,6 @@ fun OnboardingScreen(
     val previewState by viewModel.previewState.collectAsStateWithLifecycle()
     val probeDone by viewModel.probeDone.collectAsStateWithLifecycle()
     val recommendation by viewModel.recommendation.collectAsStateWithLifecycle()
-    val canSkip by viewModel.canSkipDownloads.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     // Each step arrives with the lab's rise (8 dp up and a fade) while the
@@ -187,10 +190,9 @@ fun OnboardingScreen(
                         onBack = viewModel::back,
                         // Installs nothing (the selection set pre-selects the
                         // recommended engines, so installSelected() here would
-                        // silently download them) and advances to ChooseVoice.
-                        // The user still has to create an alias to finish
-                        // onboarding, so Skip is offered only with a voice on disk.
-                        onSkip = if (canSkip) viewModel::skipEngineInstall else null,
+                        // silently download them). Always offered (#145): an
+                        // offline first launch must still get into the app.
+                        onSkip = viewModel::skipEngineInstall,
                     )
                     OnboardingStep.Installing -> InstallingStep(
                         padding = padding,
@@ -200,8 +202,8 @@ fun OnboardingScreen(
                         onRetry = viewModel::retry,
                         onRemoveDownload = viewModel::removeDownload,
                         onContinue = {
-                            // Advance to the voice step. The wizard can no longer
-                            // be exited from here: finishing needs an alias.
+                            // Advance to the voice step: it lists what installed,
+                            // or offers Skip when nothing did (#145).
                             viewModel.next()
                         },
                     )
@@ -217,6 +219,7 @@ fun OnboardingScreen(
                         onStopPreview = viewModel::stopPreview,
                         onUse = viewModel::useVoice,
                         onFinish = { viewModel.skipVoiceStep() },
+                        onSkip = viewModel::continueWithoutVoice,
                         onBack = viewModel::back,
                     )
                     OnboardingStep.BackgroundUnrestricted -> BackgroundUnrestrictedStep(
@@ -236,7 +239,7 @@ fun OnboardingScreen(
                             app.marmalade.tts.ui.openSystemTtsSettings(context)
                         },
                         onFinish = {
-                            if (viewModel.finish()) onComplete()
+                            if (viewModel.finish()) onComplete(viewModel.withoutVoice.value)
                         },
                     )
                 }
@@ -311,7 +314,7 @@ private fun EnginePickStep(
     onToggle: (String) -> Unit,
     onInstall: () -> Unit,
     onBack: () -> Unit,
-    onSkip: (() -> Unit)?,
+    onSkip: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -424,10 +427,8 @@ private fun EnginePickStep(
         ) {
             TextButton(onClick = onBack) { Text(stringResource(R.string.onboarding_back)) }
             Row {
-                if (onSkip != null) {
-                    TextButton(onClick = onSkip) { Text(stringResource(R.string.onboarding_skip)) }
-                    Spacer(Modifier.size(8.dp))
-                }
+                TextButton(onClick = onSkip) { Text(stringResource(R.string.onboarding_skip)) }
+                Spacer(Modifier.size(8.dp))
                 // Off while checking: the verdict still has to tick the
                 // recommended engine, and Install now would fetch only part
                 // of what the list will show. Skip stays on: it fetches

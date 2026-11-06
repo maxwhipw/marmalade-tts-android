@@ -162,7 +162,8 @@ fun VoicePickerSheet(
                 when {
                     shown.searching ->
                         SearchResults(tree, shown.query, selectedVoiceId, latency, preview, onPick)
-                    tree.isEmpty() -> Empty(stringResource(R.string.voices_empty_none_installed))
+                    // Nothing can speak yet (setup skipped, #145): say where voices come from.
+                    tree.isEmpty() -> Empty(stringResource(R.string.voices_no_engines_installed))
                     shownModel != null ->
                         VoiceList(shownModel.voices, selectedVoiceId, preview, onPick)
                     shownSource != null -> VoiceModelList(shownSource, latency, SheetGutter, onSelectModel)
