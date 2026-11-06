@@ -181,15 +181,28 @@ app/src/main/
   (#126, #127): `check<Variant>TelemetryManifest` (merged manifest: the
   provider, its authority or `ACCESS_NETWORK_STATE`) and
   `check<Variant>ManifestAllowlist` (every permission, provider, receiver,
-  service and androidx.startup initializer must be on
+  service, instrumentation, androidx.startup initializer and `<application>`
+  hook such as `appComponentFactory` or `usesCleartextTraffic` must be on
   `app/manifest-allowlist.txt` for that variant, and every line there must
-  still be in the manifest), both before every assemble, bundle and unit test
-  run; `check<Variant>ApkContents` / `check<Variant>BundleContents` (every
-  entry of every APK and AAB, assets included, searched for the endpoints and
-  package names of ORT's 1DS client and the common telemetry, analytics and
-  ad SDKs; assemble, install and bundle depend on them, so a hit fails the
-  build before the artifact counts as built); and `DependencyDenylistTest`
-  (the same SDKs and ORT 1.29+ in `app/gradle.lockfile`, every unit test run).
+  still be in the manifest), both before every assemble, install, bundle and
+  unit test run; `check<Variant>ApkContents` / `check<Variant>BundleContents`
+  (every entry and entry path of every APK and AAB, META-INF and assets
+  included, searched for the endpoints and package names of ORT's 1DS client
+  and the common telemetry, analytics and ad SDKs; a minified build's R8
+  mapping and an AAB's `dependencies.pb` too; any nested zip/gzip/xz/zstd/
+  bzip2/7z/dex/ELF payload outside `lib/` and the dex slots fails; assemble,
+  install and bundle depend on them, so a hit fails the build before the
+  artifact counts as built; each writes `app/build/reports/packaged-bytes/
+  <variant>-apk.txt` / `-aab.txt` only on a pass, so read that, not the log,
+  which an up-to-date run leaves silent); `checkNoTrackingGuards` (both scans
+  on small crafted APKs, AABs and manifests, one case per false negative
+  #149 fixed, every unit test run: a guard edit that stops catching one fails
+  the gate; add a case with any new rule); and `DependencyDenylistTest` (the
+  same SDKs and ORT 1.29+ in `app/gradle.lockfile`, and that the guard's
+  `mavenGroups` copy has every denied group, every unit test run). Hosts get
+  a word-boundary check in dex only: after the NULs are dropped from binary
+  XML and protobuf the next byte is a length or a tag, and Go/Rust literals
+  in a `.so` sit back to back (#149).
   Per release, `scripts/release-smoke/network-smoke.py` checks on an emulator
   that the rc sends nothing during offline use. A bump past 1.28 is Max's decision (frozen
   build input, F-Droid reproducibility) and would need: the provider and the
@@ -197,7 +210,8 @@ app/src/main/
   before ORT starts, `OrtEnvironment.setTelemetry(false)`, proof on a phone
   that nothing reaches Microsoft, and the content guards relaxed, since the
   client code would still ship in the `.so`. Same pin as
-  marmalade-stt-android (#138, its ARCHITECTURE D3); the guards follow its #145.
+  marmalade-stt-android (#138, its ARCHITECTURE D3); the guards follow its #145
+  and #151 (ported in #149).
   Models download separately per engine (setup recommends one per
   device: see "Engine speed + recommendation"). Since v0.1.19 Kokoro is **multi-language** — 53 voices
   (52 offered since Sky's retirement, issue #2) across American + British English, Spanish, French, Hindi, Italian,
