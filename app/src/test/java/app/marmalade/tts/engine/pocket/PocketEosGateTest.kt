@@ -1,0 +1,76 @@
+package app.marmalade.tts.engine.pocket
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** Where Pocket's EOS head ends a mini-chunk (#101). */
+class PocketEosGateTest {
+
+    /** Frames rendered for [logits] (the frame [PocketEosGate.onFrame] says is last, plus one), or all of them. */
+    private fun framesRendered(gate: PocketEosGate, logits: List<Float>): Int {
+        for ((i, l) in logits.withIndex()) if (gate.onFrame(i, l)) return i + 1
+        return logits.size
+    }
+
+    private val speech = List(20) { -10f }
+
+    @Test
+    fun `a real end stops framesAfterEos frames after its crossing, as upstream does`() {
+        val logits = speech + listOf(12.9f, -9.5f, -10.8f) + List(10) { -10f }
+        val gate = PocketEosGate(framesAfterEos = 3)
+        assertEquals(23, framesRendered(gate, logits))
+        assertEquals(20, gate.firedAt)
+    }
+
+    @Test
+    fun `a crossing confirmed two frames later still ends on the crossing's schedule`() {
+        // Real ends often cross just above -4 and jump on the next frames (desktop pt: -3.9, then 8.7).
+        val logits = speech + listOf(-3.9f, -5f, 8.7f) + List(10) { -10f }
+        val gate = PocketEosGate(framesAfterEos = 3)
+        assertEquals(23, framesRendered(gate, logits))
+        assertEquals(20, gate.firedAt)
+    }
+
+    @Test
+    fun `a crossing that falls back is ignored and the chunk runs on to its real end`() {
+        // "Bom dia." (desktop pt, javert): -3.4 for one frame at 1.18 frames per token, then the rest of the text.
+        val logits = speech + listOf(-3.4f, -7.8f, -8.2f) + speech + listOf(13.1f) + List(10) { -10f }
+        val gate = PocketEosGate(framesAfterEos = 3)
+        assertEquals(46, framesRendered(gate, logits))
+        assertEquals(43, gate.firedAt)
+        assertEquals(listOf(20 to -3.4f), gate.rejected)
+    }
+
+    @Test
+    fun `the old rule is a confirmation level at the threshold`() {
+        val logits = speech + listOf(-3.4f, -7.8f, -8.2f) + speech + listOf(13.1f)
+        val gate = PocketEosGate(framesAfterEos = 3, confirmLogit = PocketEosGate.THRESHOLD)
+        assertEquals(23, framesRendered(gate, logits))
+        assertEquals(20, gate.firedAt)
+    }
+
+    @Test
+    fun `short texts wait longer after the end but confirm in the same window`() {
+        // framesAfterEos 5 (≤ 4 words): the frame after the window still can't confirm the crossing.
+        val logits = speech + listOf(-2f, -6f, -6f, 9f) + List(10) { -10f }
+        val gate = PocketEosGate(framesAfterEos = 5)
+        assertEquals(28, framesRendered(gate, logits))
+        assertEquals(23, gate.firedAt)
+        assertEquals(listOf(20 to -2f), gate.rejected)
+    }
+
+    @Test
+    fun `a bundle's shorter tail shrinks the window so the stop frame never moves`() {
+        val logits = speech + listOf(-3f, 8f, 9f) + List(10) { -10f }
+        val gate = PocketEosGate(framesAfterEos = 2)
+        assertEquals(22, framesRendered(gate, logits))
+        assertEquals(20, gate.firedAt)
+    }
+
+    @Test
+    fun `no crossing runs to the frame cap`() {
+        val gate = PocketEosGate(framesAfterEos = 3)
+        assertEquals(20, framesRendered(gate, speech))
+        assertEquals(-1, gate.firedAt)
+    }
+}

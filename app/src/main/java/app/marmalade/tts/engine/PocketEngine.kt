@@ -18,6 +18,7 @@ import app.marmalade.tts.engine.pocket.PocketBundle
 import app.marmalade.tts.engine.pocket.PocketClonedVoice
 import app.marmalade.tts.engine.pocket.PocketClonedVoiceStore
 import app.marmalade.tts.engine.pocket.PocketClonedVoiceSummary
+import app.marmalade.tts.engine.pocket.PocketEosGate
 import app.marmalade.tts.engine.pocket.PocketLanguageText
 import app.marmalade.tts.engine.pocket.PocketLineBreaks
 import app.marmalade.tts.engine.pocket.pocketNoiseStd
@@ -253,6 +254,12 @@ open class PocketEngine(
     /** Debug knob `pocket.seed`: reseeds the noise at each request, for bit-exact A/B checks. */
     private var seed: Long? = null
 
+    /** Debug knob `pocket.eosConfirm` ([PocketEosGate]; -4 = the pre-#101 rule). */
+    private var eosConfirm = PocketEosGate.CONFIRM_LOGIT
+
+    /** Debug knob `pocket.eosTrace`: log every AR frame's EOS logit, per chunk (#101). */
+    private var eosTrace = false
+
     /**
      * The request's starting-noise std, from its alias's expressiveness
      * ([pocketNoiseStd]). Set under [synthLock] at the start of each
@@ -403,6 +410,8 @@ open class PocketEngine(
         profileRequestsLeft = knob("pocket.ortProfile")?.toIntOrNull() ?: 0
         val profileDir = if (profileRequestsLeft > 0) File(ctx.filesDir, "bench/ortprof").apply { mkdirs() } else null
         seed = knob("pocket.seed")?.toLongOrNull()
+        eosConfirm = knob("pocket.eosConfirm")?.toFloatOrNull() ?: PocketEosGate.CONFIRM_LOGIT
+        eosTrace = knob("pocket.eosTrace") == "true"
         flowCacheLenKnob = knob("pocket.cacheLen")?.toIntOrNull()
         val mimiCapKnob = knob("pocket.mimiCap")?.toIntOrNull()
         streamMode = if (knob("pocket.stream") == "inline") STREAM_INLINE else STREAM_OVERLAP
@@ -419,7 +428,8 @@ open class PocketEngine(
         } + (if (profileDir != null) " ortProfile=$profileRequestsLeft" else "") +
             (seed?.let { " seed=$it" } ?: "") + " decode=$decodeBatch stream=$streamMode safety=$decodeSafety" +
             " cacheLen=${flowCacheLenKnob ?: if (flowCacheDynamic) "per-voice" else "1000"}" +
-            " mimiCap=${PocketMimiBatch.ringCapacity(mimiManifest)}")
+            " mimiCap=${PocketMimiBatch.ringCapacity(mimiManifest)} eosConfirm=$eosConfirm" +
+            (if (eosTrace) " eosTrace" else ""))
         fun session(graph: String, fileName: String): OrtSession {
             // ORT copies the options into the native session at creation, so
             // they're closed right after — otherwise every keepalive
@@ -1124,10 +1134,11 @@ open class PocketEngine(
         // Per-chunk summary. WARN on the two failure signatures; INFO otherwise.
         // A length, never the text: info and warn survive into release builds.
         val summary = "Pocket chunk $chunkIdx: frames=$frames/${ar.maxFrames} " +
-            "eosFired=${ar.eosFired}@${ar.eosFiredAtFrame} " +
+            "eosFired=${ar.eos.firedAt >= 0}@${ar.eos.firedAt} ignored=${ar.eos.rejected.size} " +
             "peakLatentAbs=${"%.2f".format(peakLatentAbs)} nonFinite=$sawNonFinite " +
             "chars=${miniChunk.length}"
-        if (!ar.eosFired || sawNonFinite) {
+        ar.eosLogits?.let { Log.d(TAG, "EOS trace chunk $chunkIdx: $it") }
+        if (ar.eos.firedAt < 0 || sawNonFinite) {
             Log.w(TAG, "SUSPECT $summary")
         } else {
             Log.i(TAG, summary)
@@ -1495,13 +1506,12 @@ open class PocketEngine(
         /** flow_lm state (#15 "A"); the caller closes it when the loop ends. */
         val carry: PocketStateCarry,
         val maxFrames: Int,
-        val framesAfterEos: Int,
+        val eos: PocketEosGate,
         var previousLatent: FloatArray,
         var frameIdx: Int = 0,
-        var eosFired: Boolean = false,
-        var eosFiredAtFrame: Int = -1,
-        var framesPostEos: Int = 0,
         var done: Boolean = false,
+        /** Every frame's EOS logit, with the `pocket.eosTrace` knob. */
+        val eosLogits: StringBuilder? = null,
         val times: PocketTimes = PocketTimes(),
     ) {
         /**
@@ -1676,19 +1686,19 @@ open class PocketEngine(
             flow = flow,
             carry = carry,
             maxFrames = maxFrames,
-            framesAfterEos = framesAfterEosFor(bundle, originalText),
+            eos = PocketEosGate(framesAfterEosFor(bundle, originalText), eosConfirm),
             previousLatent = FloatArray(bundle.latentDim) { Float.NaN },
+            eosLogits = if (eosTrace) StringBuilder() else null,
         )
     }
 
     /**
      * Advance the AR session by one frame. Returns the new latent +
-     * the raw EOS logit (caller checks against `EOS_THRESHOLD`).
-     * Returns `null` when the session is done (max frames hit, or EOS
-     * fired and the post-EOS tail has elapsed).
+     * the raw EOS logit. Returns `null` when the session is done (max
+     * frames hit, or [PocketEosGate] ended the chunk).
      *
      * Updates [ar] in place: increments frameIdx, updates state +
-     * previousLatent, sets eosFired / done flags as appropriate.
+     * previousLatent, feeds the logit to [ArSession.eos].
      */
     private fun stepAr(ar: ArSession): ArStepResult? {
         if (ar.done || ar.frameIdx >= ar.maxFrames) return null
@@ -1717,14 +1727,16 @@ open class PocketEngine(
         ar.previousLatent = nextLatent
         ar.frameIdx++
 
-        if (!ar.eosFired && capture.eosLogit > EOS_THRESHOLD) {
-            ar.eosFired = true
-            ar.eosFiredAtFrame = frame
-            Log.d(TAG, "EOS at frame $frame (logit=${capture.eosLogit}); +${ar.framesAfterEos} more")
+        ar.eosLogits?.append(if (frame == 0) "" else ",")?.append("%.2f".format(java.util.Locale.ROOT, capture.eosLogit))
+        val rejectedBefore = ar.eos.rejected.size
+        val wasFired = ar.eos.firedAt >= 0
+        ar.done = ar.eos.onFrame(frame, capture.eosLogit)
+        if (ar.eos.rejected.size > rejectedBefore) {
+            val (at, peak) = ar.eos.rejected.last()
+            Log.d(TAG, "EOS candidate at frame $at ignored: peak logit $peak < $eosConfirm")
         }
-        if (ar.eosFired) {
-            ar.framesPostEos++
-            if (ar.framesPostEos >= ar.framesAfterEos) ar.done = true
+        if (!wasFired && ar.eos.firedAt >= 0) {
+            Log.d(TAG, "EOS at frame ${ar.eos.firedAt} (confirmed at frame $frame, logit=${capture.eosLogit})")
         }
         return ArStepResult(nextLatent, capture.eosLogit)
     }
@@ -2244,9 +2256,6 @@ open class PocketEngine(
 
         /** Starting guess for the AR loop's ms per frame (#15 "E"; ~35 on a Pixel 6a). */
         private const val DEFAULT_AR_MS_PER_FRAME = 60.0
-
-        /** Raw eos_logit threshold from the export wrapper. */
-        private const val EOS_THRESHOLD = -4.0f
 
         /** Belt-and-braces ceiling. Should never trip under normal use. */
         private const val MAX_FRAMES_HARD_CAP = 500
