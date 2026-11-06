@@ -42,7 +42,6 @@ class SpeedPerfWarningTest {
             SpeedPerfWarning.shouldWarn(null, 0.9, 1.0f, guesses = SpeedGuess.ENABLED),
             SpeedPerfWarning.shouldWarn(null, 0.9, 1.0f),
         )
-        assertFalse("off until #146 proves a guess", SpeedGuess.ENABLED)
     }
 
     // -- Resolution order -----------------------------------------------------

@@ -635,8 +635,8 @@ When investigating **{concern}**, start at **{files}**:
   streaming path, Kitten, Pocket) picks a `RenderMode`: chunk mode exactly
   where the speed-up warning shows (`SpeedPerfWarning.behind`: RTF × playback
   rate > 0.6, else the static speed > 1.35 when nothing is known; while
-  `SpeedGuess` is off the warning skips that static rule, chunk mode keeps
-  it, #145), else
+  `SpeedGuess` is off the warning needs a measured RTF, chunk mode doesn't,
+  #145), else
   stream (slices as they render, as before). The RTF is the warning's:
   `perf/RenderPace.of` (the app's measured RTF, else `EngineRecommender`'s
   prediction); `ChunkModeTest` pins that the two agree. The engines kept
@@ -1216,10 +1216,12 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   catalog's static pick, Kitten), and setup runs no phone check
   (`LanguageRecommender.recommend(guesses)`, `OnboardingViewModel`); the
   speed-up warning (alias editor, reader) shows only from a measured RTF, and
-  not from the static 1.35 rule either (`SpeedPerfWarning.shouldWarn`);
-  chunk mode reads the measured RTF, else the static rule
-  (`RenderPace.estimate`), so above 1.35× an unused engine may pause between
-  sentences unwarned. Each use takes the switch as a defaulted `guesses`
+  not from the static 1.35 rule either (`SpeedPerfWarning.shouldWarn`).
+  Chunk mode is playback, not a warning, so it still reads the prediction
+  (`RenderPace.estimate`, ungated): without it an unused engine on a slow
+  phone would stream, and stutter inside sentences, up to 1.35×, and system
+  TTS never records a measured RTF, so it would stay there. An unused engine
+  may therefore play whole pieces unwarned. Each use takes the switch as a defaulted `guesses`
   parameter, so the tests still cover the guessing path; the release gate's
   speed stage reads the switch from the Kotlin too. The Alias, reader and
   Engines screens still run the probe (it measures Kitten once, when

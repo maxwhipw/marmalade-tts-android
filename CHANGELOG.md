@@ -38,7 +38,7 @@ This project follows [Semantic Versioning](https://semver.org/).
 - **Engines are recommended by your languages** (GitHub #30): setup and the
   Engines screen now recommend an engine for each language in your phone's
   language list, one that speaks it natively, so a German speaker is offered
-  Kokoro German rather than English Pocket.
+  Kokoro German rather than an English-only engine.
   Recommended engines and the ones you have come first; the rest sit behind
   "Show more engines". If no engine speaks one of your languages yet, the
   screen says so and recommends for English.

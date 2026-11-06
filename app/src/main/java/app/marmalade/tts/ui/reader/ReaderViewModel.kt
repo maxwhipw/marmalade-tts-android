@@ -297,8 +297,9 @@ class ReaderViewModel @Inject constructor(
 
     /**
      * This device's synthesis-capability probe, resolved once. Feeds the
-     * cold-start RTF prediction the warning uses before measured RTFs accrue;
-     * null while the probe is still running or if it carried no signal.
+     * cold-start RTF prediction the warning uses before measured RTFs accrue,
+     * while SpeedGuess is on; null while the probe is still running or if it
+     * carried no signal.
      */
     private val deviceProbeState = MutableStateFlow<DeviceProbe?>(null)
 
@@ -306,8 +307,8 @@ class ReaderViewModel @Inject constructor(
      * Whether to show the speed-up performance warning for the reading speed
      * (the dial's slider, once released). It is the absolute speed played at
      * (it replaces the alias's own speed), so the warning fires when it
-     * outruns the engine's measured (or, cold, predicted) RTF. See
-     * [SpeedPerfWarning].
+     * outruns the engine's measured RTF (or, cold and only while SpeedGuess is
+     * on, its predicted one). See [SpeedPerfWarning].
      */
     val showSpeedWarning: StateFlow<Boolean> = combine(
         playback,
@@ -561,10 +562,10 @@ class ReaderViewModel @Inject constructor(
         /** Saved-state flag: this ViewModel has already started the article once. */
         internal const val KEY_AUTOPLAYED = "reader_autoplayed"
 
-        /** User-facing name for [engine], as the engine list shows it. */
         /** The engine the Narrator reads with when there is no alias. */
         private val DEFAULT_ENGINE = EngineRegistry.engineNameFor(NarratorResolver.DEFAULT_VOICE.voiceId)
 
+        /** User-facing name for [engine], as the engine list shows it. */
         private fun engineLabelOf(engine: String): String = when (engine) {
             // Not in EngineCatalog — hosted engine with no installable bundle.
             CloudApiVoiceCatalog.ENGINE -> CloudApiVoiceCatalog.DISPLAY_NAME

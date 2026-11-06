@@ -17,7 +17,10 @@ import kotlinx.coroutines.flow.first
  *     gets here ([DeviceProbe.readerOnFastCores]), else
  *  3. null.
  *
- * Step 2 only while [SpeedGuess] is on (#145).
+ * Step 2 runs whatever [SpeedGuess] says (#145): chunk mode is playback, not
+ * a warning, and without the prediction an unused engine on a slow phone
+ * would stream, and stutter inside sentences, up to the static 1.35×. System
+ * TTS never records a measured RTF, so it would stay there for good.
  *
  * Never runs the probe's benchmark: an engine asking must not start another.
  */
@@ -33,13 +36,8 @@ object RenderPace {
         measuredRtf?.takeIf { it > 0.0 }?.let { Estimate(it, "measured") }
             ?: predictedRtf?.takeIf { it > 0.0 }?.let { Estimate(it, "predicted") }
 
-    suspend fun estimate(
-        settings: SettingsRepository,
-        engineName: String,
-        guesses: Boolean = SpeedGuess.ENABLED,
-    ): Estimate? {
+    suspend fun estimate(settings: SettingsRepository, engineName: String): Estimate? {
         settings.engineRtf.first()[engineName]?.takeIf { it > 0.0 }?.let { return of(it, null) }
-        if (!guesses) return null
         val stored = settings.kittenRtfMeasurement.first()
             ?.takeIf { it.measuredAtMillis >= DeviceCapability.MEASURED_SINCE_MILLIS }
         val probe = DeviceProbe(

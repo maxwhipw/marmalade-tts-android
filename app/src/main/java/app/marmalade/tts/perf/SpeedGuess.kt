@@ -13,9 +13,11 @@ package app.marmalade.tts.perf
  *    ([LanguageRecommender.recommend]);
  *  - the speed-up warning (alias editor, reader) shows only from an engine's
  *    measured RTF, never before the engine has been used
- *    ([SpeedPerfWarning.shouldWarn]);
- *  - chunk mode reads the measured RTF, else the static speed rule
- *    ([RenderPace.estimate]).
+ *    ([SpeedPerfWarning.shouldWarn]).
+ *
+ * Chunk mode is playback, not a warning, so it keeps reading the prediction
+ * ([RenderPace.estimate]): an unused engine may play whole pieces without
+ * the warning saying why.
  *
  * The model itself ([DeviceCapability], [EngineRecommender]) stays: #146's
  * debug harness reads it, and turning this on brings every use back as it

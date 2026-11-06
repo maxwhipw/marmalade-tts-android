@@ -31,6 +31,8 @@ import kotlinx.coroutines.sync.withLock
 //    up comfortably, else chunk mode: exactly where the speed-up warning
 //    shows ([app.marmalade.tts.perf.SpeedPerfWarning.behind], fed the same
 //    measured-else-predicted RTF through [app.marmalade.tts.perf.RenderPace]).
+//    While SpeedGuess is off (#145) the warning needs a measured RTF, so an
+//    unused engine can chunk without it.
 //    The decision is per piece ([RequestPace]): the in-app reader's speed can
 //    change mid-segment ([LivePlaybackRate]), and the next piece follows it.
 //  - In chunk mode a [PieceGate] holds each piece's slices until the rest of
@@ -79,7 +81,8 @@ data class RenderMode(
         /**
          * The mode for a request played at [playbackRate], from [rtf] (render
          * ms per audio ms at 1.0×, null when nothing is known): chunk mode
-         * exactly where the speed warning shows ([SpeedPerfWarning.behind]).
+         * exactly where the speed warning shows ([SpeedPerfWarning.behind];
+         * with SpeedGuess off, only once the RTF is measured).
          * [force] (a debug knob) overrides the decision.
          */
         fun decide(rtf: Double?, source: String, playbackRate: Float, force: Boolean? = null): RenderMode {
@@ -91,7 +94,8 @@ data class RenderMode(
         /**
          * One request of [engineName]'s pace: the RTF the speed warning reads
          * ([RenderPace]: the app's measured RTF, else the prediction), so the
-         * warning shows exactly when an engine plays whole pieces, and the
+         * warning shows exactly when an engine plays whole pieces (with
+         * SpeedGuess off, once measured), and the
          * rate it is heard at: [playbackRate], or the caller's
          * [LivePlaybackRate]. Debug builds read the `chunkMode` knob.
          */

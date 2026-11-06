@@ -22,8 +22,8 @@ import app.marmalade.tts.data.db.VoiceAlias
 //
 // While SpeedGuess is off (#145) only 1 warns: no prediction, and no static
 // rule either, so nothing warns before an engine has been used. Chunk mode
-// still falls back to the static rule there (RenderPace), so playback above
-// it may pause between sentences without the warning saying why.
+// still reads all three (RenderPace), so an unused engine may pause between
+// sentences without the warning saying why.
 //
 // Design record: docs/UX-NOTES.md, addendum 4 (decided at the lab).
 // -----------------------------------------------------------------------------
