@@ -268,8 +268,9 @@ class OnboardingViewModelTest {
             }
 
             vm.retry(KITTEN)
-            installer.state(KITTEN).first { it is InstallState.Downloading }
-            // The first install returns only now, with the retry under way.
+            // The installer's own Downloading, mirrored onto the row: the retry is under way.
+            vm.installStates.first { (it[KITTEN] as? InstallState.Downloading)?.totalBytes?.let { n -> n > 0 } == true }
+            // The first install returns only now.
             firstReturn.complete(Unit)
             advanceUntilIdle()
 
