@@ -9,6 +9,7 @@ import app.marmalade.tts.install.FakeHttpFetcher
 import app.marmalade.tts.install.GateStream
 import app.marmalade.tts.install.InstallState
 import app.marmalade.tts.install.VoicePackCatalog
+import app.marmalade.tts.perf.DeviceProbe
 import app.marmalade.tts.util.MainDispatcherRule
 import java.io.File
 import java.io.IOException
@@ -21,6 +22,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -103,6 +105,23 @@ class EnginesViewModelTest {
 
         assertEquals(failed, vm.installStates.value[kitten.name])
         assertEquals(failed, installer.state(kitten.name).value)
+    }
+
+    /** #145: with SpeedGuess off, a slow phone's probe puts no "May be slow" on any card. */
+    @Test
+    fun `a slow phone's probe labels nothing slow`() = runTest(timeout = 10.seconds) {
+        val vm = EnginesViewModel(
+            EngineInstaller(EngineFilesDir { filesDir }, { }, { throw IOException("not used") }),
+            FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID),
+            FakeDeviceProbe(DeviceProbe(measuredKittenRtf = 0.9, computeScore = 4.0)),
+            RuntimeEnvironment.getApplication(),
+        )
+        vm.refresh().join()
+        advanceUntilIdle()
+
+        val recommendation = vm.recommendation.value
+        assertNull(recommendation.speed)
+        assertTrue(EngineCatalog.all.none { recommendation.mayBeSlow(it.name) })
     }
 
     private suspend fun viewModelWithJennyOnDisk(installer: EngineInstaller): EnginesViewModel {

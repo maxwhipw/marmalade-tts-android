@@ -760,7 +760,7 @@ def main() -> int:
         (out / "speed-table.md").write_text(table + "\n")
         lab = speed.write_lab(out, srows, {"build": build, "date": stamp, "phone": f"{a.model} {serial}",
                                            "screen": f"screen {screen}", "takes": a.takes, "summary": summary,
-                                           "threshold": model.threshold}, texts)
+                                           "threshold": model.threshold, "guesses": model.guesses}, texts)
         print(f"lab: {lab}")
         results["speed"] = {"screen": screen, "takes": a.takes, "rows": [asdict(r) for r in srows]}
         if a.write_baseline:

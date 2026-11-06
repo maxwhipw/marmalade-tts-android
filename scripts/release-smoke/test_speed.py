@@ -245,6 +245,29 @@ class OutputTest(unittest.TestCase):
         self.assertIn("x-as-heard.wav", html)
 
 
+class NoGuessesTest(unittest.TestCase):
+    """SpeedGuess off (#145): a fresh install warns never, so every long gap while streaming fails."""
+    OFF = speed.WarningModel(anchor_probe_rtf=0.2, costs={"fast": 1.0, "slow": 4.5}, threshold=0.8, guesses=False)
+
+    def test_a_fresh_install_never_warns(self):
+        self.assertFalse(self.OFF.warns("slow", 2.0))
+        self.assertFalse(self.OFF.warns("unknown", 2.0))
+
+    def test_a_streaming_stall_fails_where_the_guess_would_have_warned(self):
+        r = speed.SpeedRow(engine="slow", voice="slow:v", speed=1.0, takes=[stream(stall_ms=900)])
+        speed.judge(r, self.OFF, None, {**NEW_BASE, "longest_stall_ms": 900})
+        self.assertEqual(r.result, "FAIL")
+        self.assertIn("doesn't warn", r.reasons[0])
+
+    def test_the_lab_says_so(self):
+        r = row(takes=[take()], base=BASE)
+        with tempfile.TemporaryDirectory() as d:
+            html = speed.write_lab(Path(d), [r], {"build": "b", "date": "d", "phone": "p", "screen": "s",
+                                                   "takes": 1, "summary": "s", "threshold": 0.8, "guesses": False},
+                                   {"en": "text", "de": "text"}).read_text()
+        self.assertIn("Speed guesses are off", html)
+
+
 class AppConstantsTest(unittest.TestCase):
     """The gate reads the warning's constants from the Kotlin; check it still can."""
 
@@ -255,6 +278,10 @@ class AppConstantsTest(unittest.TestCase):
         for engine in speed.SPEED_VOICES:
             self.assertIn(engine, m.costs)
         self.assertIn("vits-marmalade-v1", m.costs)
+
+    def test_reads_the_speed_guess_switch(self):
+        src = (REPO / "app/src/main/java/app/marmalade/tts/perf/SpeedGuess.kt").read_text()
+        self.assertEqual(speed.read_warning_model(REPO).guesses, "ENABLED: Boolean = true" in src)
 
     def test_kitten_never_warns_on_the_reference_phone(self):
         m = speed.read_warning_model(REPO)

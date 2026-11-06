@@ -405,7 +405,7 @@ class OnboardingViewModelTest {
         // Spanish, so it leads and its first Spanish voice is picked.
         val vm = newViewModel(
             installer = DiskInstaller(engines = setOf(KITTEN, KOKORO, POCKET), packs = emptySet()),
-            deviceProbe = FakeDeviceProbe(FAST_PHONE),
+            speedGuesses = true, deviceProbe = FakeDeviceProbe(FAST_PHONE),
             voices = KittenDirectVoiceCatalog.voices + KokoroDirectVoiceCatalog.voices + PocketVoiceCatalog.voices,
             phone = Locale.forLanguageTag("es-ES"),
         )
@@ -427,7 +427,7 @@ class OnboardingViewModelTest {
     fun anEnglishPhoneLeadsWithTheRecommendedEngine() = runTest {
         val vm = newViewModel(
             installer = DiskInstaller(engines = setOf(KITTEN, KOKORO, POCKET), packs = emptySet()),
-            deviceProbe = FakeDeviceProbe(FAST_PHONE),
+            speedGuesses = true, deviceProbe = FakeDeviceProbe(FAST_PHONE),
             voices = KittenDirectVoiceCatalog.voices + KokoroDirectVoiceCatalog.voices + PocketVoiceCatalog.voices,
         )
         vm.recommendation.first { it != null }
@@ -476,7 +476,7 @@ class OnboardingViewModelTest {
         // Catalog order (Kitten, Kokoro, Pocket) with the static
         // isRecommended flag is what the step shows before the probe lands:
         // the flagged card is Kitten, already first.
-        val vm = newViewModel(deviceProbe = NeverAnswers())
+        val vm = newViewModel(speedGuesses = true, deviceProbe = NeverAnswers())
 
         assertEquals(
             CATALOG_CARDS,
@@ -489,7 +489,7 @@ class OnboardingViewModelTest {
 
     @Test
     fun fastDeviceListsPocketFirstWithThePill() = runTest {
-        val vm = newViewModel(deviceProbe = FakeDeviceProbe(FAST_PHONE))
+        val vm = newViewModel(speedGuesses = true, deviceProbe = FakeDeviceProbe(FAST_PHONE))
 
         val cards = vm.engines.first { cards -> cards.any { it.fit != null } }
 
@@ -510,7 +510,7 @@ class OnboardingViewModelTest {
     @Test
     fun slowDeviceKeepsKittenFirstAndWarnsOnTheHeavyEngines() = runTest {
         val vm = newViewModel(
-            deviceProbe = FakeDeviceProbe(
+            speedGuesses = true, deviceProbe = FakeDeviceProbe(
                 DeviceProbe(measuredKittenRtf = 0.9, computeScore = 4.0),
             ),
         )
@@ -527,7 +527,7 @@ class OnboardingViewModelTest {
 
     @Test
     fun fastDevicePreTicksPocket() = runTest {
-        val vm = newViewModel(deviceProbe = FakeDeviceProbe(FAST_PHONE))
+        val vm = newViewModel(speedGuesses = true, deviceProbe = FakeDeviceProbe(FAST_PHONE))
         vm.recommendation.first { it != null }
 
         // #63 follow-up: the recommended download is ticked, and only it.
@@ -537,7 +537,7 @@ class OnboardingViewModelTest {
     @Test
     fun slowDevicePreTicksOnlyKitten() = runTest {
         val vm = newViewModel(
-            deviceProbe = FakeDeviceProbe(DeviceProbe(measuredKittenRtf = 0.9, computeScore = 4.0)),
+            speedGuesses = true, deviceProbe = FakeDeviceProbe(DeviceProbe(measuredKittenRtf = 0.9, computeScore = 4.0)),
         )
         vm.recommendation.first { it != null }
 
@@ -548,7 +548,7 @@ class OnboardingViewModelTest {
     fun aToggleBeforeTheVerdictKeepsTheUsersSelection() = runTest {
         val probe = CompletableDeferred<DeviceProbe>()
         val vm = newViewModel(
-            deviceProbe = object : DeviceProbeSource {
+            speedGuesses = true, deviceProbe = object : DeviceProbeSource {
                 override suspend fun probe(): DeviceProbe = probe.await()
             },
         )
@@ -565,7 +565,7 @@ class OnboardingViewModelTest {
     @Test
     fun whileCheckingTheListIsHiddenAndInstallDoesNothing() = runTest {
         val installer = RecordingInstaller(behaviour = { Result.success(Unit) })
-        val vm = newViewModel(installer = installer, deviceProbe = NeverAnswers())
+        val vm = newViewModel(installer = installer, speedGuesses = true, deviceProbe = NeverAnswers())
         vm.next()
 
         vm.installSelected()
@@ -577,7 +577,7 @@ class OnboardingViewModelTest {
 
     @Test
     fun aVerdictFinishesTheCheckSortedAndTicked() = runTest {
-        val vm = newViewModel(deviceProbe = FakeDeviceProbe(FAST_PHONE))
+        val vm = newViewModel(speedGuesses = true, deviceProbe = FakeDeviceProbe(FAST_PHONE))
 
         vm.probeDone.first { it }
 
@@ -589,7 +589,7 @@ class OnboardingViewModelTest {
     @Test
     fun noVerdictStillFinishesTheCheckWithTheStaticList() = runTest {
         // No benchmark and no CPU score: recommend() returns null.
-        val vm = newViewModel(deviceProbe = FakeDeviceProbe(DeviceProbe(null, null)))
+        val vm = newViewModel(speedGuesses = true, deviceProbe = FakeDeviceProbe(DeviceProbe(null, null)))
 
         vm.probeDone.first { it }
 
@@ -600,7 +600,7 @@ class OnboardingViewModelTest {
     @Test
     fun aThrowingProbeStillFinishesTheCheckWithTheStaticList() = runTest {
         val vm = newViewModel(
-            deviceProbe = object : DeviceProbeSource {
+            speedGuesses = true, deviceProbe = object : DeviceProbeSource {
                 override suspend fun probe(): DeviceProbe = throw IllegalStateException("ORT init")
             },
         )
@@ -615,7 +615,7 @@ class OnboardingViewModelTest {
     fun aCheckPastTheCapShowsTheStaticListAndALateVerdictTicksNothing() = runTest {
         val probe = CompletableDeferred<DeviceProbe>()
         val vm = newViewModel(
-            deviceProbe = object : DeviceProbeSource {
+            speedGuesses = true, deviceProbe = object : DeviceProbeSource {
                 override suspend fun probe(): DeviceProbe = probe.await()
             },
         )
@@ -640,7 +640,7 @@ class OnboardingViewModelTest {
     @Test
     fun aGermanAndEnglishPhoneIsOfferedKokoroGermanAndPocketTicked() = runTest {
         // Kokoro German while #99's decision 1 is open (PocketLanguages.PREFERRED_ENGINE).
-        val vm = newViewModel(deviceProbe = FakeDeviceProbe(FAST_PHONE), languages = listOf(Locale.GERMANY, Locale.US))
+        val vm = newViewModel(speedGuesses = true, deviceProbe = FakeDeviceProbe(FAST_PHONE), languages = listOf(Locale.GERMANY, Locale.US))
         vm.probeDone.first { it }
 
         val cards = vm.engines.value
@@ -653,7 +653,7 @@ class OnboardingViewModelTest {
     @Test
     fun aSlowJapanesePhoneIsOfferedKokoroWithTheSlowWarning() = runTest {
         val vm = newViewModel(
-            deviceProbe = FakeDeviceProbe(DeviceProbe(measuredKittenRtf = 0.9, computeScore = 4.0)),
+            speedGuesses = true, deviceProbe = FakeDeviceProbe(DeviceProbe(measuredKittenRtf = 0.9, computeScore = 4.0)),
             languages = listOf(Locale.JAPAN),
         )
         vm.probeDone.first { it }
@@ -678,7 +678,7 @@ class OnboardingViewModelTest {
     fun aGermanPhonePastTheCapStillGetsKokoroGermanTicked() = runTest {
         // The APK has no voice (#112): the language's engine must be ticked
         // even when the phone check is too slow to give a speed verdict.
-        val vm = newViewModel(deviceProbe = NeverAnswers(), languages = listOf(Locale.GERMANY))
+        val vm = newViewModel(speedGuesses = true, deviceProbe = NeverAnswers(), languages = listOf(Locale.GERMANY))
 
         advanceTimeBy(PROBE_WAIT_MS + 1)
 
@@ -774,6 +774,49 @@ class OnboardingViewModelTest {
         assertFalse(vm.withoutVoice.value)
     }
 
+    // -- no speed guesses while SpeedGuess is off (#145) --------------------
+
+    @Test
+    fun withGuessesOffSetupNeitherWaitsOnTheProbeNorWarns() = runTest {
+        var probed = 0
+        val vm = newViewModel(
+            deviceProbe = object : DeviceProbeSource {
+                override suspend fun probe(): DeviceProbe {
+                    probed++
+                    return DeviceProbe(measuredKittenRtf = 0.9, computeScore = 4.0)
+                }
+            },
+        )
+
+        vm.probeDone.first { it }
+
+        assertEquals("no phone check runs", 0, probed)
+        assertNull(vm.recommendation.value?.speed)
+        assertTrue("no May be slow anywhere", vm.engines.value.none { it.mayBeSlow })
+        assertTrue(vm.engines.value.none { it.fit == EngineFit.MAY_BE_SLOW })
+        assertStaticList(vm)
+    }
+
+    @Test
+    fun withGuessesOffLanguagesStillDecide() = runTest {
+        // English takes the static pick (Kitten), not the speed model's Pocket.
+        val vm = newViewModel(deviceProbe = FakeDeviceProbe(FAST_PHONE), languages = listOf(Locale.GERMANY, Locale.US))
+        vm.probeDone.first { it }
+
+        assertEquals(listOf(KOKORO_DE, KITTEN), vm.engines.value.filter { !it.isMore }.map { it.descriptor.name })
+        assertEquals(setOf(KOKORO_DE, KITTEN), vm.selectedEngineIds.value)
+
+        val japanese = newViewModel(
+            deviceProbe = FakeDeviceProbe(DeviceProbe(measuredKittenRtf = 0.9, computeScore = 4.0)),
+            languages = listOf(Locale.JAPAN),
+        )
+        japanese.probeDone.first { it }
+        val kokoro = japanese.engines.value.first()
+        assertEquals(KOKORO, kokoro.descriptor.name)
+        assertTrue(kokoro.showsRecommended)
+        assertFalse("no slow warning on a guess", kokoro.mayBeSlow)
+    }
+
     // -- voice step: only what can actually speak ---------------------------
 
     @Test
@@ -825,9 +868,11 @@ class OnboardingViewModelTest {
         player: RecordingPlayer = RecordingPlayer(),
         phone: Locale = Locale.US,
         languages: List<Locale> = listOf(phone),
+        /** Off as shipped ([app.marmalade.tts.perf.SpeedGuess]); the speed-verdict tests turn it on. */
+        speedGuesses: Boolean = false,
     ): OnboardingViewModel {
         val voiceDao = FakeDao(voices = voices)
-        return OnboardingViewModel(installer, settings, aliasDao, voiceDao, deviceProbe, player) { languages }
+        return OnboardingViewModel(installer, settings, aliasDao, voiceDao, deviceProbe, player, speedGuesses) { languages }
     }
 
     private fun alias(name: String) = VoiceAlias(

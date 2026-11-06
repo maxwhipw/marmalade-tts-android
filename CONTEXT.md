@@ -113,7 +113,12 @@ its entry here in the same change.
   whole pieces before playing them, so the listener hears short pauses
   between sentences instead of stutter inside them.
 - **Speed warning.** The note under a speed control that says this phone may
-  pause between sentences at this speed.
+  pause between sentences at this speed. Shown only from the engine's
+  measured RTF on this phone, while speed guesses are off (#145).
+- **Speed guess.** A prediction of an engine's RTF on this phone before it
+  has been used, from the setup probe or the CPU. Off (`perf/SpeedGuess.kt`)
+  until #146 proves one accurate: no "May be slow" label, no speed-picked
+  recommendation, no warning from it.
 - **Top-app hold.** A silent session to our own engine that keeps the reader
   on the fast CPU cores on Android 12+. Code: `service/TopAppHold.kt`.
 

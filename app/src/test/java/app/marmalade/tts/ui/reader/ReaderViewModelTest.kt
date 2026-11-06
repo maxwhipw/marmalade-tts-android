@@ -21,6 +21,7 @@ import app.marmalade.tts.playback.Track
 import app.marmalade.tts.service.ArticleLoadHold
 import app.marmalade.tts.service.PlaybackHost
 import app.marmalade.tts.perf.DeviceProbe
+import app.marmalade.tts.perf.SpeedGuess
 import app.marmalade.tts.data.VoicePathResolver
 import app.marmalade.tts.ui.screen.FakeAliasDao
 import app.marmalade.tts.ui.screen.FakeDeviceProbe
@@ -899,10 +900,10 @@ class ReaderViewModelTest {
     // -- Speed-up perf warning (RTF-aware, on the chosen absolute speed) ------
 
     @Test
-    fun `speed warning uses the static fallback with no RTF signal`() = runTest {
+    fun `speed warning uses the static fallback with no RTF signal only while guessing`() = runTest {
         // Primary alias speed 1.5, so the article starts at 1.5, past the
-        // 1.35 static threshold. No probe and no measured RTF, so the warning
-        // falls back to that static rule.
+        // 1.35 static threshold. No probe and no measured RTF: the static
+        // rule is a guess too, so it warns only while SpeedGuess is on (#145).
         val settings = FakeSettings(initialId = "kitten-direct-v0_8:Bella")
         settings.setPrimaryAliasId("id-fast")
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "id-fast", speed = 1.5f)))
@@ -910,7 +911,7 @@ class ReaderViewModelTest {
         vm.state.first()
         h.settle()
 
-        assertTrue(vm.showSpeedWarning.first())
+        assertEquals(SpeedGuess.ENABLED, vm.showSpeedWarning.first())
     }
 
     @Test
@@ -928,13 +929,14 @@ class ReaderViewModelTest {
 
     /**
      * The chip replaces the alias's speed rather than scaling it: a 2x alias
-     * read at the 1x chip is spoken at 1.0, well under the static threshold.
-     * Under the old multiplier this was 2.0 and warned.
+     * read at the 1x chip is spoken at 1.0, under the measured line (0.4 ×
+     * 1.0). Under the old multiplier this was 2.0 and warned.
      */
     @Test
     fun `speed warning follows the chosen speed, not the alias's`() = runTest {
         val settings = FakeSettings(initialId = "kitten-direct-v0_8:Bella")
         settings.setPrimaryAliasId("id-fast")
+        settings.setEngineRtfForTest("kitten-direct-v0_8", 0.4)
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "id-fast", speed = 2.0f)))
         val vm = newViewModel(extraction = threeBlocks(), settings = settings, aliasDao = aliasDao)
         vm.state.first()
@@ -950,7 +952,7 @@ class ReaderViewModelTest {
     @Test
     fun `measured RTF fires the warning below the static threshold`() = runTest {
         // Alias speed 1.0 — the static rule would never fire here. A measured
-        // Kitten RTF of 0.9 pushes effective RTF (0.9 × 1.0) past 0.8, so the
+        // Kitten RTF of 0.9 pushes effective RTF (0.9 × 1.0) past 0.6, so the
         // warning fires on measurement, proving measured beats the fallback.
         val settings = FakeSettings(initialId = "kitten-direct-v0_8:Bella")
         settings.setPrimaryAliasId("id-1x")
@@ -962,11 +964,11 @@ class ReaderViewModelTest {
     }
 
     @Test
-    fun `predicted RTF fires the warning when no measured value exists`() = runTest {
+    fun `predicted RTF fires the warning when no measured value exists only while guessing`() = runTest {
         // Probe measures Kitten at 1.5 RTF → predicted Kitten RTF 1.5 × its
-        // cost (0.62) ≈ 0.93. No stored measured RTF, so the warning runs on
-        // the prediction: 0.93 × 1.0 > 0.8. Alias speed 1.0 keeps the static
-        // rule silent.
+        // cost (0.62) ≈ 0.93. No stored measured RTF, so while SpeedGuess is
+        // on the warning runs on the prediction: 0.93 × 1.0 > 0.6. Off (#145),
+        // a guess never warns. Alias speed 1.0 keeps the static rule silent.
         val settings = FakeSettings(initialId = "kitten-direct-v0_8:Bella")
         settings.setPrimaryAliasId("id-1x")
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "id-1x", speed = 1.0f)))
@@ -976,7 +978,7 @@ class ReaderViewModelTest {
             deviceProbe = FakeDeviceProbe(DeviceProbe(measuredKittenRtf = 1.5, computeScore = null)),
         )
 
-        assertTrue(vm.showSpeedWarning.first())
+        assertEquals(SpeedGuess.ENABLED, vm.showSpeedWarning.first())
     }
 
     private val voicePaths = VoicePathResolver { null }

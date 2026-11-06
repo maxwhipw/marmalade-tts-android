@@ -37,8 +37,8 @@ This project follows [Semantic Versioning](https://semver.org/).
   stays installed and up to date; nothing is downloaded again.
 - **Engines are recommended by your languages** (GitHub #30): setup and the
   Engines screen now recommend an engine for each language in your phone's
-  language list, one that speaks it natively and keeps up on your phone, so a
-  German speaker is offered Kokoro German rather than English Pocket.
+  language list, one that speaks it natively, so a German speaker is offered
+  Kokoro German rather than English Pocket.
   Recommended engines and the ones you have come first; the rest sit behind
   "Show more engines". If no engine speaks one of your languages yet, the
   screen says so and recommends for English.
@@ -47,6 +47,12 @@ This project follows [Semantic Versioning](https://semver.org/).
   your voices over from another phone) and download a voice later. Skipping
   with no voice finishes setup and opens the Engines tab; if every download
   fails, the voice step offers Skip too.
+- **No more guessed speed warnings**: setup and the Engines screen no longer
+  label engines "May be slow on this device" or pick the recommended engine
+  from a guess at your phone's speed, and the speed warning in the alias
+  editor and the reader appears only once a voice has actually been used on
+  your phone. For English, setup recommends Kitten until speed guesses are
+  proven accurate.
 - **Your cloud API keys are stored encrypted and stay on this phone**: they
   move to their own file, encrypted with a key in Android's secure key store,
   the first time the app starts. Moving to a new phone with Android's

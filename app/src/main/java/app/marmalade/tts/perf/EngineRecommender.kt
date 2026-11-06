@@ -21,6 +21,8 @@ import app.marmalade.tts.data.VitsVoiceCatalog
 //                                       ▼
 //              OnboardingViewModel.engines ──► Recommended / "May be slow"
 //                                              labels; Recommended card first
+//
+// The app consults this only while SpeedGuess.ENABLED (#145: off).
 // -----------------------------------------------------------------------------
 
 /** How well one engine is expected to run on this device. */
@@ -226,7 +228,8 @@ object EngineRecommender {
      * Predicted warm RTF for [engineName] on this device, or null when the
      * probe carries no signal or the engine isn't modelled ([costs]). The
      * speed-up warning uses it before measured RTFs accrue; setup's fits
-     * ([recommend]) only ever use it.
+     * ([recommend]) only ever use it. The app acts on it only while
+     * [SpeedGuess] is on (#145); #146's debug harness reads it either way.
      */
     fun predictedRtf(engineName: String, probe: DeviceProbe): Double? {
         val cost = costs(probe)[engineName] ?: return null

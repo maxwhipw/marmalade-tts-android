@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.first
  *     gets here ([DeviceProbe.readerOnFastCores]), else
  *  3. null.
  *
+ * Step 2 only while [SpeedGuess] is on (#145).
+ *
  * Never runs the probe's benchmark: an engine asking must not start another.
  */
 object RenderPace {
@@ -31,8 +33,13 @@ object RenderPace {
         measuredRtf?.takeIf { it > 0.0 }?.let { Estimate(it, "measured") }
             ?: predictedRtf?.takeIf { it > 0.0 }?.let { Estimate(it, "predicted") }
 
-    suspend fun estimate(settings: SettingsRepository, engineName: String): Estimate? {
+    suspend fun estimate(
+        settings: SettingsRepository,
+        engineName: String,
+        guesses: Boolean = SpeedGuess.ENABLED,
+    ): Estimate? {
         settings.engineRtf.first()[engineName]?.takeIf { it > 0.0 }?.let { return of(it, null) }
+        if (!guesses) return null
         val stored = settings.kittenRtfMeasurement.first()
             ?.takeIf { it.measuredAtMillis >= DeviceCapability.MEASURED_SINCE_MILLIS }
         val probe = DeviceProbe(

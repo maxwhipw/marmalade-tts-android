@@ -20,6 +20,11 @@ import app.marmalade.tts.data.db.VoiceAlias
 //      about still gets the pre-RTF behaviour.
 // The engines read the same two through RenderPace.
 //
+// While SpeedGuess is off (#145) only 1 warns: no prediction, and no static
+// rule either, so nothing warns before an engine has been used. Chunk mode
+// still falls back to the static rule there (RenderPace), so playback above
+// it may pause between sentences without the warning saying why.
+//
 // Design record: docs/UX-NOTES.md, addendum 4 (decided at the lab).
 // -----------------------------------------------------------------------------
 
@@ -50,13 +55,21 @@ object SpeedPerfWarning {
     /**
      * Whether to show the warning for an engine asked to run at
      * [effectiveSpeed] (slider value in the alias editor; chip × alias speed
-     * in the reader). [measuredRtf] wins over [predictedRtf].
+     * in the reader). [measuredRtf] wins over [predictedRtf]. Without
+     * [guesses] ([SpeedGuess]) only a measured RTF can warn.
      */
     fun shouldWarn(
         measuredRtf: Double?,
         predictedRtf: Double?,
         effectiveSpeed: Float,
-    ): Boolean = behind(RenderPace.of(measuredRtf, predictedRtf)?.rtf, effectiveSpeed)
+        guesses: Boolean = SpeedGuess.ENABLED,
+    ): Boolean {
+        if (!guesses) {
+            val measured = measuredRtf?.takeIf { it > 0.0 } ?: return false
+            return behind(measured, effectiveSpeed)
+        }
+        return behind(RenderPace.of(measuredRtf, predictedRtf)?.rtf, effectiveSpeed)
+    }
 }
 
 /** Rolling-average math for the per-engine measured RTF store. */

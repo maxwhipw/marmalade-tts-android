@@ -26,6 +26,7 @@ import app.marmalade.tts.perf.DeviceProbeSource
 import app.marmalade.tts.perf.EngineFit
 import app.marmalade.tts.perf.LanguageRecommender
 import app.marmalade.tts.perf.LocaleRecommendation
+import app.marmalade.tts.perf.SpeedGuess
 import app.marmalade.tts.ui.screen.PreviewState
 import app.marmalade.tts.ui.screen.VoicePreviewer
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -226,6 +227,8 @@ class OnboardingViewModel internal constructor(
     private val voiceDao: VoiceMetaDao,
     private val deviceProbe: DeviceProbeSource,
     private val player: SpeechPlayer,
+    /** [SpeedGuess]; tests of the guessing path turn it on. */
+    private val speedGuesses: Boolean = SpeedGuess.ENABLED,
     /** The user's languages, first first ([UserLanguages]); tests hand in their own. */
     private val userLanguages: () -> List<Locale>,
 ) : ViewModel() {
@@ -237,7 +240,7 @@ class OnboardingViewModel internal constructor(
         voiceDao: VoiceMetaDao,
         deviceProbe: DeviceProbeSource,
         player: SpeechPlayer,
-    ) : this(installer, settings, aliasDao, voiceDao, deviceProbe, player, UserLanguages::current)
+    ) : this(installer, settings, aliasDao, voiceDao, deviceProbe, player, userLanguages = UserLanguages::current)
 
     /**
      * Clock indirection for tests, mirroring [AliasViewModel.now]. Hilt's
@@ -375,11 +378,18 @@ class OnboardingViewModel internal constructor(
         }
     }
 
-    private fun recommendFor(probe: DeviceProbe?): LocaleRecommendation =
-        LanguageRecommender.recommend(userLanguages(), probe, EngineCatalog.visibleTo(showDeveloper = false))
+    private fun recommendFor(probe: DeviceProbe?): LocaleRecommendation = LanguageRecommender.recommend(
+        userLanguages(),
+        probe,
+        EngineCatalog.visibleTo(showDeveloper = false),
+        guesses = speedGuesses,
+    )
 
-    /** The probe's answer, or null when it fails. */
-    private suspend fun checkPhone(): DeviceProbe? = try {
+    /**
+     * The probe's answer, or null when it fails. Without [speedGuesses]
+     * nothing would read it, so it doesn't run (#145).
+     */
+    private suspend fun checkPhone(): DeviceProbe? = if (!speedGuesses) null else try {
         deviceProbe.probe()
     } catch (e: CancellationException) {
         throw e
