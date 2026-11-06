@@ -866,12 +866,14 @@ abstract class PackagedBytesGuard : DefaultTask() {
     }
 }
 
-// checkNoTrackingGuards (#149) runs the packaged-bytes scan and the manifest
-// allowlist on small crafted APKs, AABs and manifests: each case is something
-// the guards must catch, or must let through, and says why. Every unit test
-// run depends on it, so a change that stops a guard catching something fails
-// the merge gate instead of passing silently. It writes nothing outside its
-// own build directories.
+// checkNoTrackingGuards (#149, #151) runs the packaged-bytes scan, the
+// telemetry manifest check and the manifest allowlist on small crafted APKs,
+// AABs, manifests and lists: each case is something the guards must catch, or
+// must let through, and says why. Every unit test run depends on it, so a
+// change that stops a guard catching something fails the merge gate instead of
+// passing silently. A new case should fail against a deliberately weakened
+// guard before it lands (#151 checked each of its cases that way). It writes
+// nothing outside its own build directories.
 abstract class NoTrackingGuardsSelfTest : DefaultTask() {
     /** The cases that ran; also lets Gradle skip it until this script changes. */
     @get:OutputFile
@@ -1148,7 +1150,7 @@ abstract class NoTrackingGuardsSelfTest : DefaultTask() {
 
 val noTrackingGuardsSelfTest = tasks.register<NoTrackingGuardsSelfTest>("checkNoTrackingGuards") {
     group = "verification"
-    description = "Run the packaged-bytes and manifest-allowlist guards on crafted archives and manifests."
+    description = "Run the packaged-bytes, telemetry-manifest and manifest-allowlist guards on crafted archives and manifests."
     report.set(layout.buildDirectory.file("reports/packaged-bytes/self-test.txt"))
 }
 tasks.matching { it.name.startsWith("test") && it.name.endsWith("UnitTest") }.configureEach { dependsOn(noTrackingGuardsSelfTest) }
