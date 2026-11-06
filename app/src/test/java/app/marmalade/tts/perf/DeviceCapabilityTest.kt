@@ -48,10 +48,30 @@ class DeviceCapabilityTest {
         assertNull(computeScoreOf(emptyList()))
     }
 
-    /** The emulator: four policies, every cpuinfo_max_freq 0. Unknown, not slow. */
     @Test
     fun `clusters without a frequency are no signal, not a zero score`() {
         assertNull(computeScoreOf(List(4) { Cluster(maxFreqKhz = 0, cpuCount = 1) }))
+    }
+
+    /**
+     * The Android 36 google_apis x86_64 emulator (#77): `scaling_driver` is
+     * `dummy`, and each of its four one-CPU policies reports a
+     * `cpuinfo_max_freq` of 2 (kHz). That scored 0.00, "slowest phone ever".
+     */
+    @Test
+    fun `the emulator's dummy frequencies are no signal`() {
+        assertNull(computeScoreOf(List(4) { Cluster(maxFreqKhz = 2, cpuCount = 1) }))
+    }
+
+    /** The reference phone keeps its anchor score ([EngineRecommender.ANCHOR_COMPUTE_SCORE]). */
+    @Test
+    fun `the Pixel 6a scores the anchor`() {
+        val tensorG1 = listOf(
+            Cluster(maxFreqKhz = 1_803_000, cpuCount = 4),
+            Cluster(maxFreqKhz = 2_253_000, cpuCount = 2),
+            Cluster(maxFreqKhz = 2_802_000, cpuCount = 2),
+        )
+        assertEquals(EngineRecommender.ANCHOR_COMPUTE_SCORE, computeScoreOf(tensorG1)!!, 0.005)
     }
 
     @Test
