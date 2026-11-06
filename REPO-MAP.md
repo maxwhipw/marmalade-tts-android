@@ -1276,7 +1276,9 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   one fixed sentence in the app (onboarding, reader and alias screens ask),
   stored once per install (`SettingsRepository.kittenRtfMeasurement`;
   one older than `MEASURED_SINCE_MILLIS` is measured again), plus a Tier-1
-  CPU score from sysfs for when it can't run. **Setup on a fresh install
+  CPU score from sysfs for when it can't run (null, "no signal", when no
+  policy reports a real `cpuinfo_max_freq`: under 100 MHz counts as none,
+  since the x86_64 emulator's `dummy` driver reports 2 kHz, #77). **Setup on a fresh install
   has Tier 1 only** (the APK carries no Kitten since #112); an uninstalled
   Kitten doesn't latch the benchmark as failed, so a later screen measures
   it once downloaded.

@@ -247,14 +247,21 @@ class DeviceCapability @Inject constructor(
 /**
  * Tier 1's score for [clusters]: Σ over non-efficiency clusters of
  * `coreCount × maxFreqGhz`, or null when there is no signal — no clusters,
- * or none reporting a frequency (an emulator lists its policies with a
- * `cpuinfo_max_freq` of 0, which used to score a flat 0.00, i.e. "slowest
- * phone ever" rather than "unknown").
+ * or none reporting a real frequency ([MIN_REAL_FREQ_KHZ]). The Android 36
+ * x86_64 emulator's `dummy` cpufreq driver reports 2 kHz per policy, which
+ * scored 0.00, "slowest phone ever" rather than "unknown" (#77): chunk mode
+ * then played every unused engine in whole pieces.
  */
 internal fun computeScoreOf(clusters: List<CpuClusterDetector.Cluster>): Double? {
-    val known = clusters.filter { it.maxFreqKhz > 0 }
+    val known = clusters.filter { it.maxFreqKhz >= MIN_REAL_FREQ_KHZ }
     if (known.isEmpty()) return null
     val minFreq = known.minOf { it.maxFreqKhz }
     val perf = known.filter { it.maxFreqKhz > minFreq }.ifEmpty { known }
     return perf.sumOf { it.cpuCount * (it.maxFreqKhz / 1_000_000.0) }
 }
+
+/**
+ * A `cpuinfo_max_freq` below this (100 MHz, in kHz) is a placeholder, not a
+ * CPU: no phone core tops out that low, and emulators report 0 or 2.
+ */
+private const val MIN_REAL_FREQ_KHZ = 100_000L
