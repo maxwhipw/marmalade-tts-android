@@ -1196,7 +1196,7 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     remove actions write the installer's state back (a failed uninstall's
     error lives only in the screen's map). Onboarding keeps its own Failed
     until Retry; its install collector skips the flow's current value
-    (`drop(1)`), which would replay the old Failed under a fresh Retry, and only an engine's latest install run writes its row (`installRuns`, #150): the installer publishes Failed before `install` returns, so a Retry can start while the failed run is still finishing. An app restart clears it: flows start from the disk, and the
+    (`drop(1)`), which would replay the old Failed under a fresh Retry, and only an engine's latest install run writes its row (`installRuns`, #150): the installer publishes Failed before `install` returns, so a Retry can start while the failed run is still finishing. `EnginesViewModel.install` (`installRuns`) and `EngineDetailViewModel.installPack` (`packInstallRuns`) drop a stale run's result the same way. An app restart clears it: flows start from the disk, and the
     startup sweep deletes partial downloads.
   - **Cancel (#131):** `cancelInstall(engine)` / `cancelPackInstall(id)`
     bump a per-target cancel generation. Each install takes an

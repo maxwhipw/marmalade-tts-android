@@ -255,6 +255,14 @@ class EnginesViewModel @Inject constructor(
     }
 
     /**
+     * Each engine's latest [install] (#150). The installer publishes Failed
+     * before `install` returns, so Retry can start a new install while the
+     * failed one is still finishing; only the latest writes its result, or the
+     * old Failed would land over the retry's download. Main-thread only.
+     */
+    private val installRuns = mutableMapOf<String, Int>()
+
+    /**
      * Start an install for [engineName]. Every transition (Downloading →
      * Extracting → Installed) reaches the UI map through the [init]
      * collector on the installer's state flow — the `onProgress` callback
@@ -267,9 +275,13 @@ class EnginesViewModel @Inject constructor(
      * and after a Cancel the installer's state (what's on disk) is the answer.
      */
     fun install(engineName: String) {
+        val run = (installRuns[engineName] ?: 0) + 1
+        installRuns[engineName] = run
         _installStates.update { it + (engineName to InstallState.Downloading(0L, 0L, "")) }
         viewModelScope.launch {
             val result = installer.install(engineName) { /* state flow handles updates */ }
+            // A Retry has started a newer install (#150): this result is stale.
+            if (installRuns[engineName] != run) return@launch
             _installStates.update {
                 it + (engineName to result.fold(
                     onSuccess = { InstallState.Installed },

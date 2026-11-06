@@ -9,11 +9,13 @@ import app.marmalade.tts.install.VoicePackAction
 import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.preprocessing.EngineProfiles
 import app.marmalade.tts.util.MainDispatcherRule
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -293,6 +295,65 @@ class EngineDetailViewModelTest {
             .first { it.state !is InstallState.Failed }
         assertEquals(InstallState.NotInstalled, dismissed.state)
         assertNull(dismissed.failure)
+    }
+
+    /**
+     * #150: the installer publishes a pack's Failed before `installPack`
+     * returns, so Retry can start while the failed install is still finishing.
+     * Its late result must not land over the retry's download. The first
+     * install's return is held until the row shows the retry downloading.
+     */
+    @Test
+    fun aPackRetrysDownloadIsNotReplacedByTheFailedInstallsLateResult() = runTest {
+        val gate = java.util.concurrent.CountDownLatch(1)
+        val firstReturn = CompletableDeferred<Unit>()
+        var attempt = 0
+        var installs = 0
+        val root = tempRoot("engine-detail-retry-")
+        val installer = object : EngineInstaller(
+            filesDir = { root },
+            engineHandle = { },
+            httpFetcher = { _ ->
+                if (++attempt > 1) gate.await()
+                throw java.io.IOException("net dropped")
+            },
+        ) {
+            override fun usableSpaceBytes(dir: java.io.File): Long = Long.MAX_VALUE
+
+            override suspend fun installPack(
+                packId: String,
+                onProgress: (InstallState.Downloading) -> Unit,
+            ): Result<Unit> {
+                val first = ++installs == 1
+                val result = super.installPack(packId, onProgress)
+                if (first) firstReturn.await()
+                return result
+            }
+        }
+        val packId = RELEASED_PACK
+        val vm = newViewModel(VoicePackCatalog.VITS_MARMALADE_ENGINE, installer = installer)
+        backgroundScope.launch { vm.packGroups.collect {} }
+        fun row() = vm.packGroups.value.flatMap { it.rows }.first { it.pack.id == packId }
+        try {
+            vm.installPack(packId)
+            vm.packGroups.first { groups -> groups.flatMap { it.rows }.any { it.pack.id == packId && it.state is InstallState.Failed } }
+
+            vm.installPack(packId)
+            // The installer's own Downloading, mirrored onto the row: the retry is under way.
+            vm.packGroups.first { groups ->
+                groups.flatMap { it.rows }.any { r ->
+                    r.pack.id == packId && (r.state as? InstallState.Downloading)?.totalBytes?.let { it > 0 } == true
+                }
+            }
+            firstReturn.complete(Unit)
+            advanceUntilIdle()
+
+            assertTrue("the old failure replaced the retry's download: ${row().state}", row().state is InstallState.Downloading)
+        } finally {
+            gate.countDown()
+        }
+        // Let the retry finish before the test (and its Main) goes away.
+        installer.packState(packId).first { it is InstallState.Failed }
     }
 
     @Test

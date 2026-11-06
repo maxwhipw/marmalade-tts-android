@@ -84,8 +84,9 @@ This project follows [Semantic Versioning](https://semver.org/).
   engine is downloading, Back does nothing.
 - **Setup no longer says "Setup complete" when every download failed**: the
   download step now says "Install failed" when nothing installed.
-- **Retrying a failed download in setup no longer shows the old error**:
-  the error could come back over the new download while it was running.
+- **Retrying a failed download no longer shows the old error**: in setup,
+  on the Engines screen and on an engine's page, the error could come back
+  over the new download while it was running.
 - **A failed download's error stays until you deal with it**: leaving and
   reopening the Engines screen, an engine's page, the voice picker or the
   alias editor used to wipe a failed download's error, its Retry and its
