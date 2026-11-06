@@ -591,7 +591,8 @@ object PreprocessingRules {
     // Skip code instead of reading it: a voice assistant once read a whole
     // shell command aloud, because `markdown` unwraps fences and inline code
     // and keeps the content. Runs first, so no later rule ever sees code.
-    // The CLI (marmalade-tts-cli #52) builds the same rule; keep them in sync.
+    // The CLI (marmalade-tts-cli #52) ports this rule; keep them in sync.
+    // CodeRuleParityTest runs the CLI's fixture table against it (#147).
     //
     // Fenced blocks go whole, content and all:
     // - A ``` fence opens at the start of a line, with any info string, or
@@ -693,14 +694,47 @@ object PreprocessingRules {
 
     private fun stripCode(text: String): String {
         val clean = CRLF.replace(text.replace(GAP.toString(), ""), "\n")
-        val marked = INLINE_CODE.replace(markFencedCode(clean)) { m ->
+        val marked = INLINE_CODE.replace(markFencedCode(clean, FenceClosers(clean))) { m ->
             if (looksLikeCode(m.groupValues[2])) GAP.toString() else m.value
         }
-        return if (GAP in marked) tidyCodeGaps(marked) else marked
+        // Text with no code comes back as it went in, CRs and all: the
+        // cleaned copy had turned a lone CR into a line break (#147).
+        return if (GAP in marked) tidyCodeGaps(marked) else text
+    }
+
+    /**
+     * A text's fence closers, each kind listed once on first use (#147):
+     * searching the rest of the text again from every unclosed opener made
+     * 5,000 "x ```bash" or "~~~py" lines quadratic.
+     */
+    private class FenceClosers(private val text: String) {
+        private class Found(val start: IntArray, val end: IntArray, val run: IntArray)
+
+        private val found = HashMap<Regex, Found>()
+
+        /** The end of the first closer of [re] at or after [from] whose run is at least [run] long; null = none. */
+        fun first(re: Regex, from: Int, run: Int): Int? {
+            val f = found.getOrPut(re) {
+                val all = re.findAll(text).toList()
+                Found(
+                    IntArray(all.size) { all[it].range.first },
+                    IntArray(all.size) { all[it].range.last + 1 },
+                    IntArray(all.size) { all[it].groupValues[1].length },
+                )
+            }
+            var lo = 0
+            var hi = f.start.size
+            while (lo < hi) {
+                val mid = (lo + hi) ushr 1
+                if (f.start[mid] < from) lo = mid + 1 else hi = mid
+            }
+            for (i in lo until f.start.size) if (f.run[i] >= run) return f.end[i]
+            return null
+        }
     }
 
     /** [text] with each fenced block replaced by [GAP]. */
-    private fun markFencedCode(text: String): String {
+    private fun markFencedCode(text: String, closers: FenceClosers): String {
         val sb = StringBuilder()
         // Each opener pattern's next match, kept until the scan passes it, so
         // a text full of fences isn't rescanned from every block. A pattern
@@ -720,7 +754,7 @@ object PreprocessingRules {
             val hasInfo = open.groupValues[2].isNotBlank()
             // The body starts after the opener's newline (or at the end of the text).
             val bodyStart = (open.range.last + 2).coerceAtMost(text.length)
-            val end = fenceEnd(text, fence, bodyStart)
+            val end = fenceEnd(closers, fence, bodyStart)
                 ?: when {
                     fence[0] == '~' -> -1           // unclosed ~~~: no fence
                     hasInfo -> text.length          // cut off mid-block
@@ -746,20 +780,26 @@ object PreprocessingRules {
         return sb.toString()
     }
 
-    /** End (exclusive) of the fence opened by [fence] whose body starts at [bodyStart]; null = unclosed. */
-    private fun fenceEnd(text: String, fence: String, bodyStart: Int): Int? {
-        val c = fence[0]
-        val lines = FENCE_CLOSE_LINE.getValue(c).findAll(text, bodyStart)
-        val glued = if (c == '`') FENCE_CLOSE_GLUED.findAll(text, bodyStart) else emptySequence()
-        val closer = (lines + glued).firstOrNull { it.groupValues[1].length >= fence.length }
-        return closer?.range?.let { it.last + 1 }
-    }
+    /**
+     * End (exclusive) of the fence opened by [fence] whose body starts at
+     * [bodyStart]; null = unclosed. A closing line wins over an earlier glued run.
+     */
+    private fun fenceEnd(closers: FenceClosers, fence: String, bodyStart: Int): Int? =
+        closers.first(FENCE_CLOSE_LINE.getValue(fence[0]), bodyStart, fence.length)
+            ?: if (fence[0] == '`') closers.first(FENCE_CLOSE_GLUED, bodyStart, fence.length) else null
+
+    // What may follow punctuation that ends the code's sentence or clause:
+    // space, the end, more punctuation or a closing bracket or quote. Not a
+    // word or an opening bracket, so the "!" of "![img](a.png)" isn't the
+    // code's (#147, found by the CLI).
+    private const val PUNCT_END = "(?=[\\s.,;:!?…)\\]}\"'’”]|$)"
 
     // Gap tidying, in order ("G" below is the gap). Long runs of spaces must
     // stay linear: a rule that starts with optional spaces first checks it's
     // at the start of the run ((?<![ \t])), and space runs are possessive
     // (*+), so a failed match never retries every split of a run. Repeats are
     // bounded: java.util.regex recurses once per repetition.
+    // Punctuation counts as the code's only before [PUNCT_END].
     private val GAP_TIDY: List<Pair<Regex, String>> = listOf(
         // A colon that introduced only code, on its line or on the lines
         // below (a list of commands): it ends the sentence instead. French
@@ -767,15 +807,15 @@ object PreprocessingRules {
         Regex("(?<![ \\t])[ \\t]*:(?=(?:[ \\t]*+(?:(?:\\n[ \\t]*+)++(?:(?:[-*+]|\\d+[.)])[ \\t]++)?)?$GAP[ \\t]*+[.,;:!?]*+){1,64}[ \\t]*+(?:\\n|$))") to ".",
         // Punctuation that closed a sentence of code goes with it:
         // "Run this, G." → "Run this.", "Done. G. Next" → "Done. Next".
-        Regex("[,;:][ \\t]*+$GAP[ \\t]*+([.!?…])") to "$1",
-        Regex("([.!?…])[ \\t]*+$GAP[ \\t]*+[.,;:!?…]+") to "$1",
+        Regex("[,;:][ \\t]*+$GAP[ \\t]*+([.!?…])$PUNCT_END") to "$1",
+        Regex("([.!?…])[ \\t]*+$GAP[ \\t]*+[.,;:!?…]+$PUNCT_END") to "$1",
         // A line (or list item) that was only code goes, newline and all.
         Regex("(?m)^[ \\t]*+(?:(?:[-*+>]|\\d+[.)])[ \\t]++)?$GAP[ \\t]*+[.,;:!?…]*+[ \\t]*+(?:\\n|$)") to "",
         // A line or list item that opened with code loses it and the
         // punctuation or dash after it ("- `--verbose`: prints more").
-        Regex("(?m)^([ \\t]*+(?:(?:[-*+]|\\d+[.)])[ \\t]++)?)$GAP[ \\t]*+[.,;:!?…–—-]*+[ \\t]*+") to "$1",
+        Regex("(?m)^([ \\t]*+(?:(?:[-*+]|\\d+[.)])[ \\t]++)?)$GAP[ \\t]*+(?:[.,;:!?…–—-]++$PUNCT_END)?[ \\t]*+") to "$1",
         // No space before the punctuation that followed the code.
-        Regex("(?<![ \\t])[ \\t]*+$GAP[ \\t]*+(?=[.,;:!?…)\\]}\"'’”])") to "",
+        Regex("(?<![ \\t])[ \\t]*+$GAP[ \\t]*+(?=[.,;:!?…]$PUNCT_END|[)\\]}\"'’”])") to "",
         // Between words, one space; at a line edge, none.
         Regex("(?<=\\S)[ \\t]*+$GAP[ \\t]*+(?=\\S)") to " ",
         Regex("(?<![ \\t])[ \\t]*$GAP[ \\t]*") to "",

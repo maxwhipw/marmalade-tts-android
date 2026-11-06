@@ -97,6 +97,14 @@ This project follows [Semantic Versioning](https://semver.org/).
   coma cincuenta" and "US$ 5" "us dólar cinco". Pocket's French, Spanish
   and Italian voices now read "R$" (and French and Italian "US$") as reais
   and dollars too.
+- **"<", ">", "#1" and "&" are read in the sentence's language**: Kokoro in
+  French, Spanish, Italian, Portuguese and German (and Kitten with automatic
+  language on) skipped comparison signs, so "x < 7" was read "x 7" (now "x
+  menor que 7", "x inférieur à 7", "x kleiner als 7"), and Spanish and French
+  dropped the minus of "x > -2". Spanish and Italian read "#1" as "almohadilla
+  uno" and "cancelletto uno" (now "número uno", "numero uno"), French and
+  Portuguese as just "un" and "um"; Spanish read "Tom & Jerry" as "Tom
+  ampersand Jerry" and Italian as "Tom and Jerry" (now "y", "e").
 - **Kokoro German reads "%", "&" and math signs in German**: "50%" was read
   "fünfzig percent", "Kinder & Eltern" "Kinder and Eltern" and "2 × 3 = 6"
   "zwei times drei equals sechs".

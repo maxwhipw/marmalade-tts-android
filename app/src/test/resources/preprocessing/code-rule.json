@@ -1,0 +1,549 @@
+{
+  "_doc": "Cases for the `code` preprocessing rule (#52), shared with Android: the same inputs and outputs as marmalade-tts-android CodeRuleTest.kt (#143), one row per assertion, \"test\" naming the Kotlin test. \"run\" says how: code = the code rule alone; code+markdown, code+markdown+filename, markdown = those rules; profile = the engine's default profile; nonEnglish = the engine's profile on text it reads in another language. Each app runs them through its own pipeline, so whitespace is compared after its final collapse; \"cli\" holds the CLI's output where its collapse differs (it joins a blank line into one line break). The timing cases (long runs, many fences, long lists) and the \"on in every profile\" check are tests of their own.",
+  "cases": [
+    {
+      "test": "a backtick fence with an info string goes whole",
+      "run": "code",
+      "input": "Run this:\n```bash\nsudo apt update\nsudo apt install foo\n```\nThen restart.",
+      "want": "Run this.\nThen restart."
+    },
+    {
+      "test": "a fence with no info string goes whole",
+      "run": "code",
+      "input": "Before.\n```\nx = 1\ny = 2\n```\nAfter.",
+      "want": "Before.\nAfter."
+    },
+    {
+      "test": "a tilde fence with a language goes whole",
+      "run": "code",
+      "input": "Before.\n~~~python\nprint('hi')\n~~~\nAfter.",
+      "want": "Before.\nAfter."
+    },
+    {
+      "test": "bare tilde lines are scene breaks, not fences",
+      "run": "code",
+      "input": "Chapter one began.\n~~~\nThe middle scene.\n~~~\nThe final scene.",
+      "want": "Chapter one began.\n~~~\nThe middle scene.\n~~~\nThe final scene."
+    },
+    {
+      "test": "bare tilde lines are scene breaks, not fences",
+      "run": "code",
+      "input": "The end.\n~~~\nShe smiled. \"Senpai~~~ wait for me!\"\nThe final scene.",
+      "want": "The end.\n~~~\nShe smiled. \"Senpai~~~ wait for me!\"\nThe final scene."
+    },
+    {
+      "test": "bare tilde lines are scene breaks, not fences",
+      "run": "code",
+      "input": "A.\n~~~Interlude\nB.",
+      "want": "A.\n~~~Interlude\nB."
+    },
+    {
+      "test": "a longer fence closes only on a run at least as long",
+      "run": "code",
+      "input": "A.\n````md\n```\ninner\n```\n````\nB.",
+      "want": "A.\nB."
+    },
+    {
+      "test": "an indented fence in a list goes whole",
+      "run": "code",
+      "input": "1. Install:\n   ```sh\n   pnpm install\n   ```\n2. Run it.",
+      "want": "1. Install.\n2. Run it."
+    },
+    {
+      "test": "several blocks each go, the prose between them stays",
+      "run": "code",
+      "input": "First:\n```\na\n```\nSecond, the config:\n~~~toml\nb = 1\n~~~\nDone.",
+      "want": "First.\nSecond, the config.\nDone."
+    },
+    {
+      "test": "blank lines around a block keep the paragraphs",
+      "run": "code",
+      "input": "Intro.\n\n```\nls\n```\n\nOutro.",
+      "want": "Intro.\n\nOutro.",
+      "cli": "Intro.\nOutro."
+    },
+    {
+      "test": "an unclosed backtick fence runs to the end of the text",
+      "run": "code",
+      "input": "Run this:\n```bash\nrm -rf build\nmake all",
+      "want": "Run this."
+    },
+    {
+      "test": "a bare unclosed fence goes alone, the text after it stays",
+      "run": "code",
+      "input": "```\nThen restart the service.",
+      "want": "Then restart the service."
+    },
+    {
+      "test": "a bare unclosed fence goes alone, the text after it stays",
+      "run": "code",
+      "input": "Markdown fences use ```\nThat is all I know.",
+      "want": "Markdown fences use\nThat is all I know."
+    },
+    {
+      "test": "Windows line endings work too",
+      "run": "code",
+      "input": "Run this:\r\n```bash\r\nls -la\r\n```\r\nThen restart.",
+      "want": "Run this.\nThen restart."
+    },
+    {
+      "test": "a fence opened after text on its line goes",
+      "run": "code",
+      "input": "Run: ```bash\nsudo reboot\n```\nDone.",
+      "want": "Run.\nDone."
+    },
+    {
+      "test": "a closer glued to the last code line still closes",
+      "run": "code",
+      "input": "Try this.\n```\necho hi```\nThen stop.",
+      "want": "Try this.\nThen stop."
+    },
+    {
+      "test": "a fence on one line is an inline span",
+      "run": "code",
+      "input": "Type ```ls -la``` then enter.",
+      "want": "Type then enter."
+    },
+    {
+      "test": "a fence on one line is an inline span",
+      "run": "code",
+      "input": "Call ```foo()``` here.",
+      "want": "Call ```foo()``` here."
+    },
+    {
+      "test": "inline shell commands go",
+      "run": "code",
+      "input": "Now run `sudo apt update` it.",
+      "want": "Now run it."
+    },
+    {
+      "test": "inline shell commands go",
+      "run": "code",
+      "input": "Now run `git status` it.",
+      "want": "Now run it."
+    },
+    {
+      "test": "inline shell commands go",
+      "run": "code",
+      "input": "Now run `pnpm install` it.",
+      "want": "Now run it."
+    },
+    {
+      "test": "inline shell commands go",
+      "run": "code",
+      "input": "Now run `docker compose up` it.",
+      "want": "Now run it."
+    },
+    {
+      "test": "inline shell commands go",
+      "run": "code",
+      "input": "Now run `adb devices` it.",
+      "want": "Now run it."
+    },
+    {
+      "test": "inline shell commands go",
+      "run": "code",
+      "input": "Now run `cd app` it.",
+      "want": "Now run it."
+    },
+    {
+      "test": "inline flags, pipes, operators and variables go",
+      "run": "code",
+      "input": "Use `foo --verbose` it.",
+      "want": "Use it."
+    },
+    {
+      "test": "inline flags, pipes, operators and variables go",
+      "run": "code",
+      "input": "Use `make -j` it.",
+      "want": "Use it."
+    },
+    {
+      "test": "inline flags, pipes, operators and variables go",
+      "run": "code",
+      "input": "Use `cat a | wc` it.",
+      "want": "Use it."
+    },
+    {
+      "test": "inline flags, pipes, operators and variables go",
+      "run": "code",
+      "input": "Use `a && b` it.",
+      "want": "Use it."
+    },
+    {
+      "test": "inline flags, pipes, operators and variables go",
+      "run": "code",
+      "input": "Use `a || b` it.",
+      "want": "Use it."
+    },
+    {
+      "test": "inline flags, pipes, operators and variables go",
+      "run": "code",
+      "input": "Use `echo hi > out` it.",
+      "want": "Use it."
+    },
+    {
+      "test": "inline flags, pipes, operators and variables go",
+      "run": "code",
+      "input": "Use `$(date)` it.",
+      "want": "Use it."
+    },
+    {
+      "test": "inline flags, pipes, operators and variables go",
+      "run": "code",
+      "input": "Use `$HOME` it.",
+      "want": "Use it."
+    },
+    {
+      "test": "inline flags, pipes, operators and variables go",
+      "run": "code",
+      "input": "Use `${PATH}` it.",
+      "want": "Use it."
+    },
+    {
+      "test": "inline flags, pipes, operators and variables go",
+      "run": "code",
+      "input": "Use `$ whoami` it.",
+      "want": "Use it."
+    },
+    {
+      "test": "inline paths go",
+      "run": "code",
+      "input": "Open `/etc/hosts` it now.",
+      "want": "Open it now."
+    },
+    {
+      "test": "inline paths go",
+      "run": "code",
+      "input": "Open `~/.bashrc` it now.",
+      "want": "Open it now."
+    },
+    {
+      "test": "inline paths go",
+      "run": "code",
+      "input": "Open `./gradlew` it now.",
+      "want": "Open it now."
+    },
+    {
+      "test": "inline paths go",
+      "run": "code",
+      "input": "Open `../lib` it now.",
+      "want": "Open it now."
+    },
+    {
+      "test": "inline paths go",
+      "run": "code",
+      "input": "Open `C:\\Users\\me` it now.",
+      "want": "Open it now."
+    },
+    {
+      "test": "inline paths go",
+      "run": "code",
+      "input": "Open `src/main.kt` it now.",
+      "want": "Open it now."
+    },
+    {
+      "test": "inline paths go",
+      "run": "code",
+      "input": "Open `app/build.gradle.kts` it now.",
+      "want": "Open it now."
+    },
+    {
+      "test": "inline URLs go",
+      "run": "code",
+      "input": "See `https://example.com/a?b=1` it for more.",
+      "want": "See it for more."
+    },
+    {
+      "test": "inline URLs go",
+      "run": "code",
+      "input": "See `http://localhost:8080` it for more.",
+      "want": "See it for more."
+    },
+    {
+      "test": "inline URLs go",
+      "run": "code",
+      "input": "See `www.example.com` it for more.",
+      "want": "See it for more."
+    },
+    {
+      "test": "inline URLs go",
+      "run": "code",
+      "input": "See `ftp://host/file` it for more.",
+      "want": "See it for more."
+    },
+    {
+      "test": "a double-backtick span goes too",
+      "run": "code",
+      "input": "Run ``git log --oneline`` it now.",
+      "want": "Run it now."
+    },
+    {
+      "test": "plain words, identifiers and bare filenames stay",
+      "run": "code",
+      "input": "Set `config` here.",
+      "want": "Set `config` here."
+    },
+    {
+      "test": "plain words, identifiers and bare filenames stay",
+      "run": "code",
+      "input": "Set `true` here.",
+      "want": "Set `true` here."
+    },
+    {
+      "test": "plain words, identifiers and bare filenames stay",
+      "run": "code",
+      "input": "Set `foo()` here.",
+      "want": "Set `foo()` here."
+    },
+    {
+      "test": "plain words, identifiers and bare filenames stay",
+      "run": "code",
+      "input": "Set `config.json` here.",
+      "want": "Set `config.json` here."
+    },
+    {
+      "test": "plain words, identifiers and bare filenames stay",
+      "run": "code",
+      "input": "Set `git` here.",
+      "want": "Set `git` here."
+    },
+    {
+      "test": "plain words, identifiers and bare filenames stay",
+      "run": "code",
+      "input": "Set `and/or` here.",
+      "want": "Set `and/or` here."
+    },
+    {
+      "test": "plain words, identifiers and bare filenames stay",
+      "run": "code",
+      "input": "Set `x` here.",
+      "want": "Set `x` here."
+    },
+    {
+      "test": "English words that are also commands need a path or filename",
+      "run": "code",
+      "input": "Select `find all references` from the menu.",
+      "want": "Select `find all references` from the menu."
+    },
+    {
+      "test": "English words that are also commands need a path or filename",
+      "run": "code",
+      "input": "Then `make all` the changes.",
+      "want": "Then `make all` the changes."
+    },
+    {
+      "test": "English words that are also commands need a path or filename",
+      "run": "code",
+      "input": "Use `head first` order.",
+      "want": "Use `head first` order."
+    },
+    {
+      "test": "English words that are also commands need a path or filename",
+      "run": "code",
+      "input": "Then `cat notes.txt`.",
+      "want": "Then."
+    },
+    {
+      "test": "English words that are also commands need a path or filename",
+      "run": "code",
+      "input": "Then `make -C build`.",
+      "want": "Then."
+    },
+    {
+      "test": "old-style quotes in backticks stay",
+      "run": "code",
+      "input": "`go away!' he cried, `or I shall make you.' And > went.",
+      "want": "`go away!' he cried, `or I shall make you.' And > went."
+    },
+    {
+      "test": "old-style quotes in backticks stay",
+      "run": "code",
+      "input": "Run `grep 'foo bar' notes` it.",
+      "want": "Run it."
+    },
+    {
+      "test": "markdown then unwraps what stayed",
+      "run": "code+markdown",
+      "input": "Set `config` to `true`.",
+      "want": "Set config to true."
+    },
+    {
+      "test": "markdown then unwraps what stayed",
+      "run": "code+markdown+filename",
+      "input": "Edit `config.json`.",
+      "want": "Edit config dot J S O N."
+    },
+    {
+      "test": "no space is left before punctuation",
+      "run": "code",
+      "input": "Then run `npm test`.",
+      "want": "Then run."
+    },
+    {
+      "test": "no space is left before punctuation",
+      "run": "code",
+      "input": "Run `git pull`, then wait.",
+      "want": "Run, then wait."
+    },
+    {
+      "test": "no space is left before punctuation",
+      "run": "code",
+      "input": "Done (see `/var/log/syslog`).",
+      "want": "Done (see)."
+    },
+    {
+      "test": "no doubled spaces",
+      "run": "code",
+      "input": "Run  `ls -la`  it now.",
+      "want": "Run it now."
+    },
+    {
+      "test": "a colon that introduced only code ends the sentence",
+      "run": "code",
+      "input": "Run this: `sudo apt update`.",
+      "want": "Run this."
+    },
+    {
+      "test": "a colon that introduced only code ends the sentence",
+      "run": "code",
+      "input": "Run this: `sudo apt update`",
+      "want": "Run this."
+    },
+    {
+      "test": "a colon that introduced only code ends the sentence",
+      "run": "code",
+      "input": "Run this, then reboot: `sudo reboot`.",
+      "want": "Run this, then reboot."
+    },
+    {
+      "test": "a colon that introduced only code ends the sentence",
+      "run": "code",
+      "input": "Note: run `ls -la` it now.",
+      "want": "Note: run it now."
+    },
+    {
+      "test": "a sentence that was only code goes, punctuation and all",
+      "run": "code",
+      "input": "Update first. `sudo apt update`. Then reboot.",
+      "want": "Update first. Then reboot."
+    },
+    {
+      "test": "a sentence that was only code goes, punctuation and all",
+      "run": "code",
+      "input": "`sudo apt update`. Then reboot.",
+      "want": "Then reboot."
+    },
+    {
+      "test": "a sentence that was only code goes, punctuation and all",
+      "run": "code",
+      "input": "Ready? `git push`!",
+      "want": "Ready?"
+    },
+    {
+      "test": "a list of commands goes, its lead-in ends the sentence",
+      "run": "code",
+      "input": "Steps:\n- `git pull`\n- `pnpm install`\n- `pnpm test`\nThat's all.",
+      "want": "Steps.\nThat's all."
+    },
+    {
+      "test": "brackets and quotes that held only code go, nested too",
+      "run": "code",
+      "input": "Run the build (`./gradlew assemble`).",
+      "want": "Run the build."
+    },
+    {
+      "test": "brackets and quotes that held only code go, nested too",
+      "run": "code",
+      "input": "Type \"`ls -la`\" and press enter.",
+      "want": "Type and press enter."
+    },
+    {
+      "test": "brackets and quotes that held only code go, nested too",
+      "run": "code",
+      "input": "Run it (\"`make -j`\") now.",
+      "want": "Run it now."
+    },
+    {
+      "test": "a series of commands is one gap",
+      "run": "code",
+      "input": "Run `npm install`, `npm test`, and `npm run build`.",
+      "want": "Run."
+    },
+    {
+      "test": "a series of commands is one gap",
+      "run": "code",
+      "input": "Is it `git pull` or `git fetch`?",
+      "want": "Is it?"
+    },
+    {
+      "test": "a series of commands is one gap",
+      "run": "code",
+      "input": "Use `git pull` and `git push` to sync.",
+      "want": "Use to sync."
+    },
+    {
+      "test": "a list item that opened with code keeps its text",
+      "run": "code",
+      "input": "Flags:\n- `--verbose`: prints more\n- `-q` - says less",
+      "want": "Flags:\n- prints more\n- says less"
+    },
+    {
+      "test": "code alone leaves nothing",
+      "run": "code",
+      "input": "`sudo apt update`",
+      "want": ""
+    },
+    {
+      "test": "code alone leaves nothing",
+      "run": "code",
+      "input": "```\nls\n```",
+      "want": ""
+    },
+    {
+      "test": "code alone leaves nothing",
+      "run": "profile",
+      "engine": "kitten",
+      "input": "Run this:\n```\nls\n```",
+      "want": "Run this."
+    },
+    {
+      "test": "the full pipeline reads no code",
+      "run": "profile",
+      "engine": "kitten",
+      "input": "Install it:\n```bash\nsudo apt install foo -y\n```\nThen run `foo --help` or open `~/foo/config.toml`.",
+      "want": "Install it.\nThen run or open."
+    },
+    {
+      "test": "non-English utterances skip code too",
+      "run": "nonEnglish",
+      "engine": "kokoro",
+      "input": "Lancez ceci :\n```\nsudo apt update\n```\nPuis redémarrez avec `sudo reboot`.",
+      "want": "Lancez ceci.\nPuis redémarrez avec."
+    },
+    {
+      "test": "with the rule off, markdown unwraps code as before",
+      "run": "markdown",
+      "input": "Run `sudo apt update` now.\n```\nls\n```",
+      "want": "Run sudo apt update now.\nls"
+    },
+    {
+      "test": "punctuation glued to what follows isn't the code's",
+      "run": "code",
+      "input": "Run `ls -la` ![shot](a.png) now.",
+      "want": "Run ![shot](a.png) now."
+    },
+    {
+      "test": "punctuation glued to what follows isn't the code's",
+      "run": "code",
+      "input": "Done. `ls -la` ![a](b) ok.",
+      "want": "Done. ![a](b) ok."
+    },
+    {
+      "test": "punctuation glued to what follows isn't the code's",
+      "run": "code",
+      "input": "Look: ```py\nx = 1\n``` ![img](a.png) here.",
+      "want": "Look: ![img](a.png) here."
+    }
+  ]
+}

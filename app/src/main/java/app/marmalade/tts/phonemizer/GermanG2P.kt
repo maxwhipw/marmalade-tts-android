@@ -5,7 +5,8 @@ package app.marmalade.tts.phonemizer
 //
 // Mirrors misaki.de.DEG2P (via the executable spec app_german_g2p in
 // scratch/kokoro-german-lab/fixtures/gen_fixtures_de.py):
-//   1. normalize the text (GermanTextNormalizer).
+//   1. normalize the text (GermanTextNormalizer), after SymbolWords (#140; not
+//      in misaki, where espeak drops "<" and ">").
 //   2. Walk override-word matches. Non-override stretches become espeak
 //      spans; a punctuation-only stretch (no speakable char) is passed
 //      through literally instead of hitting espeak — espeak returns nothing
@@ -32,7 +33,10 @@ internal class GermanG2P(private val phonemizeSpan: (String) -> String) {
     }
 
     fun phonemes(text: String): String {
-        val normalized = GermanTextNormalizer.normalize(text)
+        // Comparison signs go into words first (#140): the normalizer spells
+        // the numbers out, after which "sieben > drei" is no longer a
+        // comparison [SymbolWords] can tell.
+        val normalized = GermanTextNormalizer.normalize(SymbolWords.apply(text, "de"))
 
         val parts = ArrayList<Part>()
         var cursor = 0

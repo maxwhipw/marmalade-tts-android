@@ -1344,7 +1344,16 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   an info string runs to the end. Old-style `quotes' and plain `words` stay
   for `markdown`. Its space runs are possessive and its repeats bounded
   (quadratic scans and stack overflow on 20K-space or 1000-item inputs, found
-  in review). It's in every default profile and in `STRUCTURAL`. The html rule strips only tag-shaped text
+  in review); each closer pattern is listed once per text and binary-searched
+  (`FenceClosers`, #147: many unclosed openers were quadratic). Punctuation
+  after a gap counts as the code's only before space, the end, more
+  punctuation or a closing bracket or quote (`PUNCT_END`, #147: the "!" of
+  "![img](a.png)" went with the code), and text with no code comes back
+  untouched, lone CRs included. It's in every default profile and in
+  `STRUCTURAL`. **The CLI's port must match**: `CodeRuleParityTest` runs the
+  CLI's fixture table (`src/test/resources/preprocessing/code-rule.json`, a
+  copy of the CLI's `ts/test/fixtures/code-rule.json`); a change to the rule
+  goes in both apps and both copies. The html rule strips only tag-shaped text
   (`<!--…-->|<[/!?]?[A-Za-z][^<>]*>`), and the currency rule reads a
   one-digit fraction as tenths and keeps a following scale word ("$1.5
   billion" → "1.5 billion dollars") (#121); the CLI's
@@ -1385,9 +1394,9 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   voice id and reads the pack's `languageCode`. Kokoro German runs no rule
   outside its defaults, which since #121 (CORRECT-8) leave out `percentage`,
   `math` and `ampersand`: espeak-de reads "50%", "&", "×", "=" itself.
-  **espeak drops a bare "<" or ">" in every language** (en, es, fr, de
-  checked), so on a narrowed voice "x < 7" reads "x 7", as on Pocket's
-  language engines.
+  **espeak drops a bare "<" or ">" in every language** (en, es, fr, it, pt,
+  de checked), so `SymbolWords` (below) writes words for them before espeak;
+  Pocket's language engines still drop them.
 - `preprocessing/EmojiProsody.kt` — detects emoji → emotion mapping
 - `preprocessing/ProsodyApplier.kt` — applies emotion to engine
   params (speed, energy)
@@ -1401,6 +1410,14 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   de noviembre de dos mil veintiséis", "R$ 12,50" → "doce reales con
   cincuenta"; espeak read "tres barra once barra…" and "ere dólar…"; clock
   times, percent and plain numbers espeak reads right, so they stay digits),
+  `SymbolWords` (es/fr/it/pt/de, before espeak, #140: a comparison between
+  numbers or words of up to three letters, "x < 7" → "x menor que 7", with
+  "≤"/"≥" and a negative operand's minus; "#1" → "número 1" in es/fr/it/pt;
+  a spaced "&" → "y"/"e" in es/it; espeak dropped "<"/">", read "#1" as
+  "almohadilla uno"/"cancelletto uno" and "&" as "ampersand"/"and"; tags,
+  arrows, hearts and menu paths ("Ajustes > Red > Wi-Fi": a chain reads only
+  if every link is a comparison) keep their signs; Kokoro German's `GermanG2P` runs it before
+  its normalizer, which would spell the numbers first),
   `DegreeFixups` (en/es/fr/it/pt/de, before espeak: "20 °C" → "20 grados
   Celsius"; espeak spells the scale letter, and drops the minus of "-5°" in
   Spanish, #138) and `EnPhonemeFixups` (English voices, after espeak: IPA
