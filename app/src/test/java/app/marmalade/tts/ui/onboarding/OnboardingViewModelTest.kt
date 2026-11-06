@@ -807,6 +807,83 @@ class OnboardingViewModelTest {
         assertFalse(vm.withoutVoice.value)
     }
 
+    // -- system Back mirrors vm.back() (#148) --------------------------------
+
+    @Test
+    fun backDuringADownloadStaysOnTheProgressStep() = runTest {
+        val download = CompletableDeferred<Result<Unit>>()
+        val installer = RecordingInstaller(behaviour = { Result.success(Unit) }, waitFor = download)
+        val vm = newViewModel(installer = installer)
+        vm.next()
+        vm.installSelected()
+
+        vm.back()
+
+        assertEquals("the step has no Back while it downloads", OnboardingStep.Installing, vm.step.value)
+        download.complete(Result.failure(java.io.IOException("offline")))
+        advanceUntilIdle()
+        vm.back()
+        assertEquals(OnboardingStep.EnginePick, vm.step.value)
+    }
+
+    @Test
+    fun backWalksEveryStepToTheStart() = runTest {
+        val vm = newViewModel(installer = KITTEN_ON_DISK)
+        vm.next()
+        vm.installSelected()
+        vm.next()
+        vm.prepareVoiceStep()
+        vm.selectedVoice.first { it != null }
+        vm.useVoice()
+        vm.advancePastBackground()
+        vm.advancePastNotifications()
+        assertEquals(OnboardingStep.SystemDefault, vm.step.value)
+
+        val walked = List(7) { vm.back(); vm.step.value }
+
+        assertEquals(
+            listOf(
+                OnboardingStep.NotificationPermission,
+                OnboardingStep.BackgroundUnrestricted,
+                OnboardingStep.ChooseVoice,
+                OnboardingStep.Installing,
+                OnboardingStep.EnginePick,
+                OnboardingStep.Welcome,
+                OnboardingStep.Welcome,
+            ),
+            walked,
+        )
+    }
+
+    @Test
+    fun backFromTheLastStepSkipsANotificationStepThatIsNotAsked() = runTest {
+        // Android 12 and below: the notification step moves straight on, so
+        // Back onto it would bounce straight back.
+        val vm = newViewModel(asksNotifications = false)
+        vm.next()
+        vm.skipEngineInstall()
+        vm.advancePastBackground()
+        vm.advancePastNotifications()
+
+        vm.back()
+
+        assertEquals(OnboardingStep.BackgroundUnrestricted, vm.step.value)
+    }
+
+    @Test
+    fun backFromAVoiceStepReachedBySkipReturnsToTheEngines() = runTest {
+        // Nothing was downloaded, so the progress step would list rows that
+        // never start, with Continue off and no Back.
+        val vm = newViewModel(installer = KITTEN_ON_DISK)
+        vm.next()
+        vm.skipEngineInstall()
+        assertEquals(OnboardingStep.ChooseVoice, vm.step.value)
+
+        vm.back()
+
+        assertEquals(OnboardingStep.EnginePick, vm.step.value)
+    }
+
     // -- no speed guesses while SpeedGuess is off (#145) --------------------
 
     @Test
@@ -903,9 +980,12 @@ class OnboardingViewModelTest {
         languages: List<Locale> = listOf(phone),
         /** Off as shipped ([app.marmalade.tts.perf.SpeedGuess]); the speed-verdict tests turn it on. */
         speedGuesses: Boolean = false,
+        asksNotifications: Boolean = true,
     ): OnboardingViewModel {
         val voiceDao = FakeDao(voices = voices)
-        return OnboardingViewModel(installer, settings, aliasDao, voiceDao, deviceProbe, player, speedGuesses) { languages }
+        return OnboardingViewModel(
+            installer, settings, aliasDao, voiceDao, deviceProbe, player, speedGuesses, asksNotifications,
+        ) { languages }
     }
 
     private fun alias(name: String) = VoiceAlias(
@@ -971,6 +1051,8 @@ private class NeverAnswers : DeviceProbeSource {
  */
 private class RecordingInstaller(
     private val behaviour: () -> Result<Unit>,
+    /** When set, every install waits for it and returns its result. */
+    private val waitFor: CompletableDeferred<Result<Unit>>? = null,
 ) : EngineInstaller(
     filesDir = { java.io.File("/tmp/onboarding-test-unused") },
     engineHandle = { /* no-op release */ },
@@ -996,7 +1078,7 @@ private class RecordingInstaller(
         onProgress: (InstallState.Downloading) -> Unit,
     ): Result<Unit> {
         installCalls += engineName
-        return behaviour()
+        return waitFor?.await() ?: behaviour()
     }
 }
 

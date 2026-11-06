@@ -1,5 +1,6 @@
 package app.marmalade.tts.ui.onboarding
 
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.ViewModel
@@ -229,6 +230,11 @@ class OnboardingViewModel internal constructor(
     private val player: SpeechPlayer,
     /** [SpeedGuess]; tests of the guessing path turn it on. */
     private val speedGuesses: Boolean = SpeedGuess.ENABLED,
+    /**
+     * The notification step asks (Android 13+). Below that it moves straight
+     * on, so Back from the last step skips it rather than bouncing off it.
+     */
+    private val asksNotifications: Boolean = true,
     /** The user's languages, first first ([UserLanguages]); tests hand in their own. */
     private val userLanguages: () -> List<Locale>,
 ) : ViewModel() {
@@ -240,7 +246,11 @@ class OnboardingViewModel internal constructor(
         voiceDao: VoiceMetaDao,
         deviceProbe: DeviceProbeSource,
         player: SpeechPlayer,
-    ) : this(installer, settings, aliasDao, voiceDao, deviceProbe, player, userLanguages = UserLanguages::current)
+    ) : this(
+        installer, settings, aliasDao, voiceDao, deviceProbe, player,
+        asksNotifications = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
+        userLanguages = UserLanguages::current,
+    )
 
     /**
      * Clock indirection for tests, mirroring [AliasViewModel.now]. Hilt's
@@ -411,7 +421,10 @@ class OnboardingViewModel internal constructor(
         _step.value = when (_step.value) {
             OnboardingStep.Welcome -> OnboardingStep.EnginePick
             OnboardingStep.EnginePick -> OnboardingStep.Installing
-            OnboardingStep.Installing -> OnboardingStep.ChooseVoice
+            OnboardingStep.Installing -> {
+                voiceStepFrom = OnboardingStep.Installing
+                OnboardingStep.ChooseVoice
+            }
             OnboardingStep.ChooseVoice -> OnboardingStep.BackgroundUnrestricted
             OnboardingStep.BackgroundUnrestricted -> OnboardingStep.NotificationPermission
             OnboardingStep.NotificationPermission -> OnboardingStep.SystemDefault
@@ -419,14 +432,24 @@ class OnboardingViewModel internal constructor(
         }
     }
 
-    /** Move back. The Welcome step is the back-stop — no-op when already there. */
+    /**
+     * Move back: the on-screen Back buttons and system Back (#148) alike. The
+     * Welcome step is the back-stop — no-op when already there (system Back
+     * leaves the app there instead). The progress step has no Back button and
+     * stays put while anything downloads: going back would leave the
+     * downloads running behind a picker that could start them again.
+     */
     fun back() {
         stopPreview()
         _step.value = when (_step.value) {
             OnboardingStep.Welcome -> OnboardingStep.Welcome
             OnboardingStep.EnginePick -> OnboardingStep.Welcome
-            OnboardingStep.Installing -> OnboardingStep.EnginePick
-            OnboardingStep.ChooseVoice -> OnboardingStep.Installing
+            OnboardingStep.Installing -> if (_installStates.value.values.any { it.inFlight }) {
+                OnboardingStep.Installing
+            } else {
+                OnboardingStep.EnginePick
+            }
+            OnboardingStep.ChooseVoice -> voiceStepFrom
             // Back to where the user skipped from: they may download after all.
             OnboardingStep.BackgroundUnrestricted -> if (_withoutVoice.value) {
                 _withoutVoice.value = false
@@ -435,9 +458,23 @@ class OnboardingViewModel internal constructor(
                 OnboardingStep.ChooseVoice
             }
             OnboardingStep.NotificationPermission -> OnboardingStep.BackgroundUnrestricted
-            OnboardingStep.SystemDefault -> OnboardingStep.NotificationPermission
+            OnboardingStep.SystemDefault -> if (asksNotifications) {
+                OnboardingStep.NotificationPermission
+            } else {
+                OnboardingStep.BackgroundUnrestricted
+            }
         }
     }
+
+    /**
+     * The step the voice step was reached from, for Back: the downloads, or
+     * the engine picker when Skip found a voice already on disk (its progress
+     * step would list rows that never start, with Continue off).
+     */
+    private var voiceStepFrom = OnboardingStep.Installing
+
+    private val InstallState.inFlight: Boolean
+        get() = this is InstallState.Downloading || this is InstallState.Extracting
 
     /**
      * Kick off installs for every currently-selected engine.
@@ -497,7 +534,12 @@ class OnboardingViewModel internal constructor(
                 val onDisk = probeInstalledVoiceAssets(installer, anyCloudKeySet = false).engines.isNotEmpty()
                 // The user may have moved on (Back, Install) while the disk was checked.
                 if (_step.value != OnboardingStep.EnginePick) return@launch
-                if (onDisk) _step.value = OnboardingStep.ChooseVoice else continueWithoutVoice()
+                if (onDisk) {
+                    voiceStepFrom = OnboardingStep.EnginePick
+                    _step.value = OnboardingStep.ChooseVoice
+                } else {
+                    continueWithoutVoice()
+                }
             } finally {
                 skipping = false
             }
