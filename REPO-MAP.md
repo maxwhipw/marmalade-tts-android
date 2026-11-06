@@ -1344,7 +1344,16 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   an info string runs to the end. Old-style `quotes' and plain `words` stay
   for `markdown`. Its space runs are possessive and its repeats bounded
   (quadratic scans and stack overflow on 20K-space or 1000-item inputs, found
-  in review). It's in every default profile and in `STRUCTURAL`. The html rule strips only tag-shaped text
+  in review); each closer pattern is listed once per text and binary-searched
+  (`FenceClosers`, #147: many unclosed openers were quadratic). Punctuation
+  after a gap counts as the code's only before space, the end, more
+  punctuation or a closing bracket or quote (`PUNCT_END`, #147: the "!" of
+  "![img](a.png)" went with the code), and text with no code comes back
+  untouched, lone CRs included. It's in every default profile and in
+  `STRUCTURAL`. **The CLI's port must match**: `CodeRuleParityTest` runs the
+  CLI's fixture table (`src/test/resources/preprocessing/code-rule.json`, a
+  copy of the CLI's `ts/test/fixtures/code-rule.json`); a change to the rule
+  goes in both apps and both copies. The html rule strips only tag-shaped text
   (`<!--…-->|<[/!?]?[A-Za-z][^<>]*>`), and the currency rule reads a
   one-digit fraction as tenths and keeps a following scale word ("$1.5
   billion" → "1.5 billion dollars") (#121); the CLI's

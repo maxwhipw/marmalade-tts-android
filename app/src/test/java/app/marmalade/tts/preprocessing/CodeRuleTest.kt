@@ -18,6 +18,8 @@ class CodeRuleTest {
     private val preprocessor = Preprocessor(rulesByName = PreprocessingRules.ALL.associateBy { it.name })
 
     private fun code(text: String) = preprocessor.apply(text, setOf("code"))
+    /** The rule alone, without the pipeline's whitespace collapse. */
+    private fun rule(text: String) = PreprocessingRules.ALL.first { it.name == "code" }.transform(text)
     private fun kitten(text: String) = preprocessor.apply(text, EngineProfiles.defaultsFor("kitten-direct-v0_8"))
 
     // ── fenced blocks ───────────────────────────────────────────────
@@ -250,6 +252,34 @@ class CodeRuleTest {
         val list = "Steps:\n" + "- `git pull`\n".repeat(1_000) + "Done."
         assertEquals("Steps.\nDone.", code(list))
         assertEquals("Run.", code("Run " + "`ls -la` ".repeat(5_000) + "."))
+    }
+
+    @Test(timeout = 5_000)
+    fun `openers with no closing line stay fast`() {
+        // #147 (found by the CLI): each searched the rest of the text for a closer.
+        assertTrue('`' !in rule("x ```bash\n".repeat(20_000)))
+        val tildes = "~~~py\n".repeat(20_000)
+        assertEquals(tildes, rule(tildes))
+    }
+
+    // ── punctuation and untouched text (#147, found by the CLI) ─────
+
+    @Test
+    fun `an image link's bang isn't the code's punctuation`() {
+        assertEquals("Run ![shot](a.png) now.", code("Run `ls -la` ![shot](a.png) now."))
+        assertEquals("Done. ![a](b) ok.", code("Done. `ls -la` ![a](b) ok."))
+        assertEquals("über ![img](a.png)", code("über ```sh\nls\n``` ![img](a.png)"))
+        // Punctuation before a space, the end, more punctuation or a closing bracket still goes.
+        assertEquals("Run this.", code("Run this, `ls -la`."))
+        assertEquals("Done. Next", code("Done. `ls -la`. Next"))
+        assertEquals("(Run it.)", code("(Run it, `ls -la`.)"))
+    }
+
+    @Test
+    fun `text with no code comes back untouched`() {
+        val prose = "Chapter one.\r\n\r\nShe said: \"go away!\" Then\rshe left (quietly), and that was that."
+        assertEquals(prose, rule(prose))
+        assertEquals("~~~\nscene\r~~~", rule("~~~\nscene\r~~~"))
     }
 
     @Test
