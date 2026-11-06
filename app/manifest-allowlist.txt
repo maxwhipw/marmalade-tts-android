@@ -1,7 +1,8 @@
-# Every permission and auto-start component the app's merged manifests may
-# declare (#127). check<Variant>ManifestAllowlist (app/build.gradle.kts) fails
-# the variant's APK, AAB and unit tests on any entry this list doesn't name,
-# and on any line here the manifest no longer has.
+# Every permission, auto-start component and application hook the app's
+# merged manifests may declare (#127, #149). check<Variant>ManifestAllowlist
+# (app/build.gradle.kts) fails the variant's APK, AAB, install and unit tests
+# on any entry this list doesn't name, and on any line here the manifest no
+# longer has.
 #
 # Before adding a line, find out which library brought the entry (the
 # manifest-merger report in app/build/outputs/logs/) and what it does. No
@@ -11,12 +12,25 @@
 #
 # <kind> <name> [selector ...]
 #   kind      uses-permission (uses-permission-sdk-23 too), permission,
-#             provider, receiver, service, startup (an androidx.startup
-#             initializer: meta-data with android:value="androidx.startup")
-#   name      android:name; a permission named after the app is written
-#             ${applicationId}.NAME, since .debug and .rc builds differ
+#             provider, receiver, service, instrumentation, startup (an
+#             androidx.startup initializer: meta-data with
+#             android:value="androidx.startup"), and <application>'s
+#             attributes: application (its android:name),
+#             appComponentFactory, backupAgent, zygotePreloadName,
+#             networkSecurityConfig, allowBackup, fullBackupContent,
+#             dataExtractionRules, usesCleartextTraffic
+#   name      android:name (or the attribute's value); a permission named
+#             after the app is written ${applicationId}.NAME, since .debug
+#             and .rc builds differ
 #   selector  limits the line to a build type, flavor or variant name
 #             (debug, play, fdroidRelease ...); none means every variant
+
+# The application and the hooks on <application>
+application app.marmalade.tts.MarmaladeTtsApplication       # ours: Hilt's entry point
+appComponentFactory androidx.core.app.CoreComponentFactory  # androidx.core: creates the components, nothing else
+allowBackup false                                           # no backup at all (main AndroidManifest.xml)
+dataExtractionRules @xml/data_extraction_rules              # Android 12+: no cloud backup; a device transfer leaves the API keys behind
+usesCleartextTraffic false                                  # no plain HTTP; a library asking for it fails the merge
 
 # Permissions
 uses-permission android.permission.INTERNET                               # downloads, cloud voices, shared links (AndroidManifest.xml says which)

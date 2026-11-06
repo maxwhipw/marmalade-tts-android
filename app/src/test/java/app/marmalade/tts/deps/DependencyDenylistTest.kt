@@ -6,7 +6,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * No telemetry, analytics or ad library in the dependency graph (#127).
+ * No telemetry, analytics or ad library in the dependency graph (#127, #149).
  *
  * Reads app/gradle.lockfile, which pins every resolved dependency of every
  * configuration, so this runs in the merge gate on each change without a
@@ -58,6 +58,8 @@ class DependencyDenylistTest {
             "com.google.android.gms:play-services-ads:23.6.0",
             "com.google.android.gms:play-services-ads-lite:23.6.0",
             "com.google.android.gms:play-services-analytics:18.1.1",
+            "com.google.android.gms:play-services-tagmanager:18.3.0",
+            "com.google.android.gms:play-services-tagmanager-v4-impl:18.3.0",
             "com.google.android.datatransport:transport-runtime:3.3.0",
             "io.sentry:sentry-android:7.18.0",
             "com.bugsnag:bugsnag-android:6.10.0",
@@ -100,7 +102,7 @@ class DependencyDenylistTest {
     @Test
     fun lookAlikeGroupsAreAllowed() {
         listOf(
-            // Play services other than measurement, ads and analytics (none in the app today).
+            // Play services other than measurement, ads, analytics and Tag Manager (none in the app today).
             "com.google.android.gms:play-services-base:18.5.0",
             "com.huawei.hms:base:6.13.0.300",
             // Facebook libraries that aren't its app SDK.
@@ -111,6 +113,18 @@ class DependencyDenylistTest {
             "io.sentryless:core:1.0.0",
             "androidx.core:core:1.15.0",
         ).forEach { assertEquals(it, emptyList<String>(), DependencyDenylist.violations(listOf(line(it)))) }
+    }
+
+    @Test
+    fun packagedBytesGuardDeniesTheSameGroups() {
+        // app/build.gradle.kts keeps its own copy, for the dependency list in an AAB (#149).
+        val script = File("build.gradle.kts").readText()
+        val start = "val mavenGroups = listOf("
+        assertTrue("no mavenGroups in app/build.gradle.kts", start in script && "val dependencyRules" in script)
+        val lists = script.substringAfter(start).substringBefore("val dependencyRules")
+        val missing = (DependencyDenylist.deniedGroups + DependencyDenylist.deniedArtifacts.flatMap { (group, prefixes) -> prefixes + group })
+            .filter { "\"$it\"" !in lists }
+        assertEquals("Add these to mavenGroups or mavenArtifacts in app/build.gradle.kts", emptyList<String>(), missing)
     }
 
     @Test
@@ -127,7 +141,7 @@ internal object DependencyDenylist {
     data class Coordinate(val group: String, val artifact: String, val version: String)
 
     /** Groups denied outright, with their subgroups (`io.sentry` covers `io.sentry.android`). */
-    private val deniedGroups = listOf(
+    val deniedGroups = listOf(
         // Telemetry, crash reporting, analytics.
         "com.google.firebase",
         "com.google.android.datatransport",
@@ -168,6 +182,12 @@ internal object DependencyDenylist {
         "com.mopub",
     )
 
+    /** Artifacts denied within groups that are allowed otherwise, by prefix. */
+    val deniedArtifacts = mapOf(
+        "com.google.android.gms" to listOf("play-services-measurement", "play-services-ads", "play-services-analytics", "play-services-tagmanager"),
+        "com.huawei.hms" to listOf("ads", "hianalytics"),
+    )
+
     /** `group:artifact:version=configurations`; null for comments and the `empty=` line. */
     fun parse(line: String): Coordinate? {
         val gav = line.substringBefore('=').trim()
@@ -183,9 +203,7 @@ internal object DependencyDenylist {
 
     private fun denied(c: Coordinate): Boolean = when {
         c.group == "com.microsoft.onnxruntime" -> onnxRuntimeHasTelemetry(c.version)
-        c.group == "com.google.android.gms" ->
-            listOf("play-services-measurement", "play-services-ads", "play-services-analytics").any { c.artifact.startsWith(it) }
-        c.group == "com.huawei.hms" -> listOf("ads", "hianalytics").any { c.artifact.startsWith(it) }
+        c.group in deniedArtifacts -> deniedArtifacts.getValue(c.group).any { c.artifact.startsWith(it) }
         else -> deniedGroups.any { c.group == it || c.group.startsWith("$it.") }
     }
 
