@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.annotation.StringRes
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -119,8 +120,11 @@ import app.marmalade.tts.ui.theme.riseIn
 //     │    → vm.skipVoiceStep() when an alias already exists; "Skip" →
 //     │    vm.continueWithoutVoice() when nothing can speak (#145)
 //     │
-//     └── Battery → Notifications → System default → vm.finish() +
-//          onComplete(vm.withoutVoice): the host opens Engines without a voice
+//     ├── Battery → Notifications → System default → vm.finish() +
+//     │    onComplete(vm.withoutVoice): the host opens Engines without a voice
+//     │
+//     └── system Back (key or gesture) → vm.back(), like the on-screen Back
+//          (#148); on Welcome it leaves the app
 // -----------------------------------------------------------------------------
 
 /**
@@ -159,6 +163,11 @@ fun OnboardingScreen(
     val probeDone by viewModel.probeDone.collectAsStateWithLifecycle()
     val recommendation by viewModel.recommendation.collectAsStateWithLifecycle()
     val context = LocalContext.current
+
+    // System Back steps back through setup like the on-screen Back (#148);
+    // it used to close the app from any step. Welcome has nowhere to go back
+    // to, so Back leaves the app there as before.
+    BackHandler(enabled = step != OnboardingStep.Welcome, onBack = viewModel::back)
 
     // Each step arrives with the lab's rise (8 dp up and a fade) while the
     // last one fades out (#83). Each content is keyed by its own step.

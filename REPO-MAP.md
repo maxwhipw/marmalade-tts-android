@@ -1964,7 +1964,16 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   ticks nothing, and the list scrolls back to the top whenever its order changes.
   `finish()` flips the onboarded flag. A failed install
   row keeps the installer's own `Failed` (localized via
-  `installFailureText`) and offers Retry + "Remove download".
+  `installFailureText`) and offers Retry + "Remove download". **System Back (#148)** is one `BackHandler`
+  in `OnboardingScreen` calling `vm.back()`, the on-screen Back's path, off
+  on Welcome so Back leaves the app there. So `back()` must be right from
+  every step, including those with no Back button: Installing stays put
+  while a row is Downloading/Extracting (the downloads would run on behind a
+  picker that can start them again), ChooseVoice returns to where it was
+  entered from (`voiceStepFrom`: the picker after a Skip that found a voice
+  on disk, whose progress step would list rows that never start), and
+  SystemDefault skips the notification step below Android 13
+  (`asksNotifications`), which would otherwise move straight back on.
 - `MainActivity.kt` — decides between `OnboardingScreen` and `AppRoot`
   based on `onboarded` flag; sets theme via `MarmaladeTtsTheme`.
 - `ui/SettingsLinks.kt` + `ui/SystemSettings.kt` (#53, ported from
