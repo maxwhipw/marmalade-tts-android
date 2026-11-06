@@ -547,11 +547,14 @@ abstract class TelemetryManifestGuard : DefaultTask() {
     }
 }
 
-// check<Variant>ManifestAllowlist (#127) fails the variant's APK, AAB and unit
-// tests when its merged manifest has a permission or an auto-start component
-// (provider, receiver, service, androidx.startup initializer) that
-// app/manifest-allowlist.txt doesn't list for that variant, or when the list
-// names one the manifest no longer has. A library that adds a component under
+// check<Variant>ManifestAllowlist (#127, #149) fails the variant's APK, AAB,
+// install and unit tests when its merged manifest has a permission, an
+// auto-start component (provider, receiver, service, instrumentation,
+// androidx.startup initializer) or a hook on <application> (its class,
+// appComponentFactory, backupAgent, zygotePreloadName, networkSecurityConfig,
+// and the backup and cleartext settings) that app/manifest-allowlist.txt
+// doesn't list for that variant, or when the list names one the manifest no
+// longer has. A library that adds a component under
 // any name, the way ORT's telemetry gets in, stops here until someone reads it
 // and adds the line. Activities aren't listed: nothing starts them on its own.
 abstract class ManifestAllowlistGuard : DefaultTask() {
@@ -582,7 +585,7 @@ abstract class ManifestAllowlistGuard : DefaultTask() {
                 buildString {
                     append("The merged manifest ${manifest.get().asFile} doesn't match $listFile (see #127):")
                     problems.forEach { append("\n  $it") }
-                    append("\nA new permission or auto-start component needs a reason to exist (no telemetry, ")
+                    append("\nA new permission, auto-start component or application hook needs a reason to exist (no telemetry, ")
                     append("PRIVACY.md); once it has one, add its line to $listFile. Remove lines the app no longer has.")
                 },
             )
@@ -598,12 +601,21 @@ abstract class ManifestAllowlistGuard : DefaultTask() {
                 val listed = if (kind.endsWith("permission") && name.startsWith("$appId.")) "\${applicationId}" + name.removePrefix(appId) else name
                 found += "$kind $listed"
             }
-            for (tag in listOf("uses-permission", "uses-permission-sdk-23", "permission", "provider", "receiver", "service")) {
+            for (tag in listOf("uses-permission", "uses-permission-sdk-23", "permission", "provider", "receiver", "service", "instrumentation")) {
                 val nodes = doc.getElementsByTagName(tag)
                 for (i in 0 until nodes.length) {
                     val name = (nodes.item(i) as org.w3c.dom.Element).getAttribute("android:name")
                     add(if (tag == "uses-permission-sdk-23") "uses-permission" else tag, name)
                 }
+            }
+            // Code or configuration Android loads for the whole app before any component runs (#149).
+            val application = doc.getElementsByTagName("application").item(0) as org.w3c.dom.Element?
+            val hooks = listOf("name", "appComponentFactory", "backupAgent", "zygotePreloadName", "networkSecurityConfig") +
+                // What may leave the device in a backup, and whether plain HTTP is allowed.
+                listOf("allowBackup", "fullBackupContent", "dataExtractionRules", "usesCleartextTraffic")
+            for (attribute in hooks) {
+                val value = application?.getAttribute("android:$attribute").orEmpty()
+                if (value.isNotEmpty()) add(if (attribute == "name") "application" else attribute, value)
             }
             val meta = doc.getElementsByTagName("meta-data")
             for (i in 0 until meta.length) {
@@ -1019,6 +1031,20 @@ abstract class NoTrackingGuardsSelfTest : DefaultTask() {
         )) {
             caught("dex: $name", why, scan(apk("classes2.dex" to bytes("dex\n035\u0000\u0030$name\u0000"))))
         }
+        // #149, porting STT 26e61161: <application>'s hooks and instrumentation are on the list too.
+        caught(
+            "manifest: an unlisted appComponentFactory",
+            "not on the list: appComponentFactory com.example.Factory",
+            manifest("<application android:appComponentFactory=\"com.example.Factory\"/>", ""),
+        )
+        caught("manifest: an unlisted instrumentation", "not on the list: instrumentation com.example.Instrument", manifest("<application/><instrumentation android:name=\"com.example.Instrument\"/>", ""))
+        passed(
+            "manifest: listed application hooks",
+            manifest(
+                "<application android:name=\"app.marmalade.tts.App\" android:allowBackup=\"false\"/>",
+                "application app.marmalade.tts.App\nallowBackup false",
+            ),
+        )
 
         if (wrong.isNotEmpty()) {
             throw GradleException("The no-tracking guards' self-test failed (#149):\n" + wrong.joinToString("\n"))
@@ -1059,7 +1085,7 @@ androidComponents {
             val flavors = android.productFlavors.names
             knownSelectors.set(buildTypes + flavors + flavors.flatMap { f -> buildTypes.map { f + it.replaceFirstChar(Char::uppercase) } })
         }
-        tasks.matching { it.name in setOf("assemble$cap", "bundle$cap", "test${cap}UnitTest") }
+        tasks.matching { it.name in setOf("assemble$cap", "install$cap", "bundle$cap", "test${cap}UnitTest") }
             .configureEach { dependsOn(manifestGuard, allowlistGuard) }
         // dependsOn, not finalizedBy: nothing counts as built or gets installed before its scan passed.
         val apkGuard = tasks.register<PackagedBytesGuard>("check${cap}ApkContents") {
