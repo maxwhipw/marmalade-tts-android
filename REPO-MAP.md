@@ -1932,7 +1932,9 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   Engines tab once (`openEngines`, a saveable one-shot). Every screen copes
   with no voice: Speak's Speak button shows "Tap to install …" (→ Engines),
   the Aliases editor's voice sheet says to install an engine from the Engines
-  tab, and system TTS answers ERROR_NOT_INSTALLED_YET (#112b). While speed
+  tab, the reader names the engine it would read with (no primary alias: the
+  Narrator's `DEFAULT_VOICE`, Kitten; "Kitten TTS Nano engine not
+  installed"), and system TTS answers ERROR_NOT_INSTALLED_YET (#112b). While speed
   guesses are off (above) there is no phone check: the step shows its cards at
   once. The step shows only working dots ("Checking your phone…") and disables
   Install until `probeDone` (#76): set when the check gives a verdict, no

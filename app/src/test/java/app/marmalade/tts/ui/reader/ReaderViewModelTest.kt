@@ -14,6 +14,7 @@ import app.marmalade.tts.lang.VoiceChoice
 import app.marmalade.tts.reader.ReaderVoicePicker
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.install.EngineCatalog
+import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.playback.NarratorConfig
 import app.marmalade.tts.playback.NarratorHarness
 import app.marmalade.tts.playback.ResolveTarget
@@ -257,14 +258,22 @@ class ReaderViewModelTest {
         )
     }
 
+    /**
+     * #145: with no voice yet (setup skipped) there is no primary alias, and
+     * the Narrator reads with its default voice, Kitten's: the error names it.
+     * (The harness answers every engine with its one fake engine.)
+     */
     @Test
-    fun `a missing engine with no primary alias reads as a plain failure`() = runTest {
+    fun `a missing engine with no primary alias names the default voice's engine`() = runTest {
         val vm = newViewModel(extraction = threeBlocks())
         h.kokoro.installed = false
         vm.state.first()
         h.run(3_000)
 
-        assertEquals(ReaderPlaybackError.Failed, vm.playbackError.first())
+        assertEquals(
+            ReaderPlaybackError.EngineNotInstalled(EngineCatalog.byName(KittenDirectVoiceCatalog.ENGINE)!!.displayName),
+            vm.playbackError.first(),
+        )
     }
 
     @Test

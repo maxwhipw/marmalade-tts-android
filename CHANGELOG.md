@@ -46,7 +46,8 @@ This project follows [Semantic Versioning](https://semver.org/).
   you can get into the app without an internet connection (or before moving
   your voices over from another phone) and download a voice later. Skipping
   with no voice finishes setup and opens the Engines tab; if every download
-  fails, the voice step offers Skip too.
+  fails, the voice step offers Skip too. Until a voice is installed, reader
+  mode says which engine it needs instead of "Synthesis failed".
 - **No more guessed speed warnings**: setup and the Engines screen no longer
   label engines "May be slow on this device" or pick the recommended engine
   from a guess at your phone's speed, and the speed warning in the alias
