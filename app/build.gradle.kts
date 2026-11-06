@@ -532,18 +532,22 @@ abstract class TelemetryManifestGuard : DefaultTask() {
 
     @TaskAction
     fun scan() {
-        val text = manifest.get().asFile.readText()
-        val hits = listOf(
-            "onnxruntime_telemetry_initializer",
-            "ai.onnxruntime.TelemetryInitializer",
-            "android.permission.ACCESS_NETWORK_STATE",
-        ).filter { it in text }
+        val hits = hits(manifest.get().asFile.readText())
         if (hits.isNotEmpty()) {
             throw GradleException(
                 "Telemetry entries in the merged manifest ${manifest.get().asFile} (see #126, REPO-MAP " +
                     "\"Engines\"): " + hits.joinToString(", "),
             )
         }
+    }
+
+    companion object {
+        /** The telemetry entries in a merged manifest's [text]; checkNoTrackingGuards tests it. */
+        fun hits(text: String) = listOf(
+            "onnxruntime_telemetry_initializer",
+            "ai.onnxruntime.TelemetryInitializer",
+            "android.permission.ACCESS_NETWORK_STATE",
+        ).filter { it in text }
     }
 }
 
