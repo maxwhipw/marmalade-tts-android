@@ -734,6 +734,37 @@ When investigating **{concern}**, start at **{files}**:
     `preprocessForPocket`, whose trailing `.` is a token), and the
     frame cap is cut to the rows left (`PocketCacheShapes.frameBudget`,
     logs `Frame cap … cut to …`).
+  - **Where EOS ends a chunk** (#101, `pocket/PocketEosGate`): upstream stops
+    `framesAfterEos` frames after the first frame whose `eos_logit` passes −4.
+    Pocket Portuguese often passed it for a frame or two at the end of a short
+    opening sentence merged into the chunk ("Bom dia.", "Cuidado!", "Pronto.")
+    and dropped the rest. The text pipeline was fine: the whole chunk reached the
+    model. The rate was the same on desktop ORT, the x86 emulator and the 6a, so
+    it isn't device numerics. At a real end the logit climbs on: pt median
+    peak +15.7 within the 3 frames after a crossing, which the chunk renders
+    anyway. So a crossing whose logit doesn't reach 0 within those 3 frames is
+    ignored, and confirmed ends stop on the same frame as before.
+    - Measured pt early stops (2+ final words missing, Whisper) before → after:
+      desktop 8.2% → 3.0% (600 renders), emulator 8.6 → 4.4% (360),
+      6a 8.3 → 4.4% (360), on a corpus heavy on short openings.
+    - The shipped default measured on the 6a: 5 of 120 pt renders stopped early
+      (4.2%); the old rule would have stopped 9 of the same 120 early. All 60
+      English renders stopped on the old rule's frame.
+    - English: 0 early stops before and after; no real end moved in 480 renders.
+      A fixed-seed emulator A/B had all 40 English renders and 80 of 84 pt
+      byte-identical; the other 4 were early stops that now finish.
+    - Higher confirm levels (3, 5, 7) also catch the stops where the logit
+      spikes as hard as a real end (+5 to +7.5, mostly "Cuidado!" on javert),
+      but they let some real ends run on into a babbled extra word ("…próxima?
+      Falou."), and at 5 they move English ends by 0.24 s. That's a product
+      call, so the default stays 0.
+    - Upstream's later `_MIN_FRAMES_BEFORE_EOS = 6` changes nothing on this
+      data: the earliest early crossing was at frame 6.
+    - A frames-per-token floor would catch most of the rest in pt (early stops
+      ≤ 1.67, real ends ≥ 1.92 on the 6a), but English real ends go down to 1.53.
+    - Study, tracer, device driver and scorer: `~/coding/scratch/pocket-eos-101/`
+      on the hub. Logs: `EOS candidate at frame N ignored: peak logit …`, and
+      `ignored=` in the `Pocket chunk` summary.
   - **Streamed render** (`streamChunks`, "E"): frames go to the decoder in
     slices while the AR loop runs; by default the decoder runs on its own
     coroutine (`pocket.stream=inline` decodes on the AR thread). The decoder's
@@ -802,7 +833,8 @@ When investigating **{concern}**, start at **{files}**:
   - Debug knobs (`EngineDevKnobs`): `pocket.xnnpack`, `pocket.spin`,
     `pocket.<text|enc|dec|main|flow>.threads` (`PocketSessionPlan`),
     `pocket.stream=inline`, `pocket.decode=<frames>`, `pocket.decodeSafety`, `pocket.seed` (bit-exact
-    A/B), `pocket.ortProfile=<requests>`, `pocket.file.<graph>` (sideloaded
+    A/B), `pocket.eosConfirm=<logit>` (−4 = the old stop rule), `pocket.eosTrace=true` (every frame's
+    EOS logit per chunk, `EOS trace chunk i:`), `pocket.ortProfile=<requests>`, `pocket.file.<graph>` (sideloaded
     graph), `pocket.cacheLen`, `pocket.mimiCap`. Logcat `StreamPerf`: per chunk
     `pocket chunk=i prof …` (AR split main/state/flow) and `… decode=…`, per
     slice `pocket slice …`, per request `pocket hold=…`, per held chunk `pocket chunk-mode release …`. Bench driver and
