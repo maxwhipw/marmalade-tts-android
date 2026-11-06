@@ -155,7 +155,10 @@ whole sentences anyway and logs no such line.
   (`EFFECTIVE_RTF_THRESHOLD`). Since #54 the same decision puts the engine in
   chunk mode, so on the reference phone "warns" and `mode=chunk` agree. The
   gate reads those constants from the Kotlin, so retuning a cost retunes the
-  gate.
+  gate. **While `perf/SpeedGuess.kt` is off (#145)** the app makes no
+  prediction for the warning: a fresh install never warns (chunk mode still
+  follows the prediction). The gate reads that switch too, so any long gap
+  while streaming then fails as an unwarned one.
 - **Which cores this measures** (#50). Android's TTS manager
   (system_server) binds the engine for every client with
   `BIND_SCHEDULE_LIKE_TOP_APP`, so a system-TTS engine runs on the

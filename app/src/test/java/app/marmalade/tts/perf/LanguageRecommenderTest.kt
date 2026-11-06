@@ -41,7 +41,8 @@ class LanguageRecommenderTest {
         probe: DeviceProbe?,
         offered: List<EngineDescriptor> = fdroid,
         preferred: Map<String, PreferredEngine> = PocketLanguages.PREFERRED_ENGINE,
-    ) = LanguageRecommender.recommend(tags.split(",").map(Locale::forLanguageTag), probe, offered, preferred)
+        guesses: Boolean = true,
+    ) = LanguageRecommender.recommend(tags.split(",").map(Locale::forLanguageTag), probe, offered, preferred, guesses)
 
     private fun LocaleRecommendation.byLanguage() = picks.associate { it.language.toLanguageTag() to it.engine }
 
@@ -172,6 +173,21 @@ class LanguageRecommenderTest {
         assertEquals(listOf(kokoroDe, kitten), recommend("de-DE,en-US", null).engines)
         assertEquals(listOf(pocketDe, kitten), recommend("de-DE,en-US", null, preferred = pocketFirst).engines)
         assertFalse(recommend("ja-JP", null).mayBeSlow(kokoro))
+    }
+
+    @Test
+    fun `with guesses off a probe changes nothing but the static picks stand`() {
+        // #145: what ships (SpeedGuess.ENABLED false). Languages decide alone.
+        for (probe in listOf(fastPhone, slowPhone)) {
+            val r = recommend("de-DE,en-US,ja-JP", probe, guesses = false)
+            assertEquals(recommend("de-DE,en-US,ja-JP", null).picks, r.picks)
+            assertEquals(listOf(kokoroDe, kitten, kokoro), r.engines)
+            assertEquals(null, r.speed)
+            assertFalse(r.mayBeSlow(kokoro))
+            assertFalse(r.mayBeSlow(pocket))
+            for (d in fdroid) assertTrue(d.name, r.fitOf(d.name) != EngineFit.MAY_BE_SLOW)
+        }
+        assertEquals(SpeedGuess.ENABLED, recommend("en-US", slowPhone, guesses = SpeedGuess.ENABLED).speed != null)
     }
 
     @Test

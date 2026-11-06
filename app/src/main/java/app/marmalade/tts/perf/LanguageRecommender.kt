@@ -103,6 +103,9 @@ data class LocaleRecommendation(
  *    signal, the best.
  *  - **A language nothing speaks** gets the English pick, flagged
  *    ([LanguagePick.native] false), so the UI can say so.
+ *
+ * Speed counts only while [SpeedGuess] is on (#145): off, the probe is
+ * ignored and every pick is the no-signal one above.
  */
 object LanguageRecommender {
 
@@ -111,8 +114,9 @@ object LanguageRecommender {
         probe: DeviceProbe?,
         offered: List<EngineDescriptor>,
         preferred: Map<String, PreferredEngine> = PocketLanguages.PREFERRED_ENGINE,
+        guesses: Boolean = SpeedGuess.ENABLED,
     ): LocaleRecommendation {
-        val speed = probe?.let { EngineRecommender.recommend(it, offered.map { d -> d.name }) }
+        val speed = probe?.takeIf { guesses }?.let { EngineRecommender.recommend(it, offered.map { d -> d.name }) }
         val signal = probe.takeIf { speed != null }
         val english = speed?.recommended
             ?: offered.firstOrNull { it.isRecommended }?.name

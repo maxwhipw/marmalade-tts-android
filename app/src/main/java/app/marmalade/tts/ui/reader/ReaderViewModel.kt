@@ -26,7 +26,9 @@ import app.marmalade.tts.reader.ReaderPlaybackState
 import app.marmalade.tts.lang.VoiceChoice
 import app.marmalade.tts.reader.ReaderVoicePicker
 import app.marmalade.tts.reader.readerStartingSpeed
+import app.marmalade.tts.engine.EngineRegistry
 import app.marmalade.tts.service.ArticleLoadHold
+import app.marmalade.tts.service.NarratorResolver
 import app.marmalade.tts.ui.components.Persona
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.net.URL
@@ -232,22 +234,23 @@ class ReaderViewModel @Inject constructor(
     /**
      * The primary alias's engine — the one the service routes the reader to
      * (see [app.marmalade.tts.service.TtsRouter.resolveAlias]) when the
-     * article's voice is [VoiceChoice.Primary]. Falls back to an empty engine
-     * when no primary alias is set (or it has been deleted), mirroring the
-     * service falling through to the engine's default.
+     * article's voice is [VoiceChoice.Primary]. With no primary alias (setup
+     * finished without a voice, #145, or it has been deleted) the Narrator
+     * reads with its default voice ([NarratorResolver.DEFAULT_VOICE]), so this
+     * names that voice's engine.
      */
     private val primaryAlias: StateFlow<PrimaryAlias> = combine(
         settings.primaryAliasId,
         aliasDao.getAll(),
     ) { primaryId, aliases ->
-        PrimaryAlias(engine = aliases.firstOrNull { it.id == primaryId }?.engine ?: "")
+        PrimaryAlias(engine = aliases.firstOrNull { it.id == primaryId }?.engine ?: DEFAULT_ENGINE)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, PrimaryAlias(engine = ""))
 
     /**
      * The engine this article is actually read with — the primary alias's,
      * or the one behind the voice picked for the article's language — and so
      * the one whose RTF the perf warning checks and whose name a missing
-     * engine error shows. Empty when that is unknown (no primary alias).
+     * engine error shows.
      */
     private val readingEngine: StateFlow<String> =
         combine(playback, primaryAlias) { pb, alias ->
@@ -294,8 +297,9 @@ class ReaderViewModel @Inject constructor(
 
     /**
      * This device's synthesis-capability probe, resolved once. Feeds the
-     * cold-start RTF prediction the warning uses before measured RTFs accrue;
-     * null while the probe is still running or if it carried no signal.
+     * cold-start RTF prediction the warning uses before measured RTFs accrue,
+     * while SpeedGuess is on; null while the probe is still running or if it
+     * carried no signal.
      */
     private val deviceProbeState = MutableStateFlow<DeviceProbe?>(null)
 
@@ -303,8 +307,8 @@ class ReaderViewModel @Inject constructor(
      * Whether to show the speed-up performance warning for the reading speed
      * (the dial's slider, once released). It is the absolute speed played at
      * (it replaces the alias's own speed), so the warning fires when it
-     * outruns the engine's measured (or, cold, predicted) RTF. See
-     * [SpeedPerfWarning].
+     * outruns the engine's measured RTF (or, cold and only while SpeedGuess is
+     * on, its predicted one). See [SpeedPerfWarning].
      */
     val showSpeedWarning: StateFlow<Boolean> = combine(
         playback,
@@ -323,8 +327,8 @@ class ReaderViewModel @Inject constructor(
      * error), so without this a failed read would just go quiet.
      *
      * A missing engine is named after [readingEngine] — the one the Narrator
-     * routed to. With no primary alias the service fell back to an engine
-     * default we can't name, so that case reads as a plain failure.
+     * routed to, its default voice's when there is no primary alias (#145).
+     * Only before that has resolved does it read as a plain failure.
      */
     val playbackError: StateFlow<ReaderPlaybackError?> =
         combine(playback, readingEngine) { pb, engine ->
@@ -557,6 +561,9 @@ class ReaderViewModel @Inject constructor(
 
         /** Saved-state flag: this ViewModel has already started the article once. */
         internal const val KEY_AUTOPLAYED = "reader_autoplayed"
+
+        /** The engine the Narrator reads with when there is no alias. */
+        private val DEFAULT_ENGINE = EngineRegistry.engineNameFor(NarratorResolver.DEFAULT_VOICE.voiceId)
 
         /** User-facing name for [engine], as the engine list shows it. */
         private fun engineLabelOf(engine: String): String = when (engine) {

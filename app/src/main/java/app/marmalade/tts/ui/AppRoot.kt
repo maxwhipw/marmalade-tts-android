@@ -27,6 +27,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
@@ -335,12 +338,21 @@ fun AppRoot(
 
     val onboardedNow = onboarded ?: return
 
+    // Setup finished without a voice (#145): open on Engines, where one is installed.
+    var openEngines by rememberSaveable { mutableStateOf(false) }
     if (!onboardedNow) {
-        OnboardingScreen(onComplete = { /* Flow recomposes once onboarded flips */ })
+        // The Flow recomposes once onboarded flips.
+        OnboardingScreen(onComplete = { withoutVoice -> openEngines = withoutVoice })
         return
     }
 
     val navController = rememberNavController()
+
+    LaunchedEffect(openEngines) {
+        if (!openEngines) return@LaunchedEffect
+        navController.navigateToTab(Routes.Engines)
+        openEngines = false
+    }
 
     LaunchedEffect(readerRequest) {
         val request = readerRequest ?: return@LaunchedEffect

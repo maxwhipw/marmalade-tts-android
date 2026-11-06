@@ -15,6 +15,7 @@ import app.marmalade.tts.install.EngineInstaller
 import app.marmalade.tts.install.InstallState
 import app.marmalade.tts.lang.LangDetector
 import app.marmalade.tts.perf.DeviceProbe
+import app.marmalade.tts.perf.SpeedGuess
 import app.marmalade.tts.util.MainDispatcherRule
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -1255,13 +1256,14 @@ class AliasViewModelTest {
     // -- Speed-up perf warning (RTF-aware editor slider) ----------------------
 
     @Test
-    fun `speed warning uses the static fallback with no RTF signal`() = runTest {
+    fun `speed warning uses the static fallback with no RTF signal only while guessing`() = runTest {
         // Editor engine = Kitten, slider speed 1.5, no probe and no measured
-        // RTF → the static 1.35 rule fires.
+        // RTF → the static 1.35 rule fires while SpeedGuess is on; off (#145)
+        // nothing warns before the engine has been used.
         val vm = newViewModel()
         vm.openEditor(alias(name = "fast", speed = 1.5f))
 
-        assertTrue(vm.showSpeedWarning.first())
+        assertEquals(SpeedGuess.ENABLED, vm.showSpeedWarning.first())
     }
 
     @Test
@@ -1275,7 +1277,7 @@ class AliasViewModelTest {
     @Test
     fun `measured RTF fires the editor warning below the static threshold`() = runTest {
         // Slider speed 1.0 — the static rule stays silent. A measured Kitten
-        // RTF of 0.9 pushes effective RTF past 0.8, so the warning fires on
+        // RTF of 0.9 pushes effective RTF past 0.6, so the warning fires on
         // measurement.
         val settings = FakeSettings(
             initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
@@ -1289,23 +1291,23 @@ class AliasViewModelTest {
     }
 
     @Test
-    fun `predicted RTF fires the editor warning when no measured value exists`() = runTest {
+    fun `predicted RTF fires the editor warning when no measured value exists only while guessing`() = runTest {
         // Probe measures Kitten at 1.5 RTF → predicted Kitten RTF 1.5 × its
-        // cost (0.62) ≈ 0.93; no measured value stored, so the warning runs
-        // on the prediction.
+        // cost (0.62) ≈ 0.93; no measured value stored, so while SpeedGuess
+        // is on the warning runs on the prediction. Off (#145), it doesn't.
         val vm = newViewModel(
             deviceProbe = FakeDeviceProbe(DeviceProbe(measuredKittenRtf = 1.5, computeScore = null)),
         )
         vm.openEditor(alias(name = "onex", speed = 1.0f))
 
-        assertTrue(vm.showSpeedWarning.first())
+        assertEquals(SpeedGuess.ENABLED, vm.showSpeedWarning.first())
     }
 
     @Test
     fun `clearing a stale measured RTF hands the warning back to the prediction`() = runTest {
         // The probe predicts Kitten at 0.3 (no warning at 1.0), but a stale
         // measured 0.9 says otherwise. Once an update drops the measurement,
-        // the prediction decides again.
+        // the prediction decides again (or, with SpeedGuess off, nothing warns).
         val settings = FakeSettings(
             initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
             initialOnboarded = true,

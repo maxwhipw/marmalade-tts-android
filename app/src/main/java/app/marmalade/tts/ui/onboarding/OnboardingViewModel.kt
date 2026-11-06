@@ -26,6 +26,7 @@ import app.marmalade.tts.perf.DeviceProbeSource
 import app.marmalade.tts.perf.EngineFit
 import app.marmalade.tts.perf.LanguageRecommender
 import app.marmalade.tts.perf.LocaleRecommendation
+import app.marmalade.tts.perf.SpeedGuess
 import app.marmalade.tts.ui.screen.PreviewState
 import app.marmalade.tts.ui.screen.VoicePreviewer
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -94,9 +95,15 @@ import kotlinx.coroutines.launch
 //     ├── settings.setPrimaryAliasId(id)  — first alias is primary
 //     └── step = BackgroundUnrestricted
 //
+//   skipEngineInstall()  (always offered, #145)
+//     │
+//     ├── a voice on disk ──► ChooseVoice
+//     └── none ──► continueWithoutVoice() ──► BackgroundUnrestricted
+//                  (also the voice step's Skip when nothing can speak)
+//
 //   finish()
 //     │
-//     ├── refuses while aliasCreated == false (no-op)
+//     ├── refuses while aliasCreated == false, unless withoutVoice (no-op)
 //     └── settings.setOnboarded(true)
 // -----------------------------------------------------------------------------
 
@@ -220,6 +227,8 @@ class OnboardingViewModel internal constructor(
     private val voiceDao: VoiceMetaDao,
     private val deviceProbe: DeviceProbeSource,
     private val player: SpeechPlayer,
+    /** [SpeedGuess]; tests of the guessing path turn it on. */
+    private val speedGuesses: Boolean = SpeedGuess.ENABLED,
     /** The user's languages, first first ([UserLanguages]); tests hand in their own. */
     private val userLanguages: () -> List<Locale>,
 ) : ViewModel() {
@@ -231,7 +240,7 @@ class OnboardingViewModel internal constructor(
         voiceDao: VoiceMetaDao,
         deviceProbe: DeviceProbeSource,
         player: SpeechPlayer,
-    ) : this(installer, settings, aliasDao, voiceDao, deviceProbe, player, UserLanguages::current)
+    ) : this(installer, settings, aliasDao, voiceDao, deviceProbe, player, userLanguages = UserLanguages::current)
 
     /**
      * Clock indirection for tests, mirroring [AliasViewModel.now]. Hilt's
@@ -369,11 +378,18 @@ class OnboardingViewModel internal constructor(
         }
     }
 
-    private fun recommendFor(probe: DeviceProbe?): LocaleRecommendation =
-        LanguageRecommender.recommend(userLanguages(), probe, EngineCatalog.visibleTo(showDeveloper = false))
+    private fun recommendFor(probe: DeviceProbe?): LocaleRecommendation = LanguageRecommender.recommend(
+        userLanguages(),
+        probe,
+        EngineCatalog.visibleTo(showDeveloper = false),
+        guesses = speedGuesses,
+    )
 
-    /** The probe's answer, or null when it fails. */
-    private suspend fun checkPhone(): DeviceProbe? = try {
+    /**
+     * The probe's answer, or null when it fails. Without [speedGuesses]
+     * nothing would read it, so it doesn't run (#145).
+     */
+    private suspend fun checkPhone(): DeviceProbe? = if (!speedGuesses) null else try {
         deviceProbe.probe()
     } catch (e: CancellationException) {
         throw e
@@ -411,7 +427,13 @@ class OnboardingViewModel internal constructor(
             OnboardingStep.EnginePick -> OnboardingStep.Welcome
             OnboardingStep.Installing -> OnboardingStep.EnginePick
             OnboardingStep.ChooseVoice -> OnboardingStep.Installing
-            OnboardingStep.BackgroundUnrestricted -> OnboardingStep.ChooseVoice
+            // Back to where the user skipped from: they may download after all.
+            OnboardingStep.BackgroundUnrestricted -> if (_withoutVoice.value) {
+                _withoutVoice.value = false
+                leftWithoutVoiceFrom
+            } else {
+                OnboardingStep.ChooseVoice
+            }
             OnboardingStep.NotificationPermission -> OnboardingStep.BackgroundUnrestricted
             OnboardingStep.SystemDefault -> OnboardingStep.NotificationPermission
         }
@@ -446,31 +468,56 @@ class OnboardingViewModel internal constructor(
     }
 
     /**
-     * An engine is already on disk as setup opens (setup run again, or a
-     * Kitten an older build copied from its APK), so the engine step offers
-     * Skip: the voice step then lists its voices. On a fresh install there
-     * is nothing to skip to (the APK carries no voice, #112) and no Skip.
-     * False until the disk is probed.
+     * Setup goes on with no voice (#145, Max 2026-11-04): the user skipped
+     * the downloads with nothing on disk (offline at first launch, or
+     * bringing settings and models over from another phone first), or every
+     * download failed. [finish] then completes without an alias, and the app
+     * opens on the Engines tab.
      */
-    private val _canSkipDownloads = MutableStateFlow(false)
-    val canSkipDownloads: StateFlow<Boolean> = _canSkipDownloads.asStateFlow()
+    private val _withoutVoice = MutableStateFlow(false)
+    val withoutVoice: StateFlow<Boolean> = _withoutVoice.asStateFlow()
 
-    init {
+    /** Where [continueWithoutVoice] left from, for Back on the battery step. */
+    private var leftWithoutVoiceFrom = OnboardingStep.ChooseVoice
+
+    /**
+     * Skip engine installation entirely: download nothing (regardless of
+     * what's pre-selected). Always offered (#145). With a voice already on
+     * disk (setup run again, or a Kitten an older build copied from its APK)
+     * the voice step lists it; with none, setup goes on without a voice
+     * ([continueWithoutVoice]). Engines can always be installed later from
+     * the Engines tab.
+     */
+    fun skipEngineInstall() {
+        // One disk check at a time: a double tap would otherwise run two.
+        if (skipping) return
+        skipping = true
         viewModelScope.launch {
-            _canSkipDownloads.value =
-                probeInstalledVoiceAssets(installer, anyCloudKeySet = false).engines.isNotEmpty()
+            try {
+                val onDisk = probeInstalledVoiceAssets(installer, anyCloudKeySet = false).engines.isNotEmpty()
+                // The user may have moved on (Back, Install) while the disk was checked.
+                if (_step.value != OnboardingStep.EnginePick) return@launch
+                if (onDisk) _step.value = OnboardingStep.ChooseVoice else continueWithoutVoice()
+            } finally {
+                skipping = false
+            }
         }
     }
 
+    /** A [skipEngineInstall] disk check is running. Main-thread only. */
+    private var skipping = false
+
     /**
-     * Skip engine installation entirely — download nothing (regardless
-     * of what's pre-selected) and jump straight to [OnboardingStep.ChooseVoice],
-     * which then offers the voices already installed. Only offered when
-     * there are some ([canSkipDownloads]). Engines can always be installed
-     * later from the Engines tab.
+     * Go on to the battery step with no voice ([withoutVoice]): from the
+     * engine step's Skip, or the voice step's when nothing can speak.
      */
-    fun skipEngineInstall() {
-        _step.value = OnboardingStep.ChooseVoice
+    fun continueWithoutVoice() {
+        // Already past (a second tap while the step leaves): keep where it left from.
+        if (_step.value == OnboardingStep.BackgroundUnrestricted) return
+        stopPreview()
+        leftWithoutVoiceFrom = _step.value
+        _withoutVoice.value = true
+        _step.value = OnboardingStep.BackgroundUnrestricted
     }
 
     /**
@@ -683,6 +730,7 @@ class OnboardingViewModel internal constructor(
                     ),
                 )
                 settings.setPrimaryAliasId(aliasId)
+                _withoutVoice.value = false
                 _step.value = OnboardingStep.BackgroundUnrestricted
             } finally {
                 savingVoice = false
@@ -737,7 +785,9 @@ class OnboardingViewModel internal constructor(
      * Mark onboarding complete and move out of the wizard.
      *
      * Gated on [aliasCreated]: refuses to flip the onboarded flag if no
-     * alias has been saved yet. Also self-heals the primary pointer — if
+     * alias has been saved yet, unless setup goes on [withoutVoice] (#145):
+     * then there is nothing to make an alias of, and no primary is set
+     * (every screen copes with none). Also self-heals the primary pointer — if
      * an alias exists but no primary is set (existing user, sideloaded
      * DB, etc.), the first alias is auto-promoted to primary before
      * flipping onboarded so downstream consumers always see a valid
@@ -747,7 +797,7 @@ class OnboardingViewModel internal constructor(
      *   "must create at least one alias" gate.
      */
     fun finish(): Boolean {
-        if (!aliasCreated.value) return false
+        if (!aliasCreated.value && !_withoutVoice.value) return false
         viewModelScope.launch {
             // Self-heal: if there's no primary set but at least one alias
             // exists, auto-promote the first alias to primary.

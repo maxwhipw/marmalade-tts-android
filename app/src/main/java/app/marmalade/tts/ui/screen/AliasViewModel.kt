@@ -313,15 +313,16 @@ class AliasViewModel @Inject constructor(
     /**
      * This device's synthesis-capability probe, resolved once. Feeds the
      * cold-start RTF prediction the speed-up warning uses before measured
-     * RTFs accrue; null while it's still running or if it carried no signal.
+     * RTFs accrue, while SpeedGuess is on; null while it's still running or
+     * if it carried no signal.
      */
     private val _deviceProbe = MutableStateFlow<DeviceProbe?>(null)
 
     /**
      * Whether the editor should show the speed-up performance warning for the
      * currently-selected engine at the slider's speed. Resolves the engine's
-     * measured RTF, then its probe prediction, then the static fallback — see
-     * [SpeedPerfWarning].
+     * measured RTF, then (only while SpeedGuess is on, #145) its probe
+     * prediction, then the static fallback — see [SpeedPerfWarning].
      */
     val showSpeedWarning: StateFlow<Boolean> = combine(
         _editorState,

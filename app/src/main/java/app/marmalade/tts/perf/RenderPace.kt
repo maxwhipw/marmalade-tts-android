@@ -17,6 +17,11 @@ import kotlinx.coroutines.flow.first
  *     gets here ([DeviceProbe.readerOnFastCores]), else
  *  3. null.
  *
+ * Step 2 runs whatever [SpeedGuess] says (#145): chunk mode is playback, not
+ * a warning, and without the prediction an unused engine on a slow phone
+ * would stream, and stutter inside sentences, up to the static 1.35×. System
+ * TTS never records a measured RTF, so it would stay there for good.
+ *
  * Never runs the probe's benchmark: an engine asking must not start another.
  */
 object RenderPace {

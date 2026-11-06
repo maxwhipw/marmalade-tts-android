@@ -634,7 +634,9 @@ When investigating **{concern}**, start at **{files}**:
   `engine/ChunkMode.kt`). Per request each streaming engine (Kokoro's
   streaming path, Kitten, Pocket) picks a `RenderMode`: chunk mode exactly
   where the speed-up warning shows (`SpeedPerfWarning.behind`: RTF × playback
-  rate > 0.6, else the static speed > 1.35 when nothing is known), else
+  rate > 0.6, else the static speed > 1.35 when nothing is known; while
+  `SpeedGuess` is off the warning needs a measured RTF, chunk mode doesn't,
+  #145), else
   stream (slices as they render, as before). The RTF is the warning's:
   `perf/RenderPace.of` (the app's measured RTF, else `EngineRecommender`'s
   prediction); `ChunkModeTest` pins that the two agree. The engines kept
@@ -1205,6 +1207,25 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     between the steps to simulate a crash).
 
 ### Engine speed + recommendation (issues #18, #19)
+- **Predictions are OFF (#145, Max 2026-11-04)** until #146's 6a test proves
+  a guess accurate enough to act on. The one switch is
+  `perf/SpeedGuess.kt` (`SpeedGuess.ENABLED = false`); everything below
+  describes the model, which stays for #146's devbench and comes back by
+  flipping it. While off: setup and the Engines screen recommend by language
+  alone (no "May be slow", no speed-picked Recommended: English takes the
+  catalog's static pick, Kitten), and setup runs no phone check
+  (`LanguageRecommender.recommend(guesses)`, `OnboardingViewModel`); the
+  speed-up warning (alias editor, reader) shows only from a measured RTF, and
+  not from the static 1.35 rule either (`SpeedPerfWarning.shouldWarn`).
+  Chunk mode is playback, not a warning, so it still reads the prediction
+  (`RenderPace.estimate`, ungated): without it an unused engine on a slow
+  phone would stream, and stutter inside sentences, up to 1.35×, and system
+  TTS never records a measured RTF, so it would stay there. An unused engine
+  may therefore play whole pieces unwarned. Each use takes the switch as a defaulted `guesses`
+  parameter, so the tests still cover the guessing path; the release gate's
+  speed stage reads the switch from the Kotlin too. The Alias, reader and
+  Engines screens still run the probe (it measures Kitten once, when
+  installed); nothing reads the result while the switch is off.
 - `perf/DeviceCapability.kt` — the probe: Kitten, once downloaded, renders
   one fixed sentence in the app (onboarding, reader and alias screens ask),
   stored once per install (`SettingsRepository.kittenRtfMeasurement`;
@@ -1227,7 +1248,8 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   gets the same pill on either (the Pixel 6a: Pocket, predicted 0.35).
   Pocket's cost (2.39) is the v27 bundle's render, from #38's ABBA against
   v21 scaled by that session's v21 re-measure (see the KDoc).
-  `predictedRtf` feeds the speed-up warning before measured RTFs accrue.
+  `predictedRtf` feeds the speed-up warning before measured RTFs accrue
+  (only while `SpeedGuess` is on).
 - `perf/LanguageRecommender.kt` (#99, Max on GitHub #30) — language first,
   then speed: one `LanguagePick` per distinct language in the user's system
   list (`lang/UserLanguages.kt`: `Resources.getSystem()`'s LocaleList,
@@ -1918,9 +1940,22 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   order (#63). **No engine is built in** (#112, Max 2026-11-03): nothing
   is ticked until the check finishes, then its recommendations (one per
   user language), unless the user already toggled a card; Kitten is an
-  ordinary download. Skip shows only when an engine is already on disk
-  (`canSkipDownloads`), since on a fresh install it would lead to an empty
-  voice step. The step shows only working dots ("Checking your phone…") and disables
+  ordinary download. **Skip is always offered (#145, Max 2026-11-04)**, so an
+  offline first launch gets into the app: `skipEngineInstall` probes the disk
+  and goes to the voice step when something can speak, else
+  `continueWithoutVoice` (also the voice step's Skip when every download
+  failed) sets `withoutVoice` and jumps to the battery step; Back there
+  returns to where the user skipped from and re-arms the alias gate.
+  `finish()` then completes with no alias and no primary, and
+  `OnboardingScreen`'s `onComplete(withoutVoice)` makes `AppRoot` open the
+  Engines tab once (`openEngines`, a saveable one-shot). Every screen copes
+  with no voice: Speak's Speak button shows "Tap to install …" (→ Engines),
+  the Aliases editor's voice sheet says to install an engine from the Engines
+  tab, the reader names the engine it would read with (no primary alias: the
+  Narrator's `DEFAULT_VOICE`, Kitten; "Kitten TTS Nano engine not
+  installed"), and system TTS answers ERROR_NOT_INSTALLED_YET (#112b). While speed
+  guesses are off (above) there is no phone check: the step shows its cards at
+  once. The step shows only working dots ("Checking your phone…") and disables
   Install until `probeDone` (#76): set when the check gives a verdict, no
   verdict (`recommend` returned null) or throws, or after `PROBE_WAIT_MS`
   (20 s from onboarding's start; the real check is a few sysfs reads on a

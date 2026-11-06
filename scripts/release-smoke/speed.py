@@ -18,7 +18,7 @@ A row fails when the app would mislead the user or a release got slower:
     inside a piece: chunk mode exists so that can't happen (#54);
   - it waits or stalls 300 ms or more at a speed where the app shows no speed
     warning (the warning lies: SpeedPerfWarning with the reference phone's
-    probe prediction);
+    probe prediction; with SpeedGuess off, #145, a fresh install never warns);
   - it regressed past a tolerance against speed-baseline.json, the previous
     release's numbers on the same phone (first sound, render RTF, longest
     stall, longest wait).
@@ -258,16 +258,20 @@ def write_as_heard(src: Path, gaps: list[Gap], dest: Path) -> None:
 class WarningModel:
     """SpeedPerfWarning.shouldWarn on a fresh install of the reference phone:
     no measured RTF yet, so the probe prediction (EngineRecommender: the
-    reference probe RTF x the engine's cost) decides."""
+    reference probe RTF x the engine's cost) decides. With SpeedGuess off
+    (#145) only a measured RTF warns, so a fresh install never does."""
     anchor_probe_rtf: float
     costs: dict[str, float]  # engine name → REFERENCE_COST
     threshold: float
+    guesses: bool = True  # perf/SpeedGuess.ENABLED
 
     def predicted_rtf(self, engine: str) -> float | None:
         cost = self.costs.get(engine)
         return None if cost is None else self.anchor_probe_rtf * cost
 
     def warns(self, engine: str, speed: float, static_threshold: float = 1.35) -> bool:
+        if not self.guesses:
+            return False
         rtf = self.predicted_rtf(engine)
         return speed > static_threshold if rtf is None else rtf * speed > self.threshold
 
@@ -293,7 +297,9 @@ def read_warning_model(repo: Path) -> WarningModel:
     costs.update({engine: language_cost for engine in POCKET_LANGUAGES})
     anchor = float(re.search(r"ANCHOR_PROBE_RTF: Double = ([\d.]+)", rec).group(1))
     threshold = float(re.search(r"EFFECTIVE_RTF_THRESHOLD: Double = ([\d.]+)", warn).group(1))
-    return WarningModel(anchor, costs, threshold)
+    guesses = re.search(r"const val ENABLED: Boolean = (true|false)",
+                        (src / "perf/SpeedGuess.kt").read_text()).group(1) == "true"
+    return WarningModel(anchor, costs, threshold, guesses)
 
 
 def released_vits_packs(repo: Path) -> list[str]:
@@ -483,8 +489,7 @@ def write_lab(out: Path, rows: list[SpeedRow], meta: dict, texts: dict[str, str]
         lang = text_language(engine)
         sections.append(f"""
 <h2>{escape(ENGINE_NAMES.get(engine, engine))} <small>({escape(voice)})</small></h2>
-<p class="meta">Warning model on the 6a: predicted RTF {f'{pred:.2f}' if pred else '-'} at 1.0×, so the app warns
-from {_warn_from(pred, meta['threshold'])}. Measured from skin {mine[0].skin_c} °C with
+<p class="meta">{_warning_text(pred, meta['threshold'], meta.get('guesses', True))}. Measured from skin {mine[0].skin_c} °C with
 {mine[0].mem_available_mb} MB free. Text: “{escape(texts[lang])}”</p>
 <table>
 <thead><tr><th>speed</th><th>gate</th><th>mode</th><th>clip (as rendered)</th><th>as heard on the 6a</th>
@@ -555,6 +560,13 @@ def _gaps_cell(r: SpeedRow, kind: str, metric: str) -> str:
     if best != getattr(t, metric):
         text += f" (best take: {f'{best:.0f} ms' if best else 'none'})"
     return escape(text)
+
+
+def _warning_text(pred: float | None, threshold: float, guesses: bool) -> str:
+    if not guesses:
+        return "Speed guesses are off (SpeedGuess, #145): a fresh install shows no warning before an engine is used"
+    return (f"Warning model on the 6a: predicted RTF {f'{pred:.2f}' if pred else '-'} at 1.0×, so the app warns "
+            f"from {_warn_from(pred, threshold)}")
 
 
 def _warn_from(pred: float | None, threshold: float) -> str:

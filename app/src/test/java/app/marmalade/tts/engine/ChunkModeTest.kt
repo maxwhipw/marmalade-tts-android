@@ -45,7 +45,9 @@ class ChunkModeTest {
         var speed = 0.5f
         while (speed <= 3.0f) {
             for (measured in rtfs) for (predicted in rtfs) {
-                val warns = SpeedPerfWarning.shouldWarn(measured, predicted, speed)
+                // With SpeedGuess on; off (#145), an unmeasured engine never
+                // warns but still chunks on its prediction (RenderPace).
+                val warns = SpeedPerfWarning.shouldWarn(measured, predicted, speed, guesses = true)
                 val estimate = RenderPace.of(measured, predicted)
                 val mode = RenderMode.decide(estimate?.rtf, estimate?.source ?: "none", speed)
                 assertEquals("measured=$measured predicted=$predicted speed=$speed", warns, mode.chunk)
