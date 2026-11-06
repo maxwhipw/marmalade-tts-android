@@ -82,6 +82,8 @@ This project follows [Semantic Versioning](https://semver.org/).
   to close the app from any setup step. It now goes back one step, like the
   on-screen Back; on the welcome screen it still leaves the app. While an
   engine is downloading, Back does nothing.
+- **Setup no longer says "Setup complete" when every download failed**: the
+  download step now says "Install failed" when nothing installed.
 - **A failed download's error stays until you deal with it**: leaving and
   reopening the Engines screen, an engine's page, the voice picker or the
   alias editor used to wipe a failed download's error, its Retry and its

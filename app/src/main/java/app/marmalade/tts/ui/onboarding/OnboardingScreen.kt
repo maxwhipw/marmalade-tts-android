@@ -596,11 +596,7 @@ private fun InstallingStep(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = if (allDone) {
-                stringResource(R.string.onboarding_setup_complete)
-            } else {
-                stringResource(R.string.onboarding_installing_engines)
-            },
+            text = stringResource(installingTitleRes(rowsToShow.map { installStates[it.name] })),
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center,
@@ -746,6 +742,19 @@ private fun InstallRow(
             else -> Unit
         }
     }
+}
+
+/**
+ * The progress step's title for its rows' [states]: installing until every
+ * row has settled, then "Setup complete", or "Install failed" when every one
+ * failed (#148: that used to say "Setup complete" too).
+ */
+@StringRes
+internal fun installingTitleRes(states: List<InstallState?>): Int = when {
+    !states.all { it is InstallState.Installed || it is InstallState.Failed } ->
+        R.string.onboarding_installing_engines
+    states.isNotEmpty() && states.all { it is InstallState.Failed } -> R.string.onboarding_install_failed
+    else -> R.string.onboarding_setup_complete
 }
 
 // -- step 4: ChooseVoiceStep, in VoiceStep.kt -------------------------------

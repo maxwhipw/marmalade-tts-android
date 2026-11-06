@@ -1964,7 +1964,9 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   ticks nothing, and the list scrolls back to the top whenever its order changes.
   `finish()` flips the onboarded flag. A failed install
   row keeps the installer's own `Failed` (localized via
-  `installFailureText`) and offers Retry + "Remove download". **System Back (#148)** is one `BackHandler`
+  `installFailureText`) and offers Retry + "Remove download"; when every row
+  failed the step's title says "Install failed", not "Setup complete"
+  (`installingTitleRes`, #148). **System Back (#148)** is one `BackHandler`
   in `OnboardingScreen` calling `vm.back()`, the on-screen Back's path, off
   on Welcome so Back leaves the app there. So `back()` must be right from
   every step, including those with no Back button: Installing stays put
