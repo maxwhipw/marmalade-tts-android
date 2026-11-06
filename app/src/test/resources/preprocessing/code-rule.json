@@ -1,5 +1,5 @@
 {
-  "_doc": "Cases for the `code` preprocessing rule (#52), shared with Android: the same inputs and outputs as marmalade-tts-android CodeRuleTest.kt (#143), one row per assertion, \"test\" naming the Kotlin test. \"run\" says how: code = the code rule alone; code+markdown, code+markdown+filename, markdown = those rules; profile = the engine's default profile; nonEnglish = the engine's profile on text it reads in another language. Each app runs them through its own pipeline, so whitespace is compared after its final collapse; \"cli\" holds the CLI's output where its collapse differs (it joins a blank line into one line break). The timing cases (long runs, many fences, long lists) and the \"on in every profile\" check are tests of their own. Rows with a \"note\" are the CLI's own, not yet in Android's tests; the note says why.",
+  "_doc": "Cases for the `code` preprocessing rule (#52), shared with Android: the same inputs and outputs as marmalade-tts-android CodeRuleTest.kt (#143), one row per assertion, \"test\" naming the Kotlin test. \"run\" says how: code = the code rule alone; code+markdown, code+markdown+filename, markdown = those rules; profile = the engine's default profile; nonEnglish = the engine's profile on text it reads in another language. Each app runs them through its own pipeline, so whitespace is compared after its final collapse; \"cli\" holds the CLI's output where its collapse differs (it joins a blank line into one line break). The timing cases (long runs, many fences, long lists) and the \"on in every profile\" check are tests of their own.",
   "cases": [
     {
       "test": "a backtick fence with an info string goes whole",
@@ -531,22 +531,19 @@
       "test": "punctuation glued to what follows isn't the code's",
       "run": "code",
       "input": "Run `ls -la` ![shot](a.png) now.",
-      "want": "Run ![shot](a.png) now.",
-      "note": "CLI (#52 round 2); Android #143 glues these (its punctuation rules take the \"!\" of \"![...]\" for the code's), until it mirrors the fix"
+      "want": "Run ![shot](a.png) now."
     },
     {
       "test": "punctuation glued to what follows isn't the code's",
       "run": "code",
       "input": "Done. `ls -la` ![a](b) ok.",
-      "want": "Done. ![a](b) ok.",
-      "note": "CLI (#52 round 2); Android #143 glues these (its punctuation rules take the \"!\" of \"![...]\" for the code's), until it mirrors the fix"
+      "want": "Done. ![a](b) ok."
     },
     {
       "test": "punctuation glued to what follows isn't the code's",
       "run": "code",
       "input": "Look: ```py\nx = 1\n``` ![img](a.png) here.",
-      "want": "Look: ![img](a.png) here.",
-      "note": "CLI (#52 round 2); Android #143 glues these (its punctuation rules take the \"!\" of \"![...]\" for the code's), until it mirrors the fix"
+      "want": "Look: ![img](a.png) here."
     }
   ]
 }

@@ -11,7 +11,8 @@ import org.robolectric.RobolectricTestRunner
 /**
  * #147: the CLI's `code` rule is a port of ours, and its fixture table
  * (marmalade-tts-cli ts/test/fixtures/code-rule.json, CLI #52, copied in
- * verbatim as `preprocessing/code-rule.json`) keeps the two apps identical.
+ * verbatim from its 26cbfe6 as `preprocessing/code-rule.json`) keeps the two
+ * apps identical.
  * Every row runs through our pipeline and must give its `want`.
  *
  * Rows that differ between the apps, and why:
@@ -19,9 +20,8 @@ import org.robolectric.RobolectricTestRunner
  *   paragraphs") is a whitespace difference only: the CLI's final collapse
  *   joins a blank line into one line break, while [Preprocessor] keeps
  *   paragraphs ("\n\n") for the chunkers. We check `want`, which is ours.
- * - Rows with a `note` are the CLI's own (its #52 round 2: the "!" of an
- *   image link isn't the code's punctuation). #147 mirrored that fix, so
- *   they hold here too.
+ * - The last three rows came from the CLI (its #52 round 2: the "!" of an
+ *   image link isn't the code's punctuation); #147 mirrored that fix.
  *
  * `org.json` needs Robolectric (the plain-JVM stub returns empty objects).
  */
