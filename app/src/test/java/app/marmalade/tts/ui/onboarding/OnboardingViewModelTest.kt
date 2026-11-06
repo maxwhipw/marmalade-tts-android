@@ -30,6 +30,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -756,6 +757,38 @@ class OnboardingViewModelTest {
     }
 
     @Test
+    fun aDoubleTappedSkipStillLeavesOneWayBack() = runTest {
+        val disk = CompletableDeferred<Unit>()
+        val vm = newViewModel(installer = SlowDiskInstaller(disk))
+        vm.next()
+
+        vm.skipEngineInstall()
+        vm.skipEngineInstall()
+        disk.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(OnboardingStep.BackgroundUnrestricted, vm.step.value)
+        vm.back()
+        assertEquals(OnboardingStep.EnginePick, vm.step.value)
+        assertFalse(vm.withoutVoice.value)
+    }
+
+    @Test
+    fun backWhileSkipChecksTheDiskWins() = runTest {
+        val disk = CompletableDeferred<Unit>()
+        val vm = newViewModel(installer = SlowDiskInstaller(disk))
+        vm.next()
+
+        vm.skipEngineInstall()
+        vm.back()
+        disk.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(OnboardingStep.Welcome, vm.step.value)
+        assertFalse(vm.withoutVoice.value)
+    }
+
+    @Test
     fun whenEveryDownloadFailedTheVoiceStepSkipsOnWithoutAVoice() = runTest {
         val vm = newViewModel(installer = RecordingInstaller(behaviour = { Result.failure(java.io.IOException("offline")) }))
         vm.next()
@@ -965,6 +998,20 @@ private class RecordingInstaller(
         installCalls += engineName
         return behaviour()
     }
+}
+
+/** Nothing on disk, but the disk check waits for [disk]: a slow phone's Skip. */
+private class SlowDiskInstaller(private val disk: CompletableDeferred<Unit>) : EngineInstaller(
+    filesDir = { java.io.File("/tmp/onboarding-test-unused") },
+    engineHandle = { /* no-op release */ },
+    httpFetcher = { _ -> throw java.io.IOException("not used") },
+) {
+    override suspend fun verify(engineName: String): InstallState {
+        disk.await()
+        return InstallState.NotInstalled
+    }
+
+    override suspend fun verifyPack(packId: String): InstallState = InstallState.NotInstalled
 }
 
 /**

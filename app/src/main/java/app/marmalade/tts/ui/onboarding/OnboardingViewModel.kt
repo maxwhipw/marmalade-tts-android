@@ -489,20 +489,31 @@ class OnboardingViewModel internal constructor(
      * the Engines tab.
      */
     fun skipEngineInstall() {
+        // One disk check at a time: a double tap would otherwise run two.
+        if (skipping) return
+        skipping = true
         viewModelScope.launch {
-            if (probeInstalledVoiceAssets(installer, anyCloudKeySet = false).engines.isNotEmpty()) {
-                _step.value = OnboardingStep.ChooseVoice
-            } else {
-                continueWithoutVoice()
+            try {
+                val onDisk = probeInstalledVoiceAssets(installer, anyCloudKeySet = false).engines.isNotEmpty()
+                // The user may have moved on (Back, Install) while the disk was checked.
+                if (_step.value != OnboardingStep.EnginePick) return@launch
+                if (onDisk) _step.value = OnboardingStep.ChooseVoice else continueWithoutVoice()
+            } finally {
+                skipping = false
             }
         }
     }
+
+    /** A [skipEngineInstall] disk check is running. Main-thread only. */
+    private var skipping = false
 
     /**
      * Go on to the battery step with no voice ([withoutVoice]): from the
      * engine step's Skip, or the voice step's when nothing can speak.
      */
     fun continueWithoutVoice() {
+        // Already past (a second tap while the step leaves): keep where it left from.
+        if (_step.value == OnboardingStep.BackgroundUnrestricted) return
         stopPreview()
         leftWithoutVoiceFrom = _step.value
         _withoutVoice.value = true
