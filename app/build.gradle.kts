@@ -1153,6 +1153,24 @@ val noTrackingGuardsSelfTest = tasks.register<NoTrackingGuardsSelfTest>("checkNo
 }
 tasks.matching { it.name.startsWith("test") && it.name.endsWith("UnitTest") }.configureEach { dependsOn(noTrackingGuardsSelfTest) }
 
+// The wiring (#151, porting STT #157): each task named here must depend on its
+// guards, and must exist. A dropped dependsOn, or a task name that stops
+// matching, would build, install or test unguarded; once the task graph is
+// known, this fails the run instead. Filled in per variant below.
+val requiredGuards = mutableMapOf<String, MutableSet<String>>()
+fun requireGuards(task: String, vararg guards: String) {
+    requiredGuards.getOrPut(task) { mutableSetOf() } += guards
+}
+gradle.taskGraph.whenReady {
+    val unguarded = allTasks.filter { it.project == project }.flatMap { task ->
+        val deps = task.taskDependencies.getDependencies(task).map { it.name }.toSet()
+        (requiredGuards[task.name].orEmpty() - deps).map { "${task.name} doesn't depend on $it" }
+    } +
+        // A renamed task would leave its guards behind unnoticed. AGP makes install<Variant> only for a signed
+        // variant (F-Droid's buildserver builds fdroidRelease unsigned).
+        requiredGuards.keys.filterNot { it.startsWith("install") }.filter { it !in project.tasks.names }.map { "there is no task $it" }
+    if (unguarded.isNotEmpty()) throw GradleException("The no-tracking guards' wiring is broken (#151):\n  " + unguarded.joinToString("\n  "))
+}
 
 // The privacy policy (copyPrivacyPolicy) and each licence text in src/main/assets/licenses/, by name: an
 // AAR's file elsewhere under assets/licenses/ is scanned.
@@ -1202,5 +1220,10 @@ androidComponents {
             report.set(layout.buildDirectory.file("reports/packaged-bytes/${variant.name}-aab.txt"))
         }
         tasks.matching { it.name == "bundle$cap" }.configureEach { dependsOn(bundleGuard) }
+        val manifestGuards = arrayOf(manifestGuard.name, allowlistGuard.name)
+        requireGuards("test${cap}UnitTest", *manifestGuards, noTrackingGuardsSelfTest.name)
+        requireGuards("assemble$cap", *manifestGuards, apkGuard.name)
+        requireGuards("install$cap", *manifestGuards, apkGuard.name)
+        requireGuards("bundle$cap", *manifestGuards, bundleGuard.name)
     }
 }
