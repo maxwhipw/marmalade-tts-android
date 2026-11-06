@@ -1,5 +1,8 @@
+import java.io.ByteArrayOutputStream
 import java.util.Properties
+import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 
 plugins {
     id("com.android.application")
@@ -571,52 +574,54 @@ abstract class ManifestAllowlistGuard : DefaultTask() {
 
     @TaskAction
     fun verify() {
-        val appId = applicationId.get()
-        val doc = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
-            .parse(manifest.get().asFile)
-        val found = sortedSetOf<String>()
-        fun add(kind: String, name: String) {
-            val listed = if (kind.endsWith("permission") && name.startsWith("$appId.")) "\${applicationId}" + name.removePrefix(appId) else name
-            found += "$kind $listed"
-        }
-        for (tag in listOf("uses-permission", "uses-permission-sdk-23", "permission", "provider", "receiver", "service")) {
-            val nodes = doc.getElementsByTagName(tag)
-            for (i in 0 until nodes.length) {
-                val name = (nodes.item(i) as org.w3c.dom.Element).getAttribute("android:name")
-                add(if (tag == "uses-permission-sdk-23") "uses-permission" else tag, name)
-            }
-        }
-        val meta = doc.getElementsByTagName("meta-data")
-        for (i in 0 until meta.length) {
-            val e = meta.item(i) as org.w3c.dom.Element
-            if (e.getAttribute("android:value") == "androidx.startup") add("startup", e.getAttribute("android:name"))
-        }
-
-        // "<kind> <name> [selector ...]": with selectors, the line holds only for a variant,
-        // build type or flavor named there.
         val listFile = allowlist.get().asFile
-        val names = variantNames.get()
-        val allowed = listFile.readLines().map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }
-            .map { it.split(Regex("\\s+")) }
-            .onEach { if (it.size < 2) throw GradleException("$listFile: \"${it.joinToString(" ")}\" is not \"<kind> <name> [selector ...]\"") }
-            .onEach { line ->
-                val unknown = line.drop(2) - knownSelectors.get()
-                if (unknown.isNotEmpty()) throw GradleException("$listFile: \"${line.joinToString(" ")}\": no variant, build type or flavor is called ${unknown.joinToString(", ")}")
-            }
-            .filter { it.size == 2 || it.drop(2).any { s -> s in names } }
-            .map { "${it[0]} ${it[1]}" }.toSortedSet()
-        val unlisted = found - allowed
-        val stale = allowed - found
-        if (unlisted.isNotEmpty() || stale.isNotEmpty()) {
+        val problems = mismatches(manifest.get().asFile, listFile, applicationId.get(), variantNames.get(), knownSelectors.get())
+        if (problems.isNotEmpty()) {
             throw GradleException(
                 buildString {
                     append("The merged manifest ${manifest.get().asFile} doesn't match $listFile (see #127):")
-                    unlisted.forEach { append("\n  not on the list: $it") }
-                    stale.forEach { append("\n  on the list, not in the manifest: $it") }
+                    problems.forEach { append("\n  $it") }
                     append("\nA new permission or auto-start component needs a reason to exist (no telemetry, ")
                     append("PRIVACY.md); once it has one, add its line to $listFile. Remove lines the app no longer has.")
                 },
             )
+        }
+    }
+
+    companion object {
+        /** "not on the list: …" and "on the list, not in the manifest: …" lines; checkNoTrackingGuards tests it. */
+        fun mismatches(manifest: File, listFile: File, appId: String, names: Set<String>, knownSelectors: Set<String>): List<String> {
+            val doc = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(manifest)
+            val found = sortedSetOf<String>()
+            fun add(kind: String, name: String) {
+                val listed = if (kind.endsWith("permission") && name.startsWith("$appId.")) "\${applicationId}" + name.removePrefix(appId) else name
+                found += "$kind $listed"
+            }
+            for (tag in listOf("uses-permission", "uses-permission-sdk-23", "permission", "provider", "receiver", "service")) {
+                val nodes = doc.getElementsByTagName(tag)
+                for (i in 0 until nodes.length) {
+                    val name = (nodes.item(i) as org.w3c.dom.Element).getAttribute("android:name")
+                    add(if (tag == "uses-permission-sdk-23") "uses-permission" else tag, name)
+                }
+            }
+            val meta = doc.getElementsByTagName("meta-data")
+            for (i in 0 until meta.length) {
+                val e = meta.item(i) as org.w3c.dom.Element
+                if (e.getAttribute("android:value") == "androidx.startup") add("startup", e.getAttribute("android:name"))
+            }
+
+            // "<kind> <name> [selector ...]": with selectors, the line holds only for a variant,
+            // build type or flavor named there.
+            val allowed = listFile.readLines().map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }
+                .map { it.split(Regex("\\s+")) }
+                .onEach { if (it.size < 2) throw GradleException("$listFile: \"${it.joinToString(" ")}\" is not \"<kind> <name> [selector ...]\"") }
+                .onEach { line ->
+                    val unknown = line.drop(2) - knownSelectors
+                    if (unknown.isNotEmpty()) throw GradleException("$listFile: \"${line.joinToString(" ")}\": no variant, build type or flavor is called ${unknown.joinToString(", ")}")
+                }
+                .filter { it.size == 2 || it.drop(2).any { s -> s in names } }
+                .map { "${it[0]} ${it[1]}" }.toSortedSet()
+            return (found - allowed).map { "not on the list: $it" } + (allowed - found).map { "on the list, not in the manifest: $it" }
         }
     }
 }
@@ -647,83 +652,10 @@ abstract class PackagedBytesGuard : DefaultTask() {
 
     @TaskAction
     fun scan() {
-        // Lowercase, with '/' written as '.'. A host needs no letter, digit, '_' or '-' right after it, so a
-        // package such as audio/amplitude/compressor doesn't read as amplitude.com. Nothing is required before
-        // a hit: dex, protobuf and binary XML put a length byte there, which can be any character.
-        val hosts = listOf(
-            // ONNX Runtime 1.29+ (#126): its 1DS endpoint.
-            "events.data.microsoft.com", "vortex.data.microsoft.com",
-            "app-measurement.com", "firebaselogging-pa.googleapis.com", "firebaselogging.googleapis.com",
-            "crashlytics.com", "crashlyticsreports-pa.googleapis.com", "google-analytics.com", "googletagmanager.com",
-            "doubleclick.net", "googlesyndication.com", "googleadservices.com", "sentry.io", "in.appcenter.ms",
-            "api.mixpanel.com", "amplitude.com", "bugsnag.com", "datadoghq.com", "newrelic.com", "flurry.com",
-            "appsflyer.com", "app.adjust.com", "api.segment.io", "api2.branch.io", "onesignal.com",
-            "graph.facebook.com", "applovin.com", "unityads.unity3d.com", "supersonicads.com", "instabug.com",
-            "appmetrica.yandex.net", "mc.yandex.ru",
-        )
-        val names = listOf(
-            // ONNX Runtime 1.29+ (#126): its auto-start provider's authority and package.
-            "onnxruntime_telemetry_initializer", "ai.onnxruntime.telemetry",
-            "com.google.firebase.", "com.google.android.gms.measurement", "com.google.android.gms.ads.",
-            "com.google.android.gms.analytics.", "com.google.ads.", "com.google.android.datatransport.",
-            "io.sentry.", "com.bugsnag.", "com.microsoft.appcenter.", "io.opentelemetry.", "com.segment.analytics",
-            "com.newrelic.", "com.datadog.", "com.instabug.", "com.flurry.", "com.appsflyer.", "com.adjust.sdk.",
-            "io.branch.referral.", "com.mixpanel.", "com.amplitude.", "com.onesignal.", "com.facebook.ads.",
-            "com.facebook.appevents.", "com.applovin.", "com.unity3d.ads.", "com.unity3d.services.",
-            "com.ironsource.", "com.vungle.", "com.chartboost.", "com.inmobi.", "com.mbridge.",
-            "com.bytedance.sdk.openadsdk.", "com.yandex.mobile.ads.", "com.yandex.metrica.", "io.appmetrica.",
-            "com.huawei.hms.analytics.", "com.huawei.hms.ads.", "com.kochava.", "ly.count.android.sdk.", "org.acra.",
-            "com.startapp.", "com.mopub.", "com.microsoft.clarity.",
-        )
-        fun word(c: Char?) = c != null && (c.isLetterOrDigit() || c == '_' || c == '-')
-        fun find(text: String, pattern: String, host: Boolean): Int {
-            var at = text.indexOf(pattern)
-            while (at >= 0 && host && word(text.getOrNull(at + pattern.length))) at = text.indexOf(pattern, at + 1)
-            return at
-        }
-        val denied = hosts.map { it to true } + names.map { it to false }
         val files = archives.files.flatMap { f -> if (f.isDirectory) f.walk().filter { it.extension == "apk" }.toList() else listOf(f) }
         if (files.isEmpty()) throw GradleException("No APK or AAB found in ${archives.files}")
-        val hits = mutableListOf<String>()
         val summary = mutableListOf<String>()
-        for (file in files) {
-            val seen = mutableMapOf("so" to 0, "dex" to 0, "assets" to 0, "manifest" to 0)
-            var scanned = 0
-            ZipFile(file).use { zip ->
-                for (entry in zip.entries().asSequence()) {
-                    val name = entry.name
-                    if (entry.isDirectory || name.startsWith("META-INF/") || name.startsWith("BUNDLE-METADATA/")) continue
-                    // Our own prose may name what we don't use: the privacy policy, licence texts.
-                    val asset = name.removePrefix("base/")
-                    if (asset == "assets/PRIVACY.md" || asset.startsWith("assets/licenses/")) continue
-                    when {
-                        name.endsWith(".so") -> "so"
-                        name.endsWith(".dex") -> "dex"
-                        name.startsWith("assets/") || name.startsWith("base/assets/") -> "assets"
-                        name == "AndroidManifest.xml" || name == "base/manifest/AndroidManifest.xml" -> "manifest"
-                        else -> null
-                    }?.let { seen[it] = seen.getValue(it) + 1 }
-                    scanned++
-                    var bytes = zip.getInputStream(entry).use { it.readBytes() }
-                    if (name.endsWith(".xml") || name.endsWith(".arsc") || name.endsWith(".pb")) {
-                        bytes = bytes.filter { it != 0.toByte() }.toByteArray()
-                    }
-                    // ISO-8859-1 maps every byte to one char, so this searches the raw bytes.
-                    val text = String(bytes, Charsets.ISO_8859_1).lowercase().replace('/', '.')
-                    for ((pattern, host) in denied) {
-                        val at = find(text, pattern, host)
-                        if (at < 0) continue
-                        val context = text.substring(maxOf(0, at - 20), minOf(text.length, at + pattern.length + 20))
-                            .replace(Regex("[^\\x20-\\x7e]"), ".")
-                        hits += "${file.name}!$name: $pattern in \"$context\""
-                    }
-                }
-            }
-            // A layout change must not leave the scan with nothing to read.
-            val missing = seen.filterValues { it == 0 }.keys
-            if (missing.isNotEmpty()) throw GradleException("${file.name}: no ${missing.joinToString("/")} entries to scan")
-            summary += "${file.name}: $scanned entries ($seen)"
-        }
+        val hits = scan(files, summary)
         if (hits.isNotEmpty()) {
             throw GradleException(
                 "Telemetry, analytics or ad SDK strings in the packaged app (see #127, REPO-MAP \"Engines\"):\n" +
@@ -733,7 +665,200 @@ abstract class PackagedBytesGuard : DefaultTask() {
         report.get().asFile.writeText(summary.joinToString("\n", postfix = "\n"))
         logger.lifecycle("Packaged-bytes guard: no telemetry, analytics or ad SDK strings in ${summary.joinToString("; ")}.")
     }
+
+    companion object {
+        /** The hits in [files] (APKs or AABs), one line each; [summary] gets a line per file scanned. checkNoTrackingGuards tests it. */
+        fun scan(files: List<File>, summary: MutableList<String>): List<String> {
+            // Lowercase, with '/' written as '.'. A host needs no letter, digit, '_' or '-' right after it, so a
+            // package such as audio/amplitude/compressor doesn't read as amplitude.com. Nothing is required before
+            // a hit: dex, protobuf and binary XML put a length byte there, which can be any character.
+            val hosts = listOf(
+                // ONNX Runtime 1.29+ (#126): its 1DS endpoint.
+                "events.data.microsoft.com", "vortex.data.microsoft.com",
+                "app-measurement.com", "firebaselogging-pa.googleapis.com", "firebaselogging.googleapis.com",
+                "crashlytics.com", "crashlyticsreports-pa.googleapis.com", "google-analytics.com", "googletagmanager.com",
+                "doubleclick.net", "googlesyndication.com", "googleadservices.com", "sentry.io", "in.appcenter.ms",
+                "api.mixpanel.com", "amplitude.com", "bugsnag.com", "datadoghq.com", "newrelic.com", "flurry.com",
+                "appsflyer.com", "app.adjust.com", "api.segment.io", "api2.branch.io", "onesignal.com",
+                "graph.facebook.com", "applovin.com", "unityads.unity3d.com", "supersonicads.com", "instabug.com",
+                "appmetrica.yandex.net", "mc.yandex.ru",
+            )
+            val names = listOf(
+                // ONNX Runtime 1.29+ (#126): its auto-start provider's authority and package.
+                "onnxruntime_telemetry_initializer", "ai.onnxruntime.telemetry",
+                "com.google.firebase.", "com.google.android.gms.measurement", "com.google.android.gms.ads.",
+                "com.google.android.gms.analytics.", "com.google.ads.", "com.google.android.datatransport.",
+                "io.sentry.", "com.bugsnag.", "com.microsoft.appcenter.", "io.opentelemetry.", "com.segment.analytics",
+                "com.newrelic.", "com.datadog.", "com.instabug.", "com.flurry.", "com.appsflyer.", "com.adjust.sdk.",
+                "io.branch.referral.", "com.mixpanel.", "com.amplitude.", "com.onesignal.", "com.facebook.ads.",
+                "com.facebook.appevents.", "com.applovin.", "com.unity3d.ads.", "com.unity3d.services.",
+                "com.ironsource.", "com.vungle.", "com.chartboost.", "com.inmobi.", "com.mbridge.",
+                "com.bytedance.sdk.openadsdk.", "com.yandex.mobile.ads.", "com.yandex.metrica.", "io.appmetrica.",
+                "com.huawei.hms.analytics.", "com.huawei.hms.ads.", "com.kochava.", "ly.count.android.sdk.", "org.acra.",
+                "com.startapp.", "com.mopub.", "com.microsoft.clarity.",
+            )
+            fun word(c: Char?) = c != null && (c.isLetterOrDigit() || c == '_' || c == '-')
+            fun find(text: String, pattern: String, host: Boolean): Int {
+                var at = text.indexOf(pattern)
+                while (at >= 0 && host && word(text.getOrNull(at + pattern.length))) at = text.indexOf(pattern, at + 1)
+                return at
+            }
+            val denied = hosts.map { it to true } + names.map { it to false }
+            val hits = mutableListOf<String>()
+            for (file in files) {
+                val seen = mutableMapOf("so" to 0, "dex" to 0, "assets" to 0, "manifest" to 0)
+                var scanned = 0
+                ZipFile(file).use { zip ->
+                    for (entry in zip.entries().asSequence()) {
+                        val name = entry.name
+                        if (entry.isDirectory || name.startsWith("META-INF/") || name.startsWith("BUNDLE-METADATA/")) continue
+                        // Our own prose may name what we don't use: the privacy policy, licence texts.
+                        val asset = name.removePrefix("base/")
+                        if (asset == "assets/PRIVACY.md" || asset.startsWith("assets/licenses/")) continue
+                        when {
+                            name.endsWith(".so") -> "so"
+                            name.endsWith(".dex") -> "dex"
+                            name.startsWith("assets/") || name.startsWith("base/assets/") -> "assets"
+                            name == "AndroidManifest.xml" || name == "base/manifest/AndroidManifest.xml" -> "manifest"
+                            else -> null
+                        }?.let { seen[it] = seen.getValue(it) + 1 }
+                        scanned++
+                        var bytes = zip.getInputStream(entry).use { it.readBytes() }
+                        if (name.endsWith(".xml") || name.endsWith(".arsc") || name.endsWith(".pb")) {
+                            bytes = bytes.filter { it != 0.toByte() }.toByteArray()
+                        }
+                        // ISO-8859-1 maps every byte to one char, so this searches the raw bytes.
+                        val text = String(bytes, Charsets.ISO_8859_1).lowercase().replace('/', '.')
+                        for ((pattern, host) in denied) {
+                            val at = find(text, pattern, host)
+                            if (at < 0) continue
+                            val context = text.substring(maxOf(0, at - 20), minOf(text.length, at + pattern.length + 20))
+                                .replace(Regex("[^\\x20-\\x7e]"), ".")
+                            hits += "${file.name}!$name: $pattern in \"$context\""
+                        }
+                    }
+                }
+                // A layout change must not leave the scan with nothing to read.
+                val missing = seen.filterValues { it == 0 }.keys
+                if (missing.isNotEmpty()) throw GradleException("${file.name}: no ${missing.joinToString("/")} entries to scan")
+                summary += "${file.name}: $scanned entries ($seen)"
+            }
+            return hits
+        }
+    }
 }
+
+// checkNoTrackingGuards (#149) runs the packaged-bytes scan and the manifest
+// allowlist on small crafted APKs, AABs and manifests: each case is something
+// the guards must catch, or must let through, and says why. Every unit test
+// run depends on it, so a change that stops a guard catching something fails
+// the merge gate instead of passing silently. It writes nothing outside its
+// own build directories.
+abstract class NoTrackingGuardsSelfTest : DefaultTask() {
+    /** The cases that ran; also lets Gradle skip it until this script changes. */
+    @get:OutputFile
+    abstract val report: RegularFileProperty
+
+    @TaskAction
+    fun run() {
+        val dir = temporaryDir.apply { deleteRecursively(); mkdirs() }
+        var made = 0
+        fun bytes(s: String) = s.toByteArray(Charsets.ISO_8859_1)
+        fun utf16(s: String) = s.toByteArray(Charsets.UTF_16LE)
+        fun zipBytes(entries: Map<String, ByteArray>): ByteArray {
+            val out = ByteArrayOutputStream()
+            ZipOutputStream(out).use { zip ->
+                for ((name, data) in entries) {
+                    zip.putNextEntry(ZipEntry(name))
+                    zip.write(data)
+                    zip.closeEntry()
+                }
+            }
+            return out.toByteArray()
+        }
+        fun archive(extension: String, base: Map<String, ByteArray>, extra: Array<out Pair<String, ByteArray>>) =
+            File(dir, "case${made++}.$extension").apply { writeBytes(zipBytes(base + extra)) }
+        // The entries every APK and AAB has; the scan fails an archive without them.
+        fun apk(vararg extra: Pair<String, ByteArray>) = archive(
+            "apk",
+            mapOf(
+                "AndroidManifest.xml" to utf16("manifest\u0000app.marmalade.tts\u0000"),
+                "classes.dex" to bytes("dex\n035\u0000\u0010Lapp/marmalade/Main;\u0000"),
+                "lib/arm64-v8a/libapp.so" to bytes("\u007fELF\u0002\u0001\u0001\u0000app_main\u0000"),
+                "assets/a.txt" to bytes("hello"),
+            ),
+            extra,
+        )
+        fun aab(vararg extra: Pair<String, ByteArray>) = archive(
+            "aab",
+            mapOf(
+                "base/manifest/AndroidManifest.xml" to bytes("\n\u0008manifest\u0012\u0011app.marmalade.tts"),
+                "base/dex/classes.dex" to bytes("dex\n035\u0000\u0010Lapp/marmalade/Main;\u0000"),
+                "base/lib/arm64-v8a/libapp.so" to bytes("\u007fELF\u0002\u0001\u0001\u0000app_main\u0000"),
+                "base/assets/a.txt" to bytes("hello"),
+            ),
+            extra,
+        )
+        fun scan(vararg files: File): List<String> =
+            try {
+                PackagedBytesGuard.scan(files.toList(), mutableListOf())
+            } catch (e: GradleException) {
+                listOf(e.message.orEmpty())
+            }
+        fun manifest(application: String, list: String): List<String> {
+            val xml = File(dir, "case${made}.xml").apply {
+                writeText(
+                    """<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.marmalade.tts">""" +
+                        """<uses-permission android:name="android.permission.INTERNET"/>$application</manifest>""",
+                )
+            }
+            val listFile = File(dir, "case${made++}.txt").apply { writeText("uses-permission android.permission.INTERNET\n$list") }
+            return ManifestAllowlistGuard.mismatches(xml, listFile, "app.marmalade.tts", setOf("release"), setOf("debug", "release"))
+        }
+
+        val results = mutableListOf<String>()
+        val wrong = mutableListOf<String>()
+        fun caught(case: String, problems: List<String>) {
+            results += "caught: $case"
+            if (problems.isEmpty()) wrong += "MISSED: $case"
+        }
+        fun passed(case: String, problems: List<String>) {
+            results += "passed: $case"
+            if (problems.isNotEmpty()) wrong += "FALSE POSITIVE: $case\n    " + problems.joinToString("\n    ")
+        }
+
+        passed("a clean APK", scan(apk()))
+        passed("a clean AAB", scan(aab()))
+        caught("dex: a class of a denied SDK", scan(apk("classes2.dex" to bytes("dex\n035\u0000\u001fLcom/google/firebase/Analytics;\u0000"))))
+        passed(
+            "dex: a host followed by a word character is another name (audio/amplitude/compressor)",
+            scan(apk("classes2.dex" to bytes("dex\n035\u0000\u001aLaudio/amplitude/compressor;\u0000"))),
+        )
+        caught("binary XML: a UTF-16 host followed by NUL", scan(apk("res/xml/a.xml" to utf16("https://sentry.io\u0000"))))
+        passed("our privacy policy may name what we don't use", scan(apk("assets/PRIVACY.md" to bytes("No Firebase, no sentry.io, no io.sentry."))))
+        passed(
+            "a manifest that matches its list",
+            manifest("<application><service android:name=\"app.marmalade.tts.S\"/></application>", "service app.marmalade.tts.S"),
+        )
+        caught(
+            "manifest: an unlisted provider",
+            manifest("<application><provider android:name=\"com.example.Init\"/></application>", ""),
+        )
+
+        if (wrong.isNotEmpty()) {
+            throw GradleException("The no-tracking guards' self-test failed (#149):\n" + wrong.joinToString("\n"))
+        }
+        report.get().asFile.writeText(results.joinToString("\n", postfix = "\n"))
+        logger.lifecycle("No-tracking guards' self-test: ${results.size} cases as expected.")
+    }
+}
+
+val noTrackingGuardsSelfTest = tasks.register<NoTrackingGuardsSelfTest>("checkNoTrackingGuards") {
+    group = "verification"
+    description = "Run the packaged-bytes and manifest-allowlist guards on crafted archives and manifests."
+    report.set(layout.buildDirectory.file("reports/packaged-bytes/self-test.txt"))
+}
+tasks.matching { it.name.startsWith("test") && it.name.endsWith("UnitTest") }.configureEach { dependsOn(noTrackingGuardsSelfTest) }
 
 androidComponents {
     onVariants { variant ->
