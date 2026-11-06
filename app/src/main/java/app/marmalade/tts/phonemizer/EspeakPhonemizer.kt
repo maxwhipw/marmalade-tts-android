@@ -131,8 +131,9 @@ class EspeakPhonemizer(
      * #62).
      *
      * The text first goes through [textFor]: Spanish's old-spelling accents
-     * (a standalone "á" otherwise reads as "a acentuada"), dates and prices
-     * in French, Spanish, Portuguese and Italian, and degrees.
+     * (a standalone "á" otherwise reads as "a acentuada"), comparison signs,
+     * "#1" and "&" ([SymbolWords]), dates and prices in French, Spanish,
+     * Portuguese and Italian, and degrees.
      */
     fun phonemize(text: String, voice: String, tie: Boolean = false): String {
         if (!opened.get()) {
@@ -236,8 +237,9 @@ class EspeakPhonemizer(
 
         /**
          * The text espeak [voice] is given for [text]: Spanish's old-spelling
-         * accents ([EsTextFixups]), then French, Spanish, Portuguese and
-         * Italian dates and prices in words (Pocket's spell-out,
+         * accents ([EsTextFixups]), then "<", ">", "#1" and "&" in words where
+         * espeak drops or misreads them ([SymbolWords], #140), then French,
+         * Spanish, Portuguese and Italian dates and prices in words (Pocket's spell-out,
          * [PocketNumbers.datesAndMoney], #102), then degrees ([DegreeFixups]).
          * Since #136 those four languages reach espeak with their digits and
          * symbols as written, and espeak reads "3/11/2026" as "tres barra
@@ -245,7 +247,8 @@ class EspeakPhonemizer(
          */
         internal fun textFor(text: String, voice: String): String {
             val es = if (voice.startsWith("es")) EsTextFixups.apply(text) else text
-            return DegreeFixups.apply(PocketNumbers.datesAndMoney(es, voice.substringBefore('-').lowercase()), voice)
+            val symbols = SymbolWords.apply(es, voice)
+            return DegreeFixups.apply(PocketNumbers.datesAndMoney(symbols, voice.substringBefore('-').lowercase()), voice)
         }
 
         /**

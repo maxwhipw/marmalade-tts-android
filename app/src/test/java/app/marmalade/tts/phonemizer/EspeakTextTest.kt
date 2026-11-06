@@ -70,4 +70,71 @@ class EspeakTextTest {
         assertEquals("veinte grados Celsius", text("veinte °C", "es"))
         assertEquals("a pie", text("á pie", "es"))
     }
+
+    // #140: espeak drops a bare "<" or ">" in every language ("x < 7" read
+    // "x 7"), reads "<=" as "igual" alone in Spanish and drops it in French;
+    // Spanish and Italian read "#1" as "almohadilla uno" / "cancelletto uno"
+    // and "&" as "ampersand" / "and", French and Portuguese drop the "#"
+    // ("un", "um"). Spanish, French and Portuguese drop "≤" and "≥", and
+    // Spanish and French the minus of "-2". tools/espeak-shim-check, 2026-11-06.
+
+    @Test
+    fun `a comparison between numbers or short operands is read in words`() {
+        assertEquals("x menor que 7 y x mayor que 3", text("x < 7 y x > 3", "es"))
+        assertEquals("x inférieur à 7 et x supérieur à 3", text("x < 7 et x > 3", "fr-fr"))
+        assertEquals("x minore di 7 e x maggiore di 3", text("x < 7 e x > 3", "it"))
+        assertEquals("x menor que 7 e x maior que 3", text("x < 7 e x > 3", "pt-br"))
+        assertEquals("x kleiner als 7 und x größer als 3", text("x < 7 und x > 3", "de"))
+        assertEquals("n menor o igual que 10, n mayor o igual que menos 2", text("n <= 10, n >= -2", "es"))
+        assertEquals("moins 1 inférieur ou égal à x", text("-1 ≤ x", "fr-fr"))
+        assertEquals("x maior ou igual a 3", text("x ≥ 3", "pt-br"))
+        assertEquals("1 menor que x menor que 5", text("1<x<5", "es"))
+        assertEquals("pH maggiore di 7,5.", text("pH > 7,5.", "it"))
+        assertEquals("x menor que 7", text("x\u00a0<\u00a07", "es"))
+        assertEquals("si x menor que 3", text("si x<3", "es"))
+    }
+
+    @Test
+    fun `markup, arrows, hearts and long words keep their signs`() {
+        for (s in listOf(
+            "a -> b", "x => y", "Te <3 mucho", "x << 2", "<b>hola</b>", "a<b>c", "<b>1</b>", "> cita",
+            "temperatura < 30", "a <b", "x< 7",
+            // Review: a heart glued to a word, menu paths, R's arrow.
+            "te amo<3", "Ve a Ajustes > Red > Wi-Fi", "Archivo > Ver > Más", "x<-5", "a -> x > 3",
+        )) {
+            assertEquals(s, s, text(s, "es"))
+        }
+        // English voices have the math rule; their text is left alone.
+        assertEquals("x < 7", text("x < 7", "en-us"))
+    }
+
+    @Test
+    fun `a number sign before a number reads as the language's word`() {
+        assertEquals("el número 1", text("el #1", "es"))
+        assertEquals("il numero 1", text("il #1", "it"))
+        assertEquals("le numéro 1", text("le #1", "fr-fr"))
+        assertEquals("o número 1", text("o #1", "pt-br"))
+        // espeak-de reads it ("Nummer eins"); a note's sharp is no number sign.
+        assertEquals("#1", text("#1", "de"))
+        assertEquals("do C#7", text("do C#7", "es"))
+    }
+
+    @Test
+    fun `an ampersand between words is the language's and`() {
+        assertEquals("Tom y Jerry", text("Tom & Jerry", "es"))
+        assertEquals("padres e hijos", text("padres & hijos", "es"))
+        assertEquals("Tom e Jerry", text("Tom & Jerry", "it"))
+        // espeak fr/pt/de read it ("et", "e", "und").
+        assertEquals("Tom & Jerry", text("Tom & Jerry", "fr-fr"))
+        assertEquals("AT&T", text("AT&T", "es"))
+    }
+
+    @Test
+    fun `German Kokoro reads a comparison too`() {
+        // Its normalizer spells the numbers before espeak sees the text, so
+        // the words go in before it ("x < sieben" would be too late to tell).
+        val spans = mutableListOf<String>()
+        GermanG2P { span -> spans += span; "" }.phonemes("Wenn 7 > 3 ist.")
+        assertEquals(listOf("Wenn sieben größer als drei ist."), spans)
+    }
 }

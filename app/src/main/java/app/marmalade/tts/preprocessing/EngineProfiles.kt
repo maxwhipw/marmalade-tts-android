@@ -109,7 +109,8 @@ object EngineProfiles {
      * "2 times 3 equals 6", "Kinder and Eltern"): espeak-de reads "50%",
      * "×", "÷", "=", "≠", "≤", "±" and "&" itself ("fünfzig Prozent", "mal",
      * "gleich", "und"; tools/espeak-shim-check, 2026-11-04). A bare "<" or
-     * ">" it drops, as every espeak voice does. What remains is the
+     * ">" it drops, as every espeak voice does, so `GermanG2P` writes words
+     * for a comparison first (SymbolWords, #140). What remains is the
      * language-agnostic structural cleanup, `hashtag` ("Hashtag" is German
      * too), and `email`, `url` and `filename`, whose "at"/"dot" espeak-de
      * reads no worse than the raw address ("user ät example kom", the dot
