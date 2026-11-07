@@ -1,5 +1,7 @@
 package app.marmalade.tts.engine.pocket
 
+import app.marmalade.tts.audio.Loudness
+import app.marmalade.tts.audio.LoudnessNormalized
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -23,9 +25,21 @@ import java.nio.ByteOrder
 //  - No high-pass / hum filter (NekoSpeak adds one; Python doesn't).
 //  - No silence trimming / VAD.
 //  - No peak normalization (only divide by max when max > 1.0).
+//
+// What it adds to the ground truth (issue #154): a clone's reference is
+// brought to [PocketAudio.CLONE_REFERENCE_LUFS], because the voice speaks at
+// its reference's loudness (a -41 LUFS clip gave a -40.5 LUFS voice), and a
+// clip under half a second is refused. Built-in voices' WAVs encode as they
+// are. See [PocketAudio.prepareReference].
 // -----------------------------------------------------------------------------
 
 data class WavPcm(val samples: FloatArray, val sampleRate: Int)
+
+/**
+ * A reference clip ready for `mimi_encoder`: [pcm] at the bundle's rate, and
+ * [loudness] when it was loudness-normalised (a clone; null for a built-in voice).
+ */
+class PreparedReference(val pcm: FloatArray, val loudness: LoudnessNormalized?)
 
 object PocketAudio {
 
@@ -158,8 +172,9 @@ object PocketAudio {
 
     /**
      * Apply the Python ground-truth normalization: if any sample's
-     * absolute value exceeds 1.0, divide by the max. Otherwise no-op.
-     * Mutates the input array in place and returns it.
+     * absolute value exceeds 1.0, divide by the max. Otherwise returns
+     * [pcm] itself. Never modifies [pcm]: [resample] hands back the
+     * caller's array when the rates match, and that may be a clone's PCM.
      */
     fun normalizeIfClipping(pcm: FloatArray): FloatArray {
         var max = 0f
@@ -169,7 +184,45 @@ object PocketAudio {
         }
         if (max <= 1f) return pcm
         val inv = 1f / max
-        for (i in pcm.indices) pcm[i] *= inv
-        return pcm
+        return FloatArray(pcm.size) { pcm[it] * inv }
     }
+
+    /**
+     * Everything `mimi_encoder`'s input goes through, in the CLI's order
+     * (marmalade-tts-cli #56, `embedding`): [resample] to [dstRate],
+     * [normalizeIfClipping], the [MAX_REFERENCE_SECONDS] cap, refuse a clip
+     * under [MIN_REFERENCE_MS], then for a [clone] only [Loudness.normalize]
+     * to [CLONE_REFERENCE_LUFS] under [REFERENCE_CEILING_DBTP] (measured on
+     * the capped clip, so on exactly what the encoder hears). Never modifies
+     * [pcm].
+     *
+     * `scripts/pocket-bundle/make_voice_cache.py` mirrors the built-in path
+     * for the voice-cache bake; change both together.
+     */
+    fun prepareReference(pcm: FloatArray, srcRate: Int, dstRate: Int, clone: Boolean): PreparedReference {
+        var out = normalizeIfClipping(resample(pcm, srcRate, dstRate))
+        val cap = MAX_REFERENCE_SECONDS * dstRate
+        if (out.size > cap) out = out.copyOf(cap)
+        require(out.size >= dstRate * MIN_REFERENCE_MS / 1000) { "Voice sample too short (need at least half a second)" }
+        if (!clone) return PreparedReference(out, null)
+        val normalized = Loudness.normalize(out, dstRate, CLONE_REFERENCE_LUFS, REFERENCE_CEILING_DBTP)
+        return PreparedReference(normalized.pcm, normalized)
+    }
+
+    /**
+     * The loudness a clone's reference is brought to: the level Pocket's own
+     * stock references are mastered at (alba -18.9, azelma, eponine and
+     * fantine -19.0 LUFS), so a clone speaks like them. The CLI uses the same
+     * (its #56); Max allowed -16 to -20.
+     */
+    const val CLONE_REFERENCE_LUFS = -19.0
+
+    /** The true peak a clone's reference may reach after normalising, dBTP. */
+    const val REFERENCE_CEILING_DBTP = -1.0
+
+    /** The longest reference the encoder gets; the rest is cut. */
+    const val MAX_REFERENCE_SECONDS = 30
+
+    /** The shortest reference the encoder takes. */
+    const val MIN_REFERENCE_MS = 500
 }

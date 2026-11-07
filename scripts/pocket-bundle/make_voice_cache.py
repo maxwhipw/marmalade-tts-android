@@ -9,9 +9,11 @@ for Jenny's 16.8 s one). PocketEngine reads `voice_cache/<voice>.emb` before it
 would encode, and falls back to the WAV when the file is missing or the wrong
 size, so the WAVs stay in the bundle.
 
-The preprocessing mirrors the app's encode path exactly (PocketAudio.readWav,
-PocketAudio.resample, PocketAudio.normalizeIfClipping and PocketEngine.encodePcm's
-30 s cap), in float32 with the same operation order. The .emb format is
+The preprocessing mirrors the app's encode path for a built-in voice exactly
+(PocketAudio.readWav, then PocketAudio.prepareReference with clone = false:
+resample, normalizeIfClipping, the 30 s cap, at least half a second), in float32
+with the same operation order. Built-in voices are never loudness-normalised;
+only a clone's reference is (issue #154, audio/Loudness.kt). The .emb format is
 PocketEngine.writeEmbCache's: int32 LE frame count, then frames x 1024 float32 LE.
 
 Checks (the script fails if one doesn't hold):
@@ -80,7 +82,9 @@ def normalize_if_clipping(pcm):
 def preprocess(wav, spec):
     pcm, rate = read_wav(wav)
     pcm = normalize_if_clipping(resample(pcm, rate, spec["sample_rate"]))
-    return pcm[: 30 * spec["sample_rate"]]              # encodePcm's 30 s cap
+    pcm = pcm[: 30 * spec["sample_rate"]]               # PocketAudio.MAX_REFERENCE_SECONDS
+    assert len(pcm) >= spec["sample_rate"] // 2, f"{wav}: under half a second"  # MIN_REFERENCE_MS
+    return pcm
 
 
 def encode(session, pcm):
