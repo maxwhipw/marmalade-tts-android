@@ -516,6 +516,9 @@ When investigating **{concern}**, start at **{files}**:
   limiter, then a last cut). It is a port of the CLI's `normalise_loudness`
   (marmalade-tts-cli #56); `LoudnessParityTest` holds it to the CLI's output
   on the fixtures in `test/resources/loudness/`, so change both together.
+  The CLI keeps byte-identical copies of those 11 files (`ts/test/fixtures/
+  loudness/`, checked by its `AndroidParityTest`): change them only together
+  with both implementations.
   Why -19: Pocket's own references are mastered there (alba -18.9; azelma,
   eponine, fantine -19.0), while the VCTK-style ones sit near -23.5 (javert,
   mary, ramone, rita, stephen), and the English stock voices themselves come
