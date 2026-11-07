@@ -508,6 +508,26 @@ When investigating **{concern}**, start at **{files}**:
   at peak, more than a phone can give (#30's 26 s Jenny reference got the
   app OOM-killed on a 4 GB emulator). Whoever wires up a cloning UI must
   cap the clip near the built-in voices' ~10–13 s first (its kdoc says so).
+  **A clone speaks at its reference's loudness** (#154; emulator, before
+  the fix: a -41.1 LUFS clip gave a -40.5 LUFS voice, -32.4 gave -32.8), so
+  `PocketAudio.prepareReference(clone = true)` brings a copy of the clip to
+  -19 LUFS / -1 dBTP before encoding, with `audio/Loudness.kt` (BS.1770-4
+  meter, DC and NaN removed, four rounds of flat gain plus a ±7.5 ms peak
+  limiter, then a last cut). It is a port of the CLI's `normalise_loudness`
+  (marmalade-tts-cli #56); `LoudnessParityTest` holds it to the CLI's output
+  on the fixtures in `test/resources/loudness/`, so change both together.
+  Why -19: Pocket's own references are mastered there (alba -18.9; azelma,
+  eponine, fantine -19.0), while the VCTK-style ones sit near -23.5 (javert,
+  mary, ramone, rita, stephen), and the English stock voices themselves come
+  out between about -18 (alba) and -27 LUFS (javert). Built-in voices are
+  never normalised, so a fresh `.emb` bake (`make_voice_cache.py`) and an
+  on-phone encode keep matching. Logcat `PocketEngine: voice reference
+  clone '<name>': <in> -> <out>` has each clone's levels. A clip under half
+  a second is refused (CLI order). True peak is a 64-tap 4x filter, not the
+  CLI's whole-clip FFT (a 4x FFT of 30 s doesn't fit a phone's budget):
+  within 0.1 dB.
+  Debug bench: `EngineBenchService --es cloneWav <bench WAV>` clones through
+  `cloneVoice`, renders, and deletes the clone.
   Deferred to a later release, names already chosen by Max (don't ship
   yet): Kyutai donors Greggy = Greg, Roscoe = Roscoe, P0LFR = Jason,
   Andrea_(Spanish) = Andrea (no "Spanish" label), LC = Bogdan,

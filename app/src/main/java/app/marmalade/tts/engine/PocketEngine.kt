@@ -7,6 +7,7 @@ import ai.onnxruntime.OrtSession
 import android.content.Context
 import android.os.Build
 import android.util.Log
+import app.marmalade.tts.audio.LoudnessReading
 import app.marmalade.tts.audio.TextChunker
 import app.marmalade.tts.data.Expressiveness
 import app.marmalade.tts.data.PocketLanguage
@@ -41,6 +42,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -71,7 +73,8 @@ import kotlinx.coroutines.withContext
  *
  *   text → tokenize → text_conditioner → text_embeddings [1,T,1024]
  *   voice WAV → resample 24kHz → mimi_encoder → voice_emb [1,V,1024]
- *               (cached to disk after first encode)
+ *               (cached to disk after first encode; a clone's reference is
+ *               loudness-normalised first, PocketAudio.prepareReference)
  *
  *   flow_lm phase 1 (voice cond):  sequence=[1,0,32]  +  text_embeds=BOS++voice_emb
  *               (its state cached per voice, #15 "C")
@@ -1308,7 +1311,7 @@ open class PocketEngine(
         val wavFile = File(voicesDir, "$voiceName.wav")
         check(wavFile.isFile) { "Voice WAV missing: $wavFile" }
         val wav = PocketAudio.readWav(wavFile)
-        val embedding = encodePcm(wav.samples, wav.sampleRate)
+        val embedding = encodePcm(wav.samples, wav.sampleRate, clone = false, label = voiceName)
         try {
             writeEmbCache(cacheFile, embedding)
         } catch (t: Throwable) {
@@ -1322,24 +1325,44 @@ open class PocketEngine(
      * Run [pcm] (at [srcSampleRate], in [-1, 1] float range) through the
      * `mimi_encoder` and return the flat `[numFrames, 1024]` embedding.
      *
-     * Pre-processing matches the Python ground truth:
-     *   - resample to the bundle's sample rate (24 kHz for english_2026-04),
-     *   - divide by peak if any sample exceeds 1.0,
-     *   - truncate to 30 s (the encoder's effective receptive field).
+     * Pre-processing is [PocketAudio.prepareReference]: the Python ground
+     * truth (resample to the bundle's rate, divide by the peak if a sample
+     * exceeds 1.0, cut to 30 s), refusing a clip under half a second, then
+     * for a [clone] a loudness normalisation to
+     * [PocketAudio.CLONE_REFERENCE_LUFS] (issue #154: the voice speaks at
+     * its reference's loudness). A clone's measured loudness before and
+     * after is logged under [label], so a quiet clone can be told from a
+     * quiet engine in logcat.
      *
      * Shared between the built-in voice encoder (called lazily on first
-     * use of each Kyutai-supplied WAV) and the [cloneVoice] path
-     * (called when the user supplies their own audio).
+     * use of each Kyutai-supplied WAV, encoded as it is) and the
+     * [cloneVoice] path (called when the user supplies their own audio).
      */
-    private fun encodePcm(pcm: FloatArray, srcSampleRate: Int): FloatArray {
+    private fun encodePcm(pcm: FloatArray, srcSampleRate: Int, clone: Boolean, label: String): FloatArray {
         val bundle = bundle ?: error("bundle missing")
         val ort = env ?: error("ORT env missing")
         val session = mimiEncoderSession ?: error("mimi encoder session missing")
 
-        var processed = PocketAudio.resample(pcm, srcSampleRate, bundle.sampleRate)
-        processed = PocketAudio.normalizeIfClipping(processed)
-        val cap = 30 * bundle.sampleRate
-        if (processed.size > cap) processed = processed.copyOf(cap)
+        val startNs = System.nanoTime()
+        val prepared = PocketAudio.prepareReference(pcm, srcSampleRate, bundle.sampleRate, clone)
+        val processed = prepared.pcm
+        prepared.loudness?.let { n ->
+            fun lufs(r: LoudnessReading) = r.integratedLufs?.let { String.format(Locale.ROOT, "%.2f LUFS", it) } ?: "no loudness"
+            Log.i(
+                TAG,
+                String.format(
+                    Locale.ROOT,
+                    "voice reference %s: %s %.2f dBTP -> %s %.2f dBTP (target %.1f LUFS, %d ms)",
+                    label,
+                    lufs(n.input),
+                    n.input.truePeakDbtp,
+                    lufs(n.output),
+                    n.output.truePeakDbtp,
+                    PocketAudio.CLONE_REFERENCE_LUFS,
+                    (System.nanoTime() - startNs) / 1_000_000,
+                ),
+            )
+        }
 
         // mimi_encoder input: `audio` float32 [1, 1, T]
         val buf = ByteBuffer.allocateDirect(processed.size * 4)
@@ -1379,9 +1402,11 @@ open class PocketEngine(
     // reads the file. No live audio leaves the device.
 
     /**
-     * Clone a voice from arbitrary PCM input. The audio is resampled +
-     * normalised + capped to 30 s before being fed through
-     * `mimi_encoder`. The resulting embedding is written to
+     * Clone a voice from arbitrary PCM input. The audio is resampled,
+     * capped to 30 s (at least half a second is needed) and brought to
+     * [PocketAudio.CLONE_REFERENCE_LUFS] (issue #154) before being fed
+     * through `mimi_encoder`; [pcm] itself is never modified, and only the
+     * embedding is stored. The resulting embedding is written to
      * `cloned_voices/cloned-<uuid>.bin` and returned via its full voice
      * ID (`pocket-tts-en-v2026_04:cloned-<uuid>`).
      *
@@ -1414,7 +1439,7 @@ open class PocketEngine(
         require(pcm.isNotEmpty()) { "Cloned voice PCM is empty" }
         synthLock.withLockLoaded({ ensureLoadedSuspending() }, { env != null }) {
             val bundle = bundle ?: error("bundle missing after load")
-            val embedding = encodePcm(pcm, srcSampleRate)
+            val embedding = encodePcm(pcm, srcSampleRate, clone = true, label = "clone '$displayName'")
             val numFrames = embedding.size / bundle.conditioningDim
             val localId = CLONED_VOICE_PREFIX + java.util.UUID.randomUUID().toString()
             val voice = PocketClonedVoice(

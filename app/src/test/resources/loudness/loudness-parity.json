@@ -1,0 +1,53 @@
+{
+ "source": "marmalade-tts-cli #56 normalise_loudness, loudness, true_peak_db (target -19 LUFS, ceiling -1 dBTP)",
+ "sample_rate": 24000,
+ "target_lufs": -19.0,
+ "ceiling_dbtp": -1.0,
+ "cases": [
+  {
+   "name": "quiet",
+   "input": "quiet.wav",
+   "output": "quiet.out.f32",
+   "lufs_in": -41.0,
+   "true_peak_in": -25.6288,
+   "lufs_out": -19.0,
+   "true_peak_out": -3.6261
+  },
+  {
+   "name": "peaky",
+   "input": "peaky.wav",
+   "output": "peaky.out.f32",
+   "lufs_in": -25.8419,
+   "true_peak_in": -2.9742,
+   "lufs_out": -19.0,
+   "true_peak_out": -1.0
+  },
+  {
+   "name": "hot-dc",
+   "input": "hot-dc.wav",
+   "output": "hot-dc.out.f32",
+   "lufs_in": -14.9999,
+   "true_peak_in": -0.2865,
+   "lufs_out": -19.0,
+   "true_peak_out": -4.2863
+  },
+  {
+   "name": "near-silent",
+   "input": "near-silent.wav",
+   "output": "near-silent.out.f32",
+   "lufs_in": null,
+   "true_peak_in": -65.2035,
+   "lufs_out": null,
+   "true_peak_out": -65.1987
+  },
+  {
+   "name": "short",
+   "input": "short.wav",
+   "output": "short.out.f32",
+   "lufs_in": null,
+   "true_peak_in": -21.9439,
+   "lufs_out": null,
+   "true_peak_out": -21.9322
+  }
+ ]
+}
