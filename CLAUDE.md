@@ -46,6 +46,15 @@ and its own sessions, not here.
   While a game runs, wait: never fall back to the hub. Hosts and the game
   rule: the global `max-machines` skill. Never `./gradlew --stop`: it kills
   every session's daemon.
+- **Clean up the heavy-work box when you finish** (Max, 2026-11-06: its
+  disk hit 98%, 63 GB of them leftover per-child build copies). The helper
+  leaves a copy of each checkout in `~/build/tts/<checkout dir name>` there.
+  A child deletes its own copy, and any emulator (AVD), Gradle home, cache
+  or scratch it made only for itself, right after it sends its report
+  (a review fix just re-copies). The head checks for leftovers before
+  every merge or close, and sweeps `~/build/tts` for orphans when idle.
+  Keep only main's copy, a release candidate until it ships, and running
+  children's copies.
 - **Benches and automated device tests run on the Pixel 6a** (agents'
   test phone, always connected; see global CLAUDE.md). The Pixel 8a is
   Max's daily phone: install there only builds Max is to test himself.
