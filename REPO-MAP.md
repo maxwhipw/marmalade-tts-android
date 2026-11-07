@@ -847,7 +847,7 @@ When investigating **{concern}**, start at **{files}**:
     the encoder graph from the previous bundle and swaps in the new
     speaker projection (initializer `val_419`, `[32,1024]` = W^T). Export
     tooling, configs and checks: `~/coding/scratch/pocket-2026-09/` on
-    the build machine (`tools/`, `README` in `export/` on marmalade); the exporter
+    the build machine (`tools/`, with a `README` in `export/`); the exporter
     run on 2026-04 reproduces v21's graphs exactly.
   - Debug knobs (`EngineDevKnobs`): `pocket.xnnpack`, `pocket.spin`,
     `pocket.<text|enc|dec|main|flow>.threads` (`PocketSessionPlan`),
@@ -916,8 +916,8 @@ When investigating **{concern}**, start at **{files}**:
     `EngineRecommender.POCKET_LANGUAGE_*_COST`. Quality is GOOD,
     provisional until Max listens (pinned in EngineCatalogTest).
   - **Tooling**: export, bundle assembly (`build_bundle.py`), codec check
-    and desktop WER in `~/coding/scratch/pocket-langs-68/` on the hub;
-    the exporter is the heavy-work box's `~/coding/scratch/pocket-2026-09/tools/`.
+    and desktop WER in `~/coding/scratch/pocket-langs-68/`;
+    the exporter is in `~/coding/scratch/pocket-2026-09/tools/` on the build machine.
 - `engine/SherpaEngine.kt` — abstract base (loadLock, ensureModelLoaded,
   synthesize, release, floatToPcm16, sampleRate)
 - `engine/KittenEngine.kt`, `engine/KokoroEngine.kt` — subclasses,
