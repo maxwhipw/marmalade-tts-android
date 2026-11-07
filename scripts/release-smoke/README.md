@@ -329,7 +329,7 @@ locale (with the ISO 639-2 and 3166 alpha-3 codes pickers group by),
 quality, latency, network flag and features, then `getDefaultVoice()` and
 `getVoice()`, and `setLanguage()` for each listed locale. A null voice or a
 `-2` (`LANG_NOT_SUPPORTED`) there means the default voice name isn't in the
-list. `force-stop` the app first for a cold bind:
+list. `force-stop` the app first for a cold bind (`$SERIAL` is the test phone's adb serial):
 
 ```bash
 adb -s "$SERIAL" shell am force-stop app.marmalade.tts.rc
