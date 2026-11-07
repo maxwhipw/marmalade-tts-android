@@ -97,13 +97,15 @@ object Loudness {
             x = limit(DoubleArray(x.size) { x[it] * g }, sampleRate, ceiling)
         }
         var out = FloatArray(x.size) { x[it].toFloat() }
-        val over = truePeakDbtp(out) - ceilingDbtp
+        var truePeak = truePeakDbtp(out)
+        val over = truePeak - ceilingDbtp
         if (over > 0) {
             // 0.01 dB more: float rounding could leave it a hair over.
             val cut = 10.0.pow(-(over + 0.01) / 20).toFloat()
             out = FloatArray(out.size) { out[it] * cut }
+            truePeak -= over + 0.01 // a flat gain moves the true peak by as much
         }
-        return LoudnessNormalized(out, input, measure(out, sampleRate))
+        return LoudnessNormalized(out, input, LoudnessReading(integratedLufs(out, sampleRate), truePeak))
     }
 
     internal fun integratedLufs(x: DoubleArray, sampleRate: Int): Double? {

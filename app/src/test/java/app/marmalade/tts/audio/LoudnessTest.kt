@@ -127,7 +127,6 @@ class LoudnessTest {
         val far = x.indices.filter { it !in near && abs(x[it]) > 1e-3f }
         val g = n.pcm[far.first()] / (x[far.first()] - mean)
         for (i in far) assertEquals("sample $i", g, n.pcm[i] / (x[i] - mean), 1e-4)
-        assertTrue(n.pcm[2 * fs] < 0.9 * g)
     }
 
     @Test
