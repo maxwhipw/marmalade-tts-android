@@ -35,6 +35,10 @@ This project follows [Semantic Versioning](https://semver.org/).
   for each language on your phone, so the app is about 46 MB smaller. Kitten
   is now a download like the other engines. If you already have Kitten, it
   stays installed and up to date; nothing is downloaded again.
+- **Kitten's download is smaller**: it now comes from engines release v31,
+  which holds exactly the files the app reads (44.1 MB instead of 61.2 MB,
+  with no pronunciation data the app doesn't use). The v22 download it
+  replaces held an older model layout that this version can't use.
 - **Engines are recommended by your languages** (GitHub #30): setup and the
   Engines screen now recommend an engine for each language in your phone's
   language list, one that speaks it natively, so a German speaker is offered
@@ -279,11 +283,6 @@ This project follows [Semantic Versioning](https://semver.org/).
 - **The Google Play version no longer links to GitHub Sponsors** from
   Settings, because Play's payment rules don't allow links to outside
   payment pages. The F-Droid and GitHub versions keep the link.
-- **Kitten's download is the same Kitten as the built-in one**: the
-  engines release Kitten downloads from is now v31, which holds exactly the
-  files built into the app (44.1 MB instead of 61.2 MB, with no
-  pronunciation data the app doesn't read). The v22 download it replaces
-  held an older model layout that this version can't use.
 
 ### Fixed
 - **Swiping away "Loading article…" cancels the article**: on Android 14 and
