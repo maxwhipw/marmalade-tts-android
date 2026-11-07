@@ -131,7 +131,12 @@ are sideloaded by extracting a tarball into `files/engines/` with `run-as`
 through the public TTS API to WAVs. Use it for wide checks a phone would
 tie up (every language, two bundles A/B); it checks the app's path, not
 phone-exact audio (x86 ORT rounds differently) and not speed. Always `stop`
-it when done. README next to the script.
+it when done. README next to the script. For Android 16 QPR2 (the API 36.1
+image), don't make the AVD with `avdmanager create avd -d pixel_7`: headless,
+it can't take screenshots (screencap asserts `hasReadColorBufferDma`,
+screenrecord records 0 frames). A hand-written config.ini with
+`hw.gpu.enabled=yes`, `hw.gpu.mode=swiftshader_indirect` and no skin works
+(found on #153's UI lab; the API 36 image is fine either way).
 
 ## Module structure
 
