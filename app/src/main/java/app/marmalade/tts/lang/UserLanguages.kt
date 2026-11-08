@@ -47,16 +47,23 @@ data class LanguageChoices(
  * @property locale  The first signal's locale for it (`de-AT`, `en-GB`), kept
  *                   for its region: setup's voice step leads with it.
  * @property sources Where it came from; [LanguageSource.ADDED] alone means the user added it.
+ * @property onlyTicked The one ticked row, which can't be unticked: the engine
+ *                   lists need a language (as STT's screen, 2026-11-07).
  */
 data class UserLanguage(
     val code: String,
     val locale: Locale,
     val sources: Set<LanguageSource>,
     val ticked: Boolean,
+    val onlyTicked: Boolean = false,
 ) {
-    /** Unticking a language that came from the phone is allowed ([UserLanguages.PHONE_LANGUAGES_CAN_BE_UNTICKED]). */
+    /**
+     * Unticking is allowed for a language the user added and, by
+     * [UserLanguages.PHONE_LANGUAGES_CAN_BE_UNTICKED], one from the phone;
+     * never for the last ticked language ([onlyTicked]).
+     */
     val canUntick: Boolean
-        get() = LanguageSource.ADDED in sources || UserLanguages.PHONE_LANGUAGES_CAN_BE_UNTICKED
+        get() = !onlyTicked && (LanguageSource.ADDED in sources || UserLanguages.PHONE_LANGUAGES_CAN_BE_UNTICKED)
 
     /** Unticking removes it: only a language the user added that nothing on the phone lists. */
     val removable: Boolean
@@ -108,11 +115,12 @@ object UserLanguages {
         signals.system.forEach { add(it, LanguageSource.PHONE) }
         signals.keyboards.forEach { add(it, LanguageSource.KEYBOARD) }
         choices.added.forEach { add(Locale.forLanguageTag(it), LanguageSource.ADDED) }
-        return found.map { (code, entry) ->
+        val rows = found.map { (code, entry) ->
             val (locale, sources) = entry
             val row = UserLanguage(code, locale, sources, ticked = true)
             row.copy(ticked = code !in choices.unticked || !row.canUntick)
         }
+        return if (rows.count { it.ticked } == 1) rows.map { it.copy(onlyTicked = it.ticked) } else rows
     }
 
     /** The user's languages: the ticked rows' locales, in order; English when none. */
@@ -137,12 +145,15 @@ object UserLanguages {
      * The tick box of "Languages you speak" (#155, design C2): ticking a
      * language that isn't one of the rows adds it, unticking one the user
      * added removes it ([UserLanguage.removable]), and any other row is
-     * ticked or unticked.
+     * ticked or unticked. A row that can't be unticked
+     * ([UserLanguage.canUntick], the last ticked language among them)
+     * ignores an untick.
      */
     fun tick(signals: LanguageSignals, choices: LanguageChoices, code: String, ticked: Boolean): LanguageChoices {
         val row = rows(signals, choices).firstOrNull { it.code == code }
         return when {
             row == null -> if (ticked) add(choices, code) else choices
+            !ticked && !row.canUntick -> choices
             !ticked && row.removable -> remove(choices, code)
             else -> setTicked(choices, code, ticked)
         }
