@@ -1375,9 +1375,10 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   old `locale` string (`en_US`, `iw_IL` with legacy `iw`, `sr`) with an empty
   `languageTag`; the ones it adds itself carry a tag (`en-US`); one keyboard
   subtype has no locale at all and `overridesImplicitlyEnabledSubtype`, so a
-  Gboard that hasn't enabled anything explicitly reports no language. Gboard
-  12.4 (the API 28–34 images' preload) never publishes its languages, even
-  one added in its own settings: like FUTO, the user ticks them. The newer
+  Gboard that hasn't enabled anything explicitly reports no language. The
+  API 34 image's preloaded Gboard (12.4) never publishes its languages, even
+  one added in its own settings, and the API 28–33 images' Gboard reported
+  none either: like FUTO, the user ticks them. The newer
   Gboard on the API 35/36 images enables a keyboard per system language,
   pseudo-locales included (an `ar-XB` phone gets a real Arabic keyboard,
   which then counts as a keyboard language). `sr__#Latn` and underscores in a
