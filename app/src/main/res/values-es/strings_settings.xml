@@ -25,7 +25,7 @@
 
     <string name="settings_advanced">Avanzado</string>
     <string name="settings_advanced_row">Ajustes avanzados</string>
-    <string name="settings_advanced_row_desc">Hilos de síntesis y otros controles que casi nadie necesita.</string>
+    <string name="settings_advanced_row_desc">Opciones para desarrolladores que casi nadie necesita.</string>
 
     <string name="settings_support">Apoyo</string>
     <string name="settings_about">Acerca de</string>
@@ -43,11 +43,6 @@
     <string name="settings_support_dev_desc">Dona a través de GitHub Sponsors. Es voluntario y no es deducible de impuestos.</string>
 
     <!-- AdvancedSettingsScreen -->
-    <string name="settings_performance">Rendimiento</string>
-    <string name="settings_onnx_threads">Hilos de ONNX</string>
-    <string name="settings_threads_auto">Automático (%1$d)</string>
-    <string name="settings_threads_desc">El modo automático se ajusta a los núcleos rápidos de la CPU. Más hilos no es más rápido: los núcleos de eficiencia frenan cada paso a su ritmo. Se aplica en la próxima lectura; el motor se recarga solo al cambiar esto.</string>
-
     <string name="settings_developer">Desarrollador</string>
     <string name="settings_show_developer_engines">Mostrar motores para desarrolladores</string>
     <string name="settings_show_developer_engines_desc">Muestra los motores de diagnóstico y los paquetes de voces aún no publicados.</string>

@@ -121,8 +121,8 @@ fun SettingsScreen(
     onNavigateToLicenses: () -> Unit,
     /** Nav callback for Settings → About → Privacy policy. */
     onNavigateToPrivacy: () -> Unit,
-    /** Nav callback for the Advanced leaf screen (threads, developer, benchmark). */
-    onNavigateToAdvanced: () -> Unit,
+    /** Nav callback for the Advanced leaf screen; null hides its row (nothing to show there). */
+    onNavigateToAdvanced: (() -> Unit)?,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val themePreset by viewModel.themePreset.collectAsStateWithLifecycle()
@@ -174,9 +174,11 @@ fun SettingsScreen(
 
             HorizontalDivider(color = line)
 
-            AdvancedRow(onClick = onNavigateToAdvanced)
+            if (onNavigateToAdvanced != null) {
+                AdvancedRow(onClick = onNavigateToAdvanced)
 
-            HorizontalDivider(color = line)
+                HorizontalDivider(color = line)
+            }
 
             SupportSection()
 
@@ -336,7 +338,7 @@ private fun KeepaliveSection(
     )
 }
 
-/** One chevron row to the Advanced leaf screen (threads, developer, benchmark). */
+/** One chevron row to the Advanced leaf screen (developer toggle, debug benchmark). */
 @Composable
 private fun AdvancedRow(onClick: () -> Unit) {
     SectionHeader(stringResource(R.string.settings_advanced))

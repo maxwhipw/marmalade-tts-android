@@ -26,6 +26,7 @@ import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.data.db.VoiceMetaDao
 import app.marmalade.tts.engine.EngineRegistry
 import app.marmalade.tts.data.cloud.CloudJsonHttp
+import app.marmalade.tts.data.RetiredSettingsMigration
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.VoiceLatencySource
 import app.marmalade.tts.data.VoiceLatencyTracker
@@ -57,7 +58,8 @@ import javax.inject.Singleton
 
 // DataStore singleton — one instance per process via extension property
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
-    name = "marmalade_settings"
+    name = "marmalade_settings",
+    produceMigrations = { listOf(RetiredSettingsMigration) },
 )
 
 @Module

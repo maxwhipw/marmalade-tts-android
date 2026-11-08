@@ -30,6 +30,12 @@ This project follows [Semantic Versioning](https://semver.org/).
   changes?". With nothing changed it closes as before.
 
 ### Changed
+- **The app now always picks the number of ONNX threads itself**: the thread
+  setting is gone from Advanced settings, and a number chosen there earlier is
+  cleared on update. Tests showed more threads rarely make speech faster,
+  because the phone's slower cores hold every step back. Advanced settings
+  no longer appears in the Google Play build, which had nothing else on that
+  screen.
 - **The app no longer includes a built-in voice; setup downloads one for
   your language** (GitHub #40): setup recommends and downloads the engine
   for each language on your phone, so the app is about 46 MB smaller. Kitten

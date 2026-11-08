@@ -11,6 +11,7 @@ import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.engine.EngineDevKnobs
 import app.marmalade.tts.engine.EngineNotInstalledException
+import app.marmalade.tts.engine.EngineThreads
 import app.marmalade.tts.engine.OrtRunAbort
 import app.marmalade.tts.engine.PlaybackHorizon
 import app.marmalade.tts.engine.RenderMode
@@ -22,7 +23,6 @@ import app.marmalade.tts.engine.SynthAudio
 import app.marmalade.tts.engine.TtsEngine
 import app.marmalade.tts.engine.abortableInference
 import app.marmalade.tts.lang.LangDetector
-import app.marmalade.tts.perf.CpuClusterDetector
 import app.marmalade.tts.phonemizer.EnPhonemeFixups
 import app.marmalade.tts.phonemizer.EspeakPhonemizer
 import app.marmalade.tts.phonemizer.SharedEspeakData
@@ -40,7 +40,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -91,9 +90,8 @@ import kotlinx.coroutines.withContext
 // Carries over the Pocket engine perf lessons (A-G atoms):
 //   - direct ByteBuffers for ONNX inputs
 //   - plain CPU EP for both graphs (XNNPACK cost the planner +280 MB, #13)
-//   - per-device thread autodetect via CpuClusterDetector
+//   - per-device thread autodetect via CpuClusterDetector (EngineThreads)
 //   - warmup synth after load
-//   - manual thread override from Settings
 // -----------------------------------------------------------------------------
 
 private const val TAG = "KittenDirectEngine"
@@ -289,9 +287,7 @@ open class KittenDirectEngine @Inject constructor(
         loadLock.withLock {
             if (env != null) return
             if (!isInstalled()) throw EngineNotInstalledException(engineName)
-            val manualThreads = settings.intraOpThreads.firstOrNull()
-            val threadCount = EngineDevKnobs.get(ctx.filesDir, "threads")?.toIntOrNull()
-                ?: manualThreads ?: CpuClusterDetector.detectPerfCoreCount()
+            val threadCount = EngineThreads.forLoad(ctx.filesDir, TAG)
             val t0 = System.currentTimeMillis()
             try {
                 doLoad(threadCount)

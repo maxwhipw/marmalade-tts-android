@@ -25,7 +25,7 @@
 
     <string name="settings_advanced">Advanced</string>
     <string name="settings_advanced_row">Advanced settings</string>
-    <string name="settings_advanced_row_desc">Synthesis threads and other knobs most people never need.</string>
+    <string name="settings_advanced_row_desc">Developer options most people never need.</string>
 
     <string name="settings_support">Support</string>
     <string name="settings_about">About</string>
@@ -43,11 +43,6 @@
     <string name="settings_support_dev_desc">Donate via GitHub Sponsors. Voluntary and not tax-deductible.</string>
 
     <!-- AdvancedSettingsScreen -->
-    <string name="settings_performance">Performance</string>
-    <string name="settings_onnx_threads">ONNX threads</string>
-    <string name="settings_threads_auto">Auto (%1$d)</string>
-    <string name="settings_threads_desc">Auto matches the fast CPU cores. More threads is not faster: the slow efficiency cores drag every step down to their pace. Takes effect on your next Speak — the engine reloads automatically when you change this.</string>
-
     <string name="settings_developer">Developer</string>
     <string name="settings_show_developer_engines">Show developer engines</string>
     <string name="settings_show_developer_engines_desc">Show diagnostic engines and unreleased voice packs.</string>
