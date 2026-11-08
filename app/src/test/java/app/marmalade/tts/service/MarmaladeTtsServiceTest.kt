@@ -95,7 +95,7 @@ class MarmaladeTtsServiceTest {
         fakeSettings = FakePreprocessSettings()
         fakeEngine = FakeKittenDirectEngine(ctx, fakeSettings)
         fakeKokoroDirectEngine = FakeKokoroDirectEngine(ctx, fakeSettings)
-        fakeVits = FakeVitsDirectEngine(ctx, fakeSettings)
+        fakeVits = FakeVitsDirectEngine(ctx)
         // Seed all three catalogs so the engine-routing tests can resolve a
         // kitten-direct:*, kokoro-direct:* or vits-marmalade-v1:* voice through
         // the DAO lookup. The VITS rows stay out of the negotiation surfaces
@@ -2019,8 +2019,7 @@ internal class FakeKokoroGermanEngine(
 
 internal class FakeVitsDirectEngine(
     ctx: Context,
-    settings: SettingsRepository,
-) : VitsDirectEngine(ctx, settings, fakeSharedEspeakData()) {
+) : VitsDirectEngine(ctx, fakeSharedEspeakData()) {
 
     var nextPcm: ShortArray = ShortArray(0)
     var synthesizeException: Throwable? = null

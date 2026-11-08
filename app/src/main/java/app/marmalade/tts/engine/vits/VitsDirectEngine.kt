@@ -7,8 +7,8 @@ import android.content.Context
 import android.os.Build
 import android.util.Log
 import app.marmalade.tts.audio.TextChunker
-import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.engine.EngineNotInstalledException
+import app.marmalade.tts.engine.EngineThreads
 import app.marmalade.tts.engine.OrtRunAbort
 import app.marmalade.tts.engine.SentenceGaps
 import app.marmalade.tts.engine.SynthAudio
@@ -17,7 +17,6 @@ import app.marmalade.tts.engine.abortableInference
 import app.marmalade.tts.install.PackVoice
 import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.lang.LangDetector
-import app.marmalade.tts.perf.CpuClusterDetector
 import app.marmalade.tts.phonemizer.EnPhonemeFixups
 import app.marmalade.tts.phonemizer.EspeakPhonemizer
 import app.marmalade.tts.phonemizer.SharedEspeakData
@@ -29,7 +28,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -130,7 +128,6 @@ private const val MIN_CHARS_PER_CHUNK = 80
 @Singleton
 open class VitsDirectEngine @Inject constructor(
     @ApplicationContext private val ctx: Context,
-    private val settings: SettingsRepository,
     private val sharedEspeak: SharedEspeakData,
 ) : TtsEngine {
 
@@ -358,8 +355,7 @@ open class VitsDirectEngine @Inject constructor(
             loaded[resolved]?.let { return it }
             val packDir = File(packsDir, resolved)
             if (!isPackUsable(packDir)) throw EngineNotInstalledException(ENGINE_NAME)
-            val manualThreads = settings.intraOpThreads.firstOrNull()
-            val threadCount = manualThreads ?: CpuClusterDetector.detectPerfCoreCount()
+            val threadCount = EngineThreads.forLoad(ctx.filesDir, TAG)
             val t0 = System.currentTimeMillis()
             try {
                 val pack = loadPack(resolved, packDir, threadCount)

@@ -58,7 +58,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -352,13 +351,7 @@ open class PocketEngine(
             if (!isInstalled()) throw EngineNotInstalledException(engineName)
             Log.i(TAG, "Loading Pocket TTS bundle from $engineDir …")
             val t0 = System.currentTimeMillis()
-            // Resolve intra-op thread count: manual override takes priority,
-            // else the CPU-cluster autodetect runs. Done here (suspend
-            // context) so doLoad stays non-suspend.
-            val manualThreads: Int? = settingsRepository.intraOpThreads.firstOrNull()
-            val threadCount = EngineDevKnobs.get(ctx.filesDir, "threads")?.toIntOrNull()
-                ?: manualThreads
-                ?: app.marmalade.tts.perf.CpuClusterDetector.detectPerfCoreCount()
+            val threadCount = EngineThreads.forLoad(ctx.filesDir, TAG)
             try {
                 doLoad(threadCount)
                 val elapsed = System.currentTimeMillis() - t0
@@ -402,9 +395,7 @@ open class PocketEngine(
         // CpuClusterDetector; #13 "C"). Pocket on the 8a, B1 set, screen
         // off: RTF 2.12 with 4 threads vs 2.22 with 5. Snapdragon Gen 2/3
         // and Exynos 2400 have different topologies — the detector
-        // handles each.
-        // Users can override via Settings → Performance → Thread count.
-        Log.i(TAG, "ORT intraOpNumThreads=$intraOpThreads (manual setting or autodetect)")
+        // handles each. [EngineThreads] logs the count it picked.
         // flow_lm_flow (a small matmul, P-Q) and mimi_decoder (running
         // alongside the AR loop, #15) get half the threads, at least 2.
         // Per-graph settings and their debug A/B knobs: [PocketSessionPlan].
