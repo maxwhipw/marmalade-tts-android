@@ -2269,11 +2269,11 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
 - **Never call `TtsEngine.release()` on an engine that may be reading.**
   Kokoro, Kitten and VITS check `env` per chunk and Pocket aborts, so a
   release between chunks kills the read ("phonemizer missing" in the
-  Narrator's `failed` line). Residency's sweep checks `inFlight`; a setting
-  read only at load (the ONNX thread count) goes through
-  `EngineResidency.reloadAll`, which releases each engine once no synthesis
-  runs on it (#119; `Synthesizer.releaseAll` released everything at once and
-  is gone). Reproduce with `DevStateService --es readFile` on ONE long
+  Narrator's `failed` line). Residency's sweep checks `inFlight`. A setting
+  read only at load once went through `EngineResidency.reloadAll` (#119),
+  which released each engine once no synthesis ran on it; its only user, the
+  ONNX thread setting, went in #157 and so did it. A future load-time setting
+  needs the same deferred release, never `release()` straight away. Reproduce with `DevStateService --es readFile` on ONE long
   paragraph: with short paragraphs the segment is rendered before the
   release lands and the next one reloads, so nothing fails.
 
