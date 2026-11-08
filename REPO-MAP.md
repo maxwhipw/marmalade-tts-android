@@ -1365,7 +1365,27 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   userLanguageChoices`, keys `user_languages_added` / `_unticked`). Matching
   goes through `UserLanguages.code` (legacy iw/in/ji, Cantonese `yue` apart
   from Mandarin `zh`), never `Locale.language`, which on Android still says
-  `iw`. `PHONE_LANGUAGES_CAN_BE_UNTICKED` is Max's Q3, one switch. Signals are
+  `iw`. `PHONE_LANGUAGES_CAN_BE_UNTICKED` is Max's Q3, one switch.
+  **Signals are messy (#159):** every signal passes `UserLanguages.isLanguage`
+  (drops `und`/`zxx`/`mul`/`mis`, AOSP's no-language `zz`, the pseudo-locales
+  `en-XA`/`ar-XB`, and anything with no display name, e.g. `Locale` reading a
+  script-only `Latn` as a language), so a row never shows a bare code.
+  Keyboard subtypes go through `UserLanguages.keyboardLocale`. What Gboard
+  reports (emulator matrix, 2026-11-08): its built-in subtypes fill in only the
+  old `locale` string (`en_US`, `iw_IL` with legacy `iw`, `sr`) with an empty
+  `languageTag`; the ones it adds itself carry a tag (`en-US`); one keyboard
+  subtype has no locale at all and `overridesImplicitlyEnabledSubtype`, so a
+  Gboard that hasn't enabled anything explicitly reports no language. The
+  API 34 image's preloaded Gboard (12.4) never publishes its languages, even
+  one added in its own settings, and the API 28–33 images' Gboard reported
+  none either: like FUTO, the user ticks them. The newer
+  Gboard on the API 35/36 images enables a keyboard per system language,
+  pseudo-locales included (an `ar-XB` phone gets a real Arabic keyboard,
+  which then counts as a keyboard language). `sr__#Latn` and underscores in a
+  tag are read too.
+  On 13+ a missing or throwing `LocaleManager` falls back to
+  `Resources.getSystem()`'s list (`UserLanguageRepositoryTest`). No Samsung
+  device or image was available to check Samsung Keyboard. Signals are
   read fresh on each use, not observed: the Engines tab re-reads on
   `refresh()`. Only setup and the Engines tab read this; the TTS service's
   routing never does (`MarmaladeTtsServiceTest`'s German-request-on-an-
