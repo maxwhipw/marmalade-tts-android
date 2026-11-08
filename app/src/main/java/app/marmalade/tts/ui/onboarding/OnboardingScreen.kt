@@ -178,7 +178,9 @@ fun OnboardingScreen(
     BackHandler(enabled = step != OnboardingStep.Welcome && !showLanguages, onBack = viewModel::back)
 
     if (showLanguages) {
-        LanguagesScreen(onDone = { showLanguages = false }, ownsInsets = true)
+        // viewModel(), not hiltViewModel(): outside the nav graph (REPO-MAP,
+        // "Hilt + saved-state-registry-owner").
+        LanguagesScreen(onDone = { showLanguages = false }, ownsInsets = true, viewModel = viewModel())
         return
     }
 

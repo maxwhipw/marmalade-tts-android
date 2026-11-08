@@ -191,7 +191,15 @@ fun EnginesScreen(
                         .weight(1f),
                 )
             } else {
-                val (first, more) = recommendation.split(engines, { it.name }, { it.name in ownEngines }, everything = developerMode)
+                // The user's own: the visit's snapshot, plus any engine with a
+                // download or an error whose language was just unticked, so
+                // its card (and Cancel) never drops out mid-download. A
+                // listed one keeps its place instead of jumping up.
+                val kept = { e: EngineDescriptor ->
+                    e.name in ownEngines ||
+                        (e.name !in recommendation.listed && (states[e.name] ?: InstallState.NotInstalled) != InstallState.NotInstalled)
+                }
+                val (first, more) = recommendation.split(engines, { it.name }, kept, everything = developerMode)
                 // The phone check answers after the first frame and can move a
                 // new engine above the first card; a lazy list keeps the old
                 // first card in view, which hid the recommended one. Follow a

@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 
 /**
  * Shared hand-rolled fakes for the ViewModel tests in this package.
@@ -182,8 +183,10 @@ internal class FakeSettings(
     // UserLanguageRepository, and a never-emitting flow would hang them.
     private val languageChoices = MutableStateFlow(app.marmalade.tts.lang.LanguageChoices())
     override val userLanguageChoices: Flow<app.marmalade.tts.lang.LanguageChoices> = languageChoices
-    override suspend fun setUserLanguageChoices(choices: app.marmalade.tts.lang.LanguageChoices) {
-        languageChoices.value = choices
+    override suspend fun updateUserLanguageChoices(
+        change: (app.marmalade.tts.lang.LanguageChoices) -> app.marmalade.tts.lang.LanguageChoices,
+    ) {
+        languageChoices.update(change)
     }
 
     private val cloudKeySet = MutableStateFlow(false)

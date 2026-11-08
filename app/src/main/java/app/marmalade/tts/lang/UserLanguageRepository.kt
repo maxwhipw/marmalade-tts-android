@@ -12,7 +12,6 @@ import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /**
@@ -41,9 +40,7 @@ open class UserLanguageRepository @Inject constructor(
 
     suspend fun setTicked(code: String, ticked: Boolean) = edit { UserLanguages.setTicked(it, code, ticked) }
 
-    private suspend fun edit(change: (LanguageChoices) -> LanguageChoices) {
-        settings.setUserLanguageChoices(change(settings.userLanguageChoices.first()))
-    }
+    private suspend fun edit(change: (LanguageChoices) -> LanguageChoices) = settings.updateUserLanguageChoices(change)
 
     /** What Android says now. `open` for tests, which hand in their own phone. */
     open fun signals(): LanguageSignals {

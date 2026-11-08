@@ -698,19 +698,21 @@ open class SettingsRepository internal constructor(
      * languages unticked, as [app.marmalade.tts.lang.UserLanguages.code]s.
      * Per app, in this DataStore (Max, 2026-11-07); none stored is no edits.
      */
-    open val userLanguageChoices: Flow<LanguageChoices> = dataStore.data.map { prefs ->
-        LanguageChoices(
-            added = prefs[KEY_USER_LANGUAGES_ADDED].orEmpty().split(',').filter { it.isNotBlank() },
-            unticked = prefs[KEY_USER_LANGUAGES_UNTICKED].orEmpty().split(',').filter { it.isNotBlank() }.toSet(),
-        )
-    }
+    open val userLanguageChoices: Flow<LanguageChoices> = dataStore.data.map(::userLanguageChoicesIn)
 
-    open suspend fun setUserLanguageChoices(choices: LanguageChoices) {
+    /** Change the choices in one read-and-write, so quick taps can't overwrite each other. */
+    open suspend fun updateUserLanguageChoices(change: (LanguageChoices) -> LanguageChoices) {
         dataStore.edit { prefs ->
+            val choices = change(userLanguageChoicesIn(prefs))
             prefs[KEY_USER_LANGUAGES_ADDED] = choices.added.joinToString(",")
             prefs[KEY_USER_LANGUAGES_UNTICKED] = choices.unticked.sorted().joinToString(",")
         }
     }
+
+    private fun userLanguageChoicesIn(prefs: Preferences) = LanguageChoices(
+        added = prefs[KEY_USER_LANGUAGES_ADDED].orEmpty().split(',').filter { it.isNotBlank() },
+        unticked = prefs[KEY_USER_LANGUAGES_UNTICKED].orEmpty().split(',').filter { it.isNotBlank() }.toSet(),
+    )
 
     /** Persist the show-developer-engines toggle. */
     open suspend fun setShowDeveloperEngines(value: Boolean) {
