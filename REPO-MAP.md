@@ -1381,7 +1381,10 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   an only-added language), so there is no picker page and no ✕. The last
   ticked row can't be unticked (`UserLanguage.onlyTicked` →
   `canUntick` false, which disables its box and makes `tick` ignore it),
-  matching STT's screen. No divider
+  matching STT's screen. The rows carry no "Main language" label and the
+  `PHONE` source shows as "System language" (Max, 2026-11-08); the first
+  ticked language still leads `firstVoice` (`ui/onboarding/FirstVoice.kt`)
+  and the engine order. No divider
   under the search field: the list fades under it (`topFade`, a `DstIn`
   gradient once the list has scrolled).
 - `perf/LanguageRecommender.kt` (#99, Max on GitHub #30) — language first,

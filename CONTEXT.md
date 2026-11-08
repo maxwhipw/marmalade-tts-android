@@ -80,10 +80,12 @@ its entry here in the same change.
   field over one list, the user languages first, then every other language
   the offered engines speak (design C2, Max 2026-11-07). Ticking adds or
   ticks a language; unticking one the user added removes it; the last
-  ticked one can't be unticked. It never changes
-  the phone's own settings. Each user language says where it came from:
-  Phone language, Keyboard or Added by you. Reached from the "Languages you speak: … · Change" line above
-  the engine list in setup and on the Engines tab; per app, in this app's
+  ticked one can't be unticked. It never changes the system languages. Each
+  user language says where it came from: System language, Keyboard or Added
+  by you. No row is labelled the main language (Max, 2026-11-08), though the
+  first ticked one still leads setup's first voice and the engine order.
+  Reached from the "Languages you speak: … · Change" line above the engine
+  list in setup and on the Engines tab; per app, in this app's
   DataStore. Code: `LanguagesScreen` in `ui/screen/`.
 - **Recommended engine.** The engine setup and the Engines screen put first
   for one of the user languages: one that speaks it natively, then the

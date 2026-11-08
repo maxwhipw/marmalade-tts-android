@@ -227,11 +227,10 @@
     <!-- Languages you speak (#155) -->
     <string name="languages_title">你会说的语言</string>
     <string name="languages_change">更改</string>
-    <string name="languages_main">主要语言</string>
-    <string name="languages_source_phone">手机语言</string>
+    <string name="languages_source_system">系统语言</string>
     <string name="languages_source_keyboard">键盘</string>
     <string name="languages_source_added">你添加的</string>
-    <string name="languages_phone_unchanged">手机本身的语言不会改变。</string>
+    <string name="languages_system_unchanged">系统语言不会改变。</string>
     <string name="languages_done">完成</string>
     <string name="languages_search">搜索语言</string>
     <string name="languages_search_clear">清除搜索</string>
