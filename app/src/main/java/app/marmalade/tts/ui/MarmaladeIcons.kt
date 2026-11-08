@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
  * lab, so what shipped and what was signed off are the same drawing. If the
  * lab changes, change these with it.
  *
- * Speak, Cloud, Bug, LicenseDoc and Privacy come from Material Design icons
+ * Speak, Cloud, Bug, LicenseDoc, Privacy and Languages come from Material Design icons
  * (Apache-2.0), credited in NOTICE.md, LICENSES/runtime-libraries.md and
  * LicenseCatalog ("material-icons"), as is res/drawable/ic_reader_voice.xml.
  * A new Material glyph goes there too.
@@ -118,6 +118,19 @@ object MarmaladeIcons {
      */
     val Privacy: ImageVector by lazy {
         filled24("M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z")
+    }
+
+    /**
+     * Material `translate` (filled), unchanged: the "Languages you speak"
+     * line above the engine lists (#155).
+     */
+    val Languages: ImageVector by lazy {
+        filled24(
+            "M12.87 15.07l-2.54-2.51.03-.03A17.52 17.52 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17" +
+                "C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 " +
+                "2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11.76-2.04zM18.5 10h-2L12 22h2l1.12-3h4.75" +
+                "L21 22h2l-4.5-12zm-2.62 7l1.62-4.33L19.12 17h-3.24z",
+        )
     }
 
     private fun filled24(pathData: String): ImageVector =

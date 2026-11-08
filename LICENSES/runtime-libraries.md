@@ -152,7 +152,8 @@ Database**, so those tables are compiled into `libespeak-ng.so` too.
 
 - **Role:** UI glyphs drawn in-tree from Material's path data rather than
   pulled from `material-icons-extended`. In `ui/MarmaladeIcons.kt`:
-  `bug_report` (outlined), `description` and `shield` unchanged;
+  `bug_report` (outlined), `description`, `shield` and `translate`
+  unchanged;
   `volume_up` (the Speak tab) and `cloud` adapted (redrawn arcs, a
   cropped viewport). And `res/drawable/ic_reader_voice.xml`, the reader's
   alias dial: Material Symbols Rounded `record_voice_over`, unchanged.
