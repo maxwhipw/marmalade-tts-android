@@ -50,12 +50,10 @@ import kotlinx.coroutines.launch
 //     ├── recommendation ◄───── LanguageRecommender.recommend(the user's
 //     │                         languages, DeviceProbeSource.probe()): the
 //     │                         recommended engines first, then the user's
-//     │                         own, then the rest for their languages; none
-//     │                         for other languages (#99, #155)
+//     │                         own, then the rest for their languages;
+//     │                         other languages behind "Show more" (#99, #155)
 //     ├── userLanguages ◄────── UserLanguageRepository.languages (the
 //     │                         "Languages you speak" line)
-//     ├── developerMode ◄────── SettingsRepository.showDeveloperEngines:
-//     │                         every engine, the others behind "Show more"
 //     ├── packSummaries ◄────── EnginesViewModel.packSummaries
 //     │                         (pack-based engines: installer.packState per
 //     │                          pack, live, + verifyPack probes →
@@ -113,10 +111,6 @@ class EnginesViewModel @Inject constructor(
 
     private fun recommendFor(probed: DeviceProbe?): LocaleRecommendation =
         LanguageRecommender.recommend(_userLanguages.value, probed, EngineCatalog.visibleTo(showDeveloper = false))
-
-    /** Developer mode lists every engine, those for other languages behind "Show more" (#155). */
-    val developerMode: StateFlow<Boolean> = settings.showDeveloperEngines
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BuildConfig.DEBUG)
 
     init {
         viewModelScope.launch {

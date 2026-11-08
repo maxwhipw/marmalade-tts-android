@@ -84,10 +84,11 @@ its entry here in the same change.
   DataStore. Code: `LanguagesScreen` in `ui/screen/`.
 - **Recommended engine.** The engine setup and the Engines screen put first
   for one of the user languages: one that speaks it natively, then the
-  fastest that keeps up on this phone (#99). The list holds only engines
-  for the user languages, plus the ones installed and the active one (#155);
+  fastest that keeps up on this phone (#99). The list shows the engines for
+  the user languages, plus the ones installed and the active one (#155);
   when no engine speaks any of them, the English engines stand in and the
-  screen says so. Developer mode lists the rest behind "Show more". Code:
+  screen says so. Every other engine waits behind "Show more", for everyone
+  (Max, 2026-11-07); developer mode adds the developer engines there. Code:
   `LanguageRecommender` in `perf/`.
 - **Quality grade.** How good an engine or a voice pack sounds, on one ranked
   scale: Excellent, Good, Basic, Rough. Shown as a four-segment meter like

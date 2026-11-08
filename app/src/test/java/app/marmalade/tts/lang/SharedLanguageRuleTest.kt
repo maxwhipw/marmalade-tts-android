@@ -21,7 +21,8 @@ import org.junit.Test
  * STT app's too, the expected lists are this app's catalog. Each case runs
  * the whole path the Engines tab takes: signals → [UserLanguages.of] →
  * [LanguageRecommender.recommend] → [LocaleRecommendation.split], as
- * shipped (no speed guesses).
+ * shipped (no speed guesses). "Not listed" in the spec's table is "behind
+ * Show more" here: every engine stays reachable (Max, 2026-11-07).
  */
 class SharedLanguageRuleTest {
 
@@ -55,28 +56,28 @@ class SharedLanguageRuleTest {
             guesses = false,
         )
         val items = if (developerMode) developer else ordinary
-        val (shown, more) = r.split(items, { it }, { it in installed }, everything = developerMode)
+        val (shown, more) = r.split(items, { it }, { it in installed })
+        assertEquals("every engine is reachable, once", items.sorted(), (shown + more).sorted())
         return Listing(r, shown, more)
     }
 
     @Test
-    fun `T1 English - only English-capable engines, no Show more`() {
+    fun `T1 English - English-capable engines, every other behind Show more`() {
         val t1 = listing(system = listOf("en-US"))
         assertEquals(englishList, t1.shown)
-        assertEquals(emptyList<String>(), t1.more)
+        assertEquals(ordinary - englishList.toSet(), t1.more)
         assertTrue(t1.recommendation.unspoken.isEmpty())
     }
 
     @Test
-    fun `T2 German and English - their engines, nothing for French or Spanish`() {
+    fun `T2 German and English - their engines, French and Spanish behind Show more`() {
         val t2 = listing(system = listOf("de-DE", "en-US"))
         assertEquals(listOf(kokoroDe, kitten, kokoro, pocket, PocketLanguages.GERMAN.engine, vits), t2.shown)
-        assertTrue(t2.shown.none { it in setOf(PocketLanguages.FRENCH.engine, PocketLanguages.SPANISH.engine) })
-        assertEquals(emptyList<String>(), t2.more)
+        assertTrue(t2.more.containsAll(listOf(PocketLanguages.FRENCH.engine, PocketLanguages.SPANISH.engine)))
     }
 
     @Test
-    fun `T3 Brazilian Portuguese - Portuguese engines only`() {
+    fun `T3 Brazilian Portuguese - Portuguese engines, the rest behind Show more`() {
         val t3 = listing(system = listOf("pt-BR"))
         assertEquals(listOf(kokoro, PocketLanguages.PORTUGUESE.engine), t3.shown)
         assertFalse(t3.recommendation.fallback)
@@ -148,14 +149,15 @@ class SharedLanguageRuleTest {
         val pocketDe = PocketLanguages.GERMAN.engine
         val t12 = listing(system = listOf("en-US"), installed = setOf(pocketDe))
         assertEquals(listOf(kitten, pocketDe, kokoro, pocket, vits), t12.shown)
-        assertEquals(emptyList<String>(), t12.more)
+        assertFalse(pocketDe in t12.more)
     }
 
     @Test
-    fun `T13 developer mode lists everything, other languages behind Show more`() {
+    fun `T13 developer mode adds the developer engines behind Show more`() {
         val t13 = listing(system = listOf("en-US"), developerMode = true)
         assertEquals(englishList, t13.shown)
         assertEquals(developer.toSet(), (t13.shown + t13.more).toSet())
         assertTrue(kokoroDe in t13.more)
+        assertTrue(EngineCatalog.developerOnlyNames.all { it in t13.more })
     }
 }

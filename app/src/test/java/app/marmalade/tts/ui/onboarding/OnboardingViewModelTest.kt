@@ -520,11 +520,13 @@ class OnboardingViewModelTest {
         val cards = vm.engines.first { cards -> cards.any { it.fit != null } }
 
         // Issue #63: the Recommended card leads, the rest keep catalog order;
-        // only engines for the phone's English are listed (#155).
+        // engines for other languages than the phone's English wait behind
+        // Show more (#155).
         assertEquals(
             listOf(POCKET) + (ENGLISH_CARDS - POCKET),
-            cards.map { it.descriptor.name },
+            cards.direct(),
         )
+        assertEquals(OTHER_CARDS, cards.behindShowMore())
         // Issue #19: Pocket, on both flavors since #29.
         assertEquals(
             listOf(POCKET),
@@ -545,7 +547,7 @@ class OnboardingViewModelTest {
         val cards = vm.engines.first { cards -> cards.any { it.fit != null } }
 
         // Kitten is both recommended and first in the catalog: nothing moves.
-        assertEquals(ENGLISH_CARDS, cards.map { it.descriptor.name })
+        assertEquals(ENGLISH_CARDS, cards.direct())
         assertEquals(listOf(KITTEN), cards.filter { it.showsRecommended }.map { it.descriptor.name })
         assertEquals(EngineFit.RECOMMENDED, cards.first { it.descriptor.name == KITTEN }.fit)
         assertEquals(EngineFit.MAY_BE_SLOW, cards.first { it.descriptor.name == KOKORO }.fit)
@@ -671,10 +673,11 @@ class OnboardingViewModelTest {
         vm.probeDone.first { it }
 
         val cards = vm.engines.value
-        // The picks, then the rest for German and English; nothing for other
-        // languages, and no Show more (#155).
-        assertEquals(listOf(KOKORO_DE, POCKET, KITTEN, KOKORO, POCKET_DE, VITS), cards.map { it.descriptor.name })
-        assertTrue(cards.none { it.isMore })
+        // The picks, then the rest for German and English; the other
+        // languages' engines behind Show more (#155).
+        val german = listOf(KOKORO_DE, POCKET, KITTEN, KOKORO, POCKET_DE, VITS)
+        assertEquals(german, cards.direct())
+        assertEquals(CATALOG_CARDS - german.toSet(), cards.behindShowMore())
         assertEquals(listOf(KOKORO_DE, POCKET), cards.filter { it.showsRecommended }.map { it.descriptor.name })
         assertEquals(setOf(KOKORO_DE, POCKET), vm.selectedEngineIds.value)
     }
@@ -682,16 +685,18 @@ class OnboardingViewModelTest {
     // -- "Languages you speak" (#155) ----------------------------------------
 
     @Test
-    fun anEnglishPhoneListsNoGermanEngine() = runTest {
+    fun anEnglishPhoneHasTheGermanEnginesBehindShowMore() = runTest {
         val vm = newViewModel()
         vm.probeDone.first { it }
 
-        assertEquals(ENGLISH_CARDS, vm.engines.value.map { it.descriptor.name })
+        assertEquals(ENGLISH_CARDS, vm.engines.value.direct())
+        assertEquals(OTHER_CARDS, vm.engines.value.behindShowMore())
+        assertTrue(KOKORO_DE in vm.engines.value.behindShowMore())
         assertEquals(listOf(Locale.US), vm.userLanguages.value)
     }
 
     @Test
-    fun addingGermanListsAndTicksItsEnginesAndRemovingItTakesThemAway() = runTest {
+    fun addingGermanListsAndTicksItsEnginesAndRemovingItPutsThemBack() = runTest {
         val languages = MutableStateFlow(listOf(Locale.US))
         val vm = newViewModel(languageFlow = languages)
         vm.probeDone.first { it }
@@ -700,13 +705,14 @@ class OnboardingViewModelTest {
         languages.value = listOf(Locale.US, Locale.GERMAN)
 
         assertEquals(listOf(Locale.US, Locale.GERMAN), vm.userLanguages.value)
-        assertEquals(listOf(KITTEN, KOKORO_DE, KOKORO, POCKET, POCKET_DE, VITS), vm.engines.value.map { it.descriptor.name })
+        assertEquals(listOf(KITTEN, KOKORO_DE, KOKORO, POCKET, POCKET_DE, VITS), vm.engines.value.direct())
         assertEquals("German's pick is ticked", setOf(KITTEN, KOKORO, KOKORO_DE), vm.selectedEngineIds.value)
 
         languages.value = listOf(Locale.US)
 
-        assertEquals(ENGLISH_CARDS, vm.engines.value.map { it.descriptor.name })
-        assertEquals("nothing unlisted stays ticked", setOf(KITTEN, KOKORO), vm.selectedEngineIds.value)
+        assertEquals(ENGLISH_CARDS, vm.engines.value.direct())
+        assertTrue(KOKORO_DE in vm.engines.value.behindShowMore())
+        assertEquals("nothing behind Show more stays ticked", setOf(KITTEN, KOKORO), vm.selectedEngineIds.value)
     }
 
     @Test
@@ -719,7 +725,7 @@ class OnboardingViewModelTest {
 
         languages.value = listOf(Locale.US)
 
-        assertTrue("Kokoro is still listed, for English", KOKORO in vm.engines.value.map { it.descriptor.name })
+        assertTrue("Kokoro is still listed, for English", KOKORO in vm.engines.value.direct())
         assertEquals("but no longer ticked", setOf(KITTEN), vm.selectedEngineIds.value)
 
         // Ticked by the user, it stays ticked when its language goes.
@@ -732,15 +738,29 @@ class OnboardingViewModelTest {
     }
 
     @Test
-    fun developerModeListsTheOtherLanguagesBehindShowMore() = runTest {
+    fun aTickBehindShowMoreSurvivesALanguageChange() = runTest {
+        // Ticked by the user inside Show more: a language change leaves it.
+        val languages = MutableStateFlow(listOf(Locale.US))
+        val vm = newViewModel(languageFlow = languages)
+        vm.probeDone.first { it }
+        vm.toggle(POCKET_DE)
+
+        languages.value = listOf(Locale.US, Locale.JAPAN)
+
+        assertTrue(POCKET_DE in vm.engines.value.behindShowMore())
+        assertTrue(POCKET_DE in vm.selectedEngineIds.value)
+    }
+
+    @Test
+    fun developerModeDoesNotChangeSetupsList() = runTest {
+        // Setup never offers developer engines; Show more is for everyone.
         val settings = FakeSettings(initialId = "kitten-direct-v0_8:Bella", initialOnboarded = false)
         settings.setShowDeveloperEngines(true)
         val vm = newViewModel(settings = settings)
         vm.probeDone.first { it }
 
-        val cards = vm.engines.value
-        assertEquals(ENGLISH_CARDS, cards.filter { !it.isMore }.map { it.descriptor.name })
-        assertEquals(CATALOG_CARDS - ENGLISH_CARDS.toSet(), cards.filter { it.isMore }.map { it.descriptor.name })
+        assertEquals(ENGLISH_CARDS, vm.engines.value.direct())
+        assertEquals(OTHER_CARDS, vm.engines.value.behindShowMore())
     }
 
     @Test
@@ -756,7 +776,7 @@ class OnboardingViewModelTest {
             files.deleteRecursively()
         }
 
-        assertEquals(listOf(KITTEN, POCKET_DE, KOKORO, POCKET, VITS), vm.engines.value.map { it.descriptor.name })
+        assertEquals(listOf(KITTEN, POCKET_DE, KOKORO, POCKET, VITS), vm.engines.value.direct())
     }
 
     @Test
@@ -806,8 +826,13 @@ class OnboardingViewModelTest {
         assertFalse(vm.selectedEngineIds.value.contains(KITTEN))
     }
 
+    private fun List<EngineCardState>.direct() = filter { !it.isMore }.map { it.descriptor.name }
+
+    private fun List<EngineCardState>.behindShowMore() = filter { it.isMore }.map { it.descriptor.name }
+
     private fun assertStaticList(vm: OnboardingViewModel) {
-        assertEquals(ENGLISH_CARDS, vm.engines.value.map { it.descriptor.name })
+        assertEquals(ENGLISH_CARDS, vm.engines.value.direct())
+        assertEquals(OTHER_CARDS, vm.engines.value.behindShowMore())
         assertEquals(listOf(KITTEN), vm.engines.value.filter { it.showsRecommended }.map { it.descriptor.name })
         assertEquals(setOf(KITTEN), vm.selectedEngineIds.value)
     }
@@ -1138,6 +1163,9 @@ class OnboardingViewModelTest {
 
         /** The cards an English-only phone is listed (#155): Kitten recommended, the rest in catalog order. */
         val ENGLISH_CARDS: List<String> = listOf(KITTEN, KOKORO, POCKET, VITS)
+
+        /** Behind Show more on an English-only phone (Max, 2026-11-07): every other card, in catalog order. */
+        val OTHER_CARDS: List<String> = CATALOG_CARDS - ENGLISH_CARDS.toSet()
 
         /** Kitten on disk, nothing else (a Kitten an older build copied from its APK). */
         val KITTEN_ON_DISK: EngineInstaller

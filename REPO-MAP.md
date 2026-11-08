@@ -1392,11 +1392,14 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   user language, or the English-capable ones in the fallback.
   `LocaleRecommendation.split` (setup and the Engines screen alike): the
   picks, then the user's own engines (installed or mid-install, and on the
-  Engines tab the primary alias's engine), then the rest of `listed`;
-  engines for other languages aren't listed at all, so "Show N more
-  engines" (`ui/components/EnginePills.kt`) appears only in developer mode
-  (`everything`), holding every other engine (#155; the lab Max decided
-  from shows no Show more). The pill names the languages only when
+  Engines tab the primary alias's engine), then the rest of `listed`; every
+  other engine (other languages, and on the Engines tab in developer mode
+  the developer engines) is the second list, behind "Show N more engines"
+  (`ui/components/EnginePills.kt`) for everyone: Max, 2026-11-07, reversing
+  "not even behind Show more" ("people won't like it if they can't reach
+  another engine"). The button hides only when that list is empty. A
+  language change in setup unticks what moved behind Show more unless the
+  user ticked it. The pill names the languages only when
   the picks serve more than one ("RECOMMENDED FOR GERMAN"). Setup ticks
   every pick; the voice step (`firstVoiceGroups`) orders voices by the
   language list and leads with the first language's engine.

@@ -60,8 +60,8 @@ import kotlinx.coroutines.launch
 //     │                              ▲
 //     │                              │ EngineCatalog.visibleTo(false),
 //     │                              │ Recommended first, then the rest for
-//     │                              │ the user's languages (developer
-//     │                              │ mode: every other behind Show more),
+//     │                              │ the user's languages; other
+//     │                              │ languages behind Show more,
 //     │                              │ by LanguageRecommender.recommend(the
 //     │                              │     user's languages,
 //     │                              │     DeviceProbeSource.probe())
@@ -275,10 +275,6 @@ class OnboardingViewModel internal constructor(
     /** The phone check's answer once it is in, for re-recommending when the languages change. */
     private var probed: DeviceProbe? = null
 
-    /** Developer mode: every engine is listed, those for other languages behind "Show more" (#155). */
-    private val developerMode: StateFlow<Boolean> = settings.showDeveloperEngines
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
-
     private val _step = MutableStateFlow(OnboardingStep.Welcome)
     val step: StateFlow<OnboardingStep> = _step.asStateFlow()
 
@@ -339,28 +335,27 @@ class OnboardingViewModel internal constructor(
      * 2026-10-12: "Recommended engine should be boosted to the top"), one
      * per user language (#99), then the engines already on the phone, then
      * the rest for the user's languages in the catalog's order. Engines for
-     * other languages aren't listed (#155), except in developer mode,
-     * behind "Show more" ([EngineCardState.isMore]).
+     * other languages wait behind "Show more" (#155,
+     * [EngineCardState.isMore]).
      */
     val engines: StateFlow<List<EngineCardState>> =
-        combine(_recommendation, _selectedEngineIds, developerMode, ::cardsFor)
+        combine(_recommendation, _selectedEngineIds, ::cardsFor)
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.Eagerly,
-                initialValue = cardsFor(null, _selectedEngineIds.value, developerMode.value),
+                initialValue = cardsFor(null, _selectedEngineIds.value),
             )
 
     private fun cardsFor(
         recommendation: LocaleRecommendation?,
         selected: Set<String>,
-        everything: Boolean,
     ): List<EngineCardState> {
         val catalog = EngineCatalog.visibleTo(showDeveloper = false)
         if (recommendation == null) {
             return catalog.map { d -> EngineCardState(d, selected.contains(d.name)) }
                 .sortedByDescending { it.showsRecommended } // stable: the rest keep catalog order
         }
-        val (first, more) = split(recommendation, catalog, everything)
+        val (first, more) = split(recommendation, catalog)
         return (first + more).map { d ->
             EngineCardState(
                 descriptor = d,
@@ -373,8 +368,8 @@ class OnboardingViewModel internal constructor(
     }
 
     /** [cardsFor]'s two lists: the installed engines stay listed whatever their language (#155). */
-    private fun split(recommendation: LocaleRecommendation, catalog: List<EngineDescriptor>, everything: Boolean) =
-        recommendation.split(catalog, { it.name }, { installer.state(it.name).value != InstallState.NotInstalled }, everything)
+    private fun split(recommendation: LocaleRecommendation, catalog: List<EngineDescriptor>) =
+        recommendation.split(catalog, { it.name }, { installer.state(it.name).value != InstallState.NotInstalled })
 
     // Kick the capability probe off as soon as onboarding starts, so the
     // benchmark overlaps the Welcome step's reading time and the EnginePick
@@ -421,19 +416,19 @@ class OnboardingViewModel internal constructor(
         }
         // "Languages you speak" changed (#155): re-list, tick the picks of a
         // language just added, untick the picks of one removed (unless the
-        // user ticked them), and untick what is no longer listed, so Install
-        // never fetches an engine the user can't see.
+        // user ticked them), and untick what moved behind "Show more" unless
+        // the user ticked it there, so Install never fetches an engine the
+        // user can't see.
         viewModelScope.launch {
             userLanguageFlow.collect { languages ->
                 if (languages == _userLanguages.value) return@collect
                 _userLanguages.value = languages
                 val old = _recommendation.value ?: return@collect // still checking: it reads the new list
                 val updated = recommendFor(probed)
-                val listed = split(updated, EngineCatalog.visibleTo(showDeveloper = false), developerMode.value)
-                    .let { (first, more) -> (first + more).mapTo(HashSet()) { it.name } }
+                val direct = split(updated, EngineCatalog.visibleTo(showDeveloper = false)).first.mapTo(HashSet()) { it.name }
                 val added = updated.engines - old.engines.toSet()
                 val dropped = (old.engines - updated.engines.toSet()).filter { it !in toggledByUser }
-                _selectedEngineIds.update { selected -> (selected - dropped.toSet() + added).filterTo(HashSet()) { it in listed } }
+                _selectedEngineIds.update { selected -> (selected - dropped.toSet() + added).filterTo(HashSet()) { it in direct || it in toggledByUser } }
                 _recommendation.value = updated
             }
         }

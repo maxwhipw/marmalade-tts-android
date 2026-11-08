@@ -225,15 +225,13 @@ class LanguageRecommenderTest {
     }
 
     @Test
-    fun `the recommended engines lead, then the user's own, then the rest for their languages`() {
+    fun `the recommended engines lead, then the user's own, then the rest for their languages, then Show more`() {
         val names = fdroid.map { it.name }
         val vits = app.marmalade.tts.install.VoicePackCatalog.VITS_MARMALADE_ENGINE
         val r = recommend("de-DE,en-US", fastPhone)
         val (first, more) = r.split(names, { it }, kept = { it == kitten || it == kokoro })
         assertEquals(listOf(kokoroDe, pocket, kitten, kokoro, pocketDe, vits), first)
-        assertEquals("no Show more (#155)", emptyList<String>(), more)
-        // Developer mode: every other engine behind Show more.
-        assertEquals(names - first.toSet(), r.split(names, { it }, { it == kitten || it == kokoro }, everything = true).second)
+        assertEquals("every other engine behind Show more (Max, 2026-11-07)", names - first.toSet(), more)
         val flipped = recommend("de-DE,en-US", fastPhone, preferred = pocketFirst)
         assertEquals(listOf(pocketDe, pocket, kitten, kokoro, kokoroDe, vits), flipped.split(names, { it }, kept = { it == kitten || it == kokoro }).first)
         // English alone on a slow phone: Kitten is both the pick and installed.

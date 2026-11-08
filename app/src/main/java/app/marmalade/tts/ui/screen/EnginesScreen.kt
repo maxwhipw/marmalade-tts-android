@@ -131,7 +131,6 @@ fun EnginesScreen(
     val recommendation by viewModel.recommendation.collectAsStateWithLifecycle()
     val ownEngines by viewModel.ownEngines.collectAsStateWithLifecycle()
     val userLanguages by viewModel.userLanguages.collectAsStateWithLifecycle()
-    val developerMode by viewModel.developerMode.collectAsStateWithLifecycle()
 
     var pendingInstall by remember { mutableStateOf<EngineDescriptor?>(null) }
     var pendingUninstall by remember { mutableStateOf<EngineDescriptor?>(null) }
@@ -147,8 +146,9 @@ fun EnginesScreen(
 
     // The engines recommended for the user's languages, then the ones on the
     // phone (or on their way), then the rest for their languages (#99, Max's
-    // #30 design; #155). Engines for other languages aren't listed, except
-    // in developer mode, behind "Show more", with the developer engines.
+    // #30 design; #155). Engines for other languages wait behind "Show
+    // more" for everyone (Max, 2026-11-07), with the developer engines in
+    // developer mode.
     var showAll by rememberSaveable { mutableStateOf(false) }
 
     // Verify install state once when the screen is composed — covers the
@@ -199,7 +199,7 @@ fun EnginesScreen(
                     e.name in ownEngines ||
                         (e.name !in recommendation.listed && (states[e.name] ?: InstallState.NotInstalled) != InstallState.NotInstalled)
                 }
-                val (first, more) = recommendation.split(engines, { it.name }, kept, everything = developerMode)
+                val (first, more) = recommendation.split(engines, { it.name }, kept)
                 // The phone check answers after the first frame and can move a
                 // new engine above the first card; a lazy list keeps the old
                 // first card in view, which hid the recommended one. Follow a

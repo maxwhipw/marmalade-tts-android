@@ -58,9 +58,9 @@ This project follows [Semantic Versioning](https://semver.org/).
   language list, one that speaks it natively, so a German speaker is offered
   Kokoro German rather than an English-only engine.
   Recommended engines and the ones you have come first, then the other
-  engines for your languages. Engines for languages you don't speak aren't
-  listed (developer mode still shows them, behind "Show more engines"); the
-  engines you have and the one you use always are. If no engine speaks one of
+  engines for your languages. Engines for other languages wait behind "Show
+  more engines", so any engine can still be reached; the engines you have and
+  the one you use are always listed directly. If no engine speaks one of
   your languages yet, the screen says so; if none speaks any of them, it lists
   the English engines. Apps that ask for a language are still answered by any
   engine you have installed for it.

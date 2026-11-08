@@ -33,8 +33,8 @@ data class LanguagePick(
  * @property unspoken The user's languages no offered engine speaks.
  * @property listed   The offered engines for the user's languages, or the
  *                    English-capable ones in the [fallback] (#155). Others
- *                    are listed only when installed or active, or in
- *                    developer mode ([split]).
+ *                    are listed directly only when installed or active;
+ *                    the rest wait behind "Show more" ([split]).
  */
 data class LocaleRecommendation(
     val picks: List<LanguagePick>,
@@ -82,20 +82,16 @@ data class LocaleRecommendation(
      * The list (#155, on Max's #30 order): the recommended engines first, in
      * [engines] order, then the ones [kept] (installed, mid-install or
      * active: the user's own), then the rest of [listed], each in [items]
-     * order. Engines for none of the user's languages aren't listed at all,
-     * so the second list ("Show more") is empty, unless [everything]
-     * (developer mode) puts them there.
+     * order. Everything else in [items], the engines for other languages
+     * (and in developer mode the developer engines), is the second list,
+     * behind "Show more" for everyone (Max, 2026-11-07: "people won't like
+     * it if they can't reach another engine for some reason").
      */
-    fun <T> split(
-        items: List<T>,
-        name: (T) -> String,
-        kept: (T) -> Boolean,
-        everything: Boolean = false,
-    ): Pair<List<T>, List<T>> {
+    fun <T> split(items: List<T>, name: (T) -> String, kept: (T) -> Boolean): Pair<List<T>, List<T>> {
         val picked = engines.mapNotNull { e -> items.firstOrNull { name(it) == e } }
         val own = items.filter { it !in picked && kept(it) }
         val first = picked + own + items.filter { it !in picked && it !in own && name(it) in listed }
-        return first to if (everything) items.filter { it !in first } else emptyList()
+        return first to items.filter { it !in first }
     }
 }
 
