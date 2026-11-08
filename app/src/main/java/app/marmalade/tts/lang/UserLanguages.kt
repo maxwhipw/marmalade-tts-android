@@ -104,6 +104,12 @@ object UserLanguages {
     /** [code] of a BCP-47 tag (`pt-BR` → `pt`). */
     fun code(tag: String): String = code(Locale.forLanguageTag(tag))
 
+    /** An enabled keyboard's language, from its input-method subtype's tag and old locale string. */
+    fun keyboardLocale(languageTag: String, legacyLocale: String): Locale? {
+        val tag = languageTag.ifEmpty { legacyLocale.replace('_', '-') }
+        return tag.takeIf { it.isNotEmpty() }?.let(Locale::forLanguageTag)
+    }
+
     /** Every row of "Languages you speak", ticked or not, in the rule's order. */
     fun rows(signals: LanguageSignals, choices: LanguageChoices): List<UserLanguage> {
         val found = LinkedHashMap<String, Pair<Locale, MutableSet<LanguageSource>>>()

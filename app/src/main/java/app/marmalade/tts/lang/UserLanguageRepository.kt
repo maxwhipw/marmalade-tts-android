@@ -62,8 +62,7 @@ open class UserLanguageRepository @Inject constructor(
             .filter { it.mode == "keyboard" }
             .mapNotNull { subtype ->
                 @Suppress("DEPRECATION") // the old locale string is all some keyboards fill in
-                val tag = subtype.languageTag.ifEmpty { subtype.locale.replace('_', '-') }
-                tag.takeIf { it.isNotEmpty() }?.let(Locale::forLanguageTag)
+                UserLanguages.keyboardLocale(subtype.languageTag, subtype.locale)
             }
     }.getOrDefault(emptyList())
 
