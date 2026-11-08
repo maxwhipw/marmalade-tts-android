@@ -181,7 +181,8 @@ class CloudProviderStore @Inject constructor(
      * contribute nothing — their voices only appear once the user
      * configures them, which is what gates them out of the pickers and
      * alias editor. Stale rows (removed voices, unkeyed providers, the
-     * CATALOG_VERSION-25 static seed) are dropped by the replace.
+     * CATALOG_VERSION-25 static seed) are dropped by the replace, and so are
+     * Kokoro voices the app retired locally ([CloudApiVoiceCatalog.isRetired]).
      */
     suspend fun sync() {
         val keys = settings.cloudApiKeys.first()
@@ -189,7 +190,9 @@ class CloudProviderStore @Inject constructor(
             .filter { !keys[it.id].isNullOrBlank() }
             .flatMap { provider ->
                 provider.models.flatMap { model ->
-                    model.voices.map { CloudApiVoiceCatalog.voiceMeta(provider, model, it) }
+                    model.voices
+                        .filterNot(CloudApiVoiceCatalog::isRetired)
+                        .map { CloudApiVoiceCatalog.voiceMeta(provider, model, it) }
                 }
             }
             .distinctBy { it.id }

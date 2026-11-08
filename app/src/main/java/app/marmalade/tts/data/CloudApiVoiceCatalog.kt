@@ -99,6 +99,24 @@ object CloudApiVoiceCatalog {
         )
     }
 
+    /**
+     * Whether [voice] is a Kokoro voice the app retired locally
+     * ([KokoroDirectVoiceCatalog.retiredVoices], e.g. `af_sky`). A host of the
+     * open Kokoro model (Venice's `tts-kokoro`) serves the same voices, so its
+     * list must not bring one back (#160); [app.marmalade.tts.data.cloud.CloudProviderStore.sync]
+     * drops these rows.
+     */
+    fun isRetired(voice: String): Boolean =
+        isKokoroStyle(voice) && KokoroDirectVoiceCatalog.voiceId(voice) in KokoroDirectVoiceCatalog.retiredVoices
+
+    /**
+     * The voice a request for [voice] sends: a retired Kokoro voice's
+     * replacement ([isRetired]), else [voice] itself. Covers an alias or
+     * default voice saved before the retirement, which still names it.
+     */
+    fun liveVoice(voice: String): String =
+        if (isKokoroStyle(voice)) KokoroDirectVoiceCatalog.liveVoiceKey(voice) else voice
+
     private fun isKokoroStyle(voice: String): Boolean =
         voice.length > 2 && voice[2] == '_' && (voice[1] == 'f' || voice[1] == 'm')
 
