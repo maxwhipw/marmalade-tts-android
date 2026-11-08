@@ -39,13 +39,13 @@ and its own sessions, not here.
   tracked + untracked-not-ignored files over, runs Gradle there under its
   build lock (`--no-daemon -Pkotlin.compiler.execution.strategy=in-process`),
   copies `app/build/outputs` and `test-results` back (install on the 6a
-  from the hub as before), and exits 3 without building when a game is
-  running. It checks only when it starts, so emulators and other long work
-  on that box must check `~/.local/bin/game-running` there themselves
+  from the hub as before). Builds run even while Max games (Max,
+  2026-11-07: "you can run builds. Just don't hog all the cores"): the
+  helper pins Gradle to half the box's cores at nice 19. Emulators and
+  other long non-build work there still check `~/.local/bin/game-running`
   before each heavy step (exit 0 = a game: wait; errors count as a game).
-  While a game runs, wait: never fall back to the hub. Hosts and the game
-  rule: the global `max-machines` skill. Never `./gradlew --stop`: it kills
-  every session's daemon.
+  Never fall back to the hub. Hosts: the global `max-machines` skill.
+  Never `./gradlew --stop`: it kills every session's daemon.
 - **Clean up the heavy-work box when you finish** (Max, 2026-11-06: its
   disk hit 98%, 63 GB of them leftover per-child build copies). The helper
   leaves a copy of each checkout in `~/build/tts/<checkout dir name>` there.
