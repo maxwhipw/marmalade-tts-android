@@ -227,16 +227,13 @@
     <!-- Languages you speak (#155) -->
     <string name="languages_title">使用する言語</string>
     <string name="languages_change">変更</string>
-    <string name="languages_intro">チェックした言語ごとにエンジンを表示します。これらの言語は、スマートフォンの言語とキーボードから見つけました。最初の言語がメインの言語です。</string>
     <string name="languages_main">メインの言語</string>
     <string name="languages_source_phone">スマートフォンの言語</string>
     <string name="languages_source_keyboard">キーボード</string>
     <string name="languages_source_added">追加した言語</string>
-    <string name="languages_add">言語を追加</string>
-    <string name="languages_remove">%1$sを削除</string>
-    <string name="languages_futo_note">FUTO Keyboard をお使いですか？他のアプリに言語を共有しないため、ここで追加してください。</string>
     <string name="languages_phone_unchanged">スマートフォン自体の言語は変わりません。</string>
     <string name="languages_done">完了</string>
     <string name="languages_search">言語を検索</string>
-    <string name="languages_picker_group">このアプリにエンジンがある言語</string>
+    <string name="languages_search_clear">検索をクリア</string>
+    <string name="languages_no_match">「%1$s」に一致する言語はありません。</string>
 </resources>

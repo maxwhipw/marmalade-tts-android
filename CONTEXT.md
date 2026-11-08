@@ -76,10 +76,12 @@ its entry here in the same change.
   Engines tab list and recommend; requests from other apps are served by any
   installed engine for their language. Code: `UserLanguages` and
   `UserLanguageRepository` in `lang/`.
-- **Languages you speak.** The in-app list of the user languages, where the
-  user adds, unticks or removes one; it never changes the phone's own
-  settings. Each row says where it came from: Phone language, Keyboard or
-  Added by you. Reached from the "Languages you speak: … · Change" line above
+- **Languages you speak.** The in-app screen of the user languages: a search
+  field over one list, the user languages first, then every other language
+  the offered engines speak (design C2, Max 2026-11-07). Ticking adds or
+  ticks a language; unticking one the user added removes it. It never changes
+  the phone's own settings. Each user language says where it came from:
+  Phone language, Keyboard or Added by you. Reached from the "Languages you speak: … · Change" line above
   the engine list in setup and on the Engines tab; per app, in this app's
   DataStore. Code: `LanguagesScreen` in `ui/screen/`.
 - **Recommended engine.** The engine setup and the Engines screen put first

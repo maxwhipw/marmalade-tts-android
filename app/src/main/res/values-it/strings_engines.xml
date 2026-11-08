@@ -237,16 +237,13 @@
     <!-- Languages you speak (#155) -->
     <string name="languages_title">Lingue che parli</string>
     <string name="languages_change">Modifica</string>
-    <string name="languages_intro">L\'app mostra i motori per ogni lingua selezionata. Le abbiamo trovate tra le lingue e le tastiere del tuo telefono. La prima è la tua lingua principale.</string>
     <string name="languages_main">Lingua principale</string>
     <string name="languages_source_phone">Lingua del telefono</string>
     <string name="languages_source_keyboard">Tastiera</string>
     <string name="languages_source_added">Aggiunta da te</string>
-    <string name="languages_add">Aggiungi una lingua</string>
-    <string name="languages_remove">Rimuovi %1$s</string>
-    <string name="languages_futo_note">Usi FUTO Keyboard? Non condivide le sue lingue con le altre app, quindi aggiungile qui.</string>
     <string name="languages_phone_unchanged">Le lingue del telefono non cambiano.</string>
     <string name="languages_done">Fine</string>
     <string name="languages_search">Cerca lingue</string>
-    <string name="languages_picker_group">Lingue con un motore in questa app</string>
+    <string name="languages_search_clear">Cancella ricerca</string>
+    <string name="languages_no_match">Nessuna lingua corrisponde a «%1$s».</string>
 </resources>

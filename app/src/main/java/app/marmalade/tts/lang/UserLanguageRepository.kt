@@ -34,13 +34,9 @@ open class UserLanguageRepository @Inject constructor(
     /** Every row of "Languages you speak". */
     val rows: Flow<List<UserLanguage>> = settings.userLanguageChoices.map { UserLanguages.rows(signals(), it) }
 
-    suspend fun add(code: String) = edit { UserLanguages.add(it, code) }
-
-    suspend fun remove(code: String) = edit { UserLanguages.remove(it, code) }
-
-    suspend fun setTicked(code: String, ticked: Boolean) = edit { UserLanguages.setTicked(it, code, ticked) }
-
-    private suspend fun edit(change: (LanguageChoices) -> LanguageChoices) = settings.updateUserLanguageChoices(change)
+    /** The screen's tick box: [UserLanguages.tick], in one DataStore edit. */
+    suspend fun tick(code: String, ticked: Boolean) =
+        settings.updateUserLanguageChoices { UserLanguages.tick(signals(), it, code, ticked) }
 
     /** What Android says now. `open` for tests, which hand in their own phone. */
     open fun signals(): LanguageSignals {

@@ -58,9 +58,9 @@ data class UserLanguage(
     val canUntick: Boolean
         get() = LanguageSource.ADDED in sources || UserLanguages.PHONE_LANGUAGES_CAN_BE_UNTICKED
 
-    /** Removable (the row's ✕): only what the user added. */
+    /** Unticking removes it: only a language the user added that nothing on the phone lists. */
     val removable: Boolean
-        get() = LanguageSource.ADDED in sources
+        get() = sources == setOf(LanguageSource.ADDED)
 }
 
 /**
@@ -132,6 +132,21 @@ object UserLanguages {
     /** [choices] with [code] ticked or unticked. */
     fun setTicked(choices: LanguageChoices, code: String, ticked: Boolean): LanguageChoices =
         choices.copy(unticked = if (ticked) choices.unticked - code else choices.unticked + code)
+
+    /**
+     * The tick box of "Languages you speak" (#155, design C2): ticking a
+     * language that isn't one of the rows adds it, unticking one the user
+     * added removes it ([UserLanguage.removable]), and any other row is
+     * ticked or unticked.
+     */
+    fun tick(signals: LanguageSignals, choices: LanguageChoices, code: String, ticked: Boolean): LanguageChoices {
+        val row = rows(signals, choices).firstOrNull { it.code == code }
+        return when {
+            row == null -> if (ticked) add(choices, code) else choices
+            !ticked && row.removable -> remove(choices, code)
+            else -> setTicked(choices, code, ticked)
+        }
+    }
 
     private val CANTONESE_REGIONS = setOf("HK", "MO")
 }
