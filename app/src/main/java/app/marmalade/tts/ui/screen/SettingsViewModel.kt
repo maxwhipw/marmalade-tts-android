@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.marmalade.tts.BuildConfig
 import app.marmalade.tts.data.SettingsRepository
-import app.marmalade.tts.service.EngineResidency
 import app.marmalade.tts.service.KeepaliveCoordinator
 import app.marmalade.tts.service.KeepaliveMode
 import app.marmalade.tts.ui.theme.ThemePreset
@@ -60,7 +59,6 @@ import kotlinx.coroutines.launch
 class SettingsViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val keepaliveCoordinator: KeepaliveCoordinator,
-    private val residency: EngineResidency,
 ) : ViewModel() {
 
     /**
@@ -88,28 +86,6 @@ class SettingsViewModel @Inject constructor(
         )
 
     /**
-     * Manual ONNX-Runtime intra-op thread count, or `null` for the auto
-     * value supplied by [app.marmalade.tts.perf.CpuClusterDetector]. The
-     * setting takes effect on next engine load (cold start, or after a
-     * release-and-reload), not on the current synthesis.
-     */
-    val intraOpThreads: StateFlow<Int?> = settings.intraOpThreads
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
-            initialValue = null,
-        )
-
-    /**
-     * The auto-detected perf-cluster size for this device, surfaced to
-     * the UI so the "Auto (N)" radio label can show what auto resolves
-     * to. Computed once at VM init since CPU topology never changes
-     * at runtime.
-     */
-    val autoIntraOpThreads: Int =
-        app.marmalade.tts.perf.CpuClusterDetector.detectPerfCoreCount()
-
-    /**
      * Whether the legacy sherpa engines are shown in the engine lists.
      * Defaults to [BuildConfig.DEBUG] until the first DataStore emission.
      */
@@ -131,20 +107,6 @@ class SettingsViewModel @Inject constructor(
     fun setThemeMode(mode: String) {
         viewModelScope.launch {
             settings.setThemeMode(mode)
-        }
-    }
-
-    /** Persist a manual thread count, or pass `null` to revert to auto. */
-    fun setIntraOpThreads(count: Int?) {
-        viewModelScope.launch {
-            settings.setIntraOpThreads(count)
-            // The thread count is only read when an engine builds its ORT
-            // sessions, so a warm engine keeps the old value until the process
-            // dies. Release all engines so the next synth reloads with the new
-            // count — otherwise the setting is a silent no-op (re-opening the
-            // app keeps the singleton/process alive). One that is reading
-            // reloads once its read ends.
-            residency.reloadAll()
         }
     }
 

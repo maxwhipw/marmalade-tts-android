@@ -25,7 +25,7 @@
 
     <string name="settings_advanced">Avanzate</string>
     <string name="settings_advanced_row">Impostazioni avanzate</string>
-    <string name="settings_advanced_row_desc">Thread di sintesi e altri parametri che quasi nessuno deve toccare.</string>
+    <string name="settings_advanced_row_desc">Opzioni per sviluppatori che quasi nessuno deve toccare.</string>
 
     <string name="settings_support">Sostegno</string>
     <string name="settings_about">Informazioni</string>
@@ -43,11 +43,6 @@
     <string name="settings_support_dev_desc">Fai una donazione tramite GitHub Sponsors. Volontaria e non detraibile fiscalmente.</string>
 
     <!-- AdvancedSettingsScreen -->
-    <string name="settings_performance">Prestazioni</string>
-    <string name="settings_onnx_threads">Thread ONNX</string>
-    <string name="settings_threads_auto">Automatico (%1$d)</string>
-    <string name="settings_threads_desc">La modalità automatica usa i core veloci della CPU. Più thread non significa più velocità: i core a basso consumo rallentano ogni passaggio al loro ritmo. La modifica ha effetto dalla prossima lettura — il motore si ricarica da solo quando la cambi.</string>
-
     <string name="settings_developer">Sviluppatore</string>
     <string name="settings_show_developer_engines">Mostra i motori per sviluppatori</string>
     <string name="settings_show_developer_engines_desc">Mostra i motori di diagnostica e i pacchetti di voci non ancora pubblicati.</string>

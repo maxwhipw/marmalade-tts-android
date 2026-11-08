@@ -331,6 +331,18 @@ When investigating **{concern}**, start at **{files}**:
     1 + 1 + 6 Snapdragon 765G keeps it, or it would drop to one thread);
     apps can't read `/dev/cpuset` (SELinux), so the rule is general, not a
     lookup.
+  - **Threads are always auto (#157)**: every engine takes its count from
+    `engine/EngineThreads.forLoad`, which logs `intra-op threads N (auto)`
+    (or `(debug knob)`) under the engine's tag at load. There is no user
+    setting any more (Max, 2026-11-07: more threads were rarely faster, and a
+    manual value let people slow the app down unknowingly); the debug-only
+    `threads` knob below is the one override, for our benches. The old
+    `intra_op_threads` DataStore key is dropped on the first start after the
+    update by `data/RetiredSettingsMigration` (a DataStore `DataMigration`
+    wired in `AppModule`; add any future retired key to its list). With the
+    thread chips gone, Advanced settings holds only the developer toggle and
+    the debug benchmark, so the Play release build (neither) hides the
+    Settings → Advanced row (`AppRoot` passes `onNavigateToAdvanced = null`).
   - A fresh or idle process's first ~1 s of calls costs +40–85 ms each.
   - An arena shrink after each run halves the generator's and Kokoro's
     peak RAM. **Applied in #13 "B"** (`OrtRunAbort(shrinkArena)`, Kitten's

@@ -1,10 +1,7 @@
 package app.marmalade.tts.ui.screen
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -37,17 +34,18 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.marmalade.tts.R
 import app.marmalade.tts.install.EngineCatalog
-import app.marmalade.tts.ui.MarmaladeFilterChip
 import app.marmalade.tts.ui.theme.depth
 
 // -----------------------------------------------------------------------------
 // Advanced settings — a leaf detail screen off Settings (nav bar hidden).
 //
-// Home of the knobs a first-run user shouldn't meet: ONNX thread count,
-// the developer-engines toggle, and (debug builds) the benchmark. Moved
-// out of the main Settings page 2026-07-27 per Max — the main page keeps
-// the everyday choices (appearance, system TTS, keepalive) and one
-// "Advanced" row pointing here.
+// Home of the knobs a first-run user shouldn't meet: the developer-engines
+// toggle and (debug builds) the benchmark. Moved out of the main Settings
+// page 2026-07-27 per Max — the main page keeps the everyday choices
+// (appearance, system TTS, keepalive) and one "Advanced" row pointing here.
+// The ONNX thread-count chips lived here until #157: threads are always auto
+// now (EngineThreads), and Settings hides the row when this screen would be
+// empty (the Play release build).
 // -----------------------------------------------------------------------------
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -58,7 +56,6 @@ fun AdvancedSettingsScreen(
     onNavigateToBenchmark: (() -> Unit)? = null,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
-    val intraOpThreads by viewModel.intraOpThreads.collectAsStateWithLifecycle()
     val showDeveloperEngines by viewModel.showDeveloperEngines.collectAsStateWithLifecycle()
 
     Scaffold(
@@ -90,17 +87,10 @@ fun AdvancedSettingsScreen(
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState()),
         ) {
-            PerformanceSection(
-                manualThreads = intraOpThreads,
-                autoThreads = viewModel.autoIntraOpThreads,
-                onThreadsSelected = viewModel::setIntraOpThreads,
-            )
-
             // Nothing for it to reveal in the Play build — see
             // EngineCatalog.developerModeRevealsAnything.
-            if (EngineCatalog.developerModeRevealsAnything()) {
-                HorizontalDivider(color = MaterialTheme.depth.line)
-
+            val showDeveloperSection = EngineCatalog.developerModeRevealsAnything()
+            if (showDeveloperSection) {
                 DeveloperEnginesSection(
                     checked = showDeveloperEngines,
                     onCheckedChange = viewModel::setShowDeveloperEngines,
@@ -108,75 +98,11 @@ fun AdvancedSettingsScreen(
             }
 
             if (onNavigateToBenchmark != null) {
-                HorizontalDivider(color = MaterialTheme.depth.line)
+                if (showDeveloperSection) HorizontalDivider(color = MaterialTheme.depth.line)
                 BenchmarkSection(onClick = onNavigateToBenchmark)
             }
         }
     }
-}
-
-/**
- * ONNX-Runtime intra-op thread count. Defaults to "Auto" which calls
- * [app.marmalade.tts.perf.CpuClusterDetector] at engine load to size
- * threads to the perf-core cluster — deliberately NOT all cores. The
- * efficiency cores run each op slower than the big cores; ONNX's
- * intra-op parallelism splits one op across the pool and waits for the
- * slowest shard, so adding little cores makes every op finish at
- * little-core speed (and fights the UI/audio threads for them).
- * Manual override is exposed because the autodetect has gaps on exotic
- * CPU topologies (some Samsung chips split the prime core off the perf
- * cluster; some MediaTek chips have three-tier hierarchies).
- *
- * The setting is read on next engine load — current synthesis isn't
- * affected. The helper line documents this.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun PerformanceSection(
-    manualThreads: Int?,
-    autoThreads: Int,
-    onThreadsSelected: (Int?) -> Unit,
-) {
-    SectionHeader(stringResource(R.string.settings_performance))
-
-    Text(
-        text = stringResource(R.string.settings_onnx_threads),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp),
-    )
-    // Auto + a small ladder of common big-cluster sizes covering Tensor
-    // G3 (5), Snapdragon 8 Gen2/Pixel 9 (6), Snapdragon 8 Gen3 (8) and
-    // a low fallback for thermal-limited devices.
-    val autoLabel = stringResource(R.string.settings_threads_auto, autoThreads)
-    val options: List<Pair<Int?, String>> = listOf(
-        null to autoLabel,
-        1 to "1",
-        2 to "2",
-        4 to "4",
-        5 to "5",
-        6 to "6",
-        8 to "8",
-    )
-    FlowRow(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        options.forEach { (value, label) ->
-            MarmaladeFilterChip(
-                selected = value == manualThreads,
-                onClick = { onThreadsSelected(value) },
-                label = { Text(label) },
-            )
-        }
-    }
-    Text(
-        text = stringResource(R.string.settings_threads_desc),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-    )
 }
 
 /**

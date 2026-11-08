@@ -25,7 +25,7 @@
 
     <string name="settings_advanced">बेहतर</string>
     <string name="settings_advanced_row">बेहतर सेटिंग</string>
-    <string name="settings_advanced_row_desc">सिंथेसिस थ्रेड और ऐसे दूसरे विकल्प जिनकी ज़रूरत ज़्यादातर लोगों को कभी नहीं पड़ती।</string>
+    <string name="settings_advanced_row_desc">डेवलपर विकल्प, जिनकी ज़रूरत ज़्यादातर लोगों को कभी नहीं पड़ती।</string>
 
     <string name="settings_support">सहयोग</string>
     <string name="settings_about">ऐप के बारे में</string>
@@ -43,11 +43,6 @@
     <string name="settings_support_dev_desc">GitHub Sponsors के ज़रिए दान करें। यह स्वैच्छिक है और कर-कटौती योग्य नहीं है।</string>
 
     <!-- AdvancedSettingsScreen -->
-    <string name="settings_performance">परफ़ॉर्मेंस</string>
-    <string name="settings_onnx_threads">ONNX थ्रेड</string>
-    <string name="settings_threads_auto">अपने आप (%1$d)</string>
-    <string name="settings_threads_desc">अपने आप वाला विकल्प तेज़ CPU कोर के हिसाब से चलता है। ज़्यादा थ्रेड का मतलब ज़्यादा रफ़्तार नहीं है: धीमे एफ़िशिएंसी कोर हर चरण को अपनी रफ़्तार पर ले आते हैं। बदलाव अगली बार बोलने पर लागू होगा — इसे बदलते ही इंजन अपने आप दोबारा लोड हो जाता है।</string>
-
     <string name="settings_developer">डेवलपर</string>
     <string name="settings_show_developer_engines">डेवलपर इंजन दिखाएँ</string>
     <string name="settings_show_developer_engines_desc">डायग्नोस्टिक इंजन और अभी तक रिलीज़ न हुए आवाज़ पैक दिखाएँ।</string>

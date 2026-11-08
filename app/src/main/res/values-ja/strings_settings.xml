@@ -25,7 +25,7 @@
 
     <string name="settings_advanced">詳細設定</string>
     <string name="settings_advanced_row">詳細設定</string>
-    <string name="settings_advanced_row_desc">合成スレッド数など、ほとんどの方には不要な項目です。</string>
+    <string name="settings_advanced_row_desc">ほとんどの方には不要な開発者向けの項目です。</string>
 
     <string name="settings_support">支援</string>
     <string name="settings_about">このアプリについて</string>
@@ -43,11 +43,6 @@
     <string name="settings_support_dev_desc">GitHub Sponsors から寄付できます。任意であり、税控除の対象ではありません。</string>
 
     <!-- AdvancedSettingsScreen -->
-    <string name="settings_performance">パフォーマンス</string>
-    <string name="settings_onnx_threads">ONNX スレッド数</string>
-    <string name="settings_threads_auto">自動（%1$d）</string>
-    <string name="settings_threads_desc">自動では高性能 CPU コアの数に合わせます。スレッドを増やしても速くはなりません。省電力コアが加わると、全体がその遅さに引きずられます。変更は次回の読み上げから有効になり、エンジンは自動的に読み込み直されます。</string>
-
     <string name="settings_developer">開発者向け</string>
     <string name="settings_show_developer_engines">開発者向けエンジンを表示</string>
     <string name="settings_show_developer_engines_desc">診断用エンジンと未公開の音声パックを表示します。</string>

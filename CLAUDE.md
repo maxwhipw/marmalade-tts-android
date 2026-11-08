@@ -146,11 +146,15 @@ the next. Each step is small enough that:
 
 ### Adaptive auto-detection + manual override
 
-For per-device tunables (thread count is the canonical example), pair
-a runtime autodetect (`CpuClusterDetector`) with a Settings-screen
-manual override. Auto handles the 95% case; the override exists for
-the long tail (exotic SoCs, user benchmarks). Same pattern fits
-intra-op spinning, XNNPACK toggles, EP selection, etc.
+For per-device tunables, pair a runtime autodetect with a manual
+override. Auto handles the 95% case; the override exists for the long
+tail (exotic SoCs, benchmarks). Same pattern fits intra-op spinning,
+XNNPACK toggles, EP selection, etc. Decide per tunable whether users
+see the override: thread count (`CpuClusterDetector`) started with a
+Settings-screen override, but #157 (Max, 2026-11-07) removed it because
+more threads were rarely faster and users would slow the app down
+without knowing. Its override is now debug-only (the `threads` knob in
+`EngineDevKnobs`, read through `EngineThreads`).
 
 ### Make on-device behavior identifiable from logs
 

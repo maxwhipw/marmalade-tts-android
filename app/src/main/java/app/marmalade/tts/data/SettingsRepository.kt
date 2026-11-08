@@ -346,33 +346,6 @@ open class SettingsRepository internal constructor(
         stringPreferencesKey("preprocessing_rules_$engineName")
 
     /**
-     * Per-device ONNX-Runtime intra-op thread count. `null` means "auto" —
-     * the engine calls [app.marmalade.tts.perf.CpuClusterDetector] at init
-     * time to pick a value matching the CPU's perf-cluster size. Manual
-     * overrides are stored as a positive Int; values ≤ 0 or unset map to
-     * auto.
-     *
-     * Exposed in Settings because the auto heuristic can be wrong on
-     * exotic CPU topologies (some Samsungs split a "prime" core off the
-     * usual big cluster; some MediaTek chips have three-tier hierarchies).
-     * Users with reliable benchmarks can pin their preferred value.
-     */
-    open val intraOpThreads: Flow<Int?> = dataStore.data.map { prefs ->
-        prefs[KEY_INTRA_OP_THREADS]?.takeIf { it > 0 }
-    }
-
-    /** Persist a manual thread count, or pass `null` to revert to auto. */
-    open suspend fun setIntraOpThreads(count: Int?) {
-        dataStore.edit { prefs ->
-            if (count == null || count <= 0) {
-                prefs.remove(KEY_INTRA_OP_THREADS)
-            } else {
-                prefs[KEY_INTRA_OP_THREADS] = count
-            }
-        }
-    }
-
-    /**
      * Whether developer-only engines (currently the Pocket clean-reference
      * diagnostic build) are surfaced in the engine lists. They stay in the
      * catalog for A/B comparison but are hidden from normal users by default.
@@ -741,12 +714,6 @@ open class SettingsRepository internal constructor(
         // install from before 1.2. Stable key: renaming it would show the
         // current notes to everyone again.
         private val KEY_WHATS_NEW_SEEN_VERSION = intPreferencesKey("whats_new_seen_version")
-
-        // Manual ONNX-Runtime intra-op thread count. Absent / ≤0 ⇒ auto-
-        // detect per CPU cluster. Cross-device: hardcoded 6 fits Tensor
-        // G3 well but spills onto efficiency cores on Snapdragon Gen 2/3
-        // and Exynos 2400, regressing 5-20% per ORT bench.
-        private val KEY_INTRA_OP_THREADS = intPreferencesKey("intra_op_threads")
 
         // Show the legacy sherpa engines in the engine lists. Absent ⇒
         // BuildConfig.DEBUG (shown in debug, hidden in release). v0.3.0-alpha.10.Z.
