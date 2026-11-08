@@ -227,16 +227,13 @@
     <!-- Languages you speak (#155) -->
     <string name="languages_title">你会说的语言</string>
     <string name="languages_change">更改</string>
-    <string name="languages_intro">应用会列出每种已勾选语言的引擎。这些语言来自你手机的语言和键盘设置。第一种是你的主要语言。</string>
     <string name="languages_main">主要语言</string>
     <string name="languages_source_phone">手机语言</string>
     <string name="languages_source_keyboard">键盘</string>
     <string name="languages_source_added">你添加的</string>
-    <string name="languages_add">添加语言</string>
-    <string name="languages_remove">移除%1$s</string>
-    <string name="languages_futo_note">在用 FUTO Keyboard？它不会把语言分享给其他应用，请在这里添加。</string>
     <string name="languages_phone_unchanged">手机本身的语言不会改变。</string>
     <string name="languages_done">完成</string>
     <string name="languages_search">搜索语言</string>
-    <string name="languages_picker_group">此应用中有引擎的语言</string>
+    <string name="languages_search_clear">清除搜索</string>
+    <string name="languages_no_match">没有与“%1$s”匹配的语言。</string>
 </resources>

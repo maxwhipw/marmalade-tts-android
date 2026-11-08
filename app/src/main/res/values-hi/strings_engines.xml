@@ -232,16 +232,13 @@
     <!-- Languages you speak (#155) -->
     <string name="languages_title">आप जो भाषाएँ बोलते हैं</string>
     <string name="languages_change">बदलें</string>
-    <string name="languages_intro">ऐप हर चुनी हुई भाषा के इंजन दिखाता है। ये भाषाएँ हमें आपके फ़ोन की भाषाओं और कीबोर्ड से मिलीं। पहली भाषा आपकी मुख्य भाषा है।</string>
     <string name="languages_main">मुख्य भाषा</string>
     <string name="languages_source_phone">फ़ोन की भाषा</string>
     <string name="languages_source_keyboard">कीबोर्ड</string>
     <string name="languages_source_added">आपने जोड़ी</string>
-    <string name="languages_add">भाषा जोड़ें</string>
-    <string name="languages_remove">%1$s हटाएँ</string>
-    <string name="languages_futo_note">FUTO Keyboard इस्तेमाल करते हैं? यह अपनी भाषाएँ दूसरे ऐप्स को नहीं बताता, इसलिए उन्हें यहाँ जोड़ें।</string>
     <string name="languages_phone_unchanged">आपके फ़ोन की अपनी भाषाएँ नहीं बदलतीं।</string>
     <string name="languages_done">हो गया</string>
     <string name="languages_search">भाषाएँ खोजें</string>
-    <string name="languages_picker_group">इस ऐप में इंजन वाली भाषाएँ</string>
+    <string name="languages_search_clear">खोज साफ़ करें</string>
+    <string name="languages_no_match">“%1$s” से कोई भाषा मेल नहीं खाती।</string>
 </resources>

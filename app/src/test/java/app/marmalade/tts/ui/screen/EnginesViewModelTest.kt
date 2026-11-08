@@ -197,7 +197,7 @@ class EnginesViewModelTest {
         advanceUntilIdle()
         assertFalse(KOKORO_DE in vm.recommendation.value.listed)
 
-        languages.add("de")
+        languages.tick("de", ticked = true)
         advanceUntilIdle()
 
         assertEquals("de", vm.userLanguages.value.map(UserLanguages::code).last())

@@ -28,11 +28,12 @@ This project follows [Semantic Versioning](https://semver.org/).
 - **"Languages you speak"**: setup and the Engines tab show which languages
   the engine list is for ("Languages you speak: English · Change"). The list
   starts from the app's language, your phone's languages and your keyboards'
-  languages; Change lets you add a language, untick one or remove one you
-  added, without touching your phone's own language settings. Seeing your
-  keyboards' languages needs no new permission. Keyboards that don't share
-  their languages, such as FUTO Keyboard, are covered by adding the language
-  here.
+  languages. Change opens one screen with a search field above one list:
+  your languages first, then every other language the app has engines for.
+  Tick a language to add it, untick it to drop it again; your phone's own
+  language settings aren't touched. Seeing your keyboards' languages needs no
+  new permission. Keyboards that don't share their languages, such as FUTO
+  Keyboard, are covered by ticking the language here.
 - **The alias editor asks before throwing edits away**: closing it with
   unsaved changes (swipe down, a tap outside it, or Back) asks "Discard
   changes?". With nothing changed it closes as before.

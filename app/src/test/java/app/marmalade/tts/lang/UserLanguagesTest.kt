@@ -104,4 +104,48 @@ class UserLanguagesTest {
         assertEquals(listOf("en"), codes(futo))
         assertEquals(setOf(LanguageSource.PHONE), UserLanguages.rows(futo, LanguageChoices()).single().sources)
     }
+
+    // -- the tick box of the combined screen (design C2) ---------------------
+
+    @Test
+    fun `ticking a language that isn't listed adds it, ticked`() {
+        val signals = LanguageSignals(system = locales("en-US"))
+        val choices = UserLanguages.tick(signals, LanguageChoices(), "de", ticked = true)
+        assertEquals(listOf("de"), choices.added)
+        assertEquals(listOf("en", "de"), codes(signals, choices))
+    }
+
+    @Test
+    fun `unticking a language the user added removes it`() {
+        val signals = LanguageSignals(system = locales("en-US"))
+        val added = UserLanguages.tick(signals, LanguageChoices(), "de", ticked = true)
+        val choices = UserLanguages.tick(signals, added, "de", ticked = false)
+        assertEquals(LanguageChoices(), choices)
+        assertEquals(listOf("en"), UserLanguages.rows(signals, choices).map { it.code })
+    }
+
+    @Test
+    fun `unticking a phone language keeps it listed, unticked`() {
+        val signals = LanguageSignals(system = locales("en-US", "ja-JP"))
+        val choices = UserLanguages.tick(signals, LanguageChoices(), "ja", ticked = false)
+        assertEquals(setOf("ja"), choices.unticked)
+        assertEquals(listOf("en", "ja"), UserLanguages.rows(signals, choices).map { it.code })
+        assertEquals(listOf("en", "ja"), codes(signals, UserLanguages.tick(signals, choices, "ja", ticked = true)))
+    }
+
+    @Test
+    fun `a language the user added that the phone also lists is unticked, not removed`() {
+        val signals = LanguageSignals(system = locales("en-US"), keyboards = locales("de-DE"))
+        val both = LanguageChoices(added = listOf("de"))
+        assertFalse(UserLanguages.rows(signals, both).single { it.code == "de" }.removable)
+        val choices = UserLanguages.tick(signals, both, "de", ticked = false)
+        assertEquals(listOf("en"), codes(signals, choices))
+        assertTrue("still listed", UserLanguages.rows(signals, choices).any { it.code == "de" })
+    }
+
+    @Test
+    fun `unticking a language that isn't listed changes nothing`() {
+        val signals = LanguageSignals(system = locales("en-US"))
+        assertEquals(LanguageChoices(), UserLanguages.tick(signals, LanguageChoices(), "fr", ticked = false))
+    }
 }

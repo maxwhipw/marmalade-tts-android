@@ -1369,9 +1369,18 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   read fresh on each use, not observed: the Engines tab re-reads on
   `refresh()`. Only setup and the Engines tab read this; the TTS service's
   routing never does (`MarmaladeTtsServiceTest`'s German-request-on-an-
-  English-phone case pins that). The list is `ui/screen/LanguagesScreen.kt`
+  English-phone case pins that). The screen is `ui/screen/LanguagesScreen.kt`
   (`Routes.Languages` from the Engines tab; setup hosts it itself over the
-  wizard), opened by `ui/components/LanguagesLine.kt`.
+  wizard), opened by `ui/components/LanguagesLine.kt`. It is design C2 of the
+  combined lab (Max, 2026-11-07): a round `SearchBarDefaults.InputField`
+  pinned over ONE list, the user's rows then the other offered languages
+  (`LanguagesViewModel.order`/`items`, tested in `LanguagesListTest`). The
+  order is frozen in a `rememberSaveable` when the screen opens, so a row the
+  user ticks never jumps; it rejoins the user's rows on the next visit. One
+  tick box does everything (`UserLanguages.tick`: add, tick, untick, or remove
+  an only-added language), so there is no picker page and no ✕. No divider
+  under the search field: the list fades under it (`topFade`, a `DstIn`
+  gradient once the list has scrolled).
 - `perf/LanguageRecommender.kt` (#99, Max on GitHub #30) — language first,
   then speed: one `LanguagePick` per distinct user language (above) that an
   offered engine speaks. English keeps `EngineRecommender`'s pick. Any
