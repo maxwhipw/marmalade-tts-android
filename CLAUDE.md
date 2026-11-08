@@ -73,10 +73,14 @@ and its own sessions, not here.
   NOTICE/LICENSES. **Except the CHANGELOG** (Max, 2026-10-10: "You don't
   need to ask me about changelog as long as no sensitive info is
   released") **and factual licence entries** (NOTICE rows, LICENSES/ source
-  lists, CREDITS lines; global CLAUDE.md, Max 2026-09-26): write them
-  factually, check them for personal, infrastructure and security details,
-  and commit them without a sign-off card. The GitHub push itself still
-  needs his all-clear.
+  lists, CREDITS lines; global CLAUDE.md, Max 2026-09-26) **and the store
+  note of a small bug-fix release** (fastlane `changelogs/<versionCode>.txt`,
+  Play's release notes; Max, 2026-11-07). A release with bigger features
+  most users will notice needs Max's input on how its note is framed:
+  bring him a draft. Write the exempt ones factually, check them for
+  personal, infrastructure and security details, and commit them without
+  a sign-off card. The GitHub push and the Play upload still each need his
+  explicit yes.
 - **New user-visible strings go in all 8 locales** (`values`, `-es`,
   `-fr`, `-hi`, `-it`, `-ja`, `-pt-rBR`, `-zh-rCN`).
 - **All in-app playback goes through `MarmaladeSynthService`.** Android
@@ -146,11 +150,15 @@ the next. Each step is small enough that:
 
 ### Adaptive auto-detection + manual override
 
-For per-device tunables (thread count is the canonical example), pair
-a runtime autodetect (`CpuClusterDetector`) with a Settings-screen
-manual override. Auto handles the 95% case; the override exists for
-the long tail (exotic SoCs, user benchmarks). Same pattern fits
-intra-op spinning, XNNPACK toggles, EP selection, etc.
+For per-device tunables, pair a runtime autodetect with a manual
+override. Auto handles the 95% case; the override exists for the long
+tail (exotic SoCs, benchmarks). Same pattern fits intra-op spinning,
+XNNPACK toggles, EP selection, etc. Decide per tunable whether users
+see the override: thread count (`CpuClusterDetector`) started with a
+Settings-screen override, but #157 (Max, 2026-11-07) removed it because
+more threads were rarely faster and users would slow the app down
+without knowing. Its override is now debug-only (the `threads` knob in
+`EngineDevKnobs`, read through `EngineThreads`).
 
 ### Make on-device behavior identifiable from logs
 

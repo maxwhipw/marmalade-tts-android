@@ -80,7 +80,12 @@ length check by it; `setSpeechRate(x)` is honoured as given (measured
 1.0/1.25/1.5/2.0×, silently: the probe timestamps each chunk
 (`onAudioAvailable`) and `speed.py` replays the arrivals against a real-time
 clock for first sound and stalls, screen off, waiting before each engine for
-the phone to cool (skin ≤ 33 °C: a warm 6a renders a third slower). A stall where `SpeedPerfWarning` (the
+the phone to cool (skin ≤ 33 °C: a warm 6a renders a third slower). On its
+charger in a warm room the 6a can sit at 34–35 °C and never get there: each
+engine then waits out `--cool-timeout` (15 min) and fails "too warm", so a
+run burns over an hour for nothing. Check `dumpsys thermalservice` first, and
+if the skin won't drop, pass `--cool-skin-c 35.5` and say so with the result
+(warmer is slower, so a pass is conservative; 1.3.4, 2026-11-07). A stall where `SpeedPerfWarning` (the
 reference phone's prediction, constants read from the Kotlin) shows no warning
 fails, as does a regression against the committed `speed-baseline.json`
 (refresh on purpose: `--write-baseline`, per engine with `--engines`).
@@ -331,6 +336,18 @@ When investigating **{concern}**, start at **{files}**:
     1 + 1 + 6 Snapdragon 765G keeps it, or it would drop to one thread);
     apps can't read `/dev/cpuset` (SELinux), so the rule is general, not a
     lookup.
+  - **Threads are always auto (#157)**: every engine takes its count from
+    `engine/EngineThreads.forLoad`, which logs `intra-op threads N (auto)`
+    (or `(debug knob)`) under the engine's tag at load. There is no user
+    setting any more (Max, 2026-11-07: more threads were rarely faster, and a
+    manual value let people slow the app down unknowingly); the debug-only
+    `threads` knob below is the one override, for our benches. The old
+    `intra_op_threads` DataStore key is dropped on the first start after the
+    update by `data/RetiredSettingsMigration` (a DataStore `DataMigration`
+    wired in `AppModule`; add any future retired key to its list). With the
+    thread chips gone, Advanced settings holds only the developer toggle and
+    the debug benchmark, so the Play release build (neither) hides the
+    Settings → Advanced row (`AppRoot` passes `onNavigateToAdvanced = null`).
   - A fresh or idle process's first ~1 s of calls costs +40–85 ms each.
   - An arena shrink after each run halves the generator's and Kokoro's
     peak RAM. **Applied in #13 "B"** (`OrtRunAbort(shrinkArena)`, Kitten's
@@ -1193,6 +1210,11 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   it on the card). A
   `SettingsRepository` built by hand in a test gets `InMemoryCloudApiKeys`. Configure UI: Engines tab → Cloud voices card →
   `ui/screen/CloudApiScreen.kt`.
+- Key dialog (`ProviderKeyDialog`): a password field (#117). The typed
+  draft lives in `CloudApiViewModel.keyDraft` (#156) so it survives a
+  rotation, and never in `rememberSaveable`/`SavedStateHandle`: a secret
+  must not enter the saved-instance-state Bundle. Closing the dialog
+  clears it. "Show key" may stay saveable.
 
 ### Install / download
 - `install/EngineCatalog.kt` — descriptors for installable engines
@@ -2280,11 +2302,11 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
 - **Never call `TtsEngine.release()` on an engine that may be reading.**
   Kokoro, Kitten and VITS check `env` per chunk and Pocket aborts, so a
   release between chunks kills the read ("phonemizer missing" in the
-  Narrator's `failed` line). Residency's sweep checks `inFlight`; a setting
-  read only at load (the ONNX thread count) goes through
-  `EngineResidency.reloadAll`, which releases each engine once no synthesis
-  runs on it (#119; `Synthesizer.releaseAll` released everything at once and
-  is gone). Reproduce with `DevStateService --es readFile` on ONE long
+  Narrator's `failed` line). Residency's sweep checks `inFlight`. A setting
+  read only at load once went through `EngineResidency.reloadAll` (#119),
+  which released each engine once no synthesis ran on it; its only user, the
+  ONNX thread setting, went in #157 and so did it. A future load-time setting
+  needs the same deferred release, never `release()` straight away. Reproduce with `DevStateService --es readFile` on ONE long
   paragraph: with short paragraphs the segment is rendered before the
   release lands and the next one reloads, so nothing fails.
 

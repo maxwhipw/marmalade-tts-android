@@ -13,6 +13,7 @@ import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.engine.EngineDevKnobs
 import app.marmalade.tts.engine.EngineNotInstalledException
+import app.marmalade.tts.engine.EngineThreads
 import app.marmalade.tts.engine.OrtRunAbort
 import app.marmalade.tts.engine.PlaybackHorizon
 import app.marmalade.tts.engine.PrerollGate
@@ -29,7 +30,6 @@ import app.marmalade.tts.engine.kitten.PAD_TOKEN
 import app.marmalade.tts.engine.kitten.encodePhonemes
 import app.marmalade.tts.lang.ChineseNumbers
 import app.marmalade.tts.lang.LangDetector
-import app.marmalade.tts.perf.CpuClusterDetector
 import app.marmalade.tts.phonemizer.CutletJaG2P
 import app.marmalade.tts.phonemizer.EnPhonemeFixups
 import app.marmalade.tts.phonemizer.EspeakPhonemizer
@@ -567,9 +567,7 @@ open class KokoroDirectEngine @Inject constructor(
         loadLock.withLock {
             if (env != null) return
             if (!isInstalled()) throw EngineNotInstalledException(engineName)
-            val manualThreads = settings.intraOpThreads.firstOrNull()
-            val threadCount = EngineDevKnobs.get(ctx.filesDir, "threads")?.toIntOrNull()
-                ?: manualThreads ?: CpuClusterDetector.detectPerfCoreCount()
+            val threadCount = EngineThreads.forLoad(ctx.filesDir, TAG)
             val t0 = System.currentTimeMillis()
             try {
                 doLoad(threadCount)

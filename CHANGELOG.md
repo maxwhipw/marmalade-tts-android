@@ -38,6 +38,12 @@ This project follows [Semantic Versioning](https://semver.org/).
   changes?". With nothing changed it closes as before.
 
 ### Changed
+- **The app now always picks the number of ONNX threads itself**: the thread
+  setting is gone from Advanced settings, and a number chosen there earlier is
+  cleared on update. Tests showed more threads rarely make speech faster,
+  because the phone's slower cores hold every step back. Advanced settings
+  no longer appears in the Google Play build, which had nothing else on that
+  screen.
 - **The app no longer includes a built-in voice; setup downloads one for
   your language** (GitHub #40): setup recommends and downloads the engine
   for each language on your phone, so the app is about 46 MB smaller. Kitten
@@ -94,10 +100,6 @@ This project follows [Semantic Versioning](https://semver.org/).
   "Speaking".
 
 ### Fixed
-- **Back steps back through setup**: the phone's Back gesture or button used
-  to close the app from any setup step. It now goes back one step, like the
-  on-screen Back; on the welcome screen it still leaves the app. While an
-  engine is downloading, Back does nothing.
 - **Setup no longer says "Setup complete" when every download failed**: the
   download step now says "Install failed" when nothing installed.
 - **Retrying a failed download no longer shows the old error**: in setup,
@@ -109,12 +111,6 @@ This project follows [Semantic Versioning](https://semver.org/).
   "Remove download". Engines and voice packs now keep the error until you tap
   Retry, Remove download or Dismiss (shown when there's no partial download to
   remove), or uninstall. Restarting the app still clears it.
-- **Other apps see British English as fully supported**: with a British
-  voice installed (Kokoro's British voices or the Jenny pack), Marmalade told
-  apps it spoke English but not British English, so a voice picker that
-  groups voices by country could leave it out.
-- **A time no longer runs into the next word**: "at 9:30 tomorrow" was read
-  as "nine thirtytomorrow", and "3:15 p.m. today" as "three fifteenp.m.".
 - **Kokoro no longer reads English words into French, Spanish, Italian or
   Portuguese**: times, dates, "#5" and "<3" were spelled out in English
   ("à 9:30" as "nine thirty", "3/11/2026" as "March eleventh", month first).
@@ -165,22 +161,8 @@ This project follows [Semantic Versioning](https://semver.org/).
   when the phone runs critically low on memory, Marmalade now unloads engines
   it hasn't used for a minute, never the one speaking, instead of letting
   Android close the whole app.
-- **Stopping a cloud voice is instant**: with a cloud voice speaking for
-  other apps, a stop (TalkBack sends one on almost every gesture) left the
-  next sentence waiting until the cancelled request finished or timed out,
-  up to a minute. A stop now ends the request at once.
-- **A sentence starting while Marmalade unloads an idle voice is no longer
-  cut off**: in a rare race, a Pocket sentence that began just as Marmalade
-  freed the idle Pocket voice's memory stopped within a word.
-- **"C#7" reads "C sharp seven"**: a note letter followed by "#" was read
-  as "Cnumber seven", and a "#" inside a word as "hashtag" ("abc#def").
-  A "#" after a letter is now left alone, except after a note letter, which
-  reads "sharp" (chords, and the C# and F# languages).
-- **Changing the number of ONNX threads no longer stops a read**: an
-  article or another app's speech playing at the time stopped with an error.
-  An engine that is speaking now switches to the new setting when it
-  finishes. Removing or updating one voice pack no longer stops a read in
-  another pack of the same engine either.
+- **Removing or updating a voice pack no longer stops a read** in another
+  pack of the same engine.
 - **The VITS Marmalade card shows its download**: installing it from the
   Engines screen or setup showed no progress, and leaving the screen and
   coming back offered Install again, which downloaded the pack a second time.
@@ -211,24 +193,35 @@ This project follows [Semantic Versioning](https://semver.org/).
 - **The speed estimate resets after an engine update even if you leave the
   screen**: an update that finished after you left the Engines screen kept
   the old version's measured speed, which drives the speed-up warning.
+- **Kokoro German reads "#5" as "Nummer fünf"**, not the English "number
+  fünf". "C#" is no longer read with the English "sharp" there either.
+
+## [1.3.4] - 2026-11-07
+
+A bug-fix release: fixes from main only, without its new features and
+setup changes.
+
+### Fixed
+- **Voices read through abbreviations**: no voice breaks off or pauses after
+  the period of an abbreviation, an initial or an acronym ("Fig. 3", "Dr.
+  Smith", "J. R. Tolkien", "the U.S. Army") as if the sentence had ended.
+  Before, a Kokoro voice could break off there, a Kitten voice took a full
+  sentence pause, and a VITS voice could read "Prof." on its own.
+- **Per-app routing after deleting an alias** (GitHub #32): deleting an
+  alias now frees the apps that were routed to it, so they can be routed to
+  another alias again. Before, the routing sheet showed such an app as
+  "Routed to" a long code and wouldn't let it be ticked. Apps left stuck
+  this way by earlier versions are freed when you open the Aliases tab.
 - **Apps that ask for Marmalade's default voice get one**: when your primary
   alias used a voice Marmalade doesn't offer to other apps (one whose engine
   or voice pack has been removed, or a developer voice), apps asking for the
   default or current voice got nothing back, and setting the language to
   English failed, though speaking still worked. Marmalade now offers an
   installed voice as the default, and your primary alias keeps speaking.
-- **Voices come back after the app's database is reset**: when the app had to
-  rebuild its database from scratch, the voice lists stayed empty ("No voices
-  available") until you cleared the app's data. Marmalade now restores its
-  voice catalog on the next start.
-- **Setup is readable with Android 16's expanded dark theme** (GitHub #39):
-  the screens no longer turn light behind light text when the phone's dark
-  theme is set to darken every app.
-- **Per-app routing after deleting an alias** (GitHub #32): deleting an
-  alias now frees the apps that were routed to it, so they can be routed to
-  another alias again. Before, the routing sheet showed such an app as
-  "Routed to" a long code and wouldn't let it be ticked. Apps left stuck
-  this way by earlier versions are freed when you open the Aliases tab.
+- **Other apps see British English as fully supported**: with a British
+  voice installed (Kokoro's British voices or the Jenny pack), Marmalade told
+  apps it spoke English but not British English, so a voice picker that
+  groups voices by country could leave it out.
 - **On-device voices come first in other apps' voice lists**: once you added
   a cloud API key, apps listing Marmalade's voices saw the cloud voices
   first, so an app that takes the first voice of a language could pick one.
@@ -236,37 +229,27 @@ This project follows [Semantic Versioning](https://semver.org/).
   voice now gets an on-device voice whenever one speaks that language, even
   when a cloud voice matches the region more closely (an on-device American
   English voice over a cloud British one for British English).
-- **The API key field hides your key**: the key field under Engines → Cloud
-  voices is now a password field. The key is masked unless you tick "Show
-  key", and the keyboard doesn't suggest it or learn it.
-- **Spoken text stays out of the system log**: the Pocket engine wrote the
-  start of every sentence it spoke to Android's system log, and Japanese text
-  could land there when it failed to parse. Those lines now record lengths
-  only.
-- **Licences**: the licence list now credits Apache Commons IO and Apache
-  Commons Lang, which ship with Commons Compress.
-- **Kokoro voices read through abbreviations**: a Kokoro voice no longer
-  breaks off after the period of an abbreviation, an initial or an acronym
-  ("Fig. 3", "Dr. Smith", "the U.S. Army") as if the sentence had ended.
-- **Effect names in your language**: the built-in effects ("Cave",
-  "Telephone" and the rest) showed in English in every language. On the
-  Effects tab they now follow the app's language, and a duplicated effect is
-  named "… copy" in your language too.
-- **Smaller fixes**: an open dialog or sheet stays open when you rotate the
-  phone; a cloud provider with one voice says "1 voice", not "1 voices";
-  TalkBack's heading navigation finds each screen's title, and it reads an
-  effect's chips in full ("Low-pass, 3446 Hz" rather than "LP 3446Hz").
-- **Every voice reads through abbreviations**: Kitten, Pocket, VITS and
-  cloud voices no longer pause or break off after an abbreviation or an
-  initial ("Prof. Smith", "Fig. 3", "J. R. Tolkien") either. Before, a
-  Kitten voice took a full sentence pause there, and a VITS voice could
-  read "Prof." on its own.
+- **Stopping a cloud voice is instant**: with a cloud voice speaking for
+  other apps, a stop (TalkBack sends one on almost every gesture) left the
+  next sentence waiting until the cancelled request finished or timed out,
+  up to a minute. A stop now ends the request at once.
+- **A sentence starting while Marmalade unloads an idle voice is no longer
+  cut off**: in a rare race, a Pocket sentence that began just as Marmalade
+  freed the idle Pocket voice's memory stopped within a word.
+- **Voices come back after the app's database is reset**: when the app had to
+  rebuild its database from scratch, the voice lists stayed empty ("No voices
+  available") until you cleared the app's data. Marmalade now restores its
+  voice catalog on the next start.
+- **A time no longer runs into the next word**: "at 9:30 tomorrow" was read
+  as "nine thirtytomorrow", and "3:15 p.m. today" as "three fifteenp.m.".
 - **Text with "<" and ">" in it is read whole**: "I <3 you" or "x < 5 and
   y > 3" no longer loses the words between the two signs. Only real HTML
-  tags are removed, and a standalone "<3" reads "heart" in English.
+  tags are removed, and a standalone "<3" reads "heart".
 - **"#1" is read as "number one"**, not "hashtag one".
-- **Kokoro German reads "#5" as "Nummer fünf"**, not the English "number
-  fünf". "C#" is no longer read with the English "sharp" there either.
+- **"C#7" reads "C sharp seven"**: a note letter followed by "#" was read
+  as "Cnumber seven", and a "#" inside a word as "hashtag" ("abc#def").
+  A "#" after a letter is now left alone, except after a note letter, which
+  reads "sharp" (chords, and the C# and F# languages).
 - **A sentence ending in "I" gets its pause**: with a pause between
   sentences set, "Neither did I. Then we left." now pauses after "I", as
   does a sentence ending in another one-letter word ("Così è."). Initials
@@ -274,6 +257,32 @@ This project follows [Semantic Versioning](https://semver.org/).
 - **Prices with one decimal and a scale word**: "$3.5" is read as "3
   dollars and 50 cents", not "5 cents", and "$1.5 billion" as "1.5 billion
   dollars", not "1 dollar and 5 cents billion".
+- **Back steps back through setup**: the phone's Back gesture or button used
+  to close the app from any setup step. It now goes back one step; on the
+  welcome screen it still leaves the app. While an engine is downloading,
+  Back does nothing. The on-screen Back button on "Choose engines" is gone.
+- **Setup is readable with Android 16's expanded dark theme** (GitHub #39):
+  the screens no longer turn light behind light text when the phone's dark
+  theme is set to darken every app.
+- **The API key field hides your key**: the key field under Engines → Cloud
+  voices is now a password field. The key is masked unless you tick "Show
+  key", and the keyboard doesn't suggest it or learn it.
+- **Spoken text stays out of the system log**: the Pocket engine wrote the
+  start of every sentence it spoke to Android's system log, and Japanese text
+  could land there when it failed to parse. Those lines now record lengths
+  only.
+- **Effect names in your language**: the built-in effects ("Cave",
+  "Telephone" and the rest) showed in English in every language. On the
+  Effects tab they now follow the app's language, and a duplicated effect is
+  named "… copy" in your language too.
+- **Smaller fixes**: an open dialog or sheet stays open when you rotate the
+  phone, and an API key you were typing stays in its field; a cloud provider
+  with one voice says "1 voice", not "1 voices"; TalkBack's heading
+  navigation finds each screen's title, and it reads an effect's chips in
+  full ("Low-pass, 3446 Hz" rather than "LP 3446Hz"); effect cards are
+  spaced like the engine cards.
+- **Licences**: the licence list now credits Apache Commons IO and Apache
+  Commons Lang, which ship with Commons Compress.
 
 ## [1.3.3] - 2026-10-23
 

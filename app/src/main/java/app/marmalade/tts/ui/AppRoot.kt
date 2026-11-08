@@ -50,6 +50,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.marmalade.tts.BuildConfig
 import app.marmalade.tts.R
+import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.service.SpeakDispatcher
 import app.marmalade.tts.ui.onboarding.OnboardingScreen
 import app.marmalade.tts.ui.reader.ReaderScreen
@@ -139,8 +140,8 @@ object Routes {
     const val Settings = "settings"
 
     /**
-     * Advanced settings (ONNX threads, developer engines, benchmark) —
-     * a leaf detail screen off Settings. Nav bar hidden while open.
+     * Advanced settings (developer engines, benchmark) — a leaf detail
+     * screen off Settings. Nav bar hidden while open.
      */
     const val AdvancedSettings = "advanced_settings"
     const val Aliases = "aliases"
@@ -555,7 +556,13 @@ fun AppRoot(
                 SettingsScreen(
                     onNavigateToLicenses = { navController.navigate(Routes.Licenses) },
                     onNavigateToPrivacy = { navController.navigate(Routes.Privacy) },
-                    onNavigateToAdvanced = { navController.navigate(Routes.AdvancedSettings) },
+                    // Advanced holds only the developer toggle and the debug
+                    // benchmark; the Play release build has neither (#157).
+                    onNavigateToAdvanced = if (BuildConfig.DEBUG || EngineCatalog.developerModeRevealsAnything()) {
+                        { navController.navigate(Routes.AdvancedSettings) }
+                    } else {
+                        null
+                    },
                 )
             }
             composable(Routes.AdvancedSettings) {

@@ -25,7 +25,7 @@
 
     <string name="settings_advanced">高级</string>
     <string name="settings_advanced_row">高级设置</string>
-    <string name="settings_advanced_row_desc">合成线程数，以及大多数人用不上的其他选项。</string>
+    <string name="settings_advanced_row_desc">大多数人用不上的开发者选项。</string>
 
     <string name="settings_support">支持</string>
     <string name="settings_about">关于</string>
@@ -43,11 +43,6 @@
     <string name="settings_support_dev_desc">通过 GitHub Sponsors 捐赠。完全自愿，且不可用于税务抵扣。</string>
 
     <!-- AdvancedSettingsScreen -->
-    <string name="settings_performance">性能</string>
-    <string name="settings_onnx_threads">ONNX 线程数</string>
-    <string name="settings_threads_auto">自动（%1$d）</string>
-    <string name="settings_threads_desc">自动模式会匹配高性能 CPU 核心。线程越多并不越快：能效核心会把每一步都拖慢到它们的速度。更改后从下次朗读起生效 — 引擎会自动重新加载。</string>
-
     <string name="settings_developer">开发者</string>
     <string name="settings_show_developer_engines">显示开发者引擎</string>
     <string name="settings_show_developer_engines_desc">显示诊断用引擎和尚未发布的语音包。</string>

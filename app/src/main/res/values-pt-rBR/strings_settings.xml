@@ -25,7 +25,7 @@
 
     <string name="settings_advanced">Avançado</string>
     <string name="settings_advanced_row">Configurações avançadas</string>
-    <string name="settings_advanced_row_desc">Threads de síntese e outros ajustes que quase ninguém precisa.</string>
+    <string name="settings_advanced_row_desc">Opções para desenvolvedores que quase ninguém precisa.</string>
 
     <string name="settings_support">Apoio</string>
     <string name="settings_about">Sobre</string>
@@ -43,11 +43,6 @@
     <string name="settings_support_dev_desc">Doe pelo GitHub Sponsors. Voluntário e não dedutível do imposto de renda.</string>
 
     <!-- AdvancedSettingsScreen -->
-    <string name="settings_performance">Desempenho</string>
-    <string name="settings_onnx_threads">Threads do ONNX</string>
-    <string name="settings_threads_auto">Automático (%1$d)</string>
-    <string name="settings_threads_desc">O modo automático usa os núcleos rápidos da CPU. Mais threads não deixa mais rápido: os núcleos de eficiência, mais lentos, puxam cada etapa para o ritmo deles. Passa a valer na próxima vez que você falar — o motor é recarregado automaticamente quando você altera isso.</string>
-
     <string name="settings_developer">Desenvolvedor</string>
     <string name="settings_show_developer_engines">Mostrar motores para desenvolvedores</string>
     <string name="settings_show_developer_engines_desc">Exibe os motores de diagnóstico e os pacotes de vozes ainda não lançados.</string>

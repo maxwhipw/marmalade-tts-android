@@ -101,4 +101,16 @@ class CloudApiViewModelTest {
         assertEquals(context.getString(R.string.engines_cloud_key_save_failed), vm.errors.value[provider.id])
         assertEquals(emptyMap<String, String>(), runBlocking { settings.cloudApiKeys.first() })
     }
+
+    // The key dialog's draft (#156): the ViewModel outlives a rotation, so
+    // the typed key does too; closing the dialog empties it.
+    @Test
+    fun `the key draft is held until the dialog closes`() {
+        val vm = viewModel()
+        assertEquals("", vm.keyDraft)
+        vm.keyDraft = "sk-test-1234"
+        assertEquals("sk-test-1234", vm.keyDraft)
+        vm.clearKeyDraft()
+        assertEquals("", vm.keyDraft)
+    }
 }
