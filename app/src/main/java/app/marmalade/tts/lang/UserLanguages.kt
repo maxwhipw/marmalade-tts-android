@@ -104,17 +104,45 @@ object UserLanguages {
     /** [code] of a BCP-47 tag (`pt-BR` → `pt`). */
     fun code(tag: String): String = code(Locale.forLanguageTag(tag))
 
-    /** An enabled keyboard's language, from its input-method subtype's tag and old locale string. */
-    fun keyboardLocale(languageTag: String, legacyLocale: String): Locale? {
-        val tag = languageTag.ifEmpty { legacyLocale.replace('_', '-') }
-        return tag.takeIf { it.isNotEmpty() }?.let(Locale::forLanguageTag)
+    /**
+     * An enabled keyboard's language, from its input-method subtype's
+     * `languageTag`, else its old `locale` string; null when neither names
+     * one (#159). Keyboards fill these in loosely: an empty tag with only
+     * `en_US`, `Locale.toString`'s script form `sr__#Latn`, underscores in
+     * the tag, odd case. Junk that parses (AOSP's no-language `zz`) is
+     * dropped by [isLanguage].
+     */
+    fun keyboardLocale(languageTag: String, legacyLocale: String): Locale? =
+        sequenceOf(languageTag, legacyLocale).map(::looseLocale).firstOrNull { it.language.isNotEmpty() }
+
+    /** `en_US`, `sr__#Latn`, `zh_TW_#Hant` or a BCP-47 tag, as a [Locale]. */
+    private fun looseLocale(raw: String): Locale {
+        val parts = raw.trim().substringBefore('#').split('_', '-').filter { it.isNotEmpty() }
+        val script = raw.substringAfter('#', "").substringBefore('_').takeIf { it.length == 4 && it.all(Char::isLetter) }
+        return Locale.forLanguageTag((parts.take(1) + listOfNotNull(script) + parts.drop(1)).joinToString("-"))
+    }
+
+    /**
+     * Whether [locale] names a language a row can show (#159). Not: `und`,
+     * the ISO codes for no language (`zxx`, `mul`, `mis`), AOSP's
+     * no-language keyboard `zz`, Developer options' pseudo-locales
+     * (`en-XA`, `ar-XB`), or anything with no name, such as a script-only
+     * tag that `Locale` reads as a language (`Latn`) or a private-use code
+     * (`qaa`). A row never shows a bare code; the user can still tick the
+     * language by hand.
+     */
+    fun isLanguage(locale: Locale): Boolean {
+        val code = code(locale)
+        if (code.isEmpty() || code in NOT_LANGUAGES || locale.country in PSEUDO_REGIONS) return false
+        val name = Locale.forLanguageTag(code).getDisplayLanguage(Locale.ENGLISH)
+        return name.isNotBlank() && !name.equals(code, ignoreCase = true)
     }
 
     /** Every row of "Languages you speak", ticked or not, in the rule's order. */
     fun rows(signals: LanguageSignals, choices: LanguageChoices): List<UserLanguage> {
         val found = LinkedHashMap<String, Pair<Locale, MutableSet<LanguageSource>>>()
         fun add(locale: Locale, source: LanguageSource) {
-            if (locale.language.isEmpty()) return
+            if (!isLanguage(locale)) return
             found.getOrPut(code(locale)) { locale to mutableSetOf() }.second += source
         }
         signals.app.forEach { add(it, LanguageSource.PHONE) }
@@ -166,4 +194,9 @@ object UserLanguages {
     }
 
     private val CANTONESE_REGIONS = setOf("HK", "MO")
+
+    private val NOT_LANGUAGES = setOf("und", "zxx", "mul", "mis", "zz")
+
+    /** Android's pseudo-locales (`LocaleList.isPseudoLocale`): en-XA, ar-XB. */
+    private val PSEUDO_REGIONS = setOf("XA", "XB")
 }
