@@ -710,6 +710,28 @@ class OnboardingViewModelTest {
     }
 
     @Test
+    fun untickingALanguageUnticksItsPickUnlessTheUserTickedIt() = runTest {
+        // The 6a's case: Japanese from the phone and Gboard, Kokoro its pick.
+        val languages = MutableStateFlow(listOf(Locale.US, Locale.JAPAN))
+        val vm = newViewModel(languageFlow = languages)
+        vm.probeDone.first { it }
+        assertEquals(setOf(KITTEN, KOKORO), vm.selectedEngineIds.value)
+
+        languages.value = listOf(Locale.US)
+
+        assertTrue("Kokoro is still listed, for English", KOKORO in vm.engines.value.map { it.descriptor.name })
+        assertEquals("but no longer ticked", setOf(KITTEN), vm.selectedEngineIds.value)
+
+        // Ticked by the user, it stays ticked when its language goes.
+        languages.value = listOf(Locale.US, Locale.JAPAN)
+        vm.toggle(POCKET)
+        vm.toggle(KOKORO) // off
+        vm.toggle(KOKORO) // on again, by hand
+        languages.value = listOf(Locale.US)
+        assertEquals(setOf(KITTEN, KOKORO, POCKET), vm.selectedEngineIds.value)
+    }
+
+    @Test
     fun developerModeListsTheOtherLanguagesBehindShowMore() = runTest {
         val settings = FakeSettings(initialId = "kitten-direct-v0_8:Bella", initialOnboarded = false)
         settings.setShowDeveloperEngines(true)

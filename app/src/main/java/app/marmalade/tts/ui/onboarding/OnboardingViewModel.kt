@@ -297,6 +297,9 @@ class OnboardingViewModel internal constructor(
     /** The user has toggled a card, so the probe's verdict no longer ticks one. */
     private var selectionTouched = false
 
+    /** The cards the user ticked or unticked themselves: a language change leaves them alone (#155). */
+    private val toggledByUser = mutableSetOf<String>()
+
     /**
      * Per-engine install state, keyed by engine name. Only present for
      * engines that have been at least once nominated for install in this
@@ -417,7 +420,8 @@ class OnboardingViewModel internal constructor(
             }
         }
         // "Languages you speak" changed (#155): re-list, tick the picks of a
-        // language just added, and untick what is no longer listed, so Install
+        // language just added, untick the picks of one removed (unless the
+        // user ticked them), and untick what is no longer listed, so Install
         // never fetches an engine the user can't see.
         viewModelScope.launch {
             userLanguageFlow.collect { languages ->
@@ -427,7 +431,9 @@ class OnboardingViewModel internal constructor(
                 val updated = recommendFor(probed)
                 val listed = split(updated, EngineCatalog.visibleTo(showDeveloper = false), developerMode.value)
                     .let { (first, more) -> (first + more).mapTo(HashSet()) { it.name } }
-                _selectedEngineIds.update { selected -> (selected + (updated.engines - old.engines.toSet())).filterTo(HashSet()) { it in listed } }
+                val added = updated.engines - old.engines.toSet()
+                val dropped = (old.engines - updated.engines.toSet()).filter { it !in toggledByUser }
+                _selectedEngineIds.update { selected -> (selected - dropped.toSet() + added).filterTo(HashSet()) { it in listed } }
                 _recommendation.value = updated
             }
         }
@@ -456,6 +462,7 @@ class OnboardingViewModel internal constructor(
     /** Toggle the selection state of [engineName] in the picker. */
     fun toggle(engineName: String) {
         selectionTouched = true
+        toggledByUser += engineName
         _selectedEngineIds.update { current ->
             if (current.contains(engineName)) current - engineName else current + engineName
         }
