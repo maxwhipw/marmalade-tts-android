@@ -1,6 +1,8 @@
 package app.marmalade.tts.ui.screen
 
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
+import app.marmalade.tts.data.KokoroGermanVoiceCatalog
+import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.EngineFilesDir
 import app.marmalade.tts.install.EngineInstaller
@@ -9,6 +11,8 @@ import app.marmalade.tts.install.FakeHttpFetcher
 import app.marmalade.tts.install.GateStream
 import app.marmalade.tts.install.InstallState
 import app.marmalade.tts.install.VoicePackCatalog
+import app.marmalade.tts.lang.UserLanguageRepository
+import app.marmalade.tts.lang.UserLanguages
 import app.marmalade.tts.perf.DeviceProbe
 import app.marmalade.tts.perf.SpeedGuess
 import app.marmalade.tts.util.MainDispatcherRule
@@ -25,6 +29,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -97,11 +102,10 @@ class EnginesViewModelTest {
         assertTrue(installer.install(kitten.name) {}.isFailure)
         val failed = installer.state(kitten.name).value as InstallState.Failed
 
-        val vm = EnginesViewModel(
+        val vm = enginesViewModel(
             installer,
             FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID),
             FakeDeviceProbe(),
-            RuntimeEnvironment.getApplication(),
         )
         vm.refresh().join()
 
@@ -142,11 +146,10 @@ class EnginesViewModelTest {
                 return result
             }
         }
-        val vm = EnginesViewModel(
+        val vm = enginesViewModel(
             installer,
             FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID),
             FakeDeviceProbe(),
-            RuntimeEnvironment.getApplication(),
         )
         try {
             vm.install(kitten.name)
@@ -170,11 +173,10 @@ class EnginesViewModelTest {
     /** #145: while SpeedGuess is off, a slow phone's probe puts no "May be slow" on any card. */
     @Test
     fun `a slow phone's probe labels nothing slow without guesses`() = runTest(timeout = 10.seconds) {
-        val vm = EnginesViewModel(
+        val vm = enginesViewModel(
             EngineInstaller(EngineFilesDir { filesDir }, { }, { throw IOException("not used") }),
             FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID),
             FakeDeviceProbe(DeviceProbe(measuredKittenRtf = 0.9, computeScore = 4.0)),
-            RuntimeEnvironment.getApplication(),
         )
         vm.refresh().join()
         advanceUntilIdle()
@@ -184,17 +186,64 @@ class EnginesViewModelTest {
         if (!SpeedGuess.ENABLED) assertTrue(EngineCatalog.all.none { recommendation.mayBeSlow(it.name) })
     }
 
+    // -- "Languages you speak" (#155) ----------------------------------------
+
+    @Test
+    fun `a language added in Languages you speak lists its engines`() = runTest(timeout = 10.seconds) {
+        val settings = FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        val languages = UserLanguageRepository(RuntimeEnvironment.getApplication(), settings)
+        val vm = enginesViewModel(EngineInstaller(EngineFilesDir { filesDir }, { }, { throw IOException("not used") }), settings, FakeDeviceProbe(), languages)
+        vm.refresh().join()
+        advanceUntilIdle()
+        assertFalse(KOKORO_DE in vm.recommendation.value.listed)
+
+        languages.add("de")
+        advanceUntilIdle()
+
+        assertEquals("de", vm.userLanguages.value.map(UserLanguages::code).last())
+        assertTrue(KOKORO_DE in vm.recommendation.value.listed)
+        assertTrue(KOKORO_DE in vm.recommendation.value.engines)
+    }
+
+    @Test
+    fun `the active engine stays listed though it isn't installed`() = runTest(timeout = 10.seconds) {
+        val settings = FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        val alias = VoiceAlias(
+            name = "Ralf", id = "id-ralf", engine = KOKORO_DE, voiceId = KokoroGermanVoiceCatalog.DEFAULT_VOICE_ID,
+            speed = 1f, effectPreset = "NONE", createdAt = 0L,
+        )
+        settings.setPrimaryAliasId(alias.id)
+        val vm = enginesViewModel(
+            EngineInstaller(EngineFilesDir { filesDir }, { }, { throw IOException("not used") }),
+            settings,
+            FakeDeviceProbe(),
+            aliasDao = FakeAliasDao(initial = listOf(alias)),
+        )
+        vm.refresh().join()
+
+        assertTrue(KOKORO_DE in vm.ownEngines.value)
+        val (shown, _) = vm.recommendation.value.split(EngineCatalog.visibleTo(false).map { it.name }, { it }, { it in vm.ownEngines.value })
+        assertTrue(KOKORO_DE in shown)
+    }
+
+    private fun enginesViewModel(
+        installer: EngineInstaller,
+        settings: FakeSettings,
+        probe: FakeDeviceProbe,
+        languages: UserLanguageRepository = UserLanguageRepository(RuntimeEnvironment.getApplication(), settings),
+        aliasDao: FakeAliasDao = FakeAliasDao(),
+    ) = EnginesViewModel(installer, settings, probe, RuntimeEnvironment.getApplication(), languages, aliasDao)
+
     private suspend fun viewModelWithJennyOnDisk(installer: EngineInstaller): EnginesViewModel {
         File(filesDir, "engines/${JENNY.engine}/packs/${JENNY.id}").apply {
             mkdirs()
             File(this, "model.onnx").writeBytes(ByteArray(1_100_000))
             File(this, "model.onnx.json").writeText("{}")
         }
-        val vm = EnginesViewModel(
+        val vm = enginesViewModel(
             installer,
             FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID),
             FakeDeviceProbe(),
-            RuntimeEnvironment.getApplication(),
         )
         vm.refresh()
         vm.packSummaries.first { it[JENNY.engine]?.installedCount == 1 }
@@ -205,5 +254,6 @@ class EnginesViewModelTest {
 
     private companion object {
         val JENNY = VoicePackCatalog.EN_JENNY_DIOCO_MEDIUM
+        const val KOKORO_DE = KokoroGermanVoiceCatalog.ENGINE
     }
 }

@@ -15,6 +15,7 @@
     <string name="engines_recommended_for">RECOMMANDÉ EN %1$s</string>
     <!-- %1$s: the user's languages no engine speaks, e.g. "Bulgarian". -->
     <string name="engines_unspoken_languages">Aucun moteur ne parle encore %1$s, la recommandation est donc pour l\'anglais.</string>
+    <string name="engines_unspoken_languages_some">Aucun moteur ne parle encore %1$s.</string>
     <string name="engines_developer_badge">Développeur</string>
     <string name="engines_size_summary">%1$s à télécharger · %2$s une fois installé</string>
     <string name="engines_downloading_progress">Téléchargement · %1$s / %2$s</string>
@@ -232,4 +233,20 @@
     <string name="engine_pocket_license">Poids du modèle CC-BY-4.0, code du modèle MIT + moteur d\'exécution MIT (onnxruntime-android)&#160;; voix CC0 / CC-BY-4.0 / Jenny (Dioco). Aucun composant GPL.</string>
     <string name="engine_pocket_language_tagline">Des voix expressives, entraînées sur cette langue.</string>
     <string name="engine_pocket_language_desc">Le modèle Pocket de Kyutai Labs entraîné sur cette langue, avec les 10 mêmes voix que Pocket TTS en anglais. La lecture est fluide sur la plupart des téléphones milieu de gamme&#160;; elle peut hacher sur le matériel plus ancien ou d\'entrée de gamme. Ne parle que cette langue.</string>
+
+    <!-- Languages you speak (#155) -->
+    <string name="languages_title">Langues que vous parlez</string>
+    <string name="languages_change">Modifier</string>
+    <string name="languages_intro">L\'application affiche les moteurs de chaque langue cochée. Nous les avons trouvées dans les langues et les claviers de votre téléphone. La première est votre langue principale.</string>
+    <string name="languages_main">Langue principale</string>
+    <string name="languages_source_phone">Langue du téléphone</string>
+    <string name="languages_source_keyboard">Clavier</string>
+    <string name="languages_source_added">Ajoutée par vous</string>
+    <string name="languages_add">Ajouter une langue</string>
+    <string name="languages_remove">Retirer %1$s</string>
+    <string name="languages_futo_note">Vous utilisez FUTO Keyboard&#160;? Il ne partage pas ses langues avec les autres applications&#160;: ajoutez-les ici.</string>
+    <string name="languages_phone_unchanged">Les langues de votre téléphone ne sont pas modifiées.</string>
+    <string name="languages_done">OK</string>
+    <string name="languages_search">Rechercher une langue</string>
+    <string name="languages_picker_group">Langues ayant un moteur dans cette application</string>
 </resources>

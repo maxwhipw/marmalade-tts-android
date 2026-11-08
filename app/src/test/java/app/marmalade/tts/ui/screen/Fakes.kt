@@ -178,6 +178,14 @@ internal class FakeSettings(
         developerEngines.value = value
     }
 
+    // "Languages you speak" (#155): the engine lists read it through
+    // UserLanguageRepository, and a never-emitting flow would hang them.
+    private val languageChoices = MutableStateFlow(app.marmalade.tts.lang.LanguageChoices())
+    override val userLanguageChoices: Flow<app.marmalade.tts.lang.LanguageChoices> = languageChoices
+    override suspend fun setUserLanguageChoices(choices: app.marmalade.tts.lang.LanguageChoices) {
+        languageChoices.value = choices
+    }
+
     private val cloudKeySet = MutableStateFlow(false)
     override val anyCloudApiKeySet: Flow<Boolean> = cloudKeySet
 

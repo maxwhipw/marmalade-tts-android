@@ -15,6 +15,7 @@
     <string name="engines_recommended_for">CONSIGLIATO IN %1$s</string>
     <!-- %1$s: the user's languages no engine speaks, e.g. "Bulgarian". -->
     <string name="engines_unspoken_languages">Nessun motore parla ancora %1$s, quindi il consiglio è per l\'inglese.</string>
+    <string name="engines_unspoken_languages_some">Nessun motore parla ancora %1$s.</string>
     <string name="engines_developer_badge">Sviluppatore</string>
     <string name="engines_size_summary">%1$s da scaricare · %2$s installati</string>
     <string name="engines_downloading_progress">Download · %1$s / %2$s</string>
@@ -232,4 +233,20 @@
     <string name="engine_pocket_license">Pesi del modello CC-BY-4.0, codice del modello MIT + runtime MIT (onnxruntime-android); voci CC0 / CC-BY-4.0 / Jenny (Dioco). Nessun componente GPL.</string>
     <string name="engine_pocket_language_tagline">Voci espressive, addestrate su questa lingua.</string>
     <string name="engine_pocket_language_desc">Il modello Pocket di Kyutai Labs addestrato su questa lingua, con le stesse 10 voci di Pocket TTS in inglese. Scorre fluido sulla maggior parte dei telefoni di fascia media; può incepparsi su hardware più vecchio o economico. Parla solo questa lingua.</string>
+
+    <!-- Languages you speak (#155) -->
+    <string name="languages_title">Lingue che parli</string>
+    <string name="languages_change">Modifica</string>
+    <string name="languages_intro">L\'app mostra i motori per ogni lingua selezionata. Le abbiamo trovate tra le lingue e le tastiere del tuo telefono. La prima è la tua lingua principale.</string>
+    <string name="languages_main">Lingua principale</string>
+    <string name="languages_source_phone">Lingua del telefono</string>
+    <string name="languages_source_keyboard">Tastiera</string>
+    <string name="languages_source_added">Aggiunta da te</string>
+    <string name="languages_add">Aggiungi una lingua</string>
+    <string name="languages_remove">Rimuovi %1$s</string>
+    <string name="languages_futo_note">Usi FUTO Keyboard? Non condivide le sue lingue con le altre app, quindi aggiungile qui.</string>
+    <string name="languages_phone_unchanged">Le lingue del telefono non cambiano.</string>
+    <string name="languages_done">Fine</string>
+    <string name="languages_search">Cerca lingue</string>
+    <string name="languages_picker_group">Lingue con un motore in questa app</string>
 </resources>

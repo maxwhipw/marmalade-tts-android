@@ -14,6 +14,7 @@
     <string name="engines_recommended_for">RECOMMENDED FOR %1$s</string>
     <!-- %1$s: the user's languages no engine speaks, e.g. "Bulgarian". -->
     <string name="engines_unspoken_languages">No engine speaks %1$s yet, so the recommendation is for English.</string>
+    <string name="engines_unspoken_languages_some">No engine speaks %1$s yet.</string>
     <string name="engines_developer_badge">Developer</string>
     <string name="engines_size_summary">%1$s download · %2$s installed</string>
     <string name="engines_downloading_progress">Downloading · %1$s / %2$s</string>
@@ -267,4 +268,20 @@
     <string name="pocket_bench_ar_ms">AR step %1$.1f ms</string>
     <string name="pocket_bench_detail">p90 %1$.1f ms  ·  %2$d steps  ·  cond %3$d ms</string>
     <string name="pocket_bench_no_bundle">bundle.json not found — install the Pocket engine or push it to files/pocket-quant/</string>
+
+    <!-- Languages you speak (#155) -->
+    <string name="languages_title">Languages you speak</string>
+    <string name="languages_change">Change</string>
+    <string name="languages_intro">The app lists engines for every ticked language. We found these in your phone\'s languages and keyboards. The first is your main language.</string>
+    <string name="languages_main">Main language</string>
+    <string name="languages_source_phone">Phone language</string>
+    <string name="languages_source_keyboard">Keyboard</string>
+    <string name="languages_source_added">Added by you</string>
+    <string name="languages_add">Add a language</string>
+    <string name="languages_remove">Remove %1$s</string>
+    <string name="languages_futo_note">Using FUTO Keyboard? It doesn\'t share its languages with other apps, so add them here.</string>
+    <string name="languages_phone_unchanged">Your phone\'s own languages aren\'t changed.</string>
+    <string name="languages_done">Done</string>
+    <string name="languages_search">Search languages</string>
+    <string name="languages_picker_group">Languages with an engine in this app</string>
 </resources>

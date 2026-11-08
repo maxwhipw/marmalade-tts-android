@@ -1331,11 +1331,28 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   v21 scaled by that session's v21 re-measure (see the KDoc).
   `predictedRtf` feeds the speed-up warning before measured RTFs accrue
   (only while `SpeedGuess` is on).
+- `lang/UserLanguages.kt` + `lang/UserLanguageRepository.kt` (#155) — the
+  user languages, the rule shared with marmalade-stt-android (agent-wiki
+  `projects/marmalade-user-languages.md`; its test table T1–T13 is
+  `lang/SharedLanguageRuleTest`). Signals in order: the per-app language and
+  the system list (`LocaleManager` on 13+, else `Resources.getSystem()`), the
+  enabled keyboards' subtypes with mode "keyboard" (needs the manifest's
+  `android.view.InputMethod` `<queries>` entry; the #127 allowlist covers
+  permissions and components, not queries, so it has no line for it), then
+  the user's additions; minus unticked codes (`SettingsRepository.
+  userLanguageChoices`, keys `user_languages_added` / `_unticked`). Matching
+  goes through `UserLanguages.code` (legacy iw/in/ji, Cantonese `yue` apart
+  from Mandarin `zh`), never `Locale.language`, which on Android still says
+  `iw`. `PHONE_LANGUAGES_CAN_BE_UNTICKED` is Max's Q3, one switch. Signals are
+  read fresh on each use, not observed: the Engines tab re-reads on
+  `refresh()`. Only setup and the Engines tab read this; the TTS service's
+  routing never does (`MarmaladeTtsServiceTest`'s German-request-on-an-
+  English-phone case pins that). The list is `ui/screen/LanguagesScreen.kt`
+  (`Routes.Languages` from the Engines tab; setup hosts it itself over the
+  wizard), opened by `ui/components/LanguagesLine.kt`.
 - `perf/LanguageRecommender.kt` (#99, Max on GitHub #30) — language first,
-  then speed: one `LanguagePick` per distinct language in the user's system
-  list (`lang/UserLanguages.kt`: `Resources.getSystem()`'s LocaleList,
-  which on Android 13+ puts a per-app language first; kept on purpose, it's
-  a language the user reads). English keeps `EngineRecommender`'s pick. Any
+  then speed: one `LanguagePick` per distinct user language (above) that an
+  offered engine speaks. English keeps `EngineRecommender`'s pick. Any
   other language takes only engines that speak it natively (never the
   accented `partialLanguageCodes` tier, Max 2026-09-20), best first: a
   one-language Kokoro (Kokoro German), the multilingual Kokoro, its own
@@ -1346,12 +1363,18 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   `TtsLocales.defaultVoiceFor` for routing. Then the first predicted ≤ 0.6,
   else the fastest (then it
   also wears "May be slow"); with no probe signal, the best. A language
-  nothing speaks gets the English pick, flagged (`native = false`), and
-  the UI says so (`UnspokenLanguagesNote`). `LocaleRecommendation.split`
-  is Max's #30 layout, used by setup and the Engines screen alike: the
-  picks, then the user's own engines (installed or mid-install; setup:
-  none), then the rest behind "Show N more engines"
-  (`ui/components/EnginePills.kt`). The pill names the languages only when
+  nothing speaks gets no pick and is named in `unspoken`; only when that is
+  every language does each get the English pick, flagged (`native = false`,
+  `fallback`), and the UI says so (`UnspokenLanguagesNote`, two wordings).
+  `listed` is the shared rule's list: offered engines that natively speak a
+  user language, or the English-capable ones in the fallback.
+  `LocaleRecommendation.split` (setup and the Engines screen alike): the
+  picks, then the user's own engines (installed or mid-install, and on the
+  Engines tab the primary alias's engine), then the rest of `listed`;
+  engines for other languages aren't listed at all, so "Show N more
+  engines" (`ui/components/EnginePills.kt`) appears only in developer mode
+  (`everything`), holding every other engine (#155; the lab Max decided
+  from shows no Show more). The pill names the languages only when
   the picks serve more than one ("RECOMMENDED FOR GERMAN"). Setup ticks
   every pick; the voice step (`firstVoiceGroups`) orders voices by the
   language list and leads with the first language's engine.

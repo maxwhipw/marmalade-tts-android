@@ -134,11 +134,25 @@ class LanguageRecommenderTest {
     }
 
     @Test
-    fun `an unspoken language and English share one recommendation`() {
+    fun `an unspoken language beside English gets no pick of its own and no fallback`() {
         val r = recommend("bg-BG,en-GB", fastPhone)
         assertEquals(listOf(pocket), r.engines)
+        assertEquals(listOf("en-GB"), r.picks.map { it.language.toLanguageTag() })
         assertEquals(listOf(Locale.forLanguageTag("en-GB")), r.languagesOf(pocket))
         assertFalse("only one language is served", r.namesLanguages)
+        assertEquals(listOf(Locale.forLanguageTag("bg-BG")), r.unspoken)
+        assertFalse("English is served, so this isn't the fallback", r.fallback)
+    }
+
+    @Test
+    fun `an unspoken language beside German lists no English engine`() {
+        // #155: the English engines stand in only when nothing speaks any of
+        // the user's languages.
+        val r = recommend("de-DE,bg-BG", null)
+        assertEquals(listOf(kokoroDe), r.engines)
+        assertEquals(setOf(kokoroDe, pocketDe), r.listed)
+        assertEquals(listOf(Locale.forLanguageTag("bg-BG")), r.unspoken)
+        assertFalse(r.fallback)
     }
 
     @Test
@@ -211,16 +225,19 @@ class LanguageRecommenderTest {
     }
 
     @Test
-    fun `the recommended engines lead, then the user's own, then the rest behind Show more`() {
+    fun `the recommended engines lead, then the user's own, then the rest for their languages`() {
         val names = fdroid.map { it.name }
+        val vits = app.marmalade.tts.install.VoicePackCatalog.VITS_MARMALADE_ENGINE
         val r = recommend("de-DE,en-US", fastPhone)
         val (first, more) = r.split(names, { it }, kept = { it == kitten || it == kokoro })
-        assertEquals(listOf(kokoroDe, pocket, kitten, kokoro), first)
-        assertEquals(names - first.toSet(), more)
+        assertEquals(listOf(kokoroDe, pocket, kitten, kokoro, pocketDe, vits), first)
+        assertEquals("no Show more (#155)", emptyList<String>(), more)
+        // Developer mode: every other engine behind Show more.
+        assertEquals(names - first.toSet(), r.split(names, { it }, { it == kitten || it == kokoro }, everything = true).second)
         val flipped = recommend("de-DE,en-US", fastPhone, preferred = pocketFirst)
-        assertEquals(listOf(pocketDe, pocket, kitten, kokoro), flipped.split(names, { it }, kept = { it == kitten || it == kokoro }).first)
+        assertEquals(listOf(pocketDe, pocket, kitten, kokoro, kokoroDe, vits), flipped.split(names, { it }, kept = { it == kitten || it == kokoro }).first)
         // English alone on a slow phone: Kitten is both the pick and installed.
         val (slowFirst, _) = recommend("en-US", slowPhone).split(names, { it }, kept = { it == kitten })
-        assertEquals(listOf(kitten), slowFirst)
+        assertEquals(listOf(kitten, kokoro, pocket, vits), slowFirst)
     }
 }

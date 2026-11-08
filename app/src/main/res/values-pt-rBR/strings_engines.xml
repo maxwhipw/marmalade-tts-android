@@ -15,6 +15,7 @@
     <string name="engines_recommended_for">RECOMENDADO EM %1$s</string>
     <!-- %1$s: the user's languages no engine speaks, e.g. "Bulgarian". -->
     <string name="engines_unspoken_languages">Ainda não há nenhum motor que fale %1$s, então a recomendação é para inglês.</string>
+    <string name="engines_unspoken_languages_some">Ainda não há nenhum motor que fale %1$s.</string>
     <string name="engines_developer_badge">Desenvolvedor</string>
     <string name="engines_size_summary">%1$s de download · %2$s instalado</string>
     <string name="engines_downloading_progress">Baixando · %1$s / %2$s</string>
@@ -232,4 +233,20 @@
     <string name="engine_pocket_license">Pesos do modelo CC-BY-4.0, código do modelo MIT + runtime MIT (onnxruntime-android); vozes CC0 / CC-BY-4.0 / Jenny (Dioco). Sem componentes GPL.</string>
     <string name="engine_pocket_language_tagline">Vozes expressivas, treinadas neste idioma.</string>
     <string name="engine_pocket_language_desc">O modelo Pocket da Kyutai Labs treinado neste idioma, com as mesmas 10 vozes do Pocket TTS em inglês. Roda bem na maioria dos celulares intermediários; pode engasgar em aparelhos mais antigos ou de entrada. Fala só este idioma.</string>
+
+    <!-- Languages you speak (#155) -->
+    <string name="languages_title">Idiomas que você fala</string>
+    <string name="languages_change">Alterar</string>
+    <string name="languages_intro">O app mostra motores para cada idioma marcado. Encontramos estes nos idiomas e teclados do seu celular. O primeiro é o seu idioma principal.</string>
+    <string name="languages_main">Idioma principal</string>
+    <string name="languages_source_phone">Idioma do celular</string>
+    <string name="languages_source_keyboard">Teclado</string>
+    <string name="languages_source_added">Adicionado por você</string>
+    <string name="languages_add">Adicionar um idioma</string>
+    <string name="languages_remove">Remover %1$s</string>
+    <string name="languages_futo_note">Usa o FUTO Keyboard? Ele não compartilha os idiomas com outros apps, então adicione-os aqui.</string>
+    <string name="languages_phone_unchanged">Os idiomas do seu celular não mudam.</string>
+    <string name="languages_done">Concluído</string>
+    <string name="languages_search">Pesquisar idiomas</string>
+    <string name="languages_picker_group">Idiomas com um motor neste app</string>
 </resources>

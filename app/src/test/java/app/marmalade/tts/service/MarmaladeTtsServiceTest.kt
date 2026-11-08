@@ -1206,6 +1206,28 @@ class MarmaladeTtsServiceTest {
     }
 
     @Test
+    fun onSynthesizeText_aGermanRequestOnAnEnglishPhoneStillSpeaksGerman() {
+        // #155: the user's languages decide only what setup and the Engines
+        // tab list. Another app's German request, on a phone whose languages
+        // are English only and whose primary alias is English Kitten, is
+        // still spoken by the installed Kokoro German. The app calls
+        // setLanguage(GERMAN); Android asks onGetDefaultVoiceNameFor and
+        // puts the answer in the request's voiceName.
+        systemLocale = Locale.ENGLISH
+        installKittenPrimary()
+        val german = installKokoroGerman()
+        german.nextPcm = ShortArray(1024)
+        val voiceName = service.onGetDefaultVoiceNameFor("deu", "DEU", "")
+        assertEquals(KokoroGermanVoiceCatalog.DEFAULT_VOICE_ID, voiceName)
+
+        val request = newRequestWithVoice(germanText, voiceName).also { setLanguage(it, "deu", "DEU") }
+        service.onSynthesizeText(request, FakeSynthesisCallback())
+
+        assertEquals(0, fakeEngine.calls.size)
+        assertEquals(KokoroGermanVoiceCatalog.DEFAULT_VOICE_ID, german.calls.single().second)
+    }
+
+    @Test
     fun onSynthesizeText_autoAliasKeepsGermanOnKittenWithoutKokoroGerman() {
         installKittenPrimary(phonemizationLanguage = "auto")
         fakeEngine.nextPcm = ShortArray(1024)

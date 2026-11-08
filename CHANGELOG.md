@@ -25,6 +25,14 @@ This project follows [Semantic Versioning](https://semver.org/).
   assistant no longer reads out a whole command. Plain words in backticks
   are still read. If you changed an engine's text rules before, switch
   `code` on in its rules list or tap Reset to defaults.
+- **"Languages you speak"**: setup and the Engines tab show which languages
+  the engine list is for ("Languages you speak: English · Change"). The list
+  starts from the app's language, your phone's languages and your keyboards'
+  languages; Change lets you add a language, untick one or remove one you
+  added, without touching your phone's own language settings. Seeing your
+  keyboards' languages needs no new permission. Keyboards that don't share
+  their languages, such as FUTO Keyboard, are covered by adding the language
+  here.
 - **The alias editor asks before throwing edits away**: closing it with
   unsaved changes (swipe down, a tap outside it, or Back) asks "Discard
   changes?". With nothing changed it closes as before.
@@ -43,9 +51,13 @@ This project follows [Semantic Versioning](https://semver.org/).
   Engines screen now recommend an engine for each language in your phone's
   language list, one that speaks it natively, so a German speaker is offered
   Kokoro German rather than an English-only engine.
-  Recommended engines and the ones you have come first; the rest sit behind
-  "Show more engines". If no engine speaks one of your languages yet, the
-  screen says so and recommends for English.
+  Recommended engines and the ones you have come first, then the other
+  engines for your languages. Engines for languages you don't speak aren't
+  listed (developer mode still shows them, behind "Show more engines"); the
+  engines you have and the one you use always are. If no engine speaks one of
+  your languages yet, the screen says so; if none speaks any of them, it lists
+  the English engines. Apps that ask for a language are still answered by any
+  engine you have installed for it.
 - **Setup can always be skipped**: the download step always offers Skip, so
   you can get into the app without an internet connection (or before moving
   your voices over from another phone) and download a voice later. Skipping

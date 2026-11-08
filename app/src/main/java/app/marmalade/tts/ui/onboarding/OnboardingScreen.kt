@@ -75,8 +75,10 @@ import app.marmalade.tts.perf.LocaleRecommendation
 import app.marmalade.tts.ui.components.MayBeSlowPill
 import app.marmalade.tts.ui.components.RecommendedLabel
 import app.marmalade.tts.ui.components.RecommendedPill
+import app.marmalade.tts.ui.components.LanguagesLine
 import app.marmalade.tts.ui.components.ShowMoreEnginesButton
 import app.marmalade.tts.ui.components.UnspokenLanguagesNote
+import app.marmalade.tts.ui.screen.LanguagesScreen
 import app.marmalade.tts.ui.components.recommendedLabel
 import app.marmalade.tts.ui.components.EngineSpecColumn
 import app.marmalade.tts.ui.components.JarMascot
@@ -88,6 +90,7 @@ import app.marmalade.tts.ui.theme.MarmaladeMotion
 import app.marmalade.tts.ui.theme.MarmaladeToast
 import app.marmalade.tts.ui.theme.depth
 import app.marmalade.tts.ui.theme.riseIn
+import java.util.Locale
 
 // -----------------------------------------------------------------------------
 // Data flow
@@ -162,12 +165,22 @@ fun OnboardingScreen(
     val previewState by viewModel.previewState.collectAsStateWithLifecycle()
     val probeDone by viewModel.probeDone.collectAsStateWithLifecycle()
     val recommendation by viewModel.recommendation.collectAsStateWithLifecycle()
+    val userLanguages by viewModel.userLanguages.collectAsStateWithLifecycle()
     val context = LocalContext.current
+
+    // "Languages you speak" (#155), opened from the engine step's line. Setup
+    // gains no step: the screen covers the wizard until Done or Back.
+    var showLanguages by rememberSaveable { mutableStateOf(false) }
 
     // System Back steps back through setup like the on-screen Back (#148);
     // it used to close the app from any step. Welcome has nowhere to go back
     // to, so Back leaves the app there as before.
-    BackHandler(enabled = step != OnboardingStep.Welcome, onBack = viewModel::back)
+    BackHandler(enabled = step != OnboardingStep.Welcome && !showLanguages, onBack = viewModel::back)
+
+    if (showLanguages) {
+        LanguagesScreen(onDone = { showLanguages = false }, ownsInsets = true)
+        return
+    }
 
     // Each step arrives with the lab's rise (8 dp up and a fade) while the
     // last one fades out (#83). Each content is keyed by its own step.
@@ -192,6 +205,8 @@ fun OnboardingScreen(
                         padding = padding,
                         cards = engines,
                         recommendation = recommendation,
+                        userLanguages = userLanguages,
+                        onChangeLanguages = { showLanguages = true },
                         probePending = !probeDone,
                         selectedIds = selected,
                         onToggle = viewModel::toggle,
@@ -318,6 +333,8 @@ private fun EnginePickStep(
     padding: PaddingValues,
     cards: List<EngineCardState>,
     recommendation: LocaleRecommendation?,
+    userLanguages: List<Locale>,
+    onChangeLanguages: () -> Unit,
     probePending: Boolean,
     selectedIds: Set<String>,
     onToggle: (String) -> Unit,
@@ -371,6 +388,13 @@ private fun EnginePickStep(
                 )
             }
         } else {
+            LanguagesLine(
+                userLanguages,
+                onChangeLanguages,
+                Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+            )
             UnspokenLanguagesNote(
                 recommendation,
                 Modifier
@@ -384,8 +408,8 @@ private fun EnginePickStep(
             // follow the order back to the top.
             val order = cards.map { it.descriptor.name }
             LaunchedEffect(order) { listState.scrollToItem(0) }
-            // The recommended engines; the rest wait behind "Show more"
-            // (#99, Max's #30 design).
+            // The engines for the user's languages, recommended first (#99,
+            // Max's #30 design; #155); only developer mode has "Show more".
             var showAll by rememberSaveable { mutableStateOf(false) }
             val (first, more) = cards.partition { !it.isMore }
             LazyColumn(

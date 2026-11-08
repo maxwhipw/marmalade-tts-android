@@ -14,6 +14,7 @@
     <string name="engines_recommended_for">推荐用于%1$s</string>
     <!-- %1$s: the user's languages no engine speaks, e.g. "Bulgarian". -->
     <string name="engines_unspoken_languages">目前还没有引擎能说%1$s，因此推荐的是英语引擎。</string>
+    <string name="engines_unspoken_languages_some">目前还没有引擎能说%1$s。</string>
     <string name="engines_developer_badge">开发者</string>
     <string name="engines_size_summary">下载 %1$s · 安装后占用 %2$s</string>
     <string name="engines_downloading_progress">正在下载 · %1$s / %2$s</string>
@@ -222,4 +223,20 @@
     <string name="engine_pocket_license">模型权重为 CC-BY-4.0，模型代码为 MIT，运行时（onnxruntime-android）同为 MIT；语音采用 CC0 / CC-BY-4.0 / Jenny (Dioco)。不含 GPL 组件。</string>
     <string name="engine_pocket_language_tagline">基于该语言训练的富有表现力的语音。</string>
     <string name="engine_pocket_language_desc">Kyutai Labs 的 Pocket 模型，基于该语言训练，提供与英文版 Pocket TTS 相同的 10 种语音。在大多数中端手机上可流畅播放；在较旧或入门级设备上可能会卡顿。仅支持该语言。</string>
+
+    <!-- Languages you speak (#155) -->
+    <string name="languages_title">你会说的语言</string>
+    <string name="languages_change">更改</string>
+    <string name="languages_intro">应用会列出每种已勾选语言的引擎。这些语言来自你手机的语言和键盘设置。第一种是你的主要语言。</string>
+    <string name="languages_main">主要语言</string>
+    <string name="languages_source_phone">手机语言</string>
+    <string name="languages_source_keyboard">键盘</string>
+    <string name="languages_source_added">你添加的</string>
+    <string name="languages_add">添加语言</string>
+    <string name="languages_remove">移除%1$s</string>
+    <string name="languages_futo_note">在用 FUTO Keyboard？它不会把语言分享给其他应用，请在这里添加。</string>
+    <string name="languages_phone_unchanged">手机本身的语言不会改变。</string>
+    <string name="languages_done">完成</string>
+    <string name="languages_search">搜索语言</string>
+    <string name="languages_picker_group">此应用中有引擎的语言</string>
 </resources>

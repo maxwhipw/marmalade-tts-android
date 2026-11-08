@@ -27,7 +27,10 @@ import app.marmalade.tts.util.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -516,9 +519,10 @@ class OnboardingViewModelTest {
 
         val cards = vm.engines.first { cards -> cards.any { it.fit != null } }
 
-        // Issue #63: the Recommended card leads, the rest keep catalog order.
+        // Issue #63: the Recommended card leads, the rest keep catalog order;
+        // only engines for the phone's English are listed (#155).
         assertEquals(
-            listOf(POCKET) + (CATALOG_CARDS - POCKET),
+            listOf(POCKET) + (ENGLISH_CARDS - POCKET),
             cards.map { it.descriptor.name },
         )
         // Issue #19: Pocket, on both flavors since #29.
@@ -541,7 +545,7 @@ class OnboardingViewModelTest {
         val cards = vm.engines.first { cards -> cards.any { it.fit != null } }
 
         // Kitten is both recommended and first in the catalog: nothing moves.
-        assertEquals(CATALOG_CARDS, cards.map { it.descriptor.name })
+        assertEquals(ENGLISH_CARDS, cards.map { it.descriptor.name })
         assertEquals(listOf(KITTEN), cards.filter { it.showsRecommended }.map { it.descriptor.name })
         assertEquals(EngineFit.RECOMMENDED, cards.first { it.descriptor.name == KITTEN }.fit)
         assertEquals(EngineFit.MAY_BE_SLOW, cards.first { it.descriptor.name == KOKORO }.fit)
@@ -667,10 +671,70 @@ class OnboardingViewModelTest {
         vm.probeDone.first { it }
 
         val cards = vm.engines.value
-        assertEquals(listOf(KOKORO_DE, POCKET), cards.filter { !it.isMore }.map { it.descriptor.name })
-        assertEquals(CATALOG_CARDS - setOf(KOKORO_DE, POCKET), cards.filter { it.isMore }.map { it.descriptor.name })
+        // The picks, then the rest for German and English; nothing for other
+        // languages, and no Show more (#155).
+        assertEquals(listOf(KOKORO_DE, POCKET, KITTEN, KOKORO, POCKET_DE, VITS), cards.map { it.descriptor.name })
+        assertTrue(cards.none { it.isMore })
         assertEquals(listOf(KOKORO_DE, POCKET), cards.filter { it.showsRecommended }.map { it.descriptor.name })
         assertEquals(setOf(KOKORO_DE, POCKET), vm.selectedEngineIds.value)
+    }
+
+    // -- "Languages you speak" (#155) ----------------------------------------
+
+    @Test
+    fun anEnglishPhoneListsNoGermanEngine() = runTest {
+        val vm = newViewModel()
+        vm.probeDone.first { it }
+
+        assertEquals(ENGLISH_CARDS, vm.engines.value.map { it.descriptor.name })
+        assertEquals(listOf(Locale.US), vm.userLanguages.value)
+    }
+
+    @Test
+    fun addingGermanListsAndTicksItsEnginesAndRemovingItTakesThemAway() = runTest {
+        val languages = MutableStateFlow(listOf(Locale.US))
+        val vm = newViewModel(languageFlow = languages)
+        vm.probeDone.first { it }
+        vm.toggle(KOKORO) // the user's own tick survives the change
+
+        languages.value = listOf(Locale.US, Locale.GERMAN)
+
+        assertEquals(listOf(Locale.US, Locale.GERMAN), vm.userLanguages.value)
+        assertEquals(listOf(KITTEN, KOKORO_DE, KOKORO, POCKET, POCKET_DE, VITS), vm.engines.value.map { it.descriptor.name })
+        assertEquals("German's pick is ticked", setOf(KITTEN, KOKORO, KOKORO_DE), vm.selectedEngineIds.value)
+
+        languages.value = listOf(Locale.US)
+
+        assertEquals(ENGLISH_CARDS, vm.engines.value.map { it.descriptor.name })
+        assertEquals("nothing unlisted stays ticked", setOf(KITTEN, KOKORO), vm.selectedEngineIds.value)
+    }
+
+    @Test
+    fun developerModeListsTheOtherLanguagesBehindShowMore() = runTest {
+        val settings = FakeSettings(initialId = "kitten-direct-v0_8:Bella", initialOnboarded = false)
+        settings.setShowDeveloperEngines(true)
+        val vm = newViewModel(settings = settings)
+        vm.probeDone.first { it }
+
+        val cards = vm.engines.value
+        assertEquals(ENGLISH_CARDS, cards.filter { !it.isMore }.map { it.descriptor.name })
+        assertEquals(CATALOG_CARDS - ENGLISH_CARDS.toSet(), cards.filter { it.isMore }.map { it.descriptor.name })
+    }
+
+    @Test
+    fun anInstalledEngineForAnotherLanguageStaysListed() = runTest {
+        // Setup run again with Pocket German on disk: the installer's first
+        // state comes from the engine's directory.
+        val files = java.nio.file.Files.createTempDirectory("onboarding-155").toFile()
+        java.io.File(files, "engines/$POCKET_DE").mkdirs()
+        val installer = EngineInstaller(filesDir = { files }, engineHandle = { }, httpFetcher = { _ -> throw java.io.IOException("not used") })
+        val vm = try {
+            newViewModel(installer = installer).also { it.probeDone.first { done -> done } }
+        } finally {
+            files.deleteRecursively()
+        }
+
+        assertEquals(listOf(KITTEN, POCKET_DE, KOKORO, POCKET, VITS), vm.engines.value.map { it.descriptor.name })
     }
 
     @Test
@@ -721,7 +785,7 @@ class OnboardingViewModelTest {
     }
 
     private fun assertStaticList(vm: OnboardingViewModel) {
-        assertEquals(CATALOG_CARDS, vm.engines.value.map { it.descriptor.name })
+        assertEquals(ENGLISH_CARDS, vm.engines.value.map { it.descriptor.name })
         assertEquals(listOf(KITTEN), vm.engines.value.filter { it.showsRecommended }.map { it.descriptor.name })
         assertEquals(setOf(KITTEN), vm.selectedEngineIds.value)
     }
@@ -935,7 +999,7 @@ class OnboardingViewModelTest {
         val vm = newViewModel(deviceProbe = FakeDeviceProbe(FAST_PHONE), languages = listOf(Locale.GERMANY, Locale.US))
         vm.probeDone.first { it }
 
-        assertEquals(listOf(KOKORO_DE, KITTEN), vm.engines.value.filter { !it.isMore }.map { it.descriptor.name })
+        assertEquals(listOf(KOKORO_DE, KITTEN), vm.engines.value.filter { it.showsRecommended }.map { it.descriptor.name })
         assertEquals(setOf(KOKORO_DE, KITTEN), vm.selectedEngineIds.value)
 
         val japanese = newViewModel(
@@ -1000,6 +1064,8 @@ class OnboardingViewModelTest {
         player: RecordingPlayer = RecordingPlayer(),
         phone: Locale = Locale.US,
         languages: List<Locale> = listOf(phone),
+        /** "Languages you speak" as it changes; [languages] alone when null. */
+        languageFlow: Flow<List<Locale>>? = null,
         /** Off as shipped ([app.marmalade.tts.perf.SpeedGuess]); the speed-verdict tests turn it on. */
         speedGuesses: Boolean = false,
         asksNotifications: Boolean = true,
@@ -1007,7 +1073,8 @@ class OnboardingViewModelTest {
         val voiceDao = FakeDao(voices = voices)
         return OnboardingViewModel(
             installer, settings, aliasDao, voiceDao, deviceProbe, player, speedGuesses, asksNotifications,
-        ) { languages }
+            languageFlow ?: flowOf(languages),
+        )
     }
 
     private fun alias(name: String) = VoiceAlias(
@@ -1028,6 +1095,7 @@ class OnboardingViewModelTest {
         const val KOKORO = KokoroDirectVoiceCatalog.ENGINE
         const val KOKORO_DE = KokoroGermanVoiceCatalog.ENGINE
         const val POCKET = PocketVoiceCatalog.ENGINE
+        val POCKET_DE = PocketLanguages.GERMAN.engine
         const val VITS = VoicePackCatalog.VITS_MARMALADE_ENGINE
 
         /** The engine's default pack — released for v1.1. */
@@ -1045,6 +1113,9 @@ class OnboardingViewModelTest {
          */
         val CATALOG_CARDS: List<String> = listOf(KITTEN, KOKORO, KOKORO_DE, POCKET) +
             PocketLanguages.engineNames + VITS
+
+        /** The cards an English-only phone is listed (#155): Kitten recommended, the rest in catalog order. */
+        val ENGLISH_CARDS: List<String> = listOf(KITTEN, KOKORO, POCKET, VITS)
 
         /** Kitten on disk, nothing else (a Kitten an older build copied from its APK). */
         val KITTEN_ON_DISK: EngineInstaller
