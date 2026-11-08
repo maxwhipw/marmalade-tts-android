@@ -533,7 +533,7 @@ object LicenseCatalog {
                     "(https://github.com/google/material-design-icons)",
             ),
             note = "Drawn in the app from Material's path data: bug_report, " +
-                "description and shield as published; volume_up and cloud adapted; " +
+                "description, shield and translate as published; volume_up and cloud adapted; " +
                 "the reader's voice button is Material Symbols Rounded record_voice_over.",
         ),
         Component(

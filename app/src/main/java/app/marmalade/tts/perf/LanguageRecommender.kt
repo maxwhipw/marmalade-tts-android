@@ -4,6 +4,7 @@ import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PreferredEngine
 import app.marmalade.tts.install.EngineDescriptor
+import app.marmalade.tts.lang.UserLanguages
 import java.util.Locale
 
 /**
@@ -20,23 +21,33 @@ data class LanguagePick(
 )
 
 /**
- * What setup and the Engines screen recommend for this user on this phone.
+ * What setup and the Engines screen recommend and list for this user on
+ * this phone.
  *
- * @property picks One per distinct language in the user's list, in its order.
- * @property speed This phone's speed verdict ([EngineRecommender.recommend]);
- *                 null when the probe gave no signal.
- * @property probe What the verdict was computed from; null with no probe.
+ * @property picks    One per distinct language in the user's list that an
+ *                    offered engine speaks, in its order; when none is, one
+ *                    English pick per language (the fallback, [fallback]).
+ * @property speed    This phone's speed verdict ([EngineRecommender.recommend]);
+ *                    null when the probe gave no signal.
+ * @property probe    What the verdict was computed from; null with no probe.
+ * @property unspoken The user's languages no offered engine speaks.
+ * @property listed   The offered engines for the user's languages, or the
+ *                    English-capable ones in the [fallback] (#155). Others
+ *                    are listed only when installed or active, or in
+ *                    developer mode ([split]).
  */
 data class LocaleRecommendation(
     val picks: List<LanguagePick>,
     val speed: EngineRecommendation?,
     val probe: DeviceProbe? = null,
+    val unspoken: List<Locale> = picks.filter { !it.native }.map { it.language },
+    val listed: Set<String> = picks.mapTo(HashSet()) { it.engine },
 ) {
     /** The recommended engines, de-duplicated, in the order of the languages they serve. */
     val engines: List<String> = picks.map { it.engine }.distinct()
 
-    /** The user's languages no offered engine speaks. */
-    val unspoken: List<Locale> = picks.filter { !it.native }.map { it.language }
+    /** No offered engine speaks any of the user's languages: English engines stand in, and the screen says so. */
+    val fallback: Boolean = picks.isNotEmpty() && picks.none { it.native }
 
     /** The user's languages [engine] is recommended for, when it speaks them. */
     fun languagesOf(engine: String): List<Locale> =
@@ -68,15 +79,23 @@ data class LocaleRecommendation(
     }
 
     /**
-     * Max's #30 design: the recommended engines first, in [engines] order,
-     * then the ones [kept] (installed, or mid-install: the user's own), in
-     * [items] order; everything else goes behind "Show more" (the second
-     * list), in [items] order.
+     * The list (#155, on Max's #30 order): the recommended engines first, in
+     * [engines] order, then the ones [kept] (installed, mid-install or
+     * active: the user's own), then the rest of [listed], each in [items]
+     * order. Engines for none of the user's languages aren't listed at all,
+     * so the second list ("Show more") is empty, unless [everything]
+     * (developer mode) puts them there.
      */
-    fun <T> split(items: List<T>, name: (T) -> String, kept: (T) -> Boolean): Pair<List<T>, List<T>> {
+    fun <T> split(
+        items: List<T>,
+        name: (T) -> String,
+        kept: (T) -> Boolean,
+        everything: Boolean = false,
+    ): Pair<List<T>, List<T>> {
         val picked = engines.mapNotNull { e -> items.firstOrNull { name(it) == e } }
-        val first = picked + items.filter { it !in picked && kept(it) }
-        return first to items.filter { it !in first }
+        val own = items.filter { it !in picked && kept(it) }
+        val first = picked + own + items.filter { it !in picked && it !in own && name(it) in listed }
+        return first to if (everything) items.filter { it !in first } else emptyList()
     }
 }
 
@@ -101,8 +120,14 @@ data class LocaleRecommendation(
  *    the fastest, because an engine that speaks the language beats one that
  *    can't (the card then also warns that it may be slow). With no probe
  *    signal, the best.
- *  - **A language nothing speaks** gets the English pick, flagged
- *    ([LanguagePick.native] false), so the UI can say so.
+ *  - **A language nothing speaks** gets no pick and is named in
+ *    [LocaleRecommendation.unspoken]. When that is every language, each
+ *    gets the English pick, flagged ([LanguagePick.native] false), and the
+ *    English engines are listed instead (the fallback).
+ *
+ * Languages match by [UserLanguages.code]: the primary language, legacy
+ * codes normalised, Cantonese apart from Mandarin. Which engines are listed
+ * is the shared rule with the STT app (#155): [LocaleRecommendation.listed].
  *
  * Speed counts only while [SpeedGuess] is on (#145): off, the probe is
  * ignored and every pick is the no-signal one above.
@@ -121,23 +146,35 @@ object LanguageRecommender {
         val english = speed?.recommended
             ?: offered.firstOrNull { it.isRecommended }?.name
             ?: KITTEN
-        val distinct = languages.distinctBy { it.language }.ifEmpty { listOf(Locale.ENGLISH) }
-        val picks = distinct.map { locale ->
-            if (locale.language == "en") return@map LanguagePick(locale, english, native = true)
-            val native = offered.filter { d -> !isCantonese(locale) && d.languageCodes.any { languageOf(it) == locale.language } }
-                .sortedBy { preference(it, PocketLanguages.prefersPocket(locale.language, preferred)) }
+        val distinct = languages.distinctBy { UserLanguages.code(it) }.ifEmpty { listOf(Locale.ENGLISH) }
+        val speakers = distinct.associateWith { locale -> offered.filter { speaks(it, UserLanguages.code(locale)) } }
+        val picks = distinct.mapNotNull { locale ->
+            val code = UserLanguages.code(locale)
+            if (code == "en") return@mapNotNull LanguagePick(locale, english, native = true)
+            val native = speakers.getValue(locale).sortedBy { preference(it, PocketLanguages.prefersPocket(code, preferred)) }
             val pick = when {
-                native.isEmpty() -> null
+                native.isEmpty() -> return@mapNotNull null
                 signal == null -> native.first()
                 else -> {
                     val rtf = { d: EngineDescriptor -> EngineRecommender.predictedRtf(d.name, signal) ?: Double.MAX_VALUE }
                     native.firstOrNull { rtf(it) <= EngineRecommender.RECOMMENDED_MAX_RTF } ?: native.minBy(rtf)
                 }
             }
-            if (pick == null) LanguagePick(locale, english, native = false) else LanguagePick(locale, pick.name, native = true)
+            LanguagePick(locale, pick.name, native = true)
         }
-        return LocaleRecommendation(picks, speed, signal)
+        val unspoken = distinct.filter { UserLanguages.code(it) != "en" && speakers.getValue(it).isEmpty() }
+        if (picks.isNotEmpty()) {
+            val listed = speakers.values.flatten().mapTo(HashSet()) { it.name } + picks.map { it.engine }
+            return LocaleRecommendation(picks, speed, signal, unspoken, listed)
+        }
+        // The fallback: nothing speaks any of them, so English stands in.
+        val englishEngines = offered.filter { speaks(it, "en") }.mapTo(HashSet()) { it.name } + english
+        return LocaleRecommendation(distinct.map { LanguagePick(it, english, native = false) }, speed, signal, unspoken, englishEngines)
     }
+
+    /** [d] natively speaks the language [code] ([UserLanguages.code]); never the accented tier. */
+    private fun speaks(d: EngineDescriptor, code: String): Boolean =
+        d.languageCodes.any { UserLanguages.code(it) == code }
 
     /**
      * Lower is better among the engines that speak a language: its Pocket
@@ -156,15 +193,6 @@ object LanguageRecommender {
             else -> 3
         }
     }
-
-    private fun languageOf(tag: String): String = Locale.forLanguageTag(tag).language
-
-    /**
-     * Hong Kong and Macau Chinese is Cantonese, which Kokoro's Mandarin
-     * voices don't speak; Taiwan's is Mandarin, which they do.
-     */
-    private fun isCantonese(locale: Locale): Boolean =
-        locale.language == "yue" || (locale.language == "zh" && locale.country in setOf("HK", "MO"))
 
     private const val KITTEN = KittenDirectVoiceCatalog.ENGINE
 }

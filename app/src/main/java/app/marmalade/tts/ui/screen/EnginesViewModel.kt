@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import app.marmalade.tts.BuildConfig
 import app.marmalade.tts.R
 import app.marmalade.tts.data.SettingsRepository
+import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.EngineDescriptor
 import app.marmalade.tts.install.EngineInstaller
@@ -15,6 +16,8 @@ import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.install.VoicePackSummary
 import app.marmalade.tts.install.isInFlight
 import app.marmalade.tts.install.voicePackSummary
+import app.marmalade.tts.lang.LanguageChoices
+import app.marmalade.tts.lang.UserLanguageRepository
 import app.marmalade.tts.lang.UserLanguages
 import app.marmalade.tts.perf.DeviceProbe
 import app.marmalade.tts.perf.DeviceProbeSource
@@ -22,6 +25,7 @@ import app.marmalade.tts.perf.LanguageRecommender
 import app.marmalade.tts.perf.LocaleRecommendation
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -29,6 +33,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -44,8 +49,13 @@ import kotlinx.coroutines.launch
 //     ├── installStates ◄────── EnginesViewModel.installStates (per engine)
 //     ├── recommendation ◄───── LanguageRecommender.recommend(the user's
 //     │                         languages, DeviceProbeSource.probe()): the
-//     │                         recommended engines first, the rest behind
-//     │                         "Show more" (#99)
+//     │                         recommended engines first, then the user's
+//     │                         own, then the rest for their languages; none
+//     │                         for other languages (#99, #155)
+//     ├── userLanguages ◄────── UserLanguageRepository.languages (the
+//     │                         "Languages you speak" line)
+//     ├── developerMode ◄────── SettingsRepository.showDeveloperEngines:
+//     │                         every engine, the others behind "Show more"
 //     ├── packSummaries ◄────── EnginesViewModel.packSummaries
 //     │                         (pack-based engines: installer.packState per
 //     │                          pack, live, + verifyPack probes →
@@ -77,14 +87,24 @@ class EnginesViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val deviceProbe: DeviceProbeSource,
     @ApplicationContext private val appContext: Context,
+    private val languages: UserLanguageRepository,
+    private val aliasDao: VoiceAliasDao,
 ) : ViewModel() {
 
     /**
-     * What to recommend for the user's languages (#99), the same rule as
-     * setup. By language alone until the phone check answers (instant once
-     * setup has measured the phone; the check is persisted), then by speed
-     * too. Recomputed on each [refresh], so a language added in Settings
-     * shows when the user comes back.
+     * The user's languages (#155), for the "Languages you speak" line and
+     * the recommendation. Phone languages only until the stored edits load.
+     */
+    private val _userLanguages = MutableStateFlow(UserLanguages.of(languages.signals(), LanguageChoices()))
+    val userLanguages: StateFlow<List<Locale>> = _userLanguages.asStateFlow()
+
+    /**
+     * What to recommend and list for the user's languages (#99, #155), the
+     * same rule as setup. By language alone until the phone check answers
+     * (instant once setup has measured the phone; the check is persisted),
+     * then by speed too. Recomputed on each [refresh], so a language added
+     * in Android's settings shows when the user comes back, and whenever
+     * "Languages you speak" changes.
      */
     private val _recommendation = MutableStateFlow(recommendFor(probed = null))
     val recommendation: StateFlow<LocaleRecommendation> = _recommendation.asStateFlow()
@@ -92,7 +112,20 @@ class EnginesViewModel @Inject constructor(
     private var probe: DeviceProbe? = null
 
     private fun recommendFor(probed: DeviceProbe?): LocaleRecommendation =
-        LanguageRecommender.recommend(UserLanguages.current(), probed, EngineCatalog.visibleTo(showDeveloper = false))
+        LanguageRecommender.recommend(_userLanguages.value, probed, EngineCatalog.visibleTo(showDeveloper = false))
+
+    /** Developer mode lists every engine, those for other languages behind "Show more" (#155). */
+    val developerMode: StateFlow<Boolean> = settings.showDeveloperEngines
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BuildConfig.DEBUG)
+
+    init {
+        viewModelScope.launch {
+            languages.languages.collect {
+                _userLanguages.value = it
+                _recommendation.value = recommendFor(probe)
+            }
+        }
+    }
 
     /**
      * Catalog engines to render, filtered by the "show developer engines"
@@ -111,10 +144,11 @@ class EnginesViewModel @Inject constructor(
     val installStates: StateFlow<Map<String, InstallState>> = _installStates.asStateFlow()
 
     /**
-     * The engines on the phone (or on their way) as of the screen's last
-     * [refresh]: they stay above "Show more" with the recommended ones (#99).
-     * Taken once per visit, not live, so a card doesn't jump between the two
-     * groups under the user's finger as an install starts or ends.
+     * The engines on the phone (or on their way), plus the active one (the
+     * primary alias's), as of the screen's last [refresh]: they stay listed
+     * after the recommended ones whatever their language (#99, #155). Taken
+     * once per visit, not live, so a card doesn't jump under the user's
+     * finger as an install starts or ends.
      */
     private val _ownEngines = MutableStateFlow<Set<String>>(
         EngineCatalog.all.filter { installer.state(it.name).value != InstallState.NotInstalled }.mapTo(HashSet()) { it.name },
@@ -218,6 +252,11 @@ class EnginesViewModel @Inject constructor(
     fun refresh(): Job {
         _recommendation.value = recommendFor(probe)
         viewModelScope.launch {
+            // Android's languages may have changed while the user was away.
+            _userLanguages.value = languages.languages.first()
+            _recommendation.value = recommendFor(probe)
+        }
+        viewModelScope.launch {
             if (probe == null) {
                 probe = runCatching { deviceProbe.probe() }.getOrNull()
                 _recommendation.value = recommendFor(probe)
@@ -250,7 +289,8 @@ class EnginesViewModel @Inject constructor(
                     }
                 }
             }
-            _ownEngines.value = _installStates.value.filterValues { it != InstallState.NotInstalled }.keys
+            val active = settings.primaryAliasId.first()?.let { aliasDao.findById(it)?.engine }
+            _ownEngines.value = _installStates.value.filterValues { it != InstallState.NotInstalled }.keys + listOfNotNull(active)
         }
     }
 

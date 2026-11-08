@@ -21,7 +21,7 @@ import app.marmalade.tts.install.EngineDescriptor
 import app.marmalade.tts.install.EngineInstaller
 import app.marmalade.tts.install.InstallCancelledException
 import app.marmalade.tts.install.InstallState
-import app.marmalade.tts.lang.UserLanguages
+import app.marmalade.tts.lang.UserLanguageRepository
 import app.marmalade.tts.perf.DeviceProbe
 import app.marmalade.tts.perf.DeviceProbeSource
 import app.marmalade.tts.perf.EngineFit
@@ -35,6 +35,7 @@ import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -58,11 +59,15 @@ import kotlinx.coroutines.launch
 //     ├── engines        ◄────── OnboardingViewModel.engines
 //     │                              ▲
 //     │                              │ EngineCatalog.visibleTo(false),
-//     │                              │ Recommended first, the rest behind
-//     │                              │ Show more, by
-//     │                              │ LanguageRecommender.recommend(the
+//     │                              │ Recommended first, then the rest for
+//     │                              │ the user's languages (developer
+//     │                              │ mode: every other behind Show more),
+//     │                              │ by LanguageRecommender.recommend(the
 //     │                              │     user's languages,
 //     │                              │     DeviceProbeSource.probe())
+//     ├── userLanguages  ◄────── UserLanguageRepository.languages: the
+//     │                          "Languages you speak" line; a change
+//     │                          re-lists and ticks a new language's pick
 //     ├── selectedIds    ◄────── OnboardingViewModel.selectedEngineIds
 //     ├── installStates  ◄────── OnboardingViewModel.installStates (per engine)
 //     ├── aliasCreated   ◄────── OnboardingViewModel.aliasCreated
@@ -235,8 +240,8 @@ class OnboardingViewModel internal constructor(
      * on, so Back from the last step skips it rather than bouncing off it.
      */
     private val asksNotifications: Boolean = true,
-    /** The user's languages, first first ([UserLanguages]); tests hand in their own. */
-    private val userLanguages: () -> List<Locale>,
+    /** The user's languages, first first ([UserLanguageRepository.languages]); tests hand in their own. */
+    private val userLanguageFlow: Flow<List<Locale>>,
 ) : ViewModel() {
 
     @Inject constructor(
@@ -246,10 +251,11 @@ class OnboardingViewModel internal constructor(
         voiceDao: VoiceMetaDao,
         deviceProbe: DeviceProbeSource,
         player: SpeechPlayer,
+        languages: UserLanguageRepository,
     ) : this(
         installer, settings, aliasDao, voiceDao, deviceProbe, player,
         asksNotifications = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
-        userLanguages = UserLanguages::current,
+        userLanguageFlow = languages.languages,
     )
 
     /**
@@ -258,6 +264,20 @@ class OnboardingViewModel internal constructor(
      * fixed value via direct construction.
      */
     internal var now: () -> Long = { System.currentTimeMillis() }
+
+    /**
+     * The user's languages (#155), read before the first recommendation
+     * ([init]) and followed after it; the "Languages you speak" line shows them.
+     */
+    private val _userLanguages = MutableStateFlow<List<Locale>>(emptyList())
+    val userLanguages: StateFlow<List<Locale>> = _userLanguages.asStateFlow()
+
+    /** The phone check's answer once it is in, for re-recommending when the languages change. */
+    private var probed: DeviceProbe? = null
+
+    /** Developer mode: every engine is listed, those for other languages behind "Show more" (#155). */
+    private val developerMode: StateFlow<Boolean> = settings.showDeveloperEngines
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private val _step = MutableStateFlow(OnboardingStep.Welcome)
     val step: StateFlow<OnboardingStep> = _step.asStateFlow()
@@ -276,6 +296,9 @@ class OnboardingViewModel internal constructor(
 
     /** The user has toggled a card, so the probe's verdict no longer ticks one. */
     private var selectionTouched = false
+
+    /** The cards the user ticked or unticked themselves: a language change leaves them alone (#155). */
+    private val toggledByUser = mutableSetOf<String>()
 
     /**
      * Per-engine install state, keyed by engine name. Only present for
@@ -314,27 +337,30 @@ class OnboardingViewModel internal constructor(
      * once [probeDone] (issue #76, Max 2026-10-13: no cards until the check
      * finishes). The recommended cards come first (issue #63, Max
      * 2026-10-12: "Recommended engine should be boosted to the top"), one
-     * per user language (#99); the rest keep the catalog's order behind
-     * "Show more" ([EngineCardState.isMore]).
+     * per user language (#99), then the engines already on the phone, then
+     * the rest for the user's languages in the catalog's order. Engines for
+     * other languages aren't listed (#155), except in developer mode,
+     * behind "Show more" ([EngineCardState.isMore]).
      */
     val engines: StateFlow<List<EngineCardState>> =
-        combine(_recommendation, _selectedEngineIds, ::cardsFor)
+        combine(_recommendation, _selectedEngineIds, developerMode, ::cardsFor)
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.Eagerly,
-                initialValue = cardsFor(null, _selectedEngineIds.value),
+                initialValue = cardsFor(null, _selectedEngineIds.value, developerMode.value),
             )
 
     private fun cardsFor(
         recommendation: LocaleRecommendation?,
         selected: Set<String>,
+        everything: Boolean,
     ): List<EngineCardState> {
         val catalog = EngineCatalog.visibleTo(showDeveloper = false)
         if (recommendation == null) {
             return catalog.map { d -> EngineCardState(d, selected.contains(d.name)) }
                 .sortedByDescending { it.showsRecommended } // stable: the rest keep catalog order
         }
-        val (first, more) = recommendation.split(catalog, { it.name }, kept = { false })
+        val (first, more) = split(recommendation, catalog, everything)
         return (first + more).map { d ->
             EngineCardState(
                 descriptor = d,
@@ -346,6 +372,10 @@ class OnboardingViewModel internal constructor(
         }
     }
 
+    /** [cardsFor]'s two lists: the installed engines stay listed whatever their language (#155). */
+    private fun split(recommendation: LocaleRecommendation, catalog: List<EngineDescriptor>, everything: Boolean) =
+        recommendation.split(catalog, { it.name }, { installer.state(it.name).value != InstallState.NotInstalled }, everything)
+
     // Kick the capability probe off as soon as onboarding starts, so the
     // benchmark overlaps the Welcome step's reading time and the EnginePick
     // step usually has its answer by the time the user gets there. Declared
@@ -355,10 +385,12 @@ class OnboardingViewModel internal constructor(
     init {
         viewModelScope.launch {
             val started = SystemClock.elapsedRealtime()
+            _userLanguages.value = userLanguageFlow.first()
             val check = async { checkPhone() }
             val inTime = withTimeoutOrNull(PROBE_WAIT_MS) { check.join() } != null
             if (inTime) {
-                val recommendation = recommendFor(check.await())
+                probed = check.await()
+                val recommendation = recommendFor(probed)
                 // Tick before publishing the verdict, and publish it before
                 // [probeDone], so the cards appear sorted, labelled and
                 // ticked in one frame. Every recommended engine is ticked:
@@ -383,13 +415,32 @@ class OnboardingViewModel internal constructor(
                 _recommendation.value = byLanguage
                 _probeDone.value = true
                 Log.i(TAG, "Phone check passed ${PROBE_WAIT_MS} ms; recommending by language alone")
-                _recommendation.value = recommendFor(check.await())
+                probed = check.await()
+                _recommendation.value = recommendFor(probed)
+            }
+        }
+        // "Languages you speak" changed (#155): re-list, tick the picks of a
+        // language just added, untick the picks of one removed (unless the
+        // user ticked them), and untick what is no longer listed, so Install
+        // never fetches an engine the user can't see.
+        viewModelScope.launch {
+            userLanguageFlow.collect { languages ->
+                if (languages == _userLanguages.value) return@collect
+                _userLanguages.value = languages
+                val old = _recommendation.value ?: return@collect // still checking: it reads the new list
+                val updated = recommendFor(probed)
+                val listed = split(updated, EngineCatalog.visibleTo(showDeveloper = false), developerMode.value)
+                    .let { (first, more) -> (first + more).mapTo(HashSet()) { it.name } }
+                val added = updated.engines - old.engines.toSet()
+                val dropped = (old.engines - updated.engines.toSet()).filter { it !in toggledByUser }
+                _selectedEngineIds.update { selected -> (selected - dropped.toSet() + added).filterTo(HashSet()) { it in listed } }
+                _recommendation.value = updated
             }
         }
     }
 
     private fun recommendFor(probe: DeviceProbe?): LocaleRecommendation = LanguageRecommender.recommend(
-        userLanguages(),
+        _userLanguages.value,
         probe,
         EngineCatalog.visibleTo(showDeveloper = false),
         guesses = speedGuesses,
@@ -411,6 +462,7 @@ class OnboardingViewModel internal constructor(
     /** Toggle the selection state of [engineName] in the picker. */
     fun toggle(engineName: String) {
         selectionTouched = true
+        toggledByUser += engineName
         _selectedEngineIds.update { current ->
             if (current.contains(engineName)) current - engineName else current + engineName
         }
@@ -671,7 +723,7 @@ class OnboardingViewModel internal constructor(
                 voices = all.pickableVoices(assets, showDeveloper = false),
                 engineOrder = downloaded + preferredEngine(assets, recommendation) +
                     EngineCatalog.visibleTo(showDeveloper = false).map { it.name },
-                languages = userLanguages(),
+                languages = _userLanguages.value,
                 recommendedEngines = recommendation?.engines?.toSet()
                     ?: EngineCatalog.all.filter { it.isRecommended }.map { it.name }.toSet(),
             )

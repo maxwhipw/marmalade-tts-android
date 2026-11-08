@@ -110,15 +110,17 @@ fun ShowMoreEnginesButton(expanded: Boolean, hidden: Int, onToggle: () -> Unit, 
 
 /**
  * "No engine speaks Bulgarian yet …", above the list when one of the user's
- * languages has no engine (#99); nothing otherwise.
+ * languages has no engine (#99); nothing otherwise. It says the list is
+ * English only in the fallback, when no engine speaks any of them (#155).
  */
 @Composable
 fun UnspokenLanguagesNote(recommendation: LocaleRecommendation?, modifier: Modifier = Modifier) {
     val unspoken = recommendation?.unspoken.orEmpty()
     if (unspoken.isEmpty()) return
     val ui = LocalConfiguration.current.locales[0]
+    val note = if (recommendation?.fallback == true) R.string.engines_unspoken_languages else R.string.engines_unspoken_languages_some
     Text(
-        text = stringResource(R.string.engines_unspoken_languages, languageNames(unspoken, ui)),
+        text = stringResource(note, languageNames(unspoken, ui)),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier,

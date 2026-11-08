@@ -91,6 +91,15 @@
         <intent>
             <action android:name="android.settings.SETTINGS" />
         </intent>
+        <!--
+          The enabled keyboards, whose languages count among the user's
+          languages ("Languages you speak", #155). Visibility only, no
+          permission: InputMethodManager lists only the input methods this
+          app can see.
+        -->
+        <intent>
+            <action android:name="android.view.InputMethod" />
+        </intent>
     </queries>
 
     <!--

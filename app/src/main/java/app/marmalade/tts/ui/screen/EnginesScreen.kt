@@ -71,6 +71,7 @@ import app.marmalade.tts.ui.components.MarmaladeCard
 import app.marmalade.tts.ui.components.MayBeSlowPill
 import app.marmalade.tts.ui.components.RecommendedLabel
 import app.marmalade.tts.ui.components.RecommendedPill
+import app.marmalade.tts.ui.components.LanguagesLine
 import app.marmalade.tts.ui.components.ShowMoreEnginesButton
 import app.marmalade.tts.ui.components.UnspokenLanguagesNote
 import app.marmalade.tts.ui.components.recommendedLabel
@@ -121,6 +122,7 @@ import app.marmalade.tts.ui.onboarding.formatBytes
 @Composable
 fun EnginesScreen(
     onEngineSettings: (EngineDescriptor) -> Unit,
+    onChangeLanguages: () -> Unit,
     viewModel: EnginesViewModel = hiltViewModel(),
 ) {
     val engines by viewModel.engines.collectAsStateWithLifecycle()
@@ -128,6 +130,8 @@ fun EnginesScreen(
     val packSummaries by viewModel.packSummaries.collectAsStateWithLifecycle()
     val recommendation by viewModel.recommendation.collectAsStateWithLifecycle()
     val ownEngines by viewModel.ownEngines.collectAsStateWithLifecycle()
+    val userLanguages by viewModel.userLanguages.collectAsStateWithLifecycle()
+    val developerMode by viewModel.developerMode.collectAsStateWithLifecycle()
 
     var pendingInstall by remember { mutableStateOf<EngineDescriptor?>(null) }
     var pendingUninstall by remember { mutableStateOf<EngineDescriptor?>(null) }
@@ -142,9 +146,9 @@ fun EnginesScreen(
     var showCloud by rememberSaveable { mutableStateOf(false) }
 
     // The engines recommended for the user's languages, then the ones on the
-    // phone (or on their way); the rest wait behind "Show more" (#99, Max's
-    // #30 design). Developer engines are never recommended, so they sit in
-    // the rest unless installed.
+    // phone (or on their way), then the rest for their languages (#99, Max's
+    // #30 design; #155). Engines for other languages aren't listed, except
+    // in developer mode, behind "Show more", with the developer engines.
     var showAll by rememberSaveable { mutableStateOf(false) }
 
     // Verify install state once when the screen is composed — covers the
@@ -187,7 +191,15 @@ fun EnginesScreen(
                         .weight(1f),
                 )
             } else {
-                val (first, more) = recommendation.split(engines, { it.name }) { it.name in ownEngines }
+                // The user's own: the visit's snapshot, plus any engine with a
+                // download or an error whose language was just unticked, so
+                // its card (and Cancel) never drops out mid-download. A
+                // listed one keeps its place instead of jumping up.
+                val kept = { e: EngineDescriptor ->
+                    e.name in ownEngines ||
+                        (e.name !in recommendation.listed && (states[e.name] ?: InstallState.NotInstalled) != InstallState.NotInstalled)
+                }
+                val (first, more) = recommendation.split(engines, { it.name }, kept, everything = developerMode)
                 // The phone check answers after the first frame and can move a
                 // new engine above the first card; a lazy list keeps the old
                 // first card in view, which hid the recommended one. Follow a
@@ -208,6 +220,9 @@ fun EnginesScreen(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    item(key = "languages") {
+                        LanguagesLine(userLanguages, onChangeLanguages, Modifier.animateItem())
+                    }
                     if (recommendation.unspoken.isNotEmpty()) {
                         item(key = "unspoken") { UnspokenLanguagesNote(recommendation, Modifier.animateItem()) }
                     }

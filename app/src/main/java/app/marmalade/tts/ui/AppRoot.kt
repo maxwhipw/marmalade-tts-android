@@ -64,6 +64,7 @@ import app.marmalade.tts.ui.screen.EffectsScreen
 import app.marmalade.tts.ui.screen.EngineDetailScreen
 import app.marmalade.tts.ui.screen.EnginesScreen
 import app.marmalade.tts.ui.screen.LicenseTextScreen
+import app.marmalade.tts.ui.screen.LanguagesScreen
 import app.marmalade.tts.ui.screen.LicensesScreen
 import app.marmalade.tts.ui.screen.PrivacyPolicyScreen
 import app.marmalade.tts.ui.screen.SettingsScreen
@@ -101,8 +102,11 @@ import app.marmalade.tts.ui.whatsnew.WhatsNewDialog
 //                                │                         (detail; from Speak, or
 //                                │                          engine-scoped from
 //                                │                          EngineDetailScreen)
-//                                └── engine/{name}        → EngineDetailScreen
-//                                                          (detail; no nav bar)
+//                                ├── engine/{name}        → EngineDetailScreen
+//                                │                         (detail; no nav bar)
+//                                └── Routes.Languages    → LanguagesScreen
+//                                                          (detail, from the
+//                                                          Engines tab, #155)
 //                              + WhatsNewDialog over Speak, once per release
 //                                (AppRootViewModel.showWhatsNew)
 //
@@ -169,6 +173,13 @@ object Routes {
 
     /** Build the navigation route for [name]'s per-engine detail screen. */
     fun engineDetail(name: String): String = "$EngineDetail/$name"
+
+    /**
+     * "Languages you speak" (#155) — reached from the Engines tab's
+     * "Change". Leaf detail screen; the bottom nav bar is hidden while open.
+     * Setup hosts the same screen itself.
+     */
+    const val Languages = "languages"
 
     /**
      * Open-source licenses — reached from Settings → About → "Open-source
@@ -389,6 +400,7 @@ fun AppRoot(
         currentRoute?.startsWith(Routes.Voices) != true &&
         currentRoute?.startsWith("${Routes.EngineDetail}/") != true &&
         currentRoute != Routes.Licenses &&
+        currentRoute != Routes.Languages &&
         currentRoute != Routes.Privacy &&
         currentRoute != Routes.AdvancedSettings &&
         currentRoute?.startsWith("${Routes.LicenseText}/") != true &&
@@ -534,7 +546,11 @@ fun AppRoot(
                     onEngineSettings = { engine ->
                         navController.navigate(Routes.engineDetail(engine.name))
                     },
+                    onChangeLanguages = { navController.navigate(Routes.Languages) },
                 )
+            }
+            composable(Routes.Languages) {
+                LanguagesScreen(onDone = { navController.popBackStack() })
             }
             composable(Routes.Settings) {
                 SettingsScreen(

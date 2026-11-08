@@ -13,6 +13,7 @@ import app.marmalade.tts.data.cloud.CloudApiKeys
 import app.marmalade.tts.data.cloud.EncryptedCloudApiKeys
 import app.marmalade.tts.data.cloud.InMemoryCloudApiKeys
 import app.marmalade.tts.install.EngineCatalog
+import app.marmalade.tts.lang.LanguageChoices
 import app.marmalade.tts.perf.KittenRtfMeasurement
 import app.marmalade.tts.perf.RollingRtf
 import app.marmalade.tts.preprocessing.EngineProfiles
@@ -665,6 +666,27 @@ open class SettingsRepository internal constructor(
         }
     }
 
+    /**
+     * The user's edits to "Languages you speak" (#155): languages added and
+     * languages unticked, as [app.marmalade.tts.lang.UserLanguages.code]s.
+     * Per app, in this DataStore (Max, 2026-11-07); none stored is no edits.
+     */
+    open val userLanguageChoices: Flow<LanguageChoices> = dataStore.data.map(::userLanguageChoicesIn)
+
+    /** Change the choices in one read-and-write, so quick taps can't overwrite each other. */
+    open suspend fun updateUserLanguageChoices(change: (LanguageChoices) -> LanguageChoices) {
+        dataStore.edit { prefs ->
+            val choices = change(userLanguageChoicesIn(prefs))
+            prefs[KEY_USER_LANGUAGES_ADDED] = choices.added.joinToString(",")
+            prefs[KEY_USER_LANGUAGES_UNTICKED] = choices.unticked.sorted().joinToString(",")
+        }
+    }
+
+    private fun userLanguageChoicesIn(prefs: Preferences) = LanguageChoices(
+        added = prefs[KEY_USER_LANGUAGES_ADDED].orEmpty().split(',').filter { it.isNotBlank() },
+        unticked = prefs[KEY_USER_LANGUAGES_UNTICKED].orEmpty().split(',').filter { it.isNotBlank() }.toSet(),
+    )
+
     /** Persist the show-developer-engines toggle. */
     open suspend fun setShowDeveloperEngines(value: Boolean) {
         dataStore.edit { prefs ->
@@ -718,6 +740,10 @@ open class SettingsRepository internal constructor(
         // Show the legacy sherpa engines in the engine lists. Absent ⇒
         // BuildConfig.DEBUG (shown in debug, hidden in release). v0.3.0-alpha.10.Z.
         private val KEY_SHOW_DEVELOPER_ENGINES = booleanPreferencesKey("show_developer_engines")
+
+        // "Languages you speak" (#155): comma-joined language codes.
+        private val KEY_USER_LANGUAGES_ADDED = stringPreferencesKey("user_languages_added")
+        private val KEY_USER_LANGUAGES_UNTICKED = stringPreferencesKey("user_languages_unticked")
 
         // The baseUrl each cloud key was saved for, "cloud_key_base_url_<id>".
         // Must not start with "cloud_api_key_": the keys' old plaintext prefix,

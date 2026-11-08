@@ -1,18 +1,137 @@
 package app.marmalade.tts.lang
 
-import android.content.res.Resources
 import java.util.Locale
 
+/** Where a language in the user's list came from (#155). */
+enum class LanguageSource {
+    /** The app's own language or the phone's system language list. */
+    PHONE,
+
+    /** An enabled keyboard's language (an input-method subtype with mode "keyboard"). */
+    KEYBOARD,
+
+    /** Added by the user in "Languages you speak". */
+    ADDED,
+}
+
 /**
- * The user's languages, in the order Android's Settings → Languages lists
- * them (#99). A per-app language (Settings → Apps → Marmalade → Language)
- * comes first: Android folds it into this process's LocaleList, so
- * `Resources.getSystem()` reads it too (seen on the Pixel 6a, 2026-10-29).
- * Kept on purpose: a language the user picked for the app is one they read.
+ * What Android says about the user's languages, read fresh on each use
+ * ([UserLanguageRepository.signals]); tests build their own.
+ *
+ * @property app       The app's own language (Settings → Apps → app → Language), if set.
+ * @property system    The phone's system language list, in its order.
+ * @property keyboards The languages of the enabled keyboards.
+ */
+data class LanguageSignals(
+    val app: List<Locale> = emptyList(),
+    val system: List<Locale> = emptyList(),
+    val keyboards: List<Locale> = emptyList(),
+)
+
+/**
+ * The user's own edits to "Languages you speak", stored in this app's
+ * DataStore (per app, Max 2026-11-07).
+ *
+ * @property added    Language codes ([UserLanguages.code]) the user added, in the order added.
+ * @property unticked Codes the user unticked, from the phone or added.
+ */
+data class LanguageChoices(
+    val added: List<String> = emptyList(),
+    val unticked: Set<String> = emptySet(),
+)
+
+/**
+ * One row of "Languages you speak".
+ *
+ * @property code    [UserLanguages.code]: the key rows, choices and engines match on.
+ * @property locale  The first signal's locale for it (`de-AT`, `en-GB`), kept
+ *                   for its region: setup's voice step leads with it.
+ * @property sources Where it came from; [LanguageSource.ADDED] alone means the user added it.
+ */
+data class UserLanguage(
+    val code: String,
+    val locale: Locale,
+    val sources: Set<LanguageSource>,
+    val ticked: Boolean,
+) {
+    /** Unticking a language that came from the phone is allowed ([UserLanguages.PHONE_LANGUAGES_CAN_BE_UNTICKED]). */
+    val canUntick: Boolean
+        get() = LanguageSource.ADDED in sources || UserLanguages.PHONE_LANGUAGES_CAN_BE_UNTICKED
+
+    /** Removable (the row's ✕): only what the user added. */
+    val removable: Boolean
+        get() = LanguageSource.ADDED in sources
+}
+
+/**
+ * The user's languages: the shared rule with the STT app (#155; agent-wiki
+ * `projects/marmalade-user-languages.md`, section 1). Pure logic; the
+ * Android reads are in [UserLanguageRepository].
+ *
+ * Signals, in order: the app's own language, the whole system language
+ * list, the enabled keyboards' languages, then the languages the user
+ * added. Keyboards are one signal among several (Max, 2026-11-07).
+ * Matching is on the primary language ([code]): `de-AT` is `de`, legacy
+ * `iw`/`in`/`ji` are `he`/`id`/`yi`, and Cantonese (`yue`, `zh-HK`,
+ * `zh-MO`) is not Mandarin (`zh`, `zh-CN`, `zh-TW`). An empty result is
+ * English.
  */
 object UserLanguages {
-    fun current(): List<Locale> {
-        val list = Resources.getSystem().configuration.locales
-        return (0 until list.size()).map { list[it] }
+
+    /**
+     * Max's Q3 (2026-11-07): a language from the phone (system list or
+     * keyboard) can be unticked. Built as "yes" and kept to this one switch
+     * in case he flips it; false makes those rows' checkboxes read-only.
+     */
+    const val PHONE_LANGUAGES_CAN_BE_UNTICKED = true
+
+    private val LEGACY = mapOf("iw" to "he", "in" to "id", "ji" to "yi")
+
+    /** The primary language [locale] counts as: `de` for `de-AT`, `yue` for `zh-HK`. */
+    fun code(locale: Locale): String {
+        val language = locale.language.lowercase(Locale.ROOT)
+        val normalised = LEGACY[language] ?: language
+        return if (normalised == "zh" && locale.country in CANTONESE_REGIONS) "yue" else normalised
     }
+
+    /** [code] of a BCP-47 tag (`pt-BR` → `pt`). */
+    fun code(tag: String): String = code(Locale.forLanguageTag(tag))
+
+    /** Every row of "Languages you speak", ticked or not, in the rule's order. */
+    fun rows(signals: LanguageSignals, choices: LanguageChoices): List<UserLanguage> {
+        val found = LinkedHashMap<String, Pair<Locale, MutableSet<LanguageSource>>>()
+        fun add(locale: Locale, source: LanguageSource) {
+            if (locale.language.isEmpty()) return
+            found.getOrPut(code(locale)) { locale to mutableSetOf() }.second += source
+        }
+        signals.app.forEach { add(it, LanguageSource.PHONE) }
+        signals.system.forEach { add(it, LanguageSource.PHONE) }
+        signals.keyboards.forEach { add(it, LanguageSource.KEYBOARD) }
+        choices.added.forEach { add(Locale.forLanguageTag(it), LanguageSource.ADDED) }
+        return found.map { (code, entry) ->
+            val (locale, sources) = entry
+            val row = UserLanguage(code, locale, sources, ticked = true)
+            row.copy(ticked = code !in choices.unticked || !row.canUntick)
+        }
+    }
+
+    /** The user's languages: the ticked rows' locales, in order; English when none. */
+    fun of(signals: LanguageSignals, choices: LanguageChoices): List<Locale> =
+        rows(signals, choices).filter { it.ticked }.map { it.locale }.ifEmpty { listOf(Locale.ENGLISH) }
+
+    /** [choices] with [code] added (and ticked). */
+    fun add(choices: LanguageChoices, code: String): LanguageChoices = LanguageChoices(
+        added = if (code in choices.added) choices.added else choices.added + code,
+        unticked = choices.unticked - code,
+    )
+
+    /** [choices] with what the user added as [code] removed. */
+    fun remove(choices: LanguageChoices, code: String): LanguageChoices =
+        LanguageChoices(choices.added - code, choices.unticked - code)
+
+    /** [choices] with [code] ticked or unticked. */
+    fun setTicked(choices: LanguageChoices, code: String, ticked: Boolean): LanguageChoices =
+        choices.copy(unticked = if (ticked) choices.unticked - code else choices.unticked + code)
+
+    private val CANTONESE_REGIONS = setOf("HK", "MO")
 }

@@ -67,11 +67,27 @@ its entry here in the same change.
   e.g. the English "Jenny (Dioco)" pack. Code: `VoicePack` in
   `install/VoicePackCatalog.kt`. Unreleased packs (`released = false`) appear
   only in developer mode, and never in the Play build.
+- **User languages.** The languages the app takes the user to speak, in
+  order: the app's own language, the phone's whole system language list, the
+  enabled keyboards' languages, then any the user added; minus any they
+  unticked; English when none. Matched on the primary language (`de-AT` is
+  `de`; `iw` is `he`; Cantonese, `zh-HK`, is not Mandarin). One rule shared
+  with the STT app (#155). They decide only which engines setup and the
+  Engines tab list and recommend; requests from other apps are served by any
+  installed engine for their language. Code: `UserLanguages` and
+  `UserLanguageRepository` in `lang/`.
+- **Languages you speak.** The in-app list of the user languages, where the
+  user adds, unticks or removes one; it never changes the phone's own
+  settings. Each row says where it came from: Phone language, Keyboard or
+  Added by you. Reached from the "Languages you speak: … · Change" line above
+  the engine list in setup and on the Engines tab; per app, in this app's
+  DataStore. Code: `LanguagesScreen` in `ui/screen/`.
 - **Recommended engine.** The engine setup and the Engines screen put first
-  for one of the user's languages (their system language list, in order):
-  one that speaks it natively, then the fastest that keeps up on this phone
-  (#99). A language no engine speaks gets the English recommendation, and
-  the screen says so. The other engines wait behind "Show more". Code:
+  for one of the user languages: one that speaks it natively, then the
+  fastest that keeps up on this phone (#99). The list holds only engines
+  for the user languages, plus the ones installed and the active one (#155);
+  when no engine speaks any of them, the English engines stand in and the
+  screen says so. Developer mode lists the rest behind "Show more". Code:
   `LanguageRecommender` in `perf/`.
 - **Quality grade.** How good an engine or a voice pack sounds, on one ranked
   scale: Excellent, Good, Basic, Rough. Shown as a four-segment meter like
