@@ -79,7 +79,8 @@ its entry here in the same change.
 - **Languages you speak.** The in-app screen of the user languages: a search
   field over one list, the user languages first, then every other language
   the offered engines speak (design C2, Max 2026-11-07). Ticking adds or
-  ticks a language; unticking one the user added removes it. It never changes
+  ticks a language; unticking one the user added removes it; the last
+  ticked one can't be unticked. It never changes
   the phone's own settings. Each user language says where it came from:
   Phone language, Keyboard or Added by you. Reached from the "Languages you speak: … · Change" line above
   the engine list in setup and on the Engines tab; per app, in this app's

@@ -1378,7 +1378,10 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   order is frozen in a `rememberSaveable` when the screen opens, so a row the
   user ticks never jumps; it rejoins the user's rows on the next visit. One
   tick box does everything (`UserLanguages.tick`: add, tick, untick, or remove
-  an only-added language), so there is no picker page and no ✕. No divider
+  an only-added language), so there is no picker page and no ✕. The last
+  ticked row can't be unticked (`UserLanguage.onlyTicked` →
+  `canUntick` false, which disables its box and makes `tick` ignore it),
+  matching STT's screen. No divider
   under the search field: the list fades under it (`topFade`, a `DstIn`
   gradient once the list has scrolled).
 - `perf/LanguageRecommender.kt` (#99, Max on GitHub #30) — language first,

@@ -148,4 +148,35 @@ class UserLanguagesTest {
         val signals = LanguageSignals(system = locales("en-US"))
         assertEquals(LanguageChoices(), UserLanguages.tick(signals, LanguageChoices(), "fr", ticked = false))
     }
+
+    @Test
+    fun `the last ticked language can't be unticked`() {
+        val signals = LanguageSignals(system = locales("en-US", "ja-JP"))
+        val choices = UserLanguages.tick(signals, LanguageChoices(), "ja", ticked = false)
+        val en = UserLanguages.rows(signals, choices).single { it.code == "en" }
+        assertTrue(en.onlyTicked)
+        assertFalse(en.canUntick)
+        assertEquals("tick() ignores it", choices, UserLanguages.tick(signals, choices, "en", ticked = false))
+    }
+
+    @Test
+    fun `a second ticked language makes both untickable again`() {
+        val signals = LanguageSignals(system = locales("en-US", "ja-JP"))
+        val one = UserLanguages.tick(signals, LanguageChoices(), "ja", ticked = false)
+        val both = UserLanguages.tick(signals, one, "ja", ticked = true)
+        assertTrue(UserLanguages.rows(signals, both).all { it.ticked && it.canUntick && !it.onlyTicked })
+        assertEquals(listOf("ja"), codes(signals, UserLanguages.tick(signals, both, "en", ticked = false)))
+    }
+
+    @Test
+    fun `an added language that is the only ticked one isn't removed`() {
+        val signals = LanguageSignals(system = locales("en-US"))
+        val added = UserLanguages.tick(signals, LanguageChoices(), "de", ticked = true)
+        val choices = UserLanguages.tick(signals, added, "en", ticked = false)
+        assertEquals(listOf("de"), codes(signals, choices))
+        val de = UserLanguages.rows(signals, choices).single { it.code == "de" }
+        assertFalse(de.canUntick)
+        assertEquals(choices, UserLanguages.tick(signals, choices, "de", ticked = false))
+        assertEquals(listOf("de"), UserLanguages.tick(signals, choices, "de", ticked = false).added)
+    }
 }
