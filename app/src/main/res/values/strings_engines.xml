@@ -272,11 +272,10 @@
     <!-- Languages you speak (#155) -->
     <string name="languages_title">Languages you speak</string>
     <string name="languages_change">Change</string>
-    <string name="languages_main">Main language</string>
-    <string name="languages_source_phone">Phone language</string>
+    <string name="languages_source_system">System language</string>
     <string name="languages_source_keyboard">Keyboard</string>
     <string name="languages_source_added">Added by you</string>
-    <string name="languages_phone_unchanged">Your phone\'s own languages aren\'t changed.</string>
+    <string name="languages_system_unchanged">Your system languages aren\'t changed.</string>
     <string name="languages_done">Done</string>
     <string name="languages_search">Search languages</string>
     <string name="languages_search_clear">Clear search</string>

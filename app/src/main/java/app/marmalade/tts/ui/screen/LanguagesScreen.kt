@@ -59,7 +59,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -207,7 +206,7 @@ fun LanguagesScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    stringResource(R.string.languages_phone_unchanged),
+                    stringResource(R.string.languages_system_unchanged),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
@@ -237,7 +236,6 @@ private fun LanguageList(rows: List<UserLanguage>, offered: List<String>, onTick
     // Fixed when the screen opens: a row the user ticks stays put until next time.
     val order = rememberSaveable { LanguagesViewModel.order(rows, offered, ui) }
     val items = LanguagesViewModel.items(order, rows, offered, query, ui)
-    val main = rows.firstOrNull { it.ticked }?.code
     val listState = rememberLazyListState()
 
     Surface(
@@ -275,7 +273,6 @@ private fun LanguageList(rows: List<UserLanguage>, offered: List<String>, onTick
         items(items, key = { it.code }) { item ->
             LanguageRow(
                 item = item,
-                isMain = item.code == main,
                 ui = ui,
                 onTick = { ticked ->
                     onTick(item.code, ticked)
@@ -315,7 +312,7 @@ private fun Modifier.topFade(height: Dp): Modifier = this
 /** A language with its tick box; the user's own carry their tags. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LanguageRow(item: LanguageItem, isMain: Boolean, ui: Locale, onTick: (Boolean) -> Unit) {
+private fun LanguageRow(item: LanguageItem, ui: Locale, onTick: (Boolean) -> Unit) {
     val row = item.row
     val ticked = row?.ticked == true
     val enabled = row?.canUntick ?: true
@@ -339,21 +336,13 @@ private fun LanguageRow(item: LanguageItem, isMain: Boolean, ui: Locale, onTick:
             if (own != name) {
                 Text(own, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (isMain) {
-                Text(
-                    stringResource(R.string.languages_main),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
             if (row != null && row.sources.isNotEmpty()) {
                 FlowRow(
                     modifier = Modifier.padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    if (LanguageSource.PHONE in row.sources) SourceTag(stringResource(R.string.languages_source_phone))
+                    if (LanguageSource.PHONE in row.sources) SourceTag(stringResource(R.string.languages_source_system))
                     if (LanguageSource.KEYBOARD in row.sources) SourceTag(stringResource(R.string.languages_source_keyboard))
                     if (LanguageSource.ADDED in row.sources) SourceTag(stringResource(R.string.languages_source_added), byYou = true)
                 }
@@ -362,7 +351,7 @@ private fun LanguageRow(item: LanguageItem, isMain: Boolean, ui: Locale, onTick:
     }
 }
 
-/** Where a language came from: Phone language, Keyboard, Added by you. */
+/** Where a language came from: System language, Keyboard, Added by you. */
 @Composable
 private fun SourceTag(text: String, byYou: Boolean = false) {
     Text(

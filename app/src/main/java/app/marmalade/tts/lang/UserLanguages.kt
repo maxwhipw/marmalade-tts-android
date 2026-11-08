@@ -4,7 +4,7 @@ import java.util.Locale
 
 /** Where a language in the user's list came from (#155). */
 enum class LanguageSource {
-    /** The app's own language or the phone's system language list. */
+    /** The app's own language or the system language list; its tag says "System language". */
     PHONE,
 
     /** An enabled keyboard's language (an input-method subtype with mode "keyboard"). */
