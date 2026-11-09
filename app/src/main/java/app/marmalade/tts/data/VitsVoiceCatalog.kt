@@ -36,14 +36,6 @@ object VitsVoiceCatalog {
     fun voiceId(voiceKey: String): String = "$ENGINE:$voiceKey"
 
     /**
-     * The pack id inside a VITS voice id, or null if [voiceId] isn't one.
-     *
-     * `vits-marmalade-v1:kk-issai-high#1` → `kk-issai-high`. Parsed rather than
-     * looked up so the picker's filter keeps working for a voice id stored by an
-     * older build whose pack the catalog no longer lists (the row is then simply
-     * unavailable, which is the honest answer).
-     */
-    /**
      * The catalog voice behind a VITS voice id, or null when [voiceId] isn't a
      * VITS id or names a pack/speaker this build doesn't ship. Lets a UI row
      * reach pack facts — the quality grade above all — from a Room row.
@@ -54,6 +46,14 @@ object VitsVoiceCatalog {
         return VoicePackCatalog.voiceByKey(ENGINE, key)
     }
 
+    /**
+     * The pack id inside a VITS voice id, or null if [voiceId] isn't one.
+     *
+     * `vits-marmalade-v1:kk-issai-high#1` → `kk-issai-high`. Parsed rather than
+     * looked up so the picker's filter keeps working for a voice id stored by an
+     * older build whose pack the catalog no longer lists (the row is then simply
+     * unavailable, which is the honest answer).
+     */
     fun packIdOf(voiceId: String): String? {
         val key = voiceId.substringAfter("$ENGINE:", missingDelimiterValue = "")
         if (key.isEmpty()) return null
