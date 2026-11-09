@@ -2,12 +2,14 @@ package app.marmalade.tts.di
 
 import android.os.SystemClock
 import android.util.Log
+import app.marmalade.tts.audio.watermark.Watermark
 import app.marmalade.tts.engine.EngineRegistry
 import app.marmalade.tts.playback.EngineLookup
 import app.marmalade.tts.playback.KeepalivePort
 import app.marmalade.tts.playback.Narrator
 import app.marmalade.tts.playback.NarratorConfig
 import app.marmalade.tts.playback.NarratorControl
+import app.marmalade.tts.playback.WatermarkPort
 import app.marmalade.tts.service.AudioFocusPort
 import app.marmalade.tts.service.AudioTrackOutput
 import app.marmalade.tts.service.EngineResidency
@@ -50,6 +52,7 @@ object NarratorModule {
         stats: NarratorStats,
         wakeLock: NarratorWakeLock,
         topApp: TopAppHold,
+        watermark: Watermark,
     ): Narrator = Narrator(
         engines = EngineLookup { name -> engines[name] },
         resolver = resolver,
@@ -69,6 +72,10 @@ object NarratorModule {
         // lock for a whole utterance and block TalkBack.
         config = NarratorConfig(todaysDepthOnly = true),
         log = { Log.d(NARRATOR_TAG, it) },
+        watermark = object : WatermarkPort {
+            override fun warmUp() = watermark.warmUpAsync()
+            override fun delay() = watermark.delayIfOn()
+        },
     ).also {
         focus.shell = it
         wakeLock.follow(it.state)

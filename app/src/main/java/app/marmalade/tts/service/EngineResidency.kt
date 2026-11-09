@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
+import app.marmalade.tts.audio.watermark.Watermark
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.engine.EngineRegistry
 import app.marmalade.tts.playback.ResidencyPort
@@ -82,17 +83,24 @@ class EngineResidency internal constructor(
      * triggered it going away. IO, never Main: `release()` blocks.
      */
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    /**
+     * Released by a sweep that keeps no engine resident: the watermark
+     * generator (#163), which only on-device syntheses use.
+     */
+    private val releaseWhenAllIdle: () -> Unit = {},
 ) : ResidencyPort {
     @Inject
     constructor(
         @ApplicationContext context: Context,
         settings: SettingsRepository,
         engines: EngineRegistry,
+        watermark: Watermark,
     ) : this(
         releasers = engines.onDevice.associateTo(LinkedHashMap()) { it.engineName to it::release },
         keepaliveMode = { settings.keepaliveMode.first() },
         clock = SystemClock::elapsedRealtime,
         lowMemory = { systemLowOnMemory(context) },
+        releaseWhenAllIdle = watermark::release,
     )
 
     /** Serializes sweeps so two triggers can't both decide to release the same engine. */
@@ -178,17 +186,20 @@ class EngineResidency internal constructor(
         val keepAll = !pressure && keepaliveMode() == KeepaliveMode.Persistent
         val idleLimitMs = if (pressure) minOf(PRESSURE_IDLE_MS, idleTimeoutMs) else idleTimeoutMs
         val now = clock()
+        var kept = 0
         for ((name, release) in releasers) {
             val why = synchronized(stateLock) {
                 // Re-checked here, inside the serialized section, and not at
                 // the top of the sweep: PocketEngine.release() CANCELS an
                 // in-flight synthesis, so a stale "idle" reading would cut a
                 // live utterance off mid-word.
-                if ((inFlight[name] ?: 0) > 0) return@synchronized null
-                if (keepAll || name == selected) return@synchronized null
                 val last = lastActivated[name]
                 val idle = if (last == null) Long.MAX_VALUE else now - last
-                if (idle <= idleLimitMs) return@synchronized null
+                if ((inFlight[name] ?: 0) > 0 || keepAll || name == selected || idle <= idleLimitMs) {
+                    // "Kept" means it may be loaded: used, selected or warm by choice.
+                    if (last != null || name == selected || keepAll) kept++
+                    return@synchronized null
+                }
                 evicting += name
                 if (idle == Long.MAX_VALUE) "never activated" else "idle ${idle / 1000}s"
             } ?: continue
@@ -206,6 +217,7 @@ class EngineResidency internal constructor(
                 }
             }
         }
+        if (kept == 0) releaseWhenAllIdle()
     }
 
     companion object {

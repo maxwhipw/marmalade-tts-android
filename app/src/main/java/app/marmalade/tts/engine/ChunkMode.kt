@@ -133,6 +133,24 @@ class LivePlaybackRate(val rate: StateFlow<Float>) : AbstractCoroutineContextEle
 }
 
 /**
+ * How much later than an engine emits it the listener hears its audio: the
+ * watermark sits between the engine and the output (#163), so audio emitted
+ * now reaches the queue only once marked. The paths that mark (system TTS,
+ * the in-app reader) carry this around the render with the marker's measured
+ * delay; an engine hands it to its [PlaybackHorizon] at each request's start
+ * ([PlaybackHorizon.delayedBy]). Absent (cloud voices, marking off, tests):
+ * no delay, exactly the behaviour from before the watermark.
+ */
+class MarkingDelay(val ms: () -> Long) : AbstractCoroutineContextElement(MarkingDelay) {
+    companion object Key : CoroutineContext.Key<MarkingDelay> {
+        private val NONE: () -> Long = { 0L }
+
+        /** The delay [context] carries, else none. */
+        fun of(context: CoroutineContext): () -> Long = context[MarkingDelay]?.ms ?: NONE
+    }
+}
+
+/**
  * One request's pace: the RTF chunk mode decides on (read once per request)
  * and the rate it is heard at, [rate] (live when [live] is given). An engine
  * asks [pieceMode] at each piece's start, so a speed change mid-segment
@@ -178,6 +196,13 @@ data class SliceEstimate(val renderMs: Double, val audioMs: Double)
  * Exact for the engines' slice grids (they know every later slice's frames
  * once a piece is planned); render time is wall time, audio lengths play in
  * audio ÷ [rate] ms.
+ *
+ * [pipelineMs]: everything released reaches the listener that much after
+ * it is rendered or released (the watermark's marking delay, [MarkingDelay],
+ * #163), the held audio too: a piece that must wait starts that much after
+ * its release, so it is released that much sooner. Slices still to render
+ * pay the delay on top of their render; when nothing is ahead it cancels
+ * out, and the hold is the one without marking.
  */
 fun holdMs(
     aheadMs: Double,
@@ -186,11 +211,12 @@ fun holdMs(
     rate: Float = 1f,
     margin: Double = PieceGate.RENDER_MARGIN,
     slowSlice: Double? = null,
+    pipelineMs: Double = 0.0,
 ): Double {
     val r = if (rate > 0f) rate.toDouble() else 1.0
     // Beyond the margin; 0 × an infinite estimate would be NaN.
     val slowExtra = ((slowSlice ?: margin) - margin).coerceAtLeast(0.0)
-    var arrives = 0.0
+    var arrives = pipelineMs
     var slowest = 0.0
     var before = bankedAudioMs / r
     var start = 0.0 // when the piece must start, from now
@@ -200,7 +226,7 @@ fun holdMs(
         start = maxOf(start, arrives + (if (slowExtra > 0.0) slowExtra * slowest else 0.0) - before)
         before += s.audioMs / r
     }
-    return if (start <= aheadMs) 0.0 else start
+    return if (start <= aheadMs) 0.0 else (start - pipelineMs).coerceAtLeast(0.0)
 }
 
 /** Whether a piece released now plays to its end without running dry ([holdMs] is 0). */
@@ -211,7 +237,8 @@ fun keepsUp(
     rate: Float = 1f,
     margin: Double = PieceGate.RENDER_MARGIN,
     slowSlice: Double? = null,
-): Boolean = holdMs(aheadMs, bankedAudioMs, rest, rate, margin, slowSlice) <= 0.0
+    pipelineMs: Double = 0.0,
+): Boolean = holdMs(aheadMs, bankedAudioMs, rest, rate, margin, slowSlice, pipelineMs) <= 0.0
 
 /**
  * Chunk mode's hold, per piece (see the file comment). A streaming engine
@@ -231,12 +258,15 @@ fun keepsUp(
  * [slowSlice] times its estimate ([SLOW_SLICE]; null: none, for an engine
  * whose estimates already allow for one). [onRelease] hears about each
  * piece that was held: how long after its first slice it went out, how many
- * slices went at once, and how many were still to render. Not thread-safe.
+ * slices went at once, and how many were still to render. [delayMs] (read
+ * at every check) is how much later than rendered the listener gets each
+ * slice ([holdMs]'s pipelineMs: the watermark, #163). Not thread-safe.
  */
 class PieceGate<T>(
     private val margin: Double = RENDER_MARGIN,
     private val slowSlice: Double? = SLOW_SLICE,
     private val rate: () -> Float = { 1f },
+    private val delayMs: () -> Long = { 0L },
     private val onRelease: (heldMs: Long, slices: Int, rest: Int) -> Unit = { _, _, _ -> },
 ) {
     private val held = ArrayList<T>()
@@ -306,7 +336,7 @@ class PieceGate<T>(
     fun endPiece(nowMs: Long): List<T> = if (held.isEmpty()) emptyList() else release(nowMs, 0)
 
     private fun check(nowMs: Long, aheadMs: Double, rest: List<SliceEstimate>): List<T> {
-        val wait = holdMs(aheadMs, heldAudioMs, rest, rate(), margin, slowSlice)
+        val wait = holdMs(aheadMs, heldAudioMs, rest, rate(), margin, slowSlice, delayMs().toDouble())
         if (wait > 0.0) {
             // Infinite: a length the engine can't bound yet; the next slice decides.
             dueAtMs = if (wait.isInfinite()) null else nowMs + Math.ceil(wait).toLong()
@@ -365,8 +395,9 @@ class TimedPieceGate<T>(
     onRelease: (heldMs: Long, slices: Int, rest: Int) -> Unit = { _, _, _ -> },
     private val nowMs: () -> Long = { System.nanoTime() / 1_000_000 },
     slowSlice: Double? = PieceGate.SLOW_SLICE,
+    delayMs: () -> Long = { 0L },
 ) {
-    private val gate = PieceGate<T>(slowSlice = slowSlice, rate = rate, onRelease = onRelease)
+    private val gate = PieceGate<T>(slowSlice = slowSlice, rate = rate, onRelease = onRelease, delayMs = delayMs)
     private val lock = Mutex()
     private var timer: Job? = null
 

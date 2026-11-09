@@ -344,6 +344,20 @@ fun interface KeepalivePort {
     fun onSessionStarted()
 }
 
+/** The watermark seen from the Narrator (#163); [None] for tests and builds without it. */
+interface WatermarkPort {
+    /** Load the marker now, so a session's first sound doesn't wait for it. */
+    fun warmUp()
+
+    /** How much later than emitted marked audio is heard (ms), or null when marking is off. */
+    fun delay(): (() -> Long)?
+
+    object None : WatermarkPort {
+        override fun warmUp() {}
+        override fun delay(): (() -> Long)? = null
+    }
+}
+
 interface SynthStatsPort {
     /** Time to first audio of one render job. */
     fun recordLatency(voiceId: String, engine: String, millis: Long, chars: Int)

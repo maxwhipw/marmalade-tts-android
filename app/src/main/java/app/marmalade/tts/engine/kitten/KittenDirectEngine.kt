@@ -12,6 +12,7 @@ import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.engine.EngineDevKnobs
 import app.marmalade.tts.engine.EngineNotInstalledException
 import app.marmalade.tts.engine.EngineThreads
+import app.marmalade.tts.engine.MarkingDelay
 import app.marmalade.tts.engine.OrtRunAbort
 import app.marmalade.tts.engine.PlaybackHorizon
 import app.marmalade.tts.engine.RenderMode
@@ -466,6 +467,8 @@ open class KittenDirectEngine @Inject constructor(
         expressiveness: Float?,
         sentencePauseMs: Int,
     ): Flow<SynthAudio> = channelFlow {
+        // Marked audio is heard later than emitted (#163): the horizon allows for it.
+        horizon.delayedBy(MarkingDelay.of(coroutineContext))
         // TTFA diagnostic: split "load wait" from the first render.
         // If loadMs > 0 on the first run after a cold start, the user is paying
         // load + warmup as part of TTFA — async warmup (P-D) might shave it
@@ -511,8 +514,9 @@ open class KittenDirectEngine @Inject constructor(
             },
             rate = pace::rate,
             onRelease = { heldMs, slices, rest ->
-                Log.d(PERF_TAG, "kitten chunk-mode release held=${heldMs}ms slices=$slices rest=$rest")
+                Log.d(PERF_TAG, "kitten chunk-mode release held=${heldMs}ms slices=$slices rest=$rest delay=${horizon.delayMs()}ms")
             },
+            delayMs = horizon::delayMs,
         )
         var firstSent = false
         try {

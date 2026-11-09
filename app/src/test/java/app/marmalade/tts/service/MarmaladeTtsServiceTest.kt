@@ -9,6 +9,9 @@ import android.speech.tts.TextToSpeech
 import androidx.test.core.app.ApplicationProvider
 import app.marmalade.tts.audio.EffectBlock
 import app.marmalade.tts.audio.EffectResolver
+import app.marmalade.tts.audio.watermark.MarkingLatency
+import app.marmalade.tts.audio.watermark.Watermark
+import app.marmalade.tts.audio.watermark.WatermarkModel
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
@@ -32,11 +35,15 @@ import app.marmalade.tts.preprocessing.EngineProfiles
 import app.marmalade.tts.preprocessing.Preprocessor
 import app.marmalade.tts.preprocessing.PreprocessingRules
 import java.util.Locale
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
 import kotlin.math.sin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import app.marmalade.tts.engine.EngineRegistry
+import app.marmalade.tts.engine.MarkingDelay
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -125,6 +132,10 @@ class MarmaladeTtsServiceTest {
         // only the VITS-routing ones.
         setField(service, "vits", fakeVits)
         setField(service, "voiceDao", fakeDao)
+        // A mark of zero: the audio comes out as the engine made it, so the
+        // tests below compare against the engine's PCM. The watermark's own
+        // tests set a real offset.
+        setField(service, "watermark", watermarkAdding(0f))
         setField(service, "preprocessor", preprocessor)
         setField(service, "settings", fakeSettings)
         // effectResolver is only touched on the alias-routing branch, which
@@ -1806,6 +1817,89 @@ class MarmaladeTtsServiceTest {
         method.invoke(request, language, country, "")
     }
 
+    /** A [Watermark] whose "generator" adds [level] to every 16 kHz sample, marking on [executor] (the calling thread by default). */
+    private fun watermarkAdding(level: Float, executor: Executor = Executor { it.run() }) =
+        Watermark({ WatermarkModel { FloatArray(it.size) { level } } }, { true }, executor, {})
+
+    private fun pcmOf(callback: FakeSynthesisCallback): ShortArray {
+        val b = callback.bytes.toByteArray()
+        return ShortArray(b.size / 2) { ((b[2 * it].toInt() and 0xFF) or (b[2 * it + 1].toInt() shl 8)).toShort() }
+    }
+
+    // -- the watermark is the last step on both paths (#163) ---------------
+
+    @Test
+    fun onSynthesizeText_streaming_isWatermarked() {
+        fakeKokoroDirectEngine.nextPcm = ShortArray(30_000) { (it % 200).toShort() }
+        setField(service, "watermark", watermarkAdding(0.01f))
+        val callback = FakeSynthesisCallback()
+        service.onSynthesizeText(newRequestWithVoice("hello world", "kokoro-direct-v1_0:af_bella"), callback)
+        val out = pcmOf(callback)
+        assertEquals(30_000, out.size)
+        // 0.01 of full scale on every sample; the resampler rings a little at
+        // each window's ends (a window holds at most one second, 24_000).
+        for (i in 100 until 29_900) if (i % 24_000 !in 100..23_900) continue else assertEquals("sample $i", (i % 200 + 328).toDouble(), out[i].toDouble(), 2.0)
+    }
+
+    @Test
+    fun onSynthesizeText_streaming_isWatermarkedOnItsOwnThread() {
+        // The production shape: marking on a thread of its own, not the caller's.
+        val exec = Executors.newSingleThreadExecutor()
+        try {
+            fakeKokoroDirectEngine.nextPcm = ShortArray(30_000) { (it % 200).toShort() }
+            setField(service, "watermark", watermarkAdding(0.01f, exec))
+            val callback = FakeSynthesisCallback()
+            service.onSynthesizeText(newRequestWithVoice("hello world", "kokoro-direct-v1_0:af_bella"), callback)
+            val out = pcmOf(callback)
+            assertEquals(30_000, out.size)
+            for (i in 100 until 29_900) if (i % 24_000 !in 100..23_900) continue else assertEquals("sample $i", (i % 200 + 328).toDouble(), out[i].toDouble(), 2.0)
+        } finally {
+            exec.shutdownNow()
+        }
+    }
+
+    @Test
+    fun onSynthesizeText_batchedEmotion_isWatermarked() {
+        fakeKokoroDirectEngine.nextPcm = ShortArray(30_000) { (it % 200).toShort() }
+        val plain = FakeSynthesisCallback()
+        service.onSynthesizeText(newRequestWithVoice("hello world 😭", "kokoro-direct-v1_0:af_bella"), plain)
+        setField(service, "watermark", watermarkAdding(0.01f))
+        val marked = FakeSynthesisCallback()
+        service.onSynthesizeText(newRequestWithVoice("hello world 😭", "kokoro-direct-v1_0:af_bella"), marked)
+        val a = pcmOf(plain)
+        val b = pcmOf(marked)
+        assertEquals(a.size, b.size)
+        assertTrue(a.isNotEmpty())
+        for (i in 100 until a.size - 100) if (i % 24_000 !in 100..23_900) continue else assertEquals("sample $i", (a[i] + 328).toDouble(), b[i].toDouble(), 2.0)
+    }
+
+    @Test
+    fun onSynthesizeText_streaming_engineAllowsForTheMarkingDelay() {
+        fakeKokoroDirectEngine.nextPcm = ShortArray(2_400)
+        service.onSynthesizeText(newRequestWithVoice("hello world", "kokoro-direct-v1_0:af_bella"), FakeSynthesisCallback())
+        assertEquals(listOf<Long?>(MarkingLatency.START_MS), fakeKokoroDirectEngine.markingDelays)
+    }
+
+    @Test
+    fun onSynthesizeText_markingOff_engineSeesNoDelay() {
+        setField(service, "watermark", Watermark({ WatermarkModel { FloatArray(it.size) } }, { false }, { it.run() }, {}))
+        fakeKokoroDirectEngine.nextPcm = ShortArray(2_400)
+        service.onSynthesizeText(newRequestWithVoice("hello world", "kokoro-direct-v1_0:af_bella"), FakeSynthesisCallback())
+        assertEquals(listOf<Long?>(null), fakeKokoroDirectEngine.markingDelays)
+    }
+
+    @Test
+    fun onSynthesizeText_cloudVoice_isNotWatermarked() {
+        installCloudVoices("bf_alice")
+        val cloud = FakeCloudEngine().apply { nextPcm = ShortArray(30_000) { (it % 200).toShort() } }
+        setField(service, "engines", EngineRegistry(listOf(fakeKokoroDirectEngine, fakeEngine, fakeVits, cloud)))
+        setField(service, "watermark", watermarkAdding(0.01f))
+        val callback = FakeSynthesisCallback()
+        service.onSynthesizeText(newRequestWithVoice("hello world", "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:bf_alice"), callback)
+        // Exactly the provider's audio: no mark added.
+        assertArrayEquals(cloud.nextPcm, pcmOf(callback))
+    }
+
     /** Set a (possibly private/lateinit) field by reflection. */
     private fun setField(target: Any, name: String, value: Any) {
         val field = target.javaClass.getDeclaredField(name)
@@ -1835,6 +1929,9 @@ internal class FakeSynthesisCallback(
     // CopyOnWriteArrayList: the onStop test polls events from the test
     // thread while the synth thread appends.
     val events: MutableList<Event> = java.util.concurrent.CopyOnWriteArrayList()
+
+    /** Every audio byte handed over, in order. */
+    val bytes = java.io.ByteArrayOutputStream()
     private var started = false
     private var finished = false
 
@@ -1848,6 +1945,7 @@ internal class FakeSynthesisCallback(
 
     override fun audioAvailable(buffer: ByteArray, offset: Int, length: Int): Int {
         events += Event.AudioAvailable(length)
+        synchronized(bytes) { bytes.write(buffer, offset, length) }
         return TextToSpeech.SUCCESS
     }
 
@@ -1966,6 +2064,9 @@ internal open class FakeKokoroDirectEngine(
     /** Track invocations for any test that wants to assert how synthesize was called. */
     val calls: MutableList<Triple<String, String, Float>> = mutableListOf()
 
+    /** The [MarkingDelay] each stream ran under (#163), null for none. */
+    val markingDelays: MutableList<Long?> = mutableListOf()
+
     /** phonemizationLanguage of each call, index-aligned with [calls]. */
     val languages: MutableList<String?> = mutableListOf()
 
@@ -2012,6 +2113,7 @@ internal open class FakeKokoroDirectEngine(
     ): Flow<SynthAudio> = kotlinx.coroutines.flow.flow {
         calls += Triple(text, voiceId, speed)
         languages += phonemizationLanguage
+        markingDelays += kotlinx.coroutines.currentCoroutineContext()[MarkingDelay]?.ms?.invoke()
         synthesizeException?.let { throw it }
         if (streamForever) {
             while (true) {
@@ -2183,6 +2285,9 @@ private fun fakeSharedEspeakData(): app.marmalade.tts.phonemizer.SharedEspeakDat
 internal class FakeCloudEngine : TtsEngine {
     override val engineName: String = CloudApiVoiceCatalog.ENGINE
     override val sampleRate: Int = 24_000
+
+    /** What a synthesis returns; nothing by default (the negotiation tests never synthesize). */
+    var nextPcm: ShortArray? = null
     override fun isInstalled(): Boolean = true
     override fun isLoaded(): Boolean = true
     override fun ensureModelLoaded() = Unit
@@ -2193,6 +2298,6 @@ internal class FakeCloudEngine : TtsEngine {
         phonemizationLanguage: String?,
         expressiveness: Float?,
         sentencePauseMs: Int,
-    ): SynthAudio = error("not used")
+    ): SynthAudio = SynthAudio(pcm = nextPcm ?: error("not used"), sampleRate = sampleRate)
     override fun release() = Unit
 }

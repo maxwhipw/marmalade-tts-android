@@ -1,0 +1,3 @@
+# Model weights and fixtures are bytes: never diff, merge or convert line endings in them.
+*.onnx binary
+*.bin binary

@@ -45,6 +45,8 @@ sealed interface OutputCommand {
         val sampleRate: Int,
         val effectBlocks: List<EffectBlock>,
         val tempo: Float,
+        /** Mark this session's audio (#163): every on-device voice; a cloud voice isn't marked. */
+        val watermark: Boolean = true,
     ) : OutputCommand
 
     /**

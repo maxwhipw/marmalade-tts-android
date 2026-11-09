@@ -191,6 +191,55 @@ class ChunkModeTest {
     }
 
     @Test
+    fun `a marking delay holds a piece until its later slices arrive marked in time (#163)`() {
+        // Slices rendered exactly as estimated, but everything reaches the
+        // listener 300 ms after it renders or is released, the held audio too.
+        val est = listOf(700.0, 700.0, 700.0)
+        val audio = listOf(1000.0, 1000.0, 1000.0)
+        val rest = est.zip(audio) { r, a -> SliceEstimate(r, a) }
+        val marked = listOf(est[0] + 300.0) + est.drop(1)
+        // Nothing ahead: released now, it starts 300 ms late and keeps up.
+        val now = holdMs(0.0, 700.0, rest, rate = 1f, margin = 1.0, pipelineMs = 300.0)
+        assertEquals(0.0, now, 1e-9)
+        assertEquals(0.0, stallMs(now + 300.0, 700.0, marked, audio, 1.0), 1e-9)
+        // Slower slices with 400 ms still playing ahead: the held audio is
+        // marked meanwhile, the slices are not. Without the delay it goes at
+        // once and stalls.
+        val est2 = listOf(1_000.0, 1_000.0, 1_000.0)
+        val rest2 = est2.zip(audio) { r, a -> SliceEstimate(r, a) }
+        val marked2 = listOf(est2[0] + 300.0) + est2.drop(1)
+        val plain = holdMs(400.0, 700.0, rest2, rate = 1f, margin = 1.0)
+        assertEquals(0.0, plain, 1e-9)
+        assertEquals(200.0, stallMs(400.0, 700.0, marked2, audio, 1.0), 1e-9)
+        // With it, held so the piece starts 600 ms from now: 300 + 300.
+        val held = holdMs(400.0, 700.0, rest2, rate = 1f, margin = 1.0, pipelineMs = 300.0)
+        assertEquals(300.0, held, 1e-9)
+        assertEquals(0.0, stallMs(maxOf(held + 300.0, 400.0), 700.0, marked2, audio, 1.0), 1e-9)
+        // A slow render with nothing ahead: the hold without marking, as the delay cancels.
+        val slow = listOf(SliceEstimate(1_000.0, 1_000.0), SliceEstimate(1_000.0, 1_000.0))
+        assertEquals(500.0, holdMs(0.0, 500.0, slow, margin = 1.0, pipelineMs = 300.0), 1e-9)
+        assertEquals(500.0, holdMs(0.0, 500.0, slow, margin = 1.0), 1e-9)
+        // No delay: exactly the hold from before.
+        assertEquals(plain, holdMs(0.0, 700.0, rest, rate = 1f, margin = 1.0, pipelineMs = 0.0), 0.0)
+        // Nothing left to render: nothing to make up.
+        assertEquals(0.0, holdMs(0.0, 700.0, emptyList(), pipelineMs = 300.0), 0.0)
+    }
+
+    @Test
+    fun `the gate reads the marking delay at every check (#163)`() {
+        var delay = 0L
+        val gate = PieceGate<String>(margin = 1.0, slowSlice = null, delayMs = { delay })
+        gate.startPiece(chunk = true)
+        // 300 ms still playing ahead.
+        assertEquals(listOf("s0"), gate.offer("s0", 500.0, 0, 300.0, { listOf(SliceEstimate(700.0, 1000.0)) }))
+        delay = 250
+        gate.startPiece(chunk = true)
+        assertEquals(emptyList<String>(), gate.offer("s1", 500.0, 1_000, 300.0, { listOf(SliceEstimate(700.0, 1000.0)) }))
+        // Starts 700 + 250 - 500 = 450 ms from now, its release 250 ms before.
+        assertEquals(1_200L, gate.dueAtMs)
+    }
+
+    @Test
     fun `nothing left to render keeps up`() {
         assertTrue(keepsUp(0.0, 0.0, emptyList()))
     }

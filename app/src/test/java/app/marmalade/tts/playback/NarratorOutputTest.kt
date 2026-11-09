@@ -41,6 +41,36 @@ class NarratorOutputTest {
     private fun NarratorHarness.opensOn(track: Track) = output.opens.filter { it.second == track }
 
     @Test
+    fun `on-device sessions are watermarked, cloud sessions not (#163)`() = runTest {
+        for (cloud in listOf(false, true)) {
+            val h = harness()
+            if (cloud) h.articleVoice = voice(engine = NarratorHarness.CLOUD_ENGINE, cloud = true)
+            h.open(article(1))
+            h.runUntil(what = "finished") { h.article.status == Status.Finished }
+            val begins = h.output.commands.map { it.second }.filterIsInstance<OutputCommand.Begin>()
+            assertTrue(begins.isNotEmpty())
+            assertTrue("cloud=$cloud", begins.all { it.watermark == !cloud })
+            h.done()
+        }
+    }
+
+    @Test
+    fun `on-device renders allow for the marking delay and warm the marker, cloud and unmarked ones don't (#163)`() = runTest {
+        for (case in listOf("on-device", "cloud", "marking off")) {
+            val h = harness()
+            if (case == "cloud") h.articleVoice = voice(engine = NarratorHarness.CLOUD_ENGINE, cloud = true)
+            if (case == "marking off") h.markingOn = false
+            h.open(article(1))
+            h.runUntil(what = "finished") { h.article.status == Status.Finished }
+            val engine = if (case == "cloud") h.cloudEngine else h.kokoro
+            assertTrue(case, engine.markingDelays.isNotEmpty())
+            assertEquals(case, if (case == "on-device") 250L else null, engine.markingDelays.distinct().single())
+            assertEquals(case, case != "cloud", h.watermarkWarmUps > 0)
+            h.done()
+        }
+    }
+
+    @Test
     fun `15 - cool paragraph boundaries - no gap, one track for the session, every frame heard`() = runTest {
         val h = harness()
         val segs = article(4)

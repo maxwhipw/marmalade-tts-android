@@ -1,0 +1,13 @@
+# Python 3.11.15; torch from https://download.pytorch.org/whl/cpu
+torch==2.15.0+cpu
+torchaudio==2.11.1+cpu
+audioseal==0.2.1
+onnx==1.23.2
+onnxscript==0.7.2
+onnxruntime==1.26.0
+numpy==2.4.6
+soundfile==0.14.0
+scipy==1.17.1
+# simulate.py only (and ffmpeg on the PATH)
+librosa
+pesq

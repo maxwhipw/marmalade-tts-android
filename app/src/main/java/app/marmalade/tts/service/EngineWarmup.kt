@@ -1,6 +1,7 @@
 package app.marmalade.tts.service
 
 import android.util.Log
+import app.marmalade.tts.audio.watermark.Watermark
 import app.marmalade.tts.engine.EngineRegistry
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -27,9 +28,13 @@ import kotlinx.coroutines.launch
  * load is idempotent + internally locked, so concurrent triggers are safe.
  */
 @Singleton
-class EngineWarmup @Inject constructor(
+class EngineWarmup internal constructor(
     private val engines: EngineRegistry,
+    /** Loads the watermark generator (#163): every on-device synthesis needs it. */
+    private val warmWatermark: () -> Unit = {},
 ) {
+    @Inject constructor(engines: EngineRegistry, watermark: Watermark) : this(engines, watermark::warmUpAsync)
+
     // Application-lifetime scope; never cancelled (singletons live as long
     // as the process). IO because ensureModelLoaded reads model bytes off
     // disk before handing to JNI.
@@ -42,10 +47,12 @@ class EngineWarmup @Inject constructor(
             // included, so Persistent keepalive keeps it resident:
             // EngineResidency releases it too, and a load/release pair that
             // skipped it was asymmetric.
+            var loaded = false
             for (engine in engines.warmable) {
                 val name = engine.engineName
                 try {
                     engine.ensureModelLoaded()
+                    loaded = true
                     Log.d(TAG, "$name engine warm-up complete")
                 } catch (ex: Exception) {
                     // Not-installed is the common case; real failures will
@@ -53,6 +60,8 @@ class EngineWarmup @Inject constructor(
                     Log.d(TAG, "$name engine warm-up skipped: ${ex.message}")
                 }
             }
+            // Only with an engine to mark: a fresh install has none yet.
+            if (loaded) warmWatermark()
         }
     }
 
