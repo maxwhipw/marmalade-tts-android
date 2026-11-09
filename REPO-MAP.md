@@ -66,7 +66,10 @@ build tools outside Gradle), so R8's renaming doesn't matter and no
 debug-only hook is needed. The rc package's engine bundles are installed
 once through its own UI (not debuggable, so nothing can be copied in).
 Unit tests can't catch what it catches: v1.1.0's German died on ICU regex
-(#22) while every JVM test passed. Kokoro's accented de/bg rows send that
+(#22) while every JVM test passed; so did a Chinese clock pattern on main
+(`[:：]…[0-9:]`, ICU reads `[:`…`:]` as a property name), which
+`IcuRegexSyntaxTest` now catches with a source scan: escape colons in
+regex character classes. Kokoro's accented de/bg rows send that
 request language with a Kokoro voice. On system TTS the request's language
 is the prior of `LanguageRoute` (#134, see "Language of unclear text"), so
 those sentences are checked to detect as that language (German, since #59) or
