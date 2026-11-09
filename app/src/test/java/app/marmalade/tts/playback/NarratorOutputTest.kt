@@ -41,6 +41,20 @@ class NarratorOutputTest {
     private fun NarratorHarness.opensOn(track: Track) = output.opens.filter { it.second == track }
 
     @Test
+    fun `on-device sessions are watermarked, cloud sessions not (#163)`() = runTest {
+        for (cloud in listOf(false, true)) {
+            val h = harness()
+            if (cloud) h.articleVoice = voice(engine = NarratorHarness.CLOUD_ENGINE, cloud = true)
+            h.open(article(1))
+            h.runUntil(what = "finished") { h.article.status == Status.Finished }
+            val begins = h.output.commands.map { it.second }.filterIsInstance<OutputCommand.Begin>()
+            assertTrue(begins.isNotEmpty())
+            assertTrue("cloud=$cloud", begins.all { it.watermark == !cloud })
+            h.done()
+        }
+    }
+
+    @Test
     fun `15 - cool paragraph boundaries - no gap, one track for the session, every frame heard`() = runTest {
         val h = harness()
         val segs = article(4)

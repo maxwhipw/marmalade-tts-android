@@ -1052,7 +1052,7 @@ class Narrator(
             if (!s.begun) {
                 val first = firstWritable(s) ?: return
                 output.submit(
-                    OutputCommand.Begin(track, s.id, s.epoch, first.sampleRate, s.voice!!.effectBlocks, s.tempo),
+                    OutputCommand.Begin(track, s.id, s.epoch, first.sampleRate, s.voice!!.effectBlocks, s.tempo, watermark = !s.voice!!.cloud),
                 )
                 s.begun = true
                 if (track == Track.Interrupt) interruptOpen = true
