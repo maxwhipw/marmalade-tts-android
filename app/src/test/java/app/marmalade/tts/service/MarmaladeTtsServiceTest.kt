@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import app.marmalade.tts.engine.EngineRegistry
 import app.marmalade.tts.engine.MarkingDelay
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -1869,6 +1870,18 @@ class MarmaladeTtsServiceTest {
         assertEquals(listOf<Long?>(null), fakeKokoroDirectEngine.markingDelays)
     }
 
+    @Test
+    fun onSynthesizeText_cloudVoice_isNotWatermarked() {
+        installCloudVoices("bf_alice")
+        val cloud = FakeCloudEngine().apply { nextPcm = ShortArray(30_000) { (it % 200).toShort() } }
+        setField(service, "engines", EngineRegistry(listOf(fakeKokoroDirectEngine, fakeEngine, fakeVits, cloud)))
+        setField(service, "watermark", watermarkAdding(0.01f))
+        val callback = FakeSynthesisCallback()
+        service.onSynthesizeText(newRequestWithVoice("hello world", "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:bf_alice"), callback)
+        // Exactly the provider's audio: no mark added.
+        assertArrayEquals(cloud.nextPcm, pcmOf(callback))
+    }
+
     private fun setField(target: Any, name: String, value: Any) {
         val field = target.javaClass.getDeclaredField(name)
         field.isAccessible = true
@@ -2253,6 +2266,9 @@ private fun fakeSharedEspeakData(): app.marmalade.tts.phonemizer.SharedEspeakDat
 internal class FakeCloudEngine : TtsEngine {
     override val engineName: String = CloudApiVoiceCatalog.ENGINE
     override val sampleRate: Int = 24_000
+
+    /** What a synthesis returns; nothing by default (the negotiation tests never synthesize). */
+    var nextPcm: ShortArray? = null
     override fun isInstalled(): Boolean = true
     override fun isLoaded(): Boolean = true
     override fun ensureModelLoaded() = Unit
@@ -2263,6 +2279,6 @@ internal class FakeCloudEngine : TtsEngine {
         phonemizationLanguage: String?,
         expressiveness: Float?,
         sentencePauseMs: Int,
-    ): SynthAudio = error("not used")
+    ): SynthAudio = SynthAudio(pcm = nextPcm ?: error("not used"), sampleRate = sampleRate)
     override fun release() = Unit
 }
