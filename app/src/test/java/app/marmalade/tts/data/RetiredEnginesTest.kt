@@ -262,6 +262,47 @@ class RetiredEnginesTest {
     }
 
     @Test
+    fun `the migration records what it moved, once`() = runTest {
+        val nicole = KokoroDirectVoiceCatalog.voiceId("af_nicole")
+        val azelma = PocketVoiceCatalog.voiceId("azelma")
+        val aliases = FakeAliasDao(
+            listOf(
+                alias("a1", nicole).copy(name = "Reader"),
+                alias("a2", "kitten-direct-v0_8:bella").copy(name = "Kitten"),
+            ),
+        )
+        val settings = FakeSettings(azelma)
+
+        repeat(2) { migrateRetiredVoices(allRetiredVoices, aliases, MemoryVoiceDao(emptyList()), settings) }
+
+        assertEquals(
+            listOf(
+                RetiredVoiceMove("Reader", nicole, KokoroDirectVoiceCatalog.voiceId("af_bella")),
+                RetiredVoiceMove(null, azelma, PocketVoiceCatalog.voiceId("mary")),
+            ),
+            settings.retiredVoiceMoves.first(),
+        )
+    }
+
+    @Test
+    fun `a user on none of the dropped voices gets no record`() = runTest {
+        val aliases = FakeAliasDao(listOf(alias("a1", KokoroDirectVoiceCatalog.voiceId("af_heart"))))
+        val settings = FakeSettings(PocketVoiceCatalog.voiceId("mary"))
+        migrateRetiredVoices(allRetiredVoices, aliases, MemoryVoiceDao(emptyList()), settings)
+        assertEquals(emptyList<RetiredVoiceMove>(), settings.retiredVoiceMoves.first())
+    }
+
+    @Test
+    fun `the moves record round-trips through its stored form`() {
+        val moves = listOf(
+            RetiredVoiceMove("Morning: news, read slowly", "kokoro-direct-v1_0:am_echo", "kokoro-direct-v1_0:am_santa"),
+            RetiredVoiceMove(null, "pocket-tts-de:fantine", "pocket-tts-de:mary"),
+        )
+        assertEquals(moves, RetiredVoiceMove.decode(RetiredVoiceMove.encode(moves)))
+        assertEquals(emptyList<RetiredVoiceMove>(), RetiredVoiceMove.decode(null))
+    }
+
+    @Test
     fun `an empty voice retirement map touches nothing`() = runTest {
         val aliases = FakeAliasDao(listOf(alias("primary", marius)))
         val voices = MemoryVoiceDao(listOf(voice(marius)))

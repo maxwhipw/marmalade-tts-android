@@ -56,7 +56,9 @@ internal val allRetiredVoices: Map<String, String> =
  * quality, replaced by `alba`). Aliases move with
  * [VoiceAliasDao.repointVoice] and keep their ids, so the primary alias,
  * per-app routes and fallback pointers follow them; the default voice moves
- * the same way; the retired voice rows go, so nothing offers them.
+ * the same way; the retired voice rows go, so nothing offers them. What
+ * moved is added to [SettingsRepository.retiredVoiceMoves] for a one-time
+ * notice (#160).
  * Idempotent (a second run finds nothing to move) and a no-op for an empty
  * [retired].
  */
@@ -67,7 +69,41 @@ internal suspend fun migrateRetiredVoices(
     settings: SettingsRepository,
 ) {
     if (retired.isEmpty()) return
+    val moved = aliases.getAll().first().mapNotNull { alias ->
+        retired[alias.voiceId]?.let { RetiredVoiceMove(alias.name, alias.voiceId, it) }
+    }.toMutableList()
     for ((from, to) in retired) aliases.repointVoice(from, to)
-    retired[settings.defaultVoiceId.first()]?.let { settings.setDefaultVoiceId(it) }
+    val defaultVoice = settings.defaultVoiceId.first()
+    retired[defaultVoice]?.let {
+        settings.setDefaultVoiceId(it)
+        moved += RetiredVoiceMove(aliasName = null, from = defaultVoice, to = it)
+    }
     for (from in retired.keys) voices.deleteById(from)
+    settings.addRetiredVoiceMoves(moved)
+}
+
+/**
+ * One thing start-up moved off a retired voice: the alias named
+ * [aliasName], or the default voice when that is null, went from voice id
+ * [from] to [to].
+ */
+data class RetiredVoiceMove(val aliasName: String?, val from: String, val to: String) {
+    internal companion object {
+        // Control characters no alias name or voice id contains: one record
+        // per move, three fields each (an empty name is the default voice).
+        private const val RECORD = '\u001E'
+        private const val FIELD = '\u001F'
+
+        fun encode(moves: List<RetiredVoiceMove>): String =
+            moves.joinToString(RECORD.toString()) { move ->
+                listOf(move.aliasName.orEmpty(), move.from, move.to).joinToString(FIELD.toString())
+            }
+
+        fun decode(stored: String?): List<RetiredVoiceMove> =
+            stored.orEmpty().split(RECORD).mapNotNull { record ->
+                val fields = record.split(FIELD)
+                if (fields.size != 3) return@mapNotNull null
+                RetiredVoiceMove(fields[0].ifEmpty { null }, fields[1], fields[2])
+            }
+    }
 }
