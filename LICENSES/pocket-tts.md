@@ -112,7 +112,7 @@ was in v21 but not offered by the app since 2026-10-09, and v27 drops it.
 
 | Voice | Source | Dataset | License |
 |---|---|---|---|
-| `alba` | `alba-mackenna/casual.wav` | Alba Mackenna | **CC-BY-4.0** |
+| `alba` | `alba-mackenna/casual.wav` | Alba MacKenna | **CC-BY-4.0** |
 | `azelma` | `vctk/p303_023_enhanced.wav` | VCTK | **CC-BY-4.0** |
 | `eponine` | `vctk/p262_023_enhanced.wav` | VCTK | **CC-BY-4.0** |
 | `fantine` | `vctk/p244_023_enhanced.wav` | VCTK | **CC-BY-4.0** |
@@ -168,7 +168,7 @@ CC-BY-4.0 (section 1).
 The CC-BY-4.0 voices and `jenny` require attribution. The reference recordings are
 derived from:
 
-- **`alba`** — "Alba Mackenna", released by Kyutai under CC-BY-4.0
+- **`alba`** — "Alba MacKenna", released by Kyutai under CC-BY-4.0
   (`kyutai/tts-voices`, `alba-mackenna/`).
 - **`azelma`, `eponine`, `fantine`** — the **CSTR VCTK Corpus**
   (speakers p303, p262, p244), Centre for Speech Technology Research,

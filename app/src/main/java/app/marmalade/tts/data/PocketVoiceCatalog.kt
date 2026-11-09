@@ -136,7 +136,7 @@ object PocketVoiceCatalog {
      * no longer offered.
      */
     fun creditFor(voiceKey: String): VoiceCredit? = when (voiceKey) {
-        "alba" -> VoiceCredit(source = "Alba Mackenna (Kyutai)", license = "CC BY 4.0")
+        "alba" -> VoiceCredit(source = "Alba MacKenna (Kyutai)", license = "CC BY 4.0")
         in VCTK_VOICE_KEYS -> VoiceCredit(source = "VCTK (University of Edinburgh)", license = "CC BY 4.0")
         "javert", in KYUTAI_DONOR_VOICE_KEYS -> VoiceCredit(donor = true, license = "CC0")
         "jenny" -> VoiceCredit(source = "Dioco")

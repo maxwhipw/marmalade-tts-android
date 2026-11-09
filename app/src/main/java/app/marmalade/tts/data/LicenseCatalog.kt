@@ -468,7 +468,7 @@ object LicenseCatalog {
             copyright = listOf(
                 "CSTR VCTK Corpus — Centre for Speech Technology Research, " +
                     "University of Edinburgh (azelma, eponine, fantine)",
-                "\"Alba Mackenna\" — Kyutai (alba)",
+                "\"Alba MacKenna\" — Kyutai (alba)",
             ),
             note = "Voices: alba, azelma, eponine, fantine.",
         ),

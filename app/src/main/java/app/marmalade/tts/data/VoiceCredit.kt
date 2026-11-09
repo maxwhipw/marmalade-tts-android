@@ -12,7 +12,7 @@ import app.marmalade.tts.install.VoicePackCatalog
  * Proper names and licence names are shown as written in every language;
  * only [donor]'s "Voice donor" and [modelBy]'s "model by" are translated.
  *
- * @property source  Who recorded or released the voice, e.g. "Alba Mackenna (Kyutai)".
+ * @property source  Who recorded or released the voice, e.g. "Alba MacKenna (Kyutai)".
  * @property license Short licence name of the voice data, e.g. "CC BY 4.0"; null when it is bespoke.
  * @property donor   An anonymous voice donor (shown as "Voice donor").
  * @property modelBy Who trained the model, when that is part of the attribution.
