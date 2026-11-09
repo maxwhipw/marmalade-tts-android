@@ -1182,7 +1182,11 @@ class Narrator(
                     s.heardStartAt = clock()
                     trimHeard(s)
                 }
-                if (s.status == Status.Buffering) s.status = Status.Playing
+                if (s.status == Status.Buffering) {
+                    s.status = Status.Playing
+                    // The first sound (or the end of a wait): logcat's measure of time to first audio.
+                    log("playing session=${s.id} seg=${event.tag.segment} chunk=${event.tag.chunk}")
+                }
             }
             is OutputEvent.ChunkFinished -> {
                 val s = sessionById(event.tag.sessionId) ?: return
