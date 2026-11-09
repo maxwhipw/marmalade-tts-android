@@ -7,6 +7,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import app.marmalade.tts.engine.EngineDevKnobs
+import app.marmalade.tts.engine.OrtRunAbort
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.InputStream
 import java.nio.ByteBuffer
@@ -59,11 +60,16 @@ class Watermark internal constructor(
     )
 
     private val lock = Any()
-    private var model: WatermarkModel? = null
+    /** Volatile: a stop reads it without waiting for a load holding [lock]. */
+    @Volatile private var model: WatermarkModel? = null
     private var marker: Watermarker? = null
 
     /** A load that failed stays failed (a broken install): each window then goes out unmarked at once. */
     private var loadError: Exception? = null
+
+    /** The window being marked now, so a stop aborts its own run and nobody else's. */
+    private val runLock = Any()
+    private var markingFor: Any? = null
 
     /** How long audio waits to be marked on this phone, for the engines' pacing. */
     private val latency = MarkingLatency()
@@ -104,7 +110,15 @@ class Watermark internal constructor(
         info("stage rate=$sampleRate delay=${delayMs()}ms")
         return WatermarkStage(
             sampleRate = sampleRate,
-            mark = { window -> marker().mark(window, sampleRate) },
+            mark = { window ->
+                val m = marker()
+                synchronized(runLock) { markingFor = window }
+                try {
+                    m.mark(window, sampleRate)
+                } finally {
+                    synchronized(runLock) { markingFor = null }
+                }
+            },
             executor = executor,
             minWindowFrames = sampleRate * minWindowMs / 1000,
             maxWindowFrames = sampleRate * maxWindowMs / 1000,
@@ -115,6 +129,7 @@ class Watermark internal constructor(
                 if (submittedNs >= readySinceNs) latency.record((readyNs - submittedNs) / 1_000_000)
             },
             trace = trace(),
+            abort = { window -> synchronized(runLock) { if (markingFor === window) model?.abort() } },
         )
     }
 
@@ -208,13 +223,31 @@ internal class OrtWatermarkModel(model: ByteBuffer, threads: Int) : WatermarkMod
         },
     )
 
-    override fun watermark16k(audio: FloatArray): FloatArray =
-        OnnxTensor.createTensor(env, FloatBuffer.wrap(audio), longArrayOf(1, 1, audio.size.toLong())).use { input ->
-            session.run(mapOf("audio" to input)).use { result ->
-                val out = (result[0] as OnnxTensor).floatBuffer
-                FloatArray(out.remaining()).also { out.get(it) }
+    /** The run in flight; [abort] terminates it. Set, cleared and closed under [runLock], so a terminate never meets a closed handle. */
+    private val runLock = Any()
+    private var running: OrtRunAbort? = null
+
+    override fun watermark16k(audio: FloatArray): FloatArray {
+        val abort = OrtRunAbort()
+        synchronized(runLock) { running = abort }
+        try {
+            return OnnxTensor.createTensor(env, FloatBuffer.wrap(audio), longArrayOf(1, 1, audio.size.toLong())).use { input ->
+                session.run(mapOf("audio" to input), abort.options).use { result ->
+                    val out = (result[0] as OnnxTensor).floatBuffer
+                    FloatArray(out.remaining()).also { out.get(it) }
+                }
+            }
+        } finally {
+            synchronized(runLock) {
+                running = null
+                abort.close()
             }
         }
+    }
+
+    override fun abort() {
+        synchronized(runLock) { running?.terminate() }
+    }
 
     override fun close() = session.close()
 }

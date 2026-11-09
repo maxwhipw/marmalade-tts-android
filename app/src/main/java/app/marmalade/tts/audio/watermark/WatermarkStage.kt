@@ -22,15 +22,21 @@ import java.util.concurrent.Executor
  * there, plus 0.1 s of context) outruns the audio. [WatermarkWindows] keeps
  * the 20 ms grid across windows of any length.
  *
- * If marking throws, that window goes out unmarked and [log] says so: speech
- * a screen reader is waiting for matters more than the label.
+ * If marking throws, that window goes out unmarked and [log]
+ * says so: speech a screen reader is waiting for matters more than the label.
+ *
+ * [clear] (the listener stopped: a TalkBack swipe, a reader tap) makes the
+ * stream's queued windows no-ops and asks [abort] to stop its window being
+ * marked, if one is: the marker thread is shared, and the next utterance must not wait
+ * behind work nobody will hear.
  *
  * [onMarked] times the marker for the engines' pacing ([MarkingLatency]):
  * for each piece submitted while nothing else waited for a window, when it
  * went in and when its first samples were ready ([clock] nanoseconds); the
  * rest of a long piece is marked faster than its start plays. A piece queued
  * behind others waits while they play, which costs the listener nothing, so
- * it isn't timed.
+ * it isn't timed; nor is a window that waited for the shared marker thread
+ * (another stage's window, or a cleared one being stopped).
  *
  * The producer side ([submit], [flush], [skip], [poll], [clear]) may be one
  * thread; [onReady] is called on the executor's thread when marked audio is
@@ -48,6 +54,7 @@ class WatermarkStage<T>(
     private val onMarked: (submittedNs: Long, readyNs: Long) -> Unit = { _, _ -> },
     private val clock: () -> Long = System::nanoTime,
     private val trace: ((String) -> Unit)? = null,
+    private val abort: (WatermarkWindows.Window) -> Unit = {},
 ) {
     /** Marked samples of one submitted piece, or part of it ([first]: its start), with that piece's tag. */
     class Segment<T>(val pcm: ShortArray, val tag: T, val first: Boolean)
@@ -75,6 +82,9 @@ class WatermarkStage<T>(
     private var playsUntilNs = 0L
 
     private var busy = false
+
+    /** The window scheduled or being marked, while [busy]. */
+    private var inFlight: WatermarkWindows.Window? = null
     private var flushTo = 0L
     private var generation = 0
 
@@ -126,9 +136,11 @@ class WatermarkStage<T>(
         Segment(pcm, item.tag, first)
     }
 
-    /** Drop everything; the next submit starts a new stream. A window being marked is thrown away. */
+    /** Drop everything; the next submit starts a new stream. A window being marked is stopped and thrown away. */
     fun clear() {
-        synchronized(lock) {
+        val marking = synchronized(lock) {
+            val wasMarking = inFlight
+            inFlight = null
             generation++
             windows = WatermarkWindows(sampleRate)
             items.clear()
@@ -140,7 +152,9 @@ class WatermarkStage<T>(
             submitted = 0
             marked = 0
             playsUntilNs = 0
+            wasMarking
         }
+        if (marking != null) abort(marking)
     }
 
     private fun schedule() {
@@ -151,8 +165,10 @@ class WatermarkStage<T>(
             if (available == 0 || (available < minWindowFrames && w.taken >= flushTo)) return
             val window = w.take(windowCap()) ?: return
             busy = true
+            inFlight = window
             val gen = generation
-            Runnable { run(window, gen) }
+            val scheduledNs = clock()
+            Runnable { run(window, gen, scheduledNs) }
         }
         executor.execute(job)
     }
@@ -165,23 +181,30 @@ class WatermarkStage<T>(
         return ahead.coerceIn(minOf(sampleRate * MIN_WINDOW_MS / 1000, maxWindowFrames), maxWindowFrames)
     }
 
-    private fun run(window: WatermarkWindows.Window, gen: Int) {
+    private fun run(window: WatermarkWindows.Window, gen: Int, scheduledNs: Long) {
+        // A cleared stream's window: nobody will hear it.
+        if (stale(gen)) return
         val startNs = clock()
         val out = try {
             mark(window)
         } catch (e: Exception) {
+            // Stopped by clear(): not a failure.
+            if (stale(gen)) return
             log("watermark failed, ${window.frames} frames go out unmarked: $e")
             window.input.copyOfRange(window.discard, window.discard + window.frames)
         }
+        // Waited for the marker thread: its pieces' times say nothing about this stream.
+        val timedWindow = startNs - scheduledNs <= QUEUED_SLACK_NS
         val timed = synchronized(lock) {
             if (gen != generation) return
             addReady(out)
             marked += out.size
             busy = false
+            inFlight = null
             val now = clock()
             playsUntilNs = maxOf(playsUntilNs, now) + out.size * 1_000_000_000L / sampleRate
-            items.filter { it.start < marked && it.submittedNs != UNTIMED }.map { item ->
-                (item.submittedNs to now).also { item.submittedNs = UNTIMED }
+            items.filter { it.start < marked && it.submittedNs != UNTIMED }.mapNotNull { item ->
+                (item.submittedNs to now).takeIf { timedWindow }.also { item.submittedNs = UNTIMED }
             }
         }
         for ((submittedNs, readyNs) in timed) onMarked(submittedNs, readyNs)
@@ -192,6 +215,8 @@ class WatermarkStage<T>(
         onReady()
         schedule()
     }
+
+    private fun stale(gen: Int) = synchronized(lock) { gen != generation }
 
     private fun addReady(pcm: ShortArray) {
         if (readyStart > 0) {
@@ -208,5 +233,8 @@ class WatermarkStage<T>(
         const val MIN_WINDOW_MS = 300
 
         private const val UNTIMED = Long.MIN_VALUE
+
+        /** A window that started later than this after it was scheduled waited for the marker thread. */
+        private const val QUEUED_SLACK_NS = 20_000_000L
     }
 }

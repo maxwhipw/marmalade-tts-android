@@ -1,6 +1,10 @@
 package app.marmalade.tts.audio.watermark
 
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -231,4 +235,65 @@ class WatermarkStageTest {
         exec.runAll()
         assertEquals(listOf(0L to 300L), timed)
     }
+
+    @Test
+    fun `a cleared stream's queued window is never marked`() {
+        val exec = ManualExecutor()
+        val mark = PhaseMark(480)
+        val stage = WatermarkStage<Int>(24_000, mark, exec, minWindowFrames = 0, maxWindowFrames = 24_000)
+        stage.submit(ShortArray(10_000), 0)
+        stage.flush()
+        stage.clear()
+        exec.runAll()
+        assertTrue(mark.windows.isEmpty())
+        assertNull(stage.poll())
+        assertTrue(stage.idle)
+    }
+
+    @Test
+    fun `clear stops the window being marked, and only then`() {
+        val exec = Executors.newSingleThreadExecutor()
+        try {
+            val started = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            val aborts = AtomicInteger()
+            val stage = WatermarkStage<Int>(
+                24_000,
+                { w -> started.countDown(); release.await(5, TimeUnit.SECONDS); ShortArray(w.frames) { 7 } },
+                exec, minWindowFrames = 0, maxWindowFrames = 24_000,
+                abort = { _ -> aborts.incrementAndGet(); release.countDown() },
+            )
+            stage.clear() // idle: nothing to stop
+            assertEquals(0, aborts.get())
+            stage.submit(ShortArray(10_000), 0)
+            stage.flush()
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            stage.clear()
+            assertEquals(1, aborts.get())
+            // What the stopped window made is thrown away; the next stream starts clean.
+            exec.submit {}.get(5, TimeUnit.SECONDS)
+            assertNull(stage.poll())
+            assertTrue(stage.idle)
+        } finally {
+            exec.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `a window that waited for the marker thread isn't timed`() {
+        val exec = ManualExecutor()
+        var now = 0L
+        val timed = ArrayList<Pair<Long, Long>>()
+        val stage = WatermarkStage<Int>(
+            24_000, PhaseMark(480), exec, minWindowFrames = 0, maxWindowFrames = 24_000,
+            onMarked = { a, b -> timed += a to b }, clock = { now },
+        )
+        stage.submit(ShortArray(2_400), 0)
+        stage.flush()
+        now = 100_000_000L // another stage's window held the thread for 100 ms
+        exec.runAll()
+        assertTrue(timed.isEmpty())
+        assertEquals(2_400, drain(stage).sumOf { it.pcm.size })
+    }
+
 }

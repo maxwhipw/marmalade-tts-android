@@ -2,11 +2,17 @@ package app.marmalade.tts.audio.watermark
 
 import app.marmalade.tts.engine.MarkingDelay
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -103,6 +109,55 @@ class MarkedInOrderTest {
         } finally {
             exec.shutdown()
         }
+    }
+
+    @Test
+    fun `a stop mid-utterance stops the producer, clears the stage and returns`() = runBlocking {
+        val exec = Executors.newSingleThreadExecutor()
+        try {
+            var stage: WatermarkStage<Int>? = null
+            val emitted = AtomicInteger()
+            val stopped = IllegalStateException("audioAvailable refused: client stopped")
+            val thrown = runCatching {
+                markedInOrder(
+                    stage = { ready -> WatermarkStage<Int>(24_000, PhaseMark(480), exec, 0, 24_000, onReady = ready).also { stage = it } },
+                    produce = { emit ->
+                        while (true) {
+                            emit(ShortArray(2_400), emitted.incrementAndGet())
+                            delay(5) // the engine renders on
+                        }
+                    },
+                    consume = { _, tag, _ -> if (tag >= 3) throw stopped },
+                )
+            }.exceptionOrNull()
+            // Coroutines may hand back a copy (stack-trace recovery): compare the message.
+            assertEquals(stopped.message, thrown?.message)
+            val after = emitted.get()
+            delay(100)
+            assertEquals("the producer stopped", after, emitted.get())
+            exec.submit {}.get(5, TimeUnit.SECONDS)
+            assertTrue(stage!!.idle)
+            assertEquals(0, stage!!.queuedFrames)
+        } finally {
+            exec.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `cancelled while waiting for a marked window, it returns and clears the stage`() = runBlocking {
+        val never = Executor { } // the marker never gets to it
+        var stage: WatermarkStage<Int>? = null
+        val job = launch(Dispatchers.Default) {
+            markedInOrder(
+                stage = { ready -> WatermarkStage<Int>(24_000, PhaseMark(480), never, 0, 24_000, onReady = ready).also { stage = it } },
+                produce = { emit -> emit(ShortArray(2_400), 0) },
+                consume = { _, _, _ -> },
+            )
+        }
+        delay(100)
+        assertTrue(job.isActive)
+        withTimeout(5_000) { job.cancelAndJoin() }
+        assertEquals(0, stage!!.queuedFrames)
     }
 
     @Test

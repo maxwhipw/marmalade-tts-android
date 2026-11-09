@@ -6,6 +6,9 @@ import kotlin.math.roundToInt
 /** The generator: 16 kHz audio in, the 16 kHz watermark to add out (same length). */
 fun interface WatermarkModel {
     fun watermark16k(audio: FloatArray): FloatArray
+
+    /** Stop the run in flight, from another thread (it then throws); nothing when none is. */
+    fun abort() {}
 }
 
 /**
