@@ -121,7 +121,7 @@ folder.
 | Other VITS voice packs (developer mode only) | Ukrainian, Icelandic, Swedish and Kazakh voices | Voice pack (downloaded) | MIT weights; training data license per pack (see [`LICENSES/vits-marmalade.md`](LICENSES/vits-marmalade.md)) |
 | Pocket TTS (Kyutai) — model weights | Neural voice models (English, German, French, Spanish, Portuguese, Italian, Dutch; one engine bundle each), converted to ONNX with its main transformer quantized to 8-bit | Engine bundle | **CC-BY-4.0** (Kyutai, https://huggingface.co/kyutai/pocket-tts — see [`LICENSES/pocket-tts.md`](LICENSES/pocket-tts.md)) |
 | Pocket TTS (Kyutai) — model code | The inference design the ONNX graphs and the app's Pocket pipeline follow | Engine bundle | **MIT** |
-| Pocket TTS predefined voices (10) | Reference voice prompts | Engine bundle | CC0 / CC-BY-4.0 / the Jenny (Dioco) dataset's custom attribution licence (per voice — see [`LICENSES/pocket-tts.md`](LICENSES/pocket-tts.md)) |
+| Pocket TTS predefined voices (10 in the bundle, 7 offered) | Reference voice prompts | Engine bundle | CC0 / CC-BY-4.0 / the Jenny (Dioco) dataset's custom attribution licence (per voice — see [`LICENSES/pocket-tts.md`](LICENSES/pocket-tts.md)) |
 | open_jtalk dictionary | Japanese MeCab dictionary | Engine bundle | Modified BSD |
 | lexicon-zh (Mandarin G2P) | Han→IPA Mandarin lexicon | Engine bundle | **CC-BY-SA-4.0** (CC-CEDICT-derived via pypinyin — see [`LICENSES/kokoro-direct.md`](LICENSES/kokoro-direct.md)) |
 | AndroidX / Compose / Kotlin / Hilt / Room | App framework | APK | Apache-2.0 |

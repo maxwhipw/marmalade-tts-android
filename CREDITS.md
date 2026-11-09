@@ -8,7 +8,8 @@ attribution that some licenses (notably CC-BY-4.0) require.
 
 ## Voice data — attribution required
 
-The Pocket engine offers 10 predefined reference voices. Two sources carry
+The Pocket bundle holds 10 predefined reference voices, of which the app
+offers 7. Two sources carry
 **CC-BY-4.0**, which requires attribution:
 
 - **VCTK Corpus** — `azelma`, `eponine`, `fantine` are derived from the

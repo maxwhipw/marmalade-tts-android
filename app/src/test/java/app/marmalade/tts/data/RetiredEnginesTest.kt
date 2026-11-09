@@ -300,6 +300,35 @@ class RetiredEnginesTest {
     }
 
     @Test
+    fun `an older Pocket download without Mary retires the VCTK voices onto Alba`() = runTest {
+        val azelma = PocketVoiceCatalog.voiceId("azelma")
+        val mary = PocketVoiceCatalog.voiceId("mary")
+        val alba = PocketVoiceCatalog.voiceId("alba")
+        // v21: Pocket installed, Mary's files absent.
+        val v21 = pocketRetirementsOnDisk(allRetiredVoices) { it != mary }
+        assertEquals(alba, v21[azelma])
+        assertEquals(PocketLanguages.all.first().voiceId("mary"), v21[PocketLanguages.all.first().voiceId("azelma")])
+        // Kokoro and VITS entries pass through untouched.
+        val notPocket = { m: Map<String, String> ->
+            m.filterKeys { val e = it.substringBefore(':'); !PocketLanguages.isPocket(e) && e != PocketDevVoiceCatalog.ENGINE }
+        }
+        assertEquals(notPocket(allRetiredVoices), notPocket(v21))
+        // A current install (or Pocket not installed) keeps the catalog mapping.
+        assertEquals(allRetiredVoices, pocketRetirementsOnDisk(allRetiredVoices) { true })
+
+        // The alias, the default voice and the record all say Alba: what the engine speaks.
+        val aliases = FakeAliasDao(listOf(alias("a1", azelma).copy(name = "Reader")))
+        val settings = FakeSettings(azelma)
+        migrateRetiredVoices(v21, aliases, MemoryVoiceDao(emptyList()), settings)
+        assertEquals(alba, aliases.getAll().first().single().voiceId)
+        assertEquals(alba, settings.defaultVoiceId.first())
+        assertEquals(
+            listOf(RetiredVoiceMove("Reader", azelma, alba), RetiredVoiceMove(null, azelma, alba)),
+            settings.retiredVoiceMoves.first(),
+        )
+    }
+
+    @Test
     fun `a user on none of the dropped voices gets no record`() = runTest {
         val aliases = FakeAliasDao(listOf(alias("a1", KokoroDirectVoiceCatalog.voiceId("af_heart"))))
         val settings = FakeSettings(PocketVoiceCatalog.voiceId("mary"))

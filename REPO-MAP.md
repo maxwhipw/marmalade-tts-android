@@ -548,7 +548,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     bundle, unread; mirrored per language engine by
     `PocketLanguage.retiredVoices` and for the clean twin by
     `PocketDevVoiceCatalog.retiredVoices` (no Mary there, so its VCTK ids go
-    to its own `alba`).
+    to its own `alba`). An install that lacks a replacement's files (a v21
+    English Pocket has no Mary) retires onto `alba` instead
+    (`pocketRetirementsOnDisk`, applied at start), so the alias, the moves
+    record and what the engine speaks agree. `PocketEngine.voiceToRender`
+    also maps a retired key itself (`PocketVoiceCatalog.liveVoiceKey`), so a
+    request before the migration has run never speaks the retired voice.
   - Kokoro's `af_sky` → `af_heart` (issue #2) and 23 more for consent
     (#160, `CONSENT_RETIRED` in `KokoroDirectVoiceCatalog`: each to the
     closest kept voice of its accent by speaker similarity). Kokoro

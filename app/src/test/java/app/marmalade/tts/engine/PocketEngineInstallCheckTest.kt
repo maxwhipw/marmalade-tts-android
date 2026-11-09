@@ -2,6 +2,7 @@ package app.marmalade.tts.engine
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import app.marmalade.tts.data.PocketDevVoiceCatalog
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.ui.screen.NoOpPreferencesDataStore
@@ -91,5 +92,33 @@ class PocketEngineInstallCheckTest {
         assertEquals("alba", engine.voiceToRender("jenny"))
         assertEquals("javert", engine.voiceToRender("${PocketVoiceCatalog.ENGINE}:javert"))
         assertEquals("cloned-1234", engine.voiceToRender("${PocketVoiceCatalog.ENGINE}:cloned-1234"))
+    }
+
+    @Test
+    fun `a retired voice renders as its replacement, or the default when the install lacks it`() {
+        // v21 carries azelma's WAV but no mary: the engine never speaks Azelma
+        // (#160), and with no Mary on disk it speaks the default, Alba.
+        assertEquals("alba", engine().voiceToRender("${PocketVoiceCatalog.ENGINE}:azelma"))
+        assertEquals("alba", engine().voiceToRender("${PocketVoiceCatalog.ENGINE}:marius"))
+        File(dir, "voices/mary.wav").writeText("x")
+        assertEquals("mary", engine().voiceToRender("${PocketVoiceCatalog.ENGINE}:azelma"))
+        assertEquals("mary", engine().voiceToRender("${PocketVoiceCatalog.ENGINE}:fantine"))
+    }
+
+    @Test
+    fun `a Pocket language and the developer twin map retired voices too`() {
+        val german = "pocket-tts-de"
+        val twin = PocketDevVoiceCatalog.ENGINE
+        val dirs = listOf(german, twin).map { File(ctx.filesDir, "engines/$it/voices").apply { mkdirs() } }
+        try {
+            for (v in listOf("alba", "mary", "eponine")) File(dirs[0], "$v.wav").writeText("x")
+            // The twin's v10 archive: alba, the VCTK three and javert, no Mary.
+            for (v in listOf("alba", "eponine", "javert")) File(dirs[1], "$v.wav").writeText("x")
+            val settings = SettingsRepository(NoOpPreferencesDataStore)
+            assertEquals("mary", PocketEngine(ctx, settings, german).voiceToRender("$german:eponine"))
+            assertEquals("alba", PocketEngine(ctx, settings, twin).voiceToRender("$twin:eponine"))
+        } finally {
+            dirs.forEach { it.parentFile!!.deleteRecursively() }
+        }
     }
 }

@@ -5,6 +5,7 @@ import android.util.Log
 import app.marmalade.tts.data.cloud.CloudProviderStore
 import app.marmalade.tts.data.PocketDevVoiceCatalog
 import app.marmalade.tts.engine.BuildTypeEngines
+import app.marmalade.tts.engine.pocket.PocketVoiceFiles
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
@@ -16,6 +17,7 @@ import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.allRetiredVoices
 import app.marmalade.tts.data.migrateRetiredEngines
 import app.marmalade.tts.data.migrateRetiredVoices
+import app.marmalade.tts.data.pocketRetirementsOnDisk
 import app.marmalade.tts.data.db.EffectDao
 import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.data.db.VoiceMetaDao
@@ -197,7 +199,7 @@ class MarmaladeTtsApplication : Application() {
             // back. Outside the gate so an install whose catalog stamp is
             // already current still migrates; idempotent, so later starts
             // find nothing to do.
-            migrateRetiredVoices(allRetiredVoices, aliasDao.get(), dao, prefs)
+            migrateRetiredVoices(pocketRetirementsOnDisk(allRetiredVoices, ::pocketCanSpeak), aliasDao.get(), dao, prefs)
             deleteRetiredPacks()
             if (BuildTypeEngines.voices.isNotEmpty()) dao.upsertAll(BuildTypeEngines.voices)
             // Cloud API voices are not seeded from a static catalog — the
@@ -250,12 +252,24 @@ class MarmaladeTtsApplication : Application() {
     }
 
     /**
+     * Whether this install can speak the Pocket voice [voiceId]: its engine
+     * isn't installed (nothing to fall back from yet), or the voice's files
+     * are there ([pocketRetirementsOnDisk]).
+     */
+    private fun pocketCanSpeak(voiceId: String): Boolean {
+        val dir = File(filesDir, "engines/${voiceId.substringBefore(':')}")
+        return !dir.isDirectory || PocketVoiceFiles.has(dir, voiceId.substringAfter(':'))
+    }
+
+    /**
      * Delete what is left on disk of a voice pack the catalog dropped
      * ([VitsVoiceCatalog.RETIRED_PACK_IDS]): the pack and any half-finished
-     * install or moved-aside copy of it (`<id>.tmp`, `<id>.archive.tmp`,
-     * `<id>.old`). With the pack gone from the catalog no screen lists it, so
-     * the user couldn't remove it. Every start; a couple of `exists` checks
-     * when there is nothing to do.
+     * install or moved-aside copy of it: every name `<id>` or `<id>.…`, which
+     * covers `<id>.tmp`, `<id>.archive.tmp`, `<id>.old` and the
+     * `<id>.old-<nanos>.tmp` a stuck `.old` is renamed to (the installer's
+     * startup sweep deletes the `.tmp` ones too). With the pack gone from the
+     * catalog no screen lists it, so the user couldn't remove it. Every start;
+     * one directory listing when there is nothing to do.
      */
     private fun deleteRetiredPacks() {
         val packs = File(filesDir, "engines/${VitsVoiceCatalog.ENGINE}/${EngineInstaller.PACKS_DIR_NAME}")
