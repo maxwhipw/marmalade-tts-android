@@ -194,22 +194,10 @@ class CloudApiEngineTest {
     @Test
     fun `legacy 2-part voice id still resolves to venice kokoro`() = runTest {
         val http = FakeHttp { ByteArrayInputStream(wavBytes(ShortArray(4))) }
-        engine(http = http).synthesize("x", "cloud-api-v1:af_bella", 1.0f)
+        engine(http = http).synthesize("x", "cloud-api-v1:af_sky", 1.0f)
         assertEquals("${VENICE.baseUrl}/audio/speech", http.lastUrl)
         assertTrue(http.lastJson!!.contains("\"model\":\"tts-kokoro\""))
-        assertTrue(http.lastJson!!.contains("\"voice\":\"af_bella\""))
-    }
-
-    @Test
-    fun `a voice retired from Kokoro is spoken as its replacement`() = runTest {
-        // An alias or default voice saved before the retirement still names
-        // Sky; the request must never carry it (#160).
-        val http = FakeHttp { ByteArrayInputStream(wavBytes(ShortArray(4))) }
-        engine(http = http).synthesize("x", CloudApiVoiceCatalog.voiceId("venice", "tts-kokoro", "af_sky"), 1.0f)
-        assertTrue(http.lastJson!!.contains("\"voice\":\"af_heart\""))
-
-        engine(http = http).synthesize("x", "cloud-api-v1:af_sky", 1.0f)
-        assertTrue(http.lastJson!!.contains("\"voice\":\"af_heart\""))
+        assertTrue(http.lastJson!!.contains("\"voice\":\"af_sky\""))
     }
 
     @Test

@@ -162,7 +162,7 @@ class CloudApiEngine @Inject constructor(
         // read is never rejected whole. flowOn's buffer lets the next
         // request start while the previous chunk's audio is still playing.
         for (chunk in requestChunks(text)) {
-            val body = requestJson(chunk, ref.modelId, CloudApiVoiceCatalog.liveVoice(ref.voice), speed)
+            val body = requestJson(chunk, ref.modelId, ref.voice, speed)
             abortOnCancel { onAbort ->
                 http.post("$baseUrl/audio/speech", key, body, onAbort).use { rawStream ->
                     emitResponse(rawStream, expectedRate, ref.modelId)

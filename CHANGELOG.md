@@ -101,9 +101,6 @@ This project follows [Semantic Versioning](https://semver.org/).
   "Speaking".
 
 ### Fixed
-- **Sky no longer appears among Venice's Kokoro cloud voices**: it was
-  removed from the app's own Kokoro voices in 1.2 but still listed for Venice.
-  An alias or default voice that still names it speaks with Heart instead.
 - **Setup no longer says "Setup complete" when every download failed**: the
   download step now says "Install failed" when nothing installed.
 - **Retrying a failed download no longer shows the old error**: in setup,

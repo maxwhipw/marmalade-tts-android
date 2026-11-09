@@ -457,13 +457,7 @@ When investigating **{concern}**, start at **{files}**:
   addresses `voices.bin` by row, so a retired Kokoro voice stays in the
   catalog's private `speakerVoices` (rows don't shift) and only leaves
   `voices`; `KokoroDirectEngine` renders it as its replacement
-  (`liveVoiceKey`), style row and genstats alike. Cloud hosts of the open
-  Kokoro model serve the same voices (Venice `tts-kokoro` listed `af_sky`
-  after its local retirement, #160): `CloudProviderStore.sync` drops any
-  Kokoro-style cloud voice in Kokoro's `retiredVoices`
-  (`CloudApiVoiceCatalog.isRetired`), whatever the bundled, remote or live
-  list says, and `CloudApiEngine` sends the replacement for a saved id that
-  still names one (`liveVoice`). `PocketVoiceCatalog.OFFER_VCTK_VOICES`
+  (`liveVoiceKey`), style row and genstats alike. `PocketVoiceCatalog.OFFER_VCTK_VOICES`
   is the one-line switch that would retire `azelma`/`eponine`/`fantine` the
   same way. The installer's Pocket layout check requires a WAV per offered
   voice only (per engine: the clean twin checks its own list).

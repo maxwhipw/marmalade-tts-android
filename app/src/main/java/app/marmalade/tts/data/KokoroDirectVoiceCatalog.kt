@@ -34,9 +34,6 @@ object KokoroDirectVoiceCatalog {
      * that names one. `af_sky` went in 1.2 (issue #2) for `af_heart`, another
      * American English female voice. Its `voices.bin` row stays (the bundle
      * is unchanged); [liveVoiceKey] keeps the engine from ever speaking it.
-     * Cloud hosts of Kokoro (Venice `tts-kokoro`) read this too: their voice
-     * rows skip it and a request naming it sends the replacement
-     * ([CloudApiVoiceCatalog.isRetired], #160).
      */
     val retiredVoices: Map<String, String> = mapOf(voiceId("af_sky") to voiceId("af_heart"))
 

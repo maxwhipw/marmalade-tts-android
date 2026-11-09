@@ -8,9 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.core.app.ApplicationProvider
 import app.marmalade.tts.BuildConfig
-import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.SettingsRepository
-import app.marmalade.tts.service.FakeVoiceMetaDao
 import app.marmalade.tts.ui.screen.FakeDao
 import java.io.File
 import java.io.IOException
@@ -145,18 +143,5 @@ class CloudProviderStoreTest {
         val moved = newco()
         assertEquals("https://tts.newco.example/v1", moved.baseUrl)
         assertTrue(moved.movedOffSite)
-    }
-
-    @Test
-    fun `cloud voice rows skip voices retired locally from Kokoro`() = runBlocking {
-        // The bundled list (and Venice's live one) still has Sky on tts-kokoro (#160).
-        settings.setCloudApiKey("venice", "sk-venice", "https://api.venice.ai/api/v1")
-        val dao = FakeVoiceMetaDao(emptyList())
-
-        CloudProviderStore(context, offline, dao, settings).sync()
-
-        val ids = dao.getByEngine(CloudApiVoiceCatalog.ENGINE).first().map { it.id }
-        assertTrue(CloudApiVoiceCatalog.voiceId("venice", "tts-kokoro", "af_heart") in ids)
-        assertFalse(CloudApiVoiceCatalog.voiceId("venice", "tts-kokoro", "af_sky") in ids)
     }
 }
