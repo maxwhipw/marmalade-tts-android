@@ -172,16 +172,16 @@ class TtsLocalesTest {
     fun `default voice prefers kokoro and an exact region match`() {
         val voices = listOf(
             voice("$kitten:Bella", kitten, "en-US"),
-            voice("$kokoro:af_alloy", kokoro, "en-US"),
-            voice("$kokoro:bf_alice", kokoro, "en-GB"),
+            voice("$kokoro:af_bella", kokoro, "en-US"),
+            voice("$kokoro:bf_emma", kokoro, "en-GB"),
             voice("$kokoro:jf_alpha", kokoro, "ja-JP"),
         )
         assertEquals(
-            "$kokoro:af_alloy",
+            "$kokoro:af_bella",
             TtsLocales.defaultVoiceFor("eng", "USA", voices)?.id,
         )
         assertEquals(
-            "$kokoro:bf_alice",
+            "$kokoro:bf_emma",
             TtsLocales.defaultVoiceFor("en", "GB", voices)?.id,
         )
         assertEquals(
@@ -190,7 +190,7 @@ class TtsLocalesTest {
         )
         // No region match → first voice of the language, kokoro first.
         assertEquals(
-            "$kokoro:af_alloy",
+            "$kokoro:af_bella",
             TtsLocales.defaultVoiceFor("en", "AU", voices)?.id,
         )
         assertNull(TtsLocales.defaultVoiceFor("deu", "DEU", voices))

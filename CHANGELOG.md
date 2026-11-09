@@ -118,6 +118,12 @@ This project follows [Semantic Versioning](https://semver.org/).
   they come from the VCTK recordings, whose speakers weren't asked about
   becoming app voices. Aliases, the default voice and apps that asked for one
   of them move to Mary (Alba in the F-Droid developer Pocket).
+- **23 Kokoro voices are no longer offered** (#160): Alloy, Aoede, Jessica,
+  Kore, Nicole, Nova, River, Sarah, Echo, Eric, Fenrir, Liam, Onyx, Puck,
+  Alice, Lily, Daniel, Fable, George and the Japanese Gongitsune, Nezumi,
+  Tebukuro and Kumo. Their speakers never agreed to becoming app voices.
+  Aliases, the default voice and apps that asked for one move to the closest
+  remaining voice of the same accent (Japanese ones to Alpha).
 
 ### Fixed
 - **Setup no longer says "Setup complete" when every download failed**: the

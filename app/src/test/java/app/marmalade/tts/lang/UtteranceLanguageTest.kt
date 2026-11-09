@@ -165,7 +165,7 @@ class UtteranceLanguageTest {
     @Test
     fun `no language is the voice's own`() {
         assertEquals("en-us", UtteranceLanguage.renderLanguage(KokoroDirectVoiceCatalog.ENGINE, "af_heart", null))
-        assertEquals("en-gb", UtteranceLanguage.renderLanguage(KokoroDirectVoiceCatalog.ENGINE, "bf_alice", null))
+        assertEquals("en-gb", UtteranceLanguage.renderLanguage(KokoroDirectVoiceCatalog.ENGINE, "bf_emma", null))
         assertEquals("en-us", UtteranceLanguage.renderLanguage(KittenDirectVoiceCatalog.ENGINE, "Leo", null))
         assertNull(UtteranceLanguage.renderLanguage(PocketVoiceCatalog.ENGINE, "alba", null))
     }
