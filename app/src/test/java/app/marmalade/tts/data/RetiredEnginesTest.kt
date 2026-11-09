@@ -285,6 +285,21 @@ class RetiredEnginesTest {
     }
 
     @Test
+    fun `a start cut short after recording records nothing twice`() = runTest {
+        val nicole = KokoroDirectVoiceCatalog.voiceId("af_nicole")
+        val bella = KokoroDirectVoiceCatalog.voiceId("af_bella")
+        val aliases = FakeAliasDao(listOf(alias("a1", nicole).copy(name = "Reader")))
+        val settings = FakeSettings("kitten-direct-v0_8:bella")
+        // The record was written, then the process died before the alias moved.
+        settings.addRetiredVoiceMoves(listOf(RetiredVoiceMove("Reader", nicole, bella)))
+
+        migrateRetiredVoices(allRetiredVoices, aliases, MemoryVoiceDao(emptyList()), settings)
+
+        assertEquals(listOf(RetiredVoiceMove("Reader", nicole, bella)), settings.retiredVoiceMoves.first())
+        assertEquals(bella, aliases.getAll().first().single().voiceId)
+    }
+
+    @Test
     fun `a user on none of the dropped voices gets no record`() = runTest {
         val aliases = FakeAliasDao(listOf(alias("a1", KokoroDirectVoiceCatalog.voiceId("af_heart"))))
         val settings = FakeSettings(PocketVoiceCatalog.voiceId("mary"))

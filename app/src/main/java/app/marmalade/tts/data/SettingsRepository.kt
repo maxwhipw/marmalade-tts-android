@@ -310,12 +310,12 @@ open class SettingsRepository internal constructor(
         RetiredVoiceMove.decode(prefs[KEY_RETIRED_VOICE_MOVES])
     }
 
-    /** Append [moves] to [retiredVoiceMoves]. */
+    /** Append [moves] to [retiredVoiceMoves], skipping any already there. */
     open suspend fun addRetiredVoiceMoves(moves: List<RetiredVoiceMove>) {
         if (moves.isEmpty()) return
         dataStore.edit { prefs ->
-            prefs[KEY_RETIRED_VOICE_MOVES] =
-                RetiredVoiceMove.encode(RetiredVoiceMove.decode(prefs[KEY_RETIRED_VOICE_MOVES]) + moves)
+            val stored = RetiredVoiceMove.decode(prefs[KEY_RETIRED_VOICE_MOVES])
+            prefs[KEY_RETIRED_VOICE_MOVES] = RetiredVoiceMove.encode((stored + moves).distinct())
         }
     }
 

@@ -162,7 +162,7 @@ internal class FakeSettings(
     val voiceMoves = MutableStateFlow<List<RetiredVoiceMove>>(emptyList())
     override val retiredVoiceMoves: Flow<List<RetiredVoiceMove>> = voiceMoves
     override suspend fun addRetiredVoiceMoves(moves: List<RetiredVoiceMove>) {
-        if (moves.isNotEmpty()) voiceMoves.value = voiceMoves.value + moves
+        if (moves.isNotEmpty()) voiceMoves.value = (voiceMoves.value + moves).distinct()
     }
     override suspend fun clearRetiredVoiceMoves() {
         voiceMoves.value = emptyList()

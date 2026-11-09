@@ -142,6 +142,8 @@ class SettingsRepositoryTest {
         repo.addRetiredVoiceMoves(listOf(first))
         repo.addRetiredVoiceMoves(emptyList())
         repo.addRetiredVoiceMoves(listOf(second))
+        // A start cut short and run again records the same move twice.
+        repo.addRetiredVoiceMoves(listOf(first))
         assertEquals(listOf(first, second), repo.retiredVoiceMoves.first())
         repo.clearRetiredVoiceMoves()
         assertEquals(emptyList<RetiredVoiceMove>(), repo.retiredVoiceMoves.first())

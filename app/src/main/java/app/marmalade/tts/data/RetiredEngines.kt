@@ -69,17 +69,18 @@ internal suspend fun migrateRetiredVoices(
     settings: SettingsRepository,
 ) {
     if (retired.isEmpty()) return
+    val defaultVoice = settings.defaultVoiceId.first()
     val moved = aliases.getAll().first().mapNotNull { alias ->
         retired[alias.voiceId]?.let { RetiredVoiceMove(alias.name, alias.voiceId, it) }
-    }.toMutableList()
-    for ((from, to) in retired) aliases.repointVoice(from, to)
-    val defaultVoice = settings.defaultVoiceId.first()
-    retired[defaultVoice]?.let {
-        settings.setDefaultVoiceId(it)
-        moved += RetiredVoiceMove(aliasName = null, from = defaultVoice, to = it)
-    }
-    for (from in retired.keys) voices.deleteById(from)
+    } + listOfNotNull(retired[defaultVoice]?.let { RetiredVoiceMove(aliasName = null, from = defaultVoice, to = it) })
+    // Recorded before anything moves: a start cut short after the moves would
+    // lose the record for good (the next start finds nothing to move), while
+    // one cut short before them only records the same moves again, which
+    // addRetiredVoiceMoves drops.
     settings.addRetiredVoiceMoves(moved)
+    for ((from, to) in retired) aliases.repointVoice(from, to)
+    retired[defaultVoice]?.let { settings.setDefaultVoiceId(it) }
+    for (from in retired.keys) voices.deleteById(from)
 }
 
 /**
