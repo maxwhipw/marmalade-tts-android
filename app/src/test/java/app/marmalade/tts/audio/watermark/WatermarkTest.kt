@@ -66,5 +66,14 @@ class WatermarkTest {
         }
     }
 
+    @Test
+    fun `a first-window knob of 0 is ignored, not an empty window that never comes`() {
+        val watermark = Watermark({ WatermarkModel { FloatArray(it.size) { 0.01f } } }, { true }, Executor { it.run() }, {}, firstWindowMsOverride = { 0 })
+        val stage = watermark.stage<Int>(24_000, minWindowMs = 0, maxWindowMs = 1_000)!!
+        stage.submit(ShortArray(30_000), 0)
+        stage.flush()
+        val out = generateSequence { stage.poll() }.sumOf { it.pcm.size }
+        assertEquals(30_000, out)
+    }
 }
 

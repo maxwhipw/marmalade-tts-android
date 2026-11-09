@@ -56,6 +56,10 @@ class WatermarkStage<T>(
     private val trace: ((String) -> Unit)? = null,
     private val abort: (WatermarkWindows.Window) -> Unit = {},
 ) {
+    init {
+        require(firstWindowFrames > 0 && maxWindowFrames > 0) { "empty windows: first=$firstWindowFrames max=$maxWindowFrames" }
+    }
+
     /** Marked samples of one submitted piece, or part of it ([first]: its start), with that piece's tag. */
     class Segment<T>(val pcm: ShortArray, val tag: T, val first: Boolean)
 

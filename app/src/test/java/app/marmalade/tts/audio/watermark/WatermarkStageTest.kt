@@ -311,4 +311,8 @@ class WatermarkStageTest {
         assertTrue(logs.single(), "OutOfMemoryError" in logs.single())
     }
 
+    @Test(expected = IllegalArgumentException::class)
+    fun `an empty first window is refused, not waited on forever`() {
+        WatermarkStage<Int>(24_000, PhaseMark(480), Executor { it.run() }, minWindowFrames = 0, maxWindowFrames = 24_000, firstWindowFrames = 0)
+    }
 }

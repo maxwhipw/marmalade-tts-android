@@ -122,7 +122,7 @@ class Watermark internal constructor(
             executor = executor,
             minWindowFrames = sampleRate * minWindowMs / 1000,
             maxWindowFrames = sampleRate * maxWindowMs / 1000,
-            firstWindowFrames = sampleRate * (firstWindowMsOverride() ?: maxWindowMs) / 1000,
+            firstWindowFrames = sampleRate * (firstWindowMsOverride()?.takeIf { it > 0 } ?: maxWindowMs) / 1000,
             onReady = onReady,
             log = log,
             onMarked = { submittedNs, readyNs ->
