@@ -47,6 +47,9 @@ import java.util.concurrent.TimeUnit;
  * voice, as a client reading German with a multilingual voice would: the
  * voice's own locale otherwise. {@code -e rate 1.5} asks for that speech rate
  * with {@code setSpeechRate}, as a client app's speed setting would.
+ * {@code -e burst 20 -e burstStopMs 200} first starts that many requests of
+ * the same text and stops each after that long, as fast TalkBack swiping
+ * does; the timed request follows at once.
  *
  * "speak" also times the render without playing it: every chunk the engine
  * hands the framework reaches {@code onAudioAvailable} as it is produced, so
@@ -201,6 +204,18 @@ public class SmokeProbe extends Instrumentation {
             if (r != TextToSpeech.SUCCESS) throw new IllegalStateException("setSpeechRate returned " + r);
         }
 
+        // The framework's own request keys (TextToSpeech.Engine.KEY_PARAM_*,
+        // hidden constants): per-call values override what setVoice set.
+        Bundle params = new Bundle();
+        String lang = args.getString("lang");
+        if (lang != null) {
+            params.putString("language", lang);
+            params.putString("country", "");
+            params.putString("variant", "");
+        }
+
+        burst(tts, text, params, new File(dir, required("out") + "-burst.wav"));
+
         final CountDownLatch done = new CountDownLatch(1);
         final String[] failure = {null};
         final long[] t0 = {0};
@@ -230,16 +245,6 @@ public class SmokeProbe extends Instrumentation {
             }
         });
 
-        // The framework's own request keys (TextToSpeech.Engine.KEY_PARAM_*,
-        // hidden constants): per-call values override what setVoice set.
-        Bundle params = new Bundle();
-        String lang = args.getString("lang");
-        if (lang != null) {
-            params.putString("language", lang);
-            params.putString("country", "");
-            params.putString("variant", "");
-        }
-
         synchronized (chunks) { t0[0] = SystemClock.elapsedRealtime(); }
         int queued = tts.synthesizeToFile(text, params, wav, "smoke");
         if (queued != TextToSpeech.SUCCESS) throw new IllegalStateException("synthesizeToFile returned " + queued);
@@ -252,6 +257,27 @@ public class SmokeProbe extends Instrumentation {
         out.putString("file", wav.getAbsolutePath());
         if (failure[0] != null) throw new IllegalStateException(failure[0]);
         describeWav(wav, out);
+    }
+
+    /** Start {@code -e burst} requests and stop each after {@code -e burstStopMs} (default 200). */
+    private void burst(TextToSpeech tts, String text, Bundle params, File wav) throws Exception {
+        int n = Integer.parseInt(args.getString("burst", "0"));
+        long stopMs = Long.parseLong(args.getString("burstStopMs", "200"));
+        for (int i = 0; i < n; i++) {
+            final CountDownLatch ended = new CountDownLatch(1);
+            tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                @Override public void onStart(String id) { }
+                @Override public void onDone(String id) { ended.countDown(); }
+                @Override public void onError(String id) { ended.countDown(); }
+                @Override public void onStop(String id, boolean interrupted) { ended.countDown(); }
+            });
+            int queued = tts.synthesizeToFile(text, params, wav, "burst" + i);
+            if (queued != TextToSpeech.SUCCESS) throw new IllegalStateException("synthesizeToFile returned " + queued);
+            Thread.sleep(stopMs);
+            tts.stop();
+            if (!ended.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("burst request " + i + " never ended");
+        }
+        wav.delete();
     }
 
     /** Sample rate, sample count, duration, RMS and peak (dBFS) of a mono PCM16 WAV. */
