@@ -14,7 +14,11 @@ This project follows [Semantic Versioning](https://semver.org/).
   It is added as the very last step, after speed and effects, for other apps
   (system TTS) and in the app (reader, Speak, previews). Cloud voices aren't
   marked. The marker runs on the phone, offline, on a thread of its own; the
-  APK grows by about 30 MB.
+  APK grows by about 30 MB. At fast speeds where the app already warns that a
+  voice can't keep up, the pause before a sentence can be longer than before
+  (Kokoro at 2x on a Pixel 6a: about 2.2 s instead of 1.4 s) so that no
+  sentence stops in the middle, and in the app a speed change is heard about
+  half a second later.
 - **Pocket TTS speaks German, French, Spanish, Portuguese, Italian and
   Dutch** (GitHub #30): six new downloads on the Engines screen, one per
   language, each Kyutai's Pocket model trained on that language, with the
