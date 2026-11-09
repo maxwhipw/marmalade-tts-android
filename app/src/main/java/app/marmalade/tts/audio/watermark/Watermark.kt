@@ -30,8 +30,9 @@ import javax.inject.Singleton
  * All marking runs on one thread of its own ([executor]) with
  * [DEFAULT_THREADS] ORT threads, never on a synthesis or audio thread.
  *
- * Debug builds read two knobs (`dev/engine-knobs.properties`):
- * `watermark=off` (A/B against unmarked audio), `watermarkThreads=<n>`.
+ * Debug builds read these knobs (`dev/engine-knobs.properties`):
+ * `watermark=off` (A/B against unmarked audio), `watermarkThreads=<n>`,
+ * `watermarkFirstMs=<ms>` (every stage's first window).
  */
 @Singleton
 class Watermark internal constructor(
@@ -39,12 +40,14 @@ class Watermark internal constructor(
     private val enabled: () -> Boolean,
     private val executor: Executor,
     private val log: (String) -> Unit,
+    private val firstWindowMsOverride: () -> Int? = { null },
 ) {
     @Inject constructor(@ApplicationContext context: Context) : this(
         loadModel = { loadOrt(context) },
         enabled = { EngineDevKnobs.get(context.filesDir, "watermark") != "off" },
         executor = Executors.newSingleThreadExecutor { Thread(it, "watermark").apply { isDaemon = true } },
         log = { Log.e(TAG, it) },
+        firstWindowMsOverride = { EngineDevKnobs.get(context.filesDir, "watermarkFirstMs")?.toIntOrNull() },
     )
 
     private val lock = Any()
@@ -71,6 +74,7 @@ class Watermark internal constructor(
             executor = executor,
             minWindowFrames = sampleRate * minWindowMs / 1000,
             maxWindowFrames = sampleRate * maxWindowMs / 1000,
+            firstWindowFrames = sampleRate * (firstWindowMsOverride() ?: maxWindowMs) / 1000,
             onReady = onReady,
             log = log,
         )

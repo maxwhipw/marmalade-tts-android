@@ -280,7 +280,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   Fail-open: a load or run failure logs `E/Watermark` and the audio goes out
   unmarked (speech for a screen reader beats the label). Debug knobs
   (`dev/engine-knobs.properties`): `watermark=off` for A/B runs,
-  `watermarkThreads=<n>`.
+  `watermarkThreads=<n>`, `watermarkFirstMs=<ms>`.
 - `Watermarker.kt` + `SincResampler.kt` — the generator runs at 16 kHz; the
   app resamples engine rate → 16 kHz → engine rate itself with a port of
   torchaudio's default sinc resampler (one model for 24 kHz, VITS's 22.05 kHz
@@ -297,10 +297,18 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
 - `WatermarkStage.kt` — pipelined async stage: producer submits PCM with a
   tag, the marker thread marks windows (min/max size per path, `flush` = mark
   what waits now), `poll` returns marked pieces in order, cut where they went
-  in. `MarkedInOrder.kt` runs it as a coroutine pair for system TTS.
+  in. With a first-window size below the cap, windows ramp up from it: each
+  at most what was marked before it, so it is marked while that plays. `MarkedInOrder.kt` runs
+  it as a coroutine pair for system TTS, **the producer on
+  `Dispatchers.Default`**: `audioAvailable` blocks while ~0.5 s waits to play,
+  and a producer on the consumer's thread couldn't hand the next piece to the
+  marker meanwhile.
 - **System TTS** (`MarmaladeTtsService.streamingSynthesis` / `batchedSynthesis`):
   after the StreamingEffectChain, via `markedInOrder`; whole engine slices,
-  windows ≤ 1 s. Audio produced before an engine failure is still delivered
+  windows ≤ 1 s. **Engines don't know about the marker's delay**:
+  PlaybackHorizon counts audio as heard from the moment the engine emits
+  it, so pacing that relies on it (chunk mode's PieceGate, Kokoro's slice
+  sizing) is optimistic by the marking time (#163 report). Audio produced before an engine failure is still delivered
   first (the fallback's "partly heard" rule depends on it).
 - **Narrator** (`TrackWriter`): the session's shaped audio (after live Tempo
   and effects) goes through the track's stage (`markStage`, built by

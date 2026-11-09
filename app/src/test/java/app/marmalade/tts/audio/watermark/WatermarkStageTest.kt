@@ -84,6 +84,23 @@ class WatermarkStageTest {
     }
 
     @Test
+    fun `windows grow from the first one to the cap, and start small again after clear`() {
+        val mark = PhaseMark(480)
+        val stage = WatermarkStage<Int>(
+            24_000, mark, Executor { it.run() }, minWindowFrames = 0, maxWindowFrames = 24_000, firstWindowFrames = 6_000,
+        )
+        stage.submit(ShortArray(80_000) { (it % 50).toShort() }, 0)
+        stage.flush()
+        // Each window is no longer than what was marked before it.
+        assertEquals(listOf(6_000, 6_000, 12_000, 24_000, 24_000, 8_000), mark.windows.map { it.frames })
+        assertEquals(80_000, drain(stage).sumOf { it.pcm.size })
+        stage.clear()
+        stage.submit(ShortArray(10_000), 1)
+        stage.flush()
+        assertEquals(listOf(6_000, 4_000), mark.windows.drop(6).map { it.frames })
+    }
+
+    @Test
     fun `a piece split across windows comes back in parts, the first one flagged`() {
         val exec = ManualExecutor()
         val stage = WatermarkStage<Int>(24_000, PhaseMark(480), exec, minWindowFrames = 0, maxWindowFrames = 1_000)

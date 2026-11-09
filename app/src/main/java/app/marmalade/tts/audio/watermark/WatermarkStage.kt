@@ -11,8 +11,11 @@ import java.util.concurrent.Executor
  * producing. A window starts once [minWindowFrames] are waiting, or at once
  * for everything submitted before a [flush] (the producer has nothing more
  * for now: never hold audio back for a fuller window then). Each window takes
- * at most [maxWindowFrames]; [WatermarkWindows] keeps the 20 ms grid across
- * windows of any length.
+ * at most [maxWindowFrames]. The stream's first takes at most
+ * [firstWindowFrames] (the first sound waits for it), and each later one no
+ * more than has been marked before it, so a window is marked while the
+ * audio ahead of it plays (0.25 s, 0.25, 0.5, 1 …). [WatermarkWindows] keeps
+ * the 20 ms grid across windows of any length.
  *
  * If marking throws, that window goes out unmarked and [log] says so: speech
  * a screen reader is waiting for matters more than the label.
@@ -27,6 +30,7 @@ class WatermarkStage<T>(
     private val executor: Executor,
     private val minWindowFrames: Int,
     private val maxWindowFrames: Int,
+    private val firstWindowFrames: Int = maxWindowFrames,
     private val onReady: () -> Unit = {},
     private val log: (String) -> Unit = {},
 ) {
@@ -117,7 +121,7 @@ class WatermarkStage<T>(
             val w = windows
             val available = w.available
             if (available == 0 || (available < minWindowFrames && w.taken >= flushTo)) return
-            val window = w.take(maxWindowFrames) ?: return
+            val window = w.take(w.taken.coerceIn(firstWindowFrames.toLong(), maxWindowFrames.toLong()).toInt()) ?: return
             busy = true
             val gen = generation
             Runnable { run(window, gen) }

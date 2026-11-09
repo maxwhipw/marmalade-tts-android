@@ -1347,8 +1347,10 @@ class MarmaladeTtsService : TextToSpeechService() {
     /**
      * The watermark stage for one request at [sampleRate] (#163); none for the
      * cloud engine (cloud voices aren't marked). Whole engine slices go in, so
-     * no minimum window; a second of audio at most per window keeps the first
-     * sound and the marker's memory small.
+     * no minimum window; a second of audio at most per window keeps the
+     * first sound and the marker's memory small. (A shorter first window,
+     * debug knob `watermarkFirstMs`, sped the first sound up but made Kokoro
+     * stutter in its second sentence on the 6a: #163.)
      */
     private fun <T> markStage(engineName: String, sampleRate: Int, ready: () -> Unit) =
         if (engineName == CloudApiVoiceCatalog.ENGINE) {
