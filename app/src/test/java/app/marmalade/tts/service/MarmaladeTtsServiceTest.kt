@@ -9,6 +9,8 @@ import android.speech.tts.TextToSpeech
 import androidx.test.core.app.ApplicationProvider
 import app.marmalade.tts.audio.EffectBlock
 import app.marmalade.tts.audio.EffectResolver
+import app.marmalade.tts.audio.watermark.Watermark
+import app.marmalade.tts.audio.watermark.WatermarkModel
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
@@ -125,6 +127,10 @@ class MarmaladeTtsServiceTest {
         // only the VITS-routing ones.
         setField(service, "vits", fakeVits)
         setField(service, "voiceDao", fakeDao)
+        // A mark of zero: the audio comes out as the engine made it, so the
+        // tests below compare against the engine's PCM. The watermark's own
+        // tests set a real offset.
+        setField(service, "watermark", watermarkAdding(0f))
         setField(service, "preprocessor", preprocessor)
         setField(service, "settings", fakeSettings)
         // effectResolver is only touched on the alias-routing branch, which
@@ -1807,6 +1813,45 @@ class MarmaladeTtsServiceTest {
     }
 
     /** Set a (possibly private/lateinit) field by reflection. */
+    /** A [Watermark] whose "generator" adds [level] to every 16 kHz sample, marking on the calling thread. */
+    private fun watermarkAdding(level: Float) =
+        Watermark({ WatermarkModel { FloatArray(it.size) { level } } }, { true }, { it.run() }, {})
+
+    private fun pcmOf(callback: FakeSynthesisCallback): ShortArray {
+        val b = callback.bytes.toByteArray()
+        return ShortArray(b.size / 2) { ((b[2 * it].toInt() and 0xFF) or (b[2 * it + 1].toInt() shl 8)).toShort() }
+    }
+
+    // -- the watermark is the last step on both paths (#163) ---------------
+
+    @Test
+    fun onSynthesizeText_streaming_isWatermarked() {
+        fakeKokoroDirectEngine.nextPcm = ShortArray(30_000) { (it % 200).toShort() }
+        setField(service, "watermark", watermarkAdding(0.01f))
+        val callback = FakeSynthesisCallback()
+        service.onSynthesizeText(newRequestWithVoice("hello world", "kokoro-direct-v1_0:af_bella"), callback)
+        val out = pcmOf(callback)
+        assertEquals(30_000, out.size)
+        // 0.01 of full scale on every sample; the resampler rings a little at
+        // each window's ends (a window holds at most one second, 24_000).
+        for (i in 100 until 29_900) if (i % 24_000 !in 100..23_900) continue else assertEquals("sample $i", (i % 200 + 328).toDouble(), out[i].toDouble(), 2.0)
+    }
+
+    @Test
+    fun onSynthesizeText_batchedEmotion_isWatermarked() {
+        fakeKokoroDirectEngine.nextPcm = ShortArray(30_000) { (it % 200).toShort() }
+        val plain = FakeSynthesisCallback()
+        service.onSynthesizeText(newRequestWithVoice("hello world 😭", "kokoro-direct-v1_0:af_bella"), plain)
+        setField(service, "watermark", watermarkAdding(0.01f))
+        val marked = FakeSynthesisCallback()
+        service.onSynthesizeText(newRequestWithVoice("hello world 😭", "kokoro-direct-v1_0:af_bella"), marked)
+        val a = pcmOf(plain)
+        val b = pcmOf(marked)
+        assertEquals(a.size, b.size)
+        assertTrue(a.isNotEmpty())
+        for (i in 100 until a.size - 100) if (i % 24_000 !in 100..23_900) continue else assertEquals("sample $i", (a[i] + 328).toDouble(), b[i].toDouble(), 2.0)
+    }
+
     private fun setField(target: Any, name: String, value: Any) {
         val field = target.javaClass.getDeclaredField(name)
         field.isAccessible = true
@@ -1835,6 +1880,9 @@ internal class FakeSynthesisCallback(
     // CopyOnWriteArrayList: the onStop test polls events from the test
     // thread while the synth thread appends.
     val events: MutableList<Event> = java.util.concurrent.CopyOnWriteArrayList()
+
+    /** Every audio byte handed over, in order. */
+    val bytes = java.io.ByteArrayOutputStream()
     private var started = false
     private var finished = false
 
@@ -1848,6 +1896,7 @@ internal class FakeSynthesisCallback(
 
     override fun audioAvailable(buffer: ByteArray, offset: Int, length: Int): Int {
         events += Event.AudioAvailable(length)
+        synchronized(bytes) { bytes.write(buffer, offset, length) }
         return TextToSpeech.SUCCESS
     }
 
