@@ -45,7 +45,8 @@ object ChineseNumbers {
 
     private val DATE = Regex("""(?<![0-9])([0-9]{4})[-/.]([0-9]{1,2})[-/.]([0-9]{1,2})(?![0-9])""")
     private val YEAR = Regex("""(?<![0-9])([0-9]{4})(?=\s?年)""")
-    private val CLOCK = Regex("""(?<![0-9])([0-9]{1,2})[:：]([0-9]{2})(?![0-9:])""")
+    // Colons escaped: Android's ICU regex reads "[:" … ":]" as a property name (IcuRegexSyntaxTest).
+    private val CLOCK = Regex("""(?<![0-9])([0-9]{1,2})[\:：]([0-9]{2})(?![0-9\:])""")
     private val NUMBER = """[0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]+)?|[0-9]+(?:\.[0-9]+)?"""
     private val SIGN = """(?<![0-9A-Za-z])([-−])?"""
     private val CELSIUS = Regex("""$SIGN($NUMBER)\s?(?:°\s?C|℃)(?![A-Za-z])""")
