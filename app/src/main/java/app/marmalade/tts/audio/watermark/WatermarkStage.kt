@@ -11,10 +11,15 @@ import java.util.concurrent.Executor
  * producing. A window starts once [minWindowFrames] are waiting, or at once
  * for everything submitted before a [flush] (the producer has nothing more
  * for now: never hold audio back for a fuller window then). Each window takes
- * at most [maxWindowFrames]. The stream's first takes at most
- * [firstWindowFrames] (the first sound waits for it), and each later one no
- * more than has been marked before it, so a window is marked while the
- * audio ahead of it plays (0.25 s, 0.25, 0.5, 1 …). [WatermarkWindows] keeps
+ * at most [maxWindowFrames], and no more than the marked audio still ahead of
+ * the listener (the stage models it: each window plays in real time from
+ * when it is ready), so a window is marked while the audio before it plays.
+ * On the 6a, with an engine rendering alongside, a second of audio took
+ * 730 ms to mark: a 1 s window after a 0.34 s one stalled the speech 0.39 s
+ * (#163). With nothing ahead (a stream's start, or after a wait) a window
+ * takes at most [firstWindowFrames], the wait the first sound may cost; and
+ * never less than [MIN_WINDOW_MS], below which the per-window cost (~0.13 s
+ * there, plus 0.1 s of context) outruns the audio. [WatermarkWindows] keeps
  * the 20 ms grid across windows of any length.
  *
  * If marking throws, that window goes out unmarked and [log] says so: speech
@@ -22,7 +27,8 @@ import java.util.concurrent.Executor
  *
  * [onMarked] times the marker for the engines' pacing ([MarkingLatency]):
  * for each piece submitted while nothing else waited for a window, when it
- * went in and when all of it was ready ([clock] nanoseconds). A piece queued
+ * went in and when its first samples were ready ([clock] nanoseconds); the
+ * rest of a long piece is marked faster than its start plays. A piece queued
  * behind others waits while they play, which costs the listener nothing, so
  * it isn't timed.
  *
@@ -41,12 +47,13 @@ class WatermarkStage<T>(
     private val log: (String) -> Unit = {},
     private val onMarked: (submittedNs: Long, readyNs: Long) -> Unit = { _, _ -> },
     private val clock: () -> Long = System::nanoTime,
+    private val trace: ((String) -> Unit)? = null,
 ) {
     /** Marked samples of one submitted piece, or part of it ([first]: its start), with that piece's tag. */
     class Segment<T>(val pcm: ShortArray, val tag: T, val first: Boolean)
 
-    /** [end]: the stream frame it ends at; [submittedNs]: when it went in, or [UNTIMED]. */
-    private class Item<T>(var frames: Int, val tag: T, val end: Long, var submittedNs: Long) {
+    /** [start]: the stream frame it starts at; [submittedNs]: when it went in, or [UNTIMED]. */
+    private class Item<T>(var frames: Int, val tag: T, val start: Long, var submittedNs: Long) {
         var polled = 0
     }
 
@@ -64,6 +71,9 @@ class WatermarkStage<T>(
     private var submitted = 0L
     private var marked = 0L
 
+    /** When the marked audio handed out so far finishes playing, as modelled ([clock] ns). */
+    private var playsUntilNs = 0L
+
     private var busy = false
     private var flushTo = 0L
     private var generation = 0
@@ -79,8 +89,8 @@ class WatermarkStage<T>(
         synchronized(lock) {
             val alone = windows.available == 0
             windows.append(pcm)
-            submitted += pcm.size
             items.addLast(Item(pcm.size, tag, submitted, if (alone) clock() else UNTIMED))
+            submitted += pcm.size
             queued += pcm.size
         }
         schedule()
@@ -129,6 +139,7 @@ class WatermarkStage<T>(
             flushTo = 0
             submitted = 0
             marked = 0
+            playsUntilNs = 0
         }
     }
 
@@ -138,7 +149,7 @@ class WatermarkStage<T>(
             val w = windows
             val available = w.available
             if (available == 0 || (available < minWindowFrames && w.taken >= flushTo)) return
-            val window = w.take(w.taken.coerceIn(firstWindowFrames.toLong(), maxWindowFrames.toLong()).toInt()) ?: return
+            val window = w.take(windowCap()) ?: return
             busy = true
             val gen = generation
             Runnable { run(window, gen) }
@@ -146,7 +157,16 @@ class WatermarkStage<T>(
         executor.execute(job)
     }
 
+    /** The next window's size limit (under [lock]): see the class comment. */
+    private fun windowCap(): Int {
+        val aheadNs = playsUntilNs - clock()
+        if (aheadNs <= 0) return firstWindowFrames
+        val ahead = (aheadNs * sampleRate / 1_000_000_000L).toInt()
+        return ahead.coerceIn(minOf(sampleRate * MIN_WINDOW_MS / 1000, maxWindowFrames), maxWindowFrames)
+    }
+
     private fun run(window: WatermarkWindows.Window, gen: Int) {
+        val startNs = clock()
         val out = try {
             mark(window)
         } catch (e: Exception) {
@@ -159,11 +179,16 @@ class WatermarkStage<T>(
             marked += out.size
             busy = false
             val now = clock()
-            items.filter { it.end <= marked && it.submittedNs != UNTIMED }.map { item ->
+            playsUntilNs = maxOf(playsUntilNs, now) + out.size * 1_000_000_000L / sampleRate
+            items.filter { it.start < marked && it.submittedNs != UNTIMED }.map { item ->
                 (item.submittedNs to now).also { item.submittedNs = UNTIMED }
             }
         }
         for ((submittedNs, readyNs) in timed) onMarked(submittedNs, readyNs)
+        trace?.invoke(
+            "window at=${window.start} frames=${window.frames} mark=${(clock() - startNs) / 1_000_000}ms " +
+                "waiting=${synchronized(lock) { windows.available }}",
+        )
         onReady()
         schedule()
     }
@@ -178,7 +203,10 @@ class WatermarkStage<T>(
         readySize += pcm.size
     }
 
-    private companion object {
-        const val UNTIMED = Long.MIN_VALUE
+    companion object {
+        /** The smallest window once audio is ahead (see the class comment). */
+        const val MIN_WINDOW_MS = 300
+
+        private const val UNTIMED = Long.MIN_VALUE
     }
 }

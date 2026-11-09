@@ -32,7 +32,9 @@ import javax.inject.Singleton
  *
  * Debug builds read these knobs (`dev/engine-knobs.properties`):
  * `watermark=off` (A/B against unmarked audio), `watermarkThreads=<n>`,
- * `watermarkFirstMs=<ms>` (every stage's first window).
+ * `watermarkFirstMs=<ms>` (every stage's first window), `watermarkTrace=on` (a
+ * line per window marked), `watermarkPacing=off` (engines don't allow for
+ * the marking delay).
  */
 @Singleton
 class Watermark internal constructor(
@@ -42,6 +44,8 @@ class Watermark internal constructor(
     private val log: (String) -> Unit,
     private val firstWindowMsOverride: () -> Int? = { null },
     private val info: (String) -> Unit = {},
+    private val trace: () -> ((String) -> Unit)? = { null },
+    private val pacingOn: () -> Boolean = { true },
 ) {
     @Inject constructor(@ApplicationContext context: Context) : this(
         loadModel = { loadOrt(context) },
@@ -50,6 +54,8 @@ class Watermark internal constructor(
         log = { Log.e(TAG, it) },
         firstWindowMsOverride = { EngineDevKnobs.get(context.filesDir, "watermarkFirstMs")?.toIntOrNull() },
         info = { Log.i(TAG, it) },
+        trace = { if (EngineDevKnobs.get(context.filesDir, "watermarkTrace") == "on") ({ Log.d(TAG, it) }) else null },
+        pacingOn = { EngineDevKnobs.get(context.filesDir, "watermarkPacing") != "off" },
     )
 
     private val lock = Any()
@@ -71,10 +77,13 @@ class Watermark internal constructor(
      * that mark carry it around their render; [delayIfOn] is the in-app
      * reader's way in, checking the switch once per render.
      */
-    fun delayMs(): Long = latency.ms()
+    fun delayMs(): Long = if (pacing) latency.ms() else 0L
 
     /** [delayMs] when marking is on, else null: nothing waits for a marker that won't run. */
-    fun delayIfOn(): (() -> Long)? = if (enabled()) ::delayMs else null
+    fun delayIfOn(): (() -> Long)? = if (enabled()) ::delayMs.also { pacing = pacingOn() } else null
+
+    /** The engines allow for the delay; off only by debug knob, for A/B runs. Read once per stage or render. */
+    @Volatile private var pacing = true
 
     /**
      * A stage marking one stream at [sampleRate]; null when marking is off
@@ -90,8 +99,9 @@ class Watermark internal constructor(
         // Load now, in parallel with the engine's first render, not when the
         // first window arrives (487 ms on the 6a's first sound, #163).
         warmUpAsync()
+        pacing = pacingOn()
         // Which delay the engines' pacing allowed for, for comparing runs from logcat.
-        info("stage rate=$sampleRate delay=${latency.ms()}ms")
+        info("stage rate=$sampleRate delay=${delayMs()}ms")
         return WatermarkStage(
             sampleRate = sampleRate,
             mark = { window -> marker().mark(window, sampleRate) },
@@ -104,6 +114,7 @@ class Watermark internal constructor(
             onMarked = { submittedNs, readyNs ->
                 if (submittedNs >= readySinceNs) latency.record((readyNs - submittedNs) / 1_000_000)
             },
+            trace = trace(),
         )
     }
 

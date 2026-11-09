@@ -70,7 +70,11 @@ class WatermarkStageTest {
     fun `audio arriving while the marker is busy goes in the next window, up to the cap`() {
         val exec = ManualExecutor()
         val mark = PhaseMark(480)
-        val stage = WatermarkStage<Int>(24_000, mark, exec, minWindowFrames = 0, maxWindowFrames = 24_000)
+        // Ten seconds pass between reads: whatever was marked has played, so only the cap limits a window.
+        var now = 0L
+        val stage = WatermarkStage<Int>(
+            24_000, mark, exec, minWindowFrames = 0, maxWindowFrames = 24_000, clock = { now += 10_000_000_000L; now },
+        )
         stage.submit(ShortArray(4_000), 0)
         stage.flush()
         repeat(10) { stage.submit(ShortArray(4_000), it + 1); stage.flush() }
@@ -84,20 +88,39 @@ class WatermarkStageTest {
     }
 
     @Test
-    fun `windows grow from the first one to the cap, and start small again after clear`() {
+    fun `a window is no longer than the marked audio still ahead, and starts small again after clear`() {
         val mark = PhaseMark(480)
         val stage = WatermarkStage<Int>(
             24_000, mark, Executor { it.run() }, minWindowFrames = 0, maxWindowFrames = 24_000, firstWindowFrames = 6_000,
+            clock = { 0L }, // marking takes no time: everything marked is still ahead
         )
         stage.submit(ShortArray(80_000) { (it % 50).toShort() }, 0)
         stage.flush()
-        // Each window is no longer than what was marked before it.
-        assertEquals(listOf(6_000, 6_000, 12_000, 24_000, 24_000, 8_000), mark.windows.map { it.frames })
+        // 0.25 s first; then never less than 0.3 s, else what is ahead, up to the cap.
+        assertEquals(listOf(6_000, 7_200, 13_200, 24_000, 24_000, 5_600), mark.windows.map { it.frames })
         assertEquals(80_000, drain(stage).sumOf { it.pcm.size })
         stage.clear()
         stage.submit(ShortArray(10_000), 1)
         stage.flush()
         assertEquals(listOf(6_000, 4_000), mark.windows.drop(6).map { it.frames })
+    }
+
+    @Test
+    fun `audio that has played out no longer counts as ahead`() {
+        var now = 0L
+        val mark = PhaseMark(480)
+        val stage = WatermarkStage<Int>(
+            24_000, mark, Executor { it.run() }, minWindowFrames = 0, maxWindowFrames = 24_000, firstWindowFrames = 6_000,
+            clock = { now },
+        )
+        stage.submit(ShortArray(12_000), 0)
+        stage.flush()
+        assertEquals(listOf(6_000, 6_000), mark.windows.map { it.frames }) // 0.3 s floor, only 6_000 left
+        // A second later the half second marked has played: the next stream start is small again.
+        now = 1_000_000_000L
+        stage.submit(ShortArray(24_000), 1)
+        stage.flush()
+        assertEquals(listOf(6_000, 6_000, 6_000, 7_200, 10_800), mark.windows.map { it.frames })
     }
 
     @Test
@@ -188,5 +211,24 @@ class WatermarkStageTest {
         now = 200
         exec.runAll()
         assertEquals(listOf(0L to 50L, 100L to 200L, 120L to 200L), timed)
+    }
+
+    @Test
+    fun `a long piece is timed when its first samples are ready`() {
+        val exec = ManualExecutor()
+        var now = 0L
+        val timed = ArrayList<Pair<Long, Long>>()
+        val stage = WatermarkStage<Int>(
+            24_000, PhaseMark(480), exec, minWindowFrames = 0, maxWindowFrames = 24_000,
+            onMarked = { a, b -> timed += a to b }, clock = { now },
+        )
+        stage.submit(ShortArray(60_000), 0) // three windows
+        stage.flush()
+        now = 300
+        exec.jobs.removeFirst().run() // the first second is ready
+        assertEquals(listOf(0L to 300L), timed)
+        now = 900
+        exec.runAll()
+        assertEquals(listOf(0L to 300L), timed)
     }
 }
