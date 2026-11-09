@@ -117,7 +117,7 @@ internal object TtsLocales {
                 else -> 2
             }
         }.thenBy { !(PocketLanguages.isPocket(it.engine) && it.id.substringAfter(':') == preferVoiceKey) }
-        // Exact region first (en-GB request → bf_alice, not af_alloy),
+        // Exact region first (en-GB request → bf_emma, not af_bella),
         // then any voice of the language.
         return candidates
             .filter { region != null && parse(it.languageCode)?.second == region }

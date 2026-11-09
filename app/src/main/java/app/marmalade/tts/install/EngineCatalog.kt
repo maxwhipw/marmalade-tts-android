@@ -490,7 +490,8 @@ object EngineCatalog {
      * **weights** are CC-BY-4.0 (huggingface.co/kyutai/pocket-tts). Each
      * predefined voice carries its own data license — the 10 in the bundle
      * are CC0 (`javert`, `mary`, `rita`, `stephen`, `ramone`), CC-BY-4.0
-     * (`alba`, `azelma`, `eponine`, `fantine`) or the Jenny (Dioco) licence
+     * (`alba`; the VCTK `azelma`, `eponine`, `fantine` files stay in the
+     * bundle but aren't offered since #160) or the Jenny (Dioco) licence
      * (`jenny`: commercial use allowed, the voice must be called "Jenny");
      * attribution is in CREDITS.md. No
      * espeak dependency — Pocket phonemizes upstream of the ONNX export, so

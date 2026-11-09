@@ -16,9 +16,11 @@ import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroGermanVoiceCatalog
+import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.VitsVoiceCatalog
+import app.marmalade.tts.data.allRetiredVoices
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.data.db.VoiceMetaDao
 import app.marmalade.tts.engine.EngineNotInstalledException
@@ -408,6 +410,69 @@ class MarmaladeTtsServiceTest {
         )
 
         assertEquals("kokoro-direct-v1_0:af_heart", fakeKokoroDirectEngine.calls.single().second)
+    }
+
+    // -- voices retired for consent (#160): every engine, by name ------------
+
+    /** Every retired id whose replacement system TTS can speak, by engine. */
+    private fun systemTtsRetirements(): Map<String, String> {
+        fakeDao.rows += (PocketVoiceCatalog.voices + PocketLanguages.all.flatMap { it.voices }).associateBy { it.id }
+        return allRetiredVoices.filterValues { EngineRegistry.isSystemTtsEngine(it.substringBefore(':')) }
+    }
+
+    @Test
+    fun anAppThatSavedAVoiceRetiredForConsentStillLoadsItOnEveryEngine() {
+        val retired = systemTtsRetirements()
+        // Kokoro, English Pocket, each Pocket language and VITS all have some.
+        assertEquals(
+            setOf(KokoroDirectVoiceCatalog.ENGINE, PocketVoiceCatalog.ENGINE, VitsVoiceCatalog.ENGINE) +
+                PocketLanguages.engineNames,
+            retired.keys.map { it.substringBefore(':') }.toSet(),
+        )
+        val offered = service.onGetVoices().map { it.name }.toSet()
+        for (old in retired.keys) {
+            assertTrue(old, old !in offered)
+            assertEquals(old, TextToSpeech.SUCCESS, service.onLoadVoice(old))
+            assertEquals(old, TextToSpeech.SUCCESS, service.onIsValidVoiceName(old))
+        }
+    }
+
+    @Test
+    fun aRequestNamingAVoiceRetiredForConsentResolvesToItsReplacementOnEveryEngine() {
+        for ((old, replacement) in systemTtsRetirements()) {
+            assertEquals(old, replacement, service.resolveSynthParams(newRequestWithVoice("hello", old)).voiceId)
+        }
+        // The ones the head named: Pocket's VCTK voices to Mary, the Japanese to Alpha.
+        assertEquals(
+            "pocket-tts-en-v2026_04:mary",
+            service.resolveSynthParams(newRequestWithVoice("hello", "pocket-tts-en-v2026_04:azelma")).voiceId,
+        )
+        assertEquals(
+            "kokoro-direct-v1_0:jf_alpha",
+            service.resolveSynthParams(newRequestWithVoice("hello", "kokoro-direct-v1_0:jm_kumo")).voiceId,
+        )
+    }
+
+    @Test
+    fun aKokoroVoiceRetiredForConsentSpeaksWithItsReplacement() {
+        fakeKokoroDirectEngine.nextPcm = ShortArray(1024) { 0 }
+
+        service.onSynthesizeText(newRequestWithVoice("hello", "kokoro-direct-v1_0:am_echo"), FakeSynthesisCallback())
+
+        assertEquals("kokoro-direct-v1_0:am_santa", fakeKokoroDirectEngine.calls.single().second)
+    }
+
+    @Test
+    fun aNorwegianVoiceSpeaksWithTheVitsDefault() {
+        fakeVits.installedPacks = listOf("en-jenny_dioco-medium")
+        fakeVits.nextPcm = ShortArray(1024) { 0 }
+
+        service.onSynthesizeText(
+            newRequestWithVoice("hello", "${VitsVoiceCatalog.ENGINE}:no-nvcc-medium#3"),
+            FakeSynthesisCallback(),
+        )
+
+        assertEquals(VitsVoiceCatalog.DEFAULT_VOICE_ID, fakeVits.calls.single().second)
     }
 
     // -- primary-alias routing vs auto-filled voiceName --------------------
@@ -2202,7 +2267,7 @@ internal class FakeVitsDirectEngine(
 
 internal class FakeVoiceMetaDao(seed: List<VoiceMeta>) : VoiceMetaDao {
 
-    private val rows: MutableMap<String, VoiceMeta> = seed.associateBy { it.id }.toMutableMap()
+    val rows: MutableMap<String, VoiceMeta> = seed.associateBy { it.id }.toMutableMap()
 
     override fun getAll(): Flow<List<VoiceMeta>> = flowOf(rows.values.toList())
 

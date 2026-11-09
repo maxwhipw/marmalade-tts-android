@@ -15,7 +15,9 @@ import app.marmalade.tts.data.db.VoiceMeta
  * (voice-donations, CC0). `marius` (voice-donations, CC0) was dropped on
  * 2026-10-09 (issue #19) because it sounds much worse than the others; v21
  * still carried its WAV, v27 doesn't. [retiredVoices] moves anything that
- * pointed at it onto [DEFAULT_VOICE_ID].
+ * pointed at it onto [DEFAULT_VOICE_ID]. The VCTK three stopped being
+ * offered in #160 (consent; see [VCTK_VOICE_KEYS]); their files stay in the
+ * bundle, unread.
  *
  * v27 adds five voices Max picked from issue #30's candidates (issue #38),
  * named by him: four CC0 donors to Kyutai's Unmute voice-donation project
@@ -68,16 +70,22 @@ object PocketVoiceCatalog {
     fun voiceId(name: String): String = "$ENGINE:$name"
 
     /**
-     * Whether the three VCTK-derived voices ([VCTK_VOICE_KEYS]) are offered.
-     * Pending Max's call (issue #19); they stay for now. Flipping this to
-     * false is the whole change: they leave [voices] and join
-     * [retiredVoices], so every start moves aliases and the default voice
-     * off them onto [DEFAULT_VOICE_ID] (`alba`, not VCTK).
+     * Voice keys whose reference prompts come from the CSTR VCTK corpus. No
+     * longer offered (#160, Max 2026-11-09): their speakers weren't asked
+     * about becoming app voices (the 2011 Voice Bank donor call told them
+     * their voice would stay "exclusive to you"). The bundle keeps their
+     * WAVs and embeddings, unread; [retiredVoices] moves anything that named
+     * one onto [VCTK_REPLACEMENT].
      */
-    const val OFFER_VCTK_VOICES = true
-
-    /** Voice keys whose reference prompts come from the CSTR VCTK corpus. */
     val VCTK_VOICE_KEYS: Set<String> = setOf("azelma", "eponine", "fantine")
+
+    /**
+     * Where the VCTK voices retire to: Mary, the consented donor closest to
+     * all three in a speaker-similarity check of the reference WAVs
+     * (resemblyzer, 2026-11-09; cosine to Mary 0.714 azelma, 0.607 eponine,
+     * 0.616 fantine, each the highest among javert/mary/rita/stephen/ramone).
+     */
+    const val VCTK_REPLACEMENT = "mary"
 
     /**
      * Voice keys added in the v27 bundle whose reference is a CC0 Kyutai
@@ -107,37 +115,34 @@ object PocketVoiceCatalog {
      */
     val voices: List<VoiceMeta> = listOf(
         seed("alba", "male"),       //  ~133 Hz
-        seed("azelma", "female"),   //  ~214 Hz
-        seed("eponine", "female"),  //  ~164 Hz
-        seed("fantine", "female"),  //  ~211 Hz
         seed("javert", "male"),     //   ~96 Hz
         seed("mary", "female"),     //  ~203 Hz, US
         seed("rita", "female"),     //  ~200 Hz, Latin American (Spanish reference)
         seed("stephen", "male"),    //  ~123 Hz, US
         seed("ramone", "male"),     //  ~134 Hz, England
         seed("jenny", "female"),    //  ~179 Hz, Irish
-    ).filter { OFFER_VCTK_VOICES || it.id.substringAfter(':') !in VCTK_VOICE_KEYS }
+    )
 
     /**
      * Voices the app no longer offers (retired id → replacement id), applied
      * on every start by [migrateRetiredVoices]. `marius` went for quality
-     * (issue #19); the VCTK voices join it when [OFFER_VCTK_VOICES] is false.
+     * (issue #19), onto [DEFAULT_VOICE_ID]; the VCTK voices for consent
+     * (#160), onto [VCTK_REPLACEMENT].
      */
     val retiredVoices: Map<String, String> =
-        (setOf("marius") + if (OFFER_VCTK_VOICES) emptySet<String>() else VCTK_VOICE_KEYS)
-            .associate { voiceId(it) to DEFAULT_VOICE_ID }
+        mapOf(voiceId("marius") to DEFAULT_VOICE_ID) +
+            VCTK_VOICE_KEYS.associate { voiceId(it) to voiceId(VCTK_REPLACEMENT) }
 
     /**
      * The picker's credit line per voice key (#37), from
      * `LICENSES/pocket-tts.md`'s per-voice table. The CC BY voices name
      * their source; the CC0 donors (javert and the v27 Kyutai donors) stay
-     * anonymous. Jenny's name already reads "Jenny (Dioco)", so her line
-     * says "Dioco" without repeating it, and has no licence name (bespoke). `marius` is absent:
-     * no longer offered.
+     * anonymous. Jenny's name already reads "Jenny (Dioco)", so that line
+     * says "Dioco" without repeating it, and has no licence name (bespoke).
+     * `marius` and the VCTK voices are absent: no longer offered.
      */
     fun creditFor(voiceKey: String): VoiceCredit? = when (voiceKey) {
         "alba" -> VoiceCredit(source = "Alba MacKenna (Kyutai)", license = "CC BY 4.0")
-        in VCTK_VOICE_KEYS -> VoiceCredit(source = "VCTK (University of Edinburgh)", license = "CC BY 4.0")
         "javert", in KYUTAI_DONOR_VOICE_KEYS -> VoiceCredit(donor = true, license = "CC0")
         "jenny" -> VoiceCredit(source = "Dioco")
         else -> null

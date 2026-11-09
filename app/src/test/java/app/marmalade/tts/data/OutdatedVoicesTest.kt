@@ -18,8 +18,9 @@ import org.junit.rules.TemporaryFolder
  * newer one) still speaks, so its voices stay pickable until the user takes
  * the update. 1.2 re-publishes Kokoro, Pocket and Kokoro German, so a check
  * that wanted `Installed` would have emptied the pickers for nearly every
- * user after updating the app. An older Pocket download (v21) has five of
- * today's ten voices: only those five are offered.
+ * user after updating the app. An older Pocket download (v21) has two of
+ * today's seven voices (its VCTK three are no longer offered, #160): only
+ * those two are offered.
  */
 class OutdatedVoicesTest {
 
@@ -57,13 +58,14 @@ class OutdatedVoicesTest {
     }
 
     @Test
-    fun `an outdated v21 Pocket lists its five voices only`() = runTest {
+    fun `an outdated v21 Pocket lists only its voices still offered`() = runTest {
         val installer = FakeInstaller(engines = mapOf(pocket to outdated), pocketKeys = v21PocketKeys)
         val assets = probeInstalledVoiceAssets(installer, anyCloudKeySet = false)
 
         val pocketIds = engineOf(allRows.pickableVoices(assets, showDeveloper = false, flavor = "fdroid"), pocket)
             .map { it.id.substringAfter(':') }
-        assertEquals(listOf("alba", "azelma", "eponine", "fantine", "javert"), pocketIds)
+        // v21's VCTK three are on disk but no longer offered (#160).
+        assertEquals(listOf("alba", "javert"), pocketIds)
         assertFalse("mary" in pocketIds)
     }
 
@@ -117,14 +119,15 @@ class OutdatedVoicesTest {
     fun `the installer reads Pocket's voices from the engine directory`() = runTest {
         val files = tmp.newFolder("files")
         val voices = File(files, "engines/$pocket/voices").apply { mkdirs() }
-        // v21's voices, plus marius, which is on disk but no longer offered.
+        // v21's voices, plus marius; marius and the VCTK three are on disk
+        // but no longer offered.
         for (v in v21PocketKeys + "marius") File(voices, "$v.wav").writeText("x")
         val installer = EngineInstaller(
             filesDir = { files },
             engineHandle = { },
             httpFetcher = { _ -> throw java.io.IOException("not used") },
         )
-        assertEquals(v21PocketKeys, installer.pocketVoiceKeys())
+        assertEquals(setOf("alba", "javert"), installer.pocketVoiceKeys())
     }
 
     /** Reports fixed states; anything not listed is NotInstalled. */

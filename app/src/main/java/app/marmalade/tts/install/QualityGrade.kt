@@ -11,8 +11,9 @@ package app.marmalade.tts.install
  *
  * For voice packs the only thing that separates them is how clean the
  * training audio was, since they all run through the same VITS graph.
- * Norwegian NVCC was recorded in ordinary meeting rooms and it sounds like it;
- * the Swedish NST voice is a professional actor in a studio. Ranking those
+ * A corpus recorded in ordinary meeting rooms sounds like it (the Norwegian
+ * NVCC pack did, before #160 dropped it); the Swedish NST voice is a
+ * professional actor in a studio. Ranking those
  * honestly is the point, so this scale is ordered and [meterFill] is a rank.
  *
  * Shown on the engine cards (the spec column in setup and on the Engines tab)

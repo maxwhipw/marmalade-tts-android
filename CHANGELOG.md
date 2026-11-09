@@ -22,7 +22,7 @@ This project follows [Semantic Versioning](https://semver.org/).
 - **Pocket TTS speaks German, French, Spanish, Portuguese, Italian and
   Dutch** (GitHub #30): six new downloads on the Engines screen, one per
   language, each Kyutai's Pocket model trained on that language, with the
-  same ten voices as English Pocket. Numbers, times, dates, prices,
+  same seven voices as English Pocket. Numbers, times, dates, prices,
   temperatures and percentages are read in the engine's own language. Where
   Kokoro also speaks the language and is installed, Kokoro still answers apps
   that ask for it; Dutch, or a language whose Kokoro you don't have, gets its
@@ -112,6 +112,20 @@ This project follows [Semantic Versioning](https://semver.org/).
   notification quotes the start of the text only while the phone is unlocked.
   On the lock screen, the notification and the media player say just
   "Speaking".
+
+### Removed
+- **Pocket's Azelma, Eponine and Fantine are no longer offered** (#160):
+  they come from the VCTK recordings, whose speakers weren't asked about
+  becoming app voices. Aliases, the default voice and apps that asked for one
+  of them move to Mary (Alba in the F-Droid developer Pocket).
+- **23 Kokoro voices are no longer offered** (#160): Alloy, Aoede, Jessica,
+  Kore, Nicole, Nova, River, Sarah, Echo, Eric, Fenrir, Liam, Onyx, Puck,
+  Alice, Lily, Daniel, Fable, George and the Japanese Gongitsune, Nezumi,
+  Tebukuro and Kumo. Their speakers never agreed to becoming app voices.
+  Aliases, the default voice and apps that asked for one move to the closest
+  remaining voice of the same accent (Japanese ones to Alpha).
+- **The Norwegian voice pack (developer mode) is gone** (#160), for the same
+  reason; a downloaded copy is deleted, and its voices move to Jenny.
 
 ### Fixed
 - **Setup no longer says "Setup complete" when every download failed**: the

@@ -36,14 +36,6 @@ object VitsVoiceCatalog {
     fun voiceId(voiceKey: String): String = "$ENGINE:$voiceKey"
 
     /**
-     * The pack id inside a VITS voice id, or null if [voiceId] isn't one.
-     *
-     * `vits-marmalade-v1:kk-issai-high#1` → `kk-issai-high`. Parsed rather than
-     * looked up so the picker's filter keeps working for a voice id stored by an
-     * older build whose pack the catalog no longer lists (the row is then simply
-     * unavailable, which is the honest answer).
-     */
-    /**
      * The catalog voice behind a VITS voice id, or null when [voiceId] isn't a
      * VITS id or names a pack/speaker this build doesn't ship. Lets a UI row
      * reach pack facts — the quality grade above all — from a Room row.
@@ -54,6 +46,14 @@ object VitsVoiceCatalog {
         return VoicePackCatalog.voiceByKey(ENGINE, key)
     }
 
+    /**
+     * The pack id inside a VITS voice id, or null if [voiceId] isn't one.
+     *
+     * `vits-marmalade-v1:kk-issai-high#1` → `kk-issai-high`. Parsed rather than
+     * looked up so the picker's filter keeps working for a voice id stored by an
+     * older build whose pack the catalog no longer lists (the row is then simply
+     * unavailable, which is the honest answer).
+     */
     fun packIdOf(voiceId: String): String? {
         val key = voiceId.substringAfter("$ENGINE:", missingDelimiterValue = "")
         if (key.isEmpty()) return null
@@ -92,6 +92,23 @@ object VitsVoiceCatalog {
             }
             .mapIndexed { rank, (_, voice) -> voice.voiceKey to rank }
             .toMap()
+
+    /**
+     * Packs dropped from the catalog. The Norwegian NVCC pack went in #160
+     * (Max, 2026-11-09): its ten speakers were recorded as voice-control
+     * input for speech recognition, not to become voices. It was only ever
+     * offered in developer mode. A copy still on disk is deleted at start
+     * ([app.marmalade.tts.MarmaladeTtsApplication]).
+     */
+    val RETIRED_PACK_IDS: Set<String> = setOf("no-nvcc-medium")
+
+    /**
+     * Retired voice id → replacement id, applied at start by
+     * [migrateRetiredVoices]: the NVCC speakers (`no-nvcc-medium#0`…`#9`)
+     * move to [DEFAULT_VOICE_ID], there being no other Norwegian voice.
+     */
+    val retiredVoices: Map<String, String> =
+        (0..9).associate { sid -> voiceId("no-nvcc-medium${VoicePack.SPEAKER_SEPARATOR}$sid") to DEFAULT_VOICE_ID }
 
     val voices: List<VoiceMeta> =
         VoicePackCatalog.voicesForEngine(ENGINE).map { voice ->

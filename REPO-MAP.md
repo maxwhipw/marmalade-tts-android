@@ -542,19 +542,36 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   engine), and `migrateRetiredVoices` (`data/RetiredEngines.kt`) applies it
   on every start, release too, after the reseed: aliases keep their ids and
   move with `VoiceAliasDao.repointVoice`, the default voice follows, the
-  row is deleted. Today: Pocket's `marius` → `alba` (its WAV stays in the
-  bundle, unread), mirrored for the clean twin by
-  `PocketDevVoiceCatalog.retiredVoices`, and Kokoro's `af_sky` → `af_heart`
-  (issue #2). `allRetiredVoices` (`RetiredEngines.kt`) is the union start-up
-  applies; system TTS maps a request or `onLoadVoice` naming a retired id
-  through it too, so a client that saved the old name keeps speaking. Kokoro
-  addresses `voices.bin` by row, so a retired Kokoro voice stays in the
-  catalog's private `speakerVoices` (rows don't shift) and only leaves
-  `voices`; `KokoroDirectEngine` renders it as its replacement
-  (`liveVoiceKey`), style row and genstats alike. `PocketVoiceCatalog.OFFER_VCTK_VOICES`
-  is the one-line switch that would retire `azelma`/`eponine`/`fantine` the
-  same way. The installer's Pocket layout check requires a WAV per offered
-  voice only (per engine: the clean twin checks its own list).
+  row is deleted. Today:
+  - Pocket's `marius` → `alba` (quality) and the VCTK
+    `azelma`/`eponine`/`fantine` → `mary` (#160, consent), WAVs left in the
+    bundle, unread; mirrored per language engine by
+    `PocketLanguage.retiredVoices` and for the clean twin by
+    `PocketDevVoiceCatalog.retiredVoices` (no Mary there, so its VCTK ids go
+    to its own `alba`).
+  - Kokoro's `af_sky` → `af_heart` (issue #2) and 23 more for consent
+    (#160, `CONSENT_RETIRED` in `KokoroDirectVoiceCatalog`: each to the
+    closest kept voice of its accent by speaker similarity). Kokoro
+    addresses `voices.bin` by row, so a retired voice stays in the private
+    `speakerVoices` (rows don't shift) and only leaves `voices`;
+    `KokoroDirectEngine` renders it as its replacement (`liveVoiceKey`),
+    style row and genstats alike.
+  - VITS: the Norwegian NVCC pack left `VoicePackCatalog` (#160); its ten
+    ids go to the VITS default (Jenny) via `VitsVoiceCatalog.retiredVoices`,
+    and `MarmaladeTtsApplication.deleteRetiredPacks` removes a copy left on
+    disk (`VitsVoiceCatalog.RETIRED_PACK_IDS`), since no screen lists it.
+
+  `allRetiredVoices` (`RetiredEngines.kt`) is the union start-up applies;
+  system TTS maps a request, `onLoadVoice` or `onIsValidVoiceName` naming a
+  retired id through it too (`liveVoiceName`), so a client that saved the
+  old name keeps speaking. What the migration moved for this user (alias
+  name or default voice, old id, new id) is appended to
+  `SettingsRepository.retiredVoiceMoves` for a one-time notice (UI pending
+  Max's sign-off on its text); nothing is written when nothing moved. The
+  installer's Pocket layout check requires a WAV per offered voice only (per
+  engine: the clean twin checks its own list). Consent rule: a shipped voice
+  needs its speaker's agreement to becoming an app voice (Max, 2026-11-09);
+  open or public-domain recordings are fine for base training only.
 - **Bundle containers** (#65): publish bundles as tar.gz. The installer
   reads tar.gz and tar.bz2 (by magic bytes), but bzip2 goes through
   commons-compress's pure-Java decoder: Pocket's 225 MB unpacked in 15 s as
@@ -567,7 +584,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   update prompt, `current` in the EngineBundle line). `InstallMetaTest`
   covers the meta check under Robolectric (plain JVM tests stub org.json).
 - **Pocket voices missing from an older download** (#44): a v21 install
-  has five of v27's ten voices and stays usable (Outdated) until updated.
+  has two of v27's seven offered voices (plus the VCTK files, not offered
+  since #160) and stays usable (Outdated) until updated.
   `engine/pocket/PocketVoiceFiles.kt` decides per voice (`voices/<k>.wav`
   or `voice_cache/<k>.emb`); `PocketEngine.voiceToRender` speaks a request
   for a missing voice with `alba`, logging once per voice, and system TTS

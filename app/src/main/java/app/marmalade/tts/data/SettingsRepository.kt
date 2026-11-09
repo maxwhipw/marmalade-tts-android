@@ -301,6 +301,30 @@ open class SettingsRepository internal constructor(
     }
 
     /**
+     * What start-up moved off a retired voice for this user (#160), for a
+     * one-time notice: oldest first, empty when nothing of theirs moved.
+     * [migrateRetiredVoices] adds to it only when it moves something; the
+     * notice clears it ([clearRetiredVoiceMoves]).
+     */
+    open val retiredVoiceMoves: Flow<List<RetiredVoiceMove>> = dataStore.data.map { prefs ->
+        RetiredVoiceMove.decode(prefs[KEY_RETIRED_VOICE_MOVES])
+    }
+
+    /** Append [moves] to [retiredVoiceMoves], skipping any already there. */
+    open suspend fun addRetiredVoiceMoves(moves: List<RetiredVoiceMove>) {
+        if (moves.isEmpty()) return
+        dataStore.edit { prefs ->
+            val stored = RetiredVoiceMove.decode(prefs[KEY_RETIRED_VOICE_MOVES])
+            prefs[KEY_RETIRED_VOICE_MOVES] = RetiredVoiceMove.encode((stored + moves).distinct())
+        }
+    }
+
+    /** Forget [retiredVoiceMoves], once the user has seen them. */
+    open suspend fun clearRetiredVoiceMoves() {
+        dataStore.edit { prefs -> prefs.remove(KEY_RETIRED_VOICE_MOVES) }
+    }
+
+    /**
      * The set of enabled text-preprocessing rule names for [engineName].
      *
      * Stored as a comma-separated string under
@@ -736,6 +760,9 @@ open class SettingsRepository internal constructor(
         // install from before 1.2. Stable key: renaming it would show the
         // current notes to everyone again.
         private val KEY_WHATS_NEW_SEEN_VERSION = intPreferencesKey("whats_new_seen_version")
+
+        // What start-up moved off a retired voice (#160), RetiredVoiceMove.encode.
+        private val KEY_RETIRED_VOICE_MOVES = stringPreferencesKey("retired_voice_moves")
 
         // Show the legacy sherpa engines in the engine lists. Absent ⇒
         // BuildConfig.DEBUG (shown in debug, hidden in release). v0.3.0-alpha.10.Z.

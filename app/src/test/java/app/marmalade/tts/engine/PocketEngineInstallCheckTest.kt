@@ -72,8 +72,9 @@ class PocketEngineInstallCheckTest {
 
     @Test
     fun `the installed voices are the offered ones on disk`() {
-        // marius is on disk but no longer offered; v27's five are offered but absent.
-        assertEquals(setOf("alba", "azelma", "eponine", "fantine", "javert"), engine().installedVoiceKeys())
+        // marius and the VCTK three (#160) are on disk but no longer offered;
+        // v27's five are offered but absent.
+        assertEquals(setOf("alba", "javert"), engine().installedVoiceKeys())
     }
 
     @Test

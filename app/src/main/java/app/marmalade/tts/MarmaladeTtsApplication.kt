@@ -19,6 +19,7 @@ import app.marmalade.tts.data.migrateRetiredVoices
 import app.marmalade.tts.data.db.EffectDao
 import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.data.db.VoiceMetaDao
+import app.marmalade.tts.install.EngineInstaller
 import app.marmalade.tts.service.KeepaliveCoordinator
 import dagger.hilt.android.HiltAndroidApp
 import java.io.File
@@ -197,6 +198,7 @@ class MarmaladeTtsApplication : Application() {
             // already current still migrates; idempotent, so later starts
             // find nothing to do.
             migrateRetiredVoices(allRetiredVoices, aliasDao.get(), dao, prefs)
+            deleteRetiredPacks()
             if (BuildTypeEngines.voices.isNotEmpty()) dao.upsertAll(BuildTypeEngines.voices)
             // Cloud API voices are not seeded from a static catalog — the
             // provider store owns those rows (descriptors + live discovery)
@@ -245,6 +247,22 @@ class MarmaladeTtsApplication : Application() {
         voices.deleteByEngine(RETIRED_KITTEN_MINI_ENGINE)
         val bundle = File(filesDir, "engines/$RETIRED_KITTEN_MINI_ENGINE")
         if (bundle.exists()) bundle.deleteRecursively()
+    }
+
+    /**
+     * Delete what is left on disk of a voice pack the catalog dropped
+     * ([VitsVoiceCatalog.RETIRED_PACK_IDS]): the pack and any half-finished
+     * install or moved-aside copy of it (`<id>.tmp`, `<id>.archive.tmp`,
+     * `<id>.old`). With the pack gone from the catalog no screen lists it, so
+     * the user couldn't remove it. Every start; a couple of `exists` checks
+     * when there is nothing to do.
+     */
+    private fun deleteRetiredPacks() {
+        val packs = File(filesDir, "engines/${VitsVoiceCatalog.ENGINE}/${EngineInstaller.PACKS_DIR_NAME}")
+        for (id in VitsVoiceCatalog.RETIRED_PACK_IDS) {
+            packs.listFiles { file -> file.name == id || file.name.startsWith("$id.") }
+                ?.forEach { it.deleteRecursively() }
+        }
     }
 
     companion object {

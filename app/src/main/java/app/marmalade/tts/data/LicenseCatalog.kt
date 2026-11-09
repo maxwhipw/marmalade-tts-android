@@ -351,7 +351,8 @@ object LicenseCatalog {
                 "stream, its text encoder (ALBERT) is stored mostly as " +
                 "8-bit integers, and English text is read by a smaller " +
                 "encoder Marmalade trained to give the same output, on " +
-                "public-domain and CC0 text.",
+                "public-domain and CC0 text. The app offers 29 of the " +
+                "model's 53 voices.",
         ),
         Component(
             key = "kokoro-de",
@@ -470,7 +471,7 @@ object LicenseCatalog {
                     "University of Edinburgh (azelma, eponine, fantine)",
                 "\"Alba MacKenna\" — Kyutai (alba)",
             ),
-            note = "Voices: alba, azelma, eponine, fantine.",
+            note = "Voices: alba. The VCTK files (azelma, eponine, fantine) are still in the bundle but no longer offered.",
         ),
         Component(
             key = "pocket-voices-cc0",

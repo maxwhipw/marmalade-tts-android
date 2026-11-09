@@ -204,35 +204,13 @@ SOFTWARE.
   public-domain book — a text-copyright matter upstream, separate from the
   speakers' consent.
 
-## 9. Voice pack — `no-nvcc-medium` (Norwegian Bokmål, 10 speakers)
+## 9–10. (Removed) Norwegian NVCC pack — `no-nvcc-medium`
 
-- **Files:** `model.onnx`, `model.onnx.json`
-- **Upstream:** https://huggingface.co/rhasspy/piper-voices — path
-  `no/no_NO/nvcc/medium/`
-- **License:** MIT — same repository licence and holder as section 1.
-- **Notice:** Copyright (c) 2022 Michael Hansen.
-- **Training:** trained from scratch per the upstream `MODEL_CARD`.
-- **Speakers:** ten, keyed by the corpus's gender+dialect pseudonyms
-  (`KNN`, `KSV`, `MMN`, …) and addressed by the checkpoint's own
-  `speaker_id_map` index.
-
-## 10. Training data — Norwegian Voice Control Corpus (NVCC)
-
-- **Role:** the corpus behind `no-nvcc-medium`. Not shipped in the app or
-  the pack.
-- **Upstream:** Språkbanken resource **sbr-75**, "Norwegian Voice Control
-  Corpus" (2022) — 9,834 queries read by 11 recruited participants from
-  five dialect areas.
-- **License:** **CC0 1.0** — "it is public domain and can be used for any
-  purpose and reshared without permission" (NVCC documentation). No
-  attribution required.
-- **Rights holder:** Språkbanken, Nasjonalbiblioteket (the National
-  Library of Norway).
-- **Full text:** [`full-texts/CC0-1.0.txt`](full-texts/CC0-1.0.txt).
-- **Collection:** participants were recruited into an explicitly
-  open-source dataset and pseudonymised by code. Recorded in ordinary
-  meeting rooms rather than a studio, so some speakers carry room
-  noise — a fidelity matter, not a licensing one.
+Offered in developer mode only until 2026-11-09, when it left the catalog
+(#160): its ten speakers were recorded as voice-control input for speech
+recognition (Språkbanken's NVCC, sbr-75, CC0), with no sign they agreed to
+becoming app voices. The app no longer offers or downloads it and deletes a
+copy left on disk. The section numbers stay so references elsewhere hold.
 
 ## 11. Voice pack — `uk-ukrainian_tts-medium` (Ukrainian, 3 speakers)
 

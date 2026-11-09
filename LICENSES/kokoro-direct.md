@@ -17,6 +17,16 @@ model files.
 | **Open JTalk dictionary** (NAIST/`open_jtalk_dic`) | Japanese text-analysis dictionary | **Modified BSD** |
 | **lexicon-zh** (`lexicon-zh.txt`) | Mandarin Han→IPA lexicon | **CC-BY-SA-4.0** (pinyin data is CC-CEDICT-derived via pypinyin — see note) |
 
+`voices.bin` holds 53 voices; the app offers 29 of them. `af_sky` was
+dropped in 1.2 (issue #2), and on 2026-11-09 (#160) the 23 voices with no
+sign their speakers agreed to becoming app voices: `af_alloy`, `af_aoede`,
+`af_jessica`, `af_kore`, `af_nicole`, `af_nova`, `af_river`, `af_sarah`,
+`am_echo`, `am_eric`, `am_fenrir`, `am_liam`, `am_onyx`, `am_puck`,
+`bf_alice`, `bf_lily`, `bm_daniel`, `bm_fable`, `bm_george`,
+`jf_gongitsune`, `jf_nezumi`, `jf_tebukuro`, `jm_kumo`. Their rows stay in
+the downloaded `voices.bin`, unread; a saved choice of one speaks with the
+closest offered voice instead.
+
 The Japanese **Open JTalk / MeCab** frontend itself is compiled into the
 APK from vendored BSD-3 source (`app/src/main/cpp/openjtalk/`) — see
 [`open-jtalk.md`](open-jtalk.md) — not downloaded.

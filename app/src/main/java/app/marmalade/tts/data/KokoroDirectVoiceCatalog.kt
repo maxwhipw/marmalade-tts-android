@@ -5,7 +5,7 @@ import app.marmalade.tts.data.db.VoiceMeta
 /**
  * Static catalog of the Kokoro v1.0 voices, served by the direct-ORT
  * `KokoroDirectEngine`: the 53 speakers of the bundle's `voices.bin`, of
- * which the app offers all but [retiredVoices].
+ * which the app offers all but [retiredVoices] (29 since #160).
  *
  * Voice naming convention (upstream `hexgrad/Kokoro-82M` v1.0):
  *   First letter (region/language):
@@ -29,13 +29,53 @@ object KokoroDirectVoiceCatalog {
     fun voiceId(voiceKey: String): String = "$ENGINE:$voiceKey"
 
     /**
+     * The 23 voices retired for consent (#160, Max 2026-11-09), declared
+     * before [retiredVoices], which reads it: copies of commercial providers'
+     * voices, and the Japanese voices from an announcer's children's-story
+     * readings (Koniwa); none with any sign their speakers agreed to becoming
+     * app voices (three independent reviews agreed). Each goes to the kept
+     * voice of the same language, accent and, where one exists, gender that
+     * sounds closest (resemblyzer speaker similarity on Kokoro renders,
+     * 2026-11-09). Where the closest was `am_adam`/`am_michael`, still under
+     * review, `am_santa` was taken; `bm_lewis` is the only British male left;
+     * `jm_kumo` has no male Japanese voice to go to.
+     */
+    private val CONSENT_RETIRED: Map<String, String> = mapOf(
+        "af_alloy" to "af_bella",
+        "af_aoede" to "af_bella",
+        "af_jessica" to "af_heart",
+        "af_kore" to "af_heart",
+        "af_nicole" to "af_bella",
+        "af_nova" to "af_heart",
+        "af_river" to "af_bella",
+        "af_sarah" to "af_heart",
+        "am_echo" to "am_santa",
+        "am_eric" to "am_santa",
+        "am_fenrir" to "am_santa",
+        "am_liam" to "am_santa",
+        "am_onyx" to "am_santa",
+        "am_puck" to "am_santa",
+        "bf_alice" to "bf_isabella",
+        "bf_lily" to "bf_emma",
+        "bm_daniel" to "bm_lewis",
+        "bm_fable" to "bm_lewis",
+        "bm_george" to "bm_lewis",
+        "jf_gongitsune" to "jf_alpha",
+        "jf_nezumi" to "jf_alpha",
+        "jf_tebukuro" to "jf_alpha",
+        "jm_kumo" to "jf_alpha",
+    )
+
+    /**
      * Voices the app no longer offers (retired id → replacement id), applied
      * on every start by [migrateRetiredVoices] and by system TTS to a request
      * that names one. `af_sky` went in 1.2 (issue #2) for `af_heart`, another
-     * American English female voice. Its `voices.bin` row stays (the bundle
-     * is unchanged); [liveVoiceKey] keeps the engine from ever speaking it.
+     * American English female voice. Their `voices.bin` rows stay (the bundle
+     * is unchanged); [liveVoiceKey] keeps the engine from ever speaking them.
      */
-    val retiredVoices: Map<String, String> = mapOf(voiceId("af_sky") to voiceId("af_heart"))
+    val retiredVoices: Map<String, String> =
+        mapOf(voiceId("af_sky") to voiceId("af_heart")) +
+            CONSENT_RETIRED.entries.associate { (from, to) -> voiceId(from) to voiceId(to) }
 
     /**
      * All 53 Kokoro v1.0 voices, in the exact order Sherpa-ONNX's

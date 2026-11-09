@@ -18,11 +18,18 @@ its entry here in the same change.
   engine's detail screen (#85). Nothing keys on either: code uses the id.
 - **Pocket language.** One of Kyutai's per-language Pocket models (German,
   French, Spanish, Portuguese, Italian, Dutch), shipped as its own engine,
-  "Pocket TTS German" (`pocket-tts-de`), with English Pocket's ten voices
+  "Pocket TTS German" (`pocket-tts-de`), with English Pocket's seven voices
   under the same names (#68). Code: `PocketLanguage` in
   `data/PocketLanguages.kt`. "Pocket" alone means the English one.
 - **Voice.** One speaker an engine can speak as, e.g. Kokoro "Heart" or
   Pocket "Alba".
+- **Retired voice.** A voice the app no longer offers, mapped to a
+  replacement that speaks wherever the old id is still saved (aliases, the
+  default voice, apps asking for it by name). Retired for quality (Pocket
+  Marius) or for consent: a shipped voice needs its speaker's agreement to
+  becoming an app voice, so voices whose speakers never agreed are retired
+  (#160). Code: each catalog's `retiredVoices`, `allRetiredVoices` in
+  `data/RetiredEngines.kt`.
 - **Alias.** A user-named bundle of a voice, a speed and an effect, e.g.
   "Steady narrator". Apps and the reader speak through aliases, not raw
   voices. In code it is `VoiceAlias`; the UI components call it a

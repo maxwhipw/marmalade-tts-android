@@ -46,7 +46,8 @@ internal suspend fun migrateRetiredEngines(
  */
 internal val allRetiredVoices: Map<String, String> =
     PocketVoiceCatalog.retiredVoices + PocketDevVoiceCatalog.retiredVoices +
-        KokoroDirectVoiceCatalog.retiredVoices
+        PocketLanguages.all.fold(emptyMap<String, String>()) { acc, language -> acc + language.retiredVoices } +
+        KokoroDirectVoiceCatalog.retiredVoices + VitsVoiceCatalog.retiredVoices
 
 /**
  * Move everything that points at a retired voice onto its replacement
@@ -55,7 +56,9 @@ internal val allRetiredVoices: Map<String, String> =
  * quality, replaced by `alba`). Aliases move with
  * [VoiceAliasDao.repointVoice] and keep their ids, so the primary alias,
  * per-app routes and fallback pointers follow them; the default voice moves
- * the same way; the retired voice rows go, so nothing offers them.
+ * the same way; the retired voice rows go, so nothing offers them. What
+ * moved is added to [SettingsRepository.retiredVoiceMoves] for a one-time
+ * notice (#160).
  * Idempotent (a second run finds nothing to move) and a no-op for an empty
  * [retired].
  */
@@ -66,7 +69,42 @@ internal suspend fun migrateRetiredVoices(
     settings: SettingsRepository,
 ) {
     if (retired.isEmpty()) return
+    val defaultVoice = settings.defaultVoiceId.first()
+    val moved = aliases.getAll().first().mapNotNull { alias ->
+        retired[alias.voiceId]?.let { RetiredVoiceMove(alias.name, alias.voiceId, it) }
+    } + listOfNotNull(retired[defaultVoice]?.let { RetiredVoiceMove(aliasName = null, from = defaultVoice, to = it) })
+    // Recorded before anything moves: a start cut short after the moves would
+    // lose the record for good (the next start finds nothing to move), while
+    // one cut short before them only records the same moves again, which
+    // addRetiredVoiceMoves drops.
+    settings.addRetiredVoiceMoves(moved)
     for ((from, to) in retired) aliases.repointVoice(from, to)
-    retired[settings.defaultVoiceId.first()]?.let { settings.setDefaultVoiceId(it) }
+    retired[defaultVoice]?.let { settings.setDefaultVoiceId(it) }
     for (from in retired.keys) voices.deleteById(from)
+}
+
+/**
+ * One thing start-up moved off a retired voice: the alias named
+ * [aliasName], or the default voice when that is null, went from voice id
+ * [from] to [to].
+ */
+data class RetiredVoiceMove(val aliasName: String?, val from: String, val to: String) {
+    internal companion object {
+        // Control characters no alias name or voice id contains: one record
+        // per move, three fields each (an empty name is the default voice).
+        private const val RECORD = '\u001E'
+        private const val FIELD = '\u001F'
+
+        fun encode(moves: List<RetiredVoiceMove>): String =
+            moves.joinToString(RECORD.toString()) { move ->
+                listOf(move.aliasName.orEmpty(), move.from, move.to).joinToString(FIELD.toString())
+            }
+
+        fun decode(stored: String?): List<RetiredVoiceMove> =
+            stored.orEmpty().split(RECORD).mapNotNull { record ->
+                val fields = record.split(FIELD)
+                if (fields.size != 3) return@mapNotNull null
+                RetiredVoiceMove(fields[0].ifEmpty { null }, fields[1], fields[2])
+            }
+    }
 }

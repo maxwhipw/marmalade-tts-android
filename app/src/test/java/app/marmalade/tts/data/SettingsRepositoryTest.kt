@@ -133,6 +133,22 @@ class SettingsRepositoryTest {
         assertEquals(22, repo.readerFontSizeSp.first())
     }
 
+    @Test
+    fun retiredVoiceMovesAreEmptyUntilAddedAppendAndClear() = runTest {
+        val repo = newRepo()
+        assertEquals(emptyList<RetiredVoiceMove>(), repo.retiredVoiceMoves.first())
+        val first = RetiredVoiceMove("Reader", "kokoro-direct-v1_0:af_nicole", "kokoro-direct-v1_0:af_bella")
+        val second = RetiredVoiceMove(null, "pocket-tts-en-v2026_04:azelma", "pocket-tts-en-v2026_04:mary")
+        repo.addRetiredVoiceMoves(listOf(first))
+        repo.addRetiredVoiceMoves(emptyList())
+        repo.addRetiredVoiceMoves(listOf(second))
+        // A start cut short and run again records the same move twice.
+        repo.addRetiredVoiceMoves(listOf(first))
+        assertEquals(listOf(first, second), repo.retiredVoiceMoves.first())
+        repo.clearRetiredVoiceMoves()
+        assertEquals(emptyList<RetiredVoiceMove>(), repo.retiredVoiceMoves.first())
+    }
+
     private fun newRepo(): SettingsRepository = SettingsRepository(newDataStore())
 
     private fun newDataStore() = PreferenceDataStoreFactory.create(

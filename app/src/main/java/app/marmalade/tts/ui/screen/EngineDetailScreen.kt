@@ -341,9 +341,8 @@ fun packSummaryLine(summary: VoicePackSummary): String {
 /**
  * One pack row: name, what you get, the honest quality grade, and the single
  * action its state allows. The grade sits on the row rather than behind a
- * "more info" tap because it is part of the download decision — Norwegian NVCC
- * ships knowing it sounds rough, and the label has to say so before the user
- * spends 70 MB on it.
+ * "more info" tap because it is part of the download decision: a pack that
+ * sounds rough has to say so before the user spends 70 MB on it.
  */
 @Composable
 private fun VoicePackRowView(

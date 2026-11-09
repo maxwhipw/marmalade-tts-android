@@ -27,7 +27,7 @@ class VoicePackRowsTest {
         // Languages in first-appearance order; the two Ukrainian packs land in
         // ONE group even though they sit at opposite ends of the catalog.
         assertEquals(
-            listOf("uk-UA", "is-IS", "sv-SE", "kk-KZ", "nb-NO", "en-GB"),
+            listOf("uk-UA", "is-IS", "sv-SE", "kk-KZ", "en-GB"),
             groups.map { it.languageCode },
         )
         val ukrainian = groups.first { it.languageCode == "uk-UA" }
@@ -47,8 +47,8 @@ class VoicePackRowsTest {
         val groups = voicePackGroups(engine, emptyMap(), includeUnreleased = true)
         // 4 single-speaker Icelandic packs.
         assertEquals(4, groups.first { it.languageCode == "is-IS" }.voiceCount)
-        // One pack, ten speakers.
-        assertEquals(10, groups.first { it.languageCode == "nb-NO" }.voiceCount)
+        // One pack, six speakers.
+        assertEquals(6, groups.first { it.languageCode == "kk-KZ" }.voiceCount)
         // x_low Lada (1) + the 3-speaker medium pack.
         assertEquals(4, groups.first { it.languageCode == "uk-UA" }.voiceCount)
     }
@@ -183,8 +183,8 @@ class VoicePackRowsTest {
         // Developer view: the full staged catalog is ten packs across six
         // languages.
         val all = voicePackSummary(engine, emptyMap(), includeUnreleased = true)
-        assertEquals(10, all.packCount)
-        assertEquals(6, all.languageCount)
+        assertEquals(9, all.packCount)
+        assertEquals(5, all.languageCount)
         assertEquals(0, all.installedCount)
 
         val partial = voicePackSummary(
@@ -195,11 +195,11 @@ class VoicePackRowsTest {
                 "sv-nst-medium" to InstallState.Outdated(null, "abc"),
                 // These do not.
                 "kk-issai-high" to InstallState.Downloading(1L, 2L, ""),
-                "no-nvcc-medium" to InstallState.Corrupt,
+                "is-bui-medium" to InstallState.Corrupt,
             ),
             includeUnreleased = true,
         )
-        assertEquals(10, partial.packCount)
+        assertEquals(9, partial.packCount)
         assertEquals(2, partial.installedCount)
     }
 

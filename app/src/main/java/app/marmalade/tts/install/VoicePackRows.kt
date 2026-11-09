@@ -100,8 +100,8 @@ enum class VoicePackAction {
 
 /**
  * Packs of one language, which is how the list is grouped: a user looking for
- * Icelandic wants the four Talrómur speakers together, and the ten Norwegian
- * voices are one decision, not ten scattered rows.
+ * Icelandic wants the four Talrómur speakers together, and the six Kazakh
+ * voices are one decision, not six scattered rows.
  */
 data class VoicePackLanguageGroup(
     val languageCode: String,

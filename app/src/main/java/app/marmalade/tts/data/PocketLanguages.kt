@@ -13,7 +13,7 @@ import app.marmalade.tts.data.db.VoiceMeta
  * [app.marmalade.tts.engine.PocketEngine] code, in its own directory under
  * `engines/<engine>/`, the way Kokoro German sits beside Kokoro.
  *
- * Every language offers English Pocket's ten voices under the same keys
+ * Every language offers English Pocket's seven voices under the same keys
  * ([PocketVoiceCatalog.voices]): the bundle carries the same reference WAVs,
  * and its `voice_cache/` holds their embeddings through this language's
  * speaker projection. Same people, same names, same credits; a user who
@@ -38,6 +38,16 @@ data class PocketLanguage(
     val defaultVoiceId: String get() = voiceId(PocketVoiceCatalog.DEFAULT_VOICE_ID.substringAfter(':'))
 
     fun voiceId(key: String): String = "$engine:$key"
+
+    /**
+     * [PocketVoiceCatalog.retiredVoices] under this engine's ids (#160: the
+     * VCTK voices were offered in every language), so a German alias on
+     * Azelma moves to German Mary.
+     */
+    val retiredVoices: Map<String, String>
+        get() = PocketVoiceCatalog.retiredVoices.entries.associate { (from, to) ->
+            voiceId(from.substringAfter(':')) to voiceId(to.substringAfter(':'))
+        }
 
     /** English Pocket's offered voices, as this engine's rows. */
     val voices: List<VoiceMeta>
