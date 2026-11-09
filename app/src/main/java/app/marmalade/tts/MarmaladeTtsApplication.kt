@@ -264,10 +264,12 @@ class MarmaladeTtsApplication : Application() {
     /**
      * Delete what is left on disk of a voice pack the catalog dropped
      * ([VitsVoiceCatalog.RETIRED_PACK_IDS]): the pack and any half-finished
-     * install or moved-aside copy of it (`<id>.tmp`, `<id>.archive.tmp`,
-     * `<id>.old`). With the pack gone from the catalog no screen lists it, so
-     * the user couldn't remove it. Every start; a couple of `exists` checks
-     * when there is nothing to do.
+     * install or moved-aside copy of it: every name `<id>` or `<id>.…`, which
+     * covers `<id>.tmp`, `<id>.archive.tmp`, `<id>.old` and the
+     * `<id>.old-<nanos>.tmp` a stuck `.old` is renamed to (the installer's
+     * startup sweep deletes the `.tmp` ones too). With the pack gone from the
+     * catalog no screen lists it, so the user couldn't remove it. Every start;
+     * one directory listing when there is nothing to do.
      */
     private fun deleteRetiredPacks() {
         val packs = File(filesDir, "engines/${VitsVoiceCatalog.ENGINE}/${EngineInstaller.PACKS_DIR_NAME}")
