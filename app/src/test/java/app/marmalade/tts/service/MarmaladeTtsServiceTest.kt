@@ -35,6 +35,8 @@ import app.marmalade.tts.preprocessing.EngineProfiles
 import app.marmalade.tts.preprocessing.Preprocessor
 import app.marmalade.tts.preprocessing.PreprocessingRules
 import java.util.Locale
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
 import kotlin.math.sin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -1815,10 +1817,9 @@ class MarmaladeTtsServiceTest {
         method.invoke(request, language, country, "")
     }
 
-    /** Set a (possibly private/lateinit) field by reflection. */
-    /** A [Watermark] whose "generator" adds [level] to every 16 kHz sample, marking on the calling thread. */
-    private fun watermarkAdding(level: Float) =
-        Watermark({ WatermarkModel { FloatArray(it.size) { level } } }, { true }, { it.run() }, {})
+    /** A [Watermark] whose "generator" adds [level] to every 16 kHz sample, marking on [executor] (the calling thread by default). */
+    private fun watermarkAdding(level: Float, executor: Executor = Executor { it.run() }) =
+        Watermark({ WatermarkModel { FloatArray(it.size) { level } } }, { true }, executor, {})
 
     private fun pcmOf(callback: FakeSynthesisCallback): ShortArray {
         val b = callback.bytes.toByteArray()
@@ -1838,6 +1839,23 @@ class MarmaladeTtsServiceTest {
         // 0.01 of full scale on every sample; the resampler rings a little at
         // each window's ends (a window holds at most one second, 24_000).
         for (i in 100 until 29_900) if (i % 24_000 !in 100..23_900) continue else assertEquals("sample $i", (i % 200 + 328).toDouble(), out[i].toDouble(), 2.0)
+    }
+
+    @Test
+    fun onSynthesizeText_streaming_isWatermarkedOnItsOwnThread() {
+        // The production shape: marking on a thread of its own, not the caller's.
+        val exec = Executors.newSingleThreadExecutor()
+        try {
+            fakeKokoroDirectEngine.nextPcm = ShortArray(30_000) { (it % 200).toShort() }
+            setField(service, "watermark", watermarkAdding(0.01f, exec))
+            val callback = FakeSynthesisCallback()
+            service.onSynthesizeText(newRequestWithVoice("hello world", "kokoro-direct-v1_0:af_bella"), callback)
+            val out = pcmOf(callback)
+            assertEquals(30_000, out.size)
+            for (i in 100 until 29_900) if (i % 24_000 !in 100..23_900) continue else assertEquals("sample $i", (i % 200 + 328).toDouble(), out[i].toDouble(), 2.0)
+        } finally {
+            exec.shutdownNow()
+        }
     }
 
     @Test
@@ -1882,6 +1900,7 @@ class MarmaladeTtsServiceTest {
         assertArrayEquals(cloud.nextPcm, pcmOf(callback))
     }
 
+    /** Set a (possibly private/lateinit) field by reflection. */
     private fun setField(target: Any, name: String, value: Any) {
         val field = target.javaClass.getDeclaredField(name)
         field.isAccessible = true

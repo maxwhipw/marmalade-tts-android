@@ -3,6 +3,7 @@ package app.marmalade.tts.playback
 import app.marmalade.tts.audio.watermark.WatermarkStage
 import app.marmalade.tts.audio.watermark.WatermarkWindows
 import java.util.concurrent.Executor
+import java.util.concurrent.Executors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -133,5 +134,67 @@ class TrackWriterWatermarkTest {
         writer.apply(OutputCommand.End(Track.Main, 1, 0))
         repeat(1_000) { if (writer.step() == TrackWriter.UNTIL_COMMAND) return@repeat }
         assertTrue(track!!.frames.all { it.first == 0.toShort() })
+    }
+
+    /** Takes nothing while [paused] (a full track nobody drains), everything otherwise. */
+    private class GatedTrack(override val sampleRate: Int) : PcmTrack {
+        @Volatile var paused = false
+        val frames = ArrayList<Pair<Short, ChunkTag?>>()
+        override val capacityFrames = sampleRate
+        override fun write(pcm: ShortArray, offset: Int, size: Int, tag: ChunkTag?): Int {
+            if (paused) return 0
+            for (i in offset until offset + size) frames += pcm[i] to tag
+            return size
+        }
+        override fun head(): Long = frames.size.toLong()
+        override fun play() = Unit
+        override fun pause() = Unit
+        override fun flush() = frames.clear()
+        override fun release() = Unit
+    }
+
+    @Test
+    fun `a starved writer keeps every frame, marked and in order, while a window is marked`() {
+        val exec = Executors.newSingleThreadExecutor()
+        try {
+            var track: GatedTrack? = null
+            val events = ArrayList<OutputEvent>()
+            // A slow marker on its own thread: each window takes 20 ms.
+            val slowMark: (WatermarkWindows.Window) -> ShortArray = { w -> Thread.sleep(20); ShortArray(w.frames) { marked } }
+            val writer = TrackWriter(
+                track = Track.Main,
+                factory = { rate -> GatedTrack(rate).also { track = it } },
+                clock = { 0L },
+                emit = { events += it },
+                markStage = { rate -> WatermarkStage(rate, slowMark, exec, minWindowFrames = rate / 4, maxWindowFrames = rate / 2) },
+            )
+            writer.apply(OutputCommand.Play(Track.Main))
+            writer.apply(OutputCommand.Begin(Track.Main, 1, 0, 24_000, emptyList(), 1f, true))
+            repeat(6) { writer.apply(OutputCommand.Write(Track.Main, ChunkTag(1, 0, 0, it), ShortArray(5_000))) }
+            writer.apply(OutputCommand.End(Track.Main, 1, 0))
+            // Let a window get going, then starve the writer for a while.
+            repeat(50) { writer.step() }
+            track!!.paused = true
+            val until = System.nanoTime() + 300_000_000L
+            while (System.nanoTime() < until) {
+                writer.step()
+                Thread.sleep(1)
+            }
+            track!!.paused = false
+            val deadline = System.nanoTime() + 5_000_000_000L
+            while (events.none { it is OutputEvent.SessionEnded } && System.nanoTime() < deadline) {
+                if (writer.step() > 0) Thread.sleep(1)
+            }
+            val real = track!!.frames.filter { it.second != null }
+            assertTrue("${real.size}", real.size >= 6 * 5_000 - 2_000)
+            assertTrue(real.all { it.first == marked })
+            // In order: chunk indices never go back.
+            val order = real.map { it.second!!.chunk }
+            assertEquals(order.sorted(), order)
+            assertEquals(6, events.count { it is OutputEvent.ChunkFinished })
+            assertEquals(1, events.count { it is OutputEvent.SessionEnded })
+        } finally {
+            exec.shutdownNow()
+        }
     }
 }
