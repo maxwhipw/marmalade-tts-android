@@ -273,14 +273,16 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
 ("Marmalade TTS"), never per device or user.
 - `audio/watermark/Watermark.kt` — the Hilt singleton: loads
   `assets/watermark/audioseal-gen16.onnx` (30 MB, fp16 weights, fp32 compute;
-  export + SHA-256s in `tools/watermark/`) into a direct buffer on first use
+  export + SHA-256s in `tools/watermark/`) into a direct buffer (heap-backed
+  on Android: the 30 MB sit on the Java heap until ORT has parsed them) on first use
   or `warmUpAsync` (EngineWarmup, when an engine warmed), frees it via
   `release` when an EngineResidency sweep keeps no engine. ONE thread of its
   own (`watermark`), 2 ORT intra-op threads, spinning off. Hands out stages.
-  Fail-open: a load or run failure logs `E/Watermark` and the audio goes out
-  unmarked (speech for a screen reader beats the label). Debug knobs
+  Fail-open: a load or run failure, an Error (OOM) too, logs `E/Watermark`
+  and the audio goes out unmarked (speech for a screen reader beats the
+  label); a failed load stays failed, not retried per window. Debug knobs
   (`dev/engine-knobs.properties`): `watermark=off` for A/B runs,
-  `watermarkThreads=<n>`, `watermarkFirstMs=<ms>`.
+  `watermarkThreads=<n>`, `watermarkFirstMs=<ms>` (> 0; else ignored).
 - `Watermarker.kt` + `SincResampler.kt` — the generator runs at 16 kHz; the
   app resamples engine rate → 16 kHz → engine rate itself with a port of
   torchaudio's default sinc resampler (one model for 24 kHz, VITS's 22.05 kHz
@@ -305,6 +307,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   0.34 s one stalled 0.39 s inside the sentence (every Kokoro chunk-mode
   stall of #163's first rounds, at fixed sample offsets). Debug knob
   `watermarkTrace=on` logs every window (start, frames, mark ms, waiting).
+  **A stop leaves nothing on the shared marker thread**: `clear()` (TalkBack
+  swipe, reader tap) turns the stream's queued windows into no-ops and
+  terminates its window being marked (ORT `RunOptions.setTerminate`, via
+  `WatermarkModel.abort`; only that stream's own run). Otherwise the next
+  utterance waited behind dead work, and the wait inflated `MarkingLatency`;
+  a window that waited for the thread isn't timed either.
   `MarkedInOrder.kt` runs it as a coroutine pair for system TTS, **the producer on
   `Dispatchers.Default`**: `audioAvailable` blocks while ~0.5 s waits to play,
   and a producer on the consumer's thread couldn't hand the next piece to the
