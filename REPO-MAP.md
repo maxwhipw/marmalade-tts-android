@@ -328,8 +328,11 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `PlaybackHorizon` at a stream's start (`delayedBy`): `remainingMs` (Kokoro's
   slice sizing, cut-first) reads the cover ahead minus it, floored at 0;
   `requestRemainingMs` stays raw, because chunk mode's `PieceGate` charges it
-  to each slice still to render instead (`holdMs(pipelineMs)`), which also
-  holds when nothing is queued. The delay is MEASURED (`MarkingLatency` in
+  to everything released instead (`holdMs(pipelineMs)`): each slice still to
+  render arrives that much later, and a held piece starts that much after its
+  release, so with nothing queued the delay cancels (the 6a A/B, round 3:
+  charging only the slices held each piece ~0.35 s too long, with the same
+  zero stalls). The delay is MEASURED (`MarkingLatency` in
   `Watermark`): from submit to first samples ready, for pieces that found
   nothing waiting, ignoring anything that waited for the model load; starts
   at 400 ms, jumps up to a slower sample, drifts down 10 % per faster one

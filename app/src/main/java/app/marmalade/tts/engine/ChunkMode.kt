@@ -197,11 +197,12 @@ data class SliceEstimate(val renderMs: Double, val audioMs: Double)
  * once a piece is planned); render time is wall time, audio lengths play in
  * audio ÷ [rate] ms.
  *
- * [pipelineMs]: each slice still to render reaches the listener that much
- * after it is rendered (the watermark's marking delay, [MarkingDelay], #163).
- * The held audio isn't charged it: released at once, its first window is
- * marked while nothing else waits, so the piece starts about on time and
- * every later slice must make up the delay.
+ * [pipelineMs]: everything released reaches the listener that much after
+ * it is rendered or released (the watermark's marking delay, [MarkingDelay],
+ * #163), the held audio too: a piece that must wait starts that much after
+ * its release, so it is released that much sooner. Slices still to render
+ * pay the delay on top of their render; when nothing is ahead it cancels
+ * out, and the hold is the one without marking.
  */
 fun holdMs(
     aheadMs: Double,
@@ -225,7 +226,7 @@ fun holdMs(
         start = maxOf(start, arrives + (if (slowExtra > 0.0) slowExtra * slowest else 0.0) - before)
         before += s.audioMs / r
     }
-    return if (start <= aheadMs) 0.0 else start
+    return if (start <= aheadMs) 0.0 else (start - pipelineMs).coerceAtLeast(0.0)
 }
 
 /** Whether a piece released now plays to its end without running dry ([holdMs] is 0). */
