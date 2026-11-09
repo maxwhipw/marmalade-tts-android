@@ -54,6 +54,14 @@ its entry here in the same change.
   emotion. To the user it is simply a voice. Not to be confused with a voice
   pack.
 
+- **Watermark.** The inaudible AudioSeal mark on all on-device speech (#163):
+  a fixed 16-bit code meaning "made by Marmalade TTS", never a per-device or
+  per-user ID. Added last, after speed and effects, on both paths (system TTS
+  and the Narrator's writer); cloud voices aren't marked. It's a good-faith
+  label: anyone with the public detector can check it, and a determined
+  person can strip it. Say "carries the mark", never "is AI" or "is fake".
+  Code: `audio/watermark/`.
+
 ## Downloads
 
 - **Engine bundle.** An engine's models and pronunciation data, downloaded

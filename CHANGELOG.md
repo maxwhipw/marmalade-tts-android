@@ -6,6 +6,15 @@ This project follows [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Speech made on the phone carries a watermark** (#163): every on-device
+  voice marks its audio with Meta's AudioSeal, a quiet signal meant to be
+  inaudible that a detector can find again, even after MP3 or Opus
+  compression or a phone call. It is a fixed code meaning "made by Marmalade
+  TTS", the same on every phone, and carries nothing about you or your device.
+  It is added as the very last step, after speed and effects, for other apps
+  (system TTS) and in the app (reader, Speak, previews). Cloud voices aren't
+  marked. The marker runs on the phone, offline, on a thread of its own; the
+  APK grows by about 30 MB.
 - **Pocket TTS speaks German, French, Spanish, Portuguese, Italian and
   Dutch** (GitHub #30): six new downloads on the Engines screen, one per
   language, each Kyutai's Pocket model trained on that language, with the

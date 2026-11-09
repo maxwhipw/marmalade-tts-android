@@ -163,7 +163,7 @@ app/src/main/
     values/           strings*.xml, themes.xml
     values-night/     themes.xml (dark window theme, see Known quirks)
     xml/              tts_engine.xml (TTS engine descriptor)
-  assets/             (currently empty)
+  assets/             langdetect.tab, cloud-providers.json, licenses/, watermark/ (the AudioSeal generator)
   AndroidManifest.xml
 ```
 
@@ -258,9 +258,59 @@ When investigating **{concern}**, start at **{files}**:
   reads over a playing article (which resumes after it) and **replaces an
   article the user paused** (the Narrator decides — plan §2.8)
 - Order of the canonical chain: emoji-detect → preprocess →
-  strip-emoji → engine synth → ProsodyApplier → EffectChain (for the
-  Narrator's audio the EffectChain step runs on the playback side — see
-  "effect chain at PLAYBACK" under Known quirks)
+  strip-emoji → engine synth → ProsodyApplier → EffectChain → **watermark**
+  (for the Narrator's audio the EffectChain step runs on the playback side —
+  see "effect chain at PLAYBACK" under Known quirks — and the watermark after
+  it, in the writer)
+
+### Watermark (#163) — the last step of all on-device audio
+Every sample an on-device engine speaks gets AudioSeal's mark (Meta, MIT;
+NOTICE.md) as the very last step, after speed (WSOLA/live Tempo) and effects;
+cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
+("Marmalade TTS"), never per device or user.
+- `audio/watermark/Watermark.kt` — the Hilt singleton: loads
+  `assets/watermark/audioseal-gen16.onnx` (30 MB, fp16 weights, fp32 compute;
+  export + SHA-256s in `tools/watermark/`) into a direct buffer on first use
+  or `warmUpAsync` (EngineWarmup, when an engine warmed), frees it via
+  `release` when an EngineResidency sweep keeps no engine. ONE thread of its
+  own (`watermark`), 2 ORT intra-op threads, spinning off. Hands out stages.
+  Fail-open: a load or run failure logs `E/Watermark` and the audio goes out
+  unmarked (speech for a screen reader beats the label). Debug knobs
+  (`dev/engine-knobs.properties`): `watermark=off` for A/B runs,
+  `watermarkThreads=<n>`.
+- `Watermarker.kt` + `SincResampler.kt` — the generator runs at 16 kHz; the
+  app resamples engine rate → 16 kHz → engine rate itself with a port of
+  torchaudio's default sinc resampler (one model for 24 kHz, VITS's 22.05 kHz
+  and the low packs' 16 kHz; no 22.05 kHz export needed).
+- `WatermarkWindows.kt` — **the 20 ms grid**: AudioSeal works in 20 ms frames
+  (320 samples at 16 kHz), so every window's model input starts on the
+  stream's grid (480 samples at 24 kHz, 441 at 22.05 kHz, 320 at 16 kHz); a
+  window off the grid made the detector lose the mark for the rest of the
+  file (#158: 0.43 of frames vs 1.00). Windows may END anywhere: the next one
+  restarts at the last grid point with up to 0.1 s of earlier audio as
+  context and discards what was already marked. The context also matters for
+  quality: the generator starts each input cold and its first ~0.1 s comes
+  out louder (PESQ 3.94 → 4.11 with 0.5 s windows).
+- `WatermarkStage.kt` — pipelined async stage: producer submits PCM with a
+  tag, the marker thread marks windows (min/max size per path, `flush` = mark
+  what waits now), `poll` returns marked pieces in order, cut where they went
+  in. `MarkedInOrder.kt` runs it as a coroutine pair for system TTS.
+- **System TTS** (`MarmaladeTtsService.streamingSynthesis` / `batchedSynthesis`):
+  after the StreamingEffectChain, via `markedInOrder`; whole engine slices,
+  windows ≤ 1 s. Audio produced before an engine failure is still delivered
+  first (the fallback's "partly heard" rule depends on it).
+- **Narrator** (`TrackWriter`): the session's shaped audio (after live Tempo
+  and effects) goes through the track's stage (`markStage`, built by
+  AudioTrackOutput: windows 0.25–0.5 s); the writer shapes up to
+  `DEFAULT_MARK_AHEAD_MS` (500 ms) ahead, so **a reader speed change is heard
+  ~0.5 s later than before**. Begin carries `watermark = !voice.cloud`; an
+  unmarked session waits for the stage to empty; padding and unmarked frames
+  `skip` through the stage so the grid holds. Marks/events count frames in
+  the stage (`shapedAhead()`).
+- `WatermarkSinksTest` fails if audio gets a new way out (an AudioTrack or
+  `audioAvailable` call) that skips the stage. Detection itself is checked on
+  the desktop (`tools/watermark/simulate.py`) and on phone captures, not in
+  unit tests (no desktop ORT in the test classpath).
 
 ### Engines
 - `engine/EngineRegistry.kt` — **the one `engineName → TtsEngine` table**
