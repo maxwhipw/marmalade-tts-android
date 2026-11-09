@@ -233,6 +233,18 @@ object LicenseCatalog {
             textAsset = "onnxruntime-third-party-notices.txt",
         ),
         Component(
+            key = "audioseal",
+            name = "AudioSeal (Meta)", role = "Audio watermark generator (marks on-device speech)",
+            shipsIn = "APK",
+            licenseId = "MIT",
+            copyright = listOf("Copyright (c) Meta Platforms, Inc. and affiliates."),
+            textAsset = "audioseal.txt",
+            note = "The base generator from facebook/audioseal (Hugging Face " +
+                "revision 3c19eba5), exported to ONNX by Marmalade with its " +
+                "weights stored as 16-bit floats. Meta trained it on VoxPopuli " +
+                "(European Parliament recordings).",
+        ),
+        Component(
             key = "commons-compress",
             name = "Apache Commons Compress", role = "Engine-bundle extraction",
             shipsIn = "APK",

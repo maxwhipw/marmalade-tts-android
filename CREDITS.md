@@ -162,6 +162,9 @@ Full detail, including the MIT notice for the weights:
   engine. It builds in a number of other open-source libraries (XNNPACK,
   protobuf, Abseil, FlatBuffers, Eigen and more), each credited in
   Microsoft's third-party notices, which the app reproduces in full.
+- **AudioSeal** (Meta FAIR) — MIT. Its base generator, exported to ONNX,
+  adds the inaudible watermark to all on-device speech
+  ([`LICENSES/audioseal.md`](LICENSES/audioseal.md)).
 - **Apache Commons Compress** — Apache-2.0. Engine-bundle extraction.
 - **Apache Commons IO** and **Apache Commons Lang** — Apache-2.0. Helpers
   Commons Compress uses.

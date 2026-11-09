@@ -63,8 +63,8 @@ licensor's copyright (MIT, BSD, the Unicode license) ship **per component
 with the correct holder**: the verbatim Open JTalk / MeCab `COPYING` and
 open_jtalk dictionary notice, espeak-ng's verbatim `COPYING.UCD` (Unicode,
 Inc.), and the MIT text with each project's own copyright line (Marmalade,
-ONNX Runtime / Microsoft, Pocket / Kyutai, jsoup / Jonathan Hedley, SLF4J /
-QOS.ch, cutlet / Paul O'Leary McCann). ONNX Runtime 1.26.0's
+ONNX Runtime / Microsoft, AudioSeal / Meta, Pocket / Kyutai, jsoup / Jonathan
+Hedley, SLF4J / QOS.ch, cutlet / Paul O'Leary McCann). ONNX Runtime 1.26.0's
 `ThirdPartyNotices.txt` is reproduced verbatim for the libraries linked
 into `libonnxruntime.so`; each entry names its own license and holder,
 including Eigen under MPL-2.0. The Jenny (Dioco) voice pack's two custom
@@ -77,7 +77,9 @@ under `assets/licenses/`.
 
 ## On-demand engine bundles
 
-The APK ships no voice model. It ships **one full `espeak-ng-data` set**
+The APK ships no voice model. Its one model is AudioSeal's watermark
+generator (MIT, Meta), which marks the app's on-device speech and can't
+speak itself. It ships **one full `espeak-ng-data` set**
 (GPL-3.0-or-later), generated at build time from the pinned
 `third_party/espeak-ng` submodule and shared by all espeak-phonemized
 engines. Every engine, Kitten Nano included, downloads on opt-in from
@@ -101,6 +103,7 @@ folder.
 | Unicode Character Database (via espeak-ng's ucd-tools) | Unicode character tables compiled into espeak-ng | APK (compiled in) | Unicode-DFS-2016 |
 | ONNX Runtime Mobile | Inference runtime | APK | MIT |
 | ONNX Runtime third-party notices | Libraries statically linked into ONNX Runtime (XNNPACK, protobuf, Abseil, FlatBuffers, Eigen, …) | APK (inside `libonnxruntime.so`) | Per entry, as published with ONNX Runtime 1.26.0 (MIT, BSD, Apache-2.0, **MPL-2.0** for Eigen, …) |
+| AudioSeal (Meta) | Audio watermark generator: marks all on-device speech | APK (`assets/watermark/`) | MIT (see [`LICENSES/audioseal.md`](LICENSES/audioseal.md)) |
 | Apache Commons Compress | Engine-bundle extraction | APK | Apache-2.0 |
 | Apache Commons IO | Stream helpers used by Commons Compress | APK | Apache-2.0 |
 | Apache Commons Lang | String helpers used by Commons Compress | APK | Apache-2.0 |
