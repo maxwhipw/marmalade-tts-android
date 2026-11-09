@@ -75,6 +75,7 @@ class VitsPackConfigTest {
 
     @Test
     fun parsesTheRealNorwegianMultiSpeakerConfig() {
+        // The pack left the catalog in #160; its config stays a parser fixture.
         val config = VitsTestFixtures.config("no-nvcc-medium")
 
         assertEquals(22_050, config.sampleRate)
@@ -103,7 +104,7 @@ class VitsPackConfigTest {
         // separate artefacts. A wrong sid here renders a different speaker than
         // the label promises, with no error anywhere — this is the only check
         // that can catch it without a device.
-        for (packId in listOf("kk-issai-high", "no-nvcc-medium", "uk-ukrainian_tts-medium")) {
+        for (packId in listOf("kk-issai-high", "uk-ukrainian_tts-medium")) {
             val config = VitsTestFixtures.config(packId)
             val pack = checkNotNull(VoicePackCatalog.byId(packId)) { "no catalog pack $packId" }
             assertEquals(
@@ -128,7 +129,7 @@ class VitsPackConfigTest {
             .filter { it.speakers.isNotEmpty() }
             .map { it.id }
         assertEquals(
-            listOf("kk-issai-high", "no-nvcc-medium", "uk-ukrainian_tts-medium"),
+            listOf("kk-issai-high", "uk-ukrainian_tts-medium"),
             declared,
         )
     }

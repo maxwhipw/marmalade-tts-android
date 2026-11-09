@@ -32,7 +32,6 @@ class VoicePackCatalogTest {
                 "is-ugla-medium",
                 "sv-nst-medium",
                 "kk-issai-high",
-                "no-nvcc-medium",
                 "uk-ukrainian_tts-medium",
                 "en-jenny_dioco-medium",
             ),
@@ -100,7 +99,7 @@ class VoicePackCatalogTest {
             "kk-issai-high#",
             "kk-issai-high#01",
             "kk-issai-high",
-            "no-nvcc-medium#10",
+            "no-nvcc-medium#0", // the Norwegian pack, gone since #160
             "not-a-pack#0",
         )) {
             assertNull("'$bad' must not resolve to a voice", VoicePackCatalog.voiceByKey(ENGINE, bad))
@@ -113,33 +112,6 @@ class VoicePackCatalogTest {
         // collision silently drops one voice at seed time.
         val keys = VoicePackCatalog.all.flatMap { pack -> pack.voices.map { it.voiceKey } }
         assertEquals(keys.size, keys.distinct().size)
-    }
-
-    @Test
-    fun norwegianSpeakerLabelsDecodeTheirCorpusCode() {
-        // The labels are generated from the three-letter code, so this pins the
-        // decode table (K/M gender, last two letters dialect area) rather than
-        // ten hand-written strings.
-        val nvcc = VoicePackCatalog.NO_NVCC_MEDIUM
-        assertEquals(10, nvcc.voices.size)
-        assertEquals("Norwegian KNN (female, North Norway)", nvcc.voices[0].displayName)
-        assertEquals("Norwegian MON (male, East Norway)", nvcc.voices[6].displayName)
-        assertEquals("Norwegian KSV (female, Southwest Norway)", nvcc.voices[1].displayName)
-        assertEquals("Norwegian MNV (male, Northwest Norway)", nvcc.voices[7].displayName)
-        assertEquals("Norwegian KMN (female, Central Norway)", nvcc.voices[8].displayName)
-        for (voice in nvcc.voices) {
-            val code = voice.displayName.removePrefix("Norwegian ").take(3)
-            val expected = if (code.first() == 'K') "female" else "male"
-            assertEquals(
-                "${voice.voiceKey}: gender must follow the code's first letter",
-                expected,
-                voice.gender,
-            )
-            assertTrue(
-                "${voice.displayName}: label must spell the gender out",
-                voice.displayName.contains("($expected,"),
-            )
-        }
     }
 
     @Test
@@ -324,8 +296,8 @@ class VoicePackCatalogTest {
         assertEquals(voices.map { it.sampleRate }, VitsVoiceCatalog.voices.map { it.sampleRate })
         assertEquals(voices.map { it.gender }, VitsVoiceCatalog.voices.map { it.gender })
         assertEquals(voices.map { it.displayName }, VitsVoiceCatalog.voices.map { it.displayName })
-        // 7 single-speaker packs + 6 Kazakh + 10 Norwegian + 3 Ukrainian.
-        assertEquals(26, VitsVoiceCatalog.voices.size)
+        // 7 single-speaker packs + 6 Kazakh + 3 Ukrainian.
+        assertEquals(16, VitsVoiceCatalog.voices.size)
         assertTrue(
             "the default voice must be one of the catalog's voices",
             VitsVoiceCatalog.voices.any { it.id == VitsVoiceCatalog.DEFAULT_VOICE_ID },
@@ -339,7 +311,7 @@ class VoicePackCatalogTest {
     @Test
     fun seededSortOrderGroupsTheVoicesByLanguage() {
         // The picker sorts a model's voices by sortOrder, so this is what keeps
-        // the 26 VITS voices from interleaving languages — the two Ukrainian
+        // the 16 VITS voices from interleaving languages — the two Ukrainian
         // packs sit at opposite ends of the catalog list and would otherwise
         // bracket every other language.
         val byOrder = VitsVoiceCatalog.voices.sortedBy { it.sortOrder }
@@ -350,7 +322,7 @@ class VoicePackCatalogTest {
             }
         assertEquals(
             "each language must appear as ONE contiguous run: $languageRuns",
-            listOf("uk-UA", "is-IS", "sv-SE", "kk-KZ", "nb-NO", "en-GB"),
+            listOf("uk-UA", "is-IS", "sv-SE", "kk-KZ", "en-GB"),
             languageRuns,
         )
         // Ranks are a dense 0..n-1 permutation — a duplicate would make two

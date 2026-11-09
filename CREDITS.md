@@ -69,10 +69,6 @@ three of them require attribution:
   (`sv-nst-medium`), Språkbanken resource sbr-18, rights holder
   **Nasjonalbiblioteket** (National Library of Norway), **CC0** — no
   attribution required, credited with thanks.
-- **Norwegian Voice Control Corpus (NVCC)** — the ten Norwegian voices
-  (`no-nvcc-medium`), Språkbanken resource sbr-75, rights holder
-  **Nasjonalbiblioteket**, **CC0** — no attribution required; thanks to
-  the eleven participants who read for an open dataset.
 
 Full detail, including the MIT notice for the weights:
 [`LICENSES/vits-marmalade.md`](LICENSES/vits-marmalade.md).

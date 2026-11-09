@@ -101,9 +101,10 @@ import app.marmalade.tts.data.VoiceCredit
  *                         already-installed unreleased pack keeps working. The
  *                         v1.1 policy (Max, 2026-09-22) is ship-only-reviewed:
  *                         Ukrainian is quality-held, and the Icelandic / Swedish
- *                         / Kazakh / Norwegian packs have had no community
- *                         review yet, so only the English "Jenny (Dioco)" pack
- *                         is released.
+ *                         / Kazakh packs have had no community review yet, so
+ *                         only the English "Jenny (Dioco)" pack is released.
+ *                         (The Norwegian NVCC pack left the catalog in #160:
+ *                         see [app.marmalade.tts.data.VitsVoiceCatalog.retiredVoices].)
  */
 data class VoicePack(
     val id: String,
@@ -319,33 +320,6 @@ object VoicePackCatalog {
     )
 
     /**
-     * One NVCC speaker, labelled from its own three-letter corpus code so the
-     * ten labels cannot drift out of step with the codes they describe.
-     *
-     * @param code `K`/`M` for female/male, then the two-letter dialect area.
-     */
-    private fun norwegianSpeaker(sid: Int, code: String): PackSpeaker {
-        val gender = when (code.first()) {
-            'K' -> "female" // kvinne
-            'M' -> "male" // mann
-            else -> error("NVCC speaker code '$code' must start with K or M")
-        }
-        val area = when (code.drop(1)) {
-            "ON" -> "East Norway"
-            "SV" -> "Southwest Norway"
-            "NV" -> "Northwest Norway"
-            "MN" -> "Central Norway"
-            "NN" -> "North Norway"
-            else -> error("unknown NVCC dialect area in speaker code '$code'")
-        }
-        return PackSpeaker(
-            sid = sid,
-            displayName = "Norwegian $code ($gender, $area)",
-            gender = gender,
-        )
-    }
-
-    /**
      * Ukrainian, single speaker "Lada", 16 kHz, `x_low` tier.
      *
      * Extracted layout: `model.onnx` (20,628,813) + `model.onnx.json`
@@ -503,58 +477,6 @@ object VoicePackCatalog {
     )
 
     /**
-     * Norwegian Bokmål **NVCC** pack, 22.05 kHz `medium` tier, **10 speakers**.
-     *
-     * Upstream keys are three-letter pseudonyms: first letter is the gender
-     * (K = *kvinne*, female; M = *mann*, male) and the last two are the
-     * speaker's dialect area (ON = East, SV = Southwest, NV = Northwest,
-     * MN = Central, NN = North). The labels keep the code so a listener can
-     * map a voice back to the corpus, and spell out both facts in English.
-     *
-     * Language code is `nb-NO`: the config says `no_NO` and espeak's voice is
-     * `nb`, and Bokmål is what the corpus is. Data is CC0 (Språkbanken /
-     * National Library of Norway) — no attribution required.
-     *
-     * Recording caveat from the corpus documentation, carried in the pack's
-     * `PROVENANCE.md`: these were recorded in ordinary meeting rooms, not a
-     * studio, so some voices carry room noise. Developer-only until Max's ear
-     * lab picks the keepers.
-     */
-    val NO_NVCC_MEDIUM: VoicePack = VoicePack(
-        id = "no-nvcc-medium",
-        engine = VITS_MARMALADE_ENGINE,
-        languageCode = "nb-NO",
-        displayName = "Norwegian (NVCC)",
-        qualityTier = "medium",
-        // Ships anyway: Max's call is that something beats nothing for a
-        // language with no cleanly-licensed alternative, as long as the label
-        // says plainly what it is.
-        quality = QualityGrade.ROUGH,
-        sampleRate = 22_050,
-        gender = null,
-        archive = packArchive(
-            packId = "no-nvcc-medium",
-            sha256 = "77df9edbda0417e9178f63c7516a637f28e76a782cbde1bc4885a8dbae1408ed",
-            sizeBytes = 71_295_587L,
-        ),
-        installedSizeBytes = 76_777_139L,
-        licenseNotice = VITS_MARMALADE_LICENSE_NOTICE,
-        credit = VoiceCredit(source = "NVCC (Nasjonalbiblioteket)", license = "CC0"),
-        speakers = listOf(
-            norwegianSpeaker(sid = 0, code = "KNN"),
-            norwegianSpeaker(sid = 1, code = "KSV"),
-            norwegianSpeaker(sid = 2, code = "MMN"),
-            norwegianSpeaker(sid = 3, code = "KON"),
-            norwegianSpeaker(sid = 4, code = "MNN"),
-            norwegianSpeaker(sid = 5, code = "MSV"),
-            norwegianSpeaker(sid = 6, code = "MON"),
-            norwegianSpeaker(sid = 7, code = "MNV"),
-            norwegianSpeaker(sid = 8, code = "KMN"),
-            norwegianSpeaker(sid = 9, code = "KNV"),
-        ),
-    )
-
-    /**
      * Ukrainian **ukrainian_tts** pack, 22.05 kHz `medium` tier, **3 speakers**
      * — and the first **grapheme** pack: its config says
      * `phoneme_type: "text"`, so the engine skips espeak entirely and feeds the
@@ -639,7 +561,7 @@ object VoicePackCatalog {
         licenseNotice = VITS_MARMALADE_LICENSE_NOTICE,
         credit = VoiceCredit(source = "Dioco", modelBy = "Bryce Beattie"),
         // The one pack exposed to ordinary users for v1.1 (Max, 2026-09-22):
-        // clean end-to-end provenance and reviewed. The other nine stay
+        // clean end-to-end provenance and reviewed. The other eight stay
         // developer-only until Max signs them off — see [VoicePack.released].
         released = true,
     )
@@ -653,7 +575,6 @@ object VoicePackCatalog {
         IS_UGLA_MEDIUM,
         SV_NST_MEDIUM,
         KK_ISSAI_HIGH,
-        NO_NVCC_MEDIUM,
         UK_UKRAINIAN_TTS_MEDIUM,
         EN_JENNY_DIOCO_MEDIUM,
     )

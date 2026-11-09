@@ -93,6 +93,23 @@ object VitsVoiceCatalog {
             .mapIndexed { rank, (_, voice) -> voice.voiceKey to rank }
             .toMap()
 
+    /**
+     * Packs dropped from the catalog. The Norwegian NVCC pack went in #160
+     * (Max, 2026-11-09): its ten speakers were recorded as voice-control
+     * input for speech recognition, not to become voices. It was only ever
+     * offered in developer mode. A copy still on disk is deleted at start
+     * ([app.marmalade.tts.MarmaladeTtsApplication]).
+     */
+    val RETIRED_PACK_IDS: Set<String> = setOf("no-nvcc-medium")
+
+    /**
+     * Retired voice id → replacement id, applied at start by
+     * [migrateRetiredVoices]: the NVCC speakers (`no-nvcc-medium#0`…`#9`)
+     * move to [DEFAULT_VOICE_ID], there being no other Norwegian voice.
+     */
+    val retiredVoices: Map<String, String> =
+        (0..9).associate { sid -> voiceId("no-nvcc-medium${VoicePack.SPEAKER_SEPARATOR}$sid") to DEFAULT_VOICE_ID }
+
     val voices: List<VoiceMeta> =
         VoicePackCatalog.voicesForEngine(ENGINE).map { voice ->
             VoiceMeta(

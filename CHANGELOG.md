@@ -124,6 +124,8 @@ This project follows [Semantic Versioning](https://semver.org/).
   Tebukuro and Kumo. Their speakers never agreed to becoming app voices.
   Aliases, the default voice and apps that asked for one move to the closest
   remaining voice of the same accent (Japanese ones to Alpha).
+- **The Norwegian voice pack (developer mode) is gone** (#160), for the same
+  reason; a downloaded copy is deleted, and its voices move to Jenny.
 
 ### Fixed
 - **Setup no longer says "Setup complete" when every download failed**: the

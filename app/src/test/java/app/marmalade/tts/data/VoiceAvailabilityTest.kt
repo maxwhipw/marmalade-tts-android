@@ -48,12 +48,12 @@ class VoiceAvailabilityTest {
 
     @Test
     fun everySpeakerOfAnInstalledMultiSpeakerPackIsAvailable() {
-        // One checkpoint, ten speakers: installing the pack must light up all
-        // ten rows, not just the first.
-        val assets = InstalledVoiceAssets(engines = setOf(vits), packs = setOf("no-nvcc-medium"))
-        val norwegian = VoicePackCatalog.NO_NVCC_MEDIUM.voices
-        assertEquals(10, norwegian.size)
-        for (voice in norwegian) {
+        // One checkpoint, six speakers: installing the pack must light up all
+        // six rows, not just the first.
+        val assets = InstalledVoiceAssets(engines = setOf(vits), packs = setOf("kk-issai-high"))
+        val kazakh = VoicePackCatalog.KK_ISSAI_HIGH.voices
+        assertEquals(6, kazakh.size)
+        for (voice in kazakh) {
             assertTrue(voice.voiceKey, isVoiceAvailable(vitsRow(voice.voiceKey), assets))
         }
     }

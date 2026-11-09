@@ -3,6 +3,7 @@ package app.marmalade.tts.data
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.data.db.VoiceMetaDao
+import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.ui.screen.FakeAliasDao
 import app.marmalade.tts.ui.screen.FakeSettings
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -204,18 +205,60 @@ class RetiredEnginesTest {
         assertEquals(
             PocketVoiceCatalog.retiredVoices + PocketDevVoiceCatalog.retiredVoices +
                 PocketLanguages.all.flatMap { it.retiredVoices.entries }.associate { it.toPair() } +
-                KokoroDirectVoiceCatalog.retiredVoices,
+                KokoroDirectVoiceCatalog.retiredVoices + VitsVoiceCatalog.retiredVoices,
             allRetiredVoices,
         )
         // Every replacement is a voice its catalog still offers.
         val offered = (
             PocketVoiceCatalog.voices + PocketDevVoiceCatalog.voices + PocketLanguages.all.flatMap { it.voices } +
-                KokoroDirectVoiceCatalog.voices
+                KokoroDirectVoiceCatalog.voices + VitsVoiceCatalog.voices
             ).map { it.id }.toSet()
         for ((from, to) in allRetiredVoices) {
             assertTrue(from, to in offered)
             assertTrue(from, from !in offered)
         }
+    }
+
+    // -- voices retired for consent (#160) --------------------------------
+
+    /** The 36 voices Max dropped on 2026-11-09, under every engine id they had. */
+    private val consentDropped: Set<String> = buildSet {
+        val vctk = listOf("azelma", "eponine", "fantine")
+        vctk.forEach { add(PocketVoiceCatalog.voiceId(it)); add(PocketDevVoiceCatalog.voiceId(it)) }
+        PocketLanguages.all.forEach { language -> vctk.forEach { add(language.voiceId(it)) } }
+        listOf(
+            "af_nicole", "af_alloy", "af_nova", "am_echo", "am_onyx", "bm_fable", "af_aoede", "af_kore",
+            "am_fenrir", "am_puck", "af_jessica", "af_river", "af_sarah", "am_eric", "am_liam", "bf_alice",
+            "bf_lily", "bm_daniel", "bm_george", "jf_gongitsune", "jf_nezumi", "jf_tebukuro", "jm_kumo",
+        ).forEach { add(KokoroDirectVoiceCatalog.voiceId(it)) }
+        (0..9).forEach { add(VitsVoiceCatalog.voiceId("no-nvcc-medium#$it")) }
+    }
+
+    @Test
+    fun `after an upgrade no dropped voice is offered on either flavor, developer mode or not`() = runTest {
+        assertEquals(3 * (2 + PocketLanguages.all.size) + 23 + 10, consentDropped.size)
+        val seeded = KokoroDirectVoiceCatalog.voices + PocketVoiceCatalog.voices + PocketDevVoiceCatalog.voices +
+            PocketLanguages.all.flatMap { it.voices } + VitsVoiceCatalog.voices
+        // An install from before #160: the dropped voices' rows are still there.
+        val voices = MemoryVoiceDao(seeded + consentDropped.map(::voice))
+        migrateRetiredVoices(allRetiredVoices, FakeAliasDao(), voices, FakeSettings("kitten-direct-v0_8:bella"))
+
+        // Everything on disk, the Norwegian pack and the VCTK files included.
+        val assets = InstalledVoiceAssets(
+            engines = voices.rows.value.map { it.engine }.toSet(),
+            packs = VoicePackCatalog.all.map { it.id }.toSet() + "no-nvcc-medium",
+            pocketVoices = PocketDevVoiceCatalog.BUNDLE_VOICE_KEYS + PocketVoiceCatalog.voices.map { it.id.substringAfter(':') },
+        )
+        for (flavor in listOf("fdroid", "play")) {
+            for (developer in listOf(false, true)) {
+                val pickable = voices.rows.value.pickableVoices(assets, developer, flavor).map { it.id }
+                assertTrue("$flavor developer=$developer", pickable.isNotEmpty())
+                assertEquals("$flavor developer=$developer", emptyList<String>(), pickable.filter { it in consentDropped })
+            }
+        }
+        // Nothing the start-up migration left behind names one.
+        assertTrue(voices.rows.value.none { it.id in consentDropped })
+        assertTrue(consentDropped.all { it in allRetiredVoices })
     }
 
     @Test

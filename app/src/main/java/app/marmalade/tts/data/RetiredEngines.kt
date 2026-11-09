@@ -47,7 +47,7 @@ internal suspend fun migrateRetiredEngines(
 internal val allRetiredVoices: Map<String, String> =
     PocketVoiceCatalog.retiredVoices + PocketDevVoiceCatalog.retiredVoices +
         PocketLanguages.all.fold(emptyMap<String, String>()) { acc, language -> acc + language.retiredVoices } +
-        KokoroDirectVoiceCatalog.retiredVoices
+        KokoroDirectVoiceCatalog.retiredVoices + VitsVoiceCatalog.retiredVoices
 
 /**
  * Move everything that points at a retired voice onto its replacement

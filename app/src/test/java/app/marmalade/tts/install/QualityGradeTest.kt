@@ -65,20 +65,10 @@ class QualityGradeTest {
             "is-ugla-medium" to QualityGrade.GOOD,
             "sv-nst-medium" to QualityGrade.GOOD,
             "kk-issai-high" to QualityGrade.GOOD,
-            "no-nvcc-medium" to QualityGrade.ROUGH,
             "uk-ukrainian_tts-medium" to QualityGrade.GOOD,
             "en-jenny_dioco-medium" to QualityGrade.GOOD,
         )
         assertEquals(expected, VoicePackCatalog.all.associate { it.id to it.quality })
-    }
-
-    @Test
-    fun theNorwegianPackIsTheOneThatAdmitsItSoundsRough() {
-        // Max shipped NVCC anyway ("something is better than nothing") on the
-        // condition that the label says plainly what it is. If this ever reads
-        // GOOD, the honesty half of that deal is gone.
-        assertEquals(QualityGrade.ROUGH, VoicePackCatalog.NO_NVCC_MEDIUM.quality)
-        assertEquals(1, VoicePackCatalog.NO_NVCC_MEDIUM.quality.meterFill)
     }
 
     @Test
