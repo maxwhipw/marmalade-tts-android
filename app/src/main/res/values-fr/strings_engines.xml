@@ -221,7 +221,7 @@
     <string name="engine_kitten_license">Modèle Apache-2.0&#160;; phonémisation assurée par l\'espeak-ng intégré à l\'application (GPL-3.0-or-later).</string>
 
     <string name="engine_kokoro_tagline">La plus large couverture linguistique et les meilleures voix polyvalentes.</string>
-    <string name="engine_kokoro_desc">La meilleure qualité générale avec la plus large prise en charge linguistique — 52 voix dans 9 langues, dont l\'anglais, l\'espagnol, le français, l\'italien, le hindi, le portugais, le japonais et le mandarin. Fonctionne entièrement sur votre appareil&#160;; le japonais et le mandarin utilisent des données de prononciation intégrées, les autres langues passent par espeak-ng, le tout chargé à l\'exécution.</string>
+    <string name="engine_kokoro_desc">La meilleure qualité générale avec la plus large prise en charge linguistique — 29 voix dans 9 langues, dont l\'anglais, l\'espagnol, le français, l\'italien, le hindi, le portugais, le japonais et le mandarin. Fonctionne entièrement sur votre appareil&#160;; le japonais et le mandarin utilisent des données de prononciation intégrées, les autres langues passent par espeak-ng, le tout chargé à l\'exécution.</string>
     <string name="engine_kokoro_license">Modèle Apache-2.0 + dictionnaire Open JTalk BSD-3 (japonais) + lexique mandarin CC-BY-SA-4.0 (dérivé en partie de CC-CEDICT)&#160;; les langues européennes sont phonémisées par l\'espeak-ng intégré à l\'application (GPL-3.0-or-later).</string>
 
     <string name="engine_kokoro_de_tagline">Une voix allemande native, affinée à partir de Kokoro.</string>
@@ -229,10 +229,10 @@
     <string name="engine_kokoro_de_license">Modèle Apache-2.0 (affinage allemand de Kokoro-82M)&#160;; phonémisé par l\'espeak-ng intégré à l\'application (GPL-3.0-or-later).</string>
 
     <string name="engine_pocket_tagline">Les voix anglaises les plus expressives, avec le plus de caractère.</string>
-    <string name="engine_pocket_desc">Les voix anglaises les plus expressives — 10 voix intégrées. La lecture est fluide sur la plupart des téléphones milieu de gamme&#160;; elle peut hacher sur le matériel plus ancien ou d\'entrée de gamme. Anglais uniquement. Le modèle de Kyutai Labs, dans une version en précision mixte pour un rendu propre.</string>
+    <string name="engine_pocket_desc">Les voix anglaises les plus expressives — 7 voix intégrées. La lecture est fluide sur la plupart des téléphones milieu de gamme&#160;; elle peut hacher sur le matériel plus ancien ou d\'entrée de gamme. Anglais uniquement. Le modèle de Kyutai Labs, dans une version en précision mixte pour un rendu propre.</string>
     <string name="engine_pocket_license">Poids du modèle CC-BY-4.0, code du modèle MIT + moteur d\'exécution MIT (onnxruntime-android)&#160;; voix CC0 / CC-BY-4.0 / Jenny (Dioco). Aucun composant GPL.</string>
     <string name="engine_pocket_language_tagline">Des voix expressives, entraînées sur cette langue.</string>
-    <string name="engine_pocket_language_desc">Le modèle Pocket de Kyutai Labs entraîné sur cette langue, avec les 10 mêmes voix que Pocket TTS en anglais. La lecture est fluide sur la plupart des téléphones milieu de gamme&#160;; elle peut hacher sur le matériel plus ancien ou d\'entrée de gamme. Ne parle que cette langue.</string>
+    <string name="engine_pocket_language_desc">Le modèle Pocket de Kyutai Labs entraîné sur cette langue, avec les 7 mêmes voix que Pocket TTS en anglais. La lecture est fluide sur la plupart des téléphones milieu de gamme&#160;; elle peut hacher sur le matériel plus ancien ou d\'entrée de gamme. Ne parle que cette langue.</string>
 
     <!-- Languages you speak (#155) -->
     <string name="languages_title">Langues que vous parlez</string>

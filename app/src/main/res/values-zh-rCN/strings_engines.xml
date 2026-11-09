@@ -211,7 +211,7 @@
     <string name="engine_kitten_license">模型采用 Apache-2.0；音素转换由应用内置的 espeak-ng 完成（GPL-3.0-or-later）。</string>
 
     <string name="engine_kokoro_tagline">语言覆盖最广，综合表现最好的语音。</string>
-    <string name="engine_kokoro_desc">综合音质最佳，支持的语言也最多 — 9 种语言共 52 个语音，包括英语、西班牙语、法语、意大利语、印地语、葡萄牙语、日语和普通话。完全在本机运行；日语和普通话使用随附的发音数据，其他语言使用 espeak-ng，都在运行时加载。</string>
+    <string name="engine_kokoro_desc">综合音质最佳，支持的语言也最多 — 9 种语言共 29 个语音，包括英语、西班牙语、法语、意大利语、印地语、葡萄牙语、日语和普通话。完全在本机运行；日语和普通话使用随附的发音数据，其他语言使用 espeak-ng，都在运行时加载。</string>
     <string name="engine_kokoro_license">模型采用 Apache-2.0，另含 BSD-3 的 Open JTalk 词典（日语）和 CC-BY-SA-4.0 的普通话发音词典（部分源自 CC-CEDICT）；欧洲语言的音素转换由应用内置的 espeak-ng 完成（GPL-3.0-or-later）。</string>
 
     <string name="engine_kokoro_de_tagline">从 Kokoro 微调而来的原生德语语音。</string>
@@ -219,10 +219,10 @@
     <string name="engine_kokoro_de_license">Apache-2.0 模型（Kokoro-82M 的德语微调）；由应用内置的 espeak-ng 进行音素转换（GPL-3.0-or-later）。</string>
 
     <string name="engine_pocket_tagline">最富表现力、最有个性的英语语音。</string>
-    <string name="engine_pocket_desc">英语语音最富表现力 — 内置 10 个语音。在大多数中端手机上播放流畅；在较旧和入门级设备上可能卡顿。仅支持英语。采用 Kyutai Labs 的模型，以混合精度构建，输出干净。</string>
+    <string name="engine_pocket_desc">英语语音最富表现力 — 内置 7 个语音。在大多数中端手机上播放流畅；在较旧和入门级设备上可能卡顿。仅支持英语。采用 Kyutai Labs 的模型，以混合精度构建，输出干净。</string>
     <string name="engine_pocket_license">模型权重为 CC-BY-4.0，模型代码为 MIT，运行时（onnxruntime-android）同为 MIT；语音采用 CC0 / CC-BY-4.0 / Jenny (Dioco)。不含 GPL 组件。</string>
     <string name="engine_pocket_language_tagline">基于该语言训练的富有表现力的语音。</string>
-    <string name="engine_pocket_language_desc">Kyutai Labs 的 Pocket 模型，基于该语言训练，提供与英文版 Pocket TTS 相同的 10 种语音。在大多数中端手机上可流畅播放；在较旧或入门级设备上可能会卡顿。仅支持该语言。</string>
+    <string name="engine_pocket_language_desc">Kyutai Labs 的 Pocket 模型，基于该语言训练，提供与英文版 Pocket TTS 相同的 7 种语音。在大多数中端手机上可流畅播放；在较旧或入门级设备上可能会卡顿。仅支持该语言。</string>
 
     <!-- Languages you speak (#155) -->
     <string name="languages_title">你会说的语言</string>
