@@ -2,7 +2,9 @@ package app.marmalade.tts.audio.watermark
 
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -11,7 +13,12 @@ import kotlinx.coroutines.launch
  * Runs [produce] and hands what it emits to [consume] marked, in order, with
  * marking pipelined between them (#163, system TTS): the producer keeps
  * rendering while earlier audio is marked, and each piece reaches [consume]
- * as soon as it is marked. [consume] runs in the caller's coroutine.
+ * as soon as it is marked. [consume] runs in the caller's coroutine,
+ * [produce] on [producerContext]: system TTS's `audioAvailable` blocks while
+ * ~0.5 s of audio waits to play, and a producer sharing that thread could
+ * not hand the next piece to the marker meanwhile, so its marking started
+ * only once the queue had nearly drained and was heard as a gap (#163,
+ * Kokoro chunk mode on the 6a).
  *
  * [stage] builds the [WatermarkStage] around the ready signal it must call;
  * null (a cloud voice, or marking off) passes audio straight through.
@@ -24,6 +31,7 @@ suspend fun <T> markedInOrder(
     stage: (onReady: () -> Unit) -> WatermarkStage<T>?,
     produce: suspend (emit: suspend (pcm: ShortArray, tag: T) -> Unit) -> Unit,
     consume: suspend (pcm: ShortArray, tag: T, first: Boolean) -> Unit,
+    producerContext: CoroutineContext = Dispatchers.Default,
 ) {
     val ready = Channel<Unit>(Channel.CONFLATED)
     val s = stage { ready.trySend(Unit) }
@@ -35,7 +43,7 @@ suspend fun <T> markedInOrder(
         coroutineScope {
             val produced = AtomicBoolean(false)
             val failure = AtomicReference<Exception?>(null)
-            launch {
+            launch(producerContext) {
                 try {
                     produce { pcm, tag ->
                         s.submit(pcm, tag)
