@@ -324,9 +324,13 @@ open class PocketEngine(
      */
     fun installedVoiceKeys(): Set<String> = PocketVoiceFiles.presentKeys(engineDir)
 
-    /** The voice key [voiceId] renders with: itself, or the default voice when its files are absent. */
+    /**
+     * The voice key [voiceId] renders with: itself (its replacement if it was
+     * retired, [PocketVoiceCatalog.liveVoiceKey]), or the default voice when
+     * those files are absent.
+     */
     internal fun voiceToRender(voiceId: String): String =
-        voiceFallback.keyFor(voiceId.substringAfter(':', voiceId))
+        voiceFallback.keyFor(PocketVoiceCatalog.liveVoiceKey(voiceId.substringAfter(':', voiceId)))
 
     /**
      * [env] is `doLoad`'s publish-last marker — the same field

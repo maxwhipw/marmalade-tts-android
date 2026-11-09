@@ -134,6 +134,18 @@ object PocketVoiceCatalog {
             VCTK_VOICE_KEYS.associate { voiceId(it) to voiceId(VCTK_REPLACEMENT) }
 
     /**
+     * The key a request for [voiceKey] renders with: its replacement when
+     * [retiredVoices] retired it, else itself. Keys are shared by every Pocket
+     * engine (the languages and the developer twin too), so PocketEngine
+     * applies this whatever its engine; a replacement the install lacks (the
+     * twin has no Mary) then falls back to Alba like any missing voice. Lets
+     * a request speak the replacement even before start-up's migration has
+     * moved the alias, as Kokoro's `liveVoiceKey` does.
+     */
+    fun liveVoiceKey(voiceKey: String): String =
+        retiredVoices[voiceId(voiceKey)]?.substringAfter(':') ?: voiceKey
+
+    /**
      * The picker's credit line per voice key (#37), from
      * `LICENSES/pocket-tts.md`'s per-voice table. The CC BY voices name
      * their source; the CC0 donors (javert and the v27 Kyutai donors) stay
