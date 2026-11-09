@@ -117,7 +117,8 @@ This project follows [Semantic Versioning](https://semver.org/).
 - **Pocket's Azelma, Eponine and Fantine are no longer offered** (#160):
   they come from the VCTK recordings, whose speakers weren't asked about
   becoming app voices. Aliases, the default voice and apps that asked for one
-  of them move to Mary (Alba in the F-Droid developer Pocket).
+  of them move to Mary (to Alba in the F-Droid developer Pocket, and where an
+  older Pocket download has no Mary).
 - **23 Kokoro voices are no longer offered** (#160): Alloy, Aoede, Jessica,
   Kore, Nicole, Nova, River, Sarah, Echo, Eric, Fenrir, Liam, Onyx, Puck,
   Alice, Lily, Daniel, Fable, George and the Japanese Gongitsune, Nezumi,
