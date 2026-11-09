@@ -31,9 +31,6 @@ class VoiceCreditsTest {
     fun `Pocket credits follow the per-voice licence table`() {
         fun pocket(key: String) = PocketVoiceCatalog.voices.single { it.id == PocketVoiceCatalog.voiceId(key) }
         assertEquals("Alba Mackenna (Kyutai) · CC BY 4.0", line(pocket("alba")))
-        for (key in PocketVoiceCatalog.VCTK_VOICE_KEYS) {
-            assertEquals("VCTK (University of Edinburgh) · CC BY 4.0", line(pocket(key)))
-        }
         assertEquals("Voice donor · CC0", line(pocket("javert")))
         for (key in PocketVoiceCatalog.KYUTAI_DONOR_VOICE_KEYS) {
             assertEquals("Voice donor · CC0", line(pocket(key)))

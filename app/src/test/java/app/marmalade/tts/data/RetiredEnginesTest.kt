@@ -203,12 +203,15 @@ class RetiredEnginesTest {
     fun `every catalog's retired voices are applied at start`() {
         assertEquals(
             PocketVoiceCatalog.retiredVoices + PocketDevVoiceCatalog.retiredVoices +
+                PocketLanguages.all.flatMap { it.retiredVoices.entries }.associate { it.toPair() } +
                 KokoroDirectVoiceCatalog.retiredVoices,
             allRetiredVoices,
         )
         // Every replacement is a voice its catalog still offers.
-        val offered = (PocketVoiceCatalog.voices + PocketDevVoiceCatalog.voices + KokoroDirectVoiceCatalog.voices)
-            .map { it.id }.toSet()
+        val offered = (
+            PocketVoiceCatalog.voices + PocketDevVoiceCatalog.voices + PocketLanguages.all.flatMap { it.voices } +
+                KokoroDirectVoiceCatalog.voices
+            ).map { it.id }.toSet()
         for ((from, to) in allRetiredVoices) {
             assertTrue(from, to in offered)
             assertTrue(from, from !in offered)

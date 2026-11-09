@@ -6,8 +6,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Issue #19: Marius retired onto Alba; the VCTK voices sit behind one switch.
- * Issue #38: the v27 voices; the developer twin keeps its v10 archive's five.
+ * Issue #19: Marius retired onto Alba. #160: the VCTK voices retired onto Mary.
+ * Issue #38: the v27 voices; the developer twin keeps its v10 archive's voices.
  */
 class PocketVoiceCatalogTest {
 
@@ -35,23 +35,36 @@ class PocketVoiceCatalogTest {
     }
 
     @Test
-    fun `the VCTK switch decides whether those voices are offered or retired`() {
+    fun `the VCTK voices are not offered and retire onto Mary`() {
+        assertEquals(setOf("azelma", "eponine", "fantine"), PocketVoiceCatalog.VCTK_VOICE_KEYS)
         for (key in PocketVoiceCatalog.VCTK_VOICE_KEYS) {
             val id = PocketVoiceCatalog.voiceId(key)
-            assertEquals(PocketVoiceCatalog.OFFER_VCTK_VOICES, id in offered)
-            assertEquals(!PocketVoiceCatalog.OFFER_VCTK_VOICES, id in PocketVoiceCatalog.retiredVoices)
+            assertFalse(id in offered)
+            assertEquals(PocketVoiceCatalog.voiceId("mary"), PocketVoiceCatalog.retiredVoices[id])
+            assertEquals(null, PocketVoiceCatalog.creditFor(key))
         }
     }
 
     @Test
-    fun `the offered list today is v27's ten voices in bundle order`() {
-        // Pins today's switch position; update with OFFER_VCTK_VOICES.
-        assertTrue(PocketVoiceCatalog.OFFER_VCTK_VOICES)
+    fun `the offered list is v27's other seven voices in bundle order`() {
         assertEquals(
-            listOf("alba", "azelma", "eponine", "fantine", "javert", "mary", "rita", "stephen", "ramone", "jenny")
+            listOf("alba", "javert", "mary", "rita", "stephen", "ramone", "jenny")
                 .map(PocketVoiceCatalog::voiceId),
             PocketVoiceCatalog.voices.map { it.id },
         )
+    }
+
+    @Test
+    fun `every Pocket language offers the same seven and retires the VCTK voices onto its own Mary`() {
+        for (language in PocketLanguages.all) {
+            assertEquals(
+                PocketVoiceCatalog.voices.map { language.voiceId(it.id.substringAfter(':')) },
+                language.voices.map { it.id },
+            )
+            for (key in PocketVoiceCatalog.VCTK_VOICE_KEYS) {
+                assertEquals(language.voiceId("mary"), language.retiredVoices[language.voiceId(key)])
+            }
+        }
     }
 
     @Test
@@ -71,10 +84,20 @@ class PocketVoiceCatalogTest {
     }
 
     @Test
-    fun `the developer twin lists only the voices its v10 archive holds`() {
+    fun `the developer twin lists only the offered voices its v10 archive holds`() {
         assertEquals(
-            listOf("alba", "azelma", "eponine", "fantine", "javert").map(PocketDevVoiceCatalog::voiceId),
+            listOf("alba", "javert").map(PocketDevVoiceCatalog::voiceId),
             PocketDevVoiceCatalog.voices.map { it.id },
         )
+    }
+
+    @Test
+    fun `the developer twin retires the VCTK voices onto its own Alba, having no Mary`() {
+        for (key in PocketVoiceCatalog.VCTK_VOICE_KEYS) {
+            assertEquals(
+                PocketDevVoiceCatalog.voiceId("alba"),
+                PocketDevVoiceCatalog.retiredVoices[PocketDevVoiceCatalog.voiceId(key)],
+            )
+        }
     }
 }

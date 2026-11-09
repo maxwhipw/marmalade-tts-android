@@ -49,9 +49,13 @@ object PocketDevVoiceCatalog {
 
     /**
      * [PocketVoiceCatalog.retiredVoices] under this engine's ids, so the
-     * clean twin's `marius` row and anything pointing at it go too.
+     * clean twin's `marius` and VCTK rows and anything pointing at them go
+     * too. A replacement the twin doesn't have (the VCTK voices' Mary isn't
+     * in its v10 archive) becomes the twin's Alba.
      */
     val retiredVoices: Map<String, String> = PocketVoiceCatalog.retiredVoices.entries.associate { (from, to) ->
-        voiceId(from.substringAfterLast(':')) to voiceId(to.substringAfterLast(':'))
+        val key = to.substringAfterLast(':').takeIf { voiceId(it) in voices.map(VoiceMeta::id) }
+            ?: PocketVoiceCatalog.DEFAULT_VOICE_ID.substringAfterLast(':')
+        voiceId(from.substringAfterLast(':')) to voiceId(key)
     }
 }

@@ -109,13 +109,17 @@ We ship **only commercial-safe voices**: 10 in v27. The upstream `cosette`
 only)** and are **deliberately excluded** so the store build distributes
 no non-commercial voice data. `marius` (`voice-donations/Selfie.wav`, CC0)
 was in v21 but not offered by the app since 2026-10-09, and v27 drops it.
+The three VCTK voices (`azelma`, `eponine`, `fantine`) are still in the v27
+bundle but no longer offered since #160 (2026-11-09): their speakers weren't
+asked about becoming app voices. Their files stay unread, so their
+attribution below still applies.
 
 | Voice | Source | Dataset | License |
 |---|---|---|---|
 | `alba` | `alba-mackenna/casual.wav` | Alba Mackenna | **CC-BY-4.0** |
-| `azelma` | `vctk/p303_023_enhanced.wav` | VCTK | **CC-BY-4.0** |
-| `eponine` | `vctk/p262_023_enhanced.wav` | VCTK | **CC-BY-4.0** |
-| `fantine` | `vctk/p244_023_enhanced.wav` | VCTK | **CC-BY-4.0** |
+| `azelma` (not offered) | `vctk/p303_023_enhanced.wav` | VCTK | **CC-BY-4.0** |
+| `eponine` (not offered) | `vctk/p262_023_enhanced.wav` | VCTK | **CC-BY-4.0** |
+| `fantine` (not offered) | `vctk/p244_023_enhanced.wav` | VCTK | **CC-BY-4.0** |
 | `javert` | `voice-donations/Butter.wav` | Unmute Voice Donation | **CC0** |
 | `mary` | `voice-donations/3973.wav` | Unmute Voice Donation | **CC0** |
 | `rita` | `voice-donations/spanish-limaperu.wav` | Unmute Voice Donation | **CC0** |
@@ -170,9 +174,10 @@ derived from:
 
 - **`alba`** — "Alba Mackenna", released by Kyutai under CC-BY-4.0
   (`kyutai/tts-voices`, `alba-mackenna/`).
-- **`azelma`, `eponine`, `fantine`** — the **CSTR VCTK Corpus**
-  (speakers p303, p262, p244), Centre for Speech Technology Research,
-  University of Edinburgh, CC-BY-4.0. https://doi.org/10.7488/ds/2645
+- **`azelma`, `eponine`, `fantine`** (in the bundle, not offered since
+  #160) — the **CSTR VCTK Corpus** (speakers p303, p262, p244), Centre for
+  Speech Technology Research, University of Edinburgh, CC-BY-4.0.
+  https://doi.org/10.7488/ds/2645
 - **`javert`, `mary`, `rita`, `stephen`, `ramone`** (and `marius`, in
   v21 only) — Unmute Voice Donation Project contributors, released CC0
   (no attribution required; acknowledged with thanks).

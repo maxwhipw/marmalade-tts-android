@@ -470,7 +470,7 @@ object LicenseCatalog {
                     "University of Edinburgh (azelma, eponine, fantine)",
                 "\"Alba Mackenna\" — Kyutai (alba)",
             ),
-            note = "Voices: alba, azelma, eponine, fantine.",
+            note = "Voices: alba. The VCTK files (azelma, eponine, fantine) are still in the bundle but no longer offered.",
         ),
         Component(
             key = "pocket-voices-cc0",
