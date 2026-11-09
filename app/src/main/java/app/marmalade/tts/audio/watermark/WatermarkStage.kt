@@ -22,7 +22,7 @@ import java.util.concurrent.Executor
  * there, plus 0.1 s of context) outruns the audio. [WatermarkWindows] keeps
  * the 20 ms grid across windows of any length.
  *
- * If marking throws, that window goes out unmarked and [log]
+ * If marking throws (an Error too), that window goes out unmarked and [log]
  * says so: speech a screen reader is waiting for matters more than the label.
  *
  * [clear] (the listener stopped: a TalkBack swipe, a reader tap) makes the
@@ -187,7 +187,7 @@ class WatermarkStage<T>(
         val startNs = clock()
         val out = try {
             mark(window)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             // Stopped by clear(): not a failure.
             if (stale(gen)) return
             log("watermark failed, ${window.frames} frames go out unmarked: $e")

@@ -296,4 +296,19 @@ class WatermarkStageTest {
         assertEquals(2_400, drain(stage).sumOf { it.pcm.size })
     }
 
+    @Test
+    fun `an Error while marking lets the audio through unmarked`() {
+        val logs = ArrayList<String>()
+        val stage = WatermarkStage<Int>(
+            24_000, { throw OutOfMemoryError("test") }, Executor { it.run() }, minWindowFrames = 0, maxWindowFrames = 24_000,
+            log = { logs += it },
+        )
+        val pcm = ShortArray(5_000) { (it % 300).toShort() }
+        stage.submit(pcm, 0)
+        stage.flush()
+        assertArrayEquals(pcm, drain(stage).flatMap { it.pcm.toList() }.toShortArray())
+        assertEquals(1, logs.size)
+        assertTrue(logs.single(), "OutOfMemoryError" in logs.single())
+    }
+
 }

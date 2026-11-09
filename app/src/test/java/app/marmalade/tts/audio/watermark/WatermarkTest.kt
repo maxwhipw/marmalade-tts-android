@@ -1,14 +1,31 @@
 package app.marmalade.tts.audio.watermark
 
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WatermarkTest {
+
+    @Test
+    fun `a load that fails with an Error isn't retried per window, and the audio flows unmarked`() {
+        var loads = 0
+        val logs = ArrayList<String>()
+        val watermark = Watermark({ loads++; throw OutOfMemoryError("test") }, { true }, Executor { it.run() }, { logs += it })
+        val stage = watermark.stage<Int>(24_000, minWindowMs = 0, maxWindowMs = 1_000)!!
+        val pcm = ShortArray(60_000) { (it % 300).toShort() }
+        stage.submit(pcm, 0)
+        stage.flush()
+        val out = generateSequence { stage.poll() }.flatMap { it.pcm.toList() }.toList().toShortArray()
+        assertArrayEquals(pcm, out)
+        assertEquals(1, loads)
+        assertTrue(logs.joinToString("\n"), logs.isNotEmpty() && logs.all { "OutOfMemoryError" in it })
+    }
 
     @Test
     fun `a stop aborts its own stage's run, not another's`() {

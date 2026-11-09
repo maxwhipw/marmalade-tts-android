@@ -65,7 +65,7 @@ class Watermark internal constructor(
     private var marker: Watermarker? = null
 
     /** A load that failed stays failed (a broken install): each window then goes out unmarked at once. */
-    private var loadError: Exception? = null
+    private var loadError: Throwable? = null
 
     /** The window being marked now, so a stop aborts its own run and nobody else's. */
     private val runLock = Any()
@@ -139,7 +139,7 @@ class Watermark internal constructor(
         executor.execute {
             try {
                 marker()
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 log("watermark model failed to load: $e")
             }
         }
@@ -163,7 +163,9 @@ class Watermark internal constructor(
         loadError?.let { throw it }
         val m = try {
             loadModel()
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            // An OutOfMemoryError too: kept, so each window doesn't try again;
+            // the audio goes out unmarked, logged by the stage.
             loadError = e
             throw e
         }
@@ -190,7 +192,14 @@ class Watermark internal constructor(
             return model
         }
 
-        /** The whole stream in a direct buffer (ORT reads it from native memory; no 30 MB on the Java heap). */
+        /**
+         * The whole stream in a direct buffer, which ORT's createSession needs.
+         * On Android a direct buffer is backed by the Java heap, so loading holds
+         * the 30 MB there briefly: ORT parses the model into its own native
+         * memory and nothing keeps the buffer once the session exists. (ORT could
+         * read the file itself, but the asset is stored compressed and keeping it
+         * uncompressed would mean touching the frozen build file.)
+         */
         private fun readDirect(input: InputStream): ByteBuffer {
             var buf = ByteBuffer.allocateDirect(maxOf(input.available(), 1 shl 20)).order(ByteOrder.nativeOrder())
             val chunk = ByteArray(1 shl 16)
@@ -212,16 +221,14 @@ class Watermark internal constructor(
 internal class OrtWatermarkModel(model: ByteBuffer, threads: Int) : WatermarkModel, AutoCloseable {
 
     private val env = OrtEnvironment.getEnvironment()
-    private val session: OrtSession = env.createSession(
-        model,
-        OrtSession.SessionOptions().apply {
-            setIntraOpNumThreads(threads)
-            setInterOpNumThreads(1)
-            setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-            // Idle pool threads must not spin against the engine's.
-            addConfigEntry("session.intra_op.allow_spinning", "0")
-        },
-    )
+    private val options = OrtSession.SessionOptions().apply {
+        setIntraOpNumThreads(threads)
+        setInterOpNumThreads(1)
+        setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+        // Idle pool threads must not spin against the engine's.
+        addConfigEntry("session.intra_op.allow_spinning", "0")
+    }
+    private val session: OrtSession = env.createSession(model, options)
 
     /** The run in flight; [abort] terminates it. Set, cleared and closed under [runLock], so a terminate never meets a closed handle. */
     private val runLock = Any()
@@ -249,5 +256,8 @@ internal class OrtWatermarkModel(model: ByteBuffer, threads: Int) : WatermarkMod
         synchronized(runLock) { running?.terminate() }
     }
 
-    override fun close() = session.close()
+    override fun close() {
+        session.close()
+        options.close()
+    }
 }
