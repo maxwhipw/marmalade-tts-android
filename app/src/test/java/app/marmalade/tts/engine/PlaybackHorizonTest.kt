@@ -58,14 +58,16 @@ class PlaybackHorizonTest {
         horizon.onEmitted(1000)
         // Emitted now, heard once marked: only 700 ms can still cover a render.
         assertEquals(700, horizon.remainingMs())
-        assertEquals(700, horizon.requestRemainingMs())
+        assertEquals(300, horizon.delayMs())
+        // The request's own queue stays what was sent: the gate charges the
+        // delay to the slices still to render instead.
+        assertEquals(1000, horizon.requestRemainingMs())
         // The delay is read live: a faster marker frees up cover.
         delay = 100
         assertEquals(900, horizon.remainingMs())
-        // Never below nothing: with less queued than the delay, nothing covers.
+        // Never below nothing.
         nowMs = 950
         assertEquals(0, horizon.remainingMs())
-        assertEquals(0, horizon.requestRemainingMs())
     }
 
     @Test
@@ -74,5 +76,6 @@ class PlaybackHorizonTest {
         horizon.onEmitted(1000)
         horizon.delayedBy(MarkingDelay.of(kotlin.coroutines.EmptyCoroutineContext))
         assertEquals(1000, horizon.remainingMs())
+        assertEquals(0, horizon.delayMs())
     }
 }

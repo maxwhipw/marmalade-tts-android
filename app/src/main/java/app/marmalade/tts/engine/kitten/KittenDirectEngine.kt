@@ -514,8 +514,9 @@ open class KittenDirectEngine @Inject constructor(
             },
             rate = pace::rate,
             onRelease = { heldMs, slices, rest ->
-                Log.d(PERF_TAG, "kitten chunk-mode release held=${heldMs}ms slices=$slices rest=$rest")
+                Log.d(PERF_TAG, "kitten chunk-mode release held=${heldMs}ms slices=$slices rest=$rest delay=${horizon.delayMs()}ms")
             },
+            delayMs = horizon::delayMs,
         )
         var firstSent = false
         try {

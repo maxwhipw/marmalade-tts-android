@@ -297,8 +297,14 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
 - `WatermarkStage.kt` — pipelined async stage: producer submits PCM with a
   tag, the marker thread marks windows (min/max size per path, `flush` = mark
   what waits now), `poll` returns marked pieces in order, cut where they went
-  in. With a first-window size below the cap, windows ramp up from it: each
-  at most what was marked before it, so it is marked while that plays.
+  in. **A window is never longer than the marked audio still ahead of the
+  listener** (the stage models that queue: each window plays in real time
+  from when it is ready), floor 0.3 s; with nothing ahead (a stream's start,
+  after a wait) at most the first-window size. Why: with an engine rendering
+  alongside, marking 1 s took 730 ms on the 6a, so a 1 s window after a
+  0.34 s one stalled 0.39 s inside the sentence (every Kokoro chunk-mode
+  stall of #163's first rounds, at fixed sample offsets). Debug knob
+  `watermarkTrace=on` logs every window (start, frames, mark ms, waiting).
   `MarkedInOrder.kt` runs it as a coroutine pair for system TTS, **the producer on
   `Dispatchers.Default`**: `audioAvailable` blocks while ~0.5 s waits to play,
   and a producer on the consumer's thread couldn't hand the next piece to the
@@ -308,18 +314,19 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   windows ≤ 1 s. Audio produced before an engine failure is still delivered
   first (the fallback's "partly heard" rule depends on it).
 - **The engines allow for the marker's delay** (`engine/MarkingDelay`, in
-  ChunkMode.kt): audio reaches the listener only once marked, so each
-  engine's `PlaybackHorizon` reads the cover still ahead minus that delay,
-  floored at 0 (`delayedBy`, set at each stream's start from the render's
-  coroutine context). Without it chunk mode's PieceGate and Kokoro's slice
-  sizing were optimistic by the marking time: 0.2–0.4 s stutters inside
-  Kokoro sentences at 1.25×+ on the 6a. The delay is MEASURED
-  (`MarkingLatency` in `Watermark`): the stage times pieces that found
-  nothing waiting, from submit to ready, skipping anything that waited for the
-  model load; it starts at 400 ms, jumps up to a slower sample, drifts down
-  10 % per faster one. Carried by `markedInOrder` (system TTS, only while
-  marking) and the Narrator's render job (on-device voices, marking on: the
-  `WatermarkPort`); absent = no delay, the pre-watermark behaviour.
+  ChunkMode.kt, carried by `markedInOrder` while marking and by the
+  Narrator's render job for on-device voices via `WatermarkPort`; absent =
+  no delay, the pre-watermark behaviour). Each engine hands it to its
+  `PlaybackHorizon` at a stream's start (`delayedBy`): `remainingMs` (Kokoro's
+  slice sizing, cut-first) reads the cover ahead minus it, floored at 0;
+  `requestRemainingMs` stays raw, because chunk mode's `PieceGate` charges it
+  to each slice still to render instead (`holdMs(pipelineMs)`), which also
+  holds when nothing is queued. The delay is MEASURED (`MarkingLatency` in
+  `Watermark`): from submit to first samples ready, for pieces that found
+  nothing waiting, ignoring anything that waited for the model load; starts
+  at 400 ms, jumps up to a slower sample, drifts down 10 % per faster one
+  (0.36–0.72 s on the 6a under Kokoro). Debug knob `watermarkPacing=off`
+  zeroes it for A/B runs.
 - The model loads when a stage is made (each system-TTS request, in
   parallel with the engine's first render), on system TTS's routed-voice
   warm-up, and when a reader session's on-device voice resolves; a cold

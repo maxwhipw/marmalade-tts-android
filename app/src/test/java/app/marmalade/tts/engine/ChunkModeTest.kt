@@ -191,6 +191,42 @@ class ChunkModeTest {
     }
 
     @Test
+    fun `a marking delay holds a piece until its later slices arrive marked in time (#163)`() {
+        // Slices rendered exactly as estimated, but each reaches the listener
+        // 300 ms after it renders; the held audio starts about on time.
+        val est = listOf(700.0, 700.0, 700.0)
+        val audio = listOf(1000.0, 1000.0, 1000.0)
+        val rest = est.zip(audio) { r, a -> SliceEstimate(r, a) }
+        val marked = listOf(est[0] + 300.0) + est.drop(1)
+        // Without the delay it goes at once and stalls inside the piece.
+        val plain = holdMs(0.0, 700.0, rest, rate = 1f, margin = 1.0)
+        assertEquals(0.0, plain, 1e-9)
+        assertEquals(300.0, stallMs(plain, 700.0, marked, audio, 1.0), 1e-9)
+        // With it, held exactly long enough.
+        val held = holdMs(0.0, 700.0, rest, rate = 1f, margin = 1.0, pipelineMs = 300.0)
+        assertEquals(300.0, held, 1e-9)
+        assertEquals(0.0, stallMs(held, 700.0, marked, audio, 1.0), 1e-9)
+        // No delay: exactly the hold from before.
+        assertEquals(plain, holdMs(0.0, 700.0, rest, rate = 1f, margin = 1.0, pipelineMs = 0.0), 0.0)
+        // Nothing left to render: nothing to make up.
+        assertEquals(0.0, holdMs(0.0, 700.0, emptyList(), pipelineMs = 300.0), 0.0)
+    }
+
+    @Test
+    fun `the gate reads the marking delay at every check (#163)`() {
+        var delay = 0L
+        val rest = { listOf(SliceEstimate(400.0, 1000.0)) }
+        val gate = PieceGate<String>(margin = 1.0, slowSlice = null, delayMs = { delay })
+        gate.startPiece(chunk = true)
+        assertEquals(listOf("s0"), gate.offer("s0", 500.0, 0, 0.0, rest))
+        delay = 250
+        gate.startPiece(chunk = true)
+        assertEquals(emptyList<String>(), gate.offer("s1", 500.0, 1_000, 0.0, rest))
+        // 400 + 250 - 500 = 150 ms.
+        assertEquals(1_150L, gate.dueAtMs)
+    }
+
+    @Test
     fun `nothing left to render keeps up`() {
         assertTrue(keepsUp(0.0, 0.0, emptyList()))
     }

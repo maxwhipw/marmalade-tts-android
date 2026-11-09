@@ -21,10 +21,11 @@ package app.marmalade.tts.engine
  *
  * When the audio is watermarked on its way out ([MarkingDelay], #163), each
  * piece reaches the listener that much after it is emitted, so the audio that
- * can still cover a render is what is queued minus that delay: a piece
- * emitted now plays only once marked. Every reading below allows for it,
- * floored at 0 (with nothing ahead the delay only moves the start, which
- * the pieces after it share). With no delay the readings are what they were.
+ * can still cover a render is what is queued minus that delay: [remainingMs]
+ * allows for it, floored at 0. [requestRemainingMs] stays what is queued:
+ * chunk mode's [PieceGate] charges the delay to each slice still to render
+ * instead ([delayMs]), which also holds when nothing is queued. With no delay
+ * the readings are what they were.
  */
 class PlaybackHorizon(private val nowNs: () -> Long = System::nanoTime) {
 
@@ -37,13 +38,13 @@ class PlaybackHorizon(private val nowNs: () -> Long = System::nanoTime) {
     private var rate = 1f
 
     /** How much later than emitted the current request's audio is heard (ms). */
-    private var delayMs: () -> Long = { 0L }
+    private var delay: () -> Long = { 0L }
 
     /** Milliseconds of emitted audio still ahead of the listener (≥ 0). */
     @Synchronized
     fun remainingMs(): Long {
         if (!busy) return 0
-        return ((busyUntilNs - nowNs()) / 1_000_000 - delayMs()).coerceAtLeast(0)
+        return ((busyUntilNs - nowNs()) / 1_000_000 - delay()).coerceAtLeast(0)
     }
 
     /**
@@ -57,7 +58,7 @@ class PlaybackHorizon(private val nowNs: () -> Long = System::nanoTime) {
     @Synchronized
     fun requestRemainingMs(): Long {
         if (!requestBusy) return 0
-        return ((requestUntilNs - nowNs()) / 1_000_000 - delayMs()).coerceAtLeast(0)
+        return ((requestUntilNs - nowNs()) / 1_000_000).coerceAtLeast(0)
     }
 
     /**
@@ -67,8 +68,12 @@ class PlaybackHorizon(private val nowNs: () -> Long = System::nanoTime) {
      */
     @Synchronized
     fun delayedBy(delayMs: () -> Long) {
-        this.delayMs = delayMs
+        delay = delayMs
     }
+
+    /** How much later than emitted the current request's audio is heard (ms); 0 without a [MarkingDelay]. */
+    @Synchronized
+    fun delayMs(): Long = delay()
 
     /** A request starts, heard at [rate]. */
     @Synchronized

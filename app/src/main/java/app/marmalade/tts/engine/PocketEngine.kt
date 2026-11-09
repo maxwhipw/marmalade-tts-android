@@ -865,7 +865,7 @@ open class PocketEngine(
         // hand-off makes it at least as fresh as that job. chunkRest already
         // charges one slow decode per piece, so the gate adds none.
         var gateChunk = 0
-        val gate = PieceGate<SynthAudio>(slowSlice = null, rate = pace::rate) { heldMs, slices, rest ->
+        val gate = PieceGate<SynthAudio>(slowSlice = null, rate = pace::rate, delayMs = horizon::delayMs) { heldMs, slices, rest ->
             Log.d(PERF_TAG, "pocket chunk-mode release chunk=$gateChunk held=${heldMs}ms slices=$slices rest=$rest")
         }
         val generated = IntArray(miniChunks.size)

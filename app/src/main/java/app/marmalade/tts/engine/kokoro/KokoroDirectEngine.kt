@@ -1104,8 +1104,9 @@ open class KokoroDirectEngine @Inject constructor(
             send = { out -> for (a in out) bankOrSend(a) },
             rate = pace::rate,
             onRelease = { heldMs, slices, rest ->
-                Log.d(PERF_TAG, "kokoro chunk-mode release held=${heldMs}ms slices=$slices rest=$rest")
+                Log.d(PERF_TAG, "kokoro chunk-mode release held=${heldMs}ms slices=$slices rest=$rest delay=${horizon.delayMs()}ms")
             },
+            delayMs = horizon::delayMs,
         )
         // The alias's pause after each piece (#96), read off the request text.
         val pauses = SentenceGaps.Follower(text, sentencePauseMs)

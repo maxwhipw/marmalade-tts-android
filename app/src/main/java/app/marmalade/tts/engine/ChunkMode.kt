@@ -196,6 +196,12 @@ data class SliceEstimate(val renderMs: Double, val audioMs: Double)
  * Exact for the engines' slice grids (they know every later slice's frames
  * once a piece is planned); render time is wall time, audio lengths play in
  * audio ÷ [rate] ms.
+ *
+ * [pipelineMs]: each slice still to render reaches the listener that much
+ * after it is rendered (the watermark's marking delay, [MarkingDelay], #163).
+ * The held audio isn't charged it: released at once, its first window is
+ * marked while nothing else waits, so the piece starts about on time and
+ * every later slice must make up the delay.
  */
 fun holdMs(
     aheadMs: Double,
@@ -204,11 +210,12 @@ fun holdMs(
     rate: Float = 1f,
     margin: Double = PieceGate.RENDER_MARGIN,
     slowSlice: Double? = null,
+    pipelineMs: Double = 0.0,
 ): Double {
     val r = if (rate > 0f) rate.toDouble() else 1.0
     // Beyond the margin; 0 × an infinite estimate would be NaN.
     val slowExtra = ((slowSlice ?: margin) - margin).coerceAtLeast(0.0)
-    var arrives = 0.0
+    var arrives = pipelineMs
     var slowest = 0.0
     var before = bankedAudioMs / r
     var start = 0.0 // when the piece must start, from now
@@ -229,7 +236,8 @@ fun keepsUp(
     rate: Float = 1f,
     margin: Double = PieceGate.RENDER_MARGIN,
     slowSlice: Double? = null,
-): Boolean = holdMs(aheadMs, bankedAudioMs, rest, rate, margin, slowSlice) <= 0.0
+    pipelineMs: Double = 0.0,
+): Boolean = holdMs(aheadMs, bankedAudioMs, rest, rate, margin, slowSlice, pipelineMs) <= 0.0
 
 /**
  * Chunk mode's hold, per piece (see the file comment). A streaming engine
@@ -249,12 +257,15 @@ fun keepsUp(
  * [slowSlice] times its estimate ([SLOW_SLICE]; null: none, for an engine
  * whose estimates already allow for one). [onRelease] hears about each
  * piece that was held: how long after its first slice it went out, how many
- * slices went at once, and how many were still to render. Not thread-safe.
+ * slices went at once, and how many were still to render. [delayMs] (read
+ * at every check) is how much later than rendered the listener gets each
+ * slice ([holdMs]'s pipelineMs: the watermark, #163). Not thread-safe.
  */
 class PieceGate<T>(
     private val margin: Double = RENDER_MARGIN,
     private val slowSlice: Double? = SLOW_SLICE,
     private val rate: () -> Float = { 1f },
+    private val delayMs: () -> Long = { 0L },
     private val onRelease: (heldMs: Long, slices: Int, rest: Int) -> Unit = { _, _, _ -> },
 ) {
     private val held = ArrayList<T>()
@@ -324,7 +335,7 @@ class PieceGate<T>(
     fun endPiece(nowMs: Long): List<T> = if (held.isEmpty()) emptyList() else release(nowMs, 0)
 
     private fun check(nowMs: Long, aheadMs: Double, rest: List<SliceEstimate>): List<T> {
-        val wait = holdMs(aheadMs, heldAudioMs, rest, rate(), margin, slowSlice)
+        val wait = holdMs(aheadMs, heldAudioMs, rest, rate(), margin, slowSlice, delayMs().toDouble())
         if (wait > 0.0) {
             // Infinite: a length the engine can't bound yet; the next slice decides.
             dueAtMs = if (wait.isInfinite()) null else nowMs + Math.ceil(wait).toLong()
@@ -383,8 +394,9 @@ class TimedPieceGate<T>(
     onRelease: (heldMs: Long, slices: Int, rest: Int) -> Unit = { _, _, _ -> },
     private val nowMs: () -> Long = { System.nanoTime() / 1_000_000 },
     slowSlice: Double? = PieceGate.SLOW_SLICE,
+    delayMs: () -> Long = { 0L },
 ) {
-    private val gate = PieceGate<T>(slowSlice = slowSlice, rate = rate, onRelease = onRelease)
+    private val gate = PieceGate<T>(slowSlice = slowSlice, rate = rate, onRelease = onRelease, delayMs = delayMs)
     private val lock = Mutex()
     private var timer: Job? = null
 
