@@ -9,6 +9,7 @@ import android.speech.tts.TextToSpeech
 import androidx.test.core.app.ApplicationProvider
 import app.marmalade.tts.audio.EffectBlock
 import app.marmalade.tts.audio.EffectResolver
+import app.marmalade.tts.audio.watermark.MarkingLatency
 import app.marmalade.tts.audio.watermark.Watermark
 import app.marmalade.tts.audio.watermark.WatermarkModel
 import app.marmalade.tts.data.CloudApiVoiceCatalog
@@ -39,6 +40,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import app.marmalade.tts.engine.EngineRegistry
+import app.marmalade.tts.engine.MarkingDelay
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -1852,6 +1854,21 @@ class MarmaladeTtsServiceTest {
         for (i in 100 until a.size - 100) if (i % 24_000 !in 100..23_900) continue else assertEquals("sample $i", (a[i] + 328).toDouble(), b[i].toDouble(), 2.0)
     }
 
+    @Test
+    fun onSynthesizeText_streaming_engineAllowsForTheMarkingDelay() {
+        fakeKokoroDirectEngine.nextPcm = ShortArray(2_400)
+        service.onSynthesizeText(newRequestWithVoice("hello world", "kokoro-direct-v1_0:af_bella"), FakeSynthesisCallback())
+        assertEquals(listOf<Long?>(MarkingLatency.START_MS), fakeKokoroDirectEngine.markingDelays)
+    }
+
+    @Test
+    fun onSynthesizeText_markingOff_engineSeesNoDelay() {
+        setField(service, "watermark", Watermark({ WatermarkModel { FloatArray(it.size) } }, { false }, { it.run() }, {}))
+        fakeKokoroDirectEngine.nextPcm = ShortArray(2_400)
+        service.onSynthesizeText(newRequestWithVoice("hello world", "kokoro-direct-v1_0:af_bella"), FakeSynthesisCallback())
+        assertEquals(listOf<Long?>(null), fakeKokoroDirectEngine.markingDelays)
+    }
+
     private fun setField(target: Any, name: String, value: Any) {
         val field = target.javaClass.getDeclaredField(name)
         field.isAccessible = true
@@ -2015,6 +2032,9 @@ internal open class FakeKokoroDirectEngine(
     /** Track invocations for any test that wants to assert how synthesize was called. */
     val calls: MutableList<Triple<String, String, Float>> = mutableListOf()
 
+    /** The [MarkingDelay] each stream ran under (#163), null for none. */
+    val markingDelays: MutableList<Long?> = mutableListOf()
+
     /** phonemizationLanguage of each call, index-aligned with [calls]. */
     val languages: MutableList<String?> = mutableListOf()
 
@@ -2061,6 +2081,7 @@ internal open class FakeKokoroDirectEngine(
     ): Flow<SynthAudio> = kotlinx.coroutines.flow.flow {
         calls += Triple(text, voiceId, speed)
         languages += phonemizationLanguage
+        markingDelays += kotlinx.coroutines.currentCoroutineContext()[MarkingDelay]?.ms?.invoke()
         synthesizeException?.let { throw it }
         if (streamForever) {
             while (true) {

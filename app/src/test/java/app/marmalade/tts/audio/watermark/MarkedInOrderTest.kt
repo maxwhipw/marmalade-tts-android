@@ -1,8 +1,10 @@
 package app.marmalade.tts.audio.watermark
 
+import app.marmalade.tts.engine.MarkingDelay
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
@@ -69,6 +71,35 @@ class MarkedInOrderTest {
                     }
                 },
             )
+        } finally {
+            exec.shutdown()
+        }
+    }
+
+    @Test
+    fun `the producer runs with the marking delay while marking, and without one when not`() = runBlocking {
+        val exec = Executors.newSingleThreadExecutor()
+        try {
+            val seen = ArrayList<Long?>()
+            markedInOrder(
+                stage = { ready -> WatermarkStage<Int>(24_000, PhaseMark(480), exec, 0, 24_000, onReady = ready) },
+                produce = { emit ->
+                    seen += currentCoroutineContext()[MarkingDelay]?.ms?.invoke()
+                    emit(ShortArray(100), 0)
+                },
+                consume = { _, _, _ -> },
+                delayMs = { 230L },
+            )
+            markedInOrder<Int>(
+                stage = { null },
+                produce = { emit ->
+                    seen += currentCoroutineContext()[MarkingDelay]?.ms?.invoke()
+                    emit(ShortArray(100), 0)
+                },
+                consume = { _, _, _ -> },
+                delayMs = { 230L },
+            )
+            assertEquals(listOf<Long?>(230L, null), seen)
         } finally {
             exec.shutdown()
         }

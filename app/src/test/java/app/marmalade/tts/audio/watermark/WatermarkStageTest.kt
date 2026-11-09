@@ -162,4 +162,31 @@ class WatermarkStageTest {
         assertArrayEquals(pcm, stage.poll()!!.pcm)
         assertEquals(1, log.size)
     }
+
+    @Test
+    fun `times pieces that found nothing waiting, not ones queued behind others`() {
+        val exec = ManualExecutor()
+        var now = 0L
+        val timed = ArrayList<Pair<Long, Long>>()
+        val stage = WatermarkStage<Int>(
+            24_000, PhaseMark(480), exec, minWindowFrames = 4_800, maxWindowFrames = 24_000,
+            onMarked = { a, b -> timed += a to b }, clock = { now },
+        )
+        stage.submit(ShortArray(2_400), 0) // nothing waiting: timed
+        now = 10
+        stage.submit(ShortArray(2_400), 1) // behind piece 0, still unmarked: not timed
+        now = 50
+        exec.runAll()
+        assertEquals(listOf(0L to 50L), timed)
+        assertEquals(2, drain(stage).size)
+        // A piece arriving while a window is being marked waits for it: timed.
+        now = 100
+        stage.submit(ShortArray(4_800), 2)
+        now = 120
+        stage.submit(ShortArray(2_400), 3)
+        stage.flush()
+        now = 200
+        exec.runAll()
+        assertEquals(listOf(0L to 50L, 100L to 200L, 120L to 200L), timed)
+    }
 }

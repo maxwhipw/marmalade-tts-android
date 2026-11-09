@@ -2,6 +2,7 @@ package app.marmalade.tts.playback
 
 import app.marmalade.tts.engine.EngineNotInstalledException
 import app.marmalade.tts.engine.LivePlaybackRate
+import app.marmalade.tts.engine.MarkingDelay
 import app.marmalade.tts.engine.SentenceGaps
 import app.marmalade.tts.engine.SynthAudio
 import app.marmalade.tts.engine.TtsEngine
@@ -98,6 +99,9 @@ class FakeEngine(
     /** Each render's pause between sentences, in request order (#96). */
     val sentencePauseRequests = ArrayList<Int>()
 
+    /** The [MarkingDelay] each stream ran under (#163): its value then, null for none. */
+    val markingDelays = ArrayList<Long?>()
+
     /** Put the pause on the chunk's last slice, as Kokoro and Kitten do, instead of a chunk of its own (Pocket, VITS). */
     var pauseInChunk = false
 
@@ -141,6 +145,7 @@ class FakeEngine(
     /** Like Pocket: [sentencePauseMs] of added silence after each sentence chunk but the last (#96). */
     private fun stream(text: String, voiceId: String, speed: Float, phonemizationLanguage: String?, sentencePauseMs: Int = 0) = flow {
         requests += Triple(voiceId, phonemizationLanguage, speed)
+        markingDelays += currentCoroutineContext()[MarkingDelay]?.ms?.invoke()
         val pieces = chunksOf(text)
         if (lockMode == LockMode.WholeUtterance) {
             synthLock.withLock { for (p in pieces) for (i in 0 until slicesPerChunk) emit(renderOne(p, text, i)) }

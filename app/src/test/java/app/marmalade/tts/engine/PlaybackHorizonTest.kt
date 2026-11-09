@@ -47,4 +47,32 @@ class PlaybackHorizonTest {
         horizon.onEmitted(500)
         assertEquals(500, horizon.remainingMs())
     }
+
+    // -- the watermark's delay (#163) -------------------------------------------
+
+    @Test
+    fun markedAudioCoversLessByTheMarkingDelay() {
+        var delay = 300L
+        horizon.delayedBy { delay }
+        horizon.startRequest(1f)
+        horizon.onEmitted(1000)
+        // Emitted now, heard once marked: only 700 ms can still cover a render.
+        assertEquals(700, horizon.remainingMs())
+        assertEquals(700, horizon.requestRemainingMs())
+        // The delay is read live: a faster marker frees up cover.
+        delay = 100
+        assertEquals(900, horizon.remainingMs())
+        // Never below nothing: with less queued than the delay, nothing covers.
+        nowMs = 950
+        assertEquals(0, horizon.remainingMs())
+        assertEquals(0, horizon.requestRemainingMs())
+    }
+
+    @Test
+    fun aRequestWithoutADelayReadsAsBefore() {
+        horizon.delayedBy { 300L }
+        horizon.onEmitted(1000)
+        horizon.delayedBy(MarkingDelay.of(kotlin.coroutines.EmptyCoroutineContext))
+        assertEquals(1000, horizon.remainingMs())
+    }
 }

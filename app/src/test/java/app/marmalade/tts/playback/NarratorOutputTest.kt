@@ -55,6 +55,22 @@ class NarratorOutputTest {
     }
 
     @Test
+    fun `on-device renders allow for the marking delay and warm the marker, cloud and unmarked ones don't (#163)`() = runTest {
+        for (case in listOf("on-device", "cloud", "marking off")) {
+            val h = harness()
+            if (case == "cloud") h.articleVoice = voice(engine = NarratorHarness.CLOUD_ENGINE, cloud = true)
+            if (case == "marking off") h.markingOn = false
+            h.open(article(1))
+            h.runUntil(what = "finished") { h.article.status == Status.Finished }
+            val engine = if (case == "cloud") h.cloudEngine else h.kokoro
+            assertTrue(case, engine.markingDelays.isNotEmpty())
+            assertEquals(case, if (case == "on-device") 250L else null, engine.markingDelays.distinct().single())
+            assertEquals(case, case != "cloud", h.watermarkWarmUps > 0)
+            h.done()
+        }
+    }
+
+    @Test
     fun `15 - cool paragraph boundaries - no gap, one track for the session, every frame heard`() = runTest {
         val h = harness()
         val segs = article(4)

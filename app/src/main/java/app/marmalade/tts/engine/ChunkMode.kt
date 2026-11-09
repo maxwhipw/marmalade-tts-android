@@ -133,6 +133,24 @@ class LivePlaybackRate(val rate: StateFlow<Float>) : AbstractCoroutineContextEle
 }
 
 /**
+ * How much later than an engine emits it the listener hears its audio: the
+ * watermark sits between the engine and the output (#163), so audio emitted
+ * now reaches the queue only once marked. The paths that mark (system TTS,
+ * the in-app reader) carry this around the render with the marker's measured
+ * delay; an engine hands it to its [PlaybackHorizon] at each request's start
+ * ([PlaybackHorizon.delayedBy]). Absent (cloud voices, marking off, tests):
+ * no delay, exactly the behaviour from before the watermark.
+ */
+class MarkingDelay(val ms: () -> Long) : AbstractCoroutineContextElement(MarkingDelay) {
+    companion object Key : CoroutineContext.Key<MarkingDelay> {
+        private val NONE: () -> Long = { 0L }
+
+        /** The delay [context] carries, else none. */
+        fun of(context: CoroutineContext): () -> Long = context[MarkingDelay]?.ms ?: NONE
+    }
+}
+
+/**
  * One request's pace: the RTF chunk mode decides on (read once per request)
  * and the rate it is heard at, [rate] (live when [live] is given). An engine
  * asks [pieceMode] at each piece's start, so a speed change mid-segment

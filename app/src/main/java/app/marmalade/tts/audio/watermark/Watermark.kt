@@ -41,6 +41,7 @@ class Watermark internal constructor(
     private val executor: Executor,
     private val log: (String) -> Unit,
     private val firstWindowMsOverride: () -> Int? = { null },
+    private val info: (String) -> Unit = {},
 ) {
     @Inject constructor(@ApplicationContext context: Context) : this(
         loadModel = { loadOrt(context) },
@@ -48,6 +49,7 @@ class Watermark internal constructor(
         executor = Executors.newSingleThreadExecutor { Thread(it, "watermark").apply { isDaemon = true } },
         log = { Log.e(TAG, it) },
         firstWindowMsOverride = { EngineDevKnobs.get(context.filesDir, "watermarkFirstMs")?.toIntOrNull() },
+        info = { Log.i(TAG, it) },
     )
 
     private val lock = Any()
@@ -56,6 +58,23 @@ class Watermark internal constructor(
 
     /** A load that failed stays failed (a broken install): each window then goes out unmarked at once. */
     private var loadError: Exception? = null
+
+    /** How long audio waits to be marked on this phone, for the engines' pacing. */
+    private val latency = MarkingLatency()
+
+    /** When the loaded model became ready; audio submitted before then waited for the load, not the marker. */
+    @Volatile private var readySinceNs = Long.MAX_VALUE
+
+    /**
+     * How much later than emitted marked audio is heard (ms): the measured
+     * marking delay, for [app.marmalade.tts.engine.MarkingDelay]. The paths
+     * that mark carry it around their render; [delayIfOn] is the in-app
+     * reader's way in, checking the switch once per render.
+     */
+    fun delayMs(): Long = latency.ms()
+
+    /** [delayMs] when marking is on, else null: nothing waits for a marker that won't run. */
+    fun delayIfOn(): (() -> Long)? = if (enabled()) ::delayMs else null
 
     /**
      * A stage marking one stream at [sampleRate]; null when marking is off
@@ -68,6 +87,11 @@ class Watermark internal constructor(
         onReady: () -> Unit = {},
     ): WatermarkStage<T>? {
         if (!enabled()) return null
+        // Load now, in parallel with the engine's first render, not when the
+        // first window arrives (487 ms on the 6a's first sound, #163).
+        warmUpAsync()
+        // Which delay the engines' pacing allowed for, for comparing runs from logcat.
+        info("stage rate=$sampleRate delay=${latency.ms()}ms")
         return WatermarkStage(
             sampleRate = sampleRate,
             mark = { window -> marker().mark(window, sampleRate) },
@@ -77,6 +101,9 @@ class Watermark internal constructor(
             firstWindowFrames = sampleRate * (firstWindowMsOverride() ?: maxWindowMs) / 1000,
             onReady = onReady,
             log = log,
+            onMarked = { submittedNs, readyNs ->
+                if (submittedNs >= readySinceNs) latency.record((readyNs - submittedNs) / 1_000_000)
+            },
         )
     }
 
@@ -97,6 +124,7 @@ class Watermark internal constructor(
         executor.execute {
             val m = synchronized(lock) {
                 marker = null
+                readySinceNs = Long.MAX_VALUE
                 model.also { model = null }
             }
             (m as? AutoCloseable)?.close()
@@ -114,6 +142,7 @@ class Watermark internal constructor(
             throw e
         }
         model = m
+        readySinceNs = System.nanoTime()
         Watermarker(m).also { marker = it }
     }
 

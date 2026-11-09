@@ -417,7 +417,11 @@ class MarmaladeTtsService : TextToSpeechService() {
                 }
                 val routedVoiceId = router.resolveAlias(callerPackage = null)?.voiceId
                     ?: settings.defaultVoiceId.first()
-                engineHandleFor(engineNameFor(routedVoiceId)).ensureModelLoaded()
+                val routed = engineNameFor(routedVoiceId)
+                // The marker too (#163), unless the voice is a cloud one; a
+                // Persistent warm-up gets it from EngineWarmup.
+                if (routed != CloudApiVoiceCatalog.ENGINE) watermark.warmUpAsync()
+                engineHandleFor(routed).ensureModelLoaded()
             } catch (ex: Exception) {
                 // Not-installed is the common case; a real failure resurfaces
                 // with context on the first synthesis.
@@ -776,6 +780,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         // pipelined: the engine keeps rendering while earlier audio is marked.
         markedInOrder(
             stage = { ready -> markStage(engineName, committedRate, ready) },
+            delayMs = watermark::delayMs,
             produce = { emit ->
                 // The alias's pause between sentences (#96): the engine adds it, and
                 // the paragraph pause at a blank line, all in this one request.

@@ -36,6 +36,10 @@ class NarratorHarness(private val test: TestScope, config: NarratorConfig = Narr
     val rtfs = ArrayList<Pair<String, Double>>()
     val logs = ArrayList<String>()
 
+    /** The watermark port (#163): marking on with a 250 ms delay unless a test turns it off. */
+    var markingOn = true
+    var watermarkWarmUps = 0
+
     /** Voice each resolution returns, by target; [resolveDelayMs] models Room/DataStore I/O. */
     var articleVoice = voice()
     var oneShotVoices: (OneShotRequest) -> ResolvedVoice = { articleVoice }
@@ -82,6 +86,12 @@ class NarratorHarness(private val test: TestScope, config: NarratorConfig = Narr
         workDispatcher = dispatcher,
         config = config,
         log = { logs += "${now()} $it" },
+        watermark = object : WatermarkPort {
+            override fun warmUp() {
+                watermarkWarmUps++
+            }
+            override fun delay(): (() -> Long)? = if (markingOn) ({ 250L }) else null
+        },
     )
 
     val state: NarratorState get() = narrator.state.value

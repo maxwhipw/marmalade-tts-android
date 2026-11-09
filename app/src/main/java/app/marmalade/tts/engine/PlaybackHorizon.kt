@@ -18,6 +18,13 @@ package app.marmalade.tts.engine
  * rendering finished makes it look full (no cut — today's TTFA). A stream
  * that ends by cancellation or failure clears it, since what it was
  * feeding has been cut off.
+ *
+ * When the audio is watermarked on its way out ([MarkingDelay], #163), each
+ * piece reaches the listener that much after it is emitted, so the audio that
+ * can still cover a render is what is queued minus that delay: a piece
+ * emitted now plays only once marked. Every reading below allows for it,
+ * floored at 0 (with nothing ahead the delay only moves the start, which
+ * the pieces after it share). With no delay the readings are what they were.
  */
 class PlaybackHorizon(private val nowNs: () -> Long = System::nanoTime) {
 
@@ -29,11 +36,14 @@ class PlaybackHorizon(private val nowNs: () -> Long = System::nanoTime) {
     private var requestBusy = false
     private var rate = 1f
 
+    /** How much later than emitted the current request's audio is heard (ms). */
+    private var delayMs: () -> Long = { 0L }
+
     /** Milliseconds of emitted audio still ahead of the listener (≥ 0). */
     @Synchronized
     fun remainingMs(): Long {
         if (!busy) return 0
-        return ((busyUntilNs - nowNs()) / 1_000_000).coerceAtLeast(0)
+        return ((busyUntilNs - nowNs()) / 1_000_000 - delayMs()).coerceAtLeast(0)
     }
 
     /**
@@ -47,7 +57,17 @@ class PlaybackHorizon(private val nowNs: () -> Long = System::nanoTime) {
     @Synchronized
     fun requestRemainingMs(): Long {
         if (!requestBusy) return 0
-        return ((requestUntilNs - nowNs()) / 1_000_000).coerceAtLeast(0)
+        return ((requestUntilNs - nowNs()) / 1_000_000 - delayMs()).coerceAtLeast(0)
+    }
+
+    /**
+     * The audio emitted from now on is heard [delayMs] after it is emitted
+     * (the [MarkingDelay] a request's render carries; none without one).
+     * Set at each request's start, before the first reading.
+     */
+    @Synchronized
+    fun delayedBy(delayMs: () -> Long) {
+        this.delayMs = delayMs
     }
 
     /** A request starts, heard at [rate]. */

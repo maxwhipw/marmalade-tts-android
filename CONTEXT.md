@@ -61,6 +61,10 @@ its entry here in the same change.
   label: anyone with the public detector can check it, and a determined
   person can strip it. Say "carries the mark", never "is AI" or "is fake".
   Code: `audio/watermark/`.
+- **Marking delay.** How long on-device audio waits to be marked before it
+  can play, measured on the phone as it runs (`MarkingLatency`). Engines read
+  the audio still ahead of the listener minus it (`MarkingDelay`), so a
+  piece they release can't run dry while its later slices are marked.
 
 ## Downloads
 

@@ -14,6 +14,7 @@ import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.engine.EngineDevKnobs
 import app.marmalade.tts.engine.EngineNotInstalledException
 import app.marmalade.tts.engine.EngineThreads
+import app.marmalade.tts.engine.MarkingDelay
 import app.marmalade.tts.engine.OrtRunAbort
 import app.marmalade.tts.engine.PlaybackHorizon
 import app.marmalade.tts.engine.PrerollGate
@@ -794,6 +795,8 @@ open class KokoroDirectEngine @Inject constructor(
         expressiveness: Float?,
         sentencePauseMs: Int,
     ): Flow<SynthAudio> = channelFlow {
+        // Marked audio is heard later than emitted (#163): the horizon allows for it.
+        horizon.delayedBy(MarkingDelay.of(coroutineContext))
         // TTFA diagnostic — see KittenDirectEngine for the rationale.
         val streamStartNs = System.nanoTime()
         ensureLoadedSuspending()

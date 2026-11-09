@@ -675,6 +675,8 @@ open class PocketEngine(
         expressiveness: Float?,
         sentencePauseMs: Int,
     ): Flow<SynthAudio> = channelFlow {
+        // Marked audio is heard later than emitted (#163): the horizon allows for it.
+        horizon.delayedBy(MarkingDelay.of(coroutineContext))
         // TTFA diagnostic — see KittenDirectEngine for the rationale.
         val streamStartNs = System.nanoTime()
         ensureLoadedSuspending()

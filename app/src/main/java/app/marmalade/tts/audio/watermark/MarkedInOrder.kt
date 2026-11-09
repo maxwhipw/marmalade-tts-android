@@ -1,5 +1,6 @@
 package app.marmalade.tts.audio.watermark
 
+import app.marmalade.tts.engine.MarkingDelay
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.CoroutineContext
@@ -26,12 +27,16 @@ import kotlinx.coroutines.launch
  * whole engine slices, so there is no fuller window worth waiting for. If
  * [produce] fails, what it emitted before still reaches [consume], then the
  * failure is thrown.
+ *
+ * While marking, [produce] runs with a [MarkingDelay] of [delayMs]: the
+ * engine's pacing then allows for the time its audio waits to be marked.
  */
 suspend fun <T> markedInOrder(
     stage: (onReady: () -> Unit) -> WatermarkStage<T>?,
     produce: suspend (emit: suspend (pcm: ShortArray, tag: T) -> Unit) -> Unit,
     consume: suspend (pcm: ShortArray, tag: T, first: Boolean) -> Unit,
     producerContext: CoroutineContext = Dispatchers.Default,
+    delayMs: () -> Long = { 0L },
 ) {
     val ready = Channel<Unit>(Channel.CONFLATED)
     val s = stage { ready.trySend(Unit) }
@@ -43,7 +48,7 @@ suspend fun <T> markedInOrder(
         coroutineScope {
             val produced = AtomicBoolean(false)
             val failure = AtomicReference<Exception?>(null)
-            launch(producerContext) {
+            launch(producerContext + MarkingDelay(delayMs)) {
                 try {
                     produce { pcm, tag ->
                         s.submit(pcm, tag)

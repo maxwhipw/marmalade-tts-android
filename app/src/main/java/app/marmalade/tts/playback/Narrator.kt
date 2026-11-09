@@ -2,10 +2,12 @@ package app.marmalade.tts.playback
 
 import app.marmalade.tts.data.SentencePause
 import app.marmalade.tts.engine.LivePlaybackRate
+import app.marmalade.tts.engine.MarkingDelay
 import app.marmalade.tts.engine.SentenceGaps
 import java.util.TreeMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -96,6 +98,7 @@ class Narrator(
     private val workDispatcher: CoroutineDispatcher,
     private val config: NarratorConfig = NarratorConfig(),
     private val log: (String) -> Unit = {},
+    private val watermark: WatermarkPort = WatermarkPort.None,
 ) : NarratorControl, NarratorShell {
 
     private val scope = CoroutineScope(SupervisorJob() + loopDispatcher)
@@ -460,6 +463,8 @@ class Narrator(
                 // Only a one-shot resolves its speed: an article opens with one.
                 if (s.speed == null) s.speed = clampOneShotSpeed(v.aliasSpeed)
                 log("voice session=${s.id} engine=${v.engine} voice=${v.voiceId} speed=${s.tempo}")
+                // On-device audio is marked (#163): load the marker alongside the engine.
+                if (!v.cloud) watermark.warmUp()
             }
             .onFailure { fail(s, FailureKind.FAILED, it.message) }
     }
@@ -858,7 +863,10 @@ class Narrator(
         val sessionId = s.id
         val rate = s.tempo
         s.liveTempo.value = rate
-        val job = scope.launch(workDispatcher + LivePlaybackRate(s.liveTempo)) {
+        // Marked audio is heard later than the engine emits it (#163): its pacing allows for that.
+        val markDelay = if (voice.cloud) null else watermark.delay()
+        val context = workDispatcher + LivePlaybackRate(s.liveTempo) + (markDelay?.let { MarkingDelay(it) } ?: EmptyCoroutineContext)
+        val job = scope.launch(context) {
             renderer.render(engine, voice, seg.text, rate, permit, paragraphPauseMs(s, segment)) { event ->
                 inbox.trySend(Msg.Rendered(sessionId, token, event))
             }
