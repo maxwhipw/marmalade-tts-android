@@ -2,6 +2,7 @@ package app.marmalade.tts.data
 
 import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.data.db.VoiceMetaDao
+import app.marmalade.tts.engine.pocket.PocketVoiceFiles
 import kotlinx.coroutines.flow.first
 
 /**
@@ -48,6 +49,25 @@ internal val allRetiredVoices: Map<String, String> =
     PocketVoiceCatalog.retiredVoices + PocketDevVoiceCatalog.retiredVoices +
         PocketLanguages.all.fold(emptyMap<String, String>()) { acc, language -> acc + language.retiredVoices } +
         KokoroDirectVoiceCatalog.retiredVoices + VitsVoiceCatalog.retiredVoices
+
+/**
+ * [retired] with each Pocket replacement this install can't speak swapped for
+ * its engine's default voice (#160). An older English Pocket download (v21)
+ * has no Mary, and the engine speaks a missing voice as Alba (#44), so a VCTK
+ * alias would sit on Mary while speaking Alba and the moves record would name
+ * the wrong voice; this way the alias, the record and the sound all say Alba.
+ * [canSpeak] is true for a voice id whose files the install has, or whose
+ * engine isn't installed at all (the catalog mapping stands: a fresh install
+ * is current). Other engines' entries pass through.
+ */
+internal fun pocketRetirementsOnDisk(
+    retired: Map<String, String>,
+    canSpeak: (voiceId: String) -> Boolean,
+): Map<String, String> = retired.mapValues { (_, to) ->
+    val engine = to.substringBefore(':')
+    val pocket = PocketLanguages.isPocket(engine) || engine == PocketDevVoiceCatalog.ENGINE
+    if (!pocket || canSpeak(to)) to else "$engine:${PocketVoiceFiles.DEFAULT_KEY}"
+}
 
 /**
  * Move everything that points at a retired voice onto its replacement

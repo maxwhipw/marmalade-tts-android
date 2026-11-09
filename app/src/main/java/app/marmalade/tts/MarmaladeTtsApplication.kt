@@ -5,6 +5,7 @@ import android.util.Log
 import app.marmalade.tts.data.cloud.CloudProviderStore
 import app.marmalade.tts.data.PocketDevVoiceCatalog
 import app.marmalade.tts.engine.BuildTypeEngines
+import app.marmalade.tts.engine.pocket.PocketVoiceFiles
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
@@ -16,6 +17,7 @@ import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.allRetiredVoices
 import app.marmalade.tts.data.migrateRetiredEngines
 import app.marmalade.tts.data.migrateRetiredVoices
+import app.marmalade.tts.data.pocketRetirementsOnDisk
 import app.marmalade.tts.data.db.EffectDao
 import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.data.db.VoiceMetaDao
@@ -197,7 +199,7 @@ class MarmaladeTtsApplication : Application() {
             // back. Outside the gate so an install whose catalog stamp is
             // already current still migrates; idempotent, so later starts
             // find nothing to do.
-            migrateRetiredVoices(allRetiredVoices, aliasDao.get(), dao, prefs)
+            migrateRetiredVoices(pocketRetirementsOnDisk(allRetiredVoices, ::pocketCanSpeak), aliasDao.get(), dao, prefs)
             deleteRetiredPacks()
             if (BuildTypeEngines.voices.isNotEmpty()) dao.upsertAll(BuildTypeEngines.voices)
             // Cloud API voices are not seeded from a static catalog — the
@@ -247,6 +249,16 @@ class MarmaladeTtsApplication : Application() {
         voices.deleteByEngine(RETIRED_KITTEN_MINI_ENGINE)
         val bundle = File(filesDir, "engines/$RETIRED_KITTEN_MINI_ENGINE")
         if (bundle.exists()) bundle.deleteRecursively()
+    }
+
+    /**
+     * Whether this install can speak the Pocket voice [voiceId]: its engine
+     * isn't installed (nothing to fall back from yet), or the voice's files
+     * are there ([pocketRetirementsOnDisk]).
+     */
+    private fun pocketCanSpeak(voiceId: String): Boolean {
+        val dir = File(filesDir, "engines/${voiceId.substringBefore(':')}")
+        return !dir.isDirectory || PocketVoiceFiles.has(dir, voiceId.substringAfter(':'))
     }
 
     /**
