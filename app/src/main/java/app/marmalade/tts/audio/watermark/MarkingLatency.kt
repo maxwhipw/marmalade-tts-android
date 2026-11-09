@@ -23,7 +23,11 @@ class MarkingLatency(startMs: Long = START_MS) {
     fun ms(): Long = estimate.toLong()
 
     companion object {
-        /** Before any measurement: above the 6a's measured 0.2-0.3 s (#163). */
+        /**
+         * Before any measurement. The 6a measured 0.36-0.72 s with Kokoro rendering
+         * alongside (#163); the first slow sample lifts the estimate at once, so
+         * the start only needs to cover the first few windows of a fresh process.
+         */
         const val START_MS = 400L
 
         /** How far each faster sample pulls the estimate down. */
