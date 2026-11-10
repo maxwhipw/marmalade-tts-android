@@ -211,8 +211,10 @@ by `BuildConfig.FLAVOR`:
 - **Bug reports:** the Settings "Report a bug" link records the flavor.
 - **Sponsors link:** Settings links to GitHub Sponsors only outside Play
   (`showsSponsorLink`, Max 2026-10-23). Play's Payments policy bars in-app
-  links to non-Play payment pages unless the payee is a validated tax-exempt
-  organization, and Play enforced it against AnkiDroid's donate link in 2026.
+  links to non-Play payment pages for digital goods; its billing exceptions
+  (§3.2) cover "tax exempt donations", which a GitHub Sponsors tip isn't, and
+  Play enforced it against AnkiDroid's donate link in 2026. Tips, paid packs
+  and creator payouts: #167's lab and the wiki publishing note.
   A Play-billing supporter purchase is Forgejo #97.
 
 The release workflow builds `bundlePlayRelease`/`assemblePlayRelease`;
