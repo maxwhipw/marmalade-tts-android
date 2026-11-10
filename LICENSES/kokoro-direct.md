@@ -15,7 +15,7 @@ model files.
 | **Marmalade English text encoder** (`textenc-en.ort`, bundle v26 and later) | Stands in for Kokoro's ALBERT text encoder on English text | **Apache-2.0** (Copyright (c) 2026 marmalade-tts contributors) |
 | **espeak-ng data** (`phonemizer/espeak-ng-data`, bundles up to v23 only; ≤v18 bundles also carry a now-unused `libttsespeak.so`) | Grapheme→phoneme data for English + European languages | **GPL-3.0-or-later** |
 | **Open JTalk dictionary** (NAIST/`open_jtalk_dic`) | Japanese text-analysis dictionary | **Modified BSD** |
-| **lexicon-zh** (`lexicon-zh.txt`) | Mandarin Han→IPA lexicon | **CC-BY-SA-4.0** (pinyin data is CC-CEDICT-derived via pypinyin — see note) |
+| **lexicon-zh** (`lexicon-zh.txt`) | Mandarin Han→IPA lexicon | **CC-BY-SA-4.0** (as a precaution: pypinyin's phrase data may derive from CC-CEDICT — see note) |
 
 `voices.bin` holds 53 voices; the app offers 29 of them. `af_sky` was
 dropped in 1.2 (issue #2), and on 2026-11-09 (#160) the 23 voices with no
@@ -89,9 +89,9 @@ the espeak corresponding-source pointer.
 - **pypinyin** — MIT. https://github.com/mozillazg/python-pinyin
 - **CC-CEDICT** — `lexicon-zh.txt` is sherpa-onnx's pre-baked Mandarin
   Han→IPA table, generated offline from misaki + pypinyin. pypinyin's
-  per-character pinyin data derives in part from **CC-CEDICT** (© MDBG,
-  https://cc-cedict.org), licensed **CC-BY-SA-4.0**, so the bundled
+  per-character data (pinyin-data) is merged from Unicode's Unihan plus
+  manual fixes, not from CC-CEDICT; the origin of its phrase data
+  (phrase-pinyin-data) is unproven and may include **CC-CEDICT** (© MDBG,
+  https://cc-cedict.org, **CC-BY-SA-4.0**). As a precaution the bundled
   `lexicon-zh.txt` is attributed to CC-CEDICT/MDBG and treated as
-  CC-BY-SA-4.0. CC-CEDICT is one of pypinyin's several character-pinyin
-  sources (alongside Unihan and ZDIC); the values are transformed
-  pinyin→IPA.
+  CC-BY-SA-4.0. The values are transformed pinyin→IPA.

@@ -133,9 +133,9 @@ Full detail, including the MIT notice for the weights:
   The override lexicon originates from **kikiri-tts** PR #28 (author
   dida-80b). No upstream code is copied — only the algorithm and tables.
 - **pypinyin** — Mandarin pinyin conventions informing the `lexicon-zh`
-  path (MIT). Its per-character pinyin data derives in part from
-  **CC-CEDICT** (© [MDBG](https://cc-cedict.org), **CC-BY-SA-4.0**), so the
-  bundled `lexicon-zh.txt` carries a CC-BY-SA share-alike lineage —
+  path (MIT). Its phrase data may derive in part from **CC-CEDICT**
+  (© [MDBG](https://cc-cedict.org), **CC-BY-SA-4.0**; unproven), so as a
+  precaution the bundled `lexicon-zh.txt` is treated as CC-BY-SA —
   attributed here and in [`LICENSES/kokoro-direct.md`](LICENSES/kokoro-direct.md).
 
 - **Project Gutenberg** — the public-domain books the language detector's

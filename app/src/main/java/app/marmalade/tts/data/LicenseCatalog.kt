@@ -519,10 +519,10 @@ object LicenseCatalog {
             shipsIn = "Engine bundle",
             licenseId = "CC-BY-SA-4.0",
             copyright = listOf(
-                "Pinyin data derived in part from CC-CEDICT — (c) MDBG, cc-cedict.org",
+                "Phrase pinyin data may derive in part from CC-CEDICT — (c) MDBG, cc-cedict.org",
                 "Table generated via misaki + pypinyin (MIT)",
             ),
-            note = "Share-alike: inherits CC-BY-SA-4.0 from its CC-CEDICT-derived pinyin data.",
+            note = "Treated as share-alike CC-BY-SA-4.0 as a precaution: the origin of pypinyin's phrase data is unproven.",
         ),
         Component(
             key = "androidx",
