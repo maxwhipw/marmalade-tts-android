@@ -1060,6 +1060,18 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     not even `-`), so each becomes a word instead of an unknown token. English
     Pocket never runs it, so its text is unchanged. Robolectric tests
     (`PocketLanguageTextTest`): a JVM `android.icu` is stubs only.
+  - **Community Pocket models** (#165, none in the app yet): Saryps Labs'
+    Hindi (`saryps-labs/pocket-tts-hindi`) ships the same five ONNX graphs
+    under the same names (no `_dyncache` variants; its `flow_lm_main_int8`
+    quantizes only the MLP, 151 MB) and keeps Kyutai's frozen Mimi.
+    takuma104's Japanese (`pocket-tts-ja-cc`) fine-tuned the Mimi
+    **decoder**, so a Japanese bundle can't reuse English Pocket's
+    `mimi_decoder`; KevinAHM's exporter (MIT) exports it once its config's
+    `replace_characters` (Japanese punctuation to ASCII, which the text step
+    would have to do), `default_temperature`, `capitalize_first_letter` and
+    `append_terminal_punctuation` are set aside. On the 6a both ran with the
+    app's onnxruntime-android 1.26 in a standalone C++ runtime (Hindi RTF
+    0.30, Japanese 0.46, English 0.46 on the same setup).
   - **Routing**: `TtsLocales.defaultVoiceFor` ranks a language's Pocket
     above Kokoro and Kokoro German, and keeps the user's Pocket voice key
     (`preferVoiceKey`, from the primary alias or the request's voice), so
