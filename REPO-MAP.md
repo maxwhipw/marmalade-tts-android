@@ -1106,6 +1106,23 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     `append_terminal_punctuation` are set aside. On the 6a both ran with the
     app's onnxruntime-android 1.26 in a standalone C++ runtime (Hindi RTF
     0.30, Japanese 0.46, English 0.46 on the same setup).
+  - **Kyutai's small English models** (#174, none in the app yet:
+    `english_{18m,7m,2m}[_refl]_2026-10` in the ungated repo) export to the
+    same five graph names, but PocketEngine would need changes: the model
+    width is 512/224/112, not 1024; the flow head is one pass (18m/7m
+    "drifting", 2m "pointwise"), wrapped as `x + flow_dir`; the conditioning
+    output is 64 wide; 2m has its own smaller Mimi decoder (17 state slots,
+    not 33); and pocket-tts 4.x's rules apply (temperature 0.3, EOS logit
+    > −1 counted only from frame 6, frame cap `ceil((tokens/3 + 2) × 12.5)`,
+    no space padding). The `_refl` twins retrain only the backbone. The
+    ungated weights zero the Mimi encoder; Silencio-2's checkpoint (CC BY)
+    carries the same small-codec encoder, which with each model's own
+    `speaker_proj` reproduces Kyutai's saved alba state to 1e-6, so donor
+    voices embed without the gated repo. Pixel 6a, standalone runtime with
+    the app's session plan: first sound ~45 ms (2m), ~70 (7m), ~95 (18m) vs
+    Kitten ~110–180; RTF 0.10 / 0.20 / 0.28 vs Kitten 0.15. Exports, tools
+    and numbers: `~/coding/scratch/engine-contenders-166/` (hub) and
+    `~/scratch/ec166/small-pocket/` (heavy-work box).
   - **Routing**: `TtsLocales.defaultVoiceFor` ranks a language's Pocket
     above Kokoro and Kokoro German, and keeps the user's Pocket voice key
     (`preferVoiceKey`, from the primary alias or the request's voice), so
