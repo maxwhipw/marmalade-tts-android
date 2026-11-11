@@ -54,6 +54,9 @@ class EngineCatalogTest {
                 "pocket-tts-pt",
                 "pocket-tts-it",
                 "pocket-tts-nl",
+                // The community Pocket languages (#172).
+                "pocket-tts-hi",
+                "pocket-tts-ja",
                 // Developer-only clean-room Pocket (diagnostic; shares the
                 // production Pocket bundle payload).
                 "pocket-tts-en-v2026_04-dev",
@@ -83,6 +86,8 @@ class EngineCatalogTest {
                 "pocket-tts-pt" to "Pocket TTS Portuguese",
                 "pocket-tts-it" to "Pocket TTS Italian",
                 "pocket-tts-nl" to "Pocket TTS Dutch",
+                "pocket-tts-hi" to "Pocket TTS Hindi",
+                "pocket-tts-ja" to "Pocket TTS Japanese",
                 "pocket-tts-en-v2026_04-dev" to "Pocket TTS Clean",
                 "vits-marmalade-v1" to "VITS Marmalade",
             ),
@@ -466,9 +471,9 @@ class EngineCatalogTest {
             "kokoro-de-v1_0" to QualityGrade.EXCELLENT,
             "kitten-direct-v0_8" to QualityGrade.GOOD,
             "vits-marmalade-v1" to QualityGrade.BASIC,
-        ) + listOf("de", "fr", "es", "pt", "it", "nl").associate {
-            // PROVISIONAL (#68, 2026-10-24): Max has not graded the Pocket
-            // languages yet. Replace with his grades, then drop this comment.
+        ) + listOf("de", "fr", "es", "pt", "it", "nl", "hi", "ja").associate {
+            // PROVISIONAL (#68, 2026-10-24; hi and ja #172, 2026-11-10): Max has not
+            // graded the Pocket languages yet. Replace with his grades, then drop this comment.
             "pocket-tts-$it" to QualityGrade.GOOD
         }
         assertEquals(expected, EngineCatalog.all.associate { it.name to it.quality })

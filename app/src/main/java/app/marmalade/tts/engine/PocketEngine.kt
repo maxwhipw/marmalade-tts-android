@@ -150,7 +150,10 @@ open class PocketEngine(
      * A request for a voice the installed download lacks (v21 has five of
      * v27's ten) speaks with the default voice instead of failing (#44).
      */
-    private val voiceFallback = PocketVoiceFallback(isPresent = { PocketVoiceFiles.has(engineDir, it) }) { requested, used ->
+    private val voiceFallback = PocketVoiceFallback(
+        defaultKey = PocketLanguages.defaultVoiceKeyFor(engineName),
+        isPresent = { PocketVoiceFiles.has(engineDir, it) },
+    ) { requested, used ->
         Log.w(TAG, "voice '$requested' is not in the installed Pocket download; speaking with '$used' (updating Pocket adds it)")
     }
 
@@ -313,7 +316,7 @@ open class PocketEngine(
         // request for a voice whose files are missing speaks with this
         // default voice ([voiceToRender], #44); the installer's layout check
         // still asks for every offered voice of a current install.
-        val defaultKey = PocketVoiceCatalog.DEFAULT_VOICE_ID.substringAfterLast(':')
+        val defaultKey = PocketLanguages.defaultVoiceKeyFor(engineName)
         return File(voicesDir, "$defaultKey.wav").isFile
     }
 
@@ -322,7 +325,8 @@ open class PocketEngine(
      * System TTS lists only these, so no client is offered a voice that
      * would come out as the default one.
      */
-    fun installedVoiceKeys(): Set<String> = PocketVoiceFiles.presentKeys(engineDir)
+    fun installedVoiceKeys(): Set<String> =
+        language?.let { PocketVoiceFiles.presentKeys(engineDir, it.voiceKeys) } ?: PocketVoiceFiles.presentKeys(engineDir)
 
     /**
      * The voice key [voiceId] renders with: itself (its replacement if it was
@@ -555,7 +559,7 @@ open class PocketEngine(
             val tokenizer = tokenizer ?: return
             val voiceName = bundle.predefinedVoices.firstOrNull() ?: return
             val voiceEmb = embeddingForVoice(voiceName)
-            val preprocessed = preprocessForPocket("Hi.", bundle)
+            val preprocessed = modelText(preprocessForPocket("Hi.", bundle), bundle)
             val tokens = tokenizer.encode(preprocessed)
             val phases = ArrayList<PhaseSpan>(2)
             val ar = startArSession(bundle, voiceEmb, tokens, preprocessed, phases = phases)
@@ -713,7 +717,9 @@ open class PocketEngine(
         // The pause follows an outer chunk's last mini-chunk.
         val pauseAfter = ArrayList<Int>(outerChunks.size)
         for ((oi, chunk) in outerChunks.withIndex()) {
-            val tokenCount = tokenizer.encode(chunk).size
+            // A chunk with nothing the model can read (Hindi "!!!") has nothing to say.
+            if (modelText(chunk, bundle).isBlank()) continue
+            val tokenCount = tokenizer.encode(modelText(chunk, bundle)).size
             val before = miniChunks.size
             if (tokenCount <= bundle.maxTokenPerChunk) {
                 miniChunks.add(chunk)
@@ -857,7 +863,7 @@ open class PocketEngine(
         pauseAfter: List<Int>,
     ) = coroutineScope {
         val tokenizer = tokenizer ?: error("tokenizer missing")
-        val chunkTokens = miniChunks.map { tokenizer.encode(preprocessForPocket(it, bundle)).size }
+        val chunkTokens = miniChunks.map { tokenizer.encode(modelText(preprocessForPocket(it, bundle), bundle)).size }
         val bank = PocketSliceBank<SynthAudio>()
         val bankLock = Mutex()
         val frameMs = 1000.0 / bundle.frameRate
@@ -1069,7 +1075,7 @@ open class PocketEngine(
         onLatent: suspend (FloatArray) -> Unit,
     ) {
         val tokenizer = tokenizer ?: error("tokenizer missing")
-        val preprocessed = preprocessForPocket(miniChunk, bundle)
+        val preprocessed = modelText(preprocessForPocket(miniChunk, bundle), bundle)
         val tokens = tokenizer.encode(preprocessed)
         if (tokens.size > bundle.maxTokenPerChunk) {
             Log.w(
@@ -1179,7 +1185,7 @@ open class PocketEngine(
         // Every count is of the text as [generateChunkLatents] encodes it:
         // preprocessForPocket capitalises it and may append a `.`, one more
         // token, so a chunk measured raw could still go over the limit there.
-        val chunkTokens = { chunk: String -> tokenizer.encode(preprocessForPocket(chunk, bundle)).size }
+        val chunkTokens = { chunk: String -> tokenizer.encode(modelText(preprocessForPocket(chunk, bundle), bundle)).size }
 
         // Step 2: refine — sub-split oversized sentences.
         val segments = ArrayList<String>(sentences.size * 2)
@@ -1204,8 +1210,8 @@ open class PocketEngine(
             }
         }
 
-        // Step 3: greedy bin-pack into chunks.
-        return PocketTokenSplit.pack(segments, maxTokens, chunkTokens)
+        // Step 3: greedy bin-pack into chunks (none the model would read as nothing).
+        return PocketTokenSplit.pack(segments.filter { modelText(it, bundle).isNotBlank() }, maxTokens, chunkTokens)
     }
 
     override fun release() {
@@ -2058,10 +2064,11 @@ open class PocketEngine(
         // Collapse remaining runs of whitespace (tabs/multi-spaces) to single spaces.
         s = s.replace(Regex("\\s+"), " ")
         if (bundle.removeSemicolons) s = s.replace(';', ',')
-        // Capitalize first letter (matches Python).
-        s = s[0].uppercaseChar() + s.substring(1)
-        // Append `.` if last char is alphanumeric.
-        if (s.last().isLetterOrDigit()) s += "."
+        // Capitalize first letter (matches Python), unless the bundle says not to (Japanese).
+        if (bundle.capitalizeFirstLetter) s = s[0].uppercaseChar() + s.substring(1)
+        // Append `.` if last char is alphanumeric, unless the bundle says not to
+        // (Hindi, whose model never saw punctuation).
+        if (bundle.appendTerminalPunctuation && s.last().isLetterOrDigit()) s += "."
         // Short-input padding (only fires if the bundle requests it).
         if (bundle.padWithSpacesForShortInputs) {
             val wordCount = s.split(' ').count { it.isNotEmpty() }
@@ -2069,6 +2076,16 @@ open class PocketEngine(
         }
         return s
     }
+
+    /**
+     * [preprocessed] (a chunk of [preprocessForPocket]'s output) as the
+     * tokenizer gets it: a language's last rewrites, the ones that must wait
+     * until the text is chunked ([PocketLanguageText.forModel], #172: Hindi
+     * drops its punctuation, Japanese turns 。 into `.`). Unchanged for
+     * English and Kyutai's languages.
+     */
+    private fun modelText(preprocessed: String, bundle: PocketBundle): String =
+        language?.let { PocketLanguageText.forModel(preprocessed, it.code, bundle.replaceCharacters) } ?: preprocessed
 
     /**
      * Fold the common smart-punctuation characters (curly quotes, dashes,
@@ -2333,11 +2350,14 @@ open class PocketEngine(
          */
         private const val POCKET_MIN_CHARS_PER_CHUNK = 40
 
-        /** Sentence boundary: `.`, `!`, or `?` followed by whitespace. */
-        private val SENTENCE_SPLIT_REGEX = Regex("(?<=[.!?])\\s+")
+        /**
+         * Sentence boundary: `.`, `!`, or `?` followed by whitespace; the CJK
+         * enders and the danda (#172) need none, as in [TextChunker].
+         */
+        private val SENTENCE_SPLIT_REGEX = Regex("(?<=[.!?])\\s+|(?<=[。！？])\\s*|(?<=[।॥])\\s*")
 
-        /** Sub-sentence boundary: `,`, `;`, or `:` followed by whitespace. */
-        private val COMMA_SPLIT_REGEX = Regex("(?<=[,;:])\\s+")
+        /** Sub-sentence boundary: `,`, `;`, or `:` followed by whitespace, or 、，；： with or without. */
+        private val COMMA_SPLIT_REGEX = Regex("(?<=[,;:])\\s+|(?<=[、，；：])\\s*")
 
         // Stochastic noise source for the flow/Euler sampler (nextGaussian()
         // per Euler step). NOTE: this is a STATIC companion singleton — shared

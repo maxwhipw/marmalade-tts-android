@@ -565,6 +565,68 @@ object EngineCatalog {
         languageCodes = listOf(language.languageTag),
     )
 
+    /**
+     * The community Pocket languages (#172), in the same layout and run by the
+     * same engine code as [pocketLanguage]'s, each with voices of its own
+     * ([PocketLanguage.ownVoices]):
+     *
+     *  - **Hindi**: Saryps Labs' `saryps-labs/pocket-tts-hindi` at 6bff9c1e
+     *    (CC BY 4.0; trained from scratch on AI4Bharat IndicVoices and
+     *    Kathbath, Kyutai's frozen Mimi), re-exported from its safetensors
+     *    with the #68 recipe: int8 `flow_lm_main` with a symbolic cache;
+     *    v27's `mimi_decoder` byte for byte (the codec is Kyutai's); v27's
+     *    `mimi_encoder` graph with Hindi's speaker projection. Its tokenizer
+     *    has no punctuation and no digits, so [PocketLanguageText] spells
+     *    numbers out and drops punctuation after chunking.
+     *  - **Japanese**: takuma104's `takuma104/pocket-tts-ja-cc` at 6bfc869a
+     *    (CC BY 4.0, from Kyutai's English Pocket), exported the same way but
+     *    with its own `mimi_decoder`: takuma104 fine-tuned the decoder.
+     *
+     * **Not uploaded yet**: engines release v32 doesn't exist until Max says
+     * yes to the upload, so until then these downloads 404. Don't release a
+     * build carrying them before the upload. Quality is provisional until Max
+     * grades them (agents never set a grade).
+     */
+    private fun pocketCommunity(
+        language: PocketLanguage,
+        maker: String,
+        date: String,
+        @StringRes descriptionRes: Int,
+        @StringRes licenseSummaryRes: Int,
+        sha256: String,
+        sizeBytes: Long,
+        installedSizeBytes: Long,
+    ): EngineDescriptor = EngineDescriptor(
+        name = language.engine,
+        displayName = language.displayName,
+        releaseName = "${language.displayName} ($maker, $date)",
+        descriptionRes = descriptionRes,
+        downloadSizeBytes = sizeBytes,
+        installedSizeBytes = installedSizeBytes,
+        isRecommended = false,
+        archive = EngineArchive(
+            url = "https://github.com/maxwhipw/marmalade-tts-android-engines/releases/download/v32/" +
+                "${language.engine}-v${date.replace('-', '_')}.tar.gz",
+            sha256 = sha256,
+            sizeBytes = sizeBytes,
+            archiveRoot = "${language.engine}/",
+        ),
+        licenseNotice = "LICENSES/pocket-tts.md",
+        licenseSummaryRes = licenseSummaryRes,
+        taglineRes = R.string.engine_pocket_language_tagline,
+        speedTier = SpeedTier.FAST,
+        quality = QualityGrade.GOOD,
+        languageCodes = listOf(language.languageTag),
+    )
+
+    // The staged #172 bundles, not uploaded yet (pocketCommunity's kdoc).
+    private const val HINDI_SHA256 = "7ddef5ce7539e303f8bc128e1d3765074f8ba4e97ddd9ee08afcaa67d73cf105"
+    private const val HINDI_SIZE = 137_959_241L
+    private const val HINDI_INSTALLED = 291_063_825L
+    private const val JAPANESE_SHA256 = "87547f9b98e7aefed6141ef7b36d26842ea500c94fa5c754d862c07dce87cf84"
+    private const val JAPANESE_SIZE = 112_221_240L
+    private const val JAPANESE_INSTALLED = 220_745_141L
+
     private val POCKET_TTS_LANGUAGES: List<EngineDescriptor> = listOf(
         pocketLanguage(PocketLanguages.GERMAN, "c5feb7b08c2bfeaaa90ebc975cb7c0de93ae80e61e5b1882d8ec219ddd7625e2", 116_144_773L, 224_999_298L),
         pocketLanguage(PocketLanguages.FRENCH, "3d0e54ca191473db2650a31069b660e2f28d5380464a6856bed86d8f13c979bc", 115_589_550L, 224_999_639L),
@@ -572,6 +634,14 @@ object EngineCatalog {
         pocketLanguage(PocketLanguages.PORTUGUESE, "4c1f0e92a77330a55c649a5b18bca7149f033a8121fa78a0c9d906d633ec2a49", 117_731_614L, 225_000_295L),
         pocketLanguage(PocketLanguages.ITALIAN, "54263f90ffed2c9f3e2cc1c7a59476d5a2f623ae233865056624088533b92b58", 116_875_671L, 224_999_843L),
         pocketLanguage(PocketLanguages.DUTCH, "896c0050b7f07374cfc57595f3dffa5d7d19d30769d54e5ba4f850eb2532c21d", 116_997_311L, 224_998_388L),
+        pocketCommunity(
+            PocketLanguages.HINDI, "Saryps Labs", "2026-09", R.string.engine_pocket_hi_desc, R.string.engine_pocket_hi_license,
+            HINDI_SHA256, HINDI_SIZE, HINDI_INSTALLED,
+        ),
+        pocketCommunity(
+            PocketLanguages.JAPANESE, "takuma104", "2026-10", R.string.engine_pocket_ja_desc, R.string.engine_pocket_ja_license,
+            JAPANESE_SHA256, JAPANESE_SIZE, JAPANESE_INSTALLED,
+        ),
     )
 
     /**

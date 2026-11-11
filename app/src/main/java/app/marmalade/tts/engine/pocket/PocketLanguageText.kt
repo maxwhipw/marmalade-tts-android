@@ -15,8 +15,37 @@ import app.marmalade.tts.phonemizer.GermanTextNormalizer
  */
 internal object PocketLanguageText {
 
-    fun prepare(text: String, language: String, replaceCharacters: Map<Char, String>): String =
-        PocketSymbols.words(replaceCharacters(PocketNumbers.expand(text, language), replaceCharacters), language)
+    /**
+     * Before chunking. Hindi and Japanese (#172) keep their own sentence
+     * marks here (the danda, 。), which the chunker splits at, and get their
+     * rewrites in [forModel] instead: Japanese's `replace_characters` turns 。
+     * into a `.` with no space after it, which no splitter would see. Japanese
+     * digits stay digits: takuma104's model reads them itself (its own config
+     * maps full-width digits to ASCII, and Whisper read "2026年11月10日",
+     * "18時30分に3人" and "1,250円" back from its renders, 2026-11-10).
+     */
+    fun prepare(text: String, language: String, replaceCharacters: Map<Char, String>): String = when (language) {
+        "hi" -> PocketHindiText.prepare(text)
+        "ja" -> text
+        else -> PocketSymbols.words(replaceCharacters(PocketNumbers.expand(text, language), replaceCharacters), language)
+    }
+
+    /**
+     * After chunking, right before the tokenizer: Hindi drops everything its
+     * tokenizer has no piece for ([PocketHindiText.forModel]); Japanese applies
+     * its bundle's `replace_characters` (。 to `.`, 「」 dropped, full-width to
+     * ASCII) and drops the spaces the chunker and the shared step put between
+     * sentences, which its training text never had. Other languages already
+     * got all of it in [prepare].
+     */
+    fun forModel(text: String, language: String, replaceCharacters: Map<Char, String>): String = when (language) {
+        "hi" -> PocketHindiText.forModel(text)
+        "ja" -> JAPANESE_SPACE.replace(replaceCharacters(text, replaceCharacters), "")
+        else -> text
+    }
+
+    /** A space with something other than an ASCII letter or digit on either side: "文. 次" but not "PDF file". */
+    private val JAPANESE_SPACE = Regex("""(?<![A-Za-z0-9])\s+|\s+(?![A-Za-z0-9])""")
 
     /**
      * Upstream `prepare_text_prompt`'s rewrite step: each mapped character

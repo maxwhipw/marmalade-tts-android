@@ -1,0 +1,81 @@
+package app.marmalade.tts.engine.pocket
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * The text steps of the community Pocket languages (#172): Hindi, whose
+ * tokenizer has only Devanagari, and Japanese, whose sentence marks must
+ * survive until the text is chunked. Robolectric, for `android.icu`.
+ */
+@RunWith(RobolectricTestRunner::class)
+class PocketCommunityTextTest {
+
+    private val japaneseMap: Map<Char, String> = mapOf(
+        '。' to ".", '、' to ",", '「' to "", '」' to "", '？' to "?", '！' to "!", '１' to "1", '０' to "0",
+    )
+
+    private fun hi(text: String) = PocketLanguageText.prepare(text, "hi", emptyMap())
+    private fun hiModel(text: String) = PocketLanguageText.forModel(hi(text), "hi", emptyMap())
+
+    @Test
+    fun `Hindi numbers, times, dates, prices and percent become Hindi words`() {
+        assertEquals("दस बजकर तीस मिनट पर मिलेंगे।", hi("10:30 पर मिलेंगे।"))
+        assertEquals("दस बजे", hi("10:00"))
+        assertEquals("पाँच", hi("५"))
+        assertEquals("बारह रुपये पचास पैसे", hi("₹12.50"))
+        assertEquals("पचास रुपये", hi("50 रुपये"))
+        assertEquals("पचास प्रतिशत", hi("50%"))
+        assertEquals("तीन दशमलव शून्य पाँच", hi("3.05"))
+        assertEquals("एक लाख", hi("1,00,000"))
+        assertTrue(hi("10/11/2026"), hi("10/11/2026").startsWith("दस नवंबर "))
+        assertTrue(hi("10/11/2026").none { it in '0'..'9' })
+        // A phone number reads digit by digit.
+        assertEquals("शून्य नौ आठ", hi("098"))
+    }
+
+    @Test
+    fun `Hindi spells Latin letters with their Hindi names and turns symbols into words`() {
+        assertEquals("पीडीएफ़ भेजो", hi("PDF भेजो"))
+        // Letter by letter, as Japanese Pocket reads English.
+        assertEquals("ईएमएआईएल", hi("email"))
+        assertEquals("राम और श्याम", hi("राम & श्याम"))
+    }
+
+    @Test
+    fun `Hindi keeps its sentence marks until chunking, then the model gets Devanagari alone`() {
+        // The chunker splits at the danda, so prepare keeps it.
+        assertTrue(hi("ठीक है। चलो!").contains('।'))
+        assertEquals("ठीक है चलो", hiModel("ठीक है। चलो!"))
+        assertEquals("क्या", hiModel("\"क्या?\""))
+        assertEquals("", hiModel("!!! ..."))
+        // Zero-width joiners go; nukta and chandrabindu stay.
+        assertEquals("ज़रूर हूँ", hiModel("ज़रूर‍ हूँ।"))
+    }
+
+    @Test
+    fun `Japanese keeps 。 for the chunker, and the model gets its rewrites without spaces`() {
+        assertEquals("今日は晴れ。明日は雨。", PocketLanguageText.prepare("今日は晴れ。明日は雨。", "ja", japaneseMap))
+        assertEquals("今日は晴れ.明日は雨.", PocketLanguageText.forModel("今日は晴れ。 明日は雨。", "ja", japaneseMap))
+        assertEquals("彼はこんにちはと言った.", PocketLanguageText.forModel("彼は「こんにちは」と言った。", "ja", japaneseMap))
+        // Digits stay digits (the model reads them); full-width ones become ASCII.
+        assertEquals("10時に.", PocketLanguageText.forModel("１０時に。", "ja", japaneseMap))
+        // A space between two Latin words stays.
+        assertEquals("PDF fileを送って.", PocketLanguageText.forModel("PDF file を送って。", "ja", japaneseMap))
+    }
+
+    @Test
+    fun `Kyutai's languages are untouched after chunking`() {
+        assertEquals("Bonjour, ça va ?", PocketLanguageText.forModel("Bonjour, ça va ?", "fr", mapOf('«' to "")))
+    }
+
+    @Test
+    fun `line breaks after Japanese and Hindi sentence marks get no extra period`() {
+        assertEquals("文。 次", PocketLineBreaks.apply("文。\n次"))
+        assertEquals("ठीक है। चलो", PocketLineBreaks.apply("ठीक है।\nचलो"))
+        assertEquals("Title. Next", PocketLineBreaks.apply("Title\nNext"))
+    }
+}

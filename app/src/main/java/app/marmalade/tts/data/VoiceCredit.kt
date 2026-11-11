@@ -40,7 +40,8 @@ data class VoiceCredit(
  * The credit for any voice row, or null on purpose:
  *
  *  - Pocket (its language engines and its developer twin too): per voice
- *    ([PocketVoiceCatalog.creditFor]); every language speaks with the same people.
+ *    ([PocketVoiceCatalog.creditFor]); Kyutai's languages speak with the same
+ *    people, Hindi and Japanese with their own ([PocketLanguage.creditFor], #172).
  *    A voice the user cloned from their own audio has none.
  *  - VITS Marmalade: per pack ([app.marmalade.tts.install.VoicePack.credit]).
  *  - Kokoro German: Thorsten Müller ([KokoroGermanVoiceCatalog.CREDIT]).
@@ -53,8 +54,10 @@ data class VoiceCredit(
 object VoiceCredits {
 
     fun forVoice(voice: VoiceMeta): VoiceCredit? = when (voice.engine) {
-        PocketVoiceCatalog.ENGINE, PocketDevVoiceCatalog.ENGINE, in PocketLanguages.engineNames ->
+        PocketVoiceCatalog.ENGINE, PocketDevVoiceCatalog.ENGINE ->
             PocketVoiceCatalog.creditFor(voice.id.substringAfter(':'))
+        in PocketLanguages.engineNames ->
+            PocketLanguages.byEngine(voice.engine)?.creditFor(voice.id.substringAfter(':'))
         VitsVoiceCatalog.ENGINE ->
             VitsVoiceCatalog.packIdOf(voice.id)?.let { VoicePackCatalog.byId(it) }?.credit
         KokoroGermanVoiceCatalog.ENGINE -> KokoroGermanVoiceCatalog.CREDIT
