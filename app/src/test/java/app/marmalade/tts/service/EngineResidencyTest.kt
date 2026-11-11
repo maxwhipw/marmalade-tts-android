@@ -448,4 +448,71 @@ class EngineResidencyTest {
         // es, unloaded, mustn't push fr out of a cap of 2.
         assertEquals(listOf(kitten, "pocket-es", "pocket-it"), released.names)
     }
+
+    // -- no reload loop under Persistent (#181 follow-up) ----------------------
+
+    @Test
+    fun `while the heap stays nearly full, Persistent's warm-all doesn't reload what the guard released`() = runTest {
+        mode = KeepaliveMode.Persistent
+        heapLow = true
+        val loaded = mutableSetOf<String>()
+        val loads = mutableMapOf<String, Int>()
+        val releases = mutableMapOf<String, Int>()
+        val names = listOf(kitten) + languages
+        val r = EngineResidency(
+            releasers = names.associateWithTo(LinkedHashMap()) { name ->
+                {
+                    if (loaded.remove(name)) releases.merge(name, 1, Int::plus)
+                }
+            },
+            keepaliveMode = { mode },
+            clock = { now },
+            scope = backgroundScope,
+            alwaysWarm = kitten,
+            maxResident = EngineResidency.MAX_RESIDENT,
+            heapLow = { heapLow },
+        )
+        // EngineWarmup.warmInstalledAsync, minus the coroutine.
+        fun warmAll() = names.filter(r::mayWarm).forEach { if (loaded.add(it)) loads.merge(it, 1, Int::plus) }
+
+        r.speak(kitten)
+        r.select("pocket-es")
+        repeat(5) {
+            warmAll()
+            r.speak(kitten) // each synthesis sweeps, and each finished one warms all again
+            r.sweepNow()
+        }
+
+        assertEquals(setOf(kitten, "pocket-es"), loaded)
+        for (name in listOf("pocket-fr", "pocket-de", "pocket-it")) {
+            assertEquals("$name loaded once", 1, loads[name])
+            assertEquals("$name released once", 1, releases[name])
+        }
+
+        // Asked for again, it loads again.
+        r.beginSynth("pocket-fr")
+        assertTrue(r.mayWarm("pocket-fr"))
+        assertFalse(r.mayWarm("pocket-de"))
+    }
+
+    @Test
+    fun `an engine released under low memory is left out of warm-ups until selected`() = runTest {
+        val released = Releases()
+        mode = KeepaliveMode.Persistent
+        val r = residency(released, backgroundScope)
+        lowMemory = true
+        r.sweepNow()
+        assertFalse(r.mayWarm(kokoro))
+        r.select(kokoro)
+        assertTrue(r.mayWarm(kokoro))
+    }
+
+    @Test
+    fun `an engine released for being idle may still be warmed`() = runTest {
+        val released = Releases()
+        val r = residency(released, backgroundScope)
+        r.sweepNow()
+        assertEquals(listOf(kokoro, kitten, pocket), released.names)
+        assertTrue(r.mayWarm(pocket))
+    }
 }

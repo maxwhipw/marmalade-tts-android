@@ -2726,7 +2726,11 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   low-memory signal never reports) a sweep releases all but Kitten, the
   selected and mid-synthesis engines (`Java heap nearly full, Java heap
   <used>/<max> MB`). The sweep a synthesis starts runs while that engine
-  loads, so the new arrival is what pushes the oldest out. Why: each Pocket
+  loads, so the new arrival is what pushes the oldest out. An engine released
+  under pressure (low memory or the heap guard) is skipped by Persistent's
+  warm-all (`EngineWarmup` asks `EngineResidency.mayWarm`) until a synthesis
+  or a Speak-screen selection asks for it again; otherwise warm-all reloaded
+  it and the next sweep released it, round and round. Why: each Pocket
   engine holds ~290 MB native, and before #181 also ~25 MB of Java heap; #176
   rendered Kitten plus all nine Pocket engines within a minute (Smart keeps
   everything used in the last 10 min): Java 232 of 256 MB, native 2.7 GB,
