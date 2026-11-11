@@ -47,6 +47,26 @@ class SharedVoicesTest {
     }
 
     @Test
+    fun `the built bundles carry exactly each engine's voices, with the recordings the app names`() {
+        // build_bundles.py's sizes.json, copied to bundles.json: a resync
+        // without a rebuild (or a rebuild without a resync) fails here.
+        val bundles = File(SCRIPTS, "bundles.json").readText()
+        val byRoot = Regex("""(?m)^  "(pocket-tts-[a-z]+)": \{""").findAll(bundles).toList()
+        val built = byRoot.mapIndexed { i, m ->
+            val body = bundles.substring(m.range.last, byRoot.getOrNull(i + 1)?.range?.first ?: bundles.length)
+            m.groupValues[1] to Regex(""""([a-z0-9_]+)": \{\s*"sha256": "([0-9a-f]{64})"""")
+                .findAll(body).associate { it.groupValues[1] to it.groupValues[2] }
+        }.toMap()
+        val engines = SharedVoices.engines
+        assertEquals(engines.size, built.size)
+        for (engine in engines) {
+            val root = if (engine == PocketVoiceCatalog.ENGINE) "pocket-tts-en" else engine
+            val expected = SharedVoices.forEngine(engine).associate { it.key to it.sha256 }
+            assertEquals(engine, expected, built.getValue(root))
+        }
+    }
+
+    @Test
     fun `a voice that left the library retires to its replacement where the engine offers it, else the engine's default`() {
         val en = PocketVoiceCatalog.ENGINE
         val ja = PocketLanguages.JAPANESE.engine

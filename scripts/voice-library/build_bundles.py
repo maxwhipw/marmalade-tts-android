@@ -18,7 +18,11 @@ For each extracted bundle in --src (pocket-tts-en, pocket-tts-de, ...):
   6. keeps a WAV only for the default voice (what the app's install check
      reads; --wavs all keeps every one), the rest ship as embeddings;
   7. packs <bundle>-v<date>.tar.gz reproducibly and writes sizes.json
-     (archive size and sha256, installed size, bytes per voice) and SHA256SUMS.
+     (archive size and sha256, installed size, each voice's recording sha256
+     and bytes) and SHA256SUMS. Copied to bundles.json, it is what
+     write_catalog.py and SharedVoicesTest read: the test fails when the app's
+     voices or their recordings no longer match the built bundles (a resync
+     without a rebuild).
 
 usage: build_bundles.py --src DIR --out DIR --date 2026_11 [--wavs default|all] [--jobs N] [bundle ...]
 """
@@ -40,6 +44,12 @@ FORBIDDEN = {
 }
 
 
+def check(ok, message):
+    """A guard that `python -O` can't skip, unlike assert."""
+    if not ok:
+        sys.exit(message)
+
+
 def sha256(path):
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -50,7 +60,7 @@ def sha256(path):
 
 def local(clip_path):
     host, _, path = clip_path.partition(":")
-    assert host == \"build-host\", clip_path
+    check(host == \"build-host\", f"clip_path {clip_path!r} isn't on the build machine")
     return Path(os.path.expanduser(path))
 
 
@@ -68,9 +78,9 @@ def build(name, a, library, kept):
     keep = {k: v["sha256"] for k, v in kept.items() if name in v["bundles"]}
     for v in library:
         keep[v["key"]] = v["sha256"]
-    assert default in keep, f"{name}: default voice {default} not kept"
+    check(default in keep, f"{name}: default voice {default} not kept")
     for key, sha in keep.items():
-        assert sha not in FORBIDDEN, f"{key}: recorded sha256 is {FORBIDDEN[sha]}"
+        check(sha not in FORBIDDEN, f"{key}: recorded sha256 is {FORBIDDEN.get(sha)}")
 
     for f in list((out / "voices").glob("*.wav")) + list((out / "voice_cache").glob("*.emb")):
         if f.stem not in keep:
@@ -79,13 +89,13 @@ def build(name, a, library, kept):
         wav = out / "voices" / f"{key}.wav"
         if wav.exists():
             got = sha256(wav)
-            assert got == sha, f"{name}/{key}.wav: sha256 {got} isn't the recorded {sha}"
+            check(got == sha, f"{name}/{key}.wav: sha256 {got} isn't the recorded {sha}")
         elif key in kept:
             sys.exit(f"{name}: kept voice {key} has no WAV in the source bundle")
     for v in library:
         clip = local(v["clip_path"])
         got = sha256(clip)
-        assert got == v["sha256"], f"{v['key']}: {clip} sha256 {got} isn't the manifest's {v['sha256']}"
+        check(got == v["sha256"], f"{v['key']}: {clip} sha256 {got} isn't the manifest's {v['sha256']}")
         shutil.copyfile(clip, out / "voices" / f"{v['key']}.wav")
     for emb in (out / "voice_cache").glob("*.emb"):
         emb.unlink()
@@ -107,7 +117,7 @@ def build(name, a, library, kept):
     per_voice = {}
     for key in order:
         wav, emb = out / "voices" / f"{key}.wav", out / "voice_cache" / f"{key}.emb"
-        per_voice[key] = {"emb": emb.stat().st_size, "wav": wav.stat().st_size}
+        per_voice[key] = {"sha256": keep[key], "emb": emb.stat().st_size, "wav": wav.stat().st_size}
         if a.wavs == "default" and key != default:
             wav.unlink()
 
@@ -116,7 +126,7 @@ def build(name, a, library, kept):
                             "-C", str(a.out), "-cf", "-", name], stdout=subprocess.PIPE)
     with open(archive, "wb") as f:
         subprocess.run(["gzip", "-n", "-9"], stdin=tar.stdout, stdout=f, check=True)
-    assert tar.wait() == 0
+    check(tar.wait() == 0, f"{name}: tar failed")
     installed = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
     return name, {
         "archive": archive.name,
