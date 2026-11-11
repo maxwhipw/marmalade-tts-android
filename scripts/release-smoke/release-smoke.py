@@ -591,7 +591,7 @@ def speed_stage(phone: Phone, pkg: str, picks: list[tuple[str, str | None]], tex
                 r.reasons.append(f"phone too warm to measure: skin {skin:.1f} °C, status {status}, "
                                  f"after {cool_timeout_s / 60:.0f} min")
             continue
-        text = texts[speed.text_language(engine)]
+        text = texts[speed.text_language(engine, voice)]
         text64 = base64.b64encode(text.encode()).decode()
         print(f"[speed] {voice}: skin {skin:.1f} °C, {group[0].mem_available_mb} MB free; warm-up", flush=True)
         ready_at = cold_after(probe(phone, engine=pkg, mode="speak", voice=voice, rate="1.0", out="speed-warmup",
@@ -635,7 +635,7 @@ def speed_stage(phone: Phone, pkg: str, picks: list[tuple[str, str | None]], tex
 
 def whisper(rows: list[speed.SpeedRow], texts: dict[str, str], python: str, out: Path) -> None:
     """Transcribe each row's clip (needs a Python with faster_whisper; offline)."""
-    jobs = [{"wav": str(out / r.takes[0].wav), "lang": speed.text_language(r.engine)}
+    jobs = [{"wav": str(out / r.takes[0].wav), "lang": speed.text_language(r.engine, r.voice)}
             for r in rows if r.takes and r.takes[0].wav]
     if not jobs:
         return
@@ -647,7 +647,7 @@ def whisper(rows: list[speed.SpeedRow], texts: dict[str, str], python: str, out:
     for r in rows:
         if r.takes and r.takes[0].wav and str(out / r.takes[0].wav) in heard:
             r.whisper = heard[str(out / r.takes[0].wav)]
-            r.whisper_match = speed.word_match(texts[speed.text_language(r.engine)], r.whisper)
+            r.whisper_match = speed.word_match(texts[speed.text_language(r.engine, r.voice)], r.whisper)
 
 
 def main() -> int:
@@ -668,6 +668,9 @@ def main() -> int:
                     help="measure engines that aren't on the catalog's download (the table says which)")
     ap.add_argument("--write-baseline", action="store_true",
                     help="speed: after judging, store this run's rows as the baseline (README, Baseline)")
+    ap.add_argument("--baseline-from", type=Path, metavar="RESULTS_JSON",
+                    help="write a finished run's speed rows (its results.json) as the baseline, once judged; "
+                         "no phone needed")
     ap.add_argument("--whisper-python", default=os.environ.get("MTTS_WHISPER_PYTHON"),
                     help="speed: a Python with faster_whisper, to transcribe the clips for the lab (not gated)")
     ap.add_argument("--out", type=Path, help="results dir (default: build/release-smoke/<time> in the repo)")
@@ -677,6 +680,13 @@ def main() -> int:
                     default=Path(os.environ.get("MTTS_BACKUP_DIR", Path.home() / "coding/scratch/mtts-device-backups")),
                     help="where a debuggable app's DB/datastore is copied before an install")
     a = ap.parse_args()
+
+    if a.baseline_from:
+        run = json.loads(a.baseline_from.read_text())
+        when = time.strftime("%Y-%m-%d", time.localtime(a.baseline_from.stat().st_mtime))
+        n = speed.merge_baseline(SPEED_BASELINE, speed.rows_from_results(run["speed"]["rows"]), run["build"], when, a.model)
+        print(f"baseline: wrote {n} row(s) from {a.baseline_from} to {SPEED_BASELINE} (review and commit it)")
+        return 0
 
     sentences = load_sentences()
     catalog_tags, partial = read_catalog()

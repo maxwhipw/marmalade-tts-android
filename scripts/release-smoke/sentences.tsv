@@ -25,7 +25,8 @@ accented:de	Der Schlüssel liegt auf dem Küchentisch.
 accented:bg	Добро утро. Днес времето е слънчево и духа лек вятър.
 # `speed:<lang>` is the speed stage's sentence pair (speed.py): every engine
 # reads the same two sentences at 1.0x to 2.0x; an engine that speaks one other
-# language (Kokoro German, the Pocket languages) its twin in that language.
+# language (Kokoro German, the Pocket languages; Kokoro, French since #171) its
+# twin in that language, and a VITS voice its pack's language.
 # A short sentence, then a long one: the next chunk must be ready before the
 # short one has played out, so a chunk seam falls where stalls show. Common in
 # real text ("Good morning.", "Chapter one.") and the hardest case for it.
@@ -36,3 +37,6 @@ speed:es	Buenos días. Hoy hace sol, y una brisa suave sopla sobre las colinas m
 speed:pt	Bom dia. Hoje o sol está brilhando, e uma brisa leve sopra sobre as colinas enquanto descemos até o rio depois do almoço para ver os barcos passarem.
 speed:it	Buongiorno. Oggi c'è il sole, e una brezza leggera soffia sulle colline mentre scendiamo al fiume dopo pranzo per guardare passare le barche.
 speed:nl	Goedemorgen. Vandaag schijnt de zon, en er waait een zacht briesje over de heuvels terwijl we na de lunch naar de rivier lopen om de boten voorbij te zien varen.
+speed:hi	सुप्रभात। आज धूप निकली है, और जब हम दोपहर के खाने के बाद नावों को गुज़रते देखने के लिए नदी की ओर उतरते हैं, तब पहाड़ियों पर हल्की हवा चल रही होती है।
+speed:ja	おはようございます。今日は晴れていて、お昼ごはんのあとに船が通り過ぎるのを見に川まで歩いて下りるあいだ、丘の上をそよ風が吹いています。
+speed:zh	早上好。今天阳光明媚，午饭后我们走到河边去看船经过的时候，一阵微风正轻轻吹过山丘。
