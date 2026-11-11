@@ -796,6 +796,21 @@ class OnboardingViewModelTest {
     }
 
     @Test
+    fun aChinesePhoneInstallsVitsForChineseSoItFetchesChaowen() = runTest {
+        // #173: Mandarin's pick is VITS, and its install carries the language
+        // so the installer fetches chaowen instead of the default Jenny.
+        val installer = RecordingInstaller(behaviour = { Result.success(Unit) })
+        val vm = newViewModel(installer = installer, languages = listOf(Locale.CHINA))
+        vm.probeDone.first { it }
+        assertEquals(setOf(VITS), vm.selectedEngineIds.value)
+
+        vm.installSelected()
+
+        assertEquals(listOf(VITS), installer.installCalls)
+        assertEquals("zh", installer.installLanguages[VITS])
+    }
+
+    @Test
     fun withoutASpeedVerdictAGermanPhoneIsStillOfferedKokoroGerman() = runTest {
         val vm = newViewModel(languages = listOf(Locale.GERMANY))
         vm.probeDone.first { it }
