@@ -508,14 +508,14 @@ class EngineCatalogTest {
     fun vitsLanguageCodesMatchItsReleasedPackCatalog() {
         // Same invariant as Kokoro's, but for a pack-based engine the card
         // advertises what an ordinary user can actually install — the RELEASED
-        // packs. For v1.1 that is English only (Jenny); the staged packs' other
-        // languages are reachable in developer mode, not on the card.
+        // packs: English (Jenny) and Mandarin (chaowen, #173); the staged packs'
+        // other languages are reachable in developer mode, not on the card.
         val fromReleasedPacks = VoicePackCatalog.releasedForEngine("vits-marmalade-v1")
             .map { it.languageCode }
             .toSet()
         val fromDescriptor = EngineCatalog.byName("vits-marmalade-v1")!!.languageCodes
         assertEquals(fromReleasedPacks, fromDescriptor.toSet())
-        assertEquals(setOf("en-GB"), fromDescriptor.toSet())
+        assertEquals(setOf("en-GB", "zh-CN"), fromDescriptor.toSet())
         assertEquals(
             "no duplicate language codes on the VITS descriptor",
             fromDescriptor.size,

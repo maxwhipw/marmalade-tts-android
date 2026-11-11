@@ -655,7 +655,10 @@ class OnboardingViewModel internal constructor(
         val stateJob = viewModelScope.launch {
             installer.state(engineName).drop(1).collect { s -> show(s) }
         }
-        val result = installer.install(engineName) { /* state flow handles updates */ }
+        // For the language it was recommended for: a pack-based engine then
+        // fetches that language's pack (Chinese gets chaowen, #173).
+        val language = _recommendation.value?.installLanguageOf(engineName)
+        val result = installer.install(engineName, language) { /* state flow handles updates */ }
         show(installOutcome(result, installer.state(engineName).value))
         stateJob.cancel()
     }

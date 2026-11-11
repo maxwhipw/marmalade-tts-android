@@ -106,8 +106,9 @@ class SharedLanguageRuleTest {
         assertEquals(listOf(Locale.forLanguageTag("zh-HK")), t6.recommendation.unspoken)
         assertEquals("the English engines stand in", englishList, t6.shown)
         assertEquals(emptyList<Locale>(), t6.recommendation.languagesOf(kokoro))
-        // Mandarin, by contrast, gets Kokoro alone.
-        assertEquals(listOf(kokoro), listing(system = listOf("zh-TW")).shown)
+        // Mandarin, by contrast, gets the engines that speak it: VITS
+        // (chaowen, #173), the pick, then Kokoro.
+        assertEquals(listOf(vits, kokoro), listing(system = listOf("zh-TW")).shown)
     }
 
     @Test

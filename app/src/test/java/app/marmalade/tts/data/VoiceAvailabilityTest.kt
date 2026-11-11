@@ -117,17 +117,17 @@ class VoiceAvailabilityTest {
         // The store-safety invariant (Max, 2026-09-22): a staged-but-unreleased
         // pack that isn't on disk must be unreachable two ways over for a non-
         // developer — it fails the availability check (not installed) AND the
-        // release check. Only Jenny is released, so every other pack's voices
-        // are gated even before the disk probe runs.
+        // release check. Only Jenny and chaowen are released, so every other
+        // pack's voices are gated even before the disk probe runs.
         val nothing = InstalledVoiceAssets(engines = setOf(vits), packs = emptySet())
         for (voice in VitsVoiceCatalog.voices) {
             assertFalse("${voice.id} must be unavailable while uninstalled", isVoiceAvailable(voice, nothing))
         }
         // The released flag alone (independent of install state) exposes only
-        // Jenny; every staged pack's voices read as unreleased.
-        val jennyId = VitsVoiceCatalog.voiceId("en-jenny_dioco-medium")
+        // Jenny and chaowen; every staged pack's voices read as unreleased.
+        val releasedIds = setOf("en-jenny_dioco-medium", "zh-chaowen-medium").map(VitsVoiceCatalog::voiceId)
         for (voice in VitsVoiceCatalog.voices) {
-            val expectReleased = voice.id == jennyId
+            val expectReleased = voice.id in releasedIds
             assertEquals("${voice.id} released", expectReleased, isVoiceReleased(voice))
         }
     }

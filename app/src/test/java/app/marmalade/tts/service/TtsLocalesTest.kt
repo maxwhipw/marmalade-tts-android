@@ -216,6 +216,21 @@ class TtsLocalesTest {
     }
 
     @Test
+    fun `an installed chaowen reads Chinese ahead of Kokoro (#173)`() {
+        val vits = VitsVoiceCatalog.ENGINE
+        val voices = listOf(
+            voice("$kokoro:zf_xiaobei", kokoro, "zh-CN"),
+            voice("$vits:zh-chaowen-medium", vits, "zh-CN"),
+            voice("$vits:en-jenny_dioco-medium", vits, "en-GB"),
+            voice("$kokoro:bf_emma", kokoro, "en-GB"),
+        )
+        assertEquals("$vits:zh-chaowen-medium", TtsLocales.defaultVoiceFor("zho", "CHN", voices)?.id)
+        assertEquals("$vits:zh-chaowen-medium", TtsLocales.defaultVoiceFor("zh", null, voices)?.id)
+        // Only Mandarin has a preferred pack: English keeps Kokoro first.
+        assertEquals("$kokoro:bf_emma", TtsLocales.defaultVoiceFor("en", "GB", voices)?.id)
+    }
+
+    @Test
     fun `Kokoro and Kokoro German outrank a language's own Pocket while decision 1 is open (#99)`() {
         val german = PocketLanguages.GERMAN.voices
         val french = PocketLanguages.FRENCH.voices

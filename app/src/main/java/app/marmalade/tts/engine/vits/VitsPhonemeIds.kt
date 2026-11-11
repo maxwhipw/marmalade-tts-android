@@ -228,6 +228,44 @@ object VitsPhonemeIds {
         return Encoded(ids = ids.toIntArray(), missing = missing)
     }
 
+    /**
+     * Map [units] to the id sequence of a **pinyin** pack (`phoneme_type:
+     * "pinyin"`, Piper 1.5's Mandarin).
+     *
+     * The layout differs from [encode]: `^ (unit _)* $`, where a syllable's
+     * unit is its initial, final and tone ids together (`zh ong 1 _`) and a
+     * mark's unit is its one id (`， _`). No pad after `^`. Read off the desktop
+     * pipeline's ids for chaowen and pinned by `MandarinPinyinParityTest`.
+     *
+     * A token missing from the map (only a pack whose table differs from
+     * chaowen's could have one) drops that token, tallied by its first code
+     * point as in [encode].
+     */
+    fun encodePinyin(units: List<PinyinUnit>, idMap: Map<String, List<Int>>): Encoded {
+        val padIds = marker(idMap, VitsPackConfig.PAD)
+        val ids = IntList(initialCapacity = units.size * 4 + 2)
+        val missing = LinkedHashMap<Int, Int>()
+        ids.addAll(marker(idMap, VitsPackConfig.BOS))
+        for (unit in units) {
+            val tokens = when (unit) {
+                is PinyinUnit.Syllable -> listOf(unit.initial, unit.final, unit.tone.toString())
+                is PinyinUnit.Mark -> listOf(unit.token)
+            }
+            for (token in tokens) {
+                val mapped = idMap[token]
+                if (mapped == null) {
+                    val cp = token.codePointAt(0)
+                    missing[cp] = (missing[cp] ?: 0) + 1
+                } else {
+                    ids.addAll(mapped)
+                }
+            }
+            ids.addAll(padIds)
+        }
+        ids.addAll(marker(idMap, VitsPackConfig.EOS))
+        return Encoded(ids = ids.toIntArray(), missing = missing)
+    }
+
     /** Format a missing-phoneme tally as `U+0069×2, U+02C8×1` for logging. */
     fun describeMissing(missing: Map<Int, Int>): String =
         missing.entries.joinToString(", ") { (cp, count) ->

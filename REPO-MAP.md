@@ -1143,6 +1143,47 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   - **Tooling**: export, bundle assembly (`build_bundle.py`), codec check
     and desktop WER in `~/coding/scratch/pocket-langs-68/`;
     the exporter is in `~/coding/scratch/pocket-2026-09/tools/` on the build machine.
+- `engine/vits/` — **VITS Marmalade** (`vits-marmalade-v1`): Piper-class
+  checkpoints as downloadable voice packs (`install/VoicePackCatalog.kt`),
+  our own ORT path, no Piper code. The frontend forks on the pack config's
+  `phoneme_type` (`VitsPackConfig.VitsPhonemeType`): `espeak` (IPA,
+  `^ _ (p _)* $`), `text` (graphemes) and, since #173, **`pinyin`**
+  (Mandarin chaowen, `zh-chaowen-medium`):
+  - `MandarinPinyin.convert(text, PinyinDictionary)` → initial/final/tone
+    units; `VitsPhonemeIds.encodePinyin` pads per **syllable**
+    (`^ zh ong 1 _ … 。 _ $`, no pad after `^`), unlike the espeak path.
+    Digits through `ChineseNumbers.expand` first; bidirectional maximum
+    matching over the pack's `pinyin-zh.txt` (loaded at pack load, ~91k
+    rows); 一/不 sandhi but **no 3-3 sandhi** (chaowen's training transcripts
+    keep both third tones); erhua is its own `Ø er 1`; Latin letters spelled
+    with Mandarin letter names (full-width ones folded to ASCII first, a
+    digit stuck to letters read digit by digit); quotes, brackets and spaces
+    dropped.
+  - **Chunking**: a Han character is about one syllable, so a pinyin pack
+    chunks at 100 characters (min 20) instead of the engine's 400, and cuts a
+    long comma-only sentence at 、，；： (`TextChunker.splitToFit`).
+  - The conventions come from the desktop pipeline (Piper 1.8 + g2pW, run
+    at arm's length). g2pW gives **Taiwan readings** (和 han4, 期 qi2, 质 zhi2)
+    and uneven 一 sandhi; we keep mainland readings on purpose, so parity is
+    ~75% of sentences / ~98.6% of syllables (`MandarinPinyinParityTest`, 200
+    of chaowen's CC0 training sentences). Fix a misread word in
+    `scripts/vits-pack-zh/overrides.tsv`, rebuild the pack, re-run
+    `make_test_fixtures.py`.
+  - `scripts/vits-pack-zh/`: `build_pinyin_dict.py` (pinyin-data +
+    phrase-pinyin-data `pinyin.txt` only, both pinned; merged file CC BY-SA
+    4.0 as a precaution), `build_pack.sh` (byte-reproducible tarball; the
+    catalog's sha256 must match), `make_test_fixtures.py` (the test
+    dictionary is the subset of rows found in the test sentences, which
+    gives the full file's output on them).
+  - **Routing**: `VoicePackCatalog.PREFERRED_PACK` (zh → chaowen) puts an
+    installed chaowen ahead of Kokoro and Pocket in
+    `TtsLocales.defaultVoiceFor`, and its engine first in
+    `LanguageRecommender`. Installing an engine **for a language** (setup,
+    the Engines screen's recommendation: `LocaleRecommendation
+    .installLanguageOf`) fetches that language's released pack
+    (`VoicePackCatalog.packFor`, `EngineInstaller.install(engine,
+    language)`); the engine card's own Install still fetches the default
+    pack (Jenny).
 - `engine/SherpaEngine.kt` — abstract base (loadLock, ensureModelLoaded,
   synthesize, release, floatToPcm16, sampleRate)
 - `engine/KittenEngine.kt`, `engine/KokoroEngine.kt` — subclasses,

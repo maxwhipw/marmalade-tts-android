@@ -385,8 +385,8 @@ class EngineDetailViewModelTest {
     @Test
     fun withDeveloperModeOffThePackSectionShowsOnlyReleasedPacks() = runTest {
         // The release gate at the pack-management surface: an ordinary user
-        // configuring the VITS engine sees exactly the released pack (Jenny),
-        // never the nine staged ones.
+        // configuring the VITS engine sees exactly the released packs (Jenny,
+        // chaowen), never the eight staged ones.
         val installer = FakeInstaller()
         val vm = newViewModel(
             engineName = VoicePackCatalog.VITS_MARMALADE_ENGINE,
@@ -400,9 +400,9 @@ class EngineDetailViewModelTest {
         // the developer-off setting drives it to.
         val rows = vm.packGroups
             .map { groups -> groups.flatMap { it.rows } }
-            .first { it.size == 1 }
-        assertEquals(listOf(RELEASED_PACK), rows.map { it.pack.id })
-        assertEquals(1, vm.packSummary.first { it.packCount == 1 }.packCount)
+            .first { it.size == RELEASED_PACKS.size }
+        assertEquals(RELEASED_PACKS, rows.map { it.pack.id })
+        assertEquals(2, vm.packSummary.first { it.packCount == 2 }.packCount)
     }
 
     @Test
@@ -458,6 +458,9 @@ class EngineDetailViewModelTest {
     private companion object {
         /** The one pack every flavor lists, developer mode or not. */
         val RELEASED_PACK = VoicePackCatalog.EN_JENNY_DIOCO_MEDIUM.id
+
+        /** Every released pack, catalog order. */
+        val RELEASED_PACKS = VoicePackCatalog.releasedForEngine(VoicePackCatalog.VITS_MARMALADE_ENGINE).map { it.id }
     }
 }
 
@@ -510,6 +513,7 @@ private class FakeInstaller(
 ) {
     override suspend fun install(
         engineName: String,
+        language: String?,
         onProgress: (InstallState.Downloading) -> Unit,
     ): Result<Unit> = Result.success(Unit)
 

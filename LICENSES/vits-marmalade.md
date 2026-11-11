@@ -14,7 +14,8 @@ copied, linked or distributed here**. The phoneme→id mapping semantics
 (NFD normalisation, codepoint iteration, language-switch-flag stripping,
 clause-terminator appending, `^ _ (p _)* $` pad interspersal — and, for
 grapheme packs, the case-fold + codepoint recipe of
-`phonemize_codepoints`) were
+`phonemize_codepoints`; for the pinyin pack, the per-syllable `^ (unit _)* $`
+layout read off the desktop pipeline's output) were
 reimplemented in Kotlin from the behaviour of the MIT-era
 `rhasspy/piper-phonemize` and verified against the checkpoint's own
 `model.onnx.json`, which is the only contract the app relies on.
@@ -28,7 +29,7 @@ their own permissive licences and listed below.
 | Layer | Contents | License |
 |---|---|---|
 | Marmalade APK | Kotlin VITS engine (`engine/vits/`), ORT bindings, JNI shim, **libespeak-ng.so (compiled from source)**, full espeak-ng-data | Source files MIT; **APK distributed under GPL-3.0-or-later** because of espeak-ng |
-| Voice pack (downloaded) | `model.onnx`, `model.onnx.json`, `MODEL_CARD`, `PROVENANCE.md` | Weights MIT (Piper checkpoints) or custom attribution (the from-scratch English "Jenny (Dioco)" build); training data per pack — Apache-2.0, CC BY 4.0, CC0, or a custom attribution licence (see below) |
+| Voice pack (downloaded) | `model.onnx`, `model.onnx.json`, `MODEL_CARD`, `PROVENANCE.md` (and `pinyin-zh.txt` in the Mandarin pack) | Weights MIT (Piper checkpoints) or custom attribution (the from-scratch English "Jenny (Dioco)" build); training data per pack — Apache-2.0, CC BY 4.0, CC0, or a custom attribution licence; the Mandarin pinyin dictionary CC BY-SA 4.0 as a precaution (see below) |
 
 Some of the corpora behind these packs are **CC BY 4.0, which requires
 attribution**, and the English "Jenny (Dioco)" pack carries a **custom
@@ -293,10 +294,79 @@ copy left on disk. The section numbers stay so references elsewhere hold.
 - **Notice:** jenny-tts-dataset © Jenny / dioco-group
   (https://github.com/dioco-group/jenny-tts-dataset).
 
+## 14. Voice pack — `zh-chaowen-medium` (Mandarin zh_CN, "Chaowen")
+
+- **Files:** `model.onnx`, `model.onnx.json`, `MODEL_CARD`, `PROVENANCE.md`,
+  `pinyin-zh.txt`
+- **Upstream:** https://huggingface.co/rhasspy/piper-voices — path
+  `zh/zh_CN/chaowen/medium/`, pinned at revision
+  `cf910fb59f1d79ab3b625a63993a108751c6c25d` (earlier revisions were
+  fine-tuned from a non-commercial base and are not used).
+- **License:** MIT — same repository licence and holder as section 1.
+- **Notice:** Copyright (c) 2022 Michael Hansen.
+- **Training:** fine-tuned from the en_US `hifi_tts_92` medium base per the
+  upstream `MODEL_CARD`; pinyin phonemes from g2pW.
+- **Frontend:** `phoneme_type: "pinyin"`. The app turns text into pinyin
+  initials, finals and tones with its own Kotlin front end
+  (`engine/vits/MandarinPinyin.kt`) and the pack's `pinyin-zh.txt`; no Piper
+  or g2pW code, and espeak-ng is never loaded for this pack.
+
+## 15. Training data — chaowen (OHF-Voice/voice-datasets)
+
+- **Role:** the ~2 h single-speaker Mandarin corpus chaowen was fine-tuned
+  on. Not shipped in the app or the pack.
+- **Upstream:** https://github.com/OHF-Voice/voice-datasets, release v1.0.0
+  (`zh_CN-chaowen.zip`): crowdsourced TTS voice datasets collected for Home
+  Assistant's Year of Voice.
+- **License:** **CC0** ("If you use them, please cite this repository!":
+  cited here and in [`../CREDITS.md`](../CREDITS.md)).
+- **Full text:** [`full-texts/CC0-1.0.txt`](full-texts/CC0-1.0.txt).
+- **Consent:** the speaker recorded the set to become a TTS voice for the
+  collection; no individual contributor agreement is published.
+
+## 16. Base model data — Hi-Fi TTS (NVIDIA) — **ATTRIBUTION REQUIRED**
+
+- **Role:** chaowen's base model (`hifi_tts_92`) was trained on Hi-Fi TTS
+  reader 92. Base training only: the pack's voice is chaowen's. Not shipped.
+- **Upstream:** https://openslr.org/109/ (audio from LibriVox).
+- **License:** **CC BY 4.0**.
+- **Required attribution** (reproduced in `CREDITS.md`):
+
+  > Hi-Fi TTS — NVIDIA; Bakhturina et al., "Hi-Fi Multi-Speaker English TTS
+  > Dataset" (arXiv:2104.01497); audio from LibriVox. CC BY 4.0.
+
+- **Full text:** [`full-texts/CC-BY-4.0.txt`](full-texts/CC-BY-4.0.txt).
+
+## 17. Pinyin dictionary — `pinyin-zh.txt` (in `zh-chaowen-medium`)
+
+- **Role:** the Han → pinyin table the Mandarin front end reads. Data only,
+  a separate file in the pack; never in the APK.
+- **Built by:** `scripts/vits-pack-zh/build_pinyin_dict.py` (Marmalade, MIT)
+  from:
+  - **mozillazg/pinyin-data** `pinyin.txt` at
+    `fe29ad32bdf352b31a02b9936e537f575432e9a6` — **MIT**, Copyright (c)
+    2016 mozillazg; merged by that project from the **Unicode Unihan**
+    database (Unicode License v3, Copyright © 1991-2026 Unicode, Inc.)
+    plus manual fixes.
+  - **mozillazg/phrase-pinyin-data** `pinyin.txt` at
+    `4afa3226ce53c9138b939e83c3bb294dbe0da511` — **MIT**, Copyright (c)
+    2017 mozillazg. Its seed data's origin is unproven and may include
+    **CC-CEDICT** (© MDBG, https://cc-cedict.org, CC BY-SA 4.0). Never its
+    `large_pinyin.txt` or zdic files.
+  - Marmalade's own overrides (`scripts/vits-pack-zh/overrides.tsv`).
+- **Modified:** tone marks to numbered tones, ü as v, first readable reading
+  per character, phrases over 10 characters and unsayable readings dropped,
+  overrides applied.
+- **License of the merged file:** **CC BY-SA 4.0**, as a precaution (the same
+  posture as Kokoro's `lexicon-zh`), crediting mozillazg, Unicode and
+  CC-CEDICT/MDBG. The MIT texts of both mozillazg sources and the Unicode
+  licence are reproduced verbatim in the pack's `PROVENANCE.md`.
+- **Full text:** [`full-texts/CC-BY-SA-4.0.txt`](full-texts/CC-BY-SA-4.0.txt).
+
 ## Phonemizer — espeak-ng (espeak-mode packs)
 
 VITS Marmalade phonemizes its **espeak-mode** packs (every pack above
-except `uk-ukrainian_tts-medium`) through the same app-level espeak-ng
+except `uk-ukrainian_tts-medium` and `zh-chaowen-medium`) through the same app-level espeak-ng
 integration as the Kitten and Kokoro engines: `libespeak-ng.so` is
 compiled from source into the APK from the pinned
 `third_party/espeak-ng` submodule and `dlopen()`d at runtime by the MIT
@@ -322,8 +392,9 @@ notice.
 
 Voice packs themselves contain **no GPL material**: weights are MIT (or,
 for the English "Jenny (Dioco)" pack, the trainer's custom attribution
-licence) and every training corpus is Apache-2.0, CC BY 4.0, CC0, or a
-custom attribution licence, all of which permit commercial use — which is
+licence), every training corpus is Apache-2.0, CC BY 4.0, CC0, or a
+custom attribution licence, and the Mandarin pack's pinyin dictionary is
+CC BY-SA 4.0 data, all of which permit commercial use — which is
 why this engine can ship on Play as well as F-Droid. The distributed APK
 remains a
 GPL-3.0-or-later combined work because espeak-ng is compiled into it;

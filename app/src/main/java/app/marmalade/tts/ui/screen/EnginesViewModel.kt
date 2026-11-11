@@ -313,7 +313,10 @@ class EnginesViewModel @Inject constructor(
         installRuns[engineName] = run
         _installStates.update { it + (engineName to InstallState.Downloading(0L, 0L, "")) }
         viewModelScope.launch {
-            val result = installer.install(engineName) { /* state flow handles updates */ }
+            // A pack-based engine recommended for one of the user's languages
+            // installs that language's pack (#173).
+            val language = _recommendation.value.installLanguageOf(engineName)
+            val result = installer.install(engineName, language) { /* state flow handles updates */ }
             // A Retry has started a newer install (#150): this result is stale.
             if (installRuns[engineName] != run) return@launch
             _installStates.update {

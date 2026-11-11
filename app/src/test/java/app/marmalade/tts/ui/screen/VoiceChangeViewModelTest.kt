@@ -53,6 +53,7 @@ class VoiceChangeViewModelTest {
         var gate: CompletableDeferred<Unit>? = null
         override suspend fun install(
             engineName: String,
+            language: String?,
             onProgress: (InstallState.Downloading) -> Unit,
         ): Result<Unit> {
             installs += engineName

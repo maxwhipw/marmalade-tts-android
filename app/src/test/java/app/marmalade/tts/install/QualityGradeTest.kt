@@ -67,6 +67,8 @@ class QualityGradeTest {
             "kk-issai-high" to QualityGrade.GOOD,
             "uk-ukrainian_tts-medium" to QualityGrade.GOOD,
             "en-jenny_dioco-medium" to QualityGrade.GOOD,
+            // Provisional until Max's listening check (#173).
+            "zh-chaowen-medium" to QualityGrade.BASIC,
         )
         assertEquals(expected, VoicePackCatalog.all.associate { it.id to it.quality })
     }

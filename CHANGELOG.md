@@ -6,6 +6,15 @@ This project follows [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **A new Mandarin voice, Chaowen** (#173): a VITS voice pack (about 59 MB)
+  made from recordings its speaker contributed for text-to-speech to the Open
+  Home Foundation's voice-dataset collection. It replaces Kokoro's Chinese
+  voices for Chinese text. The app reads Chinese through its own pinyin step:
+  word-level readings for characters with more than one pronunciation, the
+  tone changes of 一 and 不, erhua, and numbers, times, dates and percentages
+  in Chinese. Latin letters in Chinese text are spelled out with their
+  Mandarin letter names instead of being dropped. Setting up the app for
+  Chinese now installs this voice.
 - **Speech made on the phone carries a watermark** (#163): every on-device
   voice marks its audio with Meta's AudioSeal, a quiet signal meant to be
   inaudible that a detector can find again, even after MP3 or Opus

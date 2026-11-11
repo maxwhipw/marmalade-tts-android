@@ -95,6 +95,10 @@ its entry here in the same change.
   e.g. the English "Jenny (Dioco)" pack. Code: `VoicePack` in
   `install/VoicePackCatalog.kt`. Unreleased packs (`released = false`) appear
   only in developer mode, and never in the Play build.
+- **Pinyin pack.** A voice pack whose model reads pinyin syllables instead of
+  IPA (`phoneme_type: "pinyin"`): today only the Mandarin "Chaowen" pack. Its
+  text goes through Marmalade's own Mandarin front end with the pack's
+  pinyin dictionary, never espeak. Code: `engine/vits/MandarinPinyin.kt`.
 - **User languages.** The languages the app takes the user to speak, in
   order: the app's own language, the phone's whole system language list, the
   enabled keyboards' languages, then any the user added; minus any they
