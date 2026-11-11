@@ -232,8 +232,9 @@ app/src/main/
   and #151 (ported in #149).
   Models download separately per engine (setup recommends one per
   device: see "Engine speed + recommendation"). Since v0.1.19 Kokoro is **multi-language** — 53 voices
-  (52 offered since Sky's retirement, issue #2) across American + British English, Spanish, French, Hindi, Italian,
-  Japanese, Brazilian Portuguese, and Mandarin. Voice/language
+  across American + British English, Spanish, French, Hindi, Italian,
+  Japanese, Brazilian Portuguese, and Mandarin; since #171 it offers only the
+  6 French, Italian and Brazilian Portuguese ones (see "Retired voices"). Voice/language
   orthogonality holds at the synthesizer (non-English voice speaks
   English with the voice's accent).
 
@@ -570,13 +571,14 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     replaced entirely): every English voice → Pocket by accent and gender
     (US women Mary, US men Stephen, UK women Jenny, UK men Ramone), falling
     back to Pocket Alba (women) / Javert (men), then Kitten Rosie/Bruno;
-    Spanish → Pocket Spanish Rita, then Kitten (the last resort); #160's four
-    unconsented Japanese → `jf_alpha`; all eight Mandarin (`MANDARIN`, men
-    too: a single speaker) → the VITS Chaowen pack, then Kitten. The hook
-    `HINDI_AND_JAPANESE` (#172) takes the rest.
-    A Pocket target falls back to its engine's default voice
-    (`pocketDefaultKey(engine)`, one function so #172's per-language
-    defaults slot in).
+    Spanish → Pocket Spanish Rita, then Kitten (the last resort); Hindi →
+    Pocket Hindi Rasa Female/Male by gender, Japanese (#160's four
+    unconsented included) → Pocket Japanese Kurage, `jm_kumo` → FM44, then
+    Kitten; all eight Mandarin (`MANDARIN`, men too: a single speaker) → the
+    VITS Chaowen pack, then Kitten. Kokoro keeps only French, Italian and
+    Brazilian Portuguese.
+    A Pocket catalog's own retirement falls back to its engine's default voice
+    (`pocketDefaultKey` → `PocketLanguages.defaultVoiceKeyFor`).
     Kokoro addresses `voices.bin` by row, so a retired voice stays in the
     private `speakerVoices` (rows don't shift) and only leaves `voices`.
     Kokoro no longer maps keys itself: its targets are on other engines, so
