@@ -41,30 +41,62 @@ SPEEDS = [1.0, 1.25, 1.5, 2.0]
 # One voice per engine (VITS: one per released pack, picked from what the
 # phone advertises). Changing one makes its baseline rows missing: refresh
 # them on purpose (README, "Baseline").
-def pocket_languages(repo: Path) -> dict[str, str]:
-    """Pocket's language engines (#68) → their language, from PocketLanguages.kt."""
+def _pocket_declarations(repo: Path) -> list[tuple[str, str, str]]:
+    """(language, engine, default voice key) per Pocket language engine in PocketLanguages.kt:
+    the first of its own voices (#172), else Alba."""
     src = (repo / "app/src/main/java/app/marmalade/tts/data/PocketLanguages.kt").read_text()
-    return {engine: code for code, engine in re.findall(r'PocketLanguage\("(\w+)", "([\w.-]+)"', src)}
+    found = list(re.finditer(r'PocketLanguage\(\s*"(\w+)",\s*"([\w.-]+)"', src))
+    out = []
+    for i, m in enumerate(found):
+        body = src[m.end():found[i + 1].start() if i + 1 < len(found) else len(src)]
+        own = re.search(r'ownVoices = listOf\(\s*PocketOwnVoice\(\s*"(\w+)"', body)
+        out.append((m.group(1), m.group(2), own.group(1) if own else "alba"))
+    return out
+
+
+def pocket_languages(repo: Path) -> dict[str, str]:
+    """Pocket's language engines (#68, #172) → their language, from PocketLanguages.kt."""
+    return {engine: code for code, engine, _ in _pocket_declarations(repo)}
+
+
+def pocket_default_voices(repo: Path) -> dict[str, str]:
+    """Pocket's language engines → their default voice id (Hindi and Japanese have no Alba)."""
+    return {engine: f"{engine}:{key}" for _, engine, key in _pocket_declarations(repo)}
 
 
 POCKET_LANGUAGES = pocket_languages(Path(__file__).resolve().parents[2])
 
 # The language each engine's text is in (sentences.tsv `speed:<lang>`; smoke
-# Whisper): English, unless the engine speaks one other language only.
-ENGINE_LANGUAGE = {"kokoro-de-v1_0": "de", **POCKET_LANGUAGES}
+# Whisper): English, unless the engine speaks one other language only. Kokoro
+# speaks French, Italian and Portuguese since #171; its speed row is French.
+ENGINE_LANGUAGE = {"kokoro-direct-v1_0": "fr", "kokoro-de-v1_0": "de", **POCKET_LANGUAGES}
 
 
-def text_language(engine: str) -> str:
+def vits_pack_languages(repo: Path) -> dict[str, str]:
+    """VITS pack id → the language its voice speaks (ISO 639-1), from VoicePackCatalog.kt."""
+    src = (repo / "app/src/main/java/app/marmalade/tts/install/VoicePackCatalog.kt").read_text()
+    return {pack: lang.split("-")[0] for pack, lang in
+            re.findall(r'id = "([\w.-]+)",\s*engine = \w+,\s*languageCode = "([\w-]+)"', src)}
+
+
+VITS_PACK_LANGUAGES = vits_pack_languages(Path(__file__).resolve().parents[2])
+
+
+def text_language(engine: str, voice: str | None = None) -> str:
+    """The language [voice] reads: its engine's, or for a VITS voice its pack's (Chaowen: Mandarin)."""
+    if voice and voice.startswith("vits-marmalade-v1:"):
+        return VITS_PACK_LANGUAGES.get(voice.split(":", 1)[1].split("#")[0], "en")
     return ENGINE_LANGUAGE.get(engine, "en")
 
 
 SPEED_VOICES = {
     # Not Bella: the app's default voice is spoken by the primary alias (routing.py).
     "kitten-direct-v0_8": "kitten-direct-v0_8:Leo",
-    "kokoro-direct-v1_0": "kokoro-direct-v1_0:af_heart",
+    # Heart retired with Kokoro's English (#171).
+    "kokoro-direct-v1_0": "kokoro-direct-v1_0:ff_siwis",
     "kokoro-de-v1_0": "kokoro-de-v1_0:thorsten",
     "pocket-tts-en-v2026_04": "pocket-tts-en-v2026_04:alba",
-    **{engine: f"{engine}:alba" for engine in POCKET_LANGUAGES},
+    **pocket_default_voices(Path(__file__).resolve().parents[2]),
 }
 
 # A gap in the replayed audio shorter than this is jitter the audio buffer
@@ -486,7 +518,7 @@ def write_lab(out: Path, rows: list[SpeedRow], meta: dict, texts: dict[str, str]
                      _gaps_cell(r, "waits", "longest_wait_ms"), _gaps_cell(r, "stalls", "longest_stall_ms"),
                      "yes" if r.warns else "no", whisper, escape("; ".join(r.reasons + r.notes)) or "-"]
             trs.append("<tr>" + "".join(f"<td>{c}</td>" for c in cells) + "</tr>")
-        lang = text_language(engine)
+        lang = text_language(engine, mine[0].voice)
         sections.append(f"""
 <h2>{escape(ENGINE_NAMES.get(engine, engine))} <small>({escape(voice)})</small></h2>
 <p class="meta">{_warning_text(pred, meta['threshold'], meta.get('guesses', True))}. Measured from skin {mine[0].skin_c} °C with

@@ -102,13 +102,15 @@ whole before sending it, which the gate treats like chunk mode. VITS renders
 whole sentences anyway and logs no such line.
 
 - **Rows.** One voice per engine (`SPEED_VOICES` in `speed.py`: Kitten Leo,
-  Kokoro Heart, Kokoro German Thorsten, Pocket Alba, each Pocket language's
-  Alba (#68; the list comes from `data/PocketLanguages.kt`), plus the first
-  voice of every released VITS pack) × the four speeds. Every row reads the
-  same sentence pair in its engine's language, `speed:en` in `sentences.tsv`
-  (Kokoro German and Pocket German: `speed:de`, Pocket French: `speed:fr`,
-  …): a short sentence then a long one, the hardest common case for
-  chunking.
+  Kokoro Siwis (French, since #171 retired Kokoro's English), Kokoro German
+  Thorsten, Pocket Alba, each Pocket language's default voice (Alba for
+  Kyutai's six, Rasa Female for Hindi, Kurage for Japanese; the list comes
+  from `data/PocketLanguages.kt`), plus the first voice of every released
+  VITS pack) × the four speeds. Every row reads the same sentence pair in its
+  voice's language, `speed:en` in `sentences.tsv` (Kokoro and Pocket French:
+  `speed:fr`, Kokoro German and Pocket German: `speed:de`, a VITS voice: its
+  pack's language, Chaowen `speed:zh`, …): a short sentence then a long one,
+  the hardest common case for chunking.
   The engine is warmed up first, and each row is rendered `--takes` times
   (default 2, interleaved across speeds) and judged on the best take.
 - **Every take starts cold.** After each render the gate waits until its
@@ -263,6 +265,29 @@ it is updated the same way (Engines → Update).
   `logcat-allow.txt`, with a comment saying why it is harmless.
 - The probe builds from the SDK's build tools (`build-probe.sh`), outside
   Gradle, so the app's reproducible build is untouched.
+
+## Downloads that aren't uploaded yet
+
+A new engine bundle or voice pack is tested before Max's yes to upload it, so
+the catalog points at a release asset that doesn't exist yet. Serve the staged
+archives to a scratch build instead (`staged-downloads.py`; #176):
+
+```bash
+git worktree add --detach ~/.cache/x/scratch HEAD
+scripts/release-smoke/staged-downloads.py patch ~/.cache/x/scratch <staged>/*.tar.gz [--suffix .x]
+tts-remote-build ~/.cache/x/scratch -PsmokeRelease :app:assemblePlayRelease   # or a throwaway debug build
+scripts/release-smoke/staged-downloads.py serve <staged>/*.tar.gz --serial "$SERIAL"
+```
+
+`patch` makes the downloader fetch exactly those file names from
+`http://127.0.0.1:18176/` and allows cleartext to 127.0.0.1 only; catalog
+URLs and shas stay as they are, so an install records the real URL and the
+gate's `EngineBundle` check sees the release users will get. `serve` refuses an
+archive whose sha256 isn't in its folder's `SHA256SUMS` or in the catalog,
+serves only the named files over `adb reverse`, and removes the reverse on
+exit. The patch lives only in the scratch checkout: never commit it, and
+delete the worktree (and its `~/build/tts/<name>` copy) afterwards. Once the
+upload happens, an rc built from main reads the same installs as current.
 
 ## Network smoke (#127)
 

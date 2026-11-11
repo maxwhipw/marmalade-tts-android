@@ -287,6 +287,26 @@ class AppConstantsTest(unittest.TestCase):
         m = speed.read_warning_model(REPO)
         self.assertFalse(m.warns("kitten-direct-v0_8", 2.0))
 
+    def test_every_pocket_language_has_a_speed_voice_it_offers(self):
+        # Hindi and Japanese (#172) have no Alba: their row is their own default voice.
+        self.assertEqual(speed.SPEED_VOICES["pocket-tts-hi"], "pocket-tts-hi:rasa_female")
+        self.assertEqual(speed.SPEED_VOICES["pocket-tts-ja"], "pocket-tts-ja:kurage")
+        self.assertEqual(speed.SPEED_VOICES["pocket-tts-de"], "pocket-tts-de:alba")
+        self.assertEqual(speed.POCKET_LANGUAGES["pocket-tts-ja"], "ja")
+
+    def test_every_speed_row_has_its_sentence_pair(self):
+        texts = {line.split("\t")[0].split(":", 1)[1] for line in
+                 (Path(speed.__file__).parent / "sentences.tsv").read_text().splitlines()
+                 if line.startswith("speed:")}
+        for engine, voice in speed.SPEED_VOICES.items():
+            self.assertIn(speed.text_language(engine, voice), texts, voice)
+        for pack in speed.released_vits_packs(REPO):
+            self.assertIn(speed.text_language("vits-marmalade-v1", f"vits-marmalade-v1:{pack}"), texts, pack)
+
+    def test_a_vits_voice_reads_its_pack_s_language(self):
+        self.assertEqual(speed.text_language("vits-marmalade-v1", "vits-marmalade-v1:zh-chaowen-medium"), "zh")
+        self.assertEqual(speed.text_language("vits-marmalade-v1", "vits-marmalade-v1:en-jenny_dioco-medium#0"), "en")
+
     def test_released_vits_packs(self):
         self.assertIn("en-jenny_dioco-medium", speed.released_vits_packs(REPO))
         self.assertNotIn("uk-lada-x_low", speed.released_vits_packs(REPO))
