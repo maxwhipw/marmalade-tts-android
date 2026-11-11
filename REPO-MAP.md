@@ -64,7 +64,11 @@ process). It drives the app through the public `TextToSpeech` API from a
 test-only probe APK (`scripts/release-smoke/probe/`, built by the SDK's
 build tools outside Gradle), so R8's renaming doesn't matter and no
 debug-only hook is needed. The rc package's engine bundles are installed
-once through its own UI (not debuggable, so nothing can be copied in).
+once through its own UI (not debuggable, so nothing can be copied in). A
+download that isn't uploaded yet reaches a scratch build through
+`scripts/release-smoke/staged-downloads.py` (#176: loopback server over
+`adb reverse`, an uncommitted fetch rewrite by file name; the install still
+records the catalog URL).
 Unit tests can't catch what it catches: v1.1.0's German died on ICU regex
 (#22) while every JVM test passed; so did a Chinese clock pattern on main
 (`[:：]…[0-9:]`, ICU reads `[:`…`:]` as a property name), which
@@ -2219,7 +2223,12 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   Marmalade speaking." for the system picker's Play button
 - `service/TtsRouter.kt` — `@Singleton` that resolves
   `(callerPackage) → VoiceAlias?` via: per-app mapping → primary
-  alias → engine default. `fallbackVoiceIdFor(alias)` resolves a cloud
+  alias → engine default. Gotcha (#176): `callerPackage` comes from
+  `getNameForUid(callerUid)`, which Android 11+ package visibility filters,
+  and the manifest's `<queries>` covers LAUNCHER apps only. A per-app row for
+  the release-smoke probe (no launcher entry) never fired on the 6a: the
+  request got the primary alias. Expect the same for TalkBack, which has no
+  launcher entry either. `fallbackVoiceIdFor(alias)` resolves a cloud
   alias's offline fallback by id, then by name (legacy rows stored a name)
 - `AndroidManifest.xml` — `TTS_SERVICE` intent-filter declares
   `DEFAULT` category, `CHECK_TTS_DATA` + `GET_SAMPLE_TEXT` + `CONFIGURE_ENGINE`
