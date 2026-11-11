@@ -4,8 +4,10 @@ import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.RetiredVoiceMove
+import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.install.EngineCatalog
+import app.marmalade.tts.install.VoicePackCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -148,6 +150,71 @@ class VoiceChangeNoticeTest {
         val shown = notice(listOf(RetiredVoiceMove("Reading", azelma, alba, mary)), listOf(alias("Reading", alba)))
         assertEquals(listOf(VoiceChangeLine("id-Reading", "Reading", alba, "Alba")), shown?.lines)
         assertEquals(emptyList<VoiceChangeDownload>(), shown?.downloads)
+    }
+
+    // -- #171/#173: an intended voice in a VITS pack the phone lacks --
+
+    private val chaowenPack = VoicePackCatalog.ZH_CHAOWEN_MEDIUM
+    private val chaowen = VitsVoiceCatalog.voiceId(chaowenPack.id)
+    private val xiaobei = KokoroDirectVoiceCatalog.voiceId("zf_xiaobei")
+
+    @Test
+    fun `a VITS voice's download is its pack, a Pocket voice's its engine`() {
+        assertEquals(chaowenPack.id, voiceChangeDownloadKey(chaowen))
+        assertEquals(PocketVoiceCatalog.ENGINE, voiceChangeDownloadKey(mary))
+        // A pack this build doesn't ship falls back to the engine.
+        assertEquals(VitsVoiceCatalog.ENGINE, voiceChangeDownloadKey(VitsVoiceCatalog.voiceId("xx-gone")))
+    }
+
+    @Test
+    fun `with VITS installed but not the Chaowen pack, the card offers the pack and its size`() {
+        val moves = listOf(RetiredVoiceMove("Reading", xiaobei, rosie, chaowen))
+        val shown = notice(
+            moves,
+            listOf(alias("Reading", rosie)),
+            // The VITS engine (its English pack) is installed; Chaowen's pack isn't.
+            installed = { it != chaowenPack.id },
+        )
+        assertEquals(
+            listOf(
+                VoiceChangeLine(
+                    "id-Reading", "Reading", rosie, "Rosie",
+                    intendedVoiceName = "zh-chaowen-medium", intendedEngineName = chaowenPack.displayName, intendedInPack = true,
+                ),
+            ),
+            shown?.lines,
+        )
+        assertEquals(
+            listOf(
+                VoiceChangeDownload(
+                    VitsVoiceCatalog.ENGINE, chaowenPack.displayName, chaowenPack.archive.sizeBytes,
+                    voiceCount = 1, speaksMeanwhile = true, packId = chaowenPack.id,
+                ),
+            ),
+            shown?.downloads,
+        )
+        assertEquals(chaowenPack.id, shown?.downloads?.single()?.key)
+    }
+
+    @Test
+    fun `once the Chaowen pack is installed, nothing downloads`() {
+        val shown = notice(
+            listOf(RetiredVoiceMove("Reading", xiaobei, rosie, chaowen)),
+            listOf(alias("Reading", rosie)),
+            installed = { true },
+        )
+        assertEquals(emptyList<VoiceChangeDownload>(), shown?.downloads)
+        assertNull(shown?.lines?.single()?.intendedVoiceName)
+    }
+
+    @Test
+    fun `a voice that landed on Chaowen itself, with no pack, can't speak until the pack is downloaded`() {
+        val shown = notice(
+            listOf(RetiredVoiceMove("Reading", xiaobei, chaowen)),
+            listOf(alias("Reading", chaowen)),
+            installed = { it != chaowenPack.id },
+        )
+        assertEquals(listOf(chaowenPack.id to false), shown?.downloads?.map { it.key to it.speaksMeanwhile })
     }
 
     @Test
