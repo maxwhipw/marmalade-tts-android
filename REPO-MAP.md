@@ -2569,6 +2569,22 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
 
 ## Known quirks / recent gotchas
 
+- **ViewModel tests run Main unconfined, on the installer's IO threads
+  (#178).** `MainDispatcherRule` sets `UnconfinedTestDispatcher`, so a VM
+  coroutine resumed from a `withContext(Dispatchers.IO)` keeps running on that
+  IO thread, inside the coroutines unconfined event loop. A plain `launch` made
+  there is queued until the coroutine suspends, so a collector meant to
+  subscribe *before* the call it watches (onboarding's `drop(1)` of the
+  installer's stale state) can subscribe after it and drop the real first
+  state. Start such collectors with `CoroutineStart.UNDISPATCHED`. A derived
+  `stateIn` read with `.value` right after a `join()` can likewise lag: wait on
+  the flow instead. And don't `runBlocking` to force an ordering in a test: it
+  drains that queue. A test that leaves real installer work running must end
+  with `vm.cancelAndJoinScope()` (`util/ViewModelScopes.kt`): that work
+  resumes the VM through Main when it ends, and after the rule resets Main
+  the resume throws into whichever test runs next
+  (`UncaughtExceptionsBeforeTest`).
+
 - **A reordered lazy list hides its new first item (#99).** `LazyColumn`
   keeps the previously first visible key in view, so when the phone check
   answers late and moves Pocket above Kitten, the recommended card sits
