@@ -2714,6 +2714,35 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
     threshold. So one true reading is taken as is; no run of readings is
     required. Debug probe: `DevStateService --ei memPollSeconds <n>`.
 
+- **At most three engines stay resident besides Kitten, and a nearly full
+  Java heap empties the rest (#181).** Outside Persistent, a sweep keeps the
+  `MAX_RESIDENT` (3) most recently used engines (selected and mid-synthesis
+  ones count and are never evicted) plus Kitten (`EngineRegistry.DEFAULT_ENGINE`,
+  `alwaysWarm`: TalkBack's first sound), and releases the least recently used
+  one beyond that, however recently it spoke (logcat `evicting <engine>: least
+  recently used of more than 3`). Persistent is not capped: its warm-all would
+  reload whatever the cap evicted. In every mode, once our Java heap is over
+  75 % of its cap (`HEAP_LOW_FRACTION`; `Runtime`, a limit the system's
+  low-memory signal never reports) a sweep releases all but Kitten, the
+  selected and mid-synthesis engines (`Java heap nearly full, Java heap
+  <used>/<max> MB`). The sweep a synthesis starts runs while that engine
+  loads, so the new arrival is what pushes the oldest out. Why: each Pocket
+  engine holds ~290 MB native, and before #181 also ~25 MB of Java heap; #176
+  rendered Kitten plus all nine Pocket engines within a minute (Smart keeps
+  everything used in the last 10 min): Java 232 of 256 MB, native 2.7 GB,
+  then an OOM in the watermark killed the process.
+- **ART puts direct ByteBuffers on the Java heap (#181).**
+  `ByteBuffer.allocateDirect` is a non-movable array in the managed heap on
+  Android, counted in `dumpsys meminfo`'s Java Heap and against the 256 MB
+  cap, not native memory. Pocket's init states (flow_lm's six KV caches at a
+  voice-sized 448 rows, 22 MB, and mimi's rings, 2.7 MB) are such buffers,
+  read-only, and identical across the language bundles, so
+  `engine/pocket/PocketInitStates.shared` holds one refcounted copy for all
+  Pocket engines (acquired at load / per cache length, released in
+  `releaseInternal`); `PocketStateSlot.bindAsTensor` is synchronized because
+  engines bind the same slot. The OOM's 3,670,035-byte allocation was one
+  such 448-row cache slot.
+
 - **Device transfer carries everything but the cloud API keys (#128).**
   `allowBackup="false"` may not stop Android 12+ device-to-device transfer
   (the docs: "on devices from some device manufacturers"), and a missing
