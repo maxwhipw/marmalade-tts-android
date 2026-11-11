@@ -126,6 +126,14 @@ private const val PERF_TAG = "StreamPerf"
  */
 private const val MIN_CHARS_PER_CHUNK = 80
 
+/**
+ * A pinyin pack's chunk budget, in Han characters (~syllables): 100 is about
+ * 25 s of speech, what [VitsDirectEngine.maxInputChars]' 400 characters are in
+ * English; 20 is the [MIN_CHARS_PER_CHUNK] merge floor's few seconds.
+ */
+private const val PINYIN_MAX_CHARS = 100
+private const val PINYIN_MIN_CHARS = 20
+
 // `open` solely to enable the JVM-safe test double (FakeVitsDirectEngine in
 // MarmaladeTtsServiceTest), exactly like KittenDirectEngine/KokoroDirectEngine:
 // the real synthesize path needs an ONNX Runtime session that won't load under
@@ -276,17 +284,24 @@ open class VitsDirectEngine @Inject constructor(
         // The alias's pause between sentences (#96) after each chunk. With
         // one set, tiny sentences no longer merge across a sentence end, and a
         // blank line gets the paragraph pause. At Natural: the plan as ever.
+        // A Han character is about one syllable, so the same character count
+        // holds ~4x the speech it does in English: a pinyin pack chunks by a
+        // syllable-sized budget and cuts a long comma-only sentence at its
+        // clause marks (word splits find no spaces in Chinese).
+        val pinyin = pack.config.phonemeType == VitsPhonemeType.PINYIN
+        val maxChars = if (pinyin) PINYIN_MAX_CHARS else maxInputChars
         val plan = SentenceGaps.byParagraph(text, sentencePauseMs) { paragraph, first ->
-            TextChunker.chunk(
+            val chunks = TextChunker.chunk(
                 text = paragraph,
-                maxChars = maxInputChars,
+                maxChars = maxChars,
                 packSentences = false,
                 sentenceOnly = true,
                 allowWordSplits = false,
-                minChars = MIN_CHARS_PER_CHUNK,
+                minChars = if (pinyin) PINYIN_MIN_CHARS else MIN_CHARS_PER_CHUNK,
                 minCharsExemptFirst = first,
                 keepApart = if (sentencePauseMs > 0) SentenceGaps::isSentenceBreak else null,
             )
+            if (pinyin) chunks.flatMap { c -> TextChunker.splitToFit(c) { it.length <= maxChars } } else chunks
         }
         val chunks = plan.map { it.first }
         for ((idx, chunk) in chunks.withIndex()) {
