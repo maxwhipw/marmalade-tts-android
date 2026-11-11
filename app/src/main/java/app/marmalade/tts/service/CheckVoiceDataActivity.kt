@@ -93,17 +93,17 @@ class CheckVoiceDataActivity : ComponentActivity() {
         finish()
     }
 
+    /** A Pocket engine's built-in voices on disk; see [MarmaladeTtsService.advertisableVoices]. */
+    private fun installedPocketVoices(engine: String): Set<String> =
+        (if (engine == pocket.engineName) pocket else pocketLanguages.all.firstOrNull { it.engineName == engine })
+            ?.installedVoiceKeys().orEmpty()
+
     /**
      * On-disk install state per engine. VITS is absent on purpose: its
      * voices are judged per pack by [MarmaladeTtsService.advertisableVoices].
      * Developer-only rows (Pocket dev) and unknown engines are never
      * advertised.
      */
-    /** A Pocket engine's built-in voices on disk; see [MarmaladeTtsService.advertisableVoices]. */
-    private fun installedPocketVoices(engine: String): Set<String> =
-        (if (engine == pocket.engineName) pocket else pocketLanguages.all.firstOrNull { it.engineName == engine })
-            ?.installedVoiceKeys().orEmpty()
-
     private fun isEngineInstalled(engineName: String): Boolean = when (engineName) {
         KokoroDirectVoiceCatalog.ENGINE -> kokoroDirect.isInstalled()
         KokoroGermanVoiceCatalog.ENGINE -> kokoroGerman.isInstalled()
