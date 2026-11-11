@@ -40,12 +40,15 @@ internal object PocketVoiceFiles {
 
     /**
      * Whether the Pocket voice row [voiceId] can be offered, given the keys
-     * [presentKeys] found on disk: a catalog voice needs its files, any
-     * other row passes. Shared by the in-app
-     * pickers and system TTS (#45) so they list the same voices.
+     * [presentKeys] found on disk: only a voice its engine's catalog offers
+     * today, with its files. A retired or withdrawn row Room still holds
+     * before start-up's migration and prune have run is never offered, files
+     * or not (#180's in-app twin). Shared by the in-app pickers and system
+     * TTS (#45) so they list the same voices. The developer twin's rows never
+     * get here: its voices follow its engine.
      */
     fun isOffered(voiceId: String, presentKeys: Set<String>): Boolean =
-        voiceId !in CATALOG_IDS || voiceId.substringAfter(':') in presentKeys
+        voiceId in CATALOG_IDS && voiceId.substringAfter(':') in presentKeys
 
     private val offered = ConcurrentHashMap<String, Set<String>>()
 

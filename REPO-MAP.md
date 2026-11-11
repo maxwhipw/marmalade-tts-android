@@ -657,7 +657,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `InstalledVoiceAssets.pocketVoices` from `EngineInstaller.pocketVoiceKeys()`
   (and, since #175, `pocketLanguageVoices` per language engine from
   `pocketLanguageVoiceKeys(engine)`), and both surfaces share
-  `PocketVoiceFiles.isOffered`. The installer's layout check
+  `PocketVoiceFiles.isOffered`: only a voice its engine's catalog offers
+  today, with its files, so a retired or withdrawn row Room still holds
+  after an upgrade is never listed (the developer twin's rows never reach
+  it; they follow its engine). The installer's layout check
   asks only for the default voice's WAV and the files of the voices the
   bundle's own `predefined_voices` names: a catalog voice the download lacks
   is hidden, not Corrupt.

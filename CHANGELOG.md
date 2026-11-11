@@ -171,6 +171,8 @@ This project follows [Semantic Versioning](https://semver.org/).
   (screen readers, system settings) could still name Kokoro's English,
   Spanish, Hindi, Japanese and Mandarin voices for a moment. They are never
   listed now; an app that saved one still speaks with its replacement.
+  The app's own voice pickers no longer show a retired or withdrawn Pocket
+  voice for a moment after an update either.
 - **Setup no longer says "Setup complete" when every download failed**: the
   download step now says "Install failed" when nothing installed.
 - **Retrying a failed download no longer shows the old error**: in setup,
