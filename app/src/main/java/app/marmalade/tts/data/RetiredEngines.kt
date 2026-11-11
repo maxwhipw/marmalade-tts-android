@@ -71,11 +71,10 @@ private fun pocketRetirement(target: String): Retirement {
 }
 
 /**
- * The voice a Pocket [engine] speaks a missing voice as. Alba on every engine
- * today; #172's Hindi and Japanese Pocket bring their own, and its
- * `PocketLanguages.defaultVoiceKeyFor(engine)` goes here.
+ * The voice a Pocket [engine] speaks a missing voice as: a language's own
+ * default (#172's Hindi and Japanese), else Alba.
  */
-private fun pocketDefaultKey(@Suppress("UNUSED_PARAMETER") engine: String): String = PocketVoiceFiles.DEFAULT_KEY
+private fun pocketDefaultKey(engine: String): String = PocketLanguages.defaultVoiceKeyFor(engine)
 
 /**
  * Every catalog's retired voices (retired id → [Retirement]): what
