@@ -166,6 +166,11 @@ This project follows [Semantic Versioning](https://semver.org/).
   reason; a downloaded copy is deleted, and its voices move to Jenny.
 
 ### Fixed
+- **Other apps no longer see the retired Kokoro voices after the update**:
+  on the first start after updating, the voice list the app gives other apps
+  (screen readers, system settings) could still name Kokoro's English,
+  Spanish, Hindi, Japanese and Mandarin voices for a moment. They are never
+  listed now; an app that saved one still speaks with its replacement.
 - **Setup no longer says "Setup complete" when every download failed**: the
   download step now says "Install failed" when nothing installed.
 - **Retrying a failed download no longer shows the old error**: in setup,

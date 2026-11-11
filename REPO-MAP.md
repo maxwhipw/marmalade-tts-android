@@ -601,7 +601,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `onIsValidVoiceName`, and the resolved alias/per-app params with their
   fallback voice) and in-app (`NarratorResolver.resolve`), so a request
   before the migration has run, or a client that saved the old name, never
-  reaches the retired voice. What the migration moved for this user
+  reaches the retired voice. Listing is filtered too: `advertisableVoices`
+  drops every `allRetirements` id whatever Room holds (#180: the first start
+  after an upgrade lists voices before the migration deletes the rows).
+  What the migration moved for this user
   (`RetiredVoiceMove`: alias name or default voice, old id, new id, and the
   `intended` id when it landed on a fallback; encoded with \u001E/\u001F,
   3 or 4 fields) is appended to `SettingsRepository.retiredVoiceMoves` for a

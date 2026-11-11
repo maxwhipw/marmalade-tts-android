@@ -24,6 +24,7 @@ import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VitsVoiceCatalog
+import app.marmalade.tts.data.allRetirements
 import app.marmalade.tts.data.liveVoiceId
 import app.marmalade.tts.data.isVoiceReleased
 import app.marmalade.tts.engine.vits.VitsDirectEngine
@@ -1439,6 +1440,11 @@ class MarmaladeTtsService : TextToSpeechService() {
          * [installedPocketVoices]. Cloned Pocket voices aren't catalog voices
          * and follow the engine.
          *
+         * A retired voice ([allRetirements]) is never advertised, whatever
+         * Room holds (#180): the first start after an upgrade can list voices
+         * before start-up's `migrateRetiredVoices` has deleted their rows. A
+         * client that saved one still speaks through [liveVoiceName].
+         *
          * Cloud voices come last (#117), after every on-device voice. The DAO
          * orders by engine id, and "cloud-api-v1" sorts first, so a client
          * taking the first voice of a locale got a cloud one. Locale defaults
@@ -1454,7 +1460,9 @@ class MarmaladeTtsService : TextToSpeechService() {
             val pocketVoices = HashMap<String, Set<String>>()
             val engineInstalled = HashMap<String, Boolean>()
             return voices.filter { meta ->
-                if (meta.engine == VitsVoiceCatalog.ENGINE) {
+                if (meta.id in allRetirements) {
+                    false
+                } else if (meta.engine == VitsVoiceCatalog.ENGINE) {
                     val packId = VitsVoiceCatalog.packIdOf(meta.id) ?: return@filter false
                     isVoiceReleased(meta) && packId in vitsPacks
                 } else {
