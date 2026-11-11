@@ -156,11 +156,13 @@ class LanguageRecommenderTest {
     }
 
     @Test
-    fun `Cantonese isn't Kokoro's Mandarin, Taiwan's Mandarin is`() {
+    fun `Cantonese isn't Mandarin, Taiwan's Mandarin is`() {
         for (tags in listOf("zh-HK", "zh-Hant-HK", "yue")) {
             assertFalse(tags, recommend(tags, fastPhone).picks.single().native)
         }
-        assertEquals(listOf(kokoro), recommend("zh-TW", fastPhone).engines)
+        // Mandarin's pick is VITS, whose install for zh fetches chaowen (#173).
+        assertEquals(listOf("vits-marmalade-v1"), recommend("zh-TW", fastPhone).engines)
+        assertEquals("zh", recommend("zh-CN", fastPhone).installLanguageOf("vits-marmalade-v1"))
     }
 
     @Test
@@ -209,10 +211,28 @@ class LanguageRecommenderTest {
         val regions = recommend("de-DE,de-AT,en-US", fastPhone)
         assertEquals(listOf("de-DE", "en-US"), regions.picks.map { it.language.toLanguageTag() })
 
-        val r = recommend("ja-JP,zh-CN", fastPhone)
+        val r = recommend("ja-JP,it-IT", fastPhone)
         assertEquals(listOf(kokoro), r.engines)
-        assertEquals(listOf("ja-JP", "zh-CN"), r.languagesOf(kokoro).map { it.toLanguageTag() })
+        assertEquals(listOf("ja-JP", "it-IT"), r.languagesOf(kokoro).map { it.toLanguageTag() })
         assertTrue(r.namesLanguages)
+    }
+
+    @Test
+    fun `an engine installs for the first language it is recommended for (#173)`() {
+        val vits = "vits-marmalade-v1"
+        val r = LocaleRecommendation(
+            picks = listOf(
+                LanguagePick(Locale.forLanguageTag("en-US"), kitten, native = true),
+                LanguagePick(Locale.forLanguageTag("zh-CN"), vits, native = true),
+            ),
+            speed = null,
+        )
+        assertEquals("zh", r.installLanguageOf(vits))
+        assertEquals("en", r.installLanguageOf(kitten))
+        assertEquals(null, r.installLanguageOf(kokoro))
+        // Cantonese stays apart from Mandarin.
+        val hk = LocaleRecommendation(listOf(LanguagePick(Locale.forLanguageTag("zh-HK"), vits, native = true)), null)
+        assertEquals("yue", hk.installLanguageOf(vits))
     }
 
     @Test

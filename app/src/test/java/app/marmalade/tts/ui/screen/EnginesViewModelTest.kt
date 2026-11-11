@@ -138,10 +138,11 @@ class EnginesViewModelTest {
 
             override suspend fun install(
                 engineName: String,
+                language: String?,
                 onProgress: (InstallState.Downloading) -> Unit,
             ): Result<Unit> {
                 val first = ++installs == 1
-                val result = super.install(engineName, onProgress)
+                val result = super.install(engineName, language, onProgress)
                 if (first) firstReturn.await()
                 return result
             }

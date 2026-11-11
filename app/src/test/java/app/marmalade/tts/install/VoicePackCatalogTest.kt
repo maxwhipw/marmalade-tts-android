@@ -34,6 +34,7 @@ class VoicePackCatalogTest {
                 "kk-issai-high",
                 "uk-ukrainian_tts-medium",
                 "en-jenny_dioco-medium",
+                "zh-chaowen-medium",
             ),
             VoicePackCatalog.all.map { it.id },
         )
@@ -296,8 +297,8 @@ class VoicePackCatalogTest {
         assertEquals(voices.map { it.sampleRate }, VitsVoiceCatalog.voices.map { it.sampleRate })
         assertEquals(voices.map { it.gender }, VitsVoiceCatalog.voices.map { it.gender })
         assertEquals(voices.map { it.displayName }, VitsVoiceCatalog.voices.map { it.displayName })
-        // 7 single-speaker packs + 6 Kazakh + 3 Ukrainian.
-        assertEquals(16, VitsVoiceCatalog.voices.size)
+        // 8 single-speaker packs + 6 Kazakh + 3 Ukrainian.
+        assertEquals(17, VitsVoiceCatalog.voices.size)
         assertTrue(
             "the default voice must be one of the catalog's voices",
             VitsVoiceCatalog.voices.any { it.id == VitsVoiceCatalog.DEFAULT_VOICE_ID },
@@ -322,7 +323,7 @@ class VoicePackCatalogTest {
             }
         assertEquals(
             "each language must appear as ONE contiguous run: $languageRuns",
-            listOf("uk-UA", "is-IS", "sv-SE", "kk-KZ", "en-GB"),
+            listOf("uk-UA", "is-IS", "sv-SE", "kk-KZ", "en-GB", "zh-CN"),
             languageRuns,
         )
         // Ranks are a dense 0..n-1 permutation — a duplicate would make two
@@ -378,18 +379,26 @@ class VoicePackCatalogTest {
     }
 
     @Test
-    fun onlyJennyIsReleasedToOrdinaryUsersForV1_1() {
-        // The v1.1 exposure policy (Max, 2026-09-22): ship only reviewed packs.
-        // Exactly one pack is released — the English "Jenny (Dioco)" — and every
-        // other staged pack stays developer-only until Max signs it off.
-        assertEquals(
-            listOf("en-jenny_dioco-medium"),
-            VoicePackCatalog.releasedForEngine(ENGINE).map { it.id },
-        )
-        assertTrue(VoicePackCatalog.EN_JENNY_DIOCO_MEDIUM.released)
-        for (pack in VoicePackCatalog.all.filter { it.id != "en-jenny_dioco-medium" }) {
+    fun onlyReviewedPacksAreReleasedToOrdinaryUsers() {
+        // Ship only reviewed packs (Max, 2026-09-22): Jenny (Dioco), and
+        // chaowen, Kokoro's Mandarin replacement (Max, 2026-11-10, #173).
+        // Every other staged pack stays developer-only until Max signs it off.
+        val released = listOf("en-jenny_dioco-medium", "zh-chaowen-medium")
+        assertEquals(released, VoicePackCatalog.releasedForEngine(ENGINE).map { it.id })
+        for (pack in VoicePackCatalog.all.filter { it.id !in released }) {
             assertFalse("${pack.id} must not be released yet", pack.released)
         }
+    }
+
+    @Test
+    fun installingForALanguageFetchesThatLanguagesReleasedPack() {
+        assertEquals(VoicePackCatalog.ZH_CHAOWEN_MEDIUM, VoicePackCatalog.packFor(ENGINE, "zh"))
+        assertEquals(VoicePackCatalog.EN_JENNY_DIOCO_MEDIUM, VoicePackCatalog.packFor(ENGINE, "en"))
+        // Cantonese isn't Mandarin, and Icelandic's packs aren't released.
+        assertNull(VoicePackCatalog.packFor(ENGINE, "yue"))
+        assertNull(VoicePackCatalog.packFor(ENGINE, "is"))
+        // The engine card's own Install still fetches Jenny.
+        assertEquals("en-jenny_dioco-medium", VoicePackCatalog.defaultPackFor(ENGINE)?.id)
     }
 
     @Test

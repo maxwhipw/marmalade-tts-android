@@ -6,7 +6,9 @@ import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.PreferredEngine
+import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.VoiceMeta
+import app.marmalade.tts.install.VoicePackCatalog
 import java.util.Locale
 
 /**
@@ -83,8 +85,9 @@ internal object TtsLocales {
      * Pick the voice to speak a [lang]/[country] request with, out of
      * [voices] (already filtered to what's installed).
      *
-     * Engine order: Kokoro (or Kokoro German) and the language's own Pocket
-     * engine (#68) first, in the order [PocketLanguages.prefersPocket] gives
+     * Engine order: the language's preferred VITS pack
+     * ([VoicePackCatalog.PREFERRED_PACK]: Mandarin's chaowen, #173) first,
+     * then Kokoro (or Kokoro German) and the language's own Pocket engine (#68), in the order [PocketLanguages.prefersPocket] gives
      * for the language ([preferred], #99 decision 1: Kokoro first for now),
      * then the rest. Within an engine the
      * first catalog row for the language wins, which keeps the choice stable
@@ -111,7 +114,9 @@ internal object TtsLocales {
             val pocket = it.engine in PocketLanguages.engineNames ||
                 (it.engine == PocketVoiceCatalog.ENGINE && preferVoiceKey != null)
             val kokoro = it.engine == KokoroDirectVoiceCatalog.ENGINE || it.engine == KokoroGermanVoiceCatalog.ENGINE
+            val preferredPack = VoicePackCatalog.PREFERRED_PACK[language]
             when {
+                preferredPack != null && VitsVoiceCatalog.packIdOf(it.id) == preferredPack -> -1
                 pocket -> if (pocketFirst) 0 else 1
                 kokoro -> if (pocketFirst) 1 else 0
                 else -> 2

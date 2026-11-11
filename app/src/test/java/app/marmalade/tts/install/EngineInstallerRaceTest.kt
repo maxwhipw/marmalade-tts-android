@@ -82,6 +82,40 @@ class EngineInstallerRaceTest {
         assertEquals(InstallState.NotInstalled, installer.state(engine).value)
     }
 
+    /**
+     * Setup and recommendations install a pack-based engine for a language
+     * (#173): that language's released pack downloads, not the default one,
+     * and the engine card's Cancel stops it.
+     */
+    private suspend fun kotlinx.coroutines.test.TestScope.installsPackFor(language: String?, expected: VoicePack) {
+        val engine = VoicePackCatalog.VITS_MARMALADE_ENGINE
+        val stream = GateStream(ByteArray(64 * 1024), servedBytes = 32 * 1024)
+        fetcher.streams[expected.archive.url] = { stream }
+        installer.usableSpaceOverride = Long.MAX_VALUE
+
+        val install = async(start = CoroutineStart.UNDISPATCHED) { installer.install(engine, language) {} }
+        stream.awaitStall()
+        assertTrue(
+            "installing for $language downloads ${expected.id}: ${installer.packState(expected.id).value}",
+            installer.packState(expected.id).value is InstallState.Downloading,
+        )
+
+        installer.cancelInstall(engine)
+        assertTrue(install.await().exceptionOrNull() is InstallCancelledException)
+        assertFalse("the cancel's abort never reached the download", stream.timedOut)
+    }
+
+    @Test
+    fun `installing the VITS engine for Chinese fetches chaowen`() = runTest {
+        installsPackFor("zh", VoicePackCatalog.ZH_CHAOWEN_MEDIUM)
+    }
+
+    @Test
+    fun `installing the VITS engine for English or no language fetches Jenny`() = runTest {
+        installsPackFor("en", VoicePackCatalog.EN_JENNY_DIOCO_MEDIUM)
+        installsPackFor(null, VoicePackCatalog.EN_JENNY_DIOCO_MEDIUM)
+    }
+
     @Test
     fun `a pack-based engine's card settles when the screen that installed it closes`() = runTest {
         val engine = EngineCatalog.byName(VoicePackCatalog.VITS_MARMALADE_ENGINE)!!

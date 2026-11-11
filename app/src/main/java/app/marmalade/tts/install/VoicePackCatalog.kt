@@ -2,6 +2,7 @@ package app.marmalade.tts.install
 
 import app.marmalade.tts.BuildConfig
 import app.marmalade.tts.data.VoiceCredit
+import app.marmalade.tts.lang.UserLanguages
 
 // -----------------------------------------------------------------------------
 // Data flow
@@ -566,6 +567,43 @@ object VoicePackCatalog {
         released = true,
     )
 
+    /**
+     * Mandarin (zh_CN), single speaker "chaowen" (超文), 22.05 kHz `medium`
+     * tier, and the first **pinyin** pack (`phoneme_type: "pinyin"`): the
+     * engine reads Han text through
+     * [app.marmalade.tts.engine.vits.MandarinPinyin] with the pack's own
+     * `pinyin-zh.txt` dictionary, no espeak (#173).
+     *
+     * Replaces Kokoro's Mandarin (Max, 2026-11-10: Kokoro goes, in every
+     * language, even for lower-quality substitutes). Weights MIT
+     * (rhasspy/piper-voices, pinned to revision `cf910fb5`, the one fine-tuned
+     * from the en_US hifi_tts_92 base; earlier ones used a non-commercial
+     * base); data CC0 from OHF-Voice/voice-datasets, contributed for TTS
+     * (consent tier B). The base's data is Hi-Fi TTS (CC BY 4.0, credited in
+     * `LICENSES/vits-marmalade.md`). The dictionary is labelled CC BY-SA 4.0
+     * as a precaution. The corpus documents no gender. The grade is
+     * provisional until Max's listening check.
+     */
+    val ZH_CHAOWEN_MEDIUM: VoicePack = VoicePack(
+        id = "zh-chaowen-medium",
+        engine = VITS_MARMALADE_ENGINE,
+        languageCode = "zh-CN",
+        displayName = "Chaowen (Chinese)",
+        qualityTier = "medium",
+        quality = QualityGrade.BASIC,
+        sampleRate = 22_050,
+        gender = null,
+        archive = packArchive(
+            packId = "zh-chaowen-medium",
+            sha256 = "ac01a59f5c75e44cb3bc836257cbc8578983e60c6a12c461363c1d2c8232d088",
+            sizeBytes = 58_963_216L,
+        ),
+        installedSizeBytes = 64_865_249L,
+        licenseNotice = VITS_MARMALADE_LICENSE_NOTICE,
+        credit = VoiceCredit(source = "OHF voice-datasets", license = "CC0"),
+        released = true,
+    )
+
     /** Every voice pack the app knows how to install. Read-only. */
     val all: List<VoicePack> = listOf(
         UK_LADA_X_LOW,
@@ -577,7 +615,24 @@ object VoicePackCatalog {
         KK_ISSAI_HIGH,
         UK_UKRAINIAN_TTS_MEDIUM,
         EN_JENNY_DIOCO_MEDIUM,
+        ZH_CHAOWEN_MEDIUM,
     )
+
+    /**
+     * Languages whose installed VITS pack is the first choice for text in
+     * that language, ahead of Pocket and Kokoro
+     * ([app.marmalade.tts.service.TtsLocales.defaultVoiceFor]): language
+     * (ISO-639-1) → pack id. Mandarin's is chaowen (#173).
+     */
+    val PREFERRED_PACK: Map<String, String> = mapOf("zh" to ZH_CHAOWEN_MEDIUM.id)
+
+    /**
+     * The released pack of [engineName] that speaks [language] (a
+     * [UserLanguages.code]: `zh`, `yue` for Cantonese), first in catalog
+     * order, or null. What installing the engine for a language fetches.
+     */
+    fun packFor(engineName: String, language: String): VoicePack? =
+        releasedForEngine(engineName).firstOrNull { UserLanguages.code(it.languageCode) == language }
 
     /** Lookup by [VoicePack.id]. Null for unknown packs. */
     fun byId(id: String): VoicePack? = all.firstOrNull { it.id == id }

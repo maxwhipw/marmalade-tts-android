@@ -253,10 +253,11 @@ class OnboardingViewModelTest {
 
             override suspend fun install(
                 engineName: String,
+                language: String?,
                 onProgress: (InstallState.Downloading) -> Unit,
             ): Result<Unit> {
                 val first = ++installs == 1
-                val result = super.install(engineName, onProgress)
+                val result = super.install(engineName, language, onProgress)
                 if (first) firstReturn.await()
                 return result
             }
@@ -1202,6 +1203,9 @@ private class RecordingInstaller(
     httpFetcher = { _ -> throw java.io.IOException("not used") },
 ) {
     val installCalls = mutableListOf<String>()
+
+    /** The language each engine was installed for (null: none, the default pack). */
+    val installLanguages = mutableMapOf<String, String?>()
     val discardCalls = mutableListOf<String>()
 
     override suspend fun discardDownload(engineName: String): Result<Unit> {
@@ -1218,9 +1222,11 @@ private class RecordingInstaller(
 
     override suspend fun install(
         engineName: String,
+        language: String?,
         onProgress: (InstallState.Downloading) -> Unit,
     ): Result<Unit> {
         installCalls += engineName
+        installLanguages[engineName] = language
         return waitFor?.await() ?: behaviour()
     }
 }
