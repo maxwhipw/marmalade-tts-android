@@ -5,10 +5,12 @@
 #
 # `accented:<code>` lines are for an engine's accented tier (Kokoro reading
 # German or Bulgarian): the gate sends that request language with a Kokoro
-# voice. Kokoro phonemizes in the language its detector finds and only falls
-# back to the request language when the detector abstains, so these lines
-# must be detected as that language or make it abstain (the gate checks, with
-# the app's own table). German is detected (#59); Cyrillic always abstains.
+# voice. Kokoro phonemizes in the language its detector finds and keeps the
+# voice's own language when it abstains, so a line gets a row only if it is
+# detected as that language (the gate checks, with the app's own table).
+# German is detected (#59). Cyrillic always abstains, so Bulgarian gets no row
+# since #171 (an alias set to Bulgarian still reaches it); its line stays for
+# when a voice takes the request language again.
 en	Good morning. The sun is out today, and there is a light breeze.
 es	Buenos días. Hoy hace sol y sopla una brisa suave.
 fr	Bonjour. Aujourd'hui, il fait beau et le vent est léger.

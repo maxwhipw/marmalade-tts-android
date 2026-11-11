@@ -60,7 +60,8 @@ KITTEN_DEFAULT_VOICE = re.search(
 # Request languages (ISO 639-2) for an engine's accented tier
 # (EngineCatalog partialLanguageCodes): no voice of its own, so the gate
 # reaches it the way a client does, with that request language on one of the
-# engine's voices. Its sentence is `accented:<code>` in sentences.tsv.
+# engine's voices. Its sentence is `accented:<code>` in sentences.tsv, and
+# only a language the detector finds in it gets a row (reachable_accented).
 ISO3 = {"de": "deu", "bg": "bul"}
 
 # A row's audio must be at least this loud (RMS, dBFS) to count as speech.
@@ -297,11 +298,12 @@ def read_catalog() -> tuple[dict[str, str], dict[str, list[str]]]:
 
 class LangDetector:
     """The app's utterance language detector (lang/LangDetector.kt), reading the
-    same langdetect.tab. A Kokoro voice phonemizes in the DETECTED language and
-    only falls back to the request language when detection abstains, so an
-    accented row's sentence must be detected as that language (German, since
-    #59) or make it abstain (Bulgarian), or the row never reaches the accented
-    tier. Script stage reduced to "kana, Han or Devanagari wins"."""
+    same langdetect.tab. A Kokoro voice phonemizes in the DETECTED language;
+    when detection abstains it keeps its own language (#171 retired Kokoro's
+    English voices, the only ones that took the request language instead), so
+    an accented row's sentence must be detected as that language (German,
+    since #59) or the row never reaches the accented tier. Script stage
+    reduced to "kana, Han or Devanagari wins"."""
 
     MIN_TRIGRAMS, SHORT_TRIGRAMS, MIN_MARGIN, SHORT_MARGIN = 8, 24, 2.0, 8.0
 
@@ -337,6 +339,21 @@ class LangDetector:
         frac = max(0.0, (self.SHORT_TRIGRAMS - n_tri) / (self.SHORT_TRIGRAMS - self.MIN_TRIGRAMS))
         need = self.MIN_MARGIN + (self.SHORT_MARGIN - self.MIN_MARGIN) * frac
         return None if (totals[second] - totals[best]) / n_tri < need else self.langs[best]
+
+
+def reachable_accented(partial: dict[str, list[str]], sentences: dict[str, str],
+                       detector: LangDetector) -> tuple[dict[str, list[str]], list[str]]:
+    """[partial] (engine → accented-tier codes) cut to the codes a request can still reach: those
+    whose `accented:<code>` sentence the detector reads as that language. A voice in one language
+    keeps it when the detector abstains (LanguageRoute.priorFor), and since #171 Kokoro has no
+    English voice, the only kind that took the request language, so Bulgarian (Cyrillic always
+    abstains) is reached only by an alias set to it, which the gate can't make. Returns the kept
+    map and "engine code" for each dropped one."""
+    kept, dropped = {}, []
+    for engine, codes in partial.items():
+        kept[engine] = [c for c in codes if detector.detect(sentences.get(f"accented:{c}", "")) == c]
+        dropped += [f"{engine} {c}" for c in codes if c not in kept[engine]]
+    return kept, dropped
 
 
 def pick_rows(voices: list[tuple[str, str]], all_voices: bool, partial: dict[str, list[str]]) -> list[Row]:
@@ -464,10 +481,10 @@ def smoke_stage(phone: Phone, pkg: str, rows: list[Row], sentences: dict[str, st
                 row.reasons.append(f"no ISO 639-2 code for {row.request_lang} in ISO3")
                 continue
             seen = detector.detect(text)
-            if seen is not None and seen != row.request_lang:
-                row.reasons.append(f"the app's language detector reads the `{key}` line as {seen}, so the "
-                                   f"row would never reach the accented tier: pick a line it reads as "
-                                   f"{row.request_lang} or abstains on")
+            if seen != row.request_lang:
+                row.reasons.append(f"the app's language detector reads the `{key}` line as {seen or 'nothing'}, "
+                                   f"so the row would never reach the accented tier: pick a line it reads as "
+                                   f"{row.request_lang}")
                 continue
             extra["lang"] = ISO3[row.request_lang]
         tag = re.sub(r"[^\w.-]", "_", f"{i:02d}-{row.voice}" + (f"-{row.request_lang}" if row.request_lang else ""))
@@ -664,6 +681,10 @@ def main() -> int:
     sentences = load_sentences()
     catalog_tags, partial = read_catalog()
     detector = LangDetector(REPO / "app/src/main/assets/langdetect.tab")
+    partial, unreachable = reachable_accented(partial, sentences, detector)
+    for skipped in unreachable:
+        print(f"release-smoke: no accented row for {skipped}: a request language can't reach it "
+              f"(only an alias set to that language can)", file=sys.stderr)
     model = speed.read_warning_model(REPO)
     allow = load_allowlist()
     engines = a.engines.split(",") if a.engines else EXPECTED_ENGINES
