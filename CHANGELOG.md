@@ -28,6 +28,15 @@ This project follows [Semantic Versioning](https://semver.org/).
   (Kokoro at 2x on a Pixel 6a: about 2.2 s instead of 1.4 s) so that no
   sentence stops in the middle, and in the app a speed change is heard about
   half a second later.
+- **Every Pocket voice in every language** (#175): English Pocket and every
+  Pocket language now share one set of consented voices (70 today, from 23
+  languages), each a speaker who released their recording for speech
+  synthesis or speech research. Each language lists its native speakers
+  first, then speakers of related languages, then the rest, and a voice
+  from another language says whose accent it keeps ("Spanish accent").
+  Pocket downloads grow by about 23 MB (English: 118 to 142 MB); an older
+  download keeps working and lists only the voices it has. The three VCTK
+  files that older downloads still carried unused are gone.
 - **Pocket TTS Hindi and Pocket TTS Japanese** (#172): two new downloads on
   the Engines screen, Pocket models trained by Saryps Labs (Hindi) and
   takuma104 (Japanese), each with voices whose owners released them for
