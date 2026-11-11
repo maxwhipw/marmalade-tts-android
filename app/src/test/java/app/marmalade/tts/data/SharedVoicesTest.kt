@@ -147,7 +147,7 @@ class SharedVoicesTest {
         assertEquals("en", VoiceAccents.languageOf(row(PocketLanguages.SPANISH.engine, "mary")))
         assertNull(VoiceAccents.languageOf(row(PocketVoiceCatalog.ENGINE, "mary")))
         assertNull(VoiceAccents.languageOf(row(PocketLanguages.JAPANESE.engine, "kurage")))
-        assertNull("a clone", VoiceAccents.languageOf(row(PocketVoiceCatalog.ENGINE, "cloned-abc")))
+        assertNull("a key we don't ship", VoiceAccents.languageOf(row(PocketVoiceCatalog.ENGINE, "unknown")))
         assertNull("the developer twin", VoiceAccents.languageOf(row(PocketDevVoiceCatalog.ENGINE, "rita")))
         assertNull("not Pocket", VoiceAccents.languageOf(row("kitten-direct-v0_8", "Rosie")))
     }

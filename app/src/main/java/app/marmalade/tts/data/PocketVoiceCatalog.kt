@@ -39,9 +39,6 @@ import app.marmalade.tts.data.db.VoiceMeta
  *    `voice_cache/<name>.emb`; since v27 the bundle ships those files
  *    (issue #38), so the encoder only runs for a voice whose `.emb` is
  *    missing or unreadable.
- *  - Users can ALSO clone new voices from their own audio (recorder or
- *    file picker) — that path lands in v0.3.0 once the inference loop is
- *    in. Cloned voices get inserted into `voice_meta` at clone time.
  *
  * Voice IDs use the convention `"<engine>:<name>"`, where `<name>` is the
  * lowercase upstream voice key (also the bundle's `voices/<name>.wav`

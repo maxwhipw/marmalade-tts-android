@@ -70,20 +70,6 @@ class OutdatedVoicesTest {
     }
 
     @Test
-    fun `a cloned Pocket voice follows the engine, not the voice files`() {
-        val clone = VoiceMeta(
-            id = "$pocket:cloned-1234",
-            engine = pocket,
-            displayName = "My voice",
-            languageCode = "en-US",
-            sampleRate = 24_000,
-            gender = null,
-        )
-        val assets = InstalledVoiceAssets(engines = setOf(pocket), pocketVoices = setOf("alba"))
-        assertTrue(isVoiceAvailable(clone, assets))
-    }
-
-    @Test
     fun `a corrupt, failed or missing engine stays hidden`() = runTest {
         val installer = FakeInstaller(
             engines = mapOf(

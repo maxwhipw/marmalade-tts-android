@@ -22,6 +22,7 @@ import app.marmalade.tts.data.Retirement
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.allRetiredVoices
+import app.marmalade.tts.data.allRetirements
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.data.db.VoiceMetaDao
 import app.marmalade.tts.engine.EngineNotInstalledException
@@ -421,6 +422,20 @@ class MarmaladeTtsServiceTest {
             assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(old))
             assertEquals(TextToSpeech.SUCCESS, service.onIsValidVoiceName(old))
         }
+    }
+
+    @Test
+    fun aRetiredVoiceStillInRoomIsNotListed() {
+        // #180: the first start after an upgrade lists voices before start-up's
+        // migrateRetiredVoices has deleted the retired rows.
+        val template = KokoroDirectVoiceCatalog.voices.first()
+        val stale = allRetirements.keys.filter { it.startsWith("${KokoroDirectVoiceCatalog.ENGINE}:") }
+        assertTrue(stale.isNotEmpty())
+        fakeDao.rows += stale.associateWith { template.copy(id = it) }
+
+        val listed = service.onGetVoices().map { it.name }
+        assertEquals(emptyList<String>(), listed.filter { it in allRetirements })
+        assertTrue(template.id in listed)
     }
 
     @Test

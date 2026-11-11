@@ -68,13 +68,12 @@ its entry here in the same change.
   sentences, never before the first or after the last; scales with speed;
   not for cloud voices (#96, GitHub #10). Code: `data/SentencePause.kt`.
   Not the *speed warning*'s pauses, which are the phone falling behind.
-- **Cloned voice** *(backend only, no UI yet)*. A Pocket voice made from the
-  user's own recording, the **reference clip**: only its encoded embedding is
-  kept (`cloned_voices/<id>.bin`), never the clip. The clip is brought to
-  -19 LUFS first, the level of Pocket's own references, because a clone
-  speaks at its clip's loudness (#154). Code: `PocketEngine.cloneVoice`,
-  `PocketAudio.prepareReference`. Built-in voices' reference WAVs are used
-  as they are.
+- **Reference clip**. The recording a Pocket voice is read from:
+  `mimi_encoder` turns it into the voice's embedding, which the download
+  ships as `voice_cache/<key>.emb` (else it is encoded on first use from
+  `voices/<key>.wav`). Clips are used as they are. The app has never offered
+  cloning a user's own voice; #177 removed the unused backend. Code:
+  `PocketEngine.embeddingForVoice`, `PocketAudio.prepareReference`.
 - **Expressive voice** *(planned, Forgejo #73)*. One speaker recorded in
   several emotions at several intensities, cloned by Pocket. The app switches
   between the recordings sentence by sentence to match each sentence's

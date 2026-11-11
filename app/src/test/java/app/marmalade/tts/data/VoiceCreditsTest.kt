@@ -72,9 +72,9 @@ class VoiceCreditsTest {
     }
 
     @Test
-    fun `a cloned Pocket voice and a cloud voice have none`() {
+    fun `a Pocket key we don't ship and a cloud voice have none`() {
         val alba = PocketVoiceCatalog.voices.first()
-        assertNull(VoiceCredits.forVoice(alba.copy(id = PocketVoiceCatalog.voiceId("cloned-1234"))))
+        assertNull(VoiceCredits.forVoice(alba.copy(id = PocketVoiceCatalog.voiceId("unknown"))))
         assertNull(VoiceCredits.forVoice(alba.copy(id = "cloud-api-v1:venice:kokoro:af_sky", engine = CloudApiVoiceCatalog.ENGINE)))
     }
 

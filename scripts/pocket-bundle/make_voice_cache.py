@@ -10,10 +10,9 @@ would encode, and falls back to the WAV when the file is missing or the wrong
 size, so the WAVs stay in the bundle.
 
 The preprocessing mirrors the app's encode path for a built-in voice exactly
-(PocketAudio.readWav, then PocketAudio.prepareReference with clone = false:
-resample, normalizeIfClipping, the 30 s cap, at least half a second), in float32
-with the same operation order. Built-in voices are never loudness-normalised;
-only a clone's reference is (issue #154, audio/Loudness.kt). The .emb format is
+(PocketAudio.readWav, then PocketAudio.prepareReference: resample,
+normalizeIfClipping, the 30 s cap, at least half a second), in float32 with the
+same operation order, and no loudness normalisation. The .emb format is
 PocketEngine.writeEmbCache's: int32 LE frame count, then frames x 1024 float32 LE.
 
 Checks (the script fails if one doesn't hold):

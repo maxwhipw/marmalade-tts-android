@@ -244,4 +244,39 @@ class VoiceAvailabilityTest {
         assertEquals(listOf(pocketVoice, kokoro), all.pickableVoices(assets, showDeveloper = false, flavor = "fdroid"))
         assertEquals(all, all.pickableVoices(assets, showDeveloper = true, flavor = "fdroid"))
     }
+
+    // -- Pocket rows Room still holds after an upgrade ------------------------
+
+    @Test
+    fun aRetiredOrWithdrawnPocketRowIsNotOfferedEvenWithItsFilesOnDisk() {
+        // The in-app twin of #180: on the first start after an upgrade the
+        // pickers can read Room before start-up's migration and prune ran.
+        val pocket = PocketVoiceCatalog.ENGINE
+        val ja = PocketLanguages.JAPANESE.engine
+        val retired = PocketVoiceCatalog.voiceId("marius")
+        assertTrue(retired in allRetirements)
+        val withdrawn = "$pocket:withdrawn"
+        val jaWithdrawn = "$ja:withdrawn"
+        val assets = InstalledVoiceAssets(
+            engines = setOf(pocket, ja),
+            pocketVoices = setOf("alba", "marius", "withdrawn"),
+            pocketLanguageVoices = mapOf(ja to setOf("kurage", "withdrawn")),
+        )
+        assertFalse(isVoiceAvailable(row(pocket, retired), assets))
+        assertFalse(isVoiceAvailable(row(pocket, withdrawn), assets))
+        assertFalse(isVoiceAvailable(row(ja, jaWithdrawn), assets))
+        assertTrue(isVoiceAvailable(row(pocket, PocketVoiceCatalog.voiceId("alba")), assets))
+        assertTrue(isVoiceAvailable(row(ja, "$ja:kurage"), assets))
+    }
+
+    @Test
+    fun theDeveloperTwinsOwnVoicesFollowItsEngine() {
+        // The twin isn't one of the Pocket engines judged per file, so its
+        // rows never meet the catalog check above.
+        val dev = PocketDevVoiceCatalog.ENGINE
+        val assets = InstalledVoiceAssets(engines = setOf(dev), pocketVoices = emptySet())
+        assertTrue(PocketDevVoiceCatalog.voices.isNotEmpty())
+        for (voice in PocketDevVoiceCatalog.voices) assertTrue(voice.id, isVoiceAvailable(voice, assets))
+        assertFalse(isVoiceAvailable(PocketDevVoiceCatalog.voices.first(), InstalledVoiceAssets()))
+    }
 }

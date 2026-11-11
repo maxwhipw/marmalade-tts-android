@@ -134,17 +134,15 @@ class CheckVoiceDataClassifyTest {
     fun `only the Pocket voices on disk are advertised`() {
         // A v21 download: five voice files, two of them (alba, javert) among
         // today's offered seven; the VCTK three are no longer offered (#160).
-        // Mary isn't there, so offering her would speak with Alba. A cloned
-        // voice follows the engine.
+        // Mary isn't there, so offering her would speak with Alba.
         val v21 = listOf("alba", "azelma", "eponine", "fantine", "javert")
-        val cloned = voice("$pocket:cloned-1234", pocket, "en-US")
         val advertised = MarmaladeTtsService.advertisableVoices(
-            PocketVoiceCatalog.voices + cloned,
+            PocketVoiceCatalog.voices,
             isEngineInstalled = { it == pocket },
             installedPocketVoices = { v21 },
             installedVitsPacks = { emptyList() },
         ).map { it.id.substringAfter(':') }
-        assertEquals(listOf("alba", "javert", "cloned-1234"), advertised)
+        assertEquals(listOf("alba", "javert"), advertised)
     }
 
     @Test

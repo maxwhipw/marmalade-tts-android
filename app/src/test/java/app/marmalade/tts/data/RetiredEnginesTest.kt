@@ -167,11 +167,11 @@ class RetiredEnginesTest {
     // -- Shared voices that leave the library (#175) ---------------------------
 
     @Test
-    fun `the reseed drops rows of Pocket voices no longer offered, keeping clones, retired ids and other engines`() = runTest {
+    fun `the reseed drops rows of Pocket voices no longer offered, keeping retired ids and other engines`() = runTest {
         val en = PocketVoiceCatalog.ENGINE
         val ja = PocketLanguages.JAPANESE.engine
         val ids = listOf(
-            "$en:mary", "$en:withdrawn", "$en:cloned-1234", "$en:azelma",
+            "$en:mary", "$en:withdrawn", "$en:azelma",
             "$ja:kurage", "$ja:rita", "$ja:withdrawn", "kitten-direct-v0_8:withdrawn",
         )
         val voices = MemoryVoiceDao(ids.map(::voice))
