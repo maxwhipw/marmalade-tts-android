@@ -63,6 +63,9 @@ class PocketCommunityTextTest {
         assertEquals("彼はこんにちはと言った.", PocketLanguageText.forModel("彼は「こんにちは」と言った。", "ja", japaneseMap))
         // Digits stay digits (the model reads them); full-width ones become ASCII.
         assertEquals("10時に.", PocketLanguageText.forModel("１０時に。", "ja", japaneseMap))
+        // Thousands separators go (the model reads "3,500" as "3, 500"); other commas stay.
+        assertEquals("一人3500円,全部で1000000円.", PocketLanguageText.forModel("一人3,500円、全部で1,000,000円。", "ja", japaneseMap))
+        assertEquals("1,2,3.", PocketLanguageText.forModel("1,2,3。", "ja", japaneseMap))
         // A space between two Latin words stays.
         assertEquals("PDF fileを送って.", PocketLanguageText.forModel("PDF file を送って。", "ja", japaneseMap))
     }
