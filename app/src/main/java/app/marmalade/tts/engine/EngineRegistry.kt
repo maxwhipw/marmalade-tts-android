@@ -73,14 +73,17 @@ class EngineRegistry internal constructor(engines: List<TtsEngine>) {
 
     /**
      * The engine named [engineName]; any name this registry doesn't hold
-     * degrades to Kokoro Direct, the recommended default — callers narrow
-     * names first, so this is the defensive last resort.
+     * degrades to [DEFAULT_ENGINE] — callers narrow names first, so this is
+     * the defensive last resort.
      */
     operator fun get(engineName: String): TtsEngine = table[engineName] ?: table.getValue(DEFAULT_ENGINE)
 
     companion object {
-        /** Default engine: Kokoro Direct (matches `EngineCatalog.KOKORO_DIRECT.isRecommended`). */
-        const val DEFAULT_ENGINE: String = KokoroDirectVoiceCatalog.ENGINE
+        /**
+         * Default engine: Kitten, the small English engine every voice can
+         * fall back to. Kokoro until #171 retired its English voices.
+         */
+        const val DEFAULT_ENGINE: String = KittenDirectVoiceCatalog.ENGINE
 
         /** Every engine the app can dispatch to, in-app ([BuildTypeEngines] last: debug only). */
         val ENGINE_NAMES: List<String> = listOf(
@@ -105,7 +108,7 @@ class EngineRegistry internal constructor(engines: List<TtsEngine>) {
         /**
          * [name] if the app can dispatch to it, else [DEFAULT_ENGINE]. A name
          * missing from [ENGINE_NAMES] doesn't fail; it silently synthesizes
-         * with Kokoro — which for a cloud alias would mean the wrong engine
+         * with the default — which for a cloud alias would mean the wrong engine
          * and an unusable voice id with no error anywhere, hence one list.
          */
         fun knownEngineOrDefault(name: String): String =
