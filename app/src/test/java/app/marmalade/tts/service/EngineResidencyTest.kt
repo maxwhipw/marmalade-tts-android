@@ -433,4 +433,19 @@ class EngineResidencyTest {
         r.sweepNow()
         assertEquals(listOf(kitten, languages.first()), released.names)
     }
+
+    @Test
+    fun `an engine dropped under pressure no longer counts toward the cap`() = runTest {
+        val released = Releases()
+        val r = capped(released, backgroundScope)
+        r.speak("pocket-es")
+        now += EngineResidency.PRESSURE_IDLE_MS
+        r.sweepNow(underPressure = true) // es goes; Kitten and the rest were never used
+        r.speak("pocket-fr")
+        r.speak("pocket-de")
+        released.names.clear()
+        r.sweepNow()
+        // es, unloaded, mustn't push fr out of a cap of 2.
+        assertEquals(listOf(kitten, "pocket-es", "pocket-it"), released.names)
+    }
 }

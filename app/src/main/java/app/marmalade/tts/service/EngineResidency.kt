@@ -233,15 +233,15 @@ class EngineResidency internal constructor(
                     return@synchronized null
                 }
                 evicting += name
-                if (overCap) {
-                    // Not resident any more: it no longer counts toward the cap.
-                    lastActivated -= name
-                    lastUse -= name
-                }
+                // Not resident any more, so it no longer counts toward the cap
+                // (an engine dropped under pressure would otherwise count again
+                // once the 10-minute window is back).
+                lastActivated -= name
+                lastUse -= name
                 when {
                     overCap && heapFull -> "Java heap nearly full"
                     overCap -> "least recently used of more than $maxResident"
-                    idle == Long.MAX_VALUE -> "never activated"
+                    idle == Long.MAX_VALUE -> "not in use"
                     else -> "idle ${idle / 1000}s"
                 }
             } ?: continue
