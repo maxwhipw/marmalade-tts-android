@@ -96,7 +96,12 @@ class PocketStateSlot(
      * invalidating inputs; #15's carry shows that isn't so (see the file
      * head), so the crash had another cause, never pinned down. The
      * per-call alloc stays for this copying path.
+     *
+     * Synchronized: init states are shared between Pocket engines
+     * ([PocketInitStates], #181), and two engines binding one slot at once
+     * would race on the buffer's position/limit.
      */
+    @Synchronized
     fun bindAsTensor(env: OrtEnvironment): OnnxTensor {
         val numElements = elementCount(shape)
         buffer.position(0)
