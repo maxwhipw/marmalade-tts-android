@@ -156,8 +156,13 @@ private val PillShape = RoundedCornerShape(999.dp)
 @Composable
 fun AliasScreen(
     onBack: () -> Unit,
+    onNavigateToVoices: () -> Unit,
+    /** An alias id whose voice picker to open on arrival (the voices-changed card on Speak, #170). */
+    chooseVoiceFor: String? = null,
+    onChooseVoiceForHandled: () -> Unit = {},
     viewModel: AliasViewModel = hiltViewModel(),
     routingViewModel: AppRoutingViewModel = hiltViewModel(),
+    voiceChangeViewModel: VoiceChangeViewModel = hiltViewModel(),
 ) {
     val aliases by viewModel.aliases.collectAsStateWithLifecycle()
     val editorState by viewModel.editorState.collectAsStateWithLifecycle()
@@ -174,7 +179,28 @@ fun AliasScreen(
     val aliasNames by routingViewModel.aliasNames.collectAsStateWithLifecycle()
     val routingSheet by routingViewModel.sheetState.collectAsStateWithLifecycle()
 
+    val voiceChange by voiceChangeViewModel.ui.collectAsStateWithLifecycle()
+
     var pendingDelete by remember { mutableStateOf<VoiceAlias?>(null) }
+
+    // "Choose another voice" on the voices-changed card (#170): that alias's
+    // editor with its voice picker open, as if the user had tapped through.
+    fun chooseVoice(line: VoiceChangeLine) {
+        val alias = aliases.firstOrNull { it.id == line.aliasId }
+        if (alias == null) {
+            onNavigateToVoices()
+        } else {
+            viewModel.openEditor(alias)
+            viewModel.openVoicePicker()
+        }
+    }
+    // The same, asked for from Speak's card; waits for the aliases to load.
+    LaunchedEffect(chooseVoiceFor, aliases) {
+        val alias = aliases.firstOrNull { it.id == chooseVoiceFor } ?: return@LaunchedEffect
+        viewModel.openEditor(alias)
+        viewModel.openVoicePicker()
+        onChooseVoiceForHandled()
+    }
 
     // Card order: primary first, then aliases that route at least one app, then
     // the unrouted ones. The DAO's createdAt ASC order breaks ties inside each
@@ -254,6 +280,24 @@ fun AliasScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    voiceChange?.let { ui ->
+                        item(key = VOICE_CHANGE_KEY) {
+                            Box(
+                                Modifier.animateItem(
+                                    fadeInSpec = MarmaladeMotion.base(),
+                                    placementSpec = MarmaladeMotion.slow(),
+                                    fadeOutSpec = MarmaladeMotion.fast(),
+                                ),
+                            ) {
+                                VoiceChangeCardContent(
+                                    ui = ui,
+                                    onChooseVoice = ::chooseVoice,
+                                    onDownload = voiceChangeViewModel::download,
+                                    onDismiss = voiceChangeViewModel::dismiss,
+                                )
+                            }
+                        }
+                    }
                     items(items = orderedAliases, key = { it.name }) { alias ->
                         AliasCard(
                             // Keyed by name, so a new alias fades in, a deleted
@@ -678,6 +722,9 @@ private fun RoutingStrip(
 }
 
 private const val MAX_STRIP_ICONS = 4
+
+/** The voices-changed card's list key: alias cards are keyed by name, and no typed name holds a NUL. */
+private const val VOICE_CHANGE_KEY = "\u0000voiceChange"
 
 /**
  * Stand-in tile for "every app" on the primary alias's routing strip.

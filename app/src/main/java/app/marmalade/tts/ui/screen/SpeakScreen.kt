@@ -136,6 +136,7 @@ import app.marmalade.tts.ui.theme.softShadow
  *
  * Layout (top to bottom):
  *  - Top app bar: "marmalade tts" wordmark. No trailing action.
+ *  - The one-time "voices changed" card, only after voices were removed (#170).
  *  - Mascot (~64dp) — `mascot_speaking` while a load or playback is in
  *    flight, `mascot_happy` otherwise.
  *  - OutlinedTextField, multi-line (~5 lines visible).
@@ -149,6 +150,7 @@ fun SpeakScreen(
     onNavigateToVoices: () -> Unit,
     onNavigateToEngines: () -> Unit,
     onNavigateToAliases: () -> Unit,
+    onChooseVoiceInstead: (VoiceChangeLine) -> Unit,
     viewModel: SpeakViewModel = hiltViewModel(),
 ) {
     val text by viewModel.text.collectAsStateWithLifecycle()
@@ -216,6 +218,13 @@ fun SpeakScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(8.dp))
+
+            // The one-time "voices changed" card (#170), first thing after an
+            // update that moved the user's voices off removed ones.
+            VoiceChangeCard(
+                onChooseVoice = onChooseVoiceInstead,
+                modifier = Modifier.padding(bottom = 16.dp),
+            )
 
             // Small animated mascot — the drawable crossfades with playback
             // state.

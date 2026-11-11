@@ -69,6 +69,7 @@ import app.marmalade.tts.ui.screen.LicensesScreen
 import app.marmalade.tts.ui.screen.PrivacyPolicyScreen
 import app.marmalade.tts.ui.screen.SettingsScreen
 import app.marmalade.tts.ui.screen.SpeakScreen
+import app.marmalade.tts.ui.screen.VoiceChangeLine
 import app.marmalade.tts.ui.screen.VoicePickerScreen
 import app.marmalade.tts.ui.theme.MarmaladeMotion
 import app.marmalade.tts.ui.theme.MarmaladeToast
@@ -524,6 +525,7 @@ fun AppRoot(
                     onNavigateToVoices = { navController.navigate(Routes.Voices) },
                     onNavigateToEngines = { navController.navigateToTab(Routes.Engines) },
                     onNavigateToAliases = { navController.navigateToTab(Routes.Aliases) },
+                    onChooseVoiceInstead = { line -> navController.chooseAnotherVoice(line) },
                 )
             }
             composable(
@@ -575,12 +577,20 @@ fun AppRoot(
                     },
                 )
             }
-            composable(Routes.Aliases) {
+            composable(Routes.Aliases) { entry ->
                 // v0.1.18 promoted Aliases to a top-level tab. onBack goes
                 // back to Speak (the canonical "home" tab) rather than
                 // popping the back stack — there's no detail-route ancestor
                 // anymore.
-                AliasScreen(onBack = { navController.navigateToTab(Routes.Speak) })
+                val chooseVoiceFor by entry.savedStateHandle
+                    .getStateFlow<String?>(CHOOSE_VOICE_FOR, null)
+                    .collectAsStateWithLifecycle()
+                AliasScreen(
+                    onBack = { navController.navigateToTab(Routes.Speak) },
+                    onNavigateToVoices = { navController.navigate(Routes.Voices) },
+                    chooseVoiceFor = chooseVoiceFor,
+                    onChooseVoiceForHandled = { entry.savedStateHandle[CHOOSE_VOICE_FOR] = null },
+                )
             }
             composable(Routes.Effects) {
                 EffectsScreen(
@@ -656,6 +666,19 @@ fun AppRoot(
         }
     }
 }
+
+/**
+ * "Choose another voice" on the voices-changed card (#170): an alias's voice
+ * picker on the Aliases tab, which reads [CHOOSE_VOICE_FOR] from its entry,
+ * or the Voices screen for the default voice.
+ */
+private fun NavHostController.chooseAnotherVoice(line: VoiceChangeLine) {
+    val aliasId = line.aliasId ?: return navigate(Routes.Voices)
+    navigateToTab(Routes.Aliases)
+    getBackStackEntry(Routes.Aliases).savedStateHandle[CHOOSE_VOICE_FOR] = aliasId
+}
+
+private const val CHOOSE_VOICE_FOR = "chooseVoiceFor"
 
 /**
  * Bottom-nav-style navigation: drop everything above the start destination,

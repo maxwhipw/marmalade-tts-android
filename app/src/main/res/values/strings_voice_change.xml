@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The one-time "voices changed" card (#170). DRAFT wording: Max signs it
+    off before any release, and only then does it go into the other seven
+    locales (until then MissingTranslation is waived for this file only).
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="voice_change_title">Some voices were removed</string>
+    <string name="voice_change_body">We removed voices made from people who never agreed to have their voice used this way.</string>
+    <!-- One alias that moved: its name, then the voice it uses now. -->
+    <string name="voice_change_alias_line">“%1$s” now uses %2$s</string>
+    <!-- The default voice moved (no alias names the same new voice). -->
+    <string name="voice_change_default_line">Your default voice now uses %1$s</string>
+    <string name="voice_change_choose">Choose another voice</string>
+    <!-- Per-row button when several voices moved; TalkBack reads voice_change_choose_for. -->
+    <string name="voice_change_change">Change</string>
+    <string name="voice_change_choose_for">Choose another voice for %1$s</string>
+    <string name="voice_change_choose_for_default">Choose another default voice</string>
+    <string name="voice_change_ok">OK</string>
+    <!-- A moved voice needs an engine the phone doesn't have: engine name, download size. -->
+    <plurals name="voice_change_download_needed">
+        <item quantity="one">Your new voice needs %1$s, a %2$s download. Until then, it can’t speak.</item>
+        <item quantity="other">Your new voices need %1$s, a %2$s download. Until then, they can’t speak.</item>
+    </plurals>
+    <string name="voice_change_download">Download %1$s</string>
+</resources>

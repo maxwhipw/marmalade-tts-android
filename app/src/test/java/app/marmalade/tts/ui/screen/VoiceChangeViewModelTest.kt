@@ -1,0 +1,96 @@
+package app.marmalade.tts.ui.screen
+
+import app.marmalade.tts.data.KokoroDirectVoiceCatalog
+import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.RetiredVoiceMove
+import app.marmalade.tts.data.db.VoiceAlias
+import app.marmalade.tts.install.EngineFilesDir
+import app.marmalade.tts.install.EngineInstaller
+import app.marmalade.tts.install.InstallState
+import app.marmalade.tts.util.MainDispatcherRule
+import java.io.File
+import java.io.IOException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/** The voices-changed card's state (#170): shown from the record, cleared by OK, downloads through the installer. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class VoiceChangeViewModelTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private val nicole = KokoroDirectVoiceCatalog.voiceId("af_nicole")
+    private val alba = PocketVoiceCatalog.voiceId("alba")
+
+    private val reading = VoiceAlias(
+        id = "id-reading",
+        name = "Reading",
+        engine = PocketVoiceCatalog.ENGINE,
+        voiceId = alba,
+        speed = 1f,
+        effectPreset = "NONE",
+        createdAt = 0L,
+    )
+
+    private class RecordingInstaller(filesDir: File) : EngineInstaller(
+        filesDir = EngineFilesDir { filesDir },
+        engineHandle = { },
+        httpFetcher = { throw IOException("not used") },
+    ) {
+        val installs = mutableListOf<String>()
+        override suspend fun install(
+            engineName: String,
+            onProgress: (InstallState.Downloading) -> Unit,
+        ): Result<Unit> {
+            installs += engineName
+            return Result.success(Unit)
+        }
+    }
+
+    private fun viewModel(settings: FakeSettings, installer: EngineInstaller) = VoiceChangeViewModel(
+        settings = settings,
+        aliasDao = FakeAliasDao(listOf(reading)),
+        voiceDao = FakeDao(PocketVoiceCatalog.voices),
+        installer = installer,
+    )
+
+    @Test
+    fun `the card shows the record and OK clears it`() = runTest {
+        val files = tempFolder.newFolder()
+        File(files, "engines/${PocketVoiceCatalog.ENGINE}").mkdirs()
+        val settings = FakeSettings(initialId = alba)
+        settings.addRetiredVoiceMoves(listOf(RetiredVoiceMove("Reading", nicole, alba)))
+        val vm = viewModel(settings, RecordingInstaller(files))
+        val ui = vm.ui.first { it != null }
+        assertEquals(listOf("Alba"), ui?.notice?.lines?.map { it.voiceName })
+        assertEquals(emptyList<VoiceChangeDownload>(), ui?.notice?.downloads)
+
+        vm.dismiss()
+        assertEquals(emptyList<RetiredVoiceMove>(), settings.voiceMoves.value)
+        assertNull(vm.ui.first { it == null })
+    }
+
+    @Test
+    fun `a missing engine is offered, and Download installs it`() = runTest {
+        val installer = RecordingInstaller(tempFolder.newFolder())
+        val settings = FakeSettings(initialId = alba)
+        settings.addRetiredVoiceMoves(listOf(RetiredVoiceMove("Reading", nicole, alba)))
+        val vm = viewModel(settings, installer)
+        val ui = vm.ui.first { it != null }
+        assertEquals(listOf(PocketVoiceCatalog.ENGINE), ui?.notice?.downloads?.map { it.engine })
+        assertEquals(InstallState.NotInstalled, ui?.installStates?.get(PocketVoiceCatalog.ENGINE))
+
+        vm.download(PocketVoiceCatalog.ENGINE)
+        assertEquals(listOf(PocketVoiceCatalog.ENGINE), installer.installs)
+    }
+}
