@@ -67,6 +67,12 @@ import kotlinx.coroutines.sync.withLock
  * included. The sweep a synthesis starts runs while that engine loads, so a
  * new engine's arrival is what makes room for it.
  *
+ * **No reload loop.** Persistent's warm-all ([EngineWarmup]) would load
+ * straight back whatever a sweep under pressure (low memory or [heapLow])
+ * just released, and the next sweep would release it again. So an engine
+ * released under pressure is left out of warm-ups ([mayWarm]) until a
+ * synthesis or the Speak screen asks for it again.
+ *
  * Everything else gets [app.marmalade.tts.engine.TtsEngine.release]d on the
  * next [sweep]. The cloud engine is deliberately absent: it holds no model,
  * so there is nothing to evict.
@@ -151,6 +157,9 @@ class EngineResidency internal constructor(
      */
     private val evicting = HashSet<String>()
 
+    /** Released under pressure and not asked for since: warm-ups skip these ([mayWarm]). */
+    private val releasedUnderPressure = HashSet<String>()
+
     /**
      * A synthesis is starting on [engineName]. Marks the engine active and
      * sweeps — a new synthesis is exactly the moment the *other* engines
@@ -161,6 +170,7 @@ class EngineResidency internal constructor(
             // As long as that release takes: closing the engine's sessions,
             // after any warmup or benchmark holding its locks.
             while (engineName in evicting) (stateLock as Object).wait()
+            releasedUnderPressure -= engineName
             inFlight[engineName] = (inFlight[engineName] ?: 0) + 1
             lastActivated[engineName] = clock()
             lastUse[engineName] = ++useSeq
@@ -188,9 +198,19 @@ class EngineResidency internal constructor(
      * engine is now protected — and evicts whoever just lost that status.
      */
     fun select(engineName: String) {
-        synchronized(stateLock) { selected = engineName }
+        synchronized(stateLock) {
+            selected = engineName
+            releasedUnderPressure -= engineName
+        }
         sweep()
     }
+
+    /**
+     * May a speculative warm-up (Persistent's warm-all) load [engineName]?
+     * Not while it stands released under pressure: a reload there would only
+     * be released again by the next sweep.
+     */
+    fun mayWarm(engineName: String): Boolean = synchronized(stateLock) { engineName !in releasedUnderPressure }
 
     /** Fire-and-forget eviction pass. Safe to call from any thread. */
     fun sweep() {
@@ -238,6 +258,7 @@ class EngineResidency internal constructor(
                 // once the 10-minute window is back).
                 lastActivated -= name
                 lastUse -= name
+                if (pressure || heapFull) releasedUnderPressure += name
                 when {
                     overCap && heapFull -> "Java heap nearly full"
                     overCap -> "least recently used of more than $maxResident"

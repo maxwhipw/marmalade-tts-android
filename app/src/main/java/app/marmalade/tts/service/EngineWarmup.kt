@@ -32,8 +32,11 @@ class EngineWarmup internal constructor(
     private val engines: EngineRegistry,
     /** Loads the watermark generator (#163): every on-device synthesis needs it. */
     private val warmWatermark: () -> Unit = {},
+    /** False for an engine residency released under memory pressure (#181): warming it would only loop. */
+    private val mayWarm: (String) -> Boolean = { true },
 ) {
-    @Inject constructor(engines: EngineRegistry, watermark: Watermark) : this(engines, watermark::warmUpAsync)
+    @Inject constructor(engines: EngineRegistry, watermark: Watermark, residency: EngineResidency) :
+        this(engines, watermark::warmUpAsync, residency::mayWarm)
 
     // Application-lifetime scope; never cancelled (singletons live as long
     // as the process). IO because ensureModelLoaded reads model bytes off
@@ -50,6 +53,10 @@ class EngineWarmup internal constructor(
             var loaded = false
             for (engine in engines.warmable) {
                 val name = engine.engineName
+                if (!mayWarm(name)) {
+                    Log.d(TAG, "$name engine warm-up skipped: released under memory pressure")
+                    continue
+                }
                 try {
                     engine.ensureModelLoaded()
                     loaded = true
