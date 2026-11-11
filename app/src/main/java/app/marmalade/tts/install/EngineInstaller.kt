@@ -348,7 +348,9 @@ object UrlHttpFetcher : HttpFetcher {
 //     └── _state["pack:uk-lada-x_low"].value = Installed
 //
 //   install("vits-marmalade-v1") forwards to installPack(defaultPackId), so
-//   the engine card's Install button installs the default language pack.
+//   the engine card's Install button installs the default language pack;
+//   install(engine, language = "zh") from setup or a recommendation installs
+//   that language's released pack instead (VoicePackCatalog.packFor, #173).
 // -----------------------------------------------------------------------------
 
 /**
@@ -546,6 +548,13 @@ open class EngineInstaller @Inject constructor(
     /** [RangeResult.abort] of each target's running download, for [cancelInstall]. */
     private val liveDownloads = ConcurrentHashMap<String, () -> Unit>()
 
+    /**
+     * The pack the last [install] of a pack-based engine fetched, by engine:
+     * the default one, or its language's ([VoicePackCatalog.packFor]). Cancel
+     * and Remove download on the engine card act on that pack.
+     */
+    private val enginePacks = ConcurrentHashMap<String, String>()
+
     private fun ticket(key: String): InstallTicket =
         InstallTicket(cancelGenerations.computeIfAbsent(key) { AtomicLong() })
 
@@ -574,6 +583,11 @@ open class EngineInstaller @Inject constructor(
      * the existing engine directory is removed first so the new install
      * starts clean.
      *
+     * @param language the language ([app.marmalade.tts.lang.UserLanguages.code])
+     *   the engine is installed for, when setup or a recommendation picked it
+     *   for one. A pack-based engine then installs that language's released
+     *   pack (Chinese gets chaowen, not the default Jenny); with no such pack,
+     *   or no language, its default pack. Bundle engines ignore it.
      * @return Result.success(Unit) on success, Result.failure(IOException)
      *   on any download / verification / I/O error. The state flow has
      *   already been updated to Failed before the Result returns, or, after
@@ -581,16 +595,19 @@ open class EngineInstaller @Inject constructor(
      */
     open suspend fun install(
         engineName: String,
+        language: String? = null,
         onProgress: (InstallState.Downloading) -> Unit,
     ): Result<Unit> {
         val descriptor = EngineCatalog.byName(engineName)
             ?: return failed(engineName, "Unknown engine: $engineName")
         // Pack-based engines have no monolithic bundle — installing the
-        // engine means installing its default language pack.
+        // engine means installing a language pack.
         val packId = descriptor.defaultPackId
         if (packId != null) {
-            val pack = VoicePackCatalog.byId(packId)
+            val pack = language?.let { VoicePackCatalog.packFor(engineName, it) }
+                ?: VoicePackCatalog.byId(packId)
                 ?: return failed(engineName, "Unknown voice pack: $packId")
+            enginePacks[engineName] = pack.id
             return installPackBasedEngine(descriptor, pack, onProgress)
         }
         return installViaDescriptor(descriptor, onProgress)
@@ -646,8 +663,8 @@ open class EngineInstaller @Inject constructor(
      * (#131). The install then deletes its partial archive and scratch dir,
      * puts the engine's state back on what's on disk (NotInstalled, or the old
      * version an update was replacing) and returns [InstallCancelledException].
-     * A pack-based engine's card installs its default pack, so that's stopped
-     * too. No-op when nothing is installing, and too late once the install has
+     * A pack-based engine's card installs a pack (its default, or a
+     * language's), so that's stopped too. No-op when nothing is installing, and too late once the install has
      * reached its final folder swap.
      *
      * Suspends on [Dispatchers.IO]: aborting a live HTTP connection closes its
@@ -655,8 +672,12 @@ open class EngineInstaller @Inject constructor(
      */
     open suspend fun cancelInstall(engineName: String): Unit = withContext(Dispatchers.IO) {
         cancelTarget(engineName)
-        EngineCatalog.byName(engineName)?.defaultPackId?.let { cancelTarget(packStateKey(it)) }
+        enginePackOf(engineName)?.let { cancelTarget(packStateKey(it)) }
     }
+
+    /** The pack a pack-based engine's card installs: its last [install]'s, else the default. */
+    private fun enginePackOf(engineName: String): String? =
+        enginePacks[engineName] ?: EngineCatalog.byName(engineName)?.defaultPackId
 
     /** [cancelInstall] for the voice pack [packId]. */
     open suspend fun cancelPackInstall(packId: String): Unit = withContext(Dispatchers.IO) {
@@ -1370,13 +1391,13 @@ open class EngineInstaller @Inject constructor(
     /**
      * Engine twin of [discardPackDownload]: delete a failed install's partial
      * archive and scratch dir, then re-probe. A pack-based engine's card
-     * installs its default pack, so that's whose leftovers go.
+     * installs a pack ([enginePackOf]), so that's whose leftovers go.
      */
     open suspend fun discardDownload(engineName: String): Result<Unit> =
         withContext(Dispatchers.IO) {
             val descriptor = EngineCatalog.byName(engineName)
                 ?: return@withContext Result.failure(IOException("Unknown engine: $engineName"))
-            descriptor.defaultPackId?.let { packId ->
+            enginePackOf(engineName)?.let { packId ->
                 discardPackDownload(packId).onFailure { return@withContext Result.failure(it) }
             }
             installMutex(engineName).withLock {

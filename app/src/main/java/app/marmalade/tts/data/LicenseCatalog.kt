@@ -358,7 +358,7 @@ object LicenseCatalog {
                 "stream, its text encoder (ALBERT) is stored mostly as " +
                 "8-bit integers, and English text is read by a smaller " +
                 "encoder Marmalade trained to give the same output, on " +
-                "public-domain and CC0 text. The app offers 29 of the " +
+                "public-domain and CC0 text. The app offers 19 of the " +
                 "model's 53 voices.",
         ),
         Component(
@@ -447,6 +447,51 @@ object LicenseCatalog {
                 "and the dataset permit commercial use; the trainer imposes " +
                 "\"no further license or restrictions\". Full verbatim terms " +
                 "in the bundled text.",
+        ),
+        Component(
+            key = "vits-chaowen",
+            name = "Chaowen — Mandarin VITS voice pack",
+            role = "Neural voice model (Mandarin)",
+            shipsIn = "Voice pack (downloaded)",
+            licenseId = "MIT",
+            copyright = listOf(
+                "Model weights: Copyright (c) 2022 Michael Hansen (rhasspy/piper-voices)",
+                "Training data — chaowen, OHF-Voice/voice-datasets " +
+                    "(https://github.com/OHF-Voice/voice-datasets), CC0",
+            ),
+            textAsset = "piper-voices.txt",
+            note = "Piper's zh_CN chaowen voice, unmodified, run by the app's " +
+                "own VITS engine with its own pinyin front end. Fine-tuned " +
+                "from a base model trained on Hi-Fi TTS (next entry).",
+        ),
+        Component(
+            key = "hifi-tts",
+            name = "Hi-Fi TTS (NVIDIA)",
+            role = "Training data of the Chaowen voice's base model",
+            shipsIn = "Not shipped (training data)",
+            licenseId = "CC-BY-4.0",
+            copyright = listOf(
+                "Hi-Fi TTS — NVIDIA; Bakhturina et al., \"Hi-Fi Multi-Speaker " +
+                    "English TTS Dataset\" (arXiv:2104.01497); audio from LibriVox " +
+                    "(https://openslr.org/109/)",
+            ),
+        ),
+        Component(
+            key = "pinyin-zh",
+            name = "pinyin-zh (Mandarin pinyin dictionary)",
+            role = "Han→pinyin table (Chaowen voice)",
+            shipsIn = "Voice pack (downloaded)",
+            licenseId = "CC-BY-SA-4.0",
+            copyright = listOf(
+                "Characters: mozillazg/pinyin-data — Copyright (c) 2016 mozillazg (MIT), " +
+                    "from the Unicode Unihan database — Copyright (c) 1991-2026 Unicode, Inc.",
+                "Phrases: mozillazg/phrase-pinyin-data — Copyright (c) 2017 mozillazg (MIT); " +
+                    "may derive in part from CC-CEDICT — (c) MDBG, cc-cedict.org",
+            ),
+            note = "Merged and modified (numbered tones, overrides) and treated " +
+                "as share-alike CC-BY-SA-4.0 as a precaution: the origin of the " +
+                "phrase data is unproven. The source licences are reproduced " +
+                "in the voice pack's PROVENANCE.md.",
         ),
         Component(
             key = "pocket-weights",

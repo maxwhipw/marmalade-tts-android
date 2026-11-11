@@ -32,8 +32,16 @@ its entry here in the same change.
   default voice, apps asking for it by name). Retired for quality (Pocket
   Marius) or for consent: a shipped voice needs its speaker's agreement to
   becoming an app voice, so voices whose speakers never agreed are retired
-  (#160). Code: each catalog's `retiredVoices`, `allRetiredVoices` in
-  `data/RetiredEngines.kt`.
+  (#160), and Kokoro is being replaced in every language (#171). The
+  replacement may be on another engine, with fallbacks for an install that
+  lacks it; a move that landed on a fallback remembers its *intended*
+  voice and finishes once that is downloaded. Code: `Retirement`,
+  `allRetirements`, `liveVoiceId` in `data/RetiredEngines.kt`.
+- **Voices-changed card.** The one-time card after an update that moved
+  some of the user's voices off retired ones: which alias (or the default
+  voice) now uses what, a way to choose another, and OK, which clears it
+  for good (#170). When a new voice needs an engine that isn't installed it
+  offers that download, size first. Code: `VoiceChangeCard` in `ui/screen/`.
 - **Alias.** A user-named bundle of a voice, a speed and an effect, e.g.
   "Steady narrator". Apps and the reader speak through aliases, not raw
   voices. In code it is `VoiceAlias`; the UI components call it a
@@ -91,6 +99,10 @@ its entry here in the same change.
   e.g. the English "Jenny (Dioco)" pack. Code: `VoicePack` in
   `install/VoicePackCatalog.kt`. Unreleased packs (`released = false`) appear
   only in developer mode, and never in the Play build.
+- **Pinyin pack.** A voice pack whose model reads pinyin syllables instead of
+  IPA (`phoneme_type: "pinyin"`): today only the Mandarin "Chaowen" pack. Its
+  text goes through Marmalade's own Mandarin front end with the pack's
+  pinyin dictionary, never espeak. Code: `engine/vits/MandarinPinyin.kt`.
 - **User languages.** The languages the app takes the user to speak, in
   order: the app's own language, the phone's whole system language list, the
   enabled keyboards' languages, then any the user added; minus any they

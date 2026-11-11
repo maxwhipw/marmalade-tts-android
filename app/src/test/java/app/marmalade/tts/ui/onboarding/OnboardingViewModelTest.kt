@@ -253,10 +253,11 @@ class OnboardingViewModelTest {
 
             override suspend fun install(
                 engineName: String,
+                language: String?,
                 onProgress: (InstallState.Downloading) -> Unit,
             ): Result<Unit> {
                 val first = ++installs == 1
-                val result = super.install(engineName, onProgress)
+                val result = super.install(engineName, language, onProgress)
                 if (first) firstReturn.await()
                 return result
             }
@@ -427,26 +428,24 @@ class OnboardingViewModelTest {
 
     @Test
     fun aSpanishPhoneLeadsWithAnInstalledEngineThatSpeaksSpanish() = runTest {
-        // The phone check recommends Pocket (English only); Kokoro speaks
-        // Spanish, so it leads and its first Spanish voice is picked.
+        // The phone check recommends Pocket (English only); Pocket Spanish
+        // speaks Spanish, so it leads and its first voice is picked. Kokoro is
+        // installed but no longer speaks Spanish (#171).
+        val spanish = PocketLanguages.SPANISH.engine
         val vm = newViewModel(
-            installer = DiskInstaller(engines = setOf(KITTEN, KOKORO, POCKET), packs = emptySet()),
+            installer = DiskInstaller(engines = setOf(KITTEN, KOKORO, POCKET, spanish), packs = emptySet()),
             speedGuesses = true, deviceProbe = FakeDeviceProbe(FAST_PHONE),
-            voices = KittenDirectVoiceCatalog.voices + KokoroDirectVoiceCatalog.voices + PocketVoiceCatalog.voices,
+            voices = KittenDirectVoiceCatalog.voices + KokoroDirectVoiceCatalog.voices + PocketVoiceCatalog.voices +
+                PocketLanguages.SPANISH.voices,
             phone = Locale.forLanguageTag("es-ES"),
         )
         vm.recommendation.first { it != null }
         vm.prepareVoiceStep()
 
         val groups = vm.voiceGroups.first { it != null }!!
-        assertEquals(listOf(KOKORO, POCKET, KITTEN), groups.map { it.engine.name })
-        val firstSpanish = KokoroDirectVoiceCatalog.voices
-            .filter { it.languageCode.startsWith("es") }
-            .minBy { it.sortOrder }
-        assertEquals(firstSpanish.id, vm.selectedVoice.value?.id)
-        // Kokoro is Spanish's recommendation while #99's decision 1 is open;
-        // English Pocket isn't recommended for Spanish.
-        assertEquals(listOf(KOKORO), groups.filter { it.isRecommended }.map { it.engine.name })
+        assertEquals(spanish, groups.first().engine.name)
+        assertEquals(spanish, vm.selectedVoice.value?.engine)
+        assertEquals(listOf(spanish), groups.filter { it.isRecommended }.map { it.engine.name })
     }
 
     @Test
@@ -675,7 +674,7 @@ class OnboardingViewModelTest {
         val cards = vm.engines.value
         // The picks, then the rest for German and English; the other
         // languages' engines behind Show more (#155).
-        val german = listOf(KOKORO_DE, POCKET, KITTEN, KOKORO, POCKET_DE, VITS)
+        val german = listOf(KOKORO_DE, POCKET, KITTEN, POCKET_DE, VITS)
         assertEquals(german, cards.direct())
         assertEquals(CATALOG_CARDS - german.toSet(), cards.behindShowMore())
         assertEquals(listOf(KOKORO_DE, POCKET), cards.filter { it.showsRecommended }.map { it.descriptor.name })
@@ -700,19 +699,19 @@ class OnboardingViewModelTest {
         val languages = MutableStateFlow(listOf(Locale.US))
         val vm = newViewModel(languageFlow = languages)
         vm.probeDone.first { it }
-        vm.toggle(KOKORO) // the user's own tick survives the change
+        vm.toggle(POCKET) // the user's own tick survives the change
 
         languages.value = listOf(Locale.US, Locale.GERMAN)
 
         assertEquals(listOf(Locale.US, Locale.GERMAN), vm.userLanguages.value)
-        assertEquals(listOf(KITTEN, KOKORO_DE, KOKORO, POCKET, POCKET_DE, VITS), vm.engines.value.direct())
-        assertEquals("German's pick is ticked", setOf(KITTEN, KOKORO, KOKORO_DE), vm.selectedEngineIds.value)
+        assertEquals(listOf(KITTEN, KOKORO_DE, POCKET, POCKET_DE, VITS), vm.engines.value.direct())
+        assertEquals("German's pick is ticked", setOf(KITTEN, POCKET, KOKORO_DE), vm.selectedEngineIds.value)
 
         languages.value = listOf(Locale.US)
 
         assertEquals(ENGLISH_CARDS, vm.engines.value.direct())
         assertTrue(KOKORO_DE in vm.engines.value.behindShowMore())
-        assertEquals("nothing behind Show more stays ticked", setOf(KITTEN, KOKORO), vm.selectedEngineIds.value)
+        assertEquals("nothing behind Show more stays ticked", setOf(KITTEN, POCKET), vm.selectedEngineIds.value)
     }
 
     @Test
@@ -776,7 +775,7 @@ class OnboardingViewModelTest {
             files.deleteRecursively()
         }
 
-        assertEquals(listOf(KITTEN, POCKET_DE, KOKORO, POCKET, VITS), vm.engines.value.direct())
+        assertEquals(listOf(KITTEN, POCKET_DE, POCKET, VITS), vm.engines.value.direct())
     }
 
     @Test
@@ -792,6 +791,21 @@ class OnboardingViewModelTest {
         assertTrue(pocketJa.showsRecommended)
         assertTrue("the fastest native engine, slow here", pocketJa.mayBeSlow)
         assertEquals(setOf(POCKET_JA), vm.selectedEngineIds.value)
+    }
+
+    @Test
+    fun aChinesePhoneInstallsVitsForChineseSoItFetchesChaowen() = runTest {
+        // #173: Mandarin's pick is VITS, and its install carries the language
+        // so the installer fetches chaowen instead of the default Jenny.
+        val installer = RecordingInstaller(behaviour = { Result.success(Unit) })
+        val vm = newViewModel(installer = installer, languages = listOf(Locale.CHINA))
+        vm.probeDone.first { it }
+        assertEquals(setOf(VITS), vm.selectedEngineIds.value)
+
+        vm.installSelected()
+
+        assertEquals(listOf(VITS), installer.installCalls)
+        assertEquals("zh", installer.installLanguages[VITS])
     }
 
     @Test
@@ -1162,8 +1176,11 @@ class OnboardingViewModelTest {
         val CATALOG_CARDS: List<String> = listOf(KITTEN, KOKORO, KOKORO_DE, POCKET) +
             PocketLanguages.engineNames + VITS
 
-        /** The cards an English-only phone is listed (#155): Kitten recommended, the rest in catalog order. */
-        val ENGLISH_CARDS: List<String> = listOf(KITTEN, KOKORO, POCKET, VITS)
+        /**
+         * The cards an English-only phone is listed (#155): Kitten recommended,
+         * the rest in catalog order. Not Kokoro: its English voices retired (#171).
+         */
+        val ENGLISH_CARDS: List<String> = listOf(KITTEN, POCKET, VITS)
 
         /** Behind Show more on an English-only phone (Max, 2026-11-07): every other card, in catalog order. */
         val OTHER_CARDS: List<String> = CATALOG_CARDS - ENGLISH_CARDS.toSet()
@@ -1203,6 +1220,9 @@ private class RecordingInstaller(
     httpFetcher = { _ -> throw java.io.IOException("not used") },
 ) {
     val installCalls = mutableListOf<String>()
+
+    /** The language each engine was installed for (null: none, the default pack). */
+    val installLanguages = mutableMapOf<String, String?>()
     val discardCalls = mutableListOf<String>()
 
     override suspend fun discardDownload(engineName: String): Result<Unit> {
@@ -1219,9 +1239,11 @@ private class RecordingInstaller(
 
     override suspend fun install(
         engineName: String,
+        language: String?,
         onProgress: (InstallState.Downloading) -> Unit,
     ): Result<Unit> {
         installCalls += engineName
+        installLanguages[engineName] = language
         return waitFor?.await() ?: behaviour()
     }
 }

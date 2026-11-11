@@ -401,8 +401,8 @@ class EngineCatalogTest {
     fun kokoroLanguageCodesMatchVoiceCatalog() {
         // The languages the Kokoro card advertises (and its info dialog lists)
         // must be exactly the distinct locales its voice catalog exposes — so
-        // "9 languages" can never drift from what the engine actually speaks.
-        // American + British English count separately, which is why it's 9.
+        // the count can never drift from what the engine actually speaks.
+        // English and Spanish left for Pocket and Kitten (#171), so it's 6.
         val fromVoices = KokoroDirectVoiceCatalog.voices
             .map { it.languageCode }
             .toSet()
@@ -417,7 +417,7 @@ class EngineCatalogTest {
             fromDescriptor.size,
             fromDescriptor.toSet().size,
         )
-        assertEquals("Kokoro should advertise 9 languages", 9, fromDescriptor.size)
+        assertEquals("Kokoro should advertise 6 languages", 6, fromDescriptor.size)
     }
 
     @Test
@@ -513,14 +513,14 @@ class EngineCatalogTest {
     fun vitsLanguageCodesMatchItsReleasedPackCatalog() {
         // Same invariant as Kokoro's, but for a pack-based engine the card
         // advertises what an ordinary user can actually install — the RELEASED
-        // packs. For v1.1 that is English only (Jenny); the staged packs' other
-        // languages are reachable in developer mode, not on the card.
+        // packs: English (Jenny) and Mandarin (chaowen, #173); the staged packs'
+        // other languages are reachable in developer mode, not on the card.
         val fromReleasedPacks = VoicePackCatalog.releasedForEngine("vits-marmalade-v1")
             .map { it.languageCode }
             .toSet()
         val fromDescriptor = EngineCatalog.byName("vits-marmalade-v1")!!.languageCodes
         assertEquals(fromReleasedPacks, fromDescriptor.toSet())
-        assertEquals(setOf("en-GB"), fromDescriptor.toSet())
+        assertEquals(setOf("en-GB", "zh-CN"), fromDescriptor.toSet())
         assertEquals(
             "no duplicate language codes on the VITS descriptor",
             fromDescriptor.size,

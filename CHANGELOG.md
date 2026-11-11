@@ -6,6 +6,15 @@ This project follows [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **A new Mandarin voice, Chaowen** (#173): a VITS voice pack (about 59 MB)
+  made from recordings its speaker contributed for text-to-speech to the Open
+  Home Foundation's voice-dataset collection. It replaces Kokoro's Chinese
+  voices for Chinese text. The app reads Chinese through its own pinyin step:
+  word-level readings for characters with more than one pronunciation, the
+  tone changes of 一 and 不, erhua, and numbers, times, dates and percentages
+  in Chinese. Latin letters in Chinese text are spelled out with their
+  Mandarin letter names instead of being dropped. Setting up the app for
+  Chinese now installs this voice.
 - **Speech made on the phone carries a watermark** (#163): every on-device
   voice marks its audio with Meta's AudioSeal, a quiet signal meant to be
   inaudible that a detector can find again, even after MP3 or Opus
@@ -127,12 +136,19 @@ This project follows [Semantic Versioning](https://semver.org/).
   becoming app voices. Aliases, the default voice and apps that asked for one
   of them move to Mary (to Alba in the F-Droid developer Pocket, and where an
   older Pocket download has no Mary).
-- **23 Kokoro voices are no longer offered** (#160): Alloy, Aoede, Jessica,
-  Kore, Nicole, Nova, River, Sarah, Echo, Eric, Fenrir, Liam, Onyx, Puck,
-  Alice, Lily, Daniel, Fable, George and the Japanese Gongitsune, Nezumi,
-  Tebukuro and Kumo. Their speakers never agreed to becoming app voices.
-  Aliases, the default voice and apps that asked for one move to the closest
-  remaining voice of the same accent (Japanese ones to Alpha).
+- **Kokoro no longer speaks English or Spanish** (#160, #171): its 28
+  English voices and both Spanish ones are no longer offered, nor the
+  Japanese Gongitsune, Nezumi, Tebukuro and Kumo, as Kokoro is replaced in
+  every language. Aliases, the default voice and apps that ask for one of
+  them by name move to Pocket TTS: American women to Mary, American men to
+  Stephen, British women to Jenny, British men to Ramone, the Spanish voices
+  to Pocket Spanish's Rita; the Japanese ones move to Alpha. Without that
+  Pocket voice on the phone, an English one speaks with Kitten (Rosie for
+  women, Bruno for men; men try Pocket's Javert first) and moves on to its
+  Pocket voice once that is downloaded. With no voice chosen yet, English
+  defaults to Pocket's Mary, then Kitten. Setup and the Engines screen no
+  longer list Kokoro for English or Spanish; it still speaks French, Hindi,
+  Italian, Japanese, Brazilian Portuguese and Mandarin.
 - **The Norwegian voice pack (developer mode) is gone** (#160), for the same
   reason; a downloaded copy is deleted, and its voices move to Jenny.
 

@@ -61,7 +61,7 @@ class EngineRecommenderTest {
 
     // -- the flavors' builds ------------------------------------------------------
 
-    /** A build that doesn't offer Pocket: where Kokoro stands in. */
+    /** A build that doesn't offer Pocket: Kitten alone, never Kokoro (#171). */
     private val noPocket = fdroid - pocket
 
     @Test
@@ -72,7 +72,7 @@ class EngineRecommenderTest {
         assertTrue(pocket in play)
         assertEquals(listOf(pocket, kitten), EngineRecommender.candidates(fdroid))
         assertEquals(listOf(pocket, kitten), EngineRecommender.candidates(play))
-        assertEquals(listOf(kokoro, kitten), EngineRecommender.candidates(noPocket))
+        assertEquals(listOf(kitten), EngineRecommender.candidates(noPocket))
     }
 
     // -- F-Droid: Pocket or Kitten --------------------------------------------------
@@ -161,28 +161,22 @@ class EngineRecommenderTest {
         assertEquals(EngineFit.MAY_BE_SLOW, rec.fits[kokoro])
     }
 
-    // -- a build without Pocket: Kokoro or Kitten -----------------------------------
+    // -- a build without Pocket: Kitten (Kokoro speaks no English, #171) -----------
 
     @Test
-    fun withoutPocketAFastPhoneRecommendsKokoro() {
-        val rec = EngineRecommender.recommend(fastPhone, noPocket)!!
-        assertEquals(kokoro, rec.recommended)
-        assertFalse(pocket in rec.fits)
-        assertEquals(setOf(kokoro), rec.pills())
+    fun withoutPocketEveryPhoneRecommendsKittenNeverKokoro() {
+        // Kokoro speaks no English since #171: without Pocket, English is Kitten's.
+        for (phone in listOf(fastPhone, referencePhone, slowPhone)) {
+            val rec = EngineRecommender.recommend(phone, noPocket)!!
+            assertEquals(kitten, rec.recommended)
+            assertFalse(pocket in rec.fits)
+            assertFalse(kokoro == rec.recommended)
+        }
     }
 
     @Test
-    fun withoutPocketTheReferencePhoneRecommendsKokoro() {
-        // On the top-app cores (#52) Kokoro predicts 0.46 on a Pixel 6a.
-        val rec = EngineRecommender.recommend(referencePhone, noPocket)!!
-        assertEquals(kokoro, rec.recommended)
-        assertEquals(setOf(kokoro), rec.pills())
-    }
-
-    @Test
-    fun withoutPocketTheSlowPhoneRecommendsKitten() {
+    fun withoutPocketTheSlowPhoneStillRatesKokoro() {
         val rec = EngineRecommender.recommend(slowPhone, noPocket)!!
-        assertEquals(kitten, rec.recommended)
         assertEquals(EngineFit.MAY_BE_SLOW, rec.fits[kokoro])
     }
 

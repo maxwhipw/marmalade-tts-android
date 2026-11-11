@@ -3,6 +3,7 @@ package app.marmalade.tts.service
 import app.marmalade.tts.audio.EffectBlock
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
+import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.engine.EngineRegistry
 import app.marmalade.tts.lang.VoiceChoice
@@ -65,6 +66,27 @@ class NarratorResolverTest {
         assertEquals("fr", withLanguage.resolve(ResolveTarget.Article(VoiceChoice.Primary, "Bonjour.")).textLanguage)
         assertEquals("fr", withLanguage.resolve(oneShot(OneShotVoice.Routed(VoiceChoice.Primary))).textLanguage)
         assertEquals(listOf("Bonjour." to primary.voiceId, "Hello." to primary.voiceId), seen)
+    }
+
+    /** #171: an alias start-up hasn't moved off a retired voice yet speaks its replacement, on that engine. */
+    @Test
+    fun `a retired voice speaks its replacement on the replacement's engine`() = runTest {
+        val mary = PocketVoiceCatalog.voiceId("mary")
+        val live = NarratorResolver(
+            aliasFor = { id -> id?.let { aliases[it] } ?: primaryId?.let { aliases[it] } },
+            blocksFor = { emptyList() },
+            shareChoice = { shareChoice },
+            rulesFor = { engine -> setOf("rules-of-$engine") },
+            liveVoice = { id -> if (id == primary.voiceId) mary else id },
+        )
+
+        val v = live.resolve(ResolveTarget.Article(VoiceChoice.Primary, "Hello."))
+        assertEquals(mary, v.voiceId)
+        assertEquals(PocketVoiceCatalog.ENGINE, v.engine)
+        assertEquals(setOf("rules-of-${PocketVoiceCatalog.ENGINE}"), v.rules)
+        assertEquals("the alias's speed rides along", 1.3f, v.aliasSpeed)
+        // A voice that isn't retired is left alone.
+        assertEquals(zh.voiceId, live.resolve(oneShot(OneShotVoice.Routed(VoiceChoice.Alias(zh.id, zh.voiceId, zh.engine, zh.speed)))).voiceId)
     }
 
     @Test

@@ -6,7 +6,9 @@ import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.PreferredEngine
+import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.VoiceMeta
+import app.marmalade.tts.install.VoicePackCatalog
 import java.util.Locale
 
 /**
@@ -83,17 +85,20 @@ internal object TtsLocales {
      * Pick the voice to speak a [lang]/[country] request with, out of
      * [voices] (already filtered to what's installed).
      *
-     * Engine order: Kokoro (or Kokoro German) and the language's own Pocket
-     * engine (#68) first, in the order [PocketLanguages.prefersPocket] gives
+     * Engine order: the language's preferred VITS pack
+     * ([VoicePackCatalog.PREFERRED_PACK]: Mandarin's chaowen, #173) first,
+     * then Kokoro (or Kokoro German) and the language's own Pocket engine (#68), in the order [PocketLanguages.prefersPocket] gives
      * for the language ([preferred], #99 decision 1: Kokoro first for now),
      * then the rest. Within an engine the
      * first catalog row for the language wins, which keeps the choice stable
      * across calls, except that a Pocket engine speaks with [preferVoiceKey]
      * when it has that voice: Kyutai's Pocket languages have English Pocket's
      * voices, so a user who reads in Pocket's Jenny hears Jenny in German
-     * too (Hindi and Japanese have their own, so they start at their first). The same holds on the way back: with a Pocket voice to keep (a
-     * Pocket German primary reading English), English Pocket counts as the
-     * language's own Pocket. Without one, English keeps its order.
+     * too (Hindi and Japanese have their own voices, so they start at their
+     * first). English Pocket is English's own Pocket (#171), ahead of Kitten,
+     * and speaks [PocketVoiceCatalog.ENGLISH_DEFAULT_KEY] unless there's a
+     * Pocket voice to keep; with one (a Pocket German primary reading
+     * English) it keeps that voice.
      */
     fun defaultVoiceFor(
         lang: String?,
@@ -108,15 +113,21 @@ internal object TtsLocales {
         if (candidates.isEmpty()) return null
         val pocketFirst = PocketLanguages.prefersPocket(language, preferred)
         val order = compareBy<VoiceMeta> {
+            // English Pocket is English's own Pocket (#171: it takes English
+            // over from Kokoro), and any language's when there's a Pocket
+            // voice to keep.
             val pocket = it.engine in PocketLanguages.engineNames ||
-                (it.engine == PocketVoiceCatalog.ENGINE && preferVoiceKey != null)
+                (it.engine == PocketVoiceCatalog.ENGINE && (language == BASELINE_LANGUAGE || preferVoiceKey != null))
             val kokoro = it.engine == KokoroDirectVoiceCatalog.ENGINE || it.engine == KokoroGermanVoiceCatalog.ENGINE
+            val preferredPack = VoicePackCatalog.PREFERRED_PACK[language]
             when {
+                preferredPack != null && VitsVoiceCatalog.packIdOf(it.id) == preferredPack -> -1
                 pocket -> if (pocketFirst) 0 else 1
                 kokoro -> if (pocketFirst) 1 else 0
                 else -> 2
             }
         }.thenBy { !(PocketLanguages.isPocket(it.engine) && it.id.substringAfter(':') == preferVoiceKey) }
+            .thenBy { it.id != PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID }
         // Exact region first (en-GB request → bf_emma, not af_bella),
         // then any voice of the language.
         return candidates

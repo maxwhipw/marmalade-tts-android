@@ -21,6 +21,13 @@ enum class VitsPhonemeType {
      */
     TEXT,
 
+    /**
+     * Pinyin initials, finals and tone digits (Piper 1.5's `pinyin`, chaowen).
+     * The frontend is [MandarinPinyin] with the pack's own dictionary, and the
+     * ids pad per syllable, not per token: [VitsPhonemeIds.encodePinyin].
+     */
+    PINYIN,
+
     ;
 
     companion object {
@@ -28,6 +35,7 @@ enum class VitsPhonemeType {
         fun fromConfigValue(value: String): VitsPhonemeType? = when (value) {
             "espeak" -> ESPEAK
             "text" -> TEXT
+            "pinyin" -> PINYIN
             else -> null
         }
     }
@@ -66,7 +74,8 @@ data class VitsPackConfig(
      * `phoneme_type`: what the model's ids are ids OF. `"espeak"` (the
      * default when the field is absent) means IPA phonemes and the input goes
      * through espeak; `"text"` means the ids are ids of *characters* and the
-     * text is fed in as graphemes with no phonemizer at all.
+     * text is fed in as graphemes with no phonemizer at all; `"pinyin"` means
+     * pinyin syllables from the pack's own dictionary.
      */
     val phonemeType: VitsPhonemeType,
     /** `inference.noise_scale` — the `scales[0]` input. */

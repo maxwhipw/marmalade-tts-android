@@ -5,7 +5,6 @@ import android.util.Log
 import app.marmalade.tts.data.cloud.CloudProviderStore
 import app.marmalade.tts.data.PocketDevVoiceCatalog
 import app.marmalade.tts.engine.BuildTypeEngines
-import app.marmalade.tts.engine.pocket.PocketVoiceFiles
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
@@ -17,7 +16,10 @@ import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.allRetiredVoices
 import app.marmalade.tts.data.migrateRetiredEngines
 import app.marmalade.tts.data.migrateRetiredVoices
-import app.marmalade.tts.data.pocketRetirementsOnDisk
+import app.marmalade.tts.data.allRetirements
+import app.marmalade.tts.data.canSpeakOnDisk
+import app.marmalade.tts.data.promoteRetiredVoiceFallbacks
+import app.marmalade.tts.data.resolveRetirements
 import app.marmalade.tts.data.db.EffectDao
 import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.data.db.VoiceMetaDao
@@ -193,13 +195,23 @@ class MarmaladeTtsApplication : Application() {
             // and whatever pointed at a retired one moves to its replacement
             // (every start, idempotent; nothing to do in release).
             migrateRetiredEngines(BuildTypeEngines.retiredEngines, aliasDao.get(), dao, prefs)
-            // Retired voices (issue #19: Pocket's `marius`; issue #2: Kokoro's
-            // `af_sky`) move onto their replacement on every start, release
-            // builds too, and after the reseed so no catalog row can come
-            // back. Outside the gate so an install whose catalog stamp is
-            // already current still migrates; idempotent, so later starts
-            // find nothing to do.
-            migrateRetiredVoices(pocketRetirementsOnDisk(allRetiredVoices, ::pocketCanSpeak), aliasDao.get(), dao, prefs)
+            // Retired voices (issue #19: Pocket's `marius`; #160, #171: the
+            // unconsented ones and Kokoro) move onto their replacement on every
+            // start, release builds too, and after the reseed so no catalog row
+            // can come back. Outside the gate so an install whose catalog stamp
+            // is already current still migrates; idempotent, so later starts
+            // find nothing to do. Each goes to its target, or the first
+            // fallback this install can speak (Kokoro English → Pocket, Kitten
+            // without it); a fallback moves on once its target arrives.
+            val canSpeak = { voiceId: String -> canSpeakOnDisk(filesDir, voiceId) }
+            migrateRetiredVoices(
+                resolveRetirements(allRetirements, canSpeak),
+                aliasDao.get(),
+                dao,
+                prefs,
+                intended = allRetiredVoices,
+            )
+            promoteRetiredVoiceFallbacks(canSpeak, aliasDao.get(), prefs)
             deleteRetiredPacks()
             if (BuildTypeEngines.voices.isNotEmpty()) dao.upsertAll(BuildTypeEngines.voices)
             // Cloud API voices are not seeded from a static catalog — the
@@ -249,16 +261,6 @@ class MarmaladeTtsApplication : Application() {
         voices.deleteByEngine(RETIRED_KITTEN_MINI_ENGINE)
         val bundle = File(filesDir, "engines/$RETIRED_KITTEN_MINI_ENGINE")
         if (bundle.exists()) bundle.deleteRecursively()
-    }
-
-    /**
-     * Whether this install can speak the Pocket voice [voiceId]: its engine
-     * isn't installed (nothing to fall back from yet), or the voice's files
-     * are there ([pocketRetirementsOnDisk]).
-     */
-    private fun pocketCanSpeak(voiceId: String): Boolean {
-        val dir = File(filesDir, "engines/${voiceId.substringBefore(':')}")
-        return !dir.isDirectory || PocketVoiceFiles.has(dir, voiceId.substringAfter(':'))
     }
 
     /**

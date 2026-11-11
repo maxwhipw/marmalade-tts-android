@@ -165,6 +165,22 @@ class VitsPackConfigTest {
     }
 
     @Test
+    fun parsesTheRealPinyinChaowenConfig() {
+        val config = VitsTestFixtures.config("zh-chaowen-medium")
+
+        assertEquals(VitsPhonemeType.PINYIN, config.phonemeType)
+        assertEquals(22_050, config.sampleRate)
+        assertEquals(1, config.numSpeakers)
+        assertEquals("zh_CN", config.languageCode)
+        // Initials, finals, tones 1-5 and punctuation, each a whole-token key.
+        assertEquals(85, config.phonemeIdMap.size)
+        assertEquals(listOf(18), config.phonemeIdMap["zh"])
+        assertEquals(listOf(46), config.phonemeIdMap["iang"])
+        assertEquals(listOf(3), config.phonemeIdMap[PinyinUnit.ZERO_INITIAL])
+        assertEquals(listOf(68), config.phonemeIdMap["5"])
+    }
+
+    @Test
     fun anUnknownPhonemeTypeIsRejectedRatherThanDefaulted() {
         // Defaulting to espeak would feed IPA ids into a table they don't
         // belong to: no error, pure noise.

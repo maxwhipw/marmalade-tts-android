@@ -55,7 +55,7 @@ The VITS Marmalade engine downloads one voice pack per language. The
 model weights are MIT throughout (except the English "Jenny (Dioco)"
 pack, whose from-scratch weights carry the trainer's own attribution
 licence); the corpora they were trained on carry their own licences, and
-three of them require attribution:
+four of them require attribution:
 
 - **jenny-tts-dataset (Jenny / dioco-group)** — the English voice
   (`en-jenny_dioco-medium`, **"Jenny (Dioco)"**) is an independent
@@ -81,6 +81,20 @@ three of them require attribution:
   (`uk-lada-x_low` and the three-speaker `uk-ukrainian_tts-medium`) are
   trained on Yehor Smoliakov's studio-recorded Ukrainian corpora,
   **Apache-2.0** (no attribution required; acknowledged with thanks).
+- **chaowen (OHF-Voice/voice-datasets)** — the Mandarin voice
+  (`zh-chaowen-medium`, "Chaowen") is fine-tuned on the **chaowen** dataset
+  from the Open Home Foundation's crowdsourced voice-dataset collection
+  (https://github.com/OHF-Voice/voice-datasets), **CC0**; the collection
+  asks to be cited, and this is that citation.
+- **Hi-Fi TTS** — chaowen's base model was trained on **Hi-Fi TTS** —
+  NVIDIA; Bakhturina et al., "Hi-Fi Multi-Speaker English TTS Dataset"
+  (arXiv:2104.01497); audio from LibriVox. **CC BY 4.0**.
+  https://openslr.org/109/
+- **Mandarin pinyin dictionary** — the Mandarin pack's `pinyin-zh.txt` is
+  built from **mozillazg/pinyin-data** (MIT, from the **Unicode Unihan**
+  database) and **mozillazg/phrase-pinyin-data** (MIT; its phrase data may
+  derive in part from **CC-CEDICT**, © MDBG, https://cc-cedict.org), and is
+  licensed **CC BY-SA 4.0** as a precaution.
 - **NST Swedish Speech Synthesis** — the Swedish voice
   (`sv-nst-medium`), Språkbanken resource sbr-18, rights holder
   **Nasjonalbiblioteket** (National Library of Norway), **CC0** — no

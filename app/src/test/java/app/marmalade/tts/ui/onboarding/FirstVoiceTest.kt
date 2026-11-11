@@ -31,30 +31,20 @@ class FirstVoiceTest {
     }
 
     @Test
-    fun `a British phone hears Kokoro's British voices first, then the other English ones`() {
+    fun `a British phone hears the British voices first, then the other English ones`() {
         val voices = firstVoiceGroups(
-            voices = KokoroDirectVoiceCatalog.voices,
-            engineOrder = listOf(kokoro),
+            voices = listOf(
+                voice("k:us1", name = "Us One"),
+                voice("k:gb2", name = "Gb Two", language = "en-GB"),
+                voice("k:us2", name = "Us Two"),
+                voice("k:gb1", name = "Gb One", language = "en-GB"),
+            ),
+            engineOrder = listOf(kitten),
             languages = listOf(Locale.UK),
             recommendedEngines = emptySet(),
         ).single().voices
 
-        val british = voices.takeWhile { it.languageCode == "en-GB" }
-        assertEquals(KokoroDirectVoiceCatalog.voices.count { it.languageCode == "en-GB" }, british.size)
-        assertEquals("en-US", voices[british.size].languageCode)
-        assertEquals(british.sortedBy { it.sortOrder }, british)
-    }
-
-    @Test
-    fun `an American phone with Kokoro starts on Bella, Kokoro's lead voice`() {
-        val groups = firstVoiceGroups(
-            voices = KokoroDirectVoiceCatalog.voices.reversed(),
-            engineOrder = listOf(kokoro),
-            languages = listOf(Locale.US),
-            recommendedEngines = setOf(kokoro),
-        )
-
-        assertEquals(KokoroDirectVoiceCatalog.DEFAULT_VOICE_ID, groups.defaultVoice()?.id)
+        assertEquals(listOf("Gb One", "Gb Two", "Us One", "Us Two"), voices.map { it.displayName })
     }
 
     @Test
@@ -90,13 +80,13 @@ class FirstVoiceTest {
         val voices = firstVoiceGroups(
             voices = KokoroDirectVoiceCatalog.voices,
             engineOrder = listOf(kokoro),
-            languages = listOf(Locale.JAPAN, Locale.UK),
+            languages = listOf(Locale.JAPAN, Locale.FRANCE),
             recommendedEngines = setOf(kokoro),
         ).single().voices
 
         val japanese = voices.takeWhile { it.languageCode == "ja-JP" }
         assertEquals(KokoroDirectVoiceCatalog.voices.count { it.languageCode == "ja-JP" }, japanese.size)
-        assertEquals("then the British voices", "en-GB", voices[japanese.size].languageCode)
+        assertEquals("then the French voices", "fr-FR", voices[japanese.size].languageCode)
     }
 
     @Test
@@ -128,11 +118,11 @@ class FirstVoiceTest {
         assertEquals("default", aliasNameFor(voice("x:?", name = "(?)")))
     }
 
-    private fun voice(id: String, engine: String = kitten, name: String) = VoiceMeta(
+    private fun voice(id: String, engine: String = kitten, name: String, language: String = "en-US") = VoiceMeta(
         id = id,
         engine = engine,
         displayName = name,
-        languageCode = "en-US",
+        languageCode = language,
         sampleRate = 24_000,
         gender = null,
     )

@@ -169,6 +169,25 @@ class TtsLocalesTest {
     // -- default voice per locale ------------------------------------------
 
     @Test
+    fun `English defaults to Pocket's English default ahead of Kitten, never Kokoro (#171)`() {
+        val pocket = PocketVoiceCatalog.ENGINE
+        val voices = listOf(
+            voice("$kitten:Rosie", kitten, "en-US"),
+            voice("$pocket:alba", pocket, "en-US"),
+            voice("$pocket:mary", pocket, "en-US"),
+            voice("$kokoro:ff_siwis", kokoro, "fr-FR"),
+        )
+        assertEquals(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, TtsLocales.defaultVoiceFor("eng", "USA", voices)?.id)
+        assertEquals(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, TtsLocales.defaultVoiceFor("en", "GB", voices)?.id)
+        // A Pocket voice to keep wins over the default.
+        assertEquals("$pocket:alba", TtsLocales.defaultVoiceFor("en", "US", voices, preferVoiceKey = "alba")?.id)
+        // No Pocket: Kitten.
+        assertEquals("$kitten:Rosie", TtsLocales.defaultVoiceFor("en", "US", voices.filter { it.engine != pocket })?.id)
+        // The Kokoro catalog speaks no English any more.
+        assertTrue(KokoroDirectVoiceCatalog.voices.none { it.languageCode.startsWith("en") })
+    }
+
+    @Test
     fun `default voice prefers kokoro and an exact region match`() {
         val voices = listOf(
             voice("$kitten:Bella", kitten, "en-US"),
@@ -194,6 +213,21 @@ class TtsLocalesTest {
             TtsLocales.defaultVoiceFor("en", "AU", voices)?.id,
         )
         assertNull(TtsLocales.defaultVoiceFor("deu", "DEU", voices))
+    }
+
+    @Test
+    fun `an installed chaowen reads Chinese ahead of Kokoro (#173)`() {
+        val vits = VitsVoiceCatalog.ENGINE
+        val voices = listOf(
+            voice("$kokoro:zf_xiaobei", kokoro, "zh-CN"),
+            voice("$vits:zh-chaowen-medium", vits, "zh-CN"),
+            voice("$vits:en-jenny_dioco-medium", vits, "en-GB"),
+            voice("$kokoro:bf_emma", kokoro, "en-GB"),
+        )
+        assertEquals("$vits:zh-chaowen-medium", TtsLocales.defaultVoiceFor("zho", "CHN", voices)?.id)
+        assertEquals("$vits:zh-chaowen-medium", TtsLocales.defaultVoiceFor("zh", null, voices)?.id)
+        // Only Mandarin has a preferred pack: English keeps Kokoro first.
+        assertEquals("$kokoro:bf_emma", TtsLocales.defaultVoiceFor("en", "GB", voices)?.id)
     }
 
     @Test
@@ -286,13 +320,13 @@ class TtsLocalesTest {
 
     @Test
     fun `a Pocket German primary reading English keeps its voice in English Pocket`() {
-        val voices = listOf(voice("$kokoro:af_heart", kokoro, "en-US")) + PocketVoiceCatalog.voices
+        val voices = listOf(voice("$kitten:Rosie", kitten, "en-US")) + PocketVoiceCatalog.voices
         assertEquals(
             "${PocketVoiceCatalog.ENGINE}:jenny",
             TtsLocales.defaultVoiceFor("en", null, voices, TtsLocales.pocketVoiceKeyOf("pocket-tts-de:jenny"))?.id,
         )
-        // With no Pocket voice to keep, English keeps Kokoro first, as before #68.
-        assertEquals("$kokoro:af_heart", TtsLocales.defaultVoiceFor("en", null, voices)?.id)
+        // With no Pocket voice to keep, English takes Pocket's English default (#171).
+        assertEquals(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, TtsLocales.defaultVoiceFor("en", null, voices)?.id)
     }
 
     @Test

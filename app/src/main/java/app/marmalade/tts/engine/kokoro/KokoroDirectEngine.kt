@@ -380,13 +380,6 @@ open class KokoroDirectEngine @Inject constructor(
     protected open fun speakerIdFor(voiceKey: String): Int =
         KokoroDirectVoiceCatalog.speakerIdFor(voiceKey)
 
-    /**
-     * The key a request for [voiceKey] renders with: a retired voice's
-     * replacement, else itself. Not a seam: no subclass key is retired.
-     */
-    private fun liveVoiceKey(voiceKey: String): String =
-        KokoroDirectVoiceCatalog.liveVoiceKey(voiceKey)
-
     /** espeak phonemization voice for [voiceKey] — see [espeakPhonemes]. */
     protected open fun espeakVoiceFor(voiceKey: String): String =
         KokoroDirectVoiceCatalog.espeakVoiceFor(voiceKey)
@@ -801,9 +794,10 @@ open class KokoroDirectEngine @Inject constructor(
         val streamStartNs = System.nanoTime()
         ensureLoadedSuspending()
         val loadWaitMs = (System.nanoTime() - streamStartNs) / 1_000_000
-        // A retired voice (a stale caller, a not-yet-migrated alias) renders
-        // as its replacement, style row and generator statistics alike.
-        val voiceName = liveVoiceKey(voiceId.substringAfter(':', voiceId))
+        // A retired voice never gets here: its replacement is on another
+        // engine (#171), so system TTS and the in-app resolver map it first
+        // (liveVoiceId).
+        val voiceName = voiceId.substringAfter(':', voiceId)
         // Resolve effective phonemization language: explicit override > voice's
         // natural language. espeakVoiceFor maps each voice prefix (af_*→en-us,
         // jf_*→ja, zf_*→en-us-since-zh-goes-through-lexicon). The value also

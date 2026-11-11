@@ -5,7 +5,9 @@ import app.marmalade.tts.data.db.VoiceMeta
 /**
  * Static catalog of the Kokoro v1.0 voices, served by the direct-ORT
  * `KokoroDirectEngine`: the 53 speakers of the bundle's `voices.bin`, of
- * which the app offers all but [retiredVoices] (29 since #160).
+ * which the app offers all but the retired ones ([retirements]): 29 after
+ * #160, and #171 retires the rest language by language as each gets a
+ * consented substitute on another engine (English and Spanish first).
  *
  * Voice naming convention (upstream `hexgrad/Kokoro-82M` v1.0):
  *   First letter (region/language):
@@ -20,62 +22,69 @@ object KokoroDirectVoiceCatalog {
     const val ENGINE = "kokoro-direct-v1_0"
     const val SAMPLE_RATE = 24000
 
-    /**
-     * Voice ID used when the system requests "any voice" for en-US.
-     * `af_bella` is the highest-rated American-English voice upstream.
-     */
-    const val DEFAULT_VOICE_ID = "kokoro-direct-v1_0:af_bella"
-
     fun voiceId(voiceKey: String): String = "$ENGINE:$voiceKey"
 
     /**
-     * The 23 voices retired for consent (#160, Max 2026-11-09), declared
-     * before [retiredVoices], which reads it: copies of commercial providers'
-     * voices, and the Japanese voices from an announcer's children's-story
-     * readings (Koniwa); none with any sign their speakers agreed to becoming
-     * app voices (three independent reviews agreed). Each goes to the kept
-     * voice of the same language, accent and, where one exists, gender that
-     * sounds closest (resemblyzer speaker similarity on Kokoro renders,
-     * 2026-11-09). Where the closest was `am_adam`/`am_michael`, still under
-     * review, `am_santa` was taken; `bm_lewis` is the only British male left;
-     * `jm_kumo` has no male Japanese voice to go to.
+     * Where Kokoro's voices go (#171, Max 2026-11-10: Kokoro isn't an ethical
+     * model and leaves every language; #160 retired the first 23 for
+     * consent). Every target is a consented voice on another engine;
+     * [Retirement.resolve] takes the first one this install can speak. A
+     * language is in only once its substitute exists; the rest stay offered.
+     * The table is provisional (Max reviews it, and picks the English default
+     * by ear: [PocketVoiceCatalog.ENGLISH_DEFAULT_KEY]).
      */
-    private val CONSENT_RETIRED: Map<String, String> = mapOf(
-        "af_alloy" to "af_bella",
-        "af_aoede" to "af_bella",
-        "af_jessica" to "af_heart",
-        "af_kore" to "af_heart",
-        "af_nicole" to "af_bella",
-        "af_nova" to "af_heart",
-        "af_river" to "af_bella",
-        "af_sarah" to "af_heart",
-        "am_echo" to "am_santa",
-        "am_eric" to "am_santa",
-        "am_fenrir" to "am_santa",
-        "am_liam" to "am_santa",
-        "am_onyx" to "am_santa",
-        "am_puck" to "am_santa",
-        "bf_alice" to "bf_isabella",
-        "bf_lily" to "bf_emma",
-        "bm_daniel" to "bm_lewis",
-        "bm_fable" to "bm_lewis",
-        "bm_george" to "bm_lewis",
-        "jf_gongitsune" to "jf_alpha",
-        "jf_nezumi" to "jf_alpha",
-        "jf_tebukuro" to "jf_alpha",
-        "jm_kumo" to "jf_alpha",
-    )
+    val retirements: Map<String, Retirement> by lazy {
+        english() + spanish() + japaneseUnconsented() + HINDI_AND_JAPANESE + MANDARIN
+    }
 
     /**
-     * Voices the app no longer offers (retired id → replacement id), applied
-     * on every start by [migrateRetiredVoices] and by system TTS to a request
-     * that names one. `af_sky` went in 1.2 (issue #2) for `af_heart`, another
-     * American English female voice. Their `voices.bin` rows stay (the bundle
-     * is unchanged); [liveVoiceKey] keeps the engine from ever speaking them.
+     * English → Pocket's consented donors by accent and gender: American
+     * women → Mary, American men → Stephen, British women → Jenny, British
+     * men → Ramone. Without that voice (no Pocket, or a v21 download with
+     * only Alba and Javert): Pocket's Alba for a woman, Javert for a man,
+     * then Kitten's first voice of the same gender (Rosie, Bruno), so a
+     * moved alias keeps speaking and sounds like what its record says.
      */
-    val retiredVoices: Map<String, String> =
-        mapOf(voiceId("af_sky") to voiceId("af_heart")) +
-            CONSENT_RETIRED.entries.associate { (from, to) -> voiceId(from) to voiceId(to) }
+    private fun english(): Map<String, Retirement> {
+        val pocket = PocketVoiceCatalog::voiceId
+        val woman = listOf(pocket("alba"), KittenDirectVoiceCatalog.voiceId("Rosie"))
+        val man = listOf(pocket("javert"), KittenDirectVoiceCatalog.voiceId("Bruno"))
+        val groups = listOf(
+            "af_alloy af_aoede af_bella af_heart af_jessica af_kore af_nicole af_nova af_river af_sarah af_sky" to
+                Retirement(pocket("mary"), woman),
+            "am_adam am_echo am_eric am_fenrir am_liam am_michael am_onyx am_puck am_santa" to
+                Retirement(pocket("stephen"), man),
+            "bf_alice bf_emma bf_isabella bf_lily" to Retirement(pocket("jenny"), woman),
+            "bm_daniel bm_fable bm_george bm_lewis" to Retirement(pocket("ramone"), man),
+        )
+        return groups.flatMap { (keys, to) -> keys.split(' ').map { voiceId(it) to to } }.toMap()
+    }
+
+    /**
+     * Spanish → Pocket Spanish's Rita, the one donor whose Spanish is
+     * confirmed (data-curator #40). Nothing else on the phone speaks Spanish
+     * natively, so without Pocket Spanish it falls to Kitten
+     * ([Retirement.LAST_RESORT]: accented, but it speaks) and the
+     * voices-changed card (#170) offers the download.
+     */
+    private fun spanish(): Map<String, Retirement> {
+        val rita = Retirement(PocketLanguages.all.single { it.code == "es" }.voiceId("rita"))
+        return listOf("ef_dora", "em_alex").associate { voiceId(it) to rita }
+    }
+
+    /**
+     * #160's four unconsented Japanese voices (an announcer's children's-story
+     * readings, Koniwa) → Alpha, the Japanese voice Kokoro still offers until
+     * #172's Japanese Pocket replaces it; #172 re-points them with Alpha.
+     */
+    private fun japaneseUnconsented(): Map<String, Retirement> =
+        listOf("jf_gongitsune", "jf_nezumi", "jf_tebukuro", "jm_kumo").associate { voiceId(it) to Retirement(voiceId("jf_alpha")) }
+
+    /** Hook for #172: Hindi (`h*`) and Japanese (`j*`) → its Pocket engines. Empty until they land. */
+    private val HINDI_AND_JAPANESE: Map<String, Retirement> = emptyMap()
+
+    /** Hook for #173: Mandarin (`z*`) → its chaowen voices. Empty until they land. */
+    private val MANDARIN: Map<String, Retirement> = emptyMap()
 
     /**
      * All 53 Kokoro v1.0 voices, in the exact order Sherpa-ONNX's
@@ -153,8 +162,8 @@ object KokoroDirectVoiceCatalog {
         seed("zm_yunyang"),
     ).mapIndexed { i, v -> v.copy(sortOrder = i) }
 
-    /** The voices the app offers: every speaker but [retiredVoices]. */
-    val voices: List<VoiceMeta> = speakerVoices.filter { it.id !in retiredVoices }
+    /** The voices the app offers: every speaker but the retired ones ([retirements]). */
+    val voices: List<VoiceMeta> by lazy { speakerVoices.filter { it.id !in retirements } }
 
     /**
      * Map a raw voice key (the `af_bella` part of the voice id — NOT the
@@ -168,13 +177,6 @@ object KokoroDirectVoiceCatalog {
     /** Pre-built key→index map; built once at class-load time. */
     private val SPEAKER_INDEX: Map<String, Int> =
         speakerVoices.mapIndexed { i, v -> v.id.substringAfter(':') to i }.toMap()
-
-    /**
-     * The raw key the engine speaks a request for [voiceKey] with: its
-     * replacement when it is retired ([retiredVoices]), else itself.
-     */
-    fun liveVoiceKey(voiceKey: String): String =
-        retiredVoices[voiceId(voiceKey)]?.substringAfter(':') ?: voiceKey
 
     /**
      * UI label for a raw voice key: flag + capitalized speaker handle,

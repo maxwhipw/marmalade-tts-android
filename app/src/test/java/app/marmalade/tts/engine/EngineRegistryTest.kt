@@ -67,7 +67,8 @@ class EngineRegistryTest {
     fun `unknown engine falls back to the default`() {
         assertEquals(EngineRegistry.DEFAULT_ENGINE, EngineRegistry.knownEngineOrDefault("piper-en-us-v1"))
         assertEquals(EngineRegistry.DEFAULT_ENGINE, EngineRegistry.knownEngineOrDefault(""))
-        assertEquals(KokoroDirectVoiceCatalog.ENGINE, EngineRegistry.DEFAULT_ENGINE)
+        // Kitten, never Kokoro: Kokoro speaks no English since #171.
+        assertEquals(KittenDirectVoiceCatalog.ENGINE, EngineRegistry.DEFAULT_ENGINE)
     }
 
     @Test
@@ -94,9 +95,9 @@ class EngineRegistryTest {
     }
 
     @Test
-    fun `lookup returns the named engine and degrades unknown names to Kokoro`() {
+    fun `lookup returns the named engine and degrades unknown names to Kitten`() {
         for (engine in all) assertSame(engine, registry[engine.engineName])
-        assertSame(registry[KokoroDirectVoiceCatalog.ENGINE], registry["piper-en-us-v1"])
+        assertSame(registry[KittenDirectVoiceCatalog.ENGINE], registry["piper-en-us-v1"])
         assertNull(registry.find("piper-en-us-v1"))
     }
 

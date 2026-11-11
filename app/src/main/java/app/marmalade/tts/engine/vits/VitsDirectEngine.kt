@@ -60,6 +60,10 @@ import kotlinx.coroutines.withContext
 //     │
 //     │        both → int64 ids  ^ _ (p _)* $
 //     │
+//     │   phoneme_type = "pinyin"  (Mandarin: initial/final/tone ids)
+//     │     ├── MandarinPinyin.convert(chunk, packs/<id>/pinyin-zh.txt)
+//     │     └── VitsPhonemeIds.encodePinyin → ^ (syllable _)* $
+//     │
 //     ├── OrtSession.run:
 //     │        input         int64 [1, T]  ids
 //     │        input_lengths int64 [1]     T
@@ -89,6 +93,7 @@ import kotlinx.coroutines.withContext
 //   ${filesDir}/engines/vits-marmalade-v1/packs/<packId>/
 //       model.onnx        — VITS generator
 //       model.onnx.json   — sample rate, espeak voice, scales, phoneme ids
+//       pinyin-zh.txt     — Han → pinyin dictionary (pinyin packs only)
 //       MODEL_CARD        — upstream card (licence trail)
 //       PROVENANCE.md     — our weights/data/licence audit
 //
@@ -120,6 +125,14 @@ private const val PERF_TAG = "StreamPerf"
  * Kokoro/Kitten use (sherpa's 50-token threshold in source characters).
  */
 private const val MIN_CHARS_PER_CHUNK = 80
+
+/**
+ * A pinyin pack's chunk budget, in Han characters (~syllables): 100 is about
+ * 25 s of speech, what [VitsDirectEngine.maxInputChars]' 400 characters are in
+ * English; 20 is the [MIN_CHARS_PER_CHUNK] merge floor's few seconds.
+ */
+private const val PINYIN_MAX_CHARS = 100
+private const val PINYIN_MIN_CHARS = 20
 
 // `open` solely to enable the JVM-safe test double (FakeVitsDirectEngine in
 // MarmaladeTtsServiceTest), exactly like KittenDirectEngine/KokoroDirectEngine:
@@ -179,11 +192,15 @@ open class VitsDirectEngine @Inject constructor(
 
     @Volatile private var lastSampleRate: Int = FALLBACK_SAMPLE_RATE
 
-    /** A pack that is resident right now: its config plus its ORT session. */
+    /**
+     * A pack that is resident right now: its config, its ORT session and, for
+     * a pinyin pack, its dictionary.
+     */
     private class LoadedPack(
         val ort: OrtEnvironment,
         val config: VitsPackConfig,
         val session: OrtSession,
+        val pinyin: PinyinDictionary? = null,
     )
 
     // -- install state --------------------------------------------------------
@@ -250,10 +267,10 @@ open class VitsDirectEngine @Inject constructor(
         val packId = voice.packId
         val pack = ensureLoadedSuspending(packId)
         val sid = sidFor(pack, voice)
-        // A grapheme pack has no phonemizer in its path at all, so
+        // A grapheme or pinyin pack has no espeak in its path at all, so
         // phonemizationLanguage is a no-op for it: there is no G2P whose
-        // language could be overridden, and the character ids are the model's
-        // own table. Left unread rather than validated — callers pass it
+        // language could be overridden (pinyin is Mandarin only), and the ids
+        // are the model's own table. Left unread rather than validated — callers pass it
         // uniformly for every engine.
         val lang = phonemizationLanguage?.takeIf { it != LangDetector.AUTO }
             ?: pack.config.espeakVoice
@@ -267,17 +284,24 @@ open class VitsDirectEngine @Inject constructor(
         // The alias's pause between sentences (#96) after each chunk. With
         // one set, tiny sentences no longer merge across a sentence end, and a
         // blank line gets the paragraph pause. At Natural: the plan as ever.
+        // A Han character is about one syllable, so the same character count
+        // holds ~4x the speech it does in English: a pinyin pack chunks by a
+        // syllable-sized budget and cuts a long comma-only sentence at its
+        // clause marks (word splits find no spaces in Chinese).
+        val pinyin = pack.config.phonemeType == VitsPhonemeType.PINYIN
+        val maxChars = if (pinyin) PINYIN_MAX_CHARS else maxInputChars
         val plan = SentenceGaps.byParagraph(text, sentencePauseMs) { paragraph, first ->
-            TextChunker.chunk(
+            val chunks = TextChunker.chunk(
                 text = paragraph,
-                maxChars = maxInputChars,
+                maxChars = maxChars,
                 packSentences = false,
                 sentenceOnly = true,
                 allowWordSplits = false,
-                minChars = MIN_CHARS_PER_CHUNK,
+                minChars = if (pinyin) PINYIN_MIN_CHARS else MIN_CHARS_PER_CHUNK,
                 minCharsExemptFirst = first,
                 keepApart = if (sentencePauseMs > 0) SentenceGaps::isSentenceBreak else null,
             )
+            if (pinyin) chunks.flatMap { c -> TextChunker.splitToFit(c) { it.length <= maxChars } } else chunks
         }
         val chunks = plan.map { it.first }
         for ((idx, chunk) in chunks.withIndex()) {
@@ -369,7 +393,8 @@ open class VitsDirectEngine @Inject constructor(
                     TAG,
                     "loaded pack $resolved (${pack.config.dataset}, " +
                         "${pack.config.languageCode}, ${pack.config.sampleRate} Hz, " +
-                        "espeak=${pack.config.espeakVoice}) in " +
+                        "phonemes=${pack.config.phonemeType}, espeak=${pack.config.espeakVoice}" +
+                        (pack.pinyin?.let { ", pinyin entries=${it.size}" } ?: "") + ") in " +
                         "${System.currentTimeMillis() - t0} ms",
                 )
                 return pack
@@ -421,7 +446,18 @@ open class VitsDirectEngine @Inject constructor(
             phonemizer = espeak
             Log.i(TAG, "espeak version=${espeak.version()}")
         }
-        return LoadedPack(ort, config, session)
+        val pinyin = if (config.phonemeType == VitsPhonemeType.PINYIN) {
+            val dict = File(packDir, PinyinDictionary.FILE_NAME)
+            try {
+                PinyinDictionary.load(dict)
+            } catch (t: Throwable) {
+                runCatching { session.close() }
+                throw IllegalStateException("pinyin pack has no readable ${dict.name}", t)
+            }
+        } else {
+            null
+        }
+        return LoadedPack(ort, config, session, pinyin)
     }
 
     private fun buildSessionOptions(intraOpThreads: Int): OrtSession.SessionOptions =
@@ -486,7 +522,8 @@ open class VitsDirectEngine @Inject constructor(
      * The frontend forks on the pack's [VitsPhonemeType]: an espeak pack is
      * split into clauses and phonemized per clause, a grapheme pack is fed its
      * characters directly (no espeak, no clause splitting — see
-     * [VitsPhonemeIds.encodeText]).
+     * [VitsPhonemeIds.encodeText]), and a pinyin pack goes through
+     * [MandarinPinyin] with the pack's own dictionary.
      */
     private suspend fun renderChunk(
         pack: LoadedPack,
@@ -497,6 +534,17 @@ open class VitsDirectEngine @Inject constructor(
         val idMap = pack.config.phonemeIdMap
         val encoded = when (pack.config.phonemeType) {
             VitsPhonemeType.TEXT -> VitsPhonemeIds.encodeText(chunk, idMap)
+            VitsPhonemeType.PINYIN -> {
+                val converted = MandarinPinyin.convert(chunk, pack.pinyin ?: error("pinyin dictionary missing"))
+                if (converted.missing.isNotEmpty()) {
+                    Log.w(
+                        TAG,
+                        "skipped ${converted.missing.values.sum()} Han character(s) absent from the " +
+                            "pinyin dictionary: ${VitsPhonemeIds.describeMissing(converted.missing)}",
+                    )
+                }
+                VitsPhonemeIds.encodePinyin(converted.units, idMap)
+            }
             VitsPhonemeType.ESPEAK -> {
                 val clauses = VitsPhonemeIds.splitClauses(chunk)
                 if (clauses.isEmpty()) {

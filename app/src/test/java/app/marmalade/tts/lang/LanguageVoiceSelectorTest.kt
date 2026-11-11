@@ -3,6 +3,7 @@ package app.marmalade.tts.lang
 import app.marmalade.tts.data.InstalledVoiceAssets
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroGermanVoiceCatalog
+import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.ui.screen.FakeAliasDao
 import app.marmalade.tts.ui.screen.FakeDao
@@ -23,7 +24,18 @@ class LanguageVoiceSelectorTest {
 
     private val kokoro = KokoroDirectVoiceCatalog.ENGINE
     private var locale: Locale = Locale.ENGLISH
-    private val heart = alias("id-heart", "af_heart", createdAt = 1)
+    private val pocket = PocketVoiceCatalog.ENGINE
+
+    /** The English primary: Pocket's, since Kokoro's English voices retired (#171). */
+    private val heart = VoiceAlias(
+        id = "id-heart",
+        name = "id-heart",
+        engine = pocket,
+        voiceId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
+        speed = 1.0f,
+        effectPreset = "NONE",
+        createdAt = 1,
+    )
 
     private val chinese = "这是一个关于果酱的故事。我们今天去市场买了很多橙子，他们说这个应用可以读出文章。"
     private val english = "This is a story about marmalade, and the oranges we bought at the market today."
@@ -42,7 +54,7 @@ class LanguageVoiceSelectorTest {
         effectPreset = "NONE",
         createdAt = 3,
     )
-    private val bothEngines = InstalledVoiceAssets(engines = setOf(kokoro, KokoroGermanVoiceCatalog.ENGINE))
+    private val bothEngines = InstalledVoiceAssets(engines = setOf(kokoro, pocket, KokoroGermanVoiceCatalog.ENGINE))
 
     @Test
     fun `a shared Chinese text on an English primary moves to an installed Chinese voice`() = runBlocking {
@@ -108,7 +120,7 @@ class LanguageVoiceSelectorTest {
     fun `an English article on a German primary moves to an English voice`() = runBlocking {
         val choice = selector(thorsten, heart, assets = bothEngines).select(english.repeat(3), "article", "ReaderVoice")
 
-        assertEquals(VoiceChoice.Alias(heart.id, heart.voiceId, kokoro, 1.0f), choice)
+        assertEquals(VoiceChoice.Alias(heart.id, heart.voiceId, pocket, 1.0f), choice)
     }
 
     /** Unclear text is the German voice's language (#134): it is never swapped for an English default. */
@@ -146,7 +158,7 @@ class LanguageVoiceSelectorTest {
     private fun selector(
         primary: VoiceAlias,
         vararg others: VoiceAlias,
-        assets: InstalledVoiceAssets = InstalledVoiceAssets(engines = setOf(kokoro)),
+        assets: InstalledVoiceAssets = InstalledVoiceAssets(engines = setOf(kokoro, pocket)),
     ): LanguageVoiceSelector {
         val settings = FakeSettings(initialId = primary.voiceId)
         runBlocking { settings.setPrimaryAliasId(primary.id) }
@@ -154,7 +166,7 @@ class LanguageVoiceSelectorTest {
             route = LanguageRoute(LangDetector(File("src/main/assets/langdetect.tab").readLines(), systemCjk = null)) { locale },
             settings = settings,
             aliasDao = FakeAliasDao(initial = listOf(primary) + others),
-            voiceDao = FakeDao(KokoroDirectVoiceCatalog.voices + KokoroGermanVoiceCatalog.voices),
+            voiceDao = FakeDao(KokoroDirectVoiceCatalog.voices + KokoroGermanVoiceCatalog.voices + PocketVoiceCatalog.voices),
             probeAssets = { assets },
         )
     }

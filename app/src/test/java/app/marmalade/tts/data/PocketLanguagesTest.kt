@@ -78,13 +78,14 @@ class PocketLanguagesTest {
     fun `decision 1 is open, so each language with a Kokoro prefers Kokoro`() {
         // #99: Kokoro (Kokoro German) until an intelligibility measurement
         // decides; flipping one is one entry in PREFERRED_ENGINE.
-        for (code in listOf("de", "fr", "es", "pt", "it")) {
+        for (code in listOf("de", "fr", "pt", "it")) {
             assertEquals(code, PreferredEngine.KOKORO, PocketLanguages.PREFERRED_ENGINE[code])
             assertFalse(code, PocketLanguages.prefersPocket(code))
             assertTrue(code, PocketLanguages.prefersPocket(code, mapOf(code to PreferredEngine.POCKET)))
         }
-        // No Kokoro speaks Dutch; English isn't a Pocket language.
+        // No Kokoro speaks Dutch, nor Spanish since #171; English isn't a Pocket language.
         assertTrue(PocketLanguages.prefersPocket("nl"))
+        assertTrue(PocketLanguages.prefersPocket("es"))
         assertTrue(PocketLanguages.prefersPocket("en"))
     }
 

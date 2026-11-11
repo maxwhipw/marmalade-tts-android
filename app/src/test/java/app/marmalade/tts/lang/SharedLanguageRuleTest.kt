@@ -36,8 +36,11 @@ class SharedLanguageRuleTest {
     private val ordinary = EngineCatalog.visibleTo(showDeveloper = false, flavor = "fdroid").map { it.name }
     private val developer = EngineCatalog.visibleTo(showDeveloper = true, flavor = "fdroid").map { it.name }
 
-    /** The engines English speakers get: Kitten recommended, then the catalog's order. */
-    private val englishList = listOf(kitten, kokoro, pocket, vits)
+    /**
+     * The engines English speakers get: Kitten recommended, then the catalog's
+     * order. Never Kokoro: its English voices retired (#171).
+     */
+    private val englishList = listOf(kitten, pocket, vits)
 
     private class Listing(val recommendation: LocaleRecommendation, val shown: List<String>, val more: List<String>)
 
@@ -66,13 +69,14 @@ class SharedLanguageRuleTest {
         val t1 = listing(system = listOf("en-US"))
         assertEquals(englishList, t1.shown)
         assertEquals(ordinary - englishList.toSet(), t1.more)
+        assertTrue(kokoro in t1.more)
         assertTrue(t1.recommendation.unspoken.isEmpty())
     }
 
     @Test
     fun `T2 German and English - their engines, French and Spanish behind Show more`() {
         val t2 = listing(system = listOf("de-DE", "en-US"))
-        assertEquals(listOf(kokoroDe, kitten, kokoro, pocket, PocketLanguages.GERMAN.engine, vits), t2.shown)
+        assertEquals(listOf(kokoroDe, kitten, pocket, PocketLanguages.GERMAN.engine, vits), t2.shown)
         assertTrue(t2.more.containsAll(listOf(PocketLanguages.FRENCH.engine, PocketLanguages.SPANISH.engine)))
     }
 
@@ -102,10 +106,11 @@ class SharedLanguageRuleTest {
         val t6 = listing(system = listOf("zh-HK"))
         assertTrue(t6.recommendation.fallback)
         assertEquals(listOf(Locale.forLanguageTag("zh-HK")), t6.recommendation.unspoken)
-        assertEquals("the English engines stand in; Kokoro is listed for its English", englishList, t6.shown)
+        assertEquals("the English engines stand in", englishList, t6.shown)
         assertEquals(emptyList<Locale>(), t6.recommendation.languagesOf(kokoro))
-        // Mandarin, by contrast, gets Kokoro alone.
-        assertEquals(listOf(kokoro), listing(system = listOf("zh-TW")).shown)
+        // Mandarin, by contrast, gets the engines that speak it: VITS
+        // (chaowen, #173), the pick, then Kokoro.
+        assertEquals(listOf(vits, kokoro), listing(system = listOf("zh-TW")).shown)
     }
 
     @Test
@@ -150,7 +155,7 @@ class SharedLanguageRuleTest {
     fun `T12 an installed engine whose language was removed stays listed`() {
         val pocketDe = PocketLanguages.GERMAN.engine
         val t12 = listing(system = listOf("en-US"), installed = setOf(pocketDe))
-        assertEquals(listOf(kitten, pocketDe, kokoro, pocket, vits), t12.shown)
+        assertEquals(listOf(kitten, pocketDe, pocket, vits), t12.shown)
         assertFalse(pocketDe in t12.more)
     }
 

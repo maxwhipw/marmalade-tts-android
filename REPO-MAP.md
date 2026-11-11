@@ -537,46 +537,87 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `probeInstalledVoiceAssets` (sideloaded = installed), `VoicePath` and the
   alias editor's engine list. Bundles stay sideloaded (no catalog entry); a
   debug-only engine goes through the seam, never into `EngineCatalog`.
-- **Retired voices** (issue #19): a voice dropped from a catalog goes in
-  that catalog's `retiredVoices` (retired id → replacement id, same
-  engine), and `migrateRetiredVoices` (`data/RetiredEngines.kt`) applies it
-  on every start, release too, after the reseed: aliases keep their ids and
-  move with `VoiceAliasDao.repointVoice`, the default voice follows, the
-  row is deleted. Today:
+- **Retired voices** (issue #19, cross-engine since #171): a voice dropped
+  from a catalog goes in that catalog's retirement table, a
+  `Retirement(target, fallbacks)` per retired id (`data/RetiredEngines.kt`;
+  Pocket/VITS tables are plain id → id, wrapped there). The target may be on
+  another engine; `Retirement.resolve(canSpeak)` takes the first of target +
+  fallbacks + `Retirement.LAST_RESORT` (Kitten Rosie, so nothing goes silent
+  while Kitten is installed) this install can speak (`canSpeakOnDisk`:
+  engine dir, a Pocket voice's own files, a VITS pack dir), else the target.
+  `migrateRetiredVoices` applies the resolved map on every start, release
+  too, after the reseed: it records the moves FIRST (crash-safe, idempotent),
+  then aliases keep their ids and move with `VoiceAliasDao.repointVoice`
+  (voiceId AND engine column), the default voice follows, the row is
+  deleted. Per-app routes point at alias ids, so they follow the alias. A
+  move that landed on a fallback carries `intended` (the target) and is also
+  kept in `SettingsRepository.pendingRetiredVoicePromotions` (its own key, so
+  the card's OK doesn't cancel it). `promoteRetiredVoiceFallbacks` finishes
+  it once the target becomes speakable, at start and after every engine or
+  pack install (the installer's `EngineFilesChanged` hook,
+  `di/AppModule.engineFilesChanged`), unless the user changed the alias in
+  between; it rewrites only the record lines it applied. Today:
   - Pocket's `marius` → `alba` (quality) and the VCTK
     `azelma`/`eponine`/`fantine` → `mary` (#160, consent), WAVs left in the
     bundle, unread; mirrored per language engine by
     `PocketLanguage.retiredVoices` and for the clean twin by
     `PocketDevVoiceCatalog.retiredVoices` (no Mary there, so its VCTK ids go
-    to its own `alba`). An install that lacks a replacement's files (a v21
-    English Pocket has no Mary) retires onto `alba` instead
-    (`pocketRetirementsOnDisk`, applied at start), so the alias, the moves
-    record and what the engine speaks agree. `PocketEngine.voiceToRender`
-    also maps a retired key itself (`PocketVoiceCatalog.liveVoiceKey`), so a
-    request before the migration has run never speaks the retired voice.
-  - Kokoro's `af_sky` → `af_heart` (issue #2) and 23 more for consent
-    (#160, `CONSENT_RETIRED` in `KokoroDirectVoiceCatalog`: each to the
-    closest kept voice of its accent by speaker similarity). Kokoro
-    addresses `voices.bin` by row, so a retired voice stays in the private
-    `speakerVoices` (rows don't shift) and only leaves `voices`;
-    `KokoroDirectEngine` renders it as its replacement (`liveVoiceKey`),
-    style row and genstats alike.
+    to its own `alba`). Each falls back to the engine's `alba` when the
+    target's files are missing (a v21 English Pocket has no Mary).
+    `PocketEngine.voiceToRender` also maps a retired key itself
+    (`PocketVoiceCatalog.liveVoiceKey`).
+  - Kokoro (`KokoroDirectVoiceCatalog.retirements`, #171: Kokoro is being
+    replaced entirely): every English voice → Pocket by accent and gender
+    (US women Mary, US men Stephen, UK women Jenny, UK men Ramone), falling
+    back to Pocket Alba (women) / Javert (men), then Kitten Rosie/Bruno;
+    Spanish → Pocket Spanish Rita, then Kitten (the last resort); #160's four
+    unconsented Japanese → `jf_alpha`.
+    Hooks `HINDI_AND_JAPANESE` (#172) and `MANDARIN` (#173) take the rest.
+    Kokoro addresses `voices.bin` by row, so a retired voice stays in the
+    private `speakerVoices` (rows don't shift) and only leaves `voices`.
+    Kokoro no longer maps keys itself: its targets are on other engines, so
+    the dispatch points map before the engine is picked.
   - VITS: the Norwegian NVCC pack left `VoicePackCatalog` (#160); its ten
     ids go to the VITS default (Jenny) via `VitsVoiceCatalog.retiredVoices`,
     and `MarmaladeTtsApplication.deleteRetiredPacks` removes a copy left on
     disk (`VitsVoiceCatalog.RETIRED_PACK_IDS`), since no screen lists it.
 
-  `allRetiredVoices` (`RetiredEngines.kt`) is the union start-up applies;
-  system TTS maps a request, `onLoadVoice` or `onIsValidVoiceName` naming a
-  retired id through it too (`liveVoiceName`), so a client that saved the
-  old name keeps speaking. What the migration moved for this user (alias
-  name or default voice, old id, new id) is appended to
-  `SettingsRepository.retiredVoiceMoves` for a one-time notice (UI pending
-  Max's sign-off on its text); nothing is written when nothing moved. The
-  installer's Pocket layout check requires a WAV per offered voice only (per
-  engine: the clean twin checks its own list). Consent rule: a shipped voice
-  needs its speaker's agreement to becoming an app voice (Max, 2026-11-09);
-  open or public-domain recordings are fine for base training only.
+  `allRetirements` (`RetiredEngines.kt`) is the union start-up applies;
+  `liveVoiceId(id, filesDir)` is the runtime mapping, used at every dispatch
+  point: system TTS (`liveVoiceName`: a requested voice, `onLoadVoice`,
+  `onIsValidVoiceName`, and the resolved alias/per-app params with their
+  fallback voice) and in-app (`NarratorResolver.resolve`), so a request
+  before the migration has run, or a client that saved the old name, never
+  reaches the retired voice. What the migration moved for this user
+  (`RetiredVoiceMove`: alias name or default voice, old id, new id, and the
+  `intended` id when it landed on a fallback; encoded with \u001E/\u001F,
+  3 or 4 fields) is appended to `SettingsRepository.retiredVoiceMoves` for a
+  one-time notice; nothing is written when nothing moved. The notice is the **voices-changed card**
+  (#170, `ui/screen/VoiceChangeCard.kt`, text a draft until Max signs it
+  off, English only till then): at the top of Speak and of the Aliases tab,
+  one `VoiceChangeViewModel` each over the same record, so OK on either
+  clears it. `voiceChangeNotice` (`VoiceChangeNotice.kt`) decides the lines:
+  a move stays only while its alias (by name) still uses the replacement,
+  and the default voice gets a line only when no alias line names the same
+  voice (Speak keeps the default voice on the applied alias's). Nothing
+  clears the record but OK: start-up writes it before moving the aliases, so
+  a screen reading in between sees moves no alias uses yet. A move onto
+  another engine that isn't installed adds that engine's download (size
+  first, then the installer's progress); a move within an uninstalled engine
+  doesn't. A move on a fallback whose `intended` engine is missing (#171:
+  Rosie until Pocket brings Mary) names both voices and offers the intended
+  engine, saying the voice speaks meanwhile; the install's hook then moves
+  the voice on and the line follows the rewritten record. "Choose another voice" opens the alias's editor with the picker
+  up (from Speak via the Aliases entry's `savedStateHandle`
+  `chooseVoiceFor`), or Voices for the default voice. English system
+  TTS never reaches Kokoro: the Kokoro descriptor dropped en/es,
+  `EngineRecommender.candidates` is Pocket then Kitten, and with no primary
+  the English default is `PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID`
+  (one constant, Max's pick), then Kitten's. The installer's Pocket layout
+  check requires a WAV per offered voice only (per engine: the clean twin
+  checks its own list). Consent rule: a shipped voice needs its speaker's
+  agreement to becoming an app voice (Max, 2026-11-09); open or
+  public-domain recordings are fine for base training only.
 - **Bundle containers** (#65): publish bundles as tar.gz. The installer
   reads tar.gz and tar.bz2 (by magic bytes), but bzip2 goes through
   commons-compress's pure-Java decoder: Pocket's 225 MB unpacked in 15 s as
@@ -1107,6 +1148,25 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     - **Not uploaded**: the catalog points at engines release v32
       (`pocket-tts-hi-v2026_09.tar.gz`, `pocket-tts-ja-v2026_10.tar.gz`);
       until Max's yes and the upload, those downloads 404.
+    - **6a**: in-app RTF ~0.42–0.55 (both), first sound ~0.35–0.6 s; in
+      #165's standalone C++ runtime Hindi ran at 0.30, Japanese 0.46.
+  - **Kyutai's small English models** (#174, none in the app yet:
+    `english_{18m,7m,2m}[_refl]_2026-10` in the ungated repo) export to the
+    same five graph names, but PocketEngine would need changes: the model
+    width is 512/224/112, not 1024; the flow head is one pass (18m/7m
+    "drifting", 2m "pointwise"), wrapped as `x + flow_dir`; the conditioning
+    output is 64 wide; 2m has its own smaller Mimi decoder (17 state slots,
+    not 33); and pocket-tts 4.x's rules apply (temperature 0.3, EOS logit
+    > −1 counted only from frame 6, frame cap `ceil((tokens/3 + 2) × 12.5)`,
+    no space padding). The `_refl` twins retrain only the backbone. The
+    ungated weights zero the Mimi encoder; Silencio-2's checkpoint (CC BY)
+    carries the same small-codec encoder, which with each model's own
+    `speaker_proj` reproduces Kyutai's saved alba state to 1e-6, so donor
+    voices embed without the gated repo. Pixel 6a, standalone runtime with
+    the app's session plan: first sound ~45 ms (2m), ~70 (7m), ~95 (18m) vs
+    Kitten ~110–180; RTF 0.10 / 0.20 / 0.28 vs Kitten 0.15. Exports, tools
+    and numbers: `~/coding/scratch/engine-contenders-166/` (hub) and
+    `~/scratch/ec166/small-pocket/` (heavy-work box).
   - **Routing**: `TtsLocales.defaultVoiceFor` ranks a language's Pocket
     above Kokoro and Kokoro German, and keeps the user's Pocket voice key
     (`preferVoiceKey`, from the primary alias or the request's voice), so
@@ -1127,6 +1187,47 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   - **Tooling**: export, bundle assembly (`build_bundle.py`), codec check
     and desktop WER in `~/coding/scratch/pocket-langs-68/`;
     the exporter is in `~/coding/scratch/pocket-2026-09/tools/` on the build machine.
+- `engine/vits/` — **VITS Marmalade** (`vits-marmalade-v1`): Piper-class
+  checkpoints as downloadable voice packs (`install/VoicePackCatalog.kt`),
+  our own ORT path, no Piper code. The frontend forks on the pack config's
+  `phoneme_type` (`VitsPackConfig.VitsPhonemeType`): `espeak` (IPA,
+  `^ _ (p _)* $`), `text` (graphemes) and, since #173, **`pinyin`**
+  (Mandarin chaowen, `zh-chaowen-medium`):
+  - `MandarinPinyin.convert(text, PinyinDictionary)` → initial/final/tone
+    units; `VitsPhonemeIds.encodePinyin` pads per **syllable**
+    (`^ zh ong 1 _ … 。 _ $`, no pad after `^`), unlike the espeak path.
+    Digits through `ChineseNumbers.expand` first; bidirectional maximum
+    matching over the pack's `pinyin-zh.txt` (loaded at pack load, ~91k
+    rows); 一/不 sandhi but **no 3-3 sandhi** (chaowen's training transcripts
+    keep both third tones); erhua is its own `Ø er 1`; Latin letters spelled
+    with Mandarin letter names (full-width ones folded to ASCII first, a
+    digit stuck to letters read digit by digit); quotes, brackets and spaces
+    dropped.
+  - **Chunking**: a Han character is about one syllable, so a pinyin pack
+    chunks at 100 characters (min 20) instead of the engine's 400, and cuts a
+    long comma-only sentence at 、，；： (`TextChunker.splitToFit`).
+  - The conventions come from the desktop pipeline (Piper 1.8 + g2pW, run
+    at arm's length). g2pW gives **Taiwan readings** (和 han4, 期 qi2, 质 zhi2)
+    and uneven 一 sandhi; we keep mainland readings on purpose, so parity is
+    ~75% of sentences / ~98.6% of syllables (`MandarinPinyinParityTest`, 200
+    of chaowen's CC0 training sentences). Fix a misread word in
+    `scripts/vits-pack-zh/overrides.tsv`, rebuild the pack, re-run
+    `make_test_fixtures.py`.
+  - `scripts/vits-pack-zh/`: `build_pinyin_dict.py` (pinyin-data +
+    phrase-pinyin-data `pinyin.txt` only, both pinned; merged file CC BY-SA
+    4.0 as a precaution), `build_pack.sh` (byte-reproducible tarball; the
+    catalog's sha256 must match), `make_test_fixtures.py` (the test
+    dictionary is the subset of rows found in the test sentences, which
+    gives the full file's output on them).
+  - **Routing**: `VoicePackCatalog.PREFERRED_PACK` (zh → chaowen) puts an
+    installed chaowen ahead of Kokoro and Pocket in
+    `TtsLocales.defaultVoiceFor`, and its engine first in
+    `LanguageRecommender`. Installing an engine **for a language** (setup,
+    the Engines screen's recommendation: `LocaleRecommendation
+    .installLanguageOf`) fetches that language's released pack
+    (`VoicePackCatalog.packFor`, `EngineInstaller.install(engine,
+    language)`); the engine card's own Install still fetches the default
+    pack (Jenny).
 - `engine/SherpaEngine.kt` — abstract base (loadLock, ensureModelLoaded,
   synthesize, release, floatToPcm16, sampleRate)
 - `engine/KittenEngine.kt`, `engine/KokoroEngine.kt` — subclasses,

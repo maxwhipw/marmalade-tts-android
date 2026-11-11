@@ -70,6 +70,15 @@ object PocketVoiceCatalog {
     fun voiceId(name: String): String = "$ENGINE:$name"
 
     /**
+     * The voice an app asking for English with no voice gets (#171: Pocket
+     * takes English over from Kokoro). One constant: Max picks it by ear
+     * (Mary, Stephen, Javert, Ramone); Mary for now. Not [DEFAULT_VOICE_ID],
+     * which an older download (v21) must have: that stays Alba.
+     */
+    const val ENGLISH_DEFAULT_KEY = "mary"
+    const val ENGLISH_DEFAULT_VOICE_ID = "$ENGINE:$ENGLISH_DEFAULT_KEY"
+
+    /**
      * Voice keys whose reference prompts come from the CSTR VCTK corpus. No
      * longer offered (#160, Max 2026-11-09): their speakers weren't asked
      * about becoming app voices (the 2011 Voice Bank donor call told them
@@ -140,7 +149,7 @@ object PocketVoiceCatalog {
      * applies this whatever its engine; a replacement the install lacks (the
      * twin has no Mary) then falls back to Alba like any missing voice. Lets
      * a request speak the replacement even before start-up's migration has
-     * moved the alias, as Kokoro's `liveVoiceKey` does.
+     * moved the alias.
      */
     fun liveVoiceKey(voiceKey: String): String =
         retiredVoices[voiceId(voiceKey)]?.substringAfter(':') ?: voiceKey
