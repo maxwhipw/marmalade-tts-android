@@ -22,7 +22,7 @@ import app.marmalade.tts.engine.pocket.pocketNoiseStd
 import app.marmalade.tts.engine.pocket.PocketStates
 import app.marmalade.tts.engine.pocket.PocketTokenSplit
 import app.marmalade.tts.engine.pocket.PocketTokenizer
-import app.marmalade.tts.engine.pocket.initStates
+import app.marmalade.tts.engine.pocket.PocketInitStates
 import app.marmalade.tts.engine.pocket.PocketCacheShapes
 import app.marmalade.tts.engine.pocket.PocketMimiBatch
 import app.marmalade.tts.engine.pocket.PocketSessionPlan
@@ -177,9 +177,10 @@ open class PocketEngine(
     private var flowLmFlowSession: OrtSession? = null
 
     /**
-     * mimi_decoder's init state (56 slots), allocated once at load. Every
-     * chunk's decode starts from it through a [PocketStateCarry]; ORT only
-     * reads graph inputs, so it is never refilled (#15 "A").
+     * mimi_decoder's init state (56 slots), taken at load from
+     * [PocketInitStates.shared] (one copy for every Pocket engine, #181).
+     * Every chunk's decode starts from it through a [PocketStateCarry]; ORT
+     * only reads graph inputs, so it is never refilled (#15 "A").
      */
     private var mimiState: PocketStates? = null
 
@@ -191,7 +192,7 @@ open class PocketEngine(
     private var mimiManifest: List<PocketBundle.StateSpec> = emptyList()
 
     /**
-     * The flow_lm init states chunks start from (read-only, like
+     * The flow_lm init states chunks start from (read-only and shared, like
      * [mimiState]), by KV-cache length: one entry for the shipped graph, one
      * per voice-sized length for a graph with a symbolic cache axis.
      */
@@ -460,7 +461,7 @@ open class PocketEngine(
         decodeBatch = (decodeKnob?.toIntOrNull() ?: exact).coerceIn(1, exact)
         logPlan()
 
-        mimiState = initStates(mimiManifest)
+        mimiState = PocketInitStates.shared.acquire(mimiManifest)
 
         // Publish only after every field a sibling caller's synth path
         // touches is non-null. Warmup launches after the publish because
@@ -1258,12 +1259,15 @@ open class PocketEngine(
         bundle = null
         tokenizer = null
         bosBeforeVoice = null
-        // The 56 mimi state slots are MB-scale direct buffers — nulling
-        // here is what actually frees the native memory after uninstall
-        // (this @Singleton outlives the engine's files).
+        // The init states are MB-scale direct buffers (on the Java heap, see
+        // PocketInitStates) shared with the other Pocket engines; handing
+        // them back is what frees them once the last engine lets go (this
+        // @Singleton outlives the engine's files).
+        mimiState?.let(PocketInitStates.shared::release)
         mimiState = null
         voicePrompt?.frame?.release()
         voicePrompt = null
+        flowInitStates.values.forEach(PocketInitStates.shared::release)
         flowInitStates.clear()
         voiceEmbeddings.clear()
         // OrtEnvironment is process-scoped; don't close it.
@@ -1499,7 +1503,7 @@ open class PocketEngine(
         val carry = if (cachedPrompt != null) {
             PocketStateCarry(cachedPrompt.retain())
         } else {
-            val init = flowInitStates.getOrPut(cacheLen ?: 0) { initStates(manifest) }
+            val init = flowInitStates.getOrPut(cacheLen ?: 0) { PocketInitStates.shared.acquire(manifest) }
             PocketStateCarry(PocketStateCarry.bindSlots(ort, bundle.flowLmStateManifest, init))
         }
         try {

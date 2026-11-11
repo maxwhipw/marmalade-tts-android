@@ -172,6 +172,13 @@ This project follows [Semantic Versioning](https://semver.org/).
   voices read English. Each language now has its own short line, in the
   language the engine will speak (a French voice on Pocket TTS Spanish
   previews in Spanish).
+- **The app no longer crashes when several Pocket languages are used close
+  together** (#181). Each Pocket language engine kept about 25 MB of the
+  app's Java memory and stayed loaded for 10 minutes after it last spoke, so
+  speaking in many languages within a few minutes (TalkBack on multilingual
+  text, or trying out voices) ran the app out of memory. The Pocket engines
+  now share that memory, at most three engines stay loaded besides Kitten,
+  and the least recently used one is unloaded first.
 - **Other apps no longer see the retired Kokoro voices after the update**:
   on the first start after updating, the voice list the app gives other apps
   (screen readers, system settings) could still name Kokoro's English,

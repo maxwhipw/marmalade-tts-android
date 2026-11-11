@@ -54,6 +54,19 @@ import kotlinx.coroutines.sync.withLock
  *    [ActivityManager.MemoryInfo.lowMemory], checked on every sweep. A
  *    synthesis starting sweeps, so a read checks it every chunk.
  *
+ * **A cap, and our own heap (#181).** Outside Persistent, at most
+ * [maxResident] engines stay resident besides [alwaysWarm] (Kitten, which
+ * TalkBack's first sound depends on): the least recently used one beyond the
+ * cap goes, however recently it spoke. Each Pocket engine holds ~290 MB of
+ * native memory, and a reader or TalkBack moving through several languages
+ * used to keep every one of them for the whole idle window (#176: Kitten and
+ * nine Pocket engines, 2.9 GB native, then a Java-heap OOM killed the
+ * process). And when our own Java heap is nearly full ([heapLow], which the
+ * system's low-memory signal never reports), a sweep releases every engine
+ * but [alwaysWarm], the selected one and any mid-synthesis, Persistent
+ * included. The sweep a synthesis starts runs while that engine loads, so a
+ * new engine's arrival is what makes room for it.
+ *
  * Everything else gets [app.marmalade.tts.engine.TtsEngine.release]d on the
  * next [sweep]. The cloud engine is deliberately absent: it holds no model,
  * so there is nothing to evict.
@@ -88,6 +101,12 @@ class EngineResidency internal constructor(
      * generator (#163), which only on-device syntheses use.
      */
     private val releaseWhenAllIdle: () -> Unit = {},
+    /** Never counted against [maxResident], kept through [heapLow]: Kitten, TalkBack's engine. */
+    private val alwaysWarm: String? = null,
+    /** Engines besides [alwaysWarm] that may stay resident outside Persistent. */
+    private val maxResident: Int = MAX_RESIDENT,
+    /** Is our own Java heap nearly full? [javaHeapLow] in the app. */
+    private val heapLow: () -> Boolean = { false },
 ) : ResidencyPort {
     @Inject
     constructor(
@@ -101,6 +120,8 @@ class EngineResidency internal constructor(
         clock = SystemClock::elapsedRealtime,
         lowMemory = { systemLowOnMemory(context) },
         releaseWhenAllIdle = watermark::release,
+        alwaysWarm = EngineRegistry.DEFAULT_ENGINE,
+        heapLow = ::javaHeapLow,
     )
 
     /** Serializes sweeps so two triggers can't both decide to release the same engine. */
@@ -110,6 +131,10 @@ class EngineResidency internal constructor(
 
     /** Engine name → last time a synthesis touched it, on the [clock] timebase. */
     private val lastActivated = HashMap<String, Long>()
+
+    /** Engine name → when a synthesis last touched it, as a sequence number (the cap's LRU order; never ties). */
+    private val lastUse = HashMap<String, Long>()
+    private var useSeq = 0L
 
     /** Engine name → number of syntheses currently running on it. */
     private val inFlight = HashMap<String, Int>()
@@ -138,6 +163,7 @@ class EngineResidency internal constructor(
             while (engineName in evicting) (stateLock as Object).wait()
             inFlight[engineName] = (inFlight[engineName] ?: 0) + 1
             lastActivated[engineName] = clock()
+            lastUse[engineName] = ++useSeq
         }
         sweep()
     }
@@ -152,6 +178,7 @@ class EngineResidency internal constructor(
             val n = (inFlight[engineName] ?: 0) - 1
             if (n <= 0) inFlight.remove(engineName) else inFlight[engineName] = n
             lastActivated[engineName] = clock()
+            lastUse[engineName] = ++useSeq
         }
     }
 
@@ -183,7 +210,8 @@ class EngineResidency internal constructor(
      */
     internal suspend fun sweepNow(underPressure: Boolean = false) = sweepLock.withLock {
         val pressure = underPressure || lowMemory()
-        val keepAll = !pressure && keepaliveMode() == KeepaliveMode.Persistent
+        val heapFull = heapLow()
+        val keepAll = !pressure && !heapFull && keepaliveMode() == KeepaliveMode.Persistent
         val idleLimitMs = if (pressure) minOf(PRESSURE_IDLE_MS, idleTimeoutMs) else idleTimeoutMs
         val now = clock()
         var kept = 0
@@ -195,15 +223,29 @@ class EngineResidency internal constructor(
                 // live utterance off mid-word.
                 val last = lastActivated[name]
                 val idle = if (last == null) Long.MAX_VALUE else now - last
-                if ((inFlight[name] ?: 0) > 0 || keepAll || name == selected || idle <= idleLimitMs) {
+                val busy = (inFlight[name] ?: 0) > 0 || name == selected
+                val warm = busy || keepAll || idle <= idleLimitMs
+                val overCap = warm && !busy && name != alwaysWarm &&
+                    (heapFull || (!keepAll && newerResidents(name, now, idleLimitMs) >= maxResident))
+                if (warm && !overCap) {
                     // "Kept" means it may be loaded: used, selected or warm by choice.
                     if (last != null || name == selected || keepAll) kept++
                     return@synchronized null
                 }
                 evicting += name
-                if (idle == Long.MAX_VALUE) "never activated" else "idle ${idle / 1000}s"
+                // Not resident any more, so it no longer counts toward the cap
+                // (an engine dropped under pressure would otherwise count again
+                // once the 10-minute window is back).
+                lastActivated -= name
+                lastUse -= name
+                when {
+                    overCap && heapFull -> "Java heap nearly full"
+                    overCap -> "least recently used of more than $maxResident"
+                    idle == Long.MAX_VALUE -> "not in use"
+                    else -> "idle ${idle / 1000}s"
+                }
             } ?: continue
-            Log.i(TAG, "evicting $name: $why, selected=$selected${if (pressure) ", low memory" else ""}")
+            Log.i(TAG, "evicting $name: $why, selected=$selected${if (pressure) ", low memory" else ""}${if (heapFull) ", ${heapSummary()}" else ""}")
             try {
                 // Idempotent on an unloaded engine (two uncontended mutexes,
                 // then a no-op), so an engine this process never touched
@@ -220,11 +262,44 @@ class EngineResidency internal constructor(
         if (kept == 0) releaseWhenAllIdle()
     }
 
+    /**
+     * Engines other than [name] and [alwaysWarm] that count toward the cap
+     * ahead of it: mid-synthesis or selected, or used more recently and
+     * still inside the idle window. Called under [stateLock].
+     */
+    private fun newerResidents(name: String, now: Long, idleLimitMs: Long): Int {
+        val mine = lastUse[name] ?: -1L
+        return releasers.keys.count { other ->
+            if (other == name || other == alwaysWarm) return@count false
+            if ((inFlight[other] ?: 0) > 0 || other == selected) return@count true
+            val last = lastActivated[other] ?: return@count false
+            now - last <= idleLimitMs && (lastUse[other] ?: -1L) > mine
+        }
+    }
+
     companion object {
         private const val TAG = "EngineResidency"
 
         /** Under memory pressure, an engine no synthesis touched for this long is released. */
         const val PRESSURE_IDLE_MS = 60_000L
+
+        /**
+         * Engines besides Kitten that stay resident outside Persistent (#181):
+         * two languages and the Speak screen's selection, at ~290 MB native
+         * each for Pocket.
+         */
+        const val MAX_RESIDENT = 3
+
+        /** Above this share of the Java heap cap, a sweep releases everything it may (#181). */
+        const val HEAP_LOW_FRACTION = 0.75
+
+        private fun javaHeapLow(): Boolean = Runtime.getRuntime().run {
+            totalMemory() - freeMemory() > maxMemory() * HEAP_LOW_FRACTION
+        }
+
+        private fun heapSummary(): String = Runtime.getRuntime().run {
+            "Java heap ${(totalMemory() - freeMemory()) shr 20}/${maxMemory() shr 20} MB"
+        }
 
         /**
          * The serious levels only: RUNNING_CRITICAL (the process is still in

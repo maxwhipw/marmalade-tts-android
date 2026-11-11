@@ -332,4 +332,120 @@ class EngineResidencyTest {
         runBlocking { r.sweepNow() }
         assertEquals(listOf(kokoro, kitten), released.names)
     }
+
+    // -- the cap and our own heap (#181) ---------------------------------------
+
+    private var heapLow = false
+
+    /** Four Pocket languages beside Kitten, which [EngineResidency] keeps out of the cap. */
+    private val languages = listOf("pocket-es", "pocket-fr", "pocket-de", "pocket-it")
+
+    private fun capped(released: Releases, sweepScope: CoroutineScope, cap: Int = 2) = EngineResidency(
+        releasers = (listOf(kitten) + languages).associateWithTo(LinkedHashMap()) { name -> { released.names += name } },
+        keepaliveMode = { mode },
+        clock = { now },
+        idleTimeoutMs = SMART_TIMEOUT_MS,
+        scope = sweepScope,
+        alwaysWarm = kitten,
+        maxResident = cap,
+        heapLow = { heapLow },
+    )
+
+    private fun EngineResidency.speak(engine: String) {
+        beginSynth(engine)
+        endSynth(engine)
+        now += 1_000
+    }
+
+    @Test
+    fun `beyond the cap the least recently used engine goes, Kitten never counts`() = runTest {
+        val released = Releases()
+        val r = capped(released, backgroundScope)
+        r.speak(kitten)
+        r.speak("pocket-es")
+        r.speak("pocket-fr")
+        r.sweepNow()
+        assertEquals("never-used engines only", listOf("pocket-de", "pocket-it"), released.names)
+
+        released.names.clear()
+        r.speak("pocket-de")
+        r.sweepNow()
+        // es is the oldest language; Kitten, older still, stays.
+        assertEquals(listOf("pocket-es", "pocket-it"), released.names)
+    }
+
+    @Test
+    fun `an engine evicted by the cap comes back as the newest when it speaks again`() = runTest {
+        val released = Releases()
+        val r = capped(released, backgroundScope)
+        r.speak("pocket-es")
+        r.speak("pocket-fr")
+        r.speak("pocket-de") // es over the cap
+        r.sweepNow()
+        r.speak("pocket-es") // fr is now the oldest
+        released.names.clear()
+        r.sweepNow()
+        assertEquals(listOf(kitten, "pocket-fr", "pocket-it"), released.names)
+    }
+
+    @Test
+    fun `selected and running engines count toward the cap and are never evicted`() = runTest {
+        val released = Releases()
+        val r = capped(released, backgroundScope)
+        r.select("pocket-it")
+        r.beginSynth("pocket-es") // still speaking, the oldest
+        r.speak("pocket-fr")
+        r.speak("pocket-de")
+        r.sweepNow()
+        // es (running) and it (selected) fill the cap of 2: fr and de go.
+        assertEquals(listOf(kitten, "pocket-fr", "pocket-de"), released.names)
+    }
+
+    @Test
+    fun `persistent keepalive is not capped`() = runTest {
+        val released = Releases()
+        mode = KeepaliveMode.Persistent
+        val r = capped(released, backgroundScope)
+        languages.forEach { r.speak(it) }
+        r.sweepNow()
+        assertEquals(emptyList<String>(), released.names)
+    }
+
+    @Test
+    fun `a nearly full Java heap releases all but Kitten, the selected and a running engine, Persistent too`() = runTest {
+        val released = Releases()
+        mode = KeepaliveMode.Persistent
+        val r = capped(released, backgroundScope, cap = 3)
+        r.speak(kitten)
+        r.select("pocket-es")
+        r.speak("pocket-fr")
+        r.beginSynth("pocket-de")
+        heapLow = true
+        r.sweepNow()
+        assertEquals(listOf("pocket-fr", "pocket-it"), released.names)
+    }
+
+    @Test
+    fun `the default cap keeps three languages`() = runTest {
+        val released = Releases()
+        val r = capped(released, backgroundScope, cap = EngineResidency.MAX_RESIDENT)
+        languages.forEach { r.speak(it) }
+        r.sweepNow()
+        assertEquals(listOf(kitten, languages.first()), released.names)
+    }
+
+    @Test
+    fun `an engine dropped under pressure no longer counts toward the cap`() = runTest {
+        val released = Releases()
+        val r = capped(released, backgroundScope)
+        r.speak("pocket-es")
+        now += EngineResidency.PRESSURE_IDLE_MS
+        r.sweepNow(underPressure = true) // es goes; Kitten and the rest were never used
+        r.speak("pocket-fr")
+        r.speak("pocket-de")
+        released.names.clear()
+        r.sweepNow()
+        // es, unloaded, mustn't push fr out of a cap of 2.
+        assertEquals(listOf(kitten, "pocket-es", "pocket-it"), released.names)
+    }
 }
