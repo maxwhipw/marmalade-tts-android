@@ -9,7 +9,9 @@ import app.marmalade.tts.install.VoicePackAction
 import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.preprocessing.EngineProfiles
 import app.marmalade.tts.util.MainDispatcherRule
+import app.marmalade.tts.util.cancelAndJoinScope
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -17,6 +19,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -272,7 +276,8 @@ class EngineDetailViewModelTest {
         val gate = java.util.concurrent.CountDownLatch(1)
         val installer = BlockedDownloadInstaller(gate)
         val packId = RELEASED_PACK
-        newViewModel(VoicePackCatalog.VITS_MARMALADE_ENGINE, installer = installer).installPack(packId)
+        val firstVisit = newViewModel(VoicePackCatalog.VITS_MARMALADE_ENGINE, installer = installer)
+        firstVisit.installPack(packId)
         installer.packState(packId).first { it is InstallState.Downloading }
         gate.countDown()
         installer.packState(packId).first { it is InstallState.Failed }
@@ -281,6 +286,15 @@ class EngineDetailViewModelTest {
         backgroundScope.launch { nextVisit.packGroups.collect {} }
         nextVisit.refreshPacks().join()
 
+        // #178: packGroups is derived on the test Main, which runs unconfined on
+        // the installer's IO threads, so right after the join it can still hold
+        // an older list. Wait (in real time) for the row to show Failed; a
+        // re-probe that replaced it never does.
+        withContext(Dispatchers.Default) {
+            withTimeoutOrNull(10_000) {
+                nextVisit.packGroups.first { groups -> groups.flatMap { it.rows }.any { it.pack.id == packId && it.state is InstallState.Failed } }
+            }
+        }
         val row = nextVisit.packGroups.value.flatMap { it.rows }.first { it.pack.id == packId }
         assertTrue("the row after a re-probe: ${row.state}", row.state is InstallState.Failed)
         assertEquals(VoicePackAction.RETRY, row.action)
@@ -295,6 +309,9 @@ class EngineDetailViewModelTest {
             .first { it.state !is InstallState.Failed }
         assertEquals(InstallState.NotInstalled, dismissed.state)
         assertNull(dismissed.failure)
+        // The first visit's install may still be returning (#178).
+        firstVisit.cancelAndJoinScope()
+        nextVisit.cancelAndJoinScope()
     }
 
     /**

@@ -288,7 +288,7 @@ class OnboardingViewModelTest {
 
             // Let the retry finish before the test (and its Main) goes away.
             gate.countDown()
-            vm.installStates.first { it[KITTEN] is InstallState.Failed }
+            vm.cancelAndJoinScope()
         } finally {
             gate.countDown()
             filesRoot.deleteRecursively()
