@@ -46,7 +46,6 @@
     <!-- Errori di anteprima -->
     <string name="voices_error_preview_failed">Anteprima non riuscita</string>
     <string name="voices_error_unknown">Errore sconosciuto</string>
-    <string name="voices_preview_phrase">Ciao, sono %1$s.</string>
     <string name="voices_latency_instant">Immediata</string>
     <string name="voices_latency_quick">Rapida</string>
     <string name="voices_latency_slow">Lenta</string>

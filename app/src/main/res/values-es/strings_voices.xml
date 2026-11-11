@@ -46,7 +46,6 @@
     <!-- Errores de muestra -->
     <string name="voices_error_preview_failed">No se pudo reproducir la muestra</string>
     <string name="voices_error_unknown">Error desconocido</string>
-    <string name="voices_preview_phrase">Hola, soy %1$s.</string>
     <string name="voices_latency_instant">Instantánea</string>
     <string name="voices_latency_quick">Rápida</string>
     <string name="voices_latency_slow">Lenta</string>

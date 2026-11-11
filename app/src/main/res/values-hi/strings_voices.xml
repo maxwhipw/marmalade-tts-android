@@ -46,7 +46,6 @@
     <!-- Preview errors -->
     <string name="voices_error_preview_failed">प्रीव्यू नहीं चल सका</string>
     <string name="voices_error_unknown">अज्ञात गड़बड़ी</string>
-    <string name="voices_preview_phrase">नमस्ते, मैं %1$s हूँ।</string>
     <string name="voices_latency_instant">तुरंत</string>
     <string name="voices_latency_quick">तेज़</string>
     <string name="voices_latency_slow">धीमी</string>

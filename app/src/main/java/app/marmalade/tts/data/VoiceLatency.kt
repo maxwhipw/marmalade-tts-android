@@ -147,8 +147,8 @@ class VoiceLatencyTracker @Inject constructor(
      * `CloudApiEngine.synthesizeStream` — takes longer on longer input, so
      * mixing a two-word confirmation with a pasted article would rank models
      * by what the user happened to speak through them rather than by how
-     * fast they are. The band is centred on the picker's preview phrase
-     * ("Hello, I'm <name>.") and the notification-sized text this app mostly
+     * fast they are. The band is centred on the picker's preview line
+     * ([PreviewLines]: "Hello, I'm <name>.") and the notification-sized text this app mostly
      * speaks, which is both the comparable case and the common one.
      */
     suspend fun record(voiceId: String, engineName: String, millis: Long, charCount: Int) {

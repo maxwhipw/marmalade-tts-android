@@ -10,6 +10,7 @@ import app.marmalade.tts.data.InstalledVoiceAssets
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.LatencyBucket
+import app.marmalade.tts.data.PreviewLines
 import app.marmalade.tts.data.VoiceLatencySource
 import app.marmalade.tts.data.VoicePath
 import app.marmalade.tts.data.VoicePathResolver
@@ -421,7 +422,7 @@ class AliasViewModel @Inject constructor(
         !voicePaths.resolve(voice.id, voice.engine).isCloud
 
     /** Play [voice] saying [phrase], or stop it if it is the one playing. */
-    fun togglePreview(voice: VoiceMeta, phrase: String) {
+    fun togglePreview(voice: VoiceMeta, phrase: String = PreviewLines.lineFor(voice)) {
         if (canPreview(voice)) previewer.toggle(voice, phrase)
     }
 

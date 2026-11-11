@@ -44,7 +44,6 @@
     <!-- Preview errors -->
     <string name="voices_error_preview_failed">试听失败</string>
     <string name="voices_error_unknown">未知错误</string>
-    <string name="voices_preview_phrase">你好，我是 %1$s。</string>
     <string name="voices_latency_instant">即时</string>
     <string name="voices_latency_quick">较快</string>
     <string name="voices_latency_slow">较慢</string>

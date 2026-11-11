@@ -273,12 +273,7 @@ fun VoicePickerScreen(
             val previewEnabled: (VoiceMeta) -> Boolean =
                 { modelMissingState?.engineName != it.engine }
             val playingId = (previewState as? PreviewState.Playing)?.voiceId
-            val previewPhrase = stringResource(R.string.voices_preview_phrase)
-            val onPreview: (VoiceMeta) -> Unit = { voice ->
-                // spokenName, not displayName — espeak reads a Kokoro flag
-                // emoji out loud ("United States Adam").
-                viewModel.togglePreview(voice, previewPhrase.format(voice.spokenName))
-            }
+            val onPreview: (VoiceMeta) -> Unit = { voice -> viewModel.togglePreview(voice) }
             val canPreview: (VoiceMeta) -> Boolean = viewModel::canPreview
 
             VoiceDrillLevels(pickerState, Modifier.fillMaxSize()) { shown ->
