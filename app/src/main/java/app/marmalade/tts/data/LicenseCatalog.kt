@@ -163,6 +163,13 @@ object LicenseCatalog {
         // third-party code statically linked into libonnxruntime.so, each
         // entry carrying its own license and holder (MIT, BSD, Apache-2.0,
         // MPL-2.0 for Eigen, …). Reproduced verbatim as one text.
+        // Canon's own terms for the 波音リツ recordings (Pocket Japanese's
+        // Ritsu, #172): commercial use and redistribution allowed, no credit
+        // required. Verbatim summary in its per-component text.
+        License(
+            "Canon voice terms", null,
+            "https://www.canon-voice.com/terms/",
+        ),
         License(
             "Third-party notices", null,
             "https://github.com/microsoft/onnxruntime/blob/v1.26.0/ThirdPartyNotices.txt",
@@ -499,6 +506,68 @@ object LicenseCatalog {
                 "\"Jenny\", and where practical \"Jenny (Dioco)\": the voice " +
                 "is named Jenny and credited \"Jenny (Dioco)\" in the voice " +
                 "pickers. Commercial use is permitted.",
+        ),
+        Component(
+            key = "pocket-hi-weights",
+            name = "Pocket TTS Hindi (Saryps Labs) — model weights",
+            role = "Neural voice model (Hindi)",
+            shipsIn = "Engine bundle",
+            licenseId = "CC-BY-4.0",
+            copyright = listOf(
+                "Pocket TTS Hindi by Saryps Labs, based on Kyutai Pocket TTS and trained with AI4Bharat " +
+                    "IndicVoices and Kathbath data (https://huggingface.co/saryps-labs/pocket-tts-hindi)",
+                "Mimi codec: \"Pocket TTS\" by Kyutai (https://huggingface.co/kyutai/pocket-tts)",
+            ),
+            note = "Converted to ONNX from the released weights; the main transformer's " +
+                "feed-forward layers are quantized to 8-bit integers, as Saryps Labs ships them.",
+        ),
+        Component(
+            key = "pocket-ja-weights",
+            name = "Pocket TTS Japanese (takuma104) — model weights",
+            role = "Neural voice model (Japanese)",
+            shipsIn = "Engine bundle",
+            licenseId = "CC-BY-4.0",
+            copyright = listOf(
+                "Pocket TTS Japanese by takuma104 (https://huggingface.co/takuma104/pocket-tts-ja-cc)",
+                "Based on \"Pocket TTS\" by Kyutai (https://huggingface.co/kyutai/pocket-tts)",
+            ),
+            note = "Converted to ONNX from the released weights, including its fine-tuned Mimi " +
+                "decoder; the main transformer is quantized to 8-bit integers.",
+        ),
+        Component(
+            key = "pocket-hi-voices",
+            name = "Pocket TTS Hindi voices (CC-BY-4.0)", role = "Reference voice prompts",
+            shipsIn = "Engine bundle",
+            licenseId = "CC-BY-4.0",
+            copyright = listOf(
+                "Rasa — AI4Bharat, IIT Madras (https://huggingface.co/datasets/ai4bharat/Rasa): " +
+                    "the Hindi female and male voice artists",
+                "Indic Tiny TTS: Hindi — Sulabh Katiyar (https://huggingface.co/sulabhkatiyar/indic-tiny-tts-hindi): " +
+                    "the reference clips are its published samples of the two Rasa voices",
+            ),
+            note = "Voices: Rasa Female, Rasa Male.",
+        ),
+        Component(
+            key = "pocket-ja-voices-ccby",
+            name = "Pocket TTS Japanese voices (CC-BY-4.0)", role = "Reference voice prompts",
+            shipsIn = "Engine bundle",
+            licenseId = "CC-BY-4.0",
+            copyright = listOf(
+                "黄琴海月・黄琴まひろ・黄琴影 ITAコーパス読み上げ音声 (CV.黄鏡博人, れぷりかどーる, " +
+                    "https://replicadoll.studio.site/) (Kurage, Mahiro, Ei)",
+                "FM44 CORPUS by f-matano44 (https://gitlab.com/f-matano44/fm44-corpus) (FM44)",
+                "松風 ITAコーパス読み上げ音声 (Matsukaze): CC BY, version not stated, taken as 4.0",
+            ),
+            note = "Each reference is a 11–14 second cut from the published readings, levelled to -19 LUFS.",
+        ),
+        Component(
+            key = "pocket-ja-voice-ritsu",
+            name = "Pocket TTS Japanese voice Ritsu", role = "Reference voice prompt",
+            shipsIn = "Engine bundle",
+            licenseId = "Canon voice terms",
+            copyright = listOf("波音リツ — カノン (https://www.canon-voice.com/)"),
+            textAsset = "pocket-ritsu.txt",
+            note = "Commercial use and redistribution allowed; no credit required, given anyway.",
         ),
         Component(
             key = "openjtalk-dict",

@@ -30,6 +30,21 @@ Five more (`javert`, `mary`, `rita`, `stephen`, `ramone`) come from the
 **Unmute Voice Donation Project** and are **CC0** — no attribution
 required, but the volunteers who donated their voices have our thanks.
 
+### Pocket TTS Hindi and Japanese voices
+
+The community Pocket models bring voices of their own, each recorded by a
+voice owner who released it for speech synthesis:
+
+- **Hindi** — "Rasa Female" and "Rasa Male" are the Hindi voice artists of
+  **Rasa** (AI4Bharat, IIT Madras; https://huggingface.co/datasets/ai4bharat/Rasa),
+  **CC-BY-4.0**. The reference clips are the published samples of **Indic
+  Tiny TTS: Hindi** by **Sulabh Katiyar**, CC-BY-4.0.
+- **Japanese** — "Kurage", "Mahiro" and "Ei": **黄琴海月・黄琴まひろ・黄琴影
+  ITAコーパス読み上げ音声** (CV.黄鏡博人, れぷりかどーる), CC-BY-4.0.
+  "FM44": **FM44 CORPUS** by **f-matano44**, CC-BY-4.0. "Matsukaze": **松風**'s
+  ITA corpus readings, CC-BY. "Ritsu": **波音リツ** by **カノン** (Canon),
+  whose terms need no credit; thank you all the same.
+
 The upstream `cosette` (Expresso) and `jean` (EARS) voices are
 **CC-BY-NC-4.0 (non-commercial)** and are **not shipped**. Full mapping:
 [`LICENSES/pocket-tts.md`](LICENSES/pocket-tts.md).
@@ -96,6 +111,14 @@ Full detail, including the MIT notice for the weights:
   ONNX, main transformer quantized to 8-bit); model/inference code MIT
   (https://github.com/kyutai-labs/pocket-tts); voices per-license
   (above).
+- **Pocket TTS Hindi** — Saryps Labs. "Pocket TTS Hindi by Saryps Labs,
+  based on Kyutai Pocket TTS and trained with AI4Bharat IndicVoices and
+  Kathbath data. Licensed under CC BY 4.0."
+  (https://huggingface.co/saryps-labs/pocket-tts-hindi); its Mimi codec is
+  Kyutai's (CC-BY-4.0).
+- **Pocket TTS Japanese** — takuma104. Weights CC-BY-4.0
+  (https://huggingface.co/takuma104/pocket-tts-ja-cc), derived from Kyutai's
+  Pocket TTS (CC-BY-4.0).
 - **rhasspy/piper-voices** — the VITS checkpoints the VITS Marmalade
   engine's voice packs are built from (Michael Hansen / Rhasspy, MIT).
   Only the *voice data* is used: the app's inference is its own, and no
