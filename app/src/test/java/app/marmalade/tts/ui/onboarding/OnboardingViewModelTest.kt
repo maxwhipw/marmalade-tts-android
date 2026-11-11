@@ -24,8 +24,13 @@ import app.marmalade.tts.ui.screen.FakeSettings
 import app.marmalade.tts.ui.screen.PreviewState
 import app.marmalade.tts.ui.screen.RecordingPlayer
 import app.marmalade.tts.util.MainDispatcherRule
+import app.marmalade.tts.util.cancelAndJoinScope
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +40,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -267,7 +274,7 @@ class OnboardingViewModelTest {
             vm.installSelected()
             vm.installStates.first { it[KITTEN] is InstallState.Failed }
             val seen = mutableListOf<InstallState?>()
-            backgroundScope.launch(kotlinx.coroutines.Dispatchers.Unconfined) {
+            backgroundScope.launch(Dispatchers.Unconfined) {
                 vm.installStates.collect { seen += it[KITTEN] }
             }
 
@@ -282,7 +289,71 @@ class OnboardingViewModelTest {
 
             // Let the retry finish before the test (and its Main) goes away.
             gate.countDown()
-            vm.installStates.first { it[KITTEN] is InstallState.Failed }
+            vm.cancelAndJoinScope()
+        } finally {
+            gate.countDown()
+            filesRoot.deleteRecursively()
+        }
+    }
+
+    /**
+     * #178: the row's state collector drops the installer's value from before
+     * the install, so it must subscribe before `install` runs. Started with a
+     * plain launch it was queued behind the install (the test Main runs
+     * unconfined, on the installer's IO thread) and could drop the install's
+     * own first state, leaving the row on its placeholder: the flake in
+     * [retryDoesNotShowTheOldFailureAgain]. Here `install` holds its thread
+     * until the download is under way, which made that happen every time.
+     */
+    @Test
+    fun anInstallersFirstStateReachesTheRowHoweverFastItLands() = runTest {
+        val downloading = java.util.concurrent.CountDownLatch(1)
+        val gate = java.util.concurrent.CountDownLatch(1)
+        val filesRoot = kotlin.io.path.createTempDirectory("onboarding-first-state-").toFile()
+        val installer = object : EngineInstaller(
+            filesDir = { filesRoot },
+            engineHandle = { },
+            // Called once the installer has published its Downloading.
+            httpFetcher = { _ ->
+                downloading.countDown()
+                gate.await()
+                throw java.io.IOException("net dropped")
+            },
+        ) {
+            var run: Deferred<Result<Unit>>? = null
+
+            override fun usableSpaceBytes(dir: java.io.File): Long = Long.MAX_VALUE
+
+            override suspend fun install(
+                engineName: String,
+                language: String?,
+                onProgress: (InstallState.Downloading) -> Unit,
+            ): Result<Unit> {
+                val run = CoroutineScope(Dispatchers.IO).async { realInstall(engineName, language, onProgress) }
+                this.run = run
+                // A plain block: runBlocking would run the queued collector first.
+                downloading.await(10, java.util.concurrent.TimeUnit.SECONDS)
+                return run.await()
+            }
+
+            suspend fun realInstall(engineName: String, language: String?, onProgress: (InstallState.Downloading) -> Unit) =
+                super.install(engineName, language, onProgress)
+        }
+        try {
+            val vm = newViewModel(installer = installer)
+            vm.retry(KITTEN)
+            withContext(Dispatchers.Default) {
+                withTimeoutOrNull(10_000) {
+                    vm.installStates.first { (it[KITTEN] as? InstallState.Downloading)?.totalBytes?.let { n -> n > 0 } == true }
+                }
+            }
+            val row = vm.installStates.value[KITTEN]
+            assertTrue("the row stayed on its placeholder: $row", (row as? InstallState.Downloading)?.totalBytes?.let { it > 0 } == true)
+
+            // Let the install finish before the test (and its Main) goes away.
+            gate.countDown()
+            installer.run?.await()
+            vm.cancelAndJoinScope()
         } finally {
             gate.countDown()
             filesRoot.deleteRecursively()
@@ -716,24 +787,24 @@ class OnboardingViewModelTest {
 
     @Test
     fun untickingALanguageUnticksItsPickUnlessTheUserTickedIt() = runTest {
-        // The 6a's case: Japanese from the phone and Gboard, Kokoro its pick.
+        // The 6a's case: Japanese from the phone and Gboard, Pocket Japanese its pick (#172).
         val languages = MutableStateFlow(listOf(Locale.US, Locale.JAPAN))
         val vm = newViewModel(languageFlow = languages)
         vm.probeDone.first { it }
-        assertEquals(setOf(KITTEN, KOKORO), vm.selectedEngineIds.value)
+        assertEquals(setOf(KITTEN, POCKET_JA), vm.selectedEngineIds.value)
 
         languages.value = listOf(Locale.US)
 
-        assertTrue("Kokoro waits behind Show more: it speaks no English (#171)", KOKORO in vm.engines.value.behindShowMore())
-        assertEquals("but no longer ticked", setOf(KITTEN), vm.selectedEngineIds.value)
+        assertTrue("Pocket Japanese moves behind Show more", POCKET_JA in vm.engines.value.behindShowMore())
+        assertEquals("and is no longer ticked", setOf(KITTEN), vm.selectedEngineIds.value)
 
         // Ticked by the user, it stays ticked when its language goes.
         languages.value = listOf(Locale.US, Locale.JAPAN)
         vm.toggle(POCKET)
-        vm.toggle(KOKORO) // off
-        vm.toggle(KOKORO) // on again, by hand
+        vm.toggle(POCKET_JA) // off
+        vm.toggle(POCKET_JA) // on again, by hand
         languages.value = listOf(Locale.US)
-        assertEquals(setOf(KITTEN, KOKORO, POCKET), vm.selectedEngineIds.value)
+        assertEquals(setOf(KITTEN, POCKET_JA, POCKET), vm.selectedEngineIds.value)
     }
 
     @Test
@@ -779,18 +850,18 @@ class OnboardingViewModelTest {
     }
 
     @Test
-    fun aSlowJapanesePhoneIsOfferedKokoroWithTheSlowWarning() = runTest {
+    fun aSlowJapanesePhoneIsOfferedPocketJapaneseWithTheSlowWarning() = runTest {
         val vm = newViewModel(
             speedGuesses = true, deviceProbe = FakeDeviceProbe(DeviceProbe(measuredKittenRtf = 0.9, computeScore = 4.0)),
             languages = listOf(Locale.JAPAN),
         )
         vm.probeDone.first { it }
 
-        val kokoro = vm.engines.value.first()
-        assertEquals(KOKORO, kokoro.descriptor.name)
-        assertTrue(kokoro.showsRecommended)
-        assertTrue("its only native engine, slow here", kokoro.mayBeSlow)
-        assertEquals(setOf(KOKORO), vm.selectedEngineIds.value)
+        val pocketJa = vm.engines.value.first()
+        assertEquals(POCKET_JA, pocketJa.descriptor.name)
+        assertTrue(pocketJa.showsRecommended)
+        assertTrue("the fastest native engine, slow here", pocketJa.mayBeSlow)
+        assertEquals(setOf(POCKET_JA), vm.selectedEngineIds.value)
     }
 
     @Test
@@ -1068,10 +1139,10 @@ class OnboardingViewModelTest {
             languages = listOf(Locale.JAPAN),
         )
         japanese.probeDone.first { it }
-        val kokoro = japanese.engines.value.first()
-        assertEquals(KOKORO, kokoro.descriptor.name)
-        assertTrue(kokoro.showsRecommended)
-        assertFalse("no slow warning on a guess", kokoro.mayBeSlow)
+        val pocketJa = japanese.engines.value.first()
+        assertEquals(POCKET_JA, pocketJa.descriptor.name)
+        assertTrue(pocketJa.showsRecommended)
+        assertFalse("no slow warning on a guess", pocketJa.mayBeSlow)
     }
 
     // -- voice step: only what can actually speak ---------------------------
@@ -1157,6 +1228,7 @@ class OnboardingViewModelTest {
         const val KOKORO_DE = KokoroGermanVoiceCatalog.ENGINE
         const val POCKET = PocketVoiceCatalog.ENGINE
         val POCKET_DE = PocketLanguages.GERMAN.engine
+        val POCKET_JA = PocketLanguages.JAPANESE.engine
         const val VITS = VoicePackCatalog.VITS_MARMALADE_ENGINE
 
         /** The engine's default pack — released for v1.1. */

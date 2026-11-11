@@ -55,8 +55,8 @@ class PocketVoiceCatalogTest {
     }
 
     @Test
-    fun `every Pocket language offers the same seven and retires the VCTK voices onto its own Mary`() {
-        for (language in PocketLanguages.all) {
+    fun `every Kyutai Pocket language offers the same seven and retires the VCTK voices onto its own Mary`() {
+        for (language in PocketLanguages.all.filter { it.ownVoices.isEmpty() }) {
             assertEquals(
                 PocketVoiceCatalog.voices.map { language.voiceId(it.id.substringAfter(':')) },
                 language.voices.map { it.id },

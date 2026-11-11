@@ -92,9 +92,10 @@ internal object TtsLocales {
      * then the rest. Within an engine the
      * first catalog row for the language wins, which keeps the choice stable
      * across calls, except that a Pocket engine speaks with [preferVoiceKey]
-     * when it has that voice: every Pocket language has English Pocket's
+     * when it has that voice: Kyutai's Pocket languages have English Pocket's
      * voices, so a user who reads in Pocket's Jenny hears Jenny in German
-     * too. English Pocket is English's own Pocket (#171), ahead of Kitten,
+     * too (Hindi and Japanese have their own voices, so they start at their
+     * first). English Pocket is English's own Pocket (#171), ahead of Kitten,
      * and speaks [PocketVoiceCatalog.ENGLISH_DEFAULT_KEY] unless there's a
      * Pocket voice to keep; with one (a Pocket German primary reading
      * English) it keeps that voice.
@@ -138,11 +139,15 @@ internal object TtsLocales {
     /**
      * The voice key a Pocket language engine should keep for a user on
      * [voiceId] ([defaultVoiceFor]'s `preferVoiceKey`): the key when the
-     * voice is a Pocket one (English or a language), else null.
+     * voice is one of English Pocket's, in English or a language that shares
+     * them, else null. Hindi's and Japanese's own voices (#172) exist nowhere
+     * else, so there is no voice to keep, and their users reading another
+     * language get that language's usual order.
      */
     fun pocketVoiceKeyOf(voiceId: String?): String? {
         val engine = voiceId?.substringBefore(':', "") ?: return null
-        return if (PocketLanguages.isPocket(engine)) voiceId.substringAfter(':') else null
+        if (!PocketLanguages.isPocket(engine) || PocketLanguages.byEngine(engine)?.ownVoices?.isNotEmpty() == true) return null
+        return voiceId.substringAfter(':')
     }
 
     /** `Locale` to hand the framework for a voice's `languageCode`. */

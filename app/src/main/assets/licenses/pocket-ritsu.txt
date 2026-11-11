@@ -1,0 +1,31 @@
+Ritsu — Pocket TTS Japanese preset voice (voices/ritsu.wav)
+
+The voice's reference recording is a 13-second cut from the talk corpus
+recordings (ITA corpus readings) of 波音リツ (Namine Ritsu), recorded and
+published by カノン (Canon), https://www.canon-voice.com/voicebanks/.
+Pocket TTS Japanese speaks in this voice by conditioning on the recording;
+no model was trained on it. The corpus's 声優統計 readings (CC BY-SA 4.0)
+are not used.
+
+
+TERMS
+
+Verbatim from Canon's terms of use (https://www.canon-voice.com/terms/,
+read 2026-11-11), the summary the page says is enough to read:
+
+    性的表現、暴力的表現、政治的表現、宗教的表現など基本的に一切禁止しません
+    商用利用可です。
+    音源の転載、再配布可
+    原音を加工しての転載、再配布可
+    他キャラクターへの声当て可
+    クレジット表記不要
+    一部音素を他キャラクターへ流用可
+    個人的に違法なことはしない方がいいと思う
+    何か問題起きても私は知らんぞ
+    私の個人的な都合で問題があると判断した場合は公開中止、削除してね
+
+In English: sexual, violent, political and religious expression are not
+forbidden; commercial use is allowed; the recordings may be reposted and
+redistributed, also processed; they may voice other characters; no credit
+is required; on request the publisher may ask for a work to be withdrawn.
+The app credits カノン (波音リツ) anyway.

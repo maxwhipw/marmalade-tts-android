@@ -93,7 +93,8 @@ class VoicePathResolver @Inject constructor(
             // falling back to the raw key for a pack the build no longer ships.
             VitsVoiceCatalog.ENGINE ->
                 VoicePackCatalog.voiceByKey(engineName, voiceKey)?.displayName ?: voiceKey
-            PocketVoiceCatalog.ENGINE, in PocketLanguages.engineNames -> PocketVoiceCatalog.displayNameFor(voiceKey)
+            PocketVoiceCatalog.ENGINE -> PocketVoiceCatalog.displayNameFor(voiceKey)
+            in PocketLanguages.engineNames -> PocketLanguages.byEngine(engineName)!!.displayNameFor(voiceKey)
             else -> BuildTypeEngines.voiceLabel(engineName, voiceKey)
                 ?: voiceKey.replaceFirstChar { it.uppercase() }
         }

@@ -25,6 +25,14 @@ class PocketVoiceFallbackTest {
     }
 
     @Test
+    fun `a language with voices of its own falls back to its own default`() {
+        // #172: Japanese Pocket has no Alba.
+        val ja = PocketVoiceFallback(defaultKey = "kurage", isPresent = { it == "kurage" }) { requested, used -> reported += requested to used }
+        assertEquals("kurage", ja.keyFor("alba"))
+        assertEquals(listOf("alba" to "kurage"), reported)
+    }
+
+    @Test
     fun `a cloned voice is never replaced`() {
         assertEquals("cloned-abc", fallback.keyFor("cloned-abc"))
         assertEquals(emptyList<Pair<String, String>>(), reported)

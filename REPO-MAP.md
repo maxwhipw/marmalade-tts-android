@@ -1112,18 +1112,55 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     not even `-`), so each becomes a word instead of an unknown token. English
     Pocket never runs it, so its text is unchanged. Robolectric tests
     (`PocketLanguageTextTest`): a JVM `android.icu` is stubs only.
-  - **Community Pocket models** (#165, none in the app yet): Saryps Labs'
-    Hindi (`saryps-labs/pocket-tts-hindi`) ships the same five ONNX graphs
-    under the same names (no `_dyncache` variants; its `flow_lm_main_int8`
-    quantizes only the MLP, 151 MB) and keeps Kyutai's frozen Mimi.
-    takuma104's Japanese (`pocket-tts-ja-cc`) fine-tuned the Mimi
-    **decoder**, so a Japanese bundle can't reuse English Pocket's
-    `mimi_decoder`; KevinAHM's exporter (MIT) exports it once its config's
-    `replace_characters` (Japanese punctuation to ASCII, which the text step
-    would have to do), `default_temperature`, `capitalize_first_letter` and
-    `append_terminal_punctuation` are set aside. On the 6a both ran with the
-    app's onnxruntime-android 1.26 in a standalone C++ runtime (Hindi RTF
-    0.30, Japanese 0.46, English 0.46 on the same setup).
+  - **Community Pocket models** (#172; found in #165): Saryps Labs' Hindi
+    (`pocket-tts-hi`, `saryps-labs/pocket-tts-hindi` @ 6bff9c1e) and
+    takuma104's Japanese (`pocket-tts-ja`, `pocket-tts-ja-cc` @ 6bfc869a),
+    in `PocketLanguages.all` like Kyutai's six but with **own voices**
+    (`PocketLanguage.ownVoices`): Hindi `rasa_female` (default), `rasa_male`;
+    Japanese `kurage` (default), `mahiro`, `ei`, `ritsu`, `fm44`,
+    `matsukaze` (Hadou held back: his licence bans religious use). Keys are
+    voice ids, never rename them. Everything that assumed English Pocket's
+    keys asks the language now: the fallback voice and install check
+    (`PocketLanguages.defaultVoiceKeyFor`), installed keys
+    (`PocketVoiceFiles.presentKeys(dir, keys)`), credits and names
+    (`PocketLanguage.creditFor` / `displayNameFor`), and
+    `TtsLocales.pocketVoiceKeyOf` returns null for them (no twin voice to
+    keep). `retiredVoices` is empty for them. Not in `PREFERRED_ENGINE`, so
+    they answer before Kokoro.
+    - **Bundles** (tooling kept in `~/coding/scratch/c172/tools/` on the
+      hub, `build_bundle.py`, run on the build machine): re-exported from the safetensors with KevinAHM's
+      exporter (the #68 recipe, `--exact` fails at 2e-6 on the encoder, the
+      tolerant run is used), `edit_cache.py` for the symbolic cache. Hindi:
+      `flow_lm_main` int8 on the feed-forward MatMuls only, attention fp32,
+      as Saryps' own release quantizes it; v27's
+      `mimi_decoder_dyncache` byte for byte (`check_codec.py`: Kyutai's
+      codec unchanged). Japanese: every MatMul int8, its **own** decoder
+      (44 decoder tensors differ) through `edit_cache.py mimi`. The engine
+      needs nothing for that: it loads whatever `onnx_files` names.
+    - **Text** (`PocketLanguageText.prepare` before chunking, `.forModel`
+      after, wired through `PocketEngine.modelText` at every
+      `tokenizer.encode`): Hindi's tokenizer is Devanagari only (no digits,
+      no punctuation, no Latin, no byte fallback), so `PocketHindiText`
+      spells numbers, times, dates, ₹/$/€/£ and % in Hindi (ICU spellout
+      `hi`, lakh/crore), Latin letters as Hindi letter names, and after
+      chunking keeps only Devanagari (the danda goes). Japanese keeps 。 for
+      the chunker (TextChunker splits there without a space) and gets its
+      `replace_characters` after chunking, plus the spaces between sentences
+      removed. Japanese digits stay digits: the model reads them (Whisper
+      read 2026年11月10日, 18時30分に3人, 1,250円 back from renders), but
+      thousands separators go after chunking: with them it sometimes reads
+      "3,500" as "3, 500".
+      `bundle.json` keys `append_terminal_punctuation` (Hindi false) and
+      `capitalize_first_letter` (Japanese false) are honoured. The fallback
+      splitter (`SENTENCE_SPLIT_REGEX`, `COMMA_SPLIT_REGEX`) and
+      `PocketLineBreaks` know 。！？、 and the danda. The Kotlin tokenizer
+      always applies NFKC; Japanese's model says `identity`, harmless for
+      its text.
+    - **Not uploaded**: the catalog points at engines release v32
+      (`pocket-tts-hi-v2026_09.tar.gz`, `pocket-tts-ja-v2026_10.tar.gz`);
+      until Max's yes and the upload, those downloads 404.
+    - **6a**: in-app RTF ~0.42–0.55 (both), first sound ~0.35–0.6 s; in
+      #165's standalone C++ runtime Hindi ran at 0.30, Japanese 0.46.
   - **Kyutai's small English models** (#174, none in the app yet:
     `english_{18m,7m,2m}[_refl]_2026-10` in the ungated repo) export to the
     same five graph names, but PocketEngine would need changes: the model
@@ -2542,6 +2579,22 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   Marmalade code.
 
 ## Known quirks / recent gotchas
+
+- **ViewModel tests run Main unconfined, on the installer's IO threads
+  (#178).** `MainDispatcherRule` sets `UnconfinedTestDispatcher`, so a VM
+  coroutine resumed from a `withContext(Dispatchers.IO)` keeps running on that
+  IO thread, inside the coroutines unconfined event loop. A plain `launch` made
+  there is queued until the coroutine suspends, so a collector meant to
+  subscribe *before* the call it watches (onboarding's `drop(1)` of the
+  installer's stale state) can subscribe after it and drop the real first
+  state. Start such collectors with `CoroutineStart.UNDISPATCHED`. A derived
+  `stateIn` read with `.value` right after a `join()` can likewise lag: wait on
+  the flow instead. And don't `runBlocking` to force an ordering in a test: it
+  drains that queue. A test that leaves real installer work running must end
+  with `vm.cancelAndJoinScope()` (`util/ViewModelScopes.kt`): that work
+  resumes the VM through Main when it ends, and after the rule resets Main
+  the resume throws into whichever test runs next
+  (`UncaughtExceptionsBeforeTest`).
 
 - **A reordered lazy list hides its new first item (#99).** `LazyColumn`
   keeps the previously first visible key in view, so when the phone check
