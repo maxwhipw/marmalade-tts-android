@@ -6,6 +6,9 @@ import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.SharedVoices
 import app.marmalade.tts.engine.PocketEngine
 import java.io.File
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -59,6 +62,22 @@ internal object PocketVoiceFiles {
         } else {
             SharedVoices.forEngine(engine).mapTo(HashSet()) { it.key }
         }
+    }
+
+    /**
+     * Whether the embedding file [emb] is whole: its frame-count header
+     * matches its size (`4 + frames × conditioningDim × 4` bytes), what
+     * PocketEngine's reader requires. An embedding-only voice (#175) whose
+     * file fails this can't be rebuilt, so the install check calls the
+     * download Corrupt and the user is offered a reinstall.
+     */
+    fun embIsWhole(emb: File, conditioningDim: Int): Boolean {
+        val size = emb.length()
+        if (!emb.isFile || size < 4L) return false
+        val header = ByteArray(4)
+        RandomAccessFile(emb, "r").use { it.readFully(header) }
+        val frames = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN).int
+        return frames > 0 && size == 4L + frames.toLong() * conditioningDim * 4L
     }
 
     private val CATALOG_IDS: Set<String> =

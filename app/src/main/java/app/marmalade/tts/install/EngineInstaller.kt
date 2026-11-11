@@ -1953,6 +1953,11 @@ open class EngineInstaller @Inject constructor(
         if (!File(dir, "voices/$defaultVoiceKey.wav").let { it.isFile && it.length() > 0L }) return InstallState.Corrupt
         for (name in bundleSpec.predefinedVoices) {
             if (!PocketVoiceFiles.has(dir, name)) return InstallState.Corrupt
+            // An embedding-only voice can't be rebuilt: a damaged file needs a reinstall.
+            val embOnly = !File(dir, "voices/$name.wav").isFile
+            if (embOnly && !PocketVoiceFiles.embIsWhole(File(dir, "voice_cache/$name.emb"), bundleSpec.conditioningDim)) {
+                return InstallState.Corrupt
+            }
         }
         return InstallState.Installed
     }
