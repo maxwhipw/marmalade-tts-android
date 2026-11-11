@@ -971,6 +971,40 @@ class MarmaladeTtsServiceTest {
         assertTrue(fakeEngine.calls.isEmpty())
     }
 
+    /**
+     * #171, pinned for Max: a phone with only Kokoro (no Pocket, no Kitten).
+     * English still reports available (any installed voice reads it), but
+     * there is no English voice to name as its default; with no alias yet,
+     * English is read by Kokoro's first voice, in another language's accent;
+     * an alias start-up moved to Pocket's Mary fails until Pocket is
+     * downloaded. Spanish isn't supported at all.
+     */
+    @Test
+    fun kokoroOnly_englishHasNoVoiceOfItsOwnAndSpanishNone() {
+        fakeEngine.synthesizeException = EngineNotInstalledException(KittenDirectVoiceCatalog.ENGINE)
+
+        assertEquals(TextToSpeech.LANG_COUNTRY_AVAILABLE, service.onIsLanguageAvailable("eng", "USA", ""))
+        assertEquals(TextToSpeech.LANG_AVAILABLE, service.onIsLanguageAvailable("en", "GB", ""))
+        assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("spa", "ESP", ""))
+        assertEquals("", service.onGetDefaultVoiceNameFor("eng", "USA", ""))
+        assertEquals(TextToSpeech.LANG_COUNTRY_AVAILABLE, service.onIsLanguageAvailable("fra", "FRA", ""))
+
+        fakeKokoroDirectEngine.nextPcm = ShortArray(1024)
+        service.onSynthesizeText(newRequestWithLanguage("hello world", "eng", "USA"), FakeSynthesisCallback())
+        val voice = fakeKokoroDirectEngine.calls.single().second
+        assertEquals(KokoroDirectVoiceCatalog.voices.first().id, voice)
+
+        installPrimary(engine = PocketVoiceCatalog.ENGINE, voiceId = PocketVoiceCatalog.voiceId("mary"), phonemizationLanguage = null)
+        val callback = FakeSynthesisCallback()
+        service.onSynthesizeText(newRequestWithLanguage("hello world", "eng", "USA"), callback)
+        // It fails without audio. (This fixture registers no Pocket engine, so
+        // the error comes by way of the default engine, not Pocket's own
+        // not-installed check.)
+        assertTrue(callback.events.toString(), callback.events.any { it is FakeSynthesisCallback.Event.Error })
+        assertTrue(callback.events.none { it is FakeSynthesisCallback.Event.AudioAvailable })
+        assertEquals(1, fakeKokoroDirectEngine.calls.size)
+    }
+
     @Test
     fun noPrimaryAndKittenMissing_fallsBackToAnInstalledEnglishVoice() {
         // Setup not finished (no primary alias) and Kitten not downloaded:
