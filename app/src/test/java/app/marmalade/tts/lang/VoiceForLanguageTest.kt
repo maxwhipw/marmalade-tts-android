@@ -5,8 +5,10 @@ import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceMeta
+import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.lang.VoiceDecision.Reason
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,14 +25,16 @@ import org.junit.Test
  */
 class VoiceForLanguageTest {
 
-    private val kokoro = KokoroDirectVoiceCatalog.ENGINE
 
     // English is Pocket's since Kokoro's English voices retired (#171).
     private val heart = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("mary") }
     private val emma = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("jenny") }
         .copy(languageCode = "en-GB")
-    private val xiaobei = voice("zf_xiaobei")
-    private val xiaoni = voice("zf_xiaoni")
+    // Mandarin is the VITS Chaowen pack's since Kokoro's Mandarin retired (#171,
+    // #173); a second Mandarin voice, for the tests that need two, is made up.
+    private val vits = VitsVoiceCatalog.ENGINE
+    private val chaowen = VitsVoiceCatalog.voices.first { it.id == VitsVoiceCatalog.voiceId(VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id) }
+    private val secondZh = chaowen.copy(id = VitsVoiceCatalog.voiceId("zh-second"), displayName = "Second")
     private val dora = voice("pf_dora")
 
     private val heartAlias = alias("id-heart", heart, speed = 1.1f, createdAt = 1)
@@ -62,36 +66,36 @@ class VoiceForLanguageTest {
 
     @Test
     fun `an unsupported language moves to an installed voice that speaks it`() {
-        val decision = choose("zh", heartAlias, heart, pickable = listOf(heart, xiaobei, xiaoni))
+        val decision = choose("zh", heartAlias, heart, pickable = listOf(heart, chaowen, secondZh))
 
-        assertEquals(VoiceChoice.Installed(xiaobei.id, kokoro), decision.voice)
+        assertEquals(VoiceChoice.Installed(chaowen.id, vits), decision.voice)
         assertEquals(Reason.InstalledVoice, decision.reason)
     }
 
     @Test
     fun `another alias that speaks it beats an installed voice`() {
-        val zhAlias = alias("id-ni", xiaoni, speed = 0.9f, createdAt = 2)
+        val zhAlias = alias("id-ni", secondZh, speed = 0.9f, createdAt = 2)
 
         val decision = choose(
             "zh", heartAlias, heart,
             aliases = listOf(heartAlias, zhAlias),
-            pickable = listOf(heart, xiaobei, xiaoni),
+            pickable = listOf(heart, chaowen, secondZh),
         )
 
-        assertEquals(VoiceChoice.Alias("id-ni", xiaoni.id, kokoro, 0.9f), decision.voice)
+        assertEquals(VoiceChoice.Alias("id-ni", secondZh.id, vits, 0.9f), decision.voice)
         assertEquals(Reason.OtherAlias, decision.reason)
     }
 
     /** The alias list's own order (createdAt), first match wins. */
     @Test
     fun `the first matching alias in list order wins`() {
-        val first = alias("id-a", xiaobei, createdAt = 2)
-        val second = alias("id-b", xiaoni, createdAt = 3)
+        val first = alias("id-a", chaowen, createdAt = 2)
+        val second = alias("id-b", secondZh, createdAt = 3)
 
         val decision = choose(
             "zh", heartAlias, heart,
             aliases = listOf(heartAlias, first, second),
-            pickable = listOf(heart, xiaobei, xiaoni),
+            pickable = listOf(heart, chaowen, secondZh),
         )
 
         assertEquals("id-a", (decision.voice as VoiceChoice.Alias).aliasId)
@@ -100,15 +104,15 @@ class VoiceForLanguageTest {
     /** An alias whose voice isn't on disk (engine uninstalled) can't speak anything. */
     @Test
     fun `an alias whose voice is not pickable is skipped`() {
-        val stale = alias("id-stale", xiaoni, createdAt = 2)
+        val stale = alias("id-stale", secondZh, createdAt = 2)
 
         val decision = choose(
             "zh", heartAlias, heart,
             aliases = listOf(heartAlias, stale),
-            pickable = listOf(heart, xiaobei),
+            pickable = listOf(heart, chaowen),
         )
 
-        assertEquals(VoiceChoice.Installed(xiaobei.id, kokoro), decision.voice)
+        assertEquals(VoiceChoice.Installed(chaowen.id, vits), decision.voice)
     }
 
     @Test
@@ -121,7 +125,7 @@ class VoiceForLanguageTest {
 
     @Test
     fun `a primary voice with no catalog row keeps the primary`() {
-        val decision = choose("zh", heartAlias, primaryVoice = null, pickable = listOf(xiaobei))
+        val decision = choose("zh", heartAlias, primaryVoice = null, pickable = listOf(chaowen))
 
         assertEquals(VoiceChoice.Primary, decision.voice)
         assertEquals(Reason.PrimaryVoiceUnknown, decision.reason)
@@ -139,9 +143,9 @@ class VoiceForLanguageTest {
             gender = "female",
         )
 
-        val decision = choose("zh", primary = null, primaryVoice = kittenDefault, pickable = listOf(xiaobei))
+        val decision = choose("zh", primary = null, primaryVoice = kittenDefault, pickable = listOf(chaowen))
 
-        assertEquals(VoiceChoice.Installed(xiaobei.id, kokoro), decision.voice)
+        assertEquals(VoiceChoice.Installed(chaowen.id, vits), decision.voice)
     }
 
     /**
@@ -174,13 +178,13 @@ class VoiceForLanguageTest {
         assertEquals(Reason.NoVoiceForLanguage, decision.reason)
 
         // ...and a later on-device alias that speaks it still wins.
-        val xiaobeiAlias = alias("id-xiaobei", xiaobei, createdAt = 3)
+        val chaowenAlias = alias("id-chaowen", chaowen, createdAt = 3)
         val onDevice = choose(
             "zh", heartAlias, heart,
-            aliases = listOf(heartAlias, cloudAlias, xiaobeiAlias),
-            pickable = listOf(heart, cloudZh, xiaobei),
+            aliases = listOf(heartAlias, cloudAlias, chaowenAlias),
+            pickable = listOf(heart, cloudZh, chaowen),
         )
-        assertEquals("id-xiaobei", (onDevice.voice as VoiceChoice.Alias).aliasId)
+        assertEquals("id-chaowen", (onDevice.voice as VoiceChoice.Alias).aliasId)
     }
 
     /** A cloud alias the user made primary is still used when it speaks the language. */
@@ -196,7 +200,7 @@ class VoiceForLanguageTest {
         )
         val cloudPrimary = alias("id-cloud", cloudZh)
 
-        val decision = choose("zh", cloudPrimary, cloudZh, pickable = listOf(cloudZh, xiaobei))
+        val decision = choose("zh", cloudPrimary, cloudZh, pickable = listOf(cloudZh, chaowen))
 
         assertEquals(VoiceChoice.Primary, decision.voice)
         assertEquals(Reason.PrimarySupports, decision.reason)
@@ -245,9 +249,9 @@ class VoiceForLanguageTest {
         )
         assertEquals("en-US", VoiceForLanguage.spokenLanguage(cloudHeart))
 
-        val decision = choose("zh", alias("id-cloud-heart", cloudHeart), cloudHeart, pickable = listOf(xiaobei))
+        val decision = choose("zh", alias("id-cloud-heart", cloudHeart), cloudHeart, pickable = listOf(chaowen))
 
-        assertEquals(VoiceChoice.Installed(xiaobei.id, kokoro), decision.voice)
+        assertEquals(VoiceChoice.Installed(chaowen.id, vits), decision.voice)
     }
 
     @Test
@@ -273,10 +277,10 @@ class VoiceForLanguageTest {
 
     @Test
     fun `the log line names the language, the primary and the choice`() {
-        val decision = choose("zh", heartAlias, heart, pickable = listOf(xiaobei))
+        val decision = choose("zh", heartAlias, heart, pickable = listOf(chaowen))
 
         assertEquals(
-            "article lang=zh primary=${heart.id} unsupported -> $kokoro:zf_xiaobei (installed voice)",
+            "article lang=zh primary=${heart.id} unsupported -> ${chaowen.id} (installed voice)",
             VoiceForLanguage.describe("article", decision, heart.id),
         )
     }

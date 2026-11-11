@@ -31,6 +31,7 @@ import app.marmalade.tts.engine.kitten.KittenDirectEngine
 import app.marmalade.tts.engine.kokoro.KokoroDirectEngine
 import app.marmalade.tts.engine.kokoro.KokoroGermanEngine
 import app.marmalade.tts.engine.vits.VitsDirectEngine
+import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.lang.LangDetector
 import app.marmalade.tts.lang.LanguageRoute
 import app.marmalade.tts.preprocessing.EngineProfiles
@@ -1240,25 +1241,25 @@ class MarmaladeTtsServiceTest {
     fun onSynthesizeText_autoAliasOnEnglishOnlyEngineReroutesForCapability() {
         // A model trained on the language beats an accent, so an
         // auto-detect Kitten alias hands a non-English utterance to an
-        // installed Kokoro voice of that language — the one case where
-        // detection is allowed to change the voice.
+        // installed voice of that language — the one case where detection
+        // is allowed to change the voice. Chinese is the VITS Chaowen pack's
+        // since Kokoro's Mandarin retired (#171, #173).
         installKittenPrimary(phonemizationLanguage = "auto")
-        fakeKokoroDirectEngine.nextPcm = ShortArray(1024)
+        fakeVits.installedPacks = listOf(VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id)
+        fakeVits.nextPcm = ShortArray(1024)
 
         val request = SynthesisRequest("今天天气很好，我们去公园散步吧", Bundle())
         service.onSynthesizeText(request, FakeSynthesisCallback())
 
         assertEquals(0, fakeEngine.calls.size)
-        assertEquals("kokoro-direct-v1_0:zf_xiaobei", fakeKokoroDirectEngine.calls.single().second)
-        // Han runs go through lexicon-zh whatever espeak is set to; the
-        // catalog's per-voice code is what rides along.
-        assertEquals("en-us", fakeKokoroDirectEngine.languages.single())
+        assertEquals(0, fakeKokoroDirectEngine.calls.size)
+        assertEquals(VitsVoiceCatalog.voiceId(VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id), fakeVits.calls.single().second)
     }
 
     @Test
     fun onSynthesizeText_autoAliasWithNoVoiceForTheLanguageStaysPut() {
         installKittenPrimary(phonemizationLanguage = "auto")
-        // Nothing Kokoro is installed → no Chinese voice to reroute to.
+        // No Chaowen pack (nor Kokoro) installed → no Chinese voice to reroute to.
         fakeKokoroDirectEngine.synthesizeException =
             EngineNotInstalledException(KokoroDirectVoiceCatalog.ENGINE)
         fakeEngine.nextPcm = ShortArray(1024)

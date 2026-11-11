@@ -100,15 +100,15 @@ class SharedLanguageRuleTest {
     }
 
     @Test
-    fun `T6 Hong Kong Chinese is Cantonese - not Kokoro's Mandarin, so the English fallback`() {
+    fun `T6 Hong Kong Chinese is Cantonese - not Mandarin, so the English fallback`() {
         val t6 = listing(system = listOf("zh-HK"))
         assertTrue(t6.recommendation.fallback)
         assertEquals(listOf(Locale.forLanguageTag("zh-HK")), t6.recommendation.unspoken)
         assertEquals("the English engines stand in", englishList, t6.shown)
         assertEquals(emptyList<Locale>(), t6.recommendation.languagesOf(kokoro))
-        // Mandarin, by contrast, gets the engines that speak it: VITS
-        // (chaowen, #173), the pick, then Kokoro.
-        assertEquals(listOf(vits, kokoro), listing(system = listOf("zh-TW")).shown)
+        // Mandarin, by contrast, gets the engine that speaks it: VITS
+        // (chaowen, #173), since Kokoro's Mandarin retired (#171).
+        assertEquals(listOf(vits), listing(system = listOf("zh-TW")).shown)
     }
 
     @Test

@@ -383,11 +383,12 @@ object EngineCatalog {
         speedTier = SpeedTier.MODERATE,
         quality = QualityGrade.EXCELLENT,
         // The distinct locales KokoroDirectVoiceCatalog still offers: English
-        // and Spanish left in #171 (Pocket took them over). Ordered for the
-        // info dialog: French, Italian, Hindi, Portuguese (Brazil), Japanese,
-        // Mandarin. Pinned to the voice catalog by EngineCatalogTest.
+        // and Spanish left in #171 (Pocket took them over), Mandarin too
+        // (VITS chaowen, #173). Ordered for the info dialog: French, Italian,
+        // Hindi, Portuguese (Brazil), Japanese. Pinned to the voice catalog
+        // by EngineCatalogTest.
         languageCodes = listOf(
-            "fr-FR", "it-IT", "hi-IN", "pt-BR", "ja-JP", "zh-CN",
+            "fr-FR", "it-IT", "hi-IN", "pt-BR", "ja-JP",
         ),
         // Partial-support tier (Max, 2026-09-20, v1.1.0): the multilingual
         // voices can phonemize German and Bulgarian — intelligible but
