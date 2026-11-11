@@ -367,4 +367,19 @@ class VitsPhonemeIdsTest {
             encoded.ids.toList(),
         )
     }
+
+    @Test
+    fun pinyinPadsPerSyllableWithNoPadAfterBos() {
+        // Desktop ids (Piper 1.8 + g2pW, chaowen) for 今天天气很好。:
+        // j in 1 _ t ian 1 _ t ian 1 _ q i 4 _ h en 3 _ h ao 3 _ 。 _
+        val pinyinMap = VitsTestFixtures.config("zh-chaowen-medium").phonemeIdMap
+        val units = listOf("jin1", "tian1", "tian1", "qi4", "hen3", "hao3")
+            .map(MandarinPinyin::syllable) + PinyinUnit.Mark("。")
+        val encoded = VitsPhonemeIds.encodePinyin(units, pinyinMap)
+        assertEquals(
+            listOf(1, 15, 45, 64, 0, 9, 44, 64, 0, 9, 44, 64, 0, 16, 39, 67, 0, 14, 35, 66, 0, 14, 32, 66, 0, 69, 0, 2),
+            encoded.ids.toList(),
+        )
+        assertTrue(encoded.missing.isEmpty())
+    }
 }

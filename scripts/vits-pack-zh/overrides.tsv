@@ -1,0 +1,40 @@
+# Marmalade corrections to the pinyin dictionary: <han>\t<numbered pinyin>.
+# Each was found wrong by the parity runs against chaowen's training sentences
+# (#173). Standard mainland readings only: where g2pW (the model's training
+# front end) gives a Taiwan reading (和 han4, 期 qi2), we keep the mainland one.
+#
+# Standalone defaults: pinyin-data lists the rarer reading first.
+似	si4
+长	chang2
+调	tiao2
+铺	pu1
+谁	shei2
+# Phrase rows that maximum matching picks in the wrong sense
+# (谁都会有 is not "metropolis", 花瓣落下 is not "left behind").
+都会	dou1 hui4
+落下	luo4 xia4
+落了	luo4 le5
+# Neutral tones the phrase data lacks and the training transcripts have.
+谢谢	xie4 xie5
+东西	dong1 xi5
+不好意思	bu4 hao3 yi4 si5
+耳朵	er3 duo5
+下巴	xia4 ba5
+嘴巴	zui3 ba5
+眨巴	zha3 ba5
+一会儿	yi4 hui3 er5
+# Common words ending in a numeral 一 that the phrase data lacks: without
+# them 统一的 reads as 统 + sandhi 一 (yi2).
+统一	tong3 yi1
+唯一	wei2 yi1
+之一	zhi1 yi1
+初一	chu1 yi1
+周一	zhou1 yi1
+星期一	xing1 qi1 yi1
+礼拜一	li3 bai4 yi1
+专一	zhuan1 yi1
+归一	gui1 yi1
+逐一	zhu2 yi1
+# Interjection 嗯: its readings (ńg, ňg, ǹg) have no tokens; the training
+# transcripts say en1.
+嗯	en1

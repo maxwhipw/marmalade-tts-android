@@ -1,0 +1,66 @@
+# Mandarin front end cases: <text>\t<expected units>. Syllables are numbered
+# pinyin (ü as v, 5 = neutral), marks are themselves. Checked by hand (#173).
+# Erhua is its own er1 syllable; 儿 meaning "child" keeps er2.
+花儿。	hua1 er1 。
+一点儿	yi4 dian3 er1
+这儿有花儿	zhe4 er1 you3 hua1 er1
+女儿	nv3 er2
+儿子	er2 zi5
+# No 3-3 sandhi: the training transcripts keep both third tones.
+很好	hen3 hao3
+展览馆	zhan3 lan3 guan3
+# 一 and 不 sandhi, and 一 as a numeral.
+一个	yi2 ge5
+一起	yi4 qi3
+一天	yi4 tian1
+一本书	yi4 ben3 shu1
+看一看	kan4 yi2 kan4
+第一	di4 yi1
+十一	shi2 yi1
+统一的	tong3 yi1 de5
+一月一日	yi1 yue4 yi1 ri4
+一九八四年	yi1 jiu3 ba1 si4 nian2
+不是	bu2 shi4
+不好	bu4 hao3
+好不好	hao3 bu4 hao3
+# Polyphones settled by phrases and context.
+银行	yin2 hang2
+行走	xing2 zou3
+长大	zhang3 da4
+很长	hen3 chang2
+长着长脖子	zhang3 zhe5 chang2 bo2 zi5
+还是	hai2 shi4
+还钱	huan2 qian2
+重要	zhong4 yao4
+重新	chong2 xin1
+快乐	kuai4 le4
+音乐	yin1 yue4
+谁都会来	shei2 dou1 hui4 lai2
+大米为原料	da4 mi3 wei2 yuan2 liao4
+为您服务	wei4 nin2 fu2 wu4
+# Neutral tones.
+爸爸妈妈	ba4 ba5 ma1 ma5
+这个人	zhe4 ge5 ren2
+整个世界	zheng3 ge4 shi4 jie4
+慢慢地走	man4 man4 de5 zou3
+跑得快	pao3 de5 kuai4
+可以么？	ke3 yi3 ma5 ？
+谢谢	xie4 xie5
+# ü finals and zero initials.
+绿	lv4
+旅游	lv3 you2
+略	lve4
+月	yue4
+去	qu4
+二	er4
+爱	ai4
+# Numbers go through ChineseNumbers first.
+3点45分	san1 dian3 si4 shi2 wu3 fen1
+1250元	yi4 qian1 er4 bai3 wu3 shi2 yuan2
+2026年	er4 ling2 er4 liu4 nian2
+75%	bai3 fen1 zhi1 qi1 shi2 wu3
+# Latin letters are spelled with Mandarin letter names.
+PDF文件	pi4 di4 ai4 fu5 wen2 jian4
+# Marks with a token pass through; quotes, brackets and spaces are dropped.
+他说：“好的”，然后走了…… 真的吗？！	ta1 shuo1 ： hao3 de5 ， ran2 hou4 zou3 le5 … … zhen1 de5 ma5 ？ ！
+（括号）《书名》、顿号；分号	kuo4 hao4 shu1 ming2 、 dun4 hao4 ； fen1 hao4
