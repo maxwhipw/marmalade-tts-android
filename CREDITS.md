@@ -8,6 +8,14 @@ attribution that some licenses (notably CC-BY-4.0) require.
 
 ## Voice data — attribution required
 
+**The shared Pocket voices (#175).** Every Pocket engine can speak with
+every voice in data-curator's consented voice library: recordings their
+speakers or makers released for speech synthesis or speech research. Each
+voice's source, credit and licence is in
+[`LICENSES/pocket-voices.md`](LICENSES/pocket-voices.md), the attribution
+the CC BY, CC BY-SA and Apache-2.0 voices require; the CC0 ones are
+thanked there too. The paragraphs below cover the voices that came before.
+
 The Pocket bundle holds 10 predefined reference voices, of which the app
 offers 7. Two sources carry
 **CC-BY-4.0**, which requires attribution:
