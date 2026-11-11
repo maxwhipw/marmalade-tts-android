@@ -24,7 +24,7 @@ data class InstalledBundle(
 
     /**
      * One logcat line under [LOG_TAG]; the release gate parses it
-     * (scripts/release-smoke/release-smoke.py, `BUNDLE_RE`), so keep the shape.
+     * (scripts/release-smoke/bundles.py, `BUNDLE_RE`), so keep the shape.
      */
     fun logLine(): String =
         "$name installed=${releaseOf(installedUrl)} catalog=${releaseOf(catalog.url)} " +
