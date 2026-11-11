@@ -1,13 +1,15 @@
 package app.marmalade.tts.data
 
 import app.marmalade.tts.data.db.VoiceMeta
+import app.marmalade.tts.install.VoicePackCatalog
 
 /**
  * Static catalog of the Kokoro v1.0 voices, served by the direct-ORT
  * `KokoroDirectEngine`: the 53 speakers of the bundle's `voices.bin`, of
  * which the app offers all but the retired ones ([retirements]): 29 after
  * #160, and #171 retires the rest language by language as each gets a
- * consented substitute on another engine (English and Spanish first).
+ * consented substitute on another engine: all but French, Italian and
+ * Brazilian Portuguese so far.
  *
  * Voice naming convention (upstream `hexgrad/Kokoro-82M` v1.0):
  *   First letter (region/language):
@@ -34,7 +36,7 @@ object KokoroDirectVoiceCatalog {
      * by ear: [PocketVoiceCatalog.ENGLISH_DEFAULT_KEY]).
      */
     val retirements: Map<String, Retirement> by lazy {
-        english() + spanish() + japaneseUnconsented() + HINDI_AND_JAPANESE + MANDARIN
+        english() + spanish() + hindiAndJapanese() + MANDARIN
     }
 
     /**
@@ -73,18 +75,38 @@ object KokoroDirectVoiceCatalog {
     }
 
     /**
-     * #160's four unconsented Japanese voices (an announcer's children's-story
-     * readings, Koniwa) → Alpha, the Japanese voice Kokoro still offers until
-     * #172's Japanese Pocket replaces it; #172 re-points them with Alpha.
+     * Hindi and Japanese → their Pocket engines (#172) by gender: Hindi women
+     * → Rasa Female, men → Rasa Male; Japanese women → Kurage, Kumo → FM44.
+     * Japanese includes #160's four unconsented voices (an announcer's
+     * children's-story readings, Koniwa), which went to Alpha until then.
+     * Without that Pocket engine, Kitten ([Retirement.LAST_RESORT]) until the
+     * voices-changed card's download.
      */
-    private fun japaneseUnconsented(): Map<String, Retirement> =
-        listOf("jf_gongitsune", "jf_nezumi", "jf_tebukuro", "jm_kumo").associate { voiceId(it) to Retirement(voiceId("jf_alpha")) }
+    private fun hindiAndJapanese(): Map<String, Retirement> {
+        val hi = PocketLanguages.HINDI::voiceId
+        val ja = PocketLanguages.JAPANESE::voiceId
+        val groups = listOf(
+            "hf_alpha hf_beta" to Retirement(hi("rasa_female")),
+            "hm_omega hm_psi" to Retirement(hi("rasa_male")),
+            "jf_alpha jf_gongitsune jf_nezumi jf_tebukuro" to Retirement(ja("kurage")),
+            "jm_kumo" to Retirement(ja("fm44")),
+        )
+        return groups.flatMap { (keys, to) -> keys.split(' ').map { voiceId(it) to to } }.toMap()
+    }
 
-    /** Hook for #172: Hindi (`h*`) and Japanese (`j*`) → its Pocket engines. Empty until they land. */
-    private val HINDI_AND_JAPANESE: Map<String, Retirement> = emptyMap()
-
-    /** Hook for #173: Mandarin (`z*`) → its chaowen voices. Empty until they land. */
-    private val MANDARIN: Map<String, Retirement> = emptyMap()
+    /**
+     * Mandarin → the VITS chaowen pack (#173). Chaowen is the one consented
+     * Mandarin voice, a single speaker, so Kokoro's men get it too. Without
+     * the pack, Kitten ([Retirement.LAST_RESORT]: accented English rather
+     * than silence) until the voices-changed card's pack download.
+     */
+    private val MANDARIN: Map<String, Retirement> by lazy {
+        val chaowen = Retirement(VitsVoiceCatalog.voiceId(VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id))
+        listOf(
+            "zf_xiaobei", "zf_xiaoni", "zf_xiaoxiao", "zf_xiaoyi",
+            "zm_yunjian", "zm_yunxi", "zm_yunxia", "zm_yunyang",
+        ).associate { voiceId(it) to chaowen }
+    }
 
     /**
      * All 53 Kokoro v1.0 voices, in the exact order Sherpa-ONNX's

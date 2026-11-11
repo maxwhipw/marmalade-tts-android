@@ -4,7 +4,9 @@ import app.marmalade.tts.data.InstalledVoiceAssets
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.VoiceAlias
+import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.ui.screen.FakeAliasDao
 import app.marmalade.tts.ui.screen.FakeDao
 import app.marmalade.tts.ui.screen.FakeSettings
@@ -25,6 +27,11 @@ class LanguageVoiceSelectorTest {
     private val kokoro = KokoroDirectVoiceCatalog.ENGINE
     private var locale: Locale = Locale.ENGLISH
     private val pocket = PocketVoiceCatalog.ENGINE
+    private val vits = VitsVoiceCatalog.ENGINE
+
+    /** Chinese is the VITS Chaowen pack's since Kokoro's Mandarin retired (#171, #173). */
+    private val chaowenPack = VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id
+    private val chaowen = VitsVoiceCatalog.voiceId(chaowenPack)
 
     /** The English primary: Pocket's, since Kokoro's English voices retired (#171). */
     private val heart = VoiceAlias(
@@ -60,9 +67,17 @@ class LanguageVoiceSelectorTest {
     fun `a shared Chinese text on an English primary moves to an installed Chinese voice`() = runBlocking {
         val choice = selector(heart).select(chinese, "share", "ShareVoice")
 
-        choice as VoiceChoice.Installed
-        assertEquals(kokoro, choice.engine)
-        assertEquals("zh-CN", KokoroDirectVoiceCatalog.languageFor(choice.voiceId.substringAfter(':')))
+        assertEquals(VoiceChoice.Installed(chaowen, vits), choice)
+    }
+
+    /** The VITS engine installed with another pack doesn't speak Chinese. */
+    @Test
+    fun `without the Chaowen pack a shared Chinese text stays on the primary`() = runBlocking {
+        val englishPackOnly = InstalledVoiceAssets(
+            engines = setOf(kokoro, pocket, vits),
+            packs = setOf(VoicePackCatalog.EN_JENNY_DIOCO_MEDIUM.id),
+        )
+        assertEquals(VoiceChoice.Primary, selector(heart, assets = englishPackOnly).select(chinese, "share", "ShareVoice"))
     }
 
     @Test
@@ -72,11 +87,11 @@ class LanguageVoiceSelectorTest {
 
     @Test
     fun `an alias that speaks the shared text's language beats an installed voice`() = runBlocking {
-        val zh = alias("id-zh", "zf_xiaoni", createdAt = 2, speed = 0.9f)
+        val zh = heart.copy(id = "id-zh", name = "id-zh", engine = vits, voiceId = chaowen, speed = 0.9f, createdAt = 2)
 
         val choice = selector(heart, zh).select(chinese, "share", "ShareVoice")
 
-        assertEquals(VoiceChoice.Alias("id-zh", zh.voiceId, kokoro, 0.9f), choice)
+        assertEquals(VoiceChoice.Alias("id-zh", chaowen, vits, 0.9f), choice)
     }
 
     /** Nothing on disk speaks it: today's behaviour. */
@@ -158,7 +173,7 @@ class LanguageVoiceSelectorTest {
     private fun selector(
         primary: VoiceAlias,
         vararg others: VoiceAlias,
-        assets: InstalledVoiceAssets = InstalledVoiceAssets(engines = setOf(kokoro, pocket)),
+        assets: InstalledVoiceAssets = InstalledVoiceAssets(engines = setOf(kokoro, pocket, vits), packs = setOf(chaowenPack)),
     ): LanguageVoiceSelector {
         val settings = FakeSettings(initialId = primary.voiceId)
         runBlocking { settings.setPrimaryAliasId(primary.id) }
@@ -166,7 +181,9 @@ class LanguageVoiceSelectorTest {
             route = LanguageRoute(LangDetector(File("src/main/assets/langdetect.tab").readLines(), systemCjk = null)) { locale },
             settings = settings,
             aliasDao = FakeAliasDao(initial = listOf(primary) + others),
-            voiceDao = FakeDao(KokoroDirectVoiceCatalog.voices + KokoroGermanVoiceCatalog.voices + PocketVoiceCatalog.voices),
+            voiceDao = FakeDao(
+                KokoroDirectVoiceCatalog.voices + KokoroGermanVoiceCatalog.voices + PocketVoiceCatalog.voices + VitsVoiceCatalog.voices,
+            ),
             probeAssets = { assets },
         )
     }

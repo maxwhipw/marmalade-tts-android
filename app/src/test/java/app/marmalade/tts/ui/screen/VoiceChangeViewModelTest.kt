@@ -4,10 +4,12 @@ import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.RetiredVoiceMove
+import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.install.EngineFilesDir
 import app.marmalade.tts.install.EngineInstaller
 import app.marmalade.tts.install.InstallState
+import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.util.MainDispatcherRule
 import java.io.File
 import java.io.IOException
@@ -59,6 +61,13 @@ class VoiceChangeViewModelTest {
         ): Result<Unit> {
             installs += engineName
             gate?.await()
+            return Result.success(Unit)
+        }
+        override suspend fun installPack(
+            packId: String,
+            onProgress: (InstallState.Downloading) -> Unit,
+        ): Result<Unit> {
+            installs += "pack:$packId"
             return Result.success(Unit)
         }
     }
@@ -125,5 +134,36 @@ class VoiceChangeViewModelTest {
         assertEquals(listOf(PocketVoiceCatalog.ENGINE), ui.notice.downloads.map { it.engine })
         assertEquals(listOf(true), ui.notice.downloads.map { it.speaksMeanwhile })
         assertEquals(InstallState.NotInstalled, ui.installStates[PocketVoiceCatalog.ENGINE])
+    }
+
+    /** #173: VITS installed with its English pack, not Chaowen's; Download installs the pack, not the engine. */
+    @Test
+    fun `a voice waiting on a missing pack is offered the pack, and Download installs it`() = runTest {
+        val files = tempFolder.newFolder()
+        File(files, "engines/${KittenDirectVoiceCatalog.ENGINE}").mkdirs()
+        File(files, "engines/${VitsVoiceCatalog.ENGINE}/packs/${VoicePackCatalog.EN_JENNY_DIOCO_MEDIUM.id}").mkdirs()
+        val rosie = KittenDirectVoiceCatalog.voiceId("Rosie")
+        val chaowen = VoicePackCatalog.ZH_CHAOWEN_MEDIUM
+        val settings = FakeSettings(initialId = rosie)
+        settings.addRetiredVoiceMoves(
+            listOf(RetiredVoiceMove("Reading", KokoroDirectVoiceCatalog.voiceId("zf_xiaobei"), rosie, VitsVoiceCatalog.voiceId(chaowen.id))),
+        )
+        val installer = RecordingInstaller(files)
+        val vm = VoiceChangeViewModel(
+            settings = settings,
+            aliasDao = FakeAliasDao(listOf(reading.copy(engine = KittenDirectVoiceCatalog.ENGINE, voiceId = rosie))),
+            voiceDao = FakeDao(KittenDirectVoiceCatalog.voices),
+            installer = installer,
+        )
+
+        val ui = vm.ui.first { it != null }!!
+        assertEquals(listOf(chaowen.id), ui.notice.downloads.map { it.key })
+        assertEquals(listOf(chaowen.archive.sizeBytes), ui.notice.downloads.map { it.sizeBytes })
+        assertEquals(chaowen.displayName, ui.notice.lines.single().intendedEngineName)
+        assertEquals(true, ui.notice.lines.single().intendedInPack)
+        assertEquals(InstallState.NotInstalled, ui.installStates[chaowen.id])
+
+        vm.download(chaowen.id)
+        assertEquals(listOf("pack:${chaowen.id}"), installer.installs)
     }
 }

@@ -1,8 +1,10 @@
 package app.marmalade.tts.ui.screen
 
 import app.marmalade.tts.data.RetiredVoiceMove
+import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.install.EngineCatalog
+import app.marmalade.tts.install.VoicePackCatalog
 
 /**
  * What the one-time "voices changed" card says (#170): the user's voices that
@@ -19,7 +21,9 @@ data class VoiceChangeNotice(
  * when both are null, now speaks as [voiceName] ([voiceId]). When that is a
  * fallback until an engine is downloaded (#171: Kitten's Rosie until Pocket
  * brings Mary), [intendedVoiceName] and [intendedEngineName] name what it
- * moves on to; null otherwise.
+ * moves on to; null otherwise. For a voice in a VITS pack, [intendedInPack] is
+ * set and [intendedEngineName] is the pack's name, often the voice's own
+ * (Chaowen's pack is "Chaowen (Chinese)"), so the card says "its voice pack".
  */
 data class VoiceChangeLine(
     val aliasId: String?,
@@ -28,13 +32,16 @@ data class VoiceChangeLine(
     val voiceName: String,
     val intendedVoiceName: String? = null,
     val intendedEngineName: String? = null,
+    val intendedInPack: Boolean = false,
 )
 
 /**
  * An engine some [VoiceChangeLine]s need that this phone doesn't have
  * ([sizeBytes], shown before the download starts): [voiceCount] of them
  * can't speak until it's downloaded, or, when [speaksMeanwhile], all of them
- * speak with a fallback until then and move on to it after.
+ * speak with a fallback until then and move on to it after. For a VITS voice
+ * it is the voice's pack ([packId]; [engineName] and [sizeBytes] are the
+ * pack's): the VITS engine is only its packs, and one doesn't bring another.
  */
 data class VoiceChangeDownload(
     val engine: String,
@@ -42,7 +49,19 @@ data class VoiceChangeDownload(
     val sizeBytes: Long,
     val voiceCount: Int,
     val speaksMeanwhile: Boolean = false,
-)
+    val packId: String? = null,
+) {
+    /** What [voiceChangeDownloadKey] calls it: the pack id, else the engine name. */
+    val key: String get() = packId ?: engine
+}
+
+/**
+ * What [voiceId] needs on disk to speak, as the card downloads it: its voice
+ * pack's id for a VITS voice (#173: Chaowen needs its pack even when the
+ * engine's English pack is installed), else its engine's name.
+ */
+internal fun voiceChangeDownloadKey(voiceId: String): String =
+    VitsVoiceCatalog.packIdOf(voiceId)?.takeIf { VoicePackCatalog.byId(it) != null } ?: engineOf(voiceId)
 
 /**
  * The card for [moves], or null when nothing in it still applies. A move
@@ -52,25 +71,30 @@ data class VoiceChangeDownload(
  * replacement: Speak sets the default voice to the alias it applies, so the
  * two moves are usually one change.
  *
- * A move whose replacement is on another engine that [installed] says is
- * missing (the "Pocket takes over" case) adds that engine to the downloads.
- * One that stayed on its own engine never does, even when that engine is
- * missing: the user removed it, and the voice wasn't speaking before either.
- * A move that landed on a fallback ([RetiredVoiceMove.intended], #171) asks
- * for its intended voice's engine instead, when that is missing; the line
- * names both voices. Once the engine is installed, start-up or the install
- * itself moves the voice on and rewrites the record.
+ * [installed] answers for a [voiceChangeDownloadKey]: an engine, or a VITS
+ * voice's pack. A move whose replacement is on another engine and missing (the
+ * "Pocket takes over" case) adds that download. One that stayed on its own
+ * engine never does, even when that engine is missing: the user removed it,
+ * and the voice wasn't speaking before either. A move that landed on a
+ * fallback ([RetiredVoiceMove.intended], #171) asks for its intended voice's
+ * download instead, when that is missing; the line names both voices. An
+ * intended voice whose engine is installed but lacks that voice (an old
+ * Pocket without Mary) asks for nothing: only a pack is a separate download.
+ * Once the download is installed, start-up or the install itself moves the
+ * voice on and rewrites the record.
  */
 internal fun voiceChangeNotice(
     moves: List<RetiredVoiceMove>,
     aliases: List<VoiceAlias>,
     defaultVoiceId: String,
     voiceName: (voiceId: String) -> String?,
-    installed: (engine: String) -> Boolean,
+    installed: (downloadKey: String) -> Boolean,
 ): VoiceChangeNotice? {
     fun name(voiceId: String) = voiceName(voiceId) ?: voiceId.substringAfter(':')
+    /** The download [voiceId] still needs, or null. */
+    fun missing(voiceId: String): String? = voiceChangeDownloadKey(voiceId).takeIf { !installed(it) }
     /** The intended voice still to download for [move], or null. */
-    fun waitingOn(move: RetiredVoiceMove): String? = move.intended?.takeIf { !installed(engineOf(it)) }
+    fun waitingOn(move: RetiredVoiceMove): String? = move.intended?.takeIf { missing(it) != null }
     fun line(alias: VoiceAlias?, move: RetiredVoiceMove): VoiceChangeLine {
         val intended = waitingOn(move)
         return VoiceChangeLine(
@@ -79,7 +103,8 @@ internal fun voiceChangeNotice(
             voiceId = move.to,
             voiceName = name(move.to),
             intendedVoiceName = intended?.let(::name),
-            intendedEngineName = intended?.let { EngineCatalog.byName(engineOf(it))?.displayName ?: engineOf(it) },
+            intendedEngineName = intended?.let { downloadName(voiceChangeDownloadKey(it)) },
+            intendedInPack = intended?.let { VoicePackCatalog.byId(voiceChangeDownloadKey(it)) != null } == true,
         )
     }
     val aliasMoves = moves.filter { it.aliasName != null }.mapNotNull { move ->
@@ -91,21 +116,31 @@ internal fun voiceChangeNotice(
     val shown = aliasMoves + listOfNotNull(defaultMove?.let { it to line(null, it) })
     if (shown.isEmpty()) return null
 
-    /** The engine [move] needs downloaded, or null. */
-    fun needs(move: RetiredVoiceMove): String? = waitingOn(move)?.let(::engineOf)
-        ?: engineOf(move.to).takeIf { it != engineOf(move.from) && !installed(it) }
+    /** The download [move] needs, or null. */
+    fun needs(move: RetiredVoiceMove): String? = waitingOn(move)?.let(::voiceChangeDownloadKey)
+        ?: move.to.takeIf { engineOf(it) != engineOf(move.from) }?.let(::missing)
     val downloads = shown
         .mapNotNull { (move, _) -> needs(move)?.let { it to move } }
         .groupBy({ it.first }, { it.second })
-        .mapNotNull { (engine, needing) ->
-            EngineCatalog.byName(engine)?.let { descriptor ->
+        .mapNotNull { (key, needing) ->
+            val speaksMeanwhile = needing.all { waitingOn(it) != null }
+            VoicePackCatalog.byId(key)?.let { pack ->
                 VoiceChangeDownload(
-                    engine, descriptor.displayName, descriptor.downloadSizeBytes, needing.size,
-                    speaksMeanwhile = needing.all { waitingOn(it) != null },
+                    pack.engine, pack.displayName, pack.archive.sizeBytes, needing.size,
+                    speaksMeanwhile = speaksMeanwhile, packId = pack.id,
+                )
+            } ?: EngineCatalog.byName(key)?.let { descriptor ->
+                VoiceChangeDownload(
+                    key, descriptor.displayName, descriptor.downloadSizeBytes, needing.size,
+                    speaksMeanwhile = speaksMeanwhile,
                 )
             }
         }
     return VoiceChangeNotice(shown.map { it.second }, downloads)
 }
+
+/** How the card names the [voiceChangeDownloadKey] [key]: the pack's or the engine's name. */
+private fun downloadName(key: String): String =
+    VoicePackCatalog.byId(key)?.displayName ?: EngineCatalog.byName(key)?.displayName ?: key
 
 private fun engineOf(voiceId: String): String = voiceId.substringBefore(':')

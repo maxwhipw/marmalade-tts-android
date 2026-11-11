@@ -17,14 +17,13 @@ model files.
 | **Open JTalk dictionary** (NAIST/`open_jtalk_dic`) | Japanese text-analysis dictionary | **Modified BSD** |
 | **lexicon-zh** (`lexicon-zh.txt`) | Mandarin Han→IPA lexicon | **CC-BY-SA-4.0** (as a precaution: pypinyin's phrase data may derive from CC-CEDICT — see note) |
 
-`voices.bin` holds 53 voices; the app offers 19 of them: `ff_siwis`,
-`hf_alpha`, `hf_beta`, `hm_omega`, `hm_psi`, `if_sara`, `im_nicola`,
-`jf_alpha`, `pf_dora`, `pm_alex`, `pm_santa` and the eight Mandarin voices
-(`zf_*`, `zm_*`). `af_sky` was dropped in 1.2 (issue #2); on 2026-11-09
+`voices.bin` holds 53 voices; the app offers 6 of them: `ff_siwis`,
+`if_sara`, `im_nicola`, `pf_dora`, `pm_alex` and `pm_santa`. `af_sky` was dropped in 1.2 (issue #2); on 2026-11-09
 (#160) the Japanese `jf_gongitsune`, `jf_nezumi`, `jf_tebukuro` and `jm_kumo`,
 whose speakers show no sign of agreeing to becoming app voices; and on
-2026-11-10 (#171) every English (`af_*`, `am_*`, `bf_*`, `bm_*`) and Spanish
-(`ef_dora`, `em_alex`) voice, as Kokoro is replaced by voices on other
+2026-11-10 and 11 (#171) every English (`af_*`, `am_*`, `bf_*`, `bm_*`),
+Spanish (`ef_dora`, `em_alex`), Hindi (`hf_*`, `hm_*`), Japanese (`jf_alpha`)
+and Mandarin (`zf_*`, `zm_*`) voice, as Kokoro is replaced by voices on other
 engines. Their rows stay in the downloaded `voices.bin`, unread; a saved
 choice of one speaks with its replacement instead.
 

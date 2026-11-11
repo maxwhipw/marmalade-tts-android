@@ -7,6 +7,7 @@ import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.data.db.VoiceMetaDao
 import app.marmalade.tts.install.EngineInstaller
 import app.marmalade.tts.install.InstallState
+import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.install.isInFlight
 import app.marmalade.tts.install.isUsableOnDisk
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -18,10 +19,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** The card's content and, per engine it offers, that engine's install state. */
+/** The card's content and, per download it offers ([VoiceChangeDownload.key]), its install state. */
 data class VoiceChangeUi(
     val notice: VoiceChangeNotice,
     val installStates: Map<String, InstallState>,
@@ -46,15 +48,29 @@ class VoiceChangeViewModel @Inject constructor(
     private val installer: EngineInstaller,
 ) : ViewModel() {
 
-    /** The install state of each engine a recorded move landed on, or is to move on to (#171). */
-    private val targetEngineStates: Flow<Map<String, InstallState>> = settings.retiredVoiceMoves
+    /**
+     * The install state of what each recorded move landed on, or is to move on
+     * to (#171), by [voiceChangeDownloadKey]: an engine, or a VITS voice's pack.
+     */
+    private val targetStates: Flow<Map<String, InstallState>> = settings.retiredVoiceMoves
         .flatMapLatest { moves ->
-            val engines = moves.flatMap { listOfNotNull(it.to, it.intended) }.map { it.substringBefore(':') }.distinct()
-            if (engines.isEmpty()) {
+            val keys = moves.flatMap { listOfNotNull(it.to, it.intended) }.map(::voiceChangeDownloadKey).distinct()
+            if (keys.isEmpty()) {
                 flowOf(emptyMap())
             } else {
-                combine(engines.map { installer.state(it) }) { states -> engines.zip(states).toMap() }
+                combine(keys.map(::stateOf)) { states -> keys.zip(states).toMap() }
             }
+        }
+
+    /**
+     * [key]'s install state. A pack's flow starts NotInstalled until someone
+     * probes it, so this one probes first.
+     */
+    private fun stateOf(key: String): Flow<InstallState> =
+        if (VoicePackCatalog.byId(key) != null) {
+            installer.packState(key).onStart { installer.verifyPack(key) }
+        } else {
+            installer.state(key)
         }
 
     /** Null while there is nothing to tell. */
@@ -63,14 +79,14 @@ class VoiceChangeViewModel @Inject constructor(
         aliasDao.getAll(),
         settings.defaultVoiceId,
         voiceDao.getAll(),
-        targetEngineStates,
+        targetStates,
     ) { moves, aliases, defaultVoice, voices, states ->
         voiceChangeNotice(
             moves = moves,
             aliases = aliases,
             defaultVoiceId = defaultVoice,
             voiceName = { id -> voices.firstOrNull { it.id == id }?.spokenName },
-            installed = { engine -> states[engine]?.isUsableOnDisk == true },
+            installed = { key -> states[key]?.isUsableOnDisk == true },
         )?.let { VoiceChangeUi(it, states) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -80,26 +96,30 @@ class VoiceChangeViewModel @Inject constructor(
     }
 
     /**
-     * Download [engine] for the voices that moved onto it, or wait on it.
-     * Progress, failure and the end reach the card through the installer's
-     * state flow, which the Engines screen shares; the install's own result
-     * adds nothing. A voice waiting on [engine] moves on to its intended voice
-     * as the install finishes (the installer's EngineFilesChanged hook runs
-     * promoteRetiredVoiceFallbacks), and its line follows the record.
+     * Download [key] ([VoiceChangeDownload.key]: an engine, or a voice pack)
+     * for the voices that moved onto it, or wait on it. Progress, failure and
+     * the end reach the card through the installer's state flow, which the
+     * Engines screen shares; the install's own result adds nothing. A voice
+     * waiting on [key] moves on to its intended voice as the install finishes
+     * (the installer's EngineFilesChanged hook runs
+     * promoteRetiredVoiceFallbacks, after a pack's install too), and its line
+     * follows the record.
      */
-    fun download(engine: String) {
+    fun download(key: String) {
+        val isPack = VoicePackCatalog.byId(key) != null
+        val state = if (isPack) installer.packState(key) else installer.state(key)
         // A second tap before the installer reports the download would queue
         // another install, which starts the download over.
-        if (installer.state(engine).value.isInFlight || !starting.add(engine)) return
+        if (state.value.isInFlight || !starting.add(key)) return
         viewModelScope.launch {
             try {
-                installer.install(engine) {}
+                if (isPack) installer.installPack(key) {} else installer.install(key) {}
             } finally {
-                starting.remove(engine)
+                starting.remove(key)
             }
         }
     }
 
-    /** Engines [download] has started and not yet finished. Main thread only. */
+    /** Downloads [download] has started and not yet finished. Main thread only. */
     private val starting = mutableSetOf<String>()
 }

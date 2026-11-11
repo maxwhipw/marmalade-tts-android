@@ -65,9 +65,16 @@ data class Retirement(val target: String, val fallbacks: List<String> = emptyLis
  * voice as Alba, #44, so the alias, the moves record and the sound agree).
  */
 private fun pocketRetirement(target: String): Retirement {
-    val default = "${target.substringBefore(':')}:${PocketVoiceFiles.DEFAULT_KEY}"
+    val engine = target.substringBefore(':')
+    val default = "$engine:${pocketDefaultKey(engine)}"
     return Retirement(target, listOfNotNull(default.takeIf { it != target }))
 }
+
+/**
+ * The voice a Pocket [engine] speaks a missing voice as: a language's own
+ * default (#172's Hindi and Japanese), else Alba.
+ */
+private fun pocketDefaultKey(engine: String): String = PocketLanguages.defaultVoiceKeyFor(engine)
 
 /**
  * Every catalog's retired voices (retired id → [Retirement]): what

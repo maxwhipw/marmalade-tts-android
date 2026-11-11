@@ -1,6 +1,7 @@
 package app.marmalade.tts.data
 
 import app.marmalade.tts.data.db.VoiceMeta
+import app.marmalade.tts.install.VoicePackCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,8 +19,8 @@ class VoiceCatalogOrderingTest {
         assertEquals("🇫🇷 Siwis", siwis.displayName)
         assertEquals("kokoro-direct-v1_0:ff_siwis", siwis.id)
 
-        val alpha = KokoroDirectVoiceCatalog.voices.first { it.id.endsWith(":jf_alpha") }
-        assertEquals("🇯🇵 Alpha", alpha.displayName)
+        val dora = KokoroDirectVoiceCatalog.voices.first { it.id.endsWith(":pf_dora") }
+        assertEquals("🇧🇷 Dora", dora.displayName)
     }
 
     @Test
@@ -46,7 +47,7 @@ class VoiceCatalogOrderingTest {
     }
 
     @Test
-    fun `every English and Spanish Kokoro voice retires to a consented voice on another engine`() {
+    fun `every English, Spanish, Hindi, Japanese and Mandarin Kokoro voice retires to a consented voice on another engine`() {
         val k = KokoroDirectVoiceCatalog
         val targets = k.retirements.mapValues { it.value.target }
         assertEquals(28, english.size)
@@ -66,11 +67,22 @@ class VoiceCatalogOrderingTest {
         // Spanish has no listed fallback: Retirement.LAST_RESORT (Kitten) takes it.
         assertEquals(emptyList<String>(), k.retirements.getValue(k.voiceId("ef_dora")).fallbacks)
         assertEquals(KittenDirectVoiceCatalog.voiceId("Rosie"), Retirement.LAST_RESORT)
-        // #160's Japanese four stay on Alpha until #172.
-        for (key in listOf("jf_gongitsune", "jf_nezumi", "jf_tebukuro", "jm_kumo")) {
-            assertEquals(key, k.voiceId("jf_alpha"), targets[k.voiceId(key)])
-        }
-        assertEquals(28 + 2 + 4, k.retirements.size)
+        // Hindi and Japanese to their Pocket engines by gender (#172), #160's Japanese four included.
+        val hi = PocketLanguages.HINDI::voiceId
+        val ja = PocketLanguages.JAPANESE::voiceId
+        val pocketTargets = mapOf(
+            "hf_alpha" to hi("rasa_female"), "hf_beta" to hi("rasa_female"),
+            "hm_omega" to hi("rasa_male"), "hm_psi" to hi("rasa_male"),
+            "jf_alpha" to ja("kurage"), "jf_gongitsune" to ja("kurage"), "jf_nezumi" to ja("kurage"),
+            "jf_tebukuro" to ja("kurage"), "jm_kumo" to ja("fm44"),
+        )
+        for ((key, to) in pocketTargets) assertEquals(key, Retirement(to), k.retirements[k.voiceId(key)])
+        // Mandarin, men included, to the single-speaker Chaowen pack (#173); no listed fallback either.
+        val chaowen = VitsVoiceCatalog.voiceId(VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id)
+        val mandarin = k.retirements.filterKeys { it.substringAfter(':').startsWith("z") }
+        assertEquals(8, mandarin.size)
+        for ((key, retirement) in mandarin) assertEquals(key, Retirement(chaowen), retirement)
+        assertEquals(28 + 2 + 4 + 5 + 8, k.retirements.size)
         assertTrue(k.voices.none { it.id in k.retirements })
     }
 
@@ -79,13 +91,11 @@ class VoiceCatalogOrderingTest {
         val k = KokoroDirectVoiceCatalog
         assertEquals(
             listOf(
-                "ff_siwis", "hf_alpha", "hf_beta", "hm_omega", "hm_psi", "if_sara", "im_nicola", "jf_alpha",
-                "pf_dora", "pm_alex", "pm_santa",
-                "zf_xiaobei", "zf_xiaoni", "zf_xiaoxiao", "zf_xiaoyi", "zm_yunjian", "zm_yunxi", "zm_yunxia", "zm_yunyang",
+                "ff_siwis", "if_sara", "im_nicola", "pf_dora", "pm_alex", "pm_santa",
             ),
             k.voices.map { it.id.substringAfter(':') },
         )
-        assertTrue(k.voices.none { it.languageCode.startsWith("en") || it.languageCode.startsWith("es") })
+        assertEquals(setOf("fr-FR", "it-IT", "pt-BR"), k.voices.map { it.languageCode }.toSet())
         // voices.bin rows don't move: retired voices keep theirs.
         assertEquals(2, k.speakerIdFor("af_bella"))
         assertEquals(10, k.speakerIdFor("af_sky"))
