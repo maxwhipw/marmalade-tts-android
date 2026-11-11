@@ -571,8 +571,22 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   retired id through it too (`liveVoiceName`), so a client that saved the
   old name keeps speaking. What the migration moved for this user (alias
   name or default voice, old id, new id) is appended to
-  `SettingsRepository.retiredVoiceMoves` for a one-time notice (UI pending
-  Max's sign-off on its text); nothing is written when nothing moved. The
+  `SettingsRepository.retiredVoiceMoves` for a one-time notice; nothing is
+  written when nothing moved. The notice is the **voices-changed card**
+  (#170, `ui/screen/VoiceChangeCard.kt`, text a draft until Max signs it
+  off, English only till then): at the top of Speak and of the Aliases tab,
+  one `VoiceChangeViewModel` each over the same record, so OK on either
+  clears it. `voiceChangeNotice` (`VoiceChangeNotice.kt`) decides the lines:
+  a move stays only while its alias (by name) still uses the replacement,
+  and the default voice gets a line only when no alias line names the same
+  voice (Speak keeps the default voice on the applied alias's). Nothing
+  clears the record but OK: start-up writes it before moving the aliases, so
+  a screen reading in between sees moves no alias uses yet. A move onto
+  another engine that isn't installed adds that engine's download (size
+  first, then the installer's progress); a move within an uninstalled engine
+  doesn't. "Choose another voice" opens the alias's editor with the picker
+  up (from Speak via the Aliases entry's `savedStateHandle`
+  `chooseVoiceFor`), or Voices for the default voice. The
   installer's Pocket layout check requires a WAV per offered voice only (per
   engine: the clean twin checks its own list). Consent rule: a shipped voice
   needs its speaker's agreement to becoming an app voice (Max, 2026-11-09);
