@@ -382,13 +382,12 @@ object EngineCatalog {
         taglineRes = R.string.engine_kokoro_tagline,
         speedTier = SpeedTier.MODERATE,
         quality = QualityGrade.EXCELLENT,
-        // The nine distinct locales KokoroDirectVoiceCatalog exposes. American
-        // and British English count separately, which is why it's 9 and not 8.
-        // Ordered for the info dialog: English (US/UK), then Spanish, French,
-        // Italian, Hindi, Portuguese (Brazil), Japanese, Mandarin. Pinned to
-        // the voice catalog by EngineCatalogTest.
+        // The distinct locales KokoroDirectVoiceCatalog still offers: English
+        // and Spanish left in #171 (Pocket took them over). Ordered for the
+        // info dialog: French, Italian, Hindi, Portuguese (Brazil), Japanese,
+        // Mandarin. Pinned to the voice catalog by EngineCatalogTest.
         languageCodes = listOf(
-            "en-US", "en-GB", "es-ES", "fr-FR", "it-IT", "hi-IN", "pt-BR", "ja-JP", "zh-CN",
+            "fr-FR", "it-IT", "hi-IN", "pt-BR", "ja-JP", "zh-CN",
         ),
         // Partial-support tier (Max, 2026-09-20, v1.1.0): the multilingual
         // voices can phonemize German and Bulgarian — intelligible but

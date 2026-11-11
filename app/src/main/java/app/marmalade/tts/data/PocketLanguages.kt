@@ -90,7 +90,8 @@ object PocketLanguages {
      * German), as before Pocket had languages, until an intelligibility
      * measurement decides. Flip a language by setting it to
      * [PreferredEngine.POCKET]. A language missing here prefers its Pocket:
-     * Dutch, which no Kokoro speaks. Pocket's languages stay installable and
+     * Dutch, which no Kokoro speaks, and Spanish, whose Kokoro voices retired
+     * (#171). Pocket's languages stay installable and
      * speak whenever they're the only voice for the language, or picked.
      *
      * Read by [app.marmalade.tts.service.TtsLocales.defaultVoiceFor] (system
@@ -101,7 +102,6 @@ object PocketLanguages {
     val PREFERRED_ENGINE: Map<String, PreferredEngine> = mapOf(
         "de" to PreferredEngine.KOKORO,
         "fr" to PreferredEngine.KOKORO,
-        "es" to PreferredEngine.KOKORO,
         "pt" to PreferredEngine.KOKORO,
         "it" to PreferredEngine.KOKORO,
     )

@@ -69,7 +69,8 @@ data class EngineRecommendation(
  * the first of [candidates] predicted to keep up comfortably
  * ([RECOMMENDED_MAX_RTF]) takes the pill, else Kitten. Pocket is
  * the candidate where the build offers it — both flavors since issue #29
- * (Max, 2026-10-09); a build without it would fall back to Kokoro.
+ * (Max, 2026-10-09); a build without it would recommend Kitten (Kokoro left
+ * English in #171).
  */
 object EngineRecommender {
 
@@ -203,13 +204,11 @@ object EngineRecommender {
 
     /**
      * The engines that may take the pill, best first, for a build offering
-     * [offered]: Pocket where offered, else Kokoro; Kitten always
-     * last, as the floor.
+     * [offered]: Pocket where offered; Kitten always last, as the floor.
+     * Never Kokoro, which no longer speaks English (#171).
      */
-    fun candidates(offered: Collection<String>): List<String> {
-        val heavy = if (POCKET in offered) POCKET else KOKORO.takeIf { it in offered }
-        return listOfNotNull(heavy, KITTEN)
-    }
+    fun candidates(offered: Collection<String>): List<String> =
+        listOfNotNull(POCKET.takeIf { it in offered }, KITTEN)
 
     /**
      * The probe's Kitten RTF for this device: measured, or estimated from
