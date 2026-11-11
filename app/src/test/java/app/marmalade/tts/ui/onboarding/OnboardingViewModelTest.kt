@@ -716,24 +716,24 @@ class OnboardingViewModelTest {
 
     @Test
     fun untickingALanguageUnticksItsPickUnlessTheUserTickedIt() = runTest {
-        // The 6a's case: Japanese from the phone and Gboard, Kokoro its pick.
+        // The 6a's case: Japanese from the phone and Gboard, Pocket Japanese its pick (#172).
         val languages = MutableStateFlow(listOf(Locale.US, Locale.JAPAN))
         val vm = newViewModel(languageFlow = languages)
         vm.probeDone.first { it }
-        assertEquals(setOf(KITTEN, KOKORO), vm.selectedEngineIds.value)
+        assertEquals(setOf(KITTEN, POCKET_JA), vm.selectedEngineIds.value)
 
         languages.value = listOf(Locale.US)
 
-        assertTrue("Kokoro waits behind Show more: it speaks no English (#171)", KOKORO in vm.engines.value.behindShowMore())
-        assertEquals("but no longer ticked", setOf(KITTEN), vm.selectedEngineIds.value)
+        assertTrue("Pocket Japanese moves behind Show more", POCKET_JA in vm.engines.value.behindShowMore())
+        assertEquals("and is no longer ticked", setOf(KITTEN), vm.selectedEngineIds.value)
 
         // Ticked by the user, it stays ticked when its language goes.
         languages.value = listOf(Locale.US, Locale.JAPAN)
         vm.toggle(POCKET)
-        vm.toggle(KOKORO) // off
-        vm.toggle(KOKORO) // on again, by hand
+        vm.toggle(POCKET_JA) // off
+        vm.toggle(POCKET_JA) // on again, by hand
         languages.value = listOf(Locale.US)
-        assertEquals(setOf(KITTEN, KOKORO, POCKET), vm.selectedEngineIds.value)
+        assertEquals(setOf(KITTEN, POCKET_JA, POCKET), vm.selectedEngineIds.value)
     }
 
     @Test
@@ -779,18 +779,18 @@ class OnboardingViewModelTest {
     }
 
     @Test
-    fun aSlowJapanesePhoneIsOfferedKokoroWithTheSlowWarning() = runTest {
+    fun aSlowJapanesePhoneIsOfferedPocketJapaneseWithTheSlowWarning() = runTest {
         val vm = newViewModel(
             speedGuesses = true, deviceProbe = FakeDeviceProbe(DeviceProbe(measuredKittenRtf = 0.9, computeScore = 4.0)),
             languages = listOf(Locale.JAPAN),
         )
         vm.probeDone.first { it }
 
-        val kokoro = vm.engines.value.first()
-        assertEquals(KOKORO, kokoro.descriptor.name)
-        assertTrue(kokoro.showsRecommended)
-        assertTrue("its only native engine, slow here", kokoro.mayBeSlow)
-        assertEquals(setOf(KOKORO), vm.selectedEngineIds.value)
+        val pocketJa = vm.engines.value.first()
+        assertEquals(POCKET_JA, pocketJa.descriptor.name)
+        assertTrue(pocketJa.showsRecommended)
+        assertTrue("the fastest native engine, slow here", pocketJa.mayBeSlow)
+        assertEquals(setOf(POCKET_JA), vm.selectedEngineIds.value)
     }
 
     @Test
@@ -1068,10 +1068,10 @@ class OnboardingViewModelTest {
             languages = listOf(Locale.JAPAN),
         )
         japanese.probeDone.first { it }
-        val kokoro = japanese.engines.value.first()
-        assertEquals(KOKORO, kokoro.descriptor.name)
-        assertTrue(kokoro.showsRecommended)
-        assertFalse("no slow warning on a guess", kokoro.mayBeSlow)
+        val pocketJa = japanese.engines.value.first()
+        assertEquals(POCKET_JA, pocketJa.descriptor.name)
+        assertTrue(pocketJa.showsRecommended)
+        assertFalse("no slow warning on a guess", pocketJa.mayBeSlow)
     }
 
     // -- voice step: only what can actually speak ---------------------------
@@ -1157,6 +1157,7 @@ class OnboardingViewModelTest {
         const val KOKORO_DE = KokoroGermanVoiceCatalog.ENGINE
         const val POCKET = PocketVoiceCatalog.ENGINE
         val POCKET_DE = PocketLanguages.GERMAN.engine
+        val POCKET_JA = PocketLanguages.JAPANESE.engine
         const val VITS = VoicePackCatalog.VITS_MARMALADE_ENGINE
 
         /** The engine's default pack — released for v1.1. */

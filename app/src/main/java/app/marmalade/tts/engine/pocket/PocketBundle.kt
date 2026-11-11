@@ -62,6 +62,14 @@ data class PocketBundle(
     /** When true, prepend 8 spaces to inputs with <5 words. */
     val padWithSpacesForShortInputs: Boolean,
     /**
+     * Upstream `append_terminal_punctuation`: add a `.` after a final letter
+     * or digit. False for Saryps' Hindi (#172), whose model never saw
+     * punctuation and whose tokenizer has no `.`.
+     */
+    val appendTerminalPunctuation: Boolean = true,
+    /** Upstream `capitalize_first_letter`. False for takuma104's Japanese (#172). */
+    val capitalizeFirstLetter: Boolean = true,
+    /**
      * Optional model recommendation for frames-to-generate after the EOS
      * logit threshold first fires. When null (english_2026-04's case),
      * fall back to 3 frames (or 5 for ≤4-word inputs per Python's heuristic).
@@ -169,6 +177,8 @@ data class PocketBundle(
                 insertBosBeforeVoice = json.optBoolean("insert_bos_before_voice", false),
                 removeSemicolons = json.optBoolean("remove_semicolons", false),
                 padWithSpacesForShortInputs = json.optBoolean("pad_with_spaces_for_short_inputs", false),
+                appendTerminalPunctuation = json.optBoolean("append_terminal_punctuation", true),
+                capitalizeFirstLetter = json.optBoolean("capitalize_first_letter", true),
                 replaceCharacters = parseReplaceCharacters(json.optJSONObject("replace_characters")),
                 language = json.optString("language", ""),
                 modelRecommendedFramesAfterEos = if (json.isNull("model_recommended_frames_after_eos")) {

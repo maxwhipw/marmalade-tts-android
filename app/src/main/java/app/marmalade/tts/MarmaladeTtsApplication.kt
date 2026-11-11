@@ -461,7 +461,10 @@ class MarmaladeTtsApplication : Application() {
          *  - v43: Pocket's language engines (#68, [PocketLanguages]): German,
          *    French, Spanish, Portuguese, Italian and Dutch, each with English
          *    Pocket's ten voices under its own engine id (60 rows).
+         *  - v44: the community Pocket languages (#172): Hindi's two Rasa
+         *    voices and Japanese's six presets, under `pocket-tts-hi` and
+         *    `pocket-tts-ja` (8 rows).
          */
-        const val CATALOG_VERSION: Int = 43
+        const val CATALOG_VERSION: Int = 44
     }
 }

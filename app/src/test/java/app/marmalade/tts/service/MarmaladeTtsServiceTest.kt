@@ -462,10 +462,11 @@ class MarmaladeTtsServiceTest {
     @Test
     fun anAppThatSavedAVoiceRetiredForConsentStillLoadsItOnEveryEngine() {
         val retired = systemTtsRetirements()
-        // Kokoro, English Pocket, each Pocket language and VITS all have some.
+        // Kokoro, English Pocket, each of Kyutai's Pocket languages and VITS
+        // all have some; Hindi and Japanese (#172) never had a VCTK voice.
         assertEquals(
             setOf(KokoroDirectVoiceCatalog.ENGINE, PocketVoiceCatalog.ENGINE, VitsVoiceCatalog.ENGINE) +
-                PocketLanguages.engineNames,
+                PocketLanguages.all.filter { it.ownVoices.isEmpty() }.map { it.engine },
             retired.keys.map { it.substringBefore(':') }.toSet(),
         )
         val offered = service.onGetVoices().map { it.name }.toSet()

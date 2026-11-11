@@ -279,6 +279,32 @@ class TtsLocalesTest {
     }
 
     @Test
+    fun `Hindi and Japanese go to their own Pocket ahead of Kokoro, in its first voice (#172)`() {
+        val voices = listOf(
+            voice("$kokoro:hf_alpha", kokoro, "hi-IN"),
+            voice("$kokoro:jf_alpha", kokoro, "ja-JP"),
+        ) + PocketLanguages.HINDI.voices + PocketLanguages.JAPANESE.voices
+        assertEquals("pocket-tts-hi:rasa_female", TtsLocales.defaultVoiceFor("hin", "IND", voices)?.id)
+        assertEquals("pocket-tts-ja:kurage", TtsLocales.defaultVoiceFor("ja", "JP", voices)?.id)
+        // An English Pocket voice has no twin there: the first voice still.
+        assertEquals("pocket-tts-ja:kurage", TtsLocales.defaultVoiceFor("ja", null, voices, "jenny")?.id)
+        // Kokoro answers when the Pocket isn't installed.
+        assertEquals("$kokoro:jf_alpha", TtsLocales.defaultVoiceFor("ja", null, voices - PocketLanguages.JAPANESE.voices.toSet())?.id)
+    }
+
+    @Test
+    fun `a Hindi or Japanese voice has no twin to keep in another language`() {
+        assertNull(TtsLocales.pocketVoiceKeyOf("pocket-tts-hi:rasa_female"))
+        assertNull(TtsLocales.pocketVoiceKeyOf("pocket-tts-ja:kurage"))
+        // So reading English, English Pocket doesn't jump the queue for them.
+        val english = PocketVoiceCatalog.voices + voice("kitten-direct-v0_8:Bella", "kitten-direct-v0_8", "en-US")
+        assertEquals(
+            TtsLocales.defaultVoiceFor("en", "US", english)?.id,
+            TtsLocales.defaultVoiceFor("en", "US", english, TtsLocales.pocketVoiceKeyOf("pocket-tts-ja:kurage"))?.id,
+        )
+    }
+
+    @Test
     fun `a Pocket voice keeps its voice in the language's Pocket`() {
         val voices = PocketLanguages.GERMAN.voices
         assertEquals(

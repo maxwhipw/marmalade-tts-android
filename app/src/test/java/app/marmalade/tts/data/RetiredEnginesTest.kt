@@ -350,7 +350,8 @@ class RetiredEnginesTest {
     private val consentDropped: Set<String> = buildSet {
         val vctk = listOf("azelma", "eponine", "fantine")
         vctk.forEach { add(PocketVoiceCatalog.voiceId(it)); add(PocketDevVoiceCatalog.voiceId(it)) }
-        PocketLanguages.all.forEach { language -> vctk.forEach { add(language.voiceId(it)) } }
+        // Hindi and Japanese (#172) never had English Pocket's voices.
+        PocketLanguages.all.filter { it.ownVoices.isEmpty() }.forEach { language -> vctk.forEach { add(language.voiceId(it)) } }
         listOf(
             "af_nicole", "af_alloy", "af_nova", "am_echo", "am_onyx", "bm_fable", "af_aoede", "af_kore",
             "am_fenrir", "am_puck", "af_jessica", "af_river", "af_sarah", "am_eric", "am_liam", "bf_alice",
@@ -361,7 +362,7 @@ class RetiredEnginesTest {
 
     @Test
     fun `after an upgrade no dropped voice is offered on either flavor, developer mode or not`() = runTest {
-        assertEquals(3 * (2 + PocketLanguages.all.size) + 23 + 10, consentDropped.size)
+        assertEquals(3 * (2 + PocketLanguages.all.count { it.ownVoices.isEmpty() }) + 23 + 10, consentDropped.size)
         val seeded = KokoroDirectVoiceCatalog.voices + PocketVoiceCatalog.voices + PocketDevVoiceCatalog.voices +
             PocketLanguages.all.flatMap { it.voices } + VitsVoiceCatalog.voices
         // An install from before #160: the dropped voices' rows are still there.

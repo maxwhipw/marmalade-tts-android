@@ -9,7 +9,8 @@ the onboarding wizard or Settings → Engines. The language engines
 (German, French, Spanish, Portuguese, Italian, Dutch) download the same
 way, one bundle each (release `v30`, `pocket-tts-<code>-v2026_10.tar.gz`,
 into `${filesDir}/engines/pocket-tts-<code>/`); see "Language bundles"
-below.
+below. The community Hindi and Japanese models do too (release `v32`, not
+uploaded yet); see section 4.
 
 Three upstream projects contribute to the downloaded bundle. **None of
 them are GPL** — this is the only engine in the catalog without GPL
@@ -196,6 +197,81 @@ This attribution is also recorded in [`../CREDITS.md`](../CREDITS.md).
   reimplementation of the SentencePiece Unigram decode. SentencePiece
   (Apache-2.0, https://github.com/google/sentencepiece) is referenced only
   for the `tokenizer.model` file format.
+
+## 4. Community language bundles — Hindi and Japanese (#172)
+
+Two Pocket models trained by others, in the same bundle layout and run by
+the same app code, each with consented voices of its own (none of English
+Pocket's). Downloaded like the others (release `v32`,
+`pocket-tts-hi-v2026_09.tar.gz` and `pocket-tts-ja-v2026_10.tar.gz`, into
+`${filesDir}/engines/pocket-tts-hi/` and `pocket-tts-ja/`).
+
+### Hindi — saryps-labs/pocket-tts-hindi (CC-BY-4.0)
+
+- **Files:** `flow_lm_main_int8_dyncache.onnx`, `flow_lm_flow.onnx`,
+  `text_conditioner.onnx`, `mimi_encoder.onnx`, `bos_before_voice.npy`,
+  `tokenizer.model` from the Hindi checkpoint; `mimi_decoder_dyncache.onnx`
+  from the English bundle, byte for byte (the model keeps Kyutai's frozen
+  Mimi: every codec tensor outside the encoder is bit-identical to
+  `english_2026-09`'s).
+- **Upstream:** https://huggingface.co/saryps-labs/pocket-tts-hindi at
+  revision `6bff9c1e776bb90c68dd05c2467c62d1ecdf1b51` (`MODEL_LICENSE.md`
+  and `NOTICE.md` read 2026-11-10). Trained from scratch on AI4Bharat
+  IndicVoices and Kathbath (CC-BY-4.0).
+- **License:** **CC-BY-4.0**, as Saryps Labs' `MODEL_LICENSE.md` states.
+  The Mimi codec weights inside are Kyutai's, CC-BY-4.0 (Saryps'
+  `NOTICE.md` says MIT, but the Kyutai revision it names is tagged
+  `cc-by-4.0`), so Kyutai is credited too.
+- **Attribution** (Saryps Labs' suggested wording): "Pocket TTS Hindi by
+  Saryps Labs, based on Kyutai Pocket TTS and trained with AI4Bharat
+  IndicVoices and Kathbath data. Licensed under CC BY 4.0." Mimi codec:
+  "Pocket TTS" by Kyutai, https://huggingface.co/kyutai/pocket-tts,
+  CC-BY-4.0.
+- **Changes made:** re-exported to ONNX from the released safetensors with
+  the exporter below (Saryps' own ONNX files are not used); the main
+  transformer's feed-forward MatMuls quantized to 8-bit, as Saryps ships
+  its own int8 graph; the cache length made a variable dimension.
+
+### Japanese — takuma104/pocket-tts-ja-cc (CC-BY-4.0)
+
+- **Files:** all six from the Japanese checkpoint, including its own
+  `mimi_decoder_dyncache.onnx`: takuma104 fine-tuned the Mimi decoder, so
+  the English decoder can't stand in.
+- **Upstream:** https://huggingface.co/takuma104/pocket-tts-ja-cc at
+  revision `6bfc869a67f0a58fef45349d7f24c741c7ebb58c` (the `japanese`
+  6-layer model; README read 2026-11-10). Not the CC-BY-NC sibling
+  `takuma104/pocket-tts-ja`.
+- **License:** **CC-BY-4.0**. README: "Weights: CC BY 4.0. They derive from
+  kyutai/pocket-tts (CC BY 4.0) by Kyutai. When you use them, credit this
+  model and the original."
+- **Attribution:** "Pocket TTS Japanese" by takuma104,
+  https://huggingface.co/takuma104/pocket-tts-ja-cc, CC-BY-4.0, based on
+  "Pocket TTS" by Kyutai, https://huggingface.co/kyutai/pocket-tts,
+  CC-BY-4.0.
+- **Changes made:** converted to ONNX with the exporter below; the main
+  transformer quantized to 8-bit; the cache length made a variable
+  dimension. `bundle.json` carries the model config's character rewrites
+  and text flags (`replace_characters`, `remove_semicolons`,
+  `append_terminal_punctuation`, `capitalize_first_letter`, from
+  `japanese.yaml`).
+
+### Their voices
+
+Each voice is a consented reference recording in `voices/<key>.wav` with
+its embedding in `voice_cache/<key>.emb` (through the bundle's own
+encoder); each carries the voice's licence and the weights' CC-BY-4.0.
+
+| Voice | Source | Licence |
+|---|---|---|
+| Hindi `rasa_female`, `rasa_male` | The AI4Bharat **Rasa** corpus's Hindi female and male voice artists (https://huggingface.co/datasets/ai4bharat/Rasa), through **Indic Tiny TTS: Hindi** by Sulabh Katiyar (https://huggingface.co/sulabhkatiyar/indic-tiny-tts-hindi): the references are its published samples of those two voices (`samples/female_1`+`female_2`, 12.9 s; `samples/male_1`, 8.4 s), because Rasa itself needs a login | **CC-BY-4.0** (Rasa; Indic Tiny TTS's weights) |
+| Japanese `kurage`, `mahiro`, `ei` | 黄琴海月・黄琴まひろ・黄琴影 ITAコーパス読み上げ音声, CV.黄鏡博人, れぷりかどーる (https://replicadoll.studio.site/terms-of-service/corpus) | **CC-BY-4.0** |
+| Japanese `fm44` | FM44 CORPUS by f-matano44 (https://gitlab.com/f-matano44/fm44-corpus) | **CC-BY-4.0** |
+| Japanese `ritsu` | 波音リツ's talk corpus (ITA readings) by カノン (https://www.canon-voice.com/voicebanks/); its 声優統計 readings (CC-BY-SA-4.0) are not used | **Canon's terms**: commercial use and redistribution allowed, no credit required (verbatim in the app's licence screen, `pocket-ritsu.txt`) |
+| Japanese `matsukaze` | 松風 ITAコーパス読み上げ音声 (男声), by 松風 (@mochi_jin_voice) | **CC-BY** (version not stated; taken as 4.0), credit 「松風」 as he asks |
+
+Each Japanese reference is an 11–14 s cut from the published readings,
+levelled to -19 LUFS. A seventh preset, ハドウ (Hadou), is not shipped: his
+licence forbids use for religious activity, which is with Max.
 
 ## ONNX export tooling — KevinAHM/pocket-tts-onnx
 
