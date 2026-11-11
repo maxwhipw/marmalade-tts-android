@@ -28,8 +28,11 @@ its entry here in the same change.
   default voice, apps asking for it by name). Retired for quality (Pocket
   Marius) or for consent: a shipped voice needs its speaker's agreement to
   becoming an app voice, so voices whose speakers never agreed are retired
-  (#160). Code: each catalog's `retiredVoices`, `allRetiredVoices` in
-  `data/RetiredEngines.kt`.
+  (#160), and Kokoro is being replaced in every language (#171). The
+  replacement may be on another engine, with fallbacks for an install that
+  lacks it; a move that landed on a fallback remembers its *intended*
+  voice and finishes once that is downloaded. Code: `Retirement`,
+  `allRetirements`, `liveVoiceId` in `data/RetiredEngines.kt`.
 - **Alias.** A user-named bundle of a voice, a speed and an effect, e.g.
   "Steady narrator". Apps and the reader speak through aliases, not raw
   voices. In code it is `VoiceAlias`; the UI components call it a

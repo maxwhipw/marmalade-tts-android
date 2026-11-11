@@ -17,15 +17,16 @@ model files.
 | **Open JTalk dictionary** (NAIST/`open_jtalk_dic`) | Japanese text-analysis dictionary | **Modified BSD** |
 | **lexicon-zh** (`lexicon-zh.txt`) | Mandarin Han→IPA lexicon | **CC-BY-SA-4.0** (as a precaution: pypinyin's phrase data may derive from CC-CEDICT — see note) |
 
-`voices.bin` holds 53 voices; the app offers 29 of them. `af_sky` was
-dropped in 1.2 (issue #2), and on 2026-11-09 (#160) the 23 voices with no
-sign their speakers agreed to becoming app voices: `af_alloy`, `af_aoede`,
-`af_jessica`, `af_kore`, `af_nicole`, `af_nova`, `af_river`, `af_sarah`,
-`am_echo`, `am_eric`, `am_fenrir`, `am_liam`, `am_onyx`, `am_puck`,
-`bf_alice`, `bf_lily`, `bm_daniel`, `bm_fable`, `bm_george`,
-`jf_gongitsune`, `jf_nezumi`, `jf_tebukuro`, `jm_kumo`. Their rows stay in
-the downloaded `voices.bin`, unread; a saved choice of one speaks with the
-closest offered voice instead.
+`voices.bin` holds 53 voices; the app offers 19 of them: `ff_siwis`,
+`hf_alpha`, `hf_beta`, `hm_omega`, `hm_psi`, `if_sara`, `im_nicola`,
+`jf_alpha`, `pf_dora`, `pm_alex`, `pm_santa` and the eight Mandarin voices
+(`zf_*`, `zm_*`). `af_sky` was dropped in 1.2 (issue #2); on 2026-11-09
+(#160) the Japanese `jf_gongitsune`, `jf_nezumi`, `jf_tebukuro` and `jm_kumo`,
+whose speakers show no sign of agreeing to becoming app voices; and on
+2026-11-10 (#171) every English (`af_*`, `am_*`, `bf_*`, `bm_*`) and Spanish
+(`ef_dora`, `em_alex`) voice, as Kokoro is replaced by voices on other
+engines. Their rows stay in the downloaded `voices.bin`, unread; a saved
+choice of one speaks with its replacement instead.
 
 The Japanese **Open JTalk / MeCab** frontend itself is compiled into the
 APK from vendored BSD-3 source (`app/src/main/cpp/openjtalk/`) — see
