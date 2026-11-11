@@ -28,6 +28,8 @@ import app.marmalade.tts.engine.EngineRegistry
 import app.marmalade.tts.data.cloud.CloudJsonHttp
 import app.marmalade.tts.data.RetiredSettingsMigration
 import app.marmalade.tts.data.SettingsRepository
+import app.marmalade.tts.data.canSpeakOnDisk
+import app.marmalade.tts.data.promoteRetiredVoiceFallbacks
 import app.marmalade.tts.data.VoiceLatencySource
 import app.marmalade.tts.data.VoiceLatencyTracker
 import app.marmalade.tts.data.cloud.CloudProviderDirectory
@@ -181,14 +183,14 @@ object AppModule {
     fun provideEngineFilesDir(@ApplicationContext ctx: Context): EngineFilesDir =
         EngineFilesDir { ctx.filesDir }
 
-    /**
-     * New engine files can run at a different speed, so an install drops the
-     * engine's measured RTF and the speed-up warning re-learns it (#40).
-     */
+    /** See [engineFilesChanged]. */
     @Provides
     @Singleton
-    fun provideEngineFilesChanged(settings: SettingsRepository): EngineFilesChanged =
-        EngineFilesChanged { settings.clearEngineRtf(it) }
+    fun provideEngineFilesChanged(
+        settings: SettingsRepository,
+        aliases: VoiceAliasDao,
+        files: EngineFilesDir,
+    ): EngineFilesChanged = engineFilesChanged(settings, aliases, files)
 
     /**
      * Routes the installer's `NativeEngineHandle` to the live engine
@@ -282,4 +284,21 @@ object AppModule {
     @Singleton
     fun provideLangDetector(@ApplicationContext context: Context): LangDetector =
         LangDetector.load(context)
+}
+
+/**
+ * What an install does after it puts new files under an engine. New files can
+ * run at a different speed, so it drops the engine's measured RTF and the
+ * speed-up warning re-learns it (#40). And a voice that start-up could only
+ * move to a fallback may now have its intended voice, so it moves there at
+ * once rather than at the next start (#171: the voices-changed card's
+ * "Download Pocket TTS", or the Engines screen).
+ */
+internal fun engineFilesChanged(
+    settings: SettingsRepository,
+    aliases: VoiceAliasDao,
+    files: EngineFilesDir,
+): EngineFilesChanged = EngineFilesChanged { engine ->
+    settings.clearEngineRtf(engine)
+    promoteRetiredVoiceFallbacks({ canSpeakOnDisk(files.get(), it) }, aliases, settings)
 }

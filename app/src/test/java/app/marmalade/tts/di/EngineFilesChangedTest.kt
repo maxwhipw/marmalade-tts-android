@@ -1,0 +1,61 @@
+package app.marmalade.tts.di
+
+import app.marmalade.tts.data.KittenDirectVoiceCatalog
+import app.marmalade.tts.data.KokoroDirectVoiceCatalog
+import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.RetiredVoiceMove
+import app.marmalade.tts.data.db.VoiceAlias
+import app.marmalade.tts.install.EngineFilesDir
+import app.marmalade.tts.ui.screen.FakeAliasDao
+import app.marmalade.tts.ui.screen.FakeSettings
+import java.io.File
+import java.nio.file.Files
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** What an install runs after it puts new files under an engine ([engineFilesChanged]). */
+class EngineFilesChangedTest {
+
+    private val files: File = Files.createTempDirectory("files-changed").toFile()
+    private val bella = KokoroDirectVoiceCatalog.voiceId("af_bella")
+    private val rosie = KittenDirectVoiceCatalog.voiceId("Rosie")
+    private val mary = PocketVoiceCatalog.voiceId("mary")
+
+    @After
+    fun cleanUp() {
+        files.deleteRecursively()
+    }
+
+    /** #171: the card's "Download Pocket TTS" finishes the move at once, even after its OK. */
+    @Test
+    fun `a Pocket download moves a voice waiting on Mary there, card dismissed or not`() = runTest {
+        File(files, "engines/${KittenDirectVoiceCatalog.ENGINE}").mkdirs()
+        val reader = VoiceAlias(
+            id = "a1", name = "Reader", engine = KittenDirectVoiceCatalog.ENGINE, voiceId = rosie,
+            speed = 1f, effectPreset = "none", createdAt = 0L,
+        )
+        val aliases = FakeAliasDao(listOf(reader))
+        val settings = FakeSettings(rosie)
+        settings.addRetiredVoiceMoves(listOf(RetiredVoiceMove("Reader", bella, rosie, mary), RetiredVoiceMove(null, bella, rosie, mary)))
+        settings.clearRetiredVoiceMoves() // OK on the card
+        val hook = engineFilesChanged(settings, aliases, EngineFilesDir { files })
+
+        // Kitten reinstalled: Mary still can't speak, nothing moves.
+        hook.onChanged(KittenDirectVoiceCatalog.ENGINE)
+        assertEquals(rosie, aliases.getAll().first().single().voiceId)
+        assertEquals(2, settings.pendingRetiredVoicePromotions.first().size)
+
+        File(files, "engines/${PocketVoiceCatalog.ENGINE}/voices").apply { mkdirs() }.resolve("mary.wav").writeText("x")
+        hook.onChanged(PocketVoiceCatalog.ENGINE)
+
+        val moved = aliases.getAll().first().single()
+        assertEquals(mary, moved.voiceId)
+        assertEquals(PocketVoiceCatalog.ENGINE, moved.engine)
+        assertEquals(mary, settings.defaultVoiceId.first())
+        assertEquals(emptyList<RetiredVoiceMove>(), settings.pendingRetiredVoicePromotions.first())
+        assertEquals("the card stays dismissed", emptyList<RetiredVoiceMove>(), settings.retiredVoiceMoves.first())
+    }
+}

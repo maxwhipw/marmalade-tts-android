@@ -1,5 +1,6 @@
 package app.marmalade.tts.ui.screen
 
+import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.RetiredVoiceMove
@@ -100,5 +101,29 @@ class VoiceChangeViewModelTest {
         vm.download(PocketVoiceCatalog.ENGINE) // a second tap while it runs
         installer.gate?.complete(Unit)
         assertEquals(listOf(PocketVoiceCatalog.ENGINE), installer.installs)
+    }
+
+    /** #171: Kitten installed, no Pocket; the voice is on Rosie meanwhile and waits on Mary. */
+    @Test
+    fun `a voice on a fallback is offered its intended engine, which the card watches`() = runTest {
+        val files = tempFolder.newFolder()
+        File(files, "engines/${KittenDirectVoiceCatalog.ENGINE}").mkdirs()
+        val rosie = KittenDirectVoiceCatalog.voiceId("Rosie")
+        val settings = FakeSettings(initialId = alba)
+        settings.addRetiredVoiceMoves(
+            listOf(RetiredVoiceMove("Reading", KokoroDirectVoiceCatalog.voiceId("af_bella"), rosie, PocketVoiceCatalog.voiceId("mary"))),
+        )
+        val vm = VoiceChangeViewModel(
+            settings = settings,
+            aliasDao = FakeAliasDao(listOf(reading.copy(engine = KittenDirectVoiceCatalog.ENGINE, voiceId = rosie))),
+            voiceDao = FakeDao(PocketVoiceCatalog.voices + KittenDirectVoiceCatalog.voices),
+            installer = RecordingInstaller(files),
+        )
+
+        val ui = vm.ui.first { it != null }!!
+        assertEquals("Mary", ui.notice.lines.single().intendedVoiceName)
+        assertEquals(listOf(PocketVoiceCatalog.ENGINE), ui.notice.downloads.map { it.engine })
+        assertEquals(listOf(true), ui.notice.downloads.map { it.speaksMeanwhile })
+        assertEquals(InstallState.NotInstalled, ui.installStates[PocketVoiceCatalog.ENGINE])
     }
 }

@@ -42,11 +42,13 @@ device shows: JNI, missing assets, classes R8 stripped.
    Kokoro's accented tier (German and Bulgarian, `partialLanguageCodes` in
    `EngineCatalog`) has no voice of its own. The gate reaches it the way a
    client does: a Kokoro voice plus that request language (`deu`, `bul`).
-   Kokoro phonemizes in the language its detector finds and uses the request
-   language only when the detector abstains, so those rows' `accented:<code>`
-   sentences must be detected as that language or make it abstain. The gate
-   checks that with the app's own `langdetect.tab` and fails the row if not.
-   German is detected (since #59); Cyrillic always abstains.
+   Kokoro phonemizes in the language its detector finds; when the detector
+   abstains, a voice keeps its own language, and since #171 Kokoro has no
+   English voice (the only kind that took the request language). So an
+   accented row exists only for a language whose `accented:<code>` sentence
+   the app's own `langdetect.tab` detects: German (since #59). Bulgarian
+   (Cyrillic always abstains) gets no row and the gate says so; only an
+   alias set to Bulgarian reaches it now.
 6. A row passes when audio came out (samples, a plausible length for the
    sentence, not silence), the voice it asked for spoke it at the rate it
    asked for (below, "Which voice spoke"), and the app's process logged no

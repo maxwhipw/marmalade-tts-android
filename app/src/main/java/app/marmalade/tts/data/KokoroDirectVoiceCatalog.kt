@@ -41,12 +41,13 @@ object KokoroDirectVoiceCatalog {
      * English → Pocket's consented donors by accent and gender: American
      * women → Mary, American men → Stephen, British women → Jenny, British
      * men → Ramone. Without that voice (no Pocket, or a v21 download with
-     * only Alba and Javert): a man → Javert, then Kitten's first voice of the
-     * same gender (Rosie, Bruno), so a moved alias keeps speaking.
+     * only Alba and Javert): Pocket's Alba for a woman, Javert for a man,
+     * then Kitten's first voice of the same gender (Rosie, Bruno), so a
+     * moved alias keeps speaking and sounds like what its record says.
      */
     private fun english(): Map<String, Retirement> {
         val pocket = PocketVoiceCatalog::voiceId
-        val woman = listOf(KittenDirectVoiceCatalog.voiceId("Rosie"))
+        val woman = listOf(pocket("alba"), KittenDirectVoiceCatalog.voiceId("Rosie"))
         val man = listOf(pocket("javert"), KittenDirectVoiceCatalog.voiceId("Bruno"))
         val groups = listOf(
             "af_alloy af_aoede af_bella af_heart af_jessica af_kore af_nicole af_nova af_river af_sarah af_sky" to
@@ -61,9 +62,10 @@ object KokoroDirectVoiceCatalog {
 
     /**
      * Spanish → Pocket Spanish's Rita, the one donor whose Spanish is
-     * confirmed (data-curator #40). No fallback: nothing else on the phone
-     * speaks Spanish natively, so without Pocket Spanish the alias waits on
-     * Rita and the voices-changed card (#170) offers the download.
+     * confirmed (data-curator #40). Nothing else on the phone speaks Spanish
+     * natively, so without Pocket Spanish it falls to Kitten
+     * ([Retirement.LAST_RESORT]: accented, but it speaks) and the
+     * voices-changed card (#170) offers the download.
      */
     private fun spanish(): Map<String, Retirement> {
         val rita = Retirement(PocketLanguages.all.single { it.code == "es" }.voiceId("rita"))

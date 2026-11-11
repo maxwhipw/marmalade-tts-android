@@ -46,10 +46,10 @@ class VoiceChangeViewModel @Inject constructor(
     private val installer: EngineInstaller,
 ) : ViewModel() {
 
-    /** The install state of each engine a recorded move landed on. */
+    /** The install state of each engine a recorded move landed on, or is to move on to (#171). */
     private val targetEngineStates: Flow<Map<String, InstallState>> = settings.retiredVoiceMoves
         .flatMapLatest { moves ->
-            val engines = moves.map { it.to.substringBefore(':') }.distinct()
+            val engines = moves.flatMap { listOfNotNull(it.to, it.intended) }.map { it.substringBefore(':') }.distinct()
             if (engines.isEmpty()) {
                 flowOf(emptyMap())
             } else {
@@ -80,9 +80,12 @@ class VoiceChangeViewModel @Inject constructor(
     }
 
     /**
-     * Download [engine] for the voices that moved onto it. Progress, failure
-     * and the end reach the card through the installer's state flow, which the
-     * Engines screen shares; the install's own result adds nothing.
+     * Download [engine] for the voices that moved onto it, or wait on it.
+     * Progress, failure and the end reach the card through the installer's
+     * state flow, which the Engines screen shares; the install's own result
+     * adds nothing. A voice waiting on [engine] moves on to its intended voice
+     * as the install finishes (the installer's EngineFilesChanged hook runs
+     * promoteRetiredVoiceFallbacks), and its line follows the record.
      */
     fun download(engine: String) {
         // A second tap before the installer reports the download would queue
