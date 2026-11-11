@@ -53,14 +53,19 @@ import app.marmalade.tts.install.isUsableOnDisk
  * @property packs   Voice-pack ids usable on disk ([EngineInstaller.verifyPack]).
  *                   Only pack-based engines contribute; for every other engine
  *                   but Pocket the engine-level check is the whole story.
- * @property pocketVoices Pocket's built-in voices on disk, by key
+ * @property pocketVoices English Pocket's built-in voices on disk, by key
  *                   ([EngineInstaller.pocketVoiceKeys]). The default, every
  *                   offered voice, describes a complete download.
+ * @property pocketLanguageVoices The same for each installed Pocket language
+ *                   engine ([EngineInstaller.pocketLanguageVoiceKeys], #175: a
+ *                   download older than the shared voice set lacks most of
+ *                   them). An engine missing here counts as complete.
  */
 data class InstalledVoiceAssets(
     val engines: Set<String> = emptySet(),
     val packs: Set<String> = emptySet(),
     val pocketVoices: Set<String> = PocketVoiceCatalog.voices.mapTo(HashSet()) { it.id.substringAfter(':') },
+    val pocketLanguageVoices: Map<String, Set<String>> = emptyMap(),
 )
 
 /**
@@ -74,12 +79,17 @@ data class InstalledVoiceAssets(
  * it is a row no engine can route, so offering it would only produce a
  * synthesis failure.
  *
- * A built-in Pocket voice needs its own files: an Outdated download lacks the
- * voices added since, and the engine would speak them as Alba.
+ * A built-in Pocket voice needs its own files, on English Pocket and every
+ * language: an Outdated download lacks the voices added since, and the engine
+ * would speak them in its default voice.
  */
 fun isVoiceAvailable(voice: VoiceMeta, assets: InstalledVoiceAssets): Boolean {
     if (voice.engine !in assets.engines) return false
     if (voice.engine == PocketVoiceCatalog.ENGINE) return PocketVoiceFiles.isOffered(voice.id, assets.pocketVoices)
+    if (voice.engine in PocketLanguages.engineNames) {
+        val present = assets.pocketLanguageVoices[voice.engine] ?: return true
+        return PocketVoiceFiles.isOffered(voice.id, present)
+    }
     if (!isPackBasedEngine(voice.engine)) return true
     val packId = VitsVoiceCatalog.packIdOf(voice.id) ?: return false
     return packId in assets.packs
@@ -179,5 +189,12 @@ suspend fun probeInstalledVoiceAssets(
     if (anyCloudKeySet) engines += CloudApiVoiceCatalog.ENGINE
     val pocketVoices =
         if (PocketVoiceCatalog.ENGINE in engines) installer.pocketVoiceKeys() else emptySet()
-    return InstalledVoiceAssets(engines = engines, packs = packs, pocketVoices = pocketVoices)
+    val pocketLanguageVoices = PocketLanguages.engineNames.filter { it in engines }
+        .associateWith { installer.pocketLanguageVoiceKeys(it) }
+    return InstalledVoiceAssets(
+        engines = engines,
+        packs = packs,
+        pocketVoices = pocketVoices,
+        pocketLanguageVoices = pocketLanguageVoices,
+    )
 }

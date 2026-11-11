@@ -13,10 +13,12 @@ import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.BuiltinEffects
 import app.marmalade.tts.data.SettingsRepository
+import app.marmalade.tts.data.VoiceLibraryData
 import app.marmalade.tts.data.allRetiredVoices
 import app.marmalade.tts.data.migrateRetiredEngines
 import app.marmalade.tts.data.migrateRetiredVoices
 import app.marmalade.tts.data.allRetirements
+import app.marmalade.tts.data.pruneWithdrawnPocketVoices
 import app.marmalade.tts.data.canSpeakOnDisk
 import app.marmalade.tts.data.promoteRetiredVoiceFallbacks
 import app.marmalade.tts.data.resolveRetirements
@@ -167,7 +169,7 @@ class MarmaladeTtsApplication : Application() {
         applicationScope.launch {
             val dao = voiceDao.get()
             val prefs = settings.get()
-            if (needsCatalogSeed(prefs.catalogVersion.first(), dao)) {
+            if (needsCatalogSeed(prefs.catalogVersion.first(), dao, prefs.voiceLibrarySeeded.first())) {
                 // REPLACE-on-conflict upsert is idempotent: existing rows
                 // get their columns refreshed (e.g. a voice's languageCode
                 // flipping from "en-US" to "ja-JP" in the multi-lang
@@ -179,6 +181,9 @@ class MarmaladeTtsApplication : Application() {
                 PocketLanguages.all.forEach { dao.upsertAll(it.voices) }
                 dao.upsertAll(PocketDevVoiceCatalog.voices)
                 dao.upsertAll(VitsVoiceCatalog.voices)
+                // A shared voice that left the library (#175) loses its rows;
+                // its aliases move with the retirements below.
+                pruneWithdrawnPocketVoices(dao)
                 // Built-in effects. REPLACE-on-conflict refreshes them on each
                 // bump; user-created effects (other ids) are untouched, and
                 // built-ins are read-only in the UI so this can't clobber user
@@ -189,6 +194,7 @@ class MarmaladeTtsApplication : Application() {
                 effectDao.get().pruneBuiltinsNotIn(BuiltinEffects.seedIds)
                 retireKittenMini(dao, aliasDao.get(), prefs)
                 prefs.setCatalogVersion(CATALOG_VERSION)
+                prefs.setVoiceLibrarySeeded(VoiceLibraryData.FINGERPRINT)
             }
             // Debug-only engines (issue #9) sit outside CATALOG_VERSION: a
             // debug install over an up-to-date catalog still gets their rows,
@@ -292,10 +298,19 @@ class MarmaladeTtsApplication : Application() {
          * stands for the seed: every seed writes it and nothing deletes it.
          * One indexed lookup per start. Never retire that voice id without
          * moving this check to another row: a retired row is deleted after
-         * each seed, and the gate would reseed on every start.
+         * each seed, and the gate would reseed on every start. The shared
+         * voice library ([VoiceLibraryData], #175) changes without a
+         * [CATALOG_VERSION] bump, so a new [VoiceLibraryData.FINGERPRINT]
+         * than [lastLibrary] reseeds as well.
          */
-        internal suspend fun needsCatalogSeed(lastSeeded: Int, dao: VoiceMetaDao): Boolean =
-            lastSeeded < CATALOG_VERSION || dao.findById(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID) == null
+        internal suspend fun needsCatalogSeed(
+            lastSeeded: Int,
+            dao: VoiceMetaDao,
+            lastLibrary: String = VoiceLibraryData.FINGERPRINT,
+        ): Boolean =
+            lastSeeded < CATALOG_VERSION ||
+                lastLibrary != VoiceLibraryData.FINGERPRINT ||
+                dao.findById(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID) == null
 
         /**
          * Bump every time the shipped voice catalogs change (add/remove
@@ -464,6 +479,10 @@ class MarmaladeTtsApplication : Application() {
          *  - v44: the community Pocket languages (#172): Hindi's two Rasa
          *    voices and Japanese's six presets, under `pocket-tts-hi` and
          *    `pocket-tts-ja` (8 rows).
+         *
+         * The shared Pocket voices (#175, [VoiceLibraryData]) reseed through
+         * [VoiceLibraryData.FINGERPRINT] instead, with no bump here: every
+         * sync of data-curator's library that changes a voice or the order.
          */
         const val CATALOG_VERSION: Int = 44
     }

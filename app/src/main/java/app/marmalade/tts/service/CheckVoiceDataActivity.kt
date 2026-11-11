@@ -71,7 +71,7 @@ class CheckVoiceDataActivity : ComponentActivity() {
         // per CHECK_TTS_DATA dispatch, not subscribing.
         val voices = runBlocking { voiceDao.getAll().first() }
         val (available, unavailable) =
-            classifyVoices(voices, ::isEngineInstalled, pocket::installedVoiceKeys) { vits.installedPackIds() }
+            classifyVoices(voices, ::isEngineInstalled, ::installedPocketVoices) { vits.installedPackIds() }
 
         val data = Intent().apply {
             putStringArrayListExtra(
@@ -92,6 +92,11 @@ class CheckVoiceDataActivity : ComponentActivity() {
         setResult(TextToSpeech.Engine.CHECK_VOICE_DATA_PASS, data)
         finish()
     }
+
+    /** A Pocket engine's built-in voices on disk; see [MarmaladeTtsService.advertisableVoices]. */
+    private fun installedPocketVoices(engine: String): Set<String> =
+        (if (engine == pocket.engineName) pocket else pocketLanguages.all.firstOrNull { it.engineName == engine })
+            ?.installedVoiceKeys().orEmpty()
 
     /**
      * On-disk install state per engine. VITS is absent on purpose: its
@@ -121,7 +126,7 @@ class CheckVoiceDataActivity : ComponentActivity() {
         internal fun classifyVoices(
             voices: List<VoiceMeta>,
             isEngineInstalled: (String) -> Boolean,
-            installedPocketVoices: () -> Collection<String>,
+            installedPocketVoices: (engine: String) -> Collection<String>,
             installedVitsPacks: () -> Collection<String>,
         ): Pair<ArrayList<String>, ArrayList<String>> {
             val advertised = MarmaladeTtsService

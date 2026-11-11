@@ -59,6 +59,7 @@ docs/release/*-lab.html
 docs/release/*.drafts.json
 docs/release/ui-*/
 docs/design/*-lab.html
+docs/design/*-lab/
 docs/design/watermark-lab/
 docs/design/watermark-listen-lab/
 docs/design/voice-consent-lab/

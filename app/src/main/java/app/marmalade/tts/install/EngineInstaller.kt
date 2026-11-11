@@ -3,9 +3,7 @@ package app.marmalade.tts.install
 import android.util.Log
 import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
-import app.marmalade.tts.data.PocketDevVoiceCatalog
 import app.marmalade.tts.data.PocketVoiceCatalog
-import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.engine.BuildTypeEngines
 import app.marmalade.tts.engine.kokoro.KokoroDirectEngine
 import app.marmalade.tts.engine.pocket.PocketVoiceFiles
@@ -1371,6 +1369,11 @@ open class EngineInstaller @Inject constructor(
         PocketVoiceFiles.presentKeys(engineDirFor(PocketVoiceCatalog.ENGINE))
     }
 
+    /** [pocketVoiceKeys] for a Pocket language [engine] (#175: the shared voices). */
+    open suspend fun pocketLanguageVoiceKeys(engine: String): Set<String> = withContext(Dispatchers.IO) {
+        PocketVoiceFiles.presentKeys(engineDirFor(engine), PocketLanguages.byEngine(engine)!!.voiceKeys)
+    }
+
     /**
      * Test-friendly verify that operates against a caller-supplied
      * descriptor. Production code paths must go through [verify].
@@ -1734,10 +1737,8 @@ open class EngineInstaller @Inject constructor(
         if (outdated != null) return outdated
 
         return when (descriptor.name) {
-            "pocket-tts-en-v2026_04"   -> verifyPocketLayout(dir, PocketVoiceCatalog.voices)
-            "pocket-tts-en-v2026_04-dev" -> verifyPocketLayout(dir, PocketDevVoiceCatalog.voices)
-            in PocketLanguages.engineNames ->
-                verifyPocketLayout(dir, PocketLanguages.byEngine(descriptor.name)!!.voices)
+            "pocket-tts-en-v2026_04", "pocket-tts-en-v2026_04-dev", in PocketLanguages.engineNames ->
+                verifyPocketLayout(dir, PocketLanguages.defaultVoiceKeyFor(descriptor.name))
             "kitten-direct-v0_8"       -> verifyKittenDirectLayout(dir)
             "kokoro-direct-v1_0"       -> verifyKokoroDirectLayout(dir)
             "kokoro-de-v1_0"           -> verifyKokoroDeLayout(dir)
@@ -1905,7 +1906,7 @@ open class EngineInstaller @Inject constructor(
      * per predefined voice. Voice cloning lands files under
      * cloned_voices/ later; their absence at install time is fine.
      */
-    private fun verifyPocketLayout(dir: File, offered: List<VoiceMeta>): InstallState {
+    private fun verifyPocketLayout(dir: File, defaultVoiceKey: String): InstallState {
         // Always-present, variant-independent files. The 5 ONNX filenames are
         // variant-specific (declared in bundle.json's `onnx_files` block) and
         // checked separately below.
@@ -1941,16 +1942,22 @@ open class EngineInstaller @Inject constructor(
         val mainOnnx = File(dir, onnxFiles.flowLmMain)
         if (mainOnnx.length() < MIN_MODEL_BYTES) return InstallState.Corrupt
 
-        val voicesDir = File(dir, "voices")
-        if (!voicesDir.isDirectory) return InstallState.Corrupt
-        // Every voice the engine's catalog offers needs its WAV. A bundle may
-        // hold more (v21's `marius`, no longer offered, issue #19) and the
-        // check doesn't care. The upstream `cosette` (Expresso) and `jean`
-        // (EARS) voices are CC-BY-NC-4.0 and absent from the v21+ bundle.
-        val expectedVoices = offered.map { it.id.substringAfter(':') }
-        for (name in expectedVoices) {
-            val wav = File(voicesDir, "$name.wav")
-            if (!wav.isFile || wav.length() == 0L) return InstallState.Corrupt
+        // The voices the bundle says it carries need their files: a WAV or a
+        // prepared embedding (the #175 shared voices ship only the latter),
+        // and the engine's default voice its WAV (what PocketEngine's own
+        // install check asks for). Voices the catalog offers beyond the
+        // bundle's are not corruption, just not on this phone yet: the
+        // pickers list what's on disk (PocketVoiceFiles), and a newer bundle
+        // already shows as Outdated above. The upstream `cosette` (Expresso)
+        // and `jean` (EARS) voices are CC-BY-NC-4.0 and in no bundle since v21.
+        if (!File(dir, "voices/$defaultVoiceKey.wav").let { it.isFile && it.length() > 0L }) return InstallState.Corrupt
+        for (name in bundleSpec.predefinedVoices) {
+            if (!PocketVoiceFiles.has(dir, name)) return InstallState.Corrupt
+            // An embedding-only voice can't be rebuilt: a damaged file needs a reinstall.
+            val embOnly = !File(dir, "voices/$name.wav").isFile
+            if (embOnly && !PocketVoiceFiles.embIsWhole(File(dir, "voice_cache/$name.emb"), bundleSpec.conditioningDim)) {
+                return InstallState.Corrupt
+            }
         }
         return InstallState.Installed
     }

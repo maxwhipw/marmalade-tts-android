@@ -148,10 +148,12 @@ open class PocketEngine(
 
     /**
      * A request for a voice the installed download lacks (v21 has five of
-     * v27's ten) speaks with the default voice instead of failing (#44).
+     * v27's ten), or one the catalog no longer offers (#175), speaks with the
+     * default voice instead of failing (#44).
      */
     private val voiceFallback = PocketVoiceFallback(
         defaultKey = PocketLanguages.defaultVoiceKeyFor(engineName),
+        offered = PocketVoiceFiles.offeredKeys(engineName),
         isPresent = { PocketVoiceFiles.has(engineDir, it) },
     ) { requested, used ->
         Log.w(TAG, "voice '$requested' is not in the installed Pocket download; speaking with '$used' (updating Pocket adds it)")
@@ -1285,7 +1287,8 @@ open class PocketEngine(
      *      `cloned_voices/<voiceName>.bin` (PVS1 format).
      *   3. On-disk built-in `.emb` cache.
      *   4. Encode from `voices/<name>.wav` via `mimi_encoder`, write the
-     *      .emb cache, then return.
+     *      .emb cache, then return. A voice that ships only its `.emb` (#175)
+     *      has no WAV: a damaged `.emb` fails the request and stays put.
      */
     private fun embeddingForVoice(voiceName: String): FloatArray {
         voiceEmbeddings[voiceName]?.let { return it }
@@ -1306,6 +1309,14 @@ open class PocketEngine(
                 voiceEmbeddings[voiceName] = cached
                 return cached
             } catch (t: Throwable) {
+                // An embedding-only voice (#175) has no WAV to rebuild from:
+                // keep its file and fail this request. The install check
+                // (PocketVoiceFiles.embIsWhole) then calls the download
+                // Corrupt, so the user is offered a reinstall.
+                if (!File(voicesDir, "$voiceName.wav").isFile) {
+                    Log.e(TAG, "Voice cache $cacheFile unreadable and no WAV to rebuild it from; reinstall the engine: ${t.message}")
+                    throw IllegalStateException("Voice '$voiceName' is damaged; reinstall the engine", t)
+                }
                 Log.w(TAG, "Voice cache $cacheFile unreadable, re-encoding: ${t.message}")
                 cacheFile.delete()
             }

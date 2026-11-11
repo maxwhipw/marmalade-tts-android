@@ -24,6 +24,7 @@
     <string name="voices_row_subtitle">%1$s · %2$s</string>
     <string name="voice_credit_donor">Donneur de voix</string>
     <string name="voice_credit_model_by">modèle de %1$s</string>
+    <string name="voice_accent">Accent %1$s</string>
     <string name="voices_gender_unknown">—</string>
     <string name="voices_gender_female">féminine</string>
     <string name="voices_gender_male">masculine</string>

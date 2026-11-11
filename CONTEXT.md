@@ -18,13 +18,21 @@ its entry here in the same change.
   engine's detail screen (#85). Nothing keys on either: code uses the id.
 - **Pocket language.** One of Kyutai's per-language Pocket models (German,
   French, Spanish, Portuguese, Italian, Dutch), shipped as its own engine,
-  "Pocket TTS German" (`pocket-tts-de`), with English Pocket's seven voices
-  under the same names (#68). Also two **community Pocket languages**,
-  Pocket models others trained in the same layout: Saryps Labs' Hindi
-  (`pocket-tts-hi`) and takuma104's Japanese (`pocket-tts-ja`), each with
-  **own voices** (`PocketOwnVoice`: consented presets, their own credits and
-  default) instead of English Pocket's (#172). Code: `PocketLanguage` in
-  `data/PocketLanguages.kt`. "Pocket" alone means the English one.
+  "Pocket TTS German" (`pocket-tts-de`) (#68). Also two **community Pocket
+  languages**, Pocket models others trained in the same layout: Saryps Labs'
+  Hindi (`pocket-tts-hi`) and takuma104's Japanese (`pocket-tts-ja`), each
+  with **own voices** (`PocketOwnVoice`: consented presets, their own credits
+  and default, #172). Code: `PocketLanguage` in `data/PocketLanguages.kt`.
+  "Pocket" alone means the English one.
+- **Shared voice.** A voice every Pocket engine can speak with (#175): one
+  consented reference recording, projected through each engine's own
+  encoder (the bundle's `voice_cache/<key>.emb`). Same key, name and credit
+  on every engine. The set is data-curator's voice library (`ready` voices),
+  synced by `scripts/voice-library/sync_library.py`; each engine's list puts
+  **native** speakers of its language first, then speakers of **related
+  languages**, then the rest. A non-native voice keeps its speaker's
+  **accent**, which the pickers show. Code: `SharedVoices` in
+  `data/SharedVoices.kt`.
 - **Voice.** One speaker an engine can speak as, e.g. Kokoro "Heart" or
   Pocket "Alba".
 - **Retired voice.** A voice the app no longer offers, mapped to a

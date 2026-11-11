@@ -164,6 +164,35 @@ class RetiredEnginesTest {
         assertEquals("kitten-direct-v0_8:bella", settings.defaultVoiceId.first())
     }
 
+    // -- Shared voices that leave the library (#175) ---------------------------
+
+    @Test
+    fun `the reseed drops rows of Pocket voices no longer offered, keeping clones, retired ids and other engines`() = runTest {
+        val en = PocketVoiceCatalog.ENGINE
+        val ja = PocketLanguages.JAPANESE.engine
+        val ids = listOf(
+            "$en:mary", "$en:withdrawn", "$en:cloned-1234", "$en:azelma",
+            "$ja:kurage", "$ja:rita", "$ja:withdrawn", "kitten-direct-v0_8:withdrawn",
+        )
+        val voices = MemoryVoiceDao(ids.map(::voice))
+        repeat(2) { pruneWithdrawnPocketVoices(voices) }
+        assertEquals(ids - "$en:withdrawn" - "$ja:withdrawn", voices.rows.value.map { it.id })
+    }
+
+    @Test
+    fun `aliases on a voice that left the library move to its replacement on each engine`() = runTest {
+        val ja = PocketLanguages.JAPANESE.engine
+        val hi = PocketLanguages.HINDI.engine
+        val retired = SharedVoices.retirementsFor(mapOf("withdrawn" to "rita"))
+        val aliases = FakeAliasDao(listOf(alias("ja", "$ja:withdrawn"), alias("hi", "$hi:withdrawn")))
+        val voices = MemoryVoiceDao(listOf(voice("$ja:withdrawn"), voice("$ja:rita")))
+        val settings = FakeSettings("$hi:withdrawn")
+        migrateRetiredVoices(retired, aliases, voices, settings)
+        assertEquals(mapOf("ja" to "$ja:rita", "hi" to "$hi:rita"), aliases.getAll().first().associate { it.id to it.voiceId })
+        assertEquals("$hi:rita", settings.defaultVoiceId.first())
+        assertEquals(listOf("$ja:rita"), voices.rows.value.map { it.id })
+    }
+
     @Test
     fun `the clean Pocket twin retires the same voices under its own ids`() {
         assertEquals(

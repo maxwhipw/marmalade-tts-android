@@ -33,6 +33,16 @@ class PocketVoiceFallbackTest {
     }
 
     @Test
+    fun `a voice the engine no longer offers falls back even with its files on disk`() {
+        // #175: a voice that left the library lingers in an older download.
+        val withdrawn = PocketVoiceFallback(offered = setOf("alba"), isPresent = { true }) { requested, used -> reported += requested to used }
+        assertEquals("alba", withdrawn.keyFor("javert"))
+        assertEquals("alba", withdrawn.keyFor("alba"))
+        assertEquals("cloned-abc", withdrawn.keyFor("cloned-abc"))
+        assertEquals(listOf("javert" to "alba"), reported)
+    }
+
+    @Test
     fun `a cloned voice is never replaced`() {
         assertEquals("cloned-abc", fallback.keyFor("cloned-abc"))
         assertEquals(emptyList<Pair<String, String>>(), reported)

@@ -13,26 +13,27 @@ import app.marmalade.tts.data.db.VoiceMeta
  * [app.marmalade.tts.engine.PocketEngine] code, in its own directory under
  * `engines/<engine>/`, the way Kokoro German sits beside Kokoro.
  *
- * Kyutai's six languages offer English Pocket's seven voices under the same
- * keys ([PocketVoiceCatalog.voices]): the bundle carries the same reference
- * WAVs, and its `voice_cache/` holds their embeddings through this language's
- * speaker projection. Same people, same names, same credits; a user who
- * picked Jenny hears Jenny in German too.
+ * Every Pocket engine offers the shared voice set ([SharedVoices], #175):
+ * the bundle's `voice_cache/` holds each voice's embedding through this
+ * language's speaker projection, and the list puts native speakers of the
+ * language first. Same people, same keys, same credits on every engine; a
+ * user who picked Jenny hears Jenny in German too.
  *
  * The community models (#172: Saryps Labs' Hindi, takuma104's Japanese) are
- * Pocket checkpoints in the same layout but bring [ownVoices] instead: their
- * own consented presets, credits and default voice, and none of English
- * Pocket's. Japanese also ships its own `mimi_decoder` (takuma104 fine-tuned
- * the decoder); the engine loads whatever graphs a bundle's `bundle.json`
- * names, so that needs no code.
+ * Pocket checkpoints in the same layout and also bring [ownVoices]: their
+ * own consented presets, offered on their engine (the library makes them
+ * everyone's once it lists them as ready) and the first of them the default.
+ * Japanese also ships its own `mimi_decoder` (takuma104 fine-tuned the
+ * decoder); the engine loads whatever graphs a bundle's `bundle.json` names,
+ * so that needs no code.
  *
  * @property code       ISO-639-1 language, e.g. `de`.
  * @property engine     The engine id: catalog name, `VoiceMeta.engine`, voice-id
  *                      prefix and directory. Stable: aliases point at it.
  * @property languageTag The voices' `VoiceMeta.languageCode` (BCP-47).
  * @property upstream   The checkpoint's language name (Kyutai's `languages/<upstream>/`).
- * @property ownVoices  This engine's own voices, the first being its default;
- *                      empty for English Pocket's seven.
+ * @property ownVoices  This engine's own voices (#172), the first being its
+ *                      default; empty for Kyutai's languages, whose default is Alba.
  */
 data class PocketLanguage(
     val code: String,
@@ -62,48 +63,42 @@ data class PocketLanguage(
             voiceId(from.substringAfter(':')) to voiceId(to.substringAfter(':'))
         }
 
-    /** The offered voices as this engine's rows: [ownVoices], or English Pocket's. */
+    /** The offered voices as this engine's rows, best-suited first ([SharedVoices.forEngine]). */
     val voices: List<VoiceMeta>
-        get() = if (ownVoices.isNotEmpty()) {
-            ownVoices.map { v ->
-                VoiceMeta(
-                    id = voiceId(v.key),
-                    engine = engine,
-                    displayName = v.displayName,
-                    languageCode = languageTag,
-                    sampleRate = PocketVoiceCatalog.SAMPLE_RATE,
-                    gender = v.gender,
-                )
-            }
-        } else {
-            PocketVoiceCatalog.voices.map { v ->
-                v.copy(id = voiceId(v.id.substringAfter(':')), engine = engine, languageCode = languageTag)
-            }
+        get() = SharedVoices.forEngine(engine).mapIndexed { i, v ->
+            VoiceMeta(
+                id = voiceId(v.key),
+                engine = engine,
+                displayName = v.displayName,
+                languageCode = languageTag,
+                sampleRate = PocketVoiceCatalog.SAMPLE_RATE,
+                gender = v.gender,
+                sortOrder = i,
+            )
         }
 
     /** The offered voices' keys, in catalog order. */
-    val voiceKeys: List<String> get() = voices.map { it.id.substringAfter(':') }
+    val voiceKeys: List<String> get() = SharedVoices.forEngine(engine).map { it.key }
 
     /** The picker's credit line for [voiceKey]. */
-    fun creditFor(voiceKey: String): VoiceCredit? =
-        if (ownVoices.isNotEmpty()) ownVoices.firstOrNull { it.key == voiceKey }?.credit else PocketVoiceCatalog.creditFor(voiceKey)
+    fun creditFor(voiceKey: String): VoiceCredit? = SharedVoices.byKey(voiceKey)?.credit
 
     /** The UI name for [voiceKey]. */
-    fun displayNameFor(voiceKey: String): String =
-        ownVoices.firstOrNull { it.key == voiceKey }?.displayName ?: PocketVoiceCatalog.displayNameFor(voiceKey)
+    fun displayNameFor(voiceKey: String): String = PocketVoiceCatalog.displayNameFor(voiceKey)
 }
 
 /**
  * A voice of its own in a community Pocket language (#172): a consented
- * reference clip in the bundle's `voices/<key>.wav`, with its embedding in
- * `voice_cache/<key>.emb`. [key] is part of the voice id, so it never
- * changes; [displayName] may.
+ * reference clip in the bundle's `voices/<key>.wav` ([sha256] of it), with its
+ * embedding in `voice_cache/<key>.emb`. [key] is part of the voice id, so it
+ * never changes; [displayName] may.
  */
 data class PocketOwnVoice(
     val key: String,
     val displayName: String,
     val gender: String,
     val credit: VoiceCredit,
+    val sha256: String,
 )
 
 object PocketLanguages {
@@ -130,8 +125,8 @@ object PocketLanguages {
     val HINDI = PocketLanguage(
         "hi", "pocket-tts-hi", "hi-IN", "hindi",
         ownVoices = listOf(
-            PocketOwnVoice("rasa_female", "Rasa Female", "female", RASA_CREDIT),
-            PocketOwnVoice("rasa_male", "Rasa Male", "male", RASA_CREDIT),
+            PocketOwnVoice("rasa_female", "Rasa Female", "female", RASA_CREDIT, "a5d90a7a84f48327f7ccc939d25c3ec9e0a94691f86d6820a68831e9710f1bfe"),
+            PocketOwnVoice("rasa_male", "Rasa Male", "male", RASA_CREDIT, "418d4c5db8b4adec14c2be92faf5eb796b5a4b5966d40562cc8d53cfd1ea9687"),
         ),
     )
 
@@ -145,12 +140,12 @@ object PocketLanguages {
     val JAPANESE = PocketLanguage(
         "ja", "pocket-tts-ja", "ja-JP", "japanese",
         ownVoices = listOf(
-            PocketOwnVoice("kurage", "Kurage", "female", VoiceCredit(source = "黄琴海月 (CV.黄鏡博人)", license = "CC BY 4.0")),
-            PocketOwnVoice("mahiro", "Mahiro", "female", VoiceCredit(source = "黄琴まひろ (CV.黄鏡博人)", license = "CC BY 4.0")),
-            PocketOwnVoice("ei", "Ei", "female", VoiceCredit(source = "黄琴影 (CV.黄鏡博人)", license = "CC BY 4.0")),
-            PocketOwnVoice("ritsu", "Ritsu", "female", VoiceCredit(source = "カノン (波音リツ)")),
-            PocketOwnVoice("fm44", "FM44", "male", VoiceCredit(source = "FM44 CORPUS (f-matano44)", license = "CC BY 4.0")),
-            PocketOwnVoice("matsukaze", "Matsukaze", "male", VoiceCredit(source = "松風", license = "CC BY 4.0")),
+            PocketOwnVoice("kurage", "Kurage", "female", VoiceCredit(source = "黄琴海月 (CV.黄鏡博人)", license = "CC BY 4.0"), "3cc1f4c01eebc295fbeb3d784526f7ac939f2bb4c875e568923b157727fcdc68"),
+            PocketOwnVoice("mahiro", "Mahiro", "female", VoiceCredit(source = "黄琴まひろ (CV.黄鏡博人)", license = "CC BY 4.0"), "b86cb70283572960eb8f58dc576521a4e78464802aff1743e7640222793b6979"),
+            PocketOwnVoice("ei", "Ei", "female", VoiceCredit(source = "黄琴影 (CV.黄鏡博人)", license = "CC BY 4.0"), "bee2ff2a9b1718c162ab7e1606b6db0273748a9e8dc3f370f0ec5fbd5e305b0f"),
+            PocketOwnVoice("ritsu", "Ritsu", "female", VoiceCredit(source = "カノン (波音リツ)"), "4a8b1ceb8e7d6d4d40f0d778e6609fdeff5489a353201dba1326ed2152181364"),
+            PocketOwnVoice("fm44", "FM44", "male", VoiceCredit(source = "FM44 CORPUS (f-matano44)", license = "CC BY 4.0"), "73c19d37692f1b5d0f57b4ee3fa5f9a9ff6afa21665b517fc26469c1abe777d8"),
+            PocketOwnVoice("matsukaze", "Matsukaze", "male", VoiceCredit(source = "松風", license = "CC BY 4.0"), "49dbc95f0573932818e5333b2b9f71523c9aaa371d6143738cc2e0bdb426ac2b"),
         ),
     )
 

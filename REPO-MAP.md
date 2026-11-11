@@ -651,8 +651,50 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   (`MarmaladeTtsService.advertisableVoices`, shared with CHECK_TTS_DATA)
   lists only `PocketEngine.installedVoiceKeys()`. The in-app lists do the
   same (#45): `probeInstalledVoiceAssets` fills
-  `InstalledVoiceAssets.pocketVoices` from `EngineInstaller.pocketVoiceKeys()`,
-  and both surfaces share `PocketVoiceFiles.isOffered` (a clone passes).
+  `InstalledVoiceAssets.pocketVoices` from `EngineInstaller.pocketVoiceKeys()`
+  (and, since #175, `pocketLanguageVoices` per language engine from
+  `pocketLanguageVoiceKeys(engine)`), and both surfaces share
+  `PocketVoiceFiles.isOffered` (a clone passes). The installer's layout check
+  asks only for the default voice's WAV and the files of the voices the
+  bundle's own `predefined_voices` names: a catalog voice the download lacks
+  is hidden, not Corrupt.
+- **Shared Pocket voices** (#175, `data/SharedVoices.kt`): every Pocket
+  engine offers data-curator's `ready` voices, plus Alba (pending Max:
+  English and Kyutai's six only) and #172's own voices (their engine only,
+  until the library lists them). `VoiceLibraryData.kt` is GENERATED: rerun
+  `scripts/voice-library/sync_library.py` (reads
+  `~/coding/data-curator/library/`, needs a clean commit there; writes the
+  Kotlin, `scripts/voice-library/library.json` and
+  `LICENSES/pocket-voices.md`), then `build_bundles.py` on the build
+  machine (each clip's sha256 checked against the manifest, VCTK refused,
+  embeddings per bundle, a WAV only for the default voice), copy its
+  `sizes.json` to `scripts/voice-library/bundles.json` and run
+  `write_catalog.py --tag vNN` (writes `install/PocketBundleReleases.kt`).
+  No CATALOG_VERSION bump: the seed gate also compares
+  `VoiceLibraryData.FINGERPRINT`. Order per engine (`forEngine`): natives,
+  then `relatedLanguages` in order, then the rest; within a group the
+  language's `featured` voice (config.json, provisional), then English
+  Pocket's pre-#175 order, then #172's, then library order. `sortOrder` is
+  the position. Pickers show "<language> accent" for a non-native voice
+  (`VoiceAccents`, in `VoiceCreditLine`). Licences: one generated
+  `LicenseCatalog` entry per licence (`sharedVoiceComponents`); config.json
+  excludes ready voices whose licence text the app lacks. `SharedVoicesTest`
+  is the guard (Mary = donor 3973; no Kyutai VCTK sha; app = manifests;
+  each engine's voices and shas = the built bundles in `bundles.json`, so a
+  resync without a rebuild fails the gate).
+  **A voice that leaves the library** (a donor withdraws; consent) goes in
+  config.json's `retired` (key → replacement key, or null for each engine's
+  default); the sync refuses to drop a shipped key that isn't listed. It
+  becomes `VoiceLibraryData.retired` → `SharedVoices.retiredVoices` →
+  `allRetirements`, so aliases move. The reseed also deletes Pocket rows
+  their engine no longer offers (`pruneWithdrawnPocketVoices`; clones and
+  retired ids stay), and PocketEngine won't speak a key outside
+  `PocketVoiceFiles.offeredKeys` even when an older download still has its
+  file. Embedding-only voices can't be rebuilt: a damaged `.emb` with no WAV
+  fails the request and stays put, and the install check
+  (`PocketVoiceFiles.embIsWhole`) calls the download Corrupt so the user is
+  offered a reinstall. The scripts use explicit checks, never `assert`
+  (`python -O` skips those).
 - **Pocket voice sources** (#30 research, #38 shipped): v27 adds mary,
   rita, stephen, ramone (CC0 Kyutai Unmute donors `3973`,
   `spanish-limaperu`, `thepolishdane`, `floyd2026`; the published
@@ -662,11 +704,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   (Dioco, VITS)" (#64); a 17 s reference:
   three whole recipe clips, `~/coding/scratch/pocket-v27-38/src/mkref-jenny.sh`;
   #30's 26 s `refs/jenny.wav` OOM-killed the emulator on first use, see
-  the encoder-memory note below). Adding a voice = WAV in the bundle's
-  `voices/` + `predefined_voices` in bundle.json + `PocketVoiceCatalog.voices`
-  and `creditFor` + CATALOG_VERSION bump + LICENSES/pocket-tts.md, CREDITS,
-  NOTICE, LicenseCatalog + the voice count in `engine_pocket_desc` + rerun
-  `scripts/pocket-bundle/make_voice_cache.py <bundle-dir>` before packing.
+  the encoder-memory note below). Adding a voice since #175 = data-curator
+  marks it ready, then the "Shared Pocket voices" steps above.
   Re-check each Kyutai donor file is still on HF before a release (donors
   can ask for deletion, ToU §8). The clean twin
   (`PocketDevVoiceCatalog.BUNDLE_VOICE_KEYS`) keeps its v10 archive's five.
@@ -1085,10 +1124,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   Pocket's layout: its own `flow_lm_main`, `flow_lm_flow`,
   `text_conditioner`, BOS and tokenizer; v27's `mimi_decoder_dyncache`
   byte for byte; v27's `mimi_encoder` with the language's speaker
-  projection as `val_419` (the ungated repo again); the same ten voice WAVs
-  and their `voice_cache/` through that projection, so a user's Pocket
-  voice is the same voice in every language (`PocketLanguage.voices`,
-  same keys and credits). `bundle.json` carries upstream's
+  projection as `val_419` (the ungated repo again); the shared voices'
+  `voice_cache/` through that projection (#175; the #68 build had v27's ten
+  WAVs), so a user's Pocket voice is the same voice in every language
+  (`PocketLanguage.voices`, same keys and credits). `bundle.json` carries upstream's
   `replace_characters` / `remove_semicolons` and a `language`.
   - **Text** (`engine/pocket/PocketLanguageText.kt`): before the shared
     Pocket step, digits become words (the models were trained on spelled

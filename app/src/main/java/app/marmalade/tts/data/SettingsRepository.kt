@@ -281,6 +281,22 @@ open class SettingsRepository internal constructor(
     }
 
     /**
+     * The shared voice library's fingerprint ([VoiceLibraryData.FINGERPRINT],
+     * #175) at the last catalog seed: library voices come and go by rerunning
+     * its sync script, with no [catalogVersion] bump, so a new value reseeds
+     * too. Empty until the first seed.
+     */
+    open val voiceLibrarySeeded: Flow<String> = dataStore.data.map { prefs ->
+        prefs[KEY_VOICE_LIBRARY_SEEDED] ?: ""
+    }
+
+    open suspend fun setVoiceLibrarySeeded(fingerprint: String) {
+        dataStore.edit { prefs ->
+            prefs[KEY_VOICE_LIBRARY_SEEDED] = fingerprint
+        }
+    }
+
+    /**
      * The notes version (a versionCode, see
      * [app.marmalade.tts.ui.whatsnew.WhatsNew.NOTES_VERSION]) of the last
      * "What's new" pop-up the user dismissed, or that a fresh install
@@ -794,6 +810,7 @@ open class SettingsRepository internal constructor(
         // multi-lang) automatically re-seeds existing installs whose DB
         // still has the pre-expansion rows.
         private val KEY_CATALOG_VERSION = intPreferencesKey("catalog_version")
+        private val KEY_VOICE_LIBRARY_SEEDED = stringPreferencesKey("voice_library_seeded")
 
         // Last "What's new" notes version seen (#41, 1.2). Absent on every
         // install from before 1.2. Stable key: renaming it would show the

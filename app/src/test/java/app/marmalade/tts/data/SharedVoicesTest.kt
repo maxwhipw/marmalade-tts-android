@@ -1,0 +1,190 @@
+package app.marmalade.tts.data
+
+import app.marmalade.tts.data.db.VoiceMeta
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * #175: one shared set of consented voices for every Pocket engine, each
+ * engine's list sorted by language affinity, and the guard that every
+ * shipped recording is the one its record names.
+ */
+class SharedVoicesTest {
+
+    private fun keys(engine: String) = SharedVoices.forEngine(engine).map { it.key }
+    private fun language(key: String) = SharedVoices.byKey(key)!!.language
+
+    @Test
+    fun `Mary is Unmute donor 3973, never Kyutai's VCTK preset of the same name`() {
+        assertEquals(MARY_DONOR_3973, SharedVoices.byKey("mary")!!.sha256)
+        for (voice in SharedVoices.all) {
+            assertFalse("${voice.key} is a Kyutai VCTK preset", voice.sha256 in KYUTAI_VCTK_SHA256)
+            assertTrue(voice.key, Regex("[0-9a-f]{64}").matches(voice.sha256))
+        }
+        assertTrue(SharedVoices.all.none { it.key in PocketVoiceCatalog.VCTK_VOICE_KEYS })
+        assertEquals(SharedVoices.all.size, SharedVoices.all.map { it.key }.toSet().size)
+        assertEquals(SharedVoices.all.size, SharedVoices.all.map { it.sha256 }.toSet().size)
+    }
+
+    @Test
+    fun `the app's voices match the manifest the bundle build checks recordings against`() {
+        // build_bundles.py refuses any recording whose sha256 differs from
+        // library.json (library voices) or config.json's `kept` (Alba, #172's).
+        val library = File(SCRIPTS, "library.json").readText()
+        val shipped = Regex(""""key": "([a-z0-9_]+)",\s*"language": "[a-z]+",\s*"sha256": "([0-9a-f]{64})"""")
+            .findAll(library).associate { it.groupValues[1] to it.groupValues[2] }
+        assertEquals(VoiceLibraryData.voices.associate { it.key to it.sha256 }, shipped)
+        val config = File(SCRIPTS, "config.json").readText()
+        val kept = Regex(""""([a-z0-9_]+)": \{\s*"sha256": "([0-9a-f]{64})"""")
+            .findAll(config.substringAfter("\"kept\"")).associate { it.groupValues[1] to it.groupValues[2] }
+        val handKept = SharedVoices.all.filter { it.key !in shipped }.associate { it.key to it.sha256 }
+        assertEquals(handKept, kept.filterKeys { it !in shipped })
+        assertTrue(VoiceLibraryData.SOURCE_COMMIT in library)
+    }
+
+    @Test
+    fun `the built bundles carry exactly each engine's voices, with the recordings the app names`() {
+        // build_bundles.py's sizes.json, copied to bundles.json: a resync
+        // without a rebuild (or a rebuild without a resync) fails here.
+        val bundles = File(SCRIPTS, "bundles.json").readText()
+        val byRoot = Regex("""(?m)^  "(pocket-tts-[a-z]+)": \{""").findAll(bundles).toList()
+        val built = byRoot.mapIndexed { i, m ->
+            val body = bundles.substring(m.range.last, byRoot.getOrNull(i + 1)?.range?.first ?: bundles.length)
+            m.groupValues[1] to Regex(""""([a-z0-9_]+)": \{\s*"sha256": "([0-9a-f]{64})"""")
+                .findAll(body).associate { it.groupValues[1] to it.groupValues[2] }
+        }.toMap()
+        val engines = SharedVoices.engines
+        assertEquals(engines.size, built.size)
+        for (engine in engines) {
+            val root = if (engine == PocketVoiceCatalog.ENGINE) "pocket-tts-en" else engine
+            val expected = SharedVoices.forEngine(engine).associate { it.key to it.sha256 }
+            assertEquals(engine, expected, built.getValue(root))
+        }
+    }
+
+    @Test
+    fun `a voice that left the library retires to its replacement where the engine offers it, else the engine's default`() {
+        val en = PocketVoiceCatalog.ENGINE
+        val ja = PocketLanguages.JAPANESE.engine
+        val hi = PocketLanguages.HINDI.engine
+        val retired = SharedVoices.retirementsFor(mapOf("gone" to "rita", "gone_too" to null, "gone_ja" to "kurage"))
+        assertEquals("$ja:rita", retired["$ja:gone"])
+        assertEquals("$en:alba", retired["$en:gone_too"])
+        assertEquals("$hi:rasa_female", retired["$hi:gone_too"])
+        assertEquals("$ja:kurage", retired["$ja:gone_ja"])
+        assertEquals("kurage is Japanese's own", "$en:alba", retired["$en:gone_ja"])
+        assertEquals(3 * SharedVoices.engines.size, retired.size)
+        // What ships: no retired key is still offered, every replacement is a library voice.
+        assertTrue(VoiceLibraryData.retired.keys.none { SharedVoices.byKey(it) != null })
+        assertTrue(VoiceLibraryData.retired.values.all { it == null || it in VoiceLibraryData.voices.map { v -> v.key } })
+        assertTrue(SharedVoices.retiredVoices.keys.all { it in allRetirements })
+    }
+
+    @Test
+    fun `a key starting with a digit works like any other`() {
+        assertEquals("2181", SharedVoices.byKey("2181")!!.key)
+        val row = VoiceMeta("${PocketVoiceCatalog.ENGINE}:2181", PocketVoiceCatalog.ENGINE, "2181", "x", 24000, null)
+        assertEquals("fr", VoiceAccents.languageOf(row))
+        assertTrue("2181" in PocketLanguages.FRENCH.voiceKeys)
+    }
+
+    @Test
+    fun `every Pocket engine offers every library voice`() {
+        for (engine in listOf(PocketVoiceCatalog.ENGINE) + PocketLanguages.all.map { it.engine }) {
+            assertTrue(engine, keys(engine).containsAll(VoiceLibraryData.voices.map { it.key }))
+        }
+    }
+
+    @Test
+    fun `English lists English speakers first, then its related languages in order, then the rest`() {
+        val en = keys(PocketVoiceCatalog.ENGINE)
+        assertEquals(listOf("alba", "javert", "mary", "stephen", "ramone", "jenny"), en.take(6))
+        assertGroups(en, "en", VoiceLibraryData.relatedLanguages.getValue("en"))
+    }
+
+    @Test
+    fun `Spanish lists Spanish speakers first, Rita leading, then Portuguese, Galician and the other Romance speakers`() {
+        val es = keys(PocketLanguages.SPANISH.engine)
+        assertEquals("rita", es.first())
+        assertEquals(listOf("pt", "ca", "gl", "it", "fr", "ro"), VoiceLibraryData.relatedLanguages.getValue("es"))
+        assertGroups(es, "es", VoiceLibraryData.relatedLanguages.getValue("es"))
+    }
+
+    @Test
+    fun `each language's featured voice leads its natives`() {
+        assertEquals("estelle", keys(PocketLanguages.FRENCH.engine).first())
+        assertEquals("thorsten", keys(PocketLanguages.GERMAN.engine).first())
+        assertEquals("edresson", keys(PocketLanguages.PORTUGUESE.engine).first())
+        for (language in PocketLanguages.all) {
+            assertGroups(keys(language.engine), language.code, VoiceLibraryData.relatedLanguages[language.code].orEmpty())
+        }
+    }
+
+    @Test
+    fun `Hindi and Japanese lead with their own voices, then every shared voice`() {
+        assertEquals(listOf("rasa_female", "rasa_male"), keys(PocketLanguages.HINDI.engine).take(2))
+        assertEquals(
+            listOf("kurage", "mahiro", "ei", "ritsu", "fm44", "matsukaze"),
+            keys(PocketLanguages.JAPANESE.engine).take(6),
+        )
+        // Own voices stay on their engine until the library lists them as ready.
+        assertFalse(SharedVoices.isShared("kurage"))
+        assertFalse("kurage" in keys(PocketVoiceCatalog.ENGINE))
+        // Alba is pending Max: only where it already was.
+        assertFalse("alba" in keys(PocketLanguages.HINDI.engine))
+        assertTrue("alba" in keys(PocketLanguages.DUTCH.engine))
+    }
+
+    @Test
+    fun `a voice on another language's engine carries its speaker's accent`() {
+        fun row(engine: String, key: String) = VoiceMeta("$engine:$key", engine, key, "x", 24000, null)
+        assertEquals("es", VoiceAccents.languageOf(row(PocketVoiceCatalog.ENGINE, "rita")))
+        assertNull(VoiceAccents.languageOf(row(PocketLanguages.SPANISH.engine, "rita")))
+        assertEquals("en", VoiceAccents.languageOf(row(PocketLanguages.SPANISH.engine, "mary")))
+        assertNull(VoiceAccents.languageOf(row(PocketVoiceCatalog.ENGINE, "mary")))
+        assertNull(VoiceAccents.languageOf(row(PocketLanguages.JAPANESE.engine, "kurage")))
+        assertNull("a clone", VoiceAccents.languageOf(row(PocketVoiceCatalog.ENGINE, "cloned-abc")))
+        assertNull("the developer twin", VoiceAccents.languageOf(row(PocketDevVoiceCatalog.ENGINE, "rita")))
+        assertNull("not Pocket", VoiceAccents.languageOf(row("kitten-direct-v0_8", "Rosie")))
+    }
+
+    @Test
+    fun `a library voice's picker credit names its source and licence, donors stay anonymous`() {
+        assertEquals(VoiceCredit(donor = true, license = "CC0"), SharedVoices.byKey("mary")!!.credit)
+        assertEquals(VoiceCredit(source = "Dioco"), SharedVoices.byKey("jenny")!!.credit)
+        assertEquals(VoiceCredit(source = "Alba MacKenna (Kyutai)", license = "CC BY 4.0"), SharedVoices.byKey("alba")!!.credit)
+        for (voice in VoiceLibraryData.voices) {
+            assertTrue(voice.key, voice.licenseId != null && LicenseCatalog.licenseFor(voice.licenseId!!) != null)
+        }
+    }
+
+    /** [keys]'s language groups come in order: [native], then [related] in order, then the rest. */
+    private fun assertGroups(keys: List<String>, native: String, related: List<String>) {
+        val rank = keys.map { k -> related.indexOf(language(k)).let { if (language(k) == native) 0 else if (it < 0) related.size + 1 else it + 1 } }
+        assertEquals(keys.toString(), rank.sorted(), rank)
+    }
+
+    private companion object {
+        /** Unmute voice donation 3973, the clip Mary is (kyutai/tts-voices voice-donations/). */
+        const val MARY_DONOR_3973 = "13e481b8382fea920fb3757f3b972b95205f3c9664e3425f4cbac9a0c03396ad"
+
+        /**
+         * kyutai/tts-voices `vctk/` clips behind Kyutai's language-folder
+         * presets, which must never ship: p333 is its "mary", p303/p262/p244
+         * the azelma/eponine/fantine the older bundles carried unread.
+         */
+        val KYUTAI_VCTK_SHA256 = setOf(
+            "a35b0468382218e9f37a9a7494d1e4b74deaf18d7ced22265b4e325bb55c183f",
+            "60e3d26cdf2efdec5df712152c839928f4d5522821e6554ae11fd96c57ab1026",
+            "a13c27fb47627b05223691a0ef2974358a18c886e6c2f9d2762ff1d02c20926b",
+            "5f07d4e2a3f20a15572aae885156b43ef3fc12ef3812996fd135680d9956448b",
+        )
+
+        /** Unit tests run in the app module's directory. */
+        val SCRIPTS = File("../scripts/voice-library")
+    }
+}
