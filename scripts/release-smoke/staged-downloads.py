@@ -75,6 +75,10 @@ def patch(a) -> None:
     if "networkSecurityConfig" in m:
         sys.exit(f"{manifest} already names a networkSecurityConfig; merge by hand")
     manifest.write_text(m.replace("<application", '<application\n        android:networkSecurityConfig="@xml/staged_network_security"', 1))
+    # The manifest guard (#127) rightly refuses an unlisted hook; this one is the test's.
+    allow = root / "app/manifest-allowlist.txt"
+    allow.write_text(allow.read_text() + "# staged-downloads.py: test builds only, never committed.\n"
+                     "networkSecurityConfig @xml/staged_network_security\n")
     if a.suffix:
         gradle = root / "app/build.gradle.kts"
         g, n = re.subn(r'applicationIdSuffix = "\.debug"', f'applicationIdSuffix = "{a.suffix}"', gradle.read_text())
