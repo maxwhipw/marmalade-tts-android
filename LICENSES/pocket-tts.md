@@ -40,8 +40,8 @@ converted, so CC-BY-4.0 is the licence that governs them.
 - **Kyutai's prohibited-use statement:** both Kyutai repositories ask
   that the model not be used for voice impersonation or cloning without
   explicit and lawful consent, for deception, or for unlawful or harmful
-  content. The licence itself is CC-BY-4.0; the app has no cloning
-  feature enabled (see "Voice cloning" below).
+  content. The licence itself is CC-BY-4.0; the app contains no cloning
+  code (see "Voice cloning" below).
 - **License:** **CC-BY-4.0** — full text in
   [`full-texts/CC-BY-4.0.txt`](full-texts/CC-BY-4.0.txt).
 - **Attribution:** "Pocket TTS" by Kyutai,
@@ -304,7 +304,7 @@ Maven artifact (MIT) — see the `dependencies` block in `app/build.gradle.kts`.
 
 ## Voice cloning
 
-Pocket's architecture can clone a voice from a user-supplied reference
-WAV via the `mimi_encoder`. **This is not enabled in the current
-release** — there is no cloning UI, and the backend path is dormant
-pending a review. No user audio or embedding leaves the device.
+The app contains no voice-cloning code (removed in #177). Pocket speaks
+only its built-in voices, read from the bundled reference clips and their
+precomputed embeddings (`voice_cache/`). No user audio or embedding leaves
+the device.
