@@ -2922,7 +2922,14 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   `DisposableEffect` in `AliasScreen`), and offers none on cloud voices
   (`AliasViewModel.canPreview`). `stop()` calls `SpeechPlayer.cancel()` only
   while a sample plays: `cancel()` stops the player's one in-flight request,
-  which otherwise belongs to someone else (a Speak-screen read).
+  which otherwise belongs to someone else (a Speak-screen read). The
+  sentence is `data/PreviewLines.kt` (#182): one line per speech language,
+  chosen by `VoiceMeta.languageCode` (a shared voice on a Pocket language
+  carries the engine's tag, so it previews as it will speak), never by the
+  UI locale, so it is not a string resource. The voice name goes in only
+  when it is written in the line's script; a Hindi or Japanese model spells
+  a Latin name out letter by letter. A new language needs a line:
+  `PreviewLinesTest` checks every seeded catalog row.
 - **`kokoro-int8-multi-lang-v1_0` is an unblessed power-user export**
   — added to sherpa-onnx releases by PR #2137 but never included in
   the team's own APK build script (`scripts/apk/generate-tts-apk-script.py`).

@@ -35,6 +35,9 @@ its entry here in the same change.
   `data/SharedVoices.kt`.
 - **Voice.** One speaker an engine can speak as, e.g. Kokoro "Heart" or
   Pocket "Alba".
+- **Preview line.** The short sentence a voice preview speaks, "Hello, I'm
+  Alba." or its equivalent, in the language the engine speaks with that voice,
+  not the app's language (#182). Code: `PreviewLines` in `data/`.
 - **Retired voice.** A voice the app no longer offers, mapped to a
   replacement that speaks wherever the old id is still saved (aliases, the
   default voice, apps asking for it by name). Retired for quality (Pocket
