@@ -668,6 +668,9 @@ def main() -> int:
                     help="measure engines that aren't on the catalog's download (the table says which)")
     ap.add_argument("--write-baseline", action="store_true",
                     help="speed: after judging, store this run's rows as the baseline (README, Baseline)")
+    ap.add_argument("--baseline-from", type=Path, metavar="RESULTS_JSON",
+                    help="write a finished run's speed rows (its results.json) as the baseline, once judged; "
+                         "no phone needed")
     ap.add_argument("--whisper-python", default=os.environ.get("MTTS_WHISPER_PYTHON"),
                     help="speed: a Python with faster_whisper, to transcribe the clips for the lab (not gated)")
     ap.add_argument("--out", type=Path, help="results dir (default: build/release-smoke/<time> in the repo)")
@@ -677,6 +680,13 @@ def main() -> int:
                     default=Path(os.environ.get("MTTS_BACKUP_DIR", Path.home() / "coding/scratch/mtts-device-backups")),
                     help="where a debuggable app's DB/datastore is copied before an install")
     a = ap.parse_args()
+
+    if a.baseline_from:
+        run = json.loads(a.baseline_from.read_text())
+        when = time.strftime("%Y-%m-%d", time.localtime(a.baseline_from.stat().st_mtime))
+        n = speed.merge_baseline(SPEED_BASELINE, speed.rows_from_results(run["speed"]["rows"]), run["build"], when, a.model)
+        print(f"baseline: wrote {n} row(s) from {a.baseline_from} to {SPEED_BASELINE} (review and commit it)")
+        return 0
 
     sentences = load_sentences()
     catalog_tags, partial = read_catalog()

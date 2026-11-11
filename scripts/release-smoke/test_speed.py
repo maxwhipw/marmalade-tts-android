@@ -341,6 +341,14 @@ class BaselineTest(unittest.TestCase):
         self.assertEqual(e["longest_stall_ms"], 500)
         self.assertNotIn("longest_wait_ms", e)
 
+    def test_a_run_s_results_write_the_same_baseline(self):
+        # --baseline-from: rows read back from results.json give the entries --write-baseline would have.
+        import dataclasses
+        r = speed.SpeedRow(engine="fast", voice="fast:v", speed=1.5, takes=[stream(stall_ms=80, wait_ms=500)])
+        back = speed.rows_from_results(json.loads(json.dumps([dataclasses.asdict(r)])))
+        self.assertEqual(back[0].key, "fast:v@1.5")
+        self.assertEqual(speed.baseline_entry(back[0], "b", "d"), speed.baseline_entry(r, "b", "d"))
+
     def test_the_checked_in_baseline_still_loads(self):
         rows = speed.load_baseline(Path(__file__).resolve().parent / "speed-baseline.json")["rows"]
         self.assertTrue(rows)

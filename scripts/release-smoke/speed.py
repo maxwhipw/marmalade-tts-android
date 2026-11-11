@@ -441,6 +441,15 @@ def load_baseline(path: Path) -> dict:
     return json.loads(path.read_text()) if path.exists() else {"rows": {}}
 
 
+def rows_from_results(rows: list[dict]) -> list[SpeedRow]:
+    """A finished run's speed rows from its results.json (`speed.rows`), so the
+    rows can be written as the baseline after they were judged (--baseline-from)."""
+    def take(t: dict) -> Take:
+        return Take(**{**t, "stalls": [tuple(g) for g in t["stalls"]],
+                       "waits": [tuple(g) for g in t.get("waits", [])]})
+    return [SpeedRow(**{**r, "takes": [take(t) for t in r.get("takes", [])]}) for r in rows]
+
+
 def merge_baseline(path: Path, rows: list[SpeedRow], build: str, date: str, phone: str) -> int:
     """Write the measured rows (only those) into the baseline file. Returns how many."""
     data = load_baseline(path)

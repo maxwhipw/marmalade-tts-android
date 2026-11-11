@@ -221,7 +221,9 @@ scripts/release-smoke/release-smoke.py --engines kokoro-de-v1_0 --write-baseline
 ```
 
 (`--engines` limits both stages to those engines; `--stage speed` skips the
-smoke stage.) A deliberate slowdown (a bigger model) is the same: re-measure,
+smoke stage.) To judge a run before writing it, run without the flag, then
+write that run's rows with `--baseline-from build/release-smoke/<time>/results.json`
+(no phone needed; same rows `--write-baseline` would have written). A deliberate slowdown (a bigger model) is the same: re-measure,
 say why in the commit.
 
 ## Run it
