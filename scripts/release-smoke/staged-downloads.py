@@ -17,13 +17,14 @@ shipped build fetches:
   serve <archive>...   Check each archive's sha256 against its SHA256SUMS (if
       its folder has one) and against the catalog source (the sha must appear
       in app/src/main/java/.../install/), then serve exactly those files on
-      127.0.0.1:<port> with `adb reverse` to the test phone, until Ctrl-C.
-      The reverse is removed on exit.
+      127.0.0.1:<port> with `adb reverse` to the test phone, until Ctrl-C or
+      SIGTERM. The reverse is removed on exit.
 """
 import argparse
 import hashlib
 import http.server
 import re
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -102,6 +103,11 @@ def check(archives: list[Path]) -> None:
         print(f"ok {path.name} {got}" + (" (SHA256SUMS + catalog)" if sums.exists() else " (catalog)"))
 
 
+def _stop(*_):
+    """`kill` (SIGTERM) cleans up like Ctrl-C does; otherwise the reverse stays."""
+    raise KeyboardInterrupt
+
+
 def serve(a) -> None:
     archives = [Path(p).resolve() for p in a.archives]
     check(archives)
@@ -117,6 +123,7 @@ def serve(a) -> None:
             self.send_error(404)
 
     adb = ["adb", "-s", a.serial] if a.serial else ["adb"]
+    signal.signal(signal.SIGTERM, _stop)
     subprocess.run([*adb, "reverse", f"tcp:{a.port}", f"tcp:{a.port}"], check=True, timeout=20)
     print(f"serving {len(archives)} archive(s) on 127.0.0.1:{a.port} (adb reverse set)", flush=True)
     try:
