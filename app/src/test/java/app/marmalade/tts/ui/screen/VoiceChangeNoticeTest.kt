@@ -1,5 +1,6 @@
 package app.marmalade.tts.ui.screen
 
+import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.RetiredVoiceMove
@@ -107,6 +108,45 @@ class VoiceChangeNoticeTest {
             listOf(alias("Reading", bella)),
             installed = { false },
         )
+        assertEquals(emptyList<VoiceChangeDownload>(), shown?.downloads)
+    }
+
+    // -- #171: a move that landed on a fallback until its engine is downloaded --
+
+    private val rosie = KittenDirectVoiceCatalog.voiceId("Rosie")
+
+    @Test
+    fun `a voice on Kitten until Pocket arrives names both voices and offers Pocket`() {
+        val moves = listOf(RetiredVoiceMove("Reading", bella, rosie, mary), RetiredVoiceMove(null, bella, rosie, mary))
+        val pocket = EngineCatalog.byName(PocketVoiceCatalog.ENGINE)!!
+        val shown = notice(moves, listOf(alias("Reading", rosie)), defaultVoiceId = rosie, installed = { it != pocket.name })
+        assertEquals(
+            listOf(VoiceChangeLine("id-Reading", "Reading", rosie, "Rosie", intendedVoiceName = "Mary", intendedEngineName = pocket.displayName)),
+            shown?.lines,
+        )
+        assertEquals(
+            listOf(VoiceChangeDownload(pocket.name, pocket.displayName, pocket.downloadSizeBytes, voiceCount = 1, speaksMeanwhile = true)),
+            shown?.downloads,
+        )
+    }
+
+    @Test
+    fun `beside a voice that can't speak until then, the download doesn't promise speech meanwhile`() {
+        val moves = listOf(RetiredVoiceMove("Reading", bella, rosie, mary), RetiredVoiceMove("News", heart, mary))
+        val shown = notice(
+            moves,
+            listOf(alias("Reading", rosie), alias("News", mary)),
+            installed = { it != PocketVoiceCatalog.ENGINE },
+        )
+        assertEquals(listOf(false), shown?.downloads?.map { it.speaksMeanwhile })
+        assertEquals(listOf(2), shown?.downloads?.map { it.voiceCount })
+    }
+
+    @Test
+    fun `with the intended engine installed but its voice not yet there, the line is plain and nothing downloads`() {
+        // #160 on an older Pocket download: Alba stands in for Mary until Pocket updates.
+        val shown = notice(listOf(RetiredVoiceMove("Reading", azelma, alba, mary)), listOf(alias("Reading", alba)))
+        assertEquals(listOf(VoiceChangeLine("id-Reading", "Reading", alba, "Alba")), shown?.lines)
         assertEquals(emptyList<VoiceChangeDownload>(), shown?.downloads)
     }
 

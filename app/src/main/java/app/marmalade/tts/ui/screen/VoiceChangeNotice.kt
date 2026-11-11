@@ -16,25 +16,32 @@ data class VoiceChangeNotice(
 
 /**
  * One moved voice: the alias [aliasId] / [aliasName], or the default voice
- * when both are null, now speaks as [voiceName] ([voiceId]).
+ * when both are null, now speaks as [voiceName] ([voiceId]). When that is a
+ * fallback until an engine is downloaded (#171: Kitten's Rosie until Pocket
+ * brings Mary), [intendedVoiceName] and [intendedEngineName] name what it
+ * moves on to; null otherwise.
  */
 data class VoiceChangeLine(
     val aliasId: String?,
     val aliasName: String?,
     val voiceId: String,
     val voiceName: String,
+    val intendedVoiceName: String? = null,
+    val intendedEngineName: String? = null,
 )
 
 /**
- * An engine some [VoiceChangeLine]s moved onto that this phone doesn't have:
- * [voiceCount] of them can't speak until it's downloaded ([sizeBytes], shown
- * before the download starts).
+ * An engine some [VoiceChangeLine]s need that this phone doesn't have
+ * ([sizeBytes], shown before the download starts): [voiceCount] of them
+ * can't speak until it's downloaded, or, when [speaksMeanwhile], all of them
+ * speak with a fallback until then and move on to it after.
  */
 data class VoiceChangeDownload(
     val engine: String,
     val engineName: String,
     val sizeBytes: Long,
     val voiceCount: Int,
+    val speaksMeanwhile: Boolean = false,
 )
 
 /**
@@ -49,6 +56,10 @@ data class VoiceChangeDownload(
  * missing (the "Pocket takes over" case) adds that engine to the downloads.
  * One that stayed on its own engine never does, even when that engine is
  * missing: the user removed it, and the voice wasn't speaking before either.
+ * A move that landed on a fallback ([RetiredVoiceMove.intended], #171) asks
+ * for its intended voice's engine instead, when that is missing; the line
+ * names both voices. Once the engine is installed, start-up or the install
+ * itself moves the voice on and rewrites the record.
  */
 internal fun voiceChangeNotice(
     moves: List<RetiredVoiceMove>,
@@ -57,27 +68,41 @@ internal fun voiceChangeNotice(
     voiceName: (voiceId: String) -> String?,
     installed: (engine: String) -> Boolean,
 ): VoiceChangeNotice? {
-    fun line(alias: VoiceAlias?, to: String) = VoiceChangeLine(
-        aliasId = alias?.id,
-        aliasName = alias?.name,
-        voiceId = to,
-        voiceName = voiceName(to) ?: to.substringAfter(':'),
-    )
+    fun name(voiceId: String) = voiceName(voiceId) ?: voiceId.substringAfter(':')
+    /** The intended voice still to download for [move], or null. */
+    fun waitingOn(move: RetiredVoiceMove): String? = move.intended?.takeIf { !installed(engineOf(it)) }
+    fun line(alias: VoiceAlias?, move: RetiredVoiceMove): VoiceChangeLine {
+        val intended = waitingOn(move)
+        return VoiceChangeLine(
+            aliasId = alias?.id,
+            aliasName = alias?.name,
+            voiceId = move.to,
+            voiceName = name(move.to),
+            intendedVoiceName = intended?.let(::name),
+            intendedEngineName = intended?.let { EngineCatalog.byName(engineOf(it))?.displayName ?: engineOf(it) },
+        )
+    }
     val aliasMoves = moves.filter { it.aliasName != null }.mapNotNull { move ->
         val alias = aliases.firstOrNull { it.name == move.aliasName && it.voiceId == move.to }
-        alias?.let { move to line(it, move.to) }
+        alias?.let { move to line(it, move) }
     }.distinctBy { (_, line) -> line.aliasId }
     val defaultMove = moves.lastOrNull { it.aliasName == null && it.to == defaultVoiceId }
         ?.takeIf { move -> aliasMoves.none { (_, line) -> line.voiceId == move.to } }
-    val shown = aliasMoves + listOfNotNull(defaultMove?.let { it to line(null, it.to) })
+    val shown = aliasMoves + listOfNotNull(defaultMove?.let { it to line(null, it) })
     if (shown.isEmpty()) return null
 
+    /** The engine [move] needs downloaded, or null. */
+    fun needs(move: RetiredVoiceMove): String? = waitingOn(move)?.let(::engineOf)
+        ?: engineOf(move.to).takeIf { it != engineOf(move.from) && !installed(it) }
     val downloads = shown
-        .filter { (move, _) -> engineOf(move.from) != engineOf(move.to) && !installed(engineOf(move.to)) }
-        .groupBy { (move, _) -> engineOf(move.to) }
+        .mapNotNull { (move, _) -> needs(move)?.let { it to move } }
+        .groupBy({ it.first }, { it.second })
         .mapNotNull { (engine, needing) ->
             EngineCatalog.byName(engine)?.let { descriptor ->
-                VoiceChangeDownload(engine, descriptor.displayName, descriptor.downloadSizeBytes, needing.size)
+                VoiceChangeDownload(
+                    engine, descriptor.displayName, descriptor.downloadSizeBytes, needing.size,
+                    speaksMeanwhile = needing.all { waitingOn(it) != null },
+                )
             }
         }
     return VoiceChangeNotice(shown.map { it.second }, downloads)

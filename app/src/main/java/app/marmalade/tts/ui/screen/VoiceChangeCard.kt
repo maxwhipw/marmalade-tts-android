@@ -158,13 +158,17 @@ internal fun VoiceChangeCardContent(
     }
 }
 
-/** `"Reading" now uses Heart`, the alias name in bold. */
+/** `"Reading" now uses Heart`, the alias name in bold; a fallback line names both voices (#171). */
 @Composable
 private fun lineText(line: VoiceChangeLine): AnnotatedString {
-    val plain = if (line.aliasName != null) {
-        stringResource(R.string.voice_change_alias_line, line.aliasName, line.voiceName)
-    } else {
-        stringResource(R.string.voice_change_default_line, line.voiceName)
+    val intended = line.intendedVoiceName
+    val engine = line.intendedEngineName.orEmpty()
+    val plain = when {
+        line.aliasName != null && intended != null ->
+            stringResource(R.string.voice_change_alias_line_for_now, line.aliasName, line.voiceName, intended, engine)
+        line.aliasName != null -> stringResource(R.string.voice_change_alias_line, line.aliasName, line.voiceName)
+        intended != null -> stringResource(R.string.voice_change_default_line_for_now, line.voiceName, intended, engine)
+        else -> stringResource(R.string.voice_change_default_line, line.voiceName)
     }
     val name = line.aliasName ?: return AnnotatedString(plain)
     val start = plain.indexOf(name)
@@ -212,12 +216,16 @@ private fun DownloadBlock(
 ) {
     Column(Modifier.fillMaxWidth()) {
         Text(
-            text = pluralStringResource(
-                R.plurals.voice_change_download_needed,
-                download.voiceCount,
-                download.engineName,
-                formatBytes(download.sizeBytes),
-            ),
+            text = if (download.speaksMeanwhile) {
+                stringResource(R.string.voice_change_download_size, download.engineName, formatBytes(download.sizeBytes))
+            } else {
+                pluralStringResource(
+                    R.plurals.voice_change_download_needed,
+                    download.voiceCount,
+                    download.engineName,
+                    formatBytes(download.sizeBytes),
+                )
+            },
             style = MaterialTheme.typography.bodyMedium,
         )
         Spacer(Modifier.height(8.dp))

@@ -9,8 +9,12 @@
     <string name="voice_change_body">We removed voices made from people who never agreed to have their voice used this way.</string>
     <!-- One alias that moved: its name, then the voice it uses now. -->
     <string name="voice_change_alias_line">“%1$s” now uses %2$s</string>
+    <!-- #171: an alias on a fallback until an engine is downloaded: alias name, fallback voice, the voice it moves on to, that engine. -->
+    <string name="voice_change_alias_line_for_now">“%1$s” uses %2$s for now, and %3$s once %4$s is downloaded</string>
     <!-- The default voice moved (no alias names the same new voice). -->
     <string name="voice_change_default_line">Your default voice now uses %1$s</string>
+    <!-- #171: the default voice on a fallback: fallback voice, the voice it moves on to, that engine. -->
+    <string name="voice_change_default_line_for_now">Your default voice uses %1$s for now, and %2$s once %3$s is downloaded</string>
     <string name="voice_change_choose">Choose another voice</string>
     <!-- Per-row button when several voices moved; TalkBack reads voice_change_choose_for. -->
     <string name="voice_change_change">Change</string>
@@ -22,5 +26,7 @@
         <item quantity="one">Your new voice needs %1$s, a %2$s download. Until then, it can’t speak.</item>
         <item quantity="other">Your new voices need %1$s, a %2$s download. Until then, they can’t speak.</item>
     </plurals>
+    <!-- #171: the engine every waiting voice moves on to; they speak meanwhile. Engine name, download size. -->
+    <string name="voice_change_download_size">%1$s is a %2$s download.</string>
     <string name="voice_change_download">Download %1$s</string>
 </resources>

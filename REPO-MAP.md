@@ -542,17 +542,21 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `Retirement(target, fallbacks)` per retired id (`data/RetiredEngines.kt`;
   Pocket/VITS tables are plain id → id, wrapped there). The target may be on
   another engine; `Retirement.resolve(canSpeak)` takes the first of target +
-  fallbacks this install can speak (`canSpeakOnDisk`: engine dir, a Pocket
-  voice's own files, a VITS pack dir), else the target.
+  fallbacks + `Retirement.LAST_RESORT` (Kitten Rosie, so nothing goes silent
+  while Kitten is installed) this install can speak (`canSpeakOnDisk`:
+  engine dir, a Pocket voice's own files, a VITS pack dir), else the target.
   `migrateRetiredVoices` applies the resolved map on every start, release
   too, after the reseed: it records the moves FIRST (crash-safe, idempotent),
   then aliases keep their ids and move with `VoiceAliasDao.repointVoice`
   (voiceId AND engine column), the default voice follows, the row is
   deleted. Per-app routes point at alias ids, so they follow the alias. A
-  move that landed on a fallback carries `intended` (the target), and
-  `promoteRetiredVoiceFallbacks` finishes it once the target becomes
-  speakable (e.g. Pocket downloaded later), unless the user changed the
-  alias in between. Today:
+  move that landed on a fallback carries `intended` (the target) and is also
+  kept in `SettingsRepository.pendingRetiredVoicePromotions` (its own key, so
+  the card's OK doesn't cancel it). `promoteRetiredVoiceFallbacks` finishes
+  it once the target becomes speakable, at start and after every engine or
+  pack install (the installer's `EngineFilesChanged` hook,
+  `di/AppModule.engineFilesChanged`), unless the user changed the alias in
+  between; it rewrites only the record lines it applied. Today:
   - Pocket's `marius` → `alba` (quality) and the VCTK
     `azelma`/`eponine`/`fantine` → `mary` (#160, consent), WAVs left in the
     bundle, unread; mirrored per language engine by
@@ -565,8 +569,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   - Kokoro (`KokoroDirectVoiceCatalog.retirements`, #171: Kokoro is being
     replaced entirely): every English voice → Pocket by accent and gender
     (US women Mary, US men Stephen, UK women Jenny, UK men Ramone), falling
-    back to Pocket Javert (men) then Kitten Rosie/Bruno; Spanish → Pocket
-    Spanish Rita (no fallback); #160's four unconsented Japanese → `jf_alpha`.
+    back to Pocket Alba (women) / Javert (men), then Kitten Rosie/Bruno;
+    Spanish → Pocket Spanish Rita, then Kitten (the last resort); #160's four
+    unconsented Japanese → `jf_alpha`.
     Hooks `HINDI_AND_JAPANESE` (#172) and `MANDARIN` (#173) take the rest.
     Kokoro addresses `voices.bin` by row, so a retired voice stays in the
     private `speakerVoices` (rows don't shift) and only leaves `voices`.
@@ -587,8 +592,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   (`RetiredVoiceMove`: alias name or default voice, old id, new id, and the
   `intended` id when it landed on a fallback; encoded with \u001E/\u001F,
   3 or 4 fields) is appended to `SettingsRepository.retiredVoiceMoves` for a
-  one-time notice (#170's card; it should offer the download for
-  `intended ?: to`); nothing is written when nothing moved. The notice is the **voices-changed card**
+  one-time notice; nothing is written when nothing moved. The notice is the **voices-changed card**
   (#170, `ui/screen/VoiceChangeCard.kt`, text a draft until Max signs it
   off, English only till then): at the top of Speak and of the Aliases tab,
   one `VoiceChangeViewModel` each over the same record, so OK on either
@@ -600,7 +604,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   a screen reading in between sees moves no alias uses yet. A move onto
   another engine that isn't installed adds that engine's download (size
   first, then the installer's progress); a move within an uninstalled engine
-  doesn't. "Choose another voice" opens the alias's editor with the picker
+  doesn't. A move on a fallback whose `intended` engine is missing (#171:
+  Rosie until Pocket brings Mary) names both voices and offers the intended
+  engine, saying the voice speaks meanwhile; the install's hook then moves
+  the voice on and the line follows the rewritten record. "Choose another voice" opens the alias's editor with the picker
   up (from Speak via the Aliases entry's `savedStateHandle`
   `chooseVoiceFor`), or Voices for the default voice. English system
   TTS never reaches Kokoro: the Kokoro descriptor dropped en/es,
