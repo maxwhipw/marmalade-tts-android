@@ -34,6 +34,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -652,7 +653,11 @@ class OnboardingViewModel internal constructor(
         // Not the value it holds now: that's from before this install (a
         // retried row's old Failed stays in the installer until a new install
         // replaces it, #144), and would put Retry back under the user's finger.
-        val stateJob = viewModelScope.launch {
+        // UNDISPATCHED subscribes before `install` starts, so the dropped value
+        // is that old one. A plain launch can be queued behind this coroutine
+        // (it is when the dispatcher runs unconfined, as in tests) and then
+        // drop the install's own first state instead (#178).
+        val stateJob = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             installer.state(engineName).drop(1).collect { s -> show(s) }
         }
         val result = installer.install(engineName) { /* state flow handles updates */ }

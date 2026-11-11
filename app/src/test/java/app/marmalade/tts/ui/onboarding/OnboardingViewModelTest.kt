@@ -24,8 +24,13 @@ import app.marmalade.tts.ui.screen.FakeSettings
 import app.marmalade.tts.ui.screen.PreviewState
 import app.marmalade.tts.ui.screen.RecordingPlayer
 import app.marmalade.tts.util.MainDispatcherRule
+import app.marmalade.tts.util.cancelAndJoinScope
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +40,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -266,7 +273,7 @@ class OnboardingViewModelTest {
             vm.installSelected()
             vm.installStates.first { it[KITTEN] is InstallState.Failed }
             val seen = mutableListOf<InstallState?>()
-            backgroundScope.launch(kotlinx.coroutines.Dispatchers.Unconfined) {
+            backgroundScope.launch(Dispatchers.Unconfined) {
                 vm.installStates.collect { seen += it[KITTEN] }
             }
 
@@ -282,6 +289,69 @@ class OnboardingViewModelTest {
             // Let the retry finish before the test (and its Main) goes away.
             gate.countDown()
             vm.installStates.first { it[KITTEN] is InstallState.Failed }
+        } finally {
+            gate.countDown()
+            filesRoot.deleteRecursively()
+        }
+    }
+
+    /**
+     * #178: the row's state collector drops the installer's value from before
+     * the install, so it must subscribe before `install` runs. Started with a
+     * plain launch it was queued behind the install (the test Main runs
+     * unconfined, on the installer's IO thread) and could drop the install's
+     * own first state, leaving the row on its placeholder: the flake in
+     * [retryDoesNotShowTheOldFailureAgain]. Here `install` holds its thread
+     * until the download is under way, which made that happen every time.
+     */
+    @Test
+    fun anInstallersFirstStateReachesTheRowHoweverFastItLands() = runTest {
+        val downloading = java.util.concurrent.CountDownLatch(1)
+        val gate = java.util.concurrent.CountDownLatch(1)
+        val filesRoot = kotlin.io.path.createTempDirectory("onboarding-first-state-").toFile()
+        val installer = object : EngineInstaller(
+            filesDir = { filesRoot },
+            engineHandle = { },
+            // Called once the installer has published its Downloading.
+            httpFetcher = { _ ->
+                downloading.countDown()
+                gate.await()
+                throw java.io.IOException("net dropped")
+            },
+        ) {
+            var run: Deferred<Result<Unit>>? = null
+
+            override fun usableSpaceBytes(dir: java.io.File): Long = Long.MAX_VALUE
+
+            override suspend fun install(
+                engineName: String,
+                onProgress: (InstallState.Downloading) -> Unit,
+            ): Result<Unit> {
+                val run = CoroutineScope(Dispatchers.IO).async { realInstall(engineName, onProgress) }
+                this.run = run
+                // A plain block: runBlocking would run the queued collector first.
+                downloading.await(10, java.util.concurrent.TimeUnit.SECONDS)
+                return run.await()
+            }
+
+            suspend fun realInstall(engineName: String, onProgress: (InstallState.Downloading) -> Unit) =
+                super.install(engineName, onProgress)
+        }
+        try {
+            val vm = newViewModel(installer = installer)
+            vm.retry(KITTEN)
+            withContext(Dispatchers.Default) {
+                withTimeoutOrNull(10_000) {
+                    vm.installStates.first { (it[KITTEN] as? InstallState.Downloading)?.totalBytes?.let { n -> n > 0 } == true }
+                }
+            }
+            val row = vm.installStates.value[KITTEN]
+            assertTrue("the row stayed on its placeholder: $row", (row as? InstallState.Downloading)?.totalBytes?.let { it > 0 } == true)
+
+            // Let the install finish before the test (and its Main) goes away.
+            gate.countDown()
+            installer.run?.await()
+            vm.cancelAndJoinScope()
         } finally {
             gate.countDown()
             filesRoot.deleteRecursively()
