@@ -1912,8 +1912,7 @@ open class EngineInstaller @Inject constructor(
     /**
      * Pocket TTS layout: 5 ONNX graphs + tokenizer.model +
      * bos_before_voice.npy + bundle.json + voices/ subdir with one WAV
-     * per predefined voice. Voice cloning lands files under
-     * cloned_voices/ later; their absence at install time is fine.
+     * per predefined voice.
      */
     private fun verifyPocketLayout(dir: File, defaultVoiceKey: String): InstallState {
         // Always-present, variant-independent files. The 5 ONNX filenames are

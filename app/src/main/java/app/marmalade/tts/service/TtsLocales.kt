@@ -144,7 +144,7 @@ internal object TtsLocales {
      * set, on every engine), else null. A voice only one engine has (Hindi's
      * and Japanese's own, #172) has no twin to keep, so its users reading
      * another language get that language's usual order. A key the catalog
-     * doesn't know (a clone, a retired voice) is kept as before.
+     * doesn't know (a retired voice) is kept as before.
      */
     fun pocketVoiceKeyOf(voiceId: String?): String? {
         val engine = voiceId?.substringBefore(':', "") ?: return null

@@ -42,7 +42,6 @@ data class VoiceCredit(
  *  - Pocket (its language engines and its developer twin too): per voice
  *    ([PocketVoiceCatalog.creditFor]); Kyutai's languages speak with the same
  *    people, Hindi and Japanese with their own ([PocketLanguage.creditFor], #172).
- *    A voice the user cloned from their own audio has none.
  *  - VITS Marmalade: per pack ([app.marmalade.tts.install.VoicePack.credit]).
  *  - Kokoro German: Thorsten Müller ([KokoroGermanVoiceCatalog.CREDIT]).
  *  - Kokoro and Kitten stock voices: none. Upstream documents no source for

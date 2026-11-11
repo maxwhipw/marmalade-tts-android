@@ -33,7 +33,7 @@ import androidx.room.PrimaryKey
  * @property sortOrder    Position within its engine's voice list (Max's
  *                        curated best-first order for Kitten; speaker-id
  *                        order for Kokoro). Rows the catalogs don't rank
- *                        (cloud voices, Pocket clones) keep the 999 default
+ *                        (cloud voices) keep the 999 default
  *                        and fall back to displayName ordering.
  */
 @Entity(tableName = "voice_meta")

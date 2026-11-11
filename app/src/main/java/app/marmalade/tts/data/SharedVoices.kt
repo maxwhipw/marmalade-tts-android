@@ -136,7 +136,7 @@ object SharedVoices {
     /**
      * The speaker's language when it isn't [engine]'s (the pickers' accent
      * note: a voice keeps its speaker's accent in another language), else
-     * null. Null too for a key we don't ship (a clone).
+     * null. Null too for a key we don't ship.
      */
     fun accentLanguage(engine: String, key: String): String? =
         byKey[key]?.language?.takeIf { it != languageOf(engine) }
@@ -177,8 +177,8 @@ object VoiceAccents {
     /**
      * The speaker's language (ISO 639-1) when [voice] is a shared Pocket voice
      * on an engine of another language, else null: Rita on English Pocket is
-     * `es`, on Spanish Pocket null; a clone, the developer twin and every
-     * other engine's voices are null.
+     * `es`, on Spanish Pocket null; a key we don't ship, the developer twin
+     * and every other engine's voices are null.
      */
     fun languageOf(voice: VoiceMeta): String? =
         if (PocketLanguages.isPocket(voice.engine)) SharedVoices.accentLanguage(voice.engine, voice.id.substringAfter(':')) else null

@@ -2,7 +2,6 @@ package app.marmalade.tts.data
 
 import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.data.db.VoiceMetaDao
-import app.marmalade.tts.engine.PocketEngine
 import app.marmalade.tts.engine.pocket.PocketVoiceFiles
 import java.io.File
 import kotlinx.coroutines.flow.first
@@ -97,18 +96,15 @@ internal val allRetirements: Map<String, Retirement> =
  * Delete the Pocket voice rows their engine no longer offers (#175: a voice
  * that left the library, say a donor withdrew). The reseed only upserts, so
  * without this a dropped voice stayed listed, without a credit, and a phone
- * whose download still has its embedding kept speaking it. Clones stay (they
- * aren't catalog voices), and so do [retired] ids, which [migrateRetiredVoices]
- * deletes once their aliases have moved. Runs with the reseed.
+ * whose download still has its embedding kept speaking it. [retired] ids
+ * stay: [migrateRetiredVoices] deletes them once their aliases have moved.
+ * Runs with the reseed.
  */
 internal suspend fun pruneWithdrawnPocketVoices(voices: VoiceMetaDao, retired: Set<String> = allRetirements.keys) {
     for (engine in SharedVoices.engines) {
         val offered = PocketVoiceFiles.offeredKeys(engine)
         voices.getByEngine(engine).first()
-            .filter { row ->
-                val key = row.id.substringAfter(':')
-                key !in offered && row.id !in retired && !key.startsWith(PocketEngine.CLONED_VOICE_PREFIX)
-            }
+            .filter { row -> row.id.substringAfter(':') !in offered && row.id !in retired }
             .forEach { voices.deleteById(it.id) }
     }
 }

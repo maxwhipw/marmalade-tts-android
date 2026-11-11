@@ -10,10 +10,8 @@ import android.os.Process
 import android.util.Log
 import app.marmalade.tts.devbench.BenchSupport.TAG
 import app.marmalade.tts.engine.EngineRegistry
-import app.marmalade.tts.engine.PocketEngine
 import app.marmalade.tts.engine.TtsEngine
 import app.marmalade.tts.engine.kokoro.KokoroDirectEngine
-import app.marmalade.tts.engine.pocket.PocketAudio
 import app.marmalade.tts.service.TopAppHold
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
@@ -97,11 +95,6 @@ import kotlinx.coroutines.withContext
 // a fresh start gets (it queues behind that warm-up synth). First sound from
 // cold is the load line's loadMs plus pass 1's first ttfaMs; with `exit` each
 // run is a fresh process (the model files may still be in the OS file cache).
-// `--es cloneWav <file>` (issue #154, Pocket engines only) clones a voice from
-// `bench/<file>` (16-bit PCM WAV) through PocketEngine.cloneVoice, the path a
-// cloning UI would take, renders with that clone instead of `voice` (still
-// required), and deletes it after the run. The `voice reference` log line has
-// the clip's measured loudness and the gain the clone got.
 // -----------------------------------------------------------------------------
 
 @AndroidEntryPoint
@@ -143,7 +136,6 @@ class EngineBenchService : Service() {
             rate = intent.getFloatExtra(EXTRA_RATE, 1f).takeIf { it > 0f } ?: 1f,
             pauseMs = intent.getIntExtra(EXTRA_PAUSE_MS, 0).coerceAtLeast(0),
             cold = intent.getBooleanExtra(EXTRA_COLD, false),
-            cloneWav = intent.getStringExtra(EXTRA_CLONE_WAV)?.let { File(benchDir(), it) },
         )
         running = true
         val topApp = if (intent.getBooleanExtra(EXTRA_TOP_APP, false)) TopAppHold.selfSession(this) else null
@@ -201,7 +193,6 @@ class EngineBenchService : Service() {
         val rate: Float,
         val pauseMs: Int,
         val cold: Boolean,
-        val cloneWav: File?,
     )
 
     private fun engineFor(name: String): TtsEngine? = when (name) {
@@ -227,17 +218,7 @@ class EngineBenchService : Service() {
         if (!c.cold) delay(WARMUP_SETTLE_MS) // the engine's async warm-up synth holds its lock meanwhile
         val pssAfterKb = if (c.cold) -1 else Debug.getPss() // getPss takes long enough to skew a cold first sound
         Log.i(TAG, "load run=${c.run} engine=$name cold=${c.cold} loadMs=$loadMs pssBeforeKb=$pssBeforeKb pssAfterKb=$pssAfterKb pssDeltaKb=${pssAfterKb - pssBeforeKb}")
-        val clone = c.cloneWav?.let { wavFile ->
-            val pocket = c.engine as? PocketEngine ?: error("cloneWav needs a Pocket engine, not $name")
-            val wav = PocketAudio.readWav(wavFile)
-            pocket.cloneVoice(wavFile.nameWithoutExtension, wav.samples, wav.sampleRate)
-                .also { Log.i(TAG, "clone run=${c.run} engine=$name from=${wavFile.name} voice=$it") }
-        }
-        try {
-            render(c.copy(voice = clone ?: c.voice), peak)
-        } finally {
-            if (clone != null) (c.engine as PocketEngine).deleteClonedVoice(clone)
-        }
+        render(c, peak)
     }
 
     private suspend fun render(c: RunConfig, peak: PeakPss) {
@@ -373,7 +354,6 @@ class EngineBenchService : Service() {
         const val EXTRA_TOP_APP = "topApp"
         const val EXTRA_PAUSE_MS = "pauseMs"
         const val EXTRA_COLD = "cold"
-        const val EXTRA_CLONE_WAV = "cloneWav"
 
         private const val NOTIFICATION_ID = 0xB1
         private const val WARMUP_SETTLE_MS = 3_000L

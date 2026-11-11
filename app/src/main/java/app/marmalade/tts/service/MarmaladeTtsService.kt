@@ -1437,8 +1437,7 @@ class MarmaladeTtsService : TextToSpeechService() {
          * and every language (#175): an install still on an older download has
          * fewer of them, and a request for a missing one speaks with the
          * default voice, so each needs its key in that engine's
-         * [installedPocketVoices]. Cloned Pocket voices aren't catalog voices
-         * and follow the engine.
+         * [installedPocketVoices].
          *
          * A retired voice ([allRetirements]) is never advertised, whatever
          * Room holds (#180): the first start after an upgrade can list voices

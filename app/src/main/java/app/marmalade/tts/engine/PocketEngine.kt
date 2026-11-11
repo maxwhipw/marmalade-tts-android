@@ -7,7 +7,6 @@ import ai.onnxruntime.OrtSession
 import android.content.Context
 import android.os.Build
 import android.util.Log
-import app.marmalade.tts.audio.LoudnessReading
 import app.marmalade.tts.audio.TextChunker
 import app.marmalade.tts.data.Expressiveness
 import app.marmalade.tts.data.PocketLanguage
@@ -16,9 +15,6 @@ import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.engine.pocket.NpyReader
 import app.marmalade.tts.engine.pocket.PocketAudio
 import app.marmalade.tts.engine.pocket.PocketBundle
-import app.marmalade.tts.engine.pocket.PocketClonedVoice
-import app.marmalade.tts.engine.pocket.PocketClonedVoiceStore
-import app.marmalade.tts.engine.pocket.PocketClonedVoiceSummary
 import app.marmalade.tts.engine.pocket.PocketEosGate
 import app.marmalade.tts.engine.pocket.PocketLanguageText
 import app.marmalade.tts.engine.pocket.PocketLineBreaks
@@ -42,7 +38,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -72,8 +67,8 @@ import kotlinx.coroutines.withContext
  *
  *   text → tokenize → text_conditioner → text_embeddings [1,T,1024]
  *   voice WAV → resample 24kHz → mimi_encoder → voice_emb [1,V,1024]
- *               (cached to disk after first encode; a clone's reference is
- *               loudness-normalised first, PocketAudio.prepareReference)
+ *               (a download ships it as voice_cache/<voice>.emb; else
+ *               encoded on first use and cached there)
  *
  *   flow_lm phase 1 (voice cond):  sequence=[1,0,32]  +  text_embeds=BOS++voice_emb
  *               (its state cached per voice, #15 "C")
@@ -86,13 +81,14 @@ import kotlinx.coroutines.withContext
  *   mimi_decoder, a slice of latents at a time while the AR loop runs
  *      (#15 "E", [streamChunks]) → float PCM @ 24 kHz → PCM16
  *
- * Voice cloning (v0.3.0): users supply WAV; same `mimi_encoder` path,
- * with the resulting embedding written to `cloned_voices/<id>.bin`.
+ * The app never offers cloning a user's own voice: the voice bank is
+ * read through the same reference-clip mechanism (#177 removed the unused
+ * cloning backend).
  *
  * Why a separate class from the other direct engines: different model
- * topology (5 graphs vs 1), a stateful streaming codec, and voice
- * cloning. The shared surface is [TtsEngine] — same contract Synthesizer
- * + the two TTS services route through.
+ * topology (5 graphs vs 1) and a stateful streaming codec. The shared
+ * surface is [TtsEngine] — same contract Synthesizer + the two TTS services
+ * route through.
  *
  * Thread-safety: model loading is gated by a coroutine [Mutex]; synthesis
  * itself is gated by [Mutex.withLock] so concurrent `synthesize` calls
@@ -144,7 +140,6 @@ open class PocketEngine(
     private val engineDir: File get() = File(ctx.filesDir, "engines/$engineName")
     private val voicesDir: File get() = File(engineDir, "voices")
     private val voiceCacheDir: File get() = File(engineDir, "voice_cache")
-    private val clonedVoicesDir: File get() = File(engineDir, "cloned_voices")
 
     /**
      * A request for a voice the installed download lacks (v21 has five of
@@ -277,7 +272,7 @@ open class PocketEngine(
     /** `[1, 1, 1024]` learned embedding prepended to the voice prompt. */
     private var bosBeforeVoice: FloatArray? = null
 
-    /** In-memory cache of voice embeddings (built-in + user-cloned). */
+    /** In-memory cache of voice embeddings. */
     private val voiceEmbeddings: ConcurrentHashMap<String, FloatArray> = ConcurrentHashMap()
 
     /**
@@ -1283,23 +1278,13 @@ open class PocketEngine(
      *
      * Order of resolution:
      *   1. In-memory cache.
-     *   2. If `voiceName` starts with `"cloned-"`: read from
-     *      `cloned_voices/<voiceName>.bin` (PVS1 format).
-     *   3. On-disk built-in `.emb` cache.
-     *   4. Encode from `voices/<name>.wav` via `mimi_encoder`, write the
+     *   2. On-disk `.emb` cache.
+     *   3. Encode from `voices/<name>.wav` via `mimi_encoder`, write the
      *      .emb cache, then return. A voice that ships only its `.emb` (#175)
      *      has no WAV: a damaged `.emb` fails the request and stays put.
      */
     private fun embeddingForVoice(voiceName: String): FloatArray {
         voiceEmbeddings[voiceName]?.let { return it }
-
-        if (voiceName.startsWith(CLONED_VOICE_PREFIX)) {
-            val cacheFile = File(clonedVoicesDir, "$voiceName.bin")
-            check(cacheFile.isFile) { "Cloned voice missing: $cacheFile" }
-            val cloned = PocketClonedVoiceStore.read(cacheFile)
-            voiceEmbeddings[voiceName] = cloned.embedding
-            return cloned.embedding
-        }
 
         if (!voiceCacheDir.exists()) voiceCacheDir.mkdirs()
         val cacheFile = File(voiceCacheDir, "$voiceName.emb")
@@ -1325,7 +1310,7 @@ open class PocketEngine(
         val wavFile = File(voicesDir, "$voiceName.wav")
         check(wavFile.isFile) { "Voice WAV missing: $wavFile" }
         val wav = PocketAudio.readWav(wavFile)
-        val embedding = encodePcm(wav.samples, wav.sampleRate, clone = false, label = voiceName)
+        val embedding = encodePcm(wav.samples, wav.sampleRate)
         try {
             writeEmbCache(cacheFile, embedding)
         } catch (t: Throwable) {
@@ -1341,42 +1326,15 @@ open class PocketEngine(
      *
      * Pre-processing is [PocketAudio.prepareReference]: the Python ground
      * truth (resample to the bundle's rate, divide by the peak if a sample
-     * exceeds 1.0, cut to 30 s), refusing a clip under half a second, then
-     * for a [clone] a loudness normalisation to
-     * [PocketAudio.CLONE_REFERENCE_LUFS] (issue #154: the voice speaks at
-     * its reference's loudness). A clone's measured loudness before and
-     * after is logged under [label], so a quiet clone can be told from a
-     * quiet engine in logcat.
-     *
-     * Shared between the built-in voice encoder (called lazily on first
-     * use of each Kyutai-supplied WAV, encoded as it is) and the
-     * [cloneVoice] path (called when the user supplies their own audio).
+     * exceeds 1.0, cut to 30 s), refusing a clip under half a second. Only
+     * a voice whose download lacks its `.emb` gets here.
      */
-    private fun encodePcm(pcm: FloatArray, srcSampleRate: Int, clone: Boolean, label: String): FloatArray {
+    private fun encodePcm(pcm: FloatArray, srcSampleRate: Int): FloatArray {
         val bundle = bundle ?: error("bundle missing")
         val ort = env ?: error("ORT env missing")
         val session = mimiEncoderSession ?: error("mimi encoder session missing")
 
-        val startNs = System.nanoTime()
-        val prepared = PocketAudio.prepareReference(pcm, srcSampleRate, bundle.sampleRate, clone)
-        val processed = prepared.pcm
-        prepared.loudness?.let { n ->
-            fun lufs(r: LoudnessReading) = r.integratedLufs?.let { String.format(Locale.ROOT, "%.2f LUFS", it) } ?: "no loudness"
-            Log.i(
-                TAG,
-                String.format(
-                    Locale.ROOT,
-                    "voice reference %s: %s %.2f dBTP -> %s %.2f dBTP (target %.1f LUFS, %d ms)",
-                    label,
-                    lufs(n.input),
-                    n.input.truePeakDbtp,
-                    lufs(n.output),
-                    n.output.truePeakDbtp,
-                    PocketAudio.CLONE_REFERENCE_LUFS,
-                    (System.nanoTime() - startNs) / 1_000_000,
-                ),
-            )
-        }
+        val processed = PocketAudio.prepareReference(pcm, srcSampleRate, bundle.sampleRate)
 
         // mimi_encoder input: `audio` float32 [1, 1, T]
         val buf = ByteBuffer.allocateDirect(processed.size * 4)
@@ -1400,105 +1358,6 @@ open class PocketEngine(
                 return flat
             }
         }
-    }
-
-    // -- voice cloning (backend) --------------------------------------------
-    //
-    // Surface area only. There is NO user-facing affordance yet — the
-    // cloning UX (recorder, file picker, consent dialog, alias editor
-    // entry) is deliberately deferred pending the ethical/UX call on
-    // whether and how to expose this capability. These methods exist so
-    // the eventual UI can wire up without further engine changes, and
-    // so we can exercise the encode path end-to-end in isolation.
-    //
-    // The cloned voice's mimi embedding is computed once at clone time
-    // and persisted to disk (PVS1 binary format) — synthesis just
-    // reads the file. No live audio leaves the device.
-
-    /**
-     * Clone a voice from arbitrary PCM input. The audio is resampled,
-     * capped to 30 s (at least half a second is needed) and brought to
-     * [PocketAudio.CLONE_REFERENCE_LUFS] (issue #154) before being fed
-     * through `mimi_encoder`; [pcm] itself is never modified, and only the
-     * embedding is stored. The resulting embedding is written to
-     * `cloned_voices/cloned-<uuid>.bin` and returned via its full voice
-     * ID (`pocket-tts-en-v2026_04:cloned-<uuid>`).
-     *
-     * Idempotent w.r.t. failure: if the encode succeeds but the file
-     * write fails, no state survives the throw. The cloned voice is
-     * also added to the in-memory cache so the first synth call after
-     * cloning doesn't pay the file-read cost.
-     *
-     * **Cap the clip length before wiring this to a UI.** [encodePcm]'s
-     * only cap is 30 s, and `mimi_encoder`'s peak memory grows roughly
-     * with the square of the clip length (desktop ORT, 3 threads, issue
-     * #38: 10 s 0.9 GB, 15 s 1.7 GB, 20 s 3.0 GB, 26 s 4.4 GB; on a Pixel
-     * 6a a 10 s reference peaked at +1.1 GB and a 16.8 s one at +2.65 GB).
-     * A 26 s reference got the app OOM-killed on a 4 GB emulator, so cut a
-     * user's clip to about the built-in voices' 10–13 s before it gets
-     * here. The built-in voices avoid the encoder entirely (v27 ships their
-     * `voice_cache/<voice>.emb`); a clone can't, so this cap stands.
-     *
-     * @param displayName user-facing label (≤ 256 UTF-8 bytes)
-     * @param pcm mono float32 PCM in [-1, 1]
-     * @param srcSampleRate sample rate of [pcm]
-     * @return full voice ID, e.g. `"pocket-tts-en-v2026_04:cloned-abc..."`
-     */
-    suspend fun cloneVoice(
-        displayName: String,
-        pcm: FloatArray,
-        srcSampleRate: Int,
-    ): String = withContext(Dispatchers.Default) {
-        require(displayName.isNotBlank()) { "Cloned voice display name must not be blank" }
-        require(pcm.isNotEmpty()) { "Cloned voice PCM is empty" }
-        synthLock.withLockLoaded({ ensureLoadedSuspending() }, { env != null }) {
-            val bundle = bundle ?: error("bundle missing after load")
-            val embedding = encodePcm(pcm, srcSampleRate, clone = true, label = "clone '$displayName'")
-            val numFrames = embedding.size / bundle.conditioningDim
-            val localId = CLONED_VOICE_PREFIX + java.util.UUID.randomUUID().toString()
-            val voice = PocketClonedVoice(
-                id = localId,
-                displayName = displayName,
-                createdAtMillis = System.currentTimeMillis(),
-                numFrames = numFrames,
-                embedding = embedding,
-            )
-            PocketClonedVoiceStore.write(clonedVoicesDir, voice)
-            voiceEmbeddings[localId] = embedding
-            Log.i(TAG, "Cloned voice '$displayName' as $localId ($numFrames frames)")
-            "$engineName:$localId"
-        }
-    }
-
-    /**
-     * List every cloned voice on disk. Reads only the headers — does
-     * NOT load embeddings into memory. Cheap to call from a UI flow.
-     */
-    suspend fun listClonedVoices(): List<PocketClonedVoiceSummary> = withContext(Dispatchers.IO) {
-        PocketClonedVoiceStore.list(clonedVoicesDir)
-    }
-
-    /**
-     * Delete the cloned voice with [voiceId] (the full
-     * `pocket-tts-en-v2026_04:cloned-<uuid>` form, or just the local
-     * `cloned-<uuid>` part). Returns true if a file was removed.
-     * Also drops the in-memory cache entry.
-     */
-    suspend fun deleteClonedVoice(voiceId: String): Boolean = withContext(Dispatchers.IO) {
-        val localId = voiceId.substringAfter(':', voiceId)
-        voiceEmbeddings.remove(localId)?.let { embedding ->
-            // Its cached voice prompt can't be matched again: free it once no
-            // render holds the lock (without making the caller wait for one).
-            warmupScope.launch {
-                synthLock.withLock {
-                    if (voicePrompt?.embedding === embedding) {
-                        voicePrompt?.frame?.release()
-                        voicePrompt = null
-                    }
-                }
-            }
-        }
-        PocketClonedVoiceStore.delete(clonedVoicesDir, localId)
     }
 
     private fun readEmbCache(file: File): FloatArray {
@@ -2309,14 +2168,6 @@ open class PocketEngine(
 
         /** Belt-and-braces ceiling. Should never trip under normal use. */
         private const val MAX_FRAMES_HARD_CAP = 500
-
-        /**
-         * Voice-name prefix that marks a cloned voice. Built-in voices
-         * use Kyutai's reference names (alba/azelma/...). Cloned voices
-         * carry a UUID with this prefix so the lookup in
-         * [embeddingForVoice] can route to the right on-disk format.
-         */
-        const val CLONED_VOICE_PREFIX = "cloned-"
 
         // -- chunking knobs (synthesizeStream) -----------------------------
         //

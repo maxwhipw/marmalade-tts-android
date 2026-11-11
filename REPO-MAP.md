@@ -657,7 +657,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `InstalledVoiceAssets.pocketVoices` from `EngineInstaller.pocketVoiceKeys()`
   (and, since #175, `pocketLanguageVoices` per language engine from
   `pocketLanguageVoiceKeys(engine)`), and both surfaces share
-  `PocketVoiceFiles.isOffered` (a clone passes). The installer's layout check
+  `PocketVoiceFiles.isOffered`. The installer's layout check
   asks only for the default voice's WAV and the files of the voices the
   bundle's own `predefined_voices` names: a catalog voice the download lacks
   is hidden, not Corrupt.
@@ -690,8 +690,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   default); the sync refuses to drop a shipped key that isn't listed. It
   becomes `VoiceLibraryData.retired` → `SharedVoices.retiredVoices` →
   `allRetirements`, so aliases move. The reseed also deletes Pocket rows
-  their engine no longer offers (`pruneWithdrawnPocketVoices`; clones and
-  retired ids stay), and PocketEngine won't speak a key outside
+  their engine no longer offers (`pruneWithdrawnPocketVoices`; retired ids
+  stay), and PocketEngine won't speak a key outside
   `PocketVoiceFiles.offeredKeys` even when an older download still has its
   file. Embedding-only voices can't be rebuilt: a damaged `.emb` with no WAV
   fails the request and stays put, and the install check
@@ -729,7 +729,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   changes a seeded take (the sampler amplifies it), so a shipped `.emb` and
   an on-phone encode give different takes of the same voice.
   **Reference length costs memory when the encoder does run** (a missing
-  `.emb`, a bundle before v27, user cloning): `mimi_encoder` peaks
+  `.emb`, a bundle before v27): `mimi_encoder` peaks
   roughly with the square of the WAV's length (desktop ORT, 3 threads:
   10 s 0.9 GB, 15 s 1.7 GB, 20 s 3.0 GB, 26 s 4.4 GB; the app caps at 30 s).
   Pixel 6a, first use (fresh `voice_cache`), peak PSS over the idle app:
@@ -738,34 +738,16 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   with `soxi`, not from its size: alba is 48 kHz and the VCTK voices 32 kHz.
   Upstream's references run 7.9–12.9 s (azelma the longest) and Jenny's
   16.8 s is the outlier; with the shipped `.emb` that no longer matters.
-  It does for user cloning, which always encodes:
-  `PocketEngine.cloneVoice` (no caller yet) only applies the 30 s cap, ~6 GB
-  at peak, more than a phone can give (#30's 26 s Jenny reference got the
-  app OOM-killed on a 4 GB emulator). Whoever wires up a cloning UI must
-  cap the clip near the built-in voices' ~10–13 s first (its kdoc says so).
-  **A clone speaks at its reference's loudness** (#154; emulator, before
-  the fix: a -41.1 LUFS clip gave a -40.5 LUFS voice, -32.4 gave -32.8), so
-  `PocketAudio.prepareReference(clone = true)` brings a copy of the clip to
-  -19 LUFS / -1 dBTP before encoding, with `audio/Loudness.kt` (BS.1770-4
-  meter, DC and NaN removed, four rounds of flat gain plus a ±7.5 ms peak
-  limiter, then a last cut). It is a port of the CLI's `normalise_loudness`
-  (marmalade-tts-cli #56); `LoudnessParityTest` holds it to the CLI's output
-  on the fixtures in `test/resources/loudness/`, so change both together.
-  The CLI keeps byte-identical copies of those 11 files (`ts/test/fixtures/
-  loudness/`, checked by its `AndroidParityTest`): change them only together
-  with both implementations.
-  Why -19: Pocket's own references are mastered there (alba -18.9; azelma,
-  eponine, fantine -19.0), while the VCTK-style ones sit near -23.5 (javert,
-  mary, ramone, rita, stephen), and the English stock voices themselves come
-  out between about -18 (alba) and -27 LUFS (javert). Built-in voices are
-  never normalised, so a fresh `.emb` bake (`make_voice_cache.py`) and an
-  on-phone encode keep matching. Logcat `PocketEngine: voice reference
-  clone '<name>': <in> -> <out>` has each clone's levels. A clip under half
-  a second is refused (CLI order). True peak is a 64-tap 4x filter, not the
-  CLI's whole-clip FFT (a 4x FFT of 30 s doesn't fit a phone's budget):
-  within 0.1 dB.
-  Debug bench: `EngineBenchService --es cloneWav <bench WAV>` clones through
-  `cloneVoice`, renders, and deletes the clone.
+  Reference clips are encoded as they are, never loudness-normalised, so a
+  fresh `.emb` bake (`make_voice_cache.py`) and an on-phone encode keep
+  matching; a clip under half a second is refused. **No cloning** (#177):
+  the app never offered making a voice from a user's recording, and the
+  unused backend (`cloneVoice`, `cloned_voices/`, the `cloned-` prefix, the
+  #154 loudness normaliser `audio/Loudness.kt` and its CLI parity fixtures,
+  the bench's `cloneWav`) is gone. The voice bank keeps the same mechanism:
+  `voices/<key>.wav` → `voice_cache/<key>.emb`, encode fallback included.
+  The CLI's cloning and its loudness port (marmalade-tts-cli #56) live on
+  there, on its own fixture copies.
   Deferred to a later release, names already chosen by Max (don't ship
   yet): Kyutai donors Greggy = Greg, Roscoe = Roscoe, P0LFR = Jason,
   Andrea_(Spanish) = Andrea (no "Spanish" label), LC = Bogdan,
@@ -993,7 +975,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     no randomness, so later chunks start from its cached state frame. It holds
     ~49 MB native while the engine is loaded (the 1000-row cache; ~22 MB at
     448 rows with "F"), freed by `release()` (residency evicts idle engines)
-    and on deleting that cloned voice. Dropping it after every request was
+    Dropping it after every request was
     measured on the 6a and rejected: first sound +190 ms, CPU +10%, and idle
     PSS no lower (799 vs 774 MB, mean of 2: the native heap keeps the freed
     memory and re-running phase 1 grows it).
@@ -1004,7 +986,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     corrupt early frames SILENTLY (the old P-AL 64-frame re-decode garbled
     frames 8–32 of long sentences; probably the old "distorted word" reports).
   - **Every AR frame needs a flow_lm cache row** (#23): the voice prompt
-    (BOS + up to 375 rows for a 30 s clone), the chunk's tokens and one row
+    (BOS + up to 375 rows for a 30 s reference), the chunk's tokens and one row
     per frame must fit in the cache (1000 rows shipped); past it
     flow_lm_main throws a Reshape error and the request fails. So a word
     over the chunk's token limit (URL, hash) is cut into pieces
@@ -1098,8 +1080,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     EOS head, BOS embeddings). The flow head and the whole Mimi codec are
     bit-identical to 2026-04, so `flow_lm_flow` and `mimi_decoder` (and the
     ≤ 46-frame exact batch) carry over unchanged. `mimi_encoder.onnx` bakes
-    the speaker projection in, so a voice embedding (`voice_cache/*.emb`,
-    a cloned voice's `.bin`) belongs to one weights version: never reuse
+    the speaker projection in, so a voice embedding (`voice_cache/*.emb`)
+    belongs to one weights version: never reuse
     one across versions. Kyutai's gated repo needs an accepted prohibited-use
     prompt; the ungated `kyutai/pocket-tts-without-voice-cloning` has the
     same weights with the Mimi encoder zeroed, so an export from it takes
@@ -2913,7 +2895,7 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   from `data/VoiceCredit.kt` (`VoiceCredits.forVoice`). The data sits next
   to each catalog: `PocketVoiceCatalog.creditFor(key)` (dev twin shares
   it), `VoicePack.credit` per pack, `KokoroGermanVoiceCatalog.CREDIT`.
-  Kokoro/Kitten stock voices, cloud voices and Pocket clones have none on
+  Kokoro/Kitten stock voices, and cloud voices have none on
   purpose (no documented source to credit). Keep it in step with
   CREDITS.md / LICENSES/ when a voice or pack is added: `VoiceCreditsTest`
   fails for an offered voice or pack without one. Only "Voice donor" and

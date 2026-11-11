@@ -4,7 +4,6 @@ import app.marmalade.tts.data.PocketDevVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.SharedVoices
-import app.marmalade.tts.engine.PocketEngine
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
@@ -41,8 +40,8 @@ internal object PocketVoiceFiles {
 
     /**
      * Whether the Pocket voice row [voiceId] can be offered, given the keys
-     * [presentKeys] found on disk: a built-in voice needs its files, any
-     * other row (a clone lives elsewhere) passes. Shared by the in-app
+     * [presentKeys] found on disk: a catalog voice needs its files, any
+     * other row passes. Shared by the in-app
      * pickers and system TTS (#45) so they list the same voices.
      */
     fun isOffered(voiceId: String, presentKeys: Set<String>): Boolean =
@@ -88,8 +87,8 @@ internal object PocketVoiceFiles {
 
 /**
  * Picks the voice a request is rendered with: the requested one when the
- * engine [offered] it (null: any key) and its files are present, or when it is
- * a cloned voice, which lives elsewhere; else [defaultKey]. A voice that left
+ * engine [offered] it (null: any key) and its files are present; else
+ * [defaultKey]. A voice that left
  * the catalog (#175) falls back even if an older download still has its files.
  * [onFallback] runs once per missing voice, not per sentence, so a long read
  * in a missing voice logs one line.
@@ -103,7 +102,6 @@ internal class PocketVoiceFallback(
     private val reported: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     fun keyFor(requested: String): String {
-        if (requested.startsWith(PocketEngine.CLONED_VOICE_PREFIX)) return requested
         if ((offered == null || requested in offered) && isPresent(requested)) return requested
         if (reported.add(requested)) onFallback(requested, defaultKey)
         return defaultKey
