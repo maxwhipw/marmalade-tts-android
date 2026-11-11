@@ -30,6 +30,11 @@ its entry here in the same change.
   becoming an app voice, so voices whose speakers never agreed are retired
   (#160). Code: each catalog's `retiredVoices`, `allRetiredVoices` in
   `data/RetiredEngines.kt`.
+- **Voices-changed card.** The one-time card after an update that moved
+  some of the user's voices off retired ones: which alias (or the default
+  voice) now uses what, a way to choose another, and OK, which clears it
+  for good (#170). When a new voice needs an engine that isn't installed it
+  offers that download, size first. Code: `VoiceChangeCard` in `ui/screen/`.
 - **Alias.** A user-named bundle of a voice, a speed and an effect, e.g.
   "Steady narrator". Apps and the reader speak through aliases, not raw
   voices. In code it is `VoiceAlias`; the UI components call it a
