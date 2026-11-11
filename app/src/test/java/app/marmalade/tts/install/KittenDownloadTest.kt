@@ -110,6 +110,31 @@ class KittenDownloadTest {
     }
 
     @Test
+    fun `start-up's bundle line agrees with the Engines screen on that Kitten`() = runTest {
+        // #179: the start-up EngineBundle line read the meta alone and called it
+        // OUTDATED until the Engines screen re-stamped it; the release gate then
+        // refused to time it.
+        kittenRecordedAsV22(V31_SUMS)
+
+        val bundle = installer().installedBundles().single { it.name == kitten }
+        assertTrue(bundle.logLine(), bundle.isCurrent)
+        assertEquals(catalog.archive.sha256, bundle.installedSha256)
+        assertTrue(
+            "re-stamped as v31",
+            File(dir, ".install_meta.json").readText().contains(catalog.archive.sha256),
+        )
+
+        // The fingerprint is enough when the meta is gone, too.
+        File(dir, ".install_meta.json").delete()
+        assertTrue(installer().installedBundles().single { it.name == kitten }.isCurrent)
+
+        // An older Kitten under the same record stays outdated, unstamped.
+        kittenRecordedAsV22("not v31\n".toByteArray())
+        assertFalse(installer().installedBundles().single { it.name == kitten }.isCurrent)
+        assertTrue(File(dir, ".install_meta.json").readText().contains(V22_SHA256))
+    }
+
+    @Test
     fun `an older Kitten under the v22 entry is offered the update`() = runTest {
         // 1.2.x copied the pre-#17 planner (other SHA256SUMS, or none before #17 B).
         kittenRecordedAsV22("not v31\n".toByteArray())

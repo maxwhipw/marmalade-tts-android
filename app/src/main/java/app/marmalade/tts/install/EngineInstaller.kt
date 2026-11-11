@@ -1338,8 +1338,11 @@ open class EngineInstaller @Inject constructor(
 
     /**
      * Every catalog engine and voice pack on disk, with the download its
-     * `.install_meta.json` records ([InstalledBundle]). Read-only: a missing
-     * meta reads as unknown rather than being stamped as current.
+     * `.install_meta.json` records ([InstalledBundle]). A missing meta reads
+     * as unknown rather than being stamped as current, unless the files carry
+     * the catalog's [EngineArchive.contentFingerprint]: then the meta is
+     * (re-)stamped, as [checkInstallMeta] does, so start-up's line agrees
+     * with the Engines screen (#179: Kitten recorded as v22, v31's files).
      */
     open suspend fun installedBundles(): List<InstalledBundle> = withContext(Dispatchers.IO) {
         val targets =
@@ -1351,12 +1354,18 @@ open class EngineInstaller @Inject constructor(
                 val meta = runCatching {
                     org.json.JSONObject(File(dir, INSTALL_META_FILENAME).readText())
                 }.getOrNull()
-                InstalledBundle(
-                    name = name,
-                    installedUrl = meta?.optString("archive_url")?.takeIf { it.isNotEmpty() },
-                    installedSha256 = meta?.optString("archive_sha256")?.takeIf { it.isNotEmpty() },
-                    catalog = archive,
-                )
+                val sha = meta?.optString("archive_sha256")?.takeIf { it.isNotEmpty() }
+                if (!archive.holdsSameFiles(sha) && holdsFingerprintedFiles(archive, dir)) {
+                    writeInstallMeta(dir, archive)
+                    InstalledBundle(name, archive.url, archive.sha256, archive)
+                } else {
+                    InstalledBundle(
+                        name = name,
+                        installedUrl = meta?.optString("archive_url")?.takeIf { it.isNotEmpty() },
+                        installedSha256 = sha,
+                        catalog = archive,
+                    )
+                }
             }
     }
 

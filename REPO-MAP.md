@@ -781,8 +781,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   **content fingerprint**: its sha256 is `KITTEN_DIRECT`'s
   `EngineArchive.contentFingerprint`, and an install whose own copy hashes
   to it counts as current whatever its install meta says (1.3.x copied
-  Kitten from the APK and recorded v22's sha; `checkInstallMeta`
-  re-stamps it). `KittenDownloadTest` pins the fingerprint to the archive.
+  Kitten from the APK and recorded v22's sha; `checkInstallMeta` and
+  start-up's `installedBundles`, the `EngineBundle` lines the release gate
+  reads, both re-stamp it, #179). `KittenDownloadTest` pins the fingerprint to the archive.
   Each clause chunk is planned ONCE (style row, durations, pitch, decoder
   front, harmonic source), then the generator renders its speech frames in
   slices of 0.5 s, 1 s, doubling to 4 s with 4 frames of context
