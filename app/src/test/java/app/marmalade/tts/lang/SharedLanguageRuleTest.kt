@@ -88,29 +88,29 @@ class SharedLanguageRuleTest {
     }
 
     @Test
-    fun `T4 Japanese - its own Pocket first, then Kokoro`() {
-        // #172: Pocket Japanese leads; Kokoro's Japanese voices are being retired (#171).
-        assertEquals(listOf(PocketLanguages.JAPANESE.engine, kokoro), listing(system = listOf("ja-JP")).shown)
+    fun `T4 Japanese - its own Pocket alone`() {
+        // #172: Pocket Japanese; Kokoro's Japanese voices retired (#171).
+        assertEquals(listOf(PocketLanguages.JAPANESE.engine), listing(system = listOf("ja-JP")).shown)
     }
 
     @Test
     fun `T5 Hindi and English - Pocket Hindi for Hindi plus the English engines`() {
         val t5 = listing(system = listOf("hi-IN", "en-US"))
         val pocketHi = PocketLanguages.HINDI.engine
-        assertEquals(listOf(pocketHi, kitten, kokoro, pocket, vits), t5.shown)
+        assertEquals(listOf(pocketHi, kitten, pocket, vits), t5.shown)
         assertEquals(listOf(pocketHi, kitten), t5.recommendation.engines)
     }
 
     @Test
-    fun `T6 Hong Kong Chinese is Cantonese - not Kokoro's Mandarin, so the English fallback`() {
+    fun `T6 Hong Kong Chinese is Cantonese - not Mandarin, so the English fallback`() {
         val t6 = listing(system = listOf("zh-HK"))
         assertTrue(t6.recommendation.fallback)
         assertEquals(listOf(Locale.forLanguageTag("zh-HK")), t6.recommendation.unspoken)
         assertEquals("the English engines stand in", englishList, t6.shown)
         assertEquals(emptyList<Locale>(), t6.recommendation.languagesOf(kokoro))
-        // Mandarin, by contrast, gets the engines that speak it: VITS
-        // (chaowen, #173), the pick, then Kokoro.
-        assertEquals(listOf(vits, kokoro), listing(system = listOf("zh-TW")).shown)
+        // Mandarin, by contrast, gets the engine that speaks it: VITS
+        // (chaowen, #173), since Kokoro's Mandarin retired (#171).
+        assertEquals(listOf(vits), listing(system = listOf("zh-TW")).shown)
     }
 
     @Test

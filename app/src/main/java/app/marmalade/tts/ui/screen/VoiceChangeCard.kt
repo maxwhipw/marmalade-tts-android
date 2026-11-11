@@ -59,8 +59,9 @@ import app.marmalade.tts.ui.theme.riseIn
  *
  * [onChooseVoice] gets the line whose voice the user wants to change: an
  * alias line opens that alias's voice picker, the default voice's opens the
- * Voices screen. A move onto an engine the phone lacks adds a download block,
- * with the size stated before anything downloads (Play's rule).
+ * Voices screen. A move onto an engine (or a VITS voice pack) the phone lacks
+ * adds a download block, with the size stated before anything downloads
+ * (Play's rule).
  */
 @Composable
 fun VoiceChangeCard(
@@ -96,7 +97,7 @@ private class LastShown { var ui: VoiceChangeUi? = null }
 internal fun VoiceChangeCardContent(
     ui: VoiceChangeUi,
     onChooseVoice: (VoiceChangeLine) -> Unit,
-    onDownload: (engine: String) -> Unit,
+    onDownload: (downloadKey: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val lines = ui.notice.lines
@@ -136,8 +137,8 @@ internal fun VoiceChangeCardContent(
                 Spacer(Modifier.height(12.dp))
                 DownloadBlock(
                     download = download,
-                    state = ui.installStates[download.engine] ?: InstallState.NotInstalled,
-                    onDownload = { onDownload(download.engine) },
+                    state = ui.installStates[download.key] ?: InstallState.NotInstalled,
+                    onDownload = { onDownload(download.key) },
                 )
             }
             Spacer(Modifier.height(8.dp))
@@ -164,9 +165,13 @@ private fun lineText(line: VoiceChangeLine): AnnotatedString {
     val intended = line.intendedVoiceName
     val engine = line.intendedEngineName.orEmpty()
     val plain = when {
+        line.aliasName != null && intended != null && line.intendedInPack ->
+            stringResource(R.string.voice_change_alias_line_for_now_pack, line.aliasName, line.voiceName, intended)
         line.aliasName != null && intended != null ->
             stringResource(R.string.voice_change_alias_line_for_now, line.aliasName, line.voiceName, intended, engine)
         line.aliasName != null -> stringResource(R.string.voice_change_alias_line, line.aliasName, line.voiceName)
+        intended != null && line.intendedInPack ->
+            stringResource(R.string.voice_change_default_line_for_now_pack, line.voiceName, intended)
         intended != null -> stringResource(R.string.voice_change_default_line_for_now, line.voiceName, intended, engine)
         else -> stringResource(R.string.voice_change_default_line, line.voiceName)
     }
@@ -205,7 +210,7 @@ private fun LineRow(line: VoiceChangeLine, onChoose: () -> Unit) {
 }
 
 /**
- * The engine some moved voices now need: what it is and its size, then the
+ * The engine or pack some moved voices now need: what it is and its size, then the
  * download, its progress, or its error with the same button to retry.
  */
 @Composable

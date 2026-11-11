@@ -319,6 +319,71 @@ class RetiredEnginesTest {
         }
     }
 
+    // -- #171/#173: Kokoro's Mandarin goes to the VITS Chaowen pack --------
+
+    private val chaowen = VitsVoiceCatalog.voiceId(VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id)
+
+    @Test
+    fun `all eight Kokoro Mandarin voices go to Chaowen, men included, with Kitten as the last resort`() {
+        val mandarin = KokoroDirectVoiceCatalog.retirements.filterKeys { it.substringAfter(':').startsWith("z") }
+        assertEquals(8, mandarin.size)
+        for ((from, retirement) in mandarin) {
+            assertEquals(from, chaowen, retirement.target)
+            assertEquals(from, kittenRosie, retirement.resolve { it.startsWith(KittenDirectVoiceCatalog.ENGINE) })
+        }
+    }
+
+    // -- #171/#172: Kokoro's Hindi and Japanese go to their Pocket engines --
+
+    @Test
+    fun `without Pocket Hindi or Japanese, their Kokoro voices speak Kitten and the record names the Pocket voice`() = runTest {
+        val hfAlpha = KokoroDirectVoiceCatalog.voiceId("hf_alpha")
+        val jmKumo = KokoroDirectVoiceCatalog.voiceId("jm_kumo")
+        val rasa = PocketLanguages.HINDI.voiceId("rasa_female")
+        val fm44 = PocketLanguages.JAPANESE.voiceId("fm44")
+        val aliases = FakeAliasDao(
+            listOf(alias("a1", hfAlpha).copy(name = "Hindi"), alias("a2", jmKumo).copy(name = "Japanese")),
+        )
+        val settings = FakeSettings(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        var pocketInstalled = false
+        val canSpeak = { id: String ->
+            id.startsWith(KittenDirectVoiceCatalog.ENGINE) || (pocketInstalled && id.substringBefore(':') in PocketLanguages.engineNames)
+        }
+        start(aliases, MemoryVoiceDao(emptyList()), settings, canSpeak)
+        assertEquals(listOf(kittenRosie, kittenRosie), aliases.getAll().first().map { it.voiceId })
+        assertEquals(
+            setOf(RetiredVoiceMove("Hindi", hfAlpha, kittenRosie, rasa), RetiredVoiceMove("Japanese", jmKumo, kittenRosie, fm44)),
+            settings.retiredVoiceMoves.first().toSet(),
+        )
+
+        pocketInstalled = true
+        promoteRetiredVoiceFallbacks(canSpeak, aliases, settings)
+        val moved = aliases.getAll().first().associate { it.name to it.voiceId }
+        assertEquals(mapOf("Hindi" to rasa, "Japanese" to fm44), moved)
+    }
+
+    @Test
+    fun `with VITS installed but not the Chaowen pack, Mandarin speaks Kitten and the record names Chaowen`() = runTest {
+        val files = kotlin.io.path.createTempDirectory("chaowen").toFile()
+        try {
+            java.io.File(files, "engines/${KittenDirectVoiceCatalog.ENGINE}").mkdirs()
+            java.io.File(files, "engines/${VitsVoiceCatalog.ENGINE}/packs/${VoicePackCatalog.EN_JENNY_DIOCO_MEDIUM.id}").mkdirs()
+            val xiaobei = KokoroDirectVoiceCatalog.voiceId("zf_xiaobei")
+            assertEquals(kittenRosie, liveVoiceId(xiaobei, files))
+
+            val aliases = FakeAliasDao(listOf(alias("primary", xiaobei).copy(name = "Reader")))
+            val settings = FakeSettings(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+            start(aliases, MemoryVoiceDao(emptyList()), settings) { canSpeakOnDisk(files, it) }
+            assertEquals(kittenRosie, aliases.getAll().first().single().voiceId)
+            assertEquals(listOf(RetiredVoiceMove("Reader", xiaobei, kittenRosie, chaowen)), settings.retiredVoiceMoves.first())
+
+            java.io.File(files, "engines/${VitsVoiceCatalog.ENGINE}/packs/${VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id}").mkdirs()
+            assertEquals(chaowen, liveVoiceId(xiaobei, files))
+        } finally {
+            files.deleteRecursively()
+        }
+    }
+
     @Test
     fun `with Kitten installed no retired voice is left on one that can't speak`() {
         val kittenOnly = resolveRetirements(allRetirements) { it.startsWith(KittenDirectVoiceCatalog.ENGINE) }

@@ -18,6 +18,7 @@ import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.Retirement
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.allRetiredVoices
@@ -31,6 +32,7 @@ import app.marmalade.tts.engine.kitten.KittenDirectEngine
 import app.marmalade.tts.engine.kokoro.KokoroDirectEngine
 import app.marmalade.tts.engine.kokoro.KokoroGermanEngine
 import app.marmalade.tts.engine.vits.VitsDirectEngine
+import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.lang.LangDetector
 import app.marmalade.tts.lang.LanguageRoute
 import app.marmalade.tts.preprocessing.EngineProfiles
@@ -482,25 +484,26 @@ class MarmaladeTtsServiceTest {
         for ((old, replacement) in systemTtsRetirements()) {
             assertEquals(old, replacement, service.resolveSynthParams(newRequestWithVoice("hello", old)).voiceId)
         }
-        // Pocket's VCTK voices go to Mary, #160's Japanese four to Alpha, Kokoro English to Pocket.
+        // Pocket's VCTK voices go to Mary, Kokoro English and Japanese (#160's four included) to Pocket.
         assertEquals(
             "pocket-tts-en-v2026_04:mary",
             service.resolveSynthParams(newRequestWithVoice("hello", "pocket-tts-en-v2026_04:azelma")).voiceId,
         )
         assertEquals(
-            "kokoro-direct-v1_0:jf_alpha",
+            "pocket-tts-ja:fm44",
             service.resolveSynthParams(newRequestWithVoice("hello", "kokoro-direct-v1_0:jm_kumo")).voiceId,
         )
     }
 
     @Test
-    fun aJapaneseVoiceRetiredForConsentSpeaksWithAlpha() {
-        installOnDisk(KokoroDirectVoiceCatalog.ENGINE)
-        fakeKokoroDirectEngine.nextPcm = ShortArray(1024) { 0 }
+    fun aJapaneseKokoroVoiceSpeaksWithKittenUntilPocketJapaneseArrives() {
+        installOnDisk(KittenDirectVoiceCatalog.ENGINE)
+        fakeEngine.nextPcm = ShortArray(1024) { 0 }
 
         service.onSynthesizeText(newRequestWithVoice("hello", "kokoro-direct-v1_0:jm_kumo"), FakeSynthesisCallback())
 
-        assertEquals("kokoro-direct-v1_0:jf_alpha", fakeKokoroDirectEngine.calls.single().second)
+        assertEquals(0, fakeKokoroDirectEngine.calls.size)
+        assertEquals(Retirement.LAST_RESORT, fakeEngine.calls.single().second)
     }
 
     @Test
@@ -795,10 +798,14 @@ class MarmaladeTtsServiceTest {
         // Android hands us ISO-639-3 / ISO-3166-alpha-3 on most paths.
         assertEquals(
             TextToSpeech.LANG_COUNTRY_AVAILABLE,
+            service.onIsLanguageAvailable("ita", "ITA", ""),
+        )
+        // Kokoro's Spanish, Japanese and English voices retired (#171): those
+        // need their own Pocket now, and en-GB is the language-level English answer.
+        assertEquals(
+            TextToSpeech.LANG_NOT_SUPPORTED,
             service.onIsLanguageAvailable("jpn", "JPN", ""),
         )
-        // Kokoro's Spanish and English voices retired (#171): Spanish needs
-        // its own Pocket now, and en-GB is the language-level English answer.
         assertEquals(
             TextToSpeech.LANG_NOT_SUPPORTED,
             service.onIsLanguageAvailable("spa", "ESP", ""),
@@ -844,9 +851,9 @@ class MarmaladeTtsServiceTest {
             KittenDirectVoiceCatalog.voices.size + KokoroDirectVoiceCatalog.voices.size,
             voices.size,
         )
-        val japanese = voices.single { it.name == "kokoro-direct-v1_0:jf_alpha" }
-        assertEquals("ja", japanese.locale.language)
-        assertEquals("JP", japanese.locale.country)
+        val italian = voices.single { it.name == "kokoro-direct-v1_0:if_sara" }
+        assertEquals("it", italian.locale.language)
+        assertEquals("IT", italian.locale.country)
         // On-device engines never need the network.
         assertTrue(voices.none { it.isNetworkConnectionRequired })
     }
@@ -863,12 +870,12 @@ class MarmaladeTtsServiceTest {
 
     @Test
     fun onGetDefaultVoiceNameFor_nonEnglishLocalePicksAVoiceOfThatLanguage() {
-        // The primary alias is English; a Japanese request must not get it.
+        // The primary alias is English; an Italian request must not get it.
         installKittenPrimary()
 
         assertEquals(
-            "kokoro-direct-v1_0:jf_alpha",
-            service.onGetDefaultVoiceNameFor("jpn", "JPN", ""),
+            "kokoro-direct-v1_0:if_sara",
+            service.onGetDefaultVoiceNameFor("ita", "ITA", ""),
         )
         assertEquals(
             "kokoro-direct-v1_0:ff_siwis",
@@ -1064,8 +1071,8 @@ class MarmaladeTtsServiceTest {
 
     @Test
     fun onLoadLanguage_reportsTheLoadedLanguageBack() {
-        assertEquals(TextToSpeech.LANG_COUNTRY_AVAILABLE, service.onLoadLanguage("jpn", "JPN", ""))
-        assertEquals(listOf("jpn", "JPN", ""), service.onGetLanguage().toList())
+        assertEquals(TextToSpeech.LANG_COUNTRY_AVAILABLE, service.onLoadLanguage("ita", "ITA", ""))
+        assertEquals(listOf("ita", "ITA", ""), service.onGetLanguage().toList())
 
         service.onLoadLanguage("eng", "USA", "")
         assertEquals(listOf("eng", "USA", ""), service.onGetLanguage().toList())
@@ -1241,25 +1248,25 @@ class MarmaladeTtsServiceTest {
     fun onSynthesizeText_autoAliasOnEnglishOnlyEngineReroutesForCapability() {
         // A model trained on the language beats an accent, so an
         // auto-detect Kitten alias hands a non-English utterance to an
-        // installed Kokoro voice of that language — the one case where
-        // detection is allowed to change the voice.
+        // installed voice of that language — the one case where detection
+        // is allowed to change the voice. Chinese is the VITS Chaowen pack's
+        // since Kokoro's Mandarin retired (#171, #173).
         installKittenPrimary(phonemizationLanguage = "auto")
-        fakeKokoroDirectEngine.nextPcm = ShortArray(1024)
+        fakeVits.installedPacks = listOf(VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id)
+        fakeVits.nextPcm = ShortArray(1024)
 
         val request = SynthesisRequest("今天天气很好，我们去公园散步吧", Bundle())
         service.onSynthesizeText(request, FakeSynthesisCallback())
 
         assertEquals(0, fakeEngine.calls.size)
-        assertEquals("kokoro-direct-v1_0:zf_xiaobei", fakeKokoroDirectEngine.calls.single().second)
-        // Han runs go through lexicon-zh whatever espeak is set to; the
-        // catalog's per-voice code is what rides along.
-        assertEquals("en-us", fakeKokoroDirectEngine.languages.single())
+        assertEquals(0, fakeKokoroDirectEngine.calls.size)
+        assertEquals(VitsVoiceCatalog.voiceId(VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id), fakeVits.calls.single().second)
     }
 
     @Test
     fun onSynthesizeText_autoAliasWithNoVoiceForTheLanguageStaysPut() {
         installKittenPrimary(phonemizationLanguage = "auto")
-        // Nothing Kokoro is installed → no Chinese voice to reroute to.
+        // No Chaowen pack (nor Kokoro) installed → no Chinese voice to reroute to.
         fakeKokoroDirectEngine.synthesizeException =
             EngineNotInstalledException(KokoroDirectVoiceCatalog.ENGINE)
         fakeEngine.nextPcm = ShortArray(1024)
@@ -1462,40 +1469,41 @@ class MarmaladeTtsServiceTest {
         )
     }
 
-    // -- the Japanese-voice regression suite --------------------------------
+    // -- the non-English-voice regression suite -----------------------------
     //
     // Max's repro (2026-08-08): "auto-detecting is not working when I switch
     // the alias to auto-detect with a Japanese voice." A detected language
     // used to map to a null espeak code for English and Chinese, and null
     // means "the voice's own language stands" — so English text on a
     // Japanese voice kept Japanese G2P and detection looked inert. Every
-    // detected language must now name a real code.
+    // detected language must now name a real code. Kokoro's Japanese voices
+    // retired (#171), so a Portuguese one stands in.
 
-    /** Wire the repro: a Kokoro Japanese voice on an auto alias. */
-    private fun installJapaneseAutoAlias() {
+    /** Wire the repro: a non-English Kokoro voice on an auto alias. */
+    private fun installNonEnglishAutoAlias() {
         installKokoroPrimary(
             phonemizationLanguage = "auto",
-            voiceId = "kokoro-direct-v1_0:jf_alpha",
+            voiceId = "kokoro-direct-v1_0:pf_dora",
         )
         fakeKokoroDirectEngine.nextPcm = ShortArray(1024)
     }
 
     @Test
-    fun onSynthesizeText_japaneseVoice_englishTextPhonemizesAsEnglish() {
-        installJapaneseAutoAlias()
+    fun onSynthesizeText_nonEnglishVoice_englishTextPhonemizesAsEnglish() {
+        installNonEnglishAutoAlias()
 
         val request = SynthesisRequest("Your download has finished and the file is ready.", Bundle())
         service.onSynthesizeText(request, FakeSynthesisCallback())
 
-        // THE BUG: this was null, which left jf_alpha's "ja" in place.
+        // THE BUG: this was null, which left the voice's own language in place.
         assertEquals("en-us", fakeKokoroDirectEngine.languages.single())
         // The voice never moves — an accented reading is the point.
-        assertEquals("kokoro-direct-v1_0:jf_alpha", fakeKokoroDirectEngine.calls.single().second)
+        assertEquals("kokoro-direct-v1_0:pf_dora", fakeKokoroDirectEngine.calls.single().second)
     }
 
     @Test
-    fun onSynthesizeText_japaneseVoice_japaneseTextPhonemizesAsJapanese() {
-        installJapaneseAutoAlias()
+    fun onSynthesizeText_nonEnglishVoice_japaneseTextPhonemizesAsJapanese() {
+        installNonEnglishAutoAlias()
 
         val request = SynthesisRequest("ダウンロードが完了しました。ファイルを開けます。", Bundle())
         service.onSynthesizeText(request, FakeSynthesisCallback())
@@ -1504,8 +1512,8 @@ class MarmaladeTtsServiceTest {
     }
 
     @Test
-    fun onSynthesizeText_japaneseVoice_chineseTextTakesTheLexiconPath() {
-        installJapaneseAutoAlias()
+    fun onSynthesizeText_nonEnglishVoice_chineseTextTakesTheLexiconPath() {
+        installNonEnglishAutoAlias()
 
         val request = SynthesisRequest("今天天气很好，我们去公园散步吧", Bundle())
         service.onSynthesizeText(request, FakeSynthesisCallback())
@@ -1516,8 +1524,8 @@ class MarmaladeTtsServiceTest {
     }
 
     @Test
-    fun onSynthesizeText_japaneseVoice_frenchTextPhonemizesAsFrench() {
-        installJapaneseAutoAlias()
+    fun onSynthesizeText_nonEnglishVoice_frenchTextPhonemizesAsFrench() {
+        installNonEnglishAutoAlias()
 
         val request = SynthesisRequest(
             "Votre téléchargement est terminé et le fichier est prêt.",
@@ -1529,16 +1537,17 @@ class MarmaladeTtsServiceTest {
     }
 
     @Test
-    fun onSynthesizeText_japaneseVoice_unclearLatinTextIsWeighedAgainstEnglish() {
-        installJapaneseAutoAlias()
+    fun onSynthesizeText_nonEnglishVoice_unclearLatinTextStaysInTheVoicesLanguage() {
+        installNonEnglishAutoAlias()
 
-        // The voice's Japanese is the prior (#44b), but the trigram stage
-        // can't score Japanese, so Latin text with no clear language is
-        // English — and English there also has to name a region.
+        // The voice's Portuguese is the prior (#44b): Latin text with no
+        // clear language is Portuguese, whatever the request says. (Under a
+        // Japanese prior, which trigrams can't score, it was English:
+        // LanguageRouteTest.)
         val request = newRequestWithLanguage("OK", "eng", "USA")
         service.onSynthesizeText(request, FakeSynthesisCallback())
 
-        assertEquals("en-us", fakeKokoroDirectEngine.languages.single())
+        assertEquals("pt-br", fakeKokoroDirectEngine.languages.single())
     }
 
     // -- auto-detect is the default -----------------------------------------
