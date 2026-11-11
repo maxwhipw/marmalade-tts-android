@@ -571,8 +571,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     (US women Mary, US men Stephen, UK women Jenny, UK men Ramone), falling
     back to Pocket Alba (women) / Javert (men), then Kitten Rosie/Bruno;
     Spanish → Pocket Spanish Rita, then Kitten (the last resort); #160's four
-    unconsented Japanese → `jf_alpha`.
-    Hooks `HINDI_AND_JAPANESE` (#172) and `MANDARIN` (#173) take the rest.
+    unconsented Japanese → `jf_alpha`; all eight Mandarin (`MANDARIN`, men
+    too: a single speaker) → the VITS Chaowen pack, then Kitten. The hook
+    `HINDI_AND_JAPANESE` (#172) takes the rest.
+    A Pocket target falls back to its engine's default voice
+    (`pocketDefaultKey(engine)`, one function so #172's per-language
+    defaults slot in).
     Kokoro addresses `voices.bin` by row, so a retired voice stays in the
     private `speakerVoices` (rows don't shift) and only leaves `voices`.
     Kokoro no longer maps keys itself: its targets are on other engines, so
@@ -581,6 +585,13 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     ids go to the VITS default (Jenny) via `VitsVoiceCatalog.retiredVoices`,
     and `MarmaladeTtsApplication.deleteRetiredPacks` removes a copy left on
     disk (`VitsVoiceCatalog.RETIRED_PACK_IDS`), since no screen lists it.
+
+  The voices-changed card (`ui/screen/VoiceChangeNotice.kt`) offers what a
+  waiting voice needs by `voiceChangeDownloadKey`: a VITS voice's pack
+  (`EngineInstaller.installPack`; the VITS engine is only its packs, so an
+  installed English pack doesn't bring Chaowen), else the engine. An
+  intended voice whose engine is installed but lacks the voice (an old
+  Pocket without Mary) gets a plain line and no download.
 
   `allRetirements` (`RetiredEngines.kt`) is the union start-up applies;
   `liveVoiceId(id, filesDir)` is the runtime mapping, used at every dispatch
