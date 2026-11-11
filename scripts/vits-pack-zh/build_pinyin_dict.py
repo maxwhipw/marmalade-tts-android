@@ -37,7 +37,7 @@ UA = "marmalade-research-bot"
 MAX_PHRASE = 10
 
 # chaowen's phoneme_id_map (zh_CN-chaowen-medium.onnx.json): every initial and
-# final the model has a token for. Kept in sync with PinyinSyllables.kt.
+# final the model has a token for. Kept in sync with MandarinPinyin.INITIALS.
 INITIALS = ["zh", "ch", "sh", "b", "p", "m", "f", "d", "t", "n", "l", "g", "k", "h",
             "j", "q", "x", "r", "z", "c", "s", "y", "w"]
 FINALS = {"a", "o", "e", "ai", "ei", "ao", "ou", "an", "en", "ang", "eng", "ong",
