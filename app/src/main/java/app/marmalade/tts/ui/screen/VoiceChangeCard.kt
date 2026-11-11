@@ -19,6 +19,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -239,7 +240,8 @@ private fun DownloadBlock(
                     )
                     Spacer(Modifier.height(4.dp))
                 }
-                Button(onClick = onDownload) {
+                // Outlined: OK stays the card's one filled button.
+                OutlinedButton(onClick = onDownload) {
                     Text(stringResource(R.string.voice_change_download, download.engineName))
                 }
             }

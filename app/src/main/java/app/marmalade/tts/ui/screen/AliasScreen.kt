@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -180,6 +181,13 @@ fun AliasScreen(
     val routingSheet by routingViewModel.sheetState.collectAsStateWithLifecycle()
 
     val voiceChange by voiceChangeViewModel.ui.collectAsStateWithLifecycle()
+    // The card lands above the first alias after the list has laid out, and a
+    // lazy list keeps its first item in place, which hid the card above the
+    // top edge. Show it when the list was at its top.
+    val listState = rememberLazyListState()
+    LaunchedEffect(voiceChange != null) {
+        if (voiceChange != null && listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0)
+    }
 
     var pendingDelete by remember { mutableStateOf<VoiceAlias?>(null) }
 
@@ -270,6 +278,7 @@ fun AliasScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
+                    state = listState,
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
