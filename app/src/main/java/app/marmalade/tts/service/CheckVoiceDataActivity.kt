@@ -71,7 +71,7 @@ class CheckVoiceDataActivity : ComponentActivity() {
         // per CHECK_TTS_DATA dispatch, not subscribing.
         val voices = runBlocking { voiceDao.getAll().first() }
         val (available, unavailable) =
-            classifyVoices(voices, ::isEngineInstalled, pocket::installedVoiceKeys) { vits.installedPackIds() }
+            classifyVoices(voices, ::isEngineInstalled, ::installedPocketVoices) { vits.installedPackIds() }
 
         val data = Intent().apply {
             putStringArrayListExtra(
@@ -99,6 +99,11 @@ class CheckVoiceDataActivity : ComponentActivity() {
      * Developer-only rows (Pocket dev) and unknown engines are never
      * advertised.
      */
+    /** A Pocket engine's built-in voices on disk; see [MarmaladeTtsService.advertisableVoices]. */
+    private fun installedPocketVoices(engine: String): Set<String> =
+        (if (engine == pocket.engineName) pocket else pocketLanguages.all.firstOrNull { it.engineName == engine })
+            ?.installedVoiceKeys().orEmpty()
+
     private fun isEngineInstalled(engineName: String): Boolean = when (engineName) {
         KokoroDirectVoiceCatalog.ENGINE -> kokoroDirect.isInstalled()
         KokoroGermanVoiceCatalog.ENGINE -> kokoroGerman.isInstalled()
@@ -121,7 +126,7 @@ class CheckVoiceDataActivity : ComponentActivity() {
         internal fun classifyVoices(
             voices: List<VoiceMeta>,
             isEngineInstalled: (String) -> Boolean,
-            installedPocketVoices: () -> Collection<String>,
+            installedPocketVoices: (engine: String) -> Collection<String>,
             installedVitsPacks: () -> Collection<String>,
         ): Pair<ArrayList<String>, ArrayList<String>> {
             val advertised = MarmaladeTtsService

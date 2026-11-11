@@ -10,10 +10,11 @@ import java.util.concurrent.ConcurrentHashMap
  * Which built-in Pocket voices an install can actually speak (#44).
  *
  * A voice needs its reference `voices/<key>.wav` or its prepared
- * `voice_cache/<key>.emb`. Downloads differ: v21 carries five of today's
- * voices, v27 all ten, and a v21 install keeps working (Outdated) until the
- * user updates. So the catalog says what Pocket offers; the disk says what
- * this phone has.
+ * `voice_cache/<key>.emb` (since #175 the shared voices ship the embedding
+ * only). Downloads differ: v21 carries five of today's voices, v27 ten, the
+ * #175 bundles every shared voice, and an older install keeps working
+ * (Outdated) until the user updates. So the catalog says what Pocket offers;
+ * the disk says what this phone has, on every Pocket engine.
  */
 internal object PocketVoiceFiles {
 
@@ -42,7 +43,8 @@ internal object PocketVoiceFiles {
     fun isOffered(voiceId: String, presentKeys: Set<String>): Boolean =
         voiceId !in CATALOG_IDS || voiceId.substringAfter(':') in presentKeys
 
-    private val CATALOG_IDS: Set<String> = PocketVoiceCatalog.voices.mapTo(HashSet()) { it.id }
+    private val CATALOG_IDS: Set<String> =
+        (PocketVoiceCatalog.voices + PocketLanguages.all.flatMap { it.voices }).mapTo(HashSet()) { it.id }
 
     private fun nonEmpty(f: File): Boolean = f.isFile && f.length() > 0L
 }

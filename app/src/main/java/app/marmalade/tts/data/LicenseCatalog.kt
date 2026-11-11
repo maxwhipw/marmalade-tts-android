@@ -137,6 +137,11 @@ object LicenseCatalog {
             "CC-BY-SA-4.0", "CC-BY-SA-4.0.txt",
             "https://creativecommons.org/licenses/by-sa/4.0/legalcode.txt",
         ),
+        // The Sharvard voices (#175).
+        License(
+            "CC-BY-3.0", "CC-BY-3.0.txt",
+            "https://creativecommons.org/licenses/by/3.0/legalcode.txt",
+        ),
         License(
             "CC0-1.0", "CC0-1.0.txt",
             "https://creativecommons.org/publicdomain/zero/1.0/legalcode.txt",
@@ -180,7 +185,7 @@ object LicenseCatalog {
      * Declaration order is display order. Components are grouped by
      * [Component.licenseId] in the UI, preserving this order.
      */
-    val components: List<Component> = listOf(
+    val components: List<Component> = listOf<Component>(
         Component(
             key = "marmalade",
             name = "Marmalade", role = "This app", shipsIn = "APK (source)",
@@ -515,26 +520,13 @@ object LicenseCatalog {
         ),
         Component(
             key = "pocket-voices-ccby",
-            name = "Pocket TTS voices (CC-BY-4.0)", role = "Reference voice prompts",
+            name = "Pocket TTS voice Alba (CC-BY-4.0)", role = "Reference voice prompt",
             shipsIn = "Engine bundle",
             licenseId = "CC-BY-4.0",
-            copyright = listOf(
-                "CSTR VCTK Corpus — Centre for Speech Technology Research, " +
-                    "University of Edinburgh (azelma, eponine, fantine)",
-                "\"Alba MacKenna\" — Kyutai (alba)",
-            ),
-            note = "Voices: alba. The VCTK files (azelma, eponine, fantine) are still in the bundle but no longer offered.",
-        ),
-        Component(
-            key = "pocket-voices-cc0",
-            name = "Pocket TTS voices (CC0-1.0)", role = "Reference voice prompts",
-            shipsIn = "Engine bundle",
-            licenseId = "CC0-1.0",
-            copyright = listOf(
-                "Unmute Voice Donation Project contributors — public-domain " +
-                    "dedication, no attribution required (javert, mary, rita, " +
-                    "stephen, ramone)",
-            ),
+            copyright = listOf("\"Alba MacKenna\" — Kyutai (alba)"),
+            note = "Bundles before the shared voice set (#175) also carried three CSTR VCTK " +
+                "voices (azelma, eponine, fantine), no longer offered since #160 and dropped from " +
+                "the rebuilt bundles.",
         ),
         Component(
             key = "pocket-voice-jenny",
@@ -683,7 +675,31 @@ object LicenseCatalog {
                     "(https://github.com/typeassociates/MomoTrustDisplay)",
             ),
         ),
-    )
+    ) + sharedVoiceComponents()
+
+    /**
+     * The shared Pocket voices (#175, [SharedVoices]): one entry per licence,
+     * each recording's attribution line naming the voices it gives. Jenny
+     * keeps her own entry above (bespoke terms); Alba and #172's voices are
+     * written by hand above too. LICENSES/pocket-voices.md has the per-voice table.
+     */
+    private fun sharedVoiceComponents(): List<Component> =
+        SharedVoices.all.filter { it.licenseId != null && it.licenseId != "Custom attribution" }
+            .groupBy { it.licenseId!! }
+            .map { (licenseId, voices) ->
+                Component(
+                    key = "pocket-shared-voices-${licenseId.lowercase()}",
+                    name = "Pocket TTS shared voices ($licenseId)",
+                    role = "Reference voice prompts",
+                    shipsIn = "Engine bundles (each voice's embedding)",
+                    licenseId = licenseId,
+                    copyright = voices.groupBy { it.attribution!! }.map { (who, vs) ->
+                        "$who (${vs.joinToString(", ") { it.displayName }})"
+                    },
+                    note = "Each engine bundle carries the voice's embedding, computed from the " +
+                        "recording by that engine's encoder: an adaptation, under the recording's licence.",
+                )
+            }
 
     /** Look up a [License] by id, or null if unknown. */
     fun licenseFor(id: String): License? = licenses.firstOrNull { it.id == id }

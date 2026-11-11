@@ -46,21 +46,21 @@ class PocketVoiceCatalogTest {
     }
 
     @Test
-    fun `the offered list is v27's other seven voices in bundle order`() {
-        assertEquals(
-            listOf("alba", "javert", "mary", "rita", "stephen", "ramone", "jenny")
-                .map(PocketVoiceCatalog::voiceId),
-            PocketVoiceCatalog.voices.map { it.id },
-        )
+    fun `English Pocket lists its English speakers first, in v27's order, then the other shared voices`() {
+        val keys = PocketVoiceCatalog.voices.map { it.id.substringAfter(':') }
+        assertEquals(listOf("alba", "javert", "mary", "stephen", "ramone", "jenny"), keys.take(6))
+        // Rita is a Spanish speaker (#175): she moves out of the English group.
+        assertTrue(keys.indexOf("rita") > keys.indexOfLast { SharedVoices.byKey(it)!!.language == "en" })
+        assertEquals(SharedVoices.forEngine(PocketVoiceCatalog.ENGINE).map { it.key }, keys)
+        assertEquals(keys.indices.toList(), PocketVoiceCatalog.voices.map { it.sortOrder })
     }
 
     @Test
-    fun `every Kyutai Pocket language offers the same seven and retires the VCTK voices onto its own Mary`() {
+    fun `every Kyutai Pocket language offers every shared voice and Alba, and retires the VCTK voices onto its own Mary`() {
+        val library = VoiceLibraryData.voices.map { it.key }.toSet()
         for (language in PocketLanguages.all.filter { it.ownVoices.isEmpty() }) {
-            assertEquals(
-                PocketVoiceCatalog.voices.map { language.voiceId(it.id.substringAfter(':')) },
-                language.voices.map { it.id },
-            )
+            val keys = language.voices.map { it.id.substringAfter(':') }
+            assertEquals(library + "alba", keys.toSet())
             for (key in PocketVoiceCatalog.VCTK_VOICE_KEYS) {
                 assertEquals(language.voiceId("mary"), language.retiredVoices[language.voiceId(key)])
             }

@@ -21,6 +21,7 @@ import app.marmalade.tts.data.db.VoiceMetaDao
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.CloudApiVoiceCatalog
+import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.liveVoiceId
@@ -1194,9 +1195,9 @@ class MarmaladeTtsService : TextToSpeechService() {
         return advertisableVoices(all, ::isEngineInstalled, ::installedPocketVoices) { vits.installedPackIds() }
     }
 
-    /** Pocket's built-in voices on disk; see [advertisableVoices]. */
-    private fun installedPocketVoices(): Set<String> =
-        (engines.find(PocketVoiceCatalog.ENGINE) as? PocketEngine)?.installedVoiceKeys().orEmpty()
+    /** A Pocket engine's built-in voices on disk; see [advertisableVoices]. */
+    private fun installedPocketVoices(engine: String): Set<String> =
+        (engines.find(engine) as? PocketEngine)?.installedVoiceKeys().orEmpty()
 
     /**
      * On-disk install state of the engine named [engineName]. VITS is
@@ -1431,9 +1432,10 @@ class MarmaladeTtsService : TextToSpeechService() {
          * directory scan, so it runs at most once and only if a VITS row is
          * present.
          *
-         * Pocket's built-in voices are per file as well (#44): an install
-         * still on an older download has fewer of them, and a request for a
-         * missing one speaks with the default voice, so each needs its key in
+         * Pocket's built-in voices are per file as well (#44), on English Pocket
+         * and every language (#175): an install still on an older download has
+         * fewer of them, and a request for a missing one speaks with the
+         * default voice, so each needs its key in that engine's
          * [installedPocketVoices]. Cloned Pocket voices aren't catalog voices
          * and follow the engine.
          *
@@ -1445,11 +1447,11 @@ class MarmaladeTtsService : TextToSpeechService() {
         internal fun advertisableVoices(
             voices: List<VoiceMeta>,
             isEngineInstalled: (String) -> Boolean,
-            installedPocketVoices: () -> Collection<String>,
+            installedPocketVoices: (engine: String) -> Collection<String>,
             installedVitsPacks: () -> Collection<String>,
         ): List<VoiceMeta> {
             val vitsPacks by lazy { installedVitsPacks().toSet() }
-            val pocketVoices by lazy { installedPocketVoices().toSet() }
+            val pocketVoices = HashMap<String, Set<String>>()
             val engineInstalled = HashMap<String, Boolean>()
             return voices.filter { meta ->
                 if (meta.engine == VitsVoiceCatalog.ENGINE) {
@@ -1457,7 +1459,8 @@ class MarmaladeTtsService : TextToSpeechService() {
                     isVoiceReleased(meta) && packId in vitsPacks
                 } else {
                     engineInstalled.getOrPut(meta.engine) { isEngineInstalled(meta.engine) } &&
-                        (meta.engine != PocketVoiceCatalog.ENGINE || PocketVoiceFiles.isOffered(meta.id, pocketVoices))
+                        (!PocketLanguages.isPocket(meta.engine) ||
+                            PocketVoiceFiles.isOffered(meta.id, pocketVoices.getOrPut(meta.engine) { installedPocketVoices(meta.engine).toSet() }))
                 }
             }.sortedBy { it.engine == CloudApiVoiceCatalog.ENGINE }
         }

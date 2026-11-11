@@ -1,0 +1,2690 @@
+{
+  "pocket-tts-de": {
+    "archive": "pocket-tts-de-v2026_11.tar.gz",
+    "sha256": "57fd3ab8c9d47f2d5df8a38da5274dd3705b6b47d177560c50d9828353b4ab8c",
+    "size": 139408173,
+    "installed": 249308684,
+    "default_voice": "alba",
+    "voices": {
+      "alba": {
+        "emb": 512004,
+        "wav": 958542
+      },
+      "2181": {
+        "emb": 413700,
+        "wav": 387884
+      },
+      "a96a": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "aiste": {
+        "emb": 430084,
+        "wav": 369796
+      },
+      "alex": {
+        "emb": 491524,
+        "wav": 915884
+      },
+      "amazon_box": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "andrea": {
+        "emb": 512004,
+        "wav": 477164
+      },
+      "anil": {
+        "emb": 483332,
+        "wav": 300682
+      },
+      "anna": {
+        "emb": 471044,
+        "wav": 879404
+      },
+      "antoine_vala": {
+        "emb": 491524,
+        "wav": 459884
+      },
+      "artur_g0911": {
+        "emb": 495620,
+        "wav": 852056
+      },
+      "aurelie": {
+        "emb": 536580,
+        "wav": 460890
+      },
+      "berta": {
+        "emb": 491524,
+        "wav": 915884
+      },
+      "breaking_1": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "cadu": {
+        "emb": 557060,
+        "wav": 1038764
+      },
+      "camille": {
+        "emb": 491524,
+        "wav": 846764
+      },
+      "chitwan": {
+        "emb": 495620,
+        "wav": 923564
+      },
+      "chujus": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "cll": {
+        "emb": 462852,
+        "wav": 861970
+      },
+      "darkman": {
+        "emb": 471044,
+        "wav": 883244
+      },
+      "davefx": {
+        "emb": 466948,
+        "wav": 875564
+      },
+      "denis": {
+        "emb": 438276,
+        "wav": 819884
+      },
+      "dimitar": {
+        "emb": 487428,
+        "wav": 910124
+      },
+      "dmitri": {
+        "emb": 442372,
+        "wav": 823724
+      },
+      "edresson": {
+        "emb": 520196,
+        "wav": 971564
+      },
+      "edvardas": {
+        "emb": 552964,
+        "wav": 475390
+      },
+      "enrique": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "erick": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "estelle": {
+        "emb": 634884,
+        "wav": 1184684
+      },
+      "faber": {
+        "emb": 487428,
+        "wav": 912044
+      },
+      "flemishguy": {
+        "emb": 577540,
+        "wav": 541000
+      },
+      "gosia": {
+        "emb": 442372,
+        "wav": 823724
+      },
+      "iago": {
+        "emb": 585732,
+        "wav": 365262
+      },
+      "imre": {
+        "emb": 417796,
+        "wav": 779564
+      },
+      "javert": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "jeff": {
+        "emb": 442372,
+        "wav": 827564
+      },
+      "jenny": {
+        "emb": 864260,
+        "wav": 807784
+      },
+      "jessica": {
+        "emb": 499716,
+        "wav": 933932
+      },
+      "john_triguero": {
+        "emb": 499716,
+        "wav": 468524
+      },
+      "kerstin": {
+        "emb": 425988,
+        "wav": 794316
+      },
+      "lili": {
+        "emb": 548868,
+        "wav": 1027244
+      },
+      "manahen": {
+        "emb": 503812,
+        "wav": 472364
+      },
+      "mary": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "mic": {
+        "emb": 462852,
+        "wav": 793402
+      },
+      "mihai": {
+        "emb": 438276,
+        "wav": 821804
+      },
+      "nathalie": {
+        "emb": 471044,
+        "wav": 883244
+      },
+      "nic": {
+        "emb": 499716,
+        "wav": 860876
+      },
+      "oleksa": {
+        "emb": 430084,
+        "wav": 369602
+      },
+      "paola": {
+        "emb": 454660,
+        "wav": 852524
+      },
+      "pierre": {
+        "emb": 491524,
+        "wav": 917548
+      },
+      "pim": {
+        "emb": 442372,
+        "wav": 827564
+      },
+      "ramone": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "regina": {
+        "emb": 577540,
+        "wav": 496638
+      },
+      "richard_cuban": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "rita": {
+        "emb": 409604,
+        "wav": 380972
+      },
+      "ronnie": {
+        "emb": 520196,
+        "wav": 969020
+      },
+      "rony": {
+        "emb": 479236,
+        "wav": 448364
+      },
+      "sabela": {
+        "emb": 458756,
+        "wav": 285484
+      },
+      "sharvard_f": {
+        "emb": 512004,
+        "wav": 952880
+      },
+      "sharvard_m": {
+        "emb": 491524,
+        "wav": 918184
+      },
+      "simla": {
+        "emb": 438276,
+        "wav": 272834
+      },
+      "siwis": {
+        "emb": 528388,
+        "wav": 908504
+      },
+      "ssa150803": {
+        "emb": 499716,
+        "wav": 468524
+      },
+      "stephen": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "stoma_f": {
+        "emb": 425988,
+        "wav": 732104
+      },
+      "stoma_m": {
+        "emb": 503812,
+        "wav": 862640
+      },
+      "thorsten": {
+        "emb": 561156,
+        "wav": 482756
+      },
+      "tugao": {
+        "emb": 458756,
+        "wav": 856364
+      },
+      "vladas": {
+        "emb": 430084,
+        "wav": 369398
+      },
+      "yesid": {
+        "emb": 458756,
+        "wav": 427244
+      },
+      "zerocool": {
+        "emb": 512004,
+        "wav": 480044
+      }
+    },
+    "wavs_shipped": [
+      "alba"
+    ]
+  },
+  "pocket-tts-en": {
+    "archive": "pocket-tts-en-v2026_11.tar.gz",
+    "sha256": "f8a81b306b272456a79a84eef4a3728cdea558d9a1ac1d0b39c61b8c21d8490c",
+    "size": 141673573,
+    "installed": 249307463,
+    "default_voice": "alba",
+    "voices": {
+      "alba": {
+        "emb": 512004,
+        "wav": 958542
+      },
+      "2181": {
+        "emb": 413700,
+        "wav": 387884
+      },
+      "a96a": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "aiste": {
+        "emb": 430084,
+        "wav": 369796
+      },
+      "alex": {
+        "emb": 491524,
+        "wav": 915884
+      },
+      "amazon_box": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "andrea": {
+        "emb": 512004,
+        "wav": 477164
+      },
+      "anil": {
+        "emb": 483332,
+        "wav": 300682
+      },
+      "anna": {
+        "emb": 471044,
+        "wav": 879404
+      },
+      "antoine_vala": {
+        "emb": 491524,
+        "wav": 459884
+      },
+      "artur_g0911": {
+        "emb": 495620,
+        "wav": 852056
+      },
+      "aurelie": {
+        "emb": 536580,
+        "wav": 460890
+      },
+      "berta": {
+        "emb": 491524,
+        "wav": 915884
+      },
+      "breaking_1": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "cadu": {
+        "emb": 557060,
+        "wav": 1038764
+      },
+      "camille": {
+        "emb": 491524,
+        "wav": 846764
+      },
+      "chitwan": {
+        "emb": 495620,
+        "wav": 923564
+      },
+      "chujus": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "cll": {
+        "emb": 462852,
+        "wav": 861970
+      },
+      "darkman": {
+        "emb": 471044,
+        "wav": 883244
+      },
+      "davefx": {
+        "emb": 466948,
+        "wav": 875564
+      },
+      "denis": {
+        "emb": 438276,
+        "wav": 819884
+      },
+      "dimitar": {
+        "emb": 487428,
+        "wav": 910124
+      },
+      "dmitri": {
+        "emb": 442372,
+        "wav": 823724
+      },
+      "edresson": {
+        "emb": 520196,
+        "wav": 971564
+      },
+      "edvardas": {
+        "emb": 552964,
+        "wav": 475390
+      },
+      "enrique": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "erick": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "estelle": {
+        "emb": 634884,
+        "wav": 1184684
+      },
+      "faber": {
+        "emb": 487428,
+        "wav": 912044
+      },
+      "flemishguy": {
+        "emb": 577540,
+        "wav": 541000
+      },
+      "gosia": {
+        "emb": 442372,
+        "wav": 823724
+      },
+      "iago": {
+        "emb": 585732,
+        "wav": 365262
+      },
+      "imre": {
+        "emb": 417796,
+        "wav": 779564
+      },
+      "javert": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "jeff": {
+        "emb": 442372,
+        "wav": 827564
+      },
+      "jenny": {
+        "emb": 864260,
+        "wav": 807784
+      },
+      "jessica": {
+        "emb": 499716,
+        "wav": 933932
+      },
+      "john_triguero": {
+        "emb": 499716,
+        "wav": 468524
+      },
+      "kerstin": {
+        "emb": 425988,
+        "wav": 794316
+      },
+      "lili": {
+        "emb": 548868,
+        "wav": 1027244
+      },
+      "manahen": {
+        "emb": 503812,
+        "wav": 472364
+      },
+      "mary": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "mic": {
+        "emb": 462852,
+        "wav": 793402
+      },
+      "mihai": {
+        "emb": 438276,
+        "wav": 821804
+      },
+      "nathalie": {
+        "emb": 471044,
+        "wav": 883244
+      },
+      "nic": {
+        "emb": 499716,
+        "wav": 860876
+      },
+      "oleksa": {
+        "emb": 430084,
+        "wav": 369602
+      },
+      "paola": {
+        "emb": 454660,
+        "wav": 852524
+      },
+      "pierre": {
+        "emb": 491524,
+        "wav": 917548
+      },
+      "pim": {
+        "emb": 442372,
+        "wav": 827564
+      },
+      "ramone": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "regina": {
+        "emb": 577540,
+        "wav": 496638
+      },
+      "richard_cuban": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "rita": {
+        "emb": 409604,
+        "wav": 380972
+      },
+      "ronnie": {
+        "emb": 520196,
+        "wav": 969020
+      },
+      "rony": {
+        "emb": 479236,
+        "wav": 448364
+      },
+      "sabela": {
+        "emb": 458756,
+        "wav": 285484
+      },
+      "sharvard_f": {
+        "emb": 512004,
+        "wav": 952880
+      },
+      "sharvard_m": {
+        "emb": 491524,
+        "wav": 918184
+      },
+      "simla": {
+        "emb": 438276,
+        "wav": 272834
+      },
+      "siwis": {
+        "emb": 528388,
+        "wav": 908504
+      },
+      "ssa150803": {
+        "emb": 499716,
+        "wav": 468524
+      },
+      "stephen": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "stoma_f": {
+        "emb": 425988,
+        "wav": 732104
+      },
+      "stoma_m": {
+        "emb": 503812,
+        "wav": 862640
+      },
+      "thorsten": {
+        "emb": 561156,
+        "wav": 482756
+      },
+      "tugao": {
+        "emb": 458756,
+        "wav": 856364
+      },
+      "vladas": {
+        "emb": 430084,
+        "wav": 369398
+      },
+      "yesid": {
+        "emb": 458756,
+        "wav": 427244
+      },
+      "zerocool": {
+        "emb": 512004,
+        "wav": 480044
+      }
+    },
+    "wavs_shipped": [
+      "alba"
+    ]
+  },
+  "pocket-tts-es": {
+    "archive": "pocket-tts-es-v2026_11.tar.gz",
+    "sha256": "b824781b1ab76cb0bff676a600f0b3bbe0a22a3e51b291a4e7417f062a5f2769",
+    "size": 140177909,
+    "installed": 249309415,
+    "default_voice": "alba",
+    "voices": {
+      "alba": {
+        "emb": 512004,
+        "wav": 958542
+      },
+      "2181": {
+        "emb": 413700,
+        "wav": 387884
+      },
+      "a96a": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "aiste": {
+        "emb": 430084,
+        "wav": 369796
+      },
+      "alex": {
+        "emb": 491524,
+        "wav": 915884
+      },
+      "amazon_box": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "andrea": {
+        "emb": 512004,
+        "wav": 477164
+      },
+      "anil": {
+        "emb": 483332,
+        "wav": 300682
+      },
+      "anna": {
+        "emb": 471044,
+        "wav": 879404
+      },
+      "antoine_vala": {
+        "emb": 491524,
+        "wav": 459884
+      },
+      "artur_g0911": {
+        "emb": 495620,
+        "wav": 852056
+      },
+      "aurelie": {
+        "emb": 536580,
+        "wav": 460890
+      },
+      "berta": {
+        "emb": 491524,
+        "wav": 915884
+      },
+      "breaking_1": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "cadu": {
+        "emb": 557060,
+        "wav": 1038764
+      },
+      "camille": {
+        "emb": 491524,
+        "wav": 846764
+      },
+      "chitwan": {
+        "emb": 495620,
+        "wav": 923564
+      },
+      "chujus": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "cll": {
+        "emb": 462852,
+        "wav": 861970
+      },
+      "darkman": {
+        "emb": 471044,
+        "wav": 883244
+      },
+      "davefx": {
+        "emb": 466948,
+        "wav": 875564
+      },
+      "denis": {
+        "emb": 438276,
+        "wav": 819884
+      },
+      "dimitar": {
+        "emb": 487428,
+        "wav": 910124
+      },
+      "dmitri": {
+        "emb": 442372,
+        "wav": 823724
+      },
+      "edresson": {
+        "emb": 520196,
+        "wav": 971564
+      },
+      "edvardas": {
+        "emb": 552964,
+        "wav": 475390
+      },
+      "enrique": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "erick": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "estelle": {
+        "emb": 634884,
+        "wav": 1184684
+      },
+      "faber": {
+        "emb": 487428,
+        "wav": 912044
+      },
+      "flemishguy": {
+        "emb": 577540,
+        "wav": 541000
+      },
+      "gosia": {
+        "emb": 442372,
+        "wav": 823724
+      },
+      "iago": {
+        "emb": 585732,
+        "wav": 365262
+      },
+      "imre": {
+        "emb": 417796,
+        "wav": 779564
+      },
+      "javert": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "jeff": {
+        "emb": 442372,
+        "wav": 827564
+      },
+      "jenny": {
+        "emb": 864260,
+        "wav": 807784
+      },
+      "jessica": {
+        "emb": 499716,
+        "wav": 933932
+      },
+      "john_triguero": {
+        "emb": 499716,
+        "wav": 468524
+      },
+      "kerstin": {
+        "emb": 425988,
+        "wav": 794316
+      },
+      "lili": {
+        "emb": 548868,
+        "wav": 1027244
+      },
+      "manahen": {
+        "emb": 503812,
+        "wav": 472364
+      },
+      "mary": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "mic": {
+        "emb": 462852,
+        "wav": 793402
+      },
+      "mihai": {
+        "emb": 438276,
+        "wav": 821804
+      },
+      "nathalie": {
+        "emb": 471044,
+        "wav": 883244
+      },
+      "nic": {
+        "emb": 499716,
+        "wav": 860876
+      },
+      "oleksa": {
+        "emb": 430084,
+        "wav": 369602
+      },
+      "paola": {
+        "emb": 454660,
+        "wav": 852524
+      },
+      "pierre": {
+        "emb": 491524,
+        "wav": 917548
+      },
+      "pim": {
+        "emb": 442372,
+        "wav": 827564
+      },
+      "ramone": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "regina": {
+        "emb": 577540,
+        "wav": 496638
+      },
+      "richard_cuban": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "rita": {
+        "emb": 409604,
+        "wav": 380972
+      },
+      "ronnie": {
+        "emb": 520196,
+        "wav": 969020
+      },
+      "rony": {
+        "emb": 479236,
+        "wav": 448364
+      },
+      "sabela": {
+        "emb": 458756,
+        "wav": 285484
+      },
+      "sharvard_f": {
+        "emb": 512004,
+        "wav": 952880
+      },
+      "sharvard_m": {
+        "emb": 491524,
+        "wav": 918184
+      },
+      "simla": {
+        "emb": 438276,
+        "wav": 272834
+      },
+      "siwis": {
+        "emb": 528388,
+        "wav": 908504
+      },
+      "ssa150803": {
+        "emb": 499716,
+        "wav": 468524
+      },
+      "stephen": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "stoma_f": {
+        "emb": 425988,
+        "wav": 732104
+      },
+      "stoma_m": {
+        "emb": 503812,
+        "wav": 862640
+      },
+      "thorsten": {
+        "emb": 561156,
+        "wav": 482756
+      },
+      "tugao": {
+        "emb": 458756,
+        "wav": 856364
+      },
+      "vladas": {
+        "emb": 430084,
+        "wav": 369398
+      },
+      "yesid": {
+        "emb": 458756,
+        "wav": 427244
+      },
+      "zerocool": {
+        "emb": 512004,
+        "wav": 480044
+      }
+    },
+    "wavs_shipped": [
+      "alba"
+    ]
+  },
+  "pocket-tts-fr": {
+    "archive": "pocket-tts-fr-v2026_11.tar.gz",
+    "sha256": "603acff92986056d65b513d776e2972518b96c8bf0e2b4b1ff74ca15c5f08414",
+    "size": 138856468,
+    "installed": 249309025,
+    "default_voice": "alba",
+    "voices": {
+      "alba": {
+        "emb": 512004,
+        "wav": 958542
+      },
+      "2181": {
+        "emb": 413700,
+        "wav": 387884
+      },
+      "a96a": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "aiste": {
+        "emb": 430084,
+        "wav": 369796
+      },
+      "alex": {
+        "emb": 491524,
+        "wav": 915884
+      },
+      "amazon_box": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "andrea": {
+        "emb": 512004,
+        "wav": 477164
+      },
+      "anil": {
+        "emb": 483332,
+        "wav": 300682
+      },
+      "anna": {
+        "emb": 471044,
+        "wav": 879404
+      },
+      "antoine_vala": {
+        "emb": 491524,
+        "wav": 459884
+      },
+      "artur_g0911": {
+        "emb": 495620,
+        "wav": 852056
+      },
+      "aurelie": {
+        "emb": 536580,
+        "wav": 460890
+      },
+      "berta": {
+        "emb": 491524,
+        "wav": 915884
+      },
+      "breaking_1": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "cadu": {
+        "emb": 557060,
+        "wav": 1038764
+      },
+      "camille": {
+        "emb": 491524,
+        "wav": 846764
+      },
+      "chitwan": {
+        "emb": 495620,
+        "wav": 923564
+      },
+      "chujus": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "cll": {
+        "emb": 462852,
+        "wav": 861970
+      },
+      "darkman": {
+        "emb": 471044,
+        "wav": 883244
+      },
+      "davefx": {
+        "emb": 466948,
+        "wav": 875564
+      },
+      "denis": {
+        "emb": 438276,
+        "wav": 819884
+      },
+      "dimitar": {
+        "emb": 487428,
+        "wav": 910124
+      },
+      "dmitri": {
+        "emb": 442372,
+        "wav": 823724
+      },
+      "edresson": {
+        "emb": 520196,
+        "wav": 971564
+      },
+      "edvardas": {
+        "emb": 552964,
+        "wav": 475390
+      },
+      "enrique": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "erick": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "estelle": {
+        "emb": 634884,
+        "wav": 1184684
+      },
+      "faber": {
+        "emb": 487428,
+        "wav": 912044
+      },
+      "flemishguy": {
+        "emb": 577540,
+        "wav": 541000
+      },
+      "gosia": {
+        "emb": 442372,
+        "wav": 823724
+      },
+      "iago": {
+        "emb": 585732,
+        "wav": 365262
+      },
+      "imre": {
+        "emb": 417796,
+        "wav": 779564
+      },
+      "javert": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "jeff": {
+        "emb": 442372,
+        "wav": 827564
+      },
+      "jenny": {
+        "emb": 864260,
+        "wav": 807784
+      },
+      "jessica": {
+        "emb": 499716,
+        "wav": 933932
+      },
+      "john_triguero": {
+        "emb": 499716,
+        "wav": 468524
+      },
+      "kerstin": {
+        "emb": 425988,
+        "wav": 794316
+      },
+      "lili": {
+        "emb": 548868,
+        "wav": 1027244
+      },
+      "manahen": {
+        "emb": 503812,
+        "wav": 472364
+      },
+      "mary": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "mic": {
+        "emb": 462852,
+        "wav": 793402
+      },
+      "mihai": {
+        "emb": 438276,
+        "wav": 821804
+      },
+      "nathalie": {
+        "emb": 471044,
+        "wav": 883244
+      },
+      "nic": {
+        "emb": 499716,
+        "wav": 860876
+      },
+      "oleksa": {
+        "emb": 430084,
+        "wav": 369602
+      },
+      "paola": {
+        "emb": 454660,
+        "wav": 852524
+      },
+      "pierre": {
+        "emb": 491524,
+        "wav": 917548
+      },
+      "pim": {
+        "emb": 442372,
+        "wav": 827564
+      },
+      "ramone": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "regina": {
+        "emb": 577540,
+        "wav": 496638
+      },
+      "richard_cuban": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "rita": {
+        "emb": 409604,
+        "wav": 380972
+      },
+      "ronnie": {
+        "emb": 520196,
+        "wav": 969020
+      },
+      "rony": {
+        "emb": 479236,
+        "wav": 448364
+      },
+      "sabela": {
+        "emb": 458756,
+        "wav": 285484
+      },
+      "sharvard_f": {
+        "emb": 512004,
+        "wav": 952880
+      },
+      "sharvard_m": {
+        "emb": 491524,
+        "wav": 918184
+      },
+      "simla": {
+        "emb": 438276,
+        "wav": 272834
+      },
+      "siwis": {
+        "emb": 528388,
+        "wav": 908504
+      },
+      "ssa150803": {
+        "emb": 499716,
+        "wav": 468524
+      },
+      "stephen": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "stoma_f": {
+        "emb": 425988,
+        "wav": 732104
+      },
+      "stoma_m": {
+        "emb": 503812,
+        "wav": 862640
+      },
+      "thorsten": {
+        "emb": 561156,
+        "wav": 482756
+      },
+      "tugao": {
+        "emb": 458756,
+        "wav": 856364
+      },
+      "vladas": {
+        "emb": 430084,
+        "wav": 369398
+      },
+      "yesid": {
+        "emb": 458756,
+        "wav": 427244
+      },
+      "zerocool": {
+        "emb": 512004,
+        "wav": 480044
+      }
+    },
+    "wavs_shipped": [
+      "alba"
+    ]
+  },
+  "pocket-tts-hi": {
+    "archive": "pocket-tts-hi-v2026_11.tar.gz",
+    "sha256": "9c63d518e998556403ff4f2bf963ba72040c1f09120fcbabfd3326fb7331ba3d",
+    "size": 169882735,
+    "installed": 325387685,
+    "default_voice": "rasa_female",
+    "voices": {
+      "rasa_female": {
+        "emb": 659460,
+        "wav": 617704
+      },
+      "2181": {
+        "emb": 413700,
+        "wav": 387884
+      },
+      "a96a": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "aiste": {
+        "emb": 430084,
+        "wav": 369796
+      },
+      "alex": {
+        "emb": 491524,
+        "wav": 915884
+      },
+      "amazon_box": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "andrea": {
+        "emb": 512004,
+        "wav": 477164
+      },
+      "anil": {
+        "emb": 483332,
+        "wav": 300682
+      },
+      "anna": {
+        "emb": 471044,
+        "wav": 879404
+      },
+      "antoine_vala": {
+        "emb": 491524,
+        "wav": 459884
+      },
+      "artur_g0911": {
+        "emb": 495620,
+        "wav": 852056
+      },
+      "aurelie": {
+        "emb": 536580,
+        "wav": 460890
+      },
+      "berta": {
+        "emb": 491524,
+        "wav": 915884
+      },
+      "breaking_1": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "cadu": {
+        "emb": 557060,
+        "wav": 1038764
+      },
+      "camille": {
+        "emb": 491524,
+        "wav": 846764
+      },
+      "chitwan": {
+        "emb": 495620,
+        "wav": 923564
+      },
+      "chujus": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "cll": {
+        "emb": 462852,
+        "wav": 861970
+      },
+      "darkman": {
+        "emb": 471044,
+        "wav": 883244
+      },
+      "davefx": {
+        "emb": 466948,
+        "wav": 875564
+      },
+      "denis": {
+        "emb": 438276,
+        "wav": 819884
+      },
+      "dimitar": {
+        "emb": 487428,
+        "wav": 910124
+      },
+      "dmitri": {
+        "emb": 442372,
+        "wav": 823724
+      },
+      "edresson": {
+        "emb": 520196,
+        "wav": 971564
+      },
+      "edvardas": {
+        "emb": 552964,
+        "wav": 475390
+      },
+      "enrique": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "erick": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "estelle": {
+        "emb": 634884,
+        "wav": 1184684
+      },
+      "faber": {
+        "emb": 487428,
+        "wav": 912044
+      },
+      "flemishguy": {
+        "emb": 577540,
+        "wav": 541000
+      },
+      "gosia": {
+        "emb": 442372,
+        "wav": 823724
+      },
+      "iago": {
+        "emb": 585732,
+        "wav": 365262
+      },
+      "imre": {
+        "emb": 417796,
+        "wav": 779564
+      },
+      "javert": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "jeff": {
+        "emb": 442372,
+        "wav": 827564
+      },
+      "jenny": {
+        "emb": 864260,
+        "wav": 807784
+      },
+      "jessica": {
+        "emb": 499716,
+        "wav": 933932
+      },
+      "john_triguero": {
+        "emb": 499716,
+        "wav": 468524
+      },
+      "kerstin": {
+        "emb": 425988,
+        "wav": 794316
+      },
+      "lili": {
+        "emb": 548868,
+        "wav": 1027244
+      },
+      "manahen": {
+        "emb": 503812,
+        "wav": 472364
+      },
+      "mary": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "mic": {
+        "emb": 462852,
+        "wav": 793402
+      },
+      "mihai": {
+        "emb": 438276,
+        "wav": 821804
+      },
+      "nathalie": {
+        "emb": 471044,
+        "wav": 883244
+      },
+      "nic": {
+        "emb": 499716,
+        "wav": 860876
+      },
+      "oleksa": {
+        "emb": 430084,
+        "wav": 369602
+      },
+      "paola": {
+        "emb": 454660,
+        "wav": 852524
+      },
+      "pierre": {
+        "emb": 491524,
+        "wav": 917548
+      },
+      "pim": {
+        "emb": 442372,
+        "wav": 827564
+      },
+      "ramone": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "rasa_male": {
+        "emb": 434180,
+        "wav": 405168
+      },
+      "regina": {
+        "emb": 577540,
+        "wav": 496638
+      },
+      "richard_cuban": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "rita": {
+        "emb": 409604,
+        "wav": 380972
+      },
+      "ronnie": {
+        "emb": 520196,
+        "wav": 969020
+      },
+      "rony": {
+        "emb": 479236,
+        "wav": 448364
+      },
+      "sabela": {
+        "emb": 458756,
+        "wav": 285484
+      },
+      "sharvard_f": {
+        "emb": 512004,
+        "wav": 952880
+      },
+      "sharvard_m": {
+        "emb": 491524,
+        "wav": 918184
+      },
+      "simla": {
+        "emb": 438276,
+        "wav": 272834
+      },
+      "siwis": {
+        "emb": 528388,
+        "wav": 908504
+      },
+      "ssa150803": {
+        "emb": 499716,
+        "wav": 468524
+      },
+      "stephen": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "stoma_f": {
+        "emb": 425988,
+        "wav": 732104
+      },
+      "stoma_m": {
+        "emb": 503812,
+        "wav": 862640
+      },
+      "thorsten": {
+        "emb": 561156,
+        "wav": 482756
+      },
+      "tugao": {
+        "emb": 458756,
+        "wav": 856364
+      },
+      "vladas": {
+        "emb": 430084,
+        "wav": 369398
+      },
+      "yesid": {
+        "emb": 458756,
+        "wav": 427244
+      },
+      "zerocool": {
+        "emb": 512004,
+        "wav": 480044
+      }
+    },
+    "wavs_shipped": [
+      "rasa_female"
+    ]
+  },
+  "pocket-tts-it": {
+    "archive": "pocket-tts-it-v2026_11.tar.gz",
+    "sha256": "2df4144f12841188843e259585a1e5af17cf1f48136fc6292978cf374db78831",
+    "size": 140136613,
+    "installed": 249309229,
+    "default_voice": "alba",
+    "voices": {
+      "alba": {
+        "emb": 512004,
+        "wav": 958542
+      },
+      "2181": {
+        "emb": 413700,
+        "wav": 387884
+      },
+      "a96a": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "aiste": {
+        "emb": 430084,
+        "wav": 369796
+      },
+      "alex": {
+        "emb": 491524,
+        "wav": 915884
+      },
+      "amazon_box": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "andrea": {
+        "emb": 512004,
+        "wav": 477164
+      },
+      "anil": {
+        "emb": 483332,
+        "wav": 300682
+      },
+      "anna": {
+        "emb": 471044,
+        "wav": 879404
+      },
+      "antoine_vala": {
+        "emb": 491524,
+        "wav": 459884
+      },
+      "artur_g0911": {
+        "emb": 495620,
+        "wav": 852056
+      },
+      "aurelie": {
+        "emb": 536580,
+        "wav": 460890
+      },
+      "berta": {
+        "emb": 491524,
+        "wav": 915884
+      },
+      "breaking_1": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "cadu": {
+        "emb": 557060,
+        "wav": 1038764
+      },
+      "camille": {
+        "emb": 491524,
+        "wav": 846764
+      },
+      "chitwan": {
+        "emb": 495620,
+        "wav": 923564
+      },
+      "chujus": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "cll": {
+        "emb": 462852,
+        "wav": 861970
+      },
+      "darkman": {
+        "emb": 471044,
+        "wav": 883244
+      },
+      "davefx": {
+        "emb": 466948,
+        "wav": 875564
+      },
+      "denis": {
+        "emb": 438276,
+        "wav": 819884
+      },
+      "dimitar": {
+        "emb": 487428,
+        "wav": 910124
+      },
+      "dmitri": {
+        "emb": 442372,
+        "wav": 823724
+      },
+      "edresson": {
+        "emb": 520196,
+        "wav": 971564
+      },
+      "edvardas": {
+        "emb": 552964,
+        "wav": 475390
+      },
+      "enrique": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "erick": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "estelle": {
+        "emb": 634884,
+        "wav": 1184684
+      },
+      "faber": {
+        "emb": 487428,
+        "wav": 912044
+      },
+      "flemishguy": {
+        "emb": 577540,
+        "wav": 541000
+      },
+      "gosia": {
+        "emb": 442372,
+        "wav": 823724
+      },
+      "iago": {
+        "emb": 585732,
+        "wav": 365262
+      },
+      "imre": {
+        "emb": 417796,
+        "wav": 779564
+      },
+      "javert": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "jeff": {
+        "emb": 442372,
+        "wav": 827564
+      },
+      "jenny": {
+        "emb": 864260,
+        "wav": 807784
+      },
+      "jessica": {
+        "emb": 499716,
+        "wav": 933932
+      },
+      "john_triguero": {
+        "emb": 499716,
+        "wav": 468524
+      },
+      "kerstin": {
+        "emb": 425988,
+        "wav": 794316
+      },
+      "lili": {
+        "emb": 548868,
+        "wav": 1027244
+      },
+      "manahen": {
+        "emb": 503812,
+        "wav": 472364
+      },
+      "mary": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "mic": {
+        "emb": 462852,
+        "wav": 793402
+      },
+      "mihai": {
+        "emb": 438276,
+        "wav": 821804
+      },
+      "nathalie": {
+        "emb": 471044,
+        "wav": 883244
+      },
+      "nic": {
+        "emb": 499716,
+        "wav": 860876
+      },
+      "oleksa": {
+        "emb": 430084,
+        "wav": 369602
+      },
+      "paola": {
+        "emb": 454660,
+        "wav": 852524
+      },
+      "pierre": {
+        "emb": 491524,
+        "wav": 917548
+      },
+      "pim": {
+        "emb": 442372,
+        "wav": 827564
+      },
+      "ramone": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "regina": {
+        "emb": 577540,
+        "wav": 496638
+      },
+      "richard_cuban": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "rita": {
+        "emb": 409604,
+        "wav": 380972
+      },
+      "ronnie": {
+        "emb": 520196,
+        "wav": 969020
+      },
+      "rony": {
+        "emb": 479236,
+        "wav": 448364
+      },
+      "sabela": {
+        "emb": 458756,
+        "wav": 285484
+      },
+      "sharvard_f": {
+        "emb": 512004,
+        "wav": 952880
+      },
+      "sharvard_m": {
+        "emb": 491524,
+        "wav": 918184
+      },
+      "simla": {
+        "emb": 438276,
+        "wav": 272834
+      },
+      "siwis": {
+        "emb": 528388,
+        "wav": 908504
+      },
+      "ssa150803": {
+        "emb": 499716,
+        "wav": 468524
+      },
+      "stephen": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "stoma_f": {
+        "emb": 425988,
+        "wav": 732104
+      },
+      "stoma_m": {
+        "emb": 503812,
+        "wav": 862640
+      },
+      "thorsten": {
+        "emb": 561156,
+        "wav": 482756
+      },
+      "tugao": {
+        "emb": 458756,
+        "wav": 856364
+      },
+      "vladas": {
+        "emb": 430084,
+        "wav": 369398
+      },
+      "yesid": {
+        "emb": 458756,
+        "wav": 427244
+      },
+      "zerocool": {
+        "emb": 512004,
+        "wav": 480044
+      }
+    },
+    "wavs_shipped": [
+      "alba"
+    ]
+  },
+  "pocket-tts-ja": {
+    "archive": "pocket-tts-ja-v2026_11.tar.gz",
+    "sha256": "bada8bab1502381d2e6e0873bc2f96d67e4bdc09ef5ab3f15d8945c3196693aa",
+    "size": 142239616,
+    "installed": 252458809,
+    "default_voice": "kurage",
+    "voices": {
+      "kurage": {
+        "emb": 724996,
+        "wav": 677894
+      },
+      "2181": {
+        "emb": 413700,
+        "wav": 387884
+      },
+      "a96a": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "aiste": {
+        "emb": 430084,
+        "wav": 369796
+      },
+      "alex": {
+        "emb": 491524,
+        "wav": 915884
+      },
+      "amazon_box": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "andrea": {
+        "emb": 512004,
+        "wav": 477164
+      },
+      "anil": {
+        "emb": 483332,
+        "wav": 300682
+      },
+      "anna": {
+        "emb": 471044,
+        "wav": 879404
+      },
+      "antoine_vala": {
+        "emb": 491524,
+        "wav": 459884
+      },
+      "artur_g0911": {
+        "emb": 495620,
+        "wav": 852056
+      },
+      "aurelie": {
+        "emb": 536580,
+        "wav": 460890
+      },
+      "berta": {
+        "emb": 491524,
+        "wav": 915884
+      },
+      "breaking_1": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "cadu": {
+        "emb": 557060,
+        "wav": 1038764
+      },
+      "camille": {
+        "emb": 491524,
+        "wav": 846764
+      },
+      "chitwan": {
+        "emb": 495620,
+        "wav": 923564
+      },
+      "chujus": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "cll": {
+        "emb": 462852,
+        "wav": 861970
+      },
+      "darkman": {
+        "emb": 471044,
+        "wav": 883244
+      },
+      "davefx": {
+        "emb": 466948,
+        "wav": 875564
+      },
+      "denis": {
+        "emb": 438276,
+        "wav": 819884
+      },
+      "dimitar": {
+        "emb": 487428,
+        "wav": 910124
+      },
+      "dmitri": {
+        "emb": 442372,
+        "wav": 823724
+      },
+      "edresson": {
+        "emb": 520196,
+        "wav": 971564
+      },
+      "edvardas": {
+        "emb": 552964,
+        "wav": 475390
+      },
+      "ei": {
+        "emb": 622596,
+        "wav": 582450
+      },
+      "enrique": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "erick": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "estelle": {
+        "emb": 634884,
+        "wav": 1184684
+      },
+      "faber": {
+        "emb": 487428,
+        "wav": 912044
+      },
+      "flemishguy": {
+        "emb": 577540,
+        "wav": 541000
+      },
+      "fm44": {
+        "emb": 589828,
+        "wav": 549464
+      },
+      "gosia": {
+        "emb": 442372,
+        "wav": 823724
+      },
+      "iago": {
+        "emb": 585732,
+        "wav": 365262
+      },
+      "imre": {
+        "emb": 417796,
+        "wav": 779564
+      },
+      "javert": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "jeff": {
+        "emb": 442372,
+        "wav": 827564
+      },
+      "jenny": {
+        "emb": 864260,
+        "wav": 807784
+      },
+      "jessica": {
+        "emb": 499716,
+        "wav": 933932
+      },
+      "john_triguero": {
+        "emb": 499716,
+        "wav": 468524
+      },
+      "kerstin": {
+        "emb": 425988,
+        "wav": 794316
+      },
+      "lili": {
+        "emb": 548868,
+        "wav": 1027244
+      },
+      "mahiro": {
+        "emb": 704516,
+        "wav": 658324
+      },
+      "manahen": {
+        "emb": 503812,
+        "wav": 472364
+      },
+      "mary": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "matsukaze": {
+        "emb": 626692,
+        "wav": 585482
+      },
+      "mic": {
+        "emb": 462852,
+        "wav": 793402
+      },
+      "mihai": {
+        "emb": 438276,
+        "wav": 821804
+      },
+      "nathalie": {
+        "emb": 471044,
+        "wav": 883244
+      },
+      "nic": {
+        "emb": 499716,
+        "wav": 860876
+      },
+      "oleksa": {
+        "emb": 430084,
+        "wav": 369602
+      },
+      "paola": {
+        "emb": 454660,
+        "wav": 852524
+      },
+      "pierre": {
+        "emb": 491524,
+        "wav": 917548
+      },
+      "pim": {
+        "emb": 442372,
+        "wav": 827564
+      },
+      "ramone": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "regina": {
+        "emb": 577540,
+        "wav": 496638
+      },
+      "richard_cuban": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "rita": {
+        "emb": 409604,
+        "wav": 380972
+      },
+      "ritsu": {
+        "emb": 684036,
+        "wav": 639956
+      },
+      "ronnie": {
+        "emb": 520196,
+        "wav": 969020
+      },
+      "rony": {
+        "emb": 479236,
+        "wav": 448364
+      },
+      "sabela": {
+        "emb": 458756,
+        "wav": 285484
+      },
+      "sharvard_f": {
+        "emb": 512004,
+        "wav": 952880
+      },
+      "sharvard_m": {
+        "emb": 491524,
+        "wav": 918184
+      },
+      "simla": {
+        "emb": 438276,
+        "wav": 272834
+      },
+      "siwis": {
+        "emb": 528388,
+        "wav": 908504
+      },
+      "ssa150803": {
+        "emb": 499716,
+        "wav": 468524
+      },
+      "stephen": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "stoma_f": {
+        "emb": 425988,
+        "wav": 732104
+      },
+      "stoma_m": {
+        "emb": 503812,
+        "wav": 862640
+      },
+      "thorsten": {
+        "emb": 561156,
+        "wav": 482756
+      },
+      "tugao": {
+        "emb": 458756,
+        "wav": 856364
+      },
+      "vladas": {
+        "emb": 430084,
+        "wav": 369398
+      },
+      "yesid": {
+        "emb": 458756,
+        "wav": 427244
+      },
+      "zerocool": {
+        "emb": 512004,
+        "wav": 480044
+      }
+    },
+    "wavs_shipped": [
+      "kurage"
+    ]
+  },
+  "pocket-tts-nl": {
+    "archive": "pocket-tts-nl-v2026_11.tar.gz",
+    "sha256": "9d794d6dfb1f24fb63a453b785690cfca0203c59a7420c4270952d123d1c6572",
+    "size": 140263772,
+    "installed": 249307774,
+    "default_voice": "alba",
+    "voices": {
+      "alba": {
+        "emb": 512004,
+        "wav": 958542
+      },
+      "2181": {
+        "emb": 413700,
+        "wav": 387884
+      },
+      "a96a": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "aiste": {
+        "emb": 430084,
+        "wav": 369796
+      },
+      "alex": {
+        "emb": 491524,
+        "wav": 915884
+      },
+      "amazon_box": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "andrea": {
+        "emb": 512004,
+        "wav": 477164
+      },
+      "anil": {
+        "emb": 483332,
+        "wav": 300682
+      },
+      "anna": {
+        "emb": 471044,
+        "wav": 879404
+      },
+      "antoine_vala": {
+        "emb": 491524,
+        "wav": 459884
+      },
+      "artur_g0911": {
+        "emb": 495620,
+        "wav": 852056
+      },
+      "aurelie": {
+        "emb": 536580,
+        "wav": 460890
+      },
+      "berta": {
+        "emb": 491524,
+        "wav": 915884
+      },
+      "breaking_1": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "cadu": {
+        "emb": 557060,
+        "wav": 1038764
+      },
+      "camille": {
+        "emb": 491524,
+        "wav": 846764
+      },
+      "chitwan": {
+        "emb": 495620,
+        "wav": 923564
+      },
+      "chujus": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "cll": {
+        "emb": 462852,
+        "wav": 861970
+      },
+      "darkman": {
+        "emb": 471044,
+        "wav": 883244
+      },
+      "davefx": {
+        "emb": 466948,
+        "wav": 875564
+      },
+      "denis": {
+        "emb": 438276,
+        "wav": 819884
+      },
+      "dimitar": {
+        "emb": 487428,
+        "wav": 910124
+      },
+      "dmitri": {
+        "emb": 442372,
+        "wav": 823724
+      },
+      "edresson": {
+        "emb": 520196,
+        "wav": 971564
+      },
+      "edvardas": {
+        "emb": 552964,
+        "wav": 475390
+      },
+      "enrique": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "erick": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "estelle": {
+        "emb": 634884,
+        "wav": 1184684
+      },
+      "faber": {
+        "emb": 487428,
+        "wav": 912044
+      },
+      "flemishguy": {
+        "emb": 577540,
+        "wav": 541000
+      },
+      "gosia": {
+        "emb": 442372,
+        "wav": 823724
+      },
+      "iago": {
+        "emb": 585732,
+        "wav": 365262
+      },
+      "imre": {
+        "emb": 417796,
+        "wav": 779564
+      },
+      "javert": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "jeff": {
+        "emb": 442372,
+        "wav": 827564
+      },
+      "jenny": {
+        "emb": 864260,
+        "wav": 807784
+      },
+      "jessica": {
+        "emb": 499716,
+        "wav": 933932
+      },
+      "john_triguero": {
+        "emb": 499716,
+        "wav": 468524
+      },
+      "kerstin": {
+        "emb": 425988,
+        "wav": 794316
+      },
+      "lili": {
+        "emb": 548868,
+        "wav": 1027244
+      },
+      "manahen": {
+        "emb": 503812,
+        "wav": 472364
+      },
+      "mary": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "mic": {
+        "emb": 462852,
+        "wav": 793402
+      },
+      "mihai": {
+        "emb": 438276,
+        "wav": 821804
+      },
+      "nathalie": {
+        "emb": 471044,
+        "wav": 883244
+      },
+      "nic": {
+        "emb": 499716,
+        "wav": 860876
+      },
+      "oleksa": {
+        "emb": 430084,
+        "wav": 369602
+      },
+      "paola": {
+        "emb": 454660,
+        "wav": 852524
+      },
+      "pierre": {
+        "emb": 491524,
+        "wav": 917548
+      },
+      "pim": {
+        "emb": 442372,
+        "wav": 827564
+      },
+      "ramone": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "regina": {
+        "emb": 577540,
+        "wav": 496638
+      },
+      "richard_cuban": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "rita": {
+        "emb": 409604,
+        "wav": 380972
+      },
+      "ronnie": {
+        "emb": 520196,
+        "wav": 969020
+      },
+      "rony": {
+        "emb": 479236,
+        "wav": 448364
+      },
+      "sabela": {
+        "emb": 458756,
+        "wav": 285484
+      },
+      "sharvard_f": {
+        "emb": 512004,
+        "wav": 952880
+      },
+      "sharvard_m": {
+        "emb": 491524,
+        "wav": 918184
+      },
+      "simla": {
+        "emb": 438276,
+        "wav": 272834
+      },
+      "siwis": {
+        "emb": 528388,
+        "wav": 908504
+      },
+      "ssa150803": {
+        "emb": 499716,
+        "wav": 468524
+      },
+      "stephen": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "stoma_f": {
+        "emb": 425988,
+        "wav": 732104
+      },
+      "stoma_m": {
+        "emb": 503812,
+        "wav": 862640
+      },
+      "thorsten": {
+        "emb": 561156,
+        "wav": 482756
+      },
+      "tugao": {
+        "emb": 458756,
+        "wav": 856364
+      },
+      "vladas": {
+        "emb": 430084,
+        "wav": 369398
+      },
+      "yesid": {
+        "emb": 458756,
+        "wav": 427244
+      },
+      "zerocool": {
+        "emb": 512004,
+        "wav": 480044
+      }
+    },
+    "wavs_shipped": [
+      "alba"
+    ]
+  },
+  "pocket-tts-pt": {
+    "archive": "pocket-tts-pt-v2026_11.tar.gz",
+    "sha256": "88d44bfccde9cbd73adf1a7f7e215b4da8460fea2755c3c985c3be926109eb0e",
+    "size": 140997542,
+    "installed": 249309681,
+    "default_voice": "alba",
+    "voices": {
+      "alba": {
+        "emb": 512004,
+        "wav": 958542
+      },
+      "2181": {
+        "emb": 413700,
+        "wav": 387884
+      },
+      "a96a": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "aiste": {
+        "emb": 430084,
+        "wav": 369796
+      },
+      "alex": {
+        "emb": 491524,
+        "wav": 915884
+      },
+      "amazon_box": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "andrea": {
+        "emb": 512004,
+        "wav": 477164
+      },
+      "anil": {
+        "emb": 483332,
+        "wav": 300682
+      },
+      "anna": {
+        "emb": 471044,
+        "wav": 879404
+      },
+      "antoine_vala": {
+        "emb": 491524,
+        "wav": 459884
+      },
+      "artur_g0911": {
+        "emb": 495620,
+        "wav": 852056
+      },
+      "aurelie": {
+        "emb": 536580,
+        "wav": 460890
+      },
+      "berta": {
+        "emb": 491524,
+        "wav": 915884
+      },
+      "breaking_1": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "cadu": {
+        "emb": 557060,
+        "wav": 1038764
+      },
+      "camille": {
+        "emb": 491524,
+        "wav": 846764
+      },
+      "chitwan": {
+        "emb": 495620,
+        "wav": 923564
+      },
+      "chujus": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "cll": {
+        "emb": 462852,
+        "wav": 861970
+      },
+      "darkman": {
+        "emb": 471044,
+        "wav": 883244
+      },
+      "davefx": {
+        "emb": 466948,
+        "wav": 875564
+      },
+      "denis": {
+        "emb": 438276,
+        "wav": 819884
+      },
+      "dimitar": {
+        "emb": 487428,
+        "wav": 910124
+      },
+      "dmitri": {
+        "emb": 442372,
+        "wav": 823724
+      },
+      "edresson": {
+        "emb": 520196,
+        "wav": 971564
+      },
+      "edvardas": {
+        "emb": 552964,
+        "wav": 475390
+      },
+      "enrique": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "erick": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "estelle": {
+        "emb": 634884,
+        "wav": 1184684
+      },
+      "faber": {
+        "emb": 487428,
+        "wav": 912044
+      },
+      "flemishguy": {
+        "emb": 577540,
+        "wav": 541000
+      },
+      "gosia": {
+        "emb": 442372,
+        "wav": 823724
+      },
+      "iago": {
+        "emb": 585732,
+        "wav": 365262
+      },
+      "imre": {
+        "emb": 417796,
+        "wav": 779564
+      },
+      "javert": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "jeff": {
+        "emb": 442372,
+        "wav": 827564
+      },
+      "jenny": {
+        "emb": 864260,
+        "wav": 807784
+      },
+      "jessica": {
+        "emb": 499716,
+        "wav": 933932
+      },
+      "john_triguero": {
+        "emb": 499716,
+        "wav": 468524
+      },
+      "kerstin": {
+        "emb": 425988,
+        "wav": 794316
+      },
+      "lili": {
+        "emb": 548868,
+        "wav": 1027244
+      },
+      "manahen": {
+        "emb": 503812,
+        "wav": 472364
+      },
+      "mary": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "mic": {
+        "emb": 462852,
+        "wav": 793402
+      },
+      "mihai": {
+        "emb": 438276,
+        "wav": 821804
+      },
+      "nathalie": {
+        "emb": 471044,
+        "wav": 883244
+      },
+      "nic": {
+        "emb": 499716,
+        "wav": 860876
+      },
+      "oleksa": {
+        "emb": 430084,
+        "wav": 369602
+      },
+      "paola": {
+        "emb": 454660,
+        "wav": 852524
+      },
+      "pierre": {
+        "emb": 491524,
+        "wav": 917548
+      },
+      "pim": {
+        "emb": 442372,
+        "wav": 827564
+      },
+      "ramone": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "regina": {
+        "emb": 577540,
+        "wav": 496638
+      },
+      "richard_cuban": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "rita": {
+        "emb": 409604,
+        "wav": 380972
+      },
+      "ronnie": {
+        "emb": 520196,
+        "wav": 969020
+      },
+      "rony": {
+        "emb": 479236,
+        "wav": 448364
+      },
+      "sabela": {
+        "emb": 458756,
+        "wav": 285484
+      },
+      "sharvard_f": {
+        "emb": 512004,
+        "wav": 952880
+      },
+      "sharvard_m": {
+        "emb": 491524,
+        "wav": 918184
+      },
+      "simla": {
+        "emb": 438276,
+        "wav": 272834
+      },
+      "siwis": {
+        "emb": 528388,
+        "wav": 908504
+      },
+      "ssa150803": {
+        "emb": 499716,
+        "wav": 468524
+      },
+      "stephen": {
+        "emb": 512004,
+        "wav": 480044
+      },
+      "stoma_f": {
+        "emb": 425988,
+        "wav": 732104
+      },
+      "stoma_m": {
+        "emb": 503812,
+        "wav": 862640
+      },
+      "thorsten": {
+        "emb": 561156,
+        "wav": 482756
+      },
+      "tugao": {
+        "emb": 458756,
+        "wav": 856364
+      },
+      "vladas": {
+        "emb": 430084,
+        "wav": 369398
+      },
+      "yesid": {
+        "emb": 458756,
+        "wav": 427244
+      },
+      "zerocool": {
+        "emb": 512004,
+        "wav": 480044
+      }
+    },
+    "wavs_shipped": [
+      "alba"
+    ]
+  }
+}

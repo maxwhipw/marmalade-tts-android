@@ -1,0 +1,496 @@
+{
+  "_generated": "by scripts/voice-library/sync_library.py from data-curator adcc0bd; do not edit",
+  "source_commit": "adcc0bd",
+  "voices": [
+    {
+      "key": "dimitar",
+      "language": "bg",
+      "sha256": "483b57492e93f933db1a2a6c8ed3ef19f69bee03ad58dd2bcf196a78ddb33a38",
+      "clip_path": "build-host:~/datasets/voice/ohf-voice-voice-datasets/refs/dimitar.wav",
+      "duration_s": 9.48
+    },
+    {
+      "key": "mic",
+      "language": "da",
+      "sha256": "78cbfb8fef2cd03f24c042a308cba72ab4f927f782316e1e1747fcefc23cad9f",
+      "clip_path": "build-host:~/datasets/voice/coral-project-coral-tts/refs/mic.wav",
+      "duration_s": 8.99
+    },
+    {
+      "key": "nic",
+      "language": "da",
+      "sha256": "cb2ea3d67b2ef4eed02fb5021e7288b1c23cf2413c845d722e8a25fad58f8aa6",
+      "clip_path": "build-host:~/datasets/voice/coral-project-coral-tts/refs/nic.wav",
+      "duration_s": 9.76
+    },
+    {
+      "key": "kerstin",
+      "language": "de",
+      "sha256": "9c0c3b7daac4ad4a321461a60cc65201f6b4970aa500b5a439c733be8e535ec9",
+      "clip_path": "build-host:~/datasets/voice/ohf-voice-voice-datasets/refs/kerstin.wav",
+      "duration_s": 8.27
+    },
+    {
+      "key": "thorsten",
+      "language": "de",
+      "sha256": "9953a209886141174d1c436fc167094cf8b9c9493377d267dd0d3dde7a158528",
+      "clip_path": "build-host:~/datasets/voice/thorsten-thorsten-voice-2021-06-emotional/refs/thorsten.wav",
+      "duration_s": 10.95
+    },
+    {
+      "key": "stoma_f",
+      "language": "el",
+      "sha256": "e62e1b0c8a40703917e0db4b1df1eca4f93d9faaa93fee1eebb596401ef33b32",
+      "clip_path": "build-host:~/datasets/voice/aangelakis-stoma-greek/refs/stoma_f.wav",
+      "duration_s": 8.3
+    },
+    {
+      "key": "stoma_m",
+      "language": "el",
+      "sha256": "9931fde7d682ffa52a5c25bb4ba5b7ea6e97f32bf6839cacb6d7fa7accc53fc2",
+      "clip_path": "build-host:~/datasets/voice/aangelakis-stoma-greek/refs/stoma_m.wav",
+      "duration_s": 9.78
+    },
+    {
+      "key": "javert",
+      "language": "en",
+      "sha256": "b889e080eec3efa824bddaf875b4f531d75464f88128d08941ae648d9d3ade70",
+      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/javert.wav",
+      "duration_s": 10.0
+    },
+    {
+      "key": "jenny",
+      "language": "en",
+      "sha256": "0372c1f36071238ac1e91d4ec390c14fa1d5cede04dea134cdba204b126fc13c",
+      "clip_path": "build-host:~/datasets/voice/dioco-jenny-tts-dataset/refs/jenny.wav",
+      "duration_s": 16.8
+    },
+    {
+      "key": "mary",
+      "language": "en",
+      "sha256": "13e481b8382fea920fb3757f3b972b95205f3c9664e3425f4cbac9a0c03396ad",
+      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/mary.wav",
+      "duration_s": 10.0
+    },
+    {
+      "key": "ramone",
+      "language": "en",
+      "sha256": "219e20172d1e4fa0cdf69f0c4815a24f3de23dbcae84b9d84771c2d092bc681b",
+      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/ramone.wav",
+      "duration_s": 10.0
+    },
+    {
+      "key": "stephen",
+      "language": "en",
+      "sha256": "4df65175a6aac2d034b09f7400533473fe0f0305ca0f178dd74e17c17fe09103",
+      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/stephen.wav",
+      "duration_s": 10.0
+    },
+    {
+      "key": "a96a",
+      "language": "es",
+      "sha256": "a409f50974101987322b24f5bf8d939fbc4c3a2ce999a051825d6bd4ea8e65cd",
+      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/a96a.wav",
+      "duration_s": 10.0
+    },
+    {
+      "key": "andrea",
+      "language": "es",
+      "sha256": "4af8f33f197298905d394561f01a1d78ce1695d65c3d6a9c012e1a6f5f91732e",
+      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/andrea.wav",
+      "duration_s": 9.94
+    },
+    {
+      "key": "antoine_vala",
+      "language": "es",
+      "sha256": "77e3a1e86ebe5851bb7c9b1aa11849aef8ee3f0e76ffe161d7484c8ef3306f7f",
+      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/antoine_vala.wav",
+      "duration_s": 9.58
+    },
+    {
+      "key": "breaking_1",
+      "language": "es",
+      "sha256": "b3929aafb6e92e70c8f3aca6e9b5b67a4824e5e8c26b2cfd50b51d0069cb683e",
+      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/breaking_1.wav",
+      "duration_s": 10.0
+    },
+    {
+      "key": "chujus",
+      "language": "es",
+      "sha256": "16193f1ed9c97a9a83e48e8cd931f57c8a478f4bebdd2f26c0d2f59a96963404",
+      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/chujus.wav",
+      "duration_s": 10.0
+    },
+    {
+      "key": "davefx",
+      "language": "es",
+      "sha256": "adc46d5fda6ca7e220f8c70c8d9d2b7ab1527b1d83e162b2dd3499415100411d",
+      "clip_path": "build-host:~/datasets/voice/ohf-voice-voice-datasets/refs/davefx.wav",
+      "duration_s": 9.12
+    },
+    {
+      "key": "enrique",
+      "language": "es",
+      "sha256": "25cc34783f440e83330d49bedc871bb433c94b1271d0dd24c280b92f2db65cee",
+      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/enrique.wav",
+      "duration_s": 10.0
+    },
+    {
+      "key": "john_triguero",
+      "language": "es",
+      "sha256": "67ae37190dd3b90b2f3f37c5ab487bd630dd655c2d88dcc7407b5b6f7264a141",
+      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/john_triguero.wav",
+      "duration_s": 9.76
+    },
+    {
+      "key": "manahen",
+      "language": "es",
+      "sha256": "5fe78d9961cb5f207cfe861af595cc0efe4d9210e34e3b636072f1f8e49e4dc2",
+      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/manahen.wav",
+      "duration_s": 9.84
+    },
+    {
+      "key": "richard_cuban",
+      "language": "es",
+      "sha256": "0dd581662c1a26868ea82cb366487767b2dacef4cabed4bd08df925ed6610e56",
+      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/richard_cuban.wav",
+      "duration_s": 10.0
+    },
+    {
+      "key": "rita",
+      "language": "es",
+      "sha256": "c6fceac2e3b61aebe5cb6823b934c797f562cdcab6ec35a5721e56f187b30c85",
+      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/rita.wav",
+      "duration_s": 7.9
+    },
+    {
+      "key": "rony",
+      "language": "es",
+      "sha256": "df6910e3767b296313524f5348b511375b443e0249261be38970eeb381560b8a",
+      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/rony.wav",
+      "duration_s": 9.34
+    },
+    {
+      "key": "sharvard_f",
+      "language": "es",
+      "sha256": "17fb6f5a3cbf18bcfe6804ea9711d8b21fcb3ac49e9c18999c2583320fb9b4e7",
+      "clip_path": "build-host:~/datasets/voice/lista-sharvard-corpus/refs/sharvard_f.wav",
+      "duration_s": 9.93
+    },
+    {
+      "key": "sharvard_m",
+      "language": "es",
+      "sha256": "cfe89492082aec7d3ac6c60a57b3f2df405487b85f1a8046e95e5f6447de62a4",
+      "clip_path": "build-host:~/datasets/voice/lista-sharvard-corpus/refs/sharvard_m.wav",
+      "duration_s": 9.56
+    },
+    {
+      "key": "yesid",
+      "language": "es",
+      "sha256": "d876209a85ac20e3d2ea42a4092019ceb5149049e522e40327312d09f79685fc",
+      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/yesid.wav",
+      "duration_s": 8.9
+    },
+    {
+      "key": "zerocool",
+      "language": "es",
+      "sha256": "8b35168b77ee2f9c64f343f4e86a8dd7a0eeed8edfeb325b007b70634e760af8",
+      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/zerocool.wav",
+      "duration_s": 10.0
+    },
+    {
+      "key": "2181",
+      "language": "fr",
+      "sha256": "e15978a228f1892de3672d82c772604fb6c03af0e579e77f894d5be5d183f07e",
+      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/2181.wav",
+      "duration_s": 8.08
+    },
+    {
+      "key": "aurelie",
+      "language": "fr",
+      "sha256": "67cee70a7c3d339b163021a6df9f071c05ec145c5c69037248630e275c04ad35",
+      "clip_path": "build-host:~/datasets/voice/blizzard-2023-french-neb-ad/refs/aurelie.wav",
+      "duration_s": 10.45
+    },
+    {
+      "key": "camille",
+      "language": "fr",
+      "sha256": "e80be4ccbdbbb27a3abd21255de6cb6757a4e28345f01f4a7eb14dc7d2e745f0",
+      "clip_path": "build-host:~/datasets/voice/marytts-enst-camille-data/refs/camille.wav",
+      "duration_s": 9.6
+    },
+    {
+      "key": "erick",
+      "language": "fr",
+      "sha256": "157f66e927b9b68f7d27acd4e6099fc688369dcf82c3a94cf5b6f23d14154293",
+      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/erick.wav",
+      "duration_s": 10.0
+    },
+    {
+      "key": "estelle",
+      "language": "fr",
+      "sha256": "014fdb34fb5b78164afb0defc0ff1fa5d663e4765c7b853f5133b965af1b5249",
+      "clip_path": "build-host:~/datasets/voice/kyutai-pocket-tts-languages/refs/estelle.wav",
+      "duration_s": 12.34
+    },
+    {
+      "key": "jessica",
+      "language": "fr",
+      "sha256": "f8e32688f39e8007dc5611728393a5bb1bf0b1282dd677857f9293874135eaf2",
+      "clip_path": "build-host:~/datasets/voice/marytts-upmc-french-voice-data/refs/jessica.wav",
+      "duration_s": 9.73
+    },
+    {
+      "key": "pierre",
+      "language": "fr",
+      "sha256": "4e68ae57deb05091a4c78ae8adf4ef8ef522db9d6fe42f171c627da439e68215",
+      "clip_path": "build-host:~/datasets/voice/marytts-upmc-french-voice-data/refs/pierre.wav",
+      "duration_s": 9.56
+    },
+    {
+      "key": "siwis",
+      "language": "fr",
+      "sha256": "0c00c7879d3a014c447f06ed2aa21285149872dbc8ca574679c7019ed070ce8b",
+      "clip_path": "build-host:~/datasets/voice/idiap-siwis-french/refs/siwis.wav",
+      "duration_s": 10.3
+    },
+    {
+      "key": "ssa150803",
+      "language": "fr",
+      "sha256": "442b788ff57d497c75f60a81c49ce512055e6e613caabc0d2d9132a54696b5eb",
+      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/ssa150803.wav",
+      "duration_s": 9.76
+    },
+    {
+      "key": "cll",
+      "language": "ga",
+      "sha256": "894845786a370296efb84471ba56f384a15d0a5e5c50b5acccb06580cdc4b7e0",
+      "clip_path": "build-host:~/datasets/voice/idlak-living-audio-dataset/refs/cll.wav",
+      "duration_s": 8.98
+    },
+    {
+      "key": "iago",
+      "language": "gl",
+      "sha256": "557e6808aa17743677c21ebbfa8ddf7d5c6832d652b4d2ce2920889c346c5b3c",
+      "clip_path": "build-host:~/datasets/voice/crpih-uvigo-gl-voices/refs/iago.wav",
+      "duration_s": 11.41
+    },
+    {
+      "key": "sabela",
+      "language": "gl",
+      "sha256": "bb1cd31d2dcc0924a6b2cfec3d28c32d3f5179b08e7537ba37729455aba8fb55",
+      "clip_path": "build-host:~/datasets/voice/crpih-uvigo-gl-voices/refs/sabela.wav",
+      "duration_s": 8.92
+    },
+    {
+      "key": "anna",
+      "language": "hu",
+      "sha256": "8cac57743bdfe992f36bf1687a3964e0dd049382071bc816470f710d36e825e9",
+      "clip_path": "build-host:~/datasets/voice/ohf-voice-voice-datasets/refs/anna.wav",
+      "duration_s": 9.16
+    },
+    {
+      "key": "berta",
+      "language": "hu",
+      "sha256": "b3101f689fbe5a00f4b056125d70aba035e1e8363ff135f0431eef1de7d3a825",
+      "clip_path": "build-host:~/datasets/voice/ohf-voice-voice-datasets/refs/berta.wav",
+      "duration_s": 9.54
+    },
+    {
+      "key": "imre",
+      "language": "hu",
+      "sha256": "2af107c05ee2b9a21169b2a54b9461fc2ab99654bab16dfa50e0888ec711ea81",
+      "clip_path": "build-host:~/datasets/voice/ohf-voice-voice-datasets/refs/imre.wav",
+      "duration_s": 8.12
+    },
+    {
+      "key": "paola",
+      "language": "it",
+      "sha256": "c7c4cea746bedeee88908e58f03fbdc0d6db6099d0705db99cc6624092333652",
+      "clip_path": "build-host:~/datasets/voice/ohf-voice-voice-datasets/refs/paola.wav",
+      "duration_s": 8.88
+    },
+    {
+      "key": "aiste",
+      "language": "lt",
+      "sha256": "8b8bee2f36c561b8e743909ff663608b828cc341a5a3efc29d2dc196c0fd5d49",
+      "clip_path": "build-host:~/datasets/voice/vilnius-university-liepa-tts/refs/aiste.wav",
+      "duration_s": 8.38
+    },
+    {
+      "key": "edvardas",
+      "language": "lt",
+      "sha256": "69a3b4aa2b76d6d3cace041dd4f595bc226a1945cbec97f873e0be03c24a6c4b",
+      "clip_path": "build-host:~/datasets/voice/vilnius-university-liepa-tts/refs/edvardas.wav",
+      "duration_s": 10.78
+    },
+    {
+      "key": "regina",
+      "language": "lt",
+      "sha256": "5981cf4195f1bed7f00313bed26798f2b41a0ff2d5fa933d7032f5bef8ab336d",
+      "clip_path": "build-host:~/datasets/voice/vilnius-university-liepa-tts/refs/regina.wav",
+      "duration_s": 11.26
+    },
+    {
+      "key": "vladas",
+      "language": "lt",
+      "sha256": "af65e4099e4d8f4aeacc3f36f163c7ff8d9282fdf70eb227420ed5ad9a69cc61",
+      "clip_path": "build-host:~/datasets/voice/vilnius-university-liepa-tts/refs/vladas.wav",
+      "duration_s": 8.38
+    },
+    {
+      "key": "anil",
+      "language": "ml",
+      "sha256": "0f54119ba23e797bbe511b88c00c3dcac9758b4ee1b4c2c17e4f1647e983b353",
+      "clip_path": "build-host:~/datasets/voice/icfoss-imasc/refs/anil.wav",
+      "duration_s": 9.39
+    },
+    {
+      "key": "simla",
+      "language": "ml",
+      "sha256": "cd0b08c102217923d16291b7cb2215d179dfccb53db7bf7ed86b1748ab0312b6",
+      "clip_path": "build-host:~/datasets/voice/icfoss-imasc/refs/simla.wav",
+      "duration_s": 8.52
+    },
+    {
+      "key": "chitwan",
+      "language": "ne",
+      "sha256": "253f2c8a4c21d5048c9b9157566ca5c881c0724bc60c309832a2e59a4fe30c20",
+      "clip_path": "build-host:~/datasets/voice/ohf-voice-voice-datasets/refs/chitwan.wav",
+      "duration_s": 9.62
+    },
+    {
+      "key": "alex",
+      "language": "nl",
+      "sha256": "dd8a26b48460ac915d02dd5f65459c45d9a8a29c0a5889dfd137ee57b04dae91",
+      "clip_path": "build-host:~/datasets/voice/ohf-voice-voice-datasets/refs/alex.wav",
+      "duration_s": 9.54
+    },
+    {
+      "key": "flemishguy",
+      "language": "nl",
+      "sha256": "f6a6d806a941610bd871b2a1cbbc8a9aee50084fa73a3964e07857bbfb70da87",
+      "clip_path": "build-host:~/datasets/voice/ohf-voice-voice-datasets/refs/flemishguy.wav",
+      "duration_s": 11.27
+    },
+    {
+      "key": "nathalie",
+      "language": "nl",
+      "sha256": "be3f89779ac9ec08cc8180c3267dccc97e920fded7e23fc736de535e3a4bb18e",
+      "clip_path": "build-host:~/datasets/voice/ohf-voice-voice-datasets/refs/nathalie.wav",
+      "duration_s": 9.2
+    },
+    {
+      "key": "pim",
+      "language": "nl",
+      "sha256": "6adf515dde500bd0c8acb9f5b28a0b4ee5afbc0312111db099c5a26cd7a11038",
+      "clip_path": "build-host:~/datasets/voice/ohf-voice-voice-datasets/refs/pim.wav",
+      "duration_s": 8.62
+    },
+    {
+      "key": "ronnie",
+      "language": "nl",
+      "sha256": "fe32acabbcc27cc752c49a6b197080adfd474e7109a9410c390a7ef956c6efd6",
+      "clip_path": "build-host:~/datasets/voice/ohf-voice-voice-datasets/refs/ronnie.wav",
+      "duration_s": 10.09
+    },
+    {
+      "key": "darkman",
+      "language": "pl",
+      "sha256": "f09e848cb149d0e43f2da76d6afd69d6280a833b470aa02175c94650a1164662",
+      "clip_path": "build-host:~/datasets/voice/ohf-voice-voice-datasets/refs/darkman.wav",
+      "duration_s": 9.2
+    },
+    {
+      "key": "gosia",
+      "language": "pl",
+      "sha256": "de7ce41a840edc2e0fd095df25ae2a5707fd61b6d6b7ea41f5bab9df9a187d70",
+      "clip_path": "build-host:~/datasets/voice/ohf-voice-voice-datasets/refs/gosia.wav",
+      "duration_s": 8.58
+    },
+    {
+      "key": "cadu",
+      "language": "pt",
+      "sha256": "4ee148a9210f600c0fbaf70bf03a08a60bf2a193e68fa1c1ecafb720a716b25e",
+      "clip_path": "build-host:~/datasets/voice/ohf-voice-portuguese-voices/refs/cadu.wav",
+      "duration_s": 10.82
+    },
+    {
+      "key": "edresson",
+      "language": "pt",
+      "sha256": "7fc8ad84fd47bb2f6ec6c021da36489ce0239be855570be04d151f6141c98f4d",
+      "clip_path": "build-host:~/datasets/voice/edresson-tts-portuguese-corpus/refs/edresson.wav",
+      "duration_s": 10.12
+    },
+    {
+      "key": "faber",
+      "language": "pt",
+      "sha256": "ce7181b973975c6c862909e51d4a97d079ad34d3e7478cda6787453b12b5f7cc",
+      "clip_path": "build-host:~/datasets/voice/ohf-voice-portuguese-voices/refs/faber.wav",
+      "duration_s": 9.5
+    },
+    {
+      "key": "jeff",
+      "language": "pt",
+      "sha256": "b90b14a1d98be86bedce3938a7db2f4baa6604c0cc55c4bff9216afb88247a79",
+      "clip_path": "build-host:~/datasets/voice/ohf-voice-portuguese-voices/refs/jeff.wav",
+      "duration_s": 8.62
+    },
+    {
+      "key": "tugao",
+      "language": "pt",
+      "sha256": "5c7936acf4d6663be3a4a67a882627aee399ccb4c194b313d0cdf693c4772a8d",
+      "clip_path": "build-host:~/datasets/voice/ohf-voice-portuguese-voices/refs/tugao.wav",
+      "duration_s": 8.92
+    },
+    {
+      "key": "mihai",
+      "language": "ro",
+      "sha256": "d30b25523a8e42f6aa360ba4f13cb6c38e045096e9d608332daebe680d25a3bd",
+      "clip_path": "build-host:~/datasets/voice/ohf-voice-mihai-romanian/refs/mihai.wav",
+      "duration_s": 8.56
+    },
+    {
+      "key": "amazon_box",
+      "language": "ru",
+      "sha256": "aec5c76345c9621b4baf8b626f4d41bf6e6a7a523c0a3f84f147951c7979ea26",
+      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/amazon_box.wav",
+      "duration_s": 10.0
+    },
+    {
+      "key": "denis",
+      "language": "ru",
+      "sha256": "eb29e427d2d7c014d12970bc4fc421e1f5464194a7756e716432ad636a3a23ce",
+      "clip_path": "build-host:~/datasets/voice/ohf-voice-voice-datasets/refs/denis.wav",
+      "duration_s": 8.54
+    },
+    {
+      "key": "dmitri",
+      "language": "ru",
+      "sha256": "67be190898d4cf74d07dcfebd46cc570ee217eb827f9e5073f27641eaf39b36a",
+      "clip_path": "build-host:~/datasets/voice/ohf-voice-voice-datasets/refs/dmitri.wav",
+      "duration_s": 8.58
+    },
+    {
+      "key": "lili",
+      "language": "sk",
+      "sha256": "cda1d212e8523a2a592e1f7e70aa117f446a382775a743cb024214c0c86a2ef4",
+      "clip_path": "build-host:~/datasets/voice/ohf-voice-voice-datasets/refs/lili.wav",
+      "duration_s": 10.7
+    },
+    {
+      "key": "artur_g0911",
+      "language": "sl",
+      "sha256": "d4f9156e14b533b4bdf30f3a5c114ced5c1c18dfe4fe0c18569a91c207d644a6",
+      "clip_path": "build-host:~/datasets/voice/rsdo-artur-speech-database/refs/artur_g0911.wav",
+      "duration_s": 9.66
+    },
+    {
+      "key": "oleksa",
+      "language": "uk",
+      "sha256": "ba20de2e0b874eef9dc6bf82cec9463f6851bb592ac92eaa56fd00b1792cb920",
+      "clip_path": "build-host:~/datasets/voice/egorsmkv-ukrainian-tts-oleksa/refs/oleksa.wav",
+      "duration_s": 8.38
+    }
+  ]
+}

@@ -7,6 +7,7 @@ import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.PreferredEngine
+import app.marmalade.tts.data.SharedVoices
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.isVoiceReleased
 import app.marmalade.tts.data.db.VoiceMeta
@@ -242,8 +243,9 @@ class TtsLocalesTest {
         assertEquals("$kokoro:ff_siwis", TtsLocales.defaultVoiceFor("fr", null, voices)?.id)
         // A Pocket primary goes to Kokoro German too, as before #68.
         assertEquals("kokoro-de-v1_0:thorsten", TtsLocales.defaultVoiceFor("de", null, voices, "jenny")?.id)
-        // The language's Pocket still answers when Kokoro doesn't speak it here.
-        assertEquals(PocketLanguages.GERMAN.defaultVoiceId, TtsLocales.defaultVoiceFor("de", null, german + french)?.id)
+        // The language's Pocket still answers when Kokoro doesn't speak it here,
+        // in its first voice: a German speaker (#175).
+        assertEquals(german.first().id, TtsLocales.defaultVoiceFor("de", null, german + french)?.id)
         assertEquals("pocket-tts-de:jenny", TtsLocales.defaultVoiceFor("de", null, german, "jenny")?.id)
     }
 
@@ -257,11 +259,11 @@ class TtsLocalesTest {
             voice("kokoro-de-v1_0:thorsten", "kokoro-de-v1_0", "de-DE"),
         ) + german + french
         assertEquals(
-            PocketLanguages.GERMAN.defaultVoiceId,
+            german.first().id,
             TtsLocales.defaultVoiceFor("deu", "DEU", voices, preferred = pocketFirst)?.id,
         )
         assertEquals(
-            PocketLanguages.FRENCH.defaultVoiceId,
+            french.first().id,
             TtsLocales.defaultVoiceFor("fr", null, voices, preferred = pocketFirst)?.id,
         )
         assertEquals("pocket-tts-de:jenny", TtsLocales.defaultVoiceFor("de", null, voices, "jenny", pocketFirst)?.id)
@@ -274,7 +276,10 @@ class TtsLocalesTest {
 
     @Test
     fun `Dutch, which only Pocket speaks, gets Pocket Dutch`() {
-        assertEquals("pocket-tts-nl:alba", TtsLocales.defaultVoiceFor("nld", "NLD", PocketLanguages.DUTCH.voices)?.id)
+        // In its first voice, a Dutch speaker (#175: natives first).
+        val dutch = TtsLocales.defaultVoiceFor("nld", "NLD", PocketLanguages.DUTCH.voices)!!
+        assertEquals(PocketLanguages.DUTCH.voices.first().id, dutch.id)
+        assertEquals("nl", SharedVoices.byKey(dutch.id.substringAfter(':'))!!.language)
         assertEquals(TextToSpeech.LANG_COUNTRY_AVAILABLE, TtsLocales.availability("nld", "NLD", listOf("nl-NL")))
     }
 
@@ -286,8 +291,9 @@ class TtsLocalesTest {
         ) + PocketLanguages.HINDI.voices + PocketLanguages.JAPANESE.voices
         assertEquals("pocket-tts-hi:rasa_female", TtsLocales.defaultVoiceFor("hin", "IND", voices)?.id)
         assertEquals("pocket-tts-ja:kurage", TtsLocales.defaultVoiceFor("ja", "JP", voices)?.id)
-        // An English Pocket voice has no twin there: the first voice still.
-        assertEquals("pocket-tts-ja:kurage", TtsLocales.defaultVoiceFor("ja", null, voices, "jenny")?.id)
+        // A shared voice follows its user there (#175); a voice only Hindi has doesn't.
+        assertEquals("pocket-tts-ja:jenny", TtsLocales.defaultVoiceFor("ja", null, voices, TtsLocales.pocketVoiceKeyOf("pocket-tts-en-v2026_04:jenny"))?.id)
+        assertEquals("pocket-tts-ja:kurage", TtsLocales.defaultVoiceFor("ja", null, voices, TtsLocales.pocketVoiceKeyOf("pocket-tts-hi:rasa_female"))?.id)
         // Kokoro answers when the Pocket isn't installed.
         assertEquals("$kokoro:jf_alpha", TtsLocales.defaultVoiceFor("ja", null, voices - PocketLanguages.JAPANESE.voices.toSet())?.id)
     }
@@ -314,8 +320,8 @@ class TtsLocalesTest {
         assertEquals("jenny", TtsLocales.pocketVoiceKeyOf("pocket-tts-fr:jenny"))
         assertNull(TtsLocales.pocketVoiceKeyOf("$kokoro:af_heart"))
         assertNull(TtsLocales.pocketVoiceKeyOf(null))
-        // A key the language lacks falls back to catalog order (Alba).
-        assertEquals("pocket-tts-de:alba", TtsLocales.defaultVoiceFor("de", null, voices, "nobody")?.id)
+        // A key the language lacks falls back to catalog order: German's featured native (#175).
+        assertEquals("pocket-tts-de:thorsten", TtsLocales.defaultVoiceFor("de", null, voices, "nobody")?.id)
     }
 
     @Test

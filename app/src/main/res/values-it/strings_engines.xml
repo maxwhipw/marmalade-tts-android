@@ -229,10 +229,10 @@
     <string name="engine_kokoro_de_license">Modello Apache-2.0 (fine-tune tedesco di Kokoro-82M); fonemizzato dall\'espeak-ng integrato nell\'app (GPL-3.0-or-later).</string>
 
     <string name="engine_pocket_tagline">Le voci inglesi più espressive e ricche di carattere.</string>
-    <string name="engine_pocket_desc">Le voci inglesi più espressive — 7 voci integrate. Scorre senza intoppi sulla maggior parte dei telefoni di fascia media; può risultare a scatti su hardware più datato o economico. Solo inglese. Il modello di Kyutai Labs in una build a precisione mista, per un audio pulito.</string>
+    <string name="engine_pocket_desc">Le voci inglesi più espressive — decine di voci integrate, prima quelle di madrelingua inglese. Scorre senza intoppi sulla maggior parte dei telefoni di fascia media; può risultare a scatti su hardware più datato o economico. Solo inglese. Il modello di Kyutai Labs in una build a precisione mista, per un audio pulito.</string>
     <string name="engine_pocket_license">Pesi del modello CC-BY-4.0, codice del modello MIT + runtime MIT (onnxruntime-android); voci CC0 / CC-BY-4.0 / Jenny (Dioco). Nessun componente GPL.</string>
     <string name="engine_pocket_language_tagline">Voci espressive, addestrate su questa lingua.</string>
-    <string name="engine_pocket_language_desc">Il modello Pocket di Kyutai Labs addestrato su questa lingua, con le stesse 7 voci di Pocket TTS in inglese. Scorre fluido sulla maggior parte dei telefoni di fascia media; può incepparsi su hardware più vecchio o economico. Parla solo questa lingua.</string>
+    <string name="engine_pocket_language_desc">Il modello Pocket di Kyutai Labs addestrato su questa lingua, con le stesse voci di tutti i Pocket TTS, prima i madrelingua. Scorre fluido sulla maggior parte dei telefoni di fascia media; può incepparsi su hardware più vecchio o economico. Parla solo questa lingua.</string>
 
     <!-- Languages you speak (#155) -->
     <string name="languages_title">Lingue che parli</string>

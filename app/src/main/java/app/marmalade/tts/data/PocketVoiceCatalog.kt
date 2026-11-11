@@ -105,32 +105,24 @@ object PocketVoiceCatalog {
     val KYUTAI_DONOR_VOICE_KEYS: Set<String> = setOf("mary", "rita", "stephen", "ramone")
 
     /**
-     * The predefined voices the app offers, in the order they appear in
-     * `bundle.json#predefined_voices`. Order has no functional meaning for
-     * Pocket (voices are addressed by name, not index — there's no
-     * speaker-ID like in voices.bin), but keep the upstream order so the
-     * voice picker stays stable across bundle refreshes. The upstream
-     * `cosette` (Expresso) and `jean` (EARS) voices are CC-BY-NC-4.0 and
-     * are intentionally absent — see the class doc.
-     *
-     * Gender annotations derived from autocorrelation-based F0 estimation
-     * of the bundled `voices/<name>.wav` reference samples (median F0 over
-     * voiced frames; threshold at ~150 Hz). The names don't reliably map
-     * to the Les Misérables canonical genders — `alba` isn't a Les Mis
-     * name at all, and the old bundle's `marius` (a male character, no longer
-     * offered) had a female voice prompt. Trust the audio, not the name.
-     * The v27 voices (issue #38) follow javert in the bundle's order; their
-     * genders are the ones Max gave with the names.
+     * The voices English Pocket offers ([SharedVoices.forEngine], #175): every
+     * shared voice, English speakers first, with `sortOrder` their position.
+     * Until #175 these were the seven above, by name; the shared set keeps
+     * their keys, names, genders and credits. The upstream `cosette`
+     * (Expresso) and `jean` (EARS) voices are CC-BY-NC-4.0 and were never
+     * offered; see the class doc.
      */
-    val voices: List<VoiceMeta> = listOf(
-        seed("alba", "male"),       //  ~133 Hz
-        seed("javert", "male"),     //   ~96 Hz
-        seed("mary", "female"),     //  ~203 Hz, US
-        seed("rita", "female"),     //  ~200 Hz, Latin American (Spanish reference)
-        seed("stephen", "male"),    //  ~123 Hz, US
-        seed("ramone", "male"),     //  ~134 Hz, England
-        seed("jenny", "female"),    //  ~179 Hz, Irish
-    )
+    val voices: List<VoiceMeta> = SharedVoices.forEngine(ENGINE).mapIndexed { i, v ->
+        VoiceMeta(
+            id = voiceId(v.key),
+            engine = ENGINE,
+            displayName = v.displayName,
+            languageCode = LANGUAGE,
+            sampleRate = SAMPLE_RATE,
+            gender = v.gender,
+            sortOrder = i,
+        )
+    }
 
     /**
      * Voices the app no longer offers (retired id → replacement id), applied
@@ -155,41 +147,19 @@ object PocketVoiceCatalog {
         retiredVoices[voiceId(voiceKey)]?.substringAfter(':') ?: voiceKey
 
     /**
-     * The picker's credit line per voice key (#37), from
-     * `LICENSES/pocket-tts.md`'s per-voice table. The CC BY voices name
-     * their source; the CC0 donors (javert and the v27 Kyutai donors) stay
-     * anonymous. Jenny's name already reads "Jenny (Dioco)", so that line
-     * says "Dioco" without repeating it, and has no licence name (bespoke).
-     * `marius` and the VCTK voices are absent: no longer offered.
+     * The picker's credit line per voice key (#37): the shared voice's
+     * ([SharedVoices]; the CC BY voices name their source, the CC0 Unmute
+     * donors stay anonymous, Jenny's says "Dioco", her name already reading
+     * "Jenny (Dioco)"). `marius` and the VCTK voices have none: no longer offered.
      */
-    fun creditFor(voiceKey: String): VoiceCredit? = when (voiceKey) {
-        "alba" -> VoiceCredit(source = "Alba MacKenna (Kyutai)", license = "CC BY 4.0")
-        "javert", in KYUTAI_DONOR_VOICE_KEYS -> VoiceCredit(donor = true, license = "CC0")
-        "jenny" -> VoiceCredit(source = "Dioco")
-        else -> null
-    }
+    fun creditFor(voiceKey: String): VoiceCredit? = SharedVoices.byKey(voiceKey)?.credit
 
     /**
      * The UI name for [voiceKey] (`jenny`, `alba`, …), whether offered or not:
-     * the capitalized key, except Jenny, whose licence asks for "Jenny
-     * (Dioco)" where practical (issue #64). Read by [seed] and by
-     * `VoicePathResolver`, so the picker and the alias editor agree. A `when`,
-     * not a map: [voices] calls it while this object is still initializing.
+     * the shared voice's name (Jenny's licence asks for "Jenny (Dioco)" where
+     * practical, issue #64), else the capitalized key. Read by
+     * `VoicePathResolver` too, so the picker and the alias editor agree.
      */
-    fun displayNameFor(voiceKey: String): String = when (voiceKey) {
-        "jenny" -> "Jenny (Dioco)"
-        else -> voiceKey.replaceFirstChar { it.uppercase() }
-    }
-
-    private fun seed(name: String, gender: String): VoiceMeta = VoiceMeta(
-        id = voiceId(name),
-        engine = ENGINE,
-        // The lowercase [name] is the machinery key (voice id, `voices/<name>.wav`
-        // in the bundle); the UI gets [displayNameFor]'s form.
-        displayName = displayNameFor(name),
-        languageCode = LANGUAGE,
-        sampleRate = SAMPLE_RATE,
-        gender = gender,
-        isInstalled = false,
-    )
+    fun displayNameFor(voiceKey: String): String =
+        SharedVoices.byKey(voiceKey)?.displayName ?: voiceKey.replaceFirstChar { it.uppercase() }
 }

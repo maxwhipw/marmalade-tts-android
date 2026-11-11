@@ -219,10 +219,10 @@
     <string name="engine_kokoro_de_license">Apache-2.0 のモデル（Kokoro-82M のドイツ語ファインチューニング）。音素変換にはアプリ内蔵の espeak-ng（GPL-3.0-or-later）を使用します。</string>
 
     <string name="engine_pocket_tagline">最も表現力があり、個性的な英語ボイス。</string>
-    <string name="engine_pocket_desc">英語のボイスは最も表現力があります。内蔵ボイスは 7 種類。ほとんどのミドルレンジ端末でなめらかに再生されますが、古い端末や低価格の端末では途切れることがあります。英語のみ。Kyutai Labs のモデルを、クリアな音質のために混合精度でビルドしたものです。</string>
+    <string name="engine_pocket_desc">英語のボイスは最も表現力があります。内蔵ボイスは数十種類で、英語話者のボイスが先頭です。ほとんどのミドルレンジ端末でなめらかに再生されますが、古い端末や低価格の端末では途切れることがあります。英語のみ。Kyutai Labs のモデルを、クリアな音質のために混合精度でビルドしたものです。</string>
     <string name="engine_pocket_license">モデルの重みは CC-BY-4.0、モデルのコードは MIT、ランタイム（onnxruntime-android）も MIT。ボイスは CC0 / CC-BY-4.0 / Jenny (Dioco)。GPL コンポーネントはありません。</string>
     <string name="engine_pocket_language_tagline">この言語で学習した、表現力豊かなボイス。</string>
-    <string name="engine_pocket_language_desc">この言語で学習した Kyutai Labs の Pocket モデル。ボイスは英語版 Pocket TTS と同じ 7 種類です。ほとんどのミドルレンジ端末でなめらかに再生されますが、古い端末や低価格の端末では途切れることがあります。この言語のみ。</string>
+    <string name="engine_pocket_language_desc">この言語で学習した Kyutai Labs の Pocket モデル。ボイスはすべての Pocket TTS と共通で、この言語のネイティブ話者が先頭です。ほとんどのミドルレンジ端末でなめらかに再生されますが、古い端末や低価格の端末では途切れることがあります。この言語のみ。</string>
 
     <!-- Languages you speak (#155) -->
     <string name="languages_title">使用する言語</string>

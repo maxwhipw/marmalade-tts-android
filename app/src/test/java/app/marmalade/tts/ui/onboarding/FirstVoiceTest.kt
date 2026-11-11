@@ -71,7 +71,8 @@ class FirstVoiceTest {
         )
 
         assertEquals(listOf(german.engine, kitten, PocketVoiceCatalog.ENGINE), groups.map { it.engine.name })
-        assertEquals(german.defaultVoiceId, groups.defaultVoice()?.id)
+        // Its first voice: German's featured native speaker (#175).
+        assertEquals(german.voices.first().id, groups.defaultVoice()?.id)
         assertEquals(listOf(true, false, true), groups.map { it.isRecommended })
     }
 

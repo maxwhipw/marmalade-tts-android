@@ -6,6 +6,7 @@ import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.PreferredEngine
+import app.marmalade.tts.data.SharedVoices
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.install.VoicePackCatalog
@@ -139,15 +140,17 @@ internal object TtsLocales {
     /**
      * The voice key a Pocket language engine should keep for a user on
      * [voiceId] ([defaultVoiceFor]'s `preferVoiceKey`): the key when the
-     * voice is one of English Pocket's, in English or a language that shares
-     * them, else null. Hindi's and Japanese's own voices (#172) exist nowhere
-     * else, so there is no voice to keep, and their users reading another
-     * language get that language's usual order.
+     * voice is a Pocket voice more than one engine offers (#175: the shared
+     * set, on every engine), else null. A voice only one engine has (Hindi's
+     * and Japanese's own, #172) has no twin to keep, so its users reading
+     * another language get that language's usual order. A key the catalog
+     * doesn't know (a clone, a retired voice) is kept as before.
      */
     fun pocketVoiceKeyOf(voiceId: String?): String? {
         val engine = voiceId?.substringBefore(':', "") ?: return null
-        if (!PocketLanguages.isPocket(engine) || PocketLanguages.byEngine(engine)?.ownVoices?.isNotEmpty() == true) return null
-        return voiceId.substringAfter(':')
+        if (!PocketLanguages.isPocket(engine)) return null
+        val key = voiceId.substringAfter(':')
+        return key.takeIf { SharedVoices.byKey(it) == null || SharedVoices.isShared(it) }
     }
 
     /** `Locale` to hand the framework for a voice's `languageCode`. */

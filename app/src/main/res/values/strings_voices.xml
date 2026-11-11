@@ -25,6 +25,8 @@
     <!-- Credit line under a voice in the pickers (#37). Names and licence names stay as written. -->
     <string name="voice_credit_donor">Voice donor</string>
     <string name="voice_credit_model_by">model by %1$s</string>
+    <!-- #175 DRAFT, wording with Max: a shared Pocket voice on another language's engine keeps its speaker's accent. %1$s is the speaker's language in the UI language ("Spanish"). -->
+    <string name="voice_accent">%1$s accent</string>
     <string name="voices_gender_unknown">—</string>
     <string name="voices_gender_female">female</string>
     <string name="voices_gender_male">male</string>

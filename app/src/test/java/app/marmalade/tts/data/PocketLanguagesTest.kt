@@ -2,6 +2,7 @@ package app.marmalade.tts.data
 
 import app.marmalade.tts.engine.EngineRegistry
 import app.marmalade.tts.install.EngineCatalog
+import app.marmalade.tts.install.PocketBundleReleases
 import app.marmalade.tts.install.SpeedTier
 import app.marmalade.tts.perf.EngineRecommender
 import app.marmalade.tts.preprocessing.EngineProfiles
@@ -28,20 +29,23 @@ class PocketLanguagesTest {
     }
 
     @Test
-    fun `every Kyutai language offers English Pocket's voices under its own ids`() {
-        val englishKeys = PocketVoiceCatalog.voices.map { it.id.substringAfter(':') }
-        for (language in PocketLanguages.all.filter { it.ownVoices.isEmpty() }) {
+    fun `every language offers the shared voices under its own ids, natives first`() {
+        for (language in PocketLanguages.all) {
             val voices = language.voices
-            assertEquals(englishKeys, voices.map { it.id.substringAfter(':') })
-            voices.forEach {
+            assertEquals(SharedVoices.forEngine(language.engine).map { it.key }, voices.map { it.id.substringAfter(':') })
+            voices.forEachIndexed { i, it ->
                 assertEquals(language.engine, it.engine)
                 assertEquals(language.languageTag, it.languageCode)
                 assertTrue(it.id.startsWith("${language.engine}:"))
-                // Same people, same credits.
-                assertEquals(PocketVoiceCatalog.creditFor(it.id.substringAfter(':')), VoiceCredits.forVoice(it))
+                assertEquals(i, it.sortOrder)
+                // Same people, same names and credits on every engine.
+                val key = it.id.substringAfter(':')
+                assertEquals(PocketVoiceCatalog.creditFor(key), VoiceCredits.forVoice(it))
+                assertEquals(PocketVoiceCatalog.displayNameFor(key), it.displayName)
             }
-            assertEquals("${language.engine}:alba", language.defaultVoiceId)
-            assertEquals(PocketVoiceCatalog.voices.map { it.displayName }, voices.map { it.displayName })
+            val natives = voices.takeWhile { SharedVoices.byKey(it.id.substringAfter(':'))!!.language == language.code }
+            assertEquals(voices.count { SharedVoices.byKey(it.id.substringAfter(':'))!!.language == language.code }, natives.size)
+            if (language.ownVoices.isEmpty()) assertEquals("${language.engine}:alba", language.defaultVoiceId)
         }
     }
 
@@ -54,7 +58,7 @@ class PocketLanguagesTest {
             assertEquals(listOf(language.languageTag), descriptor.languageCodes)
             assertEquals(language.displayName, descriptor.displayName)
             assertEquals("${language.engine}/", descriptor.archive.archiveRoot)
-            if (language.ownVoices.isEmpty()) assertTrue(descriptor.archive.url.endsWith("/${language.engine}-v2026_10.tar.gz"))
+            assertEquals(PocketBundleReleases.url(language.engine), descriptor.archive.url)
             assertEquals(SpeedTier.FAST, descriptor.speedTier)
             assertFalse(descriptor.developerOnly || descriptor.fdroidOnly)
             assertTrue(EngineRegistry.isSystemTtsEngine(language.engine))
@@ -90,15 +94,15 @@ class PocketLanguagesTest {
     }
 
     @Test
-    fun `Hindi and Japanese offer only their own consented voices, with their own credits`() {
+    fun `Hindi and Japanese lead with their own consented voices, with their own credits`() {
         // The ids #171's Kokoro retirements point at: never rename a key.
         assertEquals(
             listOf("pocket-tts-hi:rasa_female", "pocket-tts-hi:rasa_male"),
-            PocketLanguages.HINDI.voices.map { it.id },
+            PocketLanguages.HINDI.voices.take(2).map { it.id },
         )
         assertEquals(
             listOf("kurage", "mahiro", "ei", "ritsu", "fm44", "matsukaze").map { "pocket-tts-ja:$it" },
-            PocketLanguages.JAPANESE.voices.map { it.id },
+            PocketLanguages.JAPANESE.voices.take(6).map { it.id },
         )
         assertEquals("pocket-tts-hi:rasa_female", PocketLanguages.HINDI.defaultVoiceId)
         assertEquals("pocket-tts-ja:kurage", PocketLanguages.JAPANESE.defaultVoiceId)
@@ -107,34 +111,35 @@ class PocketLanguagesTest {
         for (language in listOf(PocketLanguages.HINDI, PocketLanguages.JAPANESE)) {
             assertTrue(language.retiredVoices.isEmpty())
             assertEquals(language.defaultVoiceKey, PocketLanguages.defaultVoiceKeyFor(language.engine))
-            for (voice in language.voices) {
-                assertEquals(language.engine, voice.engine)
-                assertEquals(language.languageTag, voice.languageCode)
-                val credit = VoiceCredits.forVoice(voice)
-                assertNotNull(voice.id, credit?.source)
-                assertEquals(language.displayNameFor(voice.id.substringAfter(':')), voice.displayName)
+            for (own in language.ownVoices) {
+                val voice = language.voices.single { it.id == language.voiceId(own.key) }
+                assertNotNull(voice.id, VoiceCredits.forVoice(voice)?.source)
+                assertEquals(own.displayName, voice.displayName)
             }
-            // None of English Pocket's voices.
-            assertTrue(language.voiceKeys.none { key -> PocketVoiceCatalog.voices.any { it.id.endsWith(":$key") } })
+            // The shared voices too (#175), but not Alba (pending Max) nor the other language's own.
+            assertTrue(VoiceLibraryData.voices.all { language.voiceId(it.key) in language.voices.map { v -> v.id } })
+            assertFalse("alba" in language.voiceKeys)
         }
+        assertFalse("kurage" in PocketLanguages.HINDI.voiceKeys)
+        assertFalse("rasa_female" in PocketVoiceCatalog.voices.map { it.id.substringAfter(':') })
         assertEquals("Rasa (AI4Bharat), via Indic Tiny TTS", VoiceCredits.forVoice(PocketLanguages.HINDI.voices[0])?.source)
         assertEquals("CC BY 4.0", VoiceCredits.forVoice(PocketLanguages.JAPANESE.voices[0])?.license)
         assertEquals("alba", PocketLanguages.defaultVoiceKeyFor(PocketVoiceCatalog.ENGINE))
     }
 
     @Test
-    fun `the community bundles are staged for engines release v32 and prefer their own Pocket`() {
-        for ((language, file) in listOf(
-            PocketLanguages.HINDI to "pocket-tts-hi-v2026_09.tar.gz",
-            PocketLanguages.JAPANESE to "pocket-tts-ja-v2026_10.tar.gz",
-        )) {
-            val descriptor = EngineCatalog.byName(language.engine)!!
+    fun `every Pocket bundle points at the staged shared-voice release and Hindi and Japanese prefer their own Pocket`() {
+        for (root in listOf("pocket-tts-en") + PocketLanguages.all.map { it.engine }) {
+            val release = PocketBundleReleases.byRoot.getValue(root)
             assertEquals(
-                "https://github.com/maxwhipw/marmalade-tts-android-engines/releases/download/v32/$file",
-                descriptor.archive.url,
+                "https://github.com/maxwhipw/marmalade-tts-android-engines/releases/download/${PocketBundleReleases.TAG}/${release.file}",
+                PocketBundleReleases.url(root),
             )
-            assertEquals(64, descriptor.archive.sha256.length)
-            assertTrue(descriptor.installedSizeBytes > descriptor.downloadSizeBytes)
+            assertEquals(64, release.sha256.length)
+            assertTrue(root, release.installedSizeBytes > release.sizeBytes)
+        }
+        assertEquals(PocketBundleReleases.url("pocket-tts-en"), EngineCatalog.byName(PocketVoiceCatalog.ENGINE)!!.archive.url)
+        for (language in listOf(PocketLanguages.HINDI, PocketLanguages.JAPANESE)) {
             // No Kokoro row: a language missing from PREFERRED_ENGINE prefers its Pocket.
             assertTrue(PocketLanguages.prefersPocket(language.code))
         }

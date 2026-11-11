@@ -1288,4 +1288,8 @@ private class DiskInstaller(
         } else {
             emptySet()
         }
+
+    // The same for a Pocket language (#175).
+    override suspend fun pocketLanguageVoiceKeys(engine: String): Set<String> =
+        if (engine in engines) PocketLanguages.byEngine(engine)!!.voiceKeys.toSet() else emptySet()
 }
