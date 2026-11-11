@@ -54,13 +54,18 @@ class VoiceCatalogOrderingTest {
         val rita = "pocket-tts-es:rita"
         assertEquals(rita, targets[k.voiceId("ef_dora")])
         assertEquals(rita, targets[k.voiceId("em_alex")])
-        // Without Pocket: Kitten of the same gender; a man first tries Javert (a v21 download has him).
-        assertEquals(listOf(KittenDirectVoiceCatalog.voiceId("Rosie")), k.retirements.getValue(k.voiceId("af_bella")).fallbacks)
+        // Without the donor: a v21 Pocket's Alba (women) or Javert (men), then Kitten of the same gender.
+        assertEquals(
+            listOf(PocketVoiceCatalog.voiceId("alba"), KittenDirectVoiceCatalog.voiceId("Rosie")),
+            k.retirements.getValue(k.voiceId("af_bella")).fallbacks,
+        )
         assertEquals(
             listOf(PocketVoiceCatalog.voiceId("javert"), KittenDirectVoiceCatalog.voiceId("Bruno")),
             k.retirements.getValue(k.voiceId("bm_lewis")).fallbacks,
         )
+        // Spanish has no listed fallback: Retirement.LAST_RESORT (Kitten) takes it.
         assertEquals(emptyList<String>(), k.retirements.getValue(k.voiceId("ef_dora")).fallbacks)
+        assertEquals(KittenDirectVoiceCatalog.voiceId("Rosie"), Retirement.LAST_RESORT)
         // #160's Japanese four stay on Alpha until #172.
         for (key in listOf("jf_gongitsune", "jf_nezumi", "jf_tebukuro", "jm_kumo")) {
             assertEquals(key, k.voiceId("jf_alpha"), targets[k.voiceId(key)])

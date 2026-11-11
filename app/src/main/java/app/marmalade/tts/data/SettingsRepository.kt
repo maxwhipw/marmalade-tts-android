@@ -309,21 +309,52 @@ open class SettingsRepository internal constructor(
         RetiredVoiceMove.decode(prefs[KEY_RETIRED_VOICE_MOVES])
     }
 
-    /** Append [moves] to [retiredVoiceMoves], skipping any already there. */
+    /**
+     * Append [moves] to [retiredVoiceMoves], skipping any already there. A
+     * move that landed on a fallback also goes to
+     * [pendingRetiredVoicePromotions], which the card's OK doesn't clear.
+     */
     open suspend fun addRetiredVoiceMoves(moves: List<RetiredVoiceMove>) {
         if (moves.isEmpty()) return
         dataStore.edit { prefs ->
             val stored = RetiredVoiceMove.decode(prefs[KEY_RETIRED_VOICE_MOVES])
             prefs[KEY_RETIRED_VOICE_MOVES] = RetiredVoiceMove.encode((stored + moves).distinct())
+            val pending = moves.filter { it.intended != null }
+            if (pending.isNotEmpty()) {
+                val waiting = RetiredVoiceMove.decode(prefs[KEY_RETIRED_VOICE_PENDING])
+                prefs[KEY_RETIRED_VOICE_PENDING] = RetiredVoiceMove.encode((waiting + pending).distinct())
+            }
         }
     }
 
-    /** Rewrite [retiredVoiceMoves] with [transform] (#171: a fallback move finished). */
-    open suspend fun updateRetiredVoiceMoves(transform: (List<RetiredVoiceMove>) -> List<RetiredVoiceMove>) {
+    /**
+     * The moves still on a fallback, waiting for their intended voice (#171):
+     * what [promoteRetiredVoiceFallbacks] finishes once that voice can speak.
+     * Kept apart from [retiredVoiceMoves] so dismissing the card doesn't
+     * cancel them.
+     */
+    open val pendingRetiredVoicePromotions: Flow<List<RetiredVoiceMove>> = dataStore.data.map { prefs ->
+        RetiredVoiceMove.decode(prefs[KEY_RETIRED_VOICE_PENDING])
+    }
+
+    /**
+     * [done] is settled: drop it from [pendingRetiredVoicePromotions]. Of
+     * those, [applied] actually moved an alias or the default voice onto its
+     * intended voice, so the card's record says that voice now; one the user
+     * had since changed keeps its line as it was.
+     */
+    open suspend fun finishRetiredVoicePromotions(done: List<RetiredVoiceMove>, applied: List<RetiredVoiceMove>) {
+        if (done.isEmpty()) return
         dataStore.edit { prefs ->
-            val moves = transform(RetiredVoiceMove.decode(prefs[KEY_RETIRED_VOICE_MOVES]))
-            if (moves.isEmpty()) prefs.remove(KEY_RETIRED_VOICE_MOVES)
-            else prefs[KEY_RETIRED_VOICE_MOVES] = RetiredVoiceMove.encode(moves)
+            val waiting = RetiredVoiceMove.decode(prefs[KEY_RETIRED_VOICE_PENDING]) - done.toSet()
+            if (waiting.isEmpty()) prefs.remove(KEY_RETIRED_VOICE_PENDING)
+            else prefs[KEY_RETIRED_VOICE_PENDING] = RetiredVoiceMove.encode(waiting)
+            val stored = RetiredVoiceMove.decode(prefs[KEY_RETIRED_VOICE_MOVES])
+            if (stored.isNotEmpty()) {
+                prefs[KEY_RETIRED_VOICE_MOVES] = RetiredVoiceMove.encode(
+                    stored.map { move -> if (move in applied) move.copy(to = move.intended!!, intended = null) else move },
+                )
+            }
         }
     }
 
@@ -771,6 +802,9 @@ open class SettingsRepository internal constructor(
 
         // What start-up moved off a retired voice (#160), RetiredVoiceMove.encode.
         private val KEY_RETIRED_VOICE_MOVES = stringPreferencesKey("retired_voice_moves")
+
+        // Moves on a fallback, waiting for their intended voice (#171), same encoding.
+        private val KEY_RETIRED_VOICE_PENDING = stringPreferencesKey("retired_voice_pending")
 
         // Show the legacy sherpa engines in the engine lists. Absent ⇒
         // BuildConfig.DEBUG (shown in debug, hidden in release). v0.3.0-alpha.10.Z.

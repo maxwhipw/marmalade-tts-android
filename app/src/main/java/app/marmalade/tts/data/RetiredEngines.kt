@@ -43,15 +43,20 @@ internal suspend fun migrateRetiredEngines(
 
 /**
  * Where a retired voice goes: [target], the voice chosen for it, or, when
- * this install can't speak that, the first of [fallbacks] it can (#171). A
- * target on another engine (Kokoro's English voices → Pocket) usually has an
- * installed fallback (Kitten); when nothing in the chain can speak, the
- * target stands, and the voices-changed card (#170) offers its download.
+ * this install can't speak that, the first of [fallbacks] it can (#171),
+ * then [LAST_RESORT], so no retired voice goes silent while Kitten is
+ * installed. When nothing in the chain can speak, the target stands, and
+ * the voices-changed card (#170) offers its download.
  */
 data class Retirement(val target: String, val fallbacks: List<String> = emptyList()) {
     /** The voice to use on an install where [canSpeak] tells which voices have their files. */
     fun resolve(canSpeak: (voiceId: String) -> Boolean): String =
-        (listOf(target) + fallbacks).firstOrNull(canSpeak) ?: target
+        (listOf(target) + fallbacks + LAST_RESORT).firstOrNull(canSpeak) ?: target
+
+    companion object {
+        /** Kitten's lead voice: accented outside English, but it speaks. */
+        val LAST_RESORT: String = KittenDirectVoiceCatalog.voiceId("Rosie")
+    }
 }
 
 /**
@@ -156,34 +161,36 @@ internal suspend fun migrateRetiredVoices(
 }
 
 /**
- * Finish the moves that could only take a fallback (#171): once the install
- * can speak a move's [RetiredVoiceMove.intended] voice (the user downloaded
- * Pocket), the alias still on the fallback, and the default voice, go to it,
- * and the record says so. An alias the user has since pointed elsewhere, or
- * deleted, stays as it is. Every start, after [migrateRetiredVoices]; the
- * voices-changed card (#170) can run it after a download too. Idempotent.
+ * Finish the moves that could only take a fallback (#171), from
+ * [SettingsRepository.pendingRetiredVoicePromotions]: once the install can
+ * speak a move's [RetiredVoiceMove.intended] voice (the user downloaded
+ * Pocket), the alias still on the fallback, or the default voice, goes to
+ * it, and the card's record says so for that move only. An alias the user
+ * has since pointed elsewhere, or deleted, stays as it is, and the move is
+ * settled either way. Runs every start, after [migrateRetiredVoices], and
+ * after every engine or pack install ([app.marmalade.tts.install.EngineFilesChanged]),
+ * so a download from the card or the Engines screen applies at once.
+ * Idempotent.
  */
 internal suspend fun promoteRetiredVoiceFallbacks(
     canSpeak: (voiceId: String) -> Boolean,
     aliases: VoiceAliasDao,
     settings: SettingsRepository,
 ) {
-    val ready = settings.retiredVoiceMoves.first().filter { move -> move.intended?.let(canSpeak) == true }
+    val ready = settings.pendingRetiredVoicePromotions.first().filter { move -> move.intended?.let(canSpeak) == true }
     if (ready.isEmpty()) return
     val all = aliases.getAll().first()
     val defaultVoice = settings.defaultVoiceId.first()
-    for (move in ready) {
-        val target = move.intended ?: continue
+    val applied = ready.filter { move ->
+        val target = move.intended!!
         if (move.aliasName == null) {
-            if (defaultVoice == move.to) settings.setDefaultVoiceId(target)
+            (defaultVoice == move.to).also { onFallback -> if (onFallback) settings.setDefaultVoiceId(target) }
         } else {
-            all.firstOrNull { it.name == move.aliasName && it.voiceId == move.to }
-                ?.let { aliases.upsert(it.copy(voiceId = target, engine = engineOf(target))) }
+            val alias = all.firstOrNull { it.name == move.aliasName && it.voiceId == move.to }
+            alias?.also { aliases.upsert(it.copy(voiceId = target, engine = engineOf(target))) } != null
         }
     }
-    settings.updateRetiredVoiceMoves { moves ->
-        moves.map { move -> if (move in ready) move.copy(to = move.intended!!, intended = null) else move }
-    }
+    settings.finishRetiredVoicePromotions(done = ready, applied = applied)
 }
 
 private fun engineOf(voiceId: String): String = voiceId.substringBefore(':')

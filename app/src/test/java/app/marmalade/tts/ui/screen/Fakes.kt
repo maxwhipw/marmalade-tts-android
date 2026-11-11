@@ -163,9 +163,13 @@ internal class FakeSettings(
     override val retiredVoiceMoves: Flow<List<RetiredVoiceMove>> = voiceMoves
     override suspend fun addRetiredVoiceMoves(moves: List<RetiredVoiceMove>) {
         if (moves.isNotEmpty()) voiceMoves.value = (voiceMoves.value + moves).distinct()
+        pendingMoves.value = (pendingMoves.value + moves.filter { it.intended != null }).distinct()
     }
-    override suspend fun updateRetiredVoiceMoves(transform: (List<RetiredVoiceMove>) -> List<RetiredVoiceMove>) {
-        voiceMoves.value = transform(voiceMoves.value)
+    private val pendingMoves = MutableStateFlow<List<RetiredVoiceMove>>(emptyList())
+    override val pendingRetiredVoicePromotions: Flow<List<RetiredVoiceMove>> = pendingMoves
+    override suspend fun finishRetiredVoicePromotions(done: List<RetiredVoiceMove>, applied: List<RetiredVoiceMove>) {
+        pendingMoves.value = pendingMoves.value - done.toSet()
+        voiceMoves.value = voiceMoves.value.map { if (it in applied) it.copy(to = it.intended!!, intended = null) else it }
     }
     override suspend fun clearRetiredVoiceMoves() {
         voiceMoves.value = emptyList()
