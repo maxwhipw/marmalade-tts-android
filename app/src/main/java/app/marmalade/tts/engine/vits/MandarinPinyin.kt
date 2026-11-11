@@ -68,7 +68,9 @@ class PinyinDictionary(private val entries: Map<String, String>) {
  * were read off the desktop pipeline's output (Piper 1.8 + g2pW, run at arm's
  * length), and `MandarinPinyinParityTest` pins them against it.
  *
- *  1. Digits become Chinese numerals ([ChineseNumbers.expand]).
+ *  1. Full-width digits and letters fold to ASCII, then digits become
+ *     Chinese numerals ([ChineseNumbers.expand]); a digit it leaves (MP3,
+ *     A4) is read digit by digit.
  *  2. Each Han run is cut into dictionary words (bidirectional maximum
  *     matching) and each word read from the dictionary; a character with no
  *     entry is skipped and counted.
@@ -113,6 +115,9 @@ object MandarinPinyin {
         "j", "q", "x", "r", "z", "c", "s", "y", "w",
     )
 
+    /** Readings of a digit ChineseNumbers left in place, 0-9. */
+    private val DIGIT_READINGS = listOf("ling2", "yi1", "er4", "san1", "si4", "wu3", "liu4", "qi1", "ba1", "jiu3")
+
     /** Numerals next to which 一 is the number one, not a sandhi 一. */
     private const val DIGIT_CHARS = "零〇一二三四五六七八九十两"
 
@@ -135,7 +140,7 @@ object MandarinPinyin {
     fun convert(text: String, dict: PinyinDictionary): Converted {
         val units = ArrayList<PinyinUnit>()
         val missing = LinkedHashMap<Int, Int>()
-        val src = ChineseNumbers.expand(text)
+        val src = ChineseNumbers.expand(foldFullWidth(text))
         var i = 0
         while (i < src.length) {
             val cp = src.codePointAt(i)
@@ -147,6 +152,10 @@ object MandarinPinyin {
                     }
                     hanRun(src.substring(i, end), dict, units, missing)
                     i = end
+                }
+                cp in '0'.code..'9'.code -> {
+                    units.add(syllable(DIGIT_READINGS[cp - '0'.code]))
+                    i++
                 }
                 cp < 0x80 && Character.isLetter(cp) -> {
                     for (s in LETTERS.getValue(cp.toChar().lowercaseChar()).split(' ')) units.add(syllable(s))
@@ -160,6 +169,17 @@ object MandarinPinyin {
             }
         }
         return Converted(units, missing)
+    }
+
+    /** ２０２６, ＰＤＦ → 2026, PDF: full-width digits and letters, common in mainland text. */
+    private fun foldFullWidth(text: String): String {
+        if (text.none { it in '\uFF10'..'\uFF5A' }) return text
+        return buildString(text.length) {
+            for (ch in text) {
+                val fold = ch in '\uFF10'..'\uFF19' || ch in '\uFF21'..'\uFF3A' || ch in '\uFF41'..'\uFF5A'
+                append(if (fold) ch - 0xFEE0 else ch)
+            }
+        }
     }
 
     /** One Han character of a run: its reading and where it sits in its word. */
@@ -191,7 +211,8 @@ object MandarinPinyin {
             val next = hans.getOrNull(k + 1)?.ch
             val nextTone = readings.getOrNull(k + 1)?.last()?.digitToInt()
             val read = when {
-                h.ch == "一" && base.startsWith("yi") -> "yi" + yiTone(h, prev, next, nextTone)
+                h.ch == "一" && base.startsWith("yi") ->
+                    "yi" + yiTone(h, prev, next, hans.getOrNull(k + 2)?.ch, nextTone)
                 h.ch == "不" && base.startsWith("bu") -> if (nextTone == 4) "bu2" else "bu4"
                 h.ch == "儿" && prev != null && !(h.wordStart && !h.wordEnd) &&
                     prev !in CHILD_BEFORE_ER -> "er1"
@@ -221,8 +242,10 @@ object MandarinPinyin {
     }
 
     /** 一's tone in context; see the class kdoc, point 3. */
-    private fun yiTone(h: Han, prev: String?, next: String?, nextTone: Int?): Int = when {
+    private fun yiTone(h: Han, prev: String?, next: String?, afterNext: String?, nextTone: Int?): Int = when {
         nextTone == null -> 1
+        // A number's 一点 (一点五 for 1.5, 一点三十分 for 1:30, 一点钟), not 一点儿.
+        next == "点" && afterNext != null && afterNext in "${DIGIT_CHARS}钟半" -> 1
         prev == "第" -> 1
         prev != null && prev in DIGIT_CHARS -> 1
         next != null && next in DIGIT_CHARS -> 1

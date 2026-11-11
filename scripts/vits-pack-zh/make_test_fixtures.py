@@ -25,7 +25,7 @@ N = 200
 SEED = 173
 # ChineseNumbers' output for the digit cases in features.tsv: the converter
 # looks those words up, not the digits.
-EXPANDED = ["三点四十五分", "一千二百五十元", "二零二六年", "百分之七十五"]
+EXPANDED = ["三点四十五分", "一千二百五十元", "二零二六年", "百分之七十五", "一点五", "一点三十分"]
 
 
 def main():
