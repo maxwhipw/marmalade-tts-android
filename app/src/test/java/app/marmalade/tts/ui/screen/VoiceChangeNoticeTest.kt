@@ -2,6 +2,7 @@ package app.marmalade.tts.ui.screen
 
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
+import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.RetiredVoiceMove
 import app.marmalade.tts.data.VitsVoiceCatalog
@@ -215,6 +216,22 @@ class VoiceChangeNoticeTest {
             installed = { it != chaowenPack.id },
         )
         assertEquals(listOf(chaowenPack.id to false), shown?.downloads?.map { it.key to it.speaksMeanwhile })
+    }
+
+    @Test
+    fun `a Hindi voice on Kitten until Pocket Hindi arrives is offered that engine`() {
+        val hindi = EngineCatalog.byName(PocketLanguages.HINDI.engine)!!
+        val rasa = PocketLanguages.HINDI.voiceId("rasa_female")
+        val shown = notice(
+            listOf(RetiredVoiceMove("Reading", KokoroDirectVoiceCatalog.voiceId("hf_alpha"), rosie, rasa)),
+            listOf(alias("Reading", rosie)),
+            installed = { it != hindi.name },
+        )
+        assertEquals(hindi.displayName, shown?.lines?.single()?.intendedEngineName)
+        assertEquals(
+            listOf(VoiceChangeDownload(hindi.name, hindi.displayName, hindi.downloadSizeBytes, voiceCount = 1, speaksMeanwhile = true)),
+            shown?.downloads,
+        )
     }
 
     @Test

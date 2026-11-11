@@ -88,16 +88,16 @@ class SharedLanguageRuleTest {
     }
 
     @Test
-    fun `T4 Japanese - its own Pocket first, then Kokoro`() {
-        // #172: Pocket Japanese leads; Kokoro's Japanese voices are being retired (#171).
-        assertEquals(listOf(PocketLanguages.JAPANESE.engine, kokoro), listing(system = listOf("ja-JP")).shown)
+    fun `T4 Japanese - its own Pocket alone`() {
+        // #172: Pocket Japanese; Kokoro's Japanese voices retired (#171).
+        assertEquals(listOf(PocketLanguages.JAPANESE.engine), listing(system = listOf("ja-JP")).shown)
     }
 
     @Test
     fun `T5 Hindi and English - Pocket Hindi for Hindi plus the English engines`() {
         val t5 = listing(system = listOf("hi-IN", "en-US"))
         val pocketHi = PocketLanguages.HINDI.engine
-        assertEquals(listOf(pocketHi, kitten, kokoro, pocket, vits), t5.shown)
+        assertEquals(listOf(pocketHi, kitten, pocket, vits), t5.shown)
         assertEquals(listOf(pocketHi, kitten), t5.recommendation.engines)
     }
 

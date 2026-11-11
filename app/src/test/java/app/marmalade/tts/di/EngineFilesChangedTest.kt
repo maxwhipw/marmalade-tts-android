@@ -2,6 +2,7 @@ package app.marmalade.tts.di
 
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
+import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.RetiredVoiceMove
 import app.marmalade.tts.data.VitsVoiceCatalog
@@ -88,6 +89,36 @@ class EngineFilesChangedTest {
         val moved = aliases.getAll().first().single()
         assertEquals(chaowen, moved.voiceId)
         assertEquals(VitsVoiceCatalog.ENGINE, moved.engine)
+        assertEquals(emptyList<RetiredVoiceMove>(), settings.pendingRetiredVoicePromotions.first())
+    }
+
+    /** #172: the card's "Download Pocket TTS Japanese" moves a Japanese voice waiting on Kurage there. */
+    @Test
+    fun `a Pocket Japanese install moves a voice waiting on Kurage there`() = runTest {
+        File(files, "engines/${KittenDirectVoiceCatalog.ENGINE}").mkdirs()
+        val japanese = PocketLanguages.JAPANESE
+        val kurage = japanese.voiceId("kurage")
+        val alpha = KokoroDirectVoiceCatalog.voiceId("jf_alpha")
+        val reader = VoiceAlias(
+            id = "a1", name = "Reader", engine = KittenDirectVoiceCatalog.ENGINE, voiceId = rosie,
+            speed = 1f, effectPreset = "none", createdAt = 0L,
+        )
+        val aliases = FakeAliasDao(listOf(reader))
+        val settings = FakeSettings(rosie)
+        settings.addRetiredVoiceMoves(listOf(RetiredVoiceMove("Reader", alpha, rosie, kurage)))
+        val hook = engineFilesChanged(settings, aliases, EngineFilesDir { files })
+
+        // Another engine arriving doesn't bring Kurage.
+        File(files, "engines/${PocketVoiceCatalog.ENGINE}/voices").apply { mkdirs() }.resolve("mary.wav").writeText("x")
+        hook.onChanged(PocketVoiceCatalog.ENGINE)
+        assertEquals(rosie, aliases.getAll().first().single().voiceId)
+
+        File(files, "engines/${japanese.engine}/voices").apply { mkdirs() }.resolve("kurage.wav").writeText("x")
+        hook.onChanged(japanese.engine)
+
+        val moved = aliases.getAll().first().single()
+        assertEquals(kurage, moved.voiceId)
+        assertEquals(japanese.engine, moved.engine)
         assertEquals(emptyList<RetiredVoiceMove>(), settings.pendingRetiredVoicePromotions.first())
     }
 }

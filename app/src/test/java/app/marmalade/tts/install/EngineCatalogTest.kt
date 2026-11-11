@@ -402,7 +402,7 @@ class EngineCatalogTest {
         // The languages the Kokoro card advertises (and its info dialog lists)
         // must be exactly the distinct locales its voice catalog exposes — so
         // the count can never drift from what the engine actually speaks.
-        // English, Spanish and Mandarin left for Pocket, Kitten and VITS (#171), so it's 5.
+        // English, Spanish, Hindi, Japanese and Mandarin left for Pocket, Kitten and VITS (#171), so it's 3.
         val fromVoices = KokoroDirectVoiceCatalog.voices
             .map { it.languageCode }
             .toSet()
@@ -417,7 +417,7 @@ class EngineCatalogTest {
             fromDescriptor.size,
             fromDescriptor.toSet().size,
         )
-        assertEquals("Kokoro should advertise 5 languages", 5, fromDescriptor.size)
+        assertEquals("Kokoro should advertise 3 languages", 3, fromDescriptor.size)
     }
 
     @Test

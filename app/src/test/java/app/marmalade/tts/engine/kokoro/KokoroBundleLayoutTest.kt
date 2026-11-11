@@ -141,7 +141,7 @@ class KokoroBundleLayoutTest {
     @Test
     fun `generator statistics resolve to a catalog voice, never a raw key`() {
         assertEquals("ff_siwis", KokoroDirectEngine.genStatsKeyFor("ff_siwis"))
-        assertEquals("jf_alpha", KokoroDirectEngine.genStatsKeyFor("jf_alpha"))
+        assertEquals("pm_santa", KokoroDirectEngine.genStatsKeyFor("pm_santa"))
         assertEquals(voiceKeys.first(), KokoroDirectEngine.genStatsKeyFor("no_such_voice"))
         assertEquals(voiceKeys.first(), KokoroDirectEngine.genStatsKeyFor("../../shared_prefs/x"))
     }
