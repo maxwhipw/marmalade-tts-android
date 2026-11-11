@@ -20,12 +20,6 @@ object KokoroDirectVoiceCatalog {
     const val ENGINE = "kokoro-direct-v1_0"
     const val SAMPLE_RATE = 24000
 
-    /**
-     * Voice ID used when the system requests "any voice" for en-US.
-     * `af_bella` is the highest-rated American-English voice upstream.
-     */
-    const val DEFAULT_VOICE_ID = "kokoro-direct-v1_0:af_bella"
-
     fun voiceId(voiceKey: String): String = "$ENGINE:$voiceKey"
 
     /**

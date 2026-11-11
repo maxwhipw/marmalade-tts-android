@@ -943,7 +943,7 @@ class AliasViewModelTest {
         vm.onEditorVoiceChange(PocketVoiceCatalog.DEFAULT_VOICE_ID)
         vm.onEditorExpressivenessChange(0.3f)
         vm.onEditorEngineChange(KokoroDirectVoiceCatalog.ENGINE)
-        vm.onEditorVoiceChange(KokoroDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        vm.onEditorVoiceChange(KokoroDirectVoiceCatalog.voiceId("ff_siwis"))
 
         assertTrue(vm.save())
         assertNull(aliasDao.upsertedAliases.single().expressiveness)
@@ -969,7 +969,7 @@ class AliasViewModelTest {
         assertEquals(SentencePause.NATURAL, vm.editorState.first().sentencePause)
         vm.onEditorNameChange("bedtime")
         vm.onEditorEngineChange(KokoroDirectVoiceCatalog.ENGINE)
-        vm.onEditorVoiceChange(KokoroDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        vm.onEditorVoiceChange(KokoroDirectVoiceCatalog.voiceId("ff_siwis"))
         vm.onEditorSentencePauseChange(SentencePause.LONG)
 
         assertTrue(vm.save())

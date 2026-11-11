@@ -21,7 +21,8 @@ class LanguageRouteTest {
 
     private val kokoro = KokoroDirectVoiceCatalog.ENGINE
     private val kitten = KittenDirectVoiceCatalog.ENGINE
-    private val bella = KokoroDirectVoiceCatalog.DEFAULT_VOICE_ID
+    // The shape of an English Kokoro voice id: the route reads the key's prefix.
+    private val bella = KokoroDirectVoiceCatalog.voiceId("af_bella")
     private val siwis = KokoroDirectVoiceCatalog.voiceId("ff_siwis")
 
     private fun en(text: String) = route.utteranceLanguage(text, "en")
