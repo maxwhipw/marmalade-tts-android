@@ -10,6 +10,7 @@ import app.marmalade.tts.install.InstallState
 import app.marmalade.tts.util.MainDispatcherRule
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -48,11 +49,14 @@ class VoiceChangeViewModelTest {
         httpFetcher = { throw IOException("not used") },
     ) {
         val installs = mutableListOf<String>()
+        /** Holds each install until completed, like a download in progress. */
+        var gate: CompletableDeferred<Unit>? = null
         override suspend fun install(
             engineName: String,
             onProgress: (InstallState.Downloading) -> Unit,
         ): Result<Unit> {
             installs += engineName
+            gate?.await()
             return Result.success(Unit)
         }
     }
@@ -90,7 +94,10 @@ class VoiceChangeViewModelTest {
         assertEquals(listOf(PocketVoiceCatalog.ENGINE), ui?.notice?.downloads?.map { it.engine })
         assertEquals(InstallState.NotInstalled, ui?.installStates?.get(PocketVoiceCatalog.ENGINE))
 
+        installer.gate = CompletableDeferred()
         vm.download(PocketVoiceCatalog.ENGINE)
+        vm.download(PocketVoiceCatalog.ENGINE) // a second tap while it runs
+        installer.gate?.complete(Unit)
         assertEquals(listOf(PocketVoiceCatalog.ENGINE), installer.installs)
     }
 }

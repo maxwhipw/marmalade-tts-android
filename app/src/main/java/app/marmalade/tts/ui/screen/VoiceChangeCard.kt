@@ -75,7 +75,9 @@ fun VoiceChangeCard(
     AnimatedVisibility(visible = ui != null, enter = riseIn(), exit = MarmaladeMotion.collapse) {
         // [modifier] inside, so its spacing folds away with the card.
         Box(modifier) {
-            shown.ui?.let { content ->
+            // Reads ui here, not only the holder, so the content follows
+            // every change (download progress, a line arriving late).
+            (ui ?: shown.ui)?.let { content ->
                 VoiceChangeCardContent(
                     ui = content,
                     onChooseVoice = onChooseVoice,

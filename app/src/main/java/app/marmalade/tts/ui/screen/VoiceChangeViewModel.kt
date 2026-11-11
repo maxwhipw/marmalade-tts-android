@@ -7,6 +7,7 @@ import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.data.db.VoiceMetaDao
 import app.marmalade.tts.install.EngineInstaller
 import app.marmalade.tts.install.InstallState
+import app.marmalade.tts.install.isInFlight
 import app.marmalade.tts.install.isUsableOnDisk
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -84,6 +85,18 @@ class VoiceChangeViewModel @Inject constructor(
      * Engines screen shares; the install's own result adds nothing.
      */
     fun download(engine: String) {
-        viewModelScope.launch { installer.install(engine) {} }
+        // A second tap before the installer reports the download would queue
+        // another install, which starts the download over.
+        if (installer.state(engine).value.isInFlight || !starting.add(engine)) return
+        viewModelScope.launch {
+            try {
+                installer.install(engine) {}
+            } finally {
+                starting.remove(engine)
+            }
+        }
     }
+
+    /** Engines [download] has started and not yet finished. Main thread only. */
+    private val starting = mutableSetOf<String>()
 }
