@@ -7,8 +7,8 @@ internal object VoiceLibraryData {
 
     const val SOURCE_COMMIT: String = "adcc0bd"
 
-    /** Changes with any shipped voice or the ordering; a new value reseeds the voice rows. */
-    const val FINGERPRINT: String = "9e0564a35b64b24b"
+    /** Changes with any shipped voice, retirement or the ordering; a new value reseeds the voice rows. */
+    const val FINGERPRINT: String = "13c83baab49e3a56"
 
     /** The ready voices, by speaker language, then name. */
     val voices: List<SharedVoice> = listOf(
@@ -152,5 +152,12 @@ internal object VoiceLibraryData {
         "de" to "thorsten",
         "fr" to "estelle",
         "pt" to "edresson",
+    )
+
+    /**
+     * Voices that left the library (key -> the key replacing it, null: each
+     * engine's default voice): their rows go and their aliases move ([SharedVoices.retiredVoices]).
+     */
+    val retired: Map<String, String?> = mapOf(
     )
 }

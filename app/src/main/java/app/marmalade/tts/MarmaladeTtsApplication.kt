@@ -18,6 +18,7 @@ import app.marmalade.tts.data.allRetiredVoices
 import app.marmalade.tts.data.migrateRetiredEngines
 import app.marmalade.tts.data.migrateRetiredVoices
 import app.marmalade.tts.data.allRetirements
+import app.marmalade.tts.data.pruneWithdrawnPocketVoices
 import app.marmalade.tts.data.canSpeakOnDisk
 import app.marmalade.tts.data.promoteRetiredVoiceFallbacks
 import app.marmalade.tts.data.resolveRetirements
@@ -180,6 +181,9 @@ class MarmaladeTtsApplication : Application() {
                 PocketLanguages.all.forEach { dao.upsertAll(it.voices) }
                 dao.upsertAll(PocketDevVoiceCatalog.voices)
                 dao.upsertAll(VitsVoiceCatalog.voices)
+                // A shared voice that left the library (#175) loses its rows;
+                // its aliases move with the retirements below.
+                pruneWithdrawnPocketVoices(dao)
                 // Built-in effects. REPLACE-on-conflict refreshes them on each
                 // bump; user-created effects (other ids) are untouched, and
                 // built-ins are read-only in the UI so this can't clobber user

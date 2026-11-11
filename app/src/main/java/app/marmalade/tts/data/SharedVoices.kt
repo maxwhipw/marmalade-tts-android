@@ -141,6 +141,29 @@ object SharedVoices {
     fun accentLanguage(engine: String, key: String): String? =
         byKey[key]?.language?.takeIf { it != languageOf(engine) }
 
+    /** The engines that offer the shared voices: English Pocket and every Pocket language. */
+    val engines: List<String> get() = listOf(PocketVoiceCatalog.ENGINE) + PocketLanguages.all.map { it.engine }
+
+    /**
+     * Voices that left the library ([VoiceLibraryData.retired]: a donor
+     * withdrew, or the voice can't ship any more) on every engine that offered
+     * them, retired id → replacement id; [allRetirements] moves their aliases.
+     */
+    val retiredVoices: Map<String, String> by lazy { retirementsFor(VoiceLibraryData.retired) }
+
+    /**
+     * [retired] (key → replacement key, null: the engine's default) as voice
+     * ids per engine: the replacement where the engine offers it, else the
+     * engine's default voice ([PocketLanguages.defaultVoiceKeyFor]).
+     */
+    internal fun retirementsFor(retired: Map<String, String?>): Map<String, String> =
+        engines.flatMap { engine ->
+            val offered = forEngine(engine).mapTo(HashSet()) { it.key }
+            retired.map { (key, to) ->
+                "$engine:$key" to "$engine:${to?.takeIf { it in offered } ?: PocketLanguages.defaultVoiceKeyFor(engine)}"
+            }
+        }.toMap()
+
     /** True when [key] is offered by more than one engine, so a user's choice of it can follow them across languages. */
     fun isShared(key: String): Boolean {
         val voice = byKey[key] ?: return false

@@ -95,6 +95,18 @@ class PocketEngineInstallCheckTest {
     }
 
     @Test
+    fun `a voice the catalog no longer offers renders with the default even with its files on disk`() {
+        // #175: a voice that left the library stays in an older download;
+        // the engine must stop speaking it.
+        File(dir, "voices/withdrawn.wav").writeText("x")
+        File(dir, "voice_cache").mkdirs()
+        File(dir, "voice_cache/gone.emb").writeText("x")
+        assertEquals("alba", engine().voiceToRender("${PocketVoiceCatalog.ENGINE}:withdrawn"))
+        assertEquals("alba", engine().voiceToRender("${PocketVoiceCatalog.ENGINE}:gone"))
+        assertFalse("withdrawn" in engine().installedVoiceKeys())
+    }
+
+    @Test
     fun `a retired voice renders as its replacement, or the default when the install lacks it`() {
         // v21 carries azelma's WAV but no mary: the engine never speaks Azelma
         // (#160), and with no Mary on disk it speaks the default, Alba.

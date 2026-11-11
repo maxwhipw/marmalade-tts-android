@@ -47,6 +47,32 @@ class SharedVoicesTest {
     }
 
     @Test
+    fun `a voice that left the library retires to its replacement where the engine offers it, else the engine's default`() {
+        val en = PocketVoiceCatalog.ENGINE
+        val ja = PocketLanguages.JAPANESE.engine
+        val hi = PocketLanguages.HINDI.engine
+        val retired = SharedVoices.retirementsFor(mapOf("gone" to "rita", "gone_too" to null, "gone_ja" to "kurage"))
+        assertEquals("$ja:rita", retired["$ja:gone"])
+        assertEquals("$en:alba", retired["$en:gone_too"])
+        assertEquals("$hi:rasa_female", retired["$hi:gone_too"])
+        assertEquals("$ja:kurage", retired["$ja:gone_ja"])
+        assertEquals("kurage is Japanese's own", "$en:alba", retired["$en:gone_ja"])
+        assertEquals(3 * SharedVoices.engines.size, retired.size)
+        // What ships: no retired key is still offered, every replacement is a library voice.
+        assertTrue(VoiceLibraryData.retired.keys.none { SharedVoices.byKey(it) != null })
+        assertTrue(VoiceLibraryData.retired.values.all { it == null || it in VoiceLibraryData.voices.map { v -> v.key } })
+        assertTrue(SharedVoices.retiredVoices.keys.all { it in allRetirements })
+    }
+
+    @Test
+    fun `a key starting with a digit works like any other`() {
+        assertEquals("2181", SharedVoices.byKey("2181")!!.key)
+        val row = VoiceMeta("${PocketVoiceCatalog.ENGINE}:2181", PocketVoiceCatalog.ENGINE, "2181", "x", 24000, null)
+        assertEquals("fr", VoiceAccents.languageOf(row))
+        assertTrue("2181" in PocketLanguages.FRENCH.voiceKeys)
+    }
+
+    @Test
     fun `every Pocket engine offers every library voice`() {
         for (engine in listOf(PocketVoiceCatalog.ENGINE) + PocketLanguages.all.map { it.engine }) {
             assertTrue(engine, keys(engine).containsAll(VoiceLibraryData.voices.map { it.key }))

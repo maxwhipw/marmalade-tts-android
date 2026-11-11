@@ -17,6 +17,12 @@ config.json maps licence strings to the app's licence ids and lists ready
 voices the app can't ship yet (the app must carry every voice's licence text);
 an unknown licence stops the sync.
 
+A voice that leaves the library (a donor withdraws, or it's excluded) must be
+listed in config.json's `retired` (key -> the key that replaces it, or null
+for each engine's default voice): the app deletes its rows and moves every
+alias on it to the replacement. The sync stops if a voice the last sync
+shipped is gone and not retired.
+
 usage: sync_library.py [--library ~/coding/data-curator/library]
 """
 import argparse, hashlib, json, re, subprocess, sys
@@ -31,6 +37,12 @@ MD_OUT = ROOT / "LICENSES/pocket-voices.md"
 KEY = re.compile(r"^[a-z0-9_]+$")
 SHA = re.compile(r"^[0-9a-f]{64}$")
 LANG = re.compile(r"^[a-z]{2,3}$")
+
+
+def check(ok, message):
+    """A guard that `python -O` can't skip, unlike assert."""
+    if not ok:
+        sys.exit(message)
 
 
 def kt(s):
@@ -73,11 +85,11 @@ def main():
         if key in config["exclude"]:
             skipped.append((key, config["exclude"][key]))
             continue
-        assert KEY.match(key), f"{f}: bad key {key!r}"
-        assert SHA.match(m["sha256"]), f"{key}: bad sha256"
-        assert m["clip_path"].startswith("build-host:"), f"{key}: clip_path {m['clip_path']!r}"
-        assert LANG.match(m["language"]), f"{key}: language {m['language']!r}"
-        assert m["gender"] in ("female", "male", "unknown"), f"{key}: gender {m['gender']!r}"
+        check(KEY.match(key), f"{f}: bad key {key!r}")
+        check(SHA.match(m["sha256"]), f"{key}: bad sha256")
+        check(m["clip_path"].startswith("build-host:"), f"{key}: clip_path {m['clip_path']!r}")
+        check(LANG.match(m["language"]), f"{key}: language {m['language']!r}")
+        check(m["gender"] in ("female", "male", "unknown"), f"{key}: gender {m['gender']!r}")
         lic = config["licences"].get(m["licence"])
         if lic is None:
             sys.exit(f"{key}: licence {m['licence']!r} isn't in config.json; add it or exclude the voice")
@@ -104,12 +116,21 @@ def main():
         })
     voices.sort(key=lambda v: (v["language"], v["name"].lower(), v["key"]))
     keys = [v["key"] for v in voices]
-    assert len(keys) == len(set(keys)), "duplicate keys"
+    check(len(keys) == len(set(keys)), "duplicate keys")
     featured = config["featured"]
     for lang, key in featured.items():
-        assert any(v["key"] == key and v["language"] == lang for v in voices), f"featured {lang}: {key} isn't a ready {lang} voice"
-    # Changes whenever a shipped voice or the ordering does: the app reseeds its voice rows on a new value.
-    fingerprint = hashlib.sha256(json.dumps([voices, related, featured], sort_keys=True).encode()).hexdigest()[:16]
+        check(any(v["key"] == key and v["language"] == lang for v in voices), f"featured {lang}: {key} isn't a ready {lang} voice")
+    retired = config["retired"]
+    live = set(keys) | set(config["kept"])
+    for key, to in retired.items():
+        check(key not in live, f"retired {key} is still shipped (library or kept)")
+        check(to is None or to in keys, f"retired {key}: replacement {to!r} isn't a shipped library voice")
+    if JSON_OUT.exists():
+        previous = {v["key"] for v in json.loads(JSON_OUT.read_text())["voices"]}
+        gone = sorted(previous - live - set(retired))
+        check(not gone, f"{', '.join(gone)} left the library; add each to config.json's retired (key -> replacement or null)")
+    # Changes whenever a shipped voice, a retirement or the ordering does: the app reseeds its voice rows on a new value.
+    fingerprint = hashlib.sha256(json.dumps([voices, related, featured, retired], sort_keys=True).encode()).hexdigest()[:16]
 
     JSON_OUT.write_text(json.dumps({
         "_generated": f"by scripts/voice-library/sync_library.py from data-curator {commit}; do not edit",
@@ -127,7 +148,7 @@ def main():
         "",
         f"    const val SOURCE_COMMIT: String = {kt(commit)}",
         "",
-        "    /** Changes with any shipped voice or the ordering; a new value reseeds the voice rows. */",
+        "    /** Changes with any shipped voice, retirement or the ordering; a new value reseeds the voice rows. */",
         f"    const val FINGERPRINT: String = {kt(fingerprint)}",
         "",
         "    /** The ready voices, by speaker language, then name. */",
@@ -156,6 +177,17 @@ def main():
     ]
     for lang in sorted(featured):
         lines.append(f"        {kt(lang)} to {kt(featured[lang])},")
+    lines += [
+        "    )",
+        "",
+        "    /**",
+        "     * Voices that left the library (key -> the key replacing it, null: each",
+        "     * engine's default voice): their rows go and their aliases move ([SharedVoices.retiredVoices]).",
+        "     */",
+        "    val retired: Map<String, String?> = mapOf(",
+    ]
+    for key in sorted(retired):
+        lines.append(f"        {kt(key)} to {kt(retired[key])},")
     lines += ["    )", "}", ""]
     KT_OUT.write_text("\n".join(lines))
 

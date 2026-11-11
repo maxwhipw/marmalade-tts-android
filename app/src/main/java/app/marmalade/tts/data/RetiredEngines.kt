@@ -2,6 +2,7 @@ package app.marmalade.tts.data
 
 import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.data.db.VoiceMetaDao
+import app.marmalade.tts.engine.PocketEngine
 import app.marmalade.tts.engine.pocket.PocketVoiceFiles
 import java.io.File
 import kotlinx.coroutines.flow.first
@@ -80,15 +81,37 @@ private fun pocketDefaultKey(engine: String): String = PocketLanguages.defaultVo
  * Every catalog's retired voices (retired id → [Retirement]): what
  * [migrateRetiredVoices] applies at start, what system TTS and the in-app
  * resolver speak a voice id naming a retired voice with ([liveVoiceId]).
- * Kokoro's go to other engines (#171); the rest stay on their own.
+ * Kokoro's go to other engines (#171); the rest stay on their own, the
+ * shared voices that left the library (#175) included.
  */
 internal val allRetirements: Map<String, Retirement> =
     (
         PocketVoiceCatalog.retiredVoices + PocketDevVoiceCatalog.retiredVoices +
-            PocketLanguages.all.fold(emptyMap<String, String>()) { acc, language -> acc + language.retiredVoices }
+            PocketLanguages.all.fold(emptyMap<String, String>()) { acc, language -> acc + language.retiredVoices } +
+            SharedVoices.retiredVoices
         ).mapValues { (_, to) -> pocketRetirement(to) } +
         VitsVoiceCatalog.retiredVoices.mapValues { (_, to) -> Retirement(to) } +
         KokoroDirectVoiceCatalog.retirements
+
+/**
+ * Delete the Pocket voice rows their engine no longer offers (#175: a voice
+ * that left the library, say a donor withdrew). The reseed only upserts, so
+ * without this a dropped voice stayed listed, without a credit, and a phone
+ * whose download still has its embedding kept speaking it. Clones stay (they
+ * aren't catalog voices), and so do [retired] ids, which [migrateRetiredVoices]
+ * deletes once their aliases have moved. Runs with the reseed.
+ */
+internal suspend fun pruneWithdrawnPocketVoices(voices: VoiceMetaDao, retired: Set<String> = allRetirements.keys) {
+    for (engine in SharedVoices.engines) {
+        val offered = PocketVoiceFiles.offeredKeys(engine)
+        voices.getByEngine(engine).first()
+            .filter { row ->
+                val key = row.id.substringAfter(':')
+                key !in offered && row.id !in retired && !key.startsWith(PocketEngine.CLONED_VOICE_PREFIX)
+            }
+            .forEach { voices.deleteById(it.id) }
+    }
+}
 
 /** Each retired voice's [Retirement.target], whatever the install: the voices chosen for them. */
 internal val allRetiredVoices: Map<String, String> = allRetirements.mapValues { it.value.target }
