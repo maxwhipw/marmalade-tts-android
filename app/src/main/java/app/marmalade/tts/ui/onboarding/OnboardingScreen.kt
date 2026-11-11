@@ -240,7 +240,7 @@ fun OnboardingScreen(
                         aliasOnEntry = aliasOnEntry,
                         onPrepare = viewModel::prepareVoiceStep,
                         onPick = viewModel::pickVoice,
-                        onTogglePreview = viewModel::togglePreview,
+                        onTogglePreview = { viewModel.togglePreview(it) },
                         onStopPreview = viewModel::stopPreview,
                         onUse = viewModel::useVoice,
                         onFinish = { viewModel.skipVoiceStep() },

@@ -44,7 +44,6 @@
     <!-- Preview errors -->
     <string name="voices_error_preview_failed">試聴に失敗しました</string>
     <string name="voices_error_unknown">不明なエラー</string>
-    <string name="voices_preview_phrase">こんにちは、%1$s です。</string>
     <string name="voices_latency_instant">瞬時</string>
     <string name="voices_latency_quick">高速</string>
     <string name="voices_latency_slow">低速</string>

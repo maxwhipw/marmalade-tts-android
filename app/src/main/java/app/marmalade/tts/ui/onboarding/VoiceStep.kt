@@ -87,7 +87,7 @@ internal fun ChooseVoiceStep(
     aliasOnEntry: Boolean,
     onPrepare: () -> Unit,
     onPick: (String) -> Unit,
-    onTogglePreview: (VoiceMeta, String) -> Unit,
+    onTogglePreview: (VoiceMeta) -> Unit,
     onStopPreview: () -> Unit,
     onUse: () -> Unit,
     onFinish: () -> Unit,
@@ -100,7 +100,6 @@ internal fun ChooseVoiceStep(
 
     // Sections the user opened with "Show N more".
     var expanded by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    val phrase = stringResource(R.string.voices_preview_phrase)
 
     Column(
         modifier = Modifier
@@ -177,7 +176,7 @@ internal fun ChooseVoiceStep(
                             // An engine whose model went missing can't play a sample.
                             canPlay = (previewState as? PreviewState.ModelMissing)?.engineName != voice.engine,
                             onPick = { onPick(voice.id) },
-                            onToggle = { onTogglePreview(voice, phrase.format(voice.spokenName)) },
+                            onToggle = { onTogglePreview(voice) },
                         )
                     }
                     if (!showAll) {

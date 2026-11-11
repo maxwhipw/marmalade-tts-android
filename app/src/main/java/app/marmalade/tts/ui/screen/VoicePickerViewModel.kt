@@ -7,6 +7,7 @@ import app.marmalade.tts.audio.SpeechPlayer
 import app.marmalade.tts.data.InstalledVoiceAssets
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.LatencyBucket
+import app.marmalade.tts.data.PreviewLines
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.VoiceLatencySource
 import app.marmalade.tts.data.VoicePathResolver
@@ -320,10 +321,10 @@ class VoicePickerViewModel @Inject constructor(
 
     /**
      * Play/stop a short canned phrase in [voice] so the user can hear it
-     * before choosing. One at a time: another voice takes over. Phrasing the
-     * sentence with the voice's own name doubles as a bit of personality.
+     * before choosing, in the language it will speak ([PreviewLines]). One at
+     * a time: another voice takes over.
      */
-    fun togglePreview(voice: VoiceMeta, phrase: String = "Hello, I'm ${voice.spokenName}.") {
+    fun togglePreview(voice: VoiceMeta, phrase: String = PreviewLines.lineFor(voice)) {
         if (canPreview(voice)) previewer.toggle(voice, phrase)
     }
 

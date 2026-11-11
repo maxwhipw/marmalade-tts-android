@@ -46,7 +46,6 @@
     <!-- Preview errors -->
     <string name="voices_error_preview_failed">Échec de l\'aperçu</string>
     <string name="voices_error_unknown">Erreur inconnue</string>
-    <string name="voices_preview_phrase">Bonjour, je suis %1$s.</string>
     <string name="voices_latency_instant">Instantané</string>
     <string name="voices_latency_quick">Rapide</string>
     <string name="voices_latency_slow">Lent</string>

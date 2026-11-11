@@ -9,6 +9,7 @@ import app.marmalade.tts.audio.EffectPreset
 import app.marmalade.tts.audio.SpeechPlayer
 import app.marmalade.tts.data.InstalledVoiceAssets
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
+import app.marmalade.tts.data.PreviewLines
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.pickableVoices
 import app.marmalade.tts.data.db.VoiceAlias
@@ -791,7 +792,7 @@ class OnboardingViewModel internal constructor(
      * MarmaladeSynthService). Every voice here is on-device, so no cloud
      * guard is needed. Hearing a voice never picks it.
      */
-    fun togglePreview(voice: VoiceMeta, phrase: String) {
+    fun togglePreview(voice: VoiceMeta, phrase: String = PreviewLines.lineFor(voice)) {
         previewer.toggle(voice, phrase)
     }
 

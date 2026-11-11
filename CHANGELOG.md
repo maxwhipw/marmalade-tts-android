@@ -166,6 +166,12 @@ This project follows [Semantic Versioning](https://semver.org/).
   reason; a downloaded copy is deleted, and its voices move to Jenny.
 
 ### Fixed
+- **Voice previews speak the voice's language** (#182): a preview used to say
+  "Hello, I'm …" in the app's language, so on an English phone Pocket TTS
+  Hindi spelled the English out letter by letter and the Japanese and Chinese
+  voices read English. Each language now has its own short line, in the
+  language the engine will speak (a French voice on Pocket TTS Spanish
+  previews in Spanish).
 - **Other apps no longer see the retired Kokoro voices after the update**:
   on the first start after updating, the voice list the app gives other apps
   (screen readers, system settings) could still name Kokoro's English,

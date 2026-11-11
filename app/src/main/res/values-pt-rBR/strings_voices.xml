@@ -46,7 +46,6 @@
     <!-- Erros de prévia -->
     <string name="voices_error_preview_failed">Falha na prévia</string>
     <string name="voices_error_unknown">Erro desconhecido</string>
-    <string name="voices_preview_phrase">Olá, eu sou %1$s.</string>
     <string name="voices_latency_instant">Instantânea</string>
     <string name="voices_latency_quick">Rápida</string>
     <string name="voices_latency_slow">Lenta</string>

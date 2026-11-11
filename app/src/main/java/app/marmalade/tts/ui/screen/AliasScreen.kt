@@ -375,7 +375,6 @@ fun AliasScreen(
     }
 
     if (pickerState.isOpen) {
-        val previewPhrase = stringResource(R.string.voices_preview_phrase)
         VoicePickerSheet(
             state = pickerState,
             tree = voiceTree,
@@ -389,11 +388,7 @@ fun AliasScreen(
             onDismiss = viewModel::dismissVoicePicker,
             previewState = previewState,
             canPreview = viewModel::canPreview,
-            onTogglePreview = { voice ->
-                // spokenName, not displayName — espeak reads a Kokoro flag
-                // emoji out loud ("United States Adam").
-                viewModel.togglePreview(voice, previewPhrase.format(voice.spokenName))
-            },
+            onTogglePreview = { voice -> viewModel.togglePreview(voice) },
         )
     }
 
