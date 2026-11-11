@@ -679,7 +679,22 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   (`VoiceAccents`, in `VoiceCreditLine`). Licences: one generated
   `LicenseCatalog` entry per licence (`sharedVoiceComponents`); config.json
   excludes ready voices whose licence text the app lacks. `SharedVoicesTest`
-  is the guard (Mary = donor 3973; no Kyutai VCTK sha; app = manifests).
+  is the guard (Mary = donor 3973; no Kyutai VCTK sha; app = manifests;
+  each engine's voices and shas = the built bundles in `bundles.json`, so a
+  resync without a rebuild fails the gate).
+  **A voice that leaves the library** (a donor withdraws; consent) goes in
+  config.json's `retired` (key → replacement key, or null for each engine's
+  default); the sync refuses to drop a shipped key that isn't listed. It
+  becomes `VoiceLibraryData.retired` → `SharedVoices.retiredVoices` →
+  `allRetirements`, so aliases move. The reseed also deletes Pocket rows
+  their engine no longer offers (`pruneWithdrawnPocketVoices`; clones and
+  retired ids stay), and PocketEngine won't speak a key outside
+  `PocketVoiceFiles.offeredKeys` even when an older download still has its
+  file. Embedding-only voices can't be rebuilt: a damaged `.emb` with no WAV
+  fails the request and stays put, and the install check
+  (`PocketVoiceFiles.embIsWhole`) calls the download Corrupt so the user is
+  offered a reinstall. The scripts use explicit checks, never `assert`
+  (`python -O` skips those).
 - **Pocket voice sources** (#30 research, #38 shipped): v27 adds mary,
   rita, stephen, ramone (CC0 Kyutai Unmute donors `3973`,
   `spanish-limaperu`, `thepolishdane`, `floyd2026`; the published
