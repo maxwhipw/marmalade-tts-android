@@ -23,7 +23,7 @@ import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VitsVoiceCatalog
-import app.marmalade.tts.data.allRetiredVoices
+import app.marmalade.tts.data.liveVoiceId
 import app.marmalade.tts.data.isVoiceReleased
 import app.marmalade.tts.engine.vits.VitsDirectEngine
 import app.marmalade.tts.install.EngineInstaller
@@ -494,11 +494,12 @@ class MarmaladeTtsService : TextToSpeechService() {
     override fun onIsValidVoiceName(voiceName: String?): Int = onLoadVoice(voiceName)
 
     /**
-     * [voiceName], or its replacement when its catalog retired it (issue #2:
-     * Kokoro's `af_sky` → `af_heart`): a client that saved the old name keeps
-     * speaking, with the voice its aliases were moved to.
+     * [voiceName], or its replacement when its catalog retired it: the voice
+     * its aliases were moved to, on another engine for Kokoro's (#171), and
+     * a fallback when this install lacks that one ([liveVoiceId]). A client
+     * that saved the old name keeps speaking.
      */
-    private fun liveVoiceName(voiceName: String): String = allRetiredVoices[voiceName] ?: voiceName
+    private fun liveVoiceName(voiceName: String): String = liveVoiceId(voiceName, filesDir)
 
     public override fun onGetDefaultVoiceNameFor(
         lang: String?,
@@ -1010,11 +1011,19 @@ class MarmaladeTtsService : TextToSpeechService() {
                 null
             }
         }
-        if (resolved != null) return applyClientRate(request, resolved)
+        // An alias or per-app route still on a retired voice (start-up's
+        // migration hasn't run yet) speaks its replacement too.
+        if (resolved != null) {
+            val live = resolved.copy(
+                voiceId = liveVoiceName(resolved.voiceId),
+                fallbackVoiceId = resolved.fallbackVoiceId?.let(::liveVoiceName),
+            )
+            return applyClientRate(request, live)
+        }
 
         // 4. Absolute fallback (no primary alias yet: setup unfinished) — an
         // installed voice with unchanged speed and no effect: the advertised
-        // English default (Kitten's when it is installed), else any installed
+        // English default (Pocket's, else Kitten's, #171), else any installed
         // voice. The APK carries no engine (#112), so Kitten may be missing.
         val advertised = installedVoices()
         return applyClientRate(
@@ -1456,9 +1465,9 @@ class MarmaladeTtsService : TextToSpeechService() {
         /**
          * The voice [onGetDefaultVoiceNameFor] names for an English request,
          * out of [advertised] (what [onGetVoices] lists): the primary alias's
-         * voice, else the catalog default, else the installed English voice
-         * [localeDefaultVoice] picks for [country]; null when no English
-         * voice is installed.
+         * voice, else Pocket's English default (#171), else Kitten's catalog
+         * default, else the installed English voice [localeDefaultVoice] picks
+         * for [country]; null when no English voice is installed.
          *
          * Never a voice [advertised] lacks (#108): the framework looks the
          * name up in the voice list, so an unlisted one (a primary on an
@@ -1477,6 +1486,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         ): String? {
             fun listed(id: String?) = id?.takeIf { v -> advertised.any { it.id == v } }
             return listed(primaryVoiceId)
+                ?: listed(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
                 ?: listed(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
                 ?: localeDefaultVoice(TtsLocales.BASELINE_LANGUAGE, country, advertised)?.id
         }

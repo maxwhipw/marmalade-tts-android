@@ -3,6 +3,7 @@ package app.marmalade.tts.data
 import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.data.db.VoiceMetaDao
 import app.marmalade.tts.engine.pocket.PocketVoiceFiles
+import java.io.File
 import kotlinx.coroutines.flow.first
 
 /**
@@ -41,44 +42,92 @@ internal suspend fun migrateRetiredEngines(
 }
 
 /**
- * Every catalog's retired voices (retired id → replacement id): what
- * [migrateRetiredVoices] applies at start, and what system TTS speaks a
- * request naming a retired voice with (`MarmaladeTtsService`).
+ * Where a retired voice goes: [target], the voice chosen for it, or, when
+ * this install can't speak that, the first of [fallbacks] it can (#171). A
+ * target on another engine (Kokoro's English voices → Pocket) usually has an
+ * installed fallback (Kitten); when nothing in the chain can speak, the
+ * target stands, and the voices-changed card (#170) offers its download.
  */
-internal val allRetiredVoices: Map<String, String> =
-    PocketVoiceCatalog.retiredVoices + PocketDevVoiceCatalog.retiredVoices +
-        PocketLanguages.all.fold(emptyMap<String, String>()) { acc, language -> acc + language.retiredVoices } +
-        KokoroDirectVoiceCatalog.retiredVoices + VitsVoiceCatalog.retiredVoices
-
-/**
- * [retired] with each Pocket replacement this install can't speak swapped for
- * its engine's default voice (#160). An older English Pocket download (v21)
- * has no Mary, and the engine speaks a missing voice as Alba (#44), so a VCTK
- * alias would sit on Mary while speaking Alba and the moves record would name
- * the wrong voice; this way the alias, the record and the sound all say Alba.
- * [canSpeak] is true for a voice id whose files the install has, or whose
- * engine isn't installed at all (the catalog mapping stands: a fresh install
- * is current). Other engines' entries pass through.
- */
-internal fun pocketRetirementsOnDisk(
-    retired: Map<String, String>,
-    canSpeak: (voiceId: String) -> Boolean,
-): Map<String, String> = retired.mapValues { (_, to) ->
-    val engine = to.substringBefore(':')
-    val pocket = PocketLanguages.isPocket(engine) || engine == PocketDevVoiceCatalog.ENGINE
-    if (!pocket || canSpeak(to)) to else "$engine:${PocketVoiceFiles.DEFAULT_KEY}"
+data class Retirement(val target: String, val fallbacks: List<String> = emptyList()) {
+    /** The voice to use on an install where [canSpeak] tells which voices have their files. */
+    fun resolve(canSpeak: (voiceId: String) -> Boolean): String =
+        (listOf(target) + fallbacks).firstOrNull(canSpeak) ?: target
 }
 
 /**
+ * A Pocket retirement on [target]'s engine: that engine's default voice is
+ * the fallback (#160: a v21 English Pocket has no Mary and speaks a missing
+ * voice as Alba, #44, so the alias, the moves record and the sound agree).
+ */
+private fun pocketRetirement(target: String): Retirement {
+    val default = "${target.substringBefore(':')}:${PocketVoiceFiles.DEFAULT_KEY}"
+    return Retirement(target, listOfNotNull(default.takeIf { it != target }))
+}
+
+/**
+ * Every catalog's retired voices (retired id → [Retirement]): what
+ * [migrateRetiredVoices] applies at start, what system TTS and the in-app
+ * resolver speak a voice id naming a retired voice with ([liveVoiceId]).
+ * Kokoro's go to other engines (#171); the rest stay on their own.
+ */
+internal val allRetirements: Map<String, Retirement> =
+    (
+        PocketVoiceCatalog.retiredVoices + PocketDevVoiceCatalog.retiredVoices +
+            PocketLanguages.all.fold(emptyMap<String, String>()) { acc, language -> acc + language.retiredVoices }
+        ).mapValues { (_, to) -> pocketRetirement(to) } +
+        VitsVoiceCatalog.retiredVoices.mapValues { (_, to) -> Retirement(to) } +
+        KokoroDirectVoiceCatalog.retirements
+
+/** Each retired voice's [Retirement.target], whatever the install: the voices chosen for them. */
+internal val allRetiredVoices: Map<String, String> = allRetirements.mapValues { it.value.target }
+
+/** [retirements] resolved for an install where [canSpeak] tells which voices have their files. */
+internal fun resolveRetirements(
+    retirements: Map<String, Retirement>,
+    canSpeak: (voiceId: String) -> Boolean,
+): Map<String, String> = retirements.mapValues { it.value.resolve(canSpeak) }
+
+/**
+ * Whether the install under [filesDir] has [voiceId]'s files: its engine's
+ * directory, a Pocket voice's reference or embedding as well, a VITS voice's
+ * pack. Stat calls only, cheap enough per request. What [Retirement.resolve]
+ * asks at start ([migrateRetiredVoices]) and per request ([liveVoiceId]).
+ */
+internal fun canSpeakOnDisk(filesDir: File, voiceId: String): Boolean {
+    val engine = voiceId.substringBefore(':', missingDelimiterValue = "")
+    val dir = File(filesDir, "engines/$engine")
+    if (engine.isEmpty() || !dir.isDirectory) return false
+    return when {
+        PocketLanguages.isPocket(engine) || engine == PocketDevVoiceCatalog.ENGINE ->
+            PocketVoiceFiles.has(dir, voiceId.substringAfter(':'))
+        engine == VitsVoiceCatalog.ENGINE ->
+            VitsVoiceCatalog.packIdOf(voiceId)?.let { File(dir, "packs/$it").isDirectory } == true
+        else -> true
+    }
+}
+
+/**
+ * [voiceId], or what its [Retirement] resolves to on the install under
+ * [filesDir] when it was retired: the voice system TTS and the in-app
+ * resolver speak, so a client or an alias still naming a retired voice
+ * (before start-up's migration has run, or a client that saved the name)
+ * never reaches the retired voice's engine with it.
+ */
+internal fun liveVoiceId(voiceId: String, filesDir: File): String =
+    allRetirements[voiceId]?.resolve { canSpeakOnDisk(filesDir, it) } ?: voiceId
+
+/**
  * Move everything that points at a retired voice onto its replacement
- * (retired voice id → replacement voice id, same engine), the voice-level
- * twin of [migrateRetiredEngines] (issue #19: Pocket's `marius` dropped for
- * quality, replaced by `alba`). Aliases move with
- * [VoiceAliasDao.repointVoice] and keep their ids, so the primary alias,
- * per-app routes and fallback pointers follow them; the default voice moves
- * the same way; the retired voice rows go, so nothing offers them. What
- * moved is added to [SettingsRepository.retiredVoiceMoves] for a one-time
- * notice (#160).
+ * (retired voice id → replacement voice id, [resolveRetirements]), the
+ * voice-level twin of [migrateRetiredEngines] (issue #19: Pocket's `marius`
+ * dropped for quality, replaced by `alba`). Aliases move with
+ * [VoiceAliasDao.repointVoice], engine and all (#171: across engines), and
+ * keep their ids, so the primary alias, per-app routes and fallback pointers
+ * follow them; the default voice moves the same way; the retired voice rows
+ * go, so nothing offers them. What moved is added to
+ * [SettingsRepository.retiredVoiceMoves] for a one-time notice (#160), with
+ * the voice chosen for it ([intended], a [Retirement.target]) when the
+ * install could only take a fallback.
  * Idempotent (a second run finds nothing to move) and a no-op for an empty
  * [retired].
  */
@@ -87,44 +136,91 @@ internal suspend fun migrateRetiredVoices(
     aliases: VoiceAliasDao,
     voices: VoiceMetaDao,
     settings: SettingsRepository,
+    intended: Map<String, String> = emptyMap(),
 ) {
     if (retired.isEmpty()) return
+    fun move(alias: String?, from: String, to: String) =
+        RetiredVoiceMove(alias, from, to, intended[from]?.takeIf { it != to })
     val defaultVoice = settings.defaultVoiceId.first()
     val moved = aliases.getAll().first().mapNotNull { alias ->
-        retired[alias.voiceId]?.let { RetiredVoiceMove(alias.name, alias.voiceId, it) }
-    } + listOfNotNull(retired[defaultVoice]?.let { RetiredVoiceMove(aliasName = null, from = defaultVoice, to = it) })
+        retired[alias.voiceId]?.let { move(alias.name, alias.voiceId, it) }
+    } + listOfNotNull(retired[defaultVoice]?.let { move(null, defaultVoice, it) })
     // Recorded before anything moves: a start cut short after the moves would
     // lose the record for good (the next start finds nothing to move), while
     // one cut short before them only records the same moves again, which
     // addRetiredVoiceMoves drops.
     settings.addRetiredVoiceMoves(moved)
-    for ((from, to) in retired) aliases.repointVoice(from, to)
+    for ((from, to) in retired) aliases.repointVoice(from, to, engineOf(to))
     retired[defaultVoice]?.let { settings.setDefaultVoiceId(it) }
     for (from in retired.keys) voices.deleteById(from)
 }
 
 /**
+ * Finish the moves that could only take a fallback (#171): once the install
+ * can speak a move's [RetiredVoiceMove.intended] voice (the user downloaded
+ * Pocket), the alias still on the fallback, and the default voice, go to it,
+ * and the record says so. An alias the user has since pointed elsewhere, or
+ * deleted, stays as it is. Every start, after [migrateRetiredVoices]; the
+ * voices-changed card (#170) can run it after a download too. Idempotent.
+ */
+internal suspend fun promoteRetiredVoiceFallbacks(
+    canSpeak: (voiceId: String) -> Boolean,
+    aliases: VoiceAliasDao,
+    settings: SettingsRepository,
+) {
+    val ready = settings.retiredVoiceMoves.first().filter { move -> move.intended?.let(canSpeak) == true }
+    if (ready.isEmpty()) return
+    val all = aliases.getAll().first()
+    val defaultVoice = settings.defaultVoiceId.first()
+    for (move in ready) {
+        val target = move.intended ?: continue
+        if (move.aliasName == null) {
+            if (defaultVoice == move.to) settings.setDefaultVoiceId(target)
+        } else {
+            all.firstOrNull { it.name == move.aliasName && it.voiceId == move.to }
+                ?.let { aliases.upsert(it.copy(voiceId = target, engine = engineOf(target))) }
+        }
+    }
+    settings.updateRetiredVoiceMoves { moves ->
+        moves.map { move -> if (move in ready) move.copy(to = move.intended!!, intended = null) else move }
+    }
+}
+
+private fun engineOf(voiceId: String): String = voiceId.substringBefore(':')
+
+/**
  * One thing start-up moved off a retired voice: the alias named
  * [aliasName], or the default voice when that is null, went from voice id
- * [from] to [to].
+ * [from] to [to]. [intended] is the voice chosen for it when the install
+ * couldn't speak that one and [to] is a fallback (#171: an English Kokoro
+ * voice → Pocket's Mary, Kitten's Rosie meanwhile); null when [to] is the
+ * chosen voice. [promoteRetiredVoiceFallbacks] moves it on once it can.
  */
-data class RetiredVoiceMove(val aliasName: String?, val from: String, val to: String) {
+data class RetiredVoiceMove(
+    val aliasName: String?,
+    val from: String,
+    val to: String,
+    val intended: String? = null,
+) {
     internal companion object {
         // Control characters no alias name or voice id contains: one record
-        // per move, three fields each (an empty name is the default voice).
+        // per move, three fields each (an empty name is the default voice),
+        // and a fourth, [intended], only when set, so a record written
+        // before #171 reads the same.
         private const val RECORD = '\u001E'
         private const val FIELD = '\u001F'
 
         fun encode(moves: List<RetiredVoiceMove>): String =
             moves.joinToString(RECORD.toString()) { move ->
-                listOf(move.aliasName.orEmpty(), move.from, move.to).joinToString(FIELD.toString())
+                (listOf(move.aliasName.orEmpty(), move.from, move.to) + listOfNotNull(move.intended))
+                    .joinToString(FIELD.toString())
             }
 
         fun decode(stored: String?): List<RetiredVoiceMove> =
             stored.orEmpty().split(RECORD).mapNotNull { record ->
                 val fields = record.split(FIELD)
-                if (fields.size != 3) return@mapNotNull null
-                RetiredVoiceMove(fields[0].ifEmpty { null }, fields[1], fields[2])
+                if (fields.size !in 3..4) return@mapNotNull null
+                RetiredVoiceMove(fields[0].ifEmpty { null }, fields[1], fields[2], fields.getOrNull(3))
             }
     }
 }

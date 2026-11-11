@@ -52,6 +52,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -118,6 +119,12 @@ class MarmaladeTtsServiceTest {
             rulesByName = PreprocessingRules.ALL.associateBy { it.name },
         )
         service = MarmaladeTtsService()
+        // A real base context, so filesDir resolves: liveVoiceId reads it to
+        // see which engines a retired voice's replacements are installed on.
+        android.content.ContextWrapper::class.java
+            .getDeclaredMethod("attachBaseContext", Context::class.java)
+            .apply { isAccessible = true }
+            .invoke(service, ctx)
         // Inject by reflection — Hilt isn't running so the @Inject lateinit
         // vars are unset. Reflection bypasses the lateinit "isInitialized"
         // guard. We only set the fields these tests exercise: an engine
@@ -216,7 +223,7 @@ class MarmaladeTtsServiceTest {
         override suspend fun upsert(alias: app.marmalade.tts.data.db.VoiceAlias) = Unit
         override suspend fun delete(id: String) = Unit
         override suspend fun repointEngine(fromEngine: String, toEngine: String) = Unit
-        override suspend fun repointVoice(fromVoiceId: String, toVoiceId: String) = Unit
+        override suspend fun repointVoice(fromVoiceId: String, toVoiceId: String, toEngine: String) = Unit
     }
 
     // -- 1. happy path: start → audioAvailable* → done --------------------
@@ -229,7 +236,7 @@ class MarmaladeTtsServiceTest {
         fakeKokoroDirectEngine.nextPcm = ShortArray(sampleCount) { (it and 0xFF).toShort() }
 
         val callback = FakeSynthesisCallback()
-        val request = newRequestWithVoice("hello world", "kokoro-direct-v1_0:af_bella")
+        val request = newRequestWithVoice("hello world", "kokoro-direct-v1_0:ff_siwis")
 
         service.onSynthesizeText(request, callback)
 
@@ -286,7 +293,7 @@ class MarmaladeTtsServiceTest {
         fakeKokoroDirectEngine.synthesizeException = EngineNotInstalledException("kokoro-direct-v1_0")
 
         val callback = FakeSynthesisCallback()
-        val request = newRequestWithVoice("hello world", "kokoro-direct-v1_0:af_bella")
+        val request = newRequestWithVoice("hello world", "kokoro-direct-v1_0:ff_siwis")
 
         service.onSynthesizeText(request, callback)
 
@@ -317,7 +324,7 @@ class MarmaladeTtsServiceTest {
 
         val maxBuf = 8192
         val callback = FakeSynthesisCallback(maxBufferSize = maxBuf)
-        val request = newRequestWithVoice("a longer sentence to synthesize", "kokoro-direct-v1_0:af_bella")
+        val request = newRequestWithVoice("a longer sentence to synthesize", "kokoro-direct-v1_0:ff_siwis")
 
         service.onSynthesizeText(request, callback)
 
@@ -373,7 +380,7 @@ class MarmaladeTtsServiceTest {
         fakeKokoroDirectEngine.nextPcm = ShortArray(1024) { 0 }
 
         val callback = FakeSynthesisCallback()
-        val request = newRequestWithVoice("hello kokoro", "kokoro-direct-v1_0:bm_lewis")
+        val request = newRequestWithVoice("hello kokoro", "kokoro-direct-v1_0:ff_siwis")
 
         service.onSynthesizeText(request, callback)
 
@@ -387,29 +394,61 @@ class MarmaladeTtsServiceTest {
             0,
             fakeEngine.calls.size,
         )
-        assertEquals("kokoro-direct-v1_0:bm_lewis", fakeKokoroDirectEngine.calls.single().second)
+        assertEquals("kokoro-direct-v1_0:ff_siwis", fakeKokoroDirectEngine.calls.single().second)
     }
 
-    // -- retired voices (issue #2: Kokoro's af_sky → af_heart) ---------------
+    // -- Kokoro's voices, gone to other engines (#171) ----------------------
 
-    @Test
-    fun aRetiredVoiceIsNotListedButAClientThatSavedItStillLoadsIt() {
-        val sky = "kokoro-direct-v1_0:af_sky"
-        assertTrue(service.onGetVoices().none { it.name == sky })
-        assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(sky))
-        assertEquals(TextToSpeech.SUCCESS, service.onIsValidVoiceName(sky))
+    /** Lay out an engine directory, so [liveVoiceId]'s disk check sees it installed. */
+    private fun installOnDisk(engine: String) {
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        java.io.File(ctx.filesDir, "engines/$engine").mkdirs()
+    }
+
+    @After
+    fun removeEnginesOnDisk() {
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        java.io.File(ctx.filesDir, "engines").deleteRecursively()
     }
 
     @Test
-    fun aRequestNamingARetiredVoiceSpeaksWithItsReplacement() {
-        fakeKokoroDirectEngine.nextPcm = ShortArray(1024) { 0 }
+    fun aRetiredKokoroVoiceIsNotListedButAClientThatSavedItStillLoadsIt() {
+        fakeDao.rows += PocketVoiceCatalog.voices.associateBy { it.id }
+        for (old in listOf("kokoro-direct-v1_0:af_sky", "kokoro-direct-v1_0:af_bella")) {
+            assertTrue(service.onGetVoices().none { it.name == old })
+            assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(old))
+            assertEquals(TextToSpeech.SUCCESS, service.onIsValidVoiceName(old))
+        }
+    }
 
-        service.onSynthesizeText(
-            newRequestWithVoice("hello", "kokoro-direct-v1_0:af_sky"),
-            FakeSynthesisCallback(),
+    @Test
+    fun withoutPocketARequestNamingAKokoroVoiceSpeaksKittenOfTheSameGender() {
+        installOnDisk(KittenDirectVoiceCatalog.ENGINE)
+        fakeEngine.nextPcm = ShortArray(1024) { 0 }
+
+        service.onSynthesizeText(newRequestWithVoice("hello", "kokoro-direct-v1_0:af_bella"), FakeSynthesisCallback())
+        service.onSynthesizeText(newRequestWithVoice("hello", "kokoro-direct-v1_0:am_echo"), FakeSynthesisCallback())
+
+        assertEquals(
+            listOf(KittenDirectVoiceCatalog.voiceId("Rosie"), KittenDirectVoiceCatalog.voiceId("Bruno")),
+            fakeEngine.calls.map { it.second },
         )
+        assertTrue(fakeKokoroDirectEngine.calls.isEmpty())
+    }
 
-        assertEquals("kokoro-direct-v1_0:af_heart", fakeKokoroDirectEngine.calls.single().second)
+    @Test
+    fun withPocketARequestNamingAKokoroVoiceResolvesToItsPocketDonor() {
+        installOnDisk(KittenDirectVoiceCatalog.ENGINE)
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        java.io.File(ctx.filesDir, "engines/${PocketVoiceCatalog.ENGINE}/voices").apply { mkdirs() }
+            .let { dir -> for (k in listOf("mary", "stephen")) java.io.File(dir, "$k.wav").writeText("x") }
+        fakeDao.rows += PocketVoiceCatalog.voices.associateBy { it.id }
+
+        fun resolved(name: String) = service.resolveSynthParams(newRequestWithVoice("hello", name)).voiceId
+        assertEquals(PocketVoiceCatalog.voiceId("mary"), resolved("kokoro-direct-v1_0:af_heart"))
+        assertEquals(PocketVoiceCatalog.voiceId("stephen"), resolved("kokoro-direct-v1_0:am_adam"))
+        // Ramone's files are missing: a British man takes the next fallback, Kitten's Bruno.
+        assertEquals(KittenDirectVoiceCatalog.voiceId("Bruno"), resolved("kokoro-direct-v1_0:bm_lewis"))
     }
 
     // -- voices retired for consent (#160): every engine, by name ------------
@@ -442,7 +481,7 @@ class MarmaladeTtsServiceTest {
         for ((old, replacement) in systemTtsRetirements()) {
             assertEquals(old, replacement, service.resolveSynthParams(newRequestWithVoice("hello", old)).voiceId)
         }
-        // The ones the head named: Pocket's VCTK voices to Mary, the Japanese to Alpha.
+        // Pocket's VCTK voices go to Mary, #160's Japanese four to Alpha, Kokoro English to Pocket.
         assertEquals(
             "pocket-tts-en-v2026_04:mary",
             service.resolveSynthParams(newRequestWithVoice("hello", "pocket-tts-en-v2026_04:azelma")).voiceId,
@@ -454,12 +493,13 @@ class MarmaladeTtsServiceTest {
     }
 
     @Test
-    fun aKokoroVoiceRetiredForConsentSpeaksWithItsReplacement() {
+    fun aJapaneseVoiceRetiredForConsentSpeaksWithAlpha() {
+        installOnDisk(KokoroDirectVoiceCatalog.ENGINE)
         fakeKokoroDirectEngine.nextPcm = ShortArray(1024) { 0 }
 
-        service.onSynthesizeText(newRequestWithVoice("hello", "kokoro-direct-v1_0:am_echo"), FakeSynthesisCallback())
+        service.onSynthesizeText(newRequestWithVoice("hello", "kokoro-direct-v1_0:jm_kumo"), FakeSynthesisCallback())
 
-        assertEquals("kokoro-direct-v1_0:am_santa", fakeKokoroDirectEngine.calls.single().second)
+        assertEquals("kokoro-direct-v1_0:jf_alpha", fakeKokoroDirectEngine.calls.single().second)
     }
 
     @Test
@@ -497,10 +537,10 @@ class MarmaladeTtsServiceTest {
         )
     }
 
-    /** Wire a kokoro primary alias (af_bella by default, 1.5×). */
+    /** Wire a kokoro primary alias (pf_dora by default, 1.5×; Kokoro's English voices retired, #171). */
     private fun installKokoroPrimary(
         phonemizationLanguage: String? = null,
-        voiceId: String = "kokoro-direct-v1_0:af_bella",
+        voiceId: String = "kokoro-direct-v1_0:pf_dora",
     ) {
         installPrimary(
             engine = KokoroDirectVoiceCatalog.ENGINE,
@@ -544,7 +584,7 @@ class MarmaladeTtsServiceTest {
             override suspend fun upsert(alias: app.marmalade.tts.data.db.VoiceAlias) = Unit
             override suspend fun delete(id: String) = Unit
             override suspend fun repointEngine(fromEngine: String, toEngine: String) = Unit
-            override suspend fun repointVoice(fromVoiceId: String, toVoiceId: String) = Unit
+            override suspend fun repointVoice(fromVoiceId: String, toVoiceId: String, toEngine: String) = Unit
         }
         kotlinx.coroutines.runBlocking { fakeSettings.setPrimaryAliasId(alias.id) }
         setField(service, "router", TtsRouter(
@@ -599,14 +639,14 @@ class MarmaladeTtsServiceTest {
         installKittenPrimary()
         fakeKokoroDirectEngine.nextPcm = ShortArray(1024) { 0 }
 
-        // bm_lewis is neither the advertised default nor the primary's
+        // if_sara is neither the advertised default nor the primary's
         // voice — a deliberate caller pick, honored at 1.0× with no effect.
-        val request = newRequestWithVoice("hello", "kokoro-direct-v1_0:bm_lewis")
+        val request = newRequestWithVoice("hello", "kokoro-direct-v1_0:if_sara")
         service.onSynthesizeText(request, FakeSynthesisCallback())
 
         assertEquals(0, fakeEngine.calls.size)
         val (_, voiceId, speed) = fakeKokoroDirectEngine.calls.single()
-        assertEquals("kokoro-direct-v1_0:bm_lewis", voiceId)
+        assertEquals("kokoro-direct-v1_0:if_sara", voiceId)
         assertEquals(1.0f, speed)
     }
 
@@ -624,7 +664,7 @@ class MarmaladeTtsServiceTest {
         // Both engines' voices must round-trip — required for the system
         // TTS picker to enumerate them through Settings → Languages → TTS.
         assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice("kitten-direct-v0_8:Bella"))
-        assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice("kokoro-direct-v1_0:af_bella"))
+        assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice("kokoro-direct-v1_0:ff_siwis"))
         // Unknown engines (or junk) are rejected so the system falls back
         // to the language-level default rather than us silently swallowing
         // a bad voice request.
@@ -651,7 +691,7 @@ class MarmaladeTtsServiceTest {
         fakeKokoroDirectEngine.nextPcm = oneSecond
         val baseline = FakeSynthesisCallback()
         service.onSynthesizeText(
-            newRequestWithVoice("hello world", "kokoro-direct-v1_0:af_bella"),
+            newRequestWithVoice("hello world", "kokoro-direct-v1_0:ff_siwis"),
             baseline,
         )
         assertEquals(1.0f, fakeKokoroDirectEngine.calls.single().third)
@@ -659,7 +699,7 @@ class MarmaladeTtsServiceTest {
         assertTrue("baseline produced no audio", baselineBytes > 0)
 
         fakeKokoroDirectEngine.calls.clear()
-        val fast = newRequestWithVoice("hello world", "kokoro-direct-v1_0:af_bella")
+        val fast = newRequestWithVoice("hello world", "kokoro-direct-v1_0:ff_siwis")
         // 200 = 2.0x per the framework contract (100 = normal).
         val rateField = SynthesisRequest::class.java.getDeclaredField("mSpeechRate")
         rateField.isAccessible = true
@@ -687,7 +727,7 @@ class MarmaladeTtsServiceTest {
     fun onStop_cancelsInFlightSynthesisAndClosesCallbackCleanly() {
         fakeKokoroDirectEngine.streamForever = true
         val callback = FakeSynthesisCallback()
-        val request = newRequestWithVoice("hello world", "kokoro-direct-v1_0:af_bella")
+        val request = newRequestWithVoice("hello world", "kokoro-direct-v1_0:ff_siwis")
 
         val synthThread = Thread { service.onSynthesizeText(request, callback) }
         synthThread.start()
@@ -741,8 +781,8 @@ class MarmaladeTtsServiceTest {
     // -- language negotiation follows what is installed ---------------------
     //
     // Kokoro is installed in this fixture (FakeKokoroDirectEngine.isInstalled
-    // is true unless configured to throw), so its eight non-English locales
-    // are available. That is the whole point of atom F: the check activity
+    // is true unless configured to throw), so its non-English locales
+    // are available (six since #171). That is the whole point of atom F: the check activity
     // advertised them through CHECK_TTS_DATA while the service rejected them.
 
     @Test
@@ -756,18 +796,15 @@ class MarmaladeTtsServiceTest {
             TextToSpeech.LANG_COUNTRY_AVAILABLE,
             service.onIsLanguageAvailable("jpn", "JPN", ""),
         )
+        // Kokoro's Spanish and English voices retired (#171): Spanish needs
+        // its own Pocket now, and en-GB is the language-level English answer.
         assertEquals(
-            TextToSpeech.LANG_COUNTRY_AVAILABLE,
+            TextToSpeech.LANG_NOT_SUPPORTED,
             service.onIsLanguageAvailable("spa", "ESP", ""),
         )
-        // Kokoro's British voices (bf_*, bm_*) make en-GB a country match (#116).
         assertEquals(
-            TextToSpeech.LANG_COUNTRY_AVAILABLE,
+            TextToSpeech.LANG_AVAILABLE,
             service.onIsLanguageAvailable("en", "GB", ""),
-        )
-        assertEquals(
-            TextToSpeech.LANG_COUNTRY_AVAILABLE,
-            service.onIsLanguageAvailable("eng", "GBR", ""),
         )
         // Language matches, region doesn't.
         assertEquals(
@@ -865,13 +902,16 @@ class MarmaladeTtsServiceTest {
 
     @Test
     fun onGetDefaultVoiceNameFor_neitherPrimaryNorCatalogDefaultListed_namesAnInstalledEnglishVoice() {
+        // Kitten is missing, so the primary on it is unlisted; Kokoro speaks
+        // no English (#171); Jenny's pack is the English voice on disk.
         fakeEngine.synthesizeException = EngineNotInstalledException(KittenDirectVoiceCatalog.ENGINE)
-        installPrimary(engine = VitsVoiceCatalog.ENGINE, voiceId = jennyVoiceId, phonemizationLanguage = null)
+        fakeVits.installedPacks = listOf("en-jenny_dioco-medium")
+        installPrimary(engine = KittenDirectVoiceCatalog.ENGINE, voiceId = "kitten-direct-v0_8:Leo", phonemizationLanguage = null)
 
         val us = service.onGetDefaultVoiceNameFor("eng", "USA", "")
         val gb = service.onGetDefaultVoiceNameFor("eng", "GBR", "")
         val listed = service.onGetVoices().associate { it.name to it.locale }
-        assertEquals(Locale.US, listed[us])
+        assertEquals(jennyVoiceId, us)
         assertEquals(Locale.UK, listed[gb])
     }
 
@@ -935,14 +975,16 @@ class MarmaladeTtsServiceTest {
     fun noPrimaryAndKittenMissing_fallsBackToAnInstalledEnglishVoice() {
         // Setup not finished (no primary alias) and Kitten not downloaded:
         // the absolute fallback speaks with what is installed.
+        // Kokoro is installed but speaks no English (#171): Jenny's pack does.
         fakeEngine.synthesizeException = EngineNotInstalledException(KittenDirectVoiceCatalog.ENGINE)
-        fakeKokoroDirectEngine.nextPcm = ShortArray(1024) { 0 }
+        fakeVits.installedPacks = listOf("en-jenny_dioco-medium")
+        fakeVits.nextPcm = ShortArray(1024) { 0 }
 
         service.onSynthesizeText(newRequestWithLanguage("hello world", "eng", "USA"), FakeSynthesisCallback())
 
         assertTrue(fakeEngine.calls.isEmpty())
-        val voice = fakeKokoroDirectEngine.calls.single().second
-        assertTrue(voice, KokoroDirectVoiceCatalog.voices.single { it.id == voice }.languageCode.startsWith("en"))
+        assertTrue(fakeKokoroDirectEngine.calls.isEmpty())
+        assertEquals(jennyVoiceId, fakeVits.calls.single().second)
     }
 
     @Test
@@ -966,7 +1008,7 @@ class MarmaladeTtsServiceTest {
     @Test
     fun voiceList_everyDefaultIsListedAndEveryLocaleHasIso3Codes() {
         fakeVits.installedPacks = listOf("en-jenny_dioco-medium")
-        for (primary in listOf(null, jennyVoiceId, "kokoro-direct-v1_0:af_bella", "pocket-tts-en-v2026_04-dev:alba")) {
+        for (primary in listOf(null, jennyVoiceId, "kokoro-direct-v1_0:ff_siwis", "pocket-tts-en-v2026_04-dev:alba")) {
             if (primary != null) {
                 installPrimary(engine = primary.substringBefore(':'), voiceId = primary, phonemizationLanguage = null)
             }
@@ -1034,9 +1076,9 @@ class MarmaladeTtsServiceTest {
         )
         service.onSynthesizeText(request, FakeSynthesisCallback())
 
-        // The voice is untouched — an American voice reading French is
+        // The voice is untouched — a Brazilian voice reading French is
         // accented French, which is the point.
-        assertEquals("kokoro-direct-v1_0:af_bella", fakeKokoroDirectEngine.calls.single().second)
+        assertEquals("kokoro-direct-v1_0:pf_dora", fakeKokoroDirectEngine.calls.single().second)
         assertEquals("fr-fr", fakeKokoroDirectEngine.languages.single())
         // The alias's 1.5x still rides along — but as a time-stretch on the
         // output now, so the engine itself is asked for 1.0x
@@ -1045,51 +1087,43 @@ class MarmaladeTtsServiceTest {
     }
 
     @Test
-    fun onSynthesizeText_autoAliasEnglishTextTakesItsRegionFromTheVoice() {
+    fun onSynthesizeText_autoAliasTextInTheVoicesLanguageTakesItsRegionFromTheVoice() {
         installKokoroPrimary(phonemizationLanguage = "auto")
         fakeKokoroDirectEngine.nextPcm = ShortArray(1024)
 
-        val request = SynthesisRequest("Your download has finished and the file is ready.", Bundle())
+        val request = SynthesisRequest("O download terminou e o arquivo está pronto para usar.", Bundle())
         service.onSynthesizeText(request, FakeSynthesisCallback())
 
-        // en-US vs en-GB is not inferable from text, so the region comes
-        // from af_bella's own catalog code. It is still *stated* rather
+        // pt-BR vs pt-PT is not inferable from text, so the region comes
+        // from pf_dora's own catalog code. It is still *stated* rather
         // than left null — see the Japanese-voice suite below for why.
-        assertEquals("en-us", fakeKokoroDirectEngine.languages.single())
-    }
-
-    @Test
-    fun onSynthesizeText_autoAliasEnglishTextOnABritishVoiceStaysBritish() {
-        installKokoroPrimary(phonemizationLanguage = "auto", voiceId = "kokoro-direct-v1_0:bm_lewis")
-        fakeKokoroDirectEngine.nextPcm = ShortArray(1024)
-
-        val request = SynthesisRequest("Your download has finished and the file is ready.", Bundle())
-        service.onSynthesizeText(request, FakeSynthesisCallback())
-
-        assertEquals("en-gb", fakeKokoroDirectEngine.languages.single())
+        assertEquals("pt-br", fakeKokoroDirectEngine.languages.single())
     }
 
     @Test
     fun onSynthesizeText_autoAliasUnclearTextFollowsTheRequestLanguage() {
-        installKokoroPrimary(phonemizationLanguage = "auto")
+        installKittenPrimary(phonemizationLanguage = "auto")
         fakeKokoroDirectEngine.nextPcm = ShortArray(1024)
 
         // "OK" is no evidence of any language: it is the prior's (#134),
-        // and on system TTS the request's language is the prior.
+        // and on system TTS the request's language is the prior. English
+        // Kitten can't speak French, so Kokoro's French voice does.
         service.onSynthesizeText(newRequestWithLanguage("OK", "fra", "FRA"), FakeSynthesisCallback())
 
-        assertEquals("kokoro-direct-v1_0:af_bella", fakeKokoroDirectEngine.calls.single().second)
+        assertEquals(0, fakeEngine.calls.size)
+        assertEquals("kokoro-direct-v1_0:ff_siwis", fakeKokoroDirectEngine.calls.single().second)
         assertEquals("fr-fr", fakeKokoroDirectEngine.languages.single())
     }
 
     @Test
     fun onSynthesizeText_autoAliasUnclearTextWithNoRequestLanguageFollowsTheSystemLocale() {
-        installKokoroPrimary(phonemizationLanguage = "auto")
+        installKittenPrimary(phonemizationLanguage = "auto")
         fakeKokoroDirectEngine.nextPcm = ShortArray(1024)
         systemLocale = Locale.FRANCE
 
         service.onSynthesizeText(SynthesisRequest("OK", Bundle()), FakeSynthesisCallback())
 
+        assertEquals(0, fakeEngine.calls.size)
         assertEquals("fr-fr", fakeKokoroDirectEngine.languages.single())
     }
 
@@ -1110,10 +1144,14 @@ class MarmaladeTtsServiceTest {
     }
 
     @Test
-    fun onSynthesizeText_bulgarianRequestKeepsKokorosAccentedTier() {
-        // The release smoke's "bg (accented)" row: Cyrillic gives the trigram
-        // table no evidence, so the requested Bulgarian stands (#134).
-        installKokoroPrimary(phonemizationLanguage = "auto")
+    fun onSynthesizeText_aBulgarianAliasOnKokoroKeepsTheAccentedTier() {
+        // The release smoke's "bg (accented)" row. A system TTS request for
+        // Bulgarian reached the tier through an English Kokoro voice, whose
+        // prior is the request's language (#134); those voices retired
+        // (#171), and a voice in one non-English language keeps its own, so
+        // an alias set to Bulgarian is the way in now. Cyrillic gives the
+        // trigram table no evidence, so the Bulgarian stands.
+        installKokoroPrimary(phonemizationLanguage = "bg")
         fakeKokoroDirectEngine.nextPcm = ShortArray(1024)
 
         service.onSynthesizeText(
@@ -1126,14 +1164,16 @@ class MarmaladeTtsServiceTest {
 
     @Test
     fun onSynthesizeText_autoAliasNamesNeverFlipTheLanguage() {
-        // #134: "Marco Polo" read as Italian before, "MiMo" as Spanish.
-        installKokoroPrimary(phonemizationLanguage = "auto")
-        fakeKokoroDirectEngine.nextPcm = ShortArray(1024)
+        // #134: "Marco Polo" read as Italian before, "MiMo" as Spanish. Read
+        // as either, English Kitten would hand them to Kokoro.
+        installKittenPrimary(phonemizationLanguage = "auto")
+        fakeEngine.nextPcm = ShortArray(1024)
 
         service.onSynthesizeText(SynthesisRequest("Marco Polo traveled to China.", Bundle()), FakeSynthesisCallback())
         service.onSynthesizeText(SynthesisRequest("Okay to delete MiMo?", Bundle()), FakeSynthesisCallback())
 
-        assertEquals(listOf("en-us", "en-us"), fakeKokoroDirectEngine.languages)
+        assertEquals(2, fakeEngine.calls.size)
+        assertTrue(fakeKokoroDirectEngine.calls.isEmpty())
     }
 
     @Test
@@ -1226,21 +1266,22 @@ class MarmaladeTtsServiceTest {
     }
 
     @Test
-    fun onSynthesizeText_autoAliasWithKokoroInstalledReroutesSpanish() {
-        // Same utterance, Kokoro installed: the Spanish voice wins over
-        // an accented Kitten.
+    fun onSynthesizeText_autoAliasWithKokoroInstalledReroutesPortuguese() {
+        // Kokoro installed: its Portuguese voice wins over an accented
+        // Kitten. (Spanish was this test's language until Kokoro's Spanish
+        // voices retired, #171.)
         installKittenPrimary(phonemizationLanguage = "auto")
         fakeKokoroDirectEngine.nextPcm = ShortArray(1024)
 
         val request = SynthesisRequest(
-            "La descarga ha terminado y el archivo está listo para usar.",
+            "O download terminou e o arquivo está pronto para usar.",
             Bundle(),
         )
         service.onSynthesizeText(request, FakeSynthesisCallback())
 
         assertEquals(0, fakeEngine.calls.size)
-        assertEquals("kokoro-direct-v1_0:ef_dora", fakeKokoroDirectEngine.calls.single().second)
-        assertEquals("es", fakeKokoroDirectEngine.languages.single())
+        assertEquals("kokoro-direct-v1_0:pf_dora", fakeKokoroDirectEngine.calls.single().second)
+        assertEquals("pt-br", fakeKokoroDirectEngine.languages.single())
     }
 
     /**
@@ -1342,13 +1383,13 @@ class MarmaladeTtsServiceTest {
         fakeKokoroDirectEngine.nextPcm = ShortArray(1024)
 
         val request = newRequestWithVoice(
-            "La descarga ha terminado y el archivo está listo para usar.",
+            "O download terminou e o arquivo está pronto para usar.",
             "kitten-direct-v0_8:Bella",
         )
         service.onSynthesizeText(request, FakeSynthesisCallback())
 
         assertEquals(0, fakeEngine.calls.size)
-        assertEquals("kokoro-direct-v1_0:ef_dora", fakeKokoroDirectEngine.calls.single().second)
+        assertEquals("kokoro-direct-v1_0:pf_dora", fakeKokoroDirectEngine.calls.single().second)
     }
 
     @Test
@@ -1481,7 +1522,7 @@ class MarmaladeTtsServiceTest {
         service.onSynthesizeText(request, FakeSynthesisCallback())
 
         assertEquals("fr-fr", fakeKokoroDirectEngine.languages.single())
-        assertEquals("kokoro-direct-v1_0:af_bella", fakeKokoroDirectEngine.calls.single().second)
+        assertEquals("kokoro-direct-v1_0:pf_dora", fakeKokoroDirectEngine.calls.single().second)
     }
 
     @Test
@@ -1628,7 +1669,7 @@ class MarmaladeTtsServiceTest {
     private fun installKokoroPrimaryWithKittenFallback() {
         installPrimary(
             engine = KokoroDirectVoiceCatalog.ENGINE,
-            voiceId = "kokoro-direct-v1_0:af_bella",
+            voiceId = "kokoro-direct-v1_0:ff_siwis",
             phonemizationLanguage = null,
             fallbackTo = kittenFallback,
         )
@@ -1898,7 +1939,7 @@ class MarmaladeTtsServiceTest {
         fakeKokoroDirectEngine.nextPcm = ShortArray(30_000) { (it % 200).toShort() }
         setField(service, "watermark", watermarkAdding(0.01f))
         val callback = FakeSynthesisCallback()
-        service.onSynthesizeText(newRequestWithVoice("hello world", "kokoro-direct-v1_0:af_bella"), callback)
+        service.onSynthesizeText(newRequestWithVoice("hello world", "kokoro-direct-v1_0:ff_siwis"), callback)
         val out = pcmOf(callback)
         assertEquals(30_000, out.size)
         // 0.01 of full scale on every sample; the resampler rings a little at
@@ -1914,7 +1955,7 @@ class MarmaladeTtsServiceTest {
             fakeKokoroDirectEngine.nextPcm = ShortArray(30_000) { (it % 200).toShort() }
             setField(service, "watermark", watermarkAdding(0.01f, exec))
             val callback = FakeSynthesisCallback()
-            service.onSynthesizeText(newRequestWithVoice("hello world", "kokoro-direct-v1_0:af_bella"), callback)
+            service.onSynthesizeText(newRequestWithVoice("hello world", "kokoro-direct-v1_0:ff_siwis"), callback)
             val out = pcmOf(callback)
             assertEquals(30_000, out.size)
             for (i in 100 until 29_900) if (i % 24_000 !in 100..23_900) continue else assertEquals("sample $i", (i % 200 + 328).toDouble(), out[i].toDouble(), 2.0)
@@ -1927,10 +1968,10 @@ class MarmaladeTtsServiceTest {
     fun onSynthesizeText_batchedEmotion_isWatermarked() {
         fakeKokoroDirectEngine.nextPcm = ShortArray(30_000) { (it % 200).toShort() }
         val plain = FakeSynthesisCallback()
-        service.onSynthesizeText(newRequestWithVoice("hello world 😭", "kokoro-direct-v1_0:af_bella"), plain)
+        service.onSynthesizeText(newRequestWithVoice("hello world 😭", "kokoro-direct-v1_0:ff_siwis"), plain)
         setField(service, "watermark", watermarkAdding(0.01f))
         val marked = FakeSynthesisCallback()
-        service.onSynthesizeText(newRequestWithVoice("hello world 😭", "kokoro-direct-v1_0:af_bella"), marked)
+        service.onSynthesizeText(newRequestWithVoice("hello world 😭", "kokoro-direct-v1_0:ff_siwis"), marked)
         val a = pcmOf(plain)
         val b = pcmOf(marked)
         assertEquals(a.size, b.size)
@@ -1941,7 +1982,7 @@ class MarmaladeTtsServiceTest {
     @Test
     fun onSynthesizeText_streaming_engineAllowsForTheMarkingDelay() {
         fakeKokoroDirectEngine.nextPcm = ShortArray(2_400)
-        service.onSynthesizeText(newRequestWithVoice("hello world", "kokoro-direct-v1_0:af_bella"), FakeSynthesisCallback())
+        service.onSynthesizeText(newRequestWithVoice("hello world", "kokoro-direct-v1_0:ff_siwis"), FakeSynthesisCallback())
         assertEquals(listOf<Long?>(MarkingLatency.START_MS), fakeKokoroDirectEngine.markingDelays)
     }
 
@@ -1949,7 +1990,7 @@ class MarmaladeTtsServiceTest {
     fun onSynthesizeText_markingOff_engineSeesNoDelay() {
         setField(service, "watermark", Watermark({ WatermarkModel { FloatArray(it.size) } }, { false }, { it.run() }, {}))
         fakeKokoroDirectEngine.nextPcm = ShortArray(2_400)
-        service.onSynthesizeText(newRequestWithVoice("hello world", "kokoro-direct-v1_0:af_bella"), FakeSynthesisCallback())
+        service.onSynthesizeText(newRequestWithVoice("hello world", "kokoro-direct-v1_0:ff_siwis"), FakeSynthesisCallback())
         assertEquals(listOf<Long?>(null), fakeKokoroDirectEngine.markingDelays)
     }
 

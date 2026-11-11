@@ -164,6 +164,9 @@ internal class FakeSettings(
     override suspend fun addRetiredVoiceMoves(moves: List<RetiredVoiceMove>) {
         if (moves.isNotEmpty()) voiceMoves.value = (voiceMoves.value + moves).distinct()
     }
+    override suspend fun updateRetiredVoiceMoves(transform: (List<RetiredVoiceMove>) -> List<RetiredVoiceMove>) {
+        voiceMoves.value = transform(voiceMoves.value)
+    }
     override suspend fun clearRetiredVoiceMoves() {
         voiceMoves.value = emptyList()
     }
@@ -388,9 +391,9 @@ internal class FakeAliasDao(
         }
     }
 
-    override suspend fun repointVoice(fromVoiceId: String, toVoiceId: String) {
+    override suspend fun repointVoice(fromVoiceId: String, toVoiceId: String, toEngine: String) {
         state.value = state.value.map { alias ->
-            if (alias.voiceId == fromVoiceId) alias.copy(voiceId = toVoiceId) else alias
+            if (alias.voiceId == fromVoiceId) alias.copy(voiceId = toVoiceId, engine = toEngine) else alias
         }
     }
 }

@@ -318,6 +318,15 @@ open class SettingsRepository internal constructor(
         }
     }
 
+    /** Rewrite [retiredVoiceMoves] with [transform] (#171: a fallback move finished). */
+    open suspend fun updateRetiredVoiceMoves(transform: (List<RetiredVoiceMove>) -> List<RetiredVoiceMove>) {
+        dataStore.edit { prefs ->
+            val moves = transform(RetiredVoiceMove.decode(prefs[KEY_RETIRED_VOICE_MOVES]))
+            if (moves.isEmpty()) prefs.remove(KEY_RETIRED_VOICE_MOVES)
+            else prefs[KEY_RETIRED_VOICE_MOVES] = RetiredVoiceMove.encode(moves)
+        }
+    }
+
     /** Forget [retiredVoiceMoves], once the user has seen them. */
     open suspend fun clearRetiredVoiceMoves() {
         dataStore.edit { prefs -> prefs.remove(KEY_RETIRED_VOICE_MOVES) }

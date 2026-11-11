@@ -4,6 +4,7 @@ import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroGermanVoiceCatalog
+import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.lang.VoiceDecision.Reason
@@ -24,11 +25,13 @@ class VoiceForLanguageTest {
 
     private val kokoro = KokoroDirectVoiceCatalog.ENGINE
 
-    private val heart = voice("af_heart")
-    private val emma = voice("bf_emma")
+    // English is Pocket's since Kokoro's English voices retired (#171).
+    private val heart = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("mary") }
+    private val emma = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("jenny") }
+        .copy(languageCode = "en-GB")
     private val xiaobei = voice("zf_xiaobei")
     private val xiaoni = voice("zf_xiaoni")
-    private val dora = voice("ef_dora")
+    private val dora = voice("pf_dora")
 
     private val heartAlias = alias("id-heart", heart, speed = 1.1f, createdAt = 1)
 
@@ -260,10 +263,10 @@ class VoiceForLanguageTest {
 
     @Test
     fun `installedVoiceFor never returns a cloud voice`() {
-        val cloudDora = dora.copy(id = "cloud-api:p:m:ef_dora", engine = CloudApiVoiceCatalog.ENGINE)
+        val cloudDora = dora.copy(id = "cloud-api:p:m:pf_dora", engine = CloudApiVoiceCatalog.ENGINE)
 
-        assertNull(VoiceForLanguage.installedVoiceFor("es", listOf(heart, cloudDora)))
-        assertEquals(dora, VoiceForLanguage.installedVoiceFor("es", listOf(cloudDora, dora)))
+        assertNull(VoiceForLanguage.installedVoiceFor("pt", listOf(heart, cloudDora)))
+        assertEquals(dora, VoiceForLanguage.installedVoiceFor("pt", listOf(cloudDora, dora)))
     }
 
     // -- Log line ----------------------------------------------------------------
@@ -273,7 +276,7 @@ class VoiceForLanguageTest {
         val decision = choose("zh", heartAlias, heart, pickable = listOf(xiaobei))
 
         assertEquals(
-            "article lang=zh primary=$kokoro:af_heart unsupported -> $kokoro:zf_xiaobei (installed voice)",
+            "article lang=zh primary=${heart.id} unsupported -> $kokoro:zf_xiaobei (installed voice)",
             VoiceForLanguage.describe("article", decision, heart.id),
         )
     }
