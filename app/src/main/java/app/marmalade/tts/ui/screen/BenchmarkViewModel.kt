@@ -66,7 +66,8 @@ class BenchmarkViewModel @Inject constructor(
      * all it takes to make it benchable.
      */
     private val engineHandles: Map<String, Pair<TtsEngine, String>> = mapOf(
-        KokoroDirectVoiceCatalog.ENGINE to (kokoroDirect to KokoroDirectVoiceCatalog.DEFAULT_VOICE_ID),
+        // Kokoro's first offered voice: its English ones retired (#171).
+        KokoroDirectVoiceCatalog.ENGINE to (kokoroDirect to KokoroDirectVoiceCatalog.voices.first().id),
         KokoroGermanVoiceCatalog.ENGINE to (kokoroGerman to KokoroGermanVoiceCatalog.DEFAULT_VOICE_ID),
         KittenDirectVoiceCatalog.ENGINE to (kittenDirect to KittenDirectVoiceCatalog.DEFAULT_VOICE_ID),
         PocketVoiceCatalog.ENGINE to (pocket to PocketVoiceCatalog.DEFAULT_VOICE_ID),

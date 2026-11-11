@@ -52,9 +52,8 @@ import kotlinx.coroutines.flow.map
  * Keeping these in DataStore (instead of Room) matches the SPEC's split:
  * Room for content (voices, aliases, history), DataStore for preferences.
  *
- * The fallback voice is [KokoroDirectVoiceCatalog.DEFAULT_VOICE_ID]
- * (`kokoro-direct-v1_0:af_bella`) — the recommended, release-installable
- * default. We don't seed DataStore on first launch; the Flow's map applies
+ * The fallback voice is [KittenDirectVoiceCatalog.DEFAULT_VOICE_ID]
+ * (Kitten's Bella). We don't seed DataStore on first launch; the Flow's map applies
  * the fallback transparently until the user picks something explicit.
  */
 @Singleton
@@ -72,7 +71,7 @@ open class SettingsRepository internal constructor(
 
     /**
      * Emits the persisted default voice ID, falling back to
-     * [KokoroDirectVoiceCatalog.DEFAULT_VOICE_ID] when nothing is stored.
+     * [KittenDirectVoiceCatalog.DEFAULT_VOICE_ID] when nothing is stored.
      *
      * Cold Flow — every collector triggers a fresh read; downstream
      * `stateIn(...)` in ViewModels caches the latest value.
@@ -316,6 +315,15 @@ open class SettingsRepository internal constructor(
         dataStore.edit { prefs ->
             val stored = RetiredVoiceMove.decode(prefs[KEY_RETIRED_VOICE_MOVES])
             prefs[KEY_RETIRED_VOICE_MOVES] = RetiredVoiceMove.encode((stored + moves).distinct())
+        }
+    }
+
+    /** Rewrite [retiredVoiceMoves] with [transform] (#171: a fallback move finished). */
+    open suspend fun updateRetiredVoiceMoves(transform: (List<RetiredVoiceMove>) -> List<RetiredVoiceMove>) {
+        dataStore.edit { prefs ->
+            val moves = transform(RetiredVoiceMove.decode(prefs[KEY_RETIRED_VOICE_MOVES]))
+            if (moves.isEmpty()) prefs.remove(KEY_RETIRED_VOICE_MOVES)
+            else prefs[KEY_RETIRED_VOICE_MOVES] = RetiredVoiceMove.encode(moves)
         }
     }
 

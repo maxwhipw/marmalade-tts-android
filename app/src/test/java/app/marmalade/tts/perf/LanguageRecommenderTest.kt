@@ -236,6 +236,20 @@ class LanguageRecommenderTest {
         assertEquals(listOf(pocketDe, pocket, kitten, kokoro, kokoroDe, vits), flipped.split(names, { it }, kept = { it == kitten || it == kokoro }).first)
         // English alone on a slow phone: Kitten is both the pick and installed.
         val (slowFirst, _) = recommend("en-US", slowPhone).split(names, { it }, kept = { it == kitten })
-        assertEquals(listOf(kitten, kokoro, pocket, vits), slowFirst)
+        assertEquals(listOf(kitten, pocket, vits), slowFirst)
+    }
+
+    /** Kokoro's English and Spanish voices retired (#171): neither language lists it, on any phone or flavour. */
+    @Test
+    fun `English and Spanish are never Kokoro's`() {
+        for (offered in listOf(fdroid, play, EngineCatalog.visibleTo(showDeveloper = true, flavor = "fdroid"))) {
+            for (probe in listOf(fastPhone, slowPhone, null)) {
+                for (tags in listOf("en-US", "en-GB", "es-ES")) {
+                    val r = recommend(tags, probe, offered)
+                    assertFalse("$tags $probe", kokoro in r.engines)
+                    assertFalse("$tags $probe", kokoro in r.listed)
+                }
+            }
+        }
     }
 }

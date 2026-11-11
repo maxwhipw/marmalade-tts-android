@@ -5,7 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.marmalade.tts.audio.SpeechPlayer
 import app.marmalade.tts.data.InstalledVoiceAssets
-import app.marmalade.tts.data.KokoroDirectVoiceCatalog
+import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.LatencyBucket
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.VoiceLatencySource
@@ -134,7 +134,7 @@ class VoicePickerViewModel @Inject constructor(
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.Eagerly,
-            initialValue = KokoroDirectVoiceCatalog.DEFAULT_VOICE_ID,
+            initialValue = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
         )
 
     /**

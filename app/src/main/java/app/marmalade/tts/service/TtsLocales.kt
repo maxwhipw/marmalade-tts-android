@@ -91,9 +91,10 @@ internal object TtsLocales {
      * across calls, except that a Pocket engine speaks with [preferVoiceKey]
      * when it has that voice: every Pocket language has English Pocket's
      * voices, so a user who reads in Pocket's Jenny hears Jenny in German
-     * too. The same holds on the way back: with a Pocket voice to keep (a
-     * Pocket German primary reading English), English Pocket counts as the
-     * language's own Pocket. Without one, English keeps its order.
+     * too. English Pocket is English's own Pocket (#171), ahead of Kitten,
+     * and speaks [PocketVoiceCatalog.ENGLISH_DEFAULT_KEY] unless there's a
+     * Pocket voice to keep; with one (a Pocket German primary reading
+     * English) it keeps that voice.
      */
     fun defaultVoiceFor(
         lang: String?,
@@ -108,8 +109,11 @@ internal object TtsLocales {
         if (candidates.isEmpty()) return null
         val pocketFirst = PocketLanguages.prefersPocket(language, preferred)
         val order = compareBy<VoiceMeta> {
+            // English Pocket is English's own Pocket (#171: it takes English
+            // over from Kokoro), and any language's when there's a Pocket
+            // voice to keep.
             val pocket = it.engine in PocketLanguages.engineNames ||
-                (it.engine == PocketVoiceCatalog.ENGINE && preferVoiceKey != null)
+                (it.engine == PocketVoiceCatalog.ENGINE && (language == BASELINE_LANGUAGE || preferVoiceKey != null))
             val kokoro = it.engine == KokoroDirectVoiceCatalog.ENGINE || it.engine == KokoroGermanVoiceCatalog.ENGINE
             when {
                 pocket -> if (pocketFirst) 0 else 1
@@ -117,6 +121,7 @@ internal object TtsLocales {
                 else -> 2
             }
         }.thenBy { !(PocketLanguages.isPocket(it.engine) && it.id.substringAfter(':') == preferVoiceKey) }
+            .thenBy { it.id != PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID }
         // Exact region first (en-GB request → bf_emma, not af_bella),
         // then any voice of the language.
         return candidates

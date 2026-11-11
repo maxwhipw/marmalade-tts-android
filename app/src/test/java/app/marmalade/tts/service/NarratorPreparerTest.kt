@@ -24,7 +24,7 @@ class NarratorPreparerTest {
 
     private val bella = ResolvedVoice(
         engine = KokoroDirectVoiceCatalog.ENGINE,
-        voiceId = KokoroDirectVoiceCatalog.DEFAULT_VOICE_ID,
+        voiceId = KokoroDirectVoiceCatalog.voiceId("af_bella"),
         effectBlocks = emptyList(),
         phonemizationLanguage = null,
         aliasSpeed = 1f,

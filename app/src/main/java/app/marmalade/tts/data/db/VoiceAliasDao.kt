@@ -57,12 +57,12 @@ interface VoiceAliasDao {
     suspend fun repointEngine(fromEngine: String, toEngine: String)
 
     /**
-     * Move every alias on voice [fromVoiceId] onto [toVoiceId]. Only for two
-     * voices of the same engine (the `engine` column is left alone): a
-     * retired voice moving onto its replacement, e.g. Pocket's `marius` →
-     * `alba` (issue #19). Aliases keep their id, so per-app routes and
-     * fallback pointers survive.
+     * Move every alias on voice [fromVoiceId] onto [toVoiceId] of engine
+     * [toEngine]: a retired voice moving onto its replacement, on its own
+     * engine (Pocket's `marius` → `alba`, issue #19) or another (#171: a
+     * Kokoro voice → Pocket's Mary). Aliases keep their id, so per-app
+     * routes and fallback pointers survive.
      */
-    @Query("UPDATE voice_alias SET voiceId = :toVoiceId WHERE voiceId = :fromVoiceId")
-    suspend fun repointVoice(fromVoiceId: String, toVoiceId: String)
+    @Query("UPDATE voice_alias SET voiceId = :toVoiceId, engine = :toEngine WHERE voiceId = :fromVoiceId")
+    suspend fun repointVoice(fromVoiceId: String, toVoiceId: String, toEngine: String)
 }

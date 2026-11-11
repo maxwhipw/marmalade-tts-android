@@ -1,5 +1,6 @@
 package app.marmalade.tts.service
 
+import android.content.Context
 import android.util.Log
 import app.marmalade.tts.audio.EffectBlock
 import app.marmalade.tts.audio.EffectResolver
@@ -8,6 +9,7 @@ import app.marmalade.tts.data.SentencePause
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.db.VoiceAlias
+import app.marmalade.tts.data.liveVoiceId
 import app.marmalade.tts.engine.EngineRegistry
 import app.marmalade.tts.lang.LanguageRoute
 import app.marmalade.tts.lang.LanguageVoiceSelector
@@ -22,6 +24,7 @@ import app.marmalade.tts.playback.SessionResolver
 import app.marmalade.tts.preprocessing.EmojiProsody
 import app.marmalade.tts.preprocessing.EngineProfiles
 import app.marmalade.tts.preprocessing.Preprocessor
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.first
@@ -57,10 +60,13 @@ class NarratorResolver internal constructor(
     private val rulesFor: suspend (engine: String) -> Set<String>,
     /** The language of a whole text spoken in a voice ([ResolvedVoice.textLanguage]). */
     private val textLanguage: (text: String, voice: ResolvedVoice) -> String? = { _, _ -> null },
+    /** A retired voice's replacement on this install, else the voice itself ([liveVoiceId], #171). */
+    private val liveVoice: (voiceId: String) -> String = { it },
 ) : SessionResolver {
 
     @Inject
     constructor(
+        @ApplicationContext context: Context,
         router: TtsRouter,
         effects: EffectResolver,
         languageVoices: LanguageVoiceSelector,
@@ -77,10 +83,11 @@ class NarratorResolver internal constructor(
                 route.priorFor(voice.engine, voice.voiceId, voice.phonemizationLanguage),
             )
         },
+        liveVoice = { id -> liveVoiceId(id, context.filesDir) },
     )
 
     override suspend fun resolve(target: ResolveTarget): ResolvedVoice {
-        val base = when (target) {
+        val named = when (target) {
             is ResolveTarget.Article -> routed(target.choice, fallback = null)
             is ResolveTarget.OneShot -> when (val v = target.request.voice) {
                 is OneShotVoice.Explicit -> explicit(v)
@@ -88,6 +95,11 @@ class NarratorResolver internal constructor(
                 is OneShotVoice.LanguageAware -> routed(shareChoice(target.request.text), v.fallback)
             }
         }
+        // A voice its catalog retired (an alias start-up hasn't moved yet, a
+        // caller naming it) speaks its replacement, on another engine for
+        // Kokoro's (#171).
+        val live = liveVoice(named.voiceId)
+        val base = if (live == named.voiceId) named else named.copy(voiceId = live, engine = EngineRegistry.engineNameFor(live))
         val engine = EngineRegistry.knownEngineOrDefault(base.engine)
         if (engine != base.engine) Log.w(TAG, "Engine '${base.engine}' not supported — using $engine")
         val text = when (target) {
