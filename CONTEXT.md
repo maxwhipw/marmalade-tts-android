@@ -19,7 +19,11 @@ its entry here in the same change.
 - **Pocket language.** One of Kyutai's per-language Pocket models (German,
   French, Spanish, Portuguese, Italian, Dutch), shipped as its own engine,
   "Pocket TTS German" (`pocket-tts-de`), with English Pocket's seven voices
-  under the same names (#68). Code: `PocketLanguage` in
+  under the same names (#68). Also two **community Pocket languages**,
+  Pocket models others trained in the same layout: Saryps Labs' Hindi
+  (`pocket-tts-hi`) and takuma104's Japanese (`pocket-tts-ja`), each with
+  **own voices** (`PocketOwnVoice`: consented presets, their own credits and
+  default) instead of English Pocket's (#172). Code: `PocketLanguage` in
   `data/PocketLanguages.kt`. "Pocket" alone means the English one.
 - **Voice.** One speaker an engine can speak as, e.g. Kokoro "Heart" or
   Pocket "Alba".

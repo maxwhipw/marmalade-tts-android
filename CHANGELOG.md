@@ -19,6 +19,14 @@ This project follows [Semantic Versioning](https://semver.org/).
   (Kokoro at 2x on a Pixel 6a: about 2.2 s instead of 1.4 s) so that no
   sentence stops in the middle, and in the app a speed change is heard about
   half a second later.
+- **Pocket TTS Hindi and Pocket TTS Japanese** (#172): two new downloads on
+  the Engines screen, Pocket models trained by Saryps Labs (Hindi) and
+  takuma104 (Japanese), each with voices whose owners released them for
+  speech synthesis: Hindi's two Rasa voice artists, and six Japanese voices
+  (Kurage, Mahiro, Ei, Ritsu, FM44, Matsukaze). They now answer Hindi and
+  Japanese ahead of Kokoro. Hindi numbers, times, dates and prices are read
+  in Hindi; English words in either language are spelled out letter by
+  letter.
 - **Pocket TTS speaks German, French, Spanish, Portuguese, Italian and
   Dutch** (GitHub #30): six new downloads on the Engines screen, one per
   language, each Kyutai's Pocket model trained on that language, with the
