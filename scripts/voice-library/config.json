@@ -1,5 +1,5 @@
 {
-  "_note": "Read by sync_library.py (#175). licences: the manifest's licence string -> the app's LicenseCatalog id and the short name the voice pickers show. exclude: ready voices the app can't ship yet, with the reason (the app must carry each voice's licence text). credit_overrides: picker credit lines that differ from the manifest's. featured: per speaker language, the voice that leads its natives (and so is the voice a plain request for the language gets); provisional until Max picks. retired: voices that left the library (a donor withdrew, or now excluded) -> the key that replaces them, or null for each engine's default voice; the app deletes their rows and moves their aliases, and the sync refuses to drop a shipped voice that isn't listed here. kept: voices outside the library's ready set that stay in the bundles named (build_bundles.py checks each WAV's sha256): Alba (pending Max) where it already was, and #172's own voices on their engine; SharedVoices.kt holds the same.",
+  "_note": "Read by sync_library.py (#175). licences: the manifest's licence string -> the app's LicenseCatalog id and the short name the voice pickers show. exclude: ready voices the app can't ship yet, with the reason (the app must carry each voice's licence text). credit_overrides: picker credit lines that differ from the manifest's. featured: per speaker language, the voice that leads its natives (and so is the voice a plain request for the language gets); provisional until Max picks. retired: voices that left the library (a donor withdrew, or now excluded) -> the key that replaces them, or null for each engine's default voice; the app deletes their rows and moves their aliases, and the sync refuses to drop a shipped voice that isn't listed here. kept: voices outside the library's ready set that stay in the bundles named (build_bundles.py checks each WAV's sha256): Alba (pending Max) where it already was, and #172's own voices on their engine; SharedVoices.kt holds the same. accent_regions (#184): accent region (the BCP 47 region subtag, data-curator's convention: a non-native accent is the language plus the speaker's home region, so ramone's en-DE is English with a German accent) -> first the language whose engines list such a speaker right after their natives, then the other languages native to that region, whose speakers keep their usual place (gl-ES stays a Galician speaker on Spanish Pocket; en-IN is English with an Indian accent, so it sits after Hindi's natives). A region not listed places no one.",
   "licences": {
     "CC0 1.0": {
       "id": "CC0-1.0",
@@ -55,6 +55,123 @@
     "de": "thorsten",
     "fr": "estelle",
     "pt": "edresson"
+  },
+  "accent_regions": {
+    "DE": [
+      "de"
+    ],
+    "AT": [
+      "de"
+    ],
+    "FR": [
+      "fr",
+      "br",
+      "oc"
+    ],
+    "ES": [
+      "es",
+      "ca",
+      "gl",
+      "eu"
+    ],
+    "MX": [
+      "es"
+    ],
+    "AR": [
+      "es"
+    ],
+    "CO": [
+      "es"
+    ],
+    "CL": [
+      "es"
+    ],
+    "PE": [
+      "es"
+    ],
+    "VE": [
+      "es"
+    ],
+    "CU": [
+      "es"
+    ],
+    "PR": [
+      "es"
+    ],
+    "UY": [
+      "es"
+    ],
+    "PY": [
+      "es"
+    ],
+    "BO": [
+      "es"
+    ],
+    "EC": [
+      "es"
+    ],
+    "GT": [
+      "es"
+    ],
+    "HN": [
+      "es"
+    ],
+    "SV": [
+      "es"
+    ],
+    "NI": [
+      "es"
+    ],
+    "CR": [
+      "es"
+    ],
+    "PA": [
+      "es"
+    ],
+    "DO": [
+      "es"
+    ],
+    "IT": [
+      "it"
+    ],
+    "BR": [
+      "pt"
+    ],
+    "PT": [
+      "pt"
+    ],
+    "NL": [
+      "nl",
+      "fy"
+    ],
+    "BE": [
+      "nl",
+      "fr",
+      "de"
+    ],
+    "IN": [
+      "hi",
+      "as",
+      "bn",
+      "gu",
+      "kn",
+      "ml",
+      "mr",
+      "or",
+      "pa",
+      "ta",
+      "te",
+      "ur"
+    ],
+    "JP": [
+      "ja"
+    ],
+    "CN": [
+      "zh"
+    ],
+    "TW": [
+      "zh"
+    ]
   },
   "retired": {},
   "kept": {
