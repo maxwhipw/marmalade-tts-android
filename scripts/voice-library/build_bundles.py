@@ -7,8 +7,9 @@ For each extracted bundle in --src (pocket-tts-en, pocket-tts-de, ...):
      voices for this bundle (Alba, #172's own) and every library voice
      (library.json, written by sync_library.py); deletes every other
      voices/*.wav and voice_cache/*.emb (the unconsented VCTK three);
-  3. **the guard**: every kept WAV and every library recording must match its
-     recorded sha256, or the build stops (Kyutai's language-folder "mary" is a
+  3. **the guard**: every kept WAV and every library clip must match its
+     recorded sha256, or the build stops (a library voice's WAV in the source
+     bundle is replaced by its clip, whatever recording it was) (Kyutai's language-folder "mary" is a
      VCTK speaker, p333; ours is donor 3973, 13e481b8...);
   4. rewrites bundle.json's predefined_voices (the default voice first: the
      engine warms up with it) and records each voice's sha256 in `voice_sha256`;
@@ -89,13 +90,13 @@ def build(name, a, library, kept):
     for f in list((out / "voices").glob("*.wav")) + list((out / "voice_cache").glob("*.emb")):
         if f.stem not in keep:
             f.unlink()
-    for key, sha in keep.items():
+    # A kept voice ships the source bundle's WAV; a library voice's WAV is replaced by its
+    # checked clip, so the source's copy (an older recording, #187) doesn't matter.
+    for key in keep.keys() & kept.keys():
         wav = out / "voices" / f"{key}.wav"
-        if wav.exists():
-            got = sha256(wav)
-            check(got == sha, f"{name}/{key}.wav: sha256 {got} isn't the recorded {sha}")
-        elif key in kept:
-            sys.exit(f"{name}: kept voice {key} has no WAV in the source bundle")
+        check(wav.exists(), f"{name}: kept voice {key} has no WAV in the source bundle")
+        got = sha256(wav)
+        check(got == keep[key], f"{name}/{key}.wav: sha256 {got} isn't the recorded {keep[key]}")
     for v in library:
         clip = local(v["clip_path"])
         got = sha256(clip)
