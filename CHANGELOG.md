@@ -19,7 +19,8 @@ Brazilian Portuguese, and speech made on the phone carries a watermark.
   speech synthesis: Hindi's two Rasa voice artists, and six Japanese voices
   (Kurage, Mahiro, Ei, Ritsu, FM44, Matsukaze). Numbers, times, dates,
   prices, temperatures and percentages are read in the engine's own language
-  (in Hindi: numbers, times, dates and prices); English words in Hindi or
+  (in Hindi: numbers, times, dates and prices; Japanese reads digits itself,
+  and a clock time like 18:30 as 18時30分, #186); English words in Hindi or
   Japanese text are spelled out letter by letter. Where Kokoro also speaks
   the language and is installed, Kokoro still answers apps that ask for it;
   Dutch, or a language whose Kokoro you don't have, gets its Pocket voice,

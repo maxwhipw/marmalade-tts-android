@@ -1212,14 +1212,16 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
       `tokenizer.encode`): Hindi's tokenizer is Devanagari only (no digits,
       no punctuation, no Latin, no byte fallback), so `PocketHindiText`
       spells numbers, times, dates, ₹/$/€/£ and % in Hindi (ICU spellout
-      `hi`, lakh/crore), Latin letters as Hindi letter names, and after
+      `hi`, lakh/crore; a clock time takes the "बजे" written after it, #186:
+      "12:00 बजे" read "बारह बजे बजे"), Latin letters as Hindi letter names, and after
       chunking keeps only Devanagari (the danda goes). Japanese keeps 。 for
       the chunker (TextChunker splits there without a space) and gets its
       `replace_characters` after chunking, plus the spaces between sentences
       removed. Japanese digits stay digits: the model reads them (Whisper
       read 2026年11月10日, 18時30分に3人, 1,250円 back from renders), but
       thousands separators go after chunking: with them it sometimes reads
-      "3,500" as "3, 500".
+      "3,500" as "3, 500". A clock time does get 時/分 in `prepare`
+      ("18:30" → "18時30分", #186): with the colon the model read "18、30".
       `bundle.json` keys `append_terminal_punctuation` (Hindi false) and
       `capitalize_first_letter` (Japanese false) are honoured. The fallback
       splitter (`SENTENCE_SPLIT_REGEX`, `COMMA_SPLIT_REGEX`) and
