@@ -91,6 +91,9 @@ class YearRuleTest {
         // Years stay digits for the engine; "dollar" must be the next word.
         assertEquals("in 1999 the dollar fell", preprocessor.apply("in 1999 the dollar fell", money))
         assertEquals("1999 dollarstore", preprocessor.apply("1999 dollarstore", money))
+        // A thousands comma is never a year either.
+        assertEquals("one thousand nine hundred ninety-nine people", preprocessor.apply("1,999 people", money))
+        assertEquals("two thousand", preprocessor.apply("2,000", money))
         // Pocket: in a year context the amount still reads as a count.
         assertEquals("prices in one thousand nine hundred ninety-nine dollars.", pocket("prices in \$1999"))
     }

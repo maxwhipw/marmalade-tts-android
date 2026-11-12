@@ -197,7 +197,8 @@ Brazilian Portuguese, and speech made on the phone carries a watermark.
   it as "nineteen ninety-nine dollars", which sounds like $19.99, and Kitten
   and the VITS voices as "nineteen hundred ninety-nine dollars". An amount
   from 1900 to 2099 with a currency after it is now read as "one thousand
-  nine hundred ninety-nine dollars".
+  nine hundred ninety-nine dollars", and so is a number written with a
+  thousands comma ("1,999 people").
 - **"7:05 am" is read as a time** (#188): a lowercase "am" after a time was
   read as the word "am" in English ("seven oh five am", heard as "I am") by
   Pocket TTS, Kitten, Kokoro and the VITS voices. The app now writes it as

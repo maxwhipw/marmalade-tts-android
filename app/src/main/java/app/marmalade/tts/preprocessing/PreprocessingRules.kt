@@ -459,6 +459,7 @@ object PreprocessingRules {
     // ninety-nine dollars". So a 1900-2099 number followed by a currency name
     // (after a scale word too: "1999 million dollars") is spelled as a count.
     // The cost: "in 2020 dollars" (prices of that year) reads as a count too.
+    // Nor is a number with a thousands comma ("1,999 people", "2,000").
 
     private val numberRegex = Regex("\\b$INT_GROUPED(?:\\.\\d+)?\\b")
     private val currencyNameAfter = Regex(
@@ -485,8 +486,8 @@ object PreprocessingRules {
                 } else {
                     val n = bare.toLong()
                     // CLI year-protection band: 1900-2099 stays as digits,
-                    // unless it's an amount of money.
-                    val year = n in 1900L..2099L &&
+                    // unless it has a thousands comma or is an amount of money.
+                    val year = n in 1900L..2099L && "," !in raw &&
                         !currencyNameAfter.matcher(text).region(m.range.last + 1, text.length).lookingAt()
                     if (year) raw else spellCardinal(n)
                 }

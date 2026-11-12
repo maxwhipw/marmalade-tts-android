@@ -1927,6 +1927,7 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   between: "1999 million dollars") as a count, so "$1999" → "1999 dollars" →
   "one thousand nine hundred ninety-nine dollars" (Pocket said "nineteen
   ninety-nine dollars", heard as "$19.99"); "in 2020 dollars" pays for it.
+  Nor is a number with a thousands comma ("1,999 people", "2,000").
   Deliberate differences
   from the CLI: the £ minor plural ("pennies" here, "pennys" there); a "#"
   glued onto a letter is no hashtag, and a note letter before it reads
