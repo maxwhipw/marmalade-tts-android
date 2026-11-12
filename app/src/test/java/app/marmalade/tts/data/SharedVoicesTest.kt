@@ -20,7 +20,7 @@ class SharedVoicesTest {
 
     @Test
     fun `Mary is Unmute donor 3973, never Kyutai's VCTK preset of the same name`() {
-        assertEquals(MARY_DONOR_3973, SharedVoices.byKey("mary")!!.sha256)
+        assertTrue(SharedVoices.byKey("mary")!!.sha256 in MARY_DONOR_3973)
         for (voice in SharedVoices.all) {
             assertFalse("${voice.key} is a Kyutai VCTK preset", voice.sha256 in KYUTAI_VCTK_SHA256)
             assertTrue(voice.key, Regex("[0-9a-f]{64}").matches(voice.sha256))
@@ -235,8 +235,15 @@ class SharedVoicesTest {
     }
 
     private companion object {
-        /** Unmute voice donation 3973, the clip Mary is (kyutai/tts-voices voice-donations/). */
-        const val MARY_DONOR_3973 = "13e481b8382fea920fb3757f3b972b95205f3c9664e3425f4cbac9a0c03396ad"
+        /**
+         * Unmute voice donation 3973, the clip Mary is (kyutai/tts-voices voice-donations/):
+         * `3973_enhanced.wav`, the default since #187, or the plain `3973.wav` that config.json's
+         * recording_overrides can pin. A trimmed cut of either adds its sha here.
+         */
+        val MARY_DONOR_3973 = setOf(
+            "694eacb2d4201356f85c968da305ee931e04dc46804a1bbec70aca3184c755db",
+            "13e481b8382fea920fb3757f3b972b95205f3c9664e3425f4cbac9a0c03396ad",
+        )
 
         /**
          * kyutai/tts-voices `vctk/` clips behind Kyutai's language-folder

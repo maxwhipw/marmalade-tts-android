@@ -1,0 +1,895 @@
+{
+ "tool": "scripts/voice-library/pacing.py",
+ "bundle": "pocket-tts-en-v2026_11 (v34, Kyutai's enhanced donor clips)",
+ "temperature": 0.3,
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "paragraph": "The library opens at nine, so let's grab a coffee first and walk over together. Your appointment is on Tuesday, March 14th, at 3:45 PM. Please arrive ten minutes early. She opened the letter slowly, read it twice, and then began to laugh. Did you remember to charge your phone before we left the house? In the morning the fog lifted from the valley, and for the first time in weeks we could see the mountains clearly. Well, honestly, if you ask me, the plan was fine, the timing was not, and nobody, not even Sam, saw it coming. For the trip we need bread, cheese, apples, two bottles of water, sunscreen, and a map.",
+ "syllables": 158,
+ "chunks": [
+  "The library opens at nine, so let's grab a coffee first and walk over together.",
+  "Your appointment is on Tuesday, March 14th, at 3:45 PM.",
+  "Please arrive ten minutes early. She opened the letter slowly, read it twice, and then began to laugh.",
+  "Did you remember to charge your phone before we left the house?",
+  "In the morning the fog lifted from the valley, and for the first time in weeks we could see the mountains clearly.",
+  "Well, honestly, if you ask me, the plan was fine, the timing was not, and nobody, not even Sam, saw it coming.",
+  "For the trip we need bread, cheese, apples, two bottles of water, sunscreen, and a map."
+ ],
+ "detector": {
+  "window_ms": 20,
+  "hop_ms": 10,
+  "below_p95_db": 35.0,
+  "min_inside_pause_ms": 150,
+  "trim_keep_ms": 200
+ },
+ "flag_limits": {
+  "sentence_pause_median_ms": 900,
+  "longest_pause_ms": 1500,
+  "silence_share": 0.33,
+  "min_silence_share": 0.05
+ },
+ "voices": {
+  "2181": {
+   "renders": 3,
+   "sentence_pause_ms": {
+    "median": 765.0,
+    "p90": 932.0,
+    "max": 1090.0
+   },
+   "inside_pause_ms": {
+    "median": 340.0,
+    "p90": 426.0000000000001,
+    "per_render": 6.666666666666667
+   },
+   "longest_pause_ms": 1090.0,
+   "silence_share": 0.28994857161634574,
+   "articulation_syl_s": 6.182267376775127,
+   "overall_syl_s": 4.774493450955288,
+   "duration_s": 33.093333333333334,
+   "reference": {
+    "path": "~/datasets/voice/kyutai-unmute-voice-donations/refs/2181.wav",
+    "duration_s": 8.08,
+    "silence_share": 0.12267657992565056,
+    "speech_s": 7.08,
+    "lead_ms": 200,
+    "tail_ms": 190,
+    "inner_pauses": 1,
+    "longest_inner_ms": 170,
+    "inner_pause_total_ms": 170
+   },
+   "flags": [],
+   "whisper_cer": {
+    "mean": 0.0136,
+    "max": 0.0136,
+    "per_seed": {
+     "1": 0.0136,
+     "2": 0.0136,
+     "3": 0.0136
+    }
+   }
+  },
+  "a96a": {
+   "renders": 3,
+   "sentence_pause_ms": {
+    "median": 385.0,
+    "p90": 468.00000000000006,
+    "max": 550.0
+   },
+   "inside_pause_ms": {
+    "median": 210.0,
+    "p90": 360.0,
+    "per_render": 5.0
+   },
+   "longest_pause_ms": 550.0,
+   "silence_share": 0.19860004004954238,
+   "articulation_syl_s": 5.646601173160261,
+   "overall_syl_s": 4.941748802168837,
+   "duration_s": 31.973333333333333,
+   "reference": {
+    "path": "~/datasets/voice/kyutai-unmute-voice-donations/refs/a96a.wav",
+    "duration_s": 10.0,
+    "silence_share": 0.18018018018018017,
+    "speech_s": 8.19,
+    "lead_ms": 0,
+    "tail_ms": 0,
+    "inner_pauses": 3,
+    "longest_inner_ms": 990,
+    "inner_pause_total_ms": 1330
+   },
+   "flags": [],
+   "whisper_cer": {
+    "mean": 0.013,
+    "max": 0.0153,
+    "per_seed": {
+     "1": 0.0153,
+     "2": 0.0085,
+     "3": 0.0153
+    }
+   }
+  },
+  "amazon_box": {
+   "renders": 3,
+   "sentence_pause_ms": {
+    "median": 365.0,
+    "p90": 522.0000000000002,
+    "max": 870.0
+   },
+   "inside_pause_ms": {
+    "median": 295.0,
+    "p90": 650.0,
+    "per_render": 6.666666666666667
+   },
+   "longest_pause_ms": 870.0,
+   "silence_share": 0.20677226857735675,
+   "articulation_syl_s": 5.892098104500197,
+   "overall_syl_s": 5.043631903909195,
+   "duration_s": 31.333333333333332,
+   "reference": {
+    "path": "~/datasets/voice/kyutai-unmute-voice-donations/refs/amazon_box.wav",
+    "duration_s": 10.0,
+    "silence_share": 0.2092092092092092,
+    "speech_s": 7.9,
+    "lead_ms": 130,
+    "tail_ms": 0,
+    "inner_pauses": 6,
+    "longest_inner_ms": 480,
+    "inner_pause_total_ms": 1660
+   },
+   "flags": [],
+   "whisper_cer": {
+    "mean": 0.0153,
+    "max": 0.0288,
+    "per_seed": {
+     "1": 0.0034,
+     "2": 0.0288,
+     "3": 0.0136
+    }
+   }
+  },
+  "andrea": {
+   "renders": 3,
+   "sentence_pause_ms": {
+    "median": 835.0,
+    "p90": 1421.0000000000002,
+    "max": 1800.0
+   },
+   "inside_pause_ms": {
+    "median": 410.0,
+    "p90": 878.9999999999999,
+    "per_render": 14.0
+   },
+   "longest_pause_ms": 3210.0,
+   "silence_share": 0.37177503370280074,
+   "articulation_syl_s": 4.900543338012888,
+   "overall_syl_s": 3.415103214732994,
+   "duration_s": 46.26666666666667,
+   "reference": {
+    "path": "~/datasets/voice/kyutai-unmute-voice-donations/refs/andrea.wav",
+    "duration_s": 10.0,
+    "silence_share": 0.37237237237237236,
+    "speech_s": 6.27,
+    "lead_ms": 0,
+    "tail_ms": 140,
+    "inner_pauses": 5,
+    "longest_inner_ms": 1890,
+    "inner_pause_total_ms": 2980
+   },
+   "flags": [
+    "longest pause 3210 ms > 1500",
+    "silence share 37% > 33%"
+   ],
+   "whisper_cer": {
+    "mean": 0.0186,
+    "max": 0.0525,
+    "per_seed": {
+     "1": 0.0017,
+     "2": 0.0525,
+     "3": 0.0017
+    }
+   }
+  },
+  "antoine_vala": {
+   "renders": 3,
+   "sentence_pause_ms": {
+    "median": 875.0,
+    "p90": 985.0,
+    "max": 1210.0
+   },
+   "inside_pause_ms": {
+    "median": 430.0,
+    "p90": 580.0,
+    "per_render": 8.666666666666666
+   },
+   "longest_pause_ms": 1210.0,
+   "silence_share": 0.3307961880136994,
+   "articulation_syl_s": 6.403034788048886,
+   "overall_syl_s": 4.593538447436383,
+   "duration_s": 34.4,
+   "reference": {
+    "path": "~/datasets/voice/kyutai-unmute-voice-donations/refs/antoine_vala.wav",
+    "duration_s": 9.18,
+    "silence_share": 0.3042529989094875,
+    "speech_s": 6.38,
+    "lead_ms": 0,
+    "tail_ms": 200,
+    "inner_pauses": 4,
+    "longest_inner_ms": 790,
+    "inner_pause_total_ms": 2210
+   },
+   "flags": [
+    "silence share 33% > 33%"
+   ],
+   "whisper_cer": {
+    "mean": 0.0136,
+    "max": 0.0136,
+    "per_seed": {
+     "1": 0.0136,
+     "2": 0.0136,
+     "3": 0.0136
+    }
+   }
+  },
+  "breaking_1": {
+   "renders": 3,
+   "sentence_pause_ms": {
+    "median": 595.0,
+    "p90": 831.0000000000001,
+    "max": 980.0
+   },
+   "inside_pause_ms": {
+    "median": 265.0,
+    "p90": 608.0000000000002,
+    "per_render": 12.666666666666666
+   },
+   "longest_pause_ms": 980.0,
+   "silence_share": 0.2625087883983359,
+   "articulation_syl_s": 4.7783951681463135,
+   "overall_syl_s": 3.7946929368947515,
+   "duration_s": 41.65333333333333,
+   "reference": {
+    "path": "~/datasets/voice/kyutai-unmute-voice-donations/refs/breaking_1.wav",
+    "duration_s": 10.0,
+    "silence_share": 0.24724724724724725,
+    "speech_s": 7.52,
+    "lead_ms": 0,
+    "tail_ms": 0,
+    "inner_pauses": 3,
+    "longest_inner_ms": 1040,
+    "inner_pause_total_ms": 2090
+   },
+   "flags": [],
+   "whisper_cer": {
+    "mean": 0.0153,
+    "max": 0.0169,
+    "per_seed": {
+     "1": 0.0153,
+     "2": 0.0136,
+     "3": 0.0169
+    }
+   }
+  },
+  "chujus": {
+   "renders": 3,
+   "sentence_pause_ms": {
+    "median": 505.0,
+    "p90": 759.0,
+    "max": 1000.0
+   },
+   "inside_pause_ms": {
+    "median": 310.0,
+    "p90": 499.0,
+    "per_render": 10.666666666666666
+   },
+   "longest_pause_ms": 1000.0,
+   "silence_share": 0.24846097014978322,
+   "articulation_syl_s": 5.739013283454422,
+   "overall_syl_s": 4.547333205616694,
+   "duration_s": 34.74666666666667,
+   "reference": {
+    "path": "~/datasets/voice/kyutai-unmute-voice-donations/refs/chujus.wav",
+    "duration_s": 10.0,
+    "silence_share": 0.24124124124124124,
+    "speech_s": 7.58,
+    "lead_ms": 0,
+    "tail_ms": 0,
+    "inner_pauses": 5,
+    "longest_inner_ms": 490,
+    "inner_pause_total_ms": 1870
+   },
+   "flags": [],
+   "whisper_cer": {
+    "mean": 0.039,
+    "max": 0.039,
+    "per_seed": {
+     "1": 0.039,
+     "2": 0.039,
+     "3": 0.039
+    }
+   }
+  },
+  "enrique": {
+   "renders": 3,
+   "sentence_pause_ms": {
+    "median": 740.0,
+    "p90": 816.0,
+    "max": 910.0
+   },
+   "inside_pause_ms": {
+    "median": 225.0,
+    "p90": 411.0,
+    "per_render": 3.3333333333333335
+   },
+   "longest_pause_ms": 910.0,
+   "silence_share": 0.22454056953796617,
+   "articulation_syl_s": 5.838608031798631,
+   "overall_syl_s": 4.811377558298177,
+   "duration_s": 32.85333333333333,
+   "reference": {
+    "path": "~/datasets/voice/kyutai-unmute-voice-donations/refs/enrique.wav",
+    "duration_s": 9.56,
+    "silence_share": 0.14345549738219895,
+    "speech_s": 8.18,
+    "lead_ms": 210,
+    "tail_ms": 210,
+    "inner_pauses": 2,
+    "longest_inner_ms": 460,
+    "inner_pause_total_ms": 630
+   },
+   "flags": [],
+   "whisper_cer": {
+    "mean": 0.0147,
+    "max": 0.0169,
+    "per_seed": {
+     "1": 0.0169,
+     "2": 0.0136,
+     "3": 0.0136
+    }
+   }
+  },
+  "erick": {
+   "renders": 3,
+   "sentence_pause_ms": {
+    "median": 380.0,
+    "p90": 559.0000000000001,
+    "max": 1160.0
+   },
+   "inside_pause_ms": {
+    "median": 230.0,
+    "p90": 330.0,
+    "per_render": 7.0
+   },
+   "longest_pause_ms": 1160.0,
+   "silence_share": 0.19100420115679775,
+   "articulation_syl_s": 4.661624674217045,
+   "overall_syl_s": 4.081304487302265,
+   "duration_s": 38.72,
+   "reference": {
+    "path": "~/datasets/voice/kyutai-unmute-voice-donations/refs/erick.wav",
+    "duration_s": 10.0,
+    "silence_share": 0.09509509509509509,
+    "speech_s": 9.04,
+    "lead_ms": 0,
+    "tail_ms": 0,
+    "inner_pauses": 3,
+    "longest_inner_ms": 180,
+    "inner_pause_total_ms": 500
+   },
+   "flags": [],
+   "whisper_cer": {
+    "mean": 0.0125,
+    "max": 0.0153,
+    "per_seed": {
+     "1": 0.0136,
+     "2": 0.0153,
+     "3": 0.0085
+    }
+   }
+  },
+  "javert": {
+   "renders": 5,
+   "sentence_pause_ms": {
+    "median": 960.0,
+    "p90": 1191.0,
+    "max": 1740.0
+   },
+   "inside_pause_ms": {
+    "median": 570.0,
+    "p90": 1005.0000000000001,
+    "per_render": 12.0
+   },
+   "longest_pause_ms": 2880.0,
+   "silence_share": 0.3392419459357831,
+   "articulation_syl_s": 4.734768211459546,
+   "overall_syl_s": 3.262427907031788,
+   "duration_s": 48.51199999999999,
+   "reference": {
+    "path": "~/datasets/voice/kyutai-unmute-voice-donations/refs/javert.wav",
+    "duration_s": 10.0,
+    "silence_share": 0.4824824824824825,
+    "speech_s": 5.17,
+    "lead_ms": 2000,
+    "tail_ms": 160,
+    "inner_pauses": 3,
+    "longest_inner_ms": 1220,
+    "inner_pause_total_ms": 2470
+   },
+   "flags": [
+    "sentence pause median 960 ms > 900",
+    "longest pause 2880 ms > 1500",
+    "silence share 34% > 33%"
+   ],
+   "whisper_cer": {
+    "mean": 0.0125,
+    "max": 0.022,
+    "per_seed": {
+     "1": 0.0034,
+     "2": 0.022,
+     "3": 0.0034,
+     "4": 0.0186,
+     "5": 0.0153
+    }
+   }
+  },
+  "john_triguero": {
+   "renders": 3,
+   "sentence_pause_ms": {
+    "median": 815.0,
+    "p90": 1029.0,
+    "max": 1130.0
+   },
+   "inside_pause_ms": {
+    "median": 390.0,
+    "p90": 522.9999999999999,
+    "per_render": 8.0
+   },
+   "longest_pause_ms": 1130.0,
+   "silence_share": 0.30643814502741,
+   "articulation_syl_s": 5.864968805540832,
+   "overall_syl_s": 4.419438201134687,
+   "duration_s": 35.76,
+   "reference": {
+    "path": "~/datasets/voice/kyutai-unmute-voice-donations/refs/john_triguero.wav",
+    "duration_s": 9.58,
+    "silence_share": 0.19644723092998956,
+    "speech_s": 7.69,
+    "lead_ms": 200,
+    "tail_ms": 200,
+    "inner_pauses": 2,
+    "longest_inner_ms": 510,
+    "inner_pause_total_ms": 950
+   },
+   "flags": [],
+   "whisper_cer": {
+    "mean": 0.0136,
+    "max": 0.0136,
+    "per_seed": {
+     "1": 0.0136,
+     "2": 0.0136,
+     "3": 0.0136
+    }
+   }
+  },
+  "manahen": {
+   "renders": 3,
+   "sentence_pause_ms": {
+    "median": 695.0,
+    "p90": 865.0,
+    "max": 1030.0
+   },
+   "inside_pause_ms": {
+    "median": 390.0,
+    "p90": 658.0000000000001,
+    "per_render": 13.0
+   },
+   "longest_pause_ms": 1030.0,
+   "silence_share": 0.34118418896783154,
+   "articulation_syl_s": 5.8975004139901515,
+   "overall_syl_s": 4.249656152217561,
+   "duration_s": 37.199999999999996,
+   "reference": {
+    "path": "~/datasets/voice/kyutai-unmute-voice-donations/refs/manahen.wav",
+    "duration_s": 9.84,
+    "silence_share": 0.3346897253306205,
+    "speech_s": 6.54,
+    "lead_ms": 190,
+    "tail_ms": 0,
+    "inner_pauses": 5,
+    "longest_inner_ms": 870,
+    "inner_pause_total_ms": 2900
+   },
+   "flags": [
+    "silence share 34% > 33%"
+   ],
+   "whisper_cer": {
+    "mean": 0.0091,
+    "max": 0.0136,
+    "per_seed": {
+     "1": 0.0068,
+     "2": 0.0136,
+     "3": 0.0068
+    }
+   }
+  },
+  "mary": {
+   "renders": 5,
+   "sentence_pause_ms": {
+    "median": 980.0,
+    "p90": 1317.0,
+    "max": 1790.0
+   },
+   "inside_pause_ms": {
+    "median": 450.0,
+    "p90": 710.0,
+    "per_render": 9.4
+   },
+   "longest_pause_ms": 1790.0,
+   "silence_share": 0.3075856223352602,
+   "articulation_syl_s": 4.819605409212223,
+   "overall_syl_s": 3.5744847063371514,
+   "duration_s": 44.208000000000006,
+   "reference": {
+    "path": "~/datasets/voice/kyutai-unmute-voice-donations/refs/mary.wav",
+    "duration_s": 10.0,
+    "silence_share": 0.2872872872872873,
+    "speech_s": 7.12,
+    "lead_ms": 1270,
+    "tail_ms": 380,
+    "inner_pauses": 3,
+    "longest_inner_ms": 580,
+    "inner_pause_total_ms": 960
+   },
+   "flags": [
+    "sentence pause median 980 ms > 900",
+    "longest pause 1790 ms > 1500"
+   ],
+   "whisper_cer": {
+    "mean": 0.0126,
+    "max": 0.0136,
+    "per_seed": {
+     "1": 0.0119,
+     "2": 0.0102,
+     "3": 0.0136,
+     "4": 0.0136,
+     "5": 0.0136
+    }
+   }
+  },
+  "ramone": {
+   "renders": 5,
+   "sentence_pause_ms": {
+    "median": 790.0,
+    "p90": 1042.0,
+    "max": 1080.0
+   },
+   "inside_pause_ms": {
+    "median": 380.0,
+    "p90": 598.9999999999999,
+    "per_render": 17.6
+   },
+   "longest_pause_ms": 1080.0,
+   "silence_share": 0.2908480503903793,
+   "articulation_syl_s": 4.226672456642524,
+   "overall_syl_s": 3.175481801864893,
+   "duration_s": 49.80800000000001,
+   "reference": {
+    "path": "~/datasets/voice/kyutai-unmute-voice-donations/refs/ramone.wav",
+    "duration_s": 10.0,
+    "silence_share": 0.1931931931931932,
+    "speech_s": 8.06,
+    "lead_ms": 0,
+    "tail_ms": 440,
+    "inner_pauses": 3,
+    "longest_inner_ms": 340,
+    "inner_pause_total_ms": 830
+   },
+   "flags": [],
+   "whisper_cer": {
+    "mean": 0.0092,
+    "max": 0.0169,
+    "per_seed": {
+     "1": 0.0085,
+     "2": 0.0085,
+     "3": 0.0034,
+     "4": 0.0169,
+     "5": 0.0085
+    }
+   }
+  },
+  "richard_cuban": {
+   "renders": 3,
+   "sentence_pause_ms": {
+    "median": 780.0,
+    "p90": 870.0,
+    "max": 880.0
+   },
+   "inside_pause_ms": {
+    "median": 400.0,
+    "p90": 598.0,
+    "per_render": 5.666666666666667
+   },
+   "longest_pause_ms": 880.0,
+   "silence_share": 0.26791661840725794,
+   "articulation_syl_s": 5.992625855229722,
+   "overall_syl_s": 4.6712443470383,
+   "duration_s": 33.84,
+   "reference": {
+    "path": "~/datasets/voice/kyutai-unmute-voice-donations/refs/richard_cuban.wav",
+    "duration_s": 10.0,
+    "silence_share": 0.24524524524524524,
+    "speech_s": 7.54,
+    "lead_ms": 30,
+    "tail_ms": 60,
+    "inner_pauses": 5,
+    "longest_inner_ms": 540,
+    "inner_pause_total_ms": 1990
+   },
+   "flags": [],
+   "whisper_cer": {
+    "mean": 0.0147,
+    "max": 0.0153,
+    "per_seed": {
+     "1": 0.0136,
+     "2": 0.0153,
+     "3": 0.0153
+    }
+   }
+  },
+  "rita": {
+   "renders": 5,
+   "sentence_pause_ms": {
+    "median": 1355.0,
+    "p90": 2138.0,
+    "max": 2930.0
+   },
+   "inside_pause_ms": {
+    "median": 340.0,
+    "p90": 670.0000000000001,
+    "per_render": 7.0
+   },
+   "longest_pause_ms": 2930.0,
+   "silence_share": 0.3775279595844938,
+   "articulation_syl_s": 5.0077870521352335,
+   "overall_syl_s": 3.5131997032502227,
+   "duration_s": 45.008,
+   "reference": {
+    "path": "~/datasets/voice/kyutai-unmute-voice-donations/refs/rita.wav",
+    "duration_s": 7.936,
+    "silence_share": 0.39015151515151514,
+    "speech_s": 4.83,
+    "lead_ms": 610,
+    "tail_ms": 1500,
+    "inner_pauses": 2,
+    "longest_inner_ms": 410,
+    "inner_pause_total_ms": 560
+   },
+   "flags": [
+    "sentence pause median 1355 ms > 900",
+    "longest pause 2930 ms > 1500",
+    "silence share 38% > 33%"
+   ],
+   "whisper_cer": {
+    "mean": 0.0136,
+    "max": 0.0136,
+    "per_seed": {
+     "1": 0.0136,
+     "2": 0.0136,
+     "3": 0.0136,
+     "4": 0.0136,
+     "5": 0.0136
+    }
+   }
+  },
+  "rony": {
+   "renders": 3,
+   "sentence_pause_ms": {
+    "median": 915.0,
+    "p90": 1049.0,
+    "max": 1090.0
+   },
+   "inside_pause_ms": {
+    "median": 300.0,
+    "p90": 498.0,
+    "per_render": 7.666666666666667
+   },
+   "longest_pause_ms": 1090.0,
+   "silence_share": 0.28058686918981035,
+   "articulation_syl_s": 5.781367345693998,
+   "overall_syl_s": 4.363896594288751,
+   "duration_s": 36.21333333333334,
+   "reference": {
+    "path": "~/datasets/voice/kyutai-unmute-voice-donations/refs/rony.wav",
+    "duration_s": 9.34,
+    "silence_share": 0.3440514469453376,
+    "speech_s": 6.12,
+    "lead_ms": 0,
+    "tail_ms": 190,
+    "inner_pauses": 5,
+    "longest_inner_ms": 980,
+    "inner_pause_total_ms": 2620
+   },
+   "flags": [
+    "sentence pause median 915 ms > 900"
+   ],
+   "whisper_cer": {
+    "mean": 0.0108,
+    "max": 0.0153,
+    "per_seed": {
+     "1": 0.0034,
+     "2": 0.0136,
+     "3": 0.0153
+    }
+   }
+  },
+  "ssa150803": {
+   "renders": 3,
+   "sentence_pause_ms": {
+    "median": 765.0,
+    "p90": 926.0000000000001,
+    "max": 1020.0
+   },
+   "inside_pause_ms": {
+    "median": 180.0,
+    "p90": 348.0,
+    "per_render": 1.6666666666666667
+   },
+   "longest_pause_ms": 1020.0,
+   "silence_share": 0.22579640077968918,
+   "articulation_syl_s": 5.817955346540874,
+   "overall_syl_s": 4.818829279334354,
+   "duration_s": 32.800000000000004,
+   "reference": {
+    "path": "~/datasets/voice/kyutai-unmute-voice-donations/refs/ssa150803.wav",
+    "duration_s": 9.76,
+    "silence_share": 0.13948717948717948,
+    "speech_s": 8.39,
+    "lead_ms": 30,
+    "tail_ms": 190,
+    "inner_pauses": 3,
+    "longest_inner_ms": 250,
+    "inner_pause_total_ms": 620
+   },
+   "flags": [],
+   "whisper_cer": {
+    "mean": 0.0136,
+    "max": 0.0136,
+    "per_seed": {
+     "1": 0.0136,
+     "2": 0.0136,
+     "3": 0.0136
+    }
+   }
+  },
+  "stephen": {
+   "renders": 5,
+   "sentence_pause_ms": {
+    "median": 985.0,
+    "p90": 1232.0,
+    "max": 1400.0
+   },
+   "inside_pause_ms": {
+    "median": 290.0,
+    "p90": 615.0,
+    "per_render": 11.2
+   },
+   "longest_pause_ms": 1400.0,
+   "silence_share": 0.28996501866127583,
+   "articulation_syl_s": 4.894466638337927,
+   "overall_syl_s": 3.7051512196565795,
+   "duration_s": 42.672,
+   "reference": {
+    "path": "~/datasets/voice/kyutai-unmute-voice-donations/refs/stephen.wav",
+    "duration_s": 10.0,
+    "silence_share": 0.24724724724724725,
+    "speech_s": 7.52,
+    "lead_ms": 0,
+    "tail_ms": 740,
+    "inner_pauses": 4,
+    "longest_inner_ms": 590,
+    "inner_pause_total_ms": 1460
+   },
+   "flags": [
+    "sentence pause median 985 ms > 900"
+   ],
+   "whisper_cer": {
+    "mean": 0.0136,
+    "max": 0.0136,
+    "per_seed": {
+     "1": 0.0136,
+     "2": 0.0136,
+     "3": 0.0136,
+     "4": 0.0136,
+     "5": 0.0136
+    }
+   }
+  },
+  "yesid": {
+   "renders": 3,
+   "sentence_pause_ms": {
+    "median": 610.0,
+    "p90": 853.0,
+    "max": 890.0
+   },
+   "inside_pause_ms": {
+    "median": 290.0,
+    "p90": 422.0,
+    "per_render": 9.333333333333334
+   },
+   "longest_pause_ms": 890.0,
+   "silence_share": 0.2673079135549425,
+   "articulation_syl_s": 4.861803146642063,
+   "overall_syl_s": 3.984499366751604,
+   "duration_s": 39.68,
+   "reference": {
+    "path": "~/datasets/voice/kyutai-unmute-voice-donations/refs/yesid.wav",
+    "duration_s": 8.94,
+    "silence_share": 0.22508398656215006,
+    "speech_s": 6.92,
+    "lead_ms": 200,
+    "tail_ms": 110,
+    "inner_pauses": 1,
+    "longest_inner_ms": 720,
+    "inner_pause_total_ms": 720
+   },
+   "flags": [],
+   "whisper_cer": {
+    "mean": 0.0136,
+    "max": 0.0136,
+    "per_seed": {
+     "1": 0.0136,
+     "2": 0.0136,
+     "3": 0.0136
+    }
+   }
+  },
+  "zerocool": {
+   "renders": 3,
+   "sentence_pause_ms": {
+    "median": 850.0,
+    "p90": 1033.0,
+    "max": 1190.0
+   },
+   "inside_pause_ms": {
+    "median": 390.0,
+    "p90": 531.0,
+    "per_render": 13.333333333333334
+   },
+   "longest_pause_ms": 1190.0,
+   "silence_share": 0.3458260788650413,
+   "articulation_syl_s": 5.494568484718993,
+   "overall_syl_s": 3.95223105609285,
+   "duration_s": 39.99999999999999,
+   "reference": {
+    "path": "~/datasets/voice/kyutai-unmute-voice-donations/refs/zerocool.wav",
+    "duration_s": 9.38,
+    "silence_share": 0.3863393810032017,
+    "speech_s": 5.75,
+    "lead_ms": 0,
+    "tail_ms": 190,
+    "inner_pauses": 5,
+    "longest_inner_ms": 1220,
+    "inner_pause_total_ms": 2730
+   },
+   "flags": [
+    "silence share 35% > 33%"
+   ],
+   "whisper_cer": {
+    "mean": 0.0204,
+    "max": 0.039,
+    "per_seed": {
+     "1": 0.0136,
+     "2": 0.039,
+     "3": 0.0085
+    }
+   }
+  }
+ },
+ "whisper": {
+  "tool": "scripts/voice-library/pacing_cer.py",
+  "model": "mobiuslabsgmbh/faster-whisper-large-v3-turbo"
+ }
+}

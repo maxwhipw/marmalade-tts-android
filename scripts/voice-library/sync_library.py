@@ -31,12 +31,23 @@ shipped is gone and not retired.
 with their accents, names and credits as the library has them now, and none of
 the newly ready voices. It stops if any of them changed its recording (sha256
 or clip path), so the built bundles stay valid without a rebuild.
+--keep-keys --update-recordings (#187) also takes the library's new recordings
+for those same voices, and lists each one that changed: the bundles then need
+a rebuild (build_bundles.py) before the app's tests pass again.
+
+config.json's recording_overrides (#187) pins a voice to a recording other
+than the one its manifest names (key -> clip_path, sha256, duration_s, note):
+the plain clip of a donor whose manifest names the enhanced one, or a trimmed
+cut, without editing data-curator's manifests. A pin replaces the manifest's
+recording everywhere the sync writes it (library.json, so build_bundles.py
+checks and ships the pinned file; the Kotlin sha; the licence table). A pin
+for a voice the sync doesn't ship stops it.
 
 config.json's accent_regions is the table the app's accent-region tier reads
 (`SharedVoices`, #184): a speaker whose accent region belongs to an engine's
 language comes right after that engine's natives.
 
-usage: sync_library.py [--library ~/coding/data-curator/library] [--keep-keys]
+usage: sync_library.py [--library ~/coding/data-curator/library] [--keep-keys [--update-recordings]]
 """
 import argparse, hashlib, json, re, subprocess, sys
 from pathlib import Path
@@ -84,12 +95,23 @@ def consent_entry(manifest, consent):
     return {**base, **consent["voices"].get(manifest["key"], {})}
 
 
+def pinned(manifest, overrides):
+    """The manifest with its voice's recording_overrides pin (config.json) in place of its recording."""
+    pin = overrides.get(manifest["key"])
+    if pin is None:
+        return manifest
+    return {**manifest, **{k: pin[k] for k in ("clip_path", "sha256", "duration_s")}}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--library", type=Path, default=Path.home() / "coding/data-curator/library")
     ap.add_argument("--keep-keys", action="store_true",
                     help="metadata only: keep exactly the voices library.json ships, recordings unchanged")
+    ap.add_argument("--update-recordings", action="store_true",
+                    help="with --keep-keys: also take the library's new recordings for those voices (needs a bundle rebuild)")
     args = ap.parse_args()
+    check(args.keep_keys or not args.update_recordings, "--update-recordings goes with --keep-keys (a full sync takes new recordings anyway)")
     lib = args.library
     config = json.loads((HERE / "config.json").read_text())
     commit = subprocess.run(["git", "-C", str(lib), "rev-parse", "--short", "HEAD"],
@@ -108,22 +130,33 @@ def main():
     previous = json.loads(JSON_OUT.read_text())["voices"] if JSON_OUT.exists() else []
     if args.keep_keys:
         check(previous, f"--keep-keys needs {JSON_OUT}")
-        kept_recordings = {v["key"]: (v["sha256"], v["clip_path"]) for v in previous}
+        kept_keys = {v["key"] for v in previous}
     consent = json.loads((lib / "consent.json").read_text())
+    overrides = config["recording_overrides"]
+    for key, pin in overrides.items():
+        check(set(pin) == {"clip_path", "sha256", "duration_s", "note"},
+              f"recording_overrides {key}: needs exactly clip_path, sha256, duration_s and note")
+        check(SHA.match(pin["sha256"]), f"recording_overrides {key}: bad sha256")
+        check(pin["clip_path"].startswith("build-host:"), f"recording_overrides {key}: clip_path {pin['clip_path']!r}")
+        check(isinstance(pin["duration_s"], (int, float)) and pin["duration_s"] > 0, f"recording_overrides {key}: bad duration_s")
+        check(pin["note"].strip(), f"recording_overrides {key}: say in note why the pin exists")
 
-    voices, skipped = [], []
+    voices, skipped, pins = [], [], []
     for f in sorted((lib / "voices").glob("*.json")):
         m = json.loads(f.read_text())
         if m["status"] != "ready":
             continue
         key = m["key"]
-        if args.keep_keys and key not in kept_recordings:
+        if args.keep_keys and key not in kept_keys:
             skipped.append((key, "not shipped yet (--keep-keys)"))
             continue
         if key in config["exclude"]:
             skipped.append((key, config["exclude"][key]))
             continue
         check(KEY.match(key), f"{f}: bad key {key!r}")
+        if key in overrides:
+            pins.append((key, m["sha256"], overrides[key]))
+            m = pinned(m, overrides)
         check(consent_entry(m, consent) is not None,
               f"{key}: no entry in library/consent.json for its record {m['record']}; data-curator adds one before it ships")
         check(SHA.match(m["sha256"]), f"{key}: bad sha256")
@@ -157,6 +190,8 @@ def main():
     voices.sort(key=lambda v: (v["language"], v["name"].lower(), v["key"]))
     keys = [v["key"] for v in voices]
     check(len(keys) == len(set(keys)), "duplicate keys")
+    stray = sorted(set(overrides) - set(keys))
+    check(not stray, f"recording_overrides for voices the sync doesn't ship: {', '.join(stray)}")
     featured = config["featured"]
     for lang, key in featured.items():
         check(any(v["key"] == key and v["language"] == lang for v in voices), f"featured {lang}: {key} isn't a ready {lang} voice")
@@ -167,9 +202,11 @@ def main():
         check(to is None or to in keys, f"retired {key}: replacement {to!r} isn't a shipped library voice")
     gone = sorted({v["key"] for v in previous} - live - set(retired))
     check(not gone, f"{', '.join(gone)} left the library; add each to config.json's retired (key -> replacement or null)")
-    if args.keep_keys:
-        moved = [v["key"] for v in voices if (v["sha256"], v["clip_path"]) != kept_recordings[v["key"]]]
-        check(not moved, f"--keep-keys: {', '.join(moved)} changed recording; that needs a full sync and a bundle rebuild")
+    was = {v["key"]: v for v in previous}
+    moved = [v for v in voices if v["key"] in was and (v["sha256"], v["clip_path"]) != (was[v["key"]]["sha256"], was[v["key"]]["clip_path"])]
+    if args.keep_keys and not args.update_recordings:
+        check(not moved, f"--keep-keys: {', '.join(v['key'] for v in moved)} changed recording; "
+                         "take them with --update-recordings and rebuild the bundles")
     # Changes whenever a shipped voice, a retirement or the ordering does: the app reseeds its voice rows on a new value.
     fingerprint = hashlib.sha256(json.dumps([voices, related, featured, retired, regions], sort_keys=True).encode()).hexdigest()[:16]
 
@@ -266,6 +303,15 @@ def main():
     MD_OUT.write_text("\n".join(md))
 
     print(f"data-curator {commit}: {len(voices)} voices")
+    for key, library_sha, pin in pins:
+        same = " (the library's own recording: the pin can go)" if pin["sha256"] == library_sha else ""
+        print(f"  pinned {key}: {pin['sha256'][:12]} instead of the library's {library_sha[:12]}{same}: {pin['note']}")
+    for v in moved:
+        before = was[v["key"]]
+        path = "" if v["clip_path"] == before["clip_path"] else f", {before['clip_path']} -> {v['clip_path']}"
+        print(f"  recording changed: {v['key']} {before['sha256'][:12]} -> {v['sha256'][:12]}{path}")
+    if moved:
+        print(f"  {len(moved)} recording(s) changed: rebuild the bundles (build_bundles.py) before committing")
     for key, why in skipped:
         print(f"  skipped {key}: {why}")
 

@@ -8,7 +8,8 @@ upload. It never uploads: it prints the `gh` commands for whoever has his yes.
      voice in the library is still published (donors can withdraw).
   2. Every voice the bundles carry (library.json) is still `ready` at
      data-curator's --ref; a withdrawn or blocked one needs a resync that
-     retires it before anything ships.
+     retires it before anything ships. A voice pinned to another recording
+     (config.json's recording_overrides, #187) is named, with its note.
   3. Each staged Pocket archive: its sha256 matches SHA256SUMS, the release's
      sizes.json equals bundles.json, the catalog (PocketBundleReleases.kt)
      names it with that sha256 and size, and its own bundle.json lists the
@@ -19,7 +20,7 @@ upload. It never uploads: it prints the `gh` commands for whoever has his yes.
      (read-only `gh release view`), except the staged ones still to upload.
      After the upload, rerun with --uploaded: then nothing may be missing.
 
-usage: pre_upload_check.py [--release ~/coding/scratch/c175/release]
+usage: pre_upload_check.py [--release ~/coding/scratch/c187/release]
                            [--pack ~/coding/scratch/chaowen-173/pack/zh-chaowen-medium.tar.gz]
                            [--curator ~/coding/data-curator] [--ref main] [--remote | --uploaded]
 Exit 1 if any check fails.
@@ -103,7 +104,7 @@ def check_withdrawals(r, curator):
         r.note(line)
 
 
-def check_library(r, curator, ref):
+def check_library(r, curator, ref, overrides):
     def git(*args):
         return subprocess.run(["git", "-C", str(curator), *args], capture_output=True, text=True)
     shipped = json.loads((HERE / "library.json").read_text())
@@ -120,6 +121,9 @@ def check_library(r, curator, ref):
         m = json.loads(p.stdout)
         if m["status"] != "ready":
             bad.append(f"{v['key']} ({m['status']}: {m.get('status_note', '')})")
+        elif v["key"] in overrides:
+            r.note(f"{v['key']}: ships its pinned recording {v['sha256'][:12]}, not data-curator's "
+                   f"{m['sha256'][:12]} (recording_overrides: {overrides[v['key']]['note']})")
         elif m["sha256"] != v["sha256"]:
             r.note(f"{v['key']}: data-curator has a new recording (a resync would rebuild it)")
     if bad:
@@ -207,7 +211,7 @@ def check_remote(r, wanted, staged):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--release", type=Path, default=SCRATCH / "c175/release")
+    ap.add_argument("--release", type=Path, default=SCRATCH / "c187/release")
     ap.add_argument("--pack", type=Path, action="append", default=None)
     ap.add_argument("--curator", type=Path, default=Path.home() / "coding/data-curator")
     ap.add_argument("--ref", default="main")
@@ -224,7 +228,7 @@ def main():
     print("1. Donor withdrawals")
     check_withdrawals(r, a.curator)
     print("2. Shipped voices still ready in the library")
-    check_library(r, a.curator, a.ref)
+    check_library(r, a.curator, a.ref, json.loads((HERE / "config.json").read_text())["recording_overrides"])
     print(f"3. Staged Pocket archives ({a.release})")
     check_pocket(r, a.release, pocket, bundles)
     print("4. Voice packs")

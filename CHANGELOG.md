@@ -36,7 +36,9 @@ Brazilian Portuguese, and speech made on the phone carries a watermark.
   and a voice from another language says whose accent it keeps ("Spanish
   accent"). Pocket downloads grow by about 23 MB (English: 118 to 142 MB); an older
   download keeps working and lists only the voices it has. The three VCTK
-  files that older downloads still carried unused are gone.
+  files that older downloads still carried unused are gone. The 21 voices
+  donated to Kyutai's Unmute project use Kyutai's enhanced versions of their
+  recordings (#187).
 - **A new Mandarin voice, Chaowen** (#173): a VITS voice pack (about 59 MB)
   made from recordings its speaker contributed for text-to-speech to the Open
   Home Foundation's voice-dataset collection. It replaces Kokoro's Chinese

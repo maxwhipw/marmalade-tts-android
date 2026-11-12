@@ -704,7 +704,17 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `sync_library.py --keep-keys` takes the library's current accents, names
   and credits for exactly the voices `library.json` ships, adds none of the
   newly ready ones, and stops if a recording changed, so the built bundles
-  stand with no rebuild. Order per engine (`forEngine`): natives, then the
+  stand with no rebuild. `--keep-keys --update-recordings` (#187) also takes
+  those voices' new recordings (data-curator's switch to Kyutai's enhanced
+  donor clips changed 21) and lists each one; then rebuild the bundles.
+  **Recording pins** (#187): config.json's `recording_overrides` (key →
+  clip_path, sha256, duration_s, note) ships another file for a voice than
+  its manifest names (a donor's plain clip, a trimmed cut) without touching
+  data-curator; the sync writes the pinned recording everywhere, the dry run
+  counts it, and pre_upload_check names it. Empty by default: which file
+  Mary, Javert and Stephen ship is Max's call. A library voice's WAV in a
+  source bundle doesn't matter (build_bundles.py replaces it with the checked
+  clip; only `kept` voices' source WAVs are checked). Order per engine (`forEngine`): natives, then the
   accent-region tier (#184, `SharedVoices.accentHome`: data-curator writes a
   non-native accent as language + home region; config.json's
   `accent_regions` maps a region to the language it belongs to, followed by
@@ -747,8 +757,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   the encoder-memory note below). Adding a voice since #175 = data-curator
   marks it ready, then the "Shared Pocket voices" steps above, and the
   pacing check `scripts/voice-library/pacing.py` (#183: renders a fixed
-  paragraph as the app does, measures the pauses, flags outliers; results and
-  thresholds in `scripts/voice-library/pacing/README.md`). A reference clip's
+  paragraph as the app does, measures the pauses, flags outliers;
+  `pacing_cer.py` adds Whisper's character error rate, #187; results and
+  thresholds in `scripts/voice-library/pacing/README.md`, including v34's
+  enhanced donor clips against v33's plain ones). A reference clip's
   silences carry over into Pocket's pauses: the Kyutai donors' 10 s cuts give
   ~1 s between sentences against Alba's ~0.5 s, and trimming the clip
   shortens them.

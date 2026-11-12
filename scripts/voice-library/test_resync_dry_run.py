@@ -50,6 +50,11 @@ class ShippableTest(unittest.TestCase):
         self.assertEqual([v["key"] for v in ship], ["a"])
         self.assertEqual([k for k, _ in skipped], ["x_excl", "c", "d", "e"])
 
+    def test_a_recording_pin_counts_as_the_shipped_recording(self):
+        pin = {"clip_path": "build-host:~/plain/a.wav", "sha256": "f" * 64, "duration_s": 4.0, "note": "plain"}
+        ship, _ = shippable([m("a"), m("b")], {**CONFIG, "recording_overrides": {"a": pin}}, CONSENT)
+        self.assertEqual([(v["sha256"], v["duration_s"]) for v in ship], [("f" * 64, 4.0), ("b" * 4, 8.0)])
+
 
 class CuratedKeysTest(unittest.TestCase):
 
