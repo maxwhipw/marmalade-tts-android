@@ -480,6 +480,86 @@ object PreprocessingRules {
             }
         }
 
+    // -- Year rule ------------------------------------------------------------
+    //
+    // in 1850 → in eighteen fifty; the 1850s → the eighteen fifties; year 1066
+    // → year ten sixty-six (#191). English Pocket only: Pocket reads a digit
+    // year the way people say it ("1600" → "sixteen hundred"), but the number
+    // rule spells everything outside 1900-2099 as a quantity ("one thousand six
+    // hundred"). So a 4-digit 1000-2099 that reads as a year is written out
+    // first: a decade ("1850s", "1850's"), after a year word ("in", "since",
+    // "of", "year" …) or a capitalised month ("March 1850", "January
+    // fifteenth, 1850"), before an era ("1066 AD"), or alone on its line. A
+    // range continues a year ("from 1914 to 1918", "1914-1918" after a year
+    // word). A noun after the number makes it a count ("of 1234 people"),
+    // left to the number rule, as is a number glued to a currency sign, a
+    // thousands group or a decimal. Not in Kitten's set:
+    // espeak's reading of these hasn't been checked.
+
+    private const val YEAR = "(?<![\\d\$£€¥#.,:/'])(1\\d{3}|20\\d{2})(?![\\d%]|[.,:]\\d)"
+    private val YEAR_RANGE_TAIL = "(?:(\\s*[-–—]\\s*|\\s+(?:to|and|or|through|until)\\s+)$YEAR)?"
+    private val YEAR_WORDS =
+        "in|since|by|from|of|year|until|till|before|after|during|circa|between"
+    private val MONTH_NAMES =
+        "January|February|March|April|May|June|July|August|September|October|November|December" +
+            "|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec"
+    private val decadeRegex = Regex("$YEAR'?s\\b")
+    private val yearAfterWordRegex = Regex(
+        "\\b((?i:$YEAR_WORDS)\\s+|(?:$MONTH_NAMES)(?:\\s+[\\w-]+)?,?\\s+|\\b(?:AD|CE)\\s+)$YEAR$YEAR_RANGE_TAIL(?!['\\w])",
+    )
+    private val yearBeforeEraRegex = Regex("$YEAR(?=\\s*(?:AD|BC|BCE|CE|A D|B C|B C E|C E)\\b)")
+    private val yearAloneRegex = Regex("(?m)^([ \\t]*)$YEAR(?=[ \\t]*[.!?]?[ \\t]*$)")
+
+    // A year after a year word is followed by punctuation, a capital or a
+    // small word ("In 1850 the town …"); a count by what it counts ("of 1234
+    // people", "in 1201 cases"). A round hundred reads the same either way
+    // ("fifteen hundred people"), so only the others are checked.
+    private val wordAfterRegex = Regex("^\\s+([a-z]+)\\b")
+    private val WORDS_AFTER_A_YEAR = setOf(
+        "a", "an", "the", "and", "or", "but", "so", "to", "at", "on", "in", "of", "for", "from", "by", "with",
+        "as", "when", "while", "where", "after", "before", "until", "till", "since", "during", "through",
+        "he", "she", "it", "they", "we", "you", "his", "her", "its", "their", "our", "my",
+        "was", "were", "is", "are", "had", "has", "have", "did", "would", "could", "will",
+        "there", "this", "that", "which", "who", "then", "onward", "onwards",
+    )
+
+    /** [year] (1000-2099) as people say it: eighteen fifty, nineteen oh five, two thousand five, twenty ten. */
+    private fun spellYear(year: Long): String {
+        if (year in 2000L..2009L) return spellCardinal(year)
+        if (year == 1000L) return "one thousand"
+        val hi = spellCardinal(year / 100)
+        val lo = year % 100
+        return when {
+            lo == 0L -> "$hi hundred"
+            lo < 10L -> "$hi oh ${spellCardinal(lo)}"
+            else -> "$hi ${spellCardinal(lo)}"
+        }
+    }
+
+    /** [spellYear]'s words for the decade [year] begins: eighteen fifties, nineteen hundreds, twenty tens. */
+    private fun spellDecade(year: Long): String {
+        val words = spellYear(year)
+        return if (words.endsWith("y")) words.dropLast(1) + "ies" else words + "s"
+    }
+
+    private fun expandYear(text: String): String {
+        var out = decadeRegex.replace(text) { m ->
+            val year = m.groupValues[1].toLong()
+            if (year % 10L == 0L) spellDecade(year) else m.value
+        }
+        val decades = out
+        out = yearAfterWordRegex.replace(decades) { m ->
+            val last = (m.groupValues[4].ifEmpty { m.groupValues[2] }).toLong()
+            val next = wordAfterRegex.find(decades.substring(m.range.last + 1))?.groupValues?.get(1)
+            if (last % 100L != 0L && next != null && next !in WORDS_AFTER_A_YEAR) return@replace m.value
+            val first = m.groupValues[1] + spellYear(m.groupValues[2].toLong())
+            if (m.groupValues[4].isEmpty()) first
+            else first + m.groupValues[3] + spellYear(m.groupValues[4].toLong())
+        }
+        out = yearBeforeEraRegex.replace(out) { m -> spellYear(m.groupValues[1].toLong()) }
+        return yearAloneRegex.replace(out) { m -> m.groupValues[1] + spellYear(m.groupValues[2].toLong()) }
+    }
+
     // -- Math rule ------------------------------------------------------------
     //
     // " + " → " plus " etc. Only between spaces, so "ninety-nine" doesn't
@@ -1435,6 +1515,14 @@ object PreprocessingRules {
             name = "filename",
             description = "Expand filenames: example.txt → example dot T X T",
             transform = ::expandFilename,
+        ),
+        // 6a. Years before numbers, which would spell "1850" as a quantity
+        //     (#191; English Pocket only). After date, so "January
+        //     fifteenth, 1850" is a year.
+        PreprocessingRule(
+            name = "year",
+            description = "Years to words: in 1850 → in eighteen fifty, the 1850s → the eighteen fifties",
+            transform = ::expandYear,
         ),
         // 6b. Number sign and hashtags right before numbers: "#1" → "number
         //     1" → "number one". After number, "#one" read as a hashtag

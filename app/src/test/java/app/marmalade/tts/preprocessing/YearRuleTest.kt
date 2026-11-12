@@ -1,0 +1,117 @@
+package app.marmalade.tts.preprocessing
+
+import app.marmalade.tts.data.PocketVoiceCatalog
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/**
+ * The `year` rule (#191): English Pocket reads a digit year the way people say
+ * it, but the number rule spelled every year outside 1900-2099 as a quantity
+ * ("in 1850" → "in one thousand eight hundred fifty"). The rule writes a year
+ * out first; quantities, prices and room numbers keep the number rule.
+ */
+class YearRuleTest {
+
+    private val preprocessor = Preprocessor(PreprocessingRules.ALL.associateBy { it.name })
+
+    private fun year(text: String) = preprocessor.apply(text, setOf("year"))
+
+    private fun pocket(text: String) =
+        preprocessor.apply(text, EngineProfiles.defaultsFor(PocketVoiceCatalog.ENGINE))
+
+    @Test
+    fun theIssueSetAsEnglishPocketGetsIt() {
+        // Before: "1600" → "one thousand six hundred.", "year 1066" → "year one
+        // thousand sixty-six."; the 1900-2099 years reached Pocket as digits.
+        val expected = mapOf(
+            "in 1984" to "in nineteen eighty-four.",
+            "1900" to "nineteen hundred.",
+            "1999" to "nineteen ninety-nine.",
+            "2000" to "two thousand.",
+            "2005" to "two thousand five.",
+            "2010" to "twenty ten.",
+            "2026" to "twenty twenty-six.",
+            "2099" to "twenty ninety-nine.",
+            "the 1850s" to "the eighteen fifties.",
+            "the '90s" to "the '90s.",
+            "1600" to "sixteen hundred.",
+            "year 1066" to "year ten sixty-six.",
+            // No year context: unchanged (Pocket reads the digits as a year).
+            "1984 people" to "1984 people.",
+            "room 1201" to "room one thousand two hundred one.",
+            "\$1999" to "1999 dollars.",
+        )
+        for ((input, want) in expected) assertEquals(input, want, pocket(input))
+    }
+
+    @Test
+    fun yearsAfterAYearWord() {
+        assertEquals("In eighteen fifty, the town was small.", year("In 1850, the town was small."))
+        assertEquals("built in ten sixty-six", year("built in 1066"))
+        assertEquals("since nineteen oh five", year("since 1905"))
+        assertEquals("the summer of seventeen seventy-six", year("the summer of 1776"))
+        assertEquals("the year one thousand", year("the year 1000"))
+        assertEquals("by twenty thirty", year("by 2030"))
+        assertEquals("until twenty ten", year("until 2010"))
+    }
+
+    @Test
+    fun rangesAfterAYearWordAreYearsAtBothEnds() {
+        assertEquals("from nineteen fourteen to nineteen eighteen", year("from 1914 to 1918"))
+        assertEquals("between eighteen sixty-one and eighteen sixty-five", year("between 1861 and 1865"))
+        assertEquals("in eighteen sixty-one–eighteen sixty-five", year("in 1861–1865"))
+        // No year word: a page or model range stays for the number rule.
+        assertEquals("pages 1201-1250", year("pages 1201-1250"))
+    }
+
+    @Test
+    fun monthsErasAndDecades() {
+        assertEquals("March eighteen fifty", year("March 1850"))
+        assertEquals("January fifteenth, eighteen fifty", pocket("01/15/1850").removeSuffix("."))
+        assertEquals("on March 3, seventeen ninety-one", year("on March 3, 1791"))
+        assertEquals("fifteen March eighteen fifty", pocket("15 March 1850").removeSuffix("."))
+        assertEquals("ten sixty-six AD", year("1066 AD"))
+        assertEquals("AD ten sixty-six", year("AD 1066"))
+        assertEquals("the eighteen hundreds, the nineteen hundreds, the two thousands, the twenty tens",
+            year("the 1800s, the 1900s, the 2000s, the 2010s"))
+        assertEquals("the nineteen sixties", year("the 1960's"))
+        // Not a decade: "1855s" is no word anyone writes for a year.
+        assertEquals("1855s", year("1855s"))
+    }
+
+    @Test
+    fun aYearAloneOnItsLine() {
+        assertEquals("Chapter one\nseventeen eighty-nine\nThe end", year("Chapter one\n1789\nThe end"))
+        assertEquals("seventeen eighty-nine!", year("1789!"))
+    }
+
+    @Test
+    fun quantitiesStayForTheNumberRule() {
+        // A noun after the number makes it a count.
+        assertEquals("a crowd of one thousand two hundred thirty-four people.", pocket("a crowd of 1234 people"))
+        assertEquals("in one thousand two hundred one cases.", pocket("in 1201 cases"))
+        // A round hundred reads the same as a count and as a year.
+        assertEquals("a crowd of fifteen hundred people", year("a crowd of 1500 people"))
+        // A small word after it doesn't count anything.
+        assertEquals("in eighteen fifty the town", year("in 1850 the town"))
+        assertEquals("in eighteen fifty was", year("in 1850 was"))
+        // A currency sign, a percent, a thousands group, a decimal, a longer
+        // run, a clock time, a slash or a number sign isn't a year.
+        for (kept in listOf("in \$1850", "by 1850%", "in 1,850", "in 1850.5", "in 18500", "in 12:1850",
+            "in 1850:30", "in 3/1850", "in #1850", "in 1850th")) {
+            assertEquals(kept, kept, year(kept))
+        }
+        // Outside 1000-2099.
+        assertEquals("in 999 and in 2100", year("in 999 and in 2100"))
+        // A word without a year word before it: left alone.
+        assertEquals("he scored 1850 points", year("he scored 1850 points"))
+    }
+
+    @Test
+    fun kittenDoesNotRunIt() {
+        assertEquals(
+            "in one thousand eight hundred fifty.",
+            preprocessor.apply("in 1850", EngineProfiles.defaultsFor("kitten-direct-v0_8")),
+        )
+    }
+}

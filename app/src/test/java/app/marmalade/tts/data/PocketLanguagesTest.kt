@@ -71,7 +71,7 @@ class PocketLanguagesTest {
             // No English expanders, no espeak fixups.
             val rules = EngineProfiles.defaultsFor(language.engine)
             for (english in listOf("number", "currency", "percentage", "ordinal", "time", "date", "abbreviation",
-                "email", "url", "math", "ampersand", "hashtag", "heart", "number_sign", "heteronym", "respell")) {
+                "email", "url", "math", "ampersand", "hashtag", "heart", "number_sign", "year", "heteronym", "respell")) {
                 assertFalse("${language.engine} enables $english", english in rules)
             }
         }
