@@ -29,7 +29,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from sync_library import consent_entry  # noqa: E402
+from sync_library import consent_entry, pinned  # noqa: E402
 
 RATE, SAMPLES_PER_FRAME, DIM = 24000, 1920, 1024
 MAX_SECONDS = 30
@@ -64,12 +64,15 @@ class Library:
 
 
 def shippable(manifests, config, consent):
-    """What sync_library.py would ship, and why each other ready voice wouldn't."""
+    """What sync_library.py would ship (with config.json's recording pins in place), and why each other
+    ready voice wouldn't."""
     ship, skipped = [], []
+    overrides = config.get("recording_overrides", {})
     for m in manifests:
         if m["status"] != "ready":
             continue
         key = m["key"]
+        m = pinned(m, overrides)
         if key in config["exclude"]:
             skipped.append((key, "excluded in config.json"))
         elif m["licence"] not in config["licences"]:
