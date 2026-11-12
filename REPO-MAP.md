@@ -757,8 +757,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   the encoder-memory note below). Adding a voice since #175 = data-curator
   marks it ready, then the "Shared Pocket voices" steps above, and the
   pacing check `scripts/voice-library/pacing.py` (#183: renders a fixed
-  paragraph as the app does, measures the pauses, flags outliers; results and
-  thresholds in `scripts/voice-library/pacing/README.md`). A reference clip's
+  paragraph as the app does, measures the pauses, flags outliers;
+  `pacing_cer.py` adds Whisper's character error rate, #187; results and
+  thresholds in `scripts/voice-library/pacing/README.md`, including v34's
+  enhanced donor clips against v33's plain ones). A reference clip's
   silences carry over into Pocket's pauses: the Kyutai donors' 10 s cuts give
   ~1 s between sentences against Alba's ~0.5 s, and trimming the clip
   shortens them.
