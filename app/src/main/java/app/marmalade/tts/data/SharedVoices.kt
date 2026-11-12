@@ -8,7 +8,7 @@ import app.marmalade.tts.data.db.VoiceMeta
  * `voice_cache/<key>.emb`. [key] is part of every voice id, so it never
  * changes; it means the same person on every engine.
  *
- * @property language    The speaker's language (ISO 639-1): a voice speaks any
+ * @property language    The speaker's language (ISO 639-1, or 639-3 where no 2-letter code exists: `ckb`, `nan`): a voice speaks any
  *                       engine's language with this accent.
  * @property accent      The speaker's locale (`es-PE`) when the library knows it.
  * @property attribution The licence screen's line for the recording; null for
@@ -203,7 +203,7 @@ object SharedVoices {
 object VoiceAccents {
 
     /**
-     * The speaker's language (ISO 639-1) when [voice] is a shared Pocket voice
+     * The speaker's language (ISO 639-1 or 639-3) when [voice] is a shared Pocket voice
      * on an engine of another language, else null: Rita on English Pocket is
      * `es`, on Spanish Pocket null; a key we don't ship, the developer twin
      * and every other engine's voices are null.
