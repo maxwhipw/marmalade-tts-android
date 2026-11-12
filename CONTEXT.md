@@ -29,10 +29,12 @@ its entry here in the same change.
   encoder (the bundle's `voice_cache/<key>.emb`). Same key, name and credit
   on every engine. The set is data-curator's voice library (`ready` voices),
   synced by `scripts/voice-library/sync_library.py`; each engine's list puts
-  **native** speakers of its language first, then speakers of **related
-  languages**, then the rest. A non-native voice keeps its speaker's
-  **accent**, which the pickers show. Code: `SharedVoices` in
-  `data/SharedVoices.kt`.
+  **native** speakers of its language first, then the **accent-region
+  tier** (#184: speakers of another language whose accent region belongs to
+  this one, like Ramone's `en-DE`, English with a German accent, on German
+  Pocket), then speakers of **related languages**, then the rest. A
+  non-native voice keeps its speaker's **accent**, which the pickers show.
+  Code: `SharedVoices` in `data/SharedVoices.kt`.
 - **Voice.** One speaker an engine can speak as, e.g. Kokoro "Heart" or
   Pocket "Alba".
 - **Preview line.** The short sentence a voice preview speaks, "Hello, I'm

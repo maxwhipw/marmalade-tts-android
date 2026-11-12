@@ -32,7 +32,10 @@ This project follows [Semantic Versioning](https://semver.org/).
   Pocket language now share one set of consented voices (70 today, from 23
   languages), each a speaker who released their recording for speech
   synthesis or speech research. Each language lists its native speakers
-  first, then speakers of related languages, then the rest, and a voice
+  first, then speakers of other languages with its accent (#184: German
+  Pocket lists Ramone, who speaks English with a German accent, right after
+  its German speakers), then speakers of related languages, then the rest,
+  and a voice
   from another language says whose accent it keeps ("Spanish accent").
   Pocket downloads grow by about 23 MB (English: 118 to 142 MB); an older
   download keeps working and lists only the voices it has. The three VCTK

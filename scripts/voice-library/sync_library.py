@@ -23,7 +23,16 @@ for each engine's default voice): the app deletes its rows and moves every
 alias on it to the replacement. The sync stops if a voice the last sync
 shipped is gone and not retired.
 
-usage: sync_library.py [--library ~/coding/data-curator/library]
+--keep-keys syncs metadata only (#184): the voices library.json already ships,
+with their accents, names and credits as the library has them now, and none of
+the newly ready voices. It stops if any of them changed its recording (sha256
+or clip path), so the built bundles stay valid without a rebuild.
+
+config.json's accent_regions is the table the app's accent-region tier reads
+(`SharedVoices`, #184): a speaker whose accent region belongs to an engine's
+language comes right after that engine's natives.
+
+usage: sync_library.py [--library ~/coding/data-curator/library] [--keep-keys]
 """
 import argparse, hashlib, json, re, subprocess, sys
 from pathlib import Path
@@ -37,6 +46,7 @@ MD_OUT = ROOT / "LICENSES/pocket-voices.md"
 KEY = re.compile(r"^[a-z0-9_]+$")
 SHA = re.compile(r"^[0-9a-f]{64}$")
 LANG = re.compile(r"^[a-z]{2,3}$")
+REGION = re.compile(r"^([A-Z]{2}|[0-9]{3})$")
 
 
 def check(ok, message):
@@ -63,6 +73,8 @@ def strip_licence(credit, raw_licence, short):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--library", type=Path, default=Path.home() / "coding/data-curator/library")
+    ap.add_argument("--keep-keys", action="store_true",
+                    help="metadata only: keep exactly the voices library.json ships, recordings unchanged")
     args = ap.parse_args()
     lib = args.library
     config = json.loads((HERE / "config.json").read_text())
@@ -75,6 +87,14 @@ def main():
 
     related = json.loads((lib / "related-languages.json").read_text())
     related = {k: v for k, v in related.items() if not k.startswith("_")}
+    regions = config["accent_regions"]
+    for region, langs in regions.items():
+        check(REGION.match(region), f"accent_regions: bad region {region!r}")
+        check(langs and all(LANG.match(x) for x in langs), f"accent_regions {region}: bad languages {langs!r}")
+    previous = json.loads(JSON_OUT.read_text())["voices"] if JSON_OUT.exists() else []
+    if args.keep_keys:
+        check(previous, f"--keep-keys needs {JSON_OUT}")
+        kept_recordings = {v["key"]: (v["sha256"], v["clip_path"]) for v in previous}
 
     voices, skipped = [], []
     for f in sorted((lib / "voices").glob("*.json")):
@@ -82,6 +102,9 @@ def main():
         if m["status"] != "ready":
             continue
         key = m["key"]
+        if args.keep_keys and key not in kept_recordings:
+            skipped.append((key, "not shipped yet (--keep-keys)"))
+            continue
         if key in config["exclude"]:
             skipped.append((key, config["exclude"][key]))
             continue
@@ -125,12 +148,13 @@ def main():
     for key, to in retired.items():
         check(key not in live, f"retired {key} is still shipped (library or kept)")
         check(to is None or to in keys, f"retired {key}: replacement {to!r} isn't a shipped library voice")
-    if JSON_OUT.exists():
-        previous = {v["key"] for v in json.loads(JSON_OUT.read_text())["voices"]}
-        gone = sorted(previous - live - set(retired))
-        check(not gone, f"{', '.join(gone)} left the library; add each to config.json's retired (key -> replacement or null)")
+    gone = sorted({v["key"] for v in previous} - live - set(retired))
+    check(not gone, f"{', '.join(gone)} left the library; add each to config.json's retired (key -> replacement or null)")
+    if args.keep_keys:
+        moved = [v["key"] for v in voices if (v["sha256"], v["clip_path"]) != kept_recordings[v["key"]]]
+        check(not moved, f"--keep-keys: {', '.join(moved)} changed recording; that needs a full sync and a bundle rebuild")
     # Changes whenever a shipped voice, a retirement or the ordering does: the app reseeds its voice rows on a new value.
-    fingerprint = hashlib.sha256(json.dumps([voices, related, featured, retired], sort_keys=True).encode()).hexdigest()[:16]
+    fingerprint = hashlib.sha256(json.dumps([voices, related, featured, retired, regions], sort_keys=True).encode()).hexdigest()[:16]
 
     JSON_OUT.write_text(json.dumps({
         "_generated": f"by scripts/voice-library/sync_library.py from data-curator {commit}; do not edit",
@@ -169,6 +193,18 @@ def main():
     ]
     for lang in sorted(related):
         lines.append(f"        {kt(lang)} to listOf({', '.join(kt(x) for x in related[lang])}),")
+    lines += [
+        "    )",
+        "",
+        "    /**",
+        "     * Accent region -> the language whose engines list a speaker with that accent",
+        "     * region right after their natives (`en-DE` -> German), then other languages",
+        "     * native to the region, whose speakers keep their usual place ([SharedVoices]).",
+        "     */",
+        "    val accentRegions: Map<String, List<String>> = mapOf(",
+    ]
+    for region in sorted(regions):
+        lines.append(f"        {kt(region)} to listOf({', '.join(kt(x) for x in regions[region])}),")
     lines += [
         "    )",
         "",

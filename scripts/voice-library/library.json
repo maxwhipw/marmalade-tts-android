@@ -1,6 +1,6 @@
 {
-  "_generated": "by scripts/voice-library/sync_library.py from data-curator f27f973; do not edit",
-  "source_commit": "f27f973",
+  "_generated": "by scripts/voice-library/sync_library.py from data-curator 867f2e5; do not edit",
+  "source_commit": "867f2e5",
   "voices": [
     {
       "key": "dimitar",
