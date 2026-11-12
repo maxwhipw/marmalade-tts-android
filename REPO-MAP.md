@@ -673,14 +673,33 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   English and Kyutai's six only) and #172's own voices (their engine only,
   until the library lists them). `VoiceLibraryData.kt` is GENERATED: rerun
   `scripts/voice-library/sync_library.py` (reads
-  `~/coding/data-curator/library/`, needs a clean commit there; writes the
+  `~/coding/data-curator/library/`, needs a clean commit there and a
+  `library/consent.json` entry for every ready voice it ships; writes the
   Kotlin, `scripts/voice-library/library.json` and
   `LICENSES/pocket-voices.md`), then `build_bundles.py` on the build
   machine (each clip's sha256 checked against the manifest, VCTK refused,
-  embeddings per bundle, a WAV only for the default voice), copy its
+  embeddings per bundle, a WAV only for the default voice; clips at any
+  rate, resampled exactly like `PocketAudio`, which
+  `scripts/pocket-bundle/test_make_voice_cache.py` and
+  `PocketReferenceTest.resampleMatchesTheBundleBuilder` pin with one shared
+  table of golden values), copy its
   `sizes.json` to `scripts/voice-library/bundles.json` and run
   `write_catalog.py --tag vNN` (writes `install/PocketBundleReleases.kt`).
-  No CATALOG_VERSION bump: the seed gate also compares
+  To see a resync's cost first, `resync_dry_run.py` (arithmetic from
+  `bundles.json`, nothing built) reports per engine the voice count and
+  download/installed size change for every shippable voice and for a curated
+  list (data-curator's `library/curated.json`, or `--curated FILE`), what
+  the sync would skip and why, and the shipped keys a scenario drops (each
+  needs a `retired` entry first). **Before a bundle upload** run
+  `pre_upload_check.py [--remote]`: data-curator's donor-withdrawal check,
+  every shipped voice still `ready`, each staged archive against
+  `SHA256SUMS`, the catalog and its own `bundle.json` (no VCTK sha), the
+  staged voice packs against `VoicePackCatalog`, and (read-only) which
+  catalog downloads GitHub already has; it prints the `gh release` commands
+  and never runs them (`--uploaded` afterwards: nothing may be missing).
+  The upload itself needs Max's yes each time. Script tests:
+  `python3 -m unittest discover scripts/voice-library` and
+  `scripts/pocket-bundle`. No CATALOG_VERSION bump: the seed gate also compares
   `VoiceLibraryData.FINGERPRINT`. **Metadata-only resync** (#184):
   `sync_library.py --keep-keys` takes the library's current accents, names
   and credits for exactly the voices `library.json` ships, adds none of the

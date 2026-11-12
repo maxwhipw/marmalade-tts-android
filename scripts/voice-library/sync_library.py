@@ -17,6 +17,10 @@ config.json maps licence strings to the app's licence ids and lists ready
 voices the app can't ship yet (the app must carry every voice's licence text);
 an unknown licence stops the sync.
 
+Every voice that ships needs an entry in data-curator's library/consent.json
+(by its record, or a per-voice override; the curator's rule, 2026-11-11): the
+sync stops on a ready voice without one.
+
 A voice that leaves the library (a donor withdraws, or it's excluded) must be
 listed in config.json's `retired` (key -> the key that replaces it, or null
 for each engine's default voice): the app deletes its rows and moves every
@@ -70,6 +74,16 @@ def strip_licence(credit, raw_licence, short):
     return credit
 
 
+def consent_entry(manifest, consent):
+    """The voice's library/consent.json entry, as data-curator's public-library.py reads it: its
+    record's entry with the per-voice overrides on top, or None when the record has none."""
+    slug = Path(manifest["record"]).stem
+    base = consent["records"].get(slug)
+    if base is None:
+        return None
+    return {**base, **consent["voices"].get(manifest["key"], {})}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--library", type=Path, default=Path.home() / "coding/data-curator/library")
@@ -95,6 +109,7 @@ def main():
     if args.keep_keys:
         check(previous, f"--keep-keys needs {JSON_OUT}")
         kept_recordings = {v["key"]: (v["sha256"], v["clip_path"]) for v in previous}
+    consent = json.loads((lib / "consent.json").read_text())
 
     voices, skipped = [], []
     for f in sorted((lib / "voices").glob("*.json")):
@@ -109,6 +124,8 @@ def main():
             skipped.append((key, config["exclude"][key]))
             continue
         check(KEY.match(key), f"{f}: bad key {key!r}")
+        check(consent_entry(m, consent) is not None,
+              f"{key}: no entry in library/consent.json for its record {m['record']}; data-curator adds one before it ships")
         check(SHA.match(m["sha256"]), f"{key}: bad sha256")
         check(m["clip_path"].startswith("build-host:"), f"{key}: clip_path {m['clip_path']!r}")
         check(LANG.match(m["language"]), f"{key}: language {m['language']!r}")

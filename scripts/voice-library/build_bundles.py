@@ -14,7 +14,11 @@ For each extracted bundle in --src (pocket-tts-en, pocket-tts-de, ...):
      engine warms up with it) and records each voice's sha256 in `voice_sha256`;
   5. writes every voice's embedding with make_voice_cache.py from the bundle's
      own encoder, comparing the voices the old bundle had against their old
-     embeddings;
+     embeddings. Clips come at any rate (16, 22.05, 24, 44.1 and 48 kHz in the
+     library today); make_voice_cache.py resamples them to 24 kHz exactly as
+     PocketAudio does on the phone (2:1 averaging from 48 kHz, else linear),
+     pinned by scripts/pocket-bundle/test_make_voice_cache.py and its Kotlin
+     twin, PocketReferenceTest.resampleMatchesTheBundleBuilder;
   6. keeps a WAV only for the default voice (what the app's install check
      reads; --wavs all keeps every one), the rest ship as embeddings;
   7. packs <bundle>-v<date>.tar.gz reproducibly and writes sizes.json

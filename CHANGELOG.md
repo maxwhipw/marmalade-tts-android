@@ -5,7 +5,37 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+Pocket TTS becomes the engine for every language, with one shared set of
+voices whose speakers released their recordings for speech synthesis or
+speech research. Kokoro is replaced everywhere except French, Italian and
+Brazilian Portuguese, and speech made on the phone carries a watermark.
+
 ### Added
+- **Pocket TTS speaks eight more languages** (GitHub #30, #172): eight new
+  downloads on the Engines screen. German, French, Spanish, Portuguese,
+  Italian and Dutch are each Kyutai's Pocket model trained on that language.
+  Hindi and Japanese are Pocket models trained by Saryps Labs (Hindi) and
+  takuma104 (Japanese), and bring voices whose owners released them for
+  speech synthesis: Hindi's two Rasa voice artists, and six Japanese voices
+  (Kurage, Mahiro, Ei, Ritsu, FM44, Matsukaze). Numbers, times, dates,
+  prices, temperatures and percentages are read in the engine's own language
+  (in Hindi: numbers, times, dates and prices); English words in Hindi or
+  Japanese text are spelled out letter by letter. Where Kokoro also speaks
+  the language and is installed, Kokoro still answers apps that ask for it;
+  Dutch, or a language whose Kokoro you don't have, gets its Pocket voice,
+  and someone who reads with a Pocket voice keeps it there: Jenny reads
+  German as Jenny.
+- **Every Pocket voice in every language** (#175): English Pocket and all
+  eight Pocket languages share one set of consented voices (70 today, from
+  22 languages), each a speaker who released their recording for speech
+  synthesis or speech research. Each language lists its native speakers
+  first, then speakers of other languages with its accent (#184: German
+  Pocket lists Ramone, who speaks English with a German accent, right after
+  its German speakers), then speakers of related languages, then the rest,
+  and a voice from another language says whose accent it keeps ("Spanish
+  accent"). Pocket downloads grow by about 23 MB (English: 118 to 142 MB); an older
+  download keeps working and lists only the voices it has. The three VCTK
+  files that older downloads still carried unused are gone.
 - **A new Mandarin voice, Chaowen** (#173): a VITS voice pack (about 59 MB)
   made from recordings its speaker contributed for text-to-speech to the Open
   Home Foundation's voice-dataset collection. It replaces Kokoro's Chinese
@@ -28,35 +58,6 @@ This project follows [Semantic Versioning](https://semver.org/).
   (Kokoro at 2x on a Pixel 6a: about 2.2 s instead of 1.4 s) so that no
   sentence stops in the middle, and in the app a speed change is heard about
   half a second later.
-- **Every Pocket voice in every language** (#175): English Pocket and every
-  Pocket language now share one set of consented voices (70 today, from 23
-  languages), each a speaker who released their recording for speech
-  synthesis or speech research. Each language lists its native speakers
-  first, then speakers of other languages with its accent (#184: German
-  Pocket lists Ramone, who speaks English with a German accent, right after
-  its German speakers), then speakers of related languages, then the rest,
-  and a voice
-  from another language says whose accent it keeps ("Spanish accent").
-  Pocket downloads grow by about 23 MB (English: 118 to 142 MB); an older
-  download keeps working and lists only the voices it has. The three VCTK
-  files that older downloads still carried unused are gone.
-- **Pocket TTS Hindi and Pocket TTS Japanese** (#172): two new downloads on
-  the Engines screen, Pocket models trained by Saryps Labs (Hindi) and
-  takuma104 (Japanese), each with voices whose owners released them for
-  speech synthesis: Hindi's two Rasa voice artists, and six Japanese voices
-  (Kurage, Mahiro, Ei, Ritsu, FM44, Matsukaze). They now answer Hindi and
-  Japanese ahead of Kokoro. Hindi numbers, times, dates and prices are read
-  in Hindi; English words in either language are spelled out letter by
-  letter.
-- **Pocket TTS speaks German, French, Spanish, Portuguese, Italian and
-  Dutch** (GitHub #30): six new downloads on the Engines screen, one per
-  language, each Kyutai's Pocket model trained on that language, with the
-  same seven voices as English Pocket. Numbers, times, dates, prices,
-  temperatures and percentages are read in the engine's own language. Where
-  Kokoro also speaks the language and is installed, Kokoro still answers apps
-  that ask for it; Dutch, or a language whose Kokoro you don't have, gets its
-  Pocket voice, and someone who reads with a Pocket voice keeps it there:
-  Jenny reads German as Jenny.
 - **Engine downloads can be cancelled**: a downloading engine card (and a
   voice pack row) has a Cancel button, also offered to TalkBack as an action
   on the card. Cancelling deletes what was downloaded so far and puts the card
@@ -143,11 +144,6 @@ This project follows [Semantic Versioning](https://semver.org/).
   "Speaking".
 
 ### Removed
-- **Pocket's Azelma, Eponine and Fantine are no longer offered** (#160):
-  they come from the VCTK recordings, whose speakers weren't asked about
-  becoming app voices. Aliases, the default voice and apps that asked for one
-  of them move to Mary (to Alba in the F-Droid developer Pocket, and where an
-  older Pocket download has no Mary).
 - **Kokoro no longer speaks English, Spanish, Hindi, Japanese or Mandarin**
   (#160, #171): its 28 English voices, both Spanish ones, its four Hindi,
   five Japanese and eight Mandarin ones are no longer offered, as Kokoro is
@@ -165,16 +161,15 @@ This project follows [Semantic Versioning](https://semver.org/).
   With no voice chosen yet, English defaults to Pocket's Mary, then Kitten.
   Setup and the Engines screen no longer list Kokoro for those languages; it
   still speaks French, Italian and Brazilian Portuguese.
+- **Pocket's Azelma, Eponine and Fantine are no longer offered** (#160):
+  they come from the VCTK recordings, whose speakers weren't asked about
+  becoming app voices. Aliases, the default voice and apps that asked for one
+  of them move to Mary (to Alba in the F-Droid developer Pocket, and where an
+  older Pocket download has no Mary).
 - **The Norwegian voice pack (developer mode) is gone** (#160), for the same
   reason; a downloaded copy is deleted, and its voices move to Jenny.
 
 ### Fixed
-- **Voice previews speak the voice's language** (#182): a preview used to say
-  "Hello, I'm …" in the app's language, so on an English phone Pocket TTS
-  Hindi spelled the English out letter by letter and the Japanese and Chinese
-  voices read English. Each language now has its own short line, in the
-  language the engine will speak (a French voice on Pocket TTS Spanish
-  previews in Spanish).
 - **The app no longer crashes when several Pocket languages are used close
   together** (#181). Each Pocket language engine kept about 25 MB of the
   app's Java memory and stayed loaded for 10 minutes after it last spoke, so
@@ -182,6 +177,12 @@ This project follows [Semantic Versioning](https://semver.org/).
   text, or trying out voices) ran the app out of memory. The Pocket engines
   now share that memory, at most three engines stay loaded besides Kitten,
   and the least recently used one is unloaded first.
+- **Voice previews speak the voice's language** (#182): a preview used to say
+  "Hello, I'm …" in the app's language, so on an English phone Pocket TTS
+  Hindi spelled the English out letter by letter and the Japanese and Chinese
+  voices read English. Each language now has its own short line, in the
+  language the engine will speak (a French voice on Pocket TTS Spanish
+  previews in Spanish).
 - **Other apps no longer see the retired Kokoro voices after the update**:
   on the first start after updating, the voice list the app gives other apps
   (screen readers, system settings) could still name Kokoro's English,
@@ -200,15 +201,11 @@ This project follows [Semantic Versioning](https://semver.org/).
   "Remove download". Engines and voice packs now keep the error until you tap
   Retry, Remove download or Dismiss (shown when there's no partial download to
   remove), or uninstall. Restarting the app still clears it.
-- **Kokoro no longer reads English words into French, Spanish, Italian or
+- **Kokoro no longer reads English words into French, Italian or
   Portuguese**: times, dates, "#5" and "<3" were spelled out in English
   ("à 9:30" as "nine thirty", "3/11/2026" as "March eleventh", month first).
   In those languages Kokoro now reads numbers and symbols itself, in the
   sentence's language. English is unchanged.
-- **Kokoro reads numbers in Chinese text in Chinese**: "会议9:30开始" was read
-  with "nine thirty" in the middle, and "75%" as "75 percent". Times,
-  percentages, prices, dates, years and temperatures now come out as Chinese
-  numerals.
 - **Kitten no longer reads English words into other languages** with
   automatic language on: Spanish or French text got the English readings of
   times, dates and percentages, as Kokoro did.
