@@ -673,7 +673,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   English and Kyutai's six only) and #172's own voices (their engine only,
   until the library lists them). `VoiceLibraryData.kt` is GENERATED: rerun
   `scripts/voice-library/sync_library.py` (reads
-  `~/coding/data-curator/library/`, needs a clean commit there; writes the
+  `~/coding/data-curator/library/`, needs a clean commit there and a
+  `library/consent.json` entry for every ready voice it ships; writes the
   Kotlin, `scripts/voice-library/library.json` and
   `LICENSES/pocket-voices.md`), then `build_bundles.py` on the build
   machine (each clip's sha256 checked against the manifest, VCTK refused,
