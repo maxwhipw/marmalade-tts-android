@@ -8,16 +8,17 @@ For each extracted bundle in --src (pocket-tts-en, pocket-tts-de, ...):
      (library.json, written by sync_library.py); deletes every other
      voices/*.wav and voice_cache/*.emb (the unconsented VCTK three);
   3. **the guard**: every kept WAV and every library clip must match its
-     recorded sha256, or the build stops (a library voice's WAV in the source
-     bundle is replaced by its clip, whatever recording it was) (Kyutai's language-folder "mary" is a
-     VCTK speaker, p333; ours is donor 3973, 13e481b8...);
+     recorded sha256, or the build stops (Kyutai's language-folder "mary" is a
+     VCTK speaker, p333; ours is donor 3973); a library voice's WAV in the
+     source bundle is replaced by its clip, whatever recording it was;
   4. rewrites bundle.json's predefined_voices (the default voice first: the
      engine warms up with it) and records each voice's sha256 in `voice_sha256`;
   5. writes every voice's embedding with make_voice_cache.py from the bundle's
      own encoder, comparing the voices the old bundle had against their old
-     embeddings. Clips come at any rate (16, 22.05, 24, 44.1 and 48 kHz in the
-     library today); make_voice_cache.py resamples them to 24 kHz exactly as
-     PocketAudio does on the phone (2:1 averaging from 48 kHz, else linear),
+     embeddings where the old bundle's WAV is the same recording. Clips come
+     at any rate (16, 22.05, 24, 44.1 and 48 kHz in the library today);
+     make_voice_cache.py resamples them to 24 kHz exactly as PocketAudio does
+     on the phone (2:1 averaging from 48 kHz, else linear),
      pinned by scripts/pocket-bundle/test_make_voice_cache.py and its Kotlin
      twin, PocketReferenceTest.resampleMatchesTheBundleBuilder;
   6. keeps a WAV only for the default voice (what the app's install check
@@ -78,6 +79,12 @@ def build(name, a, library, kept):
     if old_cache.exists():
         shutil.rmtree(old_cache)
     shutil.copytree(src / "voice_cache", old_cache)
+    # An old embedding checks the new one only if it came from the same recording: drop those of
+    # library voices whose source WAV is missing or another file (#187: the enhanced donor clips).
+    for v in library:
+        old_wav = src / "voices" / f"{v['key']}.wav"
+        if not (old_wav.exists() and sha256(old_wav) == v["sha256"]):
+            (old_cache / f"{v['key']}.emb").unlink(missing_ok=True)
     default = DEFAULT_VOICE.get(name, "alba")
 
     keep = {k: v["sha256"] for k, v in kept.items() if name in v["bundles"]}
