@@ -202,6 +202,10 @@ class SharedVoicesTest {
         assertNull(VoiceAccents.languageOf(row(PocketLanguages.GERMAN.engine, "ramone")))
         assertEquals("en", VoiceAccents.languageOf(row(PocketLanguages.SPANISH.engine, "ramone")))
         assertNull(VoiceAccents.languageOf(row(PocketVoiceCatalog.ENGINE, "ramone")))
+        // Javert is en-US (Max's ear): a native on English Pocket, no note; US places no one.
+        assertEquals("en-US", SharedVoices.byKey("javert")!!.accent)
+        assertNull(VoiceAccents.languageOf(row(PocketVoiceCatalog.ENGINE, "javert")))
+        assertEquals("en", VoiceAccents.languageOf(row(PocketLanguages.GERMAN.engine, "javert")))
     }
 
     @Test
