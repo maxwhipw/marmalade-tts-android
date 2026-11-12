@@ -270,21 +270,35 @@ object PreprocessingRules {
 
     // -- Time rule ------------------------------------------------------------
     //
-    // 10:30 → ten thirty, 3:00 PM → three PM, 14:00 → fourteen hundred.
-    // CLI: _time.
+    // 10:30 → ten thirty, 3:00 PM → three PM, 14:00 → fourteen hundred,
+    // 7 pm → seven PM. CLI: _time.
 
     // The space before AM/PM sits inside the optional group, and the end is
     // a lookahead, so the space after a bare time survives ("at 9:30
     // tomorrow" was "nine thirtytomorrow") and "p.m." matches before a
-    // space. CLI: ts/src/preprocessing.ts.
+    // space. Only spaces or tabs may come before the suffix, so "Am I late?"
+    // on the next line stays a question. CLI: ts/src/preprocessing.ts.
+    private const val MERIDIEM = "(?i:am|pm|a\\.m\\.|p\\.m\\.)"
     private val timeRegex = Regex(
-        "\\b(\\d{1,2}):(\\d{2})(?:\\s*(AM|PM|am|pm|a\\.m\\.|p\\.m\\.))?(?!\\w)",
+        "\\b(\\d{1,2}):(\\d{2})(?:[ \\t]*($MERIDIEM))?(?!\\w)",
     )
+
+    // An hour with no minutes is a time only with its suffix: "7 pm", "7am".
+    // Not the tail of a decimal or a longer number ("3.5 pm" stays).
+    private val hourRegex = Regex("(?<![\\w.,\\:])(\\d{1,2})[ \\t]?($MERIDIEM)(?!\\w)")
+
+    // espeak and English Pocket read a lowercase "am" as the word ("seven oh
+    // five am" came out "I am"), but "AM" and "a.m." as letters (#188). The
+    // dotted forms stay as written, so a sentence-ending "p.m." keeps its
+    // full stop.
+    private fun meridiem(suffix: String): String =
+        if ('.' in suffix) suffix else suffix.uppercase()
+
     private fun expandTime(text: String): String =
         timeRegex.replace(text) { m ->
             val hour = m.groupValues[1].toLongOrNull() ?: return@replace m.value
             val minute = m.groupValues[2].toLongOrNull() ?: return@replace m.value
-            val suffix = m.groupValues[3].trim()
+            val suffix = meridiem(m.groupValues[3])
             val h = spellCardinal(hour)
             when {
                 minute == 0L && suffix.isNotEmpty() -> "$h $suffix"
@@ -295,6 +309,12 @@ object PreprocessingRules {
                     else spellCardinal(minute)
                     if (suffix.isNotEmpty()) "$h $mi $suffix" else "$h $mi"
                 }
+            }
+        }.let { withMinutes ->
+            hourRegex.replace(withMinutes) { m ->
+                val hour = m.groupValues[1].toLong()
+                if (hour !in 1L..12L) return@replace m.value
+                "${spellCardinal(hour)} ${meridiem(m.groupValues[2])}"
             }
         }
 

@@ -178,6 +178,11 @@ Brazilian Portuguese, and speech made on the phone carries a watermark.
   text, or trying out voices) ran the app out of memory. The Pocket engines
   now share that memory, at most three engines stay loaded besides Kitten,
   and the least recently used one is unloaded first.
+- **"7:05 am" is read as a time** (#188): a lowercase "am" after a time was
+  read as the word "am" in English ("seven oh five am", heard as "I am") by
+  Pocket TTS, Kitten, Kokoro and the VITS voices. The app now writes it as
+  "AM", which they read as letters, and "7 pm" or "9am" without minutes reads
+  as a time too ("seven PM"). "a.m." and "p.m." are unchanged.
 - **Voice previews speak the voice's language** (#182): a preview used to say
   "Hello, I'm …" in the app's language, so on an English phone Pocket TTS
   Hindi spelled the English out letter by letter and the Japanese and Chinese
