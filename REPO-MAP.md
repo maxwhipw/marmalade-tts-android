@@ -685,7 +685,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   table of golden values), copy its
   `sizes.json` to `scripts/voice-library/bundles.json` and run
   `write_catalog.py --tag vNN` (writes `install/PocketBundleReleases.kt`).
-  No CATALOG_VERSION bump: the seed gate also compares
+  To see a resync's cost first, `resync_dry_run.py` (arithmetic from
+  `bundles.json`, nothing built) reports per engine the voice count and
+  download/installed size change for every shippable voice and for a curated
+  list (data-curator's `library/curated.json`, or `--curated FILE`), what
+  the sync would skip and why, and the shipped keys a scenario drops (each
+  needs a `retired` entry first). No CATALOG_VERSION bump: the seed gate also compares
   `VoiceLibraryData.FINGERPRINT`. Order per engine (`forEngine`): natives,
   then `relatedLanguages` in order, then the rest; within a group the
   language's `featured` voice (config.json, provisional), then English
