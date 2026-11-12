@@ -124,7 +124,11 @@ internal object PocketHindiText {
 
     /** 10/11/2026, 10-11-2026, 10.11.2026: day first, as India writes it. */
     private val DATE = Regex("""(?<![0-9.,/-])([0-9]{1,2})[./-]([0-9]{1,2})[./-]([0-9]{4})(?![0-9])""")
-    private val CLOCK = Regex("""(?<![0-9.,:])([0-9]{1,2}):([0-9]{2})(?![0-9])""")
+    /**
+     * 10:30, with the "बजे" Hindi writes after it ("शाम 6:30 बजे"), which the
+     * spoken form already says: "दस बजे बजे" otherwise (#186). Not "बजेगा".
+     */
+    private val CLOCK = Regex("""(?<![0-9.,:])([0-9]{1,2}):([0-9]{2})(?![0-9])(?:\s*बजे(?![\p{L}\p{M}]))?""")
 
     /** Indian grouping (1,00,000), Western (100,000) or none, with an optional decimal part. */
     private const val NUM = """(?:[0-9]{1,3}(?:,[0-9]{2,3})+|[0-9]+)(?:\.[0-9]+)?"""

@@ -20,6 +20,11 @@ What it carries over from the app (PocketEngine.kt + engine/pocket/):
     noise clamped to +-3 (resampled), and mimi decode in exact batches;
   - the voice: voice_cache/<key>.emb as shipped, or a WAV encoded with
     make_voice_cache.py's port of the app's preprocessing.
+Not carried over: the app's English text rules (preprocessing/Preprocessor),
+which run before PocketEngine. s2's "14th" and "3:45 PM" reach the model as
+written here; the app sends "fourteenth" and "three forty-five PM". Raw, the
+model reads the time digit by digit ("3, 4, 5 p.m.", #186), so s2's pauses
+are not the app's.
 The sampler is numpy's, not java.util.Random, so a render is the app's in
 distribution, not sample for sample: pacing is measured over --seeds renders.
 

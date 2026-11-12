@@ -39,6 +39,22 @@ class PocketLanguageTextTest {
     }
 
     @Test
+    fun `the clock times #186 checked read as times in every Kyutai language`() {
+        // Whisper heard each of these back as a time from 6a renders (de, es, fr; 2026-11-11).
+        val expected = mapOf(
+            "de" to listOf("drei Uhr fünfundvierzig", "zwölf Uhr", "sieben Uhr fünf", "achtzehn Uhr dreißig"),
+            "es" to listOf("tres y cuarenta y cinco", "doce", "siete y cinco", "dieciocho y treinta"),
+            "fr" to listOf("trois heures quarante-cinq", "douze heures", "sept heures cinq", "dix-huit heures trente"),
+            "it" to listOf("tre e quarantacinque", "dodici", "sette e cinque", "diciotto e trenta"),
+            "pt" to listOf("três e quarenta e cinco", "doze", "sete e cinco", "dezoito e trinta"),
+            "nl" to listOf("drie uur vijfenveertig", "twaalf uur", "zeven uur vijf", "achttien uur dertig"),
+        )
+        for ((language, words) in expected) {
+            assertEquals(language, words, listOf("3:45", "12:00", "7:05", "18:30").map { numbers(it, language) })
+        }
+    }
+
+    @Test
     fun `grouped thousands keep their decimals, and dates and dotted times are not decimals`() {
         assertEquals("mil doscientos treinta y cuatro coma cincuenta y seis", numbers("1.234,56", "es"))
         assertEquals("mille deux cent trente-quatre virgule cinquante-six", numbers("1 234,56", "fr"))

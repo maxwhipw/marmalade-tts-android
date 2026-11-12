@@ -25,11 +25,12 @@ internal object PocketLanguageText {
      * "18時30分に3人" and "1,250円" back from its renders, 2026-11-10). Only
      * thousands separators go, in [forModel]: with them it sometimes reads
      * "3,500" as "3, 500" and "12,000" as "1, 2000" (Whisper, 4 of 6 renders
-     * wrong with the comma, 1 of 6 without, 2026-11-11).
+     * wrong with the comma, 1 of 6 without, 2026-11-11). A clock time gets
+     * its 時 and 分 ([japaneseClock]).
      */
     fun prepare(text: String, language: String, replaceCharacters: Map<Char, String>): String = when (language) {
         "hi" -> PocketHindiText.prepare(text)
-        "ja" -> text
+        "ja" -> japaneseClock(text)
         else -> PocketSymbols.words(replaceCharacters(PocketNumbers.expand(text, language), replaceCharacters), language)
     }
 
@@ -47,6 +48,28 @@ internal object PocketLanguageText {
         "ja" -> JAPANESE_THOUSANDS.replace(JAPANESE_SPACE.replace(replaceCharacters(text, replaceCharacters), ""), "")
         else -> text
     }
+
+    /**
+     * "18:30" → "18時30分", "12:00" → "12時", "7:05" → "7時5分": the model reads
+     * the colon form as two numbers with a pause ("18、30", "12、00" from
+     * Whisper on 6a renders, #186), and 時/分 as a time. A colon between longer
+     * runs ("1:23:45", "1:100") isn't a clock.
+     */
+    private fun japaneseClock(text: String): String = JAPANESE_CLOCK.replace(text) { m ->
+        val h = number(m.groupValues[1])
+        val min = number(m.groupValues[2])
+        when {
+            h > 23 || min > 59 -> m.value
+            min == 0 -> "${h}時"
+            else -> "${h}時${min}分"
+        }
+    }
+
+    /** Digits, ASCII or full-width (the bundle maps those after chunking), as a number. */
+    private fun number(digits: String): Int = digits.fold(0) { n, c -> n * 10 + Character.digit(c, 10) }
+
+    // Colons escaped: Android's ICU regex reads "[:" … ":]" as a property name (IcuRegexSyntaxTest).
+    private val JAPANESE_CLOCK = Regex("""(?<![0-9０-９\:：])([0-9０-９]{1,2})[\:：]([0-9０-９]{2})(?![0-9０-９]|[\:：][0-9０-９])""")
 
     /** A space with something other than an ASCII letter or digit on either side: "文. 次" but not "PDF file". */
     private val JAPANESE_SPACE = Regex("""(?<![A-Za-z0-9])\s+|\s+(?![A-Za-z0-9])""")

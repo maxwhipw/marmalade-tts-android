@@ -38,6 +38,16 @@ class PocketCommunityTextTest {
     }
 
     @Test
+    fun `a Hindi clock time takes the बजे written after it, once`() {
+        // #186: "12:00 बजे" read "बारह बजे बजे" on the 6a.
+        assertEquals("खाना बारह बजे और", hi("खाना 12:00 बजे और"))
+        assertEquals("शाम छह बजकर तीस मिनट मिलेंगे", hi("शाम 6:30 बजे मिलेंगे"))
+        assertEquals("अठारह बजकर तीस मिनट है।", hi("18:30बजे है।"))
+        // "बजेगी" (will ring) is a verb, not the clock's बजे.
+        assertEquals("घंटी छह बजकर तीस मिनट बजेगी", hi("घंटी 6:30 बजेगी"))
+    }
+
+    @Test
     fun `Hindi spells Latin letters with their Hindi names and turns symbols into words`() {
         assertEquals("पीडीएफ़ भेजो", hi("PDF भेजो"))
         // Letter by letter, as Japanese Pocket reads English.
@@ -68,6 +78,23 @@ class PocketCommunityTextTest {
         assertEquals("1,2,3.", PocketLanguageText.forModel("1,2,3。", "ja", japaneseMap))
         // A space between two Latin words stays.
         assertEquals("PDF fileを送って.", PocketLanguageText.forModel("PDF file を送って。", "ja", japaneseMap))
+    }
+
+    @Test
+    fun `a Japanese clock time gets 時 and 分`() {
+        // #186: the model read "18:30" as "18、30" and "12:00" as "12、00" (Whisper, 6a).
+        val ja = { t: String -> PocketLanguageText.prepare(t, "ja", japaneseMap) }
+        assertEquals("会議は15時45分に始まります。", ja("会議は15:45に始まります。"))
+        assertEquals("昼食は12時、夕食は18時30分です。", ja("昼食は12:00、夕食は18:30です。"))
+        assertEquals("午前7時5分", ja("午前7:05"))
+        assertEquals("18時30分", ja("１８：３０"))
+        // Not clocks: hours and minutes out of range, a duration with seconds, a ratio.
+        assertEquals("25:00", ja("25:00"))
+        assertEquals("1:23:45", ja("1:23:45"))
+        assertEquals("16:9の画面", ja("16:9の画面"))
+        // Idempotent, as Pocket prepares a paragraph and then each chunk again.
+        assertEquals(ja("18:30です。"), ja(ja("18:30です。")))
+        assertEquals("18時30分です.", PocketLanguageText.forModel(ja("18:30です。"), "ja", japaneseMap))
     }
 
     @Test
