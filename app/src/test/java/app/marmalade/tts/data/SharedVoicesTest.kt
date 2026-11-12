@@ -125,6 +125,54 @@ class SharedVoicesTest {
     }
 
     @Test
+    fun `German lists Ramone, an English speaker with a German accent, right after its natives`() {
+        assertEquals("en-DE", SharedVoices.byKey("ramone")!!.accent)
+        assertEquals(listOf("thorsten", "kerstin", "ramone"), keys(PocketLanguages.GERMAN.engine).take(3))
+    }
+
+    @Test
+    fun `the accent-region tier moves no one on any other engine`() {
+        // The order without #184's tier: natives, related languages in order, the rest.
+        fun withoutTier(engine: String): List<String> {
+            val language = SharedVoices.languageOf(engine)
+            val related = VoiceLibraryData.relatedLanguages[language].orEmpty()
+            val featured = VoiceLibraryData.featured[language]
+            val rank = SharedVoices.all.map { it.key }
+            return SharedVoices.forEngine(engine).sortedWith(
+                compareBy<SharedVoice>(
+                    { if (it.language == language) 0 else related.indexOf(it.language).let { i -> if (i < 0) related.size + 1 else i + 1 } },
+                    { it.key != featured },
+                    { rank.indexOf(it.key) },
+                ),
+            ).map { it.key }
+        }
+        for (engine in SharedVoices.engines) {
+            val expected = withoutTier(engine).toMutableList()
+            if (engine == PocketLanguages.GERMAN.engine) {
+                expected.remove("ramone")
+                expected.add(2, "ramone")
+            }
+            assertEquals(engine, expected, keys(engine))
+        }
+    }
+
+    @Test
+    fun `an accent region places a speaker only when their language isn't native there`() {
+        assertEquals("de", SharedVoices.accentHome("en", "en-DE"))
+        assertEquals("de", SharedVoices.accentHome("en", "en-at"))
+        assertEquals("hi", SharedVoices.accentHome("en", "en-IN"))
+        assertEquals("es", SharedVoices.accentHome("en", "en-MX"))
+        assertNull("a Galician speaker", SharedVoices.accentHome("gl", "gl-ES"))
+        assertNull("a Catalan speaker", SharedVoices.accentHome("ca", "ca-ES-valencia"))
+        assertNull("a Tamil speaker", SharedVoices.accentHome("ta", "ta-IN"))
+        assertNull("a native", SharedVoices.accentHome("es", "es-PE"))
+        assertNull("a script subtag isn't a region", SharedVoices.accentHome("zh", "zh-Hant-TW"))
+        assertNull("a region the table doesn't list", SharedVoices.accentHome("en", "en-GB-scotland"))
+        assertNull(SharedVoices.accentHome("en", "en"))
+        assertNull(SharedVoices.accentHome("en", null))
+    }
+
+    @Test
     fun `Hindi and Japanese lead with their own voices, then every shared voice`() {
         assertEquals(listOf("rasa_female", "rasa_male"), keys(PocketLanguages.HINDI.engine).take(2))
         assertEquals(
@@ -150,6 +198,10 @@ class SharedVoicesTest {
         assertNull("a key we don't ship", VoiceAccents.languageOf(row(PocketVoiceCatalog.ENGINE, "unknown")))
         assertNull("the developer twin", VoiceAccents.languageOf(row(PocketDevVoiceCatalog.ENGINE, "rita")))
         assertNull("not Pocket", VoiceAccents.languageOf(row("kitten-direct-v0_8", "Rosie")))
+        // #184: no "English accent" on the engine of the speaker's accent region (DRAFT, Max picks the note).
+        assertNull(VoiceAccents.languageOf(row(PocketLanguages.GERMAN.engine, "ramone")))
+        assertEquals("en", VoiceAccents.languageOf(row(PocketLanguages.SPANISH.engine, "ramone")))
+        assertNull(VoiceAccents.languageOf(row(PocketVoiceCatalog.ENGINE, "ramone")))
     }
 
     @Test
@@ -162,9 +214,19 @@ class SharedVoicesTest {
         }
     }
 
-    /** [keys]'s language groups come in order: [native], then [related] in order, then the rest. */
+    /**
+     * [keys]'s groups come in order: [native], then speakers whose accent
+     * region is [native]'s (#184), then [related] in order, then the rest.
+     */
     private fun assertGroups(keys: List<String>, native: String, related: List<String>) {
-        val rank = keys.map { k -> related.indexOf(language(k)).let { if (language(k) == native) 0 else if (it < 0) related.size + 1 else it + 1 } }
+        val rank = keys.map { k ->
+            when {
+                language(k) == native -> 0
+                SharedVoices.accentHome(SharedVoices.byKey(k)!!) == native -> 1
+                language(k) in related -> related.indexOf(language(k)) + 2
+                else -> related.size + 2
+            }
+        }
         assertEquals(keys.toString(), rank.sorted(), rank)
     }
 

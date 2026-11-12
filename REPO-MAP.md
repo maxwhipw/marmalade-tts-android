@@ -681,12 +681,23 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `sizes.json` to `scripts/voice-library/bundles.json` and run
   `write_catalog.py --tag vNN` (writes `install/PocketBundleReleases.kt`).
   No CATALOG_VERSION bump: the seed gate also compares
-  `VoiceLibraryData.FINGERPRINT`. Order per engine (`forEngine`): natives,
-  then `relatedLanguages` in order, then the rest; within a group the
+  `VoiceLibraryData.FINGERPRINT`. **Metadata-only resync** (#184):
+  `sync_library.py --keep-keys` takes the library's current accents, names
+  and credits for exactly the voices `library.json` ships, adds none of the
+  newly ready ones, and stops if a recording changed, so the built bundles
+  stand with no rebuild. Order per engine (`forEngine`): natives, then the
+  accent-region tier (#184, `SharedVoices.accentHome`: data-curator writes a
+  non-native accent as language + home region; config.json's
+  `accent_regions` maps a region to the language it belongs to, followed by
+  the other languages native there, whose speakers keep their place, so
+  `en-DE` Ramone sits right after German's natives but `gl-ES` stays a
+  Galician speaker on Spanish; an unlisted region places no one), then
+  `relatedLanguages` in order, then the rest; within a group the
   language's `featured` voice (config.json, provisional), then English
   Pocket's pre-#175 order, then #172's, then library order. `sortOrder` is
   the position. Pickers show "<language> accent" for a non-native voice
-  (`VoiceAccents`, in `VoiceCreditLine`). Licences: one generated
+  (`VoiceAccents`, in `VoiceCreditLine`), except on the engine of its accent
+  region (no note there; DRAFT, Max picks the wording, #184). Licences: one generated
   `LicenseCatalog` entry per licence (`sharedVoiceComponents`); config.json
   excludes ready voices whose licence text the app lacks. `SharedVoicesTest`
   is the guard (Mary = donor 3973; no Kyutai VCTK sha; app = manifests;

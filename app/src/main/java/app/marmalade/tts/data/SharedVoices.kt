@@ -52,7 +52,9 @@ data class SharedVoice(
  * the catalog says what Pocket offers, the disk what this phone has.
  *
  * **Order per engine** ([forEngine]): native speakers of the engine's
- * language first, then speakers of its related languages in
+ * language first, then speakers whose accent region belongs to it
+ * ([accentHome], #184: Ramone's `en-DE` puts him right after German's
+ * natives), then speakers of its related languages in
  * [VoiceLibraryData.relatedLanguages]'s order, then the rest. Within a group:
  * the language's [VoiceLibraryData.featured] voice, then English Pocket's
  * pre-#175 order (Alba, Javert, Mary, Rita, Stephen, Ramone, Jenny), then
@@ -122,9 +124,11 @@ object SharedVoices {
         return all.filter { it.engines == null || engine in it.engines }.sortedWith(
             compareBy<SharedVoice>(
                 {
-                    when (val i = related.indexOf(it.language)) {
-                        -1 -> if (it.language == language) 0 else related.size + 1
-                        else -> i + 1
+                    when {
+                        it.language == language -> 0
+                        accentHome(it) == language -> 1
+                        it.language in related -> related.indexOf(it.language) + 2
+                        else -> related.size + 2
                     }
                 },
                 { it.key != featured },
@@ -134,12 +138,36 @@ object SharedVoices {
     }
 
     /**
+     * The language of the region [voice]'s accent names, when the speaker's own
+     * language isn't native there (#184; data-curator writes a non-native
+     * accent as the language plus the speaker's home region): `en-DE`, English
+     * with a German accent, is `de`; `gl-ES`, a Galician speaker, is null, as
+     * is a region [VoiceLibraryData.accentRegions] doesn't list.
+     */
+    internal fun accentHome(voice: SharedVoice): String? = accentHome(voice.language, voice.accent)
+
+    internal fun accentHome(language: String, accent: String?): String? {
+        // BCP 47: the region is the first subtag after the language that is two letters or three digits (en-GB-scotland, zh-Hant-TW).
+        val region = accent?.split('-')?.drop(1)?.firstOrNull { it.length == 2 || (it.length == 3 && it.all(Char::isDigit)) }
+            ?: return null
+        val native = VoiceLibraryData.accentRegions[region.uppercase()] ?: return null
+        return native.first().takeIf { language !in native }
+    }
+
+    /**
      * The speaker's language when it isn't [engine]'s (the pickers' accent
      * note: a voice keeps its speaker's accent in another language), else
-     * null. Null too for a key we don't ship.
+     * null. Null too for a key we don't ship, and on the engine of the
+     * speaker's accent region ([accentHome]): "English accent" would say the
+     * opposite of why Ramone leads German Pocket's non-natives. DRAFT (#184):
+     * whether that engine shows a note of its own is Max's call (the
+     * shared-voices lab).
      */
-    fun accentLanguage(engine: String, key: String): String? =
-        byKey[key]?.language?.takeIf { it != languageOf(engine) }
+    fun accentLanguage(engine: String, key: String): String? {
+        val voice = byKey[key] ?: return null
+        val language = languageOf(engine)
+        return voice.language.takeIf { it != language && accentHome(voice) != language }
+    }
 
     /** The engines that offer the shared voices: English Pocket and every Pocket language. */
     val engines: List<String> get() = listOf(PocketVoiceCatalog.ENGINE) + PocketLanguages.all.map { it.engine }
