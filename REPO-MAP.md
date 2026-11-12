@@ -1907,18 +1907,27 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   undotted am/pm in capitals and reads an hour with only a suffix ("7:05 am"
   → "seven oh five AM", "7pm" → "seven PM"; "a.m." stays as written): espeak
   and English Pocket read a lowercase "am" as the word (#188; the CLI's
-  `_time` needs the same change). The `year` rule (#191, English Pocket's
-  set only, not in the CLI; Kitten's "every rule" set skips it) runs just
+  `_time` needs the same change). The `year` rule (#191; English Pocket's
+  set, and Kitten's and VITS's since #192; not in the CLI, not in Kokoro's
+  set) runs just
   before `number_sign`/`number`: Pocket reads a digit year the way people say
   it ("1600" → "sixteen hundred", "1066" → "ten sixty-six"; Whisper on
   renders), but `number` spells everything outside 1900-2099 as a count, so
-  "in 1850" became "one thousand eight hundred fifty". It writes a 1000-2099
+  "in 1850" became "one thousand eight hundred fifty". espeak reads a digit
+  year as a count either way ("1850" → "one thousand eight hundred fifty",
+  "1999" → "nineteen hundred ninety-nine") and the rule's words as written
+  (tools/espeak-shim-check, #192). It writes a 1000-2099
   out as a year after a year word ("in", "of", "since" …, with a range: "from
   1914 to 1918"), a capitalised month, before or after an era, as a decade
   ("1850s") or alone on its line; a lowercase word after it that isn't a small
   word ("of 1234 people") leaves it to `number` unless it's a round hundred.
-  1900-2099 with no year context still reach Pocket as digits, which it reads
-  as a year ("$1999" → "1999 dollars" → "nineteen ninety-nine dollars").
+  1900-2099 with no year context still reach the engine as digits, which
+  Pocket reads as a year. An amount of money isn't one (#192): `number`
+  spells a 1900-2099 followed by a currency name (a scale word may come
+  between: "1999 million dollars") as a count, so "$1999" → "1999 dollars" →
+  "one thousand nine hundred ninety-nine dollars" (Pocket said "nineteen
+  ninety-nine dollars", heard as "$19.99"); "in 2020 dollars" pays for it.
+  Nor is a number with a thousands comma ("1,999 people", "2,000").
   Deliberate differences
   from the CLI: the £ minor plural ("pennies" here, "pennys" there); a "#"
   glued onto a letter is no hashtag, and a note letter before it reads

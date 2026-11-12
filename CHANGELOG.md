@@ -185,12 +185,20 @@ Brazilian Portuguese, and speech made on the phone carries a watermark.
   text, or trying out voices) ran the app out of memory. The Pocket engines
   now share that memory, at most three engines stay loaded besides Kitten,
   and the least recently used one is unloaded first.
-- **English Pocket TTS reads years before 1900 as years** (#191): "in 1850"
-  was read "in one thousand eight hundred fifty" and "1600" "one thousand six
-  hundred". A year after words like "in", "since", "of" or "year", after a
-  month, before "AD", as a decade ("the 1850s") or on a line of its own is now
-  read the way people say it ("eighteen fifty", "sixteen hundred", "ten
-  sixty-six"). Counts such as "1234 people" are read as numbers as before.
+- **Years before 1900 are read as years** (#191, #192): English Pocket TTS,
+  Kitten and the VITS voices read "in 1850" as "in one thousand eight hundred
+  fifty" and "1600" as "one thousand six hundred". A year after words like
+  "in", "since", "of" or "year", after a month, before "AD", as a decade ("the
+  1850s") or on a line of its own is now read the way people say it
+  ("eighteen fifty", "sixteen hundred", "ten sixty-six"). Kitten and VITS also
+  read "in 1984" as "nineteen eighty-four" now, not "nineteen hundred
+  eighty-four". Counts such as "1234 people" are read as numbers as before.
+- **"$1999" is read as a price, not a year** (#192): English Pocket TTS read
+  it as "nineteen ninety-nine dollars", which sounds like $19.99, and Kitten
+  and the VITS voices as "nineteen hundred ninety-nine dollars". An amount
+  from 1900 to 2099 with a currency after it is now read as "one thousand
+  nine hundred ninety-nine dollars", and so is a number written with a
+  thousands comma ("1,999 people").
 - **"7:05 am" is read as a time** (#188): a lowercase "am" after a time was
   read as the word "am" in English ("seven oh five am", heard as "I am") by
   Pocket TTS, Kitten, Kokoro and the VITS voices. The app now writes it as

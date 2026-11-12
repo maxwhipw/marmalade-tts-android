@@ -452,8 +452,21 @@ object PreprocessingRules {
     // hundred thirty-four" where the CLI's num2words emits "one thousand, two
     // hundred and thirty-four". The wording differs, but both render "1,234" as
     // a SINGLE number — which is the behaviour this rule guarantees.)
+    //
+    // An amount of money is no year, though (#192): the currency rule turns
+    // "$1999" into "1999 dollars", which Pocket read as "nineteen ninety-nine
+    // dollars" (plain Whisper heard "$19.99") and espeak as "nineteen hundred
+    // ninety-nine dollars". So a 1900-2099 number followed by a currency name
+    // (after a scale word too: "1999 million dollars") is spelled as a count.
+    // The cost: "in 2020 dollars" (prices of that year) reads as a count too.
+    // Nor is a number with a thousands comma ("1,999 people", "2,000").
 
     private val numberRegex = Regex("\\b$INT_GROUPED(?:\\.\\d+)?\\b")
+    private val currencyNameAfter = Regex(
+        "\\s+(?:(?:thousand|million|billion|trillion)\\s+)?" +
+            "(?:dollars?|pounds?|euros?|yen|cents?|penny|pennies|units)\\b",
+        RegexOption.IGNORE_CASE,
+    ).toPattern()
     private fun expandNumber(text: String): String =
         numberRegex.replace(text) { m ->
             val raw = m.value
@@ -472,8 +485,11 @@ object PreprocessingRules {
                     "$wholeWords point $fracWords"
                 } else {
                     val n = bare.toLong()
-                    // CLI year-protection band: 1900-2099 stays as digits.
-                    if (n in 1900L..2099L) raw else spellCardinal(n)
+                    // CLI year-protection band: 1900-2099 stays as digits,
+                    // unless it has a thousands comma or is an amount of money.
+                    val year = n in 1900L..2099L && "," !in raw &&
+                        !currencyNameAfter.matcher(text).region(m.range.last + 1, text.length).lookingAt()
+                    if (year) raw else spellCardinal(n)
                 }
             } catch (_: Exception) {
                 raw
@@ -493,8 +509,10 @@ object PreprocessingRules {
     // range continues a year ("from 1914 to 1918", "1914-1918" after a year
     // word). A noun after the number makes it a count ("of 1234 people"),
     // left to the number rule, as is a number glued to a currency sign, a
-    // thousands group or a decimal. Not in Kitten's set:
-    // espeak's reading of these hasn't been checked.
+    // thousands group or a decimal. Kitten and VITS run it too (#192): espeak
+    // reads the digits as a quantity ("1850" → "one thousand eight hundred
+    // fifty", "1999" → "nineteen hundred ninety-nine") and these words as
+    // written (tools/espeak-shim-check).
 
     private const val YEAR = "(?<![\\d\$£€¥#.,:/'])(1\\d{3}|20\\d{2})(?![\\d%]|[.,:]\\d)"
     private val YEAR_RANGE_TAIL = "(?:(\\s*[-–—]\\s*|\\s+(?:to|and|or|through|until)\\s+)$YEAR)?"
@@ -1517,7 +1535,7 @@ object PreprocessingRules {
             transform = ::expandFilename,
         ),
         // 6a. Years before numbers, which would spell "1850" as a quantity
-        //     (#191; English Pocket only). After date, so "January
+        //     (#191, #192; English Pocket, Kitten and VITS). After date, so "January
         //     fifteenth, 1850" is a year.
         PreprocessingRule(
             name = "year",
