@@ -50,4 +50,26 @@ class PocketReferenceTest {
         }
         PocketAudio.prepareReference(toneAt(-20.0, 0.5, 24_000), 24_000, 24_000)
     }
+
+    /**
+     * The bundle builder's resampler (scripts/pocket-bundle/make_voice_cache.py) must
+     * match this one, or a built-in voice's precomputed embedding drifts from what the
+     * phone would encode. Library clips come at 16, 22.05, 24, 44.1 and 48 kHz.
+     * scripts/pocket-bundle/test_make_voice_cache.py holds the same table.
+     */
+    @Test
+    fun resampleMatchesTheBundleBuilder() {
+        val ramp = FloatArray(96) { ((it * 7919) % 2001 - 1000) / 1000f }
+        val golden = mapOf(
+            48_000 to (48 to mapOf(1 to 0.78849995f, 5 to 0.1085f, 13 to 0.74950004f, 24 to 0.88049996f, 47 to -0.027999997f)),
+            44_100 to (52 to mapOf(1 to 0.84481245f, 5 to 0.22006251f, 13 to 0.74645f, 26 to 0.4918999f, 51 to -0.9615625f)),
+            22_050 to (104 to mapOf(1 to 0.760325f, 5 to 0.6105312f, 13 to -0.01421875f, 52 to 0.4918999f, 103 to 0.22347507f)),
+            16_000 to (144 to mapOf(1 to 0.27733338f, 5 to 0.7176666f, 13 to 0.26433334f, 72 to 0.923f, 143 to 0.92999995f)),
+        )
+        for ((rate, expected) in golden) {
+            val out = PocketAudio.resample(ramp, rate, 24_000)
+            assertEquals("$rate Hz length", expected.first, out.size)
+            for ((i, v) in expected.second) assertEquals("$rate Hz, sample $i", v, out[i], 0f)
+        }
+    }
 }

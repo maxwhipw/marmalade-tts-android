@@ -678,7 +678,11 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   Kotlin, `scripts/voice-library/library.json` and
   `LICENSES/pocket-voices.md`), then `build_bundles.py` on the build
   machine (each clip's sha256 checked against the manifest, VCTK refused,
-  embeddings per bundle, a WAV only for the default voice), copy its
+  embeddings per bundle, a WAV only for the default voice; clips at any
+  rate, resampled exactly like `PocketAudio`, which
+  `scripts/pocket-bundle/test_make_voice_cache.py` and
+  `PocketReferenceTest.resampleMatchesTheBundleBuilder` pin with one shared
+  table of golden values), copy its
   `sizes.json` to `scripts/voice-library/bundles.json` and run
   `write_catalog.py --tag vNN` (writes `install/PocketBundleReleases.kt`).
   No CATALOG_VERSION bump: the seed gate also compares
