@@ -2657,6 +2657,16 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
 
 ## Known quirks / recent gotchas
 
+- **Compose forces the layout's direction on text unless told otherwise
+  (#161).** With `TextDirection.Unspecified` (Compose 1.7's default), every
+  paragraph is laid out in the layout direction, so on a phone set to an RTL
+  language the app has no translation for (Hebrew, Arabic, Persian), the
+  English fallback strings run right to left and their final period lands at
+  the start of the line. `MarmaladeTypography` sets `TextDirection.Content`
+  on every style (`TypographyDirectionTest` checks each by reflection), so
+  build new text styles from `MaterialTheme.typography`, not a bare
+  `TextStyle(...)`. The layout itself still mirrors on those phones.
+
 - **ViewModel tests run Main unconfined, on the installer's IO threads
   (#178).** `MainDispatcherRule` sets `UnconfinedTestDispatcher`, so a VM
   coroutine resumed from a `withContext(Dispatchers.IO)` keeps running on that

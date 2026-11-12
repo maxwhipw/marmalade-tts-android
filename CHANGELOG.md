@@ -171,6 +171,11 @@ Brazilian Portuguese, and speech made on the phone carries a watermark.
   reason; a downloaded copy is deleted, and its voices move to Jenny.
 
 ### Fixed
+- **English text keeps its period at the end of the line on Hebrew, Arabic
+  and Persian phones** (#161). The app isn't translated into those languages,
+  so it shows English there, but its text was laid out right to left with the
+  layout and sentence-final punctuation landed at the start of the line. Each
+  line of text now takes its direction from its own words.
 - **The app no longer crashes when several Pocket languages are used close
   together** (#181). Each Pocket language engine kept about 25 MB of the
   app's Java memory and stayed loaded for 10 minutes after it last spoke, so

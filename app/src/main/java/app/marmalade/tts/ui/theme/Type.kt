@@ -3,10 +3,12 @@
 package app.marmalade.tts.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.sp
 import app.marmalade.tts.R
 
@@ -48,6 +50,13 @@ val Wordmark = FontFamily(Font(R.font.momo_trust_display, FontWeight.Normal))
  * Material 3 typography with Manrope as the family across the board. Sizes
  * follow the scheme: body 14sp/400, H1 (headlineSmall) 26sp/600, H2
  * (titleLarge) 17sp/600, all headings tracking −0.3sp, normal case.
+ *
+ * Every style takes its paragraph direction from its text (#161). Compose
+ * otherwise forces the layout's direction on all text, so on a phone set to
+ * an RTL language the app isn't translated into (Hebrew, Arabic), the English
+ * fallback strings were laid out right to left and their final period landed
+ * at the start of the line. Content falls back to the layout direction for
+ * text with no strong letter (numbers, "44.1 MB").
  */
 val MarmaladeTypography: Typography = Typography().run {
     copy(
@@ -72,5 +81,26 @@ val MarmaladeTypography: Typography = Typography().run {
         labelLarge = labelLarge.copy(fontFamily = Manrope, fontWeight = FontWeight.Medium),
         labelMedium = labelMedium.copy(fontFamily = Manrope, fontWeight = FontWeight.Medium),
         labelSmall = labelSmall.copy(fontFamily = Manrope, fontWeight = FontWeight.Medium),
+    )
+}.withContentDirection()
+
+private fun Typography.withContentDirection(): Typography {
+    fun TextStyle.c() = copy(textDirection = TextDirection.Content)
+    return copy(
+        displayLarge = displayLarge.c(),
+        displayMedium = displayMedium.c(),
+        displaySmall = displaySmall.c(),
+        headlineLarge = headlineLarge.c(),
+        headlineMedium = headlineMedium.c(),
+        headlineSmall = headlineSmall.c(),
+        titleLarge = titleLarge.c(),
+        titleMedium = titleMedium.c(),
+        titleSmall = titleSmall.c(),
+        bodyLarge = bodyLarge.c(),
+        bodyMedium = bodyMedium.c(),
+        bodySmall = bodySmall.c(),
+        labelLarge = labelLarge.c(),
+        labelMedium = labelMedium.c(),
+        labelSmall = labelSmall.c(),
     )
 }
