@@ -56,15 +56,16 @@ object EngineProfiles {
      * Kitten family default rules — applies to both Kitten Direct variants.
      *
      * Kitten ships no native text normalization, so this is the full rule set
-     * (every rule in [PreprocessingRules.ALL] but `year`, #191: Pocket's, and
-     * espeak's reading of its words hasn't been checked). It includes the espeak-specific
+     * (every rule in [PreprocessingRules.ALL]; `year` since #192: espeak reads
+     * "in 1850" as "one thousand eight hundred fifty" and the rule's "eighteen
+     * fifty" as written). It includes the espeak-specific
      * `heteronym` and `respell` fixups: Kitten phonemizes English through
      * espeak, so it needs them.
      */
     private val KITTEN_DEFAULTS: Set<String> = setOf(
         "code", "linebreaks", "markdown", "html", "heart", "separators", "parens",
         "currency", "percentage", "ordinal", "time", "date",
-        "email", "url", "filename", "abbreviation", "number",
+        "email", "url", "filename", "abbreviation", "year", "number",
         "heteronym", "respell",
         "math", "ampersand", "number_sign", "hashtag", "emoji",
         "repeated_punctuation", "terminal_punctuation",
@@ -132,8 +133,8 @@ object EngineProfiles {
      * specifically, so those two rules would only corrupt Pocket's readings.
      * Pocket DOES get the engine-agnostic `linebreaks` and `parens`, plus the
      * rest of the generic normalization it has no native handling for, and
-     * `year` (#191), which only Pocket runs: the number rule would read "in
-     * 1850" as "one thousand eight hundred fifty".
+     * `year` (#191): the number rule would read "in 1850" as "one thousand
+     * eight hundred fifty".
      */
     private val POCKET_DEFAULTS: Set<String> = setOf(
         "code", "linebreaks", "markdown", "html", "heart", "separators", "parens",

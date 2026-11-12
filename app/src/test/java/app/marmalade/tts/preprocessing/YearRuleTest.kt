@@ -1,6 +1,7 @@
 package app.marmalade.tts.preprocessing
 
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.VitsVoiceCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -8,7 +9,8 @@ import org.junit.Test
  * The `year` rule (#191): English Pocket reads a digit year the way people say
  * it, but the number rule spelled every year outside 1900-2099 as a quantity
  * ("in 1850" → "in one thousand eight hundred fifty"). The rule writes a year
- * out first; quantities, prices and room numbers keep the number rule.
+ * out first; quantities, prices and room numbers keep the number rule. Kitten
+ * and VITS run it too (#192).
  */
 class YearRuleTest {
 
@@ -42,6 +44,25 @@ class YearRuleTest {
             "\$1999" to "1999 dollars.",
         )
         for ((input, want) in expected) assertEquals(input, want, pocket(input))
+    }
+
+    @Test
+    fun kittenAndVitsGetTheSameYears() {
+        // #192. Before: "in one thousand eight hundred fifty.", "year one
+        // thousand sixty-six.", "one thousand six hundred.", and espeak read
+        // "in 1984" as "nineteen hundred eighty-four".
+        val expected = mapOf(
+            "in 1850" to "in eighteen fifty.",
+            "year 1066" to "year ten sixty-six.",
+            "1600" to "sixteen hundred.",
+            "the 1850s" to "the eighteen fifties.",
+            "in 1984" to "in nineteen eighty-four.",
+            "a crowd of 1234 people" to "a crowd of one thousand two hundred thirty-four people.",
+        )
+        for (engine in listOf("kitten-direct-v0_8", VitsVoiceCatalog.ENGINE)) {
+            val rules = EngineProfiles.defaultsFor(engine)
+            for ((input, want) in expected) assertEquals("$engine: $input", want, preprocessor.apply(input, rules))
+        }
     }
 
     @Test
@@ -105,13 +126,5 @@ class YearRuleTest {
         assertEquals("in 999 and in 2100", year("in 999 and in 2100"))
         // A word without a year word before it: left alone.
         assertEquals("he scored 1850 points", year("he scored 1850 points"))
-    }
-
-    @Test
-    fun kittenDoesNotRunIt() {
-        assertEquals(
-            "in one thousand eight hundred fifty.",
-            preprocessor.apply("in 1850", EngineProfiles.defaultsFor("kitten-direct-v0_8")),
-        )
     }
 }

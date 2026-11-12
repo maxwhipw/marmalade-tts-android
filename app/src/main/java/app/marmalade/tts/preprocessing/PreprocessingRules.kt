@@ -493,8 +493,10 @@ object PreprocessingRules {
     // range continues a year ("from 1914 to 1918", "1914-1918" after a year
     // word). A noun after the number makes it a count ("of 1234 people"),
     // left to the number rule, as is a number glued to a currency sign, a
-    // thousands group or a decimal. Not in Kitten's set:
-    // espeak's reading of these hasn't been checked.
+    // thousands group or a decimal. Kitten and VITS run it too (#192): espeak
+    // reads the digits as a quantity ("1850" → "one thousand eight hundred
+    // fifty", "1999" → "nineteen hundred ninety-nine") and these words as
+    // written (tools/espeak-shim-check).
 
     private const val YEAR = "(?<![\\d\$£€¥#.,:/'])(1\\d{3}|20\\d{2})(?![\\d%]|[.,:]\\d)"
     private val YEAR_RANGE_TAIL = "(?:(\\s*[-–—]\\s*|\\s+(?:to|and|or|through|until)\\s+)$YEAR)?"
@@ -1517,7 +1519,7 @@ object PreprocessingRules {
             transform = ::expandFilename,
         ),
         // 6a. Years before numbers, which would spell "1850" as a quantity
-        //     (#191; English Pocket only). After date, so "January
+        //     (#191, #192; English Pocket, Kitten and VITS). After date, so "January
         //     fifteenth, 1850" is a year.
         PreprocessingRule(
             name = "year",

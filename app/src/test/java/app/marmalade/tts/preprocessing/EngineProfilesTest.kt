@@ -25,10 +25,10 @@ class EngineProfilesTest {
         // contains every rule we offer. This is the CLI's invariant; if
         // someone trims kitten's defaults they should know it. Both Kitten
         // Direct variants share the same profile, so either is a fair witness.
-        // The one exception is `year` (#191), English Pocket's.
+        // `year` (#191) joined it in #192.
         val profile = EngineProfiles.defaultsFor("kitten-direct-v0_8")
         val allNames = PreprocessingRules.ALL.map { it.name }.toSet()
-        assertEquals(allNames - "year", profile)
+        assertEquals(allNames, profile)
     }
 
     @Test
