@@ -1922,8 +1922,11 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   ("1850s") or alone on its line; a lowercase word after it that isn't a small
   word ("of 1234 people") leaves it to `number` unless it's a round hundred.
   1900-2099 with no year context still reach the engine as digits, which
-  Pocket reads as a year ("$1999" → "1999 dollars" → "nineteen ninety-nine
-  dollars").
+  Pocket reads as a year. An amount of money isn't one (#192): `number`
+  spells a 1900-2099 followed by a currency name (a scale word may come
+  between: "1999 million dollars") as a count, so "$1999" → "1999 dollars" →
+  "one thousand nine hundred ninety-nine dollars" (Pocket said "nineteen
+  ninety-nine dollars", heard as "$19.99"); "in 2020 dollars" pays for it.
   Deliberate differences
   from the CLI: the £ minor plural ("pennies" here, "pennys" there); a "#"
   glued onto a letter is no hashtag, and a note letter before it reads

@@ -193,6 +193,11 @@ Brazilian Portuguese, and speech made on the phone carries a watermark.
   ("eighteen fifty", "sixteen hundred", "ten sixty-six"). Kitten and VITS also
   read "in 1984" as "nineteen eighty-four" now, not "nineteen hundred
   eighty-four". Counts such as "1234 people" are read as numbers as before.
+- **"$1999" is read as a price, not a year** (#192): English Pocket TTS read
+  it as "nineteen ninety-nine dollars", which sounds like $19.99, and Kitten
+  and the VITS voices as "nineteen hundred ninety-nine dollars". An amount
+  from 1900 to 2099 with a currency after it is now read as "one thousand
+  nine hundred ninety-nine dollars".
 - **"7:05 am" is read as a time** (#188): a lowercase "am" after a time was
   read as the word "am" in English ("seven oh five am", heard as "I am") by
   Pocket TTS, Kitten, Kokoro and the VITS voices. The app now writes it as

@@ -10,7 +10,7 @@ import org.junit.Test
  * it, but the number rule spelled every year outside 1900-2099 as a quantity
  * ("in 1850" → "in one thousand eight hundred fifty"). The rule writes a year
  * out first; quantities, prices and room numbers keep the number rule. Kitten
- * and VITS run it too (#192).
+ * and VITS run it too (#192), and an amount of money is a count.
  */
 class YearRuleTest {
 
@@ -41,7 +41,8 @@ class YearRuleTest {
             // No year context: unchanged (Pocket reads the digits as a year).
             "1984 people" to "1984 people.",
             "room 1201" to "room one thousand two hundred one.",
-            "\$1999" to "1999 dollars.",
+            // An amount of money is a count (#192; before: "1999 dollars.").
+            "\$1999" to "one thousand nine hundred ninety-nine dollars.",
         )
         for ((input, want) in expected) assertEquals(input, want, pocket(input))
     }
@@ -58,11 +59,40 @@ class YearRuleTest {
             "the 1850s" to "the eighteen fifties.",
             "in 1984" to "in nineteen eighty-four.",
             "a crowd of 1234 people" to "a crowd of one thousand two hundred thirty-four people.",
+            "\$1999" to "one thousand nine hundred ninety-nine dollars.",
         )
         for (engine in listOf("kitten-direct-v0_8", VitsVoiceCatalog.ENGINE)) {
             val rules = EngineProfiles.defaultsFor(engine)
             for ((input, want) in expected) assertEquals("$engine: $input", want, preprocessor.apply(input, rules))
         }
+    }
+
+    @Test
+    fun anAmountOfMoneyIsNoYear() {
+        // #192: the currency rule writes "1999 dollars", which the number
+        // rule kept as digits and Pocket read as "nineteen ninety-nine
+        // dollars" (plain Whisper: "$19.99").
+        val money = setOf("currency", "number")
+        assertEquals("one thousand nine hundred ninety-nine dollars", preprocessor.apply("\$1999", money))
+        assertEquals("two thousand twenty pounds", preprocessor.apply("£2,020", money))
+        assertEquals("one thousand nine hundred fifty euros", preprocessor.apply("€1950", money))
+        assertEquals("two thousand yen", preprocessor.apply("¥2000", money))
+        assertEquals(
+            "one thousand nine hundred ninety-nine dollars and fifty cents",
+            preprocessor.apply("\$1999.50", money),
+        )
+        assertEquals(
+            "one thousand nine hundred ninety-nine point five million dollars",
+            preprocessor.apply("\$1999.5 million", money),
+        )
+        assertEquals("one thousand nine hundred ninety-nine million dollars", preprocessor.apply("\$1999 million", money))
+        // Written out by hand, too.
+        assertEquals("it cost one thousand nine hundred ninety-nine Dollars", preprocessor.apply("it cost 1999 Dollars", money))
+        // Years stay digits for the engine; "dollar" must be the next word.
+        assertEquals("in 1999 the dollar fell", preprocessor.apply("in 1999 the dollar fell", money))
+        assertEquals("1999 dollarstore", preprocessor.apply("1999 dollarstore", money))
+        // Pocket: in a year context the amount still reads as a count.
+        assertEquals("prices in one thousand nine hundred ninety-nine dollars.", pocket("prices in \$1999"))
     }
 
     @Test

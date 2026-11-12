@@ -452,8 +452,20 @@ object PreprocessingRules {
     // hundred thirty-four" where the CLI's num2words emits "one thousand, two
     // hundred and thirty-four". The wording differs, but both render "1,234" as
     // a SINGLE number — which is the behaviour this rule guarantees.)
+    //
+    // An amount of money is no year, though (#192): the currency rule turns
+    // "$1999" into "1999 dollars", which Pocket read as "nineteen ninety-nine
+    // dollars" (plain Whisper heard "$19.99") and espeak as "nineteen hundred
+    // ninety-nine dollars". So a 1900-2099 number followed by a currency name
+    // (after a scale word too: "1999 million dollars") is spelled as a count.
+    // The cost: "in 2020 dollars" (prices of that year) reads as a count too.
 
     private val numberRegex = Regex("\\b$INT_GROUPED(?:\\.\\d+)?\\b")
+    private val currencyNameAfter = Regex(
+        "\\s+(?:(?:thousand|million|billion|trillion)\\s+)?" +
+            "(?:dollars?|pounds?|euros?|yen|cents?|penny|pennies|units)\\b",
+        RegexOption.IGNORE_CASE,
+    ).toPattern()
     private fun expandNumber(text: String): String =
         numberRegex.replace(text) { m ->
             val raw = m.value
@@ -472,8 +484,11 @@ object PreprocessingRules {
                     "$wholeWords point $fracWords"
                 } else {
                     val n = bare.toLong()
-                    // CLI year-protection band: 1900-2099 stays as digits.
-                    if (n in 1900L..2099L) raw else spellCardinal(n)
+                    // CLI year-protection band: 1900-2099 stays as digits,
+                    // unless it's an amount of money.
+                    val year = n in 1900L..2099L &&
+                        !currencyNameAfter.matcher(text).region(m.range.last + 1, text.length).lookingAt()
+                    if (year) raw else spellCardinal(n)
                 }
             } catch (_: Exception) {
                 raw
