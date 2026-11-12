@@ -83,7 +83,53 @@ class PreprocessorTest {
     fun time_readsItsSuffix() {
         assertEquals("three PM today", only("time", "3:00 PM today"))
         assertEquals("three fifteen p.m. today", only("time", "3:15 p.m. today"))
-        assertEquals("seven oh five am.", only("time", "7:05am."))
+        assertEquals("seven oh five AM.", only("time", "7:05am."))
+    }
+
+    @Test
+    fun time_writesAnUndottedSuffixInCapitals() {
+        // espeak and English Pocket read "am" as the word ("I am") but "AM"
+        // and "a.m." as letters (#188). Dotted forms stay as written, so a
+        // sentence-ending "p.m." keeps its full stop.
+        assertEquals("seven oh five AM", only("time", "7:05 am"))
+        assertEquals("seven oh five AM", only("time", "7:05 AM"))
+        assertEquals("seven oh five AM", only("time", "7:05 Am"))
+        assertEquals("seven oh five a.m.", only("time", "7:05 a.m."))
+        assertEquals("seven oh five A.M. sharp", only("time", "7:05 A.M. sharp"))
+        assertEquals("seven oh five PM", only("time", "7:05pm"))
+        assertEquals("twelve AM", only("time", "12:00 am"))
+    }
+
+    @Test
+    fun time_readsAnHourWithItsSuffix() {
+        assertEquals("at seven PM tonight", only("time", "at 7 pm tonight"))
+        assertEquals("at seven AM", only("time", "at 7am"))
+        assertEquals("at eleven p.m.", only("time", "at 11 p.m."))
+        assertEquals("from nine AM to five PM", only("time", "from 9am to 5PM"))
+    }
+
+    @Test
+    fun time_leavesTheWordAmAlone() {
+        assertEquals("I am here. Am I late?", only("time", "I am here. Am I late?"))
+        assertEquals("am I", only("time", "am I"))
+        // Not an hour: out of range, a decimal, part of a longer number.
+        assertEquals("13 pm 3.5 pm 2024 am", only("time", "13 pm 3.5 pm 2024 am"))
+        // A suffix only follows on the same line.
+        assertEquals("at nine thirty\nAm I late?", only("time", "at 9:30\nAm I late?"))
+        assertEquals("at 7\nam", only("time", "at 7\nam"))
+    }
+
+    @Test
+    fun time_everyEnglishEngineGetsTheLetters() {
+        // What each English profile hands its engine (#188: "seven oh five
+        // am" reached Pocket, Kitten, VITS and Kokoro).
+        val english = listOf(
+            "kitten-direct-v0_8", "kokoro-direct-v1_0", "pocket-tts-en-v2026_04", "vits-marmalade-v1",
+        )
+        for (engine in english) {
+            assertEquals(engine, "Wake me at seven oh five AM.", profile(engine, "Wake me at 7:05 am"))
+            assertEquals(engine, "Dinner at seven PM.", profile(engine, "Dinner at 7 pm"))
+        }
     }
 
     // ── terminal punctuation (CJK + Spanish aware) ──────────────────────
