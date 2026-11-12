@@ -690,7 +690,16 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   download/installed size change for every shippable voice and for a curated
   list (data-curator's `library/curated.json`, or `--curated FILE`), what
   the sync would skip and why, and the shipped keys a scenario drops (each
-  needs a `retired` entry first). No CATALOG_VERSION bump: the seed gate also compares
+  needs a `retired` entry first). **Before a bundle upload** run
+  `pre_upload_check.py [--remote]`: data-curator's donor-withdrawal check,
+  every shipped voice still `ready`, each staged archive against
+  `SHA256SUMS`, the catalog and its own `bundle.json` (no VCTK sha), the
+  staged voice packs against `VoicePackCatalog`, and (read-only) which
+  catalog downloads GitHub already has; it prints the `gh release` commands
+  and never runs them (`--uploaded` afterwards: nothing may be missing).
+  The upload itself needs Max's yes each time. Script tests:
+  `python3 -m unittest discover scripts/voice-library` and
+  `scripts/pocket-bundle`. No CATALOG_VERSION bump: the seed gate also compares
   `VoiceLibraryData.FINGERPRINT`. Order per engine (`forEngine`): natives,
   then `relatedLanguages` in order, then the rest; within a group the
   language's `featured` voice (config.json, provisional), then English
