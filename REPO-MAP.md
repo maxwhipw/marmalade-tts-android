@@ -1103,7 +1103,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     - Costs: the pause after the opening grows in French (median 0.44 → 0.88 s;
       a lone chunk keeps 5 frames after EOS for ≤ 4 words) and stays ~0.95 s in
       Portuguese. A lone "Bonjour." on Erick often comes out near-silent (EOS at
-      frame 6), so that voice gains nothing. First sound on the 6a: see #195.
+      frame 6), so that voice gains nothing. On the 6a (rc, release-smoke speed
+      stage, 3 takes) first sound didn't move beyond noise (French 496 → 502 ms,
+      Portuguese 488 → 448 ms median; identical plans vary ±50 ms) and no gap
+      reached 50 ms before the second chunk, at 1× or 2×.
     - Tried and rejected: upstream's 8-space short-input padding on the lone
       chunk (79/100 skipped); "Bonjour, aujourd'hui" (comma, one chunk) tied
       the split on its one text (13 vs 14/100) but rewrites the user's
