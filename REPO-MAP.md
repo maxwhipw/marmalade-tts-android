@@ -1080,6 +1080,34 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     - Study, tracer, device driver and scorer: `~/coding/scratch/pocket-eos-101/`
       on the hub. Logs: `EOS candidate at frame N ignored: peak logit …`, and
       `ignored=` in the `Pocket chunk` summary.
+  - **The merge rule and short openings** (#195, `pocketOuterChunks`):
+    sentences under 40 characters merge with the next (`POCKET_MIN_CHARS_PER_CHUNK`),
+    so "Bonjour. Aujourd'hui, …" reached the model as one chunk, and the
+    French model skipped "Bonjour." in about a quarter of renders (#194).
+    Where `PocketLanguage.shortOpeningsApart` is set (French and Portuguese
+    only), a sentence of at most 2 words that would *start* a chunk, ending at
+    a real sentence break (`SentenceGaps.isSentenceBreak`: not "Dr.", "Note:"
+    or "Wait... and"), is a chunk of its own. A later chunk counts too: every
+    mini-chunk starts from the voice prompt, so the model sees the same input.
+    A short sentence inside a chunk stays merged.
+    - Desktop renders (the app's port, temperature 0.3, Whisper; table and WAVs
+      in the main checkout's gitignored
+      `docs/design/pocket-voices/clone-check/short-opening/`): French opening
+      skipped 30/190 → 14/190 (other openings than "Bonjour." 5/90 → 0/90);
+      Portuguese early stops after the opening (#101's metric) 11/216 → 0/216.
+    - Not set elsewhere: English, Spanish, Italian and Dutch had nothing to fix
+      (0–2 skips per 30–120 renders) and only got a longer pause; German is a
+      wash (a lone "Achtung!" garbles: 0/9 → 4/9 skipped, "Danke." 3/9 → 0/9).
+      Hindi and Japanese weren't measured, and their word counts (no spaces in
+      Japanese) would need their own rule.
+    - Costs: the pause after the opening grows in French (median 0.44 → 0.88 s;
+      a lone chunk keeps 5 frames after EOS for ≤ 4 words) and stays ~0.95 s in
+      Portuguese. A lone "Bonjour." on Erick often comes out near-silent (EOS at
+      frame 6), so that voice gains nothing. First sound on the 6a: see #195.
+    - Tried and rejected: upstream's 8-space short-input padding on the lone
+      chunk (79/100 skipped); "Bonjour, aujourd'hui" (comma, one chunk) tied
+      the split on its one text (13 vs 14/100) but rewrites the user's
+      punctuation and erases the sentence pause.
   - **Streamed render** (`streamChunks`, "E"): frames go to the decoder in
     slices while the AR loop runs; by default the decoder runs on its own
     coroutine (`pocket.stream=inline` decodes on the AR thread). The decoder's

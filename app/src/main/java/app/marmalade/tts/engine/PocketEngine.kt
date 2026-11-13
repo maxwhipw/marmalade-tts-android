@@ -708,7 +708,7 @@ open class PocketEngine(
         // collapses blank lines), and each outer chunk carries the pause that
         // follows it. At Natural this is the one plan it always was.
         val outerPlan = SentenceGaps.byParagraph(text.trim(), sentencePauseMs) { paragraph, _ ->
-            pocketOuterChunks(preprocessForPocket(paragraph, bundle), sentencePauseMs)
+            pocketOuterChunks(preprocessForPocket(paragraph, bundle), sentencePauseMs, language?.shortOpeningsApart == true)
         }
         val outerChunks = outerPlan.map { it.first }
         val miniChunks = ArrayList<String>(outerChunks.size)
@@ -2193,17 +2193,42 @@ open class PocketEngine(
          * across clause marks (an abbreviation is no boundary at all, #124),
          * never across a real sentence end ([SentenceGaps.isSentenceBreak]),
          * so each sentence gets its pause.
+         *
+         * With [shortOpeningsApart] (#195, set per language:
+         * [PocketLanguage.shortOpeningsApart]), a sentence of at most
+         * [SHORT_OPENING_WORDS] words that would start a chunk ("Bonjour.",
+         * "Bom dia.") is a chunk of its own: merged into the next sentence,
+         * the French model often skipped it, and the Portuguese one often
+         * stopped right after it (#101).
          */
-        internal fun pocketOuterChunks(preprocessed: String, sentencePauseMs: Int): List<String> =
-            TextChunker.chunk(
-                text = preprocessed,
-                maxChars = POCKET_MAX_CHARS_PER_CHUNK,
-                packSentences = false,
-                sentenceOnly = true,
-                allowWordSplits = false,
-                minChars = POCKET_MIN_CHARS_PER_CHUNK,
-                keepApart = if (sentencePauseMs > 0) SentenceGaps::isSentenceBreak else null,
-            )
+        internal fun pocketOuterChunks(
+            preprocessed: String,
+            sentencePauseMs: Int,
+            shortOpeningsApart: Boolean,
+        ): List<String> = TextChunker.chunk(
+            text = preprocessed,
+            maxChars = POCKET_MAX_CHARS_PER_CHUNK,
+            packSentences = false,
+            sentenceOnly = true,
+            allowWordSplits = false,
+            minChars = POCKET_MIN_CHARS_PER_CHUNK,
+            keepApart = { chunk, next ->
+                (sentencePauseMs > 0 && SentenceGaps.isSentenceBreak(chunk, next)) ||
+                    (shortOpeningsApart && isShortOpening(chunk, next))
+            },
+        )
+
+        /**
+         * [chunk] (a chunk so far) is one short sentence that really ends
+         * before [next]: at most [SHORT_OPENING_WORDS] words, not an
+         * abbreviation ("Dr. Smith") or a clause mark ("Note: this").
+         */
+        private fun isShortOpening(chunk: String, next: String): Boolean =
+            chunk.split(' ').count { w -> w.any { it.isLetterOrDigit() } } <= SHORT_OPENING_WORDS &&
+                SentenceGaps.isSentenceBreak(chunk, next)
+
+        /** Longest opening sentence [pocketOuterChunks] keeps apart (#195). */
+        private const val SHORT_OPENING_WORDS = 2
 
         /**
          * Tiny-sentence merge threshold. Lower than KokoroDirect's 80
