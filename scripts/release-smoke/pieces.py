@@ -74,3 +74,19 @@ def latest(log: str) -> tuple[RenderMode | None, Pieces | None]:
     """The last mode line and the last pieces line in [log] (one request's), None when absent."""
     modes, pieces = parse_modes(log), parse_pieces(log)
     return (modes[-1] if modes else None), (pieces[-1] if pieces else None)
+
+
+def short_opening_reason(pcs: Pieces | None) -> str | None:
+    """Why a smoke row shows its short opening wasn't kept apart, or None (#196).
+
+    Pocket French and Portuguese send a 1-2 word sentence that starts a chunk
+    ("Bonjour.") as a piece of its own (#195); merged into the next sentence,
+    the French model often skipped it. Their smoke lines open with one and are
+    otherwise short enough to be a single piece, so fewer than two pieces means
+    the rule didn't apply.
+    """
+    if pcs is None:
+        return "no pieces line, so the short opening can't be checked (#195)"
+    if len(pcs.starts) < 2:
+        return f"short opening merged into the next sentence: {len(pcs.starts)} piece(s), expected 2 (#195)"
+    return None

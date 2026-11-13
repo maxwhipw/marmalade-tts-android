@@ -1,7 +1,10 @@
 """Tests for the chunk-mode and piece lines: python3 -m unittest discover scripts/release-smoke"""
+import re
 import unittest
+from pathlib import Path
 
 import pieces
+import speed
 
 # Shaped like the app's lines (#54) as logcat -v epoch prints them.
 CHUNK = ("1760109663.921  5084 10422 I RenderMode: kokoro-direct-v1_0 mode=chunk rtf=0.43 (predicted) "
@@ -49,6 +52,32 @@ class PiecesTest(unittest.TestCase):
     def test_another_tag_is_not_read(self):
         self.assertEqual(pieces.parse_modes(CHUNK.replace("RenderMode", "OtherTag")), [])
         self.assertEqual(pieces.parse_pieces(PIECES.replace("MarmaladeTtsService", "OtherTag")), [])
+
+
+class ShortOpeningTest(unittest.TestCase):
+    def test_two_pieces_pass(self):
+        self.assertIsNone(pieces.short_opening_reason(pieces.Pieces((0, 21120), 96000)))
+
+    def test_one_piece_fails(self):
+        self.assertIn("1 piece(s)", pieces.short_opening_reason(pieces.Pieces((0,), 96000)))
+
+    def test_no_pieces_line_fails(self):
+        self.assertIn("no pieces line", pieces.short_opening_reason(None))
+
+    def test_the_rule_is_read_from_the_kotlin(self):
+        self.assertEqual(speed.POCKET_SHORT_OPENINGS, {"pocket-tts-fr", "pocket-tts-pt"})
+
+    def test_their_smoke_lines_exercise_the_rule(self):
+        """Each line opens with a 1-2 word sentence and is short enough that, without the rule,
+        Pocket's 40-character merge would send it as one piece (well under 50 tokens)."""
+        lines = dict(ln.split("\t", 1) for ln in (Path(__file__).parent / "sentences.tsv")
+                     .read_text(encoding="utf-8").splitlines() if ln and not ln.startswith("#"))
+        for engine in speed.POCKET_SHORT_OPENINGS:
+            line = lines[speed.POCKET_LANGUAGES[engine]]
+            opening = re.match(r"(.+?[.!?]) ", line).group(1)
+            self.assertLessEqual(len(opening.split()), 2, line)
+            self.assertLess(len(opening), 40, line)
+            self.assertLess(len(line), 100, line)
 
 
 if __name__ == "__main__":

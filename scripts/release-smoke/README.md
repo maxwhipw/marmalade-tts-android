@@ -52,7 +52,14 @@ device shows: JNI, missing assets, classes R8 stripped.
 6. A row passes when audio came out (samples, a plausible length for the
    sentence, not silence), the voice it asked for spoke it at the rate it
    asked for (below, "Which voice spoke"), and the app's process logged no
-   error or exception while rendering it. This stage sets no speech rate, so the phone's system
+   error or exception while rendering it. A Pocket engine whose language keeps
+   a short opening sentence apart (`shortOpeningsApart` in
+   `data/PocketLanguages.kt`: French and Portuguese, #195) must also have sent
+   its line's opening ("Bonjour.", "Bom dia.") as a piece of its own: fewer
+   than two pieces in the app's `pieces:` line (see Speed stage) fails the
+   row, since merged into the next sentence the French model often skips it.
+   The speed stage can't show this: `speed:fr` is long enough that the token
+   limit splits its "Bonjour." off with or without the rule. This stage sets no speech rate, so the phone's system
    speech rate (Settings → Text-to-speech → Speech rate) applies; the length
    check divides by it. The gate reads it and never changes it. (A client
    that calls `setSpeechRate` gets its own rate: the speed stage does.) If the app's process dies or restarts during a row, that row
