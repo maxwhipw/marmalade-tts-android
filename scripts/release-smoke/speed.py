@@ -41,30 +41,37 @@ SPEEDS = [1.0, 1.25, 1.5, 2.0]
 # One voice per engine (VITS: one per released pack, picked from what the
 # phone advertises). Changing one makes its baseline rows missing: refresh
 # them on purpose (README, "Baseline").
-def _pocket_declarations(repo: Path) -> list[tuple[str, str, str]]:
-    """(language, engine, default voice key) per Pocket language engine in PocketLanguages.kt:
-    the first of its own voices (#172), else Alba."""
+def _pocket_declarations(repo: Path) -> list[tuple[str, str, str, bool]]:
+    """(language, engine, default voice key, shortOpeningsApart) per Pocket language engine in
+    PocketLanguages.kt: the default is the first of its own voices (#172), else Alba."""
     src = (repo / "app/src/main/java/app/marmalade/tts/data/PocketLanguages.kt").read_text()
     found = list(re.finditer(r'PocketLanguage\(\s*"(\w+)",\s*"([\w.-]+)"', src))
     out = []
     for i, m in enumerate(found):
         body = src[m.end():found[i + 1].start() if i + 1 < len(found) else len(src)]
         own = re.search(r'ownVoices = listOf\(\s*PocketOwnVoice\(\s*"(\w+)"', body)
-        out.append((m.group(1), m.group(2), own.group(1) if own else "alba"))
+        apart = re.search(r"shortOpeningsApart = true", body) is not None
+        out.append((m.group(1), m.group(2), own.group(1) if own else "alba", apart))
     return out
 
 
 def pocket_languages(repo: Path) -> dict[str, str]:
     """Pocket's language engines (#68, #172) → their language, from PocketLanguages.kt."""
-    return {engine: code for code, engine, _ in _pocket_declarations(repo)}
+    return {engine: code for code, engine, _, _ in _pocket_declarations(repo)}
 
 
 def pocket_default_voices(repo: Path) -> dict[str, str]:
     """Pocket's language engines → their default voice id (Hindi and Japanese have no Alba)."""
-    return {engine: f"{engine}:{key}" for _, engine, key in _pocket_declarations(repo)}
+    return {engine: f"{engine}:{key}" for _, engine, key, _ in _pocket_declarations(repo)}
+
+
+def pocket_short_openings(repo: Path) -> set[str]:
+    """Pocket's language engines that keep a 1-2 word opening sentence as its own piece (#195)."""
+    return {engine for _, engine, _, apart in _pocket_declarations(repo) if apart}
 
 
 POCKET_LANGUAGES = pocket_languages(Path(__file__).resolve().parents[2])
+POCKET_SHORT_OPENINGS = pocket_short_openings(Path(__file__).resolve().parents[2])
 
 # The language each engine's text is in (sentences.tsv `speed:<lang>`; smoke
 # Whisper): English, unless the engine speaks one other language only. Kokoro

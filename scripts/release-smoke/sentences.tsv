@@ -1,7 +1,10 @@
 # One short sentence per language the gate speaks, keyed by the voice
 # locale's language subtag. Plain everyday prose, written by hand: the gate
 # checks that audio comes out, not how it sounds. A language an engine
-# advertises with no line here fails the gate until one is added.
+# advertises with no line here fails the gate until one is added. Lines for
+# a Pocket language with `shortOpeningsApart` (fr, pt) must open with a 1-2
+# word sentence and stay short: the gate checks that the opening became a
+# piece of its own (#195, test_pieces.py).
 #
 # `accented:<code>` lines are for an engine's accented tier (Kokoro reading
 # German or Bulgarian): the gate sends that request language with a Kokoro

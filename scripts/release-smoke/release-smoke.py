@@ -7,7 +7,9 @@ played aloud. Two stages, both run by default:
 
   smoke  one sentence per (engine, language) the build advertises, rendered to
          a WAV. A row passes when audio came out (samples, plausible length,
-         not silence) and the app's process logged no exception.
+         not silence) and the app's process logged no exception. Pocket
+         French and Portuguese must also send the line's short opening
+         sentence as a piece of its own (#195).
   speed  one voice per engine at 1.0x, 1.25x, 1.5x and 2.0x (speed.py): first
          sound, and whether real-time playback would have waited between
          sentences or stalled inside one, judged against the app's chunk mode,
@@ -499,6 +501,10 @@ def smoke_stage(phone: Phone, pkg: str, rows: list[Row], sentences: dict[str, st
             why = routing.mismatch(row.voice, rate, spoken_as(phone, since, pids | phone.pids(pkg)))
             if why:
                 row.reasons.append(why)
+            if row.engine in speed.POCKET_SHORT_OPENINGS and not row.request_lang:
+                why = pieces.short_opening_reason(render_lines(phone, since, pids | phone.pids(pkg))[1])
+                if why:
+                    row.reasons.append(why)
         row.exceptions = app_exceptions(phone, pkg, since, pids | phone.pids(pkg), allow)
         if row.exceptions:
             row.reasons.append(f"app logged: {row.exceptions[0][:120]}")
