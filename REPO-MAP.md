@@ -1098,14 +1098,11 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
       skipped 30/190 → 14/190 (other openings than "Bonjour." 5/90 → 0/90);
       Portuguese early stops after the opening (#101's metric) 11/216 → 0/216.
     - Not set elsewhere: English, Spanish, Italian and Dutch had nothing to fix
-      (0–2 skips per 30–120 renders) and only got a longer pause; German is a
-      wash (a lone "Achtung!" garbles: 0/9 → 4/9 skipped, "Danke." 3/9 → 0/9).
-      Hindi and Japanese weren't measured, and their word counts (no spaces in
-      Japanese) would need their own rule.
+      (0–2 skips per 30–120 renders) and only got a longer pause. German,
+      Hindi and Japanese: see #196 below.
     - Costs: the pause after the opening grows in French (median 0.44 → 0.88 s;
       a lone chunk keeps 5 frames after EOS for ≤ 4 words) and stays ~0.95 s in
-      Portuguese. A lone "Bonjour." on Erick often comes out near-silent (EOS at
-      frame 6), so that voice gains nothing. On the 6a (rc, release-smoke speed
+      Portuguese. On the 6a (rc, release-smoke speed
       stage, 3 takes) first sound didn't move beyond noise (French 496 → 502 ms,
       Portuguese 488 → 448 ms median; identical plans vary ±50 ms) and no gap
       reached 50 ms before the second chunk, at 1× or 2×.
@@ -1113,6 +1110,41 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
       chunk (79/100 skipped); "Bonjour, aujourd'hui" (comma, one chunk) tied
       the split on its one text (13 vs 14/100) but rewrites the user's
       punctuation and erases the sentence pause.
+    - **Scoring a split with Whisper** (#196): on the whole clip Whisper often
+      drops a quiet lone opening followed by the pause, though the word is
+      there. Score the lone chunk on its own too: Kerstin's lone "Achtung"
+      was heard 30/30 alone, while the whole clips counted it skipped 10 times.
+      Re-scored that way, French "Bonjour." etc. go from 27/190 real skips
+      merged (Whisper's first word at the audio's onset, nothing before it) to
+      1/190 split. So #195's 30 → 14 understated the gain.
+    - **No EOS floor for short chunks** (#196): real ends of 1–2 word chunks
+      cross the EOS threshold from frame 4 (median 9–13 by language, 991
+      lone openings). A floor of 8 frames moves 10–30% of them, and some
+      Portuguese and Japanese ones then never end until the frame cap. Upstream's
+      floor of 6 moves only a few.
+    - **Erick's lone "Bonjour."** (#196) isn't near-silent: in 10 of 20 takes
+      the model says it quietly (peak −25 to −30 dBFS against −3 to −7 in his
+      other takes), and the EOS at frame 5–6 is the real end. Whisper hears it
+      alone in 19 of 20. Quiet lone openings (peak under −20 dBFS) came from
+      two voices only: Erick ("Bonjour." 10/20, "Bonsoir." 2/5) and Thorsten's
+      lone "Achtung." (5/10, the takes Whisper mishears alone); none of the
+      other 974 lone openings in six languages. A floor can't fix it (one at
+      14 frames helped 2 of Erick's 20 takes).
+    - **German, Hindi, Japanese stay off** (#196; same method, v34, 0.3, the
+      whole-clip and the lone scores). German: real skips 6/270 merged → 2/270
+      split (p = 0.29; both Thorsten's lone "Achtung", which Whisper mishears
+      alone in 4 of his 30 takes, as "Ach komm", "Aktuell"), the pause
+      0.58 → 0.86 s. A lone "Achtung." is misheard alone as often as
+      "Achtung!" (1 each), so the "!" isn't the cause; "Vorsicht!" and
+      "Hallo!" were clean. Hindi: 8/90 → 5/90
+      (mostly Anil mispronouncing "सुप्रभात" both ways; p = 0.57), pause
+      0.37 → 0.66 s. Japanese: 0/90 both ways. Japanese also has no spaces,
+      so the 2-word count would make every sentence that starts a chunk "short".
+    - **Measured, not applied** (#196; Max's ear decides): 1+2 frames after EOS
+      for a kept-apart opener instead of 3+2 trims the French pause by 0.16 s
+      (median 0.86 → 0.70 s, 190 renders) with no more skips (11 → 10).
+    - `scripts/release-smoke`'s smoke stage fails a Pocket French or Portuguese
+      row whose short opening didn't come as its own piece (#196).
   - **Streamed render** (`streamChunks`, "E"): frames go to the decoder in
     slices while the AR loop runs; by default the decoder runs on its own
     coroutine (`pocket.stream=inline` decodes on the AR thread). The decoder's
