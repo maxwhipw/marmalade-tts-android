@@ -25,7 +25,10 @@ Brazilian Portuguese, and speech made on the phone carries a watermark.
   the language and is installed, Kokoro still answers apps that ask for it;
   Dutch, or a language whose Kokoro you don't have, gets its Pocket voice,
   and someone who reads with a Pocket voice keeps it there: Jenny reads
-  German as Jenny.
+  German as Jenny. In French and Portuguese, a one- or two-word sentence
+  before another ("Bonjour.", "Cuidado!") is read on its own: read together
+  with the next sentence, French voices often skipped it and Portuguese
+  voices often stopped right after it (#195).
 - **Every Pocket voice in every language** (#175): English Pocket and all
   eight Pocket languages share one set of consented voices (70 today, from
   22 languages), each a speaker who released their recording for speech

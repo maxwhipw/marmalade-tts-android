@@ -34,6 +34,12 @@ import app.marmalade.tts.data.db.VoiceMeta
  * @property upstream   The checkpoint's language name (Kyutai's `languages/<upstream>/`).
  * @property ownVoices  This engine's own voices (#172), the first being its
  *                      default; empty for Kyutai's languages, whose default is Alba.
+ * @property shortOpeningsApart Whether a 1–2 word sentence that would start a
+ *                      chunk ("Bonjour.") is a chunk of its own (#195,
+ *                      [app.marmalade.tts.engine.PocketEngine.pocketOuterChunks]):
+ *                      only where it measurably helps, since it costs a longer
+ *                      pause after the sentence and, in some languages, a garbled
+ *                      lone word.
  */
 data class PocketLanguage(
     val code: String,
@@ -41,6 +47,7 @@ data class PocketLanguage(
     val languageTag: String,
     val upstream: String,
     val ownVoices: List<PocketOwnVoice> = emptyList(),
+    val shortOpeningsApart: Boolean = false,
 ) {
     /** The UI name, a proper noun like "Kokoro German" (#85): never translated. */
     val displayName: String get() = "Pocket TTS ${upstream.replaceFirstChar { it.uppercase() }}"
@@ -108,9 +115,9 @@ object PocketLanguages {
     // pt-BR). A request for another region of the language still gets
     // LANG_AVAILABLE and the same voices (TtsLocales).
     val GERMAN = PocketLanguage("de", "pocket-tts-de", "de-DE", "german")
-    val FRENCH = PocketLanguage("fr", "pocket-tts-fr", "fr-FR", "french")
+    val FRENCH = PocketLanguage("fr", "pocket-tts-fr", "fr-FR", "french", shortOpeningsApart = true)
     val SPANISH = PocketLanguage("es", "pocket-tts-es", "es-ES", "spanish")
-    val PORTUGUESE = PocketLanguage("pt", "pocket-tts-pt", "pt-BR", "portuguese")
+    val PORTUGUESE = PocketLanguage("pt", "pocket-tts-pt", "pt-BR", "portuguese", shortOpeningsApart = true)
     val ITALIAN = PocketLanguage("it", "pocket-tts-it", "it-IT", "italian")
     val DUTCH = PocketLanguage("nl", "pocket-tts-nl", "nl-NL", "dutch")
 
