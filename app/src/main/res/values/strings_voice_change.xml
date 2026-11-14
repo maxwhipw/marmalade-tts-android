@@ -7,6 +7,9 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="voice_change_title">Some voices were removed</string>
     <string name="voice_change_body">We removed voices made from people who never agreed to have their voice used this way.</string>
+    <!-- #206: the only moves on the card are voices one language's model can't speak; they stay in every other language. -->
+    <string name="voice_change_title_language">Some voices changed</string>
+    <string name="voice_change_body_language">Some voices didn’t work well in one language, so we moved them to another voice in that language.</string>
     <!-- One alias that moved: its name, then the voice it uses now. -->
     <string name="voice_change_alias_line">“%1$s” now uses %2$s</string>
     <!-- #171: an alias on a fallback until an engine is downloaded: alias name, fallback voice, the voice it moves on to, that engine. -->

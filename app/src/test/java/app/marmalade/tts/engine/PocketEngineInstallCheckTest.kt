@@ -3,6 +3,7 @@ package app.marmalade.tts.engine
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import app.marmalade.tts.data.PocketDevVoiceCatalog
+import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.VoiceSampleSet
@@ -155,19 +156,7 @@ class PocketEngineSharedLatentsInstallCheckTest {
 
     @Before
     fun layOutV35Bundle() {
-        dir.mkdirs()
-        for (name in listOf("tokenizer.model", "bos_before_voice.npy")) File(dir, name).writeText("x")
-        for (g in listOf("text_conditioner", "mimi_decoder", "flow_lm_main_int8", "flow_lm_flow")) File(dir, "$g.onnx").writeText("x")
-        File(dir, "bundle.json").writeText(
-            """{"sample_rate": 24000, "frame_rate": 12.5, "samples_per_frame": 1920, "latent_dim": 32,
-               "conditioning_dim": 1024, "max_token_per_chunk": 50, "model_recommended_frames_after_eos": null,
-               "speaker_projection": "speaker_proj.npy",
-               "onnx_files": {"text_conditioner": "text_conditioner.onnx",
-               "mimi_decoder": "mimi_decoder.onnx", "flow_lm_main": "flow_lm_main_int8.onnx",
-               "flow_lm_flow": "flow_lm_flow.onnx"},
-               "flow_lm_state_manifest": [], "mimi_state_manifest": []}""",
-        )
-        File(dir, PocketVoiceLatents.PROJECTION).writeBytes(PocketVoiceLatentsTest.npy(intArrayOf(32, 1024), FloatArray(32 * 1024)))
+        layOutV35(dir)
     }
 
     @After
@@ -202,5 +191,59 @@ class PocketEngineSharedLatentsInstallCheckTest {
         File(dir, PocketVoiceLatents.PROJECTION).delete()
         assertFalse(engine().isInstalled())
         assertEquals(emptySet<String>(), engine().installedVoiceKeys())
+    }
+}
+
+/** A v35 download in [dir]: graphs, tokenizer and the speaker projection, no voices, no encoder (#203). */
+private fun layOutV35(dir: File) {
+    dir.mkdirs()
+    for (name in listOf("tokenizer.model", "bos_before_voice.npy")) File(dir, name).writeText("x")
+    for (g in listOf("text_conditioner", "mimi_decoder", "flow_lm_main_int8", "flow_lm_flow")) File(dir, "$g.onnx").writeText("x")
+    File(dir, "bundle.json").writeText(
+        """{"sample_rate": 24000, "frame_rate": 12.5, "samples_per_frame": 1920, "latent_dim": 32,
+           "conditioning_dim": 1024, "max_token_per_chunk": 50, "model_recommended_frames_after_eos": null,
+           "speaker_projection": "speaker_proj.npy",
+           "onnx_files": {"text_conditioner": "text_conditioner.onnx",
+           "mimi_decoder": "mimi_decoder.onnx", "flow_lm_main": "flow_lm_main_int8.onnx",
+           "flow_lm_flow": "flow_lm_flow.onnx"},
+           "flow_lm_state_manifest": [], "mimi_state_manifest": []}""",
+    )
+    File(dir, PocketVoiceLatents.PROJECTION).writeBytes(PocketVoiceLatentsTest.npy(intArrayOf(32, 1024), FloatArray(32 * 1024)))
+}
+
+/**
+ * #206: Pocket Hindi can't speak Jessica or Pierre, so a request naming either
+ * on Hindi renders as its replacement there, not as the language's default;
+ * every other language still speaks both.
+ */
+@RunWith(RobolectricTestRunner::class)
+class PocketEngineLanguageExclusionTest {
+
+    private val ctx: Context = ApplicationProvider.getApplicationContext()
+    private val engines = listOf(PocketLanguages.HINDI.engine, PocketLanguages.FRENCH.engine)
+
+    @Before
+    fun layOut() {
+        engines.forEach { layOutV35(File(ctx.filesDir, "engines/$it").apply { mkdirs() }) }
+    }
+
+    @After
+    fun cleanUp() {
+        engines.forEach { File(ctx.filesDir, "engines/$it").deleteRecursively() }
+    }
+
+    private fun engine(name: String) = PocketEngine(ctx, SettingsRepository(NoOpPreferencesDataStore), name)
+
+    @Test
+    fun `Hindi renders Jessica and Pierre as their replacements, French as themselves`() {
+        val hi = engine(PocketLanguages.HINDI.engine)
+        assertEquals("camille", hi.voiceToRender("pocket-tts-hi:jessica"))
+        assertEquals("erick", hi.voiceToRender("pocket-tts-hi:pierre"))
+        assertFalse("jessica" in hi.installedVoiceKeys())
+        assertFalse("pierre" in hi.installedVoiceKeys())
+        val fr = engine(PocketLanguages.FRENCH.engine)
+        assertEquals("jessica", fr.voiceToRender("pocket-tts-fr:jessica"))
+        assertEquals("pierre", fr.voiceToRender("pocket-tts-fr:pierre"))
+        assertTrue("jessica" in fr.installedVoiceKeys())
     }
 }

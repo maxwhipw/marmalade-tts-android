@@ -345,11 +345,18 @@ open class PocketEngine(
 
     /**
      * The voice key [voiceId] renders with: itself (its replacement if it was
-     * retired, [PocketVoiceCatalog.liveVoiceKey]), or the default voice when
-     * those files are absent.
+     * retired: on this language, [PocketLanguage.retiredVoices], #206's
+     * excluded voices included; else everywhere,
+     * [PocketVoiceCatalog.liveVoiceKey]), or the default voice when those
+     * files are absent.
      */
-    internal fun voiceToRender(voiceId: String): String =
-        voiceFallback.keyFor(PocketVoiceCatalog.liveVoiceKey(voiceId.substringAfter(':', voiceId)))
+    internal fun voiceToRender(voiceId: String): String {
+        val key = voiceId.substringAfter(':', voiceId)
+        val here = languageRetirements["$engineName:$key"]?.substringAfter(':')
+        return voiceFallback.keyFor(here ?: PocketVoiceCatalog.liveVoiceKey(key))
+    }
+
+    private val languageRetirements: Map<String, String> = language?.retiredVoices.orEmpty()
 
     /**
      * [env] is `doLoad`'s publish-last marker — the same field

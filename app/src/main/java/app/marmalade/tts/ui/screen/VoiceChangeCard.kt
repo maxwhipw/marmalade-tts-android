@@ -112,17 +112,19 @@ internal fun VoiceChangeCardContent(
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = stringResource(R.string.voice_change_title),
+                    text = stringResource(titleRes(ui.notice.reasons)),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.semantics { heading() },
                 )
             }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = stringResource(R.string.voice_change_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            for (body in bodyRes(ui.notice.reasons)) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = stringResource(body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Spacer(Modifier.height(12.dp))
             if (lines.size == 1) {
                 Text(text = lineText(lines.single()), style = MaterialTheme.typography.bodyLarge)
@@ -160,6 +162,16 @@ internal fun VoiceChangeCardContent(
 }
 
 /** `"Reading" now uses Heart`, the alias name in bold; a fallback line names both voices (#171). */
+/** "Some voices were removed" whenever any voice was; the language title (#206) only when that is all. */
+internal fun titleRes(reasons: Set<VoiceChangeReason>): Int =
+    if (VoiceChangeReason.REMOVED in reasons || reasons.isEmpty()) R.string.voice_change_title else R.string.voice_change_title_language
+
+/** One body line per reason, the removal's first. */
+internal fun bodyRes(reasons: Set<VoiceChangeReason>): List<Int> = listOfNotNull(
+    R.string.voice_change_body.takeIf { VoiceChangeReason.REMOVED in reasons || reasons.isEmpty() },
+    R.string.voice_change_body_language.takeIf { VoiceChangeReason.LANGUAGE in reasons },
+)
+
 @Composable
 private fun lineText(line: VoiceChangeLine): AnnotatedString {
     val intended = line.intendedVoiceName

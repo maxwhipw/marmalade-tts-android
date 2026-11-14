@@ -194,6 +194,33 @@ class RetiredEnginesTest {
     }
 
     @Test
+    fun `start-up moves Hindi Jessica and Pierre to their replacements and records the moves, leaving French alone (#206)`() = runTest {
+        val hi = PocketLanguages.HINDI
+        val fr = PocketLanguages.FRENCH
+        val aliases = FakeAliasDao(listOf(alias("hi", hi.voiceId("jessica")), alias("fr", fr.voiceId("jessica"))))
+        val ids = listOf(hi.voiceId("jessica"), hi.voiceId("pierre"), hi.voiceId("camille"), fr.voiceId("jessica"))
+        val voices = MemoryVoiceDao(ids.map(::voice))
+        val settings = FakeSettings(hi.voiceId("pierre"))
+        // The reseed keeps the rows until their aliases have moved.
+        pruneWithdrawnPocketVoices(voices)
+        assertEquals(ids, voices.rows.value.map { it.id })
+        migrateRetiredVoices(resolveRetirements(allRetirements) { true }, aliases, voices, settings, intended = allRetiredVoices)
+        assertEquals(
+            mapOf("hi" to hi.voiceId("camille"), "fr" to fr.voiceId("jessica")),
+            aliases.getAll().first().associate { it.id to it.voiceId },
+        )
+        assertEquals(hi.voiceId("erick"), settings.defaultVoiceId.first())
+        assertEquals(listOf(hi.voiceId("camille"), fr.voiceId("jessica")), voices.rows.value.map { it.id })
+        assertEquals(
+            listOf(
+                RetiredVoiceMove("hi", hi.voiceId("jessica"), hi.voiceId("camille")),
+                RetiredVoiceMove(null, hi.voiceId("pierre"), hi.voiceId("erick")),
+            ),
+            settings.retiredVoiceMoves.first(),
+        )
+    }
+
+    @Test
     fun `the clean Pocket twin retires the same voices under its own ids`() {
         assertEquals(
             mapOf(PocketDevVoiceCatalog.voiceId("marius") to PocketDevVoiceCatalog.voiceId("alba")),
