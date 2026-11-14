@@ -1,5 +1,6 @@
 package app.marmalade.tts.ui.screen
 
+import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.RetiredVoiceMove
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.VoiceAlias
@@ -14,7 +15,17 @@ import app.marmalade.tts.install.VoicePackCatalog
 data class VoiceChangeNotice(
     val lines: List<VoiceChangeLine>,
     val downloads: List<VoiceChangeDownload>,
+    val reasons: Set<VoiceChangeReason> = setOf(VoiceChangeReason.REMOVED),
 )
+
+/** Why the card's voices moved, which picks its title and body. */
+enum class VoiceChangeReason {
+    /** The voice was retired everywhere (#160: made from people who never agreed). */
+    REMOVED,
+
+    /** One language's model can't speak the voice (#206, [PocketLanguages.isExcluded]); it stays elsewhere. */
+    LANGUAGE,
+}
 
 /**
  * One moved voice: the alias [aliasId] / [aliasName], or the default voice
@@ -136,7 +147,10 @@ internal fun voiceChangeNotice(
                 )
             }
         }
-    return VoiceChangeNotice(shown.map { it.second }, downloads)
+    val reasons = shown.mapTo(LinkedHashSet()) { (move, _) ->
+        if (PocketLanguages.isExcluded(move.from)) VoiceChangeReason.LANGUAGE else VoiceChangeReason.REMOVED
+    }
+    return VoiceChangeNotice(shown.map { it.second }, downloads, reasons)
 }
 
 /** How the card names the [voiceChangeDownloadKey] [key]: the pack's or the engine's name. */

@@ -1,5 +1,6 @@
 package app.marmalade.tts.ui.screen
 
+import app.marmalade.tts.R
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
@@ -239,5 +240,35 @@ class VoiceChangeNoticeTest {
         val stray = KokoroDirectVoiceCatalog.voiceId("af_stray")
         val shown = notice(listOf(RetiredVoiceMove("Reading", nicole, stray)), listOf(alias("Reading", stray)))
         assertEquals("af_stray", shown?.lines?.single()?.voiceName)
+    }
+
+    // -- #206: a voice one language can't speak --------------------------------
+
+    private val hiJessica = PocketLanguages.HINDI.voiceId("jessica")
+    private val hiCamille = PocketLanguages.HINDI.voiceId("camille")
+
+    @Test
+    fun `a move off a language's excluded voice is told as that, not as a removal`() {
+        val shown = notice(listOf(RetiredVoiceMove("Hindi", hiJessica, hiCamille)), listOf(alias("Hindi", hiCamille)))
+        assertEquals(setOf(VoiceChangeReason.LANGUAGE), shown?.reasons)
+        assertEquals(R.string.voice_change_title_language, titleRes(shown!!.reasons))
+        assertEquals(listOf(R.string.voice_change_body_language), bodyRes(shown.reasons))
+    }
+
+    @Test
+    fun `with a removal on the card too, it keeps the removal's title and says both`() {
+        val moves = listOf(RetiredVoiceMove("Hindi", hiJessica, hiCamille), RetiredVoiceMove("Reading", azelma, mary))
+        val shown = notice(moves, listOf(alias("Hindi", hiCamille), alias("Reading", mary)))
+        assertEquals(setOf(VoiceChangeReason.LANGUAGE, VoiceChangeReason.REMOVED), shown?.reasons)
+        assertEquals(R.string.voice_change_title, titleRes(shown!!.reasons))
+        assertEquals(listOf(R.string.voice_change_body, R.string.voice_change_body_language), bodyRes(shown.reasons))
+    }
+
+    @Test
+    fun `a removal alone reads as before`() {
+        val shown = notice(listOf(RetiredVoiceMove("Reading", azelma, mary)), listOf(alias("Reading", mary)))
+        assertEquals(setOf(VoiceChangeReason.REMOVED), shown?.reasons)
+        assertEquals(R.string.voice_change_title, titleRes(shown!!.reasons))
+        assertEquals(listOf(R.string.voice_change_body), bodyRes(shown.reasons))
     }
 }
