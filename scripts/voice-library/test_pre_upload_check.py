@@ -5,11 +5,13 @@ python3 -m unittest discover scripts/voice-library
 import contextlib, hashlib, io, json, shutil, sys, tarfile, tempfile, unittest
 from pathlib import Path
 
+import numpy as np
+
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from build_bundles import FORBIDDEN  # noqa: E402
-from pre_upload_check import (INSTALL, Report, check_pocket, engine_urls,  # noqa: E402
-                              pack_catalog, pocket_catalog)
+from pre_upload_check import (INSTALL, Report, check_latents, check_pocket,  # noqa: E402
+                              engine_urls, pack_catalog, pocket_catalog)
 
 VCTK = next(iter(FORBIDDEN))
 
@@ -41,60 +43,108 @@ class CheckPocketTest(unittest.TestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.dir)
-        self.voices = {"alba": "a" * 64, "mary": "b" * 64}
+        self.w = np.arange(32 * 4, dtype="<f4").reshape(32, 4)
 
-    def stage(self, voice_sha=None, tamper=False):
-        """One staged bundle; returns (catalog, bundles) as the script would read them."""
+    def stage(self, extra=(), spec_extra=None, projection=True, checked=None, tamper=False):
+        """One staged v35 bundle; returns (catalog, bundles, latents) as the script would read them."""
         root, file = "pocket-tts-xx", "pocket-tts-xx-v2026_11.tar.gz"
-        voices = voice_sha or self.voices
-        spec = json.dumps({"predefined_voices": list(voices), "voice_sha256": voices}).encode()
+        spec = {"onnx_files": {"mimi_decoder": "mimi_decoder.onnx"}, "speaker_projection": "speaker_proj.npy",
+                **(spec_extra or {})}
+        buf = io.BytesIO()
+        np.save(buf, self.w)
+        files = {"bundle.json": json.dumps(spec).encode(), **({"speaker_proj.npy": buf.getvalue()} if projection else {}),
+                 **{name: b"x" for name in extra}}
         path = self.dir / file
         with tarfile.open(path, "w:gz") as t:
-            info = tarfile.TarInfo(f"{root}/bundle.json")
-            info.size = len(spec)
-            t.addfile(info, io.BytesIO(spec))
+            for name, data in files.items():
+                info = tarfile.TarInfo(f"{root}/{name}")
+                info.size = len(data)
+                t.addfile(info, io.BytesIO(data))
         sha = hashlib.sha256(path.read_bytes()).hexdigest()
         size = path.stat().st_size
-        bundles = {root: {"archive": file, "sha256": sha, "size": size,
-                          "voices": {k: {"sha256": s, "emb": 1} for k, s in self.voices.items()}}}
+        proj = hashlib.sha256(self.w.tobytes()).hexdigest()
+        bundles = {root: {"archive": file, "sha256": sha, "size": size, "installed": size,
+                          "speaker_projection_sha256": proj}}
+        latents = {"checked_against": {root: {"projection_sha256": checked or proj}}}
         (self.dir / "sizes.json").write_text(json.dumps(bundles))
         (self.dir / "SHA256SUMS").write_text(f"{sha}  {file}\n")
         if tamper:
             path.write_bytes(path.read_bytes() + b"\0")
-        return ("v99", {root: (file, sha, size)}), bundles
+        return ("v99", {root: (file, sha, size)}), bundles, latents
 
-    def run_check(self, catalog, bundles):
+    def run_check(self, catalog, bundles, latents):
         r = Report()
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            check_pocket(r, self.dir, catalog, bundles)
+            check_pocket(r, self.dir, catalog, bundles, latents)
         return r.failed, out.getvalue()
 
     def test_a_good_release_passes(self):
         failed, out = self.run_check(*self.stage())
         self.assertEqual(failed, 0, out)
-        self.assertIn("2 voices match", out)
+        self.assertIn("no voices or encoder", out)
 
     def test_a_changed_archive_fails(self):
         failed, out = self.run_check(*self.stage(tamper=True))
         self.assertGreater(failed, 0)
         self.assertIn("differs from SHA256SUMS", out)
 
-    def test_a_vctk_recording_fails(self):
-        failed, out = self.run_check(*self.stage(voice_sha={"alba": "a" * 64, "mary": VCTK}))
+    def test_voices_or_an_encoder_in_the_download_fail(self):
+        for extra in (["voices/alba.wav"], ["voice_cache/mary.emb"], ["mimi_encoder.onnx"]):
+            failed, out = self.run_check(*self.stage(extra=extra))
+            self.assertEqual(failed, 1, extra)
+            self.assertIn("carries voices or an encoder", out)
+        failed, out = self.run_check(*self.stage(spec_extra={"predefined_voices": ["alba"]}))
         self.assertEqual(failed, 1)
-        self.assertIn("forbidden VCTK", out)
 
-    def test_voices_that_differ_from_bundles_json_fail(self):
-        failed, out = self.run_check(*self.stage(voice_sha={"alba": "a" * 64}))
+    def test_no_projection_fails(self):
+        failed, out = self.run_check(*self.stage(projection=False))
         self.assertEqual(failed, 1)
-        self.assertIn("differ from bundles.json", out)
+        self.assertIn("no speaker_proj.npy", out)
+
+    def test_a_projection_the_latents_werent_checked_against_fails(self):
+        failed, out = self.run_check(*self.stage(checked="0" * 64))
+        self.assertEqual(failed, 1)
+        self.assertIn("checked against another speaker_proj.npy", out)
 
     def test_an_archive_missing_from_sha256sums_fails(self):
-        catalog, bundles = self.stage()
+        catalog, bundles, latents = self.stage()
         (self.dir / "stray.tar.gz").write_bytes(b"x")
-        failed, out = self.run_check(catalog, bundles)
+        failed, out = self.run_check(catalog, bundles, latents)
         self.assertEqual(failed, 1)
         self.assertIn("stray.tar.gz isn't in SHA256SUMS", out)
+
+
+class CheckLatentsTest(unittest.TestCase):
+    """The APK's real latents against the repo's own latents.json, library.json and config.json."""
+
+    def run_check(self, latents, config, library):
+        r = Report()
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            check_latents(r, latents, config, library)
+        return r.failed, out.getvalue()
+
+    def setUp(self):
+        self.latents = json.loads((HERE / "latents.json").read_text())
+        self.config = json.loads((HERE / "config.json").read_text())
+        self.library = json.loads((HERE / "library.json").read_text())
+
+    def test_what_the_repo_ships_passes(self):
+        failed, out = self.run_check(self.latents, self.config, self.library)
+        self.assertEqual(failed, 0, out)
+
+    def test_a_withheld_voice_with_a_latent_fails(self):
+        key = next(iter(self.latents["voices"]))
+        failed, out = self.run_check(self.latents, {**self.config, "withheld": {key: "no"}}, self.library)
+        self.assertEqual(failed, 1)
+        self.assertIn("withheld voices have latents", out)
+
+    def test_a_latent_from_another_recording_fails(self):
+        voices = dict(self.latents["voices"])
+        key = next(iter(voices))
+        voices[key] = {**voices[key], "recording_sha256": VCTK}
+        failed, out = self.run_check({**self.latents, "voices": voices}, self.config, self.library)
+        self.assertEqual(failed, 2)
+        self.assertIn("forbidden VCTK", out)
 
 
 if __name__ == "__main__":

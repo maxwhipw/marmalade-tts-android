@@ -25,10 +25,10 @@ its entry here in the same change.
   and default, #172). Code: `PocketLanguage` in `data/PocketLanguages.kt`.
   "Pocket" alone means the English one.
 - **Shared voice.** A voice every Pocket engine can speak with (#175): one
-  consented reference recording, projected through each engine's own
-  encoder (the bundle's `voice_cache/<key>.emb`). Same key, name and credit
-  on every engine. The set is data-curator's voice library (`ready` voices),
-  synced by `scripts/voice-library/sync_library.py`; each engine's list puts
+  consented reference recording, shipped once as a **voice latent** and
+  turned into each engine's voice by that engine's speaker projection. Same
+  key, name and credit on every engine. The set is data-curator's voice
+  library (`ready` voices), synced by `scripts/voice-library/sync_library.py`; each engine's list puts
   **native** speakers of its language first, then the **accent-region
   tier** (#184: speakers of another language whose accent region belongs to
   this one, like Ramone's `en-DE`, English with a German accent, on German
@@ -74,11 +74,21 @@ its entry here in the same change.
   not for cloud voices (#96, GitHub #10). Code: `data/SentencePause.kt`.
   Not the *speed warning*'s pauses, which are the phone falling behind.
 - **Reference clip**. The recording a Pocket voice is read from:
-  `mimi_encoder` turns it into the voice's embedding, which the download
-  ships as `voice_cache/<key>.emb` (else it is encoded on first use from
-  `voices/<key>.wav`). Clips are used as they are. The app has never offered
-  cloning a user's own voice; #177 removed the unused backend. Code:
-  `PocketEngine.embeddingForVoice`, `PocketAudio.prepareReference`.
+  `mimi_encoder` turns it into the voice's embedding. Clips are used as they
+  are, and never ship (only what the encoder makes of them). The app has
+  never offered cloning a user's own voice; #177 removed the unused backend.
+  Code: `PocketEngine.embeddingForVoice`, `PocketAudio.prepareReference`.
+- **Voice latent** (#203). A Pocket voice as the APK carries it: the
+  reference clip through Pocket's Mimi encoder up to its last layer,
+  `[frames, 32]` numbers (~16 KB a voice), the same for every language. A
+  language's **speaker projection** (that last layer, `speaker_proj.npy` in
+  its download, part of the model) turns it into that language's
+  `[frames, 1024]` voice embedding on the phone, so nothing is encoded there
+  and a voice change is an app update, never a new download. Downloads from
+  before engines release v35 carry each embedding instead
+  (`voice_cache/<key>.emb`, or a WAV encoded on first use). A latent decodes
+  back to a recognisable copy of the clip, so it carries the recording's
+  licence. Code: `PocketVoiceLatents`, `scripts/voice-library/build_latents.py`.
 - **Expressive voice** *(planned, Forgejo #73)*. One speaker recorded in
   several emotions at several intensities, cloned by Pocket. The app switches
   between the recordings sentence by sentence to match each sentence's
@@ -103,7 +113,8 @@ its entry here in the same change.
 - **Engine bundle.** An engine's models and pronunciation data, downloaded
   after the user opts in into `filesDir/engines/<engine>/`. It never contains
   executable code. No engine ships inside the APK (Kitten did until #112):
-  setup downloads the recommended one.
+  setup downloads the recommended one. Pocket downloads carry no voices since
+  engines release v35 (#203): the APK has them, as voice latents.
 - **Engines release.** A numbered GitHub release (v27, v28, v29 …) that hosts
   the bundles. A new one means new download URLs and checksums in the
   catalog.

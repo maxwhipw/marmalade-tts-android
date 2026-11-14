@@ -124,8 +124,9 @@ class PocketDevEngine @Inject constructor(
         val spec = runCatching { PocketBundle.load(File(engineDir, "bundle.json")) }
             .getOrNull() ?: return false
         val o = spec.onnxFiles
+        // The twin encodes its voices' WAVs on the phone, so its bundle keeps the encoder.
         for (n in listOf(o.textConditioner, o.mimiEncoder, o.mimiDecoder, o.flowLmMain, o.flowLmFlow)) {
-            if (!File(engineDir, n).isFile) return false
+            if (n == null || !File(engineDir, n).isFile) return false
         }
         if (!voicesDir.isDirectory) return false
         for (v in PocketDevVoiceCatalog.voices) {
@@ -185,7 +186,7 @@ class PocketDevEngine @Inject constructor(
         // ORT copies the options into each native session; close them after.
         opts.use {
             textCondSession = createSession(ort, it, files.textConditioner)
-            mimiEncoderSession = createSession(ort, it, files.mimiEncoder)
+            mimiEncoderSession = createSession(ort, it, checkNotNull(files.mimiEncoder) { "bundle has no mimi_encoder" })
             mimiDecoderSession = createSession(ort, it, files.mimiDecoder)
             flowLmMainSession = createSession(ort, it, files.flowLmMain)
             flowLmFlowSession = createSession(ort, it, files.flowLmFlow)

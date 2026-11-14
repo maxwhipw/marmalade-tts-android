@@ -7,7 +7,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from resync_dry_run import EMB_GZIP, curated_keys, emb_bytes, scenario, shippable  # noqa: E402
+from resync_dry_run import APK_ZIP, curated_keys, frames, latent_bytes, scenario, shippable  # noqa: E402
 
 CONFIG = {"exclude": {"x_excl": "no licence text"}, "licences": {"CC0 1.0": {}}}
 CONSENT = {"records": {"ok": {"confidence": "high"}}, "voices": {}}
@@ -18,26 +18,25 @@ def m(key, seconds=8.0, sha=None, status="ready", licence="CC0 1.0", record="rec
             "sha256": sha or key * 4, "duration_s": seconds}
 
 
-class EmbBytesTest(unittest.TestCase):
+class LatentBytesTest(unittest.TestCase):
 
     def test_the_built_sizes(self):
-        # bundles.json: alba is 10.0 s, 125 frames; 2181 is 8.08 s, 101 frames.
-        self.assertEqual(emb_bytes(10.0), 512004)
-        self.assertEqual(emb_bytes(8.08), 413700)
+        # latents.json: alba is 10.0 s, 125 frames; 2181 is 8.08 s, 101 frames.
+        self.assertEqual(latent_bytes(10.0), 125 * 128)
+        self.assertEqual(latent_bytes(8.08), 101 * 128)
 
     def test_capped_at_30_seconds(self):
-        self.assertEqual(emb_bytes(45.0), emb_bytes(30.0))
+        self.assertEqual(latent_bytes(45.0), latent_bytes(30.0))
 
-    def test_the_formula_matches_every_built_embedding_within_a_frame(self):
-        bundles = json.loads((HERE / "bundles.json").read_text())
+    def test_the_formula_matches_every_built_latent_within_a_frame(self):
+        latents = json.loads((HERE / "latents.json").read_text())
         library = {v["sha256"]: v for v in json.loads((HERE / "library.json").read_text())["voices"]}
         checked = 0
-        for built in bundles.values():
-            for v in built["voices"].values():
-                if v["sha256"] in library:
-                    self.assertLessEqual(abs(emb_bytes(library[v["sha256"]]["duration_s"]) - v["emb"]), 4096)
-                    checked += 1
-        self.assertGreater(checked, 500)
+        for v in latents["voices"].values():
+            if v["recording_sha256"] in library:
+                self.assertLessEqual(abs(frames(library[v["recording_sha256"]]["duration_s"]) - v["frames"]), 1)
+                checked += 1
+        self.assertGreater(checked, 60)
 
 
 class ShippableTest(unittest.TestCase):
@@ -66,30 +65,33 @@ class CuratedKeysTest(unittest.TestCase):
 
 class ScenarioTest(unittest.TestCase):
 
-    BUNDLES = {"pocket-tts-xx": {"size": 100_000_000, "installed": 200_000_000, "voices": {
-        "alba": {"sha256": "s-alba", "emb": 512004},
-        "old": {"sha256": "s-old", "emb": 413700},
-        "same": {"sha256": "s-same", "emb": 450564},
-    }}}
-    KEPT = {"alba": {"sha256": "s-alba", "bundles": ["pocket-tts-xx"]}}
+    LATENTS = {"size": 1_000_000, "voices": {
+        "alba": {"recording_sha256": "s-alba", "frames": 125},
+        "old": {"recording_sha256": "s-old", "frames": 101},
+        "same": {"recording_sha256": "s-same", "frames": 110},
+    }}
+    CONFIG = {"kept": {"alba": {"sha256": "s-alba"}, "held": {"sha256": "s-held"}}, "withheld": {"held": "no"}}
 
     def test_added_removed_and_kept_voices(self):
-        s = scenario([m("same", 9.0, "s-same"), m("new", 10.0)], self.BUNDLES, self.KEPT,
+        s = scenario([m("same", 9.0, "s-same"), m("new", 10.0)], self.LATENTS, self.CONFIG,
                      shipped_before={"old", "same"}, featured={"xx": "same"})
-        e = s["engines"]["pocket-tts-xx"]
-        self.assertEqual((e["voices_before"], e["voices_after"], e["added"], e["removed"]), (3, 3, 1, ["old"]))
-        grow = 512004 - 413700  # "new" costs 10 s, "old" freed its built size, "same" keeps its built size
-        self.assertEqual(e["installed_after"] - e["installed_before"], grow)
-        self.assertEqual(e["download_after"] - e["download_before"], round(grow * EMB_GZIP))
+        self.assertEqual((s["voices_before"], s["voices_after"], s["added"], s["removed"]), (3, 3, 1, ["old"]))
+        grow = (125 - 101) * 128  # "new" costs 10 s, "old" freed its built size, "same" keeps its built size
+        self.assertEqual(s["asset_after"] - s["asset_before"], grow)
+        self.assertEqual(s["apk_delta"], round(grow * APK_ZIP))
         self.assertEqual(s["needs_retiring"], ["old"])
         self.assertEqual(s["featured_missing"], [])
 
     def test_a_new_recording_for_a_shipped_key_is_costed_from_its_duration(self):
-        s = scenario([m("old", 10.0, "s-new"), m("same", 9.0, "s-same")], self.BUNDLES, self.KEPT,
+        s = scenario([m("old", 10.0, "s-new"), m("same", 9.0, "s-same")], self.LATENTS, self.CONFIG,
                      shipped_before={"old", "same"}, featured={"xx": "gone"})
-        e = s["engines"]["pocket-tts-xx"]
-        self.assertEqual(e["installed_after"] - e["installed_before"], 512004 - 413700)
+        self.assertEqual(s["asset_after"] - s["asset_before"], (125 - 101) * 128)
         self.assertEqual(s["featured_missing"], ["gone"])
+
+    def test_a_withheld_kept_voice_gets_no_latent(self):
+        s = scenario([m("same", 9.0, "s-same"), m("old", 8.0, "s-old")], self.LATENTS, self.CONFIG,
+                     shipped_before={"old", "same"}, featured={})
+        self.assertEqual((s["voices_after"], s["added"]), (3, 0))
 
 
 if __name__ == "__main__":

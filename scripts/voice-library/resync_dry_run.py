@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""What a full resync from data-curator would do to the Pocket bundles, without doing it (#185).
+"""What a full resync from data-curator would do to the app's Pocket voices, without doing it (#185).
 
-Arithmetic only: no clip is read, nothing is built or written. For each engine
-in bundles.json (the bundles as last built), it reports the voice count and the
-size change if the bundles were rebuilt with
+Arithmetic only: no clip is read, nothing is built or written. Since #203 the
+voices ride in the APK as shared latents (build_latents.py) and the engine
+downloads carry none, so a resync changes the APK's latents asset and no
+download. It reports the voice count and the asset's size change if the
+latents were rebuilt with
 
   (a) every voice sync_library.py would ship: `ready`, not excluded in
       config.json, a licence config.json knows, an entry in consent.json;
@@ -11,12 +13,11 @@ size change if the bundles were rebuilt with
       ({"voices": {key: ...}}) when the ref has one, or --curated FILE (that
       shape, a JSON list of keys, or one key per line).
 
-A bundle keeps every voice's embedding (a WAV only for its default voice,
-which a resync doesn't change), so a voice costs its .emb: a 4-byte frame
-count, then frames x 1024 float32, frames = ceil(seconds x 24000 / 1920),
-seconds capped at 30. A voice the bundle already has keeps its built size;
-`--check` compares the formula against those. Downloads are gzip: .emb files
-compress to 0.93 of their size (measured on pocket-tts-de-v2026_11, 2026-11-11).
+A voice costs its latent: frames x 32 float32, frames = ceil(seconds x 24000 /
+1920), seconds capped at 30. A voice already built keeps its built size
+(latents.json); `--check` compares the formula against those. config.json's
+`kept` voices stay; `withheld` ones never get a latent. The APK compresses the
+asset to about 0.93 of its size (zlib, measured on #203's build).
 
 Voices the last sync shipped that a scenario drops are listed: each needs an
 entry in config.json's `retired` before sync_library.py will run.
@@ -31,13 +32,17 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from sync_library import consent_entry, pinned  # noqa: E402
 
-RATE, SAMPLES_PER_FRAME, DIM = 24000, 1920, 1024
+RATE, SAMPLES_PER_FRAME, DIM = 24000, 1920, 32
 MAX_SECONDS = 30
-EMB_GZIP = 0.93
+APK_ZIP = 0.93
 
 
-def emb_bytes(seconds):
-    return 4 + math.ceil(min(seconds, MAX_SECONDS) * RATE / SAMPLES_PER_FRAME) * DIM * 4
+def frames(seconds):
+    return math.ceil(min(seconds, MAX_SECONDS) * RATE / SAMPLES_PER_FRAME)
+
+
+def latent_bytes(seconds):
+    return frames(seconds) * DIM * 4
 
 
 class Library:
@@ -97,33 +102,32 @@ def curated_keys(text):
     return list(data)
 
 
-def scenario(voices, bundles, kept, shipped_before, featured):
-    """Per engine: voices and bytes before and after a rebuild with `voices` (library manifests)."""
+def scenario(voices, latents, config, shipped_before, featured):
+    """The APK's voices and latents asset before and after a rebuild with `voices` (library manifests)."""
     by_key = {m["key"]: m for m in voices}
-    engines = {}
-    for name, built in sorted(bundles.items()):
-        before = built["voices"]
-        after = {k for k, v in kept.items() if name in v["bundles"]} | set(by_key)
+    before = latents["voices"]
+    withheld = set(config.get("withheld", {}))
+    after = (set(by_key) | set(config["kept"])) - withheld
 
-        def cost(key):
-            m = by_key.get(key)
-            if key in before and (m is None or before[key]["sha256"] == m["sha256"]):
-                return before[key]["emb"]
-            return emb_bytes(m["duration_s"])
+    def built(key):
+        return before[key]["frames"] * DIM * 4
 
-        added, removed = sorted(after - set(before)), sorted(set(before) - after)
-        emb_delta = sum(cost(k) for k in added) - sum(before[k]["emb"] for k in removed)
-        emb_delta += sum(cost(k) - before[k]["emb"] for k in after & set(before))
-        engines[name] = {
-            "voices_before": len(before), "voices_after": len(after),
-            "added": len(added), "removed": removed,
-            "installed_before": built["installed"], "installed_after": built["installed"] + emb_delta,
-            "download_before": built["size"], "download_after": built["size"] + round(emb_delta * EMB_GZIP),
-        }
-    keys = set(by_key) | set(kept)
+    def cost(key):
+        m = by_key.get(key)
+        if key in before and (m is None or before[key]["recording_sha256"] == m["sha256"]):
+            return built(key)
+        return latent_bytes(m["duration_s"])
+
+    added, removed = sorted(after - set(before)), sorted(set(before) - after)
+    delta = sum(cost(k) for k in added) - sum(built(k) for k in removed)
+    delta += sum(cost(k) - built(k) for k in after & set(before))
+    keys = set(by_key) | set(config["kept"])
     return {
         "library_voices": len(voices),
-        "engines": engines,
+        "voices_before": len(before), "voices_after": len(after),
+        "added": len(added), "removed": removed,
+        "asset_before": latents["size"], "asset_after": latents["size"] + delta,
+        "apk_delta": round(delta * APK_ZIP),
         "needs_retiring": sorted(shipped_before - keys),
         "featured_missing": sorted(k for k in featured.values() if k not in keys),
     }
@@ -139,35 +143,28 @@ def delta(n):
 
 def print_scenario(title, s):
     print(f"\n{title}: {s['library_voices']} library voices")
-    print(f"  {'engine':15} {'voices':>14} {'download':>26} {'installed':>26}")
-    tot = 0
-    for name, e in s["engines"].items():
-        d = e["download_after"] - e["download_before"]
-        tot += d
-        print(f"  {name:15} {e['voices_before']:>4} -> {e['voices_after']:<5}"
-              f" {mb(e['download_after']):>12} ({delta(d):>10})"
-              f" {mb(e['installed_after']):>12} ({delta(e['installed_after'] - e['installed_before']):>10})")
-    print(f"  all {len(s['engines'])} downloads together: {delta(tot)}")
+    print(f"  voices in the APK: {s['voices_before']} -> {s['voices_after']} (+{s['added']}, -{len(s['removed'])})")
+    print(f"  latents asset: {mb(s['asset_before'])} -> {mb(s['asset_after'])}; the APK grows {delta(s['apk_delta'])}"
+          f" (no engine download changes)")
     if s["needs_retiring"]:
         print(f"  dropped, need config.json `retired` first ({len(s['needs_retiring'])}): {', '.join(s['needs_retiring'])}")
     if s["featured_missing"]:
         print(f"  featured voices not in the set (the sync stops): {', '.join(s['featured_missing'])}")
 
 
-def check_formula(manifests, bundles):
-    """The emb formula against every built embedding whose clip is still the manifest's."""
+def check_formula(manifests, latents):
+    """The frames formula against every built latent whose clip is still the manifest's."""
     by_sha = {m["sha256"]: m for m in manifests if m["sha256"] and m["duration_s"] is not None}
     diffs = []
-    for name, built in bundles.items():
-        for key, v in built["voices"].items():
-            m = by_sha.get(v["sha256"])
-            if m:
-                diffs.append(((emb_bytes(m["duration_s"]) - v["emb"]) // (DIM * 4), f"{name}/{key}"))
+    for key, v in latents["voices"].items():
+        m = by_sha.get(v["recording_sha256"])
+        if m:
+            diffs.append((frames(m["duration_s"]) - v["frames"], key))
     off = [d for d in diffs if d[0]]
-    print(f"emb formula vs {len(diffs)} built embeddings: {len(diffs) - len(off)} exact, "
+    print(f"frames formula vs {len(diffs)} built latents: {len(diffs) - len(off)} exact, "
           f"{len(off)} off by a frame or more (manifest durations are rounded to 0.01 s)")
-    for frames, where in sorted(off, key=lambda d: -abs(d[0]))[:10]:
-        print(f"  {where}: {frames:+d} frames")
+    for n, where in sorted(off, key=lambda d: -abs(d[0]))[:10]:
+        print(f"  {where}: {n:+d} frames")
     return max((abs(d[0]) for d in diffs), default=0) <= 1
 
 
@@ -186,14 +183,14 @@ def main():
     if consent is None:
         sys.exit(f"no library/consent.json at {a.ref}")
     config = json.loads((HERE / "config.json").read_text())
-    bundles = json.loads((HERE / "bundles.json").read_text())
+    latents = json.loads((HERE / "latents.json").read_text())
     shipped_before = {v["key"] for v in json.loads((HERE / "library.json").read_text())["voices"]}
     ship, skipped = shippable(manifests, config, consent)
 
     report = {"source": f"data-curator {lib.commit} ({a.ref})",
               "ready": sum(m["status"] == "ready" for m in manifests),
               "skipped": skipped,
-              "all": scenario(ship, bundles, config["kept"], shipped_before, config["featured"])}
+              "all": scenario(ship, latents, config, shipped_before, config["featured"])}
 
     curated, where = lib.read("curated.json"), f"library/curated.json at {a.ref}"
     if curated is not None:
@@ -206,13 +203,13 @@ def main():
         by_key = {m["key"]: m for m in ship}
         report["curated_from"] = where
         report["curated_unknown"] = [k for k in keys if k not in by_key and k not in config["kept"]]
-        report["curated"] = scenario([by_key[k] for k in keys if k in by_key], bundles, config["kept"],
+        report["curated"] = scenario([by_key[k] for k in keys if k in by_key], latents, config,
                                      shipped_before, config["featured"])
 
     if a.json:
         print(json.dumps(report, indent=2))
     else:
-        print(f"{report['source']}: {report['ready']} ready, {len(ship)} would ship, today's bundles carry "
+        print(f"{report['source']}: {report['ready']} ready, {len(ship)} would ship, today's APK carries "
               f"{len(shipped_before)} library voices")
         for key, why in skipped:
             print(f"  not shipped: {key}: {why}")
@@ -223,7 +220,7 @@ def main():
             print_scenario(f"(b) curated, from {where}", report["curated"])
             if report["curated_unknown"]:
                 print(f"  in the list but not shippable: {', '.join(report['curated_unknown'])}")
-    if a.check and not check_formula(manifests, bundles):
+    if a.check and not check_formula(manifests, latents):
         sys.exit(1)
 
 

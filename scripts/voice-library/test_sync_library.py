@@ -70,7 +70,7 @@ class SyncFixture(unittest.TestCase):
         tool.mkdir(parents=True)
         shutil.copy(HERE / "sync_library.py", tool)
         config = json.loads((HERE / "config.json").read_text())
-        config.update(exclude={}, featured={}, retired={}, kept={})
+        config.update(exclude={}, featured={}, retired={}, kept={}, withheld={}, attribution_table="notices.md")
         (tool / "config.json").write_text(json.dumps(config))
         (self.tmp / "repo/app/src/main/java/app/marmalade/tts/data").mkdir(parents=True)
         (self.tmp / "repo/LICENSES").mkdir()
@@ -80,10 +80,15 @@ class SyncFixture(unittest.TestCase):
         (self.lib / "voices").mkdir(parents=True)
         (self.lib / "related-languages.json").write_text("{}")
 
-    def sync(self, voices, consent_json, *flags):
+    def sync(self, voices, consent_json, *flags, rows=None):
         for v in voices:
             (self.lib / "voices" / f"{v['key']}.json").write_text(json.dumps(v))
         (self.lib / "consent.json").write_text(json.dumps(consent_json))
+        # data-curator's redistribution table (#203): by default a CC0 row for every voice.
+        rows = rows if rows is not None else {v["key"]: f"Credit, CC0 1.0. Source: https://example.org/{v['key']}"
+                                              for v in voices}
+        (self.lib / "notices.md").write_text("| Key | Record | Verdict | Why | Attribution string |\n|---|---|---|---|---|\n" + "".join(
+            f"| `{k}` | [r](r.md) | yes | why | {attribution} |\n" for k, attribution in rows.items()))
         git = ["git", "-C", str(self.lib), "-c", "user.name=t", "-c", "user.email=t@t"]
         subprocess.run(git[:3] + ["init", "-q"], check=True)
         subprocess.run(git + ["add", "."], check=True)
@@ -132,6 +137,59 @@ class SyncRunTest(SyncFixture):
 
 
 CONSENTED = consent({"some-tts-corpus": {"confidence": "high"}})
+
+
+class NoticesTest(SyncFixture):
+    """#203: each shipped voice's public source link and change note, from data-curator's table."""
+
+    def test_the_source_link_and_change_note_reach_the_app_and_the_licence_table(self):
+        rows = {"anna": "Anna, Some corpus. Licence: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). "
+                        "Source: https://example.org/anna. Clip joined from two lines, trimmed, level-adjusted, "
+                        "resampled to 24 kHz and re-encoded by Marmalade.",
+                "bert": "Bert, CC0 1.0. Source: https://example.org/bert"}
+        r = self.sync([manifest("anna"), manifest("bert")], CONSENTED, rows=rows)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        kt = (self.tmp / "repo/app/src/main/java/app/marmalade/tts/data/VoiceLibraryData.kt").read_text()
+        self.assertIn('"anna" to VoiceNotice("https://example.org/anna", "Clip joined from two lines, trimmed, '
+                      'level-adjusted, resampled to 24 kHz and re-encoded by Marmalade.")', kt)
+        self.assertIn('"bert" to VoiceNotice("https://example.org/bert", null)', kt)
+        md = (self.tmp / "repo/LICENSES/pocket-voices.md").read_text()
+        self.assertIn("| https://example.org/anna | Clip joined from two lines", md)
+        self.assertNotIn("records/datasets", md, "data-curator's record paths are private")
+
+    def test_a_shipped_voice_without_a_row_stops_the_sync(self):
+        r = self.sync([manifest("anna"), manifest("bert")], CONSENTED, rows={"anna": "A, CC0. Source: https://example.org/a"})
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("no row in data-curator's notices.md for bert", r.stderr)
+        self.assertFalse(self.out.exists(), "nothing is written")
+
+    def test_notices_dont_change_the_fingerprint(self):
+        self.assertEqual(self.sync([manifest("anna")], CONSENTED).returncode, 0)
+        before = (self.tmp / "repo/app/src/main/java/app/marmalade/tts/data/VoiceLibraryData.kt").read_text()
+        r = self.sync([manifest("anna")], CONSENTED, rows={"anna": "A, CC0. Source: https://example.org/elsewhere"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        after = (self.tmp / "repo/app/src/main/java/app/marmalade/tts/data/VoiceLibraryData.kt").read_text()
+        fp = lambda kt: next(line for line in kt.splitlines() if "FINGERPRINT" in line)
+        self.assertEqual(fp(before), fp(after))
+        self.assertNotEqual(before, after)
+
+    def test_a_withheld_voice_keeps_its_notice_but_leaves_the_licence_table(self):
+        self.configure(withheld={"bert": "parked"})
+        r = self.sync([manifest("anna"), manifest("bert")], CONSENTED)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        kt = (self.tmp / "repo/app/src/main/java/app/marmalade/tts/data/VoiceLibraryData.kt").read_text()
+        self.assertIn('"bert" to VoiceNotice(', kt)
+        md = (self.tmp / "repo/LICENSES/pocket-voices.md").read_text()
+        self.assertIn("| `anna` |", md)
+        self.assertNotIn("| `bert` |", md)
+
+    def test_a_kept_voice_gets_a_row_from_its_manifest(self):
+        pending = {**manifest("kira"), "status": "pending-max", "credit": "Kira Corpus, CC0"}
+        self.configure(kept={"kira": {"sha256": SHA, "clip_path": "build-host:~/k.wav", "bundles": ["pocket-tts-ja"]}})
+        r = self.sync([manifest("anna"), pending], CONSENTED)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        md = (self.tmp / "repo/LICENSES/pocket-voices.md").read_text()
+        self.assertIn("| `kira` | Kira * | fr-FR | CC0 1.0 | Kira Corpus | https://example.org/kira |", md)
 
 
 class UpdateRecordingsTest(SyncFixture):

@@ -5,6 +5,10 @@ import androidx.test.core.app.ApplicationProvider
 import app.marmalade.tts.data.PocketDevVoiceCatalog
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.SettingsRepository
+import app.marmalade.tts.engine.pocket.PocketVoiceFiles
+import app.marmalade.tts.engine.pocket.PocketVoiceLatents
+import app.marmalade.tts.engine.pocket.PocketVoiceLatentsData
+import app.marmalade.tts.engine.pocket.PocketVoiceLatentsTest
 import app.marmalade.tts.ui.screen.NoOpPreferencesDataStore
 import java.io.File
 import org.junit.After
@@ -131,5 +135,60 @@ class PocketEngineInstallCheckTest {
         } finally {
             dirs.forEach { it.parentFile!!.deleteRecursively() }
         }
+    }
+}
+
+/**
+ * #203: a download from engines release v35 carries no voices and no encoder,
+ * only the speaker projection that turns the APK's shared latents into its
+ * voices. It counts as installed, and every offered voice with a latent is
+ * there.
+ */
+@RunWith(RobolectricTestRunner::class)
+class PocketEngineSharedLatentsInstallCheckTest {
+
+    private val ctx: Context = ApplicationProvider.getApplicationContext()
+    private val engineName = "pocket-tts-fr"
+    private val dir = File(ctx.filesDir, "engines/$engineName")
+
+    @Before
+    fun layOutV35Bundle() {
+        dir.mkdirs()
+        for (name in listOf("tokenizer.model", "bos_before_voice.npy")) File(dir, name).writeText("x")
+        for (g in listOf("text_conditioner", "mimi_decoder", "flow_lm_main_int8", "flow_lm_flow")) File(dir, "$g.onnx").writeText("x")
+        File(dir, "bundle.json").writeText(
+            """{"sample_rate": 24000, "frame_rate": 12.5, "samples_per_frame": 1920, "latent_dim": 32,
+               "conditioning_dim": 1024, "max_token_per_chunk": 50, "model_recommended_frames_after_eos": null,
+               "speaker_projection": "speaker_proj.npy",
+               "onnx_files": {"text_conditioner": "text_conditioner.onnx",
+               "mimi_decoder": "mimi_decoder.onnx", "flow_lm_main": "flow_lm_main_int8.onnx",
+               "flow_lm_flow": "flow_lm_flow.onnx"},
+               "flow_lm_state_manifest": [], "mimi_state_manifest": []}""",
+        )
+        File(dir, PocketVoiceLatents.PROJECTION).writeBytes(PocketVoiceLatentsTest.npy(intArrayOf(32, 1024), FloatArray(32 * 1024)))
+    }
+
+    @After
+    fun cleanUp() {
+        dir.deleteRecursively()
+    }
+
+    private fun engine() = PocketEngine(ctx, SettingsRepository(NoOpPreferencesDataStore), engineName)
+
+    @Test
+    fun `a download with no voices of its own is installed and speaks the APK's`() {
+        val engine = engine()
+        assertTrue(engine.isInstalled())
+        val offered = PocketVoiceFiles.offeredKeys(engineName)
+        assertEquals(offered.filterTo(HashSet()) { it in PocketVoiceLatentsData.voices }, engine.installedVoiceKeys())
+        assertEquals("mary", engine.voiceToRender("$engineName:mary"))
+        assertEquals("estelle", engine.voiceToRender("$engineName:estelle"))
+    }
+
+    @Test
+    fun `without its projection it is not installed`() {
+        File(dir, PocketVoiceLatents.PROJECTION).delete()
+        assertFalse(engine().isInstalled())
+        assertEquals(emptySet<String>(), engine().installedVoiceKeys())
     }
 }

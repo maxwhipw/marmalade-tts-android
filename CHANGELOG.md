@@ -37,8 +37,8 @@ Brazilian Portuguese, and speech made on the phone carries a watermark.
   Pocket lists Ramone, who speaks English with a German accent, right after
   its German speakers), then speakers of related languages, then the rest,
   and a voice from another language says whose accent it keeps ("Spanish
-  accent"). Pocket downloads grow by about 23 MB (English: 118 to 142 MB); an older
-  download keeps working and lists only the voices it has. The three VCTK
+  accent"). An older download keeps working and lists only the voices it
+  has. The three VCTK
   files that older downloads still carried unused are gone. The 21 voices
   donated to Kyutai's Unmute project use Kyutai's enhanced versions of their
   recordings (#187).
@@ -88,6 +88,18 @@ Brazilian Portuguese, and speech made on the phone carries a watermark.
   changes?". With nothing changed it closes as before.
 
 ### Changed
+- **Pocket voices come with the app, and Pocket downloads are about 50 MB
+  smaller** (#203): every Pocket voice now ships inside the app as one small
+  file shared by all Pocket languages (75 voices, about 1.2 MB together), and
+  a language's download carries only the part of its model that turns those
+  into its voices. English Pocket's download goes from 118 MB to 91 MB, and
+  the language downloads are 88 to 91 MB (Hindi 119 MB). A new or changed
+  voice comes with an app update and never needs a new download. Nothing is
+  computed on the phone before a voice first speaks, and Pocket no longer
+  loads its voice encoder. A Pocket download from an earlier version keeps
+  working with the voices it carries until you update it. The licence screen
+  and `LICENSES/pocket-voices.md` give each voice's public source and the
+  changes made to its recording.
 - **Voice previews start at once** (#204): the app now includes a short
   recording of every voice saying its preview line (658 voices, about 4.3 MB),
   made by the app itself and watermarked like all on-device speech. Previewing

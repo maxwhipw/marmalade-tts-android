@@ -521,9 +521,9 @@ object LicenseCatalog {
         Component(
             key = "pocket-voices-ccby",
             name = "Pocket TTS voice Alba (CC-BY-4.0)", role = "Reference voice prompt",
-            shipsIn = "Engine bundle",
+            shipsIn = POCKET_VOICE_SHIPS_IN,
             licenseId = "CC-BY-4.0",
-            copyright = listOf("\"Alba MacKenna\" — Kyutai (alba)"),
+            copyright = listOf("\"Alba MacKenna\" — Kyutai (alba)") + voiceNoticeLines("alba"),
             note = "Bundles before the shared voice set (#175) also carried three CSTR VCTK " +
                 "voices (azelma, eponine, fantine), no longer offered since #160 and dropped from " +
                 "the rebuilt bundles.",
@@ -587,14 +587,14 @@ object LicenseCatalog {
         Component(
             key = "pocket-ja-voices-ccby",
             name = "Pocket TTS Japanese voices (CC-BY-4.0)", role = "Reference voice prompts",
-            shipsIn = "Engine bundle",
+            shipsIn = POCKET_VOICE_SHIPS_IN,
             licenseId = "CC-BY-4.0",
             copyright = listOf(
                 "黄琴海月・黄琴まひろ・黄琴影 MANAコーパス読み上げ音声 (CV.黄鏡博人, れぷりかどーる, " +
                     "https://replicadoll.studio.site/) (Kurage, Mahiro, Ei)",
                 "FM44 CORPUS by f-matano44 (https://gitlab.com/f-matano44/fm44-corpus) (FM44)",
                 "松風 MANAコーパス読み上げ音声 (Matsukaze): CC BY, version not stated, taken as 4.0",
-            ),
+            ) + voiceNoticeLines("kurage", "mahiro", "ei", "fm44", "matsukaze"),
             note = "Each reference joins five or six of the published readings (the MANA corpus's SETSUZOKU lines), 11–14 seconds, levelled to -19 LUFS.",
         ),
         Component(
@@ -679,9 +679,13 @@ object LicenseCatalog {
 
     /**
      * The shared Pocket voices (#175, [SharedVoices]): one entry per licence,
-     * each recording's attribution line naming the voices it gives. Jenny
-     * keeps her own entry above (bespoke terms); Alba and #172's voices are
-     * written by hand above too. LICENSES/pocket-voices.md has the per-voice table.
+     * each recording's attribution line naming the voices it gives, then each
+     * voice's public source and the change made to its clip
+     * ([voiceNoticeLines], #203). Jenny keeps her own entry above (bespoke
+     * terms); Alba and #172's voices are written by hand above too, with the
+     * same generated source lines (not Jenny's and Ritsu's: withheld since
+     * #203, their follow-up decides their entries). LICENSES/pocket-voices.md
+     * has the per-voice table.
      */
     private fun sharedVoiceComponents(): List<Component> =
         SharedVoices.all.filter { it.licenseId != null && it.licenseId != "Custom attribution" }
@@ -691,15 +695,31 @@ object LicenseCatalog {
                     key = "pocket-shared-voices-${licenseId.lowercase()}",
                     name = "Pocket TTS shared voices ($licenseId)",
                     role = "Reference voice prompts",
-                    shipsIn = "Engine bundles (each voice's embedding)",
+                    shipsIn = POCKET_VOICE_SHIPS_IN,
                     licenseId = licenseId,
                     copyright = voices.groupBy { it.attribution!! }.map { (who, vs) ->
                         "$who (${vs.joinToString(", ") { it.displayName }})"
-                    },
-                    note = "Each engine bundle carries the voice's embedding, computed from the " +
-                        "recording by that engine's encoder: an adaptation, under the recording's licence.",
+                    } + voiceNoticeLines(*voices.map { it.key }.toTypedArray()),
+                    note = POCKET_VOICE_NOTE,
                 )
             }
+
+    /** Where a Pocket voice reaches the phone since #203. */
+    private const val POCKET_VOICE_SHIPS_IN =
+        "APK (each voice's latent); engine downloads before v35 (each voice's embedding)"
+
+    private const val POCKET_VOICE_NOTE =
+        "The app carries each voice as a latent, computed from the recording by Pocket's Mimi " +
+            "encoder; each Pocket language turns it into that language's voice embedding. A latent " +
+            "or embedding decodes back to a recognisable copy of the recording, so it is under the " +
+            "recording's licence."
+
+    /** One line per voice: its public source, then the change made to its clip when there is one to note (#203). */
+    private fun voiceNoticeLines(vararg keys: String): List<String> = keys.map { key ->
+        val voice = SharedVoices.byKey(key)
+        val notice = checkNotNull(VoiceLibraryData.notices[key]) { "no notice for Pocket voice $key" }
+        "${voice?.displayName ?: key}: source ${notice.source}" + (notice.change?.let { ". $it" } ?: "")
+    }
 
     /** Look up a [License] by id, or null if unknown. */
     fun licenseFor(id: String): License? = licenses.firstOrNull { it.id == id }
