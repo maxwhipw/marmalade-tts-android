@@ -7,6 +7,7 @@ import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.engine.BuildTypeEngines
 import app.marmalade.tts.engine.kokoro.KokoroDirectEngine
 import app.marmalade.tts.engine.pocket.PocketVoiceFiles
+import app.marmalade.tts.engine.pocket.PocketVoiceLatents
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.IOException
@@ -1910,9 +1911,12 @@ open class EngineInstaller @Inject constructor(
     }
 
     /**
-     * Pocket TTS layout: 5 ONNX graphs + tokenizer.model +
-     * bos_before_voice.npy + bundle.json + voices/ subdir with one WAV
-     * per predefined voice.
+     * Pocket TTS layout: the ONNX graphs bundle.json names + tokenizer.model +
+     * bos_before_voice.npy + bundle.json, and the voices: before engines
+     * release v35, a `voices/` WAV or `voice_cache/` embedding per predefined
+     * voice and the encoder; from v35 (#203), no voices and no encoder, just
+     * the speaker projection that turns the APK's shared latents into this
+     * engine's voices.
      */
     private fun verifyPocketLayout(dir: File, defaultVoiceKey: String): InstallState {
         // Always-present, variant-independent files. The 5 ONNX filenames are
@@ -1932,7 +1936,7 @@ open class EngineInstaller @Inject constructor(
             app.marmalade.tts.engine.pocket.PocketBundle.load(File(dir, "bundle.json"))
         }.getOrNull() ?: return InstallState.Corrupt
         val onnxFiles = bundleSpec.onnxFiles
-        val onnxNames = listOf(
+        val onnxNames = listOfNotNull(
             onnxFiles.textConditioner,
             onnxFiles.mimiEncoder,
             onnxFiles.mimiDecoder,
@@ -1950,15 +1954,25 @@ open class EngineInstaller @Inject constructor(
         val mainOnnx = File(dir, onnxFiles.flowLmMain)
         if (mainOnnx.length() < MIN_MODEL_BYTES) return InstallState.Corrupt
 
+        // From v35 (#203) the voices are the APK's shared latents: a damaged
+        // projection leaves every voice unspeakable.
+        val projection = File(dir, PocketVoiceLatents.PROJECTION)
+        if (projection.exists() &&
+            !PocketVoiceLatents.projectionIsWhole(dir, bundleSpec.conditioningDim)
+        ) {
+            return InstallState.Corrupt
+        }
         // The voices the bundle says it carries need their files: a WAV or a
         // prepared embedding (the #175 shared voices ship only the latter),
-        // and the engine's default voice its WAV (what PocketEngine's own
-        // install check asks for). Voices the catalog offers beyond the
-        // bundle's are not corruption, just not on this phone yet: the
-        // pickers list what's on disk (PocketVoiceFiles), and a newer bundle
-        // already shows as Outdated above. The upstream `cosette` (Expresso)
-        // and `jean` (EARS) voices are CC-BY-NC-4.0 and in no bundle since v21.
-        if (!File(dir, "voices/$defaultVoiceKey.wav").let { it.isFile && it.length() > 0L }) return InstallState.Corrupt
+        // and the engine's default voice its WAV or, from v35, its shared
+        // latent (what PocketEngine's own install check asks for). Voices the
+        // catalog offers beyond the bundle's are not corruption, just not on
+        // this phone yet: the pickers list what's on disk (PocketVoiceFiles),
+        // and a newer bundle already shows as Outdated above. The upstream
+        // `cosette` (Expresso) and `jean` (EARS) voices are CC-BY-NC-4.0 and
+        // in no bundle since v21.
+        val defaultWav = File(dir, "voices/$defaultVoiceKey.wav").let { it.isFile && it.length() > 0L }
+        if (!defaultWav && !PocketVoiceLatents.has(dir, defaultVoiceKey)) return InstallState.Corrupt
         for (name in bundleSpec.predefinedVoices) {
             if (!PocketVoiceFiles.has(dir, name)) return InstallState.Corrupt
             // An embedding-only voice can't be rebuilt: a damaged file needs a reinstall.

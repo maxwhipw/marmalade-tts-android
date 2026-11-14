@@ -75,7 +75,12 @@ data class PocketBundle(
      * fall back to 3 frames (or 5 for ≤4-word inputs per Python's heuristic).
      */
     val modelRecommendedFramesAfterEos: Int?,
-    /** Display names of voices bundled in the `voices/` subdir as `<name>.wav`. */
+    /**
+     * The voices the download itself carries (`voices/<key>.wav` or
+     * `voice_cache/<key>.emb`). Empty from engines release v35 (#203): those
+     * downloads hold no voices, only the speaker projection that turns the
+     * APK's shared latents into this engine's voices ([PocketVoiceLatents]).
+     */
     val predefinedVoices: List<String>,
     /**
      * ONNX filenames to load for each of the 5 graphs. Bundles built before
@@ -111,7 +116,8 @@ data class PocketBundle(
      */
     data class OnnxFiles(
         val textConditioner: String,
-        val mimiEncoder: String,
+        /** Null from engines release v35 (#203): no voice is encoded on the phone. */
+        val mimiEncoder: String?,
         val mimiDecoder: String,
         val flowLmMain: String,
         val flowLmFlow: String,
@@ -186,9 +192,9 @@ data class PocketBundle(
                 } else {
                     json.getInt("model_recommended_frames_after_eos")
                 },
-                predefinedVoices = json.getJSONArray("predefined_voices").let { arr ->
+                predefinedVoices = json.optJSONArray("predefined_voices")?.let { arr ->
                     List(arr.length()) { i -> arr.getString(i) }
-                },
+                } ?: emptyList(),
                 onnxFiles = parseOnnxFiles(json.optJSONObject("onnx_files")),
                 quantizationVariant = json.optString("quantization_variant", "int8"),
                 flowLmStateManifest = parseManifest(json.getJSONArray("flow_lm_state_manifest")),
@@ -213,7 +219,7 @@ data class PocketBundle(
             }
             return OnnxFiles(
                 textConditioner = obj.getString("text_conditioner"),
-                mimiEncoder = obj.getString("mimi_encoder"),
+                mimiEncoder = if (obj.has("mimi_encoder")) obj.getString("mimi_encoder") else null,
                 mimiDecoder = obj.getString("mimi_decoder"),
                 flowLmMain = obj.getString("flow_lm_main"),
                 flowLmFlow = obj.getString("flow_lm_flow"),
