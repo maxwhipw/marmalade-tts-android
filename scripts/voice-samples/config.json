@@ -10,12 +10,14 @@
     "floorDbfs": -50,
     "belowPeakDb": 40,
     "leadMs": 30,
-    "tailMs": 80
+    "tailMs": 80,
+    "maxGapMs": 1200,
+    "minPeakDbfs": -30
   },
   "opus": {
     "bitrate": "32k",
     "frameMs": 120,
-    "application": "voip"
+    "application": "audio"
   },
   "watermark": {
     "minFramesDetected": 0.9

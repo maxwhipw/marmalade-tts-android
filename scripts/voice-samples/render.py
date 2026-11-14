@@ -12,7 +12,8 @@ every sampled voice's preview line through its own system TTS path
 then copies the WAVs and voices.json to <out>/<run>/. A run name already
 rendered on a kept AVD renders only what is missing.
 
-`encode` trims each WAV's edge silence, encodes it as Ogg Opus (config.json),
+`encode` trims each WAV's edge silence (the head on AudioSeal's 20 ms grid,
+and not at all where that weakens the mark), encodes it as Ogg Opus (config.json),
 checks that the AudioSeal detector still finds the mark in the decoded Opus,
 and writes app/src/main/assets/voice-samples/<engine>/<key>.opus plus
 manifest.json. Any voice without a WAV, or a file the detector misses, fails
@@ -140,8 +141,24 @@ def read_wav(path):
         return w.readframes(w.getnframes()), w.getframerate()
 
 
+def peak_dbfs(pcm, rate, cfg):
+    """The loudest window's level: a take below config's minPeakDbfs is near-silent (a failed render)."""
+    import numpy as np
+
+    x = np.frombuffer(pcm, dtype="<i2").astype(np.float64) / 32768.0
+    win = max(1, rate * cfg["windowMs"] // 1000)
+    n = max(1, len(x) // win)
+    rms = np.sqrt((x[: n * win].reshape(n, -1) ** 2).mean(axis=1))
+    return float(20 * np.log10(max(rms.max(), 1e-9)))
+
+
 def trim_bounds(pcm, rate, cfg):
-    """[start, end) samples of the speech: windows above the floor, plus lead and tail."""
+    """[start, end) samples of the speech: windows above the floor, plus lead and tail.
+
+    The speech ends at the first silence of maxGapMs or more: what an engine
+    emits after that is a stray blip, not more of the line (#204: Pocket
+    Japanese, up to 3 s of silence and then a click).
+    """
     import numpy as np
 
     x = np.frombuffer(pcm, dtype="<i2").astype(np.float64) / 32768.0
@@ -155,6 +172,9 @@ def trim_bounds(pcm, rate, cfg):
     loud = np.nonzero(db > floor)[0]
     if len(loud) == 0:
         return 0, len(x)
+    gaps = np.nonzero(np.diff(loud) * cfg["windowMs"] > cfg["maxGapMs"])[0]
+    if len(gaps):
+        loud = loud[: gaps[0] + 1]
     start = max(0, loud[0] * win - rate * cfg["leadMs"] // 1000)
     end = min(len(x), (loud[-1] + 1) * win + rate * cfg["tailMs"] // 1000)
     return int(start), int(end)
@@ -214,17 +234,28 @@ def encode(args, cfg):
         sys.exit(f"{len(missing)} voices have no WAV, e.g. {missing[:5]}")
     detect = Detector(args.detector)
     threshold = cfg["watermark"]["minFramesDetected"]
+    quiet = [v["id"] for v in voices if peak_dbfs(*read_wav(wavs / wav_name(v["file"])), cfg["trim"]) < cfg["trim"]["minPeakDbfs"]]
+    if quiet:
+        sys.exit(f"{len(quiet)} near-silent takes: re-render them (delete their WAVs, `emulator --only`): {quiet}")
     samples, weak = {}, []
     with tempfile.TemporaryDirectory() as staging:
         staging = Path(staging)
         for i, v in enumerate(voices):
             pcm, rate = read_wav(wavs / wav_name(v["file"]))
             start, end = trim_bounds(pcm, rate, cfg["trim"])
-            cut = pcm[start * 2: end * 2]
+            # The head cut starts on AudioSeal's 20 ms grid. Even so, cutting
+            # the marked lead-in can cost the detector frames on a short
+            # clip (#204: English Alba 0.96 with it, 1.0 without); then the
+            # clip keeps its lead-in. The tail cut never mattered.
+            start -= start % (rate // 50)
             dest = staging / v["file"]
             dest.parent.mkdir(parents=True, exist_ok=True)
-            to_opus(cut, rate, dest, cfg["opus"])
-            frames, bits = detect(decode16k(dest))
+            for head in (start, 0):
+                to_opus(pcm[head * 2: end * 2], rate, dest, cfg["opus"])
+                frames, bits = detect(decode16k(dest))
+                if frames >= threshold:
+                    break
+            start = head
             if frames < threshold:
                 weak.append((v["id"], round(frames, 3), bits))
             data = dest.read_bytes()
@@ -233,6 +264,7 @@ def encode(args, cfg):
                 "text": v["text"],
                 "sha256": hashlib.sha256(data).hexdigest(),
                 "durationMs": round((end - start) * 1000 / rate),
+                "headCutMs": round(start * 1000 / rate),
                 "bytes": len(data),
                 "watermark": {"frames": round(frames, 3), "bits": bits},
             }
