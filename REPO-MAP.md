@@ -1147,6 +1147,25 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     - Study, tracer, device driver and scorer: `~/coding/scratch/pocket-eos-101/`
       on the hub. Logs: `EOS candidate at frame N ignored: peak logit …`, and
       `ignored=` in the `Pocket chunk` summary.
+    - **A crossing held above −4 through the window confirms too** (#207).
+      Pocket Japanese's real ends jump from about −10 to just under 0 and
+      plateau there, often for 20+ frames, without reaching 0. The gate ignored
+      them, and the chunk ran on to a later crossing or the frame cap: about
+      3.4 s more (median; max 6.8 s), mostly quiet, with a repeated phrase or
+      filler ("えーと") in about a third. Desktop port, temperature 0.3, 75
+      voices × 5 lines × 20 seeds: shared voices missed EOS in 26 of 7,000
+      renders and ended 0.64 s+ late in 92 more (preview line: 1.4% + 3.8%).
+      Japanese's own voices: 0 and 3 of 500. With the rule: 0 misses. Whisper
+      heard every moved render whole at the new stop (CER at the cut ≈ the
+      controls').
+      - #101's ignored pt crossings are one-frame spikes back to −8.5 or lower,
+        so none of its 1,866 pt/en/emulator/6a stops move. Other languages
+        (1,050 traces, de/fr/es/it/nl/pt/hi): only 4 Hindi stops move, 3
+        frames earlier, a −3.x ramp just before a +8 to +18 jump: the frame
+        upstream's own rule stops on.
+      - No higher floor separates the two shapes: Japanese plateaus that
+        reach a real end go down to −3.97.
+      - Scripts and data: `~/coding/scratch/c207/` on the hub.
   - **The merge rule and short openings** (#195, `pocketOuterChunks`):
     sentences under 40 characters merge with the next (`POCKET_MIN_CHARS_PER_CHUNK`),
     so "Bonjour. Aujourd'hui, …" reached the model as one chunk, and the
