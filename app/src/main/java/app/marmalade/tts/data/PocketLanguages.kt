@@ -14,9 +14,10 @@ import app.marmalade.tts.data.db.VoiceMeta
  * `engines/<engine>/`, the way Kokoro German sits beside Kokoro.
  *
  * Every Pocket engine offers the shared voice set ([SharedVoices], #175):
- * the bundle's `voice_cache/` holds each voice's embedding through this
- * language's speaker projection, and the list puts native speakers of the
- * language first. Same people, same keys, same credits on every engine; a
+ * each voice's shared latent in the APK times this language's speaker
+ * projection (the download's `speaker_proj.npy`, #203; before v35 the
+ * download's `voice_cache/` held each embedding), and the list puts native
+ * speakers of the language first. Same people, same keys, same credits on every engine; a
  * user who picked Jenny hears Jenny in German too.
  *
  * The community models (#172: Saryps Labs' Hindi, takuma104's Japanese) are
@@ -96,9 +97,10 @@ data class PocketLanguage(
 
 /**
  * A voice of its own in a community Pocket language (#172): a consented
- * reference clip in the bundle's `voices/<key>.wav` ([sha256] of it), with its
- * embedding in `voice_cache/<key>.emb`. [key] is part of the voice id, so it
- * never changes; [displayName] may.
+ * reference clip ([sha256] of it), shipped as a shared latent in the APK
+ * (#203; before v35 its embedding was in the download's
+ * `voice_cache/<key>.emb`). [key] is part of the voice id, so it never
+ * changes; [displayName] may.
  */
 data class PocketOwnVoice(
     val key: String,

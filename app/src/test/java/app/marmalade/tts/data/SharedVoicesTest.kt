@@ -1,6 +1,7 @@
 package app.marmalade.tts.data
 
 import app.marmalade.tts.data.db.VoiceMeta
+import app.marmalade.tts.engine.pocket.PocketVoiceLatentsData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -47,22 +48,36 @@ class SharedVoicesTest {
     }
 
     @Test
-    fun `the built bundles carry exactly each engine's voices, with the recordings the app names`() {
-        // build_bundles.py's sizes.json, copied to bundles.json: a resync
-        // without a rebuild (or a rebuild without a resync) fails here.
-        val bundles = File(SCRIPTS, "bundles.json").readText()
-        val byRoot = Regex("""(?m)^  "(pocket-tts-[a-z]+)": \{""").findAll(bundles).toList()
-        val built = byRoot.mapIndexed { i, m ->
-            val body = bundles.substring(m.range.last, byRoot.getOrNull(i + 1)?.range?.first ?: bundles.length)
-            m.groupValues[1] to Regex(""""([a-z0-9_]+)": \{\s*"sha256": "([0-9a-f]{64})"""")
-                .findAll(body).associate { it.groupValues[1] to it.groupValues[2] }
-        }.toMap()
-        val engines = SharedVoices.engines
-        assertEquals(engines.size, built.size)
-        for (engine in engines) {
-            val root = if (engine == PocketVoiceCatalog.ENGINE) "pocket-tts-en" else engine
-            val expected = SharedVoices.forEngine(engine).associate { it.key to it.sha256 }
-            assertEquals(engine, expected, built.getValue(root))
+    fun `the APK's latents are exactly the voices the app offers, with the recordings it names`() {
+        // build_latents.py's latents.json: a resync without a latents rebuild
+        // (or a rebuild without a resync) fails here (#203). A withheld voice
+        // (config.json) must have no latent at all.
+        val latents = File(SCRIPTS, "latents.json").readText()
+        val built = Regex(""""([a-z0-9_]+)": \{\s*"offset": \d+,\s*"frames": \d+,\s*"sha256": "[0-9a-f]{64}",\s*"recording_sha256": "([0-9a-f]{64})"""")
+            .findAll(latents).associate { it.groupValues[1] to it.groupValues[2] }
+        val expected = SharedVoices.all.filter { it.key !in WITHHELD }.associate { it.key to it.sha256 }
+        assertEquals(expected, built)
+        assertEquals(built.keys, PocketVoiceLatentsData.voices.keys)
+        assertTrue(WITHHELD.none { it in PocketVoiceLatentsData.voices })
+        assertTrue(VoiceLibraryData.SOURCE_COMMIT in latents)
+    }
+
+    @Test
+    fun `every engine's default voice has a latent, unless it is withheld`() {
+        for (engine in SharedVoices.engines) {
+            val key = PocketLanguages.defaultVoiceKeyFor(engine)
+            assertTrue("$engine: $key", key in PocketVoiceLatentsData.voices || key in WITHHELD)
+        }
+    }
+
+    @Test
+    fun `every voice the APK carries has its public source, and a change note unless CC0`() {
+        for (key in PocketVoiceLatentsData.voices.keys) {
+            val notice = VoiceLibraryData.notices[key]
+            assertTrue("$key has no notice", notice != null)
+            assertTrue("$key: ${notice!!.source}", notice.source.startsWith("https://") || notice.source.startsWith("http://"))
+            val licence = SharedVoices.byKey(key)!!.credit?.license
+            if (licence != null && licence != "CC0") assertTrue("$key ($licence) needs a change note", notice.change != null)
         }
     }
 
@@ -259,5 +274,10 @@ class SharedVoicesTest {
 
         /** Unit tests run in the app module's directory. */
         val SCRIPTS = File("../scripts/voice-library")
+
+        /** config.json's `withheld`: voices whose recordings must not ship in any form (#203). */
+        val WITHHELD: Set<String> = Regex(""""([a-z0-9_]+)": "[^"]*"""")
+            .findAll(File(SCRIPTS, "config.json").readText().substringAfter("\"withheld\": {").substringBefore("}"))
+            .mapTo(HashSet()) { it.groupValues[1] }
     }
 }

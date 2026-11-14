@@ -13,12 +13,14 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Which built-in Pocket voices an install can actually speak (#44).
  *
- * A voice needs its reference `voices/<key>.wav` or its prepared
+ * A voice needs its reference `voices/<key>.wav`, its prepared
  * `voice_cache/<key>.emb` (since #175 the shared voices ship the embedding
- * only). Downloads differ: v21 carries five of today's voices, v27 ten, the
- * #175 bundles every shared voice, and an older install keeps working
+ * only), or, from engines release v35 (#203), its shared latent in the APK
+ * plus the download's speaker projection ([PocketVoiceLatents]). Downloads
+ * differ: v21 carries five of today's voices, v27 ten, the #175 bundles every
+ * shared voice, v35 none of its own, and an older install keeps working
  * (Outdated) until the user updates. So the catalog says what Pocket offers;
- * the disk says what this phone has, on every Pocket engine.
+ * the disk (and the APK) say what this phone has, on every Pocket engine.
  */
 internal object PocketVoiceFiles {
 
@@ -26,7 +28,8 @@ internal object PocketVoiceFiles {
     val DEFAULT_KEY: String = PocketVoiceCatalog.DEFAULT_VOICE_ID.substringAfterLast(':')
 
     fun has(engineDir: File, key: String): Boolean =
-        nonEmpty(File(engineDir, "voices/$key.wav")) || nonEmpty(File(engineDir, "voice_cache/$key.emb"))
+        nonEmpty(File(engineDir, "voices/$key.wav")) || nonEmpty(File(engineDir, "voice_cache/$key.emb")) ||
+            PocketVoiceLatents.has(engineDir, key)
 
     /**
      * The offered voices present in [engineDir], by key, in catalog order:

@@ -65,3 +65,11 @@ def label(bundles: dict[str, Bundle], name: str) -> str:
     if b is None:
         return "-"
     return b.installed if b.current else f"{b.installed} (catalog {b.catalog})"
+
+
+def withheld_offered(config: dict, library: dict) -> list[str]:
+    """Voices config.json's `withheld` keeps out of the build (#203) that the app still offers
+    (library.json's voices and the `kept` ones): no engine can speak them from a v35 download, so a
+    release must wait until their follow-up (#205; #200 for Hindi) replaces or retires them."""
+    offered = {v["key"] for v in library["voices"]} | set(config["kept"])
+    return sorted(set(config.get("withheld", {})) & offered)

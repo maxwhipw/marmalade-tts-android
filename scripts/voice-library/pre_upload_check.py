@@ -10,23 +10,31 @@ upload. It never uploads: it prints the `gh` commands for whoever has his yes.
      data-curator's --ref; a withdrawn or blocked one needs a resync that
      retires it before anything ships. A voice pinned to another recording
      (config.json's recording_overrides, #187) is named, with its note.
-  3. Each staged Pocket archive: its sha256 matches SHA256SUMS, the release's
+  3. The APK's shared voice latents (#203, build_latents.py): latents.bin
+     matches latents.json (size, sha256), no withheld voice
+     (config.json's `withheld`) and no forbidden VCTK recording is among them,
+     and each one's recording is the one library.json or config.json's `kept`
+     names.
+  4. Each staged Pocket archive: its sha256 matches SHA256SUMS, the release's
      sizes.json equals bundles.json, the catalog (PocketBundleReleases.kt)
-     names it with that sha256 and size, and its own bundle.json lists the
-     voices and recording sha256s bundles.json says, none of them a forbidden
-     VCTK clip.
-  4. Each --pack archive matches its VoicePackCatalog entry (sha256, size).
-  5. With --remote: every catalog download is on the GitHub releases
+     names it with that sha256 and size, and inside it: no voices, embeddings
+     or encoder (a v35 download carries none), bundle.json names the speaker
+     projection, and that projection is the one the APK's latents were checked
+     against (latents.json), so every voice comes out as built.
+  5. Each --pack archive matches its VoicePackCatalog entry (sha256, size).
+  6. With --remote: every catalog download is on the GitHub releases
      (read-only `gh release view`), except the staged ones still to upload.
      After the upload, rerun with --uploaded: then nothing may be missing.
 
-usage: pre_upload_check.py [--release ~/coding/scratch/c187/release]
+usage: pre_upload_check.py [--release ~/coding/scratch/c203/release]
                            [--pack ~/coding/scratch/chaowen-173/pack/zh-chaowen-medium.tar.gz]
                            [--curator ~/coding/data-curator] [--ref main] [--remote | --uploaded]
 Exit 1 if any check fails.
 """
-import argparse, hashlib, json, re, subprocess, sys, tarfile
+import argparse, hashlib, io, json, re, subprocess, sys, tarfile
 from pathlib import Path
+
+import numpy as np
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -86,13 +94,46 @@ def engine_urls(text):
     return re.findall(rf'https://github\.com/{REPO}/releases/download/(v\d+)/([\w.-]+)"', text)
 
 
-def bundle_json(archive, root):
-    """The archive's own <root>/bundle.json, read from the stream (it sorts near the front)."""
+PROJECTION = "speaker_proj.npy"
+VOICE_FILES = re.compile(r"/(voices|voice_cache)/|/mimi_encoder[^/]*\.onnx$")
+
+
+def scan_archive(archive, root):
+    """(bundle.json, the projection's float32 sha256, voice or encoder files found) from one pass over the stream."""
+    spec, proj, strays = None, None, []
     with tarfile.open(archive, "r|gz") as t:
         for m in t:
             if m.name == f"{root}/bundle.json":
-                return json.load(t.extractfile(m))
-    return None
+                spec = json.load(t.extractfile(m))
+            elif m.name == f"{root}/{PROJECTION}":
+                w = np.load(io.BytesIO(t.extractfile(m).read()))
+                proj = hashlib.sha256(w.astype("<f4").tobytes()).hexdigest()
+            elif m.isfile() and VOICE_FILES.search(m.name):
+                strays.append(m.name)
+    return spec, proj, strays
+
+
+def check_latents(r, latents, config, library):
+    """The APK's latents.bin against latents.json, the withheld list and the shipped recordings."""
+    path = ROOT / "app/src/main/assets" / latents["asset"]
+    data = path.read_bytes()
+    good = len(data) == latents["size"] and hashlib.sha256(data).hexdigest() == latents["sha256"]
+    (r.ok if good else r.fail)(f"{latents['asset']}: {len(data):,} bytes, sha256 "
+                               f"{'matches' if good else 'DIFFERS from'} latents.json")
+    voices = latents["voices"]
+    withheld = sorted(set(voices) & set(config.get("withheld", {})))
+    if withheld:
+        r.fail(f"withheld voices have latents in the APK: {', '.join(withheld)}")
+    forbidden = sorted(k for k, v in voices.items() if v["recording_sha256"] in FORBIDDEN)
+    if forbidden:
+        r.fail(f"latents from forbidden VCTK recordings: {', '.join(forbidden)}")
+    named = {v["key"]: v["sha256"] for v in library["voices"]}
+    named.update({k: v["sha256"] for k, v in config["kept"].items() if k not in named})
+    wrong = sorted(k for k, v in voices.items() if named.get(k) != v["recording_sha256"])
+    if wrong:
+        r.fail(f"latents whose recording isn't the one library.json/kept names: {', '.join(wrong)}")
+    if not (withheld or forbidden or wrong):
+        r.ok(f"{len(voices)} voice latents: none withheld, no VCTK clip, every recording as named")
 
 
 def check_withdrawals(r, curator):
@@ -132,7 +173,7 @@ def check_library(r, curator, ref, overrides):
         r.ok(f"all {len(shipped['voices'])} shipped library voices still ready at data-curator {commit} ({ref})")
 
 
-def check_pocket(r, release, catalog, bundles):
+def check_pocket(r, release, catalog, bundles, latents):
     tag, rows = catalog
     sums = {}
     for line in (release / "SHA256SUMS").read_text().splitlines():
@@ -158,19 +199,21 @@ def check_pocket(r, release, catalog, bundles):
         if sums.get(file) != sha or path.stat().st_size != size:
             r.fail(f"catalog {tag}/{file}: sha256/size differ from the staged archive")
             continue
-        spec = bundle_json(path, root)
-        built = bundles.get(root, {}).get("voices", {})
+        spec, proj, strays = scan_archive(path, root)
         if spec is None:
             r.fail(f"{file}: no {root}/bundle.json inside")
             continue
-        voices = spec.get("voice_sha256", {})
-        forbidden = [k for k, s in voices.items() if s in FORBIDDEN]
-        if forbidden:
-            r.fail(f"{file}: forbidden VCTK recordings: {', '.join(forbidden)}")
-        elif voices != {k: v["sha256"] for k, v in built.items()} or spec["predefined_voices"] != list(voices):
-            r.fail(f"{file}: bundle.json voices differ from bundles.json")
+        checked = latents["checked_against"].get(root, {}).get("projection_sha256")
+        if strays or spec.get("predefined_voices") or spec.get("voice_sha256") or "mimi_encoder" in spec.get("onnx_files", {}):
+            r.fail(f"{file}: carries voices or an encoder ({', '.join(strays[:3]) or 'bundle.json lists them'})")
+        elif spec.get("speaker_projection") != PROJECTION or proj is None:
+            r.fail(f"{file}: no {PROJECTION} (or bundle.json doesn't name it)")
+        elif proj != bundles.get(root, {}).get("speaker_projection_sha256"):
+            r.fail(f"{file}: its {PROJECTION} isn't the one bundles.json recorded")
+        elif proj != checked:
+            r.fail(f"{file}: the APK's latents were checked against another {PROJECTION} (latents.json); rebuild them")
         else:
-            r.ok(f"catalog {tag}/{file}: sha256, size and {len(voices)} voices match; no VCTK clip")
+            r.ok(f"catalog {tag}/{file}: sha256 and size match; no voices or encoder; its projection is the one the latents were checked against")
     for file in sorted(set(sums) - {f for f, _, _ in rows.values()}):
         r.note(f"{file} is staged but not in the catalog")
 
@@ -211,7 +254,7 @@ def check_remote(r, wanted, staged):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--release", type=Path, default=SCRATCH / "c187/release")
+    ap.add_argument("--release", type=Path, default=SCRATCH / "c203/release")
     ap.add_argument("--pack", type=Path, action="append", default=None)
     ap.add_argument("--curator", type=Path, default=Path.home() / "coding/data-curator")
     ap.add_argument("--ref", default="main")
@@ -223,18 +266,22 @@ def main():
     pocket = pocket_catalog((INSTALL / "PocketBundleReleases.kt").read_text())
     pack_cat = pack_catalog((INSTALL / "VoicePackCatalog.kt").read_text())
     bundles = json.loads((HERE / "bundles.json").read_text())
+    latents = json.loads((HERE / "latents.json").read_text())
+    config = json.loads((HERE / "config.json").read_text())
     r = Report()
 
     print("1. Donor withdrawals")
     check_withdrawals(r, a.curator)
     print("2. Shipped voices still ready in the library")
-    check_library(r, a.curator, a.ref, json.loads((HERE / "config.json").read_text())["recording_overrides"])
-    print(f"3. Staged Pocket archives ({a.release})")
-    check_pocket(r, a.release, pocket, bundles)
-    print("4. Voice packs")
+    check_library(r, a.curator, a.ref, config["recording_overrides"])
+    print("3. The APK's voice latents")
+    check_latents(r, latents, config, json.loads((HERE / "library.json").read_text()))
+    print(f"4. Staged Pocket archives ({a.release})")
+    check_pocket(r, a.release, pocket, bundles, latents)
+    print("5. Voice packs")
     check_packs(r, packs, pack_cat)
     if a.remote or a.uploaded:
-        print("5. On GitHub now")
+        print("6. On GitHub now")
         wanted = {}
         for file, _, _ in pocket[1].values():
             wanted.setdefault(pocket[0], set()).add(file)

@@ -33,12 +33,13 @@ import app.marmalade.tts.data.db.VoiceMeta
  *  - It runs on Microsoft `onnxruntime-android` directly (no sherpa-onnx).
  *  - It uses a 5-graph pipeline (text conditioner + flow_lm + flow + mimi
  *    encoder + mimi decoder) with Latent Space Diffusion inference.
- *  - The predefined voices are reference WAVs in `voices/<name>.wav`
- *    inside the bundle. The engine turns a WAV into a `[numFrames, 1024]`
- *    embedding through `mimi_encoder` and caches it in
- *    `voice_cache/<name>.emb`; since v27 the bundle ships those files
- *    (issue #38), so the encoder only runs for a voice whose `.emb` is
- *    missing or unreadable.
+ *  - A voice is a `[numFrames, 1024]` embedding of a reference recording.
+ *    Since engines release v35 (#203) the APK carries each voice as a
+ *    shared latent and the download only the speaker projection that turns
+ *    it into the embedding (`engine/pocket/PocketVoiceLatents`). Older
+ *    downloads ship `voice_cache/<name>.emb` (v27–v34, issue #38) or the
+ *    reference WAV in `voices/<name>.wav`, which the engine encodes through
+ *    `mimi_encoder` and caches as an `.emb`.
  *
  * Voice IDs use the convention `"<engine>:<name>"`, where `<name>` is the
  * lowercase upstream voice key (also the bundle's `voices/<name>.wav`

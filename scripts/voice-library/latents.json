@@ -1,0 +1,514 @@
+{
+  "_generated": "by scripts/voice-library/build_latents.py; do not edit",
+  "library_commit": "4d8558e",
+  "asset": "pocket-voices/latents.bin",
+  "dim": 32,
+  "dtype": "float32 little-endian",
+  "size": 1173760,
+  "sha256": "123f69ce9b9cd061780e4acbd2aeacb5fad9e93e80a6be84123783ef0cfa5cb4",
+  "withheld": [
+    "jenny",
+    "rasa_female",
+    "rasa_male",
+    "ritsu"
+  ],
+  "checked_against": {
+    "pocket-tts-de": {
+      "weights": "german",
+      "projection_sha256": "24421af779fbdf6c18309c7ea1d83ab097c00bfc92a55b58254836adb74de718",
+      "worst_relative_difference": 6.495313300547423e-06
+    },
+    "pocket-tts-en": {
+      "weights": "english_2026-09",
+      "projection_sha256": "2cf634bbce8a5189f858f8167d90df40994f1ed06f139f9dbb9c54a58189d24b",
+      "worst_relative_difference": 4.050922143505886e-06
+    },
+    "pocket-tts-es": {
+      "weights": "spanish",
+      "projection_sha256": "5b87f501efe9cdbfaba53d5c9d254013091947823ace1b8112f20e7e4178777f",
+      "worst_relative_difference": 6.79331787978299e-06
+    },
+    "pocket-tts-fr": {
+      "weights": "french",
+      "projection_sha256": "4c5e252e2a0e7a63672007a04f5e91e48e17b7eed2c78074ca41a521bd34ee71",
+      "worst_relative_difference": 6.07824586040806e-06
+    },
+    "pocket-tts-hi": {
+      "weights": "hindi",
+      "projection_sha256": "10bacf2635886174ea4f7af8f4c316498e7dbf44f57534474d2970a11905ecb1",
+      "worst_relative_difference": 5.2414698075153865e-06
+    },
+    "pocket-tts-it": {
+      "weights": "italian",
+      "projection_sha256": "f290d7c0a80d831a6642d8a2e8876030ef1d959510f9ea8fc2e9a53fad422aa4",
+      "worst_relative_difference": 6.395343007170595e-06
+    },
+    "pocket-tts-ja": {
+      "weights": "japanese",
+      "projection_sha256": "2b40acda7cec4f68d69de9d4601c3b19dfb68ac42ce3f141470cd409b7fec9e8",
+      "worst_relative_difference": 4.586486284097191e-06
+    },
+    "pocket-tts-nl": {
+      "weights": "dutch",
+      "projection_sha256": "cd1de729811ff657b8fb44569d14c30901f9f7a1a7f1d787ec292ebbbcce2d96",
+      "worst_relative_difference": 5.5959367273317184e-06
+    },
+    "pocket-tts-pt": {
+      "weights": "portuguese",
+      "projection_sha256": "9d7d0edaf583498b497392c8680f75141a846c9d5fdc14113245773f8721f356",
+      "worst_relative_difference": 6.5211529545194935e-06
+    }
+  },
+  "voices": {
+    "2181": {
+      "offset": 0,
+      "frames": 101,
+      "sha256": "5b81cdfa87663576de3f14e712e8c641baa21090a44427ac3398e576de34bba6",
+      "recording_sha256": "2b07bd2f27b9c38e10c97762928c11d5a7ca09634122d1907921dae578827a14"
+    },
+    "a96a": {
+      "offset": 12928,
+      "frames": 125,
+      "sha256": "98370481c1192df84ee346686e782edacdbdc68367e58e174d01851d2e2f0b42",
+      "recording_sha256": "d432625781f72eccf1c8c4d511d07a017cd3d9e859ef61ac254ca4219f177970"
+    },
+    "aiste": {
+      "offset": 28928,
+      "frames": 105,
+      "sha256": "acdde20d8e6e7e07f7b43a787553a03ac67bde64c45000f4a47004988083bbc0",
+      "recording_sha256": "8b8bee2f36c561b8e743909ff663608b828cc341a5a3efc29d2dc196c0fd5d49"
+    },
+    "alba": {
+      "offset": 42368,
+      "frames": 125,
+      "sha256": "cf65d9c869c5525328875729f546b90f8206f16f3debdb4aad3fd09bce5896ba",
+      "recording_sha256": "46264e83cb99115c3d210260e029117566d9c64f20266d10daa78107759ede3e"
+    },
+    "alex": {
+      "offset": 58368,
+      "frames": 120,
+      "sha256": "269418243a4d422c982a6f51b3ee481a758e53239ce8b7a93cedd2c881f30d44",
+      "recording_sha256": "dd8a26b48460ac915d02dd5f65459c45d9a8a29c0a5889dfd137ee57b04dae91"
+    },
+    "amazon_box": {
+      "offset": 73728,
+      "frames": 125,
+      "sha256": "b8e46c04177e965597bbcdf02e187d94034fdb6209e5d7946800bb8271c20d95",
+      "recording_sha256": "9c4affbb70ec8985f56ca299c91540d177c07eb23c213ffb5e3003018413b97f"
+    },
+    "andrea": {
+      "offset": 89728,
+      "frames": 125,
+      "sha256": "5f02c9e004a90a9be9b774315581af1b01b322a5b632e1d65c4aa234f9c09160",
+      "recording_sha256": "62553268ac314b546eb73992eb6a6a6f0bb05fabac0e833f5eff9b330b3c4e29"
+    },
+    "anil": {
+      "offset": 105728,
+      "frames": 118,
+      "sha256": "e7a2f9470cf2cd53cc7307401458b0016cbc8adc846a58a0786b8720d4483bba",
+      "recording_sha256": "0f54119ba23e797bbe511b88c00c3dcac9758b4ee1b4c2c17e4f1647e983b353"
+    },
+    "anna": {
+      "offset": 120832,
+      "frames": 115,
+      "sha256": "49425d81228376d13eda414b0f6da2de984674d7a8b7d9fba1046740f14284ec",
+      "recording_sha256": "8cac57743bdfe992f36bf1687a3964e0dd049382071bc816470f710d36e825e9"
+    },
+    "antoine_vala": {
+      "offset": 135552,
+      "frames": 115,
+      "sha256": "048a2cd690ccfb3f15ce8352df0db8bbdf2e088f6cec1740d631f8bc6764e47c",
+      "recording_sha256": "823f27a21e67be4643fc00a5e495ba3abf32fdb5735ffa233c643fb7151f6dd5"
+    },
+    "artur_g0911": {
+      "offset": 150272,
+      "frames": 121,
+      "sha256": "092270731d7daf511ca97db4e1f8bdba3e4eb028b24a299c2dc3fd6b9b3b7d38",
+      "recording_sha256": "d4f9156e14b533b4bdf30f3a5c114ced5c1c18dfe4fe0c18569a91c207d644a6"
+    },
+    "aurelie": {
+      "offset": 165760,
+      "frames": 131,
+      "sha256": "e20456207d2abe89682cc99985ea70b8167e32322102155c758e5144721e8ff7",
+      "recording_sha256": "67cee70a7c3d339b163021a6df9f071c05ec145c5c69037248630e275c04ad35"
+    },
+    "berta": {
+      "offset": 182528,
+      "frames": 120,
+      "sha256": "d3bb0e563bd25fd88bca4055338a2cceae7d5bab323f526d806ffa92561ba558",
+      "recording_sha256": "b3101f689fbe5a00f4b056125d70aba035e1e8363ff135f0431eef1de7d3a825"
+    },
+    "breaking_1": {
+      "offset": 197888,
+      "frames": 125,
+      "sha256": "e73c0b0a2cebde2ddcc3db6497b3f756cd290ac319d42d885206f4e75aeb27d8",
+      "recording_sha256": "03e07de9dae397df4797a52a74ef358df5d7cc8695fe433103bdae8568c69cf1"
+    },
+    "cadu": {
+      "offset": 213888,
+      "frames": 136,
+      "sha256": "7de3d0e2692e1f4cc6b8906cc557d41d02218b90cbe3becd236bf882c7d8857d",
+      "recording_sha256": "4ee148a9210f600c0fbaf70bf03a08a60bf2a193e68fa1c1ecafb720a716b25e"
+    },
+    "camille": {
+      "offset": 231296,
+      "frames": 120,
+      "sha256": "67465ce9434736739e6282a0a7e5b326ab58810ad0a6dd6dba521e0c88a107c1",
+      "recording_sha256": "e80be4ccbdbbb27a3abd21255de6cb6757a4e28345f01f4a7eb14dc7d2e745f0"
+    },
+    "chitwan": {
+      "offset": 246656,
+      "frames": 121,
+      "sha256": "5e92c6c35c1d9accb7194ef454d8bc0069257b183f5713d03cadcc174c89ba28",
+      "recording_sha256": "253f2c8a4c21d5048c9b9157566ca5c881c0724bc60c309832a2e59a4fe30c20"
+    },
+    "chujus": {
+      "offset": 262144,
+      "frames": 125,
+      "sha256": "427d52c591573a34c298c15d25a91b95a826a1e4172370e0ee4d3bf5a5c08d75",
+      "recording_sha256": "51c3c734f12a07e4435d0fcfaf91b92b3beecf72e9d56f0a9704244ce0fb99a0"
+    },
+    "cll": {
+      "offset": 278144,
+      "frames": 113,
+      "sha256": "9d7ecfb5bd069765a83dbe6cc9fe4833687201ce8ee22af7ffd435cbd6ed2aca",
+      "recording_sha256": "894845786a370296efb84471ba56f384a15d0a5e5c50b5acccb06580cdc4b7e0"
+    },
+    "darkman": {
+      "offset": 292608,
+      "frames": 115,
+      "sha256": "d0f32951e73ad2dc0dd77b433877c96b618dba5fce9a9a02fc0818eb66e3c3e6",
+      "recording_sha256": "f09e848cb149d0e43f2da76d6afd69d6280a833b470aa02175c94650a1164662"
+    },
+    "davefx": {
+      "offset": 307328,
+      "frames": 114,
+      "sha256": "763956d04cfd7be8e5c8a54b62ef0b06076dd7972ad08eefd3c1c1602ec5322c",
+      "recording_sha256": "adc46d5fda6ca7e220f8c70c8d9d2b7ab1527b1d83e162b2dd3499415100411d"
+    },
+    "denis": {
+      "offset": 321920,
+      "frames": 107,
+      "sha256": "d6ff5f1cef1fd634d36d303a79d3d2f0662413ee1fae75753c8bae7929943d88",
+      "recording_sha256": "eb29e427d2d7c014d12970bc4fc421e1f5464194a7756e716432ad636a3a23ce"
+    },
+    "dimitar": {
+      "offset": 335616,
+      "frames": 119,
+      "sha256": "759395307d4b1897a73d20c3580cdb91f87ca24d560b24118d05e43a8334e546",
+      "recording_sha256": "483b57492e93f933db1a2a6c8ed3ef19f69bee03ad58dd2bcf196a78ddb33a38"
+    },
+    "dmitri": {
+      "offset": 350848,
+      "frames": 108,
+      "sha256": "2eb578b6769bb686563404c422225d216c83e896cac4f820ebcc052af9f0dc3c",
+      "recording_sha256": "67be190898d4cf74d07dcfebd46cc570ee217eb827f9e5073f27641eaf39b36a"
+    },
+    "edresson": {
+      "offset": 364672,
+      "frames": 127,
+      "sha256": "cb91fc964c4218e410eae7f6f303b8596fbb7f528ec79b8abac729bee0a7f4d1",
+      "recording_sha256": "7fc8ad84fd47bb2f6ec6c021da36489ce0239be855570be04d151f6141c98f4d"
+    },
+    "edvardas": {
+      "offset": 380928,
+      "frames": 135,
+      "sha256": "a5d4755b96243bf56be1a778a97854eddeb4f565f4cbf53780e16db61eb54729",
+      "recording_sha256": "69a3b4aa2b76d6d3cace041dd4f595bc226a1945cbec97f873e0be03c24a6c4b"
+    },
+    "ei": {
+      "offset": 398208,
+      "frames": 152,
+      "sha256": "86680feab957bab9ea514f540d87058423c07d0e4b8289d1faaf13d73ea3cd6c",
+      "recording_sha256": "bee2ff2a9b1718c162ab7e1606b6db0273748a9e8dc3f370f0ec5fbd5e305b0f"
+    },
+    "enrique": {
+      "offset": 417664,
+      "frames": 120,
+      "sha256": "519966a27bc69054df698ed420d173b13e6ae6ed373ca73541b9085860c9288d",
+      "recording_sha256": "9e1d4ab783aa15eec2298c3ea359bb4767abd5c295f49f6be03eaa5184c3bb71"
+    },
+    "erick": {
+      "offset": 433024,
+      "frames": 125,
+      "sha256": "484158809cc4eb8077d7fc995e94aee299e780d1b398be506f4a247c06e75a8b",
+      "recording_sha256": "8bea75eddd65801fd8666cdeb336c10a5dbf6fdd589b8935daa0cb2f44336efa"
+    },
+    "estelle": {
+      "offset": 449024,
+      "frames": 155,
+      "sha256": "3e7ed93541cd0d4d2f2e5d08efb6c0a70274682660008a008fa755b650395cb8",
+      "recording_sha256": "014fdb34fb5b78164afb0defc0ff1fa5d663e4765c7b853f5133b965af1b5249"
+    },
+    "faber": {
+      "offset": 468864,
+      "frames": 119,
+      "sha256": "4418e52b45299e7d504f290cec136f12063cb097ef27333919bbd70e91ec6451",
+      "recording_sha256": "ce7181b973975c6c862909e51d4a97d079ad34d3e7478cda6787453b12b5f7cc"
+    },
+    "flemishguy": {
+      "offset": 484096,
+      "frames": 141,
+      "sha256": "8d49b377c1c0ee11ca342065a3cba88d081153326b4faefe66cd380c39cd8356",
+      "recording_sha256": "f6a6d806a941610bd871b2a1cbbc8a9aee50084fa73a3964e07857bbfb70da87"
+    },
+    "fm44": {
+      "offset": 502144,
+      "frames": 144,
+      "sha256": "63a14ea5936d1018330164f9ee0aa1f0255fdccfd68102251630b1e6fd1b1de1",
+      "recording_sha256": "73c19d37692f1b5d0f57b4ee3fa5f9a9ff6afa21665b517fc26469c1abe777d8"
+    },
+    "gosia": {
+      "offset": 520576,
+      "frames": 108,
+      "sha256": "a2926b2ee498c1bcdc688b753da01f4a063c89c7a08fed7056c6167c9700385a",
+      "recording_sha256": "de7ce41a840edc2e0fd095df25ae2a5707fd61b6d6b7ea41f5bab9df9a187d70"
+    },
+    "iago": {
+      "offset": 534400,
+      "frames": 143,
+      "sha256": "316dd5826e79304952e19f5c06c0b957b3e189ecb006709047e83a0a3d841f9f",
+      "recording_sha256": "557e6808aa17743677c21ebbfa8ddf7d5c6832d652b4d2ce2920889c346c5b3c"
+    },
+    "imre": {
+      "offset": 552704,
+      "frames": 102,
+      "sha256": "bad11fb1089e5ea4b3c8456029b68f5e6b7308a90c330964e470c802d046a41c",
+      "recording_sha256": "2af107c05ee2b9a21169b2a54b9461fc2ab99654bab16dfa50e0888ec711ea81"
+    },
+    "javert": {
+      "offset": 565760,
+      "frames": 125,
+      "sha256": "07ca859516325b7e35f14dac77728f9c45f251edfc58cb5a38728c7f1fd9ddb9",
+      "recording_sha256": "aa96ee410641efc0457e02dabd2c0298316cc5fe840a9f769df098423dedfe7c"
+    },
+    "jeff": {
+      "offset": 581760,
+      "frames": 108,
+      "sha256": "8cc8790b991e9d135a042789673707aa62571017315801773b11ad56530e1cb0",
+      "recording_sha256": "b90b14a1d98be86bedce3938a7db2f4baa6604c0cc55c4bff9216afb88247a79"
+    },
+    "jessica": {
+      "offset": 595584,
+      "frames": 122,
+      "sha256": "5b36c5fd6676621b1192a33a774c18262a9f0c34b498ca1794e903d7644d8d55",
+      "recording_sha256": "f8e32688f39e8007dc5611728393a5bb1bf0b1282dd677857f9293874135eaf2"
+    },
+    "john_triguero": {
+      "offset": 611200,
+      "frames": 120,
+      "sha256": "8c311e9a6c77117f2b3048177a561cb1f6c26ac9ca5cd985f1ab81eb39846a7a",
+      "recording_sha256": "b954abc710ffe40be622258d70c73513c3f6f5b6f9f8f11af7a7124461b78d4a"
+    },
+    "kerstin": {
+      "offset": 626560,
+      "frames": 104,
+      "sha256": "390b101f18850220939fd62d79b7b83ee0ad58a9c5399b1feb073848802898ff",
+      "recording_sha256": "9c0c3b7daac4ad4a321461a60cc65201f6b4970aa500b5a439c733be8e535ec9"
+    },
+    "kurage": {
+      "offset": 639872,
+      "frames": 177,
+      "sha256": "6c55921f293b31ca08fa82700a8136d500c44eaeddc7649d8c01026ba6ac0608",
+      "recording_sha256": "3cc1f4c01eebc295fbeb3d784526f7ac939f2bb4c875e568923b157727fcdc68"
+    },
+    "lili": {
+      "offset": 662528,
+      "frames": 134,
+      "sha256": "ffaed928c6f3697673785e580244e96bc4865e6ecb41e255853639dca3f23624",
+      "recording_sha256": "cda1d212e8523a2a592e1f7e70aa117f446a382775a743cb024214c0c86a2ef4"
+    },
+    "mahiro": {
+      "offset": 679680,
+      "frames": 172,
+      "sha256": "39c88eefc37b83feff4f0cac0426f50f096e493b319f042ec4bda89ec7398382",
+      "recording_sha256": "b86cb70283572960eb8f58dc576521a4e78464802aff1743e7640222793b6979"
+    },
+    "manahen": {
+      "offset": 701696,
+      "frames": 123,
+      "sha256": "3e122dba0bfbbc2c2bddcf53888ba0ece5459f51e1fac3fdb3b288ef8ff233aa",
+      "recording_sha256": "f235775254f7087ea720d92a61a8a1b41e46a5bbb6cf25cc08b92a66f704902e"
+    },
+    "mary": {
+      "offset": 717440,
+      "frames": 125,
+      "sha256": "621d430392c769c1b90937e8f9dd0e93d0e7c6f49f52dccdb3bad81463936c01",
+      "recording_sha256": "694eacb2d4201356f85c968da305ee931e04dc46804a1bbec70aca3184c755db"
+    },
+    "matsukaze": {
+      "offset": 733440,
+      "frames": 153,
+      "sha256": "f9902fd52f67bdc52313d737c225df77d0dc6c9148b1c7ad508ab51b759fdd18",
+      "recording_sha256": "49dbc95f0573932818e5333b2b9f71523c9aaa371d6143738cc2e0bdb426ac2b"
+    },
+    "mic": {
+      "offset": 753024,
+      "frames": 113,
+      "sha256": "e1b4f140f50762f1861411a6a155c906118eb2f5a55e27560c29caf596352302",
+      "recording_sha256": "78cbfb8fef2cd03f24c042a308cba72ab4f927f782316e1e1747fcefc23cad9f"
+    },
+    "mihai": {
+      "offset": 767488,
+      "frames": 107,
+      "sha256": "f526c19e887dbde6ccb15bafdd35ed56367eeec53a8d54183fc32cef757d4081",
+      "recording_sha256": "d30b25523a8e42f6aa360ba4f13cb6c38e045096e9d608332daebe680d25a3bd"
+    },
+    "nathalie": {
+      "offset": 781184,
+      "frames": 115,
+      "sha256": "c8b35ae03d22bb4a8fd06e20d9c9afabb6f2b724bbc4ae3fbff9bb5af2c93bd8",
+      "recording_sha256": "be3f89779ac9ec08cc8180c3267dccc97e920fded7e23fc736de535e3a4bb18e"
+    },
+    "nic": {
+      "offset": 795904,
+      "frames": 122,
+      "sha256": "6c311f1944319f9e84341ab2bec069b3f69b14faf150897d4f6e948bc13710a2",
+      "recording_sha256": "cb2ea3d67b2ef4eed02fb5021e7288b1c23cf2413c845d722e8a25fad58f8aa6"
+    },
+    "oleksa": {
+      "offset": 811520,
+      "frames": 105,
+      "sha256": "a10be56c18a055698548159dde6da15e5b312acb34498319f9cd18dae6986a48",
+      "recording_sha256": "ba20de2e0b874eef9dc6bf82cec9463f6851bb592ac92eaa56fd00b1792cb920"
+    },
+    "paola": {
+      "offset": 824960,
+      "frames": 111,
+      "sha256": "de66f9b2d53e2b418213cd02d6188ce0aa57ae4ab17ff8f5f3ce95aba10a1050",
+      "recording_sha256": "c7c4cea746bedeee88908e58f03fbdc0d6db6099d0705db99cc6624092333652"
+    },
+    "pierre": {
+      "offset": 839168,
+      "frames": 120,
+      "sha256": "f44aba009861241eb05882e23fd1776480244c1d8f0b17aeaa36a72df442599b",
+      "recording_sha256": "4e68ae57deb05091a4c78ae8adf4ef8ef522db9d6fe42f171c627da439e68215"
+    },
+    "pim": {
+      "offset": 854528,
+      "frames": 108,
+      "sha256": "1693c038fa3cb1b086d0d452d30bce4c5650caab8561d8bc93f8835e772b0e5c",
+      "recording_sha256": "6adf515dde500bd0c8acb9f5b28a0b4ee5afbc0312111db099c5a26cd7a11038"
+    },
+    "ramone": {
+      "offset": 868352,
+      "frames": 125,
+      "sha256": "6e7f85766cbe8fcdaacf5d195decfe520146a12715efde99180669f545cb1a84",
+      "recording_sha256": "8d1912fbd91b14644c09cf31b062c8b451977c8b836e5027dd6cf586943cc999"
+    },
+    "regina": {
+      "offset": 884352,
+      "frames": 141,
+      "sha256": "94982b6758ff6c38671d850a0ae3100c81c09401763cd8333b1421f3ed4aa5bc",
+      "recording_sha256": "5981cf4195f1bed7f00313bed26798f2b41a0ff2d5fa933d7032f5bef8ab336d"
+    },
+    "richard_cuban": {
+      "offset": 902400,
+      "frames": 125,
+      "sha256": "ae8d419955b8589146cd50322266f9cf9145ad70a776f137f09d3c056a3bfa8c",
+      "recording_sha256": "f1f9386e35411d6466462f7ac873f22ab4eceb9855dd4aa381eb3995a6e6c50d"
+    },
+    "rita": {
+      "offset": 918400,
+      "frames": 100,
+      "sha256": "b275842b6ebe047edb20f8e57a0f4aee83061555e579954f632305ab11ffaced",
+      "recording_sha256": "bab89e41298d71e5a3b436b2fb67fdf4accb6fbcac9119b643ae1cc8228e9b66"
+    },
+    "ronnie": {
+      "offset": 931200,
+      "frames": 127,
+      "sha256": "d4a71acc9f1c659b8e63aaa0ee33e737304fffa49ff3b1ca8d280cdb6f5ba095",
+      "recording_sha256": "fe32acabbcc27cc752c49a6b197080adfd474e7109a9410c390a7ef956c6efd6"
+    },
+    "rony": {
+      "offset": 947456,
+      "frames": 117,
+      "sha256": "176a28ea534c125380d83ed0a9e2083c9aa7a1046270c21c39c6a6f786a86f3f",
+      "recording_sha256": "ab7ef7691bb06e870076439f447553b37f7d3eb32319e22592d405143ee76ed0"
+    },
+    "sabela": {
+      "offset": 962432,
+      "frames": 112,
+      "sha256": "c0b838469143ef7d87cfadd2c109a807d4dc23fabf04924b7071bb7b3d0d4aea",
+      "recording_sha256": "bb1cd31d2dcc0924a6b2cfec3d28c32d3f5179b08e7537ba37729455aba8fb55"
+    },
+    "sharvard_f": {
+      "offset": 976768,
+      "frames": 125,
+      "sha256": "027f1f0424b2b9f0251fc84ae7396db0d65128a89f8079bcdcf91c2d3fb1afef",
+      "recording_sha256": "17fb6f5a3cbf18bcfe6804ea9711d8b21fcb3ac49e9c18999c2583320fb9b4e7"
+    },
+    "sharvard_m": {
+      "offset": 992768,
+      "frames": 120,
+      "sha256": "3bb007bcbaa30e8ee52e761a1509479dc10fac520fcc06d92e10eb3853b6e3a9",
+      "recording_sha256": "cfe89492082aec7d3ac6c60a57b3f2df405487b85f1a8046e95e5f6447de62a4"
+    },
+    "simla": {
+      "offset": 1008128,
+      "frames": 107,
+      "sha256": "386365e7a9fb4887a3df66f8006b112a69150d5a4799e21a476263925034c4c6",
+      "recording_sha256": "cd0b08c102217923d16291b7cb2215d179dfccb53db7bf7ed86b1748ab0312b6"
+    },
+    "siwis": {
+      "offset": 1021824,
+      "frames": 129,
+      "sha256": "8cc46eb43dc6a971c63c1707ddfa415a5588cc9f4593879f6fbc06fce6c6a020",
+      "recording_sha256": "0c00c7879d3a014c447f06ed2aa21285149872dbc8ca574679c7019ed070ce8b"
+    },
+    "ssa150803": {
+      "offset": 1038336,
+      "frames": 122,
+      "sha256": "11ec365947fc748bfd127c736d702ed57d693459bc243abd0fcff9f7422cd4ed",
+      "recording_sha256": "47512ac45da0eb0407e4c297a0dacb869c0d25c4f57b122713e1bd3c6f4fee44"
+    },
+    "stephen": {
+      "offset": 1053952,
+      "frames": 125,
+      "sha256": "13ba805380fa731c7cdd508da5121e3e5c6985e24d685026c85aec374f713f2b",
+      "recording_sha256": "c1ee974d8c0390529719810849e3927a003ff94123f1572b71a32dd2fdab66b7"
+    },
+    "stoma_f": {
+      "offset": 1069952,
+      "frames": 104,
+      "sha256": "0022d358258616a998a1a431994fedf217cee9154db7b1fc679b7d4430b3776d",
+      "recording_sha256": "e62e1b0c8a40703917e0db4b1df1eca4f93d9faaa93fee1eebb596401ef33b32"
+    },
+    "stoma_m": {
+      "offset": 1083264,
+      "frames": 123,
+      "sha256": "5c5be76c44cb106dfc25cb8e80223bdba7d464b6f8f79b483d47170d97a4e0d5",
+      "recording_sha256": "9931fde7d682ffa52a5c25bb4ba5b7ea6e97f32bf6839cacb6d7fa7accc53fc2"
+    },
+    "thorsten": {
+      "offset": 1099008,
+      "frames": 137,
+      "sha256": "9fe61bca88f5ba5e5fb3c96d5a95b77a5b0b0f277564bb107db86acf52e44870",
+      "recording_sha256": "9953a209886141174d1c436fc167094cf8b9c9493377d267dd0d3dde7a158528"
+    },
+    "tugao": {
+      "offset": 1116544,
+      "frames": 112,
+      "sha256": "f3a2fae790add9e167b11f4e6496e93b5c44117a1e6d1a8505abfea73d73184c",
+      "recording_sha256": "5c7936acf4d6663be3a4a67a882627aee399ccb4c194b313d0cdf693c4772a8d"
+    },
+    "vladas": {
+      "offset": 1130880,
+      "frames": 105,
+      "sha256": "1c84a0a34f82ca55a90e3a0348f81068d9e0791f6877747dec80b967ceb31f60",
+      "recording_sha256": "af65e4099e4d8f4aeacc3f36f163c7ff8d9282fdf70eb227420ed5ad9a69cc61"
+    },
+    "yesid": {
+      "offset": 1144320,
+      "frames": 112,
+      "sha256": "fc8024f0cdeec518911ee5542a5813065eeab1407dc3e99e23350484c717664d",
+      "recording_sha256": "1c9bc8a9c267d55d3c5c4c62860bc4a74a476c028b57bfde832df89776d86d52"
+    },
+    "zerocool": {
+      "offset": 1158656,
+      "frames": 118,
+      "sha256": "4357f9c53db0458595934da79b5e70ff20a18d02296a700bfffe06a2ce46997d",
+      "recording_sha256": "a7c8f417a25c550821aeeaa3fc7b507c326a9a25be22fa458bcf67b63e65f01d"
+    }
+  }
+}

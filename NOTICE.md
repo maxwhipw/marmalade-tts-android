@@ -93,6 +93,16 @@ bundle's licenses before download. The Pocket bundle contains no GPL
 components. Per-bundle detail is in the [`LICENSES/`](LICENSES/)
 folder.
 
+Since #203 the APK also carries every Pocket voice as a shared latent
+(`assets/pocket-voices/latents.bin`, about 1.2 MB): a few numbers per audio
+frame that Pocket's Mimi encoder computed from the voice's reference
+recording, which each Pocket language turns into its voice. A latent decodes
+back to a recognisable copy of its recording, so each one is under its
+recording's licence; [`LICENSES/pocket-voices.md`](LICENSES/pocket-voices.md)
+lists every voice's credit, licence, public source and the changes made to its
+clip, and the app's licence screen shows the same. The Pocket downloads from
+engines release v35 carry no voices, only each model's speaker projection.
+
 ## Per-component summary
 
 | Component | Role | Where it ships | License |
@@ -124,10 +134,10 @@ folder.
 | Pocket TTS (Kyutai) — model weights | Neural voice models (English, German, French, Spanish, Portuguese, Italian, Dutch; one engine bundle each), converted to ONNX with its main transformer quantized to 8-bit | Engine bundle | **CC-BY-4.0** (Kyutai, https://huggingface.co/kyutai/pocket-tts — see [`LICENSES/pocket-tts.md`](LICENSES/pocket-tts.md)) |
 | Pocket TTS (Kyutai) — model code | The inference design the ONNX graphs and the app's Pocket pipeline follow | Engine bundle | **MIT** |
 | Pocket TTS predefined voices (v27 and the #68 language bundles: 10 in the bundle, 7 offered) | Reference voice prompts | Engine bundle | CC0 / CC-BY-4.0 / the Jenny (Dioco) dataset's custom attribution licence (per voice — see [`LICENSES/pocket-tts.md`](LICENSES/pocket-tts.md)) |
-| Pocket TTS shared voices (#175; every Pocket bundle from engines release v33, staged) | Reference voice embeddings, one per voice per bundle | Engine bundle | Per voice: CC0-1.0, CC-BY-4.0, CC-BY-SA-4.0, CC-BY-3.0, Apache-2.0, or the Jenny (Dioco) licence (see [`LICENSES/pocket-voices.md`](LICENSES/pocket-voices.md)) |
+| Pocket TTS shared voices (#175) | Reference voice latents, one per voice (#203); in the v33–v34 bundles (staged, never uploaded), an embedding per voice per bundle | APK (`assets/pocket-voices/latents.bin`) | Per voice: CC0-1.0, CC-BY-4.0, CC-BY-SA-4.0, CC-BY-3.0 or Apache-2.0 (the Jenny (Dioco) voice is not in this build; see [`LICENSES/pocket-voices.md`](LICENSES/pocket-voices.md)) |
 | Pocket TTS Hindi (Saryps Labs) — model weights | Hindi neural voice model, converted to ONNX, feed-forward layers quantized to 8-bit; Kyutai's Mimi codec | Engine bundle | **CC-BY-4.0** (Saryps Labs, https://huggingface.co/saryps-labs/pocket-tts-hindi; Mimi: Kyutai — see [`LICENSES/pocket-tts.md`](LICENSES/pocket-tts.md) §4) |
 | Pocket TTS Japanese (takuma104) — model weights | Japanese neural voice model with its own fine-tuned Mimi decoder, converted to ONNX, main transformer quantized to 8-bit | Engine bundle | **CC-BY-4.0** (takuma104, https://huggingface.co/takuma104/pocket-tts-ja-cc, based on Kyutai's Pocket TTS — see [`LICENSES/pocket-tts.md`](LICENSES/pocket-tts.md) §4) |
-| Pocket TTS Hindi and Japanese voices (2 + 6) | Reference voice prompts | Engine bundle | CC-BY-4.0 (Rasa via Indic Tiny TTS; Kikoto ×3; FM44; Matsukaze) / Canon's own terms (Ritsu) — per voice in [`LICENSES/pocket-tts.md`](LICENSES/pocket-tts.md) §4 |
+| Pocket TTS Hindi and Japanese voices (2 + 6) | Reference voice prompts | APK, as latents (five Japanese; Ritsu and the two Hindi voices are not shipped) | CC-BY-4.0 (Rasa via Indic Tiny TTS; Kikoto ×3; FM44; Matsukaze) / Canon's own terms (Ritsu) — per voice in [`LICENSES/pocket-tts.md`](LICENSES/pocket-tts.md) §4 |
 | open_jtalk dictionary | Japanese MeCab dictionary | Engine bundle | Modified BSD |
 | lexicon-zh (Mandarin G2P) | Han→IPA Mandarin lexicon | Engine bundle | **CC-BY-SA-4.0** (precaution: pypinyin's phrase data may derive from CC-CEDICT — see [`LICENSES/kokoro-direct.md`](LICENSES/kokoro-direct.md)) |
 | AndroidX / Compose / Kotlin / Hilt / Room | App framework | APK | Apache-2.0 |

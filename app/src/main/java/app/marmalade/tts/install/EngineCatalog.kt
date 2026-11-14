@@ -487,6 +487,11 @@ object EngineCatalog {
      * (Alba), and the three VCTK voices gone. Its predecessors stay usable
      * (Outdated) and list only the voices they carry.
      *
+     * Engines release v35 (#203) carries no voices and no encoder: the APK
+     * has every voice's shared latent, and the download just this model's
+     * speaker projection (`speaker_proj.npy`), ~50 MB less. A v34 or older
+     * install keeps speaking from its own `voice_cache/` until updated.
+     *
      * Licensing: the Kyutai model **code** is MIT (not Apache-2.0) and its
      * **weights** are CC-BY-4.0 (huggingface.co/kyutai/pocket-tts). Each
      * voice carries its own data licence (LICENSES/pocket-voices.md for the

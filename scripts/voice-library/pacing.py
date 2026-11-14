@@ -18,8 +18,12 @@ What it carries over from the app (PocketEngine.kt + engine/pocket/):
     reach 0 within 3 frames);
   - the default temperature, Expressiveness.POCKET_DEFAULT = 0.3, with
     noise clamped to +-3 (resampled), and mimi decode in exact batches;
-  - the voice: voice_cache/<key>.emb as shipped, or a WAV encoded with
-    make_voice_cache.py's port of the app's preprocessing.
+  - the voice: from a v35 bundle (#203), the APK's shared latent
+    (app/src/main/assets/pocket-voices/latents.bin, indexed by latents.json)
+    times the bundle's speaker_proj.npy; from an older bundle,
+    voice_cache/<key>.emb as shipped; or a WAV encoded with
+    make_voice_cache.py's port of the app's preprocessing (needs a bundle that
+    still has its mimi_encoder).
 Not carried over: the app's English text rules (preprocessing/Preprocessor),
 which run before PocketEngine. s2's "14th" and "3:45 PM" reach the model as
 written here; the app sends "fourteenth" and "three forty-five PM". Raw, the
@@ -200,8 +204,16 @@ class Pocket:
         return st
 
     def embedding(self, voice=None, wav=None):
-        """[frames, 1024]: the shipped voice_cache/<voice>.emb, or WAV encoded as the app does."""
+        """[frames, 1024]: the APK's shared latent x the bundle's projection (v35), the shipped
+        voice_cache/<voice>.emb (older bundles), or WAV encoded as the app does."""
         if wav is None:
+            projection = self.bundle / "speaker_proj.npy"
+            if projection.exists():
+                latents = json.loads((HERE / "latents.json").read_text())
+                at = latents["voices"][voice]
+                raw = (HERE.parents[1] / "app/src/main/assets" / latents["asset"]).read_bytes()
+                z = np.frombuffer(raw, "<f4", count=at["frames"] * 32, offset=at["offset"]).reshape(-1, 32)
+                return (z @ np.load(projection)).astype(np.float32)
             b = (self.bundle / "voice_cache" / f"{voice}.emb").read_bytes()
             n = int.from_bytes(b[:4], "little", signed=True)
             return np.frombuffer(b, "<f4", offset=4).reshape(n, -1).astype(np.float32)
@@ -441,7 +453,8 @@ def main():
         if a.bundle is None:
             ap.error("--bundle is required unless --analyze-only")
         spec = json.loads((a.bundle / "bundle.json").read_text())
-        voices = spec["predefined_voices"]
+        # A v35 bundle (#203) carries no voices: they're the APK's latents (latents.json).
+        voices = spec.get("predefined_voices") or list(json.loads((HERE / "latents.json").read_text())["voices"])
         if a.voices is not None:
             voices = [v for v in a.voices.split(",") if v]
         elif not a.all:

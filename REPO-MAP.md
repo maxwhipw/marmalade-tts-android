@@ -684,25 +684,32 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `~/coding/data-curator/library/`, needs a clean commit there and a
   `library/consent.json` entry for every ready voice it ships; writes the
   Kotlin, `scripts/voice-library/library.json` and
-  `LICENSES/pocket-voices.md`), then `build_bundles.py` on the build
-  machine (each clip's sha256 checked against the manifest, VCTK refused,
-  embeddings per bundle, a WAV only for the default voice; clips at any
-  rate, resampled exactly like `PocketAudio`, which
+  `LICENSES/pocket-voices.md`), then `build_latents.py` on the build
+  machine (**since #203 the voices are the APK's latents**, see "Shared voice
+  latents" below: each clip's sha256 checked against the manifest, VCTK
+  refused, clips at any rate, resampled exactly like `PocketAudio`, which
   `scripts/pocket-bundle/test_make_voice_cache.py` and
   `PocketReferenceTest.resampleMatchesTheBundleBuilder` pin with one shared
-  table of golden values), copy its
-  `sizes.json` to `scripts/voice-library/bundles.json` and run
-  `write_catalog.py --tag vNN` (writes `install/PocketBundleReleases.kt`).
+  table of golden values) and commit what it writes. A voice change rebuilds
+  no download. `build_bundles.py` runs only when a model changes (it writes
+  each download's speaker projection); then copy its `sizes.json` to
+  `scripts/voice-library/bundles.json` and run `write_catalog.py --tag vNN`
+  (writes `install/PocketBundleReleases.kt`). The sync also writes each
+  voice's public source link and change note (`VoiceLibraryData.notices`,
+  from data-curator's redistribution table, config.json
+  `attribution_table`; a shipped voice without a row stops it): the licence
+  screen and `pocket-voices.md` show them.
   To see a resync's cost first, `resync_dry_run.py` (arithmetic from
-  `bundles.json`, nothing built) reports per engine the voice count and
-  download/installed size change for every shippable voice and for a curated
+  `latents.json`, nothing built) reports the voice count and the APK's
+  latents-asset growth for every shippable voice and for a curated
   list (data-curator's `library/curated.json`, or `--curated FILE`), what
   the sync would skip and why, and the shipped keys a scenario drops (each
   needs a `retired` entry first). **Before a bundle upload** run
   `pre_upload_check.py [--remote]`: data-curator's donor-withdrawal check,
-  every shipped voice still `ready`, each staged archive against
-  `SHA256SUMS`, the catalog and its own `bundle.json` (no VCTK sha), the
-  staged voice packs against `VoicePackCatalog`, and (read-only) which
+  every shipped voice still `ready`, the APK's latents (sha, no withheld or
+  VCTK recording), each staged archive against `SHA256SUMS` and the catalog,
+  with no voices or encoder inside and the projection the latents were
+  checked against, the staged voice packs against `VoicePackCatalog`, and (read-only) which
   catalog downloads GitHub already has; it prints the `gh release` commands
   and never runs them (`--uploaded` afterwards: nothing may be missing).
   The upload itself needs Max's yes each time. Script tests:
@@ -714,7 +721,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   newly ready ones, and stops if a recording changed, so the built bundles
   stand with no rebuild. `--keep-keys --update-recordings` (#187) also takes
   those voices' new recordings (data-curator's switch to Kyutai's enhanced
-  donor clips changed 21) and lists each one; then rebuild the bundles.
+  donor clips changed 21) and lists each one; then rebuild the latents.
   **Recording pins** (#187): config.json's `recording_overrides` (key →
   clip_path, sha256, duration_s, note) ships another file for a voice than
   its manifest names (a donor's plain clip, a trimmed cut) without touching
@@ -738,8 +745,42 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `LicenseCatalog` entry per licence (`sharedVoiceComponents`); config.json
   excludes ready voices whose licence text the app lacks. `SharedVoicesTest`
   is the guard (Mary = donor 3973; no Kyutai VCTK sha; app = manifests;
-  each engine's voices and shas = the built bundles in `bundles.json`, so a
-  resync without a rebuild fails the gate).
+  the APK's latents = every voice minus config.json's `withheld`, with the
+  recordings the app names, in `latents.json`, so a resync without a latents
+  rebuild fails the gate; every engine's default voice has a latent unless
+  withheld; every latent voice has a notice).
+- **Shared voice latents** (#203, #202's option A; `engine/pocket/PocketVoiceLatents.kt`):
+  every Pocket language's `mimi_encoder` ends in a bias-free
+  `MatMul(latent, W)`, W the language's `[32, 1024]` speaker projection
+  (`val_419`), and the rest of the encoder carries the same weights in all
+  nine (Hindi's and Japanese's exports fold a few reshape shapes into
+  constants). So the APK carries each voice once as a `[frames, 32]` float32
+  latent (`assets/pocket-voices/latents.bin`, 75 voices 1.2 MB; key → offset
+  and frames in the generated `PocketVoiceLatentsData.kt`), and a v35
+  download only its W (`speaker_proj.npy`, 128 KB; no `voices/`,
+  `voice_cache/` or encoder; `bundle.json` has no `predefined_voices` and
+  names `speaker_projection`; a `NOTICE.md` says it holds no voices).
+  `build_latents.py` cuts one encoder before that MatMul, runs each clip
+  twice (bit-identical), and checks latent × W against every language's
+  embedding (the source bundle's `.emb` when its bundle.json records the same
+  recording, else that language's whole encoder): v34 vs the cut graph is
+  ≤ 6.8e-6 relative (the v34 `.emb`s were baked by another ORT build; a
+  fresh whole-encoder run matches bit for bit). It writes `latents.bin`, the
+  Kotlin index, `scripts/voice-library/latents.json` (shas, the projections
+  it checked against) and `src/test/resources/pocket/latent-golden.json`
+  (`PocketVoiceLatentsTest` checks real embedding values from it).
+  `PocketEngine.embeddingForVoice`: memory → the download's `.emb` (v27–v34)
+  → shared latent × `speaker_proj.npy` (read once per load) → encode the WAV.
+  `mimi_encoder` opens only on that last step, never at load (v35 has none;
+  −60 to −80 MB on the 6a per #202). `PocketVoiceFiles.has` and both install
+  checks accept a latent plus the projection; a damaged projection is Corrupt.
+  config.json's `withheld` gets no latent (rasa_female, rasa_male until #200:
+  data-curator #86 says no in any form; jenny and ritsu, custom licence
+  terms, parked by Max 2026-11-14, #205); the app still lists them in code
+  (rows, retirements, #198's Mary-then-Jenny fallback) until #205/#200, so
+  pre_upload_check fails on a withheld latent and release-smoke refuses to
+  run while one is still offered (`--allow-withheld` for branch tests). An embedding differing by ~1e-6 still gives a different seeded
+  take (same voice).
   **A voice that leaves the library** (a donor withdraws; consent) goes in
   config.json's `retired` (key → replacement key, or null for each engine's
   default); the sync refuses to drop a shipped key that isn't listed. It
@@ -775,7 +816,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   Re-check each Kyutai donor file is still on HF before a release (donors
   can ask for deletion, ToU §8). The clean twin
   (`PocketDevVoiceCatalog.BUNDLE_VOICE_KEYS`) keeps its v10 archive's five.
-  **Precomputed embeddings** (#38, from v27): the bundle ships
+  **Precomputed embeddings** (#38, v27 to v34; replaced by the APK's latents
+  in v35, #203): the bundle ships
   `voice_cache/<voice>.emb` for every predefined voice, made by
   `scripts/pocket-bundle/make_voice_cache.py` from the bundle's own WAVs and
   `mimi_encoder` (the app's preprocessing ported exactly, one ORT thread,

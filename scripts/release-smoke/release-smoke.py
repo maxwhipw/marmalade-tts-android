@@ -670,6 +670,8 @@ def main() -> int:
                     help="speed: wait until the phone's skin is this cool before each engine (default: 33)")
     ap.add_argument("--cool-timeout", type=float, default=15,
                     help="speed: minutes to wait for that; an engine still too warm fails (default: 15)")
+    ap.add_argument("--allow-withheld", action="store_true",
+                    help="branch testing only, never a release: run although the app offers withheld voices (#203)")
     ap.add_argument("--allow-outdated", action="store_true",
                     help="measure engines that aren't on the catalog's download (the table says which)")
     ap.add_argument("--write-baseline", action="store_true",
@@ -693,6 +695,16 @@ def main() -> int:
         n = speed.merge_baseline(SPEED_BASELINE, speed.rows_from_results(run["speed"]["rows"]), run["build"], when, a.model)
         print(f"baseline: wrote {n} row(s) from {a.baseline_from} to {SPEED_BASELINE} (review and commit it)")
         return 0
+
+    # #203: voices withheld from the build (config.json) that the app still offers block a release.
+    held = bundles.withheld_offered(json.loads((REPO / "scripts/voice-library/config.json").read_text()),
+                                    json.loads((REPO / "scripts/voice-library/library.json").read_text()))
+    if held and not a.allow_withheld:
+        die(f"the app still offers voices withheld from the build ({', '.join(held)}): no Pocket download "
+            f"from v35 can speak them. Replace or retire them first (#205; #200 for the Hindi voices). "
+            f"Branch testing only: --allow-withheld")
+    if held:
+        print(f"release-smoke: WITHHELD voices still offered ({', '.join(held)}); not a release run", file=sys.stderr)
 
     sentences = load_sentences()
     catalog_tags, partial = read_catalog()
