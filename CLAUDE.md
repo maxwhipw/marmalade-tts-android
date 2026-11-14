@@ -49,7 +49,9 @@ and its own sessions, not here.
 - **Clean up the heavy-work box when you finish** (Max, 2026-11-06: its
   disk hit 98%, 63 GB of them leftover per-child build copies). The helper
   leaves a copy of each checkout in `~/build/tts/<checkout dir name>` there.
-  A child deletes its own copy, and any emulator (AVD), Gradle home, cache
+  Each run mirrors the checkout into that copy and **deletes any other file
+  in it**, so keep scratch (renders, sweeps, venvs) in a separate directory.
+  #207's first sweep was wiped this way on 2026-11-14. A child deletes its own copy, and any emulator (AVD), Gradle home, cache
   or scratch it made only for itself, right after it sends its report
   (a review fix just re-copies). The head checks for leftovers before
   every merge or close, and sweeps `~/build/tts` for orphans when idle.
