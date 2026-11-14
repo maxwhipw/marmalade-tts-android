@@ -161,17 +161,18 @@ Brazilian Portuguese, and speech made on the phone carries a watermark.
   Japanese's Kurage and Kumo to FM44. The Mandarin voices move to Chaowen,
   the men's too, since Chaowen is the one Mandarin voice. Without that voice
   on the phone, an English one speaks with Kitten (Rosie for women, Bruno for
-  men; men try Pocket's Javert first), and the other languages with Kitten's
-  Rosie, each moving on to its new voice once that is downloaded; the
-  voices-changed card offers that download, Chaowen's voice pack included.
+  men; women try the other of Mary and Jenny first, men Pocket's Javert), and
+  the other languages with Kitten's Rosie, each moving on to its new voice
+  once that is downloaded; the voices-changed card offers that download,
+  Chaowen's voice pack included.
   With no voice chosen yet, English defaults to Pocket's Mary, then Kitten.
   Setup and the Engines screen no longer list Kokoro for those languages; it
   still speaks French, Italian and Brazilian Portuguese.
 - **Pocket's Azelma, Eponine and Fantine are no longer offered** (#160):
   they come from the VCTK recordings, whose speakers weren't asked about
   becoming app voices. Aliases, the default voice and apps that asked for one
-  of them move to Mary (to Alba in the F-Droid developer Pocket, and where an
-  older Pocket download has no Mary).
+  of them move to Mary (where an older Pocket download has no Mary yet, to
+  Jenny or Kitten's Rosie until Pocket is updated).
 - **The Norwegian voice pack (developer mode) is gone** (#160), for the same
   reason; a downloaded copy is deleted, and its voices move to Jenny.
 

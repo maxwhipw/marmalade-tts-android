@@ -470,10 +470,15 @@ class MarmaladeTtsServiceTest {
 
     // -- voices retired for consent (#160): every engine, by name ------------
 
-    /** Every retired id whose replacement system TTS can speak, by engine. */
+    /**
+     * Every retired id system TTS offered whose replacement it can speak, by
+     * engine (not the developer twin's: its VCTK ids go to production Pocket, #198).
+     */
     private fun systemTtsRetirements(): Map<String, String> {
         fakeDao.rows += (PocketVoiceCatalog.voices + PocketLanguages.all.flatMap { it.voices }).associateBy { it.id }
-        return allRetiredVoices.filterValues { EngineRegistry.isSystemTtsEngine(it.substringBefore(':')) }
+        return allRetiredVoices.filter { (old, to) ->
+            EngineRegistry.isSystemTtsEngine(old.substringBefore(':')) && EngineRegistry.isSystemTtsEngine(to.substringBefore(':'))
+        }
     }
 
     @Test

@@ -168,6 +168,18 @@ object PocketLanguages {
         byEngine(engine)?.defaultVoiceKey ?: PocketVoiceCatalog.DEFAULT_VOICE_ID.substringAfter(':')
 
     /**
+     * The keys [engine] gives a [gender] voice it can't speak, best first: its
+     * default ([defaultVoiceKeyFor]), but never a man's voice for a woman
+     * (#198: Alba, the default of English and Kyutai's languages, is
+     * male-voiced): Mary, then Jenny, instead.
+     */
+    fun fallbackKeysFor(engine: String, gender: String?): List<String> {
+        val default = defaultVoiceKeyFor(engine)
+        val crosses = gender == "female" && SharedVoices.byKey(default)?.gender == "male"
+        return if (crosses) listOf("mary", "jenny") else listOf(default)
+    }
+
+    /**
      * True for English Pocket and every language: the engines that run the
      * production Pocket code, read expressiveness and credit their voices by
      * key. Not the clean-reference developer twin.

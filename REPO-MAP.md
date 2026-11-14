@@ -568,15 +568,21 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     `azelma`/`eponine`/`fantine` → `mary` (#160, consent), WAVs left in the
     bundle, unread; mirrored per language engine by
     `PocketLanguage.retiredVoices` and for the clean twin by
-    `PocketDevVoiceCatalog.retiredVoices` (no Mary there, so its VCTK ids go
-    to its own `alba`). Each falls back to the engine's `alba` when the
-    target's files are missing (a v21 English Pocket has no Mary).
+    `PocketDevVoiceCatalog.retiredVoices` (no Mary there, nor any woman's
+    voice, so its VCTK ids go to production Pocket's Mary, #198). Each falls
+    back to the engine's default when the target's files are missing (a v21
+    English Pocket has no Mary), but a woman's target never to a man's voice
+    (`PocketLanguages.fallbackKeysFor`: Mary, then Jenny, then Kitten Rosie,
+    instead of Alba). A library voice retiring to null takes each engine's
+    default, so `sync_library.py` allows null only for a man's voice.
     `PocketEngine.voiceToRender` also maps a retired key itself
     (`PocketVoiceCatalog.liveVoiceKey`).
   - Kokoro (`KokoroDirectVoiceCatalog.retirements`, #171: Kokoro is being
     replaced entirely): every English voice → Pocket by accent and gender
     (US women Mary, US men Stephen, UK women Jenny, UK men Ramone), falling
-    back to Pocket Alba (women) / Javert (men), then Kitten Rosie/Bruno;
+    back to the other woman donor (Jenny/Mary) / Javert (men), then Kitten
+    Rosie/Bruno (never Alba for a woman, #198: Alba is male-voiced, ~140 Hz
+    median F0, Kyutai's "m"; a test checks no woman's chain holds a male voice);
     Spanish → Pocket Spanish Rita, then Kitten (the last resort); Hindi →
     Pocket Hindi Rasa Female/Male by gender, Japanese (#160's four
     unconsented included) → Pocket Japanese Kurage, `jm_kumo` → FM44, then

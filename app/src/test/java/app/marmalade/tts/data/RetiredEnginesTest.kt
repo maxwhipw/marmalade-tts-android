@@ -300,16 +300,17 @@ class RetiredEnginesTest {
     @Test
     fun `a VCTK voice on an older Pocket download moves on to Mary once Mary's files arrive (#160)`() = runTest {
         val azelma = PocketVoiceCatalog.voiceId("azelma")
-        val alba = PocketVoiceCatalog.voiceId("alba")
         val aliases = FakeAliasDao(listOf(alias("a1", azelma).copy(name = "Reader")))
         val settings = FakeSettings(azelma)
         var maryFiles = false
-        val canSpeak = { id: String -> id.startsWith(PocketVoiceCatalog.ENGINE) && (maryFiles || id != pocketMary) }
+        // A v21 English Pocket (no Mary, no Jenny) and Kitten: Rosie until Mary arrives, never Alba (#198).
+        val v21 = setOf(PocketVoiceCatalog.voiceId("alba"), PocketVoiceCatalog.voiceId("javert"), kittenRosie)
+        val canSpeak = { id: String -> id in v21 || (maryFiles && id == pocketMary) }
 
         start(aliases, MemoryVoiceDao(emptyList()), settings, canSpeak)
-        assertEquals(alba, aliases.getAll().first().single().voiceId)
+        assertEquals(kittenRosie, aliases.getAll().first().single().voiceId)
         assertEquals(
-            listOf(RetiredVoiceMove("Reader", azelma, alba, pocketMary), RetiredVoiceMove(null, azelma, alba, pocketMary)),
+            listOf(RetiredVoiceMove("Reader", azelma, kittenRosie, pocketMary), RetiredVoiceMove(null, azelma, kittenRosie, pocketMary)),
             settings.retiredVoiceMoves.first(),
         )
 
@@ -333,18 +334,49 @@ class RetiredEnginesTest {
     }
 
     @Test
-    fun `on a download without the donor a woman takes Alba, a man Javert, and Spanish falls to Kitten`() = runTest {
+    fun `on a download without the donor a woman takes Kitten's Rosie, never Alba, a man Javert, and Spanish falls to Kitten`() = runTest {
+        val emma = KokoroDirectVoiceCatalog.voiceId("bf_emma")
         val lewis = KokoroDirectVoiceCatalog.voiceId("bm_lewis")
         val dora = KokoroDirectVoiceCatalog.voiceId("ef_dora")
         val alba = PocketVoiceCatalog.voiceId("alba")
         val javert = PocketVoiceCatalog.voiceId("javert")
+        val pocketJenny = PocketVoiceCatalog.voiceId("jenny")
         // A v21 English Pocket (Alba and Javert only), with and without Kitten.
         for (kitten in listOf(true, false)) {
             val v21 = setOf(alba, javert) + if (kitten) setOf(kittenRosie) else emptySet()
             val resolved = resolveRetirements(allRetirements) { it in v21 }
             assertEquals(javert, resolved[lewis])
-            assertEquals("the alias, the record and the sound agree", alba, resolved[bella])
+            // #198: Alba's voice is male. Without Kitten the woman waits on her donor (the card offers it).
+            assertEquals(if (kitten) kittenRosie else pocketMary, resolved[bella])
+            assertEquals(if (kitten) kittenRosie else pocketJenny, resolved[emma])
             assertEquals(if (kitten) kittenRosie else "pocket-tts-es:rita", resolved[dora])
+        }
+        // A download with one woman donor gives her to the other accent's women too.
+        assertEquals(pocketJenny, resolveRetirements(allRetirements) { it == pocketJenny }[bella])
+        assertEquals(pocketMary, resolveRetirements(allRetirements) { it == pocketMary }[emma])
+    }
+
+    @Test
+    fun `no retired woman's voice can resolve to a voice recorded as male (#198)`() {
+        fun genderOf(voiceId: String): String? {
+            val engine = voiceId.substringBefore(':')
+            return when {
+                PocketLanguages.isPocket(engine) || engine == PocketDevVoiceCatalog.ENGINE ->
+                    requireNotNull(SharedVoices.byKey(voiceId.substringAfter(':'))) { "unknown voice $voiceId" }.gender
+                engine == KittenDirectVoiceCatalog.ENGINE ->
+                    KittenDirectVoiceCatalog.voices.single { it.id == voiceId }.gender
+                else -> null // Chaowen: one speaker for all of Mandarin (#173)
+            }
+        }
+        val kokoroWomen = KokoroDirectVoiceCatalog.retirements.filterKeys { it.substringAfter(':')[1] == 'f' }
+        assertEquals(11 + 4 + 1 + 2 + 4 + 4, kokoroWomen.size)
+        // Pocket's VCTK voices are women's (seeded "female", ~214/164/211 Hz, until #160), on every engine that had them.
+        val vctkWomen = allRetirements.filterKeys { it.substringAfter(':') in PocketVoiceCatalog.VCTK_VOICE_KEYS }
+        assertEquals(3 * (2 + PocketLanguages.all.count { it.ownVoices.isEmpty() }), vctkWomen.size)
+        for ((from, retirement) in kokoroWomen + vctkWomen) {
+            for (to in listOf(retirement.target) + retirement.fallbacks + Retirement.LAST_RESORT) {
+                assertTrue("$from may resolve to $to", genderOf(to) != "male")
+            }
         }
     }
 
@@ -519,28 +551,25 @@ class RetiredEnginesTest {
     }
 
     @Test
-    fun `an older Pocket download without Mary retires the VCTK voices onto Alba`() = runTest {
+    fun `an older Pocket download without Mary retires the VCTK voices onto Jenny, else Kitten, never Alba (#198)`() = runTest {
         val azelma = PocketVoiceCatalog.voiceId("azelma")
         val mary = PocketVoiceCatalog.voiceId("mary")
         val alba = PocketVoiceCatalog.voiceId("alba")
-        // v21: Pocket installed, Mary's files absent.
-        val v21 = resolveRetirements(allRetirements) { it != mary }
-        assertEquals(alba, v21[azelma])
-        assertEquals(PocketLanguages.all.first().voiceId("mary"), v21[PocketLanguages.all.first().voiceId("azelma")])
+        val german = PocketLanguages.GERMAN
+        // Pocket installed, Mary's files absent: Jenny.
+        val noMary = resolveRetirements(allRetirements) { it != mary }
+        assertEquals(PocketVoiceCatalog.voiceId("jenny"), noMary[azelma])
+        assertEquals(german.voiceId("mary"), noMary[german.voiceId("azelma")])
+        // v21 (Alba and Javert only): Kitten's Rosie, or with no Kitten the alias waits on Mary.
+        val v21 = setOf(alba, PocketVoiceCatalog.voiceId("javert"))
+        assertEquals(kittenRosie, resolveRetirements(allRetirements) { it in v21 + kittenRosie }[azelma])
+        assertEquals(mary, resolveRetirements(allRetirements) { it in v21 }[azelma])
+        assertEquals(german.voiceId("jenny"), resolveRetirements(allRetirements) { it != german.voiceId("mary") }[german.voiceId("azelma")])
         // A current install keeps the targets, and so does one with nothing installed.
         assertEquals(allRetiredVoices, resolveRetirements(allRetirements) { true })
         assertEquals(allRetiredVoices, resolveRetirements(allRetirements) { false })
-
-        // The alias, the default voice and the record all say Alba: what the engine speaks.
-        val aliases = FakeAliasDao(listOf(alias("a1", azelma).copy(name = "Reader")))
-        val settings = FakeSettings(azelma)
-        migrateRetiredVoices(v21, aliases, MemoryVoiceDao(emptyList()), settings)
-        assertEquals(alba, aliases.getAll().first().single().voiceId)
-        assertEquals(alba, settings.defaultVoiceId.first())
-        assertEquals(
-            listOf(RetiredVoiceMove("Reader", azelma, alba), RetiredVoiceMove(null, azelma, alba)),
-            settings.retiredVoiceMoves.first(),
-        )
+        // Marius, a man's voice, still falls to Alba.
+        assertEquals(alba, resolveRetirements(allRetirements) { it in v21 }[PocketVoiceCatalog.voiceId("marius")])
     }
 
     @Test

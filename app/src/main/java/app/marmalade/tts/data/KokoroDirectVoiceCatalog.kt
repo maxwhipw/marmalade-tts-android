@@ -43,20 +43,22 @@ object KokoroDirectVoiceCatalog {
      * English → Pocket's consented donors by accent and gender: American
      * women → Mary, American men → Stephen, British women → Jenny, British
      * men → Ramone. Without that voice (no Pocket, or a v21 download with
-     * only Alba and Javert): Pocket's Alba for a woman, Javert for a man,
-     * then Kitten's first voice of the same gender (Rosie, Bruno), so a
-     * moved alias keeps speaking and sounds like what its record says.
+     * only Alba and Javert): the other woman donor (Jenny, Mary) for a
+     * woman, Javert for a man, then Kitten's first voice of the same gender
+     * (Rosie, Bruno), so a moved alias keeps speaking and sounds like what
+     * its record says. Never Alba for a woman (#198): Kyutai labels Alba's
+     * voice male, and so does [SharedVoices].
      */
     private fun english(): Map<String, Retirement> {
         val pocket = PocketVoiceCatalog::voiceId
-        val woman = listOf(pocket("alba"), KittenDirectVoiceCatalog.voiceId("Rosie"))
+        val rosie = KittenDirectVoiceCatalog.voiceId("Rosie")
         val man = listOf(pocket("javert"), KittenDirectVoiceCatalog.voiceId("Bruno"))
         val groups = listOf(
             "af_alloy af_aoede af_bella af_heart af_jessica af_kore af_nicole af_nova af_river af_sarah af_sky" to
-                Retirement(pocket("mary"), woman),
+                Retirement(pocket("mary"), listOf(pocket("jenny"), rosie)),
             "am_adam am_echo am_eric am_fenrir am_liam am_michael am_onyx am_puck am_santa" to
                 Retirement(pocket("stephen"), man),
-            "bf_alice bf_emma bf_isabella bf_lily" to Retirement(pocket("jenny"), woman),
+            "bf_alice bf_emma bf_isabella bf_lily" to Retirement(pocket("jenny"), listOf(pocket("mary"), rosie)),
             "bm_daniel bm_fable bm_george bm_lewis" to Retirement(pocket("ramone"), man),
         )
         return groups.flatMap { (keys, to) -> keys.split(' ').map { voiceId(it) to to } }.toMap()
