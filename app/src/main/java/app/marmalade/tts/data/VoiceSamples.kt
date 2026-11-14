@@ -26,12 +26,17 @@ object VoiceSampleSet {
     const val MANIFEST = "$ASSET_DIR/manifest.json"
 
     /**
-     * Voices that never get a sample: the two Hindi presets data-curator
-     * marked "no" (#200 replaces them). They still preview live.
+     * Voices that never get a sample; they still preview live. The two Hindi
+     * presets data-curator marked "no" (#200 replaces them), and two shared
+     * voices whose every Hindi take came out near-silent (peaks of -40 and
+     * -54 dBFS, against -13 to -26 for the rest, #204): a sample would freeze
+     * that.
      */
     val EXCLUDED: Set<String> = setOf(
         PocketLanguages.HINDI.voiceId("rasa_female"),
         PocketLanguages.HINDI.voiceId("rasa_male"),
+        PocketLanguages.HINDI.voiceId("jessica"),
+        PocketLanguages.HINDI.voiceId("pierre"),
     )
 
     /**

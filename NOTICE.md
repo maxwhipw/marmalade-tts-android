@@ -104,6 +104,7 @@ folder.
 | ONNX Runtime Mobile | Inference runtime | APK | MIT |
 | ONNX Runtime third-party notices | Libraries statically linked into ONNX Runtime (XNNPACK, protobuf, Abseil, FlatBuffers, Eigen, …) | APK (inside `libonnxruntime.so`) | Per entry, as published with ONNX Runtime 1.26.0 (MIT, BSD, Apache-2.0, **MPL-2.0** for Eigen, …) |
 | AudioSeal (Meta) | Audio watermark generator: marks all on-device speech | APK (`assets/watermark/`) | MIT (see [`LICENSES/audioseal.md`](LICENSES/audioseal.md)) |
+| Voice audition samples (#204) | A short clip of each offered voice saying its preview line, rendered by the app and watermarked | APK (`assets/voice-samples/`) | Per voice: the voice's own licence and credit (Pocket voices: [`LICENSES/pocket-voices.md`](LICENSES/pocket-voices.md), [`LICENSES/pocket-tts.md`](LICENSES/pocket-tts.md); Kokoro: [`LICENSES/kokoro-direct.md`](LICENSES/kokoro-direct.md), [`LICENSES/kokoro-de.md`](LICENSES/kokoro-de.md); Kitten: [`LICENSES/kitten-direct.md`](LICENSES/kitten-direct.md); Jenny (Dioco), Chaowen: [`LICENSES/vits-marmalade.md`](LICENSES/vits-marmalade.md)) |
 | Apache Commons Compress | Engine-bundle extraction | APK | Apache-2.0 |
 | Apache Commons IO | Stream helpers used by Commons Compress | APK | Apache-2.0 |
 | Apache Commons Lang | String helpers used by Commons Compress | APK | Apache-2.0 |

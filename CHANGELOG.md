@@ -88,6 +88,12 @@ Brazilian Portuguese, and speech made on the phone carries a watermark.
   changes?". With nothing changed it closes as before.
 
 ### Changed
+- **Voice previews start at once** (#204): the app now includes a short
+  recording of every voice saying its preview line (658 voices, about 4.3 MB),
+  made by the app itself and watermarked like all on-device speech. Previewing
+  a voice whose engine is installed plays the recording instead of loading
+  the engine. Voices without one (developer-mode voices, and Hindi's Rasa,
+  Jessica and Pierre) preview as before.
 - **The app now always picks the number of ONNX threads itself**: the thread
   setting is gone from Advanced settings, and a number chosen there earlier is
   cleared on update. Tests showed more threads rarely make speech faster,
