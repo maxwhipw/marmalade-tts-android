@@ -25,7 +25,9 @@ A voice that leaves the library (a donor withdraws, or it's excluded) must be
 listed in config.json's `retired` (key -> the key that replaces it, or null
 for each engine's default voice): the app deletes its rows and moves every
 alias on it to the replacement. The sync stops if a voice the last sync
-shipped is gone and not retired.
+shipped is gone and not retired. Null is for a man's voice only (its
+manifest, any status, says so): the default of English and Kyutai's
+languages, Alba, is a man's voice, and a woman's never moves to one (#198).
 
 --keep-keys syncs metadata only (#184): the voices library.json already ships,
 with their accents, names and credits as the library has them now, and none of
@@ -141,9 +143,10 @@ def main():
         check(isinstance(pin["duration_s"], (int, float)) and pin["duration_s"] > 0, f"recording_overrides {key}: bad duration_s")
         check(pin["note"].strip(), f"recording_overrides {key}: say in note why the pin exists")
 
-    voices, skipped, pins = [], [], []
+    voices, skipped, pins, genders = [], [], [], {}
     for f in sorted((lib / "voices").glob("*.json")):
         m = json.loads(f.read_text())
+        genders[m["key"]] = m["gender"]
         if m["status"] != "ready":
             continue
         key = m["key"]
@@ -200,6 +203,9 @@ def main():
     for key, to in retired.items():
         check(key not in live, f"retired {key} is still shipped (library or kept)")
         check(to is None or to in keys, f"retired {key}: replacement {to!r} isn't a shipped library voice")
+        check(to is not None or genders.get(key) == "male",
+              f"retired {key}: name a replacement; null (each engine's default, mostly Alba, a man's voice) is for a man's voice only")
+        check(genders.get(key) != "female" or genders[to] != "male", f"retired {key} is a woman's voice: {to} is a man's")
     gone = sorted({v["key"] for v in previous} - live - set(retired))
     check(not gone, f"{', '.join(gone)} left the library; add each to config.json's retired (key -> replacement or null)")
     was = {v["key"]: v for v in previous}

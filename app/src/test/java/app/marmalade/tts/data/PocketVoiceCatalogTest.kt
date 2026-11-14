@@ -92,10 +92,10 @@ class PocketVoiceCatalogTest {
     }
 
     @Test
-    fun `the developer twin retires the VCTK voices onto its own Alba, having no Mary`() {
+    fun `the developer twin retires the VCTK voices onto production Pocket's Mary, having no woman's voice (#198)`() {
         for (key in PocketVoiceCatalog.VCTK_VOICE_KEYS) {
             assertEquals(
-                PocketDevVoiceCatalog.voiceId("alba"),
+                PocketVoiceCatalog.voiceId("mary"),
                 PocketDevVoiceCatalog.retiredVoices[PocketDevVoiceCatalog.voiceId(key)],
             )
         }

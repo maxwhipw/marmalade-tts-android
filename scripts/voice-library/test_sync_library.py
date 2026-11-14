@@ -231,5 +231,41 @@ class RecordingOverridesTest(SyncFixture):
             self.assertIn(why, r.stderr)
 
 
+class RetiredTest(SyncFixture):
+    """A woman's voice that leaves the library never moves to a man's voice (#198)."""
+
+    def setUp(self):
+        super().setUp()
+        bert = {**manifest("bert"), "gender": "male"}
+        r = self.sync([manifest("anna"), bert, manifest("carl")], CONSENTED)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        # anna leaves the library; her manifest stays, withdrawn.
+        (self.lib / "voices/anna.json").write_text(json.dumps({**manifest("anna"), "status": "withdrawn"}))
+        self.rest = [bert, manifest("carl")]
+
+    def test_a_woman_needs_a_replacement_that_isnt_a_man(self):
+        for to, why in ((None, "null (each engine's default"), ("bert", "retired anna is a woman's voice: bert is a man's")):
+            self.configure(retired={"anna": to})
+            r = self.sync(self.rest, CONSENTED)
+            self.assertNotEqual(r.returncode, 0, to)
+            self.assertIn(why, r.stderr)
+        self.configure(retired={"anna": "carl"})
+        r = self.sync(self.rest, CONSENTED)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_null_needs_a_manifest_that_says_man(self):
+        (self.lib / "voices/anna.json").unlink()
+        self.configure(retired={"anna": None})
+        r = self.sync(self.rest, CONSENTED)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("null (each engine's default", r.stderr)
+
+    def test_null_is_for_a_man_whose_manifest_says_so(self):
+        (self.lib / "voices/bert.json").write_text(json.dumps({**manifest("bert"), "gender": "male", "status": "withdrawn"}))
+        self.configure(retired={"anna": "carl", "bert": None})
+        r = self.sync([manifest("carl")], CONSENTED)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

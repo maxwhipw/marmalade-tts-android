@@ -55,10 +55,14 @@ class VoiceCatalogOrderingTest {
         val rita = "pocket-tts-es:rita"
         assertEquals(rita, targets[k.voiceId("ef_dora")])
         assertEquals(rita, targets[k.voiceId("em_alex")])
-        // Without the donor: a v21 Pocket's Alba (women) or Javert (men), then Kitten of the same gender.
+        // Without the donor: the other woman donor (women; never Alba, #198) or Javert (men), then Kitten of the same gender.
         assertEquals(
-            listOf(PocketVoiceCatalog.voiceId("alba"), KittenDirectVoiceCatalog.voiceId("Rosie")),
+            listOf(PocketVoiceCatalog.voiceId("jenny"), KittenDirectVoiceCatalog.voiceId("Rosie")),
             k.retirements.getValue(k.voiceId("af_bella")).fallbacks,
+        )
+        assertEquals(
+            listOf(PocketVoiceCatalog.voiceId("mary"), KittenDirectVoiceCatalog.voiceId("Rosie")),
+            k.retirements.getValue(k.voiceId("bf_emma")).fallbacks,
         )
         assertEquals(
             listOf(PocketVoiceCatalog.voiceId("javert"), KittenDirectVoiceCatalog.voiceId("Bruno")),

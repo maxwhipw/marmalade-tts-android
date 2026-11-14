@@ -62,19 +62,16 @@ data class Retirement(val target: String, val fallbacks: List<String> = emptyLis
 /**
  * A Pocket retirement on [target]'s engine: that engine's default voice is
  * the fallback (#160: a v21 English Pocket has no Mary and speaks a missing
- * voice as Alba, #44, so the alias, the moves record and the sound agree).
+ * voice as Alba, #44, so the alias, the moves record and the sound agree),
+ * but a woman's never a man's (#198, [PocketLanguages.fallbackKeysFor]): on a
+ * download without Mary, a VCTK woman takes Jenny, then Kitten's Rosie, and
+ * without those waits on Mary.
  */
 private fun pocketRetirement(target: String): Retirement {
     val engine = target.substringBefore(':')
-    val default = "$engine:${pocketDefaultKey(engine)}"
-    return Retirement(target, listOfNotNull(default.takeIf { it != target }))
+    val gender = SharedVoices.byKey(target.substringAfter(':'))?.gender
+    return Retirement(target, PocketLanguages.fallbackKeysFor(engine, gender).map { "$engine:$it" } - target)
 }
-
-/**
- * The voice a Pocket [engine] speaks a missing voice as: a language's own
- * default (#172's Hindi and Japanese), else Alba.
- */
-private fun pocketDefaultKey(engine: String): String = PocketLanguages.defaultVoiceKeyFor(engine)
 
 /**
  * Every catalog's retired voices (retired id → [Retirement]): what

@@ -67,7 +67,7 @@ class SharedVoicesTest {
     }
 
     @Test
-    fun `a voice that left the library retires to its replacement where the engine offers it, else the engine's default`() {
+    fun `a voice that left the library retires to its replacement where the engine offers it, else the engine's fallback for its gender`() {
         val en = PocketVoiceCatalog.ENGINE
         val ja = PocketLanguages.JAPANESE.engine
         val hi = PocketLanguages.HINDI.engine
@@ -76,7 +76,7 @@ class SharedVoicesTest {
         assertEquals("$en:alba", retired["$en:gone_too"])
         assertEquals("$hi:rasa_female", retired["$hi:gone_too"])
         assertEquals("$ja:kurage", retired["$ja:gone_ja"])
-        assertEquals("kurage is Japanese's own", "$en:alba", retired["$en:gone_ja"])
+        assertEquals("kurage is Japanese's own; a woman's never Alba (#198)", "$en:mary", retired["$en:gone_ja"])
         assertEquals(3 * SharedVoices.engines.size, retired.size)
         // What ships: no retired key is still offered, every replacement is a library voice.
         assertTrue(VoiceLibraryData.retired.keys.none { SharedVoices.byKey(it) != null })
