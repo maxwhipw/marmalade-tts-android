@@ -27,15 +27,12 @@ object VoiceSampleSet {
     const val MANIFEST = "$ASSET_DIR/manifest.json"
 
     /**
-     * Voices that never get a sample, with why; they still preview live. Two
-     * shared voices whose every Hindi take came out near-silent (peaks of -40
-     * and -54 dBFS, against -13 to -26 for the rest): a sample would freeze
-     * that.
+     * Voices that never get a sample, with why; they still preview live. None
+     * today: a shared voice a Pocket language's model can't speak isn't
+     * offered there at all ([PocketLanguage.excludedVoices]: Hindi Jessica
+     * and Pierre, #206), so it has no sample to leave out.
      */
-    val EXCLUDED: Map<String, String> = mapOf(
-        PocketLanguages.HINDI.voiceId("jessica") to "near-silent on Hindi, #206",
-        PocketLanguages.HINDI.voiceId("pierre") to "near-silent on Hindi, #206",
-    )
+    val EXCLUDED: Map<String, String> = emptyMap()
 
     /** Voice packs none of whose voices get a sample, with why. */
     val EXCLUDED_PACKS: Map<String, String> = mapOf(
