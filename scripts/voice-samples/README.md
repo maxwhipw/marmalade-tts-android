@@ -23,9 +23,18 @@ The app renders them itself, so they are what the app says:
    TTS path: the engines at their defaults (Pocket at temperature 0.3), the
    AudioSeal mark (0x4D54) added by the app as for any on-device speech.
 2. `render.py encode` trims edge silence, encodes Ogg Opus (32 kbit/s, 120 ms
-   frames, `-application voip`, bit-exact), runs the AudioSeal detector on
+   frames, `-application audio`, bit-exact), runs the AudioSeal detector on
    every decoded clip (fails below 0.9 of frames marked), and writes the
    clips plus `manifest.json` (file, text, sha256, duration, detector score).
+
+What keeps the mark (measured on #204's first run, where 341 of 660 clips
+fell under 0.9): the head cut starts on AudioSeal's 20 ms grid, and a clip
+whose mark it still weakens keeps its lead-in; `-application voip` cost the
+mark on some voices, `audio` doesn't, at the same size. The speech ends at
+the first silence of 1.2 s or more (Pocket Japanese can leave a click
+seconds after the line). A take that never rises above -30 dBFS fails the
+run: re-render it, and if it stays near-silent, the voice goes in
+`VoiceSampleSet.EXCLUDED` (Hindi Jessica and Pierre, #204).
 
 Pocket samples at random, so a re-render gives a different take of the same
 line; the procedure and settings are what's reproducible. Encoding the same
