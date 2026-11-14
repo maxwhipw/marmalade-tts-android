@@ -42,6 +42,27 @@ class PocketEosGateTest {
     }
 
     @Test
+    fun `a crossing that holds above the threshold through the window is a real end`() {
+        // Pocket Japanese (#207, aiste, seed 5 of the preview line): the logit jumps to just under 0 at the
+        // end of the text and stays there; the peak never reaches the confirmation level.
+        val logits = speech + listOf(-0.01f, -0.17f, -0.39f, -0.53f, -0.75f, -0.74f, -0.77f) + List(20) { -1.5f }
+        val gate = PocketEosGate(framesAfterEos = 5)
+        assertEquals(25, framesRendered(gate, logits))
+        assertEquals(20, gate.firedAt)
+        assertEquals(emptyList<Pair<Int, Float>>(), gate.rejected)
+    }
+
+    @Test
+    fun `a crossing that dips below the threshold inside the window is still ignored`() {
+        // Pocket Japanese (#207, anil, seed 15): a crossing mid-text that sinks on its third frame, then the real end.
+        val logits = speech + listOf(-1.37f, -3.63f, -5.48f) + speech + listOf(-0.71f, -0.12f, -0.27f) + List(20) { -1f }
+        val gate = PocketEosGate(framesAfterEos = 5)
+        assertEquals(48, framesRendered(gate, logits))
+        assertEquals(43, gate.firedAt)
+        assertEquals(listOf(20 to -1.37f), gate.rejected)
+    }
+
+    @Test
     fun `the old rule is a confirmation level at the threshold`() {
         val logits = speech + listOf(-3.4f, -7.8f, -8.2f) + speech + listOf(13.1f)
         val gate = PocketEosGate(framesAfterEos = 3, confirmLogit = PocketEosGate.THRESHOLD)
