@@ -48,9 +48,9 @@ voice owner who released it for speech synthesis:
   **CC-BY-4.0**. The reference clips are the published samples of **Indic
   Tiny TTS: Hindi** by **Sulabh Katiyar**, CC-BY-4.0.
 - **Japanese** — "Kurage", "Mahiro" and "Ei": **黄琴海月・黄琴まひろ・黄琴影
-  ITAコーパス読み上げ音声** (CV.黄鏡博人, れぷりかどーる), CC-BY-4.0.
+  MANAコーパス読み上げ音声** (CV.黄鏡博人, れぷりかどーる), CC-BY-4.0.
   "FM44": **FM44 CORPUS** by **f-matano44**, CC-BY-4.0. "Matsukaze": **松風**'s
-  ITA corpus readings, CC-BY. "Ritsu": **波音リツ** by **カノン** (Canon),
+  MANA corpus readings, CC-BY. "Ritsu": **波音リツ** by **カノン** (Canon),
   whose terms need no credit; thank you all the same.
 
 The upstream `cosette` (Expresso) and `jean` (EARS) voices are

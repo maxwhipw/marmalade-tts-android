@@ -590,12 +590,12 @@ object LicenseCatalog {
             shipsIn = "Engine bundle",
             licenseId = "CC-BY-4.0",
             copyright = listOf(
-                "黄琴海月・黄琴まひろ・黄琴影 ITAコーパス読み上げ音声 (CV.黄鏡博人, れぷりかどーる, " +
+                "黄琴海月・黄琴まひろ・黄琴影 MANAコーパス読み上げ音声 (CV.黄鏡博人, れぷりかどーる, " +
                     "https://replicadoll.studio.site/) (Kurage, Mahiro, Ei)",
                 "FM44 CORPUS by f-matano44 (https://gitlab.com/f-matano44/fm44-corpus) (FM44)",
-                "松風 ITAコーパス読み上げ音声 (Matsukaze): CC BY, version not stated, taken as 4.0",
+                "松風 MANAコーパス読み上げ音声 (Matsukaze): CC BY, version not stated, taken as 4.0",
             ),
-            note = "Each reference is a 11–14 second cut from the published readings, levelled to -19 LUFS.",
+            note = "Each reference joins five or six of the published readings (the MANA corpus's SETSUZOKU lines), 11–14 seconds, levelled to -19 LUFS.",
         ),
         Component(
             key = "pocket-ja-voice-ritsu",
