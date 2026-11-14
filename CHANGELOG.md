@@ -200,6 +200,12 @@ Brazilian Portuguese, and speech made on the phone carries a watermark.
   Camille, and one on Pierre to Erick, and the voices-changed card says why.
 
 ### Fixed
+- **Pocket Japanese no longer runs on after the end of a sentence** (#207).
+  In about 2% of sentences with voices from other languages (5% of the voice
+  preview line), it went on for about 3 seconds more of near-silence,
+  sometimes with a repeated word or a filler sound, before it stopped. The
+  check that decides where speech ends now also accepts the way the Japanese
+  model signals an end.
 - **English text keeps its period at the end of the line on Hebrew, Arabic
   and Persian phones** (#161). The app isn't translated into those languages,
   so it shows English there, but its text was laid out right to left with the
