@@ -286,8 +286,8 @@ Each voice is a consented reference recording. Up to v34 the bundle carried
 it in `voices/<key>.wav` with its embedding in `voice_cache/<key>.emb`
 (through the bundle's own encoder), each under the voice's licence and the
 weights' CC-BY-4.0. Since #203 the APK carries the Japanese voices as shared
-latents (under each voice's licence), and the two Hindi voices are not
-shipped.
+latents (under each voice's licence), except Ritsu, which is not shipped, nor
+are the two Hindi voices.
 
 | Voice | Source | Licence |
 |---|---|---|

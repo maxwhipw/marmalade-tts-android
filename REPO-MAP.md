@@ -755,7 +755,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   (`val_419`), and the rest of the encoder carries the same weights in all
   nine (Hindi's and Japanese's exports fold a few reshape shapes into
   constants). So the APK carries each voice once as a `[frames, 32]` float32
-  latent (`assets/pocket-voices/latents.bin`, 77 voices 1.2 MB; key → offset
+  latent (`assets/pocket-voices/latents.bin`, 75 voices 1.2 MB; key → offset
   and frames in the generated `PocketVoiceLatentsData.kt`), and a v35
   download only its W (`speaker_proj.npy`, 128 KB; no `voices/`,
   `voice_cache/` or encoder; `bundle.json` has no `predefined_voices` and
@@ -774,9 +774,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `mimi_encoder` opens only on that last step, never at load (v35 has none;
   −60 to −80 MB on the 6a per #202). `PocketVoiceFiles.has` and both install
   checks accept a latent plus the projection; a damaged projection is Corrupt.
-  config.json's `withheld` (rasa_female, rasa_male until #200: data-curator
-  #86 says no in any form) gets no latent, and pre_upload_check fails if one
-  appears. An embedding differing by ~1e-6 still gives a different seeded
+  config.json's `withheld` gets no latent (rasa_female, rasa_male until #200:
+  data-curator #86 says no in any form; jenny and ritsu, custom licence
+  terms, parked by Max 2026-11-14, #205); the app still lists them in code
+  (rows, retirements, #198's Mary-then-Jenny fallback) until #205/#200, so
+  pre_upload_check fails on a withheld latent and release-smoke refuses to
+  run while one is still offered (`--allow-withheld` for branch tests). An embedding differing by ~1e-6 still gives a different seeded
   take (same voice).
   **A voice that leaves the library** (a donor withdraws; consent) goes in
   config.json's `retired` (key → replacement key, or null for each engine's

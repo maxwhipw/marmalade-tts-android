@@ -173,11 +173,15 @@ class NoticesTest(SyncFixture):
         self.assertEqual(fp(before), fp(after))
         self.assertNotEqual(before, after)
 
-    def test_a_withheld_voice_that_is_ready_stops_the_sync(self):
-        self.configure(withheld={"bert": "synthetic clip"})
+    def test_a_withheld_voice_keeps_its_notice_but_leaves_the_licence_table(self):
+        self.configure(withheld={"bert": "parked"})
         r = self.sync([manifest("anna"), manifest("bert")], CONSENTED)
-        self.assertNotEqual(r.returncode, 0)
-        self.assertIn("withheld voices are ready in the library: bert", r.stderr)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        kt = (self.tmp / "repo/app/src/main/java/app/marmalade/tts/data/VoiceLibraryData.kt").read_text()
+        self.assertIn('"bert" to VoiceNotice(', kt)
+        md = (self.tmp / "repo/LICENSES/pocket-voices.md").read_text()
+        self.assertIn("| `anna` |", md)
+        self.assertNotIn("| `bert` |", md)
 
     def test_a_kept_voice_gets_a_row_from_its_manifest(self):
         pending = {**manifest("kira"), "status": "pending-max", "credit": "Kira Corpus, CC0"}

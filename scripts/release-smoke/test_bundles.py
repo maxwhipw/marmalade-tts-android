@@ -47,5 +47,15 @@ class BundleCheckTest(unittest.TestCase):
         self.assertEqual(bundles.key(vits, None, vits), vits)
 
 
+class WithheldTest(unittest.TestCase):
+    """#203: a release can't ship while the app offers a voice the build withholds."""
+
+    def test_a_withheld_voice_the_app_offers_blocks(self):
+        library = {"voices": [{"key": "anna"}, {"key": "jenny"}]}
+        config = {"kept": {"ritsu": {}, "alba": {}}, "withheld": {"jenny": "parked", "ritsu": "parked", "gone": "x"}}
+        self.assertEqual(bundles.withheld_offered(config, library), ["jenny", "ritsu"])
+        self.assertEqual(bundles.withheld_offered({"kept": {}, "withheld": {}}, library), [])
+
+
 if __name__ == "__main__":
     unittest.main()

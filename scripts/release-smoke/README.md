@@ -11,6 +11,11 @@ device shows: JNI, missing assets, classes R8 stripped.
 
 `release-smoke.py`:
 
+0. Refuses to run (exit 2) while the app still offers a Pocket voice that
+   `scripts/voice-library/config.json` withholds from the build (#203: no
+   latent ships for it, so no v35 download can speak it). Its follow-up
+   (#205; #200 for the Hindi voices) replaces or retires it first.
+   `--allow-withheld` runs anyway, for branch testing only, never a release.
 1. Finds the test phone (a Pixel 6a by default; any other model is refused)
    and holds the shared phone lock (`~/.cache/pixel8a-bench.lock`) for the
    whole run.

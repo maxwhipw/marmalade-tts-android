@@ -8,7 +8,7 @@ latent times that language's W: the APK ships the latents once (~16 KB a voice),
 and each language download ships only its W (`speaker_proj.npy`, build_bundles.py).
 
 For every voice the app ships (library.json, plus config.json's `kept` voices on
-any engine, minus `withheld`):
+any engine, minus `withheld`, which the app may still list but can't speak):
   1. the guard: its clip's sha256 must match the recorded one, and no VCTK clip
      (build_bundles.FORBIDDEN);
   2. the clip is prepared exactly as the app prepares a reference
@@ -65,14 +65,12 @@ GOLDEN = {"voices": ["alba", "mary", "kurage"], "columns": 8}
 def shipped_voices(library, config):
     """key -> (clip path on this machine, recording sha256): library voices, then kept ones, minus withheld."""
     withheld = config.get("withheld", {})
-    voices = {v["key"]: (v["clip_path"], v["sha256"]) for v in library}
+    voices = {v["key"]: (v["clip_path"], v["sha256"]) for v in library if v["key"] not in withheld}
     for key, k in config["kept"].items():
         if key in voices or key in withheld:
             continue
         check("clip_path" in k, f"kept {key}: needs a clip_path (or a withheld entry)")
         voices[key] = (k["clip_path"], k["sha256"])
-    leaked = sorted(set(voices) & set(withheld))
-    check(not leaked, f"withheld voices in library.json: {', '.join(leaked)}; take them out with a resync")
     return dict(sorted(voices.items()))
 
 

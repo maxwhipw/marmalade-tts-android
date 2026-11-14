@@ -90,7 +90,7 @@ Brazilian Portuguese, and speech made on the phone carries a watermark.
 ### Changed
 - **Pocket voices come with the app, and Pocket downloads are about 50 MB
   smaller** (#203): every Pocket voice now ships inside the app as one small
-  file shared by all Pocket languages (77 voices, about 1.2 MB together), and
+  file shared by all Pocket languages (75 voices, about 1.2 MB together), and
   a language's download carries only the part of its model that turns those
   into its voices. English Pocket's download goes from 118 MB to 91 MB, and
   the language downloads are 88 to 91 MB (Hindi 119 MB). A new or changed

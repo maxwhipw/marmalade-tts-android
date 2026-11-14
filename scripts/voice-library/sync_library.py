@@ -50,13 +50,14 @@ config.json's accent_regions is the table the app's accent-region tier reads
 (`SharedVoices`, #184): a speaker whose accent region belongs to an engine's
 language comes right after that engine's natives.
 
-Notices (#203): every voice the app ships (the ready ones and config.json's
-`kept`, minus `withheld`) needs a row in data-curator's redistribution table
-(config.json's `attribution_table`, a path in the data-curator repo, read at
-its HEAD): the public source link (its "Source:" URL) and the change note
+Notices (#203): every voice the app lists (the ready ones and config.json's
+`kept`, withheld ones included: the app still names them) needs a row in
+data-curator's redistribution table (config.json's `attribution_table`, a
+path in the data-curator repo, read at its HEAD): the public source link (its "Source:" URL) and the change note
 ("Clip ... by Marmalade.", which CC0 rows leave out) go into
 `VoiceLibraryData.notices` (the in-app licence screen) and the licence table.
-The sync stops on a shipped voice without a row.
+The sync stops on a voice without a row. The licence table leaves out
+config.json's `withheld` voices: no latent of theirs ships.
 
 usage: sync_library.py [--library ~/coding/data-curator/library] [--keep-keys [--update-recordings]]
 """
@@ -249,9 +250,7 @@ def main():
         check(not moved, f"--keep-keys: {', '.join(v['key'] for v in moved)} changed recording; "
                          "take them with --update-recordings and rebuild the latents")
     withheld = config.get("withheld", {})
-    leaked = sorted(set(keys) & set(withheld))
-    check(not leaked, f"withheld voices are ready in the library: {', '.join(leaked)}; exclude them in config.json too")
-    kept = {k: manifests.get(k) for k in config["kept"] if k not in withheld and k not in keys}
+    kept = {k: manifests.get(k) for k in config["kept"] if k not in keys}
     no_manifest = sorted(k for k, m in kept.items() if m is None)
     check(not no_manifest, f"kept voices without a library manifest (their notice comes from it): {', '.join(no_manifest)}")
     missing = sorted(k for k in list(keys) + list(kept) if k not in rows)
@@ -369,7 +368,7 @@ def main():
         lic = config["licences"].get(m["licence"], {"short": None})
         rows_md.append((key, m["display_name_proposed"] + " *", m["accent"] or m["language"], m["licence"],
                         strip_licence(m["credit"], m["licence"], lic["short"]), config["kept"][key]["sha256"]))
-    for key, name, lang, licence, credit, sha in rows_md:
+    for key, name, lang, licence, credit, sha in [r for r in rows_md if r[0] not in withheld]:
         n = shipped_notices[key]
         md.append(f"| `{key}` | {name} | {lang} | {licence} | {credit} | {n['source']} | "
                   f"{n['change'] or ''} | `{sha[:16]}…` |")

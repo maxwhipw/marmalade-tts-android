@@ -531,12 +531,12 @@ object LicenseCatalog {
         Component(
             key = "pocket-voice-jenny",
             name = "Pocket TTS voice Jenny (Dioco)", role = "Reference voice prompt",
-            shipsIn = POCKET_VOICE_SHIPS_IN,
+            shipsIn = "Engine bundle",
             licenseId = "Custom attribution",
             copyright = listOf(
                 "jenny-tts-dataset: Copyright (c) Jenny / dioco-group " +
                     "(https://github.com/dioco-group/jenny-tts-dataset)",
-            ) + voiceNoticeLines("jenny"),
+            ),
             textAsset = "pocket-jenny.txt",
             note = "A 17-second reference cut from the dataset's recordings. " +
                 "The dataset's attribution term requires the voice be called " +
@@ -600,9 +600,9 @@ object LicenseCatalog {
         Component(
             key = "pocket-ja-voice-ritsu",
             name = "Pocket TTS Japanese voice Ritsu", role = "Reference voice prompt",
-            shipsIn = POCKET_VOICE_SHIPS_IN,
+            shipsIn = "Engine bundle",
             licenseId = "Canon voice terms",
-            copyright = listOf("波音リツ — カノン (https://www.canon-voice.com/)") + voiceNoticeLines("ritsu"),
+            copyright = listOf("波音リツ — カノン (https://www.canon-voice.com/)"),
             textAsset = "pocket-ritsu.txt",
             note = "Commercial use and redistribution allowed; no credit required, given anyway.",
         ),
@@ -683,7 +683,9 @@ object LicenseCatalog {
      * voice's public source and the change made to its clip
      * ([voiceNoticeLines], #203). Jenny keeps her own entry above (bespoke
      * terms); Alba and #172's voices are written by hand above too, with the
-     * same generated source lines. LICENSES/pocket-voices.md has the per-voice table.
+     * same generated source lines (not Jenny's and Ritsu's: withheld since
+     * #203, their follow-up decides their entries). LICENSES/pocket-voices.md
+     * has the per-voice table.
      */
     private fun sharedVoiceComponents(): List<Component> =
         SharedVoices.all.filter { it.licenseId != null && it.licenseId != "Custom attribution" }
