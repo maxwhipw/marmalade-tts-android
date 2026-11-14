@@ -187,6 +187,10 @@ Brazilian Portuguese, and speech made on the phone carries a watermark.
   Jenny or Kitten's Rosie until Pocket is updated).
 - **The Norwegian voice pack (developer mode) is gone** (#160), for the same
   reason; a downloaded copy is deleted, and its voices move to Jenny.
+- **Pocket Hindi no longer offers Jessica or Pierre** (#206): the Hindi model
+  comes out almost silent with these two voices, while every other language
+  speaks them as before. A Hindi alias or default voice on Jessica moves to
+  Camille, and one on Pierre to Erick, and the voices-changed card says why.
 
 ### Fixed
 - **English text keeps its period at the end of the line on Hebrew, Arabic

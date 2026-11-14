@@ -34,7 +34,10 @@ its entry here in the same change.
   this one, like Ramone's `en-DE`, English with a German accent, on German
   Pocket), then speakers of **related languages**, then the rest. A
   non-native voice keeps its speaker's **accent**, which the pickers show.
-  Code: `SharedVoices` in `data/SharedVoices.kt`.
+  A language whose model can't speak a voice **excludes** it (#206: Hindi,
+  Jessica and Pierre): that engine doesn't list it, and retires it there to
+  a replacement of the same gender. Code: `SharedVoices` in
+  `data/SharedVoices.kt`, `PocketVoiceExclusion` in `data/PocketLanguages.kt`.
 - **Voice.** One speaker an engine can speak as, e.g. Kokoro "Heart" or
   Pocket "Alba".
 - **Preview line.** The short sentence a voice preview speaks, "Hello, I'm
@@ -45,7 +48,9 @@ its entry here in the same change.
   default voice, apps asking for it by name). Retired for quality (Pocket
   Marius) or for consent: a shipped voice needs its speaker's agreement to
   becoming an app voice, so voices whose speakers never agreed are retired
-  (#160), and Kokoro is being replaced in every language (#171). The
+  (#160), and Kokoro is being replaced in every language (#171). A voice
+  can also be retired on one engine only, when that language excludes it
+  (#206). The
   replacement may be on another engine, with fallbacks for an install that
   lacks it; a move that landed on a fallback remembers its *intended*
   voice and finishes once that is downloaded. Code: `Retirement`,
@@ -54,7 +59,9 @@ its entry here in the same change.
   some of the user's voices off retired ones: which alias (or the default
   voice) now uses what, a way to choose another, and OK, which clears it
   for good (#170). When a new voice needs an engine that isn't installed it
-  offers that download, size first. Code: `VoiceChangeCard` in `ui/screen/`.
+  offers that download, size first. A move off a language's excluded voice
+  gets its own title and line (#206), not the removal's consent wording.
+  Code: `VoiceChangeCard` in `ui/screen/`.
 - **Alias.** A user-named bundle of a voice, a speed and an effect, e.g.
   "Steady narrator". Apps and the reader speak through aliases, not raw
   voices. In code it is `VoiceAlias`; the UI components call it a

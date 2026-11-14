@@ -749,6 +749,19 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   recordings the app names, in `latents.json`, so a resync without a latents
   rebuild fails the gate; every engine's default voice has a latent unless
   withheld; every latent voice has a notice).
+  **Language exclusions** (#206): a voice one language's model can't speak
+  goes in that `PocketLanguage`'s `excludedVoices` (key, same-gender
+  replacement, reason with the issue). `SharedVoices.forEngine` drops it on
+  that engine only, `PocketLanguage.retiredVoices` retires it there to the
+  replacement (so `allRetirements` moves aliases and the default voice, and
+  the reseed's prune keeps the row until then), `PocketEngine.voiceToRender`
+  maps a direct request the same way, and the voices-changed card tells the
+  move as a language fit (`VoiceChangeReason.LANGUAGE`), not a consent
+  removal. Today: Hindi Jessica → Camille, Pierre → Erick. Saryps Labs'
+  Hindi falls into near-silence with no EOS on those two clips at every
+  temperature (worse at low ones; a crop of the clip's first ~6 s speaks), so
+  it's model × voice, not our pipeline; the evidence is on Forgejo #206 and
+  the repro scripts in hub `~/coding/scratch/c206/`.
 - **Shared voice latents** (#203, #202's option A; `engine/pocket/PocketVoiceLatents.kt`):
   every Pocket language's `mimi_encoder` ends in a bias-free
   `MatMul(latent, W)`, W the language's `[32, 1024]` speaker projection
