@@ -7,12 +7,13 @@ ships) and `library/related-languages.json`, and writes:
   app/src/main/java/app/marmalade/tts/data/VoiceLibraryData.kt
       the voices and the related-language table, as Kotlin (generated)
   scripts/voice-library/library.json
-      what build_bundles.py needs: key, clip path, sha256 (generated)
+      what build_latents.py needs: key, clip path, sha256 (generated)
   LICENSES/pocket-voices.md
       the per-voice licence table (generated)
 
 Adding voices later is a data change: data-curator marks them ready, you run
-this, then build_bundles.py on the build machine, then commit what both wrote.
+this, then build_latents.py on the build machine (the voices ride in the APK
+since #203; the engine downloads don't change), then commit what both wrote.
 config.json maps licence strings to the app's licence ids and lists ready
 voices the app can't ship yet (the app must carry every voice's licence text);
 an unknown licence stops the sync.
@@ -32,22 +33,30 @@ languages, Alba, is a man's voice, and a woman's never moves to one (#198).
 --keep-keys syncs metadata only (#184): the voices library.json already ships,
 with their accents, names and credits as the library has them now, and none of
 the newly ready voices. It stops if any of them changed its recording (sha256
-or clip path), so the built bundles stay valid without a rebuild.
+or clip path), so the built latents stay valid without a rebuild.
 --keep-keys --update-recordings (#187) also takes the library's new recordings
-for those same voices, and lists each one that changed: the bundles then need
-a rebuild (build_bundles.py) before the app's tests pass again.
+for those same voices, and lists each one that changed: the latents then need
+a rebuild (build_latents.py) before the app's tests pass again.
 
 config.json's recording_overrides (#187) pins a voice to a recording other
 than the one its manifest names (key -> clip_path, sha256, duration_s, note):
 the plain clip of a donor whose manifest names the enhanced one, or a trimmed
 cut, without editing data-curator's manifests. A pin replaces the manifest's
-recording everywhere the sync writes it (library.json, so build_bundles.py
+recording everywhere the sync writes it (library.json, so build_latents.py
 checks and ships the pinned file; the Kotlin sha; the licence table). A pin
 for a voice the sync doesn't ship stops it.
 
 config.json's accent_regions is the table the app's accent-region tier reads
 (`SharedVoices`, #184): a speaker whose accent region belongs to an engine's
 language comes right after that engine's natives.
+
+Notices (#203): every voice the app ships (the ready ones and config.json's
+`kept`, minus `withheld`) needs a row in data-curator's redistribution table
+(config.json's `attribution_table`, a path in the data-curator repo, read at
+its HEAD): the public source link (its "Source:" URL) and the change note
+("Clip ... by Marmalade.", which CC0 rows leave out) go into
+`VoiceLibraryData.notices` (the in-app licence screen) and the licence table.
+The sync stops on a shipped voice without a row.
 
 usage: sync_library.py [--library ~/coding/data-curator/library] [--keep-keys [--update-recordings]]
 """
@@ -105,6 +114,25 @@ def pinned(manifest, overrides):
     return {**manifest, **{k: pin[k] for k in ("clip_path", "sha256", "duration_s")}}
 
 
+ROW = re.compile(r"(?m)^\| `([a-z0-9_]+)` \|(.*)\|\s*$")
+SOURCE = re.compile(r"Source: (\S+)")
+CHANGE = re.compile(r"(Clip [^.]*?by Marmalade\.)")
+
+
+def notices(table):
+    """data-curator's redistribution table -> key -> {"source": URL, "change": note or None}: its
+    last column, the paste-ready attribution string, names the source once and (unless CC0) the change."""
+    out = {}
+    for key, rest in ROW.findall(table):
+        attribution = rest.split(" | ")[-1]
+        source = SOURCE.findall(attribution)
+        if len(source) != 1:
+            continue
+        change = CHANGE.findall(attribution)
+        out[key] = {"source": source[0].rstrip(".,;"), "change": change[0] if len(change) == 1 else None}
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--library", type=Path, default=Path.home() / "coding/data-curator/library")
@@ -123,6 +151,12 @@ def main():
     if dirty:
         sys.exit(f"{lib} has uncommitted changes; sync from a commit")
 
+    top = subprocess.run(["git", "-C", str(lib), "rev-parse", "--show-toplevel"],
+                         capture_output=True, text=True, check=True).stdout.strip()
+    table = subprocess.run(["git", "-C", top, "show", f"HEAD:{config['attribution_table']}"],
+                           capture_output=True, text=True)
+    check(table.returncode == 0, f"no {config['attribution_table']} at data-curator HEAD: {table.stderr.strip()}")
+    rows = notices(table.stdout)
     related = json.loads((lib / "related-languages.json").read_text())
     related = {k: v for k, v in related.items() if not k.startswith("_")}
     regions = config["accent_regions"]
@@ -143,10 +177,11 @@ def main():
         check(isinstance(pin["duration_s"], (int, float)) and pin["duration_s"] > 0, f"recording_overrides {key}: bad duration_s")
         check(pin["note"].strip(), f"recording_overrides {key}: say in note why the pin exists")
 
-    voices, skipped, pins, genders = [], [], [], {}
+    voices, skipped, pins, genders, manifests = [], [], [], {}, {}
     for f in sorted((lib / "voices").glob("*.json")):
         m = json.loads(f.read_text())
         genders[m["key"]] = m["gender"]
+        manifests[m["key"]] = m
         if m["status"] != "ready":
             continue
         key = m["key"]
@@ -212,7 +247,17 @@ def main():
     moved = [v for v in voices if v["key"] in was and (v["sha256"], v["clip_path"]) != (was[v["key"]]["sha256"], was[v["key"]]["clip_path"])]
     if args.keep_keys and not args.update_recordings:
         check(not moved, f"--keep-keys: {', '.join(v['key'] for v in moved)} changed recording; "
-                         "take them with --update-recordings and rebuild the bundles")
+                         "take them with --update-recordings and rebuild the latents")
+    withheld = config.get("withheld", {})
+    leaked = sorted(set(keys) & set(withheld))
+    check(not leaked, f"withheld voices are ready in the library: {', '.join(leaked)}; exclude them in config.json too")
+    kept = {k: manifests.get(k) for k in config["kept"] if k not in withheld and k not in keys}
+    no_manifest = sorted(k for k, m in kept.items() if m is None)
+    check(not no_manifest, f"kept voices without a library manifest (their notice comes from it): {', '.join(no_manifest)}")
+    missing = sorted(k for k in list(keys) + list(kept) if k not in rows)
+    check(not missing, f"no row in data-curator's {config['attribution_table']} for {', '.join(missing)}; "
+                       "data-curator adds one (source link, change note) before the voice ships")
+    shipped_notices = {k: rows[k] for k in sorted(list(keys) + list(kept))}
     # Changes whenever a shipped voice, a retirement or the ordering does: the app reseeds its voice rows on a new value.
     fingerprint = hashlib.sha256(json.dumps([voices, related, featured, retired, regions], sort_keys=True).encode()).hexdigest()[:16]
 
@@ -284,6 +329,17 @@ def main():
     ]
     for key in sorted(retired):
         lines.append(f"        {kt(key)} to {kt(retired[key])},")
+    lines += [
+        "    )",
+        "",
+        "    /**",
+        "     * Every shipped voice's public source and the change Marmalade made to its clip (null: none",
+        "     * to note, CC0), library and kept voices alike: the licence screen shows them (#203).",
+        "     */",
+        "    val notices: Map<String, VoiceNotice> = mapOf(",
+    ]
+    for key, n in shipped_notices.items():
+        lines.append(f"        {kt(key)} to VoiceNotice({kt(n['source'])}, {kt(n['change'])}),")
     lines += ["    )", "}", ""]
     KT_OUT.write_text("\n".join(lines))
 
@@ -293,18 +349,30 @@ def main():
         f"Generated by `scripts/voice-library/sync_library.py` from data-curator's voice",
         f"library at `{commit}`; don't edit by hand.",
         "",
-        "Every Pocket engine can speak with each of these voices. A voice is a short",
-        "reference recording of the speaker; each engine bundle carries the voice's",
-        "embedding (`voice_cache/<key>.emb`), which that engine's encoder computes from",
-        "the recording, so the embedding is an adaptation of the recording and is under",
-        "the recording's licence. Full licence texts: [full-texts/](full-texts/).",
+        "Pocket engines speak with these voices. A voice is a short reference recording",
+        "of the speaker, encoded by Pocket's Mimi encoder into a latent; the app (APK)",
+        "carries every voice's latent (`assets/pocket-voices/latents.bin`, since #203),",
+        "and each language turns it into its own voice embedding with its speaker",
+        "projection. Earlier engine downloads (before engines release v35) carried each",
+        "voice's embedding (`voice_cache/<key>.emb`) instead. A latent or embedding",
+        "decodes back to a recognisable copy of the recording, so it is under the",
+        "recording's licence. Full licence texts: [full-texts/](full-texts/).",
         "",
-        "| Key | Name | Speaker's language | Licence | Credit | Source record (data-curator) | Recording sha256 |",
-        "|---|---|---|---|---|---|---|",
+        "Every voice below is offered by every Pocket engine, except the kept voices",
+        "(marked *), which their own engines offer (see [pocket-tts.md](pocket-tts.md)).",
+        "",
+        "| Key | Name | Speaker's language | Licence | Credit | Source | Changes | Recording sha256 |",
+        "|---|---|---|---|---|---|---|---|",
     ]
-    for v in voices:
-        md.append(f"| `{v['key']}` | {v['name']} | {v['accent'] or v['language']} | {v['licence']} | "
-                  f"{v['attribution']} | `{v['record']}` | `{v['sha256'][:16]}…` |")
+    rows_md = [(v["key"], v["name"], v["accent"] or v["language"], v["licence"], v["attribution"], v["sha256"]) for v in voices]
+    for key, m in kept.items():
+        lic = config["licences"].get(m["licence"], {"short": None})
+        rows_md.append((key, m["display_name_proposed"] + " *", m["accent"] or m["language"], m["licence"],
+                        strip_licence(m["credit"], m["licence"], lic["short"]), config["kept"][key]["sha256"]))
+    for key, name, lang, licence, credit, sha in rows_md:
+        n = shipped_notices[key]
+        md.append(f"| `{key}` | {name} | {lang} | {licence} | {credit} | {n['source']} | "
+                  f"{n['change'] or ''} | `{sha[:16]}…` |")
     md.append("")
     MD_OUT.write_text("\n".join(md))
 
@@ -317,7 +385,7 @@ def main():
         path = "" if v["clip_path"] == before["clip_path"] else f", {before['clip_path']} -> {v['clip_path']}"
         print(f"  recording changed: {v['key']} {before['sha256'][:12]} -> {v['sha256'][:12]}{path}")
     if moved:
-        print(f"  {len(moved)} recording(s) changed: rebuild the bundles (build_bundles.py) before committing")
+        print(f"  {len(moved)} recording(s) changed: rebuild the latents (build_latents.py) before committing")
     for key, why in skipped:
         print(f"  skipped {key}: {why}")
 

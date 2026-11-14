@@ -111,6 +111,18 @@ the three VCTK files. Alba stays in English and Kyutai's six languages
 (its consent question is with Max). The table below describes the v27
 bundle and the #68 language bundles built from it.
 
+**Since #203 (engines release v35, staged)** the voices leave the bundles:
+the APK carries each voice once, as a shared latent
+(`assets/pocket-voices/latents.bin`, made by
+`scripts/voice-library/build_latents.py`: the recording through Pocket's Mimi
+encoder up to its last layer), and each v35 bundle carries only its model's
+speaker projection (`speaker_proj.npy`, that last layer, part of the model
+weights), which turns a latent into the language's voice embedding. A latent
+decodes back to a recognisable copy of the recording, so it carries the
+recording's licence. A v35 bundle has no `voices/`, no `voice_cache/` and no
+encoder, and each holds a short `NOTICE.md` that says so and points to
+[`pocket-voices.md`](pocket-voices.md).
+
 Pocket addresses voices by a reference WAV in `voices/<name>.wav`. Each
 predefined voice's audio comes from a different source dataset, and the
 **license is determined by that source** (authoritative mapping for the
@@ -173,12 +185,13 @@ were added in v27 (issue #38):
   same dataset is "Jenny (Dioco, VITS)"), with the credit line "Dioco"
   under it in the voice pickers.
 
-From v27 the bundle also ships `voice_cache/<voice>.emb` for each voice:
-the voice's reference WAV run through the bundle's own Mimi encoder
+From v27 to v34 the bundle also ships `voice_cache/<voice>.emb` for each
+voice: the voice's reference WAV run through the bundle's own Mimi encoder
 (`scripts/pocket-bundle/make_voice_cache.py`), so the phone doesn't have
 to. Each file derives from its voice's recording and from the weights, and
 carries both licences: the voice's (table above) and the weights'
-CC-BY-4.0 (section 1).
+CC-BY-4.0 (section 1). From v35 the APK's shared latents replace them (see
+above).
 
 ### Attribution
 
@@ -269,9 +282,12 @@ Pocket's). Downloaded like the others (release `v32`,
 
 ### Their voices
 
-Each voice is a consented reference recording in `voices/<key>.wav` with
-its embedding in `voice_cache/<key>.emb` (through the bundle's own
-encoder); each carries the voice's licence and the weights' CC-BY-4.0.
+Each voice is a consented reference recording. Up to v34 the bundle carried
+it in `voices/<key>.wav` with its embedding in `voice_cache/<key>.emb`
+(through the bundle's own encoder), each under the voice's licence and the
+weights' CC-BY-4.0. Since #203 the APK carries the Japanese voices as shared
+latents (under each voice's licence), and the two Hindi voices are not
+shipped.
 
 | Voice | Source | Licence |
 |---|---|---|
@@ -305,6 +321,6 @@ Maven artifact (MIT) — see the `dependencies` block in `app/build.gradle.kts`.
 ## Voice cloning
 
 The app contains no voice-cloning code (removed in #177). Pocket speaks
-only its built-in voices, read from the bundled reference clips and their
-precomputed embeddings (`voice_cache/`). No user audio or embedding leaves
-the device.
+only its built-in voices: the APK's shared latents (#203), or an older
+bundle's reference clips and precomputed embeddings (`voice_cache/`). No
+user audio or embedding leaves the device.

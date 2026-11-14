@@ -4,9 +4,11 @@ import app.marmalade.tts.data.db.VoiceMeta
 
 /**
  * A voice a Pocket engine can speak with (#175): a consented reference
- * recording, projected through each engine's own encoder into the bundle's
- * `voice_cache/<key>.emb`. [key] is part of every voice id, so it never
- * changes; it means the same person on every engine.
+ * recording, encoded once into a shared latent the APK carries and turned into
+ * each engine's voice embedding by that engine's speaker projection (#203; a
+ * download before v35 carries the embedding itself, `voice_cache/<key>.emb`).
+ * [key] is part of every voice id, so it never changes; it means the same
+ * person on every engine.
  *
  * @property language    The speaker's language (ISO 639-1, or 639-3 where no 2-letter code exists: `ckb`, `nan`): a voice speaks any
  *                       engine's language with this accent.
@@ -31,6 +33,13 @@ data class SharedVoice(
     val sha256: String,
     val engines: Set<String>? = null,
 )
+
+/**
+ * A shipped voice's public source and the change Marmalade made to its clip
+ * (null: nothing to note, a CC0 recording), from data-curator's redistribution
+ * table via [VoiceLibraryData.notices] (#203): the licence screen shows both.
+ */
+data class VoiceNotice(val source: String, val change: String?)
 
 /**
  * Every Pocket voice the app offers, and each engine's list (#175, Max's
