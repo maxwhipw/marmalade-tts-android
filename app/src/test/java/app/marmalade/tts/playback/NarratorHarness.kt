@@ -1,6 +1,7 @@
 package app.marmalade.tts.playback
 
 import app.marmalade.tts.audio.EffectBlock
+import app.marmalade.tts.engine.SynthAudio
 import app.marmalade.tts.lang.VoiceChoice
 import app.marmalade.tts.preprocessing.EmojiProsody
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -39,6 +40,10 @@ class NarratorHarness(private val test: TestScope, config: NarratorConfig = Narr
     /** The watermark port (#163): marking on with a 250 ms delay unless a test turns it off. */
     var markingOn = true
     var watermarkWarmUps = 0
+
+    /** Voice samples decoded (#204): asset → [sampleMs] of 48 kHz audio. */
+    val decodedSamples = ArrayList<String>()
+    var sampleMs = 1_500
 
     /** Voice each resolution returns, by target; [resolveDelayMs] models Room/DataStore I/O. */
     var articleVoice = voice()
@@ -91,6 +96,10 @@ class NarratorHarness(private val test: TestScope, config: NarratorConfig = Narr
                 watermarkWarmUps++
             }
             override fun delay(): (() -> Long)? = if (markingOn) ({ 250L }) else null
+        },
+        samples = { asset ->
+            decodedSamples += asset
+            SynthAudio(ShortArray(48 * sampleMs) { 1000 }, 48_000)
         },
     )
 
@@ -184,7 +193,8 @@ class NarratorHarness(private val test: TestScope, config: NarratorConfig = Narr
             cloud: Boolean = false,
             expressiveness: Float? = null,
             sentencePauseMs: Int = 0,
-        ) = ResolvedVoice(engine, voiceId, effects, language, aliasSpeed, cloud, rules = emptySet(), expressiveness, sentencePauseMs)
+            sample: String? = null,
+        ) = ResolvedVoice(engine, voiceId, effects, language, aliasSpeed, cloud, rules = emptySet(), expressiveness, sentencePauseMs, sample = sample)
 
         /** A sentence of [chars] characters ending in a period. */
         fun sentence(chars: Int, fill: Char = 'a'): String = fill.toString().repeat(chars - 1) + "."

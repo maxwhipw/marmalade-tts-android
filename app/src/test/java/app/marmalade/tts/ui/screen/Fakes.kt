@@ -56,8 +56,16 @@ internal class RecordingPlayer(
     private val behaviour: () -> Result<Unit> = { Result.success(Unit) },
 ) : SpeechPlayer {
     val calls = mutableListOf<Call>()
+
+    /** Phrases that came in as a preview ([SpeechPlayer.preview], #204); each also lands in [calls]. */
+    val previews = mutableListOf<String>()
     var cancelCount = 0
         private set
+
+    override suspend fun preview(phrase: String, voiceId: String): Result<Unit> {
+        previews += phrase
+        return speak(phrase, voiceId)
+    }
 
     override suspend fun speak(
         text: String,

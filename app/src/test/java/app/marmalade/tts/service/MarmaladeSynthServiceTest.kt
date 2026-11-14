@@ -75,6 +75,17 @@ class MarmaladeSynthServiceTest {
         assertNull(without.expressiveness)
     }
 
+    @Test
+    fun `a preview's sample rides along with its voice (#204)`() {
+        val with = parse {
+            putExtra(MarmaladeSynthService.EXTRA_VOICE, "pocket-tts-en-v2026_04:alba")
+            putExtra(MarmaladeSynthService.EXTRA_SAMPLE, "voice-samples/pocket-tts-en-v2026_04/alba.opus")
+        }.request.voice as OneShotVoice.Explicit
+        assertEquals("voice-samples/pocket-tts-en-v2026_04/alba.opus", with.sample)
+        val without = parse { putExtra(MarmaladeSynthService.EXTRA_VOICE, "pocket-tts-en-v2026_04:alba") }.request.voice
+        assertNull((without as OneShotVoice.Explicit).sample)
+    }
+
     /** No voice named: the primary alias, with the caller's own extras if no alias is set. */
     @Test
     fun `no voice goes to the primary alias, the caller's extras as the fallback`() {

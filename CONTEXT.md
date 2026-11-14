@@ -184,6 +184,12 @@ its entry here in the same change.
   plays and stops, one voice at a time, in the alias editor's picker, the
   Voices screen and setup. On-device voices only: a cloud sample would cost
   money unasked (#86, #88).
+- **Audition sample.** A short recording of a voice saying its preview line,
+  shipped inside the APK (#204) for every voice a user is offered, so a
+  preview plays at once instead of loading the engine. Rendered by the app
+  itself at its defaults and watermarked (`scripts/voice-samples/`). A voice
+  without one, or whose engine isn't installed, previews live. Code:
+  `VoiceSamples` in `data/`, `assets/voice-samples/`.
 - **RTF (real-time factor).** Seconds of compute per second of audio. Below 1
   keeps up; the app warns above 0.6 at the chosen speed.
 - **Chunk mode.** What an engine that can't keep up switches to: it renders

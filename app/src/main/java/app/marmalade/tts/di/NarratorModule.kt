@@ -2,6 +2,7 @@ package app.marmalade.tts.di
 
 import android.os.SystemClock
 import android.util.Log
+import app.marmalade.tts.audio.VoiceSampleDecoder
 import app.marmalade.tts.audio.watermark.Watermark
 import app.marmalade.tts.engine.EngineRegistry
 import app.marmalade.tts.playback.EngineLookup
@@ -53,6 +54,7 @@ object NarratorModule {
         wakeLock: NarratorWakeLock,
         topApp: TopAppHold,
         watermark: Watermark,
+        samples: VoiceSampleDecoder,
     ): Narrator = Narrator(
         engines = EngineLookup { name -> engines[name] },
         resolver = resolver,
@@ -76,6 +78,7 @@ object NarratorModule {
             override fun warmUp() = watermark.warmUpAsync()
             override fun delay() = watermark.delayIfOn()
         },
+        samples = samples,
     ).also {
         focus.shell = it
         wakeLock.follow(it.state)

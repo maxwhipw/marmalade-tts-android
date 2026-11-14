@@ -1,6 +1,7 @@
 package app.marmalade.tts.playback
 
 import app.marmalade.tts.audio.EffectBlock
+import app.marmalade.tts.engine.SynthAudio
 import app.marmalade.tts.engine.TtsEngine
 import app.marmalade.tts.lang.VoiceChoice
 import app.marmalade.tts.preprocessing.Emotion
@@ -242,6 +243,8 @@ sealed interface OneShotVoice {
         val expressiveness: Float? = null,
         /** The applied alias's pause between sentences, ms ([app.marmalade.tts.data.SentencePause]); 0 = Natural. */
         val sentencePauseMs: Int = 0,
+        /** A preview's audition sample of this voice saying the text ([ResolvedVoice.sample], #204). */
+        val sample: String? = null,
     ) : OneShotVoice
 
     /**
@@ -292,6 +295,13 @@ data class ResolvedVoice(
      * article stays English whatever the phone's locale. Null = the locale's.
      */
     val textLanguage: String? = null,
+    /**
+     * The voice preview's audition sample (an asset, #204), played instead of
+     * rendering: no engine load, no watermark (the file carries its own).
+     * Null unless the voice is the one asked for and its engine is installed,
+     * so a missing engine still fails as it does live.
+     */
+    val sample: String? = null,
 )
 
 sealed interface ResolveTarget {
@@ -314,6 +324,11 @@ data class PreparedSegment(
 /** Per-segment preparation (preprocess, strip emoji, detect language). Runs in the render job. */
 fun interface SegmentPreparer {
     suspend fun prepare(text: String, voice: ResolvedVoice): PreparedSegment
+}
+
+/** Decodes a voice's audition sample ([ResolvedVoice.sample]) to PCM. Runs in the render job. */
+fun interface SampleDecoder {
+    fun decode(asset: String): SynthAudio
 }
 
 fun interface EngineLookup {

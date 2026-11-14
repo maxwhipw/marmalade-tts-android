@@ -41,7 +41,8 @@ data class DecodedAudio(val pcm: ShortArray, val sampleRate: Int) {
 }
 
 /**
- * Decodes a compressed audio payload (MP3 today) to 16-bit PCM.
+ * Decodes a compressed audio payload (cloud voices' MP3, the voice samples'
+ * Opus, #204) to 16-bit PCM.
  *
  * Injectable so [CloudApiEngine] stays testable on a plain JVM.
  */

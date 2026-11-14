@@ -219,6 +219,31 @@ class NarratorResolverTest {
         assertEquals(setOf("rules-of-${EngineRegistry.DEFAULT_ENGINE}"), unknown.rules)
     }
 
+    /** #204: a preview's sample stands in for the engine only where the engine would speak. */
+    @Test
+    fun `a preview's sample plays only for the voice asked for, with its engine installed`() = runTest {
+        val bella = primary.voiceId
+        val retired = "kokoro-direct-v1_0:af_retired"
+        var installed = true
+        val samples = NarratorResolver(
+            aliasFor = { null },
+            blocksFor = { emptyList() },
+            shareChoice = { shareChoice },
+            rulesFor = { emptySet() },
+            liveVoice = { id -> if (id == retired) bella else id },
+            installed = { id -> installed && id == bella },
+        )
+        fun preview(voiceId: String) = oneShot(OneShotVoice.Explicit(voiceId, sample = "voice-samples/x.opus"))
+
+        assertEquals("voice-samples/x.opus", samples.resolve(preview(bella)).sample)
+        assertNull("the replacement's sample isn't the retired voice's", samples.resolve(preview(retired)).sample)
+        installed = false
+        val missing = samples.resolve(preview(bella))
+        assertNull("renders live, so the missing engine is reported", missing.sample)
+        assertEquals(bella, missing.voiceId)
+        assertNull("no sample asked for", samples.resolve(oneShot(OneShotVoice.Explicit(bella))).sample)
+    }
+
     private fun oneShot(voice: OneShotVoice) = ResolveTarget.OneShot(OneShotRequest("Hello.", voice, Origin.External))
 
     private fun alias(id: String, engine: String, voiceId: String, speed: Float, lang: String? = null) = VoiceAlias(
