@@ -13,18 +13,18 @@ internal data class PocketBundleRelease(
 /** The Pocket bundles with the shared voice set (#175), by archive root (`pocket-tts-en`, `pocket-tts-de`, ...). */
 internal object PocketBundleReleases {
 
-    const val TAG: String = "v34"
+    const val TAG: String = "v35"
 
     val byRoot: Map<String, PocketBundleRelease> = mapOf(
-        "pocket-tts-de" to PocketBundleRelease("pocket-tts-de-v2026_11.tar.gz", "5011f3483ba4cab695305ad2db5d9ddf40e15a37dab238f594941faad7b788e4", 139334519L, 249230860L),
-        "pocket-tts-en" to PocketBundleRelease("pocket-tts-en-v2026_11.tar.gz", "852030918e0cd64c6a43cb8fb876f0e59747f0f13346651a70016dfa3a9fb2f6", 141599420L, 249229639L),
-        "pocket-tts-es" to PocketBundleRelease("pocket-tts-es-v2026_11.tar.gz", "07a528c16f7f50ce1a9c5dacd4fb40cdc2ed36230f00ef1decc4c86a500b809e", 140106221L, 249231591L),
-        "pocket-tts-fr" to PocketBundleRelease("pocket-tts-fr-v2026_11.tar.gz", "5e50415470248e3dbf174d74b00d15955711e2d1d11f2fd3f8cabf7eae3a65f8", 138784903L, 249231201L),
-        "pocket-tts-hi" to PocketBundleRelease("pocket-tts-hi-v2026_11.tar.gz", "54fd5046038e4ccff129218297be4f44035aefc67e4c7c2bb58d8521975fb9e5", 169808402L, 325309861L),
-        "pocket-tts-it" to PocketBundleRelease("pocket-tts-it-v2026_11.tar.gz", "902df1c204ad14b09a064cd4d92746246c5a6be6f5ead67001ec6e6bcdee6d44", 140064799L, 249231405L),
-        "pocket-tts-ja" to PocketBundleRelease("pocket-tts-ja-v2026_11.tar.gz", "5c8f186dd301b1612a5f0fb3d2bcea35256885adcf49bcfab12aad14ed9cd311", 142168150L, 252380985L),
-        "pocket-tts-nl" to PocketBundleRelease("pocket-tts-nl-v2026_11.tar.gz", "df42971cf9060181245cfb84193e0211c0212bc363e01a7d10ead76a384835b9", 140193140L, 249229950L),
-        "pocket-tts-pt" to PocketBundleRelease("pocket-tts-pt-v2026_11.tar.gz", "50ccfd64a1d2cb3087e4c07726bf654edb4e3889714602893d8d6838b9665f16", 140925395L, 249231857L),
+        "pocket-tts-de" to PocketBundleRelease("pocket-tts-de-v2026_11b.tar.gz", "83587c5959f321e4c0794edbbec31568c98c0b357fab8838c2dec002ce0f4ef0", 88399963L, 173472674L),
+        "pocket-tts-en" to PocketBundleRelease("pocket-tts-en-v2026_11b.tar.gz", "4570818bffebdb0f868b19d8b5903c4200bc8b5b2dd14afa1c06dd46091d02f9", 90726669L, 173471462L),
+        "pocket-tts-es" to PocketBundleRelease("pocket-tts-es-v2026_11b.tar.gz", "d1dfb868339dfaf6e8fea6523285b02ef2f57bc9d8505cf59df2c18475e5bbd9", 89168844L, 173473406L),
+        "pocket-tts-fr" to PocketBundleRelease("pocket-tts-fr-v2026_11b.tar.gz", "15b2c7d51c93bd54b571f85abc16b06b1e3510740d85e4a95e6b4452a3d71a7e", 87843292L, 173473015L),
+        "pocket-tts-hi" to PocketBundleRelease("pocket-tts-hi-v2026_11b.tar.gz", "fd838e9cc89563febceacc002309dfa937533646d238b00636b10c3089cb6f01", 118586001L, 249323241L),
+        "pocket-tts-it" to PocketBundleRelease("pocket-tts-it-v2026_11b.tar.gz", "1c06942a9477ca82c3892dae6598e453f9e7de50d86ba7017383e4d32b083fbd", 89129374L, 173473220L),
+        "pocket-tts-ja" to PocketBundleRelease("pocket-tts-ja-v2026_11b.tar.gz", "a46b1dbed01ba6400bd805da832e7645a433a6fb6a3aa202b995b6fee6168b47", 88337807L, 173474705L),
+        "pocket-tts-nl" to PocketBundleRelease("pocket-tts-nl-v2026_11b.tar.gz", "d2454f4be32e0ecd2d229a9ccb4f626cd6437f9d4cac2a85ea6c45e6ce6b51dd", 89252352L, 173471763L),
+        "pocket-tts-pt" to PocketBundleRelease("pocket-tts-pt-v2026_11b.tar.gz", "1fa904b5722976c2c0012f7ff9dea1dc9d1bb2de19e1809c04fc8bb0d7ed671c", 89984863L, 173473675L),
     )
 
     fun url(root: String): String =
