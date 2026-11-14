@@ -15,7 +15,12 @@ REPO-MAP "Watermark").
     export by at most 4e-5, below 16-bit PCM's step);
   - `audioseal-gen16-fp32.onnx`, `audioseal-det16.onnx` (detector, for checks
     only; not in the app).
-  The export is deterministic: a rerun gives the same SHA-256s.
+  The export is not bit-reproducible: on #204's rerun (on the build machine,
+  `requirements.txt`, the checked inputs) all three outputs came out with
+  SHA-256s other than `SHA256SUMS`'s. The shipped generator still matches
+  its line there, and the fresh detector worked (0.04 of frames flagged on
+  unmarked speech, 1.0 on the app's marked speech), so use a rerun for
+  checks, not to replace the shipped file.
 - `simulate.py` models the app's marking (the same resampler, 20 ms grid and
   0.1 s context as `WatermarkWindows`) on speech clips and runs the detector
   after MP3, Opus and a simulated phone call.
