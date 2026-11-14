@@ -4,7 +4,10 @@ import android.app.Service
 import android.content.Intent
 import android.os.IBinder
 import android.util.Log
+import app.marmalade.tts.audio.SpeechPlayer
+import app.marmalade.tts.data.PreviewLines
 import app.marmalade.tts.data.SettingsRepository
+import app.marmalade.tts.data.VoiceSampleSet
 import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.engine.kitten.KittenDirectEngine
 import app.marmalade.tts.lang.VoiceChoice
@@ -73,6 +76,11 @@ import kotlinx.coroutines.withContext
 // what the shipped EngineRecommender predicts for every engine from Tier 1
 // alone and from the runs' median (`DevState: predict …`), then puts the
 // stored measurement back as it was.
+//
+// Issue #204: `--es preview <voice id>` runs that voice's preview exactly as a
+// picker's play button does (SpeechPlayer.preview with its PreviewLines line:
+// the APK's audition sample when it has one, else a live render) and logs
+// `DevState: preview … start` and `… result=… ms=…` (until playback ended).
 // -----------------------------------------------------------------------------
 
 @AndroidEntryPoint
@@ -84,6 +92,7 @@ class DevStateService : Service() {
     @Inject lateinit var aliasDao: VoiceAliasDao
     @Inject lateinit var capability: DeviceCapability
     @Inject lateinit var kitten: KittenDirectEngine
+    @Inject lateinit var player: SpeechPlayer
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -113,6 +122,7 @@ class DevStateService : Service() {
                 }
                 intent?.getStringExtra(EXTRA_SPEAK_FILE)?.let { speak(it, intent) }
                 intent?.getStringExtra(EXTRA_READ_FILE)?.let { read(it, intent) }
+                intent?.getStringExtra(EXTRA_PREVIEW)?.let { preview(it) }
                 if (intent?.hasExtra(EXTRA_READER_SPEED) == true) {
                     val speed = intent.getFloatExtra(EXTRA_READER_SPEED, 1f)
                     reader.setSpeed(speed)
@@ -152,6 +162,19 @@ class DevStateService : Service() {
             .putExtra(MarmaladeSynthService.EXTRA_SPEED, intent.getFloatExtra(EXTRA_SPEED, 1f))
         startForegroundService(speak)
         Log.i(TAG, "speak file=$name voice=${intent.getStringExtra(EXTRA_VOICE)} chars=${text.length()}")
+    }
+
+    /** A picker's preview of [voiceId] ([VoiceSampleSet] voices only: their line is known without Room). */
+    private suspend fun preview(voiceId: String) {
+        val voice = VoiceSampleSet.voices.firstOrNull { it.id == voiceId }
+        if (voice == null) {
+            Log.e(TAG, "preview voice=$voiceId: not a sampled voice")
+            return
+        }
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        Log.i(TAG, "preview voice=$voiceId start")
+        val result = player.preview(PreviewLines.lineFor(voice), voiceId)
+        Log.i(TAG, "preview voice=$voiceId result=${result.exceptionOrNull() ?: "ok"} ms=${android.os.SystemClock.elapsedRealtime() - t0}")
     }
 
     /** Reads `files/bench/[name]` in the reader: one paragraph block per blank-line-separated paragraph. */
@@ -237,6 +260,7 @@ class DevStateService : Service() {
         const val EXTRA_SPEED = "speed"
         const val EXTRA_ALIAS = "alias"
         const val EXTRA_READ_FILE = "readFile"
+        const val EXTRA_PREVIEW = "preview"
         const val EXTRA_READER_SPEED = "readerSpeed"
         const val EXTRA_STOP = "stop"
         const val EXTRA_MEM_POLL_SECONDS = "memPollSeconds"

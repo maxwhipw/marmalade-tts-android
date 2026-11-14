@@ -1,0 +1,47 @@
+"""render.py's silence trim (#204).
+
+python3 -m unittest discover scripts/voice-samples
+"""
+import sys
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from render import load_config, trim_bounds, wav_name  # noqa: E402
+
+RATE = 24_000
+CFG = load_config()["trim"]
+
+
+def pcm(*parts):
+    """(seconds, amplitude) parts of a tone, as 16-bit PCM bytes."""
+    x = np.concatenate([a * np.sin(np.arange(int(s * RATE)) * 0.1) for s, a in parts])
+    return (x * 32767).astype("<i2").tobytes()
+
+
+class TrimTest(unittest.TestCase):
+
+    def test_cuts_edge_silence_keeping_lead_and_tail(self):
+        start, end = trim_bounds(pcm((0.5, 0), (1.0, 0.5), (0.7, 0)), RATE, CFG)
+        self.assertEqual(start, int(0.5 * RATE) - RATE * CFG["leadMs"] // 1000)
+        self.assertEqual(end, int(1.5 * RATE) + RATE * CFG["tailMs"] // 1000)
+
+    def test_a_quiet_word_inside_is_kept(self):
+        start, end = trim_bounds(pcm((0.2, 0), (0.5, 0.5), (0.3, 0), (0.3, 0.05), (0.2, 0)), RATE, CFG)
+        self.assertGreaterEqual(end, int(1.3 * RATE))
+
+    def test_never_cuts_outside_the_clip(self):
+        start, end = trim_bounds(pcm((1.0, 0.5)), RATE, CFG)
+        self.assertEqual((start, end), (0, RATE))
+
+    def test_silence_is_left_alone(self):
+        self.assertEqual(trim_bounds(pcm((1.0, 0)), RATE, CFG), (0, RATE))
+
+    def test_wav_name(self):
+        self.assertEqual(wav_name("pocket-tts-es/mary.opus"), "pocket-tts-es/mary.wav")
+
+
+if __name__ == "__main__":
+    unittest.main()

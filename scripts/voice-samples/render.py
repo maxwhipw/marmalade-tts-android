@@ -1,0 +1,288 @@
+#!/usr/bin/env python3
+"""Render the APK's voice audition samples (#204). Runs on the build machine.
+
+  render.py emulator --apk app-fdroid-debug.apk --run <name> --out <dir> [--only <regex>] [--keep]
+                     [--sideload <staged archive>=<engine dir>]...
+  render.py encode --wavs <dir>/<name> --detector audioseal-det16.onnx [--assets <dir>]
+
+`emulator` boots this repo's headless emulator (scripts/emulator/emulator.sh,
+its own AVD from config.json), installs the debug APK, and has the app render
+every sampled voice's preview line through its own system TTS path
+(VoiceSampleService: the engines at their defaults, AudioSeal mark included),
+then copies the WAVs and voices.json to <out>/<run>/. A run name already
+rendered on a kept AVD renders only what is missing.
+
+`encode` trims each WAV's edge silence, encodes it as Ogg Opus (config.json),
+checks that the AudioSeal detector still finds the mark in the decoded Opus,
+and writes app/src/main/assets/voice-samples/<engine>/<key>.opus plus
+manifest.json. Any voice without a WAV, or a file the detector misses, fails
+the run before anything is written. Files of voices no longer in the set are
+deleted.
+
+Needs ffmpeg (libopus) on the PATH, and numpy + onnxruntime for the detector
+(README.md).
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import wave
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent.parent
+ASSETS = REPO / "app/src/main/assets/voice-samples"
+PACKAGE = "app.marmalade.tts.debug"
+SERVICE = f"{PACKAGE}/app.marmalade.tts.devbench.VoiceSampleService"
+
+
+def load_config():
+    return json.loads((HERE / "config.json").read_text())
+
+
+# -- the emulator render --------------------------------------------------------------
+
+
+def emulator(args, cfg):
+    emu = cfg["emulator"]
+    env = dict(os.environ, EMU_AVD=emu["avd"], EMU_PORT=str(emu["port"]))
+    sdk = Path(os.environ.get("ANDROID_HOME", Path.home() / "Android/Sdk"))
+    adb = [str(sdk / "platform-tools/adb"), "-s", f"emulator-{emu['port']}"]
+    script = str(REPO / "scripts/emulator/emulator.sh")
+
+    def sh(*cmd, **kw):
+        return subprocess.run(cmd, check=True, text=True, env=env, **kw)
+
+    if not (Path.home() / f".android/avd/{emu['avd']}.avd/config.ini").exists():
+        sh("bash", script, "provision")
+    sh("bash", script, "start")
+    try:
+        sh(*adb, "install", "-r", args.apk, stdout=subprocess.DEVNULL)
+        for pair in args.sideload or []:
+            sideload(adb, *pair.split("=", 1))
+        sh(*adb, "logcat", "-c")
+        start = [*adb, "shell", "am", "start-foreground-service", "-n", SERVICE, "--es", "run", args.run]
+        if args.only:
+            start += ["--es", "only", f"'{args.only}'"]
+        sh(*start, stdout=subprocess.DEVNULL)
+        done = wait_done(adb, emu["renderTimeoutMin"] * 60)
+        print(done)
+        out = Path(args.out) / args.run
+        if out.exists():
+            shutil.rmtree(out)
+        out.mkdir(parents=True)
+        tar = subprocess.run(
+            [*adb, "exec-out", "run-as", PACKAGE, "tar", "c", "-C", f"files/bench/voice-samples/{args.run}", "."],
+            check=True, capture_output=True,
+        ).stdout
+        subprocess.run(["tar", "x", "-C", str(out)], input=tar, check=True)
+        print(f"copied {sum(1 for _ in out.rglob('*.wav'))} WAVs to {out}")
+        if " failed=0 " not in done + " ":
+            sys.exit(f"the render reported failures: {done}")
+    finally:
+        if not args.keep:
+            sh("bash", script, "stop")
+
+
+def sideload(adb, archive, dest):
+    """Extract a staged (not yet uploaded) archive into the debug app's `files/engines/<dest>`.
+
+    Only an archive the app's catalog names by sha256: the installer then treats
+    the directory as installed from the catalog (scripts/emulator/README.md).
+    """
+    digest = hashlib.sha256(Path(archive).read_bytes()).hexdigest()
+    catalog = "".join(p.read_text() for p in (REPO / "app/src/main/java/app/marmalade/tts/install").glob("*.kt"))
+    if digest not in catalog:
+        sys.exit(f"{archive}: sha256 {digest} is not in the app's install catalog")
+    root = subprocess.run(["tar", "tzf", archive], check=True, capture_output=True, text=True).stdout.split("/", 1)[0]
+    tmp = "/data/local/tmp/sideload.tar.gz"
+    subprocess.run([*adb, "push", archive, tmp], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run([*adb, "shell", "chmod", "644", tmp], check=True)
+    subprocess.run([*adb, "shell", "am", "force-stop", PACKAGE], check=True)
+    script = (f"mkdir -p files/engines/{dest} && rm -rf files/engines/{dest} files/sideload && mkdir -p files/sideload "
+              f"&& tar xzf {tmp} -C files/sideload && mv files/sideload/{root} files/engines/{dest} && rm -rf files/sideload")
+    subprocess.run([*adb, "shell", f"run-as {PACKAGE} sh -c '{script}'"], check=True)
+    subprocess.run([*adb, "shell", "rm", tmp], check=True)
+    print(f"sideloaded {Path(archive).name} -> files/engines/{dest}", flush=True)
+
+
+def wait_done(adb, timeout_s):
+    """Echo the service's progress until its `done` line; that line."""
+    deadline = time.time() + timeout_s
+    seen = 0
+    while time.time() < deadline:
+        log = subprocess.run([*adb, "logcat", "-d", "-s", "VoiceSample:*"], capture_output=True, text=True).stdout
+        lines = [l for l in log.splitlines() if "VoiceSample" in l]
+        for line in lines[seen:]:
+            if " ok " not in line:  # one line per voice is too much; installs, failures and totals aren't
+                print(line, flush=True)
+        seen = len(lines)
+        for line in lines:
+            if "VoiceSample: done" in line:
+                return line.split("VoiceSample: ", 1)[1]
+        time.sleep(10)
+    sys.exit(f"no done line in {timeout_s // 60} min")
+
+
+# -- encode ------------------------------------------------------------------------------
+
+
+def read_wav(path):
+    with wave.open(str(path)) as w:
+        assert w.getnchannels() == 1 and w.getsampwidth() == 2, f"{path}: not 16-bit mono"
+        return w.readframes(w.getnframes()), w.getframerate()
+
+
+def trim_bounds(pcm, rate, cfg):
+    """[start, end) samples of the speech: windows above the floor, plus lead and tail."""
+    import numpy as np
+
+    x = np.frombuffer(pcm, dtype="<i2").astype(np.float64) / 32768.0
+    win = max(1, rate * cfg["windowMs"] // 1000)
+    n = len(x) // win
+    if n == 0:
+        return 0, len(x)
+    rms = np.sqrt((x[: n * win].reshape(n, win) ** 2).mean(axis=1))
+    db = 20 * np.log10(np.maximum(rms, 1e-9))
+    floor = max(cfg["floorDbfs"], db.max() - cfg["belowPeakDb"])
+    loud = np.nonzero(db > floor)[0]
+    if len(loud) == 0:
+        return 0, len(x)
+    start = max(0, loud[0] * win - rate * cfg["leadMs"] // 1000)
+    end = min(len(x), (loud[-1] + 1) * win + rate * cfg["tailMs"] // 1000)
+    return int(start), int(end)
+
+
+def to_opus(pcm, rate, dest, cfg):
+    """16-bit mono PCM to Ogg Opus. Bit-exact flags: the same input gives the same bytes."""
+    with tempfile.TemporaryDirectory() as d:
+        src = Path(d) / "in.wav"
+        with wave.open(str(src), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(rate)
+            w.writeframes(pcm)
+        subprocess.run(
+            ["ffmpeg", "-loglevel", "error", "-y", "-i", str(src), "-ac", "1",
+             "-c:a", "libopus", "-b:a", cfg["bitrate"], "-vbr", "on",
+             "-frame_duration", str(cfg["frameMs"]), "-application", cfg["application"],
+             "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact",
+             "-f", "ogg", str(dest)],
+            check=True,
+        )
+
+
+def decode16k(path):
+    import numpy as np
+
+    raw = subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-i", str(path), "-ar", "16000", "-ac", "1", "-f", "s16le", "-"],
+        check=True, capture_output=True,
+    ).stdout
+    return np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768.0
+
+
+class Detector:
+    """AudioSeal's detector (tools/watermark: audioseal-det16.onnx): share of frames marked, message bits that match."""
+
+    MESSAGE = [int(b) for b in format(0x4D54, "016b")]
+
+    def __init__(self, path):
+        import onnxruntime as ort
+
+        self.session = ort.InferenceSession(path, providers=["CPUExecutionProvider"])
+
+    def __call__(self, x16):
+        prob, msg = self.session.run(None, {"audio": x16.reshape(1, 1, -1)})
+        bits = sum(int(b > 0.5) == m for b, m in zip(msg[0], self.MESSAGE))
+        return float((prob > 0.5).mean()), bits
+
+
+def encode(args, cfg):
+    wavs = Path(args.wavs)
+    assets = Path(args.assets)
+    voices = json.loads((wavs / "voices.json").read_text())
+    missing = [v["id"] for v in voices if not (wavs / wav_name(v["file"])).exists()]
+    if missing:
+        sys.exit(f"{len(missing)} voices have no WAV, e.g. {missing[:5]}")
+    detect = Detector(args.detector)
+    threshold = cfg["watermark"]["minFramesDetected"]
+    samples, weak = {}, []
+    with tempfile.TemporaryDirectory() as staging:
+        staging = Path(staging)
+        for i, v in enumerate(voices):
+            pcm, rate = read_wav(wavs / wav_name(v["file"]))
+            start, end = trim_bounds(pcm, rate, cfg["trim"])
+            cut = pcm[start * 2: end * 2]
+            dest = staging / v["file"]
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            to_opus(cut, rate, dest, cfg["opus"])
+            frames, bits = detect(decode16k(dest))
+            if frames < threshold:
+                weak.append((v["id"], round(frames, 3), bits))
+            data = dest.read_bytes()
+            samples[v["id"]] = {
+                "file": v["file"],
+                "text": v["text"],
+                "sha256": hashlib.sha256(data).hexdigest(),
+                "durationMs": round((end - start) * 1000 / rate),
+                "bytes": len(data),
+                "watermark": {"frames": round(frames, 3), "bits": bits},
+            }
+            if i % 50 == 0:
+                print(f"{i + 1}/{len(voices)} {v['id']} {len(data)} B frames={frames:.3f} bits={bits}", flush=True)
+        if weak:
+            sys.exit(f"{len(weak)} samples below {threshold} of frames marked: {weak[:10]}")
+        if assets.exists():
+            shutil.rmtree(assets)
+        shutil.copytree(staging, assets)
+    manifest = {
+        "version": 1,
+        "about": "Voice audition samples (#204), rendered by scripts/voice-samples/render.py: "
+                 "each voice's PreviewLines line through the app's own system TTS at the engines' "
+                 "defaults (Pocket temperature 0.3), AudioSeal-marked by the app (0x4D54), edge "
+                 "silence trimmed, Ogg Opus.",
+        "trim": cfg["trim"],
+        "opus": cfg["opus"],
+        "samples": dict(sorted(samples.items())),
+    }
+    (assets / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n")
+    total = sum(s["bytes"] for s in samples.values())
+    frames = sorted(s["watermark"]["frames"] for s in samples.values())
+    print(f"wrote {len(samples)} samples, {total / 1e6:.2f} MB, watermark frames min={frames[0]} "
+          f"median={frames[len(frames) // 2]}, to {assets}")
+
+
+def wav_name(opus_file):
+    return re.sub(r"\.opus$", ".wav", opus_file)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    e = sub.add_parser("emulator")
+    e.add_argument("--apk", required=True)
+    e.add_argument("--run", required=True)
+    e.add_argument("--out", required=True)
+    e.add_argument("--only", help="regex on voice ids: install and render just these (the rest must be on the kept AVD)")
+    e.add_argument("--keep", action="store_true", help="leave the emulator running")
+    e.add_argument("--sideload", action="append", metavar="ARCHIVE=DIR",
+                   help="a staged archive the catalog names, extracted to files/engines/DIR (repeatable)")
+    c = sub.add_parser("encode")
+    c.add_argument("--wavs", required=True)
+    c.add_argument("--detector", required=True)
+    c.add_argument("--assets", default=str(ASSETS))
+    args = p.parse_args()
+    cfg = load_config()
+    {"emulator": emulator, "encode": encode}[args.cmd](args, cfg)
+
+
+if __name__ == "__main__":
+    main()

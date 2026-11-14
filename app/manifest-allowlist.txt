@@ -51,6 +51,7 @@ service androidx.room.MultiInstanceInvalidationService       # Room, not exporte
 service app.marmalade.tts.devbench.EngineBenchService  debug # adb-only bench (src/debug), DUMP-guarded
 service app.marmalade.tts.devbench.OnnxBenchService    debug # the same
 service app.marmalade.tts.devbench.DevStateService     debug # the same
+service app.marmalade.tts.devbench.VoiceSampleService  debug # the same
 
 # Providers, receivers and androidx.startup initializers
 provider androidx.startup.InitializationProvider              # runs the three initializers below
