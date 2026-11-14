@@ -90,6 +90,21 @@ class NarratorOutputTest {
     }
 
     @Test
+    fun `a voice sample stops like a live preview (#204)`() = runTest {
+        val h = harness()
+        h.oneShotVoices = { voice(sample = "voice-samples/kokoro-direct-v1_0/af_bella.opus") }
+        val handle = h.narrator.speakOneShot(OneShotRequest("Hello, I'm Bella.", OneShotVoice.Explicit("kokoro-direct-v1_0:af_bella"), Origin.InApp))
+        h.runUntil(what = "playing") { h.state.oneShot?.status == Status.Playing }
+        h.run(300)
+        h.narrator.cancelOneShot(handle.id)
+        h.runUntil(what = "stopped") { handle.outcome.isCompleted }
+        assertEquals(Outcome.Stopped, handle.outcome.getCompleted())
+        h.run(2_000)
+        assertTrue("cut short: ${h.audibleMs(Track.Main)} ms", h.audibleMs(Track.Main) < 1_000.0)
+        h.done()
+    }
+
+    @Test
     fun `15 - cool paragraph boundaries - no gap, one track for the session, every frame heard`() = runTest {
         val h = harness()
         val segs = article(4)

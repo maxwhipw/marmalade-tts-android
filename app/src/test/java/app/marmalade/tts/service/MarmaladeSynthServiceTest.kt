@@ -10,7 +10,9 @@ import app.marmalade.tts.lang.VoiceChoice
 import app.marmalade.tts.playback.OneShotVoice
 import app.marmalade.tts.playback.Origin
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -76,14 +78,14 @@ class MarmaladeSynthServiceTest {
     }
 
     @Test
-    fun `a preview's sample rides along with its voice (#204)`() {
+    fun `a picker's preview is marked as one (#204)`() {
         val with = parse {
             putExtra(MarmaladeSynthService.EXTRA_VOICE, "pocket-tts-en-v2026_04:alba")
-            putExtra(MarmaladeSynthService.EXTRA_SAMPLE, "voice-samples/pocket-tts-en-v2026_04/alba.opus")
+            putExtra(MarmaladeSynthService.EXTRA_PREVIEW, true)
         }.request.voice as OneShotVoice.Explicit
-        assertEquals("voice-samples/pocket-tts-en-v2026_04/alba.opus", with.sample)
+        assertTrue(with.preview)
         val without = parse { putExtra(MarmaladeSynthService.EXTRA_VOICE, "pocket-tts-en-v2026_04:alba") }.request.voice
-        assertNull((without as OneShotVoice.Explicit).sample)
+        assertFalse((without as OneShotVoice.Explicit).preview)
     }
 
     /** No voice named: the primary alias, with the caller's own extras if no alias is set. */

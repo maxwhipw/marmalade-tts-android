@@ -8,6 +8,7 @@ import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.SentencePause
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.SettingsRepository
+import app.marmalade.tts.data.VoiceSamples
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.canSpeakOnDisk
 import app.marmalade.tts.data.liveVoiceId
@@ -65,6 +66,8 @@ class NarratorResolver internal constructor(
     private val liveVoice: (voiceId: String) -> String = { it },
     /** Whether [voiceId]'s engine (and pack or Pocket voice files) is installed: a preview's sample plays only then (#204). */
     private val installed: (voiceId: String) -> Boolean = { true },
+    /** The asset of [voiceId]'s audition sample saying [text], or null ([VoiceSamples.find], #204). */
+    private val sampleFor: suspend (voiceId: String, text: String) -> String? = { _, _ -> null },
 ) : SessionResolver {
 
     @Inject
@@ -76,6 +79,7 @@ class NarratorResolver internal constructor(
         settings: SettingsRepository,
         route: LanguageRoute,
         engines: EngineRegistry,
+        samples: VoiceSamples,
     ) : this(
         aliasFor = { id -> router.resolveAlias(callerPackage = null, aliasId = id) },
         blocksFor = effects::blocksFor,
@@ -91,6 +95,7 @@ class NarratorResolver internal constructor(
         installed = { id ->
             canSpeakOnDisk(context.filesDir, id) && engines.find(EngineRegistry.engineNameFor(id))?.isInstalled() == true
         },
+        sampleFor = samples::find,
     )
 
     override suspend fun resolve(target: ResolveTarget): ResolvedVoice {
@@ -106,21 +111,21 @@ class NarratorResolver internal constructor(
         // caller naming it) speaks its replacement, on another engine for
         // Kokoro's (#171).
         val live = liveVoice(named.voiceId)
-        val base = when {
-            live != named.voiceId -> named.copy(voiceId = live, engine = EngineRegistry.engineNameFor(live), sample = null)
-            // A sample stands in for the engine only where the engine would
-            // speak: without it the preview renders live and reports the
-            // missing engine, as before samples (#204).
-            named.sample != null && !installed(named.voiceId) -> named.copy(sample = null)
-            else -> named
-        }
+        val base = if (live == named.voiceId) named else named.copy(voiceId = live, engine = EngineRegistry.engineNameFor(live))
         val engine = EngineRegistry.knownEngineOrDefault(base.engine)
         if (engine != base.engine) Log.w(TAG, "Engine '${base.engine}' not supported — using $engine")
         val text = when (target) {
             is ResolveTarget.Article -> target.sampleText
             is ResolveTarget.OneShot -> target.request.text
         }
+        // A preview's sample stands in for the engine only for the voice asked
+        // for (not a retired one's replacement), and only where the engine
+        // would speak: otherwise it renders live and a missing engine is
+        // reported as before samples (#204).
+        val preview = (target as? ResolveTarget.OneShot)?.request?.voice as? OneShotVoice.Explicit
+        val sample = if (preview?.preview == true && live == named.voiceId && installed(live)) sampleFor(live, text) else null
         val resolved = base.copy(
+            sample = sample,
             engine = engine,
             cloud = engine == CloudApiVoiceCatalog.ENGINE,
             rules = rulesFor(engine),
@@ -169,7 +174,6 @@ class NarratorResolver internal constructor(
             rules = emptySet(),
             expressiveness = v.expressiveness,
             sentencePauseMs = v.sentencePauseMs,
-            sample = v.sample,
         )
 
         /** An installed voice no alias uses: that voice, dry, at 1.0x, the engine's own language detection. */

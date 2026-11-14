@@ -243,8 +243,8 @@ sealed interface OneShotVoice {
         val expressiveness: Float? = null,
         /** The applied alias's pause between sentences, ms ([app.marmalade.tts.data.SentencePause]); 0 = Natural. */
         val sentencePauseMs: Int = 0,
-        /** A preview's audition sample of this voice saying the text ([ResolvedVoice.sample], #204). */
-        val sample: String? = null,
+        /** A picker's voice preview: its audition sample may stand in for the engine ([ResolvedVoice.sample], #204). */
+        val preview: Boolean = false,
     ) : OneShotVoice
 
     /**

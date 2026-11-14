@@ -3,7 +3,6 @@ package app.marmalade.tts.audio
 import android.content.Context
 import android.content.Intent
 import android.util.Log
-import app.marmalade.tts.data.VoiceSamples
 import app.marmalade.tts.engine.EngineRegistry
 import app.marmalade.tts.service.MarmaladeSynthService
 import app.marmalade.tts.service.PreviewCompletions
@@ -29,7 +28,7 @@ import kotlinx.coroutines.withContext
 //     ├── requestId = PreviewCompletions.newRequestId()
 //     ├── subscribe to PreviewCompletions.events (BEFORE the start)
 //     ├── startForegroundService(ACTION_SPEAK + explicit voice/speed/
-//     │     effect-blocks-JSON/lang + requestId; a preview's sample asset, #204)
+//     │     effect-blocks-JSON/lang + requestId; a preview flag, #204)
 //     │       └── the service owns the WHOLE pipeline: preprocessing,
 //     │           language auto-detect, prosody, effects, streaming,
 //     │           AudioTrack, audio focus, MediaSession, residency,
@@ -99,9 +98,10 @@ interface SpeechPlayer {
      * A voice preview: [speak] [phrase] in [voiceId] as is (native pace, no
      * effects, the engine's defaults). When the APK holds the voice's
      * audition sample of exactly [phrase] ([app.marmalade.tts.data.VoiceSamples],
-     * #204) the service plays that instead of loading the engine; it still
-     * renders live when the voice's engine isn't installed, so a missing
-     * engine reads as [SynthesizerException.ModelMissing] as before.
+     * #204) the service plays that instead of loading the engine (the
+     * Narrator's resolver decides, off the main thread); it still renders
+     * live when the voice's engine isn't installed, so a missing engine reads
+     * as [SynthesizerException.ModelMissing] as before.
      */
     suspend fun preview(phrase: String, voiceId: String): Result<Unit> = speak(phrase, voiceId)
 
@@ -152,7 +152,6 @@ class Synthesizer @Inject constructor(
     private val engines: EngineRegistry,
     private val residency: app.marmalade.tts.service.EngineResidency,
     private val completions: PreviewCompletions,
-    private val samples: VoiceSamples,
 ) : SpeechPlayer {
 
     /**
@@ -172,10 +171,13 @@ class Synthesizer @Inject constructor(
         phonemizationLanguage: String?,
         expressiveness: Float?,
         sentencePauseMs: Int,
-    ): Result<Unit> = send(text, voiceId, speed, effectBlocks, phonemizationLanguage, expressiveness, sentencePauseMs, sample = null)
+    ): Result<Unit> = send(text, voiceId, speed, effectBlocks, phonemizationLanguage, expressiveness, sentencePauseMs, preview = false)
 
+    // No suspension before send() sets activeRequestId: a stop or another
+    // preview right after the tap must find this request to cancel (#204's
+    // review: a manifest lookup here let a stopped preview play on).
     override suspend fun preview(phrase: String, voiceId: String): Result<Unit> =
-        send(phrase, voiceId, 1f, emptyList(), null, null, 0, sample = samples.find(voiceId, phrase))
+        send(phrase, voiceId, 1f, emptyList(), null, null, 0, preview = true)
 
     private suspend fun send(
         text: String,
@@ -185,7 +187,7 @@ class Synthesizer @Inject constructor(
         phonemizationLanguage: String?,
         expressiveness: Float?,
         sentencePauseMs: Int,
-        sample: String?,
+        preview: Boolean,
     ): Result<Unit> = coroutineScope {
         if (text.isBlank()) return@coroutineScope Result.success(Unit)
         // Playback runs inside MarmaladeSynthService, not on a local
@@ -235,7 +237,7 @@ class Synthesizer @Inject constructor(
             phonemizationLanguage?.let { putExtra(MarmaladeSynthService.EXTRA_LANG, it) }
             expressiveness?.let { putExtra(MarmaladeSynthService.EXTRA_EXPRESSIVENESS, it) }
             if (sentencePauseMs > 0) putExtra(MarmaladeSynthService.EXTRA_SENTENCE_PAUSE_MS, sentencePauseMs)
-            sample?.let { putExtra(MarmaladeSynthService.EXTRA_SAMPLE, it) }
+            if (preview) putExtra(MarmaladeSynthService.EXTRA_PREVIEW, true)
             putExtra(MarmaladeSynthService.EXTRA_REQUEST_ID, requestId)
         }
         activeRequestId = requestId

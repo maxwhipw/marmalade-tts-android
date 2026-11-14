@@ -3117,14 +3117,15 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   while a sample plays: `cancel()` stops the player's one in-flight request,
   which otherwise belongs to someone else (a Speak-screen read).
   **Audition samples (#204):** `VoicePreviewer` calls `SpeechPlayer.preview`;
-  `Synthesizer.preview` looks the voice up in `data/VoiceSamples.kt`
-  (`assets/voice-samples/manifest.json`, read once off the main thread) and,
-  when the APK holds a clip of exactly that phrase, sends its asset path as
-  `EXTRA_SAMPLE` with the usual `ACTION_SPEAK`. The service puts it on
-  `OneShotVoice.Explicit.sample`; `NarratorResolver` keeps it only when the
-  voice isn't retired and its engine (and pack or Pocket voice files) is
-  installed (`canSpeakOnDisk` + `isInstalled`), so a missing engine still
-  fails as ModelMissing exactly as before. A session with
+  `Synthesizer.preview` sends the usual `ACTION_SPEAK` with `EXTRA_PREVIEW`
+  (`OneShotVoice.Explicit.preview`), without suspending before its request id
+  is set, so a stop right after the tap still finds it. `NarratorResolver`
+  (off the main thread) then looks the voice up in `data/VoiceSamples.kt`
+  (`assets/voice-samples/manifest.json`, read once): a clip of exactly the
+  one-shot's text, for the voice asked for (not a retired voice's
+  replacement), whose engine (and pack or Pocket voice files) is installed
+  (`canSpeakOnDisk` + `isInstalled`), so a missing engine still fails as
+  ModelMissing exactly as before. A session with
   `ResolvedVoice.sample` renders no engine: `Narrator.playSample` decodes
   the clip (`audio/VoiceSampleDecoder.kt`, MediaCodec via the cloud engine's
   `CompressedAudioDecoder`, 48 kHz out) into its one chunk: no residency, no
