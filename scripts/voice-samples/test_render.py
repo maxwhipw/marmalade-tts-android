@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from render import load_config, peak_dbfs, trim_bounds, wav_name  # noqa: E402
+from render import load_config, peak_dbfs, short_takes, trim_bounds, wav_name  # noqa: E402
 
 RATE = 24_000
 CFG = load_config()["trim"]
@@ -42,6 +42,14 @@ class TrimTest(unittest.TestCase):
     def test_a_blip_after_a_long_silence_is_not_speech(self):
         start, end = trim_bounds(pcm((0.2, 0), (1.0, 0.5), (0.5, 0), (0.8, 0.5), (2.0, 0), (0.1, 0.5), (0.3, 0)), RATE, CFG)
         self.assertEqual(end, int(2.5 * RATE) + RATE * CFG["tailMs"] // 1000)
+
+    def test_a_second_sentence_after_a_long_pause_is_kept(self):
+        start, end = trim_bounds(pcm((0.2, 0), (0.9, 0.5), (1.5, 0), (1.2, 0.5), (0.4, 0)), RATE, CFG)
+        self.assertEqual(end, int(3.8 * RATE) + RATE * CFG["tailMs"] // 1000)
+
+    def test_a_take_much_shorter_than_its_engines_others_is_flagged(self):
+        samples = {f"e:{i}": {"durationMs": 3000} for i in range(5)} | {"e:half": {"durationMs": 900}, "f:only": {"durationMs": 900}}
+        self.assertEqual(short_takes(samples, CFG["minShareOfMedian"]), [("e:half", 900)])
 
     def test_a_near_silent_take_is_caught(self):
         self.assertLess(peak_dbfs(pcm((1.0, 0.003)), RATE, CFG), CFG["minPeakDbfs"])

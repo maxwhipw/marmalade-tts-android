@@ -8,6 +8,8 @@
   "leadMs": 30,
   "tailMs": 80,
   "maxGapMs": 1200,
+  "maxBlipMs": 400,
+  "minShareOfMedian": 0.5,
   "minPeakDbfs": -30
  },
  "opus": {
@@ -5695,12 +5697,12 @@
   "pocket-tts-ja:javert": {
    "file": "pocket-tts-ja/javert.opus",
    "text": "はじめまして。よろしくお願いします。",
-   "sha256": "9a00d513f2d4b9d0651b119a9c6be30426179f182edcde8c370d74325dd65b72",
-   "durationMs": 980,
+   "sha256": "c7f17ef737ff9aa8bf54c19aa247530d07c1661bf0d47e3dfeb31298424a3686",
+   "durationMs": 3490,
    "headCutMs": 0,
-   "bytes": 3926,
+   "bytes": 11860,
    "watermark": {
-    "frames": 0.912,
+    "frames": 0.975,
     "bits": 16
    }
   },
@@ -5755,10 +5757,10 @@
   "pocket-tts-ja:kerstin": {
    "file": "pocket-tts-ja/kerstin.opus",
    "text": "はじめまして。よろしくお願いします。",
-   "sha256": "37c2856a1fa6df0c3e039f2f4999a911ff58c85526aaa46c70bc3ee5453da568",
-   "durationMs": 920,
+   "sha256": "32eee77cb8815da68f3889cdba6b7426a524aeae0f35898557803f7038e46c6e",
+   "durationMs": 3410,
    "headCutMs": 0,
-   "bytes": 3603,
+   "bytes": 12370,
    "watermark": {
     "frames": 1.0,
     "bits": 16
@@ -5863,10 +5865,10 @@
   "pocket-tts-ja:nathalie": {
    "file": "pocket-tts-ja/nathalie.opus",
    "text": "はじめまして。よろしくお願いします。",
-   "sha256": "3ac03dd4a671c5ad1b5ca5df54e16cdf2ae38f28cc06ee3512db8b7f5d364157",
-   "durationMs": 860,
+   "sha256": "520f60517ccface42c04be243e972a4a34434236c2213ffde2e19a044cd0f66c",
+   "durationMs": 3190,
    "headCutMs": 0,
-   "bytes": 3523,
+   "bytes": 10747,
    "watermark": {
     "frames": 1.0,
     "bits": 16
@@ -5911,10 +5913,10 @@
   "pocket-tts-ja:pierre": {
    "file": "pocket-tts-ja/pierre.opus",
    "text": "はじめまして。よろしくお願いします。",
-   "sha256": "56fed6bf9f9c428022aa0fa7fac7167c5274316587a80f069b2c851529c5f328",
-   "durationMs": 890,
+   "sha256": "8388a24308e96232b52c579f9837b90e944f828ff7f1e0ca7829323af1c49230",
+   "durationMs": 3420,
    "headCutMs": 0,
-   "bytes": 3493,
+   "bytes": 12443,
    "watermark": {
     "frames": 1.0,
     "bits": 16
@@ -5935,12 +5937,12 @@
   "pocket-tts-ja:ramone": {
    "file": "pocket-tts-ja/ramone.opus",
    "text": "はじめまして。よろしくお願いします。",
-   "sha256": "30118ae0d153b0b59e4b0074a73bc8f20eafa942911f9794fd32a3ef1a477cf3",
-   "durationMs": 950,
+   "sha256": "4f3aee3524f4d6f0ec0943e681e0d68aec314bf1ff071a7551c8973d95bf8cac",
+   "durationMs": 3740,
    "headCutMs": 0,
-   "bytes": 3665,
+   "bytes": 13309,
    "watermark": {
-    "frames": 0.955,
+    "frames": 0.988,
     "bits": 16
    }
   },
@@ -6007,12 +6009,12 @@
   "pocket-tts-ja:rony": {
    "file": "pocket-tts-ja/rony.opus",
    "text": "はじめまして。よろしくお願いします。",
-   "sha256": "65aa87461ccabe9f92385670bae0f212bea532d2eb249927cd98203bc7d3ced7",
-   "durationMs": 880,
+   "sha256": "e0a8f31510bfb1c4704522e26af04422d6dd8a80280112280fabacc9d0517ea8",
+   "durationMs": 3400,
    "headCutMs": 0,
-   "bytes": 3533,
+   "bytes": 11540,
    "watermark": {
-    "frames": 0.995,
+    "frames": 0.999,
     "bits": 16
    }
   },
@@ -6091,10 +6093,10 @@
   "pocket-tts-ja:stephen": {
    "file": "pocket-tts-ja/stephen.opus",
    "text": "はじめまして。よろしくお願いします。",
-   "sha256": "7e029b23bf8a2a8cc4f071972a98303e8a1304ff84b96a15f1ea3077b43b1613",
-   "durationMs": 820,
+   "sha256": "1f1725ee78153344afd82e59cbc03c74f1a4b5de3a47354f5217ae03f78525ca",
+   "durationMs": 3360,
    "headCutMs": 0,
-   "bytes": 3202,
+   "bytes": 11281,
    "watermark": {
     "frames": 1.0,
     "bits": 16

@@ -85,7 +85,7 @@ def emulator(args, cfg):
         ).stdout
         subprocess.run(["tar", "x", "-C", str(out)], input=tar, check=True)
         print(f"copied {sum(1 for _ in out.rglob('*.wav'))} WAVs to {out}")
-        if " failed=0 " not in done + " ":
+        if " failed=0 " not in done + " " or "error=" in done:
             sys.exit(f"the render reported failures: {done}")
     finally:
         if not args.keep:
@@ -98,6 +98,8 @@ def sideload(adb, archive, dest):
     Only an archive the app's catalog names by sha256: the installer then treats
     the directory as installed from the catalog (scripts/emulator/README.md).
     """
+    if not re.fullmatch(r"[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*", dest or ""):
+        sys.exit(f"--sideload {archive}={dest}: not an engine directory name")
     digest = hashlib.sha256(Path(archive).read_bytes()).hexdigest()
     catalog = "".join(p.read_text() for p in (REPO / "app/src/main/java/app/marmalade/tts/install").glob("*.kt"))
     if digest not in catalog:
@@ -155,9 +157,10 @@ def peak_dbfs(pcm, rate, cfg):
 def trim_bounds(pcm, rate, cfg):
     """[start, end) samples of the speech: windows above the floor, plus lead and tail.
 
-    The speech ends at the first silence of maxGapMs or more: what an engine
-    emits after that is a stray blip, not more of the line (#204: Pocket
-    Japanese, up to 3 s of silence and then a click).
+    A sound shorter than maxBlipMs after a silence of maxGapMs or more is a
+    stray blip, not more of the line (#204: Pocket Japanese, up to 3 s of
+    silence and then a click), and is cut. A longer one is speech: some
+    voices pause 1.5 s between the line's two sentences.
     """
     import numpy as np
 
@@ -172,9 +175,11 @@ def trim_bounds(pcm, rate, cfg):
     loud = np.nonzero(db > floor)[0]
     if len(loud) == 0:
         return 0, len(x)
-    gaps = np.nonzero(np.diff(loud) * cfg["windowMs"] > cfg["maxGapMs"])[0]
-    if len(gaps):
-        loud = loud[: gaps[0] + 1]
+    while True:
+        gaps = np.nonzero((np.diff(loud) - 1) * cfg["windowMs"] >= cfg["maxGapMs"])[0]
+        if len(gaps) == 0 or (loud[-1] - loud[gaps[-1] + 1] + 1) * cfg["windowMs"] >= cfg["maxBlipMs"]:
+            break
+        loud = loud[: gaps[-1] + 1]
     start = max(0, loud[0] * win - rate * cfg["leadMs"] // 1000)
     end = min(len(x), (loud[-1] + 1) * win + rate * cfg["tailMs"] // 1000)
     return int(start), int(end)
@@ -272,6 +277,10 @@ def encode(args, cfg):
                 print(f"{i + 1}/{len(voices)} {v['id']} {len(data)} B frames={frames:.3f} bits={bits}", flush=True)
         if weak:
             sys.exit(f"{len(weak)} samples below {threshold} of frames marked: {weak[:10]}")
+        short = short_takes(samples, cfg["trim"]["minShareOfMedian"])
+        if short:
+            sys.exit(f"{len(short)} takes much shorter than their engine's others (half a line?): listen, "
+                     f"then re-render or exclude: {short}")
         if assets.exists():
             shutil.rmtree(assets)
         shutil.copytree(staging, assets)
@@ -290,6 +299,16 @@ def encode(args, cfg):
     frames = sorted(s["watermark"]["frames"] for s in samples.values())
     print(f"wrote {len(samples)} samples, {total / 1e6:.2f} MB, watermark frames min={frames[0]} "
           f"median={frames[len(frames) // 2]}, to {assets}")
+
+
+def short_takes(samples, share):
+    """Voices whose clip is under [share] of its engine's median length: a take that dropped part of the line."""
+    by_engine = {}
+    for voice_id, sample in samples.items():
+        by_engine.setdefault(voice_id.split(":")[0], []).append(sample["durationMs"])
+    medians = {engine: sorted(d)[len(d) // 2] for engine, d in by_engine.items()}
+    return sorted((voice_id, sample["durationMs"]) for voice_id, sample in samples.items()
+                  if sample["durationMs"] < share * medians[voice_id.split(":")[0]])
 
 
 def wav_name(opus_file):

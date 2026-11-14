@@ -12,6 +12,8 @@
     "leadMs": 30,
     "tailMs": 80,
     "maxGapMs": 1200,
+    "maxBlipMs": 400,
+    "minShareOfMedian": 0.5,
     "minPeakDbfs": -30
   },
   "opus": {
