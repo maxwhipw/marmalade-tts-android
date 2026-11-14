@@ -234,6 +234,9 @@ def encode(args, cfg):
     wavs = Path(args.wavs)
     assets = Path(args.assets)
     voices = json.loads((wavs / "voices.json").read_text())
+    blocked = withheld([v["id"] for v in voices])
+    if blocked:
+        sys.exit(f"the app listed voices that must not ship (voice-library config.json withheld): {blocked}")
     missing = [v["id"] for v in voices if not (wavs / wav_name(v["file"])).exists()]
     if missing:
         sys.exit(f"{len(missing)} voices have no WAV, e.g. {missing[:5]}")
@@ -309,6 +312,12 @@ def short_takes(samples, share):
     medians = {engine: sorted(d)[len(d) // 2] for engine, d in by_engine.items()}
     return sorted((voice_id, sample["durationMs"]) for voice_id, sample in samples.items()
                   if sample["durationMs"] < share * medians[voice_id.split(":")[0]])
+
+
+def withheld(voice_ids):
+    """The Pocket voices among [voice_ids] that scripts/voice-library/config.json withholds (#203)."""
+    keys = json.loads((REPO / "scripts/voice-library/config.json").read_text())["withheld"]
+    return [v for v in voice_ids if v.startswith("pocket-tts") and v.split(":", 1)[1] in keys]
 
 
 def wav_name(opus_file):

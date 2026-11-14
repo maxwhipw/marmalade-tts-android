@@ -630,18 +630,6 @@
     "bits": 16
    }
   },
-  "pocket-tts-de:jenny": {
-   "file": "pocket-tts-de/jenny.opus",
-   "text": "Hallo, ich bin Jenny.",
-   "sha256": "ddecbc3a25461b33d27a9d83e9c76d5da2e1efc57fcbe324ff3e567073de3a68",
-   "durationMs": 1480,
-   "headCutMs": 240,
-   "bytes": 5454,
-   "watermark": {
-    "frames": 0.995,
-    "bits": 16
-   }
-  },
   "pocket-tts-de:jessica": {
    "file": "pocket-tts-de/jessica.opus",
    "text": "Hallo, ich bin Jessica.",
@@ -1479,18 +1467,6 @@
    "bytes": 3650,
    "watermark": {
     "frames": 0.968,
-    "bits": 16
-   }
-  },
-  "pocket-tts-en-v2026_04:jenny": {
-   "file": "pocket-tts-en-v2026_04/jenny.opus",
-   "text": "Hello, I'm Jenny.",
-   "sha256": "aaffcd74081c82dc4fb75011db786334532585901dab0857df036b9fd357e9f4",
-   "durationMs": 1230,
-   "headCutMs": 0,
-   "bytes": 4740,
-   "watermark": {
-    "frames": 1.0,
     "bits": 16
    }
   },
@@ -2334,18 +2310,6 @@
     "bits": 16
    }
   },
-  "pocket-tts-es:jenny": {
-   "file": "pocket-tts-es/jenny.opus",
-   "text": "Hola, soy Jenny.",
-   "sha256": "a32b41423270977ca6accba53ddffd91a7ec1c9806c7e148b82b55f1417d2f2e",
-   "durationMs": 1490,
-   "headCutMs": 340,
-   "bytes": 5515,
-   "watermark": {
-    "frames": 0.989,
-    "bits": 16
-   }
-  },
   "pocket-tts-es:jessica": {
    "file": "pocket-tts-es/jessica.opus",
    "text": "Hola, soy Jessica.",
@@ -3186,18 +3150,6 @@
     "bits": 16
    }
   },
-  "pocket-tts-fr:jenny": {
-   "file": "pocket-tts-fr/jenny.opus",
-   "text": "Bonjour, je m'appelle Jenny.",
-   "sha256": "86b5088bc11e98acb414cd6cf8fd2cf43a28a8083706528e3d67643ebf3ff360",
-   "durationMs": 1330,
-   "headCutMs": 340,
-   "bytes": 5249,
-   "watermark": {
-    "frames": 0.997,
-    "bits": 16
-   }
-  },
   "pocket-tts-fr:jessica": {
    "file": "pocket-tts-fr/jessica.opus",
    "text": "Bonjour, je m'appelle Jessica.",
@@ -4026,18 +3978,6 @@
     "bits": 16
    }
   },
-  "pocket-tts-hi:jenny": {
-   "file": "pocket-tts-hi/jenny.opus",
-   "text": "नमस्ते, आपसे मिलकर खुशी हुई।",
-   "sha256": "746432c68cb7562373fe2ca515138b2beab4fc709fc397c5e2f4ac7c6e5f23c4",
-   "durationMs": 1830,
-   "headCutMs": 0,
-   "bytes": 7177,
-   "watermark": {
-    "frames": 0.998,
-    "bits": 16
-   }
-  },
   "pocket-tts-hi:john_triguero": {
    "file": "pocket-tts-hi/john_triguero.opus",
    "text": "नमस्ते, आपसे मिलकर खुशी हुई।",
@@ -4851,18 +4791,6 @@
    "bytes": 4940,
    "watermark": {
     "frames": 0.965,
-    "bits": 16
-   }
-  },
-  "pocket-tts-it:jenny": {
-   "file": "pocket-tts-it/jenny.opus",
-   "text": "Ciao, sono Jenny.",
-   "sha256": "df176e1e9cd76aa438b8d642f757a7a687645adfdfdeeb8c45a5aafd7d4efc2e",
-   "durationMs": 1180,
-   "headCutMs": 180,
-   "bytes": 4611,
-   "watermark": {
-    "frames": 0.966,
     "bits": 16
    }
   },
@@ -5718,18 +5646,6 @@
     "bits": 16
    }
   },
-  "pocket-tts-ja:jenny": {
-   "file": "pocket-tts-ja/jenny.opus",
-   "text": "はじめまして。よろしくお願いします。",
-   "sha256": "990875d53d781d65e886fd80317399256a4ecda8921e4f746502eea6d9ed2fa0",
-   "durationMs": 2460,
-   "headCutMs": 20,
-   "bytes": 9199,
-   "watermark": {
-    "frames": 0.997,
-    "bits": 16
-   }
-  },
   "pocket-tts-ja:jessica": {
    "file": "pocket-tts-ja/jessica.opus",
    "text": "はじめまして。よろしくお願いします。",
@@ -5979,18 +5895,6 @@
    "bytes": 11094,
    "watermark": {
     "frames": 1.0,
-    "bits": 16
-   }
-  },
-  "pocket-tts-ja:ritsu": {
-   "file": "pocket-tts-ja/ritsu.opus",
-   "text": "はじめまして。よろしくお願いします。",
-   "sha256": "c076d6ee539dffc81398034b48aea357c270283188d49264c6b52874d6c7f531",
-   "durationMs": 2880,
-   "headCutMs": 20,
-   "bytes": 10292,
-   "watermark": {
-    "frames": 0.999,
     "bits": 16
    }
   },
@@ -6615,18 +6519,6 @@
    "bytes": 5015,
    "watermark": {
     "frames": 0.938,
-    "bits": 16
-   }
-  },
-  "pocket-tts-nl:jenny": {
-   "file": "pocket-tts-nl/jenny.opus",
-   "text": "Hallo, ik ben Jenny.",
-   "sha256": "b4b365971acb6a300f510d7baee0376173d2952997c9ee136a3ebee1cec055f4",
-   "durationMs": 1510,
-   "headCutMs": 0,
-   "bytes": 5672,
-   "watermark": {
-    "frames": 1.0,
     "bits": 16
    }
   },
@@ -7470,18 +7362,6 @@
     "bits": 16
    }
   },
-  "pocket-tts-pt:jenny": {
-   "file": "pocket-tts-pt/jenny.opus",
-   "text": "Olá, eu sou Jenny.",
-   "sha256": "9a898db7aea6ca2a5e0d1011e871782d4e0fb8c9c67a14274ee58a94e8c6572c",
-   "durationMs": 1470,
-   "headCutMs": 200,
-   "bytes": 5548,
-   "watermark": {
-    "frames": 0.956,
-    "bits": 16
-   }
-  },
   "pocket-tts-pt:jessica": {
    "file": "pocket-tts-pt/jessica.opus",
    "text": "Olá, eu sou Jessica.",
@@ -7887,18 +7767,6 @@
    "bytes": 5815,
    "watermark": {
     "frames": 0.984,
-    "bits": 16
-   }
-  },
-  "vits-marmalade-v1:en-jenny_dioco-medium": {
-   "file": "vits-marmalade-v1/en-jenny_dioco-medium.opus",
-   "text": "Hello, I'm Jenny.",
-   "sha256": "0cc1aec206b2d06bc282ec22780d169f745101660855f7500e1c78fd7d6a2e42",
-   "durationMs": 1347,
-   "headCutMs": 0,
-   "bytes": 5049,
-   "watermark": {
-    "frames": 1.0,
     "bits": 16
    }
   },

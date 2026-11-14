@@ -3177,8 +3177,13 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   read) never loads the 30 MB generator. Logcat: `Narrator: sample
   session=… <asset> <n>ms decoded in <m>ms`. The set is
   `VoiceSampleSet.voices` (every engine neither developer-only nor
-  F-Droid-only, released packs only, minus `EXCLUDED`: Hindi's Rasa voices);
-  others preview live. `scripts/voice-samples/` renders them (the debug
+  F-Droid-only, released packs only, no Pocket voice without an APK latent,
+  i.e. none `scripts/voice-library/config.json` withholds, minus `EXCLUDED`
+  (Hindi Jessica and Pierre, #206) and `EXCLUDED_PACKS` (Jenny (Dioco)), each
+  with its reason); others preview live. `VoiceSamplesTest` recomputes the set
+  from config.json, and `render.py encode` refuses a withheld voice. The
+  licence screen credits each voice's samples in that voice's own entry
+  (`LicenseCatalog.AUDITION_SAMPLES`, `POCKET_VOICE_SHIPS_IN`). `scripts/voice-samples/` renders them (the debug
   `VoiceSampleService` in the headless emulator, through the app's own system
   TTS path, so the clips are what the app says, watermark included), then
   trims, encodes Ogg Opus 32 kbit/s / 120 ms frames and checks every clip

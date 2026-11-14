@@ -3,6 +3,7 @@ package app.marmalade.tts.data
 import android.content.Context
 import android.util.Log
 import app.marmalade.tts.data.db.VoiceMeta
+import app.marmalade.tts.engine.pocket.PocketVoiceLatentsData
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.VoicePackCatalog
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -26,35 +27,42 @@ object VoiceSampleSet {
     const val MANIFEST = "$ASSET_DIR/manifest.json"
 
     /**
-     * Voices that never get a sample; they still preview live. The two Hindi
-     * presets data-curator marked "no" (#200 replaces them), and two shared
-     * voices whose every Hindi take came out near-silent (peaks of -40 and
-     * -54 dBFS, against -13 to -26 for the rest, #204): a sample would freeze
+     * Voices that never get a sample, with why; they still preview live. Two
+     * shared voices whose every Hindi take came out near-silent (peaks of -40
+     * and -54 dBFS, against -13 to -26 for the rest): a sample would freeze
      * that.
      */
-    val EXCLUDED: Set<String> = setOf(
-        PocketLanguages.HINDI.voiceId("rasa_female"),
-        PocketLanguages.HINDI.voiceId("rasa_male"),
-        PocketLanguages.HINDI.voiceId("jessica"),
-        PocketLanguages.HINDI.voiceId("pierre"),
+    val EXCLUDED: Map<String, String> = mapOf(
+        PocketLanguages.HINDI.voiceId("jessica") to "near-silent on Hindi, #206",
+        PocketLanguages.HINDI.voiceId("pierre") to "near-silent on Hindi, #206",
+    )
+
+    /** Voice packs none of whose voices get a sample, with why. */
+    val EXCLUDED_PACKS: Map<String, String> = mapOf(
+        "en-jenny_dioco-medium" to "Jenny (Dioco): custom licence terms, parked by Max 2026-11-14, as her Pocket voice",
     )
 
     /**
      * Every voice a regular user is offered in either flavor: no
      * developer-only or F-Droid-only engine (the Pocket developer twin), no
-     * unreleased voice pack, minus [EXCLUDED]. Those preview live, as before.
+     * unreleased voice pack, minus [EXCLUDED] and [EXCLUDED_PACKS], and no
+     * Pocket voice without a latent in the APK: the voices
+     * `scripts/voice-library/config.json` withholds (#203), which a v35
+     * download can't speak. Those preview live, as before.
      */
     val voices: List<VoiceMeta> by lazy {
         val offered = EngineCatalog.all.filter { !it.developerOnly && !it.fdroidOnly }.mapTo(HashSet()) { it.name }
+        val pocketVoices = (PocketVoiceCatalog.voices + PocketLanguages.all.flatMap { it.voices })
+            .filter { it.id.substringAfter(':') in PocketVoiceLatentsData.voices }
         val packVoices = VitsVoiceCatalog.voices.filter { voice ->
-            VitsVoiceCatalog.packIdOf(voice.id)?.let(VoicePackCatalog::byId)?.released == true
+            val pack = VitsVoiceCatalog.packIdOf(voice.id)
+            pack !in EXCLUDED_PACKS && pack?.let(VoicePackCatalog::byId)?.released == true
         }
         (
             KittenDirectVoiceCatalog.voices +
                 KokoroDirectVoiceCatalog.voices +
                 KokoroGermanVoiceCatalog.voices +
-                PocketVoiceCatalog.voices +
-                PocketLanguages.all.flatMap { it.voices } +
+                pocketVoices +
                 packVoices
             ).filter { it.engine in offered && it.id !in EXCLUDED }
     }

@@ -1,5 +1,7 @@
 package app.marmalade.tts.data
 
+import app.marmalade.tts.install.EngineCatalog
+import app.marmalade.tts.install.VoicePackCatalog
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.test.runTest
@@ -48,19 +50,31 @@ class VoiceSamplesTest {
     }
 
     @Test
-    fun `the set is every offered engine's voices, without the excluded ones`() {
+    fun `the set is the offered voices, minus config_json's withheld Pocket voices and the explicit exclusions`() {
+        // Once #205 retires a withheld voice from the catalogs, nothing here changes.
+        val offered = EngineCatalog.all.filter { !it.developerOnly && !it.fdroidOnly }.map { it.name }.toSet()
+        val pocket = PocketVoiceCatalog.voices + PocketLanguages.all.flatMap { it.voices }
+        val withheld = pocket.filter { it.id.substringAfter(':') in withheldKeys() }.map { it.id }
+        assertTrue("config.json withholds voices the catalogs still offer", withheld.isNotEmpty())
+        val packs = VitsVoiceCatalog.voices.filter { voice ->
+            VitsVoiceCatalog.packIdOf(voice.id).let { it !in VoiceSampleSet.EXCLUDED_PACKS && it?.let(VoicePackCatalog::byId)?.released == true }
+        }
+        val expected = (
+            KittenDirectVoiceCatalog.voices + KokoroDirectVoiceCatalog.voices + KokoroGermanVoiceCatalog.voices + pocket + packs
+            ).map { it.id }.filter {
+            it.substringBefore(':') in offered && it !in withheld && it !in VoiceSampleSet.EXCLUDED
+        }
         val ids = VoiceSampleSet.voices.map { it.id }
         assertEquals(ids.size, ids.toSet().size)
-        assertTrue(VoiceSampleSet.EXCLUDED.none { it in ids })
+        assertEquals(expected.toSet(), ids.toSet())
+
         val engines = VoiceSampleSet.voices.map { it.engine }.toSet()
         assertTrue(KittenDirectVoiceCatalog.ENGINE in engines)
         assertTrue(PocketLanguages.all.all { it.engine in engines })
         assertTrue("the developer twin previews live", PocketDevVoiceCatalog.ENGINE !in engines)
-        // Released packs only: Jenny (Dioco) and Chaowen.
-        assertEquals(
-            setOf("en-jenny_dioco-medium", "zh-chaowen-medium"),
-            VoiceSampleSet.voices.mapNotNull { VitsVoiceCatalog.packIdOf(it.id) }.toSet(),
-        )
+        // Released packs only, and not Jenny (Dioco): Chaowen.
+        assertEquals(setOf("zh-chaowen-medium"), VoiceSampleSet.voices.mapNotNull { VitsVoiceCatalog.packIdOf(it.id) }.toSet())
+        assertTrue(VoiceSampleSet.EXCLUDED_PACKS.keys.all { VoicePackCatalog.byId(it)?.released == true })
     }
 
     @Test
@@ -78,4 +92,9 @@ class VoiceSamplesTest {
         assertNull(samples.find("x:b", "Hello, I'm A."))
         assertNull("no manifest: every preview is live", VoiceSamples { null }.find("x:a", "Hello, I'm A."))
     }
+
+    /** `scripts/voice-library/config.json`'s `withheld` keys (#203), read as SharedVoicesTest does. */
+    private fun withheldKeys(): Set<String> = Regex(""""([a-z0-9_]+)": "[^"]*"""")
+        .findAll(File("../scripts/voice-library/config.json").readText().substringAfter("\"withheld\": {").substringBefore("}"))
+        .mapTo(HashSet()) { it.groupValues[1] }
 }

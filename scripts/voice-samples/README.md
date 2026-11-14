@@ -1,7 +1,9 @@
 # Voice audition samples (#204)
 
 `app/src/main/assets/voice-samples/` holds one short clip per voice a user is
-offered (`VoiceSampleSet.voices`): the voice saying its preview line
+offered (`VoiceSampleSet.voices`, which leaves out the Pocket voices
+`scripts/voice-library/config.json` withholds, and `EXCLUDED` /
+`EXCLUDED_PACKS`, each with its reason): the voice saying its preview line
 (`PreviewLines.lineFor`). A preview button plays the clip at once instead of
 loading the engine (`SpeechPlayer.preview` → `MarmaladeSynthService`), falling
 back to a live render when the voice has no clip of that exact line, or its
@@ -30,11 +32,14 @@ The app renders them itself, so they are what the app says:
 What keeps the mark (measured on #204's first run, where 341 of 660 clips
 fell under 0.9): the head cut starts on AudioSeal's 20 ms grid, and a clip
 whose mark it still weakens keeps its lead-in; `-application voip` cost the
-mark on some voices, `audio` doesn't, at the same size. The speech ends at
-the first silence of 1.2 s or more (Pocket Japanese can leave a click
-seconds after the line). A take that never rises above -30 dBFS fails the
-run: re-render it, and if it stays near-silent, the voice goes in
-`VoiceSampleSet.EXCLUDED` (Hindi Jessica and Pierre, #204).
+mark on some voices, `audio` doesn't, at the same size. A loud stretch
+under 0.4 s after a silence of 1.2 s or more is cut (Pocket Japanese can
+leave a click seconds after the line); a longer one is a second sentence and
+stays. A take that never rises above -30 dBFS fails the run, and so does one
+under half its engine's median length (half a line?): re-render it, and if it
+stays near-silent, the voice goes in `VoiceSampleSet.EXCLUDED` with its
+reason (Hindi Jessica and Pierre, #206). `encode` also refuses any voice
+`scripts/voice-library/config.json` withholds.
 
 Pocket samples at random, so a re-render gives a different take of the same
 line; the procedure and settings are what's reproducible. Encoding the same
@@ -67,7 +72,8 @@ their WAVs on the AVD first); otherwise stop it and delete the AVD
 (`~/.android/avd/marmalade-tts-samples.*`) when done.
 
 - The detector: `tools/watermark/export_audioseal.py` writes
-  `audioseal-det16.onnx` (its SHA-256 is in `tools/watermark/SHA256SUMS`).
+  `audioseal-det16.onnx` (a rerun's SHA-256 differs from `tools/watermark/SHA256SUMS`;
+  see that README).
 - The encode venv needs only `numpy` and `onnxruntime` (`uv venv` + `uv pip
   install numpy onnxruntime`), plus ffmpeg with libopus on the PATH.
 - `python3 -m unittest discover scripts/voice-samples` tests the trimming.
