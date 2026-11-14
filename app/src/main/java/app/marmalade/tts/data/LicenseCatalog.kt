@@ -347,7 +347,7 @@ object LicenseCatalog {
         Component(
             key = "kokoro",
             name = "Kokoro-82M", role = "Neural voice model",
-            shipsIn = "Engine bundle",
+            shipsIn = "Engine bundle; $AUDITION_SAMPLES",
             licenseId = "Apache-2.0",
             copyright = listOf(
                 "Copyright (c) hexgrad and contributors",
@@ -370,7 +370,7 @@ object LicenseCatalog {
             key = "kokoro-de",
             name = "Thorsten-Voice/Kokoro (German fine-tune)",
             role = "Neural voice model (German)",
-            shipsIn = "Engine bundle",
+            shipsIn = "Engine bundle; $AUDITION_SAMPLES",
             licenseId = "Apache-2.0",
             copyright = listOf(
                 "Copyright (c) Thorsten Müller (Thorsten-Voice)",
@@ -417,7 +417,7 @@ object LicenseCatalog {
         Component(
             key = "kittentts",
             name = "KittenTTS (nano)", role = "Neural voice model",
-            shipsIn = "Engine bundle",
+            shipsIn = "Engine bundle; $AUDITION_SAMPLES",
             licenseId = "Apache-2.0",
             copyright = listOf(
                 "Copyright (c) KittenML contributors",
@@ -457,7 +457,7 @@ object LicenseCatalog {
             key = "vits-chaowen",
             name = "Chaowen — Mandarin VITS voice pack",
             role = "Neural voice model (Mandarin)",
-            shipsIn = "Voice pack (downloaded)",
+            shipsIn = "Voice pack (downloaded); $AUDITION_SAMPLES",
             licenseId = "MIT",
             copyright = listOf(
                 "Model weights: Copyright (c) 2022 Michael Hansen (rhasspy/piper-voices)",
@@ -704,9 +704,17 @@ object LicenseCatalog {
                 )
             }
 
+    /**
+     * The audition samples (#204, [VoiceSampleSet]): a short clip of each
+     * offered voice saying its preview line, synthesised by the app from that
+     * voice. Each voice's own entry lists them, under the voice's licence and
+     * credit, rather than a separate list.
+     */
+    private const val AUDITION_SAMPLES = "APK (an audition sample of each voice)"
+
     /** Where a Pocket voice reaches the phone since #203. */
     private const val POCKET_VOICE_SHIPS_IN =
-        "APK (each voice's latent); engine downloads before v35 (each voice's embedding)"
+        "APK (each voice's latent, and its audition samples); engine downloads before v35 (each voice's embedding)"
 
     private const val POCKET_VOICE_NOTE =
         "The app carries each voice as a latent, computed from the recording by Pocket's Mimi " +

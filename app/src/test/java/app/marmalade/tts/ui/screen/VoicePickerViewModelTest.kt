@@ -69,6 +69,8 @@ class VoicePickerViewModelTest {
         assertEquals("kitten-direct-v0_8:Bella", voiceId)
         // Phrase contains the voice's name so the user hears who is speaking.
         assertTrue("expected name in '$text'", text.contains("Bella"))
+        // As a preview, so the APK's audition sample can stand in (#204).
+        assertEquals(listOf(text), player.previews)
     }
 
     // -- Sample play/stop and the cloud guard (#88) ----------------------------

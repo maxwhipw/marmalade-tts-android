@@ -172,7 +172,8 @@ app/src/main/
     values/           strings*.xml, themes.xml
     values-night/     themes.xml (dark window theme, see Known quirks)
     xml/              tts_engine.xml (TTS engine descriptor)
-  assets/             langdetect.tab, cloud-providers.json, licenses/, watermark/ (the AudioSeal generator)
+  assets/             langdetect.tab, cloud-providers.json, licenses/, watermark/ (the AudioSeal generator),
+                      voice-samples/ (#204: an audition sample per offered voice + manifest.json)
   AndroidManifest.xml
 ```
 
@@ -358,6 +359,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   unmarked session waits for the stage to empty; padding and unmarked frames
   `skip` through the stage so the grid holds. Marks/events count frames in
   the stage (`shapedAhead()`).
+- **Voice samples (#204)** are files, marked when they were rendered: their
+  sessions are unmarked (`Narrator.marked`), and a track's stage is made at
+  its first marked session (`TrackWriter.begin`), not when the track opens.
 - `WatermarkSinksTest` fails if audio gets a new way out (an AudioTrack or
   `audioAvailable` call) that skips the stage. Detection itself is checked on
   the desktop (`tools/watermark/simulate.py`) and on phone captures, not in
@@ -3153,7 +3157,40 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   `DisposableEffect` in `AliasScreen`), and offers none on cloud voices
   (`AliasViewModel.canPreview`). `stop()` calls `SpeechPlayer.cancel()` only
   while a sample plays: `cancel()` stops the player's one in-flight request,
-  which otherwise belongs to someone else (a Speak-screen read). The
+  which otherwise belongs to someone else (a Speak-screen read).
+  **Audition samples (#204):** `VoicePreviewer` calls `SpeechPlayer.preview`;
+  `Synthesizer.preview` sends the usual `ACTION_SPEAK` with `EXTRA_PREVIEW`
+  (`OneShotVoice.Explicit.preview`), without suspending before its request id
+  is set, so a stop right after the tap still finds it. `NarratorResolver`
+  (off the main thread) then looks the voice up in `data/VoiceSamples.kt`
+  (`assets/voice-samples/manifest.json`, read once): a clip of exactly the
+  one-shot's text, for the voice asked for (not a retired voice's
+  replacement), whose engine (and pack or Pocket voice files) is installed
+  (`canSpeakOnDisk` + `isInstalled`), so a missing engine still fails as
+  ModelMissing exactly as before. A session with
+  `ResolvedVoice.sample` renders no engine: `Narrator.playSample` decodes
+  the clip (`audio/VoiceSampleDecoder.kt`, MediaCodec via the cloud engine's
+  `CompressedAudioDecoder`, 48 kHz out) into its one chunk: no residency, no
+  latency or RTF sample, `Begin(watermark = false)` (the clip was marked when
+  rendered), no marker warm-up, and `TrackWriter` now makes a track's
+  watermark stage only at its first marked session, so a sample (or a cloud
+  read) never loads the 30 MB generator. Logcat: `Narrator: sample
+  session=… <asset> <n>ms decoded in <m>ms`. The set is
+  `VoiceSampleSet.voices` (every engine neither developer-only nor
+  F-Droid-only, released packs only, no Pocket voice without an APK latent,
+  i.e. none `scripts/voice-library/config.json` withholds, minus `EXCLUDED`
+  (Hindi Jessica and Pierre, #206) and `EXCLUDED_PACKS` (Jenny (Dioco)), each
+  with its reason); others preview live. `VoiceSamplesTest` recomputes the set
+  from config.json, and `render.py encode` refuses a withheld voice. The
+  licence screen credits each voice's samples in that voice's own entry
+  (`LicenseCatalog.AUDITION_SAMPLES`, `POCKET_VOICE_SHIPS_IN`). `scripts/voice-samples/` renders them (the debug
+  `VoiceSampleService` in the headless emulator, through the app's own system
+  TTS path, so the clips are what the app says, watermark included), then
+  trims, encodes Ogg Opus 32 kbit/s / 120 ms frames and checks every clip
+  with the AudioSeal detector. `VoiceSamplesTest` fails when a voice, a line
+  or a name changes until it is re-run. Debug hook for device timing:
+  DevStateService `--es preview <voice id>`.
+  The
   sentence is `data/PreviewLines.kt` (#182): one line per speech language,
   chosen by `VoiceMeta.languageCode` (a shared voice on a Pocket language
   carries the engine's tag, so it previews as it will speak), never by the

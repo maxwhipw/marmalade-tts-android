@@ -1,0 +1,27 @@
+{
+  "_comment": "Voice audition samples (#204). render.py reads this; the manifest records it. The voice set and each line come from the app (VoiceSampleSet, PreviewLines), not from here.",
+  "emulator": {
+    "avd": "marmalade-tts-samples",
+    "port": 5590,
+    "renderTimeoutMin": 240
+  },
+  "trim": {
+    "windowMs": 10,
+    "floorDbfs": -50,
+    "belowPeakDb": 40,
+    "leadMs": 30,
+    "tailMs": 80,
+    "maxGapMs": 1200,
+    "maxBlipMs": 400,
+    "minShareOfMedian": 0.5,
+    "minPeakDbfs": -30
+  },
+  "opus": {
+    "bitrate": "32k",
+    "frameMs": 120,
+    "application": "audio"
+  },
+  "watermark": {
+    "minFramesDetected": 0.9
+  }
+}

@@ -99,6 +99,7 @@ class Narrator(
     private val config: NarratorConfig = NarratorConfig(),
     private val log: (String) -> Unit = {},
     private val watermark: WatermarkPort = WatermarkPort.None,
+    private val samples: SampleDecoder = SampleDecoder { error("no voice samples: $it") },
 ) : NarratorControl, NarratorShell {
 
     private val scope = CoroutineScope(SupervisorJob() + loopDispatcher)
@@ -463,8 +464,9 @@ class Narrator(
                 // Only a one-shot resolves its speed: an article opens with one.
                 if (s.speed == null) s.speed = clampOneShotSpeed(v.aliasSpeed)
                 log("voice session=${s.id} engine=${v.engine} voice=${v.voiceId} speed=${s.tempo}")
-                // On-device audio is marked (#163): load the marker alongside the engine.
-                if (!v.cloud) watermark.warmUp()
+                // On-device audio is marked (#163): load the marker alongside
+                // the engine. A voice sample carries its own mark (#204).
+                if (marked(v)) watermark.warmUp()
             }
             .onFailure { fail(s, FailureKind.FAILED, it.message) }
     }
@@ -855,6 +857,10 @@ class Narrator(
         seg.reset()
         val token = ++renderSeq
         val permit = MutableStateFlow(true)
+        if (voice.sample != null) {
+            render = RenderJob(token, s, segment, scope.launch(workDispatcher) { playSample(s.id, token, voice.sample) }, permit)
+            return
+        }
         if (s.residencyEngine == null) {
             residency.beginSynth(voice.engine)
             s.residencyEngine = voice.engine
@@ -873,6 +879,27 @@ class Narrator(
         }
         render = RenderJob(token, s, segment, job, permit)
     }
+
+    /**
+     * A voice preview's audition sample (#204) as the session's one chunk: no
+     * engine, no residency, no latency or RTF sample (it says nothing about
+     * the engine). A one-shot's text is one segment, so the sample is all of it.
+     */
+    private fun playSample(sessionId: Long, token: Long, asset: String) {
+        val event = try {
+            val started = clock()
+            val audio = samples.decode(asset)
+            log("sample session=$sessionId $asset ${audio.pcm.size * 1000L / audio.sampleRate}ms decoded in ${clock() - started}ms")
+            RenderEvent.Chunk(0, audio, 0, skewed = true)
+        } catch (t: Throwable) {
+            RenderEvent.Failed(FailureKind.FAILED, "sample $asset: ${t.message}")
+        }
+        inbox.trySend(Msg.Rendered(sessionId, token, event))
+        if (event is RenderEvent.Chunk) inbox.trySend(Msg.Rendered(sessionId, token, RenderEvent.Done))
+    }
+
+    /** Gets the watermark (#163): on-device speech, not a cloud voice and not a voice sample (marked when rendered, #204). */
+    private fun marked(voice: ResolvedVoice): Boolean = !voice.cloud && voice.sample == null
 
     /** The paragraph pause after [segment] (#96): none after the session's last. */
     private fun paragraphPauseMs(s: Session, segment: Int): Int {
@@ -1060,7 +1087,7 @@ class Narrator(
             if (!s.begun) {
                 val first = firstWritable(s) ?: return
                 output.submit(
-                    OutputCommand.Begin(track, s.id, s.epoch, first.sampleRate, s.voice!!.effectBlocks, s.tempo, watermark = !s.voice!!.cloud),
+                    OutputCommand.Begin(track, s.id, s.epoch, first.sampleRate, s.voice!!.effectBlocks, s.tempo, watermark = marked(s.voice!!)),
                 )
                 s.begun = true
                 if (track == Track.Interrupt) interruptOpen = true

@@ -44,12 +44,16 @@ class TrackWriterWatermarkTest {
     private class Rig(executor: Executor, mark: (WatermarkWindows.Window) -> ShortArray) {
         var track: RecordingTrack? = null
         val events = ArrayList<OutputEvent>()
+        var stagesMade = 0
         val writer = TrackWriter(
             track = Track.Main,
             factory = { rate -> RecordingTrack(rate).also { track = it } },
             clock = { 0L },
             emit = { events += it },
-            markStage = { rate -> WatermarkStage(rate, mark, executor, minWindowFrames = rate / 4, maxWindowFrames = rate / 2) },
+            markStage = { rate ->
+                stagesMade++
+                WatermarkStage(rate, mark, executor, minWindowFrames = rate / 4, maxWindowFrames = rate / 2)
+            },
         )
 
         fun steps(n: Int = 10_000) {
@@ -74,6 +78,23 @@ class TrackWriterWatermarkTest {
         assertTrue(real.all { it.first == marked })
         assertEquals(7, rig.events.count { it is OutputEvent.ChunkFinished })
         assertEquals(1, rig.events.count { it is OutputEvent.SessionEnded })
+    }
+
+    @Test
+    fun `a track only unmarked audio uses makes no stage, and a marked session after it gets one (#204)`() {
+        val rig = Rig(Executor { it.run() }, mark)
+        rig.writer.apply(OutputCommand.Play(Track.Main))
+        session(rig, 1, chunks = 2, frames = 4_000, watermark = false)
+        rig.steps()
+        assertEquals("a voice sample or cloud read never loads the marker", 0, rig.stagesMade)
+        session(rig, 2, chunks = 3, frames = 4_000, watermark = true)
+        rig.steps()
+        assertEquals(1, rig.stagesMade)
+        val real = rig.track!!.frames.filter { it.second != null }
+        assertTrue(real.filter { it.second!!.sessionId == 1L }.all { it.first == 0.toShort() })
+        val second = real.filter { it.second!!.sessionId == 2L }
+        assertTrue(second.size >= 3 * 4_000 - 2_000 && second.all { it.first == marked })
+        assertEquals(2, rig.events.count { it is OutputEvent.SessionEnded })
     }
 
     @Test

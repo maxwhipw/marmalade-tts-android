@@ -4,6 +4,7 @@
   EngineBenchService: the silent on-device engine benchmark (issue #1, B1).
   OnnxBenchService: silent timing of any ONNX/ORT file (issue #12, X1).
   DevStateService: sets the onboarding flag and the device probe (issue #19).
+  VoiceSampleService: renders the APK's audition samples (issue #204).
   SettingsLinkProbeActivity: logs and opens the Settings links (issue #53);
   usage in its KDoc.
   All exported so `adb shell am start[-foreground-service]` can reach them, but
@@ -38,6 +39,15 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Developer-only state setter in debug builds; never shipped." />
+        </service>
+        <service
+            android:name="app.marmalade.tts.devbench.VoiceSampleService"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Developer-only voice sample render in debug builds; never shipped." />
         </service>
         <activity
             android:name="app.marmalade.tts.devbench.SettingsLinkProbeActivity"

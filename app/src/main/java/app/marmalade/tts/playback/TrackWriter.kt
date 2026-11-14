@@ -77,8 +77,8 @@ fun interface PcmTrackFactory {
  *   before the track: marked off this thread, in windows, while the writer
  *   shapes up to [markAheadMs] ahead (so a speed change is heard that much
  *   later than without it). Whenever nothing more can be shaped, the stage
- *   marks what it holds at once. Unmarked audio (a cloud session, the
- *   padding) never shares the stage: a session switching between the two
+ *   marks what it holds at once. Unmarked audio (a cloud session, a voice
+ *   sample, the padding) never shares the stage: a session switching between the two
  *   waits until the stage is empty, and padding only happens when it is.
  */
 class TrackWriter(
@@ -123,7 +123,7 @@ class TrackWriter(
     /** [pending] bypassed the watermark stage (unmarked audio): the stage skips its frames once written. */
     private var pendingUnmarked = false
 
-    /** The open track's watermark stage (#163); null when nothing is marked. */
+    /** The open track's watermark stage (#163); null until a marked session begins on it, or with marking off. */
     private var stage: WatermarkStage<ChunkTag?>? = null
 
     /** Frames written since the track was built or flushed (padding included). */
@@ -305,6 +305,9 @@ class TrackWriter(
         // An unmarked session waits for the marked audio ahead of it.
         if (!item.watermark && stage?.idle == false) return false
         if (out == null && !openTrack(item)) return true
+        // Made at the track's first marked session: a track only unmarked
+        // audio uses (a cloud voice, a voice sample, #204) never loads the marker.
+        if (item.watermark && stage == null) stage = markStage(item.sampleRate)
         queue.removeFirst()
         session = item
         chain = StreamingEffectChain(item.effectBlocks, item.sampleRate, liveTempo = tempos[item.sessionId] ?: item.tempo)
@@ -491,9 +494,8 @@ class TrackWriter(
             return false
         }
         out = t
-        stage = markStage(item.sampleRate)
         resetPosition()
-        log("$name: track opened at ${item.sampleRate} Hz (${t.capacityFrames} frames)${if (stage != null) ", watermarked" else ""}")
+        log("$name: track opened at ${item.sampleRate} Hz (${t.capacityFrames} frames)")
         return true
     }
 

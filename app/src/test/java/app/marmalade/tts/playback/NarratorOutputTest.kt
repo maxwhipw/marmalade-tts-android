@@ -71,6 +71,40 @@ class NarratorOutputTest {
     }
 
     @Test
+    fun `a voice sample plays as is - no engine, no residency, no marking, no latency sample (#204)`() = runTest {
+        val h = harness()
+        h.oneShotVoices = { voice(sample = "voice-samples/kokoro-direct-v1_0/af_bella.opus") }
+        val handle = h.narrator.speakOneShot(OneShotRequest("Hello, I'm Bella.", OneShotVoice.Explicit("kokoro-direct-v1_0:af_bella"), Origin.InApp))
+        h.runUntil(what = "played") { handle.outcome.isCompleted }
+        assertEquals(Outcome.Played, handle.outcome.getCompleted())
+        assertEquals(listOf("voice-samples/kokoro-direct-v1_0/af_bella.opus"), h.decodedSamples)
+        assertTrue("the engine never rendered", h.kokoro.renders.isEmpty())
+        assertEquals(0, h.watermarkWarmUps)
+        assertTrue(h.latencies.isEmpty() && h.rtfs.isEmpty())
+        val begins = h.output.commands.map { it.second }.filterIsInstance<OutputCommand.Begin>()
+        assertEquals(listOf(48_000), begins.map { it.sampleRate })
+        assertTrue(begins.none { it.watermark })
+        assertEquals(1_500.0, h.audibleMs(Track.Main), 1.0)
+        assertTrue("no engine kept resident for it", h.residency.begins.isEmpty())
+        h.done()
+    }
+
+    @Test
+    fun `a voice sample stops like a live preview (#204)`() = runTest {
+        val h = harness()
+        h.oneShotVoices = { voice(sample = "voice-samples/kokoro-direct-v1_0/af_bella.opus") }
+        val handle = h.narrator.speakOneShot(OneShotRequest("Hello, I'm Bella.", OneShotVoice.Explicit("kokoro-direct-v1_0:af_bella"), Origin.InApp))
+        h.runUntil(what = "playing") { h.state.oneShot?.status == Status.Playing }
+        h.run(300)
+        h.narrator.cancelOneShot(handle.id)
+        h.runUntil(what = "stopped") { handle.outcome.isCompleted }
+        assertEquals(Outcome.Stopped, handle.outcome.getCompleted())
+        h.run(2_000)
+        assertTrue("cut short: ${h.audibleMs(Track.Main)} ms", h.audibleMs(Track.Main) < 1_000.0)
+        h.done()
+    }
+
+    @Test
     fun `15 - cool paragraph boundaries - no gap, one track for the session, every frame heard`() = runTest {
         val h = harness()
         val segs = article(4)

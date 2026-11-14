@@ -45,8 +45,10 @@ sealed class PreviewState {
 /**
  * The per-row voice audition, shared by the Voices screen
  * ([VoicePickerViewModel]) and the alias editor's picker sheet
- * ([AliasViewModel]). Plays through [SpeechPlayer], so the audio comes out of
- * `MarmaladeSynthService` like every other in-app read.
+ * ([AliasViewModel]). Plays through [SpeechPlayer.preview], so the audio comes
+ * out of `MarmaladeSynthService` like every other in-app read: the voice's
+ * audition sample from the APK when it has one of this phrase (#204), else
+ * a live render.
  *
  * One preview at a time: [play] cancels whatever is in flight first.
  * Main-thread only (UI callbacks + a viewModelScope), so plain fields.
@@ -73,7 +75,7 @@ class VoicePreviewer(
         _state.value = PreviewState.Playing(voice.id)
 
         scope.launch {
-            val result = player.speak(phrase, voice.id)
+            val result = player.preview(phrase, voice.id)
             if (token != generation) return@launch // superseded or stopped
             _state.value = result.fold(
                 onSuccess = { PreviewState.Idle },

@@ -739,6 +739,7 @@ class MarmaladeSynthService : Service() {
                 expressiveness = intent.extras?.get(EXTRA_EXPRESSIVENESS) as? Float,
                 // Likewise Natural.
                 sentencePauseMs = (intent.extras?.get(EXTRA_SENTENCE_PAUSE_MS) as? Int)?.coerceAtLeast(0) ?: 0,
+                preview = intent.getBooleanExtra(EXTRA_PREVIEW, false),
             )
             return when {
                 named != null -> given
@@ -792,6 +793,9 @@ class MarmaladeSynthService : Service() {
 
         /** Int ms; absent = Natural. See [app.marmalade.tts.data.db.VoiceAlias.sentencePauseMs]. */
         const val EXTRA_SENTENCE_PAUSE_MS: String = "app.marmalade.tts.extra.SENTENCE_PAUSE_MS"
+
+        /** Boolean: a picker's voice preview, which plays the voice's audition sample when the APK has one (#204). */
+        const val EXTRA_PREVIEW: String = "app.marmalade.tts.extra.PREVIEW"
 
         /** [PreviewCompletions] request id (Long). */
         const val EXTRA_REQUEST_ID: String = "app.marmalade.tts.extra.REQUEST_ID"

@@ -5,6 +5,8 @@ import androidx.test.core.app.ApplicationProvider
 import app.marmalade.tts.data.PocketDevVoiceCatalog
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.SettingsRepository
+import app.marmalade.tts.data.VoiceSampleSet
+import app.marmalade.tts.data.canSpeakOnDisk
 import app.marmalade.tts.engine.pocket.PocketVoiceFiles
 import app.marmalade.tts.engine.pocket.PocketVoiceLatents
 import app.marmalade.tts.engine.pocket.PocketVoiceLatentsData
@@ -183,6 +185,16 @@ class PocketEngineSharedLatentsInstallCheckTest {
         assertEquals(offered.filterTo(HashSet()) { it in PocketVoiceLatentsData.voices }, engine.installedVoiceKeys())
         assertEquals("mary", engine.voiceToRender("$engineName:mary"))
         assertEquals("estelle", engine.voiceToRender("$engineName:estelle"))
+    }
+
+    @Test
+    fun `a preview of any sampled voice plays its sample`() {
+        // NarratorResolver plays a voice's audition sample (#204) only when
+        // canSpeakOnDisk and its engine's isInstalled() both say so.
+        val engine = engine()
+        val sampled = VoiceSampleSet.voices.filter { it.engine == engineName }.map { it.id }
+        assertTrue(sampled.isNotEmpty())
+        for (id in sampled) assertTrue(id, canSpeakOnDisk(ctx.filesDir, id) && engine.isInstalled())
     }
 
     @Test

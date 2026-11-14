@@ -227,7 +227,8 @@ object AppModule {
     fun provideCloudSpeechHttp(): CloudSpeechHttp = UrlCloudSpeechHttp()
 
     /**
-     * MP3→PCM decode seam for the cloud engine. Real impl is MediaCodec;
+     * Compressed→PCM decode seam for the cloud engine's MP3 and the voice
+     * samples' Opus (#204). Real impl is MediaCodec;
      * unit tests inject a fake because MediaCodec has no plain-JVM
      * implementation (and Robolectric's shadow doesn't actually decode).
      */
