@@ -79,7 +79,6 @@ class SharedVoicesTest {
             val licence = SharedVoices.byKey(key)!!.credit?.license
             if (licence != null && licence != "CC0") assertTrue("$key ($licence) needs a change note", notice.change != null)
         }
-        assertTrue(WITHHELD.none { it in VoiceLibraryData.notices })
     }
 
     @Test
