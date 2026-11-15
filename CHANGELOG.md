@@ -168,26 +168,26 @@ phone carries a watermark.
 
 ### Removed
 - **Kokoro and Kokoro German are gone** (#160, #171, #209): Pocket TTS now
-  speaks every language they did. Aliases, the default voice and apps that
-  ask for a Kokoro voice by name move to a Pocket voice of the same language
-  and gender: American women to Mary, American men to Stephen, British women
-  to Jenny, British men to Ramone, Spanish Dora to Pocket Spanish's Rita and
-  Alex to its Rony, the Hindi women to Pocket Hindi's Rasa Female and the men to Rasa
-  Male, the Japanese women to Pocket Japanese's Kurage and Kumo to FM44,
-  Siwis to Siwis on Pocket French, Sara to Pocket Italian's Paola and Nicola
-  to its Edresson, Dora to Pocket Portuguese's Rita and Alex and Santa to its
-  Edresson, and Kokoro German's Thorsten to Thorsten on Pocket German. The
-  Mandarin voices move to Chaowen, the men's too, since Chaowen is the one
-  Mandarin voice. Without that voice on the phone, an English one speaks with
-  Kitten (Rosie for women, Bruno for men; women try the other of Mary and
-  Jenny first, men Pocket's Javert), a woman's voice in another language with
-  that language's Mary or Jenny if it has them, and otherwise Kitten's Rosie,
-  each moving on to its new voice once that is downloaded; the voices-changed
-  card offers that download, Chaowen's voice pack included. With no voice
-  chosen yet, English defaults to Pocket's Mary, then Kitten. Kokoro's
-  downloads (about 300 MB, and about 170 MB for Kokoro German) are deleted
-  on the first start after the update. Bulgarian, which only Kokoro read
-  (with an accent), is no longer offered on the phone.
+  speaks every language they had voices for. Aliases, the default voice and
+  apps that ask for a Kokoro voice by name move to a Pocket voice of the
+  same language and gender: the English women to Mary, American men to
+  Stephen, British men to Ramone, Spanish Dora to Pocket Spanish's Rita and
+  Alex to its Rony, the Hindi women to Pocket Hindi's Rasa Female and the
+  men to Rasa Male, the Japanese women to Pocket Japanese's Kurage and Kumo
+  to FM44, Siwis to Siwis on Pocket French, Sara to Pocket Italian's Paola
+  and Nicola to its Edresson, Portuguese Dora to Pocket Portuguese's Rita
+  and Alex and Santa to its Edresson, and Kokoro German's Thorsten to
+  Thorsten on Pocket German. The Mandarin voices move to Chaowen, the men's
+  too, since Chaowen is the one Mandarin voice. Without that voice on the
+  phone, an English one speaks with Kitten (Rosie for women, Bruno for men;
+  men try Pocket's Javert first), a woman's voice in another language with
+  that language's Mary or Jenny if it has them, and otherwise Kitten's
+  Rosie, each moving on to its new voice once that is downloaded; the
+  voices-changed card offers that download, Chaowen's voice pack included.
+  With no voice chosen yet, English defaults to Pocket's Mary, then Kitten.
+  Kokoro's downloads (about 300 MB, and about 170 MB for Kokoro German) are
+  deleted on the first start after the update. Bulgarian, which only Kokoro
+  read (with an accent), is no longer offered on the phone.
 - **Pocket's Azelma, Eponine and Fantine are no longer offered** (#160):
   they come from the VCTK recordings, whose speakers weren't asked about
   becoming app voices. Aliases, the default voice and apps that asked for one

@@ -14,6 +14,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * Issue #13 "E": what pointed at a retired debug engine moves to its
@@ -361,7 +362,7 @@ class RetiredEnginesTest {
     }
 
     @Test
-    fun `on a download without the donor a woman takes Kitten's Rosie, never Alba, a man Javert, and Spanish falls to Kitten`() = runTest {
+    fun `on a download without the donor a woman takes Kitten's Rosie, never Alba or Jenny, a man Javert, and Spanish falls to Kitten`() = runTest {
         val emma = RetiredKokoro.voiceId("bf_emma")
         val lewis = RetiredKokoro.voiceId("bm_lewis")
         val dora = RetiredKokoro.voiceId("ef_dora")
@@ -375,12 +376,12 @@ class RetiredEnginesTest {
             assertEquals(javert, resolved[lewis])
             // #198: Alba's voice is male. Without Kitten the woman waits on her donor (the card offers it).
             assertEquals(if (kitten) kittenRosie else pocketMary, resolved[bella])
-            assertEquals(if (kitten) kittenRosie else pocketJenny, resolved[emma])
+            assertEquals(if (kitten) kittenRosie else pocketMary, resolved[emma])
             assertEquals(if (kitten) kittenRosie else "pocket-tts-es:rita", resolved[dora])
         }
-        // A download with one woman donor gives her to the other accent's women too.
-        assertEquals(pocketJenny, resolveRetirements(allRetirements) { it == pocketJenny }[bella])
-        assertEquals(pocketMary, resolveRetirements(allRetirements) { it == pocketMary }[emma])
+        // Jenny is parked (Max, 2026-11-14): no Kokoro woman moves to her, so without Mary they wait on Mary.
+        assertEquals(pocketMary, resolveRetirements(allRetirements) { it == pocketJenny }[bella])
+        assertEquals(pocketMary, resolveRetirements(allRetirements) { it == pocketJenny }[emma])
     }
 
     @Test
@@ -441,16 +442,27 @@ class RetiredEnginesTest {
         }
     }
 
+    /** Withheld targets #200 must replace (Rasa's clip isn't hers, data-curator #86). */
+    private val AWAITING_200 = setOf("rasa_female", "rasa_male")
+
+    /** `scripts/voice-library/config.json`'s `withheld` keys (#203), read as SharedVoicesTest does. */
+    private val withheld: Set<String> = Regex(""""([a-z0-9_]+)": "[^"]*"""")
+        .findAll(File("../scripts/voice-library/config.json").readText().substringAfter("\"withheld\": {").substringBefore("}"))
+        .mapTo(HashSet()) { it.groupValues[1] }
+
     @Test
-    fun `every Kokoro target is a voice its engine offers, never Alba, with fallbacks of its gender`() {
+    fun `every Kokoro target is a voice its engine offers, never Alba or withheld, with fallbacks of its gender`() {
         val offered = (
             PocketVoiceCatalog.voices + PocketLanguages.all.flatMap { it.voices } + VitsVoiceCatalog.voices
             ).map { it.id }.toSet()
         for ((from, retirement) in RetiredKokoro.retirements) {
             val target = retirement.target
             assertTrue("$from -> $target", target in offered)
-            // Alba isn't on data-curator's clear list (O13), so no Kokoro voice moves to her.
-            assertTrue("$from -> $target", target.substringAfter(':') != "alba")
+            // Alba isn't on data-curator's clear list (O13), so no Kokoro voice moves to her, nor to a
+            // voice the build withholds (#203), except Hindi's Rasa until #200 gives Hindi a clear voice.
+            val key = target.substringAfter(':')
+            assertTrue("$from -> $target", key != "alba")
+            assertTrue("$from -> $target", key !in withheld || key in AWAITING_200)
             val gender = SharedVoices.byKey(target.substringAfter(':'))?.gender ?: continue
             for (fallback in retirement.fallbacks.filter { PocketLanguages.isPocket(it.substringBefore(':')) }) {
                 assertEquals("$from: $fallback", gender, SharedVoices.byKey(fallback.substringAfter(':'))?.gender)

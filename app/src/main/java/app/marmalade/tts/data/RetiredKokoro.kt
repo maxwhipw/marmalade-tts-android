@@ -38,13 +38,16 @@ object RetiredKokoro {
      * (#213's lab lets Max match them by ear). Each replacement speaks the
      * same language, is of the same gender (Kokoro's key says both: first
      * letter the language, second `f`/`m`), and is a voice on data-curator's
-     * clear list (2026-11-14), which `RetiredEnginesTest` checks.
+     * clear list (2026-11-14), which `RetiredEnginesTest` checks; the one
+     * exception is Hindi's Rasa, withheld until #200 replaces her.
      *
      * Today's picks (#160, #171, #172, #173, #209): English → Pocket's
-     * donors by accent and gender (American women Mary, men Stephen; British
-     * women Jenny, men Ramone); Spanish → Rita (#171: her Spanish is confirmed,
-     * data-curator #40) and, for Alex, Rony, a Spanish-speaking man among
-     * Kyutai's donors (#209); Hindi → Rasa; Japanese → Kurage, FM44;
+     * donors by gender, and men by accent too (women Mary, since Jenny,
+     * #171's pick for the British women, is parked for her licence terms,
+     * Max 2026-11-14; American men Stephen, British men Ramone); Spanish →
+     * Rita (#171: her Spanish is confirmed, data-curator #40) and, for Alex,
+     * Rony, a Spanish-speaking man among Kyutai's donors (#209); Hindi →
+     * Rasa; Japanese → Kurage, FM44;
      * Mandarin → the VITS Chaowen pack, the one consented Mandarin voice, so
      * the men get it too; French Siwis → the same speaker on Pocket; Sara →
      * Paola; the Portuguese men → Edresson, Portuguese's featured voice;
@@ -75,10 +78,10 @@ object RetiredKokoro {
         "am_onyx" to pocketEn("stephen"),
         "am_puck" to pocketEn("stephen"),
         "am_santa" to pocketEn("stephen"),
-        "bf_alice" to pocketEn("jenny"),
-        "bf_emma" to pocketEn("jenny"),
-        "bf_isabella" to pocketEn("jenny"),
-        "bf_lily" to pocketEn("jenny"),
+        "bf_alice" to pocketEn("mary"),
+        "bf_emma" to pocketEn("mary"),
+        "bf_isabella" to pocketEn("mary"),
+        "bf_lily" to pocketEn("mary"),
         "bm_daniel" to pocketEn("ramone"),
         "bm_fable" to pocketEn("ramone"),
         "bm_george" to pocketEn("ramone"),
@@ -116,10 +119,9 @@ object RetiredKokoro {
      * that lacks the target ([Retirement.resolve] takes the first it can
      * speak; the voices-changed card, #170, offers the download when that is
      * only Kitten, [Retirement.LAST_RESORT]):
-     *  - English Pocket: the other donor of the gender (Jenny, Mary for a
-     *    woman; Javert for a man; a v21 download has only Alba and Javert),
-     *    then Kitten's first voice of the gender (Rosie, Bruno). Never Alba
-     *    for a woman (#198): Kyutai labels Alba's voice male.
+     *  - English Pocket: Javert for a man (a v21 download has only Alba and
+     *    Javert), then Kitten's first voice of the gender (Rosie, Bruno).
+     *    Never Alba for a woman (#198): Kyutai labels Alba's voice male.
      *  - Another Pocket engine: its fallback for the gender
      *    ([PocketLanguages.fallbackKeysFor]), never one of the other gender.
      *  - Chaowen: none (no other Mandarin voice).
@@ -134,7 +136,7 @@ object RetiredKokoro {
         return when {
             engine == PocketVoiceCatalog.ENGINE -> {
                 val fallbacks = if (gender == "female") {
-                    listOf(pocketEn("mary"), pocketEn("jenny"), KittenDirectVoiceCatalog.voiceId("Rosie"))
+                    listOf(pocketEn("mary"), KittenDirectVoiceCatalog.voiceId("Rosie"))
                 } else {
                     listOf(pocketEn("javert"), KittenDirectVoiceCatalog.voiceId("Bruno"))
                 }
