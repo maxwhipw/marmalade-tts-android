@@ -8,7 +8,8 @@ the other files in this folder). Versions are authoritative in
 ## 1. ONNX Runtime Mobile — com.microsoft.onnxruntime:onnxruntime-android
 
 - **Role:** Direct ONNX inference runtime used by every on-device engine
-  (Kitten, Kokoro, Kokoro German, Pocket TTS and VITS Marmalade).
+  (Kitten, Pocket TTS and VITS Marmalade; Kokoro and Kokoro German up
+  to 1.3.x).
 - **Upstream:** https://github.com/microsoft/onnxruntime
 - **License:** MIT
 - **Notice:** Copyright (c) Microsoft Corporation.
@@ -126,7 +127,7 @@ GPL-3.0-or-later combined work — see `../NOTICE.md`.
 The full `espeak-ng-data` tree is also generated from that same pinned
 source at build time and ships in the APK. Kitten engine bundles up to v22
 and Kokoro bundles up to v23 also carry a copy of `espeak-ng-data` (built
-from the same commit since v22); the app reads the APK's copy.
+from the same commit since v22); the app reads the APK's copy (and 1.4.0 deletes the Kokoro downloads).
 
 - **Upstream / corresponding source:** https://github.com/espeak-ng/espeak-ng
   (exact source: the submodule pin in this repository)
