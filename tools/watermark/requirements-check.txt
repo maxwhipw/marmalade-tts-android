@@ -1,0 +1,11 @@
+# check.py only (Python 3.10 or later). On Linux, install with
+#   --extra-index-url https://download.pytorch.org/whl/cpu
+# to get torch's CPU-only build instead of PyPI's much larger CUDA one.
+torch==2.15.0
+audioseal==0.2.1
+julius==0.2.8
+numpy==2.4.6
+soundfile==0.14.0
+omegaconf==2.4.0
+einops==0.8.2
+PyYAML==6.0.3

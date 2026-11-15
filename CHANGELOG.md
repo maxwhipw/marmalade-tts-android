@@ -63,7 +63,8 @@ Brazilian Portuguese, and speech made on the phone carries a watermark.
   voice can't keep up, the pause before a sentence can be longer than before
   (Kokoro at 2x on a Pixel 6a: about 2.2 s instead of 1.4 s) so that no
   sentence stops in the middle, and in the app a speed change is heard about
-  half a second later.
+  half a second later. `tools/watermark/check.py` checks an audio file for
+  the watermark with Meta's official detector (#211).
 - **Engine downloads can be cancelled**: a downloading engine card (and a
   voice pack row) has a Cancel button, also offered to TalkBack as an action
   on the card. Cancelling deletes what was downloaded so far and puts the card
