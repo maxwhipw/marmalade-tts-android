@@ -21,7 +21,7 @@
     <string name="settings_keepalive_always">始终</string>
     <string name="settings_keepalive_off_desc">每当 Android 回收应用进程（通常在你离开应用几分钟后），引擎都会重新冷加载。最省内存，但首次朗读最慢。</string>
     <string name="settings_keepalive_smart_desc">每次朗读后，Marmalade 会保持热状态 10 分钟，下一次朗读即时开始。该时段内会显示一条小通知，不会带来长期开销。</string>
-    <string name="settings_keepalive_persistent_desc">Marmalade 会始终保持加载，并显示一条常驻通知。代价是内存占用：Pocket 约 500 MB，Kokoro 约 150 MB，Kitten Nano 约 80 MB。只有你实际使用的引擎才会保持加载。</string>
+    <string name="settings_keepalive_persistent_desc">Marmalade 会始终保持加载，并显示一条常驻通知。代价是内存占用：Pocket 约 470 MB，Kitten Nano 约 80 MB。只有你实际使用的引擎才会保持加载。</string>
 
     <string name="settings_advanced">高级</string>
     <string name="settings_advanced_row">高级设置</string>

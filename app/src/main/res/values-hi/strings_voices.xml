@@ -15,7 +15,7 @@
     <!-- Empty / status lines -->
     <string name="voices_engine_generic">TTS</string>
     <string name="voices_engine_not_installed">%1$s इंजन अभी इंस्टॉल नहीं है — प्रीव्यू सुनने के लिए इसे इंजन टैब से इंस्टॉल करें।</string>
-    <string name="voices_no_engines_installed">अभी कोई इंजन इंस्टॉल नहीं है। Kokoro या Kitten इंस्टॉल करने के लिए इंजन टैब खोलें — उसके बाद वॉइस यहाँ दिखने लगेंगी।</string>
+    <string name="voices_no_engines_installed">अभी कोई इंजन इंस्टॉल नहीं है। कोई इंजन इंस्टॉल करने के लिए इंजन टैब खोलें — उसके बाद वॉइस यहाँ दिखने लगेंगी।</string>
     <string name="voices_empty_none_installed">अभी कोई वॉइस इंस्टॉल नहीं है</string>
     <string name="voices_empty_model">इस मॉडल की कोई वॉइस इंस्टॉल नहीं है</string>
     <string name="voices_empty_no_match">\"%1$s\" से मेल खाती कोई वॉइस नहीं मिली</string>
