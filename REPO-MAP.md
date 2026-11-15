@@ -366,6 +366,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `audioAvailable` call) that skips the stage. Detection itself is checked on
   the desktop (`tools/watermark/simulate.py`) and on phone captures, not in
   unit tests (no desktop ORT in the test classpath).
+- **Anyone can check a file** with `tools/watermark/check.py` (#211): Meta's
+  official detector via the `audioseal` package; "Marmalade's" = at least
+  0.25 of frames marked AND 14+ of the 16 bits match 0x4D54. Thresholds and
+  their measurements: tools/watermark/README.md "Checking a file".
 
 ### Engines
 - `engine/EngineRegistry.kt` — **the one `engineName → TtsEngine` table**
