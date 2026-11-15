@@ -57,8 +57,6 @@ object VoiceSampleSet {
         }
         (
             KittenDirectVoiceCatalog.voices +
-                KokoroDirectVoiceCatalog.voices +
-                KokoroGermanVoiceCatalog.voices +
                 pocketVoices +
                 packVoices
             ).filter { it.engine in offered && it.id !in EXCLUDED }

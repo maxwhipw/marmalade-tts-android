@@ -11,8 +11,8 @@ package app.marmalade.tts.phonemizer
 //
 // The replacement is per acoustic model, chosen by ear (2026-07-27
 // A/B lab, scratch/yeah):
-//   - Kokoro gets /jɛə/ — misaki's gold-lexicon transcription, i.e.
-//     the exact string Kokoro saw for "yeah" in training.
+//   - Kokoro got /jɛə/ (misaki's gold-lexicon transcription) until #209
+//     removed it.
 //   - Kitten renders /jɛə/ poorly (15M params; the ɛ→ə glide comes
 //     out mangled on every model size), so it gets flat /jæ/ ("ya"),
 //     which won the listening test bar none.
@@ -35,7 +35,7 @@ package app.marmalade.tts.phonemizer
 object EnPhonemeFixups {
 
     /** Which acoustic model the phonemes are destined for. */
-    enum class Model { KITTEN, KOKORO, VITS }
+    enum class Model { KITTEN, VITS }
 
     // $1 preserves espeak's stress mark (primary ˈ, secondary ˌ, or
     // none), which precedes the vowel.
@@ -43,7 +43,6 @@ object EnPhonemeFixups {
 
     private val YEAH_REPLACEMENT = mapOf(
         Model.KITTEN to "j$1æ",
-        Model.KOKORO to "j$1ɛə",
     )
 
     /** Apply all fixups to an espeak IPA string produced with an English voice. */

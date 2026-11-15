@@ -74,11 +74,12 @@ class VoiceAvailabilityTest {
 
     @Test
     fun aNonPackEngineIsStillFilteredByEngineAlone() {
-        // The per-pack rule must not leak onto Kokoro/Kitten/cloud rows, whose
+        // The per-pack rule must not leak onto Kitten/cloud rows, whose
         // voices all arrive in one bundle (or none at all).
-        val assets = InstalledVoiceAssets(engines = setOf("kokoro-direct-v1_0"))
-        assertTrue(isVoiceAvailable(row("kokoro-direct-v1_0", "kokoro-direct-v1_0:af_bella"), assets))
-        assertFalse(isVoiceAvailable(row("kitten-direct-v0_8", "kitten-direct-v0_8:Bella"), assets))
+        val assets = InstalledVoiceAssets(engines = setOf("kitten-direct-v0_8"))
+        assertTrue(isVoiceAvailable(row("kitten-direct-v0_8", "kitten-direct-v0_8:Bella"), assets))
+        val cloud = CloudApiVoiceCatalog.ENGINE
+        assertFalse(isVoiceAvailable(row(cloud, "$cloud:venice:tts-kokoro:af_heart"), assets))
     }
 
     @Test
@@ -106,7 +107,7 @@ class VoiceAvailabilityTest {
         // its id (and then reads as "not installed"), rather than null, which
         // would be indistinguishable from a malformed id.
         assertEquals("zz-retired-pack", VitsVoiceCatalog.packIdOf("$vits:zz-retired-pack#2"))
-        assertNull(VitsVoiceCatalog.packIdOf("kokoro-direct-v1_0:af_bella"))
+        assertNull(VitsVoiceCatalog.packIdOf("kitten-direct-v0_8:Bella"))
         assertNull(VitsVoiceCatalog.packIdOf(vits))
         assertNull(VitsVoiceCatalog.packIdOf("$vits:"))
         assertNull(VitsVoiceCatalog.packIdOf("$vits:#3"))
@@ -134,9 +135,10 @@ class VoiceAvailabilityTest {
 
     @Test
     fun nonVitsVoicesAreAlwaysReleased() {
-        // The release gate is VITS-only: a Kokoro/Kitten row has no pack, so it
+        // The release gate is VITS-only: a Pocket/Kitten row has no pack, so it
         // must never be filtered by it.
-        assertTrue(isVoiceReleased(row("kokoro-direct-v1_0", "kokoro-direct-v1_0:af_bella")))
+        val pocket = PocketVoiceCatalog.ENGINE
+        assertTrue(isVoiceReleased(row(pocket, "$pocket:javert")))
         assertTrue(isVoiceReleased(row("kitten-direct-v0_8", "kitten-direct-v0_8:Bella")))
     }
 
@@ -150,7 +152,7 @@ class VoiceAvailabilityTest {
         // rather than to a neighbouring speaker.
         assertNull(VitsVoiceCatalog.packVoiceOf("$vits:kk-issai-high#9"))
         assertNull(VitsVoiceCatalog.packVoiceOf("$vits:zz-retired-pack"))
-        assertNull(VitsVoiceCatalog.packVoiceOf("kokoro-direct-v1_0:af_bella"))
+        assertNull(VitsVoiceCatalog.packVoiceOf("kitten-direct-v0_8:Bella"))
     }
 
     @Test
@@ -160,22 +162,22 @@ class VoiceAvailabilityTest {
         // pack are visible only in developer mode; a voice not on disk never is.
         val dev = PocketDevVoiceCatalog.ENGINE
         val devVoice = row(dev, "$dev:alba")
-        val kokoro = row("kokoro-direct-v1_0", "kokoro-direct-v1_0:af_bella")
+        val kitten = row("kitten-direct-v0_8", "kitten-direct-v0_8:Bella")
         val jenny = vitsRow("en-jenny_dioco-medium")
         val staged = vitsRow("uk-lada-x_low")
         val absent = vitsRow("sv-nst-medium")
         val assets = InstalledVoiceAssets(
-            engines = setOf(dev, "kokoro-direct-v1_0", vits),
+            engines = setOf(dev, "kitten-direct-v0_8", vits),
             packs = setOf("en-jenny_dioco-medium", "uk-lada-x_low"),
         )
-        val all = listOf(devVoice, kokoro, jenny, staged, absent)
+        val all = listOf(devVoice, kitten, jenny, staged, absent)
 
         assertEquals(
-            listOf(kokoro, jenny),
+            listOf(kitten, jenny),
             all.pickableVoices(assets, showDeveloper = false, flavor = "fdroid"),
         )
         assertEquals(
-            listOf(devVoice, kokoro, jenny, staged),
+            listOf(devVoice, kitten, jenny, staged),
             all.pickableVoices(assets, showDeveloper = true, flavor = "fdroid"),
         )
     }
@@ -187,12 +189,12 @@ class VoiceAvailabilityTest {
         // turn it off is hidden.
         val dev = PocketDevVoiceCatalog.ENGINE
         val devVoice = row(dev, "$dev:alba")
-        val kokoro = row("kokoro-direct-v1_0", "kokoro-direct-v1_0:af_bella")
-        val assets = InstalledVoiceAssets(engines = setOf(dev, "kokoro-direct-v1_0"), packs = emptySet())
+        val kitten = row("kitten-direct-v0_8", "kitten-direct-v0_8:Bella")
+        val assets = InstalledVoiceAssets(engines = setOf(dev, "kitten-direct-v0_8"), packs = emptySet())
 
         assertEquals(
-            listOf(kokoro),
-            listOf(devVoice, kokoro).pickableVoices(assets, showDeveloper = true, flavor = "play"),
+            listOf(kitten),
+            listOf(devVoice, kitten).pickableVoices(assets, showDeveloper = true, flavor = "play"),
         )
     }
 
@@ -201,18 +203,18 @@ class VoiceAvailabilityTest {
         // L8 (Max, 2026-09-26): the Play build lists only what its store
         // listing covers — a staged pack left on disk stays out of the picker
         // there whatever the developer setting says.
-        val kokoro = row("kokoro-direct-v1_0", "kokoro-direct-v1_0:af_bella")
+        val kitten = row("kitten-direct-v0_8", "kitten-direct-v0_8:Bella")
         val jenny = vitsRow("en-jenny_dioco-medium")
         val staged = vitsRow("uk-lada-x_low")
         val assets = InstalledVoiceAssets(
-            engines = setOf("kokoro-direct-v1_0", vits),
+            engines = setOf("kitten-direct-v0_8", vits),
             packs = setOf("en-jenny_dioco-medium", "uk-lada-x_low"),
         )
-        val all = listOf(kokoro, jenny, staged)
+        val all = listOf(kitten, jenny, staged)
 
         for (showDeveloper in listOf(false, true)) {
             assertEquals(
-                listOf(kokoro, jenny),
+                listOf(kitten, jenny),
                 all.pickableVoices(assets, showDeveloper, flavor = "play"),
             )
         }
@@ -228,20 +230,20 @@ class VoiceAvailabilityTest {
         val pocketDev = PocketDevVoiceCatalog.ENGINE
         val pocketVoice = row(pocket, "$pocket:javert")
         val devVoice = row(pocketDev, "$pocketDev:javert")
-        val kokoro = row("kokoro-direct-v1_0", "kokoro-direct-v1_0:af_bella")
+        val kitten = row("kitten-direct-v0_8", "kitten-direct-v0_8:Bella")
         val assets = InstalledVoiceAssets(
-            engines = setOf(pocket, pocketDev, "kokoro-direct-v1_0"),
+            engines = setOf(pocket, pocketDev, "kitten-direct-v0_8"),
             packs = emptySet(),
         )
-        val all = listOf(pocketVoice, devVoice, kokoro)
+        val all = listOf(pocketVoice, devVoice, kitten)
 
         for (showDeveloper in listOf(false, true)) {
             assertEquals(
-                listOf(pocketVoice, kokoro),
+                listOf(pocketVoice, kitten),
                 all.pickableVoices(assets, showDeveloper, flavor = "play"),
             )
         }
-        assertEquals(listOf(pocketVoice, kokoro), all.pickableVoices(assets, showDeveloper = false, flavor = "fdroid"))
+        assertEquals(listOf(pocketVoice, kitten), all.pickableVoices(assets, showDeveloper = false, flavor = "fdroid"))
         assertEquals(all, all.pickableVoices(assets, showDeveloper = true, flavor = "fdroid"))
     }
 

@@ -1,5 +1,11 @@
 # Kokoro German engine — third-party license notice
 
+> **Removed in 1.4.0 (#209).** The app no longer offers, downloads or runs
+> Kokoro German, and deletes its download on the first start. Versions up to
+> 1.3.x downloaded it, and the engines release still hosts the bundle, so this
+> notice stays as the record. The German text normalizer below still ships:
+> Pocket German uses it (the override lexicon went with Kokoro German).
+
 Covers the **Kokoro German** engine (`kokoro-de-v1_0`) — the native German
 voice, a fine-tune of Kokoro-82M with one trained speaker (Thorsten). It runs
 the same direct ONNX Runtime path as `kokoro-direct-v1_0`; its model bundle is
@@ -98,7 +104,7 @@ fixed and phonemized in the app.
 
 ## German phonemization (in the app, not this bundle)
 
-The German G2P runs **in the app**, off the same espeak-ng integration as the
+Up to 1.3.x the German G2P ran **in the app**, off the same espeak-ng integration as the
 other engines — the bundle ships no phonemizer data. It is espeak-ng
 (GPL-3.0-or-later, compiled into the APK from source) with its `de` voice in
 tie mode, misaki-parity postprocessing, plus a German text normalizer and
@@ -107,6 +113,8 @@ port of the DEG2P pipeline from **semidark/misaki** (a fork of
 **hexgrad/misaki**; both **Apache-2.0**); the override lexicon originates from
 **kikiri-tts** PR #28 (author dida-80b). One out-of-vocabulary repair is
 applied (`ʏ`→`y`, the only espeak-de symbol absent from the model's vocab).
+Since 1.4.0 only the text normalizer remains (`GermanTextNormalizer`), which
+spells out numbers, dates and the like for Pocket German.
 
 ## espeak-ng (GPL) and the combined work
 

@@ -237,9 +237,11 @@ serves both stores. The MIT JNI shim (`app/src/main/cpp/espeak_jni.c`)
 
 **Engine bundles and voice packs** (downloaded after user opt-in into
 `${filesDir}/engines/`) carry models and pronunciation data only, never
-executable code. Kitten bundles up to v22 and Kokoro bundles up to v23
-still hold a copy of `espeak-ng-data` that the app no longer reads (Kokoro
-v26 and Kitten v31 dropped it). [NOTICE.md](NOTICE.md) is
+executable code. Kitten bundles up to v22 still hold a copy of
+`espeak-ng-data` that the app no longer reads (Kitten v31 dropped it). Kokoro
+and Kokoro German were removed in 1.4.0 (#209); the app deletes their old
+downloads on start (`RetiredEngineFiles`), and their LICENSES files stay as
+the record of what 1.3.x downloaded. [NOTICE.md](NOTICE.md) is
 the authority on the licensing posture; keep it, `LICENSES/`, CREDITS.md
 and the in-app catalog (`data/LicenseCatalog.kt`) in agreement.
 

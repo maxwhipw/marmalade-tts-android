@@ -14,6 +14,8 @@ import app.marmalade.tts.lang.VoiceChoice
 import app.marmalade.tts.reader.ReaderVoicePicker
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.install.EngineCatalog
+import app.marmalade.tts.install.VoicePackCatalog
+import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.playback.NarratorConfig
 import app.marmalade.tts.playback.NarratorHarness
@@ -207,7 +209,7 @@ class ReaderViewModelTest {
         assertEquals(0, vm.currentBlockIndex.first())
         assertEquals(ReaderPlaybackStatus.Playing, vm.playback.first().status)
         h.runUntil { h.firstHeard(articleId(), 0) != null }
-        assertEquals("A heading", h.kokoro.renders.first().text)
+        assertEquals("A heading", h.kitten.renders.first().text)
     }
 
     /**
@@ -227,7 +229,7 @@ class ReaderViewModelTest {
 
         assertTrue("expected Ready, got $state", state is ReaderUiState.Ready)
         assertEquals(ReaderPlaybackStatus.Idle, vm.playback.first().status)
-        assertTrue("nothing may be spoken", h.kokoro.renders.isEmpty())
+        assertTrue("nothing may be spoken", h.kitten.renders.isEmpty())
     }
 
     @Test
@@ -246,7 +248,7 @@ class ReaderViewModelTest {
         settings.setPrimaryAliasId("id-1x")
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "id-1x", speed = 1.0f)))
         val vm = newViewModel(extraction = threeBlocks(), settings = settings, aliasDao = aliasDao)
-        h.kokoro.installed = false
+        h.kitten.installed = false
         vm.state.first()
         h.run(3_000)
 
@@ -266,7 +268,7 @@ class ReaderViewModelTest {
     @Test
     fun `a missing engine with no primary alias names the default voice's engine`() = runTest {
         val vm = newViewModel(extraction = threeBlocks())
-        h.kokoro.installed = false
+        h.kitten.installed = false
         vm.state.first()
         h.run(3_000)
 
@@ -281,11 +283,11 @@ class ReaderViewModelTest {
         val vm = newViewModel(extraction = threeBlocks())
         vm.state.first()
         assertNull(vm.playbackError.first())
-        h.kokoro.failWhen = { RuntimeException("boom") }
+        h.kitten.failWhen = { RuntimeException("boom") }
         h.run(3_000)
         assertEquals(ReaderPlaybackError.Failed, vm.playbackError.first())
 
-        h.kokoro.failWhen = { null }
+        h.kitten.failWhen = { null }
         vm.onPlayPause()
         h.settle()
         assertNull(vm.playbackError.first())
@@ -350,7 +352,7 @@ class ReaderViewModelTest {
 
         assertTrue("expected Ready, got $state", state is ReaderUiState.Ready)
         assertEquals(ReaderPlaybackStatus.Idle, vm.playback.first().status)
-        assertTrue("nothing may be spoken", h.kokoro.renders.isEmpty())
+        assertTrue("nothing may be spoken", h.kitten.renders.isEmpty())
     }
 
     /** Re-sharing the link of the reader on top reaches no new reader: its hold ends at once. */
@@ -651,7 +653,7 @@ class ReaderViewModelTest {
 
         assertEquals(1, vm.currentBlockIndex.first())
         assertEquals(ReaderPlaybackStatus.Playing, vm.playback.first().status)
-        assertTrue("nothing restarted", h.kokoro.renders.none { it.startMs > t && it.text == "The first paragraph." })
+        assertTrue("nothing restarted", h.kitten.renders.none { it.startMs > t && it.text == "The first paragraph." })
         assertEquals(1, h.resolutions)
     }
 
@@ -673,15 +675,16 @@ class ReaderViewModelTest {
 
     // -- The article's voice (language-aware) ------------------------------------
 
+    private val chaowen = VitsVoiceCatalog.voiceId(VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id)
     private val zhAlias = VoiceChoice.Alias(
         aliasId = "id-zh",
-        voiceId = "kokoro-direct-v1_0:zf_xiaoni",
-        engine = "kokoro-direct-v1_0",
+        voiceId = chaowen,
+        engine = VitsVoiceCatalog.ENGINE,
         speed = 1.2000001f,
     )
     private val zhInstalled = VoiceChoice.Installed(
-        voiceId = "kokoro-direct-v1_0:zf_xiaobei",
-        engine = "kokoro-direct-v1_0",
+        voiceId = chaowen,
+        engine = VitsVoiceCatalog.ENGINE,
     )
 
     /** The voice the Narrator was asked to resolve for the article, each time it did. */
@@ -751,13 +754,13 @@ class ReaderViewModelTest {
             aliasDao = aliasDao,
             voicePicker = FakeVoicePicker(zhInstalled),
         )
-        h.kokoro.installed = false
+        h.kitten.installed = false
         vm.state.first()
         h.run(3_000)
 
         assertEquals(
             ReaderPlaybackError.EngineNotInstalled(
-                EngineCatalog.byName("kokoro-direct-v1_0")!!.displayName,
+                EngineCatalog.byName(VitsVoiceCatalog.ENGINE)!!.displayName,
             ),
             vm.playbackError.first(),
         )

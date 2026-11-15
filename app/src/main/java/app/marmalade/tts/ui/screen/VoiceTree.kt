@@ -79,8 +79,8 @@ fun buildVoiceTree(voices: List<VoiceMeta>, paths: VoicePathResolver): List<Voic
                     .map { (model, modelRows) ->
                         VoiceModel(
                             name = model,
-                            // Curated order first (Kitten best-first, Kokoro
-                            // US › GB › other languages), then name. Cloud rows
+                            // Curated order first (Kitten best-first, VITS
+                            // by language), then name. Cloud rows
                             // keep the sortOrder default so they stay purely
                             // alphabetical.
                             voices = modelRows.sortedWith(
@@ -133,8 +133,8 @@ data class VoiceLanguageSection(val languageCode: String, val voices: List<Voice
  * appear in the list.
  *
  * Order comes from the list rather than being re-sorted here: each catalog sets
- * [VoiceMeta.sortOrder] to a curated, language-grouped ranking (Kokoro leads
- * US › GB; VITS Marmalade groups its nine packs by language), and
+ * [VoiceMeta.sortOrder] to a curated, language-grouped ranking (VITS
+ * Marmalade groups its packs by language), and
  * [buildVoiceTree] has already sorted by it. Re-sorting alphabetically would
  * throw that curation away.
  *

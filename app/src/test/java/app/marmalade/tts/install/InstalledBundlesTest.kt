@@ -61,11 +61,11 @@ class InstalledBundlesTest {
 
     @Test
     fun reportsWhatEachEngineOnDiskWasInstalledFrom() = runTest {
-        val kokoro = catalog("kokoro-direct-v1_0")
-        val old = "https://github.com/maxwhipw/marmalade-tts-android-engines/releases/download/v23/kokoro-direct-v1_0.tar.gz"
-        stage("kokoro-direct-v1_0", old, "ab".repeat(32))
-        val german = catalog("kokoro-de-v1_0")
-        stage("kokoro-de-v1_0", german.url, german.sha256)
+        val kitten = catalog("kitten-direct-v0_8")
+        val old = "https://github.com/maxwhipw/marmalade-tts-android-engines/releases/download/v22/kitten-direct-v0_8.tar.gz"
+        stage("kitten-direct-v0_8", old, "ab".repeat(32))
+        val german = catalog("pocket-tts-de")
+        stage("pocket-tts-de", german.url, german.sha256)
         val germanRelease = InstalledBundle.releaseOf(german.url)
         val pocket = stage("pocket-tts-en-v2026_04", url = null, sha = null)
         val pack = VoicePackCatalog.all.first()
@@ -73,18 +73,18 @@ class InstalledBundlesTest {
 
         val byName = installer.installedBundles().associateBy { it.name }
 
-        // Kitten isn't on disk, so it isn't listed.
+        // The other Pocket languages aren't on disk, so they aren't listed.
         assertEquals(
-            setOf("kokoro-direct-v1_0", "kokoro-de-v1_0", "pocket-tts-en-v2026_04", "${pack.engine}:${pack.id}"),
+            setOf("kitten-direct-v0_8", "pocket-tts-de", "pocket-tts-en-v2026_04", "${pack.engine}:${pack.id}"),
             byName.keys,
         )
         assertEquals(
-            "kokoro-direct-v1_0 installed=v23 catalog=${InstalledBundle.releaseOf(kokoro.url)} OUTDATED sha=abababababab",
-            byName.getValue("kokoro-direct-v1_0").logLine(),
+            "kitten-direct-v0_8 installed=v22 catalog=${InstalledBundle.releaseOf(kitten.url)} OUTDATED sha=abababababab",
+            byName.getValue("kitten-direct-v0_8").logLine(),
         )
         assertEquals(
-            "kokoro-de-v1_0 installed=$germanRelease catalog=$germanRelease current sha=${german.sha256.take(12)}",
-            byName.getValue("kokoro-de-v1_0").logLine(),
+            "pocket-tts-de installed=$germanRelease catalog=$germanRelease current sha=${german.sha256.take(12)}",
+            byName.getValue("pocket-tts-de").logLine(),
         )
         assertEquals(
             "pocket-tts-en-v2026_04 installed=? catalog=${InstalledBundle.releaseOf(catalog("pocket-tts-en-v2026_04").url)} OUTDATED sha=?",
@@ -97,7 +97,7 @@ class InstalledBundlesTest {
 
     @Test
     fun releaseOfReadsTheTagOrGivesUp() {
-        assertEquals("v26", InstalledBundle.releaseOf(catalog("kokoro-direct-v1_0").url))
+        assertEquals("v31", InstalledBundle.releaseOf(catalog("kitten-direct-v0_8").url))
         assertEquals("?", InstalledBundle.releaseOf("https://test/ferret.tar.bz2"))
         assertEquals("?", InstalledBundle.releaseOf(null))
     }

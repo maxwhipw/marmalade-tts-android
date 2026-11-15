@@ -19,7 +19,6 @@ import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.data.db.VoiceMetaDao
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
@@ -68,12 +67,12 @@ import kotlinx.coroutines.runBlocking
 //   Android system  ── onSynthesizeText(request, callback) ──▶  this service
 //      │
 //      ├── request.voiceName  →  pickVoiceFromRequest  ──► voiceId
-//      │      │                                           e.g. "kokoro:af_bella"
-//      │      ▼                                           or "kitten:Bella"
+//      │      │                                           e.g. "pocket-tts-de:thorsten"
+//      │      ▼                                           or "kitten-direct-v0_8:Rosie"
 //      │   VoiceMetaDao.findById(voiceId)  (suspend, runBlocking)
 //      │      │
 //      │      ▼                                           fallback when no
-//      │   engineNameFor(voiceId)  ──► "kokoro" | "kitten"   match: kokoro
+//      │   engineNameFor(voiceId)  ──► EngineRegistry name    match: Kitten
 //      │
 //      ├── if voiceName is absent OR merely echoes our advertised default
 //      │    (clients auto-fill it from onGetDefaultVoiceNameFor): routing fires
@@ -100,8 +99,7 @@ import kotlinx.coroutines.runBlocking
 //      │
 //      ▼
 //   synthesizeForEngine(engineName, text, voiceId)   (runBlocking)
-//      │   ├── "kokoro" → KokoroEngine.synthesize(...)
-//      │   └── "kitten" → KittenEngine.synthesize(...)
+//      │   └── EngineRegistry[engineName].synthesize(...)
 //      │  produces SynthAudio(pcm: ShortArray, sampleRate)
 //      ▼
 //   ProsodyApplier.apply(pcm, sampleRate, detectedEmotion)
@@ -128,7 +126,7 @@ import kotlinx.coroutines.runBlocking
 //
 //   Language negotiation (onIsLanguageAvailable / onGetDefaultVoiceNameFor)
 //   answers from the languages of the *installed* voices — English always,
-//   plus whatever else is on disk (Kokoro's eight non-English locales).
+//   plus whatever else is on disk (the Pocket languages, VITS packs).
 //   A request that names no voice but does name a non-English language is
 //   redirected to a voice of that language by applyRequestLanguage.
 //
@@ -149,8 +147,8 @@ import kotlinx.coroutines.runBlocking
  * → Languages → Text-to-speech can select Marmalade as the device TTS
  * engine.
  *
- * Wires the system synthesis callback contract to [KittenEngine] and
- * [KokoroEngine], routing each request to the engine the requested voice
+ * Wires the system synthesis callback contract to the engines in
+ * [EngineRegistry], routing each request to the engine the requested voice
  * belongs to:
  *
  * 1. `onSynthesizeText` resolves the requested voice against [VoiceMetaDao],
@@ -310,7 +308,7 @@ class MarmaladeTtsService : TextToSpeechService() {
      * `LANG_MISSING_DATA` before that ([TtsLocales.BASELINE_LANGUAGE]: a
      * fresh install has no voice until setup downloads one, #112). Every
      * other language is available exactly when an installed engine ships a
-     * voice for it (Kokoro's eight non-English locales in practice), so
+     * voice for it (the Pocket languages, in practice), so
      * this can no longer contradict what [CheckVoiceDataActivity]
      * advertises through CHECK_TTS_DATA.
      *
@@ -471,7 +469,7 @@ class MarmaladeTtsService : TextToSpeechService() {
 
     /**
      * Called by the system when a voice is selected. Accept any voice ID
-     * the catalog knows about (kitten or kokoro), and a retired one a client
+     * the catalog knows about, and a retired one a client
      * saved before it went ([liveVoiceName]); reject the rest so the system
      * falls back to the language-level default.
      */
@@ -577,8 +575,8 @@ class MarmaladeTtsService : TextToSpeechService() {
         // yet for this engine, or (b) the engine name is unknown. In either
         // case fall back to a single runBlocking pull so correctness is
         // preserved even on first synthesis after install. Rules are
-        // looked up per-engine so a user who curates kokoro's ruleset
-        // separately from kitten's gets the right behaviour.
+        // looked up per-engine so a user who curates Pocket's ruleset
+        // separately from Kitten's gets the right behaviour.
         val enabled = EngineProfiles.forUtterance(
             engineName,
             voiceId,
@@ -586,7 +584,6 @@ class MarmaladeTtsService : TextToSpeechService() {
                 ?: runBlocking { settings.enabledRules(engineName).first() }
                     .also { rulesCache[engineName] = it },
             params.phonemizationLanguage,
-            rawText,
         )
 
         // Info, so release builds keep it: the release gate checks that each
@@ -1070,18 +1067,12 @@ class MarmaladeTtsService : TextToSpeechService() {
      * outcome, not a bug to route around.
      *
      * Which means:
-     * - On a Kokoro voice, detection is the default: it runs unless the
-     *   alias names a language explicitly. A null column and the
-     *   [LangDetector.AUTO] sentinel both mean "detect", which is what
-     *   lets rows written before detection existed behave correctly with
-     *   no migration.
-     * - On Kitten and Pocket a null column is left completely alone — no
-     *   detection, no reroute. The alias has to opt in.
+     * - A null column is left completely alone: no detection, no reroute.
+     *   The alias has to opt in ([LangDetector.AUTO]). (On a Kokoro voice,
+     *   detection was the default until #209 removed Kokoro.)
      * - Having opted in, a non-English utterance on one of them prefers
-     *   an installed on-device voice of that language: Kokoro and the
-     *   language's Pocket in the order PocketLanguages.PREFERRED_ENGINE sets
-     *   (the reader's rule; Kokoro first for now, so German reaches Kokoro
-     *   German, else Pocket German); with none installed
+     *   an installed on-device voice of that language, the language's
+     *   Pocket first (the reader's rule); with none installed
      *   the voice stands and Kitten phonemizes the utterance in its own
      *   detected language (accented, per Max 2026-08-08), while Pocket —
      *   which has no espeak in its path — speaks English.
@@ -1091,7 +1082,7 @@ class MarmaladeTtsService : TextToSpeechService() {
      * - The **request's** language no longer picks a voice or a language.
      *   Text that isn't clearly in another language is in its prior's
      *   (#134, [LanguageRoute]): the voice's own when it speaks one
-     *   non-English language (a Kokoro `ff_siwis`), else the request's
+     *   non-English language (a Pocket German voice), else the request's
      *   (which is the system locale's for a client that sets none). A lone
      *   name or loanword never moves it.
      * - Detection is per utterance, never per chunk, and never guesses a
@@ -1105,34 +1096,22 @@ class MarmaladeTtsService : TextToSpeechService() {
     ): SynthParams {
         val engine = engineNameFor(params.voiceId)
         val stored = params.phonemizationLanguage
-        if (!UtteranceLanguage.isAuto(engine, stored)) return params
+        if (!UtteranceLanguage.isAuto(stored)) return params
 
         val prior = languageRoute.priorFor(
             engine,
-            params.voiceId,
             stored,
             base = languageRoute.requestOrLocale(TtsLocales.toIso2Language(request.language)),
         )
         val language = languageRoute.utteranceLanguage(text, prior)
 
         // What the voice we already have would do with this language.
-        // Kokoro phonemizes through espeak in every language we ship, so
-        // it never needs rerouting — just point espeak at the language.
-        // Kitten does too, in a voice trained on English, which is
-        // accented but intelligible. Pocket doesn't phonemize through
-        // espeak at all, so it gets null and speaks English.
+        // Kitten phonemizes through espeak, in a voice trained on English,
+        // which is accented but intelligible. Pocket doesn't phonemize
+        // through espeak at all, so it gets null and speaks English.
         val selfRendered = params.copy(
             phonemizationLanguage = UtteranceLanguage.espeakFor(engine, params.voiceId, language),
         )
-        if (engine == KokoroDirectVoiceCatalog.ENGINE) {
-            Log.d(
-                TAG,
-                "auto language: prior=$prior → $language, " +
-                    "phonemization=${selfRendered.phonemizationLanguage}",
-            )
-            return selfRendered
-        }
-
         // Kitten / Pocket carrying the literal "auto". A non-English
         // utterance prefers an installed voice of that language —
         // a model that was trained on it beats an accent. With none
@@ -1150,11 +1129,9 @@ class MarmaladeTtsService : TextToSpeechService() {
         // primary's voice; seen on the emulator, #60), and checking it
         // blocked this reroute for ordinary apps.
         // The reader's "installed voice of that language" step
-        // (VoiceForLanguage.installedVoiceFor): Kokoro and the language's own
-        // Pocket (#68; a Pocket voice keeps its voice there) in the order
-        // PocketLanguages.PREFERRED_ENGINE sets (German → Kokoro German for
-        // now, #60), any other on-device engine that speaks it next, never a
-        // cloud voice. An English-only voice can't match a
+        // (VoiceForLanguage.installedVoiceFor): the language's own Pocket
+        // (#68; a Pocket voice keeps its voice there) first, any other
+        // on-device engine that speaks it next, never a cloud voice. An English-only voice can't match a
         // non-English language, so this never swaps one accent for another.
         val voice = VoiceForLanguage.installedVoiceFor(
             language,
@@ -1244,7 +1221,7 @@ class MarmaladeTtsService : TextToSpeechService() {
 
     /**
      * Engine name embedded in [voiceId] (everything before the first `:`).
-     * Defaults to Kokoro Direct when the form doesn't match — the catch-all
+     * Defaults to Kitten ([EngineRegistry.DEFAULT_ENGINE]) when the form doesn't match — the catch-all
      * keeps the synthesis path robust against junk input from third-party
      * TTS clients that bypass the voice negotiation contract.
      */
@@ -1296,7 +1273,7 @@ class MarmaladeTtsService : TextToSpeechService() {
      * because each engine hands off to `Dispatchers.Default` internally,
      * which the caller `runBlocking`s on the system-TTS worker thread.
      *
-     * Unknown engine names degrade to Kokoro Direct — same fallback as
+     * Unknown engine names degrade to Kitten — same fallback as
      * [pickVoiceFromRequest]; the upstream voice-negotiation paths already
      * filtered out engines we don't know about.
      */

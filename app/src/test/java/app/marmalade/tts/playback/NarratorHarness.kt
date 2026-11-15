@@ -1,6 +1,7 @@
 package app.marmalade.tts.playback
 
 import app.marmalade.tts.audio.EffectBlock
+import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.engine.SynthAudio
 import app.marmalade.tts.lang.VoiceChoice
 import app.marmalade.tts.preprocessing.EmojiProsody
@@ -23,10 +24,10 @@ class NarratorHarness(private val test: TestScope, config: NarratorConfig = Narr
     val now: () -> Long = { test.testScheduler.currentTime }
     val dispatcher = StandardTestDispatcher(test.testScheduler)
 
-    val kokoro = FakeEngine(ENGINE, now)
+    val kitten = FakeEngine(ENGINE, now)
     val cloudEngine = FakeEngine(CLOUD_ENGINE, now)
     val vits = FakeEngine(VITS_ENGINE, now, sampleRate = 22_050)
-    private val engines = listOf(kokoro, cloudEngine, vits).associateBy { it.engineName }
+    private val engines = listOf(kitten, cloudEngine, vits).associateBy { it.engineName }
 
     val output = VirtualAudioOutput(test.backgroundScope, now)
     val focus = FakeFocus()
@@ -158,7 +159,7 @@ class NarratorHarness(private val test: TestScope, config: NarratorConfig = Narr
 
     /** §5.1 invariants that hold after every scenario. */
     fun checkInvariants() {
-        for (e in listOf(kokoro, cloudEngine, vits)) {
+        for (e in listOf(kitten, cloudEngine, vits)) {
             assertTrue("≤ 1 render in flight per engine lock (${e.engineName})", e.maxConcurrent <= 1)
         }
         assertFalse("stale-epoch audio was heard", output.timeline.any { it.stale })
@@ -180,13 +181,13 @@ class NarratorHarness(private val test: TestScope, config: NarratorConfig = Narr
     }
 
     companion object {
-        const val ENGINE = "kokoro-direct-v1_0"
+        const val ENGINE = KittenDirectVoiceCatalog.ENGINE
         const val CLOUD_ENGINE = "cloud-api-v1"
         const val VITS_ENGINE = "vits-marmalade-v1"
 
         fun voice(
             engine: String = ENGINE,
-            voiceId: String = "$engine:af_bella",
+            voiceId: String = "$engine:Bella",
             effects: List<EffectBlock> = emptyList(),
             language: String? = null,
             aliasSpeed: Float = 1f,

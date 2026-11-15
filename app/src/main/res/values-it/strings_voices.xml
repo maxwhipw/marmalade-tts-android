@@ -15,7 +15,7 @@
     <!-- Stati vuoti e messaggi di stato -->
     <string name="voices_engine_generic">TTS</string>
     <string name="voices_engine_not_installed">Il motore %1$s non è ancora installato — installalo dalla scheda Motori per abilitare le anteprime.</string>
-    <string name="voices_no_engines_installed">Nessun motore installato. Apri la scheda Motori per installare Kokoro o Kitten: le voci compariranno qui subito dopo.</string>
+    <string name="voices_no_engines_installed">Nessun motore installato. Apri la scheda Motori per installarne uno: le voci compariranno qui subito dopo.</string>
     <string name="voices_empty_none_installed">Nessuna voce installata</string>
     <string name="voices_empty_model">Questo modello non ha voci installate</string>
     <string name="voices_empty_no_match">Nessuna voce corrisponde a \"%1$s\"</string>

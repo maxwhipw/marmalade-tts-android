@@ -93,7 +93,7 @@ object PocketQuantBench {
         val arSteps: Int = 0,
     )
 
-    /** Cross-instance run guard — same rationale as KokoroQuantBench. */
+    /** Cross-instance run guard: two benches at once would each measure a loaded phone. */
     private val running = java.util.concurrent.atomic.AtomicBoolean(false)
 
     suspend fun run(

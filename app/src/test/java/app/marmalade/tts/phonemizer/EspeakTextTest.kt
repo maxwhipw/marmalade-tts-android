@@ -9,8 +9,8 @@ import org.robolectric.RobolectricTestRunner
  * The text every espeak voice gets ([EspeakPhonemizer.textFor]). Robolectric,
  * because the date and price words are `android.icu` spell-out.
  *
- * #102 / #140: since #136, French, Spanish, Italian and Portuguese Kokoro
- * leave numbers to espeak, which reads a slash date digit by digit ("tres
+ * #102 / #140: since #136, French, Spanish, Italian and Portuguese espeak
+ * voices (Kokoro's then, removed in #209) leave numbers to espeak, which reads a slash date digit by digit ("tres
  * barra once barra dos mil veintiséis", French and Portuguese "trois onze
  * deux mille vingt-six") and a price symbol before the number ("ere dólar
  * doce coma cincuenta" for "R$ 12,50", "us dólar cinco" for "US$ 5",
@@ -61,7 +61,6 @@ class EspeakTextTest {
         val s = "3/11/2026 R$ 12,50"
         assertEquals(s, text(s, "en-us"))
         assertEquals(s, text(s, "en-gb"))
-        // Kokoro German's normalizer has read its text already.
         assertEquals(s, text(s, "de"))
     }
 
@@ -130,11 +129,7 @@ class EspeakTextTest {
     }
 
     @Test
-    fun `German Kokoro reads a comparison too`() {
-        // Its normalizer spells the numbers before espeak sees the text, so
-        // the words go in before it ("x < sieben" would be too late to tell).
-        val spans = mutableListOf<String>()
-        GermanG2P { span -> spans += span; "" }.phonemes("Wenn 7 > 3 ist.")
-        assertEquals(listOf("Wenn sieben größer als drei ist."), spans)
+    fun `German reads a comparison too`() {
+        assertEquals("Wenn 7 größer als 3 ist.", text("Wenn 7 > 3 ist.", "de"))
     }
 }

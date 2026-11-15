@@ -2,7 +2,6 @@ package app.marmalade.tts.install
 
 import androidx.test.core.app.ApplicationProvider
 import app.marmalade.tts.R
-import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -36,16 +35,13 @@ class EngineCatalogTest {
     @Test
     fun catalogContainsAllVariants() {
         // Order is the display order in onboarding + Settings → Engines.
-        // Kitten Direct first (the static recommendation), then
-        // Kokoro Direct, then Pocket. The clean-room Pocket diagnostic
-        // engine is last because it's developer-only.
+        // Kitten Direct first (the static recommendation), then Pocket
+        // (Kokoro and Kokoro German sat between them until #209). The
+        // clean-room Pocket diagnostic engine is last because it's
+        // developer-only.
         assertEquals(
             listOf(
                 "kitten-direct-v0_8",
-                "kokoro-direct-v1_0",
-                // The native German Kokoro fine-tune — a separate engine that
-                // sits with the Kokoro family, ahead of Pocket.
-                "kokoro-de-v1_0",
                 "pocket-tts-en-v2026_04",
                 // Pocket's language engines (#68), right after English Pocket.
                 "pocket-tts-de",
@@ -77,8 +73,6 @@ class EngineCatalogTest {
         assertEquals(
             mapOf(
                 "kitten-direct-v0_8" to "Kitten TTS Nano",
-                "kokoro-direct-v1_0" to "Kokoro",
-                "kokoro-de-v1_0" to "Kokoro German",
                 "pocket-tts-en-v2026_04" to "Pocket TTS",
                 "pocket-tts-de" to "Pocket TTS German",
                 "pocket-tts-fr" to "Pocket TTS French",
@@ -313,9 +307,9 @@ class EngineCatalogTest {
 
     @Test
     fun licenseSummaryFlagsGplComponent() {
-        // GPL disclosure is part of the install consent UX — the Kokoro/
-        // Kitten direct engines ship espeak-ng (GPL-3.0) in their bundle, so
-        // their licenseSummary must mention "GPL" so install cards reflect
+        // GPL disclosure is part of the install consent UX — the Kitten
+        // direct engine ships espeak-ng (GPL-3.0) in its bundle, so
+        // its licenseSummary must mention "GPL" so install cards reflect
         // it. Pocket runs on Microsoft onnxruntime-android directly and
         // has no GPL components, so it's exempt — and its licenseSummary
         // must explicitly state "no GPL" so users can see the difference.
@@ -398,62 +392,11 @@ class EngineCatalogTest {
     // -- A3 spec-column data ------------------------------------------------
 
     @Test
-    fun kokoroLanguageCodesMatchVoiceCatalog() {
-        // The languages the Kokoro card advertises (and its info dialog lists)
-        // must be exactly the distinct locales its voice catalog exposes — so
-        // the count can never drift from what the engine actually speaks.
-        // English, Spanish, Hindi, Japanese and Mandarin left for Pocket, Kitten and VITS (#171), so it's 3.
-        val fromVoices = KokoroDirectVoiceCatalog.voices
-            .map { it.languageCode }
-            .toSet()
-        val fromDescriptor = EngineCatalog.byName("kokoro-direct-v1_0")!!.languageCodes
-        assertEquals(
-            "Kokoro descriptor languageCodes must match the voice catalog's distinct locales",
-            fromVoices,
-            fromDescriptor.toSet(),
-        )
-        assertEquals(
-            "no duplicate language codes on the Kokoro descriptor",
-            fromDescriptor.size,
-            fromDescriptor.toSet().size,
-        )
-        assertEquals("Kokoro should advertise 3 languages", 3, fromDescriptor.size)
-    }
-
-    @Test
-    fun kokoroCarriesTheGermanBulgarianPartialTier() {
-        // Partial-support tier (Max, 2026-09-20, v1.1.0): the Kokoro voices
-        // phonemize German + Bulgarian accented, with no trained voice. These
-        // are the ONLY partial-language codes in the catalog; every other
-        // engine must be empty so the "(accented)" chrome can't leak onto an
-        // English-only card.
-        assertEquals(
-            listOf("de", "bg"),
-            EngineCatalog.byName("kokoro-direct-v1_0")!!.partialLanguageCodes,
-        )
-        for (engine in EngineCatalog.all.filter { it.name != "kokoro-direct-v1_0" }) {
-            assertTrue(
-                "${engine.name} must have no partial languages",
-                engine.partialLanguageCodes.isEmpty(),
-            )
-        }
-        // The tier is phonemization-only: partial codes never double as
-        // native (trained-voice) codes.
-        val kokoro = EngineCatalog.byName("kokoro-direct-v1_0")!!
-        assertTrue(
-            "partial codes must not overlap native languageCodes",
-            kokoro.partialLanguageCodes.none { it in kokoro.languageCodes },
-        )
-    }
-
-    @Test
     fun speedTiersMatchTheDesign() {
         // The A3 spec-column card leads with speed; pin the tier per engine so
         // a stray edit can't silently demote the fastest default. Tiers are
         // #18's Pixel 6a bench (see SpeedTier).
         assertEquals(SpeedTier.FASTEST, EngineCatalog.byName("kitten-direct-v0_8")!!.speedTier)
-        assertEquals(SpeedTier.MODERATE, EngineCatalog.byName("kokoro-direct-v1_0")!!.speedTier)
-        assertEquals(SpeedTier.MODERATE, EngineCatalog.byName("kokoro-de-v1_0")!!.speedTier)
         assertEquals(SpeedTier.FASTEST, EngineCatalog.byName("vits-marmalade-v1")!!.speedTier)
         assertEquals(SpeedTier.FAST, EngineCatalog.byName("pocket-tts-en-v2026_04")!!.speedTier)
     }
@@ -467,8 +410,6 @@ class EngineCatalogTest {
         val expected = mapOf(
             "pocket-tts-en-v2026_04" to QualityGrade.EXCELLENT,
             "pocket-tts-en-v2026_04-dev" to QualityGrade.EXCELLENT,
-            "kokoro-direct-v1_0" to QualityGrade.EXCELLENT,
-            "kokoro-de-v1_0" to QualityGrade.EXCELLENT,
             "kitten-direct-v0_8" to QualityGrade.GOOD,
             "vits-marmalade-v1" to QualityGrade.BASIC,
         ) + listOf("de", "fr", "es", "pt", "it", "nl", "hi", "ja").associate {
@@ -477,7 +418,7 @@ class EngineCatalogTest {
             "pocket-tts-$it" to QualityGrade.GOOD
         }
         assertEquals(expected, EngineCatalog.all.associate { it.name to it.quality })
-        // Pocket and Kokoro fill the meter; Kitten is one below, VITS two.
+        // Pocket fills the meter; Kitten is one below, VITS two.
         assertEquals(4, QualityGrade.EXCELLENT.meterFill)
         assertEquals(3, EngineCatalog.byName("kitten-direct-v0_8")!!.quality.meterFill)
         assertEquals(2, EngineCatalog.byName("vits-marmalade-v1")!!.quality.meterFill)
@@ -511,7 +452,7 @@ class EngineCatalogTest {
 
     @Test
     fun vitsLanguageCodesMatchItsReleasedPackCatalog() {
-        // Same invariant as Kokoro's, but for a pack-based engine the card
+        // The card's languages are what the engine speaks, but for a pack-based engine the card
         // advertises what an ordinary user can actually install — the RELEASED
         // packs: English (Jenny) and Mandarin (chaowen, #173); the staged packs'
         // other languages are reachable in developer mode, not on the card.

@@ -358,7 +358,7 @@ copy left on disk. The section numbers stay so references elsewhere hold.
   per character, phrases over 10 characters and unsayable readings dropped,
   overrides applied.
 - **License of the merged file:** **CC BY-SA 4.0**, as a precaution (the same
-  posture as Kokoro's `lexicon-zh`), crediting mozillazg, Unicode and
+  posture as the `lexicon-zh` of Kokoro, which shipped up to 1.3.x), crediting mozillazg, Unicode and
   CC-CEDICT/MDBG. The MIT texts of both mozillazg sources and the Unicode
   licence are reproduced verbatim in the pack's `PROVENANCE.md`.
 - **Full text:** [`full-texts/CC-BY-SA-4.0.txt`](full-texts/CC-BY-SA-4.0.txt).
@@ -367,7 +367,7 @@ copy left on disk. The section numbers stay so references elsewhere hold.
 
 VITS Marmalade phonemizes its **espeak-mode** packs (every pack above
 except `uk-ukrainian_tts-medium` and `zh-chaowen-medium`) through the same app-level espeak-ng
-integration as the Kitten and Kokoro engines: `libespeak-ng.so` is
+integration as the Kitten engine: `libespeak-ng.so` is
 compiled from source into the APK from the pinned
 `third_party/espeak-ng` submodule and `dlopen()`d at runtime by the MIT
 JNI shim (`app/src/main/cpp/espeak_jni.c`), with the build-generated

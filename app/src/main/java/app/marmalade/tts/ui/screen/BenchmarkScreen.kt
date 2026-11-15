@@ -158,16 +158,6 @@ fun BenchmarkScreen(
 
             HorizontalDivider()
 
-            KokoroQuantSection(
-                running = state.quantRunning,
-                status = state.quantStatus,
-                results = state.quantResults,
-                error = state.quantError,
-                onRun = viewModel::runQuantBench,
-            )
-
-            HorizontalDivider()
-
             PocketQuantSection(
                 running = state.pocketQuantRunning,
                 status = state.pocketQuantStatus,
@@ -180,8 +170,9 @@ fun BenchmarkScreen(
 }
 
 /**
- * Pocket flow_lm_main precision-variant bench. Same independent side-load
- * pattern as [KokoroQuantSection]; see [PocketQuantBench] for paths and
+ * Pocket flow_lm_main precision-variant bench. Independent of the engine
+ * bench above: it measures side-loaded ONNX files through ORT directly. See
+ * [PocketQuantBench] for paths and
  * what the AR-step timing isolates.
  */
 @Composable
@@ -282,114 +273,6 @@ private fun PocketQuantResultCard(result: PocketQuantBench.VariantResult) {
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-/**
- * Kokoro precision-variant bench. Independent of the engine bench above —
- * it measures side-loaded ONNX files through ORT directly, so there's no
- * engine or voice selection. See [KokoroQuantBench] for the side-load paths.
- */
-@Composable
-private fun KokoroQuantSection(
-    running: Boolean,
-    status: String?,
-    results: List<KokoroQuantBench.VariantResult>,
-    error: String?,
-    onRun: () -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = stringResource(R.string.bench_quant_title),
-            style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(
-            text = stringResource(R.string.bench_quant_desc),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Button(
-            onClick = onRun,
-            enabled = !running,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            if (running) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                )
-                Spacer(Modifier.size(8.dp))
-                Text(status ?: stringResource(R.string.bench_quant_running))
-            } else {
-                Text(stringResource(R.string.bench_quant_run))
-            }
-        }
-        if (error != null) {
-            Text(
-                text = error,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-        for (r in results) {
-            QuantResultCard(r)
-        }
-    }
-}
-
-@Composable
-private fun QuantResultCard(result: KokoroQuantBench.VariantResult) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(result.label, style = MaterialTheme.typography.titleMedium)
-                Box(modifier = Modifier.weight(1f))
-                if (result.status == "ok") {
-                    Text(
-                        text = stringResource(R.string.bench_quant_mean_rtf, result.meanRtf),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
-            Text(
-                text = if (result.sizeMb > 0) {
-                    stringResource(R.string.bench_quant_file_size, result.fileName, result.sizeMb)
-                } else {
-                    result.fileName
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (result.status != "ok") {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = result.status,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (result.status.startsWith("FAILED")) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-                return@Column
-            }
-            Spacer(Modifier.height(8.dp))
-            for (t in result.timings) {
-                TimingRow(
-                    label = stringResource(R.string.bench_quant_timing_label, t.textName, t.tokenCount),
-                    value = stringResource(R.string.bench_ms, t.medianMs),
-                    detail = stringResource(R.string.bench_quant_timing_detail, t.audioSeconds, t.rtf),
                 )
             }
         }

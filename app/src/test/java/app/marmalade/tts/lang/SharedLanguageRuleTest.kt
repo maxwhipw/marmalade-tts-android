@@ -1,8 +1,6 @@
 package app.marmalade.tts.lang
 
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.install.EngineCatalog
@@ -27,8 +25,6 @@ import org.junit.Test
 class SharedLanguageRuleTest {
 
     private val kitten = KittenDirectVoiceCatalog.ENGINE
-    private val kokoro = KokoroDirectVoiceCatalog.ENGINE
-    private val kokoroDe = KokoroGermanVoiceCatalog.ENGINE
     private val pocket = PocketVoiceCatalog.ENGINE
     private val vits = VoicePackCatalog.VITS_MARMALADE_ENGINE
 
@@ -36,10 +32,7 @@ class SharedLanguageRuleTest {
     private val ordinary = EngineCatalog.visibleTo(showDeveloper = false, flavor = "fdroid").map { it.name }
     private val developer = EngineCatalog.visibleTo(showDeveloper = true, flavor = "fdroid").map { it.name }
 
-    /**
-     * The engines English speakers get: Kitten recommended, then the catalog's
-     * order. Never Kokoro: its English voices retired (#171).
-     */
+    /** The engines English speakers get: Kitten recommended, then the catalog's order. */
     private val englishList = listOf(kitten, pocket, vits)
 
     private class Listing(val recommendation: LocaleRecommendation, val shown: List<String>, val more: List<String>)
@@ -69,27 +62,26 @@ class SharedLanguageRuleTest {
         val t1 = listing(system = listOf("en-US"))
         assertEquals(englishList, t1.shown)
         assertEquals(ordinary - englishList.toSet(), t1.more)
-        assertTrue(kokoro in t1.more)
         assertTrue(t1.recommendation.unspoken.isEmpty())
     }
 
     @Test
     fun `T2 German and English - their engines, French and Spanish behind Show more`() {
         val t2 = listing(system = listOf("de-DE", "en-US"))
-        assertEquals(listOf(kokoroDe, kitten, pocket, PocketLanguages.GERMAN.engine, vits), t2.shown)
+        assertEquals(listOf(PocketLanguages.GERMAN.engine, kitten, pocket, vits), t2.shown)
         assertTrue(t2.more.containsAll(listOf(PocketLanguages.FRENCH.engine, PocketLanguages.SPANISH.engine)))
     }
 
     @Test
     fun `T3 Brazilian Portuguese - Portuguese engines, the rest behind Show more`() {
         val t3 = listing(system = listOf("pt-BR"))
-        assertEquals(listOf(kokoro, PocketLanguages.PORTUGUESE.engine), t3.shown)
+        assertEquals(listOf(PocketLanguages.PORTUGUESE.engine), t3.shown)
         assertFalse(t3.recommendation.fallback)
     }
 
     @Test
     fun `T4 Japanese - its own Pocket alone`() {
-        // #172: Pocket Japanese; Kokoro's Japanese voices retired (#171).
+        // #172: Pocket Japanese, the one engine that speaks it since #209 removed Kokoro.
         assertEquals(listOf(PocketLanguages.JAPANESE.engine), listing(system = listOf("ja-JP")).shown)
     }
 
@@ -107,7 +99,7 @@ class SharedLanguageRuleTest {
         assertTrue(t6.recommendation.fallback)
         assertEquals(listOf(Locale.forLanguageTag("zh-HK")), t6.recommendation.unspoken)
         assertEquals("the English engines stand in", englishList, t6.shown)
-        assertEquals(emptyList<Locale>(), t6.recommendation.languagesOf(kokoro))
+        assertEquals(emptyList<Locale>(), t6.recommendation.languagesOf(vits))
         // Mandarin, by contrast, gets the engine that speaks it: VITS
         // (chaowen, #173), since Kokoro's Mandarin retired (#171).
         assertEquals(listOf(vits), listing(system = listOf("zh-TW")).shown)
@@ -140,7 +132,7 @@ class SharedLanguageRuleTest {
     fun `T10 app language French on an English phone - French first, then English`() {
         val t10 = listing(app = listOf("fr"), system = listOf("en-US"))
         assertEquals(listOf("fr", "en"), t10.recommendation.picks.map { UserLanguages.code(it.language) })
-        assertEquals(listOf(kokoro, kitten, pocket, PocketLanguages.FRENCH.engine, vits), t10.shown)
+        assertEquals(listOf(PocketLanguages.FRENCH.engine, kitten, pocket, vits), t10.shown)
     }
 
     @Test
@@ -164,7 +156,6 @@ class SharedLanguageRuleTest {
         val t13 = listing(system = listOf("en-US"), developerMode = true)
         assertEquals(englishList, t13.shown)
         assertEquals(developer.toSet(), (t13.shown + t13.more).toSet())
-        assertTrue(kokoroDe in t13.more)
         assertTrue(EngineCatalog.developerOnlyNames.all { it in t13.more })
     }
 }

@@ -400,8 +400,7 @@ open class PocketEngine(
         // at the END. ensureModelLoaded's unlocked fast path treats
         // env != null as "fully loaded", so an early publish let a
         // concurrent first synth see a half-loaded engine ("bundle
-        // missing after load"). Same rationale as KittenDirectEngine /
-        // KokoroDirectEngine.doLoad.
+        // missing after load"). Same rationale as KittenDirectEngine.doLoad.
         val ort = OrtEnvironment.getEnvironment()
         bundle = PocketBundle.load(File(engineDir, "bundle.json"))
         tokenizer = PocketTokenizer.load(File(engineDir, "tokenizer.model"))
@@ -725,7 +724,7 @@ open class PocketEngine(
 
         val voiceName = voiceToRender(voiceId)
 
-        // Chunking parity with KokoroDirect: sentence-only splits, never
+        // Chunking as Kokoro had it (#209 removed it): sentence-only splits, never
         // mid-word, pack tiny adjacent sentences via `minChars` so a 5-char
         // "Yes." doesn't waste an AR session as its own chunk. Pocket used
         // to chunk by tokens (cap 25), which produced orphan fragments
@@ -2232,16 +2231,16 @@ open class PocketEngine(
 
         // -- chunking knobs (synthesizeStream) -----------------------------
         //
-        // Pocket adopted KokoroDirect's former chunking discipline
-        // (sentence-only, char-bound, minChars-merge; Kokoro has since moved
-        // to token-sized plans, TextChunker.planByTokens). An older
+        // Pocket adopted KokoroDirect's chunking discipline (sentence-only,
+        // char-bound, minChars-merge; Kokoro later moved to token-sized
+        // plans and was removed in #209). An older
         // token-based bin-pack produced orphan fragments ("Outside,")
         // whenever a sentence got comma-split, which broke Pocket's per-chunk
         // prosody seed and sounded choppy; the main path now uses
         // [TextChunker.chunk] with those params, and the rare oversized-sentence
         // fallback ([chunkPocketByTokens]) caps at bundle.maxTokenPerChunk.
 
-        /** Sentence-boundary cap (KokoroDirect's former character cap). */
+        /** Sentence-boundary cap (Kokoro's former character cap). */
         private const val POCKET_MAX_CHARS_PER_CHUNK = 255
 
         /**
@@ -2288,7 +2287,7 @@ open class PocketEngine(
         private const val SHORT_OPENING_WORDS = 2
 
         /**
-         * Tiny-sentence merge threshold. Lower than KokoroDirect's 80
+         * Tiny-sentence merge threshold. Lower than Kokoro's former 80
          * because Pocket runs sub-realtime: merging two ~70-char sentences
          * into a single ~150-char chunk doubles the AR loop's wall-clock
          * for that chunk, which exceeds the prior chunk's audio duration

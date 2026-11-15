@@ -31,8 +31,8 @@ import kotlinx.coroutines.launch
 // OnnxBenchService — silent timing of ANY ONNX/ORT file, DEBUG BUILDS ONLY
 // -----------------------------------------------------------------------------
 //
-// Issue #12 ("X1"): times random-weight model shapes (and the shipped Kitten /
-// Kokoro graphs under different ONNX Runtime settings) without an engine
+// Issue #12 ("X1"): times random-weight model shapes (and the shipped
+// engine graphs under different ONNX Runtime settings) without an engine
 // around them. One start = one spec line = one session, then the process
 // KILLS ITSELF, so the next start measures load time and memory from a fresh
 // process. Nothing plays: outputs are dropped.

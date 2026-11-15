@@ -2,13 +2,13 @@
 
 The gate must time the engines users get. The rc's engine files are whatever
 its Engines screen last installed, which can be an older download than the
-build's catalog offers (#51: the 6a's Kokoro was still the pre-v26 bundle
-while the gate's table said v26). The rc isn't debuggable, so the gate can't
+build's catalog offers (#51: the 6a's Kokoro, since removed, was still the
+pre-v26 bundle while the gate's table said v26). The rc isn't debuggable, so the gate can't
 read each engine's .install_meta.json. Instead the app logs one line per
 engine and voice pack on disk whenever its TTS service starts
 (install/InstalledBundle.kt, tag EngineBundle):
 
-  kokoro-direct-v1_0 installed=v23 catalog=v26 OUTDATED sha=0123456789ab
+  pocket-tts-fr installed=v23 catalog=v26 OUTDATED sha=0123456789ab
   vits-marmalade-v1:<pack id> installed=v24 catalog=v24 current sha=0123456789ab
 
 release-smoke.py restarts the app, reads those lines, and refuses to measure

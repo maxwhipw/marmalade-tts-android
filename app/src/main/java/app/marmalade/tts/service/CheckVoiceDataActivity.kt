@@ -7,16 +7,12 @@ import android.util.Log
 import androidx.activity.ComponentActivity
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.data.db.VoiceMetaDao
 import app.marmalade.tts.engine.PocketEngine
 import app.marmalade.tts.engine.PocketLanguageEngines
 import app.marmalade.tts.engine.kitten.KittenDirectEngine
-import app.marmalade.tts.engine.kokoro.KokoroDirectEngine
-import app.marmalade.tts.engine.kokoro.KokoroGermanEngine
 import app.marmalade.tts.engine.api.CloudApiEngine
 import app.marmalade.tts.engine.vits.VitsDirectEngine
 import dagger.hilt.android.AndroidEntryPoint
@@ -52,8 +48,6 @@ class CheckVoiceDataActivity : ComponentActivity() {
     @Inject lateinit var voiceDao: VoiceMetaDao
 
     @Inject lateinit var kittenDirect: KittenDirectEngine
-    @Inject lateinit var kokoroDirect: KokoroDirectEngine
-    @Inject lateinit var kokoroGerman: KokoroGermanEngine
     @Inject lateinit var pocket: PocketEngine
     @Inject lateinit var pocketLanguages: PocketLanguageEngines
     @Inject lateinit var vits: VitsDirectEngine
@@ -105,8 +99,6 @@ class CheckVoiceDataActivity : ComponentActivity() {
      * advertised.
      */
     private fun isEngineInstalled(engineName: String): Boolean = when (engineName) {
-        KokoroDirectVoiceCatalog.ENGINE -> kokoroDirect.isInstalled()
-        KokoroGermanVoiceCatalog.ENGINE -> kokoroGerman.isInstalled()
         KittenDirectVoiceCatalog.ENGINE -> kittenDirect.isInstalled()
         PocketVoiceCatalog.ENGINE -> pocket.isInstalled()
         CloudApiVoiceCatalog.ENGINE -> cloudApi.isInstalled()

@@ -6,8 +6,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * #138: Kokoro's Mandarin voices read numbers in Chinese. Kokoro used to
- * send the digits between Han runs to espeak en-us ("会议 nine thirty 开始").
+ * #138: Mandarin voices read numbers in Chinese. Kokoro (removed in #209)
+ * used to send the digits between Han runs to espeak en-us ("会议 nine
+ * thirty 开始"); the VITS pinyin pack reads them through this today.
  */
 class ChineseNumbersTest {
 

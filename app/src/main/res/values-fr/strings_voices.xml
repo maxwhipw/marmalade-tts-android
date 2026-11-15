@@ -15,7 +15,7 @@
     <!-- Empty / status lines -->
     <string name="voices_engine_generic">TTS</string>
     <string name="voices_engine_not_installed">Moteur %1$s pas encore installé — installez-le depuis l\'onglet Moteurs pour activer les aperçus.</string>
-    <string name="voices_no_engines_installed">Aucun moteur installé pour l\'instant. Ouvrez l\'onglet Moteurs pour installer Kokoro ou Kitten — les voix apparaîtront ici ensuite.</string>
+    <string name="voices_no_engines_installed">Aucun moteur installé pour l\'instant. Ouvrez l\'onglet Moteurs pour en installer un — les voix apparaîtront ici ensuite.</string>
     <string name="voices_empty_none_installed">Aucune voix installée pour l\'instant</string>
     <string name="voices_empty_model">Ce modèle n\'a aucune voix installée</string>
     <string name="voices_empty_no_match">Aucune voix ne correspond à «&#160;%1$s&#160;»</string>

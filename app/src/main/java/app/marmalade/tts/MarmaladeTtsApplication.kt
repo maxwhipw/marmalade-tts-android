@@ -9,9 +9,8 @@ import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.BuiltinEffects
+import app.marmalade.tts.data.RetiredEngineFiles
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.VoiceLibraryData
 import app.marmalade.tts.data.allRetiredVoices
@@ -52,7 +51,6 @@ import kotlinx.coroutines.launch
 //             │
 //             ▼
 //        if (last < CATALOG_VERSION || catalog rows missing) {   (#110)
-//             dao.upsertAll(KokoroDirectVoiceCatalog.voices)
 //             dao.upsertAll(KittenDirectVoiceCatalog.voices)
 //             … (every shipped catalog)
 //             settings.setCatalogVersion(CATALOG_VERSION)
@@ -174,8 +172,6 @@ class MarmaladeTtsApplication : Application() {
                 // get their columns refreshed (e.g. a voice's languageCode
                 // flipping from "en-US" to "ja-JP" in the multi-lang
                 // expansion) without ever wiping the table.
-                dao.upsertAll(KokoroDirectVoiceCatalog.voices)
-                dao.upsertAll(KokoroGermanVoiceCatalog.voices)
                 dao.upsertAll(KittenDirectVoiceCatalog.voices)
                 dao.upsertAll(PocketVoiceCatalog.voices)
                 PocketLanguages.all.forEach { dao.upsertAll(it.voices) }
@@ -219,6 +215,11 @@ class MarmaladeTtsApplication : Application() {
             )
             promoteRetiredVoiceFallbacks(canSpeak, aliasDao.get(), prefs)
             deleteRetiredPacks()
+            // After the moves above, nothing points at a removed engine's
+            // voices any more: its download goes (#209: Kokoro, Kokoro German).
+            RetiredEngineFiles.delete(filesDir).takeIf { it > 0 }?.let { freed ->
+                Log.i("MarmaladeTtsApplication", "deleted retired engine files: $freed bytes")
+            }
             if (BuildTypeEngines.voices.isNotEmpty()) dao.upsertAll(BuildTypeEngines.voices)
             // Cloud API voices are not seeded from a static catalog — the
             // provider store owns those rows (descriptors + live discovery)
@@ -458,7 +459,7 @@ class MarmaladeTtsApplication : Application() {
          *    reseed exists only to rewrite the sort key.
          *  - v39: the native German Kokoro engine `kokoro-de-v1_0` arrives
          *    with its one trained voice (Thorsten, de-DE), seeded from
-         *    [KokoroGermanVoiceCatalog]. A separate downloadable engine, not a
+         *    `KokoroGermanVoiceCatalog` (gone since #209). A separate engine, not a
          *    voice pack — the German fine-tune can't share weights with the
          *    multilingual Kokoro.
          *  - v40: the VITS Marmalade catalog gains its first English voice
@@ -479,6 +480,10 @@ class MarmaladeTtsApplication : Application() {
          *  - v44: the community Pocket languages (#172): Hindi's two Rasa
          *    voices and Japanese's six presets, under `pocket-tts-hi` and
          *    `pocket-tts-ja` (8 rows).
+         *
+         * No bump for #209: Kokoro's and Kokoro German's catalogs are gone, and
+         * their rows go with the voice retirements on every start
+         * ([app.marmalade.tts.data.RetiredKokoro]).
          *
          * The shared Pocket voices (#175, [VoiceLibraryData]) reseed through
          * [VoiceLibraryData.FINGERPRINT] instead, with no bump here: every

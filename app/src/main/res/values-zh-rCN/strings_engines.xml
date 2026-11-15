@@ -60,7 +60,6 @@
     <string name="engines_unknown_title">引擎“%1$s”不在目录中。</string>
     <string name="engines_unknown_body">它可能已在较新版本的应用中被移除。</string>
 
-
     <!-- CloudApiScreen -->
     <string name="engines_cloud_intro">语音在服务商的服务器上合成 — 每次请求都会通过网络发送你的文本。为任一服务商添加密钥即可使用其语音；每家服务商都通过各自的账户计费。</string>
     <string name="engines_cloud_disclaimer_title">使用云端语音前请阅读</string>
@@ -129,17 +128,10 @@
     <string name="bench_thermal_headroom">"（余量 %1$s）"</string>
     <string name="bench_thermal_temps">"  ·  %1$s"</string>
 
-    <string name="bench_quant_title">Kokoro 量化测试</string>
-    <string name="bench_quant_desc">测量 fp32 基线以及所有旁加载到 files/kokoro-quant/ 的变体。缺失的文件会被跳过。完整明细见 logcat 中标签 KokoroQuantBench。</string>
-    <string name="bench_quant_run">运行量化测试</string>
     <string name="bench_quant_running">运行中…</string>
     <string name="bench_quant_starting">启动中…</string>
-    <string name="bench_quant_mean_rtf">平均 RTF %1$.3f</string>
     <string name="bench_quant_file_size">%1$s  ·  %2$.1f MB</string>
-    <string name="bench_quant_timing_label">%1$s（%2$d 个 token）</string>
-    <string name="bench_quant_timing_detail">%1$.2f 秒音频  ·  RTF %2$.3f</string>
     <string name="bench_quant_already_running">已有一次量化测试正在运行（来自上次进入本页面）— 请等待其结束</string>
-    <string name="bench_quant_not_installed">未安装 Kokoro Direct（缺少 %1$s）</string>
 
     <string name="pocket_bench_title">Pocket 量化基准测试</string>
     <string name="pocket_bench_desc">使用 files/pocket-quant/ 中旁加载的各精度变体测量 flow_lm_main 的 AR 步耗时。缺失的文件将被跳过。完整详情见 logcat 的 PocketQuantBench 标签。</string>
@@ -173,7 +165,6 @@
     <string name="language_zh">普通话</string>
     <string name="language_de">德语</string>
     <string name="language_bg">保加利亚语</string>
-    <string name="language_partial_suffix">%1$s（带口音）</string>
     <string name="language_uk">乌克兰语</string>
     <string name="language_is">冰岛语</string>
     <string name="language_sv">瑞典语</string>
@@ -204,19 +195,10 @@
     <string name="engine_pack_row_summary">%1$s · 下载 %2$s</string>
     <string name="engine_pack_uninstall_confirm_body">重新下载之前，此语音包中的声音将无法使用。其他语音包不受影响。</string>
 
-
     <!-- 引擎目录文案（EngineCatalog） -->
     <string name="engine_kitten_tagline">最快、响应最灵敏的引擎，任何设备都能运行。</string>
     <string name="engine_kitten_desc">小巧快速 — 下载体积最小，开口说话也最快。仅支持英语，8 个语音。如果你更看重速度和占用空间，而不是语言覆盖面，它是不错的选择。完全在本机运行，内置 espeak-ng 音素转换器。</string>
     <string name="engine_kitten_license">模型采用 Apache-2.0；音素转换由应用内置的 espeak-ng 完成（GPL-3.0-or-later）。</string>
-
-    <string name="engine_kokoro_tagline">语言覆盖最广，综合表现最好的语音。</string>
-    <string name="engine_kokoro_desc">综合音质最佳，支持的语言也最多 — 9 种语言共 29 个语音，包括英语、西班牙语、法语、意大利语、印地语、葡萄牙语、日语和普通话。完全在本机运行；日语和普通话使用随附的发音数据，其他语言使用 espeak-ng，都在运行时加载。</string>
-    <string name="engine_kokoro_license">模型采用 Apache-2.0，另含 BSD-3 的 Open JTalk 词典（日语）和 CC-BY-SA-4.0 的普通话发音词典（部分源自 CC-CEDICT）；欧洲语言的音素转换由应用内置的 espeak-ng 完成（GPL-3.0-or-later）。</string>
-
-    <string name="engine_kokoro_de_tagline">从 Kokoro 微调而来的原生德语语音。</string>
-    <string name="engine_kokoro_de_desc">原生德语语音 —— 来自开放的 Thorsten-Voice 项目的 Thorsten，用他本人自由分享的录音从 Kokoro 微调而来。仅德语，一个语音。当你想要地道而非带口音的德语时选它。完全在本机运行，由应用内置的 espeak-ng 进行音素转换。</string>
-    <string name="engine_kokoro_de_license">Apache-2.0 模型（Kokoro-82M 的德语微调）；由应用内置的 espeak-ng 进行音素转换（GPL-3.0-or-later）。</string>
 
     <string name="engine_pocket_tagline">最富表现力、最有个性的英语语音。</string>
     <string name="engine_pocket_desc">英语语音最富表现力 — 内置数十个语音，英语母语者排在前面。在大多数中端手机上播放流畅；在较旧和入门级设备上可能卡顿。仅支持英语。采用 Kyutai Labs 的模型，以混合精度构建，输出干净。</string>

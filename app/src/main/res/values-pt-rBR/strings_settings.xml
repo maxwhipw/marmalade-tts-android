@@ -21,7 +21,7 @@
     <string name="settings_keepalive_always">Sempre</string>
     <string name="settings_keepalive_off_desc">O motor é recarregado do zero sempre que o Android encerra o processo do app (normalmente poucos minutos depois de você sair). É o que menos consome RAM, mas a primeira fala é a mais lenta.</string>
     <string name="settings_keepalive_smart_desc">Depois de cada fala, o Marmalade fica aquecido por 10 minutos para que a próxima fala seja instantânea. Uma pequena notificação aparece nesse período. Sem custo a longo prazo.</string>
-    <string name="settings_keepalive_persistent_desc">O Marmalade fica carregado o tempo todo e exibe uma notificação permanente. O preço é o uso de RAM: Pocket ≈ 500 MB, Kokoro ≈ 150 MB, Kitten Nano ≈ 80 MB. Só ficam carregados os motores que você realmente usa.</string>
+    <string name="settings_keepalive_persistent_desc">O Marmalade fica carregado o tempo todo e exibe uma notificação permanente. O preço é o uso de RAM: Pocket ≈ 470 MB, Kitten Nano ≈ 80 MB. Só ficam carregados os motores que você realmente usa.</string>
 
     <string name="settings_advanced">Avançado</string>
     <string name="settings_advanced_row">Configurações avançadas</string>

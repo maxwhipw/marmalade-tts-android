@@ -315,7 +315,7 @@ class VoicePickerViewModelTest {
  * installer (which needs disk + DI scaffolding).
  */
 private class PickerFakeInstaller(
-    private val installedEngines: Set<String> = setOf("kitten-direct-v0_8", "kokoro-direct-v1_0"),
+    private val installedEngines: Set<String> = setOf("kitten-direct-v0_8"),
     /**
      * Voice packs that should report installed. A pack-based engine verifies as
      * installed as soon as one pack is present, so the two sets are

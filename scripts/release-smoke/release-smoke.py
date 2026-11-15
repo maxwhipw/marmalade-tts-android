@@ -48,8 +48,7 @@ PROBE_APK = HERE / "build" / "probe.apk"
 # fdroidOnly, and system TTS never offers developer engines. One missing from
 # the phone is a FAIL, not a skip: a gate that passes because an engine isn't
 # installed proves nothing.
-EXPECTED_ENGINES = ["kitten-direct-v0_8", "kokoro-direct-v1_0", "kokoro-de-v1_0",
-                    "pocket-tts-en-v2026_04", *speed.POCKET_LANGUAGES, "vits-marmalade-v1"]
+EXPECTED_ENGINES = ["kitten-direct-v0_8", "pocket-tts-en-v2026_04", *speed.POCKET_LANGUAGES, "vits-marmalade-v1"]
 # Advertised but not spoken by the gate: needs a network and an API key.
 SKIPPED_ENGINES = {"cloud-api-v1": "cloud voices need a network and a key"}
 VITS_ENGINE = "vits-marmalade-v1"
@@ -59,13 +58,6 @@ VITS_ENGINE = "vits-marmalade-v1"
 KITTEN_DEFAULT_VOICE = re.search(
     r'DEFAULT_VOICE_ID = "([^"]+)"',
     (REPO / "app/src/main/java/app/marmalade/tts/data/KittenDirectVoiceCatalog.kt").read_text()).group(1)
-# Request languages (ISO 639-2) for an engine's accented tier
-# (EngineCatalog partialLanguageCodes): no voice of its own, so the gate
-# reaches it the way a client does, with that request language on one of the
-# engine's voices. Its sentence is `accented:<code>` in sentences.tsv, and
-# only a language the detector finds in it gets a row (reachable_accented).
-ISO3 = {"de": "deu", "bg": "bul"}
-
 # A row's audio must be at least this loud (RMS, dBFS) to count as speech.
 MIN_RMS_DB = -50.0
 # Plausible length: within [MIN_FACTOR, MAX_FACTOR] x a nominal reading time
@@ -96,7 +88,6 @@ class Row:
     engine: str
     locale: str
     voice: str
-    request_lang: str | None = None  # an accented-tier row's language
     bundle: str = "?"
     result: str = "FAIL"
     reasons: list[str] = field(default_factory=list)
@@ -279,88 +270,25 @@ def load_sentences() -> dict[str, str]:
     return out
 
 
-def read_catalog() -> tuple[dict[str, str], dict[str, list[str]]]:
+def read_catalog() -> dict[str, str]:
     """From EngineCatalog.kt: engine name → the bundle release its catalog entry
-    downloads (e.g. 'v23'), and engine name → its accented-tier language codes."""
+    downloads (e.g. 'v23')."""
     src = (REPO / "app/src/main/java/app/marmalade/tts/install/EngineCatalog.kt").read_text()
-    out, partial = {}, {}
+    out = {}
     for m in re.finditer(r'name = "([\w.-]+)",(.*?)(?=\n\s+name = |\Z)', src, re.S):
         v = re.search(r"releases/download/(v\d+)/", m.group(2))
         if v:
             out.setdefault(m.group(1), v.group(1))
-        codes = re.search(r"partialLanguageCodes = listOf\(([^)]*)\)", m.group(2))
-        if codes:
-            partial.setdefault(m.group(1), re.findall(r'"([\w-]+)"', codes.group(1)))
     packs = (REPO / "app/src/main/java/app/marmalade/tts/install/VoicePackCatalog.kt").read_text()
     v = re.search(r"PACK_RELEASE_BASE_URL[^=]*=\s*\"[^\"]*/(v\d+)\"", packs)
     if v:
         out[VITS_ENGINE] = v.group(1)
-    return out, partial
+    return out
 
 
-class LangDetector:
-    """The app's utterance language detector (lang/LangDetector.kt), reading the
-    same langdetect.tab. A Kokoro voice phonemizes in the DETECTED language;
-    when detection abstains it keeps its own language (#171 retired Kokoro's
-    English voices, the only ones that took the request language instead), so
-    an accented row's sentence must be detected as that language (German,
-    since #59) or the row never reaches the accented tier. Script stage
-    reduced to "kana, Han or Devanagari wins"."""
-
-    MIN_TRIGRAMS, SHORT_TRIGRAMS, MIN_MARGIN, SHORT_MARGIN = 8, 24, 2.0, 8.0
-
-    def __init__(self, table: Path):
-        lines = table.read_text(encoding="utf-8").splitlines()
-        self.langs = lines[1].split()
-        self.floor = [int(x) for x in lines[3].split()]
-        keys = lines[4].replace("_", " ")
-        self.costs = base64.b64decode(lines[5])
-        n = len(self.langs)
-        self.offsets = {keys[i * 3:i * 3 + 3]: i * n for i in range(len(keys) // 3)}
-
-    def detect(self, text: str) -> str | None:
-        script = sum(1 for c in text if "\u3040" <= c <= "\u30ff" or "\u4e00" <= c <= "\u9fff"
-                     or "\u0900" <= c <= "\u097f")
-        letters = sum(1 for c in text if c.isalpha())
-        if script and script >= letters - script:
-            return "ja/zh/hi"
-        norm = " ".join("".join(c if c.isalpha() else " " for c in text.lower()).split())
-        if not norm:
-            return None
-        padded, n = f" {norm} ", len(self.langs)
-        n_tri = len(padded) - 2
-        if n_tri < self.MIN_TRIGRAMS:
-            return None
-        totals = [0] * n
-        for t in range(n_tri):
-            at = self.offsets.get(padded[t:t + 3])
-            for li in range(n):
-                totals[li] += self.floor[li] if at is None else self.costs[at + li]
-        order = sorted(range(n), key=lambda li: (totals[li], li))
-        best, second = order[0], order[1]
-        frac = max(0.0, (self.SHORT_TRIGRAMS - n_tri) / (self.SHORT_TRIGRAMS - self.MIN_TRIGRAMS))
-        need = self.MIN_MARGIN + (self.SHORT_MARGIN - self.MIN_MARGIN) * frac
-        return None if (totals[second] - totals[best]) / n_tri < need else self.langs[best]
-
-
-def reachable_accented(partial: dict[str, list[str]], sentences: dict[str, str],
-                       detector: LangDetector) -> tuple[dict[str, list[str]], list[str]]:
-    """[partial] (engine → accented-tier codes) cut to the codes a request can still reach: those
-    whose `accented:<code>` sentence the detector reads as that language. A voice in one language
-    keeps it when the detector abstains (LanguageRoute.priorFor), and since #171 Kokoro has no
-    English voice, the only kind that took the request language, so Bulgarian (Cyrillic always
-    abstains) is reached only by an alias set to it, which the gate can't make. Returns the kept
-    map and "engine code" for each dropped one."""
-    kept, dropped = {}, []
-    for engine, codes in partial.items():
-        kept[engine] = [c for c in codes if detector.detect(sentences.get(f"accented:{c}", "")) == c]
-        dropped += [f"{engine} {c}" for c in codes if c not in kept[engine]]
-    return kept, dropped
-
-
-def pick_rows(voices: list[tuple[str, str]], all_voices: bool, partial: dict[str, list[str]]) -> list[Row]:
+def pick_rows(voices: list[tuple[str, str]], all_voices: bool) -> list[Row]:
     """One voice per (engine, locale) — per VITS pack, since each pack is its own model — or every
-    voice; then one row per accented-tier language, on the engine's first voice. Never the app's
+    voice. Never the app's
     default voice (KITTEN_DEFAULT_VOICE) unless every voice is asked for: the primary alias speaks it,
     and that row then fails the routing check."""
     rows, seen = [], set()
@@ -373,10 +301,6 @@ def pick_rows(voices: list[tuple[str, str]], all_voices: bool, partial: dict[str
             continue
         seen.add(key)
         rows.append(Row(engine=engine, locale=locale, voice=name))
-    for engine, codes in partial.items():
-        first = next((r.voice for r in rows if r.engine == engine), None)
-        rows += [Row(engine=engine, locale=f"{c} (accented)", voice=first, request_lang=c)
-                 for c in codes if first]
     return rows
 
 
@@ -431,7 +355,7 @@ def judge(row: Row, res: dict[str, str], text: str, rate: float) -> None:
     samples = int(res.get("samples", 0))
     row.duration_s = int(res.get("durationMs", 0)) / 1000
     row.rms_db = float(res.get("rmsDb", -120))
-    lang = row.request_lang or row.locale.split("-")[0]
+    lang = row.locale.split("-")[0]
     nominal = len(text) * SEC_PER_CHAR.get(lang, SEC_PER_CHAR_DEFAULT) / rate
     if samples == 0:
         row.reasons.append("no audio")
@@ -468,40 +392,28 @@ def wake_state(phone: Phone) -> str:
     return m.group(1) if m else "?"
 
 
-def smoke_stage(phone: Phone, pkg: str, rows: list[Row], sentences: dict[str, str], detector: LangDetector,
+def smoke_stage(phone: Phone, pkg: str, rows: list[Row], sentences: dict[str, str],
                 bundle_of, allow: list[re.Pattern], rate: float, out: Path) -> None:
     for i, row in enumerate(rows, 1):
         row.bundle = bundle_of(row.engine, row.voice)
-        key = f"accented:{row.request_lang}" if row.request_lang else row.locale.split("-")[0]
+        key = row.locale.split("-")[0]
         text = sentences.get(key)
         if text is None:
             row.reasons.append(f"no `{key}` line in sentences.tsv")
             continue
-        extra = {}
-        if row.request_lang:
-            if row.request_lang not in ISO3:
-                row.reasons.append(f"no ISO 639-2 code for {row.request_lang} in ISO3")
-                continue
-            seen = detector.detect(text)
-            if seen != row.request_lang:
-                row.reasons.append(f"the app's language detector reads the `{key}` line as {seen or 'nothing'}, "
-                                   f"so the row would never reach the accented tier: pick a line it reads as "
-                                   f"{row.request_lang}")
-                continue
-            extra["lang"] = ISO3[row.request_lang]
-        tag = re.sub(r"[^\w.-]", "_", f"{i:02d}-{row.voice}" + (f"-{row.request_lang}" if row.request_lang else ""))
+        tag = re.sub(r"[^\w.-]", "_", f"{i:02d}-{row.voice}")
         print(f"[{i}/{len(rows)}] {row.voice} ({row.locale}) …", flush=True)
         since, pids = phone.now(), phone.pids(pkg)
         res = probe(phone, watch=pkg, since=since, start_pids=frozenset(pids),
                     engine=pkg, mode="speak", voice=row.voice,
-                    text64=base64.b64encode(text.encode()).decode(), out=tag, **extra)
+                    text64=base64.b64encode(text.encode()).decode(), out=tag)
         time.sleep(0.5)  # let the app's last log lines land
         judge(row, res, text, rate)
         if res.get("status") == "ok":
             why = routing.mismatch(row.voice, rate, spoken_as(phone, since, pids | phone.pids(pkg)))
             if why:
                 row.reasons.append(why)
-            if row.engine in speed.POCKET_SHORT_OPENINGS and not row.request_lang:
+            if row.engine in speed.POCKET_SHORT_OPENINGS:
                 why = pieces.short_opening_reason(render_lines(phone, since, pids | phone.pids(pkg))[1])
                 if why:
                     row.reasons.append(why)
@@ -663,7 +575,7 @@ def main() -> int:
     ap.add_argument("--serial", help="adb serial (default: $ANDROID_SERIAL, else the connected --model)")
     ap.add_argument("--model", default="Pixel 6a", help="refuse any phone but this model (default: Pixel 6a)")
     ap.add_argument("--stage", choices=["all", "smoke", "speed"], default="all", help="which stages to run (default: all)")
-    ap.add_argument("--engines", help="only these engines, comma-separated (e.g. kokoro-de-v1_0 after a bundle swap)")
+    ap.add_argument("--engines", help="only these engines, comma-separated (e.g. pocket-tts-de-v2026_04 after a bundle swap)")
     ap.add_argument("--all-voices", action="store_true", help="smoke: speak every advertised voice, not one per language")
     ap.add_argument("--takes", type=int, default=2, help="speed: renders per row; judged on the best (default: 2)")
     ap.add_argument("--cool-skin-c", type=float, default=33.0,
@@ -707,12 +619,7 @@ def main() -> int:
         print(f"release-smoke: WITHHELD voices still offered ({', '.join(held)}); not a release run", file=sys.stderr)
 
     sentences = load_sentences()
-    catalog_tags, partial = read_catalog()
-    detector = LangDetector(REPO / "app/src/main/assets/langdetect.tab")
-    partial, unreachable = reachable_accented(partial, sentences, detector)
-    for skipped in unreachable:
-        print(f"release-smoke: no accented row for {skipped}: a request language can't reach it "
-              f"(only an alias set to that language can)", file=sys.stderr)
+    catalog_tags = read_catalog()
     model = speed.read_warning_model(REPO)
     allow = load_allowlist()
     engines = a.engines.split(",") if a.engines else EXPECTED_ENGINES
@@ -767,11 +674,11 @@ def main() -> int:
     failed = 0
 
     if a.stage in ("all", "smoke"):
-        rows = [r for r in pick_rows(voices, a.all_voices, partial) if r.engine in engines]
+        rows = [r for r in pick_rows(voices, a.all_voices) if r.engine in engines]
         advertised = {r.engine for r in rows}
         missing = [Row(engine=e, locale="-", voice="-", reasons=["engine not installed on the phone"])
                    for e in engines if e not in advertised]
-        smoke_stage(phone, pkg, rows, sentences, detector, bundle_of, allow, rate, out)
+        smoke_stage(phone, pkg, rows, sentences, bundle_of, allow, rate, out)
         rows += missing
         bad = [r for r in rows if r.result != "PASS"]
         failed += len(bad)

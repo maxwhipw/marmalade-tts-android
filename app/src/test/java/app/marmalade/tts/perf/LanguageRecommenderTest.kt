@@ -1,11 +1,8 @@
 package app.marmalade.tts.perf
 
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
-import app.marmalade.tts.data.PreferredEngine
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.EngineDescriptor
 import org.junit.Assert.assertEquals
@@ -18,10 +15,10 @@ import java.util.Locale
 class LanguageRecommenderTest {
 
     private val kitten = KittenDirectVoiceCatalog.ENGINE
-    private val kokoro = KokoroDirectVoiceCatalog.ENGINE
-    private val kokoroDe = KokoroGermanVoiceCatalog.ENGINE
     private val pocket = PocketVoiceCatalog.ENGINE
     private val pocketDe = PocketLanguages.GERMAN.engine
+    private val pocketFr = PocketLanguages.FRENCH.engine
+    private val pocketIt = PocketLanguages.ITALIAN.engine
     private val pocketPt = PocketLanguages.PORTUGUESE.engine
     private val pocketHi = PocketLanguages.HINDI.engine
     private val pocketJa = PocketLanguages.JAPANESE.engine
@@ -35,82 +32,56 @@ class LanguageRecommenderTest {
     /** A phone three times as slow as the reference: nothing but Kitten keeps up. */
     private val slowPhone = DeviceProbe(EngineRecommender.ANCHOR_PROBE_RTF * 3, 3.4)
 
-    /** #99 decision 1 flipped: every language prefers its own Pocket. */
-    private val pocketFirst = PocketLanguages.PREFERRED_ENGINE.mapValues { PreferredEngine.POCKET }
-
     private fun recommend(
         tags: String,
         probe: DeviceProbe?,
         offered: List<EngineDescriptor> = fdroid,
-        preferred: Map<String, PreferredEngine> = PocketLanguages.PREFERRED_ENGINE,
         guesses: Boolean = true,
-    ) = LanguageRecommender.recommend(tags.split(",").map(Locale::forLanguageTag), probe, offered, preferred, guesses)
+    ) = LanguageRecommender.recommend(tags.split(",").map(Locale::forLanguageTag), probe, offered, guesses)
 
     private fun LocaleRecommendation.byLanguage() = picks.associate { it.language.toLanguageTag() to it.engine }
 
     @Test
-    fun `German and English on a fast phone get Kokoro German and Pocket`() {
-        // Decision 1 is open: Kokoro German, as before Pocket had languages.
-        val today = recommend("de-DE,en-US", fastPhone)
-        assertEquals(mapOf("de-DE" to kokoroDe, "en-US" to pocket), today.byLanguage())
-        assertEquals(EngineFit.RECOMMENDED, today.fitOf(kokoroDe))
-        assertEquals(EngineFit.FINE, today.fitOf(pocketDe))
-    }
-
-    @Test
-    fun `flipped to Pocket, German and English on a fast phone get each language's Pocket`() {
-        val r = recommend("de-DE,en-US", fastPhone, preferred = pocketFirst)
+    fun `German and English on a fast phone get each language's Pocket`() {
+        val r = recommend("de-DE,en-US", fastPhone)
         assertEquals(mapOf("de-DE" to pocketDe, "en-US" to pocket), r.byLanguage())
         assertEquals(listOf(pocketDe, pocket), r.engines)
         assertTrue(r.picks.all { it.native })
         assertTrue("two languages: the pills name them", r.namesLanguages)
         assertFalse(r.mayBeSlow(pocketDe))
         assertEquals(EngineFit.RECOMMENDED, r.fitOf(pocketDe))
-        assertEquals(EngineFit.FINE, r.fitOf(kokoroDe))
     }
 
     @Test
     fun `German and English on a slow phone get Pocket German, warned, and Kitten`() {
-        // Nothing German keeps up; the faster of Pocket German and Kokoro
-        // German still beats Kitten, which can't speak German at all. Speed
-        // decides here, so the flip doesn't matter.
-        assertEquals(
-            recommend("de-DE,en-US", slowPhone).byLanguage(),
-            recommend("de-DE,en-US", slowPhone, preferred = pocketFirst).byLanguage(),
-        )
+        // Nothing German keeps up; Pocket German still beats Kitten, which
+        // can't speak German at all.
         val r = recommend("de-DE,en-US", slowPhone)
         assertEquals(mapOf("de-DE" to pocketDe, "en-US" to kitten), r.byLanguage())
         assertTrue(r.mayBeSlow(pocketDe))
         assertEquals(EngineFit.RECOMMENDED, r.fitOf(pocketDe))
-        assertEquals(EngineFit.MAY_BE_SLOW, r.fitOf(kokoroDe))
         assertEquals(EngineFit.MAY_BE_SLOW, r.fitOf(pocket))
         assertFalse(r.mayBeSlow(kitten))
     }
 
     @Test
-    fun `Brazilian Portuguese gets Kokoro's Portuguese voices, or Pocket Portuguese when flipped`() {
-        for (probe in listOf(fastPhone, null)) {
+    fun `Brazilian Portuguese gets Pocket Portuguese on any phone`() {
+        for (probe in listOf(fastPhone, slowPhone, null)) {
             val r = recommend("pt-BR", probe)
-            assertEquals(listOf(kokoro), r.engines)
+            assertEquals(listOf(pocketPt), r.engines)
             assertFalse("one language: the plain pill", r.namesLanguages)
         }
-        // Too slow for both: the faster one.
-        assertEquals(listOf(pocketPt), recommend("pt-BR", slowPhone).engines)
-        for (probe in listOf(fastPhone, slowPhone, null)) {
-            assertEquals(listOf(pocketPt), recommend("pt-BR", probe, preferred = pocketFirst).engines)
-        }
     }
 
     @Test
-    fun `Dutch, which no Kokoro speaks, gets Pocket Dutch either way`() {
+    fun `Dutch gets Pocket Dutch`() {
         val pocketNl = PocketLanguages.DUTCH.engine
         assertEquals(listOf(pocketNl), recommend("nl-NL", fastPhone).engines)
-        assertEquals(listOf(pocketNl), recommend("nl-NL", fastPhone, preferred = pocketFirst).engines)
     }
 
     @Test
-    fun `Japanese gets its own Pocket ahead of Kokoro, even on a slow phone`() {
-        // #172: no PREFERRED_ENGINE row, so Japanese prefers its Pocket.
+    fun `Japanese gets its own Pocket, even on a slow phone`() {
+        // #172.
         assertEquals(listOf(pocketJa), recommend("ja-JP", fastPhone).engines)
         val slow = recommend("ja-JP", slowPhone)
         assertEquals(listOf(pocketJa), slow.engines)
@@ -125,9 +96,8 @@ class LanguageRecommenderTest {
 
     @Test
     fun `a language nothing speaks falls back to the English pick and says so`() {
-        // Kokoro reads Bulgarian with an accent: the accented tier is never
-        // recommended (Max, 2026-09-20).
-        assertTrue("bg" in EngineCatalog.byName(kokoro)!!.partialLanguageCodes)
+        // No engine speaks Bulgarian natively (an opted-in Kitten alias reads
+        // it accented); the accented tier is never recommended (Max, 2026-09-20).
         val r = recommend("bg-BG", fastPhone)
         assertEquals(listOf(pocket), r.engines)
         assertFalse(r.picks.single().native)
@@ -152,8 +122,8 @@ class LanguageRecommenderTest {
         // #155: the English engines stand in only when nothing speaks any of
         // the user's languages.
         val r = recommend("de-DE,bg-BG", null)
-        assertEquals(listOf(kokoroDe), r.engines)
-        assertEquals(setOf(kokoroDe, pocketDe), r.listed)
+        assertEquals(listOf(pocketDe), r.engines)
+        assertEquals(setOf(pocketDe), r.listed)
         assertEquals(listOf(Locale.forLanguageTag("bg-BG")), r.unspoken)
         assertFalse(r.fallback)
     }
@@ -169,8 +139,8 @@ class LanguageRecommenderTest {
     }
 
     @Test
-    fun `German with neither German engine offered is never routed to accented Kokoro`() {
-        val r = recommend("de-DE", fastPhone, fdroid.filter { it.name != pocketDe && it.name != kokoroDe })
+    fun `German without Pocket German offered is never routed to an accented engine`() {
+        val r = recommend("de-DE", fastPhone, fdroid.filter { it.name != pocketDe })
         assertEquals(listOf(pocket), r.engines)
         assertFalse(r.picks.single().native)
     }
@@ -188,10 +158,9 @@ class LanguageRecommenderTest {
     @Test
     fun `with no probe signal, each language's best native engine and the static English pick`() {
         val noSignal = DeviceProbe(null, null)
-        assertEquals(listOf(kokoroDe, kitten), recommend("de-DE,en-US", noSignal).engines)
-        assertEquals(listOf(kokoroDe, kitten), recommend("de-DE,en-US", null).engines)
-        assertEquals(listOf(pocketDe, kitten), recommend("de-DE,en-US", null, preferred = pocketFirst).engines)
-        assertFalse(recommend("ja-JP", null).mayBeSlow(kokoro))
+        assertEquals(listOf(pocketDe, kitten), recommend("de-DE,en-US", noSignal).engines)
+        assertEquals(listOf(pocketDe, kitten), recommend("de-DE,en-US", null).engines)
+        assertFalse(recommend("ja-JP", null).mayBeSlow(pocketJa))
     }
 
     @Test
@@ -200,7 +169,7 @@ class LanguageRecommenderTest {
         for (probe in listOf(fastPhone, slowPhone)) {
             val r = recommend("de-DE,en-US,ja-JP", probe, guesses = false)
             assertEquals(recommend("de-DE,en-US,ja-JP", null).picks, r.picks)
-            assertEquals(listOf(kokoroDe, kitten, pocketJa), r.engines)
+            assertEquals(listOf(pocketDe, kitten, pocketJa), r.engines)
             assertEquals(null, r.speed)
             assertFalse(r.mayBeSlow(pocketJa))
             assertFalse(r.mayBeSlow(pocket))
@@ -215,9 +184,19 @@ class LanguageRecommenderTest {
         assertEquals(listOf("de-DE", "en-US"), regions.picks.map { it.language.toLanguageTag() })
 
         val r = recommend("fr-FR,it-IT", fastPhone)
-        assertEquals(listOf(kokoro), r.engines)
-        assertEquals(listOf("fr-FR", "it-IT"), r.languagesOf(kokoro).map { it.toLanguageTag() })
+        assertEquals(listOf(pocketFr, pocketIt), r.engines)
         assertTrue(r.namesLanguages)
+
+        // One engine serving two of them is listed once.
+        val shared = LocaleRecommendation(
+            picks = listOf(
+                LanguagePick(Locale.forLanguageTag("fr-FR"), pocketFr, native = true),
+                LanguagePick(Locale.forLanguageTag("it-IT"), pocketFr, native = true),
+            ),
+            speed = null,
+        )
+        assertEquals(listOf(pocketFr), shared.engines)
+        assertEquals(listOf("fr-FR", "it-IT"), shared.languagesOf(pocketFr).map { it.toLanguageTag() })
     }
 
     @Test
@@ -232,7 +211,7 @@ class LanguageRecommenderTest {
         )
         assertEquals("zh", r.installLanguageOf(vits))
         assertEquals("en", r.installLanguageOf(kitten))
-        assertEquals(null, r.installLanguageOf(kokoro))
+        assertEquals(null, r.installLanguageOf(pocket))
         // Cantonese stays apart from Mandarin.
         val hk = LocaleRecommendation(listOf(LanguagePick(Locale.forLanguageTag("zh-HK"), vits, native = true)), null)
         assertEquals("yue", hk.installLanguageOf(vits))
@@ -252,27 +231,11 @@ class LanguageRecommenderTest {
         val names = fdroid.map { it.name }
         val vits = app.marmalade.tts.install.VoicePackCatalog.VITS_MARMALADE_ENGINE
         val r = recommend("de-DE,en-US", fastPhone)
-        val (first, more) = r.split(names, { it }, kept = { it == kitten || it == kokoro })
-        assertEquals(listOf(kokoroDe, pocket, kitten, kokoro, pocketDe, vits), first)
+        val (first, more) = r.split(names, { it }, kept = { it == kitten || it == pocketFr })
+        assertEquals(listOf(pocketDe, pocket, kitten, pocketFr, vits), first)
         assertEquals("every other engine behind Show more (Max, 2026-11-07)", names - first.toSet(), more)
-        val flipped = recommend("de-DE,en-US", fastPhone, preferred = pocketFirst)
-        assertEquals(listOf(pocketDe, pocket, kitten, kokoro, kokoroDe, vits), flipped.split(names, { it }, kept = { it == kitten || it == kokoro }).first)
         // English alone on a slow phone: Kitten is both the pick and installed.
         val (slowFirst, _) = recommend("en-US", slowPhone).split(names, { it }, kept = { it == kitten })
         assertEquals(listOf(kitten, pocket, vits), slowFirst)
-    }
-
-    /** Kokoro's English and Spanish voices retired (#171): neither language lists it, on any phone or flavour. */
-    @Test
-    fun `English and Spanish are never Kokoro's`() {
-        for (offered in listOf(fdroid, play, EngineCatalog.visibleTo(showDeveloper = true, flavor = "fdroid"))) {
-            for (probe in listOf(fastPhone, slowPhone, null)) {
-                for (tags in listOf("en-US", "en-GB", "es-ES")) {
-                    val r = recommend(tags, probe, offered)
-                    assertFalse("$tags $probe", kokoro in r.engines)
-                    assertFalse("$tags $probe", kokoro in r.listed)
-                }
-            }
-        }
     }
 }

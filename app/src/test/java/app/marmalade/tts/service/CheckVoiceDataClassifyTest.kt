@@ -54,12 +54,12 @@ class CheckVoiceDataClassifyTest {
 
     @Test
     fun `available wins even when an uninstalled engine reported the language first`() {
-        // Kokoro (uninstalled) sorts before Kitten (installed) in the DAO's
-        // engine-ordered read; eng-USA must still land in available only.
+        // Pocket (uninstalled) reports en-US before Kitten (installed);
+        // eng-USA must still land in available only.
         val (available, unavailable) = CheckVoiceDataActivity.classifyVoices(
             listOf(
-                voice("kokoro:af_bella", "kokoro-direct-v1_0", "en-US"),
-                voice("kokoro:ff_siwis", "kokoro-direct-v1_0", "fr-FR"),
+                voice("pocket:Lea", "pocket-tts-en-v2026_04", "en-US"),
+                voice("pocket-fr:siwis", "pocket-tts-fr", "fr-FR"),
                 voice("kitten:Bella", "kitten-direct-v0_8", "en-US"),
             ),
             isEngineInstalled = { it == "kitten-direct-v0_8" },

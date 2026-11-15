@@ -1,5 +1,10 @@
 # Kokoro Direct engine — third-party license notice
 
+> **Removed in 1.4.0 (#209).** The app no longer offers, downloads or runs
+> Kokoro, and deletes its download on the first start. Versions up to 1.3.x
+> downloaded it, and the engines releases still host the bundles, so this
+> notice stays as the record.
+
 The Kokoro Direct engine (`kokoro-direct-v1_0`, the recommended default)
 runs the Kokoro-82M v1.0 model on Microsoft `onnxruntime-android`
 directly (no sherpa-onnx). Its model + phonemizer assets are downloaded

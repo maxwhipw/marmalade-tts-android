@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit;
  * am instrument -w -e engine app.marmalade.tts.rc -e mode list \
  *     app.marmalade.tts.smokeprobe/.SmokeProbe
  * am instrument -w -e engine app.marmalade.tts.rc -e mode speak \
- *     -e voice kokoro-direct-v1_0:af_heart -e text64 &lt;base64 utf-8&gt; -e out row1 \
+ *     -e voice pocket-tts-fr:siwis -e text64 &lt;base64 utf-8&gt; -e out row1 \
  *     app.marmalade.tts.smokeprobe/.SmokeProbe
  * </pre>
  *

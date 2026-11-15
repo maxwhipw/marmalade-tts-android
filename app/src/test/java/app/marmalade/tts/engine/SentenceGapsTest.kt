@@ -120,13 +120,6 @@ class SentenceGapsTest {
     }
 
     @Test
-    fun `inner breaks list each boundary inside a piece in order`() {
-        assertEquals(listOf(true, false, true, true), SentenceGaps.innerBreaks("Yes. See Fig. 3 here. Done! Now."))
-        assertEquals(emptyList<Boolean>(), SentenceGaps.innerBreaks("It cost 3.5 dollars."))
-        assertEquals(listOf(true), SentenceGaps.innerBreaks("文。文。"))
-    }
-
-    @Test
     fun `silence is added zeros at the rate and no resume point`() {
         val s = SentenceGaps.silence(250, 24_000)
         assertEquals(6_000, s.pcm.size)

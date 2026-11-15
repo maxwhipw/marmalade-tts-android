@@ -52,8 +52,6 @@
     <string name="language_zh">Mandarin Chinese</string>
     <string name="language_de">German</string>
     <string name="language_bg">Bulgarian</string>
-    <!-- Wraps a partial-support (accented-fallback) language name. -->
-    <string name="language_partial_suffix">%1$s (accented)</string>
     <string name="language_uk">Ukrainian</string>
     <string name="language_is">Icelandic</string>
     <string name="language_sv">Swedish</string>
@@ -108,14 +106,6 @@
     <string name="engine_kitten_tagline">The fastest, most responsive engine, and it runs on any device.</string>
     <string name="engine_kitten_desc">Small and fast — the lightest download and the quickest to start speaking. English only, 8 voices. A good pick when you want speed and a small footprint over the widest language coverage. Runs fully on your device with a bundled espeak-ng phonemizer.</string>
     <string name="engine_kitten_license">Apache-2.0 model; phonemized by the app’s built-in espeak-ng (GPL-3.0-or-later).</string>
-
-    <string name="engine_kokoro_tagline">The widest language coverage and the best all-round voices.</string>
-    <string name="engine_kokoro_desc">Best all-round quality with the widest language support — 29 voices across 9 languages, including English, Spanish, French, Italian, Hindi, Portuguese, Japanese, and Mandarin. Runs fully on your device; Japanese and Mandarin use bundled pronunciation data and the other languages use espeak-ng, all loaded at runtime.</string>
-    <string name="engine_kokoro_license">Apache-2.0 model + BSD-3 Open JTalk dictionary (Japanese) + CC-BY-SA-4.0 Mandarin lexicon (partly derived from CC-CEDICT); European langs phonemized by the app’s built-in espeak-ng (GPL-3.0-or-later).</string>
-
-    <string name="engine_kokoro_de_tagline">A native German voice, fine-tuned from Kokoro.</string>
-    <string name="engine_kokoro_de_desc">A native German voice — Thorsten, from the open Thorsten-Voice project — fine-tuned from Kokoro on his own freely-shared recordings. German only, one voice. Pick it when you want German that sounds German rather than accented. Runs fully on your device, phonemized by the app’s built-in espeak-ng.</string>
-    <string name="engine_kokoro_de_license">Apache-2.0 model (German fine-tune of Kokoro-82M); phonemized by the app’s built-in espeak-ng (GPL-3.0-or-later).</string>
 
     <string name="engine_pocket_tagline">The most expressive, characterful English voices.</string>
     <!-- #175 DRAFT, wording with Max: the Pocket descriptions no longer count voices (every engine has the shared set). -->
@@ -183,7 +173,6 @@
     <string name="engines_about">About this engine</string>
     <string name="engines_unknown_title">Engine \"%1$s\" is not in the catalog.</string>
     <string name="engines_unknown_body">It may have been removed in a newer version of the app.</string>
-
 
     <!-- CloudApiScreen -->
     <string name="engines_cloud_intro">Voices synthesized on a provider\'s servers — your text is sent over the network per request. Add a key for any provider to use its voices; each provider bills through its own account.</string>
@@ -256,17 +245,10 @@
     <string name="bench_thermal_headroom">" (headroom %1$s)"</string>
     <string name="bench_thermal_temps">"  ·  %1$s"</string>
 
-    <string name="bench_quant_title">Kokoro quant bench</string>
-    <string name="bench_quant_desc">Times the fp32 baseline plus any variants side-loaded into files/kokoro-quant/. Missing files are skipped. Full detail in logcat under tag KokoroQuantBench.</string>
-    <string name="bench_quant_run">Run quant bench</string>
     <string name="bench_quant_running">Running…</string>
     <string name="bench_quant_starting">starting…</string>
-    <string name="bench_quant_mean_rtf">mean RTF %1$.3f</string>
     <string name="bench_quant_file_size">%1$s  ·  %2$.1f MB</string>
-    <string name="bench_quant_timing_label">%1$s (%2$d tok)</string>
-    <string name="bench_quant_timing_detail">%1$.2f s audio  ·  RTF %2$.3f</string>
     <string name="bench_quant_already_running">a quant bench is already running (from a previous screen visit) — wait for it to finish</string>
-    <string name="bench_quant_not_installed">Kokoro Direct not installed (%1$s missing)</string>
 
     <string name="pocket_bench_title">Pocket quant bench</string>
     <string name="pocket_bench_desc">Times flow_lm_main AR steps across precision variants side-loaded into files/pocket-quant/. Missing files are skipped. Full detail in logcat under tag PocketQuantBench.</string>

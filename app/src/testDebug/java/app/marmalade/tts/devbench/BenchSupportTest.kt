@@ -51,13 +51,13 @@ class BenchSupportTest {
         val r = BenchSupport.SentenceResult(index = 3, chars = 42, ttfaMs = 120, totalMs = 250, audioMs = 1000)
         assertEquals(0.25, r.rtf, 1e-9)
         assertEquals(
-            "sentence run=k7m engine=kokoro-7m-dev pass=1 idx=3 chars=42 ttfaMs=120 totalMs=250 audioMs=1000 rtf=0.250",
-            BenchSupport.sentenceLine("k7m", "kokoro-7m-dev", 1, r),
+            "sentence run=kit engine=kitten-direct-v0_8 pass=1 idx=3 chars=42 ttfaMs=120 totalMs=250 audioMs=1000 rtf=0.250",
+            BenchSupport.sentenceLine("kit", "kitten-direct-v0_8", 1, r),
         )
         val r2 = r.copy(index = 4, ttfaMs = 200, totalMs = 500)
         assertEquals(
-            "pass run=k7m engine=kokoro-7m-dev pass=2 n=2 medianTtfaMs=160 medianRtf=0.375 totalAudioMs=2000 totalRenderMs=750",
-            BenchSupport.passSummaryLine("k7m", "kokoro-7m-dev", 2, listOf(r, r2)),
+            "pass run=kit engine=kitten-direct-v0_8 pass=2 n=2 medianTtfaMs=160 medianRtf=0.375 totalAudioMs=2000 totalRenderMs=750",
+            BenchSupport.passSummaryLine("kit", "kitten-direct-v0_8", 2, listOf(r, r2)),
         )
     }
 

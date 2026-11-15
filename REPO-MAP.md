@@ -8,15 +8,14 @@
 > - Entries touched by the v1.1.0 review pass (2026-09-22, commits
 >   `fc46ffa`..) are current: reader routing, synth service, install
 >   failures, chunking, voice filtering, alias fallback.
-> - [ ] **TODO (2026-08-02): stale refresh needed** — still documents the
->   sherpa-onnx engines (`SherpaEngine`, `KittenEngine`, `KokoroEngine`,
->   `KittenVoiceCatalog`) removed in June, and Kitten Mini removed in
->   `ec79437`. Trust the code over this map until refreshed.
+> - Swept for Kokoro's removal (#209, 1.4.0, 2026-11-15): no Kokoro code
+>   is left; a remaining "Kokoro" is history, a retired id
+>   (`data/RetiredKokoro.kt`) or Venice's hosted cloud model.
 
 ## In one sentence
 
-Offline TTS engine for Android. Compose UI on top of vendored
-Sherpa-ONNX inference, ships engine models as downloadable plugins,
+Offline TTS engine for Android. Compose UI on top of ONNX Runtime
+(each engine's graphs run directly), ships engine models as downloadable plugins,
 registers itself as a system TTS service so any app can route through
 it. Sister project to `/home/max/coding/marmalade-tts-cli` (the
 desktop CLI ancestor) and `/home/max/coding/marmalade-android` (the
@@ -75,11 +74,7 @@ Unit tests can't catch what it catches: v1.1.0's German died on ICU regex
 (#22) while every JVM test passed; so did a Chinese clock pattern on main
 (`[:：]…[0-9:]`, ICU reads `[:`…`:]` as a property name), which
 `IcuRegexSyntaxTest` now catches with a source scan: escape colons in
-regex character classes. Kokoro's accented de/bg rows send that
-request language with a Kokoro voice. On system TTS the request's language
-is the prior of `LanguageRoute` (#134, see "Language of unclear text"), so
-those sentences are checked to detect as that language (German, since #59) or
-to make the detector abstain (Cyrillic, which then keeps the requested bg). Not
+regex character classes. Not
 covered: developer-only engines (system TTS never offers them). Gotcha: a
 client that sets no rate gets the phone's system speech rate
 (`settings get secure tts_default_rate`; 1.82× on the 6a) in
@@ -105,8 +100,8 @@ byte, from the service's Info line `pieces: starts=… samples=…`) or a
 Before measuring it restarts the app and reads the `EngineBundle` lines its
 TTS service logs on start (`install/InstalledBundle.kt`: per engine/pack on
 disk, the download its install meta records vs the catalog's) and refuses
-an engine that isn't on the catalog's download (#51: #42 timed a pre-v26
-Kokoro while its table read the catalog); every speed take waits until the
+an engine that isn't on the catalog's download (#51: #42 timed an old
+download while its table read the catalog's); every speed take waits until the
 previous take's audio would have finished playing, so the playback horizon
 is empty and each take is the cold case. It
 writes a listening lab (`speed-lab.html`, “as heard” clips with the stalls
@@ -162,7 +157,7 @@ app/src/main/
     audio/            Synthesis pipeline + audio effects
     data/             Room DB + DataStore Prefs + voice catalogs
     di/               Hilt DI graph (single AppModule)
-    engine/           SherpaEngine base + Kitten/Kokoro subclasses
+    engine/           TtsEngine + EngineRegistry; kitten/, pocket/, vits/, api/ (cloud)
     install/          EngineCatalog + EngineInstaller (HTTP + tar.gz/tar.bz2)
     preprocessing/    Text rules + emoji prosody + ProsodyApplier
     service/          TTS service, foreground synth, helpers
@@ -238,12 +233,12 @@ app/src/main/
   marmalade-stt-android (#138, its ARCHITECTURE D3); the guards follow its #145
   and #151 (ported in #149).
   Models download separately per engine (setup recommends one per
-  device: see "Engine speed + recommendation"). Since v0.1.19 Kokoro is **multi-language** — 53 voices
-  across American + British English, Spanish, French, Hindi, Italian,
-  Japanese, Brazilian Portuguese, and Mandarin; since #171 it offers only the
-  6 French, Italian and Brazilian Portuguese ones (see "Retired voices"). Voice/language
-  orthogonality holds at the synthesizer (non-English voice speaks
-  English with the voice's accent).
+  device: see "Engine speed + recommendation"). On-device engines: Kitten
+  (`kitten-direct-v0_8`, English), Pocket TTS English plus one Pocket engine
+  per language (de fr es pt it nl hi ja, "Pocket languages" below) and VITS
+  Marmalade packs; cloud voices go through `cloud-api-v1`. Kokoro and Kokoro
+  German were removed in 1.4.0 (#209; their ids live on only in
+  `data/RetiredKokoro.kt`, see "Retired voices").
 
 ## Key files by concern
 
@@ -312,8 +307,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   from when it is ready), floor 0.3 s; with nothing ahead (a stream's start,
   after a wait) at most the first-window size. Why: with an engine rendering
   alongside, marking 1 s took 730 ms on the 6a, so a 1 s window after a
-  0.34 s one stalled 0.39 s inside the sentence (every Kokoro chunk-mode
-  stall of #163's first rounds, at fixed sample offsets). Debug knob
+  0.34 s one stalled 0.39 s inside the sentence (every chunk-mode stall of
+  #163's first rounds, measured on Kokoro, at fixed sample offsets). Debug knob
   `watermarkTrace=on` logs every window (start, frames, mark ms, waiting).
   **A stop leaves nothing on the shared marker thread**: `clear()` (TalkBack
   swipe, reader tap) turns the stream's queued windows into no-ops and
@@ -333,9 +328,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   ChunkMode.kt, carried by `markedInOrder` while marking and by the
   Narrator's render job for on-device voices via `WatermarkPort`; absent =
   no delay, the pre-watermark behaviour). Each engine hands it to its
-  `PlaybackHorizon` at a stream's start (`delayedBy`): `remainingMs` (Kokoro's
-  slice sizing, cut-first) reads the cover ahead minus it, floored at 0;
-  `requestRemainingMs` stays raw, because chunk mode's `PieceGate` charges it
+  `PlaybackHorizon` at a stream's start (`delayedBy`): `remainingMs` reads
+  the cover ahead minus it, floored at 0 (its one reader, Kokoro's slice
+  sizing, went in #209); `requestRemainingMs` stays raw, because chunk mode's `PieceGate` charges it
   to everything released instead (`holdMs(pipelineMs)`): each slice still to
   render arrives that much later, and a held piece starts that much after its
   release, so with nothing queued the delay cancels (the 6a A/B, round 3:
@@ -344,7 +339,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `Watermark`): from submit to first samples ready, for pieces that found
   nothing waiting, ignoring anything that waited for the model load; starts
   at 400 ms, jumps up to a slower sample, drifts down 10 % per faster one
-  (0.36–0.72 s on the 6a under Kokoro). Debug knob `watermarkPacing=off`
+  (0.36–0.72 s on the 6a with Kokoro rendering). Debug knob `watermarkPacing=off`
   zeroes it for A/B runs.
 - The model loads when a stage is made (each system-TTS request, in
   parallel with the engine's first render), on system TTS's routed-voice
@@ -374,41 +369,34 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
 ### Engines
 - `engine/EngineRegistry.kt` — **the one `engineName → TtsEngine` table**
   (2026-09-29). Name narrowing (`knownEngineOrDefault`, `engineNameFor`,
-  unknown → Kokoro Direct), system TTS's narrower set
+  unknown → `DEFAULT_ENGINE`, Kitten), system TTS's narrower set
   (`SYSTEM_TTS_ENGINE_NAMES`: developer-only engines never offered to other
   apps), `onDevice` (all but cloud: residency, native-handle release,
   "release all") and `warmable` (on-device minus developer-only). A new
   engine is added HERE; never write another `when (engineName)` dispatch.
 - **Debug-only bench (`app/src/debug/.../devbench/`, issue #1 "B1", 2026-10-04)**:
-  `Kokoro7mDevEngine` (Kokoro-7M-Distill as a `KokoroDirectEngine` subclass,
-  one style row, en-us, bundle **sideloaded** into
-  `filesDir/engines/kokoro-7m-dev/`) and `EngineBenchService`, an adb-only
+  `EngineBenchService`, an adb-only
   foreground service (exported, guarded by `android.permission.DUMP`) that
   renders a sentence file through any engine to WAVs **without playing
   anything** and logs `B1Bench` lines (TTFA, RTF, load ms, PSS delta, thermal).
-  Neither is in `EngineRegistry`/`EngineCatalog`: the debug source set keeps
-  them out of every release build, developer mode included. Usage in the
-  service's file comment; tests in `app/src/testDebug/`.
-  The 7M only works on misaki's phoneme spellings (issue #4: plain espeak
-  gave 31–34% WER, upstream's own pipeline 3–4%), so it overrides
-  `KokoroDirectEngine.englishPhonemes` (a no-op seam for Kokoro-82M) with
-  tied espeak → `EspeakToMisaki`, a port of misaki's own EspeakFallback.
-  **A small student is only as good as the front end it was distilled on**:
-  check that before blaming the model.
-  Streaming was prototyped here as dev engines: Kitten (issue #3 "D1a",
-  `~/coding/scratch/kitten-stream-d1a/`) and Kokoro (#5 "D1c",
-  `~/coding/scratch/kokoro-stream-d1c/`). Both are gone: since #10 and #13
-  "E" that is how **KittenDirect and KokoroDirect themselves render** (see
-  "Kitten streams" and "Kokoro streams" below). On the phone each generator
+  It is in neither `EngineRegistry` nor `EngineCatalog`: the debug source set keeps
+  it out of every release build, developer mode included. Usage in the
+  service's file comment; tests in `app/src/testDebug/`. (Its Kokoro-7M
+  student engine went with Kokoro in #209; lesson from it, issue #4: **a
+  small student is only as good as the front end it was distilled on**,
+  check that before blaming the model.)
+  Streaming was prototyped here as dev engines (Kitten #3 "D1a", Kokoro #5
+  "D1c"); since #10 that is how **KittenDirect itself renders** (see
+  "Kitten streams" below). On the phone each generator
   call carries ~120 ms of fixed overhead, which is why slices double up to
   4 s instead of staying at 1 s (#5, #9). **Intra-op spinning helps the split
-  path only** (#5 clean phone bench, 2026-10-07, Heart, B1 set; first audio
-  median/worst, RTF): unsplit Kokoro 1.81 s / 5.6 s, RTF 0.70; streamed
-  1.36 s / 2.3 s, RTF 0.85; streamed + spin 0.94 s / 1.38 s, RTF 0.79; the
-  unsplit model with spin RTF 0.78 vs 0.75 without. The planner and every
+  path only** (#5, measured on Kokoro, 2026-10-07: streamed first audio
+  median/worst 1.36 s / 2.3 s → 0.94 s / 1.38 s with spin; the unsplit model
+  gained nothing). The planner and every
   slice are many short ORT calls, and sleeping pool threads pay a wake-up on
   each. #13 measured spinning's cost in process CPU time over a 6-minute
-  screen-off read: +2.5% (within run-to-run noise), so it stays on.
+  screen-off read: +2.5% (within run-to-run noise), so Kitten's generator
+  spins (its planner doesn't).
 - **Debug-only model timing (`devbench/OnnxBenchService`, issue #12 "X1")**:
   times ANY `.onnx`/`.ort` file with no engine around it, silently (outputs
   are dropped). One adb start = one line of `files/x1/specs.txt` = one
@@ -422,7 +410,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `mempattern`, `prepack`, `spin`, `mmap` (`.ort` with initializers in the
   mapping), `shrink`. Driver, models and results:
   `~/coding/scratch/x1-phone-timing/` (`x1.py`). Gotchas: ORT 1.26's
-  "Runtime"-style `.ort` of Kokoro's QDQ graph won't load (selector replay
+  "Runtime"-style `.ort` of a QDQ graph (Kokoro's) won't load (selector replay
   error), so CPU runs use "Fixed" style with `--target_platform arm`; the
   8a flags LIGHT throttling at ~39 °C skin (`VIRTUAL-SKIN`), so the driver
   gates on that and requeues a run that ended throttled.
@@ -458,16 +446,14 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     the debug benchmark, so the Play release build (neither) hides the
     Settings → Advanced row (`AppRoot` passes `onNavigateToAdvanced = null`).
   - A fresh or idle process's first ~1 s of calls costs +40–85 ms each.
-  - An arena shrink after each run halves the generator's and Kokoro's
-    peak RAM. **Applied in #13 "B"** (`OrtRunAbort(shrinkArena)`, Kitten's
-    generator and every Kokoro run).
+  - An arena shrink after each run halves the generator's peak RAM.
+    **Applied in #13 "B"** (`OrtRunAbort(shrinkArena)`, Kitten's generator).
   - **A/B in one APK (#13)**: debug builds read session knobs from
     `files/dev/engine-knobs.properties` at engine load (`EngineDevKnobs`;
     the release twin returns null): `threads`, `shrink=false`,
-    `kitten.plannerXnnpack=true`, `kokoro.stream=false`, `kokoro.spin`.
+    `kitten.plannerXnnpack=true`.
     `EngineBenchService --ez exit true` gives each run a fresh process and
-    logs peak PSS, VmHWM, process CPU time and battery charge per run;
-    `--es dumpTokens` writes phone-exact Kokoro token ids. Driver:
+    logs peak PSS, VmHWM, process CPU time and battery charge per run. Driver:
     `~/coding/scratch/lean-engines/bench.py`.
 - **Kitten's planner runs a trained small text encoder, not ALBERT**
   (issue #14 "X2" trained it, #17 put it in the app): a 4-layer width-256
@@ -488,50 +474,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   not shipped (#17 report). Weights, training, ONNX export:
   `~/coding/scratch/x2-encoder/`; #17 parity/WER/bench scripts:
   `~/coding/scratch/kitten-small-planner/`.
-- **Kokoro's planner is about half ALBERT on a slower phone** (issue #16;
-  in the app since #25 as "the v26 planner", see "Kokoro streams"). On the Pixel 6a (Tensor G1, the app's CPU EP,
-  4 threads, spin) the planner takes 209/435/830/1248 ms at 32/80/160/240
-  tokens and ALBERT + `bert_encoder` (fp32; the rest of the planner is
-  already int8 QDQ) is 44–52% of it; x86 desktop 27–32%; the 8a is
-  unmeasured. Two drop-ins for d_en (`/bert_encoder/Add_output_0`,
-  [1,T,512]), both verified on desktop only:
-  - **int8 ALBERT** needs ALBERT's Identity nodes folded before
-    `quantize_dynamic` (the shared layer's weights reach its MatMuls through
-    them: a plain call quantizes 8 of 74), and the int8 planner must be
-    re-joined from parts (quantizing the whole planner aborts ORT 1.26/1.30
-    at load). All-int8 fails Chinese (1.6 frames/token, 31 Hz); keeping the
-    FFN expansion MatMul fp32 ("int8f") passes all 8 languages tested and saves
-    ~half of ALBERT's time.
-  - **An English-only student** (#14's 4-layer width-256 encoder with a
-    512-wide output, distilled from Kokoro's ALBERT on half #14's corpus):
-    within the X2 lines on English (0.14 frames/token, 3.6 Hz, WER equal;
-    a width-192, 2.0M version passes too, 0.16 / 3.9 Hz, but saves only
-    ~14 ms more), NOT on ja/zh, so other languages keep ALBERT. On the 6a ALBERT alone is
-    645 ms at 240 tokens, the student 40 ms; the planner with it 245/645 ms
-    at 80/240 tokens (today's 433/1244).
-  - Every lighter planner (int8 or student ALBERT) on the 6a sometimes
-    starts a fresh bench process ~1.8× slow and flips fast mid-run; today's
-    planner never did (18 runs), nor did today's planner re-joined from its
-    parts the same way (so it's the graph's weight, not the surgery).
-    Pinning ORT's pool threads to the big cores ("6;7;8") cures the int8
-    planners, not the student's.
-  - **In the app's own process (#25, 6a, a 157-token English / ~92-token
-    Spanish sentence ×8, fresh process per run, screen off)** it is not a
-    start-up effect and not special to the lighter graphs: single pieces
-    take 1.4–2× at any point, in some runs (v26 English 4 of 42 pieces,
-    normal 0.51 s; Spanish 4 of 60, 0.44 s), and today's whole planner
-    flips more (0.87 ↔ 1.2 s English, 0.52 ↔ 0.86 s Spanish). Likely
-    cause: the 6a's `foreground` cpuset is CPUs 0–5 (`/proc/<pid>/status`
-    `Cpus_allowed_list`), so its two X1 cores (6–7) are top-app only and a
-    screen-off reader has two fast cores (A76, 4–5) for 4 threads. ORT's
-    `session.intra_op_thread_affinities` ids are **1-based** (#16's "6;7;8"
-    = CPUs 5–7, two of them outside that cpuset). Pinning the pool to the
-    A76s ("5;6", 3 threads) or 2–3 threads unpinned is slower overall
-    (English 0.61 s normal; Spanish 40% slow pieces), so the thread rule
-    stays 4 unpinned; the `kokoro.affinity` knob remains for A/Bs.
-  Scripts, parts and results: `~/coding/scratch/kokoro-planner-k16/`
-  (README.md; corpus, teacher store and checkpoints on the build machine, same path;
-  lab `tts-training-research/kokoro-planner-lab.html`).
+- **ORT's `session.intra_op_thread_affinities` ids are 1-based** ("6;7;8"
+  = CPUs 5–7), found while tuning Kokoro's planner (#16, #25; removed in
+  #209). Kokoro's planner study (int8 ALBERT, an English student encoder)
+  stays in `~/coding/scratch/kokoro-planner-k16/` (README.md).
 - **Debug-only pickable engines (`BuildTypeEngines`, issue #9)**: a
   prototype engine can be made selectable like any other voice in the DEBUG
   build (aliases, the picker, the primary alias that system TTS uses). None
@@ -543,7 +489,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `src/release/` is an empty twin with the same signatures, so release builds
   list, route to and load nothing extra. `retiredEngines` (retired engine →
   replacement with the same voice keys; debug: `kokoro-stream-dev` →
-  KokoroDirect) is applied at every start by `data/RetiredEngines.kt`
+  `RetiredKokoro.ENGINE`, whose voices the voice retirements then move on)
+  is applied at every start by `data/RetiredEngines.kt`
   (`migrateRetiredEngines`): aliases and the default voice move, the retired
   voice rows go; idempotent, a no-op in release. Main code consults the seam
   in `EngineRegistry` (`ENGINE_NAMES`, never `warmable`, `displayName`),
@@ -585,28 +532,37 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     default, so `sync_library.py` allows null only for a man's voice.
     `PocketEngine.voiceToRender` also maps a retired key itself
     (`PocketVoiceCatalog.liveVoiceKey`).
-  - Kokoro (`KokoroDirectVoiceCatalog.retirements`, #171: Kokoro is being
-    replaced entirely): every English voice → Pocket by accent and gender
-    (US women Mary, US men Stephen, UK women Jenny, UK men Ramone), falling
-    back to the other woman donor (Jenny/Mary) / Javert (men), then Kitten
-    Rosie/Bruno (never Alba for a woman, #198: Alba is male-voiced, ~140 Hz
-    median F0, Kyutai's "m"; a test checks no woman's chain holds a male voice);
-    Spanish → Pocket Spanish Rita, then Kitten (the last resort); Hindi →
-    Pocket Hindi Rasa Female/Male by gender, Japanese (#160's four
-    unconsented included) → Pocket Japanese Kurage, `jm_kumo` → FM44, then
-    Kitten; all eight Mandarin (`MANDARIN`, men too: a single speaker) → the
-    VITS Chaowen pack, then Kitten. Kokoro keeps only French, Italian and
-    Brazilian Portuguese.
-    A Pocket catalog's own retirement falls back to its engine's default voice
-    (`pocketDefaultKey` → `PocketLanguages.defaultVoiceKeyFor`).
-    Kokoro addresses `voices.bin` by row, so a retired voice stays in the
-    private `speakerVoices` (rows don't shift) and only leaves `voices`.
-    Kokoro no longer maps keys itself: its targets are on other engines, so
-    the dispatch points map before the engine is picked.
+  - Kokoro and Kokoro German, removed in 1.4.0 (#209; #171 had already
+    moved Kokoro's English, Spanish, Hindi, Japanese and Mandarin voices):
+    `data/RetiredKokoro.kt` keeps the two engine ids and **`TARGETS`, the
+    one table** of every Kokoro voice key (Thorsten by full id) → its
+    replacement on the same language's engine, of the same gender, from
+    data-curator's clear list (2026-11-14): a native where one exists, else
+    the closest language's speaker (Nicola → Edresson on Pocket Italian, Dora
+    → Rita on Pocket Portuguese). English → Pocket
+    by accent and gender (US women Mary, US men Stephen, UK women Jenny, UK
+    men Ramone); Spanish, French, Italian, Portuguese, Hindi, Japanese and
+    German → their Pocket engine; all eight Mandarin, men too → the VITS
+    Chaowen pack (the one consented Mandarin voice). A pick changes on one
+    line there (#213's lab). `retirements` derives the fallbacks by rule:
+    English Pocket's other donor of the gender (Jenny/Mary; Javert for a
+    man), then Kitten Rosie/Bruno, never Alba for a woman (#198: Alba is
+    male-voiced, ~140 Hz median F0, Kyutai's "m"); another Pocket engine's
+    same-gender `fallbackKeysFor`; none for Chaowen. `RetiredEnginesTest`
+    checks the table's properties (language engine, gender, target offered,
+    never Alba).
+    A Pocket catalog's own retirement falls back through `pocketRetirement`
+    (`PocketLanguages.fallbackKeysFor`: the engine's default, same gender).
   - VITS: the Norwegian NVCC pack left `VoicePackCatalog` (#160); its ten
     ids go to the VITS default (Jenny) via `VitsVoiceCatalog.retiredVoices`,
     and `MarmaladeTtsApplication.deleteRetiredPacks` removes a copy left on
     disk (`VitsVoiceCatalog.RETIRED_PACK_IDS`), since no screen lists it.
+  - Removed engines' downloads: `RetiredEngineFiles.delete(filesDir)`
+    (`RetiredEngines.kt`; today `RetiredKokoro.ENGINES`) deletes
+    `engines/<engine>` and every `<engine>.*` sibling (the installer's
+    `.tmp`, `.archive.tmp`, `.old`), called by `MarmaladeTtsApplication` on
+    every start right after `deleteRetiredPacks()`, once the voice moves
+    have run. Logs `deleted retired engine files: N bytes`; no UI text.
 
   The voices-changed card (`ui/screen/VoiceChangeNotice.kt`) offers what a
   waiting voice needs by `voiceChangeDownloadKey`: a VITS voice's pack
@@ -645,11 +601,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   engine, saying the voice speaks meanwhile; the install's hook then moves
   the voice on and the line follows the rewritten record. "Choose another voice" opens the alias's editor with the picker
   up (from Speak via the Aliases entry's `savedStateHandle`
-  `chooseVoiceFor`), or Voices for the default voice. English system
-  TTS never reaches Kokoro: the Kokoro descriptor dropped en/es,
-  `EngineRecommender.candidates` is Pocket then Kitten, and with no primary
-  the English default is `PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID`
-  (one constant, Max's pick), then Kitten's. The installer's Pocket layout
+  `chooseVoiceFor`), or Voices for the default voice. With no primary,
+  English system TTS defaults to `PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID`
+  (one constant, Max's pick), then Kitten's; `EngineRecommender.candidates`
+  is Pocket then Kitten. The installer's Pocket layout
   check requires a WAV per offered voice only (per engine: the clean twin
   checks its own list). Consent rule: a shipped voice needs its speaker's
   agreement to becoming an app voice (Max, 2026-11-09); open or
@@ -909,116 +864,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   its `SHA256SUMS` reproducibly (no espeak-ng-data); the files are in the
   v31 archive and at `v1.3.3:app/src/main/assets/engines-seed/`. Only a piece's first slice
   is a `SynthAudio.resumePoint` (see the Narrator's resume points).
-- **Kokoro streams** (issue #13 "E", `engine/kokoro/KokoroDirectEngine.kt`,
-  prototyped in #5): a bundle with `planner.onnx` + `gen.onnx`
-  + `genstats/<voice>.bin` (a non-empty file for every one of the engine's
-  `genStatsVoiceKeys`, all 53 catalog voices or German's `thorsten`, or it
-  isn't the streaming layout: `hasAllGenStats`; an unknown voice key renders
-  with speaker 0's stats, `genStatsKeyFor`; the int8 v23 model cut in two,
-  weights unchanged; scripts `~/coding/scratch/kokoro-stream-d1c/`) plans
-  each piece ONCE and renders it in Kitten's slices (0.5 s, 1 s, doubling to
-  4 s, 4 frames of context; `KokoroStreamSlicing`, whose slices never cut
-  inside the trailing pause, so TailTrim + SilenceCompressor run on the last
-  slice alone). The generator's 48 norms can't use one fixed table per voice
-  (~2.9 dB off): `genstats/<voice>.bin` is a small per-voice linear model and
-  `KokoroGenStats` turns it into each piece's table from its pause share and
-  length. Sentences stay whole up to the 500-token cap (budget target 360);
-  over-cap chunks still re-split (`tokenPieces`). The planner reads a whole
-  piece before its first slice (~5 ms a token on the 8a), so a first
-  sentence over 160 tokens is cut at a clause into an ~80-token head when
-  its plan would be heard: nothing playing covers it, or a pre-roll is due
-  (`kokoroStreamCutFirst`; #13 review, the long-article set waited up to
-  5.5 s without it). **Later chunks are cut while rendering** (#49):
-  before each chunk after the first, `nextChunk` predicts its wait for a
-  first sound and, when that outruns the audio still to play (`horizon` +
-  audio held for a pre-roll) by more than 150 ms, cuts it at a clause
-  (`TextChunker.clauseHead`, never a word gap) into a head sized to fit
-  (`kokoroLaterHead`; 15 tokens up to the budget's max, topped up to
-  1.35× by the packer: `kokoroLaterCutBudget`); the rest goes back on the
-  queue and is checked in turn. The wait is a `PieceCostModel` line fitted
-  through the latest short (< 60 tokens) and long measured pieces (Kokoro's
-  costs are mostly fixed: 6a v26 plan ~100 ms at 19 tokens, ~250 ms at 153;
-  German v28 ~235 / ~345 ms at 18 / 164), plus the first slice on the
-  streaming path; the whole path uses its render time. **Measured cold on
-  the 6a** ("Good morning." + a 150-token sentence): streaming (v26 Kokoro,
-  v28 German) never stalled there at 1× even before; the cut matters on the
-  whole path (German v25, any Kokoro still on a pre-v26 bundle), where
-  rendering the second sentence whole stalled 1.2–2.6 s. A sentence with
-  no clause mark after its head still renders its rest whole there. A
-  `StreamPerf` `kokoro cut` line logs each cut. The gate's speed stage
-  renders takes back to back, so the horizon carries the last take's
-  audio into the next (#51). Pre-roll above 1× banks SLICES, not chunks
-  (`PrerollGate.streamBankMs`): played audio enough to cover the request's
-  estimated deficit, from the last measured streamed RTF (0.85 before any),
-  with the hold's render time capped at 2 s. Holding whole chunks made a
-  sped-up listener wait for a full sentence plus the next one's plan. No
-  bank in chunk mode (#57): the gate already holds each piece, and the bank
-  only held a finished first sentence back until the next was released
-  (German at 2× on the 6a: 2–2.5 s of silence after a tap).
-  Both graphs: CPU EP (QDQ),
-  intra-op spinning ON (#5 clean phone bench, Heart: first sound median /
-  worst 1.81 s / 5.6 s unsplit → 0.94 s / 1.38 s streamed + spinning). A
-  bundle without the layout (v23 and older, the German engine's v25, the debug 7M)
-  renders exactly as before
-  through `model.onnx` (the whole path: short first
-  piece, chunk-grain `PrerollGate`, spinning off). `isInstalled` and the
-  installer's layout check accept either; `modelFile()` prefers a `.ort` of
-  any graph. Debug knobs (`EngineDevKnobs`): `kokoro.stream=false` forces the
-  whole path when model.onnx is present, `kokoro.spin=false|true`. The
-  `render path:` log line at load names the path, threads, spin and shrink;
-  `StreamPerf` has one plan line per request (`cutFirst`, `bank`), then per
-  piece `kokoro plan=…`, per slice `kokoro slice=i/n`, and `kokoro piece …
-  rtf=`. `lexicon-zh.txt` (68k entries, 0.6–0.8 s) loads on the first text
-  with a CJK run (`mandarinLexicon()`), not at load (#13 "D2").
-  The v26 download (#25) is the first to ship the layout: `planner-rest.ort`
-  + `textenc.ort` + `textenc-en.ort` + `gen.ort` ("Fixed" style, ARM; the
-  ORT converter isn't byte-deterministic, so the files are frozen in
-  `~/coding/scratch/kokoro-v26/ort/` with their sums) + #13's genstats,
-  unchanged (refitting all 53 voices under the v26 planners moved nothing
-  beyond 0.07 dB), and no `phonemizer/` (the unread espeak-ng-data;
-  `model-format.txt` stays, `isQuantizedBundle` reads it). Built by `~/coding/scratch/kokoro-v26/bundle/make_bundle.sh`.
-  On the 6a (screen off, B1 set) first sound 2.1 s → 0.8 s (Heart),
-  3.7 s → 1.5 s (Spanish); load 3.1 s → 1.0 s; peak −110 to −230 MB; RTF
-  0.89 → 0.94 and processor time +35–70% per audio minute (streaming's).
-  **The v26 planner** (issue #25): `planner-rest` (the planner minus ALBERT
-  + `bert_encoder`; extra input `/bert_encoder/Add_output_0`, [1,T,512]) fed
-  per piece by one of two text encoders (tokens → that tensor):
-  `textenc-en` (#16's d256 English student) when the piece's ids are English
-  (an `en*` language and no Han run, `textEncoderFor`; the student reads only
-  token ids, so the voice doesn't matter), else `textenc` (#16's "int8f"
-  ALBERT, every language). `hasSplitPlanner` = planner-rest + textenc
-  (textenc-en optional; without it English uses textenc) and it wins over a
-  whole `planner` when both are present. Encoder sessions open on first use
-  (`textEncoderSession`, ~50–90 ms / ~230 ms on the 6a) and stay open; the
-  warmup opens textenc too when the default voice is non-English. Two whole
-  planners were rejected: each carries the same 89 MB "rest", so the
-  download would grow ~80 MB and a language switch would reload 100 MB.
-  Debug knobs: `kokoro.planner=whole` (use a whole `planner` beside the
-  v26 files, for an A/B), `kokoro.affinity` (ORT
-  `session.intra_op_thread_affinities` for the streaming graphs). The plan
-  line names the encoder (`enc=`), the load line both files.
-  **Kokoro German streams the same way** (issue #35): `KokoroGermanEngine`
-  only overrides `genStatsVoiceKeys` (`thorsten`), and the installer's
-  `verifyKokoroDeLayout` accepts the whole model or planner-rest + textenc
-  + gen + `genstats/thorsten.bin` (no textenc-en: `lang` is always `de`).
-  Its v28 bundle is cut from v25's model.onnx exactly like v26
-  (`~/coding/scratch/kokoro-de-k35/`, `graphs/README.md`). Thorsten's
-  ALBERT differs from base Kokoro's (fine-tuned, ~0.01 per weight), so its
-  `textenc` is int8f of its OWN ALBERT; v26's can't be reused. Thorsten's
-  graph names match base's except the duration output (`onnx::Shape_3392`).
-  Its genstats are fitted on German only (250 lines, CV sentence-collector
-  CC0 + PD Kafka/Hesse; tokens from the app-exact G2P spec
-  `kokoro-german-lab/fixtures/gen_fixtures_de.py`): 0.84 dB held out.
-  The catalog points at engines release v28 (`kokoro-de-v1_0.tar.gz`,
-  153,045,045 B, installed 170,513,746; `bundle/make_bundle.sh`). On the
-  6a's reader cores (#52's top-app hold, screen off) it starts speaking in
-  0.4 s instead of 1.2 s at the same render speed (RTF 0.43 vs v25 0.41):
-  `REFERENCE_COST[kokoro-de]` 2.12. On the `foreground` cpuset (Android 11
-  and older) 0.8 s instead of 2.4 s but RTF 0.97 vs 0.85 (Thorsten's
-  planner keeps more fp32 than base Kokoro's): `FOREGROUND_COST` 4.62.
 - **Chunk mode: whole pieces when the engine can't keep up** (#54,
-  `engine/ChunkMode.kt`). Per request each streaming engine (Kokoro's
-  streaming path, Kitten, Pocket) picks a `RenderMode`: chunk mode exactly
+  `engine/ChunkMode.kt`). Per request each streaming engine (Kitten,
+  Pocket) picks a `RenderMode`: chunk mode exactly
   where the speed-up warning shows (`SpeedPerfWarning.behind`: RTF × playback
   rate > 0.6, else the static speed > 1.35 when nothing is known; while
   `SpeedGuess` is off the warning needs a measured RTF, chunk mode doesn't,
@@ -1027,7 +875,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `perf/RenderPace.of` (the app's measured RTF, else `EngineRecommender`'s
   prediction); `ChunkModeTest` pins that the two agree. The engines kept
   their own in-process RTF in round 1; it flipped modes between requests
-  (the gate's warm-up read Kokoro at 0.61) and the UI couldn't see it, so it
+  (the gate's warm-up read Kokoro, since removed, at 0.61) and the UI couldn't see it, so it
   went. The mode is decided per piece (`RequestPace.pieceMode`), at the speed
   the piece will be heard at: the Narrator's render job carries the session's
   live tempo (`LivePlaybackRate`, a coroutine-context element the engines'
@@ -1042,13 +890,13 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   1× → 1.5× and 2×, #55 closed). In chunk mode
   a `PieceGate` holds each piece's slices for `holdMs`: until every slice
   still to render arrives before playback reaches it (estimates from the
-  piece's slice grid and a `SliceCost` fit, Kokoro's and Kitten's scaled by
+  piece's slice grid and a `SliceCost` fit, Kitten's scaled by
   how far it has been running behind, `cautiousMs`: the second-worst
   actual ÷ fit ratio of similar-size slices, at most 1.25, so a slowdown
   counts and one outlier doesn't; each × 1.1, plus one slice per piece at
   up to 2× its estimate, `PieceGate.SLOW_SLICE`, #57: once released nothing
-  calls a piece back, and on the 6a the first 2 s slice of a Kokoro piece is
-  the noisy one, up to 1.35× the fit where later ones stay within 1.11×; one
+  calls a piece back, and on the 6a the first 2 s slice of a piece (measured
+  on Kokoro) is the noisy one, up to 1.35× the fit where later ones stay within 1.11×; one
   at ~1.8× stalled a released piece 468 ms, and a margin on every slice big
   enough for that holds whole sentences near real time; Pocket's gate adds
   none, its `chunkRest` charges its own slow decode), in audio ms turned
@@ -1057,7 +905,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   audio may have been flushed by a Stop the engine never hears of, e.g. a
   client flushing an utterance whose render had finished), else until the
   piece is fully rendered: a wait falls before a sentence or clause, never
-  inside one. Kokoro and Kitten use `TimedPieceGate` (a timer re-checks at
+  inside one. Kitten uses `TimedPieceGate` (a timer re-checks at
   the computed moment, `PieceGate.recheck`, and releases unless the slice in
   flight is already late, in which case its arrival decides) and cut 2 s
   slices in chunk mode. Those cost one extra generator call per 4 s (~120 ms,
@@ -1065,7 +913,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `SegmentRenderer` leaves out of the measured RTF, so the mode can't feed
   its own decision. Why 2 s (`KittenStreamSlicing.CHUNK_MODE_MAX_SLICE_FRAMES`):
   a 4 s last slice needs most of the sentence banked. First try (1.3 margin, release only at a
-  slice, 4 s slices) made Kokoro at 2× on the 6a wait 2.3 s before the long
+  slice, 4 s slices) made Kokoro (then) at 2× on the 6a wait 2.3 s before the long
   gate sentence, where streaming had stuttered ~1.1 s in all; #54's rule
   waited ~0.5 s once but stuttered in about 1 take in 6, and with the slow
   slice allowed for (#57) it waits 1.0–1.3 s once, no stutter in 6 takes.
@@ -1074,14 +922,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   decode per piece takes `DECODE_SAFETY` (3×) a full slice's, as its cut
   rule does (about one slice in 50 is parked on a little core): charging
   every slice 3× read as a decoder that never keeps up and held whole
-  chunks (2× first sound 1.2 s instead of 0.3 s). Kokoro's whole path
-  (no streaming layout, e.g. German v25) sends whole pieces anyway and logs
-  `path=whole`. Logs: Info `RenderMode: <engine> mode=chunk rtf=0.43
+  chunks (2× first sound 1.2 s instead of 0.3 s). Logs: Info `RenderMode: <engine> mode=chunk rtf=0.43
   (predicted) speed=2.00 played=0.86 path=sliced` per request, again when a
   piece's mode or speed changes (R8 keeps it;
   the release gate reads it), `StreamPerf` `<engine> chunk-mode release
   held=…ms slices=… rest=…` per held piece. Debug knob `chunkMode=on|off`
-  forces a mode. The 0.6 threshold: on the 6a Kokoro v26 (RTF ~0.43)
+  forces a mode. The 0.6 threshold: on the 6a Kokoro v26 (RTF ~0.43, removed since)
   streamed clean at 1.25× (played 0.54) and stalled 60–120 ms at 1.5× (0.65).
 - **Pocket streams** (issue #15, `engine/PocketEngine.kt` + `engine/pocket/`;
   both flavors since #29). Five graphs: text_conditioner, mimi_encoder (voice prompt),
@@ -1325,8 +1171,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `replace_characters` / `remove_semicolons` and a `language`.
   - **Text** (`engine/pocket/PocketLanguageText.kt`): before the shared
     Pocket step, digits become words (the models were trained on spelled
-    numbers; "18 Uhr" spoke as noise in all six), German through Kokoro
-    German's `GermanTextNormalizer` (a misaki port that departs from misaki
+    numbers; "18 Uhr" spoke as noise in all six), German through
+    `phonemizer/GermanTextNormalizer` (written for Kokoro German, removed in
+    #209; a misaki port that departs from misaki
     on purpose since #138: "am vierzehnten März" after am/vom/zum/den…, and
     a yearless "28.02." as a date when a part is zero-padded or a date word
     comes before it, so "Python 3.12." stays a number; its golden vectors in
@@ -1360,8 +1207,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     (`PocketVoiceFiles.presentKeys(dir, keys)`), credits and names
     (`PocketLanguage.creditFor` / `displayNameFor`), and
     `TtsLocales.pocketVoiceKeyOf` returns null for them (no twin voice to
-    keep). `retiredVoices` is empty for them. Not in `PREFERRED_ENGINE`, so
-    they answer before Kokoro.
+    keep). `retiredVoices` holds only their language exclusions (#206).
     - **Bundles** (tooling kept in `~/coding/scratch/c172/tools/` on the
       hub, `build_bundle.py`, run on the build machine): re-exported from the safetensors with KevinAHM's
       exporter (the #68 recipe, `--exact` fails at 2e-6 on the encoder, the
@@ -1415,8 +1261,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     Kitten ~110–180; RTF 0.10 / 0.20 / 0.28 vs Kitten 0.15. Exports, tools
     and numbers: `~/coding/scratch/engine-contenders-166/` (hub) and
     `~/scratch/ec166/small-pocket/` (heavy-work box).
-  - **Routing**: `TtsLocales.defaultVoiceFor` ranks a language's Pocket
-    above Kokoro and Kokoro German, and keeps the user's Pocket voice key
+  - **Routing**: every language prefers its own Pocket (the preferred-engine
+    switch, `PREFERRED_ENGINE`/`prefersPocket`, went with Kokoro in #209).
+    `TtsLocales.defaultVoiceFor` ranks a language's preferred VITS pack, then
+    its Pocket, then the rest, and keeps the user's Pocket voice key
     (`preferVoiceKey`, from the primary alias or the request's voice), so
     an Alba alias reads German in Pocket German's Alba, and a Pocket German
     primary reads English in English Pocket's Alba; the reader's
@@ -1468,7 +1316,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     dictionary is the subset of rows found in the test sentences, which
     gives the full file's output on them).
   - **Routing**: `VoicePackCatalog.PREFERRED_PACK` (zh → chaowen) puts an
-    installed chaowen ahead of Kokoro and Pocket in
+    installed chaowen ahead of Pocket in
     `TtsLocales.defaultVoiceFor`, and its engine first in
     `LanguageRecommender`. Installing an engine **for a language** (setup,
     the Engines screen's recommendation: `LocaleRecommendation
@@ -1476,46 +1324,17 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     (`VoicePackCatalog.packFor`, `EngineInstaller.install(engine,
     language)`); the engine card's own Install still fetches the default
     pack (Jenny).
-- `engine/SherpaEngine.kt` — abstract base (loadLock, ensureModelLoaded,
-  synthesize, release, floatToPcm16, sampleRate)
-- `engine/KittenEngine.kt`, `engine/KokoroEngine.kt` — subclasses,
-  ~100 lines each; only override `buildModelConfig`, `speakerIdFor`,
-  `engineName`, `modelFileName`, `defaultSampleRate`
-- `data/KittenVoiceCatalog.kt`, `data/KokoroVoiceCatalog.kt` — static
-  voice metadata (seeded into Room at app startup).
-  `KokoroVoiceCatalog.languageFor(voiceKey)` derives the natural BCP-47
-  language code from the upstream voice-key prefix (a=en-US, b=en-GB,
-  e=es-ES, f=fr-FR, h=hi-IN, i=it-IT, j=ja-JP, p=pt-BR, z=zh-CN).
-
-- **Kokoro chunk sizing is in model tokens** (`TextChunker.planByTokens`,
-  budget `TOKEN_BUDGET` in `KokoroDirectEngine`, inherited by the German
-  engine): sentences split at `.!?;:` + space, newlines and 。！？；：; tiny
-  sentences merge up to 90 tokens (never past 200, never the request's
-  first); a sentence over 270 is cut at `,;:`/—/、，；： to ≤ 200, then
-  word level (spaces; Japanese kana→kanji/katakana steps), then hard. The
+- **Every engine chunks by characters** (`TextChunker.chunk` /
+  `clauseChunks`; Kokoro's token plan, `planByTokens`, went with it). The
   Devanagari danda (`।`, `॥`, and "।।" as one mark; with or without spaces
   around it) is a sentence end in every `TextChunker` split, the reader's
-  `splitText` and `ArticleCleanup.endsSentence` (#62). (The
-  streaming path uses target 360 and never the short first piece below; see
-  "Kokoro streams".) Every piece of a cut sentence uses the WHOLE sentence's style row
-  (`TokenChunk.rowTokens` → `kokoroStyleRow`) — Kokoro picks its row by
-  token count, and a short piece's own row sounds like a sentence end.
-  **Short first piece** (Max's blind A/B, `docs/release/first-piece-lab.html`):
-  when the audio Kokoro already emitted (`engine/PlaybackHorizon`, an
-  in-engine estimate — the service passes no "cold" flag) can't cover
-  rendering the first sentence, that sentence alone is cut at a clause
-  mark (never a word gap) into a 15–55-token first piece sized for
-  ~1.1 s of render from the last measured ms/token, then pieces growing
-  by `0.9 / (RTF × playbackRate)` (`kokoroStreamBudget`). No seam trim.
-  One `D/StreamPerf: kokoro plan …` line per request (cutFirst, aheadMs,
-  firstPiece, growth, msPerToken). Other engines still
-  chunk by characters (`TextChunker.chunk` / `clauseChunks`).
+  `splitText` and `ArticleCleanup.endsSentence` (#62).
 - **Over-cap chunks**: `audio/TextChunker.splitToFit(text, fits)`
   re-splits a chunk that still overflows an engine's cap (clause
-  punctuation → whitespace → hard cut, nothing dropped). Kokoro and
-  Kitten call it with a "phonemizes to ≤ cap tokens" predicate
-  (`tokenPieces` / `ipaPieces`) and render + emit each piece as its own
-  stream chunk, never joined first;
+  punctuation → whitespace → hard cut, nothing dropped). Kitten calls it
+  with a "phonemizes to ≤ cap tokens" predicate (`ipaPieces`) and renders +
+  emits each piece as its own stream chunk, never joined first; VITS
+  (pinyin packs) and cloud use a character predicate.
   `TtsEngine.maxInputChars` is the per-engine character cap.
 
 ### Narrator (`playback/`) — the owner of all in-app speech
@@ -1530,8 +1349,9 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   `StateFlow<NarratorState>`), `NarratorShell` (focus/host signals) and the
   ports the service shell will implement (`SessionResolver`,
   `SegmentPreparer`, `FocusPort`, `HostPort`, `ResidencyPort`, …).
-- `playback/StartPolicy.kt` — pure start/hold: today's PrerollGate formula
-  minus the audio already banked, fed the session's RTF EWMA.
+- `playback/StartPolicy.kt` — pure start/hold: the pre-roll formula (it
+  replaced `engine/PrerollGate`, now gone) minus the audio already banked,
+  fed the session's RTF EWMA.
 - `playback/RenderPlanner.kt` — pure "what to render next": ~60 s ahead for
   on-device voices (also while paused), cloud only this segment + the next.
   `NarratorConfig(todaysDepthOnly = true)` depth-limits every voice — how
@@ -1561,13 +1381,14 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   else the article (notification, media keys); `playArticle`/`pauseArticle`
   are the reader's article-only buttons.
   A stop drops the article's audio and restarts its block on Play — a
-  re-render need not cut the same chunks (Kokoro's short first piece).
+  re-render need not cut the same chunks (an engine's cut may depend on its
+  own state, as Kokoro's short first piece did).
   **Resume points** (issue #11): every rewind to "the heard chunk" (resume
   after an interrupting share, rewriting the other sessions on a flushed
   track) goes through `Session.listenerChunk()`, which steps back to the
   last chunk flagged `SynthAudio.resumePoint`. Engines that render whole
   pieces leave it true; streaming ones flag only a piece's first slice
-  (KittenDirect, KokoroDirect streaming), so on-device voices resume
+  (KittenDirect), so on-device voices resume
   at the sentence (or clause) start, never mid-word. The cloud engine flags
   a request's first network buffer: a cloud resume restarts the interrupted
   REQUEST (≤ 1000 chars, usually the paragraph; the MP3 path is one buffer
@@ -1855,7 +1676,7 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   (Pixel 6a, 2026-10-09, `~/coding/scratch/engine-speed-18/`, lab
   `tts-training-research/engine-speed-lab.html`); borrowed from Marmalade
   STT's `SpeedBudget`. `recommend(probe, offered)`: the first of
-  `candidates` (Pocket where the build offers it, else Kokoro; then Kitten)
+  `candidates` (Pocket where the build offers it, then Kitten)
   predicted at RTF ≤ 0.6 (= `SpeedPerfWarning`'s line, so a recommended
   engine never warns or plays whole pieces at 1.0×; 0.8 before #54) takes the one
   Recommended pill; others are FINE up to 0.9, then MAY_BE_SLOW; Kitten is
@@ -1923,14 +1744,12 @@ and `MarmaladeSynthService` is its foreground host. System TTS
 - `perf/LanguageRecommender.kt` (#99, Max on GitHub #30) — language first,
   then speed: one `LanguagePick` per distinct user language (above) that an
   offered engine speaks. English keeps `EngineRecommender`'s pick. Any
-  other language takes only engines that speak it natively (never the
-  accented `partialLanguageCodes` tier, Max 2026-09-20), best first: a
-  one-language Kokoro (Kokoro German), the multilingual Kokoro, its own
-  Pocket, the rest, with Pocket moved first where
-  `PocketLanguages.PREFERRED_ENGINE` says so. That table is #99 decision 1,
-  open until an intelligibility measurement: Kokoro for de/fr/es/pt/it
-  today, a one-line flip per language, also read by
-  `TtsLocales.defaultVoiceFor` for routing. Then the first predicted ≤ 0.6,
+  other language takes only engines that speak it natively
+  (`EngineDescriptor.languageCodes`), best first: the engine of the
+  language's preferred voice pack (`VoicePackCatalog.PREFERRED_PACK`:
+  Mandarin → VITS Chaowen, #173), then its own Pocket, then the rest (the
+  same order `TtsLocales.defaultVoiceFor` routes by; #99's per-language
+  Kokoro-or-Pocket switch went with Kokoro in #209). Then the first predicted ≤ 0.6,
   else the fastest (then it
   also wears "May be slow"); with no probe signal, the best. A language
   nothing speaks gets no pick and is named in `unspoken`; only when that is
@@ -1978,11 +1797,9 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   TTS session to its own engine while it plays (`TopAppHold`, Known
   quirks), so it renders where system TTS does. #52 re-based every cost by
   its bench ratio with/without that session (Kitten 0.62, Jenny 0.37,
-  Pocket 1.70, Kokoro 2.25, Kokoro German 2.06; table in the KDoc): on the
-  6a Kokoro predicts 0.46 (system TTS measured 0.40–0.43 in #50), so it is
-  "Fine" in onboarding and warns from about 1.75×. Before #52 they
-  modelled the screen-off `foreground` cpuset (Kokoro 4.69, predicting
-  0.97, warning from 1.0×). Android 11 and older keep the slow placement
+  Pocket 1.70; table in the KDoc, Kokoro's rows kept as a record): on the
+  6a Kokoro then predicted 0.46 (system TTS measured 0.40–0.43 in #50)
+  against 0.97 under the pre-#52 screen-off `foreground` costs. Android 11 and older keep the slow placement
   (no TTS manager service, so no hold) and keep those pre-#52 costs:
   `FOREGROUND_COST`, picked by `DeviceProbe.readerOnFastCores` (=
   `TopAppHold.supported`, the hold's own SDK gate).
@@ -1995,8 +1812,8 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   0–5: no X1); system TTS is bound by system_server with
   `BIND_SCHEDULE_LIKE_TOP_APP` and gets `top-app` (CPUs 0–7) for every
   client, TalkBack included; so does the app in front. Same text, same
-  build: Kokoro v26 RTF 0.97–1.16 vs 0.40–0.43, Jenny 0.16 vs 0.08, Kitten
-  0.24 vs 0.12–0.18, Kokoro German 0.84 vs 0.43. Fewer threads don't help
+  build: Jenny 0.16 vs 0.08, Kitten 0.24 vs 0.12–0.18 (Kokoro, removed
+  since, 0.97–1.16 vs 0.40–0.43). Fewer threads don't help
   in `foreground` (#25). Check a process's cpuset with
   `adb shell cat /proc/<pid>/cpuset`. Debug
   `devbench/DevStateService` replays onboarding and forces a probe value
@@ -2018,10 +1835,11 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   sentence after a load predicted every engine near a line within −8…+17%.
   Driver, results and lab: `~/coding/scratch/mtts-speed-146/`.
 - `install/EngineCatalog.kt` `SpeedTier` — the card's 4-segment meter,
-  from the same bench: Kitten/Jenny 4, Pocket 3 (v27 0.49 RTF, still FAST), Kokoro/Kokoro German 2
-  (MODERATE), HEAVY only the Pocket clean-reference build.
+  from the same bench: Kitten/Jenny 4, Pocket 3 (v27 0.49 RTF, still FAST),
+  HEAVY only the Pocket clean-reference build; MODERATE (2) is unused since
+  Kokoro's removal.
 - `install/QualityGrade.kt` — the card's Quality meter (`EngineDescriptor.quality`)
-  and the voice-pack meter share this ranked scale (#78): Pocket and Kokoro 4,
+  and the voice-pack meter share this ranked scale (#78): Pocket 4,
   Kitten 3, VITS 2; the Pocket languages 3 for now (#68, provisional). Max's listening grades, pinned by EngineCatalogTest and
   QualityGradeTest; agents never change them.
 
@@ -2091,33 +1909,29 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   sharp"; the CLI's hashtag rule does both), next to `hashtag` ("#word" →
   "hashtag word", German too). Both run right before `number`, as in the
   CLI, so "#1" is "number one".
-- `preprocessing/EngineProfiles.kt` — default rule sets per engine. Kokoro
-  German and Pocket's language engines get no rule that writes English
+- `preprocessing/EngineProfiles.kt` — default rule sets per engine.
+  Pocket's language engines get no rule that writes English
   ("Ich <3 dich" read "Ich heart dich"); their engines read numbers and
   symbols in their own language. **A new default rule never reaches a
   customised rule set** (Forgejo #130): once someone toggles any rule for an
   engine, the stored CSV is the whole set, so e.g. `heart`/`number_sign` are
   off for them (an English profile customised before the split reads "<3"
   as "<three" again) until they tap "Reset to defaults".
-  **Per utterance (#136):** multilingual Kokoro reading anything but English
-  (its phonemization language not `en-*`) keeps only `EngineProfiles.STRUCTURAL`
+  **Per utterance (#136, #138):** Kitten reading anything but English (an
+  auto alias phonemizes the detected language on its English voice, so its
+  phonemization language isn't `en-*`) keeps only `EngineProfiles.STRUCTURAL`
   (the Pocket language set) among the enabled rules
-  (`EngineProfiles.forUtterance`, called by `MarmaladeTtsService` and
-  `NarratorPreparer`, which now resolves the language before preprocessing),
-  so espeak reads "9:30", "3/11/2026", "75%" and "#5" in the utterance's own
-  language instead of "nine thirty" / "March eleventh". Kitten too (#138):
-  an auto alias phonemizes the detected language on its English voice.
-  Chinese phonemizes as `en-us` on Kokoro, so it is told by its text
-  (`lang/ChineseNumbers.isChinese`: Han, no kana, at least as many Han
-  characters as other-script words), and Kokoro's zh path
-  (`encodeTextToTokens`) turns its digits into Chinese numerals
-  (`ChineseNumbers.expand`: 九点三十分, 百分之七十五, 二零二六年三月十一日,
-  摄氏度) so the Mandarin lexicon reads them; espeak en-us read them in
-  English. A VITS pack in another language narrows the same way (#140); a
-  VITS voice has no phonemization language, so `forUtterance` takes the
-  voice id and reads the pack's `languageCode`. Kokoro German runs no rule
-  outside its defaults, which since #121 (CORRECT-8) leave out `percentage`,
-  `math` and `ampersand`: espeak-de reads "50%", "&", "×", "=" itself.
+  (`EngineProfiles.forUtterance(engine, voiceId, enabled, espeakLanguage)`,
+  called by `MarmaladeTtsService` and `NarratorPreparer`, which resolves the
+  language before preprocessing), so espeak reads "9:30", "3/11/2026", "75%"
+  and "#5" in the utterance's own language instead of "nine thirty" /
+  "March eleventh". A VITS pack in another language narrows the same way
+  (#140); a VITS voice has no phonemization language, so `forUtterance`
+  takes the voice id and reads the pack's `languageCode`. Chinese digits
+  become Chinese numerals for the Chaowen pack (`ChineseNumbers.expand`:
+  九点三十分, 百分之七十五, 二零二六年三月十一日, 摄氏度; see VITS below);
+  `lang/ChineseNumbers.isChinese` (Han, no kana, at least as many Han
+  characters as other-script words) tells Chinese text apart.
   **espeak drops a bare "<" or ">" in every language** (en, es, fr, it, pt,
   de checked), so `SymbolWords` (below) writes words for them before espeak;
   Pocket's language engines still drop them.
@@ -2140,8 +1954,7 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   a spaced "&" → "y"/"e" in es/it; espeak dropped "<"/">", read "#1" as
   "almohadilla uno"/"cancelletto uno" and "&" as "ampersand"/"and"; tags,
   arrows, hearts and menu paths ("Ajustes > Red > Wi-Fi": a chain reads only
-  if every link is a comparison) keep their signs; Kokoro German's `GermanG2P` runs it before
-  its normalizer, which would spell the numbers first),
+  if every link is a comparison) keep their signs),
   `DegreeFixups` (en/es/fr/it/pt/de, before espeak: "20 °C" → "20 grados
   Celsius"; espeak spells the scale letter, and drops the minus of "-5°" in
   Spanish, #138) and `EnPhonemeFixups` (English voices, after espeak: IPA
@@ -2150,30 +1963,23 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   `shimcheck-*` binary takes `<espeak-ng-data dir> <voice> [tie]` and reads
   lines from stdin; host espeak voice names, so `fr`, not `fr-fr`).
 - Dashes (#43): espeak ends a clause at a spaced en or em dash, and the JNI
-  shim re-injects the glyph into the IPA. The shared Kokoro/Kitten vocab
-  (`engine/kitten/IpaTokenVocab.kt`) has only the em dash (9), so the en
-  dash is aliased to it; VITS packs have neither, so
+  shim re-injects the glyph into the IPA. Kitten's vocab
+  (`engine/kitten/IpaTokenVocab.kt`, Kokoro's too until #209) has only the
+  em dash (9), so the en dash is aliased to it; VITS packs have neither, so
   `VitsPhonemeIds.splitClauses` turns a spaced dash into a `;` clause (what
   Piper trained on). espeak-de 1.52 phonemizes "aneinander" with a literal
   `1` (its de_list entry). Since #48 `EspeakPhonemizer.stripDigits` drops
   every ASCII digit from raw espeak IPA for all engines (espeak spells
   numbers out, so a digit there is dictionary notation): "aneinander", the
   hyphenated "aneinander-geklebt" and a lone Cyrillic letter on an English
-  voice ("л" → `ˈɛl1`) lose theirs. The `GermanOverrides` entry #46 added for
-  "aneinander" gave the same IPA and went in #62.
+  voice ("л" → `ˈɛl1`) lose theirs.
   `stripInWordDots` (#62) drops a `.` written against a phoneme: espeak's
   Hindi retroflex flap (ड़, ढ़) is the phoneme `r.`, which has no IPA symbol,
   so its name passes through (पढ़ें → `pˈʌr.hẽː`; 552 of 3,000 Common Voice
   Hindi sentences, no other app language has any). The shim puts every
-  re-injected mark after a space, so no clause end is touched. Measured on
-  the emulator (Kokoro v26, 4 Hindi voices × 30 flap sentences + 2 × 8
-  paragraphs, Whisper large-v3-turbo; `~/coding/scratch/mtts-62`): with the
-  dot Kokoro splits the word ("फार ने", "जमावर आ"); without it the word stays
-  whole and WER drops 33.0 → 28.3% (paragraphs 30.4 → 29.0%), but the flap
-  leans toward र (Whisper spells the ड़/ढ़ word exactly 26/132 times vs 42).
-  Mapping `r.` to `ɽ` instead (vocab 129) was worse on both (31.4%, 8/132):
-  Kokoro's Hindi evidently never learned ɽ. The danda chunker (above) took
-  the paragraphs from 32.5 to 30.4%.
+  re-injected mark after a space, so no clause end is touched. (Measured on
+  Kokoro's Hindi, removed since: with the dot the word split; without it
+  WER 33.0 → 28.3%; `~/coding/scratch/mtts-62`.)
 - Clause punctuation (#46): `espeak_jni.c` re-injects the LAST mark of
   each clause that only spaces/closing quotes follow, so marks espeak
   reads through ("3.5", "10–20") don't replace the terminator. espeak's
@@ -2197,16 +2003,21 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   words, a total cost gap of 300 over the prior; names, inner-capital
   products and words that aren't sentence-initial capitals carry no
   evidence). `LangDetector.detect` is now only the eval's "before".
-- **Prior** (`priorFor`): an explicit alias language; else the voice's own
-  language when it isn't English (#44b: an auto Kokoro `ff_siwis`; also Kokoro
-  German and the Pocket language engines); else the system locale's
+- **Prior** (`priorFor(engine, stored)`): an explicit alias language
+  (`UtteranceLanguage.isAuto(stored)` is true only for `LangDetector.AUTO`;
+  a null column no longer means auto, that was Kokoro's rule); else the
+  voice's own language when it isn't English (`PocketLanguages.byEngine
+  (engine)?.code`: a Pocket language engine; #44b's case was an auto Kokoro
+  `ff_siwis`); else the system locale's
   (`Locale.getDefault()`, read per decision), or on system TTS the request's
   language (`requestOrLocale`).
 - **Android's differences from the CLI policy** (agreed with the head,
   2026-11-03): (1) a locale or request language counts when a voice can
   phonemize it (`LangDetector.espeakCodeFor`), not only when the detector
-  scores it, so Bulgarian (Kokoro's accented tier) stays bg where the CLI
-  reads English; (2) text with no Latin letters (Cyrillic, Greek) gives the
+  scores it, so Bulgarian stays bg where the CLI reads English
+  (`espeakCodeFor` still maps de/bg for an auto Kitten alias's accented
+  reading; no voice lists Bulgarian since #209 took Kokoro's accented
+  tier); (2) text with no Latin letters (Cyrillic, Greek) gives the
   trigram table no evidence and keeps the prior; (3) on system TTS the
   request's language replaces the locale as the prior, because Android sends
   the default locale for a client that sets none, so it can't tell an
@@ -2258,7 +2069,10 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   display name, gender, language, isInstalled flag)
 - `data/db/VoiceAlias.kt` + DAO — user "personas" (name + engine +
   voiceId + speed + effectId + phonemizationLanguage + expressiveness).
-  `fallbackAliasId` holds another alias's **id** (not a FK; the editor
+  `phonemizationLanguage` matters only for Kitten: the editor offers en-us
+  (null) or auto (`LangDetector.AUTO`); Pocket shows the control disabled
+  at English, VITS and cloud have none (Kokoro's per-language entries went
+  in #209). `fallbackAliasId` holds another alias's **id** (not a FK; the editor
   writes ids since v1.1.0). `expressiveness` (v12, #36) is Pocket's
   sampling temperature (`data/Expressiveness.kt`: 0.2–0.7, null = the
   engine default `POCKET_DEFAULT` = 0.3, Kyutai's recommendation, by
@@ -2299,8 +2113,7 @@ only BETWEEN sentences. Never for cloud voices (`SentencePause.appliesTo`;
 the editor hides the slider and saves 0). **At Natural every engine takes
 its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
 `PocketSentencePauseTest` (chunk plan identical to the old call),
-`KittenSentenceGapTest`, `KokoroSentencePauseTest` and the
-`SentenceGapsTest` identity cases.
+`KittenSentenceGapTest` and the `SentenceGapsTest` identity cases.
 - **Where it goes: one rule.** `SentenceGaps.isSentenceBreak(before, after)`
   (`engine/SentenceGaps.kt`): after `. ! ? …` (and 。！？ and the danda), unless
   the next text starts lower case or with a digit ("Well… maybe", "“Wait!” she
@@ -2308,14 +2121,14 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   letters joined by periods ("Fig.", "Dr.", "J.", "U.S."). Clause marks and
   word cuts never take one. A blank line takes the paragraph pause (1.5×),
   inside the same engine request. No `TextChunker` split cuts at such an
-  abbreviation's period either (`SentenceGaps.isAbbreviation`): Kokoro's
-  `planByTokens` (#98), `chunk` for Pocket, VITS and cloud, and Kitten's
-  `clauseChunks` (#124). A line break after it still splits. "I" and a
+  abbreviation's period either (`SentenceGaps.isAbbreviation`): `chunk`
+  for Pocket, VITS and cloud, and Kitten's `clauseChunks` (#124; Kokoro's
+  token plan had it from #98). A line break after it still splits. "I" and a
   lower-case letter not before a digit ("did I.", "Così è.") are words, not
   initials (#124 review); "plan B." still reads as an initial. A German day
   before its month ("am 14. März", "3. Okt.") is no sentence end, nor a
-  yearless "28.02." before lower case or a digit (#138: Kokoro German cut "am
-  14." off as a piece of its own); `isAbbreviation` takes the text after the
+  yearless "28.02." before lower case or a digit (#138: Kokoro German, since
+  removed, cut "am 14." off as a piece of its own); `isAbbreviation` takes the text after the
   period for this (`AFTER_WINDOW`, 12 characters, also the `Follower`'s
   lookahead). Only that part of the rule, so text without an abbreviation or
   a day number chunks exactly as before. With
@@ -2338,36 +2151,20 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     The dev twin (developer mode only) still packs sentences up to its token
     cap (`splitIntoBestSentences`, unchanged), so it pauses only between
     packs and at blank lines, not between the sentences inside a pack.
-  - Kokoro keeps its grouping: re-cutting grouped sentences moved their
-    pitch by up to 1.3 semitones (#96 lab) and costs a planner call each.
-    `engine/kokoro/KokoroSentencePause.kt` splices zeros into the middle of
-    each `. ! ? …` pause-token run (ids ≤ 16) that has speech on both sides,
-    placed from the planner's `duration` output (600 samples a frame),
-    snapped to the quietest cut within 10 ms. The piece's text says which of
-    those runs get one (`SentenceGaps.innerBreaks`, matched to the runs in
-    order; when the counts differ it splices only if the phonemizer plainly
-    dropped the abbreviations' marks, else none). The phonemizer keeps a `.`
-    token for "Fig.", "Dr.", "p." and "U.S." (token dump on the 6a), so the
-    text, not the tokens, decides. The pause after a piece
-    comes from `SentenceGaps.Follower` over the request text. Same on the
-    whole path from the unsplit model's second output (`pred_dur`); a model
-    without it logs `whole model gave … durations` and pauses only between
-    pieces. Logcat `StreamPerf`: `kokoro pause=…ms splices=[…] trailing=…`
-    per piece, plus `textBreaks=… (token runs differ)` when unmatched.
 - **Paragraphs in the reader** are segments: `SegmentRenderer.render(…,
   pauseAfterMs)` ends every segment but the session's last with a silence
   chunk (`Narrator.paragraphPauseMs`; not a resume point). System TTS sends
   a whole utterance as one request and the engine adds the paragraph pause
   at its blank lines, so no paragraph pays a fresh first-audio wait. On the
   6a at Medium, a two-paragraph request's sentence gap grew by 500 ms and
-  its paragraph gap by 750 ms (Kitten exactly, Kokoro within 10 ms; Pocket
+  its paragraph gap by 750 ms (Kitten exactly; Pocket
   and VITS within ~120 ms, their chunk edges differ from mid-chunk gaps).
 - **RTF.** An added pause renders in no time, so it is marked
-  (`SynthAudio.addedSilence`, set by `SentenceGaps.silence`, Kitten's gap and
-  Kokoro's splices) and `SegmentRenderer` leaves it out of the measured RTF
+  (`SynthAudio.addedSilence`, set by `SentenceGaps.silence` and Kitten's
+  gap) and `SegmentRenderer` leaves it out of the measured RTF
   (`SynthAudio.renderedMs`). Counted, a Long pause made Pocket look ~25%
   faster on the 6a (per-read RTF 0.31 against 0.42 at Natural; left out,
-  0.43 at both, and Kokoro 0.57 at both), and that
+  0.43 at both), and that
   shared RTF drives chunk mode and the speed warning for every alias.
   `NarratorBudgetTest` 26c pins it.
 - **Waits don't stack on pauses.** Pause frames are real audio to the
@@ -2382,7 +2179,7 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   sentence, so playback started with one sentence banked instead of two and
   the waits came from the first join on (`NarratorPauseWaitTest`: 850 ms
   heard at every join where 500 was due). On the 6a at 2×, Kokoro's stalls
-  per read fell from 2.5–3.3 s at Natural to 0.1–0.4 s at Medium and
+  (then) per read fell from 2.5–3.3 s at Natural to 0.1–0.4 s at Medium and
   0–0.3 s at Long, streaming or chunk mode.
 - Pauses are audio like any other, so the writer's live Tempo scales them
   with speed.
@@ -2475,9 +2272,9 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   (`MarmaladeTtsService`) keeps its own per-utterance rerouting, only for
   an auto-detect Kitten/Pocket alias and only to an installed voice
   (`resolveUtteranceLanguage` → `VoiceForLanguage.installedVoiceFor`, the
-  reader's step: Kokoro (or Kokoro German) and the language's own Pocket
-  (#68) in the order `PocketLanguages.PREFERRED_ENGINE` sets, then the
-  rest, never cloud; #60).
+  reader's step: `TtsLocales.defaultVoiceFor`'s order, the language's
+  preferred VITS pack, then its own Pocket (#68), then the rest, never
+  cloud; #60).
   `request.voiceName` doesn't block it: Android fills it in from
   `onGetDefaultVoiceNameFor` for any client that calls `setLanguage`
   (emulator-verified), and a deliberate pick never carries "auto"
@@ -2639,8 +2436,8 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   order is `ui/onboarding/FirstVoice.kt` (`firstVoiceGroups`, unit-tested):
   the engine with a voice in the phone's language leads, taking the phone
   check's engine first; within an engine, phone language (and its region)
-  first, then `sortOrder` (Kitten's best-first: Rosie), then name. Pocket and
-  Kokoro have no best-first order yet (Max's ear). The defaults no longer
+  first, then `sortOrder` (Kitten's best-first: Rosie), then name. Pocket
+  has no best-first order yet (Max's ear). The defaults no longer
   come from the catalogs' `DEFAULT_VOICE_ID`s. EnginePick lists the card wearing the Recommended pill
   first (`EngineCardState.showsRecommended`: the probe's fit, else the
   catalog flag, i.e. Kitten until the probe answers), the rest in catalog
@@ -2716,7 +2513,6 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   - `MarmaladeDb` + 3 DAOs
   - `SettingsRepository`
   - `EngineFilesDir` (typealias `() -> File`)
-  - `KittenEngine`, `KokoroEngine` (both `@Singleton open`)
   - `NativeEngineHandle` — `release(engineName)` drops only that
     engine's native handle (`NativeEngineHandle.routing` over
     `EngineRegistry.onDevice`; an unknown name releases all), so
@@ -2792,9 +2588,17 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
 `onSynthesizeText` resolves voice via cache (or `runBlocking` DAO
 miss) → `TtsRouter.resolveAlias(callerPackage)` picks the alias →
 `runSynthesisPipeline(text, engine, voiceId, speed, rules, preset, synthLambda)` →
-engine synth callback hits `KittenEngine.synthesize()` or
-`KokoroEngine.synthesize()` → PCM16 written back to the framework
-callback.
+the engine's `synthesize`/`synthesizeStream` (looked up in
+`EngineRegistry`) → PCM16 written back to the framework callback.
+
+**App start** (`MarmaladeTtsApplication.onCreate`, one IO coroutine) →
+catalog reseed when `needsCatalogSeed` says so (`CATALOG_VERSION`, the voice
+library fingerprint; prunes withdrawn Pocket voices) →
+`migrateRetiredEngines` (debug-only engines) → `migrateRetiredVoices` over
+`resolveRetirements(allRetirements, canSpeak)` (Kokoro's voices included,
+`RetiredKokoro.retirements`) → `promoteRetiredVoiceFallbacks` →
+`deleteRetiredPacks()` → `RetiredEngineFiles.delete(filesDir)` (removed
+engines' downloads) → debug engine rows upserted.
 
 **In-app Speak (SpeakScreen)** → `SpeakViewModel.speak(text)` →
 `Synthesizer.speak()` → `runSynthesisPipeline(...)` → result handed to
@@ -2820,10 +2624,10 @@ flip their `isInstalled` flag.
 - **Hilt + Activities**: Hilt rejects bare `Activity`. Use
   `ComponentActivity` for activities that need `@AndroidEntryPoint`.
   See `CheckVoiceDataActivity.kt`.
-- **Engine name constants**: literal `"kitten"` / `"kokoro"` are
-  duplicated across the codebase (catalogs, profiles, when-blocks).
-  TODO: consolidate into an enum. Code reviewer flagged this as a
-  MEDIUM finding.
+- **Engine names**: each catalog's `ENGINE` constant
+  (`KittenDirectVoiceCatalog.ENGINE`, `PocketVoiceCatalog.ENGINE`,
+  `PocketLanguages.engineNames`, …); `EngineRegistry` is the one dispatch
+  table. Never a string literal or another `when (engineName)`.
 - **`@string/app_name` is "Marmalade TTS"** (proper case since
   v0.1.17). Package names and applicationId stay lowercase
   (`app.marmalade.tts`).
@@ -2834,7 +2638,7 @@ Every engine runs its ONNX graphs directly on
 `com.microsoft.onnxruntime:onnxruntime-android` (MIT), with the TTS layer
 written in-app; the vendored `libs/sherpa-onnx-*.aar` is gone. Sherpa's
 config quirks (lexicon paths, `lang`, int8/fp32 pairing, hidden
-`speaker_speed_priors`) caused the Kokoro and Kitten quality regressions
+`speaker_speed_priors`) caused the Kokoro (since removed) and Kitten quality regressions
 that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
 
 - **Phonemizer:** espeak-ng, compiled into the APK (see CLAUDE.md, "Engine
@@ -2898,7 +2702,7 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   `withLockLoaded` (`engine/LoadedLock.kt`), which rechecks `env` under the
   lock and loads again if a release ran meanwhile. PocketDev NPE'd on
   `bundle!!`; Pocket's `readEmbCache` threw inside a catch-all that deleted
-  the voice's `.emb`. Kitten, Kokoro and VITS take the lock per ORT call and
+  the voice's `.emb`. Kitten and VITS take the lock per ORT call and
   read fields with `?: error(...)` (VITS's captured pack hits ORT's own
   closed-session check), so theirs fails as an ordinary error, like a release
   between chunks. `PocketReleaseRaceTest` fakes a loaded engine on the JVM:
@@ -2907,7 +2711,7 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   `OrtEnvironment` allocated without its constructor stands in as `env`.
 
 - **Never call `TtsEngine.release()` on an engine that may be reading.**
-  Kokoro, Kitten and VITS check `env` per chunk and Pocket aborts, so a
+  Kitten and VITS check `env` per chunk and Pocket aborts, so a
   release between chunks kills the read ("phonemizer missing" in the
   Narrator's `failed` line). Residency's sweep checks `inFlight`. A setting
   read only at load once went through `EngineResidency.reloadAll` (#119),
@@ -3035,7 +2839,7 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
 
 - **In-app speech holds a TTS session to its own app (#52, `service/TopAppHold.kt`).**
   A screen-off foreground service sits in the `foreground` cpuset (6a: CPUs
-  0–5, no X1), where Kokoro rendered at RTF ~0.95 and stalled at 1.0×. Android's
+  0–5, no X1), where Kokoro (since removed) rendered at RTF ~0.95 and stalled at 1.0×. Android's
   TTS manager (system_server) binds an engine for every `TextToSpeech` client
   with `BIND_SCHEDULE_LIKE_TOP_APP`, and that puts the engine's whole process in
   `top-app`. So while the Narrator is buffering or playing, `TopAppHold`
@@ -3065,8 +2869,7 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   focused app or default IME can), so it needs a focus-holding trampoline
   activity. The last (still buggy) attempt is in commit `2c6ffb7`
   (`SpeakClipboardTileService` + `SpeakClipboardActivity`).
-- **Cancelling a stream aborts the ONNX run in flight** (Kokoro incl.
-  German, Kitten, VITS): every `session.run` goes through
+- **Cancelling a stream aborts the ONNX run in flight** (Kitten, VITS): every `session.run` goes through
   `engine/AbortableInference.kt`, which gives the run its own
   `RunOptions` and calls `setTerminate(true)` when the collecting
   coroutine is cancelled; the resulting OrtException comes back as a
@@ -3079,10 +2882,9 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   render still waits for a decoder slice in flight (up to ~1 s for a
   46-frame slice on a 6a) before releasing `synthLock`.
 - **User `speed` is a time-stretch, not a model parameter**: Pocket's
-  ONNX graphs are autoregressive with no speed input, and Kokoro's and
-  Kitten's `speed` tensors saturate (Kokoro ~2.2x for a requested 3.0x;
-  Kitten byte-identical ~1.85x for both 2.5x and 3.0x) while slurring
-  articulation — so all three set
+  ONNX graphs are autoregressive with no speed input, and Kitten's `speed`
+  tensor saturates (byte-identical ~1.85x for both 2.5x and 3.0x; Kokoro's
+  did too) while slurring articulation — so every on-device engine sets
   `TtsEngine.supportsNativeSpeed = false`. Kitten's per-voice priors are
   NOT user speed and stay in its tensor.
   System TTS routes the request through `service/SpeedFallback.kt`
@@ -3164,9 +2966,9 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   editor, onboarding's alias step and the reader/share voice choice
   (`LanguageVoiceSelector`). "On disk" means `isUsableOnDisk` (Installed
   or Outdated) for engines and packs alike (#45): an Outdated download
-  still speaks, and 1.2 re-publishes Kokoro, Pocket and Kokoro German, so
-  an `is Installed` test there empties the pickers for most users after an
-  app update. Keep `is InstallState.Installed` for install actions only
+  still speaks, and an engine update (1.2 re-published Pocket, and Kokoro
+  then) makes most users' downloads Outdated, so an `is Installed` test
+  there empties the pickers after an app update. Keep `is InstallState.Installed` for install actions only
   (onboarding's skip-download guard, the Engines card's buttons).
   Tests that need a pack listed must use the released pack (Jenny,
   `VoicePackCatalog.EN_JENNY_DIOCO_MEDIUM`) or expect
@@ -3177,8 +2979,8 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   `VoicePickerSheet`'s `VoiceRow`) show `VoiceCreditLine` under a voice,
   from `data/VoiceCredit.kt` (`VoiceCredits.forVoice`). The data sits next
   to each catalog: `PocketVoiceCatalog.creditFor(key)` (dev twin shares
-  it), `VoicePack.credit` per pack, `KokoroGermanVoiceCatalog.CREDIT`.
-  Kokoro/Kitten stock voices, and cloud voices have none on
+  it), `PocketLanguage.creditFor` (Hindi, Japanese own voices),
+  `VoicePack.credit` per pack. Kitten's stock voices and cloud voices have none on
   purpose (no documented source to credit). Keep it in step with
   CREDITS.md / LICENSES/ when a voice or pack is added: `VoiceCreditsTest`
   fails for an offered voice or pack without one. Only "Voice donor" and
@@ -3234,30 +3036,16 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   when it is written in the line's script; a Hindi or Japanese model spells
   a Latin name out letter by letter. A new language needs a line:
   `PreviewLinesTest` checks every seeded catalog row.
-- **`kokoro-int8-multi-lang-v1_0` is an unblessed power-user export**
-  — added to sherpa-onnx releases by PR #2137 but never included in
-  the team's own APK build script (`scripts/apk/generate-tts-apk-script.py`).
-  Naive dynamic int8 quantization on a vocoder produces the
-  "tinny / staticy" output the v0.1.19 multi-lang Kokoro shipped with.
-  If we ever want multi-lang Kokoro via sherpa-onnx, use either the
-  **fp32 `kokoro-multi-lang-v1_0`** (~349 MB) or the team-validated
-  **`kokoro-int8-multi-lang-v1_1`** (~92 MB). Never int8-v1.0.
-- **Our Kokoro-family ONNX files carry a broken inverse STFT** (issue #6,
-  2026-10-05). Kokoro's export-friendly `CustomSTFT` (`disable_complex=True`)
-  never doubles the one-sided middle bins and never divides by the window
-  overlap. So DC and Nyquist come out 2× too strong: +6 dB rumble below
-  100 Hz, −3–4 dB presence across 1–10 kHz, +3 dB fizz near 12 kHz. This is
-  in the shipped 82M int8 v23 and the fp32 it came from (Kitten and the
-  German Thorsten files contain the same weights). It costs the 82M UTMOS 4.48 → 4.36 (Heart) and
-  4.31 → 3.97 (Michael). The fix is data, not code: scale the two fp32
-  initializers `kmodel.decoder.generator.stft.weight_backward_{real,imag}`
-  (rows 1..9 ×2, all ÷1.5;
-  `~/coding/scratch/kokoro-upstream-ab/patch_istft.py`). **Check per model:**
-  one trained through this STFT compensates for it. The 7M student was, and
-  the patch makes it worse. Same issue: the style row (`kokoroStyleRow`'s
-  count vs upstream's count−1) is audibly and measurably irrelevant.
-  **Not shipped (Max, blind listen 2026-10-06):** he could not hear the
-  patched 82M from today's on any clip, so the v23 bundle stays as is.
+- **Kokoro-architecture ONNX files carry a broken inverse STFT** (issue #6,
+  2026-10-05; Kitten is one). Kokoro's export-friendly `CustomSTFT`
+  (`disable_complex=True`) never doubles the one-sided middle bins and never
+  divides by the window overlap, so DC and Nyquist come out 2× too strong.
+  The fix is data, not code: scale the two fp32 initializers
+  `kmodel.decoder.generator.stft.weight_backward_{real,imag}` (rows 1..9 ×2,
+  all ÷1.5; `~/coding/scratch/kokoro-upstream-ab/patch_istft.py`). **Check
+  per model:** one trained through this STFT compensates for it, and the
+  patch makes it worse (Kitten was, see below). On Kokoro-82M (removed in
+  #209) Max couldn't hear the patch in a blind listen, so it never shipped.
 - **Kitten nano 0.8 is trainable** (issue #7 "K0", 2026-10-06). Its
   `kitten.onnx` (since #10 shipped cut in two, see "Kitten streams") is an fp32 Kokoro `KModel` (hidden 128, 2 layers, a 256-wide
   decoder, the same ALBERT and 178-symbol vocab) and was trained through this
@@ -3282,12 +3070,17 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
 - `STUBS.md` — known deferred items (some closed in v0.1.16's "Keep
   engine loaded" toggle removal)
 - `PRIVACY.md`, `SECURITY.md` — what the app does and doesn't access
-- `LICENSES/kitten-direct.md`, `LICENSES/kokoro-direct.md`,
-  `LICENSES/pocket-tts.md`, `LICENSES/runtime-libraries.md`,
-  `LICENSES/langdetect.md` (the language-detection table's training books) —
-  per-component licenses (Apache-2.0 models; espeak-ng GPL-3.0-or-later,
-  compiled from source into the APK, which makes the distributed APK a
-  GPL combined work while source files stay MIT)
+- `LICENSES/kitten-direct.md`, `LICENSES/pocket-tts.md`,
+  `LICENSES/pocket-voices.md`, `LICENSES/vits-marmalade.md`,
+  `LICENSES/runtime-libraries.md`, `LICENSES/langdetect.md` (the
+  language-detection table's training books) — per-component licenses
+  (Apache-2.0 models; espeak-ng GPL-3.0-or-later, compiled from source into
+  the APK, which makes the distributed APK a GPL combined work while source
+  files stay MIT). `kokoro-direct.md` and `kokoro-de.md` stay as the record
+  for 1.3.x and older (#209); `open-jtalk.md` covers the Open JTalk native
+  lib (`app/src/main/cpp/openjtalk/`), still compiled into the APK though
+  nothing calls it since Kokoro's Japanese went (removing it is a frozen
+  CMake change, Max's call)
 - `.review/*.md` — historical review artifacts from multi-agent
   audits. Useful for context on past decisions; don't treat as
   current truth.

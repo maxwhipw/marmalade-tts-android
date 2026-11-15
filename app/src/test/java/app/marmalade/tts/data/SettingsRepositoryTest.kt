@@ -137,7 +137,7 @@ class SettingsRepositoryTest {
     fun retiredVoiceMovesAreEmptyUntilAddedAppendAndClear() = runTest {
         val repo = newRepo()
         assertEquals(emptyList<RetiredVoiceMove>(), repo.retiredVoiceMoves.first())
-        val first = RetiredVoiceMove("Reader", "kokoro-direct-v1_0:af_nicole", "kokoro-direct-v1_0:af_bella")
+        val first = RetiredVoiceMove("Reader", "kokoro-direct-v1_0:af_nicole", "pocket-tts-en-v2026_04:mary")
         val second = RetiredVoiceMove(null, "pocket-tts-en-v2026_04:azelma", "pocket-tts-en-v2026_04:mary")
         repo.addRetiredVoiceMoves(listOf(first))
         repo.addRetiredVoiceMoves(emptyList())
@@ -172,13 +172,13 @@ class SettingsRepositoryTest {
         val ds = newDataStore()
         val old = SettingsRepository(ds, V1_1)
         old.recordEngineRtf(POCKET, 22.0)
-        old.recordEngineRtf(KOKORO, 1.1)
+        old.recordEngineRtf(KITTEN, 1.1)
 
         val updated = SettingsRepository(ds, V1_2)
         assertEquals(emptyMap<String, Double>(), updated.engineRtf.first())
 
         // The first sample after the update starts afresh: Pocket's 22 is not
-        // folded in, and Kokoro's stale value is gone rather than revived.
+        // folded in, and Kitten's stale value is gone rather than revived.
         updated.recordEngineRtf(POCKET, 0.5)
         assertEquals(mapOf(POCKET to 0.5), updated.engineRtf.first())
         assertEquals(setOf(POCKET), rtfKeysOnDisk(ds))
@@ -195,21 +195,21 @@ class SettingsRepositoryTest {
 
     @Test
     fun engineRtf_restartsWhenTheLanguageChanges() = runTest {
-        // #54: Kokoro renders Spanish slower than English; a blend of the two
+        // #54: Kokoro rendered Spanish slower than English; a blend of the two
         // flipped the speed warning and chunk mode between reads.
         val repo = SettingsRepository(newDataStore(), V1_2)
-        repo.recordEngineRtf(KOKORO, 0.4, "en-us")
-        repo.recordEngineRtf(KOKORO, 0.4, "en-us")
-        repo.recordEngineRtf(KOKORO, 0.7, "es")
-        assertEquals(mapOf(KOKORO to 0.7), repo.engineRtf.first())
+        repo.recordEngineRtf(KITTEN, 0.4, "en-us")
+        repo.recordEngineRtf(KITTEN, 0.4, "en-us")
+        repo.recordEngineRtf(KITTEN, 0.7, "es")
+        assertEquals(mapOf(KITTEN to 0.7), repo.engineRtf.first())
 
         // Same language again: averages as before.
-        repo.recordEngineRtf(KOKORO, 0.6, "es")
-        assertEquals(mapOf(KOKORO to 0.67), repo.engineRtf.first().mapValues { Math.round(it.value * 100) / 100.0 })
+        repo.recordEngineRtf(KITTEN, 0.6, "es")
+        assertEquals(mapOf(KITTEN to 0.67), repo.engineRtf.first().mapValues { Math.round(it.value * 100) / 100.0 })
 
         // The engine's default language (null) is a language of its own.
-        repo.recordEngineRtf(KOKORO, 0.3, null)
-        assertEquals(mapOf(KOKORO to 0.3), repo.engineRtf.first())
+        repo.recordEngineRtf(KITTEN, 0.3, null)
+        assertEquals(mapOf(KITTEN to 0.3), repo.engineRtf.first())
     }
 
     @Test
@@ -218,21 +218,21 @@ class SettingsRepositoryTest {
         // paragraphs around them to the voice's own: the same language.
         val repo = SettingsRepository(newDataStore(), V1_2)
         for ((rtf, detected) in listOf(0.4 to "en-us", 0.5 to null, 0.4 to "en-us", 0.5 to null)) {
-            repo.recordEngineRtf(KOKORO, rtf, UtteranceLanguage.renderLanguage(KOKORO, "af_heart", detected))
+            repo.recordEngineRtf(KITTEN, rtf, UtteranceLanguage.renderLanguage(KITTEN, "Rosie", detected))
         }
         // 0.4 → 0.43 → 0.421 → 0.4447: one running average, never restarted.
-        assertEquals(0.445, repo.engineRtf.first().getValue(KOKORO), 0.001)
+        assertEquals(0.445, repo.engineRtf.first().getValue(KITTEN), 0.001)
     }
 
     @Test
     fun clearEngineRtf_dropsThatEngineOnly() = runTest {
         val repo = SettingsRepository(newDataStore(), V1_2)
         repo.recordEngineRtf(POCKET, 0.6)
-        repo.recordEngineRtf(KOKORO, 0.9)
+        repo.recordEngineRtf(KITTEN, 0.9)
 
         repo.clearEngineRtf(POCKET)
 
-        assertEquals(mapOf(KOKORO to 0.9), repo.engineRtf.first())
+        assertEquals(mapOf(KITTEN to 0.9), repo.engineRtf.first())
     }
 
     private suspend fun rtfKeysOnDisk(ds: DataStore<Preferences>): Set<String> =
@@ -248,7 +248,7 @@ class SettingsRepositoryTest {
         const val V1_1 = 10010000
         const val V1_2 = 10020000
         const val POCKET = "pocket-tts-en-v2026_04"
-        const val KOKORO = "kokoro-direct-v1_0"
+        const val KITTEN = "kitten-direct-v0_8"
     }
 
     // -- latency samples + weekly quota ---------------------------------------

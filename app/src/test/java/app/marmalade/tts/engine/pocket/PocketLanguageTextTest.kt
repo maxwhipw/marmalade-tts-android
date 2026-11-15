@@ -89,7 +89,7 @@ class PocketLanguageTextTest {
     }
 
     @Test
-    fun `German dates through Kokoro German's normalizer (#138)`() {
+    fun `German dates through GermanTextNormalizer, which came with Kokoro German (#138)`() {
         assertEquals("am vierzehnten März", numbers("am 14. März", "de"))
         assertEquals("bis zum achtundzwanzigsten Februar.", numbers("bis zum 28.02.", "de"))
     }

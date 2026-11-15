@@ -61,7 +61,6 @@
     <string name="engines_unknown_title">Il motore \"%1$s\" non è nel catalogo.</string>
     <string name="engines_unknown_body">Potrebbe essere stato rimosso in una versione più recente dell\'app.</string>
 
-
     <!-- CloudApiScreen -->
     <string name="engines_cloud_intro">Voci sintetizzate sui server di un fornitore: a ogni richiesta il tuo testo viene inviato in rete. Aggiungi la chiave di un fornitore per usarne le voci; ciascuno addebita i costi sul tuo account presso di lui.</string>
     <string name="engines_cloud_disclaimer_title">Prima di usare le voci cloud</string>
@@ -133,17 +132,10 @@
     <string name="bench_thermal_headroom">" (margine %1$s)"</string>
     <string name="bench_thermal_temps">"  ·  %1$s"</string>
 
-    <string name="bench_quant_title">Benchmark di quantizzazione Kokoro</string>
-    <string name="bench_quant_desc">Misura il riferimento fp32 e tutte le varianti caricate manualmente in files/kokoro-quant/. I file mancanti vengono saltati. Dettaglio completo in logcat sotto il tag KokoroQuantBench.</string>
-    <string name="bench_quant_run">Esegui benchmark di quantizzazione</string>
     <string name="bench_quant_running">Esecuzione…</string>
     <string name="bench_quant_starting">avvio…</string>
-    <string name="bench_quant_mean_rtf">RTF medio %1$.3f</string>
     <string name="bench_quant_file_size">%1$s  ·  %2$.1f MB</string>
-    <string name="bench_quant_timing_label">%1$s (%2$d token)</string>
-    <string name="bench_quant_timing_detail">%1$.2f s di audio  ·  RTF %2$.3f</string>
     <string name="bench_quant_already_running">un benchmark di quantizzazione è già in corso (avviato in una visita precedente) — attendi che finisca</string>
-    <string name="bench_quant_not_installed">Kokoro Direct non è installato (manca %1$s)</string>
 
     <string name="pocket_bench_title">Banco di quantizzazione Pocket</string>
     <string name="pocket_bench_desc">Misura i passi AR di flow_lm_main con le varianti di precisione caricate in files/pocket-quant/. I file assenti vengono saltati. Dettagli completi in logcat, tag PocketQuantBench.</string>
@@ -177,7 +169,6 @@
     <string name="language_zh">Cinese mandarino</string>
     <string name="language_de">Tedesco</string>
     <string name="language_bg">Bulgaro</string>
-    <string name="language_partial_suffix">%1$s (con accento)</string>
     <string name="language_uk">Ucraino</string>
     <string name="language_is">Islandese</string>
     <string name="language_sv">Svedese</string>
@@ -214,19 +205,10 @@
     <string name="engine_pack_row_summary">%1$s · %2$s da scaricare</string>
     <string name="engine_pack_uninstall_confirm_body">Le voci di questo pacchetto non funzioneranno più finché non lo scarichi di nuovo. Gli altri pacchetti non vengono toccati.</string>
 
-
     <!-- Testi del catalogo dei motori (EngineCatalog) -->
     <string name="engine_kitten_tagline">Il motore più veloce e reattivo, e funziona su qualsiasi dispositivo.</string>
     <string name="engine_kitten_desc">Piccolo e veloce — il download più leggero e il più rapido a iniziare a parlare. Solo inglese, 8 voci. Una buona scelta se preferisci velocità e ingombro ridotto alla copertura linguistica più ampia. Funziona interamente sul dispositivo, con un fonemizzatore espeak-ng incluso.</string>
     <string name="engine_kitten_license">Modello Apache-2.0; la fonemizzazione è affidata all\'espeak-ng integrato nell\'app (GPL-3.0-or-later).</string>
-
-    <string name="engine_kokoro_tagline">La copertura linguistica più ampia e le migliori voci in assoluto.</string>
-    <string name="engine_kokoro_desc">La migliore qualità complessiva con il supporto linguistico più ampio — 29 voci in 9 lingue, tra cui inglese, spagnolo, francese, italiano, hindi, portoghese, giapponese e cinese mandarino. Funziona interamente sul dispositivo; giapponese e mandarino usano dati di pronuncia inclusi, le altre lingue usano espeak-ng, tutto caricato in fase di esecuzione.</string>
-    <string name="engine_kokoro_license">Modello Apache-2.0 + dizionario Open JTalk BSD-3 (giapponese) + lessico mandarino CC-BY-SA-4.0 (derivato in parte da CC-CEDICT); le lingue europee sono fonemizzate dall\'espeak-ng integrato nell\'app (GPL-3.0-or-later).</string>
-
-    <string name="engine_kokoro_de_tagline">Una voce tedesca nativa, perfezionata a partire da Kokoro.</string>
-    <string name="engine_kokoro_de_desc">Una voce tedesca nativa — Thorsten, del progetto aperto Thorsten-Voice — perfezionata a partire da Kokoro sulle sue registrazioni condivise liberamente. Solo tedesco, una voce. Scegliila quando vuoi un tedesco che suoni tedesco anziché con accento. Funziona interamente sul dispositivo, fonemizzata dall\'espeak-ng integrato nell\'app.</string>
-    <string name="engine_kokoro_de_license">Modello Apache-2.0 (fine-tune tedesco di Kokoro-82M); fonemizzato dall\'espeak-ng integrato nell\'app (GPL-3.0-or-later).</string>
 
     <string name="engine_pocket_tagline">Le voci inglesi più espressive e ricche di carattere.</string>
     <string name="engine_pocket_desc">Le voci inglesi più espressive — decine di voci integrate, prima quelle di madrelingua inglese. Scorre senza intoppi sulla maggior parte dei telefoni di fascia media; può risultare a scatti su hardware più datato o economico. Solo inglese. Il modello di Kyutai Labs in una build a precisione mista, per un audio pulito.</string>

@@ -199,7 +199,7 @@ internal fun ChooseVoiceStep(
                 enabled = selected != null,
                 modifier = Modifier.fillMaxWidth().animateContentSize(MarmaladeMotion.fast()),
             ) {
-                // spokenName: no Kokoro flag emoji on the button or in TalkBack.
+                // spokenName: no flag emoji on the button or in TalkBack.
                 Text(stringResource(R.string.onboarding_voice_use, selected?.spokenName.orEmpty()))
             }
         }

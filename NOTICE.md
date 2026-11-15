@@ -60,11 +60,10 @@ Verbatim copies of the licenses referenced here are in
 breakdown under **Settings → About → Open-source licenses**, with the full
 license text reachable for each component. License texts that embed the
 licensor's copyright (MIT, BSD, the Unicode license) ship **per component
-with the correct holder**: the verbatim Open JTalk / MeCab `COPYING` and
-open_jtalk dictionary notice, espeak-ng's verbatim `COPYING.UCD` (Unicode,
+with the correct holder**: the verbatim Open JTalk / MeCab `COPYING`, espeak-ng's verbatim `COPYING.UCD` (Unicode,
 Inc.), and the MIT text with each project's own copyright line (Marmalade,
 ONNX Runtime / Microsoft, AudioSeal / Meta, Pocket / Kyutai, jsoup / Jonathan
-Hedley, SLF4J / QOS.ch, cutlet / Paul O'Leary McCann). ONNX Runtime 1.26.0's
+Hedley, SLF4J / QOS.ch). ONNX Runtime 1.26.0's
 `ThirdPartyNotices.txt` is reproduced verbatim for the libraries linked
 into `libonnxruntime.so`; each entry names its own license and holder,
 including Eigen under MPL-2.0. The Jenny (Dioco) voice pack's two custom
@@ -114,19 +113,15 @@ engines release v35 carry no voices, only each model's speaker projection.
 | ONNX Runtime Mobile | Inference runtime | APK | MIT |
 | ONNX Runtime third-party notices | Libraries statically linked into ONNX Runtime (XNNPACK, protobuf, Abseil, FlatBuffers, Eigen, …) | APK (inside `libonnxruntime.so`) | Per entry, as published with ONNX Runtime 1.26.0 (MIT, BSD, Apache-2.0, **MPL-2.0** for Eigen, …) |
 | AudioSeal (Meta) | Audio watermark generator: marks all on-device speech | APK (`assets/watermark/`) | MIT (see [`LICENSES/audioseal.md`](LICENSES/audioseal.md)) |
-| Voice audition samples (#204) | A short clip of each offered voice saying its preview line, rendered by the app and watermarked | APK (`assets/voice-samples/`) | Per voice: the voice's own licence and credit (Pocket voices: [`LICENSES/pocket-voices.md`](LICENSES/pocket-voices.md), [`LICENSES/pocket-tts.md`](LICENSES/pocket-tts.md); Kokoro: [`LICENSES/kokoro-direct.md`](LICENSES/kokoro-direct.md), [`LICENSES/kokoro-de.md`](LICENSES/kokoro-de.md); Kitten: [`LICENSES/kitten-direct.md`](LICENSES/kitten-direct.md); Chaowen: [`LICENSES/vits-marmalade.md`](LICENSES/vits-marmalade.md)). None for withheld voices or the Jenny (Dioco) pack |
+| Voice audition samples (#204) | A short clip of each offered voice saying its preview line, rendered by the app and watermarked | APK (`assets/voice-samples/`) | Per voice: the voice's own licence and credit (Pocket voices: [`LICENSES/pocket-voices.md`](LICENSES/pocket-voices.md), [`LICENSES/pocket-tts.md`](LICENSES/pocket-tts.md); Kitten: [`LICENSES/kitten-direct.md`](LICENSES/kitten-direct.md); Chaowen: [`LICENSES/vits-marmalade.md`](LICENSES/vits-marmalade.md)). None for withheld voices or the Jenny (Dioco) pack |
 | Apache Commons Compress | Engine-bundle extraction | APK | Apache-2.0 |
 | Apache Commons IO | Stream helpers used by Commons Compress | APK | Apache-2.0 |
 | Apache Commons Lang | String helpers used by Commons Compress | APK | Apache-2.0 |
 | Readability4J | Reader-mode article extraction | APK | Apache-2.0 |
 | SLF4J API | Logging facade (dependency of Readability4J) | APK | MIT |
 | jsoup | HTML parser (reader mode) | APK | MIT |
-| Open JTalk + MeCab | Japanese phonemizer frontend | APK (compiled in) | BSD-3-Clause |
-| misaki / cutlet (Kotlin port) | Japanese G2P tables (clean-room Kotlin port of misaki's `cutlet.py`) | APK (source) | Apache-2.0 |
-| cutlet (polm/cutlet) | Origin of misaki's `cutlet.py`, credited through the port | APK (source) | MIT |
-| misaki (German G2P port) | German text normalizer + pronunciation-override lexicon (clean-room Kotlin port) | APK (source) | Apache-2.0 (see [`LICENSES/kokoro-de.md`](LICENSES/kokoro-de.md)) |
-| Kokoro-82M | Neural voice model (from bundle v26 cut into graphs so it can stream, its text encoder stored mostly as 8-bit integers, and English text read by a smaller text encoder Marmalade trained) | Engine bundle | Apache-2.0 (see [`LICENSES/kokoro-direct.md`](LICENSES/kokoro-direct.md)) |
-| Thorsten-Voice/Kokoro (German fine-tune) | Neural voice model (German; from bundle v28 cut into graphs so it can stream, its text encoder stored mostly as 8-bit integers) | Engine bundle | Apache-2.0 (see [`LICENSES/kokoro-de.md`](LICENSES/kokoro-de.md)) |
+| Open JTalk + MeCab | Japanese phonemizer frontend, used by Kokoro until 1.4.0 (#209) and still compiled in | APK (compiled in) | BSD-3-Clause |
+| misaki (German text normalizer port) | German text normalizer for Pocket German (clean-room Kotlin port) | APK (source) | Apache-2.0 (see "German phonemization" in [`LICENSES/kokoro-de.md`](LICENSES/kokoro-de.md)) |
 | KittenTTS (nano) | Neural voice model (from bundle v31 two graphs cut from it, its text encoder replaced by Marmalade's trained "X2 student"; Kitten's other weights unchanged) | Engine bundle | Apache-2.0 (see [`LICENSES/kitten-direct.md`](LICENSES/kitten-direct.md)) |
 | Jenny (Dioco) | English VITS voice pack | Voice pack (downloaded) | Custom attribution licenses for the weights (Bryce Beattie) and the training data (Jenny, dioco-group); the voice must be credited "Jenny (Dioco)" (see [`LICENSES/vits-marmalade.md`](LICENSES/vits-marmalade.md)) |
 | Chaowen | Mandarin VITS voice pack | Voice pack (downloaded) | MIT weights (rhasspy/piper-voices); training data CC0 (OHF-Voice/voice-datasets); base model data Hi-Fi TTS, CC BY 4.0 (see [`LICENSES/vits-marmalade.md`](LICENSES/vits-marmalade.md)) |
@@ -139,11 +134,26 @@ engines release v35 carry no voices, only each model's speaker projection.
 | Pocket TTS Hindi (Saryps Labs) — model weights | Hindi neural voice model, converted to ONNX, feed-forward layers quantized to 8-bit; Kyutai's Mimi codec | Engine bundle | **CC-BY-4.0** (Saryps Labs, https://huggingface.co/saryps-labs/pocket-tts-hindi; Mimi: Kyutai — see [`LICENSES/pocket-tts.md`](LICENSES/pocket-tts.md) §4) |
 | Pocket TTS Japanese (takuma104) — model weights | Japanese neural voice model with its own fine-tuned Mimi decoder, converted to ONNX, main transformer quantized to 8-bit | Engine bundle | **CC-BY-4.0** (takuma104, https://huggingface.co/takuma104/pocket-tts-ja-cc, based on Kyutai's Pocket TTS — see [`LICENSES/pocket-tts.md`](LICENSES/pocket-tts.md) §4) |
 | Pocket TTS Hindi and Japanese voices (2 + 6) | Reference voice prompts | APK, as latents (five Japanese; Ritsu and the two Hindi voices are not shipped) | CC-BY-4.0 (Rasa via Indic Tiny TTS; Kikoto ×3; FM44; Matsukaze) / Canon's own terms (Ritsu) — per voice in [`LICENSES/pocket-tts.md`](LICENSES/pocket-tts.md) §4 |
-| open_jtalk dictionary | Japanese MeCab dictionary | Engine bundle | Modified BSD |
-| lexicon-zh (Mandarin G2P) | Han→IPA Mandarin lexicon | Engine bundle | **CC-BY-SA-4.0** (precaution: pypinyin's phrase data may derive from CC-CEDICT — see [`LICENSES/kokoro-direct.md`](LICENSES/kokoro-direct.md)) |
 | AndroidX / Compose / Kotlin / Hilt / Room | App framework | APK | Apache-2.0 |
 | Material Design icons and Material Symbols (google/material-design-icons) | UI glyphs drawn from Material's path data, including the reader's alias dial (`record_voice_over`) (see [`LICENSES/runtime-libraries.md`](LICENSES/runtime-libraries.md)) | APK (source) | Apache-2.0 |
 | Manrope + Momo Trust Display fonts | Brand typography | APK | OFL-1.1 (see [`LICENSES/fonts.md`](LICENSES/fonts.md)) |
 
 Full per-component notices, file lists, and upstream URLs are in
 [`LICENSES/`](LICENSES/).
+
+## Shipped by older versions
+
+Kokoro and Kokoro German were removed in 1.4.0 (#209): the app no longer
+offers, downloads or runs them, and deletes their downloads on the first
+start. Versions up to 1.3.x downloaded them, and the engines releases still
+host those bundles, so their notices stay in [`LICENSES/`](LICENSES/) as the
+record. Up to 1.3.x the APK also carried the clean-room Kotlin ports of
+misaki's Japanese tables (`cutlet.py`, Apache-2.0, after polm/cutlet, MIT)
+and German pronunciation-override lexicon, which only Kokoro used.
+
+| Component | Role | Where it shipped | License |
+|---|---|---|---|
+| Kokoro-82M | Neural voice model (from bundle v26 cut into graphs so it can stream, its text encoder stored mostly as 8-bit integers, and English text read by a smaller text encoder Marmalade trained) | Engine bundle | Apache-2.0 (see [`LICENSES/kokoro-direct.md`](LICENSES/kokoro-direct.md)) |
+| Thorsten-Voice/Kokoro (German fine-tune) | Neural voice model (German; from bundle v28 cut into graphs so it can stream, its text encoder stored mostly as 8-bit integers) | Engine bundle | Apache-2.0 (see [`LICENSES/kokoro-de.md`](LICENSES/kokoro-de.md)) |
+| open_jtalk dictionary | Japanese MeCab dictionary | Kokoro engine bundle | Modified BSD |
+| lexicon-zh (Mandarin G2P) | Han→IPA Mandarin lexicon | Kokoro engine bundle | **CC-BY-SA-4.0** (precaution: pypinyin's phrase data may derive from CC-CEDICT — see [`LICENSES/kokoro-direct.md`](LICENSES/kokoro-direct.md)) |

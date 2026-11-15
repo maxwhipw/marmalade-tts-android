@@ -1,7 +1,5 @@
 package app.marmalade.tts.lang
 
-import app.marmalade.tts.data.KokoroDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import java.util.Locale
 import javax.inject.Inject
@@ -17,13 +15,13 @@ import javax.inject.Singleton
  * thresholds hold unchanged here.
  *
  * The **prior** ([priorFor]): an alias's explicit language; else the voice's
- * own language when it isn't English (#44b: an auto-detecting Kokoro
- * `ff_siwis` reads "Bonjour." as French); else the system locale's language.
+ * own language when it isn't English (#44b: an auto-detecting French voice
+ * reads "Bonjour." as French); else the system locale's language.
  * A locale language no voice can phonemize (nl, ko, ru) counts as English:
  * a prior nothing can route would only show up on the fragments with no
  * evidence ("42.", names), flipping them alone. Unlike the CLI, Bulgarian
- * stays: the detector can't score it, but Kokoro's accented tier speaks it
- * (`LangDetector.espeakCodeFor`).
+ * stays: the detector can't score it, but espeak phonemizes it for an
+ * opted-in Kitten alias (`LangDetector.espeakCodeFor`).
  *
  * A **switch** ([fragmentLanguage]) weighs several signals rather than one
  * detector threshold:
@@ -67,27 +65,25 @@ class LanguageRoute internal constructor(
      * language a client set from the default one it sends when it sets
      * none, so the request's language is the prior in the locale's place: a
      * client that sets nothing gets the locale, one that asks for Bulgarian
-     * keeps Kokoro's accented tier, and clearly foreign text still switches.
+     * keeps it, and clearly foreign text still switches.
      */
     fun requestOrLocale(requested: String?): String = requested?.let(::known) ?: localeLanguage()
 
     /**
-     * The prior for [engine]'s voice [voiceId] with the alias's stored
+     * The prior for a voice of [engine] with the alias's stored
      * phonemization language [stored]: the alias's explicit language, else
      * [voiceLanguage] when it isn't English, else [base] (the locale's, or a
      * system TTS request's: [requestOrLocale]). A voice in
-     * one non-English language (Kokoro `ff_siwis` on auto, Kokoro German,
-     * Pocket German) is a deliberate choice of language; an English voice is
+     * one non-English language (Pocket German) is a deliberate choice of language; an English voice is
      * not, so the locale decides there.
      */
     fun priorFor(
         engine: String,
-        voiceId: String,
         stored: String?,
-        voiceLanguage: String? = voiceLanguageOf(engine, voiceId),
+        voiceLanguage: String? = voiceLanguageOf(engine),
         base: String = localeLanguage(),
     ): String {
-        if (!UtteranceLanguage.isAuto(engine, stored)) {
+        if (!UtteranceLanguage.isAuto(stored)) {
             stored?.let { known(it.substringBefore('-')) }?.let { return it }
         }
         val voice = voiceLanguage?.let { known(VoiceForLanguage.languageOf(it).orEmpty()) }
@@ -197,12 +193,8 @@ class LanguageRoute internal constructor(
         return if (foreign >= MIN_WORDS && foreign >= MIN_SHARE * (foreign + home)) best else null
     }
 
-    /** The one language [engine]'s voice [voiceId] speaks, from the catalogs; null for English-only or unknown. */
-    private fun voiceLanguageOf(engine: String, voiceId: String): String? = when (engine) {
-        KokoroDirectVoiceCatalog.ENGINE -> KokoroDirectVoiceCatalog.languageFor(voiceId.substringAfter(':'))
-        KokoroGermanVoiceCatalog.ENGINE -> "de"
-        else -> PocketLanguages.byEngine(engine)?.code
-    }
+    /** The one language [engine]'s voices speak, from the catalogs; null for English-only or unknown. */
+    private fun voiceLanguageOf(engine: String): String? = PocketLanguages.byEngine(engine)?.code
 
     /** [lang] lowercased when a voice can phonemize it, else null. */
     private fun known(lang: String): String? =

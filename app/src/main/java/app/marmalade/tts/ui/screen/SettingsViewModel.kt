@@ -38,7 +38,7 @@ import kotlinx.coroutines.launch
 //   `keepEngineLoaded` / `setKeepEngineLoaded` were removed in v0.1.16
 //   when the Settings Switch was hidden — the engines never honoured the
 //   flag. The storage on SettingsRepository stays; this ViewModel will
-//   re-expose it when KittenEngine / KokoroEngine actually wire it up.
+//   re-expose it when the engines actually wire it up.
 //
 //   Text preprocessing was hosted here in v0.1.10 and earlier. It moved to
 //   the per-engine EngineDetailScreen (EngineDetailViewModel) in v0.1.11 —

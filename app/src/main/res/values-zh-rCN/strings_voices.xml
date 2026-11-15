@@ -15,7 +15,7 @@
     <!-- Empty / status lines -->
     <string name="voices_engine_generic">语音合成</string>
     <string name="voices_engine_not_installed">尚未安装 %1$s 引擎 — 请在“引擎”标签页中安装，之后即可试听。</string>
-    <string name="voices_no_engines_installed">尚未安装任何引擎。打开“引擎”标签页安装 Kokoro 或 Kitten，安装后语音会显示在这里。</string>
+    <string name="voices_no_engines_installed">尚未安装任何引擎。打开“引擎”标签页安装一个引擎，安装后语音会显示在这里。</string>
     <string name="voices_empty_none_installed">尚未安装任何语音</string>
     <string name="voices_empty_model">此模型没有已安装的语音</string>
     <string name="voices_empty_no_match">没有匹配“%1$s”的语音</string>

@@ -2,9 +2,9 @@ package app.marmalade.tts.ui.screen
 
 import app.marmalade.tts.R
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.RetiredKokoro
 import app.marmalade.tts.data.RetiredVoiceMove
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.VoiceAlias
@@ -17,14 +17,17 @@ import org.junit.Test
 /** What the voices-changed card (#170) shows for a moves record. */
 class VoiceChangeNoticeTest {
 
-    private val nicole = KokoroDirectVoiceCatalog.voiceId("af_nicole")
-    private val bella = KokoroDirectVoiceCatalog.voiceId("af_bella")
-    private val heart = KokoroDirectVoiceCatalog.voiceId("af_heart")
+    // Retired ids (#209): where a move comes from.
+    private val nicole = RetiredKokoro.voiceId("af_nicole")
+    private val heart = RetiredKokoro.voiceId("af_heart")
+    // Live voices: where a move lands, and what an alias is on now.
+    private val bella = KittenDirectVoiceCatalog.voiceId("Bella")
+    private val kiki = KittenDirectVoiceCatalog.voiceId("Kiki")
     private val azelma = PocketVoiceCatalog.voiceId("azelma")
     private val mary = PocketVoiceCatalog.voiceId("mary")
     private val alba = PocketVoiceCatalog.voiceId("alba")
 
-    private val names = mapOf(bella to "Bella", heart to "Heart", mary to "Mary", alba to "Alba")
+    private val names = mapOf(bella to "Bella", kiki to "Kiki", mary to "Mary", alba to "Alba")
 
     private fun alias(name: String, voiceId: String) = VoiceAlias(
         id = "id-$name",
@@ -39,7 +42,7 @@ class VoiceChangeNoticeTest {
     private fun notice(
         moves: List<RetiredVoiceMove>,
         aliases: List<VoiceAlias>,
-        defaultVoiceId: String = heart,
+        defaultVoiceId: String = kiki,
         installed: (String) -> Boolean = { true },
     ) = voiceChangeNotice(moves, aliases, defaultVoiceId, names::get, installed)
 
@@ -58,7 +61,7 @@ class VoiceChangeNoticeTest {
     @Test
     fun `an alias changed since or deleted drops off, and with nothing left the card goes`() {
         val moves = listOf(RetiredVoiceMove("Reading", nicole, bella), RetiredVoiceMove("Gone", nicole, bella))
-        assertNull(notice(moves, listOf(alias("Reading", heart))))
+        assertNull(notice(moves, listOf(alias("Reading", kiki))))
     }
 
     @Test
@@ -107,9 +110,10 @@ class VoiceChangeNoticeTest {
 
     @Test
     fun `a move within an engine the user removed offers no download`() {
+        // #160: Azelma moved to Mary inside Pocket.
         val shown = notice(
-            listOf(RetiredVoiceMove("Reading", nicole, bella)),
-            listOf(alias("Reading", bella)),
+            listOf(RetiredVoiceMove("Reading", azelma, mary)),
+            listOf(alias("Reading", mary)),
             installed = { false },
         )
         assertEquals(emptyList<VoiceChangeDownload>(), shown?.downloads)
@@ -121,7 +125,7 @@ class VoiceChangeNoticeTest {
 
     @Test
     fun `a voice on Kitten until Pocket arrives names both voices and offers Pocket`() {
-        val moves = listOf(RetiredVoiceMove("Reading", bella, rosie, mary), RetiredVoiceMove(null, bella, rosie, mary))
+        val moves = listOf(RetiredVoiceMove("Reading", nicole, rosie, mary), RetiredVoiceMove(null, nicole, rosie, mary))
         val pocket = EngineCatalog.byName(PocketVoiceCatalog.ENGINE)!!
         val shown = notice(moves, listOf(alias("Reading", rosie)), defaultVoiceId = rosie, installed = { it != pocket.name })
         assertEquals(
@@ -136,7 +140,7 @@ class VoiceChangeNoticeTest {
 
     @Test
     fun `beside a voice that can't speak until then, the download doesn't promise speech meanwhile`() {
-        val moves = listOf(RetiredVoiceMove("Reading", bella, rosie, mary), RetiredVoiceMove("News", heart, mary))
+        val moves = listOf(RetiredVoiceMove("Reading", nicole, rosie, mary), RetiredVoiceMove("News", heart, mary))
         val shown = notice(
             moves,
             listOf(alias("Reading", rosie), alias("News", mary)),
@@ -158,7 +162,7 @@ class VoiceChangeNoticeTest {
 
     private val chaowenPack = VoicePackCatalog.ZH_CHAOWEN_MEDIUM
     private val chaowen = VitsVoiceCatalog.voiceId(chaowenPack.id)
-    private val xiaobei = KokoroDirectVoiceCatalog.voiceId("zf_xiaobei")
+    private val xiaobei = RetiredKokoro.voiceId("zf_xiaobei")
 
     @Test
     fun `a VITS voice's download is its pack, a Pocket voice's its engine`() {
@@ -224,7 +228,7 @@ class VoiceChangeNoticeTest {
         val hindi = EngineCatalog.byName(PocketLanguages.HINDI.engine)!!
         val rasa = PocketLanguages.HINDI.voiceId("rasa_female")
         val shown = notice(
-            listOf(RetiredVoiceMove("Reading", KokoroDirectVoiceCatalog.voiceId("hf_alpha"), rosie, rasa)),
+            listOf(RetiredVoiceMove("Reading", RetiredKokoro.voiceId("hf_alpha"), rosie, rasa)),
             listOf(alias("Reading", rosie)),
             installed = { it != hindi.name },
         )
@@ -237,9 +241,9 @@ class VoiceChangeNoticeTest {
 
     @Test
     fun `a voice without a catalog row is named by its key`() {
-        val stray = KokoroDirectVoiceCatalog.voiceId("af_stray")
+        val stray = PocketVoiceCatalog.voiceId("stray")
         val shown = notice(listOf(RetiredVoiceMove("Reading", nicole, stray)), listOf(alias("Reading", stray)))
-        assertEquals("af_stray", shown?.lines?.single()?.voiceName)
+        assertEquals("stray", shown?.lines?.single()?.voiceName)
     }
 
     // -- #206: a voice one language can't speak --------------------------------

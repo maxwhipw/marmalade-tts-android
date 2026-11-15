@@ -15,7 +15,7 @@
     <!-- Empty / status lines -->
     <string name="voices_engine_generic">TTS</string>
     <string name="voices_engine_not_installed">%1$s engine not installed yet — install it from the Engines tab to enable previews.</string>
-    <string name="voices_no_engines_installed">No engines installed yet. Open the Engines tab to install Kokoro or Kitten — voices will appear here once you do.</string>
+    <string name="voices_no_engines_installed">No engines installed yet. Open the Engines tab to install one — voices will appear here once you do.</string>
     <string name="voices_empty_none_installed">No voices installed yet</string>
     <string name="voices_empty_model">This model has no installed voices</string>
     <string name="voices_empty_no_match">No voices match \"%1$s\"</string>

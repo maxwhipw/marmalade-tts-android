@@ -4,8 +4,11 @@ import app.marmalade.tts.audio.EffectBlock
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.RetiredKokoro
+import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.engine.EngineRegistry
+import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.lang.VoiceChoice
 import app.marmalade.tts.playback.OneShotRequest
 import app.marmalade.tts.playback.OneShotVoice
@@ -25,8 +28,11 @@ import org.junit.Test
 class NarratorResolverTest {
 
     private val reverb = listOf<EffectBlock>(EffectBlock.Reverb(50f))
-    private val primary = alias("id-primary", "kokoro-direct-v1_0", "kokoro-direct-v1_0:af_bella", speed = 1.3f, lang = "en-gb")
-    private val zh = alias("id-zh", "kokoro-direct-v1_0", "kokoro-direct-v1_0:zf_xiaoni", speed = 1.1f)
+    private val kitten = KittenDirectVoiceCatalog.ENGINE
+    private val primary = alias("id-primary", kitten, KittenDirectVoiceCatalog.voiceId("Jasper"), speed = 1.3f, lang = "en-us")
+    private val vits = VitsVoiceCatalog.ENGINE
+    private val chaowen = VitsVoiceCatalog.voiceId(VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id)
+    private val zh = alias("id-zh", vits, chaowen, speed = 1.1f)
     private val aliases = mutableMapOf(primary.id to primary, zh.id to zh)
     private var primaryId: String? = primary.id
     private var shareChoice: VoiceChoice = VoiceChoice.Primary
@@ -43,12 +49,12 @@ class NarratorResolverTest {
     fun `an article in the primary alias takes its voice, effect, language and speed`() = runTest {
         val v = resolver.resolve(ResolveTarget.Article(VoiceChoice.Primary, "Hello."))
 
-        assertEquals("kokoro-direct-v1_0", v.engine)
+        assertEquals(kitten, v.engine)
         assertEquals(primary.voiceId, v.voiceId)
         assertEquals(reverb, v.effectBlocks)
-        assertEquals("en-gb", v.phonemizationLanguage)
+        assertEquals("en-us", v.phonemizationLanguage)
         assertEquals(1.3f, v.aliasSpeed)
-        assertEquals(setOf("rules-of-kokoro-direct-v1_0"), v.rules)
+        assertEquals(setOf("rules-of-$kitten"), v.rules)
         assertFalse(v.cloud)
     }
 
@@ -68,16 +74,17 @@ class NarratorResolverTest {
         assertEquals(listOf("Bonjour." to primary.voiceId, "Hello." to primary.voiceId), seen)
     }
 
-    /** #171: an alias start-up hasn't moved off a retired voice yet speaks its replacement, on that engine. */
+    /** #171, #209: an alias start-up hasn't moved off a retired voice yet speaks its replacement, on that engine. */
     @Test
     fun `a retired voice speaks its replacement on the replacement's engine`() = runTest {
         val mary = PocketVoiceCatalog.voiceId("mary")
+        val retired = alias("id-retired", RetiredKokoro.ENGINE, RetiredKokoro.voiceId("af_bella"), speed = 1.3f)
         val live = NarratorResolver(
-            aliasFor = { id -> id?.let { aliases[it] } ?: primaryId?.let { aliases[it] } },
+            aliasFor = { id -> id?.let { aliases[it] } ?: retired },
             blocksFor = { emptyList() },
             shareChoice = { shareChoice },
             rulesFor = { engine -> setOf("rules-of-$engine") },
-            liveVoice = { id -> if (id == primary.voiceId) mary else id },
+            liveVoice = { id -> if (id == retired.voiceId) mary else id },
         )
 
         val v = live.resolve(ResolveTarget.Article(VoiceChoice.Primary, "Hello."))
@@ -110,10 +117,10 @@ class NarratorResolverTest {
     @Test
     fun `an installed voice no alias uses is spoken dry at 1x with the engine's own language detection`() = runTest {
         val v = resolver.resolve(
-            ResolveTarget.Article(VoiceChoice.Installed("kokoro-direct-v1_0:zf_xiaobei", "kokoro-direct-v1_0"), ""),
+            ResolveTarget.Article(VoiceChoice.Installed(chaowen, vits), ""),
         )
 
-        assertEquals("kokoro-direct-v1_0:zf_xiaobei", v.voiceId)
+        assertEquals(chaowen, v.voiceId)
         assertEquals(emptyList<EffectBlock>(), v.effectBlocks)
         assertNull(v.phonemizationLanguage)
         assertEquals(1f, v.aliasSpeed)
@@ -156,7 +163,7 @@ class NarratorResolverTest {
     fun `no expressiveness means the engine default`() = runTest {
         assertNull(resolver.resolve(ResolveTarget.Article(VoiceChoice.Primary, "")).expressiveness)
         val installed = resolver.resolve(
-            ResolveTarget.Article(VoiceChoice.Installed("kokoro-direct-v1_0:zf_xiaobei", "kokoro-direct-v1_0"), ""),
+            ResolveTarget.Article(VoiceChoice.Installed(chaowen, vits), ""),
         )
         assertNull(installed.expressiveness)
     }
@@ -166,15 +173,15 @@ class NarratorResolverTest {
     fun `a routed one-shot with no alias speaks its fallback`() = runTest {
         primaryId = null
         val fallback = OneShotVoice.Explicit(
-            KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
+            PocketVoiceCatalog.voiceId("mary"),
             reverb,
             speed = 0.8f,
-            engine = "kokoro-direct-v1_0",
+            engine = PocketVoiceCatalog.ENGINE,
         )
 
         val v = resolver.resolve(oneShot(OneShotVoice.Routed(VoiceChoice.Primary, fallback)))
 
-        assertEquals("kokoro-direct-v1_0", v.engine)
+        assertEquals(PocketVoiceCatalog.ENGINE, v.engine)
         assertEquals(reverb, v.effectBlocks)
         assertEquals(0.8f, v.aliasSpeed)
     }
@@ -191,11 +198,11 @@ class NarratorResolverTest {
 
     @Test
     fun `a shared text moved to an installed voice is spoken dry at 1x`() = runTest {
-        shareChoice = VoiceChoice.Installed("kokoro-direct-v1_0:zf_xiaobei", "kokoro-direct-v1_0")
+        shareChoice = VoiceChoice.Installed(chaowen, vits)
 
         val v = resolver.resolve(oneShot(OneShotVoice.LanguageAware()))
 
-        assertEquals("kokoro-direct-v1_0:zf_xiaobei", v.voiceId)
+        assertEquals(chaowen, v.voiceId)
         assertEquals(emptyList<EffectBlock>(), v.effectBlocks)
         assertEquals(1f, v.aliasSpeed)
         assertNull(v.phonemizationLanguage)
@@ -223,7 +230,7 @@ class NarratorResolverTest {
     @Test
     fun `a preview's sample plays only for the voice asked for, with its engine installed`() = runTest {
         val bella = primary.voiceId
-        val retired = "kokoro-direct-v1_0:af_retired"
+        val retired = RetiredKokoro.voiceId("af_bella")
         var installed = true
         val asked = mutableListOf<Pair<String, String>>()
         val samples = NarratorResolver(

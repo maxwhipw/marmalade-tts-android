@@ -6,8 +6,8 @@ import kotlinx.coroutines.flow.flow
 /**
  * Engine-agnostic TTS surface.
  *
- * Every engine (Kokoro Direct, Kitten Direct, Pocket TTS — all running on
- * Microsoft `onnxruntime-android` directly) implements this contract so
+ * Every engine (Kitten Direct, Pocket TTS, VITS — all running on
+ * Microsoft `onnxruntime-android` directly — and the cloud engine) implements this contract so
  * the synthesis pipeline can route to any of them through one interface.
  *
  * Implementations must be thread-safe — [synthesize] runs on
@@ -40,8 +40,6 @@ interface TtsEngine {
      *  - Kitten Direct: 255 — clause chunks; one that still overflows
      *    the model's token cap is re-split in the engine rather than
      *    truncated.
-     *  - Kokoro Direct: unlimited here — it sizes chunks by its own token
-     *    count (`TextChunker.planByTokens`).
      *  - VITS: 400.
      *  - Cloud API: 1000 per HTTP request (providers cap at 4096).
      *  - Pocket TTS: unlimited here — it chunks by tokenizer count itself.
@@ -111,11 +109,9 @@ interface TtsEngine {
      *
      * [phonemizationLanguage] is an optional espeak voice/language code
      * (e.g. `"en-us"`, `"ja"`, `"cmn"`) — when non-null, engines that
-     * use espeak (KokoroDirect, KittenDirect) override their voice's
-     * natural language with this. null means "engine decides" — for
-     * KokoroDirect that's per-voice via `espeakVoiceFor(voiceKey)`,
-     * for everyone else it's a no-op. Sherpa-backed engines have their
-     * lexicon baked in and ignore this field.
+     * use espeak (KittenDirect) override their voice's natural language
+     * with this. null means "engine decides"; for the other engines it's
+     * a no-op.
      *
      * [expressiveness] is the alias's sampling setting
      * ([app.marmalade.tts.data.Expressiveness]); null = engine default.
@@ -160,7 +156,7 @@ interface TtsEngine {
      *
      * Default implementation emits the full synth result as a single
      * element — back-compatible for engines whose pipeline can't
-     * produce partial output (Kokoro Direct + Kitten Direct fall here:
+     * produce partial output (Kitten Direct falls here:
      * each ORT run is a single-shot call).
      * PocketEngine overrides this to emit per-chunk during the
      * autoregressive loop, cutting time-to-first-audio.
@@ -203,7 +199,7 @@ interface TtsEngine {
      *
      * Default implementation measures only the coarse wall-clock spans
      * (load, total) — adequate for engines whose synth pipeline is a
-     * single opaque ORT call (Kokoro Direct + Kitten Direct fall here).
+     * single opaque ORT call (Kitten Direct falls here).
      *
      * Engines that own their inference pipeline (currently
      * [app.marmalade.tts.engine.PocketEngine]) override this to attach

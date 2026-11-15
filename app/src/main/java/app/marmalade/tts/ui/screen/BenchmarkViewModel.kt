@@ -5,16 +5,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.marmalade.tts.R
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.engine.EnginePhaseTimings
 import app.marmalade.tts.engine.PhaseSpan
 import app.marmalade.tts.engine.PocketEngine
 import app.marmalade.tts.engine.kitten.KittenDirectEngine
-import app.marmalade.tts.engine.kokoro.KokoroDirectEngine
-import app.marmalade.tts.engine.kokoro.KokoroGermanEngine
 import app.marmalade.tts.engine.vits.VitsDirectEngine
 import app.marmalade.tts.engine.TtsEngine
 import app.marmalade.tts.install.EngineCatalog
@@ -37,7 +33,7 @@ import kotlinx.coroutines.withContext
 // surfaces the results as a row-per-engine table for visual A/B.
 //
 // Pocket gets a deep phase split (voice-encode / tokenize / flow-lm
-// phases / decoder); the Kokoro/Kitten direct engines just get load +
+// phases / decoder); the other engines just get load +
 // total + realtime ratio (their synth runs as one opaque ORT call from
 // our side).
 //
@@ -48,8 +44,6 @@ import kotlinx.coroutines.withContext
 
 @HiltViewModel
 class BenchmarkViewModel @Inject constructor(
-    private val kokoroDirect: KokoroDirectEngine,
-    private val kokoroGerman: KokoroGermanEngine,
     private val kittenDirect: KittenDirectEngine,
     private val pocket: PocketEngine,
     private val vits: VitsDirectEngine,
@@ -66,9 +60,6 @@ class BenchmarkViewModel @Inject constructor(
      * all it takes to make it benchable.
      */
     private val engineHandles: Map<String, Pair<TtsEngine, String>> = mapOf(
-        // Kokoro's first offered voice: its English ones retired (#171).
-        KokoroDirectVoiceCatalog.ENGINE to (kokoroDirect to KokoroDirectVoiceCatalog.voices.first().id),
-        KokoroGermanVoiceCatalog.ENGINE to (kokoroGerman to KokoroGermanVoiceCatalog.DEFAULT_VOICE_ID),
         KittenDirectVoiceCatalog.ENGINE to (kittenDirect to KittenDirectVoiceCatalog.DEFAULT_VOICE_ID),
         PocketVoiceCatalog.ENGINE to (pocket to PocketVoiceCatalog.DEFAULT_VOICE_ID),
         VitsVoiceCatalog.ENGINE to (vits to VitsVoiceCatalog.DEFAULT_VOICE_ID),
@@ -169,7 +160,7 @@ class BenchmarkViewModel @Inject constructor(
                 } finally {
                     // Release before moving to the next engine so only ONE model
                     // is resident at a time. Otherwise benching N engines piles N
-                    // models into RAM (Kokoro Direct alone is ~480 MB) → zram
+                    // models into RAM (a Pocket engine alone is ~500 MB) → zram
                     // thrash that under-reports every engine's real, single-engine
                     // speed (the Speak screen only ever holds one). The next
                     // engine reloads cleanly on its own ensureModelLoaded().
@@ -245,19 +236,14 @@ class BenchmarkViewModel @Inject constructor(
     }
 
     /**
-     * Kokoro quantisation bench — see [KokoroQuantBench]. Independent of the
+     * Pocket quantisation bench — see [PocketQuantBench]. Independent of the
      * engine bench above: it talks to ORT directly with side-loaded model
-     * files, so no engine selection applies. Results stream in per variant
-     * (the last variant can take the process down by design — see the q8f16
-     * crash guard), so each one is published the moment it lands.
+     * files, so no engine selection applies. Results stream in per variant,
+     * so each one is published the moment it lands.
      */
     init {
         // Surface the previous quant-bench run — a native crash mid-bench
         // kills the process, so the disk copy is the only surviving record.
-        val persisted = KokoroQuantBench.loadPersisted(appContext)
-        if (persisted.isNotEmpty()) {
-            _state.update { it.copy(quantResults = persisted) }
-        }
         val pocketPersisted = PocketQuantBench.loadPersisted(appContext)
         if (pocketPersisted.isNotEmpty()) {
             _state.update { it.copy(pocketQuantResults = pocketPersisted) }
@@ -294,36 +280,6 @@ class BenchmarkViewModel @Inject constructor(
         }
     }
 
-    fun runQuantBench() {
-        if (_state.value.quantRunning) return
-        _state.update {
-            it.copy(
-                quantRunning = true,
-                quantResults = emptyList(),
-                quantError = null,
-                quantStatus = appContext.getString(R.string.bench_quant_starting),
-            )
-        }
-        viewModelScope.launch {
-            // Free the engine-held Kokoro session first — otherwise the bench's
-            // own session doubles the ~310 MB fp32 footprint and every variant
-            // measures a zram-thrashing phone instead of the model.
-            runCatching { withContext(Dispatchers.IO) { kokoroDirect.release() } }
-            val out = ArrayList<KokoroQuantBench.VariantResult>()
-            val fatal = KokoroQuantBench.run(
-                ctx = appContext,
-                onProgress = { s -> _state.update { it.copy(quantStatus = s) } },
-                onVariant = { r ->
-                    out.add(r)
-                    _state.update { it.copy(quantResults = out.toList()) }
-                },
-            )
-            _state.update {
-                it.copy(quantRunning = false, quantStatus = null, quantError = fatal)
-            }
-        }
-    }
-
     private fun installedEngineNames(): List<String> =
         engineProfiles.filter { it.engine.isInstalled() }.map { it.engineName }
 }
@@ -344,13 +300,6 @@ data class BenchmarkState(
     val running: Boolean = false,
     val currentlyRunning: String? = null,
     val error: String? = null,
-    // -- Kokoro quant bench (independent section on the same screen) ----------
-    val quantRunning: Boolean = false,
-    /** Variant/text currently under measurement, for the button label. */
-    val quantStatus: String? = null,
-    val quantResults: List<KokoroQuantBench.VariantResult> = emptyList(),
-    /** Set when the bench couldn't start at all (Kokoro Direct not installed). */
-    val quantError: String? = null,
     // -- Pocket quant bench (independent section on the same screen) -----------
     val pocketQuantRunning: Boolean = false,
     val pocketQuantStatus: String? = null,
@@ -390,8 +339,7 @@ data class BenchmarkResult(
 //
 // Pocket's `max_token_per_chunk = 50` means Medium + Long will skip words
 // or mangle output until the sentence chunker lands (Pocket can natively
-// only handle the Short preset). The Kokoro/Kitten direct engines handle
-// arbitrary lengths natively.
+// only handle the Short preset). Kitten handles arbitrary lengths natively.
 //
 // Picked text: John 3:16 / Psalm 23 / 1 Corinthians 13. Public-domain
 // (KJV), familiar enough for ear-testing across many runs, varied

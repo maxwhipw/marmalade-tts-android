@@ -114,7 +114,6 @@ object LicenseCatalog {
         // text with the correct copyright holder.
         License("MIT", null, "https://opensource.org/license/mit"),
         License("BSD-3-Clause", null, "https://opensource.org/license/bsd-3-clause"),
-        License("Modified BSD", null, "https://open-jtalk.sourceforge.net/"),
         // Embeds Unicode, Inc.'s copyright in the body, like MIT/BSD.
         License(
             "Unicode-DFS-2016", null,
@@ -335,84 +334,18 @@ object LicenseCatalog {
             textAsset = "mecab.txt",
         ),
         Component(
-            key = "cutlet",
-            name = "cutlet", role = "Japanese G2P tables (via misaki's cutlet.py)",
-            shipsIn = "APK (source)",
-            licenseId = "MIT",
-            copyright = listOf("Copyright (c) 2020 Paul O'Leary McCann"),
-            textAsset = "cutlet.txt",
-            note = "misaki's cutlet.py, which the Kotlin port of the Japanese " +
-                "G2P tables follows, is adapted from polm/cutlet.",
-        ),
-        Component(
-            key = "kokoro",
-            name = "Kokoro-82M", role = "Neural voice model",
-            shipsIn = "Engine bundle; $AUDITION_SAMPLES",
-            licenseId = "Apache-2.0",
-            copyright = listOf(
-                "Copyright (c) hexgrad and contributors",
-                "English text encoder: Copyright (c) 2026 marmalade-tts contributors",
-            ),
-            note = "The shipped model is Marmalade's selectively int8-" +
-                "quantized build of the ONNX export from " +
-                "github.com/thewh1teagle/kokoro-onnx, as packaged for " +
-                "multilingual use by k2-fsa/sherpa-onnx. The per-node " +
-                "quantization-sensitivity method follows Adrian Lyjak's " +
-                "Kokoro quantization write-up (adrianlyjak.com). From " +
-                "download v26 the model is cut into parts so it can " +
-                "stream, its text encoder (ALBERT) is stored mostly as " +
-                "8-bit integers, and English text is read by a smaller " +
-                "encoder Marmalade trained to give the same output, on " +
-                "public-domain and CC0 text. The app offers 6 of the " +
-                "model's 53 voices.",
-        ),
-        Component(
-            key = "kokoro-de",
-            name = "Thorsten-Voice/Kokoro (German fine-tune)",
-            role = "Neural voice model (German)",
-            shipsIn = "Engine bundle; $AUDITION_SAMPLES",
-            licenseId = "Apache-2.0",
-            copyright = listOf(
-                "Copyright (c) Thorsten Müller (Thorsten-Voice)",
-                "Base model: Copyright (c) hexgrad and contributors",
-            ),
-            note = "A German fine-tune of hexgrad/Kokoro-82M, released by the " +
-                "Thorsten-Voice project under Apache-2.0 \"consistent with the " +
-                "base Kokoro-82M model and the CC0-licensed Thorsten-Voice " +
-                "dataset used for fine-tuning\". The shipped model.onnx is " +
-                "Marmalade's static-QDQ int8 build of the k2-fsa/sherpa-onnx " +
-                "ONNX export of that checkpoint. From download v28 the model " +
-                "is cut into parts so it can stream, and its text encoder " +
-                "(ALBERT) is stored mostly as 8-bit integers.",
-        ),
-        Component(
-            key = "misaki-cutlet",
-            name = "misaki / cutlet (Kotlin port)",
-            role = "Japanese G2P tables", shipsIn = "APK (source)",
-            licenseId = "Apache-2.0",
-            copyright = listOf(
-                "Kotlin port: Copyright (c) 2026 marmalade-tts contributors",
-                "Ported from misaki's cutlet.py — Copyright (c) hexgrad (Apache-2.0)",
-                "cutlet.py adapted from polm/cutlet — Copyright (c) 2020 " +
-                    "Paul O'Leary McCann (MIT)",
-            ),
-            note = "Clean-room port — no upstream code copied; only the " +
-                "algorithm and mapping tables are reimplemented.",
-        ),
-        Component(
             key = "misaki-de",
-            name = "misaki (German G2P port)",
-            role = "German phonemization tables", shipsIn = "APK (source)",
+            name = "misaki (German text normalizer port)",
+            role = "German text normalization", shipsIn = "APK (source)",
             licenseId = "Apache-2.0",
             copyright = listOf(
                 "Kotlin port: Copyright (c) 2026 marmalade-tts contributors",
                 "Ported from semidark/misaki, a fork of hexgrad/misaki (Apache-2.0)",
-                "Override lexicon originates from kikiri-tts PR #28 (author dida-80b)",
             ),
-            note = "Clean-room Kotlin port of the German DEG2P pipeline (text " +
-                "normalizer + pronunciation-override lexicon) that drives the " +
-                "app's espeak-de path for the native German Kokoro engine — no " +
-                "upstream code copied, only the algorithm and tables.",
+            note = "Clean-room Kotlin port of the German text normalizer of " +
+                "misaki's DEG2P pipeline, which spells out numbers, dates and " +
+                "the like for Pocket German — no upstream code copied, only " +
+                "the algorithm and tables.",
         ),
         Component(
             key = "kittentts",
@@ -605,30 +538,6 @@ object LicenseCatalog {
             copyright = listOf("波音リツ — カノン (https://www.canon-voice.com/)"),
             textAsset = "pocket-ritsu.txt",
             note = "Commercial use and redistribution allowed; no credit required, given anyway.",
-        ),
-        Component(
-            key = "openjtalk-dict",
-            name = "open_jtalk dictionary", role = "Japanese MeCab dictionary",
-            shipsIn = "Engine bundle",
-            licenseId = "Modified BSD",
-            copyright = listOf(
-                "Copyright (c) 2009 Nara Institute of Science and Technology (NAIST)",
-                "Copyright (c) 2011-2017 The UniDic Consortium",
-                "Copyright (c) 2008-2016 Nagoya Institute of Technology",
-            ),
-            textAsset = "openjtalk-dict.txt",
-        ),
-        Component(
-            key = "lexicon-zh",
-            name = "lexicon-zh (Mandarin G2P table)",
-            role = "Han→IPA Mandarin lexicon (Kokoro Chinese)",
-            shipsIn = "Engine bundle",
-            licenseId = "CC-BY-SA-4.0",
-            copyright = listOf(
-                "Phrase pinyin data may derive in part from CC-CEDICT — (c) MDBG, cc-cedict.org",
-                "Table generated via misaki + pypinyin (MIT)",
-            ),
-            note = "Treated as share-alike CC-BY-SA-4.0 as a precaution: the origin of pypinyin's phrase data is unproven.",
         ),
         Component(
             key = "androidx",

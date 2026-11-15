@@ -64,7 +64,6 @@ class LanguageVoiceSelector internal constructor(
         // one non-English language, else the system locale's (#134).
         val prior = route.priorFor(
             engine = primary?.engine ?: KittenDirectVoiceCatalog.ENGINE,
-            voiceId = primaryVoiceId,
             stored = primary?.phonemizationLanguage,
             voiceLanguage = primaryVoice?.let(VoiceForLanguage::spokenLanguage),
         )

@@ -11,7 +11,6 @@ import org.junit.Test
  * rather than failing, which is the right runtime behaviour and a
  * terrible failure mode to debug: a missing entry doesn't crash, doesn't
  * log, and doesn't even sound broken — the phoneme simply isn't spoken.
- * Kokoro and Kitten share this table, so one bad entry hits both.
  *
  * The language audit (docs/LANGUAGE-AUDIT-2026-07.md, 2026-07-27) found
  * three, all confirmed against the shipped bundle's own `tokens.txt`.

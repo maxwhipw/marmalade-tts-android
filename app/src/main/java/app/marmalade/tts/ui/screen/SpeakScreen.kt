@@ -515,7 +515,7 @@ private fun statusText(state: PlaybackState, installCta: String): String = when 
  * Build the "Tap to install <engine>" call-to-action for the model-missing
  * state. Resolves the engine from the currently-selected voice via
  * [EngineCatalog] so the copy stays correct when the user switches between
- * Kokoro and Kitten voices. Falls back to a neutral "a TTS engine" label
+ * Kitten and Pocket voices. Falls back to a neutral "a TTS engine" label
  * when no voice is resolved yet (initial-load flicker) or the engine
  * isn't in the catalog (would be a bug, but the neutral copy is safe).
  */

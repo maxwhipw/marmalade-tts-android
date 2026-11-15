@@ -2,7 +2,6 @@ package app.marmalade.tts.perf
 
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
-import app.marmalade.tts.data.PreferredEngine
 import app.marmalade.tts.install.EngineDescriptor
 import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.lang.UserLanguages
@@ -113,18 +112,15 @@ data class LocaleRecommendation(
  *    else Kitten (#19). With no probe signal, the catalog's
  *    static pick (Kitten).
  *  - **Any other language**: only engines that speak it natively
- *    ([EngineDescriptor.languageCodes]); the accented tier
- *    ([EngineDescriptor.partialLanguageCodes]) is never recommended (Max,
- *    2026-09-20). Best first: the engine of the language's preferred voice
- *    pack (Mandarin: VITS with chaowen, #173), then a Kokoro trained on the
- *    language alone (Kokoro German), then the multilingual Kokoro, then the language's own Pocket,
- *    then anything else. Pocket moves to the front for a language that
- *    [PocketLanguages.PREFERRED_ENGINE] sets to Pocket or leaves out (#99
- *    decision 1, open). The first predicted to keep up
- *    ([EngineRecommender.RECOMMENDED_MAX_RTF]) is the pick; when none does,
- *    the fastest, because an engine that speaks the language beats one that
- *    can't (the card then also warns that it may be slow). With no probe
- *    signal, the best.
+ *    ([EngineDescriptor.languageCodes]); an accented reading (Kitten on
+ *    auto) is never recommended (Max, 2026-09-20). Best first: the engine of
+ *    the language's preferred voice pack (Mandarin: VITS with chaowen, #173),
+ *    then the language's own Pocket (the only choice for every language
+ *    Kokoro served until #209 removed it), then anything else. The first
+ *    predicted to keep up ([EngineRecommender.RECOMMENDED_MAX_RTF]) is the
+ *    pick; when none does, the fastest, because an engine that speaks the
+ *    language beats one that can't (the card then also warns that it may be
+ *    slow). With no probe signal, the best.
  *  - **A language nothing speaks** gets no pick and is named in
  *    [LocaleRecommendation.unspoken]. When that is every language, each
  *    gets the English pick, flagged ([LanguagePick.native] false), and the
@@ -143,7 +139,6 @@ object LanguageRecommender {
         languages: List<Locale>,
         probe: DeviceProbe?,
         offered: List<EngineDescriptor>,
-        preferred: Map<String, PreferredEngine> = PocketLanguages.PREFERRED_ENGINE,
         guesses: Boolean = SpeedGuess.ENABLED,
     ): LocaleRecommendation {
         val speed = probe?.takeIf { guesses }?.let { EngineRecommender.recommend(it, offered.map { d -> d.name }) }
@@ -156,7 +151,7 @@ object LanguageRecommender {
         val picks = distinct.mapNotNull { locale ->
             val code = UserLanguages.code(locale)
             if (code == "en") return@mapNotNull LanguagePick(locale, english, native = true)
-            val native = speakers.getValue(locale).sortedBy { preference(it, code, PocketLanguages.prefersPocket(code, preferred)) }
+            val native = speakers.getValue(locale).sortedBy { preference(it, code) }
             val pick = when {
                 native.isEmpty() -> return@mapNotNull null
                 signal == null -> native.first()
@@ -177,7 +172,7 @@ object LanguageRecommender {
         return LocaleRecommendation(distinct.map { LanguagePick(it, english, native = false) }, speed, signal, unspoken, englishEngines)
     }
 
-    /** [d] natively speaks the language [code] ([UserLanguages.code]); never the accented tier. */
+    /** [d] natively speaks the language [code] ([UserLanguages.code]); an accented reading doesn't count. */
     private fun speaks(d: EngineDescriptor, code: String): Boolean =
         d.languageCodes.any { UserLanguages.code(it) == code }
 
@@ -185,21 +180,12 @@ object LanguageRecommender {
      * Lower is better among the engines that speak a language [code]: the
      * engine of its preferred voice pack first ([VoicePackCatalog.PREFERRED_PACK]:
      * Mandarin's chaowen, which installing for the language fetches, #173),
-     * then its Pocket and the Kokoros (one-language Kokoro German before
-     * Kokoro), in the order [PocketLanguages.prefersPocket] gives ([pocketFirst]).
+     * then its Pocket.
      */
-    private fun preference(d: EngineDescriptor, code: String, pocketFirst: Boolean): Int {
-        if (VoicePackCatalog.PREFERRED_PACK[code]?.let { VoicePackCatalog.packFor(d.name, code)?.id == it } == true) return -1
-        val kokoro = when {
-            !d.name.startsWith("kokoro") -> null
-            d.languageCodes.size == 1 -> 0
-            else -> 1
-        }
-        return when {
-            PocketLanguages.isPocket(d.name) -> if (pocketFirst) 0 else 2
-            kokoro != null -> kokoro + if (pocketFirst) 1 else 0
-            else -> 3
-        }
+    private fun preference(d: EngineDescriptor, code: String): Int = when {
+        VoicePackCatalog.PREFERRED_PACK[code]?.let { VoicePackCatalog.packFor(d.name, code)?.id == it } == true -> -1
+        PocketLanguages.isPocket(d.name) -> 0
+        else -> 1
     }
 
     private const val KITTEN = KittenDirectVoiceCatalog.ENGINE

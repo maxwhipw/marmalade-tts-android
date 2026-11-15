@@ -91,14 +91,14 @@ class MarmaladeSynthServiceTest {
     /** No voice named: the primary alias, with the caller's own extras if no alias is set. */
     @Test
     fun `no voice goes to the primary alias, the caller's extras as the fallback`() {
-        val voice = parse { putExtra(MarmaladeSynthService.EXTRA_ENGINE, "kokoro-direct-v1_0") }.request.voice
+        val voice = parse { putExtra(MarmaladeSynthService.EXTRA_ENGINE, "pocket-tts-en-v2026_04") }.request.voice
 
         assertEquals(
             OneShotVoice.Routed(
                 VoiceChoice.Primary,
                 fallback = OneShotVoice.Explicit(
                     voiceId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
-                    engine = "kokoro-direct-v1_0",
+                    engine = "pocket-tts-en-v2026_04",
                 ),
             ),
             voice,

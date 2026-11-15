@@ -15,7 +15,7 @@
     <!-- Empty / status lines -->
     <string name="voices_engine_generic">TTS</string>
     <string name="voices_engine_not_installed">%1$s エンジンはまだインストールされていません。試聴するには、エンジンタブからインストールしてください。</string>
-    <string name="voices_no_engines_installed">エンジンがまだインストールされていません。エンジンタブを開いて Kokoro または Kitten をインストールすると、ここにボイスが表示されます。</string>
+    <string name="voices_no_engines_installed">エンジンがまだインストールされていません。エンジンタブを開いてエンジンをインストールすると、ここにボイスが表示されます。</string>
     <string name="voices_empty_none_installed">ボイスがまだインストールされていません</string>
     <string name="voices_empty_model">このモデルにはインストール済みのボイスがありません</string>
     <string name="voices_empty_no_match">「%1$s」に一致するボイスはありません</string>

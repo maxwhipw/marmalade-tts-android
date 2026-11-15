@@ -1,6 +1,6 @@
 package app.marmalade.tts.preprocessing
 
-import app.marmalade.tts.data.KokoroDirectVoiceCatalog
+import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -22,6 +22,11 @@ import org.robolectric.RobolectricTestRunner
  *   paragraphs ("\n\n") for the chunkers. We check `want`, which is ours.
  * - The last three rows came from the CLI (its #52 round 2: the "!" of an
  *   image link isn't the code's punctuation); #147 mirrored that fix.
+ * - The non-English row ("non-English utterances skip code too") names the
+ *   CLI's `kokoro` engine. The app removed Kokoro (#209), so here it runs as
+ *   French on Kitten, which narrows a non-English utterance to the same
+ *   structural rules Kokoro did ([EngineProfiles.forUtterance]); the
+ *   fixture stays verbatim.
  *
  * `org.json` needs Robolectric (the plain-JVM stub returns empty objects).
  */
@@ -45,18 +50,18 @@ class CodeRuleParityTest {
 
     /** The fixture's engine names, as our engine ids. */
     private fun engineId(name: String?) = when (name) {
-        "kitten" -> "kitten-direct-v0_8"
-        "kokoro" -> KokoroDirectVoiceCatalog.ENGINE
+        "kitten" -> KittenDirectVoiceCatalog.ENGINE
         else -> error("unknown fixture engine $name")
     }
 
     private fun run(row: Row): String = when (row.run) {
         "profile" -> preprocessor.apply(row.input, EngineProfiles.defaultsFor(engineId(row.engine)))
-        // The fixture's non-English row is French text on Kokoro.
+        // The fixture's non-English row is French text on the CLI's Kokoro;
+        // here Kitten reads it as French (see the class comment).
         "nonEnglish" -> {
-            val engine = engineId(row.engine)
+            val engine = KittenDirectVoiceCatalog.ENGINE
             val rules = EngineProfiles.forUtterance(
-                engine, "kokoro-direct-v1_0:ff_siwis", EngineProfiles.defaultsFor(engine), "fr-fr", row.input,
+                engine, KittenDirectVoiceCatalog.DEFAULT_VOICE_ID, EngineProfiles.defaultsFor(engine), "fr-fr",
             )
             preprocessor.apply(row.input, rules)
         }

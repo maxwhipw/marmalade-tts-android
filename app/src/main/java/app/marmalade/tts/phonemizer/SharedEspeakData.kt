@@ -101,16 +101,16 @@ class SharedEspeakData internal constructor(
 
         /**
          * Files a usable seed must contain: the phoneme tables plus one dict
-         * per language Kokoro actually feeds through espeak. Doubling as the
+         * per language Kokoro fed through espeak (an auto-detect Kitten alias
+         * still can, #209 removed Kokoro). Doubling as the
          * post-copy integrity check and the fast-path staleness probe — a
          * partially deleted tree re-seeds even with a matching marker.
          */
         private val REQUIRED_FILES = listOf(
             "phondata", "phonindex", "phontab", "intonations",
             "en_dict", "es_dict", "fr_dict", "hi_dict", "it_dict", "pt_dict",
-            // Partial-support tier (Max, 2026-09-20): the Kokoro voices
-            // phonemize German and Bulgarian (accented). Their dicts must be
-            // present for that path to work.
+            // Kokoro's partial-support tier (Max, 2026-09-20): German and
+            // Bulgarian, which Kitten on auto still reads (accented).
             "de_dict", "bg_dict",
         )
 

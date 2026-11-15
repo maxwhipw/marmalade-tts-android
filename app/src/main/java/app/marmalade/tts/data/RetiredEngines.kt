@@ -67,7 +67,7 @@ data class Retirement(val target: String, val fallbacks: List<String> = emptyLis
  * download without Mary, a VCTK woman takes Jenny, then Kitten's Rosie, and
  * without those waits on Mary.
  */
-private fun pocketRetirement(target: String): Retirement {
+internal fun pocketRetirement(target: String): Retirement {
     val engine = target.substringBefore(':')
     val gender = SharedVoices.byKey(target.substringAfter(':'))?.gender
     return Retirement(target, PocketLanguages.fallbackKeysFor(engine, gender).map { "$engine:$it" } - target)
@@ -77,8 +77,9 @@ private fun pocketRetirement(target: String): Retirement {
  * Every catalog's retired voices (retired id → [Retirement]): what
  * [migrateRetiredVoices] applies at start, what system TTS and the in-app
  * resolver speak a voice id naming a retired voice with ([liveVoiceId]).
- * Kokoro's go to other engines (#171); the rest stay on their own, the
- * shared voices that left the library (#175) included.
+ * Kokoro's go to other engines (#171, #209: Kokoro is gone, its ids stay
+ * here); the rest stay on their own, the shared voices that left the
+ * library (#175) included.
  */
 internal val allRetirements: Map<String, Retirement> =
     (
@@ -87,7 +88,7 @@ internal val allRetirements: Map<String, Retirement> =
             SharedVoices.retiredVoices
         ).mapValues { (_, to) -> pocketRetirement(to) } +
         VitsVoiceCatalog.retiredVoices.mapValues { (_, to) -> Retirement(to) } +
-        KokoroDirectVoiceCatalog.retirements
+        RetiredKokoro.retirements
 
 /**
  * Delete the Pocket voice rows their engine no longer offers (#175: a voice
@@ -217,6 +218,35 @@ internal suspend fun promoteRetiredVoiceFallbacks(
 }
 
 private fun engineOf(voiceId: String): String = voiceId.substringBefore(':')
+
+/**
+ * The downloads of engines the app no longer has (#209: Kokoro, 306 MB, and
+ * Kokoro German, 171 MB). Nothing can speak with them: every voice of theirs
+ * is retired ([allRetirements]), and with their descriptors gone no screen
+ * lists them, so the user couldn't remove them. Kitten Mini's bundle went
+ * the same way in 1.0.0-beta.1.
+ */
+object RetiredEngineFiles {
+
+    val ENGINES: List<String> = RetiredKokoro.ENGINES
+
+    /**
+     * Delete what [engines] left under [filesDir]`/engines/`: the bundle and
+     * any half-finished install or moved-aside copy of it, every name
+     * `<engine>` or `<engine>.…` (the installer's `.tmp`, `.archive.tmp` and
+     * `.old` names). Returns the bytes freed, 0 when nothing was there: one
+     * directory listing per start once it's done.
+     */
+    fun delete(filesDir: File, engines: List<String> = ENGINES): Long {
+        val root = File(filesDir, "engines")
+        val leftovers = root.listFiles { file -> engines.any { file.name == it || file.name.startsWith("$it.") } }
+            ?: return 0L
+        return leftovers.sumOf { dir ->
+            val size = dir.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
+            if (dir.deleteRecursively()) size else 0L
+        }
+    }
+}
 
 /**
  * One thing start-up moved off a retired voice: the alias named

@@ -113,16 +113,6 @@ Full detail, including the MIT notice for the weights:
 
 ## Neural voice models
 
-- **Kokoro-82M** — Kokoro TTS model. Apache-2.0. From engine bundle
-  v26, English text is read by a smaller text encoder trained by
-  Marmalade to stand in for Kokoro's ALBERT, on public-domain books
-  (PG-19) and CC0 sentences (Common Voice sentence collector).
-- **Thorsten-Voice/Kokoro** — the native German engine (`kokoro-de-v1_0`)
-  is a German fine-tune of Kokoro-82M by **Thorsten Müller** (the
-  **Thorsten-Voice** project), trained on his own studio recordings —
-  the **Thorsten-Voice dataset**, which he recorded and released
-  **CC0** himself. **Apache-2.0**.
-  https://huggingface.co/Thorsten-Voice/Kokoro
 - **KittenTTS** (nano) — KittenML. Apache-2.0. The download (since
   engines v31; the APK's copy up to 1.3.x) uses a smaller text encoder
   trained by Marmalade to stand in for Kitten's ALBERT, on public-domain
@@ -155,37 +145,44 @@ Full detail, including the MIT notice for the weights:
 
 ## Phonemization
 
-- **espeak-ng** — multilingual G2P, used by the Kitten, Kokoro, Kokoro
-  German and VITS Marmalade engines (GPL-3.0-or-later). The library and
+- **espeak-ng** — multilingual G2P, used by the Kitten and VITS Marmalade
+  engines (GPL-3.0-or-later). The library and
   its full dictionaries are both built from source into the APK. Thanks
   to Jonathan Duddington, Reece H. Dunn, Juho Hiltunen, NV Access
   (speechPlayer) and every other espeak-ng contributor. See NOTICE.
 - **Unicode Character Database** — Unicode, Inc. (Unicode-DFS-2016).
   espeak-ng's ucd-tools carries tables generated from it, compiled into
   the APK.
-- **Open JTalk** + **MeCab** + **NAIST Japanese Dictionary** — Japanese
-  text-analysis frontend, vendored from source and compiled in (BSD-3 /
-  Modified BSD). The Kotlin G2P that drives it is informed by **r9y9**'s
-  `pyopenjtalk` and the **misaki** Japanese frontend.
-- **misaki** / **cutlet** — Japanese G2P; our `CutletJaG2P` is a
-  clean-room Kotlin port of misaki's `cutlet.py` (hexgrad, Apache-2.0),
-  which is itself adapted from **cutlet** by Paul O'Leary McCann
-  (polm/cutlet, MIT).
-- **misaki (German)** — the German G2P behind the native German Kokoro
-  engine (text normalizer + pronunciation-override lexicon) is a
-  clean-room Kotlin port of the DEG2P pipeline from
+- **Open JTalk** + **MeCab** — Japanese text-analysis frontend, vendored
+  from source and compiled in (BSD-3). Nothing in the app calls it since
+  Kokoro's removal in 1.4.0.
+- **misaki (German)** — the German text normalizer Pocket German uses is
+  a clean-room Kotlin port of the DEG2P normalizer from
   **semidark/misaki**, a fork of **hexgrad/misaki** (both **Apache-2.0**).
-  The override lexicon originates from **kikiri-tts** PR #28 (author
-  dida-80b). No upstream code is copied — only the algorithm and tables.
-- **pypinyin** — Mandarin pinyin conventions informing the `lexicon-zh`
-  path (MIT). Its phrase data may derive in part from **CC-CEDICT**
-  (© [MDBG](https://cc-cedict.org), **CC-BY-SA-4.0**; unproven), so as a
-  precaution the bundled `lexicon-zh.txt` is treated as CC-BY-SA —
-  attributed here and in [`LICENSES/kokoro-direct.md`](LICENSES/kokoro-direct.md).
+  No upstream code is copied — only the algorithm and tables.
 
 - **Project Gutenberg** — the public-domain books the language detector's
   trigram table is trained on, listed in
   [`LICENSES/langdetect.md`](LICENSES/langdetect.md).
+
+## Shipped by older versions
+
+Versions up to 1.3.x also offered the Kokoro engines, removed in 1.4.0:
+
+- **Kokoro-82M** (hexgrad, Apache-2.0), whose English text encoder from
+  engine bundle v26 was a smaller one trained by Marmalade on
+  public-domain books (PG-19) and CC0 sentences.
+- **Thorsten-Voice/Kokoro**, the German fine-tune by **Thorsten Müller**
+  (Thorsten-Voice), on his own CC0 recordings (Apache-2.0).
+- Their in-app phonemizers: a Kotlin port of misaki's `cutlet.py`
+  (hexgrad, Apache-2.0; from **cutlet** by Paul O'Leary McCann, MIT),
+  driving Open JTalk with the **NAIST Japanese Dictionary** (Modified
+  BSD); misaki's German override lexicon from **kikiri-tts** PR #28
+  (dida-80b); and `lexicon-zh`, informed by **pypinyin** (MIT) and
+  treated as CC-BY-SA-4.0 for possible **CC-CEDICT** (© MDBG) data.
+
+Details: [`LICENSES/kokoro-direct.md`](LICENSES/kokoro-direct.md),
+[`LICENSES/kokoro-de.md`](LICENSES/kokoro-de.md) and NOTICE.md.
 
 ## Reference implementations & research
 
@@ -194,7 +191,7 @@ Full detail, including the MIT notice for the weights:
   NaN-latent quirk, and per-device threading informed our Pocket
   implementation (which is an independent Kotlin codebase).
 - **Maise** (Dane Madsen) — MIT Android TTS app read as a reference for
-  the direct-ONNX Kokoro / Kitten integration patterns.
+  the direct-ONNX Kitten integration patterns (and, up to 1.3.x, Kokoro's).
 - **KevinAHM/pocket-tts-onnx** — the ONNX export tooling whose 5-graph
   layout + `bundle.json` state-manifest format our Pocket bundle uses
   (Apache-2.0).

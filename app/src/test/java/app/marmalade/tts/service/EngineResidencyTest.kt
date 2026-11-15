@@ -20,7 +20,7 @@ import org.junit.Test
  */
 class EngineResidencyTest {
 
-    private val kokoro = "kokoro-direct"
+    private val vits = "vits"
     private val kitten = "kitten-direct"
     private val pocket = "pocket"
 
@@ -44,7 +44,7 @@ class EngineResidencyTest {
      */
     private fun residency(released: Releases, sweepScope: CoroutineScope) = EngineResidency(
         releasers = linkedMapOf<String, () -> Unit>(
-            kokoro to { released.names += kokoro },
+            vits to { released.names += vits },
             kitten to { released.names += kitten },
             pocket to { released.names += pocket },
         ),
@@ -60,7 +60,7 @@ class EngineResidencyTest {
     fun `untouched engines are released`() = runTest {
         val released = Releases()
         residency(released, backgroundScope).sweepNow()
-        assertEquals(listOf(kokoro, kitten, pocket), released.names)
+        assertEquals(listOf(vits, kitten, pocket), released.names)
         assertEquals(1, released.watermark)
     }
 
@@ -91,7 +91,7 @@ class EngineResidencyTest {
     fun `selected engine is never evicted`() = runTest {
         val released = Releases()
         val r = residency(released, backgroundScope)
-        r.select(kokoro)
+        r.select(vits)
         r.sweepNow()
         assertEquals(listOf(kitten, pocket), released.names)
     }
@@ -104,7 +104,7 @@ class EngineResidencyTest {
         r.endSynth(pocket)
         now += SMART_TIMEOUT_MS / 2
         r.sweepNow()
-        assertEquals(listOf(kokoro, kitten), released.names)
+        assertEquals(listOf(vits, kitten), released.names)
     }
 
     @Test
@@ -115,7 +115,7 @@ class EngineResidencyTest {
         r.endSynth(pocket)
         now += SMART_TIMEOUT_MS + 1
         r.sweepNow()
-        assertEquals(listOf(kokoro, kitten, pocket), released.names)
+        assertEquals(listOf(vits, kitten, pocket), released.names)
     }
 
     @Test
@@ -125,14 +125,14 @@ class EngineResidencyTest {
         r.beginSynth(pocket)
         now += SMART_TIMEOUT_MS + 1
         r.sweepNow()
-        assertEquals(listOf(kokoro, kitten), released.names)
+        assertEquals(listOf(vits, kitten), released.names)
 
         // Utterance finishes → the window starts counting from the end.
         r.endSynth(pocket)
         now += SMART_TIMEOUT_MS + 1
         released.names.clear()
         r.sweepNow()
-        assertEquals(listOf(kokoro, kitten, pocket), released.names)
+        assertEquals(listOf(vits, kitten, pocket), released.names)
     }
 
     @Test
@@ -152,7 +152,7 @@ class EngineResidencyTest {
         val released = Releases()
         mode = KeepaliveMode.Persistent
         val r = residency(released, backgroundScope)
-        r.select(kokoro)
+        r.select(vits)
         r.beginSynth(pocket) // still speaking
         r.beginSynth(kitten)
         r.endSynth(kitten)
@@ -175,12 +175,12 @@ class EngineResidencyTest {
         r.endSynth(pocket)
         now += EngineResidency.PRESSURE_IDLE_MS / 2
         r.sweepNow(underPressure = true)
-        assertEquals(listOf(kokoro, kitten), released.names)
+        assertEquals(listOf(vits, kitten), released.names)
 
         now += EngineResidency.PRESSURE_IDLE_MS
         released.names.clear()
         r.sweepNow(underPressure = true)
-        assertEquals(listOf(kokoro, kitten, pocket), released.names)
+        assertEquals(listOf(vits, kitten, pocket), released.names)
     }
 
     /** Android 14+ sends no low-memory trim levels to a foreground process; the system's low-memory flag stands in. */
@@ -194,7 +194,7 @@ class EngineResidencyTest {
         r.beginSynth(pocket)
         testScheduler.runCurrent()
 
-        assertEquals(listOf(kokoro, kitten), released.names)
+        assertEquals(listOf(vits, kitten), released.names)
     }
 
     @Suppress("DEPRECATION")
@@ -228,8 +228,8 @@ class EngineResidencyTest {
         val released = Releases()
         mode = KeepaliveMode.Smart
         val r = residency(released, backgroundScope)
-        r.beginSynth(kokoro)
-        r.endSynth(kokoro)
+        r.beginSynth(vits)
+        r.endSynth(vits)
         testScheduler.runCurrent()
 
         for (minute in 1..4) {
@@ -238,11 +238,11 @@ class EngineResidencyTest {
             testScheduler.runCurrent()
             r.sweepNow()
         }
-        r.beginSynth(kokoro)
-        r.endSynth(kokoro)
+        r.beginSynth(vits)
+        r.endSynth(vits)
         testScheduler.runCurrent()
 
-        assertFalse("the engine in use was released: ${released.names}", kokoro in released.names)
+        assertFalse("the engine in use was released: ${released.names}", vits in released.names)
     }
 
     @Suppress("DEPRECATION")
@@ -257,13 +257,13 @@ class EngineResidencyTest {
     fun `changing selection releases the engine that lost it`() = runTest {
         val released = Releases()
         val r = residency(released, backgroundScope)
-        r.select(kokoro)
+        r.select(vits)
         r.sweepNow()
         released.names.clear()
 
         r.select(kitten)
         r.sweepNow()
-        assertEquals(listOf(kokoro, pocket), released.names)
+        assertEquals(listOf(vits, pocket), released.names)
     }
 
     @Test
@@ -275,7 +275,7 @@ class EngineResidencyTest {
         now += SMART_TIMEOUT_MS + 1
         r.select(kitten)
         r.sweepNow()
-        assertEquals(listOf(kokoro, pocket), released.names)
+        assertEquals(listOf(vits, pocket), released.names)
     }
 
     /**
@@ -330,7 +330,7 @@ class EngineResidencyTest {
         now += SMART_TIMEOUT_MS + 1
         r.beginSynth(pocket)
         runBlocking { r.sweepNow() }
-        assertEquals(listOf(kokoro, kitten), released.names)
+        assertEquals(listOf(vits, kitten), released.names)
     }
 
     // -- the cap and our own heap (#181) ---------------------------------------
@@ -502,9 +502,9 @@ class EngineResidencyTest {
         val r = residency(released, backgroundScope)
         lowMemory = true
         r.sweepNow()
-        assertFalse(r.mayWarm(kokoro))
-        r.select(kokoro)
-        assertTrue(r.mayWarm(kokoro))
+        assertFalse(r.mayWarm(vits))
+        r.select(vits)
+        assertTrue(r.mayWarm(vits))
     }
 
     @Test
@@ -512,7 +512,7 @@ class EngineResidencyTest {
         val released = Releases()
         val r = residency(released, backgroundScope)
         r.sweepNow()
-        assertEquals(listOf(kokoro, kitten, pocket), released.names)
+        assertEquals(listOf(vits, kitten, pocket), released.names)
         assertTrue(r.mayWarm(pocket))
     }
 }

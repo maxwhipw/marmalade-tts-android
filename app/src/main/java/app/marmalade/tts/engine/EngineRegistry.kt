@@ -2,16 +2,12 @@ package app.marmalade.tts.engine
 
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.PocketDevVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.engine.api.CloudApiEngine
 import app.marmalade.tts.engine.kitten.KittenDirectEngine
-import app.marmalade.tts.engine.kokoro.KokoroDirectEngine
-import app.marmalade.tts.engine.kokoro.KokoroGermanEngine
 import app.marmalade.tts.engine.vits.VitsDirectEngine
 import app.marmalade.tts.install.EngineCatalog
 import javax.inject.Inject
@@ -25,7 +21,7 @@ import javax.inject.Singleton
  * residency, warm-up and the installer's native-handle release. They each
  * kept their own `when` table before, and the copies drifted — the cloud and
  * dev-Pocket engines once went missing from one of them, so an alias pointing
- * at them was silently synthesized with Kokoro.
+ * at them was silently synthesized with the default engine.
  *
  * Name rules are static ([Companion]) so pure code can narrow a name without
  * an instance; the instance maps names to the live engine singletons.
@@ -35,8 +31,6 @@ class EngineRegistry internal constructor(engines: List<TtsEngine>) {
 
     @Inject
     constructor(
-        kokoroDirect: KokoroDirectEngine,
-        kokoroGerman: KokoroGermanEngine,
         kittenDirect: KittenDirectEngine,
         pocket: PocketEngine,
         pocketLanguages: PocketLanguageEngines,
@@ -45,7 +39,7 @@ class EngineRegistry internal constructor(engines: List<TtsEngine>) {
         cloudApi: CloudApiEngine,
         buildTypeEngines: Set<@JvmSuppressWildcards TtsEngine>,
     ) : this(
-        listOf(kokoroDirect, kokoroGerman, kittenDirect, pocket) + pocketLanguages.all +
+        listOf(kittenDirect, pocket) + pocketLanguages.all +
             listOf(pocketDev, vits, cloudApi) + buildTypeEngines,
     )
 
@@ -81,14 +75,14 @@ class EngineRegistry internal constructor(engines: List<TtsEngine>) {
     companion object {
         /**
          * Default engine: Kitten, the small English engine every voice can
-         * fall back to. Kokoro until #171 retired its English voices.
+         * fall back to. Kokoro until #171 retired its English voices; #209
+         * removed Kokoro, so a retired Kokoro voice id that slips past
+         * [app.marmalade.tts.data.liveVoiceId] lands here too.
          */
         const val DEFAULT_ENGINE: String = KittenDirectVoiceCatalog.ENGINE
 
         /** Every engine the app can dispatch to, in-app ([BuildTypeEngines] last: debug only). */
         val ENGINE_NAMES: List<String> = listOf(
-            KokoroDirectVoiceCatalog.ENGINE,
-            KokoroGermanVoiceCatalog.ENGINE,
             KittenDirectVoiceCatalog.ENGINE,
             PocketVoiceCatalog.ENGINE,
         ) + PocketLanguages.engineNames + listOf(

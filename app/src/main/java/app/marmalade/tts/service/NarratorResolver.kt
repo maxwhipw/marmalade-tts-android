@@ -50,7 +50,7 @@ import kotlinx.coroutines.flow.first
  *  - no alias at all: the caller's own extras ([OneShotVoice.Routed.fallback])
  *    or the Kitten default voice.
  *
- * Unknown engines narrow to Kokoro Direct ([EngineRegistry.knownEngineOrDefault]).
+ * Unknown engines narrow to Kitten ([EngineRegistry.knownEngineOrDefault]).
  */
 @Singleton
 class NarratorResolver internal constructor(
@@ -88,7 +88,7 @@ class NarratorResolver internal constructor(
         textLanguage = { text, voice ->
             route.utteranceLanguage(
                 text.take(TEXT_SAMPLE_CHARS),
-                route.priorFor(voice.engine, voice.voiceId, voice.phonemizationLanguage),
+                route.priorFor(voice.engine, voice.phonemizationLanguage),
             )
         },
         liveVoice = { id -> liveVoiceId(id, context.filesDir) },
@@ -195,7 +195,7 @@ class NarratorResolver internal constructor(
  * (the emoji are the signal), the user's preprocessing rules, then the emoji
  * strip. The phonemizer language is resolved per segment
  * ([UtteranceLanguage]), so a mixed-language page follows its paragraphs,
- * and a non-English segment on Kokoro or Kitten keeps only the
+ * and a non-English segment on Kitten keeps only the
  * language-neutral rules ([EngineProfiles.forUtterance], #136, #138).
  */
 @Singleton
@@ -214,7 +214,7 @@ class NarratorPreparer @Inject constructor(
             text = text,
             base = voice.textLanguage,
         )
-        val rules = EngineProfiles.forUtterance(voice.engine, voice.voiceId, voice.rules, language, text)
+        val rules = EngineProfiles.forUtterance(voice.engine, voice.voiceId, voice.rules, language)
         val stripped = EmojiProsody.stripEmojis(preprocessor.apply(text, rules))
         return PreparedSegment(stripped, language, emotion)
     }

@@ -1,11 +1,12 @@
 package app.marmalade.tts.lang
 
 /**
- * Arabic numbers in Chinese text as Chinese numerals, so Kokoro's Mandarin
- * lexicon reads them (#138). Kokoro sends everything between Han runs to
- * espeak en-us, which read "会议9:30开始" as "会议 nine thirty 开始", and the
- * English text rules had already made "75%" "75 percent". Misaki, which the
- * Mandarin voices were trained on, reads them in Chinese first (cn2an).
+ * Arabic numbers in Chinese text as Chinese numerals, so a Mandarin
+ * pinyin dictionary reads them (#138, written for Kokoro's Mandarin lexicon;
+ * today the VITS pinyin pack's front end, [app.marmalade.tts.engine.vits.MandarinPinyin]).
+ * Kokoro sent everything between Han runs to espeak en-us, which read
+ * "会议9:30开始" as "会议 nine thirty 开始", and the English text rules had
+ * already made "75%" "75 percent". Misaki reads them in Chinese first (cn2an).
  *
  * Covers what Chinese text writes with digits: whole numbers (万, 亿, 零),
  * decimals (三点一四), percent (百分之七十五), clock times (九点三十分), years

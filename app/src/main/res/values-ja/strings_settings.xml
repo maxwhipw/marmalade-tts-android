@@ -21,7 +21,7 @@
     <string name="settings_keepalive_always">常時</string>
     <string name="settings_keepalive_off_desc">Android がアプリのプロセスを解放するたび（通常はアプリを離れて数分以内）、エンジンをゼロから読み込み直します。メモリ消費は最小ですが、最初の読み上げが最も遅くなります。</string>
     <string name="settings_keepalive_smart_desc">読み上げのたびに Marmalade を 10 分間ウォーム状態に保ち、次の読み上げを瞬時に開始します。その間は小さな通知が表示されます。長時間の負担はありません。</string>
-    <string name="settings_keepalive_persistent_desc">Marmalade を常時読み込んだままにし、常設の通知を表示します。引き換えにメモリを使用します（Pocket 約 500 MB、Kokoro 約 150 MB、Kitten Nano 約 80 MB）。実際に使うエンジンだけが保持されます。</string>
+    <string name="settings_keepalive_persistent_desc">Marmalade を常時読み込んだままにし、常設の通知を表示します。引き換えにメモリを使用します（Pocket 約 470 MB、Kitten Nano 約 80 MB）。実際に使うエンジンだけが保持されます。</string>
 
     <string name="settings_advanced">詳細設定</string>
     <string name="settings_advanced_row">詳細設定</string>

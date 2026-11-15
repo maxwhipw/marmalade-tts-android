@@ -43,9 +43,8 @@ data class VoiceCredit(
  *    ([PocketVoiceCatalog.creditFor]); Kyutai's languages speak with the same
  *    people, Hindi and Japanese with their own ([PocketLanguage.creditFor], #172).
  *  - VITS Marmalade: per pack ([app.marmalade.tts.install.VoicePack.credit]).
- *  - Kokoro German: Thorsten Müller ([KokoroGermanVoiceCatalog.CREDIT]).
- *  - Kokoro and Kitten stock voices: none. Upstream documents no source for
- *    any of them (LICENSES/kokoro-direct.md, kitten-direct.md), so a line
+ *  - Kitten stock voices: none. Upstream documents no source for any of
+ *    them (LICENSES/kitten-direct.md), so a line
  *    could only repeat the engine's Apache-2.0 licence, which the licences
  *    screen already shows. We don't invent provenance.
  *  - Cloud voices: none. The provider owns the voice; we can't vouch for it.
@@ -59,7 +58,6 @@ object VoiceCredits {
             PocketLanguages.byEngine(voice.engine)?.creditFor(voice.id.substringAfter(':'))
         VitsVoiceCatalog.ENGINE ->
             VitsVoiceCatalog.packIdOf(voice.id)?.let { VoicePackCatalog.byId(it) }?.credit
-        KokoroGermanVoiceCatalog.ENGINE -> KokoroGermanVoiceCatalog.CREDIT
         else -> null
     }
 }

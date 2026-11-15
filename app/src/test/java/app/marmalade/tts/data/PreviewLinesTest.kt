@@ -1,5 +1,7 @@
 package app.marmalade.tts.data
 
+import app.marmalade.tts.data.cloud.CloudModel
+import app.marmalade.tts.data.cloud.CloudProvider
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.lang.UserLanguages
@@ -13,19 +15,18 @@ class PreviewLinesTest {
 
     /** Every row the app seeds (MarmaladeTtsApplication's catalog seed). */
     private val catalogVoices: List<VoiceMeta> =
-        KokoroDirectVoiceCatalog.voices +
-            KokoroGermanVoiceCatalog.voices +
-            KittenDirectVoiceCatalog.voices +
+        KittenDirectVoiceCatalog.voices +
             PocketVoiceCatalog.voices +
             PocketLanguages.all.flatMap { it.voices } +
             PocketDevVoiceCatalog.voices +
             VitsVoiceCatalog.voices
 
     /** A Kokoro-style row, as a cloud Kokoro voice gets ("🇯🇵 Alpha", ja-JP). */
-    private fun kokoroStyle(key: String) = VoiceMeta(
-        "cloud:$key", "cloud", KokoroDirectVoiceCatalog.prettyName(key),
-        KokoroDirectVoiceCatalog.languageFor(key)!!, 24_000, null,
-    )
+    private fun kokoroStyle(key: String): VoiceMeta {
+        val model = CloudModel("tts-kokoro", "Kokoro", listOf(key))
+        val venice = CloudProvider("venice", "Venice", "https://api.venice.ai/api/v1", "venice.ai", true, listOf(model))
+        return CloudApiVoiceCatalog.voiceMeta(venice, model, key)
+    }
 
     /** A single-speaker pack's voice. */
     private fun vits(packId: String): VoiceMeta =

@@ -1,9 +1,9 @@
 package app.marmalade.tts.ui.onboarding
 
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.VoiceMeta
 import java.util.Locale
 import org.junit.Assert.assertEquals
@@ -14,7 +14,8 @@ import org.junit.Test
 class FirstVoiceTest {
 
     private val kitten = KittenDirectVoiceCatalog.ENGINE
-    private val kokoro = KokoroDirectVoiceCatalog.ENGINE
+    private val pocket = PocketVoiceCatalog.ENGINE
+    private val vits = VitsVoiceCatalog.ENGINE
 
     @Test
     fun `kitten lists its best-first order, so Rosie is the default`() {
@@ -50,13 +51,13 @@ class FirstVoiceTest {
     @Test
     fun `a phone language no engine speaks keeps the engine order`() {
         val groups = firstVoiceGroups(
-            voices = KittenDirectVoiceCatalog.voices + KokoroDirectVoiceCatalog.voices,
-            engineOrder = listOf(kitten, kokoro),
+            voices = KittenDirectVoiceCatalog.voices + PocketVoiceCatalog.voices,
+            engineOrder = listOf(kitten, pocket),
             languages = listOf(Locale.GERMANY),
             recommendedEngines = emptySet(),
         )
 
-        assertEquals(listOf(kitten, kokoro), groups.map { it.engine.name })
+        assertEquals(listOf(kitten, pocket), groups.map { it.engine.name })
         assertEquals("Rosie", groups.defaultVoice()?.displayName)
     }
 
@@ -79,15 +80,15 @@ class FirstVoiceTest {
     @Test
     fun `each language's voices follow the list's order within an engine`() {
         val voices = firstVoiceGroups(
-            voices = KokoroDirectVoiceCatalog.voices,
-            engineOrder = listOf(kokoro),
-            languages = listOf(Locale.JAPAN, Locale.FRANCE),
-            recommendedEngines = setOf(kokoro),
+            voices = VitsVoiceCatalog.voices,
+            engineOrder = listOf(vits),
+            languages = listOf(Locale("uk", "UA"), Locale("sv", "SE")),
+            recommendedEngines = setOf(vits),
         ).single().voices
 
-        val japanese = voices.takeWhile { it.languageCode == "ja-JP" }
-        assertEquals(KokoroDirectVoiceCatalog.voices.count { it.languageCode == "ja-JP" }, japanese.size)
-        assertEquals("then the French voices", "fr-FR", voices[japanese.size].languageCode)
+        val ukrainian = voices.takeWhile { it.languageCode == "uk-UA" }
+        assertEquals(VitsVoiceCatalog.voices.count { it.languageCode == "uk-UA" }, ukrainian.size)
+        assertEquals("then the Swedish voices", "sv-SE", voices[ukrainian.size].languageCode)
     }
 
     @Test
@@ -114,8 +115,8 @@ class FirstVoiceTest {
     fun `the alias takes the voice's name, minus what alias names don't allow`() {
         assertEquals("Alba", aliasNameFor(voice("p:alba", name = "Alba")))
         assertEquals("Jenny Dioco", aliasNameFor(voice("v:jenny", name = "Jenny (Dioco)")))
-        // spokenName drops Kokoro's leading flag.
-        assertEquals("Heart", aliasNameFor(voice("k:af_heart", name = "🇺🇸 Heart")))
+        // spokenName drops a leading flag.
+        assertEquals("Heart", aliasNameFor(voice("k:heart", name = "🇺🇸 Heart")))
         assertEquals("default", aliasNameFor(voice("x:?", name = "(?)")))
     }
 

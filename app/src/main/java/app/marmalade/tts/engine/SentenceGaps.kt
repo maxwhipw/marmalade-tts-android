@@ -6,8 +6,8 @@ import app.marmalade.tts.data.SentencePause
  * The shared pieces of an alias's pause between sentences (#96,
  * [SentencePause]). Each engine inserts the pause itself, where its own audio
  * has a sentence end: Kitten in its existing sentence gap, Pocket and VITS
- * between their sentence chunks, Kokoro inside a piece at the period's pause
- * ([app.marmalade.tts.engine.kokoro.KokoroSentencePause]). A paragraph break
+ * between their sentence chunks (Kokoro, until #209, inside a piece at the
+ * period's pause). A paragraph break
  * (a blank line) inside the request gets the paragraph pause, so a client
  * sending several paragraphs makes one engine request. The reader's segments
  * are paragraphs already: it adds the paragraph pause between them itself.
@@ -69,7 +69,7 @@ object SentenceGaps {
      * its month ("am 14. März") is an ordinal's period, not a sentence end,
      * nor is a yearless date's before lower case or a digit ("am 28.02. um
      * 10 Uhr", #138). No TextChunker split cuts at an abbreviation either
-     * (planByTokens #98, chunk and clauseChunks #124).
+     * (#98; chunk and clauseChunks #124).
      */
     fun isAbbreviation(head: String, after: CharSequence): Boolean {
         val next = after.firstOrNull() ?: return false
@@ -175,25 +175,6 @@ object SentenceGaps {
             return true
         }
     }
-
-    /**
-     * The sentence boundaries inside [text] (a piece holding several
-     * sentences), in order: for each sentence mark followed by more text,
-     * whether the pause belongs there ([isSentenceBreak]). Kokoro matches
-     * these to the sentence marks its phonemizer kept.
-     */
-    fun innerBreaks(text: String): List<Boolean> {
-        val out = ArrayList<Boolean>()
-        for (m in INNER_BOUNDARY.findAll(text)) {
-            val end = m.range.last + 1
-            if (text.substring(end).isBlank()) continue
-            out += isSentenceBreak(text.substring(0, end), text.substring(end))
-        }
-        return out
-    }
-
-    /** A sentence mark (and any closers) followed by a space, or a CJK ender / danda followed by anything. */
-    private val INNER_BOUNDARY = Regex("[.!?…]+[\"'”’)\\]»」』]*(?=\\s)|[。！？।॥]+[」』”’)]*")
 
     /** [ms] of audio at [sampleRate], in samples. */
     fun samples(ms: Int, sampleRate: Int): Int = (sampleRate.toLong() * ms / 1000).toInt()

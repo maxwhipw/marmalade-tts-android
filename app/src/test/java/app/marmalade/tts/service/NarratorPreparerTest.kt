@@ -1,6 +1,6 @@
 package app.marmalade.tts.service
 
-import app.marmalade.tts.data.KokoroDirectVoiceCatalog
+import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.lang.LangDetector
 import app.marmalade.tts.lang.LanguageRoute
 import app.marmalade.tts.playback.ResolvedVoice
@@ -22,18 +22,19 @@ class NarratorPreparerTest {
         LanguageRoute(LangDetector(File("src/main/assets/langdetect.tab").readLines(), systemCjk = null)) { locale },
     )
 
+    /** A Kitten alias on auto-detect: it phonemizes each segment's language. */
     private val bella = ResolvedVoice(
-        engine = KokoroDirectVoiceCatalog.ENGINE,
-        voiceId = KokoroDirectVoiceCatalog.voiceId("af_bella"),
+        engine = KittenDirectVoiceCatalog.ENGINE,
+        voiceId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
         effectBlocks = emptyList(),
-        phonemizationLanguage = null,
+        phonemizationLanguage = LangDetector.AUTO,
         aliasSpeed = 1f,
         cloud = false,
-        rules = EngineProfiles.defaultsFor(KokoroDirectVoiceCatalog.ENGINE),
+        rules = EngineProfiles.defaultsFor(KittenDirectVoiceCatalog.ENGINE),
     )
 
     @Test
-    fun `a Spanish paragraph on Kokoro keeps its numbers for espeak`() = runBlocking {
+    fun `a Spanish paragraph on auto Kitten keeps its numbers for espeak`() = runBlocking {
         val p = preparer.prepare("Nos vemos mañana a las 9:30 en la estación de tren.", bella)
 
         assertEquals("es", p.phonemizationLanguage)

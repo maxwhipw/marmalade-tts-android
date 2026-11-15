@@ -15,13 +15,13 @@ import androidx.room.PrimaryKey
  * `TtsEngine.isInstalled()` / `EngineInstaller.verify()` instead.
  *
  * @property id           Stable identifier — convention `"<engine>:<voiceKey>"`,
- *                        e.g. `"kitten:Bella"`, `"kokoro-direct-v1_0:af_bella"`.
+ *                        e.g. `"kitten-direct-v0_8:Bella"`, `"pocket-tts-de:thorsten"`.
  *                        Used as the `voiceName` token in the Android TTS API.
  *                        The key after `:` is the engine's internal voice
- *                        name; it may differ from [displayName] (Kokoro shows
- *                        `"🇺🇸 Bella"` while its key stays `af_bella`).
- * @property engine       Engine key (`"kitten"`, later `"piper"`, `"kokoro"`, …).
- *                        Matches the catalog in `marmalade-tts` CLI.
+ *                        name; it may differ from [displayName] (a cloud
+ *                        Kokoro voice shows `"🇺🇸 Bella"` while its key
+ *                        stays `af_bella`).
+ * @property engine       Engine id, the voice id's prefix (`"kitten-direct-v0_8"`).
  * @property displayName  User-facing name as shown in the voice picker.
  * @property languageCode IETF BCP-47 tag, e.g. `"en-US"`. Used by
  *                        `onIsLanguageAvailable` lookups.
@@ -31,8 +31,8 @@ import androidx.room.PrimaryKey
  * @property isInstalled  Vestigial — always false in production; see the
  *                        class kdoc. Defaults false.
  * @property sortOrder    Position within its engine's voice list (Max's
- *                        curated best-first order for Kitten; speaker-id
- *                        order for Kokoro). Rows the catalogs don't rank
+ *                        curated best-first order for Kitten; native
+ *                        speakers first for Pocket). Rows the catalogs don't rank
  *                        (cloud voices) keep the 999 default
  *                        and fall back to displayName ordering.
  */

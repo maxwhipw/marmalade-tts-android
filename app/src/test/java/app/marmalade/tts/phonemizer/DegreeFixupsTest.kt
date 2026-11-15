@@ -5,8 +5,8 @@ import org.junit.Test
 
 /**
  * #138: espeak read "20 °C" as "… grados C" in every language (the #135
- * measurement heard it on Kokoro in es/fr/it/pt/de). The words it gets now
- * were checked through the real espeak build (tools/espeak-shim-check).
+ * measurement heard it on Kokoro, since removed, in es/fr/it/pt/de). The
+ * words it gets now were checked through the real espeak build (tools/espeak-shim-check).
  */
 class DegreeFixupsTest {
 

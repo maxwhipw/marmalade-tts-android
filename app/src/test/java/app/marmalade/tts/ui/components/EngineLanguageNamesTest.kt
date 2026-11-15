@@ -13,7 +13,7 @@ class EngineLanguageNamesTest {
 
     @Test
     fun `every catalog language has a name and a flag`() {
-        val codes = EngineCatalog.all.flatMap { it.languageCodes + it.partialLanguageCodes }.distinct()
+        val codes = EngineCatalog.all.flatMap { it.languageCodes }.distinct()
         assertEquals(emptyList<String>(), codes.filter { languageNameResOrNull(it) == null })
         assertEquals(emptyList<String>(), codes.filter { languageFlagOrNull(it) == null })
     }

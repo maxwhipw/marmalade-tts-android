@@ -35,7 +35,7 @@ class SpeakShimTest {
     }
 
     private fun request(text: String = paragraph(1), origin: Origin = Origin.InApp) =
-        OneShotRequest(text, OneShotVoice.Explicit("kokoro-direct-v1_0:af_bella"), origin)
+        OneShotRequest(text, OneShotVoice.Explicit("kitten-direct-v0_8:Bella"), origin)
 
     @Test
     fun `a played request posts exactly one completion`() = runTest {
@@ -73,7 +73,7 @@ class SpeakShimTest {
     @Test
     fun `a missing engine posts MODEL_MISSING once`() = runTest {
         val (h, shim) = rig()
-        h.kokoro.installed = false
+        h.kitten.installed = false
 
         shim.speak(request(), requestId = 3)
         h.runUntil { !shim.busy }

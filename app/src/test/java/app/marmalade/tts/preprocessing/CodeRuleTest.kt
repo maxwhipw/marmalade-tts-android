@@ -1,7 +1,6 @@
 package app.marmalade.tts.preprocessing
 
-import app.marmalade.tts.data.KokoroDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroGermanVoiceCatalog
+import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -310,13 +309,13 @@ class CodeRuleTest {
     fun `non-English utterances skip code too`() {
         val text = "Lancez ceci :\n```\nsudo apt update\n```\nPuis redémarrez avec `sudo reboot`."
         for ((engine, voice, espeak) in listOf(
-            Triple(KokoroDirectVoiceCatalog.ENGINE, "kokoro-direct-v1_0:ff_siwis", "fr-fr"),
-            Triple(KokoroGermanVoiceCatalog.ENGINE, "kokoro-de-v1_0:x", "de"),
+            Triple(KittenDirectVoiceCatalog.ENGINE, KittenDirectVoiceCatalog.DEFAULT_VOICE_ID, "fr-fr"),
+            Triple(KittenDirectVoiceCatalog.ENGINE, KittenDirectVoiceCatalog.DEFAULT_VOICE_ID, "de"),
             Triple(PocketLanguages.FRENCH.engine, PocketLanguages.FRENCH.defaultVoiceId, null),
         )) {
-            val rules = EngineProfiles.forUtterance(engine, voice, EngineProfiles.defaultsFor(engine), espeak, text)
+            val rules = EngineProfiles.forUtterance(engine, voice, EngineProfiles.defaultsFor(engine), espeak)
             val out = preprocessor.apply(text, rules)
-            assertEquals("$engine: $out", "Lancez ceci.\nPuis redémarrez avec.", out)
+            assertEquals("$engine/$espeak: $out", "Lancez ceci.\nPuis redémarrez avec.", out)
         }
     }
 

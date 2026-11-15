@@ -10,7 +10,7 @@ import app.marmalade.tts.service.TtsLocales
 // -----------------------------------------------------------------------------
 //
 //   The reader and plain-text shares normally speak in the primary alias. That
-//   alias's voice may not speak the text's language, though: an English Kokoro
+//   alias's voice may not speak the text's language, though: an English
 //   voice handed Chinese phonemizes it as Chinese but speaks it with the
 //   English speaker. So once per article (reader; again when the primary alias
 //   changes, #66) or per shared text (share):
@@ -26,7 +26,7 @@ import app.marmalade.tts.service.TtsLocales
 //       ▼ none
 //     an installed, released, on-device     → that voice, dry, at 1.0x
 //       │ voice of that language?             (the language's Pocket first,
-//       │                                    then Kokoro, catalog order —
+//       │                                    catalog order —
 //       │                                    TtsLocales.defaultVoiceFor)
 //       ▼ none
 //     primary alias (the old behaviour)
@@ -178,10 +178,8 @@ object VoiceForLanguage {
 
     /**
      * The on-device voice among [voices] that speaks [language], or null:
-     * Kokoro and the language's Pocket engine (in [preferVoiceKey], the voice
-     * the user is on, when they are on a Pocket voice) in the order
-     * [app.marmalade.tts.data.PocketLanguages.PREFERRED_ENGINE] sets, then
-     * catalog order ([TtsLocales.defaultVoiceFor]). Region is deliberately not asked
+     * the language's Pocket engine (in [preferVoiceKey], the voice the user
+     * is on, when they are on a Pocket voice) first, then catalog order ([TtsLocales.defaultVoiceFor]). Region is deliberately not asked
      * for: detection knows the language, not the country. Never a cloud voice
      * (the privacy rule above).
      */
@@ -190,8 +188,8 @@ object VoiceForLanguage {
 
     /**
      * The one log line for [decision] about a [subject] (`article`, `share`),
-     * e.g. `article lang=zh primary=kokoro-direct-v1_0:af_heart unsupported ->
-     * kokoro-direct-v1_0:zf_xiaobei (installed voice)`.
+     * e.g. `article lang=de primary=pocket-tts-en-v2026_04:mary unsupported ->
+     * pocket-tts-de:mary (installed voice)`.
      */
     fun describe(subject: String, decision: VoiceDecision, primaryVoiceId: String?): String {
         val head = "$subject lang=${decision.language} primary=${primaryVoiceId ?: "none"}"

@@ -71,7 +71,7 @@ import app.marmalade.tts.ui.whatsnew.WhatsNewDialog
 //                          DataStore<Preferences> edit
 //
 //   The "Keep engine loaded in memory" Switch was removed in v0.1.16 because
-//   neither KittenEngine nor KokoroEngine ever read SettingsRepository.
+//   no engine ever read SettingsRepository.
 //   keepEngineLoaded — the toggle was a no-op surfaced as a real control.
 //   The storage and SettingsRepository accessor stay; the UI will return
 //   when the engines actually honour the flag (v0.2).
@@ -111,7 +111,7 @@ import app.marmalade.tts.ui.whatsnew.WhatsNewDialog
  * The "Engine behavior" section (a single Switch to keep the engine resident
  * between utterances) was removed in v0.1.16: the engines never honoured the
  * flag, so leaving the control wired up was misleading. We'll bring it back
- * when KittenEngine / KokoroEngine actually read the setting (tracked
+ * when the engines actually read the setting (tracked
  * against [SettingsRepository.keepEngineLoaded] for v0.2).
  */
 @OptIn(ExperimentalMaterial3Api::class)

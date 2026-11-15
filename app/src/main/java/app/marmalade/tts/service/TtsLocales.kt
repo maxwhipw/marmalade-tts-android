@@ -1,11 +1,8 @@
 package app.marmalade.tts.service
 
 import android.speech.tts.TextToSpeech
-import app.marmalade.tts.data.KokoroDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
-import app.marmalade.tts.data.PreferredEngine
 import app.marmalade.tts.data.SharedVoices
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.VoiceMeta
@@ -68,7 +65,7 @@ internal object TtsLocales {
             if (installedLanguages.isEmpty()) return TextToSpeech.LANG_MISSING_DATA
             // en-US is always a country match (the baseline); another English
             // region is one when a voice of that region is installed (en-GB
-            // with Kokoro's British voices, #116), else language-level.
+            // voices, #116), else language-level.
             return if (region == "US" || countryMatch) {
                 TextToSpeech.LANG_COUNTRY_AVAILABLE
             } else {
@@ -88,9 +85,8 @@ internal object TtsLocales {
      *
      * Engine order: the language's preferred VITS pack
      * ([VoicePackCatalog.PREFERRED_PACK]: Mandarin's chaowen, #173) first,
-     * then Kokoro (or Kokoro German) and the language's own Pocket engine (#68), in the order [PocketLanguages.prefersPocket] gives
-     * for the language ([preferred], #99 decision 1: Kokoro first for now),
-     * then the rest. Within an engine the
+     * then the language's own Pocket engine (#68; the only one for every
+     * language Kokoro served until #209 removed it), then the rest. Within an engine the
      * first catalog row for the language wins, which keeps the choice stable
      * across calls, except that a Pocket engine speaks with [preferVoiceKey]
      * when it has that voice: Kyutai's Pocket languages have English Pocket's
@@ -106,26 +102,21 @@ internal object TtsLocales {
         country: String?,
         voices: List<VoiceMeta>,
         preferVoiceKey: String? = null,
-        preferred: Map<String, PreferredEngine> = PocketLanguages.PREFERRED_ENGINE,
     ): VoiceMeta? {
         val language = toIso2Language(lang) ?: return null
         val region = toIso2Region(country)
         val candidates = voices.filter { parse(it.languageCode)?.first == language }
         if (candidates.isEmpty()) return null
-        val pocketFirst = PocketLanguages.prefersPocket(language, preferred)
         val order = compareBy<VoiceMeta> {
-            // English Pocket is English's own Pocket (#171: it takes English
-            // over from Kokoro), and any language's when there's a Pocket
-            // voice to keep.
+            // English Pocket is English's own Pocket (#171), and any
+            // language's when there's a Pocket voice to keep.
             val pocket = it.engine in PocketLanguages.engineNames ||
                 (it.engine == PocketVoiceCatalog.ENGINE && (language == BASELINE_LANGUAGE || preferVoiceKey != null))
-            val kokoro = it.engine == KokoroDirectVoiceCatalog.ENGINE || it.engine == KokoroGermanVoiceCatalog.ENGINE
             val preferredPack = VoicePackCatalog.PREFERRED_PACK[language]
             when {
                 preferredPack != null && VitsVoiceCatalog.packIdOf(it.id) == preferredPack -> -1
-                pocket -> if (pocketFirst) 0 else 1
-                kokoro -> if (pocketFirst) 1 else 0
-                else -> 2
+                pocket -> 0
+                else -> 1
             }
         }.thenBy { !(PocketLanguages.isPocket(it.engine) && it.id.substringAfter(':') == preferVoiceKey) }
             .thenBy { it.id != PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID }
@@ -207,17 +198,12 @@ internal object TtsLocales {
         return lang to toIso2Region(parts.getOrNull(1))
     }
 
-    // Most code pairs below are exercised by at least one shipped voice (see
-    // KokoroDirectVoiceCatalog.languageFor). German (de-DE) gained a trained
-    // voice with the native German Kokoro engine (kokoro-de-v1_0, "Thorsten"),
-    // so it now carries a VoiceMeta row and is advertised to the system-TTS
-    // route once that engine is installed (the route advertises per installed
-    // voice, not per engine). Bulgarian stays partial-support only (Max,
-    // 2026-09-20) — the multilingual voices phonemize it accented, with no
-    // trained voice of its own, so it carries no VoiceMeta row and stays
-    // LANG_NOT_SUPPORTED; it is mapped here only so the code shape is
-    // expressible. Dutch (nl-NL) arrived with Pocket Dutch (#68), the first
-    // language only a Pocket engine speaks. Grow the maps as new engines/voices land — keep them small
+    // Most code pairs below are exercised by at least one shipped voice; the
+    // system-TTS route advertises a language per installed voice, not per
+    // engine. Bulgarian has no voice (Kokoro's accented reading of it went
+    // with Kokoro, #209), so it stays LANG_NOT_SUPPORTED; it is mapped here
+    // only so the code shape is expressible. Dutch (nl-NL) arrived with
+    // Pocket Dutch (#68). Grow the maps as new engines/voices land — keep them small
     // and obviously correct.
     private val LANG_2_TO_3: Map<String, String> = mapOf(
         "en" to "eng",

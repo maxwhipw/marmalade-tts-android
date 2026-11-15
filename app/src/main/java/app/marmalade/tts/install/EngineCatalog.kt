@@ -88,11 +88,10 @@ data class EngineArchive(
  * render time ÷ audio, B1 sentences): FASTEST = Kitten (0.26, first sound
  * 0.4 s) and Jenny (0.17, 0.7 s); FAST = Pocket (0.63, 0.55 s; the v27
  * bundle 0.49, 0.38 s, issue #38's same-phone re-bench, so still FAST);
- * MODERATE = Kokoro (0.87 published render, 2.1 s) and Kokoro German (0.83,
- * 3.1 s; its streaming v28 0.97, 0.8 s, issue #35), which barely keep up on
- * that phone with the screen off in the `foreground` cpuset (on the
- * reader's top-app cores since #52, v28 renders at 0.43). HEAVY is left for the Pocket
- * clean-reference build. Re-bench before moving an engine.
+ * MODERATE was Kokoro (0.87 published render, 2.1 s) and Kokoro German
+ * (0.83, 3.1 s), which barely kept up on that phone with the screen off;
+ * no engine is MODERATE since #209 removed both. HEAVY is left for the
+ * Pocket clean-reference build. Re-bench before moving an engine.
  */
 enum class SpeedTier(val meterFill: Int) {
     FASTEST(4),
@@ -163,10 +162,7 @@ enum class SpeedTier(val meterFill: Int) {
  * @property languageCodes     BCP-47 codes this engine can speak. Size 1 →
  *                             the card shows the single language's name; size
  *                             > 1 → it shows "<n> languages" with an info
- *                             affordance that lists them. For Kokoro this must
- *                             match the distinct locales in
- *                             [app.marmalade.tts.data.KokoroDirectVoiceCatalog]
- *                             (pinned by EngineCatalogTest).
+ *                             affordance that lists them.
  */
 data class EngineDescriptor(
     val name: String,
@@ -183,17 +179,6 @@ data class EngineDescriptor(
     val speedTier: SpeedTier,
     val quality: QualityGrade,
     val languageCodes: List<String>,
-    /**
-     * Languages this engine can *phonemize* but has no trained voice for —
-     * the "partial support" / accented-fallback tier (Max, 2026-09-20). The
-     * existing voices read this text intelligibly but with an English/
-     * multilingual accent (community-rated charming/tolerable, not native).
-     * Kept distinct from [languageCodes] (native, backed by a trained voice)
-     * precisely so the UI can label these as accented. Bare ISO-639-1 codes
-     * (`"de"`), no region — there is no voice to carry one. Must not overlap
-     * [languageCodes] and must not repeat.
-     */
-    val partialLanguageCodes: List<String> = emptyList(),
     val developerOnly: Boolean = false,
     /**
      * F-Droid-flavor exclusive: hidden from every user-facing list in the
@@ -229,20 +214,13 @@ data class EngineDescriptor(
         require(name.isNotBlank()) { "engine name must not be blank" }
         require(archive.url.isNotBlank()) { "engine $name has no archive url" }
         require(archive.sizeBytes > 0L) { "engine $name has zero-size archive" }
-        require(partialLanguageCodes.toSet().size == partialLanguageCodes.size) {
-            "engine $name has duplicate partialLanguageCodes"
-        }
-        require(partialLanguageCodes.none { it in languageCodes }) {
-            "engine $name partialLanguageCodes overlap languageCodes"
-        }
     }
 }
 
 /**
  * Static catalog of installable engines.
  *
- * Kitten Direct (the static recommendation), Kokoro Direct, Pocket TTS and
- * VITS Marmalade — all running on `onnxruntime-android` directly, all
+ * Kitten Direct (the static recommendation), Pocket TTS and VITS Marmalade — all running on `onnxruntime-android` directly, all
  * downloads (the APK carries no engine since #112). The list order is also
  * the display order in the onboarding wizard and Engines tab.
  *
@@ -255,8 +233,6 @@ object EngineCatalog {
     // Unpacked sizes (sum of file sizes after tar extraction). Compute via
     //   find <extracted-dir> -type f -exec stat -c %s {} + | awk '{s+=$1} END {print s}'
     private const val KITTEN_DIRECT_INSTALLED_SIZE_BYTES: Long = 50_226_259L
-    private const val KOKORO_DIRECT_INSTALLED_SIZE_BYTES: Long = 306_245_266L
-    private const val KOKORO_DE_INSTALLED_SIZE_BYTES: Long = 170_513_746L
     // The Pocket bundles' sizes come from their build (PocketBundleReleases).
     // The clean-reference dev engine still pins the older 8-voice v10 archive;
     // this is v27's installed size (2026-04 weights, ~6 MB smaller). It's
@@ -314,129 +290,6 @@ object EngineCatalog {
         speedTier = SpeedTier.FASTEST,
         quality = QualityGrade.GOOD,
         languageCodes = listOf("en"),
-    )
-
-    /**
-     * Kokoro Direct v1.0 (`kokoro-direct-v1_0`) — the 53-voice
-     * multi-language KokoroML v1.0 acoustic model. The inference runs
-     * on `onnxruntime-android` directly with the same Pocket-style
-     * optimizations as KittenDirect (XNNPACK EP, thread autodetect,
-     * direct ByteBuffers, etc.). Espeak-ng (GPL-3.0-or-later) is compiled
-     * from source into the APK and dlopen'd at runtime by a tiny MIT
-     * JNI shim; the espeak-ng-data is the app-level shared tree
-     * (SharedEspeakData) — bundle copies are ignored legacy.
-     *
-     * v17 added `lexicon-zh.txt` (sherpa's pre-baked misaki+pypinyin Han→IPA
-     * table) for Mandarin. v18 adds `openjtalk_dic/` (Open JTalk's
-     * naist-jdic, BSD-3, ~103 MB extracted) for Japanese — kanji→kana reading
-     * + cutlet-style IPA conversion, the G2P Kokoro v1.0 was trained with.
-     * espeak now only handles the European languages it does well
-     * (en/es/fr/it/hi/pt); zh and ja have dedicated bundled pipelines.
-     *
-     * v23 swaps the fp32 model for a selectively-quantized static-QDQ
-     * int8 build of the SAME graph (per-channel, 118-node exclusion list
-     * covering the vocoder's boundary convs, the ALBERT text encoder, and
-     * the last-stage resblock convs; LSTMs stay fp32). Max ear-verified
-     * lossless vs fp32 (2026-08-01); 150 MB model vs 326 MB, and measured
-     * faster than fp32 on both x86 and the Pixel 8a. Recipe + sweep
-     * tooling: scratch/kokoro-quant-experiments (REPORT.md).
-     *
-     * v26 (issues #13, #16, #25) ships the same int8 model cut for streaming,
-     * in place of model.onnx, as ORT-format files ("Fixed" style, ARM):
-     * gen.ort + genstats/<voice>.bin for all 53 voices (the generator), and
-     * the planner as planner-rest.ort fed by a text encoder, textenc.ort
-     * (mixed-int8 ALBERT, every language) or textenc-en.ort (Marmalade's
-     * English student). It drops the unread phonemizer/ espeak-ng-data
-     * (the APK carries its own); model-format.txt stays. An installed v23
-     * keeps working (the engine renders its model.onnx whole) and shows as
-     * Outdated until updated. Build: scratch/kokoro-v26/bundle/make_bundle.sh.
-     * (v24 was prepared with a whole planner.ort and never published.)
-     */
-    private val KOKORO_DIRECT: EngineDescriptor = EngineDescriptor(
-        name = "kokoro-direct-v1_0",
-        displayName = "Kokoro",
-        releaseName = "Kokoro (v1.0)",
-        descriptionRes = R.string.engine_kokoro_desc,
-        downloadSizeBytes = 194_966_520L,
-        installedSizeBytes = KOKORO_DIRECT_INSTALLED_SIZE_BYTES,
-        // Not the static recommendation (Kitten is); setup recommends Kokoro
-        // by language and speed (LanguageRecommender).
-        isRecommended = false,
-        archive = EngineArchive(
-            // v26: the streaming parts + per-voice generator stats, no phonemizer/
-            // (see class doc above).
-            // v23: selectively-quantized QDQ int8 model.
-            // v22: legacy libttsespeak.so removed; espeak-ng-data rebuilt from
-            // the 1.52.0 tag (see KITTEN_DIRECT). v18 added openjtalk_dic/
-            // (Japanese G2P); v17 added lexicon-zh.txt (Mandarin).
-            url = "https://github.com/maxwhipw/marmalade-tts-android-engines/releases/download/v26/kokoro-direct-v1_0.tar.gz",
-            sha256 = "d7e2aff992264e2ea8b8b703aa9d6fc24ba7ef039633183f572dcc793cb31047",
-            sizeBytes = 194_966_520L,
-            archiveRoot = "kokoro-direct-v1_0/",
-        ),
-        licenseNotice = "LICENSES/kokoro-direct.md",
-        licenseSummaryRes = R.string.engine_kokoro_license,
-        taglineRes = R.string.engine_kokoro_tagline,
-        speedTier = SpeedTier.MODERATE,
-        quality = QualityGrade.EXCELLENT,
-        // The distinct locales KokoroDirectVoiceCatalog still offers: English,
-        // Spanish, Hindi and Japanese left in #171 (Pocket took them over),
-        // Mandarin too (VITS chaowen, #173). Ordered for the info dialog:
-        // French, Italian, Portuguese (Brazil). Pinned to the voice catalog
-        // by EngineCatalogTest.
-        languageCodes = listOf(
-            "fr-FR", "it-IT", "pt-BR",
-        ),
-        // Partial-support tier (Max, 2026-09-20, v1.1.0): the multilingual
-        // voices can phonemize German and Bulgarian — intelligible but
-        // accented, no trained voice of their own. See [partialLanguageCodes].
-        partialLanguageCodes = listOf("de", "bg"),
-    )
-
-    /**
-     * Kokoro German (`kokoro-de-v1_0`) — Thorsten-Voice/Kokoro (Apache-2.0),
-     * a German fine-tune of Kokoro-82M v1.0 with ONE trained German speaker
-     * (Thorsten). A **separate** downloadable engine, not a voice pack for
-     * `kokoro-direct-v1_0`: the fine-tune retrained the whole acoustic stack,
-     * so it can never share weights or `voices.bin` with the multilingual
-     * base — the two live side by side on disk.
-     *
-     * Exported to the same ONNX graph contract as `kokoro-direct-v1_0` and
-     * quantized QDQ int8 (CPU-EP-only, no XNNPACK — the shared
-     * [KokoroDirectEngine] `isQuantizedBundle` path). German is fixed:
-     * phonemization always runs through the app's GermanG2P (espeak-ng `de` +
-     * override lexicon), so the bundle ships no lexicon-zh.txt or
-     * openjtalk_dic. Desktop gates all green (Whisper large-v3 corpus
-     * WER 0.88%, the community-rated 4.5/5 reference).
-     *
-     * From bundle v28 (issue #35) that model ships cut into Kokoro's v26
-     * streaming layout: planner-rest + textenc (Thorsten's own ALBERT with
-     * mixed int8 weights) + gen + genstats/thorsten.bin, no model.onnx and
-     * no textenc-en. An installed v25 keeps rendering whole until updated.
-     */
-    private val KOKORO_GERMAN: EngineDescriptor = EngineDescriptor(
-        name = "kokoro-de-v1_0",
-        displayName = "Kokoro German",
-        releaseName = "Kokoro German (Thorsten)",
-        descriptionRes = R.string.engine_kokoro_de_desc,
-        downloadSizeBytes = 153_045_045L,
-        installedSizeBytes = KOKORO_DE_INSTALLED_SIZE_BYTES,
-        isRecommended = false,
-        archive = EngineArchive(
-            url = "https://github.com/maxwhipw/marmalade-tts-android-engines/releases/download/v28/kokoro-de-v1_0.tar.gz",
-            sha256 = "3a479a5076776376f9cc583e6c67aa28b60c964bb4ff378cdcb84df93afffe3e",
-            sizeBytes = 153_045_045L,
-            archiveRoot = "kokoro-de-v1_0/",
-        ),
-        licenseNotice = "LICENSES/kokoro-de.md",
-        licenseSummaryRes = R.string.engine_kokoro_de_license,
-        taglineRes = R.string.engine_kokoro_de_tagline,
-        speedTier = SpeedTier.MODERATE,
-        // Same grade as the base Kokoro — the German fine-tune gates at the
-        // community-rated reference (WER 0.88%).
-        quality = QualityGrade.EXCELLENT,
-        // One native, trained German voice — no partial-support tier.
-        languageCodes = listOf("de-DE"),
     )
 
     /**
@@ -697,12 +550,10 @@ object EngineCatalog {
             taglineRes = R.string.engine_vits_tagline,
             // The default pack (Jenny (Dioco)) is a single-speaker medium VITS
             // graph at 22.05 kHz, ~58 MB on the wire — heavier than an x_low
-            // build but still far lighter than Kokoro's multi-lang model, and a
-            // single graph. FASTEST stands: Max ships Jenny precisely because it
+            // build, but a single graph. FASTEST stands: Max ships Jenny precisely because it
             // stays real-time on very slow devices.
             speedTier = SpeedTier.FASTEST,
-            // Max's grade for the engine (2026-10-13), two below Pocket and
-            // Kokoro. It may differ from the Jenny pack's own grade: the card
+            // Max's grade for the engine (2026-10-13), two below Pocket. It may differ from the Jenny pack's own grade: the card
             // compares engines with each other, while a pack grade ranks the
             // packs that share this one VITS graph.
             quality = QualityGrade.BASIC,
@@ -727,8 +578,6 @@ object EngineCatalog {
      */
     val all: List<EngineDescriptor> = listOf(
         KITTEN_DIRECT,
-        KOKORO_DIRECT,
-        KOKORO_GERMAN,
         POCKET_TTS_EN,
     ) + POCKET_TTS_LANGUAGES + listOf(
         POCKET_TTS_EN_DEV,
