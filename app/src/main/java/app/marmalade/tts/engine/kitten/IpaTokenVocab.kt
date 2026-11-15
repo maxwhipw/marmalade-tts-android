@@ -1,11 +1,11 @@
 package app.marmalade.tts.engine.kitten
 
 // -----------------------------------------------------------------------------
-// IPA → Kokoro/Kitten token IDs
+// IPA → Kitten token IDs
 // -----------------------------------------------------------------------------
 //
-// Both Kokoro and Kitten consume the same 178-symbol vocabulary on their
-// `input_ids` tensor. Each entry maps a single IPA character (or, for a
+// Kitten consumes this 178-symbol vocabulary (Kokoro's too, until #209) on
+// its `input_ids` tensor. Each entry maps a single IPA character (or, for a
 // handful of slots, a longer string) to its trained token ID.
 //
 // The vocab was derived from upstream `tokenizer.json` files distributed
@@ -17,14 +17,11 @@ package app.marmalade.tts.engine.kitten
 // Why this file lives under `engine/kitten/` and not `phonemizer/`:
 // it's an engine-input encoding step, not a phonemizer concern. The
 // phonemizer produces a phonetic transcription; the engine decides how
-// to tokenize that transcription into integers. Right now only Kitten
-// Direct consumes this; when Kokoro Direct lands it will too, at which
-// point we'll lift the table to a shared engine package.
+// to tokenize that transcription into integers.
 //
-// The lone special case is at the engine boundary:
-//   Kokoro wraps the encoded sequence as `[0, ...ids..., 0]`.
-//   Kitten wraps it as           `[0, ...ids..., 10, 0]`.
-// Both wrappings are the engine's responsibility, not this file's.
+// The lone special case is at the engine boundary: Kitten wraps the
+// encoded sequence as `[0, ...ids..., 10, 0]`, the engine's
+// responsibility, not this file's.
 // -----------------------------------------------------------------------------
 
 /** Pad / unknown token. Surrounds every encoded sequence at both ends. */

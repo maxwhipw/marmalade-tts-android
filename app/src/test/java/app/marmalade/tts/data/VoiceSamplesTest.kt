@@ -60,7 +60,7 @@ class VoiceSamplesTest {
             VitsVoiceCatalog.packIdOf(voice.id).let { it !in VoiceSampleSet.EXCLUDED_PACKS && it?.let(VoicePackCatalog::byId)?.released == true }
         }
         val expected = (
-            KittenDirectVoiceCatalog.voices + KokoroDirectVoiceCatalog.voices + KokoroGermanVoiceCatalog.voices + pocket + packs
+            KittenDirectVoiceCatalog.voices + pocket + packs
             ).map { it.id }.filter {
             it.substringBefore(':') in offered && it !in withheld && it !in VoiceSampleSet.EXCLUDED
         }

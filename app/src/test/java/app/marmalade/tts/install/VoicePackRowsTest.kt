@@ -232,7 +232,7 @@ class VoicePackRowsTest {
     fun anEngineWithNoPacksSummarisesToZeroRatherThanThrowing() {
         // The engine card asks for a summary per engine; a non-pack engine
         // (or an unknown name from a stale route) must be a quiet zero.
-        val summary = voicePackSummary("kokoro-direct-v1_0", emptyMap())
+        val summary = voicePackSummary("kitten-direct-v0_8", emptyMap())
         assertEquals(0, summary.packCount)
         assertEquals(0, summary.languageCount)
         assertEquals(0, summary.installedCount)

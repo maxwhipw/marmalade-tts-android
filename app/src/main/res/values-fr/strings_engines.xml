@@ -61,7 +61,6 @@
     <string name="engines_unknown_title">Le moteur «&#160;%1$s&#160;» ne figure pas au catalogue.</string>
     <string name="engines_unknown_body">Il a peut-être été retiré dans une version plus récente de l\'application.</string>
 
-
     <!-- CloudApiScreen -->
     <string name="engines_cloud_intro">Des voix synthétisées sur les serveurs d\'un fournisseur — votre texte part sur le réseau à chaque requête. Ajoutez la clé d\'un fournisseur pour utiliser ses voix&#160;; chaque fournisseur facture sur son propre compte.</string>
     <string name="engines_cloud_disclaimer_title">Avant d\'utiliser les voix cloud</string>
@@ -133,17 +132,10 @@
     <string name="bench_thermal_headroom">" (marge %1$s)"</string>
     <string name="bench_thermal_temps">"  ·  %1$s"</string>
 
-    <string name="bench_quant_title">Benchmark quantification Kokoro</string>
-    <string name="bench_quant_desc">Chronomètre la référence fp32 ainsi que les variantes déposées dans files/kokoro-quant/. Les fichiers manquants sont ignorés. Détail complet dans logcat sous le tag KokoroQuantBench.</string>
-    <string name="bench_quant_run">Lancer le benchmark de quantification</string>
     <string name="bench_quant_running">En cours…</string>
     <string name="bench_quant_starting">démarrage…</string>
-    <string name="bench_quant_mean_rtf">RTF moyen %1$.3f</string>
     <string name="bench_quant_file_size">%1$s  ·  %2$.1f Mo</string>
-    <string name="bench_quant_timing_label">%1$s (%2$d jetons)</string>
-    <string name="bench_quant_timing_detail">%1$.2f s d\'audio  ·  RTF %2$.3f</string>
     <string name="bench_quant_already_running">un benchmark de quantification est déjà en cours (lancé lors d\'une visite précédente de cet écran) — attendez qu\'il se termine</string>
-    <string name="bench_quant_not_installed">Kokoro Direct n\'est pas installé (%1$s manquant)</string>
 
     <string name="pocket_bench_title">Banc de quantification Pocket</string>
     <string name="pocket_bench_desc">Mesure les pas AR de flow_lm_main avec les variantes de précision chargées dans files/pocket-quant/. Les fichiers absents sont ignorés. Détail complet dans logcat, tag PocketQuantBench.</string>
@@ -214,19 +206,10 @@
     <string name="engine_pack_row_summary">%1$s · %2$s à télécharger</string>
     <string name="engine_pack_uninstall_confirm_body">Les voix de ce pack ne fonctionneront plus jusqu\'à ce que vous le retéléchargiez. Vos autres packs ne sont pas touchés.</string>
 
-
     <!-- Texte du catalogue de moteurs (EngineCatalog) -->
     <string name="engine_kitten_tagline">Le moteur le plus rapide et le plus réactif, et il tourne sur n\'importe quel appareil.</string>
     <string name="engine_kitten_desc">Petit et rapide — le téléchargement le plus léger et celui qui commence à parler le plus vite. Anglais uniquement, 8 voix. Un bon choix si vous préférez la vitesse et l\'encombrement réduit à la plus large couverture linguistique. Fonctionne entièrement sur votre appareil, avec un phonémiseur espeak-ng intégré.</string>
     <string name="engine_kitten_license">Modèle Apache-2.0&#160;; phonémisation assurée par l\'espeak-ng intégré à l\'application (GPL-3.0-or-later).</string>
-
-    <string name="engine_kokoro_tagline">La plus large couverture linguistique et les meilleures voix polyvalentes.</string>
-    <string name="engine_kokoro_desc">La meilleure qualité générale avec la plus large prise en charge linguistique — 29 voix dans 9 langues, dont l\'anglais, l\'espagnol, le français, l\'italien, le hindi, le portugais, le japonais et le mandarin. Fonctionne entièrement sur votre appareil&#160;; le japonais et le mandarin utilisent des données de prononciation intégrées, les autres langues passent par espeak-ng, le tout chargé à l\'exécution.</string>
-    <string name="engine_kokoro_license">Modèle Apache-2.0 + dictionnaire Open JTalk BSD-3 (japonais) + lexique mandarin CC-BY-SA-4.0 (dérivé en partie de CC-CEDICT)&#160;; les langues européennes sont phonémisées par l\'espeak-ng intégré à l\'application (GPL-3.0-or-later).</string>
-
-    <string name="engine_kokoro_de_tagline">Une voix allemande native, affinée à partir de Kokoro.</string>
-    <string name="engine_kokoro_de_desc">Une voix allemande native — Thorsten, du projet ouvert Thorsten-Voice — affinée à partir de Kokoro sur ses propres enregistrements partagés librement. Allemand uniquement, une seule voix. À choisir quand vous voulez un allemand qui sonne allemand plutôt qu\'accentué. Fonctionne entièrement sur votre appareil, phonémisée par l\'espeak-ng intégré à l\'application.</string>
-    <string name="engine_kokoro_de_license">Modèle Apache-2.0 (affinage allemand de Kokoro-82M)&#160;; phonémisé par l\'espeak-ng intégré à l\'application (GPL-3.0-or-later).</string>
 
     <string name="engine_pocket_tagline">Les voix anglaises les plus expressives, avec le plus de caractère.</string>
     <string name="engine_pocket_desc">Les voix anglaises les plus expressives — des dizaines de voix intégrées, anglophones en tête. La lecture est fluide sur la plupart des téléphones milieu de gamme&#160;; elle peut hacher sur le matériel plus ancien ou d\'entrée de gamme. Anglais uniquement. Le modèle de Kyutai Labs, dans une version en précision mixte pour un rendu propre.</string>

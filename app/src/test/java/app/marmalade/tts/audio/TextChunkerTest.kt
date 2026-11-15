@@ -220,7 +220,7 @@ class TextChunkerTest {
             listOf("Neither did I.", "Then we left.", "See p. 12 here."),
             TextChunker.chunk(text, maxChars = 255, packSentences = false, sentenceOnly = true),
         )
-        // Kokoro: the first sentence stands alone, the tiny rest merges.
+        // The token plan: the first sentence stands alone, the tiny rest merges.
         assertEquals(listOf("Neither did I.", "Then we left. See p. 12 here."), plan(text).map { it.text })
     }
 
@@ -405,7 +405,7 @@ class TextChunkerTest {
 
     /**
      * Fake encoder: one token per non-space character, three per CJK
-     * character or mark (Kokoro measured ≈1.1 for English, ≈3.4 for
+     * character or mark (Kokoro, removed in #209, measured ≈1.1 for English, ≈3.4 for
      * Chinese). Deterministic, so plans can be asserted exactly.
      */
     private val fakeTokens: (String) -> Int = { s ->

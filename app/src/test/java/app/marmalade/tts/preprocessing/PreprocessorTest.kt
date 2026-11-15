@@ -122,9 +122,9 @@ class PreprocessorTest {
     @Test
     fun time_everyEnglishEngineGetsTheLetters() {
         // What each English profile hands its engine (#188: "seven oh five
-        // am" reached Pocket, Kitten, VITS and Kokoro).
+        // am" reached Pocket, Kitten, VITS and Kokoro, since removed).
         val english = listOf(
-            "kitten-direct-v0_8", "kokoro-direct-v1_0", "pocket-tts-en-v2026_04", "vits-marmalade-v1",
+            "kitten-direct-v0_8", "pocket-tts-en-v2026_04", "vits-marmalade-v1",
         )
         for (engine in english) {
             assertEquals(engine, "Wake me at seven oh five AM.", profile(engine, "Wake me at 7:05 am"))
@@ -698,13 +698,12 @@ class PreprocessorTest {
     @Test
     fun heart_isReadOnlyByTheEnglishProfiles() {
         // "Ich <3 dich" read "Ich heart dich": the heart lived in the html
-        // rule, which Kokoro German and Pocket's language engines run too.
-        val german = listOf("kokoro-de-v1_0") + PocketLanguages.engineNames
-        for (engine in german) {
+        // rule, which Pocket's language engines run too.
+        for (engine in PocketLanguages.engineNames) {
             assertEquals(engine, "Ich <3 dich.", profile(engine, "Ich <3 dich"))
             assertEquals(engine, "Ich <3 dich.", profile(engine, "Ich &lt;3 dich"))
         }
-        for (engine in listOf("kokoro-direct-v1_0", "pocket-tts-en-v2026_04")) {
+        for (engine in listOf("kitten-direct-v0_8", "pocket-tts-en-v2026_04")) {
             assertEquals(engine, "I heart you.", profile(engine, "I <3 you"))
             assertEquals(engine, "I heart you.", profile(engine, "I &lt;3 you"))
         }
@@ -712,15 +711,9 @@ class PreprocessorTest {
 
     @Test
     fun numberSign_isReadOnlyByTheEnglishProfiles() {
-        // Kokoro German read "#5" as "number 5" and "C#7" as "C sharp 7".
-        // Left alone, its espeak-de reads "#" as "Nummer". "Hashtag" is
-        // German too (espeak-de: hˈaʃtɑːk), so "#Urlaub" keeps that reading.
-        val kokoroGerman = "kokoro-de-v1_0"
-        assertEquals("#5.", profile(kokoroGerman, "#5"))
-        assertEquals("C#7.", profile(kokoroGerman, "C#7"))
-        assertEquals("hashtag Urlaub.", profile(kokoroGerman, "#Urlaub"))
-        // Pocket's language engines never ran the hashtag rule; the engine
-        // drops the "#" their tokenizers lack (PocketSymbols).
+        // The rule's words are English ("#5" as "number 5", "C#7" as "C
+        // sharp 7"). Pocket's language engines never ran it, nor the hashtag
+        // rule; the engine drops the "#" their tokenizers lack (PocketSymbols).
         for (engine in PocketLanguages.engineNames) {
             assertEquals(engine, "#5 C#7 #Urlaub.", profile(engine, "#5 C#7 #Urlaub"))
         }

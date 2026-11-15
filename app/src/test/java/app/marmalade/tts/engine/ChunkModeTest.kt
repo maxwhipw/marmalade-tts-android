@@ -21,7 +21,7 @@ class ChunkModeTest {
 
     @Test
     fun `streams while the render keeps up comfortably and chunks past it`() {
-        // Kokoro v26 on the Pixel 6a: RTF ~0.43 (#51).
+        // Kokoro v26 on the Pixel 6a (removed in #209): RTF ~0.43 (#51).
         assertFalse(RenderMode.decide(0.43, "predicted", 1.0f).chunk)
         assertFalse(RenderMode.decide(0.43, "predicted", 1.25f).chunk) // 0.54: streamed without a stall
         assertTrue(RenderMode.decide(0.43, "predicted", 1.5f).chunk) // 0.65: stalled 60–120 ms
@@ -68,12 +68,12 @@ class ChunkModeTest {
     @Test
     fun `the log line names the mode, the rtf and where it came from`() {
         assertEquals(
-            "kokoro-direct-v1_0 mode=chunk rtf=0.43 (predicted) speed=2.00 played=0.86 path=sliced",
-            RenderMode.decide(0.43, "predicted", 2.0f).line("kokoro-direct-v1_0"),
+            "pocket-tts-en-v2026_04 mode=chunk rtf=0.43 (predicted) speed=2.00 played=0.86 path=sliced",
+            RenderMode.decide(0.43, "predicted", 2.0f).line("pocket-tts-en-v2026_04"),
         )
         assertEquals(
-            "kokoro-de-v1_0 mode=stream rtf=- (none) speed=1.00 played=- path=whole",
-            RenderMode.decide(null, "measured", 1.0f).line("kokoro-de-v1_0", path = "whole"),
+            "pocket-tts-de mode=stream rtf=- (none) speed=1.00 played=- path=whole",
+            RenderMode.decide(null, "measured", 1.0f).line("pocket-tts-de", path = "whole"),
         )
     }
 
@@ -98,8 +98,8 @@ class ChunkModeTest {
     }
 
     @Test
-    fun `slices doubling as Kokoro's need most of the piece banked when rendering is behind`() {
-        // Kokoro's 0.5, 1, 2, 4 s slices at 2x (250, 500, 1000, 2000 ms played), each rendered in
+    fun `slices doubling as Kokoro's did need most of the piece banked when rendering is behind`() {
+        // Kokoro's old 0.5, 1, 2, 4 s slices at 2x (250, 500, 1000, 2000 ms played), each rendered in
         // about its played length plus a fixed cost.
         val rest = listOf(SliceEstimate(570.0, 500.0), SliceEstimate(1020.0, 1000.0), SliceEstimate(1700.0, 2000.0))
         assertFalse(keepsUp(0.0, 250.0, rest, margin = 1.0))
@@ -109,7 +109,7 @@ class ChunkModeTest {
 
     @Test
     fun `the hold is exactly as long as the latest slice needs`() {
-        // Kokoro's 150-token sentence at 2x, 2 s slices: after its first slice (250 ms played
+        // Kokoro's old 150-token sentence at 2x, 2 s slices: after its first slice (250 ms played
         // banked) the second must wait 450 - 250 = 200 ms, the third 1230 - 750 = 480 ms.
         val rest = listOf(SliceEstimate(450.0, 500.0), SliceEstimate(780.0, 1000.0), SliceEstimate(780.0, 1000.0))
         assertEquals(480.0, holdMs(0.0, 250.0, rest, margin = 1.0), 1e-9)
@@ -404,8 +404,8 @@ class ChunkModeTest {
         val live = MutableStateFlow(1f)
         val logged = ArrayList<String>()
         val pace = RequestPace(
-            "kokoro-direct-v1_0", RenderPace.Estimate(0.43, "measured"), 1f, force = null, live = live,
-            log = { logged += it.line("kokoro-direct-v1_0") },
+            "pocket-tts-en-v2026_04", RenderPace.Estimate(0.43, "measured"), 1f, force = null, live = live,
+            log = { logged += it.line("pocket-tts-en-v2026_04") },
         )
         assertFalse(pace.pieceMode().chunk)
         assertFalse(pace.pieceMode().chunk)
@@ -414,8 +414,8 @@ class ChunkModeTest {
         assertEquals(2f, pace.rate())
         assertEquals(
             listOf(
-                "kokoro-direct-v1_0 mode=stream rtf=0.43 (measured) speed=1.00 played=0.43 path=sliced",
-                "kokoro-direct-v1_0 mode=chunk rtf=0.43 (measured) speed=2.00 played=0.86 path=sliced",
+                "pocket-tts-en-v2026_04 mode=stream rtf=0.43 (measured) speed=1.00 played=0.43 path=sliced",
+                "pocket-tts-en-v2026_04 mode=chunk rtf=0.43 (measured) speed=2.00 played=0.86 path=sliced",
             ),
             logged,
         )

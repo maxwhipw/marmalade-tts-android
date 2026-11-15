@@ -75,15 +75,6 @@
     <string name="alias_pick_phonemization_language">Escolher idioma de fonemização</string>
     <string name="alias_lang_autodetect">Detectar idioma automaticamente</string>
     <string name="alias_lang_en_us">Inglês (EUA)</string>
-    <string name="alias_lang_en_gb">Inglês (Reino Unido)</string>
-    <string name="alias_lang_es">Espanhol</string>
-    <string name="alias_lang_fr_fr">Francês</string>
-    <string name="alias_lang_hi">Híndi</string>
-    <string name="alias_lang_it">Italiano</string>
-    <string name="alias_lang_ja">Japonês</string>
-    <string name="alias_lang_pt_br">Português (BR)</string>
-    <string name="alias_lang_de">Alemão (com sotaque)</string>
-    <string name="alias_lang_bg">Búlgaro (com sotaque)</string>
     <string name="alias_lang_engine_english_only">Este motor fala apenas inglês.</string>
     <string name="alias_lang_engine_accented">Este motor foi treinado em inglês. A detecção automática lê outros idiomas com sotaque inglês.</string>
 

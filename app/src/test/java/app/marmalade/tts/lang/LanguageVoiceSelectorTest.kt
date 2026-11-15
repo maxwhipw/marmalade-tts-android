@@ -1,8 +1,8 @@
 package app.marmalade.tts.lang
 
 import app.marmalade.tts.data.InstalledVoiceAssets
-import app.marmalade.tts.data.KokoroDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroGermanVoiceCatalog
+import app.marmalade.tts.data.PocketLanguage
+import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.VoiceAlias
@@ -24,10 +24,10 @@ import org.junit.Test
  */
 class LanguageVoiceSelectorTest {
 
-    private val kokoro = KokoroDirectVoiceCatalog.ENGINE
     private var locale: Locale = Locale.ENGLISH
     private val pocket = PocketVoiceCatalog.ENGINE
     private val vits = VitsVoiceCatalog.ENGINE
+    private val pocketDe = PocketLanguages.GERMAN.engine
 
     /** Chinese is the VITS Chaowen pack's since Kokoro's Mandarin retired (#171, #173). */
     private val chaowenPack = VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id
@@ -52,16 +52,8 @@ class LanguageVoiceSelectorTest {
         "Die Altstadt mit dem Rathaus und dem Roland gehört seit 2004 zum Weltkulturerbe der UNESCO. " +
         "Bekannt ist die Stadt auch durch das Märchen von den Bremer Stadtmusikanten, " +
         "das die Brüder Grimm im Jahr 1819 veröffentlichten."
-    private val thorsten = VoiceAlias(
-        id = "id-thorsten",
-        name = "Thorsten",
-        engine = KokoroGermanVoiceCatalog.ENGINE,
-        voiceId = KokoroGermanVoiceCatalog.DEFAULT_VOICE_ID,
-        speed = 1.0f,
-        effectPreset = "NONE",
-        createdAt = 3,
-    )
-    private val bothEngines = InstalledVoiceAssets(engines = setOf(kokoro, pocket, KokoroGermanVoiceCatalog.ENGINE))
+    private val germanAlias = alias("id-german", PocketLanguages.GERMAN, createdAt = 3)
+    private val bothEngines = InstalledVoiceAssets(engines = setOf(pocket, pocketDe))
 
     @Test
     fun `a shared Chinese text on an English primary moves to an installed Chinese voice`() = runBlocking {
@@ -74,7 +66,7 @@ class LanguageVoiceSelectorTest {
     @Test
     fun `without the Chaowen pack a shared Chinese text stays on the primary`() = runBlocking {
         val englishPackOnly = InstalledVoiceAssets(
-            engines = setOf(kokoro, pocket, vits),
+            engines = setOf(pocket, vits),
             packs = setOf(VoicePackCatalog.EN_JENNY_DIOCO_MEDIUM.id),
         )
         assertEquals(VoiceChoice.Primary, selector(heart, assets = englishPackOnly).select(chinese, "share", "ShareVoice"))
@@ -114,26 +106,27 @@ class LanguageVoiceSelectorTest {
 
     @Test
     fun `a German article on a German primary stays on it`() = runBlocking {
-        assertEquals(VoiceChoice.Primary, selector(thorsten, heart, assets = bothEngines).select(german, "article", "ReaderVoice"))
+        assertEquals(VoiceChoice.Primary, selector(germanAlias, heart, assets = bothEngines).select(german, "article", "ReaderVoice"))
     }
 
+    /** In the primary's own Pocket voice (#175): Mary reads German as German Mary. */
     @Test
     fun `a German article on an English primary moves to the installed German voice`() = runBlocking {
         val choice = selector(heart, assets = bothEngines).select(german, "article", "ReaderVoice")
 
-        assertEquals(VoiceChoice.Installed(KokoroGermanVoiceCatalog.DEFAULT_VOICE_ID, KokoroGermanVoiceCatalog.ENGINE), choice)
+        assertEquals(VoiceChoice.Installed(PocketLanguages.GERMAN.voiceId(PocketVoiceCatalog.ENGLISH_DEFAULT_KEY), pocketDe), choice)
     }
 
     @Test
     fun `a German article on an English primary moves to a German alias first`() = runBlocking {
-        val choice = selector(heart, thorsten, assets = bothEngines).select(german, "article", "ReaderVoice")
+        val choice = selector(heart, germanAlias, assets = bothEngines).select(german, "article", "ReaderVoice")
 
-        assertEquals(VoiceChoice.Alias(thorsten.id, thorsten.voiceId, thorsten.engine, 1.0f), choice)
+        assertEquals(VoiceChoice.Alias(germanAlias.id, germanAlias.voiceId, germanAlias.engine, 1.0f), choice)
     }
 
     @Test
     fun `an English article on a German primary moves to an English voice`() = runBlocking {
-        val choice = selector(thorsten, heart, assets = bothEngines).select(english.repeat(3), "article", "ReaderVoice")
+        val choice = selector(germanAlias, heart, assets = bothEngines).select(english.repeat(3), "article", "ReaderVoice")
 
         assertEquals(VoiceChoice.Alias(heart.id, heart.voiceId, pocket, 1.0f), choice)
     }
@@ -141,13 +134,13 @@ class LanguageVoiceSelectorTest {
     /** Unclear text is the German voice's language (#134): it is never swapped for an English default. */
     @Test
     fun `text the detector can't place stays on a German primary`() = runBlocking {
-        assertEquals(VoiceChoice.Primary, selector(thorsten, heart, assets = bothEngines).select("OK 42", "article", "ReaderVoice"))
+        assertEquals(VoiceChoice.Primary, selector(germanAlias, heart, assets = bothEngines).select("OK 42", "article", "ReaderVoice"))
     }
 
     /** #134: names carry no evidence ("Marco Polo" read as Italian before). */
     @Test
     fun `a share full of names stays on an English primary`() = runBlocking {
-        val sara = alias("id-sara", "if_sara", createdAt = 2)
+        val sara = alias("id-sara", PocketLanguages.ITALIAN, createdAt = 2)
         assertEquals(VoiceChoice.Primary, selector(heart, sara).select("Marco Polo traveled to China.", "share", "ShareVoice"))
     }
 
@@ -158,13 +151,13 @@ class LanguageVoiceSelectorTest {
         val choice = selector(heart).select("OK 42", "share", "ShareVoice")
 
         choice as VoiceChoice.Installed
-        assertEquals("fr-FR", KokoroDirectVoiceCatalog.languageFor(choice.voiceId.substringAfter(':')))
+        assertEquals(PocketLanguages.FRENCH.engine, choice.engine)
     }
 
     /** #44b: a primary voice in one non-English language keeps unclear text, whatever the locale. */
     @Test
     fun `unclear text stays on a French primary`() = runBlocking {
-        val siwis = alias("id-siwis", "ff_siwis", createdAt = 1)
+        val siwis = alias("id-siwis", PocketLanguages.FRENCH, createdAt = 1)
         assertEquals(VoiceChoice.Primary, selector(siwis, heart).select("OK 42", "share", "ShareVoice"))
     }
 
@@ -173,7 +166,10 @@ class LanguageVoiceSelectorTest {
     private fun selector(
         primary: VoiceAlias,
         vararg others: VoiceAlias,
-        assets: InstalledVoiceAssets = InstalledVoiceAssets(engines = setOf(kokoro, pocket, vits), packs = setOf(chaowenPack)),
+        assets: InstalledVoiceAssets = InstalledVoiceAssets(
+            engines = setOf(pocket, vits, PocketLanguages.FRENCH.engine, PocketLanguages.ITALIAN.engine),
+            packs = setOf(chaowenPack),
+        ),
     ): LanguageVoiceSelector {
         val settings = FakeSettings(initialId = primary.voiceId)
         runBlocking { settings.setPrimaryAliasId(primary.id) }
@@ -182,17 +178,18 @@ class LanguageVoiceSelectorTest {
             settings = settings,
             aliasDao = FakeAliasDao(initial = listOf(primary) + others),
             voiceDao = FakeDao(
-                KokoroDirectVoiceCatalog.voices + KokoroGermanVoiceCatalog.voices + PocketVoiceCatalog.voices + VitsVoiceCatalog.voices,
+                PocketVoiceCatalog.voices + PocketLanguages.all.flatMap { it.voices } + VitsVoiceCatalog.voices,
             ),
             probeAssets = { assets },
         )
     }
 
-    private fun alias(id: String, key: String, createdAt: Long, speed: Float = 1.0f) = VoiceAlias(
+    /** An alias on [language]'s Pocket, in its default voice. */
+    private fun alias(id: String, language: PocketLanguage, createdAt: Long, speed: Float = 1.0f) = VoiceAlias(
         id = id,
         name = id,
-        engine = kokoro,
-        voiceId = KokoroDirectVoiceCatalog.voiceId(key),
+        engine = language.engine,
+        voiceId = language.defaultVoiceId,
         speed = speed,
         effectPreset = "NONE",
         createdAt = createdAt,

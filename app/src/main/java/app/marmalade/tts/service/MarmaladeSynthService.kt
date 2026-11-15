@@ -55,7 +55,7 @@ import kotlinx.coroutines.launch
 //                                          engine is derived from EXTRA_VOICE's
 //                                          prefix.
 //     EXTRA_VOICE  (String, optional)   — voice id e.g.
-//                                          "kokoro-direct-v1_0:af_bella" or
+//                                          "pocket-tts-de:thorsten" or
 //                                          "kitten-direct-v0_8:Bella". Absent:
 //                                          the primary alias speaks (with no
 //                                          alias, KittenDirectVoiceCatalog.

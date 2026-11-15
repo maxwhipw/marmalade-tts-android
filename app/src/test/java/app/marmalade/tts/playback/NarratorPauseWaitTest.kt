@@ -29,8 +29,8 @@ class NarratorPauseWaitTest {
     /** The heard silence at each join between two sentences, in virtual ms. */
     private fun TestScope.joinGaps(pauseMs: Int, inChunk: Boolean, msPerToken: Double = 40.0, speed: Float = 2f): List<Long> {
         val h = NarratorHarness(this, NarratorConfig())
-        h.kokoro.msPerToken = msPerToken
-        h.kokoro.pauseInChunk = inChunk
+        h.kitten.msPerToken = msPerToken
+        h.kitten.pauseInChunk = inChunk
         h.articleVoice = voice(sentencePauseMs = pauseMs)
         h.open(listOf(paragraph(8)), speed = speed)
         h.runUntil(maxMs = 600_000) { h.article.status == Status.Finished }
@@ -79,7 +79,7 @@ class NarratorPauseWaitTest {
     fun `a pause chunk of its own overlaps the wait (Pocket, VITS)`() = check(inChunk = false)
 
     @Test
-    fun `a pause on the sentence's last slice overlaps the wait (Kokoro, Kitten)`() = check(inChunk = true)
+    fun `a pause on the sentence's last slice overlaps the wait (Kitten)`() = check(inChunk = true)
 
     @Test
     fun `waits longer than the pause swallow it (separate chunk)`() = check(inChunk = false, msPerToken = 60.0)

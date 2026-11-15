@@ -1,9 +1,9 @@
 package app.marmalade.tts.di
 
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.RetiredKokoro
 import app.marmalade.tts.data.RetiredVoiceMove
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.VoiceAlias
@@ -23,7 +23,7 @@ import org.junit.Test
 class EngineFilesChangedTest {
 
     private val files: File = Files.createTempDirectory("files-changed").toFile()
-    private val bella = KokoroDirectVoiceCatalog.voiceId("af_bella")
+    private val bella = RetiredKokoro.voiceId("af_bella")
     private val rosie = KittenDirectVoiceCatalog.voiceId("Rosie")
     private val mary = PocketVoiceCatalog.voiceId("mary")
 
@@ -69,7 +69,7 @@ class EngineFilesChangedTest {
         val vits = File(files, "engines/${VitsVoiceCatalog.ENGINE}")
         File(vits, "packs/${VoicePackCatalog.EN_JENNY_DIOCO_MEDIUM.id}").mkdirs()
         val chaowen = VitsVoiceCatalog.voiceId(VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id)
-        val xiaobei = KokoroDirectVoiceCatalog.voiceId("zf_xiaobei")
+        val xiaobei = RetiredKokoro.voiceId("zf_xiaobei")
         val reader = VoiceAlias(
             id = "a1", name = "Reader", engine = KittenDirectVoiceCatalog.ENGINE, voiceId = rosie,
             speed = 1f, effectPreset = "none", createdAt = 0L,
@@ -98,7 +98,7 @@ class EngineFilesChangedTest {
         File(files, "engines/${KittenDirectVoiceCatalog.ENGINE}").mkdirs()
         val japanese = PocketLanguages.JAPANESE
         val kurage = japanese.voiceId("kurage")
-        val alpha = KokoroDirectVoiceCatalog.voiceId("jf_alpha")
+        val alpha = RetiredKokoro.voiceId("jf_alpha")
         val reader = VoiceAlias(
             id = "a1", name = "Reader", engine = KittenDirectVoiceCatalog.ENGINE, voiceId = rosie,
             speed = 1f, effectPreset = "none", createdAt = 0L,

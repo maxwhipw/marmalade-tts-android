@@ -1,8 +1,8 @@
 package app.marmalade.tts.ui.screen
 
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.RetiredKokoro
 import app.marmalade.tts.data.RetiredVoiceMove
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.VoiceAlias
@@ -33,7 +33,7 @@ class VoiceChangeViewModelTest {
     @get:Rule
     val tempFolder = TemporaryFolder()
 
-    private val nicole = KokoroDirectVoiceCatalog.voiceId("af_nicole")
+    private val nicole = RetiredKokoro.voiceId("af_nicole")
     private val alba = PocketVoiceCatalog.voiceId("alba")
 
     private val reading = VoiceAlias(
@@ -120,7 +120,7 @@ class VoiceChangeViewModelTest {
         val rosie = KittenDirectVoiceCatalog.voiceId("Rosie")
         val settings = FakeSettings(initialId = alba)
         settings.addRetiredVoiceMoves(
-            listOf(RetiredVoiceMove("Reading", KokoroDirectVoiceCatalog.voiceId("af_bella"), rosie, PocketVoiceCatalog.voiceId("mary"))),
+            listOf(RetiredVoiceMove("Reading", RetiredKokoro.voiceId("af_bella"), rosie, PocketVoiceCatalog.voiceId("mary"))),
         )
         val vm = VoiceChangeViewModel(
             settings = settings,
@@ -146,7 +146,7 @@ class VoiceChangeViewModelTest {
         val chaowen = VoicePackCatalog.ZH_CHAOWEN_MEDIUM
         val settings = FakeSettings(initialId = rosie)
         settings.addRetiredVoiceMoves(
-            listOf(RetiredVoiceMove("Reading", KokoroDirectVoiceCatalog.voiceId("zf_xiaobei"), rosie, VitsVoiceCatalog.voiceId(chaowen.id))),
+            listOf(RetiredVoiceMove("Reading", RetiredKokoro.voiceId("zf_xiaobei"), rosie, VitsVoiceCatalog.voiceId(chaowen.id))),
         )
         val installer = RecordingInstaller(files)
         val vm = VoiceChangeViewModel(

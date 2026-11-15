@@ -45,21 +45,9 @@ class EngineProfilesTest {
     }
 
     @Test
-    fun kokoro_omits_what_misaki_handles_natively() {
-        // misaki (kokoro's text frontend) handles numbers + abbreviations
-        // + ordinals natively. Re-running our generic rules over what
-        // misaki already normalized would garble the output.
-        val profile = EngineProfiles.defaultsFor("kokoro-direct-v1_0")
-        assertFalse("kokoro skips `number` (misaki handles)", "number" in profile)
-        assertFalse("kokoro skips `abbreviation` (misaki handles)", "abbreviation" in profile)
-        assertFalse("kokoro skips `ordinal` (misaki handles)", "ordinal" in profile)
-    }
-
-    @Test
     fun coqui_omits_number_but_keeps_abbreviation() {
-        // Coqui handles basic numbers but no abbreviations — the inverse
-        // of kokoro's misaki frontend. Stable selection ported from the
-        // CLI's ENGINE_PROFILES.
+        // Coqui handles basic numbers but no abbreviations. Stable selection
+        // ported from the CLI's ENGINE_PROFILES.
         val profile = EngineProfiles.defaultsFor("coqui")
         assertFalse("coqui skips `number` (handled natively)", "number" in profile)
         assertTrue("coqui keeps `abbreviation`", "abbreviation" in profile)
@@ -108,7 +96,7 @@ class EngineProfilesTest {
         // phonemization with no espeak, so they must NOT — the respellings are
         // probe-verified against espeak specifically and would corrupt Pocket.
         val espeakBacked = listOf(
-            "kitten-direct-v0_8", "kokoro-direct-v1_0", "vits-marmalade-v1",
+            "kitten-direct-v0_8", "vits-marmalade-v1",
             "piper", "coqui", "matcha", "emojivoice", "pocket",
         )
         for (engine in espeakBacked) {
@@ -129,7 +117,7 @@ class EngineProfilesTest {
         // heart ("<3" → "heart") and number_sign ("#5" → "number 5", "C#" →
         // "C sharp") write English; "Ich <3 dich" read "Ich heart dich".
         val english = listOf(
-            "kitten-direct-v0_8", "kokoro-direct-v1_0", "pocket-tts-en-v2026_04",
+            "kitten-direct-v0_8", "pocket-tts-en-v2026_04",
             "pocket-tts-en-v2026_04-dev", "vits-marmalade-v1", "piper", "coqui",
             "matcha", "emojivoice", "pocket",
         )
@@ -138,7 +126,7 @@ class EngineProfilesTest {
             assertTrue("$engine must include heart", "heart" in profile)
             assertTrue("$engine must include number_sign", "number_sign" in profile)
         }
-        for (engine in listOf("kokoro-de-v1_0") + app.marmalade.tts.data.PocketLanguages.engineNames) {
+        for (engine in app.marmalade.tts.data.PocketLanguages.engineNames) {
             val profile = EngineProfiles.defaultsFor(engine)
             assertFalse("$engine must NOT include heart", "heart" in profile)
             assertFalse("$engine must NOT include number_sign", "number_sign" in profile)

@@ -2,14 +2,12 @@ package app.marmalade.tts.engine
 
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.PocketDevVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.RetiredKokoro
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.engine.kitten.KittenDirectEngine
-import app.marmalade.tts.engine.kokoro.KokoroDirectEngine
 import app.marmalade.tts.engine.vits.VitsDirectEngine
 import app.marmalade.tts.install.EngineCatalog
 import org.junit.Assert.assertEquals
@@ -22,8 +20,8 @@ import org.junit.Test
 /**
  * The one engine table. Narrowing is where the original bug was — the cloud
  * and dev-Pocket engines were absent from one of the duplicated dispatch
- * lists, so aliases pointing at them were synthesized with Kokoro and no
- * error was raised anywhere.
+ * lists, so aliases pointing at them were synthesized with the default
+ * engine (Kokoro then) and no error was raised anywhere.
  */
 class EngineRegistryTest {
 
@@ -49,8 +47,6 @@ class EngineRegistryTest {
     @Test
     fun `every engine the app can alias survives narrowing`() {
         val engines = listOf(
-            KokoroDirectVoiceCatalog.ENGINE,
-            KokoroGermanVoiceCatalog.ENGINE,
             KittenDirectVoiceCatalog.ENGINE,
             PocketVoiceCatalog.ENGINE,
             PocketDevVoiceCatalog.ENGINE,
@@ -67,8 +63,19 @@ class EngineRegistryTest {
     fun `unknown engine falls back to the default`() {
         assertEquals(EngineRegistry.DEFAULT_ENGINE, EngineRegistry.knownEngineOrDefault("piper-en-us-v1"))
         assertEquals(EngineRegistry.DEFAULT_ENGINE, EngineRegistry.knownEngineOrDefault(""))
-        // Kitten, never Kokoro: Kokoro speaks no English since #171.
+        // Kitten, never Kokoro: Kokoro spoke no English since #171.
         assertEquals(KittenDirectVoiceCatalog.ENGINE, EngineRegistry.DEFAULT_ENGINE)
+    }
+
+    @Test
+    fun `the removed Kokoro engines route to the default`() {
+        // #209: a retired Kokoro voice id that slips past liveVoiceId lands on Kitten.
+        for (engine in RetiredKokoro.ENGINES) {
+            assertFalse(engine, engine in EngineRegistry.ENGINE_NAMES)
+            assertEquals(EngineRegistry.DEFAULT_ENGINE, EngineRegistry.knownEngineOrDefault(engine))
+            assertEquals(EngineRegistry.DEFAULT_ENGINE, EngineRegistry.engineNameFor("$engine:voice"))
+        }
+        assertSame(registry[KittenDirectVoiceCatalog.ENGINE], registry[RetiredKokoro.ENGINE])
     }
 
     @Test
@@ -109,8 +116,6 @@ class EngineRegistryTest {
         )
         assertEquals(
             listOf(
-                KokoroDirectVoiceCatalog.ENGINE,
-                KokoroGermanVoiceCatalog.ENGINE,
                 KittenDirectVoiceCatalog.ENGINE,
                 PocketVoiceCatalog.ENGINE,
             ) + PocketLanguages.engineNames + VitsVoiceCatalog.ENGINE,
@@ -121,8 +126,7 @@ class EngineRegistryTest {
     @Test
     fun `engine classes name themselves after their catalogs`() {
         // The registry keys instances by TtsEngine.engineName; a drift here
-        // would silently route every request for that engine to Kokoro.
-        assertEquals(KokoroDirectVoiceCatalog.ENGINE, KokoroDirectEngine.ENGINE_NAME)
+        // would silently route every request for that engine to Kitten.
         assertEquals(KittenDirectVoiceCatalog.ENGINE, KittenDirectEngine.ENGINE_NAME)
         assertEquals(PocketVoiceCatalog.ENGINE, PocketEngine.ENGINE_NAME)
         assertEquals(VitsVoiceCatalog.ENGINE, VitsDirectEngine.ENGINE_NAME)
@@ -130,7 +134,7 @@ class EngineRegistryTest {
 
     @Test
     fun `display names for notification copy`() {
-        assertEquals("Kokoro", EngineRegistry.displayName(KokoroDirectVoiceCatalog.ENGINE))
+        assertEquals("Kitten TTS Nano", EngineRegistry.displayName(KittenDirectVoiceCatalog.ENGINE))
         assertEquals("Cloud", EngineRegistry.displayName(CloudApiVoiceCatalog.ENGINE))
         assertEquals("mystery", EngineRegistry.displayName("mystery"))
         // Notifications name an engine as the rest of the UI does (#85).

@@ -1,7 +1,7 @@
 package app.marmalade.tts.ui.screen
 
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroGermanVoiceCatalog
+import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.EngineFilesDir
@@ -196,21 +196,21 @@ class EnginesViewModelTest {
         val vm = enginesViewModel(EngineInstaller(EngineFilesDir { filesDir }, { }, { throw IOException("not used") }), settings, FakeDeviceProbe(), languages)
         vm.refresh().join()
         advanceUntilIdle()
-        assertFalse(KOKORO_DE in vm.recommendation.value.listed)
+        assertFalse(POCKET_DE in vm.recommendation.value.listed)
 
         languages.tick("de", ticked = true)
         advanceUntilIdle()
 
         assertEquals("de", vm.userLanguages.value.map(UserLanguages::code).last())
-        assertTrue(KOKORO_DE in vm.recommendation.value.listed)
-        assertTrue(KOKORO_DE in vm.recommendation.value.engines)
+        assertTrue(POCKET_DE in vm.recommendation.value.listed)
+        assertTrue(POCKET_DE in vm.recommendation.value.engines)
     }
 
     @Test
     fun `the active engine stays listed though it isn't installed`() = runTest(timeout = 10.seconds) {
         val settings = FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
         val alias = VoiceAlias(
-            name = "Ralf", id = "id-ralf", engine = KOKORO_DE, voiceId = KokoroGermanVoiceCatalog.DEFAULT_VOICE_ID,
+            name = "Ralf", id = "id-ralf", engine = POCKET_DE, voiceId = PocketLanguages.GERMAN.defaultVoiceId,
             speed = 1f, effectPreset = "NONE", createdAt = 0L,
         )
         settings.setPrimaryAliasId(alias.id)
@@ -222,9 +222,9 @@ class EnginesViewModelTest {
         )
         vm.refresh().join()
 
-        assertTrue(KOKORO_DE in vm.ownEngines.value)
+        assertTrue(POCKET_DE in vm.ownEngines.value)
         val (shown, _) = vm.recommendation.value.split(EngineCatalog.visibleTo(false).map { it.name }, { it }, { it in vm.ownEngines.value })
-        assertTrue(KOKORO_DE in shown)
+        assertTrue(POCKET_DE in shown)
     }
 
     private fun enginesViewModel(
@@ -255,6 +255,6 @@ class EnginesViewModelTest {
 
     private companion object {
         val JENNY = VoicePackCatalog.EN_JENNY_DIOCO_MEDIUM
-        const val KOKORO_DE = KokoroGermanVoiceCatalog.ENGINE
+        val POCKET_DE = PocketLanguages.GERMAN.engine
     }
 }

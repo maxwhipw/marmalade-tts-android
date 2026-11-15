@@ -1,7 +1,7 @@
 package app.marmalade.tts.engine
 
 import app.marmalade.tts.data.db.VoiceMeta
-import app.marmalade.tts.engine.kokoro.KokoroDirectEngine
+import app.marmalade.tts.data.RetiredKokoro
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -38,9 +38,11 @@ object BuildTypeEngines {
      * Retired debug engines → the engine that replaced them, with the same
      * voice keys. App start re-points aliases and the default voice and drops
      * the retired voice rows ([app.marmalade.tts.data.migrateRetiredEngines]).
+     * Kokoro itself is retired since #209, so its voices then move on with
+     * the voice retirements ([RetiredKokoro.retirements]), which run after.
      */
     val retiredEngines: Map<String, String> = mapOf(
-        "kokoro-stream-dev" to KokoroDirectEngine.ENGINE_NAME,
+        "kokoro-stream-dev" to RetiredKokoro.ENGINE,
     )
 
     /** Label for the picker, the alias editor and notifications; null for an engine not listed here. */

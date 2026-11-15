@@ -80,21 +80,6 @@ class PocketLanguagesTest {
     }
 
     @Test
-    fun `decision 1 is open, so each language with a Kokoro prefers Kokoro`() {
-        // #99: Kokoro (Kokoro German) until an intelligibility measurement
-        // decides; flipping one is one entry in PREFERRED_ENGINE.
-        for (code in listOf("de", "fr", "pt", "it")) {
-            assertEquals(code, PreferredEngine.KOKORO, PocketLanguages.PREFERRED_ENGINE[code])
-            assertFalse(code, PocketLanguages.prefersPocket(code))
-            assertTrue(code, PocketLanguages.prefersPocket(code, mapOf(code to PreferredEngine.POCKET)))
-        }
-        // No Kokoro speaks Dutch, nor Spanish since #171; English isn't a Pocket language.
-        assertTrue(PocketLanguages.prefersPocket("nl"))
-        assertTrue(PocketLanguages.prefersPocket("es"))
-        assertTrue(PocketLanguages.prefersPocket("en"))
-    }
-
-    @Test
     fun `Hindi and Japanese lead with their own consented voices, with their own credits`() {
         // The ids #171's Kokoro retirements point at: never rename a key.
         assertEquals(
@@ -131,7 +116,7 @@ class PocketLanguagesTest {
     }
 
     @Test
-    fun `every Pocket bundle points at the staged shared-voice release and Hindi and Japanese prefer their own Pocket`() {
+    fun `every Pocket bundle points at the staged shared-voice release`() {
         for (root in listOf("pocket-tts-en") + PocketLanguages.all.map { it.engine }) {
             val release = PocketBundleReleases.byRoot.getValue(root)
             assertEquals(
@@ -142,10 +127,6 @@ class PocketLanguagesTest {
             assertTrue(root, release.installedSizeBytes > release.sizeBytes)
         }
         assertEquals(PocketBundleReleases.url("pocket-tts-en"), EngineCatalog.byName(PocketVoiceCatalog.ENGINE)!!.archive.url)
-        for (language in listOf(PocketLanguages.HINDI, PocketLanguages.JAPANESE)) {
-            // No Kokoro row: a language missing from PREFERRED_ENGINE prefers its Pocket.
-            assertTrue(PocketLanguages.prefersPocket(language.code))
-        }
     }
 
     @Test

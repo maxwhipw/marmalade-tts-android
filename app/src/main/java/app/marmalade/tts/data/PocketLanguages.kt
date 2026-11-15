@@ -11,7 +11,7 @@ import app.marmalade.tts.data.db.VoiceMeta
  * all of them share English Pocket's Mimi codec bit for bit. So a language is
  * an engine bundle in English Pocket's layout, run by the same
  * [app.marmalade.tts.engine.PocketEngine] code, in its own directory under
- * `engines/<engine>/`, the way Kokoro German sits beside Kokoro.
+ * `engines/<engine>/`.
  *
  * Every Pocket engine offers the shared voice set ([SharedVoices], #175):
  * each voice's shared latent in the APK times this language's speaker
@@ -54,7 +54,7 @@ data class PocketLanguage(
     val shortOpeningsApart: Boolean = false,
     val excludedVoices: List<PocketVoiceExclusion> = emptyList(),
 ) {
-    /** The UI name, a proper noun like "Kokoro German" (#85): never translated. */
+    /** The UI name, a proper noun like "Pocket TTS German" (#85): never translated. */
     val displayName: String get() = "Pocket TTS ${upstream.replaceFirstChar { it.uppercase() }}"
 
     /** The key every request in this language falls back to: Alba, as in English, or the first own voice. */
@@ -134,9 +134,8 @@ data class PocketOwnVoice(
 
 object PocketLanguages {
 
-    // Region tags: the country a request is most likely to name, matching
-    // Kokoro's rows where both speak the language (es-ES, fr-FR, it-IT,
-    // pt-BR). A request for another region of the language still gets
+    // Region tags: the country a request is most likely to name (es-ES,
+    // fr-FR, it-IT, pt-BR, as Kokoro's rows had them). A request for another region of the language still gets
     // LANG_AVAILABLE and the same voices (TtsLocales).
     val GERMAN = PocketLanguage("de", "pocket-tts-de", "de-DE", "german")
     val FRENCH = PocketLanguage("fr", "pocket-tts-fr", "fr-FR", "french", shortOpeningsApart = true)
@@ -222,38 +221,7 @@ object PocketLanguages {
      * key. Not the clean-reference developer twin.
      */
     fun isPocket(engine: String): Boolean = engine == PocketVoiceCatalog.ENGINE || engine in engineNames
-
-    /**
-     * THE SWITCH for #99's decision 1, still open: for each language that
-     * both its own Pocket and Kokoro speak, which of the two setup recommends
-     * and which speaks it when both are installed. Kokoro (Kokoro German for
-     * German), as before Pocket had languages, until an intelligibility
-     * measurement decides. Flip a language by setting it to
-     * [PreferredEngine.POCKET]. A language missing here prefers its Pocket:
-     * Dutch, which no Kokoro speaks, Spanish, whose Kokoro voices retired
-     * (#171), and Hindi and Japanese, whose community Pocket models have
-     * their own voices (#172). Pocket's languages stay installable and
-     * speak whenever they're the only voice for the language, or picked.
-     *
-     * Read by [app.marmalade.tts.service.TtsLocales.defaultVoiceFor] (system
-     * TTS, the reader, shared text, per-utterance language) and
-     * [app.marmalade.tts.perf.LanguageRecommender] (setup and the Engines
-     * screen).
-     */
-    val PREFERRED_ENGINE: Map<String, PreferredEngine> = mapOf(
-        "de" to PreferredEngine.KOKORO,
-        "fr" to PreferredEngine.KOKORO,
-        "pt" to PreferredEngine.KOKORO,
-        "it" to PreferredEngine.KOKORO,
-    )
-
-    /** Whether [language] (ISO-639-1) prefers its own Pocket over Kokoro, per [preferred]. */
-    fun prefersPocket(language: String?, preferred: Map<String, PreferredEngine> = PREFERRED_ENGINE): Boolean =
-        preferred[language] != PreferredEngine.KOKORO
 }
-
-/** A language's preferred engine family, in [PocketLanguages.PREFERRED_ENGINE]. */
-enum class PreferredEngine { POCKET, KOKORO }
 
 /**
  * #206: off-device, every seed of the Hindi preview line rendered near-silent

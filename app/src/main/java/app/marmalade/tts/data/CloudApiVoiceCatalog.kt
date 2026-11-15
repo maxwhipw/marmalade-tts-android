@@ -80,9 +80,8 @@ object CloudApiVoiceCatalog {
 
     /**
      * Build the Room row for one (provider, model, voice). Kokoro-style
-     * voice keys (`af_heart`) carry language + gender in their
-     * `<lang><gender>_` prefix — reuse the KokoroDirect helpers for
-     * those. The shape check matters: blindly deriving from the first
+     * voice keys (`af_heart`, a hosted Kokoro's) carry language + gender in
+     * their `<lang><gender>_` prefix. The shape check matters: blindly deriving from the first
      * letters would tag OpenAI's `ballad` en-GB and `echo` es-ES.
      */
     fun voiceMeta(provider: CloudProvider, model: CloudModel, voice: String): VoiceMeta {
@@ -90,17 +89,39 @@ object CloudApiVoiceCatalog {
         return VoiceMeta(
             id = voiceId(provider.id, model.id, voice),
             engine = ENGINE,
-            displayName = if (kokoroStyle) KokoroDirectVoiceCatalog.prettyName(voice) else voice,
-            languageCode = (if (kokoroStyle) KokoroDirectVoiceCatalog.languageFor(voice) else null)
+            displayName = if (kokoroStyle) kokoroStyleName(voice) else voice,
+            languageCode = (if (kokoroStyle) KOKORO_STYLE_LANGUAGES[voice[0]]?.second else null)
                 ?: "en-US",
             sampleRate = model.sampleRate,
-            gender = if (kokoroStyle) KokoroDirectVoiceCatalog.genderFor(voice) else null,
+            gender = if (kokoroStyle) (if (voice[1] == 'f') "female" else "male") else null,
             isInstalled = false,
         )
     }
 
     private fun isKokoroStyle(voice: String): Boolean =
         voice.length > 2 && voice[2] == '_' && (voice[1] == 'f' || voice[1] == 'm')
+
+    /**
+     * A Kokoro-style key's language letter → (flag, BCP-47), upstream
+     * `hexgrad/Kokoro-82M`'s naming: `a` American English … `z` Mandarin.
+     */
+    private val KOKORO_STYLE_LANGUAGES: Map<Char, Pair<String, String>> = mapOf(
+        'a' to ("🇺🇸" to "en-US"),
+        'b' to ("🇬🇧" to "en-GB"),
+        'e' to ("🇪🇸" to "es-ES"),
+        'f' to ("🇫🇷" to "fr-FR"),
+        'h' to ("🇮🇳" to "hi-IN"),
+        'i' to ("🇮🇹" to "it-IT"),
+        'j' to ("🇯🇵" to "ja-JP"),
+        'p' to ("🇧🇷" to "pt-BR"),
+        'z' to ("🇨🇳" to "zh-CN"),
+    )
+
+    /** `"af_bella"` → `"🇺🇸 Bella"`; an unknown language letter keeps the raw key. */
+    private fun kokoroStyleName(voice: String): String {
+        val flag = KOKORO_STYLE_LANGUAGES[voice[0]]?.first ?: return voice
+        return "$flag ${voice.substringAfter('_').replaceFirstChar { it.uppercase() }}"
+    }
 
     /**
      * Whether a cloud voice row's `languageCode` is the one language the voice

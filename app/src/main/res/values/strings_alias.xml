@@ -77,15 +77,6 @@
     <string name="alias_pick_phonemization_language">Pick phonemization language</string>
     <string name="alias_lang_autodetect">Auto-detect language</string>
     <string name="alias_lang_en_us">English (US)</string>
-    <string name="alias_lang_en_gb">English (UK)</string>
-    <string name="alias_lang_es">Spanish</string>
-    <string name="alias_lang_fr_fr">French</string>
-    <string name="alias_lang_hi">Hindi</string>
-    <string name="alias_lang_it">Italian</string>
-    <string name="alias_lang_ja">Japanese</string>
-    <string name="alias_lang_pt_br">Portuguese (BR)</string>
-    <string name="alias_lang_de">German (accented)</string>
-    <string name="alias_lang_bg">Bulgarian (accented)</string>
     <string name="alias_lang_engine_english_only">This engine speaks English only.</string>
     <string name="alias_lang_engine_accented">This engine is trained on English. Auto-detect reads other languages with an English accent.</string>
 

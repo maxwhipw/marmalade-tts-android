@@ -112,8 +112,8 @@ class VoiceTreeTest {
 
     @Test
     fun `curated sortOrder outranks display name within a model`() {
-        // Kitten's best-first order and Kokoro's US › GB › rest grouping both
-        // ride on sortOrder; alphabetical is only the fallback (999 default).
+        // Kitten's best-first order rides on sortOrder; alphabetical is only
+        // the fallback (999 default).
         val tree = buildVoiceTree(
             listOf(
                 localVoice("Alpha"),

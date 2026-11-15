@@ -153,7 +153,7 @@ internal object PocketSymbols {
  * noise ("um 18 Uhr" spoke as "um Grid Ohr" in all six languages, desktop
  * check 2026-10-24); English Pocket has the app's English rules for this.
  *
- * German reuses Kokoro German's [GermanTextNormalizer] (numbers, times,
+ * German uses [GermanTextNormalizer], written for Kokoro German (numbers, times,
  * dates, ordinals, currency, abbreviations). The others use ICU's CLDR
  * spell-out ("dix-huit", "achttien") through [MessageFormat]'s `spellout`
  * type, which is public API (RuleBasedNumberFormat itself is hidden from the

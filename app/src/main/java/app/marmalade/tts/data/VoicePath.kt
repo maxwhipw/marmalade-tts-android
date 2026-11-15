@@ -87,7 +87,6 @@ class VoicePathResolver @Inject constructor(
             ?: engineName
         val voiceKey = voiceId.substringAfterLast(':', voiceId)
         val voiceLabel = when (engineName) {
-            KokoroDirectVoiceCatalog.ENGINE -> KokoroDirectVoiceCatalog.bareName(voiceKey)
             // A VITS voice key is a pack id, optionally `#<sid>` — capitalizing
             // it would read "Kk-issai-high#1". Use the catalog's curated name,
             // falling back to the raw key for a pack the build no longer ships.

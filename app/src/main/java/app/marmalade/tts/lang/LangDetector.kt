@@ -237,8 +237,9 @@ class LangDetector(
          * "detect the language of each utterance".
          *
          * Auto-detect is the default, so a null column means the same
-         * thing on a Kokoro alias — which is what makes the rows written
-         * before the sentinel existed behave correctly with no migration.
+         * thing on a Kokoro alias, which made the rows written before the
+         * sentinel existed behave correctly with no migration (#209 removed
+         * Kokoro; a null column now means the voice's own language).
          * The literal is still written by nothing but the legacy rows of
          * the one build that offered it as a separate dropdown entry.
          */
@@ -264,7 +265,7 @@ class LangDetector(
         /**
          * Short text must be decisive (Max's 2026-08-09 device report:
          * "button" detected as Italian and rerouted a Kitten alias to an
-         * accented Kokoro voice). Common English words score junk
+         * accented voice). Common English words score junk
          * margins — up to ~15 below 8 trigrams (hence MIN_TRIGRAMS 6→8:
          * nothing separates them there) and up to ~5.7 in the 8–23 band
          * — while genuinely foreign short phrases score 10–45. The
@@ -306,8 +307,8 @@ class LangDetector(
         /**
          * Detected language → the espeak voice code to phonemize with.
          *
-         * [voiceDefault] is the voice's own catalog espeak code (for
-         * Kokoro, `KokoroDirectVoiceCatalog.espeakVoiceFor`). It answers
+         * [voiceDefault] is the voice's own catalog espeak code (Kitten's
+         * `en-us`). It answers
          * the one question detection cannot: which English. A British
          * voice reading detected English stays British; every other
          * voice gets American, mirroring the CLI's `to_kokoro_lang`.
@@ -317,10 +318,10 @@ class LangDetector(
          * rather than null, because null means "the voice's own language
          * stands" — and on a Japanese voice that would phonemize English
          * through Japanese G2P, which is the bug this signature exists to
-         * fix. Mandarin's code is `en-us` because Han runs go through
-         * `lexicon-zh.txt` inside KokoroDirectEngine and only the latin
-         * spans reach espeak (the same choice the `z*` voices' catalog
-         * default makes); espeak-cmn produces IPA the model can't read.
+         * fix. Mandarin's code is `en-us` because espeak-cmn produced IPA
+         * Kokoro couldn't read (its Han runs went through its own lexicon,
+         * only the latin spans reached espeak); no engine reads Mandarin
+         * through espeak since.
          *
          * Null in, null out: no detection and no fallback locale is the
          * one true no-information case, and there the voice decides.
@@ -334,9 +335,10 @@ class LangDetector(
             "ja" -> "ja"
             "pt" -> "pt-br"
             "zh" -> "en-us"
-            // Partial-support tier (Max, 2026-09-20): the multilingual Kokoro
-            // voices phonemize these accented. German is detected from text
-            // (#59); Bulgarian only fires for an explicitly chosen language.
+            // Kokoro's partial-support tier (Max, 2026-09-20), now only an
+            // opted-in Kitten alias's accented reading. German is detected
+            // from text (#59); Bulgarian only fires for an explicitly chosen
+            // language.
             "de" -> "de"
             "bg" -> "bg"
             else -> null

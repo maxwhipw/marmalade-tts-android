@@ -2,8 +2,7 @@ package app.marmalade.tts.engine.kitten
 
 /**
  * Frame arithmetic for [KittenDirectEngine]'s streaming render (issues #3, #9,
- * #10), kept free of Android and ORT so the JVM tests pin it; Kokoro's
- * streaming render reuses it (KokoroStreamSlicing). One frame =
+ * #10), kept free of Android and ORT so the JVM tests pin it. One frame =
  * [KittenTrim.FRAME_SAMPLES] samples (25 ms at 24 kHz); the generator's
  * inputs run at 2 values per frame (`x`) and 600 per frame (`har`).
  */

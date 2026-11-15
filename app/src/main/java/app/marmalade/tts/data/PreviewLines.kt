@@ -9,7 +9,7 @@ import java.lang.Character.UnicodeScript
  * speaks with that voice: [VoiceMeta.languageCode], which is the engine's
  * language for a shared voice on a Pocket language (a French voice on
  * Pocket Spanish previews in Spanish, as it will speak) and the voice's own
- * for Kokoro and VITS. Keyed by speech language, never by the app's UI
+ * for VITS and cloud voices. Keyed by speech language, never by the app's UI
  * locale: these are spoken samples, so they don't live in the string
  * resources.
  *

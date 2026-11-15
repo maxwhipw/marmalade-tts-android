@@ -1,7 +1,6 @@
 package app.marmalade.tts.install
 
 import app.marmalade.tts.R
-import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -271,122 +270,6 @@ class EngineInstallerTest {
         File(dir, "gen.onnx").writeText("too small") // < 1 MB
 
         assertEquals(InstallState.Corrupt, installer.verifyAgainst(descriptor))
-    }
-
-    @Test
-    fun verifyAcceptsEitherKokoroModelLayout() = runTest {
-        // Issue #13 "E": the unsplit model.onnx (v23 and older) or the
-        // streaming planner + gen + every voice's genstats (either graph may be .ort).
-        val descriptor = engineDescriptor(
-            name = "kokoro-direct-v1_0",
-            url = "https://test/kokoro-direct.tar.bz2",
-            archiveBytes = ByteArray(0),
-        )
-        val dir = File(filesDir, "engines/${descriptor.name}").apply { mkdirs() }
-        val big = ByteArray(2 * 1024 * 1024) { 0x42 }
-        File(dir, "voices.bin").writeText("voices")
-        File(dir, "tokens.txt").writeText("tokens")
-        File(dir, "lexicon-zh.txt").writeText("lexicon")
-        File(dir, "openjtalk_dic").mkdirs()
-        File(dir, "openjtalk_dic/sys.dic").writeText("dic")
-        assertEquals("no model at all", InstallState.Corrupt, installer.verifyAgainst(descriptor))
-
-        File(dir, "planner.onnx").writeBytes(big)
-        File(dir, "gen.ort").writeBytes(big)
-        assertEquals("no genstats/", InstallState.Corrupt, installer.verifyAgainst(descriptor))
-        File(dir, "genstats").mkdirs()
-        assertEquals("empty genstats/", InstallState.Corrupt, installer.verifyAgainst(descriptor))
-        val keys = KokoroDirectVoiceCatalog.voices.map { it.id.substringAfter(':') }
-        for (key in keys.drop(1)) File(dir, "genstats/$key.bin").writeText("stats")
-        assertEquals("one voice missing", InstallState.Corrupt, installer.verifyAgainst(descriptor))
-        File(dir, "genstats/${keys.first()}.bin").writeText("stats")
-        assertEquals(InstallState.Installed, installer.verifyAgainst(descriptor))
-
-        File(dir, "gen.ort").writeText("too small")
-        assertEquals(InstallState.Corrupt, installer.verifyAgainst(descriptor))
-        File(dir, "model.onnx").writeBytes(big)
-        assertEquals("the unsplit model still installs", InstallState.Installed, installer.verifyAgainst(descriptor))
-    }
-
-    @Test
-    fun verifyAcceptsTheV26KokoroPlanner() = runTest {
-        // Issue #25: planner-rest + the text encoder every language uses replace the whole planner.
-        // Neither phonemizer/ (the v26 bundle has none) nor model-format.txt is required.
-        val descriptor = engineDescriptor(
-            name = "kokoro-direct-v1_0",
-            url = "https://test/kokoro-direct.tar.bz2",
-            archiveBytes = ByteArray(0),
-        )
-        val dir = File(filesDir, "engines/${descriptor.name}").apply { mkdirs() }
-        val big = ByteArray(2 * 1024 * 1024) { 0x42 }
-        File(dir, "voices.bin").writeText("voices")
-        File(dir, "tokens.txt").writeText("tokens")
-        File(dir, "lexicon-zh.txt").writeText("lexicon")
-        File(dir, "openjtalk_dic").mkdirs()
-        File(dir, "openjtalk_dic/sys.dic").writeText("dic")
-        File(dir, "gen.ort").writeBytes(big)
-        File(dir, "genstats").mkdirs()
-        for (key in KokoroDirectVoiceCatalog.voices.map { it.id.substringAfter(':') }) {
-            File(dir, "genstats/$key.bin").writeText("stats")
-        }
-        File(dir, "planner-rest.ort").writeBytes(big)
-        File(dir, "textenc-en.ort").writeBytes(big)
-        assertEquals("no int8 ALBERT encoder", InstallState.Corrupt, installer.verifyAgainst(descriptor))
-        File(dir, "textenc.ort").writeText("too small")
-        assertEquals(InstallState.Corrupt, installer.verifyAgainst(descriptor))
-        File(dir, "textenc.ort").writeBytes(big)
-        assertEquals(InstallState.Installed, installer.verifyAgainst(descriptor))
-    }
-
-    /** A German Kokoro dir with what every layout needs: voices, tokens, model-format (no lexicon-zh, no openjtalk_dic). */
-    private fun stageKokoroDeCommon(): Pair<EngineDescriptor, File> {
-        val descriptor = engineDescriptor(
-            name = "kokoro-de-v1_0",
-            url = "https://test/kokoro-de.tar.gz",
-            archiveBytes = ByteArray(0),
-        )
-        val dir = File(filesDir, "engines/${descriptor.name}").apply { mkdirs() }
-        File(dir, "voices.bin").writeText("voices")
-        File(dir, "tokens.txt").writeText("tokens")
-        File(dir, "model-format.txt").writeText("qdq-int8")
-        return descriptor to dir
-    }
-
-    @Test
-    fun verifyAcceptsTheGermanKokoroWholeModel() = runTest {
-        // The v25 German bundle: model.onnx, no streaming files.
-        val (descriptor, dir) = stageKokoroDeCommon()
-        assertEquals("no model at all", InstallState.Corrupt, installer.verifyAgainst(descriptor))
-        File(dir, "model.onnx").writeText("too small")
-        assertEquals(InstallState.Corrupt, installer.verifyAgainst(descriptor))
-        File(dir, "model.onnx").writeBytes(ByteArray(2 * 1024 * 1024) { 0x42 })
-        assertEquals(InstallState.Installed, installer.verifyAgainst(descriptor))
-        File(dir, "model-format.txt").delete()
-        assertEquals("model-format.txt is required", InstallState.Corrupt, installer.verifyAgainst(descriptor))
-    }
-
-    @Test
-    fun verifyAcceptsTheGermanKokoroStreamingLayout() = runTest {
-        // Issue #35: the v28 German bundle is the v26 layout with one voice's
-        // stats (genstats/thorsten.bin), no textenc-en and no model.onnx.
-        val (descriptor, dir) = stageKokoroDeCommon()
-        val big = ByteArray(2 * 1024 * 1024) { 0x42 }
-        File(dir, "planner-rest.ort").writeBytes(big)
-        File(dir, "textenc.ort").writeBytes(big)
-        File(dir, "gen.ort").writeBytes(big)
-        assertEquals("no genstats/", InstallState.Corrupt, installer.verifyAgainst(descriptor))
-        File(dir, "genstats").mkdirs()
-        File(dir, "genstats/thorsten.bin").writeBytes(ByteArray(0))
-        assertEquals("empty stats", InstallState.Corrupt, installer.verifyAgainst(descriptor))
-        File(dir, "genstats/thorsten.bin").writeText("stats")
-        assertEquals(InstallState.Installed, installer.verifyAgainst(descriptor))
-
-        File(dir, "textenc.ort").delete()
-        assertEquals("no text encoder", InstallState.Corrupt, installer.verifyAgainst(descriptor))
-        File(dir, "textenc.onnx").writeBytes(big)
-        assertEquals("a graph may be .onnx", InstallState.Installed, installer.verifyAgainst(descriptor))
-        File(dir, "gen.ort").writeText("too small")
-        assertEquals("graph-less", InstallState.Corrupt, installer.verifyAgainst(descriptor))
     }
 
     /** Write a complete KittenDirect on-disk layout into [dir]. */
@@ -681,7 +564,7 @@ class EngineInstallerTest {
         val released = mutableListOf<String>()
         val handle = NativeEngineHandle.routing(
             mapOf(
-                "kokoro-direct-v1_0" to { released += "kokoro" },
+                "kitten-direct-v0_8" to { released += "kitten" },
                 "pocket-tts-en-v2026_04" to { released += "pocket" },
             ),
         )
@@ -693,7 +576,7 @@ class EngineInstallerTest {
         // mapped model out from under an unwired engine.
         released.clear()
         handle.release("some-future-engine")
-        assertEquals(listOf("kokoro", "pocket"), released)
+        assertEquals(listOf("kitten", "pocket"), released)
     }
 
     @Test
@@ -702,7 +585,7 @@ class EngineInstallerTest {
         val handle = NativeEngineHandle.routing(
             mapOf(
                 "vits" to { released += "vits" },
-                "kokoro" to { released += "kokoro" },
+                "kitten" to { released += "kitten" },
             ),
             mapOf("vits" to { id: String -> released += "vits:$id" }),
         )
@@ -712,8 +595,8 @@ class EngineInstallerTest {
 
         // An engine with no pack releaser releases as a whole.
         released.clear()
-        handle.releasePack("kokoro", "x")
-        assertEquals(listOf("kokoro"), released)
+        handle.releasePack("kitten", "x")
+        assertEquals(listOf("kitten"), released)
     }
 
     @Test

@@ -16,9 +16,9 @@ import org.junit.rules.TemporaryFolder
 /**
  * Issue #45: an engine whose download is Outdated (the catalog has published a
  * newer one) still speaks, so its voices stay pickable until the user takes
- * the update. 1.2 re-publishes Kokoro, Pocket and Kokoro German, so a check
- * that wanted `Installed` would have emptied the pickers for nearly every
- * user after updating the app. An older Pocket download (v21) has two of
+ * the update. 1.2 re-published Kokoro (removed in #209), Pocket and Kokoro
+ * German, so a check that wanted `Installed` would have emptied the pickers
+ * for nearly every user after updating the app. An older Pocket download (v21) has two of
  * today's seven voices (its VCTK three are no longer offered, #160): only
  * those two are offered.
  */
@@ -27,8 +27,7 @@ class OutdatedVoicesTest {
     @get:Rule
     val tmp = TemporaryFolder()
 
-    private val kokoro = KokoroDirectVoiceCatalog.ENGINE
-    private val kokoroDe = KokoroGermanVoiceCatalog.ENGINE
+    private val pocketDe = PocketLanguages.GERMAN.engine
     private val pocket = PocketVoiceCatalog.ENGINE
     private val kitten = KittenDirectVoiceCatalog.ENGINE
 
@@ -38,23 +37,23 @@ class OutdatedVoicesTest {
 
     /** Room's rows: every catalog voice, as the app seeds them. */
     private val allRows: List<VoiceMeta> =
-        KokoroDirectVoiceCatalog.voices + KokoroGermanVoiceCatalog.voices +
-            PocketVoiceCatalog.voices + KittenDirectVoiceCatalog.voices + VitsVoiceCatalog.voices
+        PocketVoiceCatalog.voices + PocketLanguages.all.flatMap { it.voices } +
+            KittenDirectVoiceCatalog.voices + VitsVoiceCatalog.voices
 
     private fun engineOf(rows: List<VoiceMeta>, engine: String) = rows.filter { it.engine == engine }
 
     @Test
-    fun `outdated Kokoro, Kokoro German and Pocket stay listed`() = runTest {
+    fun `outdated Kitten, Pocket German and Pocket stay listed`() = runTest {
         val installer = FakeInstaller(
-            engines = mapOf(kokoro to outdated, kokoroDe to outdated, pocket to outdated),
+            engines = mapOf(kitten to outdated, pocketDe to outdated, pocket to outdated),
             pocketKeys = v21PocketKeys,
         )
         val assets = probeInstalledVoiceAssets(installer, anyCloudKeySet = false)
-        assertEquals(setOf(kokoro, kokoroDe, pocket), assets.engines)
+        assertEquals(setOf(kitten, pocketDe, pocket), assets.engines)
 
         val pickable = allRows.pickableVoices(assets, showDeveloper = false, flavor = "fdroid")
-        assertEquals(KokoroDirectVoiceCatalog.voices, engineOf(pickable, kokoro))
-        assertEquals(KokoroGermanVoiceCatalog.voices, engineOf(pickable, kokoroDe))
+        assertEquals(KittenDirectVoiceCatalog.voices, engineOf(pickable, kitten))
+        assertEquals(PocketLanguages.GERMAN.voices, engineOf(pickable, pocketDe))
     }
 
     @Test
@@ -73,7 +72,7 @@ class OutdatedVoicesTest {
     fun `a corrupt, failed or missing engine stays hidden`() = runTest {
         val installer = FakeInstaller(
             engines = mapOf(
-                kokoro to InstallState.Corrupt,
+                pocketDe to InstallState.Corrupt,
                 pocket to InstallState.Failed("network"),
                 kitten to InstallState.Installed,
             ),
@@ -133,5 +132,9 @@ class OutdatedVoicesTest {
             packs[packId] ?: InstallState.NotInstalled
 
         override suspend fun pocketVoiceKeys(): Set<String> = pocketKeys
+
+        /** A complete download: every voice the language engine offers. */
+        override suspend fun pocketLanguageVoiceKeys(engine: String): Set<String> =
+            PocketLanguages.byEngine(engine)!!.voiceKeys.toSet()
     }
 }

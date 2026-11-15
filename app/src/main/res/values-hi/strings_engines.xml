@@ -60,7 +60,6 @@
     <string name="engines_unknown_title">इंजन \"%1$s\" कैटलॉग में नहीं है।</string>
     <string name="engines_unknown_body">हो सकता है इसे ऐप के किसी नए वर्शन में हटा दिया गया हो।</string>
 
-
     <!-- CloudApiScreen -->
     <string name="engines_cloud_intro">ये वॉइस किसी प्रोवाइडर के सर्वर पर बनती हैं — हर अनुरोध के साथ आपका टेक्स्ट नेटवर्क पर भेजा जाता है। किसी भी प्रोवाइडर की वॉइस इस्तेमाल करने के लिए उसकी कुंजी जोड़ें; हर प्रोवाइडर आपके अपने खाते से बिलिंग करता है।</string>
     <string name="engines_cloud_disclaimer_title">क्लाउड वॉइस इस्तेमाल करने से पहले</string>
@@ -131,17 +130,10 @@
     <string name="bench_thermal_headroom">" (हेडरूम %1$s)"</string>
     <string name="bench_thermal_temps">"  ·  %1$s"</string>
 
-    <string name="bench_quant_title">Kokoro क्वांट बेंच</string>
-    <string name="bench_quant_desc">fp32 बेसलाइन के साथ-साथ files/kokoro-quant/ में डाले गए किसी भी वैरिएंट का समय मापता है। जो फ़ाइलें नहीं मिलतीं, उन्हें छोड़ दिया जाता है। पूरा ब्यौरा logcat में KokoroQuantBench टैग के नीचे मिलेगा।</string>
-    <string name="bench_quant_run">क्वांट बेंच चलाएँ</string>
     <string name="bench_quant_running">चल रहा है…</string>
     <string name="bench_quant_starting">शुरू हो रहा है…</string>
-    <string name="bench_quant_mean_rtf">औसत RTF %1$.3f</string>
     <string name="bench_quant_file_size">%1$s  ·  %2$.1f MB</string>
-    <string name="bench_quant_timing_label">%1$s (%2$d टोकन)</string>
-    <string name="bench_quant_timing_detail">%1$.2f s ऑडियो  ·  RTF %2$.3f</string>
     <string name="bench_quant_already_running">एक क्वांट बेंच पहले से चल रहा है (पिछली बार स्क्रीन खोलने से) — उसके पूरा होने का इंतज़ार करें</string>
-    <string name="bench_quant_not_installed">Kokoro Direct इंस्टॉल नहीं है (%1$s नहीं मिली)</string>
 
     <string name="pocket_bench_title">Pocket क्वांटीकरण बेंच</string>
     <string name="pocket_bench_desc">files/pocket-quant/ में साइड-लोड किए गए प्रिसिज़न वेरिएंट के साथ flow_lm_main के AR चरणों को मापता है। अनुपस्थित फ़ाइलें छोड़ दी जाती हैं। पूरा विवरण logcat में PocketQuantBench टैग के अंतर्गत।</string>
@@ -209,19 +201,10 @@
     <string name="engine_pack_row_summary">%1$s · %2$s डाउनलोड</string>
     <string name="engine_pack_uninstall_confirm_body">इस पैक की आवाज़ें दोबारा डाउनलोड करने तक काम नहीं करेंगी। आपके बाकी पैक वैसे ही रहेंगे।</string>
 
-
     <!-- इंजन कैटलॉग का विवरण (EngineCatalog) -->
     <string name="engine_kitten_tagline">सबसे तेज़ और सबसे फुर्तीला इंजन, और यह हर डिवाइस पर चलता है।</string>
     <string name="engine_kitten_desc">छोटा और तेज़ — सबसे हल्का डाउनलोड और सबसे जल्दी बोलना शुरू करने वाला। सिर्फ़ अंग्रेज़ी, 8 वॉइस। जब आपको ज़्यादा भाषाओं के बजाय रफ़्तार और कम जगह चाहिए, तो यह अच्छा विकल्प है। पूरी तरह आपके डिवाइस पर चलता है, साथ में espeak-ng फ़ोनमाइज़र शामिल है।</string>
     <string name="engine_kitten_license">Apache-2.0 मॉडल; फ़ोनमाइज़ेशन ऐप में मौजूद espeak-ng से होता है (GPL-3.0-or-later)।</string>
-
-    <string name="engine_kokoro_tagline">सबसे ज़्यादा भाषाएँ और कुल मिलाकर सबसे अच्छी वॉइस।</string>
-    <string name="engine_kokoro_desc">सबसे अच्छी समग्र गुणवत्ता और सबसे ज़्यादा भाषाओं का समर्थन — 9 भाषाओं में 29 वॉइस, जिनमें अंग्रेज़ी, स्पेनिश, फ़्रेंच, इतालवी, हिन्दी, पुर्तगाली, जापानी और मैंडरिन शामिल हैं। पूरी तरह आपके डिवाइस पर चलता है; जापानी और मैंडरिन के लिए साथ में दिया गया उच्चारण डेटा इस्तेमाल होता है और बाकी भाषाओं के लिए espeak-ng, सब कुछ चलते समय लोड होता है।</string>
-    <string name="engine_kokoro_license">Apache-2.0 मॉडल + BSD-3 Open JTalk शब्दकोश (जापानी) + CC-BY-SA-4.0 मंदारिन उच्चारण शब्दकोश (आंशिक रूप से CC-CEDICT से व्युत्पन्न); यूरोपीय भाषाओं का फ़ोनमाइज़ेशन ऐप में मौजूद espeak-ng से होता है (GPL-3.0-or-later)।</string>
-
-    <string name="engine_kokoro_de_tagline">एक असली जर्मन वॉइस, Kokoro से फ़ाइन-ट्यून की गई।</string>
-    <string name="engine_kokoro_de_desc">एक असली जर्मन वॉइस — Thorsten, खुले Thorsten-Voice प्रोजेक्ट से — जिसे उनकी अपनी स्वतंत्र रूप से साझा की गई रिकॉर्डिंग पर Kokoro से फ़ाइन-ट्यून किया गया है। सिर्फ़ जर्मन, एक वॉइस। जब आप ऐसी जर्मन चाहें जो लहजे वाली नहीं बल्कि असली जर्मन लगे, तब इसे चुनें। पूरी तरह आपके डिवाइस पर चलती है, ऐप में मौजूद espeak-ng से फ़ोनमाइज़ होती है।</string>
-    <string name="engine_kokoro_de_license">Apache-2.0 मॉडल (Kokoro-82M का जर्मन फ़ाइन-ट्यून); ऐप में मौजूद espeak-ng से फ़ोनमाइज़ेशन (GPL-3.0-or-later)।</string>
 
     <string name="engine_pocket_tagline">सबसे भावपूर्ण और दमदार अंग्रेज़ी वॉइस।</string>
     <string name="engine_pocket_desc">अंग्रेज़ी की सबसे भावपूर्ण वॉइस — दर्जनों वॉइस पहले से मौजूद, अंग्रेज़ी बोलने वाले पहले। ज़्यादातर मिड-रेंज फ़ोन पर बिना रुकावट चलता है; पुराने और सस्ते हार्डवेयर पर अटक सकता है। सिर्फ़ अंग्रेज़ी। Kyutai Labs का मॉडल, साफ़ आउटपुट के लिए मिक्स्ड-प्रिसिज़न बिल्ड में।</string>

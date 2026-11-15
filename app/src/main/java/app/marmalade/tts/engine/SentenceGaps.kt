@@ -6,8 +6,8 @@ import app.marmalade.tts.data.SentencePause
  * The shared pieces of an alias's pause between sentences (#96,
  * [SentencePause]). Each engine inserts the pause itself, where its own audio
  * has a sentence end: Kitten in its existing sentence gap, Pocket and VITS
- * between their sentence chunks, Kokoro inside a piece at the period's pause
- * ([app.marmalade.tts.engine.kokoro.KokoroSentencePause]). A paragraph break
+ * between their sentence chunks (Kokoro, until #209, inside a piece at the
+ * period's pause). A paragraph break
  * (a blank line) inside the request gets the paragraph pause, so a client
  * sending several paragraphs makes one engine request. The reader's segments
  * are paragraphs already: it adds the paragraph pause between them itself.

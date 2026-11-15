@@ -30,7 +30,7 @@ class NarratorBudgetTest {
 
     /** Played ms rendered but not yet heard, from the fake's point of view. */
     private fun NarratorHarness.renderedAheadMs(segs: List<String>, heardUntilSeg: Int): Double =
-        segs.drop(heardUntilSeg + 1).sumOf { s -> kokoro.completedRendersOf(s).size * 3_630.0 }
+        segs.drop(heardUntilSeg + 1).sumOf { s -> kitten.completedRendersOf(s).size * 3_630.0 }
 
     @Test
     fun `Q3 - keeps preparing while paused, up to about a minute`() = runTest {
@@ -43,7 +43,7 @@ class NarratorBudgetTest {
         h.run(10 * 60_000L) // 6 - pause 10 min at the budget
         val ahead = h.renderedAheadMs(segs, 0)
         assertTrue("prepared ahead $ahead ms", ahead in 50_000.0..60_000.0 + 2 * 3_630.0)
-        assertTrue("stopped at the budget", h.kokoro.renders.none { it.endMs < 0 })
+        assertTrue("stopped at the budget", h.kitten.renders.none { it.endMs < 0 })
         assertEquals(Status.Paused(PausedBy.User), h.article.status)
         assertTrue("residency still held", h.residency.held.isNotEmpty())
         h.done()
@@ -59,10 +59,10 @@ class NarratorBudgetTest {
         h.run(500)
         h.narrator.pause(PauseReason.Navigation)
         h.settle()
-        val renders = h.kokoro.renders.size
+        val renders = h.kitten.renders.size
         h.run(5 * 60_000L)
-        assertEquals("nothing rendered after leaving", renders, h.kokoro.renders.size)
-        assertTrue(h.kokoro.renders.none { it.endMs < 0 })
+        assertEquals("nothing rendered after leaving", renders, h.kitten.renders.size)
+        assertTrue(h.kitten.renders.none { it.endMs < 0 })
         assertTrue(h.residency.held.isNotEmpty())
         // Coming back resumes where it was.
         h.narrator.play()
@@ -94,7 +94,7 @@ class NarratorBudgetTest {
         h.runUntil { h.firstHeard(id, 0) != null }
         h.narrator.pause()
         h.run(5 * 60_000L)
-        val rendered = segs.indices.filter { h.kokoro.rendersOf(segs[it]).isNotEmpty() }
+        val rendered = segs.indices.filter { h.kitten.rendersOf(segs[it]).isNotEmpty() }
         assertEquals(listOf(0, 1), rendered)
         h.narrator.play()
         h.runUntil(maxMs = 200_000) { h.article.status == Status.Finished }
@@ -122,7 +122,7 @@ class NarratorBudgetTest {
     @Test
     fun `12 - hot phone at 1x - start within the cap, total silence is the physical deficit`() = runTest {
         val h = harness()
-        h.kokoro.msPerToken = 66.0 // RTF 1.2: 4356 ms of render per 3630 ms chunk
+        h.kitten.msPerToken = 66.0 // RTF 1.2: 4356 ms of render per 3630 ms chunk
         val segs = article(6)
         h.open(segs)
         h.runUntil(maxMs = 200_000) { h.article.status == Status.Finished }
@@ -146,13 +146,13 @@ class NarratorBudgetTest {
         val h = harness()
         val segs = article(10)
         var hot = false
-        h.kokoro.rtfScale = { if (hot) 1.2 / 0.436 else 1.0 }
+        h.kitten.rtfScale = { if (hot) 1.2 / 0.436 else 1.0 }
         h.open(segs)
-        h.runUntil { h.kokoro.renders.count { it.endMs >= 0 } >= 3 }
+        h.runUntil { h.kitten.renders.count { it.endMs >= 0 } >= 3 }
         assertEquals(0.436, h.narrator.articleRtf()!!, 0.01)
         hot = true
         val flip = h.now()
-        h.runUntil { h.kokoro.renders.count { it.startMs >= flip && it.endMs >= 0 } >= 3 }
+        h.runUntil { h.kitten.renders.count { it.startMs >= flip && it.endMs >= 0 } >= 3 }
         h.settle()
         assertTrue("estimate ${h.narrator.articleRtf()}", h.narrator.articleRtf()!! > 1.2 * 0.85)
         h.done()
@@ -161,21 +161,21 @@ class NarratorBudgetTest {
     @Test
     fun `14 - a CJK over-cap sentence arrives as pieces, audio after piece 1, stop lands between pieces`() = runTest {
         val h = harness()
-        h.kokoro.tokensPerChar = 3.4
-        h.kokoro.msPerToken = 10.0
+        h.kitten.tokensPerChar = 3.4
+        h.kitten.msPerToken = 10.0
         val zh = "中".repeat(210) + "。" // 211 chars ≈ 717 tokens > 500
-        assertEquals(2, h.kokoro.chunksOf(zh).size)
+        assertEquals(2, h.kitten.chunksOf(zh).size)
         h.open(listOf(zh, "文".repeat(30) + "。"))
         val id = h.narrator.articleId()!!
         h.runUntil { h.firstHeard(id, 0) != null }
-        val piece1 = h.kokoro.rendersOf(zh)[0]
+        val piece1 = h.kitten.rendersOf(zh)[0]
         assertTrue("first audio after piece 1", h.firstHeard(id, 0)!! - piece1.endMs in 0..20)
-        assertTrue("piece 2 still rendering", h.kokoro.rendersOf(zh).getOrNull(1)?.endMs == -1L)
+        assertTrue("piece 2 still rendering", h.kitten.rendersOf(zh).getOrNull(1)?.endMs == -1L)
         h.narrator.stop()
         h.settle()
         val t = h.now()
         h.run(5_000)
-        assertTrue(h.kokoro.rendersOf(zh)[1].aborted)
+        assertTrue(h.kitten.rendersOf(zh)[1].aborted)
         assertEquals(0.0, h.audibleMs(Track.Main, from = t + 10), 0.0)
         h.done()
     }
@@ -188,7 +188,7 @@ class NarratorBudgetTest {
         val id = h.narrator.articleId()!!
         h.runUntil { h.firstHeard(id, 1) != null }
         val stripped = app.marmalade.tts.preprocessing.EmojiProsody.stripEmojis(segs[1])
-        val lastRender = h.kokoro.rendersOf(stripped).maxOf { it.endMs }
+        val lastRender = h.kitten.rendersOf(stripped).maxOf { it.endMs }
         assertTrue("whole segment rendered before it is heard", h.firstHeard(id, 1)!! >= lastRender)
         assertEquals("one chunk", 1, h.heardStarts().count { it.second.segment == 1 })
         val t = h.now()
@@ -224,7 +224,7 @@ class NarratorBudgetTest {
     @Test
     fun `24b - a 20k-char share with no blank lines stays bounded at today's depth, also paused`() = runTest {
         val h = harness(NarratorConfig(todaysDepthOnly = true))
-        h.kokoro.internalBuffer = true
+        h.kitten.internalBuffer = true
         val huge = List(334) { sentence(60, fill = 'a' + (it % 26)) }.joinToString(" ")
         assertTrue(huge.length >= 20_000)
         h.open(listOf(huge))
@@ -240,7 +240,7 @@ class NarratorBudgetTest {
         val bytesPerMs = 48.0 // 24 kHz mono PCM16
         val bound = (60_000 + (SegmentRenderer.ENGINE_AHEAD_CHUNKS + 2) * chunkMs) * bytesPerMs
         assertTrue("max buffered $maxBytes bytes > bound $bound", maxBytes <= bound)
-        val rendered = h.kokoro.renders.count { !it.aborted && it.endMs >= 0 }
+        val rendered = h.kitten.renders.count { !it.aborted && it.endMs >= 0 }
         assertTrue("rendered $rendered chunks while paused", rendered * chunkMs <= 60_000 + (SegmentRenderer.ENGINE_AHEAD_CHUNKS + 3) * chunkMs)
         assertEquals(Status.Paused(PausedBy.User), h.article.status)
         h.done()
@@ -252,7 +252,7 @@ class NarratorBudgetTest {
         h.articleVoice = voice(expressiveness = 0.3f)
         h.open(article(1))
         h.runUntil { h.article.status == Status.Playing }
-        assertEquals(listOf<Float?>(0.3f), h.kokoro.expressivenessRequests.distinct())
+        assertEquals(listOf<Float?>(0.3f), h.kitten.expressivenessRequests.distinct())
         h.done()
     }
 
@@ -266,8 +266,8 @@ class NarratorBudgetTest {
         val begin = h.output.commands.map { it.second }.filterIsInstance<OutputCommand.Begin>().first()
         assertEquals(2f, begin.tempo)
         assertEquals(cave, begin.effectBlocks)
-        assertEquals("fr", h.kokoro.requests.first().second)
-        assertEquals("engine renders at 1.0; speed is the writer's", 1f, h.kokoro.requests.first().third)
+        assertEquals("fr", h.kitten.requests.first().second)
+        assertEquals("engine renders at 1.0; speed is the writer's", 1f, h.kitten.requests.first().third)
         assertEquals(2f, h.article.speed)
         h.done()
     }
@@ -275,7 +275,7 @@ class NarratorBudgetTest {
     @Test
     fun `26 - one latency sample per render job, RTF never from a chunk collected after a permit wait`() = runTest {
         val h = harness(NarratorConfig(budgetMs = 10_000.0))
-        h.kokoro.internalBuffer = true // renders on while the permit is closed
+        h.kitten.internalBuffer = true // renders on while the permit is closed
         val segs = article(4, sentences = 4)
         h.open(segs)
         h.runUntil(maxMs = 300_000) { h.article.status == Status.Finished }
@@ -290,12 +290,12 @@ class NarratorBudgetTest {
         // #96: a Long pause adds a second of silence per sentence that renders in
         // no time; counted, it would make the engine look faster than it is.
         val h = harness(NarratorConfig(budgetMs = 10_000.0))
-        h.kokoro.internalBuffer = true
+        h.kitten.internalBuffer = true
         val segs = article(4, sentences = 4)
         h.articleVoice = NarratorHarness.voice(sentencePauseMs = 1000)
         h.open(segs)
         h.runUntil(maxMs = 600_000) { h.article.status == Status.Finished }
-        assertTrue("the engine was asked for the pause", h.kokoro.sentencePauseRequests.all { it == 1000 })
+        assertTrue("the engine was asked for the pause", h.kitten.sentencePauseRequests.all { it == 1000 })
         assertTrue("some RTF recorded", h.rtfs.isNotEmpty())
         for ((_, rtf) in h.rtfs) assertEquals(0.436, rtf, 0.02)
         h.done()
@@ -304,9 +304,9 @@ class NarratorBudgetTest {
     @Test
     fun `26b - chunk mode's extra render time is left out of the measured RTF`() = runTest {
         val h = harness(NarratorConfig(budgetMs = 10_000.0))
-        h.kokoro.internalBuffer = true
+        h.kitten.internalBuffer = true
         // A fifth of every render is chunk mode's extra slicing (#54).
-        h.kokoro.extraRenderShare = 0.2
+        h.kitten.extraRenderShare = 0.2
         val segs = article(4, sentences = 4)
         h.open(segs)
         h.runUntil(maxMs = 300_000) { h.article.status == Status.Finished }
@@ -319,14 +319,14 @@ class NarratorBudgetTest {
     fun `27 - a speed change reaches the render in flight`() = runTest {
         // #54: the engine re-decides chunk mode per piece at the speed it will be heard at.
         val h = harness()
-        h.kokoro.slicesPerChunk = 4
+        h.kitten.slicesPerChunk = 4
         h.open(listOf(paragraph(6, fill = 'a')))
-        h.runUntil { h.kokoro.liveRates.size >= 2 }
-        assertEquals(1f, h.kokoro.liveRates.first())
+        h.runUntil { h.kitten.liveRates.size >= 2 }
+        assertEquals(1f, h.kitten.liveRates.first())
         h.narrator.setSpeed(2f)
         h.settle()
         h.runUntil { h.article.status == Status.Finished }
-        assertEquals(2f, h.kokoro.liveRates.last())
+        assertEquals(2f, h.kitten.liveRates.last())
         h.done()
     }
 
@@ -350,7 +350,7 @@ class NarratorBudgetTest {
         h.runUntil { h.heardStarts().any { it.first >= done && it.second.sessionId == id } }
         val resumed = h.heardStarts().first { it.first >= done && it.second.sessionId == id }.second
         assertEquals(1 to 1, resumed.segment to resumed.chunk)
-        assertEquals("paragraph 1 rendered once", 4, h.kokoro.rendersOf(segs[1]).size)
+        assertEquals("paragraph 1 rendered once", 4, h.kitten.rendersOf(segs[1]).size)
         h.done()
     }
 }

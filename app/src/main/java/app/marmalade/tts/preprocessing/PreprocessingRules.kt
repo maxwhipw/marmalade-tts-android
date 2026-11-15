@@ -611,8 +611,8 @@ object PreprocessingRules {
     // C#" → "C sharp" (#125). hashtag: #hello → hashtag hello. CLI:
     // hashtagSub, one rule there. Split here because "number" and "sharp"
     // are English, so only English profiles run number_sign, while "Hashtag"
-    // is German too (espeak-de reads it hˈaʃtɑːk); left alone, Kokoro
-    // German's espeak reads "#5" as "Nummer fünf".
+    // is German too (espeak-de reads it hˈaʃtɑːk); left alone, espeak-de
+    // reads "#5" as "Nummer fünf".
     //
     // Both run just before the number rule, so "#1" is "number one", not
     // "hashtag one" (#121). A digit right before the "#" ("q=1#f") gets a
@@ -694,8 +694,8 @@ object PreprocessingRules {
     // "<3" (or "<33") standing alone is a heart, read "heart". Runs right
     // after html, which stopped eating it as a tag (#121) and turns "&lt;3"
     // into "<3". Left alone, the number rule made it "<three". Its own rule,
-    // not part of html, because the word is English: Kokoro German and
-    // Pocket's language engines run html but not this ("Ich <3 dich" read
+    // not part of html, because the word is English: Pocket's language
+    // engines (and Kokoro German, until #209) run html but not this ("Ich <3 dich" read
     // "Ich heart dich"). Spaced ("x < 3") and glued ("x<3") comparisons don't
     // match, nor does "<" before a number ("<3%", "<3.5", "<3,000"). The CLI
     // still reads "<three".

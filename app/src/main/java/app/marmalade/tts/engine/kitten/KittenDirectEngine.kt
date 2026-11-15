@@ -273,8 +273,8 @@ open class KittenDirectEngine @Inject constructor(
     }
 
     /**
-     * [env] is `doLoad`'s publish-last marker — see
-     * [app.marmalade.tts.engine.kokoro.KokoroDirectEngine.isLoaded].
+     * [env] is `doLoad`'s publish-last marker: set only once every
+     * session is built, so a reader never sees a half-loaded engine.
      */
     override fun isLoaded(): Boolean = env != null
 
@@ -478,7 +478,7 @@ open class KittenDirectEngine @Inject constructor(
         val loadWaitMs = (System.nanoTime() - streamStartNs) / 1_000_000
         // `phonemizationLanguage` is honoured, English by default: the
         // model reads en-us IPA, but a detected non-English utterance
-        // with no installed Kokoro voice to hand it to is better served
+        // with no installed voice of that language to hand it to is better served
         // by accented Kitten than by English letter rules (Max,
         // 2026-08-08). See [espeakVoiceFor].
         //
@@ -1031,7 +1031,7 @@ open class KittenDirectEngine @Inject constructor(
          * language gives accented, imperfect speech — Max's 2026-08-08
          * call is that this beats the alternative, which was reading
          * Spanish through English letter rules. Reached when an alias
-         * asks for auto-detect and no installed Kokoro voice covers the
+         * asks for auto-detect and no installed voice covers the
          * detected language; the full espeak data tree ships in the APK,
          * so every language we detect has its dictionary.
          *

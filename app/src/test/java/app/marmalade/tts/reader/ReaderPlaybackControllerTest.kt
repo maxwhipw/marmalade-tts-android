@@ -1,6 +1,7 @@
 package app.marmalade.tts.reader
 
 import android.support.v4.media.session.PlaybackStateCompat
+import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.lang.VoiceChoice
 import app.marmalade.tts.playback.FailureKind
@@ -69,10 +70,10 @@ class ReaderPlaybackControllerTest {
     fun `playing a new article prepares the block and the next one ahead`() = runTest {
         playing()
         assertEquals(ReaderPlaybackStatus.Playing, state.status)
-        h.runUntil { heard(0) != null && h.kokoro.completedRendersOf(blocks[1]).size == 2 }
+        h.runUntil { heard(0) != null && h.kitten.completedRendersOf(blocks[1]).size == 2 }
 
         assertEquals(0, state.currentIndex)
-        assertTrue(h.kokoro.rendersOf(blocks[2]).isEmpty())
+        assertTrue(h.kitten.rendersOf(blocks[2]).isEmpty())
         done()
     }
 
@@ -82,7 +83,7 @@ class ReaderPlaybackControllerTest {
         h.runUntil { heard(1) != null }
 
         assertEquals(1, state.currentIndex)
-        h.runUntil(what = "block 2 rendering") { h.kokoro.rendersOf(blocks[2]).isNotEmpty() }
+        h.runUntil(what = "block 2 rendering") { h.kitten.rendersOf(blocks[2]).isNotEmpty() }
         done()
     }
 
@@ -126,7 +127,7 @@ class ReaderPlaybackControllerTest {
     @Test
     fun `a missing engine stops playback and says why`() = runTest {
         rig()
-        h.kokoro.installed = false
+        h.kitten.installed = false
         playing(harness = false)
         h.run(3_000)
 
@@ -140,26 +141,26 @@ class ReaderPlaybackControllerTest {
     @Test
     fun `a failed block stops playback instead of storming through the article`() = runTest {
         rig()
-        h.kokoro.failWhen = { if (it == blocks[1]) RuntimeException("boom") else null }
+        h.kitten.failWhen = { if (it == blocks[1]) RuntimeException("boom") else null }
         playing(harness = false)
         h.runUntil { state.lastError != null }
         h.run(10_000)
 
         assertEquals(ReaderPlaybackStatus.Idle, state.status)
         assertEquals(FailureKind.FAILED, state.lastError)
-        assertTrue(h.kokoro.rendersOf(blocks[2]).isEmpty())
+        assertTrue(h.kitten.rendersOf(blocks[2]).isEmpty())
         done()
     }
 
     @Test
     fun `playing again clears the error`() = runTest {
         rig()
-        h.kokoro.installed = false
+        h.kitten.installed = false
         playing(harness = false)
         h.run(3_000)
         assertEquals(FailureKind.MODEL_MISSING, state.lastError)
 
-        h.kokoro.installed = true
+        h.kitten.installed = true
         controller.play()
         h.settle()
 
@@ -256,7 +257,7 @@ class ReaderPlaybackControllerTest {
 
         assertEquals(ReaderPlaybackStatus.Paused, state.status)
         assertEquals(0.0, h.audibleMs(Track.Main, from = t + 20), 0.0)
-        assertEquals(2, h.kokoro.completedRendersOf(blocks[1]).size)
+        assertEquals(2, h.kitten.completedRendersOf(blocks[1]).size)
         done()
     }
 
@@ -270,7 +271,7 @@ class ReaderPlaybackControllerTest {
 
         assertEquals(ReaderPlaybackStatus.Idle, state.status)
         assertEquals(FailureKind.HOST_REFUSED, state.lastError)
-        assertTrue(h.kokoro.renders.isEmpty())
+        assertTrue(h.kitten.renders.isEmpty())
 
         hostAllowed = true
         controller.play()
@@ -334,7 +335,7 @@ class ReaderPlaybackControllerTest {
     @Test
     fun `forward plays the prepared next block at once`() = runTest {
         playing()
-        h.runUntil { heard(0) != null && h.kokoro.completedRendersOf(blocks[1]).size == 2 }
+        h.runUntil { heard(0) != null && h.kitten.completedRendersOf(blocks[1]).size == 2 }
         val t = h.now()
 
         controller.next()
@@ -342,7 +343,7 @@ class ReaderPlaybackControllerTest {
         assertTrue(heardAfterJump(1, t) <= 20)
         assertEquals(1, state.currentIndex)
         assertEquals(ReaderPlaybackStatus.Playing, state.status)
-        assertEquals(2, h.kokoro.rendersOf(blocks[1]).size)
+        assertEquals(2, h.kitten.rendersOf(blocks[1]).size)
         done()
     }
 
@@ -364,13 +365,13 @@ class ReaderPlaybackControllerTest {
     @Test
     fun `tapping the prepared block plays it without rendering it again`() = runTest {
         playing()
-        h.runUntil { heard(0) != null && h.kokoro.completedRendersOf(blocks[1]).size == 2 }
+        h.runUntil { heard(0) != null && h.kitten.completedRendersOf(blocks[1]).size == 2 }
         val t = h.now()
 
         controller.playFrom(1)
 
         assertTrue(heardAfterJump(1, t) <= 20)
-        assertEquals(2, h.kokoro.rendersOf(blocks[1]).size)
+        assertEquals(2, h.kitten.rendersOf(blocks[1]).size)
         done()
     }
 
@@ -384,7 +385,7 @@ class ReaderPlaybackControllerTest {
         heardAfterJump(4, t)
 
         assertEquals(4, state.currentIndex)
-        assertTrue(h.kokoro.rendersOf(blocks[4]).all { it.startMs >= t })
+        assertTrue(h.kitten.rendersOf(blocks[4]).all { it.startMs >= t })
         done()
     }
 
@@ -404,7 +405,7 @@ class ReaderPlaybackControllerTest {
     @Test
     fun `tapping the prepared block while paused plays it without rendering it again`() = runTest {
         playing()
-        h.runUntil { heard(0) != null && h.kokoro.completedRendersOf(blocks[1]).size == 2 }
+        h.runUntil { heard(0) != null && h.kitten.completedRendersOf(blocks[1]).size == 2 }
         controller.pause()
         h.settle()
         val t = h.now()
@@ -414,7 +415,7 @@ class ReaderPlaybackControllerTest {
 
         assertEquals(ReaderPlaybackStatus.Playing, state.status)
         assertTrue(heardAfterJump(1, t) <= 20)
-        assertEquals(2, h.kokoro.rendersOf(blocks[1]).size)
+        assertEquals(2, h.kitten.rendersOf(blocks[1]).size)
         done()
     }
 
@@ -452,7 +453,7 @@ class ReaderPlaybackControllerTest {
 
         assertTrue(heardAfterJump(0, t) <= 20)
         assertEquals(0, state.currentIndex)
-        assertEquals(2, h.kokoro.rendersOf(blocks[0]).size)
+        assertEquals(2, h.kitten.rendersOf(blocks[0]).size)
         done()
     }
 
@@ -531,7 +532,7 @@ class ReaderPlaybackControllerTest {
         assertEquals(ReaderPlaybackStatus.Playing, state.status)
         h.runUntil { h.audibleMs(Track.Main, from = t) > 0 }
         assertTrue(h.now() - t <= 20)
-        assertEquals(2, h.kokoro.rendersOf(blocks[0]).size)
+        assertEquals(2, h.kitten.rendersOf(blocks[0]).size)
         done()
     }
 
@@ -619,7 +620,7 @@ class ReaderPlaybackControllerTest {
 
         assertEquals(1.1f, state.speed, 0f)
         assertEquals(1.1f, h.article.speed, 0f)
-        assertTrue(h.kokoro.requests.all { it.third == 1f })
+        assertTrue(h.kitten.requests.all { it.third == 1f })
         done()
     }
 
@@ -657,7 +658,7 @@ class ReaderPlaybackControllerTest {
 
         assertEquals(1.25f, state.speed, 0f)
         assertEquals(1.25f, h.article.speed, 0f)
-        assertTrue(h.kokoro.requests.all { it.third == 1f })
+        assertTrue(h.kitten.requests.all { it.third == 1f })
         done()
     }
 
@@ -680,7 +681,7 @@ class ReaderPlaybackControllerTest {
         assertEquals(1.5f, state.speed, 0f)
 
         h.runUntil { state.status == ReaderPlaybackStatus.Finished }
-        assertEquals("nothing rendered twice", 4, h.kokoro.renders.size)
+        assertEquals("nothing rendered twice", 4, h.kitten.renders.size)
         done()
     }
 
@@ -700,7 +701,7 @@ class ReaderPlaybackControllerTest {
         h.runUntil { h.audibleMs(Track.Main, from = t) > 0 }
         assertTrue(h.now() - t <= 20)
         assertEquals(ReaderPlaybackStatus.Playing, state.status)
-        assertEquals(2, h.kokoro.rendersOf(blocks[0]).size)
+        assertEquals(2, h.kitten.rendersOf(blocks[0]).size)
         done()
     }
 
@@ -712,7 +713,7 @@ class ReaderPlaybackControllerTest {
         controller.setSpeed(1.5f)
         h.run(3_000)
 
-        assertTrue(h.kokoro.renders.isEmpty())
+        assertTrue(h.kitten.renders.isEmpty())
         assertEquals(1.5f, state.speed, 0f)
         done()
     }
@@ -792,20 +793,20 @@ class ReaderPlaybackControllerTest {
 
     // -- The article's voice -------------------------------------------------------
 
-    private val chinese = VoiceChoice.Installed("kokoro-direct-v1_0:zf_xiaobei", "kokoro-direct-v1_0")
+    private val french = VoiceChoice.Installed(PocketLanguages.FRENCH.voiceId("siwis"), PocketLanguages.FRENCH.engine)
 
     private fun articleVoices() = h.resolveTargets.filterIsInstance<ResolveTarget.Article>().map { it.choice }
 
     @Test
     fun `every block of an article is read in the voice it was opened with`() = runTest {
         newController()
-        controller.open(article(KEY, blocks), voice = chinese)
+        controller.open(article(KEY, blocks), voice = french)
         controller.play()
         h.runUntil { heard(1) != null }
         controller.playFrom(4)
         h.runUntil { heard(4) != null }
 
-        assertEquals(listOf(chinese), articleVoices())
+        assertEquals(listOf(french), articleVoices())
         done()
     }
 
@@ -813,7 +814,7 @@ class ReaderPlaybackControllerTest {
     @Test
     fun `reopening the same article keeps its voice`() = runTest {
         newController()
-        controller.open(article(KEY, blocks), voice = chinese)
+        controller.open(article(KEY, blocks), voice = french)
         controller.play()
         h.settle()
 
@@ -821,15 +822,15 @@ class ReaderPlaybackControllerTest {
         controller.playFrom(3)
         h.runUntil { heard(3) != null }
 
-        assertEquals(chinese, state.voice)
-        assertEquals(listOf(chinese), articleVoices())
+        assertEquals(french, state.voice)
+        assertEquals(listOf(french), articleVoices())
         done()
     }
 
     @Test
     fun `a new article takes the voice it is opened with`() = runTest {
         newController()
-        controller.open(article(KEY, blocks), voice = chinese)
+        controller.open(article(KEY, blocks), voice = french)
         controller.play()
         h.settle()
 
@@ -868,7 +869,7 @@ class ReaderPlaybackControllerTest {
         h.settle()
 
         assertEquals(ReaderPlaybackStatus.Playing, state.status)
-        assertEquals(2, h.kokoro.rendersOf(blocks[0]).size)
+        assertEquals(2, h.kitten.rendersOf(blocks[0]).size)
         done()
     }
 

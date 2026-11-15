@@ -25,7 +25,7 @@ class SentencePauseTest {
 
     @Test
     fun `every on-device engine takes it, cloud voices don't`() {
-        assertTrue(SentencePause.appliesTo(KokoroDirectVoiceCatalog.ENGINE))
+        assertTrue(SentencePause.appliesTo(KittenDirectVoiceCatalog.ENGINE))
         assertTrue(SentencePause.appliesTo(PocketVoiceCatalog.ENGINE))
         assertFalse(SentencePause.appliesTo(CloudApiVoiceCatalog.ENGINE))
     }

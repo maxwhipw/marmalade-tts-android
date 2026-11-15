@@ -1,11 +1,9 @@
 package app.marmalade.tts.install
 
 import android.util.Log
-import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.engine.BuildTypeEngines
-import app.marmalade.tts.engine.kokoro.KokoroDirectEngine
 import app.marmalade.tts.engine.pocket.PocketVoiceFiles
 import app.marmalade.tts.engine.pocket.PocketVoiceLatents
 import java.io.BufferedInputStream
@@ -54,7 +52,7 @@ fun interface NativeEngineHandle {
      * Drop the cached native handle (mmap'd model bytes etc.) of the engine
      * named [engineName] — the catalog name, which for a voice pack is the
      * pack's engine. Only that engine: releasing every engine would abort an
-     * unrelated read in progress (Kokoro reading a shared article dies
+     * unrelated read in progress (Kitten reading a shared article dies
      * because Pocket was uninstalled). Idempotent.
      */
     fun release(engineName: String)
@@ -386,7 +384,7 @@ sealed class InstallState {
     /**
      * Archive is downloaded + sha256-verified and is now being decompressed
      * + untarred into the engine directory. For Kitten's 27 MB tar.bz2 this
-     * runs in ~1-3 seconds; Kokoro's multi-lang 125 MB bundle is closer to
+     * runs in ~1-3 seconds; a bundle of a hundred MB or more is closer to
      * 10-15 seconds and used to sit on an indeterminate spinner that
      * looked stuck — v0.1.20 added byte-level extraction progress.
      *
@@ -1641,7 +1639,7 @@ open class EngineInstaller @Inject constructor(
     ) {
         val destCanonical = destDir.canonicalPath
         // Throttle progress emissions to ~every 1 MB so the StateFlow isn't
-        // flooded during the unpack of a 125 MB Kokoro bundle. The download
+        // flooded during the unpack of a large bundle. The download
         // path uses the same shape.
         var bytesWritten = 0L
         var bytesSinceLastEmit = 0L
@@ -1724,9 +1722,8 @@ open class EngineInstaller @Inject constructor(
 
     /**
      * Dispatch the post-extract structural check based on the engine
-     * family. Each engine has its own on-disk layout: KokoroDirect and
-     * KittenDirect carry an espeak-ng phonemizer under `phonemizer/`,
-     * while Pocket has a completely different layout (5 graphs,
+     * family. Each engine has its own on-disk layout: KittenDirect's
+     * planner and generator graphs with per-voice tables, while Pocket has a completely different layout (5 graphs,
      * sentencepiece tokenizer, npy BOS embedding, no espeak). Adding a
      * new engine family means adding a branch here.
      */
@@ -1750,8 +1747,6 @@ open class EngineInstaller @Inject constructor(
             "pocket-tts-en-v2026_04", "pocket-tts-en-v2026_04-dev", in PocketLanguages.engineNames ->
                 verifyPocketLayout(dir, PocketLanguages.defaultVoiceKeyFor(descriptor.name))
             "kitten-direct-v0_8"       -> verifyKittenDirectLayout(dir)
-            "kokoro-direct-v1_0"       -> verifyKokoroDirectLayout(dir)
-            "kokoro-de-v1_0"           -> verifyKokoroDeLayout(dir)
             // Unknown engine — no layout we know how to verify. Treat as
             // corrupt so the UI steers the user to reinstall rather than
             // silently reporting a non-existent engine as Installed.
@@ -1791,93 +1786,6 @@ open class EngineInstaller @Inject constructor(
             }
         }
         return if (sawCorrupt) InstallState.Corrupt else InstallState.NotInstalled
-    }
-
-    /**
-     * KokoroDirect layout: model.onnx + voices.bin + tokens.txt at top
-     * level. Bundles up to v23 also carry phonemizer/espeak-ng-data (and
-     * older ones phonemizer/<abi>/libttsespeak.so) — harmless leftovers;
-     * the espeak library ships inside the APK (built from source) and the data is the
-     * app-level shared tree (SharedEspeakData), so the installer no longer
-     * requires or checks either.
-     *
-     * A single voices.bin packs all 53 speakers (510 × 256 floats each),
-     * matching the upstream Kokoro `voices.bin` packing order.
-     *
-     * The model is either the unsplit model.onnx (v23 and older) or the
-     * streaming layout (issue #13 "E"): planner + gen graphs and a
-     * genstats/<voice>.bin for every offered voice — the same either/or the
-     * engine's own `KokoroDirectEngine.isInstalledIn` applies. Since v26
-     * (issue #25) the planner is planner-rest + its text encoder `textenc`
-     * (`textenc-en`, the English student, is optional). A graph may ship as
-     * `.ort`.
-     */
-    private fun verifyKokoroDirectLayout(dir: File): InstallState {
-        val streaming = kokoroStreamingLayoutOk(dir, KokoroDirectEngine.CATALOG_VOICE_KEYS)
-        if (!streaming && !kokoroGraphOk(dir, "model")) return InstallState.Corrupt
-        val voices = File(dir, "voices.bin")
-        if (!voices.isFile || voices.length() == 0L) return InstallState.Corrupt
-        val tokens = File(dir, "tokens.txt")
-        if (!tokens.isFile || tokens.length() == 0L) return InstallState.Corrupt
-        // lexicon-zh.txt drives Mandarin phonemization (sherpa-style), present
-        // in v17+ bundles. v16-and-earlier installs surface as Outdated via the
-        // sha256 meta check above (checkInstallMeta runs first), so reaching
-        // here with it missing means a genuinely broken v17 extraction.
-        val lexiconZh = File(dir, "lexicon-zh.txt")
-        if (!lexiconZh.isFile || lexiconZh.length() == 0L) return InstallState.Corrupt
-        // openjtalk_dic/sys.dic drives Japanese phonemization (Open JTalk
-        // frontend). Present in v18+ bundles. As with lexicon-zh, pre-v18
-        // installs surface as Outdated via the sha256 meta check above; reaching
-        // here without it means a broken v18 extraction.
-        val ojtDict = File(dir, "openjtalk_dic/sys.dic")
-        if (!ojtDict.isFile || ojtDict.length() == 0L) return InstallState.Corrupt
-
-        return InstallState.Installed
-    }
-
-    /**
-     * Kokoro German layout (`kokoro-de-v1_0`): voices.bin + tokens.txt +
-     * model-format.txt at top level, plus either the unsplit model (v25) or
-     * the streaming layout (v28, not yet published): planner-rest + textenc
-     * (or a whole planner) + gen, and genstats/thorsten.bin. That is the same
-     * either/or `KokoroGermanEngine.isInstalled` applies; a graph may ship as
-     * `.ort`. Unlike the multilingual `kokoro-direct-v1_0` bundle this ships
-     * no lexicon-zh.txt, no openjtalk_dic and no textenc-en: German is fixed
-     * and phonemizes through the app's espeak-ng, so none of them is checked.
-     *
-     * A single voices.bin holds the one German speaker (510 × 256 floats).
-     * model-format.txt marks it as a quantized (static QDQ int8) build, which
-     * [app.marmalade.tts.engine.kokoro.KokoroDirectEngine] reads to pick the
-     * CPU EP for the whole model.
-     */
-    private fun verifyKokoroDeLayout(dir: File): InstallState {
-        val streaming = kokoroStreamingLayoutOk(dir, listOf(KokoroGermanVoiceCatalog.THORSTEN_VOICE_KEY))
-        if (!streaming && !kokoroGraphOk(dir, "model")) return InstallState.Corrupt
-        val voices = File(dir, "voices.bin")
-        if (!voices.isFile || voices.length() == 0L) return InstallState.Corrupt
-        val tokens = File(dir, "tokens.txt")
-        if (!tokens.isFile || tokens.length() == 0L) return InstallState.Corrupt
-        val format = File(dir, "model-format.txt")
-        if (!format.isFile || format.length() == 0L) return InstallState.Corrupt
-        return InstallState.Installed
-    }
-
-    /** Whether [dir] holds Kokoro graph [name] as `.ort` or `.onnx`, at least [MIN_MODEL_BYTES]. */
-    private fun kokoroGraphOk(dir: File, name: String): Boolean {
-        val file = KokoroDirectEngine.modelFile(dir, name)
-        return file.isFile && file.length() >= MIN_MODEL_BYTES
-    }
-
-    /**
-     * Whether [dir] holds a Kokoro streaming layout: a planner (whole, or
-     * the v26 planner-rest + textenc) and gen, each [kokoroGraphOk], and a
-     * non-empty genstats/<key>.bin for every one of [voiceKeys].
-     */
-    private fun kokoroStreamingLayoutOk(dir: File, voiceKeys: List<String>): Boolean {
-        val planner = kokoroGraphOk(dir, "planner") ||
-            (kokoroGraphOk(dir, KokoroDirectEngine.PLANNER_REST_GRAPH) &&
-                kokoroGraphOk(dir, KokoroDirectEngine.TEXT_ENCODER_GRAPH))
-        return planner && kokoroGraphOk(dir, "gen") && KokoroDirectEngine.hasAllGenStats(dir, voiceKeys)
     }
 
     /**

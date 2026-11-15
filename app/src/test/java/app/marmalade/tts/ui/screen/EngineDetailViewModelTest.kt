@@ -23,6 +23,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -122,15 +123,16 @@ class EngineDetailViewModelTest {
     @Test
     fun engineName_is_honored_from_nav_arg() = runTest {
         // The VM picks up the engine name from SavedStateHandle["name"].
-        // Use "kokoro-direct-v1_0" — its default profile is intentionally different
-        // from "kitten-direct-v0_8" (Kokoro skips number / abbreviation / ordinal),
+        // Use "pocket-tts-en-v2026_04" — its default profile is intentionally different
+        // from "kitten-direct-v0_8" (Pocket has no espeak, so it skips heteronym / respell),
         // so a misrouted VM that ignored the arg would show kitten's
         // defaults and this assertion would catch it.
-        val vm = newViewModel(engineName = "kokoro-direct-v1_0")
-        assertEquals("kokoro-direct-v1_0", vm.engineName)
+        val vm = newViewModel(engineName = "pocket-tts-en-v2026_04")
+        assertEquals("pocket-tts-en-v2026_04", vm.engineName)
 
         val emitted = vm.enabledRules.filter { it.isNotEmpty() }.first()
-        assertEquals(EngineProfiles.defaultsFor("kokoro-direct-v1_0"), emitted)
+        assertNotEquals(EngineProfiles.defaultsFor("kitten-direct-v0_8"), emitted)
+        assertEquals(EngineProfiles.defaultsFor("pocket-tts-en-v2026_04"), emitted)
     }
 
     @Test
@@ -425,7 +427,7 @@ class EngineDetailViewModelTest {
     @Test
     fun aNonPackEngineHasNoPackRows() = runTest {
         // The screen keys its whole section off this being empty.
-        val vm = newViewModel(engineName = "kokoro-direct-v1_0")
+        val vm = newViewModel(engineName = "kitten-direct-v0_8")
 
         assertTrue(vm.packGroups.value.isEmpty())
         assertEquals(0, vm.packSummary.value.packCount)

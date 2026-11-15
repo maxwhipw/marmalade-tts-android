@@ -11,7 +11,6 @@ import android.util.Log
 import app.marmalade.tts.devbench.BenchSupport.TAG
 import app.marmalade.tts.engine.EngineRegistry
 import app.marmalade.tts.engine.TtsEngine
-import app.marmalade.tts.engine.kokoro.KokoroDirectEngine
 import app.marmalade.tts.service.TopAppHold
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
@@ -39,19 +38,16 @@ import kotlinx.coroutines.withContext
 // Timing lands in logcat (`B1Bench` lines here, plus each engine's own
 // `StreamPerf` lines), so a run is attributable from logs alone.
 //
-// Any registry engine, plus kokoro-7m-dev (issue #1), which is outside it.
-// KittenDirect (issue #10) and KokoroDirect (#13 "E", with the streaming
-// bundle) render planned-once, decoded-in-slices themselves; for an A/B
-// against Kokoro's unsplit model set the `kokoro.stream=false` engine knob
-// (EngineDevKnobs).
+// Any registry engine. KittenDirect (issue #10) renders planned-once,
+// decoded-in-slices itself.
 //
 // Started from adb only — the debug manifest guards it with
 // android.permission.DUMP, which the shell holds and apps don't:
 //
 //   adb shell am start-foreground-service \
 //     -n app.marmalade.tts.debug/app.marmalade.tts.devbench.EngineBenchService \
-//     --es engine kokoro-7m-dev --es voice kokoro-7m-dev:af_msa \
-//     --es sentences sentences.txt --es run k7m-cool --ei passes 1
+//     --es engine kitten-direct-v0_8 --es voice kitten-direct-v0_8:Rosie \
+//     --es sentences sentences.txt --es run kitten-cool --ei passes 1
 //
 // `sentences` is a file under `${filesDir}/bench/` (pushed with run-as); WAVs
 // go to `${filesDir}/bench/out/<run>/<idx>.wav` (first pass only).
@@ -59,7 +55,7 @@ import kotlinx.coroutines.withContext
 // Per run: release every on-device engine (a clean memory baseline), load the
 // target and log the PSS delta, let its async warm-up finish, then render.
 // Between sentences it waits out the audio it just rendered (`pace`, default
-// on) so each sentence starts like a fresh Speak: the Kokoro engines size
+// on) so each sentence starts like a fresh Speak: the streaming engines size
 // their short first piece from the audio they think is still playing
 // (PlaybackHorizon), and back-to-back requests would skew TTFA.
 //
@@ -76,10 +72,7 @@ import kotlinx.coroutines.withContext
 // with VmHWM, the process's CPU time and the battery charge counter consumed
 // while rendering: the cost of spinning threads). Engine session knobs for
 // A/B runs come from `files/dev/engine-knobs.properties` (EngineDevKnobs).
-// `--es dumpTokens <file>` (Kokoro engines only) renders nothing: it writes
-// each sentence's token ids, one JSON line each, to `bench/<file>`, phonemized
-// for `voice` or for `--es lang <code>` — training text for the generator
-// statistics. `--ef rate <x>` passes x as the playback rate (what the
+// `--ef rate <x>` passes x as the playback rate (what the
 // Narrator asks for at a listening speed: the engines' pre-roll and
 // first-piece sizing depend on it) and paces by the played length; a line of
 // the sentences file may be a whole paragraph, rendered as one request, and a
@@ -101,7 +94,6 @@ import kotlinx.coroutines.withContext
 class EngineBenchService : Service() {
 
     @Inject lateinit var registry: EngineRegistry
-    @Inject lateinit var kokoro7m: Kokoro7mDevEngine
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     @Volatile private var running = false
@@ -139,20 +131,6 @@ class EngineBenchService : Service() {
         )
         running = true
         val topApp = if (intent.getBooleanExtra(EXTRA_TOP_APP, false)) TopAppHold.selfSession(this) else null
-        val dumpTokens = intent.getStringExtra(EXTRA_DUMP_TOKENS)
-        if (dumpTokens != null) {
-            scope.launch {
-                try {
-                    dumpTokens(config, File(benchDir(), dumpTokens), intent.getStringExtra(EXTRA_LANG))
-                } catch (t: Throwable) {
-                    Log.e(TAG, "failed run=${config.run}: ${t.message}", t)
-                } finally {
-                    running = false
-                    stopSelf(startId)
-                }
-            }
-            return START_NOT_STICKY
-        }
         scope.launch {
             val wake = getSystemService(PowerManager::class.java)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "marmalade:b1bench")
@@ -195,10 +173,7 @@ class EngineBenchService : Service() {
         val cold: Boolean,
     )
 
-    private fun engineFor(name: String): TtsEngine? = when (name) {
-        Kokoro7mDevEngine.ENGINE -> kokoro7m
-        else -> registry.find(name)
-    }
+    private fun engineFor(name: String): TtsEngine? = registry.find(name)
 
     private fun benchDir(): File = File(filesDir, "bench")
 
@@ -207,7 +182,7 @@ class EngineBenchService : Service() {
         Log.i(TAG, "start run=${c.run} engine=$name voice=${c.voice} sentences=${c.sentences.size} passes=${c.passes} rate=${c.rate} pace=${c.pace} stopAfter=${c.stopAfterMs} ${thermal()}")
 
         // Clean baseline: no engine resident, then load only the target.
-        (registry.onDevice + kokoro7m).forEach { it.release() }
+        registry.onDevice.forEach { it.release() }
         System.gc()
         delay(1_500)
         val pssBeforeKb = Debug.getPss()
@@ -276,19 +251,6 @@ class EngineBenchService : Service() {
         )
     }
 
-    private suspend fun dumpTokens(c: RunConfig, out: File, lang: String?) {
-        val kokoro = c.engine as? KokoroDirectEngine ?: error("dumpTokens needs a Kokoro engine, not ${c.engine.engineName}")
-        val voiceKey = c.voice.substringAfter(':')
-        out.bufferedWriter().use { w ->
-            for ((idx, text) in c.sentences.withIndex()) {
-                val ids = kokoro.benchTokens(text, voiceKey, lang)
-                val quoted = text.replace("\\", "\\\\").replace("\"", "\\\"")
-                w.write("{\"idx\":$idx,\"text\":\"$quoted\",\"ids\":[${ids.joinToString(",")}]}\n")
-            }
-        }
-        Log.i(TAG, "done run=${c.run} engine=${c.engine.engineName} tokens=${c.sentences.size} lang=$lang file=${out.name}")
-    }
-
     /** Start [text], cancel it [RunConfig.stopAfterMs] in, and log how long the cancel takes to land. */
     private suspend fun measureStop(c: RunConfig, pass: Int, idx: Int, text: String) = coroutineScope {
         var samples = 0L
@@ -348,8 +310,6 @@ class EngineBenchService : Service() {
         const val EXTRA_PACE = "pace"
         const val EXTRA_STOP_AFTER = "stopAfter"
         const val EXTRA_EXIT = "exit"
-        const val EXTRA_DUMP_TOKENS = "dumpTokens"
-        const val EXTRA_LANG = "lang"
         const val EXTRA_RATE = "rate"
         const val EXTRA_TOP_APP = "topApp"
         const val EXTRA_PAUSE_MS = "pauseMs"

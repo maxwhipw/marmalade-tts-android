@@ -924,7 +924,7 @@ class OnboardingViewModel internal constructor(
      * downloads, unless another installed engine speaks the user's language
      * and this one doesn't ([firstVoiceGroups]): the downloadable engine
      * this device's speed check picked for English (issue #19: Pocket on
-     * most phones), then Kokoro over Kitten. "Installed" is what
+     * most phones), then Kitten. "Installed" is what
      * [prepareVoiceStep] found on disk.
      */
     private fun preferredEngine(
@@ -936,7 +936,6 @@ class OnboardingViewModel internal constructor(
             .filter { it in assets.engines }
         val recommended = recommendation?.speed?.recommended
         return installedEngines.firstOrNull { it == recommended }
-            ?: installedEngines.firstOrNull { it.startsWith("kokoro") }
             ?: installedEngines.firstOrNull { it.startsWith("kitten") }
             ?: installedEngines.firstOrNull()
             ?: KittenDirectVoiceCatalog.ENGINE

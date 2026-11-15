@@ -183,7 +183,7 @@ class PrerollGateTest {
         }
     }
 
-    // -- streamBankMs: pre-roll in banked audio (KokoroDirect streams, #13) --
+    // -- streamBankMs: pre-roll in banked audio (KokoroDirect streamed, #13) --
 
     @Test
     fun `no bank at or under the realtime margin`() {

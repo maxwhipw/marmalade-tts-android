@@ -19,8 +19,8 @@ import app.marmalade.tts.R
 
 /**
  * P-K — foreground service whose sole job is to keep the application
- * process alive so the Hilt-singleton engines (Pocket / Kokoro Direct /
- * Kitten Direct …) remain loaded between synth requests.
+ * process alive so the Hilt-singleton engines (Pocket / Kitten Direct /
+ * VITS …) remain loaded between synth requests.
  *
  * No work happens here. The notification just announces presence; the
  * actual model loading is owned by the engines themselves and triggered

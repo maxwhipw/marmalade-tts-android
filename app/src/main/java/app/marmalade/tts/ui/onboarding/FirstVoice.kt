@@ -13,8 +13,8 @@ import java.util.Locale
 //   - The user's languages are the system's list, first first (#99).
 //   - Within an engine: voices in the user's languages first, in the list's
 //     order (each language's region first, so a British phone hears an
-//     engine's British voices first), then the catalog's order: Kitten's best-first `sortOrder` (Rosie first), Kokoro's catalog
-//     order, Pocket by name. A full best-first order for Pocket and Kokoro is
+//     engine's British voices first), then the catalog's order: Kitten's best-first `sortOrder` (Rosie first),
+//     Pocket's native speakers first. A full best-first order for Pocket is
 //     Max's ear to set, not ours.
 //   - Engines: the first one with a voice in the user's first language,
 //     taking them in [engineOrder] (the recommended engines first); none →
@@ -74,7 +74,7 @@ internal fun List<VoiceGroup>.defaultVoice(): VoiceMeta? = firstOrNull()?.voices
  * The first alias is named after its voice (Max, #87 lab): "Alba", not
  * "default". Alias names allow letters, digits, spaces, `-`, `_` and `'`
  * ([VoiceAlias.isValidName]), so anything else is dropped: "Jenny (Dioco)"
- * becomes "Jenny Dioco". spokenName already drops Kokoro's leading flag.
+ * becomes "Jenny Dioco". spokenName already drops a leading flag emoji.
  */
 internal fun aliasNameFor(voice: VoiceMeta): String {
     val kept = voice.spokenName

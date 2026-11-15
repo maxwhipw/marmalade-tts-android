@@ -173,7 +173,7 @@ class ServiceUiTest {
 
     @Test
     fun `an error notice is posted once per one-shot`() {
-        val state = NarratorState(notice = ErrorNotice(9, FailureKind.MODEL_MISSING, "kokoro-direct-v1_0"))
+        val state = NarratorState(notice = ErrorNotice(9, FailureKind.MODEL_MISSING, "pocket-tts-en-v2026_04"))
         assertEquals(9L, ServiceUi.errorToPost(state, lastPostedId = null)?.oneShotId)
         assertNull(ServiceUi.errorToPost(state, lastPostedId = 9))
         assertNull(ServiceUi.errorToPost(NarratorState(), lastPostedId = null))

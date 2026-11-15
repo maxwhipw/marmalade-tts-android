@@ -3,7 +3,7 @@ package app.marmalade.tts.ui.screen
 import app.marmalade.tts.data.BuiltinEffects
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroDirectVoiceCatalog
+import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.SentencePause
 import app.marmalade.tts.data.VoiceLatencySource
@@ -708,40 +708,23 @@ class AliasViewModelTest {
         val vm = newViewModel()
         vm.openEditor()
         assertNull(
-            "Default is null, which now means auto-detect",
+            "Default is null: the voice's own language",
             vm.editorState.first().phonemizationLanguage,
         )
 
         vm.onEditorPhonemizationLanguageChange("ja")
         assertEquals("ja", vm.editorState.first().phonemizationLanguage)
 
-        // Setting to null clears the override back to auto-detect.
+        // Setting to null clears the override back to the voice's language.
         vm.onEditorPhonemizationLanguageChange(null)
         assertNull(vm.editorState.first().phonemizationLanguage)
     }
 
     @Test
-    fun save_writesPhonemizationLanguage() = runTest {
-        val aliasDao = FakeAliasDao()
-        val vm = newViewModel(aliasDao = aliasDao)
-        vm.openEditor()
-        vm.onEditorNameChange("narrator-jp")
-        vm.onEditorEngineChange("kokoro-direct-v1_0")
-        vm.onEditorVoiceChange("kokoro-direct-v1_0:jf_alpha")
-        vm.onEditorPhonemizationLanguageChange("ja")
-
-        val saved = vm.save()
-        assertTrue(saved)
-
-        val row = aliasDao.upsertedAliases.single()
-        assertEquals("ja", row.phonemizationLanguage)
-    }
-
-    @Test
     fun save_phonemizationLanguageDefaultsToNull() = runTest {
         // Without calling onEditorPhonemizationLanguageChange the saved
-        // row carries null, which is auto-detect — the dropdown's default
-        // and the only state a newly created alias can be in.
+        // row carries null, the voice's own language — the dropdown's
+        // default and the only state a newly created alias can be in.
         val aliasDao = FakeAliasDao()
         val vm = newViewModel(aliasDao = aliasDao)
         vm.openEditor()
@@ -755,23 +738,27 @@ class AliasViewModelTest {
     @Test
     fun save_normalizesPhonemizationLanguageAwayOnTheEnglishOnlyEngines() = runTest {
         // Kitten offers English or auto-detect and nothing else; Pocket's
-        // field is disabled at English. So a specific language is never a
-        // preference either can hold. Switching a Kokoro alias to Kitten
-        // must not persist the language it used to have — the engine
-        // can't act on it, and a stale "ja" would come back the moment
-        // the alias was pointed at Kokoro again.
-        val aliasDao = FakeAliasDao()
-        val vm = newViewModel(aliasDao = aliasDao)
-        vm.openEditor()
-        vm.onEditorNameChange("narrator")
-        vm.onEditorEngineChange("kokoro-direct-v1_0")
-        vm.onEditorVoiceChange("kokoro-direct-v1_0:jf_alpha")
-        vm.onEditorPhonemizationLanguageChange("ja")
-        vm.onEditorEngineChange("kitten-direct-v0_8")
-        vm.onEditorVoiceChange(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        // field is disabled at English and no other engine phonemizes
+        // through espeak. So a specific language on Kitten, or auto-detect
+        // on Pocket, is never a preference the engine can hold: it is
+        // normalized away (a Kokoro alias's "ja", before #209) rather than
+        // persisted for a later read to ignore.
+        val cases = listOf(
+            Triple(KittenDirectVoiceCatalog.ENGINE, KittenDirectVoiceCatalog.DEFAULT_VOICE_ID, "ja"),
+            Triple(PocketVoiceCatalog.ENGINE, PocketVoiceCatalog.DEFAULT_VOICE_ID, LangDetector.AUTO),
+        )
+        for ((engine, voiceId, language) in cases) {
+            val aliasDao = FakeAliasDao()
+            val vm = newViewModel(aliasDao = aliasDao)
+            vm.openEditor()
+            vm.onEditorNameChange("narrator")
+            vm.onEditorEngineChange(engine)
+            vm.onEditorVoiceChange(voiceId)
+            vm.onEditorPhonemizationLanguageChange(language)
 
-        assertTrue(vm.save())
-        assertNull(aliasDao.upsertedAliases.single().phonemizationLanguage)
+            assertTrue(engine, vm.save())
+            assertNull(engine, aliasDao.upsertedAliases.single().phonemizationLanguage)
+        }
     }
 
     @Test
@@ -799,12 +786,12 @@ class AliasViewModelTest {
         // Edit-mode loader must round-trip the field — otherwise opening
         // an alias's editor would silently erase a user's override the
         // moment they Save.
-        val existing = alias("narrator-jp", phonemizationLanguage = "ja")
+        val existing = alias("narrator-auto", phonemizationLanguage = LangDetector.AUTO)
         val vm = newViewModel(aliases = listOf(existing))
         vm.aliases.first { it.isNotEmpty() }
 
         vm.openEditor(existing)
-        assertEquals("ja", vm.editorState.first().phonemizationLanguage)
+        assertEquals(LangDetector.AUTO, vm.editorState.first().phonemizationLanguage)
     }
 
     // -- Unsaved edits (issue #131) ----------------------------------------------
@@ -933,7 +920,7 @@ class AliasViewModelTest {
 
     @Test
     fun `save drops expressiveness when the alias moved off Pocket`() = runTest {
-        // Kokoro is deterministic and never reads it; a value left over
+        // Kitten is deterministic and never reads it; a value left over
         // from the alias's Pocket days must not be persisted.
         val aliasDao = FakeAliasDao()
         val vm = newViewModel(aliasDao = aliasDao)
@@ -942,8 +929,8 @@ class AliasViewModelTest {
         vm.onEditorEngineChange(PocketVoiceCatalog.ENGINE)
         vm.onEditorVoiceChange(PocketVoiceCatalog.DEFAULT_VOICE_ID)
         vm.onEditorExpressivenessChange(0.3f)
-        vm.onEditorEngineChange(KokoroDirectVoiceCatalog.ENGINE)
-        vm.onEditorVoiceChange(KokoroDirectVoiceCatalog.voiceId("ff_siwis"))
+        vm.onEditorEngineChange(KittenDirectVoiceCatalog.ENGINE)
+        vm.onEditorVoiceChange(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
 
         assertTrue(vm.save())
         assertNull(aliasDao.upsertedAliases.single().expressiveness)
@@ -968,8 +955,8 @@ class AliasViewModelTest {
         vm.openEditor()
         assertEquals(SentencePause.NATURAL, vm.editorState.first().sentencePause)
         vm.onEditorNameChange("bedtime")
-        vm.onEditorEngineChange(KokoroDirectVoiceCatalog.ENGINE)
-        vm.onEditorVoiceChange(KokoroDirectVoiceCatalog.voiceId("ff_siwis"))
+        vm.onEditorEngineChange(PocketLanguages.FRENCH.engine)
+        vm.onEditorVoiceChange(PocketLanguages.FRENCH.voiceId("siwis"))
         vm.onEditorSentencePauseChange(SentencePause.LONG)
 
         assertTrue(vm.save())
@@ -1402,7 +1389,7 @@ private val CLOUD_VOICE = VoiceMeta(
 )
 
 private class AliasFakeInstaller(
-    private val installedEngines: Set<String> = setOf("kitten-direct-v0_8", "kokoro-direct-v1_0"),
+    private val installedEngines: Set<String> = setOf("kitten-direct-v0_8"),
 ) : EngineInstaller(
     filesDir = { java.io.File("/tmp/aliasvm-test-unused") },
     engineHandle = { /* no-op release */ },

@@ -1,11 +1,8 @@
 package app.marmalade.tts.preprocessing
 
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.VitsVoiceCatalog
-import app.marmalade.tts.lang.ChineseNumbers
 
 // -----------------------------------------------------------------------------
 // Data flow
@@ -33,8 +30,7 @@ import app.marmalade.tts.lang.ChineseNumbers
  *
  * Ported verbatim from the CLI's `ENGINE_PROFILES` dict in
  * `marmalade_tts/preprocessing.py`. Engines that handle some patterns
- * natively skip those rules (e.g. Kokoro doesn't need `number` because
- * misaki normalizes digits internally; EmojiVoice skips `emoji` because
+ * natively skip those rules (e.g. EmojiVoice skips `emoji` because
  * it consumes the emoji as a speaker-id signal).
  *
  * Only engines currently in [app.marmalade.tts.install.EngineCatalog] need
@@ -68,60 +64,6 @@ object EngineProfiles {
         "email", "url", "filename", "abbreviation", "year", "number",
         "heteronym", "respell",
         "math", "ampersand", "number_sign", "hashtag", "emoji",
-        "repeated_punctuation", "terminal_punctuation",
-    )
-
-    /**
-     * Kokoro family default rules. Kokoro (via misaki upstream) handles
-     * numbers, abbreviations, and some symbols natively — skip those rules.
-     *
-     * NOTE the deliberate divergence from the CLI's `kokoro` profile: the CLI
-     * omits BOTH `heteronym` and `respell` for kokoro, because CLI-kokoro
-     * phonemizes with misaki, which disambiguates heteronyms via POS tags and
-     * has its own lexicon. Android's KokoroDirect instead routes English
-     * through espeak (untied espeak + EnPhonemeFixups — see the
-     * KokoroEspeakG2P.kt header), so it needs the same espeak fixups as Kitten.
-     * Hence `heteronym` and `respell` ARE included here.
-     */
-    private val KOKORO_DEFAULTS: Set<String> = setOf(
-        "code", "linebreaks", "markdown", "html", "heart", "separators", "parens",
-        "currency", "percentage", "time", "date",
-        "email", "url", "filename",
-        "heteronym", "respell",
-        "math", "ampersand", "number_sign", "hashtag", "emoji",
-        "repeated_punctuation", "terminal_punctuation",
-    )
-
-    /**
-     * Native German Kokoro (`kokoro-de-v1_0`) default rules.
-     *
-     * Unlike the multilingual Kokoro (which relies on the English generic
-     * rules for currency/time/date because its misaki frontend only normalizes
-     * English), the native German engine phonemizes through
-     * [app.marmalade.tts.phonemizer.GermanG2P], whose GermanTextNormalizer
-     * expands numbers, ordinals, abbreviations, currency, times and dates **in
-     * German**. Running the English generic expanders first would clobber the
-     * text before the German normalizer ever sees it (e.g. "5 €" → "5 euros"),
-     * so those are dropped here on top of the [KOKORO_DEFAULTS] omissions.
-     * `heteronym`/`respell` are English espeak fixups (see [KITTEN_DEFAULTS])
-     * and are dropped too — this engine's espeak voice is German. So are
-     * `heart` and `number_sign`, whose words are English ("Ich <3 dich" read
-     * "Ich heart dich"); espeak-de reads a "#" left alone as "Nummer". So are
-     * `percentage`, `math` and `ampersand` (#121 CORRECT-8: "50 percent",
-     * "2 times 3 equals 6", "Kinder and Eltern"): espeak-de reads "50%",
-     * "×", "÷", "=", "≠", "≤", "±" and "&" itself ("fünfzig Prozent", "mal",
-     * "gleich", "und"; tools/espeak-shim-check, 2026-11-04). A bare "<" or
-     * ">" it drops, as every espeak voice does, so `GermanG2P` writes words
-     * for a comparison first (SymbolWords, #140). What remains is the
-     * language-agnostic structural cleanup, `hashtag` ("Hashtag" is German
-     * too), and `email`, `url` and `filename`, whose "at"/"dot" espeak-de
-     * reads no worse than the raw address ("user ät example kom", the dot
-     * unspoken).
-     */
-    private val KOKORO_GERMAN_DEFAULTS: Set<String> = setOf(
-        "code", "linebreaks", "markdown", "html", "separators", "parens",
-        "email", "url", "filename",
-        "hashtag", "emoji",
         "repeated_punctuation", "terminal_punctuation",
     )
 
@@ -168,9 +110,9 @@ object EngineProfiles {
     val STRUCTURAL: Set<String> get() = POCKET_LANGUAGE_DEFAULTS
 
     /**
-     * The rules [engineName] runs on one utterance, [text], phonemized as
-     * [espeakLanguage] on [voiceId]: [enabled], except that Kokoro and Kitten
-     * (#136, #138) reading anything but English, and a VITS pack in another
+     * The rules [engineName] runs on one utterance phonemized as
+     * [espeakLanguage] on [voiceId]: [enabled], except that Kitten (#136)
+     * reading anything but English, and a VITS pack in another
      * language (#140), keep only the [STRUCTURAL] ones among them. Every
      * other rule writes English words ("nine thirty", "March eleventh",
      * "number 5", "heart") and reads slash dates month first, which French,
@@ -181,21 +123,12 @@ object EngineProfiles {
      * that on an auto alias, which phonemizes the detected language on its
      * English voice. A VITS voice has no phonemization language: its pack's
      * language is the one it speaks. English (`en-us`, `en-gb`) is unchanged.
-     *
-     * Chinese phonemizes as `en-us` on Kokoro (Han runs take its lexicon),
-     * so it is told by its text ([ChineseNumbers.isChinese]); Kokoro reads
-     * its numbers in Chinese itself.
-     *
-     * Kokoro German runs no rule outside [KOKORO_GERMAN_DEFAULTS], so a
-     * rule set customised before a rule left them (#130) loses it too.
      */
-    fun forUtterance(engineName: String, voiceId: String, enabled: Set<String>, espeakLanguage: String?, text: String): Set<String> {
+    fun forUtterance(engineName: String, voiceId: String, enabled: Set<String>, espeakLanguage: String?): Set<String> {
         val nonEnglish = espeakLanguage != null && !espeakLanguage.startsWith("en")
         val narrow = when (engineName) {
-            KokoroDirectVoiceCatalog.ENGINE -> nonEnglish || ChineseNumbers.isChinese(text)
             KittenDirectVoiceCatalog.ENGINE -> nonEnglish
             VitsVoiceCatalog.ENGINE -> VitsVoiceCatalog.packVoiceOf(voiceId)?.languageCode?.startsWith("en") == false
-            KokoroGermanVoiceCatalog.ENGINE -> return enabled intersect KOKORO_GERMAN_DEFAULTS
             else -> false
         }
         return if (narrow) enabled intersect STRUCTURAL else enabled
@@ -203,13 +136,11 @@ object EngineProfiles {
 
     /**
      * Default preprocessing rule sets per engine name. Kitten Direct uses the
-     * Kitten defaults; Kokoro Direct uses the Kokoro defaults. Pocket TTS uses
+     * Kitten defaults. Pocket TTS uses
      * [POCKET_DEFAULTS] (no espeak, so no heteronym/respell).
      */
     val DEFAULT_PROFILES: Map<String, Set<String>> = mapOf(
         "kitten-direct-v0_8" to KITTEN_DEFAULTS,
-        "kokoro-direct-v1_0" to KOKORO_DEFAULTS,
-        "kokoro-de-v1_0" to KOKORO_GERMAN_DEFAULTS,
         "pocket-tts-en-v2026_04" to POCKET_DEFAULTS,
         *PocketLanguages.engineNames.map { it to POCKET_LANGUAGE_DEFAULTS }.toTypedArray(),
         // Developer-only clean-room Pocket engine — same profile as production Pocket.

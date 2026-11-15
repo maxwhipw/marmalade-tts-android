@@ -176,8 +176,8 @@ class SpeakViewModel @Inject constructor(
     /**
      * espeak language code carried over from the active alias's
      * [app.marmalade.tts.data.db.VoiceAlias.phonemizationLanguage]. Null
-     * = engine default (KokoroDirect auto-derives from voice prefix;
-     * other engines ignore). Cleared on manual voice change.
+     * = the voice's own language; only Kitten reads it (auto-detect).
+     * Cleared on manual voice change.
      */
     private val _currentPhonemizationLanguage = MutableStateFlow<String?>(null)
     val currentPhonemizationLanguage: StateFlow<String?> = _currentPhonemizationLanguage.asStateFlow()

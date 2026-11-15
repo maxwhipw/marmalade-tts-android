@@ -8,7 +8,6 @@ import app.marmalade.tts.data.Expressiveness
 import app.marmalade.tts.data.SentencePause
 import app.marmalade.tts.data.InstalledVoiceAssets
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.LatencyBucket
 import app.marmalade.tts.data.PreviewLines
 import app.marmalade.tts.data.VoiceLatencySource
@@ -132,8 +131,8 @@ data class EditorState(
     /** Selected effect's [Effect.id], or null for "No effect" (dry). */
     val effectId: String? = null,
     /**
-     * espeak language code (e.g. "en-us", "ja"). Null = "Auto" — engines
-     * decide (KokoroDirect auto-derives from voice prefix; others ignore).
+     * espeak language code: Kitten's [LangDetector.AUTO], or null, the
+     * voice's own language.
      */
     val phonemizationLanguage: String? = null,
     /**
@@ -653,8 +652,8 @@ class AliasViewModel @Inject constructor(
     }
 
     /**
-     * Pass [app.marmalade.tts.lang.LangDetector.AUTO] (or null, which
-     * means the same) to clear the user override back to auto-detect.
+     * [app.marmalade.tts.lang.LangDetector.AUTO] for auto-detect, or null
+     * for the voice's own language (Kitten's English).
      */
     fun onEditorPhonemizationLanguageChange(language: String?) {
         val current = _editorState.value
@@ -705,20 +704,14 @@ class AliasViewModel @Inject constructor(
             // non-null ("NONE") only to satisfy the schema; nothing reads it.
             effectPreset = "NONE",
             createdAt = createdAt,
-            // Kokoro acts on every code. Kitten acts on auto-detect, and
-            // on nothing else — it renders English, so a specific
-            // non-English code is not a preference it can hold. Pocket
-            // never phonemizes through espeak. So anything a voice change
-            // left behind on an engine that can't act on it is normalized
-            // away rather than persisted for a later read to ignore — or
-            // worse, to bring a stale "ja" back the moment the alias is
-            // pointed at Kokoro again.
+            // Kitten acts on auto-detect, and on nothing else — it renders
+            // English, so a specific non-English code is not a preference
+            // it can hold. No other engine phonemizes through espeak. So
+            // anything a voice change left behind (a Kokoro alias's "ja",
+            // before #209) is normalized away rather than persisted for a
+            // later read to ignore.
             phonemizationLanguage = state.phonemizationLanguage?.takeIf {
-                when (state.engine) {
-                    KokoroDirectVoiceCatalog.ENGINE -> true
-                    KittenDirectVoiceCatalog.ENGINE -> it == LangDetector.AUTO
-                    else -> false
-                }
+                state.engine == KittenDirectVoiceCatalog.ENGINE && it == LangDetector.AUTO
             },
             effectId = state.effectId,
             // Only cloud voices can fail for lack of a network, so only they

@@ -1,7 +1,6 @@
 package app.marmalade.tts.lang
 
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 
 /**
  * Per-engine rules for turning an alias's stored phonemization language
@@ -15,11 +14,7 @@ import app.marmalade.tts.data.KokoroDirectVoiceCatalog
  * The rules, per [Max's 2026-08-07 design][LangDetector] plus his
  * 2026-08-08 call on Kitten:
  *
- * - **Kokoro** phonemizes through espeak in every language we ship, and
- *   auto-detect is its default: a null column means the same as the
- *   [LangDetector.AUTO] sentinel, which is what lets rows written before
- *   detection existed behave correctly with no migration.
- * - **Kitten** is trained on en-us IPA but phonemizes through espeak too,
+ * - **Kitten** is trained on en-us IPA but phonemizes through espeak,
  *   and the APK carries the full espeak data tree. So an alias that opts
  *   into auto-detect gets the detected language's espeak rules on the
  *   Kitten voice — accented and imperfect, and better than reading
@@ -31,12 +26,12 @@ import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 object UtteranceLanguage {
 
     /**
-     * Whether [stored] means "detect this utterance's language" on
-     * [engineName]. Only Kokoro reads a null column as auto-detect.
+     * Whether [stored] means "detect this utterance's language": only the
+     * [LangDetector.AUTO] sentinel; a null column is the voice's own language
+     * on every engine. (Kokoro read a null column as auto-detect until #209
+     * removed it.)
      */
-    fun isAuto(engineName: String, stored: String?): Boolean =
-        stored == LangDetector.AUTO ||
-            (stored == null && engineName == KokoroDirectVoiceCatalog.ENGINE)
+    fun isAuto(stored: String?): Boolean = stored == LangDetector.AUTO
 
     /**
      * The espeak code [engineName] should phonemize [language] with on
@@ -47,10 +42,6 @@ object UtteranceLanguage {
      */
     fun espeakFor(engineName: String, voiceId: String, language: String?): String? =
         when (engineName) {
-            KokoroDirectVoiceCatalog.ENGINE -> LangDetector.espeakCodeFor(
-                language,
-                KokoroDirectVoiceCatalog.espeakVoiceFor(voiceId.substringAfter(':')),
-            )
             KittenDirectVoiceCatalog.ENGINE -> LangDetector.espeakCodeFor(
                 language,
                 KittenDirectVoiceCatalog.ESPEAK_VOICE,
@@ -67,7 +58,6 @@ object UtteranceLanguage {
      */
     fun renderLanguage(engineName: String, voiceId: String, language: String?): String? =
         language ?: when (engineName) {
-            KokoroDirectVoiceCatalog.ENGINE -> KokoroDirectVoiceCatalog.espeakVoiceFor(voiceId.substringAfter(':'))
             KittenDirectVoiceCatalog.ENGINE -> KittenDirectVoiceCatalog.ESPEAK_VOICE
             else -> null
         }
@@ -83,7 +73,8 @@ object UtteranceLanguage {
      *
      * This is the no-rerouting form: the voice never changes. The system
      * TTS service adds the one case that does move the voice — handing a
-     * non-English utterance to an installed Kokoro voice — around this.
+     * non-English utterance to an installed voice of that language — around
+     * this.
      */
     fun resolve(
         route: LanguageRoute,
@@ -93,8 +84,8 @@ object UtteranceLanguage {
         text: String,
         base: String? = null,
     ): String? {
-        if (!isAuto(engineName, stored)) return stored
-        val prior = route.priorFor(engineName, voiceId, stored, base = base ?: route.localeLanguage())
+        if (!isAuto(stored)) return stored
+        val prior = route.priorFor(engineName, stored, base = base ?: route.localeLanguage())
         val language = route.utteranceLanguage(text, prior)
         return espeakFor(engineName, voiceId, language)
     }

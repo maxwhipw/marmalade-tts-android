@@ -60,13 +60,14 @@ class VoiceCreditsTest {
     }
 
     @Test
-    fun `Kokoro German credits Thorsten Mueller`() {
-        assertEquals("Thorsten Müller · CC0", line(KokoroGermanVoiceCatalog.voices.single()))
+    fun `Thorsten on Pocket German, where Kokoro German's voice went (#209), credits Thorsten Mueller`() {
+        val thorsten = PocketLanguages.GERMAN.voices.single { it.id == PocketLanguages.GERMAN.voiceId("thorsten") }
+        assertEquals("Thorsten-Voice (Thorsten Müller) · CC0", line(thorsten))
     }
 
     @Test
-    fun `Kokoro and Kitten stock voices deliberately have none`() {
-        for (voice in KokoroDirectVoiceCatalog.voices + KittenDirectVoiceCatalog.voices) {
+    fun `Kitten stock voices deliberately have none`() {
+        for (voice in KittenDirectVoiceCatalog.voices) {
             assertNull(voice.id, VoiceCredits.forVoice(voice))
         }
     }

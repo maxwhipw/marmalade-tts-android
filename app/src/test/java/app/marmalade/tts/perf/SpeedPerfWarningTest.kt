@@ -87,7 +87,7 @@ class SpeedPerfWarningTest {
 
     @Test
     fun `RTF path multiplies by effective speed against the 0_6 threshold`() {
-        // Kokoro on the Pixel 6a (0.43): fine at 1.25× (0.54), warned at 1.5× (0.65).
+        // An engine at RTF 0.43: fine at 1.25× (0.54), warned at 1.5× (0.65).
         assertFalse(warnWithGuesses(null, 0.43, 1.25f))
         assertTrue(warnWithGuesses(null, 0.43, 1.5f))
     }

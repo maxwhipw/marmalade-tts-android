@@ -217,8 +217,9 @@ class EspeakPhonemizer(
     /**
      * [tie] inserts `^` between the characters of one multi-character
      * phoneme (espeak's espeakPHONEMES_TIE) so diphthongs/affricates can
-     * be told apart from adjacent single phonemes. Only the Kokoro
-     * non-English path asks for it — see [KokoroEspeakG2P].
+     * be told apart from adjacent single phonemes. Only Kokoro's
+     * non-English path asked for it; nothing does since #209 removed it,
+     * so [phonemize]'s `tie` stays false (kept: the JNI shim takes it).
      */
     private external fun nativePhonemize(text: String, tie: Boolean): String?
     private external fun nativeSetVoice(voice: String): Int

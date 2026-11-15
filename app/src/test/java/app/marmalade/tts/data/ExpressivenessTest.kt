@@ -19,8 +19,6 @@ class ExpressivenessTest {
         assertTrue(Expressiveness.appliesTo(PocketDevVoiceCatalog.ENGINE))
 
         for (engine in listOf(
-            KokoroDirectVoiceCatalog.ENGINE,
-            KokoroGermanVoiceCatalog.ENGINE,
             KittenDirectVoiceCatalog.ENGINE,
             VitsVoiceCatalog.ENGINE,
             CloudApiVoiceCatalog.ENGINE,

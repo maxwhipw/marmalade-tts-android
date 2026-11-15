@@ -2,8 +2,7 @@ package app.marmalade.tts.lang
 
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroGermanVoiceCatalog
+import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.VoiceAlias
@@ -35,7 +34,7 @@ class VoiceForLanguageTest {
     private val vits = VitsVoiceCatalog.ENGINE
     private val chaowen = VitsVoiceCatalog.voices.first { it.id == VitsVoiceCatalog.voiceId(VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id) }
     private val secondZh = chaowen.copy(id = VitsVoiceCatalog.voiceId("zh-second"), displayName = "Second")
-    private val dora = voice("pf_dora")
+    private val portuguese = PocketLanguages.PORTUGUESE.voices.first()
 
     private val heartAlias = alias("id-heart", heart, speed = 1.1f, createdAt = 1)
 
@@ -117,7 +116,7 @@ class VoiceForLanguageTest {
 
     @Test
     fun `nothing that speaks it keeps the primary`() {
-        val decision = choose("zh", heartAlias, heart, pickable = listOf(heart, dora))
+        val decision = choose("zh", heartAlias, heart, pickable = listOf(heart, portuguese))
 
         assertEquals(VoiceChoice.Primary, decision.voice)
         assertEquals(Reason.NoVoiceForLanguage, decision.reason)
@@ -221,7 +220,7 @@ class VoiceForLanguageTest {
             sampleRate = 24_000,
             gender = null,
         )
-        val frenchVoice = voice("ff_siwis")
+        val frenchVoice = PocketLanguages.FRENCH.voices.first()
         val cloudPrimary = alias("id-alloy", alloy, createdAt = 1)
         val frenchAlias = alias("id-fr", frenchVoice, createdAt = 2)
 
@@ -255,22 +254,24 @@ class VoiceForLanguageTest {
     }
 
     @Test
-    fun `German finds the Kokoro German voice, the one shared with system TTS`() {
+    fun `German finds Pocket German, the voice shared with system TTS`() {
         // #59 made the detector return de; the reader and system TTS (#60)
-        // both reach Thorsten through installedVoiceFor.
-        val thorsten = KokoroGermanVoiceCatalog.voices.single()
-        val decision = choose("de", heartAlias, heart, pickable = listOf(heart, dora, thorsten))
+        // both reach Pocket German through installedVoiceFor. A primary on
+        // Pocket's Mary hears German Mary (#175).
+        val pocketDe = PocketLanguages.GERMAN
+        val german = pocketDe.voices
+        val decision = choose("de", heartAlias, heart, pickable = listOf(heart, portuguese) + german)
 
-        assertEquals(VoiceChoice.Installed(thorsten.id, KokoroGermanVoiceCatalog.ENGINE), decision.voice)
-        assertEquals(thorsten, VoiceForLanguage.installedVoiceFor("de", listOf(heart, dora, thorsten)))
+        assertEquals(VoiceChoice.Installed(pocketDe.voiceId("mary"), pocketDe.engine), decision.voice)
+        assertEquals(german.first(), VoiceForLanguage.installedVoiceFor("de", listOf(heart, portuguese) + german))
     }
 
     @Test
     fun `installedVoiceFor never returns a cloud voice`() {
-        val cloudDora = dora.copy(id = "cloud-api:p:m:pf_dora", engine = CloudApiVoiceCatalog.ENGINE)
+        val cloudPortuguese = portuguese.copy(id = "cloud-api:p:m:pf_dora", engine = CloudApiVoiceCatalog.ENGINE)
 
-        assertNull(VoiceForLanguage.installedVoiceFor("pt", listOf(heart, cloudDora)))
-        assertEquals(dora, VoiceForLanguage.installedVoiceFor("pt", listOf(cloudDora, dora)))
+        assertNull(VoiceForLanguage.installedVoiceFor("pt", listOf(heart, cloudPortuguese)))
+        assertEquals(portuguese, VoiceForLanguage.installedVoiceFor("pt", listOf(cloudPortuguese, portuguese)))
     }
 
     // -- Log line ----------------------------------------------------------------
@@ -294,8 +295,6 @@ class VoiceForLanguageTest {
         aliases: List<VoiceAlias> = listOfNotNull(primary),
         pickable: List<VoiceMeta>,
     ) = VoiceForLanguage.choose(language, primary, primaryVoice, aliases, pickable)
-
-    private fun voice(key: String) = KokoroDirectVoiceCatalog.voices.first { it.id.endsWith(":$key") }
 
     private fun alias(id: String, voice: VoiceMeta, speed: Float = 1.0f, createdAt: Long = 0L) =
         VoiceAlias(

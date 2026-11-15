@@ -96,7 +96,6 @@ import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.Expressiveness
 import app.marmalade.tts.data.SentencePause
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.PocketDevVoiceCatalog
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VoicePath
@@ -952,15 +951,12 @@ private fun AliasEditorSheet(
                 onPick = onEffectChange,
             )
 
-            // Kokoro is multilingual and phonemizes through espeak, so
-            // every entry changes its audio: it gets the full list.
-            //
             // Kitten's model is trained on English, but it phonemizes
-            // through espeak too, so it gets the two entries that mean
+            // through espeak, so it gets the two entries that mean
             // something for it — English, or auto-detect, which reads a
             // non-English utterance with that language's espeak rules in
-            // the Kitten voice (accented) unless an installed Kokoro
-            // voice of the language can take it instead.
+            // the Kitten voice (accented) unless an installed voice of the
+            // language can take it instead.
             //
             // Pocket doesn't phonemize through espeak at all, so its
             // control is disabled at English rather than removed: the
@@ -974,24 +970,14 @@ private fun AliasEditorSheet(
             // its own language (Jenny is en-GB, the other packs aren't
             // English at all), so an "English only" note would be wrong.
             if (state.engine in PHONEMIZATION_ENGINES) {
-                val kokoro = state.engine == KokoroDirectVoiceCatalog.ENGINE
                 val kitten = state.engine == KittenDirectVoiceCatalog.ENGINE
                 PhonemizationLanguageDropdown(
-                    selected = when {
-                        kokoro -> state.phonemizationLanguage
-                        // A null column is English on Kitten, not
-                        // auto-detect: detection is opt-in there.
-                        kitten -> state.phonemizationLanguage ?: "en-us"
-                        else -> "en-us"
-                    },
+                    // A null column is English, not auto-detect: detection
+                    // is opt-in.
+                    selected = if (kitten) state.phonemizationLanguage ?: "en-us" else "en-us",
                     onPick = onPhonemizationLanguageChange,
-                    enabled = kokoro || kitten,
-                    entries = if (kokoro) PHONEMIZATION_LANGUAGES else KITTEN_PHONEMIZATION_LANGUAGES,
-                    note = when {
-                        kokoro -> null
-                        kitten -> R.string.alias_lang_engine_accented
-                        else -> R.string.alias_lang_engine_english_only
-                    },
+                    enabled = kitten,
+                    note = if (kitten) R.string.alias_lang_engine_accented else R.string.alias_lang_engine_english_only,
                 )
             }
 
@@ -1361,34 +1347,20 @@ private fun EffectPickerRow(label: String, onClick: () -> Unit) {
 }
 
 /**
- * Per-alias espeak language override. The default is auto-detect: each
+ * Per-alias espeak language: English, or auto-detect, where each
  * utterance's own language decides how it is phonemized, without moving
- * the voice. A stored null means the same thing, so the rows written
- * before detection existed need no migration.
- *
- * A specific code forces espeak's language for every synthesis call on
- * the alias, whatever the voice — a Japanese voice reading en-us is
- * accented English, which is a legitimate thing to ask for, so the list
- * is never filtered by the voice's own language.
+ * the voice ([PHONEMIZATION_LANGUAGES]).
  *
  * [enabled] false renders the standard disabled field: greyed, no focus,
  * menu unreachable. That's Pocket, which is pinned to English (US).
  *
- * [entries] is the offered subset — the full list for Kokoro, English
- * and auto-detect for Kitten. [note] is the supporting line under the
- * field, absent on Kokoro where the entries speak for themselves.
- *
- * The offered codes are the espeak languages Kokoro's voice set covers,
- * which is not the same list `espeakVoiceFor()` returns. Adding a
- * language requires the matching espeak-ng-data subdirectory, which we
- * always have — we ship the full data tree.
+ * [note] is the supporting line under the field.
  */
 @Composable
 private fun PhonemizationLanguageDropdown(
-    selected: String?,
+    selected: String,
     onPick: (String?) -> Unit,
     enabled: Boolean = true,
-    entries: List<Pair<String?, Int>> = PHONEMIZATION_LANGUAGES,
     @StringRes note: Int? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -1419,7 +1391,7 @@ private fun PhonemizationLanguageDropdown(
             expanded = expanded,
             onDismissRequest = { expanded = false },
         ) {
-            for ((code, labelRes) in entries) {
+            for ((code, labelRes) in PHONEMIZATION_LANGUAGES) {
                 DropdownMenuItem(
                     text = { Text(stringResource(labelRes)) },
                     onClick = {
@@ -1433,71 +1405,34 @@ private fun PhonemizationLanguageDropdown(
 }
 
 /**
- * Engines that get a phonemization-language field at all. Kokoro and
- * Kitten can act on it; Pocket shows it disabled at English. Cloud and
+ * Engines that get a phonemization-language field at all. Kitten can act
+ * on it; Pocket shows it disabled at English. Cloud and
  * VITS Marmalade are absent on purpose — see the call site.
  */
 private val PHONEMIZATION_ENGINES: Set<String> = setOf(
-    KokoroDirectVoiceCatalog.ENGINE,
     KittenDirectVoiceCatalog.ENGINE,
     PocketVoiceCatalog.ENGINE,
     PocketDevVoiceCatalog.ENGINE,
 )
 
 /**
- * Code-to-label pairs. The first entry is auto-detect, the default: it
- * clears any user override and lets each utterance's own language decide.
- *
- * Espeak codes follow espeak-ng-data's directory naming (`en-us`,
- * `pt-br`, etc.). `EspeakPhonemizer.normalizeVoice` maps the codes
- * whose espeak voice file is named differently (`fr-fr` → `fr`,
- * `en-gb` → `en`) before they reach `SetVoiceByName`.
- *
- * Kokoro's Mandarin voices are absent on purpose: they phonemize Han
- * text through `lexicon-zh.txt`, not espeak, and espeak-cmn produces
- * IPA the model can't read (see KokoroDirectVoiceCatalog.espeakVoiceFor).
- *
- * German and Bulgarian are the partial-support tier (Max, 2026-09-20):
- * the multilingual voices phonemize them intelligibly but accented, with
- * no trained voice of their own — hence the "(accented)" qualifier baked
- * into their labels. Detection can't pick them from text (the trigram
- * table is lockstep with the CLI), so they are offered here as an
- * explicit choice only. This list is Kokoro-only in practice: the other
- * phonemization engines use [KITTEN_PHONEMIZATION_LANGUAGES].
- */
-private val PHONEMIZATION_LANGUAGES: List<Pair<String?, Int>> = listOf(
-    LangDetector.AUTO to R.string.alias_lang_autodetect,
-    "en-us" to R.string.alias_lang_en_us,
-    "en-gb" to R.string.alias_lang_en_gb,
-    "es" to R.string.alias_lang_es,
-    "fr-fr" to R.string.alias_lang_fr_fr,
-    "hi" to R.string.alias_lang_hi,
-    "it" to R.string.alias_lang_it,
-    "ja" to R.string.alias_lang_ja,
-    "pt-br" to R.string.alias_lang_pt_br,
-    "de" to R.string.alias_lang_de,
-    "bg" to R.string.alias_lang_bg,
-)
-
-/**
- * Kitten's offered subset. Its model reads en-us IPA, so a specific
+ * The offered entries. Kitten's model reads en-us IPA, so a specific
  * non-English code would be a preference for permanently accented
  * speech — not a thing to offer. Auto-detect is: it only leaves English
  * for an utterance that is itself not English, and only when no
- * installed Kokoro voice of that language can take it instead.
+ * installed voice of that language can take it instead. (Kokoro, which
+ * offered every espeak language it had voices for, went in #209.)
  */
-private val KITTEN_PHONEMIZATION_LANGUAGES: List<Pair<String?, Int>> = listOf(
+private val PHONEMIZATION_LANGUAGES: List<Pair<String?, Int>> = listOf(
     "en-us" to R.string.alias_lang_en_us,
     LangDetector.AUTO to R.string.alias_lang_autodetect,
 )
 
-/** A stored null is auto-detect, so it displays as auto-detect. */
 @Composable
-private fun phonemizationLanguageDisplayName(code: String?): String {
-    val effective = code ?: LangDetector.AUTO
-    return PHONEMIZATION_LANGUAGES.firstOrNull { it.first == effective }
+private fun phonemizationLanguageDisplayName(code: String): String {
+    return PHONEMIZATION_LANGUAGES.firstOrNull { it.first == code }
         ?.second?.let { stringResource(it) }
-        ?: effective // unrecognised override — show the raw code rather than hide it
+        ?: code // unrecognised override — show the raw code rather than hide it
 }
 
 @StringRes

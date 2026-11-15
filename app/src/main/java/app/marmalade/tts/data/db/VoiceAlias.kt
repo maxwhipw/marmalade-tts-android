@@ -83,14 +83,13 @@ data class VoiceAlias(
     val createdAt: Long,
     /**
      * espeak voice/language code used for phonemization (e.g. `"en-us"`,
-     * `"ja"`, `"cmn"`). Null means "auto-derive from the voice's natural
-     * language" — for KokoroDirect this maps via `KokoroDirectVoiceCatalog.
-     * espeakVoiceFor(voiceKey)` (af_*→en-us, jf_*→ja, zf_*→cmn, etc.).
+     * `"ja"`, `"cmn"`). Null means the voice's own language (Kitten's
+     * `en-us`).
      *
      * Non-null lets the user force a language different from the voice's
      * default — e.g. running an English voice through Spanish espeak rules
      * for accent experimentation. Engines that don't need phonemization
-     * (sherpa-Kokoro/Kitten, Pocket) ignore this field.
+     * (Pocket, VITS) ignore this field.
      *
      * The literal `"auto"` (`LangDetector.AUTO`) is a third state:
      * detect each utterance's language from its text and phonemize

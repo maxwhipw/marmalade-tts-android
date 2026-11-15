@@ -67,7 +67,7 @@ sealed class PipelineResult {
  * call and free of side effects.
  *
  * @param rawText user text, possibly containing emojis.
- * @param voiceId the engine-prefixed voice id (e.g. `"kokoro:af_bella"`),
+ * @param voiceId the engine-prefixed voice id (e.g. `"kitten-direct-v0_8:Bella"`),
  *   passed straight through to [synthesize].
  * @param speed length-scale style; 1.0 = native pace, > 1 = faster.
  * @param enabledRules pre-resolved set of preprocessing rule names.

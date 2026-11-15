@@ -78,14 +78,11 @@ interface SpeechPlayer {
         speed: Float = 1.0f,
         effectBlocks: List<EffectBlock> = emptyList(),
         /**
-         * Optional espeak language override (e.g. `"en-us"`, `"ja"`).
-         * KokoroDirect is the only engine that reads it: null means
-         * "derive from the voice's key prefix", non-null forces the
-         * espeak language. KittenDirect always phonemizes as `en-us`
-         * (English-only model), and Pocket and the cloud engine don't
-         * phonemize through espeak at all — for those three the value
-         * has no effect. The alias editor only offers the control for
-         * Kokoro voices for that reason.
+         * Optional espeak language (e.g. `"en-us"`, `"fr-fr"`): the
+         * language Kitten phonemizes this utterance with (an auto-detect
+         * alias's detected language), null for its own `en-us`. Pocket,
+         * VITS and the cloud engine don't phonemize through espeak, so
+         * for them it has no effect.
          */
         phonemizationLanguage: String? = null,
         /** The applied alias's expressiveness (Pocket's temperature); null = engine default. */

@@ -64,7 +64,7 @@ class TtsRouterTest {
     @Test
     fun `an id match wins over an alias whose name happens to equal it`() = runBlocking {
         // Contrived, but pins the precedence: ids are what the editor writes now.
-        val impostor = alias("uuid-impostor", name = kitten.id, voiceId = "kokoro-direct-v1_0:af_bella")
+        val impostor = alias("uuid-impostor", name = kitten.id, voiceId = "pocket-tts-en-v2026_04:alba")
         val cloud = alias("uuid-cloud", "Sky", cloudVoice, fallback = kitten.id)
         assertEquals(kitten.voiceId, routerWith(cloud, kitten, impostor).fallbackVoiceIdFor(cloud))
     }
@@ -85,11 +85,11 @@ class TtsRouterTest {
 
     @Test
     fun `a named alias wins over the primary`() = runBlocking {
-        val zh = alias("uuid-zh", "Xiaoni", "kokoro-direct-v1_0:zf_xiaoni")
-        val router = routerWith(kitten, zh)
+        val fr = alias("uuid-fr", "Siwis", "pocket-tts-fr:siwis")
+        val router = routerWith(kitten, fr)
         settings.setPrimaryAliasId(kitten.id)
 
-        assertEquals(zh, router.resolveAlias(callerPackage = null, aliasId = zh.id))
+        assertEquals(fr, router.resolveAlias(callerPackage = null, aliasId = fr.id))
         assertEquals(kitten, router.resolveAlias(callerPackage = null))
     }
 
