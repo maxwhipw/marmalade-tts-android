@@ -11,9 +11,10 @@ its entry here in the same change.
 ## Speech
 
 - **Engine.** A text-to-speech model family the app runs on the phone:
-  Kitten, Kokoro, Kokoro German, Pocket and VITS, plus Android's own system
-  voices. Code: `EngineDescriptor` in `install/EngineCatalog.kt`. The UI
-  names each by its short name (`displayName`: "Pocket TTS", "Kokoro");
+  Kitten, Pocket (English, plus one engine per Pocket language) and VITS
+  Marmalade, plus cloud voices (`cloud-api-v1`). Code: `EngineDescriptor` in
+  `install/EngineCatalog.kt`. The UI
+  names each by its short name (`displayName`: "Pocket TTS", "Kitten TTS Nano");
   the version or date (`releaseName`) shows only under About on the
   engine's detail screen (#85). Nothing keys on either: code uses the id.
 - **Pocket language.** One of Kyutai's per-language Pocket models (German,
@@ -38,7 +39,7 @@ its entry here in the same change.
   Jessica and Pierre): that engine doesn't list it, and retires it there to
   a replacement of the same gender. Code: `SharedVoices` in
   `data/SharedVoices.kt`, `PocketVoiceExclusion` in `data/PocketLanguages.kt`.
-- **Voice.** One speaker an engine can speak as, e.g. Kokoro "Heart" or
+- **Voice.** One speaker an engine can speak as, e.g. Kitten "Rosie" or
   Pocket "Alba".
 - **Preview line.** The short sentence a voice preview speaks, "Hello, I'm
   Alba." or its equivalent, in the language the engine speaks with that voice,
@@ -48,13 +49,21 @@ its entry here in the same change.
   default voice, apps asking for it by name). Retired for quality (Pocket
   Marius) or for consent: a shipped voice needs its speaker's agreement to
   becoming an app voice, so voices whose speakers never agreed are retired
-  (#160), and Kokoro is being replaced in every language (#171). A voice
+  (#160). A voice
   can also be retired on one engine only, when that language excludes it
-  (#206). The
+  (#206), or with its whole engine (a *retired engine*). The
   replacement may be on another engine, with fallbacks for an install that
   lacks it; a move that landed on a fallback remembers its *intended*
   voice and finishes once that is downloaded. Code: `Retirement`,
   `allRetirements`, `liveVoiceId` in `data/RetiredEngines.kt`.
+- **Retired engine.** An engine the app no longer offers, downloads or runs,
+  but whose ids may still be saved on a phone: Kokoro and Kokoro German,
+  removed in 1.4.0 (#209). Each of its voices is a retired voice, moved to
+  one of the same language and gender (Kokoro's Mandarin to the Chaowen
+  pack), and its download is deleted on start, with no new text in the
+  app. Code: `RetiredKokoro` (the one table of replacements) and
+  `RetiredEngineFiles` in `data/`. Not Venice's hosted "tts-kokoro" cloud
+  voices, which stay.
 - **Voices-changed card.** The one-time card after an update that moved
   some of the user's voices off retired ones: which alias (or the default
   voice) now uses what, a way to choose another, and OK, which clears it
@@ -197,7 +206,7 @@ its entry here in the same change.
 - **One-shot.** A single utterance, e.g. a "Speak" or share-sheet request, as
   opposed to an **article session** in the reader. Both run through the
   `Narrator`, and all audio plays through `MarmaladeSynthService`.
-- **Preview.** A voice speaking a short sample ("Hello, I'm Heart.") from a
+- **Preview.** A voice speaking a short sample ("Hello, I'm Alba.") from a
   picker row, so the user hears it before choosing: a speaker button that
   plays and stops, one voice at a time, in the alias editor's picker, the
   Voices screen and setup. On-device voices only: a cloud sample would cost
@@ -225,9 +234,9 @@ its entry here in the same change.
 
 ## Pronunciation
 
-- **Phonemes.** The sound symbols an engine speaks from. Kitten, Kokoro and
-  VITS take phonemes; Pocket reads text directly and learned pronunciation
-  itself.
+- **Phonemes.** The sound symbols an engine speaks from. Kitten and VITS
+  take phonemes (IPA from espeak-ng; the Mandarin pinyin pack, pinyin
+  syllables); Pocket reads text directly and learned pronunciation itself.
 - **Prior language.** The language text is taken to be in when nothing in
   it clearly says otherwise (#134): an alias's explicit language, else the
   voice's own when it isn't English, else the system locale's (on system

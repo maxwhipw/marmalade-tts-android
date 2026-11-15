@@ -7,8 +7,8 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 Pocket TTS becomes the engine for every language, with one shared set of
 voices whose speakers released their recordings for speech synthesis or
-speech research. Kokoro is replaced everywhere except French, Italian and
-Brazilian Portuguese, and speech made on the phone carries a watermark.
+speech research. Kokoro and Kokoro German are gone, and speech made on the
+phone carries a watermark.
 
 ### Added
 - **Pocket TTS speaks eight more languages** (GitHub #30, #172): eight new
@@ -21,11 +21,9 @@ Brazilian Portuguese, and speech made on the phone carries a watermark.
   prices, temperatures and percentages are read in the engine's own language
   (in Hindi: numbers, times, dates and prices; Japanese reads digits itself,
   and a clock time like 18:30 as 18時30分, #186); English words in Hindi or
-  Japanese text are spelled out letter by letter. Where Kokoro also speaks
-  the language and is installed, Kokoro still answers apps that ask for it;
-  Dutch, or a language whose Kokoro you don't have, gets its Pocket voice,
-  and someone who reads with a Pocket voice keeps it there: Jenny reads
-  German as Jenny. In French and Portuguese, a one- or two-word sentence
+  Japanese text are spelled out letter by letter. Apps that ask for one of
+  these languages get its Pocket voice, and someone who reads with a Pocket
+  voice keeps it there: Jenny reads German as Jenny. In French and Portuguese, a one- or two-word sentence
   before another ("Bonjour.", "Cuidado!") is read on its own: read together
   with the next sentence, French voices often skipped it and Portuguese
   voices often stopped right after it (#195).
@@ -61,7 +59,7 @@ Brazilian Portuguese, and speech made on the phone carries a watermark.
   marked. The marker runs on the phone, offline, on a thread of its own; the
   APK grows by about 30 MB. At fast speeds where the app already warns that a
   voice can't keep up, the pause before a sentence can be longer than before
-  (Kokoro at 2x on a Pixel 6a: about 2.2 s instead of 1.4 s) so that no
+  so that no
   sentence stops in the middle, and in the app a speed change is heard about
   half a second later.
 - **Engine downloads can be cancelled**: a downloading engine card (and a
@@ -125,7 +123,7 @@ Brazilian Portuguese, and speech made on the phone carries a watermark.
 - **Engines are recommended by your languages** (GitHub #30): setup and the
   Engines screen now recommend an engine for each language in your phone's
   language list, one that speaks it natively, so a German speaker is offered
-  Kokoro German rather than an English-only engine.
+  Pocket German rather than an English-only engine.
   Recommended engines and the ones you have come first, then the other
   engines for your languages. Engines for other languages wait behind "Show
   more engines", so any engine can still be reached; the engines you have and
@@ -169,24 +167,27 @@ Brazilian Portuguese, and speech made on the phone carries a watermark.
   "Speaking".
 
 ### Removed
-- **Kokoro no longer speaks English, Spanish, Hindi, Japanese or Mandarin**
-  (#160, #171): its 28 English voices, both Spanish ones, its four Hindi,
-  five Japanese and eight Mandarin ones are no longer offered, as Kokoro is
-  replaced in every language. Aliases, the default voice and apps that ask
-  for one of them by name move to Pocket TTS: American women to Mary,
-  American men to Stephen, British women to Jenny, British men to Ramone,
-  the Spanish voices to Pocket Spanish's Rita, the Hindi women to Pocket
-  Hindi's Rasa Female and the men to Rasa Male, the Japanese women to Pocket
-  Japanese's Kurage and Kumo to FM44. The Mandarin voices move to Chaowen,
-  the men's too, since Chaowen is the one Mandarin voice. Without that voice
-  on the phone, an English one speaks with Kitten (Rosie for women, Bruno for
-  men; women try the other of Mary and Jenny first, men Pocket's Javert), and
-  the other languages with Kitten's Rosie, each moving on to its new voice
-  once that is downloaded; the voices-changed card offers that download,
-  Chaowen's voice pack included.
-  With no voice chosen yet, English defaults to Pocket's Mary, then Kitten.
-  Setup and the Engines screen no longer list Kokoro for those languages; it
-  still speaks French, Italian and Brazilian Portuguese.
+- **Kokoro and Kokoro German are gone** (#160, #171, #209): Pocket TTS now
+  speaks every language they did. Aliases, the default voice and apps that
+  ask for a Kokoro voice by name move to a Pocket voice of the same language
+  and gender: American women to Mary, American men to Stephen, British women
+  to Jenny, British men to Ramone, Spanish Dora to Pocket Spanish's Rita and
+  Alex to its Rony, the Hindi women to Pocket Hindi's Rasa Female and the men to Rasa
+  Male, the Japanese women to Pocket Japanese's Kurage and Kumo to FM44,
+  Siwis to Siwis on Pocket French, Sara to Pocket Italian's Paola and Nicola
+  to its Edresson, Dora to Pocket Portuguese's Rita and Alex and Santa to its
+  Edresson, and Kokoro German's Thorsten to Thorsten on Pocket German. The
+  Mandarin voices move to Chaowen, the men's too, since Chaowen is the one
+  Mandarin voice. Without that voice on the phone, an English one speaks with
+  Kitten (Rosie for women, Bruno for men; women try the other of Mary and
+  Jenny first, men Pocket's Javert), a woman's voice in another language with
+  that language's Mary or Jenny if it has them, and otherwise Kitten's Rosie,
+  each moving on to its new voice once that is downloaded; the voices-changed
+  card offers that download, Chaowen's voice pack included. With no voice
+  chosen yet, English defaults to Pocket's Mary, then Kitten. Kokoro's
+  downloads (about 300 MB, and about 170 MB for Kokoro German) are deleted
+  on the first start after the update. Bulgarian, which only Kokoro read
+  (with an accent), is no longer offered on the phone.
 - **Pocket's Azelma, Eponine and Fantine are no longer offered** (#160):
   they come from the VCTK recordings, whose speakers weren't asked about
   becoming app voices. Aliases, the default voice and apps that asked for one
@@ -234,7 +235,7 @@ Brazilian Portuguese, and speech made on the phone carries a watermark.
   thousands comma ("1,999 people").
 - **"7:05 am" is read as a time** (#188): a lowercase "am" after a time was
   read as the word "am" in English ("seven oh five am", heard as "I am") by
-  Pocket TTS, Kitten, Kokoro and the VITS voices. The app now writes it as
+  Pocket TTS, Kitten and the VITS voices. The app now writes it as
   "AM", which they read as letters, and "7 pm" or "9am" without minutes reads
   as a time too ("seven PM"). "a.m." and "p.m." are unchanged.
 - **Voice previews speak the voice's language** (#182): a preview used to say
@@ -245,8 +246,8 @@ Brazilian Portuguese, and speech made on the phone carries a watermark.
   previews in Spanish).
 - **Other apps no longer see the retired Kokoro voices after the update**:
   on the first start after updating, the voice list the app gives other apps
-  (screen readers, system settings) could still name Kokoro's English,
-  Spanish, Hindi, Japanese and Mandarin voices for a moment. They are never
+  (screen readers, system settings) could still name Kokoro's voices for a
+  moment. They are never
   listed now; an app that saved one still speaks with its replacement.
   The app's own voice pickers no longer show a retired or withdrawn Pocket
   voice for a moment after an update either.
@@ -261,40 +262,31 @@ Brazilian Portuguese, and speech made on the phone carries a watermark.
   "Remove download". Engines and voice packs now keep the error until you tap
   Retry, Remove download or Dismiss (shown when there's no partial download to
   remove), or uninstall. Restarting the app still clears it.
-- **Kokoro no longer reads English words into French, Italian or
-  Portuguese**: times, dates, "#5" and "<3" were spelled out in English
-  ("à 9:30" as "nine thirty", "3/11/2026" as "March eleventh", month first).
-  In those languages Kokoro now reads numbers and symbols itself, in the
-  sentence's language. English is unchanged.
 - **Kitten no longer reads English words into other languages** with
   automatic language on: Spanish or French text got the English readings of
-  times, dates and percentages, as Kokoro did.
+  times, dates and percentages.
 - **Typed dates and prices read naturally in French, Spanish, Italian and
-  Portuguese** on Kokoro (and Kitten with automatic language on):
+  Portuguese** on Kitten with automatic language on:
   "3/11/2026" was read "tres barra once barra dos mil veintiséis" (now "tres
   de noviembre de dos mil veintiséis", day first), "R$ 12,50" "ere dólar doce
   coma cincuenta" and "US$ 5" "us dólar cinco". Pocket's French, Spanish
   and Italian voices now read "R$" (and French and Italian "US$") as reais
   and dollars too.
-- **"<", ">", "#1" and "&" are read in the sentence's language**: Kokoro in
-  French, Spanish, Italian, Portuguese and German (and Kitten with automatic
-  language on) skipped comparison signs, so "x < 7" was read "x 7" (now "x
+- **"<", ">", "#1" and "&" are read in the sentence's language**: Kitten
+  with automatic language on, in French, Spanish, Italian, Portuguese and
+  German, skipped comparison signs, so "x < 7" was read "x 7" (now "x
   menor que 7", "x inférieur à 7", "x kleiner als 7"), and Spanish and French
   dropped the minus of "x > -2". Spanish and Italian read "#1" as "almohadilla
   uno" and "cancelletto uno" (now "número uno", "numero uno"), French and
   Portuguese as just "un" and "um"; Spanish read "Tom & Jerry" as "Tom
   ampersand Jerry" and Italian as "Tom and Jerry" (now "y", "e").
-- **Kokoro German reads "%", "&" and math signs in German**: "50%" was read
-  "fünfzig percent", "Kinder & Eltern" "Kinder and Eltern" and "2 × 3 = 6"
-  "zwei times drei equals sechs".
 - **Chinese with a "・" in a name is no longer read as Japanese**: with
   automatic language on, "迈克尔・乔丹说" was read with Japanese rules.
-- **"°C" reads "degrees Celsius"**: Kokoro, Kitten and the English voice pack
+- **"°C" reads "degrees Celsius"**: Kitten and the English voice pack
   said "20 degrees C" ("veinte grados C", "zwanzig Grad C") in every language,
   and Spanish dropped the minus of "-5 °C".
 - **German dates read naturally**: "am 14. März" was read "am vierzehnte
-  März" (now "vierzehnten"), and Kokoro German paused after "14." as if the
-  sentence had ended. A date without its year ("28.02.") is read as a date
+  März" (now "vierzehnten"). A date without its year ("28.02.") is read as a date
   instead of two numbers.
 - **Names and borrowed words no longer switch the language**: with
   automatic language on, short English sentences with a name or a borrowed
@@ -339,8 +331,6 @@ Brazilian Portuguese, and speech made on the phone carries a watermark.
 - **The speed estimate resets after an engine update even if you leave the
   screen**: an update that finished after you left the Engines screen kept
   the old version's measured speed, which drives the speed-up warning.
-- **Kokoro German reads "#5" as "Nummer fünf"**, not the English "number
-  fünf". "C#" is no longer read with the English "sharp" there either.
 
 ## [1.3.4] - 2026-11-07
 
