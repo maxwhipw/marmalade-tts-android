@@ -7,11 +7,11 @@ import pieces
 import speed
 
 # Shaped like the app's lines (#54) as logcat -v epoch prints them.
-CHUNK = ("1760109663.921  5084 10422 I RenderMode: kokoro-direct-v1_0 mode=chunk rtf=0.43 (predicted) "
+CHUNK = ("1760109663.921  5084 10422 I RenderMode: pocket-tts-fr mode=chunk rtf=0.43 (predicted) "
          "speed=2.00 played=0.86 path=sliced")
 STREAM_NONE = ("1760109663.921  5084 10422 I RenderMode: pocket-tts-en-v2026_04 mode=stream rtf=- (none) "
                "speed=1.00 played=- path=sliced")
-WHOLE = ("1760109663.921  5084 10422 I RenderMode: kokoro-de-v1_0 mode=stream rtf=0,41 (measured) "
+WHOLE = ("1760109663.921  5084 10422 I RenderMode: pocket-tts-de mode=stream rtf=0,41 (measured) "
          "speed=1,25 played=0,51 path=whole")
 PIECES = "1760109665.100  5084 10422 I MarmaladeTtsService: pieces: starts=0,52800,118080 samples=240000"
 EMPTY = "1760109665.100  5084 10422 I MarmaladeTtsService: pieces: starts= samples=0"
@@ -22,7 +22,7 @@ REQUEST = ("1760109663.900  5084 10422 I MarmaladeTtsService: onSynthesizeText: 
 class PiecesTest(unittest.TestCase):
     def test_reads_the_mode_line(self):
         (m,) = pieces.parse_modes(CHUNK)
-        self.assertEqual(m, pieces.RenderMode("kokoro-direct-v1_0", "chunk", 0.43, "predicted", 2.0, "sliced"))
+        self.assertEqual(m, pieces.RenderMode("pocket-tts-fr", "chunk", 0.43, "predicted", 2.0, "sliced"))
         self.assertEqual((m.label, m.chunked), ("chunk", True))
 
     def test_no_rtf_and_streaming(self):

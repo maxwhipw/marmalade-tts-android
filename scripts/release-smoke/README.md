@@ -38,22 +38,12 @@ device shows: JNI, missing assets, classes R8 stripped.
    (exit 2) and names it: update it in the app's Engines screen, or pass
    `--allow-outdated` to measure it as it is. A build from before #51 logs no
    such lines and is refused the same way. Why: the rc keeps whatever its
-   Engines screen last installed, and #42's Kokoro rows timed the pre-v26
-   bundle while the table said v26.
+   Engines screen last installed, and #42's Kokoro rows (Kokoro was removed
+   in 1.4.0) timed the pre-v26 bundle while the table said v26.
 5. Lists the voices the app advertises and picks one per engine × language
    (per voice pack for VITS; `--all-voices` for every voice). It renders that
    language's line from `sentences.tsv` to a WAV on the phone. Nothing is
    played, here or in the speed stage: the gate never needs sound.
-   Kokoro's accented tier (German and Bulgarian, `partialLanguageCodes` in
-   `EngineCatalog`) has no voice of its own. The gate reaches it the way a
-   client does: a Kokoro voice plus that request language (`deu`, `bul`).
-   Kokoro phonemizes in the language its detector finds; when the detector
-   abstains, a voice keeps its own language, and since #171 Kokoro has no
-   English voice (the only kind that took the request language). So an
-   accented row exists only for a language whose `accented:<code>` sentence
-   the app's own `langdetect.tab` detects: German (since #59). Bulgarian
-   (Cyrillic always abstains) gets no row and the gate says so; only an
-   alias set to Bulgarian reaches it now.
 6. A row passes when audio came out (samples, a plausible length for the
    sentence, not silence), the voice it asked for spoke it at the rate it
    asked for (below, "Which voice spoke"), and the app's process logged no
@@ -102,25 +92,23 @@ warning (`perf/SpeedPerfWarning.kt`) is meant to say so beforehand. This stage
 checks that it tells the truth, that chunk mode keeps the gaps between
 sentences, and that no release gets slower unnoticed.
 
-**Chunk mode** (#54). The streaming engines (Kokoro, Kokoro German, Kitten,
-Pocket) send a piece (a sentence, or a clause piece of one) slice by slice.
+**Chunk mode** (#54). The streaming engines (Kitten, Pocket) send a piece (a sentence, or a clause piece of one) slice by slice.
 For each request the engine decides whether streaming keeps up at the asked
 speed; if not, it holds each piece's slices until the rest of the piece can't
 run dry, so playback may wait between pieces but never inside one. The engine
 logs its choice once per request (tag `RenderMode`, Info, kept in the R8
-build): `kokoro-direct-v1_0 mode=chunk rtf=0.43 (predicted) speed=2.00
+build): `pocket-tts-fr mode=chunk rtf=0.43 (predicted) speed=2.00
 played=0.86 path=sliced`. `path=whole` means the engine renders every piece
 whole before sending it, which the gate treats like chunk mode. VITS renders
 whole sentences anyway and logs no such line.
 
 - **Rows.** One voice per engine (`SPEED_VOICES` in `speed.py`: Kitten Leo,
-  Kokoro Siwis (French, since #171 retired Kokoro's English), Kokoro German
-  Thorsten, Pocket Alba, each Pocket language's default voice (Alba for
+  Pocket Alba, each Pocket language's default voice (Alba for
   Kyutai's six, Rasa Female for Hindi, Kurage for Japanese; the list comes
   from `data/PocketLanguages.kt`), plus the first voice of every released
   VITS pack) × the four speeds. Every row reads the same sentence pair in its
-  voice's language, `speed:en` in `sentences.tsv` (Kokoro and Pocket French:
-  `speed:fr`, Kokoro German and Pocket German: `speed:de`, a VITS voice: its
+  voice's language, `speed:en` in `sentences.tsv` (Pocket French:
+  `speed:fr`, Pocket German: `speed:de`, a VITS voice: its
   pack's language, Chaowen `speed:zh`, …): a short sentence then a long one,
   the hardest common case for chunking.
   The engine is warmed up first, and each row is rendered `--takes` times
@@ -184,7 +172,7 @@ whole sentences anyway and logs no such line.
   same cores: while it plays it holds a TTS session to its own engine
   (`TopAppHold`). Before that, with the screen off it ran in the
   `foreground` cpuset (CPUs 0–5 on the 6a, no X1), about half as fast
-  (Kokoro v26 at 1.0×: RTF ~0.43 here, ~1.0 there, with 1–2 s stalls). The
+  (Kokoro v26, since removed, at 1.0×: RTF ~0.43 here, ~1.0 there, with 1–2 s stalls). The
   speed warning's costs now model these cores, so a long stall where the
   prediction shows no warning is a real failure.
 - **Screen off, phone cool.** It runs with the screen off, as when listening
@@ -225,11 +213,11 @@ skip the comparison.
 Refresh it on purpose only, once a release's numbers are checked: run the
 gate with `--write-baseline`, review the diff of `speed-baseline.json`, commit
 it with the release. It replaces only the rows that ran, so one engine can be
-refreshed alone. Example, after a new Kokoro German bundle is installed in
+refreshed alone. Example, after a new Pocket German bundle is installed in
 the rc through its Engines screen:
 
 ```bash
-scripts/release-smoke/release-smoke.py --engines kokoro-de-v1_0 --write-baseline
+scripts/release-smoke/release-smoke.py --engines pocket-tts-de --write-baseline
 ```
 
 (`--engines` limits both stages to those engines; `--stage speed` skips the
@@ -262,7 +250,7 @@ so test one at a time.
 The rc build is a separate app (`app.marmalade.tts.rc`) with its own data, and
 it isn't debuggable, so engine bundles can't be copied into it. Install each
 engine once through the rc's own UI: open Marmalade (rc) → Engines → install
-Kitten, Kokoro, Kokoro German, Pocket TTS and VITS Marmalade's Jenny pack (the
+Kitten, Pocket TTS and its languages, and VITS Marmalade's Jenny pack (the
 APK carries no engine since #112). `adb install -r` keeps them across later builds. When a build's
 catalog moves an engine to a new download, the gate refuses that engine until
 it is updated the same way (Engines → Update).

@@ -45,9 +45,9 @@ copy it over.
   without install metadata as installed from the current catalog:
 
   ```bash
-  adb push kokoro-direct-v1_0.tar.gz /data/local/tmp/b.tar.gz && adb shell chmod 644 /data/local/tmp/b.tar.gz
+  adb push pocket-tts-fr.tar.gz /data/local/tmp/b.tar.gz && adb shell chmod 644 /data/local/tmp/b.tar.gz
   adb shell am force-stop app.marmalade.tts.debug
-  adb shell "run-as app.marmalade.tts.debug sh -c 'rm -rf files/engines/kokoro-direct-v1_0 && cd files/engines && tar xzf /data/local/tmp/b.tar.gz'"
+  adb shell "run-as app.marmalade.tts.debug sh -c 'rm -rf files/engines/pocket-tts-fr && cd files/engines && tar xzf /data/local/tmp/b.tar.gz'"
   adb shell rm /data/local/tmp/b.tar.gz
   ```
 
@@ -58,19 +58,19 @@ copy it over.
   ```bash
   adb shell am instrument -w -e engine app.marmalade.tts.debug -e mode list app.marmalade.tts.smokeprobe/.SmokeProbe
   adb shell am instrument -w -e engine app.marmalade.tts.debug -e mode speak \
-      -e voice kokoro-direct-v1_0:af_heart -e text64 "$(printf 'Hello there.' | base64 -w0)" -e out t1 \
+      -e voice pocket-tts-fr:siwis -e text64 "$(printf 'Bonjour.' | base64 -w0)" -e out t1 \
       app.marmalade.tts.smokeprobe/.SmokeProbe
   adb pull /storage/emulated/0/Android/data/app.marmalade.tts.smokeprobe/files/t1.wav
   ```
 
-  Add `-e lang deu` to send a request language with the voice (Kokoro's
-  accented tier). The system TTS path detects each utterance's language and
+  Add `-e lang deu` to send a request language with the voice. The system
+  TTS path detects each utterance's language and
   uses the request language only when the detector abstains; see the release
   gate's README.
 
 ## Precedent
 
-#34 rendered every Kokoro language, v23 against v26, this way and scored the
+#34 rendered every language of Kokoro (removed in 1.4.0), v23 against v26, this way and scored the
 clips with Whisper on the build machine. Its driver scripts are in
 `~/coding/scratch/kokoro-v26-langs-34/` (`put_bundle.sh`, `render.py`,
 `wer.py`).

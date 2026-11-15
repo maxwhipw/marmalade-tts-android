@@ -10,8 +10,8 @@ Sources, each pinned to a commit (data-curator cleared both, 2026-11-10):
   - `overrides.tsv` next to this script: Marmalade's own few corrections.
 
 The merged file is labelled CC-BY-SA-4.0 as a precaution (the phrase data's
-seed may derive from CC-CEDICT), the same posture as Kokoro's lexicon-zh. It
-ships in the voice pack only, never in the APK.
+seed may derive from CC-CEDICT), the same posture as the lexicon-zh of Kokoro
+(removed in 1.4.0). It ships in the voice pack only, never in the APK.
 
 Output: UTF-8 lines `<han>\t<syllable> <syllable> ...`, numbered tones
 (1-4, 5 = neutral), `ü` written `v`. Only readings every syllable of which the

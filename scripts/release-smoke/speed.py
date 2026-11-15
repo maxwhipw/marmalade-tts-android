@@ -74,9 +74,8 @@ POCKET_LANGUAGES = pocket_languages(Path(__file__).resolve().parents[2])
 POCKET_SHORT_OPENINGS = pocket_short_openings(Path(__file__).resolve().parents[2])
 
 # The language each engine's text is in (sentences.tsv `speed:<lang>`; smoke
-# Whisper): English, unless the engine speaks one other language only. Kokoro
-# speaks French, Italian and Portuguese since #171; its speed row is French.
-ENGINE_LANGUAGE = {"kokoro-direct-v1_0": "fr", "kokoro-de-v1_0": "de", **POCKET_LANGUAGES}
+# Whisper): English, unless the engine speaks one other language only.
+ENGINE_LANGUAGE = dict(POCKET_LANGUAGES)
 
 
 def vits_pack_languages(repo: Path) -> dict[str, str]:
@@ -99,9 +98,6 @@ def text_language(engine: str, voice: str | None = None) -> str:
 SPEED_VOICES = {
     # Not Bella: the app's default voice is spoken by the primary alias (routing.py).
     "kitten-direct-v0_8": "kitten-direct-v0_8:Leo",
-    # Heart retired with Kokoro's English (#171).
-    "kokoro-direct-v1_0": "kokoro-direct-v1_0:ff_siwis",
-    "kokoro-de-v1_0": "kokoro-de-v1_0:thorsten",
     "pocket-tts-en-v2026_04": "pocket-tts-en-v2026_04:alba",
     **pocket_default_voices(Path(__file__).resolve().parents[2]),
 }
@@ -122,7 +118,7 @@ SPEED_LENGTH_TOLERANCE = 0.25
 # Regression tolerances against the baseline row (same phone, same voice).
 # A row regresses when a value exceeds baseline x factor + slack. Back-to-back
 # runs on a cooled 6a (2026-10-10) differ by up to ~10% in render RTF, ~30% in
-# first sound and ~25% in a Kokoro stall; these sit above that, so only a real
+# first sound and ~25% in a stall; these sit above that, so only a real
 # slowdown trips them. A warm phone renders up to a third slower, hence the
 # cool-down before each engine (release-smoke.py --cool-skin-c).
 FIRST_SOUND_FACTOR, FIRST_SOUND_SLACK_MS = 1.5, 200
@@ -501,8 +497,7 @@ def table(rows: list[SpeedRow]) -> list[list[str]]:
 TABLE_COLS = ["engine", "voice", "speed", "bundle", "result", "mode", "first sound", "render RTF",
               "longest wait (between pieces)", "longest stall (inside a piece)", "app warns", "why"]
 
-ENGINE_NAMES = {"kitten-direct-v0_8": "Kitten", "kokoro-direct-v1_0": "Kokoro",
-                "kokoro-de-v1_0": "Kokoro German", "pocket-tts-en-v2026_04": "Pocket",
+ENGINE_NAMES = {"kitten-direct-v0_8": "Kitten", "pocket-tts-en-v2026_04": "Pocket",
                 "vits-marmalade-v1": "VITS",
                 **{engine: f"Pocket ({code})" for engine, code in POCKET_LANGUAGES.items()}}
 

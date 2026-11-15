@@ -6,10 +6,10 @@ inside a sentence: a stutter. Chunk mode, decided per request, holds each
 piece's slices until the rest of the piece can't run dry, so any wait falls
 between pieces. The app logs two Info lines per request (R8 keeps both):
 
-  RenderMode: kokoro-direct-v1_0 mode=chunk rtf=0.43 (predicted) speed=2.00 played=0.86 path=sliced
+  RenderMode: pocket-tts-fr mode=chunk rtf=0.43 (predicted) speed=2.00 played=0.86 path=sliced
   MarmaladeTtsService: pieces: starts=0,52800,118080 samples=240000
 
-The first comes from the engine (Kokoro, Kokoro German, Kitten, Pocket; VITS
+The first comes from the engine (Kitten, Pocket; VITS
 renders whole sentences and logs none). path=whole: the engine renders every
 piece whole before sending it, so it can't stall inside one either. The
 second comes at the end of the request: where each piece starts in the audio

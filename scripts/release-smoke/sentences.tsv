@@ -5,15 +5,6 @@
 # a Pocket language with `shortOpeningsApart` (fr, pt) must open with a 1-2
 # word sentence and stay short: the gate checks that the opening became a
 # piece of its own (#195, test_pieces.py).
-#
-# `accented:<code>` lines are for an engine's accented tier (Kokoro reading
-# German or Bulgarian): the gate sends that request language with a Kokoro
-# voice. Kokoro phonemizes in the language its detector finds and keeps the
-# voice's own language when it abstains, so a line gets a row only if it is
-# detected as that language (the gate checks, with the app's own table).
-# German is detected (#59). Cyrillic always abstains, so Bulgarian gets no row
-# since #171 (an alias set to Bulgarian still reaches it); its line stays for
-# when a voice takes the request language again.
 en	Good morning. The sun is out today, and there is a light breeze.
 es	Buenos días. Hoy hace sol y sopla una brisa suave.
 fr	Bonjour. Aujourd'hui, il fait beau et le vent est léger.
@@ -24,12 +15,9 @@ nl	Goedemorgen. Vandaag schijnt de zon en waait er een zacht briesje.
 hi	सुप्रभात। आज धूप निकली है और हल्की हवा चल रही है।
 ja	おはようございます。今日は晴れていて、そよ風が吹いています。
 zh	早上好。今天阳光明媚，微风轻轻地吹着。
-accented:de	Der Schlüssel liegt auf dem Küchentisch.
-accented:bg	Добро утро. Днес времето е слънчево и духа лек вятър.
 # `speed:<lang>` is the speed stage's sentence pair (speed.py): every engine
 # reads the same two sentences at 1.0x to 2.0x; an engine that speaks one other
-# language (Kokoro German, the Pocket languages; Kokoro, French since #171) its
-# twin in that language, and a VITS voice its pack's language.
+# language (the Pocket languages) its twin in that language, and a VITS voice its pack's language.
 # A short sentence, then a long one: the next chunk must be ready before the
 # short one has played out, so a chunk seam falls where stalls show. Common in
 # real text ("Good morning.", "Chapter one.") and the hardest case for it.
