@@ -96,10 +96,7 @@ fun EngineSpecColumn(
             )
         }
         SpecRow(label = stringResource(R.string.engine_spec_languages)) {
-            EngineLanguagesValue(
-                languageCodes = engine.languageCodes,
-                partialLanguageCodes = engine.partialLanguageCodes,
-            )
+            EngineLanguagesValue(languageCodes = engine.languageCodes)
         }
     }
 }
@@ -139,7 +136,7 @@ private fun SpecValueText(text: String) {
 
 /**
  * Languages spec value. For a single-language engine it's just the language
- * name. For a multi-language engine (Kokoro) it's a "See all <n>" action
+ * name. For a multi-language engine (VITS) it's a "See all <n>" action
  * (leading info glyph, trailing chevron) that opens a dialog listing which
  * languages — styled and phrased as an action so it plainly reads as tappable,
  * with a full-width 48 dp touch target rather than the old text-sized sliver.
@@ -149,15 +146,8 @@ private fun SpecValueText(text: String) {
  * The "LANGUAGES" overline directly above supplies the noun the action drops.
  */
 @Composable
-private fun EngineLanguagesValue(
-    languageCodes: List<String>,
-    partialLanguageCodes: List<String> = emptyList(),
-) {
-    // Partial (accented-fallback) languages count toward "<n> languages" and
-    // appear in the dialog, each tagged "(accented)" so the extra breadth
-    // never reads as another native voice.
-    val total = languageCodes.size + partialLanguageCodes.size
-    if (total <= 1) {
+private fun EngineLanguagesValue(languageCodes: List<String>) {
+    if (languageCodes.size <= 1) {
         SpecValueText(text = stringResource(languageNameRes(languageCodes.firstOrNull() ?: "en")))
         return
     }
@@ -170,12 +160,7 @@ private fun EngineLanguagesValue(
     // a sighted-only affordance. A button here would break out of the
     // merged card and strand the languages outside the engine's one object
     // (Max's 2026-08-09 TalkBack pass).
-    val spokenLanguages = (
-        languageCodes.map { stringResource(languageNameRes(it)) } +
-            partialLanguageCodes.map {
-                stringResource(R.string.language_partial_suffix, stringResource(languageNameRes(it)))
-            }
-        ).joinToString(", ")
+    val spokenLanguages = languageCodes.map { stringResource(languageNameRes(it)) }.joinToString(", ")
     // Primary/orange, matching the app's other in-app "link" actions (the
     // Engines-tab "Show more"); it's the tap cue. A single small action doesn't
     // flood the card the way a column of accent-filled meters would.
@@ -215,7 +200,7 @@ private fun EngineLanguagesValue(
             )
             Spacer(Modifier.width(5.dp))
             Text(
-                text = stringResource(R.string.engine_languages_see_all, total),
+                text = stringResource(R.string.engine_languages_see_all, languageCodes.size),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = tint,
@@ -233,7 +218,6 @@ private fun EngineLanguagesValue(
     if (showDialog) {
         EngineLanguagesDialog(
             languageCodes = languageCodes,
-            partialLanguageCodes = partialLanguageCodes,
             onDismiss = { showDialog = false },
         )
     }
@@ -242,7 +226,6 @@ private fun EngineLanguagesValue(
 @Composable
 private fun EngineLanguagesDialog(
     languageCodes: List<String>,
-    partialLanguageCodes: List<String>,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
@@ -252,17 +235,6 @@ private fun EngineLanguagesDialog(
             Column {
                 for (code in languageCodes) {
                     LanguageDialogRow(withFlag(code, stringResource(languageNameRes(code))))
-                }
-                for (code in partialLanguageCodes) {
-                    LanguageDialogRow(
-                        withFlag(
-                            code,
-                            stringResource(
-                                R.string.language_partial_suffix,
-                                stringResource(languageNameRes(code)),
-                            ),
-                        ),
-                    )
                 }
             }
         },
@@ -427,11 +399,12 @@ fun languageNameResOrNull(code: String): Int? = when (code) {
 
 /**
  * Localized display name for a BCP-47 language code. American and British
- * English are region-qualified so Kokoro's "9 languages" reads honestly;
- * every other entry is the language's own name. The bare `"en"` used by the
+ * English are region-qualified so a list holding both reads honestly; every
+ * other entry is the language's own name. The bare `"en"` used by the
  * single-English engines falls through to the unqualified "English", and so
- * does an unrecognized code — the spec column's codes all come from the engine
- * catalog, where the only single-language engines are English ones.
+ * does an unrecognized code — safe here because the spec column's codes all
+ * come from the engine catalog, and EngineLanguageNamesTest pins a name for
+ * every one of them.
  */
 @StringRes
 private fun languageNameRes(code: String): Int =
@@ -451,11 +424,12 @@ fun languageDisplayName(code: String): String =
  * it. Keyed on the same codes as [languageNameResOrNull] so a listed language
  * always resolves to both a name and its flag.
  *
- * The app pairs flags with locales elsewhere (Kokoro voice display names like
- * "🇺🇸 Bella"), but that mapping is keyed on the voice-key letter, not a
- * language code — so this is the code-keyed companion the languages dialog
- * needs. Flags stay in sighted-only UI: espeak/TalkBack reads 🇺🇸 aloud as
- * "United States", which would double the language name it already announces.
+ * The app pairs flags with locales elsewhere (Kokoro-style cloud voice
+ * display names like "🇺🇸 Bella", [app.marmalade.tts.data.CloudApiVoiceCatalog]),
+ * but that mapping is keyed on the voice-key letter, not a language code — so
+ * this is the code-keyed companion the languages dialog needs. Flags stay in
+ * sighted-only UI: espeak/TalkBack reads 🇺🇸 aloud as "United States", which
+ * would double the language name it already announces.
  */
 fun languageFlagOrNull(code: String): String? = when (code) {
     "en-US" -> "🇺🇸"

@@ -112,16 +112,15 @@ data class LocaleRecommendation(
  *    else Kitten (#19). With no probe signal, the catalog's
  *    static pick (Kitten).
  *  - **Any other language**: only engines that speak it natively
- *    ([EngineDescriptor.languageCodes]); the accented tier
- *    ([EngineDescriptor.partialLanguageCodes]) is never recommended (Max,
- *    2026-09-20). Best first: the engine of the language's preferred voice
- *    pack (Mandarin: VITS with chaowen, #173), then the language's own Pocket
- *    (the only choice for every language Kokoro served until #209 removed
- *    it), then anything else. The first predicted to keep up
- *    ([EngineRecommender.RECOMMENDED_MAX_RTF]) is the pick; when none does,
- *    the fastest, because an engine that speaks the language beats one that
- *    can't (the card then also warns that it may be slow). With no probe
- *    signal, the best.
+ *    ([EngineDescriptor.languageCodes]); an accented reading (Kitten on
+ *    auto) is never recommended (Max, 2026-09-20). Best first: the engine of
+ *    the language's preferred voice pack (Mandarin: VITS with chaowen, #173),
+ *    then the language's own Pocket (the only choice for every language
+ *    Kokoro served until #209 removed it), then anything else. The first
+ *    predicted to keep up ([EngineRecommender.RECOMMENDED_MAX_RTF]) is the
+ *    pick; when none does, the fastest, because an engine that speaks the
+ *    language beats one that can't (the card then also warns that it may be
+ *    slow). With no probe signal, the best.
  *  - **A language nothing speaks** gets no pick and is named in
  *    [LocaleRecommendation.unspoken]. When that is every language, each
  *    gets the English pick, flagged ([LanguagePick.native] false), and the
@@ -173,7 +172,7 @@ object LanguageRecommender {
         return LocaleRecommendation(distinct.map { LanguagePick(it, english, native = false) }, speed, signal, unspoken, englishEngines)
     }
 
-    /** [d] natively speaks the language [code] ([UserLanguages.code]); never the accented tier. */
+    /** [d] natively speaks the language [code] ([UserLanguages.code]); an accented reading doesn't count. */
     private fun speaks(d: EngineDescriptor, code: String): Boolean =
         d.languageCodes.any { UserLanguages.code(it) == code }
 

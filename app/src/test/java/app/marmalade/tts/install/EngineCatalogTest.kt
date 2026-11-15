@@ -392,20 +392,6 @@ class EngineCatalogTest {
     // -- A3 spec-column data ------------------------------------------------
 
     @Test
-    fun noEngineCarriesAPartialLanguageTier() {
-        // The partial-support tier (Max, 2026-09-20, v1.1.0) was Kokoro's
-        // accented German + Bulgarian; it left with Kokoro (#209). Until
-        // another engine earns one, every engine is empty, so the
-        // "(accented)" chrome can't leak onto a card.
-        for (engine in EngineCatalog.all) {
-            assertTrue(
-                "${engine.name} must have no partial languages",
-                engine.partialLanguageCodes.isEmpty(),
-            )
-        }
-    }
-
-    @Test
     fun speedTiersMatchTheDesign() {
         // The A3 spec-column card leads with speed; pin the tier per engine so
         // a stray edit can't silently demote the fastest default. Tiers are
