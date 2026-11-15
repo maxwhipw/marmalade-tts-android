@@ -332,8 +332,8 @@ private fun VoiceList(
         VoicePickerEmpty(stringResource(R.string.voices_empty_model), ScreenGutter)
         return
     }
-    // Language sections for a multi-language model (Kokoro's 9 locales, VITS
-    // Marmalade's 6 languages); a single-language engine renders one unlabelled
+    // Language sections for a multi-language model (VITS Marmalade's
+    // languages); a single-language engine renders one unlabelled
     // section, i.e. exactly the flat list it had before.
     val sections = remember(voices) { groupVoicesByLanguage(voices) }
     LazyColumn(modifier = Modifier.fillMaxSize()) {

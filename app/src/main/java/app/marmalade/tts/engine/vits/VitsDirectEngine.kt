@@ -97,7 +97,7 @@ import kotlinx.coroutines.withContext
 //       MODEL_CARD        — upstream card (licence trail)
 //       PROVENANCE.md     — our weights/data/licence audit
 //
-// Residency discipline mirrors KokoroDirect: sessions build against locals,
+// Residency discipline mirrors KittenDirect: sessions build against locals,
 // the `env` marker publishes LAST so a concurrent [isLoaded] can never see a
 // half-built engine, and [release] nulls the marker FIRST. Unlike the
 // single-model engines, several packs may be resident at once — each is its
@@ -135,7 +135,7 @@ private const val PINYIN_MAX_CHARS = 100
 private const val PINYIN_MIN_CHARS = 20
 
 // `open` solely to enable the JVM-safe test double (FakeVitsDirectEngine in
-// MarmaladeTtsServiceTest), exactly like KittenDirectEngine/KokoroDirectEngine:
+// MarmaladeTtsServiceTest), exactly like KittenDirectEngine:
 // the real synthesize path needs an ONNX Runtime session that won't load under
 // Robolectric.
 @Singleton
@@ -175,7 +175,7 @@ open class VitsDirectEngine @Inject constructor(
     // -- live state (null / empty while not loaded) ---------------------------
 
     /**
-     * Publish-last "loaded" marker, exactly as in KokoroDirectEngine: set only
+     * Publish-last "loaded" marker, as in KittenDirectEngine: set only
      * after at least one pack session and the phonemizer are usable, nulled
      * first on release. A plain volatile read answers [isLoaded] with no lock.
      */

@@ -207,7 +207,7 @@ open class SettingsRepository internal constructor(
      * `true` — matches the v0.1.x behavior pre-toggle.
      *
      * TODO(v0.2): the `false` branch (release engine between utterances)
-     * is not yet wired into [KittenEngine] / [KokoroEngine]. The Settings
+     * is not yet wired into the engines. The Settings
      * UI toggle was *hidden in v0.1.16* because the engines ignored this
      * flag — surfacing a dead control as a real Switch was misleading.
      * The storage stays in place (cheap, doesn't hurt, keeps the key

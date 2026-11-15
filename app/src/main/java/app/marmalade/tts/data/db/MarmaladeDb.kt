@@ -109,8 +109,9 @@ val MIGRATION_3_4: Migration = object : Migration(3, 4) {
  * v4 → v5 non-destructive migration. Adds a nullable
  * `phonemizationLanguage` column to `voice_alias` — null means "auto-
  * derive from voice prefix" so existing rows behave as before. The new
- * column is what KokoroDirect uses to swap espeak's language per-alias
- * (so a jf_alpha alias gets ja phonemes instead of garbled en-us).
+ * column is what Kokoro used to swap espeak's language per alias (so a
+ * jf_alpha alias got ja phonemes instead of garbled en-us); since #209 only
+ * Kitten reads it, for auto-detect.
  */
 val MIGRATION_4_5: Migration = object : Migration(4, 5) {
     override fun migrate(db: SupportSQLiteDatabase) {

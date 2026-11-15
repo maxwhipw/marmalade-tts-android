@@ -18,7 +18,7 @@ import androidx.room.PrimaryKey
  *                        e.g. `"kitten-direct-v0_8:Bella"`, `"pocket-tts-de:thorsten"`.
  *                        Used as the `voiceName` token in the Android TTS API.
  *                        The key after `:` is the engine's internal voice
- *                        name; it may differ from [displayName] (a hosted
+ *                        name; it may differ from [displayName] (a cloud
  *                        Kokoro voice shows `"🇺🇸 Bella"` while its key
  *                        stays `af_bella`).
  * @property engine       Engine id, the voice id's prefix (`"kitten-direct-v0_8"`).

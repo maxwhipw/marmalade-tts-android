@@ -79,7 +79,7 @@ sealed class PlaybackState {
      * The user tapped Speak on a voice whose engine wasn't resident, so
      * the model is being paged in before synthesis can start.
      * [engineDisplayName] is the catalog name shown to the user
-     * ("Kokoro", "Pocket TTS").
+     * ("Kitten TTS Nano", "Pocket TTS").
      *
      * Only ever set from [SpeakViewModel.speak] — the background
      * pre-load that runs on voice change is invisible by design, since
@@ -456,8 +456,8 @@ class SpeakViewModel @Inject constructor(
             }
 
             // Warn only on truly unknown engines. EngineCatalog enumerates
-            // every engine the app knows how to install (kokoro + kitten as
-            // of v0.1.16); anything outside that set is a stale alias from
+            // every engine the app knows how to install; anything outside
+            // that set is a stale alias from
             // a future build that downgraded, or junk we shouldn't trust.
             if (EngineCatalog.byName(alias.engine) == null) {
                 Log.w(

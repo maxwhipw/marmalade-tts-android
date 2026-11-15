@@ -20,7 +20,7 @@ import kotlinx.coroutines.sync.withLock
 // -----------------------------------------------------------------------------
 // Whole pieces when the engine can't keep up (#54).
 //
-// The streaming engines (KokoroDirect's streaming path, KittenDirect, Pocket)
+// The streaming engines (KittenDirect, Pocket)
 // send a piece (a sentence, or a clause piece of one) slice by slice as it
 // renders. When the render is slower than playback at the chosen speed, a
 // slice comes late and playback stops INSIDE the sentence: a stutter. Max,
@@ -38,7 +38,7 @@ import kotlinx.coroutines.sync.withLock
 //  - In chunk mode a [PieceGate] holds each piece's slices until the rest of
 //    that piece can't run dry ([holdMs]), or the piece is fully rendered.
 //    Any wait then falls BEFORE a sentence or clause, never inside one.
-//    Kokoro and Kitten also cut smaller slices then
+//    Kitten also cuts smaller slices then
 //    ([app.marmalade.tts.engine.kitten.KittenStreamSlicing.CHUNK_MODE_MAX_SLICE_FRAMES]).
 //    The audio a gate counts as still ahead is this request's own
 //    ([PlaybackHorizon.requestRemainingMs]): a Stop the engine never hears
@@ -61,8 +61,9 @@ data class RenderMode(
     /**
      * One Info line per request:
      * `<engine> mode=chunk rtf=0.43 (predicted) speed=2.00 played=0.86 path=sliced`. [path] `whole`:
-     * the engine renders every piece whole before sending it (Kokoro without
-     * the streaming layout), so it plays whole pieces in either mode.
+     * the engine renders every piece whole before sending it, so it plays
+     * whole pieces in either mode (no engine does since Kokoro went, #209;
+     * release-smoke still reads the field).
      */
     fun log(engineName: String, path: String = "sliced") {
         Log.i(RENDER_MODE_TAG, line(engineName, path))

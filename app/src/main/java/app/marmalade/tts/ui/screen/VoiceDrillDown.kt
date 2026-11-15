@@ -233,9 +233,9 @@ fun VoiceLatencyChip(bucket: LatencyBucket?) {
 /**
  * Section heading inside a model's voice list, naming the language its rows
  * speak. Shared by both picker surfaces, and only drawn when a model actually
- * has more than one language — Kokoro's 53 voices across 9 locales and VITS
- * Marmalade's 25 voices across 6 languages were both flat walls of names
- * before this.
+ * has more than one language — Kokoro's 53 voices across 9 locales (Kokoro
+ * went in #209) and VITS Marmalade's 25 voices across 6 languages were both
+ * flat walls of names before this.
  */
 @Composable
 fun VoiceLanguageHeader(languageCode: String, horizontalPadding: Dp) {

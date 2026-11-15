@@ -459,7 +459,7 @@ class MarmaladeTtsApplication : Application() {
          *    reseed exists only to rewrite the sort key.
          *  - v39: the native German Kokoro engine `kokoro-de-v1_0` arrives
          *    with its one trained voice (Thorsten, de-DE), seeded from
-         *    `KokoroGermanVoiceCatalog`. A separate downloadable engine, not a
+         *    `KokoroGermanVoiceCatalog` (gone since #209). A separate engine, not a
          *    voice pack — the German fine-tune can't share weights with the
          *    multilingual Kokoro.
          *  - v40: the VITS Marmalade catalog gains its first English voice
