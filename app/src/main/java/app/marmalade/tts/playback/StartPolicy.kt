@@ -7,24 +7,36 @@ import kotlin.math.max
  * waiting to start (cold start after chunk 0, a resume, a jump) with what is
  * actually buffered and what the engine has been measured to do.
  *
- * It is today's [app.marmalade.tts.engine.PrerollGate] formula, moved out of
- * the engine and fed the audio already banked:
+ * It decides against the PLAYED clock (a time-stretch drains audio
+ * `speed`× faster than the engine renders it) and counts the audio already
+ * banked:
  *
  *   playedRtf = rtf × speed                  (render ms per PLAYED ms)
  *   deficit   = max(0, playedRtf − 0.9)      (REALTIME_MARGIN)
  *   stall     = remainingPlayedMs × deficit  (silence the rest would cost)
  *
- * and start once the banked audio covers the stall to within half a chunk
- * (PrerollGate's "round, not ceil": K = 1 + round(shortfall)), or once
- * [maxHoldChunks] chunks are banked (the TTFA cap, PrerollGate's
- * MAX_PREROLL_CHUNKS = 2), or when nothing is left to render. A block
- * prepared behind the playing one therefore needs no hold — it is all banked.
+ * and starts once the banked audio covers the stall to within half a chunk
+ * ("round, not ceil": K = 1 + round(shortfall) chunks), or once
+ * [maxHoldChunks] chunks are banked (the TTFA cap, [MAX_HOLD_CHUNKS] = 2),
+ * or when nothing is left to render. A block prepared behind the playing
+ * one therefore needs no hold — it is all banked.
+ *
+ * Why round and not ceil: holding a chunk is a certain up-front wait, while
+ * the stall it prevents is only the uncovered part of the shortfall, and
+ * the margin already overstates that stall. Ceil held a whole chunk for any
+ * deficit: a thermally throttled 8a (2026-09-28) played RTF 0.91 at 1.0×
+ * over a 5-chunk paragraph (shortfall 4 × 0.01 = 0.04 chunk-lengths,
+ * ~190 ms) and ceil made the tap wait an extra ~5 s chunk for it.
  */
 object StartPolicy {
 
     const val REALTIME_MARGIN = 0.9
 
-    /** PrerollGate.MAX_PREROLL_CHUNKS: start within about one extra sentence at most. */
+    /**
+     * TTFA bound: start within about one extra sentence at most (Max,
+     * 2026-09-28, down from 3). At a speed the device can't sustain, brief
+     * pauses between sentences beat a long silence after a tap.
+     */
     const val MAX_HOLD_CHUNKS = 2
 
     data class Input(

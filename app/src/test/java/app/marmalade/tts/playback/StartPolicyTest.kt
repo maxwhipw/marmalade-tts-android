@@ -40,7 +40,7 @@ class StartPolicyTest {
     }
 
     @Test
-    fun `a small deficit rounds down like PrerollGate`() {
+    fun `a small deficit rounds down rather than holding a chunk`() {
         // Throttled 8a at 1x: RTF 0.91 over a 5-chunk paragraph → shortfall
         // 4 × 0.01 = 0.04 chunk-lengths → K = 1.
         assertTrue(StartPolicy.shouldStart(input(rtf = 0.91, remaining = 12_000.0)))
