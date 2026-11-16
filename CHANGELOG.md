@@ -202,6 +202,12 @@ phone carries a watermark.
   Camille, and one on Pierre to Erick, and the voices-changed card says why.
 
 ### Fixed
+- **Kitten speaks on phones that run apps in 32-bit mode** (GitHub #45,
+  #216). On those phones every Kitten sentence failed with
+  "ORT_INVALID_ARGUMENT ... memory arena shrink list": after each run the app
+  asked the ONNX runtime to free a memory pool that a 32-bit process doesn't
+  have. It no longer asks there. Phones that run apps in 64-bit mode were
+  not affected.
 - **Pocket Japanese no longer runs on after the end of a sentence** (#207).
   In about 2% of sentences with voices from other languages (5% of the voice
   preview line), it went on for about 3 seconds more of near-silence,

@@ -23,6 +23,7 @@ import app.marmalade.tts.engine.TimedPieceGate
 import app.marmalade.tts.engine.SynthAudio
 import app.marmalade.tts.engine.TtsEngine
 import app.marmalade.tts.engine.abortableInference
+import app.marmalade.tts.engine.arenaShrinkList
 import app.marmalade.tts.lang.LangDetector
 import app.marmalade.tts.phonemizer.EnPhonemeFixups
 import app.marmalade.tts.phonemizer.EspeakPhonemizer
@@ -321,7 +322,7 @@ open class KittenDirectEngine @Inject constructor(
             TAG,
             "streaming render: planner (CPU EP, text model $textModel) + generator (CPU EP, spinning), threads $intraOpThreads, slices ${KittenStreamSlicing.FIRST_SLICE_FRAMES}, " +
                 "${KittenStreamSlicing.SLICE_FRAMES}, doubling to ${KittenStreamSlicing.MAX_SLICE_FRAMES} frames, " +
-                "context ${KittenStreamSlicing.CONTEXT_FRAMES}",
+                "context ${KittenStreamSlicing.CONTEXT_FRAMES}, arena shrink ${if (arenaShrinkList(shrinkArena) != null) "on" else "off"}",
         )
 
         // libespeak-ng.so is compiled from source into the APK, and the data

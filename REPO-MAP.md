@@ -448,6 +448,11 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   - A fresh or idle process's first ~1 s of calls costs +40–85 ms each.
   - An arena shrink after each run halves the generator's peak RAM.
     **Applied in #13 "B"** (`OrtRunAbort(shrinkArena)`, Kitten's generator).
+    Never in a 32-bit (armeabi-v7a) process: ORT builds no CPU arena there,
+    and a run asking to shrink one fails with ORT_INVALID_ARGUMENT, so every
+    Kitten synth failed on those phones up to 1.3.4 (#216, GitHub #45).
+    `arenaShrinkList` drops the request there. Reproduce 32-bit on the 6a
+    with `adb install --abi armeabi-v7a` (it runs 32-bit apps; the 8a can't).
   - **A/B in one APK (#13)**: debug builds read session knobs from
     `files/dev/engine-knobs.properties` at engine load (`EngineDevKnobs`;
     the release twin returns null): `threads`, `shrink=false`,
