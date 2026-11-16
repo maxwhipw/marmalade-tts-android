@@ -1,6 +1,7 @@
 package app.marmalade.tts.engine
 
 import ai.onnxruntime.OrtSession
+import android.os.Process
 import android.util.Log
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
@@ -29,15 +30,31 @@ interface RunAbort : AutoCloseable {
  * run ends (issue #13 "B"). Without it a session keeps the high-water mark of
  * every run it has done: a long sentence's buffers stay resident for the life
  * of the engine. The #12 "X1" phone bench halved Kitten's generator and
- * Kokoro's peak memory with it, at the same speed.
+ * Kokoro's peak memory with it, at the same speed. A 32-bit process has no
+ * arena to shrink, so there the run doesn't ask ([arenaShrinkList]).
  */
 class OrtRunAbort(shrinkArena: Boolean = false) : RunAbort {
     val options = OrtSession.RunOptions().apply {
-        if (shrinkArena) addRunConfigEntry("memory.enable_memory_arena_shrinkage", "cpu:0")
+        arenaShrinkList(shrinkArena)?.let { addRunConfigEntry("memory.enable_memory_arena_shrinkage", it) }
     }
     override fun terminate() = options.setTerminate(true)
     override fun close() = options.close()
 }
+
+/**
+ * The run option's arena shrink list: `cpu:0` when the run should shrink the
+ * CPU arena, null when it mustn't ask.
+ *
+ * ORT builds no CPU arena in a 32-bit process (`DoesCpuAllocatorSupportArenaUsage`
+ * in its core/framework/allocator_utils.cc), and a run that asks to shrink an
+ * arena its session doesn't have fails outright. Up to 1.3.4 every Kitten
+ * generator run in an armeabi-v7a process failed with ORT_INVALID_ARGUMENT "Did
+ * not find an arena based allocator registered for device-id combination in the
+ * memory arena shrink list: cpu:0" (#216, reproduced on the 6a with
+ * `adb install --abi armeabi-v7a`).
+ */
+internal fun arenaShrinkList(requested: Boolean, is64BitProcess: Boolean = Process.is64Bit()): String? =
+    if (requested && is64BitProcess) "cpu:0" else null
 
 /**
  * Run one blocking inference [block] so that cancelling the calling
