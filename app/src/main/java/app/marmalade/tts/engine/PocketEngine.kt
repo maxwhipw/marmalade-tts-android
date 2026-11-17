@@ -281,7 +281,7 @@ open class PocketEngine(
     /** Debug knob `pocket.seed`: reseeds the noise at each request, for bit-exact A/B checks. */
     private var seed: Long? = null
 
-    /** Debug knob `pocket.eosConfirm` ([PocketEosGate]; -4 = the pre-#101 rule). */
+    /** [PocketEosGate]'s confirmation level: the language's ([PocketEosGate.confirmLogitFor]) or debug knob `pocket.eosConfirm` (-4 = the pre-#101 rule). */
     private var eosConfirm = PocketEosGate.CONFIRM_LOGIT
 
     /** Debug knob `pocket.eosTrace`: log every AR frame's EOS logit, per chunk (#101). */
@@ -445,7 +445,8 @@ open class PocketEngine(
         profileRequestsLeft = knob("pocket.ortProfile")?.toIntOrNull() ?: 0
         val profileDir = if (profileRequestsLeft > 0) File(ctx.filesDir, "bench/ortprof").apply { mkdirs() } else null
         seed = knob("pocket.seed")?.toLongOrNull()
-        eosConfirm = knob("pocket.eosConfirm")?.toFloatOrNull() ?: PocketEosGate.CONFIRM_LOGIT
+        eosConfirm = knob("pocket.eosConfirm")?.toFloatOrNull()
+            ?: PocketEosGate.confirmLogitFor(language?.endsOnFirstEos == true, bundle!!.eosThreshold)
         eosTrace = knob("pocket.eosTrace") == "true"
         flowCacheLenKnob = knob("pocket.cacheLen")?.toIntOrNull()
         val mimiCapKnob = knob("pocket.mimiCap")?.toIntOrNull()

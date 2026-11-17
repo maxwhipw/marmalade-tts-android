@@ -54,12 +54,44 @@ class PocketEosGateTest {
 
     @Test
     fun `a crossing that dips below the threshold inside the window is still ignored`() {
-        // Pocket Japanese (#207, anil, seed 15): a crossing mid-text that sinks on its third frame, then the real end.
+        // A crossing that sinks on its third frame, then a later one that holds. The shape is Pocket Japanese's (#207,
+        // anil, seed 15), where the first crossing turned out to be the real end too (#221: Japanese now ends on it).
         val logits = speech + listOf(-1.37f, -3.63f, -5.48f) + speech + listOf(-0.71f, -0.12f, -0.27f) + List(20) { -1f }
         val gate = PocketEosGate(framesAfterEos = 5)
         assertEquals(48, framesRendered(gate, logits))
         assertEquals(43, gate.firedAt)
         assertEquals(listOf(20 to -1.37f), gate.rejected)
+    }
+
+    // Pocket Japanese on the 6a (#218, kurage, preview line): speech ends at the spike at frame 34; the gate
+    // ignored it and stopped on a later crossing 0.64 s on.
+    private val kurage6a = listOf(
+        -10.46f, -10.44f, -10.98f, -10.30f, -10.26f, -10.50f, -10.93f, -10.05f, -10.03f, -9.95f, -10.37f, -9.58f,
+        -8.79f, -11.84f, -9.53f, -9.21f, -9.37f, -9.86f, -10.66f, -10.76f, -10.15f, -9.87f, -10.71f, -10.39f,
+        -10.75f, -10.69f, -10.48f, -10.68f, -10.71f, -10.19f, -10.67f, -10.66f, -9.93f, -7.69f, -3.66f, -1.92f,
+        -6.46f, -4.59f, -5.56f, -6.54f, -7.04f, -6.88f, -3.72f, 6.23f, -0.30f, -0.31f, -0.44f,
+    )
+
+    @Test
+    fun `Japanese ends on its first crossing`() {
+        val ja = PocketEosGate.confirmLogitFor(endsOnFirstEos = true, threshold = PocketEosGate.THRESHOLD)
+        val gate = PocketEosGate(framesAfterEos = 5, confirmLogit = ja)
+        assertEquals(39, framesRendered(gate, kurage6a))
+        assertEquals(34, gate.firedAt)
+    }
+
+    @Test
+    fun `other languages keep the gate`() {
+        val other = PocketEosGate.confirmLogitFor(endsOnFirstEos = false, threshold = PocketEosGate.THRESHOLD)
+        assertEquals(PocketEosGate.CONFIRM_LOGIT, other)
+        val gate = PocketEosGate(framesAfterEos = 5, confirmLogit = other)
+        assertEquals(47, framesRendered(gate, kurage6a))
+        assertEquals(listOf(34 to -1.92f), gate.rejected)
+    }
+
+    @Test
+    fun `a bundle's own threshold is the first-crossing level`() {
+        assertEquals(-1f, PocketEosGate.confirmLogitFor(endsOnFirstEos = true, threshold = -1f))
     }
 
     @Test

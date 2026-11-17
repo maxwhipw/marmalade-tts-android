@@ -213,7 +213,10 @@ phone carries a watermark.
   preview line), it went on for about 3 seconds more of near-silence,
   sometimes with a repeated word or a filler sound, before it stopped. The
   check that decides where speech ends now also accepts the way the Japanese
-  model signals an end.
+  model signals an end. Japanese also stops right at the end of the text
+  when the model signals it only briefly (#221): in about 4 to 10% of
+  sentences, depending on the text, about a second of near-silence had
+  played first.
 - **English text keeps its period at the end of the line on Hebrew, Arabic
   and Persian phones** (#161). The app isn't translated into those languages,
   so it shows English there, but its text was laid out right to left with the
