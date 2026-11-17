@@ -15,6 +15,7 @@ import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.engine.pocket.NpyReader
 import app.marmalade.tts.engine.pocket.PocketAudio
 import app.marmalade.tts.engine.pocket.PocketBundle
+import app.marmalade.tts.engine.pocket.PocketChunkFade
 import app.marmalade.tts.engine.pocket.PocketEosGate
 import app.marmalade.tts.engine.pocket.PocketLanguageText
 import app.marmalade.tts.engine.pocket.PocketLineBreaks
@@ -830,7 +831,10 @@ open class PocketEngine(
      * The decoder side of [streamChunks]: one mimi state per chunk, decoded
      * a slice at a time (exact: every slice is within the ring limit,
      * [PocketMimiBatch]). Used by one thread at a time. [onDecoded] gets
-     * each slice's audio (null for an empty last job) and decode time.
+     * each slice's audio and decode time. A slice's last 40 ms go out with
+     * the next one, and the chunk's last 40 ms fade out ([PocketChunkFade],
+     * #223), so an empty last job carries that tail (null only for a chunk
+     * with no frames).
      */
     private inner class SliceDecoder(
         private val bundle: PocketBundle,
@@ -840,27 +844,31 @@ open class PocketEngine(
         private var carry: PocketStateCarry? = null
         private var times = PocketTimes()
         private var chunkDecodeNs = 0L
+        private val fade = PocketChunkFade(bundle.sampleRate * PocketChunkFade.FADE_MS / 1000)
 
         suspend fun decode(job: DecodeJob) {
             if (job.slice == 0) {
                 close()
                 times = PocketTimes()
                 chunkDecodeNs = 0L
+                fade.reset()
             }
-            var audio: SynthAudio? = null
+            var pcm = FloatArray(0)
             var decodeNs = 0L
             if (job.frames > 0) {
                 val c = carry ?: PocketStateCarry(
                     PocketStateCarry.bindSlots(env ?: error("ORT env missing"), bundle.mimiStateManifest, init),
                 ).also { carry = it }
                 val t0 = System.nanoTime()
-                val pcm = decodeMimiChunk(bundle, job.latents, job.frames, c, times)
+                pcm = decodeMimiChunk(bundle, job.latents, job.frames, c, times)
                 decodeNs = System.nanoTime() - t0
                 chunkDecodeNs += decodeNs
                 times.decodedFrames += job.frames
                 Log.d(PERF_TAG, "pocket slice chunk=${job.chunk} slice=${job.slice} frames=${job.frames} decode=${decodeNs / 1_000_000}ms")
-                audio = SynthAudio(floatToPcm16(pcm), bundle.sampleRate, resumePoint = job.slice == 0)
             }
+            // An empty last job still sends the chunk's held-back tail, faded (#223).
+            val out = fade.next(pcm, job.last)
+            val audio = if (out.isEmpty()) null else SynthAudio(floatToPcm16(out), bundle.sampleRate, resumePoint = job.slice == 0)
             if (job.last) {
                 Log.d(PERF_TAG, times.decodeLine(job.chunk, chunkDecodeNs / 1_000_000))
                 close()
@@ -953,7 +961,7 @@ open class PocketEngine(
         val decoder = SliceDecoder(bundle) { audio, job, ms ->
             val nowMs = System.nanoTime() / 1e6
             if (job.clockIndex >= 0) clock.decoded(job.clockIndex, nowMs)
-            if (audio != null) decodeCost.add(job.frames, ms)
+            if (job.frames > 0) decodeCost.add(job.frames, ms)
             if (job.slice == 0) {
                 decodedInChunk = 0
             }
@@ -1004,7 +1012,8 @@ open class PocketEngine(
                     gateChunk = job.chunk
                 }
                 if (audio != null) {
-                    val released = gate.offer(audio, job.frames * frameMs, sendMs, horizon.requestRemainingMs().toDouble()) {
+                    val sliceMs = audio.pcm.size * 1000.0 / audio.sampleRate
+                    val released = gate.offer(audio, sliceMs, sendMs, horizon.requestRemainingMs().toDouble()) {
                         if (job.last) {
                             emptyList()
                         } else {
