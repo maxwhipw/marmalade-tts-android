@@ -44,6 +44,12 @@ import app.marmalade.tts.data.db.VoiceMeta
  *                      only where it measurably helps, since it costs a longer
  *                      pause after the sentence and, in some languages, a garbled
  *                      lone word.
+ * @property endsOnFirstEos Whether a chunk ends on the first frame whose EOS
+ *                      logit passes the threshold, as upstream does (#221),
+ *                      instead of going through
+ *                      [app.marmalade.tts.engine.pocket.PocketEosGate]'s
+ *                      confirmation. Only Japanese: every crossing the gate
+ *                      ignored there was the real end.
  */
 data class PocketLanguage(
     val code: String,
@@ -53,6 +59,7 @@ data class PocketLanguage(
     val ownVoices: List<PocketOwnVoice> = emptyList(),
     val shortOpeningsApart: Boolean = false,
     val excludedVoices: List<PocketVoiceExclusion> = emptyList(),
+    val endsOnFirstEos: Boolean = false,
 ) {
     /** The UI name, a proper noun like "Pocket TTS German" (#85): never translated. */
     val displayName: String get() = "Pocket TTS ${upstream.replaceFirstChar { it.uppercase() }}"
@@ -182,6 +189,7 @@ object PocketLanguages {
             PocketOwnVoice("fm44", "FM44", "male", VoiceCredit(source = "FM44 CORPUS (f-matano44)", license = "CC BY 4.0"), "73c19d37692f1b5d0f57b4ee3fa5f9a9ff6afa21665b517fc26469c1abe777d8"),
             PocketOwnVoice("matsukaze", "Matsukaze", "male", VoiceCredit(source = "松風", license = "CC BY 4.0"), "49dbc95f0573932818e5333b2b9f71523c9aaa371d6143738cc2e0bdb426ac2b"),
         ),
+        endsOnFirstEos = true,
     )
 
     /** Catalog order: the order the Engines screen lists them in. */

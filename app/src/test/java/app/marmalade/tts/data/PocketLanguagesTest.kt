@@ -30,6 +30,11 @@ class PocketLanguagesTest {
     }
 
     @Test
+    fun `only Japanese ends a chunk on its first EOS crossing`() {
+        assertEquals(listOf("ja"), PocketLanguages.all.filter { it.endsOnFirstEos }.map { it.code })
+    }
+
+    @Test
     fun `every language offers the shared voices under its own ids, natives first`() {
         for (language in PocketLanguages.all) {
             val voices = language.voices

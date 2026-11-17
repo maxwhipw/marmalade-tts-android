@@ -28,6 +28,15 @@ package app.marmalade.tts.engine.pocket
  * crossing reached [confirmLogit] within the window (lowest peak +5.2), so it
  * stopped on the plain rule's frame every time.
  *
+ * Pocket Japanese skips the confirmation (#221, [confirmLogitFor]). Its
+ * real ends also come as a one- or two-frame spike that falls back, and the
+ * gate ignored those too: the chunk ran on 0.6 s or more, to a later
+ * crossing, in 3.6% of #207's desktop renders and 3 of 49 on the 6a. Every
+ * crossing it ignored in Japanese, in #207's renders and in renders with a
+ * short opening sentence merged in, was the real end (Whisper). In
+ * Portuguese a spike just as high, with the logit as high after it, can come
+ * before the last word, so the other languages keep the gate.
+ *
  * Numbers and the higher levels that were measured: REPO-MAP, Pocket section.
  */
 internal class PocketEosGate(
@@ -87,5 +96,9 @@ internal class PocketEosGate(
          * but let some real ends run on into an extra word.
          */
         const val CONFIRM_LOGIT = 0.0f
+
+        /** The confirmation level for a language: its [threshold] where the first crossing ends the chunk (#221). */
+        fun confirmLogitFor(endsOnFirstEos: Boolean, threshold: Float): Float =
+            if (endsOnFirstEos) threshold else CONFIRM_LOGIT
     }
 }
