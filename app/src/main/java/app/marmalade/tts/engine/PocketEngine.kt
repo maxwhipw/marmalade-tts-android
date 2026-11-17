@@ -111,6 +111,14 @@ open class PocketEngine(
      * rewrites, semicolons), never in a branch on the name.
      */
     override val engineName: String,
+    /**
+     * Whether this engine may run a voice encoder at all. False for the small
+     * English models (#219, Max 2026-11-10 on #174): Kyutai left voice
+     * cloning out of them, so their download must hold no encoder and the
+     * phone never encodes a voice; they speak only the APK's shared voices.
+     * An install with an encoder graph counts as not installed.
+     */
+    private val encodesVoices: Boolean = true,
 ) : TtsEngine {
 
     @Inject
@@ -313,6 +321,7 @@ open class PocketEngine(
             PocketBundle.load(File(engineDir, "bundle.json"))
         }.getOrNull() ?: return false
         val onnxFiles = bundleSpec.onnxFiles
+        if (!encodesVoices && PocketVoiceFiles.hasEncoder(engineDir, bundleSpec)) return false
         // No mimi_encoder from v35 (#203): its voices come from the APK.
         val requiredOnnx = listOfNotNull(
             onnxFiles.textConditioner,
@@ -403,6 +412,9 @@ open class PocketEngine(
         // missing after load"). Same rationale as KittenDirectEngine.doLoad.
         val ort = OrtEnvironment.getEnvironment()
         bundle = PocketBundle.load(File(engineDir, "bundle.json"))
+        check(encodesVoices || !PocketVoiceFiles.hasEncoder(engineDir, bundle!!)) {
+            "$engineName's download holds a voice encoder; it must not (#219)"
+        }
         tokenizer = PocketTokenizer.load(File(engineDir, "tokenizer.model"))
 
         // bos_before_voice.npy: shape [1,1,1024] float32. Stash the flat
@@ -450,13 +462,14 @@ open class PocketEngine(
         Log.i(TAG, "Loading Pocket bundle $engineName (language=${bundle!!.language}, quantization=${bundle!!.quantizationVariant}, voices=$voices): " +
             "text_cond=${files.textConditioner}, mimi_enc=${files.mimiEncoder ?: "none"} (opened on a first encode only), " +
             "mimi_dec=${files.mimiDecoder}, flow_main=${files.flowLmMain}, " +
-            "flow_flow=${files.flowLmFlow}")
+            "flow_flow=${files.flowLmFlow}, width=${bundle!!.conditioningDim} flowCond=${bundle!!.flowConditioningDim} " +
+            "eos>${bundle!!.eosThreshold} from frame ${bundle!!.minFramesBeforeEos}")
         fun logPlan() = Log.i(TAG, "session plan: " + plan.entries.joinToString(" ") { (g, c) ->
             "$g=${c.threads}t${if (c.xnnpack) "+xnn" else ""}${if (c.spin) "+spin" else ""}"
         } + (if (profileDir != null) " ortProfile=$profileRequestsLeft" else "") +
             (seed?.let { " seed=$it" } ?: "") + " decode=$decodeBatch stream=$streamMode safety=$decodeSafety" +
             " cacheLen=${flowCacheLenKnob ?: if (flowCacheDynamic) "per-voice" else "1000"}" +
-            " mimiCap=${PocketMimiBatch.ringCapacity(mimiManifest)} eosConfirm=$eosConfirm" +
+            " mimiCap=${PocketMimiBatch.ringCapacity(mimiManifest, bundle!!.mimiRingAxis)} eosConfirm=$eosConfirm" +
             (if (eosTrace) " eosTrace" else ""))
         fun session(graph: String, fileName: String): OrtSession {
             // ORT copies the options into the native session at creation, so
@@ -483,10 +496,11 @@ open class PocketEngine(
                 ((session.inputInfo[spec.inputName]?.info as? ai.onnxruntime.TensorInfo)?.shape?.getOrNull(axis) ?: 0L) < 0L
             } ?: false
         flowCacheDynamic = dynamic(flowLmMainSession!!, bundle!!.flowLmStateManifest, 2)
+        val ringAxis = bundle!!.mimiRingAxis
         val mimiCap = mimiCapKnob
-            ?: if (dynamic(mimiDecoderSession!!, bundle!!.mimiStateManifest, 3)) PocketCacheShapes.DYNAMIC_MIMI_CAPACITY else null
-        mimiManifest = mimiCap?.let { PocketCacheShapes.mimi(bundle!!.mimiStateManifest, it) } ?: bundle!!.mimiStateManifest
-        val exact = PocketMimiBatch.maxExactBatch(PocketMimiBatch.ringCapacity(mimiManifest))
+            ?: if (dynamic(mimiDecoderSession!!, bundle!!.mimiStateManifest, ringAxis)) PocketCacheShapes.DYNAMIC_MIMI_CAPACITY else null
+        mimiManifest = mimiCap?.let { PocketCacheShapes.mimi(bundle!!.mimiStateManifest, it, ringAxis) } ?: bundle!!.mimiStateManifest
+        val exact = PocketMimiBatch.maxExactBatch(PocketMimiBatch.ringCapacity(mimiManifest, ringAxis))
         decodeBatch = (decodeKnob?.toIntOrNull() ?: exact).coerceIn(1, exact)
         logPlan()
 
@@ -1357,6 +1371,7 @@ open class PocketEngine(
             return embedding
         }
 
+        check(encodesVoices) { "$engineName speaks only the shared voices; '$voiceName' has no shared latent" }
         val wavFile = File(voicesDir, "$voiceName.wav")
         check(wavFile.isFile) { "Voice WAV missing: $wavFile" }
         val wav = PocketAudio.readWav(wavFile)
@@ -1476,7 +1491,7 @@ open class PocketEngine(
          * Reusable buffers for the inner flow_lm_flow Euler loop. Pre-
          * allocated once at session start so [runFlowEuler] doesn't
          * `allocateDirect` 4 buffers per Euler step per frame. Layout:
-         *   - cBuf    : conditioning vector (latentDim ⇒ conditioningDim,
+         *   - cBuf    : conditioning vector (flowConditioningDim floats,
          *               written once per frame, read by every Euler step)
          *   - sBuf, tBuf : scalar timestep boundaries (1 float each)
          *   - xBuf    : current x vector (latentDim floats, updated each step)
@@ -1486,7 +1501,7 @@ open class PocketEngine(
          */
         val flowScratch: FlowEulerScratch = FlowEulerScratch(
             latentDim = bundle.latentDim,
-            conditioningDim = bundle.conditioningDim,
+            conditioningDim = bundle.flowConditioningDim,
         )
 
     }
@@ -1644,7 +1659,7 @@ open class PocketEngine(
             flow = flow,
             carry = carry,
             maxFrames = maxFrames,
-            eos = PocketEosGate(framesAfterEosFor(bundle, originalText), eosConfirm),
+            eos = PocketEosGate(framesAfterEosFor(bundle, originalText), eosConfirm, bundle.eosThreshold, bundle.minFramesBeforeEos),
             previousLatent = FloatArray(bundle.latentDim) { Float.NaN },
             eosLogits = if (eosTrace) StringBuilder() else null,
         )
@@ -1786,7 +1801,7 @@ open class PocketEngine(
         val condTensor = result.get("conditioning").orElseThrow {
             IllegalStateException("flow_lm_main did not return 'conditioning'")
         } as OnnxTensor
-        val cond = FloatArray(bundle.conditioningDim)
+        val cond = FloatArray(bundle.flowConditioningDim)
         condTensor.floatBuffer.get(cond)
         val eosTensor = result.get("eos_logit").orElseThrow {
             IllegalStateException("flow_lm_main did not return 'eos_logit'")

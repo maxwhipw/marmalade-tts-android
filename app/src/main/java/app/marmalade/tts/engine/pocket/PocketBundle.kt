@@ -31,7 +31,12 @@ data class PocketBundle(
     val samplesPerFrame: Int,
     /** Latent dim (sequence channel). 32. */
     val latentDim: Int,
-    /** Conditioning dim (transformer model dim). 1024. */
+    /**
+     * Transformer model dim: the width of the text embeddings, the BOS row,
+     * every voice embedding and the speaker projection's output. 1024 for
+     * the 100M models; 512 / 224 / 112 for Kyutai's small English models
+     * (#219).
+     */
     val conditioningDim: Int,
     /**
      * Maximum tokens per chunk before the upstream chunker splits the input.
@@ -108,6 +113,31 @@ data class PocketBundle(
      * (`state_0`..`state_55` / `out_state_0`..`out_state_55`).
      */
     val mimiStateManifest: List<StateSpec>,
+    /**
+     * Width of `flow_lm_main`'s `conditioning` output, the flow head's `c`
+     * input (`flow_conditioning_dim`). The 100M models' equals
+     * [conditioningDim]; the small models' is 64 whatever their width
+     * (#219), so their bundles say so.
+     */
+    val flowConditioningDim: Int = conditioningDim,
+    /**
+     * The `eos_logit` a frame must pass to start an end of speech
+     * ([PocketEosGate]). Kyutai's 100M models end on −4; pocket-tts 4.x's
+     * small models on −1 (#219), from `eos_threshold`.
+     */
+    val eosThreshold: Float = PocketEosGate.THRESHOLD,
+    /**
+     * Frames at the start of a chunk whose `eos_logit` can't end it
+     * (`min_frames_before_eos`): pocket-tts 4.x's small models ignore frames
+     * 0–5 (#219); 0 for the 100M models, as before.
+     */
+    val minFramesBeforeEos: Int = 0,
+    /**
+     * The time axis of `mimi_decoder`'s attention caches, its ring
+     * (`mimi_ring_axis`): [MIMI_RING_AXIS] in the 100M exports, 2 in the
+     * small models' (#219), whose caches are `[2,1,1000,heads,32]`.
+     */
+    val mimiRingAxis: Int = MIMI_RING_AXIS,
 ) {
     /**
      * Filenames for the 5 ONNX graphs the engine loads. Naming is variant-
@@ -160,6 +190,9 @@ data class PocketBundle(
 
     companion object {
 
+        /** The 100M exports' decoder ring axis: their caches are `[2,1,heads,ring,64]`. */
+        const val MIMI_RING_AXIS: Int = 3
+
         /**
          * Parse a bundle.json file from disk. Throws [IllegalStateException]
          * with the bundle-relative path on any structural failure — the
@@ -199,6 +232,10 @@ data class PocketBundle(
                 quantizationVariant = json.optString("quantization_variant", "int8"),
                 flowLmStateManifest = parseManifest(json.getJSONArray("flow_lm_state_manifest")),
                 mimiStateManifest = parseManifest(json.getJSONArray("mimi_state_manifest")),
+                flowConditioningDim = json.optInt("flow_conditioning_dim", json.getInt("conditioning_dim")),
+                eosThreshold = json.optDouble("eos_threshold", PocketEosGate.THRESHOLD.toDouble()).toFloat(),
+                minFramesBeforeEos = json.optInt("min_frames_before_eos", 0),
+                mimiRingAxis = json.optInt("mimi_ring_axis", MIMI_RING_AXIS),
             )
         }
 

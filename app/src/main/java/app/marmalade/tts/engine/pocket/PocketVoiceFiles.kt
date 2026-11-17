@@ -62,12 +62,21 @@ internal object PocketVoiceFiles {
      * the library may linger in an older download).
      */
     fun offeredKeys(engine: String): Set<String> = offered.getOrPut(engine) {
-        if (engine == PocketDevVoiceCatalog.ENGINE) {
-            PocketDevVoiceCatalog.voices.mapTo(HashSet()) { it.id.substringAfter(':') }
-        } else {
-            SharedVoices.forEngine(engine).mapTo(HashSet()) { it.key }
+        when (engine) {
+            PocketDevVoiceCatalog.ENGINE -> PocketDevVoiceCatalog.voices.mapTo(HashSet()) { it.id.substringAfter(':') }
+            else -> SharedVoices.forEngine(engine).mapTo(HashSet()) { it.key }
         }
     }
+
+    /**
+     * Whether a Pocket install in [engineDir] holds a voice encoder: [bundle]
+     * names one, or a `*encoder*.onnx` graph sits in the directory. The small
+     * English models' downloads must not (#219, Max on #174: Kyutai left
+     * cloning out of them).
+     */
+    fun hasEncoder(engineDir: File, bundle: PocketBundle): Boolean =
+        bundle.onnxFiles.mimiEncoder != null ||
+            engineDir.listFiles().orEmpty().any { it.name.endsWith(".onnx") && "encoder" in it.name }
 
     /**
      * Whether the embedding file [emb] is whole: its frame-count header

@@ -26,6 +26,14 @@ class PocketMimiBatchTest {
     }
 
     @Test
+    fun `the small models' ring is on axis 2`() {
+        // #219: their decoder caches are [2,1,1000,heads,32]; axis 3 would read 4 heads as the ring.
+        val manifest = listOf(spec(0, longArrayOf(2, 1, 1000, 4, 32)), spec(1, longArrayOf(1), PocketBundle.StateDtype.INT64))
+        assertEquals(1000, PocketMimiBatch.ringCapacity(manifest, axis = 2))
+        assertEquals(320, PocketMimiBatch.ringCapacity(PocketCacheShapes.mimi(manifest, 320, axis = 2), axis = 2))
+    }
+
+    @Test
     fun `batches cover every frame once, in order`() {
         assertEquals(listOf(0 until 32, 32 until 64, 64 until 70), PocketMimiBatch.batches(70, 32))
         assertEquals(emptyList<IntRange>(), PocketMimiBatch.batches(0, 32))

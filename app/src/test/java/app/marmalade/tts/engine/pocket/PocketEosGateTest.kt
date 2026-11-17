@@ -94,4 +94,34 @@ class PocketEosGateTest {
         assertEquals(20, framesRendered(gate, speech))
         assertEquals(-1, gate.firedAt)
     }
+
+    // pocket-tts 4.x's rule for the small English models (#219): threshold -1, no end before frame 6.
+
+    @Test
+    fun `a small model's bundle ignores logits between -4 and -1`() {
+        val logits = speech + listOf(-2f, -1.5f, -2f) + speech + listOf(-0.5f, 9f, 11f) + List(10) { -10f }
+        val gate = PocketEosGate(framesAfterEos = 3, threshold = -1f, minFrame = 6)
+        assertEquals(46, framesRendered(gate, logits))
+        assertEquals(43, gate.firedAt)
+        assertEquals(emptyList<Pair<Int, Float>>(), gate.rejected)
+    }
+
+    @Test
+    fun `a small model's bundle ignores an end before frame 6`() {
+        // A short text's model can fire on its first frames; 4.x counts EOS only from frame 6.
+        val logits = listOf(-8f, 5f, 9f, -9f, -9f, -9f, -9f, -0.5f, 10f) + List(10) { -10f }
+        val gate = PocketEosGate(framesAfterEos = 5, threshold = -1f, minFrame = 6)
+        assertEquals(12, framesRendered(gate, logits))
+        assertEquals(7, gate.firedAt)
+    }
+
+    @Test
+    fun `at a small model's real end the gate stops where the plain 4x rule does`() {
+        // #219's desktop traces: the logit passed -1, then reached +5.2 or more within 3 frames, every time.
+        val logits = speech + listOf(-0.4f, 5.2f, 12f) + List(10) { -10f }
+        val gated = PocketEosGate(framesAfterEos = 3, threshold = -1f, minFrame = 6)
+        val plain = PocketEosGate(framesAfterEos = 3, confirmLogit = -1f, threshold = -1f, minFrame = 6)
+        assertEquals(framesRendered(plain, logits), framesRendered(gated, logits))
+        assertEquals(20, gated.firedAt)
+    }
 }
