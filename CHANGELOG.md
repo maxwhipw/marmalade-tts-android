@@ -217,6 +217,11 @@ phone carries a watermark.
   when the model signals it only briefly (#221): in about 4 to 10% of
   sentences, depending on the text, about a second of near-silence had
   played first.
+- **Pocket TTS no longer stops dead on a breath after a short sentence**
+  (#223). After a sentence of up to four words ("Good morning." with a pause
+  between sentences set, a short label read by a screen reader), a voice
+  sometimes began a breath or a sound near full loudness, and it was cut off
+  abruptly. Each piece of speech now ends with a short fade.
 - **English text keeps its period at the end of the line on Hebrew, Arabic
   and Persian phones** (#161). The app isn't translated into those languages,
   so it shows English there, but its text was laid out right to left with the
