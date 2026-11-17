@@ -1040,6 +1040,26 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     - **Threshold and first frame come from the bundle** (#219):
       `eos_threshold` / `min_frames_before_eos` (−4 / 0 unless a bundle says
       otherwise; the small English models −1 / 6, see Small Pocket below).
+  - **Each mini-chunk ends with a 40 ms fade-out** (#223, `pocket/PocketChunkFade`).
+    Nothing else smooths a join: every chunk is decoded from a fresh mimi
+    state, and its last sample is followed directly by the next chunk's first
+    or by the alias's pause. A chunk of up to 4 words keeps 5 frames after its
+    EOS crossing (`framesAfterEosFor`), and in the last 2 of them the model
+    often starts something new near speech level (Whisper hears "no", "good",
+    a syllable), which then stopped dead. Desktop port, English, temperature
+    0.3, 7 voices × 4 lines × 20 seeds (classicwizard from its clip, the rest
+    APK latents): 9 of 140 such chunks ended at speech level (alba 5/20, jeff
+    3/20, stephen 1/20), all with the burst in frames +3/+4; 0 of 3,080 longer
+    chunk ends (3 frames after the crossing). At 0.7 also a few long chunks
+    (7 of 440). With the fade: 0 at both. The fade lies inside the last frame,
+    2+ frames after the crossing, so no stop moves; Whisper heard every word of
+    the line in all 46 checked renders before and after. The burst itself
+    stays, fading instead of stopping. This geometry is any short chunk:
+    "Good morning." apart under an alias's pause, French and Portuguese short
+    openings (#195), a short request (a screen reader's label). Slices are
+    sent as they decode and a chunk's end is known only on its last, possibly
+    empty, decode job, so `SliceDecoder` holds each slice's last 40 ms back
+    into the next one. Scripts and data: `~/coding/scratch/c223/` on the hub.
   - **The merge rule and short openings** (#195, `pocketOuterChunks`):
     sentences under 40 characters merge with the next (`POCKET_MIN_CHARS_PER_CHUNK`),
     so "Bonjour. Aujourd'hui, …" reached the model as one chunk, and the
