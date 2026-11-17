@@ -3,6 +3,7 @@ package app.marmalade.tts.install
 import android.util.Log
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.SmallPocket
 import app.marmalade.tts.engine.BuildTypeEngines
 import app.marmalade.tts.engine.pocket.PocketVoiceFiles
 import app.marmalade.tts.engine.pocket.PocketVoiceLatents
@@ -1746,6 +1747,8 @@ open class EngineInstaller @Inject constructor(
         return when (descriptor.name) {
             "pocket-tts-en-v2026_04", "pocket-tts-en-v2026_04-dev", in PocketLanguages.engineNames ->
                 verifyPocketLayout(dir, PocketLanguages.defaultVoiceKeyFor(descriptor.name))
+            // No encoder may ship with the small models (#219, Max on #174).
+            SmallPocket.ENGINE -> verifyPocketLayout(dir, PocketVoiceFiles.DEFAULT_KEY, encoderAllowed = false)
             "kitten-direct-v0_8"       -> verifyKittenDirectLayout(dir)
             // Unknown engine — no layout we know how to verify. Treat as
             // corrupt so the UI steers the user to reinstall rather than
@@ -1826,7 +1829,7 @@ open class EngineInstaller @Inject constructor(
      * the speaker projection that turns the APK's shared latents into this
      * engine's voices.
      */
-    private fun verifyPocketLayout(dir: File, defaultVoiceKey: String): InstallState {
+    private fun verifyPocketLayout(dir: File, defaultVoiceKey: String, encoderAllowed: Boolean = true): InstallState {
         // Always-present, variant-independent files. The 5 ONNX filenames are
         // variant-specific (declared in bundle.json's `onnx_files` block) and
         // checked separately below.
@@ -1843,6 +1846,7 @@ open class EngineInstaller @Inject constructor(
         val bundleSpec = runCatching {
             app.marmalade.tts.engine.pocket.PocketBundle.load(File(dir, "bundle.json"))
         }.getOrNull() ?: return InstallState.Corrupt
+        if (!encoderAllowed && PocketVoiceFiles.hasEncoder(dir, bundleSpec)) return InstallState.Corrupt
         val onnxFiles = bundleSpec.onnxFiles
         val onnxNames = listOfNotNull(
             onnxFiles.textConditioner,

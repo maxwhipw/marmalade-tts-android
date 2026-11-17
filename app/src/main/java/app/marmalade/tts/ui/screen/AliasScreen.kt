@@ -97,6 +97,7 @@ import app.marmalade.tts.data.Expressiveness
 import app.marmalade.tts.data.SentencePause
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.PocketDevVoiceCatalog
+import app.marmalade.tts.data.SmallPocket
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VoicePath
 import app.marmalade.tts.data.db.VoiceMeta
@@ -1413,6 +1414,7 @@ private val PHONEMIZATION_ENGINES: Set<String> = setOf(
     KittenDirectVoiceCatalog.ENGINE,
     PocketVoiceCatalog.ENGINE,
     PocketDevVoiceCatalog.ENGINE,
+    SmallPocket.ENGINE,
 )
 
 /**

@@ -5,6 +5,7 @@ import app.marmalade.tts.BuildConfig
 import app.marmalade.tts.R
 import app.marmalade.tts.data.PocketLanguage
 import app.marmalade.tts.data.PocketLanguages
+import app.marmalade.tts.data.SmallPocket
 
 // -----------------------------------------------------------------------------
 // Data flow
@@ -511,6 +512,41 @@ object EngineCatalog {
     )
 
     /**
+     * Small Pocket ([SmallPocket], #219): one of Kyutai's small English Pocket
+     * models, run by the production PocketEngine, the size [SmallPocket.SIZE]
+     * picks. Developer-only and F-Droid-only while Max decides the size, the
+     * name and Kitten's replacement voices (#213), so the Play build and the
+     * user-facing lists don't change. It borrows English Pocket's copy and
+     * licence lines (no new strings yet); the name is a working label.
+     * Quality is provisional until Max grades it.
+     */
+    private val POCKET_TTS_EN_SMALL: EngineDescriptor = SmallPocket.size.let { size ->
+        EngineDescriptor(
+            name = SmallPocket.ENGINE,
+            displayName = "Pocket TTS ${size.label}",
+            releaseName = "Pocket TTS ${size.label} (English, 2026-10)",
+            descriptionRes = R.string.engine_pocket_desc,
+            downloadSizeBytes = size.sizeBytes,
+            installedSizeBytes = size.installedSizeBytes,
+            isRecommended = false,
+            developerOnly = true,
+            archive = EngineArchive(
+                url = "https://github.com/maxwhipw/marmalade-tts-android-engines/releases/download/${PocketBundleReleases.TAG}/${size.file}",
+                sha256 = size.sha256,
+                sizeBytes = size.sizeBytes,
+                archiveRoot = "pocket-tts-en-small-${size.key}/",
+            ),
+            licenseNotice = "LICENSES/pocket-tts.md",
+            licenseSummaryRes = R.string.engine_pocket_license,
+            taglineRes = R.string.engine_pocket_tagline,
+            speedTier = size.speedTier,
+            quality = QualityGrade.GOOD,
+            languageCodes = listOf("en"),
+            fdroidOnly = true,
+        )
+    }
+
+    /**
      * VITS Marmalade v1 (`vits-marmalade-v1`) — Marmalade's own direct-ORT
      * runtime for Piper-class single-speaker VITS checkpoints, with one
      * downloadable [VoicePack] per language (see [VoicePackCatalog]).
@@ -581,6 +617,7 @@ object EngineCatalog {
         POCKET_TTS_EN,
     ) + POCKET_TTS_LANGUAGES + listOf(
         POCKET_TTS_EN_DEV,
+        POCKET_TTS_EN_SMALL,
         VITS_MARMALADE,
     )
 

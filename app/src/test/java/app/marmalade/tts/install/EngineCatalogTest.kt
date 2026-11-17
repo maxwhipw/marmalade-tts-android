@@ -56,6 +56,8 @@ class EngineCatalogTest {
                 // Developer-only clean-room Pocket (diagnostic; shares the
                 // production Pocket bundle payload).
                 "pocket-tts-en-v2026_04-dev",
+                // Small Pocket (#219): developer-only until Max settles size and name.
+                "pocket-tts-en-small",
                 // Developer-only while the pack UI is built out; pack-based,
                 // so its archive/sizes mirror its default voice pack.
                 "vits-marmalade-v1",
@@ -83,6 +85,8 @@ class EngineCatalogTest {
                 "pocket-tts-hi" to "Pocket TTS Hindi",
                 "pocket-tts-ja" to "Pocket TTS Japanese",
                 "pocket-tts-en-v2026_04-dev" to "Pocket TTS Clean",
+                // A working label for the developer-mode engine (#219); Max names it before users see it.
+                "pocket-tts-en-small" to "Pocket TTS 7M",
                 "vits-marmalade-v1" to "VITS Marmalade",
             ),
             EngineCatalog.all.associate { it.name to it.displayName },
@@ -117,19 +121,20 @@ class EngineCatalogTest {
 
     @Test
     fun developerOnlyFlagsTheDiagnosticEngines() {
-        // Developer-only = just the clean-room Pocket diagnostic engine now.
+        // Developer-only = the clean-room Pocket diagnostic engine, and small
+        // Pocket (#219) while Max settles its size and name.
         // VITS Marmalade went user-visible for v1.1 (Max, 2026-09-22) — it
         // ships one reviewed pack (Jenny) and gates the rest per-pack via
         // VoicePack.released, so the engine itself no longer needs to hide.
         // The production direct-ORT engines + Pocket + VITS stay visible;
         // visibleTo(false) must drop exactly the one diagnostic engine.
         assertEquals(
-            setOf("pocket-tts-en-v2026_04-dev"),
+            setOf("pocket-tts-en-v2026_04-dev", "pocket-tts-en-small"),
             EngineCatalog.developerOnlyNames,
         )
         assertEquals(
-            "visibleTo(false) drops the developer-only engine",
-            EngineCatalog.all.size - 1,
+            "visibleTo(false) drops the developer-only engines",
+            EngineCatalog.all.size - 2,
             EngineCatalog.visibleTo(showDeveloper = false, flavor = "fdroid").size,
         )
         // visibleTo(true) keeps every engine but sorts the developer-only
@@ -151,10 +156,11 @@ class EngineCatalogTest {
     fun onlyThePocketDevTwinIsFdroidOnly_pocketShipsOnBothFlavors() {
         // Max, 2026-09-06: the Play catalog is quality-controlled. Pocket
         // reached Play on 2026-10-09 (issue #29); its diagnostic twin stays
-        // F-Droid-only. Both engines stay resolvable via byName so nothing
-        // on disk ever orphans.
+        // F-Droid-only, as does small Pocket while it's in developer mode
+        // (#219), so the Play build doesn't change. All stay resolvable via
+        // byName so nothing on disk ever orphans.
         assertEquals(
-            setOf("pocket-tts-en-v2026_04-dev"),
+            setOf("pocket-tts-en-v2026_04-dev", "pocket-tts-en-small"),
             EngineCatalog.all.filter { it.fdroidOnly }.map { it.name }.toSet(),
         )
         for (showDeveloper in listOf(false, true)) {
@@ -416,7 +422,10 @@ class EngineCatalogTest {
             // PROVISIONAL (#68, 2026-10-24; hi and ja #172, 2026-11-10): Max has not
             // graded the Pocket languages yet. Replace with his grades, then drop this comment.
             "pocket-tts-$it" to QualityGrade.GOOD
-        }
+        } + mapOf(
+            // PROVISIONAL (#219, 2026-11-16): small Pocket is ungraded; Max picks its size by ear first.
+            "pocket-tts-en-small" to QualityGrade.GOOD,
+        )
         assertEquals(expected, EngineCatalog.all.associate { it.name to it.quality })
         // Pocket fills the meter; Kitten is one below, VITS two.
         assertEquals(4, QualityGrade.EXCELLENT.meterFill)
