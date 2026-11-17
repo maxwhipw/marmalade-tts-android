@@ -25,6 +25,12 @@ its entry here in the same change.
   with **own voices** (`PocketOwnVoice`: consented presets, their own credits
   and default, #172). Code: `PocketLanguage` in `data/PocketLanguages.kt`.
   "Pocket" alone means the English one.
+- **Small Pocket.** One of Kyutai's small English Pocket models (18M, 7M or
+  2M parameters), run by the same Pocket engine as its own engine
+  (`pocket-tts-en-small`), the planned replacement for Kitten (#219).
+  **Size** means which of the three; the app downloads one, picked by
+  `SmallPocket.SIZE`. Developer mode only for now; never carries a voice
+  encoder. Code: `data/SmallPocket.kt`.
 - **Shared voice.** A voice every Pocket engine can speak with (#175): one
   consented reference recording, shipped once as a **voice latent** and
   turned into each engine's voice by that engine's speaker projection. Same

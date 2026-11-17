@@ -133,8 +133,9 @@ enum class SpeedTier(val meterFill: Int) {
  *                             when the phone check gives no speed verdict
  *                             ([app.marmalade.tts.perf.LanguageRecommender]).
  *                             Kitten, the fastest engine and smallest download.
- * @property developerOnly     True for diagnostic engines (currently the
- *                             Pocket clean-reference build) that aren't
+ * @property developerOnly     True for diagnostic or unreleased engines
+ *                             (the Pocket clean-reference build; Small
+ *                             Pocket while Max decides it, #219) that aren't
  *                             meant for normal users. Hidden from the
  *                             user-facing engine lists (manage screen,
  *                             onboarding, alias + voice pickers) unless the
@@ -184,8 +185,9 @@ data class EngineDescriptor(
     /**
      * F-Droid-flavor exclusive: hidden from every user-facing list in the
      * Play build (Max, 2026-09-06 — the Play catalog is held to a tighter
-     * quality bar). Only the Pocket developer twin carries it since Pocket
-     * itself reached Play (Max, 2026-10-09, issue #29). Routing via
+     * quality bar). The Pocket developer twin carries it since Pocket
+     * itself reached Play (Max, 2026-10-09, issue #29), and Small Pocket
+     * while it's developer-only (#219). Routing via
      * [EngineCatalog.byName] still resolves it, so nothing breaks if such
      * an engine is ever present on disk.
      */
@@ -651,7 +653,7 @@ object EngineCatalog {
      * Whether the developer-mode setting reveals anything in [flavor]: a
      * developer-only engine that [visibleTo] shows there, or unreleased voice
      * packs ([VoicePackCatalog.showsUnreleased]). In the Play build neither
-     * applies (the only developer engine is fdroidOnly), so Settings hides a
+     * applies (every developer engine is fdroidOnly), so Settings hides a
      * toggle that would do nothing.
      */
     fun developerModeRevealsAnything(flavor: String = BuildConfig.FLAVOR): Boolean =
