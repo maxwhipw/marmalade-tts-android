@@ -1021,6 +1021,22 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
       - No higher floor separates the two shapes: Japanese plateaus that
         reach a real end go down to −3.97.
       - Scripts and data: `~/coding/scratch/c207/` on the hub.
+    - **Pocket Japanese ends on its first crossing** (#221,
+      `PocketLanguage.endsOnFirstEos`, `PocketEosGate.confirmLogitFor`): its
+      real ends also come as a 1–2 frame spike that falls back below −4, which
+      the gate ignored, and the chunk ran on to a later crossing. ≥ 0.64 s late
+      (mean 1 s, max 2.7 s): 270 of #207's 7,500 desktop renders (3.6%), 118 of
+      1,200 with a short opening merged in ("はい。", "本当？", "三時です。"; 9.8%),
+      3 of 49 on the 6a (#218). Whisper on each render cut at crossing + 5:
+      all 544 desktop crossings the gate ignored were the real end (#207's
+      own "anil seed 15 mid-text" trace too), none mid-text, so 0 new early
+      stops; 523 stops move 3–34 frames earlier (median 10).
+      - Why not a shared rule: #101's pt has mid-text spikes that look like
+        Japanese ends in height, position and the logit after them (emulator
+        alba_s01_t3: −2.8, then −5.6 for 4 frames, 12 frames before "três";
+        alba_s13: a spike at 4 frames per token). So every other language, and
+        the small English models, keep the gate exactly as before.
+      - Scripts and data: `~/coding/scratch/c221/` on the hub.
     - **Threshold and first frame come from the bundle** (#219):
       `eos_threshold` / `min_frames_before_eos` (−4 / 0 unless a bundle says
       otherwise; the small English models −1 / 6, see Small Pocket below).

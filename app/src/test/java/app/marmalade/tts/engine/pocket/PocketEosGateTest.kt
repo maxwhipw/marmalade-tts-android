@@ -54,7 +54,8 @@ class PocketEosGateTest {
 
     @Test
     fun `a crossing that dips below the threshold inside the window is still ignored`() {
-        // Pocket Japanese (#207, anil, seed 15): a crossing mid-text that sinks on its third frame, then the real end.
+        // A crossing that sinks on its third frame, then a later one that holds. The shape is Pocket Japanese's (#207,
+        // anil, seed 15), where the first crossing turned out to be the real end too (#221: Japanese now ends on it).
         val logits = speech + listOf(-1.37f, -3.63f, -5.48f) + speech + listOf(-0.71f, -0.12f, -0.27f) + List(20) { -1f }
         val gate = PocketEosGate(framesAfterEos = 5)
         assertEquals(48, framesRendered(gate, logits))
