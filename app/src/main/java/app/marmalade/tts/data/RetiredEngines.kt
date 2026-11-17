@@ -83,7 +83,7 @@ internal fun pocketRetirement(target: String): Retirement {
  */
 internal val allRetirements: Map<String, Retirement> =
     (
-        PocketVoiceCatalog.retiredVoices + PocketDevVoiceCatalog.retiredVoices +
+        PocketVoiceCatalog.retiredVoices + PocketDevVoiceCatalog.retiredVoices + SmallPocket.retiredVoices +
             PocketLanguages.all.fold(emptyMap<String, String>()) { acc, language -> acc + language.retiredVoices } +
             SharedVoices.retiredVoices
         ).mapValues { (_, to) -> pocketRetirement(to) } +
@@ -99,7 +99,7 @@ internal val allRetirements: Map<String, Retirement> =
  * Runs with the reseed.
  */
 internal suspend fun pruneWithdrawnPocketVoices(voices: VoiceMetaDao, retired: Set<String> = allRetirements.keys) {
-    for (engine in SharedVoices.engines) {
+    for (engine in SharedVoices.engines + SmallPocket.ENGINE) {
         val offered = PocketVoiceFiles.offeredKeys(engine)
         voices.getByEngine(engine).first()
             .filter { row -> row.id.substringAfter(':') !in offered && row.id !in retired }
@@ -127,7 +127,7 @@ internal fun canSpeakOnDisk(filesDir: File, voiceId: String): Boolean {
     val dir = File(filesDir, "engines/$engine")
     if (engine.isEmpty() || !dir.isDirectory) return false
     return when {
-        PocketLanguages.isPocket(engine) || engine == PocketDevVoiceCatalog.ENGINE ->
+        PocketLanguages.isPocket(engine) || engine == PocketDevVoiceCatalog.ENGINE || engine == SmallPocket.ENGINE ->
             PocketVoiceFiles.has(dir, voiceId.substringAfter(':'))
         engine == VitsVoiceCatalog.ENGINE ->
             VitsVoiceCatalog.packIdOf(voiceId)?.let { File(dir, "packs/$it").isDirectory } == true

@@ -200,8 +200,9 @@ dependency and no paywall (the Pro IAP was removed in 1.0.0-beta.1).
 Neither flavor has its own source set. The only differences are driven
 by `BuildConfig.FLAVOR`:
 
-- **Engine catalog:** engines marked `fdroidOnly` (today only the Pocket
-  developer twin; Pocket itself ships on both since 2026-10-09) are hidden
+- **Engine catalog:** engines marked `fdroidOnly` (today the Pocket
+  developer twin and, while it's in developer mode, Small Pocket (#219);
+  Pocket itself ships on both since 2026-10-09) are hidden
   from every user-facing list in the Play build, so its catalog matches
   its store listing. Routing still resolves them by name
   (`EngineCatalog.visibleTo` vs `byName`).

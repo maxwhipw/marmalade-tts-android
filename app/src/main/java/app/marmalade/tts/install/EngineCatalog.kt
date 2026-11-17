@@ -5,6 +5,7 @@ import app.marmalade.tts.BuildConfig
 import app.marmalade.tts.R
 import app.marmalade.tts.data.PocketLanguage
 import app.marmalade.tts.data.PocketLanguages
+import app.marmalade.tts.data.SmallPocket
 
 // -----------------------------------------------------------------------------
 // Data flow
@@ -132,8 +133,9 @@ enum class SpeedTier(val meterFill: Int) {
  *                             when the phone check gives no speed verdict
  *                             ([app.marmalade.tts.perf.LanguageRecommender]).
  *                             Kitten, the fastest engine and smallest download.
- * @property developerOnly     True for diagnostic engines (currently the
- *                             Pocket clean-reference build) that aren't
+ * @property developerOnly     True for diagnostic or unreleased engines
+ *                             (the Pocket clean-reference build; Small
+ *                             Pocket while Max decides it, #219) that aren't
  *                             meant for normal users. Hidden from the
  *                             user-facing engine lists (manage screen,
  *                             onboarding, alias + voice pickers) unless the
@@ -183,8 +185,9 @@ data class EngineDescriptor(
     /**
      * F-Droid-flavor exclusive: hidden from every user-facing list in the
      * Play build (Max, 2026-09-06 — the Play catalog is held to a tighter
-     * quality bar). Only the Pocket developer twin carries it since Pocket
-     * itself reached Play (Max, 2026-10-09, issue #29). Routing via
+     * quality bar). The Pocket developer twin carries it since Pocket
+     * itself reached Play (Max, 2026-10-09, issue #29), and Small Pocket
+     * while it's developer-only (#219). Routing via
      * [EngineCatalog.byName] still resolves it, so nothing breaks if such
      * an engine is ever present on disk.
      */
@@ -511,6 +514,41 @@ object EngineCatalog {
     )
 
     /**
+     * Small Pocket ([SmallPocket], #219): one of Kyutai's small English Pocket
+     * models, run by the production PocketEngine, the size [SmallPocket.SIZE]
+     * picks. Developer-only and F-Droid-only while Max decides the size, the
+     * name and Kitten's replacement voices (#213), so the Play build and the
+     * user-facing lists don't change. It borrows English Pocket's copy and
+     * licence lines (no new strings yet); the name is a working label.
+     * Quality is provisional until Max grades it.
+     */
+    private val POCKET_TTS_EN_SMALL: EngineDescriptor = SmallPocket.size.let { size ->
+        EngineDescriptor(
+            name = SmallPocket.ENGINE,
+            displayName = "Pocket TTS ${size.label}",
+            releaseName = "Pocket TTS ${size.label} (English, 2026-10)",
+            descriptionRes = R.string.engine_pocket_desc,
+            downloadSizeBytes = size.sizeBytes,
+            installedSizeBytes = size.installedSizeBytes,
+            isRecommended = false,
+            developerOnly = true,
+            archive = EngineArchive(
+                url = "https://github.com/maxwhipw/marmalade-tts-android-engines/releases/download/${PocketBundleReleases.TAG}/${size.file}",
+                sha256 = size.sha256,
+                sizeBytes = size.sizeBytes,
+                archiveRoot = "pocket-tts-en-small-${size.key}/",
+            ),
+            licenseNotice = "LICENSES/pocket-tts.md",
+            licenseSummaryRes = R.string.engine_pocket_license,
+            taglineRes = R.string.engine_pocket_tagline,
+            speedTier = size.speedTier,
+            quality = QualityGrade.GOOD,
+            languageCodes = listOf("en"),
+            fdroidOnly = true,
+        )
+    }
+
+    /**
      * VITS Marmalade v1 (`vits-marmalade-v1`) — Marmalade's own direct-ORT
      * runtime for Piper-class single-speaker VITS checkpoints, with one
      * downloadable [VoicePack] per language (see [VoicePackCatalog]).
@@ -581,6 +619,7 @@ object EngineCatalog {
         POCKET_TTS_EN,
     ) + POCKET_TTS_LANGUAGES + listOf(
         POCKET_TTS_EN_DEV,
+        POCKET_TTS_EN_SMALL,
         VITS_MARMALADE,
     )
 
@@ -614,7 +653,7 @@ object EngineCatalog {
      * Whether the developer-mode setting reveals anything in [flavor]: a
      * developer-only engine that [visibleTo] shows there, or unreleased voice
      * packs ([VoicePackCatalog.showsUnreleased]). In the Play build neither
-     * applies (the only developer engine is fdroidOnly), so Settings hides a
+     * applies (every developer engine is fdroidOnly), so Settings hides a
      * toggle that would do nothing.
      */
     fun developerModeRevealsAnything(flavor: String = BuildConfig.FLAVOR): Boolean =

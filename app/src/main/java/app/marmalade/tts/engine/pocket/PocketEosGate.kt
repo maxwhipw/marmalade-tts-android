@@ -22,17 +22,25 @@ package app.marmalade.tts.engine.pocket
  * ignored crossings are one-frame spikes: every one of #101's fell back to
  * −8.5 or lower inside the window.
  *
+ * The small English models (#219) end on pocket-tts 4.x's rule: [threshold]
+ * −1, no crossing before frame [minFrame] 6. The gate runs on top with those
+ * values: on 240 desktop chunks (2M, 7M, 18M, 16 sentences, 5 seeds) every
+ * crossing reached [confirmLogit] within the window (lowest peak +5.2), so it
+ * stopped on the plain rule's frame every time.
+ *
  * Numbers and the higher levels that were measured: REPO-MAP, Pocket section.
  */
 internal class PocketEosGate(
     private val framesAfterEos: Int,
     private val confirmLogit: Float = CONFIRM_LOGIT,
+    private val threshold: Float = THRESHOLD,
+    private val minFrame: Int = 0,
 ) {
     /** The crossing that ended the chunk; -1 until one is confirmed. */
     var firedAt = -1
         private set
 
-    /** Crossings ignored because the logit fell back below [THRESHOLD] short of [confirmLogit], with their peak, for the log. */
+    /** Crossings ignored because the logit fell back below [threshold] short of [confirmLogit], with their peak, for the log. */
     val rejected = ArrayList<Pair<Int, Float>>(0)
 
     // The confirmation must land before the chunk would stop.
@@ -44,7 +52,7 @@ internal class PocketEosGate(
     fun onFrame(frame: Int, logit: Float): Boolean {
         if (firedAt < 0) {
             if (candidateAt < 0) {
-                if (logit > THRESHOLD) {
+                if (frame >= minFrame && logit > threshold) {
                     candidateAt = frame
                     peak = logit
                     low = logit
@@ -55,7 +63,7 @@ internal class PocketEosGate(
             }
             if (candidateAt >= 0) {
                 val windowDone = frame - candidateAt + 1 >= window
-                if (peak >= confirmLogit || (windowDone && low > THRESHOLD)) {
+                if (peak >= confirmLogit || (windowDone && low > threshold)) {
                     firedAt = candidateAt
                 } else if (windowDone) {
                     rejected.add(candidateAt to peak)
@@ -67,10 +75,10 @@ internal class PocketEosGate(
     }
 
     companion object {
-        /** Raw `eos_logit` threshold from the export wrapper (upstream's default). */
+        /** Raw `eos_logit` threshold of the 100M models' export wrapper (upstream's default then); a bundle may say another. */
         const val THRESHOLD = -4.0f
 
-        /** Frames, counting the crossing, in which the logit must reach [confirmLogit] or stay above [THRESHOLD]. */
+        /** Frames, counting the crossing, in which the logit must reach [confirmLogit] or stay above the threshold. */
         const val WINDOW = 3
 
         /**

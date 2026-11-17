@@ -23,14 +23,16 @@ object PocketMimiBatch {
     fun maxExactBatch(capacity: Int): Int = ((capacity - (CONTEXT - 1)) / STEPS_PER_FRAME).coerceAtLeast(1)
 
     /**
-     * The ring capacity: the time axis of the decoder's 5-D attention caches
-     * (the encoder transformer's, which the decoder only passes through, don't count).
+     * The ring capacity: the time axis [axis] of the decoder's 5-D attention
+     * caches (the encoder transformer's, which the decoder only passes
+     * through, don't count). [PocketBundle.mimiRingAxis]: 3 in the 100M
+     * exports (`[2,1,8,1000,64]`), 2 in the small models' (`[2,1,1000,4,32]`, #219).
      */
-    fun ringCapacity(manifest: List<PocketBundle.StateSpec>): Int =
+    fun ringCapacity(manifest: List<PocketBundle.StateSpec>, axis: Int = PocketBundle.MIMI_RING_AXIS): Int =
         manifest.filter {
             it.dtype == PocketBundle.StateDtype.FLOAT32 && it.shape.size == 5 && !it.path.startsWith("encoder")
         }
-            .minOfOrNull { it.shape[3].toInt() }
+            .minOfOrNull { it.shape[axis].toInt() }
             ?: error("mimi state manifest has no attention cache")
 
     /** Split [numFrames] into consecutive runs of at most [batch] frames. */
@@ -90,16 +92,20 @@ object PocketCacheShapes {
         manifest.map { if (isCache(it)) it.withAxis(2, len) else it }
 
     /**
-     * mimi's decoder attention rings `[2,1,8,cap,64]` at [capacity]; the
-     * encoder transformer's caches, which the decoder graph only passes
-     * through, at length 0.
+     * mimi's decoder attention rings (`[2,1,8,cap,64]`, the ring on [axis]) at
+     * [capacity]; the encoder transformer's caches, which the decoder graph
+     * only passes through, at length 0.
      */
-    fun mimi(manifest: List<PocketBundle.StateSpec>, capacity: Int): List<PocketBundle.StateSpec> =
+    fun mimi(
+        manifest: List<PocketBundle.StateSpec>,
+        capacity: Int,
+        axis: Int = PocketBundle.MIMI_RING_AXIS,
+    ): List<PocketBundle.StateSpec> =
         manifest.map {
             when {
                 !isCache(it) -> it
-                it.path.startsWith("encoder") -> it.withAxis(3, 0)
-                else -> it.withAxis(3, capacity)
+                it.path.startsWith("encoder") -> it.withAxis(axis, 0)
+                else -> it.withAxis(axis, capacity)
             }
         }
 }

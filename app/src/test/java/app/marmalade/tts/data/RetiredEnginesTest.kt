@@ -389,7 +389,7 @@ class RetiredEnginesTest {
         fun genderOf(voiceId: String): String? {
             val engine = voiceId.substringBefore(':')
             return when {
-                PocketLanguages.isPocket(engine) || engine == PocketDevVoiceCatalog.ENGINE ->
+                PocketLanguages.isPocket(engine) || engine == PocketDevVoiceCatalog.ENGINE || engine == SmallPocket.ENGINE ->
                     requireNotNull(SharedVoices.byKey(voiceId.substringAfter(':'))) { "unknown voice $voiceId" }.gender
                 engine == KittenDirectVoiceCatalog.ENGINE ->
                     KittenDirectVoiceCatalog.voices.single { it.id == voiceId }.gender
@@ -400,7 +400,8 @@ class RetiredEnginesTest {
         assertEquals(11 + 4 + 1 + 1 + 2 + 1 + 4 + 1 + 4, kokoroWomen.size)
         // Pocket's VCTK voices are women's (seeded "female", ~214/164/211 Hz, until #160), on every engine that had them.
         val vctkWomen = allRetirements.filterKeys { it.substringAfter(':') in PocketVoiceCatalog.VCTK_VOICE_KEYS }
-        assertEquals(3 * (2 + PocketLanguages.all.count { it.ownVoices.isEmpty() }), vctkWomen.size)
+        // English Pocket, its developer twin, small Pocket (#219) and the Kyutai languages.
+        assertEquals(3 * (3 + PocketLanguages.all.count { it.ownVoices.isEmpty() }), vctkWomen.size)
         for ((from, retirement) in kokoroWomen + vctkWomen) {
             for (to in listOf(retirement.target) + retirement.fallbacks + Retirement.LAST_RESORT) {
                 assertTrue("$from may resolve to $to", genderOf(to) != "male")
@@ -634,15 +635,15 @@ class RetiredEnginesTest {
     @Test
     fun `every catalog's retired voices are applied at start`() {
         assertEquals(
-            PocketVoiceCatalog.retiredVoices + PocketDevVoiceCatalog.retiredVoices +
+            PocketVoiceCatalog.retiredVoices + PocketDevVoiceCatalog.retiredVoices + SmallPocket.retiredVoices +
                 PocketLanguages.all.flatMap { it.retiredVoices.entries }.associate { it.toPair() } +
                 VitsVoiceCatalog.retiredVoices + RetiredKokoro.retirements.mapValues { it.value.target },
             allRetiredVoices,
         )
         // Every replacement is a voice its catalog still offers.
         val offered = (
-            PocketVoiceCatalog.voices + PocketDevVoiceCatalog.voices + PocketLanguages.all.flatMap { it.voices } +
-                VitsVoiceCatalog.voices
+            PocketVoiceCatalog.voices + PocketDevVoiceCatalog.voices + SmallPocket.voices +
+                PocketLanguages.all.flatMap { it.voices } + VitsVoiceCatalog.voices
             ).map { it.id }.toSet()
         for ((from, to) in allRetiredVoices) {
             assertTrue(from, to in offered)

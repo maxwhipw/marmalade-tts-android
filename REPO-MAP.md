@@ -1021,6 +1021,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
       - No higher floor separates the two shapes: Japanese plateaus that
         reach a real end go down to −3.97.
       - Scripts and data: `~/coding/scratch/c207/` on the hub.
+    - **Threshold and first frame come from the bundle** (#219):
+      `eos_threshold` / `min_frames_before_eos` (−4 / 0 unless a bundle says
+      otherwise; the small English models −1 / 6, see Small Pocket below).
   - **The merge rule and short openings** (#195, `pocketOuterChunks`):
     sentences under 40 characters merge with the next (`POCKET_MIN_CHARS_PER_CHUNK`),
     so "Bonjour. Aujourd'hui, …" reached the model as one chunk, and the
@@ -1249,23 +1252,76 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
       until Max's yes and the upload, those downloads 404.
     - **6a**: in-app RTF ~0.42–0.55 (both), first sound ~0.35–0.6 s; in
       #165's standalone C++ runtime Hindi ran at 0.30, Japanese 0.46.
-  - **Kyutai's small English models** (#174, none in the app yet:
-    `english_{18m,7m,2m}[_refl]_2026-10` in the ungated repo) export to the
-    same five graph names, but PocketEngine would need changes: the model
-    width is 512/224/112, not 1024; the flow head is one pass (18m/7m
-    "drifting", 2m "pointwise"), wrapped as `x + flow_dir`; the conditioning
-    output is 64 wide; 2m has its own smaller Mimi decoder (17 state slots,
-    not 33); and pocket-tts 4.x's rules apply (temperature 0.3, EOS logit
-    > −1 counted only from frame 6, frame cap `ceil((tokens/3 + 2) × 12.5)`,
-    no space padding). The `_refl` twins retrain only the backbone. The
-    ungated weights zero the Mimi encoder; Silencio-2's checkpoint (CC BY)
-    carries the same small-codec encoder, which with each model's own
-    `speaker_proj` reproduces Kyutai's saved alba state to 1e-6, so donor
-    voices embed without the gated repo. Pixel 6a, standalone runtime with
-    the app's session plan: first sound ~45 ms (2m), ~70 (7m), ~95 (18m) vs
-    Kitten ~110–180; RTF 0.10 / 0.20 / 0.28 vs Kitten 0.15. Exports, tools
-    and numbers: `~/coding/scratch/engine-contenders-166/` (hub) and
-    `~/scratch/ec166/small-pocket/` (heavy-work box).
+  - **Small Pocket** (#219, `data/SmallPocket.kt`, engine `pocket-tts-en-small`,
+    `engine/PocketSmallEngine.kt`): Kyutai's small English models
+    (`english_{18m,7m,2m}_2026-10`, pocket-tts 4.x, ungated repo @ a7056f50),
+    the planned Kitten replacement for 1.4.0. **Developer-only and
+    F-Droid-only** for now (Play unchanged; not a system-TTS engine; not
+    `PocketLanguages.isPocket`, so no routing ranks it); the name ("Pocket TTS
+    7M"), the size and the Kitten voice mapping (#213) are Max's. The
+    production `PocketEngine` runs it; every size difference is in the
+    download's `bundle.json`, so the size is one value, `SmallPocket.SIZE`
+    (7M until Max picks), choosing a download from `SmallPocket.SIZES`, and any
+    size's download sideloaded into `engines/pocket-tts-en-small/` speaks with
+    no code change (checked on the 6a, all three, both ABIs). The keys:
+    - `conditioning_dim` is the model width (512 / 224 / 112: text embeddings,
+      BOS, voice embeddings, `speaker_proj.npy` `[32, d]`);
+      `flow_conditioning_dim` (64) is the flow head's `c`, read by
+      `readCapture` (defaults to `conditioning_dim`: the 100M models');
+    - `eos_threshold` −1 and `min_frames_before_eos` 6 (pocket-tts 4.x;
+      defaults −4 and 0) go into `PocketEosGate`. On 240 desktop chunks (3
+      sizes × 16 sentences × 5 seeds, temperature 0.3) the gate stopped on the
+      plain 4.x rule's frame every time: every crossing of −1 reached +5.2 or
+      more within 3 frames. 18M ran to the frame cap on 3 short inputs ("OK.",
+      "Yes. No. Maybe later."; ~2 s of run-on), 7M and 2M on none
+      (`~/coding/scratch/c219/tools/trace219.py`);
+    - `mimi_ring_axis` 2: the small decoders' caches are `[2,1,1000,heads,32]`
+      (2M has its own smaller decoder, 17 state slots; 18M/7M 33), while the
+      100M exports' ring is axis 3 (`PocketBundle.MIMI_RING_AXIS`). Reading
+      axis 3 took the 4 heads for the ring and decoded one frame per batch,
+      silently; with the key it is 46. `PocketMimiBatch.ringCapacity` and
+      `PocketCacheShapes.mimi` take the axis.
+    Flow head: one pass, already wrapped in the export as `x + flow_dir`, so
+    the engine's one Euler step (s=0, t=1) is exact. Text: English Pocket's
+    path and preprocessing profile (`EngineProfiles`); the bundle names no
+    `replace_characters`, so dashes fold to `-` as in English Pocket (4.x
+    would make them commas).
+    - **No encoder, ever** (Max on #174, 2026-11-10: Kyutai left cloning out
+      of the small models): `PocketEngine(…, encodesVoices = false)` refuses
+      a download holding one (`PocketVoiceFiles.hasEncoder`: `onnx_files`
+      names one, or any `*encoder*.onnx`), never encodes a WAV, and the
+      installer calls such a download Corrupt. Voices are English Pocket's
+      that have a shared latent (`SmallPocket.voices`), with its
+      retirements, credits and names under this engine's ids.
+    - **Downloads**: `scripts/voice-library/build_small_bundles.py` (build
+      machine) turns #174's exports (`~/scratch/ec166/small-pocket/bundles/`)
+      into `pocket-tts-en-small-<size>-v2026_11.tar.gz`, range-reading each
+      model's `speaker_proj_weight` and `bos_before_voice` from Kyutai's
+      safetensors and checking the export's BOS against it exactly; 18M int8
+      main + fp32 flow/decoder, 7M and 2M fp32 (#174: int8 cost them speaker
+      similarity). Staged in `~/coding/scratch/c219/bundles/` on the hub,
+      **not uploaded** (the catalog URL 404s until Max's yes; it points at
+      `PocketBundleReleases.TAG`). Sizes: 30.4 / 25.7 / 7.3 MB download, 36.8
+      / 29.3 / 8.9 MB installed.
+    - **Pixel 6a** (#174's standalone harness with the app's session plan,
+      Mary from the APK latent, temperature 0.3, medians of 2 ABAB rounds):
+      first sound short / 11-word / ~9 s line and RTF on the ~9 s line,
+      64-bit: 18M 85/78/99 ms, 0.25; 7M 70/69/75 ms, 0.17; 2M 39/43/43 ms,
+      0.09 (Kitten in #174's run ~110–180 ms, 0.15; Pocket 100M 127 ms, 0.48).
+      32-bit (`adb install --abi armeabi-v7a`, #216): 18M 117/126/184 ms,
+      0.37; 7M 86/100/106 ms, 0.30; 2M 47/57/53 ms, 0.15; all word for word
+      (Whisper). In 32-bit 7M's PSS grows ~250 → ~340 MB on a long line
+      (repeatable; not in 64-bit, nor for 18M or 2M; likely malloc without
+      ORT's 32-bit arena). In-app (EngineBenchService, screen-off foreground
+      service, raw text): it speaks in both ABIs at every size; 64-bit first
+      sound ~300–450 ms there (the first-slice hold), RTF 0.17–0.50.
+    - Earlier facts from #174 still hold: the `_refl` twins retrain only the
+      backbone and can't ship as is (their REFL reward model was trained on
+      non-commercial data); the ungated weights zero the Mimi encoder, and
+      Silencio-2's CC BY encoder is the same one, so a voice embeds without
+      the gated repo (the APK's latents already did). Exports, tools and
+      numbers: `~/coding/scratch/engine-contenders-166/` (hub) and
+      `~/scratch/ec166/small-pocket/` (heavy-work box; #166's, read only).
   - **Routing**: every language prefers its own Pocket (the preferred-engine
     switch, `PREFERRED_ENGINE`/`prefersPocket`, went with Kokoro in #209).
     `TtsLocales.defaultVoiceFor` ranks a language's preferred VITS pack, then

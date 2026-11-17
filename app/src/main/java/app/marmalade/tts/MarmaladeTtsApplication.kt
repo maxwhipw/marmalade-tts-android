@@ -4,6 +4,7 @@ import android.app.Application
 import android.util.Log
 import app.marmalade.tts.data.cloud.CloudProviderStore
 import app.marmalade.tts.data.PocketDevVoiceCatalog
+import app.marmalade.tts.data.SmallPocket
 import app.marmalade.tts.engine.BuildTypeEngines
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
@@ -176,6 +177,7 @@ class MarmaladeTtsApplication : Application() {
                 dao.upsertAll(PocketVoiceCatalog.voices)
                 PocketLanguages.all.forEach { dao.upsertAll(it.voices) }
                 dao.upsertAll(PocketDevVoiceCatalog.voices)
+                dao.upsertAll(SmallPocket.voices)
                 dao.upsertAll(VitsVoiceCatalog.voices)
                 // A shared voice that left the library (#175) loses its rows;
                 // its aliases move with the retirements below.

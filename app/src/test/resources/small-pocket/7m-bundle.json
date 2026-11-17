@@ -1,0 +1,669 @@
+{
+  "bundle_name": "pocket-tts-en-small-7m",
+  "language": "english_7m_2026-10",
+  "model": "kyutai/pocket-tts-without-voice-cloning languages/english_7m_2026-10",
+  "model_revision": "a7056f505a4a8ca72d8b5fb1440071d6f1a35739",
+  "sample_rate": 24000,
+  "frame_rate": 12.5,
+  "samples_per_frame": 1920,
+  "latent_dim": 32,
+  "conditioning_dim": 224,
+  "flow_conditioning_dim": 64,
+  "max_token_per_chunk": 50,
+  "insert_bos_before_voice": true,
+  "remove_semicolons": false,
+  "pad_with_spaces_for_short_inputs": false,
+  "model_recommended_frames_after_eos": null,
+  "eos_threshold": -1.0,
+  "min_frames_before_eos": 6,
+  "mimi_ring_axis": 2,
+  "speaker_projection": "speaker_proj.npy",
+  "quantization_variant": "fp32",
+  "onnx_files": {
+    "text_conditioner": "text_conditioner.onnx",
+    "flow_lm_main": "flow_lm_main.onnx",
+    "flow_lm_flow": "flow_lm_flow.onnx",
+    "mimi_decoder": "mimi_decoder.onnx"
+  },
+  "flow_lm_state_manifest": [
+    {
+      "dtype": "float32",
+      "fill": "nan",
+      "index": 0,
+      "input_name": "state_0",
+      "output_name": "out_state_0",
+      "path": "transformer.layers.0.self_attn/cache",
+      "shape": [
+        2,
+        1,
+        1000,
+        2,
+        64
+      ]
+    },
+    {
+      "dtype": "int64",
+      "fill": "zeros",
+      "index": 1,
+      "input_name": "state_1",
+      "output_name": "out_state_1",
+      "path": "transformer.layers.0.self_attn/offset",
+      "shape": [
+        1
+      ]
+    },
+    {
+      "dtype": "float32",
+      "fill": "nan",
+      "index": 2,
+      "input_name": "state_2",
+      "output_name": "out_state_2",
+      "path": "transformer.layers.1.self_attn/cache",
+      "shape": [
+        2,
+        1,
+        1000,
+        2,
+        64
+      ]
+    },
+    {
+      "dtype": "int64",
+      "fill": "zeros",
+      "index": 3,
+      "input_name": "state_3",
+      "output_name": "out_state_3",
+      "path": "transformer.layers.1.self_attn/offset",
+      "shape": [
+        1
+      ]
+    },
+    {
+      "dtype": "float32",
+      "fill": "nan",
+      "index": 4,
+      "input_name": "state_4",
+      "output_name": "out_state_4",
+      "path": "transformer.layers.2.self_attn/cache",
+      "shape": [
+        2,
+        1,
+        1000,
+        2,
+        64
+      ]
+    },
+    {
+      "dtype": "int64",
+      "fill": "zeros",
+      "index": 5,
+      "input_name": "state_5",
+      "output_name": "out_state_5",
+      "path": "transformer.layers.2.self_attn/offset",
+      "shape": [
+        1
+      ]
+    },
+    {
+      "dtype": "float32",
+      "fill": "nan",
+      "index": 6,
+      "input_name": "state_6",
+      "output_name": "out_state_6",
+      "path": "transformer.layers.3.self_attn/cache",
+      "shape": [
+        2,
+        1,
+        1000,
+        2,
+        64
+      ]
+    },
+    {
+      "dtype": "int64",
+      "fill": "zeros",
+      "index": 7,
+      "input_name": "state_7",
+      "output_name": "out_state_7",
+      "path": "transformer.layers.3.self_attn/offset",
+      "shape": [
+        1
+      ]
+    },
+    {
+      "dtype": "float32",
+      "fill": "nan",
+      "index": 8,
+      "input_name": "state_8",
+      "output_name": "out_state_8",
+      "path": "transformer.layers.4.self_attn/cache",
+      "shape": [
+        2,
+        1,
+        1000,
+        2,
+        64
+      ]
+    },
+    {
+      "dtype": "int64",
+      "fill": "zeros",
+      "index": 9,
+      "input_name": "state_9",
+      "output_name": "out_state_9",
+      "path": "transformer.layers.4.self_attn/offset",
+      "shape": [
+        1
+      ]
+    },
+    {
+      "dtype": "float32",
+      "fill": "nan",
+      "index": 10,
+      "input_name": "state_10",
+      "output_name": "out_state_10",
+      "path": "transformer.layers.5.self_attn/cache",
+      "shape": [
+        2,
+        1,
+        1000,
+        2,
+        64
+      ]
+    },
+    {
+      "dtype": "int64",
+      "fill": "zeros",
+      "index": 11,
+      "input_name": "state_11",
+      "output_name": "out_state_11",
+      "path": "transformer.layers.5.self_attn/offset",
+      "shape": [
+        1
+      ]
+    },
+    {
+      "dtype": "float32",
+      "fill": "nan",
+      "index": 12,
+      "input_name": "state_12",
+      "output_name": "out_state_12",
+      "path": "transformer.layers.6.self_attn/cache",
+      "shape": [
+        2,
+        1,
+        1000,
+        2,
+        64
+      ]
+    },
+    {
+      "dtype": "int64",
+      "fill": "zeros",
+      "index": 13,
+      "input_name": "state_13",
+      "output_name": "out_state_13",
+      "path": "transformer.layers.6.self_attn/offset",
+      "shape": [
+        1
+      ]
+    },
+    {
+      "dtype": "float32",
+      "fill": "nan",
+      "index": 14,
+      "input_name": "state_14",
+      "output_name": "out_state_14",
+      "path": "transformer.layers.7.self_attn/cache",
+      "shape": [
+        2,
+        1,
+        1000,
+        2,
+        64
+      ]
+    },
+    {
+      "dtype": "int64",
+      "fill": "zeros",
+      "index": 15,
+      "input_name": "state_15",
+      "output_name": "out_state_15",
+      "path": "transformer.layers.7.self_attn/offset",
+      "shape": [
+        1
+      ]
+    }
+  ],
+  "mimi_state_manifest": [
+    {
+      "dtype": "float32",
+      "fill": "zeros",
+      "index": 0,
+      "input_name": "state_0",
+      "output_name": "out_state_0",
+      "path": "decoder.model.0/previous",
+      "shape": [
+        1,
+        128,
+        2
+      ]
+    },
+    {
+      "dtype": "float32",
+      "fill": "zeros",
+      "index": 1,
+      "input_name": "state_1",
+      "output_name": "out_state_1",
+      "path": "decoder.model.11/previous",
+      "shape": [
+        1,
+        32,
+        2
+      ]
+    },
+    {
+      "dtype": "float32",
+      "fill": "zeros",
+      "index": 2,
+      "input_name": "state_2",
+      "output_name": "out_state_2",
+      "path": "decoder.model.2/partial",
+      "shape": [
+        1,
+        128,
+        6
+      ]
+    },
+    {
+      "dtype": "float32",
+      "fill": "zeros",
+      "index": 3,
+      "input_name": "state_3",
+      "output_name": "out_state_3",
+      "path": "decoder.model.3.block.1/previous",
+      "shape": [
+        1,
+        128,
+        2
+      ]
+    },
+    {
+      "dtype": "float32",
+      "fill": "zeros",
+      "index": 4,
+      "input_name": "state_4",
+      "output_name": "out_state_4",
+      "path": "decoder.model.5/partial",
+      "shape": [
+        1,
+        64,
+        5
+      ]
+    },
+    {
+      "dtype": "float32",
+      "fill": "zeros",
+      "index": 5,
+      "input_name": "state_5",
+      "output_name": "out_state_5",
+      "path": "decoder.model.6.block.1/previous",
+      "shape": [
+        1,
+        64,
+        2
+      ]
+    },
+    {
+      "dtype": "float32",
+      "fill": "zeros",
+      "index": 6,
+      "input_name": "state_6",
+      "output_name": "out_state_6",
+      "path": "decoder.model.8/partial",
+      "shape": [
+        1,
+        32,
+        4
+      ]
+    },
+    {
+      "dtype": "float32",
+      "fill": "zeros",
+      "index": 7,
+      "input_name": "state_7",
+      "output_name": "out_state_7",
+      "path": "decoder.model.9.block.1/previous",
+      "shape": [
+        1,
+        32,
+        2
+      ]
+    },
+    {
+      "dtype": "float32",
+      "fill": "zeros",
+      "index": 8,
+      "input_name": "state_8",
+      "output_name": "out_state_8",
+      "path": "decoder_transformer.transformer.layers.0.self_attn/cache",
+      "shape": [
+        2,
+        1,
+        1000,
+        4,
+        32
+      ]
+    },
+    {
+      "dtype": "int64",
+      "fill": "zeros",
+      "index": 9,
+      "input_name": "state_9",
+      "output_name": "out_state_9",
+      "path": "decoder_transformer.transformer.layers.0.self_attn/offset",
+      "shape": [
+        1
+      ]
+    },
+    {
+      "dtype": "float32",
+      "fill": "zeros",
+      "index": 10,
+      "input_name": "state_10",
+      "output_name": "out_state_10",
+      "path": "decoder_transformer.transformer.layers.1.self_attn/cache",
+      "shape": [
+        2,
+        1,
+        1000,
+        4,
+        32
+      ]
+    },
+    {
+      "dtype": "int64",
+      "fill": "zeros",
+      "index": 11,
+      "input_name": "state_11",
+      "output_name": "out_state_11",
+      "path": "decoder_transformer.transformer.layers.1.self_attn/offset",
+      "shape": [
+        1
+      ]
+    },
+    {
+      "dtype": "float32",
+      "fill": "zeros",
+      "index": 12,
+      "input_name": "state_12",
+      "output_name": "out_state_12",
+      "path": "decoder_transformer.transformer.layers.10.self_attn/cache",
+      "shape": [
+        2,
+        1,
+        1000,
+        4,
+        32
+      ]
+    },
+    {
+      "dtype": "int64",
+      "fill": "zeros",
+      "index": 13,
+      "input_name": "state_13",
+      "output_name": "out_state_13",
+      "path": "decoder_transformer.transformer.layers.10.self_attn/offset",
+      "shape": [
+        1
+      ]
+    },
+    {
+      "dtype": "float32",
+      "fill": "zeros",
+      "index": 14,
+      "input_name": "state_14",
+      "output_name": "out_state_14",
+      "path": "decoder_transformer.transformer.layers.11.self_attn/cache",
+      "shape": [
+        2,
+        1,
+        1000,
+        4,
+        32
+      ]
+    },
+    {
+      "dtype": "int64",
+      "fill": "zeros",
+      "index": 15,
+      "input_name": "state_15",
+      "output_name": "out_state_15",
+      "path": "decoder_transformer.transformer.layers.11.self_attn/offset",
+      "shape": [
+        1
+      ]
+    },
+    {
+      "dtype": "float32",
+      "fill": "zeros",
+      "index": 16,
+      "input_name": "state_16",
+      "output_name": "out_state_16",
+      "path": "decoder_transformer.transformer.layers.2.self_attn/cache",
+      "shape": [
+        2,
+        1,
+        1000,
+        4,
+        32
+      ]
+    },
+    {
+      "dtype": "int64",
+      "fill": "zeros",
+      "index": 17,
+      "input_name": "state_17",
+      "output_name": "out_state_17",
+      "path": "decoder_transformer.transformer.layers.2.self_attn/offset",
+      "shape": [
+        1
+      ]
+    },
+    {
+      "dtype": "float32",
+      "fill": "zeros",
+      "index": 18,
+      "input_name": "state_18",
+      "output_name": "out_state_18",
+      "path": "decoder_transformer.transformer.layers.3.self_attn/cache",
+      "shape": [
+        2,
+        1,
+        1000,
+        4,
+        32
+      ]
+    },
+    {
+      "dtype": "int64",
+      "fill": "zeros",
+      "index": 19,
+      "input_name": "state_19",
+      "output_name": "out_state_19",
+      "path": "decoder_transformer.transformer.layers.3.self_attn/offset",
+      "shape": [
+        1
+      ]
+    },
+    {
+      "dtype": "float32",
+      "fill": "zeros",
+      "index": 20,
+      "input_name": "state_20",
+      "output_name": "out_state_20",
+      "path": "decoder_transformer.transformer.layers.4.self_attn/cache",
+      "shape": [
+        2,
+        1,
+        1000,
+        4,
+        32
+      ]
+    },
+    {
+      "dtype": "int64",
+      "fill": "zeros",
+      "index": 21,
+      "input_name": "state_21",
+      "output_name": "out_state_21",
+      "path": "decoder_transformer.transformer.layers.4.self_attn/offset",
+      "shape": [
+        1
+      ]
+    },
+    {
+      "dtype": "float32",
+      "fill": "zeros",
+      "index": 22,
+      "input_name": "state_22",
+      "output_name": "out_state_22",
+      "path": "decoder_transformer.transformer.layers.5.self_attn/cache",
+      "shape": [
+        2,
+        1,
+        1000,
+        4,
+        32
+      ]
+    },
+    {
+      "dtype": "int64",
+      "fill": "zeros",
+      "index": 23,
+      "input_name": "state_23",
+      "output_name": "out_state_23",
+      "path": "decoder_transformer.transformer.layers.5.self_attn/offset",
+      "shape": [
+        1
+      ]
+    },
+    {
+      "dtype": "float32",
+      "fill": "zeros",
+      "index": 24,
+      "input_name": "state_24",
+      "output_name": "out_state_24",
+      "path": "decoder_transformer.transformer.layers.6.self_attn/cache",
+      "shape": [
+        2,
+        1,
+        1000,
+        4,
+        32
+      ]
+    },
+    {
+      "dtype": "int64",
+      "fill": "zeros",
+      "index": 25,
+      "input_name": "state_25",
+      "output_name": "out_state_25",
+      "path": "decoder_transformer.transformer.layers.6.self_attn/offset",
+      "shape": [
+        1
+      ]
+    },
+    {
+      "dtype": "float32",
+      "fill": "zeros",
+      "index": 26,
+      "input_name": "state_26",
+      "output_name": "out_state_26",
+      "path": "decoder_transformer.transformer.layers.7.self_attn/cache",
+      "shape": [
+        2,
+        1,
+        1000,
+        4,
+        32
+      ]
+    },
+    {
+      "dtype": "int64",
+      "fill": "zeros",
+      "index": 27,
+      "input_name": "state_27",
+      "output_name": "out_state_27",
+      "path": "decoder_transformer.transformer.layers.7.self_attn/offset",
+      "shape": [
+        1
+      ]
+    },
+    {
+      "dtype": "float32",
+      "fill": "zeros",
+      "index": 28,
+      "input_name": "state_28",
+      "output_name": "out_state_28",
+      "path": "decoder_transformer.transformer.layers.8.self_attn/cache",
+      "shape": [
+        2,
+        1,
+        1000,
+        4,
+        32
+      ]
+    },
+    {
+      "dtype": "int64",
+      "fill": "zeros",
+      "index": 29,
+      "input_name": "state_29",
+      "output_name": "out_state_29",
+      "path": "decoder_transformer.transformer.layers.8.self_attn/offset",
+      "shape": [
+        1
+      ]
+    },
+    {
+      "dtype": "float32",
+      "fill": "zeros",
+      "index": 30,
+      "input_name": "state_30",
+      "output_name": "out_state_30",
+      "path": "decoder_transformer.transformer.layers.9.self_attn/cache",
+      "shape": [
+        2,
+        1,
+        1000,
+        4,
+        32
+      ]
+    },
+    {
+      "dtype": "int64",
+      "fill": "zeros",
+      "index": 31,
+      "input_name": "state_31",
+      "output_name": "out_state_31",
+      "path": "decoder_transformer.transformer.layers.9.self_attn/offset",
+      "shape": [
+        1
+      ]
+    },
+    {
+      "dtype": "float32",
+      "fill": "zeros",
+      "index": 32,
+      "input_name": "state_32",
+      "output_name": "out_state_32",
+      "path": "upsample.convtr/partial",
+      "shape": [
+        1,
+        128,
+        16
+      ]
+    }
+  ]
+}

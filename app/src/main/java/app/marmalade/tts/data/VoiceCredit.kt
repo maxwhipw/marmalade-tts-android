@@ -52,7 +52,7 @@ data class VoiceCredit(
 object VoiceCredits {
 
     fun forVoice(voice: VoiceMeta): VoiceCredit? = when (voice.engine) {
-        PocketVoiceCatalog.ENGINE, PocketDevVoiceCatalog.ENGINE ->
+        PocketVoiceCatalog.ENGINE, PocketDevVoiceCatalog.ENGINE, SmallPocket.ENGINE ->
             PocketVoiceCatalog.creditFor(voice.id.substringAfter(':'))
         in PocketLanguages.engineNames ->
             PocketLanguages.byEngine(voice.engine)?.creditFor(voice.id.substringAfter(':'))
