@@ -2303,7 +2303,11 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   and the manifest's `<queries>` covers LAUNCHER apps only. A per-app row for
   the release-smoke probe (no launcher entry) never fired on the 6a: the
   request got the primary alias. Expect the same for TalkBack, which has no
-  launcher entry either. `fallbackVoiceIdFor(alias)` resolves a cloud
+  launcher entry either. Android's own Settings → Text-to-speech → Play
+  can't be routed either: Settings runs as the shared `android.uid.system`
+  uid, so `getNameForUid` never gives `com.android.settings` (a Settings row
+  spoke the primary alias on the 6a, #218). Test routing with an ordinary
+  launcher app. `fallbackVoiceIdFor(alias)` resolves a cloud
   alias's offline fallback by id, then by name (legacy rows stored a name)
 - `AndroidManifest.xml` — `TTS_SERVICE` intent-filter declares
   `DEFAULT` category, `CHECK_TTS_DATA` + `GET_SAMPLE_TEXT` + `CONFIGURE_ENGINE`
