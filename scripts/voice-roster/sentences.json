@@ -1,0 +1,218 @@
+{
+ "_note": [
+  "One fixed set of three sentences per language, the same for every voice (#225). Each sentence is its own request, so it is one Pocket chunk.",
+  "source: what a user would type. model: what the app's text rules hand the model for it (the general Preprocessor, PocketLanguageText.prepare, the bundle's replace_characters, PocketEngine.preprocessForPocket and modelText). The model text was written by hand: each number, date, time or price is a reading pinned by the unit test named in `rule`, and the rest is plain words the rules leave alone. It was not dumped by running the app's code.",
+  "refs: what the ASR transcript is scored against; the best match counts (Whisper may write a number as digits, as in the source). Japanese refs are katakana readings in pronunciation form (particle は as ワ), scored as Kana-CER.",
+  "Changing a model text changes every cache key that uses it, so only those renders are redone."
+ ],
+ "languages": {
+  "en": [
+   {
+    "id": "s1",
+    "source": "The library opens at nine, so let's grab a coffee first and walk over together.",
+    "model": "The library opens at nine, so let's grab a coffee first and walk over together.",
+    "refs": [
+     "The library opens at 9, so let's grab a coffee first and walk over together."
+    ]
+   },
+   {
+    "id": "s2",
+    "source": "Did you remember to charge your phone before we left the house?",
+    "model": "Did you remember to charge your phone before we left the house?"
+   },
+   {
+    "id": "s3",
+    "source": "Dinner at 7 pm is fine, and I will bring the bread.",
+    "model": "Dinner at seven PM is fine, and I will bring the bread.",
+    "rule": "PreprocessorTest.time_everyEnglishEngineGetsTheLetters (\"Dinner at 7 pm\" -> \"Dinner at seven PM.\" on pocket-tts-en)",
+    "refs": [
+     "Dinner at 7 PM is fine, and I will bring the bread."
+    ]
+   }
+  ],
+  "de": [
+   {
+    "id": "s1",
+    "source": "Heute ist das Wetter sehr schön, also gehen wir am Nachmittag im Park spazieren.",
+    "model": "Heute ist das Wetter sehr schön, also gehen wir am Nachmittag im Park spazieren."
+   },
+   {
+    "id": "s2",
+    "source": "Hast du daran gedacht, dein Handy aufzuladen, bevor wir losgefahren sind?",
+    "model": "Hast du daran gedacht, dein Handy aufzuladen, bevor wir losgefahren sind?"
+   },
+   {
+    "id": "s3",
+    "source": "Wir treffen uns am 14. März um 18 Uhr vor dem Bahnhof.",
+    "model": "Wir treffen uns am vierzehnten März um achtzehn Uhr vor dem Bahnhof.",
+    "rule": "PocketLanguageTextTest: \"am 14. März\" -> \"am vierzehnten März\", \"um 18 Uhr\" -> \"um achtzehn Uhr\"",
+    "refs": [
+     "Wir treffen uns am 14. März um 18 Uhr vor dem Bahnhof."
+    ]
+   }
+  ],
+  "fr": [
+   {
+    "id": "s1",
+    "source": "Il fait très beau aujourd'hui, alors nous irons nous promener au parc cet après-midi.",
+    "model": "Il fait très beau aujourd'hui, alors nous irons nous promener au parc cet après-midi."
+   },
+   {
+    "id": "s2",
+    "source": "As-tu pensé à recharger ton téléphone avant de partir de la maison ?",
+    "model": "As-tu pensé à recharger ton téléphone avant de partir de la maison ?"
+   },
+   {
+    "id": "s3",
+    "source": "Nous nous retrouvons à 18:30 devant la gare, le 01/05/2026.",
+    "model": "Nous nous retrouvons à dix-huit heures trente devant la gare, le premier mai deux mille vingt-six.",
+    "rule": "PocketLanguageTextTest: \"à 18:30.\" -> \"à dix-huit heures trente.\", \"le 01/05/2026\" -> \"le premier mai deux mille vingt-six\"",
+    "refs": [
+     "Nous nous retrouvons à 18h30 devant la gare, le 1er mai 2026.",
+     "Nous nous retrouvons à 18 h 30 devant la gare, le premier mai 2026."
+    ]
+   }
+  ],
+  "es": [
+   {
+    "id": "s1",
+    "source": "La biblioteca abre a las nueve, así que tomemos un café primero y vayamos juntos.",
+    "model": "La biblioteca abre a las nueve, así que tomemos un café primero y vayamos juntos."
+   },
+   {
+    "id": "s2",
+    "source": "¿Te acordaste de cargar el teléfono antes de salir de casa?",
+    "model": "Te acordaste de cargar el teléfono antes de salir de casa?",
+    "rule": "the Spanish bundle's replace_characters drops ¿"
+   },
+   {
+    "id": "s3",
+    "source": "La reunión es el 24/10/2026 a las 9:45 en la sala grande.",
+    "model": "La reunión es el veinticuatro de octubre de dos mil veintiséis a las nueve y cuarenta y cinco en la sala grande.",
+    "rule": "PocketLanguageTextTest: \"el 24/10/2026\" -> \"el veinticuatro de octubre de dos mil veintiséis\", \"a las 9:45\" -> \"a las nueve y cuarenta y cinco\"",
+    "refs": [
+     "La reunión es el 24 de octubre de 2026 a las 9:45 en la sala grande.",
+     "La reunión es el 24 de octubre de 2026 a las 9 y 45 en la sala grande."
+    ]
+   }
+  ],
+  "it": [
+   {
+    "id": "s1",
+    "source": "Oggi il tempo è molto bello, quindi nel pomeriggio andiamo a fare una passeggiata al parco.",
+    "model": "Oggi il tempo è molto bello, quindi nel pomeriggio andiamo a fare una passeggiata al parco."
+   },
+   {
+    "id": "s2",
+    "source": "Ti sei ricordato di caricare il telefono prima di uscire di casa?",
+    "model": "Ti sei ricordato di caricare il telefono prima di uscire di casa?"
+   },
+   {
+    "id": "s3",
+    "source": "Il concerto è il 24.10.2026, e ci vediamo alle 10.30 davanti al teatro.",
+    "model": "Il concerto è il ventiquattro ottobre duemilaventisei, e ci vediamo alle dieci e trenta davanti al teatro.",
+    "rule": "PocketLanguageTextTest: \"24.10.2026\" -> \"ventiquattro ottobre duemilaventisei\", \"alle 10.30\" -> \"alle dieci e trenta\"",
+    "refs": [
+     "Il concerto è il 24 ottobre 2026, e ci vediamo alle 10:30 davanti al teatro.",
+     "Il concerto è il 24 ottobre 2026, e ci vediamo alle 10 e 30 davanti al teatro."
+    ]
+   }
+  ],
+  "pt": [
+   {
+    "id": "s1",
+    "source": "Hoje o tempo está muito bonito, então à tarde vamos passear no parque com uns amigos.",
+    "model": "Hoje o tempo está muito bonito, então à tarde vamos passear no parque com uns amigos."
+   },
+   {
+    "id": "s2",
+    "source": "Você lembrou de carregar o celular antes de sair de casa?",
+    "model": "Você lembrou de carregar o celular antes de sair de casa?"
+   },
+   {
+    "id": "s3",
+    "source": "A consulta é no dia 1/3/2026, e o bilhete custa R$ 12,50.",
+    "model": "A consulta é no dia primeiro de março de dois mil e vinte e seis, e o bilhete custa doze reais e cinquenta.",
+    "rule": "PocketLanguageTextTest: \"dia 1/3/2026\" -> \"dia primeiro de março de dois mil e vinte e seis\", \"R$ 12,50\" -> \"doze reais e cinquenta\"",
+    "refs": [
+     "A consulta é no dia 1º de março de 2026, e o bilhete custa R$ 12,50.",
+     "A consulta é no dia primeiro de março de 2026, e o bilhete custa 12 reais e 50."
+    ]
+   }
+  ],
+  "nl": [
+   {
+    "id": "s1",
+    "source": "Het is vandaag erg mooi weer, dus vanmiddag gaan we met vrienden wandelen in het park.",
+    "model": "Het is vandaag erg mooi weer, dus vanmiddag gaan we met vrienden wandelen in het park."
+   },
+   {
+    "id": "s2",
+    "source": "Heb je eraan gedacht je telefoon op te laden voordat we vertrokken?",
+    "model": "Heb je eraan gedacht je telefoon op te laden voordat we vertrokken?"
+   },
+   {
+    "id": "s3",
+    "source": "We spreken om 18 uur af op 3-11-2026, vlak bij het station.",
+    "model": "We spreken om achttien uur af op drie november tweeduizendzesentwintig, vlak bij het station.",
+    "rule": "PocketLanguageTextTest: \"om 18 uur\" -> \"om achttien uur\", \"op 3-11-2026\" -> \"op drie november tweeduizendzesentwintig\"",
+    "refs": [
+     "We spreken om 18 uur af op 3 november 2026, vlak bij het station.",
+     "We spreken om 18 uur af op 3 november 2026, vlakbij het station."
+    ]
+   }
+  ],
+  "hi": [
+   {
+    "id": "s1",
+    "source": "आज मौसम बहुत अच्छा है, इसलिए शाम को हम दोस्तों के साथ पार्क में टहलने जाएंगे।",
+    "model": "आज मौसम बहुत अच्छा है इसलिए शाम को हम दोस्तों के साथ पार्क में टहलने जाएंगे",
+    "rule": "PocketCommunityTextTest: after chunking Hindi keeps Devanagari alone (punctuation goes)"
+   },
+   {
+    "id": "s2",
+    "source": "क्या तुमने घर से निकलने से पहले फ़ोन चार्ज किया था?",
+    "model": "क्या तुमने घर से निकलने से पहले फ़ोन चार्ज किया था",
+    "rule": "PocketCommunityTextTest: Devanagari alone; nukta stays"
+   },
+   {
+    "id": "s3",
+    "source": "हम 10:30 पर स्टेशन के बाहर मिलेंगे, और टिकट ₹12.50 का है।",
+    "model": "हम दस बजकर तीस मिनट पर स्टेशन के बाहर मिलेंगे और टिकट बारह रुपये पचास पैसे का है",
+    "rule": "PocketCommunityTextTest: \"10:30 पर मिलेंगे।\" -> \"दस बजकर तीस मिनट पर मिलेंगे।\", \"₹12.50\" -> \"बारह रुपये पचास पैसे\"",
+    "refs": [
+     "हम 10 बजकर 30 मिनट पर स्टेशन के बाहर मिलेंगे और टिकट 12 रुपये 50 पैसे का है"
+    ]
+   }
+  ],
+  "ja": [
+   {
+    "id": "s1",
+    "source": "今日はとてもいい天気なので、午後は公園を散歩しましょう。",
+    "model": "今日はとてもいい天気なので,午後は公園を散歩しましょう.",
+    "rule": "the Japanese bundle's replace_characters (、 -> , and 。 -> .) after chunking (PocketCommunityTextTest)",
+    "refs": [
+     "キョーワトテモイイテンキナノデゴゴワコーエンオサンポシマショー"
+    ]
+   },
+   {
+    "id": "s2",
+    "source": "家を出る前に、携帯電話を充電しましたか？",
+    "model": "家を出る前に,携帯電話を充電しましたか?",
+    "rule": "replace_characters: 、 -> , and ？ -> ?",
+    "refs": [
+     "イエオデルマエニケータイデンワオジューデンシマシタカ"
+    ]
+   },
+   {
+    "id": "s3",
+    "source": "会議は15:45に始まり、参加費は一人3,500円です。",
+    "model": "会議は15時45分に始まり,参加費は一人3500円です.",
+    "rule": "PocketCommunityTextTest: \"15:45\" -> \"15時45分\", thousands separator dropped (\"3,500円\" -> \"3500円\"), digits stay digits",
+    "refs": [
+     "カイギワジューゴジヨンジューゴフンニハジマリサンカヒワヒトリサンゼンゴヒャクエンデス"
+    ]
+   }
+  ]
+ }
+}
