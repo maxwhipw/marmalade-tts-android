@@ -98,7 +98,7 @@ textarea.note2{width:100%;min-height:60px;background:#0d0b09;border:1px solid va
 <div class="legend" id="legend"></div>
 
 <h2 class="sec">Biggest identity loss</h2>
-<p class="lede">Pairs where the render is furthest from the voice's own clip, against the same voice on its own language's engine. Tap ▶ for the original clip, then the render.</p>
+<p class="lede">Cross-language pairs whose renders sound most like some other voice in the library (ECAPA: the lowest margin of the own clip over the nearest other voice of the same gender). These are the "stranger we have no consent for" candidates. Tap the first ▶ for the original clip, the second for the render (sentence 1).</p>
 <div class="worst" id="worst"></div>
 
 <h2 class="sec">Voices</h2>
@@ -204,8 +204,10 @@ function summary() {
     const ps = PAIRS.filter(p => p.engine === e.id && p.err != null);
     const ok = ps.filter(p => grade(p) === "ok");
     const offOk = ok.filter(p => p.offered).length, off = ps.filter(p => p.offered).length;
+    const clear = ok.filter(p => VOICES[p.voice].status === "clear").length;
+    const clearAll = ps.filter(p => VOICES[p.voice].status === "clear").length;
     return `<div class="tile ${ui.engine === e.id ? "on" : ""}" data-e="${e.id}"><div class="n">${ok.length}<span class="s"> / ${ps.length}</span></div>
-      <div class="l">${esc(e.label.replace("Pocket ", ""))}</div><div class="s">offered today: ${offOk} usable of ${off}</div></div>`;
+      <div class="l">${esc(e.label.replace("Pocket ", ""))}</div><div class="s">clear voices: ${clear} of ${clearAll}</div><div class="s">offered today: ${offOk} of ${off}</div></div>`;
   }).join("");
   document.querySelectorAll("#sum .tile").forEach(t => t.onclick = () => { ui.engine = ui.engine === t.dataset.e ? "all" : t.dataset.e; render(); });
   $("#legend").innerHTML = Object.entries(GR).map(([k, l]) => `<span><i class="g-${k}"></i>${l}</span>`).join("") +
@@ -213,12 +215,13 @@ function summary() {
 }
 
 function worst() {
-  const rows = PAIRS.filter(p => p.ecapa?.gap != null && p.ecapa.baseline_kind === "own-language" && VOICES[p.voice].language !== ENG.find(e => e.id === p.engine).lang)
-    .sort((a, b) => a.ecapa.gap - b.ecapa.gap).slice(0, 15);
+  // Cross-language pairs whose renders sit nearest another voice's clip (lowest ECAPA margin).
+  const rows = PAIRS.filter(p => p.ecapa?.margin != null && VOICES[p.voice].language !== ENG.find(e => e.id === p.engine).lang)
+    .sort((a, b) => a.ecapa.margin - b.ecapa.margin).slice(0, 15);
   $("#worst").innerHTML = rows.map(p => {
     const v = VOICES[p.voice], e = ENG.find(x => x.id === p.engine);
     return `<div class="wrow">${playBtn(refFile(v), v.name + " original")}${playBtn(p.keys[0] + ".opus", v.name + " on " + e.label)}
-      <div class="grow"><b>${esc(v.name)}</b> on ${esc(e.label.replace("Pocket ", ""))} · similarity ${f2(p.ecapa.sim)} vs ${f2(p.ecapa.baseline)} at home (${f2(p.ecapa.gap)}) · margin ${f2(p.ecapa.margin)} · rank ${p.ecapa.rank}/${p.ecapa.of}${p.offered ? " · <span class=miss>offered today</span>" : ""}</div></div>`;
+      <div class="grow"><b>${esc(v.name)}</b> on ${esc(e.label.replace("Pocket ", ""))} · margin ${f2(p.ecapa.margin)}, own clip ranks ${p.ecapa.rank} of ${p.ecapa.of} · similarity ${f2(p.ecapa.sim)} (${p.ecapa.baseline_kind === "own-language" ? "home" : "best engine"} ${f2(p.ecapa.baseline)}) · WavLM rank ${p.wavlm?.rank ?? "–"}${p.offered ? " · <span class=miss>offered today</span>" : ""}</div></div>`;
   }).join("") || "<p class=lede>No cross-language pairs scored yet.</p>";
 }
 
