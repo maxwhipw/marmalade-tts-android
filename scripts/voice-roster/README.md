@@ -15,7 +15,8 @@ nl, hi, ja, plus Small Pocket at `SmallPocket.SIZE`), three sentences each, with
 - **loudness** per take: integrated LUFS (ITU-R BS.1770-4, gated; pyloudnorm) and true peak (dBTP,
   oversampled to 192 kHz), measured on the renders before the app's watermark. Per voice × engine the
   median LUFS of the 3 takes and the highest peak; per engine the spread across voices.
-  `docs/design/voice-roster-lab/loudness.json` holds them for #228 (loudness normalization);
+  `docs/design/voice-roster-lab/loudness.json` holds them, and `gains.py` turns them into Pocket's
+  output gain per voice × engine (#228, below);
 - which pairs the app offers today, and each voice's status and metadata gaps;
 - a verdict and note per voice × engine that Max saves (labs state key `voice-roster`, read with
   `~/.agents/skills/project-labs/scripts/lab-state.py voice-roster`).
@@ -66,6 +67,27 @@ sha256 plus the encoder archive's), the engine archive's sha256, the exact model
 temperature and `cache.RENDERER_VERSION`: bump that when `render.py` changes what it produces. A
 transcript or embedding is keyed by its model and the audio's key.
 
+## Pocket's output gain (#228)
+
+A Pocket clone copies its reference recording's level, so before #228 voices differed by 10–17 LU
+on most engines. `gains.py` (the last step of a full `run.sh`) writes
+`app/src/main/java/app/marmalade/tts/engine/pocket/PocketVoiceGainData.kt`: per engine and voice a
+gain in dB that brings the voice to **−23 LUFS** (EBU R128), held back so its measured true peak
+stays at or under **−1 dBTP**, at most +12 dB, rounded down to 0.1 dB. `PocketPcm` applies it to
+every sample before PCM16, through a soft knee above −1 dBFS (it replaced a hard clip at full scale).
+Per voice × engine, not per voice: Spanish and Portuguese carry little of the clip's level, so one
+gain per voice would widen their spread (4.4 → 9.7 LU, 4.6 → 12.3 LU).
+
+The renders are measured **without** the gain, so a rerun derives the same table from the same
+renders. Commit the regenerated file. `gains.py` refuses measurements made on other latents or
+downloads than the checkout ships, and `PocketVoiceGainTest` fails the unit tests until the table
+matches them: **after any latent, download or voice change, rerun `run.sh`** (a full run, not
+`--voices`). By hand: `gains.py --results <lab>/results.json --loudness <lab>/loudness.json`. It
+prints each engine's spread before and after.
+
+Pocket's audition samples (`scripts/voice-samples/`, #204) are rendered through the app, so
+re-render them after the table changes, or their level won't match the voice's live speech.
+
 ## Files
 
 - `plan.py`: voices, engines and jobs from this checkout and data-curator's manifests.
@@ -75,6 +97,7 @@ transcript or embedding is keyed by its model and the audio's key.
 - `score.py`: ASR, speaker embeddings and loudness (heavy-work box).
 - `metrics.py`, `loudness.py`, `export.py`: per-take and per-pair numbers into `results.json` and
   `loudness.json`, Opus audio.
+- `gains.py`: Pocket's output gain table (#228) from `loudness.json`.
 - `page.py`: the lab page. `run.sh` / `remote.sh`: the two halves of a run.
 - `requirements.in` / `requirements.lock`: the heavy-work box's venv (torch from the CPU index).
 

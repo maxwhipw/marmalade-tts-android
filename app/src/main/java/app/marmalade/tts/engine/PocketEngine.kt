@@ -802,9 +802,12 @@ open class PocketEngine(
             noiseStd = pocketNoiseStd(expressiveness)
             Log.d(TAG, "request temperature=${Expressiveness.pocketTemperature(expressiveness)}" +
                 if (expressiveness == null) " (default)" else " (alias)")
+            // #228: the voice's level on this engine, from the voice roster.
+            val gainDb = PocketPcm.gainDbFor(engineName, voiceName)
+            Log.d(TAG, "request voice=$voiceName gain=${gainDb}dB")
             streamChunks(
                 this@channelFlow, loaded, voiceEmb, miniChunks, playbackRate, pace, streamStartNs, loadWaitMs,
-                pauseAfter,
+                pauseAfter, PocketPcm.dbToLinear(gainDb),
             )
             if (profileRequestsLeft > 0 && --profileRequestsLeft == 0) endOrtProfiling()
         } }
@@ -839,6 +842,7 @@ open class PocketEngine(
      */
     private inner class SliceDecoder(
         private val bundle: PocketBundle,
+        private val gain: Float,
         private val onDecoded: suspend (SynthAudio?, DecodeJob, Double) -> Unit,
     ) {
         private val init = mimiState ?: error("mimi state missing — engine not loaded?")
@@ -869,7 +873,7 @@ open class PocketEngine(
             }
             // An empty last job still sends the chunk's held-back tail, faded (#223).
             val out = fade.next(pcm, job.last)
-            val audio = if (out.isEmpty()) null else SynthAudio(PocketPcm.toPcm16(out), bundle.sampleRate, resumePoint = job.slice == 0)
+            val audio = if (out.isEmpty()) null else SynthAudio(PocketPcm.toPcm16(out, gain), bundle.sampleRate, resumePoint = job.slice == 0)
             if (job.last) {
                 Log.d(PERF_TAG, times.decodeLine(job.chunk, chunkDecodeNs / 1_000_000))
                 close()
@@ -912,6 +916,8 @@ open class PocketEngine(
         loadWaitMs: Long,
         /** Per mini-chunk: the ms of silence that follow it, an alias's pause (#96). */
         pauseAfter: List<Int>,
+        /** The voice's output gain, linear ([PocketPcm.gainFor], #228). */
+        gain: Float,
     ) = coroutineScope {
         val tokenizer = tokenizer ?: error("tokenizer missing")
         val chunkTokens = miniChunks.map { tokenizer.encode(modelText(preprocessForPocket(it, bundle), bundle)).size }
@@ -959,7 +965,7 @@ open class PocketEngine(
         val clock = PocketSliceClock(decodeBatch, playedFrameMs, decodeMs, overlap, decodeSafety)
         var chunk0Frames = 0
         var holdTimer: Job? = null
-        val decoder = SliceDecoder(bundle) { audio, job, ms ->
+        val decoder = SliceDecoder(bundle, gain) { audio, job, ms ->
             val nowMs = System.nanoTime() / 1e6
             if (job.clockIndex >= 0) clock.decoded(job.clockIndex, nowMs)
             if (job.frames > 0) decodeCost.add(job.frames, ms)
