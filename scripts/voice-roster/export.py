@@ -194,7 +194,8 @@ def main():
     if "loudness" in models_used:
         ld = {"_generated": "by scripts/voice-roster/export.py (#225), for #228",
               "_note": ("Integrated loudness (ITU-R BS.1770-4, gated; pyloudnorm) in LUFS and true peak in dBTP "
-                        "(oversampled to >= 192 kHz) of the desktop renders, before the app's watermark. Per "
+                        "(oversampled to >= 192 kHz) of the desktop renders, before the app's output gain (#228; "
+                        "gains.py derives it from these numbers) and its watermark. Per "
                         "voice x engine: lufs = median of its 3 sentences, true_peak = the highest. Per engine: "
                         "the spread across voices, all of them and those the app offers there today; "
                         f"over_ceiling counts voices whose true peak is above {loudness.CEILING_DBTP} dBTP."),

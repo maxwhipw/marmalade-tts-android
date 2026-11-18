@@ -5,7 +5,8 @@
 #
 #   scripts/voice-roster/run.sh [--dry-run] [--voices k1,k2] [--steps "setup render score export"]
 #
-# Hub:    plan.json (plan.py), then the lab page (page.py) into the main checkout's docs/design.
+# Hub:    plan.json (plan.py), then the lab page (page.py) into the main checkout's docs/design,
+#         and Pocket's gain table (gains.py, #228) into this checkout.
 # Remote: WORK (scratch; the archives, unpacked downloads, venv) and CACHE (renders and scores:
 #         keep it, it is what makes a rerun render only new pairs).
 set -euo pipefail
@@ -73,3 +74,10 @@ mkdir -p "$LAB/voice-roster-lab"
 rsync -a --delete "$HOST:$WORK/out/audio/" "$LAB/voice-roster-lab/audio/"
 rsync -a "$HOST:$WORK/out/results.json" "$HOST:$WORK/out/loudness.json" "$LAB/voice-roster-lab/"
 python3 "$HERE/page.py" "$LAB/voice-roster-lab/results.json" "$LAB/voice-roster-lab.html"
+
+# Pocket's output gain per voice x engine (#228), into this checkout's Kotlin: commit the change.
+# A pilot (--voices) measures only some voices, so it leaves the table alone.
+if [ ${#VOICES[@]} = 0 ]; then
+  python3 "$HERE/gains.py" --results "$LAB/voice-roster-lab/results.json" --loudness "$LAB/voice-roster-lab/loudness.json"
+  git -C "$ROOT" status --short -- app/src/main/java/app/marmalade/tts/engine/pocket/PocketVoiceGainData.kt
+fi
