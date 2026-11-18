@@ -29,7 +29,8 @@ class PocketPcmTest {
         val e = 1e-4f
         assertEquals(k, PocketPcm.softLimit(k), 0f)
         assertEquals(1f, (PocketPcm.softLimit(k + e) - PocketPcm.softLimit(k)) / e, 0.01f)
-        assertTrue(PocketPcm.softLimit(10f) < 1f)
+        assertTrue(PocketPcm.softLimit(1.05f) < 1f)
+        assertTrue(PocketPcm.softLimit(10f) <= 1f)
     }
 
     @Test
