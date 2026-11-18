@@ -107,7 +107,7 @@ textarea.note2{width:100%;min-height:60px;background:#0d0b09;border:1px solid va
 
 <h2 class="sec">How it was measured</h2>
 <div id="method"></div>
-<audio id="player" preload="none"></audio>
+<audio id="player" preload="metadata" src="__FIRST_AUDIO__"></audio>
 </main>
 <script>
 const DATA_URL = "voice-roster-lab/results.json";
@@ -199,7 +199,7 @@ function filters() {
 }
 
 function summary() {
-  $("#sumLede").innerHTML = `A voice counts as <b>usable</b> on an engine when, over its 3 sentences, the words wrong stay at or below <b>${pct(ui.err)}</b> and its renders sound nearer its own clip than any other library voice of the same gender, by a margin of at least <b>${f2(ui.mar)}</b> (cosine, ${ui.model === "both" ? "both speaker models" : ui.model === "ecapa" ? "ECAPA" : "WavLM"}). ECAPA is the default: WavLM's scores sit close together, so even in their own language many voices rank their own clip 2nd or 3rd with it. Tiles marked ≠ are pairs where the two models disagree; those need an ear. Change the limits above; tap a tile to filter the list.`;
+  $("#sumLede").innerHTML = `A voice counts as <b>usable</b> on an engine when, over its 3 sentences, the words wrong stay at or below <b>${pct(ui.err)}</b> and its renders sound nearer its own clip than any other library voice of the same gender, by a margin of at least <b>${f2(ui.mar)}</b> (cosine, ${ui.model === "both" ? "both speaker models" : ui.model === "ecapa" ? "ECAPA" : "WavLM"}). ECAPA is the default: WavLM's scores sit close together, so even in their own language many voices rank their own clip 2nd or 3rd with it. Tiles marked ≠ are pairs where the two models disagree; those need an ear. Change the limits below; tap a tile to filter the list.`;
   $("#sum").innerHTML = ENG.map(e => {
     const ps = PAIRS.filter(p => p.engine === e.id && p.err != null);
     const ok = ps.filter(p => grade(p) === "ok");
@@ -335,7 +335,12 @@ def main():
     meta = (f"temperature <b>{p['temperature']}</b> (app default) · seed {p['seed']}<br>"
             f"{len(res['voices'])} voices · {len(res['engines'])} engines · {len(res['takes'])} takes<br>"
             f"repo {html.escape(str(p['repo_commit']))} · data-curator {html.escape(str(p['library_commit']))}")
-    Path(sys.argv[2]).write_text(PAGE.replace("__META__", meta))
+    # The one shared player starts on the reference voice's original clip (Stephen, else the first clip),
+    # so the page's media check decodes a real file.
+    clips = {v["key"]: v["clip"]["sha256"] for v in res["voices"] if v.get("clip")}
+    sha = clips.get("stephen") or next(iter(clips.values()))
+    first = f"voice-roster-lab/audio/ref-{sha[:20]}.opus"
+    Path(sys.argv[2]).write_text(PAGE.replace("__META__", meta).replace("__FIRST_AUDIO__", first))
     print("wrote", sys.argv[2])
 
 
