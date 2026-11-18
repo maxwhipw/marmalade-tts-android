@@ -111,6 +111,13 @@ its entry here in the same change.
   (`voice_cache/<key>.emb`, or a WAV encoded on first use). A latent decodes
   back to a recognisable copy of the clip, so it carries the recording's
   licence. Code: `PocketVoiceLatents`, `scripts/voice-library/build_latents.py`.
+- **Voice roster** (#225). Every voice the app carries, each heard on every
+  Pocket engine next to its reference clip, with how many words the engine
+  got wrong and whether the render still sounds like that speaker (its
+  **identity**: nearer its own clip than any other library voice of the same
+  gender). A voice that loses its identity on an engine becomes a stranger we
+  have no consent for, so cross-language offers follow it per voice x engine.
+  Rebuilt by `scripts/voice-roster/run.sh`.
 - **Expressive voice** *(planned, Forgejo #73)*. One speaker recorded in
   several emotions at several intensities, cloned by Pocket. The app switches
   between the recordings sentence by sentence to match each sentence's

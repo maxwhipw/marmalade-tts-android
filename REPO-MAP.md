@@ -775,6 +775,26 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   (`PocketVoiceFiles.embIsWhole`) calls the download Corrupt so the user is
   offered a reinstall. The scripts use explicit checks, never `assert`
   (`python -O` skips those).
+- **Voice roster lab** (#225, `scripts/voice-roster/`, README there): every
+  voice the app carries in code (library, kept, withheld) on every Pocket
+  engine the catalogs name (`PocketBundleReleases.kt`, `SmallPocket.SIZE`),
+  three sentences per language (`sentences.json`; model text hand-written from
+  readings the unit tests pin), rendered on the heavy-work box through a
+  PocketEngine port driven by each `bundle.json` (APK latent x projection; a
+  withheld voice's clip through v34's encoder cut like `build_latents.py`;
+  the #207/#221 gate, the #223 fade), then scored: Whisper large-v3, Kana
+  Whisper (ja, Kana-CER), Nemotron streaming (hi), ECAPA and WavLM similarity
+  to the voice's own clip with a same-gender impostor margin and the gap from
+  its own-language engine. `run.sh` rebuilds the lab (`docs/design/voice-roster-lab.html`,
+  gitignored); a cache keyed by voice, engine archive, model text, seed,
+  temperature and `cache.RENDERER_VERSION` (`build-host:~/build/tts/voice-roster-cache/`)
+  makes a rerun render only new pairs. WavLM's scores sit close together (even
+  in-language its own clip often ranks 2nd), so the lab gates identity on ECAPA
+  by default and marks pairs where the two disagree. It also measures each
+  render's loudness (BS.1770 integrated LUFS via pyloudnorm, true peak) into
+  `docs/design/voice-roster-lab/loudness.json`, per voice x engine and the
+  spread across voices per engine: the input to #228's loudness normalization.
+  Tests: `python3 -m unittest discover scripts/voice-roster`.
 - **Pocket voice sources** (#30 research, #38 shipped): v27 adds mary,
   rita, stephen, ramone (CC0 Kyutai Unmute donors `3973`,
   `spanish-limaperu`, `thepolishdane`, `floyd2026`; the published

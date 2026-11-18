@@ -1,0 +1,17 @@
+# Voice roster (#225) venv on the heavy-work box. remote.sh setup installs requirements.lock
+# (frozen from these); to refresh it, delete the lock and rerun setup, which resolves these with
+# packages at least a week old and writes WORK/requirements.lock to copy back here.
+numpy
+onnx
+onnxruntime==1.26.0
+sentencepiece
+soundfile
+scipy
+torch
+torchaudio
+transformers
+speechbrain
+faster-whisper
+sherpa-onnx
+huggingface-hub
+pyloudnorm
