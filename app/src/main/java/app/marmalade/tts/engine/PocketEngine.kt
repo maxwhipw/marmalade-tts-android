@@ -26,6 +26,7 @@ import app.marmalade.tts.engine.pocket.PocketTokenizer
 import app.marmalade.tts.engine.pocket.PocketInitStates
 import app.marmalade.tts.engine.pocket.PocketCacheShapes
 import app.marmalade.tts.engine.pocket.PocketMimiBatch
+import app.marmalade.tts.engine.pocket.PocketPcm
 import app.marmalade.tts.engine.pocket.PocketSessionPlan
 import app.marmalade.tts.engine.pocket.PocketSliceBank
 import app.marmalade.tts.engine.pocket.PocketSliceClock
@@ -868,7 +869,7 @@ open class PocketEngine(
             }
             // An empty last job still sends the chunk's held-back tail, faded (#223).
             val out = fade.next(pcm, job.last)
-            val audio = if (out.isEmpty()) null else SynthAudio(floatToPcm16(out), bundle.sampleRate, resumePoint = job.slice == 0)
+            val audio = if (out.isEmpty()) null else SynthAudio(PocketPcm.toPcm16(out), bundle.sampleRate, resumePoint = job.slice == 0)
             if (job.last) {
                 Log.d(PERF_TAG, times.decodeLine(job.chunk, chunkDecodeNs / 1_000_000))
                 close()
@@ -2094,20 +2095,6 @@ open class PocketEngine(
         val wordCount = originalText.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
         val base = if (wordCount <= 4) 3 else 1
         return base + 2
-    }
-
-    /**
-     * Convert mimi_decoder's float output (already in [-1, 1] modulo
-     * occasional excursions) to PCM16. Clamps defensively so a rogue
-     * sample doesn't wrap-around into a loud click.
-     */
-    private fun floatToPcm16(samples: FloatArray): ShortArray {
-        val out = ShortArray(samples.size)
-        for (i in samples.indices) {
-            val clamped = samples[i].coerceIn(-1f, 1f)
-            out[i] = (clamped * 32767f).toInt().toShort()
-        }
-        return out
     }
 
     /**
