@@ -19,7 +19,9 @@ any engine, minus `withheld`, which the app may still list but can't speak):
      bundle's shipped `voice_cache/<key>.emb` (when its bundle.json records the
      same recording) or that language's whole encoder run on the clip, to
      --tolerance (max abs difference over the embedding's peak; #202 measured
-     4.7e-7). Before that, every language's encoder must carry the same weights
+     4.7e-7). A clip not at the model's rate is checked against the whole
+     encoder: the shipped .embs were baked with the resampler before #229's.
+     Before that, every language's encoder must carry the same weights
      as the first one, W aside, so cutting one encoder fits them all.
 
 Writes (all generated, commit them):
@@ -31,8 +33,9 @@ Writes (all generated, commit them):
       the same plus each latent's sha256 and recording sha256, and the check's
       worst difference per language (what the tests and pre_upload_check read)
   app/src/test/resources/pocket/latent-golden.json
-      a few shipped embedding values and the W columns behind them, so a JVM test
-      checks the APK's latents against real embeddings
+      a few real embedding values (a shipped .emb, or the whole encoder's output
+      when the clip isn't at the model's rate) and the W columns behind them, so a
+      JVM test checks the APK's latents against real embeddings
 
 Rerun it with every voice change (after sync_library.py); bundles don't change.
 
@@ -51,7 +54,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE.parent / "pocket-bundle"))
 sys.path.insert(0, str(HERE))
-from make_voice_cache import preprocess, read_emb  # noqa: E402
+from make_voice_cache import preprocess, read_emb, read_wav  # noqa: E402
 from build_bundles import FORBIDDEN, check, local, sha256  # noqa: E402
 
 ASSET = "pocket-voices/latents.bin"
@@ -176,13 +179,16 @@ def main():
         got = sha256(clip)
         check(got == rec_sha, f"{key}: {clip} sha256 {got} isn't the recorded {rec_sha}")
         pcm = preprocess(clip, first["spec"])
+        # A .emb baked before #229 resampled this clip another way; only a clip at the model's rate
+        # (no resampling) still matches one.
+        at_model_rate = read_wav(clip)[1] == first["spec"]["sample_rate"]
         lat, again = run(cut_sess, pcm), run(cut_sess, pcm)
         check(np.array_equal(lat, again), f"{key}: two encodes differ (not deterministic)")
         check(lat.ndim == 2 and lat.shape[1] == 32, f"{key}: latent shape {lat.shape}")
         line = []
         for name, l in langs.items():
             emb_file = l["dir"] / "voice_cache" / f"{key}.emb"
-            if emb_file.exists() and l["spec"].get("voice_sha256", {}).get(key) == rec_sha:
+            if at_model_rate and emb_file.exists() and l["spec"].get("voice_sha256", {}).get(key) == rec_sha:
                 ref, how = read_emb(emb_file, l["spec"]["conditioning_dim"]), "emb"
             else:
                 if name not in full:
@@ -194,7 +200,7 @@ def main():
             check(rel <= a.tolerance, f"{key}/{name}: latent x projection is {rel:.3g} off the {how} (tolerance {a.tolerance})")
             worst[name] = max(worst[name], rel)
             line.append(f"{name[-2:]} {rel:.1e}{'' if how == 'emb' else '*'}")
-            if key in GOLDEN["voices"] and how == "emb" and key in l["spec"].get("predefined_voices", []):
+            if key in GOLDEN["voices"] and key in l["spec"].get("predefined_voices", []):
                 cols = GOLDEN["columns"]
                 golden["projections"].setdefault(name, l["w"][:, :cols].astype(float).tolist())
                 for frame in (0, ref.shape[0] - 1):

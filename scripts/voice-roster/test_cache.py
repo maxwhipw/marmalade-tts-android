@@ -60,6 +60,7 @@ class KeyTest(unittest.TestCase):
         a = cache.voice_identity(CLIP_VOICE, "enc1")
         self.assertNotEqual(a, cache.voice_identity(CLIP_VOICE, "enc2"))
         self.assertNotEqual(a, cache.voice_identity(dict(CLIP_VOICE, clip={"path": "y", "sha256": "d" * 64}), "enc1"))
+        self.assertEqual(a["resampler"], cache.CLIP_RESAMPLER, "a clip resampled another way is another voice (#229)")
         with self.assertRaises(ValueError):
             cache.voice_identity(CLIP_VOICE)
         with self.assertRaises(ValueError):

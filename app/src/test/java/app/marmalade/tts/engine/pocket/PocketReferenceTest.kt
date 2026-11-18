@@ -53,18 +53,21 @@ class PocketReferenceTest {
 
     /**
      * The bundle builder's resampler (scripts/pocket-bundle/make_voice_cache.py) must
-     * match this one, or a built-in voice's precomputed embedding drifts from what the
-     * phone would encode. Library clips come at 16, 22.05, 24, 44.1 and 48 kHz.
-     * scripts/pocket-bundle/test_make_voice_cache.py holds the same table.
+     * match this one, or a built-in voice's latent drifts from what the phone would
+     * encode. Library clips come at 16, 22.05, 24, 32, 44.1 and 48 kHz.
+     * scripts/pocket-bundle/test_make_voice_cache.py holds the same table, made by its
+     * port of [app.marmalade.tts.audio.SincResampler.kaiserBest] (#229): same kernel,
+     * same float32 summation order, so the two agree to the bit.
      */
     @Test
     fun resampleMatchesTheBundleBuilder() {
         val ramp = FloatArray(96) { ((it * 7919) % 2001 - 1000) / 1000f }
         val golden = mapOf(
-            48_000 to (48 to mapOf(1 to 0.78849995f, 5 to 0.1085f, 13 to 0.74950004f, 24 to 0.88049996f, 47 to -0.027999997f)),
-            44_100 to (52 to mapOf(1 to 0.84481245f, 5 to 0.22006251f, 13 to 0.74645f, 26 to 0.4918999f, 51 to -0.9615625f)),
-            22_050 to (104 to mapOf(1 to 0.760325f, 5 to 0.6105312f, 13 to -0.01421875f, 52 to 0.4918999f, 103 to 0.22347507f)),
-            16_000 to (144 to mapOf(1 to 0.27733338f, 5 to 0.7176666f, 13 to 0.26433334f, 72 to 0.923f, 143 to 0.92999995f)),
+            48_000 to (48 to mapOf(1 to 0.8784934282302856f, 5 to 0.14468106627464294f, 13 to 0.9490928053855896f, 24 to 0.38648521900177f, 47 to -0.40612897276878357f)),
+            44_100 to (53 to mapOf(1 to 0.8542781472206116f, 5 to 0.18709929287433624f, 13 to 0.3775758445262909f, 26 to 0.2435661405324936f, 52 to 0.40542072057724f)),
+            32_000 to (72 to mapOf(1 to 0.8773618340492249f, 5 to 0.40492889285087585f, 13 to -0.4707912802696228f, 36 to 0.6442134976387024f, 71 to 0.233515202999115f)),
+            22_050 to (105 to mapOf(1 to 0.699871301651001f, 5 to 0.5261390209197998f, 13 to -0.008192122913897038f, 52 to 0.5210666656494141f, 104 to 0.6670188903808594f)),
+            16_000 to (144 to mapOf(1 to 0.19428610801696777f, 5 to 0.7831565141677856f, 13 to 0.24712586402893066f, 72 to 0.8713847398757935f, 143 to 0.8655011057853699f)),
         )
         for ((rate, expected) in golden) {
             val out = PocketAudio.resample(ramp, rate, 24_000)

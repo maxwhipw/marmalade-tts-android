@@ -1,5 +1,6 @@
 package app.marmalade.tts.engine.pocket
 
+import app.marmalade.tts.audio.SincResampler
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -7,16 +8,16 @@ import java.nio.ByteOrder
 // -----------------------------------------------------------------------------
 // Audio helpers for Pocket TTS voice encoding.
 //
-// `mimi_encoder` expects 24 kHz mono float32 PCM in [-1, 1]. The
-// predefined-voice WAVs in `voices/<name>.wav` are 48 kHz / 16-bit / mono,
-// so we need a WAV decoder and a 48 → 24 kHz downsampler.
+// `mimi_encoder` expects 24 kHz mono float32 PCM in [-1, 1]. Reference clips
+// come at any rate (the voice library's at 16, 22.05, 32, 44.1 and 48 kHz;
+// a user's own recording at whatever the phone wrote), so we need a WAV
+// decoder and a resampler.
 //
-// Resampling strategy: averaging decimator for 2:1 downsampling (acts as
-// a crude box-filter low-pass that's sufficient for feature extraction).
-// For other rate conversions (a voice-bank clip at 32 kHz, say) we fall
-// back to linear interpolation. The result is fed to a learned encoder that
-// extracts timbral features — sinc-quality resampling isn't worth the
-// extra code for this use.
+// Resampling: torchaudio's "kaiser_best" windowed sinc ([SincResampler.kaiserBest],
+// #229), flat to 10 kHz with aliases below -140 dB. Until #229 this was a
+// pair average for 2:1 and linear interpolation otherwise, which cost every
+// non-24 kHz clip 1-5 dB at 6-10 kHz and folded 32/48 kHz clips' top octave
+// back down; the encoder heard a duller voice than the clip.
 //
 // What this module does NOT do (matches the Python ground truth):
 //  - No high-pass / hum filter (NekoSpeak adds one; Python doesn't).
@@ -126,36 +127,13 @@ object PocketAudio {
     }
 
     /**
-     * Resample [pcm] from [srcRate] to [dstRate]. If they match, returns
-     * the input unchanged. For 2:1 (e.g. 48 → 24 kHz) uses an averaging
-     * decimator that doubles as a crude low-pass; otherwise falls back
-     * to linear interpolation.
+     * Resample [pcm] from [srcRate] to [dstRate] with [SincResampler.kaiserBest].
+     * If the rates match, returns the input unchanged. The output has
+     * ceil(size · dstRate / srcRate) samples, as torchaudio's.
      */
     fun resample(pcm: FloatArray, srcRate: Int, dstRate: Int): FloatArray {
         if (srcRate == dstRate) return pcm
-        if (srcRate == 2 * dstRate) {
-            // 2:1 averaging decimator — perfect fit for 48 → 24 kHz, the
-            // common case for our predefined voices.
-            val n = pcm.size / 2
-            val out = FloatArray(n)
-            for (i in 0 until n) {
-                out[i] = (pcm[i * 2] + pcm[i * 2 + 1]) * 0.5f
-            }
-            return out
-        }
-        // Generic linear interpolation. Acceptable quality for feature
-        // extraction; not for direct playback.
-        val ratio = srcRate.toDouble() / dstRate.toDouble()
-        val n = (pcm.size / ratio).toInt()
-        val out = FloatArray(n)
-        for (i in 0 until n) {
-            val srcPos = i * ratio
-            val src0 = srcPos.toInt()
-            val src1 = (src0 + 1).coerceAtMost(pcm.size - 1)
-            val frac = (srcPos - src0).toFloat()
-            out[i] = pcm[src0] * (1 - frac) + pcm[src1] * frac
-        }
-        return out
+        return SincResampler.kaiserBest(srcRate, dstRate).process(pcm)
     }
 
     /**
