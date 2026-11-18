@@ -659,7 +659,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   refused, clips at any rate, resampled exactly like `PocketAudio`, which
   `scripts/pocket-bundle/test_make_voice_cache.py` and
   `PocketReferenceTest.resampleMatchesTheBundleBuilder` pin with one shared
-  table of golden values) and commit what it writes. A voice change rebuilds
+  table of golden values, bit for bit: both are torchaudio's kaiser_best
+  windowed sinc, `SincResampler.kaiserBest` and its numpy port, since #229;
+  before that a pair average / linear interpolation dulled every non-24 kHz
+  clip at 6-10 kHz) and commit what it writes. A voice change rebuilds
   no download. `build_bundles.py` runs only when a model changes (it writes
   each download's speaker projection); then copy its `sizes.json` to
   `scripts/voice-library/bundles.json` and run `write_catalog.py --tag vNN`
@@ -745,9 +748,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `build_latents.py` cuts one encoder before that MatMul, runs each clip
   twice (bit-identical), and checks latent × W against every language's
   embedding (the source bundle's `.emb` when its bundle.json records the same
-  recording, else that language's whole encoder): v34 vs the cut graph is
+  recording and the clip is 24 kHz, else that language's whole encoder: the
+  v34 `.emb`s were baked with the pre-#229 resampler): v34 vs the cut graph is
   ≤ 6.8e-6 relative (the v34 `.emb`s were baked by another ORT build; a
-  fresh whole-encoder run matches bit for bit). It writes `latents.bin`, the
+  fresh whole-encoder run matches to ≤ 4.2e-7). Rebuilding on another ORT
+  build moves even an unchanged clip's latent by ~1e-6 (#229's 24 kHz
+  voices), which gives a different seeded take of the same voice. It writes `latents.bin`, the
   Kotlin index, `scripts/voice-library/latents.json` (shas, the projections
   it checked against) and `src/test/resources/pocket/latent-golden.json`
   (`PocketVoiceLatentsTest` checks real embedding values from it).
