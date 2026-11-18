@@ -14,6 +14,7 @@ PY="$WORK/venv/bin/python"
 PIN="taskset -c 0-7,16-23 nice -n 19"
 HEAVY="flock -o $HOME/.cache/tts-heavy.lock choom -n 500 --"
 mkdir -p "$CACHE" "$WORK/bundles" "$WORK/out"
+[ -s "$WORK/run.pid" ] || echo $$ > "$WORK/run.pid"   # run.sh waits on this process
 
 memory_ok() {
   local avail; avail=$(free -g | awk '/^Mem:/{print $7}')
@@ -89,3 +90,4 @@ for step in "$@"; do
     *) echo "unknown step $step"; exit 2 ;;
   esac
 done
+echo "voice-roster: done"

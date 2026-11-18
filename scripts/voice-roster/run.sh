@@ -57,7 +57,13 @@ for f in $(python3 -c "import json,sys; p=json.load(open(sys.argv[1])); print(' 
   fi
 done
 
-ssh "$HOST" "bash '$WORK/scripts/voice-roster/remote.sh' '$WORK' '$CACHE' $STEPS"
+# Detached on the box (setsid + nohup), so a dropped ssh doesn't stop a long run; this waits for it.
+ssh "$HOST" "cd && rm -f '$WORK/run.pid' && setsid -f bash '$WORK/scripts/voice-roster/remote.sh' '$WORK' '$CACHE' $STEPS \
+  > '$WORK/run.log' 2>&1 < /dev/null"
+until ssh "$HOST" "test -s '$WORK/run.pid'"; do sleep 2; done
+echo "running on $HOST; log: $WORK/run.log"
+while ssh "$HOST" "kill -0 \$(cat '$WORK/run.pid') 2>/dev/null"; do sleep 60; done
+ssh "$HOST" "tail -n 25 '$WORK/run.log'; grep -q '^voice-roster: done$' '$WORK/run.log'" || { echo "remote run failed"; exit 1; }
 
 # Results and audio back to the lab folder (the page and its audio are gitignored).
 case " $STEPS " in *" export "*) ;; *) exit 0 ;; esac
