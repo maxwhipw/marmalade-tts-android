@@ -36,6 +36,7 @@ pycparser==3.12
 pydantic==2.14.3
 pydantic-core==2.50.4
 pygments==2.21.0
+pyloudnorm==0.2.0
 pyyaml==6.0.3
 regex==2026.11.9
 requests==2.34.2

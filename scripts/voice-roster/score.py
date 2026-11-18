@@ -12,13 +12,14 @@ Models, as data-curator cleared them for evaluation (2026-11-18; records under
   ecapa    SpeechBrain ECAPA-TDNN spkrec-ecapa-voxceleb (192-dim)          speechbrain-spkrec-ecapa-voxceleb.md
   wavlm    microsoft/wavlm-base-plus-sv (512-dim x-vector; Kyutai's own Pocket similarity metric)
                                                                            microsoft-wavlm.md
+  loudness integrated LUFS (BS.1770-4, pyloudnorm) and true peak of each render, at its own rate (loudness.py)
 Conditions: only audio we have the right to use; never to identify or search for a person.
 
 Each result is cached by model and audio key: CACHE/scores/<model>/<key>.json, so a rerun only does
 new audio. Renders are CACHE/renders/<key>.wav; original clips are named cache.ref_key(sha256).
 
-usage: score.py PLAN CACHE [--models whisper,kana,nemotron,ecapa,wavlm] [--threads 8] [--nemotron DIR] [--shard i/n]
-needs: numpy, scipy, soundfile, torch (CPU), transformers, speechbrain, faster-whisper, sherpa-onnx
+usage: score.py PLAN CACHE [--models whisper,kana,nemotron,ecapa,wavlm,loudness] [--threads 8] [--nemotron DIR] [--shard i/n]
+needs: numpy, scipy, soundfile, torch (CPU), transformers, speechbrain, faster-whisper, sherpa-onnx, pyloudnorm
 """
 import argparse
 import hashlib
@@ -32,6 +33,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import cache  # noqa: E402
+import loudness  # noqa: E402
 from render import local_path  # noqa: E402
 
 ASR_FOR_LANG = {"ja": "kana", "hi": "nemotron"}          # every other language: whisper
@@ -195,7 +197,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("plan")
     ap.add_argument("cache")
-    ap.add_argument("--models", default="whisper,kana,nemotron,ecapa,wavlm")
+    ap.add_argument("--models", default="whisper,kana,nemotron,ecapa,wavlm,loudness")
     ap.add_argument("--threads", type=int, default=8)
     ap.add_argument("--nemotron", help="the sherpa-onnx model dir, if not from the HF cache")
     ap.add_argument("--shard", default="0/1", help="i/n: this worker's share of every model's items")
@@ -219,6 +221,9 @@ def main():
             items = [(k, p) for k, p, _ in rend] + refs
             run_model(name, items, root, spk[name],
                       lambda m, it: {"embedding": [round(float(x), 6) for x in m(load16k(it[1]))]}, shard)
+    if "loudness" in models:
+        run_model("loudness", [(k, p) for k, p, _ in rend], root, lambda: None,
+                  lambda m, it: loudness.measure(it[1]), shard)
 
 
 if __name__ == "__main__":

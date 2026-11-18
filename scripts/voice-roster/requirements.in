@@ -14,3 +14,4 @@ speechbrain
 faster-whisper
 sherpa-onnx
 huggingface-hub
+pyloudnorm

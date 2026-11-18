@@ -11,8 +11,10 @@ Runs where the cache is (the heavy-work box); light apart from the Opus encoding
   - the baseline: the same voice on its own language's engine (or, for a voice whose language has
     no engine, its best engine), and the gap from it;
   - end-of-speech flags: no EOS (ran to the frame budget), near silent, far longer or shorter
-    than the sentence's median on that engine.
-Writes OUT/results.json and OUT/audio/<key>.opus (renders) and OUT/audio/ref-<sha>.opus (original
+    than the sentence's median on that engine;
+  - loudness: each take's integrated LUFS and true peak; the pair's median LUFS and highest true peak.
+Writes OUT/results.json, OUT/loudness.json (per voice x engine, and the spread across voices per
+engine; loudness.py) and OUT/audio/<key>.opus (renders) and OUT/audio/ref-<sha>.opus (original
 clips), encoded once into CACHE/opus/ and copied from there.
 
 usage: export.py PLAN CACHE OUT [--no-audio]
@@ -31,6 +33,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import cache  # noqa: E402
+import loudness  # noqa: E402
 import metrics  # noqa: E402
 from render import local_path  # noqa: E402
 
@@ -100,6 +103,10 @@ def main():
             models_used.add(asr)
             err, metric, best, c = metrics.text_error(sentences[(lang, j["sentence"])], s["text"], lang)
             t.update(asr=s["text"], asr_model=asr, err=round(err, 4), metric=metric, ref=best, cer=round(c, 4))
+        ld = load_score(root, "loudness", j["key"])
+        if ld:
+            models_used.add("loudness")
+            t.update(lufs=ld["lufs"], true_peak=ld["true_peak"])
         for m in SPEAKER_MODELS:
             e = load_score(root, m, j["key"])
             if e:
@@ -140,6 +147,8 @@ def main():
             row["cer"] = round(float(np.mean([t["cer"] for _, t in tk])), 4)
             row["metric"] = tk[0][1]["metric"]
         row["rtf"] = round(float(np.mean([t["rtf"] for _, t in tk])), 3) if tk else None
+        if tk and all("lufs" in t for _, t in tk):
+            row["loudness"] = loudness.pair_loudness([t for _, t in tk])
         imps = same_gender(v, voices.values())
         for m in SPEAKER_MODELS:
             own = ref_emb[m].get(vk)
@@ -182,6 +191,17 @@ def main():
     }
     cache.write_atomic(out / "results.json", json.dumps(res, ensure_ascii=False, separators=(",", ":")))
     print(f"{len(take_rows)} takes, {len(rows)} pairs -> {out / 'results.json'}")
+    if "loudness" in models_used:
+        ld = {"_generated": "by scripts/voice-roster/export.py (#225), for #228",
+              "_note": ("Integrated loudness (ITU-R BS.1770-4, gated; pyloudnorm) in LUFS and true peak in dBTP "
+                        "(oversampled to >= 192 kHz) of the desktop renders, before the app's watermark. Per "
+                        "voice x engine: lufs = median of its 3 sentences, true_peak = the highest. Per engine: "
+                        "the spread across voices, all of them and those the app offers there today; "
+                        f"over_ceiling counts voices whose true peak is above {loudness.CEILING_DBTP} dBTP."),
+              "temperature": plan["temperature"], "seed": plan["seed"], "renderer": plan["renderer"],
+              "repo_commit": plan["repo_commit"], **loudness.summarise(rows, list(engines))}
+        cache.write_atomic(out / "loudness.json", json.dumps(ld, ensure_ascii=False, indent=1))
+        print(f"loudness of {len(ld['voices'])} voices -> {out / 'loudness.json'}")
     if a.no_audio:
         return
     n = 0

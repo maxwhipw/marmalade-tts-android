@@ -4,7 +4,8 @@
 #
 #   remote.sh WORK CACHE STEP...     STEP: setup | render | score | export | all
 #
-# WORK  scratch: venv/, bundles/ (unpacked downloads), dl/ (the archives), out/ (results.json + audio)
+# WORK  scratch: venv/, bundles/ (unpacked downloads, render only), dl/ (the archives), out/ (results.json,
+#       loudness.json, audio/)
 # CACHE the render and score cache that makes reruns incremental (keep it between runs)
 # Heavy steps run under the box's shared heavy-job lock, pinned to half the cores at nice 19.
 set -euo pipefail
@@ -65,9 +66,9 @@ for step in "$@"; do
           [ -s "$WORK/requirements.lock" ] || { echo "empty freeze"; exit 1; }
           echo "froze $(wc -l < "$WORK/requirements.lock") packages into $WORK/requirements.lock"
         fi
-      fi
-      unpack ;;
+      fi ;;
     render)
+      unpack
       memory_ok
       # Two workers, each its own engines (render.py --shard), 6 threads each.
       $HEAVY bash -c "$PIN $PY '$HERE/render.py' '$WORK/plan.json' '$CACHE' --bundles '$WORK/bundles' \
@@ -82,7 +83,7 @@ for step in "$@"; do
       $HEAVY bash -c "$PIN $PY '$HERE/score.py' '$WORK/plan.json' '$CACHE' --threads 6 --shard 0/2 > '$WORK/score0.log' 2>&1 &
         $PIN $PY '$HERE/score.py' '$WORK/plan.json' '$CACHE' --threads 6 --shard 1/2 > '$WORK/score1.log' 2>&1 &
         wait -n; a=\$?; wait -n; b=\$?; exit \$((a|b))" || { tail -n 20 "$WORK"/score?.log; exit 1; }
-      grep -hE "^(whisper|kana|nemotron|ecapa|wavlm):" "$WORK"/score?.log | tail -n 20 ;;
+      grep -hE "^(whisper|kana|nemotron|ecapa|wavlm|loudness):" "$WORK"/score?.log | tail -n 20 ;;
     export)
       rm -rf "$WORK/out"; mkdir -p "$WORK/out"
       $PIN "$PY" "$HERE/export.py" "$WORK/plan.json" "$CACHE" "$WORK/out" ;;
