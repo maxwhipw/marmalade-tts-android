@@ -72,6 +72,17 @@ textarea.note2{width:100%;min-height:60px;background:#0d0b09;border:1px solid va
 .legend{display:flex;gap:10px;flex-wrap:wrap;font-size:13.5px;color:var(--dim);margin:6px 0}
 .legend span{display:inline-flex;align-items:center;gap:5px}
 .legend i{width:14px;height:14px;border-radius:3px;display:inline-block}
+.lrows{display:flex;flex-direction:column;gap:8px}
+.lrow{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px;color:var(--dim)}
+.lrow b{color:var(--toast)}
+.lrow .bar{margin:6px 0}
+.bar{position:relative;height:18px;background:var(--panel2);border-radius:4px}
+.bar .wh{position:absolute;top:8px;height:2px;background:var(--dimmer)}
+.bar .bx{position:absolute;top:3px;height:12px;background:#fb923c99;border-radius:3px}
+.bar .md{position:absolute;top:0;width:2px;height:18px;background:var(--toast)}
+.lchips{display:flex;gap:6px;flex-wrap:wrap;padding:0 0 8px}
+.lchip{font-family:var(--mono);font-size:12.5px;border:1px solid var(--line);border-radius:6px;padding:2px 7px;color:var(--dim);background:var(--panel2);cursor:pointer}
+.lchip.hot{border-color:var(--warn);color:var(--warn)}
 @media (max-width:640px){main{padding:14px}.strip{gap:2px}.cell{font-size:10.5px}.cell small{font-size:9.5px}}
 </style>
 </head>
@@ -100,6 +111,10 @@ textarea.note2{width:100%;min-height:60px;background:#0d0b09;border:1px solid va
 <h2 class="sec">Biggest identity loss</h2>
 <p class="lede">Cross-language pairs whose renders sound most like some other voice in the library (ECAPA: the lowest margin of the own clip over the nearest other voice of the same gender). These are the "stranger we have no consent for" candidates. Tap the first ▶ for the original clip, the second for the render (sentence 1).</p>
 <div class="worst" id="worst"></div>
+
+<h2 class="sec">Loudness</h2>
+<p class="lede" id="loudLede"></p>
+<div id="loud"></div>
 
 <h2 class="sec">Voices</h2>
 <p class="lede" id="voiceLede"></p>
@@ -189,7 +204,7 @@ function filters() {
     `<button class="chip ${ui.missing ? "on" : ""}" id="fMiss">Missing data</button>` +
     `<button class="chip ${ui.offered ? "on" : ""}" id="fOff">Offered today</button>` +
     `<button class="chip ${ui.disagree ? "on" : ""}" id="fDis">Models disagree</button>` +
-    `<select class="chip" id="fSort"><option value="name">Sort: name</option><option value="mar" ${ui.sort === "mar" ? "selected" : ""}>Sort: identity</option><option value="err" ${ui.sort === "err" ? "selected" : ""}>Sort: words wrong</option></select>`;
+    `<select class="chip" id="fSort"><option value="name">Sort: name</option><option value="mar" ${ui.sort === "mar" ? "selected" : ""}>Sort: identity</option><option value="err" ${ui.sort === "err" ? "selected" : ""}>Sort: words wrong</option><option value="lufs" ${ui.sort === "lufs" ? "selected" : ""}>Sort: loudness</option></select>`;
   $("#fEng").onchange = e => { ui.engine = e.target.value; render(); };
   $("#fSt").onchange = e => { ui.status = e.target.value; render(); };
   $("#fMiss").onclick = () => { ui.missing = !ui.missing; render(); };
@@ -225,6 +240,35 @@ function worst() {
   }).join("") || "<p class=lede>No cross-language pairs scored yet.</p>";
 }
 
+// ---- loudness (for #228) ------------------------------------------------------------------------
+const lufsOf = p => p?.loudness?.lufs ?? null;
+const PEAK_CEIL = -1;   // dBTP: #228's no-clipping bar
+function loudPairs(eid) {
+  // The voices the list shows (status filter; the "Offered today" chip keeps only pairs the app offers).
+  return PAIRS.filter(p => p.engine === eid && lufsOf(p) != null && (ui.status === "all" || VOICES[p.voice].status === ui.status) && (!ui.offered || p.offered));
+}
+function quant(xs, q) { const k = (xs.length - 1) * q, lo = Math.floor(k), hi = Math.ceil(k); return xs[lo] + (xs[hi] - xs[lo]) * (k - lo); }
+function engineMedian(eid) {
+  const xs = PAIRS.filter(p => p.engine === eid && lufsOf(p) != null).map(lufsOf).sort((a, b) => a - b);
+  return xs.length ? quant(xs, 0.5) : null;
+}
+function loud() {
+  const LO = -34, HI = -14, pos = x => (100 * (Math.min(HI, Math.max(LO, x)) - LO) / (HI - LO)).toFixed(1) + "%";
+  $("#loudLede").innerHTML = `Integrated loudness (LUFS) of each voice on each engine: the median of its 3 sentences. Switching voices on one engine jumps by the gap between them, so the spread across voices is what #228 evens out. Bar: ${LO} to ${HI} LUFS; whiskers = quietest to loudest voice, box = the middle 80% (10th to 90th percentile), line = median. Peaks over ${PEAK_CEIL} dBTP (true peak, the highest of the 3 takes) would clip once made louder. ${ui.offered ? "<b>Only pairs the app offers today</b> (the Offered today chip)." : "All voices; the Offered today chip keeps only pairs the app offers."} Data: <code>voice-roster-lab/loudness.json</code>.`;
+  const rows = ENG.map(e => {
+    const ps = loudPairs(e.id).sort((a, b) => lufsOf(a) - lufsOf(b));
+    if (!ps.length) return `<div class="lrow"><b>${esc(e.label.replace("Pocket ", ""))}</b>: no measurements</div>`;
+    const xs = ps.map(lufsOf), lo = ps[0], hi = ps[ps.length - 1], p10 = quant(xs, 0.1), p90 = quant(xs, 0.9), med = quant(xs, 0.5);
+    const hot = ps.filter(p => (p.loudness.true_peak ?? -99) > PEAK_CEIL).sort((a, b) => b.loudness.true_peak - a.loudness.true_peak);
+    const nm = p => esc(VOICES[p.voice].name);
+    return `<div class="lrow"><b>${esc(e.label.replace("Pocket ", ""))}</b> · ${ps.length} voices · median <b>${med.toFixed(1)}</b> LUFS · spread <b>${(lufsOf(hi) - lufsOf(lo)).toFixed(1)} LU</b>
+      <div class="bar"><div class="wh" style="left:${pos(lufsOf(lo))};right:calc(100% - ${pos(lufsOf(hi))})"></div><div class="bx" style="left:${pos(p10)};right:calc(100% - ${pos(p90)})"></div><div class="md" style="left:${pos(med)}"></div></div>
+      <div class="facts">quietest ${nm(lo)} ${lufsOf(lo).toFixed(1)} → loudest ${nm(hi)} ${lufsOf(hi).toFixed(1)} · middle 80% ${p10.toFixed(1)} to ${p90.toFixed(1)}</div>
+      <div class="facts">peaks over ${PEAK_CEIL} dBTP: ${hot.length ? `<span class=miss>${hot.length}</span> (${hot.slice(0, 3).map(p => `${nm(p)} ${p.loudness.true_peak.toFixed(1)}`).join(", ")}${hot.length > 3 ? ", …" : ""})` : "none"}</div></div>`;
+  }).join("");
+  $("#loud").innerHTML = `<div class="lrows">${rows}</div>`;
+}
+
 function voiceFacts(v) {
   const m = new Set(v.missing || []);
   const f = (k, val) => m.has(k) ? `<span class="miss">no ${k}</span>` : esc(val);
@@ -240,6 +284,12 @@ function voiceList() {
   if (ui.offered && ui.engine !== "all") vs = vs.filter(v => v.offered?.[ui.engine]);
   if (ui.disagree) vs = vs.filter(v => ENG.some(e => (ui.engine === "all" || ui.engine === e.id) && disagree(pairOf(v.key, e.id))));
   const key = v => {
+    if (ui.sort === "lufs") {
+      // Loudest first: LU above the engine's median (the mean over engines when "All engines").
+      const es = ui.engine === "all" ? ENG : ENG.filter(e => e.id === ui.engine);
+      const ds = es.map(e => [lufsOf(pairOf(v.key, e.id)), engineMedian(e.id)]).filter(([x, m]) => x != null && m != null).map(([x, m]) => x - m);
+      return ds.length ? ds.reduce((s, d) => s + d, 0) / ds.length : null;
+    }
     if (ui.engine === "all") {
       const ps = ENG.map(e => pairOf(v.key, e.id)).filter(p => p && p.err != null);
       if (!ps.length) return null;
@@ -249,7 +299,7 @@ function voiceList() {
     return p ? (ui.sort === "err" ? p.err : margin(p)) : null;
   };
   if (ui.sort === "name") vs.sort((a, b) => a.name.localeCompare(b.name));
-  else vs.sort((a, b) => { const x = key(a), y = key(b); if (x == null) return 1; if (y == null) return -1; return ui.sort === "err" ? y - x : x - y; });
+  else vs.sort((a, b) => { const x = key(a), y = key(b); if (x == null) return 1; if (y == null) return -1; return ui.sort === "mar" ? x - y : y - x; });
   $("#voiceLede").innerHTML = `${vs.length} voices. Each row: status, metadata (gaps in yellow), the original clip, then one tile per engine (top: words wrong, bottom: identity margin). Tap a voice to hear its renders and mark whether it keeps its identity.`;
   $("#voices").innerHTML = vs.map(v => {
     const tiles = ENG.map(e => {
@@ -264,6 +314,7 @@ function voiceList() {
       ${open ? detail(v) : ""}</div>`;
   }).join("");
   document.querySelectorAll(".v .hd").forEach(h => h.onclick = () => { ui.open = ui.open === h.dataset.v ? null : h.dataset.v; ui.openEngine = null; render(); });
+  document.querySelectorAll(".lchip").forEach(c => c.onclick = () => { ui.openEngine = c.dataset.e; render(); });
   document.querySelectorAll(".cell").forEach(c => c.onclick = () => { ui.open = c.dataset.v; ui.openEngine = c.dataset.e; render(); document.getElementById("v-" + c.dataset.v).scrollIntoView({block: "nearest"}); });
   document.querySelectorAll(".ver .chip").forEach(b => b.onclick = () => {
     const k = b.dataset.k; state.verdicts[k] = {...(state.verdicts[k] || {}), v: state.verdicts[k]?.v === b.dataset.val ? null : b.dataset.val};
@@ -281,11 +332,19 @@ function detail(v) {
   const takes = p ? p.keys.map((key, i) => {
     const t = TAKES[key] || {}, s = SENT[e.lang][i];
     return `<div class="take">${playBtn(key + ".opus", `${v.name} ${e.label} ${s.id}`)}<div class="tx"><b>${s.id}</b> ${esc(s.model)}<br>
-      <i>heard:</i> ${esc(t.asr ?? "–")}<br><i>${t.metric || "wer"} ${pct(t.err)} · ${t.seconds ?? "–"} s${(t.flags || []).length ? " · <span class=miss>" + t.flags.join(", ") + "</span>" : ""}</i></div></div>`;
+      <i>heard:</i> ${esc(t.asr ?? "–")}<br><i>${t.metric || "wer"} ${pct(t.err)} · ${t.seconds ?? "–"} s · ${t.lufs ?? "–"} LUFS, peak ${t.true_peak ?? "–"} dBTP${(t.flags || []).length ? " · <span class=miss>" + t.flags.join(", ") + "</span>" : ""}</i></div></div>`;
   }).join("") : "";
+  const lchips = ENG.map(x => {
+    const q = pairOf(v.key, x.id), l = lufsOf(q), med = engineMedian(x.id);
+    if (l == null) return "";
+    const d = l - med, hot = Math.abs(d) > 3 || (q.loudness.true_peak ?? -99) > PEAK_CEIL;
+    return `<span class="lchip ${hot ? "hot" : ""}" data-v="${v.key}" data-e="${x.id}" title="${esc(x.label)}: ${l.toFixed(1)} LUFS, ${d >= 0 ? "+" : ""}${d.toFixed(1)} LU from the engine's median; true peak ${q.loudness.true_peak ?? "–"} dBTP">${esc(x.id.replace("en-small", "7M"))} ${l.toFixed(1)}</span>`;
+  }).join("");
   const id = m => p?.[m] ? `${m.toUpperCase()} ${f2(p[m].sim)} (home ${f2(p[m].baseline)}, gap ${f2(p[m].gap)}) · margin ${f2(p[m].margin)} · rank ${p[m].rank}/${p[m].of}` : "";
   return `<div class="det"><h4>${esc(e.label)} ${p && !p.offered ? "<span class=miss>(not offered in the app today)</span>" : ""}</h4>
     <div class="metric">${p ? `<span>words wrong <b>${pct(p.err)}</b></span><span>${id("ecapa")}</span><span>${id("wavlm")}</span>${p.flags.length ? `<span class=miss>${p.flags.join(", ")}</span>` : ""}` : "not rendered"}</div>
+    <div class="metric">Loudness, LUFS per engine (yellow: over 3 LU from that engine's median, or a peak over ${PEAK_CEIL} dBTP):</div>
+    <div class="lchips" style="padding:0 12px 8px">${lchips}</div>
     ${takes}
     <div class="ver">${[["keeps", "Keeps identity"], ["loses", "Loses identity"], ["unsure", "Unsure"]].map(([val, l]) => `<button class="chip ${ver.v === val ? "on" : ""}" data-k="${k}" data-val="${val}">${l}</button>`).join("")}</div>
     <textarea class="note2" data-k="${k}" placeholder="Notes on ${esc(v.name)} on ${esc(e.label)}">${esc(ver.note || "")}</textarea>
@@ -302,6 +361,7 @@ function method() {
   <p class="why"><b>Engines.</b> The downloads the app's catalog names today (v35 Pocket for 9 languages, Small Pocket 7M), every voice on every engine, including pairs the app hides today (dashed tiles).</p>
   <p class="why"><b>Words wrong.</b> Whisper large-v3 for the European languages and 7M, Kana Whisper for Japanese (reading-level error on katakana), Nemotron 3.5 streaming for Hindi; the best match among the model text, the typed source and a few written variants counts. The pair's number is the mean over its 3 sentences.</p>
   <p class="why"><b>Identity.</b> Cosine similarity of each render to the voice's own clip, with ECAPA-TDNN and WavLM-SV. Every model scores another language lower for everyone, so a raw number isn't comparable across engines. Two relative numbers instead: the <b>margin</b> over the nearest other library voice of the same gender (above 0 = the render is nearer its own clip than any other voice's) with the own clip's <b>rank</b>, and the <b>gap</b> from the same voice on its own language's engine (or its best engine, for a language with no engine).</p>
+  <p class="why"><b>Loudness.</b> Integrated loudness per ITU-R BS.1770-4 (K-weighted, gated; pyloudnorm) of each render as written, before the app's watermark, and its true peak (oversampled to 192 kHz). A pair's LUFS is the median of its 3 takes, its peak the highest. A take that is all silence has no LUFS and is left out of the median.</p>
   <p class="why"><b>End of speech.</b> Flags: no EOS (ran to the frame budget), near silent, or far longer or shorter than the sentence's median on that engine.</p>
   <p class="why">Models: ${esc(models)}. Repo ${esc(pl.repo_commit)}, data-curator ${esc(pl.library_commit)}, renderer v${esc(pl.renderer)}. Rebuild: <code>scripts/voice-roster/run.sh</code> (README there).</p>
   </div></details>`;
@@ -310,7 +370,7 @@ function method() {
 function render() {
   ui.err = +$("#tErr").value; ui.mar = +$("#tMar").value; ui.model = $("#tModel").value;
   $("#vErr").textContent = pct(ui.err); $("#vMar").textContent = f2(ui.mar);
-  filters(); summary(); worst(); voiceList();
+  filters(); summary(); worst(); loud(); voiceList();
   setStatus(document.querySelector(".status") ? (localStorage.getItem(LS) ? "" : "") : "");
 }
 
