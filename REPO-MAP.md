@@ -286,10 +286,11 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   label); a failed load stays failed, not retried per window. Debug knobs
   (`dev/engine-knobs.properties`): `watermark=off` for A/B runs,
   `watermarkThreads=<n>`, `watermarkFirstMs=<ms>` (> 0; else ignored).
-- `Watermarker.kt` + `SincResampler.kt` — the generator runs at 16 kHz; the
+- `Watermarker.kt` + `audio/SincResampler.kt` — the generator runs at 16 kHz; the
   app resamples engine rate → 16 kHz → engine rate itself with a port of
   torchaudio's default sinc resampler (one model for 24 kHz, VITS's 22.05 kHz
-  and the low packs' 16 kHz; no 22.05 kHz export needed).
+  and the low packs' 16 kHz; no 22.05 kHz export needed). The same class
+  with torchaudio's `kaiserBest` setting prepares Pocket voice clips (#229).
 - `WatermarkWindows.kt` — **the 20 ms grid**: AudioSeal works in 20 ms frames
   (320 samples at 16 kHz), so every window's model input starts on the
   stream's grid (480 samples at 24 kHz, 441 at 22.05 kHz, 320 at 16 kHz); a
