@@ -74,7 +74,8 @@ on most engines. `gains.py` (the last step of a full `run.sh`) writes
 `app/src/main/java/app/marmalade/tts/engine/pocket/PocketVoiceGainData.kt`: per engine and voice a
 gain in dB that brings the voice to **−16 LUFS** (#233; #228 used −23, too quiet next to other
 apps), at most +24 dB, rounded down to 0.1 dB. `PocketPcm` applies it to every sample, then the
-app's look-ahead limiter (`PocketLimiter`, −1.5 dBFS sample peak) keeps the true peak under −1 dBTP.
+app's look-ahead limiter (`PocketLimiter`, −1.5 dB on a 4× oversampled peak estimate) keeps the true
+peak under −1 dBTP.
 `pocketpcm.py` is an exact port of that stage; `limited.py` measures the cached renders through it
 on the heavy-work box (with the roster venv) and reports per engine the offered pairs' LUFS spread,
 pairs over −1 dBTP (must be 0) and the limiter's peak cut:

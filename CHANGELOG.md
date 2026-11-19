@@ -87,13 +87,15 @@ longer contains GPL code, and speech made on the phone carries a watermark.
   changes?". With nothing changed it closes as before.
 
 ### Changed
-- **Pocket voices are about equally loud** (#228). Each voice used to keep
-  the level of the recording it was made from, so switching voices could
-  jump in volume by up to 17 dB, and a few loud voices were clipped
-  (distorted). Each voice now gets its own volume on each Pocket language,
-  measured from its renders, so voices on one language end up within about
-  2 dB of each other (Hindi within about 6), and loud peaks are rounded off
-  instead of clipped.
+- **Pocket voices are about equally loud, and louder** (#228, #233). Each
+  voice used to keep the level of the recording it was made from, so
+  switching voices could jump in volume by up to 17 dB, and a few loud
+  voices were clipped (distorted). Each voice now gets its own volume on
+  each Pocket language, measured from its renders, at about the level of
+  podcasts and phone audio (−16 LUFS), so voices sound closer to other apps
+  and videos. A limiter turns the loudest moments down for a few
+  milliseconds, so nothing clips. On each language the voices end up
+  within about 3 dB of each other, most within 1 to 2.
 - **Pocket voices come with the app, and Pocket downloads are about 50 MB
   smaller** (#203): every Pocket voice now ships inside the app as one small
   file shared by all Pocket languages (75 voices, about 1.2 MB together), and

@@ -1068,9 +1068,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     `scripts/voice-roster/gains.py` from the roster's loudness: **−16 LUFS**
     (#233; #228's −23 was too quiet next to other apps), at most +24 dB
     (enough for the quietest offered pair, iago on hi), no longer held back
-    by peaks. The limiter is a look-ahead brickwall at −1.5 dBFS sample peak
-    (the 0.5 dB leaves room for inter-sample peaks, so true peak stays
-    ≤ −1 dBTP), 5 ms look-ahead, 100 ms release, one per request: state
+    by peaks. The limiter is a look-ahead brickwall on the **true** peak: a
+    4× oversampled detector (12-tap Hann-windowed sinc, 6 samples of lag)
+    holds each interval's estimated peak at −1.5 dB, because Pocket's loud
+    syllables alternate sign sample to sample and a sample-peak limiter let
+    33 of 701 offered pairs reach up to +1.4 dBTP. 5 ms latency in all,
+    100 ms release, one per request: state
     carries across slices and chunks, and a chunk's last job flushes the
     look-ahead (the chunk ends faded to silence, so nothing is lost). It
     adds 5 ms of delay to each slice's audio, not to its send time. Under
@@ -1079,8 +1082,13 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     exact Python port and `limited.py` measures the roster through it;
     `PocketLimiterTest` and `test_pocketpcm.py` share
     `app/src/test/resources/pocket/limiter-vector.txt` (change both
-    together). Per voice × engine, because Spanish and Portuguese
-    barely follow the clip's level.
+    together). Roster through the port (#233): 0 of 701 offered pairs over
+    −1 dBTP (max −1.05), medians −16.4 to −17.1 LUFS per engine (the
+    limiter takes 0.4–1 LU), range 1.5–3.3 LU. Debug knob
+    `pocket.outputStage=off` skips gain and limiter: with `pocket.seed`, the
+    same audio with and without, so the device can be checked against the
+    port (6a: equal to 0.01 LU). Per voice × engine, because Spanish and
+    Portuguese barely follow the clip's level.
     **`PocketVoiceGainTest` fails after any latent, download or voice
     change until `scripts/voice-roster/run.sh` is rerun** (README there).
     The developer twin (`PocketDevEngine`) has no gain.
