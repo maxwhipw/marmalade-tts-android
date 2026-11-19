@@ -10,7 +10,7 @@ import org.junit.Test
  * Pinning tests for the per-engine default preprocessing profiles.
  *
  * Why pin these: each engine's default profile is a UX contract — a
- * user installing kitten today gets currency+numbers+url+… on, and
+ * user installing English Pocket today gets currency+numbers+url+… on, and
  * future profile-edits should be deliberate. A blunt equality test
  * catches accidental rule deletions in code review; named assertions
  * catch the "intentional choice" reversals (e.g. someone toggling
@@ -20,15 +20,21 @@ import org.junit.Test
 class EngineProfilesTest {
 
     @Test
-    fun kitten_includes_every_rule() {
-        // Kitten ships no native text normalization — its default profile
-        // contains every rule we offer. This is the CLI's invariant; if
-        // someone trims kitten's defaults they should know it. Both Kitten
-        // Direct variants share the same profile, so either is a fair witness.
-        // `year` (#191) joined it in #192.
-        val profile = EngineProfiles.defaultsFor("kitten-direct-v0_8")
+    fun vits_includes_every_rule() {
+        // VITS Marmalade's checkpoints normalize nothing upstream, so its
+        // default profile, the full set, contains every rule we offer. This
+        // is the CLI's invariant (its "kitten" profile; Kitten held it here
+        // until #235); if someone trims it they should know it. `year` (#191)
+        // joined it in #192.
+        val profile = EngineProfiles.defaultsFor("vits-marmalade-v1")
         val allNames = PreprocessingRules.ALL.map { it.name }.toSet()
         assertEquals(allNames, profile)
+    }
+
+    @Test
+    fun kitten_has_no_profile_of_its_own() {
+        // #235: Kitten is gone; its name is just an unknown engine now.
+        assertFalse("kitten-direct-v0_8" in EngineProfiles.DEFAULT_PROFILES)
     }
 
     @Test
@@ -54,13 +60,14 @@ class EngineProfilesTest {
     }
 
     @Test
-    fun unknown_engine_falls_back_to_kitten_profile() {
+    fun unknown_engine_falls_back_to_the_full_profile() {
         // Matches the CLI's `ENGINE_PROFILES.get(engine, ENGINE_PROFILES["kitten"])`
         // shape. A misspelled or future engine name shouldn't crash —
         // it should yield the "everything on" safe default.
-        val kitten = EngineProfiles.defaultsFor("kitten-direct-v0_8")
         val unknown = EngineProfiles.defaultsFor("nonexistent-engine")
-        assertEquals(kitten, unknown)
+        assertEquals(PreprocessingRules.ALL.map { it.name }.toSet(), unknown)
+        assertEquals(EngineProfiles.defaultsFor("vits-marmalade-v1"), unknown)
+        assertEquals(unknown, EngineProfiles.defaultsFor("kitten-direct-v0_8"))
     }
 
     @Test
@@ -91,12 +98,14 @@ class EngineProfilesTest {
 
     @Test
     fun heteronym_and_respell_only_in_espeak_backed_profiles() {
-        // espeak-backed engines (all the direct/legacy ones) get the espeak
-        // heteronym + respell fixups. The pocket-tts-* ORT engines do their own
-        // phonemization with no espeak, so they must NOT — the respellings are
-        // probe-verified against espeak specifically and would corrupt Pocket.
+        // espeak-backed engines (the CLI's legacy ones; VITS Marmalade, whose
+        // full profile keeps them, phonemized through espeak until #235) get
+        // the espeak heteronym + respell fixups. The pocket-tts-* ORT engines
+        // do their own phonemization with no espeak, so they must NOT — the
+        // respellings are probe-verified against espeak specifically and would
+        // corrupt Pocket.
         val espeakBacked = listOf(
-            "kitten-direct-v0_8", "vits-marmalade-v1",
+            "vits-marmalade-v1",
             "piper", "coqui", "matcha", "emojivoice", "pocket",
         )
         for (engine in espeakBacked) {
@@ -117,7 +126,7 @@ class EngineProfilesTest {
         // heart ("<3" → "heart") and number_sign ("#5" → "number 5", "C#" →
         // "C sharp") write English; "Ich <3 dich" read "Ich heart dich".
         val english = listOf(
-            "kitten-direct-v0_8", "pocket-tts-en-v2026_04",
+            "pocket-tts-en-v2026_04",
             "pocket-tts-en-v2026_04-dev", "vits-marmalade-v1", "piper", "coqui",
             "matcha", "emojivoice", "pocket",
         )

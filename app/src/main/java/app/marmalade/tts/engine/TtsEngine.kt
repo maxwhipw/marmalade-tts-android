@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.flow
 /**
  * Engine-agnostic TTS surface.
  *
- * Every engine (Kitten Direct, Pocket TTS, VITS — all running on
+ * Every engine (Pocket TTS, VITS — both running on
  * Microsoft `onnxruntime-android` directly — and the cloud engine) implements this contract so
  * the synthesis pipeline can route to any of them through one interface.
  *
@@ -37,9 +37,6 @@ interface TtsEngine {
      * caller reads this to pre-split.
      *
      * Current values:
-     *  - Kitten Direct: 255 — clause chunks; one that still overflows
-     *    the model's token cap is re-split in the engine rather than
-     *    truncated.
      *  - VITS: 400.
      *  - Cloud API: 1000 per HTTP request (providers cap at 4096).
      *  - Pocket TTS: unlimited here — it chunks by tokenizer count itself.
@@ -52,17 +49,18 @@ interface TtsEngine {
      * True if the engine should honour the `speed` argument of
      * [synthesize] / [synthesizeStream] itself. Engines override this to
      * false when they either *can't* (Pocket TTS — autoregressive ONNX
-     * graphs with no speed input) or *shouldn't*: Kokoro and Kitten take
-     * a `speed` tensor, but it degrades articulation and saturates well
-     * below the requested factor (measured 2026-09-12 — Kokoro tops out
-     * around 2.2x when asked for 3.0x; Kitten renders byte-identical
-     * ~1.85x audio for both 2.5x and 3.0x). Time-stretching hits the
+     * graphs with no speed input) or *shouldn't*: VITS's `length_scale`
+     * could stretch time, and Kokoro's and Kitten's `speed` tensors (until
+     * #209 and #235) degraded articulation and saturated well below the
+     * requested factor (measured 2026-09-12 — Kokoro topped out around 2.2x
+     * when asked for 3.0x; Kitten rendered byte-identical ~1.85x audio for
+     * both 2.5x and 3.0x). Time-stretching hits the
      * requested rate exactly with pronunciation intact, which is why the
      * CLI switched to `sox tempo` for every engine.
      *
      * False means the *user's* rate is applied downstream. An engine may
-     * still use its own speed tensor for voice-intrinsic reasons —
-     * KittenDirect keeps feeding its per-voice priors in natively.
+     * still use its own speed input for voice-intrinsic reasons (KittenDirect
+     * fed its per-voice priors in natively).
      *
      * When false, the TTS services apply the rate change downstream
      * instead: they hand the engine speed = 1.0 and prepend an
@@ -107,11 +105,9 @@ interface TtsEngine {
      * `Dispatchers.Default` internally; callers can `runBlocking` on a
      * worker thread without monopolising the dispatcher.
      *
-     * [phonemizationLanguage] is an optional espeak voice/language code
-     * (e.g. `"en-us"`, `"ja"`, `"cmn"`) — when non-null, engines that
-     * use espeak (KittenDirect) override their voice's natural language
-     * with this. null means "engine decides"; for the other engines it's
-     * a no-op.
+     * [phonemizationLanguage] is an optional phonemization language code
+     * (e.g. `"en-us"`). No engine acts on it since #235 (KittenDirect
+     * phonemized with it through espeak); null means "engine decides".
      *
      * [expressiveness] is the alias's sampling setting
      * ([app.marmalade.tts.data.Expressiveness]); null = engine default.
@@ -156,10 +152,9 @@ interface TtsEngine {
      *
      * Default implementation emits the full synth result as a single
      * element — back-compatible for engines whose pipeline can't
-     * produce partial output (Kitten Direct falls here:
-     * each ORT run is a single-shot call).
-     * PocketEngine overrides this to emit per-chunk during the
-     * autoregressive loop, cutting time-to-first-audio.
+     * produce partial output. Every engine today overrides it (PocketEngine
+     * emits per chunk during the autoregressive loop, cutting
+     * time-to-first-audio).
      *
      * The consumer (Synthesizer / system TTS service) decides whether
      * to use this path — it must be willing to consume audio
@@ -199,7 +194,7 @@ interface TtsEngine {
      *
      * Default implementation measures only the coarse wall-clock spans
      * (load, total) — adequate for engines whose synth pipeline is a
-     * single opaque ORT call (Kitten Direct falls here).
+     * single opaque call (VITS and the cloud engine fall here).
      *
      * Engines that own their inference pipeline (currently
      * [app.marmalade.tts.engine.PocketEngine]) override this to attach

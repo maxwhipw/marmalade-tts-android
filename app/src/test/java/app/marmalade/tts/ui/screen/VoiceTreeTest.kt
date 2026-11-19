@@ -1,6 +1,7 @@
 package app.marmalade.tts.ui.screen
 
 import app.marmalade.tts.data.CloudApiVoiceCatalog
+import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VoicePathResolver
 import app.marmalade.tts.data.cloud.CloudModel
 import app.marmalade.tts.data.cloud.CloudProvider
@@ -43,8 +44,8 @@ class VoiceTreeTest {
     private val localPaths = VoicePathResolver { null }
 
     private fun localVoice(name: String) = VoiceMeta(
-        id = "kitten-direct-v0_8:$name",
-        engine = "kitten-direct-v0_8",
+        id = PocketVoiceCatalog.voiceId(name.lowercase()),
+        engine = PocketVoiceCatalog.ENGINE,
         displayName = name,
         languageCode = "en-US",
         sampleRate = 24_000,
@@ -62,7 +63,7 @@ class VoiceTreeTest {
 
     @Test
     fun `on-device engine yields one source with one model`() {
-        val tree = buildVoiceTree(listOf(localVoice("Bella"), localVoice("Kiki")), localPaths)
+        val tree = buildVoiceTree(listOf(localVoice("Mary"), localVoice("Rita")), localPaths)
 
         assertEquals(1, tree.size)
         assertEquals(1, tree.single().models.size)
@@ -90,7 +91,7 @@ class VoiceTreeTest {
     @Test
     fun `on-device sources sort above cloud ones`() {
         val tree = buildVoiceTree(
-            listOf(cloudVoice("tts-kokoro", "af_heart"), localVoice("Bella")),
+            listOf(cloudVoice("tts-kokoro", "af_heart"), localVoice("Mary")),
             cloudPaths,
         )
 
@@ -100,38 +101,38 @@ class VoiceTreeTest {
     @Test
     fun `voices sort by display name within a model`() {
         val tree = buildVoiceTree(
-            listOf(localVoice("Zoe"), localVoice("bella"), localVoice("Kiki")),
+            listOf(localVoice("Stephen"), localVoice("mary"), localVoice("Rita")),
             localPaths,
         )
 
         assertEquals(
-            listOf("bella", "Kiki", "Zoe"),
+            listOf("mary", "Rita", "Stephen"),
             tree.single().models.single().voices.map { it.displayName },
         )
     }
 
     @Test
     fun `curated sortOrder outranks display name within a model`() {
-        // Kitten's best-first order rides on sortOrder; alphabetical is only
+        // A catalog's curated order rides on sortOrder; alphabetical is only
         // the fallback (999 default).
         val tree = buildVoiceTree(
             listOf(
-                localVoice("Alpha"),
-                localVoice("Rosie").copy(sortOrder = 0),
-                localVoice("Bruno").copy(sortOrder = 1),
+                localVoice("Alba"),
+                localVoice("Ramone").copy(sortOrder = 0),
+                localVoice("Javert").copy(sortOrder = 1),
             ),
             localPaths,
         )
 
         assertEquals(
-            listOf("Rosie", "Bruno", "Alpha"),
+            listOf("Ramone", "Javert", "Alba"),
             tree.single().models.single().voices.map { it.displayName },
         )
     }
 
     @Test
     fun `entering a single-model source skips straight to its voices`() {
-        val tree = buildVoiceTree(listOf(localVoice("Bella")), localPaths)
+        val tree = buildVoiceTree(listOf(localVoice("Mary")), localPaths)
         val source = tree.single()
 
         val state = VoicePickerState().selectSourceIn(tree, source.name)
@@ -155,7 +156,7 @@ class VoiceTreeTest {
 
     @Test
     fun `back out of a single-model source clears both levels at once`() {
-        val tree = buildVoiceTree(listOf(localVoice("Bella")), localPaths)
+        val tree = buildVoiceTree(listOf(localVoice("Mary")), localPaths)
         val entered = VoicePickerState().selectSourceIn(tree, tree.single().name)
 
         val state = entered.back(tree)
@@ -182,7 +183,7 @@ class VoiceTreeTest {
 
     @Test
     fun `back clears an active search before touching the hierarchy`() {
-        val tree = buildVoiceTree(listOf(localVoice("Bella")), localPaths)
+        val tree = buildVoiceTree(listOf(localVoice("Mary")), localPaths)
         val searching = VoicePickerState(source = tree.single().name, query = "bel")
 
         val state = searching.back(tree)
@@ -197,7 +198,7 @@ class VoiceTreeTest {
             listOf(
                 cloudVoice("tts-kokoro", "af_heart"),
                 cloudVoice("tts-elevenlabs-turbo-v2-5", "Alice"),
-                localVoice("Bella"),
+                localVoice("Mary"),
             ),
             cloudPaths,
         )
@@ -224,17 +225,17 @@ class VoiceTreeTest {
 
     @Test
     fun `an on-device search hit names its engine once`() {
-        val tree = buildVoiceTree(listOf(localVoice("Bella")), localPaths)
+        val tree = buildVoiceTree(listOf(localVoice("Mary")), localPaths)
 
-        val hit = searchVoiceTree(tree, "bella").single()
+        val hit = searchVoiceTree(tree, "mary").single()
 
-        // #64: "Kitten Nano › Kitten Nano" read as noise next to the name.
+        // #64: "Kitten Nano › Kitten Nano" (an engine named twice) read as noise next to the name.
         assertEquals(tree.single().name, hit.path)
     }
 
     @Test
     fun `blank search matches nothing rather than everything`() {
-        val tree = buildVoiceTree(listOf(localVoice("Bella")), localPaths)
+        val tree = buildVoiceTree(listOf(localVoice("Mary")), localPaths)
 
         assertTrue(searchVoiceTree(tree, "   ").isEmpty())
     }
@@ -261,7 +262,7 @@ class VoiceTreeTest {
 
     @Test
     fun `a single-language list is one section, which the UI draws unlabelled`() {
-        val sections = groupVoicesByLanguage(listOf(localVoice("Bella"), localVoice("Leo")))
+        val sections = groupVoicesByLanguage(listOf(localVoice("Mary"), localVoice("Javert")))
 
         assertEquals(1, sections.size)
         assertEquals("en-US", sections.single().languageCode)

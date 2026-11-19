@@ -15,7 +15,6 @@
 <p align="center">
   <img alt="status" src="https://img.shields.io/badge/status-1.0.0-F5A623">
   &nbsp;<img alt="source" src="https://img.shields.io/badge/source-MIT-3DA639">
-  &nbsp;<img alt="binary" src="https://img.shields.io/badge/APK-GPL--3.0--or--later-blue">
   &nbsp;<img alt="privacy" src="https://img.shields.io/badge/privacy-on--device_by_default-2EA44F">
 </p>
 
@@ -78,22 +77,18 @@ Settings → Accessibility → Text-to-speech output → Preferred engine**
 
 ## Engines
 
-A fast English voice (Kitten Nano) is built into the APK, so Marmalade
-speaks offline from the first launch. Bigger and better engines download
-on demand from hostnames pinned in the catalog into app-private storage;
-add or remove them anytime from the **Engines** tab. Cloud voices are
+Marmalade includes no built-in voice: setup downloads an engine for your
+language from hostnames pinned in the catalog into app-private storage,
+and from then on it speaks offline. Add or remove engines anytime from
+the **Engines** tab. Cloud voices are
 strictly opt-in: add your own API key for a provider (Venice.ai and
 OpenAI ship in the list) and mind that only the provider you configure
 ever sees your text. Details in [PRIVACY.md](PRIVACY.md).
 
 ## License
 
-Source files are **MIT**; the repository contains no GPL code. The
-released APK compiles in **espeak-ng** (GPL-3.0-or-later, built from
-source out of the pinned `third_party/espeak-ng` submodule), so the
-**distributed APK is a GPL-3.0-or-later combined work** — required by
-Google Play, which forbids downloading executable code at runtime.
-Engine downloads carry models and phonemizer data only. Every
+Source files and the released APK are **MIT**: the app contains no GPL
+code. Engine downloads carry models and pronunciation data only. Every
 third-party license is browsable inside the app at **Settings → About →
 Open-source licenses**, and in [NOTICE.md](NOTICE.md) /
 [LICENSES/](LICENSES/).

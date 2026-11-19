@@ -1,7 +1,5 @@
 package app.marmalade.tts.devbench
 
-import app.marmalade.tts.perf.DeviceProbe
-import app.marmalade.tts.perf.EngineRecommender
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Locale
@@ -62,20 +60,6 @@ internal object BenchSupport {
     fun sentenceLine(run: String, engine: String, pass: Int, r: SentenceResult): String =
         "sentence run=$run engine=$engine pass=$pass idx=${r.index} chars=${r.chars} " +
             "ttfaMs=${r.ttfaMs} totalMs=${r.totalMs} audioMs=${r.audioMs} rtf=${fmt("%.3f", r.rtf)}"
-
-    /**
-     * What the shipped [EngineRecommender] predicts for every engine it models
-     * from [probe] (issue #146): the probe's Kitten RTF, then `engine=rtf`
-     * pairs in name order; `none` when the probe carries no signal.
-     */
-    fun predictionsLine(label: String, probe: DeviceProbe): String {
-        val head = "predict label=$label measuredKittenRtf=${probe.measuredKittenRtf?.let { fmt("%.3f", it) } ?: "none"} " +
-            "computeScore=${probe.computeScore?.let { fmt("%.2f", it) } ?: "none"} fastCores=${probe.readerOnFastCores}"
-        val kittenRtf = EngineRecommender.probeKittenRtf(probe) ?: return "$head probeKittenRtf=none"
-        val engines = EngineRecommender.costs(probe).keys.sorted()
-            .joinToString(" ") { "$it=${fmt("%.3f", EngineRecommender.predictedRtf(it, probe)!!)}" }
-        return "$head probeKittenRtf=${fmt("%.3f", kittenRtf)} $engines"
-    }
 
     fun passSummaryLine(run: String, engine: String, pass: Int, results: List<SentenceResult>): String =
         "pass run=$run engine=$engine pass=$pass n=${results.size} " +

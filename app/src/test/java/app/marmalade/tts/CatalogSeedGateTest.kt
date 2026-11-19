@@ -6,7 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import app.marmalade.tts.MarmaladeTtsApplication.Companion.CATALOG_VERSION
 import app.marmalade.tts.MarmaladeTtsApplication.Companion.needsCatalogSeed
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
+import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.db.MarmaladeDb
 import app.marmalade.tts.di.AppModule
 import kotlinx.coroutines.runBlocking
@@ -48,7 +48,7 @@ class CatalogSeedGateTest {
         file.parentFile?.mkdirs()
         val newer = SQLiteDatabase.openOrCreateDatabase(file, null)
         newer.execSQL("CREATE TABLE voice_meta (id TEXT PRIMARY KEY NOT NULL)")
-        newer.execSQL("INSERT INTO voice_meta (id) VALUES ('${KittenDirectVoiceCatalog.DEFAULT_VOICE_ID}')")
+        newer.execSQL("INSERT INTO voice_meta (id) VALUES ('${PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID}')")
         newer.version = 99
         newer.close()
         db = AppModule.provideDatabase(context)
@@ -69,7 +69,7 @@ class CatalogSeedGateTest {
         assertTrue(needsCatalogSeed(CATALOG_VERSION, dao))
 
         // The seed wrote its rows: a normal start doesn't reseed...
-        dao.upsertAll(KittenDirectVoiceCatalog.voices)
+        dao.upsertAll(PocketVoiceCatalog.voices)
         assertFalse(needsCatalogSeed(CATALOG_VERSION, dao))
         // ...and a catalog bump still does, over existing rows.
         assertTrue(needsCatalogSeed(CATALOG_VERSION - 1, dao))

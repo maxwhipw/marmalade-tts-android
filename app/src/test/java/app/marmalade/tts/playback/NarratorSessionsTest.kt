@@ -293,7 +293,7 @@ class NarratorSessionsTest {
         h.settle()
         assertEquals(Outcome.Failed(FailureKind.FOCUS_DENIED, "audio focus denied"), handle.outcome.getCompleted())
         h.run(5_000)
-        assertEquals(0, h.kitten.renders.size)
+        assertEquals(0, h.engine.renders.size)
         h.done()
     }
 
@@ -315,7 +315,7 @@ class NarratorSessionsTest {
         val h = harness()
         val segs = article(5)
         var broken = true
-        h.kitten.failWhen = { if (broken && it == segs[2]) RuntimeException("boom") else null }
+        h.engine.failWhen = { if (broken && it == segs[2]) RuntimeException("boom") else null }
         val statuses = ArrayList<Status>()
         h.open(segs)
         h.runUntil(what = "failed") {
@@ -323,8 +323,8 @@ class NarratorSessionsTest {
         }
         h.run(10_000)
         assertEquals(1, statuses.count { it is Status.Failed })
-        assertTrue(h.kitten.rendersOf(segs[3]).isEmpty())
-        assertTrue(h.kitten.rendersOf(segs[4]).isEmpty())
+        assertTrue(h.engine.rendersOf(segs[3]).isEmpty())
+        assertTrue(h.engine.rendersOf(segs[4]).isEmpty())
         assertNull("the reader shows article errors; no notice", h.state.notice)
         broken = false
         h.narrator.play()
@@ -335,7 +335,7 @@ class NarratorSessionsTest {
     @Test
     fun `16b - an external one-shot failure posts a notice, an in-app one does not`() = runTest {
         val h = harness()
-        h.kitten.installed = false
+        h.engine.installed = false
         val inApp = h.narrator.speakOneShot(share(origin = Origin.InApp))
         h.runUntil { inApp.outcome.isCompleted }
         assertEquals(FailureKind.MODEL_MISSING, (inApp.outcome.getCompleted() as Outcome.Failed).kind)
@@ -350,7 +350,7 @@ class NarratorSessionsTest {
     @Test
     fun `16b2 - a shown notice is cleared, a stale acknowledgement changes nothing`() = runTest {
         val h = harness()
-        h.kitten.installed = false
+        h.engine.installed = false
         val first = h.narrator.speakOneShot(share())
         h.runUntil { first.outcome.isCompleted }
         h.narrator.onNoticeShown(first.id + 99)
@@ -365,11 +365,11 @@ class NarratorSessionsTest {
     @Test
     fun `16b3 - starting a session clears an unshown notice`() = runTest {
         val h = harness()
-        h.kitten.installed = false
+        h.engine.installed = false
         val shot = h.narrator.speakOneShot(share())
         h.runUntil { shot.outcome.isCompleted }
         assertEquals(shot.id, h.state.notice?.oneShotId)
-        h.kitten.installed = true
+        h.engine.installed = true
         h.open(article(1))
         assertNull(h.state.notice)
         h.done()
@@ -438,7 +438,7 @@ class NarratorSessionsTest {
         h.foreground = false
         h.open(article(2))
         h.run(3_000)
-        assertTrue("rendering started", h.kitten.renders.isNotEmpty())
+        assertTrue("rendering started", h.engine.renders.isNotEmpty())
         assertEquals(0.0, h.audibleMs(Track.Main), 0.0)
         h.foreground = true
         h.narrator.onHostChanged(true)

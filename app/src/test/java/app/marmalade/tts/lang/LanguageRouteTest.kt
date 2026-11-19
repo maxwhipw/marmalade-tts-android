@@ -1,6 +1,5 @@
 package app.marmalade.tts.lang
 
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import java.io.File
@@ -18,7 +17,8 @@ class LanguageRouteTest {
     private var locale: Locale = Locale.ENGLISH
     private val route = LanguageRoute(detector) { locale }
 
-    private val kitten = KittenDirectVoiceCatalog.ENGINE
+    /** An English voice's engine: no choice of language, so the locale decides. */
+    private val pocketEn = PocketVoiceCatalog.ENGINE
     private val pocketFr = PocketLanguages.FRENCH.engine
 
     private fun en(text: String) = route.utteranceLanguage(text, "en")
@@ -106,10 +106,10 @@ class LanguageRouteTest {
 
     @Test
     fun `the locale is the prior`() {
-        assertEquals("en", route.priorFor(kitten, null))
+        assertEquals("en", route.priorFor(pocketEn, null))
         locale = Locale.FRANCE
-        assertEquals("fr", route.priorFor(kitten, null))
-        assertEquals("fr", route.priorFor(kitten, LangDetector.AUTO))
+        assertEquals("fr", route.priorFor(pocketEn, null))
+        assertEquals("fr", route.priorFor(pocketEn, LangDetector.AUTO))
     }
 
     @Test
@@ -118,8 +118,9 @@ class LanguageRouteTest {
         assertEquals("en", route.localeLanguage())
         locale = Locale.KOREA
         assertEquals("en", route.localeLanguage())
-        // Android's difference from the CLI: Kitten's accented tier speaks
-        // Bulgarian, though the detector can't score it.
+        // Android's difference from the CLI: Bulgarian counts as a language a
+        // voice can speak (Kitten's accented tier did, until #235), though the
+        // detector can't score it.
         locale = Locale("bg", "BG")
         assertEquals("bg", route.localeLanguage())
     }
@@ -131,7 +132,7 @@ class LanguageRouteTest {
         assertEquals("bg", route.requestOrLocale("bg"))
         assertEquals("fr", route.requestOrLocale(null))
         assertEquals("fr", route.requestOrLocale("nl"))
-        assertEquals("es", route.priorFor(kitten, null, base = route.requestOrLocale("es")))
+        assertEquals("es", route.priorFor(pocketEn, null, base = route.requestOrLocale("es")))
         // The voice's own language still comes first.
         assertEquals("fr", route.priorFor(pocketFr, null, base = route.requestOrLocale("es")))
     }
@@ -153,15 +154,14 @@ class LanguageRouteTest {
         assertEquals("ja", route.priorFor(PocketLanguages.JAPANESE.engine, null))
         // An English voice is no choice of language: the locale decides.
         locale = Locale.ITALY
-        assertEquals("it", route.priorFor(PocketVoiceCatalog.ENGINE, null))
-        assertEquals("it", route.priorFor(kitten, null))
+        assertEquals("it", route.priorFor(pocketEn, null))
     }
 
     @Test
     fun `an alias's explicit language beats the voice and the locale`() {
         locale = Locale.FRANCE
         assertEquals("es", route.priorFor(pocketFr, "es"))
-        assertEquals("pt", route.priorFor(kitten, "pt-br"))
+        assertEquals("pt", route.priorFor(pocketEn, "pt-br"))
     }
 
     @Test

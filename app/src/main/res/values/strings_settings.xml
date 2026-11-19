@@ -21,7 +21,7 @@
     <string name="settings_keepalive_always">Always</string>
     <string name="settings_keepalive_off_desc">The engine reloads from cold each time Android reclaims the app process (usually within a few minutes of leaving). Cheapest on RAM; slowest first-speak.</string>
     <string name="settings_keepalive_smart_desc">After each speak, Marmalade stays warm for 10 minutes so the next speak is instant. A small notification appears during that window. No long-term cost.</string>
-    <string name="settings_keepalive_persistent_desc">Marmalade stays loaded all the time and shows a permanent notification. Trade-off is RAM use: Pocket ≈ 470 MB, Kitten Nano ≈ 80 MB. Only the engines you actually use stay loaded.</string>
+    <string name="settings_keepalive_persistent_desc">Marmalade stays loaded all the time and shows a permanent notification. Trade-off is RAM use: Pocket ≈ 470 MB. Only the engines you actually use stay loaded.</string>
 
     <string name="settings_advanced">Advanced</string>
     <string name="settings_advanced_row">Advanced settings</string>

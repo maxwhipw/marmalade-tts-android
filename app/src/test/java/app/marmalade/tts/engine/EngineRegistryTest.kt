@@ -1,14 +1,13 @@
 package app.marmalade.tts.engine
 
 import app.marmalade.tts.data.CloudApiVoiceCatalog
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.PocketDevVoiceCatalog
 import app.marmalade.tts.data.SmallPocket
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.RetiredKitten
 import app.marmalade.tts.data.RetiredKokoro
 import app.marmalade.tts.data.VitsVoiceCatalog
-import app.marmalade.tts.engine.kitten.KittenDirectEngine
 import app.marmalade.tts.engine.vits.VitsDirectEngine
 import app.marmalade.tts.install.EngineCatalog
 import org.junit.Assert.assertEquals
@@ -48,7 +47,6 @@ class EngineRegistryTest {
     @Test
     fun `every engine the app can alias survives narrowing`() {
         val engines = listOf(
-            KittenDirectVoiceCatalog.ENGINE,
             PocketVoiceCatalog.ENGINE,
             PocketDevVoiceCatalog.ENGINE,
             VitsVoiceCatalog.ENGINE,
@@ -64,19 +62,34 @@ class EngineRegistryTest {
     fun `unknown engine falls back to the default`() {
         assertEquals(EngineRegistry.DEFAULT_ENGINE, EngineRegistry.knownEngineOrDefault("piper-en-us-v1"))
         assertEquals(EngineRegistry.DEFAULT_ENGINE, EngineRegistry.knownEngineOrDefault(""))
-        // Kitten, never Kokoro: Kokoro spoke no English since #171.
-        assertEquals(KittenDirectVoiceCatalog.ENGINE, EngineRegistry.DEFAULT_ENGINE)
+        // English Pocket since #235 (Kitten before it, never Kokoro: Kokoro
+        // spoke no English since #171).
+        assertEquals(PocketVoiceCatalog.ENGINE, EngineRegistry.DEFAULT_ENGINE)
     }
 
     @Test
     fun `the removed Kokoro engines route to the default`() {
-        // #209: a retired Kokoro voice id that slips past liveVoiceId lands on Kitten.
+        // #209: a retired Kokoro voice id that slips past liveVoiceId lands on English Pocket.
         for (engine in RetiredKokoro.ENGINES) {
             assertFalse(engine, engine in EngineRegistry.ENGINE_NAMES)
             assertEquals(EngineRegistry.DEFAULT_ENGINE, EngineRegistry.knownEngineOrDefault(engine))
             assertEquals(EngineRegistry.DEFAULT_ENGINE, EngineRegistry.engineNameFor("$engine:voice"))
         }
-        assertSame(registry[KittenDirectVoiceCatalog.ENGINE], registry[RetiredKokoro.ENGINE])
+        assertSame(registry[PocketVoiceCatalog.ENGINE], registry[RetiredKokoro.ENGINE])
+    }
+
+    @Test
+    fun `the removed Kitten engines route to the default`() {
+        // #235: Kitten is gone; a 1.3.x Kitten voice id that slips past
+        // liveVoiceId lands on English Pocket.
+        for (engine in RetiredKitten.ENGINES) {
+            assertFalse(engine, engine in EngineRegistry.ENGINE_NAMES)
+            assertEquals(EngineRegistry.DEFAULT_ENGINE, EngineRegistry.knownEngineOrDefault(engine))
+            assertEquals(EngineRegistry.DEFAULT_ENGINE, EngineRegistry.engineNameFor("$engine:Bella"))
+        }
+        assertEquals(PocketVoiceCatalog.ENGINE, EngineRegistry.engineNameFor(RetiredKitten.voiceId("Bella")))
+        assertSame(registry[PocketVoiceCatalog.ENGINE], registry[RetiredKitten.ENGINE])
+        assertNull(registry.find(RetiredKitten.ENGINE))
     }
 
     @Test
@@ -105,9 +118,9 @@ class EngineRegistryTest {
     }
 
     @Test
-    fun `lookup returns the named engine and degrades unknown names to Kitten`() {
+    fun `lookup returns the named engine and degrades unknown names to English Pocket`() {
         for (engine in all) assertSame(engine, registry[engine.engineName])
-        assertSame(registry[KittenDirectVoiceCatalog.ENGINE], registry["piper-en-us-v1"])
+        assertSame(registry[PocketVoiceCatalog.ENGINE], registry["piper-en-us-v1"])
         assertNull(registry.find("piper-en-us-v1"))
     }
 
@@ -118,10 +131,7 @@ class EngineRegistryTest {
             registry.onDevice.map { it.engineName },
         )
         assertEquals(
-            listOf(
-                KittenDirectVoiceCatalog.ENGINE,
-                PocketVoiceCatalog.ENGINE,
-            ) + PocketLanguages.engineNames + VitsVoiceCatalog.ENGINE,
+            listOf(PocketVoiceCatalog.ENGINE) + PocketLanguages.engineNames + VitsVoiceCatalog.ENGINE,
             registry.warmable.map { it.engineName },
         )
     }
@@ -129,15 +139,14 @@ class EngineRegistryTest {
     @Test
     fun `engine classes name themselves after their catalogs`() {
         // The registry keys instances by TtsEngine.engineName; a drift here
-        // would silently route every request for that engine to Kitten.
-        assertEquals(KittenDirectVoiceCatalog.ENGINE, KittenDirectEngine.ENGINE_NAME)
+        // would silently route every request for that engine to English Pocket.
         assertEquals(PocketVoiceCatalog.ENGINE, PocketEngine.ENGINE_NAME)
         assertEquals(VitsVoiceCatalog.ENGINE, VitsDirectEngine.ENGINE_NAME)
     }
 
     @Test
     fun `display names for notification copy`() {
-        assertEquals("Kitten TTS Nano", EngineRegistry.displayName(KittenDirectVoiceCatalog.ENGINE))
+        assertEquals("Pocket TTS", EngineRegistry.displayName(PocketVoiceCatalog.ENGINE))
         assertEquals("Cloud", EngineRegistry.displayName(CloudApiVoiceCatalog.ENGINE))
         assertEquals("mystery", EngineRegistry.displayName("mystery"))
         // Notifications name an engine as the rest of the UI does (#85).

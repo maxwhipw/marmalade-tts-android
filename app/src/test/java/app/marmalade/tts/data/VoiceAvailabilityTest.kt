@@ -34,26 +34,34 @@ class VoiceAvailabilityTest {
         gender = null,
     )
 
+    // The two packs #235 left: Ukrainian (three speakers, developer-only) and
+    // Chaowen (one speaker, released).
+    private val uk = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id
+    private val zh = VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id
+
+    /** A non-pack, non-developer engine's row: Pocket German, read by engine alone when no voice files were probed. */
+    private val de = PocketLanguages.GERMAN.engine
+    private val german = row(de, "$de:thorsten")
+
     @Test
     fun aVitsVoiceNeedsItsOwnPackNotJustItsEngine() {
         val assets = InstalledVoiceAssets(
             engines = setOf(vits),
-            packs = setOf("uk-lada-x_low"),
+            packs = setOf(uk),
         )
-        assertTrue(isVoiceAvailable(vitsRow("uk-lada-x_low"), assets))
+        assertTrue(isVoiceAvailable(vitsRow("$uk#0"), assets))
         // Same engine, different pack, not downloaded → not offered.
-        assertFalse(isVoiceAvailable(vitsRow("sv-nst-medium"), assets))
-        assertFalse(isVoiceAvailable(vitsRow("kk-issai-high#1"), assets))
+        assertFalse(isVoiceAvailable(vitsRow(zh), assets))
     }
 
     @Test
     fun everySpeakerOfAnInstalledMultiSpeakerPackIsAvailable() {
-        // One checkpoint, six speakers: installing the pack must light up all
-        // six rows, not just the first.
-        val assets = InstalledVoiceAssets(engines = setOf(vits), packs = setOf("kk-issai-high"))
-        val kazakh = VoicePackCatalog.KK_ISSAI_HIGH.voices
-        assertEquals(6, kazakh.size)
-        for (voice in kazakh) {
+        // One checkpoint, three speakers: installing the pack must light up
+        // all three rows, not just the first.
+        val assets = InstalledVoiceAssets(engines = setOf(vits), packs = setOf(uk))
+        val ukrainian = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.voices
+        assertEquals(3, ukrainian.size)
+        for (voice in ukrainian) {
             assertTrue(voice.voiceKey, isVoiceAvailable(vitsRow(voice.voiceKey), assets))
         }
     }
@@ -68,16 +76,16 @@ class VoiceAvailabilityTest {
     fun anUninstalledEngineHidesItsVoicesEvenWithAPackOnDisk() {
         // Belt and braces: a leftover pack directory under an engine whose own
         // layout check fails must not resurrect its voices.
-        val assets = InstalledVoiceAssets(engines = emptySet(), packs = setOf("uk-lada-x_low"))
-        assertFalse(isVoiceAvailable(vitsRow("uk-lada-x_low"), assets))
+        val assets = InstalledVoiceAssets(engines = emptySet(), packs = setOf(zh))
+        assertFalse(isVoiceAvailable(vitsRow(zh), assets))
     }
 
     @Test
     fun aNonPackEngineIsStillFilteredByEngineAlone() {
-        // The per-pack rule must not leak onto Kitten/cloud rows, whose
-        // voices all arrive in one bundle (or none at all).
-        val assets = InstalledVoiceAssets(engines = setOf("kitten-direct-v0_8"))
-        assertTrue(isVoiceAvailable(row("kitten-direct-v0_8", "kitten-direct-v0_8:Bella"), assets))
+        // The per-pack rule must not leak onto Pocket language/cloud rows,
+        // whose voices all arrive in one bundle (or none at all).
+        val assets = InstalledVoiceAssets(engines = setOf(de))
+        assertTrue(isVoiceAvailable(german, assets))
         val cloud = CloudApiVoiceCatalog.ENGINE
         assertFalse(isVoiceAvailable(row(cloud, "$cloud:venice:tts-kokoro:af_heart"), assets))
     }
@@ -86,7 +94,7 @@ class VoiceAvailabilityTest {
     fun aVitsRowWithNoParseablePackIsTreatedAsUnavailable() {
         // Nothing can route this row, so listing it would only buy the user a
         // synthesis failure.
-        val assets = InstalledVoiceAssets(engines = setOf(vits), packs = setOf("uk-lada-x_low"))
+        val assets = InstalledVoiceAssets(engines = setOf(vits), packs = setOf(zh))
         assertFalse(isVoiceAvailable(row(vits, vits), assets))
         assertFalse(isVoiceAvailable(row(vits, "$vits:"), assets))
         assertFalse(isVoiceAvailable(row(vits, "totally-wrong"), assets))
@@ -94,20 +102,20 @@ class VoiceAvailabilityTest {
 
     @Test
     fun filterAvailableKeepsOrderAndDropsTheRest() {
-        val assets = InstalledVoiceAssets(engines = setOf(vits), packs = setOf("is-salka-medium"))
+        val assets = InstalledVoiceAssets(engines = setOf(vits), packs = setOf(uk))
         val kept = VitsVoiceCatalog.voices.filterAvailable(assets)
-        assertEquals(listOf(VitsVoiceCatalog.voiceId("is-salka-medium")), kept.map { it.id })
+        assertEquals((0..2).map { VitsVoiceCatalog.voiceId("$uk#$it") }, kept.map { it.id })
     }
 
     @Test
     fun packIdOfParsesTheVoiceIdAndRejectsOtherEngines() {
-        assertEquals("uk-lada-x_low", VitsVoiceCatalog.packIdOf("$vits:uk-lada-x_low"))
-        assertEquals("kk-issai-high", VitsVoiceCatalog.packIdOf("$vits:kk-issai-high#5"))
+        assertEquals(zh, VitsVoiceCatalog.packIdOf("$vits:$zh"))
+        assertEquals(uk, VitsVoiceCatalog.packIdOf("$vits:$uk#2"))
         // Parsed, not looked up: a pack this build no longer ships still yields
         // its id (and then reads as "not installed"), rather than null, which
         // would be indistinguishable from a malformed id.
-        assertEquals("zz-retired-pack", VitsVoiceCatalog.packIdOf("$vits:zz-retired-pack#2"))
-        assertNull(VitsVoiceCatalog.packIdOf("kitten-direct-v0_8:Bella"))
+        assertEquals("kk-issai-high", VitsVoiceCatalog.packIdOf("$vits:kk-issai-high#5"))
+        assertNull(VitsVoiceCatalog.packIdOf(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID))
         assertNull(VitsVoiceCatalog.packIdOf(vits))
         assertNull(VitsVoiceCatalog.packIdOf("$vits:"))
         assertNull(VitsVoiceCatalog.packIdOf("$vits:#3"))
@@ -118,15 +126,15 @@ class VoiceAvailabilityTest {
         // The store-safety invariant (Max, 2026-09-22): a staged-but-unreleased
         // pack that isn't on disk must be unreachable two ways over for a non-
         // developer — it fails the availability check (not installed) AND the
-        // release check. Only Jenny and chaowen are released, so every other
-        // pack's voices are gated even before the disk probe runs.
+        // release check. Only Chaowen is released (Jenny was too, until #235),
+        // so every other pack's voices are gated even before the disk probe runs.
         val nothing = InstalledVoiceAssets(engines = setOf(vits), packs = emptySet())
         for (voice in VitsVoiceCatalog.voices) {
             assertFalse("${voice.id} must be unavailable while uninstalled", isVoiceAvailable(voice, nothing))
         }
         // The released flag alone (independent of install state) exposes only
-        // Jenny and chaowen; every staged pack's voices read as unreleased.
-        val releasedIds = setOf("en-jenny_dioco-medium", "zh-chaowen-medium").map(VitsVoiceCatalog::voiceId)
+        // Chaowen; every staged pack's voices read as unreleased.
+        val releasedIds = setOf(VitsVoiceCatalog.voiceId(zh))
         for (voice in VitsVoiceCatalog.voices) {
             val expectReleased = voice.id in releasedIds
             assertEquals("${voice.id} released", expectReleased, isVoiceReleased(voice))
@@ -135,24 +143,25 @@ class VoiceAvailabilityTest {
 
     @Test
     fun nonVitsVoicesAreAlwaysReleased() {
-        // The release gate is VITS-only: a Pocket/Kitten row has no pack, so it
+        // The release gate is VITS-only: a Pocket row has no pack, so it
         // must never be filtered by it.
         val pocket = PocketVoiceCatalog.ENGINE
         assertTrue(isVoiceReleased(row(pocket, "$pocket:javert")))
-        assertTrue(isVoiceReleased(row("kitten-direct-v0_8", "kitten-direct-v0_8:Bella")))
+        assertTrue(isVoiceReleased(german))
     }
 
     @Test
     fun packVoiceOfResolvesTheCatalogEntryBehindARoomRow() {
         // How a picker row reaches the pack's quality grade.
-        val iseke = VitsVoiceCatalog.packVoiceOf("$vits:kk-issai-high#1")!!
-        assertEquals("Iseke (Kazakh)", iseke.displayName)
-        assertEquals(VoicePackCatalog.KK_ISSAI_HIGH.quality, iseke.quality)
+        val mykyta = VitsVoiceCatalog.packVoiceOf("$vits:$uk#1")!!
+        assertEquals("Mykyta (Ukrainian)", mykyta.displayName)
+        assertEquals(VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.quality, mykyta.quality)
         // Unknown speaker / unknown pack / other engine resolve to nothing
         // rather than to a neighbouring speaker.
-        assertNull(VitsVoiceCatalog.packVoiceOf("$vits:kk-issai-high#9"))
+        assertNull(VitsVoiceCatalog.packVoiceOf("$vits:$uk#9"))
         assertNull(VitsVoiceCatalog.packVoiceOf("$vits:zz-retired-pack"))
-        assertNull(VitsVoiceCatalog.packVoiceOf("kitten-direct-v0_8:Bella"))
+        assertNull(VitsVoiceCatalog.packVoiceOf("$vits:${VitsVoiceCatalog.JENNY_PACK_ID}"))
+        assertNull(VitsVoiceCatalog.packVoiceOf(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID))
     }
 
     @Test
@@ -162,24 +171,25 @@ class VoiceAvailabilityTest {
         // pack are visible only in developer mode; a voice not on disk never is.
         val dev = PocketDevVoiceCatalog.ENGINE
         val devVoice = row(dev, "$dev:alba")
-        val kitten = row("kitten-direct-v0_8", "kitten-direct-v0_8:Bella")
-        val jenny = vitsRow("en-jenny_dioco-medium")
-        val staged = vitsRow("uk-lada-x_low")
-        val absent = vitsRow("sv-nst-medium")
+        val chaowen = vitsRow(zh)
+        val staged = vitsRow("$uk#0")
         val assets = InstalledVoiceAssets(
-            engines = setOf(dev, "kitten-direct-v0_8", vits),
-            packs = setOf("en-jenny_dioco-medium", "uk-lada-x_low"),
+            engines = setOf(dev, de, vits),
+            packs = setOf(zh, uk),
         )
-        val all = listOf(devVoice, kitten, jenny, staged, absent)
+        val all = listOf(devVoice, german, chaowen, staged)
 
         assertEquals(
-            listOf(kitten, jenny),
+            listOf(german, chaowen),
             all.pickableVoices(assets, showDeveloper = false, flavor = "fdroid"),
         )
         assertEquals(
-            listOf(devVoice, kitten, jenny, staged),
+            listOf(devVoice, german, chaowen, staged),
             all.pickableVoices(assets, showDeveloper = true, flavor = "fdroid"),
         )
+        // Neither pack on disk: neither pack's voices, developer mode or not.
+        val noPacks = assets.copy(packs = emptySet())
+        assertEquals(listOf(devVoice, german), all.pickableVoices(noPacks, showDeveloper = true, flavor = "fdroid"))
     }
 
     @Test
@@ -189,12 +199,11 @@ class VoiceAvailabilityTest {
         // turn it off is hidden.
         val dev = PocketDevVoiceCatalog.ENGINE
         val devVoice = row(dev, "$dev:alba")
-        val kitten = row("kitten-direct-v0_8", "kitten-direct-v0_8:Bella")
-        val assets = InstalledVoiceAssets(engines = setOf(dev, "kitten-direct-v0_8"), packs = emptySet())
+        val assets = InstalledVoiceAssets(engines = setOf(dev, de), packs = emptySet())
 
         assertEquals(
-            listOf(kitten),
-            listOf(devVoice, kitten).pickableVoices(assets, showDeveloper = true, flavor = "play"),
+            listOf(german),
+            listOf(devVoice, german).pickableVoices(assets, showDeveloper = true, flavor = "play"),
         )
     }
 
@@ -203,18 +212,17 @@ class VoiceAvailabilityTest {
         // L8 (Max, 2026-09-26): the Play build lists only what its store
         // listing covers — a staged pack left on disk stays out of the picker
         // there whatever the developer setting says.
-        val kitten = row("kitten-direct-v0_8", "kitten-direct-v0_8:Bella")
-        val jenny = vitsRow("en-jenny_dioco-medium")
-        val staged = vitsRow("uk-lada-x_low")
+        val chaowen = vitsRow(zh)
+        val staged = vitsRow("$uk#0")
         val assets = InstalledVoiceAssets(
-            engines = setOf("kitten-direct-v0_8", vits),
-            packs = setOf("en-jenny_dioco-medium", "uk-lada-x_low"),
+            engines = setOf(de, vits),
+            packs = setOf(zh, uk),
         )
-        val all = listOf(kitten, jenny, staged)
+        val all = listOf(german, chaowen, staged)
 
         for (showDeveloper in listOf(false, true)) {
             assertEquals(
-                listOf(kitten, jenny),
+                listOf(german, chaowen),
                 all.pickableVoices(assets, showDeveloper, flavor = "play"),
             )
         }
@@ -230,20 +238,20 @@ class VoiceAvailabilityTest {
         val pocketDev = PocketDevVoiceCatalog.ENGINE
         val pocketVoice = row(pocket, "$pocket:javert")
         val devVoice = row(pocketDev, "$pocketDev:javert")
-        val kitten = row("kitten-direct-v0_8", "kitten-direct-v0_8:Bella")
         val assets = InstalledVoiceAssets(
-            engines = setOf(pocket, pocketDev, "kitten-direct-v0_8"),
+            engines = setOf(pocket, pocketDev, de),
             packs = emptySet(),
+            pocketVoices = setOf("javert"),
         )
-        val all = listOf(pocketVoice, devVoice, kitten)
+        val all = listOf(pocketVoice, devVoice, german)
 
         for (showDeveloper in listOf(false, true)) {
             assertEquals(
-                listOf(pocketVoice, kitten),
+                listOf(pocketVoice, german),
                 all.pickableVoices(assets, showDeveloper, flavor = "play"),
             )
         }
-        assertEquals(listOf(pocketVoice, kitten), all.pickableVoices(assets, showDeveloper = false, flavor = "fdroid"))
+        assertEquals(listOf(pocketVoice, german), all.pickableVoices(assets, showDeveloper = false, flavor = "fdroid"))
         assertEquals(all, all.pickableVoices(assets, showDeveloper = true, flavor = "fdroid"))
     }
 

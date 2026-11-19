@@ -15,8 +15,7 @@ class PreviewLinesTest {
 
     /** Every row the app seeds (MarmaladeTtsApplication's catalog seed). */
     private val catalogVoices: List<VoiceMeta> =
-        KittenDirectVoiceCatalog.voices +
-            PocketVoiceCatalog.voices +
+        PocketVoiceCatalog.voices +
             PocketLanguages.all.flatMap { it.voices } +
             PocketDevVoiceCatalog.voices +
             VitsVoiceCatalog.voices
@@ -92,7 +91,9 @@ class PreviewLinesTest {
 
     @Test
     fun `a VITS row's note and a Kokoro flag are not part of the name`() {
-        assertEquals("Halló, ég heiti Búi.", PreviewLines.lineFor(vits("is-bui-medium")))
+        // A VITS row as the Icelandic packs had it (#235 dropped them; the line stays).
+        val icelandic = VoiceMeta("x:y", "x", "Búi (Icelandic)", "is-IS", 22_050, null)
+        assertEquals("Halló, ég heiti Búi.", PreviewLines.lineFor(icelandic))
         assertEquals("Hola, soy Dora.", PreviewLines.lineFor(kokoroStyle("ef_dora")))
     }
 

@@ -16,7 +16,8 @@ import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.data.VitsVoiceCatalog
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
+import app.marmalade.tts.data.PocketLanguages
+import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.playback.NarratorConfig
 import app.marmalade.tts.playback.NarratorHarness
 import app.marmalade.tts.playback.ResolveTarget
@@ -168,7 +169,7 @@ class ReaderViewModelTest {
             fetcher = fetcher,
             extractor = FakeExtractor(ExtractionResult.ExtractionFailed),
             playbackController = newController(),
-            settings = FakeSettings(initialId = "kitten-direct-v0_8:Bella"),
+            settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID),
             aliasDao = FakeAliasDao(),
             deviceProbe = FakeDeviceProbe(),
             voicePicker = FakeVoicePicker(VoiceChoice.Primary),
@@ -209,7 +210,7 @@ class ReaderViewModelTest {
         assertEquals(0, vm.currentBlockIndex.first())
         assertEquals(ReaderPlaybackStatus.Playing, vm.playback.first().status)
         h.runUntil { h.firstHeard(articleId(), 0) != null }
-        assertEquals("A heading", h.kitten.renders.first().text)
+        assertEquals("A heading", h.engine.renders.first().text)
     }
 
     /**
@@ -229,7 +230,7 @@ class ReaderViewModelTest {
 
         assertTrue("expected Ready, got $state", state is ReaderUiState.Ready)
         assertEquals(ReaderPlaybackStatus.Idle, vm.playback.first().status)
-        assertTrue("nothing may be spoken", h.kitten.renders.isEmpty())
+        assertTrue("nothing may be spoken", h.engine.renders.isEmpty())
     }
 
     @Test
@@ -244,17 +245,19 @@ class ReaderViewModelTest {
 
     @Test
     fun `a missing engine names the primary alias's engine`() = runTest {
-        val settings = FakeSettings(initialId = "kitten-direct-v0_8:Bella")
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         settings.setPrimaryAliasId("id-1x")
-        val aliasDao = FakeAliasDao(initial = listOf(alias(id = "id-1x", speed = 1.0f)))
+        // On another engine than the default voice's, so the name tells them apart.
+        val german = PocketLanguages.GERMAN.engine
+        val aliasDao = FakeAliasDao(initial = listOf(alias(id = "id-1x", speed = 1.0f, engine = german)))
         val vm = newViewModel(extraction = threeBlocks(), settings = settings, aliasDao = aliasDao)
-        h.kitten.installed = false
+        h.engine.installed = false
         vm.state.first()
         h.run(3_000)
 
         assertEquals(
             ReaderPlaybackError.EngineNotInstalled(
-                EngineCatalog.byName("kitten-direct-v0_8")!!.displayName,
+                EngineCatalog.byName(german)!!.displayName,
             ),
             vm.playbackError.first(),
         )
@@ -262,18 +265,19 @@ class ReaderViewModelTest {
 
     /**
      * #145: with no voice yet (setup skipped) there is no primary alias, and
-     * the Narrator reads with its default voice, Kitten's: the error names it.
+     * the Narrator reads with its default voice, English Pocket's Mary (#235):
+     * the error names its engine.
      * (The harness answers every engine with its one fake engine.)
      */
     @Test
     fun `a missing engine with no primary alias names the default voice's engine`() = runTest {
         val vm = newViewModel(extraction = threeBlocks())
-        h.kitten.installed = false
+        h.engine.installed = false
         vm.state.first()
         h.run(3_000)
 
         assertEquals(
-            ReaderPlaybackError.EngineNotInstalled(EngineCatalog.byName(KittenDirectVoiceCatalog.ENGINE)!!.displayName),
+            ReaderPlaybackError.EngineNotInstalled(EngineCatalog.byName(PocketVoiceCatalog.ENGINE)!!.displayName),
             vm.playbackError.first(),
         )
     }
@@ -283,11 +287,11 @@ class ReaderViewModelTest {
         val vm = newViewModel(extraction = threeBlocks())
         vm.state.first()
         assertNull(vm.playbackError.first())
-        h.kitten.failWhen = { RuntimeException("boom") }
+        h.engine.failWhen = { RuntimeException("boom") }
         h.run(3_000)
         assertEquals(ReaderPlaybackError.Failed, vm.playbackError.first())
 
-        h.kitten.failWhen = { null }
+        h.engine.failWhen = { null }
         vm.onPlayPause()
         h.settle()
         assertNull(vm.playbackError.first())
@@ -352,7 +356,7 @@ class ReaderViewModelTest {
 
         assertTrue("expected Ready, got $state", state is ReaderUiState.Ready)
         assertEquals(ReaderPlaybackStatus.Idle, vm.playback.first().status)
-        assertTrue("nothing may be spoken", h.kitten.renders.isEmpty())
+        assertTrue("nothing may be spoken", h.engine.renders.isEmpty())
     }
 
     /** Re-sharing the link of the reader on top reaches no new reader: its hold ends at once. */
@@ -466,7 +470,7 @@ class ReaderViewModelTest {
      */
     @Test
     fun `a new article starts at the primary alias's speed`() = runTest {
-        val settings = FakeSettings(initialId = "kitten-direct-v0_8:Bella")
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         settings.setPrimaryAliasId("id-fast")
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "id-fast", speed = 2.0f)))
         val vm = newViewModel(extraction = threeBlocks(), settings = settings, aliasDao = aliasDao)
@@ -480,7 +484,7 @@ class ReaderViewModelTest {
     /** The alias slider stores float noise; the chip must match a clean value. */
     @Test
     fun `the starting speed drops the alias slider's float noise`() = runTest {
-        val settings = FakeSettings(initialId = "kitten-direct-v0_8:Bella")
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         settings.setPrimaryAliasId("id-noisy")
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "id-noisy", speed = 1.1000001f)))
         val vm = newViewModel(extraction = threeBlocks(), settings = settings, aliasDao = aliasDao)
@@ -653,7 +657,7 @@ class ReaderViewModelTest {
 
         assertEquals(1, vm.currentBlockIndex.first())
         assertEquals(ReaderPlaybackStatus.Playing, vm.playback.first().status)
-        assertTrue("nothing restarted", h.kitten.renders.none { it.startMs > t && it.text == "The first paragraph." })
+        assertTrue("nothing restarted", h.engine.renders.none { it.startMs > t && it.text == "The first paragraph." })
         assertEquals(1, h.resolutions)
     }
 
@@ -693,7 +697,7 @@ class ReaderViewModelTest {
     /** Another alias picked for the language starts at ITS speed, not the primary's. */
     @Test
     fun `an article read in another alias starts at that alias's speed`() = runTest {
-        val settings = FakeSettings(initialId = "kitten-direct-v0_8:Bella")
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         settings.setPrimaryAliasId("id-fast")
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "id-fast", speed = 2.0f)))
         val vm = newViewModel(
@@ -713,7 +717,7 @@ class ReaderViewModelTest {
     /** An installed voice has no alias, so no speed of its own: 1.0. */
     @Test
     fun `an article read in an installed voice starts at 1x`() = runTest {
-        val settings = FakeSettings(initialId = "kitten-direct-v0_8:Bella")
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         settings.setPrimaryAliasId("id-fast")
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "id-fast", speed = 2.0f)))
         val vm = newViewModel(
@@ -745,7 +749,7 @@ class ReaderViewModelTest {
     /** A missing engine is named after the engine actually reading, not the primary's. */
     @Test
     fun `a missing engine names the picked voice's engine`() = runTest {
-        val settings = FakeSettings(initialId = "kitten-direct-v0_8:Bella")
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         settings.setPrimaryAliasId("id-1x")
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "id-1x", speed = 1.0f)))
         val vm = newViewModel(
@@ -754,7 +758,7 @@ class ReaderViewModelTest {
             aliasDao = aliasDao,
             voicePicker = FakeVoicePicker(zhInstalled),
         )
-        h.kitten.installed = false
+        h.engine.installed = false
         vm.state.first()
         h.run(3_000)
 
@@ -916,7 +920,7 @@ class ReaderViewModelTest {
         // Primary alias speed 1.5, so the article starts at 1.5, past the
         // 1.35 static threshold. No probe and no measured RTF: the static
         // rule is a guess too, so it warns only while SpeedGuess is on (#145).
-        val settings = FakeSettings(initialId = "kitten-direct-v0_8:Bella")
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         settings.setPrimaryAliasId("id-fast")
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "id-fast", speed = 1.5f)))
         val vm = newViewModel(extraction = threeBlocks(), settings = settings, aliasDao = aliasDao)
@@ -928,7 +932,7 @@ class ReaderViewModelTest {
 
     @Test
     fun `speed warning stays off below the static threshold with no RTF signal`() = runTest {
-        val settings = FakeSettings(initialId = "kitten-direct-v0_8:Bella")
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         settings.setPrimaryAliasId("id-slow")
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "id-slow", speed = 1.2f)))
         val vm = newViewModel(extraction = threeBlocks(), settings = settings, aliasDao = aliasDao)
@@ -946,9 +950,9 @@ class ReaderViewModelTest {
      */
     @Test
     fun `speed warning follows the chosen speed, not the alias's`() = runTest {
-        val settings = FakeSettings(initialId = "kitten-direct-v0_8:Bella")
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         settings.setPrimaryAliasId("id-fast")
-        settings.setEngineRtfForTest("kitten-direct-v0_8", 0.4)
+        settings.setEngineRtfForTest(PocketVoiceCatalog.ENGINE, 0.4)
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "id-fast", speed = 2.0f)))
         val vm = newViewModel(extraction = threeBlocks(), settings = settings, aliasDao = aliasDao)
         vm.state.first()
@@ -964,11 +968,11 @@ class ReaderViewModelTest {
     @Test
     fun `measured RTF fires the warning below the static threshold`() = runTest {
         // Alias speed 1.0 — the static rule would never fire here. A measured
-        // Kitten RTF of 0.9 pushes effective RTF (0.9 × 1.0) past 0.6, so the
+        // Pocket RTF of 0.9 pushes effective RTF (0.9 × 1.0) past 0.6, so the
         // warning fires on measurement, proving measured beats the fallback.
-        val settings = FakeSettings(initialId = "kitten-direct-v0_8:Bella")
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         settings.setPrimaryAliasId("id-1x")
-        settings.setEngineRtfForTest("kitten-direct-v0_8", 0.9)
+        settings.setEngineRtfForTest(PocketVoiceCatalog.ENGINE, 0.9)
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "id-1x", speed = 1.0f)))
         val vm = newViewModel(settings = settings, aliasDao = aliasDao)
 
@@ -977,11 +981,12 @@ class ReaderViewModelTest {
 
     @Test
     fun `predicted RTF fires the warning when no measured value exists only while guessing`() = runTest {
-        // Probe measures Kitten at 1.5 RTF → predicted Kitten RTF 1.5 × its
-        // cost (0.62) ≈ 0.93. No stored measured RTF, so while SpeedGuess is
-        // on the warning runs on the prediction: 0.93 × 1.0 > 0.6. Off (#145),
+        // Probe measures Kitten at 1.5 RTF (the probe's unit, a 1.3.x
+        // measurement since #235) → predicted Pocket RTF 1.5 × its cost
+        // (1.70) ≈ 2.55. No stored measured RTF, so while SpeedGuess is on
+        // the warning runs on the prediction: 2.55 × 1.0 > 0.6. Off (#145),
         // a guess never warns. Alias speed 1.0 keeps the static rule silent.
-        val settings = FakeSettings(initialId = "kitten-direct-v0_8:Bella")
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         settings.setPrimaryAliasId("id-1x")
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "id-1x", speed = 1.0f)))
         val vm = newViewModel(
@@ -999,7 +1004,7 @@ class ReaderViewModelTest {
 
     @Test
     fun `the voice chip names the primary alias reading the article`() = runTest {
-        val settings = FakeSettings(initialId = "kitten-direct-v0_8:Bella")
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         settings.setPrimaryAliasId("adam")
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "adam", speed = 1f), alias(id = "jenny", speed = 1f)))
         val vm = newViewModel(extraction = threeBlocks(), settings = settings, aliasDao = aliasDao)
@@ -1020,7 +1025,7 @@ class ReaderViewModelTest {
 
     @Test
     fun `picking an alias reads the rest of the article in it`() = runTest {
-        val settings = FakeSettings(initialId = "kitten-direct-v0_8:Bella")
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         settings.setPrimaryAliasId("adam")
         val jenny = alias(id = "jenny", speed = 1.25f)
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "adam", speed = 1f), jenny))
@@ -1039,11 +1044,11 @@ class ReaderViewModelTest {
         assertEquals(ReadingVoice("jenny", "jenny"), vm.readingVoice.first { it?.aliasId == "jenny" })
     }
 
-    private fun alias(id: String, speed: Float) = VoiceAlias(
+    private fun alias(id: String, speed: Float, engine: String = PocketVoiceCatalog.ENGINE) = VoiceAlias(
         id = id,
         name = id,
-        engine = "kitten-direct-v0_8",
-        voiceId = "kitten-direct-v0_8:Bella",
+        engine = engine,
+        voiceId = "$engine:mary",
         speed = speed,
         effectPreset = "NONE",
         createdAt = 0L,
@@ -1084,7 +1089,7 @@ class ReaderViewModelTest {
         extraction: ExtractionResult = ExtractionResult.ExtractionFailed,
         extractor: FakeExtractor = FakeExtractor(extraction),
         sharedText: String = "Marmalade Ships $url",
-        settings: FakeSettings = FakeSettings(initialId = "kitten-direct-v0_8:Bella"),
+        settings: FakeSettings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID),
         fetcher: ArticleFetcher = FakeFetcher(fetch),
         controller: ReaderPlaybackController = newController(),
         aliasDao: FakeAliasDao = FakeAliasDao(),

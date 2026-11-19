@@ -88,7 +88,7 @@ import app.marmalade.tts.ui.theme.softShadow
 //     │
 //     ├── Synthesizer.speak(text, voiceId)
 //     │     │
-//     │     └── KittenEngine.synthesize + AudioTrack playback
+//     │     └── MarmaladeSynthService → the voice's engine + AudioTrack playback
 //     │
 //     ▼
 //   SpeakViewModel.playbackState ──► mascot drawable, status text, button enable
@@ -120,7 +120,7 @@ import app.marmalade.tts.ui.theme.softShadow
 //     ▼
 //   onNavigateToAliases()  ──► alias editor screen (AliasScreen)
 //
-//   User taps "Tap to install Kitten engine" when the model is missing
+//   User taps "Tap to install <engine>" when the model is missing
 //     │
 //     ▼
 //   onNavigateToEngines()  ──► engine installer screen (EnginesScreen)
@@ -221,8 +221,18 @@ fun SpeakScreen(
 
             // The one-time "voices changed" card (#170), first thing after an
             // update that moved the user's voices off removed ones.
+            val voiceChange: VoiceChangeViewModel = hiltViewModel()
+            val voiceChangeUi by voiceChange.ui.collectAsStateWithLifecycle()
             VoiceChangeCard(
                 onChooseVoice = onChooseVoiceInstead,
+                modifier = Modifier.padding(bottom = 16.dp),
+                viewModel = voiceChange,
+            )
+
+            // No voice on the phone at all (#235): offer one, unless the card
+            // above already offers a download.
+            FirstVoicePrompt(
+                hidden = voiceChangeUi?.notice?.downloads?.isNotEmpty() == true,
                 modifier = Modifier.padding(bottom = 16.dp),
             )
 
@@ -515,7 +525,7 @@ private fun statusText(state: PlaybackState, installCta: String): String = when 
  * Build the "Tap to install <engine>" call-to-action for the model-missing
  * state. Resolves the engine from the currently-selected voice via
  * [EngineCatalog] so the copy stays correct when the user switches between
- * Kitten and Pocket voices. Falls back to a neutral "a TTS engine" label
+ * engines' voices. Falls back to a neutral "a TTS engine" label
  * when no voice is resolved yet (initial-load flicker) or the engine
  * isn't in the catalog (would be a bug, but the neutral copy is safe).
  */

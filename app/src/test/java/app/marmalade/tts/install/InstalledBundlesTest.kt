@@ -61,9 +61,13 @@ class InstalledBundlesTest {
 
     @Test
     fun reportsWhatEachEngineOnDiskWasInstalledFrom() = runTest {
-        val kitten = catalog("kitten-direct-v0_8")
-        val old = "https://github.com/maxwhipw/marmalade-tts-android-engines/releases/download/v22/kitten-direct-v0_8.tar.gz"
-        stage("kitten-direct-v0_8", old, "ab".repeat(32))
+        val french = catalog("pocket-tts-fr")
+        val old = "https://github.com/maxwhipw/marmalade-tts-android-engines/releases/download/v22/pocket-tts-fr.tar.gz"
+        stage("pocket-tts-fr", old, "ab".repeat(32))
+        // Kitten's 1.3.x download: no catalog engine since #235, so not listed
+        // (start-up deletes it, RetiredEngineFiles).
+        val kittenOld = "https://github.com/maxwhipw/marmalade-tts-android-engines/releases/download/v31/kitten-direct-v0_8.tar.gz"
+        stage("kitten-direct-v0_8", kittenOld, "cd".repeat(32))
         val german = catalog("pocket-tts-de")
         stage("pocket-tts-de", german.url, german.sha256)
         val germanRelease = InstalledBundle.releaseOf(german.url)
@@ -75,12 +79,12 @@ class InstalledBundlesTest {
 
         // The other Pocket languages aren't on disk, so they aren't listed.
         assertEquals(
-            setOf("kitten-direct-v0_8", "pocket-tts-de", "pocket-tts-en-v2026_04", "${pack.engine}:${pack.id}"),
+            setOf("pocket-tts-fr", "pocket-tts-de", "pocket-tts-en-v2026_04", "${pack.engine}:${pack.id}"),
             byName.keys,
         )
         assertEquals(
-            "kitten-direct-v0_8 installed=v22 catalog=${InstalledBundle.releaseOf(kitten.url)} OUTDATED sha=abababababab",
-            byName.getValue("kitten-direct-v0_8").logLine(),
+            "pocket-tts-fr installed=v22 catalog=${InstalledBundle.releaseOf(french.url)} OUTDATED sha=abababababab",
+            byName.getValue("pocket-tts-fr").logLine(),
         )
         assertEquals(
             "pocket-tts-de installed=$germanRelease catalog=$germanRelease current sha=${german.sha256.take(12)}",
@@ -97,7 +101,10 @@ class InstalledBundlesTest {
 
     @Test
     fun releaseOfReadsTheTagOrGivesUp() {
-        assertEquals("v31", InstalledBundle.releaseOf(catalog("kitten-direct-v0_8").url))
+        assertEquals(
+            "v31",
+            InstalledBundle.releaseOf("https://github.com/maxwhipw/marmalade-tts-android-engines/releases/download/v31/kitten-direct-v0_8.tar.gz"),
+        )
         assertEquals("?", InstalledBundle.releaseOf("https://test/ferret.tar.bz2"))
         assertEquals("?", InstalledBundle.releaseOf(null))
     }

@@ -21,7 +21,7 @@
     <string name="settings_keepalive_always">हमेशा</string>
     <string name="settings_keepalive_off_desc">जब भी Android ऐप का प्रोसेस बंद करता है (आम तौर पर ऐप छोड़ने के कुछ मिनट के भीतर), इंजन दोबारा शुरू से लोड होता है। RAM की सबसे कम खपत; पहली बार बोलने में सबसे ज़्यादा देर।</string>
     <string name="settings_keepalive_smart_desc">हर बार बोलने के बाद Marmalade 10 मिनट तक तैयार रहता है, ताकि अगली बार तुरंत बोल सके। उस दौरान एक छोटी सूचना दिखती है। लंबे समय तक कोई खर्च नहीं।</string>
-    <string name="settings_keepalive_persistent_desc">Marmalade हर समय लोड रहता है और एक स्थायी सूचना दिखाता है। इसका असर RAM पर पड़ता है: Pocket ≈ 470 MB, Kitten Nano ≈ 80 MB। सिर्फ़ वही इंजन लोड रहते हैं जिन्हें आप सचमुच इस्तेमाल करते हैं।</string>
+    <string name="settings_keepalive_persistent_desc">Marmalade हर समय लोड रहता है और एक स्थायी सूचना दिखाता है। इसका असर RAM पर पड़ता है: Pocket ≈ 470 MB। सिर्फ़ वही इंजन लोड रहते हैं जिन्हें आप सचमुच इस्तेमाल करते हैं।</string>
 
     <string name="settings_advanced">बेहतर</string>
     <string name="settings_advanced_row">बेहतर सेटिंग</string>

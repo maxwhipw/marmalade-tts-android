@@ -11,10 +11,10 @@ its entry here in the same change.
 ## Speech
 
 - **Engine.** A text-to-speech model family the app runs on the phone:
-  Kitten, Pocket (English, plus one engine per Pocket language) and VITS
-  Marmalade, plus cloud voices (`cloud-api-v1`). Code: `EngineDescriptor` in
+  Pocket (English, plus one engine per Pocket language) and VITS Marmalade,
+  plus cloud voices (`cloud-api-v1`). Code: `EngineDescriptor` in
   `install/EngineCatalog.kt`. The UI
-  names each by its short name (`displayName`: "Pocket TTS", "Kitten TTS Nano");
+  names each by its short name (`displayName`: "Pocket TTS", "Pocket TTS German");
   the version or date (`releaseName`) shows only under About on the
   engine's detail screen (#85). Nothing keys on either: code uses the id.
 - **Pocket language.** One of Kyutai's per-language Pocket models (German,
@@ -27,7 +27,8 @@ its entry here in the same change.
   "Pocket" alone means the English one.
 - **Small Pocket.** One of Kyutai's small English Pocket models (18M, 7M or
   2M parameters), run by the same Pocket engine as its own engine
-  (`pocket-tts-en-small`), the planned replacement for Kitten (#219).
+  (`pocket-tts-en-small`), planned as the small English engine Kitten was
+  (#219).
   **Size** means which of the three; the app downloads one, picked by
   `SmallPocket.SIZE`. Developer mode only for now; never carries a voice
   encoder. Code: `data/SmallPocket.kt`.
@@ -45,8 +46,8 @@ its entry here in the same change.
   Jessica and Pierre): that engine doesn't list it, and retires it there to
   a replacement of the same gender. Code: `SharedVoices` in
   `data/SharedVoices.kt`, `PocketVoiceExclusion` in `data/PocketLanguages.kt`.
-- **Voice.** One speaker an engine can speak as, e.g. Kitten "Rosie" or
-  Pocket "Alba".
+- **Voice.** One speaker an engine can speak as, e.g. Pocket "Mary" or the
+  VITS pack "Chaowen".
 - **Preview line.** The short sentence a voice preview speaks, "Hello, I'm
   Alba." or its equivalent, in the language the engine speaks with that voice,
   not the app's language (#182). Code: `PreviewLines` in `data/`.
@@ -63,19 +64,21 @@ its entry here in the same change.
   voice and finishes once that is downloaded. Code: `Retirement`,
   `allRetirements`, `liveVoiceId` in `data/RetiredEngines.kt`.
 - **Retired engine.** An engine the app no longer offers, downloads or runs,
-  but whose ids may still be saved on a phone: Kokoro and Kokoro German,
-  removed in 1.4.0 (#209). Each of its voices is a retired voice, moved to
-  one of the same language and gender (Kokoro's Mandarin to the Chaowen
-  pack), and its download is deleted on start, with no new text in the
-  app. Code: `RetiredKokoro` (the one table of replacements) and
-  `RetiredEngineFiles` in `data/`. Not Venice's hosted "tts-kokoro" cloud
-  voices, which stay.
+  but whose ids may still be saved on a phone: Kokoro and Kokoro German
+  (#209), and Kitten with Kitten Mini (#235, which also dropped the VITS
+  packs that needed espeak-ng). Each of its voices is a retired voice, moved
+  to one of the same language and gender (Kokoro's Mandarin to the Chaowen
+  pack; Kitten's women to Mary, men to Ramone, pending Max), and its download
+  is deleted on start. Code: `RetiredKokoro`, `RetiredKitten` (one table of
+  replacements each) and `RetiredEngineFiles` in `data/`. Not Venice's
+  hosted "tts-kokoro" cloud voices, which stay.
 - **Voices-changed card.** The one-time card after an update that moved
   some of the user's voices off retired ones: which alias (or the default
   voice) now uses what, a way to choose another, and OK, which clears it
   for good (#170). When a new voice needs an engine that isn't installed it
   offers that download, size first. A move off a language's excluded voice
-  gets its own title and line (#206), not the removal's consent wording.
+  (#206), or off a voice whose engine left the app (#235), gets its own line,
+  not the removal's consent wording.
   Code: `VoiceChangeCard` in `ui/screen/`.
 - **Alias.** A user-named bundle of a voice, a speed and an effect, e.g.
   "Steady narrator". Apps and the reader speak through aliases, not raw
@@ -145,20 +148,32 @@ its entry here in the same change.
 
 - **Engine bundle.** An engine's models and pronunciation data, downloaded
   after the user opts in into `filesDir/engines/<engine>/`. It never contains
-  executable code. No engine ships inside the APK (Kitten did until #112):
-  setup downloads the recommended one. Pocket downloads carry no voices since
+  executable code. No engine ships inside the APK: setup downloads the
+  recommended one. Pocket downloads carry no voices since
   engines release v35 (#203): the APK has them, as voice latents.
+- **No built-in voice** (#112, #235, Max 2026-11-18). A fresh install has no
+  voice at all; Android's own system voice covers accessibility until the
+  user downloads one (English Pocket by default). Until then the TTS service
+  reports `LANG_MISSING_DATA` and answers a request with
+  `ERROR_NOT_INSTALLED_YET`. Replaces the 2026-08-09 rule "never un-bake
+  Kitten". With Marmalade as the system engine and no voice, TalkBack is
+  silent (it doesn't fall back on another engine; seen on the 6a), an
+  accepted rough edge: no relay, no unasked download. See **First voice**.
+- **First voice** (#235). The one-tap offer of a voice while no on-device
+  engine is installed: a card at the top of Speak and, after an update, one
+  notification, both downloading Pocket for the system language (English
+  where Pocket has none). `install/FirstVoice.kt`.
 - **Engines release.** A numbered GitHub release (v27, v28, v29 …) that hosts
   the bundles. A new one means new download URLs and checksums in the
   catalog.
 - **Voice pack.** A downloadable VITS model for one language or speaker,
-  e.g. the English "Jenny (Dioco)" pack. Code: `VoicePack` in
+  e.g. the Chinese "Chaowen" pack. Code: `VoicePack` in
   `install/VoicePackCatalog.kt`. Unreleased packs (`released = false`) appear
   only in developer mode, and never in the Play build.
-- **Pinyin pack.** A voice pack whose model reads pinyin syllables instead of
-  IPA (`phoneme_type: "pinyin"`): today only the Mandarin "Chaowen" pack. Its
+- **Pinyin pack.** A voice pack whose model reads pinyin syllables
+  (`phoneme_type: "pinyin"`): today only the Mandarin "Chaowen" pack. Its
   text goes through Marmalade's own Mandarin front end with the pack's
-  pinyin dictionary, never espeak. Code: `engine/vits/MandarinPinyin.kt`.
+  pinyin dictionary. Code: `engine/vits/MandarinPinyin.kt`.
 - **User languages.** The languages the app takes the user to speak, in
   order: the app's own language, the phone's whole system language list, the
   enabled keyboards' languages, then any the user added; minus any they
@@ -251,14 +266,17 @@ its entry here in the same change.
 
 ## Pronunciation
 
-- **Phonemes.** The sound symbols an engine speaks from. Kitten and VITS
-  take phonemes (IPA from espeak-ng; the Mandarin pinyin pack, pinyin
-  syllables); Pocket reads text directly and learned pronunciation itself.
+- **Phonemes.** The sound symbols an engine speaks from. Only the pinyin
+  pack takes them (pinyin syllables); the other VITS pack reads letters
+  (`phoneme_type: "text"`), and Pocket reads text directly and learned
+  pronunciation itself. IPA from espeak-ng left with Kitten (#235).
 - **Prior language.** The language text is taken to be in when nothing in
-  it clearly says otherwise (#134): an alias's explicit language, else the
+  it clearly says otherwise (#134): an alias's explicit language (only older
+  aliases carry one since #235), else the
   voice's own when it isn't English, else the system locale's (on system
   TTS, the request's). A lone name or loanword never moves text off it.
   Code: `LanguageRoute` in `lang/`.
-- **G2P (grapheme-to-phoneme).** Turning written words into phonemes. Today
-  that is espeak-ng (built into the APK) plus our per-language fixups. See
-  the agent-wiki long-term plan for the alternatives.
+- **G2P (grapheme-to-phoneme).** Turning written words into phonemes. The
+  app has none since #235 removed espeak-ng (GPL, so the APK is MIT now);
+  only the pinyin pack converts text, through its dictionary. See the
+  agent-wiki long-term plan for the alternatives.

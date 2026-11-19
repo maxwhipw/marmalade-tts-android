@@ -10,9 +10,8 @@ import java.net.URLEncoder
 // environment block users can never remember (version, flavor, Android,
 // device) is filled in for them; the prompts are questions, not fields.
 //
-// Pronunciation reports feed the per-engine phoneme patch table in
-// phonemizer/EnPhonemeFixups.kt — hence the explicit ask for the exact
-// sentence and voice.
+// Pronunciation reports need the exact sentence and voice to reproduce —
+// hence the explicit ask for both.
 // -----------------------------------------------------------------------------
 
 object BugReportUrl {

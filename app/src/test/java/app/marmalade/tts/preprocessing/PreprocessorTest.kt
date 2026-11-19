@@ -36,7 +36,7 @@ class PreprocessorTest {
         rulesByName = PreprocessingRules.ALL.associateBy { it.name },
     )
 
-    /** Convenience: run with every rule enabled (the kitten default). */
+    /** Convenience: run with every rule enabled (an unknown engine's default, as the CLI's "kitten"). */
     private fun all(text: String): String =
         preprocessor.apply(text, EngineProfiles.defaultsFor("kitten"))
 
@@ -44,9 +44,9 @@ class PreprocessorTest {
     private fun only(rule: String, text: String): String =
         preprocessor.apply(text, setOf(rule))
 
-    /** Convenience: run the full kitten (everything-on) pipeline. */
-    private fun kitten(text: String): String =
-        preprocessor.apply(text, EngineProfiles.defaultsFor("kitten-direct-v0_8"))
+    /** Convenience: run the full (everything-on) pipeline, VITS Marmalade's default (Kitten's until #235). */
+    private fun full(text: String): String =
+        preprocessor.apply(text, EngineProfiles.defaultsFor("vits-marmalade-v1"))
 
     // ── whitespace collapse (newline-preserving) ─────────────────────
 
@@ -122,9 +122,10 @@ class PreprocessorTest {
     @Test
     fun time_everyEnglishEngineGetsTheLetters() {
         // What each English profile hands its engine (#188: "seven oh five
-        // am" reached Pocket, Kitten, VITS and Kokoro, since removed).
+        // am" reached Pocket, Kitten, VITS and Kokoro; Kokoro and Kitten
+        // since removed, #209 and #235).
         val english = listOf(
-            "kitten-direct-v0_8", "pocket-tts-en-v2026_04", "vits-marmalade-v1",
+            "pocket-tts-en-v2026_04", "vits-marmalade-v1",
         )
         for (engine in english) {
             assertEquals(engine, "Wake me at seven oh five AM.", profile(engine, "Wake me at 7:05 am"))
@@ -632,7 +633,7 @@ class PreprocessorTest {
         // "#one", which the hashtag rule then read as a hashtag.
         val rules = setOf("number", "number_sign", "hashtag")
         assertEquals("number one", preprocessor.apply("#1", rules))
-        assertEquals("We're number one.", kitten("We're #1."))
+        assertEquals("We're number one.", full("We're #1."))
         assertEquals("hashtag hello", preprocessor.apply("#hello", rules))
         // A digit before the "#" keeps its word boundary for the number rule.
         assertEquals("q=one hashtag f", preprocessor.apply("q=1#f", rules))
@@ -654,7 +655,7 @@ class PreprocessorTest {
         assertEquals("F sharp m", preprocessor.apply("F#m", rules))
         assertEquals("I write C sharp", preprocessor.apply("I write C#", rules))
         assertEquals("F sharp seven", preprocessor.apply("F# 7", rules))
-        assertEquals("Play C sharp seven, then G.", kitten("Play C#7, then G."))
+        assertEquals("Play C sharp seven, then G.", full("Play C#7, then G."))
     }
 
     @Test
@@ -673,12 +674,12 @@ class PreprocessorTest {
         // "<3" left the html rule intact (#121) and the number rule then
         // read "<three". Standing alone it is a heart. The heart rule runs
         // after html, which decodes "&lt;3".
-        assertEquals("I heart you.", kitten("I <3 you."))
+        assertEquals("I heart you.", full("I <3 you."))
         assertEquals("heart heart!", only("heart", "<3 <333!"))
         assertEquals("I heart you", preprocessor.apply("I &lt;3 you", setOf("html", "heart")))
         assertEquals("I <3 you", only("html", "I &lt;3 you"))
         // Comparisons stay comparisons.
-        assertEquals("x less than three.", kitten("x < 3"))
+        assertEquals("x less than three.", full("x < 3"))
         assertEquals("x<3", only("heart", "x<3"))
         assertEquals("a <3b", only("heart", "a <3b"))
         assertEquals("inflation <3% now", only("heart", "inflation <3% now"))
@@ -703,7 +704,7 @@ class PreprocessorTest {
             assertEquals(engine, "Ich <3 dich.", profile(engine, "Ich <3 dich"))
             assertEquals(engine, "Ich <3 dich.", profile(engine, "Ich &lt;3 dich"))
         }
-        for (engine in listOf("kitten-direct-v0_8", "pocket-tts-en-v2026_04")) {
+        for (engine in listOf("vits-marmalade-v1", "pocket-tts-en-v2026_04")) {
             assertEquals(engine, "I heart you.", profile(engine, "I <3 you"))
             assertEquals(engine, "I heart you.", profile(engine, "I &lt;3 you"))
         }
@@ -849,7 +850,7 @@ class PreprocessorTest {
 
     // These three isolate linebreaks (+markdown, needed to strip the bullet /
     // heading markers linebreaks relies on). They deliberately avoid the full
-    // kitten profile because Android runs `terminal_punctuation` IN-pipeline
+    // profile because Android runs `terminal_punctuation` IN-pipeline
     // (the CLI does not — it appends the terminal period only at the
     // whole-utterance entries), which would otherwise add a trailing "." to
     // the last, unpunctuated line and diverge from the CLI fixtures.
@@ -887,7 +888,7 @@ class PreprocessorTest {
     @Test
     fun linebreaks_keepsNewlinesAfterPunctuatedEnds() {
         val text = "Ingredients:\nflour,\nsugar,\nand eggs.\nMix well."
-        assertEquals(text, kitten(text))
+        assertEquals(text, full(text))
     }
 
     @Test
@@ -903,7 +904,7 @@ class PreprocessorTest {
         // switched off: it would remove the block before linebreaks sees it.
         val out = preprocessor.apply(
             "Here is code:\n```\nx = 1\n```\nDone.",
-            EngineProfiles.defaultsFor("kitten-direct-v0_8") - "code",
+            EngineProfiles.defaultsFor("vits-marmalade-v1") - "code",
         )
         assertFalse("no fence markers: $out", "```" in out)
         assertTrue("Here is code survives: $out", "Here is code" in out)
@@ -974,7 +975,7 @@ class PreprocessorTest {
 
     @Test
     fun parens_doesNotMangleMarkdownLinkTarget() {
-        assertEquals("See the docs now.", kitten("See [the docs](https://example.com) now."))
+        assertEquals("See the docs now.", full("See [the docs](https://example.com) now."))
     }
 
     // ── respell ──────────────────────────────────────────────────────

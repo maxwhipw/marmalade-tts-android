@@ -25,8 +25,7 @@ import app.marmalade.tts.data.db.VoiceMeta
  * `kyutai/tts-voices` `voice-donations/`, unchanged) and `jenny`, a 17 s
  * reference cut from the Jenny (Dioco) TTS dataset, whose licence requires
  * the voice be called "Jenny", and where practical "Jenny (Dioco)", so that
- * is its name ([displayNameFor]; the VITS pack's is "Jenny (Dioco, VITS)",
- * issue #64). See `LICENSES/pocket-tts.md` for the
+ * is its name ([displayNameFor], issue #64). See `LICENSES/pocket-tts.md` for the
  * per-voice source/license map.
  *
  * Pocket TTS is a different beast from the sherpa-onnx-backed engines:

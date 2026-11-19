@@ -1,6 +1,7 @@
 package app.marmalade.tts.playback
 
 import app.marmalade.tts.audio.EffectBlock
+import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.playback.NarratorHarness.Companion.VITS_ENGINE
 import app.marmalade.tts.playback.NarratorHarness.Companion.paragraph
 import app.marmalade.tts.playback.NarratorHarness.Companion.voice
@@ -62,7 +63,7 @@ class NarratorOutputTest {
             if (case == "marking off") h.markingOn = false
             h.open(article(1))
             h.runUntil(what = "finished") { h.article.status == Status.Finished }
-            val engine = if (case == "cloud") h.cloudEngine else h.kitten
+            val engine = if (case == "cloud") h.cloudEngine else h.engine
             assertTrue(case, engine.markingDelays.isNotEmpty())
             assertEquals(case, if (case == "on-device") 250L else null, engine.markingDelays.distinct().single())
             assertEquals(case, case != "cloud", h.watermarkWarmUps > 0)
@@ -73,12 +74,12 @@ class NarratorOutputTest {
     @Test
     fun `a voice sample plays as is - no engine, no residency, no marking, no latency sample (#204)`() = runTest {
         val h = harness()
-        h.oneShotVoices = { voice(sample = "voice-samples/kitten-direct-v0_8/Bella.opus") }
-        val handle = h.narrator.speakOneShot(OneShotRequest("Hello, I'm Bella.", OneShotVoice.Explicit("kitten-direct-v0_8:Bella"), Origin.InApp))
+        h.oneShotVoices = { voice(sample = "voice-samples/pocket-tts-en-v2026_04/mary.opus") }
+        val handle = h.narrator.speakOneShot(OneShotRequest("Hello, I'm Mary.", OneShotVoice.Explicit(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID), Origin.InApp))
         h.runUntil(what = "played") { handle.outcome.isCompleted }
         assertEquals(Outcome.Played, handle.outcome.getCompleted())
-        assertEquals(listOf("voice-samples/kitten-direct-v0_8/Bella.opus"), h.decodedSamples)
-        assertTrue("the engine never rendered", h.kitten.renders.isEmpty())
+        assertEquals(listOf("voice-samples/pocket-tts-en-v2026_04/mary.opus"), h.decodedSamples)
+        assertTrue("the engine never rendered", h.engine.renders.isEmpty())
         assertEquals(0, h.watermarkWarmUps)
         assertTrue(h.latencies.isEmpty() && h.rtfs.isEmpty())
         val begins = h.output.commands.map { it.second }.filterIsInstance<OutputCommand.Begin>()
@@ -92,8 +93,8 @@ class NarratorOutputTest {
     @Test
     fun `a voice sample stops like a live preview (#204)`() = runTest {
         val h = harness()
-        h.oneShotVoices = { voice(sample = "voice-samples/kitten-direct-v0_8/Bella.opus") }
-        val handle = h.narrator.speakOneShot(OneShotRequest("Hello, I'm Bella.", OneShotVoice.Explicit("kitten-direct-v0_8:Bella"), Origin.InApp))
+        h.oneShotVoices = { voice(sample = "voice-samples/pocket-tts-en-v2026_04/mary.opus") }
+        val handle = h.narrator.speakOneShot(OneShotRequest("Hello, I'm Mary.", OneShotVoice.Explicit(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID), Origin.InApp))
         h.runUntil(what = "playing") { h.state.oneShot?.status == Status.Playing }
         h.run(300)
         h.narrator.cancelOneShot(handle.id)
@@ -154,7 +155,7 @@ class NarratorOutputTest {
         h.narrator.setSpeed(0.75f)
         h.runUntil(what = "finished") { h.article.status == Status.Finished }
         assertEquals(0.0, h.gapsMs(), 0.0)
-        assertEquals("no re-render", segs.size, h.kitten.renders.size)
+        assertEquals("no re-render", segs.size, h.engine.renders.size)
         h.done()
     }
 
@@ -164,7 +165,7 @@ class NarratorOutputTest {
         val segs = article(6, sentences = 1)
         h.open(segs)
         val id = h.narrator.articleId()!!
-        h.runUntil { h.firstHeard(id, 0) != null && h.kitten.completedRendersOf(segs[1]).isNotEmpty() }
+        h.runUntil { h.firstHeard(id, 0) != null && h.engine.completedRendersOf(segs[1]).isNotEmpty() }
         h.run(700)
         repeat(3) {
             h.narrator.next()

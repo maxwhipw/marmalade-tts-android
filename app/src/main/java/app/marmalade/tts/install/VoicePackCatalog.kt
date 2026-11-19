@@ -34,8 +34,7 @@ import app.marmalade.tts.lang.UserLanguages
  * One downloadable voice pack for a pack-based engine.
  *
  * A pack is entirely self-contained: a single VITS `model.onnx` plus its
- * `model.onnx.json` config (sample rate, espeak voice, inference scales,
- * phoneme→id map), a MODEL_CARD and a PROVENANCE.md. Nothing about the
+ * `model.onnx.json` config (sample rate, inference scales, phoneme→id map), a MODEL_CARD and a PROVENANCE.md. Nothing about the
  * voice is hardcoded in the app — the engine reads it out of the config —
  * so shipping a new language is a catalog entry plus a release asset, no
  * code change.
@@ -101,11 +100,11 @@ import app.marmalade.tts.lang.UserLanguages
  *                         verification still see every installed pack, so an
  *                         already-installed unreleased pack keeps working. The
  *                         v1.1 policy (Max, 2026-09-22) is ship-only-reviewed:
- *                         Ukrainian is quality-held, and the Icelandic / Swedish
- *                         / Kazakh packs have had no community review yet, so
- *                         only the English "Jenny (Dioco)" pack is released.
- *                         (The Norwegian NVCC pack left the catalog in #160:
- *                         see [app.marmalade.tts.data.VitsVoiceCatalog.retiredVoices].)
+ *                         the Ukrainian grapheme pack is quality-held, and
+ *                         only Chinese "Chaowen" is released. (The Norwegian
+ *                         NVCC pack left the catalog in #160; Jenny and the
+ *                         espeak-mode test packs in #235: see
+ *                         [app.marmalade.tts.data.VitsVoiceCatalog.retiredVoices].)
  */
 data class VoicePack(
     val id: String,
@@ -151,9 +150,8 @@ data class VoicePack(
     /**
      * Every selectable voice this pack contributes, in declaration order.
      *
-     * A single-speaker pack yields one voice whose key is the bare pack id —
-     * which is what keeps the already-shipped `uk-lada-x_low` voice id (and
-     * any user alias pointing at it) working unchanged. A multi-speaker pack
+     * A single-speaker pack yields one voice whose key is the bare pack id
+     * (`zh-chaowen-medium`), the form the first packs shipped with. A multi-speaker pack
      * yields one voice per declared speaker, keyed `<packId>#<sid>`.
      */
     val voices: List<PackVoice> = if (speakers.isEmpty()) {
@@ -198,7 +196,7 @@ data class VoicePack(
  *                       order the names appear in. Fed to the graph's `sid`
  *                       input verbatim.
  * @property displayName Curated, user-facing. The upstream keys are corpus
- *                       identifiers (`ISSAI_KazakhTTS2_F3`, `KSV`) and are not
+ *                       identifiers (`lada`, `ISSAI_KazakhTTS2_F3`) and are not
  *                       shown to anyone.
  * @property gender      `"male"` / `"female"` where the corpus documents it
  *                       (these keys encode it), else null.
@@ -239,13 +237,13 @@ data class PackVoice(
 /**
  * Static catalog of downloadable voice packs.
  *
- * Almost every pack's weights are MIT (`rhasspy/piper-voices`) and every
- * corpus behind them is permissive with commercial use stated by the rights
- * holder (Apache-2.0, CC BY 4.0 or CC0). The one exception is the English
- * "Jenny (Dioco)" pack: an independent from-scratch build whose weights and
- * training dataset each carry a custom attribution licence (still commercial-
- * use-permitted). Inference runs entirely on Marmalade's own direct-ORT VITS
- * path, so no Piper runtime code is used or shipped. Per-pack provenance is
+ * Every pack's weights are MIT (`rhasspy/piper-voices`) and every corpus
+ * behind them is permissive with commercial use stated by the rights holder
+ * (Apache-2.0 or CC0). Inference runs entirely on Marmalade's own direct-ORT
+ * VITS path, so no Piper runtime code is used or shipped. The espeak-mode
+ * packs (English Jenny (Dioco); the developer-only Ukrainian Lada, four
+ * Icelandic Talrómur voices, Swedish NST and Kazakh ISSAI) went with espeak
+ * in #235. Per-pack provenance is
  * audited in the `PROVENANCE.md` shipped inside each tarball and summarised in
  * `LICENSES/vits-marmalade.md`.
  *
@@ -254,9 +252,7 @@ data class PackVoice(
  * listening judgement about the source audio, not something derivable from the
  * checkpoint metadata. Never "fix" a grade to match a pack's [qualityTier].
  *
- * **Some packs require attribution** — the CC BY 4.0 corpora (the Icelandic
- * Talrómur voices, the Kazakh ISSAI voices) and the English "Jenny (Dioco)"
- * pack, whose custom licence additionally mandates the voice's exact name.
+ * **Attribution.** Chaowen's base model was trained on Hi-Fi TTS (CC BY 4.0).
  * The notice lives in `LICENSES/vits-marmalade.md` and in `CREDITS.md`, which
  * is the repo's home for required voice-data attribution. Adding another
  * attribution-bearing corpus means editing both.
@@ -291,201 +287,12 @@ object VoicePackCatalog {
     )
 
     /**
-     * One Talrómur speaker's pack. The four differ only in name, gender and
-     * download identity, so the shared fields (language, tier, sample rate)
-     * live here rather than being copy-pasted four times where they could
-     * drift.
-     */
-    private fun icelandicPack(
-        packId: String,
-        displayName: String,
-        gender: String,
-        sha256: String,
-        sizeBytes: Long,
-        installedSizeBytes: Long,
-    ) = VoicePack(
-        id = packId,
-        engine = VITS_MARMALADE_ENGINE,
-        languageCode = "is-IS",
-        displayName = displayName,
-        qualityTier = "medium",
-        // All four Talrómur speakers were recorded in the same studio session
-        // and grade the same, so the grade lives in the shared helper.
-        quality = QualityGrade.GOOD,
-        sampleRate = 22_050,
-        gender = gender,
-        archive = packArchive(packId, sha256, sizeBytes),
-        installedSizeBytes = installedSizeBytes,
-        licenseNotice = VITS_MARMALADE_LICENSE_NOTICE,
-        credit = VoiceCredit(source = "Talrómur (Reykjavík University, RÚV)", license = "CC BY 4.0"),
-    )
-
-    /**
-     * Ukrainian, single speaker "Lada", 16 kHz, `x_low` tier.
-     *
-     * Extracted layout: `model.onnx` (20,628,813) + `model.onnx.json`
-     * (4,186) + `MODEL_CARD` (267) + `PROVENANCE.md` (1,246).
-     *
-     * Labelled "…, small": [UK_UKRAINIAN_TTS_MEDIUM] has a Lada too, from the
-     * same corpus family at a higher tier, and the two must be tellable apart
-     * in the picker. The better voice keeps the plain name; this one says what
-     * it is. The pack **id** is unchanged — user aliases point at it.
-     */
-    val UK_LADA_X_LOW: VoicePack = VoicePack(
-        id = "uk-lada-x_low",
-        engine = VITS_MARMALADE_ENGINE,
-        languageCode = "uk-UA",
-        displayName = "Lada (Ukrainian, small)",
-        qualityTier = "x_low",
-        // The `x_low` checkpoint at 16 kHz: intelligible, plainly thinner than
-        // the medium Ukrainian pack that shipped alongside it.
-        quality = QualityGrade.BASIC,
-        sampleRate = 16_000,
-        // The upstream corpus documents no gender for this speaker.
-        gender = null,
-        archive = packArchive(
-            packId = "uk-lada-x_low",
-            sha256 = "818722f3e605c8b7f564cfed819466207e42c82e904f9e569240b31929bd3683",
-            sizeBytes = 18_717_432L,
-        ),
-        installedSizeBytes = 20_634_512L,
-        licenseNotice = VITS_MARMALADE_LICENSE_NOTICE,
-        credit = VoiceCredit(source = "Yehor Smoliakov", license = "Apache 2.0"),
-    )
-
-    /**
-     * The four Icelandic **Talrómur** voices, 22.05 kHz `medium` tier.
-     *
-     * One pack per speaker (Talrómur is a multi-speaker corpus but upstream
-     * trained a separate single-speaker checkpoint for each), so they behave
-     * exactly like `uk-lada-x_low` at runtime. Speaker genders come from the
-     * corpus documentation, not from the audio — see each pack's
-     * `PROVENANCE.md`.
-     *
-     * **CC BY 4.0 data — attribution required.** See the class kdoc.
-     */
-    val IS_BUI_MEDIUM: VoicePack = icelandicPack(
-        packId = "is-bui-medium",
-        displayName = "Búi (Icelandic)",
-        gender = "male",
-        sha256 = "9506ac338f0c616b3cfb84f70913a16fb4c2ba23f736e70bce0df597a03fbf3e",
-        sizeBytes = 58_611_931L,
-        installedSizeBytes = 76_501_223L,
-    )
-
-    val IS_SALKA_MEDIUM: VoicePack = icelandicPack(
-        packId = "is-salka-medium",
-        displayName = "Salka (Icelandic)",
-        gender = "female",
-        sha256 = "9ec1d85bf3cd745e7e8d515c14c89dff7ac2b66b6a8de0163114b8ad461a6983",
-        sizeBytes = 58_670_331L,
-        installedSizeBytes = 76_501_227L,
-    )
-
-    val IS_STEINN_MEDIUM: VoicePack = icelandicPack(
-        packId = "is-steinn-medium",
-        displayName = "Steinn (Icelandic)",
-        gender = "male",
-        sha256 = "8a070d5caafe7b7759ef272ff3fdb35bc0c59a72cf9f062f3e3cac939b853b55",
-        sizeBytes = 58_681_543L,
-        installedSizeBytes = 76_501_230L,
-    )
-
-    val IS_UGLA_MEDIUM: VoicePack = icelandicPack(
-        packId = "is-ugla-medium",
-        displayName = "Ugla (Icelandic)",
-        gender = "female",
-        sha256 = "47f7095b3f734306015adf1644c4d47b5d84f44660aa4b564d52cbee5f12bf0a",
-        sizeBytes = 58_682_555L,
-        installedSizeBytes = 76_501_222L,
-    )
-
-    /**
-     * Swedish **NST** voice, 22.05 kHz `medium` tier, single speaker.
-     *
-     * Data is CC0 (rights holder Nasjonalbiblioteket, the National Library of
-     * Norway, which inherited the NST corpora): a professional voice actor
-     * recorded expressly for TTS product development, so no attribution is
-     * required and commercial use is unambiguous. Gender is not documented.
-     */
-    val SV_NST_MEDIUM: VoicePack = VoicePack(
-        id = "sv-nst-medium",
-        engine = VITS_MARMALADE_ENGINE,
-        languageCode = "sv-SE",
-        displayName = "NST (Swedish)",
-        qualityTier = "medium",
-        quality = QualityGrade.GOOD,
-        sampleRate = 22_050,
-        gender = null,
-        archive = packArchive(
-            packId = "sv-nst-medium",
-            sha256 = "24a62e01187811abd1fb293bb5222092169f1d1609309b3693275b6010e5dd79",
-            sizeBytes = 58_295_971L,
-        ),
-        installedSizeBytes = 63_110_311L,
-        licenseNotice = VITS_MARMALADE_LICENSE_NOTICE,
-        credit = VoiceCredit(source = "NST (Nasjonalbiblioteket)", license = "CC0"),
-    )
-
-    /**
-     * Kazakh **ISSAI** pack, 22.05 kHz `high` tier, **6 speakers**.
-     *
-     * Two are named in the corpus (KazakhTTS v1's M1 "Iseke" and F1 "Raya");
-     * the other four are KazakhTTS2 speakers identified only by a key whose
-     * letter gives the gender and whose number is that speaker's index within
-     * their gender (`F3` = the third female). The display names follow that:
-     * "Kazakh voice 2 (male)" is `ISSAI_KazakhTTS2_M2`. A number therefore
-     * appears twice across genders (M2 and F2), which is why the gender is
-     * part of the label rather than only of [PackSpeaker.gender].
-     *
-     * Sids are the checkpoint's own `speaker_id_map` values, which are NOT in
-     * key order — `VitsPackConfigTest` pins these against the real config.
-     *
-     * **CC BY 4.0 data — attribution required** (KazakhTTS / KazakhTTS2,
-     * ISSAI, Nazarbayev University). See `LICENSES/vits-marmalade.md`.
-     */
-    val KK_ISSAI_HIGH: VoicePack = VoicePack(
-        id = "kk-issai-high",
-        engine = VITS_MARMALADE_ENGINE,
-        languageCode = "kk-KZ",
-        displayName = "Kazakh (ISSAI)",
-        qualityTier = "high",
-        quality = QualityGrade.GOOD,
-        sampleRate = 22_050,
-        gender = null,
-        archive = packArchive(
-            packId = "kk-issai-high",
-            sha256 = "be6063fadb2d0789cc27f009b257b89e1303935379fd9d24c69a504d247cf46e",
-            sizeBytes = 118_825_492L,
-        ),
-        installedSizeBytes = 127_870_459L,
-        licenseNotice = VITS_MARMALADE_LICENSE_NOTICE,
-        credit = VoiceCredit(source = "KazakhTTS (ISSAI, Nazarbayev University)", license = "CC BY 4.0"),
-        speakers = listOf(
-            // ISSAI_KazakhTTS2_M2
-            PackSpeaker(sid = 0, displayName = "Kazakh voice 2 (male)", gender = "male"),
-            // ISSAI_KazakhTTS_M1_Iseke
-            PackSpeaker(sid = 1, displayName = "Iseke (Kazakh)", gender = "male"),
-            // ISSAI_KazakhTTS2_F3
-            PackSpeaker(sid = 2, displayName = "Kazakh voice 3 (female)", gender = "female"),
-            // ISSAI_KazakhTTS_F1_Raya
-            PackSpeaker(sid = 3, displayName = "Raya (Kazakh)", gender = "female"),
-            // ISSAI_KazakhTTS2_F1
-            PackSpeaker(sid = 4, displayName = "Kazakh voice 1 (female)", gender = "female"),
-            // ISSAI_KazakhTTS2_F2
-            PackSpeaker(sid = 5, displayName = "Kazakh voice 2 (female)", gender = "female"),
-        ),
-    )
-
-    /**
      * Ukrainian **ukrainian_tts** pack, 22.05 kHz `medium` tier, **3 speakers**
      * — and the first **grapheme** pack: its config says
-     * `phoneme_type: "text"`, so the engine skips espeak entirely and feeds the
-     * model characters (see [app.marmalade.tts.engine.vits.VitsPhonemeIds]).
-     *
-     * Same corpus family as [UK_LADA_X_LOW] (egorsmkv, Apache-2.0) at a higher
-     * tier, which is why its Lada gets the plain label and the x_low one is
-     * marked "small".
+     * `phoneme_type: "text"`, so the engine feeds the model characters (see
+     * [app.marmalade.tts.engine.vits.VitsPhonemeIds]); no espeak, which is why
+     * it stayed when the espeak-mode packs left (#235), the smaller `x_low`
+     * Lada of the same corpus family (egorsmkv, Apache-2.0) among them.
      *
      * The upstream model card misattributes the training data to
      * OHF-Voice/voice-datasets, which has no Ukrainian entry; the real source
@@ -513,58 +320,12 @@ object VoicePackCatalog {
         credit = VoiceCredit(source = "Yehor Smoliakov", license = "Apache 2.0"),
         // speaker_id_map: {"lada": 0, "mykyta": 1, "tetiana": 2}. Genders are
         // null: the corpus documents the speakers' names but not their gender,
-        // and guessing from a given name is exactly what this field doesn't do
-        // (the x_low Lada is null for the same reason).
+        // and guessing from a given name is exactly what this field doesn't do.
         speakers = listOf(
             PackSpeaker(sid = 0, displayName = "Lada (Ukrainian)"),
             PackSpeaker(sid = 1, displayName = "Mykyta (Ukrainian)"),
             PackSpeaker(sid = 2, displayName = "Tetiana (Ukrainian)"),
         ),
-    )
-
-    /**
-     * English (en_GB, Irish accent), single speaker "Jenny (Dioco)",
-     * 22.05 kHz `medium` tier, espeak-mode (config voice `"en"`).
-     *
-     * **Not** the rejected `rhasspy/piper-voices` `en_GB-jenny_dioco-medium`
-     * checkpoint (that one is fine-tuned from the Blizzard-2013 lessac voice,
-     * whose restrictive research licence bars it). This ships the INDEPENDENT
-     * from-scratch model trained by Bryce Beattie
-     * (https://brycebeattie.com/files/tts/) on the ~30 h jenny-tts-dataset —
-     * a different artifact with a clean provenance. See the pack's
-     * `PROVENANCE.md` and `LICENSES/vits-marmalade.md` §12–13.
-     *
-     * **License-mandated display name.** The dataset's attribution term
-     * requires the voice be named "Jenny", and where practical "Jenny
-     * (Dioco)" — so [displayName] must start "Jenny (Dioco" and must not be
-     * shortened anywhere it is shown. This is a licence condition, not a style
-     * choice. A suffix inside the brackets is fine: it is `"Jenny (Dioco,
-     * VITS)"` since Pocket's v27 voice made from the same dataset is "Jenny
-     * (Dioco)" (issue #64, Max 2026-10-12). Gender comes from the dataset README's own description of the
-     * speaker ("Voice is recorded by Jenny. She's Irish.") — documented, not
-     * inferred from the name.
-     */
-    val EN_JENNY_DIOCO_MEDIUM: VoicePack = VoicePack(
-        id = "en-jenny_dioco-medium",
-        engine = VITS_MARMALADE_ENGINE,
-        languageCode = "en-GB",
-        displayName = "Jenny (Dioco, VITS)",
-        qualityTier = "medium",
-        quality = QualityGrade.GOOD,
-        sampleRate = 22_050,
-        gender = "female",
-        archive = packArchive(
-            packId = "en-jenny_dioco-medium",
-            sha256 = "56392403ed64cd4f6bb316322904cab04b695cb1324581efd9d3a115c7c9f261",
-            sizeBytes = 58_419_075L,
-        ),
-        installedSizeBytes = 63_542_750L,
-        licenseNotice = VITS_MARMALADE_LICENSE_NOTICE,
-        credit = VoiceCredit(source = "Dioco", modelBy = "Bryce Beattie"),
-        // The one pack exposed to ordinary users for v1.1 (Max, 2026-09-22):
-        // clean end-to-end provenance and reviewed. The other eight stay
-        // developer-only until Max signs them off — see [VoicePack.released].
-        released = true,
     )
 
     /**
@@ -606,15 +367,7 @@ object VoicePackCatalog {
 
     /** Every voice pack the app knows how to install. Read-only. */
     val all: List<VoicePack> = listOf(
-        UK_LADA_X_LOW,
-        IS_BUI_MEDIUM,
-        IS_SALKA_MEDIUM,
-        IS_STEINN_MEDIUM,
-        IS_UGLA_MEDIUM,
-        SV_NST_MEDIUM,
-        KK_ISSAI_HIGH,
         UK_UKRAINIAN_TTS_MEDIUM,
-        EN_JENNY_DIOCO_MEDIUM,
         ZH_CHAOWEN_MEDIUM,
     )
 
@@ -684,7 +437,8 @@ object VoicePackCatalog {
      *
      * The first RELEASED pack, not merely the first catalog pack: installing
      * the user-visible engine must fetch a pack the user is actually allowed to
-     * see (for v1.1 that is Jenny (Dioco)), never a staged developer-only one.
+     * see (Chaowen since #235; Jenny (Dioco) before), never a staged
+     * developer-only one.
      * Falls back to the first catalog pack only if nothing is released, which
      * the catalog never ships — the engine descriptor requires a default pack.
      */

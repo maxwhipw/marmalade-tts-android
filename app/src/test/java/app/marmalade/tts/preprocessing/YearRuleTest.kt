@@ -9,8 +9,8 @@ import org.junit.Test
  * The `year` rule (#191): English Pocket reads a digit year the way people say
  * it, but the number rule spelled every year outside 1900-2099 as a quantity
  * ("in 1850" → "in one thousand eight hundred fifty"). The rule writes a year
- * out first; quantities, prices and room numbers keep the number rule. Kitten
- * and VITS run it too (#192), and an amount of money is a count.
+ * out first; quantities, prices and room numbers keep the number rule. VITS
+ * runs it too (#192; Kitten did until #235), and an amount of money is a count.
  */
 class YearRuleTest {
 
@@ -48,7 +48,7 @@ class YearRuleTest {
     }
 
     @Test
-    fun kittenAndVitsGetTheSameYears() {
+    fun vitsGetsTheSameYears() {
         // #192. Before: "in one thousand eight hundred fifty.", "year one
         // thousand sixty-six.", "one thousand six hundred.", and espeak read
         // "in 1984" as "nineteen hundred eighty-four".
@@ -61,7 +61,8 @@ class YearRuleTest {
             "a crowd of 1234 people" to "a crowd of one thousand two hundred thirty-four people.",
             "\$1999" to "one thousand nine hundred ninety-nine dollars.",
         )
-        for (engine in listOf("kitten-direct-v0_8", VitsVoiceCatalog.ENGINE)) {
+        // The full set is also any unknown engine's.
+        for (engine in listOf(VitsVoiceCatalog.ENGINE, "nonexistent-engine")) {
             val rules = EngineProfiles.defaultsFor(engine)
             for ((input, want) in expected) assertEquals("$engine: $input", want, preprocessor.apply(input, rules))
         }

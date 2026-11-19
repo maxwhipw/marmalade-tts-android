@@ -428,7 +428,7 @@ fun languageDisplayName(code: String): String =
  * display names like "🇺🇸 Bella", [app.marmalade.tts.data.CloudApiVoiceCatalog]),
  * but that mapping is keyed on the voice-key letter, not a language code — so
  * this is the code-keyed companion the languages dialog needs. Flags stay in
- * sighted-only UI: espeak/TalkBack reads 🇺🇸 aloud as "United States", which
+ * sighted-only UI: TalkBack reads 🇺🇸 aloud as "United States", which
  * would double the language name it already announces.
  */
 fun languageFlagOrNull(code: String): String? = when (code) {

@@ -21,7 +21,7 @@
     <string name="settings_keepalive_always">Toujours</string>
     <string name="settings_keepalive_off_desc">Le moteur redémarre à froid chaque fois qu\'Android récupère le processus de l\'application (généralement quelques minutes après l\'avoir quittée). Le plus économe en mémoire vive&#160;; la première lecture est la plus lente.</string>
     <string name="settings_keepalive_smart_desc">Après chaque lecture, Marmalade reste chaud pendant 10 minutes pour que la lecture suivante soit instantanée. Une petite notification apparaît pendant ce laps de temps. Aucun coût sur la durée.</string>
-    <string name="settings_keepalive_persistent_desc">Marmalade reste chargé en permanence et affiche une notification permanente. La contrepartie, c\'est la mémoire vive&#160;: Pocket ≈ 470 Mo, Kitten Nano ≈ 80 Mo. Seuls les moteurs que vous utilisez vraiment restent chargés.</string>
+    <string name="settings_keepalive_persistent_desc">Marmalade reste chargé en permanence et affiche une notification permanente. La contrepartie, c\'est la mémoire vive&#160;: Pocket ≈ 470 Mo. Seuls les moteurs que vous utilisez vraiment restent chargés.</string>
 
     <string name="settings_advanced">Avancé</string>
     <string name="settings_advanced_row">Réglages avancés</string>

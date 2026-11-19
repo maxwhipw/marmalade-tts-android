@@ -21,9 +21,11 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
- * JVM unit tests for [EngineInstaller].
+ * Unit tests for [EngineInstaller].
  *
  * Drives the installer against an in-memory [FakeHttpFetcher] (no real
  * sockets — `com.sun.net.httpserver` isn't on the Android unit test
@@ -35,7 +37,13 @@ import org.junit.rules.TemporaryFolder
  * exposes the `installViaDescriptor` and `verifyDescriptor` internal
  * helpers as public methods). The production `install(name)` path
  * lookups against `EngineCatalog` are covered by [EngineCatalogTest].
+ *
+ * Robolectric for the real org.json: the post-install layout check reads
+ * the Pocket fixture's `bundle.json` with it, and the install meta is
+ * written and read with it. (Kitten's check, which read no JSON, let this run
+ * on the plain JVM until #235.)
  */
+@RunWith(RobolectricTestRunner::class)
 class EngineInstallerTest {
 
     @get:Rule
@@ -64,7 +72,7 @@ class EngineInstallerTest {
 
     @Test
     fun installDownloadsArchiveVerifiesShaExtractsAndAtomicallyRenames() = runTest {
-        val descriptor = stageBundle(KITTEN_LAYOUT)
+        val descriptor = stageBundle(BUNDLE_LAYOUT)
 
         val progressEvents = mutableListOf<InstallState.Downloading>()
         val result = installer.install(descriptor) { progress ->
@@ -75,10 +83,9 @@ class EngineInstallerTest {
         val engineDir = File(filesDir, "engines/${descriptor.name}")
         assertTrue("engine dir should exist after install", engineDir.isDirectory)
         // Spot-check a few extracted files.
-        assertTrue(File(engineDir, "planner.onnx").length() >= 1L * 1024L * 1024L)
-        assertEquals("voice-bella", File(engineDir, "voices/bella.bin").readText())
-        assertTrue(File(engineDir, "phonemizer/arm64-v8a/libttsespeak.so").isFile)
-        assertTrue(File(engineDir, "phonemizer/espeak-ng-data").isDirectory)
+        assertTrue(File(engineDir, "flow_lm_main.onnx").length() >= 1L * 1024L * 1024L)
+        assertEquals("voice-alba", File(engineDir, "voices/alba.wav").readText())
+        assertTrue(File(engineDir, "bundle.json").isFile)
         // Scratch dir + archive scratch cleaned up.
         assertFalse(File(filesDir, "engines/${descriptor.name}.tmp").exists())
         assertFalse(File(filesDir, "engines/${descriptor.name}.archive.tmp").exists())
@@ -97,7 +104,7 @@ class EngineInstallerTest {
 
     @Test
     fun shaMismatchFailsAndCleansScratch() = runTest {
-        val archive = buildArchive(KITTEN_LAYOUT, archiveRootName = ARCHIVE_ROOT)
+        val archive = buildArchive(BUNDLE_LAYOUT, archiveRootName = ARCHIVE_ROOT)
         val descriptor = engineDescriptor(
             name = "ferret",
             url = "https://test/ferret.tar.bz2",
@@ -122,7 +129,7 @@ class EngineInstallerTest {
 
     @Test
     fun httpErrorCleansUpScratch() = runTest {
-        val archive = buildArchive(KITTEN_LAYOUT, archiveRootName = ARCHIVE_ROOT)
+        val archive = buildArchive(BUNDLE_LAYOUT, archiveRootName = ARCHIVE_ROOT)
         val descriptor = engineDescriptor(
             name = "weasel",
             url = "https://test/weasel.tar.bz2",
@@ -183,22 +190,22 @@ class EngineInstallerTest {
         // The installer derives the on-disk dir from the engine NAME
         // (engineDirFor → engines/<name>), so the dir must match the name we
         // uninstall.
-        val engineDir = File(filesDir, "engines/kitten-direct-v0_8")
+        val engineDir = File(filesDir, "engines/$ENGINE_NAME")
         engineDir.mkdirs()
-        File(engineDir, "kitten.onnx").writeText("dummy")
+        File(engineDir, "flow_lm_main.onnx").writeText("dummy")
 
-        val result = installer.uninstall("kitten-direct-v0_8")
+        val result = installer.uninstall(ENGINE_NAME)
 
         assertTrue("uninstall should succeed, got $result", result.isSuccess)
         assertFalse("engine dir should be removed", engineDir.exists())
         assertTrue("engineHandle.release() should have been called", fakeEngine.released)
         // Only the engine being removed — every other engine keeps reading.
-        assertEquals(listOf("kitten-direct-v0_8"), fakeEngine.releasedEngines)
+        assertEquals(listOf(ENGINE_NAME), fakeEngine.releasedEngines)
     }
 
     @Test
     fun uninstallOnNotInstalledEngineIsNoop() = runTest {
-        val result = installer.uninstall("kitten-direct-v0_8")
+        val result = installer.uninstall(ENGINE_NAME)
         assertTrue("uninstall should succeed on absent engine", result.isSuccess)
     }
 
@@ -206,13 +213,13 @@ class EngineInstallerTest {
 
     @Test
     fun verifyDistinguishesInstalledFromCorruptFromNotInstalled() = runTest {
-        // verifyLayout dispatches on the engine name; kitten-direct-v0_8 routes
-        // to verifyKittenDirectLayout (planner.onnx + gen.onnx + voices/ and
-        // genstats/<name>.bin for the 8 voices), so this test uses that name +
-        // manually stages the layout.
+        // verifyLayout dispatches on the engine name; English Pocket's routes
+        // to verifyPocketLayout (bundle.json and the graphs it names, the
+        // tokenizer, the BOS embedding and the default voice), so this test
+        // uses that name + manually stages the layout.
         val descriptor = engineDescriptor(
-            name = "kitten-direct-v0_8",
-            url = "https://test/kitten-direct.tar.bz2",
+            name = ENGINE_NAME,
+            url = "https://test/pocket-tts-en.tar.bz2",
             archiveBytes = ByteArray(0), // unused — we only call verify
         )
 
@@ -228,72 +235,34 @@ class EngineInstallerTest {
             installer.verifyAgainst(descriptor),
         )
 
-        // Build the full expected KittenDirect layout: both oversize graphs
-        // and the 8 voices' style and norm tables.
-        stageKittenDirectLayout(dir)
+        stageBundleLayout(dir)
         assertEquals(InstallState.Installed, installer.verifyAgainst(descriptor))
-    }
 
-    @Test
-    fun verifyCallsThePreStreamingKittenLayoutCorrupt() = runTest {
-        // Up to 1.1 (and the v22 download) Kitten was one kitten.onnx. The
-        // streaming engine can't read it, so it must not pass as installed.
-        val descriptor = engineDescriptor(
-            name = "kitten-direct-v0_8",
-            url = "https://test/kitten-direct.tar.bz2",
-            archiveBytes = ByteArray(0),
-        )
-        val dir = File(filesDir, "engines/${descriptor.name}").apply { mkdirs() }
-        File(dir, "kitten.onnx").writeBytes(ByteArray(2 * 1024 * 1024) { 0x42 })
-        for (name in KITTEN_DIRECT_VOICES) {
-            File(dir, "voices").mkdirs()
-            File(dir, "voices/$name.bin").writeText("voice-$name")
-        }
-        assertEquals(InstallState.Corrupt, installer.verifyAgainst(descriptor))
-
-        stageKittenDirectLayout(dir)
-        File(dir, "genstats/leo.bin").delete()
-        assertEquals("a missing norm table is Corrupt", InstallState.Corrupt, installer.verifyAgainst(descriptor))
+        File(dir, "voices/alba.wav").delete()
+        assertEquals("no default voice is Corrupt", InstallState.Corrupt, installer.verifyAgainst(descriptor))
     }
 
     @Test
     fun verifyReturnsCorruptIfModelTooSmall() = runTest {
         val descriptor = engineDescriptor(
-            name = "kitten-direct-v0_8",
-            url = "https://test/kitten-direct.tar.bz2",
+            name = ENGINE_NAME,
+            url = "https://test/pocket-tts-en.tar.bz2",
             archiveBytes = ByteArray(0),
         )
 
         val dir = File(filesDir, "engines/${descriptor.name}").apply { mkdirs() }
-        stageKittenDirectLayout(dir)
-        // Overwrite a graph with a sub-1-MB file — should flip to Corrupt.
-        File(dir, "gen.onnx").writeText("too small") // < 1 MB
+        stageBundleLayout(dir)
+        assertEquals(InstallState.Installed, installer.verifyAgainst(descriptor))
+        // Overwrite the main graph with a sub-1-MB file — should flip to Corrupt.
+        File(dir, "flow_lm_main.onnx").writeText("too small") // < 1 MB
 
         assertEquals(InstallState.Corrupt, installer.verifyAgainst(descriptor))
     }
 
-    /** Write a complete KittenDirect on-disk layout into [dir]. */
-    private fun stageKittenDirectLayout(dir: File) {
-        File(dir, "planner.onnx").writeBytes(ByteArray(2 * 1024 * 1024) { 0x42 })
-        File(dir, "gen.onnx").writeBytes(ByteArray(2 * 1024 * 1024) { 0x43 })
-        File(dir, "genstats").mkdirs()
-        for (name in KITTEN_DIRECT_VOICES) File(dir, "genstats/$name.bin").writeText("norms-$name")
-        File(dir, "phonemizer/arm64-v8a").mkdirs()
-        File(dir, "phonemizer/arm64-v8a/libttsespeak.so").writeText("elf")
-        val dataDir = File(dir, "phonemizer/espeak-ng-data").apply { mkdirs() }
-        // The core files English phonemization needs — verifyKittenDirectLayout
-        // checks for these specifically (so the APK's old English-only tree
-        // passes), not a raw entry count.
-        for (f in listOf("phondata", "phonindex", "phontab", "intonations", "en_dict")) {
-            File(dataDir, f).writeText(f)
-        }
-        File(dataDir, "lang").mkdirs()
-        File(dataDir, "lang/en").writeText("en")
-        File(dataDir, "voices").mkdirs()
-        File(dataDir, "voices/f1").writeText("f1")
-        val voicesDir = File(dir, "voices").apply { mkdirs() }
-        for (name in listOf("bella", "jasper", "luna", "bruno", "rosie", "hugo", "kiki", "leo")) {
-            File(voicesDir, "$name.bin").writeText("voice-$name")
+    /** Write [BUNDLE_LAYOUT] into [dir], as an install would unpack it. */
+    private fun stageBundleLayout(dir: File) {
+        for ((name, bytes) in BUNDLE_LAYOUT) {
+            File(dir, name).apply { parentFile!!.mkdirs() }.writeBytes(bytes)
         }
     }
 
@@ -302,20 +271,20 @@ class EngineInstallerTest {
     @Test
     fun reinstallReplacesPreviousFilesAtomically() = runTest {
         // First install.
-        val v1Layout = KITTEN_LAYOUT.toMutableMap().apply {
-            this["voices/bella.bin"] = "v1".toByteArray()
+        val v1Layout = BUNDLE_LAYOUT.toMutableMap().apply {
+            this["voices/alba.wav"] = "v1".toByteArray()
         }
         val v1Descriptor = stageBundle(v1Layout)
         val first = installer.install(v1Descriptor) {}
         assertTrue("first install should succeed, got $first", first.isSuccess)
         assertEquals(
             "v1",
-            File(filesDir, "engines/${v1Descriptor.name}/voices/bella.bin").readText(),
+            File(filesDir, "engines/${v1Descriptor.name}/voices/alba.wav").readText(),
         )
 
         // Second install with new content at the same URL.
-        val v2Layout = KITTEN_LAYOUT.toMutableMap().apply {
-            this["voices/bella.bin"] = "v2 fresh".toByteArray()
+        val v2Layout = BUNDLE_LAYOUT.toMutableMap().apply {
+            this["voices/alba.wav"] = "v2 fresh".toByteArray()
         }
         val v2Archive = buildArchive(v2Layout, archiveRootName = ARCHIVE_ROOT)
         fetcher.payloads[v1Descriptor.archive.url] = v2Archive
@@ -332,7 +301,7 @@ class EngineInstallerTest {
 
         assertEquals(
             "v2 fresh",
-            File(filesDir, "engines/${v1Descriptor.name}/voices/bella.bin").readText(),
+            File(filesDir, "engines/${v1Descriptor.name}/voices/alba.wav").readText(),
         )
         // Native handle was released before the reinstall touched the
         // existing engine dir.
@@ -350,7 +319,7 @@ class EngineInstallerTest {
      */
     @Test
     fun anUpdateLeavesNoFileFromTheOldInstallBehind() = runTest {
-        val v1Descriptor = stageBundle(KITTEN_LAYOUT)
+        val v1Descriptor = stageBundle(BUNDLE_LAYOUT)
         assertTrue(installer.install(v1Descriptor) {}.isSuccess)
         val dir = File(filesDir, "engines/${v1Descriptor.name}")
         // Written by the app under the old weights, as PocketEngine does on first use.
@@ -359,7 +328,7 @@ class EngineInstallerTest {
         File(dir, "voice_cache/mary.emb").writeText("old weights")
 
         val v2Archive = buildArchive(
-            KITTEN_LAYOUT + ("voice_cache/alba.emb" to "shipped with v2".toByteArray()),
+            BUNDLE_LAYOUT + ("voice_cache/alba.emb" to "shipped with v2".toByteArray()),
             archiveRootName = ARCHIVE_ROOT,
         )
         fetcher.payloads[v1Descriptor.archive.url] = v2Archive
@@ -380,13 +349,13 @@ class EngineInstallerTest {
         // keeps the archive for resume). A resume request for
         // `bytes=<totalBytes>-` would be HTTP 416 from a real server; the
         // installer must skip the network entirely. Prove it by NOT
-        // registering the URL — any fetch attempt throws. kitten-direct
+        // registering the URL — any fetch attempt throws. English Pocket's
         // name so post-install layout verification routes to
-        // verifyKittenDirectLayout (same convention as stageBundle).
-        val archive = buildArchive(KITTEN_LAYOUT, archiveRootName = ARCHIVE_ROOT)
+        // verifyPocketLayout (same convention as stageBundle).
+        val archive = buildArchive(BUNDLE_LAYOUT, archiveRootName = ARCHIVE_ROOT)
         val descriptor = engineDescriptor(
-            name = "kitten-direct-v0_8",
-            url = "https://test/kitten-direct/bundle.tar.bz2",
+            name = ENGINE_NAME,
+            url = "https://test/pocket-tts-en/bundle.tar.bz2",
             archiveBytes = archive,
         )
         val archiveTmp = File(filesDir, "engines/${descriptor.name}.archive.tmp")
@@ -396,13 +365,13 @@ class EngineInstallerTest {
         val result = installer.install(descriptor) {}
 
         assertTrue("install from leftover archive should succeed, got $result", result.isSuccess)
-        assertTrue(File(filesDir, "engines/${descriptor.name}/planner.onnx").isFile)
+        assertTrue(File(filesDir, "engines/${descriptor.name}/flow_lm_main.onnx").isFile)
         assertFalse("archive scratch should be consumed", archiveTmp.exists())
     }
 
     @Test
     fun failedUpdateKeepsExistingEngineIntact() = runTest {
-        val v1Descriptor = stageBundle(KITTEN_LAYOUT)
+        val v1Descriptor = stageBundle(BUNDLE_LAYOUT)
         val first = installer.install(v1Descriptor) {}
         assertTrue("first install should succeed, got $first", first.isSuccess)
 
@@ -414,7 +383,7 @@ class EngineInstallerTest {
         // The previously-working engine must survive the failed update.
         val engineDir = File(filesDir, "engines/${v1Descriptor.name}")
         assertTrue("engine dir should survive a failed update", engineDir.isDirectory)
-        assertEquals("voice-bella", File(engineDir, "voices/bella.bin").readText())
+        assertEquals("voice-alba", File(engineDir, "voices/alba.wav").readText())
         assertEquals(InstallState.Installed, installer.verifyAgainst(v1Descriptor))
     }
 
@@ -445,7 +414,7 @@ class EngineInstallerTest {
 
     @Test
     fun aSuccessfulInstallReportsTheEngineAsChanged() = runTest {
-        val descriptor = stageBundle(KITTEN_LAYOUT)
+        val descriptor = stageBundle(BUNDLE_LAYOUT)
 
         assertTrue(installer.install(descriptor) {}.isSuccess)
 
@@ -463,7 +432,7 @@ class EngineInstallerTest {
 
     @Test
     fun aFailedInstallReportsNothing() = runTest {
-        val archive = buildArchive(KITTEN_LAYOUT, archiveRootName = ARCHIVE_ROOT)
+        val archive = buildArchive(BUNDLE_LAYOUT, archiveRootName = ARCHIVE_ROOT)
         val descriptor = engineDescriptor(
             name = "stoat",
             url = "https://test/stoat.tar.bz2",
@@ -485,7 +454,7 @@ class EngineInstallerTest {
             fetcher = fetcher,
             filesChanged = { throw IOException("datastore unavailable") },
         )
-        val descriptor = stageBundle(KITTEN_LAYOUT)
+        val descriptor = stageBundle(BUNDLE_LAYOUT)
 
         assertTrue(throwing.install(descriptor) {}.isSuccess)
         assertEquals(InstallState.Installed, throwing.state(descriptor.name).value)
@@ -564,7 +533,7 @@ class EngineInstallerTest {
         val released = mutableListOf<String>()
         val handle = NativeEngineHandle.routing(
             mapOf(
-                "kitten-direct-v0_8" to { released += "kitten" },
+                "pocket-tts-de" to { released += "german" },
                 "pocket-tts-en-v2026_04" to { released += "pocket" },
             ),
         )
@@ -576,7 +545,7 @@ class EngineInstallerTest {
         // mapped model out from under an unwired engine.
         released.clear()
         handle.release("some-future-engine")
-        assertEquals(listOf("kitten", "pocket"), released)
+        assertEquals(listOf("german", "pocket"), released)
     }
 
     @Test
@@ -585,23 +554,23 @@ class EngineInstallerTest {
         val handle = NativeEngineHandle.routing(
             mapOf(
                 "vits" to { released += "vits" },
-                "kitten" to { released += "kitten" },
+                "pocket" to { released += "pocket" },
             ),
             mapOf("vits" to { id: String -> released += "vits:$id" }),
         )
 
-        handle.releasePack("vits", "en-jenny")
-        assertEquals(listOf("vits:en-jenny"), released)
+        handle.releasePack("vits", "zh-chaowen")
+        assertEquals(listOf("vits:zh-chaowen"), released)
 
         // An engine with no pack releaser releases as a whole.
         released.clear()
-        handle.releasePack("kitten", "x")
-        assertEquals(listOf("kitten"), released)
+        handle.releasePack("pocket", "x")
+        assertEquals(listOf("pocket"), released)
     }
 
     @Test
     fun anUpdateReleasesOnlyTheEngineBeingReplaced() = runTest {
-        val descriptor = stageBundle(KITTEN_LAYOUT)
+        val descriptor = stageBundle(BUNDLE_LAYOUT)
         assertTrue(installer.install(descriptor) {}.isSuccess)
         // Fresh install: nothing to replace, so nothing released.
         assertTrue(fakeEngine.releasedEngines.isEmpty())
@@ -642,7 +611,7 @@ class EngineInstallerTest {
 
     @Test
     fun notEnoughFreeSpaceFailsBeforeFetchingAByte() = runTest {
-        val descriptor = stageBundle(KITTEN_LAYOUT)
+        val descriptor = stageBundle(BUNDLE_LAYOUT)
         // One byte short of download + unpacked size + margin.
         installer.usableSpaceOverride = descriptor.archive.sizeBytes +
             descriptor.installedSizeBytes + EngineInstaller.FREE_SPACE_MARGIN_BYTES - 1L
@@ -659,7 +628,7 @@ class EngineInstallerTest {
 
     @Test
     fun exactlyEnoughFreeSpaceInstalls() = runTest {
-        val descriptor = stageBundle(KITTEN_LAYOUT)
+        val descriptor = stageBundle(BUNDLE_LAYOUT)
         installer.usableSpaceOverride = descriptor.archive.sizeBytes +
             descriptor.installedSizeBytes + EngineInstaller.FREE_SPACE_MARGIN_BYTES
 
@@ -670,7 +639,7 @@ class EngineInstallerTest {
     fun aResumedDownloadOnlyNeedsRoomForTheRest() = runTest {
         // Half the archive is already on disk from an aborted attempt, so the
         // check must not demand room for the whole archive again.
-        val descriptor = stageBundle(KITTEN_LAYOUT)
+        val descriptor = stageBundle(BUNDLE_LAYOUT)
         val archiveBytes = fetcher.payloads.getValue(descriptor.archive.url)
         val half = archiveBytes.size / 2
         val archiveTmp = File(filesDir, "engines/${descriptor.name}.archive.tmp")
@@ -739,7 +708,7 @@ class EngineInstallerTest {
 
     @Test
     fun aProbeLeavesAFailedEngineDownloadInPlace() = runTest {
-        val descriptor = stageBundle(KITTEN_LAYOUT)
+        val descriptor = stageBundle(BUNDLE_LAYOUT)
         fetcher.streams[descriptor.archive.url] = { FailingAfterStream(1024, IOException("connection reset")) }
         assertTrue(installer.install(descriptor) {}.isFailure)
         val failed = installer.state(descriptor.name).value as InstallState.Failed
@@ -751,9 +720,9 @@ class EngineInstallerTest {
 
     @Test
     fun aProbeAfterAFailedUpdateReportsTheOldInstallButKeepsTheError() = runTest {
-        val descriptor = stageBundle(KITTEN_LAYOUT)
+        val descriptor = stageBundle(BUNDLE_LAYOUT)
         assertTrue(installer.install(descriptor) {}.isSuccess)
-        val update = descriptor.copy(archive = descriptor.archive.copy(url = "https://test/kitten-direct/v2.tar.bz2"))
+        val update = descriptor.copy(archive = descriptor.archive.copy(url = "https://test/pocket-tts-en/v2.tar.bz2"))
         fetcher.streams[update.archive.url] = { FailingAfterStream(1024, IOException("connection reset")) }
         assertTrue(installer.install(update) {}.isFailure)
 
@@ -792,21 +761,21 @@ class EngineInstallerTest {
     @Test
     fun constructionSweepsStaleLeftoversButNotInstalls() {
         val engines = File(filesDir, "engines")
-        val installed = File(engines, "kitten-direct-v0_8").apply { mkdirs() }
-        File(installed, "planner.onnx").writeText("model")
+        val installed = File(engines, "pocket-tts-de").apply { mkdirs() }
+        File(installed, "flow_lm_main.onnx").writeText("model")
         val strayArchive = File(engines, "pocket-tts-en-v2026_04.archive.tmp").apply { writeText("partial") }
         val strayScratch = File(engines, "pocket-tts-en-v2026_04.tmp").apply { mkdirs() }
         File(strayScratch, "half.onnx").writeText("half")
         val packs = File(engines, "${VoicePackCatalog.VITS_MARMALADE_ENGINE}/packs").apply { mkdirs() }
-        val installedPack = File(packs, "sv-nst-medium").apply { mkdirs() }
-        val strayPackArchive = File(packs, "sv-nst-medium.archive.tmp").apply { writeText("partial") }
+        val installedPack = File(packs, "zh-chaowen-medium").apply { mkdirs() }
+        val strayPackArchive = File(packs, "zh-chaowen-medium.archive.tmp").apply { writeText("partial") }
 
         TestInstaller(EngineFilesDir { filesDir }, FakeNativeEngineHandle(), FakeHttpFetcher())
 
         assertFalse(strayArchive.exists())
         assertFalse(strayScratch.exists())
         assertFalse(strayPackArchive.exists())
-        assertTrue(File(installed, "planner.onnx").isFile)
+        assertTrue(File(installed, "flow_lm_main.onnx").isFile)
         assertTrue(installedPack.isDirectory)
     }
 
@@ -826,8 +795,8 @@ class EngineInstallerTest {
     ): VoicePack = VoicePack(
         // The real catalog id, so the catalog-driven uninstallPack path
         // resolves to the same on-disk paths this synthetic archive installs
-        // to (same convention as stageBundle using the real Kitten name).
-        id = VoicePackCatalog.UK_LADA_X_LOW.id,
+        // to (same convention as stageBundle using the real English Pocket name).
+        id = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id,
         engine = VoicePackCatalog.VITS_MARMALADE_ENGINE,
         languageCode = "uk-UA",
         displayName = "Test (Ukrainian)",
@@ -848,14 +817,14 @@ class EngineInstallerTest {
 
     /**
      * Register a bundle's bytes with the fake fetcher and return a matching
-     * descriptor. Uses the KittenDirect engine name + archive-root convention
-     * so the post-install verify routes to verifyKittenDirectLayout.
+     * descriptor. Uses English Pocket's engine name + archive-root convention
+     * so the post-install verify routes to verifyPocketLayout.
      */
     private fun stageBundle(files: Map<String, ByteArray>): EngineDescriptor {
         val archive = buildArchive(files, archiveRootName = ARCHIVE_ROOT)
         val descriptor = engineDescriptor(
-            name = "kitten-direct-v0_8",
-            url = "https://test/kitten-direct/bundle.tar.bz2",
+            name = ENGINE_NAME,
+            url = "https://test/pocket-tts-en/bundle.tar.bz2",
             archiveBytes = archive,
         )
         fetcher.payloads[descriptor.archive.url] = archive
@@ -871,7 +840,7 @@ class EngineInstallerTest {
     ): EngineDescriptor = EngineDescriptor(
         name = name,
         displayName = name,
-        descriptionRes = R.string.engine_kitten_desc,
+        descriptionRes = R.string.engine_pocket_desc,
         downloadSizeBytes = archiveBytes.size.toLong().coerceAtLeast(1L),
         installedSizeBytes = (archiveBytes.size.toLong() * 2L).coerceAtLeast(2L),
         isRecommended = false,
@@ -882,8 +851,8 @@ class EngineInstallerTest {
             archiveRoot = archiveRoot,
         ),
         licenseNotice = "n/a",
-        licenseSummaryRes = R.string.engine_kitten_license,
-        taglineRes = R.string.engine_kitten_tagline,
+        licenseSummaryRes = R.string.engine_pocket_license,
+        taglineRes = R.string.engine_pocket_tagline,
         speedTier = SpeedTier.FAST,
         quality = QualityGrade.GOOD,
         languageCodes = listOf("en"),
@@ -891,7 +860,7 @@ class EngineInstallerTest {
 
     companion object {
         /** Wrapper dir of a VITS pack archive (`<packId>/…`). */
-        private val VITS_PACK_ROOT = "${VoicePackCatalog.UK_LADA_X_LOW.id}/"
+        private val VITS_PACK_ROOT = "${VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id}/"
 
         /** Stand-in pack config — the installer only checks it's non-empty. */
         private const val PACK_CONFIG_JSON = """{"audio":{"sample_rate":16000}}"""
@@ -904,41 +873,45 @@ class EngineInstallerTest {
             put("PROVENANCE.md", "# provenance".toByteArray())
         }
 
-        // Wrapper directory name used by the production Kitten Direct archive.
+        /**
+         * English Pocket's name: a real catalog engine, so the post-install
+         * layout check routes to verifyPocketLayout (Kitten's did until #235).
+         */
+        internal const val ENGINE_NAME = "pocket-tts-en-v2026_04"
+
+        // Wrapper directory name used by the production English Pocket archive.
         // The installer strips this prefix during extraction; the test
         // archives mirror the same layout.
-        internal const val ARCHIVE_ROOT = "kitten-direct-v0_8/"
-
-        // The 8 KittenDirect voices (lowercased displayNames) the installer's
-        // verifyKittenDirectLayout requires under voices/.
-        private val KITTEN_DIRECT_VOICES =
-            listOf("bella", "jasper", "luna", "bruno", "rosie", "hugo", "kiki", "leo")
+        internal const val ARCHIVE_ROOT = "pocket-tts-en/"
 
         /**
-         * Synthetic KittenDirect payload large enough to pass the post-install
-         * verification: planner.onnx and gen.onnx > 1 MB and the 8 voices'
-         * style and norm tables, plus the legacy phonemizer tree real bundles
-         * still carry (ignored by the check).
+         * Synthetic English Pocket payload that passes the post-install
+         * verification: a parseable bundle.json, the graphs it names
+         * (flow_lm_main over the 1 MB MIN_MODEL_BYTES floor), the tokenizer,
+         * the BOS embedding and the default voice's WAV.
          */
-        internal val KITTEN_LAYOUT: Map<String, ByteArray> = buildMap {
-            // 1.1 MB each so they clear the 1 MB MIN_MODEL_BYTES floor. Bytes
-            // don't matter — the installer only checks the archive's sha, not
-            // the graphs' contents.
-            put("planner.onnx", ByteArray(1_100_000) { (it and 0xFF).toByte() })
-            put("gen.onnx", ByteArray(1_100_000) { (it * 7 and 0xFF).toByte() })
-            put("phonemizer/arm64-v8a/libttsespeak.so", "elf".toByteArray())
-            // The core espeak files English phonemization needs — checked
-            // specifically by verifyKittenDirectLayout (so the APK's old
-            // English-only tree passes) rather than a raw entry count.
-            for (f in listOf("phondata", "phonindex", "phontab", "intonations", "en_dict")) {
-                put("phonemizer/espeak-ng-data/$f", f.toByteArray())
+        internal val BUNDLE_LAYOUT: Map<String, ByteArray> = buildMap {
+            put(
+                "bundle.json",
+                """{"sample_rate": 24000, "frame_rate": 12.5, "samples_per_frame": 1920, "latent_dim": 32,
+                "conditioning_dim": 4, "max_token_per_chunk": 50, "model_recommended_frames_after_eos": null,
+                "predefined_voices": ["alba"],
+                "onnx_files": {"text_conditioner": "text_conditioner.onnx", "mimi_encoder": "mimi_encoder.onnx",
+                "mimi_decoder": "mimi_decoder.onnx", "flow_lm_main": "flow_lm_main.onnx",
+                "flow_lm_flow": "flow_lm_flow.onnx"},
+                "flow_lm_state_manifest": [], "mimi_state_manifest": []}""".toByteArray(),
+            )
+            put("tokenizer.model", "tokenizer".toByteArray())
+            put("bos_before_voice.npy", "bos".toByteArray())
+            for (graph in listOf("text_conditioner", "mimi_encoder", "mimi_decoder", "flow_lm_flow")) {
+                put("$graph.onnx", graph.toByteArray())
             }
-            put("phonemizer/espeak-ng-data/lang/en", "en".toByteArray())
-            put("phonemizer/espeak-ng-data/voices/f1", "f1".toByteArray())
-            for (name in KITTEN_DIRECT_VOICES) {
-                put("voices/$name.bin", "voice-$name".toByteArray())
-                put("genstats/$name.bin", "norms-$name".toByteArray())
-            }
+            // 1.1 MB so it clears the MIN_MODEL_BYTES floor. Bytes don't
+            // matter — the installer only checks the archive's sha, not the
+            // graphs' contents.
+            put("flow_lm_main.onnx", ByteArray(1_100_000) { (it and 0xFF).toByte() })
+            // The engine's default voice (PocketLanguages.defaultVoiceKeyFor).
+            put("voices/alba.wav", "voice-alba".toByteArray())
         }
     }
 }
@@ -1050,7 +1023,7 @@ internal class FailingAfterStream(
  * {entry-name -> bytes} map.
  *
  * If [archiveRootName] is non-empty, every entry name is prefixed with
- * it — mirrors the production bundle's `kitten-direct-v0_8/` wrapper
+ * it — mirrors the production bundle's `pocket-tts-en/` wrapper
  * directory.
  */
 internal fun buildArchive(

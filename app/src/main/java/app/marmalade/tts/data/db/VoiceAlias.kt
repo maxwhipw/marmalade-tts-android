@@ -52,11 +52,11 @@ import androidx.room.PrimaryKey
  * @property name          Display label, e.g. `"narrator"`. Mutable.
  *                         Must satisfy [NAME_REGEX]; validate at the call
  *                         site via [isValidName] before constructing.
- * @property engine        Matches `EngineDescriptor.name` (e.g. `"kitten"`).
+ * @property engine        Matches `EngineDescriptor.name` (e.g. `"pocket-tts-en-v2026_04"`).
  *                         Stored as a string rather than a foreign key so
  *                         engines coming and going in the catalog don't
  *                         break stored aliases.
- * @property voiceId       Matches [VoiceMeta.id], e.g. `"kitten:Bella"`.
+ * @property voiceId       Matches [VoiceMeta.id], e.g. `"pocket-tts-en-v2026_04:mary"`.
  * @property speed         Playback speed multiplier, clamped 0.5f..2.0f
  *                         in the editor UI.
  * @property effectPreset  Name of the `EffectPreset` enum value, e.g.
@@ -82,18 +82,14 @@ data class VoiceAlias(
     val effectPreset: String,
     val createdAt: Long,
     /**
-     * espeak voice/language code used for phonemization (e.g. `"en-us"`,
-     * `"ja"`, `"cmn"`). Null means the voice's own language (Kitten's
-     * `en-us`).
-     *
-     * Non-null lets the user force a language different from the voice's
-     * default — e.g. running an English voice through Spanish espeak rules
-     * for accent experimentation. Engines that don't need phonemization
-     * (Pocket, VITS) ignore this field.
+     * Language code to phonemize with (e.g. `"en-us"`). Null means the
+     * voice's own language. No engine phonemizes with it since #235
+     * (Kitten read it through espeak, Kokoro until #209), and the editor
+     * saves null; an older row keeps what it had.
      *
      * The literal `"auto"` (`LangDetector.AUTO`) is a third state:
-     * detect each utterance's language from its text and phonemize
-     * accordingly. The column is free-form TEXT, so the sentinel needed
+     * detect each utterance's language from its text; system TTS then
+     * hands a non-English utterance to an installed voice of that language. The column is free-form TEXT, so the sentinel needed
      * no migration.
      *
      * Added in db v5 (alpha.10.L).

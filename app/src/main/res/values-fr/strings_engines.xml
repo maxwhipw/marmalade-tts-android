@@ -206,9 +206,6 @@
     <string name="engine_pack_uninstall_confirm_body">Les voix de ce pack ne fonctionneront plus jusqu\'à ce que vous le retéléchargiez. Vos autres packs ne sont pas touchés.</string>
 
     <!-- Texte du catalogue de moteurs (EngineCatalog) -->
-    <string name="engine_kitten_tagline">Le moteur le plus rapide et le plus réactif, et il tourne sur n\'importe quel appareil.</string>
-    <string name="engine_kitten_desc">Petit et rapide — le téléchargement le plus léger et celui qui commence à parler le plus vite. Anglais uniquement, 8 voix. Un bon choix si vous préférez la vitesse et l\'encombrement réduit à la plus large couverture linguistique. Fonctionne entièrement sur votre appareil, avec un phonémiseur espeak-ng intégré.</string>
-    <string name="engine_kitten_license">Modèle Apache-2.0&#160;; phonémisation assurée par l\'espeak-ng intégré à l\'application (GPL-3.0-or-later).</string>
 
     <string name="engine_pocket_tagline">Les voix anglaises les plus expressives, avec le plus de caractère.</string>
     <string name="engine_pocket_desc">Les voix anglaises les plus expressives — des dizaines de voix intégrées, anglophones en tête. La lecture est fluide sur la plupart des téléphones milieu de gamme&#160;; elle peut hacher sur le matériel plus ancien ou d\'entrée de gamme. Anglais uniquement. Le modèle de Kyutai Labs, dans une version en précision mixte pour un rendu propre.</string>

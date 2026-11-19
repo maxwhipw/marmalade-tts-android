@@ -34,15 +34,10 @@ object VoiceSampleSet {
      */
     val EXCLUDED: Map<String, String> = emptyMap()
 
-    /** Voice packs none of whose voices get a sample, with why. */
-    val EXCLUDED_PACKS: Map<String, String> = mapOf(
-        "en-jenny_dioco-medium" to "Jenny (Dioco): custom licence terms, parked by Max 2026-11-14, as her Pocket voice",
-    )
-
     /**
      * Every voice a regular user is offered in either flavor: no
      * developer-only or F-Droid-only engine (the Pocket developer twin), no
-     * unreleased voice pack, minus [EXCLUDED] and [EXCLUDED_PACKS], and no
+     * unreleased voice pack, minus [EXCLUDED], and no
      * Pocket voice without a latent in the APK: the voices
      * `scripts/voice-library/config.json` withholds (#203), which a v35
      * download can't speak. Those preview live, as before.
@@ -53,13 +48,9 @@ object VoiceSampleSet {
             .filter { it.id.substringAfter(':') in PocketVoiceLatentsData.voices }
         val packVoices = VitsVoiceCatalog.voices.filter { voice ->
             val pack = VitsVoiceCatalog.packIdOf(voice.id)
-            pack !in EXCLUDED_PACKS && pack?.let(VoicePackCatalog::byId)?.released == true
+            pack?.let(VoicePackCatalog::byId)?.released == true
         }
-        (
-            KittenDirectVoiceCatalog.voices +
-                pocketVoices +
-                packVoices
-            ).filter { it.engine in offered && it.id !in EXCLUDED }
+        (pocketVoices + packVoices).filter { it.engine in offered && it.id !in EXCLUDED }
     }
 
     /** [voiceId]'s clip under [ASSET_DIR]: `<engine>/<key>.opus`, the key made file-safe (`#` of a pack speaker). */

@@ -1,7 +1,7 @@
 package app.marmalade.tts.preprocessing
 
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
+import app.marmalade.tts.data.VitsVoiceCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,7 +19,8 @@ class CodeRuleTest {
     private fun code(text: String) = preprocessor.apply(text, setOf("code"))
     /** The rule alone, without the pipeline's whitespace collapse. */
     private fun rule(text: String) = PreprocessingRules.ALL.first { it.name == "code" }.transform(text)
-    private fun kitten(text: String) = preprocessor.apply(text, EngineProfiles.defaultsFor("kitten-direct-v0_8"))
+    /** The full pipeline: VITS Marmalade's default, every rule (Kitten's until #235). */
+    private fun full(text: String) = preprocessor.apply(text, EngineProfiles.defaultsFor(VitsVoiceCatalog.ENGINE))
 
     // ── fenced blocks ───────────────────────────────────────────────
 
@@ -285,13 +286,13 @@ class CodeRuleTest {
     fun `code alone leaves nothing`() {
         assertEquals("", code("`sudo apt update`"))
         assertEquals("", code("```\nls\n```"))
-        assertEquals("Run this.", kitten("Run this:\n```\nls\n```"))
+        assertEquals("Run this.", full("Run this:\n```\nls\n```"))
     }
 
     @Test
     fun `the full pipeline reads no code`() {
         val text = "Install it:\n```bash\nsudo apt install foo -y\n```\nThen run `foo --help` or open `~/foo/config.toml`."
-        assertEquals("Install it.\nThen run or open.", kitten(text))
+        assertEquals("Install it.\nThen run or open.", full(text))
     }
 
     // ── on by default, every language ───────────────────────────────
@@ -308,14 +309,16 @@ class CodeRuleTest {
     @Test
     fun `non-English utterances skip code too`() {
         val text = "Lancez ceci :\n```\nsudo apt update\n```\nPuis redémarrez avec `sudo reboot`."
-        for ((engine, voice, espeak) in listOf(
-            Triple(KittenDirectVoiceCatalog.ENGINE, KittenDirectVoiceCatalog.DEFAULT_VOICE_ID, "fr-fr"),
-            Triple(KittenDirectVoiceCatalog.ENGINE, KittenDirectVoiceCatalog.DEFAULT_VOICE_ID, "de"),
-            Triple(PocketLanguages.FRENCH.engine, PocketLanguages.FRENCH.defaultVoiceId, null),
+        // A VITS voice in another language narrows to the structural rules
+        // (French on Kitten did too, until #235); Pocket French has only those.
+        for ((engine, voice) in listOf(
+            VitsVoiceCatalog.ENGINE to VitsVoiceCatalog.DEFAULT_VOICE_ID,
+            VitsVoiceCatalog.ENGINE to VitsVoiceCatalog.voiceId("uk-ukrainian_tts-medium#0"),
+            PocketLanguages.FRENCH.engine to PocketLanguages.FRENCH.defaultVoiceId,
         )) {
-            val rules = EngineProfiles.forUtterance(engine, voice, EngineProfiles.defaultsFor(engine), espeak)
+            val rules = EngineProfiles.forUtterance(engine, voice, EngineProfiles.defaultsFor(engine), null)
             val out = preprocessor.apply(text, rules)
-            assertEquals("$engine/$espeak: $out", "Lancez ceci.\nPuis redémarrez avec.", out)
+            assertEquals("$engine/$voice: $out", "Lancez ceci.\nPuis redémarrez avec.", out)
         }
     }
 

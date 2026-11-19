@@ -16,10 +16,6 @@ import app.marmalade.tts.engine.TtsEngine
 import app.marmalade.tts.engine.abortableInference
 import app.marmalade.tts.install.PackVoice
 import app.marmalade.tts.install.VoicePackCatalog
-import app.marmalade.tts.lang.LangDetector
-import app.marmalade.tts.phonemizer.EnPhonemeFixups
-import app.marmalade.tts.phonemizer.EspeakPhonemizer
-import app.marmalade.tts.phonemizer.SharedEspeakData
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.nio.ByteBuffer
@@ -44,21 +40,15 @@ import kotlinx.coroutines.withContext
 //     │
 //     ├── ensurePackLoaded(pack) ──► LoadedPack
 //     │        ├── VitsPackConfig.load(packs/<id>/model.onnx.json)
-//     │        │      (sample rate, phoneme_type, espeak voice, scales,
+//     │        │      (sample rate, phoneme_type, scales,
 //     │        │       phoneme_id_map, speaker_id_map)
 //     │        └── OrtSession(packs/<id>/model.onnx)   [XNNPACK EP]
 //     │
 //     ├── TextChunker.chunk(text) → chunks, then per chunk ONE of:
 //     │
-//     │   phoneme_type = "espeak"  (IPA ids)
-//     │     ├── VitsPhonemeIds.splitClauses(chunk) → [(text, terminator)]
-//     │     │     └── per clause: EspeakPhonemizer.phonemize(clause, lang) → IPA
-//     │     └── VitsPhonemeIds.encode(clauses, config.phonemeIdMap)
-//     │
-//     │   phoneme_type = "text"    (grapheme ids — no espeak, no clauses)
+//     │   phoneme_type = "text"    (grapheme ids — no clauses)
 //     │     └── VitsPhonemeIds.encodeText(chunk, config.phonemeIdMap)
-//     │
-//     │        both → int64 ids  ^ _ (p _)* $
+//     │          → int64 ids  ^ _ (p _)* $
 //     │
 //     │   phoneme_type = "pinyin"  (Mandarin: initial/final/tone ids)
 //     │     ├── MandarinPinyin.convert(chunk, packs/<id>/pinyin-zh.txt)
@@ -92,12 +82,17 @@ import kotlinx.coroutines.withContext
 //
 //   ${filesDir}/engines/vits-marmalade-v1/packs/<packId>/
 //       model.onnx        — VITS generator
-//       model.onnx.json   — sample rate, espeak voice, scales, phoneme ids
+//       model.onnx.json   — sample rate, scales, phoneme ids
 //       pinyin-zh.txt     — Han → pinyin dictionary (pinyin packs only)
 //       MODEL_CARD        — upstream card (licence trail)
 //       PROVENANCE.md     — our weights/data/licence audit
 //
-// Residency discipline mirrors KittenDirect: sessions build against locals,
+// Espeak-mode packs (IPA ids from espeak-ng: Jenny and the developer-only
+// Ukrainian, Icelandic, Swedish and Kazakh packs) went with espeak in #235,
+// so the APK is MIT; a config that asks for espeak no longer loads
+// ([VitsPackConfig]).
+//
+// Residency discipline: sessions build against locals,
 // the `env` marker publishes LAST so a concurrent [isLoaded] can never see a
 // half-built engine, and [release] nulls the marker FIRST. Unlike the
 // single-model engines, several packs may be resident at once — each is its
@@ -121,8 +116,8 @@ private const val FALLBACK_SAMPLE_RATE = 16_000
 private const val PERF_TAG = "StreamPerf"
 
 /**
- * Soft floor for the chunker's tiny-sentence merge pass — same 80 chars
- * Kokoro/Kitten use (sherpa's 50-token threshold in source characters).
+ * Soft floor for the chunker's tiny-sentence merge pass — the 80 chars
+ * Kokoro and Kitten used too (sherpa's 50-token threshold in source characters).
  */
 private const val MIN_CHARS_PER_CHUNK = 80
 
@@ -135,13 +130,11 @@ private const val PINYIN_MAX_CHARS = 100
 private const val PINYIN_MIN_CHARS = 20
 
 // `open` solely to enable the JVM-safe test double (FakeVitsDirectEngine in
-// MarmaladeTtsServiceTest), exactly like KittenDirectEngine:
-// the real synthesize path needs an ONNX Runtime session that won't load under
+// MarmaladeTtsServiceTest): the real synthesize path needs an ONNX Runtime session that won't load under
 // Robolectric.
 @Singleton
 open class VitsDirectEngine @Inject constructor(
     @ApplicationContext private val ctx: Context,
-    private val sharedEspeak: SharedEspeakData,
 ) : TtsEngine {
 
     override val engineName: String = ENGINE_NAME
@@ -155,7 +148,7 @@ open class VitsDirectEngine @Inject constructor(
      */
     override val sampleRate: Int get() = lastSampleRate
 
-    /** Same class as Kitten — see [TtsEngine.maxInputChars]. */
+    /** See [TtsEngine.maxInputChars]. */
     override val maxInputChars: Int = 400
 
     /**
@@ -175,13 +168,11 @@ open class VitsDirectEngine @Inject constructor(
     // -- live state (null / empty while not loaded) ---------------------------
 
     /**
-     * Publish-last "loaded" marker, as in KittenDirectEngine: set only
-     * after at least one pack session and the phonemizer are usable, nulled
-     * first on release. A plain volatile read answers [isLoaded] with no lock.
+     * Publish-last "loaded" marker: set only after at least one pack session
+     * is usable, nulled first on release. A plain volatile read answers
+     * [isLoaded] with no lock.
      */
     @Volatile private var env: OrtEnvironment? = null
-
-    private var phonemizer: EspeakPhonemizer? = null
 
     /**
      * Resident pack sessions, keyed by pack id. Writes happen under
@@ -245,14 +236,12 @@ open class VitsDirectEngine @Inject constructor(
     /**
      * Chunk-per-emission streaming. The synthesis pipeline hands engines the
      * WHOLE utterance (`runSynthesisPipeline` does no splitting), so chunking
-     * is the engine's own job — same as Kokoro/Kitten, and with the same
-     * discipline: never split mid-word, split only on sentence-end punctuation
+     * is the engine's own job, with the discipline the other engines share: never split mid-word, split only on sentence-end punctuation
      * and newlines, merge runs of tiny sentences up to [MIN_CHARS_PER_CHUNK]
      * (first chunk exempt, so a short opening sentence starts speaking
      * immediately) and cap at [maxInputChars].
      *
-     * One ORT run per chunk, with the chunk's clauses concatenated into a
-     * single id sequence — the shape the golden reference was verified in.
+     * One ORT run per chunk.
      */
     override fun synthesizeStream(
         text: String,
@@ -267,20 +256,10 @@ open class VitsDirectEngine @Inject constructor(
         val packId = voice.packId
         val pack = ensureLoadedSuspending(packId)
         val sid = sidFor(pack, voice)
-        // A grapheme or pinyin pack has no espeak in its path at all, so
-        // phonemizationLanguage is a no-op for it: there is no G2P whose
-        // language could be overridden (pinyin is Mandarin only), and the ids
-        // are the model's own table. Left unread rather than validated — callers pass it
-        // uniformly for every engine.
-        val lang = phonemizationLanguage?.takeIf { it != LangDetector.AUTO }
-            ?: pack.config.espeakVoice
-        if (pack.config.phonemeType == VitsPhonemeType.ESPEAK) {
-            // Warm-up only: phonemize(text, lang) re-asserts the voice
-            // atomically per call, because espeak's active voice is
-            // process-global and a concurrent synth on another engine can flip
-            // it between chunks.
-            phonemizer?.setVoice(lang)
-        }
+        // phonemizationLanguage is a no-op here: a grapheme or pinyin pack
+        // has no G2P whose language could be overridden (pinyin is Mandarin
+        // only), and the ids are the model's own table. Left unread rather
+        // than validated — callers pass it uniformly for every engine.
         // The alias's pause between sentences (#96) after each chunk. With
         // one set, tiny sentences no longer merge across a sentence end, and a
         // blank line gets the paragraph pause. At Natural: the plan as ever.
@@ -313,10 +292,8 @@ open class VitsDirectEngine @Inject constructor(
             ensureActive()
             if (chunk.isBlank()) continue
             val startNs = System.nanoTime()
-            // Phonemize + infer under the synth lock: the clause loop must not
-            // interleave with another utterance on this engine, and an ORT
-            // session is not reentrant.
-            val audio = synthLock.withLock { renderChunk(pack, chunk, lang, sid) }
+            // Infer under the synth lock: an ORT session is not reentrant.
+            val audio = synthLock.withLock { renderChunk(pack, chunk, sid) }
             if (audio.pcm.isEmpty()) continue
             val inferMs = (System.nanoTime() - startNs) / 1_000_000
             val audioMs = audio.pcm.size * 1000L / audio.sampleRate
@@ -343,7 +320,8 @@ open class VitsDirectEngine @Inject constructor(
     /**
      * Close one pack's session, before its files are deleted. A read in
      * another pack keeps going: releasing the whole engine there killed it
-     * (#119 CORRECT-4). The last pack takes espeak with it, as [release] does.
+     * (#119 CORRECT-4). The last pack takes the engine's marker with it, as
+     * [release] does.
      */
     override fun releasePack(packId: String) {
         kotlinx.coroutines.runBlocking {
@@ -393,7 +371,7 @@ open class VitsDirectEngine @Inject constructor(
                     TAG,
                     "loaded pack $resolved (${pack.config.dataset}, " +
                         "${pack.config.languageCode}, ${pack.config.sampleRate} Hz, " +
-                        "phonemes=${pack.config.phonemeType}, espeak=${pack.config.espeakVoice}" +
+                        "phonemes=${pack.config.phonemeType}" +
                         (pack.pinyin?.let { ", pinyin entries=${it.size}" } ?: "") + ") in " +
                         "${System.currentTimeMillis() - t0} ms",
                 )
@@ -410,10 +388,7 @@ open class VitsDirectEngine @Inject constructor(
         }
     }
 
-    /**
-     * Build one pack's session + config and (first time only) open espeak.
-     * Caller holds [loadLock].
-     */
+    /** Build one pack's session + config. Caller holds [loadLock]. */
     private fun loadPack(packId: String, packDir: File, intraOpThreads: Int): LoadedPack {
         val ort = OrtEnvironment.getEnvironment()
         val config = VitsPackConfig.load(File(packDir, CONFIG_FILE))
@@ -421,30 +396,6 @@ open class VitsDirectEngine @Inject constructor(
         // so pack evict/reload cycles don't leak native memory.
         val session = buildSessionOptions(intraOpThreads).use {
             createSession(ort, it, File(packDir, MODEL_FILE))
-        }
-        // A grapheme pack never phonemizes, so loading it must not drag in
-        // espeak (which unpacks the app-level shared data tree on first use).
-        // A later espeak pack load still opens it — this is the same
-        // "first pack that needs it" check, just narrowed.
-        if (phonemizer == null && config.phonemeType == VitsPhonemeType.ESPEAK) {
-            // libespeak-ng.so is compiled into the APK and the data is the
-            // app-level shared full-language tree — same as every other
-            // espeak-backed engine. See phonemizer/SharedEspeakData.kt.
-            val espeak = EspeakPhonemizer(
-                libPath = EspeakPhonemizer.APK_LIB_NAME,
-                dataPath = sharedEspeak.ensure().absolutePath,
-                voice = config.espeakVoice,
-                // English packs (Jenny) keep espeak's raw output — chosen
-                // by ear; see EnPhonemeFixups.
-                fixupModel = EnPhonemeFixups.Model.VITS,
-            )
-            val rate = espeak.open()
-            if (rate < 0) {
-                runCatching { session.close() }
-                throw IllegalStateException("espeak failed to open (status=$rate)")
-            }
-            phonemizer = espeak
-            Log.i(TAG, "espeak version=${espeak.version()}")
         }
         val pinyin = if (config.phonemeType == VitsPhonemeType.PINYIN) {
             val dict = File(packDir, PinyinDictionary.FILE_NAME)
@@ -505,12 +456,6 @@ open class VitsDirectEngine @Inject constructor(
             }
         }
         loaded.clear()
-        try {
-            phonemizer?.close()
-        } catch (t: Throwable) {
-            Log.w(TAG, "closing espeak failed", t)
-        }
-        phonemizer = null
     }
 
     // -- inference ------------------------------------------------------------
@@ -519,16 +464,14 @@ open class VitsDirectEngine @Inject constructor(
      * One chunk of source text → its audio. Caller holds [synthLock]; [sid] is
      * null for single-speaker packs.
      *
-     * The frontend forks on the pack's [VitsPhonemeType]: an espeak pack is
-     * split into clauses and phonemized per clause, a grapheme pack is fed its
-     * characters directly (no espeak, no clause splitting — see
+     * The frontend forks on the pack's [VitsPhonemeType]: a grapheme pack is
+     * fed its characters directly (no clause splitting — see
      * [VitsPhonemeIds.encodeText]), and a pinyin pack goes through
      * [MandarinPinyin] with the pack's own dictionary.
      */
     private suspend fun renderChunk(
         pack: LoadedPack,
         chunk: String,
-        lang: String,
         sid: Int?,
     ): SynthAudio {
         val idMap = pack.config.phonemeIdMap
@@ -544,17 +487,6 @@ open class VitsDirectEngine @Inject constructor(
                     )
                 }
                 VitsPhonemeIds.encodePinyin(converted.units, idMap)
-            }
-            VitsPhonemeType.ESPEAK -> {
-                val clauses = VitsPhonemeIds.splitClauses(chunk)
-                if (clauses.isEmpty()) {
-                    return SynthAudio(ShortArray(0), pack.config.sampleRate)
-                }
-                val phon = phonemizer ?: error("phonemizer missing")
-                VitsPhonemeIds.encode(
-                    clauses.map { VitsClause(phon.phonemize(it.text, lang), it.terminator) },
-                    idMap,
-                )
             }
         }
         if (encoded.missing.isNotEmpty()) {

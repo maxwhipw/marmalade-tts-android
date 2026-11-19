@@ -19,10 +19,10 @@ import org.robolectric.annotation.Config
  * The actual sha256 verification happens at install time against the
  * single archive bytes — this test only confirms the catalog schema is
  * well-formed (HTTPS URL, lower-case 64-hex sha256, non-zero sizes,
- * GPL disclosure present).
+ * no GPL claimed).
  *
  * Robolectric because the catalog's prose lives in string resources and
- * the GPL-disclosure check reads the resolved text.
+ * the licence-line check reads the resolved text.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -35,13 +35,12 @@ class EngineCatalogTest {
     @Test
     fun catalogContainsAllVariants() {
         // Order is the display order in onboarding + Settings → Engines.
-        // Kitten Direct first (the static recommendation), then Pocket
-        // (Kokoro and Kokoro German sat between them until #209). The
-        // clean-room Pocket diagnostic engine is last because it's
+        // English Pocket first (the static recommendation; Kitten sat ahead
+        // of it until #235, Kokoro and Kokoro German after it until #209).
+        // The clean-room Pocket diagnostic engine is last because it's
         // developer-only.
         assertEquals(
             listOf(
-                "kitten-direct-v0_8",
                 "pocket-tts-en-v2026_04",
                 // Pocket's language engines (#68), right after English Pocket.
                 "pocket-tts-de",
@@ -74,7 +73,6 @@ class EngineCatalogTest {
         // releaseName, shown only under the engine detail's About.
         assertEquals(
             mapOf(
-                "kitten-direct-v0_8" to "Kitten TTS Nano",
                 "pocket-tts-en-v2026_04" to "Pocket TTS",
                 "pocket-tts-de" to "Pocket TTS German",
                 "pocket-tts-fr" to "Pocket TTS French",
@@ -98,7 +96,7 @@ class EngineCatalogTest {
     }
 
     @Test
-    fun kittenDirectIsRecommended_othersAreNot() {
+    fun englishPocketIsRecommended_othersAreNot() {
         // Exactly one recommended engine — the onboarding pre-selection
         // logic reads the boolean per engine; multiple recommendations
         // would over-pre-select on first launch.
@@ -108,8 +106,8 @@ class EngineCatalogTest {
             EngineCatalog.all.count { it.isRecommended },
         )
         assertTrue(
-            "kitten-direct-v0_8 should be the static recommendation (fastest, smallest download)",
-            EngineCatalog.byName("kitten-direct-v0_8")!!.isRecommended,
+            "English Pocket should be the static recommendation (the one English engine since #235)",
+            EngineCatalog.byName("pocket-tts-en-v2026_04")!!.isRecommended,
         )
         // The recommended engine must always be visible to non-developers,
         // else fresh release installs would onboard with nothing pre-checked.
@@ -120,11 +118,20 @@ class EngineCatalogTest {
     }
 
     @Test
+    fun kittenIsGone() {
+        // #235 (Max, 2026-11-18): no built-in voice, and Kitten is removed
+        // entirely; its id survives only as a retirement (RetiredKitten).
+        assertNull(EngineCatalog.byName("kitten-direct-v0_8"))
+        assertTrue(EngineCatalog.all.none { it.name.contains("kitten") })
+        assertTrue(EngineCatalog.all.none { it.displayName.contains("Kitten") })
+    }
+
+    @Test
     fun developerOnlyFlagsTheDiagnosticEngines() {
         // Developer-only = the clean-room Pocket diagnostic engine, and small
         // Pocket (#219) while Max settles its size and name.
         // VITS Marmalade went user-visible for v1.1 (Max, 2026-09-22) — it
-        // ships one reviewed pack (Jenny) and gates the rest per-pack via
+        // ships its reviewed pack (Chaowen; Jenny until #235) and gates the rest per-pack via
         // VoicePack.released, so the engine itself no longer needs to hide.
         // The production direct-ORT engines + Pocket + VITS stay visible;
         // visibleTo(false) must drop exactly the one diagnostic engine.
@@ -312,23 +319,20 @@ class EngineCatalogTest {
     }
 
     @Test
-    fun licenseSummaryFlagsGplComponent() {
-        // GPL disclosure is part of the install consent UX — the Kitten
-        // direct engine ships espeak-ng (GPL-3.0) in its bundle, so
-        // its licenseSummary must mention "GPL" so install cards reflect
-        // it. Pocket runs on Microsoft onnxruntime-android directly and
-        // has no GPL components, so it's exempt — and its licenseSummary
-        // must explicitly state "no GPL" so users can see the difference.
-        // Both Pocket variants (prod + clean-room dev) share the GPL-free payload.
-        val pocketEngines = setOf("pocket-tts-en-v2026_04", "pocket-tts-en-v2026_04-dev")
-        val gplEngines = EngineCatalog.all.filter { it.name !in pocketEngines }
-        for (engine in gplEngines) {
-            val summary = resources.getString(engine.licenseSummaryRes)
+    fun noLicenseSummaryClaimsAGplComponent() {
+        // The licence line is part of the install consent UX. Kitten and VITS
+        // disclosed the app's espeak-ng (GPL-3.0-or-later) there until #235
+        // removed espeak; no engine has a GPL component now, so a line that
+        // still names GPL may only do it to say there is none.
+        for (engine in EngineCatalog.all) {
+            val summary = resources.getString(engine.licenseSummaryRes).lowercase()
             assertTrue(
-                "${engine.name} license summary should mention GPL — was '$summary'",
-                summary.lowercase().contains("gpl"),
+                "${engine.name} license summary must not claim GPL — was '$summary'",
+                !summary.contains("gpl") || summary.contains("no gpl"),
             )
+            assertFalse("${engine.name}: no espeak-ng any more — was '$summary'", summary.contains("espeak"))
         }
+        // Pocket says so explicitly, so users can see the difference.
         val pocket = EngineCatalog.byName("pocket-tts-en-v2026_04")!!
         val pocketSummary = resources.getString(pocket.licenseSummaryRes)
         assertTrue(
@@ -345,7 +349,7 @@ class EngineCatalogTest {
             EngineDescriptor(
                 name = "empty",
                 displayName = "Empty",
-                descriptionRes = R.string.engine_kitten_desc,
+                descriptionRes = R.string.engine_pocket_desc,
                 downloadSizeBytes = 1L,
                 installedSizeBytes = 1L,
                 isRecommended = false,
@@ -355,8 +359,8 @@ class EngineCatalogTest {
                     sizeBytes = 1L,
                 ),
                 licenseNotice = "",
-                licenseSummaryRes = R.string.engine_kitten_license,
-                taglineRes = R.string.engine_kitten_tagline,
+                licenseSummaryRes = R.string.engine_pocket_license,
+                taglineRes = R.string.engine_pocket_tagline,
                 speedTier = SpeedTier.FAST,
                 quality = QualityGrade.GOOD,
                 languageCodes = listOf("en"),
@@ -373,7 +377,7 @@ class EngineCatalogTest {
             EngineDescriptor(
                 name = "tiny",
                 displayName = "Tiny",
-                descriptionRes = R.string.engine_kitten_desc,
+                descriptionRes = R.string.engine_pocket_desc,
                 downloadSizeBytes = 0L,
                 installedSizeBytes = 0L,
                 isRecommended = false,
@@ -383,8 +387,8 @@ class EngineCatalogTest {
                     sizeBytes = 0L,
                 ),
                 licenseNotice = "",
-                licenseSummaryRes = R.string.engine_kitten_license,
-                taglineRes = R.string.engine_kitten_tagline,
+                licenseSummaryRes = R.string.engine_pocket_license,
+                taglineRes = R.string.engine_pocket_tagline,
                 speedTier = SpeedTier.FAST,
                 quality = QualityGrade.GOOD,
                 languageCodes = listOf("en"),
@@ -402,7 +406,6 @@ class EngineCatalogTest {
         // The A3 spec-column card leads with speed; pin the tier per engine so
         // a stray edit can't silently demote the fastest default. Tiers are
         // #18's Pixel 6a bench (see SpeedTier).
-        assertEquals(SpeedTier.FASTEST, EngineCatalog.byName("kitten-direct-v0_8")!!.speedTier)
         assertEquals(SpeedTier.FASTEST, EngineCatalog.byName("vits-marmalade-v1")!!.speedTier)
         assertEquals(SpeedTier.FAST, EngineCatalog.byName("pocket-tts-en-v2026_04")!!.speedTier)
     }
@@ -416,7 +419,6 @@ class EngineCatalogTest {
         val expected = mapOf(
             "pocket-tts-en-v2026_04" to QualityGrade.EXCELLENT,
             "pocket-tts-en-v2026_04-dev" to QualityGrade.EXCELLENT,
-            "kitten-direct-v0_8" to QualityGrade.GOOD,
             "vits-marmalade-v1" to QualityGrade.BASIC,
         ) + listOf("de", "fr", "es", "pt", "it", "nl", "hi", "ja").associate {
             // PROVISIONAL (#68, 2026-10-24; hi and ja #172, 2026-11-10): Max has not
@@ -427,9 +429,8 @@ class EngineCatalogTest {
             "pocket-tts-en-small" to QualityGrade.GOOD,
         )
         assertEquals(expected, EngineCatalog.all.associate { it.name to it.quality })
-        // Pocket fills the meter; Kitten is one below, VITS two.
+        // Pocket fills the meter; VITS is two below (Kitten sat between until #235).
         assertEquals(4, QualityGrade.EXCELLENT.meterFill)
-        assertEquals(3, EngineCatalog.byName("kitten-direct-v0_8")!!.quality.meterFill)
         assertEquals(2, EngineCatalog.byName("vits-marmalade-v1")!!.quality.meterFill)
     }
 
@@ -440,10 +441,11 @@ class EngineCatalogTest {
 
         assertTrue("the VITS engine must be pack-based", vits.isPackBased)
         assertEquals("vits-marmalade-v1", defaultPack.engine)
-        // The default pack is the released one (Jenny), so "install the engine"
-        // fetches the user-visible voice — never a staged developer-only pack.
-        assertEquals("en-jenny_dioco-medium", vits.defaultPackId)
-        assertEquals(VoicePackCatalog.EN_JENNY_DIOCO_MEDIUM.archive, vits.archive)
+        // The default pack is the released one (Chaowen; Jenny until #235), so
+        // "install the engine" fetches the user-visible voice — never a staged
+        // developer-only pack.
+        assertEquals("zh-chaowen-medium", vits.defaultPackId)
+        assertEquals(VoicePackCatalog.ZH_CHAOWEN_MEDIUM.archive, vits.archive)
         // The card's download/install sizes and the bytes the installer
         // actually fetches must be the default pack's, or the progress bar
         // lies and the sha check fails mid-install.
@@ -463,14 +465,14 @@ class EngineCatalogTest {
     fun vitsLanguageCodesMatchItsReleasedPackCatalog() {
         // The card's languages are what the engine speaks, but for a pack-based engine the card
         // advertises what an ordinary user can actually install — the RELEASED
-        // packs: English (Jenny) and Mandarin (chaowen, #173); the staged packs'
-        // other languages are reachable in developer mode, not on the card.
+        // packs: Mandarin (chaowen, #173; English Jenny left in #235); the staged
+        // Ukrainian pack is reachable in developer mode, not on the card.
         val fromReleasedPacks = VoicePackCatalog.releasedForEngine("vits-marmalade-v1")
             .map { it.languageCode }
             .toSet()
         val fromDescriptor = EngineCatalog.byName("vits-marmalade-v1")!!.languageCodes
         assertEquals(fromReleasedPacks, fromDescriptor.toSet())
-        assertEquals(setOf("en-GB", "zh-CN"), fromDescriptor.toSet())
+        assertEquals(setOf("zh-CN"), fromDescriptor.toSet())
         assertEquals(
             "no duplicate language codes on the VITS descriptor",
             fromDescriptor.size,
@@ -480,9 +482,9 @@ class EngineCatalogTest {
 
     @Test
     fun singleLanguageEnginesHaveExactlyOneCode() {
-        // Kitten + Pocket are English-only; their card shows the language name,
-        // not a count, so they must carry exactly one code.
-        for (name in listOf("kitten-direct-v0_8", "pocket-tts-en-v2026_04")) {
+        // English Pocket is English-only; its card shows the language name,
+        // not a count, so it must carry exactly one code.
+        for (name in listOf("pocket-tts-en-v2026_04")) {
             assertEquals(
                 "$name should advertise exactly one language",
                 1,

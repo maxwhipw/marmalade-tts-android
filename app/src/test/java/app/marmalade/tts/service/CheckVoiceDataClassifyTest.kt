@@ -3,6 +3,7 @@ package app.marmalade.tts.service
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.VoiceMeta
+import app.marmalade.tts.install.VoicePackCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -12,7 +13,8 @@ import org.junit.Test
  * Play-example button and Language picker on the available list, so
  * getting this wrong greys both out (the v1.0.0-beta.1 bug: the report
  * keyed off the vestigial VoiceMeta.isInstalled flag and always came
- * back empty; later, with VITS missing, a Jenny-only device did too).
+ * back empty; later, with VITS left out, a device with only a VITS pack did
+ * too).
  */
 class CheckVoiceDataClassifyTest {
 
@@ -25,15 +27,19 @@ class CheckVoiceDataClassifyTest {
         gender = null,
     )
 
+    private val pocket = PocketVoiceCatalog.ENGINE
+    private val mary = voice(PocketVoiceCatalog.voiceId("mary"), pocket, "en-US")
+    private val alba = voice(PocketVoiceCatalog.voiceId("alba"), pocket, "en-US")
+
+    /** English Pocket installed with only Mary's voice file. */
+    private val maryOnDisk: (String) -> Collection<String> = { if (it == pocket) listOf("mary") else emptyList() }
+
     @Test
     fun `voices of installed engines are available`() {
         val (available, unavailable) = CheckVoiceDataActivity.classifyVoices(
-            listOf(
-                voice("kitten:Bella", "kitten-direct-v0_8", "en-US"),
-                voice("pocket:Lea", "pocket-tts-en-v2026_04", "en-US"),
-            ),
-            isEngineInstalled = { it == "kitten-direct-v0_8" },
-            installedPocketVoices = { emptyList() },
+            listOf(mary, alba),
+            isEngineInstalled = { it == pocket },
+            installedPocketVoices = maryOnDisk,
             installedVitsPacks = { emptyList() },
         )
         assertEquals(listOf("eng-USA"), available)
@@ -43,7 +49,7 @@ class CheckVoiceDataClassifyTest {
     @Test
     fun `nothing installed reports english as unavailable baseline`() {
         val (available, unavailable) = CheckVoiceDataActivity.classifyVoices(
-            listOf(voice("kitten:Bella", "kitten-direct-v0_8", "en-US")),
+            listOf(mary),
             isEngineInstalled = { false },
             installedPocketVoices = { emptyList() },
             installedVitsPacks = { emptyList() },
@@ -53,17 +59,17 @@ class CheckVoiceDataClassifyTest {
     }
 
     @Test
-    fun `available wins even when an uninstalled engine reported the language first`() {
-        // Pocket (uninstalled) reports en-US before Kitten (installed);
+    fun `available wins even when an unavailable voice reported the language first`() {
+        // Alba (no voice file) reports en-US before Mary (on disk);
         // eng-USA must still land in available only.
         val (available, unavailable) = CheckVoiceDataActivity.classifyVoices(
             listOf(
-                voice("pocket:Lea", "pocket-tts-en-v2026_04", "en-US"),
-                voice("pocket-fr:siwis", "pocket-tts-fr", "fr-FR"),
-                voice("kitten:Bella", "kitten-direct-v0_8", "en-US"),
+                alba,
+                voice("pocket-tts-fr:siwis", "pocket-tts-fr", "fr-FR"),
+                mary,
             ),
-            isEngineInstalled = { it == "kitten-direct-v0_8" },
-            installedPocketVoices = { emptyList() },
+            isEngineInstalled = { it == pocket },
+            installedPocketVoices = maryOnDisk,
             installedVitsPacks = { emptyList() },
         )
         assertEquals(listOf("eng-USA"), available)
@@ -73,9 +79,9 @@ class CheckVoiceDataClassifyTest {
     @Test
     fun `unparseable language codes are dropped`() {
         val (available, unavailable) = CheckVoiceDataActivity.classifyVoices(
-            listOf(voice("kitten:Bella", "kitten-direct-v0_8", "xx-YY")),
-            isEngineInstalled = { it == "kitten-direct-v0_8" },
-            installedPocketVoices = { emptyList() },
+            listOf(mary.copy(languageCode = "xx-YY")),
+            isEngineInstalled = { it == pocket },
+            installedPocketVoices = maryOnDisk,
             installedVitsPacks = { emptyList() },
         )
         assertEquals(emptyList<String>(), available)
@@ -84,29 +90,31 @@ class CheckVoiceDataClassifyTest {
 
     // -- VITS: judged per pack, released only (the same filter onGetVoices uses)
 
-    private val jenny = VitsVoiceCatalog.voices.single { it.id == VitsVoiceCatalog.voiceId("en-jenny_dioco-medium") }
-    private val lada = VitsVoiceCatalog.voices.single { it.id == VitsVoiceCatalog.voiceId("uk-lada-x_low") }
+    private val chaowenPack = VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id
+    private val ukrainianPack = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id
+    private val chaowen = VitsVoiceCatalog.voices.single { it.id == VitsVoiceCatalog.voiceId(chaowenPack) }
+    private val ukrainian = VitsVoiceCatalog.voices.first { VitsVoiceCatalog.packIdOf(it.id) == ukrainianPack }
 
     @Test
     fun `an installed released VITS pack is available with no other engine installed`() {
         val (available, unavailable) = CheckVoiceDataActivity.classifyVoices(
-            listOf(voice("kitten:Bella", "kitten-direct-v0_8", "en-US"), jenny),
+            listOf(mary, chaowen),
             isEngineInstalled = { false },
             installedPocketVoices = { emptyList() },
-            installedVitsPacks = { listOf("en-jenny_dioco-medium") },
+            installedVitsPacks = { listOf(chaowenPack) },
         )
-        assertEquals(listOf("eng-GBR"), available)
+        assertEquals(listOf("zho-CHN"), available)
         assertEquals(listOf("eng-USA"), unavailable)
     }
 
     @Test
     fun `a VITS voice whose own pack is absent is unavailable`() {
         val (available, _) = CheckVoiceDataActivity.classifyVoices(
-            listOf(jenny),
+            listOf(chaowen),
             isEngineInstalled = { false },
             installedPocketVoices = { emptyList() },
-            // Some other pack is on disk — the engine is "installed", Jenny isn't.
-            installedVitsPacks = { listOf("uk-lada-x_low") },
+            // Some other pack is on disk — the engine is "installed", Chaowen isn't.
+            installedVitsPacks = { listOf(ukrainianPack) },
         )
         assertEquals(emptyList<String>(), available)
     }
@@ -117,18 +125,16 @@ class CheckVoiceDataClassifyTest {
         // isn't one) — release is judged by pack id, so only the gate is
         // left to keep it out of the available list.
         val (available, unavailable) = CheckVoiceDataActivity.classifyVoices(
-            listOf(lada.copy(languageCode = "en-US")),
+            listOf(ukrainian.copy(languageCode = "en-US")),
             isEngineInstalled = { false },
             installedPocketVoices = { emptyList() },
-            installedVitsPacks = { listOf("uk-lada-x_low") },
+            installedVitsPacks = { listOf(ukrainianPack) },
         )
         assertEquals(emptyList<String>(), available)
         assertEquals(listOf("eng-USA"), unavailable)
     }
 
     // -- Pocket: built-in voices judged per file (#44)
-
-    private val pocket = PocketVoiceCatalog.ENGINE
 
     @Test
     fun `only the Pocket voices on disk are advertised`() {

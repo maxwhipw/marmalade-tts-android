@@ -1,13 +1,8 @@
 package app.marmalade.tts.perf
 
-import android.content.Context
-import androidx.test.core.app.ApplicationProvider
 import app.marmalade.tts.data.SettingsRepository
-import app.marmalade.tts.engine.kitten.KittenDirectEngine
 import app.marmalade.tts.perf.CpuClusterDetector.Cluster
-import app.marmalade.tts.phonemizer.SharedEspeakData
 import app.marmalade.tts.ui.screen.NoOpPreferencesDataStore
-import java.io.File
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -18,10 +13,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * [DeviceCapability]'s Tier 1 score and its benchmark-retry policy.
+ * [DeviceCapability]'s Tier 1 score and its Tier 2 reading: the Kitten
+ * benchmark a 1.3.x install stored. Nothing runs that benchmark since #235
+ * removed Kitten, so its retry policy and tests went with it.
  *
- * Robolectric only for the Context the Kitten engine is constructed with; no
- * model is ever loaded: the fake is not installed, or fails to load.
+ * Robolectric for the probe's Android reads (the fast-core check, logging).
  */
 @RunWith(RobolectricTestRunner::class)
 class DeviceCapabilityTest {
@@ -80,91 +76,34 @@ class DeviceCapabilityTest {
         assertEquals(2 * 2.5, computeScoreOf(clusters)!!, 1e-9)
     }
 
-    // -- Tier 2 retry policy ---------------------------------------------------
+    // -- Tier 2: the stored measurement --------------------------------------
 
     @Test
-    fun `without Kitten a probe checks the disk and loads nothing`() = runTest {
-        // A fresh install: the APK carries no engine (#112).
-        val ctx: Context = ApplicationProvider.getApplicationContext()
-        val settings = NoMeasurementSettings()
-        val kitten = CountingKitten(ctx, settings)
-        val capability = DeviceCapability(kitten, settings)
-
-        assertNull(capability.probe().measuredKittenRtf)
-        assertNull(capability.probe().measuredKittenRtf)
-
-        assertEquals(2, kitten.installChecks)
-        assertEquals(0, kitten.loads)
+    fun `with no stored measurement a probe has no Kitten RTF`() = runTest {
+        // Every install since #235: nothing measures Kitten any more.
+        assertNull(DeviceCapability(StoredMeasurementSettings()).probe().measuredKittenRtf)
     }
 
     @Test
-    fun `Kitten downloaded later is measured by the next probe, and a failed run is not repeated`() = runTest {
-        val ctx: Context = ApplicationProvider.getApplicationContext()
-        val settings = NoMeasurementSettings()
-        val kitten = CountingKitten(ctx, settings)
-        val capability = DeviceCapability(kitten, settings)
-        assertNull(capability.probe().measuredKittenRtf)
-
-        kitten.installed = true
-        assertNull(capability.probe().measuredKittenRtf)
-        assertNull(capability.probe().measuredKittenRtf)
-
-        assertEquals(1, kitten.loads)
-    }
-
-    @Test
-    fun `a measurement from before the Kitten planner change is measured again`() = runTest {
-        val ctx: Context = ApplicationProvider.getApplicationContext()
+    fun `a measurement from before the Kitten planner change doesn't count`() = runTest {
         val stale = KittenRtfMeasurement(0.5, DeviceCapability.MEASURED_SINCE_MILLIS - 1)
-        val settings = NoMeasurementSettings(stale)
-        val kitten = CountingKitten(ctx, settings)
 
-        // The re-run fails here (the model doesn't load), so the probe falls back to Tier 1.
-        kitten.installed = true
-        assertNull(DeviceCapability(kitten, settings).probe().measuredKittenRtf)
-        assertEquals(1, kitten.loads)
+        assertNull(DeviceCapability(StoredMeasurementSettings(stale)).probe().measuredKittenRtf)
     }
 
     @Test
-    fun `a current measurement is used without measuring`() = runTest {
-        val ctx: Context = ApplicationProvider.getApplicationContext()
+    fun `a current measurement a 1_3 install stored is used`() = runTest {
         val current = KittenRtfMeasurement(0.3, DeviceCapability.MEASURED_SINCE_MILLIS)
-        val settings = NoMeasurementSettings(current)
-        val kitten = CountingKitten(ctx, settings)
+        val capability = DeviceCapability(StoredMeasurementSettings(current))
 
-        assertEquals(0.3, DeviceCapability(kitten, settings).probe().measuredKittenRtf!!, 0.0)
-        assertEquals(0, kitten.installChecks)
+        assertEquals(0.3, capability.probe().measuredKittenRtf!!, 0.0)
+        assertEquals(0.3, capability.storedKittenRtf()!!, 0.0)
     }
 
     /** [stored] as the persisted measurement (none by default). */
-    private class NoMeasurementSettings(
+    private class StoredMeasurementSettings(
         stored: KittenRtfMeasurement? = null,
     ) : SettingsRepository(NoOpPreferencesDataStore) {
         override val kittenRtfMeasurement: Flow<KittenRtfMeasurement?> = flowOf(stored)
-    }
-
-    /** Not installed until [installed] is set, and then fails to load; counts both checks. */
-    private class CountingKitten(ctx: Context, settings: SettingsRepository) : KittenDirectEngine(
-        ctx,
-        settings,
-        SharedEspeakData(
-            targetDir = File(ctx.filesDir, "espeak-ng-data"),
-            dataVersion = "test",
-            copyAssets = { },
-        ),
-    ) {
-        var installed = false
-        var installChecks = 0
-        var loads = 0
-
-        override fun isInstalled(): Boolean {
-            installChecks++
-            return installed
-        }
-
-        override fun ensureModelLoaded() {
-            loads++
-            throw IllegalStateException("no model in this test")
-        }
     }
 }

@@ -155,6 +155,21 @@
             android:exported="false"
             android:targetActivity="app.marmalade.tts.MainActivity" />
 
+        <!-- The first-voice notification's tap (#235): only this app can start it. -->
+        <activity-alias
+            android:name="app.marmalade.tts.FirstVoiceEntry"
+            android:exported="false"
+            android:targetActivity="app.marmalade.tts.MainActivity" />
+
+        <!-- After an update: offer a voice when the update left none (#235). -->
+        <receiver
+            android:name="app.marmalade.tts.service.PackageReplacedReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <!--
           System TTS engine — registered so Android Settings can select it.
           The DEFAULT category on TTS_SERVICE is required: Android enumerates

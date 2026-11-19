@@ -161,17 +161,21 @@ internal fun VoiceChangeCardContent(
     }
 }
 
-/** `"Reading" now uses Heart`, the alias name in bold; a fallback line names both voices (#171). */
-/** "Some voices were removed" whenever any voice was; the language title (#206) only when that is all. */
+/**
+ * "Some voices were removed" whenever any voice was, for consent or with its
+ * engine (#235); the language title (#206) only when that is all.
+ */
 internal fun titleRes(reasons: Set<VoiceChangeReason>): Int =
-    if (VoiceChangeReason.REMOVED in reasons || reasons.isEmpty()) R.string.voice_change_title else R.string.voice_change_title_language
+    if (VoiceChangeReason.LANGUAGE in reasons && reasons.size == 1) R.string.voice_change_title_language else R.string.voice_change_title
 
-/** One body line per reason, the removal's first. */
+/** One body line per reason, the consent removal's first. */
 internal fun bodyRes(reasons: Set<VoiceChangeReason>): List<Int> = listOfNotNull(
     R.string.voice_change_body.takeIf { VoiceChangeReason.REMOVED in reasons || reasons.isEmpty() },
+    R.string.voice_change_body_engine.takeIf { VoiceChangeReason.ENGINE in reasons },
     R.string.voice_change_body_language.takeIf { VoiceChangeReason.LANGUAGE in reasons },
 )
 
+/** `"Reading" now uses Heart`, the alias name in bold; a fallback line names both voices (#171). */
 @Composable
 private fun lineText(line: VoiceChangeLine): AnnotatedString {
     val intended = line.intendedVoiceName
@@ -247,16 +251,7 @@ private fun DownloadBlock(
         )
         Spacer(Modifier.height(8.dp))
         when (state) {
-            is InstallState.Downloading -> Progress(
-                fetched = state.bytesFetched,
-                total = state.totalBytes,
-                label = R.string.engines_downloading_progress,
-            )
-            is InstallState.Extracting -> Progress(
-                fetched = state.bytesExtracted,
-                total = state.totalBytes,
-                label = R.string.engines_installing_progress,
-            )
+            is InstallState.Downloading, is InstallState.Extracting -> InstallProgress(state)
             else -> {
                 if (state is InstallState.Failed) {
                     Text(
@@ -273,6 +268,18 @@ private fun DownloadBlock(
                 }
             }
         }
+    }
+}
+
+/** A download's or an install's progress bar and byte count; also the first-voice card's (#235). */
+@Composable
+internal fun InstallProgress(state: InstallState) {
+    when (state) {
+        is InstallState.Downloading ->
+            Progress(state.bytesFetched, state.totalBytes, R.string.engines_downloading_progress)
+        is InstallState.Extracting ->
+            Progress(state.bytesExtracted, state.totalBytes, R.string.engines_installing_progress)
+        else -> Unit
     }
 }
 

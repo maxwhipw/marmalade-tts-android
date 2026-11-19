@@ -1,7 +1,6 @@
 package app.marmalade.tts.lang
 
 import app.marmalade.tts.data.CloudApiVoiceCatalog
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VitsVoiceCatalog
@@ -130,19 +129,12 @@ class VoiceForLanguageTest {
         assertEquals(Reason.PrimaryVoiceUnknown, decision.reason)
     }
 
-    /** No primary alias: the service speaks its default (English Kitten) voice. */
+    /** No primary alias: the service speaks its default (English Pocket Mary, Kitten Bella until #235) voice. */
     @Test
     fun `no primary alias still moves off the service default voice`() {
-        val kittenDefault = VoiceMeta(
-            id = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
-            engine = KittenDirectVoiceCatalog.ENGINE,
-            displayName = "Bella",
-            languageCode = "en-US",
-            sampleRate = 24_000,
-            gender = "female",
-        )
+        val serviceDefault = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID }
 
-        val decision = choose("zh", primary = null, primaryVoice = kittenDefault, pickable = listOf(chaowen))
+        val decision = choose("zh", primary = null, primaryVoice = serviceDefault, pickable = listOf(chaowen))
 
         assertEquals(VoiceChoice.Installed(chaowen.id, vits), decision.voice)
     }

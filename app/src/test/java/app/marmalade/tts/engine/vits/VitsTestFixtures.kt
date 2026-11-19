@@ -1,23 +1,15 @@
 package app.marmalade.tts.engine.vits
 
-/** Shared access to the checked-in real pack config used by the VITS tests. */
+/**
+ * Shared access to the checked-in real pack configs used by the VITS tests,
+ * verbatim, so the tests assert against the real phoneme maps and inference
+ * scales rather than a hand-written approximation of them.
+ */
 internal object VitsTestFixtures {
-
-    private const val UK_LADA_CONFIG = "vits/uk-lada-x_low.model.onnx.json"
-
-    /**
-     * The verbatim `model.onnx.json` of the shipped `uk-lada-x_low` pack.
-     * Checked in so the tests assert against the real phoneme map and the real
-     * inference scales, not a hand-written approximation of them.
-     */
-    fun ukLadaConfigJson(): String = configJson(UK_LADA_CONFIG)
-
-    /** Parsed form of [ukLadaConfigJson]. Needs `org.json` — Robolectric only. */
-    fun ukLadaConfig(): VitsPackConfig = VitsPackConfig.parse(ukLadaConfigJson(), UK_LADA_CONFIG)
 
     /**
      * The verbatim `model.onnx.json` of any checked-in pack, by pack id. The
-     * multi-speaker packs are here for the `speaker_id_map` assertions: the
+     * multi-speaker pack is here for the `speaker_id_map` assertions too: the
      * catalog pins curated display names against numeric sids, and the only
      * way to know those sids are right is to read the real checkpoint config.
      */

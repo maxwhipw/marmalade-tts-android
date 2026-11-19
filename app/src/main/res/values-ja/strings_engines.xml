@@ -196,9 +196,6 @@
     <string name="engine_pack_uninstall_confirm_body">このパックの音声は、もう一度ダウンロードするまで使えなくなります。他のパックはそのままです。</string>
 
     <!-- エンジンカタログの説明文（EngineCatalog） -->
-    <string name="engine_kitten_tagline">最も高速で反応が速いエンジン。どの端末でも動作します。</string>
-    <string name="engine_kitten_desc">小さくて高速 — ダウンロードが最も軽く、いちばん早く話し始めます。英語のみ、8 ボイス。対応言語の多さより、速さと容量の小ささを重視するときに向いています。espeak-ng フォネマイザーを同梱し、すべて端末内で動作します。</string>
-    <string name="engine_kitten_license">Apache-2.0 のモデル。音素変換にはアプリ内蔵の espeak-ng（GPL-3.0-or-later）を使用します。</string>
 
     <string name="engine_pocket_tagline">最も表現力があり、個性的な英語ボイス。</string>
     <string name="engine_pocket_desc">英語のボイスは最も表現力があります。内蔵ボイスは数十種類で、英語話者のボイスが先頭です。ほとんどのミドルレンジ端末でなめらかに再生されますが、古い端末や低価格の端末では途切れることがあります。英語のみ。Kyutai Labs のモデルを、クリアな音質のために混合精度でビルドしたものです。</string>

@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.first
  *
  *  1. the app's measured warm RTF for the engine ([SettingsRepository.engineRtf],
  *     fed by in-app reads), else
- *  2. [EngineRecommender.predictedRtf] from the setup probe's stored Kitten
+ *  2. [EngineRecommender.predictedRtf] from the probe's stored Kitten
  *     RTF (or, without one, the CPU score), on the cores in-app reading
  *     gets here ([DeviceProbe.readerOnFastCores]), else
  *  3. null.

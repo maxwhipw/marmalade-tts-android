@@ -1,27 +1,21 @@
 package app.marmalade.tts.lang
 
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
-
 /**
  * Per-engine rules for turning an alias's stored phonemization language
- * into the espeak code one utterance is actually phonemized with.
+ * into the language one utterance is phonemized with (none since #235).
  *
  * The three synthesis routes (system TTS service, the share-sheet
  * foreground service, the Speak screen) each resolve this once per
  * utterance before any chunking, and they must agree — hence one place
  * that decides, rather than the same `if` written three times.
  *
- * The rules, per [Max's 2026-08-07 design][LangDetector] plus his
- * 2026-08-08 call on Kitten:
- *
- * - **Kitten** is trained on en-us IPA but phonemizes through espeak,
- *   and the APK carries the full espeak data tree. So an alias that opts
- *   into auto-detect gets the detected language's espeak rules on the
- *   Kitten voice — accented and imperfect, and better than reading
- *   Spanish through English letter rules. It is opt-in, not the default:
- *   a null column stays English.
- * - **Pocket** doesn't phonemize through espeak at all, so there is
- *   nothing to point anywhere; a leftover sentinel clears to null.
+ * The rules, per [Max's 2026-08-07 design][LangDetector]: no engine the
+ * app ships phonemizes through espeak any more (Kitten, which read an
+ * auto-detected language with its English voice, accented, left in #235,
+ * and espeak with it), so every engine renders its own language and a
+ * leftover sentinel clears to null. The auto-detect opt-in still matters to
+ * system TTS, which hands a non-English utterance to an installed voice of
+ * that language ([app.marmalade.tts.service.MarmaladeTtsService.resolveUtteranceLanguage]).
  */
 object UtteranceLanguage {
 
@@ -35,32 +29,23 @@ object UtteranceLanguage {
 
     /**
      * The espeak code [engineName] should phonemize [language] with on
-     * [voiceId], or null for "the engine's own default".
-     *
-     * [language] is an ISO-639-1 code ([LanguageRoute]'s verdict), not an
-     * espeak code — the region comes from the voice, never from the text.
+     * [voiceId], or null for "the engine's own default": always null since
+     * #235, when Kitten, the last engine that phonemized an alias's language
+     * through espeak, left with espeak. The one place that decides stays, with
+     * its callers, until the phonemization-language plumbing goes end to end.
      */
-    fun espeakFor(engineName: String, voiceId: String, language: String?): String? =
-        when (engineName) {
-            KittenDirectVoiceCatalog.ENGINE -> LangDetector.espeakCodeFor(
-                language,
-                KittenDirectVoiceCatalog.ESPEAK_VOICE,
-            )
-            else -> null
-        }
+    @Suppress("UNUSED_PARAMETER")
+    fun espeakFor(engineName: String, voiceId: String, language: String?): String? = null
 
     /**
      * The language [engineName] renders [voiceId] in when an utterance
-     * resolves to [language], null meaning the voice's own (its espeak
-     * voice). A measured render speed is kept per language (#54), and
-     * headings and short lines resolve to null where the paragraphs around
-     * them resolve to the voice's language: they are one language.
+     * resolves to [language], null meaning the voice's own. A measured render
+     * speed is kept per language (#54). (Kitten named its espeak voice for
+     * null, so its headings and paragraphs shared one record; no engine
+     * left needs that, #235.)
      */
-    fun renderLanguage(engineName: String, voiceId: String, language: String?): String? =
-        language ?: when (engineName) {
-            KittenDirectVoiceCatalog.ENGINE -> KittenDirectVoiceCatalog.ESPEAK_VOICE
-            else -> null
-        }
+    @Suppress("UNUSED_PARAMETER")
+    fun renderLanguage(engineName: String, voiceId: String, language: String?): String? = language
 
     /**
      * [stored] resolved against this utterance's own [text].

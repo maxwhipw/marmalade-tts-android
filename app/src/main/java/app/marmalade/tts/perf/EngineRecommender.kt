@@ -1,6 +1,5 @@
 package app.marmalade.tts.perf
 
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VitsVoiceCatalog
@@ -43,7 +42,11 @@ data class EngineRecommendation(
     val fits: Map<String, EngineFit>,
     /** The one engine wearing [EngineFit.RECOMMENDED]. */
     val recommended: String,
-    /** The probe's Kitten RTF the predictions were scaled from (measured or Tier-1). */
+    /**
+     * The probe's Kitten RTF the predictions were scaled from (a stored 1.3.x
+     * measurement or Tier-1). Kitten is gone (#235), but its probe stays the
+     * unit every cost below is expressed in.
+     */
     val probeKittenRtf: Double,
 )
 
@@ -58,16 +61,17 @@ data class EngineRecommendation(
  * engine's cost is a fixed ratio to one cheap measurement, taken once on a
  * reference phone ([REFERENCE_COST]); this phone's measurement scales them
  * all. Relative costs travel between phones far better than absolute
- * speeds do (same ORT CPU kernels, same cores). Here the measurement is the
+ * speeds do (same ORT CPU kernels, same cores). Here the measurement was the
  * onboarding probe's own Kitten RTF ([DeviceCapability]), so the ratios are
- * expressed in it.
+ * expressed in it. Kitten left in #235: a 1.3.x install's stored
+ * measurement still counts, and every other phone is estimated from its CPU
+ * (Tier 1).
  *
- * **Policy** (issue #19, Max 2026-10-09: "recommend Pocket to most people
- * … Kitten for people with slower phones; people know what Kokoro is"):
- * the first of [candidates] predicted to keep up comfortably
- * ([RECOMMENDED_MAX_RTF]) takes the pill, else Kitten. Pocket is
- * the candidate where the build offers it — both flavors since issue #29
- * (Max, 2026-10-09); a build without it would recommend Kitten.
+ * **Policy** (issue #19, Max 2026-10-09: "recommend Pocket to most people"):
+ * English Pocket takes the pill wherever the build offers it. Kitten was the
+ * floor for slower phones until #235 removed it; English Pocket is now the
+ * one English engine, so a slow phone gets it too, marked
+ * [EngineFit.MAY_BE_SLOW].
  */
 object EngineRecommender {
 
@@ -92,7 +96,7 @@ object EngineRecommender {
      * | engine | without (sentences / paragraphs) | with | ratio | was | cost |
      * |---|---|---|---|---|---|
      * | Kitten (Bella) | 0.259 / 0.228 | 0.132 / 0.114 | 0.505 | 1.23 | 0.62 |
-     * | Jenny | 0.173 / 0.152 | 0.085 / 0.067 | 0.468 | 0.79 | 0.37 |
+     * | Jenny (VITS) | 0.173 / 0.152 | 0.085 / 0.067 | 0.468 | 0.79 | 0.37 |
      * | Pocket (Alba, v21 bundle) | 0.715 / 0.504 | 0.456 / 0.412 | 0.712 | 2.39 | 1.70 |
      * | Kokoro (Heart, v26 streaming) | 1.064 / 0.858 | 0.440 / 0.480 | 0.479 | 4.69 | 2.25 |
      * | Kokoro German (Thorsten, German text) | 0.834 / 0.850 | 0.408 / 0.448 | 0.508 | 4.05 | 2.06 |
@@ -100,7 +104,8 @@ object EngineRecommender {
      * Pocket gains least from the X1s (its decoder and AR loop
      * each keep one core busy). Kitten costs less than 1: the probe renders
      * one short, cold sentence during setup, where the bench's warm sets
-     * render faster.
+     * render faster. Kitten's and Jenny's rows are a record: both left in
+     * #235 (VITS keeps Jenny's cost, the only VITS measurement there is).
      *
      * Before #52 the costs modelled the slower `foreground` cpuset (CPUs
      * 0–5, no X1) that a screen-off foreground service gets, about twice
@@ -113,7 +118,6 @@ object EngineRecommender {
      * the debug build here has v21, and the ratio carries over.
      */
     val REFERENCE_COST: Map<String, Double> = mapOf(
-        KITTEN to 0.62,
         POCKET to 1.70,
         VITS to 0.37,
     ) + PocketLanguages.engineNames.associateWith { POCKET_LANGUAGE_REFERENCE_COST }
@@ -125,7 +129,6 @@ object EngineRecommender {
      * without the session (#18; Pocket v27 #38).
      */
     val FOREGROUND_COST: Map<String, Double> = mapOf(
-        KITTEN to 1.23,
         POCKET to 2.39,
         VITS to 0.79,
     ) + PocketLanguages.engineNames.associateWith { POCKET_LANGUAGE_FOREGROUND_COST }
@@ -180,13 +183,6 @@ object EngineRecommender {
     const val FINE_MAX_RTF: Double = 0.9
 
     /**
-     * The engines that may take the pill, best first, for a build offering
-     * [offered]: Pocket where offered; Kitten always last, as the floor.
-     */
-    fun candidates(offered: Collection<String>): List<String> =
-        listOfNotNull(POCKET.takeIf { it in offered }, KITTEN)
-
-    /**
      * The probe's Kitten RTF for this device: measured, or estimated from
      * its compute score; null when the probe carries no usable signal (no
      * measurement and unreadable sysfs) — callers then fall back to the
@@ -213,27 +209,27 @@ object EngineRecommender {
 
     /**
      * Fits for the modelled engines in [offered], or null when the probe
-     * says nothing (see [probeKittenRtf]). Exactly one engine wears
-     * [EngineFit.RECOMMENDED] (the first of [candidates] under
-     * [RECOMMENDED_MAX_RTF], else Kitten). Kitten is never warned about;
-     * every other engine is [EngineFit.FINE] or [EngineFit.MAY_BE_SLOW].
+     * says nothing (see [probeKittenRtf]) or the build offers no English
+     * Pocket. English Pocket wears [EngineFit.RECOMMENDED] when it keeps up
+     * comfortably ([RECOMMENDED_MAX_RTF]) and [EngineFit.MAY_BE_SLOW] past
+     * [FINE_MAX_RTF], though it stays [EngineRecommendation.recommended]
+     * there too: it is the one English engine (#235). Every other engine is
+     * [EngineFit.FINE] or [EngineFit.MAY_BE_SLOW].
      */
     fun recommend(probe: DeviceProbe, offered: Collection<String>): EngineRecommendation? {
         val kittenRtf = probeKittenRtf(probe) ?: return null
+        if (POCKET !in offered) return null
         val cost = costs(probe)
         val rtf = { engine: String -> kittenRtf * cost.getValue(engine) }
-        val pick = candidates(offered).first { it == KITTEN || rtf(it) <= RECOMMENDED_MAX_RTF }
-        val fits = (offered.filter { it in cost } + KITTEN).associateWith { engine ->
+        val fits = offered.filter { it in cost }.associateWith { engine ->
             when {
-                engine == pick -> EngineFit.RECOMMENDED
-                engine == KITTEN || rtf(engine) <= FINE_MAX_RTF -> EngineFit.FINE
+                engine == POCKET && rtf(engine) <= RECOMMENDED_MAX_RTF -> EngineFit.RECOMMENDED
+                rtf(engine) <= FINE_MAX_RTF -> EngineFit.FINE
                 else -> EngineFit.MAY_BE_SLOW
             }
         }
-        return EngineRecommendation(fits, recommended = pick, probeKittenRtf = kittenRtf)
+        return EngineRecommendation(fits, recommended = POCKET, probeKittenRtf = kittenRtf)
     }
-
-    private const val KITTEN = KittenDirectVoiceCatalog.ENGINE
     private const val POCKET = PocketVoiceCatalog.ENGINE
     private const val VITS = VitsVoiceCatalog.ENGINE
 }

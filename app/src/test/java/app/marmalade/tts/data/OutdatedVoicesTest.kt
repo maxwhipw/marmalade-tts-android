@@ -29,7 +29,7 @@ class OutdatedVoicesTest {
 
     private val pocketDe = PocketLanguages.GERMAN.engine
     private val pocket = PocketVoiceCatalog.ENGINE
-    private val kitten = KittenDirectVoiceCatalog.ENGINE
+    private val pocketEs = PocketLanguages.SPANISH.engine
 
     private val v21PocketKeys = setOf("alba", "azelma", "eponine", "fantine", "javert")
 
@@ -37,22 +37,21 @@ class OutdatedVoicesTest {
 
     /** Room's rows: every catalog voice, as the app seeds them. */
     private val allRows: List<VoiceMeta> =
-        PocketVoiceCatalog.voices + PocketLanguages.all.flatMap { it.voices } +
-            KittenDirectVoiceCatalog.voices + VitsVoiceCatalog.voices
+        PocketVoiceCatalog.voices + PocketLanguages.all.flatMap { it.voices } + VitsVoiceCatalog.voices
 
     private fun engineOf(rows: List<VoiceMeta>, engine: String) = rows.filter { it.engine == engine }
 
     @Test
-    fun `outdated Kitten, Pocket German and Pocket stay listed`() = runTest {
+    fun `outdated Pocket Spanish, Pocket German and Pocket stay listed`() = runTest {
         val installer = FakeInstaller(
-            engines = mapOf(kitten to outdated, pocketDe to outdated, pocket to outdated),
+            engines = mapOf(pocketEs to outdated, pocketDe to outdated, pocket to outdated),
             pocketKeys = v21PocketKeys,
         )
         val assets = probeInstalledVoiceAssets(installer, anyCloudKeySet = false)
-        assertEquals(setOf(kitten, pocketDe, pocket), assets.engines)
+        assertEquals(setOf(pocketEs, pocketDe, pocket), assets.engines)
 
         val pickable = allRows.pickableVoices(assets, showDeveloper = false, flavor = "fdroid")
-        assertEquals(KittenDirectVoiceCatalog.voices, engineOf(pickable, kitten))
+        assertEquals(PocketLanguages.SPANISH.voices, engineOf(pickable, pocketEs))
         assertEquals(PocketLanguages.GERMAN.voices, engineOf(pickable, pocketDe))
     }
 
@@ -74,29 +73,29 @@ class OutdatedVoicesTest {
             engines = mapOf(
                 pocketDe to InstallState.Corrupt,
                 pocket to InstallState.Failed("network"),
-                kitten to InstallState.Installed,
+                pocketEs to InstallState.Installed,
             ),
             pocketKeys = v21PocketKeys,
         )
         val assets = probeInstalledVoiceAssets(installer, anyCloudKeySet = false)
-        assertEquals(setOf(kitten), assets.engines)
+        assertEquals(setOf(pocketEs), assets.engines)
         assertEquals(emptySet<String>(), assets.pocketVoices)
 
         val engines = allRows.pickableVoices(assets, showDeveloper = false, flavor = "fdroid").map { it.engine }.toSet()
-        assertEquals(setOf(kitten), engines)
+        assertEquals(setOf(pocketEs), engines)
     }
 
     @Test
     fun `an outdated pack-based engine keeps its installed packs' voices`() = runTest {
         val vits = VitsVoiceCatalog.ENGINE
-        val jenny = VoicePackCatalog.EN_JENNY_DIOCO_MEDIUM.id
+        val chaowen = VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id
         val installer = FakeInstaller(
             engines = mapOf(vits to outdated),
-            packs = mapOf(jenny to InstallState.Installed),
+            packs = mapOf(chaowen to InstallState.Installed),
         )
         val assets = probeInstalledVoiceAssets(installer, anyCloudKeySet = false)
         assertTrue(vits in assets.engines)
-        assertEquals(setOf(jenny), assets.packs)
+        assertEquals(setOf(chaowen), assets.packs)
         assertTrue(allRows.pickableVoices(assets, showDeveloper = false, flavor = "fdroid").any { it.engine == vits })
     }
 

@@ -1,6 +1,6 @@
 package app.marmalade.tts.ui.screen
 
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
+import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.db.AppAliasMapping
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.util.MainDispatcherRule
@@ -272,8 +272,8 @@ class AppRoutingViewModelTest {
     private fun aliasWithId(id: String) = VoiceAlias(
         id = id,
         name = id,
-        engine = "kitten-direct-v0_8",
-        voiceId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
+        engine = PocketVoiceCatalog.ENGINE,
+        voiceId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
         speed = 1.0f,
         effectPreset = "NONE",
         createdAt = 0L,

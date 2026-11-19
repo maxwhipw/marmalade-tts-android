@@ -2,7 +2,7 @@ package app.marmalade.tts.lang
 
 import android.util.Log
 import app.marmalade.tts.data.InstalledVoiceAssets
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
+import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.data.db.VoiceMetaDao
@@ -58,12 +58,12 @@ class LanguageVoiceSelector internal constructor(
     suspend fun select(text: String, subject: String, logTag: String): VoiceChoice {
         val primary = settings.primaryAliasId.first()?.let { aliasDao.findById(it) }
         // With no primary alias the service speaks its own default voice.
-        val primaryVoiceId = primary?.voiceId ?: KittenDirectVoiceCatalog.DEFAULT_VOICE_ID
+        val primaryVoiceId = primary?.voiceId ?: PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID
         val primaryVoice = voiceDao.findById(primaryVoiceId)
         // Unclear text is in the primary's language when that voice speaks
         // one non-English language, else the system locale's (#134).
         val prior = route.priorFor(
-            engine = primary?.engine ?: KittenDirectVoiceCatalog.ENGINE,
+            engine = primary?.engine ?: PocketVoiceCatalog.ENGINE,
             stored = primary?.phonemizationLanguage,
             voiceLanguage = primaryVoice?.let(VoiceForLanguage::spokenLanguage),
         )

@@ -37,7 +37,7 @@ class NarratorScenariosTest {
         h.runUntil(what = "finished") { h.article.status == Status.Finished }
         val id = h.narrator.articleId()!!
         for (i in segs.indices) assertNotNull("segment $i heard", h.firstHeard(id, i))
-        for (s in segs) assertEquals(h.kitten.chunksOf(s).size, h.kitten.completedRendersOf(s).size)
+        for (s in segs) assertEquals(h.engine.chunksOf(s).size, h.engine.completedRendersOf(s).size)
         assertEquals(0.0, h.gapsMs(), 0.0)
         assertEquals(1, h.keepaliveStarts)
         h.done()
@@ -49,26 +49,26 @@ class NarratorScenariosTest {
         val segs = article(4)
         h.open(segs)
         val id = h.narrator.articleId()!!
-        h.runUntil { h.firstHeard(id, 0) != null && h.kitten.completedRendersOf(segs[1]).size == 2 }
+        h.runUntil { h.firstHeard(id, 0) != null && h.engine.completedRendersOf(segs[1]).size == 2 }
         h.run(1_000)
         val t = h.now()
         h.narrator.next()
         h.runUntil(what = "segment 1 heard") { h.firstHeard(id, 1) != null }
         assertTrue("TTFA ${h.firstHeard(id, 1)!! - t}", h.firstHeard(id, 1)!! - t <= 20)
         assertEquals(1, h.article.index)
-        assertEquals(2, h.kitten.rendersOf(segs[1]).size)
+        assertEquals(2, h.engine.rendersOf(segs[1]).size)
         h.done()
     }
 
     @Test
     fun `2 - Next during the next block's render keeps it, TTFA is its remaining time`() = runTest {
         val h = harness()
-        h.kitten.msPerToken = 66.0 // hot: RTF 1.2
+        h.engine.msPerToken = 66.0 // hot: RTF 1.2
         val segs = article(3)
         h.open(segs)
         val id = h.narrator.articleId()!!
-        h.runUntil { h.kitten.rendersOf(segs[1]).any { it.endMs < 0 } && h.firstHeard(id, 0) != null }
-        val inFlight = h.kitten.rendersOf(segs[1]).first()
+        h.runUntil { h.engine.rendersOf(segs[1]).any { it.endMs < 0 } && h.firstHeard(id, 0) != null }
+        val inFlight = h.engine.rendersOf(segs[1]).first()
         val t = h.now()
         h.narrator.next()
         h.runUntil(what = "segment 1 heard") { h.firstHeard(id, 1) != null }
@@ -86,7 +86,7 @@ class NarratorScenariosTest {
         val id = h.narrator.articleId()!!
         h.runUntil { h.firstHeard(id, 0) != null }
         h.run(700) // mid-chunk of a look-ahead render
-        val inFlight = h.kitten.renders.last()
+        val inFlight = h.engine.renders.last()
         assertTrue(inFlight.endMs < 0)
         val t = h.now()
         h.narrator.jumpTo(15, play = true)
@@ -101,13 +101,13 @@ class NarratorScenariosTest {
     @Test
     fun `4 - non-abortable engine - the tap waits exactly the in-flight chunk`() = runTest {
         val h = harness()
-        h.kitten.abortable = false
+        h.engine.abortable = false
         val segs = article(20)
         h.open(segs)
         val id = h.narrator.articleId()!!
         h.runUntil { h.firstHeard(id, 0) != null }
         h.run(700)
-        val inFlight = h.kitten.renders.last()
+        val inFlight = h.engine.renders.last()
         val t = h.now()
         h.narrator.jumpTo(15, play = true)
         h.runUntil(what = "segment 15 heard") { h.firstHeard(id, 15) != null }
@@ -149,7 +149,7 @@ class NarratorScenariosTest {
         h.open(segs)
         val id = h.narrator.articleId()!!
         h.runUntil { h.firstHeard(id, 0) != null }
-        val renders = h.kitten.renders.size
+        val renders = h.engine.renders.size
         h.run(500)
         h.narrator.setSpeed(2f)
         h.runUntil { h.heardStarts().any { it.second.chunk == 1 } }
@@ -164,7 +164,7 @@ class NarratorScenariosTest {
         assertEquals(0.75f, h.article.speed)
         h.runUntil { h.article.status == Status.Finished }
         assertTrue(renders > 0)
-        assertEquals("no chunk re-rendered", segs.sumOf { h.kitten.chunksOf(it).size }, h.kitten.renders.size)
+        assertEquals("no chunk re-rendered", segs.sumOf { h.engine.chunksOf(it).size }, h.engine.renders.size)
         h.done()
     }
 
@@ -174,7 +174,7 @@ class NarratorScenariosTest {
         val segs = article(5)
         h.open(segs)
         val id = h.narrator.articleId()!!
-        h.runUntil { h.firstHeard(id, 0) != null && h.kitten.completedRendersOf(segs[4]).size == 2 }
+        h.runUntil { h.firstHeard(id, 0) != null && h.engine.completedRendersOf(segs[4]).size == 2 }
         val old = h.narrator.articleEpoch()!!
         val from = h.article.index
         h.narrator.next()
@@ -228,21 +228,21 @@ class NarratorScenariosTest {
         h.runUntil { h.firstHeard(id, 0, after = t) != null }
         assertEquals(0, h.article.index)
         assertTrue(h.firstHeard(id, 0, after = t)!! - t <= 20)
-        assertEquals("previous block reused", 2, h.kitten.rendersOf(segs[0]).size)
+        assertEquals("previous block reused", 2, h.engine.rendersOf(segs[0]).size)
         h.runUntil { h.firstHeard(id, 1, after = t) != null }
         h.run(3_000)
         val t2 = h.now()
         h.narrator.previous()
         h.runUntil { h.firstHeard(id, 1, after = t2) != null }
         assertEquals("outside the window: restart the block", 1, h.article.index)
-        assertEquals(2, h.kitten.rendersOf(segs[1]).size)
+        assertEquals(2, h.engine.rendersOf(segs[1]).size)
         h.done()
     }
 
     @Test
     fun `18b - the window runs from the first HEARD frame, not from when the block was queued`() = runTest {
         val h = harness()
-        h.kitten.msPerToken = 66.0 // hot: block 1 is heard well after it was asked for
+        h.engine.msPerToken = 66.0 // hot: block 1 is heard well after it was asked for
         val segs = article(3)
         h.open(segs)
         val id = h.narrator.articleId()!!
@@ -264,21 +264,21 @@ class NarratorScenariosTest {
         h.run(10_000)
         assertEquals(0.0, h.audibleMs(Track.Main), 0.0)
         assertEquals(Status.Paused(PausedBy.Navigation), h.article.status)
-        assertTrue("render cancelled", h.kitten.renders.all { it.endMs >= 0 })
-        assertEquals(1, h.kitten.renders.size)
+        assertTrue("render cancelled", h.engine.renders.all { it.endMs >= 0 })
+        assertEquals(1, h.engine.renders.size)
         h.done()
     }
 
     @Test
     fun `10 - Stop mid-inference cancels the render, flushes at once, keeps the cursor`() = runTest {
         val h = harness()
-        h.kitten.msPerToken = 66.0
+        h.engine.msPerToken = 66.0
         val segs = article(3)
         h.open(segs)
         val id = h.narrator.articleId()!!
         h.runUntil { h.firstHeard(id, 0) != null }
         h.run(1_000)
-        val inFlight = h.kitten.renders.last()
+        val inFlight = h.engine.renders.last()
         h.narrator.stop()
         h.settle()
         val t = h.now()
@@ -300,7 +300,7 @@ class NarratorScenariosTest {
         h.narrator.stop()
         h.run(5_000)
         assertEquals(Status.Idle, h.article.status)
-        assertEquals(0, h.kitten.renders.size)
+        assertEquals(0, h.engine.renders.size)
         assertEquals(0.0, h.audibleMs(Track.Main), 0.0)
         h.done()
     }

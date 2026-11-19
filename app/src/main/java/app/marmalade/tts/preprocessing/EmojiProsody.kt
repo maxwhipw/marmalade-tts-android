@@ -17,8 +17,8 @@ package app.marmalade.tts.preprocessing
  * Downstream:
  *   - ProsodyHint feeds the v0.2 audio-modulation layer (pitch/rate/volume
  *     curves on the AudioTrack write path). For now it is data-only.
- *   - stripEmojis() output feeds non-emojivoice engines (kitten, etc.) so
- *     they do not phonemize emojis as "loudly crying face" via espeak.
+ *   - stripEmojis() output feeds non-emojivoice engines so they do not
+ *     read emojis aloud by name ("loudly crying face").
  *
  * Source of truth:
  *   Ported from marmalade-tts/marmalade_tts/engines/emojivoice.py — the

@@ -20,8 +20,8 @@ import javax.inject.Singleton
  * A locale language no voice can phonemize (nl, ko, ru) counts as English:
  * a prior nothing can route would only show up on the fragments with no
  * evidence ("42.", names), flipping them alone. Unlike the CLI, Bulgarian
- * stays: the detector can't score it, but espeak phonemizes it for an
- * opted-in Kitten alias (`LangDetector.espeakCodeFor`).
+ * stays: the detector can't score it, but `LangDetector.espeakCodeFor`
+ * lists it (for an opted-in Kitten alias's accented reading, until #235).
  *
  * A **switch** ([fragmentLanguage]) weighs several signals rather than one
  * detector threshold:
@@ -196,7 +196,7 @@ class LanguageRoute internal constructor(
     /** The one language [engine]'s voices speak, from the catalogs; null for English-only or unknown. */
     private fun voiceLanguageOf(engine: String): String? = PocketLanguages.byEngine(engine)?.code
 
-    /** [lang] lowercased when a voice can phonemize it, else null. */
+    /** [lang] lowercased when [LangDetector.espeakCodeFor] lists it, else null. */
     private fun known(lang: String): String? =
         lang.lowercase().takeIf { LangDetector.espeakCodeFor(it, null) != null }
 

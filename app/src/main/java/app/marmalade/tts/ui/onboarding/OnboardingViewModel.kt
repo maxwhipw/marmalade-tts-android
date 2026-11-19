@@ -8,7 +8,7 @@ import androidx.lifecycle.viewModelScope
 import app.marmalade.tts.audio.EffectPreset
 import app.marmalade.tts.audio.SpeechPlayer
 import app.marmalade.tts.data.InstalledVoiceAssets
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
+import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.PreviewLines
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.pickableVoices
@@ -120,12 +120,11 @@ private const val TAG = "Onboarding"
 /**
  * Longest the engine step hides its cards behind the phone check, counted
  * from onboarding's start (the check overlaps the Welcome step; issue #76).
- * On a fresh install the check is the CPU score alone (a few sysfs reads):
- * the APK carries no Kitten to benchmark (#112). Setup run again with
- * Kitten on disk adds its model load and ~2 s of Kitten audio: under a
- * second of synthesis on the Pixel 6a (probe RTF 0.21), about 2 s at the
- * slowest probe that still gets a verdict worth having (0.9). The probe's
- * own 30 s benchmark cap is too long to stare at a spinner.
+ * The check is the CPU score (a few sysfs reads) plus any Kitten RTF a
+ * 1.3.x install stored: nothing benchmarks since #235. The cap was sized
+ * for Kitten's benchmark (its model load and ~2 s of Kitten audio, about
+ * 2 s at the slowest probe still worth a verdict), whose own 30 s cap was
+ * too long to stare at a spinner.
  */
 internal const val PROBE_WAIT_MS = 20_000L
 
@@ -566,8 +565,7 @@ class OnboardingViewModel internal constructor(
     /**
      * Skip engine installation entirely: download nothing (regardless of
      * what's pre-selected). Always offered (#145). With a voice already on
-     * disk (setup run again, or a Kitten an older build copied from its APK)
-     * the voice step lists it; with none, setup goes on without a voice
+     * disk (setup run again) the voice step lists it; with none, setup goes on without a voice
      * ([continueWithoutVoice]). Engines can always be installed later from
      * the Engines tab.
      */
@@ -646,7 +644,7 @@ class OnboardingViewModel internal constructor(
             if (installRuns[engineName] == run) updateInstallState(engineName, state)
         }
         // Skip the download if the engine is already installed (setup run
-        // again, or a Kitten an older build copied from its APK).
+        // again).
         if (installer.verify(engineName) is InstallState.Installed) {
             show(InstallState.Installed)
             return
@@ -924,7 +922,7 @@ class OnboardingViewModel internal constructor(
      * downloads, unless another installed engine speaks the user's language
      * and this one doesn't ([firstVoiceGroups]): the downloadable engine
      * this device's speed check picked for English (issue #19: Pocket on
-     * most phones), then Kitten. "Installed" is what
+     * most phones), then the first installed. "Installed" is what
      * [prepareVoiceStep] found on disk.
      */
     private fun preferredEngine(
@@ -936,9 +934,8 @@ class OnboardingViewModel internal constructor(
             .filter { it in assets.engines }
         val recommended = recommendation?.speed?.recommended
         return installedEngines.firstOrNull { it == recommended }
-            ?: installedEngines.firstOrNull { it.startsWith("kitten") }
             ?: installedEngines.firstOrNull()
-            ?: KittenDirectVoiceCatalog.ENGINE
+            ?: PocketVoiceCatalog.ENGINE
     }
 
     override fun onCleared() {

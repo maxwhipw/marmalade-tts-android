@@ -8,7 +8,7 @@ class PlaybackBufferSizeTest {
     @Test
     fun bufferIsAWholeNumberOfFrames_atEveryEngineSampleRate() {
         // 16 kHz = VITS x_low packs, 22.05 kHz = VITS medium/high packs,
-        // 24 kHz = Kitten / Pocket. 22 050 is the one that used to
+        // 24 kHz = Pocket. 22 050 is the one that used to
         // come out odd (11 025) and make AudioTrack.Builder.build() throw.
         for (rate in listOf(16_000, 22_050, 24_000, 44_100, 48_000)) {
             val bytes = AudioTrackOutput.quarterSecondBufferBytes(rate)

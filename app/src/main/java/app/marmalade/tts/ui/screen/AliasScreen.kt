@@ -95,16 +95,13 @@ import app.marmalade.tts.data.db.Effect
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.Expressiveness
 import app.marmalade.tts.data.SentencePause
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.PocketDevVoiceCatalog
 import app.marmalade.tts.data.SmallPocket
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VoicePath
 import app.marmalade.tts.data.db.VoiceMeta
-import app.marmalade.tts.lang.LangDetector
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.ui.components.MarmaladeCard
-import app.marmalade.tts.ui.components.MarmaladeMenu
 import app.marmalade.tts.ui.components.MarmaladeSheet
 import app.marmalade.tts.ui.components.SpeedSlider
 import app.marmalade.tts.ui.components.SteppedSliderTrack
@@ -364,7 +361,6 @@ fun AliasScreen(
             onExpressivenessChange = viewModel::onEditorExpressivenessChange,
             onSentencePauseChange = viewModel::onEditorSentencePauseChange,
             onEffectChange = viewModel::onEditorEffectChange,
-            onPhonemizationLanguageChange = viewModel::onEditorPhonemizationLanguageChange,
             onDelete = {
                 pendingDelete = aliases.firstOrNull { it.id == editorState.editingId }
             },
@@ -795,7 +791,6 @@ private fun AliasEditorSheet(
     onExpressivenessChange: (Float?) -> Unit,
     onSentencePauseChange: (SentencePause) -> Unit,
     onEffectChange: (String?) -> Unit,
-    onPhonemizationLanguageChange: (String?) -> Unit,
     onDelete: () -> Unit,
     onSave: () -> Unit,
     hasUnsavedEdits: () -> Boolean,
@@ -952,35 +947,19 @@ private fun AliasEditorSheet(
                 onPick = onEffectChange,
             )
 
-            // Kitten's model is trained on English, but it phonemizes
-            // through espeak, so it gets the two entries that mean
-            // something for it — English, or auto-detect, which reads a
-            // non-English utterance with that language's espeak rules in
-            // the Kitten voice (accented) unless an installed voice of the
-            // language can take it instead.
+            // Pocket speaks the language of its engine, and English Pocket
+            // English, so its language field is shown disabled at English
+            // rather than removed: the fact that the language is fixed is
+            // itself worth showing, and a control that vanishes between
+            // voices reads as a missing feature. (Kitten could also read
+            // other languages through espeak, with an accent; it left in
+            // #235.)
             //
-            // Pocket doesn't phonemize through espeak at all, so its
-            // control is disabled at English rather than removed: the
-            // fact that the language is fixed is itself worth showing,
-            // and a control that vanishes between voices reads as a
-            // missing feature.
-            //
-            // Cloud voices have no control at all: the provider does its
-            // own text processing server-side, so there is no language of
-            // ours to state. VITS Marmalade likewise: each voice pack fixes
-            // its own language (Jenny is en-GB, the other packs aren't
-            // English at all), so an "English only" note would be wrong.
-            if (state.engine in PHONEMIZATION_ENGINES) {
-                val kitten = state.engine == KittenDirectVoiceCatalog.ENGINE
-                PhonemizationLanguageDropdown(
-                    // A null column is English, not auto-detect: detection
-                    // is opt-in.
-                    selected = if (kitten) state.phonemizationLanguage ?: "en-us" else "en-us",
-                    onPick = onPhonemizationLanguageChange,
-                    enabled = kitten,
-                    note = if (kitten) R.string.alias_lang_engine_accented else R.string.alias_lang_engine_english_only,
-                )
-            }
+            // Cloud voices have no field at all: the provider does its own
+            // text processing server-side, so there is no language of ours
+            // to state. VITS Marmalade likewise: each voice pack fixes its
+            // own language, so an "English only" note would be wrong.
+            if (state.engine in ENGLISH_ONLY_ENGINES) EnglishOnlyLanguageField()
 
             // No Cancel: the sheet already dismisses on swipe, scrim tap and
             // back, so it was a fourth control earning nothing.
@@ -1178,7 +1157,7 @@ private fun ExpressivenessSlider(
 /**
  * The alias editor's single voice field.
  *
- * Shows the voice name with its collapsed path underneath — "Kitten TTS Nano"
+ * Shows the voice name with its collapsed path underneath — "Pocket TTS"
  * for an on-device voice, "Venice › ElevenLabs Turbo v2.5" for a cloud one.
  * Identical for both kinds: the editor deliberately does not branch on
  * whether a voice needs the network, which is what keeps one code path for
@@ -1348,94 +1327,39 @@ private fun EffectPickerRow(label: String, onClick: () -> Unit) {
 }
 
 /**
- * Per-alias espeak language: English, or auto-detect, where each
- * utterance's own language decides how it is phonemized, without moving
- * the voice ([PHONEMIZATION_LANGUAGES]).
- *
- * [enabled] false renders the standard disabled field: greyed, no focus,
- * menu unreachable. That's Pocket, which is pinned to English (US).
- *
- * [note] is the supporting line under the field.
+ * The language field of an English-only engine: the standard disabled
+ * field (greyed, no focus, its menu icon disabled), pinned to English (US),
+ * with a note saying so.
  */
 @Composable
-private fun PhonemizationLanguageDropdown(
-    selected: String,
-    onPick: (String?) -> Unit,
-    enabled: Boolean = true,
-    @StringRes note: Int? = null,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        OutlinedTextField(
-            value = phonemizationLanguageDisplayName(selected),
-            onValueChange = { /* read-only */ },
-            readOnly = true,
-            enabled = enabled,
-            label = { Text(stringResource(R.string.alias_phonemization_language)) },
-            supportingText = note?.let { { Text(stringResource(it)) } },
-            trailingIcon = {
-                // The text field's `enabled` does not reach its slots, so
-                // the icon has to be disabled in its own right or a greyed
-                // field would still open the menu.
-                IconButton(onClick = { expanded = true }, enabled = enabled) {
-                    Icon(
-                        Icons.Filled.ArrowDropDown,
-                        contentDescription = stringResource(
-                            R.string.alias_pick_phonemization_language,
-                        ),
-                    )
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        MarmaladeMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-        ) {
-            for ((code, labelRes) in PHONEMIZATION_LANGUAGES) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(labelRes)) },
-                    onClick = {
-                        onPick(code)
-                        expanded = false
-                    },
+private fun EnglishOnlyLanguageField() {
+    OutlinedTextField(
+        value = stringResource(R.string.alias_lang_en_us),
+        onValueChange = { /* read-only */ },
+        readOnly = true,
+        enabled = false,
+        label = { Text(stringResource(R.string.alias_phonemization_language)) },
+        supportingText = { Text(stringResource(R.string.alias_lang_engine_english_only)) },
+        trailingIcon = {
+            // The text field's `enabled` does not reach its slots, so the
+            // icon is disabled in its own right.
+            IconButton(onClick = {}, enabled = false) {
+                Icon(
+                    Icons.Filled.ArrowDropDown,
+                    contentDescription = stringResource(R.string.alias_pick_phonemization_language),
                 )
             }
-        }
-    }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
-/**
- * Engines that get a phonemization-language field at all. Kitten can act
- * on it; Pocket shows it disabled at English. Cloud and
- * VITS Marmalade are absent on purpose — see the call site.
- */
-private val PHONEMIZATION_ENGINES: Set<String> = setOf(
-    KittenDirectVoiceCatalog.ENGINE,
+/** Engines whose alias editor shows [EnglishOnlyLanguageField]: English Pocket and its developer siblings. */
+private val ENGLISH_ONLY_ENGINES: Set<String> = setOf(
     PocketVoiceCatalog.ENGINE,
     PocketDevVoiceCatalog.ENGINE,
     SmallPocket.ENGINE,
 )
-
-/**
- * The offered entries. Kitten's model reads en-us IPA, so a specific
- * non-English code would be a preference for permanently accented
- * speech — not a thing to offer. Auto-detect is: it only leaves English
- * for an utterance that is itself not English, and only when no
- * installed voice of that language can take it instead. (Kokoro, which
- * offered every espeak language it had voices for, went in #209.)
- */
-private val PHONEMIZATION_LANGUAGES: List<Pair<String?, Int>> = listOf(
-    "en-us" to R.string.alias_lang_en_us,
-    LangDetector.AUTO to R.string.alias_lang_autodetect,
-)
-
-@Composable
-private fun phonemizationLanguageDisplayName(code: String): String {
-    return PHONEMIZATION_LANGUAGES.firstOrNull { it.first == code }
-        ?.second?.let { stringResource(it) }
-        ?: code // unrecognised override — show the raw code rather than hide it
-}
 
 @StringRes
 private fun errorTextFor(error: SaveError?): Int? = when (error) {

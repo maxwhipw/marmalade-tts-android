@@ -62,8 +62,8 @@ object VitsVoiceCatalog {
 
     /**
      * Default voice = the first voice of the engine's default pack — which is
-     * the first RELEASED pack (Jenny for v1.1), so the engine's own default
-     * never points at a staged developer-only voice.
+     * the first RELEASED pack (Chaowen since #235, Jenny before), so the
+     * engine's own default never points at a staged developer-only voice.
      */
     val DEFAULT_VOICE_ID: String =
         voiceId(VoicePackCatalog.defaultPackFor(ENGINE)?.voices?.firstOrNull()?.voiceKey ?: "")
@@ -93,22 +93,62 @@ object VitsVoiceCatalog {
             .mapIndexed { rank, (_, voice) -> voice.voiceKey to rank }
             .toMap()
 
+    /** The English Jenny (Dioco) pack's id (#235: retired; Max chose no replacement voice, 2026-11-15). */
+    const val JENNY_PACK_ID = "en-jenny_dioco-medium"
+
+    /**
+     * The espeak-mode packs #235 dropped with espeak (Max, 2026-11-18), all
+     * developer-only and never released: Ukrainian Lada (`x_low`), the four
+     * Icelandic Talrómur voices, Swedish NST and Kazakh ISSAI.
+     */
+    private val ESPEAK_TEST_PACK_IDS: Set<String> = setOf(
+        "uk-lada-x_low",
+        "is-bui-medium",
+        "is-salka-medium",
+        "is-steinn-medium",
+        "is-ugla-medium",
+        "sv-nst-medium",
+        "kk-issai-high",
+    )
+
     /**
      * Packs dropped from the catalog. The Norwegian NVCC pack went in #160
      * (Max, 2026-11-09): its ten speakers were recorded as voice-control
-     * input for speech recognition, not to become voices. It was only ever
-     * offered in developer mode. A copy still on disk is deleted at start
+     * input for speech recognition, not to become voices; it was only ever
+     * offered in developer mode. Jenny and the espeak-mode test packs went in
+     * #235, with espeak. A copy still on disk is deleted at start
      * ([app.marmalade.tts.MarmaladeTtsApplication]).
      */
-    val RETIRED_PACK_IDS: Set<String> = setOf("no-nvcc-medium")
+    val RETIRED_PACK_IDS: Set<String> = setOf("no-nvcc-medium", JENNY_PACK_ID) + ESPEAK_TEST_PACK_IDS
+
+    /** The [RETIRED_PACK_IDS] that left with espeak (#235), not for consent: the voices-changed card tells them apart. */
+    val ENGINE_RETIRED_PACK_IDS: Set<String> = setOf(JENNY_PACK_ID) + ESPEAK_TEST_PACK_IDS
+
+    private fun speakers(packId: String, count: Int): List<String> =
+        (0 until count).map { sid -> voiceId("$packId${VoicePack.SPEAKER_SEPARATOR}$sid") }
 
     /**
      * Retired voice id → replacement id, applied at start by
-     * [migrateRetiredVoices]: the NVCC speakers (`no-nvcc-medium#0`…`#9`)
-     * move to [DEFAULT_VOICE_ID], there being no other Norwegian voice.
+     * [migrateRetiredVoices]:
+     *  - Jenny (Dioco, VITS) → English Pocket's Mary, the only English woman
+     *    the app ships (#213's proposal; **pending Max**, #235).
+     *  - The x_low Ukrainian Lada → the same speaker in the Ukrainian grapheme
+     *    pack, `uk-ukrainian_tts-medium#0` (same corpus family, still
+     *    developer-only).
+     *  - Every other dropped speaker (NVCC ×10, the Icelandic four, NST,
+     *    Kazakh ISSAI ×6), none of whose languages has another voice in the
+     *    app → English Pocket's default voice. All were developer-only.
+     *    (NVCC's went to Jenny, the VITS default, until #235.)
      */
     val retiredVoices: Map<String, String> =
-        (0..9).associate { sid -> voiceId("no-nvcc-medium${VoicePack.SPEAKER_SEPARATOR}$sid") to DEFAULT_VOICE_ID }
+        mapOf(
+            voiceId(JENNY_PACK_ID) to PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
+            voiceId("uk-lada-x_low") to voiceId("uk-ukrainian_tts-medium${VoicePack.SPEAKER_SEPARATOR}0"),
+        ) + (
+            speakers("no-nvcc-medium", 10) + speakers("kk-issai-high", 6) +
+                listOf("is-bui-medium", "is-salka-medium", "is-steinn-medium", "is-ugla-medium", "sv-nst-medium")
+                    .map(::voiceId)
+            ).associateWith { PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID }
 
     val voices: List<VoiceMeta> =
         VoicePackCatalog.voicesForEngine(ENGINE).map { voice ->

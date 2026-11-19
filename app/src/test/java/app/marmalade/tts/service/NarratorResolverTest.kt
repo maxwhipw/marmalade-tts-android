@@ -2,7 +2,6 @@ package app.marmalade.tts.service
 
 import app.marmalade.tts.audio.EffectBlock
 import app.marmalade.tts.data.CloudApiVoiceCatalog
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.RetiredKokoro
 import app.marmalade.tts.data.VitsVoiceCatalog
@@ -28,8 +27,8 @@ import org.junit.Test
 class NarratorResolverTest {
 
     private val reverb = listOf<EffectBlock>(EffectBlock.Reverb(50f))
-    private val kitten = KittenDirectVoiceCatalog.ENGINE
-    private val primary = alias("id-primary", kitten, KittenDirectVoiceCatalog.voiceId("Jasper"), speed = 1.3f, lang = "en-us")
+    private val pocket = PocketVoiceCatalog.ENGINE
+    private val primary = alias("id-primary", pocket, PocketVoiceCatalog.voiceId("ramone"), speed = 1.3f, lang = "en-us")
     private val vits = VitsVoiceCatalog.ENGINE
     private val chaowen = VitsVoiceCatalog.voiceId(VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id)
     private val zh = alias("id-zh", vits, chaowen, speed = 1.1f)
@@ -49,12 +48,12 @@ class NarratorResolverTest {
     fun `an article in the primary alias takes its voice, effect, language and speed`() = runTest {
         val v = resolver.resolve(ResolveTarget.Article(VoiceChoice.Primary, "Hello."))
 
-        assertEquals(kitten, v.engine)
+        assertEquals(pocket, v.engine)
         assertEquals(primary.voiceId, v.voiceId)
         assertEquals(reverb, v.effectBlocks)
         assertEquals("en-us", v.phonemizationLanguage)
         assertEquals(1.3f, v.aliasSpeed)
-        assertEquals(setOf("rules-of-$kitten"), v.rules)
+        assertEquals(setOf("rules-of-$pocket"), v.rules)
         assertFalse(v.cloud)
     }
 
@@ -132,19 +131,20 @@ class NarratorResolverTest {
 
         val v = resolver.resolve(ResolveTarget.Article(VoiceChoice.Primary, ""))
 
-        assertEquals(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID, v.voiceId)
-        assertEquals(EngineRegistry.engineNameFor(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID), v.engine)
+        assertEquals(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, v.voiceId)
+        assertEquals(PocketVoiceCatalog.ENGINE, v.engine)
         assertEquals(1f, v.aliasSpeed)
     }
 
     @Test
     fun `an explicit voice is spoken exactly as given`() = runTest {
+        val javert = PocketVoiceCatalog.voiceId("javert")
         val v = resolver.resolve(
-            oneShot(OneShotVoice.Explicit("kitten-direct-v0_8:Bella", reverb, "en-us", speed = 1.4f)),
+            oneShot(OneShotVoice.Explicit(javert, reverb, "en-us", speed = 1.4f)),
         )
 
-        assertEquals("kitten-direct-v0_8", v.engine)
-        assertEquals("kitten-direct-v0_8:Bella", v.voiceId)
+        assertEquals(PocketVoiceCatalog.ENGINE, v.engine)
+        assertEquals(javert, v.voiceId)
         assertEquals(reverb, v.effectBlocks)
         assertEquals("en-us", v.phonemizationLanguage)
         assertEquals(1.4f, v.aliasSpeed)
@@ -155,7 +155,7 @@ class NarratorResolverTest {
         aliases[primary.id] = primary.copy(expressiveness = 0.3f)
         assertEquals(0.3f, resolver.resolve(ResolveTarget.Article(VoiceChoice.Primary, "")).expressiveness)
 
-        val explicit = resolver.resolve(oneShot(OneShotVoice.Explicit("kitten-direct-v0_8:Bella", expressiveness = 0.9f)))
+        val explicit = resolver.resolve(oneShot(OneShotVoice.Explicit(PocketVoiceCatalog.voiceId("javert"), expressiveness = 0.9f)))
         assertEquals(0.9f, explicit.expressiveness)
     }
 
@@ -189,7 +189,7 @@ class NarratorResolverTest {
     @Test
     fun `a routed one-shot with a primary alias ignores its fallback`() = runTest {
         val v = resolver.resolve(
-            oneShot(OneShotVoice.Routed(VoiceChoice.Primary, OneShotVoice.Explicit("kitten-direct-v0_8:Bella", speed = 0.8f))),
+            oneShot(OneShotVoice.Routed(VoiceChoice.Primary, OneShotVoice.Explicit(PocketVoiceCatalog.voiceId("javert"), speed = 0.8f))),
         )
 
         assertEquals(primary.voiceId, v.voiceId)
@@ -229,7 +229,7 @@ class NarratorResolverTest {
     /** #204: a preview's sample stands in for the engine only where the engine would speak. */
     @Test
     fun `a preview's sample plays only for the voice asked for, with its engine installed`() = runTest {
-        val bella = primary.voiceId
+        val ramone = primary.voiceId
         val retired = RetiredKokoro.voiceId("af_bella")
         var installed = true
         val asked = mutableListOf<Pair<String, String>>()
@@ -238,20 +238,20 @@ class NarratorResolverTest {
             blocksFor = { emptyList() },
             shareChoice = { shareChoice },
             rulesFor = { emptySet() },
-            liveVoice = { id -> if (id == retired) bella else id },
-            installed = { id -> installed && id == bella },
-            sampleFor = { id, text -> asked += id to text; if (id == bella) "voice-samples/bella.opus" else null },
+            liveVoice = { id -> if (id == retired) ramone else id },
+            installed = { id -> installed && id == ramone },
+            sampleFor = { id, text -> asked += id to text; if (id == ramone) "voice-samples/ramone.opus" else null },
         )
         fun preview(voiceId: String) = oneShot(OneShotVoice.Explicit(voiceId, preview = true))
 
-        assertEquals("voice-samples/bella.opus", samples.resolve(preview(bella)).sample)
-        assertEquals("looked up by the voice and the text it would say", listOf(bella to "Hello."), asked)
+        assertEquals("voice-samples/ramone.opus", samples.resolve(preview(ramone)).sample)
+        assertEquals("looked up by the voice and the text it would say", listOf(ramone to "Hello."), asked)
         assertNull("the replacement's sample isn't the retired voice's", samples.resolve(preview(retired)).sample)
-        assertNull("not a preview: no sample", samples.resolve(oneShot(OneShotVoice.Explicit(bella))).sample)
+        assertNull("not a preview: no sample", samples.resolve(oneShot(OneShotVoice.Explicit(ramone))).sample)
         installed = false
-        val missing = samples.resolve(preview(bella))
+        val missing = samples.resolve(preview(ramone))
         assertNull("renders live, so the missing engine is reported", missing.sample)
-        assertEquals(bella, missing.voiceId)
+        assertEquals(ramone, missing.voiceId)
     }
 
     private fun oneShot(voice: OneShotVoice) = ResolveTarget.OneShot(OneShotRequest("Hello.", voice, Origin.External))

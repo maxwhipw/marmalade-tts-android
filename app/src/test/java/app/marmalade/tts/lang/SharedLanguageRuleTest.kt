@@ -1,6 +1,5 @@
 package app.marmalade.tts.lang
 
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.install.EngineCatalog
@@ -24,7 +23,6 @@ import org.junit.Test
  */
 class SharedLanguageRuleTest {
 
-    private val kitten = KittenDirectVoiceCatalog.ENGINE
     private val pocket = PocketVoiceCatalog.ENGINE
     private val vits = VoicePackCatalog.VITS_MARMALADE_ENGINE
 
@@ -32,8 +30,12 @@ class SharedLanguageRuleTest {
     private val ordinary = EngineCatalog.visibleTo(showDeveloper = false, flavor = "fdroid").map { it.name }
     private val developer = EngineCatalog.visibleTo(showDeveloper = true, flavor = "fdroid").map { it.name }
 
-    /** The engines English speakers get: Kitten recommended, then the catalog's order. */
-    private val englishList = listOf(kitten, pocket, vits)
+    /**
+     * The engines English speakers get: English Pocket alone since #235
+     * (Kitten was the recommended one, and VITS spoke English with Jenny,
+     * until then).
+     */
+    private val englishList = listOf(pocket)
 
     private class Listing(val recommendation: LocaleRecommendation, val shown: List<String>, val more: List<String>)
 
@@ -68,7 +70,7 @@ class SharedLanguageRuleTest {
     @Test
     fun `T2 German and English - their engines, French and Spanish behind Show more`() {
         val t2 = listing(system = listOf("de-DE", "en-US"))
-        assertEquals(listOf(PocketLanguages.GERMAN.engine, kitten, pocket, vits), t2.shown)
+        assertEquals(listOf(PocketLanguages.GERMAN.engine, pocket), t2.shown)
         assertTrue(t2.more.containsAll(listOf(PocketLanguages.FRENCH.engine, PocketLanguages.SPANISH.engine)))
     }
 
@@ -89,8 +91,8 @@ class SharedLanguageRuleTest {
     fun `T5 Hindi and English - Pocket Hindi for Hindi plus the English engines`() {
         val t5 = listing(system = listOf("hi-IN", "en-US"))
         val pocketHi = PocketLanguages.HINDI.engine
-        assertEquals(listOf(pocketHi, kitten, pocket, vits), t5.shown)
-        assertEquals(listOf(pocketHi, kitten), t5.recommendation.engines)
+        assertEquals(listOf(pocketHi, pocket), t5.shown)
+        assertEquals(listOf(pocketHi, pocket), t5.recommendation.engines)
     }
 
     @Test
@@ -132,7 +134,7 @@ class SharedLanguageRuleTest {
     fun `T10 app language French on an English phone - French first, then English`() {
         val t10 = listing(app = listOf("fr"), system = listOf("en-US"))
         assertEquals(listOf("fr", "en"), t10.recommendation.picks.map { UserLanguages.code(it.language) })
-        assertEquals(listOf(PocketLanguages.FRENCH.engine, kitten, pocket, vits), t10.shown)
+        assertEquals(listOf(PocketLanguages.FRENCH.engine, pocket), t10.shown)
     }
 
     @Test
@@ -147,7 +149,7 @@ class SharedLanguageRuleTest {
     fun `T12 an installed engine whose language was removed stays listed`() {
         val pocketDe = PocketLanguages.GERMAN.engine
         val t12 = listing(system = listOf("en-US"), installed = setOf(pocketDe))
-        assertEquals(listOf(kitten, pocketDe, pocket, vits), t12.shown)
+        assertEquals(listOf(pocket, pocketDe), t12.shown)
         assertFalse(pocketDe in t12.more)
     }
 

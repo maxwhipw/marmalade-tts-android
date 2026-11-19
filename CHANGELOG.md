@@ -7,8 +7,8 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 Pocket TTS becomes the engine for every language, with one shared set of
 voices whose speakers released their recordings for speech synthesis or
-speech research. Kokoro and Kokoro German are gone, and speech made on the
-phone carries a watermark.
+speech research. Kokoro, Kokoro German and Kitten are gone, the app no
+longer contains GPL code, and speech made on the phone carries a watermark.
 
 ### Added
 - **Pocket TTS speaks eight more languages** (GitHub #30, #172): eight new
@@ -111,8 +111,7 @@ phone carries a watermark.
   made by the app itself and watermarked like all on-device speech. Previewing
   a voice whose engine is installed plays the recording instead of loading
   the engine. Voices without one (developer-mode voices, the withheld Jenny,
-  Ritsu and Rasa voices, the Jenny (Dioco) pack, and Jessica and Pierre on
-  Hindi) preview as before.
+  Ritsu and Rasa voices, and Jessica and Pierre on Hindi) preview as before.
 - **The app now always picks the number of ONNX threads itself**: the thread
   setting is gone from Advanced settings, and a number chosen there earlier is
   cleared on update. Tests showed more threads rarely make speech faster,
@@ -121,13 +120,7 @@ phone carries a watermark.
   screen.
 - **The app no longer includes a built-in voice; setup downloads one for
   your language** (GitHub #40): setup recommends and downloads the engine
-  for each language on your phone, so the app is about 46 MB smaller. Kitten
-  is now a download like the other engines. If you already have Kitten, it
-  stays installed and up to date; nothing is downloaded again.
-- **Kitten's download is smaller**: it now comes from engines release v31,
-  which holds exactly the files the app reads (44.1 MB instead of 61.2 MB,
-  with no pronunciation data the app doesn't use). The v22 download it
-  replaces held an older model layout that this version can't use.
+  for each language on your phone, so the app is about 46 MB smaller.
 - **Engines are recommended by your languages** (GitHub #30): setup and the
   Engines screen now recommend an engine for each language in your phone's
   language list, one that speaks it natively, so a German speaker is offered
@@ -149,8 +142,7 @@ phone carries a watermark.
   label engines "May be slow on this device" or pick the recommended engine
   from a guess at your phone's speed, and the speed warning in the alias
   editor and the reader appears only once a voice has actually been used on
-  your phone. For English, setup recommends Kitten until speed guesses are
-  proven accurate.
+  your phone. For English, setup recommends Pocket TTS.
 - **Your cloud API keys are stored encrypted and stay on this phone**: they
   move to their own file, encrypted with a key in Android's secure key store,
   the first time the app starts. Moving to a new phone with Android's
@@ -175,6 +167,28 @@ phone carries a watermark.
   "Speaking".
 
 ### Removed
+- **Kitten is gone, and the app no longer contains GPL code** (#235). Kitten
+  read English through espeak-ng, a GPL-licensed pronunciation library built
+  into the app; with Kitten, espeak-ng and Open JTalk (which only Kokoro used)
+  removed, the whole app is under the MIT licence. Aliases, the default voice
+  and apps that ask for a Kitten voice by name move to English Pocket TTS:
+  Rosie, Kiki, Bella and Luna to Mary, and Bruno, Hugo, Jasper and Leo to
+  Ramone (to Javert until Ramone is downloaded). Without English Pocket on
+  the phone they wait for it, and the voices-changed card offers the
+  download. Kitten's download and the pronunciation data the app kept for it
+  are deleted on the first start after the update.
+- **Speak offers a voice when the phone has none** (#235): with no engine
+  installed, a card at the top of Speak offers a one-tap download of the
+  Pocket TTS voice for your phone's language (English where Pocket has no
+  model for it), with its size. An update that leaves the phone without a
+  voice also posts one notification with the same download. Until a voice is
+  downloaded, Marmalade can't speak, and neither can a screen reader that
+  uses it as its engine.
+- **The Jenny (Dioco) voice pack and the developer-mode Ukrainian Lada,
+  Icelandic, Swedish and Kazakh packs are gone** (#235): they needed
+  espeak-ng too. Jenny (Dioco) moves to Pocket's Mary, Lada to the first
+  voice of the other Ukrainian pack, and the rest to Mary; their downloads
+  are deleted on the first start after the update.
 - **Kokoro and Kokoro German are gone** (#160, #171, #209): Pocket TTS now
   speaks every language they had voices for. Aliases, the default voice and
   apps that ask for a Kokoro voice by name move to a Pocket voice of the
@@ -187,12 +201,12 @@ phone carries a watermark.
   and Alex and Santa to its Edresson, and Kokoro German's Thorsten to
   Thorsten on Pocket German. The Mandarin voices move to Chaowen, the men's
   too, since Chaowen is the one Mandarin voice. Without that voice on the
-  phone, an English one speaks with Kitten (Rosie for women, Bruno for men;
-  men try Pocket's Javert first), a woman's voice in another language with
-  that language's Mary or Jenny if it has them, and otherwise Kitten's
-  Rosie, each moving on to its new voice once that is downloaded; the
-  voices-changed card offers that download, Chaowen's voice pack included.
-  With no voice chosen yet, English defaults to Pocket's Mary, then Kitten.
+  phone, an English man's voice speaks with Pocket's Javert and a woman's
+  voice in another language with that language's Mary or Jenny if it has
+  them, each moving on to its new voice once that is downloaded; the others
+  wait for theirs. The voices-changed card offers that download, Chaowen's
+  voice pack included. With no voice chosen yet, English defaults to
+  Pocket's Mary.
   Kokoro's downloads (about 300 MB, and about 170 MB for Kokoro German) are
   deleted on the first start after the update. Bulgarian, which only Kokoro
   read (with an accent), is no longer offered on the phone.
@@ -200,21 +214,15 @@ phone carries a watermark.
   they come from the VCTK recordings, whose speakers weren't asked about
   becoming app voices. Aliases, the default voice and apps that asked for one
   of them move to Mary (where an older Pocket download has no Mary yet, to
-  Jenny or Kitten's Rosie until Pocket is updated).
+  Jenny until Pocket is updated).
 - **The Norwegian voice pack (developer mode) is gone** (#160), for the same
-  reason; a downloaded copy is deleted, and its voices move to Jenny.
+  reason; a downloaded copy is deleted, and its voices move to Pocket's Mary.
 - **Pocket Hindi no longer offers Jessica or Pierre** (#206): the Hindi model
   comes out almost silent with these two voices, while every other language
   speaks them as before. A Hindi alias or default voice on Jessica moves to
   Camille, and one on Pierre to Erick, and the voices-changed card says why.
 
 ### Fixed
-- **Kitten speaks on phones that run apps in 32-bit mode** (GitHub #45,
-  #216). On those phones every Kitten sentence failed with
-  "ORT_INVALID_ARGUMENT ... memory arena shrink list": after each run the app
-  asked the ONNX runtime to free a memory pool that a 32-bit process doesn't
-  have. It no longer asks there. Phones that run apps in 64-bit mode were
-  not affected.
 - **Pocket Japanese no longer runs on after the end of a sentence** (#207).
   In about 2% of sentences with voices from other languages (5% of the voice
   preview line), it went on for about 3 seconds more of near-silence,
@@ -239,25 +247,23 @@ phone carries a watermark.
   app's Java memory and stayed loaded for 10 minutes after it last spoke, so
   speaking in many languages within a few minutes (TalkBack on multilingual
   text, or trying out voices) ran the app out of memory. The Pocket engines
-  now share that memory, at most three engines stay loaded besides Kitten,
-  and the least recently used one is unloaded first.
-- **Years before 1900 are read as years** (#191, #192): English Pocket TTS,
-  Kitten and the VITS voices read "in 1850" as "in one thousand eight hundred
-  fifty" and "1600" as "one thousand six hundred". A year after words like
+  now share that memory, at most three engines stay loaded, and the least
+  recently used one is unloaded first.
+- **Years before 1900 are read as years** (#191, #192): English Pocket TTS
+  read "in 1850" as "in one thousand eight hundred fifty" and "1600" as "one
+  thousand six hundred". A year after words like
   "in", "since", "of" or "year", after a month, before "AD", as a decade ("the
   1850s") or on a line of its own is now read the way people say it
-  ("eighteen fifty", "sixteen hundred", "ten sixty-six"). Kitten and VITS also
-  read "in 1984" as "nineteen eighty-four" now, not "nineteen hundred
-  eighty-four". Counts such as "1234 people" are read as numbers as before.
+  ("eighteen fifty", "sixteen hundred", "ten sixty-six"). Counts such as
+  "1234 people" are read as numbers as before.
 - **"$1999" is read as a price, not a year** (#192): English Pocket TTS read
-  it as "nineteen ninety-nine dollars", which sounds like $19.99, and Kitten
-  and the VITS voices as "nineteen hundred ninety-nine dollars". An amount
+  it as "nineteen ninety-nine dollars", which sounds like $19.99. An amount
   from 1900 to 2099 with a currency after it is now read as "one thousand
   nine hundred ninety-nine dollars", and so is a number written with a
   thousands comma ("1,999 people").
 - **"7:05 am" is read as a time** (#188): a lowercase "am" after a time was
   read as the word "am" in English ("seven oh five am", heard as "I am") by
-  Pocket TTS, Kitten and the VITS voices. The app now writes it as
+  Pocket TTS. The app now writes it as
   "AM", which they read as letters, and "7 pm" or "9am" without minutes reads
   as a time too ("seven PM"). "a.m." and "p.m." are unchanged.
 - **Voice previews speak the voice's language** (#182): a preview used to say
@@ -284,29 +290,11 @@ phone carries a watermark.
   "Remove download". Engines and voice packs now keep the error until you tap
   Retry, Remove download or Dismiss (shown when there's no partial download to
   remove), or uninstall. Restarting the app still clears it.
-- **Kitten no longer reads English words into other languages** with
-  automatic language on: Spanish or French text got the English readings of
-  times, dates and percentages.
-- **Typed dates and prices read naturally in French, Spanish, Italian and
-  Portuguese** on Kitten with automatic language on:
-  "3/11/2026" was read "tres barra once barra dos mil veintiséis" (now "tres
-  de noviembre de dos mil veintiséis", day first), "R$ 12,50" "ere dólar doce
-  coma cincuenta" and "US$ 5" "us dólar cinco". Pocket's French, Spanish
+- **"R$" and "US$" read as reais and dollars**: Pocket's French, Spanish
   and Italian voices now read "R$" (and French and Italian "US$") as reais
-  and dollars too.
-- **"<", ">", "#1" and "&" are read in the sentence's language**: Kitten
-  with automatic language on, in French, Spanish, Italian, Portuguese and
-  German, skipped comparison signs, so "x < 7" was read "x 7" (now "x
-  menor que 7", "x inférieur à 7", "x kleiner als 7"), and Spanish and French
-  dropped the minus of "x > -2". Spanish and Italian read "#1" as "almohadilla
-  uno" and "cancelletto uno" (now "número uno", "numero uno"), French and
-  Portuguese as just "un" and "um"; Spanish read "Tom & Jerry" as "Tom
-  ampersand Jerry" and Italian as "Tom and Jerry" (now "y", "e").
+  and dollars.
 - **Chinese with a "・" in a name is no longer read as Japanese**: with
   automatic language on, "迈克尔・乔丹说" was read with Japanese rules.
-- **"°C" reads "degrees Celsius"**: Kitten and the English voice pack
-  said "20 degrees C" ("veinte grados C", "zwanzig Grad C") in every language,
-  and Spanish dropped the minus of "-5 °C".
 - **German dates read naturally**: "am 14. März" was read "am vierzehnte
   März" (now "vierzehnten"). A date without its year ("28.02.") is read as a date
   instead of two numbers.

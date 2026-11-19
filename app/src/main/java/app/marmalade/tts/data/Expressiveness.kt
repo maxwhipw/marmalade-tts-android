@@ -9,7 +9,7 @@ package app.marmalade.tts.data
  *
  * Stored on [app.marmalade.tts.data.db.VoiceAlias.expressiveness]; null
  * means "engine default". Only Pocket (and its developer twin) samples;
- * Kitten, VITS and cloud voices are deterministic and ignore it,
+ * VITS and cloud voices are deterministic and ignore it,
  * so the editor only offers the slider for [appliesTo] engines.
  */
 object Expressiveness {

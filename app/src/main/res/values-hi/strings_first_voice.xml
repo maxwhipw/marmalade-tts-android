@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="first_voice_title">Marmalade को एक आवाज़ चाहिए</string>
+    <string name="first_voice_body">इस फ़ोन पर अभी कोई आवाज़ नहीं है, इसलिए Marmalade बोल नहीं सकता, और न ही उसका इस्तेमाल करने वाले ऐप। %1$s आवाज़ %2$s का डाउनलोड है।</string>
+    <string name="first_voice_download">%1$s आवाज़ डाउनलोड करें</string>
+    <string name="first_voice_notification_text">इस अपडेट के बाद Marmalade के पास कोई आवाज़ नहीं है, इसलिए वह बोल नहीं सकता। %1$s आवाज़ (%2$s) डाउनलोड करने के लिए टैप करें।</string>
+    <string name="first_voice_channel">आवाज़ सेटअप</string>
+</resources>

@@ -1,6 +1,5 @@
 package app.marmalade.tts.preprocessing
 
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.SmallPocket
 import app.marmalade.tts.data.VitsVoiceCatalog
@@ -22,8 +21,8 @@ import app.marmalade.tts.data.VitsVoiceCatalog
 //   On read:
 //     SettingsRepository.enabledRules(engineName)
 //        falls back to DEFAULT_PROFILES[engineName] when no row stored,
-//        and to DEFAULT_PROFILES["kitten"] as a last resort for unknown
-//        engines (matches the CLI's behaviour).
+//        and to the full rule set as a last resort for unknown engines
+//        (matches the CLI's behaviour).
 // -----------------------------------------------------------------------------
 
 /**
@@ -50,16 +49,16 @@ object EngineProfiles {
      * don't.
      */
     /**
-     * Kitten family default rules — applies to both Kitten Direct variants.
-     *
-     * Kitten ships no native text normalization, so this is the full rule set
-     * (every rule in [PreprocessingRules.ALL]; `year` since #192: espeak reads
-     * "in 1850" as "one thousand eight hundred fifty" and the rule's "eighteen
-     * fifty" as written). It includes the espeak-specific
-     * `heteronym` and `respell` fixups: Kitten phonemizes English through
-     * espeak, so it needs them.
+     * The full rule set (every rule in [PreprocessingRules.ALL]), for an
+     * engine with no native text normalization: VITS Marmalade, and any
+     * engine without a profile here (the cloud engine among them). It was
+     * Kitten's until #235 removed Kitten, and includes the `heteronym` and
+     * `respell` fixups written for English espeak (`year` since #192: espeak
+     * read "in 1850" as "one thousand eight hundred fifty").
+     * No VITS pack left speaks English, and a pack in another language runs
+     * only the [STRUCTURAL] rules ([forUtterance]).
      */
-    private val KITTEN_DEFAULTS: Set<String> = setOf(
+    private val FULL_DEFAULTS: Set<String> = setOf(
         "code", "linebreaks", "markdown", "html", "heart", "separators", "parens",
         "currency", "percentage", "ordinal", "time", "date",
         "email", "url", "filename", "abbreviation", "year", "number",
@@ -112,23 +111,19 @@ object EngineProfiles {
 
     /**
      * The rules [engineName] runs on one utterance phonemized as
-     * [espeakLanguage] on [voiceId]: [enabled], except that Kitten (#136)
-     * reading anything but English, and a VITS pack in another
-     * language (#140), keep only the [STRUCTURAL] ones among them. Every
+     * [espeakLanguage] on [voiceId]: [enabled], except that a VITS pack in
+     * another language (#140) keeps only the [STRUCTURAL] ones among them
+     * (Kitten reading anything but English did too, #136, until #235). Every
      * other rule writes English words ("nine thirty", "March eleventh",
      * "number 5", "heart") and reads slash dates month first, which French,
-     * Spanish, Italian or Portuguese speech would say as English; espeak
-     * reads the digits and symbols left alone in the utterance's own
-     * language (dates and prices with help:
-     * [app.marmalade.tts.phonemizer.EspeakPhonemizer.textFor]). Kitten does
-     * that on an auto alias, which phonemizes the detected language on its
-     * English voice. A VITS voice has no phonemization language: its pack's
-     * language is the one it speaks. English (`en-us`, `en-gb`) is unchanged.
+     * Spanish, Italian or Portuguese speech would say as English; the
+     * pack's own front end reads the digits and symbols left alone. A VITS
+     * voice has no phonemization language: its pack's language is the one it
+     * speaks. [espeakLanguage] no longer decides anything (#235).
      */
+    @Suppress("UNUSED_PARAMETER")
     fun forUtterance(engineName: String, voiceId: String, enabled: Set<String>, espeakLanguage: String?): Set<String> {
-        val nonEnglish = espeakLanguage != null && !espeakLanguage.startsWith("en")
         val narrow = when (engineName) {
-            KittenDirectVoiceCatalog.ENGINE -> nonEnglish
             VitsVoiceCatalog.ENGINE -> VitsVoiceCatalog.packVoiceOf(voiceId)?.languageCode?.startsWith("en") == false
             else -> false
         }
@@ -136,23 +131,20 @@ object EngineProfiles {
     }
 
     /**
-     * Default preprocessing rule sets per engine name. Kitten Direct uses the
-     * Kitten defaults. Pocket TTS uses
+     * Default preprocessing rule sets per engine name. Pocket TTS uses
      * [POCKET_DEFAULTS] (no espeak, so no heteronym/respell).
      */
     val DEFAULT_PROFILES: Map<String, Set<String>> = mapOf(
-        "kitten-direct-v0_8" to KITTEN_DEFAULTS,
         "pocket-tts-en-v2026_04" to POCKET_DEFAULTS,
         *PocketLanguages.engineNames.map { it to POCKET_LANGUAGE_DEFAULTS }.toTypedArray(),
         // Developer-only clean-room Pocket engine — same profile as production Pocket.
         "pocket-tts-en-v2026_04-dev" to POCKET_DEFAULTS,
         // Small Pocket (#219): Kyutai's small English models read the same text as English Pocket.
         SmallPocket.ENGINE to POCKET_DEFAULTS,
-        // VITS Marmalade: the checkpoints normalize nothing upstream — espeak
-        // gets the text as-is — so every rule applies, same as Kitten
-        // (including the espeak heteronym/respell fixups). A pack in another
-        // language runs only the structural ones ([forUtterance]).
-        "vits-marmalade-v1" to KITTEN_DEFAULTS,
+        // VITS Marmalade: the checkpoints normalize nothing upstream, so
+        // every rule applies. A pack in another language runs only the
+        // structural ones ([forUtterance]).
+        "vits-marmalade-v1" to FULL_DEFAULTS,
         "piper" to setOf(
             // Piper does almost nothing natively — apply everything.
             "code", "linebreaks", "markdown", "html", "heart", "separators", "parens",
@@ -207,8 +199,8 @@ object EngineProfiles {
 
     /**
      * Look up the default rule set for [engineName], falling back to the
-     * Kitten Nano profile for any unknown engine.
+     * full rule set for any unknown engine.
      */
     fun defaultsFor(engineName: String): Set<String> =
-        DEFAULT_PROFILES[engineName] ?: KITTEN_DEFAULTS
+        DEFAULT_PROFILES[engineName] ?: FULL_DEFAULTS
 }

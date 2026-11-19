@@ -2,17 +2,18 @@ package app.marmalade.tts.ui.screen
 
 import app.marmalade.tts.data.BuiltinEffects
 import app.marmalade.tts.data.CloudApiVoiceCatalog
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.SentencePause
 import app.marmalade.tts.data.VoiceLatencySource
 import app.marmalade.tts.data.VoicePathResolver
+import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.AppAliasMapping
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.install.EngineInstaller
 import app.marmalade.tts.install.InstallState
+import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.lang.LangDetector
 import app.marmalade.tts.perf.DeviceProbe
 import app.marmalade.tts.perf.SpeedGuess
@@ -74,7 +75,7 @@ class AliasViewModelTest {
         //  poke save() to seed the error.) After the validation relaxation,
         // "@" is one of the few chars still rejected.
         vm.onEditorNameChange("narrator@home")
-        vm.onEditorVoiceChange(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         vm.save()
         assertNotNull(
             "Invalid name should produce an error after save()",
@@ -99,7 +100,7 @@ class AliasViewModelTest {
         // a blank name is rejected we feed it through save() and check the
         // resulting editor error.
         vm.onEditorNameChange("   ")
-        vm.onEditorVoiceChange(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         val saved = vm.save()
         assertFalse("Blank name must not save", saved)
         assertNotNull(
@@ -119,7 +120,7 @@ class AliasViewModelTest {
             val vm = newViewModel()
             vm.openEditor()
             vm.onEditorNameChange(bad)
-            vm.onEditorVoiceChange(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+            vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
             val saved = vm.save()
             assertFalse("'$bad' must not save", saved)
             assertNotNull(
@@ -141,7 +142,7 @@ class AliasViewModelTest {
             val vm = newViewModel()
             vm.openEditor()
             vm.onEditorNameChange(good)
-            vm.onEditorVoiceChange(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+            vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
             val saved = vm.save()
             assertTrue("'$good' should save", saved)
             // save() clears editorState on success, so error is null and the
@@ -163,7 +164,7 @@ class AliasViewModelTest {
 
         vm.openEditor() // create mode (existing = null)
         vm.onEditorNameChange("narrator")
-        vm.onEditorVoiceChange(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         val saved = vm.save()
 
         assertFalse("Save with colliding name must be rejected", saved)
@@ -197,8 +198,8 @@ class AliasViewModelTest {
         val vm = newViewModel(aliasDao = aliasDao)
         vm.openEditor()
         vm.onEditorNameChange("storyteller")
-        vm.onEditorEngineChange("kitten-direct-v0_8")
-        vm.onEditorVoiceChange("kitten-direct-v0_8:Hugo")
+        vm.onEditorEngineChange(PocketVoiceCatalog.ENGINE)
+        vm.onEditorVoiceChange("pocket-tts-en-v2026_04:ramone")
         vm.onEditorSpeedChange(1.25f)
         vm.onEditorEffectChange(BuiltinEffects.CAVE_ID)
 
@@ -208,8 +209,8 @@ class AliasViewModelTest {
         assertEquals(1, aliasDao.upsertedAliases.size)
         val row = aliasDao.upsertedAliases.single()
         assertEquals("storyteller", row.name)
-        assertEquals("kitten-direct-v0_8", row.engine)
-        assertEquals("kitten-direct-v0_8:Hugo", row.voiceId)
+        assertEquals(PocketVoiceCatalog.ENGINE, row.engine)
+        assertEquals("pocket-tts-en-v2026_04:ramone", row.voiceId)
         assertEquals(1.25f, row.speed, 0.0f)
         // E-G: the picker writes effectId directly; effectPreset is the retired
         // legacy column, now always "NONE".
@@ -225,7 +226,7 @@ class AliasViewModelTest {
         // Invalid: `@` is one of the few characters still rejected after
         // the validation relaxation (which now accepts uppercase + spaces).
         vm.onEditorNameChange("Invalid@Name")
-        vm.onEditorVoiceChange(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
 
         val saved = vm.save()
         assertFalse(saved)
@@ -254,7 +255,7 @@ class AliasViewModelTest {
 
         vm.openEditor(existing) // edit mode for "narrator"
         vm.onEditorNameChange("storyteller")
-        vm.onEditorVoiceChange("kitten-direct-v0_8:Luna")
+        vm.onEditorVoiceChange("pocket-tts-en-v2026_04:stephen")
         vm.onEditorEffectChange(BuiltinEffects.TELEPHONE_ID)
         vm.onEditorSpeedChange(0.9f)
 
@@ -284,7 +285,7 @@ class AliasViewModelTest {
             "A row named 'storyteller' should be upserted on rename",
             inserted,
         )
-        assertEquals("kitten-direct-v0_8:Luna", inserted!!.voiceId)
+        assertEquals("pocket-tts-en-v2026_04:stephen", inserted!!.voiceId)
         assertEquals(BuiltinEffects.TELEPHONE_ID, inserted.effectId)
         assertEquals("NONE", inserted.effectPreset)
         assertEquals(0.9f, inserted.speed, 0.0f)
@@ -295,7 +296,7 @@ class AliasViewModelTest {
         val vm = newViewModel()
         vm.openEditor()
         vm.onEditorNameChange("narrator")
-        vm.onEditorVoiceChange(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
 
         val saved = vm.save()
         assertTrue(saved)
@@ -310,7 +311,7 @@ class AliasViewModelTest {
     @Test
     fun firstCreatedAlias_becomesPrimary() = runTest {
         val settings = FakeSettings(
-            initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
+            initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
             initialOnboarded = true,
         )
         assertNull("Primary should start null", settings.primaryAliasId.first())
@@ -319,7 +320,7 @@ class AliasViewModelTest {
         val vm = newViewModel(aliasDao = dao, settings = settings)
         vm.openEditor()
         vm.onEditorNameChange("narrator")
-        vm.onEditorVoiceChange(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         val ok = vm.save()
         assertTrue(ok)
 
@@ -333,7 +334,7 @@ class AliasViewModelTest {
     @Test
     fun creatingSecondAlias_doesNotOverridePrimary() = runTest {
         val settings = FakeSettings(
-            initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
+            initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
             initialOnboarded = true,
         )
         val dao = FakeAliasDao()
@@ -342,7 +343,7 @@ class AliasViewModelTest {
         // First alias — auto-promotes.
         vm.openEditor()
         vm.onEditorNameChange("narrator")
-        vm.onEditorVoiceChange(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         vm.save()
         val firstId = dao.findByName("narrator")!!.id
         assertEquals(firstId, settings.primaryAliasId.first())
@@ -350,7 +351,7 @@ class AliasViewModelTest {
         // Second alias — primary should NOT change.
         vm.openEditor()
         vm.onEditorNameChange("storyteller")
-        vm.onEditorVoiceChange("kitten-direct-v0_8:Hugo")
+        vm.onEditorVoiceChange("pocket-tts-en-v2026_04:ramone")
         vm.save()
 
         assertEquals(
@@ -367,7 +368,7 @@ class AliasViewModelTest {
         val primary = alias("narrator")
         val other = alias("storyteller")
         val settings = FakeSettings(
-            initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
+            initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
             initialOnboarded = true,
         )
         settings.setPrimaryAliasId("narrator")
@@ -445,7 +446,7 @@ class AliasViewModelTest {
         val primary = alias("narrator")
         val other = alias("storyteller")
         val settings = FakeSettings(
-            initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
+            initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
             initialOnboarded = true,
         )
         settings.setPrimaryAliasId("narrator")
@@ -469,7 +470,7 @@ class AliasViewModelTest {
         val first = alias("narrator")
         val second = alias("storyteller")
         val settings = FakeSettings(
-            initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
+            initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
             initialOnboarded = true,
         )
         settings.setPrimaryAliasId("narrator")
@@ -496,7 +497,7 @@ class AliasViewModelTest {
         // nothing can forget to.
         val existing = alias("narrator")
         val settings = FakeSettings(
-            initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
+            initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
             initialOnboarded = true,
         )
         val dao = FakeAliasDao(initial = listOf(existing))
@@ -559,8 +560,8 @@ class AliasViewModelTest {
 
     // -- Voice preview in the picker (#86) -------------------------------------
 
-    private val bella = KittenDirectVoiceCatalog.voices.first { it.displayName == "Bella" }
-    private val leo = KittenDirectVoiceCatalog.voices.first { it.displayName == "Leo" }
+    private val mary = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("mary") }
+    private val javert = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("javert") }
 
     /** A VM with the editor and picker open and a player whose samples play until stopped. */
     private fun previewingViewModel(player: RecordingPlayer): AliasViewModel {
@@ -576,13 +577,13 @@ class AliasViewModelTest {
         val player = RecordingPlayer()
         val vm = previewingViewModel(player)
 
-        vm.togglePreview(bella, "Hello, I'm Bella.")
+        vm.togglePreview(mary, "Hello, I'm Mary.")
 
-        assertEquals(PreviewState.Playing(bella.id), vm.previewState.value)
+        assertEquals(PreviewState.Playing(mary.id), vm.previewState.value)
         val call = player.calls.single()
-        assertEquals(bella.id, call.voiceId)
-        assertEquals("Hello, I'm Bella.", call.text)
-        assertFalse("a preview must not pick the voice", vm.editorState.value.voiceId == bella.id)
+        assertEquals(mary.id, call.voiceId)
+        assertEquals("Hello, I'm Mary.", call.text)
+        assertFalse("a preview must not pick the voice", vm.editorState.value.voiceId == mary.id)
         assertTrue("the picker stays open", vm.pickerState.value.isOpen)
     }
 
@@ -591,13 +592,13 @@ class AliasViewModelTest {
         val player = RecordingPlayer()
         val vm = previewingViewModel(player)
 
-        vm.togglePreview(bella, "Hello, I'm Bella.")
+        vm.togglePreview(mary, "Hello, I'm Mary.")
         val cancelsBefore = player.cancelCount
-        vm.togglePreview(leo, "Hello, I'm Leo.")
+        vm.togglePreview(javert, "Hello, I'm Javert.")
 
-        assertEquals(PreviewState.Playing(leo.id), vm.previewState.value)
-        assertTrue("Bella's sample is cancelled", player.cancelCount > cancelsBefore)
-        assertEquals(listOf(bella.id, leo.id), player.calls.map { it.voiceId })
+        assertEquals(PreviewState.Playing(javert.id), vm.previewState.value)
+        assertTrue("Mary's sample is cancelled", player.cancelCount > cancelsBefore)
+        assertEquals(listOf(mary.id, javert.id), player.calls.map { it.voiceId })
     }
 
     @Test
@@ -605,9 +606,9 @@ class AliasViewModelTest {
         val player = RecordingPlayer()
         val vm = previewingViewModel(player)
 
-        vm.togglePreview(bella, "Hello, I'm Bella.")
+        vm.togglePreview(mary, "Hello, I'm Mary.")
         val cancelsBefore = player.cancelCount
-        vm.togglePreview(bella, "Hello, I'm Bella.")
+        vm.togglePreview(mary, "Hello, I'm Mary.")
 
         assertEquals(PreviewState.Idle, vm.previewState.value)
         assertEquals(cancelsBefore + 1, player.cancelCount)
@@ -618,10 +619,10 @@ class AliasViewModelTest {
     fun preview_pickingAVoiceStopsIt() = runTest {
         val player = RecordingPlayer()
         val vm = previewingViewModel(player)
-        vm.togglePreview(bella, "Hello, I'm Bella.")
+        vm.togglePreview(mary, "Hello, I'm Mary.")
         val cancelsBefore = player.cancelCount
 
-        vm.pickVoice(leo)
+        vm.pickVoice(javert)
 
         assertEquals(PreviewState.Idle, vm.previewState.value)
         assertEquals(cancelsBefore + 1, player.cancelCount)
@@ -631,7 +632,7 @@ class AliasViewModelTest {
     fun preview_dismissingThePickerStopsIt() = runTest {
         val player = RecordingPlayer()
         val vm = previewingViewModel(player)
-        vm.togglePreview(bella, "Hello, I'm Bella.")
+        vm.togglePreview(mary, "Hello, I'm Mary.")
 
         vm.dismissVoicePicker()
 
@@ -642,11 +643,11 @@ class AliasViewModelTest {
     fun preview_backingOutOfThePickerStopsIt_butBackingUpALevelDoesNot() = runTest {
         val player = RecordingPlayer()
         val vm = previewingViewModel(player)
-        vm.selectPickerSource("Kitten")
-        vm.togglePreview(bella, "Hello, I'm Bella.")
+        vm.selectPickerSource("Pocket TTS")
+        vm.togglePreview(mary, "Hello, I'm Mary.")
 
         vm.pickerBack() // up to the source list: still in the sheet
-        assertEquals(PreviewState.Playing(bella.id), vm.previewState.value)
+        assertEquals(PreviewState.Playing(mary.id), vm.previewState.value)
 
         vm.pickerBack() // out of the sheet
         assertFalse(vm.pickerState.value.isOpen)
@@ -657,7 +658,7 @@ class AliasViewModelTest {
     fun preview_closingTheEditorStopsIt() = runTest {
         val player = RecordingPlayer()
         val vm = previewingViewModel(player)
-        vm.togglePreview(bella, "Hello, I'm Bella.")
+        vm.togglePreview(mary, "Hello, I'm Mary.")
 
         vm.dismissEditor()
 
@@ -683,7 +684,7 @@ class AliasViewModelTest {
         val vm = previewingViewModel(player)
 
         assertFalse(vm.canPreview(CLOUD_VOICE))
-        assertTrue(vm.canPreview(bella))
+        assertTrue(vm.canPreview(mary))
         vm.togglePreview(CLOUD_VOICE, "Hello, I'm af_sky.")
 
         assertTrue("nothing may reach a provider", player.calls.isEmpty())
@@ -701,97 +702,39 @@ class AliasViewModelTest {
         assertEquals(BuiltinEffects.CAVE_ID, vm.editorState.first().effectId)
     }
 
-    // -- phonemization language (alpha.10.L / F7) ----------------------------
-
-    @Test
-    fun onEditorPhonemizationLanguageChange_updatesEditorState() = runTest {
-        val vm = newViewModel()
-        vm.openEditor()
-        assertNull(
-            "Default is null: the voice's own language",
-            vm.editorState.first().phonemizationLanguage,
-        )
-
-        vm.onEditorPhonemizationLanguageChange("ja")
-        assertEquals("ja", vm.editorState.first().phonemizationLanguage)
-
-        // Setting to null clears the override back to the voice's language.
-        vm.onEditorPhonemizationLanguageChange(null)
-        assertNull(vm.editorState.first().phonemizationLanguage)
-    }
+    // -- phonemization language (alpha.10.L / F7; gone from the editor, #235) --
 
     @Test
     fun save_phonemizationLanguageDefaultsToNull() = runTest {
-        // Without calling onEditorPhonemizationLanguageChange the saved
-        // row carries null, the voice's own language — the dropdown's
-        // default and the only state a newly created alias can be in.
+        // A newly created alias carries null, the voice's own language: the
+        // editor has no phonemization field since #235.
         val aliasDao = FakeAliasDao()
         val vm = newViewModel(aliasDao = aliasDao)
         vm.openEditor()
         vm.onEditorNameChange("plain")
-        vm.onEditorVoiceChange(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
 
         vm.save()
         assertNull(aliasDao.upsertedAliases.single().phonemizationLanguage)
     }
 
     @Test
-    fun save_normalizesPhonemizationLanguageAwayOnTheEnglishOnlyEngines() = runTest {
-        // Kitten offers English or auto-detect and nothing else; Pocket's
-        // field is disabled at English and no other engine phonemizes
-        // through espeak. So a specific language on Kitten, or auto-detect
-        // on Pocket, is never a preference the engine can hold: it is
-        // normalized away (a Kokoro alias's "ja", before #209) rather than
-        // persisted for a later read to ignore.
-        val cases = listOf(
-            Triple(KittenDirectVoiceCatalog.ENGINE, KittenDirectVoiceCatalog.DEFAULT_VOICE_ID, "ja"),
-            Triple(PocketVoiceCatalog.ENGINE, PocketVoiceCatalog.DEFAULT_VOICE_ID, LangDetector.AUTO),
-        )
-        for ((engine, voiceId, language) in cases) {
-            val aliasDao = FakeAliasDao()
+    fun save_dropsAnOlderAliasPhonemizationLanguage() = runTest {
+        // No engine acts on one any more: Kitten, which read auto-detect,
+        // left in #235 (Kokoro, which read the others, in #209). An alias
+        // saved by an older build carries it until its next save, which
+        // writes null rather than keep it for later reads to ignore.
+        for (language in listOf(LangDetector.AUTO, "ja", "en-us")) {
+            val existing = alias("narrator", phonemizationLanguage = language)
+            val aliasDao = FakeAliasDao(initial = listOf(existing))
             val vm = newViewModel(aliasDao = aliasDao)
-            vm.openEditor()
-            vm.onEditorNameChange("narrator")
-            vm.onEditorEngineChange(engine)
-            vm.onEditorVoiceChange(voiceId)
-            vm.onEditorPhonemizationLanguageChange(language)
+            vm.aliases.first { it.isNotEmpty() }
+            vm.openEditor(existing)
+            vm.onEditorSpeedChange(1.25f)
 
-            assertTrue(engine, vm.save())
-            assertNull(engine, aliasDao.upsertedAliases.single().phonemizationLanguage)
+            assertTrue(language, vm.save())
+            assertNull(language, aliasDao.upsertedAliases.single().phonemizationLanguage)
         }
-    }
-
-    @Test
-    fun save_keepsAutoDetectOnKitten() = runTest {
-        // The one phonemization value Kitten can act on: espeak
-        // phonemizes a detected non-English utterance in its own
-        // language, and the Kitten voice reads that IPA (Max, 2026-08-08).
-        val aliasDao = FakeAliasDao()
-        val vm = newViewModel(aliasDao = aliasDao)
-        vm.openEditor()
-        vm.onEditorNameChange("narrator")
-        vm.onEditorEngineChange("kitten-direct-v0_8")
-        vm.onEditorVoiceChange(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
-        vm.onEditorPhonemizationLanguageChange(LangDetector.AUTO)
-
-        assertTrue(vm.save())
-        assertEquals(
-            LangDetector.AUTO,
-            aliasDao.upsertedAliases.single().phonemizationLanguage,
-        )
-    }
-
-    @Test
-    fun openEditor_existing_loadsPhonemizationLanguage() = runTest {
-        // Edit-mode loader must round-trip the field — otherwise opening
-        // an alias's editor would silently erase a user's override the
-        // moment they Save.
-        val existing = alias("narrator-auto", phonemizationLanguage = LangDetector.AUTO)
-        val vm = newViewModel(aliases = listOf(existing))
-        vm.aliases.first { it.isNotEmpty() }
-
-        vm.openEditor(existing)
-        assertEquals(LangDetector.AUTO, vm.editorState.first().phonemizationLanguage)
     }
 
     // -- Unsaved edits (issue #131) ----------------------------------------------
@@ -837,7 +780,7 @@ class AliasViewModelTest {
 
         vm.dismissEditor()
         vm.openEditor()
-        vm.onEditorVoiceChange(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         assertTrue(vm.hasUnsavedEdits())
     }
 
@@ -855,7 +798,7 @@ class AliasViewModelTest {
         val vm = newViewModel()
         vm.openEditor()
         vm.onEditorNameChange("bedtime")
-        vm.onEditorVoiceChange(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         assertTrue(vm.save())
         assertFalse(vm.hasUnsavedEdits())
 
@@ -920,7 +863,7 @@ class AliasViewModelTest {
 
     @Test
     fun `save drops expressiveness when the alias moved off Pocket`() = runTest {
-        // Kitten is deterministic and never reads it; a value left over
+        // VITS is deterministic and never reads it; a value left over
         // from the alias's Pocket days must not be persisted.
         val aliasDao = FakeAliasDao()
         val vm = newViewModel(aliasDao = aliasDao)
@@ -929,8 +872,8 @@ class AliasViewModelTest {
         vm.onEditorEngineChange(PocketVoiceCatalog.ENGINE)
         vm.onEditorVoiceChange(PocketVoiceCatalog.DEFAULT_VOICE_ID)
         vm.onEditorExpressivenessChange(0.3f)
-        vm.onEditorEngineChange(KittenDirectVoiceCatalog.ENGINE)
-        vm.onEditorVoiceChange(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        vm.onEditorEngineChange(VitsVoiceCatalog.ENGINE)
+        vm.onEditorVoiceChange(VitsVoiceCatalog.voiceId(VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id))
 
         assertTrue(vm.save())
         assertNull(aliasDao.upsertedAliases.single().expressiveness)
@@ -979,14 +922,14 @@ class AliasViewModelTest {
 
     @Test
     fun onEditorEngineChange_resetsVoiceWhenIncompatible() = runTest {
-        // Set up: editor in create mode (defaults to engine = "kitten-direct-v0_8"),
-        // pick a Kitten voice, then flip engine. The voice ID should clear
-        // — otherwise a Kitten voice ID would be smuggled into a non-Kitten
-        // alias row.
+        // Set up: editor in create mode (defaults to the first installed
+        // engine, English Pocket), pick a Pocket voice, then flip engine. The
+        // voice ID should clear — otherwise a Pocket voice ID would be
+        // smuggled into a non-Pocket alias row.
         val vm = newViewModel()
         vm.openEditor()
-        vm.onEditorVoiceChange("kitten-direct-v0_8:Bella")
-        assertEquals("kitten-direct-v0_8:Bella", vm.editorState.first().voiceId)
+        vm.onEditorVoiceChange("pocket-tts-en-v2026_04:mary")
+        assertEquals("pocket-tts-en-v2026_04:mary", vm.editorState.first().voiceId)
 
         // Engine names are accepted as opaque strings — no need for a real
         // second engine in the catalog to exercise this branch.
@@ -1039,7 +982,7 @@ class AliasViewModelTest {
         val mappings = FakeAppAliasMappingDao(
             listOf(AppAliasMapping("com.spotify.music", "id-robot", null, 0L)),
         )
-        val settings = FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         val existing = alias("narrator")
         settings.setPrimaryAliasId(existing.id)
         val vm = newViewModel(
@@ -1078,7 +1021,7 @@ class AliasViewModelTest {
         // Something else must already be primary. With no primary set, save()
         // auto-promotes this alias — which correctly releases its routing, and
         // would mask the thing under test.
-        val settings = FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         settings.setPrimaryAliasId("id-someone-else")
         val vm = newViewModel(aliasDao = dao, mappingDao = mappings, settings = settings)
         vm.aliases.first { it.isNotEmpty() }
@@ -1139,7 +1082,7 @@ class AliasViewModelTest {
         val other = alias("other")
         val dao = FakeAliasDao(initial = listOf(other, backup))
         val settings = FakeSettings(
-            initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
+            initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
             initialOnboarded = true,
         )
         settings.setPrimaryAliasId(backup.id)
@@ -1244,7 +1187,7 @@ class AliasViewModelTest {
 
     @Test
     fun `speed warning uses the static fallback with no RTF signal only while guessing`() = runTest {
-        // Editor engine = Kitten, slider speed 1.5, no probe and no measured
+        // Editor engine = Pocket, slider speed 1.5, no probe and no measured
         // RTF → the static 1.35 rule fires while SpeedGuess is on; off (#145)
         // nothing warns before the engine has been used.
         val vm = newViewModel()
@@ -1263,14 +1206,14 @@ class AliasViewModelTest {
 
     @Test
     fun `measured RTF fires the editor warning below the static threshold`() = runTest {
-        // Slider speed 1.0 — the static rule stays silent. A measured Kitten
+        // Slider speed 1.0 — the static rule stays silent. A measured Pocket
         // RTF of 0.9 pushes effective RTF past 0.6, so the warning fires on
         // measurement.
         val settings = FakeSettings(
-            initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
+            initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
             initialOnboarded = true,
         )
-        settings.setEngineRtfForTest("kitten-direct-v0_8", 0.9)
+        settings.setEngineRtfForTest(PocketVoiceCatalog.ENGINE, 0.9)
         val vm = newViewModel(settings = settings)
         vm.openEditor(alias(name = "onex", speed = 1.0f))
 
@@ -1279,9 +1222,10 @@ class AliasViewModelTest {
 
     @Test
     fun `predicted RTF fires the editor warning when no measured value exists only while guessing`() = runTest {
-        // Probe measures Kitten at 1.5 RTF → predicted Kitten RTF 1.5 × its
-        // cost (0.62) ≈ 0.93; no measured value stored, so while SpeedGuess
-        // is on the warning runs on the prediction. Off (#145), it doesn't.
+        // Probe measures Kitten at 1.5 RTF (the probe's unit) → predicted
+        // Pocket RTF 1.5 × its cost (1.70) ≈ 2.55; no measured value stored,
+        // so while SpeedGuess is on the warning runs on the prediction. Off
+        // (#145), it doesn't.
         val vm = newViewModel(
             deviceProbe = FakeDeviceProbe(DeviceProbe(measuredKittenRtf = 1.5, computeScore = null)),
         )
@@ -1292,14 +1236,14 @@ class AliasViewModelTest {
 
     @Test
     fun `clearing a stale measured RTF hands the warning back to the prediction`() = runTest {
-        // The probe predicts Kitten at 0.3 (no warning at 1.0), but a stale
+        // The probe predicts Pocket at 0.3 × 1.70 = 0.51 (no warning at 1.0), but a stale
         // measured 0.9 says otherwise. Once an update drops the measurement,
         // the prediction decides again (or, with SpeedGuess off, nothing warns).
         val settings = FakeSettings(
-            initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
+            initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
             initialOnboarded = true,
         )
-        settings.setEngineRtfForTest("kitten-direct-v0_8", 0.9)
+        settings.setEngineRtfForTest(PocketVoiceCatalog.ENGINE, 0.9)
         val vm = newViewModel(
             settings = settings,
             deviceProbe = FakeDeviceProbe(DeviceProbe(measuredKittenRtf = 0.3, computeScore = null)),
@@ -1307,7 +1251,7 @@ class AliasViewModelTest {
         vm.openEditor(alias(name = "onex", speed = 1.0f))
         assertTrue(vm.showSpeedWarning.first())
 
-        settings.clearEngineRtf("kitten-direct-v0_8")
+        settings.clearEngineRtf(PocketVoiceCatalog.ENGINE)
 
         assertFalse(vm.showSpeedWarning.first())
     }
@@ -1316,7 +1260,7 @@ class AliasViewModelTest {
         aliasDao: FakeAliasDao? = null,
         aliases: List<VoiceAlias> = emptyList(),
         settings: FakeSettings = FakeSettings(
-            initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
+            initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
             initialOnboarded = true,
         ),
         mappingDao: FakeAppAliasMappingDao = FakeAppAliasMappingDao(),
@@ -1327,7 +1271,7 @@ class AliasViewModelTest {
             "Pass either aliasDao or aliases, not both"
         }
         val dao = aliasDao ?: FakeAliasDao(initial = aliases)
-        val voiceDao = FakeDao(voices = KittenDirectVoiceCatalog.voices)
+        val voiceDao = FakeDao(voices = PocketVoiceCatalog.voices)
         return AliasViewModel(
             aliasDao = dao,
             mappingDao = mappingDao,
@@ -1346,8 +1290,8 @@ class AliasViewModelTest {
 
     private fun alias(
         name: String,
-        engine: String = "kitten-direct-v0_8",
-        voiceId: String = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
+        engine: String = PocketVoiceCatalog.ENGINE,
+        voiceId: String = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
         speed: Float = 1.0f,
         effectPreset: String = "NONE",
         createdAt: Long = 0L,
@@ -1389,7 +1333,7 @@ private val CLOUD_VOICE = VoiceMeta(
 )
 
 private class AliasFakeInstaller(
-    private val installedEngines: Set<String> = setOf("kitten-direct-v0_8"),
+    private val installedEngines: Set<String> = setOf(PocketVoiceCatalog.ENGINE),
 ) : EngineInstaller(
     filesDir = { java.io.File("/tmp/aliasvm-test-unused") },
     engineHandle = { /* no-op release */ },
@@ -1397,4 +1341,12 @@ private class AliasFakeInstaller(
 ) {
     override suspend fun verify(engineName: String): InstallState =
         if (engineName in installedEngines) InstallState.Installed else InstallState.NotInstalled
+
+    /** A complete English Pocket download when Pocket is installed. */
+    override suspend fun pocketVoiceKeys(): Set<String> =
+        if (PocketVoiceCatalog.ENGINE in installedEngines) {
+            PocketVoiceCatalog.voices.mapTo(HashSet()) { it.id.substringAfter(':') }
+        } else {
+            emptySet()
+        }
 }

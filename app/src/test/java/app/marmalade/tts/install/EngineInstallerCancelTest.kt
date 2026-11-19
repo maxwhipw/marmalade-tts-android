@@ -16,6 +16,8 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * Cancel on a downloading engine or pack (#131): [EngineInstaller.cancelInstall]
@@ -24,8 +26,10 @@ import org.junit.rules.TemporaryFolder
  * next install (#119).
  *
  * The downloads are held mid-stream by [StallingStream], which blocks a read
- * until it is closed, the way a dead connection does.
+ * until it is closed, the way a dead connection does. Robolectric for the
+ * real org.json the Pocket fixture's layout check needs ([EngineInstallerTest]).
  */
+@RunWith(RobolectricTestRunner::class)
 class EngineInstallerCancelTest {
 
     @get:Rule
@@ -161,7 +165,7 @@ class EngineInstallerCancelTest {
         installer.cancelInstall(descriptor.name)
 
         assertTrue(update.await().exceptionOrNull() is InstallCancelledException)
-        assertTrue(File(filesDir, "engines/${descriptor.name}/planner.onnx").isFile)
+        assertTrue(File(filesDir, "engines/${descriptor.name}/flow_lm_main.onnx").isFile)
         assertEquals(InstallState.Installed, installer.state(descriptor.name).value)
     }
 
@@ -202,14 +206,14 @@ class EngineInstallerCancelTest {
                 "model.onnx" to ByteArray(1_500_000) { (it and 0xFF).toByte() },
                 "model.onnx.json" to """{"audio":{"sample_rate":16000}}""".toByteArray(),
             ),
-            archiveRootName = "${VoicePackCatalog.UK_LADA_X_LOW.id}/",
+            archiveRootName = "${VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id}/",
         )
-        val pack = VoicePackCatalog.UK_LADA_X_LOW.copy(
+        val pack = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.copy(
             archive = EngineArchive(
                 url = "https://test/vits/pack.tar.bz2",
                 sha256 = sha256Hex(archive),
                 sizeBytes = archive.size.toLong(),
-                archiveRoot = "${VoicePackCatalog.UK_LADA_X_LOW.id}/",
+                archiveRoot = "${VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id}/",
             ),
             installedSizeBytes = archive.size * 2L,
         )
@@ -228,25 +232,25 @@ class EngineInstallerCancelTest {
         assertEquals(InstallState.NotInstalled, installer.packState(pack.id).value)
     }
 
-    /** A KittenDirect bundle (the layout check routes by this name) and its archive bytes. */
+    /** An English Pocket bundle (the layout check routes by this name) and its archive bytes. */
     private fun bundle(): Pair<EngineDescriptor, ByteArray> {
-        val archive = buildArchive(EngineInstallerTest.KITTEN_LAYOUT, EngineInstallerTest.ARCHIVE_ROOT)
+        val archive = buildArchive(EngineInstallerTest.BUNDLE_LAYOUT, EngineInstallerTest.ARCHIVE_ROOT)
         val descriptor = EngineDescriptor(
-            name = "kitten-direct-v0_8",
-            displayName = "Kitten",
-            descriptionRes = R.string.engine_kitten_desc,
+            name = EngineInstallerTest.ENGINE_NAME,
+            displayName = "Pocket TTS",
+            descriptionRes = R.string.engine_pocket_desc,
             downloadSizeBytes = archive.size.toLong(),
             installedSizeBytes = archive.size * 2L,
             isRecommended = false,
             archive = EngineArchive(
-                url = "https://test/kitten-direct/bundle.tar.bz2",
+                url = "https://test/pocket-tts-en/bundle.tar.bz2",
                 sha256 = sha256Hex(archive),
                 sizeBytes = archive.size.toLong(),
                 archiveRoot = EngineInstallerTest.ARCHIVE_ROOT,
             ),
             licenseNotice = "n/a",
-            licenseSummaryRes = R.string.engine_kitten_license,
-            taglineRes = R.string.engine_kitten_tagline,
+            licenseSummaryRes = R.string.engine_pocket_license,
+            taglineRes = R.string.engine_pocket_tagline,
             speedTier = SpeedTier.FAST,
             quality = QualityGrade.GOOD,
             languageCodes = listOf("en"),

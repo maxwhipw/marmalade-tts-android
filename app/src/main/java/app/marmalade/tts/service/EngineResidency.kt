@@ -55,16 +55,16 @@ import kotlinx.coroutines.sync.withLock
  *    synthesis starting sweeps, so a read checks it every chunk.
  *
  * **A cap, and our own heap (#181).** Outside Persistent, at most
- * [maxResident] engines stay resident besides [alwaysWarm] (Kitten, which
- * TalkBack's first sound depends on): the least recently used one beyond the
+ * [maxResident] engines stay resident: the least recently used one beyond the
  * cap goes, however recently it spoke. Each Pocket engine holds ~290 MB of
  * native memory, and a reader or TalkBack moving through several languages
  * used to keep every one of them for the whole idle window (#176: Kitten and
  * nine Pocket engines, 2.9 GB native, then a Java-heap OOM killed the
  * process). And when our own Java heap is nearly full ([heapLow], which the
  * system's low-memory signal never reports), a sweep releases every engine
- * but [alwaysWarm], the selected one and any mid-synthesis, Persistent
- * included. The sweep a synthesis starts runs while that engine loads, so a
+ * but the selected one and any mid-synthesis, Persistent included. (Kitten,
+ * small and TalkBack's engine, stood outside the cap and the heap sweep until
+ * #235 removed it; no engine is that cheap now, so none is exempt.) The sweep a synthesis starts runs while that engine loads, so a
  * new engine's arrival is what makes room for it.
  *
  * **No reload loop.** Persistent's warm-all ([EngineWarmup]) would load
@@ -107,9 +107,7 @@ class EngineResidency internal constructor(
      * generator (#163), which only on-device syntheses use.
      */
     private val releaseWhenAllIdle: () -> Unit = {},
-    /** Never counted against [maxResident], kept through [heapLow]: Kitten, TalkBack's engine. */
-    private val alwaysWarm: String? = null,
-    /** Engines besides [alwaysWarm] that may stay resident outside Persistent. */
+    /** Engines that may stay resident outside Persistent. */
     private val maxResident: Int = MAX_RESIDENT,
     /** Is our own Java heap nearly full? [javaHeapLow] in the app. */
     private val heapLow: () -> Boolean = { false },
@@ -126,7 +124,6 @@ class EngineResidency internal constructor(
         clock = SystemClock::elapsedRealtime,
         lowMemory = { systemLowOnMemory(context) },
         releaseWhenAllIdle = watermark::release,
-        alwaysWarm = EngineRegistry.DEFAULT_ENGINE,
         heapLow = ::javaHeapLow,
     )
 
@@ -245,7 +242,7 @@ class EngineResidency internal constructor(
                 val idle = if (last == null) Long.MAX_VALUE else now - last
                 val busy = (inFlight[name] ?: 0) > 0 || name == selected
                 val warm = busy || keepAll || idle <= idleLimitMs
-                val overCap = warm && !busy && name != alwaysWarm &&
+                val overCap = warm && !busy &&
                     (heapFull || (!keepAll && newerResidents(name, now, idleLimitMs) >= maxResident))
                 if (warm && !overCap) {
                     // "Kept" means it may be loaded: used, selected or warm by choice.
@@ -284,14 +281,14 @@ class EngineResidency internal constructor(
     }
 
     /**
-     * Engines other than [name] and [alwaysWarm] that count toward the cap
+     * Engines other than [name] that count toward the cap
      * ahead of it: mid-synthesis or selected, or used more recently and
      * still inside the idle window. Called under [stateLock].
      */
     private fun newerResidents(name: String, now: Long, idleLimitMs: Long): Int {
         val mine = lastUse[name] ?: -1L
         return releasers.keys.count { other ->
-            if (other == name || other == alwaysWarm) return@count false
+            if (other == name) return@count false
             if ((inFlight[other] ?: 0) > 0 || other == selected) return@count true
             val last = lastActivated[other] ?: return@count false
             now - last <= idleLimitMs && (lastUse[other] ?: -1L) > mine
@@ -305,9 +302,8 @@ class EngineResidency internal constructor(
         const val PRESSURE_IDLE_MS = 60_000L
 
         /**
-         * Engines besides Kitten that stay resident outside Persistent (#181):
-         * two languages and the Speak screen's selection, at ~290 MB native
-         * each for Pocket.
+         * Engines that stay resident outside Persistent (#181): two languages
+         * and the Speak screen's selection, at ~290 MB native each for Pocket.
          */
         const val MAX_RESIDENT = 3
 

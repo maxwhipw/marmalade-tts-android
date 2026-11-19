@@ -283,10 +283,6 @@ class AppConstantsTest(unittest.TestCase):
         src = (REPO / "app/src/main/java/app/marmalade/tts/perf/SpeedGuess.kt").read_text()
         self.assertEqual(speed.read_warning_model(REPO).guesses, "ENABLED: Boolean = true" in src)
 
-    def test_kitten_never_warns_on_the_reference_phone(self):
-        m = speed.read_warning_model(REPO)
-        self.assertFalse(m.warns("kitten-direct-v0_8", 2.0))
-
     def test_every_pocket_language_has_a_speed_voice_it_offers(self):
         # Hindi and Japanese (#172) have no Alba: their row is their own default voice.
         self.assertEqual(speed.SPEED_VOICES["pocket-tts-hi"], "pocket-tts-hi:rasa_female")
@@ -305,11 +301,10 @@ class AppConstantsTest(unittest.TestCase):
 
     def test_a_vits_voice_reads_its_pack_s_language(self):
         self.assertEqual(speed.text_language("vits-marmalade-v1", "vits-marmalade-v1:zh-chaowen-medium"), "zh")
-        self.assertEqual(speed.text_language("vits-marmalade-v1", "vits-marmalade-v1:en-jenny_dioco-medium#0"), "en")
+        self.assertEqual(speed.text_language("vits-marmalade-v1", "vits-marmalade-v1:uk-ukrainian_tts-medium#0"), "uk")
 
     def test_released_vits_packs(self):
-        self.assertIn("en-jenny_dioco-medium", speed.released_vits_packs(REPO))
-        self.assertNotIn("uk-lada-x_low", speed.released_vits_packs(REPO))
+        self.assertEqual(["zh-chaowen-medium"], speed.released_vits_packs(REPO))
 
 
 class BaselineTest(unittest.TestCase):

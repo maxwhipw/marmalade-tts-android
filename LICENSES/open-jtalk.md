@@ -1,5 +1,8 @@
 # Open JTalk (Japanese phonemizer) — third-party license notice
 
+> **Removed in #235.** Open JTalk and MeCab are no longer compiled into the APK. Versions up to 1.3.x compiled it in, so this
+> notice stays as the record.
+
 Like espeak-ng, **Open JTalk is compiled directly into the APK** as native
 code. Its vendored C/C++ sources live in
 `app/src/main/cpp/openjtalk/` and are statically linked into

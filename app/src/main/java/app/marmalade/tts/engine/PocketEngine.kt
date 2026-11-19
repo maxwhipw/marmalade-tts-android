@@ -303,10 +303,10 @@ open class PocketEngine(
     private val voiceEmbeddings: ConcurrentHashMap<String, FloatArray> = ConcurrentHashMap()
 
     /**
-     * P-D: async warmup. See KittenDirectEngine for the rationale —
-     * Pocket's warmup is heavier (~1-2 s, runs a real 2-frame AR step
-     * + mimi decode), so hiding it behind the Speak-screen mount → tap
-     * gap is the highest-impact engine of the three.
+     * P-D: async warmup. The engine reports "loaded" as soon as its sessions
+     * are ready, and the warmup (~1-2 s, a real 2-frame AR step + mimi
+     * decode) runs in the gap between the Speak screen's eager preload and
+     * the Speak tap. Tracked so a release can cancel it mid-flight.
      */
     private val warmupScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var warmupJob: Job? = null
@@ -411,7 +411,7 @@ open class PocketEngine(
         // at the END. ensureModelLoaded's unlocked fast path treats
         // env != null as "fully loaded", so an early publish let a
         // concurrent first synth see a half-loaded engine ("bundle
-        // missing after load"). Same rationale as KittenDirectEngine.doLoad.
+        // missing after load").
         val ort = OrtEnvironment.getEnvironment()
         bundle = PocketBundle.load(File(engineDir, "bundle.json"))
         check(encodesVoices || !PocketVoiceFiles.hasEncoder(engineDir, bundle!!)) {
@@ -514,7 +514,8 @@ open class PocketEngine(
         // warmupSynth reads [env] itself.
         env = ort
 
-        // P-D: warmup runs async — see KittenDirectEngine for details.
+        // P-D: warmup runs async, so a Speak tap that lands first waits
+        // briefly on synthLock instead of on the whole load.
         warmupJob = warmupScope.launch {
             synthLock.withLock { warmupSynth() }
         }
@@ -682,8 +683,8 @@ open class PocketEngine(
         expressiveness: Float?,
         sentencePauseMs: Int,
     ): SynthAudio = withContext(Dispatchers.Default) {
-        // Pocket does its own phonemization upstream of ORT; the espeak
-        // language knob doesn't apply.
+        // Pocket does its own phonemization upstream of ORT; the
+        // phonemization-language knob doesn't apply.
         val parts = ArrayList<ShortArray>()
         var sampleRate = 0
         synthesizeStream(
@@ -729,7 +730,8 @@ open class PocketEngine(
     ): Flow<SynthAudio> = channelFlow {
         // Marked audio is heard later than emitted (#163): the horizon allows for it.
         horizon.delayedBy(MarkingDelay.of(coroutineContext))
-        // TTFA diagnostic — see KittenDirectEngine for the rationale.
+        // TTFA diagnostic: split the load wait from the first render, so a
+        // cold start's load + warmup shows up apart from synthesis.
         val streamStartNs = System.nanoTime()
         ensureLoadedSuspending()
         val loadWaitMs = (System.nanoTime() - streamStartNs) / 1_000_000

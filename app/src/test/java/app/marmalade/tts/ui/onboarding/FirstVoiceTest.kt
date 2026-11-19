@@ -1,6 +1,5 @@
 package app.marmalade.tts.ui.onboarding
 
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VitsVoiceCatalog
@@ -13,21 +12,20 @@ import org.junit.Test
 /** The voice step's ordering and the first alias's name (#87). */
 class FirstVoiceTest {
 
-    private val kitten = KittenDirectVoiceCatalog.ENGINE
     private val pocket = PocketVoiceCatalog.ENGINE
     private val vits = VitsVoiceCatalog.ENGINE
 
     @Test
-    fun `kitten lists its best-first order, so Rosie is the default`() {
+    fun `English Pocket lists its catalog order, so its first voice is the default`() {
         val groups = firstVoiceGroups(
-            voices = KittenDirectVoiceCatalog.voices.reversed(),
-            engineOrder = listOf(kitten),
+            voices = PocketVoiceCatalog.voices.reversed(),
+            engineOrder = listOf(pocket),
             languages = listOf(Locale.US),
-            recommendedEngines = setOf(kitten),
+            recommendedEngines = setOf(pocket),
         )
 
-        assertEquals(KittenDirectVoiceCatalog.voices.map { it.id }, groups.single().voices.map { it.id })
-        assertEquals("Rosie", groups.defaultVoice()?.displayName)
+        assertEquals(PocketVoiceCatalog.voices.map { it.id }, groups.single().voices.map { it.id })
+        assertEquals(PocketVoiceCatalog.voices.first().id, groups.defaultVoice()?.id)
         assertTrue(groups.single().isRecommended)
     }
 
@@ -40,7 +38,7 @@ class FirstVoiceTest {
                 voice("k:us2", name = "Us Two"),
                 voice("k:gb1", name = "Gb One", language = "en-GB"),
             ),
-            engineOrder = listOf(kitten),
+            engineOrder = listOf(pocket),
             languages = listOf(Locale.UK),
             recommendedEngines = emptySet(),
         ).single().voices
@@ -51,27 +49,27 @@ class FirstVoiceTest {
     @Test
     fun `a phone language no engine speaks keeps the engine order`() {
         val groups = firstVoiceGroups(
-            voices = KittenDirectVoiceCatalog.voices + PocketVoiceCatalog.voices,
-            engineOrder = listOf(kitten, pocket),
+            voices = VitsVoiceCatalog.voices + PocketVoiceCatalog.voices,
+            engineOrder = listOf(pocket, vits),
             languages = listOf(Locale.GERMANY),
             recommendedEngines = emptySet(),
         )
 
-        assertEquals(listOf(kitten, pocket), groups.map { it.engine.name })
-        assertEquals("Rosie", groups.defaultVoice()?.displayName)
+        assertEquals(listOf(pocket, vits), groups.map { it.engine.name })
+        assertEquals(PocketVoiceCatalog.voices.first().id, groups.defaultVoice()?.id)
     }
 
     @Test
     fun `a German and English user leads with Pocket German, then English Pocket`() {
         val german = PocketLanguages.GERMAN
         val groups = firstVoiceGroups(
-            voices = PocketVoiceCatalog.voices + german.voices + KittenDirectVoiceCatalog.voices,
-            engineOrder = listOf(kitten, PocketVoiceCatalog.ENGINE, german.engine),
+            voices = PocketVoiceCatalog.voices + german.voices + VitsVoiceCatalog.voices,
+            engineOrder = listOf(vits, PocketVoiceCatalog.ENGINE, german.engine),
             languages = listOf(Locale.GERMANY, Locale.US),
             recommendedEngines = setOf(german.engine, PocketVoiceCatalog.ENGINE),
         )
 
-        assertEquals(listOf(german.engine, kitten, PocketVoiceCatalog.ENGINE), groups.map { it.engine.name })
+        assertEquals(listOf(german.engine, vits, PocketVoiceCatalog.ENGINE), groups.map { it.engine.name })
         // Its first voice: German's featured native speaker (#175).
         assertEquals(german.voices.first().id, groups.defaultVoice()?.id)
         assertEquals(listOf(true, false, true), groups.map { it.isRecommended })
@@ -82,31 +80,32 @@ class FirstVoiceTest {
         val voices = firstVoiceGroups(
             voices = VitsVoiceCatalog.voices,
             engineOrder = listOf(vits),
-            languages = listOf(Locale("uk", "UA"), Locale("sv", "SE")),
+            languages = listOf(Locale("uk", "UA"), Locale.CHINA),
             recommendedEngines = setOf(vits),
         ).single().voices
 
         val ukrainian = voices.takeWhile { it.languageCode == "uk-UA" }
         assertEquals(VitsVoiceCatalog.voices.count { it.languageCode == "uk-UA" }, ukrainian.size)
-        assertEquals("then the Swedish voices", "sv-SE", voices[ukrainian.size].languageCode)
+        assertEquals("then the Chinese voice", "zh-CN", voices[ukrainian.size].languageCode)
     }
 
     @Test
     fun `voices of engines outside the order or the catalog are left out`() {
         val stray = voice("cloud-api:openai:tts-1:alloy", engine = "cloud-api", name = "alloy")
         val groups = firstVoiceGroups(
-            voices = KittenDirectVoiceCatalog.voices + stray,
-            engineOrder = listOf(kitten, "cloud-api"),
+            voices = PocketVoiceCatalog.voices + stray,
+            engineOrder = listOf(pocket, "cloud-api"),
             languages = listOf(Locale.US),
             recommendedEngines = emptySet(),
         )
 
-        assertEquals(listOf(kitten), groups.map { it.engine.name })
+        assertEquals(listOf(pocket), groups.map { it.engine.name })
     }
 
     @Test
     fun `nothing installed gives no groups and no default`() {
-        val groups = firstVoiceGroups(emptyList(), listOf(kitten), listOf(Locale.US), setOf(kitten))
+        // #235: nothing is installed out of the box (no built-in voice).
+        val groups = firstVoiceGroups(emptyList(), listOf(pocket), listOf(Locale.US), setOf(pocket))
         assertTrue(groups.isEmpty())
         assertEquals(null, groups.defaultVoice())
     }
@@ -120,7 +119,7 @@ class FirstVoiceTest {
         assertEquals("default", aliasNameFor(voice("x:?", name = "(?)")))
     }
 
-    private fun voice(id: String, engine: String = kitten, name: String, language: String = "en-US") = VoiceMeta(
+    private fun voice(id: String, engine: String = pocket, name: String, language: String = "en-US") = VoiceMeta(
         id = id,
         engine = engine,
         displayName = name,

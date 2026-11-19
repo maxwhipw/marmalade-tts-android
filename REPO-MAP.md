@@ -11,6 +11,9 @@
 > - Swept for Kokoro's removal (#209, 1.4.0, 2026-11-15): no Kokoro code
 >   is left; a remaining "Kokoro" is history, a retired id
 >   (`data/RetiredKokoro.kt`) or Venice's hosted cloud model.
+> - Swept for Kitten's and espeak-ng's removal (#235, 2026-11-18): no
+>   Kitten, espeak-ng, Open JTalk or native code is left and the APK is MIT;
+>   a remaining "Kitten" is history or a retired id (`data/RetiredKitten.kt`).
 
 ## In one sentence
 
@@ -40,10 +43,10 @@ Unit tests run per flavor: `testFdroidDebugUnitTest` and
 `robolectric-*` dirs per run, which a killed or starved JVM leaves
 behind, stay out of marmalade's shared `/tmp` tmpfs, and each run sweeps
 the previous run's leftovers. A fresh worktree has no
-`local.properties` and no espeak-ng checkout: build with
-`ANDROID_HOME=$HOME/Android/Sdk` and run
-`git -c protocol.file.allow=always submodule update --init third_party/espeak-ng`
-first (the shared submodule URL points at the main checkout's copy).
+`local.properties`: build with `ANDROID_HOME=$HOME/Android/Sdk`. There is
+no native code, CMake build or submodule since #235; `ndkVersion` stays
+pinned only because AGP strips ONNX Runtime's prebuilt `.so` files with it
+(F-Droid compares those bytes).
 
 Robolectric runs the real `MarmaladeTtsApplication` unless a test's
 `@Config(application = …)` says otherwise, and its `onCreate` seeds
@@ -109,11 +112,11 @@ put in). System-TTS path only; the in-app reader's segment scheduling isn't
 measured. **Every row checks which voice spoke it** (#50): the TTS service
 logs `onSynthesizeText: asked=… voice=… engine=… speed=… effectBlocks=…` at
 Info (R8 keeps it), and a row fails unless the voice it asked for spoke it at
-its rate with no effect (`routing.py`). A request for Kitten Bella, the
-advertised default, reads as an auto-filled echo and goes to the primary
-alias: on the rc that is Pocket, so until #50 every "Kitten" row was Pocket
-(the "Kitten 0.45 vs predicted 0.25" gap). No row asks for Bella now (smoke
-takes Bruno, speed Leo). **Which cores it measures:** Android's TTS manager
+its rate with no effect (`routing.py`). A request for the advertised default
+(English Pocket's Mary since #235, Kitten's Bella before) reads as an
+auto-filled echo and goes to the primary alias, so no row asks for it (speed
+takes Alba). The gate also fails an APK with any espeak/Open JTalk/MeCab
+entry (`gpl_leftovers`, #235: the APK must stay MIT). **Which cores it measures:** Android's TTS manager
 (system_server) binds the engine for every client with
 `BIND_SCHEDULE_LIKE_TOP_APP` (`dumpsys activity services`: client `system`,
 flags `0x80001`, "SLTA"), so system TTS runs on the `top-app` cpuset, X1 cores
@@ -125,8 +128,9 @@ too, and `REFERENCE_COST` predicts that path. README next to the script.
 
 **Network smoke (#127), also per release:** `scripts/release-smoke/network-smoke.py`
 runs the rc on a fresh emulator (root: iptables owner counter, CONNMARK, packet
-capture; the 6a can't, DNS leaves from netd, not the app's UID) through the setup
-guide, the Speak tab and every Kitten voice offline, and fails on any packet or
+capture; the 6a can't, DNS leaves from netd, not the app's UID): setup downloads
+English Pocket first, then the setup guide, the Speak tab and three English
+Pocket voices run offline, and it fails on any packet or
 connection from the app's UID or any non-system DNS lookup in that window.
 `-PsmokeRelease` builds carry x86_64 for it.
 
@@ -157,7 +161,7 @@ app/src/main/
     audio/            Synthesis pipeline + audio effects
     data/             Room DB + DataStore Prefs + voice catalogs
     di/               Hilt DI graph (single AppModule)
-    engine/           TtsEngine + EngineRegistry; kitten/, pocket/, vits/, api/ (cloud)
+    engine/           TtsEngine + EngineRegistry; pocket/, vits/, api/ (cloud)
     install/          EngineCatalog + EngineInstaller (HTTP + tar.gz/tar.bz2)
     preprocessing/    Text rules + emoji prosody + ProsodyApplier
     service/          TTS service, foreground synth, helpers
@@ -233,12 +237,14 @@ app/src/main/
   marmalade-stt-android (#138, its ARCHITECTURE D3); the guards follow its #145
   and #151 (ported in #149).
   Models download separately per engine (setup recommends one per
-  device: see "Engine speed + recommendation"). On-device engines: Kitten
-  (`kitten-direct-v0_8`, English), Pocket TTS English plus one Pocket engine
-  per language (de fr es pt it nl hi ja, "Pocket languages" below) and VITS
-  Marmalade packs; cloud voices go through `cloud-api-v1`. Kokoro and Kokoro
-  German were removed in 1.4.0 (#209; their ids live on only in
-  `data/RetiredKokoro.kt`, see "Retired voices").
+  device: see "Engine speed + recommendation"). **The APK bakes in no
+  engine** (#112, #235): a fresh install has no voice, and Android's own
+  system voice covers accessibility until the user downloads one. On-device
+  engines: Pocket TTS English plus one Pocket engine per language (de fr es
+  pt it nl hi ja, "Pocket languages" below) and VITS Marmalade packs; cloud
+  voices go through `cloud-api-v1`. Kokoro and Kokoro German were removed in
+  1.4.0 (#209), Kitten in #235; their ids live on only in
+  `data/RetiredKokoro.kt` / `data/RetiredKitten.kt` (see "Retired voices").
 
 ## Key files by concern
 
@@ -369,7 +375,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
 ### Engines
 - `engine/EngineRegistry.kt` — **the one `engineName → TtsEngine` table**
   (2026-09-29). Name narrowing (`knownEngineOrDefault`, `engineNameFor`,
-  unknown → `DEFAULT_ENGINE`, Kitten), system TTS's narrower set
+  unknown → `DEFAULT_ENGINE`, English Pocket: a routing answer only, it may
+  not be installed, and then system TTS answers "no voice yet"), system TTS's narrower set
   (`SYSTEM_TTS_ENGINE_NAMES`: developer-only engines never offered to other
   apps), `onDevice` (all but cloud: residency, native-handle release,
   "release all") and `warmable` (on-device minus developer-only). A new
@@ -386,17 +393,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   small student is only as good as the front end it was distilled on**,
   check that before blaming the model.)
   Streaming was prototyped here as dev engines (Kitten #3 "D1a", Kokoro #5
-  "D1c"); since #10 that is how **KittenDirect itself renders** (see
-  "Kitten streams" below). On the phone each generator
-  call carries ~120 ms of fixed overhead, which is why slices double up to
-  4 s instead of staying at 1 s (#5, #9). **Intra-op spinning helps the split
-  path only** (#5, measured on Kokoro, 2026-10-07: streamed first audio
-  median/worst 1.36 s / 2.3 s → 0.94 s / 1.38 s with spin; the unsplit model
-  gained nothing). The planner and every
-  slice are many short ORT calls, and sleeping pool threads pay a wake-up on
-  each. #13 measured spinning's cost in process CPU time over a 6-minute
-  screen-off read: +2.5% (within run-to-run noise), so Kitten's generator
-  spins (its planner doesn't).
+  "D1c", both engines gone). On the phone each generator call carried
+  ~120 ms of fixed overhead, which is why streamed slices doubled up to 4 s
+  instead of staying at 1 s (#5, #9). **Intra-op spinning helps a split
+  (many short ORT calls) path only** (#5, measured on Kokoro: streamed first
+  audio median 1.36 s → 0.94 s with spin; the unsplit model gained nothing);
+  its CPU cost over a 6-minute screen-off read was +2.5%, within noise (#13).
 - **Debug-only model timing (`devbench/OnnxBenchService`, issue #12 "X1")**:
   times ANY `.onnx`/`.ort` file with no engine around it, silently (outputs
   are dropped). One adb start = one line of `files/x1/specs.txt` = one
@@ -418,12 +420,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   services share. **Findings to know before touching an engine's
   session setup** (X1, Pixel 8a, measurement only; results lab
   `tts-training-research/x1-results-lab.html`):
-  - XNNPACK keeps a separate weight copy per reuse of a shared layer:
-    ALBERT on XNNPACK is +280 MB against +35 MB on the plain CPU EP, which
-    is most of Kitten's 364 MB. XNNPACK was also slower than the CPU EP for
-    all 21 models tried. **Applied in #13 "A"**: Kitten's planner left
-    XNNPACK.
-  - With prepacking off, the XNNPACK planner SIGSEGVs in ORT 1.26.
+  - XNNPACK keeps a separate weight copy per reuse of a shared layer
+    (ALBERT: +280 MB against +35 MB on the plain CPU EP), and was slower than
+    the CPU EP for all 21 models tried; with prepacking off it SIGSEGVs in
+    ORT 1.26.
   - 4 intra-op threads ran Kitten's generator 1.8× faster than the 5 that
     `CpuClusterDetector` picked. **Why (#13 "C")**: a screen-off reader is a
     foreground service, and the 8a's `foreground` cpuset is CPUs 0–7 (the
@@ -446,39 +446,19 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     the debug benchmark, so the Play release build (neither) hides the
     Settings → Advanced row (`AppRoot` passes `onNavigateToAdvanced = null`).
   - A fresh or idle process's first ~1 s of calls costs +40–85 ms each.
-  - An arena shrink after each run halves the generator's peak RAM.
-    **Applied in #13 "B"** (`OrtRunAbort(shrinkArena)`, Kitten's generator).
+  - An arena shrink after each run halved Kitten's generator's peak RAM
+    (#13 "B", `OrtRunAbort(shrinkArena)`; no engine asks for it since #235).
     Never in a 32-bit (armeabi-v7a) process: ORT builds no CPU arena there,
-    and a run asking to shrink one fails with ORT_INVALID_ARGUMENT, so every
-    Kitten synth failed on those phones up to 1.3.4 (#216, GitHub #45).
+    and a run asking to shrink one fails with ORT_INVALID_ARGUMENT (every
+    Kitten synth failed on those phones up to 1.3.4, #216, GitHub #45);
     `arenaShrinkList` drops the request there. Reproduce 32-bit on the 6a
     with `adb install --abi armeabi-v7a` (it runs 32-bit apps; the 8a can't).
-  - **A/B in one APK (#13)**: debug builds read session knobs from
-    `files/dev/engine-knobs.properties` at engine load (`EngineDevKnobs`;
-    the release twin returns null): `threads`, `shrink=false`,
-    `kitten.plannerXnnpack=true`.
+  - **A/B in one APK (#13)**: debug builds read knobs from
+    `files/dev/engine-knobs.properties` (`EngineDevKnobs`; the release twin
+    returns null): `threads`, `chunkMode`, the `watermark*` knobs, `topAppHold=off`.
     `EngineBenchService --ez exit true` gives each run a fresh process and
     logs peak PSS, VmHWM, process CPU time and battery charge per run. Driver:
     `~/coding/scratch/lean-engines/bench.py`.
-- **Kitten's planner runs a trained small text encoder, not ALBERT**
-  (issue #14 "X2" trained it, #17 put it in the app): a 4-layer width-256
-  encoder (3.4M weights, X1's `te-d256` shape; ALBERT + `bert_encoder` was
-  5.8M) maps the same token ids to the same `d_en` that Kitten's duration
-  and F0/N predictors consume; everything else in `kitten.onnx` stays.
-  `split.py`'s `with_student` swaps it in by graph surgery (its output
-  replaces `/bert_encoder/Add_output_0`, names prefixed `x2/`, opset 17 →
-  20), so the planner is deterministic from `kitten.onnx` + `student.onnx`
-  (both sha-pinned). Desktop parity with #14's PyTorch path is exact
-  (durations identical on all 136 B1 cases, F0 within 3e-4 Hz); vs ALBERT
-  0.108 frames/token (90% identical), F0 5.3 Hz, streamed Whisper WER
-  4.46% vs 4.33% (all number/spelling formatting). `genstats/` was
-  recomputed with the new planner. The student must see exactly the app's
-  Kitten token ids (it was trained on them), and its position table caps
-  inputs at 512 tokens like ALBERT's (`x2//pos/Gather` errors past it).
-  A dynamic-int8 student passes the same lines (4 MB vs 13.5 MB) but is
-  not shipped (#17 report). Weights, training, ONNX export:
-  `~/coding/scratch/x2-encoder/`; #17 parity/WER/bench scripts:
-  `~/coding/scratch/kitten-small-planner/`.
 - **ORT's `session.intra_op_thread_affinities` ids are 1-based** ("6;7;8"
   = CPUs 5–7), found while tuning Kokoro's planner (#16, #25; removed in
   #209). Kokoro's planner study (int8 ALBERT, an English student encoder)
@@ -486,8 +466,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
 - **Debug-only pickable engines (`BuildTypeEngines`, issue #9)**: a
   prototype engine can be made selectable like any other voice in the DEBUG
   build (aliases, the picker, the primary alias that system TTS uses). None
-  is listed today: "Kitten Nano (streaming)" retired in #10 and "Kokoro
-  (streaming)" (`kokoro-stream-dev`) in #13 "E". The seam is
+  is listed today ("Kitten Nano (streaming)" retired in #10, "Kokoro
+  (streaming)" (`kokoro-stream-dev`) in #13 "E"). The seam is
   `engine/BuildTypeEngines.kt`, one file per build type: `src/debug/` lists
   the engines, their voice rows, labels and an on-disk check, and binds the
   instances into `EngineRegistry`'s `Set<TtsEngine>` (Hilt `@ElementsIntoSet`);
@@ -509,9 +489,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `Retirement(target, fallbacks)` per retired id (`data/RetiredEngines.kt`;
   Pocket/VITS tables are plain id → id, wrapped there). The target may be on
   another engine; `Retirement.resolve(canSpeak)` takes the first of target +
-  fallbacks + `Retirement.LAST_RESORT` (Kitten Rosie, so nothing goes silent
-  while Kitten is installed) this install can speak (`canSpeakOnDisk`:
-  engine dir, a Pocket voice's own files, a VITS pack dir), else the target.
+  fallbacks this install can speak (`canSpeakOnDisk`: engine dir, a Pocket
+  voice's own files, a VITS pack dir), else the target. There is no last
+  resort since #235 (it was Kitten Rosie): with nothing speakable the target
+  stands and the voices-changed card offers its download.
   `migrateRetiredVoices` applies the resolved map on every start, release
   too, after the reseed: it records the moves FIRST (crash-safe, idempotent),
   then aliases keep their ids and move with `VoiceAliasDao.repointVoice`
@@ -532,8 +513,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     voice, so its VCTK ids go to production Pocket's Mary, #198). Each falls
     back to the engine's default when the target's files are missing (a v21
     English Pocket has no Mary), but a woman's target never to a man's voice
-    (`PocketLanguages.fallbackKeysFor`: Mary, then Jenny, then Kitten Rosie,
-    instead of Alba). A library voice retiring to null takes each engine's
+    (`PocketLanguages.fallbackKeysFor`: Mary, then Jenny, instead of Alba). A library voice retiring to null takes each engine's
     default, so `sync_library.py` allows null only for a man's voice.
     `PocketEngine.voiceToRender` also maps a retired key itself
     (`PocketVoiceCatalog.liveVoiceKey`).
@@ -545,36 +525,66 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     data-curator's clear list (2026-11-14): a native where one exists, else
     the closest language's speaker (Nicola → Edresson on Pocket Italian, Dora
     → Rita on Pocket Portuguese). English → Pocket
-    by accent and gender (US women Mary, US men Stephen, UK women Jenny, UK
-    men Ramone); Spanish, French, Italian, Portuguese, Hindi, Japanese and
+    by gender, men by accent too (women Mary, since Pocket's Jenny is parked
+    for her licence terms; US men Stephen, UK men Ramone); Spanish, French, Italian, Portuguese, Hindi, Japanese and
     German → their Pocket engine; all eight Mandarin, men too → the VITS
     Chaowen pack (the one consented Mandarin voice). A pick changes on one
     line there (#213's lab). `retirements` derives the fallbacks by rule:
-    English Pocket's other donor of the gender (Jenny/Mary; Javert for a
-    man), then Kitten Rosie/Bruno, never Alba for a woman (#198: Alba is
-    male-voiced, ~140 Hz median F0, Kyutai's "m"); another Pocket engine's
-    same-gender `fallbackKeysFor`; none for Chaowen. `RetiredEnginesTest`
+    English Pocket via `englishPocketRetirement` (Javert for a man, none for
+    a woman, never Alba: #198, Alba is male-voiced, ~140 Hz median F0,
+    Kyutai's "m"); another Pocket engine's same-gender `fallbackKeysFor`;
+    none for Chaowen. `RetiredEnginesTest`
     checks the table's properties (language engine, gender, target offered,
     never Alba).
     A Pocket catalog's own retirement falls back through `pocketRetirement`
     (`PocketLanguages.fallbackKeysFor`: the engine's default, same gender).
-  - VITS: the Norwegian NVCC pack left `VoicePackCatalog` (#160); its ten
-    ids go to the VITS default (Jenny) via `VitsVoiceCatalog.retiredVoices`,
-    and `MarmaladeTtsApplication.deleteRetiredPacks` removes a copy left on
-    disk (`VitsVoiceCatalog.RETIRED_PACK_IDS`), since no screen lists it.
+  - Kitten (`kitten-direct-v0_8`), removed in #235 (Max, 2026-11-18: no
+    built-in voice): `data/RetiredKitten.kt` keeps the engine ids and
+    `TARGETS` (women → Mary, men → Ramone, via `englishPocketRetirement`:
+    men fall back to Javert). **Every row is pending Max** (#213's
+    proposals). Kitten Mini (`kitten-direct-mini-v0_8`, retired in
+    1.0.0-beta.1) is first moved onto Kitten's ids by `migrateRetiredEngines`
+    (`RetiredKitten.MINI_ENGINE to ENGINE`), then on to Pocket.
+  - VITS (`VitsVoiceCatalog.retiredVoices`): the Norwegian NVCC pack (#160,
+    consent); in #235 the Jenny (Dioco) pack → Mary (pending Max), the x_low
+    Ukrainian Lada → `uk-ukrainian_tts-medium#0`, and the other espeak-mode
+    test packs (Icelandic ×4, Swedish NST, Kazakh ISSAI; NVCC too) → English
+    Pocket's default. `MarmaladeTtsApplication.deleteRetiredPacks` removes a
+    copy left on disk (`VitsVoiceCatalog.RETIRED_PACK_IDS`), since no screen
+    lists it.
   - Removed engines' downloads: `RetiredEngineFiles.delete(filesDir)`
-    (`RetiredEngines.kt`; today `RetiredKokoro.ENGINES`) deletes
-    `engines/<engine>` and every `<engine>.*` sibling (the installer's
-    `.tmp`, `.archive.tmp`, `.old`), called by `MarmaladeTtsApplication` on
-    every start right after `deleteRetiredPacks()`, once the voice moves
-    have run. Logs `deleted retired engine files: N bytes`; no UI text.
+    (`RetiredEngines.kt`; `RetiredKokoro.ENGINES + RetiredKitten.ENGINES`)
+    deletes `engines/<engine>` and every `<engine>.*` sibling (the
+    installer's `.tmp`, `.archive.tmp`, `.old`), and `deleteEspeakData` the
+    `files/espeak-ng-data` tree 1.3.x unpacked; both run in
+    `MarmaladeTtsApplication` on every start right after
+    `deleteRetiredPacks()`, once the voice moves have run. Logs `deleted
+    retired engine files: N bytes`; no UI text.
+
+  **First voice (#235).** With no on-device engine installed
+  (`FirstVoice.needed`: any `EngineCatalog.all` engine counts, VITS packs
+  included), Speak shows `FirstVoicePrompt` above the voices-changed card
+  (hidden while that card offers a download), and
+  `service/PackageReplacedReceiver` (MY_PACKAGE_REPLACED) posts
+  `FirstVoiceNotification` once. Both download `FirstVoice.engineFor(system
+  language)` (Pocket for it, else English Pocket) through
+  `FirstVoiceDownloads`, a singleton with its own scope so leaving Speak
+  doesn't cancel it. The notification starts MainActivity through the
+  non-exported alias `app.marmalade.tts.FirstVoiceEntry` (the reader's
+  #128 pattern), so another app's intent to the exported activity can't
+  start a download. No relay to another engine and no unasked download (Max,
+  2026-11-18): TalkBack on Marmalade with no voice is silent until then.
 
   The voices-changed card (`ui/screen/VoiceChangeNotice.kt`) offers what a
   waiting voice needs by `voiceChangeDownloadKey`: a VITS voice's pack
   (`EngineInstaller.installPack`; the VITS engine is only its packs, so an
   installed English pack doesn't bring Chaowen), else the engine. An
   intended voice whose engine is installed but lacks the voice (an old
-  Pocket without Mary) gets a plain line and no download.
+  Pocket without Mary) gets a plain line and no download. A move whose old
+  voice's engine left the app (Kitten, the #235 VITS packs:
+  `leftWithItsEngine`) carries `VoiceChangeReason.ENGINE`: its own body line
+  ("no longer includes the engine some of your voices used"), never worded
+  as a consent removal.
 
   `allRetirements` (`RetiredEngines.kt`) is the union start-up applies;
   `liveVoiceId(id, filesDir)` is the runtime mapping, used at every dispatch
@@ -601,15 +611,15 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   a screen reading in between sees moves no alias uses yet. A move onto
   another engine that isn't installed adds that engine's download (size
   first, then the installer's progress); a move within an uninstalled engine
-  doesn't. A move on a fallback whose `intended` engine is missing (#171:
-  Rosie until Pocket brings Mary) names both voices and offers the intended
+  doesn't. A move on a fallback whose `intended` engine is missing (#171)
+  names both voices and offers the intended
   engine, saying the voice speaks meanwhile; the install's hook then moves
   the voice on and the line follows the rewritten record. "Choose another voice" opens the alias's editor with the picker
   up (from Speak via the Aliases entry's `savedStateHandle`
   `chooseVoiceFor`), or Voices for the default voice. With no primary,
   English system TTS defaults to `PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID`
-  (one constant, Max's pick), then Kitten's; `EngineRecommender.candidates`
-  is Pocket then Kitten. The installer's Pocket layout
+  (Mary; one constant, Max's pick, the app-wide default voice since #235).
+  The installer's Pocket layout
   check requires a WAV per offered voice only (per engine: the clean twin
   checks its own list). Consent rule: a shipped voice needs its speaker's
   agreement to becoming an app voice (Max, 2026-11-09); open or
@@ -800,8 +810,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `spanish-limaperu`, `thepolishdane`, `floyd2026`; the published
   `voice-donations/<donor>.wav`, unchanged) and jenny (Jenny (Dioco)
   dataset, custom licence: the name must keep "Jenny", and "Jenny (Dioco)"
-  where practical; shown as "Jenny (Dioco)", the VITS pack's as "Jenny
-  (Dioco, VITS)" (#64); a 17 s reference:
+  where practical; shown as "Jenny (Dioco)" (#64); a 17 s reference:
   three whole recipe clips, `~/coding/scratch/pocket-v27-38/src/mkref-jenny.sh`;
   #30's 26 s `refs/jenny.wav` OOM-killed the emulator on first use, see
   the encoder-memory note below). Adding a voice since #175 = data-curator
@@ -860,38 +869,13 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   Ineedthisnow = Chike, Yesid = Yesid, Jeremy_Q = Jeremy; and the
   CC-BY-SA picks G, H, J from #30's lab (OpenSLR 83 Scottish female,
   Irish male; OpenSLR 70 Nigerian male), CC0-only for now.
-- **Kitten streams** (issue #10, `engine/kitten/KittenDirectEngine.kt`):
-  the bundle (a download, engines release v31; the APK carried it up to
-  1.3.x, #112) is `planner.onnx` + `gen.onnx` + `genstats/<voice>.bin`
-  + `voices/<voice>.bin`, cut from upstream's `kitten.onnx` by
-  `scripts/kitten-stream/split.py` (the text encoder is the X2 student
-  since #17, Kitten's other weights unchanged; `verify.py` checks the split
-  is exact, slices join at >120 dB SNR, the fixed norm statistics sit at
-  Kitten's own run-to-run noise, ~0.6 dB mel, and prints the student's
-  timing/pitch distance from ALBERT). The bundle's `SHA256SUMS` is its
-  **content fingerprint**: its sha256 is `KITTEN_DIRECT`'s
-  `EngineArchive.contentFingerprint`, and an install whose own copy hashes
-  to it counts as current whatever its install meta says (1.3.x copied
-  Kitten from the APK and recorded v22's sha; `checkInstallMeta` and
-  start-up's `installedBundles`, the `EngineBundle` lines the release gate
-  reads, both re-stamp it, #179). `KittenDownloadTest` pins the fingerprint to the archive.
-  Each clause chunk is planned ONCE (style row, durations, pitch, decoder
-  front, harmonic source), then the generator renders its speech frames in
-  slices of 0.5 s, 1 s, doubling to 4 s with 4 frames of context
-  (`KittenStreamSlicing`), each sent as its own `SynthAudio`. Every planner
-  and slice run goes through `AbortableInference`; `synthLock` is held per
-  ORT call, never across a send. No non-streaming mode (one slice costs what
-  the unsplit model did; each extra slice ~120 ms on an 8a). Clause chunking
-  (F rules) stays: it is prosody, not latency. The layout check rejects the
-  pre-1.2 `kitten.onnx` layout (and the v22 download, which still had it);
-  an older Kitten (old/missing `SHA256SUMS`) shows as Outdated and updates
-  by download. `scripts/kitten-stream/pack.py` packs a bundle directory and
-  its `SHA256SUMS` reproducibly (no espeak-ng-data); the files are in the
-  v31 archive and at `v1.3.3:app/src/main/assets/engines-seed/`. Only a piece's first slice
-  is a `SynthAudio.resumePoint` (see the Narrator's resume points).
+- **Kitten** (`kitten-direct-v0_8`, KittenML's Nano 0.8 through espeak-ng,
+  English) was the small streaming engine until #235 removed it with espeak;
+  its design (planner/generator split, X2 student encoder, slice doubling)
+  is in git history before #235 and `v1.3.3`, its ids in `data/RetiredKitten.kt`.
 - **Chunk mode: whole pieces when the engine can't keep up** (#54,
-  `engine/ChunkMode.kt`). Per request each streaming engine (Kitten,
-  Pocket) picks a `RenderMode`: chunk mode exactly
+  `engine/ChunkMode.kt`). Per request the streaming engine (Pocket)
+  picks a `RenderMode`: chunk mode exactly
   where the speed-up warning shows (`SpeedPerfWarning.behind`: RTF × playback
   rate > 0.6, else the static speed > 1.35 when nothing is known; while
   `SpeedGuess` is off the warning needs a measured RTF, chunk mode doesn't,
@@ -915,33 +899,18 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   1× → 1.5× and 2×, #55 closed). In chunk mode
   a `PieceGate` holds each piece's slices for `holdMs`: until every slice
   still to render arrives before playback reaches it (estimates from the
-  piece's slice grid and a `SliceCost` fit, Kitten's scaled by
-  how far it has been running behind, `cautiousMs`: the second-worst
-  actual ÷ fit ratio of similar-size slices, at most 1.25, so a slowdown
-  counts and one outlier doesn't; each × 1.1, plus one slice per piece at
-  up to 2× its estimate, `PieceGate.SLOW_SLICE`, #57: once released nothing
-  calls a piece back, and on the 6a the first 2 s slice of a piece (measured
-  on Kokoro) is the noisy one, up to 1.35× the fit where later ones stay within 1.11×; one
-  at ~1.8× stalled a released piece 468 ms, and a margin on every slice big
-  enough for that holds whole sentences near real time; Pocket's gate adds
-  none, its `chunkRest` charges its own slow decode), in audio ms turned
+  piece's slice grid and a `SliceCost` fit; the gate's optional slow-slice
+  margin, `PieceGate.SLOW_SLICE`, #57, was for Kitten/Kokoro, and Pocket's
+  gate passes none: its `chunkRest` charges its own slow decode), in audio ms turned
   into played time at the current rate, against this request's own audio
   still ahead, `PlaybackHorizon.requestRemainingMs`: an earlier request's
   audio may have been flushed by a Stop the engine never hears of, e.g. a
   client flushing an utterance whose render had finished), else until the
   piece is fully rendered: a wait falls before a sentence or clause, never
-  inside one. Kitten uses `TimedPieceGate` (a timer re-checks at
-  the computed moment, `PieceGate.recheck`, and releases unless the slice in
-  flight is already late, in which case its arrival decides) and cut 2 s
-  slices in chunk mode. Those cost one extra generator call per 4 s (~120 ms,
-  ~+0.03 RTF): the engines report it as `SynthAudio.extraRenderMs`, which
-  `SegmentRenderer` leaves out of the measured RTF, so the mode can't feed
-  its own decision. Why 2 s (`KittenStreamSlicing.CHUNK_MODE_MAX_SLICE_FRAMES`):
-  a 4 s last slice needs most of the sentence banked. First try (1.3 margin, release only at a
-  slice, 4 s slices) made Kokoro (then) at 2× on the 6a wait 2.3 s before the long
-  gate sentence, where streaming had stuttered ~1.1 s in all; #54's rule
-  waited ~0.5 s once but stuttered in about 1 take in 6, and with the slow
-  slice allowed for (#57) it waits 1.0–1.3 s once, no stutter in 6 takes.
+  inside one. `TimedPieceGate` (a timer re-check, Kitten's) has no
+  main-code user since #235. `SynthAudio.extraRenderMs` (render time
+  chunk mode adds) is left out of the measured RTF by `SegmentRenderer`, so
+  the mode can't feed its own decision.
   Pocket stays slice-granular (its deadline-cut
   slices are small). Its hold (`PocketStreamPlan.chunkRest`) assumes one
   decode per piece takes `DECODE_SAFETY` (3×) a full slice's, as its cut
@@ -1253,7 +1222,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     Pocket step, digits become words (the models were trained on spelled
     numbers; "18 Uhr" spoke as noise in all six), German through
     `phonemizer/GermanTextNormalizer` (written for Kokoro German, removed in
-    #209; a misaki port that departs from misaki
+    #209; the one file left in `phonemizer/` since #235; a misaki port that departs from misaki
     on purpose since #138: "am vierzehnten März" after am/vom/zum/den…, and
     a yearless "28.02." as a date when a part is zero-padded or a date word
     comes before it, so "Python 3.12." stays a number; its golden vectors in
@@ -1327,10 +1296,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   - **Small Pocket** (#219, `data/SmallPocket.kt`, engine `pocket-tts-en-small`,
     `engine/PocketSmallEngine.kt`): Kyutai's small English models
     (`english_{18m,7m,2m}_2026-10`, pocket-tts 4.x, ungated repo @ a7056f50),
-    the planned Kitten replacement for 1.4.0. **Developer-only and
+    planned as Kitten's replacement (#235 removed Kitten first). **Developer-only and
     F-Droid-only** for now (Play unchanged; not a system-TTS engine; not
     `PocketLanguages.isPocket`, so no routing ranks it); the name ("Pocket TTS
-    7M"), the size and the Kitten voice mapping (#213) are Max's. The
+    7M") and the size are Max's. The
     production `PocketEngine` runs it; every size difference is in the
     download's `bundle.json`, so the size is one value, `SmallPocket.SIZE`
     (7M until Max picks), choosing a download from `SmallPocket.SIZES`, and any
@@ -1418,13 +1387,17 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     the exporter is in `~/coding/scratch/pocket-2026-09/tools/` on the build machine.
 - `engine/vits/` — **VITS Marmalade** (`vits-marmalade-v1`): Piper-class
   checkpoints as downloadable voice packs (`install/VoicePackCatalog.kt`),
-  our own ORT path, no Piper code. The frontend forks on the pack config's
-  `phoneme_type` (`VitsPackConfig.VitsPhonemeType`): `espeak` (IPA,
-  `^ _ (p _)* $`), `text` (graphemes) and, since #173, **`pinyin`**
-  (Mandarin chaowen, `zh-chaowen-medium`):
+  our own ORT path, no Piper code. Two packs (`VoicePackCatalog.all`):
+  Ukrainian `uk-ukrainian_tts-medium` (unreleased) and Chinese Chaowen
+  (released, so the engine's default pack). The frontend forks on the pack
+  config's `phoneme_type` (`VitsPackConfig.VitsPhonemeType`): `text`
+  (graphemes) and, since #173, **`pinyin`** (Mandarin chaowen,
+  `zh-chaowen-medium`). `espeak` (IPA, also upstream's default when the
+  field is absent) is rejected at load since #235; the espeak-mode packs
+  (Jenny, Lada x_low, Icelandic, Swedish NST, Kazakh ISSAI) went with it:
   - `MandarinPinyin.convert(text, PinyinDictionary)` → initial/final/tone
     units; `VitsPhonemeIds.encodePinyin` pads per **syllable**
-    (`^ zh ong 1 _ … 。 _ $`, no pad after `^`), unlike the espeak path.
+    (`^ zh ong 1 _ … 。 _ $`, no pad after `^`).
     Digits through `ChineseNumbers.expand` first; bidirectional maximum
     matching over the pack's `pinyin-zh.txt` (loaded at pack load, ~91k
     rows); 一/不 sandhi but **no 3-3 sandhi** (chaowen's training transcripts
@@ -1456,7 +1429,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     .installLanguageOf`) fetches that language's released pack
     (`VoicePackCatalog.packFor`, `EngineInstaller.install(engine,
     language)`); the engine card's own Install still fetches the default
-    pack (Jenny).
+    pack (Chaowen).
 - **Every engine chunks by characters** (`TextChunker.chunk` /
   `clauseChunks`; Kokoro's token plan, `planByTokens`, went with it). The
   Devanagari danda (`।`, `॥`, and "।।" as one mark; with or without spaces
@@ -1464,10 +1437,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `splitText` and `ArticleCleanup.endsSentence` (#62).
 - **Over-cap chunks**: `audio/TextChunker.splitToFit(text, fits)`
   re-splits a chunk that still overflows an engine's cap (clause
-  punctuation → whitespace → hard cut, nothing dropped). Kitten calls it
-  with a "phonemizes to ≤ cap tokens" predicate (`ipaPieces`) and renders +
-  emits each piece as its own stream chunk, never joined first; VITS
-  (pinyin packs) and cloud use a character predicate.
+  punctuation → whitespace → hard cut, nothing dropped); VITS (pinyin
+  packs) and cloud use a character predicate.
   `TtsEngine.maxInputChars` is the per-engine character cap.
 
 ### Narrator (`playback/`) — the owner of all in-app speech
@@ -1520,8 +1491,8 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   after an interrupting share, rewriting the other sessions on a flushed
   track) goes through `Session.listenerChunk()`, which steps back to the
   last chunk flagged `SynthAudio.resumePoint`. Engines that render whole
-  pieces leave it true; streaming ones flag only a piece's first slice
-  (KittenDirect), so on-device voices resume
+  pieces leave it true; streaming ones flag only a piece's first slice,
+  so on-device voices resume
   at the sentence (or clause) start, never mid-word. The cloud engine flags
   a request's first network buffer: a cloud resume restarts the interrupted
   REQUEST (≤ 1000 chars, usually the paragraph; the MP3 path is one buffer
@@ -1538,7 +1509,8 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   `Narrator.newLoopDispatcher()`, logcat tag `Narrator`) over
   `service/NarratorResolver.kt` (voice once per session: alias / installed /
   explicit / language-aware share, the no-alias fallback, rules, cloud flag;
-  `NarratorPreparer` = rules → emoji strip → per-segment phonemizer language),
+  `NarratorPreparer` = rules → emoji strip → per-segment language; the
+  phonemizer language it also resolves is vestigial since #235),
   `service/NarratorPorts.kt` (`ServiceHost` = "service is foreground now",
   `AudioFocusPort` = one `AudioFocusRequest` per hold, `NarratorStats` = TTFA
   into `VoiceLatencyTracker` + RTF into settings, `NarratorWakeLock`/`WakeLockArm`
@@ -1697,9 +1669,9 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     carries the kind; `ui/screen/EnginesScreen.installFailureText(state)`
     is the one localized rendering (engine cards, pack rows, onboarding).
   - An install is current when its `.install_meta.json` records the
-    catalog's sha (or one of `sameContentAs`), or when its `SHA256SUMS`
-    hashes to the archive's `contentFingerprint` (Kitten copied from the
-    APK by 1.3.x, #112). No engine ships in the APK any more.
+    catalog's sha (or one of `sameContentAs`). No engine ships in the APK
+    (#112, #235); the `contentFingerprint` path for 1.3.x's APK-copied
+    Kitten went with Kitten.
   - A failed download keeps its partial archive for resume
     (`Failed.partialDownloadBytes`); "Remove download" →
     `discardDownload` / `discardPackDownload` deletes it. Stale `*.tmp`
@@ -1781,7 +1753,7 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   describes the model, which stays for #146's devbench and comes back by
   flipping it. While off: setup and the Engines screen recommend by language
   alone (no "May be slow", no speed-picked Recommended: English takes the
-  catalog's static pick, Kitten), and setup runs no phone check
+  catalog's static pick, English Pocket since #235), and setup runs no phone check
   (`LanguageRecommender.recommend(guesses)`, `OnboardingViewModel`); the
   speed-up warning (alias editor, reader) shows only from a measured RTF, and
   not from the static 1.35 rule either (`SpeedPerfWarning.shouldWarn`).
@@ -1791,29 +1763,27 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   TTS never records a measured RTF, so it would stay there. An unused engine
   may therefore play whole pieces unwarned. Each use takes the switch as a defaulted `guesses`
   parameter, so the tests still cover the guessing path; the release gate's
-  speed stage reads the switch from the Kotlin too. The Alias, reader and
-  Engines screens still run the probe (it measures Kitten once, when
-  installed); nothing reads the result while the switch is off.
-- `perf/DeviceCapability.kt` — the probe: Kitten, once downloaded, renders
-  one fixed sentence in the app (onboarding, reader and alias screens ask),
-  stored once per install (`SettingsRepository.kittenRtfMeasurement`;
-  one older than `MEASURED_SINCE_MILLIS` is measured again), plus a Tier-1
-  CPU score from sysfs for when it can't run (null, "no signal", when no
-  policy reports a real `cpuinfo_max_freq`: under 100 MHz counts as none,
-  since the x86_64 emulator's `dummy` driver reports 2 kHz, #77). **Setup on a fresh install
-  has Tier 1 only** (the APK carries no Kitten since #112); an uninstalled
-  Kitten doesn't latch the benchmark as failed, so a later screen measures
-  it once downloaded.
+  speed stage reads the switch from the Kotlin too. Nothing reads the probe
+  while the switch is off.
+- `perf/DeviceCapability.kt` — the probe, `DeviceCapability(settings)`: a
+  Tier-1 CPU score from sysfs (null, "no signal", when no policy reports a
+  real `cpuinfo_max_freq`: under 100 MHz counts as none, since the x86_64
+  emulator's `dummy` driver reports 2 kHz, #77), plus Tier 2, **read only**:
+  the Kitten benchmark RTF a 1.3.x install stored
+  (`SettingsRepository.kittenRtfMeasurement`, ignored if older than
+  `MEASURED_SINCE_MILLIS`). Nothing measures since #235 removed Kitten, but
+  the cost model stays in Kitten-probe RTF units (`DeviceProbe.measuredKittenRtf`,
+  `EngineRecommender.probeKittenRtf`).
 - `perf/EngineRecommender.kt` — every engine's cost is a fixed multiple of
   that probe RTF (`REFERENCE_COST`), measured once on the reference phone
   (Pixel 6a, 2026-10-09, `~/coding/scratch/engine-speed-18/`, lab
   `tts-training-research/engine-speed-lab.html`); borrowed from Marmalade
-  STT's `SpeedBudget`. `recommend(probe, offered)`: the first of
-  `candidates` (Pocket where the build offers it, then Kitten)
-  predicted at RTF ≤ 0.6 (= `SpeedPerfWarning`'s line, so a recommended
-  engine never warns or plays whole pieces at 1.0×; 0.8 before #54) takes the one
-  Recommended pill; others are FINE up to 0.9, then MAY_BE_SLOW; Kitten is
-  never warned. Flavor-aware only through `EngineCatalog.visibleTo`; since
+  STT's `SpeedBudget`. `recommend(probe, offered)` (#235): null without a
+  probe signal or when the build offers no English Pocket, else English
+  Pocket is the recommendation, wearing RECOMMENDED when predicted at
+  RTF ≤ 0.6 (= `SpeedPerfWarning`'s line; 0.8 before #54) and MAY_BE_SLOW
+  past 0.9 (it is the one English engine, so a slow phone gets it too);
+  others are FINE up to 0.9, then MAY_BE_SLOW. Flavor-aware only through `EngineCatalog.visibleTo`; since
   Pocket reached Play (#29) both builds offer the same engines, so a phone
   gets the same pill on either (the Pixel 6a: Pocket, predicted 0.35).
   Pocket's cost (2.39) is the v27 bundle's render, from #38's ABBA against
@@ -1929,8 +1899,8 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   **The costs model the `top-app` cores (#52):** the in-app reader holds a
   TTS session to its own engine while it plays (`TopAppHold`, Known
   quirks), so it renders where system TTS does. #52 re-based every cost by
-  its bench ratio with/without that session (Kitten 0.62, Jenny 0.37,
-  Pocket 1.70; table in the KDoc, Kokoro's rows kept as a record): on the
+  its bench ratio with/without that session (Pocket 1.70; table in the KDoc,
+  Kitten's, Jenny's and Kokoro's rows kept as a record): on the
   6a Kokoro then predicted 0.46 (system TTS measured 0.40–0.43 in #50)
   against 0.97 under the pre-#52 screen-off `foreground` costs. Android 11 and older keep the slow placement
   (no TTS manager service, so no hold) and keep those pre-#52 costs:
@@ -1945,19 +1915,17 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   0–5: no X1); system TTS is bound by system_server with
   `BIND_SCHEDULE_LIKE_TOP_APP` and gets `top-app` (CPUs 0–7) for every
   client, TalkBack included; so does the app in front. Same text, same
-  build: Jenny 0.16 vs 0.08, Kitten 0.24 vs 0.12–0.18 (Kokoro, removed
-  since, 0.97–1.16 vs 0.40–0.43). Fewer threads don't help
+  build (engines removed since): Kokoro 0.97–1.16 vs 0.40–0.43, Kitten
+  0.24 vs 0.12–0.18. Fewer threads don't help
   in `foreground` (#25). Check a process's cpuset with
   `adb shell cat /proc/<pid>/cpuset`. Debug
   `devbench/DevStateService` replays onboarding and forces a probe value
-  (`--ez onboarded false --ef kittenRtf <x>`, <= 0 clears it).
-  **Checking the judgement itself (#146):** `DevStateService --ei
-  kittenProbeRuns <n> [--ez topApp true]` runs the shipped probe
-  (`measureKittenRtf`) n times from a released Kitten (run 0 cold, the rest
-  warm) and logs what `EngineRecommender` predicts from Tier 1 and from the
-  runs (`DevState: predict …`); `EngineBenchService --ez cold true` renders
-  the first sentence straight after the load, as the first Speak after a
-  fresh start does. Findings (6a, 2026-11-04): the probe reads 0.18–0.20
+  (`--ez onboarded false --ef kittenRtf <x>`: stored as if 1.3.x measured
+  it; <= 0 clears it). **Checking the judgement itself (#146):**
+  `EngineBenchService --ez cold true` renders the first sentence straight
+  after the load, as the first Speak after a fresh start does
+  (`DevStateService`'s `kittenProbeRuns` went with Kitten in #235). Findings
+  (6a, 2026-11-04, with Kitten): the probe read 0.18–0.20
   with Kitten unloaded and 0.13–0.15 loaded (0.39–0.49 vs ~0.27 without the
   X1 cores), and it is stored once, so a probe taken while Kitten happens to
   be loaded leaves every prediction ~35% optimistic. On the reference phone
@@ -1968,12 +1936,13 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   sentence after a load predicted every engine near a line within −8…+17%.
   Driver, results and lab: `~/coding/scratch/mtts-speed-146/`.
 - `install/EngineCatalog.kt` `SpeedTier` — the card's 4-segment meter,
-  from the same bench: Kitten/Jenny 4, Pocket 3 (v27 0.49 RTF, still FAST),
+  from the same bench: VITS 4 (measured on Jenny, the same graph shape as
+  Chaowen), Pocket 3 (v27 0.49 RTF, still FAST),
   HEAVY only the Pocket clean-reference build; MODERATE (2) is unused since
   Kokoro's removal.
 - `install/QualityGrade.kt` — the card's Quality meter (`EngineDescriptor.quality`)
   and the voice-pack meter share this ranked scale (#78): Pocket 4,
-  Kitten 3, VITS 2; the Pocket languages 3 for now (#68, provisional). Max's listening grades, pinned by EngineCatalogTest and
+  VITS 2 (Kitten was 3); the Pocket languages 3 for now (#68, provisional). Max's listening grades, pinned by EngineCatalogTest and
   QualityGradeTest; agents never change them.
 
 ### Preprocessing
@@ -2009,18 +1978,14 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   billion" → "1.5 billion dollars") (#121); the CLI's
   `ts/src/preprocessing.ts` matches since its #46. The time rule writes an
   undotted am/pm in capitals and reads an hour with only a suffix ("7:05 am"
-  → "seven oh five AM", "7pm" → "seven PM"; "a.m." stays as written): espeak
-  and English Pocket read a lowercase "am" as the word (#188; the CLI's
+  → "seven oh five AM", "7pm" → "seven PM"; "a.m." stays as written):
+  English Pocket reads a lowercase "am" as the word (#188; the CLI's
   `_time` needs the same change). The `year` rule (#191; English Pocket's
-  set, and Kitten's and VITS's since #192; not in the CLI, not in Kokoro's
-  set) runs just
+  set, and the full set VITS uses since #192; not in the CLI) runs just
   before `number_sign`/`number`: Pocket reads a digit year the way people say
   it ("1600" → "sixteen hundred", "1066" → "ten sixty-six"; Whisper on
   renders), but `number` spells everything outside 1900-2099 as a count, so
-  "in 1850" became "one thousand eight hundred fifty". espeak reads a digit
-  year as a count either way ("1850" → "one thousand eight hundred fifty",
-  "1999" → "nineteen hundred ninety-nine") and the rule's words as written
-  (tools/espeak-shim-check, #192). It writes a 1000-2099
+  "in 1850" became "one thousand eight hundred fifty". It writes a 1000-2099
   out as a year after a year word ("in", "of", "since" …, with a range: "from
   1914 to 1918"), a capitalised month, before or after an era, as a decade
   ("1850s") or alone on its line; a lowercase word after it that isn't a small
@@ -2050,79 +2015,28 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   engine, the stored CSV is the whole set, so e.g. `heart`/`number_sign` are
   off for them (an English profile customised before the split reads "<3"
   as "<three" again) until they tap "Reset to defaults".
-  **Per utterance (#136, #138):** Kitten reading anything but English (an
-  auto alias phonemizes the detected language on its English voice, so its
-  phonemization language isn't `en-*`) keeps only `EngineProfiles.STRUCTURAL`
-  (the Pocket language set) among the enabled rules
-  (`EngineProfiles.forUtterance(engine, voiceId, enabled, espeakLanguage)`,
-  called by `MarmaladeTtsService` and `NarratorPreparer`, which resolves the
-  language before preprocessing), so espeak reads "9:30", "3/11/2026", "75%"
-  and "#5" in the utterance's own language instead of "nine thirty" /
-  "March eleventh". A VITS pack in another language narrows the same way
-  (#140); a VITS voice has no phonemization language, so `forUtterance`
-  takes the voice id and reads the pack's `languageCode`. Chinese digits
+  `FULL_DEFAULTS` (every rule; Kitten's set until #235) is VITS's and any
+  unknown engine's. **Per utterance (#140):** a VITS pack in another
+  language keeps only `EngineProfiles.STRUCTURAL` (the Pocket language set)
+  among the enabled rules (`EngineProfiles.forUtterance(engine, voiceId,
+  enabled, espeakLanguage)`, called by `MarmaladeTtsService` and
+  `NarratorPreparer`; it reads the pack's `languageCode` from the voice id,
+  and its `espeakLanguage` param is vestigial since #235), so "9:30" or
+  "#5" aren't written as English words. Kitten reading non-English narrowed
+  the same way (#136, #138) until #235. Chinese digits
   become Chinese numerals for the Chaowen pack (`ChineseNumbers.expand`:
   九点三十分, 百分之七十五, 二零二六年三月十一日, 摄氏度; see VITS below);
   `lang/ChineseNumbers.isChinese` (Han, no kana, at least as many Han
-  characters as other-script words) tells Chinese text apart.
-  **espeak drops a bare "<" or ">" in every language** (en, es, fr, it, pt,
-  de checked), so `SymbolWords` (below) writes words for them before espeak;
-  Pocket's language engines still drop them.
+  characters as other-script words) tells Chinese text apart. Pocket's
+  language engines drop a bare "<" or ">".
 - `preprocessing/EmojiProsody.kt` — detects emoji → emotion mapping
 - `preprocessing/ProsodyApplier.kt` — applies emotion to engine
   params (speed, energy)
-- Per-language text fixups that every engine needs live at the espeak
-  choke point, `phonemizer/EspeakPhonemizer.phonemize` (its text step is
-  `EspeakPhonemizer.textFor`), not in the rule
-  set: `EsTextFixups` (Spanish voices, before espeak: old spelling's
-  standalone á/é/ó/ú → a/e/o/u, else espeak says "a acentuada", #26),
-  dates and prices for fr/es/it/pt (before espeak, #102:
-  `PocketNumbers.datesAndMoney`, Pocket's own spell-out: "3/11/2026" → "tres
-  de noviembre de dos mil veintiséis", "R$ 12,50" → "doce reales con
-  cincuenta"; espeak read "tres barra once barra…" and "ere dólar…"; clock
-  times, percent and plain numbers espeak reads right, so they stay digits),
-  `SymbolWords` (es/fr/it/pt/de, before espeak, #140: a comparison between
-  numbers or words of up to three letters, "x < 7" → "x menor que 7", with
-  "≤"/"≥" and a negative operand's minus; "#1" → "número 1" in es/fr/it/pt;
-  a spaced "&" → "y"/"e" in es/it; espeak dropped "<"/">", read "#1" as
-  "almohadilla uno"/"cancelletto uno" and "&" as "ampersand"/"and"; tags,
-  arrows, hearts and menu paths ("Ajustes > Red > Wi-Fi": a chain reads only
-  if every link is a comparison) keep their signs),
-  `DegreeFixups` (en/es/fr/it/pt/de, before espeak: "20 °C" → "20 grados
-  Celsius"; espeak spells the scale letter, and drops the minus of "-5°" in
-  Spanish, #138) and `EnPhonemeFixups` (English voices, after espeak: IPA
-  repairs like "yeah", per acoustic model). Check what espeak makes of a
-  string with `tools/espeak-shim-check` on the build machine (its
-  `shimcheck-*` binary takes `<espeak-ng-data dir> <voice> [tie]` and reads
-  lines from stdin; host espeak voice names, so `fr`, not `fr-fr`).
-- Dashes (#43): espeak ends a clause at a spaced en or em dash, and the JNI
-  shim re-injects the glyph into the IPA. Kitten's vocab
-  (`engine/kitten/IpaTokenVocab.kt`, Kokoro's too until #209) has only the
-  em dash (9), so the en dash is aliased to it; VITS packs have neither, so
-  `VitsPhonemeIds.splitClauses` turns a spaced dash into a `;` clause (what
-  Piper trained on). espeak-de 1.52 phonemizes "aneinander" with a literal
-  `1` (its de_list entry). Since #48 `EspeakPhonemizer.stripDigits` drops
-  every ASCII digit from raw espeak IPA for all engines (espeak spells
-  numbers out, so a digit there is dictionary notation): "aneinander", the
-  hyphenated "aneinander-geklebt" and a lone Cyrillic letter on an English
-  voice ("л" → `ˈɛl1`) lose theirs.
-  `stripInWordDots` (#62) drops a `.` written against a phoneme: espeak's
-  Hindi retroflex flap (ड़, ढ़) is the phoneme `r.`, which has no IPA symbol,
-  so its name passes through (पढ़ें → `pˈʌr.hẽː`; 552 of 3,000 Common Voice
-  Hindi sentences, no other app language has any). The shim puts every
-  re-injected mark after a space, so no clause end is touched. (Measured on
-  Kokoro's Hindi, removed since: with the dot the word split; without it
-  WER 33.0 → 28.3%; `~/coding/scratch/mtts-62`.)
-- Clause punctuation (#46): `espeak_jni.c` re-injects the LAST mark of
-  each clause that only spaces/closing quotes follow, so marks espeak
-  reads through ("3.5", "10–20") don't replace the terminator. espeak's
-  cursor runs one character past each clause (its lookahead, carried
-  into the next call), which the shim drops before scanning. A Hindi danda
-  (`।` U+0964, `॥` U+0965) has no vocab token, so the shim injects `.` for
-  it (#48).
-  `tools/espeak-shim-check/run.sh` compiles the real shim on the host
-  against `app/build/espeak-hostgen` and prints its IPA over a fixed
-  9-language sentence set; diff two runs to see what a shim change does.
+- espeak-ng's text and IPA fixups (`phonemizer/EspeakPhonemizer`,
+  `EsTextFixups`, `SymbolWords`, `DegreeFixups`, `EnPhonemeFixups`, the JNI
+  shim's clause-punctuation and dash re-injection, `tools/espeak-shim-check`)
+  went with espeak in #235; see git history before #235 if an IPA engine
+  ever comes back.
 
 ### Language of unclear text (#134)
 - `lang/LanguageRoute.kt` decides the language of text that names none, for
@@ -2145,12 +2059,10 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   (`Locale.getDefault()`, read per decision), or on system TTS the request's
   language (`requestOrLocale`).
 - **Android's differences from the CLI policy** (agreed with the head,
-  2026-11-03): (1) a locale or request language counts when a voice can
-  phonemize it (`LangDetector.espeakCodeFor`), not only when the detector
-  scores it, so Bulgarian stays bg where the CLI reads English
-  (`espeakCodeFor` still maps de/bg for an auto Kitten alias's accented
-  reading; no voice lists Bulgarian since #209 took Kokoro's accented
-  tier); (2) text with no Latin letters (Cyrillic, Greek) gives the
+  2026-11-03): (1) a locale or request language counts when
+  `LangDetector.espeakCodeFor` maps it (the name outlived espeak), not only
+  when the detector scores it, so Bulgarian stays bg where the CLI reads
+  English; (2) text with no Latin letters (Cyrillic, Greek) gives the
   trigram table no evidence and keeps the prior; (3) on system TTS the
   request's language replaces the locale as the prior, because Android sends
   the default locale for a client that sets none, so it can't tell an
@@ -2195,17 +2107,19 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   catalog *expanded* (the bug that hid 52 of the 53 multi-lang Kokoro
   voices from upgraders). Bump the constant when you change any
   `*VoiceCatalog`. The gate (`needsCatalogSeed`) also reseeds when the
-  Kitten default's row is missing under a current stamp: Room's destructive
+  default voice's row (English Pocket's Mary; Kitten's Bella until #235;
+  never retire it without moving the check) is missing under a current stamp: Room's destructive
   fallback wipes the tables but not DataStore, which left every voice list
   empty for good (#110).
 - `data/db/VoiceMeta.kt` + DAO — installed voices (engine, voice id,
   display name, gender, language, isInstalled flag)
 - `data/db/VoiceAlias.kt` + DAO — user "personas" (name + engine +
   voiceId + speed + effectId + phonemizationLanguage + expressiveness).
-  `phonemizationLanguage` matters only for Kitten: the editor offers en-us
-  (null) or auto (`LangDetector.AUTO`); Pocket shows the control disabled
-  at English, VITS and cloud have none (Kokoro's per-language entries went
-  in #209). `fallbackAliasId` holds another alias's **id** (not a FK; the editor
+  `phonemizationLanguage` is **vestigial since #235** (only Kitten acted on
+  it): the editor saves null and shows a disabled "English (US)" field for
+  English-only engines; the column, the `TtsEngine` param and
+  `UtteranceLanguage.espeakFor` (always null) await a follow-up removal.
+  `fallbackAliasId` holds another alias's **id** (not a FK; the editor
   writes ids since v1.1.0). `expressiveness` (v12, #36) is Pocket's
   sampling temperature (`data/Expressiveness.kt`: 0.2–0.7, null = the
   engine default `POCKET_DEFAULT` = 0.3, Kyutai's recommendation, by
@@ -2245,8 +2159,8 @@ Natural 0 / Short 250 / Medium 500 / Long 1000; a paragraph break gets
 only BETWEEN sentences. Never for cloud voices (`SentencePause.appliesTo`;
 the editor hides the slider and saves 0). **At Natural every engine takes
 its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
-`PocketSentencePauseTest` (chunk plan identical to the old call),
-`KittenSentenceGapTest` and the `SentenceGapsTest` identity cases.
+`PocketSentencePauseTest` (chunk plan identical to the old call) and the
+`SentenceGapsTest` identity cases.
 - **Where it goes: one rule.** `SentenceGaps.isSentenceBreak(before, after)`
   (`engine/SentenceGaps.kt`): after `. ! ? …` (and 。！？ and the danda), unless
   the next text starts lower case or with a digit ("Well… maybe", "“Wait!” she
@@ -2255,26 +2169,21 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   word cuts never take one. A blank line takes the paragraph pause (1.5×),
   inside the same engine request. No `TextChunker` split cuts at such an
   abbreviation's period either (`SentenceGaps.isAbbreviation`): `chunk`
-  for Pocket, VITS and cloud, and Kitten's `clauseChunks` (#124; Kokoro's
-  token plan had it from #98). A line break after it still splits. "I" and a
+  for Pocket, VITS and cloud (#124). A line break after it still splits. "I" and a
   lower-case letter not before a digit ("did I.", "Così è.") are words, not
   initials (#124 review); "plan B." still reads as an initial. A German day
   before its month ("am 14. März", "3. Okt.") is no sentence end, nor a
   yearless "28.02." before lower case or a digit (#138: Kokoro German, since
   removed, cut "am 14." off as a piece of its own); `isAbbreviation` takes the text after the
-  period for this (`AFTER_WINDOW`, 12 characters, also the `Follower`'s
-  lookahead). Only that part of the rule, so text without an abbreviation or
+  period for this (`AFTER_WINDOW`, 12 characters). Only that part of the rule, so text without an abbreviation or
   a day number chunks exactly as before. With
   the default text rules the `abbreviation` rule has already rewritten "Dr.",
   "Mr.", "St.", "U.S." and the like, so what reaches the chunkers is "Prof.",
   "Fig.", "vol.", initials, and everything when that rule is off.
 - **Who adds it.** `TtsEngine.synthesize/synthesizeStream(…, sentencePauseMs)`
   carries it; each engine puts it where its audio has a sentence end:
-  - Kitten: on its own gap after a chunk (`kittenGapMs`); it already renders
-    a chunk per clause, so nothing else changes. `SentenceGaps.Follower`
-    reads each chunk's pause off the request text after it (blank lines
-    included), matching chunks on their non-whitespace characters.
-  - Pocket, its dev twin and VITS: a silence chunk (not a resume point)
+  - Pocket, its dev twin and VITS (Kitten's `SentenceGaps.Follower` went in
+    #235): a silence chunk (not a resume point)
     after each chunk the rule says, never the last. Their plans come from
     `SentenceGaps.byParagraph`: with a pause, each paragraph is chunked on
     its own (Pocket's preprocessing collapses blank lines) and its last chunk
@@ -2290,11 +2199,10 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   a whole utterance as one request and the engine adds the paragraph pause
   at its blank lines, so no paragraph pays a fresh first-audio wait. On the
   6a at Medium, a two-paragraph request's sentence gap grew by 500 ms and
-  its paragraph gap by 750 ms (Kitten exactly; Pocket
-  and VITS within ~120 ms, their chunk edges differ from mid-chunk gaps).
+  its paragraph gap by 750 ms (Pocket and VITS within ~120 ms, their chunk
+  edges differ from mid-chunk gaps).
 - **RTF.** An added pause renders in no time, so it is marked
-  (`SynthAudio.addedSilence`, set by `SentenceGaps.silence` and Kitten's
-  gap) and `SegmentRenderer` leaves it out of the measured RTF
+  (`SynthAudio.addedSilence`, set by `SentenceGaps.silence`) and `SegmentRenderer` leaves it out of the measured RTF
   (`SynthAudio.renderedMs`). Counted, a Long pause made Pocket look ~25%
   faster on the 6a (per-read RTF 0.31 against 0.42 at Natural; left out,
   0.43 at both), and that
@@ -2336,8 +2244,8 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     working (reproduced on the 6a). Found chasing Samsung Routines' "Couldn't
     load voices" (GitHub #37); whether it is that report's cause is
     unconfirmed without a Samsung phone. English answers come from `englishDefaultVoiceId` (primary
-    alias's voice → Kitten default → an installed English voice, each only
-    if listed), and `resolveSynthParams` treats that substitute as an
+    alias's voice → English Pocket's default → an installed English voice,
+    each only if listed), and `resolveSynthParams` treats that substitute as an
     auto-fill echo, so the primary still speaks. Reproduce a client's view
     with the smoke probe's `voices` mode (`scripts/release-smoke/README.md`).
   - **Cloud voices are listed last** (`advertisableVoices`, #117): the DAO
@@ -2352,16 +2260,18 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     English with any voice installed is at least `LANG_AVAILABLE`, and en-US
     always a country match (en-GB is one only with a British voice, #116).
     `TtsLocalesTest` walks every released catalog row, so a pack released in
-    a language the ISO maps lack (the staged is/uk/sv/kk/nb packs) fails
+    a language the ISO maps lack fails
     there instead of shipping as `LANG_NOT_SUPPORTED`.
-  - **No voice installed** (a fresh install: the APK carries none, #112):
+  - **No voice installed** (a fresh install: the APK carries none, #112,
+    #235; Android's own system voice covers accessibility meanwhile):
     English is `LANG_MISSING_DATA` (`TtsLocales.availability`, matching
     CheckVoiceDataActivity's "eng-USA unavailable"), `onGetVoices` is
     empty, `onGetDefaultVoiceNameFor` is "", and `onSynthesizeText` calls
     `error(ERROR_NOT_INSTALLED_YET)` then `done()`, no `start()` (AOSP dispatches
     the error to the client from `done()`; without it the client hears nothing). With no primary
-    alias (setup unfinished) the absolute fallback is an installed voice,
-    not Kitten's default.
+    alias (setup unfinished) the absolute fallback is an installed voice.
+    A requested Kitten Bella (1.3.x's advertised default, saved by a
+    client) counts as an auto-fill echo like Mary (#235).
 - `service/CheckVoiceDataActivity.kt` — Android invokes this to
   enumerate installed voices (BCP-47 → ISO-639-3 conversion). Filters
   through `MarmaladeTtsService.advertisableVoices`, the same rule the
@@ -2407,7 +2317,7 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   → primary), logged as `D/ShareVoice`. Explicit-voice callers (Speak
   screen, previews) and the reader are untouched; system TTS
   (`MarmaladeTtsService`) keeps its own per-utterance rerouting, only for
-  an auto-detect Kitten/Pocket alias and only to an installed voice
+  an auto-detect alias and only to an installed voice
   (`resolveUtteranceLanguage` → `VoiceForLanguage.installedVoiceFor`, the
   reader's step: `TtsLocales.defaultVoiceFor`'s order, the language's
   preferred VITS pack, then its own Pocket (#68), then the rest, never
@@ -2573,15 +2483,14 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   order is `ui/onboarding/FirstVoice.kt` (`firstVoiceGroups`, unit-tested):
   the engine with a voice in the phone's language leads, taking the phone
   check's engine first; within an engine, phone language (and its region)
-  first, then `sortOrder` (Kitten's best-first: Rosie), then name. Pocket
-  has no best-first order yet (Max's ear). The defaults no longer
+  first, then `sortOrder`, then name. Pocket has no best-first order yet
+  (Max's ear). The defaults no longer
   come from the catalogs' `DEFAULT_VOICE_ID`s. EnginePick lists the card wearing the Recommended pill
   first (`EngineCardState.showsRecommended`: the probe's fit, else the
-  catalog flag, i.e. Kitten until the probe answers), the rest in catalog
-  order (#63). **No engine is built in** (#112, Max 2026-11-03): nothing
-  is ticked until the check finishes, then its recommendations (one per
-  user language), unless the user already toggled a card; Kitten is an
-  ordinary download. **Skip is always offered (#145, Max 2026-11-04)**, so an
+  catalog flag, i.e. English Pocket until the probe answers), the rest in
+  catalog order (#63). **No engine is built in** (#112, #235): nothing is
+  ticked until the check finishes, then its recommendations (one per user
+  language), unless the user already toggled a card. **Skip is always offered (#145, Max 2026-11-04)**, so an
   offline first launch gets into the app: `skipEngineInstall` probes the disk
   and goes to the voice step when something can speak, else
   `continueWithoutVoice` (also the voice step's Skip when every download
@@ -2593,8 +2502,7 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   with no voice: Speak's Speak button shows "Tap to install …" (→ Engines),
   the Aliases editor's voice sheet says to install an engine from the Engines
   tab, the reader names the engine it would read with (no primary alias: the
-  Narrator's `DEFAULT_VOICE`, Kitten; "Kitten TTS Nano engine not
-  installed"), and system TTS answers ERROR_NOT_INSTALLED_YET (#112b). While speed
+  Narrator's `DEFAULT_VOICE`, English Pocket's Mary since #235), and system TTS answers ERROR_NOT_INSTALLED_YET (#112b). While speed
   guesses are off (above) there is no phone check: the step shows its cards at
   once. The step shows only working dots ("Checking your phone…") and disables
   Install until `probeDone` (#76): set when the check gives a verdict, no
@@ -2731,11 +2639,12 @@ the engine's `synthesize`/`synthesizeStream` (looked up in
 **App start** (`MarmaladeTtsApplication.onCreate`, one IO coroutine) →
 catalog reseed when `needsCatalogSeed` says so (`CATALOG_VERSION`, the voice
 library fingerprint; prunes withdrawn Pocket voices) →
-`migrateRetiredEngines` (debug-only engines) → `migrateRetiredVoices` over
-`resolveRetirements(allRetirements, canSpeak)` (Kokoro's voices included,
-`RetiredKokoro.retirements`) → `promoteRetiredVoiceFallbacks` →
-`deleteRetiredPacks()` → `RetiredEngineFiles.delete(filesDir)` (removed
-engines' downloads) → debug engine rows upserted.
+`migrateRetiredEngines` (debug-only engines, and Kitten Mini → Kitten) →
+`migrateRetiredVoices` over `resolveRetirements(allRetirements, canSpeak)`
+(Kokoro's and Kitten's voices included) → `promoteRetiredVoiceFallbacks` →
+`deleteRetiredPacks()` → `RetiredEngineFiles.delete` + `deleteEspeakData`
+(removed engines' downloads, 1.3.x's espeak-ng data) → debug engine rows
+upserted.
 
 **In-app Speak (SpeakScreen)** → `SpeakViewModel.speak(text)` →
 `Synthesizer.speak()` → `runSynthesisPipeline(...)` → result handed to
@@ -2762,7 +2671,7 @@ flip their `isInstalled` flag.
   `ComponentActivity` for activities that need `@AndroidEntryPoint`.
   See `CheckVoiceDataActivity.kt`.
 - **Engine names**: each catalog's `ENGINE` constant
-  (`KittenDirectVoiceCatalog.ENGINE`, `PocketVoiceCatalog.ENGINE`,
+  (`PocketVoiceCatalog.ENGINE`, `VitsVoiceCatalog.ENGINE`,
   `PocketLanguages.engineNames`, …); `EngineRegistry` is the one dispatch
   table. Never a string literal or another `when (engineName)`.
 - **`@string/app_name` is "Marmalade TTS"** (proper case since
@@ -2778,10 +2687,12 @@ config quirks (lexicon paths, `lang`, int8/fp32 pairing, hidden
 `speaker_speed_priors`) caused the Kokoro (since removed) and Kitten quality regressions
 that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
 
-- **Phonemizer:** espeak-ng, compiled into the APK (see CLAUDE.md, "Engine
-  bundle licensing"). The OpenPhonemizer path (Maise, BSD-3 weights) was
-  dropped: its weights were trained on espeak-generated CC-BY-SA-4.0 data
-  (found 2026-10-12), so treat anything derived from it as share-alike.
+- **Phonemizer:** none since #235. espeak-ng (GPL, compiled into the APK
+  up to 1.3.x) left with Kitten, so the APK is MIT; Pocket and the
+  remaining VITS packs (text, pinyin) need no phonemizer. The OpenPhonemizer
+  path (Maise, BSD-3 weights) is no way back: its weights were trained on
+  espeak-generated CC-BY-SA-4.0 data (found 2026-10-12), so treat anything
+  derived from it as share-alike.
 - **GPL boundary:** `woheller69/ttsengine` (SherpaTTS) is GPL-3.0. Observe
   its behaviour only; don't read its source into a context that writes
   Marmalade code.
@@ -2816,7 +2727,7 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
 
 - **A reordered lazy list hides its new first item (#99).** `LazyColumn`
   keeps the previously first visible key in view, so when the phone check
-  answers late and moves Pocket above Kitten, the recommended card sits
+  answers late and moves another engine to the top, the recommended card sits
   above the viewport. Setup's engine step and the Engines tab scroll back to
   item 0 when the recommendation changes; the Engines tab skips that on a
   return from an engine's details, so the reader keeps their place.
@@ -2839,7 +2750,7 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   `withLockLoaded` (`engine/LoadedLock.kt`), which rechecks `env` under the
   lock and loads again if a release ran meanwhile. PocketDev NPE'd on
   `bundle!!`; Pocket's `readEmbCache` threw inside a catch-all that deleted
-  the voice's `.emb`. Kitten and VITS take the lock per ORT call and
+  the voice's `.emb`. VITS takes the lock per ORT call and
   read fields with `?: error(...)` (VITS's captured pack hits ORT's own
   closed-session check), so theirs fails as an ordinary error, like a release
   between chunks. `PocketReleaseRaceTest` fakes a loaded engine on the JVM:
@@ -2848,9 +2759,8 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   `OrtEnvironment` allocated without its constructor stands in as `env`.
 
 - **Never call `TtsEngine.release()` on an engine that may be reading.**
-  Kitten and VITS check `env` per chunk and Pocket aborts, so a
-  release between chunks kills the read ("phonemizer missing" in the
-  Narrator's `failed` line). Residency's sweep checks `inFlight`. A setting
+  VITS checks `env` per chunk and Pocket aborts, so a release between
+  chunks kills the read (the Narrator's `failed` line). Residency's sweep checks `inFlight`. A setting
   read only at load once went through `EngineResidency.reloadAll` (#119),
   which released each engine once no synthesis ran on it; its only user, the
   ONNX thread setting, went in #157 and so did it. A future load-time setting
@@ -2893,16 +2803,16 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
     threshold. So one true reading is taken as is; no run of readings is
     required. Debug probe: `DevStateService --ei memPollSeconds <n>`.
 
-- **At most three engines stay resident besides Kitten, and a nearly full
-  Java heap empties the rest (#181).** Outside Persistent, a sweep keeps the
+- **At most three engines stay resident, and a nearly full Java heap
+  empties the rest (#181).** Outside Persistent, a sweep keeps the
   `MAX_RESIDENT` (3) most recently used engines (selected and mid-synthesis
-  ones count and are never evicted) plus Kitten (`EngineRegistry.DEFAULT_ENGINE`,
-  `alwaysWarm`: TalkBack's first sound), and releases the least recently used
+  ones count and are never evicted; Kitten stood outside the cap as
+  `alwaysWarm` until #235, none is exempt now), and releases the least recently used
   one beyond that, however recently it spoke (logcat `evicting <engine>: least
   recently used of more than 3`). Persistent is not capped: its warm-all would
   reload whatever the cap evicted. In every mode, once our Java heap is over
   75 % of its cap (`HEAP_LOW_FRACTION`; `Runtime`, a limit the system's
-  low-memory signal never reports) a sweep releases all but Kitten, the
+  low-memory signal never reports) a sweep releases all but the
   selected and mid-synthesis engines (`Java heap nearly full, Java heap
   <used>/<max> MB`). The sweep a synthesis starts runs while that engine
   loads, so the new arrival is what pushes the oldest out. An engine released
@@ -2911,7 +2821,7 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   or a Speak-screen selection asks for it again; otherwise warm-all reloaded
   it and the next sweep released it, round and round. Why: each Pocket
   engine holds ~290 MB native, and before #181 also ~25 MB of Java heap; #176
-  rendered Kitten plus all nine Pocket engines within a minute (Smart keeps
+  rendered all nine Pocket engines (and Kitten) within a minute (Smart keeps
   everything used in the last 10 min): Java 232 of 256 MB, native 2.7 GB,
   then an OOM in the watermark killed the process.
 - **ART puts direct ByteBuffers on the Java heap (#181).**
@@ -3006,7 +2916,7 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   focused app or default IME can), so it needs a focus-holding trampoline
   activity. The last (still buggy) attempt is in commit `2c6ffb7`
   (`SpeakClipboardTileService` + `SpeakClipboardActivity`).
-- **Cancelling a stream aborts the ONNX run in flight** (Kitten, VITS): every `session.run` goes through
+- **Cancelling a stream aborts the ONNX run in flight** (VITS; Kitten did too): every `session.run` goes through
   `engine/AbortableInference.kt`, which gives the run its own
   `RunOptions` and calls `setTerminate(true)` when the collecting
   coroutine is cancelled; the resulting OrtException comes back as a
@@ -3019,11 +2929,10 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   render still waits for a decoder slice in flight (up to ~1 s for a
   46-frame slice on a 6a) before releasing `synthLock`.
 - **User `speed` is a time-stretch, not a model parameter**: Pocket's
-  ONNX graphs are autoregressive with no speed input, and Kitten's `speed`
-  tensor saturates (byte-identical ~1.85x for both 2.5x and 3.0x; Kokoro's
-  did too) while slurring articulation — so every on-device engine sets
-  `TtsEngine.supportsNativeSpeed = false`. Kitten's per-voice priors are
-  NOT user speed and stay in its tensor.
+  ONNX graphs are autoregressive with no speed input, and Kitten's and
+  Kokoro's `speed` tensors saturated (~1.85x for both 2.5x and 3.0x) while
+  slurring articulation — so every on-device engine sets
+  `TtsEngine.supportsNativeSpeed = false`.
   System TTS routes the request through `service/SpeedFallback.kt`
   first, which hands the engine 1.0 and prepends an
   `EffectBlock.Tempo(speed)` time-stretch to the effect chain (issue #7;
@@ -3107,8 +3016,8 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   then) makes most users' downloads Outdated, so an `is Installed` test
   there empties the pickers after an app update. Keep `is InstallState.Installed` for install actions only
   (onboarding's skip-download guard, the Engines card's buttons).
-  Tests that need a pack listed must use the released pack (Jenny,
-  `VoicePackCatalog.EN_JENNY_DIOCO_MEDIUM`) or expect
+  Tests that need a pack listed must use the released pack (Chaowen,
+  `VoicePackCatalog.ZH_CHAOWEN_MEDIUM`) or expect
   `showsUnreleased(...)`: Play hides staged packs even with developer mode
   on, and a `flow.first { … }` waiting for one hangs into an
   `UncompletedCoroutinesError` after a minute instead of failing fast.
@@ -3117,8 +3026,8 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   from `data/VoiceCredit.kt` (`VoiceCredits.forVoice`). The data sits next
   to each catalog: `PocketVoiceCatalog.creditFor(key)` (dev twin shares
   it), `PocketLanguage.creditFor` (Hindi, Japanese own voices),
-  `VoicePack.credit` per pack. Kitten's stock voices and cloud voices have none on
-  purpose (no documented source to credit). Keep it in step with
+  `VoicePack.credit` per pack. Cloud voices have none on purpose (no
+  documented source to credit). Keep it in step with
   CREDITS.md / LICENSES/ when a voice or pack is added: `VoiceCreditsTest`
   fails for an offered voice or pack without one. Only "Voice donor" and
   "model by" are translated; names and licence names are shown as written.
@@ -3154,7 +3063,7 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   `VoiceSampleSet.voices` (every engine neither developer-only nor
   F-Droid-only, released packs only, no Pocket voice without an APK latent,
   i.e. none `scripts/voice-library/config.json` withholds, minus `EXCLUDED`
-  (Hindi Jessica and Pierre, #206) and `EXCLUDED_PACKS` (Jenny (Dioco)), each
+  (Hindi Jessica and Pierre, #206) and `EXCLUDED_PACKS` (Jenny (Dioco), retired since #235), each
   with its reason); others preview live. `VoiceSamplesTest` recomputes the set
   from config.json, and `render.py encode` refuses a withheld voice. The
   licence screen credits each voice's samples in that voice's own entry
@@ -3174,29 +3083,17 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   a Latin name out letter by letter. A new language needs a line:
   `PreviewLinesTest` checks every seeded catalog row.
 - **Kokoro-architecture ONNX files carry a broken inverse STFT** (issue #6,
-  2026-10-05; Kitten is one). Kokoro's export-friendly `CustomSTFT`
+  2026-10-05; Kitten was one). Kokoro's export-friendly `CustomSTFT`
   (`disable_complex=True`) never doubles the one-sided middle bins and never
   divides by the window overlap, so DC and Nyquist come out 2× too strong.
   The fix is data, not code: scale the two fp32 initializers
   `kmodel.decoder.generator.stft.weight_backward_{real,imag}` (rows 1..9 ×2,
   all ÷1.5; `~/coding/scratch/kokoro-upstream-ab/patch_istft.py`). **Check
   per model:** one trained through this STFT compensates for it, and the
-  patch makes it worse (Kitten was, see below). On Kokoro-82M (removed in
-  #209) Max couldn't hear the patch in a blind listen, so it never shipped.
-- **Kitten nano 0.8 is trainable** (issue #7 "K0", 2026-10-06). Its
-  `kitten.onnx` (since #10 shipped cut in two, see "Kitten streams") is an fp32 Kokoro `KModel` (hidden 128, 2 layers, a 256-wide
-  decoder, the same ALBERT and 178-symbol vocab) and was trained through this
-  same `CustomSTFT`. A PyTorch rebuild loading the ONNX weights matches it to
-  fp32 rounding (identical durations), and fine-tunes on the build machine. Rebuild,
-  weight map, Kokoro→Kitten teacher pipeline and measured training cost:
+  patch makes it worse (Kitten was). On Kokoro-82M (removed in #209) Max
+  couldn't hear the patch in a blind listen, so it never shipped. Kitten's
+  trainability and ~8 kHz band limit (#7, #8) are in
   `~/coding/scratch/kitten-trainable-k0/README.md`.
-  **Kitten nano is band-limited to ~8 kHz** (nothing above 7.8 kHz; Kokoro
-  has a full 8–12 kHz octave). Fine-tuning it on a full-band teacher with
-  only StyleTTS2's spectral-convergence loss fills that band with hiss and
-  steady tones at the iSTFT bin centres (9.6/10.8 kHz), pauses included (#8).
-  Either low-pass the teacher to ~7.8 kHz or add log-mel L1; train on crops
-  with real context each side, or every sentence ends in a tick. Details:
-  `~/coding/scratch/kitten-trainable-k0/k0-hiss/README.md`.
 
 ## Where the docs live
 
@@ -3207,17 +3104,15 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
 - `STUBS.md` — known deferred items (some closed in v0.1.16's "Keep
   engine loaded" toggle removal)
 - `PRIVACY.md`, `SECURITY.md` — what the app does and doesn't access
-- `LICENSES/kitten-direct.md`, `LICENSES/pocket-tts.md`,
-  `LICENSES/pocket-voices.md`, `LICENSES/vits-marmalade.md`,
-  `LICENSES/runtime-libraries.md`, `LICENSES/langdetect.md` (the
-  language-detection table's training books) — per-component licenses
-  (Apache-2.0 models; espeak-ng GPL-3.0-or-later, compiled from source into
-  the APK, which makes the distributed APK a GPL combined work while source
-  files stay MIT). `kokoro-direct.md` and `kokoro-de.md` stay as the record
-  for 1.3.x and older (#209); `open-jtalk.md` covers the Open JTalk native
-  lib (`app/src/main/cpp/openjtalk/`), still compiled into the APK though
-  nothing calls it since Kokoro's Japanese went (removing it is a frozen
-  CMake change, Max's call)
+- `LICENSES/pocket-tts.md`, `LICENSES/pocket-voices.md`,
+  `LICENSES/vits-marmalade.md`, `LICENSES/runtime-libraries.md`,
+  `LICENSES/audioseal.md`, `LICENSES/langdetect.md` (the
+  language-detection table's training books) — per-component licenses.
+  Since #235 the APK holds no GPL code (espeak-ng and Open JTalk, compiled
+  in up to 1.3.x, are gone), so the source and the APK are both MIT.
+  `kitten-direct.md`, `kokoro-direct.md`, `kokoro-de.md` and `open-jtalk.md`
+  stay as the record of what 1.3.x and older shipped or downloaded (#209,
+  #235). NOTICE.md is the authority on the licensing posture.
 - `.review/*.md` — historical review artifacts from multi-agent
   audits. Useful for context on past decisions; don't treat as
   current truth.

@@ -54,7 +54,7 @@ import app.marmalade.tts.ui.theme.depth
 //                          upstream URL in a browser.
 //     LicenseTextScreen  — one component's full license text. For MIT/BSD the
 //                          bundled file already embeds the copyright; for the
-//                          shared GPL/Apache/CC bodies the component's
+//                          shared Apache/CC bodies the component's
 //                          attribution is shown above the body.
 //
 //   Content comes from [LicenseCatalog], which mirrors NOTICE.md / LICENSES/.
@@ -64,7 +64,8 @@ import app.marmalade.tts.ui.theme.depth
  * Settings → About → Open-source licenses. Lists every third-party component
  * Marmalade ships or downloads, grouped by license, each with its correct
  * copyright holder — and fronts the app's licensing posture: MIT source, and
- * a GPL-3.0-or-later APK because espeak-ng is compiled into it.
+ * an APK with no GPL code in it (espeak-ng, which made it GPL-3.0-or-later,
+ * left in #235).
  *
  * Detail screen; the bottom nav bar is hidden by [app.marmalade.tts.ui.AppRoot]
  * while this is the current destination.
@@ -211,7 +212,7 @@ private fun ComponentRow(
 /**
  * Full license text for one component. Monospace + selectable so a user (or a
  * license auditor) can read or copy the verbatim text. For MIT/BSD the bundled
- * file already embeds the copyright line; for the shared GPL/Apache/CC bodies
+ * file already embeds the copyright line; for the shared Apache/CC bodies
  * the component's attribution is shown above the body so it isn't lost.
  *
  * Detail screen; the bottom nav bar is hidden while open.
@@ -268,7 +269,7 @@ fun LicenseTextScreen(
                 .padding(16.dp),
         ) {
             component?.let { Text(it.name, style = MaterialTheme.typography.titleMedium) }
-            // Shared GPL/Apache/CC bodies carry no licensor copyright, so show
+            // Shared Apache/CC bodies carry no licensor copyright, so show
             // the component's attribution above them. MIT/BSD files already
             // embed it — don't duplicate.
             if (component != null && !component.bodyEmbedsCopyright()) {

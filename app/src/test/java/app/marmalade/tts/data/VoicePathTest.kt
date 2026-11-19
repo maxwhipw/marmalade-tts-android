@@ -54,28 +54,31 @@ class VoicePathTest {
     @Test
     fun `on-device voice collapses the redundant model level`() {
         val path = resolver.resolve(
-            KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
-            KittenDirectVoiceCatalog.ENGINE,
+            PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
+            PocketVoiceCatalog.ENGINE,
         )
 
         assertFalse(path.isCloud)
         // The engine IS the model, so `collapsed` must not repeat it —
-        // "Kitten Nano › Kitten Nano" would be the giveaway of a bad merge.
+        // "Pocket TTS › Pocket TTS" would be the giveaway of a bad merge.
         assertEquals(path.source, path.model)
         assertEquals(path.model, path.collapsed)
     }
 
     @Test
-    fun `the two Jennys resolve to names that tell them apart`() {
-        // #64: Pocket's v27 Jenny and the VITS pack come from the same dataset.
+    fun `Pocket's Jenny reads Jenny (Dioco), a VITS speaker its pack's name`() {
+        // #64: Jenny's licence asks for "Jenny (Dioco)" where practical.
         val pocket = resolver.resolve(PocketVoiceCatalog.voiceId("jenny"), PocketVoiceCatalog.ENGINE)
         val vits = resolver.resolve(
-            VitsVoiceCatalog.voiceId(VoicePackCatalog.EN_JENNY_DIOCO_MEDIUM.id),
+            VitsVoiceCatalog.voiceId("${VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id}#0"),
             VitsVoiceCatalog.ENGINE,
         )
+        // The VITS Jenny pack left with espeak (#235): a stored id shows its raw key.
+        val retired = resolver.resolve(VitsVoiceCatalog.voiceId(VitsVoiceCatalog.JENNY_PACK_ID), VitsVoiceCatalog.ENGINE)
 
         assertEquals("Jenny (Dioco)", pocket.voice)
-        assertEquals("Jenny (Dioco, VITS)", vits.voice)
+        assertEquals("Lada (Ukrainian)", vits.voice)
+        assertEquals(VitsVoiceCatalog.JENNY_PACK_ID, retired.voice)
         // Every other Pocket voice is still its capitalized key.
         assertEquals("Alba", resolver.resolve(PocketVoiceCatalog.voiceId("alba"), PocketVoiceCatalog.ENGINE).voice)
     }

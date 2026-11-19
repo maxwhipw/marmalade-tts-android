@@ -10,9 +10,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Pins the `model.onnx.json` parse against the REAL config of the shipped
- * `uk-lada-x_low` pack (checked in at
- * `app/src/test/resources/vits/uk-lada-x_low.model.onnx.json`).
+ * Pins the `model.onnx.json` parse against the REAL configs of the catalog's
+ * packs (checked in under `app/src/test/resources/vits/`): the grapheme
+ * `uk-ukrainian_tts-medium` and the pinyin `zh-chaowen-medium`.
  *
  * Worth testing: every number here is fed straight into the model's `scales`
  * tensor or decides the output sample rate, and a silently wrong field yields
@@ -26,76 +26,10 @@ import org.robolectric.annotation.Config
 class VitsPackConfigTest {
 
     @Test
-    fun parsesTheRealUkLadaPackConfig() {
-        val config = VitsPackConfig.parse(VitsTestFixtures.ukLadaConfigJson())
-
-        assertEquals(16_000, config.sampleRate)
-        assertEquals("uk", config.espeakVoice)
-        assertEquals(0.667f, config.noiseScale, 1e-6f)
-        assertEquals(1.0f, config.lengthScale, 1e-6f)
-        assertEquals(0.8f, config.noiseW, 1e-6f)
-        assertEquals(1, config.numSpeakers)
-        assertFalse("single-speaker pack must not request a sid input", config.isMultiSpeaker)
-        assertEquals("uk_UA", config.languageCode)
-        assertEquals("lada", config.dataset)
-        assertEquals(130, config.phonemeIdMap.size)
-        // The three wrapping markers the encoder needs, by value.
-        assertEquals(listOf(1), config.phonemeIdMap["^"])
-        assertEquals(listOf(0), config.phonemeIdMap["_"])
-        assertEquals(listOf(2), config.phonemeIdMap["$"])
-    }
-
-    @Test
     fun aSingleSpeakerConfigHasNoSpeakerIdMap() {
-        assertEquals(emptyMap<String, Int>(), VitsTestFixtures.ukLadaConfig().speakerIdMap)
-    }
-
-    @Test
-    fun parsesTheRealKazakhMultiSpeakerConfig() {
-        val config = VitsTestFixtures.config("kk-issai-high")
-
-        assertEquals(22_050, config.sampleRate)
-        assertEquals("kk", config.espeakVoice)
-        assertEquals(6, config.numSpeakers)
-        assertTrue("a 6-speaker pack must request a sid input", config.isMultiSpeaker)
-        // The sids are NOT in key order — reading them off the map rather than
-        // assuming an ordering is the whole point of parsing this field.
-        assertEquals(
-            mapOf(
-                "ISSAI_KazakhTTS2_M2" to 0,
-                "ISSAI_KazakhTTS_M1_Iseke" to 1,
-                "ISSAI_KazakhTTS2_F3" to 2,
-                "ISSAI_KazakhTTS_F1_Raya" to 3,
-                "ISSAI_KazakhTTS2_F1" to 4,
-                "ISSAI_KazakhTTS2_F2" to 5,
-            ),
-            config.speakerIdMap,
-        )
-    }
-
-    @Test
-    fun parsesTheRealNorwegianMultiSpeakerConfig() {
-        // The pack left the catalog in #160; its config stays a parser fixture.
-        val config = VitsTestFixtures.config("no-nvcc-medium")
-
-        assertEquals(22_050, config.sampleRate)
-        assertEquals("nb", config.espeakVoice)
-        assertEquals(10, config.numSpeakers)
-        assertEquals(
-            mapOf(
-                "KNN" to 0,
-                "KSV" to 1,
-                "MMN" to 2,
-                "KON" to 3,
-                "MNN" to 4,
-                "MSV" to 5,
-                "MON" to 6,
-                "MNV" to 7,
-                "KMN" to 8,
-                "KNV" to 9,
-            ),
-            config.speakerIdMap,
-        )
+        val config = VitsTestFixtures.config("zh-chaowen-medium")
+        assertFalse("single-speaker pack must not request a sid input", config.isMultiSpeaker)
+        assertEquals(emptyMap<String, Int>(), config.speakerIdMap)
     }
 
     @Test
@@ -104,7 +38,7 @@ class VitsPackConfigTest {
         // separate artefacts. A wrong sid here renders a different speaker than
         // the label promises, with no error anywhere — this is the only check
         // that can catch it without a device.
-        for (packId in listOf("kk-issai-high", "uk-ukrainian_tts-medium")) {
+        for (packId in listOf("uk-ukrainian_tts-medium")) {
             val config = VitsTestFixtures.config(packId)
             val pack = checkNotNull(VoicePackCatalog.byId(packId)) { "no catalog pack $packId" }
             assertEquals(
@@ -128,25 +62,41 @@ class VitsPackConfigTest {
         val declared = VoicePackCatalog.forEngine(VoicePackCatalog.VITS_MARMALADE_ENGINE)
             .filter { it.speakers.isNotEmpty() }
             .map { it.id }
-        assertEquals(
-            listOf("kk-issai-high", "uk-ukrainian_tts-medium"),
-            declared,
-        )
+        assertEquals(listOf("uk-ukrainian_tts-medium"), declared)
     }
 
     @Test
-    fun phonemeTypeDefaultsToEspeakAndIsReadWhenPresent() {
-        // uk-lada's config has no `phoneme_type` at all (pre-1.0 exporter),
-        // no-nvcc spells "espeak" out, and uk-ukrainian_tts is the grapheme one.
-        assertEquals(VitsPhonemeType.ESPEAK, VitsTestFixtures.ukLadaConfig().phonemeType)
-        assertEquals(
-            VitsPhonemeType.ESPEAK,
-            VitsTestFixtures.config("no-nvcc-medium").phonemeType,
-        )
+    fun phonemeTypeIsReadFromTheConfig() {
         assertEquals(
             VitsPhonemeType.TEXT,
             VitsTestFixtures.config("uk-ukrainian_tts-medium").phonemeType,
         )
+        assertEquals(
+            VitsPhonemeType.PINYIN,
+            VitsTestFixtures.config("zh-chaowen-medium").phonemeType,
+        )
+    }
+
+    @Test
+    fun anEspeakPackIsRejected() {
+        // #235: espeak left the app, so an espeak pack (`"espeak"` spelled
+        // out, or no `phoneme_type` at all, upstream's default) has no
+        // frontend. Reading its IPA ids any other way would render noise.
+        val text = VitsTestFixtures.configJson("uk-ukrainian_tts-medium")
+        val variants = mapOf(
+            "spelled out" to text.replace("\"phoneme_type\": \"text\"", "\"phoneme_type\": \"espeak\""),
+            "empty" to text.replace("\"phoneme_type\": \"text\"", "\"phoneme_type\": \"\""),
+            "absent" to text.replace("\"phoneme_type\": \"text\",", ""),
+        )
+        for ((label, json) in variants) {
+            assertTrue("$label: fixture edit must take", json != text)
+            val error = runCatching { VitsPackConfig.parse(json, origin = "packs/e") }.exceptionOrNull()
+            assertTrue("$label: expected IllegalStateException, got $error", error is IllegalStateException)
+            assertTrue(
+                "$label: message should name espeak, was '${error?.message}'",
+                error?.message?.contains("'espeak'") == true,
+            )
+        }
     }
 
     @Test
@@ -154,8 +104,18 @@ class VitsPackConfigTest {
         val config = VitsTestFixtures.config("uk-ukrainian_tts-medium")
 
         assertEquals(22_050, config.sampleRate)
+        assertEquals(0.667f, config.noiseScale, 1e-6f)
+        assertEquals(1.0f, config.lengthScale, 1e-6f)
+        assertEquals(0.8f, config.noiseW, 1e-6f)
+        assertEquals("uk_UA", config.languageCode)
+        assertEquals("ukrainian_tts", config.dataset)
         assertEquals(3, config.numSpeakers)
+        assertTrue("a 3-speaker pack must request a sid input", config.isMultiSpeaker)
         assertEquals(mapOf("lada" to 0, "mykyta" to 1, "tetiana" to 2), config.speakerIdMap)
+        // The three wrapping markers the encoder needs, by value.
+        assertEquals(listOf(1), config.phonemeIdMap["^"])
+        assertEquals(listOf(0), config.phonemeIdMap["_"])
+        assertEquals(listOf(2), config.phonemeIdMap["$"])
         // A grapheme map is small: Ukrainian letters + punctuation, no IPA.
         assertEquals(49, config.phonemeIdMap.size)
         assertTrue(
@@ -182,10 +142,10 @@ class VitsPackConfigTest {
 
     @Test
     fun anUnknownPhonemeTypeIsRejectedRatherThanDefaulted() {
-        // Defaulting to espeak would feed IPA ids into a table they don't
-        // belong to: no error, pure noise.
-        val doctored = VitsTestFixtures.ukLadaConfigJson()
-            .replace("\"dataset\"", "\"phoneme_type\": \"runes\",\n  \"dataset\"")
+        // Reading the ids some other way would feed them into a table they
+        // don't belong to: no error, pure noise.
+        val doctored = VitsTestFixtures.configJson("uk-ukrainian_tts-medium")
+            .replace("\"phoneme_type\": \"text\"", "\"phoneme_type\": \"runes\"")
         val error = runCatching { VitsPackConfig.parse(doctored, origin = "packs/w") }
             .exceptionOrNull()
         assertTrue("expected IllegalStateException, got $error", error is IllegalStateException)
@@ -210,8 +170,9 @@ class VitsPackConfigTest {
     fun aConfigMissingTheWrappingMarkersIsRejected() {
         // A phoneme map without `_` would silently encode without pad
         // interspersal — audio would come out as noise, so this must fail loud.
-        val stripped = VitsTestFixtures.ukLadaConfigJson()
+        val stripped = VitsTestFixtures.configJson("uk-ukrainian_tts-medium")
             .replace("\"_\": [\n      0\n    ],", "")
+        assertTrue("fixture edit must take", "\"_\"" !in stripped)
         val error = runCatching { VitsPackConfig.parse(stripped, origin = "packs/y") }
             .exceptionOrNull()
         assertTrue("expected IllegalStateException, got $error", error is IllegalStateException)

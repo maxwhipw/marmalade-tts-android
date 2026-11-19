@@ -3,72 +3,30 @@ package app.marmalade.tts.engine.vits
 import java.text.Normalizer
 
 /**
- * One clause of input: the text (or phonemes) plus the punctuation mark that
- * ended it in the source. `null` terminator means the clause ran to the end of
- * the input without punctuation.
- */
-data class VitsClause(val text: String, val terminator: Char?)
-
-/**
  * Text → phoneme-id mapping for Piper-class VITS checkpoints.
  *
- * Pure functions only — no espeak, no ORT, no Android. The engine
- * ([VitsDirectEngine]) phonemizes each clause and hands the results here.
+ * Pure functions only — no ORT, no Android. The engine ([VitsDirectEngine])
+ * hands each chunk here.
  *
  * ## Why this is reimplemented rather than ported
  *
  * The maintained Piper fork (OHF-Voice/piper1-gpl) is GPL-3.0 and no line of
  * it is used or distributed. What follows is a fresh Kotlin implementation of
  * the *semantics* (as documented by the MIT-era `rhasspy/piper-phonemize`
- * behaviour and verified against the real checkpoint on desktop, 2026-09-13):
+ * behaviour and verified against the real checkpoints on desktop).
  *
- *  1. Phonemize the clause with espeak in IPA mode using the pack's
- *     `espeak.voice`.
- *  2. NFD-normalise the IPA (the map's keys are decomposed single
- *     codepoints — a precomposed IPA character would miss).
- *  3. Walk **codepoints**, not chars: some IPA lives outside the BMP, and a
- *     surrogate half is meaningless as a map key.
- *  4. Drop espeak language-switch flags — everything from `(` through `)`.
- *  5. Append the clause's own terminator phoneme (`.`/`?`/`!`/`,`/…), which
- *     is itself an entry in the phoneme map; espeak's IPA output carries no
- *     punctuation, so prosody would otherwise be lost. `,`/`:`/`;` get a
- *     following space, matching how espeak separates a continued clause.
- *  6. Interleave the pad symbol: `^ _ (p _)* $`.
+ * Two kinds of pack remain: **grapheme** ("text") packs, trained on
+ * characters ([encodeText]), and **pinyin** packs ([encodePinyin]). The
+ * espeak IPA path (clauses phonemized by espeak-ng, language-switch flags
+ * dropped, terminators appended) went with espeak in #235.
  *
  * Phonemes absent from the map are skipped and counted so the engine can log
  * them once per utterance instead of failing the synth — a missing symbol
  * costs one sound, not the sentence.
- *
- * ## Grapheme ("text") packs
- *
- * Some checkpoints are trained on characters rather than IPA
- * (`phoneme_type: "text"`). Those go through [encodeText] instead: no espeak,
- * no clause splitting, no terminator synthesis — punctuation is already in the
- * map and reaches the model as itself. See that function.
  */
 object VitsPhonemeIds {
 
-    /** Punctuation that ends a sentence. */
-    private const val SENTENCE_MARKS = ".!?"
-
-    /** Punctuation that ends a clause within a sentence. */
-    private const val CLAUSE_MARKS = ",;:"
-
-    /**
-     * En and em dash. espeak ends a clause at one followed by whitespace and
-     * reports it as a semicolon break, so Piper's training IPA carries "; "
-     * there; the packs' maps have no dash symbol at all (#43).
-     */
-    private const val DASHES = "\u2013\u2014"
-
-    /**
-     * Terminator used for a clause the source didn't punctuate (typically the
-     * tail of an unpunctuated chunk). A full stop is the safe default: it
-     * gives the model the sentence-final prosody it was trained to end on.
-     */
-    const val DEFAULT_TERMINATOR: Char = '.'
-
-    /** Result of [encode]. */
+    /** Result of an encode: [encodeText] or [encodePinyin]. */
     data class Encoded(
         /** The model's `input` tensor contents, pad-interspersed and wrapped. */
         val ids: IntArray,
@@ -88,92 +46,6 @@ object VitsPhonemeIds {
     }
 
     /**
-     * Split [text] into clauses at sentence and clause punctuation, keeping
-     * each clause's terminator.
-     *
-     * Punctuation is consumed into the terminator, so the text handed to
-     * espeak is punctuation-free (espeak ignores it for phonemes anyway) and
-     * the terminator reaches the model as its own phoneme id. Runs of marks
-     * (`?!`, `...`) collapse to the first one. Whitespace-only clauses are
-     * dropped. A dash followed by whitespace (or the end) ends a clause as
-     * `;`, the way espeak reads it; an unspaced one ("10–20") stays in the
-     * text, as espeak doesn't break there either.
-     */
-    fun splitClauses(text: String): List<VitsClause> {
-        val out = ArrayList<VitsClause>()
-        val buf = StringBuilder()
-        for ((i, ch) in text.withIndex()) {
-            val dashBreak = ch in DASHES && (i == text.lastIndex || text[i + 1].isWhitespace())
-            if (ch in SENTENCE_MARKS || ch in CLAUSE_MARKS || dashBreak) {
-                val body = buf.toString().trim()
-                buf.setLength(0)
-                // A mark with nothing in front of it (a run like "?!" or a
-                // leading comma) adds no clause of its own; the first mark
-                // already terminated the clause it belonged to.
-                if (body.isNotEmpty()) out.add(VitsClause(body, if (dashBreak) ';' else ch))
-            } else {
-                buf.append(ch)
-            }
-        }
-        val tail = buf.toString().trim()
-        if (tail.isNotEmpty()) out.add(VitsClause(tail, null))
-        return out
-    }
-
-    /**
-     * Map already-phonemized [clauses] to the model's id sequence.
-     *
-     * @param clauses each clause's espeak IPA plus the terminator to append.
-     * @param idMap the pack's `phoneme_id_map`.
-     * @param appendTerminators false suppresses step 5 above — used by tests
-     *        that want the bare phoneme mapping.
-     */
-    fun encode(
-        clauses: List<VitsClause>,
-        idMap: Map<String, List<Int>>,
-        appendTerminators: Boolean = true,
-    ): Encoded {
-        val padIds = marker(idMap, VitsPackConfig.PAD)
-        val bosIds = marker(idMap, VitsPackConfig.BOS)
-        val eosIds = marker(idMap, VitsPackConfig.EOS)
-
-        val ids = IntList(initialCapacity = 64)
-        val missing = LinkedHashMap<Int, Int>()
-
-        ids.addAll(bosIds)
-        ids.addAll(padIds)
-
-        for (clause in clauses) {
-            val normalized = Normalizer.normalize(clause.text, Normalizer.Form.NFD)
-            var inLanguageSwitch = false
-            var i = 0
-            while (i < normalized.length) {
-                val cp = normalized.codePointAt(i)
-                i += Character.charCount(cp)
-                when {
-                    cp == '('.code -> inLanguageSwitch = true
-                    cp == ')'.code -> inLanguageSwitch = false
-                    inLanguageSwitch -> Unit
-                    else -> appendPhoneme(cp, idMap, padIds, ids, missing)
-                }
-            }
-            if (appendTerminators) {
-                val terminator = clause.terminator ?: DEFAULT_TERMINATOR
-                appendPhoneme(terminator.code, idMap, padIds, ids, missing)
-                // espeak renders a mid-sentence break as "<mark> " — the
-                // trailing space is a trained token, so a comma without it
-                // reads as a tighter join than the model expects.
-                if (terminator in CLAUSE_MARKS) {
-                    appendPhoneme(' '.code, idMap, padIds, ids, missing)
-                }
-            }
-        }
-
-        ids.addAll(eosIds)
-        return Encoded(ids = ids.toIntArray(), missing = missing)
-    }
-
-    /**
      * Map raw [text] to the id sequence of a **grapheme** ("text") pack.
      *
      * These checkpoints learned characters→audio, so there is no phonemizer in
@@ -190,10 +62,10 @@ object VitsPhonemeIds {
      *     language no text-mode pack ships.
      *  2. NFD-normalise, because the map's keys are decomposed single
      *     codepoints (Ukrainian's stress mark is its own entry).
-     *  3. Walk codepoints and map each through `phoneme_id_map`, with the same
-     *     `^ _ (p _)* $` interspersal the espeak path uses.
+     *  3. Walk codepoints and map each through `phoneme_id_map`, with the
+     *     `^ _ (p _)* $` interspersal the espeak path used.
      *
-     * What this deliberately does NOT do, unlike [encode]:
+     * What this deliberately does NOT do, unlike the espeak path did:
      *  - no clause splitting: the model was trained on punctuated text and the
      *    punctuation marks are themselves entries in the map, so they flow
      *    through as literal characters;
@@ -203,7 +75,7 @@ object VitsPhonemeIds {
      *    appear in user text (a literal parenthesis is just a character, and
      *    typically one the map doesn't have, so it is skipped and counted).
      *
-     * Missing codepoints are skipped and tallied exactly as in [encode].
+     * Missing codepoints are skipped and tallied.
      */
     fun encodeText(text: String, idMap: Map<String, List<Int>>): Encoded {
         val padIds = marker(idMap, VitsPackConfig.PAD)
@@ -232,14 +104,14 @@ object VitsPhonemeIds {
      * Map [units] to the id sequence of a **pinyin** pack (`phoneme_type:
      * "pinyin"`, Piper 1.5's Mandarin).
      *
-     * The layout differs from [encode]: `^ (unit _)* $`, where a syllable's
+     * The layout differs from [encodeText]: `^ (unit _)* $`, where a syllable's
      * unit is its initial, final and tone ids together (`zh ong 1 _`) and a
      * mark's unit is its one id (`， _`). No pad after `^`. Read off the desktop
      * pipeline's ids for chaowen and pinned by `MandarinPinyinParityTest`.
      *
      * A token missing from the map (only a pack whose table differs from
      * chaowen's could have one) drops that token, tallied by its first code
-     * point as in [encode].
+     * point as in [encodeText].
      */
     fun encodePinyin(units: List<PinyinUnit>, idMap: Map<String, List<Int>>): Encoded {
         val padIds = marker(idMap, VitsPackConfig.PAD)
@@ -295,8 +167,8 @@ object VitsPhonemeIds {
 
     /**
      * Minimal growable int buffer. An `ArrayList<Int>` would box every id;
-     * this is the same primitive-cursor pattern the Kokoro/Kitten encoders
-     * use, just factored out because the length isn't known up front (pad
+     * this is the primitive-cursor pattern the Kokoro and Kitten encoders
+     * used, just factored out because the length isn't known up front (pad
      * interspersal and multi-id phonemes both change the ratio).
      */
     private class IntList(initialCapacity: Int) {

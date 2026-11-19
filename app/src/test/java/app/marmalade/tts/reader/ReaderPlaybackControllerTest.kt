@@ -70,10 +70,10 @@ class ReaderPlaybackControllerTest {
     fun `playing a new article prepares the block and the next one ahead`() = runTest {
         playing()
         assertEquals(ReaderPlaybackStatus.Playing, state.status)
-        h.runUntil { heard(0) != null && h.kitten.completedRendersOf(blocks[1]).size == 2 }
+        h.runUntil { heard(0) != null && h.engine.completedRendersOf(blocks[1]).size == 2 }
 
         assertEquals(0, state.currentIndex)
-        assertTrue(h.kitten.rendersOf(blocks[2]).isEmpty())
+        assertTrue(h.engine.rendersOf(blocks[2]).isEmpty())
         done()
     }
 
@@ -83,7 +83,7 @@ class ReaderPlaybackControllerTest {
         h.runUntil { heard(1) != null }
 
         assertEquals(1, state.currentIndex)
-        h.runUntil(what = "block 2 rendering") { h.kitten.rendersOf(blocks[2]).isNotEmpty() }
+        h.runUntil(what = "block 2 rendering") { h.engine.rendersOf(blocks[2]).isNotEmpty() }
         done()
     }
 
@@ -127,7 +127,7 @@ class ReaderPlaybackControllerTest {
     @Test
     fun `a missing engine stops playback and says why`() = runTest {
         rig()
-        h.kitten.installed = false
+        h.engine.installed = false
         playing(harness = false)
         h.run(3_000)
 
@@ -141,26 +141,26 @@ class ReaderPlaybackControllerTest {
     @Test
     fun `a failed block stops playback instead of storming through the article`() = runTest {
         rig()
-        h.kitten.failWhen = { if (it == blocks[1]) RuntimeException("boom") else null }
+        h.engine.failWhen = { if (it == blocks[1]) RuntimeException("boom") else null }
         playing(harness = false)
         h.runUntil { state.lastError != null }
         h.run(10_000)
 
         assertEquals(ReaderPlaybackStatus.Idle, state.status)
         assertEquals(FailureKind.FAILED, state.lastError)
-        assertTrue(h.kitten.rendersOf(blocks[2]).isEmpty())
+        assertTrue(h.engine.rendersOf(blocks[2]).isEmpty())
         done()
     }
 
     @Test
     fun `playing again clears the error`() = runTest {
         rig()
-        h.kitten.installed = false
+        h.engine.installed = false
         playing(harness = false)
         h.run(3_000)
         assertEquals(FailureKind.MODEL_MISSING, state.lastError)
 
-        h.kitten.installed = true
+        h.engine.installed = true
         controller.play()
         h.settle()
 
@@ -257,7 +257,7 @@ class ReaderPlaybackControllerTest {
 
         assertEquals(ReaderPlaybackStatus.Paused, state.status)
         assertEquals(0.0, h.audibleMs(Track.Main, from = t + 20), 0.0)
-        assertEquals(2, h.kitten.completedRendersOf(blocks[1]).size)
+        assertEquals(2, h.engine.completedRendersOf(blocks[1]).size)
         done()
     }
 
@@ -271,7 +271,7 @@ class ReaderPlaybackControllerTest {
 
         assertEquals(ReaderPlaybackStatus.Idle, state.status)
         assertEquals(FailureKind.HOST_REFUSED, state.lastError)
-        assertTrue(h.kitten.renders.isEmpty())
+        assertTrue(h.engine.renders.isEmpty())
 
         hostAllowed = true
         controller.play()
@@ -335,7 +335,7 @@ class ReaderPlaybackControllerTest {
     @Test
     fun `forward plays the prepared next block at once`() = runTest {
         playing()
-        h.runUntil { heard(0) != null && h.kitten.completedRendersOf(blocks[1]).size == 2 }
+        h.runUntil { heard(0) != null && h.engine.completedRendersOf(blocks[1]).size == 2 }
         val t = h.now()
 
         controller.next()
@@ -343,7 +343,7 @@ class ReaderPlaybackControllerTest {
         assertTrue(heardAfterJump(1, t) <= 20)
         assertEquals(1, state.currentIndex)
         assertEquals(ReaderPlaybackStatus.Playing, state.status)
-        assertEquals(2, h.kitten.rendersOf(blocks[1]).size)
+        assertEquals(2, h.engine.rendersOf(blocks[1]).size)
         done()
     }
 
@@ -365,13 +365,13 @@ class ReaderPlaybackControllerTest {
     @Test
     fun `tapping the prepared block plays it without rendering it again`() = runTest {
         playing()
-        h.runUntil { heard(0) != null && h.kitten.completedRendersOf(blocks[1]).size == 2 }
+        h.runUntil { heard(0) != null && h.engine.completedRendersOf(blocks[1]).size == 2 }
         val t = h.now()
 
         controller.playFrom(1)
 
         assertTrue(heardAfterJump(1, t) <= 20)
-        assertEquals(2, h.kitten.rendersOf(blocks[1]).size)
+        assertEquals(2, h.engine.rendersOf(blocks[1]).size)
         done()
     }
 
@@ -385,7 +385,7 @@ class ReaderPlaybackControllerTest {
         heardAfterJump(4, t)
 
         assertEquals(4, state.currentIndex)
-        assertTrue(h.kitten.rendersOf(blocks[4]).all { it.startMs >= t })
+        assertTrue(h.engine.rendersOf(blocks[4]).all { it.startMs >= t })
         done()
     }
 
@@ -405,7 +405,7 @@ class ReaderPlaybackControllerTest {
     @Test
     fun `tapping the prepared block while paused plays it without rendering it again`() = runTest {
         playing()
-        h.runUntil { heard(0) != null && h.kitten.completedRendersOf(blocks[1]).size == 2 }
+        h.runUntil { heard(0) != null && h.engine.completedRendersOf(blocks[1]).size == 2 }
         controller.pause()
         h.settle()
         val t = h.now()
@@ -415,7 +415,7 @@ class ReaderPlaybackControllerTest {
 
         assertEquals(ReaderPlaybackStatus.Playing, state.status)
         assertTrue(heardAfterJump(1, t) <= 20)
-        assertEquals(2, h.kitten.rendersOf(blocks[1]).size)
+        assertEquals(2, h.engine.rendersOf(blocks[1]).size)
         done()
     }
 
@@ -453,7 +453,7 @@ class ReaderPlaybackControllerTest {
 
         assertTrue(heardAfterJump(0, t) <= 20)
         assertEquals(0, state.currentIndex)
-        assertEquals(2, h.kitten.rendersOf(blocks[0]).size)
+        assertEquals(2, h.engine.rendersOf(blocks[0]).size)
         done()
     }
 
@@ -532,7 +532,7 @@ class ReaderPlaybackControllerTest {
         assertEquals(ReaderPlaybackStatus.Playing, state.status)
         h.runUntil { h.audibleMs(Track.Main, from = t) > 0 }
         assertTrue(h.now() - t <= 20)
-        assertEquals(2, h.kitten.rendersOf(blocks[0]).size)
+        assertEquals(2, h.engine.rendersOf(blocks[0]).size)
         done()
     }
 
@@ -620,7 +620,7 @@ class ReaderPlaybackControllerTest {
 
         assertEquals(1.1f, state.speed, 0f)
         assertEquals(1.1f, h.article.speed, 0f)
-        assertTrue(h.kitten.requests.all { it.third == 1f })
+        assertTrue(h.engine.requests.all { it.third == 1f })
         done()
     }
 
@@ -658,7 +658,7 @@ class ReaderPlaybackControllerTest {
 
         assertEquals(1.25f, state.speed, 0f)
         assertEquals(1.25f, h.article.speed, 0f)
-        assertTrue(h.kitten.requests.all { it.third == 1f })
+        assertTrue(h.engine.requests.all { it.third == 1f })
         done()
     }
 
@@ -681,7 +681,7 @@ class ReaderPlaybackControllerTest {
         assertEquals(1.5f, state.speed, 0f)
 
         h.runUntil { state.status == ReaderPlaybackStatus.Finished }
-        assertEquals("nothing rendered twice", 4, h.kitten.renders.size)
+        assertEquals("nothing rendered twice", 4, h.engine.renders.size)
         done()
     }
 
@@ -701,7 +701,7 @@ class ReaderPlaybackControllerTest {
         h.runUntil { h.audibleMs(Track.Main, from = t) > 0 }
         assertTrue(h.now() - t <= 20)
         assertEquals(ReaderPlaybackStatus.Playing, state.status)
-        assertEquals(2, h.kitten.rendersOf(blocks[0]).size)
+        assertEquals(2, h.engine.rendersOf(blocks[0]).size)
         done()
     }
 
@@ -713,7 +713,7 @@ class ReaderPlaybackControllerTest {
         controller.setSpeed(1.5f)
         h.run(3_000)
 
-        assertTrue(h.kitten.renders.isEmpty())
+        assertTrue(h.engine.renders.isEmpty())
         assertEquals(1.5f, state.speed, 0f)
         done()
     }
@@ -869,7 +869,7 @@ class ReaderPlaybackControllerTest {
         h.settle()
 
         assertEquals(ReaderPlaybackStatus.Playing, state.status)
-        assertEquals(2, h.kitten.rendersOf(blocks[0]).size)
+        assertEquals(2, h.engine.rendersOf(blocks[0]).size)
         done()
     }
 
@@ -1017,7 +1017,7 @@ class ReaderPlaybackControllerTest {
 
     // -- Following the primary alias (#66) ----------------------------------------
 
-    private val jennyVoice = NarratorHarness.voice(NarratorHarness.VITS_ENGINE, "${NarratorHarness.VITS_ENGINE}:jenny")
+    private val chaowenVoice = NarratorHarness.voice(NarratorHarness.VITS_ENGINE, "${NarratorHarness.VITS_ENGINE}:chaowen")
 
     /** Max's report: switching the primary to VITS left the reader on Kokoro Adam. */
     @Test
@@ -1025,8 +1025,8 @@ class ReaderPlaybackControllerTest {
         playing()
         h.runUntil { heard(1) != null }
 
-        h.articleVoice = jennyVoice
-        primary.value = alias("jenny", NarratorHarness.VITS_ENGINE)
+        h.articleVoice = chaowenVoice
+        primary.value = alias("chaowen", NarratorHarness.VITS_ENGINE)
         h.settle()
         val t = h.now()
 
@@ -1046,8 +1046,8 @@ class ReaderPlaybackControllerTest {
         controller.pause()
         h.settle()
 
-        h.articleVoice = jennyVoice
-        primary.value = alias("jenny", NarratorHarness.VITS_ENGINE)
+        h.articleVoice = chaowenVoice
+        primary.value = alias("chaowen", NarratorHarness.VITS_ENGINE)
         h.run(1_000)
         assertEquals(ReaderPlaybackStatus.Paused, state.status)
         assertTrue(h.output.timeline.none { it.atMs > h.now() - 900 && it.audibleMs > 0 })
@@ -1064,10 +1064,10 @@ class ReaderPlaybackControllerTest {
         playing()
         h.runUntil { heard(0) != null }
 
-        val jenny = alias("jenny", NarratorHarness.VITS_ENGINE, speed = 1.2f)
-        controller.pickAlias(jenny)
+        val chaowen = alias("chaowen", NarratorHarness.VITS_ENGINE, speed = 1.2f)
+        controller.pickAlias(chaowen)
         h.settle()
-        val chosen = VoiceChoice.Alias(jenny.id, jenny.voiceId, jenny.engine, 1.2f)
+        val chosen = VoiceChoice.Alias(chaowen.id, chaowen.voiceId, chaowen.engine, 1.2f)
         assertEquals(chosen, state.voice)
         assertTrue(state.voicePicked)
         assertEquals(1.2f, state.speed, 0f)
@@ -1092,7 +1092,7 @@ class ReaderPlaybackControllerTest {
         assertEquals(VoiceChoice.Primary, state.voice)
         assertEquals(1, articleVoices().size)
 
-        primary.value = alias("jenny", NarratorHarness.VITS_ENGINE)
+        primary.value = alias("chaowen", NarratorHarness.VITS_ENGINE)
         h.settle()
         assertEquals(0, picks)
         assertEquals(1, articleVoices().size)
@@ -1135,7 +1135,7 @@ class ReaderPlaybackControllerTest {
     @Test
     fun `an alias picked with the speed untouched reads at that alias's speed`() = runTest {
         playing()
-        controller.pickAlias(alias("jenny", NarratorHarness.VITS_ENGINE, speed = 1.2f))
+        controller.pickAlias(alias("chaowen", NarratorHarness.VITS_ENGINE, speed = 1.2f))
         h.settle()
         assertEquals(1.2f, state.speed, 0f)
         assertEquals(1.2f, state.startingSpeed, 0f)
@@ -1147,7 +1147,7 @@ class ReaderPlaybackControllerTest {
         playing()
         controller.setSpeed(1.5f)
         h.settle()
-        controller.pickAlias(alias("jenny", NarratorHarness.VITS_ENGINE, speed = 1.2f))
+        controller.pickAlias(alias("chaowen", NarratorHarness.VITS_ENGINE, speed = 1.2f))
         h.settle()
         assertEquals(1.5f, state.speed, 0f)
         // The new alias's own speed is still offered as the way back.
@@ -1162,7 +1162,7 @@ class ReaderPlaybackControllerTest {
         h.settle()
         controller.setSpeed(1.0f)
         h.settle()
-        controller.pickAlias(alias("jenny", NarratorHarness.VITS_ENGINE, speed = 1.2f))
+        controller.pickAlias(alias("chaowen", NarratorHarness.VITS_ENGINE, speed = 1.2f))
         h.settle()
         assertEquals(1.2f, state.speed, 0f)
         done()
@@ -1174,7 +1174,7 @@ class ReaderPlaybackControllerTest {
         playing()
         controller.setSpeed(1.2f)
         h.settle()
-        controller.pickAlias(alias("jenny", NarratorHarness.VITS_ENGINE, speed = 1.2f))
+        controller.pickAlias(alias("chaowen", NarratorHarness.VITS_ENGINE, speed = 1.2f))
         controller.pickAlias(alias("bella", NarratorHarness.ENGINE, speed = 0.9f))
         h.settle()
         assertEquals(1.2f, state.speed, 0f)
@@ -1188,7 +1188,7 @@ class ReaderPlaybackControllerTest {
         playing()
         controller.setSpeed(1.5f)
         h.settle()
-        controller.pickAlias(alias("jenny", NarratorHarness.VITS_ENGINE, speed = 1.5f))
+        controller.pickAlias(alias("chaowen", NarratorHarness.VITS_ENGINE, speed = 1.5f))
         h.settle()
         assertEquals(1.5f, state.speed, 0f)
 
@@ -1244,7 +1244,7 @@ class ReaderPlaybackControllerTest {
         controller.setSpeed(2.0f)
         h.settle()
         picked = VoiceChoice.Primary to 1.0f
-        primary.value = alias("jenny", NarratorHarness.VITS_ENGINE, speed = 1.0f)
+        primary.value = alias("chaowen", NarratorHarness.VITS_ENGINE, speed = 1.0f)
         h.settle()
         picked = VoiceChoice.Primary to 1.3f
         primary.value = alias("fast", NarratorHarness.ENGINE, speed = 1.3f)
@@ -1256,7 +1256,7 @@ class ReaderPlaybackControllerTest {
     @Test
     fun `a primary change with no article held does nothing`() = runTest {
         rig()
-        primary.value = alias("jenny", NarratorHarness.VITS_ENGINE)
+        primary.value = alias("chaowen", NarratorHarness.VITS_ENGINE)
         h.settle()
 
         assertEquals(0, picks)

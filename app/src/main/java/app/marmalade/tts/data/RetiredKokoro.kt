@@ -117,11 +117,10 @@ object RetiredKokoro {
     /**
      * Where every Kokoro voice goes ([TARGETS]), with fallbacks for an install
      * that lacks the target ([Retirement.resolve] takes the first it can
-     * speak; the voices-changed card, #170, offers the download when that is
-     * only Kitten, [Retirement.LAST_RESORT]):
-     *  - English Pocket: Javert for a man (a v21 download has only Alba and
-     *    Javert), then Kitten's first voice of the gender (Rosie, Bruno).
-     *    Never Alba for a woman (#198): Kyutai labels Alba's voice male.
+     * speak; the voices-changed card, #170, offers the download when it can
+     * speak none):
+     *  - English Pocket: [englishPocketRetirement], Javert for a man, none
+     *    for a woman.
      *  - Another Pocket engine: its fallback for the gender
      *    ([PocketLanguages.fallbackKeysFor]), never one of the other gender.
      *  - Chaowen: none (no other Mandarin voice).
@@ -134,14 +133,7 @@ object RetiredKokoro {
         val engine = target.substringBefore(':')
         val gender = SharedVoices.byKey(target.substringAfter(':'))?.gender
         return when {
-            engine == PocketVoiceCatalog.ENGINE -> {
-                val fallbacks = if (gender == "female") {
-                    listOf(pocketEn("mary"), KittenDirectVoiceCatalog.voiceId("Rosie"))
-                } else {
-                    listOf(pocketEn("javert"), KittenDirectVoiceCatalog.voiceId("Bruno"))
-                }
-                Retirement(target, fallbacks - target)
-            }
+            engine == PocketVoiceCatalog.ENGINE -> englishPocketRetirement(target)
             PocketLanguages.isPocket(engine) -> {
                 val sameGender = pocketRetirement(target).fallbacks
                     .filter { SharedVoices.byKey(it.substringAfter(':'))?.gender == gender }

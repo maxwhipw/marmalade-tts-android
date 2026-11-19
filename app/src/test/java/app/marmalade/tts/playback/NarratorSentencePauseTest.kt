@@ -46,7 +46,7 @@ class NarratorSentencePauseTest {
             assertFalse("a pause is not a resume point", pause.pieceStart)
         }
         assertFalse("nothing after the last paragraph", last.getValue(2).silent())
-        assertEquals(listOf(500), h.kitten.sentencePauseRequests.distinct())
+        assertEquals(listOf(500), h.engine.sentencePauseRequests.distinct())
         h.done()
     }
 
@@ -56,7 +56,7 @@ class NarratorSentencePauseTest {
         h.open(List(3) { paragraph(2, fill = 'A' + it) })
         h.runUntil { h.article.status == Status.Finished }
         assertTrue(h.writes().none { it.silent() })
-        assertEquals(listOf(0), h.kitten.sentencePauseRequests.distinct())
+        assertEquals(listOf(0), h.engine.sentencePauseRequests.distinct())
         h.done()
     }
 }

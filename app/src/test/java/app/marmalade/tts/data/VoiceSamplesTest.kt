@@ -57,11 +57,9 @@ class VoiceSamplesTest {
         val withheld = pocket.filter { it.id.substringAfter(':') in withheldKeys() }.map { it.id }
         assertTrue("config.json withholds voices the catalogs still offer", withheld.isNotEmpty())
         val packs = VitsVoiceCatalog.voices.filter { voice ->
-            VitsVoiceCatalog.packIdOf(voice.id).let { it !in VoiceSampleSet.EXCLUDED_PACKS && it?.let(VoicePackCatalog::byId)?.released == true }
+            VitsVoiceCatalog.packIdOf(voice.id).let { it?.let(VoicePackCatalog::byId)?.released == true }
         }
-        val expected = (
-            KittenDirectVoiceCatalog.voices + pocket + packs
-            ).map { it.id }.filter {
+        val expected = (pocket + packs).map { it.id }.filter {
             it.substringBefore(':') in offered && it !in withheld && it !in VoiceSampleSet.EXCLUDED
         }
         val ids = VoiceSampleSet.voices.map { it.id }
@@ -69,18 +67,17 @@ class VoiceSamplesTest {
         assertEquals(expected.toSet(), ids.toSet())
 
         val engines = VoiceSampleSet.voices.map { it.engine }.toSet()
-        assertTrue(KittenDirectVoiceCatalog.ENGINE in engines)
+        assertTrue(PocketVoiceCatalog.ENGINE in engines)
         assertTrue(PocketLanguages.all.all { it.engine in engines })
         assertTrue("the developer twin previews live", PocketDevVoiceCatalog.ENGINE !in engines)
-        // Released packs only, and not Jenny (Dioco): Chaowen.
+        // Released packs only: Chaowen.
         assertEquals(setOf("zh-chaowen-medium"), VoiceSampleSet.voices.mapNotNull { VitsVoiceCatalog.packIdOf(it.id) }.toSet())
-        assertTrue(VoiceSampleSet.EXCLUDED_PACKS.keys.all { VoicePackCatalog.byId(it)?.released == true })
     }
 
     @Test
     fun `a file name is the voice key made file-safe`() {
         assertEquals("pocket-tts-es/mary.opus", VoiceSampleSet.fileFor("pocket-tts-es:mary"))
-        assertEquals("vits-marmalade-v1/kk-issai-high_1.opus", VoiceSampleSet.fileFor("vits-marmalade-v1:kk-issai-high#1"))
+        assertEquals("vits-marmalade-v1/uk-ukrainian_tts-medium_1.opus", VoiceSampleSet.fileFor("vits-marmalade-v1:uk-ukrainian_tts-medium#1"))
     }
 
     @Test

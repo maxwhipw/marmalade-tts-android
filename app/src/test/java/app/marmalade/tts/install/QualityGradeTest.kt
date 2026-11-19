@@ -58,15 +58,9 @@ class QualityGradeTest {
         // judgements owned by Max (VoicePackCatalog's kdoc says so); changing
         // one means he listened again and decided differently.
         val expected = mapOf(
-            "uk-lada-x_low" to QualityGrade.BASIC,
-            "is-bui-medium" to QualityGrade.GOOD,
-            "is-salka-medium" to QualityGrade.GOOD,
-            "is-steinn-medium" to QualityGrade.GOOD,
-            "is-ugla-medium" to QualityGrade.GOOD,
-            "sv-nst-medium" to QualityGrade.GOOD,
-            "kk-issai-high" to QualityGrade.GOOD,
+            // The espeak-mode packs (Lada x_low, the four Icelandic, Swedish NST,
+            // Kazakh ISSAI) and Jenny (Dioco) left the catalog in #235.
             "uk-ukrainian_tts-medium" to QualityGrade.GOOD,
-            "en-jenny_dioco-medium" to QualityGrade.GOOD,
             // Provisional until Max's listening check (#173).
             "zh-chaowen-medium" to QualityGrade.BASIC,
         )

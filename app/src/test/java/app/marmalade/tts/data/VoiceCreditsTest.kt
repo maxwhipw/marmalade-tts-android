@@ -51,25 +51,9 @@ class VoiceCreditsTest {
     }
 
     @Test
-    fun `Jenny keeps the Dioco attribution and credits the model's author`() {
-        val jenny = VitsVoiceCatalog.voices.single {
-            VitsVoiceCatalog.packIdOf(it.id) == VoicePackCatalog.EN_JENNY_DIOCO_MEDIUM.id
-        }
-        assertEquals("Jenny (Dioco, VITS)", jenny.displayName)
-        assertEquals("Dioco · model by Bryce Beattie", line(jenny))
-    }
-
-    @Test
     fun `Thorsten on Pocket German, where Kokoro German's voice went (#209), credits Thorsten Mueller`() {
         val thorsten = PocketLanguages.GERMAN.voices.single { it.id == PocketLanguages.GERMAN.voiceId("thorsten") }
         assertEquals("Thorsten-Voice (Thorsten Müller) · CC0", line(thorsten))
-    }
-
-    @Test
-    fun `Kitten stock voices deliberately have none`() {
-        for (voice in KittenDirectVoiceCatalog.voices) {
-            assertNull(voice.id, VoiceCredits.forVoice(voice))
-        }
     }
 
     @Test

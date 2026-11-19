@@ -65,11 +65,11 @@ class LanguageVoiceSelectorTest {
     /** The VITS engine installed with another pack doesn't speak Chinese. */
     @Test
     fun `without the Chaowen pack a shared Chinese text stays on the primary`() = runBlocking {
-        val englishPackOnly = InstalledVoiceAssets(
+        val ukrainianPackOnly = InstalledVoiceAssets(
             engines = setOf(pocket, vits),
-            packs = setOf(VoicePackCatalog.EN_JENNY_DIOCO_MEDIUM.id),
+            packs = setOf(VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id),
         )
-        assertEquals(VoiceChoice.Primary, selector(heart, assets = englishPackOnly).select(chinese, "share", "ShareVoice"))
+        assertEquals(VoiceChoice.Primary, selector(heart, assets = ukrainianPackOnly).select(chinese, "share", "ShareVoice"))
     }
 
     @Test

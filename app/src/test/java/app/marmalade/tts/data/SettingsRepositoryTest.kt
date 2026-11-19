@@ -5,7 +5,6 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
-import app.marmalade.tts.lang.UtteranceLanguage
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -53,26 +52,27 @@ class SettingsRepositoryTest {
     }
 
     @Test
-    fun defaultValueFallsBackToKittenDirectWhenUnset() = runTest {
+    fun defaultValueFallsBackToEnglishPocketMaryWhenUnset() = runTest {
         val repo = newRepo()
-        // Nothing written yet → fallback to Kitten Direct, the fastest engine
-        // (a download since #112, so readers handle it being absent).
-        assertEquals(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID, repo.defaultVoiceId.first())
+        // Nothing written yet → fallback to English Pocket's Mary (Kitten's
+        // Bella until #235); a download, so readers handle it being absent.
+        assertEquals(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, repo.defaultVoiceId.first())
+        assertEquals("pocket-tts-en-v2026_04:mary", repo.defaultVoiceId.first())
     }
 
     @Test
     fun setDefaultVoiceIdRoundTrips() = runTest {
         val repo = newRepo()
-        repo.setDefaultVoiceId("kitten-direct-v0_8:Kiki")
-        assertEquals("kitten-direct-v0_8:Kiki", repo.defaultVoiceId.first())
+        repo.setDefaultVoiceId("pocket-tts-en-v2026_04:javert")
+        assertEquals("pocket-tts-en-v2026_04:javert", repo.defaultVoiceId.first())
     }
 
     @Test
     fun overwriteReplacesPreviousValue() = runTest {
         val repo = newRepo()
-        repo.setDefaultVoiceId("kitten-direct-v0_8:Bella")
-        repo.setDefaultVoiceId("kitten-direct-v0_8:Leo")
-        assertEquals("kitten-direct-v0_8:Leo", repo.defaultVoiceId.first())
+        repo.setDefaultVoiceId("pocket-tts-en-v2026_04:mary")
+        repo.setDefaultVoiceId("pocket-tts-en-v2026_04:ramone")
+        assertEquals("pocket-tts-en-v2026_04:ramone", repo.defaultVoiceId.first())
     }
 
     // -- primaryAliasId -----------------------------------------------------
@@ -172,13 +172,13 @@ class SettingsRepositoryTest {
         val ds = newDataStore()
         val old = SettingsRepository(ds, V1_1)
         old.recordEngineRtf(POCKET, 22.0)
-        old.recordEngineRtf(KITTEN, 1.1)
+        old.recordEngineRtf(VITS, 1.1)
 
         val updated = SettingsRepository(ds, V1_2)
         assertEquals(emptyMap<String, Double>(), updated.engineRtf.first())
 
         // The first sample after the update starts afresh: Pocket's 22 is not
-        // folded in, and Kitten's stale value is gone rather than revived.
+        // folded in, and VITS's stale value is gone rather than revived.
         updated.recordEngineRtf(POCKET, 0.5)
         assertEquals(mapOf(POCKET to 0.5), updated.engineRtf.first())
         assertEquals(setOf(POCKET), rtfKeysOnDisk(ds))
@@ -198,41 +198,29 @@ class SettingsRepositoryTest {
         // #54: Kokoro rendered Spanish slower than English; a blend of the two
         // flipped the speed warning and chunk mode between reads.
         val repo = SettingsRepository(newDataStore(), V1_2)
-        repo.recordEngineRtf(KITTEN, 0.4, "en-us")
-        repo.recordEngineRtf(KITTEN, 0.4, "en-us")
-        repo.recordEngineRtf(KITTEN, 0.7, "es")
-        assertEquals(mapOf(KITTEN to 0.7), repo.engineRtf.first())
+        repo.recordEngineRtf(VITS, 0.4, "en-us")
+        repo.recordEngineRtf(VITS, 0.4, "en-us")
+        repo.recordEngineRtf(VITS, 0.7, "es")
+        assertEquals(mapOf(VITS to 0.7), repo.engineRtf.first())
 
         // Same language again: averages as before.
-        repo.recordEngineRtf(KITTEN, 0.6, "es")
-        assertEquals(mapOf(KITTEN to 0.67), repo.engineRtf.first().mapValues { Math.round(it.value * 100) / 100.0 })
+        repo.recordEngineRtf(VITS, 0.6, "es")
+        assertEquals(mapOf(VITS to 0.67), repo.engineRtf.first().mapValues { Math.round(it.value * 100) / 100.0 })
 
         // The engine's default language (null) is a language of its own.
-        repo.recordEngineRtf(KITTEN, 0.3, null)
-        assertEquals(mapOf(KITTEN to 0.3), repo.engineRtf.first())
-    }
-
-    @Test
-    fun engineRtf_headingsWithNoLanguageDoNotRestartIt() = runTest {
-        // Short lines and headings resolve to no language (null), the
-        // paragraphs around them to the voice's own: the same language.
-        val repo = SettingsRepository(newDataStore(), V1_2)
-        for ((rtf, detected) in listOf(0.4 to "en-us", 0.5 to null, 0.4 to "en-us", 0.5 to null)) {
-            repo.recordEngineRtf(KITTEN, rtf, UtteranceLanguage.renderLanguage(KITTEN, "Rosie", detected))
-        }
-        // 0.4 → 0.43 → 0.421 → 0.4447: one running average, never restarted.
-        assertEquals(0.445, repo.engineRtf.first().getValue(KITTEN), 0.001)
+        repo.recordEngineRtf(VITS, 0.3, null)
+        assertEquals(mapOf(VITS to 0.3), repo.engineRtf.first())
     }
 
     @Test
     fun clearEngineRtf_dropsThatEngineOnly() = runTest {
         val repo = SettingsRepository(newDataStore(), V1_2)
         repo.recordEngineRtf(POCKET, 0.6)
-        repo.recordEngineRtf(KITTEN, 0.9)
+        repo.recordEngineRtf(VITS, 0.9)
 
         repo.clearEngineRtf(POCKET)
 
-        assertEquals(mapOf(KITTEN to 0.9), repo.engineRtf.first())
+        assertEquals(mapOf(VITS to 0.9), repo.engineRtf.first())
     }
 
     private suspend fun rtfKeysOnDisk(ds: DataStore<Preferences>): Set<String> =
@@ -248,7 +236,7 @@ class SettingsRepositoryTest {
         const val V1_1 = 10010000
         const val V1_2 = 10020000
         const val POCKET = "pocket-tts-en-v2026_04"
-        const val KITTEN = "kitten-direct-v0_8"
+        const val VITS = "vits-marmalade-v1"
     }
 
     // -- latency samples + weekly quota ---------------------------------------

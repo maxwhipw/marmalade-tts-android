@@ -6,15 +6,13 @@ import org.json.JSONObject
 /**
  * What a checkpoint's phoneme ids actually index.
  *
- * Upstream's `phoneme_type`. The two values are not interchangeable: feeding
- * graphemes to an espeak-mode model (or IPA to a text-mode one) maps almost
- * nothing and renders noise, so an unrecognised value is rejected at load
- * rather than defaulted.
+ * Upstream's `phoneme_type`. The values are not interchangeable: feeding
+ * graphemes to an IPA model (or IPA to a text-mode one) maps almost nothing
+ * and renders noise, so an unrecognised value is rejected at load rather than
+ * defaulted. IPA from espeak-ng (`"espeak"`, upstream's default when the
+ * field is absent) is rejected too since #235: espeak left the app with Kitten.
  */
 enum class VitsPhonemeType {
-    /** IPA phonemes from espeak-ng. The default when the field is absent. */
-    ESPEAK,
-
     /**
      * Characters. The model learned grapheme→audio directly, so the frontend
      * is a casefold + NFD + codepoint lookup and no phonemizer runs.
@@ -33,7 +31,6 @@ enum class VitsPhonemeType {
     companion object {
         /** Upstream's spelling → the enum. Null for anything else. */
         fun fromConfigValue(value: String): VitsPhonemeType? = when (value) {
-            "espeak" -> ESPEAK
             "text" -> TEXT
             "pinyin" -> PINYIN
             else -> null
@@ -45,7 +42,7 @@ enum class VitsPhonemeType {
  * Parsed `model.onnx.json` for one VITS voice pack.
  *
  * Everything the runtime needs about a voice comes from this file — sample
- * rate, espeak voice, inference scales, phoneme→id table, speaker count — so
+ * rate, inference scales, phoneme→id table, speaker count — so
  * a new language is a download, not a code change.
  *
  * Only the fields we actually use are modelled. Upstream configs carry more
@@ -63,19 +60,11 @@ data class VitsPackConfig(
     /** PCM sample rate the model's vocoder emits, from `audio.sample_rate`. */
     val sampleRate: Int,
     /**
-     * espeak voice/language the checkpoint was trained against, from
-     * `espeak.voice` (e.g. `"uk"`). Used verbatim as the phonemization
-     * language unless the caller overrides it. Meaningless — and unused —
-     * when [phonemeType] is [VitsPhonemeType.TEXT], though upstream configs
-     * still carry it.
-     */
-    val espeakVoice: String,
-    /**
-     * `phoneme_type`: what the model's ids are ids OF. `"espeak"` (the
-     * default when the field is absent) means IPA phonemes and the input goes
-     * through espeak; `"text"` means the ids are ids of *characters* and the
-     * text is fed in as graphemes with no phonemizer at all; `"pinyin"` means
-     * pinyin syllables from the pack's own dictionary.
+     * `phoneme_type`: what the model's ids are ids OF. `"text"` means the ids
+     * are ids of *characters* and the text is fed in as graphemes with no
+     * phonemizer at all; `"pinyin"` means pinyin syllables from the pack's own
+     * dictionary. (Upstream configs also carry `espeak.voice`, which nothing
+     * reads since #235.)
      */
     val phonemeType: VitsPhonemeType,
     /** `inference.noise_scale` — the `scales[0]` input. */
@@ -157,17 +146,16 @@ data class VitsPackConfig(
          * `phoneme_type` → [VitsPhonemeType]. Absent or empty means `espeak`,
          * which is how every pre-1.0 Piper config expresses it.
          *
-         * @throws IllegalStateException on a value we don't implement. The
-         *   alternative — defaulting to espeak — would render noise with no
-         *   error, because the ids would index a table they don't belong to.
+         * @throws IllegalStateException on a value we don't implement, espeak
+         *   included (#235: no espeak in the app). The alternative — reading
+         *   the ids some other way — would render noise with no error,
+         *   because they would index a table they don't belong to.
          */
-        private fun parsePhonemeType(value: String, origin: String): VitsPhonemeType {
-            if (value.isEmpty()) return VitsPhonemeType.ESPEAK
-            return VitsPhonemeType.fromConfigValue(value)
+        private fun parsePhonemeType(value: String, origin: String): VitsPhonemeType =
+            VitsPhonemeType.fromConfigValue(value)
                 ?: throw IllegalStateException(
-                    "pack config at $origin has unsupported phoneme_type '$value'",
+                    "pack config at $origin has unsupported phoneme_type '${value.ifEmpty { "espeak" }}'",
                 )
-        }
 
         /**
          * `speaker_id_map` → name→sid. Absent (single-speaker packs) or
@@ -199,7 +187,6 @@ data class VitsPackConfig(
                 }
                 VitsPackConfig(
                     sampleRate = audio.getInt("sample_rate"),
-                    espeakVoice = json.getJSONObject("espeak").getString("voice"),
                     phonemeType = parsePhonemeType(json.optString("phoneme_type", ""), origin),
                     noiseScale = inference.getDouble("noise_scale").toFloat(),
                     lengthScale = inference.getDouble("length_scale").toFloat(),

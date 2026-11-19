@@ -78,11 +78,9 @@ interface SpeechPlayer {
         speed: Float = 1.0f,
         effectBlocks: List<EffectBlock> = emptyList(),
         /**
-         * Optional espeak language (e.g. `"en-us"`, `"fr-fr"`): the
-         * language Kitten phonemizes this utterance with (an auto-detect
-         * alias's detected language), null for its own `en-us`. Pocket,
-         * VITS and the cloud engine don't phonemize through espeak, so
-         * for them it has no effect.
+         * Optional phonemization language (e.g. `"en-us"`), from the alias.
+         * No engine acts on it since #235 (Kitten read an auto-detect
+         * alias's detected language from it); it is still passed through.
          */
         phonemizationLanguage: String? = null,
         /** The applied alias's expressiveness (Pocket's temperature); null = engine default. */

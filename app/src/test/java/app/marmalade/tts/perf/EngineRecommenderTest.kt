@@ -1,8 +1,8 @@
 package app.marmalade.tts.perf
 
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.RetiredKitten
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.install.EngineCatalog
 import org.junit.Assert.assertEquals
@@ -12,9 +12,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Policy coverage for [EngineRecommender] (issue #19): Pocket for phones
- * that keep up with it, Kitten for slower ones, every other engine offered
- * with a fit but never the pill, and exactly one pill.
+ * Policy coverage for [EngineRecommender] (issue #19): English Pocket
+ * wears the pill on phones that keep up with it and is the recommendation
+ * everywhere, warned about on slow phones (#235: Kitten was the slow phones'
+ * pick until then); every other engine is offered with a fit but never the
+ * pill, and there is at most one pill.
  *
  * Pure logic with no injected collaborators, so these tests construct the
  * probe directly — no DataStore, no fake SettingsRepository (whose
@@ -25,7 +27,6 @@ import org.junit.Test
  */
 class EngineRecommenderTest {
 
-    private val kitten = KittenDirectVoiceCatalog.ENGINE
     private val pocket = PocketVoiceCatalog.ENGINE
     /** A modelled engine that never takes the pill: a Pocket language speaks no English. */
     private val pocketDe = PocketLanguages.GERMAN.engine
@@ -59,7 +60,7 @@ class EngineRecommenderTest {
 
     // -- the flavors' builds ------------------------------------------------------
 
-    /** A build that doesn't offer Pocket: Kitten alone. */
+    /** A build that doesn't offer English Pocket: no English engine at all. */
     private val noPocket = fdroid - pocket
 
     @Test
@@ -68,19 +69,18 @@ class EngineRecommenderTest {
         // builds take the same recommendation.
         assertTrue(pocket in fdroid)
         assertTrue(pocket in play)
-        assertEquals(listOf(pocket, kitten), EngineRecommender.candidates(fdroid))
-        assertEquals(listOf(pocket, kitten), EngineRecommender.candidates(play))
-        assertEquals(listOf(kitten), EngineRecommender.candidates(noPocket))
+        assertFalse(RetiredKitten.ENGINE in fdroid)
+        assertFalse(RetiredKitten.ENGINE in play)
     }
 
-    // -- F-Droid: Pocket or Kitten --------------------------------------------------
+    // -- F-Droid ---------------------------------------------------------------------
 
     @Test
     fun fdroidReferencePhoneRecommendsPocket() {
         val rec = EngineRecommender.recommend(referencePhone, fdroid)!!
         assertEquals(pocket, rec.recommended)
         assertEquals(EngineFit.RECOMMENDED, rec.fits[pocket])
-        assertEquals(EngineFit.FINE, rec.fits[kitten])
+        assertEquals(EngineFit.FINE, rec.fits[vits])
         assertEquals(setOf(pocket), rec.pills())
     }
 
@@ -94,13 +94,15 @@ class EngineRecommenderTest {
     }
 
     @Test
-    fun fdroidSlowPhoneRecommendsKittenAndWarnsOnTheHeavyEngines() {
+    fun fdroidSlowPhoneStillRecommendsPocketAndWarnsOnTheHeavyEngines() {
+        // #235: no lighter English engine is left to fall back to, so English
+        // Pocket stays the pick, warned about, with no pill.
         val rec = EngineRecommender.recommend(slowPhone, fdroid)!!
-        assertEquals(kitten, rec.recommended)
-        assertEquals(EngineFit.RECOMMENDED, rec.fits[kitten])
+        assertEquals(pocket, rec.recommended)
         assertEquals(EngineFit.MAY_BE_SLOW, rec.fits[pocket])
         assertEquals(EngineFit.MAY_BE_SLOW, rec.fits[pocketDe])
-        assertEquals(setOf(kitten), rec.pills())
+        assertEquals(EngineFit.FINE, rec.fits[vits])
+        assertTrue(rec.pills().isEmpty())
     }
 
     @Test
@@ -108,9 +110,12 @@ class EngineRecommenderTest {
         val eps = 1e-6
         val under = EngineRecommender.recommend(probeFor(pocket, EngineRecommender.RECOMMENDED_MAX_RTF - eps), fdroid)!!
         assertEquals(pocket, under.recommended)
+        assertEquals(EngineFit.RECOMMENDED, under.fits[pocket])
         val over = EngineRecommender.recommend(probeFor(pocket, EngineRecommender.RECOMMENDED_MAX_RTF + eps), fdroid)!!
-        assertEquals(kitten, over.recommended)
+        // Still the recommendation (the one English engine), without the pill.
+        assertEquals(pocket, over.recommended)
         assertEquals(EngineFit.FINE, over.fits[pocket])
+        assertTrue(over.pills().isEmpty())
     }
 
     @Test
@@ -152,30 +157,23 @@ class EngineRecommenderTest {
     }
 
     @Test
-    fun playSlowPhoneRecommendsKitten() {
+    fun playSlowPhoneStillRecommendsPocket() {
         val rec = EngineRecommender.recommend(slowPhone, play)!!
-        assertEquals(kitten, rec.recommended)
+        assertEquals(pocket, rec.recommended)
         assertEquals(EngineFit.MAY_BE_SLOW, rec.fits[pocket])
         assertEquals(EngineFit.MAY_BE_SLOW, rec.fits[pocketDe])
     }
 
-    // -- a build without Pocket: Kitten ------------------------------------------
+    // -- a build without English Pocket: no recommendation -------------------------
 
     @Test
-    fun withoutPocketEveryPhoneRecommendsKitten() {
-        // The Pocket languages speak no English: without Pocket, English is Kitten's.
+    fun withoutPocketNoPhoneGetsARecommendation() {
+        // The Pocket languages speak no English, and Kitten, English's other
+        // engine, left in #235: without English Pocket there is nothing to
+        // recommend, and callers fall back to the catalog's static flags.
         for (phone in listOf(fastPhone, referencePhone, slowPhone)) {
-            val rec = EngineRecommender.recommend(phone, noPocket)!!
-            assertEquals(kitten, rec.recommended)
-            assertFalse(pocket in rec.fits)
-            assertFalse(rec.recommended in PocketLanguages.engineNames)
+            assertNull(EngineRecommender.recommend(phone, noPocket))
         }
-    }
-
-    @Test
-    fun withoutPocketTheSlowPhoneStillRatesTheOtherEngines() {
-        val rec = EngineRecommender.recommend(slowPhone, noPocket)!!
-        assertEquals(EngineFit.MAY_BE_SLOW, rec.fits[pocketDe])
     }
 
     // -- Android 11 and older: no TopAppHold, the pre-#52 costs (#52 review) --------
@@ -201,8 +199,10 @@ class EngineRecommenderTest {
 
     @Test
     fun theReferencePhoneOnOlderAndroidStillRecommendsPocket() {
-        assertEquals(pocket, EngineRecommender.recommend(referenceOnOldAndroid, fdroid)!!.recommended)
-        assertEquals(kitten, EngineRecommender.recommend(referenceOnOldAndroid, noPocket)!!.recommended)
+        val rec = EngineRecommender.recommend(referenceOnOldAndroid, fdroid)!!
+        assertEquals(pocket, rec.recommended)
+        assertEquals(EngineFit.RECOMMENDED, rec.fits[pocket])
+        assertNull(EngineRecommender.recommend(referenceOnOldAndroid, noPocket))
     }
 
     @Test
@@ -210,30 +210,43 @@ class EngineRecommenderTest {
         val eps = 1e-6
         for (fast in listOf(true, false)) {
             val line = EngineRecommender.RECOMMENDED_MAX_RTF
-            assertEquals("fast=$fast", pocket, EngineRecommender.recommend(probeFor(pocket, line - eps, fast), fdroid)!!.recommended)
-            assertEquals("fast=$fast", kitten, EngineRecommender.recommend(probeFor(pocket, line + eps, fast), fdroid)!!.recommended)
+            assertEquals("fast=$fast", EngineFit.RECOMMENDED, fitOfPocket(probeFor(pocket, line - eps, fast)))
+            assertEquals("fast=$fast", EngineFit.FINE, fitOfPocket(probeFor(pocket, line + eps, fast)))
         }
-        // A phone 1.5x as slow as the reference: Pocket on Android 12+ (0.53),
-        // Kitten before (0.74). Twice as slow (0.70) is Kitten on both since
-        // #54 lowered the line to the speed warning's 0.6.
+        // A phone 1.5x as slow as the reference: the pill on Android 12+
+        // (0.53), none before (0.74). Twice as slow: none on Android 12+
+        // (0.70) since #54 lowered the line to the speed warning's 0.6, and a
+        // warning before (0.98). Kitten took the pill below the line until #235.
         val slower = DeviceProbe(EngineRecommender.ANCHOR_PROBE_RTF * 1.5, 5.0)
-        assertEquals(pocket, EngineRecommender.recommend(slower, fdroid)!!.recommended)
-        assertEquals(kitten, EngineRecommender.recommend(slower.copy(readerOnFastCores = false), fdroid)!!.recommended)
-        assertEquals(kitten, EngineRecommender.recommend(DeviceProbe(EngineRecommender.ANCHOR_PROBE_RTF * 2, 5.0), fdroid)!!.recommended)
+        assertEquals(EngineFit.RECOMMENDED, fitOfPocket(slower))
+        assertEquals(EngineFit.FINE, fitOfPocket(slower.copy(readerOnFastCores = false)))
+        val twiceAsSlow = DeviceProbe(EngineRecommender.ANCHOR_PROBE_RTF * 2, 5.0)
+        assertEquals(EngineFit.FINE, fitOfPocket(twiceAsSlow))
+        assertEquals(EngineFit.MAY_BE_SLOW, fitOfPocket(twiceAsSlow.copy(readerOnFastCores = false)))
+    }
+
+    /** English Pocket's fit on [probe], and a check that it's the recommendation whatever the fit. */
+    private fun fitOfPocket(probe: DeviceProbe): EngineFit? {
+        val rec = EngineRecommender.recommend(probe, fdroid)!!
+        assertEquals(pocket, rec.recommended)
+        return rec.fits[pocket]
     }
 
     // -- invariants -------------------------------------------------------------
 
     @Test
-    fun kittenIsNeverWarnedAbout() {
+    fun theSlowestPhoneStillGetsPocketWithAWarning() {
+        // Kitten was never warned about and took this phone until #235.
         val rec = EngineRecommender.recommend(DeviceProbe(4.0, null), fdroid)!!
-        assertEquals(EngineFit.RECOMMENDED, rec.fits[kitten])
+        assertEquals(pocket, rec.recommended)
+        assertEquals(EngineFit.MAY_BE_SLOW, rec.fits[pocket])
+        assertTrue(rec.pills().isEmpty())
     }
 
     @Test
     fun everyOfferedModelledEngineGetsAFit() {
         val rec = EngineRecommender.recommend(referencePhone, fdroid)!!
-        for (engine in (listOf(kitten, pocket, vits) + PocketLanguages.engineNames).filter { it in fdroid }) {
+        for (engine in (listOf(pocket, vits) + PocketLanguages.engineNames).filter { it in fdroid }) {
             assertTrue("$engine has no fit", engine in rec.fits)
         }
     }
@@ -259,9 +272,11 @@ class EngineRecommenderTest {
 
     @Test
     fun theEnginesRankAsMeasured() {
-        // #18 / #52, Pixel 6a: VITS (Jenny) faster than Kitten, Kitten than Pocket.
-        assertTrue(cost(vits) < cost(kitten))
-        assertTrue(cost(kitten) < cost(pocket))
+        // #18 / #52, Pixel 6a: VITS (Jenny) faster than Pocket. Kitten sat
+        // between them until #235; its probe stays the unit, its row is gone.
+        assertTrue(cost(vits) < cost(pocket))
+        assertFalse(RetiredKitten.ENGINE in EngineRecommender.REFERENCE_COST)
+        assertFalse(RetiredKitten.ENGINE in EngineRecommender.FOREGROUND_COST)
     }
 
     // -- Tier 1 (no measurement) ------------------------------------------------
@@ -292,6 +307,6 @@ class EngineRecommenderTest {
         assertNull(EngineRecommender.recommend(DeviceProbe(null, null), fdroid))
         assertNull(EngineRecommender.recommend(DeviceProbe(null, 0.0), fdroid))
         assertNull(EngineRecommender.recommend(DeviceProbe(null, -1.0), fdroid))
-        assertNull(EngineRecommender.predictedRtf(kitten, DeviceProbe(null, null)))
+        assertNull(EngineRecommender.predictedRtf(pocket, DeviceProbe(null, null)))
     }
 }
