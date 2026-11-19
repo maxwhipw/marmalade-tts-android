@@ -1,7 +1,8 @@
 """An exact port of the app's Pocket output stage (#233): the voice's gain, then PocketLimiter, then PCM16.
 
 Mirrors app/src/main/java/app/marmalade/tts/engine/pocket/PocketLimiter.kt and PocketPcm.kt step for
-step, in the same double-precision arithmetic, so the roster can measure what the app plays.
+step, in the same double-precision arithmetic (to rounding: Python 3.12+ sums floats with compensation), so
+the roster can measure what the app plays.
 app/src/test/resources/pocket/limiter-vector.txt is a shared test vector: test_pocketpcm.py checks this
 port against it and PocketLimiterTest checks the Kotlin against the same file. Change both together.
 
@@ -9,11 +10,16 @@ Pure stdlib (a per-sample loop): slow, but exact and testable on the hub.
 """
 import math
 from collections import deque
+from operator import mul
 
 # Keep these equal to PocketLimiter's constants.
-CEILING_DBFS = -1.5
-LOOKAHEAD_MS = 5
+CEILING_DBFS = -1.5          # on the detector's 4x-oversampled peak estimate
+LOOKAHEAD_MS = 5             # the whole latency: detector lag + the gain ramp
 RELEASE_MS = 100
+DETECTOR_LAG = 6             # samples: the interpolator reads 6 samples ahead
+TAPS = 12                    # per phase: x[m-5] .. x[m+6]
+PHASES = (0.25, 0.5, 0.75)
+HANN_HALF_WIDTH = 6.5
 
 
 def db_to_linear(db):
@@ -23,31 +29,56 @@ def db_to_linear(db):
 CEILING = db_to_linear(CEILING_DBFS)
 
 
-class Limiter:
-    """PocketLimiter: look-ahead brickwall limiter, stateful across slices and chunks.
+def interpolator():
+    """Per phase f, the TAPS coefficients for x[m-5..m+6] that estimate x(m + f): a Hann-windowed sinc,
+    normalised to unit DC gain."""
+    out = []
+    for f in PHASES:
+        raw = []
+        for j in range(TAPS):
+            t = f - (j - (DETECTOR_LAG - 1))
+            raw.append(math.sin(math.pi * t) / (math.pi * t) * (0.5 + 0.5 * math.cos(math.pi * t / HANN_HALF_WIDTH)))
+        total = sum(raw)
+        out.append([c / total for c in raw])
+    return out
 
-    Per input sample the gain it needs (ceiling / |x|, at most 1) is held for the look-ahead window
-    (a sliding minimum), released towards 1 exponentially, then smoothed by a moving average over the
-    same window, so the gain ramps down across the look-ahead and reaches the needed value exactly
-    when the peak leaves the delay line. Output = input delayed by window - 1 samples (the look-ahead)
-    x that gain, clamped to the ceiling as a last guard against rounding."""
+
+class Limiter:
+    """PocketLimiter: look-ahead brickwall limiter on the true peak, stateful across slices and chunks.
+
+    A detector estimates each sample interval's peak (the sample and three points between it and the next,
+    4x oversampling by a windowed-sinc interpolator), DETECTOR_LAG samples behind the input. The gain that
+    peak needs (ceiling / peak, at most 1) is held for the ramp window (a sliding minimum), released towards
+    1 exponentially, then smoothed by a moving average over the same window, so the gain ramps down ahead of
+    the peak and reaches the needed value exactly when the peak's sample leaves the delay line. Output = input
+    delayed by LOOKAHEAD_MS x that gain, clamped to the ceiling as a last guard against rounding."""
 
     def __init__(self, sample_rate, ceiling=CEILING, lookahead_ms=LOOKAHEAD_MS, release_ms=RELEASE_MS):
-        self.window = sample_rate * lookahead_ms // 1000 + 1
+        self.latency = sample_rate * lookahead_ms // 1000
+        self.window = self.latency - DETECTOR_LAG + 1
         self.ceiling = ceiling
         self.release = math.exp(-1000.0 / (release_ms * sample_rate))
+        self.coef = interpolator()
+        self.hist = deque([0.0] * TAPS)       # x[m-5..m+6], m = the detector's sample
         self.i = 0
         self.hold = deque()                  # (index, needed gain), increasing gains: the sliding minimum
         self.box = deque([1.0] * self.window)
         self.box_sum = float(self.window)
         self.below_one = 0                   # entries in box under 1: none = unity gain, bit-exact
         self.env = 1.0
-        self.delay = deque([0.0] * (self.window - 1))
-        self.virtual = self.window - 1       # leading delay entries that are padding, not audio
+        self.delay = deque([0.0] * self.latency)
+        self.virtual = self.latency          # leading delay entries that are padding, not audio
 
     def _step(self, x, out):
-        a = abs(x)
-        need = self.ceiling / a if a > self.ceiling else 1.0
+        h = self.hist
+        h.append(x)
+        h.popleft()
+        peak = abs(h[DETECTOR_LAG - 1])
+        for c in self.coef:
+            v = abs(sum(map(mul, c, h)))
+            if v > peak:
+                peak = v
+        need = self.ceiling / peak if peak > self.ceiling else 1.0
         while self.hold and self.hold[-1][1] >= need:
             self.hold.pop()
         self.hold.append((self.i, need))
@@ -83,10 +114,10 @@ class Limiter:
         for x in pcm:
             self._step(float(x), out)
         if last:
-            for _ in range(self.window - 1):
+            for _ in range(self.latency):
                 self._step(0.0, out)
-            self.delay = deque([0.0] * (self.window - 1))
-            self.virtual = self.window - 1
+            self.delay = deque([0.0] * self.latency)
+            self.virtual = self.latency
         return out
 
 

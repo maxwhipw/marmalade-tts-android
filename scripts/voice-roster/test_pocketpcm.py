@@ -39,6 +39,18 @@ def vector_chunks():
     return [a, b]
 
 
+def true_peak(y, up=16, half=32):
+    """Peak of y reconstructed at up x the rate (Hann-windowed sinc, half-width half samples)."""
+    best = max(abs(v) for v in y)
+    for i in range(half, len(y) - half):
+        for p in range(1, up):
+            f = p / up
+            v = sum(y[i + k] * math.sin(math.pi * (f - k)) / (math.pi * (f - k)) * (0.5 + 0.5 * math.cos(math.pi * (f - k) / (half + 1)))
+                    for k in range(-half + 1, half + 1))
+            best = max(best, abs(v))
+    return best
+
+
 def run_sliced(chunks, lim=None):
     """Each chunk fed in SLICES-sized pieces (cycling), the last call flushing it."""
     lim = lim or M.Limiter(SR)
@@ -74,6 +86,13 @@ class LimiterTest(unittest.TestCase):
         for name, x in [("noise", noise), ("square", square), ("impulse", impulse)]:
             for y in run_sliced([x, x[:777]]):
                 self.assertLessEqual(max(abs(v) for v in y), M.CEILING, name)
+
+    def test_true_peak_near_nyquist(self):
+        # Pocket's loud syllables alternate sign sample to sample; their peaks fall between samples.
+        x = [2.0 * math.sin(2 * math.pi * 10500 * i / SR + 0.7) * (1 if 400 <= i < 1400 else 0.1) for i in range(2000)]
+        y = run_sliced([x])[0]
+        self.assertLessEqual(true_peak(y), M.db_to_linear(-1.0))
+        self.assertGreater(true_peak(x), 1.05 * max(abs(v) for v in x))   # the input's peaks do fall between samples
 
     def test_identity_under_the_ceiling(self):
         x = [0.8 * math.sin(i / 7) for i in range(4000)]

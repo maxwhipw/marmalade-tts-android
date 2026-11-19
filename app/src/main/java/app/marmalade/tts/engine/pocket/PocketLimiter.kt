@@ -1,21 +1,29 @@
 package app.marmalade.tts.engine.pocket
 
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.pow
+import kotlin.math.sin
 
 /**
  * Look-ahead brickwall limiter on Pocket's output (#233), so voices can play
- * at −16 LUFS without a sample passing [ceiling].
+ * at −16 LUFS without the true peak passing −1 dBTP.
  *
- * Per input sample the gain it needs (ceiling / |x|, at most 1) is held for
- * the look-ahead window (a sliding minimum), released towards 1
- * exponentially ([RELEASE_MS]), then smoothed by a moving average over the
- * same window. So the gain ramps down across the look-ahead and reaches the
- * needed value exactly when the peak leaves the delay line: instant attack,
- * no overshoot. Output is the input delayed by [LOOKAHEAD_MS] times that
- * gain, clamped to the ceiling as a last guard against rounding. Where no
- * sample in reach needs limiting the gain is exactly 1 (bit-exact).
+ * A detector estimates each sample interval's peak: the sample and three
+ * points between it and the next (4× oversampling by a 12-tap Hann-windowed
+ * sinc, [DETECTOR_LAG] samples behind the input). Pocket's loud syllables
+ * carry so much energy near Nyquist that the peaks between samples run up to
+ * 3 dB over the samples themselves, so a sample-peak limiter let true peaks
+ * reach +1.4 dBTP on the roster. The gain a peak needs (ceiling / peak, at
+ * most 1) is held for the ramp window (a sliding minimum), released towards
+ * 1 exponentially ([RELEASE_MS]), then smoothed by a moving average over the
+ * same window, so the gain ramps down ahead of the peak and reaches the
+ * needed value exactly when the peak's sample leaves the delay line: instant
+ * attack, no overshoot. Output is the input delayed by [LOOKAHEAD_MS] times
+ * that gain, clamped to the ceiling as a last guard against rounding. Where
+ * nothing in reach needs limiting the gain is exactly 1 (bit-exact).
  *
  * Stateful across [next] calls: fed one request's decoded slices in order,
  * chunk after chunk. A chunk's [next] with `last` flushes the look-ahead, so
@@ -34,10 +42,17 @@ internal class PocketLimiter(
     lookaheadMs: Int = LOOKAHEAD_MS,
     releaseMs: Int = RELEASE_MS,
 ) {
-    /** Look-ahead + 1: the hold and smoothing window, in samples. */
-    private val window = sampleRate * lookaheadMs / 1000 + 1
+    /** Input to output, in samples: the detector's lag plus the gain ramp. */
+    private val latency = sampleRate * lookaheadMs / 1000
+
+    /** The hold and smoothing window, in samples. */
+    private val window = latency - DETECTOR_LAG + 1
     private val release = exp(-1000.0 / (releaseMs.toDouble() * sampleRate))
     private var i = 0L
+
+    // The detector's input history x[m-5 .. m+6], a ring; histPos is the oldest.
+    private val hist = DoubleArray(TAPS)
+    private var histPos = 0
 
     // Sliding minimum of the needed gain: a monotonic queue (increasing gains) in a ring.
     private val holdIdx = LongArray(window)
@@ -52,32 +67,41 @@ internal class PocketLimiter(
     private var belowOne = 0
     private var env = 1.0
 
-    // The look-ahead delay line, window - 1 samples; `virtual` leading entries are padding.
-    private val delay = FloatArray(window - 1)
+    // The look-ahead delay line; `virtual` leading entries are padding.
+    private val delay = FloatArray(latency)
     private var delayPos = 0
-    private var virtual = window - 1
+    private var virtual = latency
 
     /** Samples between a sample going in and coming out. */
-    val latencySamples: Int get() = window - 1
+    val latencySamples: Int get() = latency
 
     /** The limited audio for one slice ([pcm] may be empty); [last] ends the chunk and flushes the look-ahead. */
     fun next(pcm: FloatArray, last: Boolean): FloatArray {
-        val outCap = maxOf(0, pcm.size + (if (last) window - 1 else 0) - virtual)
+        val outCap = maxOf(0, pcm.size + (if (last) latency else 0) - virtual)
         val out = FloatArray(outCap)
         var n = 0
         for (x in pcm) n = step(x, out, n)
         if (last) {
-            repeat(window - 1) { n = step(0f, out, n) }
+            repeat(latency) { n = step(0f, out, n) }
             delay.fill(0f)
-            virtual = window - 1
+            virtual = latency
         }
         check(n == out.size) { "limiter emitted $n of ${out.size}" }
         return out
     }
 
     private fun step(x: Float, out: FloatArray, n: Int): Int {
-        val a = abs(x.toDouble())
-        val need = if (a > ceiling) ceiling / a else 1.0
+        hist[histPos] = x.toDouble()
+        histPos = (histPos + 1) % TAPS
+        // histPos is the oldest again: hist[(histPos + j) % TAPS] = x[m - 5 + j].
+        var peak = abs(hist[(histPos + DETECTOR_LAG - 1) % TAPS])
+        for (c in COEF) {
+            var v = 0.0
+            for (j in 0 until TAPS) v += c[j] * hist[(histPos + j) % TAPS]
+            v = abs(v)
+            if (v > peak) peak = v
+        }
+        val need = if (peak > ceiling) ceiling / peak else 1.0
         // Sliding minimum over the last `window` samples.
         while (holdSize > 0 && holdGain[(holdHead + holdSize - 1) % window] >= need) holdSize--
         val tail = (holdHead + holdSize) % window
@@ -112,10 +136,25 @@ internal class PocketLimiter(
     }
 
     companion object {
-        /** −1.5 dBFS sample peak: leaves room for the peaks between samples, so true peak stays ≤ −1 dBTP. */
+        /** −1.5 dB on the detector's estimate: room for what 4× oversampling misses, so true peak stays ≤ −1 dBTP. */
         const val CEILING_DBFS = -1.5
         val CEILING: Double = 10.0.pow(CEILING_DBFS / 20.0)
         const val LOOKAHEAD_MS = 5
         const val RELEASE_MS = 100
+        const val DETECTOR_LAG = 6
+        private const val TAPS = 12
+        private const val HANN_HALF_WIDTH = 6.5
+
+        /** Per phase (¼, ½, ¾), the coefficients for x[m-5 .. m+6] estimating x(m + phase), unit DC gain. */
+        private val COEF: Array<DoubleArray> = arrayOf(0.25, 0.5, 0.75).map { f ->
+            val raw = DoubleArray(TAPS) { j ->
+                val t = f - (j - (DETECTOR_LAG - 1))
+                sin(PI * t) / (PI * t) * (0.5 + 0.5 * cos(PI * t / HANN_HALF_WIDTH))
+            }
+            // Summed in order, as the Python port's sum() does.
+            var total = 0.0
+            for (r in raw) total += r
+            DoubleArray(TAPS) { raw[it] / total }
+        }.toTypedArray()
     }
 }

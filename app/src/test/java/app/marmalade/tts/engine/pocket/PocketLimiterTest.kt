@@ -7,6 +7,8 @@ import org.junit.Test
 import java.io.File
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -41,6 +43,32 @@ class PocketLimiterTest {
                 assertTrue(name, y.all { abs(it) <= ceiling })
             }
         }
+    }
+
+    @Test
+    fun `holds the true peak, not just the samples, under -1 dBTP`() {
+        // Pocket's loud syllables alternate sign sample to sample; their peaks fall between samples.
+        val x = FloatArray(2000) {
+            (2.0 * sin(2 * PI * 10_500 * it / sr + 0.7) * (if (it in 400 until 1400) 1.0 else 0.1)).toFloat()
+        }
+        val y = runSliced(listOf(x))[0]
+        assertTrue(truePeak(x) > 1.05 * x.maxOf { abs(it) })
+        assertTrue("${truePeak(y)}", truePeak(y) <= 10.0.pow(-1.0 / 20))
+    }
+
+    /** Peak of [y] reconstructed at 16x the rate (Hann-windowed sinc, half-width 32 samples). */
+    private fun truePeak(y: FloatArray, up: Int = 16, half: Int = 32): Double {
+        var best = y.maxOf { abs(it) }.toDouble()
+        for (i in half until y.size - half) for (p in 1 until up) {
+            val f = p.toDouble() / up
+            var v = 0.0
+            for (k in -half + 1..half) {
+                val t = f - k
+                v += y[i + k] * sin(PI * t) / (PI * t) * (0.5 + 0.5 * cos(PI * t / (half + 1)))
+            }
+            best = maxOf(best, abs(v))
+        }
+        return best
     }
 
     @Test
