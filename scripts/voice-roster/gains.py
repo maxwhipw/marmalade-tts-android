@@ -8,9 +8,11 @@ before it becomes PCM16. Never edit that file by hand: rerun scripts/voice-roste
 ends with this script) after any change to the voices or the engines.
 
 The rule, per voice x engine (gain_db):
-  aim at TARGET_LUFS (-23, EBU R128's programme level), but never past the point where the pair's
-  measured true peak would exceed CEILING_DBTP (-1 dBTP, R128's limit), and never boost more than
-  MAX_BOOST_DB (a near-silent render is broken, not quiet); rounded down to 0.1 dB.
+  aim at TARGET_LUFS (-16, mobile/podcast level, #233; #228 used EBU R128's -23, too quiet next to
+  other apps), but never boost more than MAX_BOOST_DB (a near-silent render is broken, not quiet);
+  rounded down to 0.1 dB. Peaks don't hold the gain back any more: the app's look-ahead limiter
+  (PocketLimiter, ported in pocketpcm.py) keeps every sample under CEILING_DBTP's -1 dBTP.
+  MAX_BOOST_DB lets every offered pair reach the target (the quietest, iago on hi, needs +22.3).
 A voice x engine without a whole measurement gets no entry, and so no gain.
 
 It refuses to write a table measured on other latents or other downloads than this checkout ships
@@ -30,15 +32,15 @@ sys.path.insert(0, str(HERE))
 import cache  # noqa: E402
 import plan as P  # noqa: E402
 
-TARGET_LUFS = -23.0
-CEILING_DBTP = -1.0
-MAX_BOOST_DB = 12.0
+TARGET_LUFS = -16.0
+CEILING_DBTP = -1.0           # what the limiter holds the output's true peak under
+MAX_BOOST_DB = 24.0
 OUT = P.KOTLIN / "engine/pocket/PocketVoiceGainData.kt"
 
 
-def gain_db(lufs, true_peak):
+def gain_db(lufs, target=TARGET_LUFS):
     """The gain for one voice x engine, in dB (see the module docstring)."""
-    g = min(TARGET_LUFS - lufs, CEILING_DBTP - true_peak, MAX_BOOST_DB)
+    g = min(target - lufs, MAX_BOOST_DB)
     return math.floor(g * 10 + 1e-9) / 10
 
 
@@ -76,7 +78,7 @@ def build_table(loudness, results, latents, names):
             m = loudness["voices"].get(key, {}).get(e["id"])
             if not m or m.get("lufs") is None or m.get("true_peak") is None or m.get("measured") != m.get("of"):
                 continue
-            rows[key] = gain_db(m["lufs"], m["true_peak"])
+            rows[key] = gain_db(m["lufs"])
         table[names[e["id"]]] = rows
     return table
 
@@ -112,7 +114,7 @@ def kotlin(table, results, latents, engines, loudness):
         "/**",
         " * Pocket's output gain per engine and voice, in dB (#228): the reference recordings' levels",
         f" * carry into the clones, so without it voices differ by 10-17 LU. Aims at {TARGET_LUFS} LUFS",
-        f" * (EBU R128), held back where a voice's measured true peak would pass {CEILING_DBTP} dBTP.",
+        f" * (#233), at most +{MAX_BOOST_DB} dB; PocketLimiter keeps the peaks under {CEILING_DBTP} dBTP.",
         " */",
         "internal object PocketVoiceGainData {",
         "",
