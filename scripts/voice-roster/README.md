@@ -105,9 +105,14 @@ two can be compared side by side:
 
 One clone per voice on its native-language engine as the lab groups it (English Pocket where the
 language has none, labelled), temperature 0.3 (the app default), seed 1, one request per text.
+**Spanish-native voices** (the lab's `es` group) are also cloned at temperatures 0.5, 0.7 and 1.0
+(Max, 2026-11-18: Spanish clones don't sound like their speakers; the roster's Spanish native margin
+is 0.14 against 0.25–0.31 elsewhere). They get a `clones` list, one entry per temperature; `clone`
+stays the 0.3 one, and the summary's `spanish_sweep` gives the medians per temperature.
 Scores: ECAPA cosine of clone vs original (held out: also reference vs original, the bar two real
 recordings of the speaker reach), WER of the clone's ASR against the text (Kana-CER on the reading
-for Japanese), and the duration ratio of the two (speech edges within 40 dB of the loudest 20 ms frame).
+for Japanese), the duration ratio of the two (speech edges within 40 dB of the loudest 20 ms frame),
+and each one's median f0 (YIN) with the clone's shift from the original in semitones.
 
 ```bash
 scripts/voice-roster/same_words.sh --dry-run                       # the plan: held out / same clip / skipped

@@ -120,7 +120,39 @@ class PlanTest(unittest.TestCase):
         self.assertTrue(app and all(e["voice"]["latent"] or e["voice"]["clip"] or e["skipped"] for e in app))
 
 
+class SweepTest(unittest.TestCase):
+    def test_spanish_natives_only(self):
+        self.assertEqual(SW.sweep_sets("es"), ["spanish"])
+        self.assertEqual(SW.sweep_sets("en"), [])
+        e = SW.entry("k", "app", "K", "es", "es", {}, {**ENGINES, "es": {"id": "es", "label": "Pocket es"}}, None,
+                     sets=SW.sweep_sets("es"))
+        self.assertEqual(e["temperatures"], [0.3, 0.5, 0.7, 1.0])
+        self.assertEqual(SW.entry("k", "app", "K", "de", "de", {}, ENGINES, None)["temperatures"], [0.3])
+
+
 class RemotePureTest(unittest.TestCase):
+    def test_f0_of_a_voiced_tone(self):
+        sr = 16000
+        t = np.arange(2 * sr) / sr
+        for hz in (110.0, 220.0):
+            pcm = sum(np.sin(2 * np.pi * hz * k * t) / k for k in (1, 2, 3)).astype(np.float32)
+            pcm = np.concatenate([np.zeros(sr // 4, np.float32), pcm, np.zeros(sr // 4, np.float32)])
+            self.assertAlmostEqual(R.f0_stats(pcm)["median_hz"], hz, delta=hz * 0.02)
+        self.assertIsNone(R.f0_stats(np.zeros(100, np.float32))["median_hz"])
+
+    def test_semitones(self):
+        self.assertEqual(R.semitones(220.0, 110.0), 12.0)
+        self.assertIsNone(R.semitones(None, 110.0))
+
+    def test_sweep_summary(self):
+        def clone(t, ecapa, shift):
+            return {"temperature": t, "scores": {"ecapa": ecapa, "wer": 0.1, "wer_metric": "wer", "duration_ratio": 1.0,
+                                                 "f0_shift_semitones": shift}}
+        row = {"group": "app", "skipped": None, "original": {"held_out": False},
+               "scores": clone(0.3, 0.7, 0.5)["scores"], "clones": [clone(0.3, 0.7, 0.5), clone(1.0, 0.5, 2.0)]}
+        s = R.summarise({"a": row})["spanish_sweep"]
+        self.assertEqual((s["0.3"]["median_ecapa"], s["1.0"]["median_f0_shift_semitones"]), (0.7, 2.0))
+
     def test_speech_seconds_trims_silence(self):
         sr = 16000
         tone = 0.5 * np.sin(np.linspace(0, 2 * np.pi * 220, sr)).astype(np.float32)

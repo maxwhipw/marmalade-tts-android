@@ -43,6 +43,10 @@ LIBRARY = Path.home() / "coding/data-curator/library"
 ACCENT_LANG = {"DE": "de", "AT": "de", "FR": "fr", "ES": "es", "IT": "it", "NL": "nl", "BR": "pt",
                "PT": "pt", "JP": "ja"}
 OFF_PAGE = {"rasa_female", "rasa_male"}
+# Temperature sweep (#231 scope addition, Max 2026-11-18): Spanish clones don't sound like their
+# speakers (the roster's Spanish native margin is 0.14 vs 0.25-0.31 elsewhere), so every
+# Spanish-native voice gets a clone at each of these; 0.3 (the app default) stays the main "clone".
+SWEEP = (0.3, 0.5, 0.7, 1.0)
 LANG_NAME = {"bg": "Bulgarian", "da": "Danish", "el": "Greek", "ga": "Irish", "gl": "Galician",
              "hu": "Hungarian", "lt": "Lithuanian", "ml": "Malayalam", "ne": "Nepali", "pl": "Polish",
              "ro": "Romanian", "ru": "Russian", "sk": "Slovak", "sl": "Slovenian", "uk": "Ukrainian",
@@ -106,9 +110,15 @@ def same_clip_original(clip, source):
             "text": None, "text_source": None, "reading": None, "source": source}
 
 
-def entry(key, group, name, lang, native, voice, engines, original, skipped=None):
+def sweep_sets(native):
+    """Which temperature-sweep sets a voice is in: the Spanish-native voices."""
+    return ["spanish"] if native == "es" else []
+
+
+def entry(key, group, name, lang, native, voice, engines, original, skipped=None, sets=()):
     eng, is_native = engine_for(native, engines)
     return {"key": key, "group": group, "name": name, "lang": lang, "native": native,
+            "sets": list(sets), "temperatures": list(SWEEP) if sets else [P.TEMPERATURE],
             "engine": eng["id"], "engine_label": engine_note(eng, native, is_native), "engine_native": is_native,
             "voice": voice, "original": original, "skipped": skipped}
 
@@ -150,7 +160,8 @@ def app_entries(voices, engines, heldout, overrides):
             skipped = v.get("not_rendered", "no latent and no clip")
         elif not original:
             skipped = "no recording on record to compare against"
-        e = entry(v["key"], "app", v["name"], v.get("language"), native, voice, engines, original, skipped)
+        e = entry(v["key"], "app", v["name"], v.get("language"), native, voice, engines, original, skipped,
+                  sweep_sets(native))
         out.append(apply_overrides(e, overrides.get(v["key"])))
     return out
 
@@ -171,7 +182,8 @@ def donor_entries(donors, library, engines, heldout, overrides):
         else:
             original = None
         e = entry(d["key"], "donor", d.get("name") or d["key"], m.get("language", "en"), d["native"], voice,
-                  engines, original, None if clip else "no clip on record (no data-curator manifest)")
+                  engines, original, None if clip else "no clip on record (no data-curator manifest)",
+                  sweep_sets(d["native"]))
         e["manifest_transcript"] = m.get("transcript")
         out.append(apply_overrides(e, overrides.get(d["key"])))
     return out
@@ -310,7 +322,10 @@ def main():
     vs = plan["voices"]
     held = sum(1 for e in vs if not e["skipped"] and e["original"]["held_out"])
     skip = sum(1 for e in vs if e["skipped"])
-    print(f"{len(vs)} voices: {held} held out, {len(vs) - held - skip} same clip, {skip} skipped -> {a.out}")
+    renders = sum(len(e["temperatures"]) for e in vs if not e["skipped"])
+    sweep = [e["key"] for e in vs if e["sets"]]
+    print(f"{len(vs)} voices: {held} held out, {len(vs) - held - skip} same clip, {skip} skipped; "
+          f"{len(sweep)} in the temperature sweep, {renders} renders -> {a.out}")
     for e in vs:
         if e["skipped"]:
             print(f"  skipped: {e['key']}: {e['skipped']}")
