@@ -284,6 +284,9 @@ open class PocketEngine(
     /** Debug knob `pocket.seed`: reseeds the noise at each request, for bit-exact A/B checks. */
     private var seed: Long? = null
 
+    /** Debug knob `pocket.outputStage=off`: skip the voice's gain and the limiter (#233), to check them against the roster's port. */
+    private var outputStage = true
+
     /** [PocketEosGate]'s confirmation level: the language's ([PocketEosGate.confirmLogitFor]) or debug knob `pocket.eosConfirm` (-4 = the pre-#101 rule). */
     private var eosConfirm = PocketEosGate.CONFIRM_LOGIT
 
@@ -448,6 +451,7 @@ open class PocketEngine(
         profileRequestsLeft = knob("pocket.ortProfile")?.toIntOrNull() ?: 0
         val profileDir = if (profileRequestsLeft > 0) File(ctx.filesDir, "bench/ortprof").apply { mkdirs() } else null
         seed = knob("pocket.seed")?.toLongOrNull()
+        outputStage = knob("pocket.outputStage") != "off"
         eosConfirm = knob("pocket.eosConfirm")?.toFloatOrNull()
             ?: PocketEosGate.confirmLogitFor(language?.endsOnFirstEos == true, bundle!!.eosThreshold)
         eosTrace = knob("pocket.eosTrace") == "true"
@@ -471,7 +475,7 @@ open class PocketEngine(
         fun logPlan() = Log.i(TAG, "session plan: " + plan.entries.joinToString(" ") { (g, c) ->
             "$g=${c.threads}t${if (c.xnnpack) "+xnn" else ""}${if (c.spin) "+spin" else ""}"
         } + (if (profileDir != null) " ortProfile=$profileRequestsLeft" else "") +
-            (seed?.let { " seed=$it" } ?: "") + " decode=$decodeBatch stream=$streamMode safety=$decodeSafety" +
+            (seed?.let { " seed=$it" } ?: "") + (if (outputStage) "" else " outputStage=off") + " decode=$decodeBatch stream=$streamMode safety=$decodeSafety" +
             " cacheLen=${flowCacheLenKnob ?: if (flowCacheDynamic) "per-voice" else "1000"}" +
             " mimiCap=${PocketMimiBatch.ringCapacity(mimiManifest, bundle!!.mimiRingAxis)} eosConfirm=$eosConfirm" +
             (if (eosTrace) " eosTrace" else ""))
@@ -880,8 +884,12 @@ open class PocketEngine(
             // An empty last job still sends the chunk's held-back tail, faded (#223).
             val faded = fade.next(pcm, job.last)
             // #233: gain, then (a per-voice EQ would go here) the limiter, which carries state across slices and chunks.
-            PocketPcm.scale(faded, gain)
-            val out = limiter.next(faded, job.last)
+            val out = if (outputStage) {
+                PocketPcm.scale(faded, gain)
+                limiter.next(faded, job.last)
+            } else {
+                faded
+            }
             val audio = if (out.isEmpty()) null else SynthAudio(PocketPcm.toPcm16(out), bundle.sampleRate, resumePoint = job.slice == 0)
             if (job.last) {
                 Log.d(PERF_TAG, times.decodeLine(job.chunk, chunkDecodeNs / 1_000_000))
