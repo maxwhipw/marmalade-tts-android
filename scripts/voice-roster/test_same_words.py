@@ -30,8 +30,16 @@ class GroupingTest(unittest.TestCase):
         eng, native = SW.engine_for("bg", ENGINES)
         self.assertEqual((eng["id"], native), ("en", False))
         self.assertIn("no Bulgarian model", SW.engine_note(eng, "bg", native))
-        self.assertIn("accent group", SW.engine_note(eng, "x-in-en", False))
         self.assertEqual(SW.engine_note(ENGINES["de"], "de", True), "Pocket de")
+
+    def test_clone_engine_follows_the_words_language(self):
+        # A German-accented voice (lab group de) whose original is English reads it on English Pocket.
+        e = SW.entry("ramone", "app", "R", "en", "de", {}, ENGINES, None)
+        self.assertEqual((e["engine"], e["engine_native"], e["native"]), ("en", True, "de"))
+        # A Spanish-native donor (in the sweep) recorded in English: English Pocket, still swept.
+        e = SW.entry("rafaelpazv", "donor", "R", "en", "es", {}, ENGINES, None, sets=SW.sweep_sets("es"))
+        self.assertEqual((e["engine"], e["temperatures"]), ("en", list(SW.SWEEP)))
+        self.assertEqual(SW.entry("k", "app", "K", "es", "es", {}, ENGINES, None)["engine"], "es")
 
 
 class SweepTest(unittest.TestCase):
@@ -164,6 +172,9 @@ class PlanTest(unittest.TestCase):
         app = [e for e in plan["voices"] if e["group"] == "app"]
         self.assertTrue(app and all(e["voice"]["latent"] or e["voice"]["clip"] or e["skipped"] for e in app))
         self.assertTrue(all(e["temperatures"] == list(SW.SWEEP) for e in app if e["native"] in ("es", "pt")))
+        engines = {e["id"] for e in plan["engines"]} | {"en", "de", "fr", "es", "it", "pt", "nl", "hi", "ja"}
+        for e in plan["voices"]:          # the clone speaks its original's language whenever a model exists
+            self.assertEqual(e["engine"], e["lang"] if e["lang"] in engines else "en", e["key"])
 
 
 class ExportTest(unittest.TestCase):

@@ -10,8 +10,8 @@ two can be compared side by side:
   - same clip: only one recording exists (Kyutai donors, character takes): it is transcribed and
     the clone reads its words; labelled "same clip as the reference";
   - skipped: unintelligible originals, voices with no recording on record; the reason is recorded.
-One clone per voice on its native-language Pocket engine as the lab groups it (English Pocket for
-languages without one, labelled), temperature 0.3 (the app default), seed 1; the Spanish- and
+One clone per voice on the Pocket engine of the language its original's words are in (English
+Pocket for languages without one, labelled), temperature 0.3 (the app default), seed 1; the Spanish- and
 Portuguese-native voices also at 0.5, 0.7 and 1.0. A donor with a recut candidate clip gets a second
 clone made from the recut. No scores (Max, 2026-11-18: his ears judge): transcripts and audio only.
 
@@ -71,19 +71,19 @@ def app_native(v):
     return v.get("language")
 
 
-def engine_for(native, engines):
-    """(engine, native?) for a language group: its own Pocket engine, else English Pocket."""
-    if native in engines:
-        return engines[native], True
+def engine_for(lang, engines):
+    """(engine, has its own model?) for the language of the words the clone reads: that language's
+    Pocket engine, else English Pocket. Not the lab group's: a German-accented voice whose original
+    is English reads English on English Pocket (head, #231 review)."""
+    if lang in engines:
+        return engines[lang], True
     return engines["en"], False
 
 
-def engine_note(engine, native, is_native):
-    if is_native:
+def engine_note(engine, lang, has_model):
+    if has_model:
         return engine["label"]
-    if (native or "").startswith("x-"):
-        return f"{engine['label']} (accent group without its own model)"
-    return f"{engine['label']} (no {LANG_NAME.get(native, native)} model)"
+    return f"{engine['label']} (no {LANG_NAME.get(lang, lang)} model)"
 
 
 def read_heldout(path):
@@ -126,10 +126,10 @@ def sweep_sets(native):
 
 
 def entry(key, group, name, lang, native, voice, engines, original, skipped=None, sets=()):
-    eng, is_native = engine_for(native, engines)
+    eng, has_model = engine_for(lang, engines)
     return {"key": key, "group": group, "name": name, "lang": lang, "native": native,
             "sets": list(sets), "temperatures": list(SWEEP) if sets else [P.TEMPERATURE],
-            "engine": eng["id"], "engine_label": engine_note(eng, native, is_native), "engine_native": is_native,
+            "engine": eng["id"], "engine_label": engine_note(eng, lang, has_model), "engine_native": has_model,
             "voice": voice, "original": original, "skipped": skipped}
 
 
