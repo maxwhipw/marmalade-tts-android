@@ -7,8 +7,9 @@ import java.util.regex.Pattern
 // -----------------------------------------------------------------------------
 // GermanTextNormalizer — faithful port of misaki.de.normalize_text_de.
 //
-// Expands numbers, dates, times, currency and abbreviations so espeak-ng
-// receives clean spelled-out German. Ported from semidark's misaki fork
+// Expands numbers, dates, times, currency and abbreviations into clean
+// spelled-out German for Pocket German (espeak-ng read its output for Kokoro
+// German until #209/#235). Ported from semidark's misaki fork
 // (misaki/de.py, Apache-2.0); the executable spec this mirrors is
 // scratch/kokoro-german-lab/fixtures/gen_fixtures_de.py and the golden
 // vectors in that lab's fixtures.json.

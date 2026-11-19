@@ -9,7 +9,7 @@ import app.marmalade.tts.engine.BuildTypeEngines
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
+import app.marmalade.tts.data.RetiredKitten
 import app.marmalade.tts.data.BuiltinEffects
 import app.marmalade.tts.data.RetiredEngineFiles
 import app.marmalade.tts.data.SettingsRepository
@@ -52,7 +52,7 @@ import kotlinx.coroutines.launch
 //             │
 //             ▼
 //        if (last < CATALOG_VERSION || catalog rows missing) {   (#110)
-//             dao.upsertAll(KittenDirectVoiceCatalog.voices)
+//             dao.upsertAll(PocketVoiceCatalog.voices)
 //             … (every shipped catalog)
 //             settings.setCatalogVersion(CATALOG_VERSION)
 //        }
@@ -146,9 +146,6 @@ class MarmaladeTtsApplication : Application() {
         },
     )
 
-    /** Engine id of the retired Kitten Mini engine. See [retireKittenMini]. */
-    private val RETIRED_KITTEN_MINI_ENGINE = "kitten-direct-mini-v0_8"
-
     override fun onCreate() {
         // Hilt populates @Inject fields during super.onCreate() — must run
         // before any access to `voiceDao` / `settings`.
@@ -162,9 +159,8 @@ class MarmaladeTtsApplication : Application() {
         // the engine warm-up still proceeds, which is the part that kills
         // first-utterance latency. No-op when keepalive is Off.
         applicationScope.launch { keepalive.get().applyCurrentMode() }
-        // No engine ships in the APK (#112): setup downloads one. A Kitten an
-        // older build copied from its assets stays as it is, and the installer
-        // still counts it as current (EngineArchive.contentFingerprint).
+        // No engine ships in the APK (#112, #235): setup downloads one, and
+        // the system voice speaks until it has.
         applicationScope.launch {
             val dao = voiceDao.get()
             val prefs = settings.get()
@@ -173,7 +169,6 @@ class MarmaladeTtsApplication : Application() {
                 // get their columns refreshed (e.g. a voice's languageCode
                 // flipping from "en-US" to "ja-JP" in the multi-lang
                 // expansion) without ever wiping the table.
-                dao.upsertAll(KittenDirectVoiceCatalog.voices)
                 dao.upsertAll(PocketVoiceCatalog.voices)
                 PocketLanguages.all.forEach { dao.upsertAll(it.voices) }
                 dao.upsertAll(PocketDevVoiceCatalog.voices)
@@ -190,23 +185,29 @@ class MarmaladeTtsApplication : Application() {
                 // upgrades.
                 effectDao.get().upsertAll(BuiltinEffects.seedRows)
                 effectDao.get().pruneBuiltinsNotIn(BuiltinEffects.seedIds)
-                retireKittenMini(dao, aliasDao.get(), prefs)
                 prefs.setCatalogVersion(CATALOG_VERSION)
                 prefs.setVoiceLibrarySeeded(VoiceLibraryData.FINGERPRINT)
             }
             // Debug-only engines (issue #9) sit outside CATALOG_VERSION: a
             // debug install over an up-to-date catalog still gets their rows,
-            // and whatever pointed at a retired one moves to its replacement
-            // (every start, idempotent; nothing to do in release).
-            migrateRetiredEngines(BuildTypeEngines.retiredEngines, aliasDao.get(), dao, prefs)
+            // and whatever pointed at a retired one moves to its replacement.
+            // Kitten Mini (1.0.0-beta.1) moves onto Kitten's same eight
+            // voices, which the voice retirements below then move on (#235).
+            // Every start, idempotent.
+            migrateRetiredEngines(
+                BuildTypeEngines.retiredEngines + (RetiredKitten.MINI_ENGINE to RetiredKitten.ENGINE),
+                aliasDao.get(),
+                dao,
+                prefs,
+            )
             // Retired voices (issue #19: Pocket's `marius`; #160, #171: the
             // unconsented ones and Kokoro) move onto their replacement on every
             // start, release builds too, and after the reseed so no catalog row
             // can come back. Outside the gate so an install whose catalog stamp
             // is already current still migrates; idempotent, so later starts
             // find nothing to do. Each goes to its target, or the first
-            // fallback this install can speak (Kokoro English → Pocket, Kitten
-            // without it); a fallback moves on once its target arrives.
+            // fallback this install can speak (an English man → Ramone, Javert
+            // on an old download); a fallback moves on once its target arrives.
             val canSpeak = { voiceId: String -> canSpeakOnDisk(filesDir, voiceId) }
             migrateRetiredVoices(
                 resolveRetirements(allRetirements, canSpeak),
@@ -218,10 +219,12 @@ class MarmaladeTtsApplication : Application() {
             promoteRetiredVoiceFallbacks(canSpeak, aliasDao.get(), prefs)
             deleteRetiredPacks()
             // After the moves above, nothing points at a removed engine's
-            // voices any more: its download goes (#209: Kokoro, Kokoro German).
-            RetiredEngineFiles.delete(filesDir).takeIf { it > 0 }?.let { freed ->
-                Log.i("MarmaladeTtsApplication", "deleted retired engine files: $freed bytes")
-            }
+            // voices any more: its download goes (#209: Kokoro, Kokoro German;
+            // #235: Kitten, Kitten Mini), and so does the espeak-ng data tree
+            // older builds unpacked for them.
+            (RetiredEngineFiles.delete(filesDir) + RetiredEngineFiles.deleteEspeakData(filesDir))
+                .takeIf { it > 0 }
+                ?.let { freed -> Log.i("MarmaladeTtsApplication", "deleted retired engine files: $freed bytes") }
             if (BuildTypeEngines.voices.isNotEmpty()) dao.upsertAll(BuildTypeEngines.voices)
             // Cloud API voices are not seeded from a static catalog — the
             // provider store owns those rows (descriptors + live discovery)
@@ -230,46 +233,6 @@ class MarmaladeTtsApplication : Application() {
             // 2-part-id rows on upgrade.
             cloudProviders.get().sync()
         }
-    }
-
-    /**
-     * One-shot cleanup for installs that carry the retired Kitten Mini
-     * engine (`kitten-direct-mini-v0_8`), dropped in 1.0.0-beta.1.
-     *
-     * Unlike the sherpa retirement — which had no equivalent replacement and
-     * so left aliases inert — Mini and Nano expose the *same* eight KittenML
-     * speakers, so every Mini alias has an exact Nano counterpart. That makes
-     * a silent re-point strictly better than a broken alias:
-     *
-     *  1. Aliases (and with them per-app routes, which key off alias id) move
-     *     to `kitten-direct-v0_8:<same name>`.
-     *  2. A Mini default voice moves the same way.
-     *  3. The orphaned `voice_meta` rows go, so the picker and the system-TTS
-     *     voice enumeration stop offering voices nothing can synthesize.
-     *  4. The ~100 MB bundle under `engines/` is deleted. It has to happen
-     *     here: with the descriptor gone from [app.marmalade.tts.install.EngineCatalog]
-     *     the Engines screen can't list Mini, so the user has no way to
-     *     uninstall it themselves.
-     *
-     * Runs inside the CATALOG_VERSION gate, so it fires exactly once per
-     * install and is a no-op for everyone who never had Mini.
-     */
-    private suspend fun retireKittenMini(
-        voices: VoiceMetaDao,
-        aliases: VoiceAliasDao,
-        prefs: SettingsRepository,
-    ) {
-        aliases.repointEngine(RETIRED_KITTEN_MINI_ENGINE, KittenDirectVoiceCatalog.ENGINE)
-        val defaultVoice = prefs.defaultVoiceId.first()
-        if (defaultVoice.startsWith("$RETIRED_KITTEN_MINI_ENGINE:")) {
-            prefs.setDefaultVoiceId(
-                KittenDirectVoiceCatalog.ENGINE +
-                    defaultVoice.removePrefix(RETIRED_KITTEN_MINI_ENGINE)
-            )
-        }
-        voices.deleteByEngine(RETIRED_KITTEN_MINI_ENGINE)
-        val bundle = File(filesDir, "engines/$RETIRED_KITTEN_MINI_ENGINE")
-        if (bundle.exists()) bundle.deleteRecursively()
     }
 
     /**
@@ -297,11 +260,12 @@ class MarmaladeTtsApplication : Application() {
          * gone. Room's destructive fallback (a database version this build
          * has no path from) drops every table but leaves the DataStore stamp
          * current, so the stamp alone would leave every voice list empty
-         * until the user cleared app data (#110). The Kitten default's row
-         * stands for the seed: every seed writes it and nothing deletes it.
-         * One indexed lookup per start. Never retire that voice id without
-         * moving this check to another row: a retired row is deleted after
-         * each seed, and the gate would reseed on every start. The shared
+         * until the user cleared app data (#110). English Pocket's default
+         * voice's row (Mary) stands for the seed: every seed writes it and
+         * nothing deletes it (Kitten's Bella did until #235). One indexed
+         * lookup per start. Never retire that voice id without moving this
+         * check to another row: a retired row is deleted after each seed, and
+         * the gate would reseed on every start. The shared
          * voice library ([VoiceLibraryData], #175) changes without a
          * [CATALOG_VERSION] bump, so a new [VoiceLibraryData.FINGERPRINT]
          * than [lastLibrary] reseeds as well.
@@ -313,7 +277,7 @@ class MarmaladeTtsApplication : Application() {
         ): Boolean =
             lastSeeded < CATALOG_VERSION ||
                 lastLibrary != VoiceLibraryData.FINGERPRINT ||
-                dao.findById(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID) == null
+                dao.findById(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID) == null
 
         /**
          * Bump every time the shipped voice catalogs change (add/remove
@@ -430,10 +394,10 @@ class MarmaladeTtsApplication : Application() {
          *  - v31: 1.0.0-beta.1 — Kitten Mini (`kitten-direct-mini-v0_8`)
          *    retired. Upstream KittenML only ever exported micro/mini 0.8 as
          *    dynamic-int8, which is audibly worse *and* slower than the fp32
-         *    nano it was billed as a step up from. [retireKittenMini] runs on
-         *    this bump: aliases and the default voice move to the matching
-         *    Nano voice, the `voice_meta` rows go, and the on-disk bundle is
-         *    deleted.
+         *    nano it was billed as a step up from. Aliases and the default
+         *    voice moved to the matching Nano voice, the `voice_meta` rows
+         *    went, and the on-disk bundle was deleted (every start since
+         *    #235, with Kitten's own retirement).
          *  - v32: curated voice ordering (`sortOrder`: Kitten best-first per
          *    Max's 2026-08-07 pick, Kokoro speaker-id order) and Kokoro
          *    display names go pretty (`af_bella` → `🇺🇸 Bella`; ids keep the
@@ -485,7 +449,9 @@ class MarmaladeTtsApplication : Application() {
          *
          * No bump for #209: Kokoro's and Kokoro German's catalogs are gone, and
          * their rows go with the voice retirements on every start
-         * ([app.marmalade.tts.data.RetiredKokoro]).
+         * ([app.marmalade.tts.data.RetiredKokoro]). None for #235 either:
+         * Kitten's, Jenny's and the espeak packs' rows go the same way
+         * ([RetiredKitten], [VitsVoiceCatalog.retiredVoices]).
          *
          * The shared Pocket voices (#175, [VoiceLibraryData]) reseed through
          * [VoiceLibraryData.FINGERPRINT] instead, with no bump here: every

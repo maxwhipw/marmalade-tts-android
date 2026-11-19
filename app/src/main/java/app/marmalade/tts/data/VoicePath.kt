@@ -11,7 +11,7 @@ import javax.inject.Singleton
 // One hierarchy for every voice
 // -----------------------------------------------------------------------------
 // Voices come in two shapes. On-device engines are two-level — the engine IS
-// the model, so Kitten Nano simply has voices. Cloud voices are three-level:
+// the model, so English Pocket simply has voices. Cloud voices are three-level:
 // a provider (Venice) fronts many models (Kokoro, ElevenLabs Turbo, …) whose
 // voice sets are disjoint.
 //
@@ -45,7 +45,7 @@ data class VoicePath(
     val isCloud: Boolean,
 ) {
     /**
-     * The path without the redundant middle step: "Kitten TTS Nano" on device,
+     * The path without the redundant middle step: "Pocket TTS" on device,
      * "Venice › ElevenLabs Turbo v2.5" for cloud. Shown under the alias
      * editor's Voice row and as the picker breadcrumb.
      */

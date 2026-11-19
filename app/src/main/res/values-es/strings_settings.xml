@@ -21,7 +21,7 @@
     <string name="settings_keepalive_always">Siempre</string>
     <string name="settings_keepalive_off_desc">El motor se carga desde cero cada vez que Android recupera el proceso de la app (normalmente pocos minutos después de salir). Es lo que menos RAM consume, pero la primera lectura es la más lenta.</string>
     <string name="settings_keepalive_smart_desc">Tras cada lectura, Marmalade permanece caliente 10 minutos para que la siguiente sea instantánea. Durante ese rato aparece una pequeña notificación. Sin coste a largo plazo.</string>
-    <string name="settings_keepalive_persistent_desc">Marmalade permanece cargado en todo momento y muestra una notificación permanente. El precio es la RAM: Pocket ≈ 470 MB, Kitten Nano ≈ 80 MB. Solo siguen cargados los motores que usas de verdad.</string>
+    <string name="settings_keepalive_persistent_desc">Marmalade permanece cargado en todo momento y muestra una notificación permanente. El precio es la RAM: Pocket ≈ 470 MB. Solo siguen cargados los motores que usas de verdad.</string>
 
     <string name="settings_advanced">Avanzado</string>
     <string name="settings_advanced_row">Ajustes avanzados</string>

@@ -2,7 +2,6 @@ package app.marmalade.tts.service
 
 import android.speech.tts.TextToSpeech
 import app.marmalade.tts.data.CloudApiVoiceCatalog
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.SharedVoices
@@ -32,10 +31,11 @@ class TtsLocalesTest {
         gender = null,
     )
 
-    private val kitten = "kitten-direct-v0_8"
     private val vits = VitsVoiceCatalog.ENGINE
     /** A voice of another engine for a language: a cloud row (Venice's hosted Kokoro). */
     private val cloud = CloudApiVoiceCatalog.ENGINE
+    /** An English voice of an engine other than Pocket. */
+    private val otherEnglish = voice("$cloud:venice:tts-kokoro:af_bella", cloud, "en-US")
 
     // -- code normalisation ------------------------------------------------
 
@@ -110,7 +110,7 @@ class TtsLocalesTest {
         // only that voice installed, in both the alpha-2 and the alpha-3
         // forms callers use. A newly released pack in an unmapped language
         // fails here instead of shipping as LANG_NOT_SUPPORTED.
-        val catalog = KittenDirectVoiceCatalog.voices + PocketVoiceCatalog.voices +
+        val catalog = PocketVoiceCatalog.voices +
             PocketLanguages.all.flatMap { it.voices } + VitsVoiceCatalog.voices
         val tags = catalog.filter { isVoiceReleased(it) }.map { it.languageCode }.distinct()
         for (tag in tags) {
@@ -121,7 +121,7 @@ class TtsLocalesTest {
             assertEquals(tag, TextToSpeech.LANG_COUNTRY_AVAILABLE, TtsLocales.availability(iso3!![0], iso3[1], listOf(tag)))
         }
         // The catalog does reach beyond US English.
-        assertTrue(tags.containsAll(listOf("en-US", "en-GB", "de-DE", "nl-NL", "pt-BR", "zh-CN")))
+        assertTrue(tags.containsAll(listOf("en-US", "de-DE", "nl-NL", "pt-BR", "zh-CN")))
     }
 
     @Test
@@ -169,10 +169,10 @@ class TtsLocalesTest {
     // -- default voice per locale ------------------------------------------
 
     @Test
-    fun `English defaults to Pocket's English default ahead of Kitten (#171)`() {
+    fun `English defaults to Pocket's English default ahead of another engine's voice (#171)`() {
         val pocket = PocketVoiceCatalog.ENGINE
         val voices = listOf(
-            voice("$kitten:Rosie", kitten, "en-US"),
+            otherEnglish,
             voice("$pocket:alba", pocket, "en-US"),
             voice("$pocket:mary", pocket, "en-US"),
             voice("${PocketLanguages.FRENCH.engine}:siwis", PocketLanguages.FRENCH.engine, "fr-FR"),
@@ -181,23 +181,23 @@ class TtsLocalesTest {
         assertEquals(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, TtsLocales.defaultVoiceFor("en", "GB", voices)?.id)
         // A Pocket voice to keep wins over the default.
         assertEquals("$pocket:alba", TtsLocales.defaultVoiceFor("en", "US", voices, preferVoiceKey = "alba")?.id)
-        // No Pocket: Kitten.
-        assertEquals("$kitten:Rosie", TtsLocales.defaultVoiceFor("en", "US", voices.filter { it.engine != pocket })?.id)
+        // No Pocket: the other engine's voice.
+        assertEquals(otherEnglish.id, TtsLocales.defaultVoiceFor("en", "US", voices.filter { it.engine != pocket })?.id)
     }
 
     @Test
     fun `default voice prefers an exact region match`() {
         val voices = listOf(
-            voice("$kitten:Bella", kitten, "en-US"),
-            voice("$vits:en-jenny_dioco-medium", vits, "en-GB"),
+            otherEnglish,
+            voice("$cloud:venice:tts-kokoro:bf_emma", cloud, "en-GB"),
             voice("pocket-tts-ja:kurage", PocketLanguages.JAPANESE.engine, "ja-JP"),
         )
         assertEquals(
-            "$kitten:Bella",
+            otherEnglish.id,
             TtsLocales.defaultVoiceFor("eng", "USA", voices)?.id,
         )
         assertEquals(
-            "$vits:en-jenny_dioco-medium",
+            "$cloud:venice:tts-kokoro:bf_emma",
             TtsLocales.defaultVoiceFor("en", "GB", voices)?.id,
         )
         assertEquals(
@@ -206,7 +206,7 @@ class TtsLocalesTest {
         )
         // No region match → first voice of the language.
         assertEquals(
-            "$kitten:Bella",
+            otherEnglish.id,
             TtsLocales.defaultVoiceFor("en", "AU", voices)?.id,
         )
         assertNull(TtsLocales.defaultVoiceFor("deu", "DEU", voices))
@@ -217,13 +217,13 @@ class TtsLocalesTest {
         val voices = listOf(
             voice("$cloud:venice:tts-kokoro:zf_xiaobei", cloud, "zh-CN"),
             voice("$vits:zh-chaowen-medium", vits, "zh-CN"),
-            voice("$vits:en-jenny_dioco-medium", vits, "en-GB"),
+            voice("$cloud:venice:tts-kokoro:bf_isabella", cloud, "en-GB"),
             voice("$cloud:venice:tts-kokoro:bf_emma", cloud, "en-GB"),
         )
         assertEquals("$vits:zh-chaowen-medium", TtsLocales.defaultVoiceFor("zho", "CHN", voices)?.id)
         assertEquals("$vits:zh-chaowen-medium", TtsLocales.defaultVoiceFor("zh", null, voices)?.id)
         // Only Mandarin has a preferred pack: English keeps list order.
-        assertEquals("$vits:en-jenny_dioco-medium", TtsLocales.defaultVoiceFor("en", "GB", voices)?.id)
+        assertEquals("$cloud:venice:tts-kokoro:bf_isabella", TtsLocales.defaultVoiceFor("en", "GB", voices)?.id)
     }
 
     @Test
@@ -264,7 +264,7 @@ class TtsLocalesTest {
         assertNull(TtsLocales.pocketVoiceKeyOf("pocket-tts-hi:rasa_female"))
         assertNull(TtsLocales.pocketVoiceKeyOf("pocket-tts-ja:kurage"))
         // So reading English, English Pocket doesn't jump the queue for them.
-        val english = PocketVoiceCatalog.voices + voice("kitten-direct-v0_8:Bella", "kitten-direct-v0_8", "en-US")
+        val english = PocketVoiceCatalog.voices + otherEnglish
         assertEquals(
             TtsLocales.defaultVoiceFor("en", "US", english)?.id,
             TtsLocales.defaultVoiceFor("en", "US", english, TtsLocales.pocketVoiceKeyOf("pocket-tts-ja:kurage"))?.id,
@@ -279,7 +279,7 @@ class TtsLocalesTest {
             TtsLocales.defaultVoiceFor("de", null, voices, TtsLocales.pocketVoiceKeyOf("pocket-tts-en-v2026_04:jenny"))?.id,
         )
         assertEquals("jenny", TtsLocales.pocketVoiceKeyOf("pocket-tts-fr:jenny"))
-        assertNull(TtsLocales.pocketVoiceKeyOf("$kitten:Bella"))
+        assertNull(TtsLocales.pocketVoiceKeyOf(otherEnglish.id))
         assertNull(TtsLocales.pocketVoiceKeyOf(null))
         // A key the language lacks falls back to catalog order: German's featured native (#175).
         assertEquals("pocket-tts-de:thorsten", TtsLocales.defaultVoiceFor("de", null, voices, "nobody")?.id)
@@ -287,19 +287,13 @@ class TtsLocalesTest {
 
     @Test
     fun `a Pocket German primary reading English keeps its voice in English Pocket`() {
-        val voices = listOf(voice("$kitten:Rosie", kitten, "en-US")) + PocketVoiceCatalog.voices
+        val voices = listOf(otherEnglish) + PocketVoiceCatalog.voices
         assertEquals(
             "${PocketVoiceCatalog.ENGINE}:jenny",
             TtsLocales.defaultVoiceFor("en", null, voices, TtsLocales.pocketVoiceKeyOf("pocket-tts-de:jenny"))?.id,
         )
         // With no Pocket voice to keep, English takes Pocket's English default (#171).
         assertEquals(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, TtsLocales.defaultVoiceFor("en", null, voices)?.id)
-    }
-
-    @Test
-    fun `default voice falls back to Kitten when it is all there is`() {
-        val voices = listOf(voice("$kitten:Bella", kitten, "en-US"))
-        assertEquals("$kitten:Bella", TtsLocales.defaultVoiceFor("eng", "USA", voices)?.id)
     }
 
     @Test

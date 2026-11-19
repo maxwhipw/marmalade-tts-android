@@ -6,7 +6,7 @@ import app.marmalade.tts.audio.EffectBlock
 import app.marmalade.tts.audio.EffectResolver
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.SentencePause
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
+import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.VoiceSamples
 import app.marmalade.tts.data.db.VoiceAlias
@@ -48,9 +48,9 @@ import kotlinx.coroutines.flow.first
  *    naming a voice); otherwise the primary alias, or — shared text — the
  *    voice that speaks its language ([LanguageVoiceSelector]);
  *  - no alias at all: the caller's own extras ([OneShotVoice.Routed.fallback])
- *    or the Kitten default voice.
+ *    or the default voice (English Pocket's Mary).
  *
- * Unknown engines narrow to Kitten ([EngineRegistry.knownEngineOrDefault]).
+ * Unknown engines narrow to English Pocket ([EngineRegistry.knownEngineOrDefault]).
  */
 @Singleton
 class NarratorResolver internal constructor(
@@ -161,7 +161,7 @@ class NarratorResolver internal constructor(
         private const val TEXT_SAMPLE_CHARS = 2_000
 
         /** No alias and no caller extras: what the service always spoke then. */
-        internal val DEFAULT_VOICE = OneShotVoice.Explicit(voiceId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        internal val DEFAULT_VOICE = OneShotVoice.Explicit(voiceId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
 
         /** Exactly the voice named, with its own chain, language and speed. */
         internal fun explicit(v: OneShotVoice.Explicit) = ResolvedVoice(
@@ -195,7 +195,7 @@ class NarratorResolver internal constructor(
  * (the emoji are the signal), the user's preprocessing rules, then the emoji
  * strip. The phonemizer language is resolved per segment
  * ([UtteranceLanguage]), so a mixed-language page follows its paragraphs,
- * and a non-English segment on Kitten keeps only the
+ * and a non-English segment on a VITS pack keeps only the
  * language-neutral rules ([EngineProfiles.forUtterance], #136, #138).
  */
 @Singleton

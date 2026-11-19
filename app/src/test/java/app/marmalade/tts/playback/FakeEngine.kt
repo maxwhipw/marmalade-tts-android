@@ -24,11 +24,10 @@ import kotlinx.coroutines.withContext
  * A scriptable engine on the virtual clock (§5.1). Text is cut into sentence
  * chunks; each costs `fixedMsPerChunk + tokens × msPerToken × rtfScale(now)`
  * of render time and yields `tokens × audioMsPerToken` of audio. A chunk over
- * [tokenCap] is re-split and every piece emitted as its own chunk, like
- * Kitten's over-cap path.
+ * [tokenCap] is re-split and every piece emitted as its own chunk.
  *
  * Models the two engine behaviours the Narrator must survive:
- *  - a **[synthLock]** held per chunk (Kitten-like) or for the whole
+ *  - a **[synthLock]** held per chunk (VITS-like) or for the whole
  *    utterance (Pocket-like, `PocketEngine.kt:682`), shareable with a fake
  *    system-TTS caller;
  *  - a **non-abortable** mode: a chunk in flight ignores cancellation until
@@ -70,7 +69,7 @@ class FakeEngine(
 
     /**
      * Emit each sentence chunk as this many slices, like the streaming
-     * engines (KittenDirect streaming): only the first
+     * engines (Pocket, cloud): only the first
      * slice of a chunk is a [SynthAudio.resumePoint]. Render time is spread
      * evenly over the slices.
      */
@@ -102,7 +101,7 @@ class FakeEngine(
     /** The [MarkingDelay] each stream ran under (#163): its value then, null for none. */
     val markingDelays = ArrayList<Long?>()
 
-    /** Put the pause on the chunk's last slice, as Kitten does, instead of a chunk of its own (Pocket, VITS). */
+    /** Put the pause on the chunk's last slice, as Kitten did until #235, instead of a chunk of its own (Pocket, VITS). */
     var pauseInChunk = false
 
     fun rendersOf(text: String): List<Render> = renders.filter { it.text == text }

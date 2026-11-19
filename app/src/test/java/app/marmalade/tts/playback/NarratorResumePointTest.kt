@@ -9,7 +9,7 @@ import org.junit.Test
 
 /**
  * Resume points (issue #11): a streaming engine sends one chunk per SLICE of
- * a sentence (KittenDirect streaming), so "restart the interrupted chunk"
+ * a sentence (Pocket, cloud), so "restart the interrupted chunk"
  * alone would restart mid-sentence or mid-word. Only a
  * chunk flagged [app.marmalade.tts.engine.SynthAudio.resumePoint] is a place
  * to restart from; the Narrator rewinds to the last one at or before the
@@ -29,7 +29,7 @@ class NarratorResumePointTest {
     )
 
     private fun TestScope.streamingHarness(config: NarratorConfig = NarratorConfig()) =
-        NarratorHarness(this, config).also { it.kitten.slicesPerChunk = 4 }
+        NarratorHarness(this, config).also { it.engine.slicesPerChunk = 4 }
 
     private fun NarratorHarness.done() {
         checkInvariants()
@@ -76,7 +76,7 @@ class NarratorResumePointTest {
         val h = streamingHarness(NarratorConfig(retainHeardMs = 2_000.0))
         val resumed = h.interruptAt(chunk = 7)
         assertEquals(0 to 4, resumed.segment to resumed.chunk)
-        assertEquals("rewound within the held audio, not re-rendered", 2 * 4, h.kitten.rendersOf(article()[0]).size)
+        assertEquals("rewound within the held audio, not re-rendered", 2 * 4, h.engine.rendersOf(article()[0]).size)
         h.done()
     }
 

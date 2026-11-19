@@ -16,13 +16,12 @@ package app.marmalade.tts.data
  * "MIT" / "BSD" body would display the wrong copyright holder for every
  * component except the one it was written for. Therefore:
  *
- *  - **MIT / BSD / Unicode components** each carry their own exact license
+ *  - **MIT / BSD components** each carry their own exact license
  *    text ([Component.textAsset]) with the correct holder — sourced verbatim
- *    where the repo vendors it (Open JTalk / MeCab `COPYING`, espeak-ng's
- *    `COPYING.UCD`) or from upstream at the shipped tag (cutlet, slf4j, ONNX
- *    Runtime's third-party notices), else the canonical body + the
- *    authoritative copyright line (ONNX Runtime, Pocket).
- *  - **GPL-3.0 / Apache-2.0 / CC-BY-4.0** are standalone license bodies with
+ *    from upstream at the shipped tag (slf4j, ONNX Runtime's third-party
+ *    notices), else the canonical body + the authoritative copyright line
+ *    (ONNX Runtime, Pocket).
+ *  - **Apache-2.0 / CC-BY-4.0** are standalone license bodies with
  *    no embedded licensor copyright (attribution lives in NOTICE files /
  *    source headers), so those share one body ([License.sharedAsset]) and the
  *    component's [Component.copyright] supplies the attribution. Such a
@@ -43,7 +42,7 @@ object LicenseCatalog {
      * @param id         SPDX-style identifier, also the display/group name.
      * @param sharedAsset Body shared across all components on this license —
      *                    only set for licenses with **no embedded licensor
-     *                    copyright** (GPL/Apache/CC). Null for MIT/BSD, whose
+     *                    copyright** (Apache/CC). Null for MIT/BSD, whose
      *                    components must each supply [Component.textAsset].
      * @param url        Canonical upstream URL (browser fallback / "view online").
      */
@@ -85,7 +84,7 @@ object LicenseCatalog {
          * True when [resolvedAsset] is a per-component file that already
          * embeds the copyright line (MIT/BSD) — so the text screen must NOT
          * also prepend [copyright] (it's already in the body). False when the
-         * shared family body is used (GPL/Apache/CC), where [copyright] is the
+         * shared family body is used (Apache/CC), where [copyright] is the
          * separate attribution to show above the body.
          */
         fun bodyEmbedsCopyright(): Boolean = textAsset != null
@@ -95,15 +94,13 @@ object LicenseCatalog {
     object POSTURE {
         const val SOURCE = "Source code — MIT. Every source file in this " +
             "project is MIT-licensed."
-        const val BINARY = "App binary — GPL-3.0-or-later. The APK " +
-            "compiles in espeak-ng (GPL-3.0-or-later, built from source), " +
-            "so the app as distributed is a GPL combined work. Every other " +
-            "piece of code and data in it is under a GPL-3.0-compatible " +
-            "license (MIT, BSD, Apache-2.0, MPL-2.0, or the Unicode " +
-            "license), and the brand fonts are OFL-1.1. The MPL-2.0 part is " +
-            "Eigen, built into ONNX Runtime; its source is at " +
-            "gitlab.com/libeigen/eigen. Engine bundles you download contain " +
-            "models and pronunciation data, never executable code."
+        const val BINARY = "App binary — no GPL code. The APK carries no " +
+            "copyleft code: every piece of code and data in it is under a " +
+            "permissive license (MIT, BSD, Apache-2.0) or MPL-2.0, and the " +
+            "brand fonts are OFL-1.1. The MPL-2.0 part is Eigen, built into " +
+            "ONNX Runtime; its source is at gitlab.com/libeigen/eigen. Engine " +
+            "bundles you download contain models and pronunciation data, " +
+            "never executable code."
         const val CORRESPONDING_SOURCE_LABEL = "Source code"
         const val CORRESPONDING_SOURCE_URL =
             "https://github.com/maxwhipw/marmalade-tts-android"
@@ -113,17 +110,7 @@ object LicenseCatalog {
         // MIT / BSD: no shared body — each component supplies its own exact
         // text with the correct copyright holder.
         License("MIT", null, "https://opensource.org/license/mit"),
-        License("BSD-3-Clause", null, "https://opensource.org/license/bsd-3-clause"),
-        // Embeds Unicode, Inc.'s copyright in the body, like MIT/BSD.
-        License(
-            "Unicode-DFS-2016", null,
-            "https://www.unicode.org/license.txt",
-        ),
         // Standalone bodies with no embedded licensor copyright — shared.
-        License(
-            "GPL-3.0-or-later", "GPL-3.0.txt",
-            "https://www.gnu.org/licenses/gpl-3.0.html",
-        ),
         License(
             "Apache-2.0", "Apache-2.0.txt",
             "https://www.apache.org/licenses/LICENSE-2.0",
@@ -155,10 +142,9 @@ object LicenseCatalog {
         ),
         // Custom attribution — no standard body and no embedded copyright
         // line, so (like MIT/BSD) the component ships its own exact text.
-        // Used by the English "Jenny (Dioco)" VITS pack, whose model weights
-        // and training dataset each carry their own short custom-attribution
-        // terms, and by Pocket's Jenny voice (the dataset's terms only); each
-        // component's bundled text quotes them verbatim.
+        // Used by Pocket's Jenny voice, whose training dataset carries its
+        // own short custom-attribution terms; the bundled text quotes them
+        // verbatim. (The Jenny (Dioco) VITS pack used it too, until #235.)
         License(
             "Custom attribution", null,
             "https://github.com/dioco-group/jenny-tts-dataset",
@@ -191,36 +177,6 @@ object LicenseCatalog {
             licenseId = "MIT",
             copyright = listOf("Copyright (c) 2026 marmalade-tts contributors"),
             textAsset = "MIT.txt",
-        ),
-        Component(
-            key = "espeak-ng",
-            name = "espeak-ng", role = "Phonemizer (English / multi-language)",
-            shipsIn = "APK (library and full espeak-ng-data, both built from " +
-                "source); Kitten engine bundles up to v22 and Kokoro bundles " +
-                "up to v23 also carry a copy of espeak-ng-data",
-            licenseId = "GPL-3.0-or-later",
-            // Holders and years as stated in the headers of the pinned
-            // third_party/espeak-ng sources the APK compiles.
-            copyright = listOf(
-                "Copyright (C) 2005-2015 Jonathan Duddington",
-                "Copyright (C) 2012-2021 Reece H. Dunn",
-                "Copyright (C) 2018-2022 Juho Hiltunen",
-                "speechPlayer: Copyright 2014 NV Access Limited",
-                "and the other espeak-ng contributors (see the source file headers)",
-            ),
-        ),
-        Component(
-            key = "unicode-ucd",
-            name = "Unicode Character Database (via ucd-tools)",
-            role = "Unicode character tables compiled into espeak-ng",
-            shipsIn = "APK (compiled in)",
-            licenseId = "Unicode-DFS-2016",
-            copyright = listOf("Copyright © 1991-2018 Unicode, Inc."),
-            textAsset = "unicode.txt",
-            note = "espeak-ng's ucd-tools library (itself GPL-3.0-or-later, " +
-                "part of espeak-ng) carries tables generated from the Unicode " +
-                "Character Database; espeak-ng's COPYING.UCD is reproduced " +
-                "verbatim.",
         ),
         Component(
             key = "onnxruntime",
@@ -312,28 +268,6 @@ object LicenseCatalog {
                 "jsoup 1.11.2, which carries CVE-2021-37714.",
         ),
         Component(
-            key = "open-jtalk",
-            name = "Open JTalk", role = "Japanese phonemizer frontend",
-            shipsIn = "APK (compiled in)",
-            licenseId = "BSD-3-Clause",
-            copyright = listOf(
-                "Copyright (c) 2008-2016 Nagoya Institute of Technology, " +
-                    "Department of Computer Science",
-            ),
-            textAsset = "open-jtalk.txt",
-        ),
-        Component(
-            key = "mecab",
-            name = "MeCab", role = "Morphological analyzer (bundled with Open JTalk)",
-            shipsIn = "APK (compiled in)",
-            licenseId = "BSD-3-Clause",
-            copyright = listOf(
-                "Copyright (c) 2001-2008 Taku Kudo",
-                "Copyright (c) 2004-2008 Nippon Telegraph and Telephone Corporation",
-            ),
-            textAsset = "mecab.txt",
-        ),
-        Component(
             key = "misaki-de",
             name = "misaki (German text normalizer port)",
             role = "German text normalization", shipsIn = "APK (source)",
@@ -346,45 +280,6 @@ object LicenseCatalog {
                 "misaki's DEG2P pipeline, which spells out numbers, dates and " +
                 "the like for Pocket German — no upstream code copied, only " +
                 "the algorithm and tables.",
-        ),
-        Component(
-            key = "kittentts",
-            name = "KittenTTS (nano)", role = "Neural voice model",
-            shipsIn = "Engine bundle; $AUDITION_SAMPLES",
-            licenseId = "Apache-2.0",
-            copyright = listOf(
-                "Copyright (c) KittenML contributors",
-                "Replacement text encoder: Copyright (c) 2026 marmalade-tts contributors",
-            ),
-            note = "Modified: the model is cut into two graphs " +
-                "so it can stream, with the vocoder's normalization layers " +
-                "replaced by fixed per-voice values computed from the model " +
-                "itself. Its text encoder (ALBERT) is replaced by a smaller one " +
-                "Marmalade trained to give the same output, on public-domain " +
-                "and CC0 text; Kitten's other weights are unchanged.",
-        ),
-        Component(
-            key = "vits-jenny-dioco",
-            name = "Jenny (Dioco) — English VITS voice pack",
-            role = "Neural voice model (English)",
-            shipsIn = "Voice pack (downloaded)",
-            licenseId = "Custom attribution",
-            copyright = listOf(
-                "Model weights: Copyright (c) Bryce Beattie " +
-                    "(https://brycebeattie.com/files/tts/)",
-                "Training data — jenny-tts-dataset: Copyright (c) Jenny / " +
-                    "dioco-group (https://github.com/dioco-group/jenny-tts-dataset)",
-            ),
-            textAsset = "jenny-dioco.txt",
-            note = "An independent from-scratch VITS model for the VITS " +
-                "Marmalade engine — NOT the rhasspy/piper-voices " +
-                "jenny_dioco checkpoint (which is fine-tuned from a " +
-                "restrictively-licensed base and is not used). The dataset's " +
-                "attribution term requires the voice be credited \"Jenny " +
-                "(Dioco)\", which is its in-app display name. Both the weights " +
-                "and the dataset permit commercial use; the trainer imposes " +
-                "\"no further license or restrictions\". Full verbatim terms " +
-                "in the bundled text.",
         ),
         Component(
             key = "vits-chaowen",

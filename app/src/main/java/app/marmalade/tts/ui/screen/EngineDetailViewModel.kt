@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 // -----------------------------------------------------------------------------
 // Data flow
 // -----------------------------------------------------------------------------
-//   EngineDetailScreen("kitten-direct-v0_8")
+//   EngineDetailScreen("pocket-tts-en-v2026_04")
 //     │
 //     ├── reads engineName       ◄── SavedStateHandle["name"]
 //     │
@@ -91,7 +91,7 @@ class EngineDetailViewModel @Inject constructor(
 ) : ViewModel() {
 
     /**
-     * Engine name from the route arg (e.g. `"kitten-direct-v0_8"`). A missing arg is
+     * Engine name from the route arg (e.g. `"pocket-tts-en-v2026_04"`). A missing arg is
      * a programming error — the nav graph wires `navArgument("name") { type
      * = NavType.StringType }` so this can only be null if someone navigates
      * without the param. We use empty string as a defensive fallback to

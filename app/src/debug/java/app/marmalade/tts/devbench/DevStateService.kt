@@ -9,26 +9,20 @@ import app.marmalade.tts.data.PreviewLines
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.VoiceSampleSet
 import app.marmalade.tts.data.db.VoiceAliasDao
-import app.marmalade.tts.engine.kitten.KittenDirectEngine
 import app.marmalade.tts.lang.VoiceChoice
-import app.marmalade.tts.perf.DeviceCapability
-import app.marmalade.tts.perf.DeviceProbe
 import app.marmalade.tts.playback.NarratorControl
 import app.marmalade.tts.reader.ArticleBlock
 import app.marmalade.tts.reader.ReaderArticle
 import app.marmalade.tts.reader.ReaderPlaybackController
 import app.marmalade.tts.service.MarmaladeSynthService
-import app.marmalade.tts.service.TopAppHold
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 // -----------------------------------------------------------------------------
 // DevStateService — set the onboarding flag and the device probe, DEBUG ONLY
@@ -43,8 +37,9 @@ import kotlinx.coroutines.withContext
 //     --ez onboarded false --ef kittenRtf 0.9
 //
 // `onboarded` sets the onboarding-complete flag (false shows the wizard on the
-// next launch). `kittenRtf` stores that Kitten benchmark RTF, as if the probe
-// had measured it; a value <= 0 clears it, so the next probe measures again.
+// next launch). `kittenRtf` stores that Kitten benchmark RTF, as if a 1.3.x
+// install had measured it (nothing measures it since #235 removed Kitten); a
+// value <= 0 clears it, so the probe falls back to Tier 1.
 // Each extra is optional. The resulting state is logged under DevState.
 //
 // Issue #52: `--es speakFile <name> --es voice <voice id>` [`--ef speed <x>`]
@@ -66,17 +61,6 @@ import kotlinx.coroutines.withContext
 // the foreground meanwhile, as `DevState: mem low=… avail=…MB threshold=…MB`,
 // then a summary line: how often the phone said lowMemory in ordinary use.
 //
-// Issue #146: `--ei kittenProbeRuns <n>` [`--ez topApp true`] runs the app's
-// own speed probe (DeviceCapability.measureKittenRtf, the Kitten benchmark
-// setup and the reader take) n times, clearing the stored result before each
-// run so every run measures. Kitten is released first, so run 0 is the cold
-// case (as right after a download) and the rest are warm. `topApp` holds the
-// reader's TTS session, so it renders on the cores the app in front gets.
-// It logs the Tier-1 compute score, each run (`DevState: kittenProbe …`) and
-// what the shipped EngineRecommender predicts for every engine from Tier 1
-// alone and from the runs' median (`DevState: predict …`), then puts the
-// stored measurement back as it was.
-//
 // Issue #204: `--es preview <voice id>` runs that voice's preview exactly as a
 // picker's play button does (SpeechPlayer.preview with its PreviewLines line:
 // the APK's audition sample when it has one, else a live render) and logs
@@ -90,8 +74,6 @@ class DevStateService : Service() {
     @Inject lateinit var reader: ReaderPlaybackController
     @Inject lateinit var narrator: NarratorControl
     @Inject lateinit var aliasDao: VoiceAliasDao
-    @Inject lateinit var capability: DeviceCapability
-    @Inject lateinit var kitten: KittenDirectEngine
     @Inject lateinit var player: SpeechPlayer
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -131,9 +113,6 @@ class DevStateService : Service() {
                 if (intent?.getBooleanExtra(EXTRA_STOP, false) == true) {
                     narrator.stop()
                     Log.i(TAG, "stop")
-                }
-                if (intent?.hasExtra(EXTRA_KITTEN_PROBE_RUNS) == true) {
-                    kittenProbe(intent.getIntExtra(EXTRA_KITTEN_PROBE_RUNS, 1), intent.getBooleanExtra(EXTRA_TOP_APP, false))
                 }
                 if (intent?.hasExtra(EXTRA_MEM_POLL_SECONDS) == true) {
                     pollMemory(intent.getIntExtra(EXTRA_MEM_POLL_SECONDS, 0), intent.getIntExtra(EXTRA_MEM_POLL_EVERY, 3))
@@ -197,36 +176,6 @@ class DevStateService : Service() {
         Log.i(TAG, "read file=$name voice=$voiceId alias=${alias?.name} pauseMs=${alias?.sentencePauseMs} blocks=${paragraphs.size}")
     }
 
-    /** Runs the app's Kitten speed probe [runs] times and logs it with the predictions it leads to. */
-    private suspend fun kittenProbe(runs: Int, topApp: Boolean) {
-        val hold = if (topApp) withContext(Dispatchers.Main) { TopAppHold.selfSession(this@DevStateService) } else null
-        val stored = settings.kittenRtfMeasurement.first()
-        try {
-            if (hold != null) kotlinx.coroutines.delay(TOP_APP_SETTLE_MS) // the session binds asynchronously
-            val score = capability.computeScore()
-            val fastCores = TopAppHold.supported
-            Log.i(TAG, BenchSupport.predictionsLine("tier1", DeviceProbe(null, score, fastCores)))
-            kitten.release()
-            val rtfs = ArrayList<Double>()
-            repeat(runs.coerceAtLeast(1)) { run ->
-                val loaded = kitten.isLoaded()
-                settings.clearKittenRtfMeasurement()
-                val rtf = capability.measureKittenRtf()
-                Log.i(TAG, "kittenProbe run=$run loadedBefore=$loaded topApp=$topApp rtf=$rtf ${BenchDevice.thermal(this)}")
-                rtf?.let(rtfs::add)
-                kotlinx.coroutines.delay(PROBE_GAP_MS)
-            }
-            if (rtfs.isNotEmpty()) {
-                Log.i(TAG, BenchSupport.predictionsLine("kitten", DeviceProbe(BenchSupport.median(rtfs), score, fastCores)))
-            }
-        } finally {
-            withContext(NonCancellable) {
-                if (stored != null) settings.setKittenRtfMeasurement(stored.rtf, stored.measuredAtMillis) else settings.clearKittenRtfMeasurement()
-                hold?.let { withContext(Dispatchers.Main) { it.shutdown() } }
-            }
-        }
-    }
-
     /** Logs [android.app.ActivityManager.MemoryInfo] every [everySeconds] for [seconds], then how often it was low. */
     private suspend fun pollMemory(seconds: Int, everySeconds: Int) {
         val am = getSystemService(android.app.ActivityManager::class.java)
@@ -265,10 +214,6 @@ class DevStateService : Service() {
         const val EXTRA_STOP = "stop"
         const val EXTRA_MEM_POLL_SECONDS = "memPollSeconds"
         const val EXTRA_MEM_POLL_EVERY = "memPollEvery"
-        const val EXTRA_KITTEN_PROBE_RUNS = "kittenProbeRuns"
-        const val EXTRA_TOP_APP = "topApp"
-        const val TOP_APP_SETTLE_MS = 2_000L
-        const val PROBE_GAP_MS = 1_000L
         const val MB = 1024L * 1024L
         const val NOTIFICATION_ID = 0xB3
     }

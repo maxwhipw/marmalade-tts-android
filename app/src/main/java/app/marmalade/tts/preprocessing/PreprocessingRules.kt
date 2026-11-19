@@ -287,7 +287,7 @@ object PreprocessingRules {
     // Not the tail of a decimal or a longer number ("3.5 pm" stays).
     private val hourRegex = Regex("(?<![\\w.,\\:])(\\d{1,2})[ \\t]?($MERIDIEM)(?!\\w)")
 
-    // espeak and English Pocket read a lowercase "am" as the word ("seven oh
+    // English Pocket (and espeak) read a lowercase "am" as the word ("seven oh
     // five am" came out "I am"), but "AM" and "a.m." as letters (#188). The
     // dotted forms stay as written, so a sentence-ending "p.m." keeps its
     // full stop.
@@ -509,8 +509,8 @@ object PreprocessingRules {
     // range continues a year ("from 1914 to 1918", "1914-1918" after a year
     // word). A noun after the number makes it a count ("of 1234 people"),
     // left to the number rule, as is a number glued to a currency sign, a
-    // thousands group or a decimal. Kitten and VITS run it too (#192): espeak
-    // reads the digits as a quantity ("1850" → "one thousand eight hundred
+    // thousands group or a decimal. VITS runs it too (#192; Kitten did until
+    // #235): espeak reads the digits as a quantity ("1850" → "one thousand eight hundred
     // fifty", "1999" → "nineteen hundred ninety-nine") and these words as
     // written (tools/espeak-shim-check).
 
@@ -1000,8 +1000,8 @@ object PreprocessingRules {
 
     // -- Emoji rule -----------------------------------------------------------
     //
-    // Strip emoji characters. Without this, espeak-backed engines verbalize
-    // them as their Unicode names ("loudly crying face"). Replaced with a
+    // Strip emoji characters. Without this, an engine may verbalize them as
+    // their Unicode names ("loudly crying face", as espeak did). Replaced with a
     // single space; final whitespace-collapse pass tidies up. CLI: _emoji.
     //
     // EmojiVoice intentionally omits this rule (it consumes the emoji to
@@ -1051,7 +1051,7 @@ object PreprocessingRules {
      * Characters that count as "already terminal" so we don't append a
      * spurious `.`. Covers ASCII (`.!?,;:`), the Unicode ellipsis, CJK
      * sentence/clause punctuation (。、！？, ideographic + fullwidth), and the
-     * fullwidth ASCII forms Open JTalk / CJK input methods emit (．？！，：；).
+     * fullwidth ASCII forms CJK input methods emit (．？！，：；).
      * Spanish ¿¡ are sentence-INITIAL, not terminal, so they're intentionally
      * absent — a "¿Cómo estás?" still ends in ASCII `?` and is recognised.
      */
@@ -1535,7 +1535,7 @@ object PreprocessingRules {
             transform = ::expandFilename,
         ),
         // 6a. Years before numbers, which would spell "1850" as a quantity
-        //     (#191, #192; English Pocket, Kitten and VITS). After date, so "January
+        //     (#191, #192; English Pocket and VITS). After date, so "January
         //     fifteenth, 1850" is a year.
         PreprocessingRule(
             name = "year",
@@ -1565,8 +1565,8 @@ object PreprocessingRules {
         ),
         // 7b. Heteronyms (context-gated) then flat respellings, AFTER number
         //     and BEFORE math (mirrors the CLI's priority order). Both are
-        //     espeak-specific fixups; profiles gate them to espeak-backed
-        //     engines only. No pronounce rule on Android (no YAML dict).
+        //     espeak-specific fixups; Pocket's profiles leave them out
+        //     ([EngineProfiles]). No pronounce rule on Android (no YAML dict).
         PreprocessingRule(
             name = "heteronym",
             description = "Context-gated heteronym respellings (Close the door → Cloze the door)",

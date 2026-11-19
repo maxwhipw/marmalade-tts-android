@@ -88,7 +88,7 @@ import app.marmalade.tts.ui.theme.softShadow
 //     │
 //     ├── Synthesizer.speak(text, voiceId)
 //     │     │
-//     │     └── KittenEngine.synthesize + AudioTrack playback
+//     │     └── MarmaladeSynthService → the voice's engine + AudioTrack playback
 //     │
 //     ▼
 //   SpeakViewModel.playbackState ──► mascot drawable, status text, button enable
@@ -120,7 +120,7 @@ import app.marmalade.tts.ui.theme.softShadow
 //     ▼
 //   onNavigateToAliases()  ──► alias editor screen (AliasScreen)
 //
-//   User taps "Tap to install Kitten engine" when the model is missing
+//   User taps "Tap to install <engine>" when the model is missing
 //     │
 //     ▼
 //   onNavigateToEngines()  ──► engine installer screen (EnginesScreen)
@@ -515,7 +515,7 @@ private fun statusText(state: PlaybackState, installCta: String): String = when 
  * Build the "Tap to install <engine>" call-to-action for the model-missing
  * state. Resolves the engine from the currently-selected voice via
  * [EngineCatalog] so the copy stays correct when the user switches between
- * Kitten and Pocket voices. Falls back to a neutral "a TTS engine" label
+ * engines' voices. Falls back to a neutral "a TTS engine" label
  * when no voice is resolved yet (initial-load flicker) or the engine
  * isn't in the catalog (would be a bug, but the neutral copy is safe).
  */

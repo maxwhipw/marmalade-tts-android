@@ -1,6 +1,8 @@
 package app.marmalade.tts.service
 
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
+import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.VitsVoiceCatalog
+import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.lang.LangDetector
 import app.marmalade.tts.lang.LanguageRoute
 import app.marmalade.tts.playback.ResolvedVoice
@@ -11,6 +13,7 @@ import java.io.File
 import java.util.Locale
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** The Narrator's per-segment language and rules (#134, #136): reader, share and Speak screen. */
@@ -22,38 +25,41 @@ class NarratorPreparerTest {
         LanguageRoute(LangDetector(File("src/main/assets/langdetect.tab").readLines(), systemCjk = null)) { locale },
     )
 
-    /** A Kitten alias on auto-detect: it phonemizes each segment's language. */
-    private val bella = ResolvedVoice(
-        engine = KittenDirectVoiceCatalog.ENGINE,
-        voiceId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
+    /** An English Pocket alias on auto-detect. */
+    private val mary = ResolvedVoice(
+        engine = PocketVoiceCatalog.ENGINE,
+        voiceId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
         effectBlocks = emptyList(),
         phonemizationLanguage = LangDetector.AUTO,
         aliasSpeed = 1f,
         cloud = false,
-        rules = EngineProfiles.defaultsFor(KittenDirectVoiceCatalog.ENGINE),
+        rules = EngineProfiles.defaultsFor(PocketVoiceCatalog.ENGINE),
+    )
+
+    /** A Ukrainian VITS pack voice: every rule enabled, as VITS has by default. */
+    private val ukrainian = ResolvedVoice(
+        engine = VitsVoiceCatalog.ENGINE,
+        voiceId = VitsVoiceCatalog.voiceId(VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.voices.first().voiceKey),
+        effectBlocks = emptyList(),
+        phonemizationLanguage = null,
+        aliasSpeed = 1f,
+        cloud = false,
+        rules = EngineProfiles.defaultsFor(VitsVoiceCatalog.ENGINE),
     )
 
     @Test
-    fun `a Spanish paragraph on auto Kitten keeps its numbers for espeak`() = runBlocking {
-        val p = preparer.prepare("Nos vemos mañana a las 9:30 en la estación de tren.", bella)
+    fun `an English paragraph keeps the English rules, and no engine is handed a phonemization language`() = runBlocking {
+        val p = preparer.prepare("Marco Polo left at 9:30.", mary)
 
-        assertEquals("es", p.phonemizationLanguage)
-        assertEquals("Nos vemos mañana a las 9:30 en la estación de tren.", p.text)
-    }
-
-    @Test
-    fun `an English paragraph with a name keeps the English rules`() = runBlocking {
-        val p = preparer.prepare("Marco Polo left at 9:30.", bella)
-
-        assertEquals("en-us", p.phonemizationLanguage)
+        // No engine phonemizes through espeak since #235, so auto resolves to the voice's own.
+        assertNull(p.phonemizationLanguage)
         assertEquals("Marco Polo left at nine thirty.", p.text)
     }
 
     @Test
-    fun `a heading follows its article's language, not the locale`() = runBlocking {
-        locale = Locale.FRANCE
-        assertEquals("en-us", preparer.prepare("Introduction", bella.copy(textLanguage = "en")).phonemizationLanguage)
-        // With no article language the locale is the prior.
-        assertEquals("fr-fr", preparer.prepare("Introduction", bella).phonemizationLanguage)
+    fun `a VITS pack in another language runs only the structural rules`() = runBlocking {
+        val p = preparer.prepare("Зустрінемось о 9:30.", ukrainian)
+
+        assertEquals("Зустрінемось о 9:30.", p.text)
     }
 }

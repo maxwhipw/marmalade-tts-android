@@ -3,7 +3,7 @@ package app.marmalade.tts.data.db
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
+import app.marmalade.tts.data.PocketVoiceCatalog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -30,7 +30,7 @@ import org.robolectric.annotation.Config
  *
  * Data flow
  * ---------
- *   KittenDirectVoiceCatalog.voices  (pure data)
+ *   PocketVoiceCatalog.voices  (pure data)
  *           │
  *           ▼
  *      VoiceMetaDao.upsert / upsertAll  ──▶  in-memory MarmaladeDb (Room)
@@ -72,19 +72,19 @@ class VoiceMetaDaoTest {
 
     @Test
     fun upsertAll_thenGetByEngine_returnsAllRowsForEngine() = runTest {
-        dao.upsertAll(KittenDirectVoiceCatalog.voices)
+        dao.upsertAll(PocketVoiceCatalog.voices)
 
-        val kittenRows = dao.getByEngine(KittenDirectVoiceCatalog.ENGINE).first()
+        val pocketRows = dao.getByEngine(PocketVoiceCatalog.ENGINE).first()
 
-        assertEquals(8, kittenRows.size)
-        // Sanity check the rows actually came from the kitten engine — guards
+        assertEquals(PocketVoiceCatalog.voices.size, pocketRows.size)
+        // Sanity check the rows actually came from the Pocket engine — guards
         // against a stray query that would return everything.
-        assertTrue(kittenRows.all { it.engine == KittenDirectVoiceCatalog.ENGINE })
+        assertTrue(pocketRows.all { it.engine == PocketVoiceCatalog.ENGINE })
     }
 
     @Test
     fun getByEngine_returnsEmptyForUnknownEngine() = runTest {
-        dao.upsertAll(KittenDirectVoiceCatalog.voices)
+        dao.upsertAll(PocketVoiceCatalog.voices)
 
         val piperRows = dao.getByEngine("piper").first()
 
@@ -93,12 +93,12 @@ class VoiceMetaDaoTest {
 
     @Test
     fun findById_returnsRowOrNull() = runTest {
-        dao.upsertAll(KittenDirectVoiceCatalog.voices)
+        dao.upsertAll(PocketVoiceCatalog.voices)
 
-        val bella = dao.findById(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
-        assertNotNull("expected to find the default voice", bella)
-        assertEquals(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID, bella!!.id)
-        assertEquals(KittenDirectVoiceCatalog.ENGINE, bella.engine)
+        val mary = dao.findById(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        assertNotNull("expected to find the default voice", mary)
+        assertEquals(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, mary!!.id)
+        assertEquals(PocketVoiceCatalog.ENGINE, mary.engine)
 
         val missing = dao.findById("does_not_exist")
         assertNull("expected null for unknown id", missing)
@@ -110,9 +110,9 @@ class VoiceMetaDaoTest {
         // upsert again with isInstalled = true; the row should reflect the
         // newer value rather than collide on the primary key.
         val original = VoiceMeta(
-            id = "kitten-direct-v0_8:Bella",
-            engine = "kitten-direct-v0_8",
-            displayName = "Bella",
+            id = "pocket-tts-en-v2026_04:mary",
+            engine = "pocket-tts-en-v2026_04",
+            displayName = "Mary",
             languageCode = "en-US",
             sampleRate = 24000,
             gender = "female",
@@ -138,9 +138,9 @@ class VoiceMetaDaoTest {
         // flaky. Instead, snapshot the Flow's current value after each
         // mutation and assert that each snapshot reflects the latest write.
         val voice = VoiceMeta(
-            id = "kitten-direct-v0_8:Bella",
-            engine = "kitten-direct-v0_8",
-            displayName = "Bella",
+            id = "pocket-tts-en-v2026_04:mary",
+            engine = "pocket-tts-en-v2026_04",
+            displayName = "Mary",
             languageCode = "en-US",
             sampleRate = 24000,
             gender = "female",
@@ -168,8 +168,8 @@ class VoiceMetaDaoTest {
 
     @Test
     fun `replaceEngine swaps one engine's rows and leaves others alone`() = runTest {
-        val kitten = KittenDirectVoiceCatalog.voices.first()
-        dao.upsert(kitten)
+        val pocket = PocketVoiceCatalog.voices.first()
+        dao.upsert(pocket)
         dao.upsertAll(
             listOf(
                 VoiceMeta("cloud-api-v1:venice:tts-kokoro:af_heart", "cloud-api-v1", "af_heart", "en-US", 24000, "female"),
@@ -187,7 +187,7 @@ class VoiceMetaDaoTest {
         val cloud = dao.getByEngine("cloud-api-v1").first()
         assertEquals(listOf("cloud-api-v1:openai:tts-1:alloy"), cloud.map { it.id })
         // The other engine's row is untouched.
-        assertNotNull(dao.findById(kitten.id))
+        assertNotNull(dao.findById(pocket.id))
 
         // Replacing with an empty list clears the engine entirely.
         dao.replaceEngine("cloud-api-v1", emptyList())

@@ -7,6 +7,8 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="voice_change_title">Some voices were removed</string>
     <string name="voice_change_body">We removed voices made from people who never agreed to have their voice used this way.</string>
+    <!-- #235: voices whose engine left the app (Kitten; Jenny's VITS pack, with espeak). Not a consent removal. -->
+    <string name="voice_change_body_engine">Marmalade no longer includes the engine some of your voices used, so they moved to the closest voice we have.</string>
     <!-- #206: the only moves on the card are voices one language's model can't speak; they stay in every other language. -->
     <string name="voice_change_title_language">Some voices changed</string>
     <string name="voice_change_body_language">Some voices didn’t work well in one language, so we moved them to another voice in that language.</string>

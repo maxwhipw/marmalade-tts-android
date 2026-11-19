@@ -1,7 +1,7 @@
 package app.marmalade.tts.perf
 
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
+import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.install.EngineDescriptor
 import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.lang.UserLanguages
@@ -67,9 +67,8 @@ data class LocaleRecommendation(
      */
     val namesLanguages: Boolean = picks.count { it.native } > 1
 
-    /** Predicted to stutter here ([EngineRecommender.FINE_MAX_RTF]); never Kitten. */
+    /** Predicted to stutter here ([EngineRecommender.FINE_MAX_RTF]). */
     fun mayBeSlow(engine: String): Boolean {
-        if (engine == KittenDirectVoiceCatalog.ENGINE) return false
         val rtf = probe?.let { EngineRecommender.predictedRtf(engine, it) } ?: return false
         return rtf > EngineRecommender.FINE_MAX_RTF
     }
@@ -108,12 +107,12 @@ data class LocaleRecommendation(
  *
  * Pure logic, like [EngineRecommender], which it builds on.
  *
- *  - **English** keeps [EngineRecommender]'s policy: Pocket where it keeps up,
- *    else Kitten (#19). With no probe signal, the catalog's
- *    static pick (Kitten).
+ *  - **English** keeps [EngineRecommender]'s policy: English Pocket, the one
+ *    English engine since Kitten left (#235). With no probe signal, the
+ *    catalog's static pick (English Pocket).
  *  - **Any other language**: only engines that speak it natively
- *    ([EngineDescriptor.languageCodes]); an accented reading (Kitten on
- *    auto) is never recommended (Max, 2026-09-20). Best first: the engine of
+ *    ([EngineDescriptor.languageCodes]); an accented reading is never
+ *    recommended (Max, 2026-09-20). Best first: the engine of
  *    the language's preferred voice pack (Mandarin: VITS with chaowen, #173),
  *    then the language's own Pocket (the only choice for every language
  *    Kokoro served until #209 removed it), then anything else. The first
@@ -145,7 +144,7 @@ object LanguageRecommender {
         val signal = probe.takeIf { speed != null }
         val english = speed?.recommended
             ?: offered.firstOrNull { it.isRecommended }?.name
-            ?: KITTEN
+            ?: PocketVoiceCatalog.ENGINE
         val distinct = languages.distinctBy { UserLanguages.code(it) }.ifEmpty { listOf(Locale.ENGLISH) }
         val speakers = distinct.associateWith { locale -> offered.filter { speaks(it, UserLanguages.code(locale)) } }
         val picks = distinct.mapNotNull { locale ->
@@ -187,6 +186,4 @@ object LanguageRecommender {
         PocketLanguages.isPocket(d.name) -> 0
         else -> 1
     }
-
-    private const val KITTEN = KittenDirectVoiceCatalog.ENGINE
 }

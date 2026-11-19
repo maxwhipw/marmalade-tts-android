@@ -4,14 +4,16 @@
 On a fresh x86_64 emulator (the AOSP image scripts/emulator/emulator.sh provisions; adb root, no Google
 Play services), booted and wiped by this script in an AVD of its own:
 
-  1. Installs the rc build and the release gate's probe. The APK carries no voice (#112), so setup's
-     engine step downloads Kitten (the recommendation on this emulator, which reports no CPU
-     frequencies), before the judged window: that download is network use the app is meant to make.
+  1. Installs the rc build and the release gate's probe. The APK carries no voice (#112, #235), so
+     setup's engine step downloads English Pocket (the static English recommendation; this emulator
+     reports no CPU frequencies, so there is no speed verdict), before the judged window: that download
+     is network use the app is meant to make. (Kitten, the small download this used, left in #235.)
      Then looks up a marker name and starts counting the app UID's packets (an iptables owner match)
      and marking its connections (CONNMARK, sampled from conntrack every second).
   2. Offline use: the rest of the setup guide (a voice preview plays through MarmaladeSynthService),
      a sentence typed and spoken from the Speak tab (both plays must show in logcat), every tab, then
-     every Kitten voice speaks a sentence through the public TextToSpeech API (the probe), as
+     the first few English Pocket voices speak a sentence through the public TextToSpeech API (the
+     probe; Pocket on an x86 emulator renders slower than real time, so not all seventy), as
      another app would. No cloud voice, no download, no shared link.
   3. Looks up a second marker name. Pass: the app's UID sent 0 packets and opened no connection, and every
      DNS query the emulator's packet capture holds between the two markers is Android's own
@@ -58,7 +60,9 @@ ADB = str(SDK / "platform-tools/adb")
 PROBE_PKG = "app.marmalade.tts.smokeprobe"
 PROBE = f"{PROBE_PKG}/.SmokeProbe"
 PROBE_APK = HERE / "build" / "probe.apk"
-KITTEN = "kitten-direct-v0_8"
+POCKET = "pocket-tts-en-v2026_04"
+# How many of English Pocket's voices the probe speaks (see the module doc).
+PROBE_VOICES = 3
 IMAGE = "system-images/android-35/default/x86_64"
 # The AVD: emulator.sh's phone (Pixel 6 size, 4 GB, 4 cores) on the same system image.
 AVD_CONFIG = f"""avd.ini.encoding=UTF-8
@@ -232,28 +236,28 @@ def probe(dev: Device, **extras: str) -> dict[str, str]:
     return res
 
 
-def download_kitten(dev: Device, pkg: str) -> None:
-    """Setup's engine step, before the judged window: the APK carries no voice (#112), so the walk
-    downloads Kitten, the one engine this emulator is recommended (no CPU frequencies: no speed verdict,
-    so the static pick), and stops on any other download."""
-    log("cold launch; setup downloads Kitten (before the judged window)")
+def download_pocket(dev: Device, pkg: str) -> None:
+    """Setup's engine step, before the judged window: the APK carries no voice (#112, #235), so the walk
+    downloads English Pocket, the static English pick (no CPU frequencies here: no speed verdict), and
+    stops on any other download."""
+    log("cold launch; setup downloads English Pocket (before the judged window)")
     dev.sh(f"am start -W -n {pkg}/app.marmalade.tts.MainActivity")
     dev.tap("Get started")
-    dev.wait_for("Kitten TTS Nano", tries=40)  # the cards show once the phone check has finished
+    dev.wait_for("Pocket TTS", tries=40)  # the cards show once the phone check has finished
     dev.tap("Install selected")
-    dev.wait_for("Setup complete", tries=180)  # every download finished (or failed: the check below)
+    dev.wait_for("Setup complete", tries=360)  # every download finished (or failed: the check below)
     engines = dev.sh(f"ls /data/data/{pkg}/files/engines", check=False).split()
-    if engines != [KITTEN]:
-        raise NoVerdict(f"setup should have downloaded {KITTEN} alone, found {engines or 'nothing'}")
+    if engines != [POCKET]:
+        raise NoVerdict(f"setup should have downloaded {POCKET} alone, found {engines or 'nothing'}")
     dev.tap("Continue")
 
 
 def offline_use(dev: Device, pkg: str) -> list[str]:
     """The UI walk and the probe's speaking run; returns a verdict per in-app play and per voice."""
     log("the rest of the setup guide")
-    dev.tap("Preview Rosie")     # plays through MarmaladeSynthService
-    time.sleep(6)
-    dev.tap("Use Rosie")
+    dev.tap("Preview Mary")      # plays through MarmaladeSynthService
+    time.sleep(10)
+    dev.tap("Use Mary")
     dev.tap("Skip .*later")      # background activity
     dev.tap("Continue")          # notifications
     dev.tap("Finish .*later")    # system TTS engine
@@ -272,12 +276,12 @@ def offline_use(dev: Device, pkg: str) -> list[str]:
     # R8 keeps): the preview and the Speak tab make two, or the walk didn't reach the Narrator.
     plays = network.in_app_plays(dev.sh("logcat -d -s TopAppHold:I", check=False))
     spoke = ["ok"] * min(plays, 2) + [f"in-app: {plays} of 2 plays started (no TopAppHold line)"] * (2 - min(plays, 2))
-    log("every Kitten voice through the public TTS API")
+    log(f"{PROBE_VOICES} English Pocket voices through the public TTS API")
     voices = [v.split(",")[0] for v in probe(dev, engine=pkg, mode="list").get("voices", "").split(";")
-              if v.startswith(f"{KITTEN}:")]
+              if v.startswith(f"{POCKET}:")][:PROBE_VOICES]
     text = base64.b64encode("The quick brown fox reads this sentence aloud, offline.".encode()).decode()
     if not voices:
-        spoke.append(f"no {KITTEN} voice listed")
+        spoke.append(f"no {POCKET} voice listed")
     for i, voice in enumerate(voices):
         res = probe(dev, engine=pkg, mode="speak", voice=voice, text64=text, out=f"net{i}")
         ok = res.get("status") == "ok" and int(res.get("samples", "0")) > 0
@@ -313,7 +317,7 @@ def main() -> None:
         # pm matches substrings: app.marmalade.tts would match the probe too.
         uid = re.search(rf"^package:{re.escape(pkg)} uid:(\d+)", dev.sh(f"pm list packages -U {pkg}"), re.M).group(1)
         report.append(f"package {pkg}, uid {uid}; markers {markers['start']}, {markers['end']}")
-        download_kitten(dev, pkg)
+        download_pocket(dev, pkg)
         time.sleep(10)  # the download's connections close before the window opens
         look_up(dev, markers["start"])
         watch_uid(dev, uid)

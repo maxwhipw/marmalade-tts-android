@@ -53,7 +53,7 @@ fun interface NativeEngineHandle {
      * Drop the cached native handle (mmap'd model bytes etc.) of the engine
      * named [engineName] — the catalog name, which for a voice pack is the
      * pack's engine. Only that engine: releasing every engine would abort an
-     * unrelated read in progress (Kitten reading a shared article dies
+     * unrelated read in progress (VITS reading a shared article dies
      * because Pocket was uninstalled). Idempotent.
      */
     fun release(engineName: String)
@@ -288,13 +288,13 @@ object UrlHttpFetcher : HttpFetcher {
 // -----------------------------------------------------------------------------
 //   UI: OnboardingViewModel / EnginesViewModel
 //     │
-//     │  .install("kitten") { progress -> ... }
+//     │  .install(name) { progress -> ... }
 //     ▼
 //   EngineInstaller.install(name)
 //     │
 //     ├── EngineCatalog.byName(name) ──► EngineDescriptor (carries EngineArchive)
 //     │
-//     ├── _state["kitten"].value = Downloading(0, archive.sizeBytes, "archive")
+//     ├── _state[name].value = Downloading(0, archive.sizeBytes, "archive")
 //     │
 //     ├── Stream archive bytes:
 //     │      ├── HTTP GET via HttpFetcher → ${engineDir}.archive.tmp
@@ -302,7 +302,7 @@ object UrlHttpFetcher : HttpFetcher {
 //     │      ├── emit Downloading progress every ~1% / ~256 KB
 //     │      └── reject on sha256 mismatch with archive.sha256
 //     │
-//     ├── _state["kitten"].value = Extracting
+//     ├── _state[name].value = Extracting
 //     │
 //     ├── Open archive.tmp → GZIPInputStream (or BZip2CompressorInputStream,
 //     │   picked by magic bytes) → TarArchiveInputStream:
@@ -318,10 +318,10 @@ object UrlHttpFetcher : HttpFetcher {
 //     ├── verifyDescriptor() — confirms required files are present + non-zero
 //     │     (does NOT re-hash; the archive sha256 already proved bytes are correct)
 //     │
-//     └── _state["kitten"].value = Installed
+//     └── _state[name].value = Installed
 //
 //   On any failure:
-//     ├── _state["kitten"].value = Failed(reason, failure kind, partial bytes)
+//     ├── _state[name].value = Failed(reason, failure kind, partial bytes)
 //     ├── delete scratchDir; KEEP archive.tmp so a retry resumes — unless
 //     │   the sha256 mismatched or the disk filled up (then delete it too)
 //     └── return Result.failure(IOException(reason))
@@ -329,7 +329,7 @@ object UrlHttpFetcher : HttpFetcher {
 //   Before the download: free-space check (rest of archive + unpacked size)
 //   fails fast with InstallFailure.NO_SPACE.
 //
-//   UI: subscribes via .state("kitten")
+//   UI: subscribes via .state(name)
 //
 //   Voice packs (pack-based engines — VITS Marmalade) reuse the SAME
 //   pipeline, only with different paths and a different layout check:
@@ -384,9 +384,8 @@ sealed class InstallState {
 
     /**
      * Archive is downloaded + sha256-verified and is now being decompressed
-     * + untarred into the engine directory. For Kitten's 27 MB tar.bz2 this
-     * runs in ~1-3 seconds; a bundle of a hundred MB or more is closer to
-     * 10-15 seconds and used to sit on an indeterminate spinner that
+     * + untarred into the engine directory. A bundle of a hundred MB or more
+     * takes 10-15 seconds, and used to sit on an indeterminate spinner that
      * looked stuck — v0.1.20 added byte-level extraction progress.
      *
      * [bytesExtracted] is the cumulative size of files written to disk
@@ -400,7 +399,7 @@ sealed class InstallState {
         val totalBytes: Long,
     ) : InstallState()
 
-    /** Engine is ready for use — `KittenEngine.isInstalled()` will return true. */
+    /** Engine is ready for use — its `isInstalled()` will return true. */
     object Installed : InstallState()
 
     /**
@@ -463,9 +462,9 @@ val InstallState.isInFlight: Boolean
  * Engine-as-plugin installer.
  *
  * Owns the lifecycle of `${filesDir}/engines/<engine>/` directories — the
- * UI never touches those paths directly. The contract with `KittenEngine`
- * and friends is: once [install] completes successfully,
- * `KittenEngine.isInstalled()` returns true and synthesis works.
+ * UI never touches those paths directly. The contract with the engines
+ * is: once [install] completes successfully, the engine's `isInstalled()`
+ * returns true and synthesis works.
  *
  * Implementation invariants:
  *
@@ -584,7 +583,7 @@ open class EngineInstaller @Inject constructor(
      * @param language the language ([app.marmalade.tts.lang.UserLanguages.code])
      *   the engine is installed for, when setup or a recommendation picked it
      *   for one. A pack-based engine then installs that language's released
-     *   pack (Chinese gets chaowen, not the default Jenny); with no such pack,
+     *   pack (Chinese gets chaowen); with no such pack,
      *   or no language, its default pack. Bundle engines ignore it.
      * @return Result.success(Unit) on success, Result.failure(IOException)
      *   on any download / verification / I/O error. The state flow has
@@ -1339,10 +1338,7 @@ open class EngineInstaller @Inject constructor(
     /**
      * Every catalog engine and voice pack on disk, with the download its
      * `.install_meta.json` records ([InstalledBundle]). A missing meta reads
-     * as unknown rather than being stamped as current, unless the files carry
-     * the catalog's [EngineArchive.contentFingerprint]: then the meta is
-     * (re-)stamped, as [checkInstallMeta] does, so start-up's line agrees
-     * with the Engines screen (#179: Kitten recorded as v22, v31's files).
+     * as unknown rather than being stamped as current.
      */
     open suspend fun installedBundles(): List<InstalledBundle> = withContext(Dispatchers.IO) {
         val targets =
@@ -1354,18 +1350,12 @@ open class EngineInstaller @Inject constructor(
                 val meta = runCatching {
                     org.json.JSONObject(File(dir, INSTALL_META_FILENAME).readText())
                 }.getOrNull()
-                val sha = meta?.optString("archive_sha256")?.takeIf { it.isNotEmpty() }
-                if (!archive.holdsSameFiles(sha) && holdsFingerprintedFiles(archive, dir)) {
-                    writeInstallMeta(dir, archive)
-                    InstalledBundle(name, archive.url, archive.sha256, archive)
-                } else {
-                    InstalledBundle(
-                        name = name,
-                        installedUrl = meta?.optString("archive_url")?.takeIf { it.isNotEmpty() },
-                        installedSha256 = sha,
-                        catalog = archive,
-                    )
-                }
+                InstalledBundle(
+                    name = name,
+                    installedUrl = meta?.optString("archive_url")?.takeIf { it.isNotEmpty() },
+                    installedSha256 = meta?.optString("archive_sha256")?.takeIf { it.isNotEmpty() },
+                    catalog = archive,
+                )
             }
     }
 
@@ -1624,8 +1614,8 @@ open class EngineInstaller @Inject constructor(
     /**
      * Extract a tar.gz or tar.bz2 [archiveFile] into [destDir]. Strips the leading
      * [archiveRoot] prefix from each entry path (so an archive containing
-     * `kitten-nano-en-v0_1-fp16/model.fp16.onnx` produces
-     * `${destDir}/model.fp16.onnx`).
+     * `pocket-tts-en/bundle.json` produces
+     * `${destDir}/bundle.json`).
      *
      * Skips directory entries (parent dirs are mkdirs'd implicitly).
      * Rejects entries whose normalized path would escape [destDir]
@@ -1723,10 +1713,10 @@ open class EngineInstaller @Inject constructor(
 
     /**
      * Dispatch the post-extract structural check based on the engine
-     * family. Each engine has its own on-disk layout: KittenDirect's
-     * planner and generator graphs with per-voice tables, while Pocket has a completely different layout (5 graphs,
-     * sentencepiece tokenizer, npy BOS embedding, no espeak). Adding a
-     * new engine family means adding a branch here.
+     * family. Each family has its own on-disk layout: Pocket's 5 graphs,
+     * sentencepiece tokenizer and npy BOS embedding; a pack-based engine's
+     * one directory per voice pack. Adding a new engine family means adding
+     * a branch here.
      */
     private fun verifyLayout(descriptor: EngineDescriptor, dir: File): InstallState {
         // Pack-based engines keep nothing at the engine root — their payload
@@ -1749,7 +1739,6 @@ open class EngineInstaller @Inject constructor(
                 verifyPocketLayout(dir, PocketLanguages.defaultVoiceKeyFor(descriptor.name))
             // No encoder may ship with the small models (#219, Max on #174).
             SmallPocket.ENGINE -> verifyPocketLayout(dir, PocketVoiceFiles.DEFAULT_KEY, encoderAllowed = false)
-            "kitten-direct-v0_8"       -> verifyKittenDirectLayout(dir)
             // Unknown engine — no layout we know how to verify. Treat as
             // corrupt so the UI steers the user to reinstall rather than
             // silently reporting a non-existent engine as Installed.
@@ -1789,36 +1778,6 @@ open class EngineInstaller @Inject constructor(
             }
         }
         return if (sawCorrupt) InstallState.Corrupt else InstallState.NotInstalled
-    }
-
-    /**
-     * KittenDirect layout (1.2, issue #10): the streaming pair planner.onnx +
-     * gen.onnx, and per voice voices/<name>.bin (style table) and
-     * genstats/<name>.bin (generator norm table), 8 voices. The pre-1.2
-     * layout (one kitten.onnx: the APK's copy before 1.2, and the v22
-     * download) fails here. Older bundles (and the APK's pre-1.0 copies)
-     * also carry phonemizer/ trees — harmless leftovers;
-     * espeak's library ships inside the APK and its data is the app-level
-     * shared tree (SharedEspeakData), so the installer no longer requires or
-     * checks them.
-     */
-    private fun verifyKittenDirectLayout(dir: File): InstallState {
-        for (graph in listOf("planner.onnx", "gen.onnx")) {
-            val file = File(dir, graph)
-            if (!file.isFile || file.length() < MIN_MODEL_BYTES) return InstallState.Corrupt
-        }
-        // Lowercased displayName from KittenDirectVoiceCatalog. Hardcoded
-        // here to keep the installer module free of an `engine/kitten/`
-        // import — matches the same convention verifyPocketLayout uses.
-        val expectedVoices = listOf("bella", "jasper", "luna", "bruno",
-                                    "rosie", "hugo", "kiki", "leo")
-        for (name in expectedVoices) {
-            for (table in listOf("voices", "genstats")) {
-                val bin = File(dir, "$table/$name.bin")
-                if (!bin.isFile || bin.length() == 0L) return InstallState.Corrupt
-            }
-        }
-        return InstallState.Installed
     }
 
     /**
@@ -1959,21 +1918,7 @@ open class EngineInstaller @Inject constructor(
             org.json.JSONObject(metaFile.readText()).getString("archive_sha256")
         }.getOrNull()
         if (archive.holdsSameFiles(recorded)) return null
-        if (holdsFingerprintedFiles(archive, dir)) {
-            // Same files under another record (Kitten copied from the APK by
-            // 1.3.x recorded v22's sha): re-stamp it, so this check stays cheap.
-            writeInstallMeta(dir, archive)
-            return null
-        }
         return InstallState.Outdated(installedSha256 = recorded, expectedSha256 = expected)
-    }
-
-    /** Whether [dir]'s `SHA256SUMS` hashes to [archive]'s [EngineArchive.contentFingerprint]. */
-    private fun holdsFingerprintedFiles(archive: EngineArchive, dir: File): Boolean {
-        val fingerprint = archive.contentFingerprint ?: return false
-        val sums = File(dir, CONTENT_FINGERPRINT_FILE)
-        if (!sums.isFile) return false
-        return MessageDigest.getInstance("SHA-256").digest(sums.readBytes()).toHex() == fingerprint
     }
 
     companion object {
@@ -1993,11 +1938,6 @@ open class EngineInstaller @Inject constructor(
         // truncated extractions without pinning to the exact upstream
         // numbers (which would force a code change every bundle bump).
         private const val MIN_MODEL_BYTES: Long = 1L * 1024L * 1024L
-
-        // A bundle's list of its other files' SHA-256s (Kitten's, made by
-        // scripts/kitten-stream/split.py). Its own hash is the archive's
-        // [EngineArchive.contentFingerprint].
-        internal const val CONTENT_FINGERPRINT_FILE = "SHA256SUMS"
 
         // String shown in the per-engine progress UI while the archive is
         // downloading. v0.1's per-file labels are gone with the per-file

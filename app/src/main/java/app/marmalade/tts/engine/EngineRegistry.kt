@@ -1,14 +1,12 @@
 package app.marmalade.tts.engine
 
 import app.marmalade.tts.data.CloudApiVoiceCatalog
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.PocketDevVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.SmallPocket
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.engine.api.CloudApiEngine
-import app.marmalade.tts.engine.kitten.KittenDirectEngine
 import app.marmalade.tts.engine.vits.VitsDirectEngine
 import app.marmalade.tts.install.EngineCatalog
 import javax.inject.Inject
@@ -32,7 +30,6 @@ class EngineRegistry internal constructor(engines: List<TtsEngine>) {
 
     @Inject
     constructor(
-        kittenDirect: KittenDirectEngine,
         pocket: PocketEngine,
         pocketLanguages: PocketLanguageEngines,
         pocketDev: PocketDevEngine,
@@ -41,7 +38,7 @@ class EngineRegistry internal constructor(engines: List<TtsEngine>) {
         cloudApi: CloudApiEngine,
         buildTypeEngines: Set<@JvmSuppressWildcards TtsEngine>,
     ) : this(
-        listOf(kittenDirect, pocket) + pocketLanguages.all +
+        listOf(pocket) + pocketLanguages.all +
             listOf(pocketDev, pocketSmall, vits, cloudApi) + buildTypeEngines,
     )
 
@@ -76,16 +73,19 @@ class EngineRegistry internal constructor(engines: List<TtsEngine>) {
 
     companion object {
         /**
-         * Default engine: Kitten, the small English engine every voice can
-         * fall back to. Kokoro until #171 retired its English voices; #209
-         * removed Kokoro, so a retired Kokoro voice id that slips past
+         * Where a name the app can't dispatch to lands: English Pocket, the
+         * engine of the default voice ([PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID]).
+         * Unlike Kitten, which held this role until #235, it is a download
+         * that may not be installed, so this is only a routing answer: the
+         * engine then reports itself not installed, and system TTS answers
+         * "no voice yet" rather than speaking with something else. A retired
+         * engine's id (Kokoro's, Kitten's) that slips past
          * [app.marmalade.tts.data.liveVoiceId] lands here too.
          */
-        const val DEFAULT_ENGINE: String = KittenDirectVoiceCatalog.ENGINE
+        const val DEFAULT_ENGINE: String = PocketVoiceCatalog.ENGINE
 
         /** Every engine the app can dispatch to, in-app ([BuildTypeEngines] last: debug only). */
         val ENGINE_NAMES: List<String> = listOf(
-            KittenDirectVoiceCatalog.ENGINE,
             PocketVoiceCatalog.ENGINE,
         ) + PocketLanguages.engineNames + listOf(
             PocketDevVoiceCatalog.ENGINE,

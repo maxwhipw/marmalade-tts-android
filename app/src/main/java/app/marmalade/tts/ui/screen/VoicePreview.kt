@@ -27,7 +27,7 @@ sealed class PreviewState {
     /**
      * Engine assets aren't bundled. Same condition as
      * [PlaybackState.ModelMissing]. [engineName] is the engine the failed
-     * preview belonged to (e.g. `"kitten-direct-v0_8"`) so the UI copy can
+     * preview belonged to (e.g. `"pocket-tts-en-v2026_04"`) so the UI copy can
      * name the missing engine specifically instead of hardcoding one.
      */
     data class ModelMissing(val engineName: String) : PreviewState()

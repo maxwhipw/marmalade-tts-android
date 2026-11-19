@@ -1,6 +1,7 @@
 package app.marmalade.tts.ui.screen
 
 import app.marmalade.tts.data.PocketLanguages
+import app.marmalade.tts.data.RetiredKitten
 import app.marmalade.tts.data.RetiredVoiceMove
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.VoiceAlias
@@ -25,13 +26,24 @@ enum class VoiceChangeReason {
 
     /** One language's model can't speak the voice (#206, [PocketLanguages.isExcluded]); it stays elsewhere. */
     LANGUAGE,
+
+    /**
+     * The voice's engine left the app (#235): Kitten, and the VITS packs that
+     * needed espeak (Jenny (Dioco), the developer-only test packs). Not a
+     * consent removal, so the card must not say it was one.
+     */
+    ENGINE,
 }
+
+/** Whether [voiceId] belonged to an engine #235 removed ([VoiceChangeReason.ENGINE]). */
+internal fun leftWithItsEngine(voiceId: String): Boolean =
+    engineOf(voiceId) in RetiredKitten.ENGINES || VitsVoiceCatalog.packIdOf(voiceId) in VitsVoiceCatalog.ENGINE_RETIRED_PACK_IDS
 
 /**
  * One moved voice: the alias [aliasId] / [aliasName], or the default voice
  * when both are null, now speaks as [voiceName] ([voiceId]). When that is a
- * fallback until an engine is downloaded (#171: Kitten's Rosie until Pocket
- * brings Mary), [intendedVoiceName] and [intendedEngineName] name what it
+ * fallback until an engine is downloaded (#171: Javert until Pocket's newer
+ * download brings Ramone), [intendedVoiceName] and [intendedEngineName] name what it
  * moves on to; null otherwise. For a voice in a VITS pack, [intendedInPack] is
  * set and [intendedEngineName] is the pack's name, often the voice's own
  * (Chaowen's pack is "Chaowen (Chinese)"), so the card says "its voice pack".
@@ -148,7 +160,11 @@ internal fun voiceChangeNotice(
             }
         }
     val reasons = shown.mapTo(LinkedHashSet()) { (move, _) ->
-        if (PocketLanguages.isExcluded(move.from)) VoiceChangeReason.LANGUAGE else VoiceChangeReason.REMOVED
+        when {
+            PocketLanguages.isExcluded(move.from) -> VoiceChangeReason.LANGUAGE
+            leftWithItsEngine(move.from) -> VoiceChangeReason.ENGINE
+            else -> VoiceChangeReason.REMOVED
+        }
     }
     return VoiceChangeNotice(shown.map { it.second }, downloads, reasons)
 }

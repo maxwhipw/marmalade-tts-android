@@ -214,7 +214,7 @@ class SharedVoicesTest {
         assertNull(VoiceAccents.languageOf(row(PocketLanguages.JAPANESE.engine, "kurage")))
         assertNull("a key we don't ship", VoiceAccents.languageOf(row(PocketVoiceCatalog.ENGINE, "unknown")))
         assertNull("the developer twin", VoiceAccents.languageOf(row(PocketDevVoiceCatalog.ENGINE, "rita")))
-        assertNull("not Pocket", VoiceAccents.languageOf(row("kitten-direct-v0_8", "Rosie")))
+        assertNull("not Pocket", VoiceAccents.languageOf(row(VitsVoiceCatalog.ENGINE, "zh-chaowen-medium")))
         // #184: no "English accent" on the engine of the speaker's accent region (DRAFT, Max picks the note).
         assertNull(VoiceAccents.languageOf(row(PocketLanguages.GERMAN.engine, "ramone")))
         assertEquals("en", VoiceAccents.languageOf(row(PocketLanguages.SPANISH.engine, "ramone")))

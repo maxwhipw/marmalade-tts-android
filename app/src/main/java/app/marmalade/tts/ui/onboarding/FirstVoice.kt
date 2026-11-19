@@ -13,9 +13,9 @@ import java.util.Locale
 //   - The user's languages are the system's list, first first (#99).
 //   - Within an engine: voices in the user's languages first, in the list's
 //     order (each language's region first, so a British phone hears an
-//     engine's British voices first), then the catalog's order: Kitten's best-first `sortOrder` (Rosie first),
-//     Pocket's native speakers first. A full best-first order for Pocket is
-//     Max's ear to set, not ours.
+//     engine's British voices first), then the catalog's `sortOrder`:
+//     Pocket's native speakers first, VITS by language. A full best-first
+//     order for Pocket is Max's ear to set, not ours.
 //   - Engines: the first one with a voice in the user's first language,
 //     taking them in [engineOrder] (the recommended engines first); none →
 //     the same for their next language, and so on; none at all → the first
@@ -23,7 +23,7 @@ import java.util.Locale
 //   - The default voice is the first voice of the first group. Before #87 it
 //     was each catalog's fixed DEFAULT_VOICE_ID, which ignored the phone's
 //     language (a Spanish phone with Kokoro got US-English Bella) and
-//     Kitten's best-first order.
+//     the catalogs' own order.
 // -----------------------------------------------------------------------------
 
 /** One engine's voices on the voice step, in the order they are listed. */

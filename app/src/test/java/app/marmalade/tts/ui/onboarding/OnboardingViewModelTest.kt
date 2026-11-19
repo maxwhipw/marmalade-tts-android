@@ -1,7 +1,6 @@
 package app.marmalade.tts.ui.onboarding
 
 import app.marmalade.tts.audio.EffectPreset
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VitsVoiceCatalog
@@ -118,9 +117,9 @@ class OnboardingViewModelTest {
         vm.installSelected()
 
         assertEquals(OnboardingStep.Installing, vm.step.value)
-        // Only the recommended engine (Kitten, with no speed verdict) is ticked.
-        assertEquals(listOf("kitten-direct-v0_8"), installer.installCalls)
-        assertEquals(InstallState.Installed, vm.installStates.value["kitten-direct-v0_8"])
+        // Only the recommended engine (English Pocket, with no speed verdict) is ticked.
+        assertEquals(listOf(POCKET), installer.installCalls)
+        assertEquals(InstallState.Installed, vm.installStates.value[POCKET])
     }
 
     @Test
@@ -143,7 +142,7 @@ class OnboardingViewModelTest {
 
         vm.installSelected()
 
-        val state = vm.installStates.value["kitten-direct-v0_8"]
+        val state = vm.installStates.value[POCKET]
         assertTrue("expected Failed, got $state", state is InstallState.Failed)
         assertEquals("net dropped", (state as InstallState.Failed).reason)
     }
@@ -159,7 +158,7 @@ class OnboardingViewModelTest {
 
         vm.installSelected()
 
-        val state = vm.installStates.value[KITTEN] as InstallState.Failed
+        val state = vm.installStates.value[POCKET] as InstallState.Failed
         assertEquals(InstallFailure.NOT_AVAILABLE, state.failure)
     }
 
@@ -204,12 +203,12 @@ class OnboardingViewModelTest {
         val vm = newViewModel(installer = installer)
         vm.installSelected()
 
-        vm.removeDownload(KITTEN)
+        vm.removeDownload(POCKET)
 
-        assertEquals(listOf(KITTEN), installer.discardCalls)
+        assertEquals(listOf(POCKET), installer.discardCalls)
         // Still Failed, so Retry stays offered and Continue stays enabled —
         // flipping to NotInstalled would strand the Installing step.
-        val state = vm.installStates.value[KITTEN] as InstallState.Failed
+        val state = vm.installStates.value[POCKET] as InstallState.Failed
         assertEquals(0L, state.partialDownloadBytes)
         assertEquals("net dropped", state.reason)
     }
@@ -222,10 +221,10 @@ class OnboardingViewModelTest {
         assertEquals(1, installer.installCalls.size)
 
         // Retry the same engine the recommended default lands on
-        // (kitten), so the running count grows by exactly one.
-        vm.retry("kitten-direct-v0_8")
+        // (English Pocket), so the running count grows by exactly one.
+        vm.retry(POCKET)
         assertEquals(2, installer.installCalls.size)
-        assertEquals(InstallState.Installed, vm.installStates.value["kitten-direct-v0_8"])
+        assertEquals(InstallState.Installed, vm.installStates.value[POCKET])
     }
 
     /**
@@ -270,15 +269,15 @@ class OnboardingViewModelTest {
         try {
             val vm = newViewModel(installer = installer)
             vm.installSelected()
-            vm.installStates.first { it[KITTEN] is InstallState.Failed }
+            vm.installStates.first { it[POCKET] is InstallState.Failed }
             val seen = mutableListOf<InstallState?>()
             backgroundScope.launch(Dispatchers.Unconfined) {
-                vm.installStates.collect { seen += it[KITTEN] }
+                vm.installStates.collect { seen += it[POCKET] }
             }
 
-            vm.retry(KITTEN)
+            vm.retry(POCKET)
             // The installer's own Downloading, mirrored onto the row: the retry is under way.
-            vm.installStates.first { (it[KITTEN] as? InstallState.Downloading)?.totalBytes?.let { n -> n > 0 } == true }
+            vm.installStates.first { (it[POCKET] as? InstallState.Downloading)?.totalBytes?.let { n -> n > 0 } == true }
             // The first install returns only now.
             firstReturn.complete(Unit)
             advanceUntilIdle()
@@ -339,13 +338,13 @@ class OnboardingViewModelTest {
         }
         try {
             val vm = newViewModel(installer = installer)
-            vm.retry(KITTEN)
+            vm.retry(POCKET)
             withContext(Dispatchers.Default) {
                 withTimeoutOrNull(10_000) {
-                    vm.installStates.first { (it[KITTEN] as? InstallState.Downloading)?.totalBytes?.let { n -> n > 0 } == true }
+                    vm.installStates.first { (it[POCKET] as? InstallState.Downloading)?.totalBytes?.let { n -> n > 0 } == true }
                 }
             }
-            val row = vm.installStates.value[KITTEN]
+            val row = vm.installStates.value[POCKET]
             assertTrue("the row stayed on its placeholder: $row", (row as? InstallState.Downloading)?.totalBytes?.let { it > 0 } == true)
 
             // Let the install finish before the test (and its Main) goes away.
@@ -362,7 +361,7 @@ class OnboardingViewModelTest {
     fun finishWithoutAliasIsBlocked() = runTest {
         // No aliases in the DB → finish() must refuse to flip onboarded.
         val settings = FakeSettings(
-            initialId = "kitten-direct-v0_8:Bella",
+            initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
             initialOnboarded = false,
         )
         val aliasDao = FakeAliasDao()
@@ -383,14 +382,14 @@ class OnboardingViewModelTest {
         val existing = VoiceAlias(
             name = "narrator",
             id = "id-test",
-            engine = "kitten-direct-v0_8",
-            voiceId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
+            engine = POCKET,
+            voiceId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
             speed = 1.0f,
             effectPreset = EffectPreset.NONE.name,
             createdAt = 0L,
         )
         val settings = FakeSettings(
-            initialId = "kitten-direct-v0_8:Bella",
+            initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
             initialOnboarded = false,
         )
         val aliasDao = FakeAliasDao(initial = listOf(existing))
@@ -413,20 +412,20 @@ class OnboardingViewModelTest {
     @Test
     fun useVoiceSavesTheFirstAliasNamedAfterItsVoiceMarksPrimaryAndGoesToTheBatteryStep() = runTest {
         val settings = FakeSettings(
-            initialId = "kitten-direct-v0_8:Bella",
+            initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
             initialOnboarded = false,
         )
         val aliasDao = FakeAliasDao()
-        val vm = newViewModel(settings = settings, aliasDao = aliasDao, installer = KITTEN_ON_DISK)
+        val vm = newViewModel(settings = settings, aliasDao = aliasDao, installer = POCKET_ON_DISK)
         vm.prepareVoiceStep()
 
         vm.useVoice()
 
         val row = aliasDao.upsertedAliases.single()
-        // Kitten's best-first order puts Rosie first; the alias takes her name.
-        assertEquals("Rosie", row.name)
-        assertEquals(KittenDirectVoiceCatalog.voiceId("Rosie"), row.voiceId)
-        assertEquals(KITTEN, row.engine)
+        // English Pocket's catalog order puts Alba first; the alias takes her name.
+        assertEquals("Alba", row.name)
+        assertEquals(PocketVoiceCatalog.DEFAULT_VOICE_ID, row.voiceId)
+        assertEquals(POCKET, row.engine)
         assertEquals(1.0f, row.speed)
         assertEquals(EffectPreset.NONE.name, row.effectPreset)
         assertEquals(
@@ -448,21 +447,21 @@ class OnboardingViewModelTest {
     @Test
     fun aPickedVoiceIsTheOneSaved() = runTest {
         val aliasDao = FakeAliasDao()
-        val vm = newViewModel(aliasDao = aliasDao, installer = KITTEN_ON_DISK)
+        val vm = newViewModel(aliasDao = aliasDao, installer = POCKET_ON_DISK)
         vm.prepareVoiceStep()
 
-        vm.pickVoice(KittenDirectVoiceCatalog.voiceId("Leo"))
-        assertEquals("Leo", vm.selectedVoice.first { it != null }!!.displayName)
+        vm.pickVoice(PocketVoiceCatalog.voiceId("javert"))
+        assertEquals("Javert", vm.selectedVoice.first { it != null }!!.displayName)
         vm.useVoice()
 
-        assertEquals("Leo", aliasDao.upsertedAliases.single().name)
+        assertEquals("Javert", aliasDao.upsertedAliases.single().name)
     }
 
     @Test
     fun usingTheSameVoiceAgainEditsTheSameAlias() = runTest {
-        // "Use Rosie" a second time (setup run again): one alias, not two.
+        // "Use Alba" a second time (setup run again): one alias, not two.
         val aliasDao = FakeAliasDao()
-        val vm = newViewModel(aliasDao = aliasDao, installer = KITTEN_ON_DISK)
+        val vm = newViewModel(aliasDao = aliasDao, installer = POCKET_ON_DISK)
         vm.prepareVoiceStep()
 
         vm.useVoice()
@@ -470,6 +469,26 @@ class OnboardingViewModelTest {
         vm.useVoice()
 
         assertEquals(1, aliasDao.upsertedAliases.map { it.id }.distinct().size)
+    }
+
+    @Test
+    fun aFirstRunHasNothingInstalledOutOfTheBox() = runTest {
+        // #235: no built-in voice. Room is seeded with every catalog voice,
+        // but nothing is on disk: the engine step ticks English Pocket to
+        // download, and the voice step has nothing to offer until it lands.
+        val installer = RecordingInstaller(behaviour = { Result.success(Unit) })
+        val vm = newViewModel(
+            installer = installer,
+            voices = PocketVoiceCatalog.voices + PocketLanguages.all.flatMap { it.voices } + VitsVoiceCatalog.voices,
+        )
+        vm.probeDone.first { it }
+        assertEquals(setOf(POCKET), vm.selectedEngineIds.value)
+
+        vm.prepareVoiceStep()
+
+        assertEquals(emptyList<VoiceGroup>(), vm.voiceGroups.first { it != null })
+        assertNull(vm.selectedVoice.value)
+        assertTrue("nothing downloads before Install", installer.installCalls.isEmpty())
     }
 
     @Test
@@ -487,12 +506,12 @@ class OnboardingViewModelTest {
 
     @Test
     fun theListWaitsForTheDiskProbe() = runTest {
-        val vm = newViewModel(installer = KITTEN_ON_DISK)
+        val vm = newViewModel(installer = POCKET_ON_DISK)
         assertNull("no empty state before the probe", vm.voiceGroups.value)
 
         vm.prepareVoiceStep()
 
-        assertEquals(listOf(KITTEN), vm.voiceGroups.first { it != null }!!.map { it.engine.name })
+        assertEquals(listOf(POCKET), vm.voiceGroups.first { it != null }!!.map { it.engine.name })
     }
 
     @Test
@@ -501,9 +520,9 @@ class OnboardingViewModelTest {
         // speaks Spanish, so it leads and its first voice is picked.
         val spanish = PocketLanguages.SPANISH.engine
         val vm = newViewModel(
-            installer = DiskInstaller(engines = setOf(KITTEN, POCKET, spanish), packs = emptySet()),
+            installer = DiskInstaller(engines = setOf(POCKET, spanish), packs = emptySet()),
             speedGuesses = true, deviceProbe = FakeDeviceProbe(FAST_PHONE),
-            voices = KittenDirectVoiceCatalog.voices + PocketVoiceCatalog.voices + PocketLanguages.SPANISH.voices,
+            voices = PocketVoiceCatalog.voices + PocketLanguages.SPANISH.voices,
             phone = Locale.forLanguageTag("es-ES"),
         )
         vm.recommendation.first { it != null }
@@ -518,39 +537,39 @@ class OnboardingViewModelTest {
     @Test
     fun anEnglishPhoneLeadsWithTheRecommendedEngine() = runTest {
         val vm = newViewModel(
-            installer = DiskInstaller(engines = setOf(KITTEN, POCKET), packs = emptySet()),
+            installer = DiskInstaller(engines = setOf(VITS, POCKET), packs = setOf(RELEASED_PACK)),
             speedGuesses = true, deviceProbe = FakeDeviceProbe(FAST_PHONE),
-            voices = KittenDirectVoiceCatalog.voices + PocketVoiceCatalog.voices,
+            voices = VitsVoiceCatalog.voices + PocketVoiceCatalog.voices,
         )
         vm.recommendation.first { it != null }
         vm.prepareVoiceStep()
 
         val groups = vm.voiceGroups.first { it != null }!!
-        assertEquals(listOf(POCKET, KITTEN), groups.map { it.engine.name })
+        assertEquals(listOf(POCKET, VITS), groups.map { it.engine.name })
         assertEquals(PocketVoiceCatalog.DEFAULT_VOICE_ID, vm.selectedVoice.value?.id)
     }
 
     @Test
     fun aSampleStopsWhenTheVoiceIsUsed() = runTest {
         val player = RecordingPlayer().apply { holdUntilCancel = true }
-        val vm = newViewModel(installer = KITTEN_ON_DISK, player = player)
+        val vm = newViewModel(installer = POCKET_ON_DISK, player = player)
         vm.prepareVoiceStep()
-        val leo = KittenDirectVoiceCatalog.voices.first { it.displayName == "Leo" }
+        val javert = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("javert") }
 
-        vm.togglePreview(leo, "Hello, I'm Leo.")
-        assertEquals(PreviewState.Playing(leo.id), vm.previewState.value)
-        assertEquals("hearing a voice doesn't pick it", "Rosie", vm.selectedVoice.value?.displayName)
+        vm.togglePreview(javert, "Hello, I'm Javert.")
+        assertEquals(PreviewState.Playing(javert.id), vm.previewState.value)
+        assertEquals("hearing a voice doesn't pick it", "Alba", vm.selectedVoice.value?.displayName)
 
         vm.useVoice()
 
         assertEquals(PreviewState.Idle, vm.previewState.value)
-        assertEquals(leo.id, player.calls.single().voiceId)
+        assertEquals(javert.id, player.calls.single().voiceId)
     }
 
     @Test
     fun finishSetupWithAnAliasAlreadySavedMovesOnWithoutAnother() = runTest {
         val aliasDao = FakeAliasDao(initial = listOf(alias("narrator")))
-        val vm = newViewModel(aliasDao = aliasDao, installer = KITTEN_ON_DISK)
+        val vm = newViewModel(aliasDao = aliasDao, installer = POCKET_ON_DISK)
         vm.aliasCreated.first { it }
         vm.prepareVoiceStep()
 
@@ -565,9 +584,9 @@ class OnboardingViewModelTest {
 
     @Test
     fun cardsStartInCatalogOrderWhileTheProbeIsPending() = runTest {
-        // Catalog order (Kitten, Pocket, …) with the static
-        // isRecommended flag is what the step shows before the probe lands:
-        // the flagged card is Kitten, already first.
+        // Catalog order (English Pocket, the Pocket languages, VITS) with the
+        // static isRecommended flag is what the step shows before the probe
+        // lands: the flagged card is English Pocket, already first.
         val vm = newViewModel(speedGuesses = true, deviceProbe = NeverAnswers())
 
         assertEquals(
@@ -599,11 +618,11 @@ class OnboardingViewModelTest {
             cards.filter { it.showsRecommended }.map { it.descriptor.name },
         )
         assertEquals(EngineFit.RECOMMENDED, cards.first().fit)
-        assertEquals(EngineFit.FINE, cards.first { it.descriptor.name == KITTEN }.fit)
+        assertEquals(EngineFit.FINE, cards.first { it.descriptor.name == VITS }.fit)
     }
 
     @Test
-    fun slowDeviceKeepsKittenFirstAndWarnsOnTheHeavyEngines() = runTest {
+    fun slowDeviceStillRecommendsPocketWithTheSlowWarning() = runTest {
         val vm = newViewModel(
             speedGuesses = true, deviceProbe = FakeDeviceProbe(
                 DeviceProbe(measuredKittenRtf = 0.9, computeScore = 4.0),
@@ -612,11 +631,13 @@ class OnboardingViewModelTest {
 
         val cards = vm.engines.first { cards -> cards.any { it.fit != null } }
 
-        // Kitten is both recommended and first in the catalog: nothing moves.
+        // #235: English Pocket is the one English engine (Kitten was the slow
+        // phone's pick before), so it keeps the pill and says it may be slow.
         assertEquals(ENGLISH_CARDS, cards.direct())
-        assertEquals(listOf(KITTEN), cards.filter { it.showsRecommended }.map { it.descriptor.name })
-        assertEquals(EngineFit.RECOMMENDED, cards.first { it.descriptor.name == KITTEN }.fit)
-        assertEquals(EngineFit.MAY_BE_SLOW, cards.first { it.descriptor.name == POCKET }.fit)
+        assertEquals(listOf(POCKET), cards.filter { it.showsRecommended }.map { it.descriptor.name })
+        val pocket = cards.first { it.descriptor.name == POCKET }
+        assertEquals(EngineFit.RECOMMENDED, pocket.fit)
+        assertTrue(pocket.mayBeSlow)
     }
 
     @Test
@@ -629,13 +650,13 @@ class OnboardingViewModelTest {
     }
 
     @Test
-    fun slowDevicePreTicksOnlyKitten() = runTest {
+    fun slowDevicePreTicksOnlyPocket() = runTest {
         val vm = newViewModel(
             speedGuesses = true, deviceProbe = FakeDeviceProbe(DeviceProbe(measuredKittenRtf = 0.9, computeScore = 4.0)),
         )
         vm.recommendation.first { it != null }
 
-        assertEquals(setOf(KITTEN), vm.selectedEngineIds.value)
+        assertEquals(setOf(POCKET), vm.selectedEngineIds.value)
     }
 
     @Test
@@ -722,11 +743,14 @@ class OnboardingViewModelTest {
         assertStaticList(vm)
 
         // The verdict lands while the list is visible: it re-sorts and
-        // relabels (the screen scrolls to the top) but ticks nothing.
-        probe.complete(FAST_PHONE)
+        // relabels (the screen scrolls to the top) but ticks nothing. A slow
+        // phone's verdict, so the relabel shows: Pocket may be slow here.
+        assertFalse(vm.engines.value.first().mayBeSlow)
+        probe.complete(DeviceProbe(measuredKittenRtf = 0.9, computeScore = 4.0))
         vm.recommendation.first { it?.speed != null }
         assertEquals(POCKET, vm.engines.value.first().descriptor.name)
-        assertEquals(setOf(KITTEN), vm.selectedEngineIds.value)
+        assertTrue(vm.engines.value.first().mayBeSlow)
+        assertEquals(setOf(POCKET), vm.selectedEngineIds.value)
     }
 
     // -- the user's languages first (#99) -----------------------------------
@@ -739,7 +763,7 @@ class OnboardingViewModelTest {
         val cards = vm.engines.value
         // The picks, then the rest for German and English; the other
         // languages' engines behind Show more (#155).
-        val german = listOf(POCKET_DE, POCKET, KITTEN, VITS)
+        val german = listOf(POCKET_DE, POCKET)
         assertEquals(german, cards.direct())
         assertEquals(CATALOG_CARDS - german.toSet(), cards.behindShowMore())
         assertEquals(listOf(POCKET_DE, POCKET), cards.filter { it.showsRecommended }.map { it.descriptor.name })
@@ -764,19 +788,20 @@ class OnboardingViewModelTest {
         val languages = MutableStateFlow(listOf(Locale.US))
         val vm = newViewModel(languageFlow = languages)
         vm.probeDone.first { it }
-        vm.toggle(POCKET) // the user's own tick survives the change
+        vm.toggle(POCKET) // the user's own untick survives the change
+        assertEquals(emptySet<String>(), vm.selectedEngineIds.value)
 
         languages.value = listOf(Locale.US, Locale.GERMAN)
 
         assertEquals(listOf(Locale.US, Locale.GERMAN), vm.userLanguages.value)
-        assertEquals(listOf(KITTEN, POCKET_DE, POCKET, VITS), vm.engines.value.direct())
-        assertEquals("German's pick is ticked", setOf(KITTEN, POCKET, POCKET_DE), vm.selectedEngineIds.value)
+        assertEquals(listOf(POCKET, POCKET_DE), vm.engines.value.direct())
+        assertEquals("German's pick is ticked", setOf(POCKET_DE), vm.selectedEngineIds.value)
 
         languages.value = listOf(Locale.US)
 
         assertEquals(ENGLISH_CARDS, vm.engines.value.direct())
         assertTrue(POCKET_DE in vm.engines.value.behindShowMore())
-        assertEquals("nothing behind Show more stays ticked", setOf(KITTEN, POCKET), vm.selectedEngineIds.value)
+        assertEquals("nothing behind Show more stays ticked", emptySet<String>(), vm.selectedEngineIds.value)
     }
 
     @Test
@@ -785,20 +810,19 @@ class OnboardingViewModelTest {
         val languages = MutableStateFlow(listOf(Locale.US, Locale.JAPAN))
         val vm = newViewModel(languageFlow = languages)
         vm.probeDone.first { it }
-        assertEquals(setOf(KITTEN, POCKET_JA), vm.selectedEngineIds.value)
+        assertEquals(setOf(POCKET, POCKET_JA), vm.selectedEngineIds.value)
 
         languages.value = listOf(Locale.US)
 
         assertTrue("Pocket Japanese moves behind Show more", POCKET_JA in vm.engines.value.behindShowMore())
-        assertEquals("and is no longer ticked", setOf(KITTEN), vm.selectedEngineIds.value)
+        assertEquals("and is no longer ticked", setOf(POCKET), vm.selectedEngineIds.value)
 
         // Ticked by the user, it stays ticked when its language goes.
         languages.value = listOf(Locale.US, Locale.JAPAN)
-        vm.toggle(POCKET)
         vm.toggle(POCKET_JA) // off
         vm.toggle(POCKET_JA) // on again, by hand
         languages.value = listOf(Locale.US)
-        assertEquals(setOf(KITTEN, POCKET_JA, POCKET), vm.selectedEngineIds.value)
+        assertEquals(setOf(POCKET, POCKET_JA), vm.selectedEngineIds.value)
     }
 
     @Test
@@ -818,7 +842,7 @@ class OnboardingViewModelTest {
     @Test
     fun developerModeDoesNotChangeSetupsList() = runTest {
         // Setup never offers developer engines; Show more is for everyone.
-        val settings = FakeSettings(initialId = "kitten-direct-v0_8:Bella", initialOnboarded = false)
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = false)
         settings.setShowDeveloperEngines(true)
         val vm = newViewModel(settings = settings)
         vm.probeDone.first { it }
@@ -840,7 +864,7 @@ class OnboardingViewModelTest {
             files.deleteRecursively()
         }
 
-        assertEquals(listOf(KITTEN, POCKET_DE, POCKET, VITS), vm.engines.value.direct())
+        assertEquals(listOf(POCKET, POCKET_DE), vm.engines.value.direct())
     }
 
     @Test
@@ -861,7 +885,8 @@ class OnboardingViewModelTest {
     @Test
     fun aChinesePhoneInstallsVitsForChineseSoItFetchesChaowen() = runTest {
         // #173: Mandarin's pick is VITS, and its install carries the language
-        // so the installer fetches chaowen instead of the default Jenny.
+        // so the installer fetches chaowen (the default pack since #235, but
+        // the language decides, not the default).
         val installer = RecordingInstaller(behaviour = { Result.success(Unit) })
         val vm = newViewModel(installer = installer, languages = listOf(Locale.CHINA))
         vm.probeDone.first { it }
@@ -895,14 +920,14 @@ class OnboardingViewModelTest {
     }
 
     @Test
-    fun kittenIsAnOrdinaryDownloadThatCanBeUnticked() = runTest {
+    fun theRecommendedDownloadCanBeUnticked() = runTest {
         val vm = newViewModel()
         vm.probeDone.first { it }
-        assertTrue(vm.selectedEngineIds.value.contains(KITTEN))
+        assertTrue(vm.selectedEngineIds.value.contains(POCKET))
 
-        vm.toggle(KITTEN)
+        vm.toggle(POCKET)
 
-        assertFalse(vm.selectedEngineIds.value.contains(KITTEN))
+        assertFalse(vm.selectedEngineIds.value.contains(POCKET))
     }
 
     private fun List<EngineCardState>.direct() = filter { !it.isMore }.map { it.descriptor.name }
@@ -912,8 +937,8 @@ class OnboardingViewModelTest {
     private fun assertStaticList(vm: OnboardingViewModel) {
         assertEquals(ENGLISH_CARDS, vm.engines.value.direct())
         assertEquals(OTHER_CARDS, vm.engines.value.behindShowMore())
-        assertEquals(listOf(KITTEN), vm.engines.value.filter { it.showsRecommended }.map { it.descriptor.name })
-        assertEquals(setOf(KITTEN), vm.selectedEngineIds.value)
+        assertEquals(listOf(POCKET), vm.engines.value.filter { it.showsRecommended }.map { it.descriptor.name })
+        assertEquals(setOf(POCKET), vm.selectedEngineIds.value)
     }
 
     // -- Skip, with or without a voice (#145) ------------------------------
@@ -922,7 +947,7 @@ class OnboardingViewModelTest {
     fun aFreshInstallSkipsTheDownloadsAndFinishesSetupWithoutAVoice() = runTest {
         // Offline at first launch: nothing on disk, nothing downloaded.
         val installer = RecordingInstaller(behaviour = { Result.success(Unit) })
-        val settings = FakeSettings(initialId = "kitten-direct-v0_8:Bella", initialOnboarded = false)
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = false)
         val aliasDao = FakeAliasDao()
         val vm = newViewModel(installer = installer, settings = settings, aliasDao = aliasDao)
         vm.next()
@@ -945,7 +970,7 @@ class OnboardingViewModelTest {
 
     @Test
     fun anEngineAlreadyOnDiskSkipsToTheVoiceStep() = runTest {
-        val vm = newViewModel(installer = KITTEN_ON_DISK)
+        val vm = newViewModel(installer = POCKET_ON_DISK)
         vm.next()
 
         vm.skipEngineInstall()
@@ -1040,7 +1065,7 @@ class OnboardingViewModelTest {
 
     @Test
     fun backWalksEveryStepToTheStart() = runTest {
-        val vm = newViewModel(installer = KITTEN_ON_DISK)
+        val vm = newViewModel(installer = POCKET_ON_DISK)
         vm.next()
         vm.installSelected()
         vm.next()
@@ -1086,7 +1111,7 @@ class OnboardingViewModelTest {
     fun backFromAVoiceStepReachedBySkipReturnsToTheEngines() = runTest {
         // Nothing was downloaded, so the progress step would list rows that
         // never start, with Continue off and no Back.
-        val vm = newViewModel(installer = KITTEN_ON_DISK)
+        val vm = newViewModel(installer = POCKET_ON_DISK)
         vm.next()
         vm.skipEngineInstall()
         assertEquals(OnboardingStep.ChooseVoice, vm.step.value)
@@ -1121,12 +1146,12 @@ class OnboardingViewModelTest {
 
     @Test
     fun withGuessesOffLanguagesStillDecide() = runTest {
-        // English takes the static pick (Kitten), not the speed model's Pocket.
+        // English takes the static pick (English Pocket); the speed model isn't asked.
         val vm = newViewModel(deviceProbe = FakeDeviceProbe(FAST_PHONE), languages = listOf(Locale.GERMANY, Locale.US))
         vm.probeDone.first { it }
 
-        assertEquals(listOf(POCKET_DE, KITTEN), vm.engines.value.filter { it.showsRecommended }.map { it.descriptor.name })
-        assertEquals(setOf(POCKET_DE, KITTEN), vm.selectedEngineIds.value)
+        assertEquals(listOf(POCKET_DE, POCKET), vm.engines.value.filter { it.showsRecommended }.map { it.descriptor.name })
+        assertEquals(setOf(POCKET_DE, POCKET), vm.selectedEngineIds.value)
 
         val japanese = newViewModel(
             deviceProbe = FakeDeviceProbe(DeviceProbe(measuredKittenRtf = 0.9, computeScore = 4.0)),
@@ -1144,15 +1169,15 @@ class OnboardingViewModelTest {
     @Test
     fun theVoiceStepListsOnlyInstalledEngines() = runTest {
         val vm = newViewModel(
-            installer = DiskInstaller(engines = setOf(KITTEN, VITS), packs = setOf(RELEASED_PACK)),
-            voices = KittenDirectVoiceCatalog.voices + VitsVoiceCatalog.voices,
+            installer = DiskInstaller(engines = setOf(POCKET_DE, VITS), packs = setOf(RELEASED_PACK)),
+            voices = PocketVoiceCatalog.voices + PocketLanguages.GERMAN.voices + VitsVoiceCatalog.voices,
         )
 
         vm.prepareVoiceStep()
 
         assertEquals(
-            "Catalog order, installed engines only — no Pocket",
-            listOf(KITTEN, VITS),
+            "Catalog order, installed engines only — no English Pocket",
+            listOf(POCKET_DE, VITS),
             vm.voiceGroups.first { it != null }!!.map { it.engine.name },
         )
     }
@@ -1164,10 +1189,10 @@ class OnboardingViewModelTest {
         // old isInstalled filter fell back to all seeded VITS rows.
         val vm = newViewModel(
             installer = DiskInstaller(
-                engines = setOf(KITTEN, VITS),
+                engines = setOf(POCKET, VITS),
                 packs = setOf(RELEASED_PACK, UNRELEASED_PACK),
             ),
-            voices = KittenDirectVoiceCatalog.voices + VitsVoiceCatalog.voices,
+            voices = PocketVoiceCatalog.voices + VitsVoiceCatalog.voices,
         )
         vm.prepareVoiceStep()
 
@@ -1181,12 +1206,12 @@ class OnboardingViewModelTest {
     private fun newViewModel(
         installer: EngineInstaller = RecordingInstaller(behaviour = { Result.success(Unit) }),
         settings: FakeSettings = FakeSettings(
-            initialId = "kitten-direct-v0_8:Bella",
+            initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
             initialOnboarded = false,
         ),
         aliasDao: FakeAliasDao = FakeAliasDao(),
         deviceProbe: DeviceProbeSource = FakeDeviceProbe(DeviceProbe(null, null)),
-        voices: List<VoiceMeta> = KittenDirectVoiceCatalog.voices,
+        voices: List<VoiceMeta> = PocketVoiceCatalog.voices,
         player: RecordingPlayer = RecordingPlayer(),
         phone: Locale = Locale.US,
         languages: List<Locale> = listOf(phone),
@@ -1206,8 +1231,8 @@ class OnboardingViewModelTest {
     private fun alias(name: String) = VoiceAlias(
         name = name,
         id = "id-$name",
-        engine = KITTEN,
-        voiceId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
+        engine = POCKET,
+        voiceId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
         speed = 1.0f,
         effectPreset = EffectPreset.NONE.name,
         createdAt = 0L,
@@ -1217,7 +1242,6 @@ class OnboardingViewModelTest {
         /** Renders Pocket comfortably (twice the Pixel 6a reference). */
         val FAST_PHONE = DeviceProbe(measuredKittenRtf = 0.13, computeScore = 20.0)
 
-        const val KITTEN = KittenDirectVoiceCatalog.ENGINE
         const val POCKET = PocketVoiceCatalog.ENGINE
         val POCKET_DE = PocketLanguages.GERMAN.engine
         val POCKET_JA = PocketLanguages.JAPANESE.engine
@@ -1235,21 +1259,22 @@ class OnboardingViewModelTest {
          * (Max, 2026-09-22), so it appears last on this list. Pocket's
          * language engines (#68) follow English Pocket.
          */
-        val CATALOG_CARDS: List<String> = listOf(KITTEN, POCKET) +
+        val CATALOG_CARDS: List<String> = listOf(POCKET) +
             PocketLanguages.engineNames + VITS
 
         /**
-         * The cards an English-only phone is listed (#155): Kitten recommended,
-         * the rest in catalog order.
+         * The cards an English-only phone is listed (#155): English Pocket
+         * alone, the one English engine since #235 (Kitten left, and VITS's
+         * released pack is Chinese since Jenny's went).
          */
-        val ENGLISH_CARDS: List<String> = listOf(KITTEN, POCKET, VITS)
+        val ENGLISH_CARDS: List<String> = listOf(POCKET)
 
         /** Behind Show more on an English-only phone (Max, 2026-11-07): every other card, in catalog order. */
         val OTHER_CARDS: List<String> = CATALOG_CARDS - ENGLISH_CARDS.toSet()
 
-        /** Kitten on disk, nothing else (a Kitten an older build copied from its APK). */
-        val KITTEN_ON_DISK: EngineInstaller
-            get() = DiskInstaller(engines = setOf(KITTEN), packs = emptySet())
+        /** English Pocket on disk, nothing else. */
+        val POCKET_ON_DISK: EngineInstaller
+            get() = DiskInstaller(engines = setOf(POCKET), packs = emptySet())
     }
 }
 

@@ -43,7 +43,8 @@ import app.marmalade.tts.service.TtsLocales
 //   MarmaladeSynthService's share route, both through LanguageVoiceSelector.
 //   System TTS (MarmaladeTtsService) decides per utterance and only for an
 //   auto-detect alias, but its reroute is the same "installed voice" step
-//   (installedVoiceFor), so German on a Kitten alias reaches Thorsten (#60).
+//   (installedVoiceFor), so German on an English alias reaches an installed
+//   German voice (#60).
 // -----------------------------------------------------------------------------
 
 /** The voice a text is spoken in. */

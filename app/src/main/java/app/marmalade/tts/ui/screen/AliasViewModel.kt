@@ -7,7 +7,6 @@ import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.Expressiveness
 import app.marmalade.tts.data.SentencePause
 import app.marmalade.tts.data.InstalledVoiceAssets
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.LatencyBucket
 import app.marmalade.tts.data.PreviewLines
 import app.marmalade.tts.data.VoiceLatencySource
@@ -26,7 +25,6 @@ import app.marmalade.tts.data.db.VoiceMetaDao
 import app.marmalade.tts.engine.BuildTypeEngines
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.EngineInstaller
-import app.marmalade.tts.lang.LangDetector
 import app.marmalade.tts.perf.DeviceProbe
 import app.marmalade.tts.perf.DeviceProbeSource
 import app.marmalade.tts.perf.EngineRecommender
@@ -130,11 +128,6 @@ data class EditorState(
     val speed: Float = 1.0f,
     /** Selected effect's [Effect.id], or null for "No effect" (dry). */
     val effectId: String? = null,
-    /**
-     * espeak language code: Kitten's [LangDetector.AUTO], or null, the
-     * voice's own language.
-     */
-    val phonemizationLanguage: String? = null,
     /**
      * Alias to speak with when a cloud voice can't be reached. Only
      * surfaced in the editor for cloud voices; see [VoiceAlias.fallbackAliasId].
@@ -579,7 +572,6 @@ class AliasViewModel @Inject constructor(
                 voiceId = existing.voiceId,
                 speed = existing.speed,
                 effectId = existing.effectId,
-                phonemizationLanguage = existing.phonemizationLanguage,
                 // Carried over so saving any other edit doesn't silently
                 // disarm a cloud alias's offline fallback.
                 fallbackAliasId = fallbackIdOf(existing),
@@ -606,8 +598,8 @@ class AliasViewModel @Inject constructor(
     }
 
     fun onEditorEngineChange(value: String) {
-        // Switching engine clears the voice selection — picking a Kitten
-        // voice and then flipping the engine to "piper" would otherwise
+        // Switching engine clears the voice selection — picking a Pocket
+        // voice and then flipping the engine to VITS would otherwise
         // silently keep the now-invalid voice ID.
         val current = _editorState.value
         _editorState.value = current.copy(engine = value, voiceId = "", error = null)
@@ -649,15 +641,6 @@ class AliasViewModel @Inject constructor(
     fun onEditorEffectChange(effectId: String?) {
         val current = _editorState.value
         _editorState.value = current.copy(effectId = effectId)
-    }
-
-    /**
-     * [app.marmalade.tts.lang.LangDetector.AUTO] for auto-detect, or null
-     * for the voice's own language (Kitten's English).
-     */
-    fun onEditorPhonemizationLanguageChange(language: String?) {
-        val current = _editorState.value
-        _editorState.value = current.copy(phonemizationLanguage = language)
     }
 
     /**
@@ -704,15 +687,12 @@ class AliasViewModel @Inject constructor(
             // non-null ("NONE") only to satisfy the schema; nothing reads it.
             effectPreset = "NONE",
             createdAt = createdAt,
-            // Kitten acts on auto-detect, and on nothing else — it renders
-            // English, so a specific non-English code is not a preference
-            // it can hold. No other engine phonemizes through espeak. So
-            // anything a voice change left behind (a Kokoro alias's "ja",
-            // before #209) is normalized away rather than persisted for a
-            // later read to ignore.
-            phonemizationLanguage = state.phonemizationLanguage?.takeIf {
-                state.engine == KittenDirectVoiceCatalog.ENGINE && it == LangDetector.AUTO
-            },
+            // No engine acts on a phonemization language any more: Kitten,
+            // the one that read auto-detect, left in #235 (and Kokoro, which
+            // read the others, in #209). Whatever an older alias carried is
+            // normalized away on save rather than kept for later reads to
+            // ignore.
+            phonemizationLanguage = null,
             effectId = state.effectId,
             // Only cloud voices can fail for lack of a network, so only they
             // carry a fallback. Persisting one on an on-device alias would be

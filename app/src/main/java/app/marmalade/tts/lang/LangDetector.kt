@@ -305,9 +305,11 @@ class LangDetector(
         }
 
         /**
-         * Detected language → the espeak voice code to phonemize with.
+         * Detected language → the espeak voice code to phonemize with. No
+         * engine phonemizes with it since #235; [LanguageRoute] still reads
+         * it as the list of languages a route knows.
          *
-         * [voiceDefault] is the voice's own catalog espeak code (Kitten's
+         * [voiceDefault] is the voice's own catalog espeak code (e.g.
          * `en-us`). It answers
          * the one question detection cannot: which English. A British
          * voice reading detected English stays British; every other
@@ -335,8 +337,8 @@ class LangDetector(
             "ja" -> "ja"
             "pt" -> "pt-br"
             "zh" -> "en-us"
-            // Kokoro's partial-support tier (Max, 2026-09-20), now only an
-            // opted-in Kitten alias's accented reading. German is detected
+            // Kokoro's partial-support tier (Max, 2026-09-20); an opted-in
+            // Kitten alias read them, accented, until #235. German is detected
             // from text (#59); Bulgarian only fires for an explicitly chosen
             // language.
             "de" -> "de"

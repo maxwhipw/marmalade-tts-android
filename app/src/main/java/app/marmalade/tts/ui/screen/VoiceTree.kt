@@ -79,8 +79,8 @@ fun buildVoiceTree(voices: List<VoiceMeta>, paths: VoicePathResolver): List<Voic
                     .map { (model, modelRows) ->
                         VoiceModel(
                             name = model,
-                            // Curated order first (Kitten best-first, VITS
-                            // by language), then name. Cloud rows
+                            // Curated order first (Pocket native speakers
+                            // first, VITS by language), then name. Cloud rows
                             // keep the sortOrder default so they stay purely
                             // alphabetical.
                             voices = modelRows.sortedWith(

@@ -1,7 +1,7 @@
 package app.marmalade.tts.ui.screen
 
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
+import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.EngineFilesDir
@@ -55,12 +55,12 @@ class EnginesViewModelTest {
 
     @Test
     fun `the pack count drops when the engine is uninstalled`() = runTest(timeout = 10.seconds) {
-        val vm = viewModelWithJennyOnDisk(EngineInstaller(EngineFilesDir { filesDir }, { }, { throw IOException("not used") }))
+        val vm = viewModelWithChaowenOnDisk(EngineInstaller(EngineFilesDir { filesDir }, { }, { throw IOException("not used") }))
 
-        vm.uninstall(JENNY.engine)
+        vm.uninstall(CHAOWEN.engine)
 
         // Times out (the test's 10 s) when the count stays on its last probe.
-        vm.packSummaries.first { it[JENNY.engine]?.installedCount == 0 }
+        vm.packSummaries.first { it[CHAOWEN.engine]?.installedCount == 0 }
     }
 
     @Test
@@ -68,49 +68,49 @@ class EnginesViewModelTest {
         val fetcher = FakeHttpFetcher()
         // Not the pack's bytes: the sha256 check fails once the rest goes through.
         val stream = GateStream(ByteArray(128 * 1024), servedBytes = 64 * 1024)
-        fetcher.streams[JENNY.archive.url] = { stream }
+        fetcher.streams[CHAOWEN.archive.url] = { stream }
         val installer = object : EngineInstaller(EngineFilesDir { filesDir }, { }, fetcher) {
             override fun usableSpaceBytes(dir: File): Long = Long.MAX_VALUE
         }
-        val vm = viewModelWithJennyOnDisk(installer)
+        val vm = viewModelWithChaowenOnDisk(installer)
         backgroundScope.launch { vm.packSummaries.collect {} }
 
         // The old files still speak while the update downloads, and after it fails.
-        val update = async(start = CoroutineStart.UNDISPATCHED) { installer.installPack(JENNY.id) {} }
+        val update = async(start = CoroutineStart.UNDISPATCHED) { installer.installPack(CHAOWEN.id) {} }
         stream.awaitStall()
         advanceUntilIdle()
         try {
-            assertEquals("mid-download", 1, vm.packSummaries.value[JENNY.engine]?.installedCount)
+            assertEquals("mid-download", 1, vm.packSummaries.value[CHAOWEN.engine]?.installedCount)
         } finally {
             stream.open()
         }
         assertTrue(update.await().isFailure)
-        assertTrue(installer.packState(JENNY.id).value is InstallState.Failed)
+        assertTrue(installer.packState(CHAOWEN.id).value is InstallState.Failed)
         advanceUntilIdle()
-        assertEquals("after the failure", 1, vm.packSummaries.value[JENNY.engine]?.installedCount)
+        assertEquals("after the failure", 1, vm.packSummaries.value[CHAOWEN.engine]?.installedCount)
     }
 
     /** #144: reopening the Engines tab re-probes every engine; a failed download's card keeps its error. */
     @Test
     fun `a failed download keeps its error when the screen is opened again`() = runTest(timeout = 10.seconds) {
-        val kitten = EngineCatalog.byName(KittenDirectVoiceCatalog.ENGINE)!!
+        val pocket = EngineCatalog.byName(PocketVoiceCatalog.ENGINE)!!
         val fetcher = FakeHttpFetcher()
-        fetcher.streams[kitten.archive.url] = { FailingAfterStream(1024, IOException("connection reset")) }
+        fetcher.streams[pocket.archive.url] = { FailingAfterStream(1024, IOException("connection reset")) }
         val installer = object : EngineInstaller(EngineFilesDir { filesDir }, { }, fetcher) {
             override fun usableSpaceBytes(dir: File): Long = Long.MAX_VALUE
         }
-        assertTrue(installer.install(kitten.name) {}.isFailure)
-        val failed = installer.state(kitten.name).value as InstallState.Failed
+        assertTrue(installer.install(pocket.name) {}.isFailure)
+        val failed = installer.state(pocket.name).value as InstallState.Failed
 
         val vm = enginesViewModel(
             installer,
-            FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID),
+            FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID),
             FakeDeviceProbe(),
         )
         vm.refresh().join()
 
-        assertEquals(failed, vm.installStates.value[kitten.name])
-        assertEquals(failed, installer.state(kitten.name).value)
+        assertEquals(failed, vm.installStates.value[pocket.name])
+        assertEquals(failed, installer.state(pocket.name).value)
     }
 
     /**
@@ -121,7 +121,7 @@ class EnginesViewModelTest {
      */
     @Test
     fun `a retry's download isn't replaced by the failed install's late result`() = runTest(timeout = 10.seconds) {
-        val kitten = EngineCatalog.byName(KittenDirectVoiceCatalog.ENGINE)!!
+        val pocket = EngineCatalog.byName(PocketVoiceCatalog.ENGINE)!!
         val gate = CountDownLatch(1)
         val firstReturn = CompletableDeferred<Unit>()
         var attempt = 0
@@ -149,26 +149,26 @@ class EnginesViewModelTest {
         }
         val vm = enginesViewModel(
             installer,
-            FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID),
+            FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID),
             FakeDeviceProbe(),
         )
         try {
-            vm.install(kitten.name)
-            vm.installStates.first { it[kitten.name] is InstallState.Failed }
+            vm.install(pocket.name)
+            vm.installStates.first { it[pocket.name] is InstallState.Failed }
 
-            vm.install(kitten.name)
+            vm.install(pocket.name)
             // The installer's own Downloading, mirrored onto the card: the retry is under way.
-            vm.installStates.first { (it[kitten.name] as? InstallState.Downloading)?.totalBytes?.let { n -> n > 0 } == true }
+            vm.installStates.first { (it[pocket.name] as? InstallState.Downloading)?.totalBytes?.let { n -> n > 0 } == true }
             firstReturn.complete(Unit)
             advanceUntilIdle()
 
-            val card = vm.installStates.value[kitten.name]
+            val card = vm.installStates.value[pocket.name]
             assertTrue("the old failure replaced the retry's download: $card", card is InstallState.Downloading)
         } finally {
             gate.countDown()
         }
         // Let the retry finish before the test (and its Main) goes away.
-        installer.state(kitten.name).first { it is InstallState.Failed }
+        installer.state(pocket.name).first { it is InstallState.Failed }
     }
 
     /** #145: while SpeedGuess is off, a slow phone's probe puts no "May be slow" on any card. */
@@ -176,7 +176,7 @@ class EnginesViewModelTest {
     fun `a slow phone's probe labels nothing slow without guesses`() = runTest(timeout = 10.seconds) {
         val vm = enginesViewModel(
             EngineInstaller(EngineFilesDir { filesDir }, { }, { throw IOException("not used") }),
-            FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID),
+            FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID),
             FakeDeviceProbe(DeviceProbe(measuredKittenRtf = 0.9, computeScore = 4.0)),
         )
         vm.refresh().join()
@@ -191,7 +191,7 @@ class EnginesViewModelTest {
 
     @Test
     fun `a language added in Languages you speak lists its engines`() = runTest(timeout = 10.seconds) {
-        val settings = FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         val languages = UserLanguageRepository(RuntimeEnvironment.getApplication(), settings)
         val vm = enginesViewModel(EngineInstaller(EngineFilesDir { filesDir }, { }, { throw IOException("not used") }), settings, FakeDeviceProbe(), languages)
         vm.refresh().join()
@@ -208,7 +208,7 @@ class EnginesViewModelTest {
 
     @Test
     fun `the active engine stays listed though it isn't installed`() = runTest(timeout = 10.seconds) {
-        val settings = FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         val alias = VoiceAlias(
             name = "Ralf", id = "id-ralf", engine = POCKET_DE, voiceId = PocketLanguages.GERMAN.defaultVoiceId,
             speed = 1f, effectPreset = "NONE", createdAt = 0L,
@@ -235,26 +235,26 @@ class EnginesViewModelTest {
         aliasDao: FakeAliasDao = FakeAliasDao(),
     ) = EnginesViewModel(installer, settings, probe, RuntimeEnvironment.getApplication(), languages, aliasDao)
 
-    private suspend fun viewModelWithJennyOnDisk(installer: EngineInstaller): EnginesViewModel {
-        File(filesDir, "engines/${JENNY.engine}/packs/${JENNY.id}").apply {
+    private suspend fun viewModelWithChaowenOnDisk(installer: EngineInstaller): EnginesViewModel {
+        File(filesDir, "engines/${CHAOWEN.engine}/packs/${CHAOWEN.id}").apply {
             mkdirs()
             File(this, "model.onnx").writeBytes(ByteArray(1_100_000))
             File(this, "model.onnx.json").writeText("{}")
         }
         val vm = enginesViewModel(
             installer,
-            FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID),
+            FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID),
             FakeDeviceProbe(),
         )
         vm.refresh()
-        vm.packSummaries.first { it[JENNY.engine]?.installedCount == 1 }
+        vm.packSummaries.first { it[CHAOWEN.engine]?.installedCount == 1 }
         return vm
     }
 
     private val filesDir: File by lazy { tempFolder.newFolder("files") }
 
     private companion object {
-        val JENNY = VoicePackCatalog.EN_JENNY_DIOCO_MEDIUM
+        val CHAOWEN = VoicePackCatalog.ZH_CHAOWEN_MEDIUM
         val POCKET_DE = PocketLanguages.GERMAN.engine
     }
 }

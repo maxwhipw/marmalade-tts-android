@@ -29,6 +29,7 @@ import re
 import subprocess
 import sys
 import time
+import zipfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -48,16 +49,19 @@ PROBE_APK = HERE / "build" / "probe.apk"
 # fdroidOnly, and system TTS never offers developer engines. One missing from
 # the phone is a FAIL, not a skip: a gate that passes because an engine isn't
 # installed proves nothing.
-EXPECTED_ENGINES = ["kitten-direct-v0_8", "pocket-tts-en-v2026_04", *speed.POCKET_LANGUAGES, "vits-marmalade-v1"]
+EXPECTED_ENGINES = ["pocket-tts-en-v2026_04", *speed.POCKET_LANGUAGES, "vits-marmalade-v1"]
 # Advertised but not spoken by the gate: needs a network and an API key.
 SKIPPED_ENGINES = {"cloud-api-v1": "cloud voices need a network and a key"}
 VITS_ENGINE = "vits-marmalade-v1"
-# The voice the app advertises as its default (KittenDirectVoiceCatalog). A
-# request for it is read as an auto-filled echo and spoken by the primary
-# alias instead (routing.py), so no row may ask for it.
-KITTEN_DEFAULT_VOICE = re.search(
-    r'DEFAULT_VOICE_ID = "([^"]+)"',
-    (REPO / "app/src/main/java/app/marmalade/tts/data/KittenDirectVoiceCatalog.kt").read_text()).group(1)
+# The voice the app advertises as its default (PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
+# Mary; Kitten's Bella until #235). A request for it is read as an auto-filled
+# echo and spoken by the primary alias instead (routing.py), so no row may ask for it.
+_POCKET_CATALOG = (REPO / "app/src/main/java/app/marmalade/tts/data/PocketVoiceCatalog.kt").read_text()
+DEFAULT_VOICE = (re.search(r'const val ENGINE = "([^"]+)"', _POCKET_CATALOG).group(1) + ":" +
+                 re.search(r'const val ENGLISH_DEFAULT_KEY = "([^"]+)"', _POCKET_CATALOG).group(1))
+# APK entries that would mean GPL code or data is back (#235: espeak-ng and
+# Open JTalk left, so the APK is MIT). Any match fails the gate.
+GPL_LEFTOVERS = re.compile(r"(?i)espeak|jtalk|mecab")
 # A row's audio must be at least this loud (RMS, dBFS) to count as speech.
 MIN_RMS_DB = -50.0
 # Plausible length: within [MIN_FACTOR, MAX_FACTOR] x a nominal reading time
@@ -201,6 +205,13 @@ def apk_package(apk: Path) -> str:
                           capture_output=True, text=True, check=True).stdout.strip()
 
 
+def gpl_leftovers(apk: Path) -> list[str]:
+    """The APK's entries that look like espeak-ng or Open JTalk (GPL_LEFTOVERS): a native library,
+    the espeak-ng-data tree, a licence text. Empty for a build of #235 or later."""
+    with zipfile.ZipFile(apk) as z:
+        return [n for n in z.namelist() if GPL_LEFTOVERS.search(n)]
+
+
 def install(phone: Phone, apk: Path, backup_root: Path) -> str:
     pkg = apk_package(apk)
     info = phone.package_info(pkg)
@@ -289,12 +300,12 @@ def read_catalog() -> dict[str, str]:
 def pick_rows(voices: list[tuple[str, str]], all_voices: bool) -> list[Row]:
     """One voice per (engine, locale) — per VITS pack, since each pack is its own model — or every
     voice. Never the app's
-    default voice (KITTEN_DEFAULT_VOICE) unless every voice is asked for: the primary alias speaks it,
+    default voice (DEFAULT_VOICE) unless every voice is asked for: the primary alias speaks it,
     and that row then fails the routing check."""
     rows, seen = [], set()
     for name, locale in sorted(voices):
         engine = name.split(":", 1)[0]
-        if engine in SKIPPED_ENGINES or (name == KITTEN_DEFAULT_VOICE and not all_voices):
+        if engine in SKIPPED_ENGINES or (name == DEFAULT_VOICE and not all_voices):
             continue
         key = name if all_voices else (engine, locale, name.split(":", 1)[1].split("#")[0] if engine == VITS_ENGINE else "")
         if key in seen:
@@ -630,6 +641,8 @@ def main() -> int:
     (out / "wav").mkdir(parents=True, exist_ok=True)
     if not PROBE_APK.exists():
         subprocess.run([str(HERE / "build-probe.sh")], check=True)
+    if a.apk and (leftovers := gpl_leftovers(a.apk)):
+        die(f"{a.apk} carries espeak/Open JTalk files (the APK must stay MIT, #235): {leftovers[:5]}")
 
     serial = find_serial(a.model, a.serial)
     phone = Phone(serial)

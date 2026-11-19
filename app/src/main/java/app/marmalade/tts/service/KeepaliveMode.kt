@@ -6,7 +6,7 @@ package app.marmalade.tts.service
  * The TTS engines are Hilt `@Singleton`s, so they live as long as the
  * application process does. Android otherwise reclaims background
  * processes within minutes; without keepalive the user pays the
- * engine cold-load tax (~1 s for Pocket, ~500 ms for Kokoro/Kitten)
+ * engine cold-load tax (~1 s for Pocket)
  * every time they come back.
  *
  * - [Off]: no foreground service. Process can be reclaimed at any time

@@ -5,7 +5,7 @@ package app.marmalade.tts.perf
  * (#145, Max 2026-11-04). Off until #146's test on the Pixel 6a proves a
  * guess accurate enough to act on.
  *
- * A guess is [EngineRecommender.predictedRtf]: the setup probe's Kitten RTF
+ * A guess is [EngineRecommender.predictedRtf]: the probe's stored Kitten RTF
  * (or the CPU score) times a fixed cost per engine. While this is off:
  *  - setup and the Engines screen recommend by language alone (no "May be
  *    slow", no Recommended pick from the speed model: English gets the

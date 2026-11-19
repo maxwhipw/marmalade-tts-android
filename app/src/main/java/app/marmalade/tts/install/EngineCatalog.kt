@@ -49,19 +49,13 @@ import app.marmalade.tts.data.SmallPocket
  *               to strip during extraction, with trailing `/`. Empty
  *               string means "extract entries as-is, no stripping" —
  *               use that for future archives that aren't wrapper-dir'd.
- *               For Kitten Direct this is `"kitten-direct-v0_8/"` (the
+ *               For English Pocket this is `"pocket-tts-en/"` (the
  *               directory name the bundle's tarball uses).
  * @property sameContentAs SHA-256s of earlier archives of this bundle that
  *               unpack to byte-identical files: the same tar in another
  *               container (#65: Pocket v27's tar.bz2 repacked as tar.gz). An
  *               install from one of them stays current, so nobody is asked
  *               to download the same files again.
- * @property contentFingerprint SHA-256 of the `SHA256SUMS` file the archive
- *               carries (the checksums of its other files), or null when it
- *               carries none. An install whose own `SHA256SUMS` hashes to it
- *               holds these files whatever its install meta recorded, so it
- *               stays current: Kitten copied from the APK by 1.3.x recorded
- *               v22's sha but holds v31's files (#112).
  */
 data class EngineArchive(
     val url: String,
@@ -69,7 +63,6 @@ data class EngineArchive(
     val sizeBytes: Long,
     val archiveRoot: String = "",
     val sameContentAs: Set<String> = emptySet(),
-    val contentFingerprint: String? = null,
 ) {
     /** Whether an install recorded with [installedSha256] holds this archive's files. */
     fun holdsSameFiles(installedSha256: String?): Boolean =
@@ -87,7 +80,8 @@ data class EngineArchive(
  *
  * Tiers follow one same-phone bench (issue #18, Pixel 6a, 2026-10-09; RTF =
  * render time ÷ audio, B1 sentences): FASTEST = Kitten (0.26, first sound
- * 0.4 s) and Jenny (0.17, 0.7 s); FAST = Pocket (0.63, 0.55 s; the v27
+ * 0.4 s) and VITS on Jenny (0.17, 0.7 s), both gone since #235 (VITS keeps
+ * the tier); FAST = Pocket (0.63, 0.55 s; the v27
  * bundle 0.49, 0.38 s, issue #38's same-phone re-bench, so still FAST);
  * MODERATE was Kokoro (0.87 published render, 2.1 s) and Kokoro German
  * (0.83, 3.1 s), which barely kept up on that phone with the screen off;
@@ -113,7 +107,7 @@ enum class SpeedTier(val meterFill: Int) {
  *                             Stable across versions — part of the public
  *                             surface that aliases reference.
  * @property displayName       The engine's short name, used everywhere the UI
- *                             names it (e.g. "Kitten TTS Nano", "Pocket TTS"). A
+ *                             names it (e.g. "Pocket TTS"). A
  *                             proper noun, not translated (#85).
  * @property releaseName       The name with its version or date (e.g.
  *                             "Pocket TTS (English, 2026-09)"), shown only
@@ -132,7 +126,8 @@ enum class SpeedTier(val meterFill: Int) {
  *                             and the Engines screen recommend for English
  *                             when the phone check gives no speed verdict
  *                             ([app.marmalade.tts.perf.LanguageRecommender]).
- *                             Kitten, the fastest engine and smallest download.
+ *                             English Pocket, the one English engine since
+ *                             Kitten left (#235).
  * @property developerOnly     True for diagnostic or unreleased engines
  *                             (the Pocket clean-reference build; Small
  *                             Pocket while Max decides it, #219) that aren't
@@ -148,8 +143,8 @@ enum class SpeedTier(val meterFill: Int) {
  * @property licenseNotice     Path inside the APK to the long-form notice
  *                             shown on the license expand panel.
  * @property licenseSummaryRes String resource for the one-liner shown on the
- *                             install card, e.g. "Includes GPL-3.0
- *                             components (espeak-ng)."
+ *                             install card, e.g. "… No GPL
+ *                             components."
  * @property taglineRes        String resource for the short one-line pitch
  *                             shown on the spec-column engine card. This is
  *                             the residual prose after the structured
@@ -223,7 +218,7 @@ data class EngineDescriptor(
 /**
  * Static catalog of installable engines.
  *
- * Kitten Direct (the static recommendation), Pocket TTS and VITS Marmalade — all running on `onnxruntime-android` directly, all
+ * Pocket TTS (the static recommendation) and VITS Marmalade — all running on `onnxruntime-android` directly, all
  * downloads (the APK carries no engine since #112). The list order is also
  * the display order in the onboarding wizard and Engines tab.
  *
@@ -235,65 +230,11 @@ object EngineCatalog {
 
     // Unpacked sizes (sum of file sizes after tar extraction). Compute via
     //   find <extracted-dir> -type f -exec stat -c %s {} + | awk '{s+=$1} END {print s}'
-    private const val KITTEN_DIRECT_INSTALLED_SIZE_BYTES: Long = 50_226_259L
     // The Pocket bundles' sizes come from their build (PocketBundleReleases).
     // The clean-reference dev engine still pins the older 8-voice v10 archive;
     // this is v27's installed size (2026-04 weights, ~6 MB smaller). It's
     // developer-only, so the small estimate drift is immaterial.
     private const val POCKET_TTS_DEV_INSTALLED_SIZE_BYTES: Long = 224_998_077L
-
-    /**
-     * Kitten Direct v0.8 (`kitten-direct-v0_8`) — the 15M-param KittenML
-     * acoustic model, 8 voices, run directly on
-     * `onnxruntime-android`. Phonemization is espeak-ng
-     * (GPL-3.0-or-later), compiled from source into the APK as
-     * libespeak-ng.so and dlopen'd at runtime by the MIT JNI shim; the
-     * espeak-ng-data is the app-level shared tree (SharedEspeakData) —
-     * bundle copies are ignored legacy. (An earlier design
-     * used a BSD-3 OpenPhonemizer ONNX to avoid GPL entirely; it was
-     * dropped because IPA-convention mismatches degraded quality.)
-     */
-    private val KITTEN_DIRECT: EngineDescriptor = EngineDescriptor(
-        name = "kitten-direct-v0_8",
-        displayName = "Kitten TTS Nano",
-        releaseName = "Kitten Nano (v0.8)",
-        descriptionRes = R.string.engine_kitten_desc,
-        downloadSizeBytes = 46_294_229L,
-        installedSizeBytes = KITTEN_DIRECT_INSTALLED_SIZE_BYTES,
-        // The static English recommendation: the fastest engine on any
-        // device and the smallest download.
-        //
-        // Kitten used to ship inside the APK as well, and Max's 2026-08-09
-        // note made that an accessibility commitment ("never un-bake Kitten
-        // without an equivalent built-in voice"). SUPERSEDED by Max on
-        // 2026-11-03 (#112): people installing Marmalade already have the
-        // phone's own screen reader and system voice, and come to Marmalade
-        // for better-quality speech. Kitten is a download like the others;
-        // setup recommends and downloads the engine for the user's language.
-        // A build with a built-in voice only if someone asks for one.
-        isRecommended = true,
-        archive = EngineArchive(
-            // v31 (#112): the files the APK carried up to 1.3.x, packed by
-            // scripts/kitten-stream/pack.py (planner.onnx with the X2 text
-            // encoder + gen.onnx + genstats/ + voices/ + SHA256SUMS); no
-            // espeak-ng-data, the app reads its own. v22 still had the
-            // pre-1.2 single kitten.onnx, which the layout check rejects.
-            // KittenDownloadTest pins contentFingerprint to this archive.
-            url = "https://github.com/maxwhipw/marmalade-tts-android-engines/releases/download/v31/kitten-direct-v0_8.tar.gz",
-            sha256 = "9370e0b6f808984c632bb11793d26502cdeef897e906fa3d72d62bc32304323d",
-            sizeBytes = 46_294_229L,
-            archiveRoot = "kitten-direct-v0_8/",
-            // The same files 1.3.x copied from the APK: those installs recorded
-            // v22's sha and stay current through this (#112).
-            contentFingerprint = "2cf088028b3acbda3e3c1651070432ee3ed10c4e1447efe3d46ec735d0c98c2f",
-        ),
-        licenseNotice = "LICENSES/kitten-direct.md",
-        licenseSummaryRes = R.string.engine_kitten_license,
-        taglineRes = R.string.engine_kitten_tagline,
-        speedTier = SpeedTier.FASTEST,
-        quality = QualityGrade.GOOD,
-        languageCodes = listOf("en"),
-    )
 
     /**
      * Pocket TTS English (`pocket-tts-en-v2026_09-mixed`, engines release
@@ -352,8 +293,15 @@ object EngineCatalog {
      * **weights** are CC-BY-4.0 (huggingface.co/kyutai/pocket-tts). Each
      * voice carries its own data licence (LICENSES/pocket-voices.md for the
      * shared ones; Alba is CC-BY-4.0); attribution is in CREDITS.md. No
-     * espeak dependency — Pocket phonemizes upstream of the ONNX export, so
-     * this is the only catalog entry without GPL contamination.
+     * espeak dependency — Pocket phonemizes upstream of the ONNX export.
+     *
+     * The static English recommendation ([EngineDescriptor.isRecommended]):
+     * Kitten, the smallest download, held it until #235 removed it. Kitten
+     * also shipped inside the APK until 1.3.x; Max's 2026-08-09 accessibility
+     * rule ("never un-bake Kitten without an equivalent built-in voice") was
+     * superseded on 2026-11-03 (#112) and replaced on 2026-11-18 (#235): the
+     * app bakes in no engine, and Android's own system voice covers
+     * accessibility until a Pocket model downloads.
      */
     private val POCKET_TTS_EN: EngineDescriptor = EngineDescriptor(
         name = "pocket-tts-en-v2026_04",
@@ -362,7 +310,7 @@ object EngineCatalog {
         descriptionRes = R.string.engine_pocket_desc,
         downloadSizeBytes = PocketBundleReleases.byRoot.getValue("pocket-tts-en").sizeBytes,
         installedSizeBytes = PocketBundleReleases.byRoot.getValue("pocket-tts-en").installedSizeBytes,
-        isRecommended = false,
+        isRecommended = true,
         archive = pocketArchive("pocket-tts-en"),
         licenseNotice = "LICENSES/pocket-tts.md",
         licenseSummaryRes = R.string.engine_pocket_license,
@@ -562,14 +510,16 @@ object EngineCatalog {
      * (OHF-Voice/piper1-gpl) is GPL-3.0 and is neither used nor shipped;
      * inference (phoneme→id mapping, the `input`/`input_lengths`/`scales`
      * tensor contract, PCM conversion) is written fresh against the
-     * checkpoint's own config. Phonemization is the app's existing espeak-ng
-     * integration, which is why the licence summary still discloses GPL.
+     * checkpoint's own config. No phonemizer either since #235: the packs
+     * left are a pinyin one with its own dictionary (Chaowen) and a grapheme
+     * one; the espeak-mode packs (Jenny (Dioco) and the developer-only test
+     * packs) went with espeak.
      *
-     * User-visible for v1.1 (Max, 2026-09-22): the engine and its pack UI are
-     * built out and it ships exactly one reviewed voice pack — Jenny (Dioco).
-     * The other nine packs stay developer-only via [VoicePack.released] until
-     * Max signs them off. `fdroidOnly = false` — Play is a target, because the
-     * exposed pack's weights and training data are permissive end to end.
+     * User-visible since v1.1 (Max, 2026-09-22), with Jenny (Dioco) its one
+     * reviewed pack until #235; Chaowen (#173) is its released pack now. The
+     * Ukrainian grapheme pack stays developer-only via [VoicePack.released].
+     * `fdroidOnly = false` — Play is a target, because the exposed pack's
+     * weights and training data are permissive end to end.
      */
     private val VITS_MARMALADE: EngineDescriptor = run {
         val defaultPack = VoicePackCatalog.defaultPackFor(VoicePackCatalog.VITS_MARMALADE_ENGINE)
@@ -586,18 +536,18 @@ object EngineCatalog {
             licenseNotice = defaultPack.licenseNotice,
             licenseSummaryRes = R.string.engine_vits_license,
             taglineRes = R.string.engine_vits_tagline,
-            // The default pack (Jenny (Dioco)) is a single-speaker medium VITS
-            // graph at 22.05 kHz, ~58 MB on the wire — heavier than an x_low
-            // build, but a single graph. FASTEST stands: Max ships Jenny precisely because it
-            // stays real-time on very slow devices.
+            // The default pack (Chaowen; Jenny (Dioco) until #235) is a
+            // single-speaker medium VITS graph at 22.05 kHz, ~59 MB on the
+            // wire — heavier than an x_low build, but a single graph. FASTEST
+            // was measured on Jenny, the same graph shape.
             speedTier = SpeedTier.FASTEST,
-            // Max's grade for the engine (2026-10-13), two below Pocket. It may differ from the Jenny pack's own grade: the card
+            // Max's grade for the engine (2026-10-13), two below Pocket. It may differ from a pack's own grade: the card
             // compares engines with each other, while a pack grade ranks the
             // packs that share this one VITS graph.
             quality = QualityGrade.BASIC,
             // The distinct locales the card advertises: the RELEASED packs only,
             // so the spec column matches what an ordinary user can actually
-            // install (English for v1.1). Developer mode reaches the staged
+            // install (Chinese since #235). Developer mode reaches the staged
             // packs through Configure → Voice packs, not this line. Pinned to
             // VoicePackCatalog by EngineCatalogTest.
             languageCodes = VoicePackCatalog.releasedForEngine(VoicePackCatalog.VITS_MARMALADE_ENGINE)
@@ -615,7 +565,6 @@ object EngineCatalog {
      * ahead of the developer-only ones.
      */
     val all: List<EngineDescriptor> = listOf(
-        KITTEN_DIRECT,
         POCKET_TTS_EN,
     ) + POCKET_TTS_LANGUAGES + listOf(
         POCKET_TTS_EN_DEV,

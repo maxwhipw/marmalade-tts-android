@@ -68,7 +68,7 @@ object PreviewLines {
 
     /**
      * [VoiceMeta.spokenName] without a trailing "(…)" note: a VITS row is
-     * "Búi (Icelandic)", and the note is not part of the name.
+     * "Chaowen (Chinese)", and the note is not part of the name.
      */
     internal fun nameOf(voice: VoiceMeta): String = voice.spokenName.substringBefore(" (").trim()
 }

@@ -13,7 +13,7 @@ import org.junit.Test
  * Pure logic with sharp edges, which is why it's tested here rather than
  * through the UI: the action mapping decides whether a mid-download row offers
  * a second "Install" button, and the summary decides whether the engine card
- * claims ten packs the user hasn't got.
+ * claims packs the user hasn't got.
  */
 class VoicePackRowsTest {
 
@@ -24,17 +24,10 @@ class VoicePackRowsTest {
         // Developer view (includeUnreleased) so the whole staged catalog is
         // present — this pins the grouping/order logic, not the release gate.
         val groups = voicePackGroups(engine, emptyMap(), includeUnreleased = true)
-        // Languages in first-appearance order; the two Ukrainian packs land in
-        // ONE group even though they sit at opposite ends of the catalog.
-        assertEquals(
-            listOf("uk-UA", "is-IS", "sv-SE", "kk-KZ", "en-GB", "zh-CN"),
-            groups.map { it.languageCode },
-        )
+        // Languages in first-appearance order.
+        assertEquals(listOf("uk-UA", "zh-CN"), groups.map { it.languageCode })
         val ukrainian = groups.first { it.languageCode == "uk-UA" }
-        assertEquals(
-            listOf("uk-lada-x_low", "uk-ukrainian_tts-medium"),
-            ukrainian.rows.map { it.pack.id },
-        )
+        assertEquals(listOf("uk-ukrainian_tts-medium"), ukrainian.rows.map { it.pack.id })
         // Every catalog pack appears exactly once across the groups.
         assertEquals(
             VoicePackCatalog.forEngine(engine).map { it.id }.sorted(),
@@ -45,12 +38,10 @@ class VoicePackRowsTest {
     @Test
     fun aGroupCountsTheVoicesOfEveryPackBeneathIt() {
         val groups = voicePackGroups(engine, emptyMap(), includeUnreleased = true)
-        // 4 single-speaker Icelandic packs.
-        assertEquals(4, groups.first { it.languageCode == "is-IS" }.voiceCount)
-        // One pack, six speakers.
-        assertEquals(6, groups.first { it.languageCode == "kk-KZ" }.voiceCount)
-        // x_low Lada (1) + the 3-speaker medium pack.
-        assertEquals(4, groups.first { it.languageCode == "uk-UA" }.voiceCount)
+        // One pack, three speakers.
+        assertEquals(3, groups.first { it.languageCode == "uk-UA" }.voiceCount)
+        // One single-speaker pack.
+        assertEquals(1, groups.first { it.languageCode == "zh-CN" }.voiceCount)
     }
 
     @Test
@@ -70,12 +61,12 @@ class VoicePackRowsTest {
     @Test
     fun ordinaryUsersSeeOnlyTheReleasedPacks() {
         // The v1.1 release gate (Max, 2026-09-22): with developer mode off the
-        // pack section shows exactly the released packs — Jenny (Dioco) and
-        // chaowen (#173) — never the eight staged-but-unreviewed ones.
+        // pack section shows exactly the released packs — chaowen (#173; Jenny
+        // (Dioco) too until #235) — never the staged-but-unreviewed Ukrainian one.
         val groups = voicePackGroups(engine, emptyMap())
         val rows = groups.flatMap { it.rows }
-        assertEquals(listOf("en-jenny_dioco-medium", "zh-chaowen-medium"), rows.map { it.pack.id })
-        assertEquals(listOf("en-GB", "zh-CN"), groups.map { it.languageCode })
+        assertEquals(listOf("zh-chaowen-medium"), rows.map { it.pack.id })
+        assertEquals(listOf("zh-CN"), groups.map { it.languageCode })
     }
 
     @Test
@@ -89,7 +80,7 @@ class VoicePackRowsTest {
 
     @Test
     fun eachStateMapsToExactlyOneAction() {
-        val pack = VoicePackCatalog.SV_NST_MEDIUM
+        val pack = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM
         assertEquals(
             VoicePackAction.INSTALL,
             VoicePackRow(pack, InstallState.NotInstalled).action,
@@ -118,7 +109,7 @@ class VoicePackRowsTest {
 
     @Test
     fun busyAndUsableReadTheStateTheWayTheUiNeeds() {
-        val pack = VoicePackCatalog.SV_NST_MEDIUM
+        val pack = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM
         assertTrue(VoicePackRow(pack, InstallState.Downloading(0L, 0L, "")).isBusy)
         assertTrue(VoicePackRow(pack, InstallState.Extracting(0L, 1L)).isBusy)
         assertFalse(VoicePackRow(pack, InstallState.Installed).isBusy)
@@ -133,7 +124,7 @@ class VoicePackRowsTest {
 
     @Test
     fun progressIsAFractionWhileBusyAndNullWhenTheTotalIsUnknown() {
-        val pack = VoicePackCatalog.SV_NST_MEDIUM
+        val pack = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM
         assertEquals(
             0.5f,
             VoicePackRow(pack, InstallState.Downloading(50L, 100L, "")).progress!!,
@@ -159,7 +150,7 @@ class VoicePackRowsTest {
 
     @Test
     fun theFailureReasonIsCarriedOnlyByAFailedRow() {
-        val pack = VoicePackCatalog.SV_NST_MEDIUM
+        val pack = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM
         assertEquals(
             "sha256 mismatch",
             VoicePackRow(pack, InstallState.Failed("sha256 mismatch")).failure?.reason,
@@ -169,7 +160,7 @@ class VoicePackRowsTest {
 
     @Test
     fun removeDownloadIsOfferedOnlyWhenAFailureLeftAPartialArchive() {
-        val pack = VoicePackCatalog.SV_NST_MEDIUM
+        val pack = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM
         assertTrue(
             VoicePackRow(pack, InstallState.Failed("reset", partialDownloadBytes = 1L)).canRemoveDownload,
         )
@@ -179,60 +170,72 @@ class VoicePackRowsTest {
 
     @Test
     fun theSummaryCountsPacksLanguagesAndWhatIsActuallyOnDisk() {
-        // Developer view: the full staged catalog is ten packs across six
-        // languages.
+        // Developer view: the full staged catalog is two packs in two languages.
         val all = voicePackSummary(engine, emptyMap(), includeUnreleased = true)
-        assertEquals(10, all.packCount)
-        assertEquals(6, all.languageCount)
+        assertEquals(2, all.packCount)
+        assertEquals(2, all.languageCount)
         assertEquals(0, all.installedCount)
 
-        val partial = voicePackSummary(
+        val bothUsable = voicePackSummary(
             engine,
             mapOf(
-                "uk-lada-x_low" to InstallState.Installed,
+                "uk-ukrainian_tts-medium" to InstallState.Installed,
                 // Outdated still counts as installed — the files work.
-                "sv-nst-medium" to InstallState.Outdated(null, "abc"),
-                // These do not.
-                "kk-issai-high" to InstallState.Downloading(1L, 2L, ""),
-                "is-bui-medium" to InstallState.Corrupt,
+                "zh-chaowen-medium" to InstallState.Outdated(null, "abc"),
             ),
             includeUnreleased = true,
         )
-        assertEquals(10, partial.packCount)
-        assertEquals(2, partial.installedCount)
+        assertEquals(2, bothUsable.packCount)
+        assertEquals(2, bothUsable.installedCount)
+
+        for (unusable in listOf(InstallState.Downloading(1L, 2L, ""), InstallState.Corrupt)) {
+            val partial = voicePackSummary(
+                engine,
+                mapOf(
+                    "uk-ukrainian_tts-medium" to InstallState.Installed,
+                    // These do not count.
+                    "zh-chaowen-medium" to unusable,
+                ),
+                includeUnreleased = true,
+            )
+            assertEquals("$unusable", 1, partial.installedCount)
+        }
+        // A retired pack's leftover state isn't a catalog pack (#235).
+        val retired = voicePackSummary(engine, mapOf("uk-lada-x_low" to InstallState.Installed), includeUnreleased = true)
+        assertEquals(0, retired.installedCount)
     }
 
     @Test
     fun theSummaryReflectsTheReleasedSetForOrdinaryUsers() {
         // With developer mode off the card's "N packs · M languages" line
-        // counts only the released set: two packs, two languages.
+        // counts only the released set: one pack, one language.
         val released = voicePackSummary(engine, emptyMap())
-        assertEquals(2, released.packCount)
-        assertEquals(2, released.languageCount)
+        assertEquals(1, released.packCount)
+        assertEquals(1, released.languageCount)
         assertEquals(0, released.installedCount)
 
         // An installed staged pack does not inflate the ordinary-user count:
-        // uk-lada is not released, so it stays out of the released summary.
+        // the Ukrainian pack is not released, so it stays out of the released summary.
         val stagedInstalled = voicePackSummary(
             engine,
-            mapOf("uk-lada-x_low" to InstallState.Installed),
+            mapOf("uk-ukrainian_tts-medium" to InstallState.Installed),
         )
-        assertEquals(2, stagedInstalled.packCount)
+        assertEquals(1, stagedInstalled.packCount)
         assertEquals(0, stagedInstalled.installedCount)
 
-        // Jenny installed does count once it's on disk.
-        val jennyInstalled = voicePackSummary(
+        // Chaowen installed does count once it's on disk.
+        val chaowenInstalled = voicePackSummary(
             engine,
-            mapOf("en-jenny_dioco-medium" to InstallState.Installed),
+            mapOf("zh-chaowen-medium" to InstallState.Installed),
         )
-        assertEquals(1, jennyInstalled.installedCount)
+        assertEquals(1, chaowenInstalled.installedCount)
     }
 
     @Test
     fun anEngineWithNoPacksSummarisesToZeroRatherThanThrowing() {
         // The engine card asks for a summary per engine; a non-pack engine
         // (or an unknown name from a stale route) must be a quiet zero.
-        val summary = voicePackSummary("kitten-direct-v0_8", emptyMap())
+        val summary = voicePackSummary("pocket-tts-en-v2026_04", emptyMap())
         assertEquals(0, summary.packCount)
         assertEquals(0, summary.languageCount)
         assertEquals(0, summary.installedCount)

@@ -96,8 +96,7 @@ def text_language(engine: str, voice: str | None = None) -> str:
 
 
 SPEED_VOICES = {
-    # Not Bella: the app's default voice is spoken by the primary alias (routing.py).
-    "kitten-direct-v0_8": "kitten-direct-v0_8:Leo",
+    # Not Mary: the app's default voice is spoken by the primary alias (routing.py).
     "pocket-tts-en-v2026_04": "pocket-tts-en-v2026_04:alba",
     **pocket_default_voices(Path(__file__).resolve().parents[2]),
 }
@@ -497,7 +496,7 @@ def table(rows: list[SpeedRow]) -> list[list[str]]:
 TABLE_COLS = ["engine", "voice", "speed", "bundle", "result", "mode", "first sound", "render RTF",
               "longest wait (between pieces)", "longest stall (inside a piece)", "app warns", "why"]
 
-ENGINE_NAMES = {"kitten-direct-v0_8": "Kitten", "pocket-tts-en-v2026_04": "Pocket",
+ENGINE_NAMES = {"pocket-tts-en-v2026_04": "Pocket",
                 "vits-marmalade-v1": "VITS",
                 **{engine: f"Pocket ({code})" for engine, code in POCKET_LANGUAGES.items()}}
 

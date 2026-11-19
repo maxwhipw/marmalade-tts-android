@@ -47,8 +47,8 @@ class VoiceLatencyTest {
     @Test
     fun `an on-device voice is tracked per engine`() {
         assertEquals(
-            "kitten-direct-v0_8",
-            latencyKeyFor("kitten-direct-v0_8:kiki", "kitten-direct-v0_8"),
+            "pocket-tts-en-v2026_04",
+            latencyKeyFor("pocket-tts-en-v2026_04:mary", "pocket-tts-en-v2026_04"),
         )
     }
 

@@ -20,13 +20,17 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * Install, uninstall and probe racing each other (#119, blind review
  * CORRECT-1, 5, 6, 16, 17). Downloads are held mid-body by [GateStream] or
  * mid-connect by [GatedFetcher] (latches, no sleeps), so each interleaving is
- * deterministic.
+ * deterministic. Robolectric for the real org.json the Pocket fixture's
+ * layout check needs ([EngineInstallerTest]).
  */
+@RunWith(RobolectricTestRunner::class)
 class EngineInstallerRaceTest {
 
     @get:Rule
@@ -111,9 +115,10 @@ class EngineInstallerRaceTest {
     }
 
     @Test
-    fun `installing the VITS engine for English or no language fetches Jenny`() = runTest {
-        installsPackFor("en", VoicePackCatalog.EN_JENNY_DIOCO_MEDIUM)
-        installsPackFor(null, VoicePackCatalog.EN_JENNY_DIOCO_MEDIUM)
+    fun `installing the VITS engine for a language it has no pack for, or none, fetches the default chaowen`() = runTest {
+        // English had Jenny (Dioco) until #235; now no released pack speaks it.
+        installsPackFor("en", VoicePackCatalog.ZH_CHAOWEN_MEDIUM)
+        installsPackFor(null, VoicePackCatalog.ZH_CHAOWEN_MEDIUM)
     }
 
     @Test
@@ -237,7 +242,7 @@ class EngineInstallerRaceTest {
     fun `a pack installed after the last one was removed puts the card back on Installed`() = runTest {
         val engine = EngineCatalog.byName(VoicePackCatalog.VITS_MARMALADE_ENGINE)!!
         val (first, firstArchive) = pack()
-        val (second, secondArchive) = pack(VoicePackCatalog.SV_NST_MEDIUM)
+        val (second, secondArchive) = pack(VoicePackCatalog.ZH_CHAOWEN_MEDIUM)
         fetcher.payloads[first.archive.url] = firstArchive
         fetcher.payloads[second.archive.url] = secondArchive
         assertTrue(installer.installPackBasedEngine(engine, first) {}.isSuccess)
@@ -273,7 +278,7 @@ class EngineInstallerRaceTest {
     fun `removing one of two packs leaves the engine installed`() = runTest {
         val engine = EngineCatalog.byName(VoicePackCatalog.VITS_MARMALADE_ENGINE)!!
         val (first, firstArchive) = pack()
-        val (second, secondArchive) = pack(VoicePackCatalog.SV_NST_MEDIUM)
+        val (second, secondArchive) = pack(VoicePackCatalog.ZH_CHAOWEN_MEDIUM)
         fetcher.payloads[first.archive.url] = firstArchive
         fetcher.payloads[second.archive.url] = secondArchive
         assertTrue(installer.installPackBasedEngine(engine, first) {}.isSuccess)
@@ -380,7 +385,7 @@ class EngineInstallerRaceTest {
 
         val engine = File(crashed, "engines/${descriptor.name}")
         assertFalse("the new install is in place", File(engine, OLD_MARKER).exists())
-        assertTrue(File(engine, "planner.onnx").isFile)
+        assertTrue(File(engine, "flow_lm_main.onnx").isFile)
         assertFalse("the old copy is swept", File(crashed, "engines/${descriptor.name}.old").exists())
         assertEquals(InstallState.Installed, restarted.verifyAgainst(descriptor))
     }
@@ -409,9 +414,9 @@ class EngineInstallerRaceTest {
         assertTrue(installer.install(descriptor) {}.isSuccess)
         File(filesDir, "engines/${descriptor.name}/$OLD_MARKER").writeText("old")
         // A bundle whose sha256 matches its catalog entry, but with a graph missing.
-        val malformed = buildArchive(EngineInstallerTest.KITTEN_LAYOUT - "gen.onnx", EngineInstallerTest.ARCHIVE_ROOT)
+        val malformed = buildArchive(EngineInstallerTest.BUNDLE_LAYOUT - "flow_lm_main.onnx", EngineInstallerTest.ARCHIVE_ROOT)
         val update = descriptor.copy(
-            archive = descriptor.archive.copy(url = "https://test/kitten-direct/v2.tar.bz2", sha256 = sha256Hex(malformed), sizeBytes = malformed.size.toLong()),
+            archive = descriptor.archive.copy(url = "https://test/pocket-tts-en/v2.tar.bz2", sha256 = sha256Hex(malformed), sizeBytes = malformed.size.toLong()),
         )
         fetcher.payloads[update.archive.url] = malformed
 
@@ -421,7 +426,7 @@ class EngineInstallerRaceTest {
         assertTrue(installer.state(descriptor.name).value is InstallState.Failed)
         val engine = File(filesDir, "engines/${descriptor.name}")
         assertTrue("the old install is gone", File(engine, OLD_MARKER).isFile)
-        assertTrue(File(engine, "gen.onnx").isFile)
+        assertTrue(File(engine, "flow_lm_main.onnx").isFile)
         assertFalse(File(filesDir, "engines/${descriptor.name}.old").exists())
         assertFalse(File(filesDir, "engines/${descriptor.name}.tmp").exists())
         assertEquals(InstallState.Installed, installer.verifyAgainst(descriptor))
@@ -495,25 +500,25 @@ class EngineInstallerRaceTest {
         const val OLD_MARKER = "old-install-marker"
     }
 
-    /** A KittenDirect bundle (the layout check routes by this name) and its archive bytes. */
+    /** An English Pocket bundle (the layout check routes by this name) and its archive bytes. */
     private fun bundle(): Pair<EngineDescriptor, ByteArray> {
-        val archive = buildArchive(EngineInstallerTest.KITTEN_LAYOUT, EngineInstallerTest.ARCHIVE_ROOT)
+        val archive = buildArchive(EngineInstallerTest.BUNDLE_LAYOUT, EngineInstallerTest.ARCHIVE_ROOT)
         val descriptor = EngineDescriptor(
-            name = "kitten-direct-v0_8",
-            displayName = "Kitten",
-            descriptionRes = R.string.engine_kitten_desc,
+            name = EngineInstallerTest.ENGINE_NAME,
+            displayName = "Pocket TTS",
+            descriptionRes = R.string.engine_pocket_desc,
             downloadSizeBytes = archive.size.toLong(),
             installedSizeBytes = archive.size * 2L,
             isRecommended = false,
             archive = EngineArchive(
-                url = "https://test/kitten-direct/bundle.tar.bz2",
+                url = "https://test/pocket-tts-en/bundle.tar.bz2",
                 sha256 = sha256Hex(archive),
                 sizeBytes = archive.size.toLong(),
                 archiveRoot = EngineInstallerTest.ARCHIVE_ROOT,
             ),
             licenseNotice = "n/a",
-            licenseSummaryRes = R.string.engine_kitten_license,
-            taglineRes = R.string.engine_kitten_tagline,
+            licenseSummaryRes = R.string.engine_pocket_license,
+            taglineRes = R.string.engine_pocket_tagline,
             speedTier = SpeedTier.FAST,
             quality = QualityGrade.GOOD,
             languageCodes = listOf("en"),
@@ -522,7 +527,7 @@ class EngineInstallerRaceTest {
     }
 
     /** A VITS pack under a real catalog id (so `uninstall` resolves its paths) and its bytes. */
-    private fun pack(base: VoicePack = VoicePackCatalog.UK_LADA_X_LOW): Pair<VoicePack, ByteArray> {
+    private fun pack(base: VoicePack = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM): Pair<VoicePack, ByteArray> {
         val root = "${base.id}/"
         val archive = buildArchive(
             mapOf(

@@ -4,13 +4,11 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.marmalade.tts.R
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.engine.EnginePhaseTimings
 import app.marmalade.tts.engine.PhaseSpan
 import app.marmalade.tts.engine.PocketEngine
-import app.marmalade.tts.engine.kitten.KittenDirectEngine
 import app.marmalade.tts.engine.vits.VitsDirectEngine
 import app.marmalade.tts.engine.TtsEngine
 import app.marmalade.tts.install.EngineCatalog
@@ -44,7 +42,6 @@ import kotlinx.coroutines.withContext
 
 @HiltViewModel
 class BenchmarkViewModel @Inject constructor(
-    private val kittenDirect: KittenDirectEngine,
     private val pocket: PocketEngine,
     private val vits: VitsDirectEngine,
     @ApplicationContext private val appContext: Context,
@@ -60,7 +57,6 @@ class BenchmarkViewModel @Inject constructor(
      * all it takes to make it benchable.
      */
     private val engineHandles: Map<String, Pair<TtsEngine, String>> = mapOf(
-        KittenDirectVoiceCatalog.ENGINE to (kittenDirect to KittenDirectVoiceCatalog.DEFAULT_VOICE_ID),
         PocketVoiceCatalog.ENGINE to (pocket to PocketVoiceCatalog.DEFAULT_VOICE_ID),
         VitsVoiceCatalog.ENGINE to (vits to VitsVoiceCatalog.DEFAULT_VOICE_ID),
     )
@@ -339,7 +335,7 @@ data class BenchmarkResult(
 //
 // Pocket's `max_token_per_chunk = 50` means Medium + Long will skip words
 // or mangle output until the sentence chunker lands (Pocket can natively
-// only handle the Short preset). Kitten handles arbitrary lengths natively.
+// only handle the Short preset).
 //
 // Picked text: John 3:16 / Psalm 23 / 1 Corinthians 13. Public-domain
 // (KJV), familiar enough for ear-testing across many runs, varied

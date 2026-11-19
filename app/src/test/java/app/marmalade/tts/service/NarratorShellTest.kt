@@ -83,14 +83,14 @@ class NarratorShellTest {
         assertEquals(Outcome.Failed(FailureKind.FOCUS_DENIED, "audio focus denied"), shot.outcome.getCompleted())
         assertFalse(h.ui().onAir)
         assertEquals(null, ServiceUi.errorToPost(h.state, lastPostedId = null))
-        assertTrue(h.kitten.renders.isEmpty())
+        assertTrue(h.engine.renders.isEmpty())
         h.narrator.close()
     }
 
     @Test
     fun `a UI-less share that fails gets one notification`() = runTest {
         val h = harness()
-        h.kitten.installed = false
+        h.engine.installed = false
         val shot = h.narrator.speakOneShot(OneShotRequest(paragraph(1), OneShotVoice.LanguageAware(), Origin.External))
         h.runUntil { shot.outcome.isCompleted }
 
@@ -106,7 +106,7 @@ class NarratorShellTest {
     @Test
     fun `an in-app one-shot's failure is left to its screen`() = runTest {
         val h = harness()
-        h.kitten.installed = false
+        h.engine.installed = false
         val shot = h.narrator.speakOneShot(OneShotRequest(paragraph(1), OneShotVoice.LanguageAware(), Origin.InApp))
         h.runUntil { shot.outcome.isCompleted }
 

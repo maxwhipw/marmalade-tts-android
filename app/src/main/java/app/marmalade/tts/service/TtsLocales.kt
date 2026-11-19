@@ -92,7 +92,7 @@ internal object TtsLocales {
      * when it has that voice: Kyutai's Pocket languages have English Pocket's
      * voices, so a user who reads in Pocket's Jenny hears Jenny in German
      * too (Hindi and Japanese have their own voices, so they start at their
-     * first). English Pocket is English's own Pocket (#171), ahead of Kitten,
+     * first). English Pocket is English's own Pocket (#171)
      * and speaks [PocketVoiceCatalog.ENGLISH_DEFAULT_KEY] unless there's a
      * Pocket voice to keep; with one (a Pocket German primary reading
      * English) it keeps that voice.

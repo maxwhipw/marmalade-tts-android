@@ -3,7 +3,7 @@ package app.marmalade.tts.ui.screen
 import androidx.lifecycle.SavedStateHandle
 import app.marmalade.tts.audio.SpeechPlayer
 import app.marmalade.tts.data.CloudApiVoiceCatalog
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
+import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.VoiceLatencySource
@@ -38,51 +38,51 @@ class VoicePickerViewModelTest {
 
     @Test
     fun selectVoiceWritesToSettings() = runTest {
-        val settings = FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         val vm = newViewModel(settings = settings)
 
-        vm.selectVoice("kitten-direct-v0_8:Kiki")
+        vm.selectVoice("pocket-tts-en-v2026_04:stephen")
 
-        assertEquals("kitten-direct-v0_8:Kiki", settings.defaultVoiceId.first())
+        assertEquals("pocket-tts-en-v2026_04:stephen", settings.defaultVoiceId.first())
     }
 
     @Test
     fun selectedIdReflectsCurrentSetting() = runTest {
-        val settings = FakeSettings(initialId = "kitten-direct-v0_8:Leo")
+        val settings = FakeSettings(initialId = "pocket-tts-en-v2026_04:javert")
         val vm = newViewModel(settings = settings)
 
         // stateIn(Eagerly) + an UnconfinedTestDispatcher means the first
         // emission has already landed by the time we read .value.
-        assertEquals("kitten-direct-v0_8:Leo", vm.selectedId.value)
+        assertEquals("pocket-tts-en-v2026_04:javert", vm.selectedId.value)
     }
 
     @Test
     fun previewSendsCannedPhraseThroughPlayer() = runTest {
         val player = RecordingPlayer()
-        val settings = FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         val vm = newViewModel(settings = settings, player = player)
 
-        vm.togglePreview(bella)
+        vm.togglePreview(mary)
 
         assertEquals(1, player.calls.size)
         val (text, voiceId) = player.calls.single()
-        assertEquals("kitten-direct-v0_8:Bella", voiceId)
+        assertEquals("pocket-tts-en-v2026_04:mary", voiceId)
         // Phrase contains the voice's name so the user hears who is speaking.
-        assertTrue("expected name in '$text'", text.contains("Bella"))
+        assertTrue("expected name in '$text'", text.contains("Mary"))
         // As a preview, so the APK's audition sample can stand in (#204).
         assertEquals(listOf(text), player.previews)
     }
 
     // -- Sample play/stop and the cloud guard (#88) ----------------------------
 
-    private val bella = KittenDirectVoiceCatalog.voices.first { it.displayName == "Bella" }
-    private val leo = KittenDirectVoiceCatalog.voices.first { it.displayName == "Leo" }
+    private val mary = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("mary") }
+    private val javert = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("javert") }
 
     /** A VM whose samples play until stopped, so Playing is observable. */
     private fun previewingViewModel(player: RecordingPlayer): VoicePickerViewModel {
         player.holdUntilCancel = true
         return newViewModel(
-            settings = FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID),
+            settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID),
             player = player,
         )
     }
@@ -92,10 +92,10 @@ class VoicePickerViewModelTest {
         val player = RecordingPlayer()
         val vm = previewingViewModel(player)
 
-        vm.togglePreview(bella)
-        assertEquals(PreviewState.Playing(bella.id), vm.previewState.value)
+        vm.togglePreview(mary)
+        assertEquals(PreviewState.Playing(mary.id), vm.previewState.value)
         val cancelsBefore = player.cancelCount
-        vm.togglePreview(bella)
+        vm.togglePreview(mary)
 
         assertEquals(PreviewState.Idle, vm.previewState.value)
         assertEquals(cancelsBefore + 1, player.cancelCount)
@@ -107,22 +107,22 @@ class VoicePickerViewModelTest {
         val player = RecordingPlayer()
         val vm = previewingViewModel(player)
 
-        vm.togglePreview(bella)
+        vm.togglePreview(mary)
         val cancelsBefore = player.cancelCount
-        vm.togglePreview(leo)
+        vm.togglePreview(javert)
 
-        assertEquals(PreviewState.Playing(leo.id), vm.previewState.value)
-        assertTrue("Bella's sample is cancelled", player.cancelCount > cancelsBefore)
-        assertEquals(listOf(bella.id, leo.id), player.calls.map { it.voiceId })
+        assertEquals(PreviewState.Playing(javert.id), vm.previewState.value)
+        assertTrue("Mary's sample is cancelled", player.cancelCount > cancelsBefore)
+        assertEquals(listOf(mary.id, javert.id), player.calls.map { it.voiceId })
     }
 
     @Test
     fun `picking a voice stops its sample`() = runTest {
         val player = RecordingPlayer()
         val vm = previewingViewModel(player)
-        vm.togglePreview(bella)
+        vm.togglePreview(mary)
 
-        vm.selectVoice(leo.id)
+        vm.selectVoice(javert.id)
 
         assertEquals(PreviewState.Idle, vm.previewState.value)
     }
@@ -134,7 +134,7 @@ class VoicePickerViewModelTest {
         val vm = previewingViewModel(player)
 
         assertFalse(vm.canPreview(PICKER_CLOUD_VOICE))
-        assertTrue(vm.canPreview(bella))
+        assertTrue(vm.canPreview(mary))
         vm.togglePreview(PICKER_CLOUD_VOICE)
 
         assertTrue("nothing may reach a provider", player.calls.isEmpty())
@@ -149,7 +149,7 @@ class VoicePickerViewModelTest {
         val vm = previewingViewModel(player)
 
         vm.stopPreview()
-        vm.selectVoice(leo.id)
+        vm.selectVoice(javert.id)
 
         assertEquals(0, player.cancelCount)
     }
@@ -162,7 +162,7 @@ class VoicePickerViewModelTest {
         // The installed pack is the released one, so this holds in both
         // flavors. Developer mode is on so that, in F-Droid, the release gate
         // isn't what hides the other packs' voices: only the disk check is.
-        val settings = FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         settings.setShowDeveloperEngines(true)
         val vm = newViewModel(
             settings = settings,
@@ -183,32 +183,32 @@ class VoicePickerViewModelTest {
 
     @Test
     fun `installing a multi-speaker pack lists every one of its speakers`() = runTest {
-        // Every multi-speaker pack is still unreleased, which the Play build
+        // The multi-speaker pack is unreleased, which the Play build
         // never lists, developer mode or not. The released pack installed
         // beside it gives the list something to show in both flavors, so the
         // test can wait for the probe and then check the flavor's rule.
-        val settings = FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         settings.setShowDeveloperEngines(true)
         val vm = newViewModel(
             settings = settings,
             voices = VitsVoiceCatalog.voices,
             installer = PickerFakeInstaller(
                 installedEngines = setOf(VitsVoiceCatalog.ENGINE),
-                installedPacks = setOf(RELEASED_PACK, "kk-issai-high"),
+                installedPacks = setOf(RELEASED_PACK, MULTI_SPEAKER_PACK),
             ),
         )
 
         val listed = vm.voices.first { it.isNotEmpty() }
 
-        val kazakh = listed.filter { VitsVoiceCatalog.packIdOf(it.id) == "kk-issai-high" }
-        val expectedKazakh = if (VoicePackCatalog.showsUnreleased(showDeveloper = true)) 6 else 0
-        assertEquals(expectedKazakh, kazakh.size)
-        assertEquals(1 + expectedKazakh, listed.size)
+        val ukrainian = listed.filter { VitsVoiceCatalog.packIdOf(it.id) == MULTI_SPEAKER_PACK }
+        val expectedUkrainian = if (VoicePackCatalog.showsUnreleased(showDeveloper = true)) 3 else 0
+        assertEquals(expectedUkrainian, ukrainian.size)
+        assertEquals(1 + expectedUkrainian, listed.size)
     }
 
     @Test
     fun `an installed engine with no packs lists no voices at all`() = runTest {
-        val settings = FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         settings.setShowDeveloperEngines(true)
         val vm = newViewModel(
             settings = settings,
@@ -229,7 +229,7 @@ class VoicePickerViewModelTest {
     private fun newViewModel(
         settings: SettingsRepository,
         player: SpeechPlayer = RecordingPlayer(),
-        voices: List<VoiceMeta> = KittenDirectVoiceCatalog.voices,
+        voices: List<VoiceMeta> = PocketVoiceCatalog.voices,
         installer: EngineInstaller = PickerFakeInstaller(),
     ): VoicePickerViewModel {
         val dao = FakeDao(voices = voices)
@@ -248,7 +248,7 @@ class VoicePickerViewModelTest {
 
     @Test
     fun `tree groups the installed voices under their engine`() = runTest {
-        val vm = newViewModel(settings = FakeSettings(initialId = "kitten-direct-v0_8:Kiki"))
+        val vm = newViewModel(settings = FakeSettings(initialId = "pocket-tts-en-v2026_04:stephen"))
 
         val tree = vm.voiceTree.first { it.isNotEmpty() }
 
@@ -256,12 +256,12 @@ class VoicePickerViewModelTest {
         // the degenerate one the drill-down skips.
         assertEquals(1, tree.size)
         assertTrue(tree.single().models.size == 1)
-        assertEquals(KittenDirectVoiceCatalog.voices.size, tree.single().voiceCount)
+        assertEquals(PocketVoiceCatalog.voices.size, tree.single().voiceCount)
     }
 
     @Test
     fun `drilling into a single-model source lands straight on its voices`() = runTest {
-        val vm = newViewModel(settings = FakeSettings(initialId = "kitten-direct-v0_8:Kiki"))
+        val vm = newViewModel(settings = FakeSettings(initialId = "pocket-tts-en-v2026_04:stephen"))
         val source = vm.voiceTree.first { it.isNotEmpty() }.single()
 
         vm.selectSource(source.name)
@@ -274,7 +274,7 @@ class VoicePickerViewModelTest {
 
     @Test
     fun `back unwinds a skipped model level in one step`() = runTest {
-        val vm = newViewModel(settings = FakeSettings(initialId = "kitten-direct-v0_8:Kiki"))
+        val vm = newViewModel(settings = FakeSettings(initialId = "pocket-tts-en-v2026_04:stephen"))
         val source = vm.voiceTree.first { it.isNotEmpty() }.single()
         vm.selectSource(source.name)
 
@@ -290,10 +290,10 @@ class VoicePickerViewModelTest {
 
     @Test
     fun `search clears before the hierarchy unwinds`() = runTest {
-        val vm = newViewModel(settings = FakeSettings(initialId = "kitten-direct-v0_8:Kiki"))
+        val vm = newViewModel(settings = FakeSettings(initialId = "pocket-tts-en-v2026_04:stephen"))
         val source = vm.voiceTree.first { it.isNotEmpty() }.single()
         vm.selectSource(source.name)
-        vm.onQueryChange("bel")
+        vm.onQueryChange("mar")
 
         assertTrue(vm.drillBack())
 
@@ -303,7 +303,10 @@ class VoicePickerViewModelTest {
 
     private companion object {
         /** The one pack every flavor lists, developer mode or not. */
-        val RELEASED_PACK = VoicePackCatalog.EN_JENNY_DIOCO_MEDIUM.id
+        val RELEASED_PACK = VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id
+
+        /** The one multi-speaker pack (three speakers), unreleased. */
+        val MULTI_SPEAKER_PACK = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id
     }
 }
 
@@ -315,7 +318,7 @@ class VoicePickerViewModelTest {
  * installer (which needs disk + DI scaffolding).
  */
 private class PickerFakeInstaller(
-    private val installedEngines: Set<String> = setOf("kitten-direct-v0_8"),
+    private val installedEngines: Set<String> = setOf(PocketVoiceCatalog.ENGINE),
     /**
      * Voice packs that should report installed. A pack-based engine verifies as
      * installed as soon as one pack is present, so the two sets are
@@ -333,6 +336,14 @@ private class PickerFakeInstaller(
 
     override suspend fun verifyPack(packId: String): InstallState =
         if (packId in installedPacks) InstallState.Installed else InstallState.NotInstalled
+
+    /** A complete English Pocket download when Pocket is installed. */
+    override suspend fun pocketVoiceKeys(): Set<String> =
+        if (PocketVoiceCatalog.ENGINE in installedEngines) {
+            PocketVoiceCatalog.voices.mapTo(HashSet()) { it.id.substringAfter(':') }
+        } else {
+            emptySet()
+        }
 }
 
 /** A cloud voice row; [VoicePathResolver] recognises it from the id alone. */

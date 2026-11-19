@@ -1,37 +1,5 @@
 {
   "rows": {
-    "kitten-direct-v0_8:Leo@1": {
-      "first_sound_ms": 355,
-      "render_rtf": 0.217,
-      "longest_stall_ms": 0,
-      "longest_wait_ms": 0,
-      "build": "app.marmalade.tts.rc 1.3.4 (10030040)",
-      "measured": "2026-11-11"
-    },
-    "kitten-direct-v0_8:Leo@1.25": {
-      "first_sound_ms": 395,
-      "render_rtf": 0.252,
-      "longest_stall_ms": 0,
-      "longest_wait_ms": 0,
-      "build": "app.marmalade.tts.rc 1.3.4 (10030040)",
-      "measured": "2026-11-11"
-    },
-    "kitten-direct-v0_8:Leo@1.5": {
-      "first_sound_ms": 245,
-      "render_rtf": 0.275,
-      "longest_stall_ms": 0,
-      "longest_wait_ms": 0,
-      "build": "app.marmalade.tts.rc 1.3.4 (10030040)",
-      "measured": "2026-11-11"
-    },
-    "kitten-direct-v0_8:Leo@2": {
-      "first_sound_ms": 310,
-      "render_rtf": 0.348,
-      "longest_stall_ms": 0,
-      "longest_wait_ms": 0,
-      "build": "app.marmalade.tts.rc 1.3.4 (10030040)",
-      "measured": "2026-11-11"
-    },
     "pocket-tts-de:alba@1": {
       "first_sound_ms": 357,
       "render_rtf": 0.344,
@@ -319,38 +287,6 @@
       "longest_wait_ms": 0,
       "build": "app.marmalade.tts.rc 1.3.4 (10030040)",
       "measured": "2026-11-11"
-    },
-    "vits-marmalade-v1:en-jenny_dioco-medium@1": {
-      "first_sound_ms": 108,
-      "render_rtf": 0.074,
-      "longest_stall_ms": 0,
-      "longest_wait_ms": 0,
-      "build": "app.marmalade.tts.rc 1.2.0 (10020000)",
-      "measured": "2026-10-14"
-    },
-    "vits-marmalade-v1:en-jenny_dioco-medium@1.25": {
-      "first_sound_ms": 134,
-      "render_rtf": 0.095,
-      "longest_stall_ms": 0,
-      "longest_wait_ms": 0,
-      "build": "app.marmalade.tts.rc 1.2.0 (10020000)",
-      "measured": "2026-10-14"
-    },
-    "vits-marmalade-v1:en-jenny_dioco-medium@1.5": {
-      "first_sound_ms": 109,
-      "render_rtf": 0.11,
-      "longest_stall_ms": 0,
-      "longest_wait_ms": 132,
-      "build": "app.marmalade.tts.rc 1.2.0 (10020000)",
-      "measured": "2026-10-14"
-    },
-    "vits-marmalade-v1:en-jenny_dioco-medium@2": {
-      "first_sound_ms": 98,
-      "render_rtf": 0.14,
-      "longest_stall_ms": 0,
-      "longest_wait_ms": 207,
-      "build": "app.marmalade.tts.rc 1.2.0 (10020000)",
-      "measured": "2026-10-14"
     },
     "vits-marmalade-v1:zh-chaowen-medium@1": {
       "first_sound_ms": 375,

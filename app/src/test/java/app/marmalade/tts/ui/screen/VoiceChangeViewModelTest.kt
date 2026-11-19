@@ -1,7 +1,7 @@
 package app.marmalade.tts.ui.screen
 
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.RetiredKitten
 import app.marmalade.tts.data.RetiredKokoro
 import app.marmalade.tts.data.RetiredVoiceMove
 import app.marmalade.tts.data.VitsVoiceCatalog
@@ -112,20 +112,23 @@ class VoiceChangeViewModelTest {
         assertEquals(listOf(PocketVoiceCatalog.ENGINE), installer.installs)
     }
 
-    /** #171: Kitten installed, no Pocket; the voice is on Rosie meanwhile and waits on Mary. */
+    /**
+     * #171: a record 1.3.x wrote with Kitten installed and no Pocket: the
+     * voice was on Kitten's Rosie meanwhile and waits on Mary. (No fallback
+     * is on another engine since #235; the card still reads such a record.)
+     */
     @Test
     fun `a voice on a fallback is offered its intended engine, which the card watches`() = runTest {
         val files = tempFolder.newFolder()
-        File(files, "engines/${KittenDirectVoiceCatalog.ENGINE}").mkdirs()
-        val rosie = KittenDirectVoiceCatalog.voiceId("Rosie")
+        val rosie = RetiredKitten.voiceId("Rosie")
         val settings = FakeSettings(initialId = alba)
         settings.addRetiredVoiceMoves(
             listOf(RetiredVoiceMove("Reading", RetiredKokoro.voiceId("af_bella"), rosie, PocketVoiceCatalog.voiceId("mary"))),
         )
         val vm = VoiceChangeViewModel(
             settings = settings,
-            aliasDao = FakeAliasDao(listOf(reading.copy(engine = KittenDirectVoiceCatalog.ENGINE, voiceId = rosie))),
-            voiceDao = FakeDao(PocketVoiceCatalog.voices + KittenDirectVoiceCatalog.voices),
+            aliasDao = FakeAliasDao(listOf(reading.copy(engine = RetiredKitten.ENGINE, voiceId = rosie))),
+            voiceDao = FakeDao(PocketVoiceCatalog.voices),
             installer = RecordingInstaller(files),
         )
 
@@ -136,34 +139,47 @@ class VoiceChangeViewModelTest {
         assertEquals(InstallState.NotInstalled, ui.installStates[PocketVoiceCatalog.ENGINE])
     }
 
-    /** #173: VITS installed with its English pack, not Chaowen's; Download installs the pack, not the engine. */
+    /** #173: VITS installed with its Ukrainian pack, not Chaowen's; Download installs the pack, not the engine. */
     @Test
     fun `a voice waiting on a missing pack is offered the pack, and Download installs it`() = runTest {
         val files = tempFolder.newFolder()
-        File(files, "engines/${KittenDirectVoiceCatalog.ENGINE}").mkdirs()
-        File(files, "engines/${VitsVoiceCatalog.ENGINE}/packs/${VoicePackCatalog.EN_JENNY_DIOCO_MEDIUM.id}").mkdirs()
-        val rosie = KittenDirectVoiceCatalog.voiceId("Rosie")
+        File(files, "engines/${VitsVoiceCatalog.ENGINE}/packs/${VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id}").mkdirs()
         val chaowen = VoicePackCatalog.ZH_CHAOWEN_MEDIUM
-        val settings = FakeSettings(initialId = rosie)
-        settings.addRetiredVoiceMoves(
-            listOf(RetiredVoiceMove("Reading", RetiredKokoro.voiceId("zf_xiaobei"), rosie, VitsVoiceCatalog.voiceId(chaowen.id))),
-        )
+        val chaowenVoice = VitsVoiceCatalog.voiceId(chaowen.id)
+        val settings = FakeSettings(initialId = alba)
+        // No fallback for Mandarin (#235): the alias is on Chaowen, which can't speak until its pack arrives.
+        settings.addRetiredVoiceMoves(listOf(RetiredVoiceMove("Reading", RetiredKokoro.voiceId("zf_xiaobei"), chaowenVoice)))
         val installer = RecordingInstaller(files)
         val vm = VoiceChangeViewModel(
             settings = settings,
-            aliasDao = FakeAliasDao(listOf(reading.copy(engine = KittenDirectVoiceCatalog.ENGINE, voiceId = rosie))),
-            voiceDao = FakeDao(KittenDirectVoiceCatalog.voices),
+            aliasDao = FakeAliasDao(listOf(reading.copy(engine = VitsVoiceCatalog.ENGINE, voiceId = chaowenVoice))),
+            voiceDao = FakeDao(VitsVoiceCatalog.voices),
             installer = installer,
         )
 
         val ui = vm.ui.first { it != null }!!
         assertEquals(listOf(chaowen.id), ui.notice.downloads.map { it.key })
         assertEquals(listOf(chaowen.archive.sizeBytes), ui.notice.downloads.map { it.sizeBytes })
-        assertEquals(chaowen.displayName, ui.notice.lines.single().intendedEngineName)
-        assertEquals(true, ui.notice.lines.single().intendedInPack)
+        assertEquals(listOf(false), ui.notice.downloads.map { it.speaksMeanwhile })
+        assertNull(ui.notice.lines.single().intendedEngineName)
         assertEquals(InstallState.NotInstalled, ui.installStates[chaowen.id])
 
         vm.download(chaowen.id)
         assertEquals(listOf("pack:${chaowen.id}"), installer.installs)
+    }
+
+    /** #235: a 1.3.x default voice on Kitten moved to Mary; the card says Kitten left, not that a voice was removed. */
+    @Test
+    fun `a move off Kitten carries the engine reason`() = runTest {
+        val files = tempFolder.newFolder()
+        File(files, "engines/${PocketVoiceCatalog.ENGINE}").mkdirs()
+        val mary = PocketVoiceCatalog.voiceId("mary")
+        val settings = FakeSettings(initialId = mary)
+        settings.addRetiredVoiceMoves(listOf(RetiredVoiceMove(null, RetiredKitten.voiceId("Bella"), mary)))
+        val vm = viewModel(settings, RecordingInstaller(files))
+
+        val ui = vm.ui.first { it != null }!!
+        assertEquals(setOf(VoiceChangeReason.ENGINE), ui.notice.reasons)
+        assertEquals(listOf("Mary"), ui.notice.lines.map { it.voiceName })
     }
 }

@@ -4,7 +4,8 @@ package app.marmalade.tts.engine
  * A streaming engine's cost per slice as `fixed + perFrame × frames`, fitted
  * to its last few slices: Pocket's decoder (on the 6a a 6-frame slice cost
  * ~210 ms and a 46-frame one ~1100 ms: a fixed cost per run dominates small
- * slices), and Kokoro's and Kitten's generators (#54, ~120 ms per call).
+ * slices); Kokoro's and Kitten's generators were the other case until
+ * #209 and #235 (#54, ~120 ms per call).
  * Until the sizes seen span [MIN_SPREAD] frames it charges the observed ms
  * per frame to every frame, which over-estimates bigger slices: an earlier
  * cut, never a later one. (A line through a 6- and a 7-frame slice tilted

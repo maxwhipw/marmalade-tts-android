@@ -25,15 +25,7 @@ class VoicePackCatalogTest {
     fun catalogContainsExactlyTheShippedPacks() {
         assertEquals(
             listOf(
-                "uk-lada-x_low",
-                "is-bui-medium",
-                "is-salka-medium",
-                "is-steinn-medium",
-                "is-ugla-medium",
-                "sv-nst-medium",
-                "kk-issai-high",
                 "uk-ukrainian_tts-medium",
-                "en-jenny_dioco-medium",
                 "zh-chaowen-medium",
             ),
             VoicePackCatalog.all.map { it.id },
@@ -41,36 +33,45 @@ class VoicePackCatalogTest {
     }
 
     @Test
+    fun theEspeakPacksAndJennyAreGone() {
+        // #235: the espeak-mode packs left with espeak, and Jenny (Dioco) with
+        // them. Their ids survive only as retirements (VitsVoiceCatalog).
+        for (id in VitsVoiceCatalog.ENGINE_RETIRED_PACK_IDS) {
+            assertNull("$id must not be in the catalog", VoicePackCatalog.byId(id))
+            assertTrue(id in VitsVoiceCatalog.RETIRED_PACK_IDS)
+        }
+        assertTrue(VitsVoiceCatalog.JENNY_PACK_ID in VitsVoiceCatalog.ENGINE_RETIRED_PACK_IDS)
+        assertTrue("uk-lada-x_low" in VitsVoiceCatalog.ENGINE_RETIRED_PACK_IDS)
+    }
+
+    @Test
     fun aSingleSpeakerPackKeepsItsBarePackIdAsTheVoiceKey() {
-        // Non-negotiable: `uk-lada-x_low` already shipped, and user aliases
-        // store the voice id. A `#0` suffix would orphan every one of them.
-        val lada = VoicePackCatalog.UK_LADA_X_LOW
-        assertEquals(1, lada.voices.size)
-        assertEquals("uk-lada-x_low", lada.voices.single().voiceKey)
-        assertEquals(0, lada.voices.single().sid)
-        assertEquals(lada.displayName, lada.voices.single().displayName)
+        // Non-negotiable: user aliases store the voice id, and single-speaker
+        // ids shipped bare (`uk-lada-x_low`, Jenny). A `#0` suffix would
+        // orphan every one of them.
+        val chaowen = VoicePackCatalog.ZH_CHAOWEN_MEDIUM
+        assertEquals(1, chaowen.voices.size)
+        assertEquals("zh-chaowen-medium", chaowen.voices.single().voiceKey)
+        assertEquals(0, chaowen.voices.single().sid)
+        assertEquals(chaowen.displayName, chaowen.voices.single().displayName)
         // …and the suffixed form is NOT a synonym for it.
-        assertNull(VoicePackCatalog.voiceByKey(ENGINE, "uk-lada-x_low#0"))
+        assertNull(VoicePackCatalog.voiceByKey(ENGINE, "zh-chaowen-medium#0"))
     }
 
     @Test
     fun aMultiSpeakerPackKeysEachSpeakerByItsSid() {
-        val issai = VoicePackCatalog.KK_ISSAI_HIGH
-        assertEquals(6, issai.voices.size)
+        val ukrainian = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM
         assertEquals(
             listOf(
-                "kk-issai-high#0",
-                "kk-issai-high#1",
-                "kk-issai-high#2",
-                "kk-issai-high#3",
-                "kk-issai-high#4",
-                "kk-issai-high#5",
+                "uk-ukrainian_tts-medium#0",
+                "uk-ukrainian_tts-medium#1",
+                "uk-ukrainian_tts-medium#2",
             ),
-            issai.voices.map { it.voiceKey },
+            ukrainian.voices.map { it.voiceKey },
         )
         // Each voice must carry its pack's language + rate, not the default.
-        for (voice in issai.voices) {
-            assertEquals("kk-KZ", voice.languageCode)
+        for (voice in ukrainian.voices) {
+            assertEquals("uk-UA", voice.languageCode)
             assertEquals(22_050, voice.sampleRate)
         }
     }
@@ -80,14 +81,15 @@ class VoicePackCatalogTest {
         for (voice in VoicePackCatalog.voicesForEngine(ENGINE)) {
             assertEquals(voice, VoicePackCatalog.voiceByKey(ENGINE, voice.voiceKey))
         }
-        // The named Kazakh speakers, by the sids the checkpoint actually uses
-        // (VitsPackConfigTest pins these against the real config).
-        val iseke = VoicePackCatalog.voiceByKey(ENGINE, "kk-issai-high#1")!!
-        assertEquals("kk-issai-high", iseke.packId)
-        assertEquals(1, iseke.sid)
-        assertEquals("Iseke (Kazakh)", iseke.displayName)
-        assertEquals("male", iseke.gender)
-        assertEquals("Raya (Kazakh)", VoicePackCatalog.voiceByKey(ENGINE, "kk-issai-high#3")!!.displayName)
+        // The named Ukrainian speakers, by the sids the checkpoint actually
+        // uses (VitsPackConfigTest pins these against the real config).
+        val mykyta = VoicePackCatalog.voiceByKey(ENGINE, "uk-ukrainian_tts-medium#1")!!
+        assertEquals("uk-ukrainian_tts-medium", mykyta.packId)
+        assertEquals(1, mykyta.sid)
+        assertEquals("Mykyta (Ukrainian)", mykyta.displayName)
+        // The corpus documents no gender, so none is guessed from the name.
+        assertNull(mykyta.gender)
+        assertEquals("Tetiana (Ukrainian)", VoicePackCatalog.voiceByKey(ENGINE, "uk-ukrainian_tts-medium#2")!!.displayName)
     }
 
     @Test
@@ -95,12 +97,14 @@ class VoicePackCatalogTest {
         // The engine turns null into a hard failure. Silently falling back to
         // speaker 0 would render a different person than the user picked.
         for (bad in listOf(
-            "kk-issai-high#6",
-            "kk-issai-high#-1",
-            "kk-issai-high#",
-            "kk-issai-high#01",
-            "kk-issai-high",
+            "uk-ukrainian_tts-medium#3",
+            "uk-ukrainian_tts-medium#-1",
+            "uk-ukrainian_tts-medium#",
+            "uk-ukrainian_tts-medium#01",
+            "uk-ukrainian_tts-medium",
             "no-nvcc-medium#0", // the Norwegian pack, gone since #160
+            "kk-issai-high#1", // the Kazakh pack, gone with espeak in #235
+            "uk-lada-x_low", // likewise
             "not-a-pack#0",
         )) {
             assertNull("'$bad' must not resolve to a voice", VoicePackCatalog.voiceByKey(ENGINE, bad))
@@ -116,16 +120,11 @@ class VoicePackCatalogTest {
     }
 
     @Test
-    fun everyVoiceLabelIsDistinctIncludingTheTwoLadas() {
-        // Two rows reading "Lada (Ukrainian)" in the picker would be
-        // indistinguishable: the same speaker exists in the x_low pack and in
-        // the 3-speaker medium one. The better voice keeps the plain name.
+    fun everyVoiceLabelIsDistinct() {
+        // Two rows with one label in the picker would be indistinguishable.
+        // (The x_low Lada read "Lada (Ukrainian, small)" until #235 removed it.)
         val names = VoicePackCatalog.voicesForEngine(ENGINE).map { it.displayName }
         assertEquals("voice labels must be unique: $names", names.size, names.distinct().size)
-        assertEquals(
-            "Lada (Ukrainian, small)",
-            VoicePackCatalog.voiceByKey(ENGINE, "uk-lada-x_low")!!.displayName,
-        )
         assertEquals(
             "Lada (Ukrainian)",
             VoicePackCatalog.voiceByKey(ENGINE, "uk-ukrainian_tts-medium#0")!!.displayName,
@@ -274,7 +273,7 @@ class VoicePackCatalogTest {
         // would collide with the speaker suffix.
         for (bad in listOf("../evil", "uk:lada", "uk#lada")) {
             val error = runCatching {
-                VoicePackCatalog.UK_LADA_X_LOW.copy(id = bad)
+                VoicePackCatalog.ZH_CHAOWEN_MEDIUM.copy(id = bad)
             }.exceptionOrNull()
             assertTrue(
                 "expected IllegalArgumentException for id '$bad', got $error",
@@ -297,24 +296,23 @@ class VoicePackCatalogTest {
         assertEquals(voices.map { it.sampleRate }, VitsVoiceCatalog.voices.map { it.sampleRate })
         assertEquals(voices.map { it.gender }, VitsVoiceCatalog.voices.map { it.gender })
         assertEquals(voices.map { it.displayName }, VitsVoiceCatalog.voices.map { it.displayName })
-        // 8 single-speaker packs + 6 Kazakh + 3 Ukrainian.
-        assertEquals(17, VitsVoiceCatalog.voices.size)
+        // 3 Ukrainian + Chaowen.
+        assertEquals(4, VitsVoiceCatalog.voices.size)
         assertTrue(
             "the default voice must be one of the catalog's voices",
             VitsVoiceCatalog.voices.any { it.id == VitsVoiceCatalog.DEFAULT_VOICE_ID },
         )
-        // The default voice follows the default pack, which is now the released
-        // one (Jenny), so the engine's own default never points at a staged
-        // developer-only voice.
-        assertEquals("${VitsVoiceCatalog.ENGINE}:en-jenny_dioco-medium", VitsVoiceCatalog.DEFAULT_VOICE_ID)
+        // The default voice follows the default pack, which is the released one
+        // (Chaowen; Jenny until #235), so the engine's own default never points
+        // at a staged developer-only voice.
+        assertEquals("${VitsVoiceCatalog.ENGINE}:zh-chaowen-medium", VitsVoiceCatalog.DEFAULT_VOICE_ID)
     }
 
     @Test
     fun seededSortOrderGroupsTheVoicesByLanguage() {
         // The picker sorts a model's voices by sortOrder, so this is what keeps
-        // the 16 VITS voices from interleaving languages — the two Ukrainian
-        // packs sit at opposite ends of the catalog list and would otherwise
-        // bracket every other language.
+        // the VITS voices from interleaving languages (the two Ukrainian packs
+        // sat at opposite ends of the catalog list until #235).
         val byOrder = VitsVoiceCatalog.voices.sortedBy { it.sortOrder }
         val languageRuns = byOrder.map { it.languageCode }
             .fold(mutableListOf<String>()) { runs, code ->
@@ -323,7 +321,7 @@ class VoicePackCatalogTest {
             }
         assertEquals(
             "each language must appear as ONE contiguous run: $languageRuns",
-            listOf("uk-UA", "is-IS", "sv-SE", "kk-KZ", "en-GB", "zh-CN"),
+            listOf("uk-UA", "zh-CN"),
             languageRuns,
         )
         // Ranks are a dense 0..n-1 permutation — a duplicate would make two
@@ -332,11 +330,9 @@ class VoicePackCatalogTest {
             VitsVoiceCatalog.voices.indices.toList(),
             VitsVoiceCatalog.voices.map { it.sortOrder }.sorted(),
         )
-        // Inside a language, catalog order is preserved (x_low Lada before the
-        // medium pack's three speakers).
+        // Inside a language, catalog order is preserved (speaker order).
         assertEquals(
             listOf(
-                "Lada (Ukrainian, small)",
                 "Lada (Ukrainian)",
                 "Mykyta (Ukrainian)",
                 "Tetiana (Ukrainian)",
@@ -346,44 +342,12 @@ class VoicePackCatalogTest {
     }
 
     @Test
-    fun theEnglishJennyPackCarriesItsLicenseMandatedIdentity() {
-        // The dataset's attribution term requires the voice be named "Jenny
-        // (Dioco)" where practical — a licence condition, not a style choice;
-        // ", VITS" tells it from Pocket's Jenny (#64) — so pin the exact
-        // display name here alongside the download identity a stray edit could
-        // corrupt.
-        val jenny = VoicePackCatalog.EN_JENNY_DIOCO_MEDIUM
-        assertEquals("en-jenny_dioco-medium", jenny.id)
-        assertEquals(ENGINE, jenny.engine)
-        assertEquals("en-GB", jenny.languageCode)
-        assertEquals("Jenny (Dioco, VITS)", jenny.displayName)
-        assertEquals("medium", jenny.qualityTier)
-        assertEquals(QualityGrade.GOOD, jenny.quality)
-        assertEquals(22_050, jenny.sampleRate)
-        // Documented by the dataset README ("Voice is recorded by Jenny.
-        // She's Irish."), not inferred from the name.
-        assertEquals("female", jenny.gender)
-        assertEquals(
-            "56392403ed64cd4f6bb316322904cab04b695cb1324581efd9d3a115c7c9f261",
-            jenny.archive.sha256,
-        )
-        assertEquals(58_419_075L, jenny.archive.sizeBytes)
-        assertEquals(63_542_750L, jenny.installedSizeBytes)
-        // Single speaker → one voice keyed by the bare pack id, and its name is
-        // the mandated one too (this is what the picker actually shows).
-        val voice = jenny.voices.single()
-        assertEquals("en-jenny_dioco-medium", voice.voiceKey)
-        assertEquals(0, voice.sid)
-        assertEquals("Jenny (Dioco, VITS)", voice.displayName)
-        assertEquals("Jenny (Dioco, VITS)", VoicePackCatalog.voiceByKey(ENGINE, jenny.id)!!.displayName)
-    }
-
-    @Test
     fun onlyReviewedPacksAreReleasedToOrdinaryUsers() {
-        // Ship only reviewed packs (Max, 2026-09-22): Jenny (Dioco), and
-        // chaowen, Kokoro's Mandarin replacement (Max, 2026-11-10, #173).
-        // Every other staged pack stays developer-only until Max signs it off.
-        val released = listOf("en-jenny_dioco-medium", "zh-chaowen-medium")
+        // Ship only reviewed packs (Max, 2026-09-22): chaowen, Kokoro's
+        // Mandarin replacement (Max, 2026-11-10, #173); Jenny (Dioco) was the
+        // other until #235. The Ukrainian pack stays developer-only until Max
+        // signs it off.
+        val released = listOf("zh-chaowen-medium")
         assertEquals(released, VoicePackCatalog.releasedForEngine(ENGINE).map { it.id })
         for (pack in VoicePackCatalog.all.filter { it.id !in released }) {
             assertFalse("${pack.id} must not be released yet", pack.released)
@@ -393,12 +357,13 @@ class VoicePackCatalogTest {
     @Test
     fun installingForALanguageFetchesThatLanguagesReleasedPack() {
         assertEquals(VoicePackCatalog.ZH_CHAOWEN_MEDIUM, VoicePackCatalog.packFor(ENGINE, "zh"))
-        assertEquals(VoicePackCatalog.EN_JENNY_DIOCO_MEDIUM, VoicePackCatalog.packFor(ENGINE, "en"))
-        // Cantonese isn't Mandarin, and Icelandic's packs aren't released.
+        // No English pack since Jenny left (#235), Cantonese isn't Mandarin,
+        // and the Ukrainian pack isn't released.
+        assertNull(VoicePackCatalog.packFor(ENGINE, "en"))
         assertNull(VoicePackCatalog.packFor(ENGINE, "yue"))
-        assertNull(VoicePackCatalog.packFor(ENGINE, "is"))
-        // The engine card's own Install still fetches Jenny.
-        assertEquals("en-jenny_dioco-medium", VoicePackCatalog.defaultPackFor(ENGINE)?.id)
+        assertNull(VoicePackCatalog.packFor(ENGINE, "uk"))
+        // The engine card's own Install fetches Chaowen.
+        assertEquals("zh-chaowen-medium", VoicePackCatalog.defaultPackFor(ENGINE)?.id)
     }
 
     @Test

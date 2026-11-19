@@ -21,7 +21,7 @@ import org.junit.Test
 class EngineResidencyTest {
 
     private val vits = "vits"
-    private val kitten = "kitten-direct"
+    private val small = "pocket-small"
     private val pocket = "pocket"
 
     /** Records which engines got released, in order. */
@@ -45,7 +45,7 @@ class EngineResidencyTest {
     private fun residency(released: Releases, sweepScope: CoroutineScope) = EngineResidency(
         releasers = linkedMapOf<String, () -> Unit>(
             vits to { released.names += vits },
-            kitten to { released.names += kitten },
+            small to { released.names += small },
             pocket to { released.names += pocket },
         ),
         keepaliveMode = { mode },
@@ -60,7 +60,7 @@ class EngineResidencyTest {
     fun `untouched engines are released`() = runTest {
         val released = Releases()
         residency(released, backgroundScope).sweepNow()
-        assertEquals(listOf(vits, kitten, pocket), released.names)
+        assertEquals(listOf(vits, small, pocket), released.names)
         assertEquals(1, released.watermark)
     }
 
@@ -93,7 +93,7 @@ class EngineResidencyTest {
         val r = residency(released, backgroundScope)
         r.select(vits)
         r.sweepNow()
-        assertEquals(listOf(kitten, pocket), released.names)
+        assertEquals(listOf(small, pocket), released.names)
     }
 
     @Test
@@ -104,7 +104,7 @@ class EngineResidencyTest {
         r.endSynth(pocket)
         now += SMART_TIMEOUT_MS / 2
         r.sweepNow()
-        assertEquals(listOf(vits, kitten), released.names)
+        assertEquals(listOf(vits, small), released.names)
     }
 
     @Test
@@ -115,7 +115,7 @@ class EngineResidencyTest {
         r.endSynth(pocket)
         now += SMART_TIMEOUT_MS + 1
         r.sweepNow()
-        assertEquals(listOf(vits, kitten, pocket), released.names)
+        assertEquals(listOf(vits, small, pocket), released.names)
     }
 
     @Test
@@ -125,14 +125,14 @@ class EngineResidencyTest {
         r.beginSynth(pocket)
         now += SMART_TIMEOUT_MS + 1
         r.sweepNow()
-        assertEquals(listOf(vits, kitten), released.names)
+        assertEquals(listOf(vits, small), released.names)
 
         // Utterance finishes → the window starts counting from the end.
         r.endSynth(pocket)
         now += SMART_TIMEOUT_MS + 1
         released.names.clear()
         r.sweepNow()
-        assertEquals(listOf(vits, kitten, pocket), released.names)
+        assertEquals(listOf(vits, small, pocket), released.names)
     }
 
     @Test
@@ -154,8 +154,8 @@ class EngineResidencyTest {
         val r = residency(released, backgroundScope)
         r.select(vits)
         r.beginSynth(pocket) // still speaking
-        r.beginSynth(kitten)
-        r.endSynth(kitten)
+        r.beginSynth(small)
+        r.endSynth(small)
         now += EngineResidency.PRESSURE_IDLE_MS + 1
         testScheduler.runCurrent()
         assertEquals("Always holds everything", emptyList<String>(), released.names)
@@ -163,7 +163,7 @@ class EngineResidencyTest {
         r.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL)
         testScheduler.runCurrent()
 
-        assertEquals(listOf(kitten), released.names)
+        assertEquals(listOf(small), released.names)
     }
 
     @Test
@@ -175,12 +175,12 @@ class EngineResidencyTest {
         r.endSynth(pocket)
         now += EngineResidency.PRESSURE_IDLE_MS / 2
         r.sweepNow(underPressure = true)
-        assertEquals(listOf(vits, kitten), released.names)
+        assertEquals(listOf(vits, small), released.names)
 
         now += EngineResidency.PRESSURE_IDLE_MS
         released.names.clear()
         r.sweepNow(underPressure = true)
-        assertEquals(listOf(vits, kitten, pocket), released.names)
+        assertEquals(listOf(vits, small, pocket), released.names)
     }
 
     /** Android 14+ sends no low-memory trim levels to a foreground process; the system's low-memory flag stands in. */
@@ -194,7 +194,7 @@ class EngineResidencyTest {
         r.beginSynth(pocket)
         testScheduler.runCurrent()
 
-        assertEquals(listOf(vits, kitten), released.names)
+        assertEquals(listOf(vits, small), released.names)
     }
 
     @Suppress("DEPRECATION")
@@ -261,7 +261,7 @@ class EngineResidencyTest {
         r.sweepNow()
         released.names.clear()
 
-        r.select(kitten)
+        r.select(small)
         r.sweepNow()
         assertEquals(listOf(vits, pocket), released.names)
     }
@@ -270,10 +270,10 @@ class EngineResidencyTest {
     fun `selection protects an engine whose idle window already expired`() = runTest {
         val released = Releases()
         val r = residency(released, backgroundScope)
-        r.beginSynth(kitten)
-        r.endSynth(kitten)
+        r.beginSynth(small)
+        r.endSynth(small)
         now += SMART_TIMEOUT_MS + 1
-        r.select(kitten)
+        r.select(small)
         r.sweepNow()
         assertEquals(listOf(vits, pocket), released.names)
     }
@@ -330,23 +330,22 @@ class EngineResidencyTest {
         now += SMART_TIMEOUT_MS + 1
         r.beginSynth(pocket)
         runBlocking { r.sweepNow() }
-        assertEquals(listOf(vits, kitten), released.names)
+        assertEquals(listOf(vits, small), released.names)
     }
 
     // -- the cap and our own heap (#181) ---------------------------------------
 
     private var heapLow = false
 
-    /** Four Pocket languages beside Kitten, which [EngineResidency] keeps out of the cap. */
+    /** Four Pocket languages, every one of them counted by the cap. */
     private val languages = listOf("pocket-es", "pocket-fr", "pocket-de", "pocket-it")
 
     private fun capped(released: Releases, sweepScope: CoroutineScope, cap: Int = 2) = EngineResidency(
-        releasers = (listOf(kitten) + languages).associateWithTo(LinkedHashMap()) { name -> { released.names += name } },
+        releasers = languages.associateWithTo(LinkedHashMap()) { name -> { released.names += name } },
         keepaliveMode = { mode },
         clock = { now },
         idleTimeoutMs = SMART_TIMEOUT_MS,
         scope = sweepScope,
-        alwaysWarm = kitten,
         maxResident = cap,
         heapLow = { heapLow },
     )
@@ -358,10 +357,9 @@ class EngineResidencyTest {
     }
 
     @Test
-    fun `beyond the cap the least recently used engine goes, Kitten never counts`() = runTest {
+    fun `beyond the cap the least recently used engine goes`() = runTest {
         val released = Releases()
         val r = capped(released, backgroundScope)
-        r.speak(kitten)
         r.speak("pocket-es")
         r.speak("pocket-fr")
         r.sweepNow()
@@ -370,7 +368,7 @@ class EngineResidencyTest {
         released.names.clear()
         r.speak("pocket-de")
         r.sweepNow()
-        // es is the oldest language; Kitten, older still, stays.
+        // es is the oldest.
         assertEquals(listOf("pocket-es", "pocket-it"), released.names)
     }
 
@@ -385,7 +383,7 @@ class EngineResidencyTest {
         r.speak("pocket-es") // fr is now the oldest
         released.names.clear()
         r.sweepNow()
-        assertEquals(listOf(kitten, "pocket-fr", "pocket-it"), released.names)
+        assertEquals(listOf("pocket-fr", "pocket-it"), released.names)
     }
 
     @Test
@@ -398,7 +396,7 @@ class EngineResidencyTest {
         r.speak("pocket-de")
         r.sweepNow()
         // es (running) and it (selected) fill the cap of 2: fr and de go.
-        assertEquals(listOf(kitten, "pocket-fr", "pocket-de"), released.names)
+        assertEquals(listOf("pocket-fr", "pocket-de"), released.names)
     }
 
     @Test
@@ -412,11 +410,10 @@ class EngineResidencyTest {
     }
 
     @Test
-    fun `a nearly full Java heap releases all but Kitten, the selected and a running engine, Persistent too`() = runTest {
+    fun `a nearly full Java heap releases all but the selected and a running engine, Persistent too`() = runTest {
         val released = Releases()
         mode = KeepaliveMode.Persistent
         val r = capped(released, backgroundScope, cap = 3)
-        r.speak(kitten)
         r.select("pocket-es")
         r.speak("pocket-fr")
         r.beginSynth("pocket-de")
@@ -431,7 +428,7 @@ class EngineResidencyTest {
         val r = capped(released, backgroundScope, cap = EngineResidency.MAX_RESIDENT)
         languages.forEach { r.speak(it) }
         r.sweepNow()
-        assertEquals(listOf(kitten, languages.first()), released.names)
+        assertEquals(listOf(languages.first()), released.names)
     }
 
     @Test
@@ -440,13 +437,13 @@ class EngineResidencyTest {
         val r = capped(released, backgroundScope)
         r.speak("pocket-es")
         now += EngineResidency.PRESSURE_IDLE_MS
-        r.sweepNow(underPressure = true) // es goes; Kitten and the rest were never used
+        r.sweepNow(underPressure = true) // es goes; the rest were never used
         r.speak("pocket-fr")
         r.speak("pocket-de")
         released.names.clear()
         r.sweepNow()
         // es, unloaded, mustn't push fr out of a cap of 2.
-        assertEquals(listOf(kitten, "pocket-es", "pocket-it"), released.names)
+        assertEquals(listOf("pocket-es", "pocket-it"), released.names)
     }
 
     // -- no reload loop under Persistent (#181 follow-up) ----------------------
@@ -458,7 +455,7 @@ class EngineResidencyTest {
         val loaded = mutableSetOf<String>()
         val loads = mutableMapOf<String, Int>()
         val releases = mutableMapOf<String, Int>()
-        val names = listOf(kitten) + languages
+        val names = languages
         val r = EngineResidency(
             releasers = names.associateWithTo(LinkedHashMap()) { name ->
                 {
@@ -468,22 +465,20 @@ class EngineResidencyTest {
             keepaliveMode = { mode },
             clock = { now },
             scope = backgroundScope,
-            alwaysWarm = kitten,
             maxResident = EngineResidency.MAX_RESIDENT,
             heapLow = { heapLow },
         )
         // EngineWarmup.warmInstalledAsync, minus the coroutine.
         fun warmAll() = names.filter(r::mayWarm).forEach { if (loaded.add(it)) loads.merge(it, 1, Int::plus) }
 
-        r.speak(kitten)
         r.select("pocket-es")
         repeat(5) {
             warmAll()
-            r.speak(kitten) // each synthesis sweeps, and each finished one warms all again
+            r.speak("pocket-es") // each synthesis sweeps, and each finished one warms all again
             r.sweepNow()
         }
 
-        assertEquals(setOf(kitten, "pocket-es"), loaded)
+        assertEquals(setOf("pocket-es"), loaded)
         for (name in listOf("pocket-fr", "pocket-de", "pocket-it")) {
             assertEquals("$name loaded once", 1, loads[name])
             assertEquals("$name released once", 1, releases[name])
@@ -512,7 +507,7 @@ class EngineResidencyTest {
         val released = Releases()
         val r = residency(released, backgroundScope)
         r.sweepNow()
-        assertEquals(listOf(vits, kitten, pocket), released.names)
+        assertEquals(listOf(vits, small, pocket), released.names)
         assertTrue(r.mayWarm(pocket))
     }
 }

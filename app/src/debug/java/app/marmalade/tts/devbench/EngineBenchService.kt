@@ -38,16 +38,15 @@ import kotlinx.coroutines.withContext
 // Timing lands in logcat (`B1Bench` lines here, plus each engine's own
 // `StreamPerf` lines), so a run is attributable from logs alone.
 //
-// Any registry engine. KittenDirect (issue #10) renders planned-once,
-// decoded-in-slices itself.
+// Any registry engine.
 //
 // Started from adb only — the debug manifest guards it with
 // android.permission.DUMP, which the shell holds and apps don't:
 //
 //   adb shell am start-foreground-service \
 //     -n app.marmalade.tts.debug/app.marmalade.tts.devbench.EngineBenchService \
-//     --es engine kitten-direct-v0_8 --es voice kitten-direct-v0_8:Rosie \
-//     --es sentences sentences.txt --es run kitten-cool --ei passes 1
+//     --es engine pocket-tts-en-v2026_04 --es voice pocket-tts-en-v2026_04:mary \
+//     --es sentences sentences.txt --es run pocket-cool --ei passes 1
 //
 // `sentences` is a file under `${filesDir}/bench/` (pushed with run-as); WAVs
 // go to `${filesDir}/bench/out/<run>/<idx>.wav` (first pass only).

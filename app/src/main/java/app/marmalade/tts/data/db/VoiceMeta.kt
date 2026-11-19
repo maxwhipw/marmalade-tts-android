@@ -15,24 +15,24 @@ import androidx.room.PrimaryKey
  * `TtsEngine.isInstalled()` / `EngineInstaller.verify()` instead.
  *
  * @property id           Stable identifier — convention `"<engine>:<voiceKey>"`,
- *                        e.g. `"kitten-direct-v0_8:Bella"`, `"pocket-tts-de:thorsten"`.
+ *                        e.g. `"pocket-tts-en-v2026_04:mary"`, `"pocket-tts-de:thorsten"`.
  *                        Used as the `voiceName` token in the Android TTS API.
  *                        The key after `:` is the engine's internal voice
  *                        name; it may differ from [displayName] (a cloud
  *                        Kokoro voice shows `"🇺🇸 Bella"` while its key
  *                        stays `af_bella`).
- * @property engine       Engine id, the voice id's prefix (`"kitten-direct-v0_8"`).
+ * @property engine       Engine id, the voice id's prefix (`"pocket-tts-en-v2026_04"`).
  * @property displayName  User-facing name as shown in the voice picker.
  * @property languageCode IETF BCP-47 tag, e.g. `"en-US"`. Used by
  *                        `onIsLanguageAvailable` lookups.
  * @property sampleRate   Native PCM sample rate the model emits (Hz).
- *                        Kitten-nano = 24000.
+ *                        Pocket = 24000.
  * @property gender       `"female"`, `"male"`, or null if unspecified.
  * @property isInstalled  Vestigial — always false in production; see the
  *                        class kdoc. Defaults false.
- * @property sortOrder    Position within its engine's voice list (Max's
- *                        curated best-first order for Kitten; native
- *                        speakers first for Pocket). Rows the catalogs don't rank
+ * @property sortOrder    Position within its engine's voice list (native
+ *                        speakers first for Pocket, by language for VITS).
+ *                        Rows the catalogs don't rank
  *                        (cloud voices) keep the 999 default
  *                        and fall back to displayName ordering.
  */
@@ -49,8 +49,8 @@ data class VoiceMeta(
 ) {
     /**
      * [displayName] with any leading flag emoji / decoration stripped —
-     * espeak reads `🇺🇸` aloud as "United States", so anything that EMBEDS
-     * the name in spoken text (the picker's preview phrase) must use this.
+     * a flag must not be spoken (espeak read `🇺🇸` aloud as "United States"),
+     * so anything that EMBEDS the name in spoken text (the picker's preview phrase) must use this.
      */
     val spokenName: String
         get() = displayName.trimStart { !it.isLetterOrDigit() }

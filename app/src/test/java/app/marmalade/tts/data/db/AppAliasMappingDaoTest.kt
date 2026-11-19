@@ -77,8 +77,8 @@ class AppAliasMappingDaoTest {
     private fun alias(id: String) = VoiceAlias(
         id = id,
         name = id,
-        engine = "kitten-direct-v0_8",
-        voiceId = "kitten-direct-v0_8:expr-voice-2-f",
+        engine = "pocket-tts-en-v2026_04",
+        voiceId = "pocket-tts-en-v2026_04:mary",
         speed = 1.0f,
         effectPreset = "NONE",
         createdAt = 0L,

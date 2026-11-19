@@ -1,5 +1,6 @@
 package app.marmalade.tts.service
 
+import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.playback.NarratorHarness
 import app.marmalade.tts.playback.NarratorHarness.Companion.paragraph
 import app.marmalade.tts.playback.OneShotRequest
@@ -35,7 +36,7 @@ class SpeakShimTest {
     }
 
     private fun request(text: String = paragraph(1), origin: Origin = Origin.InApp) =
-        OneShotRequest(text, OneShotVoice.Explicit("kitten-direct-v0_8:Bella"), origin)
+        OneShotRequest(text, OneShotVoice.Explicit(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID), origin)
 
     @Test
     fun `a played request posts exactly one completion`() = runTest {
@@ -73,7 +74,7 @@ class SpeakShimTest {
     @Test
     fun `a missing engine posts MODEL_MISSING once`() = runTest {
         val (h, shim) = rig()
-        h.kitten.installed = false
+        h.engine.installed = false
 
         shim.speak(request(), requestId = 3)
         h.runUntil { !shim.busy }

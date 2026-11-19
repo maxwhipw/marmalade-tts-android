@@ -52,8 +52,8 @@ import kotlinx.coroutines.flow.map
  * Keeping these in DataStore (instead of Room) matches the SPEC's split:
  * Room for content (voices, aliases, history), DataStore for preferences.
  *
- * The fallback voice is [KittenDirectVoiceCatalog.DEFAULT_VOICE_ID]
- * (Kitten's Bella). We don't seed DataStore on first launch; the Flow's map applies
+ * The fallback voice is [PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID]
+ * (English Pocket's Mary). We don't seed DataStore on first launch; the Flow's map applies
  * the fallback transparently until the user picks something explicit.
  */
 @Singleton
@@ -71,7 +71,7 @@ open class SettingsRepository internal constructor(
 
     /**
      * Emits the persisted default voice ID, falling back to
-     * [KittenDirectVoiceCatalog.DEFAULT_VOICE_ID] when nothing is stored.
+     * [PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID] when nothing is stored.
      *
      * Cold Flow — every collector triggers a fresh read; downstream
      * `stateIn(...)` in ViewModels caches the latest value.
@@ -81,10 +81,11 @@ open class SettingsRepository internal constructor(
      * the open modifier — final isn't required for `@Inject` providers.)
      */
     open val defaultVoiceId: Flow<String> = dataStore.data.map { prefs ->
-        // Default to Kitten (Bella), the fastest engine. The APK carries no
-        // engine (#112), so it may not be installed: readers must
-        // treat a missing engine as "no voice yet", not as an error to crash on.
-        prefs[KEY_DEFAULT_VOICE_ID] ?: KittenDirectVoiceCatalog.DEFAULT_VOICE_ID
+        // Default to English Pocket's Mary (Kitten's Bella until #235). The
+        // APK carries no engine (#112), so it may not be installed: readers
+        // must treat a missing engine as "no voice yet", not as an error to
+        // crash on.
+        prefs[KEY_DEFAULT_VOICE_ID] ?: PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID
     }
 
     /**
@@ -593,11 +594,11 @@ open class SettingsRepository internal constructor(
     }
 
     /**
-     * The one-off Kitten benchmark result, or null when it hasn't run on
-     * this install yet. Written exactly once by
-     * [app.marmalade.tts.perf.DeviceCapability]; the timestamp rides along
-     * so a future app version can decide a stored measurement is too old to
-     * trust (e.g. after an engine bundle rev changes the workload).
+     * The one-off Kitten benchmark result a 1.3.x install stored, or null.
+     * Nothing measures it since #235 removed Kitten (only the debug
+     * DevStateService writes it); [app.marmalade.tts.perf.DeviceCapability]
+     * reads it. The timestamp lets a reader decide a stored measurement is
+     * too old to trust ([app.marmalade.tts.perf.DeviceCapability.MEASURED_SINCE_MILLIS]).
      *
      * Both halves are read as one atomic snapshot — a value without a
      * timestamp is treated as absent rather than half-trusted.
@@ -616,7 +617,7 @@ open class SettingsRepository internal constructor(
         }
     }
 
-    /** Forgets the device benchmark, so the next probe measures again. */
+    /** Forgets the device benchmark; the probe then falls back to the CPU score. */
     open suspend fun clearKittenRtfMeasurement() {
         dataStore.edit { prefs ->
             prefs.remove(KEY_KITTEN_RTF)
@@ -852,8 +853,8 @@ open class SettingsRepository internal constructor(
         private const val LATENCY_QUOTA_PREFIX = "latency_quota_"
 
         // Device benchmark (Feature P). Derived data — safe to drop; the
-        // benchmark just re-runs. Deliberately NOT semver-frozen for that
-        // reason.
+        // probe then falls back to the CPU score (nothing re-measures since
+        // #235). Deliberately NOT semver-frozen for that reason.
         private val KEY_KITTEN_RTF = doublePreferencesKey("device_kitten_rtf")
         private val KEY_KITTEN_RTF_AT = longPreferencesKey("device_kitten_rtf_at")
 

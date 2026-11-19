@@ -21,13 +21,13 @@ internal fun retiredVoiceReplacement(voiceId: String, retired: Map<String, Strin
  * Move everything that points at a retired engine onto its replacement
  * (issue #13 "E": the debug build's `kokoro-stream-dev` became
  * KokoroDirect's own render, and a test phone's primary alias and default
- * voice pointed at it). Aliases move with [VoiceAliasDao.repointEngine],
- * as Kitten Mini's did, and keep their ids, so the primary alias, per-app
- * routes and fallback pointers follow them; the default voice moves
+ * voice pointed at it; Kitten Mini onto Kitten's same eight voices, which
+ * [RetiredKitten] then moves on). Aliases move with
+ * [VoiceAliasDao.repointEngine] and keep their ids, so the primary alias,
+ * per-app routes and fallback pointers follow them; the default voice moves
  * the same way; the retired engine's voice rows go, so nothing offers a
  * voice no engine can speak. Idempotent (a second run finds nothing to
- * move) and a no-op for an empty [retired], which the release build always
- * passes.
+ * move) and a no-op for an empty [retired].
  */
 internal suspend fun migrateRetiredEngines(
     retired: Map<String, String>,
@@ -43,20 +43,30 @@ internal suspend fun migrateRetiredEngines(
 
 /**
  * Where a retired voice goes: [target], the voice chosen for it, or, when
- * this install can't speak that, the first of [fallbacks] it can (#171),
- * then [LAST_RESORT], so no retired voice goes silent while Kitten is
- * installed. When nothing in the chain can speak, the target stands, and
- * the voices-changed card (#170) offers its download.
+ * this install can't speak that, the first of [fallbacks] it can (#171).
+ * When nothing in the chain can speak, the target stands, and the
+ * voices-changed card (#170) offers its download. There is no last resort
+ * any more: Kitten was the one engine every install was expected to have,
+ * and it is gone (#235), so an install with no engine has no voice until
+ * the user downloads one, and the system voice speaks meanwhile.
  */
 data class Retirement(val target: String, val fallbacks: List<String> = emptyList()) {
     /** The voice to use on an install where [canSpeak] tells which voices have their files. */
     fun resolve(canSpeak: (voiceId: String) -> Boolean): String =
-        (listOf(target) + fallbacks + LAST_RESORT).firstOrNull(canSpeak) ?: target
+        (listOf(target) + fallbacks).firstOrNull(canSpeak) ?: target
+}
 
-    companion object {
-        /** Kitten's lead voice: accented outside English, but it speaks. */
-        val LAST_RESORT: String = KittenDirectVoiceCatalog.voiceId("Rosie")
-    }
+/**
+ * A retirement onto English Pocket's [target] ([RetiredKokoro], [RetiredKitten]):
+ * a man falls back on Javert (a v21 download has only Alba and Javert); a
+ * woman has no fallback and waits on her target, never Alba (#198: Kyutai
+ * labels Alba's voice male), nor Pocket's Jenny (parked for her licence
+ * terms, Max 2026-11-14).
+ */
+internal fun englishPocketRetirement(target: String): Retirement {
+    val gender = SharedVoices.byKey(target.substringAfter(':'))?.gender
+    val fallbacks = if (gender == "female") emptyList() else listOf(PocketVoiceCatalog.voiceId("javert"))
+    return Retirement(target, fallbacks - target)
 }
 
 /**
@@ -64,8 +74,8 @@ data class Retirement(val target: String, val fallbacks: List<String> = emptyLis
  * the fallback (#160: a v21 English Pocket has no Mary and speaks a missing
  * voice as Alba, #44, so the alias, the moves record and the sound agree),
  * but a woman's never a man's (#198, [PocketLanguages.fallbackKeysFor]): on a
- * download without Mary, a VCTK woman takes Jenny, then Kitten's Rosie, and
- * without those waits on Mary.
+ * download without Mary, a VCTK woman takes Jenny, and without her waits on
+ * Mary.
  */
 internal fun pocketRetirement(target: String): Retirement {
     val engine = target.substringBefore(':')
@@ -77,9 +87,10 @@ internal fun pocketRetirement(target: String): Retirement {
  * Every catalog's retired voices (retired id → [Retirement]): what
  * [migrateRetiredVoices] applies at start, what system TTS and the in-app
  * resolver speak a voice id naming a retired voice with ([liveVoiceId]).
- * Kokoro's go to other engines (#171, #209: Kokoro is gone, its ids stay
- * here); the rest stay on their own, the shared voices that left the
- * library (#175) included.
+ * Kokoro's and Kitten's go to other engines (#171, #209, #235: both are
+ * gone, their ids stay here), and so do the VITS packs that left; the rest
+ * stay on their own, the shared voices that left the library (#175)
+ * included.
  */
 internal val allRetirements: Map<String, Retirement> =
     (
@@ -88,7 +99,8 @@ internal val allRetirements: Map<String, Retirement> =
             SharedVoices.retiredVoices
         ).mapValues { (_, to) -> pocketRetirement(to) } +
         VitsVoiceCatalog.retiredVoices.mapValues { (_, to) -> Retirement(to) } +
-        RetiredKokoro.retirements
+        RetiredKokoro.retirements +
+        RetiredKitten.retirements
 
 /**
  * Delete the Pocket voice rows their engine no longer offers (#175: a voice
@@ -221,14 +233,14 @@ private fun engineOf(voiceId: String): String = voiceId.substringBefore(':')
 
 /**
  * The downloads of engines the app no longer has (#209: Kokoro, 306 MB, and
- * Kokoro German, 171 MB). Nothing can speak with them: every voice of theirs
+ * Kokoro German, 171 MB; #235: Kitten, 50 MB, and the Kitten Mini bundle
+ * 1.0.0-beta.1 dropped). Nothing can speak with them: every voice of theirs
  * is retired ([allRetirements]), and with their descriptors gone no screen
- * lists them, so the user couldn't remove them. Kitten Mini's bundle went
- * the same way in 1.0.0-beta.1.
+ * lists them, so the user couldn't remove them.
  */
 object RetiredEngineFiles {
 
-    val ENGINES: List<String> = RetiredKokoro.ENGINES
+    val ENGINES: List<String> = RetiredKokoro.ENGINES + RetiredKitten.ENGINES
 
     /**
      * Delete what [engines] left under [filesDir]`/engines/`: the bundle and
@@ -246,6 +258,21 @@ object RetiredEngineFiles {
             if (dir.deleteRecursively()) size else 0L
         }
     }
+
+    /**
+     * The espeak-ng data tree 1.3.x unpacked from the APK for Kitten and the
+     * espeak-mode VITS packs (`filesDir/espeak-ng-data`, ~19 MB): nothing
+     * reads it since #235 removed espeak.
+     */
+    const val ESPEAK_DATA_DIR = "espeak-ng-data"
+
+    /** Delete [ESPEAK_DATA_DIR] under [filesDir]; the bytes freed, 0 when it was gone already. */
+    fun deleteEspeakData(filesDir: File): Long {
+        val dir = File(filesDir, ESPEAK_DATA_DIR)
+        if (!dir.exists()) return 0L
+        val size = dir.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
+        return if (dir.deleteRecursively()) size else 0L
+    }
 }
 
 /**
@@ -253,8 +280,8 @@ object RetiredEngineFiles {
  * [aliasName], or the default voice when that is null, went from voice id
  * [from] to [to]. [intended] is the voice chosen for it when the install
  * couldn't speak that one and [to] is a fallback (#171: an English Kokoro
- * voice → Pocket's Mary, Kitten's Rosie meanwhile); null when [to] is the
- * chosen voice. [promoteRetiredVoiceFallbacks] moves it on once it can.
+ * man → Pocket's Ramone, Javert meanwhile); null when [to] is the chosen
+ * voice. [promoteRetiredVoiceFallbacks] moves it on once it can.
  */
 data class RetiredVoiceMove(
     val aliasName: String?,

@@ -5,7 +5,7 @@ import app.marmalade.tts.audio.EffectBlock
 import app.marmalade.tts.audio.EffectBlockJson
 import app.marmalade.tts.audio.EffectChain
 import app.marmalade.tts.audio.EffectPreset
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
+import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.lang.VoiceChoice
 import app.marmalade.tts.playback.OneShotVoice
 import app.marmalade.tts.playback.Origin
@@ -43,7 +43,7 @@ class MarmaladeSynthServiceTest {
     @Test
     fun `a named voice is spoken exactly as asked`() {
         val parsed = parse {
-            putExtra(MarmaladeSynthService.EXTRA_VOICE, "kitten-direct-v0_8:Bella")
+            putExtra(MarmaladeSynthService.EXTRA_VOICE, "pocket-tts-en-v2026_04:javert")
             putExtra(MarmaladeSynthService.EXTRA_SPEED, 1.3f)
             putExtra(MarmaladeSynthService.EXTRA_EFFECT, "CAVE")
             putExtra(MarmaladeSynthService.EXTRA_LANG, "en-gb")
@@ -52,7 +52,7 @@ class MarmaladeSynthServiceTest {
         assertEquals("Hello.", parsed.request.text)
         assertEquals(
             OneShotVoice.Explicit(
-                voiceId = "kitten-direct-v0_8:Bella",
+                voiceId = "pocket-tts-en-v2026_04:javert",
                 effectBlocks = EffectChain.blocksForPreset(EffectPreset.CAVE),
                 phonemizationLanguage = "en-gb",
                 speed = 1.3f,
@@ -97,7 +97,7 @@ class MarmaladeSynthServiceTest {
             OneShotVoice.Routed(
                 VoiceChoice.Primary,
                 fallback = OneShotVoice.Explicit(
-                    voiceId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
+                    voiceId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
                     engine = "pocket-tts-en-v2026_04",
                 ),
             ),
@@ -111,7 +111,7 @@ class MarmaladeSynthServiceTest {
         val voice = parse { putExtra(MarmaladeSynthService.EXTRA_SHARED, true) }.request.voice
 
         assertEquals(
-            OneShotVoice.LanguageAware(OneShotVoice.Explicit(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)),
+            OneShotVoice.LanguageAware(OneShotVoice.Explicit(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)),
             voice,
         )
     }
@@ -120,10 +120,10 @@ class MarmaladeSynthServiceTest {
     fun `a caller that names a voice keeps it, shared or not`() {
         val voice = parse {
             putExtra(MarmaladeSynthService.EXTRA_SHARED, true)
-            putExtra(MarmaladeSynthService.EXTRA_VOICE, "kitten-direct-v0_8:Bella")
+            putExtra(MarmaladeSynthService.EXTRA_VOICE, "pocket-tts-en-v2026_04:javert")
         }.request.voice
 
-        assertEquals(OneShotVoice.Explicit("kitten-direct-v0_8:Bella"), voice)
+        assertEquals(OneShotVoice.Explicit("pocket-tts-en-v2026_04:javert"), voice)
     }
 
     /** An in-app request has a screen to show its errors; the rest get a notification. */
@@ -143,14 +143,14 @@ class MarmaladeSynthServiceTest {
     fun `an in-app effect chain wins over the preset, a broken one falls back to it`() {
         val chain = listOf(EffectBlock.Reverb(50f))
         val exact = parse {
-            putExtra(MarmaladeSynthService.EXTRA_VOICE, "kitten-direct-v0_8:Bella")
+            putExtra(MarmaladeSynthService.EXTRA_VOICE, "pocket-tts-en-v2026_04:javert")
             putExtra(MarmaladeSynthService.EXTRA_EFFECT, "CAVE")
             putExtra(MarmaladeSynthService.EXTRA_EFFECT_BLOCKS, EffectBlockJson.encode(chain))
         }.request.voice as OneShotVoice.Explicit
         assertEquals(chain, exact.effectBlocks)
 
         val broken = parse {
-            putExtra(MarmaladeSynthService.EXTRA_VOICE, "kitten-direct-v0_8:Bella")
+            putExtra(MarmaladeSynthService.EXTRA_VOICE, "pocket-tts-en-v2026_04:javert")
             putExtra(MarmaladeSynthService.EXTRA_EFFECT, "CAVE")
             putExtra(MarmaladeSynthService.EXTRA_EFFECT_BLOCKS, "{not json")
         }.request.voice as OneShotVoice.Explicit
@@ -161,7 +161,7 @@ class MarmaladeSynthServiceTest {
     @Test
     fun `an unknown effect preset is spoken dry`() {
         val voice = parse {
-            putExtra(MarmaladeSynthService.EXTRA_VOICE, "kitten-direct-v0_8:Bella")
+            putExtra(MarmaladeSynthService.EXTRA_VOICE, "pocket-tts-en-v2026_04:javert")
             putExtra(MarmaladeSynthService.EXTRA_EFFECT, "ECHO_CHAMBER")
         }.request.voice as OneShotVoice.Explicit
 

@@ -11,7 +11,7 @@ package app.marmalade.tts.engine
  * [resumePoint]: playback may restart at this piece's first frame — it
  * starts a sentence or clause (or at worst a word). True for every piece an
  * engine renders whole; a streaming engine that sends one sentence as several
- * slices (KittenDirect, a cloud WAV stream) sets it on the first slice only,
+ * slices (Pocket, a cloud WAV stream) sets it on the first slice only,
  * so the Narrator never resumes mid-word after an interruption.
  */
 data class SynthAudio(

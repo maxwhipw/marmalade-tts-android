@@ -8,6 +8,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.ui.intent.ShareIntentActivity
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -39,9 +40,10 @@ import org.junit.runner.RunWith
  * Two things make these tests "real":
  *
  *  1. The APK is installed (`./gradlew :app:installDebug`).
- *  2. The user has walked through onboarding once and tapped
- *     "Install Kitten", so `${filesDir}/engines/kitten/model.fp16.onnx`
- *     exists. The audible-output tests use [Assume.assumeTrue] on
+ *  2. The user has walked through onboarding once and downloaded English
+ *     Pocket, so `${filesDir}/engines/pocket-tts-en-v2026_04/bundle.json`
+ *     exists (the APK carries no voice, #112, #235). The audible-output
+ *     tests use [Assume.assumeTrue] on
  *     [engineInstalled] so they *skip* (not fail) when this is absent —
  *     CI without an installed bundle will simply have fewer green ticks.
  *
@@ -143,7 +145,7 @@ class ShareInstrumentedTest {
     @Test
     fun shareSheetActivity_launchesAndDispatchesAndFinishes() {
         Assume.assumeTrue(
-            "Kitten engine not installed — audible half won't speak. " +
+            "English Pocket not installed — audible half won't speak. " +
                 "Install via onboarding then re-run.",
             engineInstalled(),
         )
@@ -221,12 +223,12 @@ class ShareInstrumentedTest {
     // ----------------------------------------------------------------------
 
     /**
-     * True if the Kitten engine bundle has been installed (the user has
+     * True if the English Pocket bundle has been installed (the user has
      * walked through onboarding once). Tests that need audible output
      * gate themselves on this with [Assume.assumeTrue].
      */
     private fun engineInstalled(): Boolean {
-        return File(context.filesDir, "engines/kitten/model.fp16.onnx").exists()
+        return File(context.filesDir, "engines/${PocketVoiceCatalog.ENGINE}/bundle.json").exists()
     }
 
     /**

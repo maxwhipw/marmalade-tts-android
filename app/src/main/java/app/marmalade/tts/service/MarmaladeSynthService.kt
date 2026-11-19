@@ -21,7 +21,7 @@ import app.marmalade.tts.R
 import app.marmalade.tts.audio.EffectBlockJson
 import app.marmalade.tts.audio.EffectChain
 import app.marmalade.tts.audio.EffectPreset
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
+import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.engine.EngineRegistry
 import app.marmalade.tts.lang.VoiceChoice
 import app.marmalade.tts.playback.ErrorNotice
@@ -56,10 +56,11 @@ import kotlinx.coroutines.launch
 //                                          prefix.
 //     EXTRA_VOICE  (String, optional)   — voice id e.g.
 //                                          "pocket-tts-de:thorsten" or
-//                                          "kitten-direct-v0_8:Bella". Absent:
+//                                          "pocket-tts-en-v2026_04:mary". Absent:
 //                                          the primary alias speaks (with no
-//                                          alias, KittenDirectVoiceCatalog.
-//                                          DEFAULT_VOICE_ID and these extras).
+//                                          alias, PocketVoiceCatalog.
+//                                          ENGLISH_DEFAULT_VOICE_ID and these
+//                                          extras).
 //     EXTRA_SPEED  (Float, optional)    — length-scale style; 1.0 = native,
 //                                          > 1 = faster, 0.25–4.0. Default 1.0.
 //     EXTRA_EFFECT (String, optional)   — EffectPreset name (NONE / CAVE /
@@ -728,7 +729,7 @@ class MarmaladeSynthService : Service() {
                 ?: EffectChain.blocksForPreset(effectPreset)
             val named = intent.getStringExtra(EXTRA_VOICE)?.takeIf { it.isNotBlank() }
             val given = OneShotVoice.Explicit(
-                voiceId = named ?: KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
+                voiceId = named ?: PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
                 effectBlocks = effectBlocks,
                 phonemizationLanguage = intent.getStringExtra(EXTRA_LANG)?.takeIf { it.isNotBlank() },
                 speed = if (intent.hasExtra(EXTRA_SPEED)) intent.getFloatExtra(EXTRA_SPEED, 1.0f) else 1.0f,
@@ -785,7 +786,7 @@ class MarmaladeSynthService : Service() {
         /** JSON-encoded List<EffectBlock> ([EffectBlockJson]); wins over [EXTRA_EFFECT]. */
         const val EXTRA_EFFECT_BLOCKS: String = "app.marmalade.tts.extra.EFFECT_BLOCKS"
 
-        /** Espeak phonemization override — see [app.marmalade.tts.data.db.VoiceAlias.phonemizationLanguage]. */
+        /** Phonemization-language override, which no engine reads since #235 — see [app.marmalade.tts.data.db.VoiceAlias.phonemizationLanguage]. */
         const val EXTRA_LANG: String = "app.marmalade.tts.extra.LANG"
 
         /** Float; absent = engine default. See [app.marmalade.tts.data.db.VoiceAlias.expressiveness]. */

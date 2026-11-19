@@ -22,7 +22,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  *       option for any future hash drift; in practice it should never
  *       fire on the v2→v3 path. If a destructive fallback ever does run,
  *       install state is re-derived from engine-directory existence the
- *       next time a synth attempt happens (KittenEngine.ensureModelLoaded
+ *       next time a synth attempt happens (an engine's model load
  *       surfaces missing files as ModelMissing, prompting reinstall).
  * - v4: adds `app_alias_mapping` table for per-app alias routing — when
  *       an external app calls the system TTS service without specifying
@@ -110,8 +110,8 @@ val MIGRATION_3_4: Migration = object : Migration(3, 4) {
  * `phonemizationLanguage` column to `voice_alias` — null means "auto-
  * derive from voice prefix" so existing rows behave as before. The new
  * column is what Kokoro used to swap espeak's language per alias (so a
- * jf_alpha alias got ja phonemes instead of garbled en-us); since #209 only
- * Kitten reads it, for auto-detect.
+ * jf_alpha alias got ja phonemes instead of garbled en-us); Kitten read it
+ * for auto-detect until #235, and no engine reads it now.
  */
 val MIGRATION_4_5: Migration = object : Migration(4, 5) {
     override fun migrate(db: SupportSQLiteDatabase) {

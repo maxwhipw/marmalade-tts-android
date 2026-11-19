@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Resources
 import android.os.LocaleList
+import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.ui.screen.FakeSettings
 import java.util.Locale
 import org.junit.Assert.assertEquals
@@ -23,7 +24,7 @@ class UserLanguageRepositoryTest {
 
     private val app: Context get() = RuntimeEnvironment.getApplication()
 
-    private fun signals(context: Context = app) = UserLanguageRepository(context, FakeSettings("kitten")).signals()
+    private fun signals(context: Context = app) = UserLanguageRepository(context, FakeSettings(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)).signals()
 
     private val systemList: List<Locale>
         get() = Resources.getSystem().configuration.locales.let { list -> (0 until list.size()).map { list[it] } }

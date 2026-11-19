@@ -79,7 +79,7 @@ sealed class PlaybackState {
      * The user tapped Speak on a voice whose engine wasn't resident, so
      * the model is being paged in before synthesis can start.
      * [engineDisplayName] is the catalog name shown to the user
-     * ("Kitten TTS Nano", "Pocket TTS").
+     * ("Pocket TTS", "VITS Marmalade").
      *
      * Only ever set from [SpeakViewModel.speak] — the background
      * pre-load that runs on voice change is invisible by design, since
@@ -174,9 +174,9 @@ class SpeakViewModel @Inject constructor(
     val currentSpeed: StateFlow<Float> = _currentSpeed.asStateFlow()
 
     /**
-     * espeak language code carried over from the active alias's
+     * Phonemization language carried over from the active alias's
      * [app.marmalade.tts.data.db.VoiceAlias.phonemizationLanguage]. Null
-     * = the voice's own language; only Kitten reads it (auto-detect).
+     * = the voice's own language; no engine reads it since #235.
      * Cleared on manual voice change.
      */
     private val _currentPhonemizationLanguage = MutableStateFlow<String?>(null)
@@ -439,9 +439,8 @@ class SpeakViewModel @Inject constructor(
      * the alias's saved values, and mark it as the active alias for chip
      * highlighting.
      *
-     * No-ops (with a warn-level log) if the alias isn't found. Engine
-     * mismatches (v0.1 only ships Kitten) log a warning but continue —
-     * future engines will work without a code change.
+     * No-ops (with a warn-level log) if the alias isn't found. An engine
+     * outside [EngineCatalog] logs a warning but continues.
      *
      * Voice changes go through [SettingsRepository.setDefaultVoiceId] so
      * the picker, the system-TTS callback path, and this screen all

@@ -1,7 +1,7 @@
 package app.marmalade.tts.ui.screen
 
 import androidx.lifecycle.SavedStateHandle
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
+import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.install.EngineFilesDir
 import app.marmalade.tts.install.EngineInstaller
 import app.marmalade.tts.install.InstallState
@@ -41,7 +41,7 @@ import org.junit.Test
  *
  * Also exercises:
  * - navArg routing via [SavedStateHandle] (a programming error would
- *   silently make every engine look like "kitten-direct-v0_8").
+ *   silently make every engine look like the same one).
  * - install-state flow-through (the screen consumes this for its status
  *   header — regressing it would render every card "not installed").
  */
@@ -53,21 +53,21 @@ class EngineDetailViewModelTest {
 
     @Test
     fun enabledRules_initially_reflects_default_profile() = runTest {
-        val vm = newViewModel(engineName = "kitten-direct-v0_8")
+        val vm = newViewModel(engineName = "pocket-tts-en-v2026_04")
         val emitted = vm.enabledRules.filter { it.isNotEmpty() }.first()
-        assertEquals(EngineProfiles.defaultsFor("kitten-direct-v0_8"), emitted)
+        assertEquals(EngineProfiles.defaultsFor("pocket-tts-en-v2026_04"), emitted)
     }
 
     @Test
     fun toggleRule_off_removes_rule_from_set() = runTest {
-        val settings = FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
-        val vm = newViewModel(engineName = "kitten-direct-v0_8", settings = settings)
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        val vm = newViewModel(engineName = "pocket-tts-en-v2026_04", settings = settings)
         // Let the StateFlow seed with the default set first.
         vm.enabledRules.filter { it.isNotEmpty() }.first()
 
         vm.toggleRule(rule = "currency", enabled = false)
 
-        val persisted = settings.enabledRules("kitten-direct-v0_8")
+        val persisted = settings.enabledRules("pocket-tts-en-v2026_04")
             .filter { "currency" !in it }
             .first()
         assertFalse("currency must be removed from persisted set", "currency" in persisted)
@@ -77,15 +77,15 @@ class EngineDetailViewModelTest {
 
     @Test
     fun toggleRule_on_adds_rule_to_set() = runTest {
-        val settings = FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         // Seed empty so we have something to add to. ("user disabled all".)
-        settings.setEnabledRules("kitten-direct-v0_8", emptySet())
-        val vm = newViewModel(engineName = "kitten-direct-v0_8", settings = settings)
+        settings.setEnabledRules("pocket-tts-en-v2026_04", emptySet())
+        val vm = newViewModel(engineName = "pocket-tts-en-v2026_04", settings = settings)
         vm.enabledRules.first()  // let it settle
 
         vm.toggleRule(rule = "html", enabled = true)
 
-        val persisted = settings.enabledRules("kitten-direct-v0_8")
+        val persisted = settings.enabledRules("pocket-tts-en-v2026_04")
             .filter { "html" in it }
             .first()
         assertTrue("html should be added to stored set", "html" in persisted)
@@ -93,29 +93,29 @@ class EngineDetailViewModelTest {
 
     @Test
     fun resetRules_restores_default_profile() = runTest {
-        val settings = FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         // Stash a non-default state.
-        settings.setEnabledRules("kitten-direct-v0_8", setOf("emoji"))
-        val vm = newViewModel(engineName = "kitten-direct-v0_8", settings = settings)
+        settings.setEnabledRules("pocket-tts-en-v2026_04", setOf("emoji"))
+        val vm = newViewModel(engineName = "pocket-tts-en-v2026_04", settings = settings)
         vm.enabledRules.first()
 
         vm.resetRules()
 
-        val persisted = settings.enabledRules("kitten-direct-v0_8").first()
-        assertEquals(EngineProfiles.defaultsFor("kitten-direct-v0_8"), persisted)
+        val persisted = settings.enabledRules("pocket-tts-en-v2026_04").first()
+        assertEquals(EngineProfiles.defaultsFor("pocket-tts-en-v2026_04"), persisted)
     }
 
     @Test
     fun toggleRule_off_then_on_round_trips_to_same_set() = runTest {
         // No-side-state invariant: off+on lands on the starting set.
-        val settings = FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
-        val vm = newViewModel(engineName = "kitten-direct-v0_8", settings = settings)
-        val before = settings.enabledRules("kitten-direct-v0_8").first()
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        val vm = newViewModel(engineName = "pocket-tts-en-v2026_04", settings = settings)
+        val before = settings.enabledRules("pocket-tts-en-v2026_04").first()
 
         vm.toggleRule(rule = "currency", enabled = false)
-        settings.enabledRules("kitten-direct-v0_8").filter { "currency" !in it }.first()
+        settings.enabledRules("pocket-tts-en-v2026_04").filter { "currency" !in it }.first()
         vm.toggleRule(rule = "currency", enabled = true)
-        val after = settings.enabledRules("kitten-direct-v0_8").filter { "currency" in it }.first()
+        val after = settings.enabledRules("pocket-tts-en-v2026_04").filter { "currency" in it }.first()
 
         assertEquals(before, after)
     }
@@ -123,16 +123,15 @@ class EngineDetailViewModelTest {
     @Test
     fun engineName_is_honored_from_nav_arg() = runTest {
         // The VM picks up the engine name from SavedStateHandle["name"].
-        // Use "pocket-tts-en-v2026_04" — its default profile is intentionally different
-        // from "kitten-direct-v0_8" (Pocket has no espeak, so it skips heteronym / respell),
-        // so a misrouted VM that ignored the arg would show kitten's
-        // defaults and this assertion would catch it.
-        val vm = newViewModel(engineName = "pocket-tts-en-v2026_04")
-        assertEquals("pocket-tts-en-v2026_04", vm.engineName)
+        // Use "vits-marmalade-v1" — its default profile is intentionally different
+        // from "pocket-tts-en-v2026_04" (Pocket has no espeak, so it skips heteronym / respell),
+        // so a misrouted VM that showed Pocket's defaults would be caught here.
+        val vm = newViewModel(engineName = "vits-marmalade-v1")
+        assertEquals("vits-marmalade-v1", vm.engineName)
 
         val emitted = vm.enabledRules.filter { it.isNotEmpty() }.first()
-        assertNotEquals(EngineProfiles.defaultsFor("kitten-direct-v0_8"), emitted)
-        assertEquals(EngineProfiles.defaultsFor("pocket-tts-en-v2026_04"), emitted)
+        assertNotEquals(EngineProfiles.defaultsFor("pocket-tts-en-v2026_04"), emitted)
+        assertEquals(EngineProfiles.defaultsFor("vits-marmalade-v1"), emitted)
     }
 
     @Test
@@ -141,9 +140,9 @@ class EngineDetailViewModelTest {
         // installState StateFlow. We seed an on-disk engine directory so
         // the installer's internal stateFlow() initialises to Installed,
         // then assert that the VM's StateFlow surfaces that value.
-        val tmpDir = createTempDirAndEngine("kitten-direct-v0_8")
+        val tmpDir = createTempDirAndEngine("pocket-tts-en-v2026_04")
         val installer = FakeInstaller(tmpDir)
-        val vm = newViewModel(engineName = "kitten-direct-v0_8", installer = installer)
+        val vm = newViewModel(engineName = "pocket-tts-en-v2026_04", installer = installer)
 
         val seen = vm.installState.filter { it is InstallState.Installed }.first()
         assertEquals(InstallState.Installed, seen)
@@ -404,8 +403,8 @@ class EngineDetailViewModelTest {
     @Test
     fun withDeveloperModeOffThePackSectionShowsOnlyReleasedPacks() = runTest {
         // The release gate at the pack-management surface: an ordinary user
-        // configuring the VITS engine sees exactly the released packs (Jenny,
-        // chaowen), never the eight staged ones.
+        // configuring the VITS engine sees exactly the released packs
+        // (Chaowen since #235), never the staged one.
         val installer = FakeInstaller()
         val vm = newViewModel(
             engineName = VoicePackCatalog.VITS_MARMALADE_ENGINE,
@@ -421,13 +420,13 @@ class EngineDetailViewModelTest {
             .map { groups -> groups.flatMap { it.rows } }
             .first { it.size == RELEASED_PACKS.size }
         assertEquals(RELEASED_PACKS, rows.map { it.pack.id })
-        assertEquals(2, vm.packSummary.first { it.packCount == 2 }.packCount)
+        assertEquals(1, vm.packSummary.first { it.packCount == 1 }.packCount)
     }
 
     @Test
     fun aNonPackEngineHasNoPackRows() = runTest {
         // The screen keys its whole section off this being empty.
-        val vm = newViewModel(engineName = "kitten-direct-v0_8")
+        val vm = newViewModel(engineName = "pocket-tts-en-v2026_04")
 
         assertTrue(vm.packGroups.value.isEmpty())
         assertEquals(0, vm.packSummary.value.packCount)
@@ -455,7 +454,7 @@ class EngineDetailViewModelTest {
 
     private fun newViewModel(
         engineName: String,
-        settings: FakeSettings = FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID),
+        settings: FakeSettings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID),
         installer: EngineInstaller = FakeInstaller(),
         // Developer mode on, so the F-Droid build lists the staged packs too.
         // The Play build never lists them, so the pack-mechanics cases use
@@ -476,7 +475,7 @@ class EngineDetailViewModelTest {
 
     private companion object {
         /** The one pack every flavor lists, developer mode or not. */
-        val RELEASED_PACK = VoicePackCatalog.EN_JENNY_DIOCO_MEDIUM.id
+        val RELEASED_PACK = VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id
 
         /** Every released pack, catalog order. */
         val RELEASED_PACKS = VoicePackCatalog.releasedForEngine(VoicePackCatalog.VITS_MARMALADE_ENGINE).map { it.id }

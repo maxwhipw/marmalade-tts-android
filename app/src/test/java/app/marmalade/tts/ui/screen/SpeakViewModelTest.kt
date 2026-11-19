@@ -5,7 +5,7 @@ import app.marmalade.tts.audio.EffectChain
 import app.marmalade.tts.audio.SpeechPlayer
 import app.marmalade.tts.audio.SynthesizerException
 import app.marmalade.tts.data.BuiltinEffects
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
+import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.data.db.VoiceMetaDao
@@ -57,7 +57,7 @@ class SpeakViewModelTest {
         assertEquals(1, player.calls.size)
         val call = player.calls.single()
         assertEquals("Hello world", call.text)
-        assertEquals("kitten-direct-v0_8:Bella", call.voiceId)
+        assertEquals("pocket-tts-en-v2026_04:mary", call.voiceId)
         // Default speed / effect when no alias has been applied.
         assertEquals(1.0f, call.speed, 0.0f)
         assertEquals(emptyList<EffectBlock>(), call.effectBlocks)
@@ -111,8 +111,8 @@ class SpeakViewModelTest {
         val alias = VoiceAlias(
             id = "id-" + "robocop",
             name = "robocop",
-            engine = "kitten-direct-v0_8",
-            voiceId = "kitten-direct-v0_8:Hugo",
+            engine = PocketVoiceCatalog.ENGINE,
+            voiceId = "pocket-tts-en-v2026_04:ramone",
             speed = 1.25f,
             effectPreset = "TELEPHONE",
             createdAt = 0L,
@@ -125,13 +125,13 @@ class SpeakViewModelTest {
         vm.applyAlias("id-robocop")
         // The voice swap happens via SettingsRepository.setDefaultVoiceId,
         // so wait for currentVoice to reflect the new id before speaking.
-        vm.currentVoice.filter { it?.id == "kitten-direct-v0_8:Hugo" }.first()
+        vm.currentVoice.filter { it?.id == "pocket-tts-en-v2026_04:ramone" }.first()
 
         vm.onTextChanged("Affirmative")
         vm.speak()
 
         val call = player.calls.single()
-        assertEquals("kitten-direct-v0_8:Hugo", call.voiceId)
+        assertEquals("pocket-tts-en-v2026_04:ramone", call.voiceId)
         assertEquals(1.25f, call.speed, 0.0f)
         assertEquals(EffectChain.TELEPHONE_BLOCKS, call.effectBlocks)
     }
@@ -144,8 +144,8 @@ class SpeakViewModelTest {
         val alias = VoiceAlias(
             id = "id-" + "narrator-jp",
             name = "narrator-jp",
-            engine = "kitten-direct-v0_8",
-            voiceId = "kitten-direct-v0_8:Luna",
+            engine = PocketVoiceCatalog.ENGINE,
+            voiceId = "pocket-tts-en-v2026_04:stephen",
             speed = 1.0f,
             effectPreset = "NONE",
             createdAt = 0L,
@@ -156,7 +156,7 @@ class SpeakViewModelTest {
         vm.currentVoice.firstNonNull()
 
         vm.applyAlias("id-narrator-jp")
-        vm.currentVoice.filter { it?.id == "kitten-direct-v0_8:Luna" }.first()
+        vm.currentVoice.filter { it?.id == "pocket-tts-en-v2026_04:stephen" }.first()
 
         vm.onTextChanged("Konnichiwa")
         vm.speak()
@@ -170,8 +170,8 @@ class SpeakViewModelTest {
         val alias = VoiceAlias(
             id = "id-steady",
             name = "steady",
-            engine = "kitten-direct-v0_8",
-            voiceId = "kitten-direct-v0_8:Luna",
+            engine = PocketVoiceCatalog.ENGINE,
+            voiceId = "pocket-tts-en-v2026_04:stephen",
             speed = 1.0f,
             effectPreset = "NONE",
             createdAt = 0L,
@@ -182,7 +182,7 @@ class SpeakViewModelTest {
         vm.currentVoice.firstNonNull()
 
         vm.applyAlias("id-steady")
-        vm.currentVoice.filter { it?.id == "kitten-direct-v0_8:Luna" }.first()
+        vm.currentVoice.filter { it?.id == "pocket-tts-en-v2026_04:stephen" }.first()
         vm.onTextChanged("Hello")
         vm.speak()
         assertEquals(0.3f, player.calls.single().expressiveness)
@@ -211,8 +211,8 @@ class SpeakViewModelTest {
         val original = VoiceAlias(
             id = "id-" + "narrator",
             name = "narrator",
-            engine = "kitten-direct-v0_8",
-            voiceId = "kitten-direct-v0_8:Bella",
+            engine = PocketVoiceCatalog.ENGINE,
+            voiceId = "pocket-tts-en-v2026_04:mary",
             speed = 1.0f,
             effectPreset = "NONE",
             createdAt = 0L,
@@ -257,8 +257,8 @@ class SpeakViewModelTest {
         val active = VoiceAlias(
             id = "id-" + "narrator",
             name = "narrator",
-            engine = "kitten-direct-v0_8",
-            voiceId = "kitten-direct-v0_8:Bella",
+            engine = PocketVoiceCatalog.ENGINE,
+            voiceId = "pocket-tts-en-v2026_04:mary",
             speed = 1.0f,
             effectPreset = "NONE",
             createdAt = 0L,
@@ -266,8 +266,8 @@ class SpeakViewModelTest {
         val other = VoiceAlias(
             id = "id-" + "robocop",
             name = "robocop",
-            engine = "kitten-direct-v0_8",
-            voiceId = "kitten-direct-v0_8:Hugo",
+            engine = PocketVoiceCatalog.ENGINE,
+            voiceId = "pocket-tts-en-v2026_04:ramone",
             speed = 2.0f,
             effectPreset = "TELEPHONE",
             createdAt = 0L,
@@ -294,14 +294,14 @@ class SpeakViewModelTest {
         val alias = VoiceAlias(
             id = "id-" + "echo",
             name = "echo",
-            engine = "kitten-direct-v0_8",
-            voiceId = "kitten-direct-v0_8:Luna",
+            engine = PocketVoiceCatalog.ENGINE,
+            voiceId = "pocket-tts-en-v2026_04:stephen",
             speed = 0.9f,
             effectPreset = "CAVE",
             createdAt = 0L,
             effectId = BuiltinEffects.CAVE_ID,
         )
-        val settings = FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         val player = RecordingPlayer(behaviour = { Result.success(Unit) })
         val vm = newViewModel(player = player, settings = settings, aliases = listOf(alias))
         vm.currentVoice.firstNonNull()
@@ -313,8 +313,8 @@ class SpeakViewModelTest {
         assertEquals(0.9f, vm.currentSpeed.value, 0.0f)
 
         // Simulate the user picking a different voice in the picker.
-        settings.setDefaultVoiceId("kitten-direct-v0_8:Kiki")
-        vm.currentVoice.filter { it?.id == "kitten-direct-v0_8:Kiki" }.first()
+        settings.setDefaultVoiceId("pocket-tts-en-v2026_04:javert")
+        vm.currentVoice.filter { it?.id == "pocket-tts-en-v2026_04:javert" }.first()
 
         // Manual voice pick should drop the alias and reset effect + speed.
         assertEquals(null, vm.activeAlias.value)
@@ -332,7 +332,7 @@ class SpeakViewModelTest {
         val voicesFlow = MutableStateFlow<List<VoiceMeta>>(emptyList())
         val dao = MutableVoiceDao(voicesFlow)
         val player = RecordingPlayer(behaviour = { Result.success(Unit) })
-        val settings = FakeSettings(initialId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         val vm = SpeakViewModel(
             synthesizer = player,
             settings = settings,
@@ -349,12 +349,12 @@ class SpeakViewModelTest {
         assertNull("Expected null while catalog empty", initial)
 
         // Simulate the seed landing — catalog flips to non-empty.
-        voicesFlow.value = KittenDirectVoiceCatalog.voices
+        voicesFlow.value = PocketVoiceCatalog.voices
 
-        // currentVoice should now resolve to the Bella row.
+        // currentVoice should now resolve to the Mary row.
         val resolved = vm.currentVoice.filter { it != null }.first()
         assertNotNull(resolved)
-        assertEquals(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID, resolved!!.id)
+        assertEquals(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, resolved!!.id)
     }
 
     @Test
@@ -444,7 +444,7 @@ class SpeakViewModelTest {
         val loading = vm.playbackState.value
         assertTrue("Expected Loading, got $loading", loading is PlaybackState.Loading)
         assertEquals(
-            "Kitten TTS Nano",
+            "Pocket TTS",
             (loading as PlaybackState.Loading).engineDisplayName,
         )
         assertTrue("Player must not be asked to speak mid-load", player.calls.isEmpty())
@@ -530,7 +530,7 @@ class SpeakViewModelTest {
 
     private fun newViewModel(
         player: SpeechPlayer = RecordingPlayer(behaviour = { Result.success(Unit) }),
-        defaultVoiceId: String = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID,
+        defaultVoiceId: String = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
         settings: FakeSettings = FakeSettings(initialId = defaultVoiceId),
         aliases: List<VoiceAlias> = emptyList(),
         aliasDao: FakeAliasDao? = null,
@@ -538,7 +538,7 @@ class SpeakViewModelTest {
         require(aliasDao == null || aliases.isEmpty()) {
             "Pass either aliasDao or aliases, not both"
         }
-        val dao = FakeDao(voices = KittenDirectVoiceCatalog.voices)
+        val dao = FakeDao(voices = PocketVoiceCatalog.voices)
         val resolvedAliasDao = aliasDao ?: FakeAliasDao(initial = aliases)
         return SpeakViewModel(
             synthesizer = player,
