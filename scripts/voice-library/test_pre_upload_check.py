@@ -30,12 +30,12 @@ class CatalogParsersTest(unittest.TestCase):
         tag, packs = pack_catalog(text)
         self.assertRegex(tag, r"^v\d+$")
         self.assertEqual(len(packs), text.count(": VoicePack = "))
-        self.assertTrue(packs["en-jenny_dioco-medium"][2], "Jenny is released")
-        self.assertFalse(packs["uk-lada-x_low"][2], "uk lada isn't")
+        self.assertTrue(packs["zh-chaowen-medium"][2], "Chaowen is released")
+        self.assertFalse(packs["uk-ukrainian_tts-medium"][2], "uk ukrainian_tts isn't")
 
     def test_engine_urls(self):
         urls = engine_urls((INSTALL / "EngineCatalog.kt").read_text())
-        self.assertIn(("v31", "kitten-direct-v0_8.tar.gz"), urls)
+        self.assertIn(("v10", "pocket-tts-en-v2026_04-mixed.tar.bz2"), urls)
 
 
 class CheckPocketTest(unittest.TestCase):
