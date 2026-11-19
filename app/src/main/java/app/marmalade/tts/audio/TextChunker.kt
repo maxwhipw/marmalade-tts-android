@@ -29,146 +29,6 @@ import app.marmalade.tts.engine.SentenceGaps
 
 object TextChunker {
 
-    /**
-     * A chunk from [clauseChunks] with the prosody metadata the F rules
-     * need (Max's 2026-08-07 ear-lab verdict, marmalade-tts-cli
-     * `~/coding/scratch/kitten-clause-split`):
-     *
-     * @property text        what to synthesize.
-     * @property rowText     the PRE-SPLIT sentence this fragment came
-     *   from. Style-row lookups must use this, not [text] — a fragment's
-     *   own (short) length would select the brisk interjection register
-     *   mid-sentence (the audible "register shift" defect, lab variant D).
-     * @property sentenceEnd true when a real sentence ends after this
-     *   chunk → the engine inserts its full sentence gap. False = clause
-     *   boundary (`;` `:`, dialogue intro, newline ending in a comma) →
-     *   short comma-sized gap. Always false on the last chunk (no gap
-     *   trails the utterance).
-     */
-    data class ClauseChunk(
-        val text: String,
-        val rowText: String,
-        val sentenceEnd: Boolean,
-    )
-
-    /** Closing quotes/brackets that may sit between `.!?` and the space. */
-    private const val TERMINAL_CLOSERS = "\"'”’)]"
-
-    /** Opening quotes — a sentence may start with one after a closer. */
-    private const val SENTENCE_OPENERS = "\"“‘'"
-
-    /** Cut before an opening quote after a dialogue verb: `said, "…` / `said: "…`. */
-    private val DIALOGUE_INTRO = Regex("(?<=[,:])\\s+(?=[\"“])")
-
-    /** In-sentence clause cuts. `.!?` never appear here un-quoted — the
-     *  sentence splitter already consumed them — and quoted ones
-     *  (`"Stop!" he said`) must NOT cut, which the closer between the
-     *  mark and the space guarantees. */
-    private val CLAUSE_MARK = Regex("(?<=[:;])\\s+")
-
-    /**
-     * The F chunking rules (Kitten's mode since the 2026-08-07 ear-lab):
-     * quote-aware sentence ends, newline = sentence boundary, dialogue
-     * intro + `:` `;` are clause boundaries, NO merging — the model
-     * gives mid-render `,;:` only ~50 ms of pause vs 390 ms for `.`, so
-     * every clause mark the listener should hear must be a real chunk
-     * boundary. Gap sizing is the engine's job via [ClauseChunk.sentenceEnd].
-     *
-     * A sentence longer than [maxChars] is emitted whole (never
-     * word-split); an engine whose phoneme cap it overflows re-splits it
-     * via [splitToFit].
-     */
-    fun clauseChunks(text: String): List<ClauseChunk> {
-        val out = ArrayList<ClauseChunk>()
-        val sentences = sentencesQuoteAware(text.trim())
-        for ((si, s) in sentences.withIndex()) {
-            val frags = DIALOGUE_INTRO.split(s.text)
-                .flatMap { CLAUSE_MARK.split(it) }
-                .map { it.trim() }
-                .filter { it.isNotEmpty() }
-            for ((fi, f) in frags.withIndex()) {
-                val lastOfSentence = fi == frags.lastIndex
-                val lastOfText = si == sentences.lastIndex && lastOfSentence
-                out.add(
-                    ClauseChunk(
-                        text = f,
-                        rowText = s.text,
-                        // A "sentence" ending in a comma is a newline-split
-                        // continuation (list item) — comma pause, not period.
-                        sentenceEnd = lastOfSentence && !lastOfText && !s.text.endsWith(","),
-                    ),
-                )
-            }
-        }
-        return out
-    }
-
-    private data class QSentence(val text: String)
-
-    /**
-     * Quote-aware sentence split. `.!?` followed by optional closing
-     * quotes/brackets ends a sentence; when closers are present the next
-     * word must start uppercase/digit/opening-quote — a lowercase next
-     * word is attribution (`"Stop!" he said`) and stays attached. Plain
-     * `.!?` + whitespace always cuts, except an abbreviation's period
-     * ([SentenceGaps.isAbbreviation]: "Fig. 3", "Dr. Smith", "J. Smith";
-     * #124) followed by more of the line. Newlines, CJK
-     * enders (。！？) and the Devanagari danda (। ॥) are sentence boundaries
-     * too.
-     */
-    private fun sentencesQuoteAware(text: String): List<QSentence> {
-        val out = ArrayList<QSentence>()
-        var start = 0
-        var i = 0
-        fun emit(endExclusive: Int) {
-            val t = text.substring(start, endExclusive).trim()
-            if (t.isNotEmpty()) out.add(QSentence(t))
-        }
-        while (i < text.length) {
-            when (val c = text[i]) {
-                '\n' -> {
-                    emit(i)
-                    while (i < text.length && text[i].isWhitespace()) i++
-                    start = i
-                }
-                '。', '！', '？', '।', '॥' -> {
-                    // "।।" is a double danda typed as two: one boundary.
-                    while (i + 1 < text.length && text[i + 1] in DANDAS) i++
-                    emit(i + 1)
-                    i++
-                    start = i
-                }
-                '.', '!', '?' -> {
-                    var j = i + 1
-                    while (j < text.length && text[j] in TERMINAL_CLOSERS) j++
-                    var k = j
-                    while (k < text.length && text[k].isWhitespace()) k++
-                    if (k > j && k < text.length) {
-                        val nxt = text[k]
-                        val plain = j == i + 1
-                        // An abbreviation's period ends no sentence (#124); a
-                        // line break after it still does, in the '\n' branch.
-                        val following = text.subSequence(k, minOf(text.length, k + SentenceGaps.AFTER_WINDOW))
-                        if (plain && c == '.' && SentenceGaps.isAbbreviation(text.substring(start, j), following)) {
-                            i = j
-                            continue
-                        }
-                        if (plain || nxt.isUpperCase() || nxt.isDigit() || nxt in SENTENCE_OPENERS) {
-                            emit(j)
-                            start = k
-                            i = k
-                            continue
-                        }
-                    }
-                    i = j
-                }
-                else -> i++
-            }
-        }
-        emit(text.length)
-        return out
-    }
-
     private const val DANDAS = "।॥"
     /** A sentence end after a run of dandas, with the whitespace after it; see [SENTENCE_END]. */
     private const val DANDA_END = "(?<=[।॥])(?![।॥])\\s*"
@@ -183,16 +43,6 @@ object TextChunker {
     private val SENTENCE_END = Regex("(?<=[.!?])\\s+|(?<=[。！？])|$DANDA_END")
     /** Stricter boundary for engines that want pause-only splits — `.!?;:` + newlines + CJK sentence enders + dandas. Commas and em-dashes do NOT trigger a split. */
     private val CLAUSE_END = Regex("(?<=[.!?:;])\\s+|(?<=[。！？])|$DANDA_END|\\n+")
-    /**
-     * Terminal sentence marks + newlines ONLY — `:` and `;` stay inside
-     * their sentence. KittenDirect's per-sentence style rows (R16) need
-     * the split to match the row rule's idea of a sentence: a colon or
-     * semicolon split would compute rows on sentence *fragments* and
-     * re-register mid-sentence. A mark inside closing quotes does not
-     * split (the lookbehind sees the quote), so dialogue keeps its
-     * attribution — same behaviour as the CLI's run splitter.
-     */
-    private val SENTENCE_TERMINAL = Regex("(?<=[.!?])\\s+|(?<=[。！？])|$DANDA_END|\\n+")
     private val PARAGRAPH_BREAK = Regex("\\n\\s*\\n")
     private val WHITESPACE = Regex("\\s+")
     /**
@@ -248,11 +98,6 @@ object TextChunker {
      *   split. Commas, em-dashes do not. In every mode an abbreviation's
      *   period followed by more of the line never splits
      *   ([SentenceGaps.isAbbreviation], #124).
-     * @param terminalMarksOnly When true (overrides [sentenceOnly]),
-     *   only `.!?` + newlines split — `:` and `;` stay in-sentence.
-     *   KittenDirect's mode: with [packSentences]=false every chunk is
-     *   one whole sentence, so the per-sentence style row (indexed by
-     *   the chunk's text length) matches upstream's register rule.
      * @param allowWordSplits When false, a single sentence that exceeds
      *   [maxChars] is emitted as one over-long chunk rather than
      *   word-wrapped. The engine still has to cope — it re-splits a
@@ -286,7 +131,6 @@ object TextChunker {
         allowWordSplits: Boolean = true,
         minChars: Int = 0,
         minCharsExemptFirst: Boolean = false,
-        terminalMarksOnly: Boolean = false,
         keepApart: ((String, String) -> Boolean)? = null,
     ): List<String> {
         require(maxChars > 0) { "maxChars must be positive (got $maxChars)" }
@@ -304,17 +148,13 @@ object TextChunker {
             return paragraphs.flatMapIndexed { i, p ->
                 chunk(
                     p, maxChars, packSentences, sentenceOnly, allowWordSplits,
-                    minChars, minCharsExemptFirst && i == 0, terminalMarksOnly, keepApart,
+                    minChars, minCharsExemptFirst && i == 0, keepApart = keepApart,
                 )
             }
         }
 
         // Step 3: sentence/clause splits.
-        val boundary = when {
-            terminalMarksOnly -> SENTENCE_TERMINAL
-            sentenceOnly -> CLAUSE_END
-            else -> SENTENCE_END
-        }
+        val boundary = if (sentenceOnly) CLAUSE_END else SENTENCE_END
         val sentences = sentencesAt(trimmed, boundary)
             .map { it.trim() }
             .filter { it.isNotEmpty() }
@@ -426,7 +266,7 @@ object TextChunker {
     /**
      * Split [text] into contiguous pieces that each satisfy [fits] — the
      * engines' fallback for a chunk that would overflow the model's
-     * token cap (Kitten: 500 positions). Only a chunk that actually
+     * input cap (a VITS pinyin pack, the cloud engine). Only a chunk that actually
      * overflows comes here, so normal sentences render exactly as chunked.
      *
      * Cascade, each level tried only on a piece the previous one left

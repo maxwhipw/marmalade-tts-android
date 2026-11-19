@@ -8,20 +8,14 @@ import java.io.File
 import java.util.Locale
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 // -----------------------------------------------------------------------------
 // Whole pieces when the engine can't keep up (#54).
 //
-// The streaming engines (KittenDirect, Pocket)
-// send a piece (a sentence, or a clause piece of one) slice by slice as it
+// The streaming engine (Pocket)
+// sends a piece (a sentence, or a clause piece of one) slice by slice as it
 // renders. When the render is slower than playback at the chosen speed, a
 // slice comes late and playback stops INSIDE the sentence: a stutter. Max,
 // 2026-10-10: "once it gets too fast to keep up the method needs to switch
@@ -38,8 +32,6 @@ import kotlinx.coroutines.sync.withLock
 //  - In chunk mode a [PieceGate] holds each piece's slices until the rest of
 //    that piece can't run dry ([holdMs]), or the piece is fully rendered.
 //    Any wait then falls BEFORE a sentence or clause, never inside one.
-//    Kitten also cuts smaller slices then
-//    ([app.marmalade.tts.engine.kitten.KittenStreamSlicing.CHUNK_MODE_MAX_SLICE_FRAMES]).
 //    The audio a gate counts as still ahead is this request's own
 //    ([PlaybackHorizon.requestRemainingMs]): a Stop the engine never hears
 //    about (a client flushing an utterance whose render had finished) must
@@ -250,8 +242,7 @@ fun keepsUp(
  *
  * Holding stops for the rest of the piece once [keepsUp] says the slices
  * still to render will each arrive before playback needs them: at the next
- * slice, or earlier at [dueAtMs] if the engine calls [recheck] then
- * ([TimedPieceGate] does). A piece that never gets there plays once fully
+ * slice, or earlier at [dueAtMs] if the engine calls [recheck] then. A piece that never gets there plays once fully
  * rendered, so playback can only wait at a piece's start. Audio lengths are
  * audio ms; [rate] (read at every check) turns them into played time, so a
  * speed change mid-piece re-times the hold. Once released nothing can
@@ -377,59 +368,5 @@ class PieceGate<T>(
          * hold whole sentences near real time (see [RENDER_MARGIN]).
          */
         const val SLOW_SLICE = 2.0
-    }
-}
-
-/**
- * A [PieceGate] whose hold ends at [PieceGate.dueAtMs], not only when the
- * next slice is rendered: a timer on [scope] re-checks then
- * ([PieceGate.recheck]) and releases if it is still safe, else re-arms or
- * waits for the next slice, so a sentence waits no longer than it must even
- * while the engine is busy with a long slice. Every call (and [send]) runs
- * under one lock; an engine that reads state [send] changes does so inside
- * [offer]'s lambdas or between pieces.
- */
-class TimedPieceGate<T>(
-    private val scope: CoroutineScope,
-    private val send: suspend (List<T>) -> Unit,
-    rate: () -> Float = { 1f },
-    onRelease: (heldMs: Long, slices: Int, rest: Int) -> Unit = { _, _, _ -> },
-    private val nowMs: () -> Long = { System.nanoTime() / 1_000_000 },
-    slowSlice: Double? = PieceGate.SLOW_SLICE,
-    delayMs: () -> Long = { 0L },
-) {
-    private val gate = PieceGate<T>(slowSlice = slowSlice, rate = rate, onRelease = onRelease, delayMs = delayMs)
-    private val lock = Mutex()
-    private var timer: Job? = null
-
-    suspend fun startPiece(chunk: Boolean) = lock.withLock {
-        cancelTimer()
-        gate.startPiece(chunk)
-    }
-
-    suspend fun offer(slice: T, audioMs: Double, aheadMs: () -> Double, rest: () -> List<SliceEstimate>) = lock.withLock {
-        cancelTimer()
-        send(gate.offer(slice, audioMs, nowMs(), aheadMs(), rest))
-        val first = gate.dueAtMs ?: return@withLock
-        timer = scope.launch {
-            var due: Long? = first
-            while (due != null) {
-                delay((due - nowMs()).coerceAtLeast(0))
-                due = lock.withLock {
-                    send(gate.recheck(nowMs(), aheadMs()))
-                    gate.dueAtMs
-                }
-            }
-        }
-    }
-
-    suspend fun endPiece() = lock.withLock {
-        cancelTimer()
-        send(gate.endPiece(nowMs()))
-    }
-
-    private fun cancelTimer() {
-        timer?.cancel()
-        timer = null
     }
 }

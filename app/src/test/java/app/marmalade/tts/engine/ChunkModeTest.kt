@@ -2,19 +2,13 @@ package app.marmalade.tts.engine
 
 import app.marmalade.tts.perf.RenderPace
 import app.marmalade.tts.perf.SpeedPerfWarning
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class ChunkModeTest {
 
     // -- the per-request decision ---------------------------------------------
@@ -26,7 +20,7 @@ class ChunkModeTest {
         assertFalse(RenderMode.decide(0.43, "predicted", 1.25f).chunk) // 0.54: streamed without a stall
         assertTrue(RenderMode.decide(0.43, "predicted", 1.5f).chunk) // 0.65: stalled 60–120 ms
         assertTrue(RenderMode.decide(0.43, "predicted", 2.0f).chunk)
-        // Kitten (~0.13) streams at any speed the app offers.
+        // A render at ~0.13 (Kitten before #235) streams at any speed the app offers.
         assertFalse(RenderMode.decide(0.13, "measured", 3.0f).chunk)
     }
 
@@ -299,78 +293,6 @@ class ChunkModeTest {
         assertEquals(emptyList<String>(), gate.offer("t0", 250.0, 30, 0.0, slow))
         assertEquals(listOf("t0"), gate.endPiece(40))
         assertEquals(listOf(20, 10), released)
-    }
-
-    @Test
-    fun `the timed gate lets a held piece go when its hold is over, not at the next slice`() = runTest {
-        val sent = ArrayList<Pair<Long, String>>()
-        val gate = TimedPieceGate<String>(
-            scope = this,
-            send = { out -> out.forEach { sent += testScheduler.currentTime to it } },
-            nowMs = { testScheduler.currentTime },
-            slowSlice = null,
-        )
-        val job = launch {
-            gate.startPiece(chunk = true)
-            // At t=0: 250 ms banked, the next slice due in 450 ms and the one after 780 ms later:
-            // hold ≈ 1.1 × 1230 - 750 = 603 ms.
-            gate.offer("s0", 250.0, aheadMs = { 0.0 }) {
-                listOf(SliceEstimate(450.0, 500.0), SliceEstimate(780.0, 1000.0))
-            }
-        }
-        runCurrent()
-        job.join()
-        assertEquals(emptyList<Pair<Long, String>>(), sent)
-        // The next slice lands on time (≤ 1.1 × 450 ms): with 750 ms banked the
-        // last one still needs 1.1 × 780 - 750 = 108 ms, the same moment as before.
-        advanceTimeBy(495)
-        runCurrent()
-        gate.offer("s1", 500.0, aheadMs = { 0.0 }) { listOf(SliceEstimate(780.0, 1000.0)) }
-        advanceTimeBy(105)
-        runCurrent()
-        assertEquals(emptyList<Pair<Long, String>>(), sent)
-        advanceTimeBy(10)
-        runCurrent()
-        assertEquals(listOf("s0", "s1"), sent.map { it.second })
-        assertTrue("released at ${sent[0].first}", sent[0].first in 603L..604L)
-        // Released: later slices go straight out, and the piece's end has nothing left.
-        gate.offer("s2", 1000.0, aheadMs = { 0.0 }) { emptyList() }
-        gate.endPiece()
-        assertEquals(listOf("s0", "s1", "s2"), sent.map { it.second })
-    }
-
-    @Test
-    fun `the timed gate's end of piece wins over a pending timer`() = runTest {
-        val sent = ArrayList<String>()
-        val gate = TimedPieceGate<String>(this, send = { sent += it }, nowMs = { testScheduler.currentTime }, slowSlice = null)
-        gate.startPiece(chunk = true)
-        gate.offer("s0", 250.0, aheadMs = { 0.0 }) { listOf(SliceEstimate(5_000.0, 500.0)) }
-        gate.endPiece()
-        assertEquals(listOf("s0"), sent)
-        // The cancelled timer never sends again.
-        advanceTimeBy(10_000)
-        runCurrent()
-        assertEquals(listOf("s0"), sent)
-    }
-
-    @Test
-    fun `at its due time the timed gate holds on while the slice in flight is late`() = runTest {
-        val sent = ArrayList<String>()
-        val gate = TimedPieceGate<String>(this, send = { sent += it }, nowMs = { testScheduler.currentTime }, slowSlice = null)
-        gate.startPiece(chunk = true)
-        // Due at ≈ 603 ms (as above), but the next slice (≤ 495 ms) never lands.
-        gate.offer("s0", 250.0, aheadMs = { 0.0 }) {
-            listOf(SliceEstimate(450.0, 500.0), SliceEstimate(780.0, 1000.0))
-        }
-        advanceTimeBy(2_000)
-        runCurrent()
-        assertEquals(emptyList<String>(), sent)
-        // It lands at last, late: the gate decides again from there.
-        gate.offer("s1", 500.0, aheadMs = { 0.0 }) { listOf(SliceEstimate(780.0, 1000.0)) }
-        advanceTimeBy(120)
-        runCurrent()
-        assertEquals(listOf("s0", "s1"), sent)
-        gate.endPiece()
     }
 
     @Test
