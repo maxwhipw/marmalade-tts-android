@@ -129,6 +129,17 @@ class LimiterTest(unittest.TestCase):
         out = run_sliced([loud + quiet])[0]
         self.assertEqual(out[-24000:], quiet[-24000:])   # 3 s after the last limiting (the release reaches 1e-9 of 1 in ~2 s): bit-exact
 
+    def test_trace_records_each_output_samples_gain(self):
+        x = [0.5] * 600 + [2.0] + [0.5] * 600
+        lim = M.Limiter(SR)
+        lim.trace = []
+        y = lim.next(x, last=True)
+        self.assertEqual(len(lim.trace), len(y))
+        self.assertEqual(lim.trace[0], 1.0)
+        self.assertAlmostEqual(lim.trace[600], M.CEILING / 2.0, places=9)   # the peak's sample: turned down to the ceiling
+        for g, a, b in zip(lim.trace, x, y):
+            self.assertAlmostEqual(a * g, b, places=12)
+
     def test_state_carries_across_chunks(self):
         loud = [3.0 if i % 2 else -3.0 for i in range(500)]
         quiet = [0.5] * 200

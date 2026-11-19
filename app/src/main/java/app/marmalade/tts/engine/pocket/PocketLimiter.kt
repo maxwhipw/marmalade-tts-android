@@ -9,7 +9,7 @@ import kotlin.math.sin
 
 /**
  * Look-ahead brickwall limiter on Pocket's output (#233), so voices can play
- * at −16 LUFS without the true peak passing −1 dBTP.
+ * at −14 LUFS without the true peak passing −1 dBTP.
  *
  * A detector estimates each sample interval's peak: the sample and three
  * points between it and the next (4× oversampling by a 12-tap Hann-windowed

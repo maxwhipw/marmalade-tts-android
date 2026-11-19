@@ -1,5 +1,6 @@
 """gains.py (#228): the gain rule, the staleness check and the Kotlin it writes."""
 import json
+import math
 import sys
 import unittest
 from pathlib import Path
@@ -12,20 +13,20 @@ import plan as P  # noqa: E402
 
 class GainRuleTest(unittest.TestCase):
     def test_aims_at_the_target(self):
-        self.assertEqual(G.gain_db(-29.1), 13.1)
-        self.assertEqual(G.gain_db(-12.5), -3.5)
+        self.assertEqual(G.gain_db(-29.1), 15.1)
+        self.assertEqual(G.gain_db(-12.5), -1.5)
         self.assertEqual(G.gain_db(-29.1, target=-23.0), 6.1)
 
     def test_peaks_do_not_hold_it_back(self):
         # #228 held this pair at +2.5 for its peak; the limiter takes care of peaks now (#233).
-        self.assertEqual(G.gain_db(-29.0), 13.0)
+        self.assertEqual(G.gain_db(-29.0), 15.0)
 
     def test_boost_is_capped(self):
         self.assertEqual(G.gain_db(-67.9), G.MAX_BOOST_DB)
-        self.assertGreaterEqual(G.MAX_BOOST_DB, G.TARGET_LUFS - -38.32)   # the quietest offered pair (iago, hi)
+        self.assertEqual(G.gain_db(-38.08), math.floor((G.TARGET_LUFS + 38.08) * 10) / 10)   # the quietest offered pair (iago, hi) reaches the target
 
     def test_rounds_down(self):
-        self.assertEqual(G.gain_db(-30.06), 14.0)
+        self.assertEqual(G.gain_db(-30.06), 16.0)
 
 
 def fake(latents_sha="L", eng_sha="E"):
@@ -47,7 +48,7 @@ class TableTest(unittest.TestCase):
     def test_only_whole_measurements_of_voices_with_a_latent(self):
         results, latents, loud = fake()
         t = G.build_table(loud, results, latents, self.names)
-        self.assertEqual(t, {"pocket-tts-en-v2026_04": {"a": 4.0}, "pocket-tts-de": {"a": 10.0}})
+        self.assertEqual(t, {"pocket-tts-en-v2026_04": {"a": 6.0}, "pocket-tts-de": {"a": 12.0}})
 
     def test_stale_measurements_are_refused(self):
         results, latents, _ = fake(latents_sha="old", eng_sha="old")

@@ -70,6 +70,7 @@ class Limiter:
         self.env = 1.0
         self.delay = deque([0.0] * self.latency)
         self.virtual = self.latency          # leading delay entries that are padding, not audio
+        self.trace = None                    # a list to record each output sample's gain in (limited.py); not in the app
 
     def _step(self, x, out):
         h = self.hist
@@ -103,6 +104,8 @@ class Limiter:
         if self.virtual > 0:
             self.virtual -= 1
             return
+        if self.trace is not None:
+            self.trace.append(gain)
         y = d * gain
         if y > self.ceiling:
             y = self.ceiling
@@ -140,8 +143,8 @@ def gain_f32(gain_db):
 
 
 def render(pcm, sample_rate, gain_db, limiter=None):
-    """One chunk through the app's stage: gain (in Float, as PocketPcm.scale), limiter (fresh unless given),
-    PCM16 as floats in [-1, 1)."""
+    """One chunk through the app's stage: gain (in Float, as PocketPcm.scale), limiter (fresh unless given;
+    set its trace to a list to get each output sample's gain), PCM16 as floats in [-1, 1)."""
     lim = limiter or Limiter(sample_rate)
     g = gain_f32(gain_db)
     y = lim.next(f32([x * g for x in f32(pcm)]), last=True)

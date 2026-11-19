@@ -6,12 +6,16 @@ Runs on the heavy-work box next to the render cache, with the roster venv (numpy
 soundfile). Gains follow gains.py's rule from loudness.json (the renders' level before any gain), at
 gains.TARGET_LUFS unless --target says otherwise; that is what PocketVoiceGainData.kt holds.
 
-Writes OUT (json): per voice x engine the measured LUFS (median of the takes), highest true peak and the
-limiter's largest peak cut; per engine, over the pairs the app offers, the LUFS spread, how many pairs
-pass -1 dBTP (must be 0) and the median peak cut.
+Writes OUT (json): per voice x engine the measured LUFS (median of the takes), highest true peak, the
+limiter's largest peak cut and how hard it works (`reduction`, the worst take: the share of the take's
+samples it turns down by more than 0.1 dB (audibly at all), 1, 3 and 6 dB, its deepest and its mean reduction while it
+works, and `lu_cut`, the loudness it takes away: LUFS with the gain alone minus LUFS after the limiter);
+per engine, over the pairs the app offers, the LUFS spread, how many pairs pass -1 dBTP (must be 0), the
+median peak cut and the reduction's median and worst. The ranking by lu_cut picks the voices to listen
+to for squash or pumping (#233).
 
 usage: limited.py --results results.json --loudness loudness.json --cache CACHE --out limited.json
-                  [--target -16] [--all] [--workers 4]
+                  [--target -14] [--all] [--workers 4]
 """
 import argparse
 import json
@@ -30,17 +34,37 @@ import pocketpcm  # noqa: E402
 CACHE = None
 
 
+def reduction(trace, lufs_gain_only, lufs_limited):
+    """How hard the limiter worked on one take, from each output sample's gain."""
+    import numpy as np
+    g = np.asarray(trace)
+    gr = -20 * np.log10(np.minimum(g, 1.0))          # dB of reduction per sample, 0 where untouched
+    # The release creeps back to 1 for ~2 s (it snaps at 1e-9), so "gain < 1" covers almost every sample;
+    # 0.1 dB is the floor that counts.
+    on = gr > 0
+    pct = lambda m: round(100.0 * float(np.mean(m)), 2)
+    cut = (lufs_gain_only - lufs_limited) if None not in (lufs_gain_only, lufs_limited) else None
+    return {"pct_01db": pct(gr > 0.1), "pct_1db": pct(gr > 1), "pct_3db": pct(gr > 3), "pct_6db": pct(gr > 6),
+            "max_db": round(float(gr.max()), 2), "mean_db": round(float(gr[on].mean()), 2) if on.any() else 0.0,
+            "lu_cut": round(cut, 2) if cut is not None else None}
+
+
 def take(job):
-    """One render through the app's stage: (key, measurement, the limiter's cut of its true peak in dB)."""
+    """One render through the app's stage: (key, measurement, the limiter's cut of its true peak in dB, reduction)."""
     import numpy as np
     import soundfile as sf
     key, gain_db = job
     pcm, sr = sf.read(str(Path(CACHE) / "renders" / f"{key}.wav"), dtype="float64", always_2d=True)
     x = pcm.mean(axis=1)
-    y = pocketpcm.render(x.tolist(), sr, gain_db)
-    peak_in = L.true_peak(x, sr) * pocketpcm.gain_f32(gain_db)   # the true peak the limiter has to bring down
+    lim = pocketpcm.Limiter(sr)
+    lim.trace = []
+    y = pocketpcm.render(x.tolist(), sr, gain_db, lim)
+    g = pocketpcm.gain_f32(gain_db)
+    peak_in = L.true_peak(x, sr) * g   # the true peak the limiter has to bring down
     cut = max(0.0, 20 * math.log10(peak_in / pocketpcm.CEILING)) if peak_in > 0 else 0.0
-    return key, L.measure_pcm(np.asarray(y), sr), round(cut, 2)
+    m = L.measure_pcm(np.asarray(y), sr)
+    unlimited = L.measure_pcm(x * g, sr)["lufs"]
+    return key, m, round(cut, 2), reduction(lim.trace, unlimited, m["lufs"])
 
 
 def init(cache):
@@ -64,8 +88,18 @@ def summarise(rows):
                     "max_true_peak": max(r["true_peak"] for r in rs),
                     "over_ceiling": sum(1 for r in rs if r["true_peak"] > L.CEILING_DBTP),
                     "median_peak_cut": round(statistics.median(r["peak_cut"] for r in rs), 2),
-                    "max_peak_cut": max(r["peak_cut"] for r in rs)}
+                    "max_peak_cut": max(r["peak_cut"] for r in rs),
+                    "reduction": {k: {"median": round(statistics.median(r["reduction"][k] for r in rs), 2),
+                                      "max": max(r["reduction"][k] for r in rs)} for k in REDUCTION_KEYS}}
     return out
+
+
+REDUCTION_KEYS = ("pct_01db", "pct_1db", "pct_3db", "pct_6db", "max_db", "mean_db", "lu_cut")
+
+
+def worst_take(reds):
+    """A pair's reduction: per number, its worst take."""
+    return {k: max((r[k] for r in reds if r[k] is not None), default=None) for k in REDUCTION_KEYS}
 
 
 def main():
@@ -92,13 +126,14 @@ def main():
         pairs.append((p, g))
         jobs += [(k, g) for k in p["keys"]]
     with Pool(a.workers, initializer=init, initargs=(a.cache,)) as pool:
-        got = {k: (ms, cut) for k, ms, cut in pool.imap_unordered(take, jobs, chunksize=4)}
+        got = {k: (ms, cut, red) for k, ms, cut, red in pool.imap_unordered(take, jobs, chunksize=4)}
     rows = []
     for p, g in pairs:
         takes = [got[k] for k in p["keys"]]
         pl = L.pair_loudness([t[0] for t in takes])
         rows.append({"voice": p["voice"], "engine": p["engine"], "offered": bool(p.get("offered")), "gain_db": g,
-                     "lufs": pl["lufs"], "true_peak": pl["true_peak"], "peak_cut": max(t[1] for t in takes)})
+                     "lufs": pl["lufs"], "true_peak": pl["true_peak"], "peak_cut": max(t[1] for t in takes),
+                     "reduction": worst_take([t[2] for t in takes])})
     doc = {"_generated": "by scripts/voice-roster/limited.py (#233)", "target_lufs": a.target,
            "limiter": {"ceiling_dbfs": pocketpcm.CEILING_DBFS, "lookahead_ms": pocketpcm.LOOKAHEAD_MS,
                        "release_ms": pocketpcm.RELEASE_MS},
@@ -109,6 +144,18 @@ def main():
         print(f"  {eng:9s} median {s['median_lufs']:6.2f}  range {s['range']:4.1f} LU (p10-p90 {s['p10_p90']:.1f})"
               f"  max TP {s['max_true_peak']:5.2f}  over -1 dBTP: {s['over_ceiling']}"
               f"  peak cut median {s['median_peak_cut']:.1f} max {s['max_peak_cut']:.1f} dB")
+        r = s["reduction"]
+        print(f"  {'':9s} limiting > 0.1 dB: {r['pct_01db']['median']:.1f}% of samples (worst {r['pct_01db']['max']:.1f}),"
+              f" >3 dB {r['pct_3db']['median']:.2f}% (worst {r['pct_3db']['max']:.2f}),"
+              f" >6 dB worst {r['pct_6db']['max']:.2f}%, loudness cut median {r['lu_cut']['median']:.2f} LU"
+              f" (worst {r['lu_cut']['max']:.2f})")
+    worst = sorted((r for r in rows if r["offered"] and r["reduction"]["lu_cut"] is not None),
+                   key=lambda r: -r["reduction"]["lu_cut"])[:10]
+    print("hardest-limited offered pairs (loudness cut, % of samples > 3 dB, deepest):")
+    for r in worst:
+        red = r["reduction"]
+        print(f"  {r['voice']:14s} {r['engine']:9s} gain {r['gain_db']:5.1f}  cut {red['lu_cut']:.2f} LU"
+              f"  >3 dB {red['pct_3db']:.2f}%  max {red['max_db']:.1f} dB")
 
 
 if __name__ == "__main__":

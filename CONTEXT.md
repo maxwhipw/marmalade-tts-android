@@ -122,7 +122,7 @@ its entry here in the same change.
   have no consent for, so cross-language offers follow it per voice x engine.
   Rebuilt by `scripts/voice-roster/run.sh`.
 - **Voice gain** (#228, #233). The volume Pocket gives one voice on one
-  engine, so every voice speaks at about the same loudness (−16 LUFS).
+  engine, so every voice speaks at about the same loudness (−14 LUFS).
   Measured by the voice roster, never set by hand (`PocketVoiceGainData`).
   The **limiter** (`PocketLimiter`) after it keeps peaks under −1 dBTP.
 - **Expressive voice** *(planned, Forgejo #73)*. One speaker recorded in
