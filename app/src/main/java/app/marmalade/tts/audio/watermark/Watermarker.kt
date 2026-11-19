@@ -1,5 +1,6 @@
 package app.marmalade.tts.audio.watermark
 
+import app.marmalade.tts.audio.SincResampler
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 

@@ -106,6 +106,14 @@ longer contains GPL code, and speech made on the phone carries a watermark.
   working with the voices it carries until you update it. The licence screen
   and `LICENSES/pocket-voices.md` give each voice's public source and the
   changes made to its recording.
+- **Pocket voices keep more of their recordings' clarity** (#229): a voice
+  recording that isn't at 24 kHz (almost every library voice: the Kyutai
+  donors are 32 kHz) is now converted to 24 kHz with a proper windowed-sinc
+  filter before Pocket learns the voice from it. The old conversion averaged
+  or straight-line interpolated samples, which took 1 to 5 dB off the
+  recording between 6 and 10 kHz and folded sound above 12 kHz back into the
+  voice. The built-in voices were rebuilt with it, and a voice you clone from
+  your own recording gets the same treatment.
 - **Voice previews start at once** (#204): the app now includes a short
   recording of every voice saying its preview line (647 voices, about 4.2 MB),
   made by the app itself and watermarked like all on-device speech. Previewing

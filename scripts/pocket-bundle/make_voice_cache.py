@@ -12,7 +12,8 @@ size, so the WAVs stay in the bundle.
 The preprocessing mirrors the app's encode path for a built-in voice exactly
 (PocketAudio.readWav, then PocketAudio.prepareReference: resample,
 normalizeIfClipping, the 30 s cap, at least half a second), in float32 with the
-same operation order, and no loudness normalisation. The .emb format is
+same operation order, and no loudness normalisation. The resampler is a port of
+the app's SincResampler.kaiserBest (#229). The .emb format is
 PocketEngine.writeEmbCache's: int32 LE frame count, then frames x 1024 float32 LE.
 
 Checks (the script fails if one doesn't hold):
@@ -25,7 +26,7 @@ Checks (the script fails if one doesn't hold):
 usage: make_voice_cache.py <bundle-dir> [--compare DIR] [--tolerance 1e-4]
 needs: numpy, onnxruntime
 """
-import argparse, json, math, struct, sys
+import argparse, functools, json, math, struct, sys
 from pathlib import Path
 
 import numpy as np
@@ -56,20 +57,68 @@ def read_wav(path):
     return ((frames[:, 0] + frames[:, 1]).astype(np.float32) / np.float32(2)) / np.float32(32768), rate
 
 
+# SincResampler.kaiserBest (app/src/main/java/app/marmalade/tts/audio/SincResampler.kt, #229):
+# torchaudio's "kaiser_best" windowed sinc.
+KAISER_BEST = {"zero_crossings": 64.0, "rolloff": 0.9475937167399596, "beta": 14.769656459379492}
+
+
+def bessel_i0(x):
+    """SincResampler.besselI0: the power series, summed until a term no longer changes the total."""
+    q = x * x / 4
+    term = total = 1.0
+    k = 1
+    while True:
+        term = term * q / (float(k) * k)
+        nxt = total + term
+        if nxt == total:
+            return total
+        total = nxt
+        k += 1
+
+
+@functools.lru_cache(maxsize=None)
+def sinc_kernel(src, dst, zero_crossings, rolloff, beta):
+    """SincResampler's kernel: (orig, new, width, [new, taps] float32), each coefficient in float64
+    with the Kotlin expression order, then rounded to float32."""
+    g = math.gcd(src, dst)
+    orig, new = src // g, dst // g
+    base = min(orig, new) * rolloff
+    width = math.ceil(zero_crossings * orig / base)
+    taps = 2 * width + orig
+    i0_beta = bessel_i0(beta)
+    kernel = np.zeros((new, taps), dtype=np.float32)
+    for k in range(new):
+        for i in range(taps):
+            t = (-float(k) / new + float(i - width) / orig) * base
+            if t <= -zero_crossings or t >= zero_crossings:
+                continue                                # outside the window: 0 (torchaudio: ~1e-23)
+            r = t / zero_crossings
+            window = bessel_i0(beta * math.sqrt(1 - r * r)) / i0_beta
+            x = t * math.pi
+            sinc = 1.0 if x == 0.0 else math.sin(x) / x
+            kernel[k, i] = np.float32(sinc * window * base / orig)
+    return orig, new, width, kernel
+
+
 def resample(pcm, src, dst):
-    """PocketAudio.resample: identity, 2:1 averaging, else linear interpolation."""
+    """PocketAudio.resample: identity, else SincResampler.kaiserBest(src, dst).process(pcm). Input past
+    either end counts as silence; ceil(len * dst / src) samples out. The sum runs tap by tap in
+    float32, the Kotlin loop's order, so both sides agree to the bit (the golden test pins it)."""
     if src == dst:
         return pcm
-    if src == 2 * dst:
-        n = len(pcm) // 2
-        return (pcm[0:2 * n:2] + pcm[1:2 * n:2]) * np.float32(0.5)
-    ratio = src / dst                                   # Kotlin Double
-    n = int(len(pcm) / ratio)
-    pos = np.arange(n, dtype=np.float64) * ratio        # i * ratio, Double
-    i0 = pos.astype(np.int64)                           # srcPos.toInt()
-    i1 = np.minimum(i0 + 1, len(pcm) - 1)
-    frac = (pos - i0).astype(np.float32)                # (srcPos - src0).toFloat()
-    return pcm[i0] * (np.float32(1) - frac) + pcm[i1] * frac
+    orig, new, width, kernel = sinc_kernel(src, dst, **KAISER_BEST)
+    taps = kernel.shape[1]
+    out = math.ceil(new * len(pcm) / orig)
+    padded = np.concatenate([np.zeros(width, np.float32), pcm.astype(np.float32),
+                             np.zeros(width + orig + taps, np.float32)])
+    m = np.arange(out)
+    j = m // new
+    phase = m - j * new
+    start = j * orig
+    acc = np.zeros(out, dtype=np.float32)
+    for i in range(taps):
+        acc += padded[start + i] * kernel[phase, i]
+    return acc
 
 
 def normalize_if_clipping(pcm):

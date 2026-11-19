@@ -15,6 +15,10 @@ from pathlib import Path
 # Bump when render.py changes what it produces for the same inputs (every render is redone).
 RENDERER_VERSION = "1"
 
+# How a clip voice's audio is resampled for the encoder (make_voice_cache.preprocess). A clip
+# resampled another way is another voice: #229 replaced linear interpolation with this.
+CLIP_RESAMPLER = "kaiser_best"
+
 
 def digest(obj, n=20):
     """Short sha256 of a JSON-able object, key order independent."""
@@ -29,7 +33,7 @@ def voice_identity(voice, encoder_sha=None):
     if voice.get("clip"):
         if not encoder_sha:
             raise ValueError(f"{voice['key']}: a clip voice needs the encoder's sha256")
-        return {"clip": voice["clip"]["sha256"], "encoder": encoder_sha}
+        return {"clip": voice["clip"]["sha256"], "encoder": encoder_sha, "resampler": CLIP_RESAMPLER}
     raise ValueError(f"{voice['key']}: neither a latent nor a clip")
 
 
