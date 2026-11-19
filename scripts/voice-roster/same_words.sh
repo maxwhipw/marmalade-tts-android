@@ -2,12 +2,12 @@
 # Same-words clones for the native voices lab (#231). Run on the hub; the heavy steps run on the
 # heavy-work box over ssh. Clear each run with the heavy-work box's gatekeeper first.
 #
-#   scripts/voice-roster/same_words.sh [--dry-run] [--voices k1,k2] [--steps "setup transcribe render score export"]
+#   scripts/voice-roster/same_words.sh [--dry-run] [--voices k1,k2] [--steps "setup transcribe render export"]
 #
 # Two passes the first time: --steps "setup transcribe", hand-check ~/.cache/voice-roster/transcripts.json
-# (fix words in LAB/native-voices-lab/same-words-overrides.json), then --steps "render score export".
+# (fix words in LAB/native-voices-lab/same-words-overrides.json), then --steps "render export".
 # Hub:    the plan (same_words.py) from this checkout, the lab's donors.json/characters.json and
-#         data-curator's library/heldout.tsv; the results into LAB/native-voices-lab/same-words.json + same-words/.
+#         data-curator's library/heldout.tsv and research/voice-search-candidates-2026-11.tsv; the results into LAB/native-voices-lab/same-words.json + same-words/.
 # Remote: WORK (scratch: venv, downloads, character takes; delete after) and the roster's CACHE (keep it).
 # Max's character takes and the donors' audio stay in-house: the box, the hub's gitignored lab folder.
 set -euo pipefail
@@ -21,7 +21,7 @@ LAB=${VOICE_ROSTER_LAB:-$HOME/coding/marmalade-tts-android/docs/design}
 # data-curator's held-out takes (library/heldout.tsv; until that is on its main, a copy of the branch's file)
 HELDOUT=${SAME_WORDS_HELDOUT:-$HOME/coding/data-curator/library/heldout.tsv}
 BUNDLES=${VOICE_ROSTER_BUNDLES:-$HOME/coding/scratch/c203/release:$HOME/coding/scratch/c219/bundles:$HOME/coding/scratch/c187/release}
-STEPS="setup transcribe render score export"
+STEPS="setup transcribe render export"
 DRY=0; VOICES=()
 while [ $# -gt 0 ]; do
   case $1 in

@@ -2,7 +2,7 @@
 """Same-words clones for the native voices lab (#231): plan, hub side (light).
 
 For every voice on the native voices lab (#234: the app's voices, the judged Kyutai donors, Max's
-character takes) the clone reads the same words as an original recording of that speaker, so the
+character takes, and data-curator's voice-search candidates) the clone reads the same words as an original recording of that speaker, so the
 two can be compared side by side:
   - held out: the clone is made from the voice's reference clip (the app's latent, or the clip
     through the v34 encoder) and reads the words of a DIFFERENT recording of the same speaker
@@ -11,18 +11,21 @@ two can be compared side by side:
     the clone reads its words; labelled "same clip as the reference";
   - skipped: unintelligible originals, voices with no recording on record; the reason is recorded.
 One clone per voice on its native-language Pocket engine as the lab groups it (English Pocket for
-languages without one, labelled), temperature 0.3 (the app default), seed 1.
+languages without one, labelled), temperature 0.3 (the app default), seed 1; the Spanish- and
+Portuguese-native voices also at 0.5, 0.7 and 1.0. A donor with a recut candidate clip gets a second
+clone made from the recut. No scores (Max, 2026-11-18: his ears judge): transcripts and audio only.
 
-The plan lists the voices; same_words_remote.py (heavy-work box) transcribes, renders, scores and
-exports them, cached in the roster's shared cache. same_words.sh runs both halves.
+The plan lists the voices; same_words_remote.py (heavy-work box) transcribes, renders and exports
+them, cached in the roster's shared cache. same_words.sh runs both halves.
 
 usage: same_words.py --out same-words-plan.json --remote-inputs DIR
        [--lab ~/coding/marmalade-tts-android/docs/design] [--library ~/coding/data-curator/library]
-       [--heldout library/heldout.tsv] [--overrides LAB/native-voices-lab/same-words-overrides.json]
-       [--voices k1,k2]
+       [--heldout library/heldout.tsv] [--candidates research/voice-search-candidates-2026-11.tsv]
+       [--overrides LAB/native-voices-lab/same-words-overrides.json] [--voices k1,k2]
 --remote-inputs: where same_words.sh copies the character takes on the heavy-work box.
 overrides (gitignored, next to the lab data): {"<voice key>": {"text": ..., "text_source": ...,
-"reading": <kana, ja>} | {"skip": "<reason>"} | {"same_clip": "<why the held-out one is not used>"}}
+} | {"skip": "<reason>"} | {"same_clip": "<why the held-out one is not used>"}
+| {"recut": {"path": <clip on the box>, "sha256": ..., "note": ...}}}
 """
 import argparse
 import csv
@@ -43,10 +46,18 @@ LIBRARY = Path.home() / "coding/data-curator/library"
 ACCENT_LANG = {"DE": "de", "AT": "de", "FR": "fr", "ES": "es", "IT": "it", "NL": "nl", "BR": "pt",
                "PT": "pt", "JP": "ja"}
 OFF_PAGE = {"rasa_female", "rasa_male"}
-# Temperature sweep (#231 scope addition, Max 2026-11-18): Spanish clones don't sound like their
-# speakers (the roster's Spanish native margin is 0.14 vs 0.25-0.31 elsewhere), so every
-# Spanish-native voice gets a clone at each of these; 0.3 (the app default) stays the main "clone".
+# Temperature sweep (#231 scope additions, Max 2026-11-18): Spanish and Portuguese clones don't
+# sound like their speakers (the roster's lowest native margins), so every voice the lab groups as
+# a native of these gets a clone at each temperature; 0.3 (the app default) stays the main "clone".
 SWEEP = (0.3, 0.5, 0.7, 1.0)
+SWEEP_LANGS = {"es": "spanish", "pt": "portuguese"}
+# Candidate rows not rendered (head, #231 2026-11-18): already on the lab, or can't ship.
+CANDIDATE_EXCLUDE = {
+    "kerstin": "already on the lab", "thorsten": "already on the lab", "paola": "already on the lab",
+    "pavoque": "non-commercial licence", "semaine_poppy": "CC BY-NC-SA", "semaine_prudence": "CC BY-NC-SA",
+    "arctic_axb": "no stated licence for the recordings", "arctic_eey": "no stated licence for the recordings",
+    "arctic_ljm": "no stated licence for the recordings", "arctic_lnh": "no stated licence for the recordings",
+}
 LANG_NAME = {"bg": "Bulgarian", "da": "Danish", "el": "Greek", "ga": "Irish", "gl": "Galician",
              "hu": "Hungarian", "lt": "Lithuanian", "ml": "Malayalam", "ne": "Nepali", "pl": "Polish",
              "ro": "Romanian", "ru": "Russian", "sk": "Slovak", "sl": "Slovenian", "uk": "Ukrainian",
@@ -97,8 +108,7 @@ def heldout_original(row):
     return {"path": path, "sha256": row.get("sha256") or None, "held_out": True,
             "utterance": row.get("utterance_id") or row.get("utterance") or None,
             "text": row.get("transcript") or None,
-            "text_source": row.get("transcript_source") or ("dataset transcript" if row.get("transcript") else None),
-            "reading": row.get("reading") or None}
+            "text_source": row.get("transcript_source") or ("dataset transcript" if row.get("transcript") else None)}
 
 
 def heldout_skip_note(row):
@@ -107,12 +117,12 @@ def heldout_skip_note(row):
 
 def same_clip_original(clip, source):
     return {"path": clip["path"], "sha256": clip["sha256"], "held_out": False, "utterance": None,
-            "text": None, "text_source": None, "reading": None, "source": source}
+            "text": None, "text_source": None, "source": source}
 
 
 def sweep_sets(native):
-    """Which temperature-sweep sets a voice is in: the Spanish-native voices."""
-    return ["spanish"] if native == "es" else []
+    """Which temperature-sweep set a voice is in: the Spanish- and Portuguese-native voices."""
+    return [SWEEP_LANGS[native]] if native in SWEEP_LANGS else []
 
 
 def entry(key, group, name, lang, native, voice, engines, original, skipped=None, sets=()):
@@ -124,7 +134,7 @@ def entry(key, group, name, lang, native, voice, engines, original, skipped=None
 
 
 def apply_overrides(e, ov):
-    """Hand corrections: a transcript (and kana reading), a skip, or dropping a held-out take."""
+    """Hand corrections: a transcript, a skip, or dropping a held-out take."""
     if not ov:
         return e
     if ov.get("skip"):
@@ -136,8 +146,6 @@ def apply_overrides(e, ov):
     if e["original"] and ov.get("text"):
         e["original"]["text"] = ov["text"]
         e["original"]["text_source"] = ov.get("text_source", "hand-corrected transcript")
-    if e["original"] and ov.get("reading"):
-        e["original"]["reading"] = ov["reading"]
     return e
 
 
@@ -203,6 +211,60 @@ def character_entries(chars, lab, remote_inputs, engines, overrides):
     return out
 
 
+def candidate_entries(paths, library, engines, heldout, overrides, on_lab):
+    """data-curator's voice-search candidates (TSV: key, language, gender, consent, status, clip_path,
+    record, why): every row not excluded and not already on the lab, at 0.3, clip through the encoder."""
+    out, seen = [], set(on_lab)
+    for path in paths:
+        p = Path(path)
+        if not p.is_file():
+            continue
+        with p.open(newline="") as f:
+            rows = list(csv.DictReader(f, delimiter="\t"))
+        for row in rows:
+            key = (row.get("key") or "").strip()
+            if not key or key in seen or key in CANDIDATE_EXCLUDE:
+                continue
+            seen.add(key)
+            mp = Path(library) / "voices" / f"{key}.json"
+            m = json.loads(mp.read_text()) if mp.is_file() else {}
+            path_ = m.get("clip_path") or row.get("clip_path")
+            clip = {"path": path_, "sha256": m["sha256"]} if path_ and m.get("sha256") else None
+            lang = (row.get("language") or m.get("language") or "en").split("-")[0]
+            hrow = heldout.get(key)
+            if hrow and heldout_original(hrow):
+                original = heldout_original(hrow)
+                original["source"] = "another recording of the speaker"
+            else:
+                original = same_clip_original(clip, "reference clip") if clip else None
+            why = (f"no clip on record ({row.get('consent')} voice: {row.get('record')})" if row.get("consent") == "designed"
+                   else "no clip with a sha256 on record")
+            e = entry(key, "candidate", m.get("display_name_proposed") or key, lang, lang,
+                      {"key": key, "latent": None, "clip": clip}, engines, original, None if clip else why)
+            e.update(candidate=True, language=m.get("accent") or row.get("language"),
+                     gender=row.get("gender") or m.get("gender"), record=row.get("record"))
+            out.append(apply_overrides(e, overrides.get(key)))
+    return out
+
+
+def recut_entries(entries, overrides):
+    """A recut candidate clip for a lab voice (overrides "recut"): a second same-clip clone made from
+    the recut, keyed "<voice>~recut"; the export folds it into the voice's row as "recut"."""
+    out = []
+    for e in entries:
+        r = (overrides.get(e["key"]) or {}).get("recut")
+        if not r or e["skipped"]:
+            continue
+        clip = {"path": r["path"], "sha256": r["sha256"]}
+        x = entry(f"{e['key']}~recut", e["group"], e["name"], e["lang"], e["native"],
+                  {"key": e["key"], "latent": None, "clip": clip}, {e["engine"]: {"id": e["engine"], "label": e["engine_label"]}},
+                  same_clip_original(clip, "recut candidate clip (the recut clone's reference)"))
+        x.update(engine_label=e["engine_label"], engine_native=e["engine_native"], recut_of=e["key"],
+                 recut_note=r.get("note"))
+        out.append(x)
+    return out
+
+
 # -- what the clone reads (used by same_words_remote.py; pure) ----------------------------------------
 
 NO_WHISPER = {"ga"}                 # Whisper large-v3 has no Irish
@@ -211,39 +273,34 @@ UNINTELLIGIBLE_NO_SPEECH = 0.6      # its no_speech_threshold
 
 
 def asr_models(lang):
-    """ASR for a recording's words: Whisper large-v3 for the text (Japanese too: the clone reads
-    kanji), Kana Whisper for a Japanese reading (Kana-CER), Nemotron for Hindi. [] = none."""
-    if lang == "ja":
-        return ["whisper", "kana"]
+    """ASR for a recording's words (the roster's choices): Whisper large-v3 (Japanese too: the clone
+    reads kanji), Nemotron for Hindi. [] = none."""
     if lang == "hi":
         return ["nemotron"]
     return [] if lang in NO_WHISPER else ["whisper"]
 
 
 def resolve_text(e, asr):
-    """(text, text_source, reading, skip) for one plan entry, given the original's ASR results
+    """(text, text_source, skip) for one plan entry, given the original's ASR results
     {model: {"text", "avg_logprob"?, "no_speech_prob"?}}. text None = not transcribed yet."""
     o = e["original"]
     if e["skipped"] or not o:
-        return None, None, None, e["skipped"]
+        return None, None, e["skipped"]
     text, source = o.get("text"), o.get("text_source")
     if not text:
         models = asr_models(e["lang"])
         if not models:
-            return None, None, None, f"no transcript and no ASR for {LANG_NAME.get(e['lang'], e['lang'])}"
+            return None, None, f"no transcript and no ASR for {LANG_NAME.get(e['lang'], e['lang'])}"
         first = asr.get(models[0])
         if first is None:
-            return None, None, None, None
+            return None, None, None
         text = (first.get("text") or "").strip()
         lp, ns = first.get("avg_logprob"), first.get("no_speech_prob")
         if not text or (lp is not None and lp < UNINTELLIGIBLE_LOGPROB) or (ns is not None and ns > UNINTELLIGIBLE_NO_SPEECH):
-            return None, None, None, (f"unintelligible: Whisper large-v3 heard {text[:60]!r} "
+            return None, None, (f"unintelligible: Whisper large-v3 heard {text[:60]!r} "
                                       f"(mean log-prob {lp}, no-speech {ns})")
         source = {"whisper": "Whisper large-v3 (ASR)", "nemotron": "Nemotron 3.5 ASR (ASR)"}[models[0]]
-    reading = o.get("reading")
-    if e["lang"] == "ja" and not reading and asr.get("kana"):
-        reading = asr["kana"].get("text")
-    return text, source, reading, None
+    return text, source, None
 
 
 def model_text(text, engine):
@@ -269,7 +326,7 @@ def warnings_for(text):
     return w
 
 
-def build(lab, library, heldout_path, overrides_path, remote_inputs, only=None):
+def build(lab, library, heldout_path, overrides_path, remote_inputs, only=None, candidates=()):
     vl = HERE.parent / "voice-library"
     vlib = json.loads((vl / "library.json").read_text())
     config = json.loads((vl / "config.json").read_text())
@@ -288,8 +345,10 @@ def build(lab, library, heldout_path, overrides_path, remote_inputs, only=None):
     entries = (app_entries(voices, engines, heldout, overrides)
                + donor_entries(donors, library, engines, heldout, overrides)
                + character_entries(chars, lab, remote_inputs, engines, overrides))
+    entries += candidate_entries(candidates, library, engines, heldout, overrides, {e["key"] for e in entries})
+    entries += recut_entries(entries, overrides)
     if only:
-        entries = [e for e in entries if e["key"] in only]
+        entries = [e for e in entries if e["key"] in only or e.get("recut_of") in only]
     used = sorted({e["engine"] for e in entries if not e["skipped"]})
     return {
         "_generated": "by scripts/voice-roster/same_words.py (#231)",
@@ -313,11 +372,14 @@ def main():
     ap.add_argument("--library", default=str(LIBRARY))
     ap.add_argument("--heldout", help="default: LIBRARY/heldout.tsv")
     ap.add_argument("--overrides", help="default: LAB/native-voices-lab/same-words-overrides.json")
+    ap.add_argument("--candidates", action="append",
+                    help="voice-search candidate TSV(s); default: data-curator research/voice-search-candidates-2026-11.tsv")
     ap.add_argument("--voices")
     a = ap.parse_args()
     plan = build(a.lab, a.library, a.heldout or Path(a.library) / "heldout.tsv",
                  a.overrides or Path(a.lab) / "native-voices-lab/same-words-overrides.json",
-                 a.remote_inputs, set(a.voices.split(",")) if a.voices else None)
+                 a.remote_inputs, set(a.voices.split(",")) if a.voices else None,
+                 a.candidates or [Path(a.library).parent / "research/voice-search-candidates-2026-11.tsv"])
     cache.write_atomic(a.out, json.dumps(plan, ensure_ascii=False, indent=1))
     vs = plan["voices"]
     held = sum(1 for e in vs if not e["skipped"] and e["original"]["held_out"])
