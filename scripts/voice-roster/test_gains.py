@@ -12,21 +12,20 @@ import plan as P  # noqa: E402
 
 class GainRuleTest(unittest.TestCase):
     def test_aims_at_the_target(self):
-        self.assertEqual(G.gain_db(-29.1, -10.0), 6.1)
-        self.assertEqual(G.gain_db(-16.5, -2.0), -6.5)
+        self.assertEqual(G.gain_db(-29.1), 13.1)
+        self.assertEqual(G.gain_db(-12.5), -3.5)
+        self.assertEqual(G.gain_db(-29.1, target=-23.0), 6.1)
 
-    def test_held_back_by_the_true_peak(self):
-        # Wants +6, but its peak may rise only 2.5 dB to the ceiling.
-        self.assertEqual(G.gain_db(-29.0, -3.5), 2.5)
-        # A render already over the ceiling is turned down even if it is quiet.
-        self.assertEqual(G.gain_db(-24.0, 0.3), -1.3)
+    def test_peaks_do_not_hold_it_back(self):
+        # #228 held this pair at +2.5 for its peak; the limiter takes care of peaks now (#233).
+        self.assertEqual(G.gain_db(-29.0), 13.0)
 
     def test_boost_is_capped(self):
-        self.assertEqual(G.gain_db(-67.9, -30.0), G.MAX_BOOST_DB)
+        self.assertEqual(G.gain_db(-67.9), G.MAX_BOOST_DB)
+        self.assertGreaterEqual(G.MAX_BOOST_DB, G.TARGET_LUFS - -38.32)   # the quietest offered pair (iago, hi)
 
-    def test_rounds_down_so_the_ceiling_holds(self):
-        g = G.gain_db(-30.0, -3.47)
-        self.assertLessEqual(-3.47 + g, G.CEILING_DBTP)
+    def test_rounds_down(self):
+        self.assertEqual(G.gain_db(-30.06), 14.0)
 
 
 def fake(latents_sha="L", eng_sha="E"):
@@ -48,7 +47,7 @@ class TableTest(unittest.TestCase):
     def test_only_whole_measurements_of_voices_with_a_latent(self):
         results, latents, loud = fake()
         t = G.build_table(loud, results, latents, self.names)
-        self.assertEqual(t, {"pocket-tts-en-v2026_04": {"a": -3.0}, "pocket-tts-de": {"a": 3.0}})
+        self.assertEqual(t, {"pocket-tts-en-v2026_04": {"a": 4.0}, "pocket-tts-de": {"a": 10.0}})
 
     def test_stale_measurements_are_refused(self):
         results, latents, _ = fake(latents_sha="old", eng_sha="old")

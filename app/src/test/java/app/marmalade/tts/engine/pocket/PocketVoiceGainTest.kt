@@ -42,7 +42,7 @@ class PocketVoiceGainTest {
         assertEquals(all, PocketVoiceGainData.gainsDb.keys)
         for ((engine, gains) in PocketVoiceGainData.gainsDb) {
             assertEquals(engine, PocketVoiceLatentsData.voices.keys, gains.keys)
-            for ((voice, db) in gains) assertTrue("$engine $voice $db", db in -20f..12f)
+            for ((voice, db) in gains) assertTrue("$engine $voice $db", db in -20f..24f)   // gains.py MAX_BOOST_DB (#233)
         }
     }
 }
