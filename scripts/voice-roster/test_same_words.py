@@ -84,6 +84,8 @@ class TextTest(unittest.TestCase):
         bad = {"whisper": {"text": "uh", "avg_logprob": -1.4, "no_speech_prob": 0.1}}
         self.assertTrue(SW.resolve_text(plan_entry(), bad)[2].startswith("unintelligible"))
         self.assertTrue(SW.resolve_text(plan_entry(), {"whisper": {"text": ""}})[2].startswith("unintelligible"))
+        confident = {"whisper": {"text": "en lugar de los buenos.", "avg_logprob": -0.22, "no_speech_prob": 0.65}}
+        self.assertIsNone(SW.resolve_text(plan_entry(lang="es"), confident)[2])     # no-speech alone isn't enough
 
     def test_no_asr_language(self):
         self.assertIn("Irish", SW.resolve_text(plan_entry(lang="ga"), {})[2])
@@ -135,6 +137,8 @@ class CandidateTest(unittest.TestCase):
         self.assertEqual((r["key"], r["recut_of"], r["engine"], r["voice"]["clip"]["sha256"], r["original"]["path"]),
                          ("oldnerd3~recut", "oldnerd3", "en", "b", "b.wav"))
         self.assertEqual(r["engine_label"], base["engine_label"])
+        ov["oldnerd3"]["recut"]["text"] = "fifteen degrees"
+        self.assertEqual(SW.recut_entries([base], ov)[0]["original"]["text"], "fifteen degrees")
 
 
 class PlanTest(unittest.TestCase):

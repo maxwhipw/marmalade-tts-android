@@ -101,8 +101,8 @@ original recording** of that speaker, so the two can be compared side by side by
 - **same clip**: only one recording exists (every Kyutai donation is one 10 s file; character takes):
   it is transcribed with Whisper large-v3 (Nemotron for Hindi) and the clone reads its words,
   labelled "same clip as the reference";
-- **skipped**, with the reason: unintelligible to Whisper (mean log-prob under −1 or no-speech over
-  0.6, faster-whisper's own bars), no transcript and no ASR for the language, no clip on record
+- **skipped**, with the reason: unintelligible to Whisper (empty, or mean log-prob under −1,
+  faster-whisper's own bar), no transcript and no ASR for the language, no clip on record
   (the designed candidate voices).
 
 One clone per voice on its native-language engine as the lab groups it (English Pocket where the
@@ -123,7 +123,7 @@ scripts/voice-roster/same_words.sh --dry-run   # the plan; held-out takes from $
 scripts/voice-roster/same_words.sh --steps "setup transcribe"      # -> ~/.cache/voice-roster/transcripts.json
 # hand-check the transcripts; corrections go in the lab's native-voices-lab/same-words-overrides.json:
 #   {"<voice>": {"text": "...", "text_source": "hand-corrected"} | {"skip": "<reason>"} | {"same_clip": "<why>"}
-#              | {"recut": {"path": "<clip on the box>", "sha256": "...", "note": "..."}}}
+#              | {"recut": {"path": "<clip on the box>", "sha256": "...", "note": "...", "text": "<optional fix>"}}}
 scripts/voice-roster/same_words.sh --steps "render export"
 ```
 

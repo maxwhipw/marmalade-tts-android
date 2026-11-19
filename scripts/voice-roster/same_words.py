@@ -259,6 +259,8 @@ def recut_entries(entries, overrides):
         x = entry(f"{e['key']}~recut", e["group"], e["name"], e["lang"], e["native"],
                   {"key": e["key"], "latent": None, "clip": clip}, {e["engine"]: {"id": e["engine"], "label": e["engine_label"]}},
                   same_clip_original(clip, "recut candidate clip (the recut clone's reference)"))
+        if r.get("text"):
+            x["original"].update(text=r["text"], text_source=r.get("text_source", "hand-corrected transcript"))
         x.update(engine_label=e["engine_label"], engine_native=e["engine_native"], recut_of=e["key"],
                  recut_note=r.get("note"))
         out.append(x)
@@ -268,8 +270,10 @@ def recut_entries(entries, overrides):
 # -- what the clone reads (used by same_words_remote.py; pure) ----------------------------------------
 
 NO_WHISPER = {"ga"}                 # Whisper large-v3 has no Irish
-UNINTELLIGIBLE_LOGPROB = -1.0       # faster-whisper's own "failed" bar (log_prob_threshold)
-UNINTELLIGIBLE_NO_SPEECH = 0.6      # its no_speech_threshold
+# faster-whisper's own "failed" bar (log_prob_threshold). Its no-speech test needs a high no-speech
+# probability AND a log-prob under this, so a confident transcript is never thrown out for no-speech
+# alone (#231: manahen's clear Spanish scored 0.65 no-speech at -0.22).
+UNINTELLIGIBLE_LOGPROB = -1.0
 
 
 def asr_models(lang):
@@ -296,7 +300,7 @@ def resolve_text(e, asr):
             return None, None, None
         text = (first.get("text") or "").strip()
         lp, ns = first.get("avg_logprob"), first.get("no_speech_prob")
-        if not text or (lp is not None and lp < UNINTELLIGIBLE_LOGPROB) or (ns is not None and ns > UNINTELLIGIBLE_NO_SPEECH):
+        if not text or (lp is not None and lp < UNINTELLIGIBLE_LOGPROB):
             return None, None, (f"unintelligible: Whisper large-v3 heard {text[:60]!r} "
                                       f"(mean log-prob {lp}, no-speech {ns})")
         source = {"whisper": "Whisper large-v3 (ASR)", "nemotron": "Nemotron 3.5 ASR (ASR)"}[models[0]]
