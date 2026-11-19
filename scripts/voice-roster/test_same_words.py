@@ -1,0 +1,228 @@
+"""same_words.py (plan, text rules) and same_words_remote.py's export on a fake cache (#231)."""
+import hashlib
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import cache  # noqa: E402
+import same_words as SW  # noqa: E402
+import same_words_remote as R  # noqa: E402
+
+ENGINES = {i: {"id": i, "label": f"Pocket {i}", "sha256": "0" * 64} for i in ("en", "de", "es", "ja")}
+
+
+def plan_entry(lang="en", text=None, skipped=None, held_out=False, engine="en"):
+    return {"key": "v", "lang": lang, "engine": engine, "skipped": skipped,
+            "original": {"path": "x.wav", "held_out": held_out, "text": text, "text_source": "dataset" if text else None}}
+
+
+class GroupingTest(unittest.TestCase):
+    def test_lab_grouping(self):
+        self.assertEqual(SW.app_native({"language": "en", "region": "DE"}), "de")
+        self.assertEqual(SW.app_native({"language": "en", "region": "US"}), "en")
+        self.assertEqual(SW.app_native({"language": "bg", "region": "BG"}), "bg")
+
+    def test_engine_falls_back_to_english_labelled(self):
+        eng, native = SW.engine_for("bg", ENGINES)
+        self.assertEqual((eng["id"], native), ("en", False))
+        self.assertIn("no Bulgarian model", SW.engine_note(eng, "bg", native))
+        self.assertEqual(SW.engine_note(ENGINES["de"], "de", True), "Pocket de")
+
+    def test_clone_engine_follows_the_words_language(self):
+        # A German-accented voice (lab group de) whose original is English reads it on English Pocket.
+        e = SW.entry("ramone", "app", "R", "en", "de", {}, ENGINES, None)
+        self.assertEqual((e["engine"], e["engine_native"], e["native"]), ("en", True, "de"))
+        # A Spanish-native donor (in the sweep) recorded in English: English Pocket, still swept.
+        e = SW.entry("rafaelpazv", "donor", "R", "en", "es", {}, ENGINES, None, sets=SW.sweep_sets("es"))
+        self.assertEqual((e["engine"], e["temperatures"]), ("en", list(SW.SWEEP)))
+        self.assertEqual(SW.entry("k", "app", "K", "es", "es", {}, ENGINES, None)["engine"], "es")
+
+
+class SweepTest(unittest.TestCase):
+    def test_spanish_and_portuguese_natives_only(self):
+        self.assertEqual(SW.sweep_sets("es"), ["spanish"])
+        self.assertEqual(SW.sweep_sets("pt"), ["portuguese"])
+        self.assertEqual(SW.sweep_sets("en"), [])
+        e = SW.entry("k", "app", "K", "es", "es", {}, ENGINES, None, sets=SW.sweep_sets("es"))
+        self.assertEqual(e["temperatures"], [0.3, 0.5, 0.7, 1.0])
+        self.assertEqual(SW.entry("k", "app", "K", "de", "de", {}, ENGINES, None)["temperatures"], [0.3])
+
+
+class HeldOutTest(unittest.TestCase):
+    def test_tsv(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "heldout.tsv"
+            p.write_text("key\thost_path\ttranscript\ttranscript_source\tutterance_id\tsha256\tduration_s\n"
+                         "kerstin\tbuild-host:~/x/k2.flac\tHallo Welt.\tdataset metadata.csv\tu2\tab\t4.1\n"
+                         "alba\tbuild-host:~/x/a.wav\t\t\tu9\tcd\t6.0\n")
+            rows = SW.read_heldout(p)
+        o = SW.heldout_original(rows["kerstin"])
+        self.assertEqual((o["path"], o["text"], o["utterance"], o["held_out"], o["sha256"]),
+                         ("build-host:~/x/k2.flac", "Hallo Welt.", "u2", True, "ab"))
+        self.assertIsNone(SW.heldout_original(rows["alba"])["text"])        # empty = ASR it
+        self.assertEqual(SW.read_heldout(Path("/nonexistent/heldout.tsv")), {})
+
+    def test_skip_rows(self):
+        self.assertIsNone(SW.heldout_original({"key": "a", "path": "", "skip": "big download"}))
+        self.assertEqual(SW.heldout_skip_note({"skip": "big download"}), "big download")
+
+    def test_override_back_to_same_clip(self):
+        e = {"key": "k", "skipped": None, "voice": {"clip": {"path": "ref.wav", "sha256": "s"}},
+             "original": {"path": "other.wav", "held_out": True, "text": "x", "source": "other"}}
+        SW.apply_overrides(e, {"same_clip": "held-out take is a different speaker"})
+        self.assertEqual((e["original"]["path"], e["original"]["held_out"], e["original"]["text"]), ("ref.wav", False, None))
+        SW.apply_overrides(e, {"text": "fixed words"})
+        self.assertEqual((e["original"]["text"], e["original"]["text_source"]), ("fixed words", "hand-corrected transcript"))
+
+
+class TextTest(unittest.TestCase):
+    def test_dataset_text_wins(self):
+        self.assertEqual(SW.resolve_text(plan_entry(text="Hallo."), {}), ("Hallo.", "dataset", None))
+
+    def test_waits_for_asr(self):
+        self.assertEqual(SW.resolve_text(plan_entry(), {}), (None, None, None))
+
+    def test_asr_text_and_unintelligible(self):
+        ok = {"whisper": {"text": " Hello there. ", "avg_logprob": -0.3, "no_speech_prob": 0.01}}
+        self.assertEqual(SW.resolve_text(plan_entry(), ok), ("Hello there.", "Whisper large-v3 (ASR)", None))
+        bad = {"whisper": {"text": "uh", "avg_logprob": -1.4, "no_speech_prob": 0.1}}
+        self.assertTrue(SW.resolve_text(plan_entry(), bad)[2].startswith("unintelligible"))
+        self.assertTrue(SW.resolve_text(plan_entry(), {"whisper": {"text": ""}})[2].startswith("unintelligible"))
+        confident = {"whisper": {"text": "en lugar de los buenos.", "avg_logprob": -0.22, "no_speech_prob": 0.65}}
+        self.assertIsNone(SW.resolve_text(plan_entry(lang="es"), confident)[2])     # no-speech alone isn't enough
+
+    def test_no_asr_language(self):
+        self.assertIn("Irish", SW.resolve_text(plan_entry(lang="ga"), {})[2])
+        self.assertEqual(SW.resolve_text(plan_entry(lang="ga", text="Dia duit."), {})[0], "Dia duit.")
+
+    def test_skipped_passes_through(self):
+        self.assertEqual(SW.resolve_text(plan_entry(skipped="no clip"), {})[2], "no clip")
+
+    def test_model_text(self):
+        self.assertEqual(SW.model_text("今日は、晴れ。", "ja"), "今日は,晴れ.")
+        self.assertEqual(SW.model_text("आज मौसम अच्छा है।", "hi"), "आज मौसम अच्छा है")
+        self.assertEqual(SW.model_text(" Two  spaces\n", "en"), "Two spaces")
+        self.assertEqual(SW.warnings_for("In 1920 we paid $5"), ["digits", "symbols"])
+
+    def test_asr_models(self):
+        self.assertEqual(SW.asr_models("ja"), ["whisper"])
+        self.assertEqual(SW.asr_models("hi"), ["nemotron"])
+        self.assertEqual(SW.asr_models("ga"), [])
+
+
+class CandidateTest(unittest.TestCase):
+    def test_rows(self):
+        with tempfile.TemporaryDirectory() as d:
+            lib = Path(d) / "library"
+            (lib / "voices").mkdir(parents=True)
+            (lib / "voices/aru_09.json").write_text(json.dumps(
+                {"clip_path": "build-host:~/ds/aru_09.wav", "sha256": "f" * 64, "accent": "en-GB", "gender": "female"}))
+            tsv = Path(d) / "c.tsv"
+            tsv.write_text("key\tlanguage\tgender\tconsent\tstatus\tclip_path\trecord\twhy\n"
+                           "aru_09\ten\tfemale\tR\tpending-max\tbuild-host:~/ds/aru_09.wav\tliverpool-aru\tx\n"
+                           "annika\tde\tfemale\tdesigned\tpending-max\t\tgradium-phonon-voices\tx\n"
+                           "pavoque\tde\tmale\tB\tpending-max\t\tdfki\tx\n"
+                           "louis\ten\tmale\tA\tready\tbuild-host:~/l.wav\tkyutai\tx\n")
+            out = SW.candidate_entries([tsv, Path(d) / "missing.tsv"], lib, ENGINES, {}, {}, {"louis"})
+        by = {e["key"]: e for e in out}
+        self.assertEqual(set(by), {"aru_09", "annika"})                 # pavoque excluded, louis on the lab
+        a = by["aru_09"]
+        self.assertEqual((a["group"], a["candidate"], a["language"], a["gender"], a["engine"], a["temperatures"]),
+                         ("candidate", True, "en-GB", "female", "en", [0.3]))
+        self.assertEqual(a["voice"], {"key": "aru_09", "latent": None, "clip": {"path": "build-host:~/ds/aru_09.wav", "sha256": "f" * 64}})
+        self.assertIn("designed", by["annika"]["skipped"])
+        self.assertEqual(by["annika"]["engine"], "de")
+
+    def test_recut(self):
+        base = SW.entry("oldnerd3", "donor", "O", "en", "x-unknown", {"key": "oldnerd3", "latent": None,
+                        "clip": {"path": "a.wav", "sha256": "a"}}, ENGINES, {"path": "a.wav"})
+        ov = {"oldnerd3": {"recut": {"path": "b.wav", "sha256": "b", "note": "pause cut"}}}
+        [r] = SW.recut_entries([base], ov)
+        self.assertEqual((r["key"], r["recut_of"], r["engine"], r["voice"]["clip"]["sha256"], r["original"]["path"]),
+                         ("oldnerd3~recut", "oldnerd3", "en", "b", "b.wav"))
+        self.assertEqual(r["engine_label"], base["engine_label"])
+        ov["oldnerd3"]["recut"]["text"] = "fifteen degrees"
+        self.assertEqual(SW.recut_entries([base], ov)[0]["original"]["text"], "fifteen degrees")
+
+
+class PlanTest(unittest.TestCase):
+    """build() against this checkout's voices and a minimal lab folder."""
+
+    def test_build(self):
+        with tempfile.TemporaryDirectory() as d:
+            lab = Path(d)
+            (lab / "native-voices-lab").mkdir()
+            (lab / "native-voices-lab/donors.json").write_text(json.dumps(
+                {"donors": [{"key": "nobody_here", "name": "N", "native": "x-unknown"}]}))
+            (lab / "take.wav").write_bytes(b"RIFF-not-really")
+            (lab / "native-voices-lab/characters.json").write_text(json.dumps(
+                {"chars": [{"key": "max-c1", "name": "C1", "native": "ja", "audio": {"original": "take.wav"}}]}))
+            plan = SW.build(lab, SW.LIBRARY, Path(d) / "none.tsv", Path(d) / "none.json", "~/w/inputs")
+        by = {e["key"]: e for e in plan["voices"]}
+        self.assertFalse(SW.OFF_PAGE & set(by))
+        self.assertEqual(by["nobody_here"]["skipped"], "no clip on record (no data-curator manifest)")
+        c = by["max-c1"]
+        self.assertEqual((c["engine"], c["voice"]["clip"]["path"], c["original"]["held_out"]), ("ja", "~/w/inputs/max-c1.wav", False))
+        self.assertEqual(plan["temperature"], 0.3)
+        self.assertNotIn("en-small", [e["id"] for e in plan["engines"]])
+        app = [e for e in plan["voices"] if e["group"] == "app"]
+        self.assertTrue(app and all(e["voice"]["latent"] or e["voice"]["clip"] or e["skipped"] for e in app))
+        self.assertTrue(all(e["temperatures"] == list(SW.SWEEP) for e in app if e["native"] in ("es", "pt")))
+        engines = {e["id"] for e in plan["engines"]} | {"en", "de", "fr", "es", "it", "pt", "nl", "hi", "ja"}
+        for e in plan["voices"]:          # the clone speaks its original's language whenever a model exists
+            self.assertEqual(e["engine"], e["lang"] if e["lang"] in engines else "en", e["key"])
+
+
+class ExportTest(unittest.TestCase):
+    """same_words_remote's transcripts + export on a fake cache: the lab's JSON format."""
+
+    def test_export(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            clips = {}
+            for name in ("ref", "recut", "other"):
+                (d / f"{name}.wav").write_bytes(name.encode())
+                clips[name] = hashlib.sha256(name.encode()).hexdigest()
+
+            def voice(clip):
+                return {"key": "v", "latent": None, "clip": {"path": str(d / f"{clip}.wav"), "sha256": clips[clip]}}
+
+            def orig(clip, held=False, text=None):
+                return {"path": str(d / f"{clip}.wav"), "sha256": clips[clip], "held_out": held, "text": text,
+                        "text_source": "dataset" if text else None, "source": "s", "utterance": None}
+            es = SW.entry("v", "app", "V", "es", "es", voice("ref"), ENGINES, orig("other", True, "Hola amigos."),
+                          sets=["spanish"])
+            rc = SW.recut_entries([SW.entry("w", "donor", "W", "en", "en", voice("ref"), ENGINES, orig("ref"))],
+                                  {"w": {"recut": {"path": str(d / "recut.wav"), "sha256": clips["recut"], "note": "n"}}})
+            w = SW.entry("w", "donor", "W", "en", "en", voice("ref"), ENGINES, orig("ref"))
+            cand = SW.entry("c", "candidate", "C", "en", "en", voice("ref"), ENGINES, None, skipped="no clip")
+            cand.update(candidate=True, language="de-DE", gender="female", record="r")
+            plan = {"repo_commit": "x", "temperature": 0.3, "seed": 1, "encoder": {"sha256": "e"},
+                    "engines": list(ENGINES.values()), "voices": [es, w, cand] + rc}
+            root = d / "cache"
+            for clip, text in (("ref", "Hello there."), ("recut", "Hello again.")):
+                R.save(root, "whisper", cache.ref_key(clips[clip]), {"text": text, "avg_logprob": -0.2, "no_speech_prob": 0.0})
+            tr = R.transcripts(plan, root)
+            for e, t, temp, k in R.clones(plan, root, tr, only_rendered=False):
+                (root / "renders").mkdir(parents=True, exist_ok=True)
+                (root / "renders" / f"{k}.wav").write_bytes(b"")
+                (root / "renders" / f"{k}.json").write_text(json.dumps({"text": t["model_text"], "stopped_on_eos": True}))
+            R.step_export(plan, root, d / "out", audio=False)
+            doc = json.loads((d / "out/same-words.json").read_text())
+        v, wr, c = doc["voices"]["v"], doc["voices"]["w"], doc["voices"]["c"]
+        self.assertEqual((v["text"], v["original"]["held_out"], v["clone"]["temperature"], v["scores"]), ("Hola amigos.", True, 0.3, None))
+        self.assertEqual([x["temperature"] for x in v["clones"]], [0.3, 0.5, 0.7, 1.0])
+        self.assertEqual(wr["text"], "Hello there.")
+        self.assertEqual((wr["recut"]["text"], wr["recut"]["note"], wr["recut"]["clone"]["temperature"]), ("Hello again.", "n", 0.3))
+        self.assertNotIn("w~recut", doc["voices"])
+        self.assertEqual((c["candidate"], c["language"], c["gender"], c["skipped"]), (True, "de-DE", "female", "no clip"))
+        self.assertEqual(doc["summary"]["all"]["renders"], 6)
+        self.assertEqual((doc["summary"]["app"]["held_out"], doc["summary"]["candidate"]["skipped"]), (1, 1))
+
+
+if __name__ == "__main__":
+    unittest.main()

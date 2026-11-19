@@ -812,6 +812,16 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `docs/design/voice-roster-lab/loudness.json`, per voice x engine and the
   spread across voices per engine: the input to #228's loudness normalization.
   Tests: `python3 -m unittest discover scripts/voice-roster`.
+  **Same-words clones** (#231, `same_words.sh` + `same_words.py` /
+  `same_words_remote.py`, same cache): for every voice on the native voices lab
+  (#234: app voices, Kyutai donors, Max's character takes) and data-curator's
+  voice-search candidates, the clone reads the words of an original
+  recording, held out (another utterance from data-curator's
+  `library/heldout.tsv`) where one exists, else the reference clip itself;
+  Spanish/Portuguese natives also at 0.5/0.7/1.0, recut clips as a second
+  clone. No scores (Max judges by ear). Output goes to the lab's gitignored
+  `native-voices-lab/same-words.json` + `same-words/`. Character and donor
+  audio stays in-house.
 - **Pocket voice sources** (#30 research, #38 shipped): v27 adds mary,
   rita, stephen, ramone (CC0 Kyutai Unmute donors `3973`,
   `spanish-limaperu`, `thepolishdane`, `floyd2026`; the published

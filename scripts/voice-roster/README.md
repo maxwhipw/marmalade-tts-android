@@ -88,6 +88,53 @@ prints each engine's spread before and after.
 Pocket's audition samples (`scripts/voice-samples/`, #204) are rendered through the app, so
 re-render them after the table changes, or their level won't match the voice's live speech.
 
+## Same-words clones (#231)
+
+For every voice on the native voices lab (#234: the app's voices, the judged Kyutai donors, Max's
+character takes) and data-curator's voice-search candidates, the clone reads **the same words as an
+original recording** of that speaker, so the two can be compared side by side by ear:
+
+- **held out**: the clone is made from the voice's reference clip (the APK latent; donors,
+  characters and candidates through the v34 encoder) and reads the words of a **different**
+  recording of the same speaker, from data-curator's `library/heldout.tsv` (path, dataset
+  transcript, utterance id, sha256; webm takes are decoded with ffmpeg into the cache's `decoded/`);
+- **same clip**: only one recording exists (every Kyutai donation is one 10 s file; character takes):
+  it is transcribed with Whisper large-v3 (Nemotron for Hindi) and the clone reads its words,
+  labelled "same clip as the reference";
+- **skipped**, with the reason: unintelligible to Whisper (empty, or mean log-prob under −1,
+  faster-whisper's own bar), no transcript and no ASR for the language, no clip on record
+  (the designed candidate voices).
+
+One clone per voice on its native-language engine as the lab groups it (English Pocket where the
+language has none, labelled), temperature 0.3 (the app default), seed 1, one request per text.
+The **Spanish- and Portuguese-native voices** are also cloned at 0.5, 0.7 and 1.0 (Max, 2026-11-18:
+their clones don't sound like their speakers; the roster's lowest native margins): a `clones` list,
+one entry per temperature, with `clone` the 0.3 one.
+**Candidates** come from data-curator's `research/voice-search-candidates-2026-11.tsv`
+(`--candidates`, repeatable): every row not already on the lab and not in `CANDIDATE_EXCLUDE`
+(can't ship), at 0.3, marked `candidate`, `language`, `gender`. New rows are picked up on a rerun.
+A **recut** candidate clip for a lab voice (overrides `recut`) gets a second same-clip clone made
+from it, in the voice's row as `recut`.
+**No scores** (Max, 2026-11-18: his ears judge): `scores` is null; only transcripts and audio.
+
+```bash
+scripts/voice-roster/same_words.sh --dry-run   # the plan; held-out takes from $SAME_WORDS_HELDOUT (default: data-curator's library/heldout.tsv)
+# clear each run with the heavy-work box's gatekeeper, then:
+scripts/voice-roster/same_words.sh --steps "setup transcribe"      # -> ~/.cache/voice-roster/transcripts.json
+# hand-check the transcripts; corrections go in the lab's native-voices-lab/same-words-overrides.json:
+#   {"<voice>": {"text": "...", "text_source": "hand-corrected"} | {"skip": "<reason>"} | {"same_clip": "<why>"}
+#              | {"recut": {"path": "<clip on the box>", "sha256": "...", "note": "...", "text": "<optional fix>"}}}
+scripts/voice-roster/same_words.sh --steps "render export"
+```
+
+It writes `native-voices-lab/same-words.json` (per voice: text, lang, original, clone, clones,
+recut, skipped; candidate fields; a summary of counts per group) and the Opus files in
+`native-voices-lab/same-words/` (`<voice>.original.opus`, `<voice>.clone.opus`,
+`<voice>.clone-t<temperature>.opus`, `<voice>.recut.{original,clone}.opus`) in the main checkout's
+gitignored `docs/design`. Scratch on the box is `~/build/tts/c231-work` (venv, downloads, the
+character takes): delete it after a run. Max's character takes and the donors' audio stay in-house;
+never commit them or the transcripts.
+
 ## Files
 
 - `plan.py`: voices, engines and jobs from this checkout and data-curator's manifests.
@@ -99,6 +146,7 @@ re-render them after the table changes, or their level won't match the voice's l
   `loudness.json`, Opus audio.
 - `gains.py`: Pocket's output gain table (#228) from `loudness.json`.
 - `page.py`: the lab page. `run.sh` / `remote.sh`: the two halves of a run.
+- `same_words.py` / `same_words_remote.py`, `same_words.sh` / `same_words_remote.sh`: the same-words clones (#231).
 - `requirements.in` / `requirements.lock`: the heavy-work box's venv (torch from the CPU index).
 
 Tests (no third-party packages beyond numpy): `python3 -m unittest discover scripts/voice-roster`.

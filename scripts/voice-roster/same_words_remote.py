@@ -1,0 +1,308 @@
+#!/usr/bin/env python3
+"""Same-words clones (#231), heavy-work box side: transcribe, render, export. No scores (Max,
+2026-11-18: his ears judge the clones), only what the audio needs.
+
+Reads same_words.py's plan. Every step is cached in the roster's shared cache (keep it):
+  transcribe  each original's words unless the dataset gave them: Whisper large-v3 (Nemotron for
+              Hindi) -> CACHE/scores/<model>/ref-<sha>.json, with faster-whisper's mean log-prob and
+              no-speech probability (the unintelligible bar, same_words.resolve_text).
+  transcripts OUT/transcripts.json from the cache, to hand-check before rendering (one process).
+  render      the clone reading those words, through render.py's PocketEngine port at each of the
+              voice's temperatures (0.3; the Spanish/Portuguese natives 0.3/0.5/0.7/1.0) and the
+              plan's seed, on the voice's lab engine -> CACHE/renders/<key>.wav+json
+              (cache.render_key: same voice, engine, text, seed, temperature = same file).
+  export      OUT/same-words.json (the lab's format) and OUT/same-words/<voice>.{original,clone}.opus.
+
+usage: same_words_remote.py PLAN CACHE OUT --steps transcribe,transcripts,render,export
+       [--bundles DIR --latents latents.bin] [--threads 6] [--shard i/n]
+needs: the roster's venv (requirements.lock); ffmpeg with libopus (export, webm originals)
+"""
+import argparse
+import hashlib
+import json
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import cache  # noqa: E402
+import same_words as SW  # noqa: E402
+
+
+def local(path):
+    return Path(path.split(":", 1)[1] if ":" in path else path).expanduser()
+
+
+def sha256(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def original_key(e):
+    """The original's cache name (ref-<sha>), checking its file against the plan's sha256."""
+    o = e["original"]
+    got = sha256(local(o["path"]))
+    if o.get("sha256") and got != o["sha256"]:
+        raise SystemExit(f"{e['key']}: {o['path']} sha256 {got} != {o['sha256']}")
+    o["sha256"] = got
+    return cache.ref_key(got)
+
+
+def readable(root, e):
+    """The original as a file soundfile reads: wav/flac as is, anything else (data-curator's held-out
+    webm) decoded once by ffmpeg to CACHE/decoded/<ref key>.wav (mono, its own rate)."""
+    p = local(e["original"]["path"])
+    if p.suffix.lower() in (".wav", ".flac"):
+        return p
+    d = Path(root) / "decoded" / f"{cache.ref_key(e['original']['sha256'] or sha256(p))}.wav"
+    if not d.is_file():
+        d.parent.mkdir(parents=True, exist_ok=True)
+        tmp = d.with_name(d.name + ".part.wav")
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(p), "-ac", "1", str(tmp)], check=True)
+        tmp.replace(d)
+    return d
+
+
+def load(root, model, key):
+    p = Path(root) / "scores" / model / f"{key}.json"
+    return json.loads(p.read_text()) if p.is_file() else None
+
+
+def save(root, model, key, obj):
+    cache.write_atomic(Path(root) / "scores" / model / f"{key}.json", json.dumps(obj, ensure_ascii=False))
+
+
+class Asr:
+    """Whisper large-v3 with faster-whisper's confidence; Nemotron as score.py runs it."""
+
+    def __init__(self, threads):
+        self.threads, self.m = threads, {}
+
+    def __call__(self, name, path, lang):
+        import score
+        pcm = score.load16k(path)                       # numpy in: faster-whisper's own decoder clashes with PyAV there
+        if name not in self.m:
+            self.m[name] = {"whisper": score.Whisper, "nemotron": score.Nemotron}[name](self.threads)
+        m = self.m[name]
+        if name != "whisper":
+            return {"text": m(pcm, lang), "lang": lang}
+        segs, _ = m.m.transcribe(pcm, language=lang, beam_size=5, condition_on_previous_text=False, vad_filter=False)
+        segs = list(segs)
+        words = sum(max(1, len(s.text.split())) for s in segs) or 1
+        lp = sum(s.avg_logprob * max(1, len(s.text.split())) for s in segs) / words if segs else None
+        return {"text": " ".join(s.text.strip() for s in segs).strip(), "lang": lang,
+                "avg_logprob": None if lp is None else round(lp, 3),
+                "no_speech_prob": round(max((s.no_speech_prob for s in segs), default=1.0), 3)}
+
+
+# -- steps -------------------------------------------------------------------------------------------
+
+def mine(items, shard):
+    i, n = shard
+    return [x for k, x in enumerate(items) if k % n == i]
+
+
+def live(plan):
+    return [e for e in plan["voices"] if not e["skipped"] and e["original"]]
+
+
+def transcripts(plan, root):
+    """{voice: {"okey", "text", "text_source", "skip", "asr", "warnings", "model_text"}} from the cache."""
+    out = {}
+    for e in plan["voices"]:
+        if e["skipped"] or not e["original"]:
+            out[e["key"]] = {"skip": e["skipped"] or "no original"}
+            continue
+        okey = original_key(e)
+        asr = {m: r for m in ("whisper", "nemotron") if (r := load(root, m, okey))}
+        text, source, skip = SW.resolve_text(e, asr)
+        out[e["key"]] = {"okey": okey, "text": text, "text_source": source, "skip": skip, "asr": asr,
+                         "warnings": SW.warnings_for(text) if text else [],
+                         "model_text": SW.model_text(text, e["engine"]) if text else None}
+    return out
+
+
+def step_transcribe(plan, root, threads, shard):
+    asr = Asr(threads)
+    todo = [e for e in mine(live(plan), shard) if not e["original"].get("text")]
+    print(f"transcribe: {len(todo)} originals", flush=True)
+    for e in todo:
+        okey = original_key(e)
+        for m in SW.asr_models(e["lang"]):
+            r = load(root, m, okey)
+            if r is None or (m == "whisper" and "avg_logprob" not in r):
+                r = asr(m, readable(root, e), e["lang"])
+                save(root, m, okey, r)
+            print("transcribe", e["key"], m, repr(r["text"][:70]), flush=True)
+
+
+def step_transcripts(plan, root, out):
+    cache.write_atomic(Path(out) / "transcripts.json", json.dumps(transcripts(plan, root), ensure_ascii=False, indent=1))
+
+
+def temps(plan, e):
+    return e.get("temperatures") or [plan["temperature"]]
+
+
+def render_key(plan, e, text, temperature):
+    ident = cache.voice_identity(e["voice"], plan["encoder"]["sha256"])
+    eng = {x["id"]: x for x in plan["engines"]}[e["engine"]]
+    return cache.render_key(ident, eng["sha256"], SW.model_text(text, e["engine"]), plan["seed"], temperature)
+
+
+def clones(plan, root, tr, only_rendered=True):
+    """(entry, transcript, temperature, render key) for every clone the plan wants."""
+    out = []
+    for e in live(plan):
+        t = tr[e["key"]]
+        if t["skip"] or not t["text"]:
+            continue
+        for temp in temps(plan, e):
+            k = render_key(plan, e, t["text"], temp)
+            if not only_rendered or cache.rendered(root, k):
+                out.append((e, t, temp, k))
+    return out
+
+
+def step_render(plan, root, bundles, latents_bin, threads, shard):
+    import render
+    tr = transcripts(plan, root)
+    engines = {x["id"]: x for x in plan["engines"]}
+    jobs = [j for j in clones(plan, root, tr, only_rendered=False) if not cache.rendered(root, j[3])]
+    jobs = sorted(mine(jobs, shard), key=lambda j: (j[0]["engine"], j[0]["key"]))
+    print(f"render: {len(jobs)} to render", flush=True)
+    voices = render.Voices(latents_bin, Path(bundles) / "encoder")
+    eng_id, eng, prompt = None, None, (None, None)
+    for e, t, temp, k in jobs:
+        if e["engine"] != eng_id:
+            x = engines[e["engine"]]
+            eng_id, eng, prompt = x["id"], render.Engine(Path(bundles) / x["engine"], x["lang"], threads), (None, None)
+        if prompt[0] != e["key"]:
+            v = dict(e["voice"])
+            if v.get("clip"):
+                v["clip"] = {**v["clip"], "path": str(local(v["clip"]["path"]))}
+            prompt = (e["key"], eng.prompt(voices.latent(v)))
+        t0 = time.time()
+        pcm, meta = eng.render(prompt[1], t["model_text"], plan["seed"], temp)
+        secs = len(pcm) / render.SR
+        meta.update(key=k, voice=e["key"], engine=eng_id, sentence="same-words", text=t["model_text"],
+                    seconds=round(secs, 2), render_s=round(time.time() - t0, 2), seed=plan["seed"],
+                    temperature=temp, renderer=cache.RENDERER_VERSION,
+                    voice_source="latent" if e["voice"].get("latent") else "clip+encoder")
+        render.write_wav(Path(root) / "renders" / f"{k}.wav", pcm)
+        cache.write_atomic(Path(root) / "renders" / f"{k}.json", json.dumps(meta, ensure_ascii=False))
+        print("render", eng_id, e["key"], temp, meta["seconds"], "s", "" if meta["stopped_on_eos"] else "NO-EOS", flush=True)
+
+
+def step_export(plan, root, out, audio=True):
+    import export
+    tr = transcripts(plan, root)
+    adir = Path(out) / "same-words"
+    adir.mkdir(parents=True, exist_ok=True)
+    rendered = {}
+    for e, t, temp, k in clones(plan, root, tr):
+        rendered.setdefault(e["key"], {})[temp] = k
+
+    def put(src, ck, name):
+        if not audio:
+            return None
+        c = Path(root) / "opus" / f"{ck}.opus"
+        export.encode_opus(src, c)
+        (adir / name).write_bytes(c.read_bytes())
+        return f"same-words/{name}"
+
+    def row_for(e):
+        t, o = tr[e["key"]], e["original"]
+        name = e["key"].replace("~", ".")
+        row = {"name": e["name"], "group": e["group"], "text": t.get("text"), "lang": e["lang"],
+               "native": e["native"], "skipped": t.get("skip"), "scores": None}
+        if e.get("candidate"):
+            row.update(candidate=True, language=e.get("language"), gender=e.get("gender"), record=e.get("record"))
+        if o:
+            row["original"] = {"file": None, "held_out": bool(o["held_out"]), "source": o.get("source"),
+                               "utterance": o.get("utterance"), "text_source": t.get("text_source")}
+            if o.get("same_clip_reason"):
+                row["original"]["same_clip_reason"] = o["same_clip_reason"]
+        ks = rendered.get(e["key"], {})
+        if row["skipped"] or plan["temperature"] not in ks:
+            row["skipped"] = row["skipped"] or "not rendered yet"
+            return row
+        row["original"]["file"] = put(local(o["path"]), t["okey"], f"{name}.original.opus")
+        out_clones = []
+        for temp in temps(plan, e):
+            if temp not in ks:
+                continue
+            k = ks[temp]
+            meta = json.loads((Path(root) / "renders" / f"{k}.json").read_text())
+            fname = f"{name}.clone.opus" if temp == plan["temperature"] else f"{name}.clone-t{temp}.opus"
+            out_clones.append({"temperature": temp, "file": put(Path(root) / "renders" / f"{k}.wav", k, fname),
+                               "engine": e["engine"], "engine_label": e["engine_label"],
+                               "engine_native": e["engine_native"], "seed": plan["seed"], "model_text": meta["text"],
+                               "stopped_on_eos": meta["stopped_on_eos"], "scores": None})
+        row["clone"] = next(c for c in out_clones if c["temperature"] == plan["temperature"])
+        if len(temps(plan, e)) > 1:
+            row["sets"] = e["sets"]
+            row["clones"] = out_clones
+        return row
+
+    res = {}
+    for e in plan["voices"]:
+        row = row_for(e)
+        if e.get("recut_of"):
+            base = res.get(e["recut_of"])
+            if base is not None:
+                base["recut"] = {"file": (row.get("original") or {}).get("file"), "note": e.get("recut_note"),
+                                 "text": row["text"], "text_source": (row.get("original") or {}).get("text_source"),
+                                 "clone": row.get("clone"), "skipped": row["skipped"], "scores": None}
+            continue
+        res[e["key"]] = row
+    summary = summarise(res)
+    doc = {"_generated": "scripts/voice-roster/same_words_remote.py (#231)", "repo_commit": plan["repo_commit"],
+           "temperature": plan["temperature"], "seed": plan["seed"], "summary": summary,
+           "engines": {x["id"]: x["label"] for x in plan["engines"]}, "voices": res}
+    cache.write_atomic(Path(out) / "same-words.json", json.dumps(doc, ensure_ascii=False, indent=1))
+    print(json.dumps(summary, indent=1))
+
+
+def summarise(res):
+    """Counts per group: voices, held out, same clip, skipped, renders (no scores)."""
+    out = {}
+    for group in ("app", "donor", "character", "candidate", "all"):
+        rows = [r for r in res.values() if group in ("all", r["group"])]
+        done = [r for r in rows if not r["skipped"]]
+        out[group] = {"voices": len(rows), "held_out": sum(r["original"]["held_out"] for r in done),
+                      "same_clip": sum(not r["original"]["held_out"] for r in done), "skipped": len(rows) - len(done),
+                      "renders": sum(len(r.get("clones") or [1]) + bool((r.get("recut") or {}).get("clone")) for r in done)}
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("plan")
+    ap.add_argument("cache")
+    ap.add_argument("out")
+    ap.add_argument("--steps", default="transcribe,transcripts,render,export")
+    ap.add_argument("--bundles")
+    ap.add_argument("--latents")
+    ap.add_argument("--threads", type=int, default=6)
+    ap.add_argument("--shard", default="0/1")
+    ap.add_argument("--no-audio", action="store_true")
+    a = ap.parse_args()
+    plan = json.loads(Path(a.plan).read_text())
+    root, shard = Path(a.cache), tuple(map(int, a.shard.split("/")))
+    for step in a.steps.split(","):
+        if step == "transcribe":
+            step_transcribe(plan, root, a.threads, shard)
+        elif step == "transcripts":
+            step_transcripts(plan, root, a.out)
+        elif step == "render":
+            step_render(plan, root, a.bundles, a.latents, a.threads, shard)
+        elif step == "export":
+            step_export(plan, root, a.out, not a.no_audio)
+        else:
+            raise SystemExit(f"unknown step {step}")
+
+
+if __name__ == "__main__":
+    main()

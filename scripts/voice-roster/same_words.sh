@@ -1,0 +1,75 @@
+#!/bin/bash
+# Same-words clones for the native voices lab (#231). Run on the hub; the heavy steps run on the
+# heavy-work box over ssh. Clear each run with the heavy-work box's gatekeeper first.
+#
+#   scripts/voice-roster/same_words.sh [--dry-run] [--voices k1,k2] [--steps "setup transcribe render export"]
+#
+# Two passes the first time: --steps "setup transcribe", hand-check ~/.cache/voice-roster/transcripts.json
+# (fix words in LAB/native-voices-lab/same-words-overrides.json), then --steps "render export".
+# Hub:    the plan (same_words.py) from this checkout, the lab's donors.json/characters.json and
+#         data-curator's library/heldout.tsv and research/voice-search-candidates-2026-11.tsv; the results into LAB/native-voices-lab/same-words.json + same-words/.
+# SAME_WORDS_NO_LOCK=1: skip the box's shared heavy-job lock, only when the gatekeeper says a small job may.
+# Remote: WORK (scratch: venv, downloads, character takes; delete after) and the roster's CACHE (keep it).
+# Max's character takes and the donors' audio stay in-house: the box, the hub's gitignored lab folder.
+set -euo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(cd "$HERE/../.." && pwd)
+HOST=${VOICE_ROSTER_HOST:-build-host}
+WORK=${SAME_WORDS_WORK:-build/tts/c231-work}                # relative to the remote home; scratch
+CACHE=${VOICE_ROSTER_CACHE:-build/tts/voice-roster-cache}
+LOCAL=${VOICE_ROSTER_LOCAL:-$HOME/.cache/voice-roster}
+LAB=${VOICE_ROSTER_LAB:-$HOME/coding/marmalade-tts-android/docs/design}
+# data-curator's held-out takes (library/heldout.tsv; until that is on its main, a copy of the branch's file)
+HELDOUT=${SAME_WORDS_HELDOUT:-$HOME/coding/data-curator/library/heldout.tsv}
+BUNDLES=${VOICE_ROSTER_BUNDLES:-$HOME/coding/scratch/c203/release:$HOME/coding/scratch/c219/bundles:$HOME/coding/scratch/c187/release}
+STEPS="setup transcribe render export"
+DRY=0; VOICES=()
+while [ $# -gt 0 ]; do
+  case $1 in
+    --dry-run) DRY=1 ;;
+    --voices) VOICES=(--voices "$2"); shift ;;
+    --steps) STEPS=$2; shift ;;
+    *) echo "unknown option $1"; exit 2 ;;
+  esac
+  shift
+done
+mkdir -p "$LOCAL"
+PLAN="$LOCAL/same-words-plan.json"
+python3 "$HERE/same_words.py" --out "$PLAN" --lab "$LAB" --remote-inputs "~/$WORK/inputs" --heldout "$HELDOUT" "${VOICES[@]}"
+[ $DRY = 1 ] && exit 0
+
+ssh "$HOST" "mkdir -p '$WORK/dl' '$WORK/inputs' '$WORK/scripts/voice-roster' '$WORK/scripts/voice-library' '$WORK/scripts/pocket-bundle' '$CACHE'"
+rsync -a --delete --exclude __pycache__ "$HERE/" "$HOST:$WORK/scripts/voice-roster/"
+rsync -a "$ROOT/scripts/voice-library/build_latents.py" "$ROOT/scripts/voice-library/build_bundles.py" \
+  "$HOST:$WORK/scripts/voice-library/"
+rsync -a "$ROOT/scripts/pocket-bundle/make_voice_cache.py" "$HOST:$WORK/scripts/pocket-bundle/"
+rsync -a "$PLAN" "$HOST:$WORK/plan.json"
+rsync -a "$ROOT/app/src/main/assets/pocket-voices/latents.bin" "$HOST:$WORK/latents.bin"
+# Character takes (in-house only), named by voice key as the plan expects.
+python3 -c "import json,sys; [print(e['key'], e['voice']['clip']['hub_path']) for e in json.load(open(sys.argv[1]))['voices'] if e['group'] == 'character']" "$PLAN" |
+  while read -r key src; do rsync -a "$src" "$HOST:$WORK/inputs/$key.wav"; done
+case " $STEPS " in *" setup "*|*" render "*)
+# Downloads: from another roster scratch on the box if one has it, else from the hub.
+for f in $(python3 -c "import json,sys; p=json.load(open(sys.argv[1])); print(' '.join([e['file'] for e in p['engines']] + [p['encoder']['file']]))" "$PLAN"); do
+  if ! ssh "$HOST" "test -f '$WORK/dl/$f' || { s=\$(ls build/tts/*/dl/'$f' 2>/dev/null | head -n 1); [ -n \"\$s\" ] && cp \"\$s\" '$WORK/dl/'; }"; then
+    src=$(IFS=:; for d in $BUNDLES; do [ -f "$d/$f" ] && echo "$d/$f" && break; done || true)
+    [ -n "$src" ] || { echo "no $f in $BUNDLES"; exit 1; }
+    rsync -a "$src" "$HOST:$WORK/dl/"
+  fi
+done ;;
+esac
+
+# Detached on the box (setsid + nohup), so a dropped ssh doesn't stop a long run; this waits for it.
+ssh "$HOST" "cd && rm -f '$WORK/run.pid' && SAME_WORDS_NO_LOCK=${SAME_WORDS_NO_LOCK:-0} setsid -f bash '$WORK/scripts/voice-roster/same_words_remote.sh' '$WORK' '$CACHE' $STEPS \
+  > '$WORK/run.log' 2>&1 < /dev/null"
+until ssh "$HOST" "test -s '$WORK/run.pid'"; do sleep 2; done
+echo "running on $HOST; log: $WORK/run.log"
+while ssh "$HOST" "kill -0 \$(cat '$WORK/run.pid') 2>/dev/null"; do sleep 30; done
+ssh "$HOST" "tail -n 25 '$WORK/run.log'; grep -q '^same-words: done$' '$WORK/run.log'" || { echo "remote run failed"; exit 1; }
+
+rsync -a "$HOST:$WORK/out/transcripts.json" "$LOCAL/transcripts.json" 2>/dev/null || true
+case " $STEPS " in *" export "*) ;; *) echo "transcripts: $LOCAL/transcripts.json"; exit 0 ;; esac
+mkdir -p "$LAB/native-voices-lab/same-words"
+rsync -a --delete "$HOST:$WORK/out/same-words/" "$LAB/native-voices-lab/same-words/"
+rsync -a "$HOST:$WORK/out/same-words.json" "$LAB/native-voices-lab/same-words.json"
+echo "-> $LAB/native-voices-lab/same-words.json"

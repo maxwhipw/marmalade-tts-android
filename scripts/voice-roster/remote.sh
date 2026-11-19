@@ -2,7 +2,7 @@
 # Voice roster (#225), heavy-work box side. run.sh copies this folder, plan.json and the APK's
 # latents.bin to WORK and calls it; clear the run with the heavy-work box's gatekeeper first.
 #
-#   remote.sh WORK CACHE STEP...     STEP: setup | render | score | export | all
+#   remote.sh WORK CACHE STEP...     STEP: setup | unpack | render | score | export | all
 #
 # WORK  scratch: venv/, bundles/ (unpacked downloads, render only), dl/ (the archives), out/ (results.json,
 #       loudness.json, audio/)
@@ -67,6 +67,7 @@ for step in "$@"; do
           echo "froze $(wc -l < "$WORK/requirements.lock") packages into $WORK/requirements.lock"
         fi
       fi ;;
+    unpack) unpack ;;   # only the downloads (same_words_remote.sh, #231)
     render)
       unpack
       memory_ok
