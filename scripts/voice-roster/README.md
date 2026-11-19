@@ -72,13 +72,15 @@ transcript or embedding is keyed by its model and the audio's key.
 A Pocket clone copies its reference recording's level, so before #228 voices differed by 10–17 LU
 on most engines. `gains.py` (the last step of a full `run.sh`) writes
 `app/src/main/java/app/marmalade/tts/engine/pocket/PocketVoiceGainData.kt`: per engine and voice a
-gain in dB that brings the voice to **−16 LUFS** (#233; #228 used −23, too quiet next to other
-apps), at most +24 dB, rounded down to 0.1 dB. `PocketPcm` applies it to every sample, then the
+gain in dB that brings the voice to **−14 LUFS** (#233: YouTube's and Spotify's playback level, which Max
+picked by ear over −16; #228 used −23, too quiet next to other apps), at most +24 dB, rounded down to 0.1 dB. `PocketPcm` applies it to every sample, then the
 app's look-ahead limiter (`PocketLimiter`, −1.5 dB on a 4× oversampled peak estimate) keeps the true
 peak under −1 dBTP.
 `pocketpcm.py` is an exact port of that stage; `limited.py` measures the cached renders through it
 on the heavy-work box (with the roster venv) and reports per engine the offered pairs' LUFS spread,
-pairs over −1 dBTP (must be 0) and the limiter's peak cut:
+pairs over −1 dBTP (must be 0), the limiter's peak cut and how hard it works (the share of each take
+turned down by more than 0.1, 1, 3 and 6 dB, and the loudness it takes away), with the hardest-limited
+pairs: the voices to listen to for squash or pumping (`--target -16` measures another level):
 
 ```bash
 venv/bin/python scripts/voice-roster/limited.py --results out/results.json --loudness out/loudness.json \
