@@ -156,7 +156,13 @@ its entry here in the same change.
   user downloads one (English Pocket by default). Until then the TTS service
   reports `LANG_MISSING_DATA` and answers a request with
   `ERROR_NOT_INSTALLED_YET`. Replaces the 2026-08-09 rule "never un-bake
-  Kitten".
+  Kitten". With Marmalade as the system engine and no voice, TalkBack is
+  silent (it doesn't fall back on another engine; seen on the 6a), an
+  accepted rough edge: no relay, no unasked download. See **First voice**.
+- **First voice** (#235). The one-tap offer of a voice while no on-device
+  engine is installed: a card at the top of Speak and, after an update, one
+  notification, both downloading Pocket for the system language (English
+  where Pocket has none). `install/FirstVoice.kt`.
 - **Engines release.** A numbered GitHub release (v27, v28, v29 …) that hosts
   the bundles. A new one means new download URLs and checksums in the
   catalog.

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="first_voice_title">Marmalade necesita una voz</string>
+    <string name="first_voice_body">Todavía no hay ninguna voz en este teléfono, así que Marmalade no puede hablar, ni tampoco las apps que lo usan. La voz en %1$s es una descarga de %2$s.</string>
+    <string name="first_voice_download">Descargar la voz en %1$s</string>
+    <string name="first_voice_notification_text">Desde esta actualización, Marmalade no tiene voz y no puede hablar. Toca para descargar la voz en %1$s (%2$s).</string>
+    <string name="first_voice_channel">Configuración de voz</string>
+</resources>

@@ -251,16 +251,7 @@ private fun DownloadBlock(
         )
         Spacer(Modifier.height(8.dp))
         when (state) {
-            is InstallState.Downloading -> Progress(
-                fetched = state.bytesFetched,
-                total = state.totalBytes,
-                label = R.string.engines_downloading_progress,
-            )
-            is InstallState.Extracting -> Progress(
-                fetched = state.bytesExtracted,
-                total = state.totalBytes,
-                label = R.string.engines_installing_progress,
-            )
+            is InstallState.Downloading, is InstallState.Extracting -> InstallProgress(state)
             else -> {
                 if (state is InstallState.Failed) {
                     Text(
@@ -277,6 +268,18 @@ private fun DownloadBlock(
                 }
             }
         }
+    }
+}
+
+/** A download's or an install's progress bar and byte count; also the first-voice card's (#235). */
+@Composable
+internal fun InstallProgress(state: InstallState) {
+    when (state) {
+        is InstallState.Downloading ->
+            Progress(state.bytesFetched, state.totalBytes, R.string.engines_downloading_progress)
+        is InstallState.Extracting ->
+            Progress(state.bytesExtracted, state.totalBytes, R.string.engines_installing_progress)
+        else -> Unit
     }
 }
 

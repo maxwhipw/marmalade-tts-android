@@ -221,8 +221,18 @@ fun SpeakScreen(
 
             // The one-time "voices changed" card (#170), first thing after an
             // update that moved the user's voices off removed ones.
+            val voiceChange: VoiceChangeViewModel = hiltViewModel()
+            val voiceChangeUi by voiceChange.ui.collectAsStateWithLifecycle()
             VoiceChangeCard(
                 onChooseVoice = onChooseVoiceInstead,
+                modifier = Modifier.padding(bottom = 16.dp),
+                viewModel = voiceChange,
+            )
+
+            // No voice on the phone at all (#235): offer one, unless the card
+            // above already offers a download.
+            FirstVoicePrompt(
+                hidden = voiceChangeUi?.notice?.downloads?.isNotEmpty() == true,
                 modifier = Modifier.padding(bottom = 16.dp),
             )
 

@@ -177,6 +177,13 @@ longer contains GPL code, and speech made on the phone carries a watermark.
   the phone they wait for it, and the voices-changed card offers the
   download. Kitten's download and the pronunciation data the app kept for it
   are deleted on the first start after the update.
+- **Speak offers a voice when the phone has none** (#235): with no engine
+  installed, a card at the top of Speak offers a one-tap download of the
+  Pocket TTS voice for your phone's language (English where Pocket has no
+  model for it), with its size. An update that leaves the phone without a
+  voice also posts one notification with the same download. Until a voice is
+  downloaded, Marmalade can't speak, and neither can a screen reader that
+  uses it as its engine.
 - **The Jenny (Dioco) voice pack and the developer-mode Ukrainian Lada,
   Icelandic, Swedish and Kazakh packs are gone** (#235): they needed
   espeak-ng too. Jenny (Dioco) moves to Pocket's Mary, Lada to the first

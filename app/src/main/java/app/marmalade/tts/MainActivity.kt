@@ -15,6 +15,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.marmalade.tts.install.FirstVoiceDownloads
+import app.marmalade.tts.service.FirstVoiceNotification
 import app.marmalade.tts.ui.AppRoot
 import app.marmalade.tts.ui.AppRootViewModel
 import app.marmalade.tts.ui.ReaderRequest
@@ -22,6 +24,7 @@ import app.marmalade.tts.ui.theme.MarmaladeTtsTheme
 import app.marmalade.tts.ui.theme.ThemePreset
 import app.marmalade.tts.ui.theme.resolveThemeIsDark
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 /**
  * Single Activity host for the Compose UI. `@AndroidEntryPoint` plumbs
@@ -41,6 +44,9 @@ class MainActivity : ComponentActivity() {
      */
     private val readerRequest = mutableStateOf<ReaderRequest?>(null)
 
+    /** Starts the download the first-voice notification asks for (#235). */
+    @Inject lateinit var firstVoiceDownloads: FirstVoiceDownloads
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         readerRequest.value = when {
@@ -55,6 +61,10 @@ class MainActivity : ComponentActivity() {
             // intent, extras and all, but the share it carried is old news.
             (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0 -> null
             else -> readerRequestFrom(intent)
+        }
+        // Like the reader's request: only a fresh start acts on the intent.
+        if (savedInstanceState == null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
+            startFirstVoiceDownload(intent)
         }
         enableEdgeToEdge()
         setContent {
@@ -86,6 +96,14 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         readerRequest.value = readerRequestFrom(intent)
+        startFirstVoiceDownload(intent)
+    }
+
+    /** A tap on the first-voice notification: start its download; the card on Speak shows progress. */
+    private fun startFirstVoiceDownload(intent: Intent?) {
+        val engine = FirstVoiceNotification.engineToDownload(this, intent) ?: return
+        FirstVoiceNotification.cancel(this)
+        firstVoiceDownloads.download(engine.name)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

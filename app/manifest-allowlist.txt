@@ -54,6 +54,7 @@ service app.marmalade.tts.devbench.DevStateService     debug # the same
 service app.marmalade.tts.devbench.VoiceSampleService  debug # the same
 
 # Providers, receivers and androidx.startup initializers
+receiver app.marmalade.tts.service.PackageReplacedReceiver   # after an update with no voice left, the one first-voice notification (#235); no network
 provider androidx.startup.InitializationProvider              # runs the three initializers below
 startup androidx.emoji2.text.EmojiCompatInitializer           # emoji2's default font setup
 startup androidx.lifecycle.ProcessLifecycleInitializer        # ProcessLifecycleOwner

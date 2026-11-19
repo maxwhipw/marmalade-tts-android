@@ -561,6 +561,20 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     `deleteRetiredPacks()`, once the voice moves have run. Logs `deleted
     retired engine files: N bytes`; no UI text.
 
+  **First voice (#235).** With no on-device engine installed
+  (`FirstVoice.needed`: any `EngineCatalog.all` engine counts, VITS packs
+  included), Speak shows `FirstVoicePrompt` above the voices-changed card
+  (hidden while that card offers a download), and
+  `service/PackageReplacedReceiver` (MY_PACKAGE_REPLACED) posts
+  `FirstVoiceNotification` once. Both download `FirstVoice.engineFor(system
+  language)` (Pocket for it, else English Pocket) through
+  `FirstVoiceDownloads`, a singleton with its own scope so leaving Speak
+  doesn't cancel it. The notification starts MainActivity through the
+  non-exported alias `app.marmalade.tts.FirstVoiceEntry` (the reader's
+  #128 pattern), so another app's intent to the exported activity can't
+  start a download. No relay to another engine and no unasked download (Max,
+  2026-11-18): TalkBack on Marmalade with no voice is silent until then.
+
   The voices-changed card (`ui/screen/VoiceChangeNotice.kt`) offers what a
   waiting voice needs by `voiceChangeDownloadKey`: a VITS voice's pack
   (`EngineInstaller.installPack`; the VITS engine is only its packs, so an
