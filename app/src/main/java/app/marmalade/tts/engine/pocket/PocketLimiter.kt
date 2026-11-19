@@ -54,9 +54,11 @@ internal class PocketLimiter(
     private val hist = DoubleArray(TAPS)
     private var histPos = 0
 
-    // Sliding minimum of the needed gain: a monotonic queue (increasing gains) in a ring.
-    private val holdIdx = LongArray(window)
-    private val holdGain = DoubleArray(window)
+    // Sliding minimum of the needed gain: a monotonic queue (increasing gains) in a ring. It holds
+    // up to window + 1 entries: a push lands before the eviction of the entry that just left.
+    private val holdCap = window + 1
+    private val holdIdx = LongArray(holdCap)
+    private val holdGain = DoubleArray(holdCap)
     private var holdHead = 0
     private var holdSize = 0
 
@@ -103,17 +105,18 @@ internal class PocketLimiter(
         }
         val need = if (peak > ceiling) ceiling / peak else 1.0
         // Sliding minimum over the last `window` samples.
-        while (holdSize > 0 && holdGain[(holdHead + holdSize - 1) % window] >= need) holdSize--
-        val tail = (holdHead + holdSize) % window
+        while (holdSize > 0 && holdGain[(holdHead + holdSize - 1) % holdCap] >= need) holdSize--
+        val tail = (holdHead + holdSize) % holdCap
         holdIdx[tail] = i
         holdGain[tail] = need
         holdSize++
         while (holdIdx[holdHead] <= i - window) {
-            holdHead = (holdHead + 1) % window
+            holdHead = (holdHead + 1) % holdCap
             holdSize--
         }
         val held = holdGain[holdHead]
-        val released = 1.0 - (1.0 - env) * release
+        // Within 1e-9 of 1 the release snaps to 1, so the gain is exactly 1 again once it has recovered.
+        val released = if (1.0 - env < SNAP) 1.0 else 1.0 - (1.0 - env) * release
         env = if (held < released) held else released
         val old = box[boxPos]
         box[boxPos] = env
@@ -144,6 +147,7 @@ internal class PocketLimiter(
         const val DETECTOR_LAG = 6
         private const val TAPS = 12
         private const val HANN_HALF_WIDTH = 6.5
+        private const val SNAP = 1e-9
 
         /** Per phase (¼, ½, ¾), the coefficients for x[m-5 .. m+6] estimating x(m + phase), unit DC gain. */
         private val COEF: Array<DoubleArray> = arrayOf(0.25, 0.5, 0.75).map { f ->
@@ -151,7 +155,6 @@ internal class PocketLimiter(
                 val t = f - (j - (DETECTOR_LAG - 1))
                 sin(PI * t) / (PI * t) * (0.5 + 0.5 * cos(PI * t / HANN_HALF_WIDTH))
             }
-            // Summed in order, as the Python port's sum() does.
             var total = 0.0
             for (r in raw) total += r
             DoubleArray(TAPS) { raw[it] / total }

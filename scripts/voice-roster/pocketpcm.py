@@ -10,6 +10,7 @@ Pure stdlib (a per-sample loop): slow, but exact and testable on the hub.
 """
 import math
 from collections import deque
+from array import array
 from operator import mul
 
 # Keep these equal to PocketLimiter's constants.
@@ -20,6 +21,7 @@ DETECTOR_LAG = 6             # samples: the interpolator reads 6 samples ahead
 TAPS = 12                    # per phase: x[m-5] .. x[m+6]
 PHASES = (0.25, 0.5, 0.75)
 HANN_HALF_WIDTH = 6.5
+SNAP = 1e-9                  # within this of 1 the release snaps to 1: the gain is exactly 1 again
 
 
 def db_to_linear(db):
@@ -85,7 +87,7 @@ class Limiter:
         while self.hold[0][0] <= self.i - self.window:
             self.hold.popleft()
         held = self.hold[0][1]
-        released = 1.0 - (1.0 - self.env) * self.release
+        released = 1.0 if 1.0 - self.env < SNAP else 1.0 - (1.0 - self.env) * self.release
         self.env = held if held < released else released
         old = self.box.popleft()
         self.box.append(self.env)
@@ -126,9 +128,21 @@ def to_pcm16(samples):
     return [int(s * 32767.0) for s in samples]
 
 
+def f32(values):
+    """values rounded to float32, as Kotlin's Float arithmetic does."""
+    return array("f", values).tolist()
+
+
+def gain_f32(gain_db):
+    """PocketPcm.dbToLinear in Float: 10f.pow(db / 20f) (Kotlin computes pow in double, then rounds)."""
+    d = f32([f32([gain_db])[0] / 20.0])[0]
+    return f32([10.0 ** d])[0]
+
+
 def render(pcm, sample_rate, gain_db, limiter=None):
-    """One chunk through the app's stage: gain, limiter (fresh unless given), PCM16 as floats in [-1, 1)."""
+    """One chunk through the app's stage: gain (in Float, as PocketPcm.scale), limiter (fresh unless given),
+    PCM16 as floats in [-1, 1)."""
     lim = limiter or Limiter(sample_rate)
-    g = db_to_linear(gain_db)
-    y = lim.next([float(x) * g for x in pcm], last=True)
+    g = gain_f32(gain_db)
+    y = lim.next(f32([x * g for x in f32(pcm)]), last=True)
     return [v / 32768.0 for v in to_pcm16(y)]

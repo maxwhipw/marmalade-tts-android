@@ -31,14 +31,14 @@ CACHE = None
 
 
 def take(job):
-    """One render through the app's stage: (key, measurement, peak cut in dB)."""
+    """One render through the app's stage: (key, measurement, the limiter's cut of its true peak in dB)."""
     import numpy as np
     import soundfile as sf
     key, gain_db = job
     pcm, sr = sf.read(str(Path(CACHE) / "renders" / f"{key}.wav"), dtype="float64", always_2d=True)
     x = pcm.mean(axis=1)
     y = pocketpcm.render(x.tolist(), sr, gain_db)
-    peak_in = float(np.max(np.abs(x))) * pocketpcm.db_to_linear(gain_db)
+    peak_in = L.true_peak(x, sr) * pocketpcm.gain_f32(gain_db)   # the true peak the limiter has to bring down
     cut = max(0.0, 20 * math.log10(peak_in / pocketpcm.CEILING)) if peak_in > 0 else 0.0
     return key, L.measure_pcm(np.asarray(y), sr), round(cut, 2)
 
@@ -83,7 +83,10 @@ def main():
     pairs, jobs = [], []
     for p in results["pairs"]:
         m = loud.get(p["voice"], {}).get(p["engine"])
-        if not m or m.get("lufs") is None or not (p.get("offered") or a.all):
+        # The pairs gains.build_table gives a gain (the rest play at 0 dB in the app).
+        if not m or m.get("lufs") is None or m.get("true_peak") is None or m.get("measured") != m.get("of"):
+            continue
+        if not (p.get("offered") or a.all):
             continue
         g = gains.gain_db(m["lufs"], target=a.target)
         pairs.append((p, g))

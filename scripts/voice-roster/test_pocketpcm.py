@@ -36,7 +36,10 @@ def vector_chunks():
         sq = (1.8 if (i // 30) % 2 == 0 else -1.8) if i < 240 else 0.0
         imp = 6.0 if i == 400 else 0.0
         b.append(q(0.2 * math.sin(2 * math.pi * 440 * i / SR) + sq + imp))
-    return [a, b]
+    # A peak falling steadily for longer than the hold window (a decaying pop): every new sample needs
+    # less cut than the last, so the sliding minimum holds a full window of entries.
+    c = [q(3.0 - 2.1 * i / 500 if i < 500 else 0.3 * math.sin(2 * math.pi * 300 * i / SR)) for i in range(800)]
+    return [a, b, c]
 
 
 def true_peak(y, up=16, half=32):
@@ -113,6 +116,18 @@ class LimiterTest(unittest.TestCase):
         self.assertLess(y[600 - la // 2], 0.5)              # inside it: already turning down
         self.assertLess(y[650], 0.5)                        # releasing
         self.assertGreater(y[650], y[600 + 1])
+
+    def test_falling_peak_follows_the_true_minimum(self):
+        x = vector_chunks()[2]
+        y = run_sliced([x])[0]
+        for i in range(130, 480):
+            self.assertLess(abs(y[i]), M.CEILING)        # turned down, not clamped at the ceiling
+
+    def test_gain_returns_to_exactly_one(self):
+        loud = [3.0 if i % 2 else -3.0 for i in range(500)]
+        quiet = [0.5 * math.sin(i / 9) for i in range(24000 * 4)]
+        out = run_sliced([loud + quiet])[0]
+        self.assertEqual(out[-24000:], quiet[-24000:])   # 3 s after the last limiting (the release reaches 1e-9 of 1 in ~2 s): bit-exact
 
     def test_state_carries_across_chunks(self):
         loud = [3.0 if i % 2 else -3.0 for i in range(500)]

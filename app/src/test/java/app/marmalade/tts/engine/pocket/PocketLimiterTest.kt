@@ -104,6 +104,22 @@ class PocketLimiterTest {
     }
 
     @Test
+    fun `a peak falling for longer than the hold window is turned down, not clamped`() {
+        // Every new sample needs less cut than the last, so the sliding minimum holds a full window.
+        val x = FloatArray(800) { if (it < 500) 3f - 2.1f * it / 500 else 0f }
+        val y = runSliced(listOf(x))[0]
+        for (i in 130 until 480) assertTrue("$i ${y[i]}", abs(y[i]) < ceiling)
+    }
+
+    @Test
+    fun `the gain returns to exactly 1 after limiting`() {
+        val loud = FloatArray(500) { if (it % 2 == 0) -3f else 3f }
+        val quiet = FloatArray(24_000 * 4) { (0.5 * sin(it / 9.0)).toFloat() }  // the release snaps to 1 after ~2 s
+        val y = runSliced(listOf(loud + quiet))[0]
+        assertArrayEquals(quiet.copyOfRange(quiet.size - 24_000, quiet.size), y.copyOfRange(y.size - 24_000, y.size), 0f)
+    }
+
+    @Test
     fun `keeps its state across chunks`() {
         val loud = FloatArray(500) { if (it % 2 == 0) -3f else 3f }
         val quiet = FloatArray(200) { 0.5f }
