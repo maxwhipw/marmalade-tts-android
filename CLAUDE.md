@@ -65,8 +65,10 @@ and its own sessions, not here.
   install, snapshot the app's DB and datastore, and install with
   `adb install -r` (keeps data).
 - **Reproducible-build inputs are frozen** unless Max says otherwise:
-  `app/build.gradle.kts` dependency/version/signing blocks, `gradle/`,
-  `third_party/` submodules, the CMake files, and the release workflow.
+  `app/build.gradle.kts` dependency/version/signing blocks (the
+  `ndkVersion` pin included: AGP strips ONNX Runtime's `.so` with it),
+  `gradle/`, and the release workflow. (The espeak submodule and CMake
+  build left in #235.)
   F-Droid verifies our signed APK against its own rebuild.
 - **Planning docs stay local.** HANDOFF.md, `*-PLAN.md`, labs and design
   notes are gitignored; never add them to the tracked tree.
@@ -225,34 +227,32 @@ fdroiddata's recipe needs `gradle: [fdroid]`.
 
 ## Engine bundle licensing
 
-The Marmalade **source repo is MIT**; the **distributed APK is
-GPL-3.0-or-later** because espeak-ng is compiled from source into it
-(pinned submodule `third_party/espeak-ng`, commit 96f0dbfb: 1.52.0 plus
-upstream's determinism fix, built by
-`app/src/main/cpp/espeak-ng/CMakeLists.txt`). The full `espeak-ng-data`
-tree is generated from the same source at build time and ships in the
-APK too. Play forbids runtime-downloading `.so` files, so the lib must
-live in the APK; the same from-source build satisfies F-Droid. One build
-serves both stores. The MIT JNI shim (`app/src/main/cpp/espeak_jni.c`)
-`dlopen`s the APK's own `libespeak-ng.so` and contains no espeak code.
+The Marmalade **source repo is MIT**, and so is the **distributed APK**:
+it carries no GPL code (#235, Max 2026-11-18). Up to 1.3.x the APK compiled
+in espeak-ng (GPL-3.0-or-later, pinned submodule, commit 96f0dbfb) and Open
+JTalk, so it was GPL-3.0-or-later; #235 removed both with Kitten, and the app
+has no native code of its own any more. Keep it that way: Play forbids
+runtime-downloading `.so` files, so any GPL library would have to live in
+the APK and would make it GPL again. Ask Max before anything GPL/LGPL could
+reach the APK (global GPL rule). `scripts/release-smoke` fails an APK that
+holds espeak or Open JTalk files.
 
 **Engine bundles and voice packs** (downloaded after user opt-in into
 `${filesDir}/engines/`) carry models and pronunciation data only, never
-executable code. Kitten bundles up to v22 still hold a copy of
-`espeak-ng-data` that the app no longer reads (Kitten v31 dropped it). Kokoro
-and Kokoro German were removed in 1.4.0 (#209); the app deletes their old
-downloads on start (`RetiredEngineFiles`), and their LICENSES files stay as
-the record of what 1.3.x downloaded. [NOTICE.md](NOTICE.md) is
-the authority on the licensing posture; keep it, `LICENSES/`, CREDITS.md
-and the in-app catalog (`data/LicenseCatalog.kt`) in agreement.
+executable code. There is **no built-in voice** (#235): a fresh install has
+no engine until the user downloads one, and Android's system voice covers
+accessibility meanwhile. Kitten (#235) and Kokoro and Kokoro German (#209)
+are gone; the app deletes their old downloads, and the `espeak-ng-data`
+copy 1.3.x unpacked, on start (`RetiredEngineFiles`), and their LICENSES
+files stay as the record of what 1.3.x shipped or downloaded.
+[NOTICE.md](NOTICE.md) is the authority on the licensing posture; keep it,
+`LICENSES/`, CREDITS.md and the in-app catalog (`data/LicenseCatalog.kt`)
+in agreement.
 
-The dictionary-only phonemizer path (using BSD-3 OpenPhonemizer ONNX +
-a CMUDict-derived IPA dictionary, no espeak at all) was explored and
-deferred — phonemizer-side IPA convention mismatches with the trained
-Kitten model caused enough quality regression to make espeak the right
-call. Revisit if there's ever a no-GPL-anywhere requirement, but not with
-OpenPhonemizer: its weights are BSD-3, yet it was trained on espeak-generated
-CC-BY-SA-4.0 data (found 2026-10-12).
+A dictionary-only phonemizer (BSD-3 OpenPhonemizer ONNX + a CMUDict-derived
+IPA dictionary) was explored for Kitten and deferred; if a phonemizer ever
+comes back, not OpenPhonemizer: its weights are BSD-3, yet it was trained on
+espeak-generated CC-BY-SA-4.0 data (found 2026-10-12).
 
 
 ## Android app publishing — knowledge base TODO

@@ -60,11 +60,83 @@ The upstream `cosette` (Expresso) and `jean` (EARS) voices are
 ### VITS Marmalade voice packs
 
 The VITS Marmalade engine downloads one voice pack per language. The
-model weights are MIT throughout (except the English "Jenny (Dioco)"
-pack, whose from-scratch weights carry the trainer's own attribution
-licence); the corpora they were trained on carry their own licences, and
-four of them require attribution:
+model weights are MIT throughout; the corpora they were trained on carry
+their own licences:
 
+- **egorsmkv/ukrainian-tts-datasets** — the Ukrainian voices
+  (the three-speaker `uk-ukrainian_tts-medium`; up to 1.3.x also `uk-lada-x_low`) are
+  trained on Yehor Smoliakov's studio-recorded Ukrainian corpora,
+  **Apache-2.0** (no attribution required; acknowledged with thanks).
+- **chaowen (OHF-Voice/voice-datasets)** — the Mandarin voice
+  (`zh-chaowen-medium`, "Chaowen") is fine-tuned on the **chaowen** dataset
+  from the Open Home Foundation's crowdsourced voice-dataset collection
+  (https://github.com/OHF-Voice/voice-datasets), **CC0**; the collection
+  asks to be cited, and this is that citation.
+- **Hi-Fi TTS** — chaowen's base model was trained on **Hi-Fi TTS** —
+  NVIDIA; Bakhturina et al., "Hi-Fi Multi-Speaker English TTS Dataset"
+  (arXiv:2104.01497); audio from LibriVox. **CC BY 4.0**.
+  https://openslr.org/109/
+- **Mandarin pinyin dictionary** — the Mandarin pack's `pinyin-zh.txt` is
+  built from **mozillazg/pinyin-data** (MIT, from the **Unicode Unihan**
+  database) and **mozillazg/phrase-pinyin-data** (MIT; its phrase data may
+  derive in part from **CC-CEDICT**, © MDBG, https://cc-cedict.org), and is
+  licensed **CC BY-SA 4.0** as a precaution.
+
+Full detail, including the MIT notice for the weights:
+[`LICENSES/vits-marmalade.md`](LICENSES/vits-marmalade.md).
+
+## Neural voice models
+
+- **Pocket TTS** — Kyutai. Model weights CC-BY-4.0
+  (https://huggingface.co/kyutai/pocket-tts; English and Kyutai's German,
+  French, Spanish, Portuguese, Italian and Dutch models, converted to
+  ONNX, main transformer quantized to 8-bit); model/inference code MIT
+  (https://github.com/kyutai-labs/pocket-tts); voices per-license
+  (above).
+- **Pocket TTS Hindi** — Saryps Labs. "Pocket TTS Hindi by Saryps Labs,
+  based on Kyutai Pocket TTS and trained with AI4Bharat IndicVoices and
+  Kathbath data. Licensed under CC BY 4.0."
+  (https://huggingface.co/saryps-labs/pocket-tts-hindi); its Mimi codec is
+  Kyutai's (CC-BY-4.0).
+- **Pocket TTS Japanese** — takuma104. Weights CC-BY-4.0
+  (https://huggingface.co/takuma104/pocket-tts-ja-cc), derived from Kyutai's
+  Pocket TTS (CC-BY-4.0).
+- **rhasspy/piper-voices** — the VITS checkpoints the VITS Marmalade
+  engine's voice packs are built from (Michael Hansen / Rhasspy, MIT).
+  Only the *voice data* is used: the app's inference is its own, and no
+  Piper runtime code is used or shipped.
+  https://huggingface.co/rhasspy/piper-voices
+
+## Phonemization
+
+- **misaki (German)** — the German text normalizer Pocket German uses is
+  a clean-room Kotlin port of the DEG2P normalizer from
+  **semidark/misaki**, a fork of **hexgrad/misaki** (both **Apache-2.0**).
+  No upstream code is copied — only the algorithm and tables.
+
+- **Project Gutenberg** — the public-domain books the language detector's
+  trigram table is trained on, listed in
+  [`LICENSES/langdetect.md`](LICENSES/langdetect.md).
+
+## Shipped by older versions
+
+Versions up to 1.3.x also shipped espeak-ng and Open JTalk in the APK and
+offered the Kitten engine and these VITS voice packs, all removed in #235:
+
+- **KittenTTS** (nano) — KittenML. Apache-2.0. The download (since
+  engines v31; the APK's copy up to 1.3.x) uses a smaller text encoder
+  trained by Marmalade to stand in for Kitten's ALBERT, on public-domain
+  books (PG-19) and CC0 sentences (Common Voice sentence collector).
+- **espeak-ng** — multilingual G2P, used by Kitten, Kokoro and some VITS
+  Marmalade packs (GPL-3.0-or-later). The library and
+  its full dictionaries were both built from source into the APK. Thanks
+  to Jonathan Duddington, Reece H. Dunn, Juho Hiltunen, NV Access
+  (speechPlayer) and every other espeak-ng contributor. See NOTICE.
+- **Unicode Character Database** — Unicode, Inc. (Unicode-DFS-2016).
+  espeak-ng's ucd-tools carries tables generated from it, compiled into
+  the APK.
+- **Open JTalk** + **MeCab** — Japanese text-analysis frontend, vendored
+  from source and compiled in (BSD-3); Kokoro's Japanese voices used it.
 - **jenny-tts-dataset (Jenny / dioco-group)** — the English voice
   (`en-jenny_dioco-medium`, **"Jenny (Dioco)"**) is an independent
   from-scratch VITS model trained by **Bryce Beattie**
@@ -85,89 +157,12 @@ four of them require attribution:
   (Institute of Smart Systems and Artificial Intelligence), Nazarbayev
   University; Mussakhojayeva et al., arXiv:2104.08459 and
   arXiv:2201.05771. **CC BY 4.0**.
-- **egorsmkv/ukrainian-tts-datasets** — the Ukrainian voices
-  (`uk-lada-x_low` and the three-speaker `uk-ukrainian_tts-medium`) are
-  trained on Yehor Smoliakov's studio-recorded Ukrainian corpora,
-  **Apache-2.0** (no attribution required; acknowledged with thanks).
-- **chaowen (OHF-Voice/voice-datasets)** — the Mandarin voice
-  (`zh-chaowen-medium`, "Chaowen") is fine-tuned on the **chaowen** dataset
-  from the Open Home Foundation's crowdsourced voice-dataset collection
-  (https://github.com/OHF-Voice/voice-datasets), **CC0**; the collection
-  asks to be cited, and this is that citation.
-- **Hi-Fi TTS** — chaowen's base model was trained on **Hi-Fi TTS** —
-  NVIDIA; Bakhturina et al., "Hi-Fi Multi-Speaker English TTS Dataset"
-  (arXiv:2104.01497); audio from LibriVox. **CC BY 4.0**.
-  https://openslr.org/109/
-- **Mandarin pinyin dictionary** — the Mandarin pack's `pinyin-zh.txt` is
-  built from **mozillazg/pinyin-data** (MIT, from the **Unicode Unihan**
-  database) and **mozillazg/phrase-pinyin-data** (MIT; its phrase data may
-  derive in part from **CC-CEDICT**, © MDBG, https://cc-cedict.org), and is
-  licensed **CC BY-SA 4.0** as a precaution.
 - **NST Swedish Speech Synthesis** — the Swedish voice
   (`sv-nst-medium`), Språkbanken resource sbr-18, rights holder
   **Nasjonalbiblioteket** (National Library of Norway), **CC0** — no
   attribution required, credited with thanks.
 
-Full detail, including the MIT notice for the weights:
-[`LICENSES/vits-marmalade.md`](LICENSES/vits-marmalade.md).
-
-## Neural voice models
-
-- **KittenTTS** (nano) — KittenML. Apache-2.0. The download (since
-  engines v31; the APK's copy up to 1.3.x) uses a smaller text encoder
-  trained by Marmalade to stand in for Kitten's ALBERT, on public-domain
-  books (PG-19) and CC0 sentences (Common Voice sentence collector).
-- **Pocket TTS** — Kyutai. Model weights CC-BY-4.0
-  (https://huggingface.co/kyutai/pocket-tts; English and Kyutai's German,
-  French, Spanish, Portuguese, Italian and Dutch models, converted to
-  ONNX, main transformer quantized to 8-bit); model/inference code MIT
-  (https://github.com/kyutai-labs/pocket-tts); voices per-license
-  (above).
-- **Pocket TTS Hindi** — Saryps Labs. "Pocket TTS Hindi by Saryps Labs,
-  based on Kyutai Pocket TTS and trained with AI4Bharat IndicVoices and
-  Kathbath data. Licensed under CC BY 4.0."
-  (https://huggingface.co/saryps-labs/pocket-tts-hindi); its Mimi codec is
-  Kyutai's (CC-BY-4.0).
-- **Pocket TTS Japanese** — takuma104. Weights CC-BY-4.0
-  (https://huggingface.co/takuma104/pocket-tts-ja-cc), derived from Kyutai's
-  Pocket TTS (CC-BY-4.0).
-- **rhasspy/piper-voices** — the VITS checkpoints the VITS Marmalade
-  engine's voice packs are built from (Michael Hansen / Rhasspy, MIT).
-  Only the *voice data* is used: the app's inference is its own, and no
-  Piper runtime code is used or shipped.
-  https://huggingface.co/rhasspy/piper-voices
-- **Jenny (Dioco)** — the English VITS Marmalade pack
-  (`en-jenny_dioco-medium`) is an independent from-scratch model by
-  **Bryce Beattie** (https://brycebeattie.com/files/tts/), trained on the
-  **jenny-tts-dataset** recorded by **Jenny** (dioco-group). Both are under
-  custom attribution licences; the voice is credited "Jenny (Dioco)" as the
-  dataset requires. https://github.com/dioco-group/jenny-tts-dataset
-
-## Phonemization
-
-- **espeak-ng** — multilingual G2P, used by the Kitten and VITS Marmalade
-  engines (GPL-3.0-or-later). The library and
-  its full dictionaries are both built from source into the APK. Thanks
-  to Jonathan Duddington, Reece H. Dunn, Juho Hiltunen, NV Access
-  (speechPlayer) and every other espeak-ng contributor. See NOTICE.
-- **Unicode Character Database** — Unicode, Inc. (Unicode-DFS-2016).
-  espeak-ng's ucd-tools carries tables generated from it, compiled into
-  the APK.
-- **Open JTalk** + **MeCab** — Japanese text-analysis frontend, vendored
-  from source and compiled in (BSD-3). Nothing in the app calls it since
-  Kokoro's removal in 1.4.0.
-- **misaki (German)** — the German text normalizer Pocket German uses is
-  a clean-room Kotlin port of the DEG2P normalizer from
-  **semidark/misaki**, a fork of **hexgrad/misaki** (both **Apache-2.0**).
-  No upstream code is copied — only the algorithm and tables.
-
-- **Project Gutenberg** — the public-domain books the language detector's
-  trigram table is trained on, listed in
-  [`LICENSES/langdetect.md`](LICENSES/langdetect.md).
-
-## Shipped by older versions
-
-Versions up to 1.3.x also offered the Kokoro engines, removed in 1.4.0:
+They also offered the Kokoro engines, removed in 1.4.0:
 
 - **Kokoro-82M** (hexgrad, Apache-2.0), whose English text encoder from
   engine bundle v26 was a smaller one trained by Marmalade on
@@ -191,7 +186,7 @@ Details: [`LICENSES/kokoro-direct.md`](LICENSES/kokoro-direct.md),
   NaN-latent quirk, and per-device threading informed our Pocket
   implementation (which is an independent Kotlin codebase).
 - **Maise** (Dane Madsen) — MIT Android TTS app read as a reference for
-  the direct-ONNX Kitten integration patterns (and, up to 1.3.x, Kokoro's).
+  the direct-ONNX integration patterns of Kitten and Kokoro (up to 1.3.x).
 - **KevinAHM/pocket-tts-onnx** — the ONNX export tooling whose 5-graph
   layout + `bundle.json` state-manifest format our Pocket bundle uses
   (Apache-2.0).

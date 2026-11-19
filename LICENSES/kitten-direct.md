@@ -1,5 +1,10 @@
 # Kitten Direct — third-party license notice
 
+> **Removed in #235.** The app no longer offers, downloads or runs Kitten, and deletes its
+> download on the first start; espeak-ng left the APK with it. Versions up to 1.3.x shipped or
+> downloaded it, and the engines releases still host the bundles, so this
+> notice stays as the record.
+
 Covers **Kitten Direct** (nano, 15M params, `kitten-direct-v0_8`), which
 runs the upstream KittenML acoustic model directly on
 `com.microsoft.onnxruntime:onnxruntime-android`, with espeak-ng as the

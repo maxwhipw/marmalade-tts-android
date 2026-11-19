@@ -6,6 +6,14 @@ the per-language **voice packs** it downloads on opt-in into
 `${filesDir}/engines/vits-marmalade-v1/packs/<pack>/`. The default APK
 bundles no voice pack.
 
+> **Packs removed in #235.** The espeak-phonemized packs (sections 1 and
+> 3–8: Ukrainian Lada, the four Icelandic Talrómur voices, Swedish NST,
+> Kazakh ISSAI) and the English Jenny (Dioco) pack (sections 12–13) are no
+> longer offered; the app deletes their downloads on the first start, and
+> espeak-ng left the APK. Their sections stay as the record of what 1.3.x
+> downloaded. The packs offered today are Chinese Chaowen (sections 14–17)
+> and, in developer mode, the grapheme Ukrainian pack (sections 2 and 11).
+
 ## No Piper runtime code
 
 The inference in this engine is **Marmalade's own**. The maintained Piper
@@ -28,12 +36,13 @@ their own permissive licences and listed below.
 
 | Layer | Contents | License |
 |---|---|---|
-| Marmalade APK | Kotlin VITS engine (`engine/vits/`), ORT bindings, JNI shim, **libespeak-ng.so (compiled from source)**, full espeak-ng-data | Source files MIT; **APK distributed under GPL-3.0-or-later** because of espeak-ng |
-| Voice pack (downloaded) | `model.onnx`, `model.onnx.json`, `MODEL_CARD`, `PROVENANCE.md` (and `pinyin-zh.txt` in the Mandarin pack) | Weights MIT (Piper checkpoints) or custom attribution (the from-scratch English "Jenny (Dioco)" build); training data per pack — Apache-2.0, CC BY 4.0, CC0, or a custom attribution licence; the Mandarin pinyin dictionary CC BY-SA 4.0 as a precaution (see below) |
+| Marmalade APK | Kotlin VITS engine (`engine/vits/`), ORT bindings | MIT; the APK carries no GPL code (up to 1.3.x it compiled in espeak-ng and was GPL-3.0-or-later) |
+| Voice pack (downloaded) | `model.onnx`, `model.onnx.json`, `MODEL_CARD`, `PROVENANCE.md` (and `pinyin-zh.txt` in the Mandarin pack) | Weights MIT (Piper checkpoints; up to 1.3.x also the custom-attribution English "Jenny (Dioco)" build); training data per pack — Apache-2.0, CC BY 4.0, CC0, or a custom attribution licence; the Mandarin pinyin dictionary CC BY-SA 4.0 as a precaution (see below) |
 
 Some of the corpora behind these packs are **CC BY 4.0, which requires
-attribution**, and the English "Jenny (Dioco)" pack carries a **custom
-attribution licence that mandates the voice be credited "Jenny (Dioco)"**.
+attribution**, and the English "Jenny (Dioco)" pack (removed in #235)
+carried a **custom attribution licence that mandates the voice be credited
+"Jenny (Dioco)"**.
 The required credits are given in full below and repeated
 in [`../CREDITS.md`](../CREDITS.md), the repo's home for
 attribution-required voice data.
@@ -363,7 +372,9 @@ copy left on disk. The section numbers stay so references elsewhere hold.
   licence are reproduced verbatim in the pack's `PROVENANCE.md`.
 - **Full text:** [`full-texts/CC-BY-SA-4.0.txt`](full-texts/CC-BY-SA-4.0.txt).
 
-## Phonemizer — espeak-ng (espeak-mode packs)
+## Phonemizer — espeak-ng (espeak-mode packs, up to 1.3.x)
+
+> Removed in #235 with the packs that used it; kept as the record.
 
 VITS Marmalade phonemizes its **espeak-mode** packs (every pack above
 except `uk-ukrainian_tts-medium` and `zh-chaowen-medium`) through the same app-level espeak-ng
@@ -390,12 +401,10 @@ notice.
 
 ## GPL-3.0 implications
 
-Voice packs themselves contain **no GPL material**: weights are MIT (or,
-for the English "Jenny (Dioco)" pack, the trainer's custom attribution
-licence), every training corpus is Apache-2.0, CC BY 4.0, CC0, or a
-custom attribution licence, and the Mandarin pack's pinyin dictionary is
-CC BY-SA 4.0 data, all of which permit commercial use — which is
-why this engine can ship on Play as well as F-Droid. The distributed APK
-remains a
-GPL-3.0-or-later combined work because espeak-ng is compiled into it;
-Marmalade's own source files stay MIT.
+None today. Voice packs contain **no GPL material**: weights are MIT,
+every training corpus is Apache-2.0, CC BY 4.0, CC0, or a custom
+attribution licence, and the Mandarin pack's pinyin dictionary is CC BY-SA
+4.0 data, all of which permit commercial use. The APK no longer compiles in
+espeak-ng (#235), so it carries no GPL code; up to 1.3.x it was a
+GPL-3.0-or-later combined work because of espeak-ng. Marmalade's own
+source files are MIT.

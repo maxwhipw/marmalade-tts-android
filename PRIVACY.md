@@ -113,14 +113,13 @@ no background or speculative fetching, nothing is pre-loaded, and links
 ## Other network activity
 
 When you tap "Install" on an on-device engine (during onboarding or in
-Engines), the app downloads that engine's voice-model files and its
-espeak-ng pronunciation dictionaries over HTTPS from:
+Engines), the app downloads that engine's voice-model files and
+pronunciation data over HTTPS from:
 
 > **github.com/maxwhipw/marmalade-tts-android-engines** (GitHub Releases)
 
-**No executable code is ever downloaded.** The espeak-ng phonemizer
-itself is compiled into the app when it is built; what a download adds
-is voice models and pronunciation data, nothing that runs.
+**No executable code is ever downloaded.** A download adds voice models
+and pronunciation data, nothing that runs.
 
 These are ordinary file downloads. Each file is verified against a
 pinned SHA-256 hash before being saved. No information about you is sent

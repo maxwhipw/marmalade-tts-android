@@ -13,8 +13,7 @@ below. The community Hindi and Japanese models do too (release `v32`, not
 uploaded yet); see section 4.
 
 Three upstream projects contribute to the downloaded bundle. **None of
-them are GPL** — this is the only engine in the catalog without GPL
-contamination from the phonemizer path.
+them are GPL.**
 
 ## 1. Acoustic model — kyutai/pocket-tts
 
