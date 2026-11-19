@@ -1,0 +1,116 @@
+package app.marmalade.tts.engine.pocket
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.sin
+import kotlin.random.Random
+
+class PocketLimiterTest {
+
+    private val sr = 24_000
+    private val ceiling = PocketLimiter.CEILING.toFloat()
+
+    /** Each chunk fed in [SLICES]-sized pieces (cycling), the last call flushing it; one limiter for all. */
+    private fun runSliced(chunks: List<FloatArray>, lim: PocketLimiter = PocketLimiter(sr)): List<FloatArray> =
+        chunks.map { chunk ->
+            val out = ArrayList<Float>()
+            var pos = 0
+            var k = 0
+            while (pos < chunk.size) {
+                val n = SLICES[k++ % SLICES.size]
+                val end = minOf(pos + n, chunk.size)
+                out += lim.next(chunk.copyOfRange(pos, end), last = end == chunk.size).toList()
+                pos = end
+            }
+            out.toFloatArray()
+        }
+
+    @Test
+    fun `never outputs a sample above the ceiling`() {
+        val rnd = Random(1)
+        val noise = FloatArray(5000) { rnd.nextFloat() * 8f - 4f }
+        val square = FloatArray(3000) { if ((it / 50) % 2 == 0) -3f else 3f }
+        val impulse = FloatArray(2001).also { it[1000] = 20f }
+        for ((name, x) in listOf("noise" to noise, "square" to square, "impulse" to impulse)) {
+            for (y in runSliced(listOf(x, x.copyOfRange(0, 777)))) {
+                assertTrue(name, y.all { abs(it) <= ceiling })
+            }
+        }
+    }
+
+    @Test
+    fun `#228's knee is unreachable behind it`() {
+        // The tanh knee started at -1 dBFS; the limiter tops out at -1.5 dBFS, so it was dropped.
+        assertTrue(PocketLimiter.CEILING < 0.8912509)
+    }
+
+    @Test
+    fun `bit-exact under the ceiling`() {
+        val x = FloatArray(4000) { (0.8 * sin(it / 7.0)).toFloat() }
+        val y = runSliced(listOf(x, x))
+        assertArrayEquals(x, y[0], 0f)
+        assertArrayEquals(x, y[1], 0f)
+    }
+
+    @Test
+    fun `every sample comes out once, in place, the peak at the ceiling`() {
+        val x = FloatArray(601).also { it[300] = 3f }
+        val y = runSliced(listOf(x))[0]
+        assertEquals(x.size, y.size)
+        assertEquals(ceiling, y[300], 1e-6f)
+    }
+
+    @Test
+    fun `holds back its look-ahead until the chunk ends`() {
+        val lim = PocketLimiter(sr)
+        assertEquals(120, lim.latencySamples)
+        assertEquals(0, lim.next(FloatArray(100) { 0.1f }, last = false).size)
+        assertEquals(80, lim.next(FloatArray(100) { 0.1f }, last = false).size)
+        assertEquals(120 + 5, lim.next(FloatArray(5) { 0.1f }, last = true).size)
+        assertEquals(0, lim.next(FloatArray(0), last = true).size)
+    }
+
+    @Test
+    fun `keeps its state across chunks`() {
+        val loud = FloatArray(500) { if (it % 2 == 0) -3f else 3f }
+        val quiet = FloatArray(200) { 0.5f }
+        val carried = runSliced(listOf(loud, quiet))[1]
+        val fresh = runSliced(listOf(quiet))[0]
+        assertArrayEquals(quiet, fresh, 0f)
+        assertTrue(carried[0] < 0.5f)          // still releasing from the loud chunk
+        assertTrue(carried[0] < carried.last())
+    }
+
+    @Test
+    fun `matches the Python port on the shared vector`() {
+        // scripts/voice-roster/pocketpcm.py measures the roster through the same stage (#233).
+        val rows = File("src/test/resources/pocket/limiter-vector.txt").readLines()
+            .filterNot { it.startsWith("#") }.map { it.split(" ") }
+        val chunks = rows.groupBy { it[0] }.values.map { r -> FloatArray(r.size) { r[it][1].toFloat() } }
+        val want = rows.map { it[2].toDouble() }
+        val got = runSliced(chunks).flatMap { it.toList() }
+        assertEquals(want.size, got.size)
+        for (i in want.indices) assertEquals("sample $i", want[i], got[i].toDouble(), 1e-6)
+        // The vector exercises the limiter, not just the identity.
+        assertTrue(rows.count { abs(it[1].toFloat()) > ceiling } > 100)
+    }
+
+    @Test
+    fun `a speech-like burst keeps its shape, just lower`() {
+        val x = FloatArray(4800) { (2.0 * sin(2 * PI * 200 * it / sr)).toFloat() }
+        val y = runSliced(listOf(x))[0]
+        // Past the first look-ahead the gain settles: the steady sine comes out at the ceiling's amplitude.
+        val peak = y.copyOfRange(2400, 4800).maxOf { abs(it) }
+        assertEquals(ceiling, peak, 0.01f)
+    }
+
+    private companion object {
+        /** The slicing test_pocketpcm.py uses for the vector. */
+        val SLICES = intArrayOf(37, 500, 1, 263, 120, 79)
+    }
+}

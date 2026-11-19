@@ -1,0 +1,103 @@
+"""An exact port of the app's Pocket output stage (#233): the voice's gain, then PocketLimiter, then PCM16.
+
+Mirrors app/src/main/java/app/marmalade/tts/engine/pocket/PocketLimiter.kt and PocketPcm.kt step for
+step, in the same double-precision arithmetic, so the roster can measure what the app plays.
+app/src/test/resources/pocket/limiter-vector.txt is a shared test vector: test_pocketpcm.py checks this
+port against it and PocketLimiterTest checks the Kotlin against the same file. Change both together.
+
+Pure stdlib (a per-sample loop): slow, but exact and testable on the hub.
+"""
+import math
+from collections import deque
+
+# Keep these equal to PocketLimiter's constants.
+CEILING_DBFS = -1.5
+LOOKAHEAD_MS = 5
+RELEASE_MS = 100
+
+
+def db_to_linear(db):
+    return 10 ** (db / 20)
+
+
+CEILING = db_to_linear(CEILING_DBFS)
+
+
+class Limiter:
+    """PocketLimiter: look-ahead brickwall limiter, stateful across slices and chunks.
+
+    Per input sample the gain it needs (ceiling / |x|, at most 1) is held for the look-ahead window
+    (a sliding minimum), released towards 1 exponentially, then smoothed by a moving average over the
+    same window, so the gain ramps down across the look-ahead and reaches the needed value exactly
+    when the peak leaves the delay line. Output = input delayed by window - 1 samples (the look-ahead)
+    x that gain, clamped to the ceiling as a last guard against rounding."""
+
+    def __init__(self, sample_rate, ceiling=CEILING, lookahead_ms=LOOKAHEAD_MS, release_ms=RELEASE_MS):
+        self.window = sample_rate * lookahead_ms // 1000 + 1
+        self.ceiling = ceiling
+        self.release = math.exp(-1000.0 / (release_ms * sample_rate))
+        self.i = 0
+        self.hold = deque()                  # (index, needed gain), increasing gains: the sliding minimum
+        self.box = deque([1.0] * self.window)
+        self.box_sum = float(self.window)
+        self.below_one = 0                   # entries in box under 1: none = unity gain, bit-exact
+        self.env = 1.0
+        self.delay = deque([0.0] * (self.window - 1))
+        self.virtual = self.window - 1       # leading delay entries that are padding, not audio
+
+    def _step(self, x, out):
+        a = abs(x)
+        need = self.ceiling / a if a > self.ceiling else 1.0
+        while self.hold and self.hold[-1][1] >= need:
+            self.hold.pop()
+        self.hold.append((self.i, need))
+        while self.hold[0][0] <= self.i - self.window:
+            self.hold.popleft()
+        held = self.hold[0][1]
+        released = 1.0 - (1.0 - self.env) * self.release
+        self.env = held if held < released else released
+        old = self.box.popleft()
+        self.box.append(self.env)
+        self.box_sum += self.env - old
+        if old < 1.0:
+            self.below_one -= 1
+        if self.env < 1.0:
+            self.below_one += 1
+        gain = 1.0 if self.below_one == 0 else self.box_sum / self.window
+        self.delay.append(x)
+        d = self.delay.popleft()
+        self.i += 1
+        if self.virtual > 0:
+            self.virtual -= 1
+            return
+        y = d * gain
+        if y > self.ceiling:
+            y = self.ceiling
+        elif y < -self.ceiling:
+            y = -self.ceiling
+        out.append(y)
+
+    def next(self, pcm, last):
+        """PocketLimiter.next: the limited audio for one slice; [last] ends the chunk and flushes the look-ahead."""
+        out = []
+        for x in pcm:
+            self._step(float(x), out)
+        if last:
+            for _ in range(self.window - 1):
+                self._step(0.0, out)
+            self.delay = deque([0.0] * (self.window - 1))
+            self.virtual = self.window - 1
+        return out
+
+
+def to_pcm16(samples):
+    """PocketPcm.toPcm16: truncation toward zero, as Kotlin's Float.toInt()."""
+    return [int(s * 32767.0) for s in samples]
+
+
+def render(pcm, sample_rate, gain_db, limiter=None):
+    """One chunk through the app's stage: gain, limiter (fresh unless given), PCM16 as floats in [-1, 1)."""
+    lim = limiter or Limiter(sample_rate)
+    g = db_to_linear(gain_db)
+    y = lim.next([float(x) * g for x in pcm], last=True)
+    return [v / 32768.0 for v in to_pcm16(y)]

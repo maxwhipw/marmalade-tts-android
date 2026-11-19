@@ -18,6 +18,7 @@ import app.marmalade.tts.engine.pocket.PocketBundle
 import app.marmalade.tts.engine.pocket.PocketChunkFade
 import app.marmalade.tts.engine.pocket.PocketEosGate
 import app.marmalade.tts.engine.pocket.PocketLanguageText
+import app.marmalade.tts.engine.pocket.PocketLimiter
 import app.marmalade.tts.engine.pocket.PocketLineBreaks
 import app.marmalade.tts.engine.pocket.pocketNoiseStd
 import app.marmalade.tts.engine.pocket.PocketStates
@@ -840,7 +841,9 @@ open class PocketEngine(
      * each slice's audio and decode time. A slice's last 40 ms go out with
      * the next one, and the chunk's last 40 ms fade out ([PocketChunkFade],
      * #223), so an empty last job carries that tail (null only for a chunk
-     * with no frames).
+     * with no frames). Then the voice's gain and [PocketLimiter] (#233), one
+     * per request: its 5 ms look-ahead comes out of each slice too, and goes
+     * out on the chunk's last job.
      */
     private inner class SliceDecoder(
         private val bundle: PocketBundle,
@@ -852,6 +855,7 @@ open class PocketEngine(
         private var times = PocketTimes()
         private var chunkDecodeNs = 0L
         private val fade = PocketChunkFade(bundle.sampleRate * PocketChunkFade.FADE_MS / 1000)
+        private val limiter = PocketLimiter(bundle.sampleRate)
 
         suspend fun decode(job: DecodeJob) {
             if (job.slice == 0) {
@@ -874,8 +878,11 @@ open class PocketEngine(
                 Log.d(PERF_TAG, "pocket slice chunk=${job.chunk} slice=${job.slice} frames=${job.frames} decode=${decodeNs / 1_000_000}ms")
             }
             // An empty last job still sends the chunk's held-back tail, faded (#223).
-            val out = fade.next(pcm, job.last)
-            val audio = if (out.isEmpty()) null else SynthAudio(PocketPcm.toPcm16(out, gain), bundle.sampleRate, resumePoint = job.slice == 0)
+            val faded = fade.next(pcm, job.last)
+            // #233: gain, then (a per-voice EQ would go here) the limiter, which carries state across slices and chunks.
+            PocketPcm.scale(faded, gain)
+            val out = limiter.next(faded, job.last)
+            val audio = if (out.isEmpty()) null else SynthAudio(PocketPcm.toPcm16(out), bundle.sampleRate, resumePoint = job.slice == 0)
             if (job.last) {
                 Log.d(PERF_TAG, times.decodeLine(job.chunk, chunkDecodeNs / 1_000_000))
                 close()
