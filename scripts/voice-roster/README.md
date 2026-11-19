@@ -88,6 +88,42 @@ prints each engine's spread before and after.
 Pocket's audition samples (`scripts/voice-samples/`, #204) are rendered through the app, so
 re-render them after the table changes, or their level won't match the voice's live speech.
 
+## Same-words clones (#231)
+
+For every voice on the native voices lab (#234: the app's voices, the judged Kyutai donors and Max's
+character takes) the clone reads **the same words as an original recording** of that speaker, so the
+two can be compared side by side:
+
+- **held out**: the clone is made from the voice's reference clip (the APK latent; donors and
+  characters through the v34 encoder) and reads the words of a **different** recording of the same
+  speaker, from data-curator's `library/heldout.tsv` (path, dataset transcript, utterance id, sha256);
+- **same clip**: only one recording exists (every Kyutai donation is one 10 s file; character takes):
+  it is transcribed (Whisper large-v3; Kana Whisper adds the reading for Japanese) and the clone reads
+  its words, labelled "same clip as the reference";
+- **skipped**, with the reason: unintelligible to Whisper (mean log-prob under −1 or no-speech over
+  0.6, faster-whisper's own bars), no transcript and no ASR for the language, no clip on record.
+
+One clone per voice on its native-language engine as the lab groups it (English Pocket where the
+language has none, labelled), temperature 0.3 (the app default), seed 1, one request per text.
+Scores: ECAPA cosine of clone vs original (held out: also reference vs original, the bar two real
+recordings of the speaker reach), WER of the clone's ASR against the text (Kana-CER on the reading
+for Japanese), and the duration ratio of the two (speech edges within 40 dB of the loudest 20 ms frame).
+
+```bash
+scripts/voice-roster/same_words.sh --dry-run                       # the plan: held out / same clip / skipped
+# clear each run with the heavy-work box's gatekeeper, then:
+scripts/voice-roster/same_words.sh --steps "setup transcribe"      # -> ~/.cache/voice-roster/transcripts.json
+# hand-check the transcripts; corrections go in the lab's native-voices-lab/same-words-overrides.json:
+#   {"<voice>": {"text": "...", "text_source": "hand-corrected"} | {"skip": "<reason>"} | {"same_clip": "<why>"}}
+scripts/voice-roster/same_words.sh --steps "render score export"
+```
+
+It writes `native-voices-lab/same-words.json` (per voice: text, lang, original, clone, scores,
+skipped; plus a summary of counts and medians per group) and the Opus pairs in
+`native-voices-lab/same-words/` in the main checkout's gitignored `docs/design`. Scratch on the box is
+`~/build/tts/c231-work` (venv, downloads, the character takes): delete it after a run. Max's
+character takes and the donors' audio stay in-house; never commit them or the transcripts.
+
 ## Files
 
 - `plan.py`: voices, engines and jobs from this checkout and data-curator's manifests.
@@ -99,6 +135,7 @@ re-render them after the table changes, or their level won't match the voice's l
   `loudness.json`, Opus audio.
 - `gains.py`: Pocket's output gain table (#228) from `loudness.json`.
 - `page.py`: the lab page. `run.sh` / `remote.sh`: the two halves of a run.
+- `same_words.py` / `same_words_remote.py`, `same_words.sh` / `same_words_remote.sh`: the same-words clones (#231).
 - `requirements.in` / `requirements.lock`: the heavy-work box's venv (torch from the CPU index).
 
 Tests (no third-party packages beyond numpy): `python3 -m unittest discover scripts/voice-roster`.
