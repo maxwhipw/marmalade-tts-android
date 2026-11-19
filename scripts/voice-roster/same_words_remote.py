@@ -56,6 +56,22 @@ def original_key(e, check=True):
     return cache.ref_key(got)
 
 
+def readable(root, e):
+    """The original as a file soundfile reads: wav/flac as is, anything else (data-curator's held-out
+    webm) decoded once by ffmpeg to CACHE/decoded/<ref key>.wav (mono, its own rate)."""
+    import subprocess
+    p = local(e["original"]["path"])
+    if p.suffix.lower() in (".wav", ".flac"):
+        return p
+    d = Path(root) / "decoded" / f"{cache.ref_key(e['original']['sha256'] or sha256(p))}.wav"
+    if not d.is_file():
+        d.parent.mkdir(parents=True, exist_ok=True)
+        tmp = d.with_name(d.name + ".part.wav")
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(p), "-ac", "1", str(tmp)], check=True)
+        tmp.replace(d)
+    return d
+
+
 def load(root, model, key):
     p = Path(root) / "scores" / model / f"{key}.json"
     return json.loads(p.read_text()) if p.is_file() else None
@@ -158,7 +174,7 @@ def step_transcribe(plan, root, out, threads, shard):
         if o.get("text") and not (e["lang"] == "ja" and not o.get("reading")):
             models = [m for m in models if m == "kana"] if e["lang"] == "ja" else []
         for m in models:
-            r = asr_cached(root, asr, m, okey, local(o["path"]), e["lang"])
+            r = asr_cached(root, asr, m, okey, readable(root, e), e["lang"])
             print("transcribe", e["key"], m, repr(r["text"][:70]), flush=True)
 
 
@@ -232,7 +248,7 @@ def step_score(plan, root, threads, shard):
                 continue                     # Japanese clones are scored on their kana reading
             if load(root, m, k) is None:
                 save(root, m, k, asr(m, wav, e["lang"]))
-        items = [(k, wav), (t["okey"], local(e["original"]["path"]))]
+        items = [(k, wav), (t["okey"], readable(root, e))]
         if e["original"]["held_out"] and e["voice"].get("clip"):
             items.append((cache.ref_key(e["voice"]["clip"]["sha256"]), local(e["voice"]["clip"]["path"])))
         for key, path in items:
@@ -328,7 +344,7 @@ def step_export(plan, root, out, audio=True):
             res[e["key"]] = row
             continue
         opath = local(o["path"])
-        po, sr_o = sf.read(str(opath), dtype="float32", always_2d=True)
+        po, sr_o = sf.read(str(readable(root, e)), dtype="float32", always_2d=True)
         dur_o = speech_seconds(po.mean(axis=1), sr_o)
         f0_o = (load(root, "f0", t["okey"]) or {}).get("median_hz")
         row["original"]["file"] = put(opath, t["okey"], f"{e['key']}.original.opus")

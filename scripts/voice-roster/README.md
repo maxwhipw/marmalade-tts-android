@@ -115,7 +115,7 @@ for Japanese), the duration ratio of the two (speech edges within 40 dB of the l
 and each one's median f0 (YIN) with the clone's shift from the original in semitones.
 
 ```bash
-scripts/voice-roster/same_words.sh --dry-run                       # the plan: held out / same clip / skipped
+scripts/voice-roster/same_words.sh --dry-run   # the plan; held-out takes from $SAME_WORDS_HELDOUT (default: data-curator's library/heldout.tsv)
 # clear each run with the heavy-work box's gatekeeper, then:
 scripts/voice-roster/same_words.sh --steps "setup transcribe"      # -> ~/.cache/voice-roster/transcripts.json
 # hand-check the transcripts; corrections go in the lab's native-voices-lab/same-words-overrides.json:

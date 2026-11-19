@@ -18,6 +18,8 @@ WORK=${SAME_WORDS_WORK:-build/tts/c231-work}                # relative to the re
 CACHE=${VOICE_ROSTER_CACHE:-build/tts/voice-roster-cache}
 LOCAL=${VOICE_ROSTER_LOCAL:-$HOME/.cache/voice-roster}
 LAB=${VOICE_ROSTER_LAB:-$HOME/coding/marmalade-tts-android/docs/design}
+# data-curator's held-out takes (library/heldout.tsv; until that is on its main, a copy of the branch's file)
+HELDOUT=${SAME_WORDS_HELDOUT:-$HOME/coding/data-curator/library/heldout.tsv}
 BUNDLES=${VOICE_ROSTER_BUNDLES:-$HOME/coding/scratch/c203/release:$HOME/coding/scratch/c219/bundles:$HOME/coding/scratch/c187/release}
 STEPS="setup transcribe render score export"
 DRY=0; VOICES=()
@@ -32,7 +34,7 @@ while [ $# -gt 0 ]; do
 done
 mkdir -p "$LOCAL"
 PLAN="$LOCAL/same-words-plan.json"
-python3 "$HERE/same_words.py" --out "$PLAN" --lab "$LAB" --remote-inputs "~/$WORK/inputs" "${VOICES[@]}"
+python3 "$HERE/same_words.py" --out "$PLAN" --lab "$LAB" --remote-inputs "~/$WORK/inputs" --heldout "$HELDOUT" "${VOICES[@]}"
 [ $DRY = 1 ] && exit 0
 
 ssh "$HOST" "mkdir -p '$WORK/dl' '$WORK/inputs' '$WORK/scripts/voice-roster' '$WORK/scripts/voice-library' '$WORK/scripts/pocket-bundle' '$CACHE'"
