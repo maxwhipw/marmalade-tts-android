@@ -8,6 +8,7 @@
 # (fix words in LAB/native-voices-lab/same-words-overrides.json), then --steps "render export".
 # Hub:    the plan (same_words.py) from this checkout, the lab's donors.json/characters.json and
 #         data-curator's library/heldout.tsv and research/voice-search-candidates-2026-11.tsv; the results into LAB/native-voices-lab/same-words.json + same-words/.
+# SAME_WORDS_NO_LOCK=1: skip the box's shared heavy-job lock, only when the gatekeeper says a small job may.
 # Remote: WORK (scratch: venv, downloads, character takes; delete after) and the roster's CACHE (keep it).
 # Max's character takes and the donors' audio stay in-house: the box, the hub's gitignored lab folder.
 set -euo pipefail
@@ -59,7 +60,7 @@ done ;;
 esac
 
 # Detached on the box (setsid + nohup), so a dropped ssh doesn't stop a long run; this waits for it.
-ssh "$HOST" "cd && rm -f '$WORK/run.pid' && setsid -f bash '$WORK/scripts/voice-roster/same_words_remote.sh' '$WORK' '$CACHE' $STEPS \
+ssh "$HOST" "cd && rm -f '$WORK/run.pid' && SAME_WORDS_NO_LOCK=${SAME_WORDS_NO_LOCK:-0} setsid -f bash '$WORK/scripts/voice-roster/same_words_remote.sh' '$WORK' '$CACHE' $STEPS \
   > '$WORK/run.log' 2>&1 < /dev/null"
 until ssh "$HOST" "test -s '$WORK/run.pid'"; do sleep 2; done
 echo "running on $HOST; log: $WORK/run.log"

@@ -12,7 +12,8 @@ WORK=$(realpath -m "$1"); CACHE=$(realpath -m "$2"); shift 2
 HERE=$(cd "$(dirname "$0")" && pwd)
 PY="$WORK/venv/bin/python"
 PIN="taskset -c 0-7,16-23 nice -n 19"
-HEAVY="flock -o $HOME/.cache/tts-heavy.lock choom -n 500 --"
+# A small job the gatekeeper clears to skip the shared lock (Max's rule) sets SAME_WORDS_NO_LOCK=1.
+if [ "${SAME_WORDS_NO_LOCK:-0}" = 1 ]; then HEAVY="choom -n 500 --"; else HEAVY="flock -o $HOME/.cache/tts-heavy.lock choom -n 500 --"; fi
 SW="$HERE/same_words_remote.py"
 mkdir -p "$CACHE" "$WORK/out"
 [ -s "$WORK/run.pid" ] || echo $$ > "$WORK/run.pid"   # same_words.sh waits on this process
