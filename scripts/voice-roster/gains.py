@@ -8,11 +8,11 @@ before it becomes PCM16. Never edit that file by hand: rerun scripts/voice-roste
 ends with this script) after any change to the voices or the engines.
 
 The rule, per voice x engine (gain_db):
-  aim at TARGET_LUFS (-16, mobile/podcast level, #233; #228 used EBU R128's -23, too quiet next to
-  other apps), but never boost more than MAX_BOOST_DB (a near-silent render is broken, not quiet);
+  aim at TARGET_LUFS (-14, YouTube's and Spotify's playback level; Max picked it by ear in #233's
+  A/B over -16; #228 used EBU R128's -23, too quiet next to other apps), but never boost more than MAX_BOOST_DB (a near-silent render is broken, not quiet);
   rounded down to 0.1 dB. Peaks don't hold the gain back any more: the app's look-ahead limiter
   (PocketLimiter, ported in pocketpcm.py) keeps every sample under CEILING_DBTP's -1 dBTP.
-  MAX_BOOST_DB lets every offered pair reach the target (the quietest, iago on hi, needs +22.3).
+  MAX_BOOST_DB lets every offered pair reach the target (the quietest, iago on hi, needs +24.08, which rounds down to 24.0).
 A voice x engine without a whole measurement gets no entry, and so no gain.
 
 It refuses to write a table measured on other latents or other downloads than this checkout ships
@@ -32,7 +32,7 @@ sys.path.insert(0, str(HERE))
 import cache  # noqa: E402
 import plan as P  # noqa: E402
 
-TARGET_LUFS = -16.0
+TARGET_LUFS = -14.0
 CEILING_DBTP = -1.0           # what the limiter holds the output's true peak under
 MAX_BOOST_DB = 24.0
 OUT = P.KOTLIN / "engine/pocket/PocketVoiceGainData.kt"
