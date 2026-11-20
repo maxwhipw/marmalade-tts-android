@@ -113,7 +113,7 @@ class EngineProfilesTest {
             assertTrue("$engine must include heteronym", "heteronym" in profile)
             assertTrue("$engine must include respell", "respell" in profile)
         }
-        val noEspeak = listOf("pocket-tts-en-v2026_04", "pocket-tts-en-v2026_04-dev")
+        val noEspeak = listOf("pocket-tts-en-v2026_04", "pocket-tts-en-small")
         for (engine in noEspeak) {
             val profile = EngineProfiles.defaultsFor(engine)
             assertFalse("$engine must NOT include heteronym", "heteronym" in profile)
@@ -127,7 +127,7 @@ class EngineProfilesTest {
         // "C sharp") write English; "Ich <3 dich" read "Ich heart dich".
         val english = listOf(
             "pocket-tts-en-v2026_04",
-            "pocket-tts-en-v2026_04-dev", "vits-marmalade-v1", "piper", "coqui",
+            "pocket-tts-en-small", "vits-marmalade-v1", "piper", "coqui",
             "matcha", "emojivoice", "pocket",
         )
         for (engine in english) {

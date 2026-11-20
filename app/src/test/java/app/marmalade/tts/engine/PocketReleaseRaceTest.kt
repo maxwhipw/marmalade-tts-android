@@ -6,14 +6,13 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.test.core.app.ApplicationProvider
-import app.marmalade.tts.data.PocketDevVoiceCatalog
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.engine.pocket.PocketBundle
 import app.marmalade.tts.engine.pocket.PocketTokenizer
+import app.marmalade.tts.engine.pocket.PocketVoiceLatents
+import app.marmalade.tts.engine.pocket.PocketVoiceLatentsTest
 import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 import kotlinx.coroutines.flow.flowOf
@@ -30,12 +29,13 @@ import org.robolectric.annotation.Config
 /**
  * #142: a synthesis that passed the engine's loaded check, then queued on its
  * synth lock behind a [TtsEngine.release] (an uninstall, an update's swap),
- * ran on the state the release had cleared: PocketDev hit a null `bundle!!`,
- * and Pocket deleted the voice's prepared embedding (`voice_cache/<k>.emb`)
- * as "unreadable". It must find the engine unloaded and load it again; here
- * the files are gone, so that fails with [EngineNotInstalledException].
+ * ran on the state the release had cleared: the Pocket developer twin (gone
+ * since #241) hit a null `bundle!!`, and Pocket deleted the voice's prepared
+ * embedding as "unreadable". It must find the engine unloaded and load it
+ * again; here the files are gone, so that fails with
+ * [EngineNotInstalledException], and nothing on disk is touched.
  *
- * The engines can't load on the JVM (no ORT natives), so each test fakes a
+ * The engine can't load on the JVM (no ORT natives), so each test fakes a
  * loaded engine: a native-free [OrtEnvironment] ([ShadowOrtEnvironment]) as
  * the marker, the parsed bundle, and the synth lock swapped for a
  * [CountingMutex] so the test knows when the synthesis is queued on it.
@@ -52,38 +52,21 @@ class PocketReleaseRaceTest {
     }
 
     @Test
-    fun `a PocketDev synthesis queued behind a release reloads instead of reading the cleared bundle`() {
-        val engine = PocketDevEngine(ctx)
-        val dir = layOutBundle(PocketDevVoiceCatalog.ENGINE)
-        val synthLock = fakeLoaded(engine, dir, tokenizer = false)
-        dir.deleteRecursively() // the uninstall that releases the engine
-
-        val error = synthQueuedBehindRelease(synthLock, engine::release) {
-            engine.synthesizeStream("Hello there.", "${PocketDevVoiceCatalog.ENGINE}:alba", 1f).collect {}
-        }
-
-        assertTrue("the queued synthesis failed with: $error", error is EngineNotInstalledException)
-    }
-
-    @Test
-    fun `a Pocket synthesis queued behind a release keeps the voice's prepared embedding`() {
+    fun `a Pocket synthesis queued behind a release reloads and leaves the download alone`() {
         val engine = PocketEngine(ctx, SettingsRepository(DefaultSettings))
         val dir = layOutBundle(PocketVoiceCatalog.ENGINE)
-        File(dir, "voices").mkdirs()
-        File(dir, "voices/alba.wav").writeText("x")
-        val emb = File(dir, "voice_cache/alba.emb").apply {
-            parentFile!!.mkdirs()
-            writeBytes(embCache(frames = 1))
+        val projection = File(dir, PocketVoiceLatents.PROJECTION).apply {
+            writeBytes(PocketVoiceLatentsTest.npy(intArrayOf(32, 1024), FloatArray(32 * 1024)))
         }
         val synthLock = fakeLoaded(engine, dir, tokenizer = true)
-        // The files are mid-swap: the bundle isn't loadable, the voices stay.
+        // The files are mid-swap: the bundle isn't loadable, the rest stays.
         File(dir, "bundle.json").delete()
 
         val error = synthQueuedBehindRelease(synthLock, engine::release) {
             engine.synthesizeStream("Hello there.", PocketVoiceCatalog.DEFAULT_VOICE_ID, 1f).collect {}
         }
 
-        assertTrue("the release-raced synthesis deleted ${emb.name}", emb.isFile)
+        assertTrue("the release-raced synthesis deleted ${projection.name}", projection.isFile)
         assertTrue("the queued synthesis failed with: $error", error is EngineNotInstalledException)
     }
 
@@ -126,14 +109,14 @@ class PocketReleaseRaceTest {
         }
     }
 
-    /** A bundle.json in [engine]'s install dir (the shape PocketEngineInstallCheckTest uses). */
+    /** A v35 bundle.json in [engine]'s install dir (the shape PocketEngineInstallCheckTest uses). */
     private fun layOutBundle(engine: String): File {
         val dir = File(ctx.filesDir, "engines/$engine").apply { mkdirs() }
         File(dir, "bundle.json").writeText(
             """{"sample_rate": 24000, "frame_rate": 12.5, "samples_per_frame": 1920, "latent_dim": 32,
                "conditioning_dim": 1024, "max_token_per_chunk": 50, "model_recommended_frames_after_eos": null,
-               "predefined_voices": ["alba"],
-               "onnx_files": {"text_conditioner": "text_conditioner.onnx", "mimi_encoder": "mimi_encoder.onnx",
+               "speaker_projection": "speaker_proj.npy",
+               "onnx_files": {"text_conditioner": "text_conditioner.onnx",
                "mimi_decoder": "mimi_decoder.onnx", "flow_lm_main": "flow_lm_main_int8.onnx",
                "flow_lm_flow": "flow_lm_flow.onnx"},
                "flow_lm_state_manifest": [], "mimi_state_manifest": []}""",
@@ -171,10 +154,6 @@ class PocketReleaseRaceTest {
         val piece = byteArrayOf(0x0A, 5) + "<unk>".toByteArray() + byteArrayOf(0x18, 2)
         return byteArrayOf(0x0A, piece.size.toByte()) + piece
     }
-
-    /** Pocket's `.emb` layout: a frame count, then frames × 1024 floats, little-endian. */
-    private fun embCache(frames: Int): ByteArray =
-        ByteBuffer.allocate(4 + frames * 1024 * 4).order(ByteOrder.LITTLE_ENDIAN).putInt(frames).array()
 }
 
 /** Settings at their defaults (Pocket reads its render mode before the synth lock). */

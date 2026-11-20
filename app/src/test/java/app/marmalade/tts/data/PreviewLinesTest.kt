@@ -17,7 +17,7 @@ class PreviewLinesTest {
     private val catalogVoices: List<VoiceMeta> =
         PocketVoiceCatalog.voices +
             PocketLanguages.all.flatMap { it.voices } +
-            PocketDevVoiceCatalog.voices +
+            SmallPocket.voices +
             VitsVoiceCatalog.voices
 
     /** A Kokoro-style row, as a cloud Kokoro voice gets ("🇯🇵 Alpha", ja-JP). */

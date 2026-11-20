@@ -15,7 +15,6 @@ import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.EngineDescriptor
 import app.marmalade.tts.install.EngineInstaller
 import app.marmalade.tts.install.FirstVoice
-import app.marmalade.tts.install.isUsableOnDisk
 import app.marmalade.tts.ui.onboarding.formatBytes
 import app.marmalade.tts.ui.screen.languageName
 import dagger.hilt.android.AndroidEntryPoint
@@ -120,9 +119,10 @@ class PackageReplacedReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
+                val usable = FirstVoice.usableEngines(installer)
                 val posted = FirstVoiceNotification.postIfNeeded(
                     context,
-                    installed = { installer.state(it).value.isUsableOnDisk },
+                    installed = { it in usable },
                     systemLanguage = android.os.LocaleList.getDefault()[0]?.language,
                 )
                 Log.i("PackageReplaced", "first-voice notification posted=$posted")

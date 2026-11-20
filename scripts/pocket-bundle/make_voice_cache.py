@@ -9,12 +9,15 @@ for Jenny's 16.8 s one). PocketEngine reads `voice_cache/<voice>.emb` before it
 would encode, and falls back to the WAV when the file is missing or the wrong
 size, so the WAVs stay in the bundle.
 
-The preprocessing mirrors the app's encode path for a built-in voice exactly
-(PocketAudio.readWav, then PocketAudio.prepareReference: resample,
+The preprocessing mirrors the app's former encode path for a built-in voice
+exactly (PocketAudio.readWav, then PocketAudio.prepareReference: resample,
 normalizeIfClipping, the 30 s cap, at least half a second), in float32 with the
 same operation order, and no loudness normalisation. The resampler is a port of
-the app's SincResampler.kaiserBest (#229). The .emb format is
+the app's former SincResampler.kaiserBest (#229). The .emb format is
 PocketEngine.writeEmbCache's: int32 LE frame count, then frames x 1024 float32 LE.
+Since #241 the app has no encode path and reads no .emb (it speaks only the
+APK's latents, which build_latents.py makes with this preprocessing); this is
+an in-house voice tool.
 
 Checks (the script fails if one doesn't hold):
   - two encodes of each voice are bit-identical (one ORT thread, deterministic);
@@ -57,7 +60,7 @@ def read_wav(path):
     return ((frames[:, 0] + frames[:, 1]).astype(np.float32) / np.float32(2)) / np.float32(32768), rate
 
 
-# SincResampler.kaiserBest (app/src/main/java/app/marmalade/tts/audio/SincResampler.kt, #229):
+# The app's former SincResampler.kaiserBest (#229; removed from the app in #241):
 # torchaudio's "kaiser_best" windowed sinc.
 KAISER_BEST = {"zero_crossings": 64.0, "rolloff": 0.9475937167399596, "beta": 14.769656459379492}
 

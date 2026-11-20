@@ -39,7 +39,7 @@ data class VoiceCredit(
 /**
  * The credit for any voice row, or null on purpose:
  *
- *  - Pocket (its language engines and its developer twin too): per voice
+ *  - Pocket (its language engines and small Pocket too): per voice
  *    ([PocketVoiceCatalog.creditFor]); Kyutai's languages speak with the same
  *    people, Hindi and Japanese with their own ([PocketLanguage.creditFor], #172).
  *  - VITS Marmalade: per pack ([app.marmalade.tts.install.VoicePack.credit]).
@@ -48,7 +48,7 @@ data class VoiceCredit(
 object VoiceCredits {
 
     fun forVoice(voice: VoiceMeta): VoiceCredit? = when (voice.engine) {
-        PocketVoiceCatalog.ENGINE, PocketDevVoiceCatalog.ENGINE, SmallPocket.ENGINE ->
+        PocketVoiceCatalog.ENGINE, SmallPocket.ENGINE ->
             PocketVoiceCatalog.creditFor(voice.id.substringAfter(':'))
         in PocketLanguages.engineNames ->
             PocketLanguages.byEngine(voice.engine)?.creditFor(voice.id.substringAfter(':'))

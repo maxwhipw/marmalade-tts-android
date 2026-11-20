@@ -5,6 +5,7 @@ import app.marmalade.tts.engine.pocket.PocketVoiceLatentsTest
 import java.io.File
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -13,9 +14,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * The installer's Pocket layout check for both download formats (#203):
- * a v34-style download (its own voices and encoder) and a v35 one (no
- * voices, no encoder, the speaker projection for the APK's shared latents).
+ * The installer's Pocket layout check (#203, #241): a v35 download (no
+ * voices, no encoder, the speaker projection for the APK's shared latents)
+ * verifies; a v34-style one (its own voices and encoder) can't speak.
  * Robolectric for the real org.json that bundle.json is read with.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -94,13 +95,18 @@ class PocketLayoutTest {
     }
 
     @Test
-    fun anOlderDownloadWithItsOwnVoicesStillVerifies() = runTest {
+    fun anOlderDownloadWithItsOwnVoicesAndEncoderCantSpeak() = runTest {
+        // #241: the app reads no voice a download carries and loads no
+        // download holding an encoder. Such an archive fails its install's
+        // layout check; on disk as the current catalog entry it is Corrupt
+        // (from an older entry, an update that must be taken: EngineInstallerTest).
         val emb = java.nio.ByteBuffer.allocate(4 + 2 * DIM * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(2).array()
-        val v34 = french(common(encoder = true) + mapOf("voices/alba.wav" to "RIFF".toByteArray(), "voice_cache/mary.emb" to emb))
-        installer.install(v34) {}
-        assertEquals(InstallState.Installed, installer.verifyAgainst(v34))
-        File(filesDir, "engines/pocket-tts-fr/voice_cache/mary.emb").writeBytes(emb.copyOf(emb.size - 4))
-        assertEquals("an embedding-only voice can't be rebuilt", InstallState.Corrupt, installer.verifyAgainst(v34))
+        val layout = common(encoder = true) + mapOf("voices/alba.wav" to "RIFF".toByteArray(), "voice_cache/mary.emb" to emb)
+        val v34 = french(layout)
+        assertTrue(installer.install(v34) {}.isFailure)
+        val dir = File(filesDir, "engines/pocket-tts-fr")
+        for ((name, bytes) in layout) File(dir, name).apply { parentFile!!.mkdirs() }.writeBytes(bytes)
+        assertEquals(InstallState.Corrupt, installer.verifyAgainst(v34))
     }
 
     private companion object {

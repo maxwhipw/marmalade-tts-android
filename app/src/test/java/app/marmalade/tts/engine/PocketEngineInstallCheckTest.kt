@@ -2,7 +2,6 @@ package app.marmalade.tts.engine
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import app.marmalade.tts.data.PocketDevVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.SettingsRepository
@@ -24,14 +23,13 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Issue #38: Pocket's runtime install check asks for the default voice's WAV
- * only. v27 adds five voices; when the check asked for every catalog voice, a
- * v21 install (which lacks their WAVs) reported "not installed" on the phone
- * and every Pocket alias broke until the user updated.
+ * #241: the app distributes no cloning capability, so Pocket speaks only the
+ * APK's precomputed voices. A download from before engines release v35 (its
+ * own WAVs and `.emb`s, and `mimi_encoder`) speaks nothing until updated, and
+ * no download holding an encoder loads.
  *
- * Issue #44: on such an install a request for one of the missing voices
- * speaks with the default voice instead of failing, and only the voices on
- * disk are listed.
+ * Issue #44: a request for a voice the install can't speak renders with the
+ * default voice instead of failing, and only speakable voices are listed.
  */
 @RunWith(RobolectricTestRunner::class)
 class PocketEngineInstallCheckTest {
@@ -40,24 +38,8 @@ class PocketEngineInstallCheckTest {
     private val dir = File(ctx.filesDir, "engines/${PocketVoiceCatalog.ENGINE}")
 
     @Before
-    fun layOutV21Bundle() {
-        File(dir, "voices").mkdirs()
-        for (name in listOf("tokenizer.model", "bos_before_voice.npy")) File(dir, name).writeText("x")
-        val graphs = listOf("text_conditioner", "mimi_encoder", "mimi_decoder", "flow_lm_main_int8", "flow_lm_flow")
-        for (g in graphs) File(dir, "$g.onnx").writeText("x")
-        File(dir, "bundle.json").writeText(
-            """{"sample_rate": 24000, "frame_rate": 12.5, "samples_per_frame": 1920, "latent_dim": 32,
-               "conditioning_dim": 1024, "max_token_per_chunk": 50, "model_recommended_frames_after_eos": null,
-               "predefined_voices": ["alba", "azelma", "eponine", "fantine", "javert", "marius"],
-               "onnx_files": {"text_conditioner": "text_conditioner.onnx", "mimi_encoder": "mimi_encoder.onnx",
-               "mimi_decoder": "mimi_decoder.onnx", "flow_lm_main": "flow_lm_main_int8.onnx",
-               "flow_lm_flow": "flow_lm_flow.onnx"},
-               "flow_lm_state_manifest": [], "mimi_state_manifest": []}""",
-        )
-        // v21's voices: none of v27's mary, rita, stephen, ramone, jenny.
-        for (v in listOf("alba", "azelma", "eponine", "fantine", "javert", "marius")) {
-            File(dir, "voices/$v.wav").writeText("x")
-        }
+    fun layOut() {
+        layOutV35(dir)
     }
 
     @After
@@ -68,42 +50,34 @@ class PocketEngineInstallCheckTest {
     private fun engine() = PocketEngine(ctx, SettingsRepository(NoOpPreferencesDataStore))
 
     @Test
-    fun `a v21 install without the v27 voices still counts as installed`() {
+    fun `a v35 download is installed`() {
         assertTrue(engine().isInstalled())
     }
 
     @Test
-    fun `without the default voice's WAV it does not`() {
-        File(dir, "voices/alba.wav").delete()
+    fun `a v34 download, with its encoder, clips and embeddings, speaks nothing`() {
+        dir.deleteRecursively()
+        layOutV34(dir)
+        assertFalse(engine().isInstalled())
+        assertEquals(emptySet<String>(), engine().installedVoiceKeys())
+    }
+
+    @Test
+    fun `an encoder graph in the directory or named by bundle json refuses the download`() {
+        File(dir, "mimi_encoder.onnx").writeText("x")
+        assertFalse(engine().isInstalled())
+        File(dir, "mimi_encoder.onnx").delete()
+        assertTrue(engine().isInstalled())
+        val bundle = File(dir, "bundle.json")
+        bundle.writeText(bundle.readText().replace("\"onnx_files\": {", "\"onnx_files\": {\"mimi_encoder\": \"enc.onnx\", "))
         assertFalse(engine().isInstalled())
     }
 
     @Test
-    fun `the installed voices are the offered ones on disk`() {
-        // marius and the VCTK three (#160) are on disk but no longer offered;
-        // v27's five are offered but absent.
-        assertEquals(setOf("alba", "javert"), engine().installedVoiceKeys())
-    }
-
-    @Test
-    fun `a voice with only its prepared embedding counts as installed`() {
-        File(dir, "voice_cache").mkdirs()
-        File(dir, "voice_cache/mary.emb").writeText("x")
-        assertTrue("mary" in engine().installedVoiceKeys())
-    }
-
-    @Test
-    fun `a missing voice renders with the default voice, a present one with itself`() {
-        val engine = engine()
-        assertEquals("alba", engine.voiceToRender("${PocketVoiceCatalog.ENGINE}:mary"))
-        assertEquals("alba", engine.voiceToRender("jenny"))
-        assertEquals("javert", engine.voiceToRender("${PocketVoiceCatalog.ENGINE}:javert"))
-    }
-
-    @Test
-    fun `a voice the catalog no longer offers renders with the default even with its files on disk`() {
-        // #175: a voice that left the library stays in an older download;
-        // the engine must stop speaking it.
+    fun `a clip or embedding on disk is not a voice`() {
+        // Only a voice with a shared latent speaks: nothing turns a WAV into a
+        // voice any more, nor reads a download's embedding.
+        File(dir, "voices").mkdirs()
         File(dir, "voices/withdrawn.wav").writeText("x")
         File(dir, "voice_cache").mkdirs()
         File(dir, "voice_cache/gone.emb").writeText("x")
@@ -113,32 +87,49 @@ class PocketEngineInstallCheckTest {
     }
 
     @Test
-    fun `a retired voice renders as its replacement, or the default when the install lacks it`() {
-        // v21 carries azelma's WAV but no mary: the engine never speaks Azelma
-        // (#160), and with no Mary on disk it speaks the default, Alba.
-        assertEquals("alba", engine().voiceToRender("${PocketVoiceCatalog.ENGINE}:azelma"))
-        assertEquals("alba", engine().voiceToRender("${PocketVoiceCatalog.ENGINE}:marius"))
-        File(dir, "voices/mary.wav").writeText("x")
-        assertEquals("mary", engine().voiceToRender("${PocketVoiceCatalog.ENGINE}:azelma"))
-        assertEquals("mary", engine().voiceToRender("${PocketVoiceCatalog.ENGINE}:fantine"))
+    fun `a present voice renders with itself, a retired one as its replacement`() {
+        val engine = engine()
+        assertEquals("javert", engine.voiceToRender("${PocketVoiceCatalog.ENGINE}:javert"))
+        // #160: Azelma and Fantine are never spoken; Mary takes them.
+        assertEquals("mary", engine.voiceToRender("${PocketVoiceCatalog.ENGINE}:azelma"))
+        assertEquals("mary", engine.voiceToRender("${PocketVoiceCatalog.ENGINE}:fantine"))
+        assertEquals("alba", engine.voiceToRender("${PocketVoiceCatalog.ENGINE}:marius"))
     }
 
     @Test
-    fun `a Pocket language and the developer twin map retired voices too`() {
+    fun `a Pocket language maps retired voices too`() {
         val german = "pocket-tts-de"
-        val twin = PocketDevVoiceCatalog.ENGINE
-        val dirs = listOf(german, twin).map { File(ctx.filesDir, "engines/$it/voices").apply { mkdirs() } }
+        val dir = File(ctx.filesDir, "engines/$german")
         try {
-            for (v in listOf("alba", "mary", "eponine")) File(dirs[0], "$v.wav").writeText("x")
-            // The twin's v10 archive: alba, the VCTK three and javert, no Mary.
-            for (v in listOf("alba", "eponine", "javert")) File(dirs[1], "$v.wav").writeText("x")
+            layOutV35(dir)
             val settings = SettingsRepository(NoOpPreferencesDataStore)
             assertEquals("mary", PocketEngine(ctx, settings, german).voiceToRender("$german:eponine"))
-            assertEquals("alba", PocketEngine(ctx, settings, twin).voiceToRender("$twin:eponine"))
         } finally {
-            dirs.forEach { it.parentFile!!.deleteRecursively() }
+            dir.deleteRecursively()
         }
     }
+}
+
+/**
+ * A v34 download in [dir], as 1.3.x installed it: the graphs with
+ * `mimi_encoder`, reference WAVs and prepared embeddings, no speaker projection.
+ */
+private fun layOutV34(dir: File) {
+    File(dir, "voices").mkdirs()
+    File(dir, "voice_cache").mkdirs()
+    for (name in listOf("tokenizer.model", "bos_before_voice.npy")) File(dir, name).writeText("x")
+    for (g in listOf("text_conditioner", "mimi_encoder", "mimi_decoder", "flow_lm_main_int8", "flow_lm_flow")) File(dir, "$g.onnx").writeText("x")
+    File(dir, "bundle.json").writeText(
+        """{"sample_rate": 24000, "frame_rate": 12.5, "samples_per_frame": 1920, "latent_dim": 32,
+           "conditioning_dim": 1024, "max_token_per_chunk": 50, "model_recommended_frames_after_eos": null,
+           "predefined_voices": ["alba", "mary", "javert"],
+           "onnx_files": {"text_conditioner": "text_conditioner.onnx", "mimi_encoder": "mimi_encoder.onnx",
+           "mimi_decoder": "mimi_decoder.onnx", "flow_lm_main": "flow_lm_main_int8.onnx",
+           "flow_lm_flow": "flow_lm_flow.onnx"},
+           "flow_lm_state_manifest": [], "mimi_state_manifest": []}""",
+    )
+    File(dir, "voices/alba.wav").writeText("x")
+    for (v in listOf("alba", "mary", "javert")) File(dir, "voice_cache/$v.emb").writeText("x")
 }
 
 /**

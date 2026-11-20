@@ -4,6 +4,7 @@ import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.install.EngineInstaller
 import app.marmalade.tts.install.InstallState
 import app.marmalade.tts.install.VoicePackCatalog
+import app.marmalade.tts.engine.pocket.PocketVoiceLatents
 import java.io.File
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -18,9 +19,10 @@ import org.junit.rules.TemporaryFolder
  * newer one) still speaks, so its voices stay pickable until the user takes
  * the update. 1.2 re-published Kokoro (removed in #209), Pocket and Kokoro
  * German, so a check that wanted `Installed` would have emptied the pickers
- * for nearly every user after updating the app. An older Pocket download (v21) has two of
- * today's seven voices (its VCTK three are no longer offered, #160): only
- * those two are offered.
+ * for nearly every user after updating the app. Only the offered voices the
+ * installer reports on disk are listed (the VCTK three are no longer offered,
+ * #160). A Pocket download from before engines release v35 is the exception
+ * (#241): it can't speak, so its update must be taken and nothing is listed.
  */
 class OutdatedVoicesTest {
 
@@ -31,6 +33,7 @@ class OutdatedVoicesTest {
     private val pocket = PocketVoiceCatalog.ENGINE
     private val pocketEs = PocketLanguages.SPANISH.engine
 
+    /** The English Pocket voices the installer reports on disk. */
     private val v21PocketKeys = setOf("alba", "azelma", "eponine", "fantine", "javert")
 
     private val outdated = InstallState.Outdated(installedSha256 = "old", expectedSha256 = "new")
@@ -56,7 +59,16 @@ class OutdatedVoicesTest {
     }
 
     @Test
-    fun `an outdated v21 Pocket lists only its voices still offered`() = runTest {
+    fun `a Pocket download from before v35 lists nothing (#241)`() = runTest {
+        val mustUpdate = outdated.copy(usable = false)
+        val installer = FakeInstaller(engines = mapOf(pocket to mustUpdate, pocketDe to mustUpdate), pocketKeys = v21PocketKeys)
+        val assets = probeInstalledVoiceAssets(installer, anyCloudKeySet = false)
+        assertEquals(emptySet<String>(), assets.engines)
+        assertEquals(emptyList<VoiceMeta>(), allRows.pickableVoices(assets, showDeveloper = false, flavor = "fdroid"))
+    }
+
+    @Test
+    fun `an outdated Pocket lists only its voices still offered`() = runTest {
         val installer = FakeInstaller(engines = mapOf(pocket to outdated), pocketKeys = v21PocketKeys)
         val assets = probeInstalledVoiceAssets(installer, anyCloudKeySet = false)
 
@@ -100,18 +112,23 @@ class OutdatedVoicesTest {
     }
 
     @Test
-    fun `the installer reads Pocket's voices from the engine directory`() = runTest {
+    fun `the installer reads Pocket's voices from the APK's latents and the download's projection`() = runTest {
         val files = tmp.newFolder("files")
-        val voices = File(files, "engines/$pocket/voices").apply { mkdirs() }
-        // v21's voices, plus marius; marius and the VCTK three are on disk
-        // but no longer offered.
+        val dir = File(files, "engines/$pocket")
+        val voices = File(dir, "voices").apply { mkdirs() }
+        // A v21 download's clips aren't voices any more (#241).
         for (v in v21PocketKeys + "marius") File(voices, "$v.wav").writeText("x")
         val installer = EngineInstaller(
             filesDir = { files },
             engineHandle = { },
             httpFetcher = { _ -> throw java.io.IOException("not used") },
         )
-        assertEquals(setOf("alba", "javert"), installer.pocketVoiceKeys())
+        assertEquals(emptySet<String>(), installer.pocketVoiceKeys())
+        File(dir, PocketVoiceLatents.PROJECTION).writeText("x")
+        val keys = installer.pocketVoiceKeys()
+        assertTrue("alba" in keys && "mary" in keys)
+        // marius and the VCTK three have no latent and aren't offered.
+        assertFalse(keys.any { it in setOf("marius", "azelma", "eponine", "fantine") })
     }
 
     /** Reports fixed states; anything not listed is NotInstalled. */

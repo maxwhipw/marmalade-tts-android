@@ -687,10 +687,12 @@ private fun ActionRow(
                 Button(onClick = onRetry) { Text(stringResource(R.string.engines_reinstall)) }
             }
             is InstallState.Outdated -> {
-                // The current install still works; the user can keep using
-                // it while the new bundle downloads. We surface Update as
-                // the primary action and leave Engine settings reachable
-                // so they don't lose access to alias management.
+                // The current install usually still works (not a Pocket
+                // download from before v35, #241: Outdated.usable); the user
+                // can keep using it while the new bundle downloads. We
+                // surface Update as the primary action and leave Engine
+                // settings reachable so they don't lose access to alias
+                // management.
                 OutlinedButton(onClick = onEngineSettings) { Text(stringResource(R.string.engines_configure)) }
                 Button(onClick = onInstall) { Text(stringResource(R.string.engines_update)) }
             }

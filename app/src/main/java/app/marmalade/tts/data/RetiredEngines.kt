@@ -94,7 +94,7 @@ internal fun pocketRetirement(target: String): Retirement {
  */
 internal val allRetirements: Map<String, Retirement> =
     (
-        PocketVoiceCatalog.retiredVoices + PocketDevVoiceCatalog.retiredVoices + SmallPocket.retiredVoices +
+        PocketVoiceCatalog.retiredVoices + SmallPocket.retiredVoices +
             PocketLanguages.all.fold(emptyMap<String, String>()) { acc, language -> acc + language.retiredVoices } +
             SharedVoices.retiredVoices
         ).mapValues { (_, to) -> pocketRetirement(to) } +
@@ -130,7 +130,7 @@ internal fun resolveRetirements(
 
 /**
  * Whether the install under [filesDir] has [voiceId]'s files: its engine's
- * directory, a Pocket voice's reference or embedding as well, a VITS voice's
+ * directory, a Pocket voice's shared latent and projection as well, a VITS voice's
  * pack. Stat calls only, cheap enough per request. What [Retirement.resolve]
  * asks at start ([migrateRetiredVoices]) and per request ([liveVoiceId]).
  */
@@ -139,7 +139,7 @@ internal fun canSpeakOnDisk(filesDir: File, voiceId: String): Boolean {
     val dir = File(filesDir, "engines/$engine")
     if (engine.isEmpty() || !dir.isDirectory) return false
     return when {
-        PocketLanguages.isPocket(engine) || engine == PocketDevVoiceCatalog.ENGINE || engine == SmallPocket.ENGINE ->
+        PocketLanguages.isPocket(engine) || engine == SmallPocket.ENGINE ->
             PocketVoiceFiles.has(dir, voiceId.substringAfter(':'))
         engine == VitsVoiceCatalog.ENGINE ->
             VitsVoiceCatalog.packIdOf(voiceId)?.let { File(dir, "packs/$it").isDirectory } == true
@@ -234,13 +234,14 @@ private fun engineOf(voiceId: String): String = voiceId.substringBefore(':')
 /**
  * The downloads of engines the app no longer has (#209: Kokoro, 306 MB, and
  * Kokoro German, 171 MB; #235: Kitten, 50 MB, and the Kitten Mini bundle
- * 1.0.0-beta.1 dropped). Nothing can speak with them: every voice of theirs
- * is retired ([allRetirements]), and with their descriptors gone no screen
- * lists them, so the user couldn't remove them.
+ * 1.0.0-beta.1 dropped; #241: the Pocket developer twin, 98 MB, with its
+ * voice encoder). Nothing can speak with them: every voice of theirs is
+ * retired ([allRetirements], [migrateRetiredEngines]), and with their
+ * descriptors gone no screen lists them, so the user couldn't remove them.
  */
 object RetiredEngineFiles {
 
-    val ENGINES: List<String> = RetiredKokoro.ENGINES + RetiredKitten.ENGINES
+    val ENGINES: List<String> = RetiredKokoro.ENGINES + RetiredKitten.ENGINES + RetiredPocketDev.ENGINE
 
     /**
      * Delete what [engines] left under [filesDir]`/engines/`: the bundle and

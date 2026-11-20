@@ -3,7 +3,7 @@ package app.marmalade.tts
 import android.app.Application
 import android.util.Log
 import app.marmalade.tts.data.cloud.CloudProviderStore
-import app.marmalade.tts.data.PocketDevVoiceCatalog
+import app.marmalade.tts.data.RetiredPocketDev
 import app.marmalade.tts.data.SmallPocket
 import app.marmalade.tts.engine.BuildTypeEngines
 import app.marmalade.tts.data.VitsVoiceCatalog
@@ -166,7 +166,6 @@ class MarmaladeTtsApplication : Application() {
                 // expansion) without ever wiping the table.
                 dao.upsertAll(PocketVoiceCatalog.voices)
                 PocketLanguages.all.forEach { dao.upsertAll(it.voices) }
-                dao.upsertAll(PocketDevVoiceCatalog.voices)
                 dao.upsertAll(SmallPocket.voices)
                 dao.upsertAll(VitsVoiceCatalog.voices)
                 // A shared voice that left the library (#175) loses its rows;
@@ -187,10 +186,12 @@ class MarmaladeTtsApplication : Application() {
             // debug install over an up-to-date catalog still gets their rows,
             // and whatever pointed at a retired one moves to its replacement.
             // Kitten Mini (1.0.0-beta.1) moves onto Kitten's same eight
-            // voices, which the voice retirements below then move on (#235).
+            // voices, which the voice retirements below then move on (#235);
+            // the Pocket developer twin onto English Pocket's same keys (#241).
             // Every start, idempotent.
             migrateRetiredEngines(
-                BuildTypeEngines.retiredEngines + (RetiredKitten.MINI_ENGINE to RetiredKitten.ENGINE),
+                BuildTypeEngines.retiredEngines + (RetiredKitten.MINI_ENGINE to RetiredKitten.ENGINE) +
+                    (RetiredPocketDev.ENGINE to PocketVoiceCatalog.ENGINE),
                 aliasDao.get(),
                 dao,
                 prefs,
@@ -215,7 +216,8 @@ class MarmaladeTtsApplication : Application() {
             deleteRetiredPacks()
             // After the moves above, nothing points at a removed engine's
             // voices any more: its download goes (#209: Kokoro, Kokoro German;
-            // #235: Kitten, Kitten Mini), and so does the espeak-ng data tree
+            // #235: Kitten, Kitten Mini; #241: the Pocket developer twin), and
+            // so does the espeak-ng data tree
             // older builds unpacked for them.
             (RetiredEngineFiles.delete(filesDir) + RetiredEngineFiles.deleteEspeakData(filesDir))
                 .takeIf { it > 0 }

@@ -162,7 +162,7 @@ class PocketStateSlot(
     }
 }
 
-/** A state map: PocketEngine's read-only init states, or a copy-and-update map (PocketDevEngine, PocketQuantBench). */
+/** A state map: PocketEngine's read-only init states, or a copy-and-update map (PocketQuantBench). */
 typealias PocketStates = MutableMap<String, PocketStateSlot>
 
 /**

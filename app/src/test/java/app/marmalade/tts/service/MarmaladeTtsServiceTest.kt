@@ -18,6 +18,7 @@ import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.RetiredKokoro
 import app.marmalade.tts.data.RetiredKitten
 import app.marmalade.tts.data.SettingsRepository
+import app.marmalade.tts.data.SmallPocket
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.allRetiredVoices
 import app.marmalade.tts.data.allRetirements
@@ -27,6 +28,9 @@ import app.marmalade.tts.engine.EngineNotInstalledException
 import app.marmalade.tts.engine.SynthAudio
 import app.marmalade.tts.engine.TtsEngine
 import app.marmalade.tts.engine.PocketEngine
+import app.marmalade.tts.engine.pocket.PocketVoiceLatents
+import app.marmalade.tts.engine.pocket.PocketVoiceLatentsData
+import app.marmalade.tts.engine.pocket.PocketVoiceLatentsTest
 import app.marmalade.tts.engine.vits.VitsDirectEngine
 import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.lang.LangDetector
@@ -102,9 +106,10 @@ class MarmaladeTtsServiceTest {
         val ctx: Context = ApplicationProvider.getApplicationContext()
         fakeSettings = FakePreprocessSettings()
         fakeEngine = FakePocketEngine(ctx, fakeSettings)
-        // English Pocket installed with every voice it offers: the files its
-        // voice list (installedVoiceKeys) and liveVoiceId's disk check read.
-        for (voice in PocketVoiceCatalog.voices) pocketVoiceFile(voice.id.substringAfter(':')).writeText("x")
+        // English Pocket installed (a v35 download's speaker projection): what
+        // its voice list (installedVoiceKeys) and liveVoiceId's disk check read.
+        java.io.File(ctx.filesDir, "engines/${PocketVoiceCatalog.ENGINE}").apply { mkdirs() }
+            .resolve(PocketVoiceLatents.PROJECTION).writeBytes(projection)
         fakeVits = FakeVitsDirectEngine(ctx)
         // Seed both catalogs so the engine-routing tests can resolve a
         // pocket-tts-en-v2026_04:* or vits-marmalade-v1:* voice through the
@@ -207,11 +212,18 @@ class MarmaladeTtsServiceTest {
         setField(service, "engines", EngineRegistry(listOf(fakeEngine, fakeVits) + extraEngines))
     }
 
-    /** English Pocket's voice file for [key] (setUp writes every offered one). */
-    private fun pocketVoiceFile(key: String): java.io.File {
-        val ctx: Context = ApplicationProvider.getApplicationContext()
-        return java.io.File(ctx.filesDir, "engines/${PocketVoiceCatalog.ENGINE}/voices/$key.wav").apply { parentFile?.mkdirs() }
+    private val projection = PocketVoiceLatentsTest.npy(intArrayOf(32, 1024), FloatArray(32 * 1024))
+
+    /**
+     * Model a build with no latent for [key] (a withheld voice): no Pocket
+     * engine can speak it (#241: a download no longer lacks single voices).
+     */
+    private fun dropLatent(key: String) {
+        PocketVoiceLatents.keys -= key
     }
+
+    /** How many of [rows] have a latent in the APK, so a v35 download can speak them. */
+    private fun withLatent(rows: List<VoiceMeta>): Int = rows.count { it.id.substringAfter(':') in PocketVoiceLatents.keys }
 
     private val mary = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID
     private val javert = PocketVoiceCatalog.voiceId("javert")
@@ -221,9 +233,9 @@ class MarmaladeTtsServiceTest {
     private val stephen = PocketVoiceCatalog.voiceId("stephen")
 
     /**
-     * Pocket language [engines] installed: a download laid out on disk the way
-     * [PocketEngine.isInstalled] checks it (graphs, tokenizer, bundle.json,
-     * every offered voice's WAV), the real engine in the registry, its rows
+     * Pocket language [engines] installed: a v35 download laid out on disk the
+     * way [PocketEngine.isInstalled] checks it (graphs, tokenizer, bundle.json,
+     * the speaker projection), the real engine in the registry, its rows
      * in the DAO. The real engine is what system TTS asks for the voices on
      * disk, so no fake stands in; it can't synthesize under Robolectric (no
      * ONNX Runtime), so a test that hands an utterance to one asserts on
@@ -234,23 +246,21 @@ class MarmaladeTtsServiceTest {
         val ctx: Context = ApplicationProvider.getApplicationContext()
         for (engine in engines) {
             val dir = java.io.File(ctx.filesDir, "engines/$engine")
-            java.io.File(dir, "voices").mkdirs()
+            dir.mkdirs()
             for (name in listOf("tokenizer.model", "bos_before_voice.npy")) java.io.File(dir, name).writeText("x")
-            for (g in listOf("text_conditioner", "mimi_encoder", "mimi_decoder", "flow_lm_main_int8", "flow_lm_flow")) {
+            for (g in listOf("text_conditioner", "mimi_decoder", "flow_lm_main_int8", "flow_lm_flow")) {
                 java.io.File(dir, "$g.onnx").writeText("x")
             }
             java.io.File(dir, "bundle.json").writeText(
                 """{"sample_rate": 24000, "frame_rate": 12.5, "samples_per_frame": 1920, "latent_dim": 32,
                    "conditioning_dim": 1024, "max_token_per_chunk": 50, "model_recommended_frames_after_eos": null,
-                   "onnx_files": {"text_conditioner": "text_conditioner.onnx", "mimi_encoder": "mimi_encoder.onnx",
+                   "onnx_files": {"text_conditioner": "text_conditioner.onnx",
                    "mimi_decoder": "mimi_decoder.onnx", "flow_lm_main": "flow_lm_main_int8.onnx",
                    "flow_lm_flow": "flow_lm_flow.onnx"},
                    "flow_lm_state_manifest": [], "mimi_state_manifest": []}""",
             )
+            java.io.File(dir, PocketVoiceLatents.PROJECTION).writeBytes(projection)
             val rows = PocketLanguages.byEngine(engine)?.voices ?: PocketVoiceCatalog.voices
-            for (key in rows.map { it.id.substringAfter(':') } + PocketLanguages.defaultVoiceKeyFor(engine)) {
-                java.io.File(dir, "voices/$key.wav").writeText("x")
-            }
             fakeDao.rows += rows.associateBy { it.id }
             register(PocketEngine(ctx, fakeSettings, engine))
         }
@@ -441,6 +451,7 @@ class MarmaladeTtsServiceTest {
     fun removeEnginesOnDisk() {
         val ctx: Context = ApplicationProvider.getApplicationContext()
         java.io.File(ctx.filesDir, "engines").deleteRecursively()
+        PocketVoiceLatents.keys = PocketVoiceLatentsData.voices.keys
     }
 
     @Test
@@ -489,12 +500,12 @@ class MarmaladeTtsServiceTest {
         assertEquals(mary, resolved(RetiredKokoro.voiceId("af_heart")))
         assertEquals(stephen, resolved(RetiredKokoro.voiceId("am_adam")))
         // Ramone's files are missing: a British man takes the next fallback, Javert.
-        pocketVoiceFile("ramone").delete()
+        dropLatent("ramone")
         assertEquals(javert, resolved(RetiredKokoro.voiceId("bm_lewis")))
         // A woman has none (#198, #235): without Mary her target stands, and
         // the voices-changed card offers its download. No last resort speaks
         // in its place since Kitten went (#235).
-        pocketVoiceFile("mary").delete()
+        dropLatent("mary")
         assertEquals(mary, resolved(RetiredKokoro.voiceId("af_heart")))
     }
 
@@ -510,7 +521,7 @@ class MarmaladeTtsServiceTest {
 
         assertEquals(RetiredKitten.TARGETS.getValue("Bruno"), fakeEngine.calls.single().second)
         // Without his target's files a man falls back on Javert.
-        pocketVoiceFile(RetiredKitten.TARGETS.getValue("Bruno").substringAfter(':')).delete()
+        dropLatent(RetiredKitten.TARGETS.getValue("Bruno").substringAfter(':'))
         assertEquals(javert, service.resolveSynthParams(newRequestWithVoice("hello", bruno)).voiceId)
     }
 
@@ -946,8 +957,9 @@ class MarmaladeTtsServiceTest {
     fun onGetVoices_listsEveryInstalledVoiceWithItsLocale() {
         installPocket(PocketLanguages.ITALIAN.engine)
         val voices = service.onGetVoices()
+        // A withheld voice has no latent in the APK, so no engine lists it.
         assertEquals(
-            PocketVoiceCatalog.voices.size + PocketLanguages.ITALIAN.voices.size,
+            withLatent(PocketVoiceCatalog.voices) + withLatent(PocketLanguages.ITALIAN.voices),
             voices.size,
         )
         val italian = voices.single { it.name == PocketLanguages.ITALIAN.voiceId("paola") }
@@ -963,7 +975,7 @@ class MarmaladeTtsServiceTest {
         fakeDao.rows += PocketLanguages.ITALIAN.voices.associateBy { it.id }
 
         val voices = service.onGetVoices()
-        assertEquals(PocketVoiceCatalog.voices.size, voices.size)
+        assertEquals(withLatent(PocketVoiceCatalog.voices), voices.size)
         assertTrue(voices.all { it.name.startsWith("${PocketVoiceCatalog.ENGINE}:") })
     }
 
@@ -1002,7 +1014,7 @@ class MarmaladeTtsServiceTest {
     @Test
     fun onGetDefaultVoiceNameFor_primaryOnAnUnlistedVoice_namesTheCatalogDefault() {
         // Ramone's files aren't in this download, so onGetVoices doesn't list him.
-        pocketVoiceFile("ramone").delete()
+        dropLatent("ramone")
         installPrimary(engine = PocketVoiceCatalog.ENGINE, voiceId = ramone, phonemizationLanguage = null)
 
         assertEquals(
@@ -1015,8 +1027,8 @@ class MarmaladeTtsServiceTest {
     fun onGetDefaultVoiceNameFor_neitherPrimaryNorCatalogDefaultListed_namesAnInstalledEnglishVoice() {
         // A download without Ramone (the primary's voice) or Mary (the
         // catalog default): the default is another English voice on disk.
-        pocketVoiceFile("ramone").delete()
-        pocketVoiceFile("mary").delete()
+        dropLatent("ramone")
+        dropLatent("mary")
         installPrimary(engine = PocketVoiceCatalog.ENGINE, voiceId = ramone, phonemizationLanguage = null)
 
         val us = service.onGetDefaultVoiceNameFor("eng", "USA", "")
@@ -1137,7 +1149,7 @@ class MarmaladeTtsServiceTest {
         // default (a download without Mary), so the advertised default is
         // another English Pocket voice. A client echoing it back is
         // auto-fill, not a pick: the primary must still speak.
-        pocketVoiceFile("mary").delete()
+        dropLatent("mary")
         installPrimary(engine = VitsVoiceCatalog.ENGINE, voiceId = chaowenVoiceId, phonemizationLanguage = null)
         fakeVits.nextPcm = ShortArray(1024) { 0 }
         val substitute = service.onGetDefaultVoiceNameFor("eng", "USA", "")
@@ -1155,7 +1167,7 @@ class MarmaladeTtsServiceTest {
     fun voiceList_everyDefaultIsListedAndEveryLocaleHasIso3Codes() {
         fakeVits.installedPacks = listOf(chaowenPack)
         installPocket(PocketLanguages.FRENCH.engine, PocketLanguages.ITALIAN.engine)
-        for (primary in listOf(null, chaowenVoiceId, PocketLanguages.FRENCH.voiceId("siwis"), "pocket-tts-en-v2026_04-dev:alba")) {
+        for (primary in listOf(null, chaowenVoiceId, PocketLanguages.FRENCH.voiceId("siwis"), SmallPocket.voiceId("alba"))) {
             if (primary != null) {
                 installPrimary(engine = primary.substringBefore(':'), voiceId = primary, phonemizationLanguage = null)
             }
@@ -1768,7 +1780,7 @@ class MarmaladeTtsServiceTest {
         // English Pocket without Mary is on device (all en-US) and no primary
         // is set, so the English default comes from the locale match. A cloud
         // en-GB voice used to win it by sorting first.
-        pocketVoiceFile("mary").delete()
+        dropLatent("mary")
         installCloudVoices("bf_alice")
 
         val default = service.onGetDefaultVoiceNameFor("eng", "GBR", "")

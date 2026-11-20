@@ -1,6 +1,6 @@
 package app.marmalade.tts.engine.pocket
 
-/** ORT session settings for one of Pocket's five graphs. */
+/** ORT session settings for one of Pocket's four graphs. */
 data class PocketGraphConfig(val threads: Int, val xnnpack: Boolean, val spin: Boolean)
 
 /**
@@ -8,8 +8,9 @@ data class PocketGraphConfig(val threads: Int, val xnnpack: Boolean, val spin: B
  * overrides an on-device A/B sets (issue #15; `EngineDevKnobs`, so a
  * release build always gets the defaults).
  *
- * Graphs: `text` (text_conditioner), `enc` (mimi_encoder), `dec`
- * (mimi_decoder), `main` (flow_lm_main), `flow` (flow_lm_flow).
+ * Graphs: `text` (text_conditioner), `dec` (mimi_decoder), `main`
+ * (flow_lm_main), `flow` (flow_lm_flow). No voice encoder runs on the phone
+ * (#241).
  *
  * Knobs (all optional):
  * - `pocket.xnnpack` = `all` | `none` | a comma list of graphs that get XNNPACK
@@ -19,7 +20,7 @@ data class PocketGraphConfig(val threads: Int, val xnnpack: Boolean, val spin: B
  */
 object PocketSessionPlan {
 
-    val GRAPHS = listOf("text", "enc", "dec", "main", "flow")
+    val GRAPHS = listOf("text", "dec", "main", "flow")
 
     /**
      * Graphs that get half the threads (at least 2): the flow head is a

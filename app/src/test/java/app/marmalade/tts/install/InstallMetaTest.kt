@@ -56,7 +56,7 @@ class InstallMetaTest {
         assertTrue(installer.install(v1) {}.isSuccess)
         assertEquals(InstallState.Installed, installer.verifyAgainst(v1))
 
-        val changed = BUNDLE_LAYOUT + ("voices/alba.wav" to "v2".toByteArray())
+        val changed = BUNDLE_LAYOUT + ("NOTICE.md" to "v2".toByteArray())
         val v2 = pocket("https://test/v2.tar.bz2", buildArchive(changed, ARCHIVE_ROOT))
         assertTrue(installer.verifyAgainst(v2) is InstallState.Outdated)
     }

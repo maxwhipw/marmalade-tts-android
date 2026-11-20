@@ -5,7 +5,6 @@ import android.util.Log
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.install.EngineInstaller
 import app.marmalade.tts.install.FirstVoice
-import app.marmalade.tts.install.isUsableOnDisk
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -34,8 +33,8 @@ class KeepaliveCoordinator internal constructor(
     /** [MarmaladeKeepaliveService.refresh] in production. */
     private val refresh: (KeepaliveMode) -> Unit,
     private val warmInstalled: () -> Unit,
-    /** Whether any on-device engine is installed. */
-    private val engineInstalled: () -> Boolean,
+    /** Whether any on-device engine is installed and can speak. */
+    private val engineInstalled: suspend () -> Boolean,
     private val scope: CoroutineScope,
 ) {
     @Inject constructor(
@@ -47,7 +46,7 @@ class KeepaliveCoordinator internal constructor(
         keepaliveMode = { settings.keepaliveMode.first() },
         refresh = { mode -> MarmaladeKeepaliveService.refresh(context, mode) },
         warmInstalled = engineWarmup::warmInstalledAsync,
-        engineInstalled = { !FirstVoice.needed { installer.state(it).value.isUsableOnDisk } },
+        engineInstalled = { FirstVoice.usableEngines(installer).isNotEmpty() },
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     )
 

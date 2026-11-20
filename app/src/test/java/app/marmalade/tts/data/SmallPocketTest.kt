@@ -9,7 +9,6 @@ import app.marmalade.tts.install.EngineCatalog
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,7 +36,7 @@ class SmallPocketTest {
             assertEquals(size, -1f, b.eosThreshold)
             assertEquals(size, 6, b.minFramesBeforeEos)
             assertFalse(size, b.padWithSpacesForShortInputs)
-            assertNull("$size: no voice encoder", b.onnxFiles.mimiEncoder)
+            assertFalse("$size: no voice encoder", b.onnxFiles.namesEncoder)
             assertEquals(size, 16, b.flowLmStateManifest.size)
             assertEquals(size, kvHeads.toLong(), b.flowLmStateManifest.first { it.shape.size == 5 }.shape[3])
             assertEquals(size, 1000, PocketCacheShapes.flowRows(b.flowLmStateManifest))

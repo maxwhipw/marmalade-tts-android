@@ -19,8 +19,10 @@ device shows: JNI, missing assets, classes R8 stripped.
 1. Finds the test phone (a Pixel 6a by default; any other model is refused)
    and holds the shared phone lock (`~/.cache/pixel8a-bench.lock`) for the
    whole run.
-2. With `--apk`, installs the build with `adb install -r` (never an
-   uninstall). A debuggable app's Room DB and DataStore are copied off the
+2. With `--apk`, first refuses an APK that holds espeak-ng or Open JTalk
+   files (#235: the APK is MIT) or a voice encoder, or whose code names
+   `mimi_encoder` (#241: no cloning capability is distributed), then installs
+   the build with `adb install -r` (never an uninstall). A debuggable app's Room DB and DataStore are copied off the
    phone first (`--backup-dir`); the rc build isn't debuggable and holds no
    user data, so it is installed without one.
 3. Installs the probe (`probe/`, package `app.marmalade.tts.smokeprobe`), a

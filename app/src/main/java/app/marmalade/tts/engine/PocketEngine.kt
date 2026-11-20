@@ -13,7 +13,6 @@ import app.marmalade.tts.data.PocketLanguage
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.engine.pocket.NpyReader
-import app.marmalade.tts.engine.pocket.PocketAudio
 import app.marmalade.tts.engine.pocket.PocketBiquad
 import app.marmalade.tts.engine.pocket.PocketBundle
 import app.marmalade.tts.engine.pocket.PocketChunkFade
@@ -70,15 +69,13 @@ import kotlinx.coroutines.withContext
  * Pocket TTS engine — Kyutai Labs' Latent Space Diffusion TTS running
  * directly on `com.microsoft.onnxruntime:onnxruntime-android`.
  *
- * v0.3.0-alpha.2 lights up real synthesis with the full 5-graph LSD
+ * v0.3.0-alpha.2 lit up real synthesis with the LSD
  * pipeline:
  *
  *   text → tokenize → text_conditioner → text_embeddings [1,T,1024]
- *   voice WAV → resample 24kHz → mimi_encoder → voice_emb [1,V,1024]
- *               (since engines release v35 the APK's shared latent × the
- *               download's speaker projection, #203; an older download ships
- *               it as voice_cache/<voice>.emb, else it is encoded on first use
- *               and cached there)
+ *   voice → the APK's shared latent × the download's speaker projection
+ *               → voice_emb [1,V,1024] (#203; precomputed, nothing on the
+ *               phone turns audio into a voice, #241)
  *
  *   flow_lm phase 1 (voice cond):  sequence=[1,0,32]  +  text_embeds=BOS++voice_emb
  *               (its state cached per voice, #15 "C")
@@ -91,12 +88,15 @@ import kotlinx.coroutines.withContext
  *   mimi_decoder, a slice of latents at a time while the AR loop runs
  *      (#15 "E", [streamChunks]) → float PCM @ 24 kHz → PCM16
  *
- * The app never offers cloning a user's own voice: the voice bank is
- * read through the same reference-clip mechanism (#177 removed the unused
- * cloning backend).
+ * The app carries no voice-cloning capability (#241, Max 2026-11-19): no
+ * voice encoder runs and no code turns audio into a voice. It speaks only the
+ * precomputed voices in the APK ([PocketVoiceLatents]); a download that holds
+ * an encoder, or lacks the speaker projection (anything before engines
+ * release v35), is refused. Making a voice stays an in-house tool
+ * (`scripts/voice-library`).
  *
  * Why a separate class from the other direct engines: different model
- * topology (5 graphs vs 1) and a stateful streaming codec. The shared
+ * topology (4 graphs vs 1) and a stateful streaming codec. The shared
  * surface is [TtsEngine] — same contract Synthesizer + the two TTS services
  * route through.
  *
@@ -117,14 +117,6 @@ open class PocketEngine(
      * rewrites, semicolons), never in a branch on the name.
      */
     override val engineName: String,
-    /**
-     * Whether this engine may run a voice encoder at all. False for the small
-     * English models (#219, Max 2026-11-10 on #174): Kyutai left voice
-     * cloning out of them, so their download must hold no encoder and the
-     * phone never encodes a voice; they speak only the APK's shared voices.
-     * An install with an encoder graph counts as not installed.
-     */
-    private val encodesVoices: Boolean = true,
 ) : TtsEngine {
 
     @Inject
@@ -156,8 +148,6 @@ open class PocketEngine(
     override val supportsNativeSpeed: Boolean = false
 
     private val engineDir: File get() = File(ctx.filesDir, "engines/$engineName")
-    private val voicesDir: File get() = File(engineDir, "voices")
-    private val voiceCacheDir: File get() = File(engineDir, "voice_cache")
 
     /**
      * A request for a voice the installed download lacks (v21 has five of
@@ -189,16 +179,6 @@ open class PocketEngine(
     private var tokenizer: PocketTokenizer? = null
 
     private var textCondSession: OrtSession? = null
-
-    /**
-     * Opened on the first voice that has to be encoded on the phone (a WAV-only
-     * voice in an old download), never at load: a v35 download has no encoder,
-     * and a v27–v34 one ships every voice's embedding (#203; −60 to −80 MB on
-     * the 6a). [openMimiEncoder] opens it; null until then.
-     */
-    private var mimiEncoderSession: OrtSession? = null
-    private var mimiEncoderFile: String? = null
-    private var sessionFactory: ((graph: String, fileName: String) -> OrtSession)? = null
 
     /** The download's speaker projection, `[32, conditioningDim]`, read on the first shared-latent voice (#203). */
     private var speakerProjection: FloatArray? = null
@@ -333,11 +313,10 @@ open class PocketEngine(
             PocketBundle.load(File(engineDir, "bundle.json"))
         }.getOrNull() ?: return false
         val onnxFiles = bundleSpec.onnxFiles
-        if (!encodesVoices && PocketVoiceFiles.hasEncoder(engineDir, bundleSpec)) return false
-        // No mimi_encoder from v35 (#203): its voices come from the APK.
-        val requiredOnnx = listOfNotNull(
+        // No voice encoder may be on the phone (#241; v35 has none, #203).
+        if (PocketVoiceFiles.hasEncoder(engineDir, bundleSpec)) return false
+        val requiredOnnx = listOf(
             onnxFiles.textConditioner,
-            onnxFiles.mimiEncoder,
             onnxFiles.mimiDecoder,
             onnxFiles.flowLmMain,
             onnxFiles.flowLmFlow,
@@ -345,15 +324,11 @@ open class PocketEngine(
         for (name in requiredOnnx) {
             if (!File(engineDir, name).isFile) return false
         }
-        // Only the default voice is required (the key is the lowercase part of
-        // the id, not the displayName): its WAV in an old download, its shared
-        // latent plus the download's projection from v35. Asking for every
-        // catalog voice made a v21 install, which lacks v27's five new WAVs,
-        // report "not installed" and break every Pocket alias until the update
-        // (#38). A request for a voice whose files are missing speaks with this
-        // default voice ([voiceToRender], #44).
-        val defaultKey = PocketLanguages.defaultVoiceKeyFor(engineName)
-        return File(voicesDir, "$defaultKey.wav").isFile || PocketVoiceLatents.has(engineDir, defaultKey)
+        // The voices are the APK's shared latents times the download's speaker
+        // projection: a download without it (before v35) speaks nothing
+        // (#241) until updated. Only the default voice is required; a request
+        // for a voice with no latent speaks with it ([voiceToRender], #44).
+        return PocketVoiceLatents.has(engineDir, PocketLanguages.defaultVoiceKeyFor(engineName))
     }
 
     /**
@@ -424,8 +399,8 @@ open class PocketEngine(
         // missing after load").
         val ort = OrtEnvironment.getEnvironment()
         bundle = PocketBundle.load(File(engineDir, "bundle.json"))
-        check(encodesVoices || !PocketVoiceFiles.hasEncoder(engineDir, bundle!!)) {
-            "$engineName's download holds a voice encoder; it must not (#219)"
+        check(!PocketVoiceFiles.hasEncoder(engineDir, bundle!!)) {
+            "$engineName's download holds a voice encoder; it must not (#241)"
         }
         tokenizer = PocketTokenizer.load(File(engineDir, "tokenizer.model"))
 
@@ -469,13 +444,9 @@ open class PocketEngine(
         val decodeKnob = knob("pocket.decode")
 
         val files = bundle!!.onnxFiles
-        val voices = if (File(engineDir, PocketVoiceLatents.PROJECTION).isFile) {
-            "shared latents (${PocketVoiceLatentsData.voices.size} in the APK) × ${PocketVoiceLatents.PROJECTION}"
-        } else {
-            "the download's own (${bundle!!.predefinedVoices.size})"
-        }
+        val voices = "shared latents (${PocketVoiceLatentsData.voices.size} in the APK) × ${PocketVoiceLatents.PROJECTION}"
         Log.i(TAG, "Loading Pocket bundle $engineName (language=${bundle!!.language}, quantization=${bundle!!.quantizationVariant}, voices=$voices): " +
-            "text_cond=${files.textConditioner}, mimi_enc=${files.mimiEncoder ?: "none"} (opened on a first encode only), " +
+            "text_cond=${files.textConditioner}, " +
             "mimi_dec=${files.mimiDecoder}, flow_main=${files.flowLmMain}, " +
             "flow_flow=${files.flowLmFlow}, width=${bundle!!.conditioningDim} flowCond=${bundle!!.flowConditioningDim} " +
             "eos>${bundle!!.eosThreshold} from frame ${bundle!!.minFramesBeforeEos}")
@@ -498,8 +469,6 @@ open class PocketEngine(
         // dir (#15 "F": model-file prototypes sideloaded beside the bundle).
         fun file(graph: String, default: String) = knob("pocket.file.$graph") ?: default
         textCondSession = session("text", file("text", files.textConditioner))
-        mimiEncoderFile = files.mimiEncoder?.let { file("enc", it) }
-        sessionFactory = ::session
         mimiDecoderSession = session("dec", file("dec", files.mimiDecoder))
         flowLmMainSession = session("main", file("main", files.flowLmMain))
         flowLmFlowSession = session("flow", file("flow", files.flowLmFlow))
@@ -584,7 +553,7 @@ open class PocketEngine(
     /** Debug knob `pocket.ortProfile`: close every session's profile and log where it went. */
     private fun endOrtProfiling() {
         for ((name, s) in listOf(
-            "text" to textCondSession, "enc" to mimiEncoderSession, "dec" to mimiDecoderSession,
+            "text" to textCondSession, "dec" to mimiDecoderSession,
             "main" to flowLmMainSession, "flow" to flowLmFlowSession,
         )) {
             runCatching { s?.endProfiling() }
@@ -810,7 +779,6 @@ open class PocketEngine(
         // render uses that load's bundle (#142).
         synthLock.withLockLoaded({ ensureLoadedSuspending() }, { env != null }) { coroutineScope {
             val loaded = this@PocketEngine.bundle ?: error("bundle missing after load")
-            // Under the lock: a first-use voice encodes through mimi_encoder.
             val voiceEmb = embeddingForVoice(voiceName)
             seed?.let { random.setSeed(it) }
             noiseStd = pocketNoiseStd(expressiveness)
@@ -1335,7 +1303,6 @@ open class PocketEngine(
         warmupJob = null
         listOf(
             textCondSession,
-            mimiEncoderSession,
             mimiDecoderSession,
             flowLmMainSession,
             flowLmFlowSession,
@@ -1343,9 +1310,6 @@ open class PocketEngine(
             try { s?.close() } catch (_: Throwable) {}
         }
         textCondSession = null
-        mimiEncoderSession = null
-        mimiEncoderFile = null
-        sessionFactory = null
         speakerProjection = null
         mimiDecoderSession = null
         flowLmMainSession = null
@@ -1371,142 +1335,24 @@ open class PocketEngine(
     // -- voice embedding cache -----------------------------------------------
 
     /**
-     * Look up [voiceName]'s 1024-d voice embedding sequence (shape
-     * `[V, 1024]` returned as a flat FloatArray of length `V * 1024`).
-     *
-     * Order of resolution:
-     *   1. In-memory cache.
-     *   2. On-disk `.emb` cache (a download before v35 ships one per voice).
-     *   3. The voice's shared latent in the APK times the download's speaker
-     *      projection (v35 and later, #203; nothing is written to disk).
-     *   4. Encode from `voices/<name>.wav` via `mimi_encoder`, write the
-     *      .emb cache, then return. A voice that ships only its `.emb` (#175)
-     *      has no WAV: a damaged `.emb` fails the request and stays put.
+     * [voiceName]'s voice embedding (`[V, conditioningDim]`, flat): its shared
+     * latent in the APK times the download's speaker projection (#203), kept in
+     * memory once made. These precomputed voices are the only ones there are
+     * (#241): a voice with no latent can't be spoken.
      */
     private fun embeddingForVoice(voiceName: String): FloatArray {
         voiceEmbeddings[voiceName]?.let { return it }
-
-        val cacheFile = File(voiceCacheDir, "$voiceName.emb")
-        if (cacheFile.isFile) {
-            try {
-                val cached = readEmbCache(cacheFile)
-                voiceEmbeddings[voiceName] = cached
-                return cached
-            } catch (t: Throwable) {
-                // An embedding-only voice (#175) has no WAV to rebuild from:
-                // keep its file and fail this request. The install check
-                // (PocketVoiceFiles.embIsWhole) then calls the download
-                // Corrupt, so the user is offered a reinstall.
-                if (!File(voicesDir, "$voiceName.wav").isFile) {
-                    Log.e(TAG, "Voice cache $cacheFile unreadable and no WAV to rebuild it from; reinstall the engine: ${t.message}")
-                    throw IllegalStateException("Voice '$voiceName' is damaged; reinstall the engine", t)
-                }
-                Log.w(TAG, "Voice cache $cacheFile unreadable, re-encoding: ${t.message}")
-                cacheFile.delete()
-            }
-        }
-
-        if (PocketVoiceLatents.has(engineDir, voiceName)) {
-            val t0 = System.nanoTime()
-            val dim = bundle!!.conditioningDim
-            val w = speakerProjection
-                ?: PocketVoiceLatents.readProjection(File(engineDir, PocketVoiceLatents.PROJECTION), dim).also { speakerProjection = it }
-            val latent = PocketVoiceLatents.readLatent(voiceName) { ctx.assets.open(PocketVoiceLatentsData.ASSET) }
-            val embedding = PocketVoiceLatents.project(latent, w, dim)
-            Log.i(TAG, "voice $voiceName: shared latent × speaker projection, ${embedding.size / dim} frames, " +
-                "${(System.nanoTime() - t0) / 1_000_000} ms")
-            voiceEmbeddings[voiceName] = embedding
-            return embedding
-        }
-
-        check(encodesVoices) { "$engineName speaks only the shared voices; '$voiceName' has no shared latent" }
-        val wavFile = File(voicesDir, "$voiceName.wav")
-        check(wavFile.isFile) { "Voice WAV missing: $wavFile" }
-        val wav = PocketAudio.readWav(wavFile)
-        val embedding = encodePcm(wav.samples, wav.sampleRate)
-        try {
-            voiceCacheDir.mkdirs()
-            writeEmbCache(cacheFile, embedding)
-        } catch (t: Throwable) {
-            Log.w(TAG, "Failed to write voice cache $cacheFile: ${t.message}")
-        }
+        check(PocketVoiceLatents.has(engineDir, voiceName)) { "$engineName has no voice '$voiceName'" }
+        val t0 = System.nanoTime()
+        val dim = bundle!!.conditioningDim
+        val w = speakerProjection
+            ?: PocketVoiceLatents.readProjection(File(engineDir, PocketVoiceLatents.PROJECTION), dim).also { speakerProjection = it }
+        val latent = PocketVoiceLatents.readLatent(voiceName) { ctx.assets.open(PocketVoiceLatentsData.ASSET) }
+        val embedding = PocketVoiceLatents.project(latent, w, dim)
+        Log.i(TAG, "voice $voiceName: shared latent × speaker projection, ${embedding.size / dim} frames, " +
+            "${(System.nanoTime() - t0) / 1_000_000} ms")
         voiceEmbeddings[voiceName] = embedding
         return embedding
-    }
-
-    /**
-     * Run [pcm] (at [srcSampleRate], in [-1, 1] float range) through the
-     * `mimi_encoder` and return the flat `[numFrames, 1024]` embedding.
-     *
-     * Pre-processing is [PocketAudio.prepareReference]: the Python ground
-     * truth (resample to the bundle's rate, divide by the peak if a sample
-     * exceeds 1.0, cut to 30 s), refusing a clip under half a second. Only
-     * a voice whose download lacks its `.emb` gets here.
-     */
-    private fun encodePcm(pcm: FloatArray, srcSampleRate: Int): FloatArray {
-        val bundle = bundle ?: error("bundle missing")
-        val ort = env ?: error("ORT env missing")
-        val session = openMimiEncoder()
-
-        val processed = PocketAudio.prepareReference(pcm, srcSampleRate, bundle.sampleRate)
-
-        // mimi_encoder input: `audio` float32 [1, 1, T]
-        val buf = ByteBuffer.allocateDirect(processed.size * 4)
-            .order(ByteOrder.nativeOrder())
-            .asFloatBuffer()
-        buf.put(processed)
-        buf.rewind()
-        OnnxTensor.createTensor(ort, buf, longArrayOf(1, 1, processed.size.toLong())).use { audioTensor ->
-            session.run(mapOf("audio" to audioTensor)).use { result ->
-                val out = result.get("latents").orElseThrow {
-                    IllegalStateException("mimi_encoder did not return 'latents'")
-                } as OnnxTensor
-                val shape = out.info.shape
-                // Expected: [1, V, 1024]
-                check(shape.size == 3 && shape[0] == 1L && shape[2].toInt() == bundle.conditioningDim) {
-                    "mimi_encoder unexpected output shape: ${shape.toList()}"
-                }
-                val numFrames = shape[1].toInt()
-                val flat = FloatArray(numFrames * bundle.conditioningDim)
-                out.floatBuffer.get(flat)
-                return flat
-            }
-        }
-    }
-
-    /** [mimiEncoderSession], opened now if this is the first encode since load (runs under the synth lock). */
-    private fun openMimiEncoder(): OrtSession {
-        mimiEncoderSession?.let { return it }
-        val name = mimiEncoderFile ?: error("this download has no mimi_encoder to encode a voice with")
-        val open = sessionFactory ?: error("Pocket isn't loaded")
-        Log.i(TAG, "opening mimi_encoder for a voice with no prepared embedding")
-        return open("enc", name).also { mimiEncoderSession = it }
-    }
-
-    private fun readEmbCache(file: File): FloatArray {
-        val bytes = file.readBytes()
-        require(bytes.size >= 4) { "voice cache too short" }
-        val buf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        val numFrames = buf.getInt()
-        val condDim = bundle!!.conditioningDim
-        val expectedFloats = numFrames * condDim
-        require(bytes.size == 4 + expectedFloats * 4) {
-            "voice cache size mismatch: header says $numFrames frames " +
-                "but file holds ${(bytes.size - 4) / 4} floats"
-        }
-        val out = FloatArray(expectedFloats)
-        buf.asFloatBuffer().get(out)
-        return out
-    }
-
-    private fun writeEmbCache(file: File, embedding: FloatArray) {
-        val condDim = bundle!!.conditioningDim
-        require(embedding.size % condDim == 0) { "embedding length not divisible by conditioningDim" }
-        val numFrames = embedding.size / condDim
-        val out = ByteBuffer.allocate(4 + embedding.size * 4).order(ByteOrder.LITTLE_ENDIAN)
-        out.putInt(numFrames)
-        out.asFloatBuffer().put(embedding)
-        file.writeBytes(out.array())
     }
 
     // -- flow LM pipeline ----------------------------------------------------
@@ -2086,8 +1932,7 @@ open class PocketEngine(
      * why this matters — the bundle's SentencePiece vocab only has straight
      * ASCII punctuation pieces, and NFKC doesn't perform these mappings, so
      * un-normalised smart characters byte-fall-back and the model renders
-     * them as stumbles/pauses. Shared by the production preprocessor and
-     * [app.marmalade.tts.engine.PocketDevEngine].
+     * them as stumbles/pauses.
      */
     private fun normalizeSmartPunctuation(input: String): String {
         val sb = StringBuilder(input.length)

@@ -123,9 +123,8 @@ fun isVoiceReleased(voice: VoiceMeta): Boolean {
  * ordinary user's list while a developer still sees it. The Play [flavor]
  * has no developer mode at all ([EngineCatalog.effectiveDeveloperMode]): a
  * stored `true` shows neither a developer engine nor an unreleased pack. Play
- * also never lists voices of `fdroidOnly` engines (the Pocket developer
- * twin), even if data carried over from an F-Droid install still has them on
- * disk.
+ * also never lists voices of `fdroidOnly` engines (small Pocket), even if
+ * data carried over from an F-Droid install still has them on disk.
  *
  * Shared by the full-screen picker, the alias editor and onboarding's alias
  * step so the three can't disagree about what is pickable.

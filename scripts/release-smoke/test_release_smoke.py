@@ -35,6 +35,31 @@ class GplLeftoversTest(unittest.TestCase):
         self.assertEqual(len(found), 4)
 
 
+class CloningLeftoversTest(unittest.TestCase):
+    """#241: the APK carries no voice encoder and no code that names one."""
+
+    def apk(self, entries: dict[str, bytes]) -> Path:
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        path = tmp / "app.apk"
+        with zipfile.ZipFile(path, "w") as z:
+            for name, data in entries.items():
+                z.writestr(name, data)
+        return path
+
+    def test_a_clean_apk_has_none(self):
+        self.assertEqual(smoke.cloning_leftovers(self.apk({
+            "assets/pocket-voices/latents.bin": b"\0" * 8, "classes.dex": b"dex\nmimi_decoder flow_lm_main",
+            "lib/arm64-v8a/libonnxruntime.so": b"x"})), [])
+
+    def test_an_encoder_graph_or_code_naming_one_is_found(self):
+        found = smoke.cloning_leftovers(self.apk({
+            "assets/mimi_encoder.onnx": b"x", "assets/voice/speaker_encoder.onnx": b"x",
+            "classes.dex": b"dex", "classes2.dex": b"dex\x00mimi_encoder\x00"}))
+        self.assertEqual(found, ["assets/mimi_encoder.onnx", "assets/voice/speaker_encoder.onnx",
+                                 "classes2.dex names mimi_encoder"])
+
+
 class EnginesTest(unittest.TestCase):
     def test_no_kitten(self):
         self.assertNotIn("kitten-direct-v0_8", smoke.EXPECTED_ENGINES)

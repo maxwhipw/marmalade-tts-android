@@ -46,6 +46,30 @@ class FirstVoiceTest {
         assertFalse(FirstVoice.needed { it == VoicePackCatalog.VITS_MARMALADE_ENGINE })
     }
 
+    /**
+     * #241: after an update from 1.3.x, a Pocket download from before v35 is
+     * on disk but can't speak. The state flow starts at "its directory
+     * exists" (Installed); the check verifies instead, so the first voice is
+     * still offered.
+     */
+    @Test
+    fun `a Pocket download that can't speak is no voice`() = kotlinx.coroutines.test.runTest {
+        val files = tempFolder.newFolder()
+        File(files, "engines/${PocketVoiceCatalog.ENGINE}").mkdirs()
+        val installer = object : EngineInstaller(
+            filesDir = EngineFilesDir { files },
+            engineHandle = { },
+            httpFetcher = { throw IOException("not used") },
+        ) {
+            override suspend fun verify(engineName: String): InstallState =
+                if (engineName == PocketVoiceCatalog.ENGINE) InstallState.Outdated("v29", "v35", usable = false) else InstallState.NotInstalled
+        }
+        assertEquals(InstallState.Installed, installer.state(PocketVoiceCatalog.ENGINE).value)
+        val usable = FirstVoice.usableEngines(installer)
+        assertEquals(emptySet<String>(), usable)
+        assertTrue(FirstVoice.needed { it in usable })
+    }
+
     private class RecordingInstaller(filesDir: File) : EngineInstaller(
         filesDir = EngineFilesDir { filesDir },
         engineHandle = { },

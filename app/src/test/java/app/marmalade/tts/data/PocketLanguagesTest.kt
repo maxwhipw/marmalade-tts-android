@@ -81,7 +81,7 @@ class PocketLanguagesTest {
                 assertFalse("${language.engine} enables $english", english in rules)
             }
         }
-        assertFalse(PocketLanguages.isPocket(PocketDevVoiceCatalog.ENGINE))
+        assertFalse(PocketLanguages.isPocket(SmallPocket.ENGINE))
     }
 
     @Test
