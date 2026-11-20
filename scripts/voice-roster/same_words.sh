@@ -6,6 +6,7 @@
 #
 # Two passes the first time: --steps "setup transcribe", hand-check ~/.cache/voice-roster/transcripts.json
 # (fix words in LAB/native-voices-lab/same-words-overrides.json), then --steps "render export".
+# Export always takes the full set (no --voices): it replaces the lab's same-words files.
 # Hub:    the plan (same_words.py) from this checkout, the lab's donors.json/characters.json and
 #         data-curator's library/heldout.tsv and research/voice-search-candidates-2026-11.tsv; the results into LAB/native-voices-lab/same-words.json + same-words/.
 # SAME_WORDS_NO_LOCK=1: skip the box's shared heavy-job lock, only when the gatekeeper says a small job may.
@@ -33,6 +34,12 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+# The export replaces the lab's same-words.json and same-words/ with this run's voices only, so a
+# --voices run that exports wipes every other voice from the lab (it did on 2026-11-20). Renders are
+# cached on the box: render the few with --voices if you like, then export the full set.
+if [ ${#VOICES[@]} -gt 0 ] && [[ " $STEPS " == *" export "* ]]; then
+  echo "export replaces the whole lab: run it without --voices"; exit 2
+fi
 mkdir -p "$LOCAL"
 PLAN="$LOCAL/same-words-plan.json"
 python3 "$HERE/same_words.py" --out "$PLAN" --lab "$LAB" --remote-inputs "~/$WORK/inputs" --heldout "$HELDOUT" "${VOICES[@]}"
