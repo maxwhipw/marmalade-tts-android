@@ -233,6 +233,14 @@ are still under review, so the final voice set is settled before release.
   Camille, and one on Pierre to Erick, and the voices-changed card says why.
 
 ### Fixed
+- **No "recently used" notification without use** (#240). Opening the app,
+  or an app update, no longer starts the 10-minute "Engine stays loaded"
+  notification; it starts when the app reads something aloud. "Always"
+  keeps its engine loaded after a restart as before, when an engine is
+  installed.
+- **On a phone whose text-to-speech language isn't English, Marmalade now
+  gets that language's engine ready when it starts** (#240). It used to load
+  the engine of the default English voice instead.
 - **Pocket Japanese no longer runs on after the end of a sentence** (#207).
   In about 2% of sentences with voices from other languages (5% of the voice
   preview line), it went on for about 3 seconds more of near-silence,

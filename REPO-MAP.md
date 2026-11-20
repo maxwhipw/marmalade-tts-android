@@ -1588,7 +1588,9 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   while buffering/playing, plus a 5 s grace, holds a `TextToSpeech` session to
   the app's own engine so the process runs in `top-app`, see Known quirks),
   `EngineResidency`
-  (the `ResidencyPort`), `KeepaliveCoordinator` (session start) and
+  (the `ResidencyPort`), `KeepaliveCoordinator` (session start; a process
+  start only brings back Persistent, with an engine installed: since #235
+  every app update starts the process, #240) and
   `service/AudioTrackOutput.kt` — the writer (step C2): ONE thread,
   `narrator-writer`, is the only caller of the in-app AudioTracks (at most two:
   `Track.Main`, `Track.Interrupt`). It runs `playback/TrackWriter.kt` — pure
@@ -2307,6 +2309,18 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
 - `service/MarmaladeTtsService.kt` — `TextToSpeechService` subclass;
   handles `onSynthesizeText`, `onIsLanguageAvailable`, `onLoadLanguage`,
   `onGetLanguage`, `onLoadVoice`
+  - **Warm-up follows the loaded language** (#240): `onLoadLanguage` warms
+    the engine of `warmUpVoiceFor`, the voice `onGetDefaultVoiceNameFor`
+    would answer (English: the primary alias/default voice; another
+    language: its default voice, a Pocket primary's voice kept). Before,
+    every language warmed the English primary's engine. Logged as
+    `MarmaladeTtsService: warm-up: <engine> for lang=…`. The framework calls
+    `onLoadLanguage` from `super.onCreate()` with the phone's TTS language
+    (and when the user picks a language in Android's TTS settings); a
+    client's `setLanguage` goes through `onLoadVoice` instead (6a, #240). So
+    a cold start warms the phone language's engine before any client asks
+    (the bet for TalkBack), and a first request in another language loads
+    its engine beside it.
   - **Invariant: `onGetDefaultVoiceNameFor` only names a voice
     `onGetVoices` lists** (#108). The framework looks the name up in the
     list: an unlisted one makes `getDefaultVoice()`/`getVoice()` return null

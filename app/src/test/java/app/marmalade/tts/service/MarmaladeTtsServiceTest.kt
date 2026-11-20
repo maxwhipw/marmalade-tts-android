@@ -1804,6 +1804,37 @@ class MarmaladeTtsServiceTest {
         assertEquals(cloudAlice, MarmaladeTtsService.localeDefaultVoice("eng", "GBR", listOf(cloudAlice)))
     }
 
+    // #240: onLoadLanguage warms the engine that would speak the loaded
+    // language, not always the English primary's.
+
+    private val germanAndEnglish = PocketVoiceCatalog.voices + PocketLanguages.byEngine("pocket-tts-de")!!.voices
+
+    private fun engineOfWarmUp(lang: String?, routed: String = mary, installed: List<VoiceMeta> = germanAndEnglish) =
+        MarmaladeTtsService.warmUpVoiceFor(lang, null, routed, installed).substringBefore(':')
+
+    @Test
+    fun warmUp_aGermanLoadWarmsPocketGerman_notTheEnglishPrimary() {
+        assertEquals("pocket-tts-de", engineOfWarmUp("deu"))
+        assertEquals("pocket-tts-de", engineOfWarmUp("de"))
+    }
+
+    @Test
+    fun warmUp_aGermanLoadKeepsThePocketPrimarysVoice() {
+        // The voice onGetDefaultVoiceNameFor answers (#68): Mary on Pocket German.
+        assertEquals("pocket-tts-de:mary", MarmaladeTtsService.warmUpVoiceFor("deu", "DEU", mary, germanAndEnglish))
+    }
+
+    @Test
+    fun warmUp_anEnglishLoadWarmsTheRoutedVoice() {
+        assertEquals(stephen, MarmaladeTtsService.warmUpVoiceFor("eng", "USA", stephen, germanAndEnglish))
+        assertEquals(stephen, MarmaladeTtsService.warmUpVoiceFor(null, null, stephen, germanAndEnglish))
+    }
+
+    @Test
+    fun warmUp_aLanguageWithNoVoiceOnThePhoneWarmsTheRoutedVoice() {
+        assertEquals(PocketVoiceCatalog.ENGINE, engineOfWarmUp("fra"))
+    }
+
     // ----------------------------------------------------------------------
     // Helpers
     // ----------------------------------------------------------------------

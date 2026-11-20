@@ -352,7 +352,7 @@ class MarmaladeTtsService : TextToSpeechService() {
             loadedLanguage = localeDefaultVoice(lang, country, installedVoices())
                 ?.let { TtsLocales.iso3TripleFor(it.languageCode) }
                 ?: DEFAULT_LANGUAGE
-            warmUpEngine()
+            warmUpEngine(lang, country)
         }
         return result
     }
@@ -366,12 +366,17 @@ class MarmaladeTtsService : TextToSpeechService() {
      *
      * Which engines get warmed follows the residency policy: everything
      * installed under [KeepaliveMode.Persistent], otherwise just the one
-     * behind the routed voice (per-app/primary alias, else the default
-     * voice). Warming all of them in Smart/Off mode loaded engines
-     * [EngineResidency] would evict on the next sweep, and queued the
-     * user's actual request behind those loads.
+     * that would speak [lang] ([warmUpVoiceFor]: the routed voice for
+     * English, the language's default voice otherwise). Warming all of them
+     * in Smart/Off mode loaded engines [EngineResidency] would evict on the
+     * next sweep, and queued the user's actual request behind those loads.
+     *
+     * The framework calls [onLoadLanguage] from `super.onCreate()` with the
+     * phone's TTS language, so a cold start warms that language's engine
+     * before any client has asked: the bet for TalkBack and most clients.
+     * A client's `setLanguage` reaches [onLoadVoice], not this.
      */
-    private fun warmUpEngine() {
+    private fun warmUpEngine(lang: String?, country: String?) {
         // Seed the per-engine preprocessing-rule cache off the synth-worker
         // thread so onSynthesizeText doesn't have to runBlocking on the
         // DataStore round-trip. Each engine is collected independently and
@@ -415,7 +420,9 @@ class MarmaladeTtsService : TextToSpeechService() {
                 }
                 val routedVoiceId = router.resolveAlias(callerPackage = null)?.voiceId
                     ?: settings.defaultVoiceId.first()
-                val routed = engineNameFor(routedVoiceId)
+                val voiceId = warmUpVoiceFor(lang, country, routedVoiceId, installedVoices())
+                val routed = engineNameFor(voiceId)
+                Log.i(TAG, "warm-up: $routed for lang=$lang (voice $voiceId)")
                 // The marker too (#163), unless the voice is a cloud one; a
                 // Persistent warm-up gets it from EngineWarmup.
                 if (routed != CloudApiVoiceCatalog.ENGINE) watermark.warmUpAsync()
@@ -1496,6 +1503,25 @@ class MarmaladeTtsService : TextToSpeechService() {
         ): VoiceMeta? =
             TtsLocales.defaultVoiceFor(lang, country, advertised.filter { it.engine != CloudApiVoiceCatalog.ENGINE }, preferVoiceKey)
                 ?: TtsLocales.defaultVoiceFor(lang, country, advertised, preferVoiceKey)
+
+        /**
+         * The voice whose engine [onLoadLanguage] warms for [lang]: the one
+         * [onGetDefaultVoiceNameFor] would answer. English (and no language)
+         * gets [routedVoiceId], the user's primary alias or default voice; any
+         * other language its default voice, keeping a Pocket primary's voice
+         * (#68), else [routedVoiceId]. Before #240 every language warmed
+         * [routedVoiceId]'s engine, so a German load warmed English Pocket.
+         */
+        internal fun warmUpVoiceFor(
+            lang: String?,
+            country: String?,
+            routedVoiceId: String,
+            installed: List<VoiceMeta>,
+        ): String {
+            if (lang.isNullOrEmpty() || TtsLocales.toIso2Language(lang) == TtsLocales.BASELINE_LANGUAGE) return routedVoiceId
+            return localeDefaultVoice(lang, country, installed, TtsLocales.pocketVoiceKeyOf(routedVoiceId))?.id
+                ?: routedVoiceId
+        }
 
         /** What [onGetLanguage] reports until a language is loaded. */
         private val DEFAULT_LANGUAGE = arrayOf("eng", "USA", "")
