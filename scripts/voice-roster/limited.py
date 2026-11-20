@@ -6,6 +6,9 @@ Runs on the heavy-work box next to the render cache, with the roster venv (numpy
 soundfile). Gains follow gains.py's rule from loudness.json (the renders' level before any gain), at
 gains.TARGET_LUFS unless --target says otherwise; that is what PocketVoiceGainData.kt holds.
 
+A pair with a voice EQ (loudness.json's eq, #237) goes through its high shelf between the gain and the limiter,
+as in the app. --voices limits the run to some voices.
+
 Writes OUT (json): per voice x engine the measured LUFS (median of the takes), highest true peak, the
 limiter's largest peak cut and how hard it works (`reduction`, the worst take: the share of the take's
 samples it turns down by more than 0.1 dB (audibly at all), 1, 3 and 6 dB, its deepest and its mean reduction while it
@@ -15,7 +18,7 @@ median peak cut and the reduction's median and worst. The ranking by lu_cut pick
 to for squash or pumping (#233).
 
 usage: limited.py --results results.json --loudness loudness.json --cache CACHE --out limited.json
-                  [--target -14] [--all] [--workers 4]
+                  [--target -14] [--all] [--workers 4] [--voices k1,k2]
 """
 import argparse
 import json
@@ -53,13 +56,15 @@ def take(job):
     """One render through the app's stage: (key, measurement, the limiter's cut of its true peak in dB, reduction)."""
     import numpy as np
     import soundfile as sf
-    key, gain_db = job
+    key, gain_db, shelf = job
     pcm, sr = sf.read(str(Path(CACHE) / "renders" / f"{key}.wav"), dtype="float64", always_2d=True)
     x = pcm.mean(axis=1)
     lim = pocketpcm.Limiter(sr)
     lim.trace = []
-    y = pocketpcm.render(x.tolist(), sr, gain_db, lim)
+    y = pocketpcm.render(x.tolist(), sr, gain_db, lim, shelf=shelf)
     g = pocketpcm.gain_f32(gain_db)
+    if shelf:   # the voice's EQ runs before the limiter (#237)
+        x = np.asarray(pocketpcm.Biquad.high_shelf(sr, shelf).process(x.tolist()))
     peak_in = L.true_peak(x, sr) * g   # the true peak the limiter has to bring down
     cut = max(0.0, 20 * math.log10(peak_in / pocketpcm.CEILING)) if peak_in > 0 else 0.0
     m = L.measure_pcm(np.asarray(y), sr)
@@ -111,6 +116,7 @@ def main():
     ap.add_argument("--target", type=float, default=gains.TARGET_LUFS)
     ap.add_argument("--all", action="store_true", help="every pair, not just the ones the app offers")
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--voices", help="only these voices (comma-separated), e.g. after one voice's change")
     a = ap.parse_args()
     results = json.loads(Path(a.results).read_text())
     loud = json.loads(Path(a.loudness).read_text())["voices"]
@@ -122,9 +128,11 @@ def main():
             continue
         if not (p.get("offered") or a.all):
             continue
+        if a.voices and p["voice"] not in a.voices.split(","):
+            continue
         g = gains.gain_db(m["lufs"], target=a.target)
         pairs.append((p, g))
-        jobs += [(k, g) for k in p["keys"]]
+        jobs += [(k, g, m.get("eq")) for k in p["keys"]]
     with Pool(a.workers, initializer=init, initargs=(a.cache,)) as pool:
         got = {k: (ms, cut, red) for k, ms, cut, red in pool.imap_unordered(take, jobs, chunksize=4)}
     rows = []
@@ -132,6 +140,7 @@ def main():
         takes = [got[k] for k in p["keys"]]
         pl = L.pair_loudness([t[0] for t in takes])
         rows.append({"voice": p["voice"], "engine": p["engine"], "offered": bool(p.get("offered")), "gain_db": g,
+                     "eq": loud[p["voice"]][p["engine"]].get("eq"),
                      "lufs": pl["lufs"], "true_peak": pl["true_peak"], "peak_cut": max(t[1] for t in takes),
                      "reduction": worst_take([t[2] for t in takes])})
     doc = {"_generated": "by scripts/voice-roster/limited.py (#233)", "target_lufs": a.target,
