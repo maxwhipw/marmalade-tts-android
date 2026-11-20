@@ -106,6 +106,11 @@ are still under review, so the final voice set is settled before release.
   and videos. A limiter turns the loudest moments down for a few
   milliseconds, so nothing clips. On each language the voices end up
   within about 4 dB of each other, most within 2.
+- **Thorsten sounds clearer** (#237): his Pocket voice is now made from a
+  full-quality recording of him (44.1 kHz, from his own Thorsten-Voice
+  release) instead of a duller 22 kHz one, and on Pocket German he gets a
+  little extra treble (+3.5 dB above 3 kHz). He plays at the same loudness
+  as the other voices.
 - **Pocket voices come with the app, and Pocket downloads are about 50 MB
   smaller** (#203): every Pocket voice now ships inside the app as one small
   file shared by all Pocket languages (75 voices, about 1.2 MB together), and

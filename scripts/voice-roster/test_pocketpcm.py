@@ -1,10 +1,16 @@
-"""pocketpcm.py (#233): the limiter's guarantees, and the test vector it shares with PocketLimiterTest.
+"""pocketpcm.py (#233, #237): the limiter's guarantees, and the test vectors it shares with PocketLimiterTest and
+PocketVoiceEqTest.
 
-Regenerate the vector after a deliberate change to the limiter (then change PocketLimiter.kt to match):
+Regenerate the limiter vector after a deliberate change to the limiter (then change PocketLimiter.kt to match):
     python3 scripts/voice-roster/test_pocketpcm.py --write
+The EQ vector is ffmpeg's own highshelf output (needs ffmpeg; rerun only if the vector's shelf or input changes):
+    python3 scripts/voice-roster/test_pocketpcm.py --write-eq
 """
 import math
 import random
+import re
+import struct
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -14,6 +20,10 @@ sys.path.insert(0, str(HERE))
 import pocketpcm as M  # noqa: E402
 
 VECTOR = HERE.parent.parent / "app/src/test/resources/pocket/limiter-vector.txt"
+EQ_VECTOR = HERE.parent.parent / "app/src/test/resources/pocket/eq-highshelf-vector.txt"
+EQ_KOTLIN = HERE.parent.parent / "app/src/main/java/app/marmalade/tts/engine/pocket/PocketVoiceEq.kt"
+EQ_SHELF = (3000.0, 3.5, 1.0)          # the vector's shelf: Thorsten's (#237)
+EQ_SLICES = [1, 37, 500, 263, 120]     # PocketVoiceEqTest feeds the vector in the same pieces
 SR = 24000
 SLICES = [37, 500, 1, 263, 120, 79]   # the vector's slicing; PocketLimiterTest uses the same
 
@@ -68,6 +78,36 @@ def run_sliced(chunks, lim=None):
             out += lim.next(piece, last=pos >= len(chunk))
         outs.append(out)
     return outs
+
+
+def eq_input():
+    """Float-exact samples: an impulse, a 5 kHz sine, noise, and a stretch over full scale (the gain runs first)."""
+    rng = random.Random(237)
+    x = [1.0] + [0.0] * 63
+    x += [q(0.5 * math.sin(2 * math.pi * 5000 * i / SR)) for i in range(400)]
+    x += [q(0.9 * (rng.random() - 0.5)) for _ in range(1000)]
+    x += [q(1.6 * math.sin(2 * math.pi * 180 * i / SR) + 0.3 * (rng.random() - 0.5)) for i in range(536)]
+    return x
+
+
+def write_eq_vector():
+    x = eq_input()
+    f, g, w = EQ_SHELF
+    r = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-f", "f64le", "-ar", str(SR), "-ac", "1", "-i", "pipe:0",
+                        "-af", f"highshelf=f={f:g}:width_type=s:w={w:g}:g={g:g}", "-f", "f64le", "pipe:1"],
+                       input=struct.pack(f"<{len(x)}d", *x), capture_output=True, check=True)
+    y = struct.unpack(f"<{len(r.stdout) // 8}d", r.stdout)
+    ver = subprocess.run(["ffmpeg", "-version"], capture_output=True, text=True).stdout.split("\n")[0]
+    lines = [f"# input ffmpeg_output  (highshelf f={f:g} width_type=s w={w:g} g={g:g} at {SR} Hz, double in and out; {ver};"
+             " scripts/voice-roster/test_pocketpcm.py --write-eq, #237)"]
+    lines += [f"{a!r} {b!r}" for a, b in zip(x, y)]
+    EQ_VECTOR.write_text("\n".join(lines) + "\n")
+    print(f"{len(x)} samples -> {EQ_VECTOR}")
+
+
+def eq_rows():
+    rows = [line.split() for line in EQ_VECTOR.read_text().splitlines() if not line.startswith("#")]
+    return [float(a) for a, _ in rows], [float(b) for _, b in rows]
 
 
 def write_vector():
@@ -165,6 +205,52 @@ class LimiterTest(unittest.TestCase):
         self.assertEqual(len(rows), len(got))
 
 
+class EqTest(unittest.TestCase):
+    def test_matches_ffmpeg(self):
+        x, want = eq_rows()
+        got = M.f32(M.Biquad.high_shelf(SR, EQ_SHELF).process(x))      # the app keeps Floats
+        for i, (a, b) in enumerate(zip(got, want)):
+            self.assertLessEqual(abs(a - b), 1.2e-7 * max(1.0, abs(b)), i)
+
+    def test_state_carries_across_slices(self):
+        x, _ = eq_rows()
+        whole = M.Biquad.high_shelf(SR, EQ_SHELF).process(x)
+        eq, out, pos, k = M.Biquad.high_shelf(SR, EQ_SHELF), [], 0, 0
+        while pos < len(x):
+            n = EQ_SLICES[k % len(EQ_SLICES)]
+            out += eq.process(x[pos:pos + n])
+            pos, k = pos + n, k + 1
+        self.assertEqual(out, whole)
+
+    def test_shelf_gain(self):
+        # +3.5 dB at Nyquist, 0 dB at DC.
+        bq = M.Biquad.high_shelf(SR, EQ_SHELF)
+        dc = (bq.b0 + bq.b1 + bq.b2) / (1 + bq.a1 + bq.a2)
+        ny = (bq.b0 - bq.b1 + bq.b2) / (1 - bq.a1 + bq.a2)
+        self.assertAlmostEqual(dc, 1.0, places=12)
+        self.assertAlmostEqual(20 * math.log10(ny), 3.5, places=9)
+
+    def test_table_matches_kotlin(self):
+        kt = EQ_KOTLIN.read_text()
+        got = {}
+        for eng, body in re.findall(r'"([a-z0-9_.-]+)" to mapOf\((.*?)\),\n', kt, re.S):
+            for voice, f, g, w in re.findall(r'"([a-z0-9_]+)" to PocketShelf\(freqHz = ([0-9.]+), gainDb = ([0-9.]+), slope = ([0-9.]+)\)', body):
+                got.setdefault(eng, {})[voice] = (float(f), float(g), float(w))
+        self.assertEqual(got, M.VOICE_EQ)
+        self.assertEqual(M.shelf_for("pocket-tts-de", "thorsten"), EQ_SHELF)
+        self.assertIsNone(M.shelf_for("pocket-tts-en-v2026_04", "thorsten"))
+
+    def test_render_runs_the_shelf_between_gain_and_limiter(self):
+        x = [q(0.05 * math.sin(2 * math.pi * 6000 * i / SR)) for i in range(800)]
+        plain = M.render(x, SR, 6.0)
+        shelved = M.render(x, SR, 6.0, shelf=EQ_SHELF)
+        g = M.gain_f32(6.0)
+        want = M.f32(M.Biquad.high_shelf(SR, EQ_SHELF).process(M.f32([v * g for v in M.f32(x)])))
+        lim = M.Limiter(SR)
+        self.assertEqual(shelved, [v / 32768.0 for v in M.to_pcm16(lim.next(want, last=True))])
+        self.assertGreater(max(map(abs, shelved)), max(map(abs, plain)) * 1.3)   # 6 kHz: about +3.3 dB
+
+
 class RenderTest(unittest.TestCase):
     def test_pcm16_truncates_like_kotlin(self):
         self.assertEqual(M.to_pcm16([0.5, -0.5, 0.0]), [16383, -16383, 0])
@@ -177,5 +263,7 @@ class RenderTest(unittest.TestCase):
 if __name__ == "__main__":
     if sys.argv[1:] == ["--write"]:
         write_vector()
+    elif sys.argv[1:] == ["--write-eq"]:
+        write_eq_vector()
     else:
         unittest.main()

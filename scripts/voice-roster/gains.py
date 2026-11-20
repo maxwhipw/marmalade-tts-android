@@ -8,6 +8,8 @@ before it becomes PCM16. Never edit that file by hand: rerun scripts/voice-roste
 ends with this script) after any change to the voices or the engines.
 
 The rule, per voice x engine (gain_db):
+  measured with the voice's EQ on where it has one (#237: export.py runs those takes through pocketpcm's high
+  shelf, so a brighter voice isn't left louder than the rest);
   aim at TARGET_LUFS (-14, YouTube's and Spotify's playback level; Max picked it by ear in #233's
   A/B over -16; #228 used EBU R128's -23, too quiet next to other apps), but never boost more than MAX_BOOST_DB (a near-silent render is broken, not quiet);
   rounded down to 0.1 dB. Peaks don't hold the gain back any more: the app's look-ahead limiter
@@ -23,7 +25,6 @@ usage: gains.py --results results.json --loudness loudness.json [--out PocketVoi
 import argparse
 import json
 import math
-import re
 import sys
 from pathlib import Path
 
@@ -31,6 +32,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import cache  # noqa: E402
 import plan as P  # noqa: E402
+import pocketpcm  # noqa: E402
 
 TARGET_LUFS = -14.0
 CEILING_DBTP = -1.0           # what the limiter holds the output's true peak under
@@ -44,14 +46,7 @@ def gain_db(lufs, target=TARGET_LUFS):
     return math.floor(g * 10 + 1e-9) / 10
 
 
-def app_engine_names(kotlin=P.KOTLIN):
-    """Roster engine id -> the engine name the app routes by (TtsEngine.engineName)."""
-    en = re.search(r'const val ENGINE = "([^"]+)"', (kotlin / "data/PocketVoiceCatalog.kt").read_text()).group(1)
-    small = re.search(r'const val ENGINE = "([^"]+)"', (kotlin / "data/SmallPocket.kt").read_text()).group(1)
-    names = {"en": en, "en-small": small}
-    for code, block in P.language_blocks((kotlin / "data/PocketLanguages.kt").read_text()).items():
-        names.setdefault(code, block["engine"])
-    return names
+app_engine_names = P.app_engine_names
 
 
 def check_current(results, latents, engines):
@@ -66,6 +61,21 @@ def check_current(results, latents, engines):
     missing = set(now) - {e["id"] for e in results["engines"]}
     if missing:
         problems.append(f"the roster has no renders on {sorted(missing)}")
+    return problems
+
+
+def eq_problems(loudness, results, names):
+    """Pairs measured with another EQ than the app gives them (pocketpcm.VOICE_EQ, mirrored in PocketVoiceEq.kt):
+    their loudness is stale for this checkout (empty = current). #237: a voice with a shelf is measured through it."""
+    problems = []
+    for e in results["engines"]:
+        for key, by_engine in loudness["voices"].items():
+            m = by_engine.get(e["id"])
+            if not m:
+                continue
+            want = list(pocketpcm.shelf_for(names[e["id"]], key) or []) or None
+            if (m.get("eq") or None) != want:
+                problems.append(f"{key} on {e['id']}: measured with EQ {m.get('eq')}, the app gives it {want}")
     return problems
 
 
@@ -149,7 +159,7 @@ def main():
     loudness = json.loads(Path(a.loudness).read_text())
     latents = json.loads((HERE.parent / "voice-library/latents.json").read_text())
     engines = P.build_engines()
-    problems = check_current(results, latents, engines)
+    problems = check_current(results, latents, engines) + eq_problems(loudness, results, app_engine_names())
     if problems:
         raise SystemExit("gains.py: the roster's measurements are stale; rerun scripts/voice-roster/run.sh first:\n  "
                          + "\n  ".join(problems))

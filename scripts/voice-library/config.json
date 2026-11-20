@@ -174,7 +174,14 @@
     ]
   },
   "retired": {},
-  "recording_overrides": {},
+  "recording_overrides": {
+    "thorsten": {
+      "clip_path": "build-host:~/datasets/voice/thorsten-thorsten-voice/refs/thorsten.wav",
+      "sha256": "3c63aff4346ce8c3bcc95ed54390233874785a6eb6e543681dde43ee86886b05",
+      "duration_s": 10.09,
+      "note": "#237: Max's 44.1 kHz clip (TV-44kHz-Full 2021.02 neutral line), pinned in data-curator 3db9fc7. Pinned here because main syncs the library at 4d8558e: a sync at data-curator HEAD would drop the 25 voices its strict consent pass (db50e14) holds for Max's review, which stay in the app until he rules."
+    }
+  },
   "kept": {
     "alba": {
       "sha256": "46264e83cb99115c3d210260e029117566d9c64f20266d10daa78107759ede3e",

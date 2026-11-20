@@ -28,6 +28,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import cache  # noqa: E402
+import pocketpcm  # noqa: E402
 
 TEMPERATURE = 0.3  # Expressiveness.POCKET_DEFAULT, the app's default
 SEED = 1
@@ -198,6 +199,25 @@ def build_engines():
     return engines
 
 
+def app_engine_names(kotlin=None):
+    """Roster engine id -> the engine name the app routes by (TtsEngine.engineName)."""
+    kotlin = kotlin or KOTLIN
+    en = re.search(r'const val ENGINE = "([^"]+)"', (kotlin / "data/PocketVoiceCatalog.kt").read_text()).group(1)
+    small = re.search(r'const val ENGINE = "([^"]+)"', (kotlin / "data/SmallPocket.kt").read_text()).group(1)
+    names = {"en": en, "en-small": small}
+    for code, block in language_blocks((kotlin / "data/PocketLanguages.kt").read_text()).items():
+        names.setdefault(code, block["engine"])
+    return names
+
+
+def voice_eq(engines):
+    """Roster engine id -> voice -> its high shelf [Hz, dB, slope] (pocketpcm.VOICE_EQ, #237): export.py measures
+    those pairs' loudness with the shelf on, as the app plays them."""
+    names = app_engine_names()
+    return {e["id"]: {v: list(sh) for v, sh in pocketpcm.VOICE_EQ.get(names[e["id"]], {}).items()}
+            for e in engines if pocketpcm.VOICE_EQ.get(names[e["id"]])}
+
+
 def build_jobs(voices, engines, sentences, encoder_sha):
     jobs = []
     for v in voices:
@@ -262,6 +282,7 @@ def main():
         "encoder": ENCODER,
         "latents": {"asset": latents["asset"], "sha256": latents["sha256"]},
         "engines": engines,
+        "voice_eq": voice_eq(engines),
         "voices": voices,
         "sentences": {e["lang"]: sentences[e["lang"]] for e in engines},
         "jobs": jobs,
