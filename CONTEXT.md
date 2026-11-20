@@ -121,6 +121,12 @@ its entry here in the same change.
   gender). A voice that loses its identity on an engine becomes a stranger we
   have no consent for, so cross-language offers follow it per voice x engine.
   Rebuilt by `scripts/voice-roster/run.sh`.
+- **Clone drift** (#239). An engine pulling every clone toward its own
+  average voice, so different voices start to sound alike. Measured per
+  engine as **keep** (the share of the differences between voices that
+  survive cloning) and **alike** (how much two different voices' clones
+  resemble each other); `scripts/clone-diagnosis/pull.py`. Strongest on
+  Pocket Spanish and Portuguese, whose models learned from few voices.
 - **Voice gain** (#228, #233). The volume Pocket gives one voice on one
   engine, so every voice speaks at about the same loudness (−14 LUFS).
   Measured by the voice roster, never set by hand (`PocketVoiceGainData`).

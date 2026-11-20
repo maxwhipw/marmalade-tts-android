@@ -822,6 +822,21 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   clone. No scores (Max judges by ear). Output goes to the lab's gitignored
   `native-voices-lab/same-words.json` + `same-words/`. Character and donor
   audio stays in-house.
+- **Clone drift per language** (#239, `scripts/clone-diagnosis/`, write-up
+  `docs/research/clone-drift-239.md`): Pocket es and pt (and de, less)
+  pull clones toward their own average voice because Kyutai fine-tuned them
+  on few voices (es 77 LibriVox narrators and no polish, pt 30), not because
+  of our pipeline: the APK latent, `speaker_proj.npy`, layer 0 and the
+  prefilled cache keep voices as far apart on es as on fr, every bundle.json
+  sets the same inference settings, and on identical Spanish (and English)
+  text with the same voices, en/fr/it keep the voice and es/pt don't. Don't
+  chase it with temperature, EQ or app settings; the fix is retraining.
+  `pull.py` measures the drift from the roster's cached embeddings ("keep",
+  "alike" per engine); the roster's native-only impostor margin misses
+  German's drift. No ONNX `metadata_props` in any Pocket main model (only
+  `onnx.infer`). Each language's 6-layer transformer is unrelated to English's
+  (weight cosine ~0.05: distilled fresh), so weight distances don't measure
+  fine-tune drift; Hindi's export keeps attention fp32 (only its MLP is int8).
 - **Pocket voice sources** (#30 research, #38 shipped): v27 adds mary,
   rita, stephen, ramone (CC0 Kyutai Unmute donors `3973`,
   `spanish-limaperu`, `thepolishdane`, `floyd2026`; the published
