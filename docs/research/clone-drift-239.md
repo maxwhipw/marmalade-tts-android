@@ -257,3 +257,34 @@ BUNDLES holds the v35 downloads unpacked (`pocket-tts-<lang>/`: `speaker_proj.np
 `bos_before_voice.npy`, `flow_lm_main_int8_dyncache.onnx`, `text_conditioner.onnx`). The fp32
 checkpoints are Kyutai's `pocket-tts-without-voice-cloning` `languages/<lang>/model.safetensors`
 (bf16; `drift.py` reads them without torch). The run's numbers are in `docs/research/clone-drift-239/`.
+
+## Follow-up: pushing voices away from the average (#242)
+
+Next step 3, tried 2026-11-20 (Max said yes; retraining waits until after the release).
+`scripts/clone-diagnosis/push.py` moves each voice's mean latent further from the average of the
+75 shipped voices, `x'_t = x_t + (alpha - 1)(mu_v - mu)`, and leaves the frame-to-frame motion alone.
+W is linear, so this is the same push as one on each language's projected embeddings, and one
+adjusted latent serves every engine. If it ships, it ships as precomputed latents made in-house.
+
+15 voices from the native voices lab read their same-words text at temperature 0.3, seed 1:
+- es: yesid, chujus, andrea, rita, plus the Google voices arf_01523, pef_02121 and clm_02121;
+- pt: cadu, edresson, faber, jeff, tugao (the library has no Portuguese women);
+- de: kerstin, thorsten, mucky.
+
+Each was rendered at alpha 1 (today), 1.25, 1.5 and 2 (gatekeeper g503). The lab is
+`docs/design/push-from-mean-242-lab.html` (gitignored), with every card level-matched.
+
+Hints only; Max's ears decide. Mean ECAPA similarity to the original recording, today → ×1.25 →
+×1.5 → ×2:
+
+| language | today | ×1.25 | ×1.5 | ×2 |
+|---|---:|---:|---:|---:|
+| es | .61 | .62 | .59 | .58 |
+| pt | .45 | .46 | .47 | .45 |
+| de | .56 | .59 | .59 | .55 |
+
+- **Per voice**, the push helps some voices and hurts others: kerstin .59 → .68 at ×1.5, chujus
+  .63 → .69 at ×1.25, but rita .63 → .51 and andrea .69 → .64.
+- **Words:** Whisper's word errors don't rise at any alpha. tugao and arf_01523 have errors in
+  every version, today's included. No alpha garbles words by this measure.
+- **Every render** ended on EOS.
