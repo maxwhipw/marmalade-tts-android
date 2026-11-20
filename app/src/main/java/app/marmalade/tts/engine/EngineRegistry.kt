@@ -1,7 +1,6 @@
 package app.marmalade.tts.engine
 
 import app.marmalade.tts.data.CloudApiVoiceCatalog
-import app.marmalade.tts.data.PocketDevVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.SmallPocket
@@ -32,14 +31,13 @@ class EngineRegistry internal constructor(engines: List<TtsEngine>) {
     constructor(
         pocket: PocketEngine,
         pocketLanguages: PocketLanguageEngines,
-        pocketDev: PocketDevEngine,
         pocketSmall: PocketSmallEngine,
         vits: VitsDirectEngine,
         cloudApi: CloudApiEngine,
         buildTypeEngines: Set<@JvmSuppressWildcards TtsEngine>,
     ) : this(
         listOf(pocket) + pocketLanguages.all +
-            listOf(pocketDev, pocketSmall, vits, cloudApi) + buildTypeEngines,
+            listOf(pocketSmall, vits, cloudApi) + buildTypeEngines,
     )
 
     private val table: Map<String, TtsEngine> = engines.associateByTo(LinkedHashMap()) { it.engineName }
@@ -88,7 +86,6 @@ class EngineRegistry internal constructor(engines: List<TtsEngine>) {
         val ENGINE_NAMES: List<String> = listOf(
             PocketVoiceCatalog.ENGINE,
         ) + PocketLanguages.engineNames + listOf(
-            PocketDevVoiceCatalog.ENGINE,
             SmallPocket.ENGINE,
             VitsVoiceCatalog.ENGINE,
             CloudApiVoiceCatalog.ENGINE,

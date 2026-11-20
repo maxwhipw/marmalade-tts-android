@@ -226,7 +226,7 @@ object PocketLanguages {
     /**
      * True for English Pocket and every language: the engines that run the
      * production Pocket code, read expressiveness and credit their voices by
-     * key. Not the clean-reference developer twin.
+     * key. Not small Pocket (#219), which no routing ranks.
      */
     fun isPocket(engine: String): Boolean = engine == PocketVoiceCatalog.ENGINE || engine in engineNames
 }

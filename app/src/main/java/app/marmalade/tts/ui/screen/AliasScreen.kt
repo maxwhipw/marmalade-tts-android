@@ -95,7 +95,6 @@ import app.marmalade.tts.data.db.Effect
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.Expressiveness
 import app.marmalade.tts.data.SentencePause
-import app.marmalade.tts.data.PocketDevVoiceCatalog
 import app.marmalade.tts.data.SmallPocket
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VoicePath
@@ -1354,10 +1353,9 @@ private fun EnglishOnlyLanguageField() {
     )
 }
 
-/** Engines whose alias editor shows [EnglishOnlyLanguageField]: English Pocket and its developer siblings. */
+/** Engines whose alias editor shows [EnglishOnlyLanguageField]: English Pocket and small Pocket. */
 private val ENGLISH_ONLY_ENGINES: Set<String> = setOf(
     PocketVoiceCatalog.ENGINE,
-    PocketDevVoiceCatalog.ENGINE,
     SmallPocket.ENGINE,
 )
 

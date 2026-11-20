@@ -6,6 +6,7 @@ import app.marmalade.tts.data.RetiredKokoro
 import app.marmalade.tts.data.RetiredVoiceMove
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.VoiceAlias
+import app.marmalade.tts.engine.pocket.PocketVoiceLatents
 import app.marmalade.tts.install.EngineFilesDir
 import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.ui.screen.FakeAliasDao
@@ -27,10 +28,9 @@ class EngineFilesChangedTest {
     private val ramone = PocketVoiceCatalog.voiceId("ramone")
     private val mary = PocketVoiceCatalog.voiceId("mary")
 
-    /** English Pocket's files for [keys], as a download puts them on disk. */
-    private fun pocketVoices(vararg keys: String) {
-        val voices = File(files, "engines/${PocketVoiceCatalog.ENGINE}/voices").apply { mkdirs() }
-        keys.forEach { voices.resolve("$it.wav").writeText("x") }
+    /** [engine]'s download on disk: its speaker projection, which makes the APK's latents its voices (#203). */
+    private fun pocketDownload(engine: String = PocketVoiceCatalog.ENGINE) {
+        File(files, "engines/$engine").apply { mkdirs() }.resolve(PocketVoiceLatents.PROJECTION).writeText("x")
     }
 
     @After
@@ -40,12 +40,10 @@ class EngineFilesChangedTest {
 
     /**
      * #171: the card's "Download Pocket TTS" finishes the move at once, even
-     * after its OK. An English Kokoro man waits on Ramone with Javert meanwhile
-     * (a v21 download has only Alba and Javert).
+     * after its OK. An English Kokoro man waits on Ramone with Javert meanwhile.
      */
     @Test
     fun `a Pocket download moves a voice waiting on Ramone there, card dismissed or not`() = runTest {
-        pocketVoices("alba", "javert")
         val reader = VoiceAlias(
             id = "a1", name = "Reader", engine = PocketVoiceCatalog.ENGINE, voiceId = javert,
             speed = 1f, effectPreset = "none", createdAt = 0L,
@@ -62,7 +60,7 @@ class EngineFilesChangedTest {
         assertEquals(javert, aliases.getAll().first().single().voiceId)
         assertEquals(2, settings.pendingRetiredVoicePromotions.first().size)
 
-        pocketVoices("ramone")
+        pocketDownload()
         hook.onChanged(PocketVoiceCatalog.ENGINE)
 
         val moved = aliases.getAll().first().single()
@@ -76,7 +74,7 @@ class EngineFilesChangedTest {
     /** #173: the card's pack download (VITS already there, with its Ukrainian pack) moves a Mandarin voice to Chaowen. */
     @Test
     fun `a Chaowen pack install moves a voice waiting on it there`() = runTest {
-        pocketVoices("mary")
+        pocketDownload()
         val vits = File(files, "engines/${VitsVoiceCatalog.ENGINE}")
         File(vits, "packs/${VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id}").mkdirs()
         val chaowen = VitsVoiceCatalog.voiceId(VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id)
@@ -119,11 +117,11 @@ class EngineFilesChangedTest {
         val hook = engineFilesChanged(settings, aliases, EngineFilesDir { files })
 
         // Another engine arriving doesn't bring Kurage.
-        pocketVoices("mary")
+        pocketDownload()
         hook.onChanged(PocketVoiceCatalog.ENGINE)
         assertEquals(mary, aliases.getAll().first().single().voiceId)
 
-        File(files, "engines/${japanese.engine}/voices").apply { mkdirs() }.resolve("kurage.wav").writeText("x")
+        pocketDownload(japanese.engine)
         hook.onChanged(japanese.engine)
 
         val moved = aliases.getAll().first().single()

@@ -116,14 +116,8 @@
     <string name="engine_pocket_hi_license">CC-BY-4.0 model weights (Saryps Labs; Kyutai\'s Mimi codec), MIT runtime (onnxruntime-android); voices CC-BY-4.0 (AI4Bharat Rasa). No GPL components.</string>
     <string name="engine_pocket_ja_license">CC-BY-4.0 model weights (takuma104, from Kyutai\'s Pocket TTS), MIT runtime (onnxruntime-android); voices CC-BY-4.0 or their owners\' own terms. No GPL components.</string>
 
-    <!-- Developer-only diagnostic engine: English only, by design. -->
-    <string name="engine_pocket_dev_tagline" translatable="false">Diagnostic clean-room build of the Pocket TTS pipeline.</string>
-    <string name="engine_pocket_dev_desc" translatable="false">Diagnostic clean-room build of the Pocket TTS pipeline — same model + voices as the regular Pocket engine, but running through a deliberately perf-optimization-free Kotlin port of the upstream Python inference loop. Used to isolate which production optimization causes audio artefacts. Slower than the regular Pocket engine; install both side-by-side to A/B them.</string>
-    <string name="engine_pocket_dev_license" translatable="false">CC-BY-4.0 model weights, MIT model code + MIT runtime; voices CC0 / CC-BY-4.0. Diagnostic build — same bundle as Pocket TTS.</string>
-
     <!-- Pack-based VITS engine: prose stays untranslated, as it has since the
-         engine was developer-only (exactly as for the Pocket clean-reference
-         engine above). -->
+         engine was developer-only. -->
     <string name="engine_vits_tagline" translatable="false">A Chinese voice on Marmalade\'s own VITS runtime.</string>
     <string name="engine_vits_desc" translatable="false">Marmalade\'s own runtime for Piper-class VITS voices. Ships the Chinese voice Chaowen: a self-contained ~59 MB download with permissive weights and training data. Runs fully on your device.</string>
     <string name="engine_vits_license" translatable="false">Voice packs carry their own licenses. The Chinese Chaowen pack: MIT model weights (Piper voices) and CC0 training data, fine-tuned from a base model trained on Hi-Fi TTS (CC BY 4.0). No Piper runtime code.</string>

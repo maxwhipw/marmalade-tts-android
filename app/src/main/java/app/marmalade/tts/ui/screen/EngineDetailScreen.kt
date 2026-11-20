@@ -197,7 +197,8 @@ fun EngineDetailScreen(
             // installed (or update-available) engine's Configure button, so a
             // "Installed · 61.2 MB download" panel just repeated the card the
             // user tapped to get here.
-            // Usable, not up to date: an Outdated engine still speaks (#45).
+            // Usable, not up to date: an Outdated engine still speaks (#45),
+            // unless its update must be taken (#241).
             val isInstalled = installState.isUsableOnDisk
 
             // Pack-based engines lead with their packs: on VITS Marmalade the

@@ -21,8 +21,8 @@ class VoiceCreditsTest {
     }
 
     @Test
-    fun `every Pocket voice and its developer twin has a credit`() {
-        for (voice in PocketVoiceCatalog.voices + PocketDevVoiceCatalog.voices) {
+    fun `every Pocket voice and small Pocket's have a credit`() {
+        for (voice in PocketVoiceCatalog.voices + SmallPocket.voices) {
             assertNotNull(voice.id, VoiceCredits.forVoice(voice))
         }
     }

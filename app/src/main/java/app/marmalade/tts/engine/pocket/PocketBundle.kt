@@ -81,14 +81,7 @@ data class PocketBundle(
      */
     val modelRecommendedFramesAfterEos: Int?,
     /**
-     * The voices the download itself carries (`voices/<key>.wav` or
-     * `voice_cache/<key>.emb`). Empty from engines release v35 (#203): those
-     * downloads hold no voices, only the speaker projection that turns the
-     * APK's shared latents into this engine's voices ([PocketVoiceLatents]).
-     */
-    val predefinedVoices: List<String>,
-    /**
-     * ONNX filenames to load for each of the 5 graphs. Bundles built before
+     * ONNX filenames to load for each of the 4 graphs. Bundles built before
      * v0.3.0-alpha.7 omitted this block; in that case defaults preserve the
      * original `*_int8.onnx` convention so existing installs keep working
      * without re-download. The v0.3.0-alpha.7 "mixed" bundle declares this
@@ -140,14 +133,18 @@ data class PocketBundle(
     val mimiRingAxis: Int = MIMI_RING_AXIS,
 ) {
     /**
-     * Filenames for the 5 ONNX graphs the engine loads. Naming is variant-
+     * Filenames for the 4 ONNX graphs the engine loads. Naming is variant-
      * specific — e.g. the original int8 bundle uses `*_int8.onnx`, the
      * mixed bundle uses clean fp32 names for everything except `flow_lm_main`.
      */
     data class OnnxFiles(
         val textConditioner: String,
-        /** Null from engines release v35 (#203): no voice is encoded on the phone. */
-        val mimiEncoder: String?,
+        /**
+         * Whether the block names a voice encoder graph (a download before
+         * engines release v35, #203). No Pocket engine loads such a download
+         * (#241: the app carries no cloning capability).
+         */
+        val namesEncoder: Boolean,
         val mimiDecoder: String,
         val flowLmMain: String,
         val flowLmFlow: String,
@@ -225,9 +222,6 @@ data class PocketBundle(
                 } else {
                     json.getInt("model_recommended_frames_after_eos")
                 },
-                predefinedVoices = json.optJSONArray("predefined_voices")?.let { arr ->
-                    List(arr.length()) { i -> arr.getString(i) }
-                } ?: emptyList(),
                 onnxFiles = parseOnnxFiles(json.optJSONObject("onnx_files")),
                 quantizationVariant = json.optString("quantization_variant", "int8"),
                 flowLmStateManifest = parseManifest(json.getJSONArray("flow_lm_state_manifest")),
@@ -241,14 +235,14 @@ data class PocketBundle(
 
         /**
          * Parse the optional `onnx_files` block. Pre-v0.3.0-alpha.7 bundles
-         * omit it; we fall back to the original `*_int8.onnx` filenames so
-         * existing installs still load without redownload.
+         * omit it: the original `*_int8.onnx` filenames, encoder included, so
+         * such a download reads as holding one.
          */
         private fun parseOnnxFiles(obj: org.json.JSONObject?): OnnxFiles {
             if (obj == null) {
                 return OnnxFiles(
                     textConditioner = "text_conditioner_int8.onnx",
-                    mimiEncoder = "mimi_encoder_int8.onnx",
+                    namesEncoder = true,
                     mimiDecoder = "mimi_decoder_int8.onnx",
                     flowLmMain = "flow_lm_main_int8.onnx",
                     flowLmFlow = "flow_lm_flow_int8.onnx",
@@ -256,7 +250,7 @@ data class PocketBundle(
             }
             return OnnxFiles(
                 textConditioner = obj.getString("text_conditioner"),
-                mimiEncoder = if (obj.has("mimi_encoder")) obj.getString("mimi_encoder") else null,
+                namesEncoder = obj.keys().asSequence().any { "encoder" in it },
                 mimiDecoder = obj.getString("mimi_decoder"),
                 flowLmMain = obj.getString("flow_lm_main"),
                 flowLmFlow = obj.getString("flow_lm_flow"),

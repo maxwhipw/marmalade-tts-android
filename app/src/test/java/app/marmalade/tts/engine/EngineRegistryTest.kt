@@ -1,7 +1,6 @@
 package app.marmalade.tts.engine
 
 import app.marmalade.tts.data.CloudApiVoiceCatalog
-import app.marmalade.tts.data.PocketDevVoiceCatalog
 import app.marmalade.tts.data.SmallPocket
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
@@ -48,7 +47,7 @@ class EngineRegistryTest {
     fun `every engine the app can alias survives narrowing`() {
         val engines = listOf(
             PocketVoiceCatalog.ENGINE,
-            PocketDevVoiceCatalog.ENGINE,
+            SmallPocket.ENGINE,
             VitsVoiceCatalog.ENGINE,
             CloudApiVoiceCatalog.ENGINE,
         ) + PocketLanguages.engineNames
@@ -102,16 +101,15 @@ class EngineRegistryTest {
 
     @Test
     fun `system TTS never routes to the developer-only engine`() {
-        assertFalse(EngineRegistry.isSystemTtsEngine(PocketDevVoiceCatalog.ENGINE))
-        assertEquals(
-            EngineRegistry.DEFAULT_ENGINE,
-            EngineRegistry.systemTtsEngineNameFor("${PocketDevVoiceCatalog.ENGINE}:alba"),
-        )
-        // Nor to small Pocket while it's developer-only (#219). Everything
-        // else, cloud included, is a system-TTS engine.
+        // Small Pocket while it's developer-only (#219). Everything else,
+        // cloud included, is a system-TTS engine.
         assertFalse(EngineRegistry.isSystemTtsEngine(SmallPocket.ENGINE))
         assertEquals(
-            EngineRegistry.ENGINE_NAMES - PocketDevVoiceCatalog.ENGINE - SmallPocket.ENGINE,
+            EngineRegistry.DEFAULT_ENGINE,
+            EngineRegistry.systemTtsEngineNameFor(SmallPocket.voiceId("alba")),
+        )
+        assertEquals(
+            EngineRegistry.ENGINE_NAMES - SmallPocket.ENGINE,
             EngineRegistry.SYSTEM_TTS_ENGINE_NAMES,
         )
         assertTrue(EngineRegistry.isSystemTtsEngine(CloudApiVoiceCatalog.ENGINE))

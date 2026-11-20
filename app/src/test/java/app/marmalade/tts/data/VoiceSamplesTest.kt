@@ -69,7 +69,7 @@ class VoiceSamplesTest {
         val engines = VoiceSampleSet.voices.map { it.engine }.toSet()
         assertTrue(PocketVoiceCatalog.ENGINE in engines)
         assertTrue(PocketLanguages.all.all { it.engine in engines })
-        assertTrue("the developer twin previews live", PocketDevVoiceCatalog.ENGINE !in engines)
+        assertTrue("small Pocket previews live", SmallPocket.ENGINE !in engines)
         // Released packs only: Chaowen.
         assertEquals(setOf("zh-chaowen-medium"), VoiceSampleSet.voices.mapNotNull { VitsVoiceCatalog.packIdOf(it.id) }.toSet())
     }

@@ -137,8 +137,6 @@ object EngineProfiles {
     val DEFAULT_PROFILES: Map<String, Set<String>> = mapOf(
         "pocket-tts-en-v2026_04" to POCKET_DEFAULTS,
         *PocketLanguages.engineNames.map { it to POCKET_LANGUAGE_DEFAULTS }.toTypedArray(),
-        // Developer-only clean-room Pocket engine — same profile as production Pocket.
-        "pocket-tts-en-v2026_04-dev" to POCKET_DEFAULTS,
         // Small Pocket (#219): Kyutai's small English models read the same text as English Pocket.
         SmallPocket.ENGINE to POCKET_DEFAULTS,
         // VITS Marmalade: the checkpoints normalize nothing upstream, so

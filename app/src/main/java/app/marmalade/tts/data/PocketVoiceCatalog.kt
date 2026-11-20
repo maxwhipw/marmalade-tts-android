@@ -30,19 +30,19 @@ import app.marmalade.tts.data.db.VoiceMeta
  *
  * Pocket TTS is a different beast from the sherpa-onnx-backed engines:
  *  - It runs on Microsoft `onnxruntime-android` directly (no sherpa-onnx).
- *  - It uses a 5-graph pipeline (text conditioner + flow_lm + flow + mimi
- *    encoder + mimi decoder) with Latent Space Diffusion inference.
- *  - A voice is a `[numFrames, 1024]` embedding of a reference recording.
- *    Since engines release v35 (#203) the APK carries each voice as a
- *    shared latent and the download only the speaker projection that turns
- *    it into the embedding (`engine/pocket/PocketVoiceLatents`). Older
- *    downloads ship `voice_cache/<name>.emb` (v27–v34, issue #38) or the
- *    reference WAV in `voices/<name>.wav`, which the engine encodes through
- *    `mimi_encoder` and caches as an `.emb`.
+ *  - It runs a 4-graph pipeline on the phone (text conditioner + flow_lm +
+ *    flow + mimi decoder) with Latent Space Diffusion inference.
+ *  - A voice is a `[numFrames, 1024]` embedding of a consented reference
+ *    recording, made in-house. The APK carries each voice as a shared latent
+ *    and the download only the speaker projection that turns it into the
+ *    embedding (`engine/pocket/PocketVoiceLatents`, engines release v35,
+ *    #203). Nothing on the phone encodes audio into a voice (#241): older
+ *    downloads, which carried reference WAVs, `.emb`s and `mimi_encoder`,
+ *    speak nothing until updated.
  *
  * Voice IDs use the convention `"<engine>:<name>"`, where `<name>` is the
- * lowercase upstream voice key (also the bundle's `voices/<name>.wav`
- * filename). Display names are the capitalized form of the same key.
+ * lowercase upstream voice key. Display names are the capitalized form of the
+ * same key.
  */
 object PocketVoiceCatalog {
 

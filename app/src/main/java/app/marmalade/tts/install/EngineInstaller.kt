@@ -447,10 +447,17 @@ sealed class InstallState {
      * current catalog sha (every install since 1.0.0 writes one, so only
      * hand-sideloaded dirs lack it), and a sideloaded older layout then
      * fails the layout check and reads as Corrupt, not Outdated (#45).
+     *
+     * [usable] is false when the old files can't speak at all: a Pocket
+     * download from before engines release v35, whose voices came from its
+     * own clips and embeddings and which carries a voice encoder (#241: the
+     * app reads neither). The UI still offers the update, but nothing lists
+     * or routes to the engine until it's taken ([isUsableOnDisk]).
      */
     data class Outdated(
         val installedSha256: String?,
         val expectedSha256: String,
+        val usable: Boolean = true,
     ) : InstallState()
 }
 
@@ -1732,18 +1739,20 @@ open class EngineInstaller @Inject constructor(
         // before running the layout check. The structural check would
         // otherwise return Installed and hide the available update.
         val outdated = checkInstallMeta(descriptor.archive, dir)
-        if (outdated != null) return outdated
 
-        return when (descriptor.name) {
-            "pocket-tts-en-v2026_04", "pocket-tts-en-v2026_04-dev", in PocketLanguages.engineNames ->
+        val layout = when (descriptor.name) {
+            "pocket-tts-en-v2026_04", in PocketLanguages.engineNames ->
                 verifyPocketLayout(dir, PocketLanguages.defaultVoiceKeyFor(descriptor.name))
-            // No encoder may ship with the small models (#219, Max on #174).
-            SmallPocket.ENGINE -> verifyPocketLayout(dir, PocketVoiceFiles.DEFAULT_KEY, encoderAllowed = false)
+            SmallPocket.ENGINE -> verifyPocketLayout(dir, PocketVoiceFiles.DEFAULT_KEY)
             // Unknown engine — no layout we know how to verify. Treat as
             // corrupt so the UI steers the user to reinstall rather than
             // silently reporting a non-existent engine as Installed.
             else                       -> InstallState.Corrupt
         }
+        // An older download the engine can't speak from (a Pocket bundle before
+        // v35, #241) is still an update, not a damaged install: the update
+        // replaces it either way.
+        return outdated?.copy(usable = layout == InstallState.Installed) ?: layout
     }
 
     /**
@@ -1782,14 +1791,14 @@ open class EngineInstaller @Inject constructor(
 
     /**
      * Pocket TTS layout: the ONNX graphs bundle.json names + tokenizer.model +
-     * bos_before_voice.npy + bundle.json, and the voices: before engines
-     * release v35, a `voices/` WAV or `voice_cache/` embedding per predefined
-     * voice and the encoder; from v35 (#203), no voices and no encoder, just
-     * the speaker projection that turns the APK's shared latents into this
-     * engine's voices.
+     * bos_before_voice.npy + bundle.json, and the speaker projection that turns
+     * the APK's shared latents into this engine's voices (engines release v35,
+     * #203). No voice encoder may be there (#241, and #219 for the small
+     * models): a download from before v35 carries one, and its own voices,
+     * which the app no longer reads, so it can't speak.
      */
-    private fun verifyPocketLayout(dir: File, defaultVoiceKey: String, encoderAllowed: Boolean = true): InstallState {
-        // Always-present, variant-independent files. The 5 ONNX filenames are
+    private fun verifyPocketLayout(dir: File, defaultVoiceKey: String): InstallState {
+        // Always-present, variant-independent files. The 4 ONNX filenames are
         // variant-specific (declared in bundle.json's `onnx_files` block) and
         // checked separately below.
         val requiredFiles = listOf(
@@ -1805,11 +1814,10 @@ open class EngineInstaller @Inject constructor(
         val bundleSpec = runCatching {
             app.marmalade.tts.engine.pocket.PocketBundle.load(File(dir, "bundle.json"))
         }.getOrNull() ?: return InstallState.Corrupt
-        if (!encoderAllowed && PocketVoiceFiles.hasEncoder(dir, bundleSpec)) return InstallState.Corrupt
+        if (PocketVoiceFiles.hasEncoder(dir, bundleSpec)) return InstallState.Corrupt
         val onnxFiles = bundleSpec.onnxFiles
-        val onnxNames = listOfNotNull(
+        val onnxNames = listOf(
             onnxFiles.textConditioner,
-            onnxFiles.mimiEncoder,
             onnxFiles.mimiDecoder,
             onnxFiles.flowLmMain,
             onnxFiles.flowLmFlow,
@@ -1821,37 +1829,14 @@ open class EngineInstaller @Inject constructor(
         // At least the flow_lm_main file should be appreciably-sized — guards
         // against a truncated extraction where the headers landed but the body
         // didn't (sherpa's MIN_MODEL_BYTES analogue). flow_lm_main is the
-        // largest of the five graphs across all variants.
+        // largest of the four graphs across all variants.
         val mainOnnx = File(dir, onnxFiles.flowLmMain)
         if (mainOnnx.length() < MIN_MODEL_BYTES) return InstallState.Corrupt
 
-        // From v35 (#203) the voices are the APK's shared latents: a damaged
-        // projection leaves every voice unspeakable.
-        val projection = File(dir, PocketVoiceLatents.PROJECTION)
-        if (projection.exists() &&
-            !PocketVoiceLatents.projectionIsWhole(dir, bundleSpec.conditioningDim)
-        ) {
-            return InstallState.Corrupt
-        }
-        // The voices the bundle says it carries need their files: a WAV or a
-        // prepared embedding (the #175 shared voices ship only the latter),
-        // and the engine's default voice its WAV or, from v35, its shared
-        // latent (what PocketEngine's own install check asks for). Voices the
-        // catalog offers beyond the bundle's are not corruption, just not on
-        // this phone yet: the pickers list what's on disk (PocketVoiceFiles),
-        // and a newer bundle already shows as Outdated above. The upstream
-        // `cosette` (Expresso) and `jean` (EARS) voices are CC-BY-NC-4.0 and
-        // in no bundle since v21.
-        val defaultWav = File(dir, "voices/$defaultVoiceKey.wav").let { it.isFile && it.length() > 0L }
-        if (!defaultWav && !PocketVoiceLatents.has(dir, defaultVoiceKey)) return InstallState.Corrupt
-        for (name in bundleSpec.predefinedVoices) {
-            if (!PocketVoiceFiles.has(dir, name)) return InstallState.Corrupt
-            // An embedding-only voice can't be rebuilt: a damaged file needs a reinstall.
-            val embOnly = !File(dir, "voices/$name.wav").isFile
-            if (embOnly && !PocketVoiceFiles.embIsWhole(File(dir, "voice_cache/$name.emb"), bundleSpec.conditioningDim)) {
-                return InstallState.Corrupt
-            }
-        }
+        // The voices are the APK's shared latents times this projection (#203):
+        // without a whole one, no voice can be spoken.
+        if (!PocketVoiceLatents.projectionIsWhole(dir, bundleSpec.conditioningDim)) return InstallState.Corrupt
+        if (!PocketVoiceLatents.has(dir, defaultVoiceKey)) return InstallState.Corrupt
         return InstallState.Installed
     }
 
@@ -1907,7 +1892,7 @@ open class EngineInstaller @Inject constructor(
      * once to migrate. From the next install forward, the meta is recorded
      * correctly and future catalog updates surface as Outdated normally.
      */
-    private fun checkInstallMeta(archive: EngineArchive, dir: File): InstallState? {
+    private fun checkInstallMeta(archive: EngineArchive, dir: File): InstallState.Outdated? {
         val metaFile = File(dir, INSTALL_META_FILENAME)
         val expected = archive.sha256
         if (!metaFile.isFile) {

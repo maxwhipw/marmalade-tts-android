@@ -31,6 +31,5 @@ class EngineSpeedCapabilityTest {
     @Test
     fun `pocket cannot do speed natively`() {
         assertFalse(PocketEngine(ctx, settings).supportsNativeSpeed)
-        assertFalse(PocketDevEngine(ctx).supportsNativeSpeed)
     }
 }

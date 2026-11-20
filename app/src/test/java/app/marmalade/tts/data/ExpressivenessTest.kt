@@ -14,9 +14,9 @@ import org.junit.Test
 class ExpressivenessTest {
 
     @Test
-    fun `applies to Pocket and its developer twin only`() {
+    fun `applies to Pocket and small Pocket only`() {
         assertTrue(Expressiveness.appliesTo(PocketVoiceCatalog.ENGINE))
-        assertTrue(Expressiveness.appliesTo(PocketDevVoiceCatalog.ENGINE))
+        assertTrue(Expressiveness.appliesTo(SmallPocket.ENGINE))
 
         for (engine in listOf(
             VitsVoiceCatalog.ENGINE,

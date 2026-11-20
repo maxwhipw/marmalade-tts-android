@@ -1,6 +1,8 @@
 package app.marmalade.tts.install
 
 import app.marmalade.tts.R
+import app.marmalade.tts.engine.pocket.PocketVoiceLatents
+import app.marmalade.tts.engine.pocket.PocketVoiceLatentsTest
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -84,7 +86,7 @@ class EngineInstallerTest {
         assertTrue("engine dir should exist after install", engineDir.isDirectory)
         // Spot-check a few extracted files.
         assertTrue(File(engineDir, "flow_lm_main.onnx").length() >= 1L * 1024L * 1024L)
-        assertEquals("voice-alba", File(engineDir, "voices/alba.wav").readText())
+        assertEquals("tokenizer", File(engineDir, "tokenizer.model").readText())
         assertTrue(File(engineDir, "bundle.json").isFile)
         // Scratch dir + archive scratch cleaned up.
         assertFalse(File(filesDir, "engines/${descriptor.name}.tmp").exists())
@@ -238,8 +240,56 @@ class EngineInstallerTest {
         stageBundleLayout(dir)
         assertEquals(InstallState.Installed, installer.verifyAgainst(descriptor))
 
-        File(dir, "voices/alba.wav").delete()
-        assertEquals("no default voice is Corrupt", InstallState.Corrupt, installer.verifyAgainst(descriptor))
+        File(dir, PocketVoiceLatents.PROJECTION).delete()
+        assertEquals("no speaker projection is Corrupt", InstallState.Corrupt, installer.verifyAgainst(descriptor))
+        File(dir, PocketVoiceLatents.PROJECTION).writeText("damaged")
+        assertEquals("a damaged projection is Corrupt", InstallState.Corrupt, installer.verifyAgainst(descriptor))
+    }
+
+    /**
+     * #241: the app distributes no cloning capability. A Pocket download from
+     * before engines release v35 (its own clips and embeddings, a voice
+     * encoder, no speaker projection) can't speak: it is an update that must
+     * be taken, not usable meanwhile; a current one with an encoder is Corrupt.
+     */
+    @Test
+    fun aPreV35PocketDownloadIsAnUpdateThatMustBeTaken() = runTest {
+        val descriptor = stageBundle(BUNDLE_LAYOUT)
+        val dir = File(filesDir, "engines/${descriptor.name}").apply { mkdirs() }
+        for ((name, bytes) in V34_LAYOUT) File(dir, name).apply { parentFile!!.mkdirs() }.writeBytes(bytes)
+        File(dir, ".install_meta.json").writeText("""{"archive_sha256": "${"0".repeat(64)}"}""")
+
+        val state = installer.verifyAgainst(descriptor)
+        assertTrue("expected Outdated, got $state", state is InstallState.Outdated)
+        assertFalse((state as InstallState.Outdated).usable)
+        assertFalse(state.isUsableOnDisk)
+
+        // The update path replaces it with the v35 layout, which speaks.
+        assertTrue(installer.install(descriptor) {}.isSuccess)
+        assertEquals(InstallState.Installed, installer.verifyAgainst(descriptor))
+        assertFalse(File(dir, "mimi_encoder.onnx").exists())
+        assertFalse(File(dir, "voice_cache").exists())
+    }
+
+    @Test
+    fun anOutdatedV35DownloadStaysUsable() = runTest {
+        val descriptor = stageBundle(BUNDLE_LAYOUT)
+        val dir = File(filesDir, "engines/${descriptor.name}").apply { mkdirs() }
+        stageBundleLayout(dir)
+        File(dir, ".install_meta.json").writeText("""{"archive_sha256": "${"0".repeat(64)}"}""")
+        val state = installer.verifyAgainst(descriptor)
+        assertTrue("expected Outdated, got $state", state is InstallState.Outdated)
+        assertTrue(state.isUsableOnDisk)
+    }
+
+    @Test
+    fun aCurrentPocketDownloadHoldingAnEncoderIsCorrupt() = runTest {
+        val descriptor = engineDescriptor(name = ENGINE_NAME, url = "https://test/pocket-tts-en.tar.gz", archiveBytes = ByteArray(0))
+        val dir = File(filesDir, "engines/${descriptor.name}").apply { mkdirs() }
+        stageBundleLayout(dir)
+        assertEquals(InstallState.Installed, installer.verifyAgainst(descriptor))
+        File(dir, "mimi_encoder.onnx").writeText("x")
+        assertEquals(InstallState.Corrupt, installer.verifyAgainst(descriptor))
     }
 
     @Test
@@ -272,19 +322,19 @@ class EngineInstallerTest {
     fun reinstallReplacesPreviousFilesAtomically() = runTest {
         // First install.
         val v1Layout = BUNDLE_LAYOUT.toMutableMap().apply {
-            this["voices/alba.wav"] = "v1".toByteArray()
+            this["tokenizer.model"] = "v1".toByteArray()
         }
         val v1Descriptor = stageBundle(v1Layout)
         val first = installer.install(v1Descriptor) {}
         assertTrue("first install should succeed, got $first", first.isSuccess)
         assertEquals(
             "v1",
-            File(filesDir, "engines/${v1Descriptor.name}/voices/alba.wav").readText(),
+            File(filesDir, "engines/${v1Descriptor.name}/tokenizer.model").readText(),
         )
 
         // Second install with new content at the same URL.
         val v2Layout = BUNDLE_LAYOUT.toMutableMap().apply {
-            this["voices/alba.wav"] = "v2 fresh".toByteArray()
+            this["tokenizer.model"] = "v2 fresh".toByteArray()
         }
         val v2Archive = buildArchive(v2Layout, archiveRootName = ARCHIVE_ROOT)
         fetcher.payloads[v1Descriptor.archive.url] = v2Archive
@@ -301,7 +351,7 @@ class EngineInstallerTest {
 
         assertEquals(
             "v2 fresh",
-            File(filesDir, "engines/${v1Descriptor.name}/voices/alba.wav").readText(),
+            File(filesDir, "engines/${v1Descriptor.name}/tokenizer.model").readText(),
         )
         // Native handle was released before the reinstall touched the
         // existing engine dir.
@@ -312,23 +362,22 @@ class EngineInstallerTest {
     }
 
     /**
-     * Issue #38: a Pocket voice embedding (`voice_cache/<voice>.emb`) belongs
-     * to one weights version. An update must never leave the old install's
-     * cache next to the new weights: a file the app wrote itself is gone, and
-     * one the new archive ships is the archive's.
+     * Issue #38: an update replaces the whole directory. No file of the old
+     * install survives next to the new weights (#241: an older download's
+     * encoder and voice files go with it); a file the new archive ships is the
+     * archive's.
      */
     @Test
     fun anUpdateLeavesNoFileFromTheOldInstallBehind() = runTest {
         val v1Descriptor = stageBundle(BUNDLE_LAYOUT)
         assertTrue(installer.install(v1Descriptor) {}.isSuccess)
         val dir = File(filesDir, "engines/${v1Descriptor.name}")
-        // Written by the app under the old weights, as PocketEngine does on first use.
         File(dir, "voice_cache").mkdirs()
-        File(dir, "voice_cache/alba.emb").writeText("old weights")
         File(dir, "voice_cache/mary.emb").writeText("old weights")
+        File(dir, "stray.txt").writeText("old")
 
         val v2Archive = buildArchive(
-            BUNDLE_LAYOUT + ("voice_cache/alba.emb" to "shipped with v2".toByteArray()),
+            BUNDLE_LAYOUT + ("NOTICE.md" to "shipped with v2".toByteArray()),
             archiveRootName = ARCHIVE_ROOT,
         )
         fetcher.payloads[v1Descriptor.archive.url] = v2Archive
@@ -338,8 +387,9 @@ class EngineInstallerTest {
         )
         assertTrue(installer.install(v2Descriptor) {}.isSuccess)
 
-        assertEquals("shipped with v2", File(dir, "voice_cache/alba.emb").readText())
-        assertFalse("the old install's own cache file must not survive", File(dir, "voice_cache/mary.emb").exists())
+        assertEquals("shipped with v2", File(dir, "NOTICE.md").readText())
+        assertFalse("the old install's files must not survive", File(dir, "voice_cache").exists())
+        assertFalse(File(dir, "stray.txt").exists())
     }
 
     @Test
@@ -383,7 +433,7 @@ class EngineInstallerTest {
         // The previously-working engine must survive the failed update.
         val engineDir = File(filesDir, "engines/${v1Descriptor.name}")
         assertTrue("engine dir should survive a failed update", engineDir.isDirectory)
-        assertEquals("voice-alba", File(engineDir, "voices/alba.wav").readText())
+        assertEquals("tokenizer", File(engineDir, "tokenizer.model").readText())
         assertEquals(InstallState.Installed, installer.verifyAgainst(v1Descriptor))
     }
 
@@ -886,32 +936,51 @@ class EngineInstallerTest {
 
         /**
          * Synthetic English Pocket payload that passes the post-install
-         * verification: a parseable bundle.json, the graphs it names
-         * (flow_lm_main over the 1 MB MIN_MODEL_BYTES floor), the tokenizer,
-         * the BOS embedding and the default voice's WAV.
+         * verification, laid out like an engines release v35 download: a
+         * parseable bundle.json, the graphs it names (flow_lm_main over the
+         * 1 MB MIN_MODEL_BYTES floor), the tokenizer, the BOS embedding and
+         * the speaker projection; no voices, no encoder.
          */
         internal val BUNDLE_LAYOUT: Map<String, ByteArray> = buildMap {
             put(
                 "bundle.json",
                 """{"sample_rate": 24000, "frame_rate": 12.5, "samples_per_frame": 1920, "latent_dim": 32,
                 "conditioning_dim": 4, "max_token_per_chunk": 50, "model_recommended_frames_after_eos": null,
-                "predefined_voices": ["alba"],
-                "onnx_files": {"text_conditioner": "text_conditioner.onnx", "mimi_encoder": "mimi_encoder.onnx",
+                "speaker_projection": "speaker_proj.npy",
+                "onnx_files": {"text_conditioner": "text_conditioner.onnx",
                 "mimi_decoder": "mimi_decoder.onnx", "flow_lm_main": "flow_lm_main.onnx",
                 "flow_lm_flow": "flow_lm_flow.onnx"},
                 "flow_lm_state_manifest": [], "mimi_state_manifest": []}""".toByteArray(),
             )
             put("tokenizer.model", "tokenizer".toByteArray())
             put("bos_before_voice.npy", "bos".toByteArray())
-            for (graph in listOf("text_conditioner", "mimi_encoder", "mimi_decoder", "flow_lm_flow")) {
+            for (graph in listOf("text_conditioner", "mimi_decoder", "flow_lm_flow")) {
                 put("$graph.onnx", graph.toByteArray())
             }
             // 1.1 MB so it clears the MIN_MODEL_BYTES floor. Bytes don't
             // matter — the installer only checks the archive's sha, not the
             // graphs' contents.
             put("flow_lm_main.onnx", ByteArray(1_100_000) { (it and 0xFF).toByte() })
-            // The engine's default voice (PocketLanguages.defaultVoiceKeyFor).
+            // The voices are the APK's latents times this (#203).
+            put(PocketVoiceLatents.PROJECTION, PocketVoiceLatentsTest.npy(intArrayOf(32, 4), FloatArray(32 * 4)))
+        }
+
+        /**
+         * A pre-v35 download (1.3.x's): the same graphs plus `mimi_encoder`,
+         * the default voice's WAV and every voice's embedding, no projection.
+         */
+        internal val V34_LAYOUT: Map<String, ByteArray> = buildMap {
+            putAll(BUNDLE_LAYOUT - PocketVoiceLatents.PROJECTION)
+            put(
+                "bundle.json",
+                String(BUNDLE_LAYOUT.getValue("bundle.json"))
+                    .replace("\"speaker_projection\": \"speaker_proj.npy\",", "\"predefined_voices\": [\"alba\"],")
+                    .replace("\"onnx_files\": {", "\"onnx_files\": {\"mimi_encoder\": \"mimi_encoder.onnx\", ")
+                    .toByteArray(),
+            )
+            put("mimi_encoder.onnx", "mimi_encoder".toByteArray())
             put("voices/alba.wav", "voice-alba".toByteArray())
+            put("voice_cache/alba.emb", "emb".toByteArray())
         }
     }
 }

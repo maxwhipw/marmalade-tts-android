@@ -231,10 +231,6 @@ object EngineCatalog {
     // Unpacked sizes (sum of file sizes after tar extraction). Compute via
     //   find <extracted-dir> -type f -exec stat -c %s {} + | awk '{s+=$1} END {print s}'
     // The Pocket bundles' sizes come from their build (PocketBundleReleases).
-    // The clean-reference dev engine still pins the older 8-voice v10 archive;
-    // this is v27's installed size (2026-04 weights, ~6 MB smaller). It's
-    // developer-only, so the small estimate drift is immaterial.
-    private const val POCKET_TTS_DEV_INSTALLED_SIZE_BYTES: Long = 224_998_077L
 
     /**
      * Pocket TTS English (`pocket-tts-en-v2026_09-mixed`, engines release
@@ -287,7 +283,9 @@ object EngineCatalog {
      * Engines release v35 (#203) carries no voices and no encoder: the APK
      * has every voice's shared latent, and the download just this model's
      * speaker projection (`speaker_proj.npy`), ~50 MB less. A v34 or older
-     * install keeps speaking from its own `voice_cache/` until updated.
+     * install speaks nothing until updated (#241: the app reads no voice a
+     * download carries and loads no download holding an encoder; it shows
+     * as an update that must be taken, [InstallState.Outdated.usable]).
      *
      * Licensing: the Kyutai model **code** is MIT (not Apache-2.0) and its
      * **weights** are CC-BY-4.0 (huggingface.co/kyutai/pocket-tts). Each
@@ -425,43 +423,6 @@ object EngineCatalog {
     )
 
     /**
-     * Pocket TTS Clean Reference (`pocket-tts-en-v2026_04-dev`) — the
-     * same bundle as [POCKET_TTS_EN], installed to its own directory,
-     * driven by [app.marmalade.tts.engine.PocketDevEngine] which is a
-     * deliberately perf-free port of upstream `pocket_tts/models/
-     * tts_model.py`. Used to A/B against the production [POCKET_TTS_EN]
-     * inference path for diagnostics (the chunk-start artefact saga,
-     * P-AC). Developer-only so regular users aren't tempted to install
-     * a slower diagnostic engine; the two installs live side-by-side
-     * and can be installed/uninstalled independently. F-Droid only: the
-     * regular Pocket ships on both flavors (Max, 2026-10-09, issue #29),
-     * this diagnostic twin stays off Play.
-     */
-    private val POCKET_TTS_EN_DEV: EngineDescriptor = EngineDescriptor(
-        name = "pocket-tts-en-v2026_04-dev",
-        displayName = "Pocket TTS Clean",
-        releaseName = "Pocket TTS — Clean Reference",
-        descriptionRes = R.string.engine_pocket_dev_desc,
-        downloadSizeBytes = 98_264_623L,
-        installedSizeBytes = POCKET_TTS_DEV_INSTALLED_SIZE_BYTES,
-        isRecommended = false,
-        developerOnly = true,
-        archive = EngineArchive(
-            url = "https://github.com/maxwhipw/marmalade-tts-android-engines/releases/download/v10/pocket-tts-en-v2026_04-mixed.tar.bz2",
-            sha256 = "d4faf0e09e2c0f3f0f97221670e193893e5aa8f17e3812fb54ed3ef13fffc2f1",
-            sizeBytes = 98_264_623L,
-            archiveRoot = "pocket-tts-en/",
-        ),
-        licenseNotice = "LICENSES/pocket-tts.md",
-        licenseSummaryRes = R.string.engine_pocket_dev_license,
-        taglineRes = R.string.engine_pocket_dev_tagline,
-        speedTier = SpeedTier.HEAVY,
-        quality = QualityGrade.EXCELLENT,
-        languageCodes = listOf("en"),
-        fdroidOnly = true,
-    )
-
-    /**
      * Small Pocket ([SmallPocket], #219): one of Kyutai's small English Pocket
      * models, run by the production PocketEngine, the size [SmallPocket.SIZE]
      * picks. Developer-only and F-Droid-only while Max decides the size, the
@@ -567,7 +528,6 @@ object EngineCatalog {
     val all: List<EngineDescriptor> = listOf(
         POCKET_TTS_EN,
     ) + POCKET_TTS_LANGUAGES + listOf(
-        POCKET_TTS_EN_DEV,
         POCKET_TTS_EN_SMALL,
         VITS_MARMALADE,
     )

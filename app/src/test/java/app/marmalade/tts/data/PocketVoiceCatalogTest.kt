@@ -82,22 +82,4 @@ class PocketVoiceCatalogTest {
             assertEquals(gender, byKey.getValue(key).gender)
         }
     }
-
-    @Test
-    fun `the developer twin lists only the offered voices its v10 archive holds`() {
-        assertEquals(
-            listOf("alba", "javert").map(PocketDevVoiceCatalog::voiceId),
-            PocketDevVoiceCatalog.voices.map { it.id },
-        )
-    }
-
-    @Test
-    fun `the developer twin retires the VCTK voices onto production Pocket's Mary, having no woman's voice (#198)`() {
-        for (key in PocketVoiceCatalog.VCTK_VOICE_KEYS) {
-            assertEquals(
-                PocketVoiceCatalog.voiceId("mary"),
-                PocketDevVoiceCatalog.retiredVoices[PocketDevVoiceCatalog.voiceId(key)],
-            )
-        }
-    }
 }

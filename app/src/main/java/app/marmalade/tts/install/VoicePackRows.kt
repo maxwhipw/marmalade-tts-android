@@ -26,10 +26,12 @@ package app.marmalade.tts.install
  * [InstallState.Outdated] counts: it means the archive was re-published since
  * the install, not that the installed copy is broken — the UI offers an update
  * and the voices keep working in the meantime. Hiding those voices from the
- * picker would be a worse lie than listing them.
+ * picker would be a worse lie than listing them. Except an update that must be
+ * taken ([InstallState.Outdated.usable] false, #241: a Pocket download from
+ * before v35), whose files can't speak.
  */
 val InstallState.isUsableOnDisk: Boolean
-    get() = this is InstallState.Installed || this is InstallState.Outdated
+    get() = this is InstallState.Installed || (this is InstallState.Outdated && usable)
 
 /**
  * One pack as the pack-management list renders it: the catalog entry plus its

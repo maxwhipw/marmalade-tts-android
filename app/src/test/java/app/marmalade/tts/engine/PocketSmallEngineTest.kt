@@ -77,12 +77,4 @@ class PocketSmallEngineTest {
         File(dir, "voice.onnx").writeText("x")
         assertFalse(engine().isInstalled())
     }
-
-    @Test
-    fun `English Pocket may still carry an encoder`() {
-        // The guard is small Pocket's alone: a v34 English download still has one.
-        val english = PocketEngine(ctx, SettingsRepository(NoOpPreferencesDataStore), SmallPocket.ENGINE)
-        File(dir, "mimi_encoder.onnx").writeText("x")
-        assertTrue(english.isInstalled())
-    }
 }

@@ -22,8 +22,8 @@ internal data class PocketVoiceLatent(val offset: Long, val frames: Int)
  * ([PROJECTION]). Nothing on the phone runs the encoder, and a voice change
  * is an app update, never a new download.
  *
- * A download from before engines release v35 has no [PROJECTION]: its voices
- * come from its own `voice_cache/<key>.emb` (or WAV), as before.
+ * A download from before engines release v35 has no [PROJECTION] and speaks
+ * no voice until updated (#241: these precomputed voices are the only ones).
  */
 internal object PocketVoiceLatents {
 
@@ -32,9 +32,16 @@ internal object PocketVoiceLatents {
     /** A download's speaker projection: float32 `[DIM, conditioningDim]`, row-major. */
     const val PROJECTION: String = "speaker_proj.npy"
 
+    /**
+     * The voices with a latent in the APK. Only tests change it, to model a
+     * voice this build carries no latent for (a withheld one, a default
+     * voice whose donor left): a download can no longer lack a single voice.
+     */
+    internal var keys: Set<String> = PocketVoiceLatentsData.voices.keys
+
     /** Whether [key] has a shared latent and [engineDir] the projection that makes it this engine's voice. */
     fun has(engineDir: File, key: String): Boolean =
-        key in PocketVoiceLatentsData.voices && File(engineDir, PROJECTION).let { it.isFile && it.length() > 0L }
+        key in keys && File(engineDir, PROJECTION).let { it.isFile && it.length() > 0L }
 
     /**
      * Whether [engineDir]'s projection is whole: a readable float32 `.npy` of

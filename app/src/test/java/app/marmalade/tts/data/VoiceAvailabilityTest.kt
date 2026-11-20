@@ -169,8 +169,8 @@ class VoiceAvailabilityTest {
         // One rule for all three pickers (full-screen picker, alias editor,
         // onboarding): a diagnostic engine left installed and a staged VITS
         // pack are visible only in developer mode; a voice not on disk never is.
-        val dev = PocketDevVoiceCatalog.ENGINE
-        val devVoice = row(dev, "$dev:alba")
+        val dev = SmallPocket.ENGINE
+        val devVoice = row(dev, SmallPocket.voiceId("alba"))
         val chaowen = vitsRow(zh)
         val staged = vitsRow("$uk#0")
         val assets = InstalledVoiceAssets(
@@ -197,8 +197,8 @@ class VoiceAvailabilityTest {
         // A developer-mode flag carried over from F-Droid data must not make
         // a leftover diagnostic engine pickable on Play, where the toggle to
         // turn it off is hidden.
-        val dev = PocketDevVoiceCatalog.ENGINE
-        val devVoice = row(dev, "$dev:alba")
+        val dev = SmallPocket.ENGINE
+        val devVoice = row(dev, SmallPocket.voiceId("alba"))
         val assets = InstalledVoiceAssets(engines = setOf(dev, de), packs = emptySet())
 
         assertEquals(
@@ -230,14 +230,14 @@ class VoiceAvailabilityTest {
 
     @Test
     fun playOffersPocketsVoicesButNeverAnFdroidOnlyEnginesVoices() {
-        // Pocket ships on both flavors (issue #29). Its developer twin is
+        // Pocket ships on both flavors (issue #29). Small Pocket is
         // fdroidOnly: hidden from every user-facing list on Play, developer
         // mode or not, including voices left on disk by carried-over
         // F-Droid data.
         val pocket = PocketVoiceCatalog.ENGINE
-        val pocketDev = PocketDevVoiceCatalog.ENGINE
+        val pocketDev = SmallPocket.ENGINE
         val pocketVoice = row(pocket, "$pocket:javert")
-        val devVoice = row(pocketDev, "$pocketDev:javert")
+        val devVoice = row(pocketDev, SmallPocket.voiceId("javert"))
         val assets = InstalledVoiceAssets(
             engines = setOf(pocket, pocketDev, de),
             packs = emptySet(),
@@ -280,13 +280,14 @@ class VoiceAvailabilityTest {
     }
 
     @Test
-    fun theDeveloperTwinsOwnVoicesFollowItsEngine() {
-        // The twin isn't one of the Pocket engines judged per file, so its
-        // rows never meet the catalog check above.
-        val dev = PocketDevVoiceCatalog.ENGINE
+    fun smallPocketsVoicesFollowItsEngine() {
+        // Small Pocket isn't one of the Pocket engines judged per file (its
+        // voices are the APK's latents), so its rows never meet the catalog
+        // check above.
+        val dev = SmallPocket.ENGINE
         val assets = InstalledVoiceAssets(engines = setOf(dev), pocketVoices = emptySet())
-        assertTrue(PocketDevVoiceCatalog.voices.isNotEmpty())
-        for (voice in PocketDevVoiceCatalog.voices) assertTrue(voice.id, isVoiceAvailable(voice, assets))
-        assertFalse(isVoiceAvailable(PocketDevVoiceCatalog.voices.first(), InstalledVoiceAssets()))
+        assertTrue(SmallPocket.voices.isNotEmpty())
+        for (voice in SmallPocket.voices) assertTrue(voice.id, isVoiceAvailable(voice, assets))
+        assertFalse(isVoiceAvailable(SmallPocket.voices.first(), InstalledVoiceAssets()))
     }
 }

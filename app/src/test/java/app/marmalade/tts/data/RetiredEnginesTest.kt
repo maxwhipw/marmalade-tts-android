@@ -224,12 +224,21 @@ class RetiredEnginesTest {
     }
 
     @Test
-    fun `the clean Pocket twin retires the same voices under its own ids`() {
+    fun `the removed Pocket developer twin moves onto English Pocket and its download goes (#241)`() = runTest {
+        val twin = RetiredPocketDev.ENGINE
+        val aliases = FakeAliasDao(listOf(alias("clean", "$twin:javert"), alias("vctk", "$twin:eponine")))
+        val voices = MemoryVoiceDao(listOf(voice("$twin:javert"), voice(PocketVoiceCatalog.voiceId("javert"))))
+        val settings = FakeSettings("$twin:alba")
+        // What start-up runs: the engine move, then the voice retirements.
+        migrateRetiredEngines(mapOf(twin to PocketVoiceCatalog.ENGINE), aliases, voices, settings)
+        migrateRetiredVoices(allRetiredVoices, aliases, voices, settings)
         assertEquals(
-            mapOf(PocketDevVoiceCatalog.voiceId("marius") to PocketDevVoiceCatalog.voiceId("alba")),
-            PocketDevVoiceCatalog.retiredVoices.filterKeys { it.endsWith(":marius") },
+            mapOf("clean" to PocketVoiceCatalog.voiceId("javert"), "vctk" to PocketVoiceCatalog.voiceId("mary")),
+            aliases.getAll().first().associate { it.id to it.voiceId },
         )
-        assertEquals(PocketVoiceCatalog.retiredVoices.size, PocketDevVoiceCatalog.retiredVoices.size)
+        assertEquals(PocketVoiceCatalog.voiceId("alba"), settings.defaultVoiceId.first())
+        assertEquals(listOf(PocketVoiceCatalog.voiceId("javert")), voices.rows.value.map { it.id })
+        assertTrue(twin in RetiredEngineFiles.ENGINES)
     }
 
     // -- Kokoro leaves for other engines (#171) -----------------------------
@@ -403,7 +412,7 @@ class RetiredEnginesTest {
         fun genderOf(voiceId: String): String? {
             val engine = voiceId.substringBefore(':')
             return when {
-                PocketLanguages.isPocket(engine) || engine == PocketDevVoiceCatalog.ENGINE || engine == SmallPocket.ENGINE ->
+                PocketLanguages.isPocket(engine) || engine == SmallPocket.ENGINE ->
                     requireNotNull(SharedVoices.byKey(voiceId.substringAfter(':'))) { "unknown voice $voiceId" }.gender
                 else -> null // Chaowen: one speaker for all of Mandarin (#173)
             }
@@ -415,8 +424,8 @@ class RetiredEnginesTest {
         assertEquals(4, kittenWomen.size)
         // Pocket's VCTK voices are women's (seeded "female", ~214/164/211 Hz, until #160), on every engine that had them.
         val vctkWomen = allRetirements.filterKeys { it.substringAfter(':') in PocketVoiceCatalog.VCTK_VOICE_KEYS }
-        // English Pocket, its developer twin, small Pocket (#219) and the Kyutai languages.
-        assertEquals(3 * (3 + PocketLanguages.all.count { it.ownVoices.isEmpty() }), vctkWomen.size)
+        // English Pocket, small Pocket (#219) and the Kyutai languages.
+        assertEquals(3 * (2 + PocketLanguages.all.count { it.ownVoices.isEmpty() }), vctkWomen.size)
         for ((from, retirement) in kokoroWomen + kittenWomen + vctkWomen) {
             for (to in listOf(retirement.target) + retirement.fallbacks) {
                 assertTrue("$from may resolve to $to", genderOf(to) != "male")
@@ -642,7 +651,7 @@ class RetiredEnginesTest {
     @Test
     fun `every catalog's retired voices are applied at start`() {
         assertEquals(
-            PocketVoiceCatalog.retiredVoices + PocketDevVoiceCatalog.retiredVoices + SmallPocket.retiredVoices +
+            PocketVoiceCatalog.retiredVoices + SmallPocket.retiredVoices +
                 PocketLanguages.all.flatMap { it.retiredVoices.entries }.associate { it.toPair() } +
                 VitsVoiceCatalog.retiredVoices + RetiredKokoro.retirements.mapValues { it.value.target } +
                 RetiredKitten.retirements.mapValues { it.value.target },
@@ -650,7 +659,7 @@ class RetiredEnginesTest {
         )
         // Every replacement is a voice its catalog still offers.
         val offered = (
-            PocketVoiceCatalog.voices + PocketDevVoiceCatalog.voices + SmallPocket.voices +
+            PocketVoiceCatalog.voices + SmallPocket.voices +
                 PocketLanguages.all.flatMap { it.voices } + VitsVoiceCatalog.voices
             ).map { it.id }.toSet()
         for ((from, to) in allRetiredVoices) {
@@ -661,10 +670,13 @@ class RetiredEnginesTest {
 
     // -- voices retired for consent (#160) --------------------------------
 
-    /** The 36 voices Max dropped on 2026-11-09, under every engine id they had. */
+    /**
+     * The 36 voices Max dropped on 2026-11-09, under every engine id they have
+     * (the developer twin's went with it in #241: [migrateRetiredEngines]).
+     */
     private val consentDropped: Set<String> = buildSet {
         val vctk = listOf("azelma", "eponine", "fantine")
-        vctk.forEach { add(PocketVoiceCatalog.voiceId(it)); add(PocketDevVoiceCatalog.voiceId(it)) }
+        vctk.forEach { add(PocketVoiceCatalog.voiceId(it)) }
         // Hindi and Japanese (#172) never had English Pocket's voices.
         PocketLanguages.all.filter { it.ownVoices.isEmpty() }.forEach { language -> vctk.forEach { add(language.voiceId(it)) } }
         listOf(
@@ -677,8 +689,8 @@ class RetiredEnginesTest {
 
     @Test
     fun `after an upgrade no dropped voice is offered on either flavor, developer mode or not`() = runTest {
-        assertEquals(3 * (2 + PocketLanguages.all.count { it.ownVoices.isEmpty() }) + 23 + 10, consentDropped.size)
-        val seeded = PocketVoiceCatalog.voices + PocketDevVoiceCatalog.voices +
+        assertEquals(3 * (1 + PocketLanguages.all.count { it.ownVoices.isEmpty() }) + 23 + 10, consentDropped.size)
+        val seeded = PocketVoiceCatalog.voices +
             PocketLanguages.all.flatMap { it.voices } + VitsVoiceCatalog.voices
         // An install from before #160: the dropped voices' rows are still there.
         val voices = MemoryVoiceDao(seeded + consentDropped.map(::voice))
@@ -688,7 +700,7 @@ class RetiredEnginesTest {
         val assets = InstalledVoiceAssets(
             engines = voices.rows.value.map { it.engine }.toSet(),
             packs = VoicePackCatalog.all.map { it.id }.toSet() + "no-nvcc-medium",
-            pocketVoices = PocketDevVoiceCatalog.BUNDLE_VOICE_KEYS + PocketVoiceCatalog.voices.map { it.id.substringAfter(':') },
+            pocketVoices = PocketVoiceCatalog.voices.map { it.id.substringAfter(':') }.toSet(),
         )
         for (flavor in listOf("fdroid", "play")) {
             for (developer in listOf(false, true)) {
