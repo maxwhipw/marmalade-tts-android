@@ -55,9 +55,10 @@ SWEEP_LANGS = {"es": "spanish", "pt": "portuguese"}
 CANDIDATE_EXCLUDE = {
     "kerstin": "already on the lab", "thorsten": "already on the lab", "paola": "already on the lab",
     "pavoque": "non-commercial licence", "semaine_poppy": "CC BY-NC-SA", "semaine_prudence": "CC BY-NC-SA",
-    "arctic_axb": "no stated licence for the recordings", "arctic_eey": "no stated licence for the recordings",
-    "arctic_ljm": "no stated licence for the recordings", "arctic_lnh": "no stated licence for the recordings",
+    "arctic_axb": "no stated licence for the recordings",
 }
+# arctic_eey/ljm/lnh have no stated licence either, but Max asked to hear them (2026-11-19, listening only;
+# the lab shows them held): they are rendered, not excluded.
 LANG_NAME = {"bg": "Bulgarian", "da": "Danish", "el": "Greek", "ga": "Irish", "gl": "Galician",
              "hu": "Hungarian", "lt": "Lithuanian", "ml": "Malayalam", "ne": "Nepali", "pl": "Polish",
              "ro": "Romanian", "ru": "Russian", "sk": "Slovak", "sl": "Slovenian", "uk": "Ukrainian",
