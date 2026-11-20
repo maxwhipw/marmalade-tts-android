@@ -43,6 +43,15 @@ object FirstVoice {
      */
     fun needed(installed: (engineName: String) -> Boolean): Boolean =
         EngineCatalog.all.none { installed(it.name) }
+
+    /**
+     * The catalog engines whose files can speak now, each verified on disk
+     * ([EngineInstaller.usableOnDisk]). For a check at process start, where
+     * [EngineInstaller.state]'s first value only says the directory exists: a
+     * Pocket download from before v35 has one but can't speak (#241).
+     */
+    suspend fun usableEngines(installer: EngineInstaller): Set<String> =
+        EngineCatalog.all.map { it.name }.filterTo(HashSet()) { installer.usableOnDisk(it) }
 }
 
 /**
