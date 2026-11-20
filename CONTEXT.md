@@ -125,6 +125,10 @@ its entry here in the same change.
   engine, so every voice speaks at about the same loudness (−14 LUFS).
   Measured by the voice roster, never set by hand (`PocketVoiceGainData`).
   The **limiter** (`PocketLimiter`) after it keeps peaks under −1 dBTP.
+- **Voice EQ** (#237). A tone fix for one voice on one engine, picked by ear
+  (today Thorsten on German Pocket: +3.5 dB of treble from 3 kHz). It runs
+  between the voice gain and the limiter, and the gain is measured with it
+  on (`PocketVoiceEq`, mirrored in the roster's `pocketpcm.py`).
 - **Expressive voice** *(planned, Forgejo #73)*. One speaker recorded in
   several emotions at several intensities, cloned by Pocket. The app switches
   between the recordings sentence by sentence to match each sentence's

@@ -1,10 +1,14 @@
-"""An exact port of the app's Pocket output stage (#233): the voice's gain, then PocketLimiter, then PCM16.
+"""An exact port of the app's Pocket output stage (#233, #237): the voice's gain, its EQ, then PocketLimiter,
+then PCM16.
 
-Mirrors app/src/main/java/app/marmalade/tts/engine/pocket/PocketLimiter.kt and PocketPcm.kt step for
-step, in the same double-precision arithmetic (to rounding: Python 3.12+ sums floats with compensation), so
+Mirrors app/src/main/java/app/marmalade/tts/engine/pocket/PocketLimiter.kt, PocketVoiceEq.kt and PocketPcm.kt
+step for step, in the same double-precision arithmetic (to rounding: Python 3.12+ sums floats with compensation), so
 the roster can measure what the app plays.
 app/src/test/resources/pocket/limiter-vector.txt is a shared test vector: test_pocketpcm.py checks this
 port against it and PocketLimiterTest checks the Kotlin against the same file. Change both together.
+
+app/src/test/resources/pocket/eq-highshelf-vector.txt is ffmpeg's highshelf output, which both sides' biquad
+must match (test_pocketpcm.py, PocketVoiceEqTest).
 
 Pure stdlib (a per-sample loop): slow, but exact and testable on the hub.
 """
@@ -22,6 +26,51 @@ TAPS = 12                    # per phase: x[m-5] .. x[m+6]
 PHASES = (0.25, 0.5, 0.75)
 HANN_HALF_WIDTH = 6.5
 SNAP = 1e-9                  # within this of 1 the release snaps to 1: the gain is exactly 1 again
+
+
+# Keep equal to PocketVoiceEq.highShelves (test_pocketpcm checks): engine name -> voice -> (Hz, dB, slope),
+# a high shelf as ffmpeg's highshelf=f=..:width_type=s:w=..:g=.. takes it (#237).
+VOICE_EQ = {
+    "pocket-tts-de": {"thorsten": (3000.0, 3.5, 1.0)},
+}
+
+
+def shelf_for(engine, voice):
+    return VOICE_EQ.get(engine, {}).get(voice)
+
+
+class Biquad:
+    """PocketBiquad: direct form I in double, state carried across process() calls; ffmpeg's coefficients."""
+
+    def __init__(self, b0, b1, b2, a1, a2):
+        self.b0, self.b1, self.b2, self.a1, self.a2 = b0, b1, b2, a1, a2
+        self.x1 = self.x2 = self.y1 = self.y2 = 0.0
+
+    @classmethod
+    def high_shelf(cls, sample_rate, shelf):
+        """ffmpeg's highshelf (af_biquads.c, width_type s): RBJ's high shelf with the slope form of alpha."""
+        freq, gain_db, slope = shelf
+        a = 10.0 ** (gain_db / 40)
+        w0 = 2 * math.pi * freq / sample_rate
+        c = math.cos(w0)
+        alpha = math.sin(w0) / 2 * math.sqrt((a + 1 / a) * (1 / slope - 1) + 2)
+        beta = 2 * math.sqrt(a)
+        a0 = (a + 1) - (a - 1) * c + beta * alpha
+        return cls(a * ((a + 1) + (a - 1) * c + beta * alpha) / a0, -2 * a * ((a - 1) + (a + 1) * c) / a0,
+                   a * ((a + 1) + (a - 1) * c - beta * alpha) / a0, 2 * ((a - 1) - (a + 1) * c) / a0,
+                   ((a + 1) - (a - 1) * c - beta * alpha) / a0)
+
+    def process(self, samples):
+        """The filtered samples (in double; the app rounds each to Float: f32() them to compare)."""
+        out = []
+        b0, b1, b2, a1, a2 = self.b0, self.b1, self.b2, self.a1, self.a2
+        x1, x2, y1, y2 = self.x1, self.x2, self.y1, self.y2
+        for x in samples:
+            y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+            x2, x1, y2, y1 = x1, x, y1, y
+            out.append(y)
+        self.x1, self.x2, self.y1, self.y2 = x1, x2, y1, y2
+        return out
 
 
 def db_to_linear(db):
@@ -142,10 +191,14 @@ def gain_f32(gain_db):
     return f32([10.0 ** d])[0]
 
 
-def render(pcm, sample_rate, gain_db, limiter=None):
-    """One chunk through the app's stage: gain (in Float, as PocketPcm.scale), limiter (fresh unless given;
-    set its trace to a list to get each output sample's gain), PCM16 as floats in [-1, 1)."""
+def render(pcm, sample_rate, gain_db, limiter=None, shelf=None, eq=None):
+    """One chunk through the app's stage: gain (in Float, as PocketPcm.scale), the voice's high shelf if it has
+    one (a fresh Biquad unless eq carries one across chunks), limiter (fresh unless given; set its trace to a list
+    to get each output sample's gain), PCM16 as floats in [-1, 1)."""
     lim = limiter or Limiter(sample_rate)
     g = gain_f32(gain_db)
-    y = lim.next(f32([x * g for x in f32(pcm)]), last=True)
+    x = f32([v * g for v in f32(pcm)])
+    if shelf is not None or eq is not None:
+        x = f32((eq or Biquad.high_shelf(sample_rate, shelf)).process(x))
+    y = lim.next(x, last=True)
     return [v / 32768.0 for v in to_pcm16(y)]

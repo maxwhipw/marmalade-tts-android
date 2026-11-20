@@ -14,12 +14,15 @@ import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.engine.pocket.NpyReader
 import app.marmalade.tts.engine.pocket.PocketAudio
+import app.marmalade.tts.engine.pocket.PocketBiquad
 import app.marmalade.tts.engine.pocket.PocketBundle
 import app.marmalade.tts.engine.pocket.PocketChunkFade
 import app.marmalade.tts.engine.pocket.PocketEosGate
 import app.marmalade.tts.engine.pocket.PocketLanguageText
 import app.marmalade.tts.engine.pocket.PocketLimiter
 import app.marmalade.tts.engine.pocket.PocketLineBreaks
+import app.marmalade.tts.engine.pocket.PocketShelf
+import app.marmalade.tts.engine.pocket.PocketVoiceEq
 import app.marmalade.tts.engine.pocket.pocketNoiseStd
 import app.marmalade.tts.engine.pocket.PocketStates
 import app.marmalade.tts.engine.pocket.PocketTokenSplit
@@ -284,8 +287,11 @@ open class PocketEngine(
     /** Debug knob `pocket.seed`: reseeds the noise at each request, for bit-exact A/B checks. */
     private var seed: Long? = null
 
-    /** Debug knob `pocket.outputStage=off`: skip the voice's gain and the limiter (#233), to check them against the roster's port. */
+    /** Debug knob `pocket.outputStage=off`: skip the voice's gain, EQ and the limiter (#233), to check them against the roster's port. */
     private var outputStage = true
+
+    /** Debug knob `pocket.eq=off`: skip only the voice's EQ (#237), to check it against the roster's port. */
+    private var voiceEq = true
 
     /** [PocketEosGate]'s confirmation level: the language's ([PocketEosGate.confirmLogitFor]) or debug knob `pocket.eosConfirm` (-4 = the pre-#101 rule). */
     private var eosConfirm = PocketEosGate.CONFIRM_LOGIT
@@ -452,6 +458,7 @@ open class PocketEngine(
         val profileDir = if (profileRequestsLeft > 0) File(ctx.filesDir, "bench/ortprof").apply { mkdirs() } else null
         seed = knob("pocket.seed")?.toLongOrNull()
         outputStage = knob("pocket.outputStage") != "off"
+        voiceEq = knob("pocket.eq") != "off"
         eosConfirm = knob("pocket.eosConfirm")?.toFloatOrNull()
             ?: PocketEosGate.confirmLogitFor(language?.endsOnFirstEos == true, bundle!!.eosThreshold)
         eosTrace = knob("pocket.eosTrace") == "true"
@@ -475,7 +482,7 @@ open class PocketEngine(
         fun logPlan() = Log.i(TAG, "session plan: " + plan.entries.joinToString(" ") { (g, c) ->
             "$g=${c.threads}t${if (c.xnnpack) "+xnn" else ""}${if (c.spin) "+spin" else ""}"
         } + (if (profileDir != null) " ortProfile=$profileRequestsLeft" else "") +
-            (seed?.let { " seed=$it" } ?: "") + (if (outputStage) "" else " outputStage=off") + " decode=$decodeBatch stream=$streamMode safety=$decodeSafety" +
+            (seed?.let { " seed=$it" } ?: "") + (if (outputStage) "" else " outputStage=off") + (if (voiceEq) "" else " eq=off") + " decode=$decodeBatch stream=$streamMode safety=$decodeSafety" +
             " cacheLen=${flowCacheLenKnob ?: if (flowCacheDynamic) "per-voice" else "1000"}" +
             " mimiCap=${PocketMimiBatch.ringCapacity(mimiManifest, bundle!!.mimiRingAxis)} eosConfirm=$eosConfirm" +
             (if (eosTrace) " eosTrace" else ""))
@@ -811,10 +818,12 @@ open class PocketEngine(
                 if (expressiveness == null) " (default)" else " (alias)")
             // #228: the voice's level on this engine, from the voice roster.
             val gainDb = PocketPcm.gainDbFor(engineName, voiceName)
-            Log.d(TAG, "request voice=$voiceName gain=${gainDb}dB")
+            // #237: its tone fix, if it has one (a high shelf, before the limiter).
+            val shelf = if (voiceEq) PocketVoiceEq.shelfFor(engineName, voiceName) else null
+            Log.d(TAG, "request voice=$voiceName gain=${gainDb}dB" + (shelf?.let { " eq=highshelf ${it.freqHz}Hz ${it.gainDb}dB s=${it.slope}" } ?: ""))
             streamChunks(
                 this@channelFlow, loaded, voiceEmb, miniChunks, playbackRate, pace, streamStartNs, loadWaitMs,
-                pauseAfter, PocketPcm.dbToLinear(gainDb),
+                pauseAfter, PocketPcm.dbToLinear(gainDb), shelf,
             )
             if (profileRequestsLeft > 0 && --profileRequestsLeft == 0) endOrtProfiling()
         } }
@@ -852,6 +861,7 @@ open class PocketEngine(
     private inner class SliceDecoder(
         private val bundle: PocketBundle,
         private val gain: Float,
+        shelf: PocketShelf?,
         private val onDecoded: suspend (SynthAudio?, DecodeJob, Double) -> Unit,
     ) {
         private val init = mimiState ?: error("mimi state missing — engine not loaded?")
@@ -860,6 +870,7 @@ open class PocketEngine(
         private var chunkDecodeNs = 0L
         private val fade = PocketChunkFade(bundle.sampleRate * PocketChunkFade.FADE_MS / 1000)
         private val limiter = PocketLimiter(bundle.sampleRate)
+        private val eq = shelf?.let { PocketBiquad.highShelf(bundle.sampleRate, it) }
 
         suspend fun decode(job: DecodeJob) {
             if (job.slice == 0) {
@@ -883,9 +894,10 @@ open class PocketEngine(
             }
             // An empty last job still sends the chunk's held-back tail, faded (#223).
             val faded = fade.next(pcm, job.last)
-            // #233: gain, then (a per-voice EQ would go here) the limiter, which carries state across slices and chunks.
+            // #233, #237: gain, the voice's EQ, then the limiter; EQ and limiter carry state across slices and chunks.
             val out = if (outputStage) {
                 PocketPcm.scale(faded, gain)
+                eq?.process(faded)
                 limiter.next(faded, job.last)
             } else {
                 faded
@@ -935,6 +947,8 @@ open class PocketEngine(
         pauseAfter: List<Int>,
         /** The voice's output gain, linear ([PocketPcm.gainFor], #228). */
         gain: Float,
+        /** The voice's high shelf ([PocketVoiceEq], #237), or null. */
+        shelf: PocketShelf?,
     ) = coroutineScope {
         val tokenizer = tokenizer ?: error("tokenizer missing")
         val chunkTokens = miniChunks.map { tokenizer.encode(modelText(preprocessForPocket(it, bundle), bundle)).size }
@@ -982,7 +996,7 @@ open class PocketEngine(
         val clock = PocketSliceClock(decodeBatch, playedFrameMs, decodeMs, overlap, decodeSafety)
         var chunk0Frames = 0
         var holdTimer: Job? = null
-        val decoder = SliceDecoder(bundle, gain) { audio, job, ms ->
+        val decoder = SliceDecoder(bundle, gain, shelf) { audio, job, ms ->
             val nowMs = System.nanoTime() / 1e6
             if (job.clockIndex >= 0) clock.decoded(job.clockIndex, nowMs)
             if (job.frames > 0) decodeCost.add(job.frames, ms)
