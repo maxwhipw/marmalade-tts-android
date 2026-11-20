@@ -99,10 +99,11 @@ its entry here in the same change.
   not for cloud voices (#96, GitHub #10). Code: `data/SentencePause.kt`.
   Not the *speed warning*'s pauses, which are the phone falling behind.
 - **Reference clip**. The recording a Pocket voice is read from:
-  `mimi_encoder` turns it into the voice's embedding. Clips are used as they
-  are, and never ship (only what the encoder makes of them). The app has
-  never offered cloning a user's own voice; #177 removed the unused backend.
-  Code: `PocketEngine.embeddingForVoice`, `PocketAudio.prepareReference`.
+  `mimi_encoder` turns it into the voice's embedding, in-house only
+  (`scripts/voice-library/build_latents.py`). Clips are used as they are, and
+  never ship (only what the encoder makes of them). The app carries no
+  cloning capability (#241): no encoder, no code from audio to a voice; #177
+  had removed the unused cloning backend.
 - **Voice latent** (#203). A Pocket voice as the APK carries it: the
   reference clip through Pocket's Mimi encoder up to its last layer,
   `[frames, 32]` numbers (~16 KB a voice), the same for every language. A

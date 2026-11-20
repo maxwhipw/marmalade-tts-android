@@ -295,8 +295,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
 - `Watermarker.kt` + `audio/SincResampler.kt` — the generator runs at 16 kHz; the
   app resamples engine rate → 16 kHz → engine rate itself with a port of
   torchaudio's default sinc resampler (one model for 24 kHz, VITS's 22.05 kHz
-  and the low packs' 16 kHz; no 22.05 kHz export needed). The same class
-  with torchaudio's `kaiserBest` setting prepares Pocket voice clips (#229).
+  and the low packs' 16 kHz; no 22.05 kHz export needed). (Its
+  `kaiserBest` setting prepared Pocket voice clips, #229, until #241 removed
+  every path from audio to a voice; the numpy port lives on in
+  `scripts/pocket-bundle/make_voice_cache.py`.)
 - `WatermarkWindows.kt` — **the 20 ms grid**: AudioSeal works in 20 ms frames
   (320 samples at 16 kHz), so every window's model input starts on the
   stream's grid (480 samples at 24 kHz, 441 at 22.05 kHz, 320 at 16 kHz); a
@@ -509,11 +511,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   - Pocket's `marius` → `alba` (quality) and the VCTK
     `azelma`/`eponine`/`fantine` → `mary` (#160, consent), WAVs left in the
     bundle, unread; mirrored per language engine by
-    `PocketLanguage.retiredVoices` and for the clean twin by
-    `PocketDevVoiceCatalog.retiredVoices` (no Mary there, nor any woman's
-    voice, so its VCTK ids go to production Pocket's Mary, #198). Each falls
-    back to the engine's default when the target's files are missing (a v21
-    English Pocket has no Mary), but a woman's target never to a man's voice
+    `PocketLanguage.retiredVoices`. Each falls
+    back to the engine's default when the target can't be spoken (no latent
+    in this build), but a woman's target never to a man's voice
     (`PocketLanguages.fallbackKeysFor`: Mary, then Jenny, instead of Alba). A library voice retiring to null takes each engine's
     default, so `sync_library.py` allows null only for a man's voice.
     `PocketEngine.voiceToRender` also maps a retired key itself
@@ -621,8 +621,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   English system TTS defaults to `PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID`
   (Mary; one constant, Max's pick, the app-wide default voice since #235).
   The installer's Pocket layout
-  check requires a WAV per offered voice only (per engine: the clean twin
-  checks its own list). Consent rule: a shipped voice needs its speaker's
+  check requires the speaker projection and no voice encoder (#241). Consent rule: a shipped voice needs its speaker's
   agreement to becoming an app voice (Max, 2026-11-09); open or
   public-domain recordings are fine for base training only.
 - **Bundle containers** (#65): publish bundles as tar.gz. The installer
@@ -636,25 +635,22 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `EngineArchive.sameContentAs`: an install from it stays current (no
   update prompt, `current` in the EngineBundle line). `InstallMetaTest`
   covers the meta check under Robolectric (plain JVM tests stub org.json).
-- **Pocket voices missing from an older download** (#44): a v21 install
-  has two of v27's seven offered voices (plus the VCTK files, not offered
-  since #160) and stays usable (Outdated) until updated.
-  `engine/pocket/PocketVoiceFiles.kt` decides per voice (`voices/<k>.wav`
-  or `voice_cache/<k>.emb`); `PocketEngine.voiceToRender` speaks a request
-  for a missing voice with `alba`, logging once per voice, and system TTS
-  (`MarmaladeTtsService.advertisableVoices`, shared with CHECK_TTS_DATA)
-  lists only `PocketEngine.installedVoiceKeys()`. The in-app lists do the
-  same (#45): `probeInstalledVoiceAssets` fills
+- **Which Pocket voices an install can speak** (#44, #241): since #241 a
+  voice is speakable when the APK has its latent and the download its
+  speaker projection (`engine/pocket/PocketVoiceFiles.kt`, `has` →
+  `PocketVoiceLatents.has`); a download can't lack single voices any more,
+  and one from before v35 speaks none. `PocketEngine.voiceToRender` speaks a
+  request for a voice it can't speak with the default voice, logging once per
+  voice, and system TTS (`MarmaladeTtsService.advertisableVoices`, shared
+  with CHECK_TTS_DATA) lists only `PocketEngine.installedVoiceKeys()`. The
+  in-app lists do the same (#45): `probeInstalledVoiceAssets` fills
   `InstalledVoiceAssets.pocketVoices` from `EngineInstaller.pocketVoiceKeys()`
   (and, since #175, `pocketLanguageVoices` per language engine from
   `pocketLanguageVoiceKeys(engine)`), and both surfaces share
   `PocketVoiceFiles.isOffered`: only a voice its engine's catalog offers
-  today, with its files, so a retired or withdrawn row Room still holds
-  after an upgrade is never listed (the developer twin's rows never reach
-  it; they follow its engine). The installer's layout check
-  asks only for the default voice's WAV and the files of the voices the
-  bundle's own `predefined_voices` names: a catalog voice the download lacks
-  is hidden, not Corrupt.
+  today, so a retired or withdrawn row Room still holds after an upgrade is
+  never listed. Tests model a voice the build has no latent for by narrowing
+  `PocketVoiceLatents.keys` (only tests write it).
 - **Shared Pocket voices** (#175, `data/SharedVoices.kt`): every Pocket
   engine offers data-curator's `ready` voices, plus Alba (pending Max:
   English and Kyutai's six only) and #172's own voices (their engine only,
@@ -666,13 +662,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `LICENSES/pocket-voices.md`), then `build_latents.py` on the build
   machine (**since #203 the voices are the APK's latents**, see "Shared voice
   latents" below: each clip's sha256 checked against the manifest, VCTK
-  refused, clips at any rate, resampled exactly like `PocketAudio`, which
-  `scripts/pocket-bundle/test_make_voice_cache.py` and
-  `PocketReferenceTest.resampleMatchesTheBundleBuilder` pin with one shared
-  table of golden values, bit for bit: both are torchaudio's kaiser_best
-  windowed sinc, `SincResampler.kaiserBest` and its numpy port, since #229;
-  before that a pair average / linear interpolation dulled every non-24 kHz
-  clip at 6-10 kHz) and commit what it writes. A voice change rebuilds
+  refused, clips at any rate, resampled exactly like the app's former
+  `PocketAudio`, which `scripts/pocket-bundle/test_make_voice_cache.py` pins
+  with a table of golden values: torchaudio's kaiser_best windowed sinc, the
+  app's `SincResampler.kaiserBest` ported to numpy, since #229 (#241 removed
+  the Kotlin side; before #229 a pair average / linear interpolation dulled
+  every non-24 kHz clip at 6-10 kHz) and commit what it writes. A voice change rebuilds
   no download. `build_bundles.py` runs only when a model changes (it writes
   each download's speaker projection); then copy its `sizes.json` to
   `scripts/voice-library/bundles.json` and run `write_catalog.py --tag vNN`
@@ -767,11 +762,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   Kotlin index, `scripts/voice-library/latents.json` (shas, the projections
   it checked against) and `src/test/resources/pocket/latent-golden.json`
   (`PocketVoiceLatentsTest` checks real embedding values from it).
-  `PocketEngine.embeddingForVoice`: memory → the download's `.emb` (v27–v34)
-  → shared latent × `speaker_proj.npy` (read once per load) → encode the WAV.
-  `mimi_encoder` opens only on that last step, never at load (v35 has none;
-  −60 to −80 MB on the 6a per #202). `PocketVoiceFiles.has` and both install
-  checks accept a latent plus the projection; a damaged projection is Corrupt.
+  `PocketEngine.embeddingForVoice`: memory → shared latent ×
+  `speaker_proj.npy` (read once per load), nothing else (#241). Both install
+  checks require the projection; a damaged one is Corrupt.
   config.json's `withheld` gets no latent (rasa_female, rasa_male until #200:
   data-curator #86 says no in any form; jenny and ritsu, custom licence
   terms, parked by Max 2026-11-14, #205); the app still lists them in code
@@ -786,12 +779,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `allRetirements`, so aliases move. The reseed also deletes Pocket rows
   their engine no longer offers (`pruneWithdrawnPocketVoices`; retired ids
   stay), and PocketEngine won't speak a key outside
-  `PocketVoiceFiles.offeredKeys` even when an older download still has its
-  file. Embedding-only voices can't be rebuilt: a damaged `.emb` with no WAV
-  fails the request and stays put, and the install check
-  (`PocketVoiceFiles.embIsWhole`) calls the download Corrupt so the user is
-  offered a reinstall. The scripts use explicit checks, never `assert`
-  (`python -O` skips those).
+  `PocketVoiceFiles.offeredKeys` even when the APK still has its latent. The
+  scripts use explicit checks, never `assert` (`python -O` skips those).
 - **Voice roster lab** (#225, `scripts/voice-roster/`, README there): every
   voice the app carries in code (library, kept, withheld) on every Pocket
   engine the catalogs name (`PocketBundleReleases.kt`, `SmallPocket.SIZE`),
@@ -856,45 +845,51 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   ~1 s between sentences against Alba's ~0.5 s, and trimming the clip
   shortens them.
   Re-check each Kyutai donor file is still on HF before a release (donors
-  can ask for deletion, ToU §8). The clean twin
-  (`PocketDevVoiceCatalog.BUNDLE_VOICE_KEYS`) keeps its v10 archive's five.
+  can ask for deletion, ToU §8).
   **Precomputed embeddings** (#38, v27 to v34; replaced by the APK's latents
-  in v35, #203): the bundle ships
-  `voice_cache/<voice>.emb` for every predefined voice, made by
-  `scripts/pocket-bundle/make_voice_cache.py` from the bundle's own WAVs and
-  `mimi_encoder` (the app's preprocessing ported exactly, one ORT thread,
-  checked bit-identical over two runs; against the app's own encode on the
-  x86 emulator the max abs diff is ≤ 7.5e-7). PocketEngine reads the `.emb`
-  before it would encode, so a phone never runs the encoder for a built-in
-  voice; a missing or wrong-size `.emb` falls back to the WAV. Pixel 6a,
-  first use with the shipped file: alba +0.42 GB / first sound 0.34 s,
-  mary +0.43 GB / 0.42 s, jenny +0.47 GB / 0.73 s (encoding on the phone:
-  +1.09 / +1.14 / +2.65 GB and 0.66 / 1.75 / 3.5 s). The cache is
-  tied to one weights version, and an update replaces the whole engine dir
-  (`EngineInstallerTest.anUpdateLeavesNoFileFromTheOldInstallBehind`), so
-  an old cache never meets new weights. A ~1e-7 embedding difference still
-  changes a seeded take (the sampler amplifies it), so a shipped `.emb` and
-  an on-phone encode give different takes of the same voice.
-  **Reference length costs memory when the encoder does run** (a missing
-  `.emb`, a bundle before v27): `mimi_encoder` peaks
-  roughly with the square of the WAV's length (desktop ORT, 3 threads:
-  10 s 0.9 GB, 15 s 1.7 GB, 20 s 3.0 GB, 26 s 4.4 GB; the app caps at 30 s).
-  Pixel 6a, first use (fresh `voice_cache`), peak PSS over the idle app:
-  alba 10.0 s +1.09 GB, mary 10.0 s +1.14 GB, jenny 16.8 s +2.65 GB
-  (VmHWM 2.83 GB); with the embedding cached, +0.43 GB. Read a WAV's length
-  with `soxi`, not from its size: alba is 48 kHz and the VCTK voices 32 kHz.
-  Upstream's references run 7.9–12.9 s (azelma the longest) and Jenny's
-  16.8 s is the outlier; with the shipped `.emb` that no longer matters.
-  Reference clips are encoded as they are, never loudness-normalised, so a
-  fresh `.emb` bake (`make_voice_cache.py`) and an on-phone encode keep
-  matching; a clip under half a second is refused. **No cloning** (#177):
-  the app never offered making a voice from a user's recording, and the
-  unused backend (`cloneVoice`, `cloned_voices/`, the `cloned-` prefix, the
-  #154 loudness normaliser `audio/Loudness.kt` and its CLI parity fixtures,
-  the bench's `cloneWav`) is gone. The voice bank keeps the same mechanism:
-  `voices/<key>.wav` → `voice_cache/<key>.emb`, encode fallback included.
-  The CLI's cloning and its loudness port (marmalade-tts-cli #56) live on
-  there, on its own fixture copies.
+  in v35, #203; no longer read since #241): those bundles shipped
+  `voice_cache/<voice>.emb` per voice, made by
+  `scripts/pocket-bundle/make_voice_cache.py` from the bundle's WAVs and
+  `mimi_encoder` (the app's former preprocessing ported exactly), so phones
+  rarely encoded. On-phone encoding cost memory roughly with the square of a
+  clip's length (Pixel 6a first use: +1.09 GB for a 10 s clip, +2.65 GB for
+  Jenny's 16.8 s; with the `.emb`, +0.43 GB); the history is in git before
+  #241. A ~1e-7 embedding difference changes a seeded take (the sampler
+  amplifies it). Reference clips are encoded as they are, never
+  loudness-normalised; a clip under half a second is refused.
+  **No cloning capability** (#241, Max 2026-11-19, after data-curator found
+  Kyutai's English base partly trained on scraped audio: keep Pocket, but
+  "never distribute a cloning capability: the app ships only precomputed
+  voices from consented donors"). The APK holds no voice encoder and no code
+  from audio to a voice: `PocketEngine` lost `encodePcm`/`openMimiEncoder`,
+  the `.emb` read and the WAV fallback; `PocketAudio` and
+  `SincResampler.kaiserBest` are gone; `PocketBundle.OnnxFiles.namesEncoder`
+  only detects an encoder so that every Pocket engine
+  (`PocketVoiceFiles.hasEncoder`) refuses such a download and the installer
+  calls it Corrupt (Small Pocket had this rule since #219). A download from
+  before v35 (encoder, WAVs, `.emb`s, no projection) can't speak: the
+  installer reports `InstallState.Outdated(usable = false)` (an update that
+  must be taken; `isUsableOnDisk` false, so no list, routing or first-voice
+  check counts it; the Engines card still shows Update, and with no other
+  engine the first-voice card/notification offers the download. The
+  update-time notification and the keepalive's process-start check verify the
+  disk through `FirstVoice.usableEngines`: `EngineInstaller.state()`'s first
+  value only says the directory exists, which hid the notification on the
+  6a), and the
+  update replaces the whole directory, encoder included. The Pocket developer
+  twin ("Pocket TTS Clean", `pocket-tts-en-v2026_04-dev`, F-Droid developer
+  mode) encoded its v10 archive's WAVs on the phone and is gone
+  (`data/RetiredPocketDev.kt`: start-up moves its aliases to English
+  Pocket's same keys via `migrateRetiredEngines` and deletes its download
+  via `RetiredEngineFiles`). Guards: `NoCloningCapabilityTest` (every
+  catalogued Pocket download is a v35 bundle in `bundles.json` or a small
+  model, no `sameContentAs`), `PocketEngineInstallCheckTest`, and
+  `scripts/release-smoke` refusing an `--apk` with an `*encoder*.onnx` entry
+  or a dex naming `mimi_encoder` (`cloning_leftovers`). Cloning stays
+  in-house: `scripts/voice-library` (`build_latents.py`), `scripts/voice-roster`,
+  same-words and the CLI keep the encoder. #177 had already removed the
+  unused clone backend (`cloneVoice`, `cloned_voices/`, `audio/Loudness.kt`);
+  the CLI's cloning (marmalade-tts-cli #56) lives on there.
   Deferred to a later release, names already chosen by Max (don't ship
   yet): Kyutai donors Greggy = Greg, Roscoe = Roscoe, P0LFR = Jason,
   Andrea_(Spanish) = Andrea (no "Spanish" label), LC = Bogdan,
@@ -1134,7 +1129,6 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     Portuguese barely follow the clip's level.
     **`PocketVoiceGainTest` fails after any latent, download or voice
     change until `scripts/voice-roster/run.sh` is rerun** (README there).
-    The developer twin (`PocketDevEngine`) has no gain.
   - **The merge rule and short openings** (#195, `pocketOuterChunks`):
     sentences under 40 characters merge with the next (`POCKET_MIN_CHARS_PER_CHUNK`),
     so "Bonjour. Aujourd'hui, …" reached the model as one chunk, and the
@@ -1398,10 +1392,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     `replace_characters`, so dashes fold to `-` as in English Pocket (4.x
     would make them commas).
     - **No encoder, ever** (Max on #174, 2026-11-10: Kyutai left cloning out
-      of the small models): `PocketEngine(…, encodesVoices = false)` refuses
-      a download holding one (`PocketVoiceFiles.hasEncoder`: `onnx_files`
-      names one, or any `*encoder*.onnx`), never encodes a WAV, and the
-      installer calls such a download Corrupt. Voices are English Pocket's
+      of the small models; since #241 the rule for every Pocket engine):
+      `PocketEngine` refuses a download holding one
+      (`PocketVoiceFiles.hasEncoder`: `onnx_files` names one, or any
+      `*encoder*.onnx`), and the installer calls such a download Corrupt. Voices are English Pocket's
       that have a shared latent (`SmallPocket.voices`), with its
       retirements, credits and names under this engine's ids.
     - **Downloads**: `scripts/voice-library/build_small_bundles.py` (build
@@ -2200,8 +2194,8 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   expressiveness)` on every path an alias reaches: the Narrator
   (`ResolvedVoice.expressiveness` → `SegmentRenderer`), the Speak screen
   (`SpeechPlayer.speak` → `EXTRA_EXPRESSIVENESS` →
-  `OneShotVoice.Explicit`) and system TTS (`SynthParams`). Pocket and its
-  dev twin turn it into the flow head's noise std (`pocketNoiseStd`) and
+  `OneShotVoice.Explicit`) and system TTS (`SynthParams`). Pocket (and
+  small Pocket) turns it into the flow head's noise std (`pocketNoiseStd`) and
   log `request temperature=…` per request; every other engine ignores it.
   `sentencePauseMs` (v13, #96, `NOT NULL DEFAULT 0`) is the pause between
   sentences ([Pause between sentences](#pause-between-sentences-96) below);
@@ -2254,7 +2248,7 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   "Fig.", "vol.", initials, and everything when that rule is off.
 - **Who adds it.** `TtsEngine.synthesize/synthesizeStream(…, sentencePauseMs)`
   carries it; each engine puts it where its audio has a sentence end:
-  - Pocket, its dev twin and VITS (Kitten's `SentenceGaps.Follower` went in
+  - Pocket and VITS (Kitten's `SentenceGaps.Follower` went in
     #235): a silence chunk (not a resume point)
     after each chunk the rule says, never the last. Their plans come from
     `SentenceGaps.byParagraph`: with a pause, each paragraph is chunked on
@@ -2262,9 +2256,6 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     gets the paragraph pause. Pocket and VITS merge tiny sentences as at
     Natural except across a real sentence end (`TextChunker.chunk(keepApart)`),
     so "Yes. No." gets its pause while "Fig. 3" and clause marks still merge.
-    The dev twin (developer mode only) still packs sentences up to its token
-    cap (`splitIntoBestSentences`, unchanged), so it pauses only between
-    packs and at blank lines, not between the sentences inside a pack.
 - **Paragraphs in the reader** are segments: `SegmentRenderer.render(…,
   pauseAfterMs)` ends every segment but the session's last with a silence
   chunk (`Narrator.paragraphPauseMs`; not a resume point). System TTS sends
@@ -2829,12 +2820,12 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
 
 - **A synthesis can queue on an engine's synth lock behind a `release()`
   (#142).** It passed the loaded check (`env != null`) before the release
-  began, so clearing fields in another order can't help. Pocket and PocketDev
-  hold `synthLock` for the whole utterance and take it through
+  began, so clearing fields in another order can't help. Pocket
+  holds `synthLock` for the whole utterance and take it through
   `withLockLoaded` (`engine/LoadedLock.kt`), which rechecks `env` under the
-  lock and loads again if a release ran meanwhile. PocketDev NPE'd on
-  `bundle!!`; Pocket's `readEmbCache` threw inside a catch-all that deleted
-  the voice's `.emb`. VITS takes the lock per ORT call and
+  lock and loads again if a release ran meanwhile. The developer twin
+  (gone since #241) NPE'd on `bundle!!`; Pocket's old `.emb` read threw inside
+  a catch-all that deleted the voice's `.emb`. VITS takes the lock per ORT call and
   read fields with `?: error(...)` (VITS's captured pack hits ORT's own
   closed-session check), so theirs fails as an ordinary error, like a release
   between chunks. `PocketReleaseRaceTest` fakes a loaded engine on the JVM:
@@ -3086,7 +3077,7 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   state decides what's pickable. `data/VoiceAvailability.kt`:
   `probeInstalledVoiceAssets` (engine `verify` + per-pack `verifyPack`)
   → `pickableVoices(assets, showDeveloper)` — on disk (a VITS voice needs
-  its own pack, a built-in Pocket voice its own files) and, outside developer mode, not a developer-only engine
+  its own pack, a built-in Pocket voice its latent and the download's projection) and, outside developer mode, not a developer-only engine
   or unreleased pack. The Play flavor has no developer mode at all: its
   toggle is hidden, and `EngineCatalog.effectiveDeveloperMode` (applied by
   `SettingsRepository.showDeveloperEngines` and `pickableVoices`) turns a
@@ -3108,8 +3099,8 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
 - **Voice credit lines** (#37): both pickers (`VoicePickerScreen`'s and
   `VoicePickerSheet`'s `VoiceRow`) show `VoiceCreditLine` under a voice,
   from `data/VoiceCredit.kt` (`VoiceCredits.forVoice`). The data sits next
-  to each catalog: `PocketVoiceCatalog.creditFor(key)` (dev twin shares
-  it), `PocketLanguage.creditFor` (Hindi, Japanese own voices),
+  to each catalog: `PocketVoiceCatalog.creditFor(key)` (small Pocket
+  shares it), `PocketLanguage.creditFor` (Hindi, Japanese own voices),
   `VoicePack.credit` per pack. Cloud voices have none on purpose (no
   documented source to credit). Keep it in step with
   CREDITS.md / LICENSES/ when a voice or pack is added: `VoiceCreditsTest`

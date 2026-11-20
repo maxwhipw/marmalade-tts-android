@@ -119,8 +119,10 @@ are still under review, so the final voice set is settled before release.
   the language downloads are 88 to 91 MB (Hindi 119 MB). A new or changed
   voice comes with an app update and never needs a new download. Nothing is
   computed on the phone before a voice first speaks, and Pocket no longer
-  loads its voice encoder. A Pocket download from an earlier version keeps
-  working with the voices it carries until you update it. The licence screen
+  loads its voice encoder. A Pocket download from an earlier version doesn't
+  speak until you update it (#241, below): the Engines screen offers the
+  update, and if it was your only voice, the app says it needs a voice and
+  offers the download. The licence screen
   and `LICENSES/pocket-voices.md` give each voice's public source and the
   changes made to its recording.
 - **Pocket voices keep more of their recordings' clarity** (#229): a voice
@@ -192,6 +194,16 @@ are still under review, so the final voice set is settled before release.
   "Speaking".
 
 ### Removed
+- **The app can't make a voice from a recording** (#241). Pocket speaks only
+  the voices that ship inside the app, made in advance from recordings their
+  speakers agreed to give; the app holds no voice encoder and no code that
+  turns audio into a voice, and it no longer downloads one. Pocket downloads
+  from before this version carried an encoder and voice recordings, so the
+  app no longer uses them: each one shows as an update to take before that
+  language speaks again. The developer-mode "Pocket TTS Clean" engine
+  (F-Droid only), which made its voices from recordings on the phone, is
+  gone; aliases on it move to English Pocket TTS's same voices, and its
+  download is deleted on the first start after the update.
 - **Kitten is gone, and the app no longer contains GPL code** (#235). Kitten
   read English through espeak-ng, a GPL-licensed pronunciation library built
   into the app; with Kitten, espeak-ng and Open JTalk (which only Kokoro used)
