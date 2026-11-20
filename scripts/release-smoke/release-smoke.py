@@ -62,6 +62,11 @@ DEFAULT_VOICE = (re.search(r'const val ENGINE = "([^"]+)"', _POCKET_CATALOG).gro
 # APK entries that would mean GPL code or data is back (#235: espeak-ng and
 # Open JTalk left, so the APK is MIT). Any match fails the gate.
 GPL_LEFTOVERS = re.compile(r"(?i)espeak|jtalk|mecab")
+# #241 (Max, 2026-11-19): the app distributes no voice-cloning capability. No APK
+# entry may be a voice encoder, and no code may name one (PocketEngine read
+# bundle.json's `mimi_encoder` to encode a clip until #241). Any match fails the gate.
+ENCODER_ENTRY = re.compile(r"(?i)encoder[^/]*\.onnx$|mimi_encoder")
+ENCODER_NAME = b"mimi_encoder"
 # A row's audio must be at least this loud (RMS, dBFS) to count as speech.
 MIN_RMS_DB = -50.0
 # Plausible length: within [MIN_FACTOR, MAX_FACTOR] x a nominal reading time
@@ -210,6 +215,16 @@ def gpl_leftovers(apk: Path) -> list[str]:
     the espeak-ng-data tree, a licence text. Empty for a build of #235 or later."""
     with zipfile.ZipFile(apk) as z:
         return [n for n in z.namelist() if GPL_LEFTOVERS.search(n)]
+
+
+def cloning_leftovers(apk: Path) -> list[str]:
+    """What in the APK could turn audio into a voice (#241): a voice encoder graph, or code (a dex)
+    naming `mimi_encoder`. Empty for a build of #241 or later."""
+    with zipfile.ZipFile(apk) as z:
+        found = [n for n in z.namelist() if ENCODER_ENTRY.search(n)]
+        found += [f"{n} names mimi_encoder" for n in z.namelist()
+                  if n.endswith(".dex") and ENCODER_NAME in z.read(n)]
+    return found
 
 
 def install(phone: Phone, apk: Path, backup_root: Path) -> str:
@@ -643,6 +658,8 @@ def main() -> int:
         subprocess.run([str(HERE / "build-probe.sh")], check=True)
     if a.apk and (leftovers := gpl_leftovers(a.apk)):
         die(f"{a.apk} carries espeak/Open JTalk files (the APK must stay MIT, #235): {leftovers[:5]}")
+    if a.apk and (encoders := cloning_leftovers(a.apk)):
+        die(f"{a.apk} carries a voice encoder or code naming one (no cloning capability, #241): {encoders[:5]}")
 
     serial = find_serial(a.model, a.serial)
     phone = Phone(serial)
