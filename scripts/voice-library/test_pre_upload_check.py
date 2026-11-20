@@ -34,8 +34,11 @@ class CatalogParsersTest(unittest.TestCase):
         self.assertFalse(packs["uk-ukrainian_tts-medium"][2], "uk ukrainian_tts isn't")
 
     def test_engine_urls(self):
-        urls = engine_urls((INSTALL / "EngineCatalog.kt").read_text())
-        self.assertIn(("v10", "pocket-tts-en-v2026_04-mixed.tar.bz2"), urls)
+        # The catalog has had no fixed engines-repo URL since #241 removed the
+        # Pocket developer twin (v10), so check the parser on a sample line.
+        text = 'url = "https://github.com/maxwhipw/marmalade-tts-android-engines/releases/download/v10/pocket-tts-en-v2026_04-mixed.tar.bz2",'
+        self.assertEqual(engine_urls(text), [("v10", "pocket-tts-en-v2026_04-mixed.tar.bz2")])
+        self.assertEqual(engine_urls((INSTALL / "EngineCatalog.kt").read_text()), [])
 
 
 class CheckPocketTest(unittest.TestCase):
