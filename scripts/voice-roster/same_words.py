@@ -51,6 +51,9 @@ OFF_PAGE = {"rasa_female", "rasa_male"}
 # a native of these gets a clone at each temperature; 0.3 (the app default) stays the main "clone".
 SWEEP = (0.3, 0.5, 0.7, 1.0)
 SWEEP_LANGS = {"es": "spanish", "pt": "portuguese"}
+# Single voices Max asked to hear at each temperature (2026-11-19: Kurage he's unsure of; Ramone gets close).
+# Kept here so a rerun's export keeps their clips (lab-only additions were wiped by an export once).
+SWEEP_VOICES = {"kurage": "max-asked", "ramone": "max-asked"}
 # Candidate rows not rendered (head, #231 2026-11-18): already on the lab, or can't ship.
 CANDIDATE_EXCLUDE = {
     "kerstin": "already on the lab", "thorsten": "already on the lab", "paola": "already on the lab",
@@ -121,9 +124,9 @@ def same_clip_original(clip, source):
             "text": None, "text_source": None, "source": source}
 
 
-def sweep_sets(native):
-    """Which temperature-sweep set a voice is in: the Spanish- and Portuguese-native voices."""
-    return [SWEEP_LANGS[native]] if native in SWEEP_LANGS else []
+def sweep_sets(native, key=None):
+    """Which temperature-sweep sets a voice is in: Spanish/Portuguese natives, plus SWEEP_VOICES."""
+    return ([SWEEP_LANGS[native]] if native in SWEEP_LANGS else []) + ([SWEEP_VOICES[key]] if key in SWEEP_VOICES else [])
 
 
 def entry(key, group, name, lang, native, voice, engines, original, skipped=None, sets=()):
@@ -170,7 +173,7 @@ def app_entries(voices, engines, heldout, overrides):
         elif not original:
             skipped = "no recording on record to compare against"
         e = entry(v["key"], "app", v["name"], v.get("language"), native, voice, engines, original, skipped,
-                  sweep_sets(native))
+                  sweep_sets(native, v["key"]))
         out.append(apply_overrides(e, overrides.get(v["key"])))
     return out
 

@@ -47,6 +47,8 @@ class SweepTest(unittest.TestCase):
         self.assertEqual(SW.sweep_sets("es"), ["spanish"])
         self.assertEqual(SW.sweep_sets("pt"), ["portuguese"])
         self.assertEqual(SW.sweep_sets("en"), [])
+        self.assertEqual(SW.sweep_sets("ja", "kurage"), ["max-asked"])
+        self.assertEqual(SW.sweep_sets("es", "ramone"), ["spanish", "max-asked"])
         e = SW.entry("k", "app", "K", "es", "es", {}, ENGINES, None, sets=SW.sweep_sets("es"))
         self.assertEqual(e["temperatures"], [0.3, 0.5, 0.7, 1.0])
         self.assertEqual(SW.entry("k", "app", "K", "de", "de", {}, ENGINES, None)["temperatures"], [0.3])
