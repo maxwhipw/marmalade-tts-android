@@ -12,7 +12,8 @@ Runs where the cache is (the heavy-work box); light apart from the Opus encoding
     no engine, its best engine), and the gap from it;
   - end-of-speech flags: no EOS (ran to the frame budget), near silent, far longer or shorter
     than the sentence's median on that engine;
-  - loudness: each take's integrated LUFS and true peak; the pair's median LUFS and highest true peak.
+  - loudness: each take's integrated LUFS and true peak; the pair's median LUFS and highest true peak. A pair with a
+    voice EQ (the plan's voice_eq, pocketpcm.VOICE_EQ, #237) is measured through it, as the app plays it.
 Writes OUT/results.json, OUT/loudness.json (per voice x engine, and the spread across voices per
 engine; loudness.py) and OUT/audio/<key>.opus (renders) and OUT/audio/ref-<sha>.opus (original
 clips), encoded once into CACHE/opus/ and copied from there.
@@ -34,6 +35,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import cache  # noqa: E402
 import loudness  # noqa: E402
+import pocketpcm  # noqa: E402
 import metrics  # noqa: E402
 from render import local_path  # noqa: E402
 
@@ -55,6 +57,13 @@ def encode_opus(src, dst):
     subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(src), "-ac", "1",
                     "-c:a", "libopus", "-b:a", f"{OPUS_KBPS}k", str(tmp)], check=True)
     tmp.replace(dst)
+
+
+def shelved_loudness(wav, shelf):
+    """A render's loudness through the voice's high shelf (pocketpcm's port of the app's PocketBiquad)."""
+    import soundfile as sf
+    pcm, sr = sf.read(str(wav), dtype="float64", always_2d=True)
+    return loudness.measure_pcm(np.asarray(pocketpcm.Biquad.high_shelf(sr, shelf).process(pcm.mean(axis=1).tolist())), sr)
 
 
 def same_gender(v, others):
@@ -106,7 +115,12 @@ def main():
         ld = load_score(root, "loudness", j["key"])
         if ld:
             models_used.add("loudness")
-            t.update(lufs=ld["lufs"], true_peak=ld["true_peak"])
+            shelf = plan.get("voice_eq", {}).get(j["engine"], {}).get(j["voice"])
+            if shelf:
+                # The app plays this voice through its high shelf (#237): measure it that way, so the gain table
+                # (gains.py) holds it at the target with the shelf on.
+                ld = shelved_loudness(root / "renders" / f"{j['key']}.wav", shelf)
+            t.update(lufs=ld["lufs"], true_peak=ld["true_peak"], eq=shelf)
         for m in SPEAKER_MODELS:
             e = load_score(root, m, j["key"])
             if e:
@@ -149,6 +163,8 @@ def main():
         row["rtf"] = round(float(np.mean([t["rtf"] for _, t in tk])), 3) if tk else None
         if tk and all("lufs" in t for _, t in tk):
             row["loudness"] = loudness.pair_loudness([t for _, t in tk])
+            if tk[0][1].get("eq"):
+                row["loudness"]["eq"] = tk[0][1]["eq"]
         imps = same_gender(v, voices.values())
         for m in SPEAKER_MODELS:
             own = ref_emb[m].get(vk)

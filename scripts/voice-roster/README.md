@@ -76,6 +76,11 @@ gain in dB that brings the voice to **−14 LUFS** (#233: YouTube's and Spotify'
 picked by ear over −16; #228 used −23, too quiet next to other apps), at most +24 dB, rounded down to 0.1 dB. `PocketPcm` applies it to every sample, then the
 app's look-ahead limiter (`PocketLimiter`, −1.5 dB on a 4× oversampled peak estimate) keeps the true
 peak under −1 dBTP.
+A voice with an EQ (`PocketVoiceEq.kt`, mirrored in `pocketpcm.VOICE_EQ`; #237: Thorsten on German Pocket,
+a +3.5 dB high shelf from 3 kHz) gets it between the gain and the limiter. The plan carries the table
+(`voice_eq`), `export.py` measures those pairs' loudness through the shelf (`loudness.json` records it as
+`eq`), and `gains.py` refuses measurements made with another EQ than the app's: after an EQ change, rerun
+`run.sh --steps export` (no renders) and `gains.py`.
 `pocketpcm.py` is an exact port of that stage; `limited.py` measures the cached renders through it
 on the heavy-work box (with the roster venv) and reports per engine the offered pairs' LUFS spread,
 pairs over −1 dBTP (must be 0), the limiter's peak cut and how hard it works (the share of each take

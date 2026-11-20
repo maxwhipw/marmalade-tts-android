@@ -58,6 +58,18 @@ class TableTest(unittest.TestCase):
         results, latents, _ = fake()
         self.assertEqual(G.check_current(results, latents, [{"id": "en", "sha256": "E"}, {"id": "de", "sha256": "D"}]), [])
 
+    def test_eq_must_match_the_apps(self):
+        # #237: thorsten on German Pocket plays through a high shelf, so it must be measured through it.
+        results = {"engines": [{"id": "de"}, {"id": "en"}]}
+        names = {"de": "pocket-tts-de", "en": "pocket-tts-en-v2026_04"}
+        shelf = [3000.0, 3.5, 1.0]
+        good = {"voices": {"thorsten": {"de": {"lufs": -30.0, "eq": shelf}, "en": {"lufs": -28.0}}}}
+        self.assertEqual(G.eq_problems(good, results, names), [])
+        missing = {"voices": {"thorsten": {"de": {"lufs": -30.0}}}}
+        self.assertEqual(len(G.eq_problems(missing, results, names)), 1)
+        extra = {"voices": {"thorsten": {"en": {"lufs": -28.0, "eq": shelf}}}}
+        self.assertEqual(len(G.eq_problems(extra, results, names)), 1)
+
     def test_app_engine_names_cover_every_roster_engine(self):
         names = G.app_engine_names()
         self.assertEqual(set(names), {e["id"] for e in P.build_engines()})
