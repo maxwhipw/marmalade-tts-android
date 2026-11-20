@@ -150,15 +150,10 @@ class MarmaladeTtsApplication : Application() {
         // Hilt populates @Inject fields during super.onCreate() — must run
         // before any access to `voiceDao` / `settings`.
         super.onCreate()
-        // Re-arm keepalive on process start. The coordinator's KDoc always
-        // promised an app-startup trigger, but only the Settings toggle
-        // called it — so persistent mode never restarted its foreground
-        // service (or warmed the model) after a process death. When the
-        // process starts backgrounded (e.g. the system binding the TTS
-        // service), the FGS start is refused and logged inside refresh();
-        // the engine warm-up still proceeds, which is the part that kills
-        // first-utterance latency. No-op when keepalive is Off.
-        applicationScope.launch { keepalive.get().applyCurrentMode() }
+        // Bring Persistent keepalive back after a process death (its
+        // foreground service and warm models). Smart and Off do nothing here:
+        // a process start isn't use, and every app update starts one (#240).
+        applicationScope.launch { keepalive.get().onProcessStart() }
         // No engine ships in the APK (#112, #235): setup downloads one, and
         // the system voice speaks until it has.
         applicationScope.launch {

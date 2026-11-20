@@ -3,6 +3,9 @@ package app.marmalade.tts.service
 import android.content.Context
 import android.util.Log
 import app.marmalade.tts.data.SettingsRepository
+import app.marmalade.tts.install.EngineInstaller
+import app.marmalade.tts.install.FirstVoice
+import app.marmalade.tts.install.isUsableOnDisk
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -22,18 +25,31 @@ import kotlinx.coroutines.launch
  * starts (through `KeepalivePort` in NarratorModule). System-TTS
  * requests ([MarmaladeTtsService]) never refresh the keepalive.
  *
- * Persistent-mode bootstrap (when the user toggles ON in Settings or
- * when the app launches with the toggle already ON) calls
- * [applyCurrentMode] — same code path, just driven from a different
- * trigger.
+ * The Settings toggle calls [applyCurrentMode] (same path as a synth). A
+ * process start calls [onProcessStart], which brings back Persistent only.
  */
 @Singleton
-class KeepaliveCoordinator @Inject constructor(
-    @ApplicationContext private val context: Context,
-    private val settings: SettingsRepository,
-    private val engineWarmup: EngineWarmup,
+class KeepaliveCoordinator internal constructor(
+    private val keepaliveMode: suspend () -> KeepaliveMode,
+    /** [MarmaladeKeepaliveService.refresh] in production. */
+    private val refresh: (KeepaliveMode) -> Unit,
+    private val warmInstalled: () -> Unit,
+    /** Whether any on-device engine is installed. */
+    private val engineInstalled: () -> Boolean,
+    private val scope: CoroutineScope,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    @Inject constructor(
+        @ApplicationContext context: Context,
+        settings: SettingsRepository,
+        engineWarmup: EngineWarmup,
+        installer: EngineInstaller,
+    ) : this(
+        keepaliveMode = { settings.keepaliveMode.first() },
+        refresh = { mode -> MarmaladeKeepaliveService.refresh(context, mode) },
+        warmInstalled = engineWarmup::warmInstalledAsync,
+        engineInstalled = { !FirstVoice.needed { installer.state(it).value.isUsableOnDisk } },
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    )
 
     /**
      * Called from any synth path immediately after a synth completes
@@ -51,17 +67,15 @@ class KeepaliveCoordinator @Inject constructor(
     fun onSynthCompleted() {
         scope.launch {
             try {
-                val mode = settings.keepaliveMode.first()
-                MarmaladeKeepaliveService.refresh(context, mode)
+                val mode = keepaliveMode()
+                refresh(mode)
                 // Persistent is the only mode that warms EVERY installed
                 // engine: the user has explicitly asked for zero cold starts
                 // and accepted the RAM cost. Under Smart/Off residency owns
                 // what stays loaded (selected engine + recently used), so a
                 // warm-all here would just re-load exactly what the last
                 // sweep evicted.
-                if (mode == KeepaliveMode.Persistent) {
-                    engineWarmup.warmInstalledAsync()
-                }
+                if (mode == KeepaliveMode.Persistent) warmInstalled()
             } catch (t: Throwable) {
                 Log.w(TAG, "onSynthCompleted refresh failed: ${t.message}")
             }
@@ -69,14 +83,45 @@ class KeepaliveCoordinator @Inject constructor(
     }
 
     /**
-     * Used when the persistent-mode toggle is flipped in Settings, or
-     * at app startup if the persistent mode was previously enabled.
-     * Same effect as [onSynthCompleted] — reads current mode + acts —
-     * but named separately so the call sites read clearly.
+     * Used when the persistent-mode toggle is flipped in Settings. Same
+     * effect as [onSynthCompleted] — reads current mode + acts — but named
+     * separately so the call site reads clearly.
      */
     fun applyCurrentMode() = onSynthCompleted()
 
+    /**
+     * A process start ([app.marmalade.tts.MarmaladeTtsApplication]): bring
+     * Persistent back after a process death (its foreground service and the
+     * warm models), and nothing else (#240). A start isn't use, so Smart's
+     * "recently used" countdown waits for a real synth ([onSynthCompleted]):
+     * since #235 every app update starts the process (PackageReplacedReceiver),
+     * and the broadcast's foreground-service allowance let it post "Engine
+     * stays loaded for the next 10 minutes" after each update. With no engine
+     * installed there is nothing to keep loaded, Persistent included.
+     *
+     * When the process starts in the background (the system binding the TTS
+     * service), the foreground-service start is refused and logged inside
+     * [MarmaladeKeepaliveService.refresh]; the warm-up still runs.
+     */
+    fun onProcessStart() {
+        scope.launch {
+            try {
+                val mode = keepaliveMode()
+                if (restoresOnProcessStart(mode, engineInstalled())) {
+                    refresh(mode)
+                    warmInstalled()
+                }
+            } catch (t: Throwable) {
+                Log.w(TAG, "onProcessStart failed: ${t.message}")
+            }
+        }
+    }
+
     companion object {
         private const val TAG = "KeepaliveCoordinator"
+
+        /** Whether a process start brings the keepalive back ([onProcessStart]). */
+        internal fun restoresOnProcessStart(mode: KeepaliveMode, engineInstalled: Boolean): Boolean =
+            mode == KeepaliveMode.Persistent && engineInstalled
     }
 }
