@@ -1,0 +1,1102 @@
+[
+ {
+  "key": "nic",
+  "gender": "female",
+  "group": "roster",
+  "language": "da",
+  "latent": {
+   "offset": 795904,
+   "frames": 122
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/coral-project-coral-tts/refs/nic.wav",
+   "sha256": "cb2ea3d67b2ef4eed02fb5021e7288b1c23cf2413c845d722e8a25fad58f8aa6"
+  }
+ },
+ {
+  "key": "kerstin",
+  "gender": "female",
+  "group": "roster",
+  "language": "de",
+  "latent": {
+   "offset": 626560,
+   "frames": 104
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/ohf-voice-voice-datasets/refs/kerstin.wav",
+   "sha256": "9c0c3b7daac4ad4a321461a60cc65201f6b4970aa500b5a439c733be8e535ec9"
+  }
+ },
+ {
+  "key": "stoma_f",
+  "gender": "female",
+  "group": "roster",
+  "language": "el",
+  "latent": {
+   "offset": 1069952,
+   "frames": 104
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/aangelakis-stoma-greek/refs/stoma_f.wav",
+   "sha256": "e62e1b0c8a40703917e0db4b1df1eca4f93d9faaa93fee1eebb596401ef33b32"
+  }
+ },
+ {
+  "key": "mary",
+  "gender": "female",
+  "group": "roster",
+  "language": "en",
+  "latent": {
+   "offset": 717440,
+   "frames": 125
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/mary.wav",
+   "sha256": "694eacb2d4201356f85c968da305ee931e04dc46804a1bbec70aca3184c755db"
+  }
+ },
+ {
+  "key": "andrea",
+  "gender": "female",
+  "group": "roster",
+  "language": "es",
+  "latent": {
+   "offset": 89728,
+   "frames": 125
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/andrea.wav",
+   "sha256": "62553268ac314b546eb73992eb6a6a6f0bb05fabac0e833f5eff9b330b3c4e29"
+  }
+ },
+ {
+  "key": "rita",
+  "gender": "female",
+  "group": "roster",
+  "language": "es",
+  "latent": {
+   "offset": 918400,
+   "frames": 100
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/rita.wav",
+   "sha256": "bab89e41298d71e5a3b436b2fb67fdf4accb6fbcac9119b643ae1cc8228e9b66"
+  }
+ },
+ {
+  "key": "sharvard_f",
+  "gender": "female",
+  "group": "roster",
+  "language": "es",
+  "latent": {
+   "offset": 976768,
+   "frames": 125
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/lista-sharvard-corpus/refs/sharvard_f.wav",
+   "sha256": "17fb6f5a3cbf18bcfe6804ea9711d8b21fcb3ac49e9c18999c2583320fb9b4e7"
+  }
+ },
+ {
+  "key": "aurelie",
+  "gender": "female",
+  "group": "roster",
+  "language": "fr",
+  "latent": {
+   "offset": 165760,
+   "frames": 131
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/blizzard-2023-french-neb-ad/refs/aurelie.wav",
+   "sha256": "67cee70a7c3d339b163021a6df9f071c05ec145c5c69037248630e275c04ad35"
+  }
+ },
+ {
+  "key": "camille",
+  "gender": "female",
+  "group": "roster",
+  "language": "fr",
+  "latent": {
+   "offset": 231296,
+   "frames": 120
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/marytts-enst-camille-data/refs/camille.wav",
+   "sha256": "e80be4ccbdbbb27a3abd21255de6cb6757a4e28345f01f4a7eb14dc7d2e745f0"
+  }
+ },
+ {
+  "key": "estelle",
+  "gender": "female",
+  "group": "roster",
+  "language": "fr",
+  "latent": {
+   "offset": 449024,
+   "frames": 155
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/kyutai-pocket-tts-languages/refs/estelle.wav",
+   "sha256": "014fdb34fb5b78164afb0defc0ff1fa5d663e4765c7b853f5133b965af1b5249"
+  }
+ },
+ {
+  "key": "jessica",
+  "gender": "female",
+  "group": "roster",
+  "language": "fr",
+  "latent": {
+   "offset": 595584,
+   "frames": 122
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/marytts-upmc-french-voice-data/refs/jessica.wav",
+   "sha256": "f8e32688f39e8007dc5611728393a5bb1bf0b1282dd677857f9293874135eaf2"
+  }
+ },
+ {
+  "key": "siwis",
+  "gender": "female",
+  "group": "roster",
+  "language": "fr",
+  "latent": {
+   "offset": 1021824,
+   "frames": 129
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/idiap-siwis-french/refs/siwis.wav",
+   "sha256": "0c00c7879d3a014c447f06ed2aa21285149872dbc8ca574679c7019ed070ce8b"
+  }
+ },
+ {
+  "key": "sabela",
+  "gender": "female",
+  "group": "roster",
+  "language": "gl",
+  "latent": {
+   "offset": 962432,
+   "frames": 112
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/crpih-uvigo-gl-voices/refs/sabela.wav",
+   "sha256": "bb1cd31d2dcc0924a6b2cfec3d28c32d3f5179b08e7537ba37729455aba8fb55"
+  }
+ },
+ {
+  "key": "paola",
+  "gender": "female",
+  "group": "roster",
+  "language": "it",
+  "latent": {
+   "offset": 824960,
+   "frames": 111
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/ohf-voice-voice-datasets/refs/paola.wav",
+   "sha256": "c7c4cea746bedeee88908e58f03fbdc0d6db6099d0705db99cc6624092333652"
+  }
+ },
+ {
+  "key": "ei",
+  "gender": "female",
+  "group": "roster",
+  "language": "ja",
+  "latent": {
+   "offset": 398208,
+   "frames": 152
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/replicadoll-kikoto-ita-mana-corpus/refs/ei.wav",
+   "sha256": "bee2ff2a9b1718c162ab7e1606b6db0273748a9e8dc3f370f0ec5fbd5e305b0f"
+  }
+ },
+ {
+  "key": "kurage",
+  "gender": "female",
+  "group": "roster",
+  "language": "ja",
+  "latent": {
+   "offset": 639872,
+   "frames": 177
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/replicadoll-kikoto-ita-mana-corpus/refs/kurage.wav",
+   "sha256": "3cc1f4c01eebc295fbeb3d784526f7ac939f2bb4c875e568923b157727fcdc68"
+  }
+ },
+ {
+  "key": "mahiro",
+  "gender": "female",
+  "group": "roster",
+  "language": "ja",
+  "latent": {
+   "offset": 679680,
+   "frames": 172
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/replicadoll-kikoto-ita-mana-corpus/refs/mahiro.wav",
+   "sha256": "b86cb70283572960eb8f58dc576521a4e78464802aff1743e7640222793b6979"
+  }
+ },
+ {
+  "key": "aiste",
+  "gender": "female",
+  "group": "roster",
+  "language": "lt",
+  "latent": {
+   "offset": 28928,
+   "frames": 105
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/vilnius-university-liepa-tts/refs/aiste.wav",
+   "sha256": "8b8bee2f36c561b8e743909ff663608b828cc341a5a3efc29d2dc196c0fd5d49"
+  }
+ },
+ {
+  "key": "regina",
+  "gender": "female",
+  "group": "roster",
+  "language": "lt",
+  "latent": {
+   "offset": 884352,
+   "frames": 141
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/vilnius-university-liepa-tts/refs/regina.wav",
+   "sha256": "5981cf4195f1bed7f00313bed26798f2b41a0ff2d5fa933d7032f5bef8ab336d"
+  }
+ },
+ {
+  "key": "simla",
+  "gender": "female",
+  "group": "roster",
+  "language": "ml",
+  "latent": {
+   "offset": 1008128,
+   "frames": 107
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/icfoss-imasc/refs/simla.wav",
+   "sha256": "cd0b08c102217923d16291b7cb2215d179dfccb53db7bf7ed86b1748ab0312b6"
+  }
+ },
+ {
+  "key": "nathalie",
+  "gender": "female",
+  "group": "roster",
+  "language": "nl",
+  "latent": {
+   "offset": 781184,
+   "frames": 115
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/ohf-voice-voice-datasets/refs/nathalie.wav",
+   "sha256": "be3f89779ac9ec08cc8180c3267dccc97e920fded7e23fc736de535e3a4bb18e"
+  }
+ },
+ {
+  "key": "lili",
+  "gender": "female",
+  "group": "roster",
+  "language": "sk",
+  "latent": {
+   "offset": 662528,
+   "frames": 134
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/ohf-voice-voice-datasets/refs/lili.wav",
+   "sha256": "cda1d212e8523a2a592e1f7e70aa117f446a382775a743cb024214c0c86a2ef4"
+  }
+ },
+ {
+  "key": "mic",
+  "gender": "male",
+  "group": "roster",
+  "language": "da",
+  "latent": {
+   "offset": 753024,
+   "frames": 113
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/coral-project-coral-tts/refs/mic.wav",
+   "sha256": "78cbfb8fef2cd03f24c042a308cba72ab4f927f782316e1e1747fcefc23cad9f"
+  }
+ },
+ {
+  "key": "stoma_m",
+  "gender": "male",
+  "group": "roster",
+  "language": "el",
+  "latent": {
+   "offset": 1083264,
+   "frames": 123
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/aangelakis-stoma-greek/refs/stoma_m.wav",
+   "sha256": "9931fde7d682ffa52a5c25bb4ba5b7ea6e97f32bf6839cacb6d7fa7accc53fc2"
+  }
+ },
+ {
+  "key": "javert",
+  "gender": "male",
+  "group": "roster",
+  "language": "en",
+  "latent": {
+   "offset": 565760,
+   "frames": 125
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/javert.wav",
+   "sha256": "aa96ee410641efc0457e02dabd2c0298316cc5fe840a9f769df098423dedfe7c"
+  }
+ },
+ {
+  "key": "stephen",
+  "gender": "male",
+  "group": "roster",
+  "language": "en",
+  "latent": {
+   "offset": 1053952,
+   "frames": 125
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/stephen.wav",
+   "sha256": "c1ee974d8c0390529719810849e3927a003ff94123f1572b71a32dd2fdab66b7"
+  }
+ },
+ {
+  "key": "antoine_vala",
+  "gender": "male",
+  "group": "roster",
+  "language": "es",
+  "latent": {
+   "offset": 135552,
+   "frames": 115
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/antoine_vala.wav",
+   "sha256": "823f27a21e67be4643fc00a5e495ba3abf32fdb5735ffa233c643fb7151f6dd5"
+  }
+ },
+ {
+  "key": "chujus",
+  "gender": "male",
+  "group": "roster",
+  "language": "es",
+  "latent": {
+   "offset": 262144,
+   "frames": 125
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/chujus.wav",
+   "sha256": "51c3c734f12a07e4435d0fcfaf91b92b3beecf72e9d56f0a9704244ce0fb99a0"
+  }
+ },
+ {
+  "key": "enrique",
+  "gender": "male",
+  "group": "roster",
+  "language": "es",
+  "latent": {
+   "offset": 417664,
+   "frames": 120
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/enrique.wav",
+   "sha256": "9e1d4ab783aa15eec2298c3ea359bb4767abd5c295f49f6be03eaa5184c3bb71"
+  }
+ },
+ {
+  "key": "manahen",
+  "gender": "male",
+  "group": "roster",
+  "language": "es",
+  "latent": {
+   "offset": 701696,
+   "frames": 123
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/manahen.wav",
+   "sha256": "f235775254f7087ea720d92a61a8a1b41e46a5bbb6cf25cc08b92a66f704902e"
+  }
+ },
+ {
+  "key": "rony",
+  "gender": "male",
+  "group": "roster",
+  "language": "es",
+  "latent": {
+   "offset": 947456,
+   "frames": 117
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/rony.wav",
+   "sha256": "ab7ef7691bb06e870076439f447553b37f7d3eb32319e22592d405143ee76ed0"
+  }
+ },
+ {
+  "key": "yesid",
+  "gender": "male",
+  "group": "roster",
+  "language": "es",
+  "latent": {
+   "offset": 1144320,
+   "frames": 112
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/yesid.wav",
+   "sha256": "1c9bc8a9c267d55d3c5c4c62860bc4a74a476c028b57bfde832df89776d86d52"
+  }
+ },
+ {
+  "key": "2181",
+  "gender": "male",
+  "group": "roster",
+  "language": "fr",
+  "latent": {
+   "offset": 0,
+   "frames": 101
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/2181.wav",
+   "sha256": "2b07bd2f27b9c38e10c97762928c11d5a7ca09634122d1907921dae578827a14"
+  }
+ },
+ {
+  "key": "pierre",
+  "gender": "male",
+  "group": "roster",
+  "language": "fr",
+  "latent": {
+   "offset": 839168,
+   "frames": 120
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/marytts-upmc-french-voice-data/refs/pierre.wav",
+   "sha256": "4e68ae57deb05091a4c78ae8adf4ef8ef522db9d6fe42f171c627da439e68215"
+  }
+ },
+ {
+  "key": "ssa150803",
+  "gender": "male",
+  "group": "roster",
+  "language": "fr",
+  "latent": {
+   "offset": 1038336,
+   "frames": 122
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/ssa150803.wav",
+   "sha256": "47512ac45da0eb0407e4c297a0dacb869c0d25c4f57b122713e1bd3c6f4fee44"
+  }
+ },
+ {
+  "key": "iago",
+  "gender": "male",
+  "group": "roster",
+  "language": "gl",
+  "latent": {
+   "offset": 534400,
+   "frames": 143
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/crpih-uvigo-gl-voices/refs/iago.wav",
+   "sha256": "557e6808aa17743677c21ebbfa8ddf7d5c6832d652b4d2ce2920889c346c5b3c"
+  }
+ },
+ {
+  "key": "matsukaze",
+  "gender": "male",
+  "group": "roster",
+  "language": "ja",
+  "latent": {
+   "offset": 733440,
+   "frames": 153
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/matsukaze-ita-corpus/refs/matsukaze.wav",
+   "sha256": "49dbc95f0573932818e5333b2b9f71523c9aaa371d6143738cc2e0bdb426ac2b"
+  }
+ },
+ {
+  "key": "vladas",
+  "gender": "male",
+  "group": "roster",
+  "language": "lt",
+  "latent": {
+   "offset": 1130880,
+   "frames": 105
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/vilnius-university-liepa-tts/refs/vladas.wav",
+   "sha256": "af65e4099e4d8f4aeacc3f36f163c7ff8d9282fdf70eb227420ed5ad9a69cc61"
+  }
+ },
+ {
+  "key": "flemishguy",
+  "gender": "male",
+  "group": "roster",
+  "language": "nl",
+  "latent": {
+   "offset": 484096,
+   "frames": 141
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/ohf-voice-voice-datasets/refs/flemishguy.wav",
+   "sha256": "f6a6d806a941610bd871b2a1cbbc8a9aee50084fa73a3964e07857bbfb70da87"
+  }
+ },
+ {
+  "key": "darkman",
+  "gender": "male",
+  "group": "roster",
+  "language": "pl",
+  "latent": {
+   "offset": 292608,
+   "frames": 115
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/ohf-voice-voice-datasets/refs/darkman.wav",
+   "sha256": "f09e848cb149d0e43f2da76d6afd69d6280a833b470aa02175c94650a1164662"
+  }
+ },
+ {
+  "key": "edresson",
+  "gender": "male",
+  "group": "roster",
+  "language": "pt",
+  "latent": {
+   "offset": 364672,
+   "frames": 127
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/edresson-tts-portuguese-corpus/refs/edresson.wav",
+   "sha256": "7fc8ad84fd47bb2f6ec6c021da36489ce0239be855570be04d151f6141c98f4d"
+  }
+ },
+ {
+  "key": "jeff",
+  "gender": "male",
+  "group": "roster",
+  "language": "pt",
+  "latent": {
+   "offset": 581760,
+   "frames": 108
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/ohf-voice-portuguese-voices/refs/jeff.wav",
+   "sha256": "b90b14a1d98be86bedce3938a7db2f4baa6604c0cc55c4bff9216afb88247a79"
+  }
+ },
+ {
+  "key": "mihai",
+  "gender": "male",
+  "group": "roster",
+  "language": "ro",
+  "latent": {
+   "offset": 767488,
+   "frames": 107
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/ohf-voice-mihai-romanian/refs/mihai.wav",
+   "sha256": "d30b25523a8e42f6aa360ba4f13cb6c38e045096e9d608332daebe680d25a3bd"
+  }
+ },
+ {
+  "key": "artur_g0911",
+  "gender": "male",
+  "group": "roster",
+  "language": "sl",
+  "latent": {
+   "offset": 150272,
+   "frames": 121
+  },
+  "clip": {
+   "path": "build-host:~/datasets/voice/rsdo-artur-speech-database/refs/artur_g0911.wav",
+   "sha256": "d4f9156e14b533b4bdf30f3a5c114ced5c1c18dfe4fe0c18569a91c207d644a6"
+  }
+ },
+ {
+  "key": "g_arf_01523",
+  "gender": "female",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/arf_01523.wav",
+   "sha256": "e410431f1036810a5a38a8a67cac6c885780f6a28d3582f21803dd904df979e7"
+  }
+ },
+ {
+  "key": "g_arf_02121",
+  "gender": "female",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/arf_02121.wav",
+   "sha256": "28a55270f2d5f76290e8a4f7c765828f42a4bc3066a419212ed7254840fe6854"
+  }
+ },
+ {
+  "key": "g_arf_05679",
+  "gender": "female",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/arf_05679.wav",
+   "sha256": "e2f512bf8f45de04c46277efe78eb66b115b3c94d835255ea2ab3c3537231876"
+  }
+ },
+ {
+  "key": "g_arf_06136",
+  "gender": "female",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/arf_06136.wav",
+   "sha256": "763159318455718880e8dbf37b6fec57a7aebd20abd828e9126f11a453a09d90"
+  }
+ },
+ {
+  "key": "g_arm_04310",
+  "gender": "male",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/arm_04310.wav",
+   "sha256": "36145b11464712901f11bcbb53a1fcef6d197fb08d1ff56c203eab45f76cd0b7"
+  }
+ },
+ {
+  "key": "g_arm_05223",
+  "gender": "male",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/arm_05223.wav",
+   "sha256": "61f56cc2cf109d1e4a0244d340df061ff8d9e775f21e7aaa98c25a5590d78fc7"
+  }
+ },
+ {
+  "key": "g_arm_08421",
+  "gender": "male",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/arm_08421.wav",
+   "sha256": "39064af8252c3bf53780c3e88ed1b062ab623ddd1990dee788da72d832a66b5a"
+  }
+ },
+ {
+  "key": "g_arm_08784",
+  "gender": "male",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/arm_08784.wav",
+   "sha256": "63f7fd39aa4af951b3f6a76f3515314b82435bd167d2ce36e5b74c49af68f12c"
+  }
+ },
+ {
+  "key": "g_clf_00610",
+  "gender": "female",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/clf_00610.wav",
+   "sha256": "10ddb314383e07594697d298af58c27c08f339be7354a063193cb36041634495"
+  }
+ },
+ {
+  "key": "g_clf_02484",
+  "gender": "female",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/clf_02484.wav",
+   "sha256": "21c2e5d17033317ac65e537a88dd27659922d6a344b13533b7439045bba2d617"
+  }
+ },
+ {
+  "key": "g_clf_03397",
+  "gender": "female",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/clf_03397.wav",
+   "sha256": "88a5d2d34f043b48b882aad42799493c5da379778e8aeeaf875b39f095ea15d8"
+  }
+ },
+ {
+  "key": "g_clf_06136",
+  "gender": "female",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/clf_06136.wav",
+   "sha256": "5fef1722f30ee079f8225b73a228d051a78be3a049f2d9face3e0cd693ee377b"
+  }
+ },
+ {
+  "key": "g_clm_00610",
+  "gender": "male",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/clm_00610.wav",
+   "sha256": "26dfdcd4997ff21966a16841d4b1a539253474086db0b2a78e62bd6c25b047be"
+  }
+ },
+ {
+  "key": "g_clm_01523",
+  "gender": "male",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/clm_01523.wav",
+   "sha256": "eb3e61370535a20f50368a77df72034a34775c726720cdb557c5b4a9250d7475"
+  }
+ },
+ {
+  "key": "g_clm_02121",
+  "gender": "male",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/clm_02121.wav",
+   "sha256": "4e690cf5f3a9a2b533fdc105b88cc8fc57076b16c8cc29371ac61b5d6bc881b5"
+  }
+ },
+ {
+  "key": "g_clm_02484",
+  "gender": "male",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/clm_02484.wav",
+   "sha256": "e36d83e23b74e4115d479e2d253c1fc4edd768325d2887f758107780c91b8dab"
+  }
+ },
+ {
+  "key": "g_cof_03349",
+  "gender": "female",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/cof_03349.wav",
+   "sha256": "d06a504e863db2a66d1b36a3326d3ba5f845c132be85672fd76818ad29ab0d92"
+  }
+ },
+ {
+  "key": "g_cof_07508",
+  "gender": "female",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/cof_07508.wav",
+   "sha256": "264c64fa5cc8dca4040bc73c052529e6909b21f245302249be7043b57ade6e69"
+  }
+ },
+ {
+  "key": "g_cof_08421",
+  "gender": "female",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/cof_08421.wav",
+   "sha256": "0e0b7ed0fa99f23c2f251a91fed7f480431f5aae648ba6fcecd5c310460f35ae"
+  }
+ },
+ {
+  "key": "g_cof_09697",
+  "gender": "female",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/cof_09697.wav",
+   "sha256": "2f180e9d7d0adffaa2f372cd876b6b8da6c411fd743ed9851314a06c0541fd27"
+  }
+ },
+ {
+  "key": "g_com_05223",
+  "gender": "male",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/com_05223.wav",
+   "sha256": "44c75ae8e3edfa340ddee8a169e66c8effa26b91b35c4b0bacdac32dc48e349b"
+  }
+ },
+ {
+  "key": "g_com_07508",
+  "gender": "male",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/com_07508.wav",
+   "sha256": "f984f81c76cdfcf1a6e0d3f20b8936471496859b69d109a17cb194adc0645a60"
+  }
+ },
+ {
+  "key": "g_com_08784",
+  "gender": "male",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/com_08784.wav",
+   "sha256": "11febb4ca8723b5bae2deccd3a9a5ca6c1cf8581b36b3b530ecff6e0406595aa"
+  }
+ },
+ {
+  "key": "g_com_09334",
+  "gender": "male",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/com_09334.wav",
+   "sha256": "c5c6c09f065c9cfa6df3d63216a00bb447d1b45a4f7f1701159243a819c626df"
+  }
+ },
+ {
+  "key": "g_pef_00610",
+  "gender": "female",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/pef_00610.wav",
+   "sha256": "93f20b89f6cc67ca2155df172ca4f163e2661ebb51a6802dfbc26fb057e292e1"
+  }
+ },
+ {
+  "key": "g_pef_02121",
+  "gender": "female",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/pef_02121.wav",
+   "sha256": "39f29f59c26118e1f73bd58e45517685d90faf4e56a2e1e9c0aebbfcd222f6d6"
+  }
+ },
+ {
+  "key": "g_pef_03349",
+  "gender": "female",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/pef_03349.wav",
+   "sha256": "7f999abc3c7c8ed10e6689949eb0dd09c1c202182c624316b7dc4f152a7fa7ec"
+  }
+ },
+ {
+  "key": "g_pef_06136",
+  "gender": "female",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/pef_06136.wav",
+   "sha256": "0c63031a0ecdec16b4f30bb2200e01fe45157a9645c3df32944fbd2bef86ed1a"
+  }
+ },
+ {
+  "key": "g_pem_01523",
+  "gender": "male",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/pem_01523.wav",
+   "sha256": "d1682642affce42b331a7190bf4a54e44476488f46a0c20bc22595b211c77c3b"
+  }
+ },
+ {
+  "key": "g_pem_02121",
+  "gender": "male",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/pem_02121.wav",
+   "sha256": "cd420d12730ea2af3e39843d5af8e831be0da42e23f0b97b0323dccbab0ad16c"
+  }
+ },
+ {
+  "key": "g_pem_07505",
+  "gender": "male",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/pem_07505.wav",
+   "sha256": "6ffca5379cad7a726e85c90b5b4e98639763383b66d6db0dda4c940731ba5ce7"
+  }
+ },
+ {
+  "key": "g_pem_07508",
+  "gender": "male",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/pem_07508.wav",
+   "sha256": "b130838dd11bbc49f2f501d564af56e30548c752c12e45db758144a4d5021087"
+  }
+ },
+ {
+  "key": "g_prf_02484",
+  "gender": "female",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/prf_02484.wav",
+   "sha256": "d312580268dc26b16bd60f60a67ab19de45c70ebd0e6c7f791c9d0b5a5f66b9d"
+  }
+ },
+ {
+  "key": "g_prf_04310",
+  "gender": "female",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/prf_04310.wav",
+   "sha256": "2bf8c8649210817661fceedb26c290230ae63a798e5e160a83332d104083653b"
+  }
+ },
+ {
+  "key": "g_prf_05223",
+  "gender": "female",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/prf_05223.wav",
+   "sha256": "715e9edcda8fde1b1652cdc009378add92f682f61b04cdf11dbfb8a49a85a9f2"
+  }
+ },
+ {
+  "key": "g_prf_06136",
+  "gender": "female",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/prf_06136.wav",
+   "sha256": "61626a15b268992e6aff7140aaa30902d8348e8d8cc6cc7179a78dc01dc639c2"
+  }
+ },
+ {
+  "key": "g_vef_02484",
+  "gender": "female",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/vef_02484.wav",
+   "sha256": "a3a76d502a400f2d8e3e321d1981f499f748084e9bee9f20394a93e310197070"
+  }
+ },
+ {
+  "key": "g_vef_03397",
+  "gender": "female",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/vef_03397.wav",
+   "sha256": "11116e86f735123a1b5f26b9c703fbd76cc83471c6963a3f386aaa01de298beb"
+  }
+ },
+ {
+  "key": "g_vef_04310",
+  "gender": "female",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/vef_04310.wav",
+   "sha256": "5557321d56426fffeb11fc4a8ae3b7871f1eb265685ec18144e0ca875fcc06e1"
+  }
+ },
+ {
+  "key": "g_vef_07049",
+  "gender": "female",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/vef_07049.wav",
+   "sha256": "60dfd0b11237603f6730d51c0205627aaa6589e4f1f9ca326752bbcf65d4db86"
+  }
+ },
+ {
+  "key": "g_vem_05223",
+  "gender": "male",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/vem_05223.wav",
+   "sha256": "8626902ec30190a4376c661a5a19ae4836e16ef7586c77fb4dec6695ca2c1439"
+  }
+ },
+ {
+  "key": "g_vem_06136",
+  "gender": "male",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/vem_06136.wav",
+   "sha256": "92501a9ee5e923e3150ac5da4c641018b2c755fea5ee4eb7e083717f4b7a1028"
+  }
+ },
+ {
+  "key": "g_vem_07049",
+  "gender": "male",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/vem_07049.wav",
+   "sha256": "9f94242e379604608e88afcfede226197dc3da6d6954c01549c11160c4868693"
+  }
+ },
+ {
+  "key": "g_vem_08784",
+  "gender": "male",
+  "group": "google-es",
+  "language": "es",
+  "latent": null,
+  "clip": {
+   "path": "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/refs/vem_08784.wav",
+   "sha256": "36c74a49c26ca80573eb0f41d8e88b9b982b584520073f7aab24bcaf5cf1ec3d"
+  }
+ }
+]

@@ -1,6 +1,28 @@
 # Why Pocket clones drift to a generic voice on some languages (#239)
 
-Status: investigation in progress (2026-11-19). Scripts: `scripts/clone-diagnosis/`.
+Status: done (2026-11-19). Scripts: `scripts/clone-diagnosis/`; numbers: `docs/research/clone-drift-239/`.
+
+## The answer in plain words
+
+**The Spanish and Portuguese models were trained on too few voices, so they learned to make
+"a Spanish (or Portuguese) voice" more than "this person's voice".** Spanish was fine-tuned on 77
+audiobook narrators and, unlike every other Kyutai language, never got a final pass on varied
+real-world speakers. Portuguese saw only 30 narrators. Japanese, English and French each learned
+from thousands of voices (or got that final pass). The voice arrives at every model equally well:
+our app, the shared voice data, the speaker projection and the first layers all keep the voices apart
+just as well on Spanish as on Japanese. It's what the Spanish and Portuguese models do with the
+voice while they speak that pulls it toward their average narrator. German sits in between, as Max
+hears it; it had more voices than Spanish but probably a longer, harder fine-tune on them (a hint,
+not proven).
+
+The decisive test: every model read the **same Spanish sentences** with the **same 88 voices**
+(including 44 clean, 48 kHz recordings of Latin American Spanish speakers). English, French and Italian
+kept the voices best. The Spanish and Portuguese models lost them, and they lose them just as
+much on English sentences. So it isn't the language, the text or the recordings: it's the models.
+
+What follows: there is no setting in the app that fixes this (temperature didn't, #231). The real
+fix is retraining: give Spanish and Portuguese the varied-speaker pass the other languages got.
+That needs Max's go, a licence check on the training data, and GPU time. See "Next steps".
 
 Max's grouping (by ear): **good** = ja, en, fr; **drifting** = es, pt, maybe de. A root cause has to
 separate those two groups, not just single out Spanish.
@@ -117,3 +139,121 @@ what training data shapes.
   pt 3.8. Fresh embeddings grow with training steps and learning rate, so this suggests de/es/pt
   (and nl/it) were trained longer or harder on their narrow data than fr. Kyutai doesn't publish
   steps, so this is a hint, not proof; it would explain why de drifts despite more voices.
+
+### 5. The controlled test: same text, same voices, only the model changes (H1 confirmed, H5 killed)
+
+`scripts/clone-diagnosis/crosstext.sh` (gatekeeper g469, 2026-11-19): 88 voices (44 roster voices,
+22 women and 22 men across languages, plus the 44 clean 48 kHz Google Latin American Spanish clips)
+read the roster's **three Spanish sentences** on the en, fr, it, de, nl, pt and es models, and the
+three English sentences on en, es and pt; temperature 0.3, seed 1, the roster's PocketEngine port.
+Every render stopped on EOS. `crosstext_report.py`, ECAPA, all 88 voices:
+
+| model reading | keep | r2 | alike | own |
+|---|---:|---:|---:|---:|
+| en, Spanish text | **0.486** | 0.30 | 0.36 | 0.51 |
+| it, Spanish text | 0.472 | 0.31 | 0.43 | 0.51 |
+| fr, Spanish text | 0.468 | 0.28 | 0.36 | 0.50 |
+| de, Spanish text | 0.385 | 0.20 | 0.41 | 0.42 |
+| nl, Spanish text | 0.359 | 0.19 | 0.49 | 0.41 |
+| es, Spanish text | 0.357 | 0.19 | 0.49 | 0.45 |
+| pt, Spanish text | **0.222** | 0.08 | 0.58 | 0.28 |
+| en, English text | 0.428 | 0.23 | 0.33 | 0.45 |
+| es, English text | 0.334 | 0.16 | 0.46 | 0.40 |
+| pt, English text | 0.214 | 0.07 | 0.51 | 0.27 |
+
+- On identical Spanish text the models fall in the same order as on their own languages (section 1):
+  en/it/fr keep the voices; de, nl and es keep about three quarters of what en keeps, pt under half.
+- On identical English text es and pt still lose the voice where en keeps it. The text language
+  doesn't decide it; the model does.
+- WavLM agrees (keep on Spanish text: en .88, fr .84, it .82, de .80, nl .77, es .73, pt .63).
+- **Clean native Spanish clips** (Google's crowdsourced set, 48 kHz): es keeps 0.38 against en 0.49 and
+  it 0.52, and makes them sound alike (0.57 against en 0.45). Clip quality isn't the cause.
+- The English, French and Italian models read Spanish with an accent; nobody listened and no ASR
+  checked them. That doesn't matter for the diagnosis, but it means "let another model read
+  Spanish" is not a product answer as it stands.
+
+### 6. Where in the model the voice is lost (prefill)
+
+The same run reads each model's attention values over the voice frames after the voice prefill,
+for all six layers (`prefill` in `report.json`). Spanish holds the 88 voices as far apart as French
+does at every layer (layer 5 contrast: es 0.69, fr 0.69, de 0.70, it 0.74, en 0.76; mean cosine of
+the voices 0.68 on both es and fr). So the voices are still distinct after the model has read them.
+The narrowing happens while it generates: how strongly each new audio frame draws on the voice
+frames versus what the model learned "speech in this language sounds like". Measuring that
+directly needs the attention weights during generation (a graph change); not done, and not needed
+for the diagnosis.
+
+## Verdict per hypothesis
+
+| # | Verdict | Evidence |
+|---|---|---|
+| H1 training data | **Confirmed as the cause** | Order across 8 models follows voice variety (rank correlation ~0.9); the same-text test reproduces the order on identical Spanish and English text |
+| H2 projection W | Killed | Effective rank ~29/32 everywhere, equal speaker separation |
+| H2b layer 0 / attention input | Killed | Equal or better separation on es/pt; prefill keeps voices apart through layer 5 |
+| H3 recipe/export | Killed at the export level | No metadata, identical configs; the recipe difference that matters IS the data and polish (H1) |
+| H4 our port's settings | Killed | Identical bundle.json inference settings; the same port for every model in the test |
+| H5 clip quality | Killed | Clean Google Spanish clips drift on es as much as roster clips |
+| H6 int8 quantization | Killed | The int8 step is smallest relative to the voice spread on es |
+
+## Next steps (for Max to choose)
+
+1. **Retrain Spanish and Portuguese with many voices (the real fix).** Continue Kyutai's es and pt
+   models on varied, many-speaker speech: the polish pass fr/de/nl/it got. Kyutai's training code is
+   public (`kyutai-labs/pocket-tts`, `training/`). Candidate data (data-curator): Google Latin
+   American Spanish (174 speaker sets, CC BY-SA 4.0; what ShareAlike means for weights trained on it
+   is a licence question for data-curator and Max) and YODAS v3 Spanish (`unclear` for training).
+   Portuguese needs its own candidates (ask data-curator). Unknowns that decide the cost: whether
+   the 6-layer student can be polished directly or the 24-layer teacher is needed (Kyutai publishes
+   `french_24l`; whether es/pt teachers are available is unknown), and GPU time (the heavy-work box's GPU
+   needs Max's OK per session, or rented). Risks: a polish can cost pronunciation (Kyutai tuned es
+   for word accuracy; its WER is the best of the six), so word errors must be checked alongside
+   identity, and Max judges the result by ear. Reversible: a new download version; the old one stays.
+2. **Ask Kyutai** whether a polished Spanish/Portuguese is planned, and for the per-language training
+   steps (would confirm the German hint). Outreach, so the wording needs Max's sign-off.
+3. **A cheap app-side experiment, not a fix:** push each voice a little further from the average
+   voice before the model sees it (move the voice's latent mean away from the mean of all voices,
+   keeping its frame-to-frame motion) and listen whether es/pt clones sound more like the person
+   without artefacts. The voices arrive intact (section 3), so exaggerating them could partly offset
+   the pull. One small render run plus Max's ears; it could also distort voices, so it's an
+   experiment only.
+4. **Until then:** on es and pt, voices close to the models' own narrator style hold up best; the
+   roster (#225) already shows per voice which ones Max finds acceptable. Cross-language voices
+   (#225's accented use) are weakest on pt and es.
+5. **Measurement:** the roster's native-only margin missed German's drift. `pull.py`'s "keep" and
+   "alike" per engine match Max's ear here; showing them on the roster page would be a small
+   follow-up for the roster scripts.
+
+## Not verified
+
+- That retraining would fix it: the evidence is the correlation across models plus the controlled
+  test, not a retrained model.
+- Why German drifts despite more voices: only the text-embedding size hint; Kyutai's step counts
+  are unpublished.
+- Hindi (trained from scratch, many crowd voices) keeps as little as Spanish; not explained here,
+  and Hindi is outside Max's two groups.
+- Nobody listened to the crosstext renders; the measures are speaker-embedding similarities (ECAPA,
+  WavLM), which only hint where to listen. Max's ear set the groups, and the measures agree with it.
+- Intelligibility of the en/fr/it models reading Spanish was not measured.
+
+## Rerun
+
+```bash
+# hub, matrix math only (any venv with numpy + onnx)
+P=~/coding/scratch/onnx-inspect/bin/python
+$P scripts/clone-diagnosis/weights.py BUNDLES app/src/main/assets/pocket-voices/latents.bin \
+   app/src/main/java/app/marmalade/tts/engine/pocket/PocketVoiceLatentsData.kt --out weights.json
+$P scripts/clone-diagnosis/drift.py --fp32 es=.../spanish/model.safetensors ... \
+   --ref en04=.../english_2026-04/model.safetensors --int8 BUNDLES --out drift.json
+$P scripts/clone-diagnosis/pull.py <roster lab>/results.json <copy of the roster cache's scores/> --out pull.json
+# the controlled test: clear it with the heavy-work box's gatekeeper first (~2,640 renders, about an hour)
+$P scripts/clone-diagnosis/make_voices.py <roster results.json> app/.../PocketVoiceLatentsData.kt \
+   ~/coding/data-curator/research/voice-search-candidates-2026-11.tsv google.sha > voices.json
+scripts/clone-diagnosis/crosstext.sh voices.json OUT     # then delete build-host:~/build/tts/c239-work
+(cd scripts/clone-diagnosis && $P crosstext_report.py voices.json OUT --out report.json)
+$P -m unittest discover scripts/clone-diagnosis    # the measures on known cases
+```
+
+BUNDLES holds the v35 downloads unpacked (`pocket-tts-<lang>/`: `speaker_proj.npy`,
+`bos_before_voice.npy`, `flow_lm_main_int8_dyncache.onnx`, `text_conditioner.onnx`). The fp32
+checkpoints are Kyutai's `pocket-tts-without-voice-cloning` `languages/<lang>/model.safetensors`
+(bf16; `drift.py` reads them without torch). The run's numbers are in `docs/research/clone-drift-239/`.
