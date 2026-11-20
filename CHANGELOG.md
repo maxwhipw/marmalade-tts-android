@@ -6,31 +6,34 @@ This project follows [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 Pocket TTS becomes the engine for every language, with one shared set of
-voices whose speakers released their recordings for speech synthesis or
-speech research. Kokoro, Kokoro German and Kitten are gone, the app no
-longer contains GPL code, and speech made on the phone carries a watermark.
+voices. Kokoro, Kokoro German and Kitten are gone, the app no longer
+contains GPL code, and speech made on the phone carries a watermark. Under a
+stricter consent check (#214), a voice ships only when its speaker's own
+words or signed donor terms name voice reproduction; many of today's voices
+are still under review, so the final voice set is settled before release.
 
 ### Added
 - **Pocket TTS speaks eight more languages** (GitHub #30, #172): eight new
   downloads on the Engines screen. German, French, Spanish, Portuguese,
   Italian and Dutch are each Kyutai's Pocket model trained on that language.
   Hindi and Japanese are Pocket models trained by Saryps Labs (Hindi) and
-  takuma104 (Japanese), and bring voices whose owners released them for
-  speech synthesis: Hindi's two Rasa voice artists, and six Japanese voices
-  (Kurage, Mahiro, Ei, Ritsu, FM44, Matsukaze). Numbers, times, dates,
+  takuma104 (Japanese), and bring voices of their own: two Hindi voices
+  (Rasa Female and Rasa Male) and six Japanese voices (Kurage, Mahiro, Ei,
+  Ritsu, FM44, Matsukaze). Numbers, times, dates,
   prices, temperatures and percentages are read in the engine's own language
   (in Hindi: numbers, times, dates and prices; Japanese reads digits itself,
   and a clock time like 18:30 as 18時30分, #186); English words in Hindi or
   Japanese text are spelled out letter by letter. Apps that ask for one of
   these languages get its Pocket voice, and someone who reads with a Pocket
-  voice keeps it there: Jenny reads German as Jenny. In French and Portuguese, a one- or two-word sentence
-  before another ("Bonjour.", "Cuidado!") is read on its own: read together
-  with the next sentence, French voices often skipped it and Portuguese
-  voices often stopped right after it (#195).
+  voice keeps it there: an English Pocket voice reads German text in its own
+  voice. In French and Portuguese, a one- or two-word sentence before another
+  ("Bonjour.", "Cuidado!") is read on its own: read together with the next
+  sentence, French voices often skipped it and Portuguese voices often stopped
+  right after it (#195).
 - **Every Pocket voice in every language** (#175): English Pocket and all
-  eight Pocket languages share one set of consented voices (70 today, from
-  22 languages), each a speaker who released their recording for speech
-  synthesis or speech research. Each language lists its native speakers
+  eight Pocket languages share one set of voices (70 today, from 22
+  languages); which of them ship is decided by the consent check (#214)
+  before release. Each language lists its native speakers
   first, then speakers of other languages with its accent (#184: German
   Pocket lists Ramone, who speaks English with a German accent, right after
   its German speakers), then speakers of related languages, then the rest,
@@ -85,6 +88,13 @@ longer contains GPL code, and speech made on the phone carries a watermark.
 - **The alias editor asks before throwing edits away**: closing it with
   unsaved changes (swipe down, a tap outside it, or Back) asks "Discard
   changes?". With nothing changed it closes as before.
+- **Speak offers a voice when the phone has none** (#235): with no engine
+  installed, a card at the top of Speak offers a one-tap download of the
+  Pocket TTS voice for your phone's language (English where Pocket has no
+  model for it), with its size. An update that leaves the phone without a
+  voice also posts one notification with the same download. Until a voice is
+  downloaded, Marmalade can't speak, and neither can a screen reader that
+  uses it as its engine.
 
 ### Changed
 - **Pocket voices are about equally loud, and louder** (#228, #233). Each
@@ -181,52 +191,37 @@ longer contains GPL code, and speech made on the phone carries a watermark.
   read English through espeak-ng, a GPL-licensed pronunciation library built
   into the app; with Kitten, espeak-ng and Open JTalk (which only Kokoro used)
   removed, the whole app is under the MIT licence. Aliases, the default voice
-  and apps that ask for a Kitten voice by name move to English Pocket TTS:
-  Rosie, Kiki, Bella and Luna to Mary, and Bruno, Hugo, Jasper and Leo to
-  Ramone (to Javert until Ramone is downloaded). Without English Pocket on
-  the phone they wait for it, and the voices-changed card offers the
+  and apps that ask for a Kitten voice by name move to an English Pocket TTS
+  voice; which voice each one gets is decided before release. Without English
+  Pocket on the phone they wait for it, and the voices-changed card offers the
   download. Kitten's download and the pronunciation data the app kept for it
   are deleted on the first start after the update.
-- **Speak offers a voice when the phone has none** (#235): with no engine
-  installed, a card at the top of Speak offers a one-tap download of the
-  Pocket TTS voice for your phone's language (English where Pocket has no
-  model for it), with its size. An update that leaves the phone without a
-  voice also posts one notification with the same download. Until a voice is
-  downloaded, Marmalade can't speak, and neither can a screen reader that
-  uses it as its engine.
 - **The Jenny (Dioco) voice pack and the developer-mode Ukrainian Lada,
   Icelandic, Swedish and Kazakh packs are gone** (#235): they needed
-  espeak-ng too. Jenny (Dioco) moves to Pocket's Mary, Lada to the first
-  voice of the other Ukrainian pack, and the rest to Mary; their downloads
-  are deleted on the first start after the update.
+  espeak-ng too. Lada moves to the first voice of the other Ukrainian pack,
+  and Jenny (Dioco) and the rest to a Pocket voice decided before release;
+  their downloads are deleted on the first start after the update.
 - **Kokoro and Kokoro German are gone** (#160, #171, #209): Pocket TTS now
   speaks every language they had voices for. Aliases, the default voice and
   apps that ask for a Kokoro voice by name move to a Pocket voice of the
-  same language and gender: the English women to Mary, American men to
-  Stephen, British men to Ramone, Spanish Dora to Pocket Spanish's Rita and
-  Alex to its Rony, the Hindi women to Pocket Hindi's Rasa Female and the
-  men to Rasa Male, the Japanese women to Pocket Japanese's Kurage and Kumo
-  to FM44, Siwis to Siwis on Pocket French, Sara to Pocket Italian's Paola
-  and Nicola to its Edresson, Portuguese Dora to Pocket Portuguese's Rita
-  and Alex and Santa to its Edresson, and Kokoro German's Thorsten to
-  Thorsten on Pocket German. The Mandarin voices move to Chaowen, the men's
-  too, since Chaowen is the one Mandarin voice. Without that voice on the
-  phone, an English man's voice speaks with Pocket's Javert and a woman's
-  voice in another language with that language's Mary or Jenny if it has
-  them, each moving on to its new voice once that is downloaded; the others
-  wait for theirs. The voices-changed card offers that download, Chaowen's
-  voice pack included. With no voice chosen yet, English defaults to
-  Pocket's Mary.
+  same language and gender; which voice each one gets is decided before
+  release. The Mandarin voices move to Chaowen, the men's too, since Chaowen
+  is the one Mandarin voice. Until the new voice's download is on the phone,
+  some of them speak with a voice the phone already has and move on to their
+  new voice once it is downloaded; the others wait for theirs. The
+  voices-changed card offers that download, Chaowen's voice pack included.
+  English's default voice, for anyone who hasn't chosen one, is decided
+  before release too.
   Kokoro's downloads (about 300 MB, and about 170 MB for Kokoro German) are
   deleted on the first start after the update. Bulgarian, which only Kokoro
   read (with an accent), is no longer offered on the phone.
 - **Pocket's Azelma, Eponine and Fantine are no longer offered** (#160):
   they come from the VCTK recordings, whose speakers weren't asked about
   becoming app voices. Aliases, the default voice and apps that asked for one
-  of them move to Mary (where an older Pocket download has no Mary yet, to
-  Jenny until Pocket is updated).
+  of them move to another Pocket voice, decided before release.
 - **The Norwegian voice pack (developer mode) is gone** (#160), for the same
-  reason; a downloaded copy is deleted, and its voices move to Pocket's Mary.
+  reason; a downloaded copy is deleted, and its voices move to a Pocket
+  voice decided before release.
 - **Pocket Hindi no longer offers Jessica or Pierre** (#206): the Hindi model
   comes out almost silent with these two voices, while every other language
   speaks them as before. A Hindi alias or default voice on Jessica moves to
