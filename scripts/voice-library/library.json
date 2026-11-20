@@ -33,9 +33,9 @@
     {
       "key": "thorsten",
       "language": "de",
-      "sha256": "9953a209886141174d1c436fc167094cf8b9c9493377d267dd0d3dde7a158528",
-      "clip_path": "build-host:~/datasets/voice/thorsten-thorsten-voice-2021-06-emotional/refs/thorsten.wav",
-      "duration_s": 10.95
+      "sha256": "3c63aff4346ce8c3bcc95ed54390233874785a6eb6e543681dde43ee86886b05",
+      "clip_path": "build-host:~/datasets/voice/thorsten-thorsten-voice/refs/thorsten.wav",
+      "duration_s": 10.09
     },
     {
       "key": "stoma_f",

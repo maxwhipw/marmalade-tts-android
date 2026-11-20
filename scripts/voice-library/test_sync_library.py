@@ -70,7 +70,8 @@ class SyncFixture(unittest.TestCase):
         tool.mkdir(parents=True)
         shutil.copy(HERE / "sync_library.py", tool)
         config = json.loads((HERE / "config.json").read_text())
-        config.update(exclude={}, featured={}, retired={}, kept={}, withheld={}, attribution_table="notices.md")
+        config.update(exclude={}, featured={}, retired={}, kept={}, withheld={}, recording_overrides={},
+                      attribution_table="notices.md")
         (tool / "config.json").write_text(json.dumps(config))
         (self.tmp / "repo/app/src/main/java/app/marmalade/tts/data").mkdir(parents=True)
         (self.tmp / "repo/LICENSES").mkdir()

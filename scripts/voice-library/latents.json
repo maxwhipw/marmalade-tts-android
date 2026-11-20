@@ -4,8 +4,8 @@
   "asset": "pocket-voices/latents.bin",
   "dim": 32,
   "dtype": "float32 little-endian",
-  "size": 1173760,
-  "sha256": "7ac869350d4ac5bade2e6567f43e4c5d21c8f72b0622a108c287ec8b5fd12b4b",
+  "size": 1172480,
+  "sha256": "f5c5d1797280eb3b808469c797ac9d0fd6466e03f10302e8e6c425b1c66a7670",
   "withheld": [
     "jenny",
     "rasa_female",
@@ -482,30 +482,30 @@
     },
     "thorsten": {
       "offset": 1099008,
-      "frames": 137,
-      "sha256": "a5056d157c980304e7983978be723e5aacfbd630189d5dab0a28c2762235c74d",
-      "recording_sha256": "9953a209886141174d1c436fc167094cf8b9c9493377d267dd0d3dde7a158528"
+      "frames": 127,
+      "sha256": "34f674b66e41b22e7bfd336ac925651d2390e358ce187e8781b34203ffb8eae0",
+      "recording_sha256": "3c63aff4346ce8c3bcc95ed54390233874785a6eb6e543681dde43ee86886b05"
     },
     "tugao": {
-      "offset": 1116544,
+      "offset": 1115264,
       "frames": 112,
       "sha256": "c217c7af754393d62e7070eee9d981efe054aadeba2360ab02cabfec39bef3a8",
       "recording_sha256": "5c7936acf4d6663be3a4a67a882627aee399ccb4c194b313d0cdf693c4772a8d"
     },
     "vladas": {
-      "offset": 1130880,
+      "offset": 1129600,
       "frames": 105,
       "sha256": "7a3f9fcb90fd0782b734e9b7729356a38f79f7107c7436bcea2849d20e737351",
       "recording_sha256": "af65e4099e4d8f4aeacc3f36f163c7ff8d9282fdf70eb227420ed5ad9a69cc61"
     },
     "yesid": {
-      "offset": 1144320,
+      "offset": 1143040,
       "frames": 112,
       "sha256": "89aa0de167fc3a848e66a0d79bb6e392af5a0383569f9fa09f9303237160c481",
       "recording_sha256": "1c9bc8a9c267d55d3c5c4c62860bc4a74a476c028b57bfde832df89776d86d52"
     },
     "zerocool": {
-      "offset": 1158656,
+      "offset": 1157376,
       "frames": 118,
       "sha256": "1417595c8d921df3cc6c6a3f16fd29b05515deb9a852275d4c1bd32289969064",
       "recording_sha256": "a7c8f417a25c550821aeeaa3fc7b507c326a9a25be22fa458bcf67b63e65f01d"
