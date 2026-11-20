@@ -1,9 +1,9 @@
-"""make_voice_cache.py resamples a clip exactly like the app's PocketAudio (#185).
+"""make_voice_cache.py resamples a clip exactly like the app's PocketAudio did (#185).
 
 Library clips come at 16, 22.05, 24, 32, 44.1 and 48 kHz. The golden values below
-are shared with PocketReferenceTest.resampleMatchesTheBundleBuilder (Kotlin):
-if either side's resampler changes, one of the two tests fails, so embeddings
-built here keep matching what a phone would encode.
+were shared with the app's PocketReferenceTest until #241 removed the app's
+encode path (PocketAudio, SincResampler.kaiserBest): this port is now the only
+one, and the table keeps the APK's latents (build_latents.py) reproducible.
 
 python3 -m unittest discover scripts/pocket-bundle   (needs numpy; onnxruntime isn't used)
 """
@@ -18,8 +18,8 @@ from make_voice_cache import preprocess, resample  # noqa: E402
 
 SPEC = {"sample_rate": 24000, "samples_per_frame": 1920}
 
-# rate -> (output length, {index: value}); PocketReferenceTest holds the same table. Made by this
-# port of SincResampler.kaiserBest (#229); the Kotlin side matches it to the bit.
+# rate -> (output length, {index: value}). Made by this port of the app's former
+# SincResampler.kaiserBest (#229), which matched it to the bit until #241 removed it.
 GOLDEN = {
     48000: (48, {1: 0.8784934282302856, 5: 0.14468106627464294, 13: 0.9490928053855896, 24: 0.38648521900177, 47: -0.40612897276878357}),
     44100: (53, {1: 0.8542781472206116, 5: 0.18709929287433624, 13: 0.3775758445262909, 26: 0.2435661405324936, 52: 0.40542072057724}),
