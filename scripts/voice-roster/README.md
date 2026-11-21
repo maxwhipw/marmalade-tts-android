@@ -241,7 +241,8 @@ everything above 3 kHz on Thorsten's clone; 64k kept it within 0.2 dB. The rende
 raw; the opus cache names carry the level, the rate and the shelf (`.n20.o64[.eq<hash>]`).
 
 **The export replaces the lab**, so `same_words.sh` first compares it with the lab's current
-`same-words.json` and stops if it has fewer cards, rendered cards or renders
+`same-words.json` and stops if it has fewer cards, rendered cards, clones, extra pairs or other clones (each
+compared on its own, so new rows of one kind can't hide lost ones of another)
 (`SAME_WORDS_ALLOW_SHRINK=1` when that is meant). It also refuses an export limited by `--voices`.
 
 ```bash

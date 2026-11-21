@@ -273,19 +273,20 @@ class ShrinkGuardTest(unittest.TestCase):
     def test_shrinks(self):
         row = lambda clones=None, skipped=None: {"skipped": skipped, **({"clones": clones} if clones else {})}
         lab = {"voices": {"a": row(), "b": row([1, 2, 3, 4]), "c": row(skipped="x")}}
-        self.assertEqual(SW.lab_counts(lab), (3, 2, 5))
+        self.assertEqual(SW.lab_counts(lab), (3, 2, 5, 0, 0))
         self.assertIsNone(SW.shrinks(lab, lab))
         self.assertIsNone(SW.shrinks(lab, {"voices": {**lab["voices"], "d": row()}}))
-        self.assertEqual(SW.shrinks(lab, {"voices": {"a": row()}}), "cards 3 -> 1; rendered 2 -> 1; renders 5 -> 1")
+        self.assertEqual(SW.shrinks(lab, {"voices": {"a": row()}}), "cards 3 -> 1; rendered 2 -> 1; clones 5 -> 1")
         self.assertEqual(SW.shrinks(lab, {"voices": {**lab["voices"], "b": row(skipped="not rendered yet")}}),
-                         "rendered 2 -> 1; renders 5 -> 1")
+                         "rendered 2 -> 1; clones 5 -> 1")
         # #251: an export that drops a card's extra pairs shrinks the lab too
         paired = {"voices": {**lab["voices"], "a": {**row(), "pairs": [{"skipped": None}, {"skipped": "x"}]}}}
-        self.assertEqual(SW.lab_counts(paired), (3, 2, 6))
-        self.assertEqual(SW.shrinks(paired, lab), "renders 6 -> 5")
-        # #252: and so does one that drops its other clones
+        self.assertEqual(SW.lab_counts(paired), (3, 2, 5, 1, 0))
+        self.assertEqual(SW.shrinks(paired, lab), "pairs 1 -> 0")
+        # #252: and so does one that drops its other clones, even when it adds rows of another kind
         alts = {"voices": {**lab["voices"], "a": {**row(), "alts": [{"skipped": None}, {"skipped": None}]}}}
-        self.assertEqual(SW.shrinks(alts, lab), "renders 7 -> 5")
+        self.assertEqual(SW.shrinks(alts, lab), "other clones 2 -> 0")
+        self.assertEqual(SW.shrinks(paired, alts), "pairs 1 -> 0")
 
 
 class CandidateTest(unittest.TestCase):
@@ -446,16 +447,20 @@ class AltTest(unittest.TestCase):
                 sf.write(str(f), pcm, sr, subtype="FLOAT")
                 return {"path": str(f), "sha256": hashlib.sha256(f.read_bytes()).hexdigest()}
             to = clip("alba", 0.1 * tone)
-            quiet = R.level_gain({"clip": clip("q", 0.05 * tone), "level": {"clip": to}})
+            quiet = R.level_gain({"clip": clip("q", 0.05 * tone), "level": {"clip": to}}, 0.05 * tone)
             self.assertAlmostEqual(quiet["gain_db"], 20 * np.log10(2), delta=0.05)
             self.assertEqual(quiet["short_lu"], 0.0)
             peaky = 0.05 * tone
             peaky[100] = 0.7                                           # +6 dB would take this past 0 dBFS
-            g = R.level_gain({"clip": clip("p", peaky), "level": {"clip": to}})
-            self.assertAlmostEqual(g["gain_db"], -20 * np.log10(0.7), delta=0.01)
+            heard = peaky.copy()
+            heard[100] = 0.72                                          # what the encoder hears peaks a little higher
+            g = R.level_gain({"clip": clip("p", peaky), "level": {"clip": to}}, heard)
+            self.assertLessEqual(g["gain_db"], -20 * np.log10(0.72))   # capped on what the encoder hears, rounded down
+            self.assertAlmostEqual(g["gain_db"], -20 * np.log10(0.72), delta=0.011)
+            self.assertLessEqual(0.72 * 10 ** (g["gain_db"] / 20), 1.0)
             self.assertGreater(g["short_lu"], 2.5)
             with self.assertRaises(SystemExit):
-                R.level_gain({"clip": {**clip("x", 0.05 * tone), "sha256": "0"}, "level": {"clip": to}})
+                R.level_gain({"clip": {**clip("x", 0.05 * tone), "sha256": "0"}, "level": {"clip": to}}, tone)
 
     def test_pushed(self):
         import numpy as np

@@ -589,12 +589,16 @@ def build(lab, library, heldout_path, overrides_path, remote_inputs, only=None, 
     }
 
 
+COUNTS = ("cards", "rendered", "clones", "pairs", "other clones")
+
+
 def lab_counts(doc):
-    """(cards, rendered cards, renders) of a same-words.json."""
+    """(cards, rendered cards, clones, extra pairs, other clones) of a same-words.json: each compared on its own by
+    the shrink guard, so new rows of one kind can't hide lost rows of another (#252)."""
     rows = doc["voices"].values()
     done = [r for r in rows if not r["skipped"]]
-    return len(doc["voices"]), len(done), sum(len(r.get("clones") or [1]) + rendered_pairs(r) + rendered_alts(r)
-                                              for r in done)
+    return (len(doc["voices"]), len(done), sum(len(r.get("clones") or [1]) for r in done),
+            sum(rendered_pairs(r) for r in done), sum(rendered_alts(r) for r in done))
 
 
 def rendered_pairs(row):
@@ -610,7 +614,7 @@ def rendered_alts(row):
 def shrinks(old, new):
     """Why an export would shrink the lab (fewer cards, rendered cards or renders), or None."""
     o, n = lab_counts(old), lab_counts(new)
-    bad = [f"{what} {a} -> {b}" for what, a, b in zip(("cards", "rendered", "renders"), o, n) if b < a]
+    bad = [f"{what} {a} -> {b}" for what, a, b in zip(COUNTS, o, n) if b < a]
     return "; ".join(bad) or None
 
 
@@ -620,7 +624,7 @@ def check_shrink(old_path, new_path):
     if not Path(old_path).is_file():
         return 0
     old = json.loads(Path(old_path).read_text())
-    print("lab now: %d cards, %d rendered, %d renders; this export: %d, %d, %d" % (lab_counts(old) + lab_counts(new)))
+    print("lab now: %s; this export: %s" % tuple(", ".join(f"{n} {w}" for w, n in zip(COUNTS, lab_counts(d))) for d in (old, new)))
     why = shrinks(old, new)
     if why:
         print(f"the export would shrink the lab ({why}): not replacing it (SAME_WORDS_ALLOW_SHRINK=1 if meant)")

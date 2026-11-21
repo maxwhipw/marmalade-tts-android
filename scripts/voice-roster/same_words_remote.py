@@ -290,25 +290,25 @@ def pushed(latents_bin, latent, spec):
     return push.push(latent, push.average_voice(latents_bin, spec["index"]), spec["alpha"])
 
 
-def level_gain(v):
-    """#252: the plain gain (dB) that brings v's clip to the integrated loudness of v["level"]["clip"], capped at
-    the most that keeps its sample peak at or under 0 dBFS (no clipping, no limiting); with how far short it is."""
+def level_gain(v, heard):
+    """#252: the plain gain (dB) that brings v's clip to the integrated loudness of v["level"]["clip"] (both measured
+    on the files as recorded), capped, rounded down, at the most that keeps the audio the encoder hears (heard:
+    render.Voices.prepare's samples) at or under 0 dBFS: no clipping, no limiting. With how far short it is."""
+    import math
     import numpy as np
     import soundfile as sf
     import loudness
 
-    def lufs_peak(c):
+    def lufs(c):
         p = local(c["path"])
         if sha256(p) != c["sha256"]:
             raise SystemExit(f"{p}: sha256 is not the plan's {c['sha256']}")
         pcm, sr = sf.read(str(p), dtype="float64", always_2d=True)
-        pcm = pcm.mean(axis=1)
-        return loudness.measure_pcm(pcm, sr)["lufs"], float(np.abs(pcm).max())
-    to, _ = lufs_peak(v["level"]["clip"])
-    have, peak = lufs_peak(v["clip"])
-    want, room = to - have, -20 * np.log10(peak)
-    gain = min(want, room)
-    return {"gain_db": round(gain, 2), "wanted_db": round(want, 2), "short_lu": round(max(0.0, want - room), 2),
+        return loudness.measure_pcm(pcm.mean(axis=1), sr)["lufs"]
+    to, have = lufs(v["level"]["clip"]), lufs(v["clip"])
+    want, room = to - have, -20 * math.log10(float(np.abs(heard).max()))
+    gain = math.floor(min(want, room) * 100) / 100
+    return {"gain_db": gain, "wanted_db": round(want, 2), "short_lu": round(max(0.0, want - room), 2),
             "clip_lufs": round(have, 2), "to_lufs": round(to, 2)}
 
 
@@ -320,19 +320,19 @@ def step_render(plan, root, bundles, latents_bin, threads, shard):
     jobs = sorted(mine(jobs, shard), key=lambda j: (j[0]["engine"], j[0].get("pair_of") or j[0]["key"], j[0]["key"]))
     print(f"render: {len(jobs)} to render", flush=True)
     voices = render.Voices(latents_bin, Path(bundles) / "encoder")
-    eng_id, eng, prompt = None, None, (None, None)
+    eng_id, eng, prompt = None, None, (None, None, None)
     for e, t, temp, k in jobs:
         if e["engine"] != eng_id:
             x = engines[e["engine"]]
-            eng_id, eng, prompt = x["id"], render.Engine(Path(bundles) / x["engine"], x["lang"], threads), (None, None)
+            eng_id, eng, prompt = x["id"], render.Engine(Path(bundles) / x["engine"], x["lang"], threads), (None, None, None)
         who = e.get("pair_of") or e["key"]          # an extra pair (#251) is the same voice as its card
         if prompt[0] != who:
             v = dict(e["voice"])
             if v.get("clip"):
                 v["clip"] = {**v["clip"], "path": str(local(v["clip"]["path"]))}
-            level = level_gain(v) if v.get("level") else None
+            level = level_gain(v, voices.prepare(v)) if v.get("level") else None
             lat = voices.encode(v, level["gain_db"]) if level else voices.latent(v)
-            prompt = (who, eng.prompt(pushed(latents_bin, lat, v["push"]) if v.get("push") else lat))
+            prompt = (who, eng.prompt(pushed(latents_bin, lat, v["push"]) if v.get("push") else lat), level)
         t0 = time.time()
         pcm, meta = eng.render(prompt[1], t["model_text"], plan["seed"], temp)
         secs = len(pcm) / render.SR
@@ -341,8 +341,8 @@ def step_render(plan, root, bundles, latents_bin, threads, shard):
                     temperature=temp, renderer=cache.RENDERER_VERSION,
                     voice_source=("latent" if e["voice"].get("latent") else "clip+encoder")
                     + (f" pushed x{e['voice']['push']['alpha']}" if e["voice"].get("push") else ""))
-        if e["voice"].get("level"):
-            meta["level"] = level_gain(e["voice"])
+        if prompt[2]:
+            meta["level"] = prompt[2]
         render.write_wav(Path(root) / "renders" / f"{k}.wav", pcm)
         cache.write_atomic(Path(root) / "renders" / f"{k}.json", json.dumps(meta, ensure_ascii=False))
         print("render", eng_id, e["key"], temp, meta["seconds"], "s", "" if meta["stopped_on_eos"] else "NO-EOS", flush=True)
