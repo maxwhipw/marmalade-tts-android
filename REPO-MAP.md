@@ -816,6 +816,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   audio stays in-house. `clean_clips.py` (#249) holds the gentle reference-clip
   cleanups (DeepFilterNet3, de-ess, pop ducking, WPE dereverb, close-mic EQ)
   whose results enter the lab as recuts; recut clones get the ASR verify too.
+  An `excerpt` override (#250) makes a card play part of its original
+  (the read-list ARU/ARCTIC joins: first two sentences, the pause between
+  them shortened) and the clone read those words, while the voice is still
+  cloned from the whole clip.
 - **Clone drift per language** (#239, `scripts/clone-diagnosis/`, write-up
   `docs/research/clone-drift-239.md`): Pocket es and pt (and de, less)
   pull clones toward their own average voice because Kyutai fine-tuned them

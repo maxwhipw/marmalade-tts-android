@@ -146,6 +146,23 @@ the original card's text:
 uv venv venv && uv pip install --python venv/bin/python numpy==2.5.4 scipy==1.18.1 soundfile==0.14.0 pyloudnorm==0.2.0 nara-wpe==0.0.11
 DEEP_FILTER=<deep-filter binary> taskset -c 0-7,16-23 nice -n 19 choom -n 500 -- venv/bin/python clean_clips.py out [--all]
 ```
+**Excerpts** (#250): a card whose original is a read list (each sentence read on its own, a pause at every
+sentence boundary, as in data-curator's joins of separate ARU and ARCTIC sentence files) is hard to compare
+by ear. An override `excerpt` makes the card play only part of the original: the clip up to `end` seconds,
+with the stretch `cut` (inside the pause between two sentences) taken out and 10 ms fades at the join. The
+clone reads the excerpt's `text`. **The voice doesn't change**: it is still cloned from the whole clip, as
+it would ship, so the clone keeps the list cadence it learned from the reference (its pauses aren't
+shortened). The excerpt is cut once into the cache's `decoded/<ref key>-x<hash>.wav`, gets the ASR verify
+like a held-out original (did the cut land between the right sentences?), and its `note` goes into the
+export as `original.excerpt`, which the card shows.
+Which cards: #250 (2026-11-20) measured the pauses inside every original (10 ms frames on the lab's
+opus files, below max(noise floor + 12 dB, 95th-percentile level - 40 dB), at least 0.4 s) and took the
+read lists: at least 3 sentences, with a pause of at least 0.55 s at every boundary. That gave 7 cards (aru_03, aru_04, aru_09, aru_11, arctic_slt,
+clm_00610, vem_08784). Each got its first two sentences, with `cut` leaving 0.15 s of pause either side
+(0.3 s in all) and `end` 0.15 s after the second sentence. Two donor clips also passed the rule but start
+mid-sentence (dhruv_rao, louis) and were left alone, as were the 17 cards with natural pauses of 1 s or more
+(Kyutai donations, dataset takes), which aren't read lists.
+
 **No scores** (Max, 2026-11-18: his ears judge): `scores` is null; only transcripts and audio.
 
 **Verify** (#247): an ASR check that each side of a pair says the card's words. Whisper large-v3
@@ -178,7 +195,8 @@ scripts/voice-roster/same_words.sh --dry-run   # the plan; held-out takes from $
 scripts/voice-roster/same_words.sh --steps "setup transcribe"      # -> ~/.cache/voice-roster/transcripts.json
 # hand-check the transcripts; corrections go in the lab's native-voices-lab/same-words-overrides.json:
 #   {"<voice>": {"text": "...", "text_source": "hand-corrected"} | {"skip": "<reason>"} | {"same_clip": "<why>"}
-#              | {"recut": {"path": "<clip on the box>", "sha256": "...", "note": "...", "text": "<optional fix>"}}}
+#              | {"recut": {"path": "<clip on the box>", "sha256": "...", "note": "...", "text": "<optional fix>"}}
+#              | {"excerpt": {"end": <s>, "cut": [<s>, <s>], "text": "<the excerpt's words>", "note": "..."}}}
 scripts/voice-roster/same_words.sh --steps "render export"       # render also verifies each new clone
 scripts/voice-roster/same_words.sh --steps "verify"              # ASR-check the held-out pairs and recut clones already rendered
 ```

@@ -81,6 +81,48 @@ class HeldOutTest(unittest.TestCase):
         self.assertEqual((e["original"]["text"], e["original"]["text_source"]), ("fixed words", "hand-corrected transcript"))
 
 
+class ExcerptTest(unittest.TestCase):
+    """#250: a card can play an excerpt of its original; the voice is still cloned from the whole clip."""
+    X = {"end": 6.07, "cut": [3.09, 3.47], "text": "One. Two.", "note": "first two sentences"}
+
+    def test_spans_and_key(self):
+        self.assertEqual(SW.excerpt_spans(self.X), [(0.0, 3.09), (3.47, 6.07)])
+        self.assertEqual(SW.excerpt_spans({"end": 2.5}), [(0.0, 2.5)])
+        with self.assertRaises(ValueError):
+            SW.excerpt_spans({"end": 3.0, "cut": [3.1, 3.4]})
+        k = SW.excerpt_key("ref-a", self.X)
+        self.assertTrue(k.startswith("ref-a-x"))
+        self.assertEqual(k, SW.excerpt_key("ref-a", dict(self.X, note="other words")))   # only the cut counts
+        self.assertNotEqual(k, SW.excerpt_key("ref-a", dict(self.X, end=6.2)))
+        self.assertEqual(SW.excerpt_key("ref-a", None), "ref-a")
+
+    def test_override(self):
+        clip = {"path": "ref.wav", "sha256": "s"}
+        e = SW.entry("k", "candidate", "K", "en", "en", {"key": "k", "latent": None, "clip": clip}, ENGINES,
+                     SW.same_clip_original(clip, "reference clip"))
+        SW.apply_overrides(e, {"text": "One. Two. Three.", "excerpt": self.X})
+        self.assertEqual((e["original"]["text"], e["original"]["excerpt"]["cut"]), ("One. Two.", [3.09, 3.47]))
+        self.assertEqual(e["voice"]["clip"], clip)                 # the voice itself doesn't change
+
+    def test_cut(self):
+        try:
+            import numpy as np
+            import soundfile as sf
+        except ImportError:
+            self.skipTest("needs numpy, soundfile (the roster's venv)")
+        sr = 1000
+        with tempfile.TemporaryDirectory() as d:
+            src, dst = Path(d) / "a.wav", Path(d) / "b.wav"
+            sf.write(str(src), np.ones(sr * 7) * 0.5, sr, subtype="FLOAT")
+            R.cut_excerpt(src, dst, self.X)
+            out, _ = sf.read(str(dst))
+        self.assertEqual(len(out), 3090 + 2600)
+        self.assertAlmostEqual(out[1000], 0.5)
+        self.assertAlmostEqual(out[3089], 0.0)                    # faded out at the cut, in again after it
+        self.assertAlmostEqual(out[3090], 0.0)
+        self.assertAlmostEqual(out[-1], 0.0)
+
+
 class TextTest(unittest.TestCase):
     def test_dataset_text_wins(self):
         self.assertEqual(SW.resolve_text(plan_entry(text="Hallo."), {}), ("Hallo.", "dataset", None))
@@ -279,10 +321,12 @@ class ExportTest(unittest.TestCase):
             rc = SW.recut_entries([SW.entry("w", "donor", "W", "en", "en", voice("ref"), ENGINES, orig("ref"))],
                                   {"w": {"recut": {"path": str(d / "recut.wav"), "sha256": clips["recut"], "note": "n"}}})
             w = SW.entry("w", "donor", "W", "en", "en", voice("ref"), ENGINES, orig("ref"))
+            x = SW.apply_overrides(SW.entry("x", "candidate", "X", "en", "en", voice("ref"), ENGINES, orig("ref")),
+                                   {"excerpt": {"end": 2.0, "cut": [0.5, 0.8], "text": "Hello.", "note": "first sentence"}})
             cand = SW.entry("c", "candidate", "C", "en", "en", voice("ref"), ENGINES, None, skipped="no clip")
             cand.update(candidate=True, language="de-DE", gender="female", record="r")
             plan = {"repo_commit": "x", "temperature": 0.3, "seed": 1, "encoder": {"sha256": "e"},
-                    "engines": list(ENGINES.values()), "voices": [es, w, cand] + rc}
+                    "engines": list(ENGINES.values()), "voices": [es, w, x, cand] + rc}
             root = d / "cache"
             for clip, text in (("ref", "Hello there."), ("recut", "Hello again.")):
                 R.save(root, "whisper", cache.ref_key(clips[clip]), {"text": text, "avg_logprob": -0.2, "no_speech_prob": 0.0})
@@ -294,10 +338,12 @@ class ExportTest(unittest.TestCase):
             # #247: the held-out pair (v) is checked on both sides; the same-clip one (w) only on the clone,
             # and so is the recut's clone (#249).
             jobs = R.verify_jobs(plan, root, tr, R.live(plan))
+            # #250: an excerpt's original is checked too, under its own audio key.
             self.assertEqual([(e["key"], p is None) for e, p, _ in jobs],
-                             [("v", False), ("v", True), ("w", False), ("w~recut", False)])
+                             [("v", False), ("v", True), ("w", False), ("x", False), ("x", True), ("w~recut", False)])
+            self.assertEqual(jobs[4][2], SW.excerpt_key(cache.ref_key(clips["ref"]), x["original"]["excerpt"]))
             heard = {("v", False): "Hola amigos", ("v", True): "Adiós a todos", ("w", False): "Hello there",
-                     ("w~recut", False): "Goodbye again"}
+                     ("x", False): "Hello", ("x", True): "Hello", ("w~recut", False): "Goodbye again"}
             for e, p, key in jobs:
                 R.save(root, "whisper", key, {"text": heard[(e["key"], p is None)]})
             R.step_export(plan, root, d / "out", audio=False)
@@ -309,13 +355,16 @@ class ExportTest(unittest.TestCase):
         self.assertEqual((wr["recut"]["text"], wr["recut"]["note"], wr["recut"]["clone"]["temperature"]), ("Hello again.", "n", 0.3))
         self.assertNotIn("w~recut", doc["voices"])
         self.assertEqual((c["candidate"], c["language"], c["gender"], c["skipped"]), (True, "de-DE", "female", "no clip"))
-        self.assertEqual(doc["summary"]["all"]["renders"], 6)
+        xr = doc["voices"]["x"]
+        self.assertEqual((xr["text"], xr["original"]["excerpt"], xr["clone"]["model_text"]), ("Hello.", "first sentence", "Hello."))
+        self.assertEqual((xr["verify"]["original"]["value"], xr["verify"]["flag"]), (0.0, None))
+        self.assertEqual(doc["summary"]["all"]["renders"], 7)
         self.assertEqual((v["verify"]["clone"]["value"], v["verify"]["original"]["flag"], v["verify"]["flag"]),
                          (0.0, True, "ASR: original may not say the card's words, listen"))
         self.assertEqual((wr["verify"]["original"], wr["verify"]["flag"]), (None, None))
         self.assertEqual((wr["recut"]["verify"]["original"], wr["recut"]["verify"]["clone"]["flag"]), (None, True))
         self.assertIsNotNone(wr["recut"]["verify"]["flag"])
-        self.assertEqual((doc["summary"]["all"]["verified"], doc["summary"]["all"]["asr_flags"]), (2, 1))
+        self.assertEqual((doc["summary"]["all"]["verified"], doc["summary"]["all"]["asr_flags"]), (3, 1))
         self.assertEqual((doc["summary"]["app"]["held_out"], doc["summary"]["candidate"]["skipped"]), (1, 1))
 
 
