@@ -29,11 +29,17 @@ def digest(obj, n=20):
 def voice_identity(voice, encoder_sha=None):
     """What the renderer turns into this voice's embedding: its APK latent, or its clip through an encoder."""
     if voice.get("latent"):
-        return {"latent": voice["latent"]["sha256"]}
+        ident = {"latent": voice["latent"]["sha256"]}
+        if voice.get("push"):       # #252: pushed from the average voice (#242) of a latents.bin
+            ident["push"] = {"alpha": voice["push"]["alpha"], "average_of": voice["push"]["latents_sha256"]}
+        return ident
     if voice.get("clip"):
         if not encoder_sha:
             raise ValueError(f"{voice['key']}: a clip voice needs the encoder's sha256")
-        return {"clip": voice["clip"]["sha256"], "encoder": encoder_sha, "resampler": CLIP_RESAMPLER}
+        ident = {"clip": voice["clip"]["sha256"], "encoder": encoder_sha, "resampler": CLIP_RESAMPLER}
+        if voice.get("level"):      # #252: the clip by plain gain at another clip's loudness
+            ident["level_to"] = voice["level"]["clip"]["sha256"]
+        return ident
     raise ValueError(f"{voice['key']}: neither a latent nor a clip")
 
 

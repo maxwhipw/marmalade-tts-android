@@ -4,6 +4,7 @@ import json
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -192,9 +193,12 @@ class VerifyTest(unittest.TestCase):
 class LabLevelTest(unittest.TestCase):
     """#247: the lab's audio at the app's playback level."""
 
-    def test_target_is_the_apps(self):
+    def test_target(self):
+        """#252: calmer than the app's -14, near Alba's raw reference."""
         import gains
-        self.assertEqual(R.LAB_LUFS, gains.TARGET_LUFS)
+        self.assertEqual(R.LAB_LUFS, -20.0)
+        self.assertLess(R.LAB_LUFS, gains.TARGET_LUFS)
+        self.assertIn("20", R.LAB_LEVEL)
 
     def test_normalise(self):
         try:
@@ -208,36 +212,81 @@ class LabLevelTest(unittest.TestCase):
         t = np.arange(sr * 3) / sr
         quiet = 0.01 * np.sin(2 * np.pi * 220 * t)                   # ~-43 LUFS, peaks far under the ceiling
         loud = 0.05 * np.sin(2 * np.pi * 220 * t)
-        loud[::sr] = 0.5                                              # rare clicks: the gain to -14 would clip them
+        loud[::sr] = 0.5                                              # rare clicks: the gain to -20 would clip them
         with tempfile.TemporaryDirectory() as d:
             for name, pcm, limited in (("quiet", quiet, False), ("loud", loud, True)):
                 src, dst = Path(d) / f"{name}.wav", Path(d) / f"{name}.n.wav"
                 sf.write(str(src), pcm, sr, subtype="FLOAT")
-                R.normalise(src, dst)
+                got = R.normalise(src, dst)
                 out, _ = sf.read(str(dst))
                 m = loudness.measure_pcm(out, sr)
                 self.assertLessEqual(np.max(np.abs(out)), 10 ** (-1.5 / 20) + 1e-4, name)
+                self.assertAlmostEqual(got["gain_db"], -20.0 - got["lufs_in"], delta=0.01)
                 if not limited:
-                    self.assertAlmostEqual(m["lufs"], -14.0, delta=0.1)
+                    self.assertAlmostEqual(m["lufs"], -20.0, delta=0.1)
+                    self.assertEqual(got["limiter_db"], 0.0)
                 else:   # the limiter only touches the clicks
-                    self.assertAlmostEqual(m["lufs"], -14.0, delta=1.0)   # its 100 ms release costs ~0.6 LU here
+                    self.assertAlmostEqual(m["lufs"], -20.0, delta=1.0)   # its 100 ms release costs a little here
                     self.assertGreater(np.max(np.abs(out)), 0.8)
+                    self.assertGreater(got["limiter_db"], 0.0)
+
+
+    def test_shelf(self):
+        """#252: an app voice's clone plays through the app's shelf; nothing else does."""
+        plan = {"voice_eq": {"de": {"thorsten": [3000.0, 3.5, 1.0]}}}
+        e = lambda group, key, engine="de": {"group": group, "engine": engine, "voice": {"key": key}}
+        self.assertEqual(R.shelf_for(plan, e("app", "thorsten")), (3000.0, 3.5, 1.0))
+        self.assertIsNone(R.shelf_for(plan, e("app", "thorsten", "en")))
+        self.assertIsNone(R.shelf_for(plan, e("candidate", "thorsten")))
+        self.assertIsNone(R.shelf_for(plan, e("app", "kerstin")))
+        self.assertIsNone(R.shelf_for({}, e("app", "thorsten")))
+        self.assertEqual(R.lab_name("k"), "k.n20.o64.opus")
+        self.assertNotEqual(R.lab_name("k", (3000.0, 3.5, 1.0)), R.lab_name("k", (3000.0, 6.0, 1.0)))
+        try:
+            import numpy as np
+            import pyloudnorm  # noqa: F401
+            import soundfile as sf
+        except ImportError:
+            self.skipTest("needs numpy, soundfile, pyloudnorm (the roster's venv)")
+        import loudness
+        sr = 24000
+        rng = np.random.default_rng(1)
+        t = np.arange(sr * 3) / sr
+        noise = 0.05 * np.sin(2 * np.pi * 200 * t) + 0.002 * rng.standard_normal(len(t))   # highs a small share
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d) / "n.wav"
+            sf.write(str(src), noise, sr, subtype="FLOAT")
+            outs = {}
+            for name, shelf in (("flat", None), ("shelf", (3000.0, 3.5, 1.0))):
+                R.normalise(src, Path(d) / f"{name}.wav", shelf)
+                outs[name], _ = sf.read(str(Path(d) / f"{name}.wav"))
+                self.assertAlmostEqual(loudness.measure_pcm(outs[name], sr)["lufs"], -20.0, delta=0.15)
+
+        def high(x):   # share of the energy above 3 kHz, dB
+            spec = np.abs(np.fft.rfft(x)) ** 2
+            f = np.fft.rfftfreq(len(x), 1 / sr)
+            return 10 * np.log10(spec[f >= 3000].sum() / spec.sum())
+        self.assertAlmostEqual(high(outs["shelf"]) - high(outs["flat"]), 3.5, delta=0.5)
 
 
 class ShrinkGuardTest(unittest.TestCase):
     def test_shrinks(self):
         row = lambda clones=None, skipped=None: {"skipped": skipped, **({"clones": clones} if clones else {})}
         lab = {"voices": {"a": row(), "b": row([1, 2, 3, 4]), "c": row(skipped="x")}}
-        self.assertEqual(SW.lab_counts(lab), (3, 2, 5))
+        self.assertEqual(SW.lab_counts(lab), (3, 2, 5, 0, 0))
         self.assertIsNone(SW.shrinks(lab, lab))
         self.assertIsNone(SW.shrinks(lab, {"voices": {**lab["voices"], "d": row()}}))
-        self.assertEqual(SW.shrinks(lab, {"voices": {"a": row()}}), "cards 3 -> 1; rendered 2 -> 1; renders 5 -> 1")
+        self.assertEqual(SW.shrinks(lab, {"voices": {"a": row()}}), "cards 3 -> 1; rendered 2 -> 1; clones 5 -> 1")
         self.assertEqual(SW.shrinks(lab, {"voices": {**lab["voices"], "b": row(skipped="not rendered yet")}}),
-                         "rendered 2 -> 1; renders 5 -> 1")
+                         "rendered 2 -> 1; clones 5 -> 1")
         # #251: an export that drops a card's extra pairs shrinks the lab too
         paired = {"voices": {**lab["voices"], "a": {**row(), "pairs": [{"skipped": None}, {"skipped": "x"}]}}}
-        self.assertEqual(SW.lab_counts(paired), (3, 2, 6))
-        self.assertEqual(SW.shrinks(paired, lab), "renders 6 -> 5")
+        self.assertEqual(SW.lab_counts(paired), (3, 2, 5, 1, 0))
+        self.assertEqual(SW.shrinks(paired, lab), "pairs 1 -> 0")
+        # #252: and so does one that drops its other clones, even when it adds rows of another kind
+        alts = {"voices": {**lab["voices"], "a": {**row(), "alts": [{"skipped": None}, {"skipped": None}]}}}
+        self.assertEqual(SW.shrinks(alts, lab), "other clones 2 -> 0")
+        self.assertEqual(SW.shrinks(paired, alts), "pairs 1 -> 0")
 
 
 class CandidateTest(unittest.TestCase):
@@ -308,6 +357,126 @@ class PairTest(unittest.TestCase):
         self.assertEqual(base["original"]["held_out"], False)
 
 
+class AltTest(unittest.TestCase):
+    """#252: other clones of a card's voice, reading the card's words: alternative reference clips
+    ("<voice>~refN" rows of ref-candidates.tsv) and PUSH_VOICES' push from the average voice."""
+
+    def base(self, key="kerstin", latent=True):
+        voice = {"key": key, "latent": {"sha256": "l" * 64, "offset": 0, "frames": 2} if latent else None,
+                 "clip": {"path": "ref.wav", "sha256": "r"}}
+        o = {"path": "h.wav", "sha256": "h", "held_out": True, "text": "Die Plebejer.", "text_source": "dataset",
+             "source": "another recording", "utterance": "u"}
+        return SW.entry(key, "app", "K", "de", "de", voice, ENGINES, o)
+
+    def test_number_and_index(self):
+        self.assertEqual(SW.ref_number("mucky~ref3", "mucky"), 3)
+        self.assertIsNone(SW.ref_number("mucky~ref3", "muck"))
+        self.assertIsNone(SW.ref_number("mucky~pair2", "mucky"))
+        self.assertIsNone(SW.ref_number("mucky", "mucky"))
+        kt = '"b" to PocketVoiceLatent(640, 5),\n        "a" to PocketVoiceLatent(0, 5),'
+        self.assertEqual(SW.latent_index(kt), [[0, 5], [640, 5]])
+
+    def test_refs(self):
+        with tempfile.TemporaryDirectory() as d:
+            tsv = Path(d) / "r.tsv"
+            tsv.write_text("key\thost_path\ttranscript\ttranscript_source\tutterance_id\tsha256\tduration_s\n"
+                           "kerstin~ref3\tbuild-host:~/k/refs-candidates/b.wav\tZwei.\tdataset\tb\t" + "b" * 64 + "\t11.5\n"
+                           "kerstin~ref2\tbuild-host:~/k/refs-candidates/a.wav\tEins.\tdataset\ta\t" + "a" * 64 + "\t9\n"
+                           "kerstin~ref4\tskip: too noisy\t\t\t\t\t\n"
+                           "kerstin\tbuild-host:~/k/refs/kerstin.wav\tX.\tdataset\tk\t" + "k" * 64 + "\t10\n")
+            refs = SW.read_heldout(tsv)
+        base = self.base()
+        out = SW.ref_entries([base, SW.entry("gone", "app", "G", "de", "de", base["voice"], ENGINES, None, skipped="x")], refs)
+        self.assertEqual([(e["key"], e["alt_of"], e["alt"]["n"]) for e in out], [("kerstin~ref2", "kerstin", 2), ("kerstin~ref3", "kerstin", 3)])
+        a = out[0]
+        # cloned from the alternative clip (through the encoder), reading the card's words against its original
+        self.assertEqual(a["voice"], {"key": "kerstin", "latent": None, "clip": {"path": "build-host:~/k/refs-candidates/a.wav", "sha256": "a" * 64}})
+        self.assertEqual((a["original"], a["engine"], a["temperatures"], a["group"]), (base["original"], "de", [0.3], "app"))
+        self.assertIsNot(a["original"], base["original"])
+        self.assertEqual(a["alt"]["clip"]["text"], "Eins.")
+        self.assertEqual(out[1]["alt"]["clip"]["duration_s"], 11.5)
+        self.assertNotEqual(cache.voice_identity(a["voice"], "e"), cache.voice_identity(base["voice"], "e"))
+        # an entry made from another entry's row is never a base again
+        self.assertEqual(SW.ref_entries(out, {"kerstin~ref2~ref2": refs["kerstin~ref2"]}), [])
+
+    def test_push(self):
+        base, cand = self.base(), self.base("mucky", latent=False)
+        out = SW.push_entries([base, cand, self.base("thorsten")], [[0, 2]], "s" * 64)
+        [p] = out
+        self.assertEqual((p["key"], p["alt_of"], p["alt"]), ("kerstin~push", "kerstin", {"kind": "push", "alpha": SW.PUSH_VOICES["kerstin"]}))
+        self.assertEqual(p["voice"]["push"], {"alpha": 1.5, "latents_sha256": "s" * 64, "index": [[0, 2]]})
+        self.assertNotIn("push", base["voice"])
+        ident = cache.voice_identity(p["voice"])
+        self.assertEqual(ident, {"latent": "l" * 64, "push": {"alpha": 1.5, "average_of": "s" * 64}})
+
+    def test_level(self):
+        """Alba's level by plain gain: the cleaned clip where the card has one, else the reference."""
+        clip = lambda n: {"path": f"{n}.wav", "sha256": n}
+        cand = lambda k, c: SW.entry(k, "candidate", k.title(), "en", "en", {"key": k, "latent": None, "clip": clip(c)},
+                                     ENGINES, SW.same_clip_original(clip(c), "ref"))
+        alba, wef, ljm = cand("cstr_alba", "a"), cand("wef_06136", "w"), cand("arctic_ljm", "l")
+        [rw] = SW.recut_entries([wef], {"wef_06136": {"recut": {"path": "wc.wav", "sha256": "wc", "note": "cleaned: WPE",
+                                                                 "text": "Pillow lavas."}}})
+        kerstin = self.base()
+        out = SW.level_entries([alba, wef, ljm, kerstin, rw])
+        by = {e["key"]: e for e in out}
+        self.assertEqual(set(by), {"wef_06136~alba", "kerstin~alba"})
+        w, k = by["wef_06136~alba"], by["kerstin~alba"]
+        self.assertEqual((w["voice"]["clip"]["sha256"], w["voice"]["level"]["clip"]["sha256"], w["alt"]["base"], w["alt_of"]),
+                         ("wc", "a", "cleaned clip", "wef_06136"))
+        self.assertEqual(w["original"]["text"], "Pillow lavas.")     # the cleaned clip's words, against that clip
+        self.assertEqual((k["voice"]["clip"]["sha256"], k["voice"]["latent"], k["alt"]["base"], k["original"]["text"]),
+                         ("r", None, "reference clip", "Die Plebejer."))
+        self.assertEqual(cache.voice_identity(w["voice"], "e")["level_to"], "a")
+        self.assertNotEqual(cache.voice_identity(w["voice"], "e"), cache.voice_identity(rw["voice"], "e"))
+        self.assertEqual(SW.level_entries([wef, kerstin]), [])          # no Alba, no rows
+
+    def test_level_gain(self):
+        try:
+            import numpy as np
+            import pyloudnorm  # noqa: F401
+            import soundfile as sf
+        except ImportError:
+            self.skipTest("needs numpy, soundfile, pyloudnorm (the roster's venv)")
+        sr = 24000
+        t = np.arange(sr * 3) / sr
+        tone = np.sin(2 * np.pi * 220 * t)
+        with tempfile.TemporaryDirectory() as d:
+            def clip(name, pcm):
+                f = Path(d) / f"{name}.wav"
+                sf.write(str(f), pcm, sr, subtype="FLOAT")
+                return {"path": str(f), "sha256": hashlib.sha256(f.read_bytes()).hexdigest()}
+            to = clip("alba", 0.1 * tone)
+            quiet = R.level_gain({"clip": clip("q", 0.05 * tone), "level": {"clip": to}}, 0.05 * tone)
+            self.assertAlmostEqual(quiet["gain_db"], 20 * np.log10(2), delta=0.05)
+            self.assertEqual(quiet["short_lu"], 0.0)
+            peaky = 0.05 * tone
+            peaky[100] = 0.7                                           # +6 dB would take this past 0 dBFS
+            heard = peaky.copy()
+            heard[100] = 0.72                                          # what the encoder hears peaks a little higher
+            g = R.level_gain({"clip": clip("p", peaky), "level": {"clip": to}}, heard)
+            self.assertLessEqual(g["gain_db"], -20 * np.log10(0.72))   # capped on what the encoder hears, rounded down
+            self.assertAlmostEqual(g["gain_db"], -20 * np.log10(0.72), delta=0.011)
+            self.assertLessEqual(0.72 * 10 ** (g["gain_db"] / 20), 1.0)
+            self.assertGreater(g["short_lu"], 2.5)
+            with self.assertRaises(SystemExit):
+                R.level_gain({"clip": {**clip("x", 0.05 * tone), "sha256": "0"}, "level": {"clip": to}}, tone)
+
+    def test_pushed(self):
+        import numpy as np
+        a = np.arange(64, dtype="<f4").reshape(2, 32)
+        b = np.ones((2, 32), "<f4")
+        with tempfile.TemporaryDirectory() as d:
+            lb = Path(d) / "latents.bin"
+            lb.write_bytes(a.tobytes() + b.tobytes())
+            spec = {"alpha": 1.5, "index": [[0, 2], [256, 2]], "latents_sha256": hashlib.sha256(lb.read_bytes()).hexdigest()}
+            got = R.pushed(lb, a, spec)
+            mu = (a.mean(0) + b.mean(0)) / 2
+            np.testing.assert_allclose(got, a + 0.5 * (a.mean(0) - mu), rtol=1e-6)
+            with self.assertRaises(SystemExit):
+                R.pushed(lb, a, {**spec, "latents_sha256": "0"})
+
+
 class PlanTest(unittest.TestCase):
     """build() against this checkout's voices and a minimal lab folder."""
 
@@ -364,8 +533,17 @@ class ExportTest(unittest.TestCase):
             cand.update(candidate=True, language="de-DE", gender="female", record="r")
             pr = SW.pair_entries([w], {"w~pair2": {"host_path": str(d / "other2.wav"), "sha256": clips["other2"],
                                                    "transcript": "Second recording."}}, {})
+            alts = SW.ref_entries([w], {"w~ref2": {"host_path": str(d / "recut.wav"), "sha256": clips["recut"],
+                                                   "transcript": "Hello again.", "utterance_id": "u2", "duration_s": "9.5"}})
+            lw = {**w, "key": "lw", "group": "app", "voice": {"key": "lw", "latent": {"sha256": "l"}, "clip": None}}
+            with mock.patch.dict(SW.PUSH_VOICES, {"lw": 1.5}):
+                alts += SW.push_entries([lw], [[0, 1]], "s")
+            alba = {**w, "key": "cstr_alba"}
+            with mock.patch.object(SW, "LEVEL_VOICES", ("w",)):
+                alts += SW.level_entries([alba, w] + rc)
             plan = {"repo_commit": "x", "temperature": 0.3, "seed": 1, "encoder": {"sha256": "e"},
-                    "engines": list(ENGINES.values()), "voices": [es, w, x, cand] + rc + pr}
+                    "engines": list(ENGINES.values()), "voices": [es, w, x, cand, lw] + rc + pr + alts,
+                    "voice_eq": {"es": {"v": [3000.0, 3.5, 1.0]}, "en": {"w": [3000.0, 3.5, 1.0]}}}
             root = d / "cache"
             for clip, text in (("ref", "Hello there."), ("recut", "Hello again.")):
                 R.save(root, "whisper", cache.ref_key(clips[clip]), {"text": text, "avg_logprob": -0.2, "no_speech_prob": 0.0})
@@ -373,18 +551,23 @@ class ExportTest(unittest.TestCase):
             for e, t, temp, k in R.clones(plan, root, tr, only_rendered=False):
                 (root / "renders").mkdir(parents=True, exist_ok=True)
                 (root / "renders" / f"{k}.wav").write_bytes(b"")
-                (root / "renders" / f"{k}.json").write_text(json.dumps({"text": t["model_text"], "stopped_on_eos": True}))
+                (root / "renders" / f"{k}.json").write_text(json.dumps({"text": t["model_text"], "stopped_on_eos": True,
+                                                                        **({"level": {"gain_db": 2.3, "short_lu": 0.0}} if e.get("alt", {}).get("kind") == "level" else {})}))
             # #247: the held-out pair (v) is checked on both sides; the same-clip one (w) only on the clone,
             # and so is the recut's clone (#249).
             jobs = R.verify_jobs(plan, root, tr, R.live(plan))
             # #250: an excerpt's original is checked too, under its own audio key.
+            # #252: another clone of w is checked on its clone; lw~push's original is lw's (same clip, not checked)
             self.assertEqual([(e["key"], p is None) for e, p, _ in jobs],
-                             [("v", False), ("v", True), ("w", False), ("x", False), ("x", True), ("w~recut", False),
-                              ("w~pair2", False), ("w~pair2", True)])
+                             [("v", False), ("v", True), ("w", False), ("x", False), ("x", True), ("lw", False),
+                              ("w~recut", False), ("w~pair2", False), ("w~pair2", True), ("w~ref2", False), ("lw~push", False),
+                              ("w~alba", False)])
             self.assertEqual(jobs[4][2], SW.excerpt_key(cache.ref_key(clips["ref"]), x["original"]["excerpt"]))
             heard = {("v", False): "Hola amigos", ("v", True): "Adiós a todos", ("w", False): "Hello there",
                      ("x", False): "Hello", ("x", True): "Hello", ("w~recut", False): "Goodbye again",
-                     ("w~pair2", False): "Second recording", ("w~pair2", True): "Second recording"}
+                     ("w~pair2", False): "Second recording", ("w~pair2", True): "Second recording",
+                     ("lw", False): "Hello there", ("w~ref2", False): "Hello there", ("lw~push", False): "Hello where",
+                     ("w~alba", False): "Hello again"}
             for e, p, key in jobs:
                 R.save(root, "whisper", key, {"text": heard[(e["key"], p is None)]})
             R.step_export(plan, root, d / "out", audio=False)
@@ -392,6 +575,10 @@ class ExportTest(unittest.TestCase):
         v, wr, c = doc["voices"]["v"], doc["voices"]["w"], doc["voices"]["c"]
         self.assertEqual((v["text"], v["original"]["held_out"], v["clone"]["temperature"], v["scores"]), ("Hola amigos.", True, 0.3, None))
         self.assertEqual([x["temperature"] for x in v["clones"]], [0.3, 0.5, 0.7, 1.0])
+        # #252: the app voice's clones carry its shelf; w is a donor, so none (the app doesn't play it)
+        self.assertEqual({tuple(x["eq"]) for x in v["clones"]}, {(3000.0, 3.5, 1.0)})
+        self.assertIsNone(doc["voices"]["w"]["clone"]["eq"])
+        self.assertEqual(doc["level"]["opus_kbps"], 64)
         self.assertEqual(wr["text"], "Hello there.")
         self.assertEqual((wr["recut"]["text"], wr["recut"]["note"], wr["recut"]["clone"]["temperature"]), ("Hello again.", "n", 0.3))
         self.assertNotIn("w~recut", doc["voices"])
@@ -399,7 +586,21 @@ class ExportTest(unittest.TestCase):
         xr = doc["voices"]["x"]
         self.assertEqual((xr["text"], xr["original"]["excerpt"], xr["clone"]["model_text"]), ("Hello.", "first sentence", "Hello."))
         self.assertEqual((xr["verify"]["original"]["value"], xr["verify"]["flag"]), (0.0, None))
-        self.assertEqual(doc["summary"]["all"]["renders"], 8)
+        self.assertEqual(doc["summary"]["all"]["renders"], 12)
+        # #252: other clones land in their voice's row, reading the card's words, the card's original not repeated
+        self.assertFalse({"w~ref2", "lw~push"} & set(doc["voices"]))
+        ra, la = wr["alts"]
+        # w's recut is "n", not cleaned: the level row is made from w's reference and reads the card's words
+        self.assertEqual((la["kind"], la["base"], la["level"], la["clone"]["model_text"]), ("level", "reference clip",
+                         {"gain_db": 2.3, "short_lu": 0.0}, "Hello there."))
+        self.assertEqual((ra["kind"], ra["n"], ra["skipped"], ra["clone"]["model_text"], ra["reference"]["text"],
+                          ra["reference"]["utterance"], ra["reference"]["duration_s"], ra["verify"]["clone"]["value"]),
+                         ("ref", 2, None, "Hello there.", "Hello again.", "u2", 9.5, 0.0))
+        self.assertNotIn("clip", ra)
+        [pa] = doc["voices"]["lw"]["alts"]
+        self.assertEqual((pa["kind"], pa["alpha"], pa["clone"]["temperature"]), ("push", 1.5, 0.3))
+        self.assertNotIn("reference", pa)
+        self.assertEqual(doc["summary"]["all"]["other_clones"], 3)
         # #251: the extra pair lands in its voice's row, same voice as the card's clone, both sides checked
         self.assertNotIn("w~pair2", doc["voices"])
         [pw] = wr["pairs"]
@@ -412,7 +613,7 @@ class ExportTest(unittest.TestCase):
         self.assertEqual((wr["verify"]["original"], wr["verify"]["flag"]), (None, None))
         self.assertEqual((wr["recut"]["verify"]["original"], wr["recut"]["verify"]["clone"]["flag"]), (None, True))
         self.assertIsNotNone(wr["recut"]["verify"]["flag"])
-        self.assertEqual((doc["summary"]["all"]["verified"], doc["summary"]["all"]["asr_flags"]), (3, 1))
+        self.assertEqual((doc["summary"]["all"]["verified"], doc["summary"]["all"]["asr_flags"]), (4, 1))
         self.assertEqual((doc["summary"]["app"]["held_out"], doc["summary"]["candidate"]["skipped"]), (1, 1))
 
 

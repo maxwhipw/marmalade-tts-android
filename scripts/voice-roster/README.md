@@ -179,6 +179,34 @@ rest) in the voice's entry of Max's picks (`~/labs/_state/native-voices-lab.json
 `want_another_pair` in "Copy my picks", so the head can batch the requests to data-curator.
 First batch (2026-11-20): aru_03, aru_04, scf_05223, sof_06592, mif_03397.
 
+**Other clones** (#252): for a voice whose clone isn't great, the card also shows clones made another way,
+each **reading the card's own words** and compared with the card's own original (so they line up with the main
+clone):
+- **other references**: data-curator's `library/ref-candidates.tsv` (same columns as `heldout.tsv`; rows keyed
+  `<voice>~ref2`..`~ref4`, files in `<dataset>/refs-candidates/`; the bare key stays the current reference). Each
+  clip goes through the v34 encoder (which reproduces an APK latent to ~1e-6) and its clone reads the card's
+  words. The card plays the clip itself too ("That clip"), so Max can hear how well it is read.
+- **at Alba's level**: `LEVEL_VOICES` (wef_06136, arctic_eey, sof_05679, Kerstin; Max, 2026-11-20: does a
+  reference's input level change its clone?): the reference changed by **plain gain only** to the integrated
+  loudness of `LEVEL_TO`'s raw reference (cstr_alba, −19.5 LUFS, one of the best clones). No normalising,
+  compressing or limiting; where the gain would push the sample peak over 0 dBFS, the clone takes the most gain
+  that doesn't and the row says how far short it is (`level`: gain_db, wanted_db, short_lu, from the render's
+  metadata). The gain is applied after `make_voice_cache.preprocess`, whose clipping guard would otherwise scale it
+  back. The base is the card's cleaned #249 clip where it has one (its "cleaned: …" recut; that row then reads the
+  cleaned clip's words, so gain is the only change from the cleaned clone), else its reference.
+- **pushed**: `PUSH_VOICES` (Kerstin at ×1.5): the usual latent pushed from the average voice as #242 does
+  (`scripts/clone-diagnosis/push.py`: x' = x + (alpha − 1)(mu_v − mu), mu over latents.bin's shipped voices).
+  The render cache key carries the push and the latents.bin it averages.
+
+Plan keys `<voice>~refN` / `<voice>~push` with `alt_of`; rendered and verified (clone side) like any clone; the
+export puts them in the voice's row as `alts` (`kind` ref|push, `n` or `alpha`, `reference` {file, utterance,
+duration_s, text} for a ref, `clone`, `verify`, `skipped`; audio `<voice>.refN.{reference,clone}.opus`,
+`<voice>.push.clone.opus`, `<voice>.alba.clone.opus`), which the lab shows as "Other reference N",
+"Reference at Alba's level, +x dB" and "Pushed ×1.5" rows. In-house
+listening only: if Max picks one, data-curator makes that clip the reference (or the push is taken up
+separately); nothing here changes what ships. First batch (2026-11-20): Kerstin (alt references + push), Mucky
+(alt references; his reference reading is halting).
+
 **No scores** (Max, 2026-11-18: his ears judge): `scores` is null; only transcripts and audio.
 
 **Verify** (#247): an ASR check that each side of a pair says the card's words. Whisper large-v3
@@ -195,18 +223,31 @@ a flag never drops or ranks a voice. The render step checks every new main clone
 `--steps verify` checks the held-out pairs and recut clones already rendered. Results are cached per model and audio
 in the cache's `scores/`, so an export reads them without running ASR.
 
-**Level** (#247): the export brings every original and clone to −14 LUFS (`gains.TARGET_LUFS`,
-the app's playback level), through `pocketpcm`'s PocketLimiter port (−1.5 dBFS ceiling) where that
-gain would push the peak over it, so Max compares each pair at equal volume. The render cache stays
-raw; the opus cache names carry `.n14`. The limiter takes back 0-4 LU on peaky files, as it does in
-the app, so files land between about -14 and -18 LUFS (they ranged from -39.6 to -11 before).
+**Level** (#247, #252): the export brings every original and clone to **−20 LUFS** (`LAB_LUFS`) by plain gain,
+through `pocketpcm`'s PocketLimiter port (−1.5 dBFS ceiling) only where that gain would push the peak over it,
+so Max compares each pair at equal volume. #247 used −14, the app's level; Max found the originals boosted too
+high, and #252 measured why (2026-11-20, all 319 rendered cards): the originals sit at a median −20.9 LUFS raw
+(p10 −24.6, p90 −18.2; clones −22.4), so −14 lifted them a median 6.9 dB (14 by over 15 dB, noise and all) and the
+limiter acted on 99% of them, taking a median 5.4 dB off their peaks (clones: 100%, 5.8 dB). At −20 the median
+original moves +0.9 dB and the limiter touches 35% (median 1.3 dB, clones 45%, 1.4 dB); −18 still limits 76%, −23
+limits 4% but plays quiet on a phone. −20 is also next to Alba's raw reference (−19.5). Each lab file's gain and
+limiter amount is kept beside its opus in the cache and exported as `levels` (`gain_db`, `limiter_db`: how far the
+loudest peak would have passed the ceiling), with a per-kind summary in `summary.level`. An **app voice's clone goes
+through its EQ** (`PocketVoiceEq`, the plan's `voice_eq`: Thorsten's +3.5 dB shelf on German Pocket) as the
+app plays it: gain, shelf, limiter, the loudness measured through the shelf (#252: the card played him without
+it, about 3 dB duller above 3 kHz than what ships). The clone's `eq` in the export says which. Files are **64 kbit/s
+Opus** (#252): at 32 and 48k libopus codes speech in its SILK/hybrid modes, which took ~2.7 dB off
+everything above 3 kHz on Thorsten's clone; 64k kept it within 0.2 dB. The render cache stays
+raw; the opus cache names carry the level, the rate and the shelf (`.n20.o64[.eq<hash>]`).
 
 **The export replaces the lab**, so `same_words.sh` first compares it with the lab's current
-`same-words.json` and stops if it has fewer cards, rendered cards or renders
+`same-words.json` and stops if it has fewer cards, rendered cards, clones, extra pairs or other clones (each
+compared on its own, so new rows of one kind can't hide lost ones of another)
 (`SAME_WORDS_ALLOW_SHRINK=1` when that is meant). It also refuses an export limited by `--voices`.
 
 ```bash
-scripts/voice-roster/same_words.sh --dry-run   # the plan; held-out takes from $SAME_WORDS_HELDOUT (default: data-curator's library/heldout.tsv)
+scripts/voice-roster/same_words.sh --dry-run   # the plan; held-out takes from $SAME_WORDS_HELDOUT (default: data-curator's library/heldout.tsv),
+                                               # other references from $SAME_WORDS_REFS (default: library/ref-candidates.tsv)
 # clear each run with the heavy-work box's gatekeeper, then:
 scripts/voice-roster/same_words.sh --steps "setup transcribe"      # -> ~/.cache/voice-roster/transcripts.json
 # hand-check the transcripts; corrections go in the lab's native-voices-lab/same-words-overrides.json:
@@ -221,7 +262,8 @@ scripts/voice-roster/same_words.sh --steps "verify"              # ASR-check the
 It writes `native-voices-lab/same-words.json` (per voice: text, lang, original, clone, clones,
 recut, skipped; candidate fields; a summary of counts per group) and the Opus files in
 `native-voices-lab/same-words/` (`<voice>.original.opus`, `<voice>.clone.opus`,
-`<voice>.clone-t<temperature>.opus`, `<voice>.recut.{original,clone}.opus`, `<voice>.pairN.{original,clone}.opus`) in the main checkout's
+`<voice>.clone-t<temperature>.opus`, `<voice>.recut.{original,clone}.opus`, `<voice>.pairN.{original,clone}.opus`,
+`<voice>.refN.{reference,clone}.opus`, `<voice>.push.clone.opus`, `<voice>.alba.clone.opus`) in the main checkout's
 gitignored `docs/design`. Scratch on the box is `$SAME_WORDS_WORK` (default `~/build/tts/c231-work`:
 venv, downloads, the character takes): delete it after a run. Max's character takes and the donors' audio stay in-house;
 never commit them or the transcripts.

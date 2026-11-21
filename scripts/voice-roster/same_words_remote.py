@@ -18,11 +18,15 @@ Reads same_words.py's plan. Every step is cached in the roster's shared cache (k
               CACHE/scores/<model>/<key>.json; the error vs the card text and a flag land in the export.
               The step on its own checks the held-out pairs; render checks what it just rendered.
   export      OUT/same-words.json (the lab's format, with each checked pair's "verify") and
-              OUT/same-words/<voice>.{original,clone}.opus, every one at -14 LUFS (normalise; #247)
-              -> CACHE/opus/<key>.n14.opus. An original with an excerpt (#250) plays the excerpt, cut once
+              OUT/same-words/<voice>.{original,clone}.opus, every one at -20 LUFS by plain gain (normalise; #247,
+              #252), 64 kbit/s (#252), an app voice's clone through its EQ as the app plays it (#252: Thorsten's shelf)
+              -> CACHE/opus/<key>.n20.o64[.eq<hash>].opus (+ .json: its gain and limiter). An original with an excerpt (#250) plays the excerpt, cut once
               into CACHE/decoded/<ref key>-x<hash>.wav. Extra pairs (#251, plan keys "<voice>~pairN") are
               transcribed, rendered and verified like held-out pairs and land in their voice's row as
-              "pairs" (<voice>.pairN.{original,clone}.opus).
+              "pairs" (<voice>.pairN.{original,clone}.opus). Other clones of a voice (#252: plan keys
+              "<voice>~refN", from an alternative reference clip, and "<voice>~push", pushed from the average
+              voice; "<voice>~alba", the reference at Alba's level by plain gain) read the card's words and land in
+              its row as "alts" (<voice>.refN.{reference,clone}.opus, <voice>.push.clone.opus, <voice>.alba.clone.opus).
 
 usage: same_words_remote.py PLAN CACHE OUT --steps transcribe,transcripts,render,verify,export
        [--bundles DIR --latents latents.bin] [--threads 6] [--shard i/n]
@@ -64,10 +68,14 @@ def original_key(e):
 def readable(root, e):
     """The original as a file soundfile reads: wav/flac as is, anything else (data-curator's held-out
     webm) decoded once by ffmpeg to CACHE/decoded/<ref key>.wav (mono, its own rate)."""
-    p = local(e["original"]["path"])
+    return readable_path(root, e["original"]["path"], e["original"]["sha256"])
+
+
+def readable_path(root, path, sha=None):
+    p = local(path)
     if p.suffix.lower() in (".wav", ".flac"):
         return p
-    d = Path(root) / "decoded" / f"{cache.ref_key(e['original']['sha256'] or sha256(p))}.wav"
+    d = Path(root) / "decoded" / f"{cache.ref_key(sha or sha256(p))}.wav"
     if not d.is_file():
         d.parent.mkdir(parents=True, exist_ok=True)
         tmp = d.with_name(d.name + ".part.wav")
@@ -155,25 +163,53 @@ def checks_original(e):
 # Max compares the pair at equal volume and at the level the app plays: every original and clone goes to
 # gains.TARGET_LUFS, and where that gain would push the true peak over the app's limiter ceiling
 # (-1.5 dBFS), through pocketpcm's exact port of PocketLimiter, as the app does.
-LAB_LUFS = -14.0                    # = gains.TARGET_LUFS (test_same_words checks)
-LAB_LEVEL = "n14"                   # in the opus cache name: the raw-level opus files are never reused
+# #252: -14 (the app's level, #247) was too hot for the lab: originals sit at a median -20.9 LUFS raw (clones
+# -22.4), so -14 lifted most by ~7 dB (noise with them) and put 99% of originals into the limiter (median 5.4 dB
+# off their peaks). At -20, near Alba's raw reference (-19.5), the median original moves +0.9 dB and the limiter
+# is a safety net (35% touched, median 1.3 dB); -23 would spare nearly all but plays quiet on a phone.
+LAB_LUFS = -20.0
+LAB_LEVEL = "n20"                   # in the opus cache name: files at another level are never reused
+# #252: 32 kbit/s (the roster's export.OPUS_KBPS) dulled the highs: libopus codes speech at 32 and 48k in its
+# SILK/hybrid modes, which took ~2.7 dB off everything above 3 kHz on Thorsten's clone. 64k kept them within
+# 0.2 dB (96k the same). One rate for the whole native voices lab; it is in the opus cache name too.
+LAB_KBPS = 64
 
 
-def normalise(src, dst):
-    """src -> dst (mono PCM16 wav at src's rate) at LAB_LUFS; returns the gain in dB."""
+def shelf_for(plan, e):
+    """The app's high shelf for this clone (#237: PocketVoiceEq, pocketpcm.VOICE_EQ via the plan's voice_eq), or
+    None. App voices only: the app plays them through it (#252: the lab played Thorsten without it)."""
+    if e["group"] != "app":
+        return None
+    sh = plan.get("voice_eq", {}).get(e["engine"], {}).get(e["voice"]["key"])
+    return tuple(sh) if sh else None
+
+
+def lab_name(ck, shelf=None):
+    """A lab file's opus cache name: level, rate and the shelf, if any, all in it."""
+    return f"{ck}.{LAB_LEVEL}.o{LAB_KBPS}" + (f".eq{cache.digest(list(shelf), 8)}" if shelf else "") + ".opus"
+
+
+def normalise(src, dst, shelf=None):
+    """src -> dst (mono PCM16 wav at src's rate) at LAB_LUFS by plain gain, the limiter only where a peak would pass
+    its ceiling. With a shelf (an app voice's EQ), as the app plays it: gain, shelf, limiter, measured through the
+    shelf as gains.py measures it. Returns {"lufs_in", "gain_db", "limiter_db"}: limiter_db is how far the loudest
+    peak would have gone over the ceiling (what the limiter takes off it), 0 if it never acts."""
     import numpy as np
     import soundfile as sf
     import loudness
     pcm, sr = sf.read(str(src), dtype="float64", always_2d=True)
     pcm = pcm.mean(axis=1)
-    m = loudness.measure_pcm(pcm, sr)
+    heard = pcm if shelf is None else np.asarray(pocketpcm.Biquad.high_shelf(sr, shelf).process(pcm.tolist()))
+    m = loudness.measure_pcm(heard, sr)
     gain = 0.0 if m["lufs"] is None else LAB_LUFS - m["lufs"]      # None: silence, left as is
-    if m["true_peak"] is not None and m["true_peak"] + gain > pocketpcm.CEILING_DBFS:
-        out = np.asarray(pocketpcm.render(pcm.tolist(), sr, gain))
+    over = 0.0 if m["true_peak"] is None else m["true_peak"] + gain - pocketpcm.CEILING_DBFS
+    if over > 0:
+        out = np.asarray(pocketpcm.render(pcm.tolist(), sr, gain, shelf=shelf))
     else:
-        out = pcm * 10 ** (gain / 20)
+        out = heard * 10 ** (gain / 20)
     sf.write(str(dst), out, sr, subtype="PCM_16")
-    return gain
+    return {"lufs_in": None if m["lufs"] is None else round(m["lufs"], 2), "gain_db": round(gain, 2),
+            "limiter_db": round(max(0.0, over), 2)}
 
 
 # -- steps -------------------------------------------------------------------------------------------
@@ -245,6 +281,37 @@ def clones(plan, root, tr, only_rendered=True):
     return out
 
 
+def pushed(latents_bin, latent, spec):
+    """#252: the latent pushed from the average voice, #242's push (scripts/clone-diagnosis/push.py)."""
+    sys.path.insert(0, str(HERE.parent / "clone-diagnosis"))
+    import push
+    if sha256(latents_bin) != spec["latents_sha256"]:
+        raise SystemExit(f"{latents_bin} is not the latents.bin the plan's average voice is from")
+    return push.push(latent, push.average_voice(latents_bin, spec["index"]), spec["alpha"])
+
+
+def level_gain(v, heard):
+    """#252: the plain gain (dB) that brings v's clip to the integrated loudness of v["level"]["clip"] (both measured
+    on the files as recorded), capped, rounded down, at the most that keeps the audio the encoder hears (heard:
+    render.Voices.prepare's samples) at or under 0 dBFS: no clipping, no limiting. With how far short it is."""
+    import math
+    import numpy as np
+    import soundfile as sf
+    import loudness
+
+    def lufs(c):
+        p = local(c["path"])
+        if sha256(p) != c["sha256"]:
+            raise SystemExit(f"{p}: sha256 is not the plan's {c['sha256']}")
+        pcm, sr = sf.read(str(p), dtype="float64", always_2d=True)
+        return loudness.measure_pcm(pcm.mean(axis=1), sr)["lufs"]
+    to, have = lufs(v["level"]["clip"]), lufs(v["clip"])
+    want, room = to - have, -20 * math.log10(float(np.abs(heard).max()))
+    gain = math.floor(min(want, room) * 100) / 100
+    return {"gain_db": gain, "wanted_db": round(want, 2), "short_lu": round(max(0.0, want - room), 2),
+            "clip_lufs": round(have, 2), "to_lufs": round(to, 2)}
+
+
 def step_render(plan, root, bundles, latents_bin, threads, shard):
     import render
     tr = transcripts(plan, root)
@@ -253,24 +320,29 @@ def step_render(plan, root, bundles, latents_bin, threads, shard):
     jobs = sorted(mine(jobs, shard), key=lambda j: (j[0]["engine"], j[0].get("pair_of") or j[0]["key"], j[0]["key"]))
     print(f"render: {len(jobs)} to render", flush=True)
     voices = render.Voices(latents_bin, Path(bundles) / "encoder")
-    eng_id, eng, prompt = None, None, (None, None)
+    eng_id, eng, prompt = None, None, (None, None, None)
     for e, t, temp, k in jobs:
         if e["engine"] != eng_id:
             x = engines[e["engine"]]
-            eng_id, eng, prompt = x["id"], render.Engine(Path(bundles) / x["engine"], x["lang"], threads), (None, None)
+            eng_id, eng, prompt = x["id"], render.Engine(Path(bundles) / x["engine"], x["lang"], threads), (None, None, None)
         who = e.get("pair_of") or e["key"]          # an extra pair (#251) is the same voice as its card
         if prompt[0] != who:
             v = dict(e["voice"])
             if v.get("clip"):
                 v["clip"] = {**v["clip"], "path": str(local(v["clip"]["path"]))}
-            prompt = (who, eng.prompt(voices.latent(v)))
+            level = level_gain(v, voices.prepare(v)) if v.get("level") else None
+            lat = voices.encode(v, level["gain_db"]) if level else voices.latent(v)
+            prompt = (who, eng.prompt(pushed(latents_bin, lat, v["push"]) if v.get("push") else lat), level)
         t0 = time.time()
         pcm, meta = eng.render(prompt[1], t["model_text"], plan["seed"], temp)
         secs = len(pcm) / render.SR
         meta.update(key=k, voice=e["key"], engine=eng_id, sentence="same-words", text=t["model_text"],
                     seconds=round(secs, 2), render_s=round(time.time() - t0, 2), seed=plan["seed"],
                     temperature=temp, renderer=cache.RENDERER_VERSION,
-                    voice_source="latent" if e["voice"].get("latent") else "clip+encoder")
+                    voice_source=("latent" if e["voice"].get("latent") else "clip+encoder")
+                    + (f" pushed x{e['voice']['push']['alpha']}" if e["voice"].get("push") else ""))
+        if prompt[2]:
+            meta["level"] = prompt[2]
         render.write_wav(Path(root) / "renders" / f"{k}.wav", pcm)
         cache.write_atomic(Path(root) / "renders" / f"{k}.json", json.dumps(meta, ensure_ascii=False))
         print("render", eng_id, e["key"], temp, meta["seconds"], "s", "" if meta["stopped_on_eos"] else "NO-EOS", flush=True)
@@ -341,22 +413,27 @@ def step_export(plan, root, out, audio=True):
     tr = transcripts(plan, root)
     adir = Path(out) / "same-words"
     adir.mkdir(parents=True, exist_ok=True)
-    rendered = {}
+    rendered, levels = {}, {}
     for e, t, temp, k in clones(plan, root, tr):
         rendered.setdefault(e["key"], {})[temp] = k
 
-    def put(src, ck, name):
-        """Lab audio at the app's playback level (#247): a new opus cache name, the render cache stays raw."""
+    def put(src, ck, name, shelf=None):
+        """Lab audio at the app's playback level (#247), through the voice's shelf if the app has one (#252):
+        a new opus cache name, the render cache stays raw."""
         if not audio:
             return None
-        c = Path(root) / "opus" / f"{ck}.{LAB_LEVEL}.opus"
-        if not c.is_file():
+        c = Path(root) / "opus" / lab_name(ck, shelf)
+        lv = c.with_suffix(".json")              # #252: the level step's gain and limiter, kept with the file
+        if not (c.is_file() and lv.is_file()):
             tmp = c.with_name(c.name + ".part.wav")
             c.parent.mkdir(parents=True, exist_ok=True)
-            normalise(src(), tmp)
-            export.encode_opus(tmp, c)
+            got = normalise(src(), tmp, shelf)
+            c.unlink(missing_ok=True)
+            export.encode_opus(tmp, c, LAB_KBPS)
             tmp.unlink()
+            cache.write_atomic(lv, json.dumps(got))
         (adir / name).write_bytes(c.read_bytes())
+        levels[f"same-words/{name}"] = json.loads(lv.read_text())
         return f"same-words/{name}"
 
     def row_for(e):
@@ -377,16 +454,18 @@ def step_export(plan, root, out, audio=True):
         if row["skipped"] or plan["temperature"] not in ks:
             row["skipped"] = row["skipped"] or "not rendered yet"
             return row
-        row["original"]["file"] = put(lambda: shown_original(root, e), t["akey"], f"{name}.original.opus")
+        if not e.get("alt_of"):         # #252: another clone of a card plays against the card's own original
+            row["original"]["file"] = put(lambda: shown_original(root, e), t["akey"], f"{name}.original.opus")
         out_clones = []
+        shelf = shelf_for(plan, e)
         for temp in temps(plan, e):
             if temp not in ks:
                 continue
             k = ks[temp]
             meta = json.loads((Path(root) / "renders" / f"{k}.json").read_text())
             fname = f"{name}.clone.opus" if temp == plan["temperature"] else f"{name}.clone-t{temp}.opus"
-            out_clones.append({"temperature": temp, "file": put(lambda: Path(root) / "renders" / f"{k}.wav", k, fname),
-                               "engine": e["engine"], "engine_label": e["engine_label"],
+            out_clones.append({"temperature": temp, "file": put(lambda: Path(root) / "renders" / f"{k}.wav", k, fname, shelf),
+                               "eq": list(shelf) if shelf else None, "engine": e["engine"], "engine_label": e["engine_label"],
                                "engine_native": e["engine_native"], "seed": plan["seed"], "model_text": meta["text"],
                                "stopped_on_eos": meta["stopped_on_eos"], "scores": None})
         row["clone"] = next(c for c in out_clones if c["temperature"] == plan["temperature"])
@@ -408,6 +487,23 @@ def step_export(plan, root, out, audio=True):
                                                      "clone": row.get("clone"), "skipped": row["skipped"],
                                                      "verify": row.get("verify")})
             continue
+        if e.get("alt_of"):
+            # #252: the voice cloned another way (an alternative reference clip, or pushed), reading the card's words.
+            base = res.get(e["alt_of"])
+            if base is not None:
+                alt = {k: v for k, v in e["alt"].items() if k != "clip"}
+                alt.update(skipped=row["skipped"], clone=row.get("clone"), verify=row.get("verify"))
+                if e["alt"]["kind"] == "level" and row.get("clone"):
+                    k = rendered[e["key"]][plan["temperature"]]
+                    alt["level"] = json.loads((Path(root) / "renders" / f"{k}.json").read_text()).get("level")
+                if e["alt"]["kind"] == "ref":
+                    c = e["alt"]["clip"]
+                    alt["reference"] = {"file": None if row["skipped"] else put(
+                        lambda: readable_path(root, c["path"], c["sha256"]), cache.ref_key(c["sha256"]),
+                        f"{e['key'].replace('~', '.')}.reference.opus"),
+                        "utterance": c.get("utterance"), "duration_s": c.get("duration_s"), "text": c.get("text")}
+                base.setdefault("alts", []).append(alt)
+            continue
         if e.get("recut_of"):
             base = res.get(e["recut_of"])
             if base is not None:
@@ -418,13 +514,31 @@ def step_export(plan, root, out, audio=True):
             continue
         res[e["key"]] = row
     summary = summarise(res)
+    summary["level"] = level_summary(levels)
     doc = {"_generated": "scripts/voice-roster/same_words_remote.py (#231)", "repo_commit": plan["repo_commit"],
-           "level": {"lufs": LAB_LUFS, "ceiling_dbfs": pocketpcm.CEILING_DBFS,
-                     "note": "every original and clone normalised to the app's playback level, limited by its limiter port"},
-           "temperature": plan["temperature"], "seed": plan["seed"], "summary": summary,
+           "level": {"lufs": LAB_LUFS, "ceiling_dbfs": pocketpcm.CEILING_DBFS, "opus_kbps": LAB_KBPS,
+                     "note": "every original and clone brought to the lab's level by plain gain, the app's limiter port only "
+                             "where a peak would pass its ceiling (levels: per file gain_db, limiter_db); an app voice's "
+                             "clone through its EQ (eq: [Hz, dB, slope]) as the app plays it"},
+           "temperature": plan["temperature"], "seed": plan["seed"], "summary": summary, "levels": levels,
            "engines": {x["id"]: x["label"] for x in plan["engines"]}, "voices": res}
     cache.write_atomic(Path(out) / "same-words.json", json.dumps(doc, ensure_ascii=False, indent=1))
     print(json.dumps(summary, indent=1))
+
+
+def level_summary(levels):
+    """#252: per kind of file (originals, the rest), the level step's gains and how often the limiter acted."""
+    import statistics
+    out = {}
+    for kind, rows in (("originals", [v for f, v in levels.items() if f.endswith(".original.opus")]),
+                       ("clones", [v for f, v in levels.items() if f.endswith("clone.opus") or "clone-t" in f])):
+        if rows:
+            lim = [r["limiter_db"] for r in rows if r["limiter_db"] > 0]
+            out[kind] = {"files": len(rows), "gain_db_median": round(statistics.median(r["gain_db"] for r in rows), 2),
+                         "gain_db_max": max(r["gain_db"] for r in rows), "limited": len(lim),
+                         "limiter_db_median": round(statistics.median(lim), 2) if lim else 0.0,
+                         "limiter_db_max": max(lim, default=0.0)}
+    return out
 
 
 def summarise(res):
@@ -436,8 +550,9 @@ def summarise(res):
         out[group] = {"voices": len(rows), "held_out": sum(r["original"]["held_out"] for r in done),
                       "same_clip": sum(not r["original"]["held_out"] for r in done), "skipped": len(rows) - len(done),
                       "renders": sum(len(r.get("clones") or [1]) + bool((r.get("recut") or {}).get("clone"))
-                                     + SW.rendered_pairs(r) for r in done),
+                                     + SW.rendered_pairs(r) + SW.rendered_alts(r) for r in done),
                       "extra_pairs": sum(SW.rendered_pairs(r) for r in done),
+                      "other_clones": sum(SW.rendered_alts(r) for r in done),
                       "verified": sum("verify" in r for r in done),
                       "asr_flags": sum(bool((r.get("verify") or {}).get("flag")) for r in done)}
     return out

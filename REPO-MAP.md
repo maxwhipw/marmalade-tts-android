@@ -810,8 +810,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   Spanish/Portuguese natives also at 0.5/0.7/1.0, recut clips as a second
   clone. No scores (Max judges by ear), but an ASR verify (#247) tags a
   card whose clone or held-out original doesn't say the card's words (it
-  never drops a voice), and the export brings every file to -14 LUFS
-  through the PocketLimiter port. Output goes to the lab's gitignored
+  never drops a voice), and the export brings every file to -20 LUFS
+  by plain gain (#252; #247's -14 limited 99% of originals), the
+  PocketLimiter port only as a safety net, an app voice's clone through its
+  `PocketVoiceEq` shelf as the app plays it (#252: Thorsten's card had
+  played without it), as 64 kbit/s Opus (#252: 32k's SILK/hybrid mode took
+  ~2.7 dB off the highs). Output goes to the lab's gitignored
   `native-voices-lab/same-words.json` + `same-words/`. Character and donor
   audio stays in-house. `clean_clips.py` (#249) holds the gentle reference-clip
   cleanups (DeepFilterNet3, de-ess, pop ducking, WPE dereverb, close-mic EQ)
@@ -827,6 +831,13 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   the same card (`pairs` in the export): that recording, and the usual
   voice's clone reading its words. The lab's "Want another pair" toggle
   saves `more: true` in the voice's picks entry.
+  Other clones (#252, `alts` in the export): the card's words cloned from
+  data-curator's alternative reference clips (`ref-candidates.tsv`, rows
+  `<voice>~refN`) or from the usual latent pushed from the average voice
+  (`PUSH_VOICES`, #242's push imported from `scripts/clone-diagnosis/push.py`)
+  or from the reference at Alba's raw level by plain gain (`LEVEL_VOICES`,
+  `<voice>~alba`; never past 0 dBFS, the gain applied after preprocess),
+  each compared with the card's own original. Listening only.
 - **Clone drift per language** (#239, `scripts/clone-diagnosis/`, write-up
   `docs/research/clone-drift-239.md`): Pocket es and pt (and de, less)
   pull clones toward their own average voice because Kyutai fine-tuned them
