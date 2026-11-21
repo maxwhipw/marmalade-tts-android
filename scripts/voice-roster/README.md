@@ -134,11 +134,14 @@ from it, in the voice's row as `recut`.
 **No scores** (Max, 2026-11-18: his ears judge): `scores` is null; only transcripts and audio.
 
 **Verify** (#247): an ASR check that each side of a pair says the card's words. Whisper large-v3
-(plus Nemotron for Hindi; none for Irish) hears the main clone and, for held-out pairs, the original
+(plus Nemotron for Hindi; none for Irish, Malayalam or Nepali, which it can't write or spell)
+hears the main clone and, for held-out pairs, the original
 (a same-clip original's text is its own ASR, so checking it proves nothing). The best model's WER
 (CER for Japanese and Chinese) against the card text goes into the voice's `verify`
 (`clone`, `original`, `flag`), and the lab card shows a small tag when a side is over the bar
-(`VERIFY_BAR` in `same_words.py`: the bar's reasoning is there). It only points where to listen:
+(`VERIFY_BAR` in `same_words.py`: the bar's reasoning is there). A clone on English Pocket reading a
+language it has no model for can't say the words; its card already says so, and it isn't flagged.
+It only points where to listen:
 a flag never drops or ranks a voice. The render step checks every new main clone as it lands;
 `--steps verify` checks the held-out pairs already rendered. Results are cached per model and audio
 in the cache's `scores/`, so an export reads them without running ASR.
@@ -146,7 +149,12 @@ in the cache's `scores/`, so an export reads them without running ASR.
 **Level** (#247): the export brings every original and clone to −14 LUFS (`gains.TARGET_LUFS`,
 the app's playback level), through `pocketpcm`'s PocketLimiter port (−1.5 dBFS ceiling) where that
 gain would push the peak over it, so Max compares each pair at equal volume. The render cache stays
-raw; the opus cache names carry `.n14`.
+raw; the opus cache names carry `.n14`. The limiter takes back 0-4 LU on peaky files, as it does in
+the app, so files land between about -14 and -18 LUFS (they ranged from -39.6 to -11 before).
+
+**The export replaces the lab**, so `same_words.sh` first compares it with the lab's current
+`same-words.json` and stops if it has fewer cards, rendered cards or renders
+(`SAME_WORDS_ALLOW_SHRINK=1` when that is meant). It also refuses an export limited by `--voices`.
 
 ```bash
 scripts/voice-roster/same_words.sh --dry-run   # the plan; held-out takes from $SAME_WORDS_HELDOUT (default: data-curator's library/heldout.tsv)
