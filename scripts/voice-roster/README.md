@@ -130,20 +130,36 @@ one entry per temperature, with `clone` the 0.3 one.
 (`--candidates`, repeatable): every row not already on the lab and not in `CANDIDATE_EXCLUDE`
 (can't ship), at 0.3, marked `candidate`, `language`, `gender`. New rows are picked up on a rerun.
 A **recut** candidate clip for a lab voice (overrides `recut`) gets a second same-clip clone made
-from it, in the voice's row as `recut`.
+from it, in the voice's row as `recut`. Its `note` is the card's label; a note starting "cleaned:"
+names a cleanup.
+
+**Cleaned clips** (#249): `clean_clips.py` holds the gentle cleanups Max asked for by ear (hum,
+harsh highs, plosive pops, room echo, a too-close mic), each with the strengths tried (`VARIANTS`), the
+one the lab uses (`CHOSEN`) and why. It runs on the heavy-work box in a small venv (numpy, scipy,
+soundfile, pyloudnorm, nara-wpe; ffmpeg and the deep-filter 0.5.6 CLI), writes the cleaned clips and
+`report.json` (per variant: residual against the clip, noise floor, band shares, hum peaks), and is
+deterministic. The chosen clips live next to data-curator's recuts in
+`~/datasets/voice/<dataset>/refs-candidates/<voice>_c249_clean.wav` on the box, entered as recuts with
+the original card's text:
+
+```bash
+uv venv venv && uv pip install --python venv/bin/python numpy==2.5.4 scipy==1.18.1 soundfile==0.14.0 pyloudnorm==0.2.0 nara-wpe==0.0.11
+DEEP_FILTER=<deep-filter binary> taskset -c 0-7,16-23 nice -n 19 choom -n 500 -- venv/bin/python clean_clips.py out [--all]
+```
 **No scores** (Max, 2026-11-18: his ears judge): `scores` is null; only transcripts and audio.
 
 **Verify** (#247): an ASR check that each side of a pair says the card's words. Whisper large-v3
 (plus Nemotron for Hindi; none for Irish, Malayalam or Nepali, which it can't write or spell)
 hears the main clone and, for held-out pairs, the original
-(a same-clip original's text is its own ASR, so checking it proves nothing). The best model's WER
+(a same-clip original's text is its own ASR, so checking it proves nothing), and a recut's clone (#249: a
+cleaned clip's clone should still say the words; the row's `recut.verify`). The best model's WER
 (CER for Japanese and Chinese) against the card text goes into the voice's `verify`
 (`clone`, `original`, `flag`), and the lab card shows a small tag when a side is over the bar
 (`VERIFY_BAR` in `same_words.py`: the bar's reasoning is there). A clone on English Pocket reading a
 language it has no model for can't say the words; its card already says so, and it isn't flagged.
 It only points where to listen:
 a flag never drops or ranks a voice. The render step checks every new main clone as it lands;
-`--steps verify` checks the held-out pairs already rendered. Results are cached per model and audio
+`--steps verify` checks the held-out pairs and recut clones already rendered. Results are cached per model and audio
 in the cache's `scores/`, so an export reads them without running ASR.
 
 **Level** (#247): the export brings every original and clone to −14 LUFS (`gains.TARGET_LUFS`,
@@ -164,7 +180,7 @@ scripts/voice-roster/same_words.sh --steps "setup transcribe"      # -> ~/.cache
 #   {"<voice>": {"text": "...", "text_source": "hand-corrected"} | {"skip": "<reason>"} | {"same_clip": "<why>"}
 #              | {"recut": {"path": "<clip on the box>", "sha256": "...", "note": "...", "text": "<optional fix>"}}}
 scripts/voice-roster/same_words.sh --steps "render export"       # render also verifies each new clone
-scripts/voice-roster/same_words.sh --steps "verify"              # ASR-check the held-out pairs already rendered
+scripts/voice-roster/same_words.sh --steps "verify"              # ASR-check the held-out pairs and recut clones already rendered
 ```
 
 It writes `native-voices-lab/same-words.json` (per voice: text, lang, original, clone, clones,
@@ -187,6 +203,7 @@ never commit them or the transcripts.
 - `gains.py`: Pocket's output gain table (#228) from `loudness.json`.
 - `page.py`: the lab page. `run.sh` / `remote.sh`: the two halves of a run.
 - `same_words.py` / `same_words_remote.py`, `same_words.sh` / `same_words_remote.sh`: the same-words clones (#231).
+- `clean_clips.py`: the cleaned reference clips (#249).
 - `requirements.in` / `requirements.lock`: the heavy-work box's venv (torch from the CPU index).
 
 Tests (no third-party packages beyond numpy): `python3 -m unittest discover scripts/voice-roster`.

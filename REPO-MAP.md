@@ -813,7 +813,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   never drops a voice), and the export brings every file to -14 LUFS
   through the PocketLimiter port. Output goes to the lab's gitignored
   `native-voices-lab/same-words.json` + `same-words/`. Character and donor
-  audio stays in-house.
+  audio stays in-house. `clean_clips.py` (#249) holds the gentle reference-clip
+  cleanups (DeepFilterNet3, de-ess, pop ducking, WPE dereverb, close-mic EQ)
+  whose results enter the lab as recuts; recut clones get the ASR verify too.
 - **Clone drift per language** (#239, `scripts/clone-diagnosis/`, write-up
   `docs/research/clone-drift-239.md`): Pocket es and pt (and de, less)
   pull clones toward their own average voice because Kyutai fine-tuned them
