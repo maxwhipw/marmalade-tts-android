@@ -815,7 +815,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `native-voices-lab/same-words.json` + `same-words/`. Character and donor
   audio stays in-house. `clean_clips.py` (#249) holds the gentle reference-clip
   cleanups (DeepFilterNet3, de-ess, pop ducking, WPE dereverb, close-mic EQ)
-  whose results enter the lab as recuts; recut clones get the ASR verify too.
+  whose results enter the lab as recuts, and the same chains as named recipes
+  for any clip (`--recipe close-mic|hum|plosives|dereverb|de-ess`; exact steps and
+  Max's verdicts in scripts/voice-roster/CLEANUP-RECIPES.md); recut clones get the ASR verify too.
   An `excerpt` override (#250) makes a card play part of its original
   (the read-list ARU/ARCTIC joins: first two sentences, the pause between
   them shortened) and the clone read those words, while the voice is still

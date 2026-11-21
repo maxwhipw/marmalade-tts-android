@@ -16,9 +16,13 @@ measurements this script prints (residual level against the input, noise floor, 
 pop frames). Output: each clip's own rate, mono 16-bit, peak -3 dBFS (the library's spec) unless the
 recipe says otherwise. Deterministic: the same input gives the same bytes.
 
+The chosen chains are also named, reusable recipes (RECIPES: close-mic, hum, plosives, dereverb, de-ess)
+for any other clip; CLEANUP-RECIPES.md has each one's exact steps, parameters, order and Max's verdict.
+
 usage (in a venv with numpy, scipy, soundfile, pyloudnorm, nara-wpe; ffmpeg and deep-filter on PATH
 or DEEP_FILTER=<binary>):
-  clean_clips.py OUTDIR [--all]      # CHOSEN only, or every variant; writes OUTDIR/report.json
+  clean_clips.py OUTDIR [--all]                  # the #249 clips: CHOSEN only, or every variant; OUTDIR/report.json
+  clean_clips.py --recipe NAME IN.wav OUT.wav    # one named recipe on any clip; prints its measurements
 """
 import hashlib, json, os, subprocess, sys, tempfile
 from pathlib import Path
@@ -31,7 +35,8 @@ CLIPS = {
     "arctic_ljm": HOME / "datasets/voice/cmu-arctic/refs/arctic_ljm.wav",
     "arctic_lnh": HOME / "datasets/voice/cmu-arctic/refs/arctic_lnh.wav",
     "wef_06136": HOME / "datasets/voice/google-uk-ireland-english-dialects/refs/wef_06136.wav",
-    "sof_05679": HOME / "datasets/voice/google-uk-ireland-english-dialects/refs/sof_05679.wav",
+    # refs/sof_05679.wav has been the cleaned clip since data-curator fc7b676; the original is kept here.
+    "sof_05679": HOME / "datasets/voice/google-uk-ireland-english-dialects/refs-candidates/sof_05679_orig70.wav",
 }
 SHA = {  # the plan's clips; refuse anything else
     "arctic_eey": "8d811ef2a9473567a404abce868e0e83430d9660682e16ee2c72f4d59c9d9673",
@@ -206,6 +211,15 @@ VARIANTS = {
 #  sof far2: de-click at ffmpeg's default threshold; t=4 differs from it by -29 dB.
 CHOSEN = {"arctic_eey": "df30", "arctic_ljm": "ds4", "arctic_lnh": "duck8", "wef_06136": "wpe20", "sof_05679": "far2"}
 
+# The chosen chains as named recipes for any clip (CLEANUP-RECIPES.md: steps, parameters, Max's verdicts).
+RECIPES = {
+    "close-mic": VARIANTS["sof_05679"]["far2"],   # Max 2026-11-20: worked (sof_05679 5, clone great)
+    "hum": VARIANTS["arctic_eey"]["df30"],
+    "plosives": VARIANTS["arctic_lnh"]["duck8"],
+    "dereverb": VARIANTS["wef_06136"]["wpe20"],
+    "de-ess": VARIANTS["arctic_ljm"]["ds4"],      # Max 2026-11-20: rejected on arctic_ljm (preferred the raw clip)
+}
+
 
 # -- measurements (hints for picking; Max's ears judge) -----------------------------------------------
 
@@ -240,8 +254,28 @@ def measure(x, fs, ref=None):
     return out
 
 
+def run_recipe(name, src, dst):
+    """One named recipe on any clip: mono, its own rate, 16-bit; prints the measurements before and after."""
+    import soundfile as sf
+    if name not in RECIPES:
+        sys.exit(f"unknown recipe {name}: {', '.join(RECIPES)}")
+    label, fn = RECIPES[name]
+    x, fs = sf.read(str(src), dtype="float64", always_2d=True); x = x.mean(axis=1)
+    y = fn(x, fs); y = np.pad(y, (0, max(len(x) - len(y), 0)))[: len(x)]
+    sf.write(str(dst), y, fs, subtype="PCM_16")
+    y16, _ = sf.read(str(dst), dtype="float64")
+    print(json.dumps({"recipe": name, "label": label, "source": str(src), "output": str(dst),
+                      "sha256": hashlib.sha256(Path(dst).read_bytes()).hexdigest(),
+                      "before": measure(x, fs), "after": measure(y16, fs, x)}, indent=1))
+
+
 def main():
     import soundfile as sf
+    if "--recipe" in sys.argv:
+        i = sys.argv.index("--recipe")
+        if len(sys.argv) != i + 4:
+            sys.exit(__doc__)
+        return run_recipe(*sys.argv[i + 1:i + 4])
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if len(args) != 1:
         sys.exit(__doc__)
