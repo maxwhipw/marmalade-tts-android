@@ -16,7 +16,8 @@ Portuguese-native voices also at 0.5, 0.7 and 1.0. A donor with a recut candidat
 clone made from the recut. A voice with extra held-out takes ("<key>~pair2", ... rows, #251) gets one
 more pair per take: that recording, and a clone from the usual reference reading its words.
 A voice can also get other clones reading the card's words (#252): from alternative reference clips
-(data-curator's library/ref-candidates.tsv, "<key>~refN" rows) or pushed from the average voice (PUSH_VOICES).
+(data-curator's library/ref-candidates.tsv, "<key>~refN" rows), pushed from the average voice (PUSH_VOICES), or
+from the reference at Alba's level by plain gain (LEVEL_VOICES, "<key>~alba").
 No scores (Max, 2026-11-18: his ears judge): transcripts and audio only.
 
 The plan lists the voices; same_words_remote.py (heavy-work box) transcribes, renders and exports
@@ -349,6 +350,15 @@ def pair_entries(entries, heldout, overrides):
 PUSH_VOICES = {"kerstin": 1.5}
 
 
+# Does a reference's input level change how good its clone is? (Max, 2026-11-20.) These voices also get a clone
+# from their reference changed by plain gain only (no normalising, compressing or limiting) to the integrated
+# loudness of LEVEL_TO's raw reference (Alba, one of the best clones). Where that gain would clip, the clone takes
+# the most gain that doesn't, and the row says how far short of Alba's level it is. The base is the card's cleaned
+# #249 clip where it has one (its "cleaned: ..." recut), else its reference.
+LEVEL_TO = "cstr_alba"
+LEVEL_VOICES = ("wef_06136", "arctic_eey", "sof_05679", "kerstin")
+
+
 def ref_number(row_key, voice_key):
     """N for a ref-candidates row keyed "<voice>~refN" (#252), else None."""
     head, sep, n = row_key.partition("~ref")
@@ -399,6 +409,30 @@ def push_entries(entries, index, latents_sha):
             continue
         push = {"alpha": alpha, "latents_sha256": latents_sha, "index": index}
         out.append(alt_entry(e, f"{e['key']}~push", {**e["voice"], "push": push}, {"kind": "push", "alpha": alpha}))
+    return out
+
+
+def level_entries(entries):
+    """LEVEL_VOICES' clones from their reference (or cleaned clip) at LEVEL_TO's level, keyed "<voice>~alba". A
+    cleaned base reads the cleaned clip's words against that clip, so the gain is the only change from its row."""
+    by = {e["key"]: e for e in entries}
+    to = by.get(LEVEL_TO)
+    if not to or to["skipped"] or not to["voice"].get("clip"):
+        return []
+    out = []
+    for k in LEVEL_VOICES:
+        e = by.get(k)
+        if not e or not alt_base(e):
+            continue
+        r = by.get(f"{k}~recut")
+        cleaned = bool(r and (r.get("recut_note") or "").startswith("cleaned"))
+        src = r if cleaned else e
+        voice = {"key": e["voice"]["key"], "latent": None, "clip": src["voice"]["clip"],
+                 "level": {"to": LEVEL_TO, "clip": to["voice"]["clip"]}}
+        x = alt_entry(e, f"{k}~alba", voice, {"kind": "level", "to": LEVEL_TO, "to_name": to["name"],
+                                              "base": "cleaned clip" if cleaned else "reference clip"})
+        x["original"] = copy.deepcopy(src["original"])
+        out.append(x)
     return out
 
 
@@ -535,6 +569,7 @@ def build(lab, library, heldout_path, overrides_path, remote_inputs, only=None, 
     entries += ref_entries(entries, read_heldout(refs_path) if refs_path else {})
     entries += push_entries(entries, latent_index((P.KOTLIN / "engine/pocket/PocketVoiceLatentsData.kt").read_text()),
                             latents["sha256"])
+    entries += level_entries(entries)
     if only:
         entries = [e for e in entries if e["key"] in only or e.get("recut_of") in only or e.get("pair_of") in only
                    or e.get("alt_of") in only]

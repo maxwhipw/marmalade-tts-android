@@ -248,7 +248,7 @@ class Voices:
         at = v["latent"]
         return np.frombuffer(self.raw, "<f4", count=at["frames"] * 32, offset=at["offset"]).reshape(-1, 32).copy()
 
-    def encode(self, v):
+    def encode(self, v, gain_db=0.0):
         import hashlib
         import onnx
         from build_latents import cut, run, session
@@ -261,7 +261,10 @@ class Voices:
         if self._cut is None:
             enc = onnx.load(str(self.encoder_dir / spec["onnx_files"]["mimi_encoder"]))
             self._cut = session(cut(enc))
-        return run(self._cut, preprocess(path, spec))
+        pcm = preprocess(path, spec)
+        if gain_db:     # #252: plain gain after preprocess, so its clipping guard can't undo it (no clip: level_gain)
+            pcm = pcm * np.float32(10 ** (gain_db / 20))
+        return run(self._cut, pcm)
 
     def latent(self, v):
         return self.apk(v) if v.get("latent") else self.encode(v)
