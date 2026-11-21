@@ -820,6 +820,11 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   (the read-list ARU/ARCTIC joins: first two sentences, the pause between
   them shortened) and the clone read those words, while the voice is still
   cloned from the whole clip.
+  Extra pairs (#251): data-curator rows keyed `<voice>~pair2`, `~pair3`, …
+  in `heldout.tsv` (a bare key stays the main pair) become more pairs on
+  the same card (`pairs` in the export): that recording, and the usual
+  voice's clone reading its words. The lab's "Want another pair" toggle
+  saves `more: true` in the voice's picks entry.
 - **Clone drift per language** (#239, `scripts/clone-diagnosis/`, write-up
   `docs/research/clone-drift-239.md`): Pocket es and pt (and de, less)
   pull clones toward their own average voice because Kyutai fine-tuned them

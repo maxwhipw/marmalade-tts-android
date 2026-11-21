@@ -234,6 +234,10 @@ class ShrinkGuardTest(unittest.TestCase):
         self.assertEqual(SW.shrinks(lab, {"voices": {"a": row()}}), "cards 3 -> 1; rendered 2 -> 1; renders 5 -> 1")
         self.assertEqual(SW.shrinks(lab, {"voices": {**lab["voices"], "b": row(skipped="not rendered yet")}}),
                          "rendered 2 -> 1; renders 5 -> 1")
+        # #251: an export that drops a card's extra pairs shrinks the lab too
+        paired = {"voices": {**lab["voices"], "a": {**row(), "pairs": [{"skipped": None}, {"skipped": "x"}]}}}
+        self.assertEqual(SW.lab_counts(paired), (3, 2, 6))
+        self.assertEqual(SW.shrinks(paired, lab), "renders 6 -> 5")
 
 
 class CandidateTest(unittest.TestCase):
@@ -271,6 +275,39 @@ class CandidateTest(unittest.TestCase):
         self.assertEqual(SW.recut_entries([base], ov)[0]["original"]["text"], "fifteen degrees")
 
 
+class PairTest(unittest.TestCase):
+    """#251: extra same-words pairs from "<voice>~pairN" held-out rows; the bare key stays the main pair."""
+
+    def test_number(self):
+        self.assertEqual(SW.pair_number("aru_03~pair2", "aru_03"), 2)
+        self.assertIsNone(SW.pair_number("aru_03~pair2", "aru_0"))
+        self.assertIsNone(SW.pair_number("aru_03~pairx", "aru_03"))
+        self.assertIsNone(SW.pair_number("aru_03", "aru_03"))
+
+    def test_entries(self):
+        with tempfile.TemporaryDirectory() as d:
+            tsv = Path(d) / "h.tsv"
+            tsv.write_text("key\thost_path\ttranscript\ttranscript_source\tutterance_id\tsha256\tduration_s\n"
+                           "aru_03~pair3\tbuild-host:~/h/aru_03__b.wav\tThird take.\tdataset\tb\t" + "b" * 64 + "\t3\n"
+                           "aru_03~pair2\tbuild-host:~/h/aru_03__a.wav\tSecond take.\tdataset\ta\t" + "a" * 64 + "\t3\n"
+                           "aru_03~pair4\tskip: too short\t\t\t\t\t\n"
+                           "gone~pair2\tbuild-host:~/h/gone.wav\tX.\tdataset\tg\t" + "g" * 64 + "\t3\n")
+            heldout = SW.read_heldout(tsv)
+        voice = {"key": "aru_03", "latent": None, "clip": {"path": "ref.wav", "sha256": "r"}}
+        base = SW.entry("aru_03", "candidate", "A", "en", "en", voice, ENGINES, SW.same_clip_original(voice["clip"], "ref"))
+        skipped = SW.entry("gone", "candidate", "G", "en", "en", voice, ENGINES, None, skipped="no clip")
+        # the bare-key row is absent: the main pair stays same-clip
+        self.assertNotIn("aru_03", heldout)
+        out = SW.pair_entries([base, skipped], heldout, {"aru_03~pair3": {"text": "Third take, fixed."}})
+        self.assertEqual([(e["key"], e["pair_of"], e["pair"]) for e in out], [("aru_03~pair2", "aru_03", 2), ("aru_03~pair3", "aru_03", 3)])
+        a, b = out
+        self.assertIs(a["voice"], voice)                         # the clone comes from the usual reference
+        self.assertEqual((a["engine"], a["temperatures"], a["original"]["held_out"], a["original"]["text"],
+                          a["original"]["path"]), ("en", [0.3], True, "Second take.", "build-host:~/h/aru_03__a.wav"))
+        self.assertEqual(b["original"]["text"], "Third take, fixed.")
+        self.assertEqual(base["original"]["held_out"], False)
+
+
 class PlanTest(unittest.TestCase):
     """build() against this checkout's voices and a minimal lab folder."""
 
@@ -306,7 +343,7 @@ class ExportTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
             clips = {}
-            for name in ("ref", "recut", "other"):
+            for name in ("ref", "recut", "other", "other2"):
                 (d / f"{name}.wav").write_bytes(name.encode())
                 clips[name] = hashlib.sha256(name.encode()).hexdigest()
 
@@ -325,8 +362,10 @@ class ExportTest(unittest.TestCase):
                                    {"excerpt": {"end": 2.0, "cut": [0.5, 0.8], "text": "Hello.", "note": "first sentence"}})
             cand = SW.entry("c", "candidate", "C", "en", "en", voice("ref"), ENGINES, None, skipped="no clip")
             cand.update(candidate=True, language="de-DE", gender="female", record="r")
+            pr = SW.pair_entries([w], {"w~pair2": {"host_path": str(d / "other2.wav"), "sha256": clips["other2"],
+                                                   "transcript": "Second recording."}}, {})
             plan = {"repo_commit": "x", "temperature": 0.3, "seed": 1, "encoder": {"sha256": "e"},
-                    "engines": list(ENGINES.values()), "voices": [es, w, x, cand] + rc}
+                    "engines": list(ENGINES.values()), "voices": [es, w, x, cand] + rc + pr}
             root = d / "cache"
             for clip, text in (("ref", "Hello there."), ("recut", "Hello again.")):
                 R.save(root, "whisper", cache.ref_key(clips[clip]), {"text": text, "avg_logprob": -0.2, "no_speech_prob": 0.0})
@@ -340,10 +379,12 @@ class ExportTest(unittest.TestCase):
             jobs = R.verify_jobs(plan, root, tr, R.live(plan))
             # #250: an excerpt's original is checked too, under its own audio key.
             self.assertEqual([(e["key"], p is None) for e, p, _ in jobs],
-                             [("v", False), ("v", True), ("w", False), ("x", False), ("x", True), ("w~recut", False)])
+                             [("v", False), ("v", True), ("w", False), ("x", False), ("x", True), ("w~recut", False),
+                              ("w~pair2", False), ("w~pair2", True)])
             self.assertEqual(jobs[4][2], SW.excerpt_key(cache.ref_key(clips["ref"]), x["original"]["excerpt"]))
             heard = {("v", False): "Hola amigos", ("v", True): "Adiós a todos", ("w", False): "Hello there",
-                     ("x", False): "Hello", ("x", True): "Hello", ("w~recut", False): "Goodbye again"}
+                     ("x", False): "Hello", ("x", True): "Hello", ("w~recut", False): "Goodbye again",
+                     ("w~pair2", False): "Second recording", ("w~pair2", True): "Second recording"}
             for e, p, key in jobs:
                 R.save(root, "whisper", key, {"text": heard[(e["key"], p is None)]})
             R.step_export(plan, root, d / "out", audio=False)
@@ -358,7 +399,14 @@ class ExportTest(unittest.TestCase):
         xr = doc["voices"]["x"]
         self.assertEqual((xr["text"], xr["original"]["excerpt"], xr["clone"]["model_text"]), ("Hello.", "first sentence", "Hello."))
         self.assertEqual((xr["verify"]["original"]["value"], xr["verify"]["flag"]), (0.0, None))
-        self.assertEqual(doc["summary"]["all"]["renders"], 7)
+        self.assertEqual(doc["summary"]["all"]["renders"], 8)
+        # #251: the extra pair lands in its voice's row, same voice as the card's clone, both sides checked
+        self.assertNotIn("w~pair2", doc["voices"])
+        [pw] = wr["pairs"]
+        self.assertEqual((pw["n"], pw["text"], pw["original"]["held_out"], pw["skipped"], pw["clone"]["temperature"]),
+                         (2, "Second recording.", True, None, 0.3))
+        self.assertEqual((pw["verify"]["original"]["value"], pw["verify"]["clone"]["value"], pw["verify"]["flag"]), (0.0, 0.0, None))
+        self.assertEqual(doc["summary"]["all"]["extra_pairs"], 1)
         self.assertEqual((v["verify"]["clone"]["value"], v["verify"]["original"]["flag"], v["verify"]["flag"]),
                          (0.0, True, "ASR: original may not say the card's words, listen"))
         self.assertEqual((wr["verify"]["original"], wr["verify"]["flag"]), (None, None))

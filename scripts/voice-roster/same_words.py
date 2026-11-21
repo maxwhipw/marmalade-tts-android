@@ -13,7 +13,9 @@ two can be compared side by side:
 One clone per voice on the Pocket engine of the language its original's words are in (English
 Pocket for languages without one, labelled), temperature 0.3 (the app default), seed 1; the Spanish- and
 Portuguese-native voices also at 0.5, 0.7 and 1.0. A donor with a recut candidate clip gets a second
-clone made from the recut. No scores (Max, 2026-11-18: his ears judge): transcripts and audio only.
+clone made from the recut. A voice with extra held-out takes ("<key>~pair2", ... rows, #251) gets one
+more pair per take: that recording, and a clone from the usual reference reading its words.
+No scores (Max, 2026-11-18: his ears judge): transcripts and audio only.
 
 The plan lists the voices; same_words_remote.py (heavy-work box) transcribes, renders and exports
 them, cached in the roster's shared cache. same_words.sh runs both halves.
@@ -27,6 +29,7 @@ overrides (gitignored, next to the lab data): {"<voice key>": {"text": ..., "tex
 } | {"skip": "<reason>"} | {"same_clip": "<why the held-out one is not used>"}
 | {"recut": {"path": <clip on the box>, "sha256": ..., "note": ...}}
 | {"excerpt": {"end": <s>, "cut": [<s>, <s>], "text": <its words>, "note": ...}}}
+An extra pair (#251) takes its own key: {"<voice>~pair2": {"text": ...} | {"skip": ...}}.
 """
 import argparse
 import csv
@@ -301,6 +304,34 @@ def recut_entries(entries, overrides):
     return out
 
 
+def pair_number(row_key, voice_key):
+    """N for a held-out row keyed "<voice>~pairN" (#251), else None."""
+    head, sep, n = row_key.partition("~pair")
+    return int(n) if sep and head == voice_key and n.isdigit() else None
+
+
+def pair_entries(entries, heldout, overrides):
+    """Extra same-words pairs (#251): data-curator's held-out rows keyed "<voice>~pair2", "~pair3", ... (a
+    bare-key row stays the card's main pair). Each is another recording of the speaker; its clone is made
+    from the voice's usual reference (the voice never changes) and reads that recording's words. Keyed like
+    the row; overrides use the same key; the export folds them into the voice's row as "pairs"."""
+    out = []
+    for e in entries:
+        if e["skipped"] or e.get("recut_of"):
+            continue
+        rows = sorted((n, k) for k in heldout if (n := pair_number(k, e["key"])) is not None)
+        for n, k in rows:
+            o = heldout_original(heldout[k])
+            if not o:
+                continue
+            o["source"] = "another recording of the speaker"
+            x = entry(k, e["group"], e["name"], e["lang"], e["native"], e["voice"],
+                      {e["engine"]: {"id": e["engine"], "label": e["engine_label"]}}, o)
+            x.update(engine_label=e["engine_label"], engine_native=e["engine_native"], pair_of=e["key"], pair=n)
+            out.append(apply_overrides(x, overrides.get(k)))
+    return out
+
+
 # -- what the clone reads (used by same_words_remote.py; pure) ----------------------------------------
 
 NO_WHISPER = {"ga"}                 # Whisper large-v3 has no Irish
@@ -430,8 +461,9 @@ def build(lab, library, heldout_path, overrides_path, remote_inputs, only=None, 
                + character_entries(chars, lab, remote_inputs, engines, overrides))
     entries += candidate_entries(candidates, library, engines, heldout, overrides, {e["key"] for e in entries})
     entries += recut_entries(entries, overrides)
+    entries += pair_entries(entries, heldout, overrides)
     if only:
-        entries = [e for e in entries if e["key"] in only or e.get("recut_of") in only]
+        entries = [e for e in entries if e["key"] in only or e.get("recut_of") in only or e.get("pair_of") in only]
     used = sorted({e["engine"] for e in entries if not e["skipped"]})
     return {
         "_generated": "by scripts/voice-roster/same_words.py (#231)",
@@ -451,7 +483,12 @@ def lab_counts(doc):
     """(cards, rendered cards, renders) of a same-words.json."""
     rows = doc["voices"].values()
     done = [r for r in rows if not r["skipped"]]
-    return len(doc["voices"]), len(done), sum(len(r.get("clones") or [1]) for r in done)
+    return len(doc["voices"]), len(done), sum(len(r.get("clones") or [1]) + rendered_pairs(r) for r in done)
+
+
+def rendered_pairs(row):
+    """How many of a lab row's extra pairs (#251) have a clone."""
+    return sum(1 for p in row.get("pairs") or [] if not p["skipped"])
 
 
 def shrinks(old, new):
@@ -499,8 +536,9 @@ def main():
     skip = sum(1 for e in vs if e["skipped"])
     renders = sum(len(e["temperatures"]) for e in vs if not e["skipped"])
     sweep = [e["key"] for e in vs if e["sets"]]
-    print(f"{len(vs)} voices: {held} held out, {len(vs) - held - skip} same clip, {skip} skipped; "
-          f"{len(sweep)} in the temperature sweep, {renders} renders -> {a.out}")
+    pairs = [e["key"] for e in vs if e.get("pair_of") and not e["skipped"]]
+    print(f"{len(vs)} entries: {held} held out, {len(vs) - held - skip} same clip, {skip} skipped; "
+          f"{len(sweep)} in the temperature sweep, {len(pairs)} extra pairs, {renders} renders -> {a.out}")
     for e in vs:
         if e["skipped"]:
             print(f"  skipped: {e['key']}: {e['skipped']}")
