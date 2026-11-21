@@ -23,7 +23,10 @@ Reads same_words.py's plan. Every step is cached in the roster's shared cache (k
               -> CACHE/opus/<key>.n14.o64[.eq<hash>].opus. An original with an excerpt (#250) plays the excerpt, cut once
               into CACHE/decoded/<ref key>-x<hash>.wav. Extra pairs (#251, plan keys "<voice>~pairN") are
               transcribed, rendered and verified like held-out pairs and land in their voice's row as
-              "pairs" (<voice>.pairN.{original,clone}.opus).
+              "pairs" (<voice>.pairN.{original,clone}.opus). Other clones of a voice (#252: plan keys
+              "<voice>~refN", from an alternative reference clip, and "<voice>~push", pushed from the average
+              voice) read the card's words and land in its row as "alts" (<voice>.refN.{reference,clone}.opus,
+              <voice>.push.clone.opus).
 
 usage: same_words_remote.py PLAN CACHE OUT --steps transcribe,transcripts,render,verify,export
        [--bundles DIR --latents latents.bin] [--threads 6] [--shard i/n]
@@ -65,10 +68,14 @@ def original_key(e):
 def readable(root, e):
     """The original as a file soundfile reads: wav/flac as is, anything else (data-curator's held-out
     webm) decoded once by ffmpeg to CACHE/decoded/<ref key>.wav (mono, its own rate)."""
-    p = local(e["original"]["path"])
+    return readable_path(root, e["original"]["path"], e["original"]["sha256"])
+
+
+def readable_path(root, path, sha=None):
+    p = local(path)
     if p.suffix.lower() in (".wav", ".flac"):
         return p
-    d = Path(root) / "decoded" / f"{cache.ref_key(e['original']['sha256'] or sha256(p))}.wav"
+    d = Path(root) / "decoded" / f"{cache.ref_key(sha or sha256(p))}.wav"
     if not d.is_file():
         d.parent.mkdir(parents=True, exist_ok=True)
         tmp = d.with_name(d.name + ".part.wav")
@@ -266,6 +273,15 @@ def clones(plan, root, tr, only_rendered=True):
     return out
 
 
+def pushed(latents_bin, latent, spec):
+    """#252: the latent pushed from the average voice, #242's push (scripts/clone-diagnosis/push.py)."""
+    sys.path.insert(0, str(HERE.parent / "clone-diagnosis"))
+    import push
+    if sha256(latents_bin) != spec["latents_sha256"]:
+        raise SystemExit(f"{latents_bin} is not the latents.bin the plan's average voice is from")
+    return push.push(latent, push.average_voice(latents_bin, spec["index"]), spec["alpha"])
+
+
 def step_render(plan, root, bundles, latents_bin, threads, shard):
     import render
     tr = transcripts(plan, root)
@@ -284,14 +300,16 @@ def step_render(plan, root, bundles, latents_bin, threads, shard):
             v = dict(e["voice"])
             if v.get("clip"):
                 v["clip"] = {**v["clip"], "path": str(local(v["clip"]["path"]))}
-            prompt = (who, eng.prompt(voices.latent(v)))
+            lat = voices.latent(v)
+            prompt = (who, eng.prompt(pushed(latents_bin, lat, v["push"]) if v.get("push") else lat))
         t0 = time.time()
         pcm, meta = eng.render(prompt[1], t["model_text"], plan["seed"], temp)
         secs = len(pcm) / render.SR
         meta.update(key=k, voice=e["key"], engine=eng_id, sentence="same-words", text=t["model_text"],
                     seconds=round(secs, 2), render_s=round(time.time() - t0, 2), seed=plan["seed"],
                     temperature=temp, renderer=cache.RENDERER_VERSION,
-                    voice_source="latent" if e["voice"].get("latent") else "clip+encoder")
+                    voice_source=("latent" if e["voice"].get("latent") else "clip+encoder")
+                    + (f" pushed x{e['voice']['push']['alpha']}" if e["voice"].get("push") else ""))
         render.write_wav(Path(root) / "renders" / f"{k}.wav", pcm)
         cache.write_atomic(Path(root) / "renders" / f"{k}.json", json.dumps(meta, ensure_ascii=False))
         print("render", eng_id, e["key"], temp, meta["seconds"], "s", "" if meta["stopped_on_eos"] else "NO-EOS", flush=True)
@@ -399,7 +417,8 @@ def step_export(plan, root, out, audio=True):
         if row["skipped"] or plan["temperature"] not in ks:
             row["skipped"] = row["skipped"] or "not rendered yet"
             return row
-        row["original"]["file"] = put(lambda: shown_original(root, e), t["akey"], f"{name}.original.opus")
+        if not e.get("alt_of"):         # #252: another clone of a card plays against the card's own original
+            row["original"]["file"] = put(lambda: shown_original(root, e), t["akey"], f"{name}.original.opus")
         out_clones = []
         shelf = shelf_for(plan, e)
         for temp in temps(plan, e):
@@ -431,6 +450,20 @@ def step_export(plan, root, out, audio=True):
                                                      "clone": row.get("clone"), "skipped": row["skipped"],
                                                      "verify": row.get("verify")})
             continue
+        if e.get("alt_of"):
+            # #252: the voice cloned another way (an alternative reference clip, or pushed), reading the card's words.
+            base = res.get(e["alt_of"])
+            if base is not None:
+                alt = {k: v for k, v in e["alt"].items() if k != "clip"}
+                alt.update(skipped=row["skipped"], clone=row.get("clone"), verify=row.get("verify"))
+                if e["alt"]["kind"] == "ref":
+                    c = e["alt"]["clip"]
+                    alt["reference"] = {"file": None if row["skipped"] else put(
+                        lambda: readable_path(root, c["path"], c["sha256"]), cache.ref_key(c["sha256"]),
+                        f"{e['key'].replace('~', '.')}.reference.opus"),
+                        "utterance": c.get("utterance"), "duration_s": c.get("duration_s"), "text": c.get("text")}
+                base.setdefault("alts", []).append(alt)
+            continue
         if e.get("recut_of"):
             base = res.get(e["recut_of"])
             if base is not None:
@@ -460,8 +493,9 @@ def summarise(res):
         out[group] = {"voices": len(rows), "held_out": sum(r["original"]["held_out"] for r in done),
                       "same_clip": sum(not r["original"]["held_out"] for r in done), "skipped": len(rows) - len(done),
                       "renders": sum(len(r.get("clones") or [1]) + bool((r.get("recut") or {}).get("clone"))
-                                     + SW.rendered_pairs(r) for r in done),
+                                     + SW.rendered_pairs(r) + SW.rendered_alts(r) for r in done),
                       "extra_pairs": sum(SW.rendered_pairs(r) for r in done),
+                      "other_clones": sum(SW.rendered_alts(r) for r in done),
                       "verified": sum("verify" in r for r in done),
                       "asr_flags": sum(bool((r.get("verify") or {}).get("flag")) for r in done)}
     return out

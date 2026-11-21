@@ -176,6 +176,25 @@ rest) in the voice's entry of Max's picks (`~/labs/_state/native-voices-lab.json
 `want_another_pair` in "Copy my picks", so the head can batch the requests to data-curator.
 First batch (2026-11-20): aru_03, aru_04, scf_05223, sof_06592, mif_03397.
 
+**Other clones** (#252): for a voice whose clone isn't great, the card also shows clones made another way,
+each **reading the card's own words** and compared with the card's own original (so they line up with the main
+clone):
+- **other references**: data-curator's `library/ref-candidates.tsv` (same columns as `heldout.tsv`; rows keyed
+  `<voice>~ref2`..`~ref4`, files in `<dataset>/refs-candidates/`; the bare key stays the current reference). Each
+  clip goes through the v34 encoder (which reproduces an APK latent to ~1e-6) and its clone reads the card's
+  words. The card plays the clip itself too ("That clip"), so Max can hear how well it is read.
+- **pushed**: `PUSH_VOICES` (Kerstin at ×1.5): the usual latent pushed from the average voice as #242 does
+  (`scripts/clone-diagnosis/push.py`: x' = x + (alpha − 1)(mu_v − mu), mu over latents.bin's shipped voices).
+  The render cache key carries the push and the latents.bin it averages.
+
+Plan keys `<voice>~refN` / `<voice>~push` with `alt_of`; rendered and verified (clone side) like any clone; the
+export puts them in the voice's row as `alts` (`kind` ref|push, `n` or `alpha`, `reference` {file, utterance,
+duration_s, text} for a ref, `clone`, `verify`, `skipped`; audio `<voice>.refN.{reference,clone}.opus`,
+`<voice>.push.clone.opus`), which the lab shows as "Other reference N" and "Pushed ×1.5" rows. In-house
+listening only: if Max picks one, data-curator makes that clip the reference (or the push is taken up
+separately); nothing here changes what ships. First batch (2026-11-20): Kerstin (alt references + push), Mucky
+(alt references; his reference reading is halting).
+
 **No scores** (Max, 2026-11-18: his ears judge): `scores` is null; only transcripts and audio.
 
 **Verify** (#247): an ASR check that each side of a pair says the card's words. Whisper large-v3
@@ -208,7 +227,8 @@ the app, so files land between about -14 and -18 LUFS (they ranged from -39.6 to
 (`SAME_WORDS_ALLOW_SHRINK=1` when that is meant). It also refuses an export limited by `--voices`.
 
 ```bash
-scripts/voice-roster/same_words.sh --dry-run   # the plan; held-out takes from $SAME_WORDS_HELDOUT (default: data-curator's library/heldout.tsv)
+scripts/voice-roster/same_words.sh --dry-run   # the plan; held-out takes from $SAME_WORDS_HELDOUT (default: data-curator's library/heldout.tsv),
+                                               # other references from $SAME_WORDS_REFS (default: library/ref-candidates.tsv)
 # clear each run with the heavy-work box's gatekeeper, then:
 scripts/voice-roster/same_words.sh --steps "setup transcribe"      # -> ~/.cache/voice-roster/transcripts.json
 # hand-check the transcripts; corrections go in the lab's native-voices-lab/same-words-overrides.json:
@@ -223,7 +243,8 @@ scripts/voice-roster/same_words.sh --steps "verify"              # ASR-check the
 It writes `native-voices-lab/same-words.json` (per voice: text, lang, original, clone, clones,
 recut, skipped; candidate fields; a summary of counts per group) and the Opus files in
 `native-voices-lab/same-words/` (`<voice>.original.opus`, `<voice>.clone.opus`,
-`<voice>.clone-t<temperature>.opus`, `<voice>.recut.{original,clone}.opus`, `<voice>.pairN.{original,clone}.opus`) in the main checkout's
+`<voice>.clone-t<temperature>.opus`, `<voice>.recut.{original,clone}.opus`, `<voice>.pairN.{original,clone}.opus`,
+`<voice>.refN.{reference,clone}.opus`, `<voice>.push.clone.opus`) in the main checkout's
 gitignored `docs/design`. Scratch on the box is `$SAME_WORDS_WORK` (default `~/build/tts/c231-work`:
 venv, downloads, the character takes): delete it after a run. Max's character takes and the donors' audio stay in-house;
 never commit them or the transcripts.

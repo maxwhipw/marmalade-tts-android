@@ -828,6 +828,11 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   the same card (`pairs` in the export): that recording, and the usual
   voice's clone reading its words. The lab's "Want another pair" toggle
   saves `more: true` in the voice's picks entry.
+  Other clones (#252, `alts` in the export): the card's words cloned from
+  data-curator's alternative reference clips (`ref-candidates.tsv`, rows
+  `<voice>~refN`) or from the usual latent pushed from the average voice
+  (`PUSH_VOICES`, #242's push imported from `scripts/clone-diagnosis/push.py`),
+  each compared with the card's own original. Listening only.
 - **Clone drift per language** (#239, `scripts/clone-diagnosis/`, write-up
   `docs/research/clone-drift-239.md`): Pocket es and pt (and de, less)
   pull clones toward their own average voice because Kyutai fine-tuned them

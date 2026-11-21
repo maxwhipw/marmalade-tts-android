@@ -4,6 +4,7 @@ import json
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -276,6 +277,9 @@ class ShrinkGuardTest(unittest.TestCase):
         paired = {"voices": {**lab["voices"], "a": {**row(), "pairs": [{"skipped": None}, {"skipped": "x"}]}}}
         self.assertEqual(SW.lab_counts(paired), (3, 2, 6))
         self.assertEqual(SW.shrinks(paired, lab), "renders 6 -> 5")
+        # #252: and so does one that drops its other clones
+        alts = {"voices": {**lab["voices"], "a": {**row(), "alts": [{"skipped": None}, {"skipped": None}]}}}
+        self.assertEqual(SW.shrinks(alts, lab), "renders 7 -> 5")
 
 
 class CandidateTest(unittest.TestCase):
@@ -346,6 +350,73 @@ class PairTest(unittest.TestCase):
         self.assertEqual(base["original"]["held_out"], False)
 
 
+class AltTest(unittest.TestCase):
+    """#252: other clones of a card's voice, reading the card's words: alternative reference clips
+    ("<voice>~refN" rows of ref-candidates.tsv) and PUSH_VOICES' push from the average voice."""
+
+    def base(self, key="kerstin", latent=True):
+        voice = {"key": key, "latent": {"sha256": "l" * 64, "offset": 0, "frames": 2} if latent else None,
+                 "clip": {"path": "ref.wav", "sha256": "r"}}
+        o = {"path": "h.wav", "sha256": "h", "held_out": True, "text": "Die Plebejer.", "text_source": "dataset",
+             "source": "another recording", "utterance": "u"}
+        return SW.entry(key, "app", "K", "de", "de", voice, ENGINES, o)
+
+    def test_number_and_index(self):
+        self.assertEqual(SW.ref_number("mucky~ref3", "mucky"), 3)
+        self.assertIsNone(SW.ref_number("mucky~ref3", "muck"))
+        self.assertIsNone(SW.ref_number("mucky~pair2", "mucky"))
+        self.assertIsNone(SW.ref_number("mucky", "mucky"))
+        kt = '"b" to PocketVoiceLatent(640, 5),\n        "a" to PocketVoiceLatent(0, 5),'
+        self.assertEqual(SW.latent_index(kt), [[0, 5], [640, 5]])
+
+    def test_refs(self):
+        with tempfile.TemporaryDirectory() as d:
+            tsv = Path(d) / "r.tsv"
+            tsv.write_text("key\thost_path\ttranscript\ttranscript_source\tutterance_id\tsha256\tduration_s\n"
+                           "kerstin~ref3\tbuild-host:~/k/refs-candidates/b.wav\tZwei.\tdataset\tb\t" + "b" * 64 + "\t11.5\n"
+                           "kerstin~ref2\tbuild-host:~/k/refs-candidates/a.wav\tEins.\tdataset\ta\t" + "a" * 64 + "\t9\n"
+                           "kerstin~ref4\tskip: too noisy\t\t\t\t\t\n"
+                           "kerstin\tbuild-host:~/k/refs/kerstin.wav\tX.\tdataset\tk\t" + "k" * 64 + "\t10\n")
+            refs = SW.read_heldout(tsv)
+        base = self.base()
+        out = SW.ref_entries([base, SW.entry("gone", "app", "G", "de", "de", base["voice"], ENGINES, None, skipped="x")], refs)
+        self.assertEqual([(e["key"], e["alt_of"], e["alt"]["n"]) for e in out], [("kerstin~ref2", "kerstin", 2), ("kerstin~ref3", "kerstin", 3)])
+        a = out[0]
+        # cloned from the alternative clip (through the encoder), reading the card's words against its original
+        self.assertEqual(a["voice"], {"key": "kerstin", "latent": None, "clip": {"path": "build-host:~/k/refs-candidates/a.wav", "sha256": "a" * 64}})
+        self.assertEqual((a["original"], a["engine"], a["temperatures"], a["group"]), (base["original"], "de", [0.3], "app"))
+        self.assertIsNot(a["original"], base["original"])
+        self.assertEqual(a["alt"]["clip"]["text"], "Eins.")
+        self.assertEqual(out[1]["alt"]["clip"]["duration_s"], 11.5)
+        self.assertNotEqual(cache.voice_identity(a["voice"], "e"), cache.voice_identity(base["voice"], "e"))
+        # an entry made from another entry's row is never a base again
+        self.assertEqual(SW.ref_entries(out, {"kerstin~ref2~ref2": refs["kerstin~ref2"]}), [])
+
+    def test_push(self):
+        base, cand = self.base(), self.base("mucky", latent=False)
+        out = SW.push_entries([base, cand, self.base("thorsten")], [[0, 2]], "s" * 64)
+        [p] = out
+        self.assertEqual((p["key"], p["alt_of"], p["alt"]), ("kerstin~push", "kerstin", {"kind": "push", "alpha": SW.PUSH_VOICES["kerstin"]}))
+        self.assertEqual(p["voice"]["push"], {"alpha": 1.5, "latents_sha256": "s" * 64, "index": [[0, 2]]})
+        self.assertNotIn("push", base["voice"])
+        ident = cache.voice_identity(p["voice"])
+        self.assertEqual(ident, {"latent": "l" * 64, "push": {"alpha": 1.5, "average_of": "s" * 64}})
+
+    def test_pushed(self):
+        import numpy as np
+        a = np.arange(64, dtype="<f4").reshape(2, 32)
+        b = np.ones((2, 32), "<f4")
+        with tempfile.TemporaryDirectory() as d:
+            lb = Path(d) / "latents.bin"
+            lb.write_bytes(a.tobytes() + b.tobytes())
+            spec = {"alpha": 1.5, "index": [[0, 2], [256, 2]], "latents_sha256": hashlib.sha256(lb.read_bytes()).hexdigest()}
+            got = R.pushed(lb, a, spec)
+            mu = (a.mean(0) + b.mean(0)) / 2
+            np.testing.assert_allclose(got, a + 0.5 * (a.mean(0) - mu), rtol=1e-6)
+            with self.assertRaises(SystemExit):
+                R.pushed(lb, a, {**spec, "latents_sha256": "0"})
+
+
 class PlanTest(unittest.TestCase):
     """build() against this checkout's voices and a minimal lab folder."""
 
@@ -402,8 +473,13 @@ class ExportTest(unittest.TestCase):
             cand.update(candidate=True, language="de-DE", gender="female", record="r")
             pr = SW.pair_entries([w], {"w~pair2": {"host_path": str(d / "other2.wav"), "sha256": clips["other2"],
                                                    "transcript": "Second recording."}}, {})
+            alts = SW.ref_entries([w], {"w~ref2": {"host_path": str(d / "recut.wav"), "sha256": clips["recut"],
+                                                   "transcript": "Hello again.", "utterance_id": "u2", "duration_s": "9.5"}})
+            lw = {**w, "key": "lw", "group": "app", "voice": {"key": "lw", "latent": {"sha256": "l"}, "clip": None}}
+            with mock.patch.dict(SW.PUSH_VOICES, {"lw": 1.5}):
+                alts += SW.push_entries([lw], [[0, 1]], "s")
             plan = {"repo_commit": "x", "temperature": 0.3, "seed": 1, "encoder": {"sha256": "e"},
-                    "engines": list(ENGINES.values()), "voices": [es, w, x, cand] + rc + pr,
+                    "engines": list(ENGINES.values()), "voices": [es, w, x, cand, lw] + rc + pr + alts,
                     "voice_eq": {"es": {"v": [3000.0, 3.5, 1.0]}, "en": {"w": [3000.0, 3.5, 1.0]}}}
             root = d / "cache"
             for clip, text in (("ref", "Hello there."), ("recut", "Hello again.")):
@@ -417,13 +493,15 @@ class ExportTest(unittest.TestCase):
             # and so is the recut's clone (#249).
             jobs = R.verify_jobs(plan, root, tr, R.live(plan))
             # #250: an excerpt's original is checked too, under its own audio key.
+            # #252: another clone of w is checked on its clone; lw~push's original is lw's (same clip, not checked)
             self.assertEqual([(e["key"], p is None) for e, p, _ in jobs],
-                             [("v", False), ("v", True), ("w", False), ("x", False), ("x", True), ("w~recut", False),
-                              ("w~pair2", False), ("w~pair2", True)])
+                             [("v", False), ("v", True), ("w", False), ("x", False), ("x", True), ("lw", False),
+                              ("w~recut", False), ("w~pair2", False), ("w~pair2", True), ("w~ref2", False), ("lw~push", False)])
             self.assertEqual(jobs[4][2], SW.excerpt_key(cache.ref_key(clips["ref"]), x["original"]["excerpt"]))
             heard = {("v", False): "Hola amigos", ("v", True): "Adiós a todos", ("w", False): "Hello there",
                      ("x", False): "Hello", ("x", True): "Hello", ("w~recut", False): "Goodbye again",
-                     ("w~pair2", False): "Second recording", ("w~pair2", True): "Second recording"}
+                     ("w~pair2", False): "Second recording", ("w~pair2", True): "Second recording",
+                     ("lw", False): "Hello there", ("w~ref2", False): "Hello there", ("lw~push", False): "Hello where"}
             for e, p, key in jobs:
                 R.save(root, "whisper", key, {"text": heard[(e["key"], p is None)]})
             R.step_export(plan, root, d / "out", audio=False)
@@ -442,7 +520,18 @@ class ExportTest(unittest.TestCase):
         xr = doc["voices"]["x"]
         self.assertEqual((xr["text"], xr["original"]["excerpt"], xr["clone"]["model_text"]), ("Hello.", "first sentence", "Hello."))
         self.assertEqual((xr["verify"]["original"]["value"], xr["verify"]["flag"]), (0.0, None))
-        self.assertEqual(doc["summary"]["all"]["renders"], 8)
+        self.assertEqual(doc["summary"]["all"]["renders"], 11)
+        # #252: other clones land in their voice's row, reading the card's words, the card's original not repeated
+        self.assertFalse({"w~ref2", "lw~push"} & set(doc["voices"]))
+        [ra] = wr["alts"]
+        self.assertEqual((ra["kind"], ra["n"], ra["skipped"], ra["clone"]["model_text"], ra["reference"]["text"],
+                          ra["reference"]["utterance"], ra["reference"]["duration_s"], ra["verify"]["clone"]["value"]),
+                         ("ref", 2, None, "Hello there.", "Hello again.", "u2", 9.5, 0.0))
+        self.assertNotIn("clip", ra)
+        [pa] = doc["voices"]["lw"]["alts"]
+        self.assertEqual((pa["kind"], pa["alpha"], pa["clone"]["temperature"]), ("push", 1.5, 0.3))
+        self.assertNotIn("reference", pa)
+        self.assertEqual(doc["summary"]["all"]["other_clones"], 2)
         # #251: the extra pair lands in its voice's row, same voice as the card's clone, both sides checked
         self.assertNotIn("w~pair2", doc["voices"])
         [pw] = wr["pairs"]
@@ -455,7 +544,7 @@ class ExportTest(unittest.TestCase):
         self.assertEqual((wr["verify"]["original"], wr["verify"]["flag"]), (None, None))
         self.assertEqual((wr["recut"]["verify"]["original"], wr["recut"]["verify"]["clone"]["flag"]), (None, True))
         self.assertIsNotNone(wr["recut"]["verify"]["flag"])
-        self.assertEqual((doc["summary"]["all"]["verified"], doc["summary"]["all"]["asr_flags"]), (3, 1))
+        self.assertEqual((doc["summary"]["all"]["verified"], doc["summary"]["all"]["asr_flags"]), (4, 1))
         self.assertEqual((doc["summary"]["app"]["held_out"], doc["summary"]["candidate"]["skipped"]), (1, 1))
 
 

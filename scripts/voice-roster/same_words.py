@@ -15,6 +15,8 @@ Pocket for languages without one, labelled), temperature 0.3 (the app default), 
 Portuguese-native voices also at 0.5, 0.7 and 1.0. A donor with a recut candidate clip gets a second
 clone made from the recut. A voice with extra held-out takes ("<key>~pair2", ... rows, #251) gets one
 more pair per take: that recording, and a clone from the usual reference reading its words.
+A voice can also get other clones reading the card's words (#252): from alternative reference clips
+(data-curator's library/ref-candidates.tsv, "<key>~refN" rows) or pushed from the average voice (PUSH_VOICES).
 No scores (Max, 2026-11-18: his ears judge): transcripts and audio only.
 
 The plan lists the voices; same_words_remote.py (heavy-work box) transcribes, renders and exports
@@ -23,7 +25,7 @@ them, cached in the roster's shared cache. same_words.sh runs both halves.
 usage: same_words.py --out same-words-plan.json --remote-inputs DIR
        [--lab ~/coding/marmalade-tts-android/docs/design] [--library ~/coding/data-curator/library]
        [--heldout library/heldout.tsv] [--candidates research/voice-search-candidates-2026-11.tsv]
-       [--overrides LAB/native-voices-lab/same-words-overrides.json] [--voices k1,k2]
+       [--overrides LAB/native-voices-lab/same-words-overrides.json] [--refs library/ref-candidates.tsv] [--voices k1,k2]
 --remote-inputs: where same_words.sh copies the character takes on the heavy-work box.
 overrides (gitignored, next to the lab data): {"<voice key>": {"text": ..., "text_source": ...,
 } | {"skip": "<reason>"} | {"same_clip": "<why the held-out one is not used>"}
@@ -32,9 +34,11 @@ overrides (gitignored, next to the lab data): {"<voice key>": {"text": ..., "tex
 An extra pair (#251) takes its own key: {"<voice>~pair2": {"text": ...} | {"skip": ...}}.
 """
 import argparse
+import copy
 import csv
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -332,6 +336,72 @@ def pair_entries(entries, heldout, overrides):
     return out
 
 
+# -- other clones of a card's voice (#252) --------------------------------------------------------------
+# For a voice whose clone isn't great, the card also shows clones made other ways, each reading the card's own
+# words, compared with the card's own original: from an alternative reference clip (data-curator's
+# library/ref-candidates.tsv, rows keyed "<voice>~ref2".."~ref4", the clip through the v34 encoder; it would
+# become the voice's reference if Max picks it), or from the usual latent pushed away from the average voice
+# (#242, PUSH_VOICES). Plan keys "<voice>~refN" / "<voice>~push", with "alt_of"; the export folds them into the
+# voice's row as "alts". In-house listening only: nothing here changes what ships.
+
+# #242's push-from-the-mean, x' = x + (alpha - 1)(mu_v - mu), at the alpha #242 found best for the voice
+# (Max, 2026-11-20: it helped Kerstin; ECAPA .59 -> .68 at x1.5, her best of 1.25/1.5/2).
+PUSH_VOICES = {"kerstin": 1.5}
+
+
+def ref_number(row_key, voice_key):
+    """N for a ref-candidates row keyed "<voice>~refN" (#252), else None."""
+    head, sep, n = row_key.partition("~ref")
+    return int(n) if sep and head == voice_key and n.isdigit() else None
+
+
+def latent_index(kt_text):
+    """PocketVoiceLatentsData.kt -> [[offset, frames], ...] of every shipped voice: the average voice's votes."""
+    return sorted([int(o), int(f)] for o, f in re.findall(r'"[^"]+" to PocketVoiceLatent\((\d+), (\d+)\)', kt_text))
+
+
+def alt_base(e):
+    return not (e["skipped"] or e.get("recut_of") or e.get("pair_of") or e.get("alt_of"))
+
+
+def alt_entry(e, key, voice, alt):
+    """A clone of e's voice made another way (voice), reading e's words, against e's original."""
+    x = entry(key, e["group"], e["name"], e["lang"], e["native"], voice,
+              {e["engine"]: {"id": e["engine"], "label": e["engine_label"]}}, copy.deepcopy(e["original"]))
+    x.update(engine_label=e["engine_label"], engine_native=e["engine_native"], alt_of=e["key"], alt=alt)
+    return x
+
+
+def ref_entries(entries, refs):
+    """Clones from data-curator's alternative reference clips (rows "<voice>~refN"); a skip row is left out."""
+    out = []
+    for e in filter(alt_base, entries):
+        for n, k in sorted((n, k) for k in refs if (n := ref_number(k, e["key"])) is not None):
+            r = refs[k]
+            path = r.get("host_path") or r.get("path")
+            if not path or path.lower().startswith("skip") or not r.get("sha256") or (r.get("skip") or "").strip():
+                continue
+            clip = {"path": path, "sha256": r["sha256"]}
+            alt = {"kind": "ref", "n": n, "clip": {**clip, "utterance": r.get("utterance_id") or None,
+                                                   "text": r.get("transcript") or None,
+                                                   "duration_s": float(r["duration_s"]) if r.get("duration_s") else None}}
+            out.append(alt_entry(e, k, {"key": e["voice"]["key"], "latent": None, "clip": clip}, alt))
+    return out
+
+
+def push_entries(entries, index, latents_sha):
+    """PUSH_VOICES' clones from the usual latent pushed from the average voice (mu: the mean of the shipped
+    voices' mean latents in latents.bin, one vote each, as #242)."""
+    out = []
+    for e in filter(alt_base, entries):
+        alpha = PUSH_VOICES.get(e["key"])
+        if alpha is None or not e["voice"].get("latent"):
+            continue
+        push = {"alpha": alpha, "latents_sha256": latents_sha, "index": index}
+        out.append(alt_entry(e, f"{e['key']}~push", {**e["voice"], "push": push}, {"kind": "push", "alpha": alpha}))
+    return out
+
+
 # -- what the clone reads (used by same_words_remote.py; pure) ----------------------------------------
 
 NO_WHISPER = {"ga"}                 # Whisper large-v3 has no Irish
@@ -440,7 +510,7 @@ def warnings_for(text):
     return w
 
 
-def build(lab, library, heldout_path, overrides_path, remote_inputs, only=None, candidates=()):
+def build(lab, library, heldout_path, overrides_path, remote_inputs, only=None, candidates=(), refs_path=None):
     vl = HERE.parent / "voice-library"
     vlib = json.loads((vl / "library.json").read_text())
     config = json.loads((vl / "config.json").read_text())
@@ -462,8 +532,12 @@ def build(lab, library, heldout_path, overrides_path, remote_inputs, only=None, 
     entries += candidate_entries(candidates, library, engines, heldout, overrides, {e["key"] for e in entries})
     entries += recut_entries(entries, overrides)
     entries += pair_entries(entries, heldout, overrides)
+    entries += ref_entries(entries, read_heldout(refs_path) if refs_path else {})
+    entries += push_entries(entries, latent_index((P.KOTLIN / "engine/pocket/PocketVoiceLatentsData.kt").read_text()),
+                            latents["sha256"])
     if only:
-        entries = [e for e in entries if e["key"] in only or e.get("recut_of") in only or e.get("pair_of") in only]
+        entries = [e for e in entries if e["key"] in only or e.get("recut_of") in only or e.get("pair_of") in only
+                   or e.get("alt_of") in only]
     used = sorted({e["engine"] for e in entries if not e["skipped"]})
     return {
         "_generated": "by scripts/voice-roster/same_words.py (#231)",
@@ -484,12 +558,18 @@ def lab_counts(doc):
     """(cards, rendered cards, renders) of a same-words.json."""
     rows = doc["voices"].values()
     done = [r for r in rows if not r["skipped"]]
-    return len(doc["voices"]), len(done), sum(len(r.get("clones") or [1]) + rendered_pairs(r) for r in done)
+    return len(doc["voices"]), len(done), sum(len(r.get("clones") or [1]) + rendered_pairs(r) + rendered_alts(r)
+                                              for r in done)
 
 
 def rendered_pairs(row):
     """How many of a lab row's extra pairs (#251) have a clone."""
     return sum(1 for p in row.get("pairs") or [] if not p["skipped"])
+
+
+def rendered_alts(row):
+    """How many of a lab row's other clones (#252: alternative references, push) are rendered."""
+    return sum(1 for a in row.get("alts") or [] if not a["skipped"])
 
 
 def shrinks(old, new):
@@ -525,12 +605,14 @@ def main():
     ap.add_argument("--overrides", help="default: LAB/native-voices-lab/same-words-overrides.json")
     ap.add_argument("--candidates", action="append",
                     help="voice-search candidate TSV(s); default: data-curator research/voice-search-candidates-2026-11.tsv")
+    ap.add_argument("--refs", help="alternative reference clips (#252); default: LIBRARY/ref-candidates.tsv")
     ap.add_argument("--voices")
     a = ap.parse_args()
     plan = build(a.lab, a.library, a.heldout or Path(a.library) / "heldout.tsv",
                  a.overrides or Path(a.lab) / "native-voices-lab/same-words-overrides.json",
                  a.remote_inputs, set(a.voices.split(",")) if a.voices else None,
-                 a.candidates or [Path(a.library).parent / "research/voice-search-candidates-2026-11.tsv"])
+                 a.candidates or [Path(a.library).parent / "research/voice-search-candidates-2026-11.tsv"],
+                 a.refs or Path(a.library) / "ref-candidates.tsv")
     cache.write_atomic(a.out, json.dumps(plan, ensure_ascii=False, indent=1))
     vs = plan["voices"]
     held = sum(1 for e in vs if not e["skipped"] and e["original"]["held_out"])
@@ -538,8 +620,10 @@ def main():
     renders = sum(len(e["temperatures"]) for e in vs if not e["skipped"])
     sweep = [e["key"] for e in vs if e["sets"]]
     pairs = [e["key"] for e in vs if e.get("pair_of") and not e["skipped"]]
+    alts = [e["key"] for e in vs if e.get("alt_of") and not e["skipped"]]
     print(f"{len(vs)} entries: {held} held out, {len(vs) - held - skip} same clip, {skip} skipped; "
-          f"{len(sweep)} in the temperature sweep, {len(pairs)} extra pairs, {renders} renders -> {a.out}")
+          f"{len(sweep)} in the temperature sweep, {len(pairs)} extra pairs, {len(alts)} other clones "
+          f"({', '.join(alts) or 'none'}), {renders} renders -> {a.out}")
     for e in vs:
         if e["skipped"]:
             print(f"  skipped: {e['key']}: {e['skipped']}")
