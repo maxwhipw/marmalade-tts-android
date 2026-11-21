@@ -274,7 +274,7 @@ def verify_result(plan, root, e, t):
     if clone is None:
         return None
     original = side(t["okey"]) if e["original"]["held_out"] else None
-    return {"clone": clone, "original": original, "flag": SW.verify_flag(clone, original)}
+    return {"clone": clone, "original": original, "flag": SW.verify_flag(clone, original, e["engine_native"])}
 
 
 def step_verify(plan, root, threads, shard):

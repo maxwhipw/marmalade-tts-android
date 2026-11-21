@@ -808,7 +808,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   recording, held out (another utterance from data-curator's
   `library/heldout.tsv`) where one exists, else the reference clip itself;
   Spanish/Portuguese natives also at 0.5/0.7/1.0, recut clips as a second
-  clone. No scores (Max judges by ear). Output goes to the lab's gitignored
+  clone. No scores (Max judges by ear), but an ASR verify (#247) tags a
+  card whose clone or held-out original doesn't say the card's words (it
+  never drops a voice), and the export brings every file to -14 LUFS
+  through the PocketLimiter port. Output goes to the lab's gitignored
   `native-voices-lab/same-words.json` + `same-words/`. Character and donor
   audio stays in-house.
 - **Clone drift per language** (#239, `scripts/clone-diagnosis/`, write-up

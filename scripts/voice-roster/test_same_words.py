@@ -139,6 +139,8 @@ class VerifyTest(unittest.TestCase):
         self.assertEqual(SW.verify_flag(bad, ok), "ASR: clone doesn't match the card text")
         self.assertEqual(SW.verify_flag(ok, bad), "ASR: original doesn't match the card text")
         self.assertEqual(SW.verify_flag(bad, bad), "ASR: original and clone don't match the card text")
+        self.assertIsNone(SW.verify_flag(bad, ok, engine_native=False))   # English Pocket reading Russian
+        self.assertEqual(SW.verify_flag(bad, bad, engine_native=False), "ASR: original doesn't match the card text")
 
     def test_japanese_uses_characters(self):
         s = SW.verify_side("今日は晴れです。", {"whisper": {"text": "今日は晴れです"}}, "ja")

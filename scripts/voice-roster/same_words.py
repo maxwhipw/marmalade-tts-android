@@ -327,8 +327,12 @@ def model_text(text, engine):
 # -- verify: does each side say the card's words? (#247; pure) ------------------------------------------
 # ASR only points where to listen (Max's ears judge): a flag never drops or ranks a voice.
 # Error = the best (lowest) of the models that heard it, so one model's misreading isn't a flag.
-# Bars set from the held-out pairs' data (#247, see README): matching pairs sit under ~0.2, real
-# mismatches (wrong take, misaligned transcript, dropped clause) well over 0.4.
+# Bars from the 87 held-out pairs (#247, 2026-11-20): on a language with its own Pocket model every
+# original and clone that says the card's words scored WER <= 0.22 (CER <= 0.24), the whole error being
+# numerals ("7th" for "seventh", 1877 for 千八百七十七), split letters (एमबीबीएस) and ASR spellings.
+# The bars sit above that, so a flag means words missing or different, not formatting: a wrong take,
+# a misaligned transcript, a dropped or repeated clause. Smaller slips (a repeated word, one misread
+# word) stay under the bar; the per-model numbers are in the export for anyone looking closer.
 VERIFY_BAR = {"wer": 0.35, "cer": 0.25}
 CHAR_LANGS = {"ja", "zh"}            # no spaces between words: character error rate
 
@@ -351,9 +355,10 @@ def verify_side(text, heard, lang):
             "flag": per[best] > VERIFY_BAR[metric]}
 
 
-def verify_flag(clone, original):
-    """A short card label for a side that doesn't say the card's words, or None."""
-    bad = [n for n, s in (("original", original), ("clone", clone)) if s and s["flag"]]
+def verify_flag(clone, original, engine_native=True):
+    """A short card label for a side that doesn't say the card's words, or None. A clone on English Pocket
+    reading a language it has no model for can't say them (the card says "no model"): not flagged."""
+    bad = [n for n, s in (("original", original), ("clone", clone if engine_native else None)) if s and s["flag"]]
     if not bad:
         return None
     return "ASR: " + " and ".join(bad) + (" don't" if len(bad) > 1 else " doesn't") + " match the card text"
