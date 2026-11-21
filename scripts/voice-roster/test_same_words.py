@@ -116,6 +116,84 @@ class TextTest(unittest.TestCase):
         self.assertEqual(SW.asr_models("ga"), [])
 
 
+class VerifyTest(unittest.TestCase):
+    """#247: does each side say the card's words (ASR points where to listen; it never drops a voice)."""
+
+    def test_models(self):
+        self.assertEqual(SW.verify_models("en"), ["whisper"])
+        self.assertEqual(SW.verify_models("hi"), ["whisper", "nemotron"])
+        self.assertEqual((SW.verify_models("ga"), SW.verify_models("ml")), ([], []))
+
+    def test_side_takes_the_best_model(self):
+        heard = {"whisper": {"text": "उन्होंने अभिनेता कमल के साथ"}, "nemotron": {"text": "उन्होंने अभिनेता कमल हासन के साथ"}}
+        s = SW.verify_side("उन्होंने अभिनेता कमल हासन के साथ।", heard, "hi")
+        self.assertEqual((s["metric"], s["model"], s["value"], s["flag"]), ("wer", "nemotron", 0.0, False))
+        self.assertEqual(s["by_model"]["whisper"], round(1 / 6, 3))
+        self.assertIsNone(SW.verify_side("x", {"whisper": None}, "en"))
+
+    def test_flags(self):
+        bad = SW.verify_side("the cat sat on the mat", {"whisper": {"text": "a dog ran"}}, "en")
+        ok = SW.verify_side("the cat sat on the mat", {"whisper": {"text": "The cat sat on the mat."}}, "en")
+        self.assertTrue(bad["flag"])
+        self.assertIsNone(SW.verify_flag(ok, None))
+        self.assertEqual(SW.verify_flag(bad, ok), "ASR: clone may not say the card's words, listen")
+        self.assertEqual(SW.verify_flag(ok, bad), "ASR: original may not say the card's words, listen")
+        self.assertEqual(SW.verify_flag(bad, bad), "ASR: original and clone may not say the card's words, listen")
+        self.assertIsNone(SW.verify_flag(bad, ok, engine_native=False))   # English Pocket reading Russian
+        self.assertEqual(SW.verify_flag(bad, bad, engine_native=False), "ASR: original may not say the card's words, listen")
+
+    def test_japanese_uses_characters(self):
+        s = SW.verify_side("今日は晴れです。", {"whisper": {"text": "今日は晴れです"}}, "ja")
+        self.assertEqual((s["metric"], s["value"]), ("cer", 0.0))
+
+
+class LabLevelTest(unittest.TestCase):
+    """#247: the lab's audio at the app's playback level."""
+
+    def test_target_is_the_apps(self):
+        import gains
+        self.assertEqual(R.LAB_LUFS, gains.TARGET_LUFS)
+
+    def test_normalise(self):
+        try:
+            import numpy as np
+            import pyloudnorm  # noqa: F401
+            import soundfile as sf
+        except ImportError:
+            self.skipTest("needs numpy, soundfile, pyloudnorm (the roster's venv)")
+        import loudness
+        sr = 24000
+        t = np.arange(sr * 3) / sr
+        quiet = 0.01 * np.sin(2 * np.pi * 220 * t)                   # ~-43 LUFS, peaks far under the ceiling
+        loud = 0.05 * np.sin(2 * np.pi * 220 * t)
+        loud[::sr] = 0.5                                              # rare clicks: the gain to -14 would clip them
+        with tempfile.TemporaryDirectory() as d:
+            for name, pcm, limited in (("quiet", quiet, False), ("loud", loud, True)):
+                src, dst = Path(d) / f"{name}.wav", Path(d) / f"{name}.n.wav"
+                sf.write(str(src), pcm, sr, subtype="FLOAT")
+                R.normalise(src, dst)
+                out, _ = sf.read(str(dst))
+                m = loudness.measure_pcm(out, sr)
+                self.assertLessEqual(np.max(np.abs(out)), 10 ** (-1.5 / 20) + 1e-4, name)
+                if not limited:
+                    self.assertAlmostEqual(m["lufs"], -14.0, delta=0.1)
+                else:   # the limiter only touches the clicks
+                    self.assertAlmostEqual(m["lufs"], -14.0, delta=1.0)   # its 100 ms release costs ~0.6 LU here
+                    self.assertGreater(np.max(np.abs(out)), 0.8)
+
+
+class ShrinkGuardTest(unittest.TestCase):
+    def test_shrinks(self):
+        row = lambda clones=None, skipped=None: {"skipped": skipped, **({"clones": clones} if clones else {})}
+        lab = {"voices": {"a": row(), "b": row([1, 2, 3, 4]), "c": row(skipped="x")}}
+        self.assertEqual(SW.lab_counts(lab), (3, 2, 5))
+        self.assertIsNone(SW.shrinks(lab, lab))
+        self.assertIsNone(SW.shrinks(lab, {"voices": {**lab["voices"], "d": row()}}))
+        self.assertEqual(SW.shrinks(lab, {"voices": {"a": row()}}), "cards 3 -> 1; rendered 2 -> 1; renders 5 -> 1")
+        self.assertEqual(SW.shrinks(lab, {"voices": {**lab["voices"], "b": row(skipped="not rendered yet")}}),
+                         "rendered 2 -> 1; renders 5 -> 1")
+
+
 class CandidateTest(unittest.TestCase):
     def test_rows(self):
         with tempfile.TemporaryDirectory() as d:
@@ -213,6 +291,12 @@ class ExportTest(unittest.TestCase):
                 (root / "renders").mkdir(parents=True, exist_ok=True)
                 (root / "renders" / f"{k}.wav").write_bytes(b"")
                 (root / "renders" / f"{k}.json").write_text(json.dumps({"text": t["model_text"], "stopped_on_eos": True}))
+            # #247: the held-out pair (v) is checked on both sides; the same-clip one (w) only on the clone.
+            jobs = R.verify_jobs(plan, root, tr, R.live(plan))
+            self.assertEqual([(e["key"], p is None) for e, p, _ in jobs], [("v", False), ("v", True), ("w", False)])
+            heard = {("v", False): "Hola amigos", ("v", True): "Adiós a todos", ("w", False): "Hello there"}
+            for e, p, key in jobs:
+                R.save(root, "whisper", key, {"text": heard[(e["key"], p is None)]})
             R.step_export(plan, root, d / "out", audio=False)
             doc = json.loads((d / "out/same-words.json").read_text())
         v, wr, c = doc["voices"]["v"], doc["voices"]["w"], doc["voices"]["c"]
@@ -223,6 +307,10 @@ class ExportTest(unittest.TestCase):
         self.assertNotIn("w~recut", doc["voices"])
         self.assertEqual((c["candidate"], c["language"], c["gender"], c["skipped"]), (True, "de-DE", "female", "no clip"))
         self.assertEqual(doc["summary"]["all"]["renders"], 6)
+        self.assertEqual((v["verify"]["clone"]["value"], v["verify"]["original"]["flag"], v["verify"]["flag"]),
+                         (0.0, True, "ASR: original may not say the card's words, listen"))
+        self.assertEqual((wr["verify"]["original"], wr["verify"]["flag"]), (None, None))
+        self.assertEqual((doc["summary"]["all"]["verified"], doc["summary"]["all"]["asr_flags"]), (2, 1))
         self.assertEqual((doc["summary"]["app"]["held_out"], doc["summary"]["candidate"]["skipped"]), (1, 1))
 
 

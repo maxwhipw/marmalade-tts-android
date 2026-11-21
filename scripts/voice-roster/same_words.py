@@ -324,6 +324,51 @@ def model_text(text, engine):
     return t
 
 
+# -- verify: does each side say the card's words? (#247; pure) ------------------------------------------
+# ASR only points where to listen (Max's ears judge): a flag never drops or ranks a voice.
+# Error = the best (lowest) of the models that heard it, so one model's misreading isn't a flag.
+# Bars from the 87 held-out pairs (#247, 2026-11-20): on a language with its own Pocket model every
+# original and clone that says the card's words scored WER <= 0.22 (CER <= 0.24), the whole error being
+# numerals ("7th" for "seventh", 1877 for 千八百七十七), split letters (एमबीबीएस) and ASR spellings.
+# The bars sit above that, so a flag means words missing or different, not formatting: a wrong take,
+# a misaligned transcript, a dropped or repeated clause. Smaller slips (a repeated word, one misread
+# word) stay under the bar; the per-model numbers are in the export for anyone looking closer.
+VERIFY_BAR = {"wer": 0.35, "cer": 0.25}
+CHAR_LANGS = {"ja", "zh"}            # no spaces between words: character error rate
+
+
+# Whisper large-v3 can't check these (#247): it wrote Malayalam in Devanagari or Gurmukhi (WER > 1 on
+# correct readings) and spelled a correct Nepali reading at WER 0.67. No check beats a false flag.
+NO_VERIFY = NO_WHISPER | {"ml", "ne"}
+
+
+def verify_models(lang):
+    """ASR that checks a side: Whisper large-v3 (not where NO_VERIFY says it can't), plus Nemotron for Hindi."""
+    return (["whisper"] if lang not in NO_VERIFY else []) + (["nemotron"] if lang == "hi" else [])
+
+
+def verify_side(text, heard, lang):
+    """One side's check against the card text. heard: {model: {"text": ...}}. None = nothing heard yet."""
+    import metrics
+    metric = "cer" if lang in CHAR_LANGS else "wer"
+    fn = metrics.cer if metric == "cer" else metrics.wer
+    per = {m: round(fn(text, r["text"] or "", lang), 3) for m, r in heard.items() if r is not None}
+    if not per:
+        return None
+    best = min(per, key=per.get)
+    return {"metric": metric, "value": per[best], "model": best, "asr": heard[best]["text"], "by_model": per,
+            "flag": per[best] > VERIFY_BAR[metric]}
+
+
+def verify_flag(clone, original, engine_native=True):
+    """A short card label for a side that doesn't say the card's words, or None. A clone on English Pocket
+    reading a language it has no model for can't say them (the card says "no model"): not flagged."""
+    bad = [n for n, s in (("original", original), ("clone", clone if engine_native else None)) if s and s["flag"]]
+    if not bad:
+        return None
+    return "ASR: " + " and ".join(bad) + " may not say the card's words, listen"
+
+
 def warnings_for(text):
     """Things the app's normaliser would read out differently than a bare model call: hand-check."""
     w = []
@@ -372,7 +417,37 @@ def build(lab, library, heldout_path, overrides_path, remote_inputs, only=None, 
     }
 
 
+def lab_counts(doc):
+    """(cards, rendered cards, renders) of a same-words.json."""
+    rows = doc["voices"].values()
+    done = [r for r in rows if not r["skipped"]]
+    return len(doc["voices"]), len(done), sum(len(r.get("clones") or [1]) for r in done)
+
+
+def shrinks(old, new):
+    """Why an export would shrink the lab (fewer cards, rendered cards or renders), or None."""
+    o, n = lab_counts(old), lab_counts(new)
+    bad = [f"{what} {a} -> {b}" for what, a, b in zip(("cards", "rendered", "renders"), o, n) if b < a]
+    return "; ".join(bad) or None
+
+
+def check_shrink(old_path, new_path):
+    """same_words.sh's guard before an export replaces the lab (it wiped the lab once, 2026-11-20)."""
+    new = json.loads(Path(new_path).read_text())
+    if not Path(old_path).is_file():
+        return 0
+    old = json.loads(Path(old_path).read_text())
+    print("lab now: %d cards, %d rendered, %d renders; this export: %d, %d, %d" % (lab_counts(old) + lab_counts(new)))
+    why = shrinks(old, new)
+    if why:
+        print(f"the export would shrink the lab ({why}): not replacing it (SAME_WORDS_ALLOW_SHRINK=1 if meant)")
+        return 1
+    return 0
+
+
 def main():
+    if len(sys.argv) == 4 and sys.argv[1] == "--check-shrink":
+        sys.exit(check_shrink(sys.argv[2], sys.argv[3]))
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     ap.add_argument("--remote-inputs", required=True)

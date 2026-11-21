@@ -2,10 +2,11 @@
 # Same-words clones for the native voices lab (#231). Run on the hub; the heavy steps run on the
 # heavy-work box over ssh. Clear each run with the heavy-work box's gatekeeper first.
 #
-#   scripts/voice-roster/same_words.sh [--dry-run] [--voices k1,k2] [--steps "setup transcribe render export"]
+#   scripts/voice-roster/same_words.sh [--dry-run] [--voices k1,k2] [--steps "setup transcribe render verify export"]
 #
 # Two passes the first time: --steps "setup transcribe", hand-check ~/.cache/voice-roster/transcripts.json
 # (fix words in LAB/native-voices-lab/same-words-overrides.json), then --steps "render export".
+# render also ASR-checks each new clone (#247); "verify" checks the held-out pairs already rendered.
 # Export always takes the full set (no --voices): it replaces the lab's same-words files.
 # Hub:    the plan (same_words.py) from this checkout, the lab's donors.json/characters.json and
 #         data-curator's library/heldout.tsv and research/voice-search-candidates-2026-11.tsv; the results into LAB/native-voices-lab/same-words.json + same-words/.
@@ -55,7 +56,7 @@ rsync -a "$ROOT/app/src/main/assets/pocket-voices/latents.bin" "$HOST:$WORK/late
 # Character takes (in-house only), named by voice key as the plan expects.
 python3 -c "import json,sys; [print(e['key'], e['voice']['clip']['hub_path']) for e in json.load(open(sys.argv[1]))['voices'] if e['group'] == 'character']" "$PLAN" |
   while read -r key src; do rsync -a "$src" "$HOST:$WORK/inputs/$key.wav"; done
-case " $STEPS " in *" setup "*|*" render "*)
+case " $STEPS " in *" render "*)
 # Downloads: from another roster scratch on the box if one has it, else from the hub.
 for f in $(python3 -c "import json,sys; p=json.load(open(sys.argv[1])); print(' '.join([e['file'] for e in p['engines']] + [p['encoder']['file']]))" "$PLAN"); do
   if ! ssh "$HOST" "test -f '$WORK/dl/$f' || { s=\$(ls build/tts/*/dl/'$f' 2>/dev/null | head -n 1); [ -n \"\$s\" ] && cp \"\$s\" '$WORK/dl/'; }"; then
@@ -76,7 +77,12 @@ ssh "$HOST" "tail -n 25 '$WORK/run.log'; grep -q '^same-words: done$' '$WORK/run
 
 rsync -a "$HOST:$WORK/out/transcripts.json" "$LOCAL/transcripts.json" 2>/dev/null || true
 case " $STEPS " in *" export "*) ;; *) echo "transcripts: $LOCAL/transcripts.json"; exit 0 ;; esac
+# The export replaces the lab: refuse one with fewer cards or rendered voices than the lab has now
+# (SAME_WORDS_ALLOW_SHRINK=1 when that is meant, e.g. a voice dropped on purpose).
+rsync -a "$HOST:$WORK/out/same-words.json" "$LOCAL/same-words.new.json"
+python3 "$HERE/same_words.py" --check-shrink "$LAB/native-voices-lab/same-words.json" "$LOCAL/same-words.new.json" \
+  || [ "${SAME_WORDS_ALLOW_SHRINK:-0}" = 1 ] || exit 1
 mkdir -p "$LAB/native-voices-lab/same-words"
 rsync -a --delete "$HOST:$WORK/out/same-words/" "$LAB/native-voices-lab/same-words/"
-rsync -a "$HOST:$WORK/out/same-words.json" "$LAB/native-voices-lab/same-words.json"
+mv "$LOCAL/same-words.new.json" "$LAB/native-voices-lab/same-words.json"
 echo "-> $LAB/native-voices-lab/same-words.json"

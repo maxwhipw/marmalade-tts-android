@@ -11,9 +11,16 @@ Reads same_words.py's plan. Every step is cached in the roster's shared cache (k
               voice's temperatures (0.3; the Spanish/Portuguese natives 0.3/0.5/0.7/1.0) and the
               plan's seed, on the voice's lab engine -> CACHE/renders/<key>.wav+json
               (cache.render_key: same voice, engine, text, seed, temperature = same file).
-  export      OUT/same-words.json (the lab's format) and OUT/same-words/<voice>.{original,clone}.opus.
+              Each new main clone is then verified (below).
+  verify      #247: does each side say the card's words? ASR (same_words.verify_models: Whisper large-v3,
+              plus Nemotron for Hindi) on the main clone and, for held-out pairs, the original ->
+              CACHE/scores/<model>/<key>.json; the error vs the card text and a flag land in the export.
+              The step on its own checks the held-out pairs; render checks what it just rendered.
+  export      OUT/same-words.json (the lab's format, with each checked pair's "verify") and
+              OUT/same-words/<voice>.{original,clone}.opus, every one at -14 LUFS (normalise; #247)
+              -> CACHE/opus/<key>.n14.opus.
 
-usage: same_words_remote.py PLAN CACHE OUT --steps transcribe,transcripts,render,export
+usage: same_words_remote.py PLAN CACHE OUT --steps transcribe,transcripts,render,verify,export
        [--bundles DIR --latents latents.bin] [--threads 6] [--shard i/n]
 needs: the roster's venv (requirements.lock); ffmpeg with libopus (export, webm originals)
 """
@@ -28,6 +35,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import cache  # noqa: E402
+import pocketpcm  # noqa: E402
 import same_words as SW  # noqa: E402
 
 
@@ -94,6 +102,31 @@ class Asr:
         return {"text": " ".join(s.text.strip() for s in segs).strip(), "lang": lang,
                 "avg_logprob": None if lp is None else round(lp, 3),
                 "no_speech_prob": round(max((s.no_speech_prob for s in segs), default=1.0), 3)}
+
+
+# -- lab level (#247) --------------------------------------------------------------------------------
+# Max compares the pair at equal volume and at the level the app plays: every original and clone goes to
+# gains.TARGET_LUFS, and where that gain would push the true peak over the app's limiter ceiling
+# (-1.5 dBFS), through pocketpcm's exact port of PocketLimiter, as the app does.
+LAB_LUFS = -14.0                    # = gains.TARGET_LUFS (test_same_words checks)
+LAB_LEVEL = "n14"                   # in the opus cache name: the raw-level opus files are never reused
+
+
+def normalise(src, dst):
+    """src -> dst (mono PCM16 wav at src's rate) at LAB_LUFS; returns the gain in dB."""
+    import numpy as np
+    import soundfile as sf
+    import loudness
+    pcm, sr = sf.read(str(src), dtype="float64", always_2d=True)
+    pcm = pcm.mean(axis=1)
+    m = loudness.measure_pcm(pcm, sr)
+    gain = 0.0 if m["lufs"] is None else LAB_LUFS - m["lufs"]      # None: silence, left as is
+    if m["true_peak"] is not None and m["true_peak"] + gain > pocketpcm.CEILING_DBFS:
+        out = np.asarray(pocketpcm.render(pcm.tolist(), sr, gain))
+    else:
+        out = pcm * 10 ** (gain / 20)
+    sf.write(str(dst), out, sr, subtype="PCM_16")
+    return gain
 
 
 # -- steps -------------------------------------------------------------------------------------------
@@ -193,6 +226,61 @@ def step_render(plan, root, bundles, latents_bin, threads, shard):
         render.write_wav(Path(root) / "renders" / f"{k}.wav", pcm)
         cache.write_atomic(Path(root) / "renders" / f"{k}.json", json.dumps(meta, ensure_ascii=False))
         print("render", eng_id, e["key"], temp, meta["seconds"], "s", "" if meta["stopped_on_eos"] else "NO-EOS", flush=True)
+    # #247: every new main clone is checked as it lands (and its held-out original, once).
+    fresh = {e["key"]: e for e, _, temp, _ in jobs if temp == plan["temperature"]}
+    if fresh:
+        run_verify(plan, root, tr, list(fresh.values()), threads)
+
+
+def verify_jobs(plan, root, tr, entries):
+    """(entry, audio path or None, cache key) to check: each entry's main clone (temperature 0.3) if it is
+    rendered, and its original when that is a different recording (held out). A same-clip original's
+    text is its own ASR, so checking it proves nothing. path None = the original (decoded on demand)."""
+    jobs = []
+    for e in entries:
+        t = tr[e["key"]]
+        if e.get("recut_of") or t.get("skip") or not t.get("text"):   # a recut's card shows no check
+            continue
+        k = render_key(plan, e, t["text"], plan["temperature"])
+        if not cache.rendered(root, k):
+            continue
+        jobs.append((e, Path(root) / "renders" / f"{k}.wav", k))
+        if e["original"]["held_out"]:
+            jobs.append((e, None, t["okey"]))
+    return jobs
+
+
+def run_verify(plan, root, tr, entries, threads):
+    """ASR (same_words.verify_models) on every verify job, cached per model and audio key."""
+    asr = Asr(threads)
+    jobs = verify_jobs(plan, root, tr, entries)
+    print(f"verify: {len(jobs)} recordings", flush=True)
+    for e, path, key in jobs:
+        for m in SW.verify_models(e["lang"]):
+            r = load(root, m, key)
+            if r is None:
+                r = asr(m, path or readable(root, e), e["lang"])
+                save(root, m, key, r)
+            print("verify", e["key"], "clone" if path else "original", m, repr(r["text"][:70]), flush=True)
+
+
+def verify_result(plan, root, e, t):
+    """The card's verify block from the cache (no ASR here), or None if the clone wasn't checked."""
+    if t.get("skip") or not t.get("text"):
+        return None
+    k = render_key(plan, e, t["text"], plan["temperature"])
+    side = lambda key: SW.verify_side(t["text"], {m: load(root, m, key) for m in SW.verify_models(e["lang"])}, e["lang"])
+    clone = side(k)
+    if clone is None:
+        return None
+    original = side(t["okey"]) if e["original"]["held_out"] else None
+    return {"clone": clone, "original": original, "flag": SW.verify_flag(clone, original, e["engine_native"])}
+
+
+def step_verify(plan, root, threads, shard):
+    """The held-out pairs (#247: Max narrowed the check to them; same-clip pairs are left alone)."""
+    tr = transcripts(plan, root)
+    run_verify(plan, root, tr, mine([e for e in live(plan) if e["original"]["held_out"]], shard), threads)
 
 
 def step_export(plan, root, out, audio=True):
@@ -205,10 +293,16 @@ def step_export(plan, root, out, audio=True):
         rendered.setdefault(e["key"], {})[temp] = k
 
     def put(src, ck, name):
+        """Lab audio at the app's playback level (#247): a new opus cache name, the render cache stays raw."""
         if not audio:
             return None
-        c = Path(root) / "opus" / f"{ck}.opus"
-        export.encode_opus(src, c)
+        c = Path(root) / "opus" / f"{ck}.{LAB_LEVEL}.opus"
+        if not c.is_file():
+            tmp = c.with_name(c.name + ".part.wav")
+            c.parent.mkdir(parents=True, exist_ok=True)
+            normalise(src(), tmp)
+            export.encode_opus(tmp, c)
+            tmp.unlink()
         (adir / name).write_bytes(c.read_bytes())
         return f"same-words/{name}"
 
@@ -228,7 +322,7 @@ def step_export(plan, root, out, audio=True):
         if row["skipped"] or plan["temperature"] not in ks:
             row["skipped"] = row["skipped"] or "not rendered yet"
             return row
-        row["original"]["file"] = put(local(o["path"]), t["okey"], f"{name}.original.opus")
+        row["original"]["file"] = put(lambda: readable(root, e), t["okey"], f"{name}.original.opus")
         out_clones = []
         for temp in temps(plan, e):
             if temp not in ks:
@@ -236,11 +330,13 @@ def step_export(plan, root, out, audio=True):
             k = ks[temp]
             meta = json.loads((Path(root) / "renders" / f"{k}.json").read_text())
             fname = f"{name}.clone.opus" if temp == plan["temperature"] else f"{name}.clone-t{temp}.opus"
-            out_clones.append({"temperature": temp, "file": put(Path(root) / "renders" / f"{k}.wav", k, fname),
+            out_clones.append({"temperature": temp, "file": put(lambda: Path(root) / "renders" / f"{k}.wav", k, fname),
                                "engine": e["engine"], "engine_label": e["engine_label"],
                                "engine_native": e["engine_native"], "seed": plan["seed"], "model_text": meta["text"],
                                "stopped_on_eos": meta["stopped_on_eos"], "scores": None})
         row["clone"] = next(c for c in out_clones if c["temperature"] == plan["temperature"])
+        if v := verify_result(plan, root, e, t):
+            row["verify"] = v
         if len(temps(plan, e)) > 1:
             row["sets"] = e["sets"]
             row["clones"] = out_clones
@@ -259,6 +355,8 @@ def step_export(plan, root, out, audio=True):
         res[e["key"]] = row
     summary = summarise(res)
     doc = {"_generated": "scripts/voice-roster/same_words_remote.py (#231)", "repo_commit": plan["repo_commit"],
+           "level": {"lufs": LAB_LUFS, "ceiling_dbfs": pocketpcm.CEILING_DBFS,
+                     "note": "every original and clone normalised to the app's playback level, limited by its limiter port"},
            "temperature": plan["temperature"], "seed": plan["seed"], "summary": summary,
            "engines": {x["id"]: x["label"] for x in plan["engines"]}, "voices": res}
     cache.write_atomic(Path(out) / "same-words.json", json.dumps(doc, ensure_ascii=False, indent=1))
@@ -273,7 +371,9 @@ def summarise(res):
         done = [r for r in rows if not r["skipped"]]
         out[group] = {"voices": len(rows), "held_out": sum(r["original"]["held_out"] for r in done),
                       "same_clip": sum(not r["original"]["held_out"] for r in done), "skipped": len(rows) - len(done),
-                      "renders": sum(len(r.get("clones") or [1]) + bool((r.get("recut") or {}).get("clone")) for r in done)}
+                      "renders": sum(len(r.get("clones") or [1]) + bool((r.get("recut") or {}).get("clone")) for r in done),
+                      "verified": sum("verify" in r for r in done),
+                      "asr_flags": sum(bool((r.get("verify") or {}).get("flag")) for r in done)}
     return out
 
 
@@ -298,6 +398,8 @@ def main():
             step_transcripts(plan, root, a.out)
         elif step == "render":
             step_render(plan, root, a.bundles, a.latents, a.threads, shard)
+        elif step == "verify":
+            step_verify(plan, root, a.threads, shard)
         elif step == "export":
             step_export(plan, root, a.out, not a.no_audio)
         else:
