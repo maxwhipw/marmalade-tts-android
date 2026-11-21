@@ -49,13 +49,13 @@ def load_score(root, model, key):
     return json.loads(p.read_text()) if p.is_file() else None
 
 
-def encode_opus(src, dst):
+def encode_opus(src, dst, kbps=OPUS_KBPS):
     if dst.is_file():
         return
     dst.parent.mkdir(parents=True, exist_ok=True)
     tmp = dst.with_name(dst.name + ".part.opus")
     subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(src), "-ac", "1",
-                    "-c:a", "libopus", "-b:a", f"{OPUS_KBPS}k", str(tmp)], check=True)
+                    "-c:a", "libopus", "-b:a", f"{kbps}k", str(tmp)], check=True)
     tmp.replace(dst)
 
 

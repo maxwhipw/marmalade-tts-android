@@ -811,7 +811,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   clone. No scores (Max judges by ear), but an ASR verify (#247) tags a
   card whose clone or held-out original doesn't say the card's words (it
   never drops a voice), and the export brings every file to -14 LUFS
-  through the PocketLimiter port. Output goes to the lab's gitignored
+  through the PocketLimiter port, an app voice's clone through its
+  `PocketVoiceEq` shelf as the app plays it (#252: Thorsten's card had
+  played without it), as 64 kbit/s Opus (#252: 32k's SILK/hybrid mode took
+  ~2.7 dB off the highs). Output goes to the lab's gitignored
   `native-voices-lab/same-words.json` + `same-words/`. Character and donor
   audio stays in-house. `clean_clips.py` (#249) holds the gentle reference-clip
   cleanups (DeepFilterNet3, de-ess, pop ducking, WPE dereverb, close-mic EQ)

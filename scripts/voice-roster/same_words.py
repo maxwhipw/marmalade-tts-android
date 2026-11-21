@@ -475,6 +475,7 @@ def build(lab, library, heldout_path, overrides_path, remote_inputs, only=None, 
         "encoder": P.ENCODER,
         "latents": {"asset": latents["asset"], "sha256": latents["sha256"]},
         "engines": [engines[i] for i in used],
+        "voice_eq": P.voice_eq(list(engines.values())),   # #252: app voices' clones play through their EQ
         "voices": entries,
     }
 

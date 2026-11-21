@@ -224,6 +224,44 @@ class LabLevelTest(unittest.TestCase):
                     self.assertGreater(np.max(np.abs(out)), 0.8)
 
 
+    def test_shelf(self):
+        """#252: an app voice's clone plays through the app's shelf; nothing else does."""
+        plan = {"voice_eq": {"de": {"thorsten": [3000.0, 3.5, 1.0]}}}
+        e = lambda group, key, engine="de": {"group": group, "engine": engine, "voice": {"key": key}}
+        self.assertEqual(R.shelf_for(plan, e("app", "thorsten")), (3000.0, 3.5, 1.0))
+        self.assertIsNone(R.shelf_for(plan, e("app", "thorsten", "en")))
+        self.assertIsNone(R.shelf_for(plan, e("candidate", "thorsten")))
+        self.assertIsNone(R.shelf_for(plan, e("app", "kerstin")))
+        self.assertIsNone(R.shelf_for({}, e("app", "thorsten")))
+        self.assertEqual(R.lab_name("k"), "k.n14.o64.opus")
+        self.assertNotEqual(R.lab_name("k", (3000.0, 3.5, 1.0)), R.lab_name("k", (3000.0, 6.0, 1.0)))
+        try:
+            import numpy as np
+            import pyloudnorm  # noqa: F401
+            import soundfile as sf
+        except ImportError:
+            self.skipTest("needs numpy, soundfile, pyloudnorm (the roster's venv)")
+        import loudness
+        sr = 24000
+        rng = np.random.default_rng(1)
+        t = np.arange(sr * 3) / sr
+        noise = 0.05 * np.sin(2 * np.pi * 200 * t) + 0.002 * rng.standard_normal(len(t))   # highs a small share
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d) / "n.wav"
+            sf.write(str(src), noise, sr, subtype="FLOAT")
+            outs = {}
+            for name, shelf in (("flat", None), ("shelf", (3000.0, 3.5, 1.0))):
+                R.normalise(src, Path(d) / f"{name}.wav", shelf)
+                outs[name], _ = sf.read(str(Path(d) / f"{name}.wav"))
+                self.assertAlmostEqual(loudness.measure_pcm(outs[name], sr)["lufs"], -14.0, delta=0.15)
+
+        def high(x):   # share of the energy above 3 kHz, dB
+            spec = np.abs(np.fft.rfft(x)) ** 2
+            f = np.fft.rfftfreq(len(x), 1 / sr)
+            return 10 * np.log10(spec[f >= 3000].sum() / spec.sum())
+        self.assertAlmostEqual(high(outs["shelf"]) - high(outs["flat"]), 3.5, delta=0.5)
+
+
 class ShrinkGuardTest(unittest.TestCase):
     def test_shrinks(self):
         row = lambda clones=None, skipped=None: {"skipped": skipped, **({"clones": clones} if clones else {})}
@@ -365,7 +403,8 @@ class ExportTest(unittest.TestCase):
             pr = SW.pair_entries([w], {"w~pair2": {"host_path": str(d / "other2.wav"), "sha256": clips["other2"],
                                                    "transcript": "Second recording."}}, {})
             plan = {"repo_commit": "x", "temperature": 0.3, "seed": 1, "encoder": {"sha256": "e"},
-                    "engines": list(ENGINES.values()), "voices": [es, w, x, cand] + rc + pr}
+                    "engines": list(ENGINES.values()), "voices": [es, w, x, cand] + rc + pr,
+                    "voice_eq": {"es": {"v": [3000.0, 3.5, 1.0]}, "en": {"w": [3000.0, 3.5, 1.0]}}}
             root = d / "cache"
             for clip, text in (("ref", "Hello there."), ("recut", "Hello again.")):
                 R.save(root, "whisper", cache.ref_key(clips[clip]), {"text": text, "avg_logprob": -0.2, "no_speech_prob": 0.0})
@@ -392,6 +431,10 @@ class ExportTest(unittest.TestCase):
         v, wr, c = doc["voices"]["v"], doc["voices"]["w"], doc["voices"]["c"]
         self.assertEqual((v["text"], v["original"]["held_out"], v["clone"]["temperature"], v["scores"]), ("Hola amigos.", True, 0.3, None))
         self.assertEqual([x["temperature"] for x in v["clones"]], [0.3, 0.5, 0.7, 1.0])
+        # #252: the app voice's clones carry its shelf; w is a donor, so none (the app doesn't play it)
+        self.assertEqual({tuple(x["eq"]) for x in v["clones"]}, {(3000.0, 3.5, 1.0)})
+        self.assertIsNone(doc["voices"]["w"]["clone"]["eq"])
+        self.assertEqual(doc["level"]["opus_kbps"], 64)
         self.assertEqual(wr["text"], "Hello there.")
         self.assertEqual((wr["recut"]["text"], wr["recut"]["note"], wr["recut"]["clone"]["temperature"]), ("Hello again.", "n", 0.3))
         self.assertNotIn("w~recut", doc["voices"])

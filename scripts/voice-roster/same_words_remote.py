@@ -18,8 +18,9 @@ Reads same_words.py's plan. Every step is cached in the roster's shared cache (k
               CACHE/scores/<model>/<key>.json; the error vs the card text and a flag land in the export.
               The step on its own checks the held-out pairs; render checks what it just rendered.
   export      OUT/same-words.json (the lab's format, with each checked pair's "verify") and
-              OUT/same-words/<voice>.{original,clone}.opus, every one at -14 LUFS (normalise; #247)
-              -> CACHE/opus/<key>.n14.opus. An original with an excerpt (#250) plays the excerpt, cut once
+              OUT/same-words/<voice>.{original,clone}.opus, every one at -14 LUFS (normalise; #247), 64 kbit/s
+              (#252), an app voice's clone through its EQ as the app plays it (#252: Thorsten's shelf)
+              -> CACHE/opus/<key>.n14.o64[.eq<hash>].opus. An original with an excerpt (#250) plays the excerpt, cut once
               into CACHE/decoded/<ref key>-x<hash>.wav. Extra pairs (#251, plan keys "<voice>~pairN") are
               transcribed, rendered and verified like held-out pairs and land in their voice's row as
               "pairs" (<voice>.pairN.{original,clone}.opus).
@@ -157,21 +158,41 @@ def checks_original(e):
 # (-1.5 dBFS), through pocketpcm's exact port of PocketLimiter, as the app does.
 LAB_LUFS = -14.0                    # = gains.TARGET_LUFS (test_same_words checks)
 LAB_LEVEL = "n14"                   # in the opus cache name: the raw-level opus files are never reused
+# #252: 32 kbit/s (the roster's export.OPUS_KBPS) dulled the highs: libopus codes speech at 32 and 48k in its
+# SILK/hybrid modes, which took ~2.7 dB off everything above 3 kHz on Thorsten's clone. 64k kept them within
+# 0.2 dB (96k the same). One rate for the whole native voices lab; it is in the opus cache name too.
+LAB_KBPS = 64
 
 
-def normalise(src, dst):
-    """src -> dst (mono PCM16 wav at src's rate) at LAB_LUFS; returns the gain in dB."""
+def shelf_for(plan, e):
+    """The app's high shelf for this clone (#237: PocketVoiceEq, pocketpcm.VOICE_EQ via the plan's voice_eq), or
+    None. App voices only: the app plays them through it (#252: the lab played Thorsten without it)."""
+    if e["group"] != "app":
+        return None
+    sh = plan.get("voice_eq", {}).get(e["engine"], {}).get(e["voice"]["key"])
+    return tuple(sh) if sh else None
+
+
+def lab_name(ck, shelf=None):
+    """A lab file's opus cache name: level, rate and the shelf, if any, all in it."""
+    return f"{ck}.{LAB_LEVEL}.o{LAB_KBPS}" + (f".eq{cache.digest(list(shelf), 8)}" if shelf else "") + ".opus"
+
+
+def normalise(src, dst, shelf=None):
+    """src -> dst (mono PCM16 wav at src's rate) at LAB_LUFS; returns the gain in dB. With a shelf (an app voice's
+    EQ), as the app plays it: gain, shelf, limiter, measured through the shelf as gains.py measures it."""
     import numpy as np
     import soundfile as sf
     import loudness
     pcm, sr = sf.read(str(src), dtype="float64", always_2d=True)
     pcm = pcm.mean(axis=1)
-    m = loudness.measure_pcm(pcm, sr)
+    heard = pcm if shelf is None else np.asarray(pocketpcm.Biquad.high_shelf(sr, shelf).process(pcm.tolist()))
+    m = loudness.measure_pcm(heard, sr)
     gain = 0.0 if m["lufs"] is None else LAB_LUFS - m["lufs"]      # None: silence, left as is
     if m["true_peak"] is not None and m["true_peak"] + gain > pocketpcm.CEILING_DBFS:
-        out = np.asarray(pocketpcm.render(pcm.tolist(), sr, gain))
+        out = np.asarray(pocketpcm.render(pcm.tolist(), sr, gain, shelf=shelf))
     else:
-        out = pcm * 10 ** (gain / 20)
+        out = heard * 10 ** (gain / 20)
     sf.write(str(dst), out, sr, subtype="PCM_16")
     return gain
 
@@ -345,16 +366,17 @@ def step_export(plan, root, out, audio=True):
     for e, t, temp, k in clones(plan, root, tr):
         rendered.setdefault(e["key"], {})[temp] = k
 
-    def put(src, ck, name):
-        """Lab audio at the app's playback level (#247): a new opus cache name, the render cache stays raw."""
+    def put(src, ck, name, shelf=None):
+        """Lab audio at the app's playback level (#247), through the voice's shelf if the app has one (#252):
+        a new opus cache name, the render cache stays raw."""
         if not audio:
             return None
-        c = Path(root) / "opus" / f"{ck}.{LAB_LEVEL}.opus"
+        c = Path(root) / "opus" / lab_name(ck, shelf)
         if not c.is_file():
             tmp = c.with_name(c.name + ".part.wav")
             c.parent.mkdir(parents=True, exist_ok=True)
-            normalise(src(), tmp)
-            export.encode_opus(tmp, c)
+            normalise(src(), tmp, shelf)
+            export.encode_opus(tmp, c, LAB_KBPS)
             tmp.unlink()
         (adir / name).write_bytes(c.read_bytes())
         return f"same-words/{name}"
@@ -379,14 +401,15 @@ def step_export(plan, root, out, audio=True):
             return row
         row["original"]["file"] = put(lambda: shown_original(root, e), t["akey"], f"{name}.original.opus")
         out_clones = []
+        shelf = shelf_for(plan, e)
         for temp in temps(plan, e):
             if temp not in ks:
                 continue
             k = ks[temp]
             meta = json.loads((Path(root) / "renders" / f"{k}.json").read_text())
             fname = f"{name}.clone.opus" if temp == plan["temperature"] else f"{name}.clone-t{temp}.opus"
-            out_clones.append({"temperature": temp, "file": put(lambda: Path(root) / "renders" / f"{k}.wav", k, fname),
-                               "engine": e["engine"], "engine_label": e["engine_label"],
+            out_clones.append({"temperature": temp, "file": put(lambda: Path(root) / "renders" / f"{k}.wav", k, fname, shelf),
+                               "eq": list(shelf) if shelf else None, "engine": e["engine"], "engine_label": e["engine_label"],
                                "engine_native": e["engine_native"], "seed": plan["seed"], "model_text": meta["text"],
                                "stopped_on_eos": meta["stopped_on_eos"], "scores": None})
         row["clone"] = next(c for c in out_clones if c["temperature"] == plan["temperature"])
@@ -419,8 +442,9 @@ def step_export(plan, root, out, audio=True):
         res[e["key"]] = row
     summary = summarise(res)
     doc = {"_generated": "scripts/voice-roster/same_words_remote.py (#231)", "repo_commit": plan["repo_commit"],
-           "level": {"lufs": LAB_LUFS, "ceiling_dbfs": pocketpcm.CEILING_DBFS,
-                     "note": "every original and clone normalised to the app's playback level, limited by its limiter port"},
+           "level": {"lufs": LAB_LUFS, "ceiling_dbfs": pocketpcm.CEILING_DBFS, "opus_kbps": LAB_KBPS,
+                     "note": "every original and clone normalised to the app's playback level, limited by its limiter port; "
+                             "an app voice's clone through its EQ (eq: [Hz, dB, slope]) as the app plays it"},
            "temperature": plan["temperature"], "seed": plan["seed"], "summary": summary,
            "engines": {x["id"]: x["label"] for x in plan["engines"]}, "voices": res}
     cache.write_atomic(Path(out) / "same-words.json", json.dumps(doc, ensure_ascii=False, indent=1))

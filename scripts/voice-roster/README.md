@@ -194,8 +194,13 @@ in the cache's `scores/`, so an export reads them without running ASR.
 
 **Level** (#247): the export brings every original and clone to −14 LUFS (`gains.TARGET_LUFS`,
 the app's playback level), through `pocketpcm`'s PocketLimiter port (−1.5 dBFS ceiling) where that
-gain would push the peak over it, so Max compares each pair at equal volume. The render cache stays
-raw; the opus cache names carry `.n14`. The limiter takes back 0-4 LU on peaky files, as it does in
+gain would push the peak over it, so Max compares each pair at equal volume. An **app voice's clone goes
+through its EQ** (`PocketVoiceEq`, the plan's `voice_eq`: Thorsten's +3.5 dB shelf on German Pocket) as the
+app plays it: gain, shelf, limiter, the loudness measured through the shelf (#252: the card played him without
+it, about 3 dB duller above 3 kHz than what ships). The clone's `eq` in the export says which. Files are **64 kbit/s
+Opus** (#252): at 32 and 48k libopus codes speech in its SILK/hybrid modes, which took ~2.7 dB off
+everything above 3 kHz on Thorsten's clone; 64k kept it within 0.2 dB. The render cache stays
+raw; the opus cache names carry the level, the rate and the shelf (`.n14.o64[.eq<hash>]`). The limiter takes back 0-4 LU on peaky files, as it does in
 the app, so files land between about -14 and -18 LUFS (they ranged from -39.6 to -11 before).
 
 **The export replaces the lab**, so `same_words.sh` first compares it with the lab's current
