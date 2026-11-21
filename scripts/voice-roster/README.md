@@ -146,6 +146,9 @@ the original card's text:
 uv venv venv && uv pip install --python venv/bin/python numpy==2.5.4 scipy==1.18.1 soundfile==0.14.0 pyloudnorm==0.2.0 nara-wpe==0.0.11
 DEEP_FILTER=<deep-filter binary> taskset -c 0-7,16-23 nice -n 19 choom -n 500 -- venv/bin/python clean_clips.py out [--all]
 ```
+The chosen chains are reusable recipes for any clip (`clean_clips.py --recipe close-mic|hum|plosives|dereverb|de-ess
+IN.wav OUT.wav`). [CLEANUP-RECIPES.md](CLEANUP-RECIPES.md) lists each recipe's exact steps, parameters, order and
+Max's verdict (close-mic worked on sof_05679; de-ess was rejected on arctic_ljm).
 **Excerpts** (#250): a card whose original is a read list (each sentence read on its own, a pause at every
 sentence boundary, as in data-curator's joins of separate ARU and ARCTIC sentence files) is hard to compare
 by ear. An override `excerpt` makes the card play only part of the original: the clip up to `end` seconds,
