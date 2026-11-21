@@ -163,6 +163,19 @@ clm_00610, vem_08784). Each got its first two sentences, with `cut` leaving 0.15
 mid-sentence (dhruv_rao, louis) and were left alone, as were the 17 cards with natural pauses of 1 s or more
 (Kyutai donations, dataset takes), which aren't read lists.
 
+**Extra pairs** (#251): for a voice Max is unsure of, data-curator adds other recordings of the speaker as
+rows keyed `<voice>~pair2`, `<voice>~pair3`, … in `library/heldout.tsv` (its README has the convention: a
+bare-key row stays the card's main pair, so a same-clip card stays same-clip). Each becomes one more pair
+on the card: that recording, and a clone **from the voice's usual reference** (the voice never changes)
+reading its words, at 0.3. They are transcribed, rendered, verified and levelled like any held-out pair,
+and the export puts them in the voice's row as `pairs` (`n`, `text`, `original`, `clone`, `verify`,
+`skipped`; audio `<voice>.pairN.{original,clone}.opus`), which the lab shows as "Another pair 1, 2, 3"
+under the main pair. A text fix for one goes in the overrides under its own key (`"<voice>~pair2"`).
+Cards with no extras have a **"Want another pair"** toggle; it saves `more: true` (stamped like the
+rest) in the voice's entry of Max's picks (`~/labs/_state/native-voices-lab.json`) and shows as
+`want_another_pair` in "Copy my picks", so the head can batch the requests to data-curator.
+First batch (2026-11-20): aru_03, aru_04, scf_05223, sof_06592, mif_03397.
+
 **No scores** (Max, 2026-11-18: his ears judge): `scores` is null; only transcripts and audio.
 
 **Verify** (#247): an ASR check that each side of a pair says the card's words. Whisper large-v3
@@ -197,6 +210,7 @@ scripts/voice-roster/same_words.sh --steps "setup transcribe"      # -> ~/.cache
 #   {"<voice>": {"text": "...", "text_source": "hand-corrected"} | {"skip": "<reason>"} | {"same_clip": "<why>"}
 #              | {"recut": {"path": "<clip on the box>", "sha256": "...", "note": "...", "text": "<optional fix>"}}
 #              | {"excerpt": {"end": <s>, "cut": [<s>, <s>], "text": "<the excerpt's words>", "note": "..."}}}
+#   an extra pair (#251) has its own key: {"<voice>~pair2": {"text": "..."} | {"skip": "<reason>"}}
 scripts/voice-roster/same_words.sh --steps "render export"       # render also verifies each new clone
 scripts/voice-roster/same_words.sh --steps "verify"              # ASR-check the held-out pairs and recut clones already rendered
 ```
@@ -204,7 +218,7 @@ scripts/voice-roster/same_words.sh --steps "verify"              # ASR-check the
 It writes `native-voices-lab/same-words.json` (per voice: text, lang, original, clone, clones,
 recut, skipped; candidate fields; a summary of counts per group) and the Opus files in
 `native-voices-lab/same-words/` (`<voice>.original.opus`, `<voice>.clone.opus`,
-`<voice>.clone-t<temperature>.opus`, `<voice>.recut.{original,clone}.opus`) in the main checkout's
+`<voice>.clone-t<temperature>.opus`, `<voice>.recut.{original,clone}.opus`, `<voice>.pairN.{original,clone}.opus`) in the main checkout's
 gitignored `docs/design`. Scratch on the box is `$SAME_WORDS_WORK` (default `~/build/tts/c231-work`:
 venv, downloads, the character takes): delete it after a run. Max's character takes and the donors' audio stay in-house;
 never commit them or the transcripts.

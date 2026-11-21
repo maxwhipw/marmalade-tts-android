@@ -20,7 +20,9 @@ Reads same_words.py's plan. Every step is cached in the roster's shared cache (k
   export      OUT/same-words.json (the lab's format, with each checked pair's "verify") and
               OUT/same-words/<voice>.{original,clone}.opus, every one at -14 LUFS (normalise; #247)
               -> CACHE/opus/<key>.n14.opus. An original with an excerpt (#250) plays the excerpt, cut once
-              into CACHE/decoded/<ref key>-x<hash>.wav.
+              into CACHE/decoded/<ref key>-x<hash>.wav. Extra pairs (#251, plan keys "<voice>~pairN") are
+              transcribed, rendered and verified like held-out pairs and land in their voice's row as
+              "pairs" (<voice>.pairN.{original,clone}.opus).
 
 usage: same_words_remote.py PLAN CACHE OUT --steps transcribe,transcripts,render,verify,export
        [--bundles DIR --latents latents.bin] [--threads 6] [--shard i/n]
@@ -248,7 +250,7 @@ def step_render(plan, root, bundles, latents_bin, threads, shard):
     tr = transcripts(plan, root)
     engines = {x["id"]: x for x in plan["engines"]}
     jobs = [j for j in clones(plan, root, tr, only_rendered=False) if not cache.rendered(root, j[3])]
-    jobs = sorted(mine(jobs, shard), key=lambda j: (j[0]["engine"], j[0]["key"]))
+    jobs = sorted(mine(jobs, shard), key=lambda j: (j[0]["engine"], j[0].get("pair_of") or j[0]["key"], j[0]["key"]))
     print(f"render: {len(jobs)} to render", flush=True)
     voices = render.Voices(latents_bin, Path(bundles) / "encoder")
     eng_id, eng, prompt = None, None, (None, None)
@@ -256,11 +258,12 @@ def step_render(plan, root, bundles, latents_bin, threads, shard):
         if e["engine"] != eng_id:
             x = engines[e["engine"]]
             eng_id, eng, prompt = x["id"], render.Engine(Path(bundles) / x["engine"], x["lang"], threads), (None, None)
-        if prompt[0] != e["key"]:
+        who = e.get("pair_of") or e["key"]          # an extra pair (#251) is the same voice as its card
+        if prompt[0] != who:
             v = dict(e["voice"])
             if v.get("clip"):
                 v["clip"] = {**v["clip"], "path": str(local(v["clip"]["path"]))}
-            prompt = (e["key"], eng.prompt(voices.latent(v)))
+            prompt = (who, eng.prompt(voices.latent(v)))
         t0 = time.time()
         pcm, meta = eng.render(prompt[1], t["model_text"], plan["seed"], temp)
         secs = len(pcm) / render.SR
@@ -325,8 +328,9 @@ def verify_result(plan, root, e, t):
 
 
 def step_verify(plan, root, threads, shard):
-    """The held-out pairs (#247: Max narrowed the check to them; same-clip pairs are left alone), and the
-    recut clones (#249: a cleaned clip's clone should still say the card's words), and excerpts (#250)."""
+    """The held-out pairs (#247: Max narrowed the check to them; same-clip pairs are left alone; #251's extra
+    pairs are held out too), and the recut clones (#249: a cleaned clip's clone should still say the card's
+    words), and excerpts (#250)."""
     tr = transcripts(plan, root)
     todo = [e for e in live(plan) if checks_original(e) or e.get("recut_of")]
     run_verify(plan, root, tr, mine(todo, shard), threads)
@@ -396,6 +400,14 @@ def step_export(plan, root, out, audio=True):
     res = {}
     for e in plan["voices"]:
         row = row_for(e)
+        if e.get("pair_of"):
+            # #251: another recording of the speaker and the usual voice's clone reading its words.
+            base = res.get(e["pair_of"])
+            if base is not None:
+                base.setdefault("pairs", []).append({"n": e["pair"], "text": row["text"], "original": row.get("original"),
+                                                     "clone": row.get("clone"), "skipped": row["skipped"],
+                                                     "verify": row.get("verify")})
+            continue
         if e.get("recut_of"):
             base = res.get(e["recut_of"])
             if base is not None:
@@ -423,7 +435,9 @@ def summarise(res):
         done = [r for r in rows if not r["skipped"]]
         out[group] = {"voices": len(rows), "held_out": sum(r["original"]["held_out"] for r in done),
                       "same_clip": sum(not r["original"]["held_out"] for r in done), "skipped": len(rows) - len(done),
-                      "renders": sum(len(r.get("clones") or [1]) + bool((r.get("recut") or {}).get("clone")) for r in done),
+                      "renders": sum(len(r.get("clones") or [1]) + bool((r.get("recut") or {}).get("clone"))
+                                     + SW.rendered_pairs(r) for r in done),
+                      "extra_pairs": sum(SW.rendered_pairs(r) for r in done),
                       "verified": sum("verify" in r for r in done),
                       "asr_flags": sum(bool((r.get("verify") or {}).get("flag")) for r in done)}
     return out
