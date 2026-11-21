@@ -145,6 +145,41 @@ class VerifyTest(unittest.TestCase):
         self.assertEqual((s["metric"], s["value"]), ("cer", 0.0))
 
 
+class LabLevelTest(unittest.TestCase):
+    """#247: the lab's audio at the app's playback level."""
+
+    def test_target_is_the_apps(self):
+        import gains
+        self.assertEqual(R.LAB_LUFS, gains.TARGET_LUFS)
+
+    def test_normalise(self):
+        try:
+            import numpy as np
+            import pyloudnorm  # noqa: F401
+            import soundfile as sf
+        except ImportError:
+            self.skipTest("needs numpy, soundfile, pyloudnorm (the roster's venv)")
+        import loudness
+        sr = 24000
+        t = np.arange(sr * 3) / sr
+        quiet = 0.01 * np.sin(2 * np.pi * 220 * t)                   # ~-43 LUFS, peaks far under the ceiling
+        loud = 0.05 * np.sin(2 * np.pi * 220 * t)
+        loud[::sr] = 0.5                                              # rare clicks: the gain to -14 would clip them
+        with tempfile.TemporaryDirectory() as d:
+            for name, pcm, limited in (("quiet", quiet, False), ("loud", loud, True)):
+                src, dst = Path(d) / f"{name}.wav", Path(d) / f"{name}.n.wav"
+                sf.write(str(src), pcm, sr, subtype="FLOAT")
+                R.normalise(src, dst)
+                out, _ = sf.read(str(dst))
+                m = loudness.measure_pcm(out, sr)
+                self.assertLessEqual(np.max(np.abs(out)), 10 ** (-1.5 / 20) + 1e-4, name)
+                if not limited:
+                    self.assertAlmostEqual(m["lufs"], -14.0, delta=0.1)
+                else:   # the limiter only touches the clicks
+                    self.assertAlmostEqual(m["lufs"], -14.0, delta=1.0)   # its 100 ms release costs ~0.6 LU here
+                    self.assertGreater(np.max(np.abs(out)), 0.8)
+
+
 class CandidateTest(unittest.TestCase):
     def test_rows(self):
         with tempfile.TemporaryDirectory() as d:
