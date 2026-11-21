@@ -77,7 +77,12 @@ ssh "$HOST" "tail -n 25 '$WORK/run.log'; grep -q '^same-words: done$' '$WORK/run
 
 rsync -a "$HOST:$WORK/out/transcripts.json" "$LOCAL/transcripts.json" 2>/dev/null || true
 case " $STEPS " in *" export "*) ;; *) echo "transcripts: $LOCAL/transcripts.json"; exit 0 ;; esac
+# The export replaces the lab: refuse one with fewer cards or rendered voices than the lab has now
+# (SAME_WORDS_ALLOW_SHRINK=1 when that is meant, e.g. a voice dropped on purpose).
+rsync -a "$HOST:$WORK/out/same-words.json" "$LOCAL/same-words.new.json"
+python3 "$HERE/same_words.py" --check-shrink "$LAB/native-voices-lab/same-words.json" "$LOCAL/same-words.new.json" \
+  || [ "${SAME_WORDS_ALLOW_SHRINK:-0}" = 1 ] || exit 1
 mkdir -p "$LAB/native-voices-lab/same-words"
 rsync -a --delete "$HOST:$WORK/out/same-words/" "$LAB/native-voices-lab/same-words/"
-rsync -a "$HOST:$WORK/out/same-words.json" "$LAB/native-voices-lab/same-words.json"
+mv "$LOCAL/same-words.new.json" "$LAB/native-voices-lab/same-words.json"
 echo "-> $LAB/native-voices-lab/same-words.json"
