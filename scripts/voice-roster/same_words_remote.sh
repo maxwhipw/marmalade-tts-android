@@ -2,7 +2,7 @@
 # Same-words clones (#231), heavy-work box side. same_words.sh copies this folder, the plan, the APK's
 # latents.bin and the character takes to WORK and calls it; clear the run with the heavy-work box's gatekeeper.
 #
-#   same_words_remote.sh WORK CACHE STEP...   STEP: setup | transcribe | render | export
+#   same_words_remote.sh WORK CACHE STEP...   STEP: setup | transcribe | render | verify | export
 #
 # WORK  scratch (~/build/tts/c231-work): venv/, dl/ + bundles/ (downloads), inputs/ (character takes), out/
 # CACHE the roster's shared render and score cache (keep it; never delete from it)
@@ -34,11 +34,14 @@ two() {  # STEP [extra args]: two shards of one step, 6 threads each, under the 
 
 for step in "$@"; do
   case $step in
-    setup) bash "$HERE/remote.sh" "$WORK" "$CACHE" setup unpack ;;
+    setup) bash "$HERE/remote.sh" "$WORK" "$CACHE" setup ;;
     transcribe)
       two transcribe
       $PIN "$PY" "$SW" "$WORK/plan.json" "$CACHE" "$WORK/out" --steps transcripts ;;
-    render) two render --bundles "'$WORK/bundles'" --latents "'$WORK/latents.bin'" ;;
+    render)   # each worker then verifies its new main clones (#247)
+      bash "$HERE/remote.sh" "$WORK" "$CACHE" unpack
+      two render --bundles "'$WORK/bundles'" --latents "'$WORK/latents.bin'" ;;
+    verify) two verify ;;   # the held-out pairs (#247)
     export)
       rm -rf "$WORK/out/same-words"
       $PIN "$PY" "$SW" "$WORK/plan.json" "$CACHE" "$WORK/out" --steps transcripts,export ;;

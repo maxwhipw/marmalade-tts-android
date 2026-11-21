@@ -324,6 +324,41 @@ def model_text(text, engine):
     return t
 
 
+# -- verify: does each side say the card's words? (#247; pure) ------------------------------------------
+# ASR only points where to listen (Max's ears judge): a flag never drops or ranks a voice.
+# Error = the best (lowest) of the models that heard it, so one model's misreading isn't a flag.
+# Bars set from the held-out pairs' data (#247, see README): matching pairs sit under ~0.2, real
+# mismatches (wrong take, misaligned transcript, dropped clause) well over 0.4.
+VERIFY_BAR = {"wer": 0.35, "cer": 0.25}
+CHAR_LANGS = {"ja", "zh"}            # no spaces between words: character error rate
+
+
+def verify_models(lang):
+    """ASR that checks a side: Whisper large-v3 (not for Irish), plus Nemotron for Hindi."""
+    return (["whisper"] if lang not in NO_WHISPER else []) + (["nemotron"] if lang == "hi" else [])
+
+
+def verify_side(text, heard, lang):
+    """One side's check against the card text. heard: {model: {"text": ...}}. None = nothing heard yet."""
+    import metrics
+    metric = "cer" if lang in CHAR_LANGS else "wer"
+    fn = metrics.cer if metric == "cer" else metrics.wer
+    per = {m: round(fn(text, r["text"] or "", lang), 3) for m, r in heard.items() if r is not None}
+    if not per:
+        return None
+    best = min(per, key=per.get)
+    return {"metric": metric, "value": per[best], "model": best, "asr": heard[best]["text"], "by_model": per,
+            "flag": per[best] > VERIFY_BAR[metric]}
+
+
+def verify_flag(clone, original):
+    """A short card label for a side that doesn't say the card's words, or None."""
+    bad = [n for n, s in (("original", original), ("clone", clone)) if s and s["flag"]]
+    if not bad:
+        return None
+    return "ASR: " + " and ".join(bad) + (" don't" if len(bad) > 1 else " doesn't") + " match the card text"
+
+
 def warnings_for(text):
     """Things the app's normaliser would read out differently than a bare model call: hand-check."""
     w = []
