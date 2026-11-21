@@ -25,7 +25,8 @@ usage: same_words.py --out same-words-plan.json --remote-inputs DIR
 --remote-inputs: where same_words.sh copies the character takes on the heavy-work box.
 overrides (gitignored, next to the lab data): {"<voice key>": {"text": ..., "text_source": ...,
 } | {"skip": "<reason>"} | {"same_clip": "<why the held-out one is not used>"}
-| {"recut": {"path": <clip on the box>, "sha256": ..., "note": ...}}}
+| {"recut": {"path": <clip on the box>, "sha256": ..., "note": ...}}
+| {"excerpt": {"end": <s>, "cut": [<s>, <s>], "text": <its words>, "note": ...}}}
 """
 import argparse
 import csv
@@ -150,7 +151,36 @@ def apply_overrides(e, ov):
     if e["original"] and ov.get("text"):
         e["original"]["text"] = ov["text"]
         e["original"]["text_source"] = ov.get("text_source", "hand-corrected transcript")
+    if e["original"] and ov.get("excerpt"):
+        x = ov["excerpt"]
+        e["original"]["excerpt"] = {"end": x["end"], "cut": x.get("cut"), "note": x.get("note")}
+        e["original"]["text"] = x["text"]
+        e["original"]["text_source"] = x.get("text_source", "the excerpt's words, from the clip's transcript")
     return e
+
+
+# -- display excerpt (#250) ---------------------------------------------------------------------------
+# A card whose original is a read list (every sentence read on its own, a pause at each boundary: the ARU
+# and ARCTIC joins) is hard to compare by ear. Its card can show an excerpt of the original instead: the
+# clip up to "end" seconds with the stretch "cut" (inside the pause between two sentences) taken out, and
+# the clone reads the excerpt's words. The voice is still cloned from the whole clip (what would ship).
+
+def excerpt_spans(x):
+    """The (start, end) seconds of the original the excerpt keeps, in order."""
+    if not x.get("cut"):
+        return [(0.0, x["end"])]
+    a, b = x["cut"]
+    if not 0 < a < b < x["end"]:
+        raise ValueError(f"excerpt cut {x['cut']} must lie inside (0, {x['end']})")
+    return [(0.0, a), (b, x["end"])]
+
+
+def excerpt_key(okey, x):
+    """The excerpt's audio cache name: the original's, plus a hash of the cut."""
+    if not x:
+        return okey
+    spec = json.dumps({"end": x["end"], "cut": x.get("cut")}, sort_keys=True)
+    return f"{okey}-x{hashlib.sha256(spec.encode()).hexdigest()[:10]}"
 
 
 def app_entries(voices, engines, heldout, overrides):

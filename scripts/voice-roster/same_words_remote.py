@@ -13,12 +13,14 @@ Reads same_words.py's plan. Every step is cached in the roster's shared cache (k
               (cache.render_key: same voice, engine, text, seed, temperature = same file).
               Each new main clone is then verified (below).
   verify      #247: does each side say the card's words? ASR (same_words.verify_models: Whisper large-v3,
-              plus Nemotron for Hindi) on the main clone and, for held-out pairs, the original ->
+              plus Nemotron for Hindi) on the main clone and, for held-out pairs and excerpts (#250), the
+              original the card plays ->
               CACHE/scores/<model>/<key>.json; the error vs the card text and a flag land in the export.
               The step on its own checks the held-out pairs; render checks what it just rendered.
   export      OUT/same-words.json (the lab's format, with each checked pair's "verify") and
               OUT/same-words/<voice>.{original,clone}.opus, every one at -14 LUFS (normalise; #247)
-              -> CACHE/opus/<key>.n14.opus.
+              -> CACHE/opus/<key>.n14.opus. An original with an excerpt (#250) plays the excerpt, cut once
+              into CACHE/decoded/<ref key>-x<hash>.wav.
 
 usage: same_words_remote.py PLAN CACHE OUT --steps transcribe,transcripts,render,verify,export
        [--bundles DIR --latents latents.bin] [--threads 6] [--shard i/n]
@@ -104,6 +106,49 @@ class Asr:
                 "no_speech_prob": round(max((s.no_speech_prob for s in segs), default=1.0), 3)}
 
 
+FADE_S = 0.01                       # excerpt joins: 10 ms fades, so a cut never clicks
+
+
+def cut_excerpt(src, dst, x):
+    """src -> dst: the spans same_words.excerpt_spans keeps, joined with short fades (mono float wav)."""
+    import numpy as np
+    import soundfile as sf
+    pcm, sr = sf.read(str(src), dtype="float64", always_2d=True)
+    pcm = pcm.mean(axis=1)
+    n = int(FADE_S * sr)
+    spans = SW.excerpt_spans(x)
+    parts = []
+    for i, (a, b) in enumerate(spans):
+        seg = pcm[int(round(a * sr)):int(round(b * sr))].copy()
+        if i > 0:
+            seg[:n] *= np.linspace(0.0, 1.0, n)
+        seg[-n:] *= np.linspace(1.0, 0.0, n)
+        parts.append(seg)
+    sf.write(str(dst), np.concatenate(parts), sr, subtype="FLOAT")
+
+
+def shown_original(root, e):
+    """The original as the card plays it: the clip (readable()), or its excerpt (#250)."""
+    src = readable(root, e)
+    x = e["original"].get("excerpt")
+    if not x:
+        return src
+    okey = cache.ref_key(e["original"]["sha256"] or sha256(local(e["original"]["path"])))
+    d = Path(root) / "decoded" / f"{SW.excerpt_key(okey, x)}.wav"
+    if not d.is_file():
+        d.parent.mkdir(parents=True, exist_ok=True)
+        tmp = d.with_name(d.name + ".part.wav")
+        cut_excerpt(src, tmp, x)
+        tmp.replace(d)
+    return d
+
+
+def checks_original(e):
+    """Is the card's original worth an ASR check? A held-out take or an excerpt (#250: did the cut land
+    between the right sentences?); a whole same-clip original's text is its own ASR."""
+    return bool(e["original"]["held_out"] or e["original"].get("excerpt"))
+
+
 # -- lab level (#247) --------------------------------------------------------------------------------
 # Max compares the pair at equal volume and at the level the app plays: every original and clone goes to
 # gains.TARGET_LUFS, and where that gain would push the true peak over the app's limiter ceiling
@@ -150,7 +195,7 @@ def transcripts(plan, root):
         okey = original_key(e)
         asr = {m: r for m in ("whisper", "nemotron") if (r := load(root, m, okey))}
         text, source, skip = SW.resolve_text(e, asr)
-        out[e["key"]] = {"okey": okey, "text": text, "text_source": source, "skip": skip, "asr": asr,
+        out[e["key"]] = {"okey": okey, "akey": SW.excerpt_key(okey, e["original"].get("excerpt")), "text": text, "text_source": source, "skip": skip, "asr": asr,
                          "warnings": SW.warnings_for(text) if text else [],
                          "model_text": SW.model_text(text, e["engine"]) if text else None}
     return out
@@ -234,8 +279,9 @@ def step_render(plan, root, bundles, latents_bin, threads, shard):
 
 def verify_jobs(plan, root, tr, entries):
     """(entry, audio path or None, cache key) to check: each entry's main clone (temperature 0.3) if it is
-    rendered, and its original when that is a different recording (held out). A same-clip original's
-    text is its own ASR, so checking it proves nothing. path None = the original (decoded on demand).
+    rendered, and its original when that is a different recording (held out) or an excerpt (#250). A whole
+    same-clip original's text is its own ASR, so checking it proves nothing. path None = the original
+    (decoded or cut on demand).
     A recut's clone is checked like any clone (#249); its original is the same clip."""
     jobs = []
     for e in entries:
@@ -246,8 +292,8 @@ def verify_jobs(plan, root, tr, entries):
         if not cache.rendered(root, k):
             continue
         jobs.append((e, Path(root) / "renders" / f"{k}.wav", k))
-        if e["original"]["held_out"]:
-            jobs.append((e, None, t["okey"]))
+        if checks_original(e):
+            jobs.append((e, None, t["akey"]))
     return jobs
 
 
@@ -260,7 +306,7 @@ def run_verify(plan, root, tr, entries, threads):
         for m in SW.verify_models(e["lang"]):
             r = load(root, m, key)
             if r is None:
-                r = asr(m, path or readable(root, e), e["lang"])
+                r = asr(m, path or shown_original(root, e), e["lang"])
                 save(root, m, key, r)
             print("verify", e["key"], "clone" if path else "original", m, repr(r["text"][:70]), flush=True)
 
@@ -274,15 +320,15 @@ def verify_result(plan, root, e, t):
     clone = side(k)
     if clone is None:
         return None
-    original = side(t["okey"]) if e["original"]["held_out"] else None
+    original = side(t["akey"]) if checks_original(e) else None
     return {"clone": clone, "original": original, "flag": SW.verify_flag(clone, original, e["engine_native"])}
 
 
 def step_verify(plan, root, threads, shard):
     """The held-out pairs (#247: Max narrowed the check to them; same-clip pairs are left alone), and the
-    recut clones (#249: a cleaned clip's clone should still say the card's words)."""
+    recut clones (#249: a cleaned clip's clone should still say the card's words), and excerpts (#250)."""
     tr = transcripts(plan, root)
-    todo = [e for e in live(plan) if e["original"]["held_out"] or e.get("recut_of")]
+    todo = [e for e in live(plan) if checks_original(e) or e.get("recut_of")]
     run_verify(plan, root, tr, mine(todo, shard), threads)
 
 
@@ -321,11 +367,13 @@ def step_export(plan, root, out, audio=True):
                                "utterance": o.get("utterance"), "text_source": t.get("text_source")}
             if o.get("same_clip_reason"):
                 row["original"]["same_clip_reason"] = o["same_clip_reason"]
+            if o.get("excerpt"):
+                row["original"]["excerpt"] = o["excerpt"].get("note") or "an excerpt of the clip"
         ks = rendered.get(e["key"], {})
         if row["skipped"] or plan["temperature"] not in ks:
             row["skipped"] = row["skipped"] or "not rendered yet"
             return row
-        row["original"]["file"] = put(lambda: readable(root, e), t["okey"], f"{name}.original.opus")
+        row["original"]["file"] = put(lambda: shown_original(root, e), t["akey"], f"{name}.original.opus")
         out_clones = []
         for temp in temps(plan, e):
             if temp not in ks:
