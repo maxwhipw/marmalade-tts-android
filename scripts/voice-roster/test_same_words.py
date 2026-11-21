@@ -291,10 +291,13 @@ class ExportTest(unittest.TestCase):
                 (root / "renders").mkdir(parents=True, exist_ok=True)
                 (root / "renders" / f"{k}.wav").write_bytes(b"")
                 (root / "renders" / f"{k}.json").write_text(json.dumps({"text": t["model_text"], "stopped_on_eos": True}))
-            # #247: the held-out pair (v) is checked on both sides; the same-clip one (w) only on the clone.
+            # #247: the held-out pair (v) is checked on both sides; the same-clip one (w) only on the clone,
+            # and so is the recut's clone (#249).
             jobs = R.verify_jobs(plan, root, tr, R.live(plan))
-            self.assertEqual([(e["key"], p is None) for e, p, _ in jobs], [("v", False), ("v", True), ("w", False)])
-            heard = {("v", False): "Hola amigos", ("v", True): "Adiós a todos", ("w", False): "Hello there"}
+            self.assertEqual([(e["key"], p is None) for e, p, _ in jobs],
+                             [("v", False), ("v", True), ("w", False), ("w~recut", False)])
+            heard = {("v", False): "Hola amigos", ("v", True): "Adiós a todos", ("w", False): "Hello there",
+                     ("w~recut", False): "Goodbye again"}
             for e, p, key in jobs:
                 R.save(root, "whisper", key, {"text": heard[(e["key"], p is None)]})
             R.step_export(plan, root, d / "out", audio=False)
@@ -310,6 +313,8 @@ class ExportTest(unittest.TestCase):
         self.assertEqual((v["verify"]["clone"]["value"], v["verify"]["original"]["flag"], v["verify"]["flag"]),
                          (0.0, True, "ASR: original may not say the card's words, listen"))
         self.assertEqual((wr["verify"]["original"], wr["verify"]["flag"]), (None, None))
+        self.assertEqual((wr["recut"]["verify"]["original"], wr["recut"]["verify"]["clone"]["flag"]), (None, True))
+        self.assertIsNotNone(wr["recut"]["verify"]["flag"])
         self.assertEqual((doc["summary"]["all"]["verified"], doc["summary"]["all"]["asr_flags"]), (2, 1))
         self.assertEqual((doc["summary"]["app"]["held_out"], doc["summary"]["candidate"]["skipped"]), (1, 1))
 

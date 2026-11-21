@@ -235,11 +235,12 @@ def step_render(plan, root, bundles, latents_bin, threads, shard):
 def verify_jobs(plan, root, tr, entries):
     """(entry, audio path or None, cache key) to check: each entry's main clone (temperature 0.3) if it is
     rendered, and its original when that is a different recording (held out). A same-clip original's
-    text is its own ASR, so checking it proves nothing. path None = the original (decoded on demand)."""
+    text is its own ASR, so checking it proves nothing. path None = the original (decoded on demand).
+    A recut's clone is checked like any clone (#249); its original is the same clip."""
     jobs = []
     for e in entries:
         t = tr[e["key"]]
-        if e.get("recut_of") or t.get("skip") or not t.get("text"):   # a recut's card shows no check
+        if t.get("skip") or not t.get("text"):
             continue
         k = render_key(plan, e, t["text"], plan["temperature"])
         if not cache.rendered(root, k):
@@ -278,9 +279,11 @@ def verify_result(plan, root, e, t):
 
 
 def step_verify(plan, root, threads, shard):
-    """The held-out pairs (#247: Max narrowed the check to them; same-clip pairs are left alone)."""
+    """The held-out pairs (#247: Max narrowed the check to them; same-clip pairs are left alone), and the
+    recut clones (#249: a cleaned clip's clone should still say the card's words)."""
     tr = transcripts(plan, root)
-    run_verify(plan, root, tr, mine([e for e in live(plan) if e["original"]["held_out"]], shard), threads)
+    todo = [e for e in live(plan) if e["original"]["held_out"] or e.get("recut_of")]
+    run_verify(plan, root, tr, mine(todo, shard), threads)
 
 
 def step_export(plan, root, out, audio=True):
@@ -350,7 +353,8 @@ def step_export(plan, root, out, audio=True):
             if base is not None:
                 base["recut"] = {"file": (row.get("original") or {}).get("file"), "note": e.get("recut_note"),
                                  "text": row["text"], "text_source": (row.get("original") or {}).get("text_source"),
-                                 "clone": row.get("clone"), "skipped": row["skipped"], "scores": None}
+                                 "clone": row.get("clone"), "skipped": row["skipped"], "scores": None,
+                                 "verify": row.get("verify")}
             continue
         res[e["key"]] = row
     summary = summarise(res)
