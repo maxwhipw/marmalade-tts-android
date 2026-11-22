@@ -69,6 +69,7 @@ class SyncFixture(unittest.TestCase):
         tool = self.tmp / "repo/scripts/voice-library"
         tool.mkdir(parents=True)
         shutil.copy(HERE / "sync_library.py", tool)
+        shutil.copy(HERE / "licences.py", tool)
         config = json.loads((HERE / "config.json").read_text())
         config.update(exclude={}, featured={}, retired={}, kept={}, withheld={}, recording_overrides={},
                       attribution_table="notices.md")
@@ -137,13 +138,29 @@ class SyncRunTest(SyncFixture):
 
     def test_a_share_alike_voice_stops_the_sync(self):
         # #253: no CC BY-SA or NC-SA voice ships, even when ready and with consent.
-        for licence in ("CC BY-SA 4.0", "CC-BY-NC-SA-4.0"):
+        for licence in ("CC BY-SA 4.0", "CC-BY-NC-SA-4.0", "CC BY-NC 4.0"):   # NC alone too (#254)
             with self.subTest(licence=licence):
                 r = self.sync([manifest("anna"), {**manifest("bert"), "licence": licence}], CONSENTED)
                 self.assertNotEqual(r.returncode, 0)
                 self.assertIn("bert: licence", r.stderr)
-                self.assertIn("share-alike", r.stderr)
+                self.assertIn("share-alike or non-commercial", r.stderr)
                 self.assertFalse(self.out.exists(), "nothing is written")
+
+    def test_a_licences_entry_for_one_stops_the_sync(self):
+        # #254: config.json maps no share-alike or non-commercial licence, so none can be re-added quietly.
+        self.configure(licences={**json.loads((HERE / "config.json").read_text())["licences"],
+                                 "CC BY-NC 4.0": {"id": "CC-BY-NC-4.0", "short": "CC BY-NC 4.0"}})
+        r = self.sync([manifest("anna")], CONSENTED)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("config.json licences maps share-alike/non-commercial licences (CC BY-NC 4.0)", r.stderr)
+
+    def test_a_kept_share_alike_voice_stops_the_sync(self):
+        # #254: a kept voice (outside the library's ready set) is checked by its manifest's licence too.
+        self.configure(kept={"bert": {"sha256": SHA, "clip_path": "build-host:~/b.wav", "bundles": ["pocket-tts-fr"]}})
+        r = self.sync([manifest("anna"), {**manifest("bert"), "licence": "CC BY-SA 4.0", "status": "pending-max"}],
+                      CONSENTED)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("kept voices under a share-alike/non-commercial licence: bert (CC BY-SA 4.0)", r.stderr)
 
 
 

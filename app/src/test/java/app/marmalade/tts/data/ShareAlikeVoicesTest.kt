@@ -9,18 +9,26 @@ import org.junit.Test
 /**
  * #253 (Max, 2026-11-21): no share-alike voice ships. A voice made from a
  * recording carries the recording's licence into the speech it makes, so a
- * CC BY-SA or NC-SA recording can't be a voice. data-curator marks such
+ * CC BY-SA or NC-SA recording can't be a voice, and neither can a
+ * non-commercial (CC BY-NC) or other copyleft one (#254, the same rule as
+ * scripts/voice-library/licences.py). data-curator marks such
  * voices `blocked` and `sync_library.py` refuses them; this guards every way
  * a voice reaches the app: the library, the hand-kept voices (Alba), a
  * language's own voices, the voice packs, and the licence table it publishes.
  */
 class ShareAlikeVoicesTest {
 
-    private val shareAlike = Regex("""\bSA\b|(?i:share[- ]?alike)""")
+    // CC's SA and NC elements, the GPL family and ODbL as licence-name parts, or the same in words.
+    private val shareAlike =
+        Regex("""\b(SA|NC|GPL|LGPL|AGPL|ODbL)\b|(?i:share[- ]?alike|non[- ]?commercial|copyleft|research[- ](use[- ])?only)""")
 
     @Test
     fun `the check knows a share-alike licence when it sees one`() {
-        for (licence in listOf("CC BY-SA 4.0", "CC-BY-SA-4.0", "CC BY-NC-SA 4.0", "Attribution-ShareAlike 4.0")) {
+        for (licence in listOf(
+            "CC BY-SA 4.0", "CC-BY-SA-4.0", "CC BY-NC-SA 4.0", "Attribution-ShareAlike 4.0",
+            "CC BY-NC 4.0", "CC-BY-NC-4.0", "Attribution-NonCommercial 4.0", "GPL-3.0-or-later",
+            "CC BY-NC-SA (version not stated); research use only",
+        )) {
             assertTrue(licence, shareAlike.containsMatchIn(licence))
         }
         for (licence in listOf("CC BY 4.0", "CC-BY-4.0", "CC0", "CC0-1.0", "CC BY 3.0", "Apache 2.0", "Custom attribution")) {

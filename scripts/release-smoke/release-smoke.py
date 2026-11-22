@@ -641,6 +641,10 @@ def main() -> int:
         die(f"the app still offers voices withheld from the build ({', '.join(held)}): no Pocket download "
             f"from v35 can speak them. Replace or retire them first (#205; #200 for the Hindi voices). "
             f"Branch testing only: --allow-withheld")
+    # #254: no share-alike/non-commercial voice may ship (Max, 2026-11-21); no override, branch runs included.
+    if copyleft := bundles.copyleft_shipped(REPO):
+        die(f"the app ships share-alike/non-commercial voices: {'; '.join(f'{k} ({w})' for k, w in copyleft.items())}. "
+            f"None may ship (Max, 2026-11-21, #254): remove them and resync (scripts/voice-library).")
     if held:
         print(f"release-smoke: WITHHELD voices still offered ({', '.join(held)}); not a release run", file=sys.stderr)
 

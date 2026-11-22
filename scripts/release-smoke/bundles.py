@@ -17,7 +17,12 @@ when an engine under test isn't on its catalog download.
 from __future__ import annotations
 
 import re
+import sys
 from dataclasses import dataclass
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "voice-library"))
+from licences import shipped_restricted  # noqa: E402
 
 BUNDLE_RE = re.compile(r"\bEngineBundle\s*:\s*(\S+) installed=(\S+) catalog=(\S+) (current|OUTDATED) sha=(\S+)")
 
@@ -65,6 +70,12 @@ def label(bundles: dict[str, Bundle], name: str) -> str:
     if b is None:
         return "-"
     return b.installed if b.current else f"{b.installed} (catalog {b.catalog})"
+
+
+def copyleft_shipped(repo: Path) -> dict[str, str]:
+    """Voices the build ships under a share-alike, non-commercial or copyleft licence (#254; Max,
+    2026-11-21: none may ship), key -> where it's listed; empty for a clean build."""
+    return shipped_restricted(repo)
 
 
 def withheld_offered(config: dict, library: dict) -> list[str]:

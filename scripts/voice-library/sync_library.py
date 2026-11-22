@@ -16,8 +16,10 @@ this, then build_latents.py on the build machine (the voices ride in the APK
 since #203; the engine downloads don't change), then commit what both wrote.
 config.json maps licence strings to the app's licence ids and lists ready
 voices the app can't ship yet (the app must carry every voice's licence text);
-an unknown licence stops the sync, and so does a share-alike one (#253: no
-CC BY-SA or NC-SA voice ships).
+an unknown licence stops the sync, and so does a share-alike, non-commercial
+or copyleft one (#253, #254: no CC BY-SA, NC or NC-SA voice ships; the rule is
+licences.py), for a library voice, a kept voice, or a config.json `licences`
+entry.
 
 Every voice that ships needs an entry in data-curator's library/consent.json
 (by its record, or a per-voice override; the curator's rule, 2026-11-11): the
@@ -67,6 +69,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from licences import restricted  # noqa: E402  (#254: the rule pre_upload_check and release-smoke use too)
 KT_OUT = ROOT / "app/src/main/java/app/marmalade/tts/data/VoiceLibraryData.kt"
 JSON_OUT = HERE / "library.json"
 MD_OUT = ROOT / "LICENSES/pocket-voices.md"
@@ -75,9 +79,6 @@ KEY = re.compile(r"^[a-z0-9_]+$")
 SHA = re.compile(r"^[0-9a-f]{64}$")
 LANG = re.compile(r"^[a-z]{2,3}$")
 REGION = re.compile(r"^([A-Z]{2}|[0-9]{3})$")
-# #253 (Max, 2026-11-21): no share-alike voice ships. A voice made from a recording carries the
-# recording's licence into its speech, so CC BY-SA and NC-SA recordings can't be voices.
-SHARE_ALIKE = re.compile(r"\bSA\b|(?i:share[- ]?alike)")
 
 
 def check(ok, message):
@@ -149,6 +150,9 @@ def main():
     check(args.keep_keys or not args.update_recordings, "--update-recordings goes with --keep-keys (a full sync takes new recordings anyway)")
     lib = args.library
     config = json.loads((HERE / "config.json").read_text())
+    copyleft = sorted(k for k, v in config["licences"].items() if restricted(k) or restricted(v["id"]))
+    check(not copyleft, f"config.json licences maps share-alike/non-commercial licences ({', '.join(copyleft)}): "
+                        "no such voice ships (#253, #254)")
     commit = subprocess.run(["git", "-C", str(lib), "rev-parse", "--short", "HEAD"],
                             capture_output=True, text=True, check=True).stdout.strip()
     dirty = subprocess.run(["git", "-C", str(lib), "status", "--porcelain", "--", "."],
@@ -206,8 +210,9 @@ def main():
         check(m["clip_path"].startswith("build-host:"), f"{key}: clip_path {m['clip_path']!r}")
         check(LANG.match(m["language"]), f"{key}: language {m['language']!r}")
         check(m["gender"] in ("female", "male", "unknown"), f"{key}: gender {m['gender']!r}")
-        check(not SHARE_ALIKE.search(m["licence"]),
-              f"{key}: licence {m['licence']!r} is share-alike, and no share-alike voice ships (#253); data-curator blocks it")
+        check(not restricted(m["licence"]),
+              f"{key}: licence {m['licence']!r} is share-alike or non-commercial, and no such voice ships (#253, #254); "
+              "data-curator blocks it")
         lic = config["licences"].get(m["licence"])
         if lic is None:
             sys.exit(f"{key}: licence {m['licence']!r} isn't in config.json; add it or exclude the voice")
@@ -259,6 +264,9 @@ def main():
     kept = {k: manifests.get(k) for k in config["kept"] if k not in keys}
     no_manifest = sorted(k for k, m in kept.items() if m is None)
     check(not no_manifest, f"kept voices without a library manifest (their notice comes from it): {', '.join(no_manifest)}")
+    copyleft_kept = sorted(f"{k} ({m['licence']})" for k, m in kept.items() if k not in withheld and restricted(m["licence"]))
+    check(not copyleft_kept, f"kept voices under a share-alike/non-commercial licence: {', '.join(copyleft_kept)}; "
+                             "no such voice ships (#253, #254)")
     missing = sorted(k for k in list(keys) + list(kept) if k not in rows)
     check(not missing, f"no row in data-curator's {config['attribution_table']} for {', '.join(missing)}; "
                        "data-curator adds one (source link, change note) before the voice ships")

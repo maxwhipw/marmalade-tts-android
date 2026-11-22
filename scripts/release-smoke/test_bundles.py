@@ -1,5 +1,6 @@
 """Tests for the installed-bundle check: python3 -m unittest discover scripts/release-smoke"""
 import unittest
+from pathlib import Path
 
 import bundles
 
@@ -55,6 +56,10 @@ class WithheldTest(unittest.TestCase):
         config = {"kept": {"ritsu": {}, "alba": {}}, "withheld": {"jenny": "parked", "ritsu": "parked", "gone": "x"}}
         self.assertEqual(bundles.withheld_offered(config, library), ["jenny", "ritsu"])
         self.assertEqual(bundles.withheld_offered({"kept": {}, "withheld": {}}, library), [])
+
+    def test_this_build_ships_no_share_alike_voice(self):
+        # #254: release-smoke refuses to run otherwise; scripts/voice-library/test_licences.py checks a BY-SA fixture fails.
+        self.assertEqual(bundles.copyleft_shipped(Path(__file__).resolve().parents[2]), {})
 
 
 if __name__ == "__main__":
