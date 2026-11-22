@@ -50,7 +50,7 @@ python3 "$HERE/same_words.py" --out "$PLAN" --lab "$LAB" --remote-inputs "~/$WOR
 
 ssh "$HOST" "mkdir -p '$WORK/dl' '$WORK/inputs' '$WORK/scripts/voice-roster' '$WORK/scripts/voice-library' '$WORK/scripts/pocket-bundle' '$WORK/scripts/clone-diagnosis' '$CACHE'"
 rsync -a --delete --exclude __pycache__ "$HERE/" "$HOST:$WORK/scripts/voice-roster/"
-rsync -a "$ROOT/scripts/voice-library/build_latents.py" "$ROOT/scripts/voice-library/build_bundles.py" \
+rsync -a "$ROOT/scripts/voice-library/build_latents.py" "$ROOT/scripts/voice-library/build_bundles.py" "$ROOT/scripts/voice-library/licences.py" \
   "$HOST:$WORK/scripts/voice-library/"
 rsync -a "$ROOT/scripts/pocket-bundle/make_voice_cache.py" "$HOST:$WORK/scripts/pocket-bundle/"
 rsync -a "$ROOT/scripts/clone-diagnosis/push.py" "$HOST:$WORK/scripts/clone-diagnosis/"   # #252's push rows
