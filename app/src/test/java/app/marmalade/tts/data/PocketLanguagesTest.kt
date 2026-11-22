@@ -135,28 +135,6 @@ class PocketLanguagesTest {
     }
 
     @Test
-    fun `Pocket Hindi offers neither Jessica nor Pierre and moves each to a voice of the same gender (#206)`() {
-        val hi = PocketLanguages.HINDI
-        assertEquals(setOf("jessica", "pierre"), PocketLanguages.excludedKeys(hi.engine))
-        assertFalse("jessica" in hi.voiceKeys)
-        assertFalse("pierre" in hi.voiceKeys)
-        assertEquals(hi.voiceId("camille"), allRetiredVoices[hi.voiceId("jessica")])
-        assertEquals(hi.voiceId("erick"), allRetiredVoices[hi.voiceId("pierre")])
-        // A woman's voice never falls back to a man's (#198), on any install.
-        for (fallback in allRetirements.getValue(hi.voiceId("jessica")).fallbacks) {
-            assertTrue(fallback, SharedVoices.byKey(fallback.substringAfter(':'))?.gender != "male")
-        }
-        assertTrue(PocketLanguages.isExcluded(hi.voiceId("jessica")))
-        // Every other Pocket engine still offers both, and retires neither.
-        for (engine in SharedVoices.engines - hi.engine) {
-            val keys = SharedVoices.forEngine(engine).map { it.key }
-            assertTrue(engine, "jessica" in keys && "pierre" in keys)
-            assertFalse(engine, PocketLanguages.isExcluded("$engine:jessica"))
-            assertFalse(engine, "$engine:jessica" in allRetirements)
-        }
-    }
-
-    @Test
     fun `every language exclusion is a shared voice, moved to one its engine offers, of the same gender, with a latent and a reason`() {
         for (language in PocketLanguages.all) {
             for (exclusion in language.excludedVoices) {

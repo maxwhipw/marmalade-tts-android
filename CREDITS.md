@@ -13,7 +13,7 @@ every voice in data-curator's consented voice library: recordings their
 speakers or makers released for speech synthesis or speech research. Each
 voice's source, credit and licence is in
 [`LICENSES/pocket-voices.md`](LICENSES/pocket-voices.md), the attribution
-the CC BY, CC BY-SA and Apache-2.0 voices require; the CC0 ones are
+the CC BY and Apache-2.0 voices require; the CC0 ones are
 thanked there too. The paragraphs below cover the voices that came before.
 
 The Pocket bundle holds 10 predefined reference voices, of which the app

@@ -112,8 +112,9 @@ data class PocketLanguage(
 
 /**
  * A shared voice a Pocket language's model can't speak (#206: Saryps Labs'
- * Hindi goes near-silent on Jessica and Pierre, while every other language
- * speaks them): the engine doesn't offer [key], and a row, alias or default
+ * Hindi went near-silent on Jessica and Pierre, while every other language
+ * spoke them; both left the app in #253 as share-alike voices, so no
+ * language excludes a voice today): the engine doesn't offer [key], and a row, alias or default
  * voice on it moves to [replacement], a voice the engine offers, of the same
  * gender. [reason] says why, with the issue that measured it. The voice stays
  * on every other engine.
@@ -164,11 +165,6 @@ object PocketLanguages {
         ownVoices = listOf(
             PocketOwnVoice("rasa_female", "Rasa Female", "female", RASA_CREDIT, "a5d90a7a84f48327f7ccc939d25c3ec9e0a94691f86d6820a68831e9710f1bfe"),
             PocketOwnVoice("rasa_male", "Rasa Male", "male", RASA_CREDIT, "418d4c5db8b4adec14c2be92faf5eb796b5a4b5966d40562cc8d53cfd1ea9687"),
-        ),
-        // Each to another French speaker of the same gender who speaks Hindi reliably.
-        excludedVoices = listOf(
-            PocketVoiceExclusion("jessica", "camille", HINDI_SILENT),
-            PocketVoiceExclusion("pierre", "erick", HINDI_SILENT),
         ),
     )
 
@@ -230,14 +226,6 @@ object PocketLanguages {
      */
     fun isPocket(engine: String): Boolean = engine == PocketVoiceCatalog.ENGINE || engine in engineNames
 }
-
-/**
- * #206: off-device, every seed of the Hindi preview line rendered near-silent
- * (−37 to −43 dBFS, no end of speech), and even at expressiveness 0.7 one take
- * in ten to three in ten still did; the other 69 voices and these two on every
- * other language were fine.
- */
-private const val HINDI_SILENT = "near-silent on Pocket Hindi (#206)"
 
 /** Rasa's two Hindi voice artists, through Indic Tiny TTS's samples (#172). */
 private val RASA_CREDIT = VoiceCredit(source = "Rasa (AI4Bharat), via Indic Tiny TTS", license = "CC BY 4.0")

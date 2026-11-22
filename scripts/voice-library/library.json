@@ -213,13 +213,6 @@
       "duration_s": 10.45
     },
     {
-      "key": "camille",
-      "language": "fr",
-      "sha256": "e80be4ccbdbbb27a3abd21255de6cb6757a4e28345f01f4a7eb14dc7d2e745f0",
-      "clip_path": "build-host:~/datasets/voice/marytts-enst-camille-data/refs/camille.wav",
-      "duration_s": 9.6
-    },
-    {
       "key": "erick",
       "language": "fr",
       "sha256": "8bea75eddd65801fd8666cdeb336c10a5dbf6fdd589b8935daa0cb2f44336efa",
@@ -232,20 +225,6 @@
       "sha256": "014fdb34fb5b78164afb0defc0ff1fa5d663e4765c7b853f5133b965af1b5249",
       "clip_path": "build-host:~/datasets/voice/kyutai-pocket-tts-languages/refs/estelle.wav",
       "duration_s": 12.34
-    },
-    {
-      "key": "jessica",
-      "language": "fr",
-      "sha256": "f8e32688f39e8007dc5611728393a5bb1bf0b1282dd677857f9293874135eaf2",
-      "clip_path": "build-host:~/datasets/voice/marytts-upmc-french-voice-data/refs/jessica.wav",
-      "duration_s": 9.73
-    },
-    {
-      "key": "pierre",
-      "language": "fr",
-      "sha256": "4e68ae57deb05091a4c78ae8adf4ef8ef522db9d6fe42f171c627da439e68215",
-      "clip_path": "build-host:~/datasets/voice/marytts-upmc-french-voice-data/refs/pierre.wav",
-      "duration_s": 9.56
     },
     {
       "key": "siwis",
@@ -337,20 +316,6 @@
       "sha256": "af65e4099e4d8f4aeacc3f36f163c7ff8d9282fdf70eb227420ed5ad9a69cc61",
       "clip_path": "build-host:~/datasets/voice/vilnius-university-liepa-tts/refs/vladas.wav",
       "duration_s": 8.38
-    },
-    {
-      "key": "anil",
-      "language": "ml",
-      "sha256": "0f54119ba23e797bbe511b88c00c3dcac9758b4ee1b4c2c17e4f1647e983b353",
-      "clip_path": "build-host:~/datasets/voice/icfoss-imasc/refs/anil.wav",
-      "duration_s": 9.39
-    },
-    {
-      "key": "simla",
-      "language": "ml",
-      "sha256": "cd0b08c102217923d16291b7cb2215d179dfccb53db7bf7ed86b1748ab0312b6",
-      "clip_path": "build-host:~/datasets/voice/icfoss-imasc/refs/simla.wav",
-      "duration_s": 8.52
     },
     {
       "key": "chitwan",
@@ -477,13 +442,6 @@
       "sha256": "cda1d212e8523a2a592e1f7e70aa117f446a382775a743cb024214c0c86a2ef4",
       "clip_path": "build-host:~/datasets/voice/ohf-voice-voice-datasets/refs/lili.wav",
       "duration_s": 10.7
-    },
-    {
-      "key": "artur_g0911",
-      "language": "sl",
-      "sha256": "d4f9156e14b533b4bdf30f3a5c114ced5c1c18dfe4fe0c18569a91c207d644a6",
-      "clip_path": "build-host:~/datasets/voice/rsdo-artur-speech-database/refs/artur_g0911.wav",
-      "duration_s": 9.66
     },
     {
       "key": "oleksa",

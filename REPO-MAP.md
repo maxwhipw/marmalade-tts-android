@@ -745,7 +745,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   (`val_419`), and the rest of the encoder carries the same weights in all
   nine (Hindi's and Japanese's exports fold a few reshape shapes into
   constants). So the APK carries each voice once as a `[frames, 32]` float32
-  latent (`assets/pocket-voices/latents.bin`, 75 voices 1.2 MB; key → offset
+  latent (`assets/pocket-voices/latents.bin`, 69 voices, 1.1 MB; key → offset
   and frames in the generated `PocketVoiceLatentsData.kt`), and a v35
   download only its W (`speaker_proj.npy`, 128 KB; no `voices/`,
   `voice_cache/` or encoder; `bundle.json` has no `predefined_voices` and

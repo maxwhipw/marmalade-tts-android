@@ -27,7 +27,6 @@ class CatalogTest(unittest.TestCase):
     def test_language_blocks(self):
         langs = P.language_blocks((P.KOTLIN / "data/PocketLanguages.kt").read_text())
         self.assertEqual(langs["hi"]["engine"], "pocket-tts-hi")
-        self.assertIn("jessica", langs["hi"]["excluded"])
         self.assertIn("kurage", [k for k, _, _ in langs["ja"]["own"]])
         self.assertEqual(langs["de"]["excluded"], [])
 
@@ -77,7 +76,6 @@ class VoicesTest(unittest.TestCase):
         engines = {e["id"]: e for e in P.build_engines()}
         off = lambda k, e: P.offered(self.voices[k], engines[e], self.config, self.langs)
         self.assertTrue(off("mary", "ja"))
-        self.assertFalse(off("jessica", "hi"))                   # #206 exclusion
         self.assertTrue(off("kurage", "ja"))
         self.assertFalse(off("kurage", "en"))                    # own voices: their engine only
         self.assertFalse(off("kurage", "en-small"))
