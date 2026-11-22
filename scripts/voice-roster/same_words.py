@@ -62,7 +62,7 @@ SWEEP = (0.3, 0.5, 0.7, 1.0)
 SWEEP_LANGS = {"es": "spanish", "pt": "portuguese"}
 # Single voices Max asked to hear at each temperature (2026-11-19: Kurage he's unsure of; Ramone gets close).
 # Kept here so a rerun's export keeps their clips (lab-only additions were wiped by an export once).
-SWEEP_VOICES = {"kurage": "max-asked", "ramone": "max-asked"}
+SWEEP_VOICES = {"kurage": "max-asked", "max-b2-26": "max-asked"}  # ramone left the lab (Max, 2026-11-21)
 # Candidate rows not rendered (head, #231 2026-11-18): already on the lab, or can't ship.
 CANDIDATE_EXCLUDE = {
     "kerstin": "already on the lab", "thorsten": "already on the lab", "paola": "already on the lab",
@@ -250,7 +250,8 @@ def character_entries(chars, lab, remote_inputs, engines, overrides):
         clip = {"path": f"{remote_inputs.rstrip('/')}/{c['key']}.wav", "sha256": sha, "hub_path": str(src)}
         voice = {"key": c["key"], "latent": None, "clip": clip}
         original = same_clip_original(clip, "Max's character take (the clone's reference)")
-        e = entry(c["key"], "character", c["name"], c["native"], c["native"], voice, engines, original)
+        e = entry(c["key"], "character", c["name"], c["native"], c["native"], voice, engines, original,
+                  sets=sweep_sets(None, c["key"]))
         out.append(apply_overrides(e, overrides.get(c["key"])))
     return out
 
