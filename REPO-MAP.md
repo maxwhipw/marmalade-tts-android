@@ -704,7 +704,16 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   its manifest names (a donor's plain clip, a trimmed cut) without touching
   data-curator; the sync writes the pinned recording everywhere, the dry run
   counts it, and pre_upload_check names it. Empty by default: which file
-  Mary, Javert and Stephen ship is Max's call. A library voice's WAV in a
+  Mary, Javert and Stephen ship is Max's call. **Main syncs the library at
+  data-curator 4d8558e**, not HEAD: HEAD's strict consent pass (db50e14)
+  holds many shipped voices pending-max, and they stay in the app until Max
+  rules, so a sync at HEAD stops ("left the library; add each to retired").
+  To change one voice's recording (#237, #255: Thorsten), pin it here, then
+  `sync_library.py --keep-keys --update-recordings --library <clone>/library`
+  against a scratch `git clone` of data-curator at 4d8558e plus aed1997's
+  redistribution table and 3579973's gender labels, committed in the clone
+  (with the old pin that reproduces main exactly), and set the generated
+  files' base label back to 4d8558e. A library voice's WAV in a
   source bundle doesn't matter (build_bundles.py replaces it with the checked
   clip; only `kept` voices' source WAVs are checked). Order per engine (`forEngine`): natives, then the
   accent-region tier (#184, `SharedVoices.accentHome`: data-curator writes a

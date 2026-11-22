@@ -111,6 +111,10 @@ are still under review, so the final voice set is settled before release.
   release) instead of a duller 22 kHz one, and on Pocket German he gets a
   little extra treble (+3.5 dB above 3 kHz). He plays at the same loudness
   as the other voices.
+- **Thorsten sounds more like himself** (#255): his Pocket voice is now made
+  from a different recording of him, two sentences from his 2022
+  Thorsten-Voice release (13 s), picked by listening. He keeps the extra
+  treble on Pocket German and plays at the same loudness as the other voices.
 - **Pocket voices come with the app, and Pocket downloads are about 50 MB
   smaller** (#203): every Pocket voice now ships inside the app as one small
   file shared by all Pocket languages (75 voices, about 1.2 MB together), and
