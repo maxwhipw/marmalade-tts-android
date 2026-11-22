@@ -9,7 +9,8 @@ import kotlin.math.sqrt
 /**
  * A per-voice tone fix on Pocket's output (#237), picked by ear, like the
  * voice's gain: today one entry, Thorsten on German Pocket, whose clone
- * sounds dull without it (Max, 2026-11-19: +3.5 dB from 3 kHz).
+ * sounds dull without it (Max, 2026-11-19: +3.5 dB from 3 kHz). #255's new
+ * reference clip keeps it: the lab clone Max picked it from played through it.
  *
  * It sits between the gain and the limiter (`PocketEngine.SliceDecoder`:
  * fade, [PocketPcm.scale], this, [PocketLimiter], [PocketPcm.toPcm16]).

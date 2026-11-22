@@ -21,7 +21,7 @@ Every voice below is offered by every Pocket engine, except the kept voices
 | `mic` | Mic | da-DK | CC0-1.0 | CoRal TTS (Alexandra Institute, recorded by Nota) | https://huggingface.co/datasets/CoRal-project/coral-tts |  | `78cbfb8fef2cd03f…` |
 | `nic` | Nic | da-DK | CC0-1.0 | CoRal TTS (Alexandra Institute, recorded by Nota) | https://huggingface.co/datasets/CoRal-project/coral-tts |  | `cb2ea3d67b2ef4ee…` |
 | `kerstin` | Kerstin | de-DE | CC0-1.0 | Kerstin (Home Assistant / Open Home Foundation voice-datasets) | https://github.com/rhasspy/dataset-voice-kerstin |  | `9c0c3b7daac4ad4a…` |
-| `thorsten` | Thorsten | de-DE | CC0-1.0 | Thorsten-Voice (Thorsten Müller) | https://huggingface.co/datasets/Thorsten-Voice/TV-44kHz-Full |  | `3c63aff4346ce8c3…` |
+| `thorsten` | Thorsten | de-DE | CC0-1.0 | Thorsten-Voice (Thorsten Müller) | https://huggingface.co/datasets/Thorsten-Voice/TV-44kHz-Full |  | `2365427b59a7a67c…` |
 | `stoma_f` | Stoma (female) | el-GR | CC-BY-4.0 | STOMA Greek speech corpus, main female speaker F (Raptakis, Pantazis, Angelakis; University of Crete / IACM-FORTH) | https://huggingface.co/datasets/aangelakis/STOMA | Clip trimmed, level-adjusted, resampled to 24 kHz and re-encoded by Marmalade. | `e62e1b0c8a407039…` |
 | `stoma_m` | Stoma (male) | el-GR | CC-BY-4.0 | STOMA Greek speech corpus, main male speaker M (Raptakis, Pantazis, Angelakis; University of Crete / IACM-FORTH) | https://huggingface.co/datasets/aangelakis/STOMA | Clip trimmed, level-adjusted, resampled to 24 kHz and re-encoded by Marmalade. | `9931fde7d682ffa5…` |
 | `javert` | Javert | en-US | CC0 1.0 | Unmute voice donation (Kyutai) | https://huggingface.co/kyutai/tts-voices/tree/main/voice-donations |  | `aa96ee410641efc0…` |

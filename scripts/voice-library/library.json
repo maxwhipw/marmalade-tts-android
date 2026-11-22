@@ -33,9 +33,9 @@
     {
       "key": "thorsten",
       "language": "de",
-      "sha256": "3c63aff4346ce8c3bcc95ed54390233874785a6eb6e543681dde43ee86886b05",
+      "sha256": "2365427b59a7a67c28fb5793f0135d6178c0e9219d51acd3fd9d3e58031a9ac6",
       "clip_path": "build-host:~/datasets/voice/thorsten-thorsten-voice/refs/thorsten.wav",
-      "duration_s": 10.09
+      "duration_s": 13.0
     },
     {
       "key": "stoma_f",

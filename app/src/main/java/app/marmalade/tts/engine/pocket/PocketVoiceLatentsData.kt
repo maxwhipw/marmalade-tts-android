@@ -6,7 +6,7 @@ internal object PocketVoiceLatentsData {
 
     const val ASSET: String = "pocket-voices/latents.bin"
 
-    const val SIZE_BYTES: Long = 1081856L
+    const val SIZE_BYTES: Long = 1086464L
 
     /** key -> byte offset and frames of its float32 `[frames, 32]` latent. */
     val voices: Map<String, PocketVoiceLatent> = mapOf(
@@ -74,10 +74,10 @@ internal object PocketVoiceLatentsData {
         "stephen" to PocketVoiceLatent(963328, 125),
         "stoma_f" to PocketVoiceLatent(979328, 104),
         "stoma_m" to PocketVoiceLatent(992640, 123),
-        "thorsten" to PocketVoiceLatent(1008384, 127),
-        "tugao" to PocketVoiceLatent(1024640, 112),
-        "vladas" to PocketVoiceLatent(1038976, 105),
-        "yesid" to PocketVoiceLatent(1052416, 112),
-        "zerocool" to PocketVoiceLatent(1066752, 118),
+        "thorsten" to PocketVoiceLatent(1008384, 163),
+        "tugao" to PocketVoiceLatent(1029248, 112),
+        "vladas" to PocketVoiceLatent(1043584, 105),
+        "yesid" to PocketVoiceLatent(1057024, 112),
+        "zerocool" to PocketVoiceLatent(1071360, 118),
     )
 }

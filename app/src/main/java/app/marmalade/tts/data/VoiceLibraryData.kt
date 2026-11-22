@@ -8,7 +8,7 @@ internal object VoiceLibraryData {
     const val SOURCE_COMMIT: String = "4d8558e"
 
     /** Changes with any shipped voice, retirement or the ordering; a new value reseeds the voice rows. */
-    const val FINGERPRINT: String = "9a9e0787cba9c26e"
+    const val FINGERPRINT: String = "716b4552241e1028"
 
     /** The ready voices, by speaker language, then name. */
     val voices: List<SharedVoice> = listOf(
@@ -16,7 +16,7 @@ internal object VoiceLibraryData {
         SharedVoice("mic", "Mic", "male", "da", "da-DK", VoiceCredit(source = "CoRal TTS (Alexandra Institute, recorded by Nota)", license = "CC0", donor = false), "CoRal TTS (Alexandra Institute, recorded by Nota)", "CC0-1.0", "78cbfb8fef2cd03f24c042a308cba72ab4f927f782316e1e1747fcefc23cad9f"),
         SharedVoice("nic", "Nic", "female", "da", "da-DK", VoiceCredit(source = "CoRal TTS (Alexandra Institute, recorded by Nota)", license = "CC0", donor = false), "CoRal TTS (Alexandra Institute, recorded by Nota)", "CC0-1.0", "cb2ea3d67b2ef4eed02fb5021e7288b1c23cf2413c845d722e8a25fad58f8aa6"),
         SharedVoice("kerstin", "Kerstin", "female", "de", "de-DE", VoiceCredit(source = "Kerstin (Home Assistant / Open Home Foundation voice-datasets)", license = "CC0", donor = false), "Kerstin (Home Assistant / Open Home Foundation voice-datasets)", "CC0-1.0", "9c0c3b7daac4ad4a321461a60cc65201f6b4970aa500b5a439c733be8e535ec9"),
-        SharedVoice("thorsten", "Thorsten", "male", "de", "de-DE", VoiceCredit(source = "Thorsten-Voice (Thorsten Müller)", license = "CC0", donor = false), "Thorsten-Voice (Thorsten Müller)", "CC0-1.0", "3c63aff4346ce8c3bcc95ed54390233874785a6eb6e543681dde43ee86886b05"),
+        SharedVoice("thorsten", "Thorsten", "male", "de", "de-DE", VoiceCredit(source = "Thorsten-Voice (Thorsten Müller)", license = "CC0", donor = false), "Thorsten-Voice (Thorsten Müller)", "CC0-1.0", "2365427b59a7a67c28fb5793f0135d6178c0e9219d51acd3fd9d3e58031a9ac6"),
         SharedVoice("stoma_f", "Stoma (female)", "female", "el", "el-GR", VoiceCredit(source = "STOMA Greek speech corpus, main female speaker F (Raptakis, Pantazis, Angelakis; University of Crete / IACM-FORTH)", license = "CC BY 4.0", donor = false), "STOMA Greek speech corpus, main female speaker F (Raptakis, Pantazis, Angelakis; University of Crete / IACM-FORTH)", "CC-BY-4.0", "e62e1b0c8a40703917e0db4b1df1eca4f93d9faaa93fee1eebb596401ef33b32"),
         SharedVoice("stoma_m", "Stoma (male)", "male", "el", "el-GR", VoiceCredit(source = "STOMA Greek speech corpus, main male speaker M (Raptakis, Pantazis, Angelakis; University of Crete / IACM-FORTH)", license = "CC BY 4.0", donor = false), "STOMA Greek speech corpus, main male speaker M (Raptakis, Pantazis, Angelakis; University of Crete / IACM-FORTH)", "CC-BY-4.0", "9931fde7d682ffa52a5c25bb4ba5b7ea6e97f32bf6839cacb6d7fa7accc53fc2"),
         SharedVoice("javert", "Javert", "male", "en", "en-US", VoiceCredit(source = null, license = "CC0", donor = true), "Unmute voice donation (Kyutai)", "CC0-1.0", "aa96ee410641efc0457e02dabd2c0298316cc5fe840a9f769df098423dedfe7c"),

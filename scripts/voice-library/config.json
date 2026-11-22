@@ -169,9 +169,9 @@
   "recording_overrides": {
     "thorsten": {
       "clip_path": "build-host:~/datasets/voice/thorsten-thorsten-voice/refs/thorsten.wav",
-      "sha256": "3c63aff4346ce8c3bcc95ed54390233874785a6eb6e543681dde43ee86886b05",
-      "duration_s": 10.09,
-      "note": "#237: Max's 44.1 kHz clip (TV-44kHz-Full 2021.02 neutral line), pinned in data-curator 3db9fc7. Pinned here because main syncs the library at 4d8558e: a sync at data-curator HEAD would drop the 25 voices its strict consent pass (db50e14) holds for Max's review, which stay in the app until he rules."
+      "sha256": "2365427b59a7a67c28fb5793f0135d6178c0e9219d51acd3fd9d3e58031a9ac6",
+      "duration_s": 13.0,
+      "note": "#255: reference 5, Max's pick in the native voices lab (2026-11-21): two TV-44kHz-Full 2022.10 neutral lines (rows 44 + 657), 13.00 s, pinned in data-curator a3d5cf6 (the #237 clip, sha 3c63aff4..., is kept there as thorsten.prev.wav). Pinned here because main syncs the library at 4d8558e: a sync at data-curator HEAD would drop the voices its strict consent pass (db50e14) holds for Max's review, which stay in the app until he rules."
     }
   },
   "kept": {
