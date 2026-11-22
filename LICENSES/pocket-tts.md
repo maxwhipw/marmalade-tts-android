@@ -298,7 +298,8 @@ are the two Hindi voices.
 
 Each Japanese reference is an 11–14 s cut from the published readings,
 levelled to -19 LUFS. A seventh preset, ハドウ (Hadou), is not shipped: his
-licence forbids use for religious activity, which is with Max.
+terms forbid religious or political use, which isn't free in the FOSS sense,
+so he never ships (Max, 2026-11-21).
 
 ## ONNX export tooling — KevinAHM/pocket-tts-onnx
 

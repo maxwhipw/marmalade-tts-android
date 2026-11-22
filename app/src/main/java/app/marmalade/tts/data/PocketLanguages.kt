@@ -149,8 +149,9 @@ object PocketLanguages {
      * takuma104's Japanese Pocket (#172; `takuma104/pocket-tts-ja-cc`, CC BY
      * 4.0, with its own fine-tuned Mimi decoder), with presets cloned only
      * from voices whose owners released them for this (data-curator
-     * `research/japanese-voices-2026-11.md`). Hadou is left out while his
-     * licence's ban on religious use is with Max.
+     * `research/japanese-voices-2026-11.md`). Hadou never ships: his terms ban
+     * religious or political use, which isn't free in the FOSS sense (Max,
+     * 2026-11-21).
      */
     val JAPANESE = PocketLanguage(
         "ja", "pocket-tts-ja", "ja-JP", "japanese",

@@ -1366,7 +1366,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     in `PocketLanguages.all` like Kyutai's six but with **own voices**
     (`PocketLanguage.ownVoices`): Hindi `rasa_female` (default), `rasa_male`;
     Japanese `kurage` (default), `mahiro`, `ei`, `ritsu`, `fm44`,
-    `matsukaze` (Hadou held back: his licence bans religious use). Keys are
+    `matsukaze` (Hadou never ships: his terms ban religious or political use, Max 2026-11-21). Keys are
     voice ids, never rename them. Everything that assumed English Pocket's
     keys asks the language now: the fallback voice and install check
     (`PocketLanguages.defaultVoiceKeyFor`), installed keys

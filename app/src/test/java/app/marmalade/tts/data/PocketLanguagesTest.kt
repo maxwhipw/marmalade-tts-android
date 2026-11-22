@@ -96,7 +96,7 @@ class PocketLanguagesTest {
         )
         assertEquals("pocket-tts-hi:rasa_female", PocketLanguages.HINDI.defaultVoiceId)
         assertEquals("pocket-tts-ja:kurage", PocketLanguages.JAPANESE.defaultVoiceId)
-        // Hadou's licence bans religious use: not offered until Max decides.
+        // Hadou's terms ban religious or political use: never offered (Max, 2026-11-21).
         assertFalse(PocketLanguages.JAPANESE.voiceKeys.any { it == "hadou" })
         for (language in listOf(PocketLanguages.HINDI, PocketLanguages.JAPANESE)) {
             // No VCTK retirements: they never had them.
