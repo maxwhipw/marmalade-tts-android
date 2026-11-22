@@ -352,7 +352,7 @@ def pair_entries(entries, heldout, overrides):
 
 # #242's push-from-the-mean, x' = x + (alpha - 1)(mu_v - mu), at the alpha #242 found best for the voice
 # (Max, 2026-11-20: it helped Kerstin; ECAPA .59 -> .68 at x1.5, her best of 1.25/1.5/2).
-PUSH_VOICES = {"kerstin": 1.5}
+PUSH_VOICES = {"kerstin": 1.5, "thorsten": 1.5}  # thorsten: Max 2026-11-21, "a barrage of clips trying different things"
 
 
 # Does a reference's input level change how good its clone is? (Max, 2026-11-20.) These voices also get a clone
@@ -361,7 +361,7 @@ PUSH_VOICES = {"kerstin": 1.5}
 # the most gain that doesn't, and the row says how far short of Alba's level it is. The base is the card's cleaned
 # #249 clip where it has one (its "cleaned: ..." recut), else its reference.
 LEVEL_TO = "cstr_alba"
-LEVEL_VOICES = ("wef_06136", "arctic_eey", "sof_05679", "kerstin")
+LEVEL_VOICES = ("wef_06136", "arctic_eey", "sof_05679", "kerstin", "thorsten")
 
 
 def ref_number(row_key, voice_key):
