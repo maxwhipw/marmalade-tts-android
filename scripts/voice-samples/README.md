@@ -38,9 +38,9 @@ leave a click seconds after the line); a longer one is a second sentence and
 stays. A take that never rises above -30 dBFS fails the run, and so does one
 under half its engine's median length (half a line?): re-render it, and if it
 stays near-silent, the voice goes in `VoiceSampleSet.EXCLUDED` with its
-reason, or, if the language's model can't speak it at all, in that
-language's `PocketLanguage.excludedVoices` (Hindi Jessica and Pierre, #206),
-which stops offering it there. `encode` also refuses any voice
+reason. (#206 had a per-language exclusion for a voice a language's model
+can't speak at all; it left with the two voices it held in #253: bring it
+back from git if one turns up.) `encode` also refuses any voice
 `scripts/voice-library/config.json` withholds.
 
 Pocket samples at random, so a re-render gives a different take of the same

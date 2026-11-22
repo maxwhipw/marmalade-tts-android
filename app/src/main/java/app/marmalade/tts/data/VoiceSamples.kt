@@ -28,9 +28,7 @@ object VoiceSampleSet {
 
     /**
      * Voices that never get a sample, with why; they still preview live. None
-     * today: a shared voice a Pocket language's model can't speak isn't
-     * offered there at all ([PocketLanguage.excludedVoices]: Hindi Jessica
-     * and Pierre, #206), so it has no sample to leave out.
+     * today.
      */
     val EXCLUDED: Map<String, String> = emptyMap()
 

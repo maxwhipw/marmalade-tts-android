@@ -108,11 +108,9 @@ class SharedVoicesTest {
     }
 
     @Test
-    fun `every Pocket engine offers every library voice but the ones its language excludes`() {
+    fun `every Pocket engine offers every library voice`() {
         for (engine in listOf(PocketVoiceCatalog.ENGINE) + PocketLanguages.all.map { it.engine }) {
-            val excluded = PocketLanguages.excludedKeys(engine)
-            assertTrue(engine, keys(engine).containsAll(VoiceLibraryData.voices.map { it.key } - excluded))
-            assertTrue(engine, keys(engine).none { it in excluded })
+            assertTrue(engine, keys(engine).containsAll(VoiceLibraryData.voices.map { it.key }))
         }
     }
 
