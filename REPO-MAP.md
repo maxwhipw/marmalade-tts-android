@@ -684,7 +684,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   needs a `retired` entry first). **Before a bundle upload** run
   `pre_upload_check.py [--remote]`: data-curator's donor-withdrawal check,
   every shipped voice still `ready`, the APK's latents (sha, no withheld or
-  VCTK recording), no share-alike or non-commercial voice licence (#254), each staged archive against `SHA256SUMS` and the catalog,
+  VCTK recording), no share-alike, non-commercial or no-derivatives voice licence (#254), each staged archive against `SHA256SUMS` and the catalog,
   with no voices or encoder inside and the projection the latents were
   checked against, the staged voice packs against `VoicePackCatalog`, and (read-only) which
   catalog downloads GitHub already has; it prints the `gh release` commands
@@ -735,12 +735,16 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   commit if a voice a language can't speak turns up. Evidence: Forgejo #206.
   **No share-alike voice ships** (Max, 2026-11-21, #253): a clone carries its
   recording's licence into its speech, so `ShareAlikeVoicesTest` fails on any
-  shipped voice (library, kept or own) licensed CC BY-SA, NC-SA or (#254)
-  non-commercial or other copyleft, and `sync_library.py` stops on one (and on
-  a kept voice's manifest licence or a config.json `licences` entry for one).
-  data-curator marks them `blocked`. The rule is one function,
-  `scripts/voice-library/licences.py` `restricted` (the Kotlin test mirrors
-  it); `pre_upload_check.py` (step 4) and release-smoke (no override) fail
+  shipped voice (library, kept or own) licensed CC BY-SA, NC-SA or other
+  copyleft, and `sync_library.py` stops on one (and on a kept voice's manifest
+  licence or a config.json `licences` entry for one). data-curator marks them
+  `blocked`. #254 adds two reasons that aren't from that ruling:
+  non-commercial and research-only terms (the project's long-standing
+  practice of shipping only commercial-use material; data-curator lists its
+  NC voices pending-max, commercial=false, so they stay out until Max says
+  otherwise) and no-derivatives (every shipped clip is edited). The rule is
+  one function, `scripts/voice-library/licences.py` `restricted` (the Kotlin
+  test mirrors it); `pre_upload_check.py` (step 4) and release-smoke (no override) fail
   while `LICENSES/pocket-voices.md` or `VoiceLibraryData.kt` lists such a
   voice. CC-BY-SA-4.0 stays in `LicenseCatalog` for pinyin-zh (data, not a
   voice).
@@ -812,13 +816,16 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   render's loudness (BS.1770 integrated LUFS via pyloudnorm, true peak) into
   `docs/design/voice-roster-lab/loudness.json`, per voice x engine and the
   spread across voices per engine: the input to #228's loudness normalization.
-  Voices data-curator marks `blocked` (#254: share-alike, never ships; or
-  ruled out, like Mary) are no candidates: `plan.py` leaves them out of the
-  rows and the impostor pool, `page.py` writes the blocked set into the page
-  so a page rebuilt on an older `results.json` hides them (Max's verdicts stay
-  in the state file), and `same_words.py` drops blocked donors and
-  candidates (the next same-words export shrinks the lab once: the shrink
-  guard then needs `SAME_WORDS_ALLOW_SHRINK=1`).
+  A voice whose data-curator manifest licence can't ship (#254, `licences.py`:
+  share-alike, non-commercial or no-derivatives; the manifest's `licence`,
+  else `license`) is no candidate: `plan.py` leaves it out of the rows and the
+  impostor pool, `page.py` writes that set into the page so a page rebuilt on
+  an older `results.json` hides it (Max's verdicts stay in the state file),
+  and `same_words.py` drops such donors and candidates (the next same-words
+  export shrinks the lab once: the shrink guard then needs
+  `SAME_WORDS_ALLOW_SHRINK=1`). Not by status `blocked`: that mixes reasons,
+  and Max keeps likely-minor voices (Mary) visible, marked "sounds underage:
+  excluded" (2026-11-18; `docs/design/native-voices-lab/build.py`).
   Tests: `python3 -m unittest discover scripts/voice-roster`.
   **Same-words clones** (#231, `same_words.sh` + `same_words.py` /
   `same_words_remote.py`, same cache): for every voice on the native voices lab
