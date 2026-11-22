@@ -143,16 +143,16 @@ class SyncRunTest(SyncFixture):
                 r = self.sync([manifest("anna"), {**manifest("bert"), "licence": licence}], CONSENTED)
                 self.assertNotEqual(r.returncode, 0)
                 self.assertIn("bert: licence", r.stderr)
-                self.assertIn("share-alike or non-commercial", r.stderr)
+                self.assertIn("share-alike, non-commercial or no-derivatives", r.stderr)
                 self.assertFalse(self.out.exists(), "nothing is written")
 
     def test_a_licences_entry_for_one_stops_the_sync(self):
-        # #254: config.json maps no share-alike or non-commercial licence, so none can be re-added quietly.
+        # #254: config.json maps no share-alike, non-commercial or no-derivatives licence, so none can be re-added quietly.
         self.configure(licences={**json.loads((HERE / "config.json").read_text())["licences"],
                                  "CC BY-NC 4.0": {"id": "CC-BY-NC-4.0", "short": "CC BY-NC 4.0"}})
         r = self.sync([manifest("anna")], CONSENTED)
         self.assertNotEqual(r.returncode, 0)
-        self.assertIn("config.json licences maps share-alike/non-commercial licences (CC BY-NC 4.0)", r.stderr)
+        self.assertIn("config.json licences maps share-alike/non-commercial/no-derivatives licences (CC BY-NC 4.0)", r.stderr)
 
     def test_a_kept_share_alike_voice_stops_the_sync(self):
         # #254: a kept voice (outside the library's ready set) is checked by its manifest's licence too.
@@ -160,7 +160,7 @@ class SyncRunTest(SyncFixture):
         r = self.sync([manifest("anna"), {**manifest("bert"), "licence": "CC BY-SA 4.0", "status": "pending-max"}],
                       CONSENTED)
         self.assertNotEqual(r.returncode, 0)
-        self.assertIn("kept voices under a share-alike/non-commercial licence: bert (CC BY-SA 4.0)", r.stderr)
+        self.assertIn("kept voices under a share-alike/non-commercial/no-derivatives licence: bert (CC BY-SA 4.0)", r.stderr)
 
 
 

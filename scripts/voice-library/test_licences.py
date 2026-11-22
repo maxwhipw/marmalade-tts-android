@@ -37,10 +37,11 @@ BY_SA = {**CLEAN, "camille": ("CC BY-SA 4.0", "CC-BY-SA-4.0", "CC BY-SA 4.0")}
 
 class RestrictedTest(unittest.TestCase):
 
-    def test_share_alike_non_commercial_and_copyleft(self):
+    def test_share_alike_non_commercial_no_derivatives_and_copyleft(self):
         for licence in ("CC BY-SA 4.0", "CC-BY-SA-4.0", "CC BY-NC-SA 4.0", "CC BY-NC 4.0", "CC BY-SA 3.0 ES",
                         "CC BY-NC-SA 3.0 TH", "CC BY-NC-SA (version not stated); research use only",
-                        "GPL-3.0-or-later", "LGPL-2.1", "ODbL-1.0", "non-commercial use", "research only"):
+                        "GPL-3.0-or-later", "LGPL-2.1", "ODbL-1.0", "non-commercial use", "research only",
+                        "CC BY-ND 4.0", "CC-BY-NC-ND-4.0", "Attribution-NoDerivatives 4.0", "no derivatives"):
             self.assertTrue(licences.restricted(licence), licence)
 
     def test_permissive(self):
@@ -87,10 +88,14 @@ class GateTest(unittest.TestCase):
     def test_a_by_sa_voice_fails(self):
         r, out, bad = self.run_check(BY_SA)
         self.assertEqual(r.failed, 1)
-        self.assertIn("camille ships under a share-alike/non-commercial licence", out)
+        self.assertIn("camille ships under a licence that can't ship", out)
         self.assertEqual(list(bad), ["camille"])
         self.assertIn("pocket-voices.md: CC BY-SA 4.0", bad["camille"])
         self.assertIn("VoiceLibraryData.kt: CC-BY-SA-4.0", bad["camille"])
+
+    def test_a_no_derivatives_voice_fails(self):
+        r, _, bad = self.run_check({**CLEAN, "nora": ("CC BY-ND 4.0", "CC-BY-ND-4.0", "CC BY-ND 4.0")})
+        self.assertEqual((r.failed, list(bad)), (1, ["nora"]))
 
     def test_a_voice_only_one_list_names_restricted_still_fails(self):
         voices = {**CLEAN, "judith": ("CC BY-NC-SA 4.0", "CC-BY-4.0", "CC BY 4.0")}

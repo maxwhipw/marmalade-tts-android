@@ -15,8 +15,9 @@ upload. It never uploads: it prints the `gh` commands for whoever has his yes.
      (config.json's `withheld`) and no forbidden VCTK recording is among them,
      and each one's recording is the one library.json or config.json's `kept`
      names.
-  4. No shipped voice is share-alike, non-commercial or copyleft (Max,
-     2026-11-21, #254; licences.py), by the licence table
+  4. No shipped voice is share-alike or copyleft (Max's ruling, 2026-11-21),
+     non-commercial (the project ships commercial-use material only) or
+     no-derivatives (#254; licences.py), by the licence table
      (LICENSES/pocket-voices.md) and the in-app licence screen's data
      (VoiceLibraryData.kt).
   5. Each staged Pocket archive: its sha256 matches SHA256SUMS, the release's
@@ -142,13 +143,13 @@ def check_latents(r, latents, config, library):
 
 
 def check_licences(r, root=ROOT):
-    """#254: no voice the app ships is under a share-alike, non-commercial or copyleft licence."""
+    """#254: no voice the app ships is under a share-alike, non-commercial or no-derivatives licence (licences.py)."""
     bad = shipped_restricted(root)
     for key, where in bad.items():
-        r.fail(f"{key} ships under a share-alike/non-commercial licence ({where}): no such voice ships "
-               "(Max, 2026-11-21); retire or remove it and resync")
+        r.fail(f"{key} ships under a licence that can't ship ({where}): share-alike, non-commercial or "
+               "no-derivatives (licences.py); retire or remove it and resync")
     if not bad:
-        r.ok("no shipped voice is share-alike, non-commercial or copyleft (pocket-voices.md, VoiceLibraryData.kt)")
+        r.ok("no shipped voice is share-alike, non-commercial or no-derivatives (pocket-voices.md, VoiceLibraryData.kt)")
 
 
 def check_withdrawals(r, curator):

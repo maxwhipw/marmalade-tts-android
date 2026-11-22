@@ -16,10 +16,10 @@ this, then build_latents.py on the build machine (the voices ride in the APK
 since #203; the engine downloads don't change), then commit what both wrote.
 config.json maps licence strings to the app's licence ids and lists ready
 voices the app can't ship yet (the app must carry every voice's licence text);
-an unknown licence stops the sync, and so does a share-alike, non-commercial
-or copyleft one (#253, #254: no CC BY-SA, NC or NC-SA voice ships; the rule is
-licences.py), for a library voice, a kept voice, or a config.json `licences`
-entry.
+an unknown licence stops the sync, and so does a share-alike or copyleft one
+(#253, Max's ruling), a non-commercial one (the project ships commercial-use
+material only) or a no-derivatives one (#254); the rule is licences.py. It
+applies to a library voice, a kept voice and a config.json `licences` entry.
 
 Every voice that ships needs an entry in data-curator's library/consent.json
 (by its record, or a per-voice override; the curator's rule, 2026-11-11): the
@@ -151,7 +151,7 @@ def main():
     lib = args.library
     config = json.loads((HERE / "config.json").read_text())
     copyleft = sorted(k for k, v in config["licences"].items() if restricted(k) or restricted(v["id"]))
-    check(not copyleft, f"config.json licences maps share-alike/non-commercial licences ({', '.join(copyleft)}): "
+    check(not copyleft, f"config.json licences maps share-alike/non-commercial/no-derivatives licences ({', '.join(copyleft)}): "
                         "no such voice ships (#253, #254)")
     commit = subprocess.run(["git", "-C", str(lib), "rev-parse", "--short", "HEAD"],
                             capture_output=True, text=True, check=True).stdout.strip()
@@ -211,7 +211,7 @@ def main():
         check(LANG.match(m["language"]), f"{key}: language {m['language']!r}")
         check(m["gender"] in ("female", "male", "unknown"), f"{key}: gender {m['gender']!r}")
         check(not restricted(m["licence"]),
-              f"{key}: licence {m['licence']!r} is share-alike or non-commercial, and no such voice ships (#253, #254); "
+              f"{key}: licence {m['licence']!r} is share-alike, non-commercial or no-derivatives, and no such voice ships (#253, #254); "
               "data-curator blocks it")
         lic = config["licences"].get(m["licence"])
         if lic is None:
@@ -265,7 +265,7 @@ def main():
     no_manifest = sorted(k for k, m in kept.items() if m is None)
     check(not no_manifest, f"kept voices without a library manifest (their notice comes from it): {', '.join(no_manifest)}")
     copyleft_kept = sorted(f"{k} ({m['licence']})" for k, m in kept.items() if k not in withheld and restricted(m["licence"]))
-    check(not copyleft_kept, f"kept voices under a share-alike/non-commercial licence: {', '.join(copyleft_kept)}; "
+    check(not copyleft_kept, f"kept voices under a share-alike/non-commercial/no-derivatives licence: {', '.join(copyleft_kept)}; "
                              "no such voice ships (#253, #254)")
     missing = sorted(k for k in list(keys) + list(kept) if k not in rows)
     check(not missing, f"no row in data-curator's {config['attribution_table']} for {', '.join(missing)}; "

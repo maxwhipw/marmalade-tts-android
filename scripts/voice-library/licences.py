@@ -1,10 +1,17 @@
 """Which voice licences may ship (#254).
 
-Max, 2026-11-21: no share-alike voice ships, as a reference recording or as a
-cloned voice: CC BY-SA, NC, NC-SA or any other copyleft. Cloning one donor
-isn't transformative, so the licence follows the voice and its speech.
-Non-commercial and research-only terms are out too. data-curator blocked the
-190 share-alike voices in its library (its f8cc988).
+Three reasons keep a licence out, each from a different source:
+  - Share-alike and other copyleft (CC BY-SA, NC-SA, GPL, ODbL): Max's ruling,
+    2026-11-21 (#253). No such voice ships, as a reference recording or as a
+    cloned voice: cloning one donor isn't transformative, so the licence
+    follows the voice and its speech. data-curator blocked those 190 voices.
+  - Non-commercial and research-only terms (CC BY-NC, ...): not that ruling,
+    but the project's long-standing practice of shipping only material that
+    allows commercial use (MMS-TTS and the NC Piper bases were left out for
+    it). data-curator lists its NC voices as pending-max with commercial=false;
+    this rule keeps them out until Max says otherwise.
+  - No-derivatives (CC BY-ND, #254): every shipped clip is edited (trimmed,
+    level-adjusted, resampled, encoded into a latent), which ND forbids.
 
 Used by sync_library.py (it refuses to ship such a voice, #253), pre_upload_check.py
 and release-smoke (both fail while one ships, #254). The app's unit gate mirrors
@@ -13,17 +20,17 @@ it in ShareAlikeVoicesTest; change both together. Standard library only.
 import re
 from pathlib import Path
 
-# Licence-name tokens that mean share-alike, non-commercial or copyleft: CC's
-# SA and NC elements, the GPL family, ODbL (a share-alike database licence).
-_TOKENS = {"SA", "NC", "GPL", "LGPL", "AGPL", "ODBL"}
-_WORDS = re.compile(r"(?i)share[- ]?alike|non[- ]?commercial|copyleft|research[- ](use[- ])?only")
+# Licence-name tokens that keep a voice out: CC's SA, NC and ND elements, the GPL
+# family, ODbL (a share-alike database licence).
+_TOKENS = {"SA", "NC", "ND", "GPL", "LGPL", "AGPL", "ODBL"}
+_WORDS = re.compile(r"(?i)share[- ]?alike|\bnon[- ]?commercial|\bno[- ]?deriv|copyleft|research[- ](use[- ])?only")
 
 
 def restricted(licence):
     """True when a voice under `licence` (a licence name or id as data-curator's manifests, config.json,
-    VoiceLibraryData.kt or LICENSES/pocket-voices.md write it) may not ship: share-alike, non-commercial
-    or copyleft. "CC BY-SA 4.0", "CC-BY-NC-SA-4.0", "GPL-3.0-or-later" are; "CC BY 4.0", "CC0 1.0" and
-    "Apache-2.0" aren't."""
+    VoiceLibraryData.kt or LICENSES/pocket-voices.md write it) may not ship: share-alike or copyleft,
+    non-commercial or research-only, or no-derivatives. "CC BY-SA 4.0", "CC-BY-NC-SA-4.0", "CC BY-ND 4.0",
+    "GPL-3.0-or-later" are; "CC BY 4.0", "CC0 1.0" and "Apache-2.0" aren't."""
     if not licence:
         return False
     tokens = {t.upper() for t in re.split(r"[^A-Za-z0-9]+", licence) if t}

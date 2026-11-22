@@ -73,8 +73,9 @@ def label(bundles: dict[str, Bundle], name: str) -> str:
 
 
 def copyleft_shipped(repo: Path) -> dict[str, str]:
-    """Voices the build ships under a share-alike, non-commercial or copyleft licence (#254; Max,
-    2026-11-21: none may ship), key -> where it's listed; empty for a clean build."""
+    """Voices the build ships under a licence that can't ship (#254, licences.py: share-alike by Max's
+    2026-11-21 ruling, non-commercial by the project's commercial-use practice, no-derivatives),
+    key -> where it's listed; empty for a clean build."""
     return shipped_restricted(repo)
 
 
