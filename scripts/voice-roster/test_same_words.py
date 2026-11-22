@@ -413,7 +413,7 @@ class AltTest(unittest.TestCase):
 
     def test_push(self):
         base, cand = self.base(), self.base("mucky", latent=False)
-        out = SW.push_entries([base, cand, self.base("thorsten")], [[0, 2]], "s" * 64)
+        out = SW.push_entries([base, cand, self.base("paola")], [[0, 2]], "s" * 64)
         [p] = out
         self.assertEqual((p["key"], p["alt_of"], p["alt"]), ("kerstin~push", "kerstin", {"kind": "push", "alpha": SW.PUSH_VOICES["kerstin"]}))
         self.assertEqual(p["voice"]["push"], {"alpha": 1.5, "latents_sha256": "s" * 64, "index": [[0, 2]]})
