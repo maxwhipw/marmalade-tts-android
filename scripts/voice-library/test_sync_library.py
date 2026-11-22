@@ -135,6 +135,16 @@ class SyncRunTest(SyncFixture):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("skipped bert", r.stdout)
 
+    def test_a_share_alike_voice_stops_the_sync(self):
+        # #253: no CC BY-SA or NC-SA voice ships, even when ready and with consent.
+        for licence in ("CC BY-SA 4.0", "CC-BY-NC-SA-4.0"):
+            with self.subTest(licence=licence):
+                r = self.sync([manifest("anna"), {**manifest("bert"), "licence": licence}], CONSENTED)
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn("bert: licence", r.stderr)
+                self.assertIn("share-alike", r.stderr)
+                self.assertFalse(self.out.exists(), "nothing is written")
+
 
 
 CONSENTED = consent({"some-tts-corpus": {"confidence": "high"}})

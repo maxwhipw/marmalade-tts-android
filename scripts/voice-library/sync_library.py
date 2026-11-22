@@ -16,7 +16,8 @@ this, then build_latents.py on the build machine (the voices ride in the APK
 since #203; the engine downloads don't change), then commit what both wrote.
 config.json maps licence strings to the app's licence ids and lists ready
 voices the app can't ship yet (the app must carry every voice's licence text);
-an unknown licence stops the sync.
+an unknown licence stops the sync, and so does a share-alike one (#253: no
+CC BY-SA or NC-SA voice ships).
 
 Every voice that ships needs an entry in data-curator's library/consent.json
 (by its record, or a per-voice override; the curator's rule, 2026-11-11): the
@@ -74,6 +75,9 @@ KEY = re.compile(r"^[a-z0-9_]+$")
 SHA = re.compile(r"^[0-9a-f]{64}$")
 LANG = re.compile(r"^[a-z]{2,3}$")
 REGION = re.compile(r"^([A-Z]{2}|[0-9]{3})$")
+# #253 (Max, 2026-11-21): no share-alike voice ships. A voice made from a recording carries the
+# recording's licence into its speech, so CC BY-SA and NC-SA recordings can't be voices.
+SHARE_ALIKE = re.compile(r"\bSA\b|(?i:share[- ]?alike)")
 
 
 def check(ok, message):
@@ -202,6 +206,8 @@ def main():
         check(m["clip_path"].startswith("build-host:"), f"{key}: clip_path {m['clip_path']!r}")
         check(LANG.match(m["language"]), f"{key}: language {m['language']!r}")
         check(m["gender"] in ("female", "male", "unknown"), f"{key}: gender {m['gender']!r}")
+        check(not SHARE_ALIKE.search(m["licence"]),
+              f"{key}: licence {m['licence']!r} is share-alike, and no share-alike voice ships (#253); data-curator blocks it")
         lic = config["licences"].get(m["licence"])
         if lic is None:
             sys.exit(f"{key}: licence {m['licence']!r} isn't in config.json; add it or exclude the voice")

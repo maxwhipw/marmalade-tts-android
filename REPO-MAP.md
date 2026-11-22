@@ -733,6 +733,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   voices left as share-alike in #253, never released, and the mechanism went
   with them; revert #253's "Remove the #206 language-exclusion mechanism"
   commit if a voice a language can't speak turns up. Evidence: Forgejo #206.
+  **No share-alike voice ships** (Max, 2026-11-21, #253): a clone carries its
+  recording's licence into its speech, so `ShareAlikeVoicesTest` fails on any
+  shipped voice (library, kept or own) licensed CC BY-SA or NC-SA, and
+  `sync_library.py` stops on one. data-curator marks them `blocked`.
 - **Shared voice latents** (#203, #202's option A; `engine/pocket/PocketVoiceLatents.kt`):
   every Pocket language's `mimi_encoder` ends in a bias-free
   `MatMul(latent, W)`, W the language's `[32, 1024]` speaker projection
