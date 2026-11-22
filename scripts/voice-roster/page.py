@@ -5,12 +5,22 @@ The page reads results.json and audio/ next to it (OUT_HTML's folder + voice-ros
 only writes the HTML shell with the run's facts; all the views are built in the browser. Max's
 verdicts save to the labs state API, key `voice-roster` (~/labs/_state/voice-roster.json).
 
-usage: page.py RESULTS_JSON OUT_HTML
+Voices whose data-curator manifest licence can't ship (#254, scripts/voice-library/licences.py:
+share-alike, non-commercial or no-derivatives) are written into the page, which leaves them out, so a
+page rebuilt on an older results.json drops them without a rerun. Max's verdicts on them stay in the
+state file. Other `blocked` voices stay listed (Max keeps likely-minor voices like Mary visible).
+
+usage: page.py RESULTS_JSON OUT_HTML [LIBRARY]   (LIBRARY: data-curator's library/, the default below)
 """
 import html
 import json
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "voice-library"))
+from licences import restricted  # noqa: E402
+
+LIBRARY = Path.home() / "coding/data-curator/library"
 
 PAGE = r"""<!doctype html>
 <html lang="en">
@@ -128,6 +138,7 @@ textarea.note2{width:100%;min-height:60px;background:#0d0b09;border:1px solid va
 const DATA_URL = "voice-roster-lab/results.json";
 const AUDIO = "voice-roster-lab/audio/";
 const STATE_URL = "/_state/voice-roster.json";
+const LICENCE_OUT = new Set(__LICENCE_OUT__);   // licence can't ship (#254, licences.py) when the page was written: not candidates
 const LS = "voice-roster-state";
 let R, ENG, VOICES, PAIRS, SENT, TAKES;
 const ui = {engine: "all", status: "all", missing: false, offered: false, sort: "name", open: null, openEngine: null,
@@ -357,7 +368,7 @@ function method() {
   const rc = (R.route_check || []).map(r => `${esc(r.voice)} ${typeof r.relative_max_difference === "number" ? r.relative_max_difference.toExponential(1) : esc(r.relative_max_difference)}`).join(", ");
   $("#method").innerHTML = `<div class="note">Desktop renders through a port of the app's Pocket engine at <b>temperature ${pl.temperature} (the app's default)</b>, seed ${pl.seed} for every request, one sentence per request. The phone samples with another random generator, so a take is the app's in kind, not sample for sample.</div>
   <details class="phase"><summary><h2>Details</h2></summary><div class="inner">
-  <p class="why"><b>Voices.</b> Every voice the app carries in code: the library voices, Alba, the Japanese and Hindi own voices, and the withheld ones. A voice with an APK latent speaks from it (latent × each download's speaker projection), as in the app. A withheld voice has no latent, so its clip goes through English Pocket's v34 encoder, cut before its projection like the latent builder${rc ? ` (that cut reproduces APK latents to ${rc})` : ""}. Status: <b>clear</b> = data-curator ready; <b>held</b> = waiting on Max's consent review; <b>withheld</b> = config.json withheld.</p>
+  <p class="why"><b>Voices.</b> Every voice the app carries in code: the library voices, Alba, the Japanese and Hindi own voices, and the withheld ones. A voice with an APK latent speaks from it (latent × each download's speaker projection), as in the app. A withheld voice has no latent, so its clip goes through English Pocket's v34 encoder, cut before its projection like the latent builder${rc ? ` (that cut reproduces APK latents to ${rc})` : ""}. Status: <b>clear</b> = data-curator ready; <b>held</b> = waiting on Max's consent review; <b>withheld</b> = config.json withheld. Voices whose licence can't ship (share-alike, non-commercial or no-derivatives, #254) aren't listed.</p>
   <p class="why"><b>Engines.</b> The downloads the app's catalog names today (v35 Pocket for 9 languages, Small Pocket 7M), every voice on every engine, including pairs the app hides today (dashed tiles).</p>
   <p class="why"><b>Words wrong.</b> Whisper large-v3 for the European languages and 7M, Kana Whisper for Japanese (reading-level error on katakana), Nemotron 3.5 streaming for Hindi; the best match among the model text, the typed source and a few written variants counts. The pair's number is the mean over its 3 sentences.</p>
   <p class="why"><b>Identity.</b> Cosine similarity of each render to the voice's own clip, with ECAPA-TDNN and WavLM-SV. Every model scores another language lower for everyone, so a raw number isn't comparable across engines. Two relative numbers instead: the <b>margin</b> over the nearest other library voice of the same gender (above 0 = the render is nearer its own clip than any other voice's) with the own clip's <b>rank</b>, and the <b>gap</b> from the same voice on its own language's engine (or its best engine, for a language with no engine).</p>
@@ -376,7 +387,8 @@ function render() {
 
 (async function () {
   R = await (await fetch(DATA_URL, {cache: "no-store"})).json();
-  ENG = R.engines; SENT = R.sentences; TAKES = R.takes; PAIRS = R.pairs;
+  R.voices = R.voices.filter(v => !LICENCE_OUT.has(v.key));
+  ENG = R.engines; SENT = R.sentences; TAKES = R.takes; PAIRS = R.pairs.filter(p => !LICENCE_OUT.has(p.voice));
   VOICES = Object.fromEntries(R.voices.map(v => [v.key, v]));
   $("#tErr").value = ui.err; $("#tMar").value = ui.mar;
   ["tErr", "tMar", "tModel"].forEach(id => $("#" + id).oninput = render);
@@ -389,8 +401,21 @@ function render() {
 """
 
 
+def licence_out(keys, library):
+    """The keys whose data-curator manifest licence can't ship (#254; `licence`, else `license`)."""
+    out = []
+    for k in keys:
+        f = Path(library) / "voices" / f"{k}.json"
+        m = json.loads(f.read_text()) if f.is_file() else {}
+        if restricted(m.get("licence") or m.get("license")):
+            out.append(k)
+    return sorted(out)
+
+
 def main():
     res = json.loads(Path(sys.argv[1]).read_text())
+    gone = licence_out([v["key"] for v in res["voices"]], sys.argv[3] if len(sys.argv) > 3 else LIBRARY)
+    res["voices"] = [v for v in res["voices"] if v["key"] not in gone]
     p = res["plan"]
     meta = (f"temperature <b>{p['temperature']}</b> (app default) · seed {p['seed']}<br>"
             f"{len(res['voices'])} voices · {len(res['engines'])} engines · {len(res['takes'])} takes<br>"
@@ -400,8 +425,9 @@ def main():
     clips = {v["key"]: v["clip"]["sha256"] for v in res["voices"] if v.get("clip")}
     sha = clips.get("stephen") or next(iter(clips.values()))
     first = f"voice-roster-lab/audio/ref-{sha[:20]}.opus"
-    Path(sys.argv[2]).write_text(PAGE.replace("__META__", meta).replace("__FIRST_AUDIO__", first))
-    print("wrote", sys.argv[2])
+    Path(sys.argv[2]).write_text(PAGE.replace("__META__", meta).replace("__FIRST_AUDIO__", first)
+                                 .replace("__LICENCE_OUT__", json.dumps(gone)))
+    print("wrote", sys.argv[2], f"(left out, licence can't ship: {', '.join(gone)})" if gone else "")
 
 
 if __name__ == "__main__":

@@ -15,14 +15,19 @@ upload. It never uploads: it prints the `gh` commands for whoever has his yes.
      (config.json's `withheld`) and no forbidden VCTK recording is among them,
      and each one's recording is the one library.json or config.json's `kept`
      names.
-  4. Each staged Pocket archive: its sha256 matches SHA256SUMS, the release's
+  4. No shipped voice is share-alike or copyleft (Max's ruling, 2026-11-21),
+     non-commercial (the project ships commercial-use material only) or
+     no-derivatives (#254; licences.py), by the licence table
+     (LICENSES/pocket-voices.md) and the in-app licence screen's data
+     (VoiceLibraryData.kt).
+  5. Each staged Pocket archive: its sha256 matches SHA256SUMS, the release's
      sizes.json equals bundles.json, the catalog (PocketBundleReleases.kt)
      names it with that sha256 and size, and inside it: no voices, embeddings
      or encoder (a v35 download carries none), bundle.json names the speaker
      projection, and that projection is the one the APK's latents were checked
      against (latents.json), so every voice comes out as built.
-  5. Each --pack archive matches its VoicePackCatalog entry (sha256, size).
-  6. With --remote: every catalog download is on the GitHub releases
+  6. Each --pack archive matches its VoicePackCatalog entry (sha256, size).
+  7. With --remote: every catalog download is on the GitHub releases
      (read-only `gh release view`), except the staged ones still to upload.
      After the upload, rerun with --uploaded: then nothing may be missing.
 
@@ -40,6 +45,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 from build_bundles import FORBIDDEN  # noqa: E402
+from licences import shipped_restricted  # noqa: E402
 
 REPO = "maxwhipw/marmalade-tts-android-engines"
 INSTALL = ROOT / "app/src/main/java/app/marmalade/tts/install"
@@ -134,6 +140,16 @@ def check_latents(r, latents, config, library):
         r.fail(f"latents whose recording isn't the one library.json/kept names: {', '.join(wrong)}")
     if not (withheld or forbidden or wrong):
         r.ok(f"{len(voices)} voice latents: none withheld, no VCTK clip, every recording as named")
+
+
+def check_licences(r, root=ROOT):
+    """#254: no voice the app ships is under a share-alike, non-commercial or no-derivatives licence (licences.py)."""
+    bad = shipped_restricted(root)
+    for key, where in bad.items():
+        r.fail(f"{key} ships under a licence that can't ship ({where}): share-alike, non-commercial or "
+               "no-derivatives (licences.py); retire or remove it and resync")
+    if not bad:
+        r.ok("no shipped voice is share-alike, non-commercial or no-derivatives (pocket-voices.md, VoiceLibraryData.kt)")
 
 
 def check_withdrawals(r, curator):
@@ -276,12 +292,14 @@ def main():
     check_library(r, a.curator, a.ref, config["recording_overrides"])
     print("3. The APK's voice latents")
     check_latents(r, latents, config, json.loads((HERE / "library.json").read_text()))
-    print(f"4. Staged Pocket archives ({a.release})")
+    print("4. Shipped voices' licences")
+    check_licences(r)
+    print(f"5. Staged Pocket archives ({a.release})")
     check_pocket(r, a.release, pocket, bundles, latents)
-    print("5. Voice packs")
+    print("6. Voice packs")
     check_packs(r, packs, pack_cat)
     if a.remote or a.uploaded:
-        print("6. On GitHub now")
+        print("7. On GitHub now")
         wanted = {}
         for file, _, _ in pocket[1].values():
             wanted.setdefault(pocket[0], set()).add(file)
