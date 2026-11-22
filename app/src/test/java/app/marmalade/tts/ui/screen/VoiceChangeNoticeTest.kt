@@ -251,34 +251,11 @@ class VoiceChangeNoticeTest {
         assertEquals("stray", shown?.lines?.single()?.voiceName)
     }
 
-    // -- #206: a voice one language can't speak --------------------------------
-
-    private val hiJessica = PocketLanguages.HINDI.voiceId("jessica")
-    private val hiCamille = PocketLanguages.HINDI.voiceId("camille")
-
-    @Test
-    fun `a move off a language's excluded voice is told as that, not as a removal`() {
-        val shown = notice(listOf(RetiredVoiceMove("Hindi", hiJessica, hiCamille)), listOf(alias("Hindi", hiCamille)))
-        assertEquals(setOf(VoiceChangeReason.LANGUAGE), shown?.reasons)
-        assertEquals(R.string.voice_change_title_language, titleRes(shown!!.reasons))
-        assertEquals(listOf(R.string.voice_change_body_language), bodyRes(shown.reasons))
-    }
-
-    @Test
-    fun `with a removal on the card too, it keeps the removal's title and says both`() {
-        val moves = listOf(RetiredVoiceMove("Hindi", hiJessica, hiCamille), RetiredVoiceMove("Reading", azelma, mary))
-        val shown = notice(moves, listOf(alias("Hindi", hiCamille), alias("Reading", mary)))
-        assertEquals(setOf(VoiceChangeReason.LANGUAGE, VoiceChangeReason.REMOVED), shown?.reasons)
-        assertEquals(R.string.voice_change_title, titleRes(shown!!.reasons))
-        assertEquals(listOf(R.string.voice_change_body, R.string.voice_change_body_language), bodyRes(shown.reasons))
-    }
-
     @Test
     fun `a removal alone reads as before`() {
         val shown = notice(listOf(RetiredVoiceMove("Reading", azelma, mary)), listOf(alias("Reading", mary)))
         assertEquals(setOf(VoiceChangeReason.REMOVED), shown?.reasons)
-        assertEquals(R.string.voice_change_title, titleRes(shown!!.reasons))
-        assertEquals(listOf(R.string.voice_change_body), bodyRes(shown.reasons))
+        assertEquals(listOf(R.string.voice_change_body), bodyRes(shown!!.reasons))
     }
 
     // -- #235: a voice whose engine left the app --------------------------------
@@ -301,8 +278,7 @@ class VoiceChangeNoticeTest {
         val bella = RetiredKitten.voiceId("Bella")
         val shown = notice(listOf(RetiredVoiceMove(null, bella, mary)), emptyList(), defaultVoiceId = mary)
         assertEquals(setOf(VoiceChangeReason.ENGINE), shown?.reasons)
-        assertEquals(R.string.voice_change_title, titleRes(shown!!.reasons))
-        assertEquals(listOf(R.string.voice_change_body_engine), bodyRes(shown.reasons))
+        assertEquals(listOf(R.string.voice_change_body_engine), bodyRes(shown!!.reasons))
     }
 
     @Test
@@ -313,20 +289,13 @@ class VoiceChangeNoticeTest {
     }
 
     @Test
-    fun `with every reason on the card, the removal's title and one body line each, the removal's first`() {
+    fun `with both reasons on the card, one body line each, the removal's first`() {
         val moves = listOf(
-            RetiredVoiceMove("Hindi", hiJessica, hiCamille),
             RetiredVoiceMove("Kitten", RetiredKitten.voiceId("Leo"), stephen),
             RetiredVoiceMove("Reading", azelma, mary),
         )
-        val shown = notice(moves, listOf(alias("Hindi", hiCamille), alias("Kitten", stephen), alias("Reading", mary)))
-        assertEquals(setOf(VoiceChangeReason.LANGUAGE, VoiceChangeReason.ENGINE, VoiceChangeReason.REMOVED), shown?.reasons)
-        assertEquals(R.string.voice_change_title, titleRes(shown!!.reasons))
-        assertEquals(
-            listOf(R.string.voice_change_body, R.string.voice_change_body_engine, R.string.voice_change_body_language),
-            bodyRes(shown.reasons),
-        )
-        // An engine leaving beside a language's exclusion keeps the general title too.
-        assertEquals(R.string.voice_change_title, titleRes(setOf(VoiceChangeReason.ENGINE, VoiceChangeReason.LANGUAGE)))
+        val shown = notice(moves, listOf(alias("Kitten", stephen), alias("Reading", mary)))
+        assertEquals(setOf(VoiceChangeReason.ENGINE, VoiceChangeReason.REMOVED), shown?.reasons)
+        assertEquals(listOf(R.string.voice_change_body, R.string.voice_change_body_engine), bodyRes(shown!!.reasons))
     }
 }

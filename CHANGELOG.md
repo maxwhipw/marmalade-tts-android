@@ -31,7 +31,7 @@ are still under review, so the final voice set is settled before release.
   sentence, French voices often skipped it and Portuguese voices often stopped
   right after it (#195).
 - **Every Pocket voice in every language** (#175): English Pocket and all
-  eight Pocket languages share one set of voices (70 today, from 22
+  eight Pocket languages share one set of voices (64 today, from 20
   languages); which of them ship is decided by the consent check (#214)
   before release. Each language lists its native speakers
   first, then speakers of other languages with its accent (#184: German
@@ -134,11 +134,11 @@ are still under review, so the final voice set is settled before release.
   voice. The built-in voices were rebuilt with it, and a voice you clone from
   your own recording gets the same treatment.
 - **Voice previews start at once** (#204): the app now includes a short
-  recording of every voice saying its preview line (647 voices, about 4.2 MB),
+  recording of every voice saying its preview line (580 voices, about 3.7 MB),
   made by the app itself and watermarked like all on-device speech. Previewing
   a voice whose engine is installed plays the recording instead of loading
-  the engine. Voices without one (developer-mode voices, the withheld Jenny,
-  Ritsu and Rasa voices, and Jessica and Pierre on Hindi) preview as before.
+  the engine. Voices without one (developer-mode voices, and the withheld
+  Jenny, Ritsu and Rasa voices) preview as before.
 - **The app now always picks the number of ONNX threads itself**: the thread
   setting is gone from Advanced settings, and a number chosen there earlier is
   cleared on update. Tests showed more threads rarely make speech faster,
@@ -239,10 +239,12 @@ are still under review, so the final voice set is settled before release.
 - **The Norwegian voice pack (developer mode) is gone** (#160), for the same
   reason; a downloaded copy is deleted, and its voices move to a Pocket
   voice decided before release.
-- **Pocket Hindi no longer offers Jessica or Pierre** (#206): the Hindi model
-  comes out almost silent with these two voices, while every other language
-  speaks them as before. A Hindi alias or default voice on Jessica moves to
-  Camille, and one on Pierre to Erick, and the voices-changed card says why.
+- **No voice under a share-alike licence** (#253): a voice made from a
+  recording licensed CC BY-SA would carry that licence into the speech it
+  makes, so none ships. That takes out six voices added after 1.3.4 and never
+  released: Camille, Jessica and Pierre (French), Anil and Simla (Malayalam)
+  and ARTUR (Slovenian). A default voice or alias set to one of them on a
+  test build speaks with its engine's default voice.
 
 ### Fixed
 - **No "recently used" notification without use** (#240). Opening the app,

@@ -1,6 +1,5 @@
 package app.marmalade.tts.ui.screen
 
-import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.RetiredKitten
 import app.marmalade.tts.data.RetiredVoiceMove
 import app.marmalade.tts.data.VitsVoiceCatalog
@@ -23,9 +22,6 @@ data class VoiceChangeNotice(
 enum class VoiceChangeReason {
     /** The voice was retired everywhere (#160: made from people who never agreed). */
     REMOVED,
-
-    /** One language's model can't speak the voice (#206, [PocketLanguages.isExcluded]); it stays elsewhere. */
-    LANGUAGE,
 
     /**
      * The voice's engine left the app (#235): Kitten, and the VITS packs that
@@ -161,7 +157,6 @@ internal fun voiceChangeNotice(
         }
     val reasons = shown.mapTo(LinkedHashSet()) { (move, _) ->
         when {
-            PocketLanguages.isExcluded(move.from) -> VoiceChangeReason.LANGUAGE
             leftWithItsEngine(move.from) -> VoiceChangeReason.ENGINE
             else -> VoiceChangeReason.REMOVED
         }

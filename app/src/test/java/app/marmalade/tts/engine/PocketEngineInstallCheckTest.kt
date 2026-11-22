@@ -203,15 +203,19 @@ private fun layOutV35(dir: File) {
 }
 
 /**
- * #206: Pocket Hindi can't speak Jessica or Pierre, so a request naming either
- * on Hindi renders as its replacement there, not as the language's default;
- * every other language still speaks both.
+ * #253: the six share-alike voices (Camille, Jessica, Pierre, Anil, Simla,
+ * ARTUR) left the app before any release, with no replacement named. A
+ * saved default voice or alias on one of them (test phones, rc builds) has
+ * no row after the reseed, and renders with its engine's default voice
+ * ([PocketLanguages.defaultVoiceKeyFor]: Alba, or a language's first own
+ * voice).
  */
 @RunWith(RobolectricTestRunner::class)
-class PocketEngineLanguageExclusionTest {
+class PocketEngineRemovedVoiceTest {
 
     private val ctx: Context = ApplicationProvider.getApplicationContext()
-    private val engines = listOf(PocketLanguages.HINDI.engine, PocketLanguages.FRENCH.engine)
+    private val engines = listOf(PocketVoiceCatalog.ENGINE, PocketLanguages.FRENCH.engine, PocketLanguages.JAPANESE.engine)
+    private val removed = listOf("camille", "jessica", "pierre", "anil", "simla", "artur_g0911")
 
     @Before
     fun layOut() {
@@ -223,18 +227,16 @@ class PocketEngineLanguageExclusionTest {
         engines.forEach { File(ctx.filesDir, "engines/$it").deleteRecursively() }
     }
 
-    private fun engine(name: String) = PocketEngine(ctx, SettingsRepository(NoOpPreferencesDataStore), name)
-
     @Test
-    fun `Hindi renders Jessica and Pierre as their replacements, French as themselves`() {
-        val hi = engine(PocketLanguages.HINDI.engine)
-        assertEquals("camille", hi.voiceToRender("pocket-tts-hi:jessica"))
-        assertEquals("erick", hi.voiceToRender("pocket-tts-hi:pierre"))
-        assertFalse("jessica" in hi.installedVoiceKeys())
-        assertFalse("pierre" in hi.installedVoiceKeys())
-        val fr = engine(PocketLanguages.FRENCH.engine)
-        assertEquals("jessica", fr.voiceToRender("pocket-tts-fr:jessica"))
-        assertEquals("pierre", fr.voiceToRender("pocket-tts-fr:pierre"))
-        assertTrue("jessica" in fr.installedVoiceKeys())
+    fun `a saved voice that left the app renders as its engine's default`() {
+        for (name in engines) {
+            val engine = PocketEngine(ctx, SettingsRepository(NoOpPreferencesDataStore), name)
+            val default = PocketLanguages.defaultVoiceKeyFor(name)
+            assertTrue(name, default in engine.installedVoiceKeys())
+            for (key in removed) {
+                assertFalse("$name:$key", key in engine.installedVoiceKeys())
+                assertEquals("$name:$key", default, engine.voiceToRender("$name:$key"))
+            }
+        }
     }
 }

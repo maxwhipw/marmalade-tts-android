@@ -71,7 +71,7 @@ def small_pocket(src):
 
 
 def language_blocks(src):
-    """language code -> {"engine", "excluded": [keys], "own": [(key, name, gender)]} from PocketLanguages.kt."""
+    """language code -> {"engine", "own": [(key, name, gender)]} from PocketLanguages.kt."""
     out = {}
     parts = re.split(r"PocketLanguage\(\s*", src)[1:]
     for p in parts:
@@ -80,7 +80,6 @@ def language_blocks(src):
             continue
         out[m.group(1)] = {
             "engine": m.group(2),
-            "excluded": re.findall(r'PocketVoiceExclusion\("(\w+)"', p),
             "own": re.findall(r'PocketOwnVoice\("(\w+)", "([^"]+)", (?:"(\w+)"|null)', p),
         }
     return out
@@ -166,7 +165,7 @@ def build_voices(library, config, latents, manifests, names, langs):
     return voices
 
 
-def offered(voice, engine, config, langs):
+def offered(voice, engine, config):
     """Does the app offer this voice on this engine today (SharedVoices.forEngine, SmallPocket.voices)?"""
     key, withheld = voice["key"], config.get("withheld", {})
     if key in withheld:
@@ -174,11 +173,10 @@ def offered(voice, engine, config, langs):
     kept = config.get("kept", {}).get(key)
     if engine["id"] == "en-small":
         # English Pocket's offered voices that have a shared latent.
-        return bool(voice["latent"]) and offered(voice, {"id": "en", "engine": "pocket-tts-en"}, config, langs)
+        return bool(voice["latent"]) and offered(voice, {"id": "en", "engine": "pocket-tts-en"}, config)
     if kept is not None:
         return engine["engine"] in kept.get("bundles", [])
-    lang = langs.get(engine["id"])
-    return not (lang and key in lang["excluded"])
+    return True
 
 
 # -- engines -----------------------------------------------------------------------------------------
@@ -265,7 +263,7 @@ def main():
         want = a.engines.split(",")
         engines = [e for e in engines if e["id"] in want]
     for v in voices:
-        v["offered"] = {e["id"]: offered(v, e, config, langs) for e in engines}
+        v["offered"] = {e["id"]: offered(v, e, config) for e in engines}
     jobs = build_jobs(voices, engines, sentences, ENCODER["sha256"])
     if a.voices:
         want = set(a.voices.split(","))

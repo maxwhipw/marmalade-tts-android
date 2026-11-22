@@ -27,7 +27,8 @@ because its pauses can't be measured (aurelie, zerocool).
 `v33-en-candidates.json`: the English default-voice candidates, five seeds
 each, plus renders from trimmed reference clips (`+trim`: every silence in the
 clip cut to 200 ms; `+edges`: only the leading and trailing silence).
-`v33-en-all.json`: all 71 voices of the bundle, one seed each.
+`v33-en-all.json`: all 71 voices of the bundle, one seed each; the six
+share-alike voices have since left the app and the file (#253), so 65 remain.
 
 | voice | between sentences, median / p90 | longest pause | silence | syllables/s | reference silent |
 |---|---|---|---|---|---|

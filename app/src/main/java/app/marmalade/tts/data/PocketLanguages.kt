@@ -35,9 +35,6 @@ import app.marmalade.tts.data.db.VoiceMeta
  * @property upstream   The checkpoint's language name (Kyutai's `languages/<upstream>/`).
  * @property ownVoices  This engine's own voices (#172), the first being its
  *                      default; empty for Kyutai's languages, whose default is Alba.
- * @property excludedVoices Shared voices this language's model can't speak
- *                      (#206): not offered on this engine, and retired on it
- *                      to their replacement ([retiredVoices]).
  * @property shortOpeningsApart Whether a 1–2 word sentence that would start a
  *                      chunk ("Bonjour.") is a chunk of its own (#195,
  *                      [app.marmalade.tts.engine.PocketEngine.pocketOuterChunks]):
@@ -58,7 +55,6 @@ data class PocketLanguage(
     val upstream: String,
     val ownVoices: List<PocketOwnVoice> = emptyList(),
     val shortOpeningsApart: Boolean = false,
-    val excludedVoices: List<PocketVoiceExclusion> = emptyList(),
     val endsOnFirstEos: Boolean = false,
 ) {
     /** The UI name, a proper noun like "Pocket TTS German" (#85): never translated. */
@@ -75,15 +71,11 @@ data class PocketLanguage(
     /**
      * [PocketVoiceCatalog.retiredVoices] under this engine's ids (#160: the
      * VCTK voices were offered in every language), so a German alias on
-     * Azelma moves to German Mary; none for an engine with [ownVoices]. Plus
-     * each of [excludedVoices] → its replacement (#206).
+     * Azelma moves to German Mary; none for an engine with [ownVoices].
      */
     val retiredVoices: Map<String, String>
-        get() {
-            val vctk = if (ownVoices.isNotEmpty()) emptyMap() else PocketVoiceCatalog.retiredVoices.entries.associate { (from, to) ->
-                voiceId(from.substringAfter(':')) to voiceId(to.substringAfter(':'))
-            }
-            return vctk + excludedVoices.associate { voiceId(it.key) to voiceId(it.replacement) }
+        get() = if (ownVoices.isNotEmpty()) emptyMap() else PocketVoiceCatalog.retiredVoices.entries.associate { (from, to) ->
+            voiceId(from.substringAfter(':')) to voiceId(to.substringAfter(':'))
         }
 
     /** The offered voices as this engine's rows, best-suited first ([SharedVoices.forEngine]). */
@@ -109,20 +101,6 @@ data class PocketLanguage(
     /** The UI name for [voiceKey]. */
     fun displayNameFor(voiceKey: String): String = PocketVoiceCatalog.displayNameFor(voiceKey)
 }
-
-/**
- * A shared voice a Pocket language's model can't speak (#206: Saryps Labs'
- * Hindi goes near-silent on Jessica and Pierre, while every other language
- * speaks them): the engine doesn't offer [key], and a row, alias or default
- * voice on it moves to [replacement], a voice the engine offers, of the same
- * gender. [reason] says why, with the issue that measured it. The voice stays
- * on every other engine.
- */
-data class PocketVoiceExclusion(
-    val key: String,
-    val replacement: String,
-    val reason: String,
-)
 
 /**
  * A voice of its own in a community Pocket language (#172): a consented
@@ -165,11 +143,6 @@ object PocketLanguages {
             PocketOwnVoice("rasa_female", "Rasa Female", "female", RASA_CREDIT, "a5d90a7a84f48327f7ccc939d25c3ec9e0a94691f86d6820a68831e9710f1bfe"),
             PocketOwnVoice("rasa_male", "Rasa Male", "male", RASA_CREDIT, "418d4c5db8b4adec14c2be92faf5eb796b5a4b5966d40562cc8d53cfd1ea9687"),
         ),
-        // Each to another French speaker of the same gender who speaks Hindi reliably.
-        excludedVoices = listOf(
-            PocketVoiceExclusion("jessica", "camille", HINDI_SILENT),
-            PocketVoiceExclusion("pierre", "erick", HINDI_SILENT),
-        ),
     )
 
     /**
@@ -199,14 +172,6 @@ object PocketLanguages {
 
     fun byEngine(engine: String): PocketLanguage? = all.firstOrNull { it.engine == engine }
 
-    /** The keys [engine] doesn't offer ([PocketLanguage.excludedVoices]); empty for English Pocket. */
-    fun excludedKeys(engine: String): Set<String> =
-        byEngine(engine)?.excludedVoices?.mapTo(HashSet()) { it.key }.orEmpty()
-
-    /** Whether [voiceId] (`engine:key`) is a voice its language excludes (#206), not one retired everywhere. */
-    fun isExcluded(voiceId: String): Boolean =
-        voiceId.substringAfter(':') in excludedKeys(voiceId.substringBefore(':'))
-
     /** The default voice key of any Pocket [engine]: a language's own, else English Pocket's Alba. */
     fun defaultVoiceKeyFor(engine: String): String =
         byEngine(engine)?.defaultVoiceKey ?: PocketVoiceCatalog.DEFAULT_VOICE_ID.substringAfter(':')
@@ -230,14 +195,6 @@ object PocketLanguages {
      */
     fun isPocket(engine: String): Boolean = engine == PocketVoiceCatalog.ENGINE || engine in engineNames
 }
-
-/**
- * #206: off-device, every seed of the Hindi preview line rendered near-silent
- * (−37 to −43 dBFS, no end of speech), and even at expressiveness 0.7 one take
- * in ten to three in ten still did; the other 69 voices and these two on every
- * other language were fine.
- */
-private const val HINDI_SILENT = "near-silent on Pocket Hindi (#206)"
 
 /** Rasa's two Hindi voice artists, through Indic Tiny TTS's samples (#172). */
 private val RASA_CREDIT = VoiceCredit(source = "Rasa (AI4Bharat), via Indic Tiny TTS", license = "CC BY 4.0")

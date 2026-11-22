@@ -57,9 +57,6 @@ data class VoiceNotice(val source: String, val change: String?)
  *    offered on their own engine until the library lists them as ready, which
  *    then makes them everyone's.
  *
- * A language's model that can't speak a voice excludes it
- * ([PocketLanguage.excludedVoices], #206): that engine doesn't offer it.
- *
  * An engine lists only the voices its download carries (`PocketVoiceFiles`):
  * the catalog says what Pocket offers, the disk what this phone has.
  *
@@ -133,8 +130,7 @@ object SharedVoices {
         val language = languageOf(engine)
         val related = VoiceLibraryData.relatedLanguages[language].orEmpty()
         val featured = VoiceLibraryData.featured[language]
-        val excluded = PocketLanguages.excludedKeys(engine)
-        return all.filter { (it.engines == null || engine in it.engines) && it.key !in excluded }.sortedWith(
+        return all.filter { it.engines == null || engine in it.engines }.sortedWith(
             compareBy<SharedVoice>(
                 {
                     when {

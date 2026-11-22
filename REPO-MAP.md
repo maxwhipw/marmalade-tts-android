@@ -726,26 +726,24 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   recordings the app names, in `latents.json`, so a resync without a latents
   rebuild fails the gate; every engine's default voice has a latent unless
   withheld; every latent voice has a notice).
-  **Language exclusions** (#206): a voice one language's model can't speak
-  goes in that `PocketLanguage`'s `excludedVoices` (key, same-gender
-  replacement, reason with the issue). `SharedVoices.forEngine` drops it on
-  that engine only, `PocketLanguage.retiredVoices` retires it there to the
-  replacement (so `allRetirements` moves aliases and the default voice, and
-  the reseed's prune keeps the row until then), `PocketEngine.voiceToRender`
-  maps a direct request the same way, and the voices-changed card tells the
-  move as a language fit (`VoiceChangeReason.LANGUAGE`), not a consent
-  removal. Today: Hindi Jessica → Camille, Pierre → Erick. Saryps Labs'
-  Hindi falls into near-silence with no EOS on those two clips at every
-  temperature (worse at low ones; a crop of the clip's first ~6 s speaks), so
-  it's model × voice, not our pipeline; the evidence is on Forgejo #206 and
-  the repro scripts in hub `~/coding/scratch/c206/`.
+  **Language exclusions** (#206, removed in #253): Saryps Labs' Hindi went
+  near-silent on Jessica and Pierre, so Hindi excluded them (a
+  `PocketVoiceExclusion` per voice, retired there to a same-gender voice,
+  told on the voices-changed card as `VoiceChangeReason.LANGUAGE`). Both
+  voices left as share-alike in #253, never released, and the mechanism went
+  with them; revert #253's "Remove the #206 language-exclusion mechanism"
+  commit if a voice a language can't speak turns up. Evidence: Forgejo #206.
+  **No share-alike voice ships** (Max, 2026-11-21, #253): a clone carries its
+  recording's licence into its speech, so `ShareAlikeVoicesTest` fails on any
+  shipped voice (library, kept or own) licensed CC BY-SA or NC-SA, and
+  `sync_library.py` stops on one. data-curator marks them `blocked`.
 - **Shared voice latents** (#203, #202's option A; `engine/pocket/PocketVoiceLatents.kt`):
   every Pocket language's `mimi_encoder` ends in a bias-free
   `MatMul(latent, W)`, W the language's `[32, 1024]` speaker projection
   (`val_419`), and the rest of the encoder carries the same weights in all
   nine (Hindi's and Japanese's exports fold a few reshape shapes into
   constants). So the APK carries each voice once as a `[frames, 32]` float32
-  latent (`assets/pocket-voices/latents.bin`, 75 voices 1.2 MB; key → offset
+  latent (`assets/pocket-voices/latents.bin`, 69 voices, 1.1 MB; key → offset
   and frames in the generated `PocketVoiceLatentsData.kt`), and a v35
   download only its W (`speaker_proj.npy`, 128 KB; no `voices/`,
   `voice_cache/` or encoder; `bundle.json` has no `predefined_voices` and
@@ -1347,7 +1345,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     (`PocketVoiceFiles.presentKeys(dir, keys)`), credits and names
     (`PocketLanguage.creditFor` / `displayNameFor`), and
     `TtsLocales.pocketVoiceKeyOf` returns null for them (no twin voice to
-    keep). `retiredVoices` holds only their language exclusions (#206).
+    keep). `retiredVoices` is empty for them.
     - **Bundles** (tooling kept in `~/coding/scratch/c172/tools/` on the
       hub, `build_bundle.py`, run on the build machine): re-exported from the safetensors with KevinAHM's
       exporter (the #68 recipe, `--exact` fails at 2e-6 on the encoder, the
@@ -3165,7 +3163,7 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   `VoiceSampleSet.voices` (every engine neither developer-only nor
   F-Droid-only, released packs only, no Pocket voice without an APK latent,
   i.e. none `scripts/voice-library/config.json` withholds, minus `EXCLUDED`
-  (Hindi Jessica and Pierre, #206) and `EXCLUDED_PACKS` (Jenny (Dioco), retired since #235), each
+  (empty today) and `EXCLUDED_PACKS` (Jenny (Dioco), retired since #235), each
   with its reason); others preview live. `VoiceSamplesTest` recomputes the set
   from config.json, and `render.py encode` refuses a withheld voice. The
   licence screen credits each voice's samples in that voice's own entry

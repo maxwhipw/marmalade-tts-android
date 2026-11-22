@@ -8,7 +8,7 @@ internal object VoiceLibraryData {
     const val SOURCE_COMMIT: String = "4d8558e"
 
     /** Changes with any shipped voice, retirement or the ordering; a new value reseeds the voice rows. */
-    const val FINGERPRINT: String = "6012c9619f2d3252"
+    const val FINGERPRINT: String = "9a9e0787cba9c26e"
 
     /** The ready voices, by speaker language, then name. */
     val voices: List<SharedVoice> = listOf(
@@ -42,11 +42,8 @@ internal object VoiceLibraryData {
         SharedVoice("zerocool", "Zerocool", "male", "es", "es", VoiceCredit(source = null, license = "CC0", donor = true), "Unmute voice donation (Kyutai)", "CC0-1.0", "a7c8f417a25c550821aeeaa3fc7b507c326a9a25be22fa458bcf67b63e65f01d"),
         SharedVoice("2181", "2181", "male", "fr", "fr", VoiceCredit(source = null, license = "CC0", donor = true), "Unmute voice donation (Kyutai)", "CC0-1.0", "2b07bd2f27b9c38e10c97762928c11d5a7ca09634122d1907921dae578827a14"),
         SharedVoice("aurelie", "Aurélie", "female", "fr", "fr-FR", VoiceCredit(source = "Aurélie Derbier (AD), Blizzard Challenge 2023 French data", license = "CC BY 4.0", donor = false), "Aurélie Derbier (AD), Blizzard Challenge 2023 French data", "CC-BY-4.0", "67cee70a7c3d339b163021a6df9f071c05ec145c5c69037248630e275c04ad35"),
-        SharedVoice("camille", "Camille", "female", "fr", "fr-FR", VoiceCredit(source = "Camille Dianoux, MaryTTS ENST Camille voice data (Télécom ParisTech)", license = "CC BY-SA 4.0", donor = false), "Camille Dianoux, MaryTTS ENST Camille voice data (Télécom ParisTech)", "CC-BY-SA-4.0", "e80be4ccbdbbb27a3abd21255de6cb6757a4e28345f01f4a7eb14dc7d2e745f0"),
         SharedVoice("erick", "Erick", "male", "fr", "fr", VoiceCredit(source = null, license = "CC0", donor = true), "Unmute voice donation (Kyutai)", "CC0-1.0", "8bea75eddd65801fd8666cdeb336c10a5dbf6fdd589b8935daa0cb2f44336efa"),
         SharedVoice("estelle", "Estelle", "female", "fr", "fr-FR", VoiceCredit(source = "Estelle, Kyutai tts-voices (unmute-prod-website)", license = "CC0", donor = false), "Estelle, Kyutai tts-voices (unmute-prod-website)", "CC0-1.0", "014fdb34fb5b78164afb0defc0ff1fa5d663e4765c7b853f5133b965af1b5249"),
-        SharedVoice("jessica", "Jessica", "female", "fr", "fr-FR", VoiceCredit(source = "Jessica Durand, MaryTTS UPMC French voice data (ISIR/UPMC)", license = "CC BY-SA 4.0", donor = false), "Jessica Durand, MaryTTS UPMC French voice data (ISIR/UPMC)", "CC-BY-SA-4.0", "f8e32688f39e8007dc5611728393a5bb1bf0b1282dd677857f9293874135eaf2"),
-        SharedVoice("pierre", "Pierre", "male", "fr", "fr-FR", VoiceCredit(source = "Pierre Chauvin, MaryTTS UPMC French voice data (ISIR/UPMC)", license = "CC BY-SA 4.0", donor = false), "Pierre Chauvin, MaryTTS UPMC French voice data (ISIR/UPMC)", "CC-BY-SA-4.0", "4e68ae57deb05091a4c78ae8adf4ef8ef522db9d6fe42f171c627da439e68215"),
         SharedVoice("siwis", "Siwis", "female", "fr", "fr-FR", VoiceCredit(source = "SIWIS French Speech Synthesis Database (Idiap)", license = "CC BY 4.0", donor = false), "SIWIS French Speech Synthesis Database (Idiap)", "CC-BY-4.0", "0c00c7879d3a014c447f06ed2aa21285149872dbc8ca574679c7019ed070ce8b"),
         SharedVoice("ssa150803", "SSA", "male", "fr", "fr", VoiceCredit(source = null, license = "CC0", donor = true), "Unmute voice donation (Kyutai)", "CC0-1.0", "47512ac45da0eb0407e4c297a0dacb869c0d25c4f57b122713e1bd3c6f4fee44"),
         SharedVoice("cll", "Cillian", "male", "ga", "ga-IE", VoiceCredit(source = "Living Audio Dataset (Idlak), Irish speaker CLL, Apache 2.0; recording script by Gaois, Dublin City University", license = "Apache 2.0", donor = false), "Living Audio Dataset (Idlak), Irish speaker CLL, Apache 2.0; recording script by Gaois, Dublin City University", "Apache-2.0", "894845786a370296efb84471ba56f384a15d0a5e5c50b5acccb06580cdc4b7e0"),
@@ -60,8 +57,6 @@ internal object VoiceLibraryData {
         SharedVoice("edvardas", "Edvardas", "male", "lt", "lt-LT", VoiceCredit(source = "LIEPA corpus, Vilnius University (project „Lietuvių šneka valdomos paslaugos – LIEPA“), voice „Edvardas“ (younger male speaker); HF edition MEL DYNAMICS", license = "CC BY 4.0", donor = false), "LIEPA corpus, Vilnius University (project „Lietuvių šneka valdomos paslaugos – LIEPA“), voice „Edvardas“ (younger male speaker); HF edition MEL DYNAMICS", "CC-BY-4.0", "69a3b4aa2b76d6d3cace041dd4f595bc226a1945cbec97f873e0be03c24a6c4b"),
         SharedVoice("regina", "Regina", "female", "lt", "lt-LT", VoiceCredit(source = "LIEPA corpus, Vilnius University (project „Lietuvių šneka valdomos paslaugos – LIEPA“), voice „Regina“ (older female speaker); HF edition MEL DYNAMICS", license = "CC BY 4.0", donor = false), "LIEPA corpus, Vilnius University (project „Lietuvių šneka valdomos paslaugos – LIEPA“), voice „Regina“ (older female speaker); HF edition MEL DYNAMICS", "CC-BY-4.0", "5981cf4195f1bed7f00313bed26798f2b41a0ff2d5fa933d7032f5bef8ab336d"),
         SharedVoice("vladas", "Vladas", "male", "lt", "lt-LT", VoiceCredit(source = "LIEPA corpus, Vilnius University (project „Lietuvių šneka valdomos paslaugos – LIEPA“), voice „Vladas“ (older male speaker); HF edition MEL DYNAMICS", license = "CC BY 4.0", donor = false), "LIEPA corpus, Vilnius University (project „Lietuvių šneka valdomos paslaugos – LIEPA“), voice „Vladas“ (older male speaker); HF edition MEL DYNAMICS", "CC-BY-4.0", "af65e4099e4d8f4aeacc3f36f163c7ff8d9282fdf70eb227420ed5ad9a69cc61"),
-        SharedVoice("anil", "Anil", "male", "ml", "ml-IN", VoiceCredit(source = "IMaSC, ICFOSS Malayalam Speech Corpus, speaker Anil", license = "CC BY-SA 4.0", donor = false), "IMaSC, ICFOSS Malayalam Speech Corpus, speaker Anil", "CC-BY-SA-4.0", "0f54119ba23e797bbe511b88c00c3dcac9758b4ee1b4c2c17e4f1647e983b353"),
-        SharedVoice("simla", "Simla", "female", "ml", "ml-IN", VoiceCredit(source = "IMaSC, ICFOSS Malayalam Speech Corpus, speaker Simla", license = "CC BY-SA 4.0", donor = false), "IMaSC, ICFOSS Malayalam Speech Corpus, speaker Simla", "CC-BY-SA-4.0", "cd0b08c102217923d16291b7cb2215d179dfccb53db7bf7ed86b1748ab0312b6"),
         SharedVoice("chitwan", "Chitwan", null, "ne", "ne-NP", VoiceCredit(source = "Chitwan, OHF-Voice voice-datasets (Open Home Foundation)", license = "CC0", donor = false), "Chitwan, OHF-Voice voice-datasets (Open Home Foundation)", "CC0-1.0", "253f2c8a4c21d5048c9b9157566ca5c881c0724bc60c309832a2e59a4fe30c20"),
         SharedVoice("alex", "Alex", null, "nl", "nl-NL", VoiceCredit(source = "Alex (Home Assistant / Open Home Foundation voice-datasets)", license = "CC0", donor = false), "Alex (Home Assistant / Open Home Foundation voice-datasets)", "CC0-1.0", "dd8a26b48460ac915d02dd5f65459c45d9a8a29c0a5889dfd137ee57b04dae91"),
         SharedVoice("flemishguy", "Flemish Guy", "male", "nl", "nl-BE", VoiceCredit(source = "flemishguy (Home Assistant / Open Home Foundation voice-datasets)", license = "CC0", donor = false), "flemishguy (Home Assistant / Open Home Foundation voice-datasets)", "CC0-1.0", "f6a6d806a941610bd871b2a1cbbc8a9aee50084fa73a3964e07857bbfb70da87"),
@@ -80,7 +75,6 @@ internal object VoiceLibraryData {
         SharedVoice("denis", "Denis", null, "ru", "ru-RU", VoiceCredit(source = "Denis (Home Assistant / Open Home Foundation voice-datasets)", license = "CC0", donor = false), "Denis (Home Assistant / Open Home Foundation voice-datasets)", "CC0-1.0", "eb29e427d2d7c014d12970bc4fc421e1f5464194a7756e716432ad636a3a23ce"),
         SharedVoice("dmitri", "Dmitri", null, "ru", "ru-RU", VoiceCredit(source = "Dmitri (Home Assistant / Open Home Foundation voice-datasets)", license = "CC0", donor = false), "Dmitri (Home Assistant / Open Home Foundation voice-datasets)", "CC0-1.0", "67be190898d4cf74d07dcfebd46cc570ee217eb827f9e5073f27641eaf39b36a"),
         SharedVoice("lili", "Lili", "female", "sk", "sk-SK", VoiceCredit(source = "Lili (Home Assistant / Open Home Foundation voice-datasets)", license = "CC0", donor = false), "Lili (Home Assistant / Open Home Foundation voice-datasets)", "CC0-1.0", "cda1d212e8523a2a592e1f7e70aa117f446a382775a743cb024214c0c86a2ef4"),
-        SharedVoice("artur_g0911", "ARTUR studio voice", "male", "sl", "sl-SI", VoiceCredit(source = "ARTUR 1.0 speech database, studio speaker Artur-B-G0911 (RSDO; CLARIN.SI 11356/1776)", license = "CC BY-SA 4.0", donor = false), "ARTUR 1.0 speech database, studio speaker Artur-B-G0911 (RSDO; CLARIN.SI 11356/1776)", "CC-BY-SA-4.0", "d4f9156e14b533b4bdf30f3a5c114ced5c1c18dfe4fe0c18569a91c207d644a6"),
         SharedVoice("oleksa", "Oleksa", "male", "uk", "uk-UA", VoiceCredit(source = "Ukrainian TTS datasets (Yehor Smoliakov), voice Oleksa Melnyk", license = "Apache 2.0", donor = false), "Ukrainian TTS datasets (Yehor Smoliakov), voice Oleksa Melnyk", "Apache-2.0", "ba20de2e0b874eef9dc6bf82cec9463f6851bb592ac92eaa56fd00b1792cb920"),
     )
 
@@ -224,15 +218,12 @@ internal object VoiceLibraryData {
         "alex" to VoiceNotice("https://github.com/OHF-Voice/voice-datasets", null),
         "amazon_box" to VoiceNotice("https://huggingface.co/kyutai/tts-voices/tree/main/voice-donations", null),
         "andrea" to VoiceNotice("https://huggingface.co/kyutai/tts-voices/tree/main/voice-donations", null),
-        "anil" to VoiceNotice("https://huggingface.co/datasets/thennal/IMaSC", "Clip joined from two lines, trimmed, level-adjusted, resampled to 24 kHz and re-encoded by Marmalade."),
         "anna" to VoiceNotice("https://github.com/OHF-Voice/voice-datasets", null),
         "antoine_vala" to VoiceNotice("https://huggingface.co/kyutai/tts-voices/tree/main/voice-donations", null),
-        "artur_g0911" to VoiceNotice("http://hdl.handle.net/11356/1776", "Clip trimmed, level-adjusted, resampled to 24 kHz and re-encoded by Marmalade."),
         "aurelie" to VoiceNotice("https://zenodo.org/records/7560290", "Clip trimmed, level-adjusted, resampled to 24 kHz and re-encoded by Marmalade."),
         "berta" to VoiceNotice("https://github.com/OHF-Voice/voice-datasets", null),
         "breaking_1" to VoiceNotice("https://huggingface.co/kyutai/tts-voices/tree/main/voice-donations", null),
         "cadu" to VoiceNotice("https://github.com/OHF-Voice/voice-datasets", null),
-        "camille" to VoiceNotice("https://github.com/marytts/enst-camille-data", "Clip trimmed, level-adjusted, resampled to 24 kHz and re-encoded by Marmalade."),
         "chitwan" to VoiceNotice("https://github.com/OHF-Voice/voice-datasets", null),
         "chujus" to VoiceNotice("https://huggingface.co/kyutai/tts-voices/tree/main/voice-donations", null),
         "cll" to VoiceNotice("https://github.com/Idlak/Living-Audio-Dataset", "Clip joined from two lines, trimmed, level-adjusted, resampled to 24 kHz and re-encoded by Marmalade."),
@@ -256,7 +247,6 @@ internal object VoiceLibraryData {
         "javert" to VoiceNotice("https://huggingface.co/kyutai/tts-voices/tree/main/voice-donations", null),
         "jeff" to VoiceNotice("https://github.com/OHF-Voice/voice-datasets", null),
         "jenny" to VoiceNotice("https://github.com/dioco-group/jenny-tts-dataset", "Clip joined from three lines, trimmed, level-adjusted, resampled to 24 kHz and re-encoded by Marmalade."),
-        "jessica" to VoiceNotice("https://github.com/marytts/upmc-jessica-data", "Clip trimmed, level-adjusted, resampled to 24 kHz and re-encoded by Marmalade."),
         "john_triguero" to VoiceNotice("https://huggingface.co/kyutai/tts-voices/tree/main/voice-donations", null),
         "kerstin" to VoiceNotice("https://github.com/rhasspy/dataset-voice-kerstin", null),
         "kurage" to VoiceNotice("https://replicadoll.studio.site/terms-of-service/corpus", "Clip joined from six lines, trimmed, level-adjusted, resampled to 24 kHz and re-encoded by Marmalade."),
@@ -271,7 +261,6 @@ internal object VoiceLibraryData {
         "nic" to VoiceNotice("https://huggingface.co/datasets/CoRal-project/coral-tts", null),
         "oleksa" to VoiceNotice("https://github.com/egorsmkv/ukrainian-tts-datasets", "Clip trimmed, level-adjusted, resampled to 24 kHz and re-encoded by Marmalade."),
         "paola" to VoiceNotice("https://huggingface.co/datasets/paolapersico1/Voice-Dataset-Italian", null),
-        "pierre" to VoiceNotice("https://github.com/marytts/upmc-pierre-data", "Clip trimmed, level-adjusted, resampled to 24 kHz and re-encoded by Marmalade."),
         "pim" to VoiceNotice("https://github.com/OHF-Voice/voice-datasets", null),
         "ramone" to VoiceNotice("https://huggingface.co/kyutai/tts-voices/tree/main/voice-donations", null),
         "rasa_female" to VoiceNotice("https://huggingface.co/datasets/ai4bharat/Rasa", "Clip joined from two lines, trimmed, level-adjusted, resampled to 24 kHz and re-encoded by Marmalade."),
@@ -285,7 +274,6 @@ internal object VoiceLibraryData {
         "sabela" to VoiceNotice("https://zenodo.org/records/8027725", "Clip trimmed, level-adjusted, resampled to 24 kHz and re-encoded by Marmalade."),
         "sharvard_f" to VoiceNotice("https://datashare.ed.ac.uk/handle/10283/574", "Clip joined from four lines, trimmed, level-adjusted, resampled to 24 kHz and re-encoded by Marmalade."),
         "sharvard_m" to VoiceNotice("https://datashare.ed.ac.uk/handle/10283/574", "Clip joined from four lines, trimmed, level-adjusted, resampled to 24 kHz and re-encoded by Marmalade."),
-        "simla" to VoiceNotice("https://huggingface.co/datasets/thennal/IMaSC", "Clip trimmed, level-adjusted, resampled to 24 kHz and re-encoded by Marmalade."),
         "siwis" to VoiceNotice("https://datashare.ed.ac.uk/handle/10283/2353", "Clip trimmed, level-adjusted, resampled to 24 kHz and re-encoded by Marmalade."),
         "ssa150803" to VoiceNotice("https://huggingface.co/kyutai/tts-voices/tree/main/voice-donations", null),
         "stephen" to VoiceNotice("https://huggingface.co/kyutai/tts-voices/tree/main/voice-donations", null),

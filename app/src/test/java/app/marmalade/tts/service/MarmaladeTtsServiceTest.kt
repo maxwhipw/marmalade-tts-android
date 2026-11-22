@@ -566,11 +566,10 @@ class MarmaladeTtsServiceTest {
         // Both Kokoros (every voice, #209), Kitten (every voice, #235), English
         // Pocket, each of Kyutai's Pocket languages and VITS all have some;
         // Hindi and Japanese (#172) never had a VCTK voice.
-        // (Hindi's own exclusions, #206, aren't consent retirements; they load too, below.)
         assertEquals(
             setOf(PocketVoiceCatalog.ENGINE, VitsVoiceCatalog.ENGINE, RetiredKitten.ENGINE) + RetiredKokoro.ENGINES +
                 PocketLanguages.all.filter { it.ownVoices.isEmpty() }.map { it.engine },
-            retired.keys.filterNot(PocketLanguages::isExcluded).map { it.substringBefore(':') }.toSet(),
+            retired.keys.map { it.substringBefore(':') }.toSet(),
         )
         val offered = service.onGetVoices().map { it.name }.toSet()
         for (old in retired.keys) {

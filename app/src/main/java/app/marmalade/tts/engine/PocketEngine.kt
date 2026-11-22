@@ -341,8 +341,7 @@ open class PocketEngine(
 
     /**
      * The voice key [voiceId] renders with: itself (its replacement if it was
-     * retired: on this language, [PocketLanguage.retiredVoices], #206's
-     * excluded voices included; else everywhere,
+     * retired: on this language, [PocketLanguage.retiredVoices]; else everywhere,
      * [PocketVoiceCatalog.liveVoiceKey]), or the default voice when those
      * files are absent.
      */
