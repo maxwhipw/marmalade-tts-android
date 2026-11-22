@@ -63,6 +63,9 @@ SWEEP_LANGS = {"es": "spanish", "pt": "portuguese"}
 # Single voices Max asked to hear at each temperature (2026-11-19: Kurage he's unsure of; Ramone gets close).
 # Kept here so a rerun's export keeps their clips (lab-only additions were wiped by an export once).
 SWEEP_VOICES = {"kurage": "max-asked", "max-b2-26": "max-asked"}  # ramone left the lab (Max, 2026-11-21)
+# 1.4.0 shortlist (Max, 2026-11-21): every candidate at each temperature, so he can pick the level closest to
+# its speaker (#232 locks each shipped voice to that level). The shortlist lab's build writes the keys.
+SHORTLIST_SWEEP = "shortlist-lab/sweep.json"
 # Candidate rows not rendered (head, #231 2026-11-18): already on the lab, or can't ship.
 CANDIDATE_EXCLUDE = {
     "kerstin": "already on the lab", "thorsten": "already on the lab", "paola": "already on the lab",
@@ -136,6 +139,15 @@ def same_clip_original(clip, source):
 def sweep_sets(native, key=None):
     """Which temperature-sweep sets a voice is in: Spanish/Portuguese natives, plus SWEEP_VOICES."""
     return ([SWEEP_LANGS[native]] if native in SWEEP_LANGS else []) + ([SWEEP_VOICES[key]] if key in SWEEP_VOICES else [])
+
+
+def shortlist_sweep(entries, keys):
+    """Puts the shortlist's voices (exact keys: no pairs or other clones) in the "shortlist" sweep set."""
+    for e in entries:
+        if e["key"] in keys and "shortlist" not in e["sets"]:
+            e["sets"].append("shortlist")
+            e["temperatures"] = list(SWEEP)
+    return entries
 
 
 def entry(key, group, name, lang, native, voice, engines, original, skipped=None, sets=()):
@@ -576,6 +588,8 @@ def build(lab, library, heldout_path, overrides_path, remote_inputs, only=None, 
     entries += push_entries(entries, latent_index((P.KOTLIN / "engine/pocket/PocketVoiceLatentsData.kt").read_text()),
                             latents["sha256"])
     entries += level_entries(entries)
+    sweep = Path(lab) / SHORTLIST_SWEEP
+    shortlist_sweep(entries, set(json.loads(sweep.read_text())["keys"]) if sweep.is_file() else set())
     if only:
         entries = [e for e in entries if e["key"] in only or e.get("recut_of") in only or e.get("pair_of") in only
                    or e.get("alt_of") in only]

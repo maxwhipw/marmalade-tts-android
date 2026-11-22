@@ -52,6 +52,12 @@ class SweepTest(unittest.TestCase):
         self.assertEqual(SW.sweep_sets("es", "kurage"), ["spanish", "max-asked"])
         self.assertEqual(SW.sweep_sets(None, "max-b2-26"), ["max-asked"])  # a character card (Max, 2026-11-21)
         self.assertEqual(SW.sweep_sets("de", "ramone"), [])
+        sw = SW.shortlist_sweep([SW.entry("kerstin", "app", "K", "de", "de", {}, ENGINES, None),
+                                 SW.entry("kerstin~pair1", "app", "K", "de", "de", {}, ENGINES, None),
+                                 SW.entry("rita", "app", "R", "es", "es", {}, ENGINES, None, sets=SW.sweep_sets("es"))],
+                                {"kerstin", "rita"})
+        self.assertEqual([(e["sets"], e["temperatures"]) for e in sw],
+                         [(["shortlist"], list(SW.SWEEP)), ([], [0.3]), (["spanish", "shortlist"], list(SW.SWEEP))])
         e = SW.entry("k", "app", "K", "es", "es", {}, ENGINES, None, sets=SW.sweep_sets("es"))
         self.assertEqual(e["temperatures"], [0.3, 0.5, 0.7, 1.0])
         self.assertEqual(SW.entry("k", "app", "K", "de", "de", {}, ENGINES, None)["temperatures"], [0.3])
