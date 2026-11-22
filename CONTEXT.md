@@ -43,6 +43,11 @@ its entry here in the same change.
   Pocket), then speakers of **related languages**, then the rest. A
   non-native voice keeps its speaker's **accent**, which the pickers show.
   Code: `SharedVoices` in `data/SharedVoices.kt`.
+- **Blocked voice.** A voice data-curator marks `blocked`: it never ships
+  and is no lab candidate. Every share-alike or non-commercial voice is one
+  (CC BY-SA, NC, NC-SA, any copyleft; Max 2026-11-21, #253/#254), as are
+  voices ruled out for other reasons (Mary). Code:
+  `scripts/voice-library/licences.py`, `ShareAlikeVoicesTest`.
 - **Voice.** One speaker an engine can speak as, e.g. Pocket "Mary" or the
   VITS pack "Chaowen".
 - **Preview line.** The short sentence a voice preview speaks, "Hello, I'm
