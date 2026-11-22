@@ -12,9 +12,10 @@ Light (hub): reads only this checkout and data-curator's library manifests, and 
 render.py, score.py and export.py run from it on the heavy-work box.
 
 Status: `withheld` = config.json's withheld list (no latent; the app can't speak it); `clear` =
-data-curator status ready; `held` = anything else (pending-max: Max's consent review). A voice
-data-curator marks `blocked` (it never ships: share-alike, Max 2026-11-21, #254; or ruled out, like
-Mary) is no row at all, nor an impostor: it isn't a candidate, even while the app still lists it.
+data-curator status ready; `held` = anything else (pending-max: Max's consent review). A voice whose
+manifest licence can't ship (#254, scripts/voice-library/licences.py: share-alike, non-commercial or
+no-derivatives) is no row at all, nor an impostor: it can never be a candidate. Not every `blocked`
+voice: that status mixes reasons, and Max keeps likely-minor voices (Mary) visible in the labs.
 
 usage: plan.py --out plan.json [--library ~/coding/data-curator/library] [--voices k1,k2] [--engines en,ja]
 --voices renders only those voices (a pilot); --engines keeps only those engines.
@@ -29,8 +30,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent / "voice-library"))
 import cache  # noqa: E402
 import pocketpcm  # noqa: E402
+from licences import restricted  # noqa: E402
 
 TEMPERATURE = 0.3  # Expressiveness.POCKET_DEFAULT, the app's default
 SEED = 1
@@ -124,14 +127,21 @@ def missing_fields(v):
     return gaps
 
 
-def blocked_keys(manifests):
-    """The voices data-curator marks `blocked` (#254): never candidates, so the plan leaves them out."""
-    return sorted(k for k, m in manifests.items() if m.get("status") == "blocked")
+def licence_out(manifest):
+    """True when a data-curator manifest's licence can't ship (#254, licences.py), so the voice is never
+    a lab candidate. Reads `licence`, else `license`; no manifest or no licence keeps the voice."""
+    m = manifest or {}
+    return restricted(m.get("licence") or m.get("license"))
+
+
+def licence_out_keys(manifests):
+    """The keys whose manifest licence can't ship: the plan leaves them out (#254)."""
+    return sorted(k for k, m in manifests.items() if licence_out(m))
 
 
 def build_voices(library, config, latents, manifests, names, langs):
-    """Every voice in the app's code but the blocked ones, in a stable order: library voices, then kept,
-    then withheld-only."""
+    """Every voice in the app's code but those whose licence can't ship, in a stable order: library
+    voices, then kept, then withheld-only."""
     withheld = config.get("withheld", {})
     overrides = config.get("recording_overrides", {})
     kept = config.get("kept", {})
@@ -140,10 +150,10 @@ def build_voices(library, config, latents, manifests, names, langs):
     keys += [k for k in kept if k not in keys]
     keys += [k for k in withheld if k not in keys]
     lib = {v["key"]: v for v in library["voices"]}
-    blocked = set(blocked_keys(manifests))
+    out = set(licence_out_keys(manifests))
     voices = []
     for key in keys:
-        if key in blocked:
+        if key in out:
             continue
         m = manifests.get(key)
         rec = overrides.get(key) or lib.get(key) or kept.get(key) or {}
@@ -302,8 +312,9 @@ def main():
     for v in voices:
         if not v["renderable"]:
             print(f"  not rendered: {v['key']}: {v['not_rendered']}")
-    for key in blocked_keys(manifests):
-        print(f"  left out, blocked in data-curator: {key}: {manifests[key].get('status_note', '')[:100]}")
+    for key in licence_out_keys(manifests):
+        m = manifests[key]
+        print(f"  left out, its licence can't ship: {key} ({m.get('licence') or m.get('license')})")
 
 
 if __name__ == "__main__":

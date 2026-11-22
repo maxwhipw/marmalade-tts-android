@@ -44,16 +44,18 @@ class VoicesTest(unittest.TestCase):
         cls.langs = P.language_blocks((P.KOTLIN / "data/PocketLanguages.kt").read_text())
         names = P.shared_names((P.KOTLIN / "data/VoiceLibraryData.kt").read_text())
         manifests = {"mary": {"status": "ready", "gender": "female", "accent": "en", "licence": "CC0 1.0"},
+                     "stephen": {"status": "blocked", "status_note": "Likely a minor", "gender": "male", "licence": "CC0 1.0"},
                      "rita": {"status": "pending-max", "status_note": "review", "gender": "female",
                               "accent": "es-PE", "licence": "CC0 1.0"},
-                     "javert": {"status": "blocked", "status_note": "test", "gender": "male"}}
+                     "javert": {"status": "blocked", "gender": "male", "licence": "CC BY-SA 4.0"},
+                     "nic": {"status": "pending-max", "gender": "female", "license": "CC BY-NC 4.0"}}
         cls.voices = {v["key"]: v for v in P.build_voices(cls.library, cls.config, cls.latents, manifests, names,
                                                           cls.langs)}
 
-    def test_every_voice_in_the_app_but_the_blocked_ones_is_a_row(self):
+    def test_every_voice_in_the_app_is_a_row_unless_its_licence_cant_ship(self):
         want = {v["key"] for v in self.library["voices"]} | set(self.config["kept"]) | set(self.config["withheld"])
-        self.assertEqual(set(self.voices), want - {"javert"})
-        self.assertNotIn("javert", self.voices)                   # blocked in data-curator (#254)
+        self.assertEqual(set(self.voices), want - {"javert", "nic"})   # BY-SA; NC via `license` (#254)
+        self.assertIn("stephen", self.voices)                     # blocked for another reason: stays (the lab marks it)
 
     def test_status(self):
         self.assertEqual(self.voices["mary"]["status"], "clear")

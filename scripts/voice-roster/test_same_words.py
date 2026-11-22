@@ -297,7 +297,12 @@ class CandidateTest(unittest.TestCase):
             (lib / "voices/aru_09.json").write_text(json.dumps(
                 {"clip_path": "build-host:~/ds/aru_09.wav", "sha256": "f" * 64, "accent": "en-GB", "gender": "female"}))
             (lib / "voices/scf_02484.json").write_text(json.dumps(
-                {"clip_path": "build-host:~/ds/scf.wav", "sha256": "e" * 64, "status": "blocked"}))
+                {"clip_path": "build-host:~/ds/scf.wav", "sha256": "e" * 64, "status": "blocked", "licence": "CC BY-SA 4.0"}))
+            (lib / "voices/judith.json").write_text(json.dumps(
+                {"clip_path": "build-host:~/ds/judith.wav", "sha256": "d" * 64, "license": "CC BY-NC-SA 4.0"}))
+            (lib / "voices/kid_01.json").write_text(json.dumps(
+                {"clip_path": "build-host:~/ds/kid.wav", "sha256": "c" * 64, "status": "blocked", "licence": "CC0 1.0",
+                 "status_note": "Likely a minor"}))
             tsv = Path(d) / "c.tsv"
             tsv.write_text("key\tlanguage\tgender\tconsent\tstatus\tclip_path\trecord\twhy\n"
                            "aru_09\ten\tfemale\tR\tpending-max\tbuild-host:~/ds/aru_09.wav\tliverpool-aru\tx\n"
@@ -305,11 +310,13 @@ class CandidateTest(unittest.TestCase):
                            "pavoque\tde\tmale\tB\tpending-max\t\tdfki\tx\n"
                            "louis\ten\tmale\tA\tready\tbuild-host:~/l.wav\tkyutai\tx\n"
                            "scf_02484\ten\tfemale\tA\tready\tbuild-host:~/ds/scf.wav\tgoogle\tx\n"
-                           "jvnv_f1\tja\tfemale\tA\tblocked\t\ttakamichi\tx\n")
+                           "judith\tfr\tfemale\tA\tpending-max\tbuild-host:~/ds/judith.wav\tmarytts\tx\n"
+                           "kid_01\ten\tfemale\tA\tblocked\tbuild-host:~/ds/kid.wav\tkyutai\tx\n")
             out = SW.candidate_entries([tsv, Path(d) / "missing.tsv"], lib, ENGINES, {}, {}, {"louis"})
         by = {e["key"]: e for e in out}
-        self.assertEqual(set(by), {"aru_09", "annika"})                 # pavoque excluded, louis on the lab,
-        # scf_02484 (manifest) and jvnv_f1 (TSV) blocked in data-curator (#254)
+        # pavoque excluded, louis on the lab; scf_02484 (BY-SA) and judith (NC-SA, `license`) can't ship (#254);
+        # kid_01 is blocked for another reason and stays (the lab marks likely minors)
+        self.assertEqual(set(by), {"aru_09", "annika", "kid_01"})
         a = by["aru_09"]
         self.assertEqual((a["group"], a["candidate"], a["language"], a["gender"], a["engine"], a["temperatures"]),
                          ("candidate", True, "en-GB", "female", "en", [0.3]))
