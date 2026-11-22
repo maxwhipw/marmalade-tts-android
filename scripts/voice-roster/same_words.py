@@ -221,6 +221,8 @@ def donor_entries(donors, library, engines, heldout, overrides):
     for d in donors:
         p = Path(library) / "voices" / f"{d['key']}.json"
         m = json.loads(p.read_text()) if p.is_file() else {}
+        if m.get("status") == "blocked":   # never ships (#254), so not a lab card
+            continue
         clip = {"path": m["clip_path"], "sha256": m["sha256"]} if m.get("clip_path") and m.get("sha256") else None
         voice = {"key": d["key"], "latent": None, "clip": clip}
         row = heldout.get(d["key"])
@@ -255,7 +257,8 @@ def character_entries(chars, lab, remote_inputs, engines, overrides):
 
 def candidate_entries(paths, library, engines, heldout, overrides, on_lab):
     """data-curator's voice-search candidates (TSV: key, language, gender, consent, status, clip_path,
-    record, why): every row not excluded and not already on the lab, at 0.3, clip through the encoder."""
+    record, why): every row not excluded, not blocked in data-curator (#254: never ships) and not already on
+    the lab, at 0.3, clip through the encoder."""
     out, seen = [], set(on_lab)
     for path in paths:
         p = Path(path)
@@ -270,6 +273,8 @@ def candidate_entries(paths, library, engines, heldout, overrides, on_lab):
             seen.add(key)
             mp = Path(library) / "voices" / f"{key}.json"
             m = json.loads(mp.read_text()) if mp.is_file() else {}
+            if m.get("status") == "blocked" or (row.get("status") or "").strip() == "blocked":
+                continue
             path_ = m.get("clip_path") or row.get("clip_path")
             clip = {"path": path_, "sha256": m["sha256"]} if path_ and m.get("sha256") else None
             lang = (row.get("language") or m.get("language") or "en").split("-")[0]

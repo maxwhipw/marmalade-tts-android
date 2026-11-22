@@ -45,13 +45,15 @@ class VoicesTest(unittest.TestCase):
         names = P.shared_names((P.KOTLIN / "data/VoiceLibraryData.kt").read_text())
         manifests = {"mary": {"status": "ready", "gender": "female", "accent": "en", "licence": "CC0 1.0"},
                      "rita": {"status": "pending-max", "status_note": "review", "gender": "female",
-                              "accent": "es-PE", "licence": "CC0 1.0"}}
+                              "accent": "es-PE", "licence": "CC0 1.0"},
+                     "javert": {"status": "blocked", "status_note": "test", "gender": "male"}}
         cls.voices = {v["key"]: v for v in P.build_voices(cls.library, cls.config, cls.latents, manifests, names,
                                                           cls.langs)}
 
-    def test_every_voice_in_the_app_is_a_row(self):
+    def test_every_voice_in_the_app_but_the_blocked_ones_is_a_row(self):
         want = {v["key"] for v in self.library["voices"]} | set(self.config["kept"]) | set(self.config["withheld"])
-        self.assertEqual(set(self.voices), want)
+        self.assertEqual(set(self.voices), want - {"javert"})
+        self.assertNotIn("javert", self.voices)                   # blocked in data-curator (#254)
 
     def test_status(self):
         self.assertEqual(self.voices["mary"]["status"], "clear")

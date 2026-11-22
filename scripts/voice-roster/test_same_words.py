@@ -296,15 +296,20 @@ class CandidateTest(unittest.TestCase):
             (lib / "voices").mkdir(parents=True)
             (lib / "voices/aru_09.json").write_text(json.dumps(
                 {"clip_path": "build-host:~/ds/aru_09.wav", "sha256": "f" * 64, "accent": "en-GB", "gender": "female"}))
+            (lib / "voices/scf_02484.json").write_text(json.dumps(
+                {"clip_path": "build-host:~/ds/scf.wav", "sha256": "e" * 64, "status": "blocked"}))
             tsv = Path(d) / "c.tsv"
             tsv.write_text("key\tlanguage\tgender\tconsent\tstatus\tclip_path\trecord\twhy\n"
                            "aru_09\ten\tfemale\tR\tpending-max\tbuild-host:~/ds/aru_09.wav\tliverpool-aru\tx\n"
                            "annika\tde\tfemale\tdesigned\tpending-max\t\tgradium-phonon-voices\tx\n"
                            "pavoque\tde\tmale\tB\tpending-max\t\tdfki\tx\n"
-                           "louis\ten\tmale\tA\tready\tbuild-host:~/l.wav\tkyutai\tx\n")
+                           "louis\ten\tmale\tA\tready\tbuild-host:~/l.wav\tkyutai\tx\n"
+                           "scf_02484\ten\tfemale\tA\tready\tbuild-host:~/ds/scf.wav\tgoogle\tx\n"
+                           "jvnv_f1\tja\tfemale\tA\tblocked\t\ttakamichi\tx\n")
             out = SW.candidate_entries([tsv, Path(d) / "missing.tsv"], lib, ENGINES, {}, {}, {"louis"})
         by = {e["key"]: e for e in out}
-        self.assertEqual(set(by), {"aru_09", "annika"})                 # pavoque excluded, louis on the lab
+        self.assertEqual(set(by), {"aru_09", "annika"})                 # pavoque excluded, louis on the lab,
+        # scf_02484 (manifest) and jvnv_f1 (TSV) blocked in data-curator (#254)
         a = by["aru_09"]
         self.assertEqual((a["group"], a["candidate"], a["language"], a["gender"], a["engine"], a["temperatures"]),
                          ("candidate", True, "en-GB", "female", "en", [0.3]))

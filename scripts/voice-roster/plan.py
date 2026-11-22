@@ -12,7 +12,9 @@ Light (hub): reads only this checkout and data-curator's library manifests, and 
 render.py, score.py and export.py run from it on the heavy-work box.
 
 Status: `withheld` = config.json's withheld list (no latent; the app can't speak it); `clear` =
-data-curator status ready; `held` = anything else (pending-max: Max's consent review).
+data-curator status ready; `held` = anything else (pending-max: Max's consent review). A voice
+data-curator marks `blocked` (it never ships: share-alike, Max 2026-11-21, #254; or ruled out, like
+Mary) is no row at all, nor an impostor: it isn't a candidate, even while the app still lists it.
 
 usage: plan.py --out plan.json [--library ~/coding/data-curator/library] [--voices k1,k2] [--engines en,ja]
 --voices renders only those voices (a pilot); --engines keeps only those engines.
@@ -122,8 +124,14 @@ def missing_fields(v):
     return gaps
 
 
+def blocked_keys(manifests):
+    """The voices data-curator marks `blocked` (#254): never candidates, so the plan leaves them out."""
+    return sorted(k for k, m in manifests.items() if m.get("status") == "blocked")
+
+
 def build_voices(library, config, latents, manifests, names, langs):
-    """Every voice in the app's code, in a stable order: library voices, then kept, then withheld-only."""
+    """Every voice in the app's code but the blocked ones, in a stable order: library voices, then kept,
+    then withheld-only."""
     withheld = config.get("withheld", {})
     overrides = config.get("recording_overrides", {})
     kept = config.get("kept", {})
@@ -132,8 +140,11 @@ def build_voices(library, config, latents, manifests, names, langs):
     keys += [k for k in kept if k not in keys]
     keys += [k for k in withheld if k not in keys]
     lib = {v["key"]: v for v in library["voices"]}
+    blocked = set(blocked_keys(manifests))
     voices = []
     for key in keys:
+        if key in blocked:
+            continue
         m = manifests.get(key)
         rec = overrides.get(key) or lib.get(key) or kept.get(key) or {}
         clip_path = rec.get("clip_path") or (m or {}).get("clip_path")
@@ -291,6 +302,8 @@ def main():
     for v in voices:
         if not v["renderable"]:
             print(f"  not rendered: {v['key']}: {v['not_rendered']}")
+    for key in blocked_keys(manifests):
+        print(f"  left out, blocked in data-curator: {key}: {manifests[key].get('status_note', '')[:100]}")
 
 
 if __name__ == "__main__":
