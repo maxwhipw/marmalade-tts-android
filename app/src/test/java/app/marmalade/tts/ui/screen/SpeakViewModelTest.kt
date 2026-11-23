@@ -166,7 +166,8 @@ class SpeakViewModelTest {
     }
 
     @Test
-    fun speak_passesExpressivenessFromActiveAlias() = runTest {
+    fun speak_aSavedAliasExpressivenessChangesNothing() = runTest {
+        // #232: each Pocket voice has one locked temperature; the alias's old value isn't read.
         val alias = VoiceAlias(
             id = "id-steady",
             name = "steady",
@@ -185,7 +186,10 @@ class SpeakViewModelTest {
         vm.currentVoice.filter { it?.id == "pocket-tts-en-v2026_04:stephen" }.first()
         vm.onTextChanged("Hello")
         vm.speak()
-        assertEquals(0.3f, player.calls.single().expressiveness)
+        assertEquals(
+            Call("Hello", "pocket-tts-en-v2026_04:stephen", 1.0f, emptyList()),
+            player.calls.single(),
+        )
     }
 
     @Test

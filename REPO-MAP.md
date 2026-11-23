@@ -458,7 +458,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     with `adb install --abi armeabi-v7a` (it runs 32-bit apps; the 8a can't).
   - **A/B in one APK (#13)**: debug builds read knobs from
     `files/dev/engine-knobs.properties` (`EngineDevKnobs`; the release twin
-    returns null): `threads`, `chunkMode`, the `watermark*` knobs, `topAppHold=off`.
+    returns null): `threads`, `chunkMode`, the `watermark*` knobs, `topAppHold=off`,
+    `temperature` (every Pocket voice's sampling temperature, over its
+    [locked level](#locked-levels-232)).
     `EngineBenchService --ez exit true` gives each run a fresh process and
     logs peak PSS, VmHWM, process CPU time and battery charge per run. Driver:
     `~/coding/scratch/lean-engines/bench.py`.
@@ -2270,22 +2272,36 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   English-only engines; the column, the `TtsEngine` param and
   `UtteranceLanguage.espeakFor` (always null) await a follow-up removal.
   `fallbackAliasId` holds another alias's **id** (not a FK; the editor
-  writes ids since v1.1.0). `expressiveness` (v12, #36) is Pocket's
-  sampling temperature (`data/Expressiveness.kt`: 0.2–0.7, null = the
-  engine default `POCKET_DEFAULT` = 0.3, Kyutai's recommendation, by
-  Max's call; 1.1.0 always sampled at 0.7). It rides
-  to the engine as `TtsEngine.synthesize/synthesizeStream(…,
-  expressiveness)` on every path an alias reaches: the Narrator
-  (`ResolvedVoice.expressiveness` → `SegmentRenderer`), the Speak screen
-  (`SpeechPlayer.speak` → `EXTRA_EXPRESSIVENESS` →
-  `OneShotVoice.Explicit`) and system TTS (`SynthParams`). Pocket (and
-  small Pocket) turns it into the flow head's noise std (`pocketNoiseStd`) and
-  log `request temperature=…` per request; every other engine ignores it.
+  writes ids since v1.1.0). `expressiveness` (v12, #36) is **unused since
+  #232**: it held the alias editor's Expressiveness slider (Pocket's
+  temperature, 0.2–0.7). The slider, its strings and the alias → engine
+  plumbing (`EXTRA_EXPRESSIVENESS`, the `ResolvedVoice` / `OneShotVoice` /
+  `SpeechPlayer` / `SynthParams` fields, the `TtsEngine` param) are gone;
+  the column stays with no migration so a downgrade keeps working, and the
+  editor saves null. See [Locked levels](#locked-levels-232) below.
   `sentencePauseMs` (v13, #96, `NOT NULL DEFAULT 0`) is the pause between
   sentences ([Pause between sentences](#pause-between-sentences-96) below);
-  it rides the same paths as `expressiveness` (`ResolvedVoice` /
-  `OneShotVoice.Explicit.sentencePauseMs`, `EXTRA_SENTENCE_PAUSE_MS`,
-  `SynthParams.sentencePauseMs`).
+  it rides to the engine on every path an alias reaches: the Narrator
+  (`ResolvedVoice.sentencePauseMs` → `SegmentRenderer`), the Speak screen
+  (`SpeechPlayer.speak` → `EXTRA_SENTENCE_PAUSE_MS` →
+  `OneShotVoice.Explicit.sentencePauseMs`) and system TTS
+  (`SynthParams.sentencePauseMs`).
+- <a id="locked-levels-232"></a>**Locked levels (#232)**: each Pocket voice
+  samples at one fixed temperature ("expressiveness"), picked by Max's ear
+  as closest to its speaker; there is no user setting (Max, 2026-11-21).
+  `engine/pocket/PocketTemperature.forVoice(key)`: the debug knob, else the
+  voice's lock in the generated `PocketVoiceTemperatureData.byVoice` (voice
+  key → 0.3/0.5/0.7/1.0, no clamp: 1.0 is allowed), else `DEFAULT` 0.3
+  (Kyutai's recommendation; 1.1.0 always sampled at 0.7). `PocketEngine`
+  (every language and Small Pocket) looks it up by the key it renders
+  (`voiceToRender`, after retirements and the missing-voice fallback) and
+  logs `request temperature=… (locked|default|debug knob)` per request. The
+  table comes from Max's picks in the shortlist lab
+  (`~/labs/_state/shortlist-lab.json`, `{"voices": {key: {"level": …}}}`):
+  `python3 scripts/voice-roster/temperatures.py --picks <file>` rewrites it,
+  rejecting keys not in `scripts/voice-library/latents.json` and levels off
+  the four; entries without a level are skipped. Debug knob `temperature=<t>`
+  overrides every voice.
 - `data/db/AppAliasMapping.kt` + DAO — per-app routing (packageName
   → aliasId). `aliasId` is deliberately **not a foreign key**: the alias
   upsert is a REPLACE (delete + insert), so a cascade would drop an app's
@@ -2780,7 +2796,7 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     takes a faint toast wash (`LIGHT_TICK_WASH` in
     `ui/onboarding/OnboardingScreen.kt`); stepped sliders show no marks.
 - `ui/components/SliderMarks.kt` (#84) — `SteppedSliderTrack`, the track of
-  every stepped slider (`SpeedSlider`, the alias editor's expressiveness):
+  every stepped slider (`SpeedSlider`, the alias editor's pause between sentences):
   Material's dot per detent read as a dotted line, so it draws no marks
   (Max's pick over one mark at 1× or faint dots); each new stop gives a
   `TextHandleMove` haptic tick. Onboarding's speed slider is

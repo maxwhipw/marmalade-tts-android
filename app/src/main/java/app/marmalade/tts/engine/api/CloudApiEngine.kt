@@ -118,7 +118,6 @@ class CloudApiEngine @Inject constructor(
         voiceId: String,
         speed: Float,
         phonemizationLanguage: String?,
-        expressiveness: Float?,
         sentencePauseMs: Int, // unused — one block per request; see SentencePause.appliesTo
     ): SynthAudio {
         val parts = mutableListOf<SynthAudio>()
@@ -140,7 +139,6 @@ class CloudApiEngine @Inject constructor(
         speed: Float,
         phonemizationLanguage: String?,
         playbackRate: Float, // unused — cloud voices speak at native speed, no downstream stretch
-        expressiveness: Float?,
         sentencePauseMs: Int, // unused — one block per request; see SentencePause.appliesTo
     ): Flow<SynthAudio> = flow {
         val ref = CloudApiVoiceCatalog.parseVoiceId(voiceId)

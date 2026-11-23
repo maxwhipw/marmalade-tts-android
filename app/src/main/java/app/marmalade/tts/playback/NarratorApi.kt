@@ -239,8 +239,6 @@ sealed interface OneShotVoice {
         val speed: Float = 1f,
         /** The engine, when the caller named one; else the voice id's prefix. */
         val engine: String? = null,
-        /** The applied alias's expressiveness (Pocket's temperature); null = engine default. */
-        val expressiveness: Float? = null,
         /** The applied alias's pause between sentences, ms ([app.marmalade.tts.data.SentencePause]); 0 = Natural. */
         val sentencePauseMs: Int = 0,
         /** A picker's voice preview: its audition sample may stand in for the engine ([ResolvedVoice.sample], #204). */
@@ -281,8 +279,6 @@ data class ResolvedVoice(
     val cloud: Boolean,
     /** Enabled preprocessing rules for [engine]. */
     val rules: Set<String>,
-    /** The alias's expressiveness, handed to the engine per render; null = engine default. */
-    val expressiveness: Float? = null,
     /**
      * The alias's pause between sentences, ms ([app.marmalade.tts.data.SentencePause]):
      * the engine adds it inside a segment, the renderer 1.5× of it between

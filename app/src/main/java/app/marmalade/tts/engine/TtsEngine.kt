@@ -109,11 +109,6 @@ interface TtsEngine {
      * (e.g. `"en-us"`). No engine acts on it since #235 (KittenDirect
      * phonemized with it through espeak); null means "engine decides".
      *
-     * [expressiveness] is the alias's sampling setting
-     * ([app.marmalade.tts.data.Expressiveness]); null = engine default.
-     * Only engines that sample (Pocket, which reads it as its temperature)
-     * act on it; deterministic engines ignore it.
-     *
      * [sentencePauseMs] is the alias's pause between sentences
      * ([app.marmalade.tts.data.SentencePause]): silence the engine adds
      * after each sentence of [text] but the last, on top of its own pause.
@@ -127,7 +122,6 @@ interface TtsEngine {
         voiceId: String,
         speed: Float,
         phonemizationLanguage: String? = null,
-        expressiveness: Float? = null,
         sentencePauseMs: Int = 0,
     ): SynthAudio
 
@@ -175,7 +169,7 @@ interface TtsEngine {
      * against the *played* clock, buffering more chunks up front when
      * the stretch erases their realtime headroom.
      *
-     * [expressiveness], [sentencePauseMs]: as for [synthesize].
+     * [sentencePauseMs]: as for [synthesize].
      */
     fun synthesizeStream(
         text: String,
@@ -183,10 +177,9 @@ interface TtsEngine {
         speed: Float,
         phonemizationLanguage: String? = null,
         playbackRate: Float = 1f,
-        expressiveness: Float? = null,
         sentencePauseMs: Int = 0,
     ): Flow<SynthAudio> = flow {
-        emit(synthesize(text, voiceId, speed, phonemizationLanguage, expressiveness, sentencePauseMs))
+        emit(synthesize(text, voiceId, speed, phonemizationLanguage, sentencePauseMs))
     }
 
     /**

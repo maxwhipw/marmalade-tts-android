@@ -8,7 +8,6 @@ import android.content.Context
 import android.os.Build
 import android.util.Log
 import app.marmalade.tts.audio.TextChunker
-import app.marmalade.tts.data.Expressiveness
 import app.marmalade.tts.data.PocketLanguage
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
@@ -22,7 +21,7 @@ import app.marmalade.tts.engine.pocket.PocketLimiter
 import app.marmalade.tts.engine.pocket.PocketLineBreaks
 import app.marmalade.tts.engine.pocket.PocketShelf
 import app.marmalade.tts.engine.pocket.PocketVoiceEq
-import app.marmalade.tts.engine.pocket.pocketNoiseStd
+import app.marmalade.tts.engine.pocket.PocketTemperature
 import app.marmalade.tts.engine.pocket.PocketStates
 import app.marmalade.tts.engine.pocket.PocketTokenSplit
 import app.marmalade.tts.engine.pocket.PocketTokenizer
@@ -41,6 +40,7 @@ import app.marmalade.tts.engine.pocket.PocketVoiceFallback
 import app.marmalade.tts.engine.pocket.PocketVoiceFiles
 import app.marmalade.tts.engine.pocket.PocketVoiceLatents
 import app.marmalade.tts.engine.pocket.PocketVoiceLatentsData
+import app.marmalade.tts.engine.pocket.PocketVoiceTemperatureData
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.nio.ByteBuffer
@@ -49,6 +49,7 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.coroutineContext
+import kotlin.math.sqrt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -279,12 +280,15 @@ open class PocketEngine(
     /** Debug knob `pocket.eosTrace`: log every AR frame's EOS logit, per chunk (#101). */
     private var eosTrace = false
 
+    /** Debug knob `temperature`: overrides every voice's locked temperature ([PocketTemperature], #232). */
+    private var temperatureKnob: Float? = null
+
     /**
-     * The request's starting-noise std, from its alias's expressiveness
-     * ([pocketNoiseStd]). Set under [synthLock] at the start of each
+     * The request's starting-noise std, from its voice's temperature
+     * ([temperatureFor]). Set under [synthLock] at the start of each
      * request and read by [runFlowEuler] under the same lock.
      */
-    private var noiseStd: Float = pocketNoiseStd(null)
+    private var noiseStd: Float = sqrt(PocketTemperature.DEFAULT)
 
     /** `[1, 1, 1024]` learned embedding prepended to the voice prompt. */
     private var bosBeforeVoice: FloatArray? = null
@@ -350,6 +354,16 @@ open class PocketEngine(
         val here = languageRetirements["$engineName:$key"]?.substringAfter(':')
         return voiceFallback.keyFor(here ?: PocketVoiceCatalog.liveVoiceKey(key))
     }
+
+    /**
+     * The temperature the voice key [voiceName] ([voiceToRender]'s answer)
+     * samples at: its lock, the default, or the debug knob
+     * ([PocketTemperature], #232).
+     */
+    internal fun temperatureFor(
+        voiceName: String,
+        locks: Map<String, Float> = PocketVoiceTemperatureData.byVoice,
+    ): PocketTemperature.Choice = PocketTemperature.forVoice(voiceName, temperatureKnob, locks)
 
     private val languageRetirements: Map<String, String> = language?.retiredVoices.orEmpty()
 
@@ -433,6 +447,7 @@ open class PocketEngine(
         seed = knob("pocket.seed")?.toLongOrNull()
         outputStage = knob("pocket.outputStage") != "off"
         voiceEq = knob("pocket.eq") != "off"
+        temperatureKnob = PocketTemperature.override(knob(PocketTemperature.KNOB))
         eosConfirm = knob("pocket.eosConfirm")?.toFloatOrNull()
             ?: PocketEosGate.confirmLogitFor(language?.endsOnFirstEos == true, bundle!!.eosThreshold)
         eosTrace = knob("pocket.eosTrace") == "true"
@@ -660,7 +675,6 @@ open class PocketEngine(
         voiceId: String,
         speed: Float,
         phonemizationLanguage: String?,
-        expressiveness: Float?,
         sentencePauseMs: Int,
     ): SynthAudio = withContext(Dispatchers.Default) {
         // Pocket does its own phonemization upstream of ORT; the
@@ -669,7 +683,7 @@ open class PocketEngine(
         var sampleRate = 0
         synthesizeStream(
             text, voiceId, speed, phonemizationLanguage,
-            expressiveness = expressiveness, sentencePauseMs = sentencePauseMs,
+            sentencePauseMs = sentencePauseMs,
         ).collect { chunk ->
             parts.add(chunk.pcm)
             sampleRate = chunk.sampleRate
@@ -705,7 +719,6 @@ open class PocketEngine(
         speed: Float,
         phonemizationLanguage: String?,
         playbackRate: Float,
-        expressiveness: Float?,
         sentencePauseMs: Int,
     ): Flow<SynthAudio> = channelFlow {
         // Marked audio is heard later than emitted (#163): the horizon allows for it.
@@ -780,9 +793,9 @@ open class PocketEngine(
             val loaded = this@PocketEngine.bundle ?: error("bundle missing after load")
             val voiceEmb = embeddingForVoice(voiceName)
             seed?.let { random.setSeed(it) }
-            noiseStd = pocketNoiseStd(expressiveness)
-            Log.d(TAG, "request temperature=${Expressiveness.pocketTemperature(expressiveness)}" +
-                if (expressiveness == null) " (default)" else " (alias)")
+            val temperature = temperatureFor(voiceName)
+            noiseStd = temperature.noiseStd
+            Log.d(TAG, "request temperature=${temperature.temperature} (${temperature.source.label})")
             // #228: the voice's level on this engine, from the voice roster.
             val gainDb = PocketPcm.gainDbFor(engineName, voiceName)
             // #237: its tone fix, if it has one (a high shelf, before the limiter).

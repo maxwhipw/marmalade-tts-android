@@ -45,14 +45,6 @@
     <string name="alias_speed">语速</string>
     <string name="alias_speed_label">语速：%1$s</string>
     <string name="alias_speed_perf_warning">在这个速度下，你的手机可能难以及时生成语音，所以句子之间可能会出现间隙。</string>
-    <!-- Expressiveness (Pocket only). Steady and Lively are the slider's two ends. -->
-    <string name="alias_expressiveness_label">表现力：%1$s</string>
-    <string name="alias_expressiveness_value">%1$.1f</string>
-    <string name="alias_expressiveness_default">默认</string>
-    <string name="alias_expressiveness_steady">平稳</string>
-    <string name="alias_expressiveness_lively">生动</string>
-    <string name="alias_expressiveness_content_description">表现力，从%1$s到%2$s</string>
-    <string name="alias_expressiveness_reset">恢复默认</string>
     <string name="alias_sentence_pause">句间停顿</string>
     <string name="alias_sentence_pause_label">句间停顿：%1$s</string>
     <string name="alias_sentence_pause_natural">自然</string>

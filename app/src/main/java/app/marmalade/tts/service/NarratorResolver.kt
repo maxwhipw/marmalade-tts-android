@@ -146,7 +146,6 @@ class NarratorResolver internal constructor(
             aliasSpeed = alias.speed,
             cloud = false,
             rules = emptySet(),
-            expressiveness = alias.expressiveness,
             sentencePauseMs = alias.sentencePauseMs,
         )
     }
@@ -172,7 +171,6 @@ class NarratorResolver internal constructor(
             aliasSpeed = v.speed,
             cloud = false,
             rules = emptySet(),
-            expressiveness = v.expressiveness,
             sentencePauseMs = v.sentencePauseMs,
         )
 

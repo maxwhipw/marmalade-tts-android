@@ -796,7 +796,6 @@ class MarmaladeTtsService : TextToSpeechService() {
                     plan.speed,
                     params.phonemizationLanguage,
                     plan.playbackRate,
-                    params.expressiveness,
                     pauseFor(engineName, params),
                 ).collect { audio ->
                     val c = chain ?: StreamingEffectChain(plan.blocks, audio.sampleRate).also {
@@ -851,7 +850,7 @@ class MarmaladeTtsService : TextToSpeechService() {
             effectBlocks = plan.blocks,
             preprocessor = preprocessor,
             synthesize = { t, v, s ->
-                synthesizeForEngine(engineName, t, v, s, params.phonemizationLanguage, params.expressiveness, pauseFor(engineName, params))
+                synthesizeForEngine(engineName, t, v, s, params.phonemizationLanguage, pauseFor(engineName, params))
             },
         )
         when (result) {
@@ -903,8 +902,6 @@ class MarmaladeTtsService : TextToSpeechService() {
          * alias at all.
          */
         val fallbackVoiceId: String? = null,
-        /** See [app.marmalade.tts.data.db.VoiceAlias.expressiveness]. Null = engine default. */
-        val expressiveness: Float? = null,
         /** See [app.marmalade.tts.data.db.VoiceAlias.sentencePauseMs]. 0 = Natural. */
         val sentencePauseMs: Int = 0,
     )
@@ -961,7 +958,6 @@ class MarmaladeTtsService : TextToSpeechService() {
                     speed = perApp.speed,
                     effectBlocks = effectResolver.blocksFor(perApp.effectId),
                     phonemizationLanguage = perApp.phonemizationLanguage,
-                    expressiveness = perApp.expressiveness,
                     sentencePauseMs = perApp.sentencePauseMs,
                 )
             }
@@ -1013,7 +1009,6 @@ class MarmaladeTtsService : TextToSpeechService() {
                     effectBlocks = effectResolver.blocksFor(primary.effectId),
                     phonemizationLanguage = primary.phonemizationLanguage,
                     fallbackVoiceId = router.fallbackVoiceIdFor(primary),
-                    expressiveness = primary.expressiveness,
                     sentencePauseMs = primary.sentencePauseMs,
                 )
             } else {
@@ -1291,12 +1286,11 @@ class MarmaladeTtsService : TextToSpeechService() {
         voiceId: String,
         speed: Float,
         phonemizationLanguage: String? = null,
-        expressiveness: Float? = null,
         sentencePauseMs: Int = 0,
     ): SynthAudio {
         val startedAt = SystemClock.elapsedRealtime()
         val audio = engineHandleFor(engineName)
-            .synthesize(text, voiceId, speed, phonemizationLanguage, expressiveness, sentencePauseMs)
+            .synthesize(text, voiceId, speed, phonemizationLanguage, sentencePauseMs)
         recordLatency(engineName, voiceId, text, SystemClock.elapsedRealtime() - startedAt)
         return audio
     }
@@ -1312,11 +1306,10 @@ class MarmaladeTtsService : TextToSpeechService() {
         speed: Float,
         phonemizationLanguage: String? = null,
         playbackRate: Float = 1f,
-        expressiveness: Float? = null,
         sentencePauseMs: Int = 0,
     ): Flow<SynthAudio> {
         val stream = engineHandleFor(engineName)
-            .synthesizeStream(text, voiceId, speed, phonemizationLanguage, playbackRate, expressiveness, sentencePauseMs)
+            .synthesizeStream(text, voiceId, speed, phonemizationLanguage, playbackRate, sentencePauseMs)
         var startedAt = 0L
         var recorded = false
         return stream

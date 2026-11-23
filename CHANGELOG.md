@@ -196,6 +196,9 @@ are still under review, so the final voice set is settled before release.
   notification quotes the start of the text only while the phone is unlocked.
   On the lock screen, the notification and the media player say just
   "Speaking".
+- **Expressiveness is no longer a setting** (#232): each voice now speaks at
+  the level picked by ear as closest to its speaker. A value saved on an
+  alias is no longer used.
 
 ### Removed
 - **The app can't make a voice from a recording** (#241). Pocket speaks only

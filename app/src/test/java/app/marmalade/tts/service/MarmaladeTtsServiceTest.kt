@@ -1475,26 +1475,20 @@ class MarmaladeTtsServiceTest {
         assertEquals("en-us", fakeEngine.languages.single())
     }
 
-    // -- expressiveness (#36) --------------------------------------------------
+    // -- expressiveness (#36; unused since #232) ---------------------------------
 
     @Test
-    fun onSynthesizeText_primaryAliasExpressivenessReachesTheEngine() {
-        installPocketPrimary(expressiveness = 0.4f)
+    fun onSynthesizeText_aSavedAliasExpressivenessChangesNothingTheEngineIsHanded() {
         fakeEngine.nextPcm = ShortArray(1024)
-
-        service.onSynthesizeText(SynthesisRequest("Hello there.", Bundle()), FakeSynthesisCallback())
-
-        assertEquals(listOf<Float?>(0.4f), fakeEngine.expressivenesses)
-    }
-
-    @Test
-    fun onSynthesizeText_aliasWithoutExpressivenessLeavesTheEngineDefault() {
         installPocketPrimary()
-        fakeEngine.nextPcm = ShortArray(1024)
-
+        service.onSynthesizeText(SynthesisRequest("Hello there.", Bundle()), FakeSynthesisCallback())
+        installPocketPrimary(expressiveness = 0.7f)
         service.onSynthesizeText(SynthesisRequest("Hello there.", Bundle()), FakeSynthesisCallback())
 
-        assertEquals(listOf<Float?>(null), fakeEngine.expressivenesses)
+        assertEquals(2, fakeEngine.calls.size)
+        assertEquals(fakeEngine.calls[0], fakeEngine.calls[1])
+        assertEquals(fakeEngine.languages[0], fakeEngine.languages[1])
+        assertEquals(fakeEngine.sentencePauses[0], fakeEngine.sentencePauses[1])
     }
 
     // -- pause between sentences (#96) -------------------------------------------
@@ -2074,9 +2068,6 @@ internal class FakePocketEngine(
     /** phonemizationLanguage of each call, index-aligned with [calls]. */
     val languages: MutableList<String?> = mutableListOf()
 
-    /** expressiveness of each call, index-aligned with [calls]. */
-    val expressivenesses: MutableList<Float?> = mutableListOf()
-
     /** sentencePauseMs of each call, index-aligned with [calls]. */
     val sentencePauses: MutableList<Int> = mutableListOf()
 
@@ -2103,12 +2094,10 @@ internal class FakePocketEngine(
         voiceId: String,
         speed: Float,
         phonemizationLanguage: String?,
-        expressiveness: Float?,
         sentencePauseMs: Int,
     ): SynthAudio {
         calls += Triple(text, voiceId, speed)
         languages += phonemizationLanguage
-        expressivenesses += expressiveness
         sentencePauses += sentencePauseMs
         synthesizeException?.let { throw it }
         return SynthAudio(pcm = nextPcm, sampleRate = sampleRate)
@@ -2123,12 +2112,10 @@ internal class FakePocketEngine(
         speed: Float,
         phonemizationLanguage: String?,
         playbackRate: Float,
-        expressiveness: Float?,
         sentencePauseMs: Int,
     ): Flow<SynthAudio> = kotlinx.coroutines.flow.flow {
         calls += Triple(text, voiceId, speed)
         languages += phonemizationLanguage
-        expressivenesses += expressiveness
         sentencePauses += sentencePauseMs
         markingDelays += kotlinx.coroutines.currentCoroutineContext()[MarkingDelay]?.ms?.invoke()
         synthesizeException?.let { throw it }
@@ -2182,7 +2169,6 @@ internal class FakeVitsDirectEngine(
         voiceId: String,
         speed: Float,
         phonemizationLanguage: String?,
-        expressiveness: Float?,
         sentencePauseMs: Int,
     ): SynthAudio {
         calls += Triple(text, voiceId, speed)
@@ -2197,7 +2183,6 @@ internal class FakeVitsDirectEngine(
         speed: Float,
         phonemizationLanguage: String?,
         playbackRate: Float,
-        expressiveness: Float?,
         sentencePauseMs: Int,
     ): Flow<SynthAudio> = kotlinx.coroutines.flow.flow {
         calls += Triple(text, voiceId, speed)
@@ -2309,7 +2294,6 @@ internal class FakeCloudEngine : TtsEngine {
         voiceId: String,
         speed: Float,
         phonemizationLanguage: String?,
-        expressiveness: Float?,
         sentencePauseMs: Int,
     ): SynthAudio {
         synthesizeException?.let { throw it }
@@ -2322,10 +2306,9 @@ internal class FakeCloudEngine : TtsEngine {
         speed: Float,
         phonemizationLanguage: String?,
         playbackRate: Float,
-        expressiveness: Float?,
         sentencePauseMs: Int,
     ): Flow<SynthAudio> = kotlinx.coroutines.flow.flow {
-        emit(synthesize(text, voiceId, speed, phonemizationLanguage, expressiveness, sentencePauseMs))
+        emit(synthesize(text, voiceId, speed, phonemizationLanguage, sentencePauseMs))
         failAfterFirstChunk?.let { throw it }
     }
 

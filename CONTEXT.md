@@ -58,6 +58,14 @@ its entry here in the same change.
   `held` (#256). New voices come in through that file's `add` list instead.
 - **Voice.** One speaker an engine can speak as, e.g. Pocket "Mary" or the
   VITS pack "Chaowen".
+- **Locked level** (#232). How lively a Pocket voice sounds, its
+  *expressiveness*: Pocket's sampling temperature, one of 0.3, 0.5, 0.7 or
+  1.0. It isn't a setting: each voice is locked to the level Max picked by
+  ear as closest to its speaker, the same on every Pocket engine, and a voice
+  without a pick speaks at 0.3. Up to 1.3.x an alias's Expressiveness slider
+  set it; the value saved on an alias is ignored now. Code: `PocketTemperature`
+  and the generated `PocketVoiceTemperatureData` in `engine/pocket/`
+  (`scripts/voice-roster/temperatures.py`).
 - **Preview line.** The short sentence a voice preview speaks, "Hello, I'm
   Alba." or its equivalent, in the language the engine speaks with that voice,
   not the app's language (#182). Code: `PreviewLines` in `data/`.
