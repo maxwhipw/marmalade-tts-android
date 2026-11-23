@@ -22,7 +22,8 @@ class BuildTableTest(unittest.TestCase):
         self.assertEqual(T.build_table(picks, KNOWN), {"alba": 0.5, "fm44": 0.3, "siwis": 1.0})
 
     def test_entries_without_a_level_are_skipped(self):
-        picks = {"voices": {"alba": {"pick": "shortlist"}, "fm44": {"level": 0.7}}}
+        # The lab writes "level": null when Max clears a pick.
+        picks = {"voices": {"alba": {"pick": "shortlist"}, "siwis": {"level": None}, "fm44": {"level": 0.7}}}
         self.assertEqual(T.build_table(picks, KNOWN), {"fm44": 0.7})
 
     def test_unknown_key_is_rejected(self):
@@ -30,7 +31,7 @@ class BuildTableTest(unittest.TestCase):
             T.build_table({"voices": {"sp46": {"level": 0.5}, "alba": {"level": 0.5}}}, KNOWN)
 
     def test_values_off_the_four_levels_are_rejected(self):
-        for bad in (0.4, 0.2, 1.1, 0, "0.5", None, True):
+        for bad in (0.4, 0.2, 1.1, 0, "0.5", True):
             with self.subTest(bad=bad), self.assertRaisesRegex(T.PickError, "alba: level"):
                 T.build_table({"voices": {"alba": {"level": bad}}}, KNOWN)
 

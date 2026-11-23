@@ -16,7 +16,7 @@ What it carries over from the app (PocketEngine.kt + engine/pocket/):
   - preprocessForPocket's English steps, the frame budget, frames after EOS
     (word count <= 4 ? 3 : 1, + 2) and PocketEosGate (a crossing of -4 must
     reach 0 within 3 frames);
-  - the default temperature, Expressiveness.POCKET_DEFAULT = 0.3, with
+  - the default temperature, PocketTemperature.DEFAULT = 0.3, with
     noise clamped to +-3 (resampled), and mimi decode in exact batches;
   - the voice: from a v35 bundle (#203), the APK's shared latent
     (app/src/main/assets/pocket-voices/latents.bin, indexed by latents.json)

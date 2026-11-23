@@ -36,19 +36,21 @@ class PocketEngineTemperatureTest {
             engines.map { it.engineName }.toSet(),
         )
         for (engine in engines) {
-            // No download on disk, so any voice renders as the engine's default voice.
-            val key = PocketLanguages.defaultVoiceKeyFor(engine.engineName)
-            val voiceId = "${engine.engineName}:$key"
-            assertEquals(key, engine.voiceToRender(voiceId))
+            // No download on disk, so a voice it lacks renders as the engine's
+            // default voice, and takes the default voice's lock, not its own.
+            val default = PocketLanguages.defaultVoiceKeyFor(engine.engineName)
+            val rendered = engine.voiceToRender("${engine.engineName}:not-downloaded")
+            assertEquals(default, rendered)
+            val locks = mapOf(default to 1.0f, "not-downloaded" to 0.5f)
             assertEquals(
                 engine.engineName,
                 PocketTemperature.Choice(1.0f, Source.LOCKED),
-                engine.temperatureFor(voiceId, locks = mapOf(key to 1.0f)),
+                engine.temperatureFor(rendered, locks),
             )
             assertEquals(
                 engine.engineName,
                 PocketTemperature.Choice(PocketTemperature.DEFAULT, Source.DEFAULT),
-                engine.temperatureFor(voiceId, locks = mapOf("someone-else" to 0.7f)),
+                engine.temperatureFor(rendered, locks = mapOf("someone-else" to 0.7f)),
             )
         }
     }

@@ -356,13 +356,14 @@ open class PocketEngine(
     }
 
     /**
-     * The temperature [voiceId] samples at on this engine: its rendered
-     * voice's lock, the default, or the debug knob ([PocketTemperature], #232).
+     * The temperature the voice key [voiceName] ([voiceToRender]'s answer)
+     * samples at: its lock, the default, or the debug knob
+     * ([PocketTemperature], #232).
      */
     internal fun temperatureFor(
-        voiceId: String,
+        voiceName: String,
         locks: Map<String, Float> = PocketVoiceTemperatureData.byVoice,
-    ): PocketTemperature.Choice = PocketTemperature.forVoice(voiceToRender(voiceId), temperatureKnob, locks)
+    ): PocketTemperature.Choice = PocketTemperature.forVoice(voiceName, temperatureKnob, locks)
 
     private val languageRetirements: Map<String, String> = language?.retiredVoices.orEmpty()
 
@@ -792,7 +793,7 @@ open class PocketEngine(
             val loaded = this@PocketEngine.bundle ?: error("bundle missing after load")
             val voiceEmb = embeddingForVoice(voiceName)
             seed?.let { random.setSeed(it) }
-            val temperature = temperatureFor(voiceId)
+            val temperature = temperatureFor(voiceName)
             noiseStd = temperature.noiseStd
             Log.d(TAG, "request temperature=${temperature.temperature} (${temperature.source.label})")
             // #228: the voice's level on this engine, from the voice roster.

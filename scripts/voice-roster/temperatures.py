@@ -15,7 +15,8 @@ Rules:
   - a voice key must be one the APK ships (scripts/voice-library/latents.json); any other key
     stops the run (a typo, or a voice that isn't synced yet: sync it first, or drop the pick);
   - a level must be one of LEVELS (0.3, 0.5, 0.7, 1.0); anything else stops the run;
-  - an entry without a "level" (shortlisted, no level picked yet) is skipped;
+  - an entry without a level (shortlisted, no level picked yet, or "level": null, which the lab writes
+    when Max clears his pick) is skipped;
   - a voice without an entry samples at PocketTemperature.DEFAULT (0.3).
 
 usage: temperatures.py --picks ~/labs/_state/shortlist-lab.json [--out PocketVoiceTemperatureData.kt]
@@ -45,7 +46,7 @@ def build_table(picks, known):
     problems, table = [], {}
     for key in sorted(voices):
         entry = voices[key]
-        if not isinstance(entry, dict) or "level" not in entry:
+        if not isinstance(entry, dict) or entry.get("level") is None:
             continue
         level = entry["level"]
         if key not in known:

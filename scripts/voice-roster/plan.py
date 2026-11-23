@@ -35,7 +35,7 @@ import cache  # noqa: E402
 import pocketpcm  # noqa: E402
 from licences import restricted  # noqa: E402
 
-TEMPERATURE = 0.3  # Expressiveness.POCKET_DEFAULT, the app's default
+TEMPERATURE = 0.3  # PocketTemperature.DEFAULT, the app's level for a voice without a lock (#232)
 SEED = 1
 KOTLIN = ROOT / "app/src/main/java/app/marmalade/tts"
 
