@@ -7,8 +7,9 @@ downloads carry none, so a resync changes the APK's latents asset and no
 download. It reports the voice count and the asset's size change if the
 latents were rebuilt with
 
-  (a) every voice sync_library.py would ship: `ready`, not excluded in
-      config.json, a licence config.json knows, an entry in consent.json;
+  (a) every voice sync_library.py could ship if config.json's `add` listed it:
+      `ready`, not excluded in config.json, a licence config.json knows, an
+      entry in consent.json (plus the `held` voices, #256);
   (b) only the curated voices among those: data-curator's library/curated.json
       ({"voices": {key: ...}}) when the ref has one, or --curated FILE (that
       shape, a JSON list of keys, or one key per line).
@@ -20,7 +21,9 @@ A voice costs its latent: frames x 32 float32, frames = ceil(seconds x 24000 /
 asset to about 0.93 of its size (zlib, measured on #203's build).
 
 Voices the last sync shipped that a scenario drops are listed: each needs an
-entry in config.json's `retired` before sync_library.py will run.
+entry in config.json's `held` or `retired` before sync_library.py will run.
+For the exact set a sync with config.json's `add` would ship, and why any
+listed voice can't, run `sync_library.py --dry-run` (#256).
 
 usage: resync_dry_run.py [--library ~/coding/data-curator/library] [--ref main]
                          [--curated FILE] [--json] [--check]
@@ -69,20 +72,22 @@ class Library:
 
 
 def shippable(manifests, config, consent):
-    """What sync_library.py would ship (with config.json's recording pins in place), and why each other
-    ready voice wouldn't."""
+    """What sync_library.py could ship (with config.json's recording pins in place), and why each other
+    ready voice couldn't. A voice config.json holds (#256) counts as shipped while its status is the held one."""
     ship, skipped = [], []
     overrides = config.get("recording_overrides", {})
+    held = config.get("held", {})
     for m in manifests:
-        if m["status"] != "ready":
-            continue
         key = m["key"]
+        is_held = key in held and held[key]["status"] == m["status"]
+        if m["status"] != "ready" and not is_held:
+            continue
         m = pinned(m, overrides)
         if key in config["exclude"]:
             skipped.append((key, "excluded in config.json"))
         elif m["licence"] not in config["licences"]:
             skipped.append((key, f"licence {m['licence']!r} not in config.json"))
-        elif consent_entry(m, consent) is None:
+        elif not is_held and consent_entry(m, consent) is None:
             skipped.append((key, "no consent.json entry"))
         elif not m["sha256"] or m["duration_s"] is None:
             skipped.append((key, "no clip"))
@@ -147,7 +152,7 @@ def print_scenario(title, s):
     print(f"  latents asset: {mb(s['asset_before'])} -> {mb(s['asset_after'])}; the APK grows {delta(s['apk_delta'])}"
           f" (no engine download changes)")
     if s["needs_retiring"]:
-        print(f"  dropped, need config.json `retired` first ({len(s['needs_retiring'])}): {', '.join(s['needs_retiring'])}")
+        print(f"  dropped, need config.json `held` or `retired` first ({len(s['needs_retiring'])}): {', '.join(s['needs_retiring'])}")
     if s["featured_missing"]:
         print(f"  featured voices not in the set (the sync stops): {', '.join(s['featured_missing'])}")
 

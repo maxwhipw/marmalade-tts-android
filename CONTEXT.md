@@ -43,13 +43,19 @@ its entry here in the same change.
   Pocket), then speakers of **related languages**, then the rest. A
   non-native voice keeps its speaker's **accent**, which the pickers show.
   Code: `SharedVoices` in `data/SharedVoices.kt`.
-- **Blocked voice.** A voice data-curator marks `blocked`: it never ships.
-  Every share-alike or copyleft voice is one (Max's ruling, 2026-11-21,
+- **Blocked voice.** A voice data-curator marks `blocked`: it is never
+  added. Every share-alike or copyleft voice is one (Max's ruling, 2026-11-21,
   #253), as are voices ruled out for other reasons (Mary, likely a minor,
-  who the labs still show, marked). A licence that can't ship (share-alike,
+  who the labs still show, marked, and who the app still ships as a held
+  voice until a replacement is picked). A licence that can't ship (share-alike,
   non-commercial by the commercial-use practice, or no-derivatives, #254)
   also keeps a voice off the labs. Code: `scripts/voice-library/licences.py`,
   `ShareAlikeVoicesTest`.
+- **Held voice.** A voice the app already ships that data-curator no longer
+  marks `ready` (pending-max after its strict consent pass of 2026-11-15, or
+  blocked): it stays in the app until Max rules (Max, 2026-11-16), listed
+  with its status and reason in `scripts/voice-library/config.json`'s
+  `held` (#256). New voices come in through that file's `add` list instead.
 - **Voice.** One speaker an engine can speak as, e.g. Pocket "Mary" or the
   VITS pack "Chaowen".
 - **Preview line.** The short sentence a voice preview speaks, "Hello, I'm

@@ -1,5 +1,5 @@
 {
-  "_note": "Read by sync_library.py (#175). licences: the manifest's licence string -> the app's LicenseCatalog id and the short name the voice pickers show. exclude: ready voices the app can't ship yet, with the reason (the app must carry each voice's licence text). credit_overrides: picker credit lines that differ from the manifest's. featured: per speaker language, the voice that leads its natives (and so is the voice a plain request for the language gets); provisional until Max picks. retired: voices that left the library (a donor withdrew, or now excluded) -> the key that replaces them, or null for each engine's default voice; the app deletes their rows and moves their aliases, and the sync refuses to drop a shipped voice that isn't listed here. kept: voices outside the library's ready set that the engines named offer (sha256, clip_path on the build machine, bundles = those engines; build_latents.py checks each clip's sha256 and ships its latent in the APK): Alba (pending Max) where it already was, and #172's own voices on their engine; SharedVoices.kt holds the same. withheld (#203): voices that must not ship (key -> why), library or kept: build_latents.py writes no latent for them, pre_upload_check.py fails if one appears, LICENSES/pocket-voices.md leaves them out, and release-smoke refuses to run while the app still offers one (#205). The app keeps them in code (rows, retirements, fallbacks) until their follow-up replaces them, but no engine can speak them from a v35 download. accent_regions (#184): accent region (the BCP 47 region subtag, data-curator's convention: a non-native accent is the language plus the speaker's home region, so ramone's en-DE is English with a German accent) -> first the language whose engines list such a speaker right after their natives, then the other languages native to that region, whose speakers keep their usual place (gl-ES stays a Galician speaker on Spanish Pocket; en-IN is English with an Indian accent, so it sits after Hindi's natives). A region not listed places no one. recording_overrides (#187): a voice pinned to a recording other than the one its data-curator manifest names (key -> clip_path, sha256, duration_s, note), e.g. a donor's plain clip where the manifest now names the enhanced one, or a trimmed cut; the sync ships the pinned file in its place. Empty: every voice ships the library's recording. attribution_table (#203): data-curator's redistribution table (a path in its repo, read at HEAD); every shipped voice's row gives its public source link and the change note the licence screen and LICENSES/pocket-voices.md show.",
+  "_note": "Read by sync_library.py (#175). licences: the manifest's licence string -> the app's LicenseCatalog id and the short name the voice pickers show. exclude: ready voices the app can't ship yet, with the reason (the app must carry each voice's licence text). credit_overrides: picker credit lines that differ from the manifest's. featured: per speaker language, the voice that leads its natives (and so is the voice a plain request for the language gets); provisional until Max picks. retired: voices that left the library (a donor withdrew, or now excluded) -> the key that replaces them, or null for each engine's default voice; the app deletes their rows and moves their aliases, and the sync refuses to drop a shipped voice that isn't listed here. kept: voices outside the library's ready set that the engines named offer (sha256, clip_path on the build machine, bundles = those engines; build_latents.py checks each clip's sha256 and ships its latent in the APK): Alba (pending Max) where it already was, and #172's own voices on their engine; SharedVoices.kt holds the same. withheld (#203): voices that must not ship (key -> why), library or kept: build_latents.py writes no latent for them, pre_upload_check.py fails if one appears, LICENSES/pocket-voices.md leaves them out, and release-smoke refuses to run while the app still offers one (#205). The app keeps them in code (rows, retirements, fallbacks) until their follow-up replaces them, but no engine can speak them from a v35 download. accent_regions (#184): accent region (the BCP 47 region subtag, data-curator's convention: a non-native accent is the language plus the speaker's home region, so ramone's en-DE is English with a German accent) -> first the language whose engines list such a speaker right after their natives, then the other languages native to that region, whose speakers keep their usual place (gl-ES stays a Galician speaker on Spanish Pocket; en-IN is English with an Indian accent, so it sits after Hindi's natives). A region not listed places no one. recording_overrides (#187): a voice pinned to a recording other than the one its data-curator manifest names (key -> clip_path, sha256, duration_s, note), e.g. a donor's plain clip where the manifest now names the enhanced one, or a trimmed cut; the sync ships the pinned file in its place. Empty: every voice ships the library's recording. attribution_table (#203): data-curator's redistribution table (a path in its repo, read at HEAD); every shipped voice's row gives its public source link and the change note the licence screen and LICENSES/pocket-voices.md show. held (#256): voices the app ships that data-curator no longer marks ready (pending-max after its strict consent pass, or blocked) -> status (data-curator's, checked: when it changes, the sync stops so the entry is updated or the voice retired) and reason; the sync keeps shipping them from their manifests until Max rules (no consent.json entry needed), and pre_upload_check.py names them instead of failing. Only a shipped voice can be held. add (#256): voice keys to add to what the app ships; each must be ready at data-curator, not excluded or withheld, under a licence config.json maps and licences.py allows, with a consent.json entry and a redistribution-table row, or the sync stops and lists why (--dry-run lists them and goes on). A ready voice that is neither shipped nor in add is left out; keys already shipped may stay listed.",
   "licences": {
     "CC0 1.0": {
       "id": "CC0-1.0",
@@ -166,6 +166,77 @@
     ]
   },
   "retired": {},
+  "held": {
+    "aiste": {
+      "status": "pending-max",
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+    },
+    "aurelie": {
+      "status": "pending-max",
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+    },
+    "cll": {
+      "status": "pending-max",
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+    },
+    "edvardas": {
+      "status": "pending-max",
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+    },
+    "iago": {
+      "status": "pending-max",
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+    },
+    "jenny": {
+      "status": "pending-max",
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+    },
+    "mary": {
+      "status": "blocked",
+      "reason": "data-curator d6e4304: excluded as likely a minor (Max, 2026-11-18, confirmed via the assistant: she sounds underage in her own recording). Max HAS ruled; still shipped because the app routes to her (English women's fallback, the VCTK and Kokoro women's retirements), so retiring her needs a replacement chosen first (#256 report)."
+    },
+    "mic": {
+      "status": "pending-max",
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+    },
+    "nic": {
+      "status": "pending-max",
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+    },
+    "oleksa": {
+      "status": "pending-max",
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+    },
+    "regina": {
+      "status": "pending-max",
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+    },
+    "sabela": {
+      "status": "pending-max",
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+    },
+    "sharvard_f": {
+      "status": "pending-max",
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+    },
+    "sharvard_m": {
+      "status": "pending-max",
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+    },
+    "stoma_f": {
+      "status": "pending-max",
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+    },
+    "stoma_m": {
+      "status": "pending-max",
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+    },
+    "vladas": {
+      "status": "pending-max",
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+    }
+  },
+  "add": [],
   "recording_overrides": {
     "thorsten": {
       "clip_path": "build-host:~/datasets/voice/thorsten-thorsten-voice/refs/thorsten.wav",

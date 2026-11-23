@@ -11,9 +11,26 @@ ships) and `library/related-languages.json`, and writes:
   LICENSES/pocket-voices.md
       the per-voice licence table (generated)
 
-Adding voices later is a data change: data-curator marks them ready, you run
-this, then build_latents.py on the build machine (the voices ride in the APK
-since #203; the engine downloads don't change), then commit what both wrote.
+What ships (#256): the voices library.json ships now, plus config.json's `add`
+(a list of keys). data-curator's ready set is far larger than the app's, so a
+ready voice in neither is left out. Adding voices is a data change: list them
+in `add`, run this with --dry-run (it writes nothing: it lists what would be
+added, every listed voice that can't ship and why, each already shipped voice
+whose generated line would change, and the APK latents estimate), then without,
+then build_latents.py on the build machine (the voices ride in the APK since
+#203; the engine downloads don't change) and the voice roster's gains, then
+commit what they wrote. A listed voice that can't ship (not ready, no manifest,
+excluded or withheld, a licence config.json lacks or licences.py refuses, no
+consent.json entry, no redistribution-table row) stops the sync, which names
+them all. A key already shipped may stay in `add`.
+
+config.json's `held` (#256): a voice the app ships that data-curator no longer
+marks ready (its strict consent pass of 2026-11-15 holds it pending-max, or it
+is blocked) -> its status and the reason. It keeps shipping from its manifest
+(no consent.json entry needed; the licence rule still applies) until Max
+rules. The sync stops when data-curator's status moves (ready again: drop the
+entry; another status: Max may have ruled, so update it or retire the voice),
+and when a held key isn't shipped (held never adds a voice).
 config.json maps licence strings to the app's licence ids and lists ready
 voices the app can't ship yet (the app must carry every voice's licence text);
 an unknown licence stops the sync, and so does a share-alike or copyleft one
@@ -25,8 +42,8 @@ Every voice that ships needs an entry in data-curator's library/consent.json
 (by its record, or a per-voice override; the curator's rule, 2026-11-11): the
 sync stops on a ready voice without one.
 
-A voice that leaves the library (a donor withdraws, or it's excluded) must be
-listed in config.json's `retired` (key -> the key that replaces it, or null
+A voice that leaves the library (a donor withdraws, or it's excluded) and isn't
+held must be listed in config.json's `retired` (key -> the key that replaces it, or null
 for each engine's default voice): the app deletes its rows and moves every
 alias on it to the replacement. The sync stops if a voice the last sync
 shipped is gone and not retired. Null is for a man's voice only (its
@@ -62,7 +79,9 @@ path in the data-curator repo, read at its HEAD): the public source link (its "S
 The sync stops on a voice without a row. The licence table leaves out
 config.json's `withheld` voices: no latent of theirs ships.
 
-usage: sync_library.py [--library ~/coding/data-curator/library] [--keep-keys [--update-recordings]]
+--keep-keys ignores `add`.
+
+usage: sync_library.py [--library ~/coding/data-curator/library] [--keep-keys [--update-recordings]] [--dry-run]
 """
 import argparse, hashlib, json, re, subprocess, sys
 from pathlib import Path
@@ -120,6 +139,61 @@ def pinned(manifest, overrides):
     return {**manifest, **{k: pin[k] for k in ("clip_path", "sha256", "duration_s")}}
 
 
+def refusals(m, config, consent, rows, held=False):
+    """Why the manifest's voice (recording pin in place) can't ship; empty when it can. A held voice
+    (config.json's `held`) needs no consent.json entry: data-curator's strict pass holds it for Max."""
+    key, out = m["key"], []
+    if not KEY.match(key):
+        return [f"bad key {key!r}"]
+    if not held and consent_entry(m, consent) is None:
+        out.append(f"{key}: no entry in library/consent.json for its record {m['record']}; data-curator adds one before it ships")
+    if not SHA.match(m.get("sha256") or ""):
+        out.append(f"{key}: bad sha256")
+    if not str(m.get("clip_path")).startswith("build-host:"):
+        out.append(f"{key}: clip_path {m.get('clip_path')!r}")
+    if not isinstance(m.get("duration_s"), (int, float)):
+        out.append(f"{key}: no duration_s")
+    if not LANG.match(m["language"] or ""):
+        out.append(f"{key}: language {m['language']!r}")
+    if m["gender"] not in ("female", "male", "unknown"):
+        out.append(f"{key}: gender {m['gender']!r}")
+    if restricted(m["licence"]):
+        out.append(f"{key}: licence {m['licence']!r} is share-alike, non-commercial or no-derivatives, and no such voice "
+                   "ships (#253, #254); data-curator blocks it")
+    elif m["licence"] not in config["licences"]:
+        out.append(f"{key}: licence {m['licence']!r} isn't in config.json; add it or exclude the voice")
+    if key not in rows:
+        out.append(f"no row in data-curator's {config['attribution_table']} for {key}; "
+                   "data-curator adds one (source link, change note) before the voice ships")
+    return out
+
+
+def entry(m, config):
+    """The voice as the generated files carry it."""
+    lic = config["licences"][m["licence"]]
+    attribution = strip_licence(m["credit"], m["licence"], lic["short"])
+    if m["record"] in config["donor_records"]:
+        credit = {"source": None, "license": lic["short"], "donor": True}
+    else:
+        credit = {"source": attribution, "license": lic["short"], "donor": False}
+    credit.update(config["credit_overrides"].get(m["key"], {}))
+    return {
+        "key": m["key"],
+        "name": m["display_name_proposed"],
+        "gender": None if m["gender"] == "unknown" else m["gender"],
+        "language": m["language"],
+        "accent": m["accent"] or None,
+        "credit": credit,
+        "attribution": attribution,
+        "licence_id": lic["id"],
+        "licence": m["licence"],
+        "record": m["record"],
+        "sha256": m["sha256"],
+        "clip_path": m["clip_path"],
+        "duration_s": m["duration_s"],
+    }
+
+
 ROW = re.compile(r"(?m)^\| `([a-z0-9_]+)` \|(.*)\|\s*$")
 SOURCE = re.compile(r"Source: (\S+)")
 CHANGE = re.compile(r"(Clip [^.]*?by Marmalade\.)")
@@ -139,6 +213,65 @@ def notices(table):
     return out
 
 
+def kt_voice_line(v):
+    """The voice's line in VoiceLibraryData.voices."""
+    c = v["credit"]
+    credit = f"VoiceCredit(source = {kt(c['source'])}, license = {kt(c['license'])}, donor = {'true' if c['donor'] else 'false'})"
+    return (f"        SharedVoice({kt(v['key'])}, {kt(v['name'])}, {kt(v['gender'])}, {kt(v['language'])}, "
+            f"{kt(v['accent'])}, {credit}, {kt(v['attribution'])}, {kt(v['licence_id'])}, {kt(v['sha256'])}),")
+
+
+LINE_KEY = {
+    "VoiceLibraryData.kt": re.compile(r'^\s*(?:SharedVoice\("(?P<voice>[a-z0-9_]+)"|"(?P<notice>[a-z0-9_]+)" to VoiceNotice\()'),
+    "pocket-voices.md": re.compile(r"^\| `(?P<row>[a-z0-9_]+)` \|"),
+}
+
+
+def changed_lines(outputs, shipped):
+    """For the dry run: each already shipped voice whose line in a generated file would change (name, gender,
+    accent, credit, attribution, licence, recording, source link, change note), and any that would vanish."""
+    report = []
+    for path, text in outputs:
+        pattern = LINE_KEY.get(path.name)
+        if pattern is None:
+            continue
+        def lines(t):
+            out = {}
+            for line in t.splitlines():
+                m = pattern.match(line)
+                if m:
+                    kind = m.lastgroup
+                    out[(kind, m[kind])] = line.strip()
+            return out
+        old, new = lines(path.read_text() if path.exists() else ""), lines(text)
+        for kind, key in sorted(set(old) & set(new)):
+            if key in shipped and old[(kind, key)] != new[(kind, key)]:
+                report += [f"  CHANGED {path.name} {kind} {key}:", f"    - {old[(kind, key)]}", f"    + {new[(kind, key)]}"]
+        for kind, key in sorted(set(old) - set(new)):
+            report.append(f"  GONE from {path.name}: {kind} {key}")
+    return report or ["  no already shipped voice's line in the generated files changes"]
+
+
+def diff_stat(outputs):
+    """(file, "+added/-removed lines") against what the repo holds now."""
+    import difflib
+    for path, text in outputs:
+        old = path.read_text().splitlines() if path.exists() else []
+        d = list(difflib.unified_diff(old, text.splitlines(), lineterm="", n=0))
+        plus = sum(1 for x in d if x.startswith("+") and not x.startswith("+++"))
+        minus = sum(1 for x in d if x.startswith("-") and not x.startswith("---"))
+        yield path, f"+{plus}/-{minus}"
+
+
+def latents_estimate(voices, config, shipped_before):
+    """The APK latents asset after build_latents.py with these voices (resync_dry_run.py's arithmetic)."""
+    from resync_dry_run import scenario, mb, delta
+    s = scenario(voices, json.loads((HERE / "latents.json").read_text()), config, shipped_before, config["featured"])
+    return (f"  APK latents: {s['voices_before']} -> {s['voices_after']} voices, {mb(s['asset_before'])} -> "
+            f"{mb(s['asset_after'])}; the APK grows {delta(s['apk_delta'])} (estimate; build_latents.py on the build machine "
+            "writes the real asset)")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--library", type=Path, default=Path.home() / "coding/data-curator/library")
@@ -146,6 +279,9 @@ def main():
                     help="metadata only: keep exactly the voices library.json ships, recordings unchanged")
     ap.add_argument("--update-recordings", action="store_true",
                     help="with --keep-keys: also take the library's new recordings for those voices (needs a bundle rebuild)")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="write nothing: print what the sync would ship, what in config.json's add can't ship and why, "
+                         "and each already shipped voice whose generated line would change")
     args = ap.parse_args()
     check(args.keep_keys or not args.update_recordings, "--update-recordings goes with --keep-keys (a full sync takes new recordings anyway)")
     lib = args.library
@@ -175,7 +311,7 @@ def main():
     previous = json.loads(JSON_OUT.read_text())["voices"] if JSON_OUT.exists() else []
     if args.keep_keys:
         check(previous, f"--keep-keys needs {JSON_OUT}")
-        kept_keys = {v["key"] for v in previous}
+    previous_keys = {v["key"] for v in previous}
     consent = json.loads((lib / "consent.json").read_text())
     overrides = config["recording_overrides"]
     for key, pin in overrides.items():
@@ -185,76 +321,90 @@ def main():
         check(pin["clip_path"].startswith("build-host:"), f"recording_overrides {key}: clip_path {pin['clip_path']!r}")
         check(isinstance(pin["duration_s"], (int, float)) and pin["duration_s"] > 0, f"recording_overrides {key}: bad duration_s")
         check(pin["note"].strip(), f"recording_overrides {key}: say in note why the pin exists")
+    held = config.get("held", {})
+    for key, h in held.items():
+        check(set(h) == {"status", "reason"} and h["status"] != "ready" and h["reason"].strip(),
+              f"held {key}: needs exactly status (data-curator's, not ready) and reason")
+        check(key in previous_keys,
+              f"held {key}: the app doesn't ship it; held keeps a shipped voice, it never adds one (use add)")
+    add = config.get("add", [])
+    check(isinstance(add, list) and all(isinstance(k, str) for k in add), "add: a list of voice keys")
+    check(len(add) == len(set(add)), "add: a key is listed twice")
+    # The voices this sync ships: the ones the app ships now, plus config.json's `add` (not with --keep-keys).
+    # A ready voice that is neither is left out (data-curator's ready set is far larger than the app's).
+    wanted = previous_keys | (set() if args.keep_keys else set(add))
+    new = set() if args.keep_keys else set(add) - previous_keys
 
     voices, skipped, pins, genders, manifests = [], [], [], {}, {}
+    failed, held_now, unchosen, refused = [], [], 0, []   # failed: reasons; refused: the manifests behind them
     for f in sorted((lib / "voices").glob("*.json")):
         m = json.loads(f.read_text())
         genders[m["key"]] = m["gender"]
         manifests[m["key"]] = m
-        if m["status"] != "ready":
+    for key in sorted(new - set(manifests)):
+        failed.append(f"{key}: no manifest in data-curator's library/voices at {commit}")
+    lost = sorted(k for k in held if k in wanted and k not in manifests)
+    check(not lost, f"held voices without a manifest at data-curator {commit} (ask data-curator): {', '.join(lost)}")
+    for key, m in manifests.items():
+        if key in held and key in wanted:
+            check(m["status"] != "ready",
+                  f"held {key} is ready again at data-curator {commit}: delete its held entry (it then ships as a library voice)")
+            check(m["status"] == held[key]["status"],
+                  f"held {key}: data-curator {commit} says {m['status']!r}, held says {held[key]['status']!r}; "
+                  "Max may have ruled: update the entry, or retire the voice if he ruled it out")
+            held_now.append(key)
+        elif m["status"] != "ready":
+            if key in new:
+                failed.append(f"{key}: {m['status']} at data-curator {commit}, not ready ({m.get('status_note', '')[:160]})")
             continue
-        key = m["key"]
-        if args.keep_keys and key not in kept_keys:
-            skipped.append((key, "not shipped yet (--keep-keys)"))
+        elif key not in wanted:
+            unchosen += 1
+            if args.keep_keys and key in add:
+                skipped.append((key, "not shipped yet (--keep-keys)"))
             continue
         if key in config["exclude"]:
-            skipped.append((key, config["exclude"][key]))
+            check(key not in held, f"held {key} is also excluded in config.json: keep one of the two")
+            if key in new:
+                failed.append(f"{key}: excluded in config.json ({config['exclude'][key]})")
+            else:
+                skipped.append((key, config["exclude"][key]))
             continue
-        check(KEY.match(key), f"{f}: bad key {key!r}")
+        if key in new and key in config.get("withheld", {}):
+            failed.append(f"{key}: withheld in config.json ({config['withheld'][key]})")
+            continue
         if key in overrides:
             pins.append((key, m["sha256"], overrides[key]))
             m = pinned(m, overrides)
-        check(consent_entry(m, consent) is not None,
-              f"{key}: no entry in library/consent.json for its record {m['record']}; data-curator adds one before it ships")
-        check(SHA.match(m["sha256"]), f"{key}: bad sha256")
-        check(m["clip_path"].startswith("build-host:"), f"{key}: clip_path {m['clip_path']!r}")
-        check(LANG.match(m["language"]), f"{key}: language {m['language']!r}")
-        check(m["gender"] in ("female", "male", "unknown"), f"{key}: gender {m['gender']!r}")
-        check(not restricted(m["licence"]),
-              f"{key}: licence {m['licence']!r} is share-alike, non-commercial or no-derivatives, and no such voice ships (#253, #254); "
-              "data-curator blocks it")
-        lic = config["licences"].get(m["licence"])
-        if lic is None:
-            sys.exit(f"{key}: licence {m['licence']!r} isn't in config.json; add it or exclude the voice")
-        attribution = strip_licence(m["credit"], m["licence"], lic["short"])
-        if m["record"] in config["donor_records"]:
-            credit = {"source": None, "license": lic["short"], "donor": True}
-        else:
-            credit = {"source": attribution, "license": lic["short"], "donor": False}
-        credit.update(config["credit_overrides"].get(key, {}))
-        voices.append({
-            "key": key,
-            "name": m["display_name_proposed"],
-            "gender": None if m["gender"] == "unknown" else m["gender"],
-            "language": m["language"],
-            "accent": m["accent"] or None,
-            "credit": credit,
-            "attribution": attribution,
-            "licence_id": lic["id"],
-            "licence": m["licence"],
-            "record": m["record"],
-            "sha256": m["sha256"],
-            "clip_path": m["clip_path"],
-            "duration_s": m["duration_s"],
-        })
+        problems = refusals(m, config, consent, rows, held=key in held)
+        if problems and key in new:
+            failed += problems
+            refused.append(m)
+            continue
+        check(not problems, "\n".join(problems))
+        voices.append(entry(m, config))
+    if failed and not args.dry_run:
+        sys.exit("config.json add: these voices can't ship (fix the list, or ask data-curator):\n  " + "\n  ".join(failed))
     voices.sort(key=lambda v: (v["language"], v["name"].lower(), v["key"]))
     keys = [v["key"] for v in voices]
+    # A dry run goes on without the add voices that can't ship; the checks below leave out what got a WOULD FAIL line.
+    listed = new - set(keys)
     check(len(keys) == len(set(keys)), "duplicate keys")
-    stray = sorted(set(overrides) - set(keys))
+    stray = sorted(set(overrides) - set(keys) - listed)
     check(not stray, f"recording_overrides for voices the sync doesn't ship: {', '.join(stray)}")
     featured = config["featured"]
     for lang, key in featured.items():
-        check(any(v["key"] == key and v["language"] == lang for v in voices), f"featured {lang}: {key} isn't a ready {lang} voice")
+        check(key in listed or any(v["key"] == key and v["language"] == lang for v in voices), f"featured {lang}: {key} isn't a ready {lang} voice")
     retired = config["retired"]
     live = set(keys) | set(config["kept"])
     for key, to in retired.items():
         check(key not in live, f"retired {key} is still shipped (library or kept)")
-        check(to is None or to in keys, f"retired {key}: replacement {to!r} isn't a shipped library voice")
+        check(to is None or to in keys or to in listed, f"retired {key}: replacement {to!r} isn't a shipped library voice")
         check(to is not None or genders.get(key) == "male",
               f"retired {key}: name a replacement; null (each engine's default, mostly Alba, a man's voice) is for a man's voice only")
         check(genders.get(key) != "female" or genders[to] != "male", f"retired {key} is a woman's voice: {to} is a man's")
     gone = sorted({v["key"] for v in previous} - live - set(retired))
-    check(not gone, f"{', '.join(gone)} left the library; add each to config.json's retired (key -> replacement or null)")
+    check(not gone, f"{', '.join(gone)} left the library; add each to config.json's held (status, reason: it stays until Max rules) "
+                    "or retired (key -> replacement or null)")
     was = {v["key"]: v for v in previous}
     moved = [v for v in voices if v["key"] in was and (v["sha256"], v["clip_path"]) != (was[v["key"]]["sha256"], was[v["key"]]["clip_path"])]
     if args.keep_keys and not args.update_recordings:
@@ -274,7 +424,7 @@ def main():
     # Changes whenever a shipped voice, a retirement or the ordering does: the app reseeds its voice rows on a new value.
     fingerprint = hashlib.sha256(json.dumps([voices, related, featured, retired, regions], sort_keys=True).encode()).hexdigest()[:16]
 
-    JSON_OUT.write_text(json.dumps({
+    json_text = (json.dumps({
         "_generated": f"by scripts/voice-library/sync_library.py from data-curator {commit}; do not edit",
         "source_commit": commit,
         "voices": [{k: v[k] for k in ("key", "language", "sha256", "clip_path", "duration_s")} for v in voices],
@@ -297,12 +447,7 @@ def main():
         "    val voices: List<SharedVoice> = listOf(",
     ]
     for v in voices:
-        c = v["credit"]
-        credit = f"VoiceCredit(source = {kt(c['source'])}, license = {kt(c['license'])}, donor = {'true' if c['donor'] else 'false'})"
-        lines.append(
-            f"        SharedVoice({kt(v['key'])}, {kt(v['name'])}, {kt(v['gender'])}, {kt(v['language'])}, "
-            f"{kt(v['accent'])}, {credit}, {kt(v['attribution'])}, {kt(v['licence_id'])}, {kt(v['sha256'])}),"
-        )
+        lines.append(kt_voice_line(v))
     lines += [
         "    )",
         "",
@@ -354,7 +499,7 @@ def main():
     for key, n in shipped_notices.items():
         lines.append(f"        {kt(key)} to VoiceNotice({kt(n['source'])}, {kt(n['change'])}),")
     lines += ["    )", "}", ""]
-    KT_OUT.write_text("\n".join(lines))
+    kt_text = "\n".join(lines)
 
     md = [
         "# Shared Pocket voices",
@@ -387,9 +532,27 @@ def main():
         md.append(f"| `{key}` | {name} | {lang} | {licence} | {credit} | {n['source']} | "
                   f"{n['change'] or ''} | `{sha[:16]}…` |")
     md.append("")
-    MD_OUT.write_text("\n".join(md))
+    md_text = "\n".join(md)
 
-    print(f"data-curator {commit}: {len(voices)} voices")
+    if args.dry_run:
+        print(f"DRY RUN (nothing written): data-curator {commit}: {len(voices)} voices")
+    else:
+        for path, text in ((JSON_OUT, json_text), (KT_OUT, kt_text), (MD_OUT, md_text)):
+            path.write_text(text)
+        print(f"data-curator {commit}: {len(voices)} voices")
+    added = [v for v in voices if v["key"] not in was]
+    if added:
+        promoted = [v["key"] for v in added if v["key"] in config["kept"]]
+        print(f"  added {len(added)}: {', '.join(v['key'] for v in added)}")
+        if promoted:
+            print(f"    of them kept voices the library now lists, so every Pocket engine offers them: {', '.join(promoted)}")
+    groups = {}
+    for key in sorted(held_now):
+        groups.setdefault((held[key]["status"], held[key]["reason"]), []).append(key)
+    for (status, reason), group in groups.items():
+        print(f"  held ({status}) {', '.join(group)}: {reason}")
+    if unchosen:
+        print(f"  {unchosen} other ready voice(s) left out: not shipped and not in config.json's add")
     for key, library_sha, pin in pins:
         same = " (the library's own recording: the pin can go)" if pin["sha256"] == library_sha else ""
         print(f"  pinned {key}: {pin['sha256'][:12]} instead of the library's {library_sha[:12]}{same}: {pin['note']}")
@@ -401,7 +564,21 @@ def main():
         print(f"  {len(moved)} recording(s) changed: rebuild the latents (build_latents.py) before committing")
     for key, why in skipped:
         print(f"  skipped {key}: {why}")
-
+    if args.dry_run:
+        for why in failed:
+            print(f"  WOULD FAIL {why}")
+        outputs = ((JSON_OUT, json_text), (KT_OUT, kt_text), (MD_OUT, md_text))
+        for line in changed_lines(outputs, set(was)):
+            print(line)
+        for v in added:
+            print(f"  NEW {kt_voice_line(v).strip()}")
+        if (HERE / "latents.json").exists():
+            print(latents_estimate(voices, config, previous_keys))
+            sized = [m for m in refused if SHA.match(m.get("sha256") or "") and isinstance(m.get("duration_s"), (int, float))]
+            if sized:
+                print(f"  if the {len(sized)} WOULD FAIL voice(s) with a clip were fixed too:")
+                print(latents_estimate(voices + sized, config, previous_keys))
+        print(f"  generated-file diff stat: {', '.join(f'{p.name} {n}' for p, n in diff_stat(outputs))}")
 
 if __name__ == "__main__":
     main()
