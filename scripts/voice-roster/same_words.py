@@ -17,7 +17,7 @@ clone made from the recut. A voice with extra held-out takes ("<key>~pair2", ...
 more pair per take: that recording, and a clone from the usual reference reading its words.
 A voice can also get other clones reading the card's words (#252): from alternative reference clips
 (data-curator's library/ref-candidates.tsv, "<key>~refN" rows), pushed from the average voice (PUSH_VOICES), or
-from the reference at Alba's level by plain gain (LEVEL_VOICES, "<key>~alba").
+from the reference at a fixed loudness by plain gain (LEVEL_VOICES, LEVEL_LUFS, "<key>~alba").
 No scores (Max, 2026-11-18: his ears judge): transcripts and audio only.
 
 The plan lists the voices; same_words_remote.py (heavy-work box) transcribes, renders and exports
@@ -71,6 +71,9 @@ CANDIDATE_EXCLUDE = {
     "kerstin": "already on the lab", "thorsten": "already on the lab", "paola": "already on the lab",
     "pavoque": "non-commercial licence", "semaine_poppy": "CC BY-NC-SA", "semaine_prudence": "CC BY-NC-SA",
     "arctic_axb": "no stated licence for the recordings",
+    # Max, 2026-11-22: base training only, never a shipped or replicated voice (Simon King: the speaker's rights went
+    # to the University of Edinburgh and don't pass to third parties; data-curator 6371fde).
+    "cstr_alba": "blocked: base training only",
 }
 # arctic_eey/ljm/lnh have no stated licence either, but Max asked to hear them (2026-11-19, listening only;
 # the lab shows them held): they are rendered, not excluded.
@@ -370,10 +373,13 @@ PUSH_VOICES = {"kerstin": 1.5, "thorsten": 1.5}  # thorsten: Max 2026-11-21, "a 
 
 # Does a reference's input level change how good its clone is? (Max, 2026-11-20.) These voices also get a clone
 # from their reference changed by plain gain only (no normalising, compressing or limiting) to the integrated
-# loudness of LEVEL_TO's raw reference (Alba, one of the best clones). Where that gain would clip, the clone takes
-# the most gain that doesn't, and the row says how far short of Alba's level it is. The base is the card's cleaned
-# #249 clip where it has one (its "cleaned: ..." recut), else its reference.
-LEVEL_TO = "cstr_alba"
+# LEVEL_LUFS. Where that gain would clip, the clone takes the most gain that doesn't, and the row says how far short
+# it is. The base is the card's cleaned #249 clip where it has one (its "cleaned: ..." recut), else its reference.
+# LEVEL_LUFS is the integrated loudness measured on CSTR Alba's raw reference (one of the best clones), 2026-11-20.
+# Her recording is no longer used at all (blocked, Max 2026-11-22: base training only); only this number stays, and
+# the rows keep their "~alba" keys so the lab's files and Max's notes still line up.
+LEVEL_LUFS = -19.54
+LEVEL_NAME = "a strong reference (-19.54 LUFS)"
 LEVEL_VOICES = ("wef_06136", "arctic_eey", "sof_05679", "kerstin", "thorsten")
 
 
@@ -431,12 +437,9 @@ def push_entries(entries, index, latents_sha):
 
 
 def level_entries(entries):
-    """LEVEL_VOICES' clones from their reference (or cleaned clip) at LEVEL_TO's level, keyed "<voice>~alba". A
-    cleaned base reads the cleaned clip's words against that clip, so the gain is the only change from its row."""
+    """LEVEL_VOICES' clones from their reference (or cleaned clip) at LEVEL_LUFS, keyed "<voice>~alba". A cleaned
+    base reads the cleaned clip's words against that clip, so the gain is the only change from its row."""
     by = {e["key"]: e for e in entries}
-    to = by.get(LEVEL_TO)
-    if not to or to["skipped"] or not to["voice"].get("clip"):
-        return []
     out = []
     for k in LEVEL_VOICES:
         e = by.get(k)
@@ -446,8 +449,8 @@ def level_entries(entries):
         cleaned = bool(r and (r.get("recut_note") or "").startswith("cleaned"))
         src = r if cleaned else e
         voice = {"key": e["voice"]["key"], "latent": None, "clip": src["voice"]["clip"],
-                 "level": {"to": LEVEL_TO, "clip": to["voice"]["clip"]}}
-        x = alt_entry(e, f"{k}~alba", voice, {"kind": "level", "to": LEVEL_TO, "to_name": to["name"],
+                 "level": {"lufs": LEVEL_LUFS}}
+        x = alt_entry(e, f"{k}~alba", voice, {"kind": "level", "to": "lufs", "to_name": LEVEL_NAME,
                                               "base": "cleaned clip" if cleaned else "reference clip"})
         x["original"] = copy.deepcopy(src["original"])
         out.append(x)

@@ -37,8 +37,8 @@ def voice_identity(voice, encoder_sha=None):
         if not encoder_sha:
             raise ValueError(f"{voice['key']}: a clip voice needs the encoder's sha256")
         ident = {"clip": voice["clip"]["sha256"], "encoder": encoder_sha, "resampler": CLIP_RESAMPLER}
-        if voice.get("level"):      # #252: the clip by plain gain at another clip's loudness
-            ident["level_to"] = voice["level"]["clip"]["sha256"]
+        if voice.get("level"):      # #252: the clip by plain gain at a fixed loudness
+            ident["level_lufs"] = voice["level"]["lufs"]
         return ident
     raise ValueError(f"{voice['key']}: neither a latent nor a clip")
 

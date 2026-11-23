@@ -291,8 +291,8 @@ def pushed(latents_bin, latent, spec):
 
 
 def level_gain(v, heard):
-    """#252: the plain gain (dB) that brings v's clip to the integrated loudness of v["level"]["clip"] (both measured
-    on the files as recorded), capped, rounded down, at the most that keeps the audio the encoder hears (heard:
+    """#252: the plain gain (dB) that brings v's clip (measured as recorded) to the integrated loudness
+    v["level"]["lufs"], capped, rounded down, at the most that keeps the audio the encoder hears (heard:
     render.Voices.prepare's samples) at or under 0 dBFS: no clipping, no limiting. With how far short it is."""
     import math
     import numpy as np
@@ -305,7 +305,7 @@ def level_gain(v, heard):
             raise SystemExit(f"{p}: sha256 is not the plan's {c['sha256']}")
         pcm, sr = sf.read(str(p), dtype="float64", always_2d=True)
         return loudness.measure_pcm(pcm.mean(axis=1), sr)["lufs"]
-    to, have = lufs(v["level"]["clip"]), lufs(v["clip"])
+    to, have = v["level"]["lufs"], lufs(v["clip"])
     want, room = to - have, -20 * math.log10(float(np.abs(heard).max()))
     gain = math.floor(min(want, room) * 100) / 100
     return {"gain_db": gain, "wanted_db": round(want, 2), "short_lu": round(max(0.0, want - room), 2),

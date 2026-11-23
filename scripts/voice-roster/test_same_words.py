@@ -430,26 +430,27 @@ class AltTest(unittest.TestCase):
         self.assertEqual(ident, {"latent": "l" * 64, "push": {"alpha": 1.5, "average_of": "s" * 64}})
 
     def test_level(self):
-        """Alba's level by plain gain: the cleaned clip where the card has one, else the reference."""
+        """A fixed loudness by plain gain: the cleaned clip where the card has one, else the reference."""
         clip = lambda n: {"path": f"{n}.wav", "sha256": n}
         cand = lambda k, c: SW.entry(k, "candidate", k.title(), "en", "en", {"key": k, "latent": None, "clip": clip(c)},
                                      ENGINES, SW.same_clip_original(clip(c), "ref"))
-        alba, wef, ljm = cand("cstr_alba", "a"), cand("wef_06136", "w"), cand("arctic_ljm", "l")
+        wef, ljm = cand("wef_06136", "w"), cand("arctic_ljm", "l")
         [rw] = SW.recut_entries([wef], {"wef_06136": {"recut": {"path": "wc.wav", "sha256": "wc", "note": "cleaned: WPE",
                                                                  "text": "Pillow lavas."}}})
         kerstin = self.base()
-        out = SW.level_entries([alba, wef, ljm, kerstin, rw])
+        out = SW.level_entries([wef, ljm, kerstin, rw])
         by = {e["key"]: e for e in out}
         self.assertEqual(set(by), {"wef_06136~alba", "kerstin~alba"})
         w, k = by["wef_06136~alba"], by["kerstin~alba"]
-        self.assertEqual((w["voice"]["clip"]["sha256"], w["voice"]["level"]["clip"]["sha256"], w["alt"]["base"], w["alt_of"]),
-                         ("wc", "a", "cleaned clip", "wef_06136"))
+        self.assertEqual((w["voice"]["clip"]["sha256"], w["voice"]["level"], w["alt"]["base"], w["alt_of"]),
+                         ("wc", {"lufs": SW.LEVEL_LUFS}, "cleaned clip", "wef_06136"))
         self.assertEqual(w["original"]["text"], "Pillow lavas.")     # the cleaned clip's words, against that clip
         self.assertEqual((k["voice"]["clip"]["sha256"], k["voice"]["latent"], k["alt"]["base"], k["original"]["text"]),
                          ("r", None, "reference clip", "Die Plebejer."))
-        self.assertEqual(cache.voice_identity(w["voice"], "e")["level_to"], "a")
+        self.assertEqual(cache.voice_identity(w["voice"], "e")["level_lufs"], SW.LEVEL_LUFS)
         self.assertNotEqual(cache.voice_identity(w["voice"], "e"), cache.voice_identity(rw["voice"], "e"))
-        self.assertEqual(SW.level_entries([wef, kerstin]), [])          # no Alba, no rows
+        self.assertNotIn("cstr_alba", str(out))                          # blocked (Max, 2026-11-22): not even a level
+        self.assertIn("cstr_alba", SW.CANDIDATE_EXCLUDE)
 
     def test_level_gain(self):
         try:
@@ -466,21 +467,22 @@ class AltTest(unittest.TestCase):
                 f = Path(d) / f"{name}.wav"
                 sf.write(str(f), pcm, sr, subtype="FLOAT")
                 return {"path": str(f), "sha256": hashlib.sha256(f.read_bytes()).hexdigest()}
-            to = clip("alba", 0.1 * tone)
-            quiet = R.level_gain({"clip": clip("q", 0.05 * tone), "level": {"clip": to}}, 0.05 * tone)
+            import loudness
+            to = {"lufs": loudness.measure_pcm(0.1 * tone, sr)["lufs"]}
+            quiet = R.level_gain({"clip": clip("q", 0.05 * tone), "level": to}, 0.05 * tone)
             self.assertAlmostEqual(quiet["gain_db"], 20 * np.log10(2), delta=0.05)
             self.assertEqual(quiet["short_lu"], 0.0)
             peaky = 0.05 * tone
             peaky[100] = 0.7                                           # +6 dB would take this past 0 dBFS
             heard = peaky.copy()
             heard[100] = 0.72                                          # what the encoder hears peaks a little higher
-            g = R.level_gain({"clip": clip("p", peaky), "level": {"clip": to}}, heard)
+            g = R.level_gain({"clip": clip("p", peaky), "level": to}, heard)
             self.assertLessEqual(g["gain_db"], -20 * np.log10(0.72))   # capped on what the encoder hears, rounded down
             self.assertAlmostEqual(g["gain_db"], -20 * np.log10(0.72), delta=0.011)
             self.assertLessEqual(0.72 * 10 ** (g["gain_db"] / 20), 1.0)
             self.assertGreater(g["short_lu"], 2.5)
             with self.assertRaises(SystemExit):
-                R.level_gain({"clip": {**clip("x", 0.05 * tone), "sha256": "0"}, "level": {"clip": to}}, tone)
+                R.level_gain({"clip": {**clip("x", 0.05 * tone), "sha256": "0"}, "level": to}, tone)
 
     def test_pushed(self):
         import numpy as np
@@ -558,9 +560,8 @@ class ExportTest(unittest.TestCase):
             lw = {**w, "key": "lw", "group": "app", "voice": {"key": "lw", "latent": {"sha256": "l"}, "clip": None}}
             with mock.patch.dict(SW.PUSH_VOICES, {"lw": 1.5}):
                 alts += SW.push_entries([lw], [[0, 1]], "s")
-            alba = {**w, "key": "cstr_alba"}
             with mock.patch.object(SW, "LEVEL_VOICES", ("w",)):
-                alts += SW.level_entries([alba, w] + rc)
+                alts += SW.level_entries([w] + rc)
             plan = {"repo_commit": "x", "temperature": 0.3, "seed": 1, "encoder": {"sha256": "e"},
                     "engines": list(ENGINES.values()), "voices": [es, w, x, cand, lw] + rc + pr + alts,
                     "voice_eq": {"es": {"v": [3000.0, 3.5, 1.0]}, "en": {"w": [3000.0, 3.5, 1.0]}}}
