@@ -66,6 +66,12 @@ SWEEP_VOICES = {"kurage": "max-asked", "max-b2-26": "max-asked"}  # ramone left 
 # 1.4.0 shortlist (Max, 2026-11-21): every candidate at each temperature, so he can pick the level closest to
 # its speaker (#232 locks each shipped voice to that level). The shortlist lab's build writes the keys.
 SHORTLIST_SWEEP = "shortlist-lab/sweep.json"
+# Other-reference rows Max asked to hear at each temperature (2026-11-22, Kathleen: "her clones at 0.3, 0.5, 0.7 and
+# 1.0 on her best refs"; the head picked refs 4, 6 and 9: highest pitch and least low boom, brightest, least creak).
+REF_SWEEP = {"kathleen~ref4", "kathleen~ref6", "kathleen~ref9"}
+# Lab-side extra reference rows (heldout.tsv columns plus "label"): variants the head makes of data-curator's clips,
+# e.g. Kathleen's EQ'd references (Max, 2026-11-22). Kept in the lab dir so every export keeps them.
+REF_VARIANTS = "native-voices-lab/ref-variants.tsv"
 # Candidate rows not rendered (head, #231 2026-11-18): already on the lab, or can't ship.
 CANDIDATE_EXCLUDE = {
     "kerstin": "already on the lab", "thorsten": "already on the lab", "paola": "already on the lab",
@@ -144,11 +150,11 @@ def sweep_sets(native, key=None):
     return ([SWEEP_LANGS[native]] if native in SWEEP_LANGS else []) + ([SWEEP_VOICES[key]] if key in SWEEP_VOICES else [])
 
 
-def shortlist_sweep(entries, keys):
-    """Puts the shortlist's voices (exact keys: no pairs or other clones) in the "shortlist" sweep set."""
+def shortlist_sweep(entries, keys, name="shortlist"):
+    """Puts entries with exactly these keys in the sweep set name (the shortlist's voices; REF_SWEEP's ref rows)."""
     for e in entries:
-        if e["key"] in keys and "shortlist" not in e["sets"]:
-            e["sets"].append("shortlist")
+        if e["key"] in keys and name not in e["sets"]:
+            e["sets"].append(name)
             e["temperatures"] = list(SWEEP)
     return entries
 
@@ -416,7 +422,8 @@ def ref_entries(entries, refs):
             if not path or path.lower().startswith("skip") or not r.get("sha256") or (r.get("skip") or "").strip():
                 continue
             clip = {"path": path, "sha256": r["sha256"]}
-            alt = {"kind": "ref", "n": n, "clip": {**clip, "utterance": r.get("utterance_id") or None,
+            alt = {"kind": "ref", "n": n, **({"label": r["label"]} if r.get("label") else {}),
+                   "clip": {**clip, "utterance": r.get("utterance_id") or None,
                                                    "text": r.get("transcript") or None,
                                                    "duration_s": float(r["duration_s"]) if r.get("duration_s") else None}}
             out.append(alt_entry(e, k, {"key": e["voice"]["key"], "latent": None, "clip": clip}, alt))
@@ -587,12 +594,14 @@ def build(lab, library, heldout_path, overrides_path, remote_inputs, only=None, 
     entries += candidate_entries(candidates, library, engines, heldout, overrides, {e["key"] for e in entries})
     entries += recut_entries(entries, overrides)
     entries += pair_entries(entries, heldout, overrides)
-    entries += ref_entries(entries, read_heldout(refs_path) if refs_path else {})
+    entries += ref_entries(entries, {**(read_heldout(refs_path) if refs_path else {}),
+                                     **read_heldout(Path(lab) / REF_VARIANTS)})
     entries += push_entries(entries, latent_index((P.KOTLIN / "engine/pocket/PocketVoiceLatentsData.kt").read_text()),
                             latents["sha256"])
     entries += level_entries(entries)
     sweep = Path(lab) / SHORTLIST_SWEEP
     shortlist_sweep(entries, set(json.loads(sweep.read_text())["keys"]) if sweep.is_file() else set())
+    shortlist_sweep(entries, REF_SWEEP, "ref-levels")
     if only:
         entries = [e for e in entries if e["key"] in only or e.get("recut_of") in only or e.get("pair_of") in only
                    or e.get("alt_of") in only]

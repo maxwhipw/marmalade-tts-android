@@ -493,6 +493,8 @@ def step_export(plan, root, out, audio=True):
             if base is not None:
                 alt = {k: v for k, v in e["alt"].items() if k != "clip"}
                 alt.update(skipped=row["skipped"], clone=row.get("clone"), verify=row.get("verify"))
+                if row.get("clones"):       # REF_SWEEP: an other-reference row at each temperature
+                    alt["clones"] = row["clones"]
                 if e["alt"]["kind"] == "level" and row.get("clone"):
                     k = rendered[e["key"]][plan["temperature"]]
                     alt["level"] = json.loads((Path(root) / "renders" / f"{k}.json").read_text()).get("level")

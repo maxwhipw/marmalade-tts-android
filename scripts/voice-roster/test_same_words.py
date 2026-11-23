@@ -452,6 +452,20 @@ class AltTest(unittest.TestCase):
         self.assertNotIn("cstr_alba", str(out))                          # blocked (Max, 2026-11-22): not even a level
         self.assertIn("cstr_alba", SW.CANDIDATE_EXCLUDE)
 
+    def test_ref_label_and_sweep(self):
+        """A lab-side variant row's label rides on the alt; REF_SWEEP-style keys sweep only that ref row."""
+        base = self.base()
+        refs = {"kerstin~ref101": {"host_path": "build-host:~/v.wav", "sha256": "v", "transcript": "T.",
+                                   "label": "ref 4 + high-pass"},
+                "kerstin~ref2": {"host_path": "build-host:~/r2.wav", "sha256": "r2", "transcript": "U."}}
+        alts = SW.ref_entries([base], refs)
+        by = {e["key"]: e for e in alts}
+        self.assertEqual(by["kerstin~ref101"]["alt"]["label"], "ref 4 + high-pass")
+        self.assertNotIn("label", by["kerstin~ref2"]["alt"])
+        SW.shortlist_sweep([base] + alts, {"kerstin~ref2"}, "ref-levels")
+        self.assertEqual((by["kerstin~ref2"]["sets"], by["kerstin~ref2"]["temperatures"]), (["ref-levels"], list(SW.SWEEP)))
+        self.assertEqual((by["kerstin~ref101"]["temperatures"], base["temperatures"]), ([0.3], [0.3]))
+
     def test_level_gain(self):
         try:
             import numpy as np
