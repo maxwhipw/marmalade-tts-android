@@ -116,9 +116,4 @@ class SmallPocketTest {
         assertTrue(SmallPocket.voiceId("marius") in allRetirements)
         assertEquals(SmallPocket.voiceId("alba"), allRetiredVoices[SmallPocket.voiceId("marius")])
     }
-
-    @Test
-    fun `its sampler reads the expressiveness setting, as every Pocket does`() {
-        assertTrue(Expressiveness.appliesTo(SmallPocket.ENGINE))
-    }
 }

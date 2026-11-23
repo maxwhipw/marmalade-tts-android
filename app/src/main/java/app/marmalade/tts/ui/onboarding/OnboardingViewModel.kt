@@ -804,7 +804,7 @@ class OnboardingViewModel internal constructor(
     /**
      * Save the selected voice as the first alias and make it primary: named
      * after the voice ([aliasNameFor], Max's pick in the #87 lab), at 1.0×
-     * with no effect. Speed, effect and expressiveness stay at their
+     * with no effect. Speed and effect stay at their
      * defaults; the Aliases tab has them.
      *
      * Then the battery step, on every path. Before #87, "Use defaults"

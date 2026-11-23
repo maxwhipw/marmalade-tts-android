@@ -125,11 +125,12 @@ data class VoiceAlias(
      */
     val fallbackAliasId: String? = null,
     /**
-     * How lively vs steady a sampling engine sounds: Pocket's sampling
-     * temperature, 0.2–1.0 ([app.marmalade.tts.data.Expressiveness]). Null
-     * means "engine default". Only kept for engines that sample
-     * ([app.marmalade.tts.data.Expressiveness.appliesTo]); the editor
-     * saves null for every other engine.
+     * UNUSED since #232: the Expressiveness slider's value (Pocket's sampling
+     * temperature), which up to 1.3.x set how lively an alias sounded. Each
+     * Pocket voice is now locked to one temperature
+     * ([app.marmalade.tts.engine.pocket.PocketTemperature]), so nothing reads
+     * this and the editor saves null. The column stays (no migration), so a
+     * downgrade keeps working.
      *
      * Added in db v11→v12.
      */

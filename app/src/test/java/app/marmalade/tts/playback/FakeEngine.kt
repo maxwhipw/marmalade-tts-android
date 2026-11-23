@@ -92,9 +92,6 @@ class FakeEngine(
     /** Every voiceId/language/speed the engine was asked for, in order. */
     val requests = ArrayList<Triple<String, String?, Float>>()
 
-    /** The expressiveness of each request, in the same order as [requests]. */
-    val expressivenessRequests = ArrayList<Float?>()
-
     /** Each render's pause between sentences, in request order (#96). */
     val sentencePauseRequests = ArrayList<Int>()
 
@@ -120,7 +117,6 @@ class FakeEngine(
         voiceId: String,
         speed: Float,
         phonemizationLanguage: String?,
-        expressiveness: Float?,
         sentencePauseMs: Int,
     ): SynthAudio = throw UnsupportedOperationException("stream only")
 
@@ -130,13 +126,9 @@ class FakeEngine(
         speed: Float,
         phonemizationLanguage: String?,
         playbackRate: Float,
-        expressiveness: Float?,
         sentencePauseMs: Int,
     ): Flow<SynthAudio> = stream(text, voiceId, speed, phonemizationLanguage, sentencePauseMs)
-        .onStart {
-            expressivenessRequests += expressiveness
-            sentencePauseRequests += sentencePauseMs
-        }
+        .onStart { sentencePauseRequests += sentencePauseMs }
         // Default capacity (64), like the engines' channelFlow, so the
         // renderer's own buffer(n) fuses with it the same way.
         .let { if (internalBuffer) it.buffer() else it }

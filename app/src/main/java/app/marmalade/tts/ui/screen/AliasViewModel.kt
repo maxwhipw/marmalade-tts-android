@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.marmalade.tts.audio.SpeechPlayer
 import app.marmalade.tts.data.CloudApiVoiceCatalog
-import app.marmalade.tts.data.Expressiveness
 import app.marmalade.tts.data.SentencePause
 import app.marmalade.tts.data.InstalledVoiceAssets
 import app.marmalade.tts.data.LatencyBucket
@@ -31,7 +30,6 @@ import app.marmalade.tts.perf.EngineRecommender
 import app.marmalade.tts.perf.SpeedPerfWarning
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlin.math.roundToInt
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -62,7 +60,7 @@ import kotlinx.coroutines.launch
 //     │                          │ MutableStateFlow
 //     │                          │
 //     │            openEditor(existing?) / dismissEditor()
-//     │            onEditor{Name,Engine,Voice,Speed,Expressiveness,Effect}Change(...)
+//     │            onEditor{Name,Engine,Voice,Speed,Effect}Change(...)
 //     │
 //     ├── engines   ◄────── AliasViewModel.engines (EngineCatalog, dev-filtered)
 //     ├── voicesFor ◄────── AliasViewModel.voicesForSelectedEngine
@@ -133,13 +131,6 @@ data class EditorState(
      * surfaced in the editor for cloud voices; see [VoiceAlias.fallbackAliasId].
      */
     val fallbackAliasId: String? = null,
-    /**
-     * Pocket's sampling temperature, [Expressiveness.MIN]–[Expressiveness.MAX]
-     * on the 0.1 grid. Null = "Default" (the engine's own value). Only
-     * surfaced for [Expressiveness.appliesTo] engines; see
-     * [VoiceAlias.expressiveness].
-     */
-    val expressiveness: Float? = null,
     /**
      * The pause between sentences, one of the [SentencePause] stops. Not
      * offered for cloud voices; see [VoiceAlias.sentencePauseMs].
@@ -575,7 +566,6 @@ class AliasViewModel @Inject constructor(
                 // Carried over so saving any other edit doesn't silently
                 // disarm a cloud alias's offline fallback.
                 fallbackAliasId = fallbackIdOf(existing),
-                expressiveness = existing.expressiveness,
                 sentencePause = SentencePause.fromMs(existing.sentencePauseMs),
             )
         }
@@ -617,20 +607,6 @@ class AliasViewModel @Inject constructor(
         val clamped = speed.coerceIn(VoiceAlias.MIN_SPEED, VoiceAlias.MAX_SPEED)
         val current = _editorState.value
         _editorState.value = current.copy(speed = clamped)
-    }
-
-    /**
-     * Pass null to go back to "Default". A value is clamped into
-     * [Expressiveness.MIN]..[Expressiveness.MAX] and snapped to one decimal
-     * (the [Expressiveness.STEP] grid): the slider hands back floats like
-     * 0.70000005, and those shouldn't be what gets stored.
-     */
-    fun onEditorExpressivenessChange(value: Float?) {
-        val snapped = value
-            ?.coerceIn(Expressiveness.MIN, Expressiveness.MAX)
-            ?.let { (it * 10).roundToInt() / 10f }
-        val current = _editorState.value
-        _editorState.value = current.copy(expressiveness = snapped)
     }
 
     fun onEditorSentencePauseChange(pause: SentencePause) {
@@ -699,15 +675,12 @@ class AliasViewModel @Inject constructor(
             // dead data that later reads have to remember to ignore.
             fallbackAliasId = state.fallbackAliasId
                 ?.takeIf { voicePaths.resolve(state.voiceId, state.engine).isCloud },
-            // Only a sampling engine (Pocket) reads it. A value left behind
-            // by switching a Pocket alias to another engine is dropped rather
-            // than persisted as dead data — and rather than coming back,
-            // unasked, the day the alias is pointed at Pocket again.
-            expressiveness = state.expressiveness
-                ?.takeIf { Expressiveness.appliesTo(state.engine) },
-            // Cloud voices don't take it (one paid request per sentence); the
-            // editor hides it for them, and saves Natural for the same reason
-            // as expressiveness above.
+            // expressiveness: left null. Nothing reads it since #232 (each
+            // Pocket voice is locked to one temperature), so an older alias's
+            // value is normalized away on save, as phonemizationLanguage is.
+            // Cloud voices don't take a pause between sentences (one paid
+            // request per sentence); the editor hides it for them, and saves
+            // Natural rather than persisting dead data.
             sentencePauseMs = state.sentencePause.sentenceMs
                 .takeIf { SentencePause.appliesTo(state.engine) } ?: 0,
         )

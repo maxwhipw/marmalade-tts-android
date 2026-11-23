@@ -214,7 +214,6 @@ open class VitsDirectEngine @Inject constructor(
         voiceId: String,
         speed: Float,
         phonemizationLanguage: String?,
-        expressiveness: Float?,
         sentencePauseMs: Int,
     ): SynthAudio = withContext(Dispatchers.Default) {
         val parts = ArrayList<ShortArray>()
@@ -249,7 +248,6 @@ open class VitsDirectEngine @Inject constructor(
         speed: Float,
         phonemizationLanguage: String?,
         playbackRate: Float, // unused — VITS renders at RTF 0.08–0.21, ample headroom at any speed
-        expressiveness: Float?,
         sentencePauseMs: Int,
     ): kotlinx.coroutines.flow.Flow<SynthAudio> = kotlinx.coroutines.flow.channelFlow {
         val voice = voiceFrom(voiceId)

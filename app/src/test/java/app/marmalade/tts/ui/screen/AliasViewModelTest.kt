@@ -7,13 +7,11 @@ import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.SentencePause
 import app.marmalade.tts.data.VoiceLatencySource
 import app.marmalade.tts.data.VoicePathResolver
-import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.AppAliasMapping
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.install.EngineInstaller
 import app.marmalade.tts.install.InstallState
-import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.lang.LangDetector
 import app.marmalade.tts.perf.DeviceProbe
 import app.marmalade.tts.perf.SpeedGuess
@@ -808,73 +806,24 @@ class AliasViewModelTest {
         assertFalse(vm.hasUnsavedEdits())
     }
 
-    // -- Expressiveness (issue #36) ---------------------------------------------
+    // -- Expressiveness (issue #36; unused since #232) ---------------------------
 
     @Test
-    fun `opening a Pocket alias loads its expressiveness`() = runTest {
-        // Same round-trip risk as the phonemization field: if the loader
-        // dropped it, any unrelated edit + Save would reset it to Default.
+    fun `saving an alias drops the expressiveness it was saved with`() = runTest {
+        // #232: each Pocket voice is locked to one temperature, nothing reads
+        // the alias's old slider value, so a save normalizes it away.
         val existing = alias(
             "lively",
             engine = PocketVoiceCatalog.ENGINE,
             voiceId = PocketVoiceCatalog.DEFAULT_VOICE_ID,
-            expressiveness = 0.3f,
+            expressiveness = 0.7f,
         )
-        val vm = newViewModel(aliases = listOf(existing))
+        val aliasDao = FakeAliasDao(listOf(existing))
+        val vm = newViewModel(aliasDao = aliasDao)
         vm.aliases.first { it.isNotEmpty() }
 
         vm.openEditor(existing)
-        assertEquals(0.3f, vm.editorState.first().expressiveness)
-    }
-
-    @Test
-    fun `expressiveness change clamps, snaps to the 0_1 grid, and null resets`() = runTest {
-        val vm = newViewModel()
-        vm.openEditor()
-        assertNull("A new alias starts at Default", vm.editorState.first().expressiveness)
-
-        vm.onEditorExpressivenessChange(0.05f)
-        assertEquals(0.2f, vm.editorState.first().expressiveness)
-        vm.onEditorExpressivenessChange(1.7f)
-        assertEquals(0.7f, vm.editorState.first().expressiveness)
-        vm.onEditorExpressivenessChange(0.34f)
-        assertEquals(0.3f, vm.editorState.first().expressiveness)
-        // What the Slider actually hands back near a detent.
-        vm.onEditorExpressivenessChange(0.70000005f)
-        assertEquals(0.7f, vm.editorState.first().expressiveness)
-
-        vm.onEditorExpressivenessChange(null)
-        assertNull(vm.editorState.first().expressiveness)
-    }
-
-    @Test
-    fun `save persists expressiveness on a Pocket alias`() = runTest {
-        val aliasDao = FakeAliasDao()
-        val vm = newViewModel(aliasDao = aliasDao)
-        vm.openEditor()
-        vm.onEditorNameChange("audiobook")
-        vm.onEditorEngineChange(PocketVoiceCatalog.ENGINE)
-        vm.onEditorVoiceChange(PocketVoiceCatalog.DEFAULT_VOICE_ID)
-        vm.onEditorExpressivenessChange(0.4f)
-
-        assertTrue(vm.save())
-        assertEquals(0.4f, aliasDao.upsertedAliases.single().expressiveness)
-    }
-
-    @Test
-    fun `save drops expressiveness when the alias moved off Pocket`() = runTest {
-        // VITS is deterministic and never reads it; a value left over
-        // from the alias's Pocket days must not be persisted.
-        val aliasDao = FakeAliasDao()
-        val vm = newViewModel(aliasDao = aliasDao)
-        vm.openEditor()
-        vm.onEditorNameChange("narrator")
-        vm.onEditorEngineChange(PocketVoiceCatalog.ENGINE)
-        vm.onEditorVoiceChange(PocketVoiceCatalog.DEFAULT_VOICE_ID)
-        vm.onEditorExpressivenessChange(0.3f)
-        vm.onEditorEngineChange(VitsVoiceCatalog.ENGINE)
-        vm.onEditorVoiceChange(VitsVoiceCatalog.voiceId(VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id))
-
+        vm.onEditorNameChange("calmer")
         assertTrue(vm.save())
         assertNull(aliasDao.upsertedAliases.single().expressiveness)
     }

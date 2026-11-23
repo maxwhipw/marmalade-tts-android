@@ -83,8 +83,6 @@ interface SpeechPlayer {
          * alias's detected language from it); it is still passed through.
          */
         phonemizationLanguage: String? = null,
-        /** The applied alias's expressiveness (Pocket's temperature); null = engine default. */
-        expressiveness: Float? = null,
         /** The applied alias's pause between sentences, ms; 0 = Natural. */
         sentencePauseMs: Int = 0,
     ): Result<Unit>
@@ -164,15 +162,14 @@ class Synthesizer @Inject constructor(
         speed: Float,
         effectBlocks: List<EffectBlock>,
         phonemizationLanguage: String?,
-        expressiveness: Float?,
         sentencePauseMs: Int,
-    ): Result<Unit> = send(text, voiceId, speed, effectBlocks, phonemizationLanguage, expressiveness, sentencePauseMs, preview = false)
+    ): Result<Unit> = send(text, voiceId, speed, effectBlocks, phonemizationLanguage, sentencePauseMs, preview = false)
 
     // No suspension before send() sets activeRequestId: a stop or another
     // preview right after the tap must find this request to cancel (#204's
     // review: a manifest lookup here let a stopped preview play on).
     override suspend fun preview(phrase: String, voiceId: String): Result<Unit> =
-        send(phrase, voiceId, 1f, emptyList(), null, null, 0, preview = true)
+        send(phrase, voiceId, 1f, emptyList(), null, 0, preview = true)
 
     private suspend fun send(
         text: String,
@@ -180,7 +177,6 @@ class Synthesizer @Inject constructor(
         speed: Float,
         effectBlocks: List<EffectBlock>,
         phonemizationLanguage: String?,
-        expressiveness: Float?,
         sentencePauseMs: Int,
         preview: Boolean,
     ): Result<Unit> = coroutineScope {
@@ -230,7 +226,6 @@ class Synthesizer @Inject constructor(
                 EffectBlockJson.encode(effectBlocks),
             )
             phonemizationLanguage?.let { putExtra(MarmaladeSynthService.EXTRA_LANG, it) }
-            expressiveness?.let { putExtra(MarmaladeSynthService.EXTRA_EXPRESSIVENESS, it) }
             if (sentencePauseMs > 0) putExtra(MarmaladeSynthService.EXTRA_SENTENCE_PAUSE_MS, sentencePauseMs)
             if (preview) putExtra(MarmaladeSynthService.EXTRA_PREVIEW, true)
             putExtra(MarmaladeSynthService.EXTRA_REQUEST_ID, requestId)

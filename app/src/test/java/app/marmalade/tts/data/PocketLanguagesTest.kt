@@ -68,7 +68,6 @@ class PocketLanguagesTest {
             assertFalse(descriptor.developerOnly || descriptor.fdroidOnly)
             assertTrue(EngineRegistry.isSystemTtsEngine(language.engine))
             assertTrue(PocketLanguages.isPocket(language.engine))
-            assertTrue(Expressiveness.appliesTo(language.engine))
             assertEquals(
                 EngineRecommender.REFERENCE_COST[PocketVoiceCatalog.ENGINE],
                 EngineRecommender.REFERENCE_COST[language.engine],

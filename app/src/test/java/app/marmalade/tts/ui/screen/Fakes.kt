@@ -48,7 +48,6 @@ internal data class Call(
     val speed: Float,
     val effectBlocks: List<EffectBlock>,
     val phonemizationLanguage: String? = null,
-    val expressiveness: Float? = null,
     val sentencePauseMs: Int = 0,
 )
 
@@ -73,10 +72,9 @@ internal class RecordingPlayer(
         speed: Float,
         effectBlocks: List<EffectBlock>,
         phonemizationLanguage: String?,
-        expressiveness: Float?,
         sentencePauseMs: Int,
     ): Result<Unit> {
-        calls += Call(text, voiceId, speed, effectBlocks, phonemizationLanguage, expressiveness, sentencePauseMs)
+        calls += Call(text, voiceId, speed, effectBlocks, phonemizationLanguage, sentencePauseMs)
         if (holdUntilCancel) CompletableDeferred<Unit>().also { held = it }.await()
         return behaviour()
     }

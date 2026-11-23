@@ -27,7 +27,6 @@ class SpeedFallbackTest {
             voiceId: String,
             speed: Float,
             phonemizationLanguage: String?,
-            expressiveness: Float?,
             sentencePauseMs: Int,
         ): SynthAudio = SynthAudio(ShortArray(0), sampleRate)
     }

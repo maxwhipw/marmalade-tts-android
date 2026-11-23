@@ -46,14 +46,6 @@
     <string name="alias_speed">Vitesse</string>
     <string name="alias_speed_label">Vitesse&#160;: %1$s</string>
     <string name="alias_speed_perf_warning">Votre téléphone risque d’avoir du mal à générer la voix à cette vitesse, et vous pourriez entendre des blancs entre les phrases.</string>
-    <!-- Expressiveness (Pocket only). Steady and Lively are the slider's two ends. -->
-    <string name="alias_expressiveness_label">Expressivité&#160;: %1$s</string>
-    <string name="alias_expressiveness_value">%1$.1f</string>
-    <string name="alias_expressiveness_default">Par défaut</string>
-    <string name="alias_expressiveness_steady">Posée</string>
-    <string name="alias_expressiveness_lively">Vivante</string>
-    <string name="alias_expressiveness_content_description">Expressivité, de %1$s à %2$s</string>
-    <string name="alias_expressiveness_reset">Rétablir la valeur par défaut</string>
     <string name="alias_sentence_pause">Pause entre les phrases</string>
     <string name="alias_sentence_pause_label">Pause entre les phrases&#160;: %1$s</string>
     <string name="alias_sentence_pause_natural">Naturelle</string>

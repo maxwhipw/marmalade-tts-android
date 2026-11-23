@@ -151,21 +151,10 @@ class NarratorResolverTest {
     }
 
     @Test
-    fun `an alias's expressiveness is carried to the engine, and an explicit voice's too`() = runTest {
-        aliases[primary.id] = primary.copy(expressiveness = 0.3f)
-        assertEquals(0.3f, resolver.resolve(ResolveTarget.Article(VoiceChoice.Primary, "")).expressiveness)
-
-        val explicit = resolver.resolve(oneShot(OneShotVoice.Explicit(PocketVoiceCatalog.voiceId("javert"), expressiveness = 0.9f)))
-        assertEquals(0.9f, explicit.expressiveness)
-    }
-
-    @Test
-    fun `no expressiveness means the engine default`() = runTest {
-        assertNull(resolver.resolve(ResolveTarget.Article(VoiceChoice.Primary, "")).expressiveness)
-        val installed = resolver.resolve(
-            ResolveTarget.Article(VoiceChoice.Installed(chaowen, vits), ""),
-        )
-        assertNull(installed.expressiveness)
+    fun `a saved alias expressiveness changes nothing the engine is handed (#232)`() = runTest {
+        val plain = resolver.resolve(ResolveTarget.Article(VoiceChoice.Primary, ""))
+        aliases[primary.id] = primary.copy(expressiveness = 0.7f)
+        assertEquals(plain, resolver.resolve(ResolveTarget.Article(VoiceChoice.Primary, "")))
     }
 
     /** Tasker with no voice and no primary alias: its own engine, speed and effect extras. */

@@ -183,13 +183,9 @@ class SpeakViewModel @Inject constructor(
     val currentPhonemizationLanguage: StateFlow<String?> = _currentPhonemizationLanguage.asStateFlow()
 
     /**
-     * The active alias's [app.marmalade.tts.data.db.VoiceAlias.expressiveness]
-     * (Pocket's temperature). Null = engine default; cleared on manual
-     * voice change. Main-thread only, like the rest of the alias snapshot.
+     * The active alias's pause between sentences, ms (0 = Natural); cleared on
+     * manual voice change. Main-thread only, like the rest of the alias snapshot.
      */
-    private var currentExpressiveness: Float? = null
-
-    /** The active alias's pause between sentences, ms (0 = Natural); like [currentExpressiveness]. */
     private var currentSentencePauseMs: Int = 0
 
     /**
@@ -235,7 +231,6 @@ class SpeakViewModel @Inject constructor(
                 _currentEffectBlocks.value = emptyList()
                 _currentSpeed.value = 1.0f
                 _currentPhonemizationLanguage.value = null
-                currentExpressiveness = null
                 currentSentencePauseMs = 0
                 expectedAliasVoiceId = null
             }
@@ -328,7 +323,6 @@ class SpeakViewModel @Inject constructor(
                     _currentEffectBlocks.value = effectResolver.blocksFor(fresh.effectId)
                     _currentSpeed.value = fresh.speed
                     _currentPhonemizationLanguage.value = fresh.phonemizationLanguage
-                    currentExpressiveness = fresh.expressiveness
                     currentSentencePauseMs = fresh.sentencePauseMs
                     // The edit may also have changed the alias's VOICE.
                     // Follow it (mirroring applyAlias) or the chip keeps
@@ -491,7 +485,6 @@ class SpeakViewModel @Inject constructor(
             _currentEffectBlocks.value = effectResolver.blocksFor(alias.effectId)
             _currentSpeed.value = alias.speed
             _currentPhonemizationLanguage.value = alias.phonemizationLanguage
-            currentExpressiveness = alias.expressiveness
             currentSentencePauseMs = alias.sentencePauseMs
             _activeAlias.value = alias.id
         }
@@ -526,7 +519,6 @@ class SpeakViewModel @Inject constructor(
         val effectBlocks = _currentEffectBlocks.value
         val speed = _currentSpeed.value
         val language = _currentPhonemizationLanguage.value
-        val expressiveness = currentExpressiveness
         val sentencePauseMs = currentSentencePauseMs
         val generation = ++speakGeneration
         // A cold engine can take seconds to page in, all of it before the
@@ -550,7 +542,7 @@ class SpeakViewModel @Inject constructor(
                     if (generation != speakGeneration) return@launch // superseded
                     _playbackState.value = PlaybackState.Speaking
                 }
-                val result = synthesizer.speak(currentText, voiceId, speed, effectBlocks, language, expressiveness, sentencePauseMs)
+                val result = synthesizer.speak(currentText, voiceId, speed, effectBlocks, language, sentencePauseMs)
                 if (generation != speakGeneration) return@launch // superseded
                 _playbackState.value = result.fold(
                     onSuccess = { PlaybackState.Idle },

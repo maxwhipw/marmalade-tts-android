@@ -64,20 +64,6 @@ class MarmaladeSynthServiceTest {
     }
 
     @Test
-    fun `the applied alias's expressiveness rides along, absent means the engine default`() {
-        val with = parse {
-            putExtra(MarmaladeSynthService.EXTRA_VOICE, "pocket-tts-en-v2026_04:alba")
-            putExtra(MarmaladeSynthService.EXTRA_EXPRESSIVENESS, 0.3f)
-        }.request.voice as OneShotVoice.Explicit
-        assertEquals(0.3f, with.expressiveness)
-
-        val without = parse {
-            putExtra(MarmaladeSynthService.EXTRA_VOICE, "pocket-tts-en-v2026_04:alba")
-        }.request.voice as OneShotVoice.Explicit
-        assertNull(without.expressiveness)
-    }
-
-    @Test
     fun `a picker's preview is marked as one (#204)`() {
         val with = parse {
             putExtra(MarmaladeSynthService.EXTRA_VOICE, "pocket-tts-en-v2026_04:alba")
