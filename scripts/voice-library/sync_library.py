@@ -325,7 +325,7 @@ def main():
     for key, h in held.items():
         check(set(h) == {"status", "reason"} and h["status"] != "ready" and h["reason"].strip(),
               f"held {key}: needs exactly status (data-curator's, not ready) and reason")
-        check(not previous or key in previous_keys,
+        check(key in previous_keys,
               f"held {key}: the app doesn't ship it; held keeps a shipped voice, it never adds one (use add)")
     add = config.get("add", [])
     check(isinstance(add, list) and all(isinstance(k, str) for k in add), "add: a list of voice keys")
@@ -333,10 +333,10 @@ def main():
     # The voices this sync ships: the ones the app ships now, plus config.json's `add` (not with --keep-keys).
     # A ready voice that is neither is left out (data-curator's ready set is far larger than the app's).
     wanted = previous_keys | (set() if args.keep_keys else set(add))
-    new = set(add) - previous_keys
+    new = set() if args.keep_keys else set(add) - previous_keys
 
     voices, skipped, pins, genders, manifests = [], [], [], {}, {}
-    failed, held_now, unchosen, refused = [], [], 0, []
+    failed, held_now, unchosen, refused = [], [], 0, []   # failed: reasons; refused: the manifests behind them
     for f in sorted((lib / "voices").glob("*.json")):
         m = json.loads(f.read_text())
         genders[m["key"]] = m["gender"]
@@ -363,6 +363,7 @@ def main():
                 skipped.append((key, "not shipped yet (--keep-keys)"))
             continue
         if key in config["exclude"]:
+            check(key not in held, f"held {key} is also excluded in config.json: keep one of the two")
             if key in new:
                 failed.append(f"{key}: excluded in config.json ({config['exclude'][key]})")
             else:
@@ -385,17 +386,19 @@ def main():
         sys.exit("config.json add: these voices can't ship (fix the list, or ask data-curator):\n  " + "\n  ".join(failed))
     voices.sort(key=lambda v: (v["language"], v["name"].lower(), v["key"]))
     keys = [v["key"] for v in voices]
+    # A dry run goes on without the add voices that can't ship; the checks below leave out what got a WOULD FAIL line.
+    listed = new - set(keys)
     check(len(keys) == len(set(keys)), "duplicate keys")
-    stray = sorted(set(overrides) - set(keys))
+    stray = sorted(set(overrides) - set(keys) - listed)
     check(not stray, f"recording_overrides for voices the sync doesn't ship: {', '.join(stray)}")
     featured = config["featured"]
     for lang, key in featured.items():
-        check(any(v["key"] == key and v["language"] == lang for v in voices), f"featured {lang}: {key} isn't a ready {lang} voice")
+        check(key in listed or any(v["key"] == key and v["language"] == lang for v in voices), f"featured {lang}: {key} isn't a ready {lang} voice")
     retired = config["retired"]
     live = set(keys) | set(config["kept"])
     for key, to in retired.items():
         check(key not in live, f"retired {key} is still shipped (library or kept)")
-        check(to is None or to in keys, f"retired {key}: replacement {to!r} isn't a shipped library voice")
+        check(to is None or to in keys or to in listed, f"retired {key}: replacement {to!r} isn't a shipped library voice")
         check(to is not None or genders.get(key) == "male",
               f"retired {key}: name a replacement; null (each engine's default, mostly Alba, a man's voice) is for a man's voice only")
         check(genders.get(key) != "female" or genders[to] != "male", f"retired {key} is a woman's voice: {to} is a man's")

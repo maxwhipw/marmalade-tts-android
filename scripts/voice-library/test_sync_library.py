@@ -399,6 +399,12 @@ class HeldTest(SyncFixture):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("held carl: the app doesn't ship it", r.stderr)
 
+    def test_a_held_voice_cant_also_be_excluded(self):
+        self.configure(held={"bert": {"status": "pending-max", "reason": "x"}}, exclude={"bert": "licence text"})
+        r = self.sync([manifest("anna"), self.bert], CONSENTED)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("held bert is also excluded", r.stderr)
+
     def test_an_entry_needs_a_status_and_a_reason(self):
         for bad in ({"status": "pending-max"}, {"status": "ready", "reason": "x"}, {"status": "blocked", "reason": " "}):
             self.configure(held={"bert": bad})
@@ -439,6 +445,22 @@ class AddTest(SyncFixture):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(sorted(self.shipped()), ["anna"])
         self.assertIn("skipped carl: not shipped yet (--keep-keys)", r.stdout)
+
+    def test_keep_keys_ignores_even_voices_that_cant_ship(self):
+        r = self.sync(self.ready + [{**manifest("dora"), "status": "pending-max"}], CONSENTED, "--keep-keys",
+                      add=["dora", "zed"])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(sorted(self.shipped()), ["anna"])
+
+    def test_the_dry_run_lists_a_pinned_or_featured_voice_that_cant_ship(self):
+        pin = {"clip_path": "build-host:~/d.wav", "sha256": PIN_SHA, "duration_s": 8.0, "note": "cut"}
+        self.configure(recording_overrides={"dora": pin}, featured={"fr": "dora"})
+        r = self.sync(self.ready + [{**manifest("dora"), "status": "pending-max"}], CONSENTED, "--dry-run", add=["dora"])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("WOULD FAIL dora: pending-max", r.stdout)
+        r = self.sync(self.ready + [{**manifest("dora"), "status": "pending-max"}], CONSENTED, add=["dora"])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("dora: pending-max", r.stderr)
 
     def test_a_withheld_voice_cant_be_added(self):
         self.configure(withheld={"carl": "parked"})
