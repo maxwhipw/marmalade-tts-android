@@ -9,7 +9,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from sync_library import consent_entry, pinned  # noqa: E402
+from sync_library import changed_lines, consent_entry, pinned  # noqa: E402
 
 RECORD = "records/datasets/some-tts-corpus.md"
 SHA = "ab" * 32
@@ -71,7 +71,7 @@ class SyncFixture(unittest.TestCase):
         shutil.copy(HERE / "sync_library.py", tool)
         shutil.copy(HERE / "licences.py", tool)
         config = json.loads((HERE / "config.json").read_text())
-        config.update(exclude={}, featured={}, retired={}, kept={}, withheld={}, recording_overrides={},
+        config.update(exclude={}, featured={}, retired={}, kept={}, withheld={}, recording_overrides={}, held={}, add=[],
                       attribution_table="notices.md")
         (tool / "config.json").write_text(json.dumps(config))
         (self.tmp / "repo/app/src/main/java/app/marmalade/tts/data").mkdir(parents=True)
@@ -82,7 +82,10 @@ class SyncFixture(unittest.TestCase):
         (self.lib / "voices").mkdir(parents=True)
         (self.lib / "related-languages.json").write_text("{}")
 
-    def sync(self, voices, consent_json, *flags, rows=None):
+    def sync(self, voices, consent_json, *flags, rows=None, add=None):
+        # config.json's add (#256): by default every ready, non-excluded voice given, as the full sync shipped before.
+        exclude = json.loads((self.script.parent / "config.json").read_text())["exclude"]
+        self.configure(add=add if add is not None else [v["key"] for v in voices if v["status"] == "ready" and v["key"] not in exclude])
         for v in voices:
             (self.lib / "voices" / f"{v['key']}.json").write_text(json.dumps(v))
         (self.lib / "consent.json").write_text(json.dumps(consent_json))
@@ -134,7 +137,7 @@ class SyncRunTest(SyncFixture):
         r = self.sync([manifest("anna"), manifest("bert", "records/datasets/no-entry.md")],
                       consent({"some-tts-corpus": {"confidence": "high"}}))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("skipped bert", r.stdout)
+        self.assertEqual(sorted(self.shipped()), ["anna"])
 
     def test_a_share_alike_voice_stops_the_sync(self):
         # #253: no CC BY-SA or NC-SA voice ships, even when ready and with consent.
@@ -202,7 +205,8 @@ class NoticesTest(SyncFixture):
         self.assertNotEqual(before, after)
 
     def test_a_withheld_voice_keeps_its_notice_but_leaves_the_licence_table(self):
-        self.configure(withheld={"bert": "parked"})
+        self.assertEqual(self.sync([manifest("anna"), manifest("bert")], CONSENTED).returncode, 0)
+        self.configure(withheld={"bert": "parked"})   # parked after it shipped; add refuses a withheld voice
         r = self.sync([manifest("anna"), manifest("bert")], CONSENTED)
         self.assertEqual(r.returncode, 0, r.stderr)
         kt = (self.tmp / "repo/app/src/main/java/app/marmalade/tts/data/VoiceLibraryData.kt").read_text()
@@ -351,6 +355,159 @@ class RetiredTest(SyncFixture):
         self.configure(retired={"anna": "carl", "bert": None})
         r = self.sync([manifest("carl")], CONSENTED)
         self.assertEqual(r.returncode, 0, r.stderr)
+
+
+class HeldTest(SyncFixture):
+    """config.json's held (#256): a shipped voice data-curator no longer marks ready stays until Max rules."""
+
+    def setUp(self):
+        super().setUp()
+        r = self.sync([manifest("anna"), manifest("bert")], CONSENTED)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        # data-curator's strict pass holds bert for Max (and its consent.json loses the entry).
+        self.bert = {**manifest("bert", "records/datasets/no-entry.md"), "status": "pending-max",
+                     "display_name_proposed": "Bertie"}
+
+    def test_without_an_entry_the_sync_stops(self):
+        before = self.outputs()
+        r = self.sync([manifest("anna"), self.bert], CONSENTED)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("bert left the library; add each to config.json's held", r.stderr)
+        self.assertEqual(self.outputs(), before, "nothing is written")
+
+    def test_a_held_voice_keeps_shipping_with_the_librarys_metadata(self):
+        self.configure(held={"bert": {"status": "pending-max", "reason": "strict consent pass"}})
+        r = self.sync([manifest("anna"), self.bert], CONSENTED)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(sorted(self.shipped()), ["anna", "bert"])
+        self.assertIn('"Bertie"', self.outputs()[2].decode())
+        self.assertIn("held (pending-max) bert: strict consent pass", r.stdout)
+
+    def test_a_status_change_stops_the_sync(self):
+        self.configure(held={"bert": {"status": "pending-max", "reason": "strict consent pass"}})
+        r = self.sync([manifest("anna"), {**self.bert, "status": "blocked"}], CONSENTED)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("held bert: data-curator", r.stderr)
+        self.assertIn("Max may have ruled", r.stderr)
+        r = self.sync([manifest("anna"), manifest("bert")], CONSENTED)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("held bert is ready again", r.stderr)
+
+    def test_held_never_adds_a_voice(self):
+        self.configure(held={"carl": {"status": "pending-max", "reason": "x"}})
+        r = self.sync([manifest("anna"), manifest("bert"), {**manifest("carl"), "status": "pending-max"}], CONSENTED)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("held carl: the app doesn't ship it", r.stderr)
+
+    def test_an_entry_needs_a_status_and_a_reason(self):
+        for bad in ({"status": "pending-max"}, {"status": "ready", "reason": "x"}, {"status": "blocked", "reason": " "}):
+            self.configure(held={"bert": bad})
+            r = self.sync([manifest("anna"), self.bert], CONSENTED)
+            self.assertNotEqual(r.returncode, 0, bad)
+            self.assertIn("held bert: needs exactly status", r.stderr)
+
+    def test_a_held_voice_still_needs_an_allowed_licence(self):
+        self.configure(held={"bert": {"status": "pending-max", "reason": "x"}})
+        r = self.sync([manifest("anna"), {**self.bert, "licence": "CC BY-SA 4.0"}], CONSENTED)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("bert: licence 'CC BY-SA 4.0' is share-alike", r.stderr)
+
+
+class AddTest(SyncFixture):
+    """config.json's add (#256): the app ships what it shipped plus the listed voices, nothing else."""
+
+    def setUp(self):
+        super().setUp()
+        r = self.sync([manifest("anna")], CONSENTED)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.ready = [manifest("anna"), manifest("bert"), manifest("carl")]
+
+    def test_only_listed_voices_are_added(self):
+        r = self.sync(self.ready, CONSENTED, add=["carl"])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(sorted(self.shipped()), ["anna", "carl"])
+        self.assertIn("added 1: carl", r.stdout)
+        self.assertIn("1 other ready voice(s) left out", r.stdout)
+
+    def test_an_empty_list_keeps_what_ships(self):
+        r = self.sync(self.ready, CONSENTED, add=[])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(sorted(self.shipped()), ["anna"])
+
+    def test_keep_keys_adds_nothing(self):
+        r = self.sync(self.ready, CONSENTED, "--keep-keys", add=["carl"])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(sorted(self.shipped()), ["anna"])
+        self.assertIn("skipped carl: not shipped yet (--keep-keys)", r.stdout)
+
+    def test_a_withheld_voice_cant_be_added(self):
+        self.configure(withheld={"carl": "parked"})
+        r = self.sync(self.ready, CONSENTED, add=["carl"])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("carl: withheld in config.json (parked)", r.stderr)
+
+    def test_adding_a_kept_voice_makes_it_a_library_voice(self):
+        self.configure(kept={"carl": {"sha256": SHA, "clip_path": "build-host:~/c.wav", "bundles": ["pocket-tts-ja"]}})
+        r = self.sync(self.ready, CONSENTED, add=["carl"])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("carl", self.shipped())
+        self.assertIn("kept voices the library now lists, so every Pocket engine offers them: carl", r.stdout)
+
+    BAD = [{**manifest("dora"), "status": "pending-max", "status_note": "for Max's ears"},
+           {**manifest("emil"), "licence": "CC BY-NC 4.0"},
+           manifest("finn", "records/datasets/no-entry.md"),
+           manifest("gina")]
+
+    def bad_sync(self, *flags):
+        self.configure(exclude={"gina": "licence text missing"})
+        rows = {v["key"]: f"Credit, CC0 1.0. Source: https://example.org/{v['key']}" for v in self.ready + self.BAD}
+        del rows["carl"]
+        return self.sync(self.ready + self.BAD, CONSENTED, *flags, rows=rows,
+                         add=["bert", "carl", "dora", "emil", "finn", "gina", "hugo"])
+
+    def test_every_voice_that_cant_ship_is_listed_and_nothing_is_written(self):
+        before = self.outputs()
+        r = self.bad_sync()
+        self.assertNotEqual(r.returncode, 0)
+        for why in ("no row in data-curator's notices.md for carl", "dora: pending-max at data-curator",
+                    "for Max's ears", "emil: licence 'CC BY-NC 4.0' is share-alike, non-commercial",
+                    "finn: no entry in library/consent.json", "gina: excluded in config.json (licence text missing)",
+                    "hugo: no manifest"):
+            self.assertIn(why, r.stderr)
+        self.assertNotIn("bert", r.stderr)
+        self.assertEqual(self.outputs(), before, "nothing is written")
+
+    def test_the_dry_run_lists_them_goes_on_and_writes_nothing(self):
+        before = self.outputs()
+        r = self.bad_sync("--dry-run")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("DRY RUN (nothing written)", r.stdout)
+        self.assertIn("added 1: bert", r.stdout)
+        self.assertIn('NEW SharedVoice("bert", "Bert"', r.stdout)
+        self.assertEqual(r.stdout.count("WOULD FAIL"), 6)
+        self.assertIn("WOULD FAIL hugo: no manifest", r.stdout)
+        self.assertEqual(self.outputs(), before, "nothing is written")
+
+    def test_the_dry_run_shows_a_shipped_voices_changed_lines(self):
+        r = self.sync([{**manifest("anna"), "display_name_proposed": "Annie", "gender": "unknown"}], CONSENTED, "--dry-run")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("CHANGED VoiceLibraryData.kt voice anna:", r.stdout)
+        self.assertIn('+ SharedVoice("anna", "Annie", null', r.stdout)
+        self.assertIn("CHANGED pocket-voices.md row anna:", r.stdout)
+        self.assertNotIn("Annie", self.outputs()[2].decode())
+
+
+class ChangedLinesTest(unittest.TestCase):
+
+    def test_only_shipped_voices_lines_that_differ(self):
+        path = Path(tempfile.mkdtemp()) / "VoiceLibraryData.kt"
+        self.addCleanup(shutil.rmtree, path.parent)
+        path.write_text('        SharedVoice("anna", "Anna"),\n        SharedVoice("bert", "Bert"),\n'
+                        '        "anna" to VoiceNotice("https://a", null),\n')
+        report = changed_lines([(path, '        SharedVoice("anna", "Annie"),\n        SharedVoice("carl", "Carl"),\n'
+                                       '        "anna" to VoiceNotice("https://a", null),\n')], {"anna", "bert"})
+        self.assertEqual(report, ["  CHANGED VoiceLibraryData.kt voice anna:", '    - SharedVoice("anna", "Anna"),',
+                                  '    + SharedVoice("anna", "Annie"),', "  GONE from VoiceLibraryData.kt: voice bert"])
 
 
 if __name__ == "__main__":

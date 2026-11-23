@@ -9,7 +9,9 @@ upload. It never uploads: it prints the `gh` commands for whoever has his yes.
   2. Every voice the bundles carry (library.json) is still `ready` at
      data-curator's --ref; a withdrawn or blocked one needs a resync that
      retires it before anything ships. A voice pinned to another recording
-     (config.json's recording_overrides, #187) is named, with its note.
+     (config.json's recording_overrides, #187) is named, with its note, and so
+     is a voice config.json's `held` keeps until Max rules (#256), as long as
+     data-curator's status is still the one its entry records.
   3. The APK's shared voice latents (#203, build_latents.py): latents.bin
      matches latents.json (size, sha256), no withheld voice
      (config.json's `withheld`) and no forbidden VCTK recording is among them,
@@ -161,7 +163,7 @@ def check_withdrawals(r, curator):
         r.note(line)
 
 
-def check_library(r, curator, ref, overrides):
+def check_library(r, curator, ref, overrides, held):
     def git(*args):
         return subprocess.run(["git", "-C", str(curator), *args], capture_output=True, text=True)
     shipped = json.loads((HERE / "library.json").read_text())
@@ -169,14 +171,18 @@ def check_library(r, curator, ref, overrides):
     src = shipped["source_commit"]
     if git("merge-base", "--is-ancestor", src, ref).returncode != 0:
         r.note(f"library.json was synced from {src}, which isn't in data-curator's {ref} history")
-    bad = []
+    bad, kept_back = [], 0
     for v in shipped["voices"]:
         p = git("show", f"{ref}:library/voices/{v['key']}.json")
         if p.returncode != 0:
             bad.append(f"{v['key']} (no manifest)")
             continue
         m = json.loads(p.stdout)
-        if m["status"] != "ready":
+        h = held.get(v["key"])
+        if m["status"] != "ready" and h is not None and h["status"] == m["status"]:
+            kept_back += 1
+            r.note(f"{v['key']}: held ({m['status']}) until Max rules (config.json held): {h['reason']}")
+        elif m["status"] != "ready":
             bad.append(f"{v['key']} ({m['status']}: {m.get('status_note', '')})")
         elif v["key"] in overrides:
             r.note(f"{v['key']}: ships its pinned recording {v['sha256'][:12]}, not data-curator's "
@@ -186,7 +192,8 @@ def check_library(r, curator, ref, overrides):
     if bad:
         r.fail(f"shipped voices no longer ready at data-curator {commit}: {', '.join(bad)}")
     else:
-        r.ok(f"all {len(shipped['voices'])} shipped library voices still ready at data-curator {commit} ({ref})")
+        r.ok(f"all {len(shipped['voices'])} shipped library voices still ready at data-curator {commit} ({ref})"
+             + (f", but the {kept_back} held ones" if kept_back else ""))
 
 
 def check_pocket(r, release, catalog, bundles, latents):
@@ -289,7 +296,7 @@ def main():
     print("1. Donor withdrawals")
     check_withdrawals(r, a.curator)
     print("2. Shipped voices still ready in the library")
-    check_library(r, a.curator, a.ref, config["recording_overrides"])
+    check_library(r, a.curator, a.ref, config["recording_overrides"], config.get("held", {}))
     print("3. The APK's voice latents")
     check_latents(r, latents, config, json.loads((HERE / "library.json").read_text()))
     print("4. Shipped voices' licences")

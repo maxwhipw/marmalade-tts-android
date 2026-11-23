@@ -704,16 +704,38 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   its manifest names (a donor's plain clip, a trimmed cut) without touching
   data-curator; the sync writes the pinned recording everywhere, the dry run
   counts it, and pre_upload_check names it. Empty by default: which file
-  Mary, Javert and Stephen ship is Max's call. **Main syncs the library at
-  data-curator 4d8558e**, not HEAD: HEAD's strict consent pass (db50e14)
-  holds many shipped voices pending-max, and they stay in the app until Max
-  rules, so a sync at HEAD stops ("left the library; add each to retired").
-  To change one voice's recording (#237, #255: Thorsten), pin it here, then
+  Mary, Javert and Stephen ship is Max's call. **What ships, and
+  syncing at data-curator HEAD** (#256): the sync ships what `library.json`
+  ships now plus config.json's **`add`** list, never data-curator's whole
+  ready set (238 at HEAD, vs the app's 64). Shipped voices HEAD no longer
+  marks ready (its strict consent pass db50e14 holds 16 pending-max; Mary is
+  blocked, Max 2026-11-18, but the app still routes women to her) are in
+  config.json's **`held`** (key -> status, reason): they keep shipping until
+  Max rules, and the sync stops when data-curator's status moves (ready
+  again, or Max ruled: update or retire). To add voices: list them in `add`,
+  clone data-curator under `~/.cache/` (`git clone ~/coding/data-curator`;
+  never work in its live checkout), run
+  `sync_library.py --library <clone>/library --dry-run` (writes nothing;
+  prints the voices it would add, `WOULD FAIL <why>` for each listed voice
+  that can't ship, every already shipped voice whose generated line changes,
+  `NEW` lines with the new voices' names and credits, and the APK latents
+  estimate), then the same without `--dry-run`, then `build_latents.py` and
+  the roster's gains (`scripts/voice-roster/run.sh`) on the build machine. A
+  listed voice that can't ship stops the real run. A kept voice put in `add`
+  (Alba, #172's Japanese voices) becomes a library voice that every Pocket
+  engine offers, with the manifest's name and credit. Main's generated files
+  still say 4d8558e until the head's first sync at HEAD: that sync changes
+  only metadata (five OHF voices' gender to unknown, data-curator f37e078;
+  Erick's accent to `en-FR`; the licence table's CC0/CC BY spellings, 00f0c6b)
+  and no recording, so no latents rebuild: `repack_latents.py` (hub) then
+  only relabels `latents.json`'s `library_commit`, which `SharedVoicesTest`
+  compares with `VoiceLibraryData.SOURCE_COMMIT`. `pre_upload_check.py` notes held
+  voices instead of failing them. To change one voice's recording (#237,
+  #255: Thorsten), pin it here and run
   `sync_library.py --keep-keys --update-recordings --library <clone>/library`
-  against a scratch `git clone` of data-curator at 4d8558e plus aed1997's
-  redistribution table and 3579973's gender labels, committed in the clone
-  (with the old pin that reproduces main exactly), and set the generated
-  files' base label back to 4d8558e. A library voice's WAV in a
+  (before #256 the clone had to sit at 4d8558e with aed1997's table and
+  3579973's genders committed on top).
+  A library voice's WAV in a
   source bundle doesn't matter (build_bundles.py replaces it with the checked
   clip; only `kept` voices' source WAVs are checked). Order per engine (`forEngine`): natives, then the
   accent-region tier (#184, `SharedVoices.accentHome`: data-curator writes a

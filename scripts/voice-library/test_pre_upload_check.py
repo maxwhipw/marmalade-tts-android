@@ -2,7 +2,7 @@
 
 python3 -m unittest discover scripts/voice-library
 """
-import contextlib, hashlib, io, json, shutil, sys, tarfile, tempfile, unittest
+import contextlib, hashlib, io, json, shutil, subprocess, sys, tarfile, tempfile, unittest
 from pathlib import Path
 
 import numpy as np
@@ -10,7 +10,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from build_bundles import FORBIDDEN  # noqa: E402
-from pre_upload_check import (INSTALL, Report, check_latents, check_pocket,  # noqa: E402
+from pre_upload_check import (INSTALL, Report, check_latents, check_library, check_pocket,  # noqa: E402
                               engine_urls, pack_catalog, pocket_catalog)
 
 VCTK = next(iter(FORBIDDEN))
@@ -148,6 +148,45 @@ class CheckLatentsTest(unittest.TestCase):
         failed, out = self.run_check({**self.latents, "voices": voices}, self.config, self.library)
         self.assertEqual(failed, 2)
         self.assertIn("forbidden VCTK", out)
+
+
+class CheckLibraryTest(unittest.TestCase):
+    """Step 2 against a throwaway data-curator repo holding the repo's own library.json voices."""
+
+    def setUp(self):
+        self.curator = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.curator)
+        (self.curator / "library/voices").mkdir(parents=True)
+        self.shipped = json.loads((HERE / "library.json").read_text())["voices"]
+        self.key = self.shipped[0]["key"]
+
+    def run_check(self, statuses, held):
+        for v in self.shipped:
+            m = {"key": v["key"], "sha256": v["sha256"], "status": statuses.get(v["key"], "ready"), "status_note": "note"}
+            (self.curator / f"library/voices/{v['key']}.json").write_text(json.dumps(m))
+        git = ["git", "-C", str(self.curator), "-c", "user.name=t", "-c", "user.email=t@t"]
+        subprocess.run(git[:3] + ["init", "-q"], check=True)
+        subprocess.run(git + ["add", "."], check=True)
+        subprocess.run(git + ["commit", "-q", "-m", "x"], check=True)
+        r = Report()
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            check_library(r, self.curator, "HEAD", {}, held)
+        return r.failed, out.getvalue()
+
+    def test_a_voice_no_longer_ready_fails(self):
+        failed, out = self.run_check({self.key: "pending-max"}, {})
+        self.assertEqual(failed, 1)
+        self.assertIn(f"{self.key} (pending-max: note)", out)
+
+    def test_a_held_voice_is_named_not_failed(self):
+        failed, out = self.run_check({self.key: "pending-max"}, {self.key: {"status": "pending-max", "reason": "strict pass"}})
+        self.assertEqual(failed, 0, out)
+        self.assertIn(f"{self.key}: held (pending-max) until Max rules (config.json held): strict pass", out)
+        self.assertIn("but the 1 held ones", out)
+
+    def test_a_held_voice_whose_status_moved_fails(self):
+        failed, out = self.run_check({self.key: "blocked"}, {self.key: {"status": "pending-max", "reason": "strict pass"}})
+        self.assertEqual(failed, 1)
 
 
 if __name__ == "__main__":
