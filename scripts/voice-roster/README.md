@@ -278,6 +278,8 @@ never commit them or the transcripts.
 - `metrics.py`, `loudness.py`, `export.py`: per-take and per-pair numbers into `results.json` and
   `loudness.json`, Opus audio.
 - `gains.py`: Pocket's output gain table (#228) from `loudness.json`.
+- `temperatures.py`: each voice's locked temperature (#232) from Max's picks in the shortlist lab
+  (`--picks ~/labs/_state/shortlist-lab.json`); runs on the hub, standard library only.
 - `page.py`: the lab page. `run.sh` / `remote.sh`: the two halves of a run.
 - `same_words.py` / `same_words_remote.py`, `same_words.sh` / `same_words_remote.sh`: the same-words clones (#231).
 - `clean_clips.py`: the cleaned reference clips (#249).
