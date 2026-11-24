@@ -688,7 +688,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `SharedVoices.ownLanguageRetirements` retires every voice an engine stopped
   offering on that engine to its fallback for the voice's gender, so
   `migrateRetiredVoices` moves aliases and the default voice, `liveVoiceId`
-  and `PocketEngine.voiceToRender` speak a request for it the same way, and
+  and `PocketEngine.voiceToRender` (Small Pocket's ids too) speak a request
+  for it the same way, `canSpeakOnDisk` counts a Pocket voice only where its
+  engine offers it (a retired id still has a latent), and
   the voices-changed card lists the move with its existing removal wording
   (Max's choice until he reviews the card's copy). Before #259 such a voice's
   row was only pruned, and the engine spoke its default with the alias still
@@ -1418,12 +1420,17 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `voice_cache/` through that projection (#175; the #68 build had v27's ten
   WAVs). Since #259 a language offers only the voices recorded in it
   (`PocketLanguage.voices`, same keys and credits as everywhere), and its
-  default is `PocketLanguages.defaultVoiceKeyFor`: its featured voice
-  (config.json `featured`), else its first voice in rank order (German
-  Thorsten, French Estelle, Portuguese Edresson, Spanish Rita, Italian Paola,
-  Dutch Alex, Hindi Rasa Female, Japanese Kurage; English Alba). A MECHANICAL
-  interim: #205 replaces it with Max's picks in that one function. Up to #259
-  Kyutai's six defaulted to Alba. `bundle.json` carries upstream's
+  default is `PocketLanguages.DEFAULT_VOICE_KEYS` (through
+  `defaultVoiceKeyFor`), one table that release-smoke's `speed.py` reads too
+  for each language's speed voice: today the mechanical rule, its featured
+  voice (config.json `featured`), else its first voice in rank order
+  (German Thorsten, French Estelle, Portuguese Edresson, Spanish Rita,
+  Italian Paola, Dutch Alex, Hindi Rasa Female, Japanese Kurage; English
+  Alba), which `PocketLanguagesTest` checks. #205 replaces the picks with
+  Max's in that table. Up to #259 Kyutai's six defaulted to Alba, so
+  `speed-baseline.json`'s `pocket-tts-<lang>:alba@…` rows are stale and the
+  new defaults have no baseline row until the next 6a release-smoke run writes
+  them (`--write-baseline`). `bundle.json` carries upstream's
   `replace_characters` / `remove_semicolons` and a `language`.
   - **Text** (`engine/pocket/PocketLanguageText.kt`): before the shared
     Pocket step, digits become words (the models were trained on spelled

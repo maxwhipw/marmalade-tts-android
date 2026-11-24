@@ -175,17 +175,29 @@ object PocketLanguages {
     fun byEngine(engine: String): PocketLanguage? = all.firstOrNull { it.engine == engine }
 
     /**
-     * The default voice key of any Pocket [engine] (English Pocket and its
-     * developer twin speak English): the first voice it offers
-     * ([SharedVoices.forEngine]), which is the language's featured voice
-     * ([VoiceLibraryData.featured]) when it has one, else its first native in
-     * rank order. English: Alba; German: Thorsten; French: Estelle;
-     * Portuguese: Edresson; Spanish: Rita; Italian: Paola; Dutch: Alex;
-     * Hindi: Rasa Female; Japanese: Kurage. A MECHANICAL interim (#259, the
-     * head 2026-11-23): #205 replaces it with Max's picks, here and nowhere
-     * else. Up to #259 Kyutai's six languages defaulted to Alba.
+     * Each language's default voice key, THE table (#259): what a request in
+     * the language falls back to, the install check's voice, and the speed
+     * voice release-smoke reads from this source (`scripts/release-smoke/speed.py`).
+     * A MECHANICAL interim (the head, 2026-11-23): the language's featured
+     * voice ([VoiceLibraryData.featured]), else its first voice in rank order
+     * ([SharedVoices.forEngine]), which `PocketLanguagesTest` checks. #205
+     * replaces the picks with Max's, here and nowhere else. Up to #259
+     * Kyutai's six languages defaulted to Alba.
      */
-    fun defaultVoiceKeyFor(engine: String): String = SharedVoices.forEngine(engine).first().key
+    val DEFAULT_VOICE_KEYS: Map<String, String> = mapOf(
+        "en" to "alba",
+        "de" to "thorsten",
+        "fr" to "estelle",
+        "es" to "rita",
+        "pt" to "edresson",
+        "it" to "paola",
+        "nl" to "alex",
+        "hi" to "rasa_female",
+        "ja" to "kurage",
+    )
+
+    /** The default voice key of any Pocket [engine] ([DEFAULT_VOICE_KEYS]; English Pocket and its developer twin speak English). */
+    fun defaultVoiceKeyFor(engine: String): String = DEFAULT_VOICE_KEYS.getValue(SharedVoices.languageOf(engine))
 
     /**
      * The keys [engine] gives a [gender] voice it can't speak, best first: its

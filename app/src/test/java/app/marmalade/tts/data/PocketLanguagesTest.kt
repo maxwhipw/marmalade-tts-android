@@ -69,6 +69,12 @@ class PocketLanguagesTest {
         }
         assertEquals("alba", PocketLanguages.defaultVoiceKeyFor(PocketVoiceCatalog.ENGINE))
         assertEquals("alba", PocketLanguages.defaultVoiceKeyFor(SmallPocket.ENGINE))
+        assertEquals(PocketVoiceCatalog.DEFAULT_VOICE_ID, PocketVoiceCatalog.voiceId(PocketLanguages.defaultVoiceKeyFor(PocketVoiceCatalog.ENGINE)))
+        // THE table is the mechanical rule today (featured, else first in rank): #205 replaces both with Max's picks.
+        for (engine in SharedVoices.engines) {
+            assertEquals(engine, SharedVoices.forEngine(engine).first().key, PocketLanguages.defaultVoiceKeyFor(engine))
+        }
+        assertEquals((SharedVoices.engines.map(SharedVoices::languageOf)).toSet(), PocketLanguages.DEFAULT_VOICE_KEYS.keys)
     }
 
     @Test
