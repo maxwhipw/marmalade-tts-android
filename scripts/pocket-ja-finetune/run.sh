@@ -20,10 +20,11 @@ EVAL=$HOME/build/tts/c258-eval; GUARD=$HOME/build/tts/c258-guard
 R=$W/repo/scripts; P=$R/pocket-ja-finetune; PY=$W/venv/bin/python
 DCW=$HOME/coding/scratch/c154-japanese; DCPY=$DCW/.venv/bin/python
 HF=$HOME/.cache/huggingface/hub/models--takuma104--pocket-tts-ja-cc/snapshots/be230e44b52819d541c023b2bce01ae866ce162c
-BASE_W=$HF/japanese/model.safetensors; TOK=$HF/tokenizer.model
+BASE_W=$HF/japanese/model.safetensors; HF_TOK=$HF/tokenizer.model
+TOK=$W/configs/tokenizer.model   # a writable copy: the exporter copies it twice, and the HF cache's file is read-only
 SHIPPED_TGZ=$W/pocket-tts-ja-v2026_11b.tar.gz; SHIPPED_SHA=a46b1dbed01ba6400bd805da832e7645a433a6fb6a3aa202b995b6fee6168b47
 CREDIT="Pocket TTS Japanese by takuma104 (https://huggingface.co/takuma104/pocket-tts-ja-cc), based on \"Pocket TTS\" by Kyutai (https://huggingface.co/kyutai/pocket-tts), fine-tuned by Marmalade (lab build, $STEP steps; not released)."
-export PYTHONDONTWRITEBYTECODE=1 HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 JA_TRAIN=$DCW/scripts/ja_train
+export PATH=$HOME/.local/bin:$PATH PYTHONDONTWRITEBYTECODE=1 HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 JA_TRAIN=$DCW/scripts/ja_train
 LOG=$W/run.log
 step() { echo "== $1 $(date -Is)" | tee -a "$LOG"; }
 die() { step "FAILED: $1"; exit 1; }
@@ -58,15 +59,17 @@ setup() {
   step setup
   [ -x "$PY" ] || { uv venv -q -p 3.11 "$W/venv" && uv pip install -q --python "$W/venv" -r "$P/exporter-requirements.txt" \
       --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match; } || die "venv"
-  uv pip freeze --python "$W/venv" | sort > "$W/venv.freeze"
-  diff <(grep -v "^#" "$P/exporter-requirements.txt" | sort) "$W/venv.freeze" || die "venv differs from exporter-requirements.txt"
-  if [ ! -d "$W/exporter" ]; then
-    git clone -q https://github.com/KevinAHM/pocket-tts-onnx-export "$W/exporter" && git -C "$W/exporter" checkout -q b25d4a7 \
-      && git -C "$W/exporter" apply "$P/exporter-b25d4a7.diff" || die "exporter"
-  fi
+  norm() { grep -v "^#" | tr "A-Z_" "a-z-" | sort; }   # pip spellings: PyYAML / pyyaml, typing_extensions / -
+  uv pip freeze --python "$W/venv" | norm > "$W/venv.freeze"
+  [ -s "$W/venv.freeze" ] && diff <(norm < "$P/exporter-requirements.txt") "$W/venv.freeze" || die "venv differs from exporter-requirements.txt"
+  # The exporter: a clone of KevinAHM/pocket-tts-onnx-export at b25d4a7 with our diff applied, copied in beforehand
+  # (on 2026-11-23 the GitHub repo asked for credentials, so the hub's clone was used: pocket-langs-68/tools/).
+  [ "$(git -C "$W/exporter" rev-parse HEAD 2>/dev/null)" = b25d4a7da07c5a96d1429102fcd9116f25d7ab5d ] || die "exporter missing or not at b25d4a7"
+  diff <(git -C "$W/exporter" diff) "$P/exporter-b25d4a7.diff" >/dev/null || die "exporter's local changes aren't exporter-b25d4a7.diff"
   echo "$SHIPPED_SHA  $SHIPPED_TGZ" | sha256sum -c --quiet || die "shipped archive sha"
   rm -rf "$W/shipped"; mkdir -p "$W/shipped"; tar xzf "$SHIPPED_TGZ" -C "$W/shipped"
   echo "308ed24b21023046d89529e9e6148cae7d1532ba66fc426134c02c9d664d96af  $BASE_W" | sha256sum -c --quiet || die "base weights sha"
+  mkdir -p "$W/configs"; cp "$HF_TOK" "$TOK"; chmod 664 "$TOK"   # the mode the shipped archive records
   echo "c30e3bc60da1f8bd0a320e518b945fe0e6195b7052dae09fcacb9b48c8c14841  $TOK" | sha256sum -c --quiet || die "tokenizer sha"
 }
 
@@ -93,7 +96,7 @@ convert() {
   ( cd "$DCW/pocket-tts" && cpu "$W/convert.log" env PYTHONPATH=$DCPATH OMP_NUM_THREADS=8 "$DCPY" -B "$P/ckpt_to_safetensors.py" \
       "$DCW/runs/full" "$STEP" "$W/weights/ft$STEP.safetensors" --sha "$SHA" --base "$BASE_W" \
       --reproduce 2000 "$DCW/runs/full/model.safetensors" ) || die "convert"
-  grep -A400 '^{' "$W/convert.log" > "$W/weights/ft$STEP.check.json" || true
+  sed -n '/^{/,/^}/p' "$W/convert.log" > "$W/weights/ft$STEP.check.json"
 }
 
 ft() {
@@ -151,7 +154,15 @@ score() {
   cpu "$W/score.log" env CUDA_VISIBLE_DEVICES= HIP_VISIBLE_DEVICES= OMP_NUM_THREADS=8 "$DCPY" -I -B \
     "$DCW/scripts/eval_score.py" "$EVAL" wavlm --threads 8 || die "wavlm"
   step "tables"
-  "$DCPY" -I -B "$DCW/scripts/score.py" "$GUARD" > "$GUARD/eval.md" 2>>"$W/score.log" || die "guard score.py"
+  # score.py takes checkpoint dirs named base or a number: one view per renderer, its dir linked as $STEP and the
+  # kana transcripts' keys renamed to match.
+  : > "$GUARD/eval.md"
+  for t in "onnx-ft$STEP" "pt-ft$STEP"; do
+    rm -rf "$GUARD/view-$t"; mkdir -p "$GUARD/view-$t/scores"; ln -s "../$t" "$GUARD/view-$t/$STEP"
+    "$PY" -c "import json, sys; k = json.load(open('$GUARD/scores/kana.json'))
+json.dump({'$STEP/' + n.split('/', 1)[1]: v for n, v in k.items() if n.startswith('$t/')}, open('$GUARD/view-$t/scores/kana.json', 'w'), ensure_ascii=False)"
+    { echo "### $t"; "$DCPY" -I -B "$DCW/scripts/score.py" "$GUARD/view-$t"; } >> "$GUARD/eval.md" 2>>"$W/score.log" || die "guard score.py $t"
+  done
   "$PY" "$P/parity_table.py" "$EVAL" --json "$EVAL/parity.json" > "$EVAL/parity.md" || die "parity table"
   cat "$GUARD/eval.md" "$EVAL/parity.md" | tee -a "$LOG"
 }

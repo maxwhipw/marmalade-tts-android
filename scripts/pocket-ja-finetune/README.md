@@ -8,12 +8,14 @@ Heavy-work box only, after the gatekeeper's GO, inside `flock -o ~/.cache/tts-he
 
 ```
 rsync scripts/ to build-host:~/build/tts/c258-work/repo/scripts/   # and the shipped archive to c258-work/
-run.sh all          # or one stage: setup base convert ft parity guard score
+rsync <a pocket-tts-onnx-export clone at b25d4a7 + the diff> to c258-work/exporter/
+                    # GitHub asked for credentials on 2026-11-23; the hub's ~/coding/scratch/pocket-langs-68/tools/ clone was used
+run.sh all          # or stages in order: run.sh setup base convert ft parity guard score
 ```
 
 | stage | what |
 |---|---|
-| setup | exporter venv (python 3.11, `exporter-requirements.txt`, checked by freeze), KevinAHM's `pocket-tts-onnx-export` @ b25d4a7 + `exporter-b25d4a7.diff` (MIT; the diff only lets `--config` work without `--language`) |
+| setup | exporter venv (python 3.11, `exporter-requirements.txt`, checked by freeze); checks the exporter copy is KevinAHM's `pocket-tts-onnx-export` @ b25d4a7 + `exporter-b25d4a7.diff` (MIT; the diff only lets `--config` work without `--language`); a writable tokenizer copy (mode 664, as the shipped archive records it) |
 | base | exports the takuma104 weights (sha256 308ed24b…) and rebuilds the shipped archive; the recipe check is the archive's sha256 (a46b1dbe…) |
 | convert | `ckpt_to_safetensors.py`: the checkpoint's **EMA** weights (what every render Max heard used) through the trainer's own `export_pocket_safetensors`; checks the checkpoint sha256, equality with the model data-curator's `gen.load` renders, per-module change vs the base, and that the same export of step 2000 equals the run's own `model.safetensors` |
 | ft | exports those weights and `build_bundle.py` builds `pocket-tts-ja-ft<step>.tar.gz` in `~/build/tts/c258-out/` (+ `.sha256`, `.bundle.json`, `.diff.json`: each file vs the shipped download) |

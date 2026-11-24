@@ -67,7 +67,7 @@ def main():
         a, b = d / "pt-ft1250-s0/voices" / f"{k}.wav", d / "dc-1250-s0/voices" / f"{k}.wav"
         if a.exists() and b.exists():
             n += 1
-            x, y = sf.read(a, dtype="int16"), sf.read(b, dtype="int16")
+            x, y = sf.read(a, dtype="int16")[0], sf.read(b, dtype="int16")[0]
             if len(x) == len(y):
                 same += int(np.array_equal(x, y))
                 maxdiff = max(maxdiff, float(np.abs(x.astype(int) - y.astype(int)).max()) / 32768)
