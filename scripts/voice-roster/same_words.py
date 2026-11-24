@@ -413,8 +413,14 @@ def alt_entry(e, key, voice, alt):
 
 
 def ref_entries(entries, refs):
-    """Clones from data-curator's alternative reference clips (rows "<voice>~refN"); a skip row is left out."""
+    """Clones from data-curator's alternative reference clips (rows "<voice>~refN"); a skip row is left out.
+    Each also reads the words of the voice's extra pairs (#251), keyed "<voice>~refN~pairM", so Max can judge a
+    reference over several sentences (Max, 2026-11-23: one take per voice is too noisy to pick by ear)."""
     out = []
+    pairs = {}
+    for p in entries:
+        if p.get("pair_of") and not p["skipped"]:
+            pairs.setdefault(p["pair_of"], []).append(p)
     for e in filter(alt_base, entries):
         for n, k in sorted((n, k) for k in refs if (n := ref_number(k, e["key"])) is not None):
             r = refs[k]
@@ -426,7 +432,12 @@ def ref_entries(entries, refs):
                    "clip": {**clip, "utterance": r.get("utterance_id") or None,
                                                    "text": r.get("transcript") or None,
                                                    "duration_s": float(r["duration_s"]) if r.get("duration_s") else None}}
-            out.append(alt_entry(e, k, {"key": e["voice"]["key"], "latent": None, "clip": clip}, alt))
+            voice = {"key": e["voice"]["key"], "latent": None, "clip": clip}
+            out.append(alt_entry(e, k, voice, alt))
+            for p in pairs.get(e["key"], []):
+                x = alt_entry(p, f"{k}~pair{p['pair']}", copy.deepcopy(voice), {**copy.deepcopy(alt), "pair": p["pair"]})
+                x["alt_of"] = e["key"]
+                out.append(x)
     return out
 
 

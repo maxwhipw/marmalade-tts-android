@@ -452,6 +452,23 @@ class AltTest(unittest.TestCase):
         self.assertNotIn("cstr_alba", str(out))                          # blocked (Max, 2026-11-22): not even a level
         self.assertIn("cstr_alba", SW.CANDIDATE_EXCLUDE)
 
+    def test_ref_reads_pairs(self):
+        """#258: each other reference also reads the voice's extra pairs' words, against those originals."""
+        base = self.base()
+        o2 = {**base["original"], "path": "p2.wav", "sha256": "p2", "text": "Zweiter Satz."}
+        p2 = SW.entry("kerstin~pair2", "app", "K", "de", "de", base["voice"], ENGINES, o2)
+        p2.update(pair_of="kerstin", pair=2)
+        gone = SW.entry("kerstin~pair3", "app", "K", "de", "de", base["voice"], ENGINES, None, skipped="x")
+        gone.update(pair_of="kerstin", pair=3)
+        refs = {"kerstin~ref2": {"host_path": "build-host:~/r2.wav", "sha256": "r2", "transcript": "U."}}
+        main, rp = SW.ref_entries([base, p2, gone], refs)
+        self.assertEqual((rp["key"], rp["alt_of"], rp["alt"]["n"], rp["alt"]["pair"]), ("kerstin~ref2~pair2", "kerstin", 2, 2))
+        self.assertEqual((rp["voice"], rp["original"]["text"]), (main["voice"], "Zweiter Satz."))
+        self.assertIsNot(rp["voice"], main["voice"])
+        self.assertNotIn("pair", main["alt"])
+        self.assertIsNone(SW.ref_number(rp["key"], "kerstin"))
+        self.assertIsNone(SW.pair_number(rp["key"], "kerstin"))
+
     def test_ref_label_and_sweep(self):
         """A lab-side variant row's label rides on the alt; REF_SWEEP-style keys sweep only that ref row."""
         base = self.base()
@@ -569,7 +586,7 @@ class ExportTest(unittest.TestCase):
             cand.update(candidate=True, language="de-DE", gender="female", record="r")
             pr = SW.pair_entries([w], {"w~pair2": {"host_path": str(d / "other2.wav"), "sha256": clips["other2"],
                                                    "transcript": "Second recording."}}, {})
-            alts = SW.ref_entries([w], {"w~ref2": {"host_path": str(d / "recut.wav"), "sha256": clips["recut"],
+            alts = SW.ref_entries([w] + pr, {"w~ref2": {"host_path": str(d / "recut.wav"), "sha256": clips["recut"],
                                                    "transcript": "Hello again.", "utterance_id": "u2", "duration_s": "9.5"}})
             lw = {**w, "key": "lw", "group": "app", "voice": {"key": "lw", "latent": {"sha256": "l"}, "clip": None}}
             with mock.patch.dict(SW.PUSH_VOICES, {"lw": 1.5}):
@@ -595,13 +612,13 @@ class ExportTest(unittest.TestCase):
             # #252: another clone of w is checked on its clone; lw~push's original is lw's (same clip, not checked)
             self.assertEqual([(e["key"], p is None) for e, p, _ in jobs],
                              [("v", False), ("v", True), ("w", False), ("x", False), ("x", True), ("lw", False),
-                              ("w~recut", False), ("w~pair2", False), ("w~pair2", True), ("w~ref2", False), ("lw~push", False),
+                              ("w~recut", False), ("w~pair2", False), ("w~pair2", True), ("w~ref2", False), ("w~ref2~pair2", False), ("w~ref2~pair2", True), ("lw~push", False),
                               ("w~alba", False)])
             self.assertEqual(jobs[4][2], SW.excerpt_key(cache.ref_key(clips["ref"]), x["original"]["excerpt"]))
             heard = {("v", False): "Hola amigos", ("v", True): "Adiós a todos", ("w", False): "Hello there",
                      ("x", False): "Hello", ("x", True): "Hello", ("w~recut", False): "Goodbye again",
                      ("w~pair2", False): "Second recording", ("w~pair2", True): "Second recording",
-                     ("lw", False): "Hello there", ("w~ref2", False): "Hello there", ("lw~push", False): "Hello where",
+                     ("lw", False): "Hello there", ("w~ref2", False): "Hello there", ("w~ref2~pair2", False): "Second recording", ("w~ref2~pair2", True): "Second recording", ("lw~push", False): "Hello where",
                      ("w~alba", False): "Hello again"}
             for e, p, key in jobs:
                 R.save(root, "whisper", key, {"text": heard[(e["key"], p is None)]})
@@ -632,6 +649,11 @@ class ExportTest(unittest.TestCase):
                           ra["reference"]["utterance"], ra["reference"]["duration_s"], ra["verify"]["clone"]["value"]),
                          ("ref", 2, None, "Hello there.", "Hello again.", "u2", 9.5, 0.0))
         self.assertNotIn("clip", ra)
+        # #258: the other reference also reads the extra pair's words, folded into that reference's alt
+        self.assertNotIn("w~ref2~pair2", doc["voices"])
+        [rp] = ra["pairs"]
+        self.assertEqual((rp["n"], rp["skipped"], rp["clone"]["model_text"], rp["verify"]["clone"]["value"]),
+                         (2, None, "Second recording.", 0.0))
         [pa] = doc["voices"]["lw"]["alts"]
         self.assertEqual((pa["kind"], pa["alpha"], pa["clone"]["temperature"]), ("push", 1.5, 0.3))
         self.assertNotIn("reference", pa)

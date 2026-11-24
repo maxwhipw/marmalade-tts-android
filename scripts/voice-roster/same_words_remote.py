@@ -490,6 +490,13 @@ def step_export(plan, root, out, audio=True):
         if e.get("alt_of"):
             # #252: the voice cloned another way (an alternative reference clip, or pushed), reading the card's words.
             base = res.get(e["alt_of"])
+            if base is not None and e["alt"].get("pair"):
+                # The same other reference reading an extra pair's words: folded into that reference's alt.
+                main = next((a for a in base.get("alts", []) if a["kind"] == "ref" and a["n"] == e["alt"]["n"]), None)
+                if main is not None:
+                    main.setdefault("pairs", []).append({"n": e["alt"]["pair"], "clone": row.get("clone"),
+                                                         "skipped": row["skipped"], "verify": row.get("verify")})
+                continue
             if base is not None:
                 alt = {k: v for k, v in e["alt"].items() if k != "clip"}
                 alt.update(skipped=row["skipped"], clone=row.get("clone"), verify=row.get("verify"))
