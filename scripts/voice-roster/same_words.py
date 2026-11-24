@@ -415,7 +415,9 @@ def alt_entry(e, key, voice, alt):
 # Pairs past the first three are read only by the references named here (and by the voice's usual reference,
 # as every pair is): a voice with many candidates would otherwise clone each new sentence once per candidate.
 # Max, 2026-11-23: Kathleen's ref8 (his pick) on more of her real sentences, to check it holds.
-LATE_PAIRS_ONLY = {"kathleen": {"kathleen~ref8"}}
+LATE_PAIRS_ONLY = {"kathleen": {"kathleen~ref8"},
+                   # Max, 2026-11-23: Thorsten's 2020-only reference options (#163) on 5 FT-Mini readings (pair4-8)
+                   "thorsten": {"thorsten~ref3", "thorsten~ref10", "thorsten~ref11", "thorsten~ref12"}}
 
 
 def ref_entries(entries, refs):
