@@ -1433,6 +1433,28 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
       `~/coding/scratch/pocket-langs-68/onnx/` on the hub). fp32 main: 303 MB
       vs 76 MB (+98 MB download), ~1.6x slower on desktop. Re-run with
       `scripts/precision-check/` (make_specs → run_langs.sh → table.py).
+    - **Fine-tuned Japanese, lab only** (#258, `scripts/pocket-ja-finetune/`,
+      README there): data-curator #154's 1,250-step fine-tune (Max's pick,
+      2026-11-23) as `pocket-tts-ja-ft1250.tar.gz` (not in the catalog, not
+      uploaded). Same recipe as the shipped download; `run.sh base` rebuilds
+      the shipped `pocket-tts-ja-v2026_11b` archive byte for byte from the
+      takuma104 blob, which is the recipe check. Use the checkpoint's **EMA** weights
+      (what every render Max heard used); `ckpt_to_safetensors.py` goes
+      through the trainer's own export, and its output reproduces
+      data-curator's lab renders sample for sample. The fine-tune froze the
+      flow head and never touched Mimi, so `flow_lm_flow.onnx`, the decoder and
+      the tokenizer stay byte-identical; the main model, text conditioner,
+      BOS and `speaker_proj.npy` change. The APK's shared latents still apply
+      (the encoder before the projection is unchanged), but a fine-tuned
+      engine needs its own projection. Parity, data-curator's lab lines (6 voices x 8
+      held-out lines, 3 seeds; ECAPA cosine to the real reading of the same line):
+      ONNX int8 0.646, PyTorch 0.651, data-curator's own 1,250 renders 0.650;
+      the fine-tune's gain over the base survives the conversion (ONNX +0.046,
+      PyTorch +0.045). Gaijin (eval only) drops as data-curator predicted
+      (ref ECAPA 0.499 → 0.347 ONNX, 0.345 PyTorch). Kanji guard: JKYB-mini
+      94.3 % ONNX / 94.1 % PyTorch (base 94.7 %), JSUT Kana-CER 1.92 % / 1.90 %;
+      1 no-EOS row in 3,196 ONNX renders. The archive gzips to 94.9 MB vs the
+      shipped 88.3 MB (installed size unchanged).
     - **Text** (`PocketLanguageText.prepare` before chunking, `.forModel`
       after, wired through `PocketEngine.modelText` at every
       `tokenizer.encode`): Hindi's tokenizer is Devanagari only (no digits,
