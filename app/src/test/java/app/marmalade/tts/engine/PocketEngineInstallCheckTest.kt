@@ -181,6 +181,8 @@ class PocketEngineSharedLatentsInstallCheckTest {
         val sampled = VoiceSampleSet.voices.filter { it.engine == engineName }.map { it.id }
         assertTrue(sampled.isNotEmpty())
         for (id in sampled) assertTrue(id, canSpeakOnDisk(ctx.filesDir, id) && engine.isInstalled())
+        // A voice French no longer offers has a latent too, but isn't one to move an alias onto (#259).
+        assertFalse(canSpeakOnDisk(ctx.filesDir, "$engineName:mary"))
     }
 
     @Test

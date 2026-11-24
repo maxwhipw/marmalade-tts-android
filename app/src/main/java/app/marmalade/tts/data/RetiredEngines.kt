@@ -132,7 +132,8 @@ internal fun resolveRetirements(
 
 /**
  * Whether the install under [filesDir] has [voiceId]'s files: its engine's
- * directory, a Pocket voice's shared latent and projection as well, a VITS voice's
+ * directory, a Pocket voice's shared latent and projection as well (and its
+ * engine offers it: a retired id has a latent too, #259), a VITS voice's
  * pack. Stat calls only, cheap enough per request. What [Retirement.resolve]
  * asks at start ([migrateRetiredVoices]) and per request ([liveVoiceId]).
  */
@@ -142,7 +143,7 @@ internal fun canSpeakOnDisk(filesDir: File, voiceId: String): Boolean {
     if (engine.isEmpty() || !dir.isDirectory) return false
     return when {
         PocketLanguages.isPocket(engine) || engine == SmallPocket.ENGINE ->
-            PocketVoiceFiles.has(dir, voiceId.substringAfter(':'))
+            voiceId.substringAfter(':').let { key -> key in PocketVoiceFiles.offeredKeys(engine) && PocketVoiceFiles.has(dir, key) }
         engine == VitsVoiceCatalog.ENGINE ->
             VitsVoiceCatalog.packIdOf(voiceId)?.let { File(dir, "packs/$it").isDirectory } == true
         else -> true

@@ -12,6 +12,7 @@ import app.marmalade.tts.data.PocketLanguage
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.SharedVoices
+import app.marmalade.tts.data.SmallPocket
 import app.marmalade.tts.engine.pocket.NpyReader
 import app.marmalade.tts.engine.pocket.PocketBiquad
 import app.marmalade.tts.engine.pocket.PocketBundle
@@ -347,7 +348,8 @@ open class PocketEngine(
     /**
      * The voice key [voiceId] renders with: itself (its replacement if it was
      * retired: on this engine, [PocketLanguage.retiredVoices] or a voice of
-     * another language, [SharedVoices.ownLanguageRetirements] (#259); else
+     * another language, [SharedVoices.ownLanguageRetirements] (#259; Small
+     * Pocket's, [SmallPocket.retiredVoices]); else
      * everywhere, [PocketVoiceCatalog.liveVoiceKey]), or the default voice when
      * those files are absent.
      */
@@ -367,7 +369,10 @@ open class PocketEngine(
         locks: Map<String, Float> = PocketVoiceTemperatureData.byVoice,
     ): PocketTemperature.Choice = PocketTemperature.forVoice(voiceName, temperatureKnob, locks)
 
-    private val languageRetirements: Map<String, String> = language?.retiredVoices.orEmpty() + SharedVoices.ownLanguageRetirements
+    // Keyed by voice id, so one map serves every engine: Small Pocket's ids come from its own table (#259: its
+    // `pocket-tts-en-small:rita` → Mary, as English Pocket's).
+    private val languageRetirements: Map<String, String> =
+        language?.retiredVoices.orEmpty() + SharedVoices.ownLanguageRetirements + SmallPocket.retiredVoices
 
     /**
      * [env] is `doLoad`'s publish-last marker — the same field
