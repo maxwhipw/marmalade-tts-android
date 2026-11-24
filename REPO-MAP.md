@@ -1422,7 +1422,17 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
       as data-curator's PyTorch "Before" on its likeness measure (6 voices × 10
       sentences × 3 seeds); a fresh export re-quantized reproduces the shipped
       main byte for byte, and the APK latents match a fresh PyTorch encode
-      (cosine 0.999999). Re-run the check per engine with those scripts.
+      (cosine 0.999999). The same check on every shipped engine (#257, 3 seeds,
+      2-5 voices each): en, de, it, nl, pt show no effect; French fp32 is
+      clearly closer for some voices (Aurélie 0.445 → 0.489 held ECAPA, Erick
+      0.656 → 0.689 vs his clip; Siwis flat; MLP-only int8 doesn't help); Hindi
+      fp32 +0.012 on all three; Spanish borderline. Every engine but Hindi
+      ships all-MatMul int8 (26 nodes: 12 MLP + 14 attention/projections),
+      Hindi MLP-only; every fresh export re-quantized reproduces the shipped
+      main byte for byte (Kyutai/English fp32 exports:
+      `~/coding/scratch/pocket-langs-68/onnx/` on the hub). fp32 main: 303 MB
+      vs 76 MB (+98 MB download), ~1.6x slower on desktop. Re-run with
+      `scripts/precision-check/` (make_specs → run_langs.sh → table.py).
     - **Text** (`PocketLanguageText.prepare` before chunking, `.forModel`
       after, wired through `PocketEngine.modelText` at every
       `tokenizer.encode`): Hindi's tokenizer is Devanagari only (no digits,

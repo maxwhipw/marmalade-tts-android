@@ -4,7 +4,7 @@ and per chosen sentence the real reading, each condition's seed-0 take (raw WAV,
 plays them), and the shipped take + real reading "as the native voices lab plays them" (plain gain to
 -20 LUFS, Opus 64 kbps; a file whose peak would pass -1.5 dBFS after gain is noted, not limited).
 
-usage: lab_assets.py <render dir> <out dir> <engine> <voices> <sentence indexes> <real-key map json> <conds>
+usage: lab_assets.py <render dir> <out dir> <engine> <voices> <sentence indexes|auto> <real-key map json> <conds>
   real-key map: {"<voice>": {"<n>": "<script id>"}}; conds: comma list of condition names (<cond>-s0 dirs)
 Writes <out>/<engine>/... and <out>/<engine>/manifest.json.
 """
@@ -19,8 +19,17 @@ import pyloudnorm
 import soundfile as sf
 
 d, out, eng = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
-voices, idx = sys.argv[4].split(","), [int(x) for x in sys.argv[5].split(",")]
+voices = sys.argv[4].split(",")
 realmap, conds = json.loads(Path(sys.argv[6]).read_text()), sys.argv[7].split(",")
+
+
+def indexes(v):
+    """Fixed list, or "auto": the voice's first two sentences with a real reading, topped up from 0, 1."""
+    if sys.argv[5] != "auto":
+        return [int(x) for x in sys.argv[5].split(",")]
+    got = sorted(int(n) for n in realmap.get(v, {}))[:2]
+    return got + [n for n in (0, 1) if n not in got][: 2 - len(got)]
+
 o = out / eng
 o.mkdir(parents=True, exist_ok=True)
 man = {"engine": eng, "voices": {}}
@@ -44,7 +53,7 @@ for v in voices:
     e = {"ref": f"{v}/ref.wav", "sentences": {}}
     (o / v).mkdir(exist_ok=True)
     shutil.copy2(d / "real" / f"{v}_ref.wav", o / v / "ref.wav")
-    for n in idx:
+    for n in indexes(v):
         s = {}
         sid = realmap.get(v, {}).get(str(n))
         if sid:

@@ -68,7 +68,7 @@ def main():
     model_text = load_text(a.text)
     bundle = Path(a.bundle)
     spec = json.loads((bundle / "bundle.json").read_text())
-    eng = R.Engine(bundle, LANG_OF[spec["language"]], a.threads)
+    eng = R.Engine(bundle, LANG_OF[spec["language"].split("_")[0]], a.threads)   # english_2026-09 -> en
     def sentences_for(v):
         """--sentences is one TSV for every voice, or a directory of <voice>.tsv (per-voice words)."""
         p = Path(a.sentences)

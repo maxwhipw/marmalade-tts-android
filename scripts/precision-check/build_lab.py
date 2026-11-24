@@ -28,7 +28,8 @@ def table(e, t):
     labels = dict(e["conds"])
     head = "".join(f"<th>{html.escape(labels[c])}</th>" for c in conds)
     rows = []
-    for m, name in (("held_ecapa", "like the speaker (ECAPA)"), ("held_wavlm", "like the speaker (WavLM)")):
+    for m, name in (("held_ecapa", "like the speaker (ECAPA)"), ("held_wavlm", "like the speaker (WavLM)"),
+                    ("ref_ecapa", "like the reference clip (ECAPA)")):
         cells = []
         for c in conds:
             xs = [r[m] for r in t[c].values() if m in r]
@@ -37,10 +38,12 @@ def table(e, t):
     voices = sorted({v for c in conds for v in t[c]})
     per = []
     for v in voices:
-        cells = "".join(f"<td>{t[c][v]['held_ecapa']:.3f}</td>" if v in t[c] else "<td>–</td>" for c in conds)
-        per.append(f"<tr><th>{html.escape(e['voice_names'].get(v, v))}</th>{cells}</tr>")
+        m = "held_ecapa" if any("held_ecapa" in t[c].get(v, {}) for c in conds) else "ref_ecapa"
+        cells = "".join(f"<td>{t[c][v][m]:.3f}</td>" if m in t[c].get(v, {}) else "<td>–</td>" for c in conds)
+        v_label = e["voice_names"].get(v, v) + ("" if m == "held_ecapa" else " (vs its clip)")
+        per.append(f"<tr><th>{html.escape(v_label)}</th>{cells}</tr>")
     return (f'<table><tr><th></th>{head}</tr>{"".join(rows)}</table>'
-            f'<details><summary>Per voice (ECAPA)</summary><table><tr><th></th>{head}</tr>{"".join(per)}</table>'
+            f'<details><summary>Per voice (ECAPA; vs other real recordings, or vs its clip where it has none)</summary><table><tr><th></th>{head}</tr>{"".join(per)}</table>'
             f'</details>')
 
 
