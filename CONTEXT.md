@@ -22,8 +22,11 @@ its entry here in the same change.
   "Pocket TTS German" (`pocket-tts-de`) (#68). Also two **community Pocket
   languages**, Pocket models others trained in the same layout: Saryps Labs'
   Hindi (`pocket-tts-hi`) and takuma104's Japanese (`pocket-tts-ja`), each
-  with **own voices** (`PocketOwnVoice`: consented presets, their own credits
-  and default, #172). Code: `PocketLanguage` in `data/PocketLanguages.kt`.
+  with **own voices** (`PocketOwnVoice`: consented presets with their own
+  credits, #172). Each offers only the voices recorded in its language
+  (the own-language rule); its **default voice** is its featured voice, else
+  its first in rank order, an interim until Max's picks (#205). Code:
+  `PocketLanguage` in `data/PocketLanguages.kt`.
   "Pocket" alone means the English one.
 - **Small Pocket.** One of Kyutai's small English Pocket models (18M, 7M or
   2M parameters), run by the same Pocket engine as its own engine
@@ -32,17 +35,33 @@ its entry here in the same change.
   **Size** means which of the three; the app downloads one, picked by
   `SmallPocket.SIZE`. Developer mode only for now; never carries a voice
   encoder. Code: `data/SmallPocket.kt`.
-- **Shared voice.** A voice every Pocket engine can speak with (#175): one
-  consented reference recording, shipped once as a **voice latent** and
-  turned into each engine's voice by that engine's speaker projection. Same
-  key, name and credit on every engine. The set is data-curator's voice
-  library (`ready` voices), synced by `scripts/voice-library/sync_library.py`; each engine's list puts
-  **native** speakers of its language first, then the **accent-region
-  tier** (#184: speakers of another language whose accent region belongs to
-  this one, like Ramone's `en-DE`, English with a German accent, on German
-  Pocket), then speakers of **related languages**, then the rest. A
-  non-native voice keeps its speaker's **accent**, which the pickers show.
-  Code: `SharedVoices` in `data/SharedVoices.kt`.
+- **Shared voice.** A voice of the one set the Pocket engines draw from
+  (#175): one consented reference recording, shipped once as a **voice
+  latent** and turned into an engine's voice by that engine's speaker
+  projection. Same key, name and credit wherever it is offered. The set is
+  data-curator's voice library (`ready` voices), synced by
+  `scripts/voice-library/sync_library.py`. Code: `SharedVoices` in
+  `data/SharedVoices.kt`.
+- **Own-language rule** (#259, Max 2026-11-23, for 1.4.0). **Each voice is
+  offered only by the engine of the language its reference clip is recorded
+  in** (his standing heuristic: a voice's cloning reference clip must be in
+  the language of its target engine). Ramone, recorded in English with a
+  German accent, is an English Pocket voice; Rita, a Spanish speaker, is
+  Spanish Pocket's; a voice whose language has no Pocket engine is offered
+  nowhere. Why: each voice has to clone properly, so what the app produces
+  really is the consented person's voice. On another language's engine a
+  voice may not clone well (a wrong accent, not sounding like them), which
+  would misrepresent the person and defeat the purpose of consent. It also
+  means each voice is checked on the engine it actually runs on, and each
+  engine can be tuned for its own voices. A voice an engine stopped offering
+  is a retired voice on that engine, moved to the engine's own voice of the
+  same gender. Code: `SharedVoices.offers`, the one place **cross-language
+  use** (a voice on another language's engine, with its speaker's
+  **accent**, which the pickers would show) comes back after 1.4.0, per
+  voice x engine with evidence from the voice roster. For that, each
+  engine's order still puts **native** speakers first, then the
+  **accent-region tier** (#184: Ramone's `en-DE` right after German's
+  natives), then **related languages**, then the rest.
 - **Blocked voice.** A voice data-curator marks `blocked`: it is never
   added. Every share-alike or copyleft voice is one (Max's ruling, 2026-11-21,
   #253), as are voices ruled out for other reasons (Mary, likely a minor,
@@ -136,7 +155,8 @@ its entry here in the same change.
   got wrong and whether the render still sounds like that speaker (its
   **identity**: nearer its own clip than any other library voice of the same
   gender). A voice that loses its identity on an engine becomes a stranger we
-  have no consent for, so cross-language offers follow it per voice x engine.
+  have no consent for, so cross-language offers, if they return after the
+  own-language rule, follow it per voice x engine.
   Rebuilt by `scripts/voice-roster/run.sh`.
 - **Clone drift** (#239). An engine pulling every clone toward its own
   average voice, so different voices start to sound alike. Measured per

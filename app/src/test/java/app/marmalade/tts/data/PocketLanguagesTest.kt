@@ -34,7 +34,7 @@ class PocketLanguagesTest {
     }
 
     @Test
-    fun `every language offers the shared voices under its own ids, natives first`() {
+    fun `every language offers the voices recorded in its language under its own ids`() {
         for (language in PocketLanguages.all) {
             val voices = language.voices
             assertEquals(SharedVoices.forEngine(language.engine).map { it.key }, voices.map { it.id.substringAfter(':') })
@@ -48,9 +48,51 @@ class PocketLanguagesTest {
                 assertEquals(PocketVoiceCatalog.creditFor(key), VoiceCredits.forVoice(it))
                 assertEquals(PocketVoiceCatalog.displayNameFor(key), it.displayName)
             }
-            val natives = voices.takeWhile { SharedVoices.byKey(it.id.substringAfter(':'))!!.language == language.code }
-            assertEquals(voices.count { SharedVoices.byKey(it.id.substringAfter(':'))!!.language == language.code }, natives.size)
-            if (language.ownVoices.isEmpty()) assertEquals("${language.engine}:alba", language.defaultVoiceId)
+            // #259: natives only.
+            assertTrue(language.engine, voices.all { SharedVoices.byKey(it.id.substringAfter(':'))!!.language == language.code })
+        }
+    }
+
+    @Test
+    fun `each language's default is its featured voice, else its first in rank order (#259's interim, until #205)`() {
+        assertEquals(
+            mapOf(
+                "de" to "thorsten", "fr" to "estelle", "es" to "rita", "pt" to "edresson", "it" to "paola",
+                "nl" to "alex", "hi" to "rasa_female", "ja" to "kurage",
+            ),
+            PocketLanguages.all.associate { it.code to it.defaultVoiceKey },
+        )
+        for (language in PocketLanguages.all) {
+            assertEquals(language.defaultVoiceKey, PocketLanguages.defaultVoiceKeyFor(language.engine))
+            assertEquals(language.voiceId(language.defaultVoiceKey), language.defaultVoiceId)
+            VoiceLibraryData.featured[language.code]?.let { assertEquals(it, language.defaultVoiceKey) }
+        }
+        assertEquals("alba", PocketLanguages.defaultVoiceKeyFor(PocketVoiceCatalog.ENGINE))
+        assertEquals("alba", PocketLanguages.defaultVoiceKeyFor(SmallPocket.ENGINE))
+        assertEquals(PocketVoiceCatalog.DEFAULT_VOICE_ID, PocketVoiceCatalog.voiceId(PocketLanguages.defaultVoiceKeyFor(PocketVoiceCatalog.ENGINE)))
+        // THE table is the mechanical rule today (featured, else first in rank): #205 replaces both with Max's picks.
+        for (engine in SharedVoices.engines) {
+            assertEquals(engine, SharedVoices.forEngine(engine).first().key, PocketLanguages.defaultVoiceKeyFor(engine))
+        }
+        assertEquals((SharedVoices.engines.map(SharedVoices::languageOf)).toSet(), PocketLanguages.DEFAULT_VOICE_KEYS.keys)
+    }
+
+    @Test
+    fun `a voice an engine can't speak falls back to its own voice of the same gender, else its default (#259)`() {
+        assertEquals(listOf("mary", "jenny"), PocketLanguages.fallbackKeysFor(PocketVoiceCatalog.ENGINE, "female"))
+        assertEquals("alba", PocketLanguages.fallbackKeysFor(PocketVoiceCatalog.ENGINE, "male").first())
+        assertEquals(listOf("kerstin"), PocketLanguages.fallbackKeysFor(PocketLanguages.GERMAN.engine, "female"))
+        assertEquals(listOf("thorsten"), PocketLanguages.fallbackKeysFor(PocketLanguages.GERMAN.engine, "male"))
+        // Portuguese has no woman, Italian no man: the default, for now.
+        assertEquals(listOf("edresson"), PocketLanguages.fallbackKeysFor(PocketLanguages.PORTUGUESE.engine, "female"))
+        assertEquals(listOf("paola"), PocketLanguages.fallbackKeysFor(PocketLanguages.ITALIAN.engine, "male"))
+        // An unknown gender takes the default.
+        assertEquals(listOf("alex"), PocketLanguages.fallbackKeysFor(PocketLanguages.DUTCH.engine, null))
+        for (engine in SharedVoices.engines) {
+            for (gender in listOf("female", "male", null)) {
+                val offered = SharedVoices.forEngine(engine).map { it.key }
+                assertTrue("$engine $gender", PocketLanguages.fallbackKeysFor(engine, gender).all { it in offered })
+            }
         }
     }
 
@@ -106,8 +148,8 @@ class PocketLanguagesTest {
                 assertNotNull(voice.id, VoiceCredits.forVoice(voice)?.source)
                 assertEquals(own.displayName, voice.displayName)
             }
-            // The shared voices too (#175), but not Alba (pending Max) nor the other language's own.
-            assertTrue(VoiceLibraryData.voices.all { language.voiceId(it.key) in language.voices.map { v -> v.id } })
+            // Only their own (#259): no library voice, not Alba, not the other language's.
+            assertEquals(language.ownVoices.map { it.key }, language.voiceKeys)
             assertFalse("alba" in language.voiceKeys)
         }
         assertFalse("kurage" in PocketLanguages.HINDI.voiceKeys)

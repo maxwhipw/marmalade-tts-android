@@ -235,7 +235,7 @@ class TtsLocalesTest {
         // In its first voice: a speaker of the language (#175).
         assertEquals(german.first().id, TtsLocales.defaultVoiceFor("deu", "DEU", voices)?.id)
         assertEquals(french.first().id, TtsLocales.defaultVoiceFor("fr", null, voices)?.id)
-        assertEquals("pocket-tts-de:jenny", TtsLocales.defaultVoiceFor("de", null, voices, "jenny")?.id)
+        assertEquals("pocket-tts-de:kerstin", TtsLocales.defaultVoiceFor("de", null, voices, "kerstin")?.id)
         // Another engine's voice answers when the language's Pocket isn't installed.
         assertEquals(cloudFrench.id, TtsLocales.defaultVoiceFor("fr", "FR", voices - french.toSet())?.id)
     }
@@ -254,8 +254,8 @@ class TtsLocalesTest {
         val voices = PocketLanguages.HINDI.voices + PocketLanguages.JAPANESE.voices
         assertEquals("pocket-tts-hi:rasa_female", TtsLocales.defaultVoiceFor("hin", "IND", voices)?.id)
         assertEquals("pocket-tts-ja:kurage", TtsLocales.defaultVoiceFor("ja", "JP", voices)?.id)
-        // A shared voice follows its user there (#175); a voice only Hindi has doesn't.
-        assertEquals("pocket-tts-ja:jenny", TtsLocales.defaultVoiceFor("ja", null, voices, TtsLocales.pocketVoiceKeyOf("pocket-tts-en-v2026_04:jenny"))?.id)
+        // #259: no voice is offered in two languages, so neither an English voice nor a Hindi one follows its user there.
+        assertEquals("pocket-tts-ja:kurage", TtsLocales.defaultVoiceFor("ja", null, voices, TtsLocales.pocketVoiceKeyOf("pocket-tts-en-v2026_04:jenny"))?.id)
         assertEquals("pocket-tts-ja:kurage", TtsLocales.defaultVoiceFor("ja", null, voices, TtsLocales.pocketVoiceKeyOf("pocket-tts-hi:rasa_female"))?.id)
     }
 
@@ -272,27 +272,29 @@ class TtsLocalesTest {
     }
 
     @Test
-    fun `a Pocket voice keeps its voice in the language's Pocket`() {
+    fun `no Pocket voice has a twin to keep in another language's Pocket (#259)`() {
         val voices = PocketLanguages.GERMAN.voices
+        // A Jenny user reading German gets German's usual first voice, its featured native.
+        assertNull(TtsLocales.pocketVoiceKeyOf("pocket-tts-en-v2026_04:jenny"))
         assertEquals(
-            "pocket-tts-de:jenny",
+            "pocket-tts-de:thorsten",
             TtsLocales.defaultVoiceFor("de", null, voices, TtsLocales.pocketVoiceKeyOf("pocket-tts-en-v2026_04:jenny"))?.id,
         )
-        assertEquals("jenny", TtsLocales.pocketVoiceKeyOf("pocket-tts-fr:jenny"))
+        assertNull(TtsLocales.pocketVoiceKeyOf("pocket-tts-de:thorsten"))
         assertNull(TtsLocales.pocketVoiceKeyOf(otherEnglish.id))
         assertNull(TtsLocales.pocketVoiceKeyOf(null))
-        // A key the language lacks falls back to catalog order: German's featured native (#175).
+        // A key the catalog doesn't know (a retired voice) is kept; the language lacks it: catalog order.
+        assertEquals("nobody", TtsLocales.pocketVoiceKeyOf("pocket-tts-de:nobody"))
         assertEquals("pocket-tts-de:thorsten", TtsLocales.defaultVoiceFor("de", null, voices, "nobody")?.id)
     }
 
     @Test
-    fun `a Pocket German primary reading English keeps its voice in English Pocket`() {
+    fun `a Pocket German primary reading English gets English Pocket's default`() {
         val voices = listOf(otherEnglish) + PocketVoiceCatalog.voices
         assertEquals(
-            "${PocketVoiceCatalog.ENGINE}:jenny",
-            TtsLocales.defaultVoiceFor("en", null, voices, TtsLocales.pocketVoiceKeyOf("pocket-tts-de:jenny"))?.id,
+            PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
+            TtsLocales.defaultVoiceFor("en", null, voices, TtsLocales.pocketVoiceKeyOf("pocket-tts-de:kerstin"))?.id,
         )
-        // With no Pocket voice to keep, English takes Pocket's English default (#171).
         assertEquals(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, TtsLocales.defaultVoiceFor("en", null, voices)?.id)
     }
 

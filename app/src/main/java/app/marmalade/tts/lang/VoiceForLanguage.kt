@@ -190,7 +190,7 @@ object VoiceForLanguage {
     /**
      * The one log line for [decision] about a [subject] (`article`, `share`),
      * e.g. `article lang=de primary=pocket-tts-en-v2026_04:mary unsupported ->
-     * pocket-tts-de:mary (installed voice)`.
+     * pocket-tts-de:thorsten (installed voice)`.
      */
     fun describe(subject: String, decision: VoiceDecision, primaryVoiceId: String?): String {
         val head = "$subject lang=${decision.language} primary=${primaryVoiceId ?: "none"}"

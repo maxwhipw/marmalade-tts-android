@@ -4,6 +4,7 @@
   render.py emulator --apk app-fdroid-debug.apk --run <name> --out <dir> [--only <regex>] [--keep]
                      [--sideload <staged archive>=<engine dir>]...
   render.py encode --wavs <dir>/<name> --detector audioseal-det16.onnx [--assets <dir>]
+  render.py prune [--assets <dir>]
 
 `emulator` boots this repo's headless emulator (scripts/emulator/emulator.sh,
 its own AVD from config.json), installs the debug APK, and has the app render
@@ -19,6 +20,13 @@ and writes app/src/main/assets/voice-samples/<engine>/<key>.opus plus
 manifest.json. Any voice without a WAV, or a file the detector misses, fails
 the run before anything is written. Files of voices no longer in the set are
 deleted.
+
+`prune` (#259) drops the clips of voices an engine stopped offering because
+the voice isn't recorded in that engine's language (the app's
+SharedVoices.offers), and nothing else: every other file and manifest row
+stays byte for byte, so a removal needs no emulator. It reads each voice's
+language from scripts/voice-library/library.json and config.json's `kept`,
+and stops on a Pocket voice it has no language for. Standard library only.
 
 Needs ffmpeg (libopus) on the PATH, and numpy + onnxruntime for the detector
 (README.md).
@@ -320,6 +328,49 @@ def withheld(voice_ids):
     return [v for v in voice_ids if v.startswith("pocket-tts") and v.split(":", 1)[1] in keys]
 
 
+POCKET_ENGINE = re.compile(r"^pocket-tts-([a-z]{2,3})(?:-|$)")
+
+
+def clip_languages(library=None, config=None):
+    """Voice key -> the language its clip is recorded in: library.json's voices and config.json's `kept`."""
+    vl = REPO / "scripts/voice-library"
+    library = library or json.loads((vl / "library.json").read_text())
+    config = config or json.loads((vl / "config.json").read_text())
+    return {**{k: v["language"] for k, v in config["kept"].items()}, **{v["key"]: v["language"] for v in library["voices"]}}
+
+
+def off_language(voice_ids, languages):
+    """The Pocket voice ids among [voice_ids] whose voice isn't recorded in its engine's language (#259)."""
+    out = []
+    for voice_id in voice_ids:
+        engine, key = voice_id.split(":", 1)
+        m = POCKET_ENGINE.match(engine)
+        if m is None:
+            continue
+        if key not in languages:
+            sys.exit(f"{voice_id}: no language on record for {key} (library.json, config.json kept)")
+        if languages[key] != m.group(1):
+            out.append(voice_id)
+    return out
+
+
+def prune(args, cfg):
+    assets = Path(args.assets)
+    path = assets / "manifest.json"
+    text = path.read_text()
+    manifest = json.loads(text)
+    if json.dumps(manifest, ensure_ascii=False, indent=1) + "\n" != text:
+        sys.exit(f"{path} isn't in encode's layout: rewriting it would change more than the dropped rows")
+    drop = off_language(manifest["samples"], clip_languages())
+    for voice_id in drop:
+        (assets / manifest["samples"].pop(voice_id)["file"]).unlink()
+    for d in sorted((p for p in assets.iterdir() if p.is_dir()), reverse=True):
+        if not any(d.iterdir()):
+            d.rmdir()
+    path.write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n")
+    print(f"dropped {len(drop)} samples of voices their engine no longer offers; {len(manifest['samples'])} left")
+
+
 def wav_name(opus_file):
     return re.sub(r"\.opus$", ".wav", opus_file)
 
@@ -339,9 +390,11 @@ def main():
     c.add_argument("--wavs", required=True)
     c.add_argument("--detector", required=True)
     c.add_argument("--assets", default=str(ASSETS))
+    r = sub.add_parser("prune")
+    r.add_argument("--assets", default=str(ASSETS))
     args = p.parse_args()
     cfg = load_config()
-    {"emulator": emulator, "encode": encode}[args.cmd](args, cfg)
+    {"emulator": emulator, "encode": encode, "prune": prune}[args.cmd](args, cfg)
 
 
 if __name__ == "__main__":

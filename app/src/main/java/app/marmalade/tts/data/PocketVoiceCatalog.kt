@@ -102,10 +102,11 @@ object PocketVoiceCatalog {
     val KYUTAI_DONOR_VOICE_KEYS: Set<String> = setOf("mary", "rita", "stephen", "ramone")
 
     /**
-     * The voices English Pocket offers ([SharedVoices.forEngine], #175): every
-     * shared voice, English speakers first, with `sortOrder` their position.
-     * Until #175 these were the seven above, by name; the shared set keeps
-     * their keys, names, genders and credits. The upstream `cosette`
+     * The voices English Pocket offers ([SharedVoices.forEngine], #175): the
+     * shared voices recorded in English (#259), with `sortOrder` their
+     * position. Until #175 these were the seven above, by name; the shared set
+     * keeps their keys, names, genders and credits (Rita, a Spanish speaker,
+     * moved to Spanish Pocket in #259). The upstream `cosette`
      * (Expresso) and `jean` (EARS) voices are CC-BY-NC-4.0 and were never
      * offered; see the class doc.
      */

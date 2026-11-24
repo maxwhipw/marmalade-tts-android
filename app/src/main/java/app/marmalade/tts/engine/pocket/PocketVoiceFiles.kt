@@ -19,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 internal object PocketVoiceFiles {
 
-    /** English Pocket's fallback voice, Alba; a language with voices of its own has its own ([PocketLanguages.defaultVoiceKeyFor]). */
+    /** English Pocket's fallback voice, Alba; each language has its own ([PocketLanguages.defaultVoiceKeyFor]). */
     val DEFAULT_KEY: String = PocketVoiceCatalog.DEFAULT_VOICE_ID.substringAfterLast(':')
 
     fun has(engineDir: File, key: String): Boolean = PocketVoiceLatents.has(engineDir, key)

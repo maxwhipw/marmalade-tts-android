@@ -9,7 +9,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from sync_library import changed_lines, consent_entry, pinned  # noqa: E402
+from sync_library import changed_lines, consent_entry, engine_languages, pinned  # noqa: E402
 
 RECORD = "records/datasets/some-tts-corpus.md"
 SHA = "ab" * 32
@@ -74,7 +74,10 @@ class SyncFixture(unittest.TestCase):
         config.update(exclude={}, featured={}, retired={}, kept={}, withheld={}, recording_overrides={}, held={}, add=[],
                       attribution_table="notices.md")
         (tool / "config.json").write_text(json.dumps(config))
-        (self.tmp / "repo/app/src/main/java/app/marmalade/tts/data").mkdir(parents=True)
+        data = self.tmp / "repo/app/src/main/java/app/marmalade/tts/data"
+        data.mkdir(parents=True)
+        # The engines' languages (#259: add refuses a voice no engine would offer).
+        shutil.copy(HERE.parents[1] / "app/src/main/java/app/marmalade/tts/data/PocketLanguages.kt", data)
         (self.tmp / "repo/LICENSES").mkdir()
         self.script = tool / "sync_library.py"
         self.out = tool / "library.json"
@@ -159,7 +162,7 @@ class SyncRunTest(SyncFixture):
 
     def test_a_kept_share_alike_voice_stops_the_sync(self):
         # #254: a kept voice (outside the library's ready set) is checked by its manifest's licence too.
-        self.configure(kept={"bert": {"sha256": SHA, "clip_path": "build-host:~/b.wav", "bundles": ["pocket-tts-fr"]}})
+        self.configure(kept={"bert": {"sha256": SHA, "clip_path": "build-host:~/b.wav", "language": "fr"}})
         r = self.sync([manifest("anna"), {**manifest("bert"), "licence": "CC BY-SA 4.0", "status": "pending-max"}],
                       CONSENTED)
         self.assertNotEqual(r.returncode, 0)
@@ -215,9 +218,16 @@ class NoticesTest(SyncFixture):
         self.assertIn("| `anna` |", md)
         self.assertNotIn("| `bert` |", md)
 
+    def test_a_kept_voice_whose_language_isnt_its_manifests_stops_the_sync(self):
+        # #259: the engine that offers a voice is its clip's language's; config.json and the manifest must agree.
+        self.configure(kept={"kira": {"sha256": SHA, "clip_path": "build-host:~/k.wav", "language": "ja"}})
+        r = self.sync([manifest("anna"), {**manifest("kira"), "status": "pending-max"}], CONSENTED)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("kept voices whose language isn't their manifest's: kira (config.json 'ja', manifest 'fr')", r.stderr)
+
     def test_a_kept_voice_gets_a_row_from_its_manifest(self):
         pending = {**manifest("kira"), "status": "pending-max", "credit": "Kira Corpus, CC0"}
-        self.configure(kept={"kira": {"sha256": SHA, "clip_path": "build-host:~/k.wav", "bundles": ["pocket-tts-ja"]}})
+        self.configure(kept={"kira": {"sha256": SHA, "clip_path": "build-host:~/k.wav", "language": "fr"}})
         r = self.sync([manifest("anna"), pending], CONSENTED)
         self.assertEqual(r.returncode, 0, r.stderr)
         md = (self.tmp / "repo/LICENSES/pocket-voices.md").read_text()
@@ -462,6 +472,20 @@ class AddTest(SyncFixture):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("dora: pending-max", r.stderr)
 
+    def test_a_voice_no_engine_would_offer_cant_be_added(self):
+        # #259: a voice is offered only by its own language's engine; Danish has none.
+        dana = {**manifest("dana"), "language": "da", "accent": "da-DK"}
+        r = self.sync(self.ready + [dana], CONSENTED, "--dry-run", add=["dana"])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("WOULD FAIL dana: recorded in 'da', which no Pocket engine speaks", r.stdout)
+        r = self.sync(self.ready + [dana], CONSENTED, add=["dana"])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("dana: recorded in 'da'", r.stderr)
+
+    def test_engine_languages_reads_every_pocket_language(self):
+        src = (HERE.parents[1] / "app/src/main/java/app/marmalade/tts/data/PocketLanguages.kt").read_text()
+        self.assertEqual(engine_languages(src), {"en", "de", "fr", "es", "pt", "it", "nl", "hi", "ja"})
+
     def test_a_withheld_voice_cant_be_added(self):
         self.configure(withheld={"carl": "parked"})
         r = self.sync(self.ready, CONSENTED, add=["carl"])
@@ -469,11 +493,11 @@ class AddTest(SyncFixture):
         self.assertIn("carl: withheld in config.json (parked)", r.stderr)
 
     def test_adding_a_kept_voice_makes_it_a_library_voice(self):
-        self.configure(kept={"carl": {"sha256": SHA, "clip_path": "build-host:~/c.wav", "bundles": ["pocket-tts-ja"]}})
+        self.configure(kept={"carl": {"sha256": SHA, "clip_path": "build-host:~/c.wav", "language": "fr"}})
         r = self.sync(self.ready, CONSENTED, add=["carl"])
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("carl", self.shipped())
-        self.assertIn("kept voices the library now lists, so every Pocket engine offers them: carl", r.stdout)
+        self.assertIn("kept voices the library now lists, with the manifest's name and credit: carl", r.stdout)
 
     BAD = [{**manifest("dora"), "status": "pending-max", "status_note": "for Max's ears"},
            {**manifest("emil"), "licence": "CC BY-NC 4.0"},

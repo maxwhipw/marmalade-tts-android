@@ -363,7 +363,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   unmarked session waits for the stage to empty; padding and unmarked frames
   `skip` through the stage so the grid holds. Marks/events count frames in
   the stage (`shapedAhead()`).
-- **Voice samples (#204)** are files, marked when they were rendered: their
+- **Voice samples (#204)** (`assets/voice-samples/`, one per offered voice,
+  `scripts/voice-samples/`; `render.py prune` drops clips of voices that left
+  an engine without re-rendering, #259) are files, marked when they were rendered: their
   sessions are unmarked (`Narrator.marked`), and a track's stage is made at
   its first marked session (`TrackWriter.begin`), not when the track opens.
 - `WatermarkSinksTest` fails if audio gets a new way out (an AudioTrack or
@@ -515,8 +517,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     bundle, unread; mirrored per language engine by
     `PocketLanguage.retiredVoices`. Each falls
     back to the engine's default when the target can't be spoken (no latent
-    in this build), but a woman's target never to a man's voice
-    (`PocketLanguages.fallbackKeysFor`: Mary, then Jenny, instead of Alba). A library voice retiring to null takes each engine's
+    in this build), but a woman's target never to a man's voice while the
+    engine has a woman (`PocketLanguages.fallbackKeysFor`: the engine's own
+    voices of that gender in its order, else its default; English: Mary, then
+    Jenny, instead of Alba; Portuguese has no woman yet, so Edresson, #259). On
+    a language engine the VCTK three go to its first woman, not Mary, whom
+    only English Pocket offers (#259). A library voice retiring to null takes each engine's
     default, so `sync_library.py` allows null only for a man's voice.
     `PocketEngine.voiceToRender` also maps a retired key itself
     (`PocketVoiceCatalog.liveVoiceKey`).
@@ -527,7 +533,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     replacement on the same language's engine, of the same gender, from
     data-curator's clear list (2026-11-14): a native where one exists, else
     the closest language's speaker (Nicola → Edresson on Pocket Italian, Dora
-    → Rita on Pocket Portuguese). English → Pocket
+    → Rita on Pocket Portuguese, until #259: each now takes its engine's
+    default, Nicola → Paola, Dora → Edresson, pending Max). English → Pocket
     by gender, men by accent too (women Mary, since Pocket's Jenny is parked
     for her licence terms; US men Stephen, UK men Ramone); Spanish, French, Italian, Portuguese, Hindi, Japanese and
     German → their Pocket engine; all eight Mandarin, men too → the VITS
@@ -540,7 +547,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     checks the table's properties (language engine, gender, target offered,
     never Alba).
     A Pocket catalog's own retirement falls back through `pocketRetirement`
-    (`PocketLanguages.fallbackKeysFor`: the engine's default, same gender).
+    (`PocketLanguages.fallbackKeysFor`: the engine's own voices of the same
+    gender, else its default).
   - Kitten (`kitten-direct-v0_8`), removed in #235 (Max, 2026-11-18: no
     built-in voice): `data/RetiredKitten.kt` keeps the engine ids and
     `TARGETS` (women → Mary, men → Ramone, via `englishPocketRetirement`:
@@ -653,10 +661,54 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   today, so a retired or withdrawn row Room still holds after an upgrade is
   never listed. Tests model a voice the build has no latent for by narrowing
   `PocketVoiceLatents.keys` (only tests write it).
-- **Shared Pocket voices** (#175, `data/SharedVoices.kt`): every Pocket
-  engine offers data-curator's `ready` voices, plus Alba (pending Max:
-  English and Kyutai's six only) and #172's own voices (their engine only,
-  until the library lists them). `VoiceLibraryData.kt` is GENERATED: rerun
+- **Each voice only on its own language's engine** (#259, Max 2026-11-23,
+  for 1.4.0): **one rule, `SharedVoices.offers(voice, engine)`: a voice's
+  engine is the language its reference clip is recorded in** (Max's standing
+  heuristic: a voice's cloning reference clip must be in the language of its
+  target engine). An accented speaker recorded in English is an English
+  Pocket voice (Ramone); Rita, a Spanish speaker, is Spanish Pocket's; Alba is
+  English Pocket's alone; a voice whose language has no Pocket engine (the
+  Bulgarian, Danish, Greek… library voices) is offered nowhere, though its
+  latent and credit still ship until a sync drops it. **Why** (Max): we take
+  great care that each voice clones properly, so what the app produces really
+  is the consented person's voice; on another language's engine a voice may
+  not clone well (a wrong accent, not sounding like them), which would
+  misrepresent the person and defeat the purpose of consent. It also means
+  each voice is checked on the engine it actually runs on, and each engine can
+  be tuned for its own voices. Everything follows from `offers`: the lists
+  (`forEngine`), `isShared` (false for all, so `TtsLocales.pocketVoiceKeyOf`
+  keeps no voice across languages), each engine's default and gender fallbacks
+  (`PocketLanguages.defaultVoiceKeyFor` / `fallbackKeysFor`, below), the
+  retirements, the roster's `plan.py` `offered`, and the generators
+  (`sync_library.py`'s `add` refuses a voice in a language no engine speaks,
+  reading the engines from PocketLanguages.kt; config.json's `kept` records
+  each kept voice's clip `language`, checked against its manifest, instead of
+  the old per-voice `bundles` list; `render.py prune` drops audition samples
+  of voices an engine stopped offering). Saved selections don't dangle:
+  `SharedVoices.ownLanguageRetirements` retires every voice an engine stopped
+  offering on that engine to its fallback for the voice's gender, so
+  `migrateRetiredVoices` moves aliases and the default voice, `liveVoiceId`
+  and `PocketEngine.voiceToRender` (Small Pocket's ids too) speak a request
+  for it the same way, `canSpeakOnDisk` counts a Pocket voice only where its
+  engine offers it (a retired id still has a latent), and
+  the voices-changed card lists the move with its existing removal wording
+  (Max's choice until he reviews the card's copy). Before #259 such a voice's
+  row was only pruned, and the engine spoke its default with the alias still
+  naming the dead voice. The one released case is English Pocket's Rita
+  (offered there since v27) → Mary; the Pocket languages were unreleased.
+  **Reopening cross-language use** (wanted after 1.4.0, per voice x engine
+  with evidence from the voice roster, #225): change `offers` alone. The
+  accent-region and related-language ordering tiers, the pickers' accent note
+  (`VoiceAccents`) and `pocketVoiceKeyOf`'s voice-keeping are kept, dormant,
+  for that; tests check the tiers through `SharedVoices.order(engine) { _, _ ->
+  true }`. **Hindi has no speakable voice on this branch** (its only voices,
+  Rasa, are withheld until #200/#256 bring SYSPIN's):
+  `SharedVoicesTest.HINDI HAS NO SPEAKABLE VOICE` says so, and release-smoke
+  already refuses a build offering a withheld voice.
+- **Shared Pocket voices** (#175, `data/SharedVoices.kt`): one set of
+  consented voices for all the Pocket engines, each offered by its own
+  language's engine (above): data-curator's `ready` voices, plus Alba
+  (pending Max) and #172's own voices. `VoiceLibraryData.kt` is GENERATED: rerun
   `scripts/voice-library/sync_library.py` (reads
   `~/coding/data-curator/library/`, needs a clean commit there and a
   `library/consent.json` entry for every ready voice it ships; writes the
@@ -724,8 +776,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   estimate), then the same without `--dry-run`, then `build_latents.py` and
   the roster's gains (`scripts/voice-roster/run.sh`) on the build machine. A
   listed voice that can't ship stops the real run. A kept voice put in `add`
-  (Alba, #172's Japanese voices) becomes a library voice that every Pocket
-  engine offers, with the manifest's name and credit. Main's generated files
+  (Alba, #172's Japanese voices) becomes a library voice, with the
+  manifest's name and credit, still offered by its language's engine alone. Main's generated files
   still say 4d8558e until the head's first sync at HEAD: that sync changes
   only metadata (five OHF voices' gender to unknown, data-curator f37e078;
   Erick's accent to `en-FR`; the licence table's CC0/CC BY spellings, 00f0c6b)
@@ -739,7 +791,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   3579973's genders committed on top).
   A library voice's WAV in a
   source bundle doesn't matter (build_bundles.py replaces it with the checked
-  clip; only `kept` voices' source WAVs are checked). Order per engine (`forEngine`): natives, then the
+  clip; only `kept` voices' source WAVs are checked). Order per engine (`forEngine`; under #259's rule
+  every offered voice is a native, so only the within-group order shows): natives, then the
   accent-region tier (#184, `SharedVoices.accentHome`: data-curator writes a
   non-native accent as language + home region; config.json's
   `accent_regions` maps a region to the language it belongs to, followed by
@@ -1365,8 +1418,19 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   byte for byte; v27's `mimi_encoder` with the language's speaker
   projection as `val_419` (the ungated repo again); the shared voices'
   `voice_cache/` through that projection (#175; the #68 build had v27's ten
-  WAVs), so a user's Pocket voice is the same voice in every language
-  (`PocketLanguage.voices`, same keys and credits). `bundle.json` carries upstream's
+  WAVs). Since #259 a language offers only the voices recorded in it
+  (`PocketLanguage.voices`, same keys and credits as everywhere), and its
+  default is `PocketLanguages.DEFAULT_VOICE_KEYS` (through
+  `defaultVoiceKeyFor`), one table that release-smoke's `speed.py` reads too
+  for each language's speed voice: today the mechanical rule, its featured
+  voice (config.json `featured`), else its first voice in rank order
+  (German Thorsten, French Estelle, Portuguese Edresson, Spanish Rita,
+  Italian Paola, Dutch Alex, Hindi Rasa Female, Japanese Kurage; English
+  Alba), which `PocketLanguagesTest` checks. #205 replaces the picks with
+  Max's in that table. Up to #259 Kyutai's six defaulted to Alba, so
+  `speed-baseline.json`'s `pocket-tts-<lang>:alba@…` rows are stale and the
+  new defaults have no baseline row until the next 6a release-smoke run writes
+  them (`--write-baseline`). `bundle.json` carries upstream's
   `replace_characters` / `remove_semicolons` and a `language`.
   - **Text** (`engine/pocket/PocketLanguageText.kt`): before the shared
     Pocket step, digits become words (the models were trained on spelled

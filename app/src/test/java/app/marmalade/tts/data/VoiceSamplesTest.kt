@@ -68,7 +68,8 @@ class VoiceSamplesTest {
 
         val engines = VoiceSampleSet.voices.map { it.engine }.toSet()
         assertTrue(PocketVoiceCatalog.ENGINE in engines)
-        assertTrue(PocketLanguages.all.all { it.engine in engines })
+        // Every language but Hindi, whose only voices are withheld until #200 (#259).
+        assertEquals(PocketLanguages.all.map { it.engine } - PocketLanguages.HINDI.engine, PocketLanguages.all.map { it.engine }.filter { it in engines })
         assertTrue("small Pocket previews live", SmallPocket.ENGINE !in engines)
         // Released packs only: Chaowen.
         assertEquals(setOf("zh-chaowen-medium"), VoiceSampleSet.voices.mapNotNull { VitsVoiceCatalog.packIdOf(it.id) }.toSet())
@@ -76,7 +77,7 @@ class VoiceSamplesTest {
 
     @Test
     fun `a file name is the voice key made file-safe`() {
-        assertEquals("pocket-tts-es/mary.opus", VoiceSampleSet.fileFor("pocket-tts-es:mary"))
+        assertEquals("pocket-tts-es/rita.opus", VoiceSampleSet.fileFor("pocket-tts-es:rita"))
         assertEquals("vits-marmalade-v1/uk-ukrainian_tts-medium_1.opus", VoiceSampleSet.fileFor("vits-marmalade-v1:uk-ukrainian_tts-medium#1"))
     }
 

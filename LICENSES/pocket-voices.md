@@ -12,8 +12,10 @@ voice's embedding (`voice_cache/<key>.emb`) instead. A latent or embedding
 decodes back to a recognisable copy of the recording, so it is under the
 recording's licence. Full licence texts: [full-texts/](full-texts/).
 
-Every voice below is offered by every Pocket engine, except the kept voices
-(marked *), which their own engines offer (see [pocket-tts.md](pocket-tts.md)).
+Each voice below is offered only by the Pocket engine of the language its
+recording is in (#259); one whose language has no Pocket engine is offered
+nowhere for now, but its latent ships, so its licence applies. Kept voices
+are marked * (see [pocket-tts.md](pocket-tts.md)).
 
 | Key | Name | Speaker's language | Licence | Credit | Source | Changes | Recording sha256 |
 |---|---|---|---|---|---|---|---|

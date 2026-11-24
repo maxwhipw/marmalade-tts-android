@@ -41,17 +41,25 @@ SPEEDS = [1.0, 1.25, 1.5, 2.0]
 # One voice per engine (VITS: one per released pack, picked from what the
 # phone advertises). Changing one makes its baseline rows missing: refresh
 # them on purpose (README, "Baseline").
+def default_voice_keys(src: str) -> dict[str, str]:
+    """Language -> default voice key: PocketLanguages.kt's DEFAULT_VOICE_KEYS, the app's one table (#259)."""
+    table = re.search(r"DEFAULT_VOICE_KEYS: Map<String, String> = mapOf\((.*?)\n    \)", src, re.S)
+    if table is None:
+        raise SystemExit("PocketLanguages.kt has no DEFAULT_VOICE_KEYS table")
+    return dict(re.findall(r'"(\w+)" to "(\w+)"', table.group(1)))
+
+
 def _pocket_declarations(repo: Path) -> list[tuple[str, str, str, bool]]:
     """(language, engine, default voice key, shortOpeningsApart) per Pocket language engine in
-    PocketLanguages.kt: the default is the first of its own voices (#172), else Alba."""
+    PocketLanguages.kt; the default is its DEFAULT_VOICE_KEYS entry (#259)."""
     src = (repo / "app/src/main/java/app/marmalade/tts/data/PocketLanguages.kt").read_text()
+    defaults = default_voice_keys(src)
     found = list(re.finditer(r'PocketLanguage\(\s*"(\w+)",\s*"([\w.-]+)"', src))
     out = []
     for i, m in enumerate(found):
         body = src[m.end():found[i + 1].start() if i + 1 < len(found) else len(src)]
-        own = re.search(r'ownVoices = listOf\(\s*PocketOwnVoice\(\s*"(\w+)"', body)
         apart = re.search(r"shortOpeningsApart = true", body) is not None
-        out.append((m.group(1), m.group(2), own.group(1) if own else "alba", apart))
+        out.append((m.group(1), m.group(2), defaults[m.group(1)], apart))
     return out
 
 
@@ -61,7 +69,7 @@ def pocket_languages(repo: Path) -> dict[str, str]:
 
 
 def pocket_default_voices(repo: Path) -> dict[str, str]:
-    """Pocket's language engines → their default voice id (Hindi and Japanese have no Alba)."""
+    """Pocket's language engines → their default voice id (#259: each its own language's voice)."""
     return {engine: f"{engine}:{key}" for _, engine, key, _ in _pocket_declarations(repo)}
 
 

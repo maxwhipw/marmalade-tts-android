@@ -564,11 +564,10 @@ class MarmaladeTtsServiceTest {
     fun anAppThatSavedAVoiceRetiredForConsentStillLoadsItOnEveryEngine() {
         val retired = systemTtsRetirements()
         // Both Kokoros (every voice, #209), Kitten (every voice, #235), English
-        // Pocket, each of Kyutai's Pocket languages and VITS all have some;
-        // Hindi and Japanese (#172) never had a VCTK voice.
+        // Pocket, every Pocket language (#259: the voices of other languages) and VITS all have some.
         assertEquals(
             setOf(PocketVoiceCatalog.ENGINE, VitsVoiceCatalog.ENGINE, RetiredKitten.ENGINE) + RetiredKokoro.ENGINES +
-                PocketLanguages.all.filter { it.ownVoices.isEmpty() }.map { it.engine },
+                PocketLanguages.all.map { it.engine },
             retired.keys.map { it.substringBefore(':') }.toSet(),
         )
         val offered = service.onGetVoices().map { it.name }.toSet()
@@ -981,17 +980,18 @@ class MarmaladeTtsServiceTest {
     @Test
     fun onGetDefaultVoiceNameFor_nonEnglishLocalePicksAVoiceOfThatLanguage() {
         // The primary alias is English; an Italian request must not get it,
-        // but a voice of that language: the primary's own voice there, as a
-        // Pocket voice to keep (#68).
+        // but a voice of that language: its default, since no Pocket voice is
+        // offered in two languages (#259; up to then the primary's own voice
+        // there, #68).
         installPocketPrimary()
         installPocket(PocketLanguages.FRENCH.engine, PocketLanguages.ITALIAN.engine)
 
         assertEquals(
-            PocketLanguages.ITALIAN.voiceId("stephen"),
+            PocketLanguages.ITALIAN.defaultVoiceId,
             service.onGetDefaultVoiceNameFor("ita", "ITA", ""),
         )
         assertEquals(
-            PocketLanguages.FRENCH.voiceId("stephen"),
+            PocketLanguages.FRENCH.defaultVoiceId,
             service.onGetDefaultVoiceNameFor("fr", "FR", ""),
         )
         // English is unchanged: the user's primary alias.
@@ -1252,10 +1252,10 @@ class MarmaladeTtsServiceTest {
 
         // "OK" is no evidence of any language: it is the prior's (#134),
         // and on system TTS the request's language is the prior. English
-        // Pocket can't speak French, so Pocket French does, in the alias's voice.
+        // Pocket can't speak French, so Pocket French does, in its default voice (#259).
         val params = resolve(newRequestWithLanguage("OK", "fra", "FRA"))
 
-        assertEquals(PocketLanguages.FRENCH.voiceId("stephen"), params.voiceId)
+        assertEquals(PocketLanguages.FRENCH.defaultVoiceId, params.voiceId)
         assertNull(params.phonemizationLanguage)
     }
 
@@ -1265,7 +1265,7 @@ class MarmaladeTtsServiceTest {
         installPocket(PocketLanguages.FRENCH.engine)
         systemLocale = Locale.FRANCE
 
-        assertEquals(PocketLanguages.FRENCH.voiceId("stephen"), resolve(SynthesisRequest("OK", Bundle())).voiceId)
+        assertEquals(PocketLanguages.FRENCH.defaultVoiceId, resolve(SynthesisRequest("OK", Bundle())).voiceId)
     }
 
     @Test
@@ -1334,7 +1334,7 @@ class MarmaladeTtsServiceTest {
 
     @Test
     fun autoAliasWithPocketPortugueseInstalledReroutesPortuguese() {
-        // Pocket Portuguese installed: its voice (the alias's own there)
+        // Pocket Portuguese installed: its voice (its default, #259)
         // wins over English Pocket, and the alias's fallback (another alias,
         // the wrong language) is dropped.
         installPrimary(
@@ -1347,7 +1347,7 @@ class MarmaladeTtsServiceTest {
 
         val params = resolve(SynthesisRequest("O download terminou e o arquivo está pronto para usar.", Bundle()))
 
-        assertEquals(PocketLanguages.PORTUGUESE.voiceId("stephen"), params.voiceId)
+        assertEquals(PocketLanguages.PORTUGUESE.defaultVoiceId, params.voiceId)
         assertNull(params.phonemizationLanguage)
         assertNull(params.fallbackVoiceId)
     }
@@ -1365,7 +1365,7 @@ class MarmaladeTtsServiceTest {
 
         val params = resolve(SynthesisRequest(germanText, Bundle()))
 
-        assertEquals(PocketLanguages.GERMAN.voiceId("stephen"), params.voiceId)
+        assertEquals(PocketLanguages.GERMAN.defaultVoiceId, params.voiceId)
         // Pocket speaks German whatever it is told: no espeak in its path.
         assertNull(params.phonemizationLanguage)
     }
@@ -1382,7 +1382,7 @@ class MarmaladeTtsServiceTest {
         installPocketPrimary()
         installPocket(PocketLanguages.GERMAN.engine)
         val voiceName = service.onGetDefaultVoiceNameFor("deu", "DEU", "")
-        assertEquals(PocketLanguages.GERMAN.voiceId("stephen"), voiceName)
+        assertEquals(PocketLanguages.GERMAN.defaultVoiceId, voiceName)
 
         val request = newRequestWithVoice(germanText, voiceName).also { setLanguage(it, "deu", "DEU") }
 
@@ -1418,7 +1418,7 @@ class MarmaladeTtsServiceTest {
             stephen,
         )
 
-        assertEquals(PocketLanguages.PORTUGUESE.voiceId("stephen"), resolve(request).voiceId)
+        assertEquals(PocketLanguages.PORTUGUESE.defaultVoiceId, resolve(request).voiceId)
     }
 
     @Test
@@ -1824,9 +1824,9 @@ class MarmaladeTtsServiceTest {
     }
 
     @Test
-    fun warmUp_aGermanLoadKeepsThePocketPrimarysVoice() {
-        // The voice onGetDefaultVoiceNameFor answers (#68): Mary on Pocket German.
-        assertEquals("pocket-tts-de:mary", MarmaladeTtsService.warmUpVoiceFor("deu", "DEU", mary, germanAndEnglish))
+    fun warmUp_aGermanLoadWarmsPocketGermansDefault() {
+        // The voice onGetDefaultVoiceNameFor answers (#68): German's default, since Mary is English Pocket's alone (#259).
+        assertEquals(PocketLanguages.GERMAN.defaultVoiceId, MarmaladeTtsService.warmUpVoiceFor("deu", "DEU", mary, germanAndEnglish))
     }
 
     @Test

@@ -78,12 +78,17 @@ class VoicesTest(unittest.TestCase):
     def test_offered_matches_the_app(self):
         engines = {e["id"]: e for e in P.build_engines()}
         off = lambda k, e: P.offered(self.voices[k], engines[e], self.config)
-        self.assertTrue(off("mary", "ja"))
+        # #259: only the engine of the language the clip is recorded in.
+        self.assertTrue(off("mary", "en"))
+        self.assertFalse(off("mary", "ja"))
+        self.assertTrue(off("rita", "es"))
+        self.assertFalse(off("rita", "en"))
         self.assertTrue(off("kurage", "ja"))
-        self.assertFalse(off("kurage", "en"))                    # own voices: their engine only
+        self.assertFalse(off("kurage", "en"))
         self.assertFalse(off("kurage", "en-small"))
+        self.assertEqual(self.voices["alba"]["language"], "en")    # a kept voice's, from config.json (no manifest here)
         self.assertTrue(off("alba", "en-small"))
-        self.assertFalse(off("alba", "ja"))
+        self.assertFalse(off("alba", "de"))
         self.assertFalse(off("jenny", "en"))                     # withheld
 
 

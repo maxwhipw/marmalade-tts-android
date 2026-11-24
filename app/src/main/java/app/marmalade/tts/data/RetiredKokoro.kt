@@ -37,9 +37,10 @@ object RetiredKokoro {
      * from rules ([retirements]), so a change of pick is one line here
      * (#213's lab lets Max match them by ear). Each replacement speaks the
      * same language, is of the same gender (Kokoro's key says both: first
-     * letter the language, second `f`/`m`), and is a voice on data-curator's
-     * clear list (2026-11-14), which `RetiredEnginesTest` checks; the one
-     * exception is Hindi's Rasa, withheld until #200 replaces her.
+     * letter the language, second `f`/`m`) where that language's engine has
+     * one, and is a voice on data-curator's clear list (2026-11-14), which
+     * `RetiredEnginesTest` checks; the one exception is Hindi's Rasa, withheld
+     * until #200 replaces her.
      *
      * Today's picks (#160, #171, #172, #173, #209): English → Pocket's
      * donors by gender, and men by accent too (women Mary, since Jenny,
@@ -52,10 +53,12 @@ object RetiredKokoro {
      * the men get it too; French Siwis → the same speaker on Pocket; Sara →
      * Paola; the Portuguese men → Edresson, Portuguese's featured voice;
      * Thorsten → himself on Pocket German. No native voice exists yet for an
-     * Italian man or a Portuguese woman (Max: "voices can be found later"),
-     * so Nicola → Edresson (Portuguese is Italian's closest language a clear
-     * man speaks) and Dora → Rita (Spanish is Portuguese's closest language a
-     * clear woman speaks).
+     * Italian man or a Portuguese woman (Max: "voices can be found later"):
+     * until #259 Nicola went to Edresson on Pocket Italian and Dora to Rita on
+     * Pocket Portuguese, voices of the closest language. 1.4.0 offers each
+     * voice only on its own language's engine (#259), so both take their
+     * engine's default ([PocketLanguages.defaultVoiceKeyFor]) until it has a
+     * voice of their gender: Nicola → Paola, Dora → Edresson. PENDING Max (#259).
      */
     val TARGETS: Map<String, String> = mapOf(
         "af_alloy" to pocketEn("mary"),
@@ -94,13 +97,13 @@ object RetiredKokoro {
         "hm_omega" to hi("rasa_male"),
         "hm_psi" to hi("rasa_male"),
         "if_sara" to it("paola"),
-        "im_nicola" to it("edresson"),
+        "im_nicola" to it("paola"),
         "jf_alpha" to ja("kurage"),
         "jf_gongitsune" to ja("kurage"),
         "jf_nezumi" to ja("kurage"),
         "jf_tebukuro" to ja("kurage"),
         "jm_kumo" to ja("fm44"),
-        "pf_dora" to pt("rita"),
+        "pf_dora" to pt("edresson"),
         "pm_alex" to pt("edresson"),
         "pm_santa" to pt("edresson"),
         "zf_xiaobei" to chaowen,

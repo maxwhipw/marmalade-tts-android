@@ -114,7 +114,8 @@ class LanguageVoiceSelectorTest {
     fun `a German article on an English primary moves to the installed German voice`() = runBlocking {
         val choice = selector(heart, assets = bothEngines).select(german, "article", "ReaderVoice")
 
-        assertEquals(VoiceChoice.Installed(PocketLanguages.GERMAN.voiceId(PocketVoiceCatalog.ENGLISH_DEFAULT_KEY), pocketDe), choice)
+        // German's default: the primary's voice is English Pocket's alone (#259).
+        assertEquals(VoiceChoice.Installed(PocketLanguages.GERMAN.defaultVoiceId, pocketDe), choice)
     }
 
     @Test

@@ -82,10 +82,11 @@ object SmallPocket {
 
     /**
      * English Pocket's retired voices (`marius`, the VCTK three, voices that
-     * left the library) under this engine's ids, onto the same replacements here.
+     * left the library, voices of other languages, #259) under this engine's
+     * ids, onto the same replacements here.
      */
     val retiredVoices: Map<String, String> =
-        (PocketVoiceCatalog.retiredVoices + SharedVoices.retiredVoices)
+        (PocketVoiceCatalog.retiredVoices + SharedVoices.ownLanguageRetirements + SharedVoices.retiredVoices)
             .filterKeys { it.startsWith("${PocketVoiceCatalog.ENGINE}:") }
             .entries.associate { (from, to) -> voiceId(from.substringAfter(':')) to voiceId(to.substringAfter(':')) }
 }

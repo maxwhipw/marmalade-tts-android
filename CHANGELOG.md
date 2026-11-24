@@ -5,8 +5,8 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-Pocket TTS becomes the engine for every language, with one shared set of
-voices. Kokoro, Kokoro German and Kitten are gone, the app no longer
+Pocket TTS becomes the engine for every language, each voice on the engine
+of its own language. Kokoro, Kokoro German and Kitten are gone, the app no longer
 contains GPL code, and speech made on the phone carries a watermark. Under a
 stricter consent check (#214), a voice ships only when its speaker's own
 words or signed donor terms name voice reproduction; many of today's voices
@@ -24,22 +24,19 @@ are still under review, so the final voice set is settled before release.
   (in Hindi: numbers, times, dates and prices; Japanese reads digits itself,
   and a clock time like 18:30 as 18時30分, #186); English words in Hindi or
   Japanese text are spelled out letter by letter. Apps that ask for one of
-  these languages get its Pocket voice, and someone who reads with a Pocket
-  voice keeps it there: an English Pocket voice reads German text in its own
-  voice. In French and Portuguese, a one- or two-word sentence before another
+  these languages get its Pocket voice. In French and Portuguese, a one- or two-word sentence before another
   ("Bonjour.", "Cuidado!") is read on its own: read together with the next
   sentence, French voices often skipped it and Portuguese voices often stopped
   right after it (#195).
-- **Every Pocket voice in every language** (#175): English Pocket and all
-  eight Pocket languages share one set of voices (64 today, from 20
-  languages); which of them ship is decided by the consent check (#214)
-  before release. Each language lists its native speakers
-  first, then speakers of other languages with its accent (#184: German
-  Pocket lists Ramone, who speaks English with a German accent, right after
-  its German speakers), then speakers of related languages, then the rest,
-  and a voice from another language says whose accent it keeps ("Spanish
-  accent"). An older download keeps working and lists only the voices it
-  has. The three VCTK
+- **Each voice in its own language** (#175, #259): English Pocket and the
+  eight Pocket languages draw on one set of consented voices, and each voice
+  is offered only by the engine of the language it was recorded in, so it
+  sounds like the person who gave it; which of them ship is decided by the
+  consent check (#214) before release. Rita, a Spanish speaker, moves from
+  English Pocket to Spanish Pocket: an alias or default voice on English
+  Pocket's Rita now uses Mary, and the voices-changed card says so. Each
+  language's default voice is one of its own speakers until the final picks.
+  An older download keeps working and lists only the voices it has. The three VCTK
   files that older downloads still carried unused are gone. The 21 voices
   donated to Kyutai's Unmute project use Kyutai's enhanced versions of their
   recordings (#187).

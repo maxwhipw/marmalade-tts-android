@@ -60,6 +60,8 @@ class PocketSmallEngineTest {
             layOut(size)
             assertTrue(size, engine().isInstalled())
             assertEquals(size, "mary", engine().voiceToRender(SmallPocket.voiceId("mary")))
+            // Rita is Spanish Pocket's (#259): Small Pocket speaks her as Mary, as English Pocket does, not as Alba.
+            assertEquals(size, "mary", engine().voiceToRender(SmallPocket.voiceId("rita")))
             assertTrue(size, "alba" in engine().installedVoiceKeys())
         }
     }

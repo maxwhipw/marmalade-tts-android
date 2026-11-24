@@ -13,17 +13,15 @@ import app.marmalade.tts.data.db.VoiceMeta
  * [app.marmalade.tts.engine.PocketEngine] code, in its own directory under
  * `engines/<engine>/`.
  *
- * Every Pocket engine offers the shared voice set ([SharedVoices], #175):
- * each voice's shared latent in the APK times this language's speaker
- * projection (the download's `speaker_proj.npy`, #203; before v35 the
- * download's `voice_cache/` held each embedding), and the list puts native
- * speakers of the language first. Same people, same keys, same credits on every engine; a
- * user who picked Jenny hears Jenny in German too.
+ * A Pocket engine speaks the voices of the shared set ([SharedVoices], #175)
+ * that it offers: each voice's shared latent in the APK times this language's
+ * speaker projection (the download's `speaker_proj.npy`, #203; before v35 the
+ * download's `voice_cache/` held each embedding). In 1.4.0 that is only the
+ * voices recorded in its language ([SharedVoices.offers], #259).
  *
  * The community models (#172: Saryps Labs' Hindi, takuma104's Japanese) are
  * Pocket checkpoints in the same layout and also bring [ownVoices]: their
- * own consented presets, offered on their engine (the library makes them
- * everyone's once it lists them as ready) and the first of them the default.
+ * own consented presets, offered on their engine.
  * Japanese also ships its own `mimi_decoder` (takuma104 fine-tuned the
  * decoder); the engine loads whatever graphs a bundle's `bundle.json` names,
  * so that needs no code.
@@ -33,8 +31,7 @@ import app.marmalade.tts.data.db.VoiceMeta
  *                      prefix and directory. Stable: aliases point at it.
  * @property languageTag The voices' `VoiceMeta.languageCode` (BCP-47).
  * @property upstream   The checkpoint's language name (Kyutai's `languages/<upstream>/`).
- * @property ownVoices  This engine's own voices (#172), the first being its
- *                      default; empty for Kyutai's languages, whose default is Alba.
+ * @property ownVoices  This engine's own voices (#172); empty for Kyutai's languages.
  * @property shortOpeningsApart Whether a 1–2 word sentence that would start a
  *                      chunk ("Bonjour.") is a chunk of its own (#195,
  *                      [app.marmalade.tts.engine.PocketEngine.pocketOuterChunks]):
@@ -60,9 +57,8 @@ data class PocketLanguage(
     /** The UI name, a proper noun like "Pocket TTS German" (#85): never translated. */
     val displayName: String get() = "Pocket TTS ${upstream.replaceFirstChar { it.uppercase() }}"
 
-    /** The key every request in this language falls back to: Alba, as in English, or the first own voice. */
-    val defaultVoiceKey: String
-        get() = ownVoices.firstOrNull()?.key ?: PocketVoiceCatalog.DEFAULT_VOICE_ID.substringAfter(':')
+    /** The key every request in this language falls back to ([PocketLanguages.defaultVoiceKeyFor]). */
+    val defaultVoiceKey: String get() = PocketLanguages.defaultVoiceKeyFor(engine)
 
     val defaultVoiceId: String get() = voiceId(defaultVoiceKey)
 
@@ -70,12 +66,17 @@ data class PocketLanguage(
 
     /**
      * [PocketVoiceCatalog.retiredVoices] under this engine's ids (#160: the
-     * VCTK voices were offered in every language), so a German alias on
-     * Azelma moves to German Mary; none for an engine with [ownVoices].
+     * VCTK voices were offered in every language), onto the same replacement
+     * where this engine offers it, else its fallback for the replacement's
+     * gender (#259: a German alias on Azelma moves to Kerstin, not to Mary,
+     * whom German Pocket no longer offers); none for an engine with [ownVoices].
      */
     val retiredVoices: Map<String, String>
         get() = if (ownVoices.isNotEmpty()) emptyMap() else PocketVoiceCatalog.retiredVoices.entries.associate { (from, to) ->
-            voiceId(from.substringAfter(':')) to voiceId(to.substringAfter(':'))
+            val key = to.substringAfter(':')
+            val here = key.takeIf { it in voiceKeys }
+                ?: PocketLanguages.fallbackKeysFor(engine, SharedVoices.byKey(key)?.gender).first()
+            voiceId(from.substringAfter(':')) to voiceId(here)
         }
 
     /** The offered voices as this engine's rows, best-suited first ([SharedVoices.forEngine]). */
@@ -173,20 +174,43 @@ object PocketLanguages {
 
     fun byEngine(engine: String): PocketLanguage? = all.firstOrNull { it.engine == engine }
 
-    /** The default voice key of any Pocket [engine]: a language's own, else English Pocket's Alba. */
-    fun defaultVoiceKeyFor(engine: String): String =
-        byEngine(engine)?.defaultVoiceKey ?: PocketVoiceCatalog.DEFAULT_VOICE_ID.substringAfter(':')
+    /**
+     * Each language's default voice key, THE table (#259): what a request in
+     * the language falls back to, the install check's voice, and the speed
+     * voice release-smoke reads from this source (`scripts/release-smoke/speed.py`).
+     * A MECHANICAL interim (the head, 2026-11-23): the language's featured
+     * voice ([VoiceLibraryData.featured]), else its first voice in rank order
+     * ([SharedVoices.forEngine]), which `PocketLanguagesTest` checks. #205
+     * replaces the picks with Max's, here and nowhere else. Up to #259
+     * Kyutai's six languages defaulted to Alba.
+     */
+    val DEFAULT_VOICE_KEYS: Map<String, String> = mapOf(
+        "en" to "alba",
+        "de" to "thorsten",
+        "fr" to "estelle",
+        "es" to "rita",
+        "pt" to "edresson",
+        "it" to "paola",
+        "nl" to "alex",
+        "hi" to "rasa_female",
+        "ja" to "kurage",
+    )
+
+    /** The default voice key of any Pocket [engine] ([DEFAULT_VOICE_KEYS]; English Pocket and its developer twin speak English). */
+    fun defaultVoiceKeyFor(engine: String): String = DEFAULT_VOICE_KEYS.getValue(SharedVoices.languageOf(engine))
 
     /**
      * The keys [engine] gives a [gender] voice it can't speak, best first: its
-     * default ([defaultVoiceKeyFor]), but never a man's voice for a woman
-     * (#198: Alba, the default of English and Kyutai's languages, is
-     * male-voiced): Mary, then Jenny, instead.
+     * natives of that gender in its order ([SharedVoices.forEngine]), else its
+     * default ([defaultVoiceKeyFor]), also for an unknown gender. A woman's
+     * voice never gets a man's while the engine has a woman (#198: Alba,
+     * English's default, is male-voiced: English gives Mary, then Jenny);
+     * Portuguese has none yet, so its default, Edresson (#259, the head's
+     * interim rule of 2026-11-23).
      */
     fun fallbackKeysFor(engine: String, gender: String?): List<String> {
-        val default = defaultVoiceKeyFor(engine)
-        val crosses = gender == "female" && SharedVoices.byKey(default)?.gender == "male"
-        return if (crosses) listOf("mary", "jenny") else listOf(default)
+        val sameGender = if (gender == null) emptyList() else SharedVoices.forEngine(engine).filter { it.gender == gender }.map { it.key }
+        return sameGender.ifEmpty { listOf(defaultVoiceKeyFor(engine)) }
     }
 
     /**
