@@ -233,8 +233,10 @@ class SharedVoicesTest {
         val speakable = keys(PocketLanguages.HINDI.engine).filter { it in PocketVoiceLatentsData.voices }
         assertEquals("Pocket Hindi's speakable voices", emptyList<String>(), speakable)
         assertTrue(keys(PocketLanguages.HINDI.engine).all { it in WITHHELD })
+        // Every other engine's DEFAULT voice is speakable: a latent, not withheld.
         for (engine in SharedVoices.engines - PocketLanguages.HINDI.engine) {
-            assertTrue("$engine has a speakable voice", keys(engine).any { it in PocketVoiceLatentsData.voices })
+            val default = PocketLanguages.defaultVoiceKeyFor(engine)
+            assertTrue("$engine: $default", default in PocketVoiceLatentsData.voices && default !in WITHHELD)
         }
     }
 
