@@ -469,6 +469,19 @@ class AltTest(unittest.TestCase):
         self.assertIsNone(SW.ref_number(rp["key"], "kerstin"))
         self.assertIsNone(SW.pair_number(rp["key"], "kerstin"))
 
+    def test_late_pairs_only(self):
+        """LATE_PAIRS_ONLY: pairs past the third are read only by the named references."""
+        base = self.base()
+        ps = []
+        for n in (2, 4):
+            x = SW.entry(f"kerstin~pair{n}", "app", "K", "de", "de", base["voice"], ENGINES, {**base["original"], "text": f"S{n}."})
+            x.update(pair_of="kerstin", pair=n)
+            ps.append(x)
+        refs = {f"kerstin~ref{n}": {"host_path": f"build-host:~/r{n}.wav", "sha256": f"r{n}"} for n in (2, 8)}
+        with mock.patch.dict(SW.LATE_PAIRS_ONLY, {"kerstin": {"kerstin~ref8"}}):
+            keys = [e["key"] for e in SW.ref_entries([base] + ps, refs)]
+        self.assertEqual(keys, ["kerstin~ref2", "kerstin~ref2~pair2", "kerstin~ref8", "kerstin~ref8~pair2", "kerstin~ref8~pair4"])
+
     def test_ref_label_and_sweep(self):
         """A lab-side variant row's label rides on the alt; REF_SWEEP-style keys sweep only that ref row."""
         base = self.base()

@@ -412,6 +412,12 @@ def alt_entry(e, key, voice, alt):
     return x
 
 
+# Pairs past the first three are read only by the references named here (and by the voice's usual reference,
+# as every pair is): a voice with many candidates would otherwise clone each new sentence once per candidate.
+# Max, 2026-11-23: Kathleen's ref8 (his pick) on more of her real sentences, to check it holds.
+LATE_PAIRS_ONLY = {"kathleen": {"kathleen~ref8"}}
+
+
 def ref_entries(entries, refs):
     """Clones from data-curator's alternative reference clips (rows "<voice>~refN"); a skip row is left out.
     Each also reads the words of the voice's extra pairs (#251), keyed "<voice>~refN~pairM", so Max can judge a
@@ -435,6 +441,8 @@ def ref_entries(entries, refs):
             voice = {"key": e["voice"]["key"], "latent": None, "clip": clip}
             out.append(alt_entry(e, k, voice, alt))
             for p in pairs.get(e["key"], []):
+                if p["pair"] > 3 and e["key"] in LATE_PAIRS_ONLY and k not in LATE_PAIRS_ONLY[e["key"]]:
+                    continue
                 x = alt_entry(p, f"{k}~pair{p['pair']}", copy.deepcopy(voice), {**copy.deepcopy(alt), "pair": p["pair"]})
                 x["alt_of"] = e["key"]
                 out.append(x)
