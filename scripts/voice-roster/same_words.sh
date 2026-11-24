@@ -2,7 +2,7 @@
 # Same-words clones for the native voices lab (#231). Run on the hub; the heavy steps run on the
 # heavy-work box over ssh. Clear each run with the heavy-work box's gatekeeper first.
 #
-#   scripts/voice-roster/same_words.sh [--dry-run] [--voices k1,k2] [--steps "setup transcribe render verify export"]
+#   scripts/voice-roster/same_words.sh [--dry-run] [--voices k1,k2] [--steps "setup transcribe render verify ecapa export"]
 #
 # Two passes the first time: --steps "setup transcribe", hand-check ~/.cache/voice-roster/transcripts.json
 # (fix words in LAB/native-voices-lab/same-words-overrides.json), then --steps "render export".
@@ -26,7 +26,7 @@ HELDOUT=${SAME_WORDS_HELDOUT:-$HOME/coding/data-curator/library/heldout.tsv}
 # #252: alternative reference clips ("<key>~refN" rows), same columns
 REFS=${SAME_WORDS_REFS:-$HOME/coding/data-curator/library/ref-candidates.tsv}
 BUNDLES=${VOICE_ROSTER_BUNDLES:-$HOME/coding/scratch/c203/release:$HOME/coding/scratch/c219/bundles:$HOME/coding/scratch/c187/release}
-STEPS="setup transcribe render export"
+STEPS="setup transcribe render ecapa export"
 DRY=0; VOICES=()
 while [ $# -gt 0 ]; do
   case $1 in

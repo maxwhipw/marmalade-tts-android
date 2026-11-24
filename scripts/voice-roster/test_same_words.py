@@ -674,5 +674,48 @@ class ExportTest(unittest.TestCase):
         self.assertEqual((doc["summary"]["app"]["held_out"], doc["summary"]["candidate"]["skipped"]), (1, 1))
 
 
+class LikenessTest(unittest.TestCase):
+    """Max, 2026-11-23: each clone's ECAPA likeness to the real recordings, and the margin over the closest
+    other speaker, folded into the export."""
+
+    def test_likeness(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            vec = {"oa0": [1, 0], "oa2": [0.8, 0.6], "ob0": [0, 1],
+                   "ca0": [1, 0], "ca2": [0.6, 0.8], "cb0": [0.6, 0.8], "cr0": [0, 1], "cr2": [0.8, 0.6]}
+            for k, x in vec.items():
+                R.save(root, "ecapa", k, {"embedding": x})
+            held = {"held_out": True}
+            plan = {"temperature": 0.3, "voices": [
+                {"key": "A", "skipped": None, "original": held},
+                {"key": "A~pair2", "skipped": None, "original": held, "pair_of": "A", "pair": 2},
+                {"key": "B", "skipped": None, "original": held},
+                {"key": "A~ref2", "skipped": None, "original": held, "alt_of": "A", "alt": {"kind": "ref", "n": 2}},
+                {"key": "A~ref2~pair2", "skipped": None, "original": held, "alt_of": "A",
+                 "alt": {"kind": "ref", "n": 2, "pair": 2}}]}
+            tr = {"A": {"akey": "oa0"}, "A~pair2": {"akey": "oa2"}, "B": {"akey": "ob0"},
+                  "A~ref2": {"akey": "oa0"}, "A~ref2~pair2": {"akey": "oa2"}}
+            ck = {"A": "ca0", "A~pair2": "ca2", "B": "cb0", "A~ref2": "cr0", "A~ref2~pair2": "cr2"}
+            rendered = {k: {0.3: c} for k, c in ck.items()}
+            res = {"A": {"name": "Aa"}, "B": {"name": "Bb"}}
+            clone_of = {k: {} for k in ck}
+            R.likeness(plan, root, tr, rendered, res, clone_of)
+        a = clone_of["A"]["ecapa"]
+        # same sentence 1.0, the other recording 0.8, own = their mean, closest other speaker B (0.0)
+        self.assertEqual((a["sentence"], a["same"], a["others"], a["own"], a["closest"], a["margin"]),
+                         (0, 1.0, 0.8, 0.9, {"voice": "B", "name": "Bb", "value": 0.0}, 0.9))
+        r = clone_of["A~ref2"]["ecapa"]          # the other reference sounds like B: a negative margin
+        self.assertEqual((r["same"], r["others"], r["closest"]["value"], r["margin"]), (0.0, 0.6, 1.0, -0.7))
+        self.assertEqual(clone_of["A~ref2~pair2"]["ecapa"]["sentence"], 2)
+        b = clone_of["B"]["ecapa"]                # one real recording: no "others"; closest is A (mean of 0.6, 0.96)
+        self.assertEqual((b["same"], b["others"], b["closest"]["voice"], b["closest"]["value"], b["margin"]), (0.8, None, "A", 0.78, 0.02))
+        row = res["A"]["ecapa"]
+        self.assertEqual((row["real_vs_real"], row["n_real"]), (0.8, 2))
+        self.assertEqual(sorted(row["refs"]), ["current", "~ref2"])
+        cur = row["refs"]["current"]
+        self.assertEqual((cur["n"], cur["same"], cur["others"]), (2, 0.98, 0.7))  # (1.0+0.96)/2, (0.8+0.6)/2
+        self.assertIsNone(res["B"]["ecapa"]["real_vs_real"])
+
+
 if __name__ == "__main__":
     unittest.main()

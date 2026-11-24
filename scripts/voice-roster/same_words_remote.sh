@@ -2,7 +2,7 @@
 # Same-words clones (#231), heavy-work box side. same_words.sh copies this folder, the plan, the APK's
 # latents.bin and the character takes to WORK and calls it; clear the run with the heavy-work box's gatekeeper.
 #
-#   same_words_remote.sh WORK CACHE STEP...   STEP: setup | transcribe | render | verify | export
+#   same_words_remote.sh WORK CACHE STEP...   STEP: setup | transcribe | render | verify | ecapa | export
 #
 # WORK  scratch (~/build/tts/c231-work): venv/, dl/ + bundles/ (downloads), inputs/ (character takes), out/
 # CACHE the roster's shared render and score cache (keep it; never delete from it)
@@ -42,6 +42,7 @@ for step in "$@"; do
       bash "$HERE/remote.sh" "$WORK" "$CACHE" unpack
       two render --bundles "'$WORK/bundles'" --latents "'$WORK/latents.bin'" ;;
     verify) two verify ;;   # the held-out pairs (#247)
+    ecapa) two ecapa ;;     # likeness: every main clone and held-out original (Max, 2026-11-23)
     export)
       rm -rf "$WORK/out/same-words"
       $PIN "$PY" "$SW" "$WORK/plan.json" "$CACHE" "$WORK/out" --steps transcripts,export ;;

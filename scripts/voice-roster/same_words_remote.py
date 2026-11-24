@@ -408,6 +408,110 @@ def step_verify(plan, root, threads, shard):
     run_verify(plan, root, tr, mine(todo, shard), threads)
 
 
+# -- likeness (Max, 2026-11-23) ----------------------------------------------------------------------
+# ECAPA (score.py's SpeechBrain spkrec-ecapa-voxceleb) embeds every main clone (temperature 0.3) and every
+# held-out original; the export scores each clone against the speaker's real recordings: the one of the same
+# sentence ("same"), the others ("others"), all of them ("own"), and the closest other speaker (the highest
+# mean likeness to any other voice's real recordings). margin = own - closest. Cosine, -1..1.
+
+def ecapa_items(plan, root, tr):
+    """(cache key, render path, None) of every rendered main clone and (audio key, None, entry) of every
+    held-out original, once each."""
+    out, seen = [], set()
+    for e in live(plan):
+        t = tr[e["key"]]
+        if t.get("skip") or not t.get("text"):
+            continue
+        k = render_key(plan, e, t["text"], plan["temperature"])
+        if k not in seen and cache.rendered(root, k):
+            seen.add(k)
+            out.append((k, Path(root) / "renders" / f"{k}.wav", None))
+        if e["original"]["held_out"] and t["akey"] not in seen:
+            seen.add(t["akey"])
+            out.append((t["akey"], None, e))
+    return out
+
+
+def step_ecapa(plan, root, threads, shard):
+    import score
+    tr = transcripts(plan, root)
+    todo = mine([it for it in ecapa_items(plan, root, tr) if load(root, "ecapa", it[0]) is None], shard)
+    print(f"ecapa: {len(todo)} to embed", flush=True)
+    if not todo:
+        return
+    m = score.Ecapa(threads)
+    for n, (k, path, e) in enumerate(todo, 1):
+        emb = m(score.load16k(path or shown_original(root, e)))
+        save(root, "ecapa", k, {"embedding": [round(float(x), 6) for x in emb]})
+        if n % 100 == 0 or n == len(todo):
+            print(f"ecapa: {n}/{len(todo)}", flush=True)
+
+
+def likeness(plan, root, tr, rendered, res, clone_of):
+    """Score every exported main clone (its dict gains "ecapa") and give each card row "ecapa": the speaker's
+    real recordings against each other, and the average per reference ("current", "~refN", "push", "alba")."""
+    import numpy as np
+
+    def emb(k):
+        r = load(root, "ecapa", k)
+        return np.asarray(r["embedding"], dtype=np.float32) if r else None
+
+    def where(e):
+        """(voice, sentence: 0 = the card's words or the pair number, reference name)."""
+        a = e.get("alt") or {}
+        if e.get("alt_of"):
+            ref = f"~ref{a['n']}" if a["kind"] == "ref" else e["key"].rsplit("~", 1)[1]
+            return e["alt_of"], a.get("pair") or 0, ref
+        return e.get("pair_of") or e["key"], e.get("pair") or 0, "current"
+
+    real, scored = {}, []
+    for e in plan["voices"]:
+        if e["skipped"] or e.get("recut_of") or not e["original"]:
+            continue
+        v, sent, ref = where(e)
+        if v not in res:
+            continue
+        t = tr[e["key"]]
+        if not e.get("alt_of") and e["original"]["held_out"] and t.get("akey") and (x := emb(t["akey"])) is not None:
+            real.setdefault(v, {})[sent] = x
+        c, k = clone_of.get(e["key"]), rendered.get(e["key"], {}).get(plan["temperature"])
+        if c is not None and k and (x := emb(k)) is not None:
+            scored.append((v, sent, ref, c, x))
+    speakers = sorted(real)
+    if not speakers:
+        return
+    mat = np.stack([x for s in speakers for x in real[s].values()])
+    who = np.array([i for i, s in enumerate(speakers) for _ in real[s]])
+    r3 = lambda x: round(float(x), 3)
+    for v, sent, ref, c, x in scored:
+        if v not in real:
+            continue
+        sims = mat @ x
+        means = np.array([sims[who == i].mean() for i in range(len(speakers))])
+        own_i = speakers.index(v)
+        mine_ = {s: float(x @ y) for s, y in real[v].items()}
+        others = [y for s, y in mine_.items() if s != sent]
+        means[own_i] = -2
+        close = int(means.argmax())
+        own = float(np.mean(list(mine_.values())))
+        c["ecapa"] = {"sentence": sent, "same": r3(mine_[sent]) if sent in mine_ else None,
+                      "others": r3(np.mean(others)) if others else None, "own": r3(own),
+                      "closest": {"voice": speakers[close], "name": res[speakers[close]]["name"], "value": r3(means[close])},
+                      "margin": r3(own - means[close])}
+        agg = res[v].setdefault("ecapa", {"refs": {}})["refs"].setdefault(ref, {"clips": []})
+        agg["clips"].append(c["ecapa"])
+    for v in speakers:
+        row = res[v].setdefault("ecapa", {"refs": {}})
+        ys = list(real[v].values())
+        pairs = [float(a @ b) for i, a in enumerate(ys) for b in ys[i + 1:]]
+        row["real_vs_real"] = r3(np.mean(pairs)) if pairs else None
+        row["n_real"] = len(ys)
+        for ref, agg in row["refs"].items():
+            cl = agg.pop("clips")
+            avg = lambda f: r3(np.mean(vals)) if (vals := [s[f] for s in cl if s[f] is not None]) else None
+            agg.update(n=len(cl), same=avg("same"), others=avg("others"), own=avg("own"), margin=avg("margin"))
+
+
 def step_export(plan, root, out, audio=True):
     import export
     tr = transcripts(plan, root)
@@ -476,9 +580,10 @@ def step_export(plan, root, out, audio=True):
             row["clones"] = out_clones
         return row
 
-    res = {}
+    res, clone_of = {}, {}
     for e in plan["voices"]:
         row = row_for(e)
+        clone_of[e["key"]] = row.get("clone")
         if e.get("pair_of"):
             # #251: another recording of the speaker and the usual voice's clone reading its words.
             base = res.get(e["pair_of"])
@@ -522,6 +627,7 @@ def step_export(plan, root, out, audio=True):
                                  "verify": row.get("verify")}
             continue
         res[e["key"]] = row
+    likeness(plan, root, tr, rendered, res, clone_of)
     summary = summarise(res)
     summary["level"] = level_summary(levels)
     doc = {"_generated": "scripts/voice-roster/same_words_remote.py (#231)", "repo_commit": plan["repo_commit"],
@@ -590,6 +696,8 @@ def main():
             step_render(plan, root, a.bundles, a.latents, a.threads, shard)
         elif step == "verify":
             step_verify(plan, root, a.threads, shard)
+        elif step == "ecapa":
+            step_ecapa(plan, root, a.threads, shard)
         elif step == "export":
             step_export(plan, root, a.out, not a.no_audio)
         else:
