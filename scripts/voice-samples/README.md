@@ -11,7 +11,10 @@ engine isn't installed.
 
 **Re-run this whenever the voice set, a voice's weights or a preview line
 changes.** `VoiceSamplesTest` fails until you do: it checks that the manifest
-covers exactly the offered voices, each with its current line.
+covers exactly the offered voices, each with its current line. When voices
+only leave an engine because they aren't recorded in its language (#259: each
+voice is offered only by its own language's engine), `render.py prune` drops
+their clips and manifest rows and leaves every other byte alone: no emulator.
 
 ## How the clips are made
 

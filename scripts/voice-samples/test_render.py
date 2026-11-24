@@ -1,4 +1,4 @@
-"""render.py's silence trim (#204).
+"""render.py's silence trim (#204) and its prune (#259).
 
 python3 -m unittest discover scripts/voice-samples
 """
@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from render import load_config, peak_dbfs, short_takes, trim_bounds, wav_name, withheld  # noqa: E402
+from render import clip_languages, load_config, off_language, peak_dbfs, short_takes, trim_bounds, wav_name, withheld  # noqa: E402
 
 RATE = 24_000
 CFG = load_config()["trim"]
@@ -61,6 +61,28 @@ class TrimTest(unittest.TestCase):
 
     def test_wav_name(self):
         self.assertEqual(wav_name("pocket-tts-es/mary.opus"), "pocket-tts-es/mary.wav")
+
+
+
+class PruneTest(unittest.TestCase):
+
+    LANGS = {"rita": "es", "mary": "en", "kurage": "ja", "dimitar": "bg"}
+
+    def test_drops_a_voice_off_its_engines_language_only(self):
+        ids = ["pocket-tts-en-v2026_04:mary", "pocket-tts-en-v2026_04:rita", "pocket-tts-es:rita", "pocket-tts-de:mary",
+               "pocket-tts-ja:kurage", "pocket-tts-ja:dimitar", "vits-marmalade-v1:zh-chaowen-medium#0"]
+        self.assertEqual(off_language(ids, self.LANGS),
+                         ["pocket-tts-en-v2026_04:rita", "pocket-tts-de:mary", "pocket-tts-ja:dimitar"])
+
+    def test_stops_on_a_pocket_voice_with_no_language(self):
+        with self.assertRaises(SystemExit):
+            off_language(["pocket-tts-fr:nobody"], self.LANGS)
+
+    def test_the_repo_knows_every_kept_voice_language(self):
+        langs = clip_languages()
+        self.assertEqual(langs["alba"], "en")
+        self.assertEqual(langs["kurage"], "ja")
+        self.assertEqual(langs["rita"], "es")
 
 
 if __name__ == "__main__":
