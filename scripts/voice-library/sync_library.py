@@ -81,6 +81,13 @@ config.json's `withheld` voices: no latent of theirs ships.
 
 --keep-keys ignores `add`.
 
+Each voice is offered only by the Pocket engine of the language its clip is
+recorded in (#259, Max 2026-11-23, for 1.4.0; the app's rule is
+`SharedVoices.offers`). So `add` refuses a voice whose language has no Pocket
+engine (the languages are read from PocketLanguages.kt, plus English): no
+engine would offer it. A voice already shipped in such a language stays
+until a sync drops it (offered nowhere, but its latent and credit ship).
+
 usage: sync_library.py [--library ~/coding/data-curator/library] [--keep-keys [--update-recordings]] [--dry-run]
 """
 import argparse, hashlib, json, re, subprocess, sys
@@ -93,6 +100,7 @@ from licences import restricted  # noqa: E402  (#254: the rule pre_upload_check 
 KT_OUT = ROOT / "app/src/main/java/app/marmalade/tts/data/VoiceLibraryData.kt"
 JSON_OUT = HERE / "library.json"
 MD_OUT = ROOT / "LICENSES/pocket-voices.md"
+POCKET_LANGUAGES_KT = ROOT / "app/src/main/java/app/marmalade/tts/data/PocketLanguages.kt"
 
 KEY = re.compile(r"^[a-z0-9_]+$")
 SHA = re.compile(r"^[0-9a-f]{64}$")
@@ -119,6 +127,12 @@ def strip_licence(credit, raw_licence, short):
         if credit.endswith(", " + tail):
             return credit[: -len(tail) - 2]
     return credit
+
+
+def engine_languages(text):
+    """The languages a Pocket engine speaks, from PocketLanguages.kt's source: English Pocket's, plus
+    every `PocketLanguage("de", ...)` (#259: a voice is offered only by its own language's engine)."""
+    return {"en"} | set(re.findall(r'PocketLanguage\(\s*"([a-z]{2,3})"', text))
 
 
 def consent_entry(manifest, consent):
@@ -327,6 +341,7 @@ def main():
               f"held {key}: needs exactly status (data-curator's, not ready) and reason")
         check(key in previous_keys,
               f"held {key}: the app doesn't ship it; held keeps a shipped voice, it never adds one (use add)")
+    spoken = engine_languages(POCKET_LANGUAGES_KT.read_text())
     add = config.get("add", [])
     check(isinstance(add, list) and all(isinstance(k, str) for k in add), "add: a list of voice keys")
     check(len(add) == len(set(add)), "add: a key is listed twice")
@@ -371,6 +386,9 @@ def main():
             continue
         if key in new and key in config.get("withheld", {}):
             failed.append(f"{key}: withheld in config.json ({config['withheld'][key]})")
+            continue
+        if key in new and m["language"] not in spoken:
+            failed.append(f"{key}: recorded in {m['language']!r}, which no Pocket engine speaks, so no engine would offer it (#259)")
             continue
         if key in overrides:
             pins.append((key, m["sha256"], overrides[key]))
@@ -417,6 +435,10 @@ def main():
     copyleft_kept = sorted(f"{k} ({m['licence']})" for k, m in kept.items() if k not in withheld and restricted(m["licence"]))
     check(not copyleft_kept, f"kept voices under a share-alike/non-commercial/no-derivatives licence: {', '.join(copyleft_kept)}; "
                              "no such voice ships (#253, #254)")
+    # #259: a voice is offered by its clip's language's engine, the app's and plan.py's rule; the samples' prune reads it here.
+    wrong = sorted(f"{k} (config.json {config['kept'][k].get('language')!r}, manifest {m['language']!r})"
+                   for k, m in kept.items() if config["kept"][k].get("language") != m["language"])
+    check(not wrong, f"kept voices whose language isn't their manifest's: {', '.join(wrong)}")
     missing = sorted(k for k in list(keys) + list(kept) if k not in rows)
     check(not missing, f"no row in data-curator's {config['attribution_table']} for {', '.join(missing)}; "
                        "data-curator adds one (source link, change note) before the voice ships")
@@ -516,8 +538,10 @@ def main():
         "decodes back to a recognisable copy of the recording, so it is under the",
         "recording's licence. Full licence texts: [full-texts/](full-texts/).",
         "",
-        "Every voice below is offered by every Pocket engine, except the kept voices",
-        "(marked *), which their own engines offer (see [pocket-tts.md](pocket-tts.md)).",
+        "Each voice below is offered only by the Pocket engine of the language its",
+        "recording is in (#259); one whose language has no Pocket engine is offered",
+        "nowhere for now, but its latent ships, so its licence applies. Kept voices",
+        "are marked * (see [pocket-tts.md](pocket-tts.md)).",
         "",
         "| Key | Name | Speaker's language | Licence | Credit | Source | Changes | Recording sha256 |",
         "|---|---|---|---|---|---|---|---|",
@@ -545,7 +569,7 @@ def main():
         promoted = [v["key"] for v in added if v["key"] in config["kept"]]
         print(f"  added {len(added)}: {', '.join(v['key'] for v in added)}")
         if promoted:
-            print(f"    of them kept voices the library now lists, so every Pocket engine offers them: {', '.join(promoted)}")
+            print(f"    of them kept voices the library now lists, with the manifest's name and credit: {', '.join(promoted)}")
     groups = {}
     for key in sorted(held_now):
         groups.setdefault((held[key]["status"], held[key]["reason"]), []).append(key)

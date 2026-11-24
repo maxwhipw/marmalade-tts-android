@@ -165,7 +165,8 @@ def build_voices(library, config, latents, manifests, names, langs):
             "key": key,
             "name": names.get(key) or (own.get(key) or [None])[0] or (m or {}).get("display_name_proposed") or key,
             "gender": (m or {}).get("gender") or (own.get(key) or [None, None])[1],
-            "language": (m or {}).get("language") or lib.get(key, {}).get("language") or (own.get(key) or [None] * 3)[2],
+            "language": ((m or {}).get("language") or lib.get(key, {}).get("language") or kept.get(key, {}).get("language")
+                         or (own.get(key) or [None] * 3)[2]),
             "accent": (m or {}).get("accent"),
             "licence": (m or {}).get("licence"),
             "credit": (m or {}).get("credit"),
@@ -187,17 +188,14 @@ def build_voices(library, config, latents, manifests, names, langs):
 
 
 def offered(voice, engine, config):
-    """Does the app offer this voice on this engine today (SharedVoices.forEngine, SmallPocket.voices)?"""
-    key, withheld = voice["key"], config.get("withheld", {})
-    if key in withheld:
+    """Does the app offer this voice on this engine today (SharedVoices.forEngine, SmallPocket.voices)? Only
+    the engine of the language its clip is recorded in (#259, the app's SharedVoices.offers), and no withheld voice."""
+    if voice["key"] in config.get("withheld", {}):
         return False
-    kept = config.get("kept", {}).get(key)
     if engine["id"] == "en-small":
         # English Pocket's offered voices that have a shared latent.
-        return bool(voice["latent"]) and offered(voice, {"id": "en", "engine": "pocket-tts-en"}, config)
-    if kept is not None:
-        return engine["engine"] in kept.get("bundles", [])
-    return True
+        return bool(voice["latent"]) and offered(voice, {"id": "en", "engine": "pocket-tts-en", "lang": "en"}, config)
+    return voice["language"] == engine["lang"]
 
 
 # -- engines -----------------------------------------------------------------------------------------
