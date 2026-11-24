@@ -49,14 +49,14 @@ PLAN="$LOCAL/same-words-plan.json"
 # Unset, the lab's own LAB/native-voices-lab/engine-override.txt (one such line) applies, so a run can't quietly
 # fall back to the shipped engine's cached renders. SAME_WORDS_ENGINE_OVERRIDE=none renders the shipped engines.
 if [ -z "${SAME_WORDS_ENGINE_OVERRIDE:-}" ] && [ -s "$LAB/native-voices-lab/engine-override.txt" ]; then
-  SAME_WORDS_ENGINE_OVERRIDE=$(sed -e "s|^~|$HOME|" "$LAB/native-voices-lab/engine-override.txt" | head -n 1)
+  SAME_WORDS_ENGINE_OVERRIDE=$(sed -e "s|^\([^=]*=\)~/|\1$HOME/|" "$LAB/native-voices-lab/engine-override.txt" | head -n 1)
   echo "engine override from the lab: $SAME_WORDS_ENGINE_OVERRIDE"
 fi
 [ "${SAME_WORDS_ENGINE_OVERRIDE:-}" = none ] && SAME_WORDS_ENGINE_OVERRIDE=
 OVR=()
 if [ -n "${SAME_WORDS_ENGINE_OVERRIDE:-}" ]; then
   OVR=(--engine-override "$SAME_WORDS_ENGINE_OVERRIDE")
-  o=${SAME_WORDS_ENGINE_OVERRIDE#*=}; BUNDLES="$(dirname "${o%%=*}"):$BUNDLES"
+  o=${SAME_WORDS_ENGINE_OVERRIDE#*=}; o=${o/#\~/$HOME}; BUNDLES="$(dirname "${o%%=*}"):$BUNDLES"
 fi
 python3 "$HERE/same_words.py" --out "$PLAN" --lab "$LAB" --remote-inputs "~/$WORK/inputs" --heldout "$HELDOUT" --refs "$REFS" "${VOICES[@]}" "${OVR[@]}"
 [ $DRY = 1 ] && exit 0
