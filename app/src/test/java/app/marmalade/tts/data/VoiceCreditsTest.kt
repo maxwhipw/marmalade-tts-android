@@ -32,9 +32,11 @@ class VoiceCreditsTest {
         fun pocket(key: String) = PocketVoiceCatalog.voices.single { it.id == PocketVoiceCatalog.voiceId(key) }
         assertEquals("Alba MacKenna (Kyutai) · CC BY 4.0", line(pocket("alba")))
         assertEquals("Voice donor · CC0", line(pocket("javert")))
-        for (key in PocketVoiceCatalog.KYUTAI_DONOR_VOICE_KEYS) {
+        for (key in PocketVoiceCatalog.KYUTAI_DONOR_VOICE_KEYS - "rita") {
             assertEquals("Voice donor · CC0", line(pocket(key)))
         }
+        // Rita, a Spanish speaker, is Spanish Pocket's since #259.
+        assertEquals("Voice donor · CC0", line(PocketLanguages.SPANISH.voices.single { it.id == PocketLanguages.SPANISH.voiceId("rita") }))
         // The name already reads "Jenny (Dioco)" (#64), so the line doesn't repeat it;
         // the licence is bespoke, so no licence name.
         assertEquals("Dioco", line(pocket("jenny")))

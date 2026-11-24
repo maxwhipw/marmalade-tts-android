@@ -89,14 +89,15 @@ internal fun pocketRetirement(target: String): Retirement {
  * resolver speak a voice id naming a retired voice with ([liveVoiceId]).
  * Kokoro's and Kitten's go to other engines (#171, #209, #235: both are
  * gone, their ids stay here), and so do the VITS packs that left; the rest
- * stay on their own, the shared voices that left the library (#175)
+ * stay on their own, the shared voices that left the library (#175) and
+ * those an engine stopped offering under the own-language rule (#259)
  * included.
  */
 internal val allRetirements: Map<String, Retirement> =
     (
         PocketVoiceCatalog.retiredVoices + SmallPocket.retiredVoices +
             PocketLanguages.all.fold(emptyMap<String, String>()) { acc, language -> acc + language.retiredVoices } +
-            SharedVoices.retiredVoices
+            SharedVoices.ownLanguageRetirements + SharedVoices.retiredVoices
         ).mapValues { (_, to) -> pocketRetirement(to) } +
         VitsVoiceCatalog.retiredVoices.mapValues { (_, to) -> Retirement(to) } +
         RetiredKokoro.retirements +
@@ -104,7 +105,8 @@ internal val allRetirements: Map<String, Retirement> =
 
 /**
  * Delete the Pocket voice rows their engine no longer offers (#175: a voice
- * that left the library, say a donor withdrew). The reseed only upserts, so
+ * that left the library, say a donor withdrew; one that never had a
+ * retirement). The reseed only upserts, so
  * without this a dropped voice stayed listed, without a credit, and a phone
  * whose download still has its embedding kept speaking it. [retired] ids
  * stay: [migrateRetiredVoices] deletes them once their aliases have moved.
@@ -183,7 +185,8 @@ internal suspend fun migrateRetiredVoices(
     fun move(alias: String?, from: String, to: String) =
         RetiredVoiceMove(alias, from, to, intended[from]?.takeIf { it != to })
     val defaultVoice = settings.defaultVoiceId.first()
-    val moved = aliases.getAll().first().mapNotNull { alias ->
+    val all = aliases.getAll().first()
+    val moved = all.mapNotNull { alias ->
         retired[alias.voiceId]?.let { move(alias.name, alias.voiceId, it) }
     } + listOfNotNull(retired[defaultVoice]?.let { move(null, defaultVoice, it) })
     // Recorded before anything moves: a start cut short after the moves would
@@ -191,9 +194,13 @@ internal suspend fun migrateRetiredVoices(
     // one cut short before them only records the same moves again, which
     // addRetiredVoiceMoves drops.
     settings.addRetiredVoiceMoves(moved)
-    for ((from, to) in retired) aliases.repointVoice(from, to, engineOf(to))
+    // Only what this install holds: the map has hundreds of ids since #259,
+    // and a write per id on every start would be a write per id for nothing.
+    val used = all.mapTo(HashSet()) { it.voiceId }
+    for ((from, to) in retired) if (from in used) aliases.repointVoice(from, to, engineOf(to))
     retired[defaultVoice]?.let { settings.setDefaultVoiceId(it) }
-    for (from in retired.keys) voices.deleteById(from)
+    val rows = voices.getAll().first().mapTo(HashSet()) { it.id }
+    for (from in retired.keys) if (from in rows) voices.deleteById(from)
 }
 
 /**

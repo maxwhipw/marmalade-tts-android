@@ -122,6 +122,11 @@ recording's licence. A v35 bundle has no `voices/`, no `voice_cache/` and no
 encoder, and each holds a short `NOTICE.md` that says so and points to
 [`pocket-voices.md`](pocket-voices.md).
 
+**Since #259 (1.4.0)** each voice is offered only by the Pocket engine of
+the language its recording is in (Alba by English Pocket alone); a voice
+whose language has no Pocket engine is offered by none, though its latent
+still ships in the APK under its licence.
+
 Pocket addresses voices by a reference WAV in `voices/<name>.wav`. Each
 predefined voice's audio comes from a different source dataset, and the
 **license is determined by that source** (authoritative mapping for the

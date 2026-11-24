@@ -249,12 +249,12 @@ class VoiceForLanguageTest {
     fun `German finds Pocket German, the voice shared with system TTS`() {
         // #59 made the detector return de; the reader and system TTS (#60)
         // both reach Pocket German through installedVoiceFor. A primary on
-        // Pocket's Mary hears German Mary (#175).
+        // Pocket's Mary hears German's default: Mary is English Pocket's alone (#259).
         val pocketDe = PocketLanguages.GERMAN
         val german = pocketDe.voices
         val decision = choose("de", heartAlias, heart, pickable = listOf(heart, portuguese) + german)
 
-        assertEquals(VoiceChoice.Installed(pocketDe.voiceId("mary"), pocketDe.engine), decision.voice)
+        assertEquals(VoiceChoice.Installed(pocketDe.defaultVoiceId, pocketDe.engine), decision.voice)
         assertEquals(german.first(), VoiceForLanguage.installedVoiceFor("de", listOf(heart, portuguese) + german))
     }
 

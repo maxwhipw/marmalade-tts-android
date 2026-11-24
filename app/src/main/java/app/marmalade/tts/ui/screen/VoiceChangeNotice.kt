@@ -20,7 +20,12 @@ data class VoiceChangeNotice(
 
 /** Why the card's voices moved, which picks its title and body. */
 enum class VoiceChangeReason {
-    /** The voice was retired everywhere (#160: made from people who never agreed). */
+    /**
+     * The voice was retired everywhere (#160: made from people who never
+     * agreed). Also, for now, a voice an engine stopped offering because it
+     * isn't that engine's language (#259: English Pocket's Rita): Max chose
+     * this wording for it until he reviews the card's copy (2026-11-23).
+     */
     REMOVED,
 
     /**

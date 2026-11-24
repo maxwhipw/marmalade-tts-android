@@ -61,10 +61,12 @@ class PreviewLinesTest {
 
     @Test
     fun `a shared voice previews in the engine's language, not its speaker's`() {
-        val spanish = PocketLanguages.SPANISH.voices.first { it.id.endsWith(":mary") }
-        assertEquals("Hola, soy Mary.", PreviewLines.lineFor(spanish))
-        val german = PocketLanguages.GERMAN.voices.first { it.id.endsWith(":siwis") }
-        assertEquals("Hallo, ich bin Siwis.", PreviewLines.lineFor(german))
+        // Every offered voice is a native since #259; the line still follows the engine, for the rows
+        // cross-language use would bring back.
+        val maryOnSpanish = VoiceMeta("${PocketLanguages.SPANISH.engine}:mary", PocketLanguages.SPANISH.engine, "Mary", PocketLanguages.SPANISH.languageTag, 24000, null)
+        assertEquals("Hola, soy Mary.", PreviewLines.lineFor(maryOnSpanish))
+        assertEquals("Hola, soy Rita.", PreviewLines.lineFor(PocketLanguages.SPANISH.voices.first { it.id.endsWith(":rita") }))
+        assertEquals("Hallo, ich bin Thorsten.", PreviewLines.lineFor(PocketLanguages.GERMAN.voices.first { it.id.endsWith(":thorsten") }))
         val english = PocketVoiceCatalog.voices.first { it.id.endsWith(":mary") }
         assertEquals("Hello, I'm Mary.", PreviewLines.lineFor(english))
     }

@@ -10,13 +10,17 @@ import org.junit.Test
 import java.io.File
 
 /**
- * #175: one shared set of consented voices for every Pocket engine, each
- * engine's list sorted by language affinity, and the guard that every
- * shipped recording is the one its record names.
+ * #175: one set of consented voices for the Pocket engines, each offered only
+ * by its own language's engine (#259), the order the tiers would give once
+ * cross-language use returns, and the guard that every shipped recording is
+ * the one its record names.
  */
 class SharedVoicesTest {
 
     private fun keys(engine: String) = SharedVoices.forEngine(engine).map { it.key }
+
+    /** [engine]'s order if it offered every voice: the tiers cross-language use would bring back. */
+    private fun everyVoice(engine: String) = SharedVoices.order(engine) { _, _ -> true }.map { it.key }
     private fun language(key: String) = SharedVoices.byKey(key)!!.language
 
     @Test
@@ -86,8 +90,10 @@ class SharedVoicesTest {
         val en = PocketVoiceCatalog.ENGINE
         val ja = PocketLanguages.JAPANESE.engine
         val hi = PocketLanguages.HINDI.engine
+        val es = PocketLanguages.SPANISH.engine
         val retired = SharedVoices.retirementsFor(mapOf("gone" to "rita", "gone_too" to null, "gone_ja" to "kurage"))
-        assertEquals("$ja:rita", retired["$ja:gone"])
+        assertEquals("$es:rita", retired["$es:gone"])
+        assertEquals("Rita isn't Japanese's (#259): its first woman", "$ja:kurage", retired["$ja:gone"])
         assertEquals("$en:alba", retired["$en:gone_too"])
         assertEquals("$hi:rasa_female", retired["$hi:gone_too"])
         assertEquals("$ja:kurage", retired["$ja:gone_ja"])
@@ -108,22 +114,45 @@ class SharedVoicesTest {
     }
 
     @Test
-    fun `every Pocket engine offers every library voice`() {
-        for (engine in listOf(PocketVoiceCatalog.ENGINE) + PocketLanguages.all.map { it.engine }) {
-            assertTrue(engine, keys(engine).containsAll(VoiceLibraryData.voices.map { it.key }))
+    fun `each engine offers exactly the voices recorded in its language (#259)`() {
+        for (engine in SharedVoices.engines) {
+            val language = SharedVoices.languageOf(engine)
+            assertEquals(engine, SharedVoices.all.filter { it.language == language }.map { it.key }.toSet(), keys(engine).toSet())
+        }
+        // Rita, a Spanish speaker, is Spanish Pocket's; Ramone, recorded in English with a German accent, English Pocket's.
+        assertTrue("rita" in keys(PocketLanguages.SPANISH.engine))
+        assertFalse("rita" in keys(PocketVoiceCatalog.ENGINE))
+        assertTrue("ramone" in keys(PocketVoiceCatalog.ENGINE))
+        assertFalse("ramone" in keys(PocketLanguages.GERMAN.engine))
+        // Alba: English Pocket only.
+        assertEquals(listOf(PocketVoiceCatalog.ENGINE), SharedVoices.engines.filter { "alba" in keys(it) })
+        assertTrue(SharedVoices.all.none { SharedVoices.isShared(it.key) })
+    }
+
+    @Test
+    fun `a voice whose language has no Pocket engine is offered nowhere, yet still credited`() {
+        val spoken = SharedVoices.engines.map(SharedVoices::languageOf).toSet()
+        val nowhere = SharedVoices.all.filter { it.language !in spoken }
+        assertTrue("main ships Bulgarian, Danish, … voices", nowhere.isNotEmpty())
+        for (voice in nowhere) {
+            assertTrue(voice.key, SharedVoices.engines.none { voice.key in keys(it) })
+            // Its latent still ships (until a sync drops it), so the licence screen keeps its credit.
+            assertTrue(voice.key, voice.key in PocketVoiceLatentsData.voices)
         }
     }
 
     @Test
     fun `English lists English speakers first, then its related languages in order, then the rest`() {
-        val en = keys(PocketVoiceCatalog.ENGINE)
+        assertEquals(listOf("alba", "javert", "mary", "stephen", "ramone", "jenny"), keys(PocketVoiceCatalog.ENGINE))
+        val en = everyVoice(PocketVoiceCatalog.ENGINE)
         assertEquals(listOf("alba", "javert", "mary", "stephen", "ramone", "jenny"), en.take(6))
         assertGroups(en, "en", VoiceLibraryData.relatedLanguages.getValue("en"))
     }
 
     @Test
     fun `Spanish lists Spanish speakers first, Rita leading, then Portuguese, Galician and the other Romance speakers`() {
-        val es = keys(PocketLanguages.SPANISH.engine)
+        assertEquals("rita", keys(PocketLanguages.SPANISH.engine).first())
+        val es = everyVoice(PocketLanguages.SPANISH.engine)
         assertEquals("rita", es.first())
         assertEquals(listOf("pt", "ca", "gl", "it", "fr", "ro"), VoiceLibraryData.relatedLanguages.getValue("es"))
         assertGroups(es, "es", VoiceLibraryData.relatedLanguages.getValue("es"))
@@ -135,14 +164,14 @@ class SharedVoicesTest {
         assertEquals("thorsten", keys(PocketLanguages.GERMAN.engine).first())
         assertEquals("edresson", keys(PocketLanguages.PORTUGUESE.engine).first())
         for (language in PocketLanguages.all) {
-            assertGroups(keys(language.engine), language.code, VoiceLibraryData.relatedLanguages[language.code].orEmpty())
+            assertGroups(everyVoice(language.engine), language.code, VoiceLibraryData.relatedLanguages[language.code].orEmpty())
         }
     }
 
     @Test
-    fun `German lists Ramone, an English speaker with a German accent, right after its natives`() {
+    fun `with every voice offered, German would list Ramone, an English speaker with a German accent, right after its natives`() {
         assertEquals("en-DE", SharedVoices.byKey("ramone")!!.accent)
-        assertEquals(listOf("thorsten", "kerstin", "ramone"), keys(PocketLanguages.GERMAN.engine).take(3))
+        assertEquals(listOf("thorsten", "kerstin", "ramone"), everyVoice(PocketLanguages.GERMAN.engine).take(3))
     }
 
     @Test
@@ -153,7 +182,7 @@ class SharedVoicesTest {
             val related = VoiceLibraryData.relatedLanguages[language].orEmpty()
             val featured = VoiceLibraryData.featured[language]
             val rank = SharedVoices.all.map { it.key }
-            return SharedVoices.forEngine(engine).sortedWith(
+            return SharedVoices.order(engine) { _, _ -> true }.sortedWith(
                 compareBy<SharedVoice>(
                     { if (it.language == language) 0 else related.indexOf(it.language).let { i -> if (i < 0) related.size + 1 else i + 1 } },
                     { it.key != featured },
@@ -167,7 +196,7 @@ class SharedVoicesTest {
                 expected.remove("ramone")
                 expected.add(2, "ramone")
             }
-            assertEquals(engine, expected, keys(engine))
+            assertEquals(engine, expected, everyVoice(engine))
         }
     }
 
@@ -188,22 +217,55 @@ class SharedVoicesTest {
     }
 
     @Test
-    fun `Hindi and Japanese lead with their own voices, then every shared voice`() {
-        assertEquals(listOf("rasa_female", "rasa_male"), keys(PocketLanguages.HINDI.engine).take(2))
-        assertEquals(
-            listOf("kurage", "mahiro", "ei", "ritsu", "fm44", "matsukaze"),
-            keys(PocketLanguages.JAPANESE.engine).take(6),
-        )
-        // Own voices stay on their engine until the library lists them as ready.
+    fun `Hindi and Japanese offer their own voices only`() {
+        assertEquals(listOf("rasa_female", "rasa_male"), keys(PocketLanguages.HINDI.engine))
+        assertEquals(listOf("kurage", "mahiro", "ei", "ritsu", "fm44", "matsukaze"), keys(PocketLanguages.JAPANESE.engine))
         assertFalse(SharedVoices.isShared("kurage"))
         assertFalse("kurage" in keys(PocketVoiceCatalog.ENGINE))
-        // Alba is pending Max: only where it already was.
-        assertFalse("alba" in keys(PocketLanguages.HINDI.engine))
-        assertTrue("alba" in keys(PocketLanguages.DUTCH.engine))
+    }
+
+    @Test
+    fun `HINDI HAS NO SPEAKABLE VOICE on this build (#259, #200)`() {
+        // Hindi offers only its two Rasa voices, and both are withheld (no latent, data-curator #86),
+        // so Pocket Hindi can't speak at all until #200/#256 bring the SYSPIN Hindi voices. release-smoke
+        // already refuses a build that offers a withheld voice; this says why in plain words. When Hindi
+        // gets a voice this fails: update it then.
+        val speakable = keys(PocketLanguages.HINDI.engine).filter { it in PocketVoiceLatentsData.voices }
+        assertEquals("Pocket Hindi's speakable voices", emptyList<String>(), speakable)
+        assertTrue(keys(PocketLanguages.HINDI.engine).all { it in WITHHELD })
+        for (engine in SharedVoices.engines - PocketLanguages.HINDI.engine) {
+            assertTrue("$engine has a speakable voice", keys(engine).any { it in PocketVoiceLatentsData.voices })
+        }
+    }
+
+    @Test
+    fun `an engine that stopped offering a voice retires it to its own voice of the same gender (#259)`() {
+        val en = PocketVoiceCatalog.ENGINE
+        val de = PocketLanguages.GERMAN.engine
+        val pt = PocketLanguages.PORTUGUESE.engine
+        val italian = PocketLanguages.ITALIAN.engine
+        val retired = SharedVoices.ownLanguageRetirements
+        // The one released case: English Pocket's Rita (since v27) goes to its first woman, Mary (Max, 2026-11-23).
+        assertEquals("$en:mary", retired["$en:rita"])
+        assertEquals("$de:kerstin", retired["$de:rita"])
+        assertEquals("$de:thorsten", retired["$de:alba"])
+        assertEquals("$de:thorsten", retired["$de:ramone"])
+        // No woman on Portuguese, no man on Italian: the engine's default.
+        assertEquals("$pt:edresson", retired["$pt:rita"])
+        assertEquals("$italian:paola", retired["$italian:javert"])
+        // Every voice an engine doesn't offer, and only those, onto a voice it offers.
+        for (engine in SharedVoices.engines) {
+            val offered = keys(engine).toSet()
+            val here = retired.filterKeys { it.startsWith("$engine:") }
+            assertEquals(engine, SharedVoices.all.map { it.key }.toSet() - offered, here.keys.map { it.substringAfter(':') }.toSet())
+            assertTrue(engine, here.values.all { it.startsWith("$engine:") && it.substringAfter(':') in offered })
+        }
+        assertTrue(retired.keys.all { it in allRetirements })
     }
 
     @Test
     fun `a voice on another language's engine carries its speaker's accent`() {
+        // No offered row has a note under the 1.4.0 rule (#259); the note is kept for when cross-language use returns.
         fun row(engine: String, key: String) = VoiceMeta("$engine:$key", engine, key, "x", 24000, null)
         assertEquals("es", VoiceAccents.languageOf(row(PocketVoiceCatalog.ENGINE, "rita")))
         assertNull(VoiceAccents.languageOf(row(PocketLanguages.SPANISH.engine, "rita")))

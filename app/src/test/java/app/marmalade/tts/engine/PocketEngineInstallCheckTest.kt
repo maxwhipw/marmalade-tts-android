@@ -103,7 +103,11 @@ class PocketEngineInstallCheckTest {
         try {
             layOutV35(dir)
             val settings = SettingsRepository(NoOpPreferencesDataStore)
-            assertEquals("mary", PocketEngine(ctx, settings, german).voiceToRender("$german:eponine"))
+            // German Pocket's own woman: Mary is English Pocket's alone (#259).
+            assertEquals("kerstin", PocketEngine(ctx, settings, german).voiceToRender("$german:eponine"))
+            // And a voice of another language, as the retirement that moves its aliases (#259).
+            assertEquals("kerstin", PocketEngine(ctx, settings, german).voiceToRender("$german:mary"))
+            assertEquals("thorsten", PocketEngine(ctx, settings, german).voiceToRender("$german:ramone"))
         } finally {
             dir.deleteRecursively()
         }
@@ -163,8 +167,10 @@ class PocketEngineSharedLatentsInstallCheckTest {
         assertTrue(engine.isInstalled())
         val offered = PocketVoiceFiles.offeredKeys(engineName)
         assertEquals(offered.filterTo(HashSet()) { it in PocketVoiceLatentsData.voices }, engine.installedVoiceKeys())
-        assertEquals("mary", engine.voiceToRender("$engineName:mary"))
         assertEquals("estelle", engine.voiceToRender("$engineName:estelle"))
+        // Mary is English Pocket's (#259): French speaks a request for her with its first woman.
+        assertFalse("mary" in engine.installedVoiceKeys())
+        assertEquals("estelle", engine.voiceToRender("$engineName:mary"))
     }
 
     @Test
@@ -207,8 +213,8 @@ private fun layOutV35(dir: File) {
  * ARTUR) left the app before any release, with no replacement named. A
  * saved default voice or alias on one of them (test phones, rc builds) has
  * no row after the reseed, and renders with its engine's default voice
- * ([PocketLanguages.defaultVoiceKeyFor]: Alba, or a language's first own
- * voice).
+ * ([PocketLanguages.defaultVoiceKeyFor]: Alba for English, a language's
+ * featured or first voice).
  */
 @RunWith(RobolectricTestRunner::class)
 class PocketEngineRemovedVoiceTest {

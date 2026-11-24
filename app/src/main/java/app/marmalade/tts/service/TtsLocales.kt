@@ -131,9 +131,9 @@ internal object TtsLocales {
     /**
      * The voice key a Pocket language engine should keep for a user on
      * [voiceId] ([defaultVoiceFor]'s `preferVoiceKey`): the key when the
-     * voice is a Pocket voice more than one engine offers (#175: the shared
-     * set, on every engine), else null. A voice only one engine has (Hindi's
-     * and Japanese's own, #172) has no twin to keep, so its users reading
+     * voice is a Pocket voice more than one engine offers (#175), else null.
+     * A voice only one engine has (every voice in 1.4.0, #259:
+     * [SharedVoices.offers]) has no twin to keep, so its users reading
      * another language get that language's usual order. A key the catalog
      * doesn't know (a retired voice) is kept as before.
      */
