@@ -26,8 +26,8 @@ Renders are desktop renders through a port of the app's PocketEngine at **temper
 default**, seed 1 (see `render.py`'s docstring for what is carried over and what isn't).
 
 The lab is `docs/design/voice-roster-lab.html` in the main checkout (gitignored, with its data and
-audio in `docs/design/voice-roster-lab/`), served at
-`https://<labs-server>/marmalade-tts-design/voice-roster-lab.html`.
+audio in `docs/design/voice-roster-lab/`), served by the labs server as
+`marmalade-tts-design/voice-roster-lab.html`.
 
 ## Rerun after a change
 
