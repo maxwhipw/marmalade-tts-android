@@ -1,0 +1,39 @@
+diff --git a/export.py b/export.py
+index e483637..66cafec 100644
+--- a/export.py
++++ b/export.py
+@@ -100,7 +100,7 @@ def print_summary(output_dir: Path):
+ 
+ if __name__ == "__main__":
+     parser = argparse.ArgumentParser(description="Unified ONNX export for PocketTTS")
+-    parser.add_argument("--language", default=DEFAULT_LANGUAGE, help="Model language/config name.")
++    parser.add_argument("--language", default=None, help="Model language/config name.")
+     parser.add_argument("--config", default=None, help="Path to a local YAML config file.")
+     parser.add_argument("--output_dir", default=str(OUTPUT_DIR), help="Base output directory.")
+     parser.add_argument("--quantize", action="store_true", help="Run INT8 quantization after export.")
+diff --git a/scripts/export_flow_lm.py b/scripts/export_flow_lm.py
+index dd3043e..f6edac0 100644
+--- a/scripts/export_flow_lm.py
++++ b/scripts/export_flow_lm.py
+@@ -253,7 +253,7 @@ def main():
+     torch.manual_seed(42)
+     parser = argparse.ArgumentParser(description="Export FlowLM models to ONNX.")
+     parser.add_argument("--output_dir", "-o", type=str, default="onnx_models", help="Directory for output ONNX files")
+-    parser.add_argument("--language", type=str, default=DEFAULT_LANGUAGE, help="Model language/config name.")
++    parser.add_argument("--language", type=str, default=None, help="Model language/config name.")
+     parser.add_argument("--config", type=str, default=None, help="Path to a local YAML config file.")
+     parser.add_argument("--exact", action="store_true", help="Require exact torch vs ONNX equality.")
+     args = parser.parse_args()
+diff --git a/scripts/export_mimi_and_conditioner.py b/scripts/export_mimi_and_conditioner.py
+index fab9780..4e63f50 100644
+--- a/scripts/export_mimi_and_conditioner.py
++++ b/scripts/export_mimi_and_conditioner.py
+@@ -514,7 +514,7 @@ def main():
+     torch.manual_seed(42)
+     parser = argparse.ArgumentParser(description="Export Mimi and Conditioner models to ONNX.")
+     parser.add_argument("--output_dir", "-o", type=str, default="onnx_models", help="Directory for output ONNX files")
+-    parser.add_argument("--language", type=str, default=DEFAULT_LANGUAGE, help="Model language/config name.")
++    parser.add_argument("--language", type=str, default=None, help="Model language/config name.")
+     parser.add_argument("--config", type=str, default=None, help="Path to a local YAML config file.")
+     parser.add_argument("--exact", action="store_true", help="Require exact torch vs ONNX equality.")
+     args = parser.parse_args()
