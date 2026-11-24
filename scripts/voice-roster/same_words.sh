@@ -45,7 +45,13 @@ if [ ${#VOICES[@]} -gt 0 ] && [[ " $STEPS " == *" export "* ]]; then
 fi
 mkdir -p "$LOCAL"
 PLAN="$LOCAL/same-words-plan.json"
-python3 "$HERE/same_words.py" --out "$PLAN" --lab "$LAB" --remote-inputs "~/$WORK/inputs" --heldout "$HELDOUT" --refs "$REFS" "${VOICES[@]}"
+# SAME_WORDS_ENGINE_OVERRIDE="ja=/path/bundle.tar.gz=Label": a lab-only engine bundle (#258); its folder joins BUNDLES.
+OVR=()
+if [ -n "${SAME_WORDS_ENGINE_OVERRIDE:-}" ]; then
+  OVR=(--engine-override "$SAME_WORDS_ENGINE_OVERRIDE")
+  o=${SAME_WORDS_ENGINE_OVERRIDE#*=}; BUNDLES="$(dirname "${o%%=*}"):$BUNDLES"
+fi
+python3 "$HERE/same_words.py" --out "$PLAN" --lab "$LAB" --remote-inputs "~/$WORK/inputs" --heldout "$HELDOUT" --refs "$REFS" "${VOICES[@]}" "${OVR[@]}"
 [ $DRY = 1 ] && exit 0
 
 ssh "$HOST" "mkdir -p '$WORK/dl' '$WORK/inputs' '$WORK/scripts/voice-roster' '$WORK/scripts/voice-library' '$WORK/scripts/pocket-bundle' '$WORK/scripts/clone-diagnosis' '$CACHE'"

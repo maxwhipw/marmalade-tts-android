@@ -591,7 +591,21 @@ def warnings_for(text):
     return w
 
 
-def build(lab, library, heldout_path, overrides_path, remote_inputs, only=None, candidates=(), refs_path=None):
+def engine_override(engines, spec):
+    """--engine-override ID=PATH[=LABEL]: render engine ID from a lab-only bundle file instead of the shipped one
+    (#258: the Japanese fine-tune). Renders, scores and lab files all key on the bundle's sha256, so the shipped
+    engine's cache is untouched; the lab shows LABEL."""
+    eid, path, *label = spec.split("=", 2)
+    if eid not in engines:
+        raise SystemExit(f"--engine-override: no engine {eid}")
+    f = Path(path).expanduser()
+    sha = hashlib.sha256(f.read_bytes()).hexdigest()
+    engines[eid] = {**engines[eid], "file": f.name, "sha256": sha,
+                    "label": label[0] if label else f"{engines[eid]['label']} ({f.name}, not shipped)"}
+
+
+def build(lab, library, heldout_path, overrides_path, remote_inputs, only=None, candidates=(), refs_path=None,
+          overrides_engines=()):
     vl = HERE.parent / "voice-library"
     vlib = json.loads((vl / "library.json").read_text())
     config = json.loads((vl / "config.json").read_text())
@@ -602,6 +616,8 @@ def build(lab, library, heldout_path, overrides_path, remote_inputs, only=None, 
     keys = [v["key"] for v in vlib["voices"]] + list(config.get("kept", {})) + list(config.get("withheld", {}))
     voices = P.build_voices(vlib, config, latents, P.load_manifests(library, dict.fromkeys(keys)), names, langs)
     engines = {e["id"]: e for e in P.build_engines() if e["id"] != "en-small"}
+    for spec in overrides_engines:
+        engine_override(engines, spec)
     heldout = read_heldout(heldout_path)
     ovp = Path(overrides_path)
     overrides = json.loads(ovp.read_text()) if ovp.is_file() else {}
@@ -697,12 +713,14 @@ def main():
                     help="voice-search candidate TSV(s); default: data-curator research/voice-search-candidates-2026-11.tsv")
     ap.add_argument("--refs", help="alternative reference clips (#252); default: LIBRARY/ref-candidates.tsv")
     ap.add_argument("--voices")
+    ap.add_argument("--engine-override", action="append", default=[], metavar="ID=PATH[=LABEL]",
+                    help="render engine ID from a lab-only bundle file (#258); its folder must be on the bundles path")
     a = ap.parse_args()
     plan = build(a.lab, a.library, a.heldout or Path(a.library) / "heldout.tsv",
                  a.overrides or Path(a.lab) / "native-voices-lab/same-words-overrides.json",
                  a.remote_inputs, set(a.voices.split(",")) if a.voices else None,
                  a.candidates or [Path(a.library).parent / "research/voice-search-candidates-2026-11.tsv"],
-                 a.refs or Path(a.library) / "ref-candidates.tsv")
+                 a.refs or Path(a.library) / "ref-candidates.tsv", a.engine_override)
     cache.write_atomic(a.out, json.dumps(plan, ensure_ascii=False, indent=1))
     vs = plan["voices"]
     held = sum(1 for e in vs if not e["skipped"] and e["original"]["held_out"])

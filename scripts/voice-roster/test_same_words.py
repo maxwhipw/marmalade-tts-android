@@ -730,5 +730,24 @@ class LikenessTest(unittest.TestCase):
         self.assertIsNone(res["B"]["ecapa"]["real_vs_real"])
 
 
+class EngineOverrideTest(unittest.TestCase):
+    """#258: a lab-only bundle stands in for one engine; everything keys on its sha256."""
+
+    def test_override(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "pocket-tts-ja-ft1250.tar.gz"
+            f.write_bytes(b"bundle")
+            engines = {"ja": {"id": "ja", "lang": "ja", "label": "Pocket Japanese", "file": "x.tar.gz", "sha256": "s"},
+                       "en": {"id": "en", "lang": "en", "label": "Pocket English", "file": "y.tar.gz", "sha256": "t"}}
+            SW.engine_override(engines, f"ja={f}=Pocket Japanese (fine-tune 1,250)")
+            self.assertEqual((engines["ja"]["file"], engines["ja"]["sha256"], engines["ja"]["label"], engines["ja"]["lang"]),
+                             (f.name, hashlib.sha256(b"bundle").hexdigest(), "Pocket Japanese (fine-tune 1,250)", "ja"))
+            self.assertEqual(engines["en"]["sha256"], "t")
+            SW.engine_override(engines, f"en={f}")
+            self.assertIn("not shipped", engines["en"]["label"])
+            with self.assertRaises(SystemExit):
+                SW.engine_override(engines, f"xx={f}")
+
+
 if __name__ == "__main__":
     unittest.main()
