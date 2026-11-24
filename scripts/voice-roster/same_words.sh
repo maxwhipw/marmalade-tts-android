@@ -46,6 +46,13 @@ fi
 mkdir -p "$LOCAL"
 PLAN="$LOCAL/same-words-plan.json"
 # SAME_WORDS_ENGINE_OVERRIDE="ja=/path/bundle.tar.gz=Label": a lab-only engine bundle (#258); its folder joins BUNDLES.
+# Unset, the lab's own LAB/native-voices-lab/engine-override.txt (one such line) applies, so a run can't quietly
+# fall back to the shipped engine's cached renders. SAME_WORDS_ENGINE_OVERRIDE=none renders the shipped engines.
+if [ -z "${SAME_WORDS_ENGINE_OVERRIDE:-}" ] && [ -s "$LAB/native-voices-lab/engine-override.txt" ]; then
+  SAME_WORDS_ENGINE_OVERRIDE=$(sed -e "s|^~|$HOME|" "$LAB/native-voices-lab/engine-override.txt" | head -n 1)
+  echo "engine override from the lab: $SAME_WORDS_ENGINE_OVERRIDE"
+fi
+[ "${SAME_WORDS_ENGINE_OVERRIDE:-}" = none ] && SAME_WORDS_ENGINE_OVERRIDE=
 OVR=()
 if [ -n "${SAME_WORDS_ENGINE_OVERRIDE:-}" ]; then
   OVR=(--engine-override "$SAME_WORDS_ENGINE_OVERRIDE")
