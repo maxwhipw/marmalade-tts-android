@@ -1,16 +1,19 @@
 # Pocket TTS model — third-party license notice
 
-The Pocket TTS model is **not bundled in the APK**. It is downloaded
-on-demand from `marmalade-tts-android-engines` (release `v29`,
-`pocket-tts-en-v2026_09-mixed.tar.gz`, the same files as release `v27`'s
-`pocket-tts-en-v2026_09-mixed.tar.bz2`; v21 before it) into
-`${filesDir}/engines/pocket-tts-en-v2026_04/` when the user opts in via
-the onboarding wizard or Settings → Engines. The language engines
-(German, French, Spanish, Portuguese, Italian, Dutch) download the same
-way, one bundle each (release `v30`, `pocket-tts-<code>-v2026_10.tar.gz`,
-into `${filesDir}/engines/pocket-tts-<code>/`); see "Language bundles"
-below (German moves to a fine-tune in 1.4.0: "German, fine-tuned"). The community Hindi and Japanese models do too (release `v32`, not
-uploaded yet); see section 4.
+The Pocket TTS models are **not bundled in the APK**. Each is downloaded
+on demand from `marmalade-tts-android-engines` release `v35` (1.4.0) into
+`${filesDir}/engines/` when the user opts in via the onboarding wizard or
+Settings → Engines: English (`pocket-tts-en-v2026_11b.tar.gz`, into
+`pocket-tts-en-v2026_04/`); the language engines German, French, Spanish,
+Portuguese, Italian and Dutch, one bundle each
+(`pocket-tts-<code>-v2026_11b.tar.gz`, German `pocket-tts-de-v2026_11c.tar.gz`,
+into `pocket-tts-<code>/`; see "Language bundles" and "German, fine-tuned"
+below); and the community Hindi and Japanese models (section 4). A v35
+download carries the model only: no voice recordings, no voice embeddings
+and no voice encoder (section 2). Up to 1.3.x the app downloaded English
+alone, from release `v29` (`pocket-tts-en-v2026_09-mixed.tar.gz`, the same
+files as release `v27`'s `pocket-tts-en-v2026_09-mixed.tar.bz2`; v21
+before it).
 
 Three upstream projects contribute to the downloaded bundle. **None of
 them are GPL.**
@@ -23,9 +26,11 @@ converted, so CC-BY-4.0 is the licence that governs them.
 
 ### Weights (CC-BY-4.0)
 
-- **Files:** `flow_lm_main_int8_dyncache.onnx`, `flow_lm_flow.onnx`,
-  `mimi_encoder.onnx`, `mimi_decoder_dyncache.onnx`,
-  `text_conditioner.onnx`, `bos_before_voice.npy`
+- **Files (v35):** `flow_lm_main_int8_dyncache.onnx`, `flow_lm_flow.onnx`,
+  `mimi_decoder_dyncache.onnx`, `text_conditioner.onnx`,
+  `bos_before_voice.npy`, `speaker_proj.npy` (the speaker projection, the
+  last layer of the Mimi encoder). Releases up to v34 carried the whole
+  `mimi_encoder.onnx` instead of `speaker_proj.npy`.
 - **Model version:** `english_2026-09` (v21 carried `english_2026-04`).
 - **Upstream:** https://huggingface.co/kyutai/pocket-tts (model card
   licence: `cc-by-4.0`, checked 2026-10-09). The 2026-09 weights were
@@ -51,9 +56,11 @@ converted, so CC-BY-4.0 is the licence that governs them.
   graphs stay 32-bit float; the 2026-09 speaker projection is placed in
   the 2026-04 Mimi encoder graph; the main transformer's and the
   decoder's cache length is made a variable dimension (`*_dyncache`), with
-  the weights unchanged.
+  the weights unchanged. From v35 only the encoder's speaker projection
+  ships, as a plain array (`speaker_proj.npy`); the rest of the encoder
+  is left out.
 
-### Language bundles (French, Spanish, Portuguese, Italian, Dutch; German up to 1.3.x)
+### Language bundles (French, Spanish, Portuguese, Italian, Dutch)
 
 - **Files per bundle:** the same names as the English bundle. From the
   language's own checkpoint: `flow_lm_main_int8_dyncache.onnx`,
@@ -61,8 +68,10 @@ converted, so CC-BY-4.0 is the licence that governs them.
   `tokenizer.model`. From the English bundle: `mimi_decoder_dyncache.onnx`
   (byte-identical: every Mimi tensor outside the zeroed encoder is
   bit-identical across Kyutai's language checkpoints and
-  `english_2026-09`) and `mimi_encoder.onnx` with the language's speaker
-  projection in place of English's.
+  `english_2026-09`). From the language's checkpoint as well, since v35:
+  `speaker_proj.npy`, its speaker projection (up to v34 the bundle carried
+  English's `mimi_encoder.onnx` with the language's speaker projection in
+  place of English's).
 - **Model versions:** Kyutai's 6-layer `german`, `french`, `spanish`,
   `portuguese`, `italian` and `dutch` checkpoints (retrained 2026-10-01,
   kyutai-labs/pocket-tts PR #344), taken from
@@ -82,9 +91,8 @@ converted, so CC-BY-4.0 is the licence that governs them.
   language config's character rewrites and semicolon rule
   (`replace_characters`, `remove_semicolons`, from Kyutai's MIT
   `pocket_tts/config/<language>.yaml`).
-- **Voices:** the English bundle's ten WAVs, unchanged, with their
-  embeddings made through the language's encoder (section 2 applies to
-  every bundle).
+- **Voices:** none in the download since v35: the APK carries them
+  (section 2 applies to every bundle).
 
 ### German, fine-tuned (1.4.0, engines release v35, `pocket-tts-de-v2026_11c.tar.gz`)
 
@@ -126,11 +134,11 @@ converted, so CC-BY-4.0 is the licence that governs them.
 
 ## 2. Predefined voices — per-voice data licenses
 
-**Since #175 (bundles staged for engines release v33, not uploaded yet)**
-every Pocket bundle carries the **shared voice set**: data-curator's
+**#175 (engines release v33, built but never published; v35 replaced
+it)** gave every Pocket bundle the **shared voice set**: data-curator's
 consented voice library, each voice under its own licence, listed with its
 source and licence in [`pocket-voices.md`](pocket-voices.md) (generated by
-`scripts/voice-library/sync_library.py`). A rebuilt bundle ships each
+`scripts/voice-library/sync_library.py`). A rebuilt bundle shipped each
 voice's embedding (`voice_cache/<key>.emb`, computed from the recording by
 that bundle's encoder, so it carries the recording's licence and the
 weights'), and a WAV only for its default voice. The rebuilt bundles drop
@@ -138,7 +146,7 @@ the three VCTK files. Alba stays in English and Kyutai's six languages
 (its consent question is with Max). The table below describes the v27
 bundle and the #68 language bundles built from it.
 
-**Since #203 (engines release v35, staged)** the voices leave the bundles:
+**Since #203 (engines release v35, 1.4.0)** the voices leave the bundles:
 the APK carries each voice once, as a shared latent
 (`assets/pocket-voices/latents.bin`, made by
 `scripts/voice-library/build_latents.py`: the recording through Pocket's Mimi
@@ -291,9 +299,13 @@ Pocket's). Downloaded like the others (release `v32`,
 
 ### Japanese — takuma104/pocket-tts-ja-cc (CC-BY-4.0)
 
-- **Files:** all six from the Japanese checkpoint, including its own
-  `mimi_decoder_dyncache.onnx`: takuma104 fine-tuned the Mimi decoder, so
-  the English decoder can't stand in.
+- **Files (v35):** all from the Japanese checkpoint:
+  `flow_lm_main_int8_dyncache.onnx`, `flow_lm_flow.onnx`,
+  `text_conditioner.onnx`, `bos_before_voice.npy`, `tokenizer.model`,
+  `speaker_proj.npy` (its Mimi encoder's speaker projection; up to v34 the
+  whole `mimi_encoder.onnx`) and its own `mimi_decoder_dyncache.onnx`:
+  takuma104 fine-tuned the Mimi decoder, so the English decoder can't stand
+  in.
 - **Upstream:** https://huggingface.co/takuma104/pocket-tts-ja-cc at
   revision `6bfc869a67f0a58fef45349d7f24c741c7ebb58c` (the `japanese`
   6-layer model; README read 2026-11-10). Not the CC-BY-NC sibling

@@ -106,12 +106,21 @@ KEY = re.compile(r"^[a-z0-9_]+$")
 SHA = re.compile(r"^[0-9a-f]{64}$")
 LANG = re.compile(r"^[a-z]{2,3}$")
 REGION = re.compile(r"^([A-Z]{2}|[0-9]{3})$")
+# A clip path names the machine its file is on: "<host>:~/datasets/...". data-curator writes the heavy-work box's
+# own name; the repo writes the neutral BUILD_HOST in its place (library.json, config.json).
+HOST_PATH = re.compile(r"^[a-z][a-z0-9-]*:(?=~?/)")
+BUILD_HOST = "build-host:"
 
 
 def check(ok, message):
     """A guard that `python -O` can't skip, unlike assert."""
     if not ok:
         sys.exit(message)
+
+
+def on_build_host(clip_path):
+    """data-curator's '<its host>:~/datasets/...' as the repo writes it: 'build-host:~/datasets/...'."""
+    return HOST_PATH.sub(BUILD_HOST, clip_path, count=1) if isinstance(clip_path, str) else clip_path
 
 
 def kt(s):
@@ -163,7 +172,7 @@ def refusals(m, config, consent, rows, held=False):
         out.append(f"{key}: no entry in library/consent.json for its record {m['record']}; data-curator adds one before it ships")
     if not SHA.match(m.get("sha256") or ""):
         out.append(f"{key}: bad sha256")
-    if not str(m.get("clip_path")).startswith("build-host:"):
+    if not str(m.get("clip_path")).startswith(BUILD_HOST):
         out.append(f"{key}: clip_path {m.get('clip_path')!r}")
     if not isinstance(m.get("duration_s"), (int, float)):
         out.append(f"{key}: no duration_s")
@@ -332,7 +341,7 @@ def main():
         check(set(pin) == {"clip_path", "sha256", "duration_s", "note"},
               f"recording_overrides {key}: needs exactly clip_path, sha256, duration_s and note")
         check(SHA.match(pin["sha256"]), f"recording_overrides {key}: bad sha256")
-        check(pin["clip_path"].startswith("build-host:"), f"recording_overrides {key}: clip_path {pin['clip_path']!r}")
+        check(pin["clip_path"].startswith(BUILD_HOST), f"recording_overrides {key}: clip_path {pin['clip_path']!r}")
         check(isinstance(pin["duration_s"], (int, float)) and pin["duration_s"] > 0, f"recording_overrides {key}: bad duration_s")
         check(pin["note"].strip(), f"recording_overrides {key}: say in note why the pin exists")
     held = config.get("held", {})
@@ -354,6 +363,8 @@ def main():
     failed, held_now, unchosen, refused = [], [], 0, []   # failed: reasons; refused: the manifests behind them
     for f in sorted((lib / "voices").glob("*.json")):
         m = json.loads(f.read_text())
+        if "clip_path" in m:
+            m["clip_path"] = on_build_host(m["clip_path"])
         genders[m["key"]] = m["gender"]
         manifests[m["key"]] = m
     for key in sorted(new - set(manifests)):

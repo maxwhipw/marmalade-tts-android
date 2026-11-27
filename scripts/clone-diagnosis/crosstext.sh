@@ -12,7 +12,7 @@ set -euo pipefail
 VOICES=$(realpath "$1"); HUB_OUT=$(realpath -m "$2"); shift 2
 STEPS=${*:-render prefill score}
 REPO=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
-HOST=${C239_HOST:-build-host}
+HOST=${C239_HOST:-${BUILD_HOST:?set BUILD_HOST to the heavy-work box ssh name}}
 WORK=${C239_WORK:-build/tts/c239-work}          # relative to the box's home
 BUNDLES=${VOICE_ROSTER_BUNDLES:-$HOME/coding/scratch/c203/release}
 ENCODER=${C239_ENCODER:-$HOME/coding/scratch/c187/release/pocket-tts-en-v2026_11.tar.gz}

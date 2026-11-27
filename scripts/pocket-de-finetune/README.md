@@ -10,7 +10,7 @@ rebuilds byte for byte from Kyutai's released German 6L: the recipe check. The G
 Heavy-work box only, after the gatekeeper's GO, inside `flock -o ~/.cache/tts-heavy.lock`:
 
 ```
-rsync scripts/ to build-host:~/build/tts/c261-work/repo/scripts/, and app/src/main/assets/pocket-voices/latents.bin to
+rsync scripts/ to the heavy-work box's ~/build/tts/c261-work/repo/scripts/, and app/src/main/assets/pocket-voices/latents.bin to
       the same path under repo/ (the APK voices)
 rsync the shipped pocket-tts-de-v2026_11b.tar.gz (hub: ~/coding/scratch/c203/release/) to c261-work/
 rsync v27's mimi_decoder_dyncache.onnx and mimi_encoder.onnx (hub: ~/coding/scratch/pocket-v27-38/v27-tree/pocket-tts-en/)

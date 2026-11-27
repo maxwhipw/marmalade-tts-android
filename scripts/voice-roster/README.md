@@ -37,6 +37,7 @@ by the plan; only the pairs it touches are rendered and scored again.
 
 ```bash
 cd ~/coding/marmalade-tts-android            # a checkout of main, on the hub
+export BUILD_HOST=<heavy-work box>       # its ssh name (or VOICE_ROSTER_HOST); every remote script reads it
 scripts/voice-roster/run.sh --dry-run        # "N renders in the plan, M to render"
 # clear the run with the heavy-work box's gatekeeper (say M renders + scoring), then:
 scripts/voice-roster/run.sh
@@ -56,8 +57,8 @@ Places (environment variables override them):
 
 | what | default | notes |
 |---|---|---|
-| render + score cache | `build-host:~/build/tts/voice-roster-cache/` | **keep it**: `renders/<key>.wav+json`, `scores/<model>/<key>.json`, `opus/` |
-| scratch | `build-host:~/build/tts/voice-roster-work/` (`VOICE_ROSTER_WORK`) | archives, unpacked downloads, venv; delete after a run (venv: `uv pip freeze --python venv/bin/python` first if you changed it) |
+| render + score cache | `~/build/tts/voice-roster-cache/` on the box | **keep it**: `renders/<key>.wav+json`, `scores/<model>/<key>.json`, `opus/` |
+| scratch | `~/build/tts/voice-roster-work/` on the box (`VOICE_ROSTER_WORK`) | archives, unpacked downloads, venv; delete after a run (venv: `uv pip freeze --python venv/bin/python` first if you changed it) |
 | loudness (for #228) | `docs/design/voice-roster-lab/loudness.json` in the main checkout | `engines.<id>.all/offered`: median, p10, p90, quietest, loudest, range, highest true peak, voices over −1 dBTP; `voices.<key>.<engine>`: lufs, true_peak |
 | download archives | `~/coding/scratch/c203/release`, `c219/bundles`, `c187/release` on the hub (`VOICE_ROSTER_BUNDLES`) | checked against the catalog's sha256 |
 | hub plan | `~/.cache/voice-roster/plan.json` | |

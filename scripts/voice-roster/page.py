@@ -8,7 +8,7 @@ verdicts save to the labs state API, key `voice-roster` (~/labs/_state/voice-ros
 Voices whose data-curator manifest licence can't ship (#254, scripts/voice-library/licences.py:
 share-alike, non-commercial or no-derivatives) are written into the page, which leaves them out, so a
 page rebuilt on an older results.json drops them without a rerun. Max's verdicts on them stay in the
-state file. Other `blocked` voices stay listed (Max keeps likely-minor voices like Mary visible).
+state file. Other `blocked` voices stay listed (Max keeps voices he ruled out, like Mary, visible).
 
 usage: page.py RESULTS_JSON OUT_HTML [LIBRARY]   (LIBRARY: data-curator's library/, the default below)
 """

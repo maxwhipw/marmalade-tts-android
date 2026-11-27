@@ -9,12 +9,19 @@ usage: make_specs.py <out dir> <engine>=<voice>[:ref],... ...   (":ref" = no hel
 """
 import csv
 import json
+import re
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 LAB = Path.home() / "coding/marmalade-tts-android/docs/design/native-voices-lab"
 DC = Path.home() / "coding/data-curator"
+HOST_PATH = re.compile(r"^[a-z][a-z0-9-]*:~?/")   # data-curator's "<host>:~/datasets/..."
+
+
+def host_path(row):
+    """A heldout.tsv row's clip: its "<host>_path" column, named after the machine the file is on."""
+    return next(v for k, v in row.items() if k and k.endswith("_path"))
 
 
 def main():
@@ -29,12 +36,12 @@ def main():
     cands = {}
     for line in open(DC / "research/voice-search-candidates-2026-11.tsv", encoding="utf-8"):
         f = line.rstrip("\n").split("\t")
-        if len(f) > 5 and f[5].startswith("build-host:"):
+        if len(f) > 5 and HOST_PATH.match(f[5]):
             cands[f[0]] = f[5]
     held = {}
     for r in csv.DictReader(open(DC / "library/heldout.tsv", encoding="utf-8"), delimiter="\t"):
         k, _, pair = r["key"].partition("~")
-        held.setdefault(k, []).append({"id": pair or "main", "path": r["host_path"].split(":", 1)[1]})
+        held.setdefault(k, []).append({"id": pair or "main", "path": host_path(r).split(":", 1)[1]})
     latents = json.loads((REPO / "scripts/voice-library/latents.json").read_text())["voices"]
     sw = json.loads((LAB / "same-words.json").read_text())["voices"]
     sw = sw if isinstance(sw, dict) else {x["key"]: x for x in sw}

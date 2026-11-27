@@ -7,7 +7,7 @@ Builds a **lab-only** Japanese Pocket engine download from data-curator #154's f
 Heavy-work box only, after the gatekeeper's GO, inside `flock -o ~/.cache/tts-heavy.lock`:
 
 ```
-rsync scripts/ to build-host:~/build/tts/c258-work/repo/scripts/   # and the shipped archive to c258-work/
+rsync scripts/ to the heavy-work box's ~/build/tts/c258-work/repo/scripts/   # and the shipped archive to c258-work/
 rsync <a pocket-tts-onnx-export clone at b25d4a7 + the diff> to c258-work/exporter/
                     # GitHub asked for credentials on 2026-11-23; the hub's ~/coding/scratch/pocket-langs-68/tools/ clone was used
 run.sh all          # or stages in order: run.sh setup base convert ft parity guard score

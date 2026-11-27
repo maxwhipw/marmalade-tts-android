@@ -72,9 +72,9 @@ its entry here in the same change.
   samples' `render.py prune`).
 - **Blocked voice.** A voice data-curator marks `blocked`: it is never
   added. Every share-alike or copyleft voice is one (Max's ruling, 2026-11-21,
-  #253), as are voices ruled out for other reasons (Mary, likely a minor,
-  who the labs still show, marked, and who the app still ships as a held
-  voice until a replacement is picked). A licence that can't ship (share-alike,
+  #253), as are voices ruled out for other reasons (Mary, by Max on
+  2026-11-18, who the labs still show, marked, and who the app still ships
+  as a held voice until a replacement is picked). A licence that can't ship (share-alike,
   non-commercial by the commercial-use practice, or no-derivatives, #254)
   also keeps a voice off the labs. Code: `scripts/voice-library/licences.py`,
   `ShareAlikeVoicesTest`.

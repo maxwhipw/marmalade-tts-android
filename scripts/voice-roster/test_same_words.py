@@ -50,8 +50,16 @@ class SweepTest(unittest.TestCase):
         self.assertEqual(SW.sweep_sets("en"), [])
         self.assertEqual(SW.sweep_sets("ja", "kurage"), ["max-asked"])
         self.assertEqual(SW.sweep_sets("es", "kurage"), ["spanish", "max-asked"])
-        self.assertEqual(SW.sweep_sets(None, "max-b2-26"), ["max-asked"])  # a character card (Max, 2026-11-21)
         self.assertEqual(SW.sweep_sets("de", "ramone"), [])
+
+    def test_a_character_take_asks_for_the_sweep_in_characters_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "take.wav").write_bytes(b"x")
+            chars = [{"key": f"c{n}", "name": f"C{n}", "native": "ja", "audio": {"original": "take.wav"}} for n in (1, 2)]
+            chars[0]["sweep"] = "max-asked"
+            out = SW.character_entries(chars, tmp, "/in", ENGINES, {})
+        self.assertEqual([e["sets"] for e in out], [["max-asked"], []])
+        self.assertEqual(out[0]["temperatures"], list(SW.SWEEP))
         sw = SW.shortlist_sweep([SW.entry("kerstin", "app", "K", "de", "de", {}, ENGINES, None),
                                  SW.entry("kerstin~pair1", "app", "K", "de", "de", {}, ENGINES, None),
                                  SW.entry("rita", "app", "R", "es", "es", {}, ENGINES, None, sets=SW.sweep_sets("es"))],
@@ -67,13 +75,13 @@ class HeldOutTest(unittest.TestCase):
     def test_tsv(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "heldout.tsv"
-            p.write_text("key\thost_path\ttranscript\ttranscript_source\tutterance_id\tsha256\tduration_s\n"
-                         "kerstin\tbuild-host:~/x/k2.flac\tHallo Welt.\tdataset metadata.csv\tu2\tab\t4.1\n"
-                         "alba\tbuild-host:~/x/a.wav\t\t\tu9\tcd\t6.0\n")
+            p.write_text("key\tbox_path\ttranscript\ttranscript_source\tutterance_id\tsha256\tduration_s\n"
+                         "kerstin\tcurator-box:~/x/k2.flac\tHallo Welt.\tdataset metadata.csv\tu2\tab\t4.1\n"
+                         "alba\tcurator-box:~/x/a.wav\t\t\tu9\tcd\t6.0\n")
             rows = SW.read_heldout(p)
         o = SW.heldout_original(rows["kerstin"])
         self.assertEqual((o["path"], o["text"], o["utterance"], o["held_out"], o["sha256"]),
-                         ("build-host:~/x/k2.flac", "Hallo Welt.", "u2", True, "ab"))
+                         ("curator-box:~/x/k2.flac", "Hallo Welt.", "u2", True, "ab"))
         self.assertIsNone(SW.heldout_original(rows["alba"])["text"])        # empty = ASR it
         self.assertEqual(SW.read_heldout(Path("/nonexistent/heldout.tsv")), {})
 
@@ -303,32 +311,32 @@ class CandidateTest(unittest.TestCase):
             lib = Path(d) / "library"
             (lib / "voices").mkdir(parents=True)
             (lib / "voices/aru_09.json").write_text(json.dumps(
-                {"clip_path": "build-host:~/ds/aru_09.wav", "sha256": "f" * 64, "accent": "en-GB", "gender": "female"}))
+                {"clip_path": "curator-box:~/ds/aru_09.wav", "sha256": "f" * 64, "accent": "en-GB", "gender": "female"}))
             (lib / "voices/scf_02484.json").write_text(json.dumps(
-                {"clip_path": "build-host:~/ds/scf.wav", "sha256": "e" * 64, "status": "blocked", "licence": "CC BY-SA 4.0"}))
+                {"clip_path": "curator-box:~/ds/scf.wav", "sha256": "e" * 64, "status": "blocked", "licence": "CC BY-SA 4.0"}))
             (lib / "voices/judith.json").write_text(json.dumps(
-                {"clip_path": "build-host:~/ds/judith.wav", "sha256": "d" * 64, "license": "CC BY-NC-SA 4.0"}))
-            (lib / "voices/kid_01.json").write_text(json.dumps(
-                {"clip_path": "build-host:~/ds/kid.wav", "sha256": "c" * 64, "status": "blocked", "licence": "CC0 1.0",
-                 "status_note": "Likely a minor"}))
+                {"clip_path": "curator-box:~/ds/judith.wav", "sha256": "d" * 64, "license": "CC BY-NC-SA 4.0"}))
+            (lib / "voices/held_01.json").write_text(json.dumps(
+                {"clip_path": "curator-box:~/ds/held.wav", "sha256": "c" * 64, "status": "blocked", "licence": "CC0 1.0",
+                 "status_note": "Ruled out by Max"}))
             tsv = Path(d) / "c.tsv"
             tsv.write_text("key\tlanguage\tgender\tconsent\tstatus\tclip_path\trecord\twhy\n"
-                           "aru_09\ten\tfemale\tR\tpending-max\tbuild-host:~/ds/aru_09.wav\tliverpool-aru\tx\n"
+                           "aru_09\ten\tfemale\tR\tpending-max\tcurator-box:~/ds/aru_09.wav\tliverpool-aru\tx\n"
                            "annika\tde\tfemale\tdesigned\tpending-max\t\tgradium-phonon-voices\tx\n"
                            "pavoque\tde\tmale\tB\tpending-max\t\tdfki\tx\n"
-                           "louis\ten\tmale\tA\tready\tbuild-host:~/l.wav\tkyutai\tx\n"
-                           "scf_02484\ten\tfemale\tA\tready\tbuild-host:~/ds/scf.wav\tgoogle\tx\n"
-                           "judith\tfr\tfemale\tA\tpending-max\tbuild-host:~/ds/judith.wav\tmarytts\tx\n"
-                           "kid_01\ten\tfemale\tA\tblocked\tbuild-host:~/ds/kid.wav\tkyutai\tx\n")
+                           "louis\ten\tmale\tA\tready\tcurator-box:~/l.wav\tkyutai\tx\n"
+                           "scf_02484\ten\tfemale\tA\tready\tcurator-box:~/ds/scf.wav\tgoogle\tx\n"
+                           "judith\tfr\tfemale\tA\tpending-max\tcurator-box:~/ds/judith.wav\tmarytts\tx\n"
+                           "held_01\ten\tfemale\tA\tblocked\tcurator-box:~/ds/held.wav\tkyutai\tx\n")
             out = SW.candidate_entries([tsv, Path(d) / "missing.tsv"], lib, ENGINES, {}, {}, {"louis"})
         by = {e["key"]: e for e in out}
         # pavoque excluded, louis on the lab; scf_02484 (BY-SA) and judith (NC-SA, `license`) can't ship (#254);
-        # kid_01 is blocked for another reason and stays (the lab marks likely minors)
-        self.assertEqual(set(by), {"aru_09", "annika", "kid_01"})
+        # held_01 is blocked for another reason and stays (the lab marks voices Max ruled out)
+        self.assertEqual(set(by), {"aru_09", "annika", "held_01"})
         a = by["aru_09"]
         self.assertEqual((a["group"], a["candidate"], a["language"], a["gender"], a["engine"], a["temperatures"]),
                          ("candidate", True, "en-GB", "female", "en", [0.3]))
-        self.assertEqual(a["voice"], {"key": "aru_09", "latent": None, "clip": {"path": "build-host:~/ds/aru_09.wav", "sha256": "f" * 64}})
+        self.assertEqual(a["voice"], {"key": "aru_09", "latent": None, "clip": {"path": "curator-box:~/ds/aru_09.wav", "sha256": "f" * 64}})
         self.assertIn("designed", by["annika"]["skipped"])
         self.assertEqual(by["annika"]["engine"], "de")
 
@@ -356,11 +364,11 @@ class PairTest(unittest.TestCase):
     def test_entries(self):
         with tempfile.TemporaryDirectory() as d:
             tsv = Path(d) / "h.tsv"
-            tsv.write_text("key\thost_path\ttranscript\ttranscript_source\tutterance_id\tsha256\tduration_s\n"
-                           "aru_03~pair3\tbuild-host:~/h/aru_03__b.wav\tThird take.\tdataset\tb\t" + "b" * 64 + "\t3\n"
-                           "aru_03~pair2\tbuild-host:~/h/aru_03__a.wav\tSecond take.\tdataset\ta\t" + "a" * 64 + "\t3\n"
+            tsv.write_text("key\tbox_path\ttranscript\ttranscript_source\tutterance_id\tsha256\tduration_s\n"
+                           "aru_03~pair3\tcurator-box:~/h/aru_03__b.wav\tThird take.\tdataset\tb\t" + "b" * 64 + "\t3\n"
+                           "aru_03~pair2\tcurator-box:~/h/aru_03__a.wav\tSecond take.\tdataset\ta\t" + "a" * 64 + "\t3\n"
                            "aru_03~pair4\tskip: too short\t\t\t\t\t\n"
-                           "gone~pair2\tbuild-host:~/h/gone.wav\tX.\tdataset\tg\t" + "g" * 64 + "\t3\n")
+                           "gone~pair2\tcurator-box:~/h/gone.wav\tX.\tdataset\tg\t" + "g" * 64 + "\t3\n")
             heldout = SW.read_heldout(tsv)
         voice = {"key": "aru_03", "latent": None, "clip": {"path": "ref.wav", "sha256": "r"}}
         base = SW.entry("aru_03", "candidate", "A", "en", "en", voice, ENGINES, SW.same_clip_original(voice["clip"], "ref"))
@@ -372,7 +380,7 @@ class PairTest(unittest.TestCase):
         a, b = out
         self.assertIs(a["voice"], voice)                         # the clone comes from the usual reference
         self.assertEqual((a["engine"], a["temperatures"], a["original"]["held_out"], a["original"]["text"],
-                          a["original"]["path"]), ("en", [0.3], True, "Second take.", "build-host:~/h/aru_03__a.wav"))
+                          a["original"]["path"]), ("en", [0.3], True, "Second take.", "curator-box:~/h/aru_03__a.wav"))
         self.assertEqual(b["original"]["text"], "Third take, fixed.")
         self.assertEqual(base["original"]["held_out"], False)
 
@@ -399,18 +407,18 @@ class AltTest(unittest.TestCase):
     def test_refs(self):
         with tempfile.TemporaryDirectory() as d:
             tsv = Path(d) / "r.tsv"
-            tsv.write_text("key\thost_path\ttranscript\ttranscript_source\tutterance_id\tsha256\tduration_s\n"
-                           "kerstin~ref3\tbuild-host:~/k/refs-candidates/b.wav\tZwei.\tdataset\tb\t" + "b" * 64 + "\t11.5\n"
-                           "kerstin~ref2\tbuild-host:~/k/refs-candidates/a.wav\tEins.\tdataset\ta\t" + "a" * 64 + "\t9\n"
+            tsv.write_text("key\tbox_path\ttranscript\ttranscript_source\tutterance_id\tsha256\tduration_s\n"
+                           "kerstin~ref3\tcurator-box:~/k/refs-candidates/b.wav\tZwei.\tdataset\tb\t" + "b" * 64 + "\t11.5\n"
+                           "kerstin~ref2\tcurator-box:~/k/refs-candidates/a.wav\tEins.\tdataset\ta\t" + "a" * 64 + "\t9\n"
                            "kerstin~ref4\tskip: too noisy\t\t\t\t\t\n"
-                           "kerstin\tbuild-host:~/k/refs/kerstin.wav\tX.\tdataset\tk\t" + "k" * 64 + "\t10\n")
+                           "kerstin\tcurator-box:~/k/refs/kerstin.wav\tX.\tdataset\tk\t" + "k" * 64 + "\t10\n")
             refs = SW.read_heldout(tsv)
         base = self.base()
         out = SW.ref_entries([base, SW.entry("gone", "app", "G", "de", "de", base["voice"], ENGINES, None, skipped="x")], refs)
         self.assertEqual([(e["key"], e["alt_of"], e["alt"]["n"]) for e in out], [("kerstin~ref2", "kerstin", 2), ("kerstin~ref3", "kerstin", 3)])
         a = out[0]
         # cloned from the alternative clip (through the encoder), reading the card's words against its original
-        self.assertEqual(a["voice"], {"key": "kerstin", "latent": None, "clip": {"path": "build-host:~/k/refs-candidates/a.wav", "sha256": "a" * 64}})
+        self.assertEqual(a["voice"], {"key": "kerstin", "latent": None, "clip": {"path": "curator-box:~/k/refs-candidates/a.wav", "sha256": "a" * 64}})
         self.assertEqual((a["original"], a["engine"], a["temperatures"], a["group"]), (base["original"], "de", [0.3], "app"))
         self.assertIsNot(a["original"], base["original"])
         self.assertEqual(a["alt"]["clip"]["text"], "Eins.")
@@ -460,7 +468,7 @@ class AltTest(unittest.TestCase):
         p2.update(pair_of="kerstin", pair=2)
         gone = SW.entry("kerstin~pair3", "app", "K", "de", "de", base["voice"], ENGINES, None, skipped="x")
         gone.update(pair_of="kerstin", pair=3)
-        refs = {"kerstin~ref2": {"host_path": "build-host:~/r2.wav", "sha256": "r2", "transcript": "U."}}
+        refs = {"kerstin~ref2": {"box_path": "curator-box:~/r2.wav", "sha256": "r2", "transcript": "U."}}
         main, rp = SW.ref_entries([base, p2, gone], refs)
         self.assertEqual((rp["key"], rp["alt_of"], rp["alt"]["n"], rp["alt"]["pair"]), ("kerstin~ref2~pair2", "kerstin", 2, 2))
         self.assertEqual((rp["voice"], rp["original"]["text"]), (main["voice"], "Zweiter Satz."))
@@ -477,7 +485,7 @@ class AltTest(unittest.TestCase):
             x = SW.entry(f"kerstin~pair{n}", "app", "K", "de", "de", base["voice"], ENGINES, {**base["original"], "text": f"S{n}."})
             x.update(pair_of="kerstin", pair=n)
             ps.append(x)
-        refs = {f"kerstin~ref{n}": {"host_path": f"build-host:~/r{n}.wav", "sha256": f"r{n}"} for n in (2, 8)}
+        refs = {f"kerstin~ref{n}": {"box_path": f"curator-box:~/r{n}.wav", "sha256": f"r{n}"} for n in (2, 8)}
         with mock.patch.dict(SW.LATE_PAIRS_ONLY, {"kerstin": {"kerstin~ref8"}}):
             keys = [e["key"] for e in SW.ref_entries([base] + ps, refs)]
         self.assertEqual(keys, ["kerstin~ref2", "kerstin~ref2~pair2", "kerstin~ref8", "kerstin~ref8~pair2", "kerstin~ref8~pair4"])
@@ -485,9 +493,9 @@ class AltTest(unittest.TestCase):
     def test_ref_label_and_sweep(self):
         """A lab-side variant row's label rides on the alt; REF_SWEEP-style keys sweep only that ref row."""
         base = self.base()
-        refs = {"kerstin~ref101": {"host_path": "build-host:~/v.wav", "sha256": "v", "transcript": "T.",
+        refs = {"kerstin~ref101": {"box_path": "curator-box:~/v.wav", "sha256": "v", "transcript": "T.",
                                    "label": "ref 4 + high-pass"},
-                "kerstin~ref2": {"host_path": "build-host:~/r2.wav", "sha256": "r2", "transcript": "U."}}
+                "kerstin~ref2": {"box_path": "curator-box:~/r2.wav", "sha256": "r2", "transcript": "U."}}
         alts = SW.ref_entries([base], refs)
         by = {e["key"]: e for e in alts}
         self.assertEqual(by["kerstin~ref101"]["alt"]["label"], "ref 4 + high-pass")
@@ -597,9 +605,9 @@ class ExportTest(unittest.TestCase):
                                    {"excerpt": {"end": 2.0, "cut": [0.5, 0.8], "text": "Hello.", "note": "first sentence"}})
             cand = SW.entry("c", "candidate", "C", "en", "en", voice("ref"), ENGINES, None, skipped="no clip")
             cand.update(candidate=True, language="de-DE", gender="female", record="r")
-            pr = SW.pair_entries([w], {"w~pair2": {"host_path": str(d / "other2.wav"), "sha256": clips["other2"],
+            pr = SW.pair_entries([w], {"w~pair2": {"box_path": str(d / "other2.wav"), "sha256": clips["other2"],
                                                    "transcript": "Second recording."}}, {})
-            alts = SW.ref_entries([w] + pr, {"w~ref2": {"host_path": str(d / "recut.wav"), "sha256": clips["recut"],
+            alts = SW.ref_entries([w] + pr, {"w~ref2": {"box_path": str(d / "recut.wav"), "sha256": clips["recut"],
                                                    "transcript": "Hello again.", "utterance_id": "u2", "duration_s": "9.5"}})
             lw = {**w, "key": "lw", "group": "app", "voice": {"key": "lw", "latent": {"sha256": "l"}, "clip": None}}
             with mock.patch.dict(SW.PUSH_VOICES, {"lw": 1.5}):

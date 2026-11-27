@@ -62,7 +62,8 @@ SWEEP = (0.3, 0.5, 0.7, 1.0)
 SWEEP_LANGS = {"es": "spanish", "pt": "portuguese"}
 # Single voices Max asked to hear at each temperature (2026-11-19: Kurage he's unsure of; Ramone gets close).
 # Kept here so a rerun's export keeps their clips (lab-only additions were wiped by an export once).
-SWEEP_VOICES = {"kurage": "max-asked", "max-b2-26": "max-asked"}  # ramone left the lab (Max, 2026-11-21)
+# A character take asks for the sweep in the lab's characters.json ("sweep": "max-asked"): its keys stay in-house.
+SWEEP_VOICES = {"kurage": "max-asked"}  # ramone left the lab (Max, 2026-11-21)
 # 1.4.0 shortlist (Max, 2026-11-21): every candidate at each temperature, so he can pick the level closest to
 # its speaker (#232 locks each shipped voice to that level). The shortlist lab's build writes the keys.
 SHORTLIST_SWEEP = "shortlist-lab/sweep.json"
@@ -125,9 +126,14 @@ def read_heldout(path):
     return out
 
 
+def row_path(row):
+    """A held-out row's file: its "path", or data-curator's "<host>_path" (named after the machine it's on)."""
+    return row.get("path") or next((v for k, v in row.items() if k.endswith("_path") and v), None)
+
+
 def heldout_original(row):
     """A held-out row -> the plan's original, or None if data-curator marked it skip / gave no file."""
-    path = row.get("path") or row.get("host_path")
+    path = row_path(row)
     if not path or path.lower().startswith("skip") or (row.get("skip") or "").strip():
         return None
     return {"path": path, "sha256": row.get("sha256") or None, "held_out": True,
@@ -272,7 +278,7 @@ def character_entries(chars, lab, remote_inputs, engines, overrides):
         voice = {"key": c["key"], "latent": None, "clip": clip}
         original = same_clip_original(clip, "Max's character take (the clone's reference)")
         e = entry(c["key"], "character", c["name"], c["native"], c["native"], voice, engines, original,
-                  sets=sweep_sets(None, c["key"]))
+                  sets=sweep_sets(None, c["key"]) + ([c["sweep"]] if c.get("sweep") else []))
         out.append(apply_overrides(e, overrides.get(c["key"])))
     return out
 
@@ -432,7 +438,7 @@ def ref_entries(entries, refs):
     for e in filter(alt_base, entries):
         for n, k in sorted((n, k) for k in refs if (n := ref_number(k, e["key"])) is not None):
             r = refs[k]
-            path = r.get("host_path") or r.get("path")
+            path = row_path(r)
             if not path or path.lower().startswith("skip") or not r.get("sha256") or (r.get("skip") or "").strip():
                 continue
             clip = {"path": path, "sha256": r["sha256"]}

@@ -70,7 +70,7 @@ def sha256(path):
 
 def local(clip_path):
     host, _, path = clip_path.partition(":")
-    check(host == \"build-host\", f"clip_path {clip_path!r} isn't on the build machine")
+    check(host == "build-host", f"clip_path {clip_path!r} isn't on the build machine (build-host:)")
     return Path(os.path.expanduser(path))
 
 
