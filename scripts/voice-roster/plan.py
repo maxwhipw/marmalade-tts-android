@@ -31,7 +31,9 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "voice-library"))
+sys.path.insert(0, str(HERE.parent))
 import cache  # noqa: E402
+import hidden_languages  # noqa: E402
 import pocketpcm  # noqa: E402
 from licences import restricted  # noqa: E402
 
@@ -75,6 +77,8 @@ def only_voice_keys(src):
 
 
 ONLY_VOICE_KEYS = only_voice_keys((KOTLIN / "data/PocketLanguages.kt").read_text())
+# Languages the app hides for now (#264, HiddenLanguages.kt: Hindi, Chinese): their engine offers nothing.
+HIDDEN_LANGUAGES = hidden_languages.codes(ROOT)
 
 
 def small_pocket(src):
@@ -201,8 +205,9 @@ def build_voices(library, config, latents, manifests, names, langs):
 def offered(voice, engine, config):
     """Does the app offer this voice on this engine today (SharedVoices.forEngine, SmallPocket.voices)? Only
     the engine of the language its clip is recorded in (#259, the app's SharedVoices.offers), unless that language
-    offers only some of its voices for now (#261, ONLY_VOICE_KEYS: German, Thorsten alone), and no withheld voice."""
-    if voice["key"] in config.get("withheld", {}):
+    offers only some of its voices for now (#261, ONLY_VOICE_KEYS: German, Thorsten alone), and no withheld voice
+    nor any voice on a hidden language's engine (#264, HIDDEN_LANGUAGES: Hindi)."""
+    if voice["key"] in config.get("withheld", {}) or engine["lang"] in HIDDEN_LANGUAGES:
         return False
     if engine["id"] == "en-small":
         # English Pocket's offered voices that have a shared latent.

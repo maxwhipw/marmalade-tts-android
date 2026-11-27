@@ -31,10 +31,14 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 import wave
 from dataclasses import dataclass, field
 from html import escape
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import hidden_languages  # noqa: E402
 
 SPEEDS = [1.0, 1.25, 1.5, 2.0]
 
@@ -79,6 +83,9 @@ def pocket_short_openings(repo: Path) -> set[str]:
 
 
 POCKET_LANGUAGES = pocket_languages(Path(__file__).resolve().parents[2])
+HIDDEN_LANGUAGES = hidden_languages.codes(Path(__file__).resolve().parents[2])
+# The Pocket language engines the app offers: not a hidden language's (#264, HiddenLanguages.kt: Hindi).
+OFFERED_POCKET_LANGUAGES = {e: code for e, code in POCKET_LANGUAGES.items() if code not in HIDDEN_LANGUAGES}
 POCKET_SHORT_OPENINGS = pocket_short_openings(Path(__file__).resolve().parents[2])
 
 # The language each engine's text is in (sentences.tsv `speed:<lang>`; smoke
@@ -106,7 +113,7 @@ def text_language(engine: str, voice: str | None = None) -> str:
 SPEED_VOICES = {
     # Not Mary: the app's default voice is spoken by the primary alias (routing.py).
     "pocket-tts-en-v2026_04": "pocket-tts-en-v2026_04:alba",
-    **pocket_default_voices(Path(__file__).resolve().parents[2]),
+    **{e: v for e, v in pocket_default_voices(Path(__file__).resolve().parents[2]).items() if e in OFFERED_POCKET_LANGUAGES},
 }
 
 # A gap in the replayed audio shorter than this is jitter the audio buffer
@@ -345,10 +352,12 @@ def read_warning_model(repo: Path) -> WarningModel:
 
 
 def released_vits_packs(repo: Path) -> list[str]:
-    """Ids of the VITS packs ordinary users can install (VoicePack.released)."""
+    """Ids of the VITS packs ordinary users can install (VoicePack.released), minus a hidden
+    language's (#264, HiddenLanguages.kt: Chaowen)."""
     src = (repo / "app/src/main/java/app/marmalade/tts/install/VoicePackCatalog.kt").read_text()
+    hidden, languages = hidden_languages.codes(repo), vits_pack_languages(repo)
     return [m.group(1) for m in re.finditer(r'VoicePack\(\s*id = "([\w.-]+)",(?:(?!VoicePack\().)*?released = true',
-                                            src, re.S)]
+                                            src, re.S) if languages.get(m.group(1)) not in hidden]
 
 
 def judge(row: SpeedRow, model: WarningModel, length_at_1x_ms: float | None, baseline: dict | None) -> None:
