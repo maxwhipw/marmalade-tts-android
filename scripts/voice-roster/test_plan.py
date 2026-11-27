@@ -94,6 +94,11 @@ class VoicesTest(unittest.TestCase):
         self.assertEqual(P.ONLY_VOICE_KEYS, {"de": {"thorsten"}})
         self.assertTrue(off("thorsten", "de"))
         self.assertFalse(off("kerstin", "de"))
+        # Any layout parses, and an emptied table (every language back to all its voices) is no table error.
+        head = "    val ONLY_VOICE_KEYS: Map<String, Set<String>> ="
+        self.assertEqual(P.only_voice_keys(f'{head} mapOf("de" to setOf("thorsten", "kerstin"))\n\n    val x = 1'),
+                         {"de": {"thorsten", "kerstin"}})
+        self.assertEqual(P.only_voice_keys(f"{head} emptyMap()\n\n    /** next */"), {})
 
 
 class SentencesTest(unittest.TestCase):

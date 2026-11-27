@@ -68,7 +68,7 @@ def pocket_releases(src):
 
 def only_voice_keys(src):
     """language -> the only voice keys its engine offers for now, from PocketLanguages.kt's ONLY_VOICE_KEYS (#261)."""
-    table = re.search(r"ONLY_VOICE_KEYS: Map<String, Set<String>> = mapOf\((.*?)\n    \)", src, re.S)
+    table = re.search(r"ONLY_VOICE_KEYS: Map<String, Set<String>> =(.*?)(?:\n\s*\n|\Z)", src, re.S)  # to the blank line: any layout, emptyMap() too
     if table is None:
         raise SystemExit("PocketLanguages.kt has no ONLY_VOICE_KEYS table")
     return {m[0]: set(re.findall(r'"(\w+)"', m[1])) for m in re.findall(r'"(\w+)" to setOf\(([^)]*)\)', table.group(1))}
