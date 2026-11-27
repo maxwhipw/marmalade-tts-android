@@ -2,10 +2,14 @@ package app.marmalade.tts.data
 
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
+import android.os.LocaleList
 import android.provider.Settings
 import android.util.Log
 import android.view.accessibility.AccessibilityManager
+import app.marmalade.tts.data.db.VoiceMeta
+import app.marmalade.tts.service.MarmaladeTtsService
 import java.io.File
+import java.util.Locale
 
 /**
  * The 1.4.0 grace period for screen-reader users (#266, Max 2026-11-27).
@@ -21,9 +25,10 @@ import java.io.File
  *
  * **Decision point.** Start-up, once ([updateAtStart]): after Kitten Mini's
  * aliases move onto Kitten's ids and before any retirement or file deletion
- * runs. It looks at which Kitten/Kokoro voices an alias or the default voice
- * names ([decide]; an unset default is 1.3.x's Bella, [defaultVoiceAtUpdate],
- * and a kept one is then stored, since 1.4.0's unset default is Pocket's).
+ * runs. It looks at which Kitten/Kokoro voices an alias, the default voice
+ * or system TTS for one of the phone's languages names ([decide]; an unset
+ * default is 1.3.x's Bella, [defaultVoiceAtUpdate], and a kept one is then
+ * stored, since 1.4.0's unset default is Pocket's; system TTS: [systemVoices]).
  *
  * **Storage.** [STATE_FILE] in `filesDir`, one kept voice id per line. No
  * file: not decided yet (the first start of 1.4.0 hasn't got there). An
@@ -112,6 +117,20 @@ object ScreenReaderGrace {
         stored ?: KittenDirectVoiceCatalog.DEFAULT_VOICE_ID.takeIf {
             File(filesDir, "engines/${KittenDirectVoiceCatalog.ENGINE}").isDirectory
         }
+
+    /**
+     * The voices system TTS speaks for [locales] when no alias names one: the
+     * voice of [speakable] (the on-device voices this install advertises)
+     * [MarmaladeTtsService.localeDefaultVoice] picks for each language. A
+     * screen reader reading French through a Kokoro French voice nothing
+     * else names keeps it this way, and it stops counting once a voice
+     * system TTS prefers for that language (its Pocket) is installed.
+     */
+    fun systemVoices(locales: List<Locale>, speakable: List<VoiceMeta>): Set<String> =
+        locales.mapNotNullTo(LinkedHashSet()) { MarmaladeTtsService.localeDefaultVoice(it.language, it.country, speakable)?.id }
+
+    /** The phone's languages, most preferred first. */
+    fun phoneLocales(): List<Locale> = LocaleList.getAdjustedDefault().let { list -> List(list.size()) { list[it] } }
 
     /** What the phone says at the decision. */
     data class Phone(val screenReaderOn: Boolean, val marmaladeIsDefaultEngine: Boolean)

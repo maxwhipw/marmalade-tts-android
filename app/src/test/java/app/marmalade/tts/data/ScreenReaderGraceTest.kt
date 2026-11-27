@@ -4,6 +4,7 @@ import app.marmalade.tts.service.MarmaladeTtsService
 import app.marmalade.tts.data.db.VoiceMeta
 import java.io.File
 import java.nio.file.Files
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -96,6 +97,17 @@ class ScreenReaderGraceTest {
         files.withEngines(KittenDirectVoiceCatalog.ENGINE)
         assertEquals(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID, ScreenReaderGrace.defaultVoiceAtUpdate(null, files))
         assertEquals(leo, ScreenReaderGrace.defaultVoiceAtUpdate(leo, files))
+    }
+
+    @Test
+    fun `system TTS's voice for each phone language counts, until a voice it prefers is installed`() {
+        val siwisRow = KokoroDirectVoiceCatalog.voices.single { it.id == siwis }
+        val bellaRow = KittenDirectVoiceCatalog.voices.single { it.id == bella }
+        val locales = listOf(Locale.FRANCE, Locale.US)
+        assertEquals(setOf(siwis, bella), ScreenReaderGrace.systemVoices(locales, listOf(siwisRow, bellaRow)))
+        val pocketFrench = PocketLanguages.FRENCH.voices.first()
+        assertEquals(setOf(pocketFrench.id, bella), ScreenReaderGrace.systemVoices(locales, listOf(siwisRow, bellaRow, pocketFrench)))
+        assertEquals(emptySet<String>(), ScreenReaderGrace.systemVoices(listOf(Locale.JAPAN), listOf(siwisRow, bellaRow)))
     }
 
     @Test
