@@ -637,7 +637,7 @@ class RetiredEnginesTest {
     }
 
     @Test
-    fun `a held Hindi alias speaks nowhere: it maps onto Pocket Hindi, which isn't installed`() {
+    fun `a held Hindi alias speaks nowhere, mapped onto Pocket Hindi, which isn't installed`() {
         val files = kotlin.io.path.createTempDirectory("held").toFile()
         try {
             java.io.File(files, "engines/${PocketVoiceCatalog.ENGINE}").mkdirs()
