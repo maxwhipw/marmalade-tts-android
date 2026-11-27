@@ -25,6 +25,14 @@ class CatalogParsersTest(unittest.TestCase):
         self.assertRegex(tag, r"^v\d+$")
         self.assertEqual(rows, {k: (v["archive"], v["sha256"], v["size"]) for k, v in bundles.items()})
 
+    def test_latents_were_checked_against_every_download_projection(self):
+        """A new download (#261's German) needs build_latents.py rerun against its encoder, or check_pocket refuses it
+        at upload time."""
+        bundles = json.loads((HERE / "bundles.json").read_text())
+        checked = json.loads((HERE / "latents.json").read_text())["checked_against"]
+        self.assertEqual({k: v["speaker_projection_sha256"] for k, v in bundles.items()},
+                         {k: v["projection_sha256"] for k, v in checked.items()})
+
     def test_every_voice_pack_is_read(self):
         text = (INSTALL / "VoicePackCatalog.kt").read_text()
         tag, packs = pack_catalog(text)

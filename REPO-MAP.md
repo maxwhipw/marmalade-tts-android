@@ -1543,6 +1543,13 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
       Max's ear. Kerstin (drift check, 4 lines): 0.554 ONNX, 0.562 PyTorch,
       base 0.531. Endings: 0 of 768 desktop clips end within 30 dB of the clip
       (last 50 ms), against 2 and 4 of 32 in #192's trainer-end renders.
+      A new speaker projection also needs `latents.json`'s `checked_against`
+      entry: #261 ran `build_latents.py` with `--src` holding only the
+      fine-tune's export encoder (in a scratch copy; Kurage's clip pointed at
+      `kurage.prev.wav`, the recorded one), got `latents.bin` byte for byte,
+      and took German's entry and its `latent-golden.json` rows from that
+      run. `test_pre_upload_check.py` now fails when `bundles.json` and
+      `latents.json` disagree on a projection.
     - **Text** (`PocketLanguageText.prepare` before chunking, `.forModel`
       after, wired through `PocketEngine.modelText` at every
       `tokenizer.encode`): Hindi's tokenizer is Devanagari only (no digits,
