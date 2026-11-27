@@ -400,7 +400,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   - **Decision**: `MarmaladeTtsApplication`, on 1.4.0's first start, after
     Kitten Mini moves onto Kitten and before any retirement or deletion:
     `ScreenReaderGrace.updateAtStart` keeps the Kitten/Kokoro voices an
-    alias or the default voice names, when a screen reader is on
+    alias, the default voice (unset = 1.3.x's Bella while Kitten is on
+    disk, then stored: `defaultVoiceAtUpdate`) or system TTS's pick for one
+    of the phone's languages (`systemVoices`) names, when a screen reader is on
     (touch exploration or a spoken-feedback accessibility service), Marmalade
     is the default TTS engine, the engine is on disk and no Pocket engine for
     the voice's language is (`decide`). Open questions are constants at the
@@ -413,15 +415,17 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     at start; `liveVoiceId` and `isRetiredOnDisk` per request, so system TTS
     advertises and speaks them), their engines' files and espeak-ng's data
     survive `RetiredEngineFiles` (`deletable(protectedEngines(kept))`).
-  - **End**: each start intersects the kept set with what aliases and the
-    default voice name; empty = over, the normal retirement and deletion run.
+  - **End**: each start intersects the kept set with what aliases, the
+    default voice and the phone languages' system voices name; empty = over, the normal retirement and deletion run.
     A Pocket install later doesn't end it (Max: the auto-move is at the
     update only).
   - **Warning**: `GraceWarning.wrap` prepends `R.string.grace_warning`
     (DRAFT, English-only file `strings_grace.xml`) + 500 ms of silence, same
     engine and voice, through the normal pipeline, when due (≥10 min since
-    heard, not in a call). Heard = 3 s of the warning's audio taken by the
-    consumer before a cancel (a swipe); stored in
+    heard, not in a call). Heard = the request still not stopped 3 s (or
+    the warning's length) after its first audio: engines render ahead of
+    playback, so the request's job (`SpeechRequest`, set by
+    `MarmaladeTtsService`, cancelled by `onStop`) is the signal; stored in
     `files/screen-reader-grace-heard.txt`. An untranslated locale speaks the
     English text read as `en-us`.
   - Kokoro's per-utterance language auto-detection is NOT restored: a kept
