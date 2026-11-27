@@ -16,12 +16,13 @@ package app.marmalade.tts.data
  * "MIT" / "BSD" body would display the wrong copyright holder for every
  * component except the one it was written for. Therefore:
  *
- *  - **MIT / BSD components** each carry their own exact license
+ *  - **MIT / BSD / Unicode components** each carry their own exact license
  *    text ([Component.textAsset]) with the correct holder — sourced verbatim
- *    from upstream at the shipped tag (slf4j, ONNX Runtime's third-party
- *    notices), else the canonical body + the authoritative copyright line
- *    (ONNX Runtime, Pocket).
- *  - **Apache-2.0 / CC-BY-4.0** are standalone license bodies with
+ *    where the repo vendors it (Open JTalk / MeCab `COPYING`, espeak-ng's
+ *    `COPYING.UCD`) or from upstream at the shipped tag (cutlet, slf4j, ONNX
+ *    Runtime's third-party notices), else the canonical body + the
+ *    authoritative copyright line (ONNX Runtime, Pocket).
+ *  - **GPL-3.0 / Apache-2.0 / CC-BY-4.0** are standalone license bodies with
  *    no embedded licensor copyright (attribution lives in NOTICE files /
  *    source headers), so those share one body ([License.sharedAsset]) and the
  *    component's [Component.copyright] supplies the attribution. Such a
@@ -42,7 +43,7 @@ object LicenseCatalog {
      * @param id         SPDX-style identifier, also the display/group name.
      * @param sharedAsset Body shared across all components on this license —
      *                    only set for licenses with **no embedded licensor
-     *                    copyright** (Apache/CC). Null for MIT/BSD, whose
+     *                    copyright** (GPL/Apache/CC). Null for MIT/BSD, whose
      *                    components must each supply [Component.textAsset].
      * @param url        Canonical upstream URL (browser fallback / "view online").
      */
@@ -84,7 +85,7 @@ object LicenseCatalog {
          * True when [resolvedAsset] is a per-component file that already
          * embeds the copyright line (MIT/BSD) — so the text screen must NOT
          * also prepend [copyright] (it's already in the body). False when the
-         * shared family body is used (Apache/CC), where [copyright] is the
+         * shared family body is used (GPL/Apache/CC), where [copyright] is the
          * separate attribution to show above the body.
          */
         fun bodyEmbedsCopyright(): Boolean = textAsset != null
@@ -94,13 +95,15 @@ object LicenseCatalog {
     object POSTURE {
         const val SOURCE = "Source code — MIT. Every source file in this " +
             "project is MIT-licensed."
-        const val BINARY = "App binary — no GPL code. The APK carries no " +
-            "copyleft code: every piece of code and data in it is under a " +
-            "permissive license (MIT, BSD, Apache-2.0) or MPL-2.0, and the " +
-            "brand fonts are OFL-1.1. The MPL-2.0 part is Eigen, built into " +
-            "ONNX Runtime; its source is at gitlab.com/libeigen/eigen. Engine " +
-            "bundles you download contain models and pronunciation data, " +
-            "never executable code."
+        const val BINARY = "App binary — GPL-3.0-or-later. The APK " +
+            "compiles in espeak-ng (GPL-3.0-or-later, built from source), " +
+            "so the app as distributed is a GPL combined work. Every other " +
+            "piece of code and data in it is under a GPL-3.0-compatible " +
+            "license (MIT, BSD, Apache-2.0, MPL-2.0, or the Unicode " +
+            "license), and the brand fonts are OFL-1.1. The MPL-2.0 part is " +
+            "Eigen, built into ONNX Runtime; its source is at " +
+            "gitlab.com/libeigen/eigen. Engine bundles you download contain " +
+            "models and pronunciation data, never executable code."
         const val CORRESPONDING_SOURCE_LABEL = "Source code"
         const val CORRESPONDING_SOURCE_URL =
             "https://github.com/maxwhipw/marmalade-tts-android"
@@ -110,7 +113,18 @@ object LicenseCatalog {
         // MIT / BSD: no shared body — each component supplies its own exact
         // text with the correct copyright holder.
         License("MIT", null, "https://opensource.org/license/mit"),
+        License("BSD-3-Clause", null, "https://opensource.org/license/bsd-3-clause"),
+        License("Modified BSD", null, "https://open-jtalk.sourceforge.net/"),
+        // Embeds Unicode, Inc.'s copyright in the body, like MIT/BSD.
+        License(
+            "Unicode-DFS-2016", null,
+            "https://www.unicode.org/license.txt",
+        ),
         // Standalone bodies with no embedded licensor copyright — shared.
+        License(
+            "GPL-3.0-or-later", "GPL-3.0.txt",
+            "https://www.gnu.org/licenses/gpl-3.0.html",
+        ),
         License(
             "Apache-2.0", "Apache-2.0.txt",
             "https://www.apache.org/licenses/LICENSE-2.0",
@@ -177,6 +191,36 @@ object LicenseCatalog {
             licenseId = "MIT",
             copyright = listOf("Copyright (c) 2026 marmalade-tts contributors"),
             textAsset = "MIT.txt",
+        ),
+        Component(
+            key = "espeak-ng",
+            name = "espeak-ng", role = "Phonemizer (English / multi-language)",
+            shipsIn = "APK (library and full espeak-ng-data, both built from " +
+                "source); Kitten engine bundles up to v22 and Kokoro bundles " +
+                "up to v23 also carry a copy of espeak-ng-data",
+            licenseId = "GPL-3.0-or-later",
+            // Holders and years as stated in the headers of the pinned
+            // third_party/espeak-ng sources the APK compiles.
+            copyright = listOf(
+                "Copyright (C) 2005-2015 Jonathan Duddington",
+                "Copyright (C) 2012-2021 Reece H. Dunn",
+                "Copyright (C) 2018-2022 Juho Hiltunen",
+                "speechPlayer: Copyright 2014 NV Access Limited",
+                "and the other espeak-ng contributors (see the source file headers)",
+            ),
+        ),
+        Component(
+            key = "unicode-ucd",
+            name = "Unicode Character Database (via ucd-tools)",
+            role = "Unicode character tables compiled into espeak-ng",
+            shipsIn = "APK (compiled in)",
+            licenseId = "Unicode-DFS-2016",
+            copyright = listOf("Copyright © 1991-2018 Unicode, Inc."),
+            textAsset = "unicode.txt",
+            note = "espeak-ng's ucd-tools library (itself GPL-3.0-or-later, " +
+                "part of espeak-ng) carries tables generated from the Unicode " +
+                "Character Database; espeak-ng's COPYING.UCD is reproduced " +
+                "verbatim.",
         ),
         Component(
             key = "onnxruntime",
@@ -268,18 +312,127 @@ object LicenseCatalog {
                 "jsoup 1.11.2, which carries CVE-2021-37714.",
         ),
         Component(
+            key = "open-jtalk",
+            name = "Open JTalk", role = "Japanese phonemizer frontend",
+            shipsIn = "APK (compiled in)",
+            licenseId = "BSD-3-Clause",
+            copyright = listOf(
+                "Copyright (c) 2008-2016 Nagoya Institute of Technology, " +
+                    "Department of Computer Science",
+            ),
+            textAsset = "open-jtalk.txt",
+        ),
+        Component(
+            key = "mecab",
+            name = "MeCab", role = "Morphological analyzer (bundled with Open JTalk)",
+            shipsIn = "APK (compiled in)",
+            licenseId = "BSD-3-Clause",
+            copyright = listOf(
+                "Copyright (c) 2001-2008 Taku Kudo",
+                "Copyright (c) 2004-2008 Nippon Telegraph and Telephone Corporation",
+            ),
+            textAsset = "mecab.txt",
+        ),
+        Component(
+            key = "cutlet",
+            name = "cutlet", role = "Japanese G2P tables (via misaki's cutlet.py)",
+            shipsIn = "APK (source)",
+            licenseId = "MIT",
+            copyright = listOf("Copyright (c) 2020 Paul O'Leary McCann"),
+            textAsset = "cutlet.txt",
+            note = "misaki's cutlet.py, which the Kotlin port of the Japanese " +
+                "G2P tables follows, is adapted from polm/cutlet.",
+        ),
+        Component(
+            key = "kokoro",
+            name = "Kokoro-82M", role = "Neural voice model",
+            shipsIn = "Engine bundle (downloaded up to 1.3.x; 1.4.0 keeps it only for " +
+                "screen-reader users who already have it, #266)",
+            licenseId = "Apache-2.0",
+            copyright = listOf(
+                "Copyright (c) hexgrad and contributors",
+                "English text encoder: Copyright (c) 2026 marmalade-tts contributors",
+            ),
+            note = "The shipped model is Marmalade's selectively int8-" +
+                "quantized build of the ONNX export from " +
+                "github.com/thewh1teagle/kokoro-onnx, as packaged for " +
+                "multilingual use by k2-fsa/sherpa-onnx. The per-node " +
+                "quantization-sensitivity method follows Adrian Lyjak's " +
+                "Kokoro quantization write-up (adrianlyjak.com). From " +
+                "download v26 the model is cut into parts so it can " +
+                "stream, its text encoder (ALBERT) is stored mostly as " +
+                "8-bit integers, and English text is read by a smaller " +
+                "encoder Marmalade trained to give the same output, on " +
+                "public-domain and CC0 text. 1.3.x offered 6 of the " +
+                "model's 53 voices; 1.4.0 offers none.",
+        ),
+        Component(
+            key = "kokoro-de",
+            name = "Thorsten-Voice/Kokoro (German fine-tune)",
+            role = "Neural voice model (German)",
+            shipsIn = "Engine bundle (downloaded up to 1.3.x; 1.4.0 keeps it only for " +
+                "screen-reader users who already have it, #266)",
+            licenseId = "Apache-2.0",
+            copyright = listOf(
+                "Copyright (c) Thorsten Müller (Thorsten-Voice)",
+                "Base model: Copyright (c) hexgrad and contributors",
+            ),
+            note = "A German fine-tune of hexgrad/Kokoro-82M, released by the " +
+                "Thorsten-Voice project under Apache-2.0 \"consistent with the " +
+                "base Kokoro-82M model and the CC0-licensed Thorsten-Voice " +
+                "dataset used for fine-tuning\". The shipped model.onnx is " +
+                "Marmalade's static-QDQ int8 build of the k2-fsa/sherpa-onnx " +
+                "ONNX export of that checkpoint. From download v28 the model " +
+                "is cut into parts so it can stream, and its text encoder " +
+                "(ALBERT) is stored mostly as 8-bit integers.",
+        ),
+        Component(
+            key = "misaki-cutlet",
+            name = "misaki / cutlet (Kotlin port)",
+            role = "Japanese G2P tables", shipsIn = "APK (source)",
+            licenseId = "Apache-2.0",
+            copyright = listOf(
+                "Kotlin port: Copyright (c) 2026 marmalade-tts contributors",
+                "Ported from misaki's cutlet.py — Copyright (c) hexgrad (Apache-2.0)",
+                "cutlet.py adapted from polm/cutlet — Copyright (c) 2020 " +
+                    "Paul O'Leary McCann (MIT)",
+            ),
+            note = "Clean-room port — no upstream code copied; only the " +
+                "algorithm and mapping tables are reimplemented.",
+        ),
+        Component(
             key = "misaki-de",
-            name = "misaki (German text normalizer port)",
-            role = "German text normalization", shipsIn = "APK (source)",
+            name = "misaki (German G2P and text normalizer port)",
+            role = "German text normalization and phonemization tables", shipsIn = "APK (source)",
             licenseId = "Apache-2.0",
             copyright = listOf(
                 "Kotlin port: Copyright (c) 2026 marmalade-tts contributors",
                 "Ported from semidark/misaki, a fork of hexgrad/misaki (Apache-2.0)",
+                "Override lexicon originates from kikiri-tts PR #28 (author dida-80b)",
             ),
-            note = "Clean-room Kotlin port of the German text normalizer of " +
-                "misaki's DEG2P pipeline, which spells out numbers, dates and " +
-                "the like for Pocket German — no upstream code copied, only " +
-                "the algorithm and tables.",
+            note = "Clean-room Kotlin port of the German DEG2P pipeline (text " +
+                "normalizer + pronunciation-override lexicon): the normalizer " +
+                "spells out numbers, dates and the like for Pocket German, and " +
+                "the whole pipeline drives the espeak-de path of the native " +
+                "German Kokoro engine — no upstream code copied, only the " +
+                "algorithm and tables.",
+        ),
+        Component(
+            key = "kittentts",
+            name = "KittenTTS (nano)", role = "Neural voice model",
+            shipsIn = "Engine bundle (built into the APK up to 1.3.x; 1.4.0 " +
+                "keeps it only for screen-reader users who already have it, #266)",
+            licenseId = "Apache-2.0",
+            copyright = listOf(
+                "Copyright (c) KittenML contributors",
+                "Replacement text encoder: Copyright (c) 2026 marmalade-tts contributors",
+            ),
+            note = "Modified: the model is cut into two graphs " +
+                "so it can stream, with the vocoder's normalization layers " +
+                "replaced by fixed per-voice values computed from the model " +
+                "itself. Its text encoder (ALBERT) is replaced by a smaller one " +
+                "Marmalade trained to give the same output, on public-domain " +
+                "and CC0 text; Kitten's other weights are unchanged.",
         ),
         Component(
             key = "vits-chaowen",
@@ -447,6 +600,30 @@ object LicenseCatalog {
             copyright = listOf("波音リツ — カノン (https://www.canon-voice.com/)"),
             textAsset = "pocket-ritsu.txt",
             note = "Commercial use and redistribution allowed; no credit required, given anyway.",
+        ),
+        Component(
+            key = "openjtalk-dict",
+            name = "open_jtalk dictionary", role = "Japanese MeCab dictionary",
+            shipsIn = "Engine bundle",
+            licenseId = "Modified BSD",
+            copyright = listOf(
+                "Copyright (c) 2009 Nara Institute of Science and Technology (NAIST)",
+                "Copyright (c) 2011-2017 The UniDic Consortium",
+                "Copyright (c) 2008-2016 Nagoya Institute of Technology",
+            ),
+            textAsset = "openjtalk-dict.txt",
+        ),
+        Component(
+            key = "lexicon-zh",
+            name = "lexicon-zh (Mandarin G2P table)",
+            role = "Han→IPA Mandarin lexicon (Kokoro Chinese)",
+            shipsIn = "Engine bundle",
+            licenseId = "CC-BY-SA-4.0",
+            copyright = listOf(
+                "Phrase pinyin data may derive in part from CC-CEDICT — (c) MDBG, cc-cedict.org",
+                "Table generated via misaki + pypinyin (MIT)",
+            ),
+            note = "Treated as share-alike CC-BY-SA-4.0 as a precaution: the origin of pypinyin's phrase data is unproven.",
         ),
         Component(
             key = "androidx",

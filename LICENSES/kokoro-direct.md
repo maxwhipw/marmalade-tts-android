@@ -1,9 +1,10 @@
 # Kokoro Direct engine — third-party license notice
 
-> **Removed in 1.4.0 (#209).** The app no longer offers, downloads or runs
-> Kokoro, and deletes its download on the first start. Versions up to 1.3.x
-> downloaded it, and the engines releases still host the bundles, so this
-> notice stays as the record.
+> **1.4.0: kept only for screen-reader users (#266).** Kokoro left the app in
+> #209. 1.4.0 runs it only for screen-reader users who already have it and
+> no Pocket voice for its language, until they switch, and a later release
+> removes it. Nobody can download it any more; the engines releases still
+> host the bundles.
 
 The Kokoro Direct engine (`kokoro-direct-v1_0`, the recommended default)
 runs the Kokoro-82M v1.0 model on Microsoft `onnxruntime-android`

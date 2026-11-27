@@ -123,25 +123,46 @@ Full detail, including the MIT notice for the weights:
   trigram table is trained on, listed in
   [`LICENSES/langdetect.md`](LICENSES/langdetect.md).
 
-## Shipped by older versions
+## Kept for screen-reader users in 1.4.0
 
-Versions up to 1.3.x also shipped espeak-ng and Open JTalk in the APK and
-offered the Kitten engine and these VITS voice packs, all removed in #235:
+Kitten (#235) and the Kokoro engines (#209) left the app, but 1.4.0 keeps
+them, with espeak-ng and Open JTalk, for screen-reader users who already
+speak with them, until they switch (#266):
 
 - **KittenTTS** (nano) — KittenML. Apache-2.0. The download (since
   engines v31; the APK's copy up to 1.3.x) uses a smaller text encoder
   trained by Marmalade to stand in for Kitten's ALBERT, on public-domain
   books (PG-19) and CC0 sentences (Common Voice sentence collector).
-- **espeak-ng** — multilingual G2P, used by Kitten, Kokoro and some VITS
-  Marmalade packs (GPL-3.0-or-later). The library and
-  its full dictionaries were both built from source into the APK. Thanks
+- **espeak-ng** — multilingual G2P, used by Kitten and Kokoro (and, up
+  to 1.3.x, some VITS Marmalade packs) (GPL-3.0-or-later). The library and
+  its full dictionaries are both built from source into the APK. Thanks
   to Jonathan Duddington, Reece H. Dunn, Juho Hiltunen, NV Access
   (speechPlayer) and every other espeak-ng contributor. See NOTICE.
 - **Unicode Character Database** — Unicode, Inc. (Unicode-DFS-2016).
   espeak-ng's ucd-tools carries tables generated from it, compiled into
   the APK.
 - **Open JTalk** + **MeCab** — Japanese text-analysis frontend, vendored
-  from source and compiled in (BSD-3); Kokoro's Japanese voices used it.
+  from source and compiled in (BSD-3); Kokoro's Japanese voices use it.
+- **Kokoro-82M** (hexgrad, Apache-2.0), whose English text encoder from
+  engine bundle v26 is a smaller one trained by Marmalade on
+  public-domain books (PG-19) and CC0 sentences.
+- **Thorsten-Voice/Kokoro**, the German fine-tune by **Thorsten Müller**
+  (Thorsten-Voice), on his own CC0 recordings (Apache-2.0).
+- Kokoro's in-app phonemizers: a Kotlin port of misaki's `cutlet.py`
+  (hexgrad, Apache-2.0; from **cutlet** by Paul O'Leary McCann, MIT),
+  driving Open JTalk with the **NAIST Japanese Dictionary** (Modified
+  BSD); misaki's German override lexicon from **kikiri-tts** PR #28
+  (dida-80b); and `lexicon-zh`, informed by **pypinyin** (MIT) and
+  treated as CC-BY-SA-4.0 for possible **CC-CEDICT** (© MDBG) data.
+
+Details: [`LICENSES/kitten-direct.md`](LICENSES/kitten-direct.md),
+[`LICENSES/kokoro-direct.md`](LICENSES/kokoro-direct.md),
+[`LICENSES/kokoro-de.md`](LICENSES/kokoro-de.md) and NOTICE.md.
+
+## Shipped by older versions
+
+Versions up to 1.3.x also offered these VITS voice packs, removed in #235:
+
 - **jenny-tts-dataset (Jenny / dioco-group)** — the English voice
   (`en-jenny_dioco-medium`, **"Jenny (Dioco)"**) is an independent
   from-scratch VITS model trained by **Bryce Beattie**
@@ -166,23 +187,6 @@ offered the Kitten engine and these VITS voice packs, all removed in #235:
   (`sv-nst-medium`), Språkbanken resource sbr-18, rights holder
   **Nasjonalbiblioteket** (National Library of Norway), **CC0** — no
   attribution required, credited with thanks.
-
-They also offered the Kokoro engines, removed in 1.4.0:
-
-- **Kokoro-82M** (hexgrad, Apache-2.0), whose English text encoder from
-  engine bundle v26 was a smaller one trained by Marmalade on
-  public-domain books (PG-19) and CC0 sentences.
-- **Thorsten-Voice/Kokoro**, the German fine-tune by **Thorsten Müller**
-  (Thorsten-Voice), on his own CC0 recordings (Apache-2.0).
-- Their in-app phonemizers: a Kotlin port of misaki's `cutlet.py`
-  (hexgrad, Apache-2.0; from **cutlet** by Paul O'Leary McCann, MIT),
-  driving Open JTalk with the **NAIST Japanese Dictionary** (Modified
-  BSD); misaki's German override lexicon from **kikiri-tts** PR #28
-  (dida-80b); and `lexicon-zh`, informed by **pypinyin** (MIT) and
-  treated as CC-BY-SA-4.0 for possible **CC-CEDICT** (© MDBG) data.
-
-Details: [`LICENSES/kokoro-direct.md`](LICENSES/kokoro-direct.md),
-[`LICENSES/kokoro-de.md`](LICENSES/kokoro-de.md) and NOTICE.md.
 
 ## Reference implementations & research
 

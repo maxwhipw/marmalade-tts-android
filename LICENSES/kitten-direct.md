@@ -1,9 +1,10 @@
 # Kitten Direct — third-party license notice
 
-> **Removed in #235.** The app no longer offers, downloads or runs Kitten, and deletes its
-> download on the first start; espeak-ng left the APK with it. Versions up to 1.3.x shipped or
-> downloaded it, and the engines releases still host the bundles, so this
-> notice stays as the record.
+> **1.4.0: kept only for screen-reader users (#266).** Kitten left the app in
+> #235. 1.4.0 runs it only for screen-reader users who already have it and
+> no Pocket voice for its language, until they switch, and a later release
+> removes it. Nobody can download it any more; the engines releases still
+> host the bundles.
 
 Covers **Kitten Direct** (nano, 15M params, `kitten-direct-v0_8`), which
 runs the upstream KittenML acoustic model directly on

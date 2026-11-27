@@ -8,8 +8,8 @@ the other files in this folder). Versions are authoritative in
 ## 1. ONNX Runtime Mobile — com.microsoft.onnxruntime:onnxruntime-android
 
 - **Role:** Direct ONNX inference runtime used by every on-device engine
-  (Pocket TTS and VITS Marmalade; Kitten, Kokoro and Kokoro German up
-  to 1.3.x).
+  (Pocket TTS and VITS Marmalade; Kitten, Kokoro and Kokoro German in
+  1.4.0 only for the screen-reader grace period, #266).
 - **Upstream:** https://github.com/microsoft/onnxruntime
 - **License:** MIT
 - **Notice:** Copyright (c) Microsoft Corporation.
@@ -114,27 +114,42 @@ The exact MIT text with QOS.ch's copyright ships in the APK at
 The exact MIT text with Jonathan Hedley's copyright ships in the APK at
 `assets/licenses/jsoup.txt`.
 
-## 5. espeak-ng (up to 1.3.x)
+## 5. espeak-ng
 
-Versions up to 1.3.x compiled **espeak-ng** (GPL-3.0-or-later) from the
-pinned `third_party/espeak-ng` submodule (commit 96f0dbfb: 1.52.0 plus
-determinism fix espeak-ng#2071) into `libespeak-ng.so`, shipped the full
-`espeak-ng-data` tree generated from it, and so were distributed as a
-GPL-3.0-or-later combined work; the tables of espeak-ng's `ucd-tools`
-(Unicode Character Database, Unicode-DFS-2016, Copyright © 1991-2018
-Unicode, Inc.) were compiled in with it. #235 removed espeak-ng, its data
-and the JNI shim from the APK; 1.4.0 deletes the copy of `espeak-ng-data`
-1.3.x unpacked into app storage. Kitten bundles up to v22 and Kokoro
-bundles up to v23, still hosted by the engines releases, carry a copy of
-`espeak-ng-data` too.
+espeak-ng is **GPL-3.0-or-later** and ships **in the APK** as
+`libespeak-ng.so`, compiled from source out of the pinned
+`third_party/espeak-ng` submodule (commit 96f0dbfb: 1.52.0 plus determinism fix espeak-ng#2071) by
+`app/src/main/cpp/espeak-ng/CMakeLists.txt`. The MIT JNI shim
+(`app/src/main/cpp/espeak_jni.c`) `dlopen`s it at runtime and contains
+zero espeak code. Because of this component the distributed APK is a
+GPL-3.0-or-later combined work — see `../NOTICE.md`. 1.4.0 carries it
+only for the screen-reader grace period (#266, Kitten and Kokoro need it);
+a later release removes it.
+
+The full `espeak-ng-data` tree is also generated from that same pinned
+source at build time and ships in the APK. Kitten engine bundles up to v22
+and Kokoro bundles up to v23 also carry a copy of `espeak-ng-data` (built
+from the same commit since v22); the app reads the APK's copy.
 
 - **Upstream / corresponding source:** https://github.com/espeak-ng/espeak-ng
-  (exact source: the submodule pin at this repository's 1.3.x tags)
+  (exact source: the submodule pin in this repository)
 - **License:** GPL-3.0-or-later
 - **Notice:** Copyright (C) 2005-2015 Jonathan Duddington;
   Copyright (C) 2012-2021 Reece H. Dunn; Copyright (C) 2018-2022 Juho
   Hiltunen; speechPlayer: Copyright 2014 NV Access Limited; and the other
   espeak-ng contributors (see the source file headers).
+
+### Unicode Character Database (via espeak-ng's ucd-tools)
+
+espeak-ng's `ucd-tools` library (itself GPL-3.0-or-later, part of
+espeak-ng) carries tables generated from the **Unicode Character
+Database**, so those tables are compiled into `libespeak-ng.so` too.
+
+- **License:** Unicode-DFS-2016 (the Unicode, Inc. License Agreement for
+  Data Files and Software)
+- **Notice:** Copyright © 1991-2018 Unicode, Inc.
+- **Text:** espeak-ng's `COPYING.UCD`, reproduced verbatim in the APK at
+  `assets/licenses/unicode.txt`.
 
 ## 6. Material Design icons and Material Symbols — google/material-design-icons
 
