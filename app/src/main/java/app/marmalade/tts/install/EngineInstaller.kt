@@ -237,6 +237,10 @@ object UrlHttpFetcher : HttpFetcher {
         fromBytes: Long,
         onConnection: (abort: () -> Unit) -> Unit = {},
     ): Pair<HttpURLConnection, Long> {
+        // An RC build may fetch from its mirror (#263); a no-op in every other
+        // build. It shadows the parameter on purpose: staged-downloads.py
+        // patches the `URL(url).openConnection()` line below by its text.
+        val url = EngineDownloadRoute.resolve(url)
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
@@ -257,8 +261,8 @@ object UrlHttpFetcher : HttpFetcher {
         // are valid full-body responses. Anything non-2xx is a hard fail.
         if (code !in 200..299) {
             conn.disconnect()
-            // The URL stays in logcat: on a card it's a wall of GitHub path
-            // that tells the user nothing.
+            // The fetched URL (an rc's mirror, #263) stays in logcat: on a card
+            // it's a wall of path that tells the user nothing.
             Log.w(TAG, "HTTP $code fetching $url")
             if (code == 404 || code == 410) {
                 // A catalog entry whose release asset isn't uploaded yet.

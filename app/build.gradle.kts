@@ -70,6 +70,10 @@ android {
         // libs costs APK size with zero real-device benefit. Drop them.
         // Anyone running the app in an x86 emulator can do a from-source build.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+
+        // Empty: downloads come from the catalog's GitHub URLs. Only an RC
+        // (-PsmokeRelease) given -PrcDownloadBase sets it (#263).
+        buildConfigField("String", "RC_DOWNLOAD_BASE", "\"\"")
     }
 
     // No native code of our own since #235 (espeak-ng, Open JTalk and their
@@ -147,6 +151,14 @@ android {
             // smokeRelease artifact.
             if (project.hasProperty("smokeRelease")) {
                 applicationIdSuffix = ".rc"
+                // RC downloads from a mirror, `<base>/<tag>/<file>` (#263).
+                // Pass the base on the command line only: it names a private host.
+                (project.findProperty("rcDownloadBase") as String?)?.takeIf { it.isNotEmpty() }?.let { base ->
+                    require(base.startsWith("https://") && '"' !in base && '\\' !in base) {
+                        "rcDownloadBase must be an https URL"
+                    }
+                    buildConfigField("String", "RC_DOWNLOAD_BASE", "\"$base\"")
+                }
                 signingConfig = signingConfigs.getByName("debug")
                 // The emulator's ABI too, for the network smoke test
                 // (scripts/release-smoke/network-smoke.py, #127).
