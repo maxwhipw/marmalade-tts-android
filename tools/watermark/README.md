@@ -18,9 +18,16 @@ REPO-MAP "Watermark").
   The export is not bit-reproducible: on #204's rerun (on the build machine,
   `requirements.txt`, the checked inputs) all three outputs came out with
   SHA-256s other than `SHA256SUMS`'s. The shipped generator still matches
-  its line there, and the fresh detector worked (0.04 of frames flagged on
+  its line there (#163's export, its stack traces later removed by
+  `strip_traces.py`, below), and the fresh detector worked (0.04 of frames flagged on
   unmarked speech, 1.0 on the app's marked speech), so use a rerun for
   checks, not to replace the shipped file.
+- `strip_traces.py` drops the stack traces torch's exporter records on each
+  node (`pkg.torch.onnx.stack_trace`, with the exporting machine's file
+  paths); `export_audioseal.py` runs it on every export. #262 ran it on the
+  shipped generator: same graph and weights, and ONNX Runtime 1.26.0's
+  outputs bit-identical to the unstripped file's on six fixed inputs, with
+  graph optimization off and fully on.
 - `simulate.py` models the app's marking (the same resampler, 20 ms grid and
   0.1 s context as `WatermarkWindows`) on speech clips and runs the detector
   after MP3, Opus and a simulated phone call.
