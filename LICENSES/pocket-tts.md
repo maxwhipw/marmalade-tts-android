@@ -9,7 +9,7 @@ the onboarding wizard or Settings → Engines. The language engines
 (German, French, Spanish, Portuguese, Italian, Dutch) download the same
 way, one bundle each (release `v30`, `pocket-tts-<code>-v2026_10.tar.gz`,
 into `${filesDir}/engines/pocket-tts-<code>/`); see "Language bundles"
-below. The community Hindi and Japanese models do too (release `v32`, not
+below (German moves to a fine-tune in 1.4.0: "German, fine-tuned"). The community Hindi and Japanese models do too (release `v32`, not
 uploaded yet); see section 4.
 
 Three upstream projects contribute to the downloaded bundle. **None of
@@ -53,7 +53,7 @@ converted, so CC-BY-4.0 is the licence that governs them.
   decoder's cache length is made a variable dimension (`*_dyncache`), with
   the weights unchanged.
 
-### Language bundles (German, French, Spanish, Portuguese, Italian, Dutch)
+### Language bundles (French, Spanish, Portuguese, Italian, Dutch; German up to 1.3.x)
 
 - **Files per bundle:** the same names as the English bundle. From the
   language's own checkpoint: `flow_lm_main_int8_dyncache.onnx`,
@@ -76,7 +76,9 @@ converted, so CC-BY-4.0 is the licence that governs them.
 - **Changes made:** as for the English bundle (converted to ONNX with
   the same exporter, the main transformer quantized to 8-bit, cache
   length made a variable dimension); the English bundle's Mimi graphs
-  stand in for the language's identical codec. `bundle.json` adds the
+  stand in for the language's identical codec (the decoder graph also
+  carries English Pocket's latent statistics, `emb_mean`/`emb_std`, in
+  place of the language's own). `bundle.json` adds the
   language config's character rewrites and semicolon rule
   (`replace_characters`, `remove_semicolons`, from Kyutai's MIT
   `pocket_tts/config/<language>.yaml`).
