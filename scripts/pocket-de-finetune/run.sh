@@ -36,15 +36,16 @@ CREDIT="\"Pocket TTS\" by Kyutai (https://huggingface.co/kyutai/pocket-tts), fin
 export PATH=$HOME/.local/bin:$PATH PYTHONDONTWRITEBYTECODE=1 HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1
 LOG=$W/run.log
 step() { echo "== $1 $(date -Is)" | tee -a "$LOG"; }
-die() { step "FAILED: $1"; exit 1; }
+die() { local rc=$?; step "FAILED: $1"; [ "$rc" -ge 3 ] && [ "$rc" -le 5 ] && exit "$rc"; exit 1; }   # keep the stops' codes
+game() { ~/.local/bin/game-running; [ $? -ne 1 ]; }   # exit 0 = a game; an error (or no script) counts as one
 gate() {
-  if [ ! -x ~/.local/bin/game-running ] || ~/.local/bin/game-running; then step "GAME-RUNNING-stop"; exit 3; fi
+  if game; then step "GAME-RUNNING-stop"; exit 3; fi
   local a; a=$(free -g | awk '/^Mem:/{print $7}'); [ "$a" -lt 20 ] && { step "LOW-MEMORY-stop ($a GB)"; exit 4; }
   return 0
 }
 watch() { local p=$1 guard=${2:-}
   while kill -0 "$p" 2>/dev/null; do
-    ~/.local/bin/game-running && { step "GAME started, stopping"; kill -9 -- -"$p"; exit 3; }
+    game && { step "GAME started, stopping"; kill -9 -- -"$p"; exit 3; }
     if [ -n "$guard" ]; then
       local g=$(( ($(cat /sys/class/drm/card1/device/mem_info_vram_used) + $(cat /sys/class/drm/card1/device/mem_info_gtt_used)) / 1073741824 ))
       [ "$g" -ge 38 ] && { step "GPU guard ${g}G, stopping"; kill -9 -- -"$p"; exit 5; }
@@ -54,7 +55,8 @@ watch() { local p=$1 guard=${2:-}
 cpu() { local log=$1; shift; gate
   setsid timeout --kill-after=30 10800 choom -n 500 -- taskset -c 0-7,16-23 nice -n 19 "$@" >>"$log" 2>&1 & watch $!; }
 cpu2() { local log=$1; shift; gate   # two ONNX workers, 4 threads each, both under one watch
-  setsid bash -c "choom -n 500 -- taskset -c 0-7,16-23 nice -n 19 $* --threads 4 --shard 0/2 >>$log.0 2>&1 &
+  : > "$log.0"; : > "$log.1"   # fresh logs: the OK check below must not see an earlier run's
+  setsid timeout --kill-after=30 10800 bash -c "choom -n 500 -- taskset -c 0-7,16-23 nice -n 19 $* --threads 4 --shard 0/2 >>$log.0 2>&1 &
                   choom -n 500 -- taskset -c 0-7,16-23 nice -n 19 $* --threads 4 --shard 1/2 >>$log.1 2>&1 & wait" & watch $!
   grep -q "^OK" "$log.0" && grep -q "^OK" "$log.1"; }
 gpu() { local log=$1; shift; gate
@@ -102,7 +104,7 @@ base() {
   cpu "$W/base.log" "$PY" "$J/build_bundle.py" --export "$W/onnx-base/german" --shipped "$W/shipped/pocket-tts-de" \
     --out "$W/base-own" --name pocket-tts-de --edit-cache "$J/edit_cache.py" || die "base, own decoder"
   [ "$(cut -d' ' -f1 "$W/repro/pocket-tts-de.tar.gz.sha256")" = "$SHIPPED_SHA" ] && step "base: SHIPPED ARCHIVE REPRODUCED BYTE FOR BYTE" \
-    || step "base: archive differs from the shipped one (see $W/repro/pocket-tts-de.diff.json)"
+    || die "recipe check: the rebuild differs from the shipped archive (see $W/repro/pocket-tts-de.diff.json)"
 }
 
 convert() {
@@ -123,7 +125,7 @@ ft() {
   cpu "$W/ft.log" "$PY" "$J/build_bundle.py" --export "$W/onnx-ft$STEP/german" --shipped "$W/shipped/pocket-tts-de" \
     --out "$W/ft-v27dec" --name pocket-tts-de --edit-cache "$J/edit_cache.py" --decoder-ref "$V27/mimi_decoder_dyncache.onnx" \
     --encoder-ref "$V27/mimi_encoder.onnx" --model-credit "$CREDIT" || die "ft bundle, v27 decoder"
-  cp "$W/weights/ft$STEP.check.json" "$OUT/" 2>/dev/null
+  cp "$W/weights/ft$STEP.check.json" "$OUT/" || die "convert's check json"
 }
 
 parity() {

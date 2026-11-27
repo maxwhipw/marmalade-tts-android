@@ -12,11 +12,12 @@ Hold the phone lock for the whole run (one scenario): flock ~/.cache/pixel8a-ben
 Lines: device_endings_lines.tsv (one German line per row; # comments).
 
 usage: device_endings.py --pkg app.marmalade.tts.c261 --voice pocket-tts-de:thorsten --out DIR --tag T
-       [--reps 2] [--rate 1.0] [--serial 24281JEGR01333]   (numpy for the measure)
+       [--reps 2] [--rate 1.0] [--serial S]   (numpy for the measure; --serial defaults to $ANDROID_SERIAL)
 """
 import argparse
 import base64
 import json
+import os
 import subprocess
 import sys
 import time
@@ -40,8 +41,10 @@ def main():
         ap.add_argument("--" + k, required=True)
     ap.add_argument("--reps", type=int, default=2)
     ap.add_argument("--rate", default="1.0", help="setSpeechRate, as a client app would (else the phone's system rate)")
-    ap.add_argument("--serial", default="24281JEGR01333")
+    ap.add_argument("--serial", default=os.environ.get("ANDROID_SERIAL"), help="the test phone's adb serial")
     a = ap.parse_args()
+    if not a.serial:
+        sys.exit("--serial (or ANDROID_SERIAL) is required: the test phone's adb serial")
     adb = ["timeout", "240", "adb", "-s", a.serial]
     model = subprocess.run(adb + ["shell", "getprop ro.product.model"], capture_output=True, text=True).stdout.strip()
     if model != "Pixel 6a":
