@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
@@ -66,7 +65,13 @@ class GraceWarningTest {
 
     /** Speak [text] with a render paced a second per chunk, then let the "heard" check run. */
     private suspend fun TestScope.speak(engine: TtsEngine, voiceId: String, text: String = "hello there"): List<SynthAudio> =
-        engine.synthesizeStream(text, voiceId, 1f, null, 1f, 0).toListTicking().also { advanceUntilIdle() }
+        engine.synthesizeStream(text, voiceId, 1f, null, 1f, 0).toListTicking().also { settle() }
+
+    /** Run the "heard" checks due by now and within the longest wait ([ScreenReaderGrace.HEARD_AFTER_MS]). */
+    private fun TestScope.settle() {
+        testScheduler.advanceTimeBy(ScreenReaderGrace.HEARD_AFTER_MS + 1)
+        testScheduler.runCurrent()
+    }
 
     private suspend fun Flow<SynthAudio>.toListTicking(): List<SynthAudio> {
         val out = mutableListOf<SynthAudio>()
@@ -124,15 +129,18 @@ class GraceWarningTest {
         val engine = warning().wrap(inner)
         val request = Job()
         withContext(SpeechRequest(null, request)) { engine.synthesizeStream("hi", bella, 1f, null, 1f, 0).toList() }
-        // The screen reader stops the request a second in.
+        // The screen reader stops the request a second in; the check, at 1.7 s, sees it stopped.
         testScheduler.advanceTimeBy(1_000)
         request.cancel()
-        advanceUntilIdle()
+        settle()
         assertTrue(GraceWarning.isDue(now, lastHeard()))
-        // Played to its end this time: heard.
+        // Not stopped this time: heard once it has played, not before.
         val next = Job()
         withContext(SpeechRequest(null, next)) { engine.synthesizeStream("hi", bella, 1f, null, 1f, 0).toList() }
-        advanceUntilIdle()
+        testScheduler.advanceTimeBy(1_000)
+        testScheduler.runCurrent()
+        assertTrue(GraceWarning.isDue(now, lastHeard()))
+        settle()
         assertFalse(GraceWarning.isDue(now, lastHeard()))
     }
 
@@ -178,7 +186,7 @@ class GraceWarningTest {
         val inner = WordEngine()
         val audio = warning().wrap(inner).synthesize("hi", bella, 1f, null, 0)
         assertEquals("please switch now".length + GraceWarning.GAP_MS + 2, audio.pcm.size)
-        advanceUntilIdle()
+        settle()
         assertFalse(GraceWarning.isDue(now, lastHeard()))
     }
 
