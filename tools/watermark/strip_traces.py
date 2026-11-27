@@ -16,7 +16,7 @@ KEY = "pkg.torch.onnx.stack_trace"
 
 
 def strip(model):
-    """Removes KEY from every node of the model, subgraphs included; returns how many it removed."""
+    """Removes KEY from every node of the model (subgraphs and local functions included); returns how many."""
     removed = 0
 
     def graph(g):
@@ -33,6 +33,8 @@ def strip(model):
                     graph(sub)
 
     graph(model.graph)
+    for f in model.functions:   # FunctionProto has nodes like a graph's
+        graph(f)
     return removed
 
 
@@ -41,6 +43,8 @@ def main(src, dst):
     print(f"{src}: removed {strip(model)} stack traces")
     onnx.save_model(model, dst)
     onnx.checker.check_model(dst)
+    if b"/home/" in open(dst, "rb").read():
+        sys.exit(f"{dst} still holds a /home/ path: find where and strip it too")
 
 
 if __name__ == "__main__":
