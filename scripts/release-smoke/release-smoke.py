@@ -50,11 +50,12 @@ PROBE_APK = HERE / "build" / "probe.apk"
 # the phone is a FAIL, not a skip: a gate that passes because an engine isn't
 # installed proves nothing.
 # A hidden language's engine (#264, HiddenLanguages.kt: Pocket Hindi) is offered nowhere, so not expected.
-# VITS stays: with Chaowen hidden it has no released pack, and its speed rows report "not advertised".
-EXPECTED_ENGINES = ["pocket-tts-en-v2026_04", *speed.OFFERED_POCKET_LANGUAGES, "vits-marmalade-v1"]
+# Nor is VITS while it has no released pack (#264: Chaowen, its only one, is hidden): nothing installs it.
+VITS_ENGINE = "vits-marmalade-v1"
+EXPECTED_ENGINES = ["pocket-tts-en-v2026_04", *speed.OFFERED_POCKET_LANGUAGES,
+                    *([VITS_ENGINE] if speed.released_vits_packs(REPO) else [])]
 # Advertised but not spoken by the gate: needs a network and an API key.
 SKIPPED_ENGINES = {"cloud-api-v1": "cloud voices need a network and a key"}
-VITS_ENGINE = "vits-marmalade-v1"
 # The voice the app advertises as its default (PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
 # Mary; Kitten's Bella until #235). A request for it is read as an auto-filled
 # echo and spoken by the primary alias instead (routing.py), so no row may ask for it.

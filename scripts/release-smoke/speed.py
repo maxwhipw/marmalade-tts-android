@@ -93,14 +93,7 @@ POCKET_SHORT_OPENINGS = pocket_short_openings(Path(__file__).resolve().parents[2
 ENGINE_LANGUAGE = dict(POCKET_LANGUAGES)
 
 
-def vits_pack_languages(repo: Path) -> dict[str, str]:
-    """VITS pack id → the language its voice speaks (ISO 639-1), from VoicePackCatalog.kt."""
-    src = (repo / "app/src/main/java/app/marmalade/tts/install/VoicePackCatalog.kt").read_text()
-    return {pack: lang.split("-")[0] for pack, lang in
-            re.findall(r'id = "([\w.-]+)",\s*engine = \w+,\s*languageCode = "([\w-]+)"', src)}
-
-
-VITS_PACK_LANGUAGES = vits_pack_languages(Path(__file__).resolve().parents[2])
+VITS_PACK_LANGUAGES = hidden_languages.pack_languages(Path(__file__).resolve().parents[2])
 
 
 def text_language(engine: str, voice: str | None = None) -> str:
@@ -355,7 +348,7 @@ def released_vits_packs(repo: Path) -> list[str]:
     """Ids of the VITS packs ordinary users can install (VoicePack.released), minus a hidden
     language's (#264, HiddenLanguages.kt: Chaowen)."""
     src = (repo / "app/src/main/java/app/marmalade/tts/install/VoicePackCatalog.kt").read_text()
-    hidden, languages = hidden_languages.codes(repo), vits_pack_languages(repo)
+    hidden, languages = hidden_languages.codes(repo), hidden_languages.pack_languages(repo)
     return [m.group(1) for m in re.finditer(r'VoicePack\(\s*id = "([\w.-]+)",(?:(?!VoicePack\().)*?released = true',
                                             src, re.S) if languages.get(m.group(1)) not in hidden]
 
