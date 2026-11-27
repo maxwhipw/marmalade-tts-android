@@ -81,7 +81,8 @@ class PocketLanguagesTest {
     fun `a voice an engine can't speak falls back to its own voice of the same gender, else its default (#259)`() {
         assertEquals(listOf("mary", "jenny"), PocketLanguages.fallbackKeysFor(PocketVoiceCatalog.ENGINE, "female"))
         assertEquals("alba", PocketLanguages.fallbackKeysFor(PocketVoiceCatalog.ENGINE, "male").first())
-        assertEquals(listOf("kerstin"), PocketLanguages.fallbackKeysFor(PocketLanguages.GERMAN.engine, "female"))
+        // German offers only Thorsten in 1.4.0 (#261): no woman, so its default.
+        assertEquals(listOf("thorsten"), PocketLanguages.fallbackKeysFor(PocketLanguages.GERMAN.engine, "female"))
         assertEquals(listOf("thorsten"), PocketLanguages.fallbackKeysFor(PocketLanguages.GERMAN.engine, "male"))
         // Portuguese has no woman, Italian no man: the default, for now.
         assertEquals(listOf("edresson"), PocketLanguages.fallbackKeysFor(PocketLanguages.PORTUGUESE.engine, "female"))

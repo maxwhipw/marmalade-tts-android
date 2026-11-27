@@ -139,8 +139,14 @@ object SharedVoices {
      * evidence (the voice roster, #225): this function is the one place it
      * comes back. Everything else (lists, defaults, fallbacks, retirements,
      * system TTS, the roster's `plan.py` `offered`) follows from it.
+     *
+     * A language may also offer only some of its own voices for now ([PocketLanguages.ONLY_VOICE_KEYS], #261:
+     * German offers only Thorsten in 1.4.0).
      */
-    fun offers(voice: SharedVoice, engine: String): Boolean = voice.language == languageOf(engine)
+    fun offers(voice: SharedVoice, engine: String): Boolean {
+        val language = languageOf(engine)
+        return voice.language == language && PocketLanguages.ONLY_VOICE_KEYS[language]?.contains(voice.key) != false
+    }
 
     private val perEngine = java.util.concurrent.ConcurrentHashMap<String, List<SharedVoice>>()
 

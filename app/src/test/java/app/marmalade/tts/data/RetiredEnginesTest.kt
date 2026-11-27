@@ -761,9 +761,10 @@ class RetiredEnginesTest {
         // Pocket installed, Mary's files absent: Jenny.
         val noMary = resolveRetirements(allRetirements) { it != mary }
         assertEquals(PocketVoiceCatalog.voiceId("jenny"), noMary[azelma])
-        // German Pocket offers no Mary (#259): its one woman, Kerstin, who has no fallback but waits.
-        assertEquals(german.voiceId("kerstin"), noMary[german.voiceId("azelma")])
-        assertEquals(german.voiceId("kerstin"), resolveRetirements(allRetirements) { false }[german.voiceId("azelma")])
+        // German Pocket offers no Mary (#259) and, in 1.4.0, no woman at all (#261: Thorsten only): its
+        // default, Thorsten, who has no fallback but waits.
+        assertEquals(german.voiceId("thorsten"), noMary[german.voiceId("azelma")])
+        assertEquals(german.voiceId("thorsten"), resolveRetirements(allRetirements) { false }[german.voiceId("azelma")])
         // v21 (Alba and Javert only): the alias waits on Mary.
         assertEquals(mary, resolveRetirements(allRetirements) { it in v21 }[azelma])
         // A current install keeps the targets, and so does one with nothing installed.

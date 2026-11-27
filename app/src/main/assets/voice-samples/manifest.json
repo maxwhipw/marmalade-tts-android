@@ -18,18 +18,6 @@
   "application": "audio"
  },
  "samples": {
-  "pocket-tts-de:kerstin": {
-   "file": "pocket-tts-de/kerstin.opus",
-   "text": "Hallo, ich bin Kerstin.",
-   "sha256": "43d25441f33b2d9b00dffc31cfb72ba3314669b2aa44f4ff6f94b954825cb47d",
-   "durationMs": 1600,
-   "headCutMs": 320,
-   "bytes": 6034,
-   "watermark": {
-    "frames": 0.995,
-    "bits": 16
-   }
-  },
   "pocket-tts-de:thorsten": {
    "file": "pocket-tts-de/thorsten.opus",
    "text": "Hallo, ich bin Thorsten.",

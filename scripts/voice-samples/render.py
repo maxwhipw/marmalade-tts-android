@@ -22,8 +22,9 @@ the run before anything is written. Files of voices no longer in the set are
 deleted.
 
 `prune` (#259) drops the clips of voices an engine stopped offering because
-the voice isn't recorded in that engine's language (the app's
-SharedVoices.offers), and nothing else: every other file and manifest row
+the voice isn't recorded in that engine's language, or because the language
+offers only some of its voices for now (#261, PocketLanguages.ONLY_VOICE_KEYS;
+both the app's SharedVoices.offers), and nothing else: every other file and manifest row
 stays byte for byte, so a removal needs no emulator. It reads each voice's
 language from scripts/voice-library/library.json and config.json's `kept`,
 and stops on a Pocket voice it has no language for. Standard library only.
@@ -339,8 +340,19 @@ def clip_languages(library=None, config=None):
     return {**{k: v["language"] for k, v in config["kept"].items()}, **{v["key"]: v["language"] for v in library["voices"]}}
 
 
-def off_language(voice_ids, languages):
-    """The Pocket voice ids among [voice_ids] whose voice isn't recorded in its engine's language (#259)."""
+def only_voice_keys():
+    """Language -> the only voice keys its engine offers for now: PocketLanguages.kt's ONLY_VOICE_KEYS (#261)."""
+    src = (REPO / "app/src/main/java/app/marmalade/tts/data/PocketLanguages.kt").read_text()
+    table = re.search(r"ONLY_VOICE_KEYS: Map<String, Set<String>> = mapOf\((.*?)\n    \)", src, re.S)
+    if table is None:
+        sys.exit("PocketLanguages.kt has no ONLY_VOICE_KEYS table")
+    return {m[0]: set(re.findall(r'"(\w+)"', m[1])) for m in re.findall(r'"(\w+)" to setOf\(([^)]*)\)', table.group(1))}
+
+
+def off_language(voice_ids, languages, only=None):
+    """The Pocket voice ids among [voice_ids] whose engine doesn't offer them: the voice isn't recorded in its
+    engine's language (#259), or that language offers only some of its voices for now (#261, [only])."""
+    only = only or {}
     out = []
     for voice_id in voice_ids:
         engine, key = voice_id.split(":", 1)
@@ -349,7 +361,7 @@ def off_language(voice_ids, languages):
             continue
         if key not in languages:
             sys.exit(f"{voice_id}: no language on record for {key} (library.json, config.json kept)")
-        if languages[key] != m.group(1):
+        if languages[key] != m.group(1) or key not in only.get(m.group(1), {key}):
             out.append(voice_id)
     return out
 
@@ -361,7 +373,7 @@ def prune(args, cfg):
     manifest = json.loads(text)
     if json.dumps(manifest, ensure_ascii=False, indent=1) + "\n" != text:
         sys.exit(f"{path} isn't in encode's layout: rewriting it would change more than the dropped rows")
-    drop = off_language(manifest["samples"], clip_languages())
+    drop = off_language(manifest["samples"], clip_languages(), only_voice_keys())
     for voice_id in drop:
         (assets / manifest["samples"].pop(voice_id)["file"]).unlink()
     for d in sorted((p for p in assets.iterdir() if p.is_dir()), reverse=True):

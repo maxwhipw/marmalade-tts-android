@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from render import clip_languages, load_config, off_language, peak_dbfs, short_takes, trim_bounds, wav_name, withheld  # noqa: E402
+from render import clip_languages, load_config, off_language, only_voice_keys, peak_dbfs, short_takes, trim_bounds, wav_name, withheld  # noqa: E402
 
 RATE = 24_000
 CFG = load_config()["trim"]
@@ -73,6 +73,13 @@ class PruneTest(unittest.TestCase):
                "pocket-tts-ja:kurage", "pocket-tts-ja:dimitar", "vits-marmalade-v1:zh-chaowen-medium#0"]
         self.assertEqual(off_language(ids, self.LANGS),
                          ["pocket-tts-en-v2026_04:rita", "pocket-tts-de:mary", "pocket-tts-ja:dimitar"])
+
+    def test_drops_a_voice_its_language_holds_back(self):
+        # #261: German offers only Thorsten in 1.4.0.
+        langs = {"thorsten": "de", "kerstin": "de", "rita": "es"}
+        ids = ["pocket-tts-de:thorsten", "pocket-tts-de:kerstin", "pocket-tts-es:rita"]
+        self.assertEqual(off_language(ids, langs, {"de": {"thorsten"}}), ["pocket-tts-de:kerstin"])
+        self.assertEqual(only_voice_keys(), {"de": {"thorsten"}})
 
     def test_stops_on_a_pocket_voice_with_no_language(self):
         with self.assertRaises(SystemExit):

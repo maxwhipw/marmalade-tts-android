@@ -36,6 +36,24 @@ class SharedVoicesTest {
     }
 
     @Test
+    fun `German offers only Thorsten in 1_4_0, and Kerstin stays in the app for later (#261)`() {
+        val de = PocketLanguages.GERMAN
+        assertEquals(listOf("thorsten"), keys(de.engine))
+        assertEquals(listOf("thorsten"), de.voices.map { it.id.substringAfter(':') })
+        assertEquals("thorsten", PocketLanguages.defaultVoiceKeyFor(de.engine))
+        // Hidden, not deleted: her latent and credit still ship, and an alias on her moves to Thorsten.
+        val kerstin = SharedVoices.byKey("kerstin")!!
+        assertEquals("de", kerstin.language)
+        assertTrue("kerstin" in PocketVoiceLatentsData.voices)
+        assertFalse(SharedVoices.offers(kerstin, de.engine))
+        assertEquals(de.voiceId("thorsten"), SharedVoices.ownLanguageRetirements[de.voiceId("kerstin")])
+        // Every other language offers all of its own voices.
+        for (language in PocketLanguages.all - de) {
+            assertEquals(language.code, null, PocketLanguages.ONLY_VOICE_KEYS[language.code])
+        }
+    }
+
+    @Test
     fun `the app's voices match the manifest the bundle build checks recordings against`() {
         // build_bundles.py refuses any recording whose sha256 differs from
         // library.json (library voices) or config.json's `kept` (Alba, #172's).
@@ -249,7 +267,9 @@ class SharedVoicesTest {
         val retired = SharedVoices.ownLanguageRetirements
         // The one released case: English Pocket's Rita (since v27) goes to its first woman, Mary (Max, 2026-11-23).
         assertEquals("$en:mary", retired["$en:rita"])
-        assertEquals("$de:kerstin", retired["$de:rita"])
+        // German offers only Thorsten in 1.4.0 (#261): no woman, so its default.
+        assertEquals("$de:thorsten", retired["$de:rita"])
+        assertEquals("$de:thorsten", retired["$de:kerstin"])
         assertEquals("$de:thorsten", retired["$de:alba"])
         assertEquals("$de:thorsten", retired["$de:ramone"])
         // No woman on Portuguese, no man on Italian: the engine's default.

@@ -1419,7 +1419,11 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   projection as `val_419` (the ungated repo again); the shared voices'
   `voice_cache/` through that projection (#175; the #68 build had v27's ten
   WAVs). Since #259 a language offers only the voices recorded in it
-  (`PocketLanguage.voices`, same keys and credits as everywhere), and its
+  (`PocketLanguage.voices`, same keys and credits as everywhere), and since
+  #261 a language may hold some of those back for now
+  (`PocketLanguages.ONLY_VOICE_KEYS`: German offers only Thorsten in 1.4.0;
+  Kerstin keeps her latent, credit and gains, and an alias on her moves to
+  Thorsten through `SharedVoices.ownLanguageRetirements`), and its
   default is `PocketLanguages.DEFAULT_VOICE_KEYS` (through
   `defaultVoiceKeyFor`), one table that release-smoke's `speed.py` reads too
   for each language's speed voice: today the mechanical rule, its featured

@@ -68,8 +68,9 @@ data class PocketLanguage(
      * [PocketVoiceCatalog.retiredVoices] under this engine's ids (#160: the
      * VCTK voices were offered in every language), onto the same replacement
      * where this engine offers it, else its fallback for the replacement's
-     * gender (#259: a German alias on Azelma moves to Kerstin, not to Mary,
-     * whom German Pocket no longer offers); none for an engine with [ownVoices].
+     * gender (#259: a French alias on Azelma moves to Estelle, not to Mary,
+     * whom French Pocket no longer offers; German, which offers no woman in
+     * 1.4.0, #261, to Thorsten); none for an engine with [ownVoices].
      */
     val retiredVoices: Map<String, String>
         get() = if (ownVoices.isNotEmpty()) emptyMap() else PocketVoiceCatalog.retiredVoices.entries.associate { (from, to) ->
@@ -194,6 +195,18 @@ object PocketLanguages {
         "nl" to "alex",
         "hi" to "rasa_female",
         "ja" to "kurage",
+    )
+
+    /**
+     * Languages whose engine offers only some of its own voices in this release, THE table (#261, Max
+     * 2026-11-27): German offers only Thorsten in 1.4.0, on the engine fine-tuned on his recordings
+     * (data-curator #192); Kerstin, also recorded in German, comes later. A voice left out stays in the app
+     * (its latent, credit and gains); only its engine doesn't offer it ([SharedVoices.offers]), so an alias on
+     * it moves to the engine's fallback like any voice the engine stopped offering. Bring one back by adding
+     * its key here, or the whole language by dropping its entry. The voice roster's `plan.py` reads this table.
+     */
+    val ONLY_VOICE_KEYS: Map<String, Set<String>> = mapOf(
+        "de" to setOf("thorsten"),
     )
 
     /** The default voice key of any Pocket [engine] ([DEFAULT_VOICE_KEYS]; English Pocket and its developer twin speak English). */

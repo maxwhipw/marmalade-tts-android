@@ -56,12 +56,15 @@ class PocketVoiceCatalogTest {
 
     @Test
     fun `every Kyutai Pocket language offers its own speakers and retires the VCTK voices onto its first woman, Marius onto its first man`() {
-        val woman = mapOf("de" to "kerstin", "fr" to "estelle", "es" to "rita", "pt" to "edresson", "it" to "paola", "nl" to "nathalie")
+        val woman = mapOf("de" to "thorsten", "fr" to "estelle", "es" to "rita", "pt" to "edresson", "it" to "paola", "nl" to "nathalie")
         // Marius (a man, retired onto Alba, English's): each language's first man; Italian has none, so its default.
         val man = mapOf("de" to "thorsten", "fr" to "2181", "es" to "a96a", "pt" to "edresson", "it" to "paola", "nl" to "flemishguy")
         for (language in PocketLanguages.all.filter { it.ownVoices.isEmpty() }) {
             val keys = language.voices.map { it.id.substringAfter(':') }
-            assertEquals(VoiceLibraryData.voices.filter { it.language == language.code }.map { it.key }.toSet(), keys.toSet())
+            val own = VoiceLibraryData.voices.filter { it.language == language.code }.map { it.key }
+            // Unless the language offers only some of them for now (#261: German, Thorsten alone).
+            val only = PocketLanguages.ONLY_VOICE_KEYS[language.code]
+            assertEquals(own.filter { only == null || it in only }.toSet(), keys.toSet())
             for (key in PocketVoiceCatalog.VCTK_VOICE_KEYS) {
                 // Portuguese has no woman yet: its default (#259).
                 assertEquals(language.voiceId(woman.getValue(language.code)), language.retiredVoices[language.voiceId(key)])

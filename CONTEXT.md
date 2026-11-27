@@ -62,6 +62,14 @@ its entry here in the same change.
   engine's order still puts **native** speakers first, then the
   **accent-region tier** (#184: Ramone's `en-DE` right after German's
   natives), then **related languages**, then the rest.
+- **Held-back voice** (#261, Max 2026-11-27). A voice its own language's
+  engine doesn't offer *yet*, though the own-language rule would: German
+  offers only Thorsten in 1.4.0, on the engine fine-tuned on his recordings,
+  and Kerstin comes later. Hidden by data, not deleted: its latent, credit
+  and gains still ship, and an alias on it moves to the engine's fallback
+  like a retired voice's. Code: `PocketLanguages.ONLY_VOICE_KEYS`, read by
+  `SharedVoices.offers` (and the voice roster's `plan.py`, the audition
+  samples' `render.py prune`).
 - **Blocked voice.** A voice data-curator marks `blocked`: it is never
   added. Every share-alike or copyleft voice is one (Max's ruling, 2026-11-21,
   #253), as are voices ruled out for other reasons (Mary, likely a minor,
