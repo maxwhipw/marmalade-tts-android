@@ -413,7 +413,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     `ScreenReaderGrace.updateAtStart` keeps the Kitten/Kokoro voices an
     alias, the default voice (unset = 1.3.x's Bella while Kitten is on
     disk, then stored: `defaultVoiceAtUpdate`) or system TTS's pick for one
-    of the phone's languages (`systemVoices`) names, when a screen reader is on
+    of the phone's other languages (`systemVoices`; English is the alias's
+    or the default's) names, when a screen reader is on
     (touch exploration or a spoken-feedback accessibility service), Marmalade
     is the default TTS engine, the engine is on disk and no Pocket engine for
     the voice's language is (`decide`). Open questions are constants at the
