@@ -20,14 +20,14 @@
 Offline TTS engine for Android. Compose UI on top of ONNX Runtime
 (each engine's graphs run directly), ships engine models as downloadable plugins,
 registers itself as a system TTS service so any app can route through
-it. Sister project to `/home/max/coding/marmalade-tts-cli` (the
-desktop CLI ancestor) and `/home/max/coding/marmalade-android` (the
+it. Sister project to `~/coding/marmalade-tts-cli` (the
+desktop CLI ancestor) and `~/coding/marmalade-android` (the
 chat app whose visual identity was ported here).
 
 ## Build & run
 
 ```bash
-cd /home/max/coding/marmalade-tts-android
+cd ~/coding/marmalade-tts-android
 ./gradlew assembleDebug       # build only
 ./gradlew installDebug        # build + install on connected device
 ./gradlew test                # unit tests (Robolectric + JVM)
@@ -41,7 +41,7 @@ Unit tests run per flavor: `testFdroidDebugUnitTest` and
 `testPlayDebugUnitTest` must both pass. Test JVMs get
 `java.io.tmpdir = app/build/tmp/<task>/` (#47): Robolectric's ~200
 `robolectric-*` dirs per run, which a killed or starved JVM leaves
-behind, stay out of marmalade's shared `/tmp` tmpfs, and each run sweeps
+behind, stay out of the hub's shared `/tmp` tmpfs, and each run sweeps
 the previous run's leftovers. A fresh worktree has no
 `local.properties`: build with `ANDROID_HOME=$HOME/Android/Sdk`. There is
 no native code, CMake build or submodule since #235; `ndkVersion` stays
@@ -895,7 +895,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   to the voice's own clip with a same-gender impostor margin and the gap from
   its own-language engine. `run.sh` rebuilds the lab (`docs/design/voice-roster-lab.html`,
   gitignored); a cache keyed by voice, engine archive, model text, seed,
-  temperature and `cache.RENDERER_VERSION` (`build-host:~/build/tts/voice-roster-cache/`)
+  temperature and `cache.RENDERER_VERSION` (`~/build/tts/voice-roster-cache/` on the heavy-work box)
   makes a rerun render only new pairs. WavLM's scores sit close together (even
   in-language its own clip often ranks 2nd), so the lab gates identity on ECAPA
   by default and marks pairs where the two disagree. It also measures each

@@ -522,15 +522,15 @@ numpy). Three venvs are involved:
 
 ```
 .venv                                  # synthesis (onnxruntime)
-/home/max/voicebox/backend/venv        # pyopenjtalk, fugashi+unidic, jieba,
+~/voicebox/backend/venv        # pyopenjtalk, fugashi+unidic, jieba,
                                        # pypinyin, cn2an, misaki, kokoro
-/home/max/coding/marmalade-stt-cli/.venv  # faster-whisper
+~/coding/marmalade-stt-cli/.venv  # faster-whisper
 ```
 
 ```
 .venv/bin/python analyze.py    # vocab diff, PAD rates, IPA divergence, WER/CER
 .venv/bin/python analyze2.py   # digraph accounting
-/home/max/voicebox/backend/venv/bin/python analyze3.py   # real ja + zh references
+~/voicebox/backend/venv/bin/python analyze3.py   # real ja + zh references
 ```
 
 Added by this pass: `analyze.py`, `analyze2.py`, `analyze3.py`,
