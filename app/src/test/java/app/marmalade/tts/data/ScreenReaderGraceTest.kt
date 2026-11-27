@@ -105,11 +105,22 @@ class ScreenReaderGraceTest {
     fun `system TTS's voice for each phone language counts, until a voice it prefers is installed`() {
         val siwisRow = KokoroDirectVoiceCatalog.voices.single { it.id == siwis }
         val bellaRow = KittenDirectVoiceCatalog.voices.single { it.id == bella }
-        val locales = listOf(Locale.FRANCE, Locale.US)
-        assertEquals(setOf(siwis, bella), ScreenReaderGrace.systemVoices(locales, listOf(siwisRow, bellaRow)))
+        // English is the aliases' and the default's (systemVoices leaves it out).
+        val locales = listOf(Locale.FRANCE, Locale.US, Locale.UK)
+        assertEquals(setOf(siwis), ScreenReaderGrace.systemVoices(locales, listOf(siwisRow, bellaRow)))
         val pocketFrench = PocketLanguages.FRENCH.voices.first()
-        assertEquals(setOf(pocketFrench.id, bella), ScreenReaderGrace.systemVoices(locales, listOf(siwisRow, bellaRow, pocketFrench)))
+        assertEquals(setOf(pocketFrench.id), ScreenReaderGrace.systemVoices(locales, listOf(siwisRow, bellaRow, pocketFrench)))
         assertEquals(emptySet<String>(), ScreenReaderGrace.systemVoices(listOf(Locale.JAPAN), listOf(siwisRow, bellaRow)))
+    }
+
+    @Test
+    fun `at start-up, a kept-looking voice on disk is advertisable, a retired or missing one isn't`() {
+        val files = dir().withEngines(KittenDirectVoiceCatalog.ENGINE)
+        val rows = KittenDirectVoiceCatalog.voices + KokoroDirectVoiceCatalog.voices.single { it.id == siwis }
+        // Undecided: Kitten's engine is on disk, so all its voices; Kokoro's isn't.
+        assertEquals(KittenDirectVoiceCatalog.voices.map { it.id }, ScreenReaderGrace.advertisableAtStart(rows, files).map { it.id })
+        ScreenReaderGrace.write(files, setOf(bella))
+        assertEquals(listOf(bella), ScreenReaderGrace.advertisableAtStart(rows, files).map { it.id })
     }
 
     @Test

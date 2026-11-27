@@ -21,8 +21,6 @@ import app.marmalade.tts.data.migrateRetiredVoices
 import app.marmalade.tts.data.movableRetirements
 import app.marmalade.tts.data.pruneWithdrawnPocketVoices
 import app.marmalade.tts.data.canSpeakOnDisk
-import app.marmalade.tts.data.isRetiredOnDisk
-import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.promoteRetiredVoiceFallbacks
 import app.marmalade.tts.data.resolveRetirements
 import app.marmalade.tts.data.db.EffectDao
@@ -212,12 +210,8 @@ class MarmaladeTtsApplication : Application() {
             // nothing names any more, and with none left the period is over.
             val storedDefault = prefs.storedDefaultVoiceId.first()
             val defaultVoice = ScreenReaderGrace.defaultVoiceAtUpdate(storedDefault, filesDir) ?: prefs.defaultVoiceId.first()
-            // System TTS's voice for each of the phone's languages, among the
-            // voices it would advertise (before the decision a Kitten/Kokoro
-            // voice on disk counts as kept, so 1.3.x's picks are in).
-            val advertisable = dao.getAll().first().filter {
-                it.engine != CloudApiVoiceCatalog.ENGINE && canSpeakOnDisk(filesDir, it.id) && !isRetiredOnDisk(it.id, filesDir)
-            }
+            // System TTS's voice for each of the phone's other languages.
+            val advertisable = ScreenReaderGrace.advertisableAtStart(dao.getAll().first(), filesDir)
             val kept = ScreenReaderGrace.updateAtStart(
                 filesDir,
                 referenced = aliasDao.get().getAll().first().mapTo(HashSet()) { it.voiceId } + defaultVoice +

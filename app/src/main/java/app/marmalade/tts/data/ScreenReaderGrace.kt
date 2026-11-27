@@ -7,7 +7,9 @@ import android.provider.Settings
 import android.util.Log
 import android.view.accessibility.AccessibilityManager
 import app.marmalade.tts.data.db.VoiceMeta
+import app.marmalade.tts.engine.EngineRegistry
 import app.marmalade.tts.service.MarmaladeTtsService
+import app.marmalade.tts.service.TtsLocales
 import java.io.File
 import java.util.Locale
 
@@ -124,15 +126,37 @@ object ScreenReaderGrace {
         }
 
     /**
-     * The voices system TTS speaks for [locales] when no alias names one: the
-     * voice of [speakable] (the on-device voices this install advertises)
+     * The voices system TTS speaks for [locales] other than English when no
+     * alias names one: the voice of [speakable] (the voices this install
+     * advertises, [advertisableAtStart])
      * [MarmaladeTtsService.localeDefaultVoice] picks for each language. A
      * screen reader reading French through a Kokoro French voice nothing
      * else names keeps it this way, and it stops counting once a voice
      * system TTS prefers for that language (its Pocket) is installed.
+     * English is left out: system TTS speaks it with the primary alias, else
+     * (1.3.x) Kitten's Bella, the unset default ([defaultVoiceAtUpdate]), so
+     * the aliases and the default already name it; a region match here
+     * (an en-GB phone → Kokoro's British voices) would keep a voice it
+     * never spoke.
      */
     fun systemVoices(locales: List<Locale>, speakable: List<VoiceMeta>): Set<String> =
-        locales.mapNotNullTo(LinkedHashSet()) { MarmaladeTtsService.localeDefaultVoice(it.language, it.country, speakable)?.id }
+        locales.filter { TtsLocales.toIso2Language(it.language) != TtsLocales.BASELINE_LANGUAGE }
+            .mapNotNullTo(LinkedHashSet()) { MarmaladeTtsService.localeDefaultVoice(it.language, it.country, speakable)?.id }
+
+    /**
+     * Of [rows] (the voice table), the ones system TTS would advertise at
+     * start-up, judged on disk: an on-device system engine's voice whose
+     * files are there ([canSpeakOnDisk]), not retired for this install
+     * ([isRetiredOnDisk]; before the decision a Kitten/Kokoro voice on disk
+     * counts as kept, so 1.3.x's picks are in), not of a hidden language and,
+     * for a VITS voice, released. The same rules as
+     * [MarmaladeTtsService.advertisableVoices], without the engine instances.
+     */
+    fun advertisableAtStart(rows: List<VoiceMeta>, filesDir: File): List<VoiceMeta> = rows.filter {
+        EngineRegistry.isSystemTtsEngine(it.engine) && it.engine != CloudApiVoiceCatalog.ENGINE &&
+            canSpeakOnDisk(filesDir, it.id) && !isRetiredOnDisk(it.id, filesDir) &&
+            !HiddenLanguages.hidesVoice(it.id) && (it.engine != VitsVoiceCatalog.ENGINE || isVoiceReleased(it))
+    }
 
     /** The phone's languages, most preferred first. */
     fun phoneLocales(): List<Locale> = LocaleList.getAdjustedDefault().let { list -> List(list.size()) { list[it] } }
