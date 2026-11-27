@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # A headless Android emulator for this app's debug build (x86_64), meant for
 # the build machine (KVM, no JDK, so no sdkmanager/avdmanager). Runs on the emulator
-# host itself; from marmalade, pipe it over ssh:
+# host itself; from the hub, pipe it over ssh:
 #
 #   ssh "$BUILD_HOST" 'bash -s' -- provision < scripts/emulator/emulator.sh   # once
 #   ssh "$BUILD_HOST" 'bash -s' -- start     < scripts/emulator/emulator.sh   # boots, prints the serial

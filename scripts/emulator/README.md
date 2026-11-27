@@ -14,7 +14,7 @@ the Pixel 6a.
 
 ## Run it
 
-From marmalade (the script runs on the emulator host, piped over ssh):
+From the hub (the script runs on the emulator host, piped over ssh):
 
 ```bash
 ssh "$BUILD_HOST" 'bash -s' -- provision < scripts/emulator/emulator.sh   # once per host
