@@ -1523,6 +1523,26 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
       94.3 % ONNX / 94.1 % PyTorch (base 94.7 %), JSUT Kana-CER 1.92 % / 1.90 %;
       1 no-EOS row in 3,196 ONNX renders. The archive gzips to 94.9 MB vs the
       shipped 88.3 MB (installed size unchanged).
+    - **German on the Thorsten fine-tune** (#261, `scripts/pocket-de-finetune/`,
+      README there; ships in 1.4.0 as `pocket-tts-de-v2026_11c.tar.gz`, engines
+      v35): data-curator #192's run 2 (`rnew`: 30 % Thorsten-Voice, 70 % CML-TTS
+      German replay), checkpoint 1000, EMA weights (Max's pick, 2026-11-27). The
+      German twin of #258's recipe (shared `build_bundle.py`,
+      `ckpt_to_safetensors.py`); `run.sh base` rebuilds the shipped
+      `pocket-tts-de-v2026_11b` byte for byte (v27's decoder via
+      `--decoder-ref`). The fine-tune froze the flow head and Mimi; main, text
+      conditioner, BOS and speaker projection change; the encoder before the
+      projection equals v27's, so the APK latents apply. **Its decoder is the
+      export's own**, with German's latent statistics (see Known quirks, "The
+      decoder graph carries the flow model's latent statistics"), which is what
+      #192's PyTorch renders, and so Max's ear, used. Parity on #192's lab lines
+      (3 seeds, app end rule; ECAPA cosine to Thorsten's real reading of the
+      same line): ONNX int8 0.567 from his clip, 0.576 from the APK latent,
+      PyTorch 0.560; base: PyTorch 0.504, shipped ONNX 0.521. With v27's
+      decoder the fine-tune scores higher still (0.583), an open question for
+      Max's ear. Kerstin (drift check, 4 lines): 0.554 ONNX, 0.562 PyTorch,
+      base 0.531. Endings: 0 of 768 desktop clips end within 30 dB of the clip
+      (last 50 ms), against 2 and 4 of 32 in #192's trainer-end renders.
     - **Text** (`PocketLanguageText.prepare` before chunking, `.forModel`
       after, wired through `PocketEngine.modelText` at every
       `tokenizer.encode`): Hindi's tokenizer is Devanagari only (no digits,
@@ -2979,6 +2999,17 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   Marmalade code.
 
 ## Known quirks / recent gotchas
+
+- **The decoder graph carries the flow model's latent statistics** (#261).
+  KevinAHM's exporter bakes `flow_lm.emb_mean` / `emb_std` into
+  `mimi_decoder.onnx` (Pocket decodes `latent * std + mean`), so a decoder is
+  per model, not per codec. #68 shipped v27's (English) decoder byte for byte
+  in Kyutai's six languages, so they decode with English Pocket's statistics
+  (German's own differ by up to 0.22 in the mean and 0.27 in the std; the
+  codec weights are identical). The German fine-tune's download uses its own.
+  The other five (and Hindi, which also took v27's decoder) still decode with
+  English's; whether that's audible is untested. `build_bundle.py
+  --decoder-ref` reports the difference.
 
 - **Compose forces the layout's direction on text unless told otherwise
   (#161).** With `TextDirection.Unspecified` (Compose 1.7's default), every
