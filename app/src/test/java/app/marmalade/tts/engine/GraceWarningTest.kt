@@ -6,10 +6,15 @@ import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.ScreenReaderGrace
 import java.io.File
 import java.nio.file.Files
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -48,18 +53,20 @@ class GraceWarningTest {
     private var calling = false
     private val files: File = Files.createTempDirectory("grace-warning").toFile().also { it.deleteOnExit() }
 
-    private fun warning(caller: Set<String> = emptySet()) = GraceWarning(
+    private fun TestScope.warning(caller: Set<String> = emptySet()) = GraceWarning(
         filesDir = files,
         textFor = { GraceWarning.WarningText("please switch now", if (it == siwis) GraceWarning.ENGLISH_PHONEMIZATION else null) },
         inCall = { calling },
         screenReaders = { caller },
         nowMs = { now },
-        // Each emission moves the play clock a second on.
+        // Each emission moves the render clock a second on (toListTicking).
         elapsedMs = { clock },
+        scope = backgroundScope,
     )
 
-    private suspend fun speak(engine: TtsEngine, voiceId: String, text: String = "hello there"): List<SynthAudio> =
-        engine.synthesizeStream(text, voiceId, 1f, null, 1f, 0).toListTicking()
+    /** Speak [text] with a render paced a second per chunk, then let the "heard" check run. */
+    private suspend fun TestScope.speak(engine: TtsEngine, voiceId: String, text: String = "hello there"): List<SynthAudio> =
+        engine.synthesizeStream(text, voiceId, 1f, null, 1f, 0).toListTicking().also { advanceUntilIdle() }
 
     private suspend fun Flow<SynthAudio>.toListTicking(): List<SynthAudio> {
         val out = mutableListOf<SynthAudio>()
@@ -105,6 +112,33 @@ class GraceWarningTest {
     }
 
     @Test
+    fun `stopped before it has played long enough, it comes again, though the render had finished`() = runTest {
+        ScreenReaderGrace.write(files, setOf(bella))
+        // 10 Hz: the warning plays 1.7 s, rendered at once (an engine runs ahead of playback).
+        val inner = object : TtsEngine by WordEngine() {
+            override val sampleRate = 10
+            override fun synthesizeStream(
+                text: String, voiceId: String, speed: Float, phonemizationLanguage: String?, playbackRate: Float, sentencePauseMs: Int,
+            ): Flow<SynthAudio> = flow { emit(SynthAudio(ShortArray(text.length) { 1 }, sampleRate)) }
+        }
+        val engine = warning().wrap(inner)
+        val request = Job()
+        withContext(SpeechRequest(null, request)) { engine.synthesizeStream("hi", bella, 1f, null, 1f, 0).toList() }
+        // The screen reader stops the request a second in.
+        testScheduler.advanceTimeBy(1_000)
+        request.cancel()
+        advanceUntilIdle()
+        assertTrue(GraceWarning.isDue(now, lastHeard()))
+        // Played to its end this time: heard.
+        val next = Job()
+        withContext(SpeechRequest(null, next)) { engine.synthesizeStream("hi", bella, 1f, null, 1f, 0).toList() }
+        advanceUntilIdle()
+        assertFalse(GraceWarning.isDue(now, lastHeard()))
+    }
+
+    private fun lastHeard(): Long = File(files, GraceWarning.HEARD_FILE).takeIf { it.isFile }?.readText()?.toLong() ?: Long.MIN_VALUE
+
+    @Test
     fun `heard is remembered across a process restart`() = runTest {
         ScreenReaderGrace.write(files, setOf(bella))
         speak(warning().wrap(WordEngine()), bella)
@@ -144,6 +178,8 @@ class GraceWarningTest {
         val inner = WordEngine()
         val audio = warning().wrap(inner).synthesize("hi", bella, 1f, null, 0)
         assertEquals("please switch now".length + GraceWarning.GAP_MS + 2, audio.pcm.size)
+        advanceUntilIdle()
+        assertFalse(GraceWarning.isDue(now, lastHeard()))
     }
 
     @Test

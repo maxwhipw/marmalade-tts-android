@@ -12,6 +12,7 @@ import app.marmalade.tts.audio.EffectBlock
 import app.marmalade.tts.audio.EffectResolver
 import app.marmalade.tts.audio.PipelineResult
 import app.marmalade.tts.audio.runSynthesisPipeline
+import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.data.SentencePause
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.VoiceLatencyTracker
@@ -36,6 +37,7 @@ import app.marmalade.tts.audio.watermark.markedInOrder
 import app.marmalade.tts.engine.EngineRegistry
 import app.marmalade.tts.engine.PocketEngine
 import app.marmalade.tts.engine.pocket.PocketVoiceFiles
+import app.marmalade.tts.engine.SpeechRequest
 import app.marmalade.tts.engine.SynthAudio
 import app.marmalade.tts.engine.TtsEngine
 import app.marmalade.tts.lang.LangDetector
@@ -61,6 +63,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 
 // -----------------------------------------------------------------------------
 // Data flow
@@ -626,13 +629,20 @@ class MarmaladeTtsService : TextToSpeechService() {
             // system-TTS route has no in-app selection, so a synthesis is
             // the only signal that this engine is the one in use.
             residency.beginSynth(engineName)
+            // The screen-reader grace warning (#266) reads this request's
+            // job, which onStop cancels, to tell a heard warning from a
+            // cut-off one, and the caller when it warns screen readers only.
+            val caller = if (ScreenReaderGrace.WARN_ON_ANY_CALLER) null else resolveCallerPackage(request)
             runBlocking {
-                synthJob = coroutineContext[Job]
+                val job = coroutineContext[Job]!!
+                synthJob = job
                 try {
-                    if (emotion == Emotion.Neutral) {
-                        streamingSynthesis(callback, rawText, engineName, params, enabled, activeSampleRate)
-                    } else {
-                        batchedSynthesis(callback, rawText, engineName, params, enabled)
+                    withContext(SpeechRequest(caller, job)) {
+                        if (emotion == Emotion.Neutral) {
+                            streamingSynthesis(callback, rawText, engineName, params, enabled, activeSampleRate)
+                        } else {
+                            batchedSynthesis(callback, rawText, engineName, params, enabled)
+                        }
                     }
                 } finally {
                     synthJob = null

@@ -13,9 +13,15 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 
 /**
  * The spoken warning of the screen-reader grace period (#266,
@@ -42,6 +48,8 @@ class GraceWarning internal constructor(
     private val nowMs: () -> Long = System::currentTimeMillis,
     /** A monotonic clock for how long the warning has played. */
     internal val elapsedMs: () -> Long = { System.nanoTime() / 1_000_000 },
+    /** Where the "heard" check waits ([heardUnlessStopped]). */
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) {
 
     @Inject
@@ -82,10 +90,26 @@ class GraceWarning internal constructor(
         if (!isDue(nowMs(), lastHeard())) return null
         if (ScreenReaderGrace.SKIP_DURING_CALLS && inCall()) return null
         if (!ScreenReaderGrace.WARN_ON_ANY_CALLER) {
-            val caller = currentCoroutineContext()[SpeechCaller]?.packageName
+            val caller = currentCoroutineContext()[SpeechRequest]?.callerPackage
             if (caller == null || caller !in screenReaders()) return null
         }
         return textFor(voiceId)
+    }
+
+    /**
+     * Count the warning heard once it has played [ScreenReaderGrace.HEARD_AFTER_MS]
+     * (or all of it, when it plays for less: [playMs]) from its first audio
+     * at [startedAt] ([elapsedMs] time), unless [request] was stopped by
+     * then. An engine renders ahead of playback, so the render finishing
+     * says nothing; the request is what a screen reader cancels when the
+     * user swipes on, and a request that ran to its end was played out.
+     */
+    internal fun heardUnlessStopped(request: Job?, startedAt: Long, playMs: Long) {
+        val waitMs = startedAt + minOf(ScreenReaderGrace.HEARD_AFTER_MS, playMs) - elapsedMs()
+        scope.launch {
+            delay(waitMs.coerceAtLeast(0))
+            if (request?.isCancelled != true) markHeard()
+        }
     }
 
     /** [engine], with the warning in front of a kept voice's speech when it is due. */
@@ -137,18 +161,32 @@ class GraceWarning internal constructor(
     }
 }
 
-/** The app that asked for the speech, for [ScreenReaderGrace.WARN_ON_ANY_CALLER] off; system TTS sets it. */
-class SpeechCaller(val packageName: String?) : AbstractCoroutineContextElement(SpeechCaller) {
-    companion object Key : CoroutineContext.Key<SpeechCaller>
+/**
+ * The system TTS request a synthesis serves, set by MarmaladeTtsService: its
+ * [job], which a client's stop cancels ([GraceWarning.heardUnlessStopped]),
+ * and the app that asked ([callerPackage], read only with
+ * [ScreenReaderGrace.WARN_ON_ANY_CALLER] off). Absent in-app, where the
+ * collecting coroutine's own job stands in.
+ */
+class SpeechRequest(val callerPackage: String?, val job: Job) : AbstractCoroutineContextElement(SpeechRequest) {
+    companion object Key : CoroutineContext.Key<SpeechRequest>
 }
+
+/** The job that stands for the speech being made: the system TTS request's, else the caller's own. */
+private suspend fun requestJob(): Job? = currentCoroutineContext().let { it[SpeechRequest]?.job ?: it[Job] }
+
+/** How long [samples] samples play, in ms, at [sampleRate] and [playbackRate]. */
+private fun playMs(samples: Long, sampleRate: Int, playbackRate: Float): Long =
+    (samples * 1000 / sampleRate / playbackRate.coerceAtLeast(0.1f)).toLong()
 
 /**
  * [inner] with [GraceWarning]'s warning in front of the speech when it is
  * due: the warning, [GraceWarning.GAP_MS] of silence, then the text. It
- * counts as heard once [ScreenReaderGrace.HEARD_AFTER_MS] have passed since
- * its first audio while the speech is still being taken: a screen reader
- * cutting it off sooner (a swipe cancels the request) leaves it due, so the
- * next speech starts with it again.
+ * counts as heard once it has played [ScreenReaderGrace.HEARD_AFTER_MS]
+ * (or to its end) without the request being stopped
+ * ([GraceWarning.heardUnlessStopped]): a screen reader cutting it off
+ * sooner (a swipe cancels the request) leaves it due, so the next speech
+ * starts with it again.
  */
 private class WarningEngine(private val inner: TtsEngine, private val warning: GraceWarning) : TtsEngine by inner {
 
@@ -163,9 +201,8 @@ private class WarningEngine(private val inner: TtsEngine, private val warning: G
             ?: return inner.synthesize(text, voiceId, speed, phonemizationLanguage, sentencePauseMs)
         val first = inner.synthesize(due.text, voiceId, speed, due.phonemizationLanguage ?: phonemizationLanguage, sentencePauseMs)
         val rest = inner.synthesize(text, voiceId, speed, phonemizationLanguage, sentencePauseMs)
-        // Whole audio, played as one piece: it is heard unless cut off, and
-        // this path can't tell when that happens.
-        warning.markHeard()
+        // Played as one piece, from about now.
+        warning.heardUnlessStopped(requestJob(), warning.elapsedMs(), playMs(first.pcm.size.toLong(), first.sampleRate, 1f))
         val gap = ShortArray(rest.sampleRate * GraceWarning.GAP_MS / 1000)
         return rest.copy(pcm = first.pcm + gap + rest.pcm, addedSilence = gap.size + first.addedSilence + rest.addedSilence)
     }
@@ -184,26 +221,17 @@ private class WarningEngine(private val inner: TtsEngine, private val warning: G
             return@flow
         }
         var startedAt = -1L
-        var heard = false
-        fun check() {
-            if (!heard && startedAt >= 0 && warning.elapsedMs() - startedAt >= ScreenReaderGrace.HEARD_AFTER_MS) {
-                heard = true
-                warning.markHeard()
-            }
-        }
+        var played = 0L
         inner.synthesizeStream(due.text, voiceId, speed, due.phonemizationLanguage ?: phonemizationLanguage, playbackRate, sentencePauseMs)
             .collect { audio ->
                 if (startedAt < 0 && audio.pcm.isNotEmpty()) startedAt = warning.elapsedMs()
+                played += playMs(audio.pcm.size.toLong(), audio.sampleRate, playbackRate)
                 emit(audio)
-                check()
             }
+        // All of it rendered (a stop before this cancelled the collection).
+        if (startedAt >= 0) warning.heardUnlessStopped(requestJob(), startedAt, played)
         val gap = inner.sampleRate * GraceWarning.GAP_MS / 1000
         emit(SynthAudio(ShortArray(gap), inner.sampleRate, resumePoint = false, addedSilence = gap))
-        check()
-        inner.synthesizeStream(text, voiceId, speed, phonemizationLanguage, playbackRate, sentencePauseMs).collect { audio ->
-            emit(audio)
-            check()
-        }
-        check()
+        inner.synthesizeStream(text, voiceId, speed, phonemizationLanguage, playbackRate, sentencePauseMs).collect { emit(it) }
     }
 }
