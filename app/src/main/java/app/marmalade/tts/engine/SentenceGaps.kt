@@ -5,9 +5,9 @@ import app.marmalade.tts.data.SentencePause
 /**
  * The shared pieces of an alias's pause between sentences (#96,
  * [SentencePause]). Each engine inserts the pause itself, where its own audio
- * has a sentence end: Pocket and VITS between their sentence chunks (Kokoro,
- * until #209, inside a piece at the period's pause; Kitten, until #235, in
- * its sentence gap). A paragraph break
+ * has a sentence end: Kitten in its existing sentence gap, Pocket and VITS
+ * between their sentence chunks (Kokoro, until #209, inside a piece at the
+ * period's pause). A paragraph break
  * (a blank line) inside the request gets the paragraph pause, so a client
  * sending several paragraphs makes one engine request. The reader's segments
  * are paragraphs already: it adds the paragraph pause between them itself.
@@ -69,7 +69,7 @@ object SentenceGaps {
      * its month ("am 14. März") is an ordinal's period, not a sentence end,
      * nor is a yearless date's before lower case or a digit ("am 28.02. um
      * 10 Uhr", #138). No TextChunker split cuts at an abbreviation either
-     * (#98, #124).
+     * (#98; chunk and clauseChunks #124).
      */
     fun isAbbreviation(head: String, after: CharSequence): Boolean {
         val next = after.firstOrNull() ?: return false
@@ -107,6 +107,9 @@ object SentenceGaps {
     /** How much text after a period [isAbbreviation] needs: "September" and the character after it. */
     const val AFTER_WINDOW = 12
 
+    /** A paragraph break: whitespace holding a blank line. */
+    fun isParagraphBreak(whitespace: CharSequence): Boolean = whitespace.count { it == '\n' } >= 2
+
     /**
      * [text] chunked by [chunk] (given each piece of text and whether it is
      * the first), with the pause after each chunk. With a pause set, each
@@ -133,6 +136,44 @@ object SentenceGaps {
         }
         if (out.isNotEmpty()) out[out.lastIndex] = out.last().first to 0
         return out
+    }
+
+    /**
+     * Walks [source] piece by piece, in order, for engines that cut it as it
+     * is (Kitten, Kokoro): [pauseAfter] says what pause follows each piece,
+     * from the source text after it, a blank line included. Pieces are matched
+     * on their non-whitespace characters, so a chunker's trimming and joining
+     * don't matter. A piece that doesn't match (a chunker that rewrote the
+     * text) gets the sentence rule alone from then on, and no paragraph pause.
+     */
+    class Follower(private val source: String, private val sentencePauseMs: Int) {
+        private var at = 0
+        private var lost = false
+
+        /** The pause after [piece], the next piece of the source; 0 at its end. */
+        fun pauseAfter(piece: String): Int {
+            if (sentencePauseMs <= 0) return 0
+            if (!lost && !advance(piece)) lost = true
+            if (lost) return if (isSentenceBreak(piece, "A")) sentencePauseMs else 0
+            var i = at
+            while (i < source.length && source[i].isWhitespace()) i++
+            if (i >= source.length) return 0
+            if (isParagraphBreak(source.subSequence(at, i))) return SentencePause.paragraphMsFor(sentencePauseMs)
+            return if (isSentenceBreak(piece, source.substring(i, minOf(source.length, i + AFTER_WINDOW)))) sentencePauseMs else 0
+        }
+
+        /** Moves past [piece] in the source; false when it isn't there. */
+        private fun advance(piece: String): Boolean {
+            var i = at
+            for (c in piece) {
+                if (c.isWhitespace()) continue
+                while (i < source.length && source[i].isWhitespace()) i++
+                if (i >= source.length || source[i] != c) return false
+                i++
+            }
+            at = i
+            return true
+        }
     }
 
     /** [ms] of audio at [sampleRate], in samples. */
