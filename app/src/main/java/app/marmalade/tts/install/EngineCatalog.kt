@@ -3,6 +3,7 @@ package app.marmalade.tts.install
 import androidx.annotation.StringRes
 import app.marmalade.tts.BuildConfig
 import app.marmalade.tts.R
+import app.marmalade.tts.data.HiddenLanguages
 import app.marmalade.tts.data.PocketLanguage
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.SmallPocket
@@ -481,10 +482,12 @@ object EngineCatalog {
      * packs) went with espeak.
      *
      * User-visible since v1.1 (Max, 2026-09-22), with Jenny (Dioco) its one
-     * reviewed pack until #235; Chaowen (#173) is its released pack now. The
-     * Ukrainian grapheme pack stays developer-only via [VoicePack.released].
-     * `fdroidOnly = false` — Play is a target, because the exposed pack's
-     * weights and training data are permissive end to end.
+     * reviewed pack until #235; Chaowen (#173) is its released pack, hidden
+     * for now with Chinese (#264), so [visibleTo] lists the engine only where
+     * its staged packs show (F-Droid developer mode) until it offers a pack
+     * again. The Ukrainian grapheme pack stays developer-only via
+     * [VoicePack.released]. `fdroidOnly = false` — Play is a target, because
+     * the exposed pack's weights and training data are permissive end to end.
      */
     private val VITS_MARMALADE: EngineDescriptor = run {
         val defaultPack = VoicePackCatalog.defaultPackFor(VoicePackCatalog.VITS_MARMALADE_ENGINE)
@@ -550,9 +553,12 @@ object EngineCatalog {
      * stable sort, so each group keeps its [all] order). In the Play
      * [flavor], [EngineDescriptor.fdroidOnly] engines are dropped
      * unconditionally — even in developer mode — so the Play build's
-     * catalog matches its store listing. Routing must keep using
-     * [byName] — never this — so aliases on a hidden engine still
-     * resolve.
+     * catalog matches its store listing. An engine of a hidden language
+     * ([HiddenLanguages], #264: Pocket Hindi) is dropped everywhere, and a
+     * pack-based engine with no released pack left (VITS while Chaowen is
+     * hidden) shows only where its staged packs do
+     * ([VoicePackCatalog.showsUnreleased]). Routing must keep using [byName]
+     * — never this — so aliases on a hidden engine still resolve.
      */
     fun visibleTo(
         showDeveloper: Boolean,
@@ -560,6 +566,11 @@ object EngineCatalog {
     ): List<EngineDescriptor> =
         (if (showDeveloper) all else all.filter { !it.developerOnly })
             .filter { flavor != "play" || !it.fdroidOnly }
+            .filter { !HiddenLanguages.hidesEngine(it.name) }
+            .filter {
+                !it.isPackBased || VoicePackCatalog.releasedForEngine(it.name).isNotEmpty() ||
+                    VoicePackCatalog.showsUnreleased(showDeveloper, flavor)
+            }
             .sortedBy { it.developerOnly }
 
     /**

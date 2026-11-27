@@ -100,15 +100,16 @@ class OutdatedVoicesTest {
     @Test
     fun `an outdated pack-based engine keeps its installed packs' voices`() = runTest {
         val vits = VitsVoiceCatalog.ENGINE
-        val chaowen = VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id
+        // The Ukrainian pack in developer mode: Chaowen, the released one, is hidden for now (#264).
+        val pack = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id
         val installer = FakeInstaller(
             engines = mapOf(vits to outdated),
-            packs = mapOf(chaowen to InstallState.Installed),
+            packs = mapOf(pack to InstallState.Installed),
         )
         val assets = probeInstalledVoiceAssets(installer, anyCloudKeySet = false)
         assertTrue(vits in assets.engines)
-        assertEquals(setOf(chaowen), assets.packs)
-        assertTrue(allRows.pickableVoices(assets, showDeveloper = false, flavor = "fdroid").any { it.engine == vits })
+        assertEquals(setOf(pack), assets.packs)
+        assertTrue(allRows.pickableVoices(assets, showDeveloper = true, flavor = "fdroid").any { it.engine == vits })
     }
 
     @Test

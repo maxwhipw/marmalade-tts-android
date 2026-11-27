@@ -5,6 +5,7 @@ import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.install.VoicePackCatalog
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -95,16 +96,18 @@ class CheckVoiceDataClassifyTest {
     private val chaowen = VitsVoiceCatalog.voices.single { it.id == VitsVoiceCatalog.voiceId(chaowenPack) }
     private val ukrainian = VitsVoiceCatalog.voices.first { VitsVoiceCatalog.packIdOf(it.id) == ukrainianPack }
 
+    /** An installed released pack was available with no other engine installed; Chaowen's language is hidden (#264). */
     @Test
-    fun `an installed released VITS pack is available with no other engine installed`() {
+    fun `an installed pack of a hidden language is unavailable`() {
         val (available, unavailable) = CheckVoiceDataActivity.classifyVoices(
             listOf(mary, chaowen),
             isEngineInstalled = { false },
             installedPocketVoices = { emptyList() },
             installedVitsPacks = { listOf(chaowenPack) },
         )
-        assertEquals(listOf("zho-CHN"), available)
-        assertEquals(listOf("eng-USA"), unavailable)
+        assertEquals(emptyList<String>(), available)
+        assertTrue("eng-USA" in unavailable)
+        assertTrue("zho-CHN" in unavailable)
     }
 
     @Test

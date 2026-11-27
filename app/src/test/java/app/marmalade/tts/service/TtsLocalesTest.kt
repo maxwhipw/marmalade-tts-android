@@ -8,6 +8,7 @@ import app.marmalade.tts.data.SharedVoices
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.isVoiceReleased
 import app.marmalade.tts.data.db.VoiceMeta
+import app.marmalade.tts.install.VoicePackCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -213,15 +214,17 @@ class TtsLocalesTest {
     }
 
     @Test
-    fun `an installed chaowen reads Chinese ahead of the other voices (#173)`() {
+    fun `no pack is preferred while Chinese is hidden (#264), so Chinese keeps list order`() {
+        // An installed chaowen read Chinese ahead of the other voices (#173); hidden, it is never
+        // advertised (MarmaladeTtsService.advertisableVoices), and Mandarin has no preferred pack.
+        assertEquals(emptyMap<String, String>(), VoicePackCatalog.PREFERRED_PACK)
         val voices = listOf(
             voice("$cloud:venice:tts-kokoro:zf_xiaobei", cloud, "zh-CN"),
             voice("$vits:zh-chaowen-medium", vits, "zh-CN"),
             voice("$cloud:venice:tts-kokoro:bf_isabella", cloud, "en-GB"),
             voice("$cloud:venice:tts-kokoro:bf_emma", cloud, "en-GB"),
         )
-        assertEquals("$vits:zh-chaowen-medium", TtsLocales.defaultVoiceFor("zho", "CHN", voices)?.id)
-        assertEquals("$vits:zh-chaowen-medium", TtsLocales.defaultVoiceFor("zh", null, voices)?.id)
+        assertEquals("$cloud:venice:tts-kokoro:zf_xiaobei", TtsLocales.defaultVoiceFor("zho", "CHN", voices)?.id)
         // Only Mandarin has a preferred pack: English keeps list order.
         assertEquals("$cloud:venice:tts-kokoro:bf_isabella", TtsLocales.defaultVoiceFor("en", "GB", voices)?.id)
     }

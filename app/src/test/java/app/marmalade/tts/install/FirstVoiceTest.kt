@@ -32,7 +32,8 @@ class FirstVoiceTest {
 
     @Test
     fun `English, or a language no Pocket model speaks, gets English Pocket`() {
-        for (language in listOf("en", "zh", "uk", "bg", null)) {
+        // Hindi too, while it is hidden (#264).
+        for (language in listOf("en", "zh", "uk", "bg", "hi", null)) {
             assertEquals(language.toString(), PocketVoiceCatalog.ENGINE, FirstVoice.engineFor(language).name)
         }
     }
@@ -41,8 +42,10 @@ class FirstVoiceTest {
     fun `it is needed only while no engine at all is installed`() {
         assertTrue(FirstVoice.needed { false })
         assertFalse(FirstVoice.needed { it == PocketVoiceCatalog.ENGINE })
-        assertFalse(FirstVoice.needed { it == PocketLanguages.HINDI.engine })
-        // The Chinese voice pack alone is a voice too.
+        assertFalse(FirstVoice.needed { it == PocketLanguages.JAPANESE.engine })
+        // A hidden language's engine isn't (#264: Pocket Hindi from a test build).
+        assertTrue(FirstVoice.needed { it == PocketLanguages.HINDI.engine })
+        // A VITS voice pack alone is a voice too.
         assertFalse(FirstVoice.needed { it == VoicePackCatalog.VITS_MARMALADE_ENGINE })
     }
 

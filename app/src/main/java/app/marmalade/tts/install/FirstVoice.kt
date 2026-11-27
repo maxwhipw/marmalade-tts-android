@@ -1,5 +1,6 @@
 package app.marmalade.tts.install
 
+import app.marmalade.tts.data.HiddenLanguages
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import java.util.concurrent.ConcurrentHashMap
@@ -26,23 +27,24 @@ object FirstVoice {
     /**
      * The engine to offer: Pocket for [language] (the system's first
      * language), else English Pocket, which also covers a language no Pocket
-     * model speaks.
+     * model speaks or one that is hidden ([HiddenLanguages], #264: Hindi).
      */
     fun engineFor(language: String?): EngineDescriptor {
         val code = language?.lowercase()?.substringBefore('-')?.substringBefore('_')
         return PocketLanguages.all.firstOrNull { it.code == code }
             ?.let { EngineCatalog.byName(it.engine) }
-            ?.takeIf { !it.developerOnly }
+            ?.takeIf { !it.developerOnly && !HiddenLanguages.hidesEngine(it.name) }
             ?: requireNotNull(EngineCatalog.byName(PocketVoiceCatalog.ENGINE))
     }
 
     /**
      * Whether the phone needs a first voice: no on-device engine is
      * [installed]. Any engine counts, not only Pocket, so someone with just
-     * the Chinese voice pack isn't told to download English.
+     * a VITS voice pack isn't told to download English; a hidden language's
+     * engine ([HiddenLanguages], #264: Pocket Hindi from a test build) doesn't.
      */
     fun needed(installed: (engineName: String) -> Boolean): Boolean =
-        EngineCatalog.all.none { installed(it.name) }
+        EngineCatalog.all.none { !HiddenLanguages.hidesEngine(it.name) && installed(it.name) }
 
     /**
      * The catalog engines whose files can speak now, each verified on disk

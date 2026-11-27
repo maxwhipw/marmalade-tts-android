@@ -92,16 +92,24 @@ internal fun pocketRetirement(target: String): Retirement {
  * stay on their own, the shared voices that left the library (#175) and
  * those an engine stopped offering under the own-language rule (#259)
  * included.
+ *
+ * A retirement onto a hidden language's voice ([HiddenLanguages], #264:
+ * Kokoro's Hindi and Mandarin voices onto Rasa and Chaowen) is held back, so
+ * nothing moves onto a voice no list offers: an alias on one keeps its old
+ * voice, which nothing speaks. The rows stay in their tables, and the next
+ * start after the language returns moves those aliases, card and all.
  */
 internal val allRetirements: Map<String, Retirement> =
     (
-        PocketVoiceCatalog.retiredVoices + SmallPocket.retiredVoices +
-            PocketLanguages.all.fold(emptyMap<String, String>()) { acc, language -> acc + language.retiredVoices } +
-            SharedVoices.ownLanguageRetirements + SharedVoices.retiredVoices
-        ).mapValues { (_, to) -> pocketRetirement(to) } +
-        VitsVoiceCatalog.retiredVoices.mapValues { (_, to) -> Retirement(to) } +
-        RetiredKokoro.retirements +
-        RetiredKitten.retirements
+        (
+            PocketVoiceCatalog.retiredVoices + SmallPocket.retiredVoices +
+                PocketLanguages.all.fold(emptyMap<String, String>()) { acc, language -> acc + language.retiredVoices } +
+                SharedVoices.ownLanguageRetirements + SharedVoices.retiredVoices
+            ).mapValues { (_, to) -> pocketRetirement(to) } +
+            VitsVoiceCatalog.retiredVoices.mapValues { (_, to) -> Retirement(to) } +
+            RetiredKokoro.retirements +
+            RetiredKitten.retirements
+        ).filterValues { !HiddenLanguages.hidesVoice(it.target) }
 
 /**
  * Delete the Pocket voice rows their engine no longer offers (#175: a voice
@@ -221,7 +229,9 @@ internal suspend fun promoteRetiredVoiceFallbacks(
     aliases: VoiceAliasDao,
     settings: SettingsRepository,
 ) {
-    val ready = settings.pendingRetiredVoicePromotions.first().filter { move -> move.intended?.let(canSpeak) == true }
+    // Never onto a hidden language's voice (#264), even when a test build left its download: it stays pending.
+    val ready = settings.pendingRetiredVoicePromotions.first()
+        .filter { move -> move.intended?.let { canSpeak(it) && !HiddenLanguages.hidesVoice(it) } == true }
     if (ready.isEmpty()) return
     val all = aliases.getAll().first()
     val defaultVoice = settings.defaultVoiceId.first()

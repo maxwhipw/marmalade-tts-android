@@ -71,32 +71,33 @@ class EngineFilesChangedTest {
         assertEquals("the card stays dismissed", emptyList<RetiredVoiceMove>(), settings.retiredVoiceMoves.first())
     }
 
-    /** #173: the card's pack download (VITS already there, with its Ukrainian pack) moves a Mandarin voice to Chaowen. */
+    /** #173: the card's pack download (VITS already there, with another pack) moves a voice waiting on the pack there. */
     @Test
-    fun `a Chaowen pack install moves a voice waiting on it there`() = runTest {
+    fun `a pack install moves a voice waiting on it there`() = runTest {
+        // Ukrainian: Chaowen, the case's pack until #264, is hidden with Chinese, and nothing moves onto it.
         pocketDownload()
         val vits = File(files, "engines/${VitsVoiceCatalog.ENGINE}")
-        File(vits, "packs/${VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id}").mkdirs()
-        val chaowen = VitsVoiceCatalog.voiceId(VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id)
-        val xiaobei = RetiredKokoro.voiceId("zf_xiaobei")
+        File(vits, "packs/${VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id}").mkdirs()
+        val lada = VitsVoiceCatalog.voiceId("${VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id}#0")
+        val oldLada = VitsVoiceCatalog.voiceId("uk-lada-x_low")
         val reader = VoiceAlias(
             id = "a1", name = "Reader", engine = PocketVoiceCatalog.ENGINE, voiceId = mary,
             speed = 1f, effectPreset = "none", createdAt = 0L,
         )
         val aliases = FakeAliasDao(listOf(reader))
         val settings = FakeSettings(mary)
-        settings.addRetiredVoiceMoves(listOf(RetiredVoiceMove("Reader", xiaobei, mary, chaowen)))
+        settings.addRetiredVoiceMoves(listOf(RetiredVoiceMove("Reader", oldLada, mary, lada)))
         val hook = engineFilesChanged(settings, aliases, EngineFilesDir { files })
 
-        // Another VITS pack arriving doesn't bring Chaowen.
+        // Another VITS pack arriving doesn't bring the Ukrainian one.
         hook.onChanged(VitsVoiceCatalog.ENGINE)
         assertEquals(mary, aliases.getAll().first().single().voiceId)
 
-        File(vits, "packs/${VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id}").mkdirs()
+        File(vits, "packs/${VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id}").mkdirs()
         hook.onChanged(VitsVoiceCatalog.ENGINE)
 
         val moved = aliases.getAll().first().single()
-        assertEquals(chaowen, moved.voiceId)
+        assertEquals(lada, moved.voiceId)
         assertEquals(VitsVoiceCatalog.ENGINE, moved.engine)
         assertEquals(emptyList<RetiredVoiceMove>(), settings.pendingRetiredVoicePromotions.first())
     }

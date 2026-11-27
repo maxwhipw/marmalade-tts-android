@@ -55,12 +55,12 @@ class EnginesViewModelTest {
 
     @Test
     fun `the pack count drops when the engine is uninstalled`() = runTest(timeout = 10.seconds) {
-        val vm = viewModelWithChaowenOnDisk(EngineInstaller(EngineFilesDir { filesDir }, { }, { throw IOException("not used") }))
+        val vm = viewModelWithPackOnDisk(EngineInstaller(EngineFilesDir { filesDir }, { }, { throw IOException("not used") }))
 
-        vm.uninstall(CHAOWEN.engine)
+        vm.uninstall(PACK.engine)
 
         // Times out (the test's 10 s) when the count stays on its last probe.
-        vm.packSummaries.first { it[CHAOWEN.engine]?.installedCount == 0 }
+        vm.packSummaries.first { it[PACK.engine]?.installedCount == 0 }
     }
 
     @Test
@@ -68,26 +68,26 @@ class EnginesViewModelTest {
         val fetcher = FakeHttpFetcher()
         // Not the pack's bytes: the sha256 check fails once the rest goes through.
         val stream = GateStream(ByteArray(128 * 1024), servedBytes = 64 * 1024)
-        fetcher.streams[CHAOWEN.archive.url] = { stream }
+        fetcher.streams[PACK.archive.url] = { stream }
         val installer = object : EngineInstaller(EngineFilesDir { filesDir }, { }, fetcher) {
             override fun usableSpaceBytes(dir: File): Long = Long.MAX_VALUE
         }
-        val vm = viewModelWithChaowenOnDisk(installer)
+        val vm = viewModelWithPackOnDisk(installer)
         backgroundScope.launch { vm.packSummaries.collect {} }
 
         // The old files still speak while the update downloads, and after it fails.
-        val update = async(start = CoroutineStart.UNDISPATCHED) { installer.installPack(CHAOWEN.id) {} }
+        val update = async(start = CoroutineStart.UNDISPATCHED) { installer.installPack(PACK.id) {} }
         stream.awaitStall()
         advanceUntilIdle()
         try {
-            assertEquals("mid-download", 1, vm.packSummaries.value[CHAOWEN.engine]?.installedCount)
+            assertEquals("mid-download", 1, vm.packSummaries.value[PACK.engine]?.installedCount)
         } finally {
             stream.open()
         }
         assertTrue(update.await().isFailure)
-        assertTrue(installer.packState(CHAOWEN.id).value is InstallState.Failed)
+        assertTrue(installer.packState(PACK.id).value is InstallState.Failed)
         advanceUntilIdle()
-        assertEquals("after the failure", 1, vm.packSummaries.value[CHAOWEN.engine]?.installedCount)
+        assertEquals("after the failure", 1, vm.packSummaries.value[PACK.engine]?.installedCount)
     }
 
     /** #144: reopening the Engines tab re-probes every engine; a failed download's card keeps its error. */
@@ -235,26 +235,29 @@ class EnginesViewModelTest {
         aliasDao: FakeAliasDao = FakeAliasDao(),
     ) = EnginesViewModel(installer, settings, probe, RuntimeEnvironment.getApplication(), languages, aliasDao)
 
-    private suspend fun viewModelWithChaowenOnDisk(installer: EngineInstaller): EnginesViewModel {
-        File(filesDir, "engines/${CHAOWEN.engine}/packs/${CHAOWEN.id}").apply {
+    private suspend fun viewModelWithPackOnDisk(installer: EngineInstaller): EnginesViewModel {
+        org.junit.Assume.assumeTrue(VoicePackCatalog.showsUnreleased(showDeveloper = true))
+        File(filesDir, "engines/${PACK.engine}/packs/${PACK.id}").apply {
             mkdirs()
             File(this, "model.onnx").writeBytes(ByteArray(1_100_000))
             File(this, "model.onnx.json").writeText("{}")
         }
-        val vm = enginesViewModel(
-            installer,
-            FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID),
-            FakeDeviceProbe(),
-        )
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        settings.setShowDeveloperEngines(true)
+        val vm = enginesViewModel(installer, settings, FakeDeviceProbe())
         vm.refresh()
-        vm.packSummaries.first { it[CHAOWEN.engine]?.installedCount == 1 }
+        vm.packSummaries.first { it[PACK.engine]?.installedCount == 1 }
         return vm
     }
 
     private val filesDir: File by lazy { tempFolder.newFolder("files") }
 
     private companion object {
-        val CHAOWEN = VoicePackCatalog.ZH_CHAOWEN_MEDIUM
+        /**
+         * The staged Ukrainian pack, counted in F-Droid developer mode. Chaowen, the released pack these cases
+         * used, is hidden with Chinese for now (#264), and Play counts no staged pack, so they run on F-Droid.
+         */
+        val PACK = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM
         val POCKET_DE = PocketLanguages.GERMAN.engine
     }
 }
