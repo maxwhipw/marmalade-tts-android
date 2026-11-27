@@ -350,12 +350,16 @@ object EngineCatalog {
      * `replace_characters` and `remove_semicolons` for the language. Tooling
      * and checks live on the build machine (REPO-MAP, "Pocket languages").
      *
+     * German (#261) is that checkpoint fine-tuned on Thorsten-Voice recordings
+     * (data-curator #192, run 2, step 1,000; `scripts/pocket-de-finetune/`),
+     * with its own decoder graph (German's latent statistics), dated 2026-11.
+     *
      * Quality is provisional until Max grades them (agents never set a grade).
      */
     private fun pocketLanguage(language: PocketLanguage): EngineDescriptor = EngineDescriptor(
         name = language.engine,
         displayName = language.displayName,
-        releaseName = "${language.displayName} (2026-10)",
+        releaseName = "${language.displayName} (${if (language == PocketLanguages.GERMAN) "2026-11" else "2026-10"})",
         descriptionRes = R.string.engine_pocket_language_desc,
         downloadSizeBytes = PocketBundleReleases.byRoot.getValue(language.engine).sizeBytes,
         installedSizeBytes = PocketBundleReleases.byRoot.getValue(language.engine).installedSizeBytes,

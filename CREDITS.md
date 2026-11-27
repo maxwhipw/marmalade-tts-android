@@ -93,6 +93,11 @@ Full detail, including the MIT notice for the weights:
   ONNX, main transformer quantized to 8-bit); model/inference code MIT
   (https://github.com/kyutai-labs/pocket-tts); voices per-license
   (above).
+- **Pocket TTS German** — Kyutai's German model (CC-BY-4.0), fine-tuned by
+  Marmalade on **Thorsten-Voice** recordings by **Thorsten Müller** (CC0,
+  https://huggingface.co/datasets/Thorsten-Voice/TV-44kHz-Full) and
+  **CML-TTS** German (Oliveira et al., 2023, CC BY 4.0,
+  https://github.com/freds0/CML-TTS-Dataset).
 - **Pocket TTS Hindi** — Saryps Labs. "Pocket TTS Hindi by Saryps Labs,
   based on Kyutai Pocket TTS and trained with AI4Bharat IndicVoices and
   Kathbath data. Licensed under CC BY 4.0."

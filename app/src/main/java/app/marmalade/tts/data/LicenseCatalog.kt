@@ -329,7 +329,7 @@ object LicenseCatalog {
         Component(
             key = "pocket-weights",
             name = "Pocket TTS (Kyutai) — model weights",
-            role = "Neural voice models (English, German, French, Spanish, Portuguese, Italian, Dutch)",
+            role = "Neural voice models (English, French, Spanish, Portuguese, Italian, Dutch; German fine-tuned, next entry)",
             shipsIn = "Engine bundle",
             licenseId = "CC-BY-4.0",
             copyright = listOf(
@@ -337,6 +337,20 @@ object LicenseCatalog {
             ),
             note = "Converted to ONNX; the main transformer is quantized to " +
                 "8-bit integers. The model code is MIT (next entry).",
+        ),
+        Component(
+            key = "pocket-de-weights",
+            name = "Pocket TTS German (Kyutai, fine-tuned by Marmalade) — model weights",
+            role = "Neural voice model (German)",
+            shipsIn = "Engine bundle",
+            licenseId = "CC-BY-4.0",
+            copyright = listOf(
+                "\"Pocket TTS\" by Kyutai (https://huggingface.co/kyutai/pocket-tts)",
+                "Fine-tuned by Marmalade on Thorsten-Voice recordings by Thorsten Müller (CC0, " +
+                    "https://huggingface.co/datasets/Thorsten-Voice/TV-44kHz-Full)",
+                "and CML-TTS German (Oliveira et al., 2023, CC BY 4.0, https://github.com/freds0/CML-TTS-Dataset)",
+            ),
+            note = "Converted to ONNX; the main transformer is quantized to 8-bit integers.",
         ),
         Component(
             key = "pocket-model",
