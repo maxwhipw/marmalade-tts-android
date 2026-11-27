@@ -285,9 +285,9 @@ class SharedVoicesTest {
             assertEquals(engine, SharedVoices.all.map { it.key }.toSet() - offered, here.keys.map { it.substringAfter(':') }.toSet())
             assertTrue(engine, here.values.all { it.startsWith("$engine:") && it.substringAfter(':') in offered })
         }
-        // Applied at start, except onto a hidden language's voice (#264: Hindi's go nowhere for now).
-        assertTrue(retired.filterValues { !HiddenLanguages.hidesVoice(it) }.keys.all { it in allRetirements })
-        assertTrue(retired.filterValues(HiddenLanguages::hidesVoice).keys.none { it in allRetirements })
+        assertTrue(retired.keys.all { it in allRetirements })
+        // Start-up moves them, except onto a hidden language's voice (#264: Hindi's go nowhere for now).
+        assertTrue(retired.filterValues(HiddenLanguages::hidesVoice).keys.none { it in movableRetirements })
     }
 
     @Test

@@ -24,11 +24,13 @@ import app.marmalade.tts.lang.UserLanguages
  *    so its language is unsupported there, even with its download on disk;
  *  - no audition sample ([VoiceSampleSet]) and no licence-screen entry
  *    ([LicenseCatalog]) for it;
- *  - a retired voice whose replacement is hidden isn't moved ([allRetirements]):
- *    a 1.3.x alias on a Kokoro Hindi or Mandarin voice keeps that voice, which
- *    nothing speaks, as with an engine the user removed; the voices-changed
- *    card neither names nor offers a hidden voice. Bring the language back and
- *    the next start moves those aliases onto its voices, card and all.
+ *  - a retired voice whose replacement is hidden isn't moved
+ *    ([movableRetirements]): a 1.3.x alias on a Kokoro Hindi or Mandarin voice
+ *    keeps that voice, which speaks nowhere (it still maps onto the hidden
+ *    voice, whose engine isn't installed, so it fails as not installed); the
+ *    voices-changed card neither names nor offers a hidden voice. Bring the
+ *    language back and the next start moves those aliases onto its voices,
+ *    card and all.
  *
  * A download already on disk (only test builds could fetch one) stays there,
  * unused, ready for the language's return.

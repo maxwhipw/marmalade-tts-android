@@ -564,11 +564,10 @@ class MarmaladeTtsServiceTest {
     fun anAppThatSavedAVoiceRetiredForConsentStillLoadsItOnEveryEngine() {
         val retired = systemTtsRetirements()
         // Both Kokoros (every voice, #209), Kitten (every voice, #235), English
-        // Pocket, every Pocket language (#259: the voices of other languages) and VITS all have some;
-        // not Pocket Hindi while Hindi is hidden (#264): nothing retires onto its voices.
+        // Pocket, every Pocket language (#259: the voices of other languages) and VITS all have some.
         assertEquals(
             setOf(PocketVoiceCatalog.ENGINE, VitsVoiceCatalog.ENGINE, RetiredKitten.ENGINE) + RetiredKokoro.ENGINES +
-                (PocketLanguages.all.map { it.engine } - PocketLanguages.HINDI.engine),
+                PocketLanguages.all.map { it.engine },
             retired.keys.map { it.substringBefore(':') }.toSet(),
         )
         val offered = service.onGetVoices().map { it.name }.toSet()

@@ -253,7 +253,7 @@ class RetiredEnginesTest {
 
     /** What MarmaladeTtsApplication runs at start, on an install where [canSpeak] tells what's on disk. */
     private suspend fun start(aliases: FakeAliasDao, voices: MemoryVoiceDao, settings: FakeSettings, canSpeak: (String) -> Boolean) {
-        migrateRetiredVoices(resolveRetirements(allRetirements, canSpeak), aliases, voices, settings, intended = allRetiredVoices)
+        migrateRetiredVoices(resolveRetirements(movableRetirements, canSpeak), aliases, voices, settings, intended = movableRetiredVoices)
         promoteRetiredVoiceFallbacks(canSpeak, aliases, settings)
     }
 
@@ -625,12 +625,29 @@ class RetiredEnginesTest {
     }
 
     @Test
-    fun `no voice retires onto a hidden language's voice, so Rasa and Chaowen get nobody (#264)`() {
-        assertTrue(allRetirements.values.none { r -> HiddenLanguages.hidesVoice(r.target) || r.fallbacks.any(HiddenLanguages::hidesVoice) })
-        // Held, not dropped: the table still names them, for the language's return.
+    fun `start-up moves no voice onto a hidden language's voice, so Rasa and Chaowen get nobody (#264)`() {
+        assertTrue(movableRetirements.values.none { r -> HiddenLanguages.hidesVoice(r.target) || r.fallbacks.any(HiddenLanguages::hidesVoice) })
+        // Held, not dropped: the table still names them, for the language's return, and the runtime
+        // mapping keeps them, so the old voice is never advertised and fails as not installed.
         assertEquals(PocketLanguages.HINDI.voiceId("rasa_female"), RetiredKokoro.retirements.getValue(RetiredKokoro.voiceId("hf_alpha")).target)
         for (key in listOf("hf_alpha", "hf_beta", "hm_omega", "hm_psi", "zf_xiaobei", "zm_yunyang")) {
-            assertFalse(key, RetiredKokoro.voiceId(key) in allRetirements)
+            assertFalse(key, RetiredKokoro.voiceId(key) in movableRetirements)
+            assertTrue(key, RetiredKokoro.voiceId(key) in allRetirements)
+        }
+    }
+
+    @Test
+    fun `a held Hindi alias speaks nowhere: it maps onto Pocket Hindi, which isn't installed`() {
+        val files = kotlin.io.path.createTempDirectory("held").toFile()
+        try {
+            java.io.File(files, "engines/${PocketVoiceCatalog.ENGINE}").mkdirs()
+            val hfAlpha = RetiredKokoro.voiceId("hf_alpha")
+            val live = liveVoiceId(hfAlpha, files)
+            // Not English Pocket (the default engine an unknown Kokoro id would reach): Pocket Hindi, not on disk.
+            assertEquals(PocketLanguages.HINDI.engine, live.substringBefore(':'))
+            assertFalse(canSpeakOnDisk(files, live))
+        } finally {
+            files.deleteRecursively()
         }
     }
 
@@ -638,10 +655,10 @@ class RetiredEnginesTest {
     fun `with the Chaowen pack on disk a Mandarin alias still keeps its Kokoro voice while Chinese is hidden`() = runTest {
         val files = kotlin.io.path.createTempDirectory("chaowen").toFile()
         try {
+            // Only a test build could have fetched the pack; the alias isn't moved onto it.
             java.io.File(files, "engines/${VitsVoiceCatalog.ENGINE}/packs/${VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id}").mkdirs()
             val xiaobei = RetiredKokoro.voiceId("zf_xiaobei")
             assertTrue(canSpeakOnDisk(files, chaowen))
-            assertEquals(xiaobei, liveVoiceId(xiaobei, files))
 
             val aliases = FakeAliasDao(listOf(alias("primary", xiaobei).copy(name = "Reader")))
             val settings = FakeSettings(pocketStephen)
@@ -669,15 +686,15 @@ class RetiredEnginesTest {
     @Test
     fun `every catalog's retired voices are applied at start`() {
         assertEquals(
-            (
-                PocketVoiceCatalog.retiredVoices + SmallPocket.retiredVoices +
+            PocketVoiceCatalog.retiredVoices + SmallPocket.retiredVoices +
                 PocketLanguages.all.flatMap { it.retiredVoices.entries }.associate { it.toPair() } +
                 SharedVoices.ownLanguageRetirements + SharedVoices.retiredVoices +
                 VitsVoiceCatalog.retiredVoices + RetiredKokoro.retirements.mapValues { it.value.target } +
-                RetiredKitten.retirements.mapValues { it.value.target }
-                ).filterValues { !HiddenLanguages.hidesVoice(it) },
+                RetiredKitten.retirements.mapValues { it.value.target },
             allRetiredVoices,
         )
+        // Start-up applies all but those onto a hidden language's voice (#264).
+        assertEquals(allRetiredVoices.filterValues { !HiddenLanguages.hidesVoice(it) }, movableRetiredVoices)
         // Every replacement is a voice its catalog still offers.
         val offered = (
             PocketVoiceCatalog.voices + SmallPocket.voices +

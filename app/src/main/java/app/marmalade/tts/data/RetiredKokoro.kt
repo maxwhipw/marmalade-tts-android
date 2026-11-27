@@ -51,7 +51,7 @@ object RetiredKokoro {
      * Rasa; Japanese → Kurage, FM44;
      * Mandarin → the VITS Chaowen pack, the one consented Mandarin voice, so
      * the men get it too (Hindi's and Mandarin's moves are held while their
-     * language is hidden, #264: [allRetirements] moves nothing onto a
+     * language is hidden, #264: [movableRetirements] moves nothing onto a
      * [HiddenLanguages] voice, so those aliases keep their Kokoro voice); French Siwis → the same speaker on Pocket; Sara →
      * Paola; the Portuguese men → Edresson, Portuguese's featured voice;
      * Thorsten → himself on Pocket German. No native voice exists yet for an
