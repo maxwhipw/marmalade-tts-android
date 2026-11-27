@@ -343,11 +343,6 @@ research into consented Chinese voices.
   when the phone runs critically low on memory, Marmalade now unloads engines
   it hasn't used for a minute, never the one speaking, instead of letting
   Android close the whole app.
-- **Removing or updating a voice pack no longer stops a read** in another
-  pack of the same engine.
-- **The VITS Marmalade card shows its download**: installing it from the
-  Engines screen or setup showed no progress, and leaving the screen and
-  coming back offered Install again, which downloaded the pack a second time.
 - **Voices stay in the voice lists while their engine updates**: during an
   update's download the engine's voices disappeared from the voice picker,
   the alias editor and the language choice for reads and shares, though the
@@ -357,18 +352,9 @@ research into consented Chinese voices.
   files, the engine was gone and had to be downloaded again. The old version
   now comes back on the next start. An old version that can't be fully
   deleted no longer makes the update fail.
-- **Uninstalling VITS Marmalade while one of its voice packs downloads**
-  stops that download first: the download carried on, and the pack's row
-  ended on a failed install.
 - **A broken update no longer removes the engine**: an update whose unpacked
   files turned out incomplete deleted the old version too. The old version now
   keeps working and the card shows the failed update.
-- **The VITS Marmalade card's voice pack count updates after an uninstall**:
-  it kept counting the deleted packs until you left the Engines screen and
-  came back.
-- **Removing VITS Marmalade's last voice pack takes it off the Installed
-  list**: the engine stayed listed as installed, with no voices, until you
-  left the Engines screen and came back.
 - **Updating or removing Pocket no longer damages a voice**: a sentence
   waiting to start at that moment could delete its voice's prepared data, so
   that voice's next sentence took longer to start.
