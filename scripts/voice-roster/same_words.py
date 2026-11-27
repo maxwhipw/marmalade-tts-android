@@ -269,14 +269,14 @@ def donor_entries(donors, library, engines, heldout, overrides):
 
 
 def character_entries(chars, lab, remote_inputs, engines, overrides):
-    """Max's character takes: one take each, copied to the box by same_words.sh (in-house only)."""
+    """The in-house character takes: one take each, copied to the box by same_words.sh (in-house only)."""
     out = []
     for c in chars:
         src = Path(lab) / c["audio"]["original"]
         sha = hashlib.sha256(src.read_bytes()).hexdigest()
         clip = {"path": f"{remote_inputs.rstrip('/')}/{c['key']}.wav", "sha256": sha, "hub_path": str(src)}
         voice = {"key": c["key"], "latent": None, "clip": clip}
-        original = same_clip_original(clip, "Max's character take (the clone's reference)")
+        original = same_clip_original(clip, "an in-house character take (the clone's reference)")
         e = entry(c["key"], "character", c["name"], c["native"], c["native"], voice, engines, original,
                   sets=sweep_sets(None, c["key"]) + ([c["sweep"]] if c.get("sweep") else []))
         out.append(apply_overrides(e, overrides.get(c["key"])))

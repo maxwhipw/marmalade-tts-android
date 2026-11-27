@@ -266,7 +266,7 @@ recut, skipped; candidate fields; a summary of counts per group) and the Opus fi
 `<voice>.clone-t<temperature>.opus`, `<voice>.recut.{original,clone}.opus`, `<voice>.pairN.{original,clone}.opus`,
 `<voice>.refN.{reference,clone}.opus`, `<voice>.push.clone.opus`, `<voice>.alba.clone.opus`) in the main checkout's
 gitignored `docs/design`. Scratch on the box is `$SAME_WORDS_WORK` (default `~/build/tts/c231-work`:
-venv, downloads, the character takes): delete it after a run. Max's character takes and the donors' audio stay in-house;
+venv, downloads, the character takes): delete it after a run. The character takes and the donors' audio stay in-house;
 never commit them or the transcripts.
 
 ## Files
