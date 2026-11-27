@@ -59,9 +59,23 @@ VITS_ENGINE = "vits-marmalade-v1"
 _POCKET_CATALOG = (REPO / "app/src/main/java/app/marmalade/tts/data/PocketVoiceCatalog.kt").read_text()
 DEFAULT_VOICE = (re.search(r'const val ENGINE = "([^"]+)"', _POCKET_CATALOG).group(1) + ":" +
                  re.search(r'const val ENGLISH_DEFAULT_KEY = "([^"]+)"', _POCKET_CATALOG).group(1))
-# APK entries that would mean GPL code or data is back (#235: espeak-ng and
-# Open JTalk left, so the APK is MIT). Any match fails the gate.
+# APK entries of espeak-ng (GPL-3.0-or-later) and Open JTalk/MeCab (#235 removed
+# them, so the APK was MIT). 1.4.0 carries them again for the screen-reader grace
+# period (#266, Max 2026-11-27: 1.4.0 is GPL-3.0-or-later), so APK_CARRIES_GPL is
+# True and the gate instead fails an APK that LACKS one of GPL_EXPECTED. The
+# release that drops the grace period (1.4.1) flips it back to False: then any
+# GPL_LEFTOVERS match fails the gate again.
+APK_CARRIES_GPL = True
 GPL_LEFTOVERS = re.compile(r"(?i)espeak|jtalk|mecab")
+GPL_EXPECTED = (
+    re.compile(r"^lib/[^/]+/libespeak-ng\.so$"),
+    re.compile(r"^lib/[^/]+/libespeak-jni\.so$"),
+    re.compile(r"^lib/[^/]+/libopenjtalk-jni\.so$"),
+    re.compile(r"^assets/espeak/espeak-ng-data/phontab$"),
+    re.compile(r"^assets/espeak/espeak-ng-data/en_dict$"),
+    re.compile(r"^assets/licenses/GPL-3\.0\.txt$"),
+    re.compile(r"^assets/licenses/mecab\.txt$"),
+)
 # #241 (Max, 2026-11-19): the app distributes no voice-cloning capability. No APK
 # entry may be a voice encoder, and no code may name one (PocketEngine read
 # bundle.json's `mimi_encoder` to encode a clip until #241). Any match fails the gate.
@@ -212,9 +226,27 @@ def apk_package(apk: Path) -> str:
 
 def gpl_leftovers(apk: Path) -> list[str]:
     """The APK's entries that look like espeak-ng or Open JTalk (GPL_LEFTOVERS): a native library,
-    the espeak-ng-data tree, a licence text. Empty for a build of #235 or later."""
+    the espeak-ng-data tree, a licence text. Empty for an MIT build (#235)."""
     with zipfile.ZipFile(apk) as z:
         return [n for n in z.namelist() if GPL_LEFTOVERS.search(n)]
+
+
+def gpl_missing(apk: Path) -> list[str]:
+    """The GPL_EXPECTED patterns no entry of the APK matches: empty for a 1.4.0 build that
+    carries espeak-ng and Open JTalk for the grace period (#266)."""
+    with zipfile.ZipFile(apk) as z:
+        names = z.namelist()
+    return [p.pattern for p in GPL_EXPECTED if not any(p.search(n) for n in names)]
+
+
+def gpl_problem(apk: Path, carries_gpl: bool = APK_CARRIES_GPL) -> str | None:
+    """Why the APK fails the GPL check, or None: with [carries_gpl] (1.4.0, #266) it must hold
+    espeak-ng, Open JTalk and their licences; without, none of their files (#235)."""
+    if carries_gpl:
+        missing = gpl_missing(apk)
+        return f"lacks espeak/Open JTalk files 1.4.0 must carry for the grace period (#266): {missing}" if missing else None
+    leftovers = gpl_leftovers(apk)
+    return f"carries espeak/Open JTalk files (the APK must stay MIT, #235): {leftovers[:5]}" if leftovers else None
 
 
 def cloning_leftovers(apk: Path) -> list[str]:
@@ -661,8 +693,8 @@ def main() -> int:
     (out / "wav").mkdir(parents=True, exist_ok=True)
     if not PROBE_APK.exists():
         subprocess.run([str(HERE / "build-probe.sh")], check=True)
-    if a.apk and (leftovers := gpl_leftovers(a.apk)):
-        die(f"{a.apk} carries espeak/Open JTalk files (the APK must stay MIT, #235): {leftovers[:5]}")
+    if a.apk and (problem := gpl_problem(a.apk)):
+        die(f"{a.apk} {problem}")
     if a.apk and (encoders := cloning_leftovers(a.apk)):
         die(f"{a.apk} carries a voice encoder or code naming one (no cloning capability, #241): {encoders[:5]}")
 
