@@ -7,8 +7,12 @@ import android.util.Log
 import androidx.activity.ComponentActivity
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.ScreenReaderGrace
+import app.marmalade.tts.data.allRetirements
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.data.db.VoiceMetaDao
+import app.marmalade.tts.data.isRetiredOnDisk
+import app.marmalade.tts.engine.EngineRegistry
 import app.marmalade.tts.engine.PocketEngine
 import app.marmalade.tts.engine.PocketLanguageEngines
 import app.marmalade.tts.engine.api.CloudApiEngine
@@ -49,6 +53,7 @@ class CheckVoiceDataActivity : ComponentActivity() {
     @Inject lateinit var pocketLanguages: PocketLanguageEngines
     @Inject lateinit var vits: VitsDirectEngine
     @Inject lateinit var cloudApi: CloudApiEngine
+    @Inject lateinit var engines: EngineRegistry
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,7 +67,9 @@ class CheckVoiceDataActivity : ComponentActivity() {
         // per CHECK_TTS_DATA dispatch, not subscribing.
         val voices = runBlocking { voiceDao.getAll().first() }
         val (available, unavailable) =
-            classifyVoices(voices, ::isEngineInstalled, ::installedPocketVoices) { vits.installedPackIds() }
+            classifyVoices(voices, ::isEngineInstalled, ::installedPocketVoices, { vits.installedPackIds() }) {
+                isRetiredOnDisk(it, filesDir)
+            }
 
         val data = Intent().apply {
             putStringArrayListExtra(
@@ -98,6 +105,9 @@ class CheckVoiceDataActivity : ComponentActivity() {
     private fun isEngineInstalled(engineName: String): Boolean = when (engineName) {
         PocketVoiceCatalog.ENGINE -> pocket.isInstalled()
         CloudApiVoiceCatalog.ENGINE -> cloudApi.isInstalled()
+        // A screen-reader user's kept Kitten or Kokoro voice (#266); everyone
+        // else's are retired, so [isRetiredOnDisk] keeps them out anyway.
+        in ScreenReaderGrace.ENGINES -> engines.find(engineName)?.isInstalled() == true
         else -> pocketLanguages.all.firstOrNull { it.engineName == engineName }?.isInstalled() == true
     }
 
@@ -116,9 +126,10 @@ class CheckVoiceDataActivity : ComponentActivity() {
             isEngineInstalled: (String) -> Boolean,
             installedPocketVoices: (engine: String) -> Collection<String>,
             installedVitsPacks: () -> Collection<String>,
+            isRetired: (voiceId: String) -> Boolean = { it in allRetirements },
         ): Pair<ArrayList<String>, ArrayList<String>> {
             val advertised = MarmaladeTtsService
-                .advertisableVoices(voices, isEngineInstalled, installedPocketVoices, installedVitsPacks)
+                .advertisableVoices(voices, isEngineInstalled, installedPocketVoices, installedVitsPacks, isRetired)
                 .mapTo(HashSet()) { it.id }
             val available = ArrayList<String>()
             val unavailable = ArrayList<String>()

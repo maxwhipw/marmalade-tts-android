@@ -1,11 +1,18 @@
 package app.marmalade.tts.engine
 
 import app.marmalade.tts.data.CloudApiVoiceCatalog
+import app.marmalade.tts.data.KittenDirectVoiceCatalog
+import app.marmalade.tts.data.KokoroDirectVoiceCatalog
+import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.data.SmallPocket
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.engine.api.CloudApiEngine
+import app.marmalade.tts.engine.kitten.KittenDirectEngine
+import app.marmalade.tts.engine.kokoro.KokoroDirectEngine
+import app.marmalade.tts.engine.kokoro.KokoroGermanEngine
 import app.marmalade.tts.engine.vits.VitsDirectEngine
 import app.marmalade.tts.install.EngineCatalog
 import javax.inject.Inject
@@ -35,9 +42,16 @@ class EngineRegistry internal constructor(engines: List<TtsEngine>) {
         vits: VitsDirectEngine,
         cloudApi: CloudApiEngine,
         buildTypeEngines: Set<@JvmSuppressWildcards TtsEngine>,
+        kitten: KittenDirectEngine,
+        kokoro: KokoroDirectEngine,
+        kokoroGerman: KokoroGermanEngine,
+        graceWarning: GraceWarning,
     ) : this(
         listOf(pocket) + pocketLanguages.all +
-            listOf(pocketSmall, vits, cloudApi) + buildTypeEngines,
+            listOf(pocketSmall, vits, cloudApi) + buildTypeEngines +
+            // The screen-reader grace period's engines (#266), behind its
+            // warning: only a kept voice ever routes here (liveVoiceId).
+            listOf(kitten, kokoro, kokoroGerman).filter { it.engineName in ScreenReaderGrace.ENGINES }.map(graceWarning::wrap),
     )
 
     private val table: Map<String, TtsEngine> = engines.associateByTo(LinkedHashMap()) { it.engineName }
@@ -82,14 +96,20 @@ class EngineRegistry internal constructor(engines: List<TtsEngine>) {
          */
         const val DEFAULT_ENGINE: String = PocketVoiceCatalog.ENGINE
 
-        /** Every engine the app can dispatch to, in-app ([BuildTypeEngines] last: debug only). */
+        /**
+         * Every engine the app can dispatch to, in-app ([BuildTypeEngines]:
+         * debug only). Kitten and Kokoro ([ScreenReaderGrace.ENGINES], #266)
+         * are here for a screen-reader user's kept voices only; no catalog,
+         * picker or download list has them, and everyone else's voices of
+         * theirs are retired before they reach dispatch.
+         */
         val ENGINE_NAMES: List<String> = listOf(
             PocketVoiceCatalog.ENGINE,
         ) + PocketLanguages.engineNames + listOf(
             SmallPocket.ENGINE,
             VitsVoiceCatalog.ENGINE,
             CloudApiVoiceCatalog.ENGINE,
-        ) + BuildTypeEngines.names
+        ) + BuildTypeEngines.names + ScreenReaderGrace.ENGINES
 
         /**
          * The engines system TTS dispatches to and advertises: every engine
@@ -140,6 +160,9 @@ class EngineRegistry internal constructor(engines: List<TtsEngine>) {
             EngineCatalog.byName(engineName)?.displayName
                 ?: when (engineName) {
                     CloudApiVoiceCatalog.ENGINE -> "Cloud"
+                    KittenDirectVoiceCatalog.ENGINE -> "Kitten"
+                    KokoroDirectVoiceCatalog.ENGINE -> "Kokoro"
+                    KokoroGermanVoiceCatalog.ENGINE -> "Kokoro German"
                     else -> BuildTypeEngines.displayName(engineName) ?: engineName
                 }
     }

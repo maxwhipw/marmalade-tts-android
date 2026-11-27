@@ -158,7 +158,16 @@ internal fun canSpeakOnDisk(filesDir: File, voiceId: String): Boolean {
  * never reaches the retired voice's engine with it.
  */
 internal fun liveVoiceId(voiceId: String, filesDir: File): String =
-    allRetirements[voiceId]?.resolve { canSpeakOnDisk(filesDir, it) } ?: voiceId
+    if (ScreenReaderGrace.isKept(filesDir, voiceId)) voiceId
+    else allRetirements[voiceId]?.resolve { canSpeakOnDisk(filesDir, it) } ?: voiceId
+
+/**
+ * Whether [voiceId] is retired on the install under [filesDir]: in
+ * [allRetirements] and not kept for a screen-reader user's grace period
+ * ([ScreenReaderGrace.isKept], #266).
+ */
+internal fun isRetiredOnDisk(voiceId: String, filesDir: File): Boolean =
+    voiceId in allRetirements && !ScreenReaderGrace.isKept(filesDir, voiceId)
 
 /**
  * Move everything that points at a retired voice onto its replacement
@@ -250,6 +259,12 @@ private fun engineOf(voiceId: String): String = voiceId.substringBefore(':')
 object RetiredEngineFiles {
 
     val ENGINES: List<String> = RetiredKokoro.ENGINES + RetiredKitten.ENGINES + RetiredPocketDev.ENGINE
+
+    /**
+     * [ENGINES] minus [protected], the engines a screen-reader user's grace
+     * period still speaks with (#266, [ScreenReaderGrace.protectedEngines]).
+     */
+    fun deletable(protected: Set<String>): List<String> = ENGINES - protected
 
     /**
      * Delete what [engines] left under [filesDir]`/engines/`: the bundle and

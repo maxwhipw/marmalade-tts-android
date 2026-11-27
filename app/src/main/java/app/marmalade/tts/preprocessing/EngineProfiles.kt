@@ -1,5 +1,8 @@
 package app.marmalade.tts.preprocessing
 
+import app.marmalade.tts.data.KittenDirectVoiceCatalog
+import app.marmalade.tts.data.KokoroDirectVoiceCatalog
+import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.SmallPocket
 import app.marmalade.tts.data.VitsVoiceCatalog
@@ -67,6 +70,62 @@ object EngineProfiles {
         "repeated_punctuation", "terminal_punctuation",
     )
 
+    // Kokoro's two profiles are 1.3.4's, back for the screen-reader grace
+    // period (#266): only a kept Kokoro voice reaches them.
+    /**
+     * Kokoro family default rules. Kokoro (via misaki upstream) handles
+     * numbers, abbreviations, and some symbols natively — skip those rules.
+     *
+     * NOTE the deliberate divergence from the CLI's `kokoro` profile: the CLI
+     * omits BOTH `heteronym` and `respell` for kokoro, because CLI-kokoro
+     * phonemizes with misaki, which disambiguates heteronyms via POS tags and
+     * has its own lexicon. Android's KokoroDirect instead routes English
+     * through espeak (untied espeak + EnPhonemeFixups — see the
+     * KokoroEspeakG2P.kt header), so it needs the same espeak fixups as Kitten.
+     * Hence `heteronym` and `respell` ARE included here.
+     */
+    private val KOKORO_DEFAULTS: Set<String> = setOf(
+        "code", "linebreaks", "markdown", "html", "heart", "separators", "parens",
+        "currency", "percentage", "time", "date",
+        "email", "url", "filename",
+        "heteronym", "respell",
+        "math", "ampersand", "number_sign", "hashtag", "emoji",
+        "repeated_punctuation", "terminal_punctuation",
+    )
+
+    /**
+     * Native German Kokoro (`kokoro-de-v1_0`) default rules.
+     *
+     * Unlike the multilingual Kokoro (which relies on the English generic
+     * rules for currency/time/date because its misaki frontend only normalizes
+     * English), the native German engine phonemizes through
+     * [app.marmalade.tts.phonemizer.GermanG2P], whose GermanTextNormalizer
+     * expands numbers, ordinals, abbreviations, currency, times and dates **in
+     * German**. Running the English generic expanders first would clobber the
+     * text before the German normalizer ever sees it (e.g. "5 €" → "5 euros"),
+     * so those are dropped here on top of the [KOKORO_DEFAULTS] omissions.
+     * `heteronym`/`respell` are English espeak fixups (see [FULL_DEFAULTS])
+     * and are dropped too — this engine's espeak voice is German. So are
+     * `heart` and `number_sign`, whose words are English ("Ich <3 dich" read
+     * "Ich heart dich"); espeak-de reads a "#" left alone as "Nummer". So are
+     * `percentage`, `math` and `ampersand` (#121 CORRECT-8: "50 percent",
+     * "2 times 3 equals 6", "Kinder and Eltern"): espeak-de reads "50%",
+     * "×", "÷", "=", "≠", "≤", "±" and "&" itself ("fünfzig Prozent", "mal",
+     * "gleich", "und"; tools/espeak-shim-check, 2026-11-04). A bare "<" or
+     * ">" it drops, as every espeak voice does, so `GermanG2P` writes words
+     * for a comparison first (SymbolWords, #140). What remains is the
+     * language-agnostic structural cleanup, `hashtag` ("Hashtag" is German
+     * too), and `email`, `url` and `filename`, whose "at"/"dot" espeak-de
+     * reads no worse than the raw address ("user ät example kom", the dot
+     * unspoken).
+     */
+    private val KOKORO_GERMAN_DEFAULTS: Set<String> = setOf(
+        "code", "linebreaks", "markdown", "html", "separators", "parens",
+        "email", "url", "filename",
+        "hashtag", "emoji",
+        "repeated_punctuation", "terminal_punctuation",
+    )
+
     /**
      * Pocket TTS default rules. Pocket does its own phonemization upstream of
      * ORT — no espeak anywhere in the pipeline (see the comment in
@@ -119,12 +178,23 @@ object EngineProfiles {
      * Spanish, Italian or Portuguese speech would say as English; the
      * pack's own front end reads the digits and symbols left alone. A VITS
      * voice has no phonemization language: its pack's language is the one it
-     * speaks. [espeakLanguage] no longer decides anything (#235).
+     * speaks. [espeakLanguage] decides only for the grace period's Kitten
+     * and Kokoro (#266).
      */
-    @Suppress("UNUSED_PARAMETER")
     fun forUtterance(engineName: String, voiceId: String, enabled: Set<String>, espeakLanguage: String?): Set<String> {
         val narrow = when (engineName) {
             VitsVoiceCatalog.ENGINE -> VitsVoiceCatalog.packVoiceOf(voiceId)?.languageCode?.startsWith("en") == false
+            // The screen-reader grace period's engines (#266), as in 1.3.4:
+            // Kitten on an alias that phonemizes another language; Kokoro in
+            // its voice's own language unless the alias names one (1.4.0 has
+            // no Kokoro auto-detection), Mandarin voices always (their espeak
+            // code is en-us, but Han text takes their lexicon and they read
+            // its numbers in Chinese themselves).
+            KittenDirectVoiceCatalog.ENGINE -> espeakLanguage != null && !espeakLanguage.startsWith("en")
+            KokoroDirectVoiceCatalog.ENGINE -> voiceId.substringAfter(':').let { key ->
+                key.startsWith("z") || !(espeakLanguage ?: KokoroDirectVoiceCatalog.espeakVoiceFor(key)).startsWith("en")
+            }
+            KokoroGermanVoiceCatalog.ENGINE -> return enabled intersect KOKORO_GERMAN_DEFAULTS
             else -> false
         }
         return if (narrow) enabled intersect STRUCTURAL else enabled
@@ -136,6 +206,11 @@ object EngineProfiles {
      */
     val DEFAULT_PROFILES: Map<String, Set<String>> = mapOf(
         "pocket-tts-en-v2026_04" to POCKET_DEFAULTS,
+        // The screen-reader grace period's engines (#266), 1.3.4's profiles
+        // (Kitten's was the full set).
+        KittenDirectVoiceCatalog.ENGINE to FULL_DEFAULTS,
+        KokoroDirectVoiceCatalog.ENGINE to KOKORO_DEFAULTS,
+        KokoroGermanVoiceCatalog.ENGINE to KOKORO_GERMAN_DEFAULTS,
         *PocketLanguages.engineNames.map { it to POCKET_LANGUAGE_DEFAULTS }.toTypedArray(),
         // Small Pocket (#219): Kyutai's small English models read the same text as English Pocket.
         SmallPocket.ENGINE to POCKET_DEFAULTS,

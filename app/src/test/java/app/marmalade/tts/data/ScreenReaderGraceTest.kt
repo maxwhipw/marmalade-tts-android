@@ -1,0 +1,136 @@
+package app.marmalade.tts.data
+
+import app.marmalade.tts.service.MarmaladeTtsService
+import app.marmalade.tts.data.db.VoiceMeta
+import java.io.File
+import java.nio.file.Files
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** #266: who keeps Kitten or Kokoro through 1.4.0's screen-reader grace period, and when it ends. */
+class ScreenReaderGraceTest {
+
+    private val bella = KittenDirectVoiceCatalog.voiceId("Bella")
+    private val leo = KittenDirectVoiceCatalog.voiceId("Leo")
+    private val siwis = KokoroDirectVoiceCatalog.voiceId("ff_siwis")
+    private val dora = KokoroDirectVoiceCatalog.voiceId("pf_dora")
+    private val thorsten = KokoroGermanVoiceCatalog.DEFAULT_VOICE_ID
+    private val mary = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID
+
+    private val talkBack = ScreenReaderGrace.Phone(screenReaderOn = true, marmaladeIsDefaultEngine = true)
+    private val allOnDisk: (String) -> Boolean = { true }
+    private val noPocket: (String) -> Boolean = { false }
+
+    private fun dir(): File = Files.createTempDirectory("grace").toFile().also { it.deleteOnExit() }
+
+    private fun File.withEngines(vararg engines: String) = apply { engines.forEach { File(this, "engines/$it").mkdirs() } }
+
+    @Test
+    fun `a screen-reader user on Kitten with no Pocket keeps the Kitten voices they use`() {
+        assertEquals(setOf(bella), ScreenReaderGrace.decide(setOf(bella, mary), talkBack, allOnDisk, noPocket))
+    }
+
+    @Test
+    fun `no screen reader, or another default engine, keeps nothing`() {
+        assertEquals(emptySet<String>(), ScreenReaderGrace.decide(setOf(bella), talkBack.copy(screenReaderOn = false), allOnDisk, noPocket))
+        assertEquals(emptySet<String>(), ScreenReaderGrace.decide(setOf(bella), talkBack.copy(marmaladeIsDefaultEngine = false), allOnDisk, noPocket))
+    }
+
+    @Test
+    fun `Pocket for the voice's language moves that voice at the update, other languages stay`() {
+        val englishPocket = { engine: String -> engine == PocketVoiceCatalog.ENGINE }
+        // Kitten is English: English Pocket moves it; Kokoro's French voice has no French Pocket.
+        assertEquals(setOf(siwis), ScreenReaderGrace.decide(setOf(bella, siwis), talkBack, allOnDisk, englishPocket))
+        val frenchPocket = { engine: String -> engine == PocketLanguages.FRENCH.engine }
+        assertEquals(setOf(bella, dora), ScreenReaderGrace.decide(setOf(bella, siwis, dora), talkBack, allOnDisk, frenchPocket))
+        val germanPocket = { engine: String -> engine == PocketLanguages.GERMAN.engine }
+        assertEquals(emptySet<String>(), ScreenReaderGrace.decide(setOf(thorsten), talkBack, allOnDisk, germanPocket))
+    }
+
+    @Test
+    fun `a voice whose engine is gone from disk is not kept`() {
+        val onlyKokoro = { engine: String -> engine == KokoroDirectVoiceCatalog.ENGINE }
+        assertEquals(setOf(siwis), ScreenReaderGrace.decide(setOf(bella, siwis), talkBack, onlyKokoro, noPocket))
+    }
+
+    @Test
+    fun `the voice languages and their Pocket engines`() {
+        assertEquals("en", ScreenReaderGrace.languageOf(bella))
+        assertEquals("fr", ScreenReaderGrace.languageOf(siwis))
+        assertEquals("pt", ScreenReaderGrace.languageOf(dora))
+        assertEquals("de", ScreenReaderGrace.languageOf(thorsten))
+        assertNull(ScreenReaderGrace.languageOf(mary))
+        assertEquals(PocketVoiceCatalog.ENGINE, ScreenReaderGrace.pocketEngineFor("en"))
+        assertEquals(PocketLanguages.PORTUGUESE.engine, ScreenReaderGrace.pocketEngineFor("pt"))
+        assertNull(ScreenReaderGrace.pocketEngineFor("zh"))
+    }
+
+    @Test
+    fun `the first start decides and stores, later starts only drop voices nothing names`() {
+        val files = dir().withEngines(KittenDirectVoiceCatalog.ENGINE)
+        assertNull(ScreenReaderGrace.read(files))
+        var asked = 0
+        val phone = { asked++; talkBack }
+        assertEquals(setOf(bella, leo), ScreenReaderGrace.updateAtStart(files, setOf(bella, leo, mary), phone))
+        assertEquals(setOf(bella, leo), ScreenReaderGrace.read(files))
+        // The user switched one alias to Pocket: Leo goes, and the phone isn't asked again.
+        assertEquals(setOf(bella), ScreenReaderGrace.updateAtStart(files, setOf(bella, mary), phone))
+        assertEquals(1, asked)
+        // A Pocket install later doesn't end it; switching the last one does.
+        File(files, "engines/${PocketVoiceCatalog.ENGINE}").mkdirs()
+        assertEquals(setOf(bella), ScreenReaderGrace.updateAtStart(files, setOf(bella, mary), phone))
+        assertEquals(emptySet<String>(), ScreenReaderGrace.updateAtStart(files, setOf(mary), phone))
+        assertEquals(emptySet<String>(), ScreenReaderGrace.read(files))
+        // Over: Bella coming back (a client that saved her) doesn't restart it.
+        assertEquals(emptySet<String>(), ScreenReaderGrace.updateAtStart(files, setOf(bella), phone))
+    }
+
+    @Test
+    fun `a fresh install decides no grace and never asks again`() {
+        val files = dir()
+        assertEquals(emptySet<String>(), ScreenReaderGrace.updateAtStart(files, setOf(mary), { talkBack }))
+        assertEquals(emptySet<String>(), ScreenReaderGrace.read(files))
+    }
+
+    @Test
+    fun `before the decision a voice whose engine is on disk counts as kept, after it only a kept one`() {
+        val files = dir().withEngines(KittenDirectVoiceCatalog.ENGINE)
+        assertTrue(ScreenReaderGrace.isKept(files, bella))
+        assertFalse(ScreenReaderGrace.isKept(files, siwis))
+        assertFalse(ScreenReaderGrace.isKept(files, mary))
+        ScreenReaderGrace.write(files, setOf(leo))
+        assertFalse(ScreenReaderGrace.isKept(files, bella))
+        assertTrue(ScreenReaderGrace.isKept(files, leo))
+    }
+
+    @Test
+    fun `a kept voice is not retired for its user, so it is spoken and advertised, and its engine's files stay`() {
+        val files = dir().withEngines(KittenDirectVoiceCatalog.ENGINE)
+        ScreenReaderGrace.write(files, setOf(bella))
+        assertEquals(bella, liveVoiceId(bella, files))
+        assertFalse(isRetiredOnDisk(bella, files))
+        // Kitten's other voices still retire.
+        assertTrue(isRetiredOnDisk(leo, files))
+        assertEquals(RetiredKitten.retirements.getValue(leo).target, liveVoiceId(leo, files))
+        assertEquals(setOf(KittenDirectVoiceCatalog.ENGINE), ScreenReaderGrace.protectedEngines(setOf(bella)))
+        assertFalse(KittenDirectVoiceCatalog.ENGINE in RetiredEngineFiles.deletable(ScreenReaderGrace.protectedEngines(setOf(bella))))
+        assertTrue(RetiredKitten.MINI_ENGINE in RetiredEngineFiles.deletable(ScreenReaderGrace.protectedEngines(setOf(bella))))
+        val row = VoiceMeta(id = bella, engine = KittenDirectVoiceCatalog.ENGINE, displayName = "Bella", languageCode = "en-US", sampleRate = 24_000, gender = "female")
+        val advertised = MarmaladeTtsService.advertisableVoices(listOf(row), { true }, { emptySet() }, { emptySet() }) {
+            isRetiredOnDisk(it, files)
+        }
+        assertEquals(listOf(row), advertised)
+    }
+
+    @Test
+    fun `once the grace period is over Kitten retires like everyone's`() {
+        val files = dir().withEngines(KittenDirectVoiceCatalog.ENGINE)
+        ScreenReaderGrace.write(files, emptySet())
+        assertTrue(isRetiredOnDisk(bella, files))
+        assertEquals(RetiredKitten.retirements.getValue(bella).target, liveVoiceId(bella, files))
+        assertEquals(RetiredEngineFiles.ENGINES, RetiredEngineFiles.deletable(ScreenReaderGrace.protectedEngines(emptySet())))
+    }
+}
