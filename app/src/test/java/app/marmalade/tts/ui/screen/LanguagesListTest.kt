@@ -95,6 +95,8 @@ class LanguagesListTest {
     fun `the offered languages are the engines' own, once each`() {
         val codes = LanguagesViewModel.offeredCodes()
         assertEquals(codes.distinct(), codes)
-        assertTrue(codes.containsAll(listOf("en", "de", "ja", "fr", "es", "pt", "it", "hi", "zh")))
+        assertTrue(codes.containsAll(listOf("en", "de", "ja", "fr", "es", "pt", "it")))
+        // Hindi and Chinese are hidden for now (#264): not addable.
+        assertTrue(codes.none { it == "hi" || it == "zh" })
     }
 }

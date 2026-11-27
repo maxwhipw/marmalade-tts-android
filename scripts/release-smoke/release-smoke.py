@@ -49,10 +49,13 @@ PROBE_APK = HERE / "build" / "probe.apk"
 # fdroidOnly, and system TTS never offers developer engines. One missing from
 # the phone is a FAIL, not a skip: a gate that passes because an engine isn't
 # installed proves nothing.
-EXPECTED_ENGINES = ["pocket-tts-en-v2026_04", *speed.POCKET_LANGUAGES, "vits-marmalade-v1"]
+# A hidden language's engine (#264, HiddenLanguages.kt: Pocket Hindi) is offered nowhere, so not expected.
+# Nor is VITS while it has no released pack (#264: Chaowen, its only one, is hidden): nothing installs it.
+VITS_ENGINE = "vits-marmalade-v1"
+EXPECTED_ENGINES = ["pocket-tts-en-v2026_04", *speed.OFFERED_POCKET_LANGUAGES,
+                    *([VITS_ENGINE] if speed.released_vits_packs(REPO) else [])]
 # Advertised but not spoken by the gate: needs a network and an API key.
 SKIPPED_ENGINES = {"cloud-api-v1": "cloud voices need a network and a key"}
-VITS_ENGINE = "vits-marmalade-v1"
 # The voice the app advertises as its default (PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
 # Mary; Kitten's Bella until #235). A request for it is read as an auto-filled
 # echo and spoken by the primary alias instead (routing.py), so no row may ask for it.
@@ -636,7 +639,8 @@ def main() -> int:
 
     # #203: voices withheld from the build (config.json) that the app still offers block a release.
     held = bundles.withheld_offered(json.loads((REPO / "scripts/voice-library/config.json").read_text()),
-                                    json.loads((REPO / "scripts/voice-library/library.json").read_text()))
+                                    json.loads((REPO / "scripts/voice-library/library.json").read_text()),
+                                    bundles.hidden_languages.codes(REPO))
     if held and not a.allow_withheld:
         die(f"the app still offers voices withheld from the build ({', '.join(held)}): no Pocket download "
             f"from v35 can speak them. Replace or retire them first (#205; #200 for the Hindi voices). "

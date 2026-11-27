@@ -38,7 +38,8 @@ object VoiceSampleSet {
      * unreleased voice pack, minus [EXCLUDED], and no
      * Pocket voice without a latent in the APK: the voices
      * `scripts/voice-library/config.json` withholds (#203), which a v35
-     * download can't speak. Those preview live, as before.
+     * download can't speak. Those preview live, as before. Nor a hidden
+     * language's voice ([HiddenLanguages], #264), which no list offers.
      */
     val voices: List<VoiceMeta> by lazy {
         val offered = EngineCatalog.all.filter { !it.developerOnly && !it.fdroidOnly }.mapTo(HashSet()) { it.name }
@@ -48,7 +49,7 @@ object VoiceSampleSet {
             val pack = VitsVoiceCatalog.packIdOf(voice.id)
             pack?.let(VoicePackCatalog::byId)?.released == true
         }
-        (pocketVoices + packVoices).filter { it.engine in offered && it.id !in EXCLUDED }
+        (pocketVoices + packVoices).filter { it.engine in offered && it.id !in EXCLUDED && !HiddenLanguages.hidesVoice(it.id) }
     }
 
     /** [voiceId]'s clip under [ASSET_DIR]: `<engine>/<key>.opus`, the key made file-safe (`#` of a pack speaker). */

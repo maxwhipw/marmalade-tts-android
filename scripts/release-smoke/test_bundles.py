@@ -54,8 +54,8 @@ class WithheldTest(unittest.TestCase):
     def test_a_withheld_voice_the_app_offers_blocks(self):
         library = {"voices": [{"key": "anna"}, {"key": "jenny"}]}
         config = {"kept": {"ritsu": {}, "alba": {}}, "withheld": {"jenny": "parked", "ritsu": "parked", "gone": "x"}}
-        self.assertEqual(bundles.withheld_offered(config, library), ["jenny", "ritsu"])
-        self.assertEqual(bundles.withheld_offered({"kept": {}, "withheld": {}}, library), [])
+        self.assertEqual(bundles.withheld_offered(config, library, hidden=set()), ["jenny", "ritsu"])
+        self.assertEqual(bundles.withheld_offered({"kept": {}, "withheld": {}}, library, hidden=set()), [])
 
     def test_this_build_ships_no_share_alike_voice(self):
         # #254: release-smoke refuses to run otherwise; scripts/voice-library/test_licences.py checks a BY-SA fixture fails.

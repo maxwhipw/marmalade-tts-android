@@ -129,23 +129,23 @@ class EngineCatalogTest {
         // VITS Marmalade went user-visible for v1.1 (Max, 2026-09-22) — it
         // ships its reviewed pack (Chaowen; Jenny until #235) and gates the rest per-pack via
         // VoicePack.released, so the engine itself no longer needs to hide.
-        // The production direct-ORT engines + Pocket + VITS stay visible;
-        // visibleTo(false) must drop exactly the developer-only engine.
+        // While Chinese is hidden (#264) VITS has no pack an ordinary user may
+        // see, so only developer mode lists it, and Pocket Hindi is in no list.
         assertEquals(
             setOf("pocket-tts-en-small"),
             EngineCatalog.developerOnlyNames,
         )
         assertEquals(
-            "visibleTo(false) drops the developer-only engines",
-            EngineCatalog.all.size - 1,
+            "visibleTo(false) drops the developer-only engine, VITS and hidden Hindi",
+            EngineCatalog.all.size - 3,
             EngineCatalog.visibleTo(showDeveloper = false, flavor = "fdroid").size,
         )
-        // visibleTo(true) keeps every engine but sorts the developer-only
-        // ones to the end — so it's the same set, ordered production-first.
+        // visibleTo(true) keeps every engine but the hidden one, and sorts the
+        // developer-only ones to the end, ordered production-first.
         val visibleAll = EngineCatalog.visibleTo(showDeveloper = true, flavor = "fdroid")
         assertEquals(
-            "visibleTo(true) contains the whole catalog",
-            EngineCatalog.all.toSet(),
+            "visibleTo(true) contains the whole catalog but hidden Hindi",
+            EngineCatalog.all.filter { it.name != "pocket-tts-hi" }.toSet(),
             visibleAll.toSet(),
         )
         val firstDeveloperIdx = visibleAll.indexOfFirst { it.developerOnly }
@@ -166,6 +166,8 @@ class EngineCatalogTest {
             setOf("pocket-tts-en-small"),
             EngineCatalog.all.filter { it.fdroidOnly }.map { it.name }.toSet(),
         )
+        // VITS isn't, but while Chinese is hidden (#264) its staged packs are all it has, and Play never shows those.
+        assertTrue(EngineCatalog.visibleTo(showDeveloper = true, flavor = "play").none { it.name == "vits-marmalade-v1" })
         for (showDeveloper in listOf(false, true)) {
             assertTrue(
                 "play flavor must never list an fdroidOnly engine (showDeveloper=$showDeveloper)",
@@ -440,9 +442,11 @@ class EngineCatalogTest {
         assertEquals("vits-marmalade-v1", defaultPack.engine)
         // The default pack is the released one (Chaowen; Jenny until #235), so
         // "install the engine" fetches the user-visible voice — never a staged
-        // developer-only pack.
-        assertEquals("zh-chaowen-medium", vits.defaultPackId)
-        assertEquals(VoicePackCatalog.ZH_CHAOWEN_MEDIUM.archive, vits.archive)
+        // developer-only pack. While Chinese is hidden (#264) nothing is
+        // released and only F-Droid developer mode lists the engine: the first
+        // pack a developer may see, never the hidden Chaowen.
+        assertEquals("uk-ukrainian_tts-medium", vits.defaultPackId)
+        assertEquals(VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.archive, vits.archive)
         // The card's download/install sizes and the bytes the installer
         // actually fetches must be the default pack's, or the progress bar
         // lies and the sha check fails mid-install.
@@ -469,7 +473,8 @@ class EngineCatalogTest {
             .toSet()
         val fromDescriptor = EngineCatalog.byName("vits-marmalade-v1")!!.languageCodes
         assertEquals(fromReleasedPacks, fromDescriptor.toSet())
-        assertEquals(setOf("zh-CN"), fromDescriptor.toSet())
+        // Mandarin while Chinese isn't hidden; none for now (#264).
+        assertEquals(emptySet<String>(), fromDescriptor.toSet())
         assertEquals(
             "no duplicate language codes on the VITS descriptor",
             fromDescriptor.size,

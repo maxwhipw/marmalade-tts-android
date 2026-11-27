@@ -286,7 +286,7 @@ class AppConstantsTest(unittest.TestCase):
     def test_every_pocket_language_has_a_speed_voice_it_offers(self):
         # Each language's row is its default voice, PocketLanguages.kt's DEFAULT_VOICE_KEYS (#259: no Alba
         # outside English; a new default has no baseline row until the next 6a run writes one).
-        self.assertEqual(speed.SPEED_VOICES["pocket-tts-hi"], "pocket-tts-hi:rasa_female")
+        self.assertNotIn("pocket-tts-hi", speed.SPEED_VOICES)  # hidden (#264): offered nowhere, so not timed
         self.assertEqual(speed.SPEED_VOICES["pocket-tts-ja"], "pocket-tts-ja:kurage")
         self.assertEqual(speed.SPEED_VOICES["pocket-tts-de"], "pocket-tts-de:thorsten")
         self.assertEqual(speed.SPEED_VOICES["pocket-tts-it"], "pocket-tts-it:paola")
@@ -294,7 +294,7 @@ class AppConstantsTest(unittest.TestCase):
         src = (REPO / "app/src/main/java/app/marmalade/tts/data/PocketLanguages.kt").read_text()
         defaults = speed.default_voice_keys(src)
         self.assertEqual(defaults["en"], speed.SPEED_VOICES["pocket-tts-en-v2026_04"].split(":", 1)[1])
-        for engine, code in speed.POCKET_LANGUAGES.items():
+        for engine, code in speed.OFFERED_POCKET_LANGUAGES.items():
             self.assertEqual(f"{engine}:{defaults[code]}", speed.SPEED_VOICES[engine])
         self.assertTrue(all(":alba" not in v for e, v in speed.SPEED_VOICES.items() if e in speed.POCKET_LANGUAGES))
 
@@ -312,7 +312,8 @@ class AppConstantsTest(unittest.TestCase):
         self.assertEqual(speed.text_language("vits-marmalade-v1", "vits-marmalade-v1:uk-ukrainian_tts-medium#0"), "uk")
 
     def test_released_vits_packs(self):
-        self.assertEqual(["zh-chaowen-medium"], speed.released_vits_packs(REPO))
+        # Chaowen is the one released pack, hidden with Chinese for now (#264).
+        self.assertEqual([], speed.released_vits_packs(REPO))
 
 
 class BaselineTest(unittest.TestCase):

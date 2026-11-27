@@ -22,7 +22,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "voice-library"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from licences import shipped_restricted  # noqa: E402
+import hidden_languages  # noqa: E402
 
 BUNDLE_RE = re.compile(r"\bEngineBundle\s*:\s*(\S+) installed=(\S+) catalog=(\S+) (current|OUTDATED) sha=(\S+)")
 
@@ -79,9 +81,11 @@ def copyleft_shipped(repo: Path) -> dict[str, str]:
     return shipped_restricted(repo)
 
 
-def withheld_offered(config: dict, library: dict) -> list[str]:
+def withheld_offered(config: dict, library: dict, hidden: set[str]) -> list[str]:
     """Voices config.json's `withheld` keeps out of the build (#203) that the app still offers
     (library.json's voices and the `kept` ones): no engine can speak them from a v35 download, so a
-    release must wait until their follow-up (#205; #200 for Hindi) replaces or retires them."""
-    offered = {v["key"] for v in library["voices"]} | set(config["kept"])
+    release must wait until their follow-up (#205; #200 for Hindi) replaces or retires them. A voice
+    of a [hidden] language (#264, HiddenLanguages.kt: Hindi's Rasa) isn't offered, so it doesn't count."""
+    offered = {v["key"] for v in library["voices"] if v.get("language") not in hidden} | \
+        {k for k, v in config["kept"].items() if v.get("language") not in hidden}
     return sorted(set(config.get("withheld", {})) & offered)

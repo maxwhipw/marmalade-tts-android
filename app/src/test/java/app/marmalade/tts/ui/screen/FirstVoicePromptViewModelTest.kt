@@ -80,7 +80,7 @@ class FirstVoicePromptViewModelTest {
 
     @Test
     fun `any installed engine hides it`() = runTest {
-        stateOf(PocketLanguages.HINDI.engine).value = InstallState.Installed
+        stateOf(PocketLanguages.JAPANESE.engine).value = InstallState.Installed
         val vm = viewModel(RecordingInstaller(tempFolder.newFolder()), "en")
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.ui.collect {} }
         assertNull(vm.ui.value)

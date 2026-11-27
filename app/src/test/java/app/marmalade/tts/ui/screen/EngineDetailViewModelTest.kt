@@ -165,7 +165,8 @@ class EngineDetailViewModelTest {
 
     @Test
     fun refreshPacks_marksTheOnesOnDiskInstalled() = runTest {
-        val installer = FakeInstaller(installedPacks = setOf(RELEASED_PACK))
+        assumePacksListed()
+        val installer = FakeInstaller(installedPacks = setOf(LISTED_PACK))
         val vm = newViewModel(
             engineName = VoicePackCatalog.VITS_MARMALADE_ENGINE,
             installer = installer,
@@ -181,30 +182,32 @@ class EngineDetailViewModelTest {
         val installed = vm.packGroups
             .map { groups -> groups.flatMap { it.rows }.filter { it.isUsable } }
             .first { it.isNotEmpty() }
-        assertEquals(listOf(RELEASED_PACK), installed.map { it.pack.id })
+        assertEquals(listOf(LISTED_PACK), installed.map { it.pack.id })
     }
 
     @Test
     fun installPack_endsInstalledAndLeavesOtherPacksAlone() = runTest {
+        assumePacksListed()
         val installer = FakeInstaller()
         val vm = newViewModel(
             engineName = VoicePackCatalog.VITS_MARMALADE_ENGINE,
             installer = installer,
         )
 
-        vm.installPack(RELEASED_PACK)
+        vm.installPack(LISTED_PACK)
 
         val row = vm.packGroups
-            .map { groups -> groups.flatMap { it.rows }.first { it.pack.id == RELEASED_PACK } }
+            .map { groups -> groups.flatMap { it.rows }.first { it.pack.id == LISTED_PACK } }
             .first { it.state is InstallState.Installed }
         assertEquals(VoicePackAction.UNINSTALL, row.action)
         // Exactly one pack moved — the whole point of per-pack installs.
-        assertEquals(setOf(RELEASED_PACK), installer.installedPacks)
+        assertEquals(setOf(LISTED_PACK), installer.installedPacks)
         assertEquals(1, vm.packSummary.first { it.installedCount > 0 }.installedCount)
     }
 
     @Test
     fun installPack_failureSurfacesTheReasonOnTheRow() = runTest {
+        assumePacksListed()
         // A silent failure would leave the row on its spinner forever.
         val installer = FakeInstaller()
         installer.packInstallFailure = "sha256 mismatch"
@@ -213,10 +216,10 @@ class EngineDetailViewModelTest {
             installer = installer,
         )
 
-        vm.installPack(RELEASED_PACK)
+        vm.installPack(LISTED_PACK)
 
         val row = vm.packGroups
-            .map { groups -> groups.flatMap { it.rows }.first { it.pack.id == RELEASED_PACK } }
+            .map { groups -> groups.flatMap { it.rows }.first { it.pack.id == LISTED_PACK } }
             .first { it.state is InstallState.Failed }
         assertEquals("sha256 mismatch", row.failure?.reason)
         assertEquals(VoicePackAction.RETRY, row.action)
@@ -225,7 +228,8 @@ class EngineDetailViewModelTest {
 
     @Test
     fun uninstallPack_returnsTheRowToInstallable() = runTest {
-        val installer = FakeInstaller(installedPacks = setOf(RELEASED_PACK))
+        assumePacksListed()
+        val installer = FakeInstaller(installedPacks = setOf(LISTED_PACK))
         val vm = newViewModel(
             engineName = VoicePackCatalog.VITS_MARMALADE_ENGINE,
             installer = installer,
@@ -233,23 +237,24 @@ class EngineDetailViewModelTest {
         vm.refreshPacks()
         vm.packSummary.first { it.installedCount == 1 }
 
-        vm.uninstallPack(RELEASED_PACK)
+        vm.uninstallPack(LISTED_PACK)
 
         val row = vm.packGroups
-            .map { groups -> groups.flatMap { it.rows }.first { it.pack.id == RELEASED_PACK } }
+            .map { groups -> groups.flatMap { it.rows }.first { it.pack.id == LISTED_PACK } }
             .first { it.state is InstallState.NotInstalled }
         assertEquals(VoicePackAction.INSTALL, row.action)
-        assertFalse(installer.installedPacks.contains(RELEASED_PACK))
+        assertFalse(installer.installedPacks.contains(LISTED_PACK))
     }
 
     @Test
     fun aDownloadStartedOnAnEarlierVisitStillShowsItsProgress() = runTest {
+        assumePacksListed()
         // U5: leave the page mid-download and come back. The download keeps
         // running, so the new visit's row must show it (no Install button to
         // queue a second download) — even after the screen re-probes the disk.
         val gate = java.util.concurrent.CountDownLatch(1)
         val installer = BlockedDownloadInstaller(gate)
-        val packId = RELEASED_PACK
+        val packId = LISTED_PACK
         val firstVisit = newViewModel(VoicePackCatalog.VITS_MARMALADE_ENGINE, installer = installer)
         firstVisit.installPack(packId)
         installer.packState(packId).first { it is InstallState.Downloading }
@@ -273,10 +278,11 @@ class EngineDetailViewModelTest {
 
     @Test
     fun aFailedPackDownloadKeepsItsErrorWhenTheScreenIsOpenedAgain() = runTest {
+        assumePacksListed()
         // #144: the error, Retry and "Remove download" stay until the user acts.
         val gate = java.util.concurrent.CountDownLatch(1)
         val installer = BlockedDownloadInstaller(gate)
-        val packId = RELEASED_PACK
+        val packId = LISTED_PACK
         val firstVisit = newViewModel(VoicePackCatalog.VITS_MARMALADE_ENGINE, installer = installer)
         firstVisit.installPack(packId)
         installer.packState(packId).first { it is InstallState.Downloading }
@@ -323,6 +329,7 @@ class EngineDetailViewModelTest {
      */
     @Test
     fun aPackRetrysDownloadIsNotReplacedByTheFailedInstallsLateResult() = runTest {
+        assumePacksListed()
         val gate = java.util.concurrent.CountDownLatch(1)
         val firstReturn = CompletableDeferred<Unit>()
         var attempt = 0
@@ -348,7 +355,7 @@ class EngineDetailViewModelTest {
                 return result
             }
         }
-        val packId = RELEASED_PACK
+        val packId = LISTED_PACK
         val vm = newViewModel(VoicePackCatalog.VITS_MARMALADE_ENGINE, installer = installer)
         backgroundScope.launch { vm.packGroups.collect {} }
         fun row() = vm.packGroups.value.flatMap { it.rows }.first { it.pack.id == packId }
@@ -376,11 +383,12 @@ class EngineDetailViewModelTest {
 
     @Test
     fun aCancelledPackDownloadReturnsTheRowToInstallNotRetry() = runTest {
+        assumePacksListed()
         // #131: Cancel isn't a failure. The row goes back to Install, with no
         // error text and no "Remove download" (the partial is already gone).
         val gate = java.util.concurrent.CountDownLatch(1)
         val installer = BlockedDownloadInstaller(gate)
-        val packId = RELEASED_PACK
+        val packId = LISTED_PACK
         val vm = newViewModel(VoicePackCatalog.VITS_MARMALADE_ENGINE, installer = installer)
         vm.installPack(packId)
         installer.packState(packId).first { it is InstallState.Downloading }
@@ -404,7 +412,8 @@ class EngineDetailViewModelTest {
     fun withDeveloperModeOffThePackSectionShowsOnlyReleasedPacks() = runTest {
         // The release gate at the pack-management surface: an ordinary user
         // configuring the VITS engine sees exactly the released packs
-        // (Chaowen since #235), never the staged one.
+        // (Chaowen since #235, hidden with Chinese for now, #264: none),
+        // never the staged one.
         val installer = FakeInstaller()
         val vm = newViewModel(
             engineName = VoicePackCatalog.VITS_MARMALADE_ENGINE,
@@ -420,7 +429,8 @@ class EngineDetailViewModelTest {
             .map { groups -> groups.flatMap { it.rows } }
             .first { it.size == RELEASED_PACKS.size }
         assertEquals(RELEASED_PACKS, rows.map { it.pack.id })
-        assertEquals(1, vm.packSummary.first { it.packCount == 1 }.packCount)
+        assertEquals(emptyList<String>(), RELEASED_PACKS)
+        assertEquals(0, vm.packSummary.first { it.packCount == 0 }.packCount)
     }
 
     @Test
@@ -449,17 +459,21 @@ class EngineDetailViewModelTest {
      * flavor: the whole catalog on F-Droid, released packs only on Play.
      */
     private fun visiblePacks() =
-        VoicePackCatalog.forEngine(VoicePackCatalog.VITS_MARMALADE_ENGINE)
+        VoicePackCatalog.listedForEngine(VoicePackCatalog.VITS_MARMALADE_ENGINE)
             .filter { it.released || VoicePackCatalog.showsUnreleased(showDeveloper = true) }
+
+    /** Skip on Play, where no pack lists while Chinese is hidden (#264); the F-Droid suite covers the case. */
+    private fun assumePacksListed() =
+        org.junit.Assume.assumeTrue(LISTED_PACK in visiblePacks().map { it.id })
 
     private fun newViewModel(
         engineName: String,
         settings: FakeSettings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID),
         installer: EngineInstaller = FakeInstaller(),
         // Developer mode on, so the F-Droid build lists the staged packs too.
-        // The Play build never lists them, so the pack-mechanics cases use
-        // the released pack ([RELEASED_PACK]) to pass under both flavors; the
-        // release gate itself is covered in VoicePackRowsTest.
+        // The Play build never lists them, so the pack-mechanics cases run on
+        // F-Droid only while no pack is released ([LISTED_PACK]); the release
+        // gate itself is covered in VoicePackRowsTest.
         developerEngines: Boolean = true,
     ): EngineDetailViewModel {
         if (developerEngines) {
@@ -474,8 +488,12 @@ class EngineDetailViewModelTest {
     }
 
     private companion object {
-        /** The one pack every flavor lists, developer mode or not. */
-        val RELEASED_PACK = VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id
+        /**
+         * The pack the pack-mechanics cases drive: the staged Ukrainian one, listed in F-Droid developer mode.
+         * They used Chaowen, the released pack every flavor lists, until #264 hid it with Chinese; with no
+         * released pack left, Play lists none, so those cases run on the F-Droid suite only ([assumePacksListed]).
+         */
+        val LISTED_PACK = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id
 
         /** Every released pack, catalog order. */
         val RELEASED_PACKS = VoicePackCatalog.releasedForEngine(VoicePackCatalog.VITS_MARMALADE_ENGINE).map { it.id }

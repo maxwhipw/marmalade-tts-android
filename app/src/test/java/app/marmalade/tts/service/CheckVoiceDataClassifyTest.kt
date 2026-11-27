@@ -1,10 +1,13 @@
 package app.marmalade.tts.service
 
+import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.install.VoicePackCatalog
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -95,16 +98,33 @@ class CheckVoiceDataClassifyTest {
     private val chaowen = VitsVoiceCatalog.voices.single { it.id == VitsVoiceCatalog.voiceId(chaowenPack) }
     private val ukrainian = VitsVoiceCatalog.voices.first { VitsVoiceCatalog.packIdOf(it.id) == ukrainianPack }
 
+    /**
+     * An installed released pack was available with no other engine installed. Chaowen's language is
+     * hidden (#264): not even unavailable, or Android would offer Chinese as installable.
+     */
     @Test
-    fun `an installed released VITS pack is available with no other engine installed`() {
+    fun `a hidden language is in neither list, even with its pack installed`() {
         val (available, unavailable) = CheckVoiceDataActivity.classifyVoices(
             listOf(mary, chaowen),
             isEngineInstalled = { false },
             installedPocketVoices = { emptyList() },
             installedVitsPacks = { listOf(chaowenPack) },
         )
-        assertEquals(listOf("zho-CHN"), available)
+        assertEquals(emptyList<String>(), available)
         assertEquals(listOf("eng-USA"), unavailable)
+    }
+
+    @Test
+    fun `Pocket Hindi's voices put Hindi in neither list`() {
+        val rasa = voice(PocketLanguages.HINDI.voiceId("rasa_female"), PocketLanguages.HINDI.engine, "hi-IN")
+        val (available, unavailable) = CheckVoiceDataActivity.classifyVoices(
+            listOf(mary, rasa),
+            isEngineInstalled = { true },
+            installedPocketVoices = { listOf("mary", "rasa_female") },
+            installedVitsPacks = { emptyList() },
+        )
+        assertFalse("hin-IND" in available || "hin-IND" in unavailable)
+        assertTrue("eng-USA" in available)
     }
 
     @Test

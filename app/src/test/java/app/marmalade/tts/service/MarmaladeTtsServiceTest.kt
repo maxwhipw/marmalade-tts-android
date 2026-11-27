@@ -1128,18 +1128,21 @@ class MarmaladeTtsServiceTest {
     }
 
     @Test
-    fun noPrimaryAndNoEnglishVoice_fallsBackToAnyInstalledVoice() {
+    fun noPrimaryAndOnlyAHiddenLanguagesPack_isNoVoiceAtAll() {
         // Setup not finished (no primary alias) and English Pocket not
-        // downloaded: the absolute fallback speaks with what is installed,
-        // the Chaowen pack.
+        // downloaded: the absolute fallback spoke with what was installed, the
+        // Chaowen pack. Hidden with Chinese for now (#264), it is no voice: the
+        // service answers "not installed", as with nothing on disk.
         uninstallEverything()
         fakeVits.installedPacks = listOf(chaowenPack)
         fakeVits.nextPcm = ShortArray(1024) { 0 }
 
-        service.onSynthesizeText(newRequestWithLanguage("hello world", "eng", "USA"), FakeSynthesisCallback())
+        val callback = FakeSynthesisCallback()
+        service.onSynthesizeText(newRequestWithLanguage("hello world", "eng", "USA"), callback)
 
         assertTrue(fakeEngine.calls.isEmpty())
-        assertEquals(chaowenVoiceId, fakeVits.calls.single().second)
+        assertTrue(fakeVits.calls.isEmpty())
+        assertEquals(1, callback.events.count { it is FakeSynthesisCallback.Event.Error })
     }
 
     @Test
@@ -1297,12 +1300,11 @@ class MarmaladeTtsServiceTest {
     }
 
     @Test
-    fun onSynthesizeText_autoAliasOnEnglishOnlyEngineReroutesForCapability() {
-        // A model trained on the language beats an accent, so an
-        // auto-detect English Pocket alias hands a non-English utterance to an
-        // installed voice of that language — the one case where detection
-        // is allowed to change the voice. Chinese is the VITS Chaowen pack's
-        // since Kokoro's Mandarin retired (#171, #173).
+    fun onSynthesizeText_autoAliasNeverReroutesToAHiddenLanguagesVoice() {
+        // An auto-detect English Pocket alias hands a non-English utterance to
+        // an installed voice of that language (the Portuguese and German cases
+        // below). Chinese went to the VITS Chaowen pack (#173) until #264 hid
+        // Chinese: Chaowen on disk is no Chinese voice, so the primary speaks.
         installPocketPrimary(phonemizationLanguage = "auto")
         fakeVits.installedPacks = listOf(VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id)
         fakeVits.nextPcm = ShortArray(1024)
@@ -1310,8 +1312,8 @@ class MarmaladeTtsServiceTest {
         val request = SynthesisRequest("今天天气很好，我们去公园散步吧", Bundle())
         service.onSynthesizeText(request, FakeSynthesisCallback())
 
-        assertEquals(0, fakeEngine.calls.size)
-        assertEquals(VitsVoiceCatalog.voiceId(VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id), fakeVits.calls.single().second)
+        assertEquals(0, fakeVits.calls.size)
+        assertEquals(1, fakeEngine.calls.size)
     }
 
     @Test
@@ -1691,17 +1693,14 @@ class MarmaladeTtsServiceTest {
     }
 
     @Test
-    fun onGetVoices_advertisesAnInstalledReleasedVitsPackWithItsLanguage() {
+    fun onGetVoices_advertisesNoInstalledPackOfAHiddenLanguage() {
+        // An installed released pack was advertised with its own language
+        // (zh-CN); Chaowen, the one released pack, is hidden with Chinese for
+        // now (#264), so not even its download on disk reaches the system.
         fakeVits.installedPacks = listOf(chaowenPack)
 
-        val voices = service.onGetVoices()
-        val chaowen = voices.single { it.name == chaowenVoiceId }
-        // Advertised to the system with its own language (zh-CN), the way the
-        // other downloadable engines' voices are — before the wiring the row
-        // never reached onGetVoices because the engine wasn't installable here.
-        assertEquals("zh", chaowen.locale.language)
-        assertEquals("CN", chaowen.locale.country)
-        assertFalse("an on-device VITS voice never needs the network", chaowen.isNetworkConnectionRequired)
+        assertTrue(service.onGetVoices().none { it.name == chaowenVoiceId })
+        assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("zho", "CHN", ""))
     }
 
     @Test
@@ -1716,14 +1715,14 @@ class MarmaladeTtsServiceTest {
     fun onGetVoices_hidesAStagedPackEvenWhenItIsInstalled() {
         // A developer-sideloaded, unreleased pack (Ukrainian) must never be
         // advertised to the OS: the system-TTS surface is user-facing and only
-        // ever exposes released voices. Chaowen, released and installed, still
-        // shows; the staged Ukrainian voices do not.
+        // ever exposes released voices. The staged Ukrainian voices don't show
+        // (nor does Chaowen, released but hidden with Chinese for now, #264).
         fakeVits.installedPacks = listOf(chaowenPack, ukrainianPack)
 
         val vitsVoiceNames = service.onGetVoices()
             .map { it.name }
             .filter { it.startsWith("${VitsVoiceCatalog.ENGINE}:") }
-        assertEquals(listOf(chaowenVoiceId), vitsVoiceNames)
+        assertEquals(emptyList<String>(), vitsVoiceNames)
     }
 
     // -- #117 SEC-1a: cloud voices are listed after on-device ones ----------

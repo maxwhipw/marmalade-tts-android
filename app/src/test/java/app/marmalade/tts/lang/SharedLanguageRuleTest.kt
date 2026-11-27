@@ -88,11 +88,12 @@ class SharedLanguageRuleTest {
     }
 
     @Test
-    fun `T5 Hindi and English - Pocket Hindi for Hindi plus the English engines`() {
+    fun `T5 Hindi and English - the English engines only, while Hindi is hidden (#264)`() {
+        // Was Pocket Hindi for Hindi plus the English engines.
         val t5 = listing(system = listOf("hi-IN", "en-US"))
-        val pocketHi = PocketLanguages.HINDI.engine
-        assertEquals(listOf(pocketHi, pocket), t5.shown)
-        assertEquals(listOf(pocketHi, pocket), t5.recommendation.engines)
+        assertEquals(listOf(pocket), t5.shown)
+        assertEquals(listOf(pocket), t5.recommendation.engines)
+        assertEquals(listOf(Locale.forLanguageTag("hi-IN")), t5.recommendation.unspoken)
     }
 
     @Test
@@ -102,9 +103,9 @@ class SharedLanguageRuleTest {
         assertEquals(listOf(Locale.forLanguageTag("zh-HK")), t6.recommendation.unspoken)
         assertEquals("the English engines stand in", englishList, t6.shown)
         assertEquals(emptyList<Locale>(), t6.recommendation.languagesOf(vits))
-        // Mandarin, by contrast, gets the engine that speaks it: VITS
-        // (chaowen, #173), since Kokoro's Mandarin retired (#171).
-        assertEquals(listOf(vits), listing(system = listOf("zh-TW")).shown)
+        // Mandarin got the engine that speaks it, VITS (chaowen, #173), until
+        // #264 hid Chinese: now the English fallback too.
+        assertEquals(englishList, listing(system = listOf("zh-TW")).shown)
     }
 
     @Test

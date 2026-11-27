@@ -14,10 +14,10 @@ import app.marmalade.tts.data.BuiltinEffects
 import app.marmalade.tts.data.RetiredEngineFiles
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.VoiceLibraryData
-import app.marmalade.tts.data.allRetiredVoices
+import app.marmalade.tts.data.movableRetiredVoices
 import app.marmalade.tts.data.migrateRetiredEngines
 import app.marmalade.tts.data.migrateRetiredVoices
-import app.marmalade.tts.data.allRetirements
+import app.marmalade.tts.data.movableRetirements
 import app.marmalade.tts.data.pruneWithdrawnPocketVoices
 import app.marmalade.tts.data.canSpeakOnDisk
 import app.marmalade.tts.data.promoteRetiredVoiceFallbacks
@@ -211,11 +211,12 @@ class MarmaladeTtsApplication : Application() {
             // on an old download); a fallback moves on once its target arrives.
             val canSpeak = { voiceId: String -> canSpeakOnDisk(filesDir, voiceId) }
             migrateRetiredVoices(
-                resolveRetirements(allRetirements, canSpeak),
+                // Not onto a hidden language's voice (#264): those aliases keep their old voice.
+                resolveRetirements(movableRetirements, canSpeak),
                 aliasDao.get(),
                 dao,
                 prefs,
-                intended = allRetiredVoices,
+                intended = movableRetiredVoices,
             )
             promoteRetiredVoiceFallbacks(canSpeak, aliasDao.get(), prefs)
             deleteRetiredPacks()

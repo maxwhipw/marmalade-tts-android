@@ -23,6 +23,7 @@ import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VitsVoiceCatalog
+import app.marmalade.tts.data.HiddenLanguages
 import app.marmalade.tts.data.allRetirements
 import app.marmalade.tts.data.liveVoiceId
 import app.marmalade.tts.data.isVoiceReleased
@@ -1420,7 +1421,9 @@ class MarmaladeTtsService : TextToSpeechService() {
          * A retired voice ([allRetirements]) is never advertised, whatever
          * Room holds (#180): the first start after an upgrade can list voices
          * before start-up's `migrateRetiredVoices` has deleted their rows. A
-         * client that saved one still speaks through [liveVoiceName].
+         * client that saved one still speaks through [liveVoiceName]. Nor
+         * is a hidden language's voice ([HiddenLanguages], #264), even with
+         * its download on disk, so the system sees that language unsupported.
          *
          * Cloud voices come last (#117), after every on-device voice. The DAO
          * orders by engine id, and "cloud-api-v1" sorts first, so a client
@@ -1437,7 +1440,7 @@ class MarmaladeTtsService : TextToSpeechService() {
             val pocketVoices = HashMap<String, Set<String>>()
             val engineInstalled = HashMap<String, Boolean>()
             return voices.filter { meta ->
-                if (meta.id in allRetirements) {
+                if (meta.id in allRetirements || HiddenLanguages.hidesVoice(meta.id)) {
                     false
                 } else if (meta.engine == VitsVoiceCatalog.ENGINE) {
                     val packId = VitsVoiceCatalog.packIdOf(meta.id) ?: return@filter false

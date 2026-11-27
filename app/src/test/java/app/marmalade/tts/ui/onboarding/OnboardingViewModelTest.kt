@@ -537,7 +537,7 @@ class OnboardingViewModelTest {
     @Test
     fun anEnglishPhoneLeadsWithTheRecommendedEngine() = runTest {
         val vm = newViewModel(
-            installer = DiskInstaller(engines = setOf(VITS, POCKET), packs = setOf(RELEASED_PACK)),
+            installer = DiskInstaller(engines = setOf(VITS, POCKET), packs = setOf(HIDDEN_PACK)),
             speedGuesses = true, deviceProbe = FakeDeviceProbe(FAST_PHONE),
             voices = VitsVoiceCatalog.voices + PocketVoiceCatalog.voices,
         )
@@ -545,7 +545,8 @@ class OnboardingViewModelTest {
         vm.prepareVoiceStep()
 
         val groups = vm.voiceGroups.first { it != null }!!
-        assertEquals(listOf(POCKET, VITS), groups.map { it.engine.name })
+        // Chaowen on disk is hidden (#264), so VITS has no voice to offer.
+        assertEquals(listOf(POCKET), groups.map { it.engine.name })
         assertEquals(PocketVoiceCatalog.DEFAULT_VOICE_ID, vm.selectedVoice.value?.id)
     }
 
@@ -584,7 +585,7 @@ class OnboardingViewModelTest {
 
     @Test
     fun cardsStartInCatalogOrderWhileTheProbeIsPending() = runTest {
-        // Catalog order (English Pocket, the Pocket languages, VITS) with the
+        // Catalog order (English Pocket, the Pocket languages) with the
         // static isRecommended flag is what the step shows before the probe
         // lands: the flagged card is English Pocket, already first.
         val vm = newViewModel(speedGuesses = true, deviceProbe = NeverAnswers())
@@ -618,7 +619,8 @@ class OnboardingViewModelTest {
             cards.filter { it.showsRecommended }.map { it.descriptor.name },
         )
         assertEquals(EngineFit.RECOMMENDED, cards.first().fit)
-        assertEquals(EngineFit.FINE, cards.first { it.descriptor.name == VITS }.fit)
+        // VITS isn't listed while Chinese is hidden (#264); a Pocket language card still gets its fit.
+        assertEquals(EngineFit.FINE, cards.first { it.descriptor.name == POCKET_DE }.fit)
     }
 
     @Test
@@ -883,19 +885,14 @@ class OnboardingViewModelTest {
     }
 
     @Test
-    fun aChinesePhoneInstallsVitsForChineseSoItFetchesChaowen() = runTest {
-        // #173: Mandarin's pick is VITS, and its install carries the language
-        // so the installer fetches chaowen (the default pack since #235, but
-        // the language decides, not the default).
-        val installer = RecordingInstaller(behaviour = { Result.success(Unit) })
-        val vm = newViewModel(installer = installer, languages = listOf(Locale.CHINA))
+    fun aChinesePhoneIsNotOfferedVitsWhileChineseIsHidden() = runTest {
+        // #173 made Mandarin's pick VITS, whose install for zh fetched chaowen;
+        // with Chinese hidden (#264) nothing speaks it, so VITS is neither
+        // listed nor ticked.
+        val vm = newViewModel(languages = listOf(Locale.CHINA))
         vm.probeDone.first { it }
-        assertEquals(setOf(VITS), vm.selectedEngineIds.value)
-
-        vm.installSelected()
-
-        assertEquals(listOf(VITS), installer.installCalls)
-        assertEquals("zh", installer.installLanguages[VITS])
+        assertFalse(VITS in vm.selectedEngineIds.value)
+        assertTrue(vm.engines.value.none { it.descriptor.name == VITS })
     }
 
     @Test
@@ -1169,36 +1166,34 @@ class OnboardingViewModelTest {
     @Test
     fun theVoiceStepListsOnlyInstalledEngines() = runTest {
         val vm = newViewModel(
-            installer = DiskInstaller(engines = setOf(POCKET_DE, VITS), packs = setOf(RELEASED_PACK)),
+            installer = DiskInstaller(engines = setOf(POCKET_DE, VITS), packs = setOf(HIDDEN_PACK)),
             voices = PocketVoiceCatalog.voices + PocketLanguages.GERMAN.voices + VitsVoiceCatalog.voices,
         )
 
         vm.prepareVoiceStep()
 
         assertEquals(
-            "Catalog order, installed engines only — no English Pocket",
-            listOf(POCKET_DE, VITS),
+            "Catalog order, installed engines only — no English Pocket, nor VITS with only hidden Chaowen (#264)",
+            listOf(POCKET_DE),
             vm.voiceGroups.first { it != null }!!.map { it.engine.name },
         )
     }
 
     @Test
-    fun vitsVoicesSkipUninstalledAndUnreleasedPacks() = runTest {
-        // Both a released and an unreleased pack are on disk; every other
-        // pack isn't. Production never flips VoiceMeta.isInstalled, so the
-        // old isInstalled filter fell back to all seeded VITS rows.
+    fun vitsVoicesSkipUnreleasedAndHiddenPacks() = runTest {
+        // The hidden (#264) and an unreleased pack are on disk. Production never
+        // flips VoiceMeta.isInstalled, so the old isInstalled filter fell back to
+        // all seeded VITS rows. Neither pack's voices are offered, so neither is VITS.
         val vm = newViewModel(
             installer = DiskInstaller(
                 engines = setOf(POCKET, VITS),
-                packs = setOf(RELEASED_PACK, UNRELEASED_PACK),
+                packs = setOf(HIDDEN_PACK, UNRELEASED_PACK),
             ),
             voices = PocketVoiceCatalog.voices + VitsVoiceCatalog.voices,
         )
         vm.prepareVoiceStep()
 
-        val vits = vm.voiceGroups.first { it != null }!!.single { it.engine.name == VITS }.voices
-
-        assertEquals(setOf(RELEASED_PACK), vits.map { VitsVoiceCatalog.packIdOf(it.id) }.toSet())
+        assertTrue(vm.voiceGroups.first { it != null }!!.none { it.engine.name == VITS })
     }
 
     // -- helpers ----------------------------------------------------------
@@ -1247,20 +1242,21 @@ class OnboardingViewModelTest {
         val POCKET_JA = PocketLanguages.JAPANESE.engine
         const val VITS = VoicePackCatalog.VITS_MARMALADE_ENGINE
 
-        /** The engine's default pack — released for v1.1. */
-        val RELEASED_PACK: String = VoicePackCatalog.releasedForEngine(VITS).first().id
+        /** The released pack, hidden with Chinese for now (#264): never offered, even on disk. */
+        val HIDDEN_PACK: String = VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id
 
         /** A staged pack that ordinary users must not be offered. */
         val UNRELEASED_PACK: String = VoicePackCatalog.forEngine(VITS).first { !it.released }.id
 
         /**
          * The cards onboarding shows, in catalog order. Pocket ships on both
-         * flavors since issue #29. VITS Marmalade went user-visible for v1.1
-         * (Max, 2026-09-22), so it appears last on this list. Pocket's
-         * language engines (#68) follow English Pocket.
+         * flavors since issue #29. Pocket's language engines (#68) follow
+         * English Pocket, but not Pocket Hindi while Hindi is hidden (#264).
+         * VITS Marmalade (user-visible since v1.1) came last; with Chaowen
+         * hidden it has no released pack, so setup doesn't list it.
          */
         val CATALOG_CARDS: List<String> = listOf(POCKET) +
-            PocketLanguages.engineNames + VITS
+            (PocketLanguages.engineNames - PocketLanguages.HINDI.engine)
 
         /**
          * The cards an English-only phone is listed (#155): English Pocket

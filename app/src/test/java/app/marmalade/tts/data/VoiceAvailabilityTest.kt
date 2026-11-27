@@ -179,12 +179,13 @@ class VoiceAvailabilityTest {
         )
         val all = listOf(devVoice, german, chaowen, staged)
 
+        // Chaowen, the released pack, is hidden with Chinese for now (#264): never pickable.
         assertEquals(
-            listOf(german, chaowen),
+            listOf(german),
             all.pickableVoices(assets, showDeveloper = false, flavor = "fdroid"),
         )
         assertEquals(
-            listOf(devVoice, german, chaowen, staged),
+            listOf(devVoice, german, staged),
             all.pickableVoices(assets, showDeveloper = true, flavor = "fdroid"),
         )
         // Neither pack on disk: neither pack's voices, developer mode or not.
@@ -222,7 +223,7 @@ class VoiceAvailabilityTest {
 
         for (showDeveloper in listOf(false, true)) {
             assertEquals(
-                listOf(german, chaowen),
+                listOf(german), // Chaowen is hidden for now (#264)
                 all.pickableVoices(assets, showDeveloper, flavor = "play"),
             )
         }

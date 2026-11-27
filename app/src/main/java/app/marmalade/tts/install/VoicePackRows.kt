@@ -171,10 +171,10 @@ fun voicePackSummary(
     )
 }
 
-/** Released-only by default; the whole staged catalog in developer mode. */
+/** Released-only by default; the whole staged catalog in developer mode; a hidden language's pack never (#264). */
 private fun packsFor(engineName: String, includeUnreleased: Boolean): List<VoicePack> =
     if (includeUnreleased) {
-        VoicePackCatalog.forEngine(engineName)
+        VoicePackCatalog.listedForEngine(engineName)
     } else {
         VoicePackCatalog.releasedForEngine(engineName)
     }

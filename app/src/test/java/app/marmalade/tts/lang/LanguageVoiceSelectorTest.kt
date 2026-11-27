@@ -55,11 +55,12 @@ class LanguageVoiceSelectorTest {
     private val germanAlias = alias("id-german", PocketLanguages.GERMAN, createdAt = 3)
     private val bothEngines = InstalledVoiceAssets(engines = setOf(pocket, pocketDe))
 
+    /** Chinese is hidden for now (#264): Chaowen on disk is no Chinese voice. Was: moves to it. */
     @Test
-    fun `a shared Chinese text on an English primary moves to an installed Chinese voice`() = runBlocking {
+    fun `a shared Chinese text on an English primary stays there, Chaowen's pack on disk or not`() = runBlocking {
         val choice = selector(heart).select(chinese, "share", "ShareVoice")
 
-        assertEquals(VoiceChoice.Installed(chaowen, vits), choice)
+        assertEquals(VoiceChoice.Primary, choice)
     }
 
     /** The VITS engine installed with another pack doesn't speak Chinese. */
@@ -79,11 +80,19 @@ class LanguageVoiceSelectorTest {
 
     @Test
     fun `an alias that speaks the shared text's language beats an installed voice`() = runBlocking {
+        val de = germanAlias.copy(speed = 0.9f)
+
+        val choice = selector(heart, de, assets = bothEngines).select(german, "share", "ShareVoice")
+
+        assertEquals(VoiceChoice.Alias(de.id, de.voiceId, pocketDe, 0.9f), choice)
+    }
+
+    /** #264: a test build's alias on the hidden Chaowen is no Chinese voice either. */
+    @Test
+    fun `an alias on a hidden language's voice isn't chosen for its text`() = runBlocking {
         val zh = heart.copy(id = "id-zh", name = "id-zh", engine = vits, voiceId = chaowen, speed = 0.9f, createdAt = 2)
 
-        val choice = selector(heart, zh).select(chinese, "share", "ShareVoice")
-
-        assertEquals(VoiceChoice.Alias("id-zh", chaowen, vits, 0.9f), choice)
+        assertEquals(VoiceChoice.Primary, selector(heart, zh).select(chinese, "share", "ShareVoice"))
     }
 
     /** Nothing on disk speaks it: today's behaviour. */
@@ -97,11 +106,12 @@ class LanguageVoiceSelectorTest {
     @Test
     fun `the whole shared text is what gets detected`() = runBlocking {
         // An English lead-in longer than the reader's 2000-char article
-        // sample; a share detects on all of it, so the Chinese majority wins.
-        val text = english.repeat(30) + chinese.repeat(80)
-        assertTrue(text.substring(0, 2_000).none { it in chinese })
+        // sample; a share detects on all of it, so the German majority (over
+        // the routing share of leaning words, MIN_SHARE) wins.
+        val text = english.repeat(30) + german.repeat(80)
+        assertTrue("Bremen" !in text.substring(0, 2_000))
 
-        assertTrue(selector(heart).select(text, "share", "ShareVoice") is VoiceChoice.Installed)
+        assertTrue(selector(heart, assets = bothEngines).select(text, "share", "ShareVoice") is VoiceChoice.Installed)
     }
 
     @Test

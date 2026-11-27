@@ -88,9 +88,11 @@ class LanguageRecommenderTest {
     }
 
     @Test
-    fun `Hindi and English get Pocket Hindi plus the phone's English pick`() {
-        assertEquals(mapOf("hi-IN" to pocketHi, "en-US" to pocket), recommend("hi-IN,en-US", fastPhone).byLanguage())
-        assertEquals(mapOf("hi-IN" to pocketHi, "en-US" to pocket), recommend("hi-IN,en-US", slowPhone).byLanguage())
+    fun `Hindi and English get the phone's English pick only, while Hindi is hidden (#264)`() {
+        // Was Pocket Hindi plus English; Hindi is offered nowhere for now, so nothing is recommended for it.
+        assertEquals(mapOf("en-US" to pocket), recommend("hi-IN,en-US", fastPhone).byLanguage())
+        assertEquals(mapOf("en-US" to pocket), recommend("hi-IN,en-US", slowPhone).byLanguage())
+        assertTrue(fdroid.none { it.name == pocketHi })
     }
 
     @Test
@@ -133,9 +135,10 @@ class LanguageRecommenderTest {
         for (tags in listOf("zh-HK", "zh-Hant-HK", "yue")) {
             assertFalse(tags, recommend(tags, fastPhone).picks.single().native)
         }
-        // Mandarin's pick is VITS, whose install for zh fetches chaowen (#173).
-        assertEquals(listOf("vits-marmalade-v1"), recommend("zh-TW", fastPhone).engines)
-        assertEquals("zh", recommend("zh-CN", fastPhone).installLanguageOf("vits-marmalade-v1"))
+        // Mandarin's pick was VITS, whose install for zh fetches chaowen (#173); with Chinese hidden (#264)
+        // nothing speaks it, so the English pick, not native.
+        assertEquals(listOf(pocket), recommend("zh-TW", fastPhone).engines)
+        assertFalse(recommend("zh-CN", fastPhone).picks.single().native)
     }
 
     @Test
@@ -245,7 +248,8 @@ class LanguageRecommenderTest {
         // languages has one engine since #235 (Kitten and VITS's Jenny also
         // spoke English until then), so no third group of the same language.
         val (first, more) = r.split(names, { it }, kept = { it == vits || it == pocketFr })
-        assertEquals(listOf(pocketDe, pocket, pocketFr, vits), first)
+        // VITS isn't offered while Chinese is hidden (#264), so even kept it isn't listed.
+        assertEquals(listOf(pocketDe, pocket, pocketFr), first)
         assertEquals("every other engine behind Show more (Max, 2026-11-07)", names - first.toSet(), more)
         // English alone on a slow phone: English Pocket is both the pick and installed, and listed once.
         val (slowFirst, _) = recommend("en-US", slowPhone).split(names, { it }, kept = { it == pocket })

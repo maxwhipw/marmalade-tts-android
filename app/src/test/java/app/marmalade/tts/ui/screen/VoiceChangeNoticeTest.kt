@@ -164,33 +164,34 @@ class VoiceChangeNoticeTest {
     }
 
     // -- #171/#173: an intended voice in a VITS pack the phone lacks --
+    // (Ukraine's staged pack: Chaowen, the one released pack, is hidden for now, #264.)
 
-    private val chaowenPack = VoicePackCatalog.ZH_CHAOWEN_MEDIUM
-    private val chaowen = VitsVoiceCatalog.voiceId(chaowenPack.id)
+    private val ukPack = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM
+    private val lada = VitsVoiceCatalog.voiceId("${ukPack.id}#0")
     private val xiaobei = RetiredKokoro.voiceId("zf_xiaobei")
 
     @Test
     fun `a VITS voice's download is its pack, a Pocket voice's its engine`() {
-        assertEquals(chaowenPack.id, voiceChangeDownloadKey(chaowen))
+        assertEquals(ukPack.id, voiceChangeDownloadKey(lada))
         assertEquals(PocketVoiceCatalog.ENGINE, voiceChangeDownloadKey(mary))
         // A pack this build doesn't ship falls back to the engine.
         assertEquals(VitsVoiceCatalog.ENGINE, voiceChangeDownloadKey(VitsVoiceCatalog.voiceId("xx-gone")))
     }
 
     @Test
-    fun `with VITS installed but not the Chaowen pack, the card offers the pack and its size`() {
-        val moves = listOf(RetiredVoiceMove("Reading", xiaobei, rosie, chaowen))
+    fun `with VITS installed but not the voice's pack, the card offers the pack and its size`() {
+        val moves = listOf(RetiredVoiceMove("Reading", xiaobei, rosie, lada))
         val shown = notice(
             moves,
             listOf(alias("Reading", rosie)),
-            // The VITS engine (its English pack) is installed; Chaowen's pack isn't.
-            installed = { it != chaowenPack.id },
+            // The VITS engine (another pack) is installed; this voice's pack isn't.
+            installed = { it != ukPack.id },
         )
         assertEquals(
             listOf(
                 VoiceChangeLine(
                     "id-Reading", "Reading", rosie, "Rosie",
-                    intendedVoiceName = "zh-chaowen-medium", intendedEngineName = chaowenPack.displayName, intendedInPack = true,
+                    intendedVoiceName = "${ukPack.id}#0", intendedEngineName = ukPack.displayName, intendedInPack = true,
                 ),
             ),
             shown?.lines,
@@ -198,19 +199,19 @@ class VoiceChangeNoticeTest {
         assertEquals(
             listOf(
                 VoiceChangeDownload(
-                    VitsVoiceCatalog.ENGINE, chaowenPack.displayName, chaowenPack.archive.sizeBytes,
-                    voiceCount = 1, speaksMeanwhile = true, packId = chaowenPack.id,
+                    VitsVoiceCatalog.ENGINE, ukPack.displayName, ukPack.archive.sizeBytes,
+                    voiceCount = 1, speaksMeanwhile = true, packId = ukPack.id,
                 ),
             ),
             shown?.downloads,
         )
-        assertEquals(chaowenPack.id, shown?.downloads?.single()?.key)
+        assertEquals(ukPack.id, shown?.downloads?.single()?.key)
     }
 
     @Test
-    fun `once the Chaowen pack is installed, nothing downloads`() {
+    fun `once the pack is installed, nothing downloads`() {
         val shown = notice(
-            listOf(RetiredVoiceMove("Reading", xiaobei, rosie, chaowen)),
+            listOf(RetiredVoiceMove("Reading", xiaobei, rosie, lada)),
             listOf(alias("Reading", rosie)),
             installed = { true },
         )
@@ -219,29 +220,54 @@ class VoiceChangeNoticeTest {
     }
 
     @Test
-    fun `a voice that landed on Chaowen itself, with no pack, can't speak until the pack is downloaded`() {
+    fun `a voice that landed on a pack voice itself, with no pack, can't speak until the pack is downloaded`() {
         val shown = notice(
-            listOf(RetiredVoiceMove("Reading", xiaobei, chaowen)),
-            listOf(alias("Reading", chaowen)),
-            installed = { it != chaowenPack.id },
+            listOf(RetiredVoiceMove("Reading", xiaobei, lada)),
+            listOf(alias("Reading", lada)),
+            installed = { it != ukPack.id },
         )
-        assertEquals(listOf(chaowenPack.id to false), shown?.downloads?.map { it.key to it.speaksMeanwhile })
+        assertEquals(listOf(ukPack.id to false), shown?.downloads?.map { it.key to it.speaksMeanwhile })
     }
 
     @Test
-    fun `a Hindi voice on a fallback until Pocket Hindi arrives is offered that engine`() {
-        val hindi = EngineCatalog.byName(PocketLanguages.HINDI.engine)!!
-        val rasa = PocketLanguages.HINDI.voiceId("rasa_female")
+    fun `a Japanese voice on a fallback until Pocket Japanese arrives is offered that engine`() {
+        val japanese = EngineCatalog.byName(PocketLanguages.JAPANESE.engine)!!
+        val fm44 = PocketLanguages.JAPANESE.voiceId("fm44")
         val shown = notice(
-            listOf(RetiredVoiceMove("Reading", RetiredKokoro.voiceId("hf_alpha"), rosie, rasa)),
+            listOf(RetiredVoiceMove("Reading", RetiredKokoro.voiceId("jm_kumo"), rosie, fm44)),
             listOf(alias("Reading", rosie)),
-            installed = { it != hindi.name },
+            installed = { it != japanese.name },
         )
-        assertEquals(hindi.displayName, shown?.lines?.single()?.intendedEngineName)
+        assertEquals(japanese.displayName, shown?.lines?.single()?.intendedEngineName)
         assertEquals(
-            listOf(VoiceChangeDownload(hindi.name, hindi.displayName, hindi.downloadSizeBytes, voiceCount = 1, speaksMeanwhile = true)),
+            listOf(VoiceChangeDownload(japanese.name, japanese.displayName, japanese.downloadSizeBytes, voiceCount = 1, speaksMeanwhile = true)),
             shown?.downloads,
         )
+    }
+
+    // -- #264: Hindi and Chinese are hidden; the card never names or offers them --
+
+    @Test
+    fun `a move a test build recorded onto Chaowen or Rasa is left off the card`() {
+        val chaowen = VitsVoiceCatalog.voiceId(VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id)
+        val rasa = PocketLanguages.HINDI.voiceId("rasa_female")
+        val moves = listOf(
+            RetiredVoiceMove("Chinese", xiaobei, chaowen),
+            RetiredVoiceMove("Hindi", RetiredKokoro.voiceId("hf_alpha"), rasa),
+        )
+        assertNull(notice(moves, listOf(alias("Chinese", chaowen), alias("Hindi", rasa)), installed = { false }))
+    }
+
+    @Test
+    fun `a fallback waiting on a hidden voice reads as a plain move, with no download`() {
+        val rasa = PocketLanguages.HINDI.voiceId("rasa_female")
+        val shown = notice(
+            listOf(RetiredVoiceMove("Reading", RetiredKokoro.voiceId("hf_alpha"), stephen, rasa)),
+            listOf(alias("Reading", stephen)),
+            installed = { it != PocketLanguages.HINDI.engine },
+        )
+        assertEquals(listOf(VoiceChangeLine("id-Reading", "Reading", stephen, "Stephen")), shown?.lines)
+        assertEquals(emptyList<VoiceChangeDownload>(), shown?.downloads)
     }
 
     @Test
@@ -270,7 +296,7 @@ class VoiceChangeNoticeTest {
         assertFalse(leftWithItsEngine(azelma))
         assertFalse("Kokoro left for consent (#209)", leftWithItsEngine(nicole))
         assertFalse("NVCC left for consent (#160)", leftWithItsEngine(VitsVoiceCatalog.voiceId("no-nvcc-medium#0")))
-        assertFalse(leftWithItsEngine(chaowen))
+        assertFalse(leftWithItsEngine(lada))
     }
 
     @Test
