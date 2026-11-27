@@ -11,19 +11,19 @@ contains GPL code, and speech made on the phone carries a watermark. Under a
 stricter consent check (#214), a voice ships only when its speaker's own
 words or signed donor terms name voice reproduction; many of today's voices
 are still under review, so the final voice set is settled before release.
+Hindi and Chinese are held back for now (#264): Hindi waits for more
+consented voices and a better model, and Chinese, hidden in this build, for
+research into consented Chinese voices.
 
 ### Added
-- **Pocket TTS speaks eight more languages** (GitHub #30, #172): eight new
+- **Pocket TTS speaks seven more languages** (GitHub #30, #172): seven new
   downloads on the Engines screen. German, French, Spanish, Portuguese,
   Italian and Dutch are each Kyutai's Pocket model trained on that language.
-  Hindi and Japanese are Pocket models trained by Saryps Labs (Hindi) and
-  takuma104 (Japanese), and bring voices of their own: two Hindi voices
-  (Rasa Female and Rasa Male) and six Japanese voices (Kurage, Mahiro, Ei,
-  Ritsu, FM44, Matsukaze). Numbers, times, dates,
+  Japanese is a Pocket model trained by takuma104 and brings six voices of
+  its own (Kurage, Mahiro, Ei, Ritsu, FM44, Matsukaze). Numbers, times, dates,
   prices, temperatures and percentages are read in the engine's own language
-  (in Hindi: numbers, times, dates and prices; Japanese reads digits itself,
-  and a clock time like 18:30 as 18時30分, #186); English words in Hindi or
-  Japanese text are spelled out letter by letter. Apps that ask for one of
+  (Japanese reads digits itself, and a clock time like 18:30 as 18時30分,
+  #186); English words in Japanese text are spelled out letter by letter. Apps that ask for one of
   these languages get its Pocket voice. In French and Portuguese, a one- or two-word sentence before another
   ("Bonjour.", "Cuidado!") is read on its own: read together with the next
   sentence, French voices often skipped it and Portuguese voices often stopped
@@ -35,7 +35,7 @@ are still under review, so the final voice set is settled before release.
   German voices come later. An alias on another German voice moves to
   Thorsten. The download is about 96 MB.
 - **Each voice in its own language** (#175, #259): English Pocket and the
-  eight Pocket languages draw on one set of consented voices, and each voice
+  seven Pocket languages draw on one set of consented voices, and each voice
   is offered only by the engine of the language it was recorded in, so it
   sounds like the person who gave it; which of them ship is decided by the
   consent check (#214) before release. Rita, a Spanish speaker, moves from
@@ -46,15 +46,6 @@ are still under review, so the final voice set is settled before release.
   files that older downloads still carried unused are gone. The 21 voices
   donated to Kyutai's Unmute project use Kyutai's enhanced versions of their
   recordings (#187).
-- **A new Mandarin voice, Chaowen** (#173): a VITS voice pack (about 59 MB)
-  made from recordings its speaker contributed for text-to-speech to the Open
-  Home Foundation's voice-dataset collection. It replaces Kokoro's Chinese
-  voices for Chinese text. The app reads Chinese through its own pinyin step:
-  word-level readings for characters with more than one pronunciation, the
-  tone changes of 一 and 不, erhua, and numbers, times, dates and percentages
-  in Chinese. Latin letters in Chinese text are spelled out with their
-  Mandarin letter names instead of being dropped. Setting up the app for
-  Chinese now installs this voice.
 - **Speech made on the phone carries a watermark** (#163): every on-device
   voice marks its audio with Meta's AudioSeal, a quiet signal meant to be
   inaudible that a detector can find again, even after MP3 or Opus
@@ -123,7 +114,7 @@ are still under review, so the final voice set is settled before release.
   file shared by all Pocket languages (75 voices, about 1.2 MB together), and
   a language's download carries only the part of its model that turns those
   into its voices. English Pocket's download goes from 118 MB to 91 MB, and
-  the language downloads are 88 to 91 MB (Hindi 119 MB). A new or changed
+  the language downloads are 88 to 91 MB. A new or changed
   voice comes with an app update and never needs a new download. Nothing is
   computed on the phone before a voice first speaks, and Pocket no longer
   loads its voice encoder. A Pocket download from an earlier version doesn't
@@ -145,7 +136,7 @@ are still under review, so the final voice set is settled before release.
   made by the app itself and watermarked like all on-device speech. Previewing
   a voice whose engine is installed plays the recording instead of loading
   the engine. Voices without one (developer-mode voices, and the withheld
-  Jenny, Ritsu and Rasa voices) preview as before.
+  Jenny and Ritsu voices) preview as before.
 - **The app now always picks the number of ONNX threads itself**: the thread
   setting is gone from Advanced settings, and a number chosen there earlier is
   cleared on update. Tests showed more threads rarely make speech faster,
@@ -232,11 +223,13 @@ are still under review, so the final voice set is settled before release.
   speaks every language they had voices for. Aliases, the default voice and
   apps that ask for a Kokoro voice by name move to a Pocket voice of the
   same language and gender; which voice each one gets is decided before
-  release. The Mandarin voices move to Chaowen, the men's too, since Chaowen
-  is the one Mandarin voice. Until the new voice's download is on the phone,
+  release. Until the new voice's download is on the phone,
   some of them speak with a voice the phone already has and move on to their
   new voice once it is downloaded; the others wait for theirs. The
-  voices-changed card offers that download, Chaowen's voice pack included.
+  voices-changed card offers that download. Kokoro's Hindi and Chinese
+  voices have no replacement in this release (#264): an alias or default
+  voice on one stays as it is, and doesn't speak, until a voice for its
+  language arrives.
   English's default voice, for anyone who hasn't chosen one, is decided
   before release too.
   Kokoro's downloads (about 300 MB, and about 170 MB for Kokoro German) are
@@ -309,8 +302,7 @@ are still under review, so the final voice set is settled before release.
   "AM", which they read as letters, and "7 pm" or "9am" without minutes reads
   as a time too ("seven PM"). "a.m." and "p.m." are unchanged.
 - **Voice previews speak the voice's language** (#182): a preview used to say
-  "Hello, I'm …" in the app's language, so on an English phone Pocket TTS
-  Hindi spelled the English out letter by letter and the Japanese and Chinese
+  "Hello, I'm …" in the app's language, so on an English phone the Japanese
   voices read English. Each language now has its own short line, in the
   language the engine will speak (a French voice on Pocket TTS Spanish
   previews in Spanish).
