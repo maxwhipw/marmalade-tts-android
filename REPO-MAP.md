@@ -282,7 +282,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
 ("Marmalade TTS"), never per device or user.
 - `audio/watermark/Watermark.kt` — the Hilt singleton: loads
   `assets/watermark/audioseal-gen16.onnx` (30 MB, fp16 weights, fp32 compute;
-  export + SHA-256s in `tools/watermark/`) into a direct buffer (heap-backed
+  export + SHA-256s in `tools/watermark/`; the exporter's per-node stack
+  traces, with the export machine's paths, are stripped by
+  `strip_traces.py`, #262, and `WatermarkAssetTest` pins the file's sha) into a direct buffer (heap-backed
   on Android: the 30 MB sit on the Java heap until ORT has parsed them) on first use
   or `warmUpAsync` (EngineWarmup, when an engine warmed), frees it via
   `release` when an EngineResidency sweep keeps no engine. ONE thread of its
@@ -713,7 +715,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `~/coding/data-curator/library/`, needs a clean commit there and a
   `library/consent.json` entry for every ready voice it ships; writes the
   Kotlin, `scripts/voice-library/library.json` and
-  `LICENSES/pocket-voices.md`), then `build_latents.py` on the build
+  `LICENSES/pocket-voices.md`; #262: a clip path names its machine as
+  `build-host:~/…` in the repo, and the sync maps data-curator's own host
+  prefix to it, so the public tree names no host), then `build_latents.py` on the build
   machine (**since #203 the voices are the APK's latents**, see "Shared voice
   latents" below: each clip's sha256 checked against the manifest, VCTK
   refused, clips at any rate, resampled exactly like the app's former
@@ -894,7 +898,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   Whisper (ja, Kana-CER), Nemotron streaming (hi), ECAPA and WavLM similarity
   to the voice's own clip with a same-gender impostor margin and the gap from
   its own-language engine. `run.sh` rebuilds the lab (`docs/design/voice-roster-lab.html`,
-  gitignored); a cache keyed by voice, engine archive, model text, seed,
+  gitignored; it and the other hub-to-box scripts, `same_words.sh` and
+  `clone-diagnosis/*.sh`, ssh to `$BUILD_HOST`, which the repo doesn't name, #262); a cache keyed by voice, engine archive, model text, seed,
   temperature and `cache.RENDERER_VERSION` (`~/build/tts/voice-roster-cache/` on the heavy-work box)
   makes a rerun render only new pairs. WavLM's scores sit close together (even
   in-language its own clip often ranks 2nd), so the lab gates identity on ECAPA
