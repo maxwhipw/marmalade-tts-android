@@ -82,6 +82,12 @@ class EnginesTest(unittest.TestCase):
         self.assertNotIn("kitten-direct-v0_8", smoke.EXPECTED_ENGINES)
         self.assertIn("pocket-tts-en-v2026_04", smoke.EXPECTED_ENGINES)
 
+    def test_vits_is_expected_only_with_a_released_pack(self):
+        # #264: none while Chaowen is hidden, so nothing installs VITS and a default run would FAIL on it.
+        self.assertEqual([], smoke.speed.released_vits_packs(smoke.REPO))
+        self.assertNotIn(smoke.VITS_ENGINE, smoke.EXPECTED_ENGINES)
+        self.assertNotIn("pocket-tts-hi", smoke.EXPECTED_ENGINES)
+
     def test_the_default_voice_is_english_pocket_s(self):
         # The service reads a request for it as an auto-filled echo (routing.py).
         self.assertEqual(smoke.DEFAULT_VOICE, "pocket-tts-en-v2026_04:mary")

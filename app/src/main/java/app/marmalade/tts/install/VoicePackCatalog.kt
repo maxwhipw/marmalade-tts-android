@@ -1,6 +1,7 @@
 package app.marmalade.tts.install
 
 import app.marmalade.tts.BuildConfig
+import app.marmalade.tts.data.HiddenLanguages
 import app.marmalade.tts.data.VoiceCredit
 import app.marmalade.tts.lang.UserLanguages
 
@@ -375,9 +376,11 @@ object VoicePackCatalog {
      * Languages whose installed VITS pack is the first choice for text in
      * that language, ahead of Pocket and Kokoro
      * ([app.marmalade.tts.service.TtsLocales.defaultVoiceFor]): language
-     * (ISO-639-1) → pack id. Mandarin's is chaowen (#173).
+     * (ISO-639-1) → pack id. Mandarin's is chaowen (#173), while Chinese
+     * isn't hidden ([HiddenLanguages], #264).
      */
-    val PREFERRED_PACK: Map<String, String> = mapOf("zh" to ZH_CHAOWEN_MEDIUM.id)
+    val PREFERRED_PACK: Map<String, String> =
+        mapOf("zh" to ZH_CHAOWEN_MEDIUM.id).filterValues { !HiddenLanguages.hidesPack(it) }
 
     /**
      * The released pack of [engineName] that speaks [language] (a
@@ -395,13 +398,22 @@ object VoicePackCatalog {
 
     /**
      * Packs of [engineName] that are exposed to ordinary users — [forEngine]
-     * filtered to [VoicePack.released]. This is what the user-facing pack
-     * lists and counts derive from; developer-engines mode uses [forEngine]
-     * to see every staged pack. Routing and disk verification never use this —
+     * filtered to [VoicePack.released], minus a hidden language's pack
+     * ([HiddenLanguages], #264). This is what the user-facing pack lists and
+     * counts derive from; developer-engines mode uses [listedForEngine] to
+     * see every staged pack. Routing and disk verification never use this —
      * they must resolve any installed pack, released or not.
      */
     fun releasedForEngine(engineName: String): List<VoicePack> =
-        forEngine(engineName).filter { it.released }
+        listedForEngine(engineName).filter { it.released }
+
+    /**
+     * Every pack of [engineName] any list may show, staged ones included
+     * (developer mode): [forEngine] minus a hidden language's pack
+     * ([HiddenLanguages], #264), which no list shows, developer mode included.
+     */
+    fun listedForEngine(engineName: String): List<VoicePack> =
+        forEngine(engineName).filter { !HiddenLanguages.hidesPack(it.id) }
 
     /**
      * Whether user-facing lists include unreleased packs (and their voices):
@@ -433,15 +445,17 @@ object VoicePackCatalog {
     /**
      * The pack installed when the user taps Install on the engine card
      * itself (rather than picking a language). Null if the engine has no
-     * packs at all, which the catalog never ships.
+     * packs at all.
      *
      * The first RELEASED pack, not merely the first catalog pack: installing
      * the user-visible engine must fetch a pack the user is actually allowed to
      * see (Chaowen since #235; Jenny (Dioco) before), never a staged
-     * developer-only one.
-     * Falls back to the first catalog pack only if nothing is released, which
-     * the catalog never ships — the engine descriptor requires a default pack.
+     * developer-only one. With none released (#264: Chaowen hidden), the first
+     * pack not of a hidden language, which only F-Droid developer mode lists
+     * the engine for; then the first catalog pack, as the engine descriptor
+     * requires a default pack.
      */
     fun defaultPackFor(engineName: String): VoicePack? =
-        releasedForEngine(engineName).firstOrNull() ?: forEngine(engineName).firstOrNull()
+        releasedForEngine(engineName).firstOrNull() ?: listedForEngine(engineName).firstOrNull()
+            ?: forEngine(engineName).firstOrNull()
 }

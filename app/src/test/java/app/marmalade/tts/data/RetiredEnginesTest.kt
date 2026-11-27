@@ -253,7 +253,7 @@ class RetiredEnginesTest {
 
     /** What MarmaladeTtsApplication runs at start, on an install where [canSpeak] tells what's on disk. */
     private suspend fun start(aliases: FakeAliasDao, voices: MemoryVoiceDao, settings: FakeSettings, canSpeak: (String) -> Boolean) {
-        migrateRetiredVoices(resolveRetirements(allRetirements, canSpeak), aliases, voices, settings, intended = allRetiredVoices)
+        migrateRetiredVoices(resolveRetirements(movableRetirements, canSpeak), aliases, voices, settings, intended = movableRetiredVoices)
         promoteRetiredVoiceFallbacks(canSpeak, aliases, settings)
     }
 
@@ -606,47 +606,81 @@ class RetiredEnginesTest {
     }
 
     // -- #171/#172: Kokoro's Hindi and Japanese go to their Pocket engines --
+    // -- #264: while Hindi and Chinese are hidden, their moves are held -----
 
     @Test
-    fun `without Pocket Hindi or Japanese, their Kokoro voices wait on the Pocket voice`() = runTest {
+    fun `without Pocket Japanese its Kokoro voices wait on the Pocket voice, while a Hindi alias keeps its Kokoro voice`() = runTest {
         val hfAlpha = RetiredKokoro.voiceId("hf_alpha")
         val jmKumo = RetiredKokoro.voiceId("jm_kumo")
-        val rasa = PocketLanguages.HINDI.voiceId("rasa_female")
         val fm44 = PocketLanguages.JAPANESE.voiceId("fm44")
         val aliases = FakeAliasDao(
             listOf(alias("a1", hfAlpha).copy(name = "Hindi"), alias("a2", jmKumo).copy(name = "Japanese")),
         )
-        val settings = FakeSettings(pocketStephen)
+        val settings = FakeSettings(hfAlpha)
         start(aliases, MemoryVoiceDao(emptyList()), settings) { false }
-        assertEquals(mapOf("Hindi" to rasa, "Japanese" to fm44), aliases.getAll().first().associate { it.name to it.voiceId })
-        assertEquals(
-            setOf(RetiredVoiceMove("Hindi", hfAlpha, rasa), RetiredVoiceMove("Japanese", jmKumo, fm44)),
-            settings.retiredVoiceMoves.first().toSet(),
-        )
+        assertEquals(mapOf("Hindi" to hfAlpha, "Japanese" to fm44), aliases.getAll().first().associate { it.name to it.voiceId })
+        assertEquals(listOf(RetiredVoiceMove("Japanese", jmKumo, fm44)), settings.retiredVoiceMoves.first())
+        assertEquals(hfAlpha, settings.defaultVoiceId.first())
         assertEquals(emptyList<RetiredVoiceMove>(), settings.pendingRetiredVoicePromotions.first())
     }
 
     @Test
-    fun `with VITS installed but not the Chaowen pack, Mandarin waits on Chaowen`() = runTest {
+    fun `start-up moves no voice onto a hidden language's voice, so Rasa and Chaowen get nobody (#264)`() {
+        assertTrue(movableRetirements.values.none { r -> HiddenLanguages.hidesVoice(r.target) || r.fallbacks.any(HiddenLanguages::hidesVoice) })
+        // Held, not dropped: the table still names them, for the language's return, and the runtime
+        // mapping keeps them, so the old voice is never advertised and fails as not installed.
+        assertEquals(PocketLanguages.HINDI.voiceId("rasa_female"), RetiredKokoro.retirements.getValue(RetiredKokoro.voiceId("hf_alpha")).target)
+        for (key in listOf("hf_alpha", "hf_beta", "hm_omega", "hm_psi", "zf_xiaobei", "zm_yunyang")) {
+            assertFalse(key, RetiredKokoro.voiceId(key) in movableRetirements)
+            assertTrue(key, RetiredKokoro.voiceId(key) in allRetirements)
+        }
+    }
+
+    @Test
+    fun `a held Hindi alias speaks nowhere, mapped onto Pocket Hindi, which isn't installed`() {
+        val files = kotlin.io.path.createTempDirectory("held").toFile()
+        try {
+            java.io.File(files, "engines/${PocketVoiceCatalog.ENGINE}").mkdirs()
+            val hfAlpha = RetiredKokoro.voiceId("hf_alpha")
+            val live = liveVoiceId(hfAlpha, files)
+            // Not English Pocket (the default engine an unknown Kokoro id would reach): Pocket Hindi, not on disk.
+            assertEquals(PocketLanguages.HINDI.engine, live.substringBefore(':'))
+            assertFalse(canSpeakOnDisk(files, live))
+        } finally {
+            files.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `with the Chaowen pack on disk a Mandarin alias still keeps its Kokoro voice while Chinese is hidden`() = runTest {
         val files = kotlin.io.path.createTempDirectory("chaowen").toFile()
         try {
-            java.io.File(files, "engines/${VitsVoiceCatalog.ENGINE}/packs/${VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id}").mkdirs()
+            // Only a test build could have fetched the pack; the alias isn't moved onto it.
+            java.io.File(files, "engines/${VitsVoiceCatalog.ENGINE}/packs/${VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id}").mkdirs()
             val xiaobei = RetiredKokoro.voiceId("zf_xiaobei")
-            assertFalse(canSpeakOnDisk(files, chaowen))
-            assertEquals(chaowen, liveVoiceId(xiaobei, files))
+            assertTrue(canSpeakOnDisk(files, chaowen))
 
             val aliases = FakeAliasDao(listOf(alias("primary", xiaobei).copy(name = "Reader")))
             val settings = FakeSettings(pocketStephen)
             start(aliases, MemoryVoiceDao(emptyList()), settings) { canSpeakOnDisk(files, it) }
-            assertEquals(chaowen, aliases.getAll().first().single().voiceId)
-            assertEquals(listOf(RetiredVoiceMove("Reader", xiaobei, chaowen)), settings.retiredVoiceMoves.first())
-
-            java.io.File(files, "engines/${VitsVoiceCatalog.ENGINE}/packs/${VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id}").mkdirs()
-            assertTrue(canSpeakOnDisk(files, chaowen))
-            assertEquals(chaowen, liveVoiceId(xiaobei, files))
+            assertEquals(xiaobei, aliases.getAll().first().single().voiceId)
+            assertEquals(emptyList<RetiredVoiceMove>(), settings.retiredVoiceMoves.first())
         } finally {
             files.deleteRecursively()
         }
+    }
+
+    @Test
+    fun `a pending move onto a hidden language's voice isn't promoted, even with its files on disk`() = runTest {
+        val hfAlpha = RetiredKokoro.voiceId("hf_alpha")
+        val rasa = PocketLanguages.HINDI.voiceId("rasa_female")
+        // What a test build of 1.4.0 from before #264 recorded: Hindi on a fallback, waiting on Rasa.
+        val aliases = FakeAliasDao(listOf(alias("a1", pocketStephen).copy(name = "Hindi")))
+        val settings = FakeSettings(pocketStephen)
+        settings.addRetiredVoiceMoves(listOf(RetiredVoiceMove("Hindi", hfAlpha, pocketStephen, intended = rasa)))
+        promoteRetiredVoiceFallbacks({ true }, aliases, settings)
+        assertEquals(pocketStephen, aliases.getAll().first().single().voiceId)
+        assertEquals(1, settings.pendingRetiredVoicePromotions.first().size)
     }
 
     @Test
@@ -659,6 +693,8 @@ class RetiredEnginesTest {
                 RetiredKitten.retirements.mapValues { it.value.target },
             allRetiredVoices,
         )
+        // Start-up applies all but those onto a hidden language's voice (#264).
+        assertEquals(allRetiredVoices.filterValues { !HiddenLanguages.hidesVoice(it) }, movableRetiredVoices)
         // Every replacement is a voice its catalog still offers.
         val offered = (
             PocketVoiceCatalog.voices + SmallPocket.voices +

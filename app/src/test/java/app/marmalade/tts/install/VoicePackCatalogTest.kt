@@ -302,10 +302,10 @@ class VoicePackCatalogTest {
             "the default voice must be one of the catalog's voices",
             VitsVoiceCatalog.voices.any { it.id == VitsVoiceCatalog.DEFAULT_VOICE_ID },
         )
-        // The default voice follows the default pack, which is the released one
-        // (Chaowen; Jenny until #235), so the engine's own default never points
-        // at a staged developer-only voice.
-        assertEquals("${VitsVoiceCatalog.ENGINE}:zh-chaowen-medium", VitsVoiceCatalog.DEFAULT_VOICE_ID)
+        // The default voice follows the default pack, the released one (Chaowen;
+        // Jenny until #235). While Chinese is hidden (#264) nothing is released,
+        // so it is the first pack a developer may see, never the hidden one.
+        assertEquals("${VitsVoiceCatalog.ENGINE}:uk-ukrainian_tts-medium#0", VitsVoiceCatalog.DEFAULT_VOICE_ID)
     }
 
     @Test
@@ -348,7 +348,9 @@ class VoicePackCatalogTest {
         // other until #235. The Ukrainian pack stays developer-only until Max
         // signs it off.
         val released = listOf("zh-chaowen-medium")
-        assertEquals(released, VoicePackCatalog.releasedForEngine(ENGINE).map { it.id })
+        assertEquals(released, VoicePackCatalog.forEngine(ENGINE).filter { it.released }.map { it.id })
+        // …but Chinese is hidden for now (#264), so no list offers it.
+        assertEquals(emptyList<String>(), VoicePackCatalog.releasedForEngine(ENGINE).map { it.id })
         for (pack in VoicePackCatalog.all.filter { it.id !in released }) {
             assertFalse("${pack.id} must not be released yet", pack.released)
         }
@@ -356,14 +358,16 @@ class VoicePackCatalogTest {
 
     @Test
     fun installingForALanguageFetchesThatLanguagesReleasedPack() {
-        assertEquals(VoicePackCatalog.ZH_CHAOWEN_MEDIUM, VoicePackCatalog.packFor(ENGINE, "zh"))
+        // Chaowen while Chinese isn't hidden; hidden for now (#264), so none.
+        assertNull(VoicePackCatalog.packFor(ENGINE, "zh"))
         // No English pack since Jenny left (#235), Cantonese isn't Mandarin,
         // and the Ukrainian pack isn't released.
         assertNull(VoicePackCatalog.packFor(ENGINE, "en"))
         assertNull(VoicePackCatalog.packFor(ENGINE, "yue"))
         assertNull(VoicePackCatalog.packFor(ENGINE, "uk"))
-        // The engine card's own Install fetches Chaowen.
-        assertEquals("zh-chaowen-medium", VoicePackCatalog.defaultPackFor(ENGINE)?.id)
+        // The engine card's own Install (developer mode only, while nothing is released) fetches a pack a
+        // developer may see: never the hidden Chaowen.
+        assertEquals("uk-ukrainian_tts-medium", VoicePackCatalog.defaultPackFor(ENGINE)?.id)
     }
 
     @Test

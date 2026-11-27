@@ -15,10 +15,10 @@ import app.marmalade.tts.data.RetiredEngineFiles
 import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.VoiceLibraryData
-import app.marmalade.tts.data.allRetiredVoices
+import app.marmalade.tts.data.movableRetiredVoices
 import app.marmalade.tts.data.migrateRetiredEngines
 import app.marmalade.tts.data.migrateRetiredVoices
-import app.marmalade.tts.data.allRetirements
+import app.marmalade.tts.data.movableRetirements
 import app.marmalade.tts.data.pruneWithdrawnPocketVoices
 import app.marmalade.tts.data.canSpeakOnDisk
 import app.marmalade.tts.data.isRetiredOnDisk
@@ -153,6 +153,11 @@ class MarmaladeTtsApplication : Application() {
         // Hilt populates @Inject fields during super.onCreate() — must run
         // before any access to `voiceDao` / `settings`.
         super.onCreate()
+        // An RC build fetching downloads from a mirror (#263) says so once, so
+        // logcat shows the route. The constant is empty in every other build.
+        if (BuildConfig.RC_DOWNLOAD_BASE.isNotEmpty()) {
+            Log.i("MarmaladeTtsApplication", "rc download base: ${BuildConfig.RC_DOWNLOAD_BASE}")
+        }
         // Bring Persistent keepalive back after a process death (its
         // foreground service and warm models). Smart and Off do nothing here:
         // a process start isn't use, and every app update starts one (#240).
@@ -232,11 +237,12 @@ class MarmaladeTtsApplication : Application() {
             // on an old download); a fallback moves on once its target arrives.
             val canSpeak = { voiceId: String -> canSpeakOnDisk(filesDir, voiceId) }
             migrateRetiredVoices(
-                resolveRetirements(allRetirements - kept, canSpeak),
+                // Not onto a hidden language's voice (#264): those aliases keep their old voice.
+                resolveRetirements(movableRetirements - kept, canSpeak),
                 aliasDao.get(),
                 dao,
                 prefs,
-                intended = allRetiredVoices - kept,
+                intended = movableRetiredVoices - kept,
             )
             promoteRetiredVoiceFallbacks(canSpeak, aliasDao.get(), prefs)
             deleteRetiredPacks()

@@ -1,5 +1,6 @@
 package app.marmalade.tts.ui.screen
 
+import app.marmalade.tts.data.HiddenLanguages
 import app.marmalade.tts.data.RetiredKitten
 import app.marmalade.tts.data.RetiredVoiceMove
 import app.marmalade.tts.data.VitsVoiceCatalog
@@ -106,14 +107,20 @@ internal fun voiceChangeDownloadKey(voiceId: String): String =
  * Pocket without Mary) asks for nothing: only a pack is a separate download.
  * Once the download is installed, start-up or the install itself moves the
  * voice on and rewrites the record.
+ *
+ * A hidden language's voice ([HiddenLanguages], #264) is never named or
+ * offered: start-up moves nothing onto one, and a move a test build recorded
+ * onto one is left off (as its intended voice, the line reads as a plain move).
  */
 internal fun voiceChangeNotice(
-    moves: List<RetiredVoiceMove>,
+    recorded: List<RetiredVoiceMove>,
     aliases: List<VoiceAlias>,
     defaultVoiceId: String,
     voiceName: (voiceId: String) -> String?,
     installed: (downloadKey: String) -> Boolean,
 ): VoiceChangeNotice? {
+    val moves = recorded.filter { !HiddenLanguages.hidesVoice(it.to) }
+        .map { move -> if (move.intended?.let(HiddenLanguages::hidesVoice) == true) move.copy(intended = null) else move }
     fun name(voiceId: String) = voiceName(voiceId) ?: voiceId.substringAfter(':')
     /** The download [voiceId] still needs, or null. */
     fun missing(voiceId: String): String? = voiceChangeDownloadKey(voiceId).takeIf { !installed(it) }

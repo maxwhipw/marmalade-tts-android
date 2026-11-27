@@ -12,32 +12,33 @@ on the phone carries a watermark. Under a
 stricter consent check (#214), a voice ships only when its speaker's own
 words or signed donor terms name voice reproduction; many of today's voices
 are still under review, so the final voice set is settled before release.
+Hindi and Chinese are held back for now (#264): Hindi waits for more
+consented voices and a better model, and Chinese, hidden in this build, for
+research into consented Chinese voices.
 
 ### Added
 - **A grace period for screen-reader users on Kitten or Kokoro** (#266). If a
   screen reader is on when this version first starts, Marmalade is the phone's
-  speech engine, and an alias or the default voice uses a Kitten or Kokoro
-  voice whose language has no Pocket TTS engine on the phone yet, that voice
-  keeps working instead of moving to Pocket. Before its speech, at most once
-  every ten minutes, it says that Marmalade has updated, that a Pocket voice
-  needs installing in the app, and that a future update removes Kokoro and
-  Kitten. Nothing else changes for these users, and nobody can newly
-  download Kitten or Kokoro. Once no alias or default voice uses them, they go
-  for good: their files are deleted at the next start. A later release removes
-  the grace period. To keep these engines working, this version still
-  contains espeak-ng (GPL-3.0-or-later) and Open JTalk, so the app as
-  distributed is GPL-3.0-or-later, as 1.3.x was; the source code stays MIT.
-- **Pocket TTS speaks eight more languages** (GitHub #30, #172): eight new
+  speech engine, and an alias, the default voice or the voice it speaks for
+  the phone's language is a Kitten or Kokoro voice whose language has no
+  Pocket TTS engine on the phone yet, that voice keeps working instead of
+  moving to Pocket. Before its speech, at most once every ten minutes, it says
+  that Marmalade has updated, that a Pocket voice needs installing in the app,
+  and that a future update removes Kokoro and Kitten. Nothing else changes for
+  these users, and nobody can newly download Kitten or Kokoro. Once nothing
+  uses them any more, they go for good: their files are deleted at the next
+  start. A later release removes the grace period. To keep these engines
+  working, this version still contains espeak-ng (GPL-3.0-or-later) and Open
+  JTalk, so the app as distributed is GPL-3.0-or-later, as 1.3.x was; the
+  source code stays MIT.
+- **Pocket TTS speaks seven more languages** (GitHub #30, #172): seven new
   downloads on the Engines screen. German, French, Spanish, Portuguese,
   Italian and Dutch are each Kyutai's Pocket model trained on that language.
-  Hindi and Japanese are Pocket models trained by Saryps Labs (Hindi) and
-  takuma104 (Japanese), and bring voices of their own: two Hindi voices
-  (Rasa Female and Rasa Male) and six Japanese voices (Kurage, Mahiro, Ei,
-  Ritsu, FM44, Matsukaze). Numbers, times, dates,
+  Japanese is a Pocket model trained by takuma104 and brings six voices of
+  its own (Kurage, Mahiro, Ei, Ritsu, FM44, Matsukaze). Numbers, times, dates,
   prices, temperatures and percentages are read in the engine's own language
-  (in Hindi: numbers, times, dates and prices; Japanese reads digits itself,
-  and a clock time like 18:30 as 18時30分, #186); English words in Hindi or
-  Japanese text are spelled out letter by letter. Apps that ask for one of
+  (Japanese reads digits itself, and a clock time like 18:30 as 18時30分,
+  #186); English words in Japanese text are spelled out letter by letter. Apps that ask for one of
   these languages get its Pocket voice. In French and Portuguese, a one- or two-word sentence before another
   ("Bonjour.", "Cuidado!") is read on its own: read together with the next
   sentence, French voices often skipped it and Portuguese voices often stopped
@@ -49,7 +50,7 @@ are still under review, so the final voice set is settled before release.
   German voices come later. An alias on another German voice moves to
   Thorsten. The download is about 96 MB.
 - **Each voice in its own language** (#175, #259): English Pocket and the
-  eight Pocket languages draw on one set of consented voices, and each voice
+  seven Pocket languages draw on one set of consented voices, and each voice
   is offered only by the engine of the language it was recorded in, so it
   sounds like the person who gave it; which of them ship is decided by the
   consent check (#214) before release. Rita, a Spanish speaker, moves from
@@ -60,15 +61,6 @@ are still under review, so the final voice set is settled before release.
   files that older downloads still carried unused are gone. The 21 voices
   donated to Kyutai's Unmute project use Kyutai's enhanced versions of their
   recordings (#187).
-- **A new Mandarin voice, Chaowen** (#173): a VITS voice pack (about 59 MB)
-  made from recordings its speaker contributed for text-to-speech to the Open
-  Home Foundation's voice-dataset collection. It replaces Kokoro's Chinese
-  voices for Chinese text. The app reads Chinese through its own pinyin step:
-  word-level readings for characters with more than one pronunciation, the
-  tone changes of 一 and 不, erhua, and numbers, times, dates and percentages
-  in Chinese. Latin letters in Chinese text are spelled out with their
-  Mandarin letter names instead of being dropped. Setting up the app for
-  Chinese now installs this voice.
 - **Speech made on the phone carries a watermark** (#163): every on-device
   voice marks its audio with Meta's AudioSeal, a quiet signal meant to be
   inaudible that a detector can find again, even after MP3 or Opus
@@ -137,7 +129,7 @@ are still under review, so the final voice set is settled before release.
   file shared by all Pocket languages (about 1.1 MB for all of them), and
   a language's download carries only the part of its model that turns those
   into its voices. English Pocket's download goes from 118 MB to 91 MB, German's is 96 MB (#261), and
-  the language downloads are 88 to 91 MB (Hindi 119 MB). A new or changed
+  the language downloads are 88 to 91 MB. A new or changed
   voice comes with an app update and never needs a new download. Nothing is
   computed on the phone before a voice first speaks, and Pocket no longer
   loads its voice encoder. A Pocket download from an earlier version doesn't
@@ -158,7 +150,7 @@ are still under review, so the final voice set is settled before release.
   made by the app itself and watermarked like all on-device speech. Previewing
   a voice whose engine is installed plays the recording instead of loading
   the engine. Voices without one (developer-mode voices, and the withheld
-  Jenny, Ritsu and Rasa voices) preview as before.
+  Jenny and Ritsu voices) preview as before.
 - **The app now always picks the number of ONNX threads itself**: the thread
   setting is gone from Advanced settings, and a number chosen there earlier is
   cleared on update. Tests showed more threads rarely make speech faster,
@@ -244,11 +236,13 @@ are still under review, so the final voice set is settled before release.
   speaks every language they had voices for. Aliases, the default voice and
   apps that ask for a Kokoro voice by name move to a Pocket voice of the
   same language and gender; which voice each one gets is decided before
-  release. The Mandarin voices move to Chaowen, the men's too, since Chaowen
-  is the one Mandarin voice. Until the new voice's download is on the phone,
+  release. Until the new voice's download is on the phone,
   some of them speak with a voice the phone already has and move on to their
   new voice once it is downloaded; the others wait for theirs. The
-  voices-changed card offers that download, Chaowen's voice pack included.
+  voices-changed card offers that download. Kokoro's Hindi and Chinese
+  voices have no replacement in this release (#264): an alias or default
+  voice on one stays as it is, and doesn't speak, until a voice for its
+  language arrives.
   English's default voice, for anyone who hasn't chosen one, is decided
   before release too.
   Kokoro's downloads (about 300 MB, and about 170 MB for Kokoro German) are
@@ -323,8 +317,7 @@ are still under review, so the final voice set is settled before release.
   "AM", which they read as letters, and "7 pm" or "9am" without minutes reads
   as a time too ("seven PM"). "a.m." and "p.m." are unchanged.
 - **Voice previews speak the voice's language** (#182): a preview used to say
-  "Hello, I'm …" in the app's language, so on an English phone Pocket TTS
-  Hindi spelled the English out letter by letter and the Japanese and Chinese
+  "Hello, I'm …" in the app's language, so on an English phone the Japanese
   voices read English. Each language now has its own short line, in the
   language the engine will speak.
 - **Other apps no longer see the retired Kokoro voices after the update**:
@@ -364,11 +357,6 @@ are still under review, so the final voice set is settled before release.
   when the phone runs critically low on memory, Marmalade now unloads engines
   it hasn't used for a minute, never the one speaking, instead of letting
   Android close the whole app.
-- **Removing or updating a voice pack no longer stops a read** in another
-  pack of the same engine.
-- **The VITS Marmalade card shows its download**: installing it from the
-  Engines screen or setup showed no progress, and leaving the screen and
-  coming back offered Install again, which downloaded the pack a second time.
 - **Voices stay in the voice lists while their engine updates**: during an
   update's download the engine's voices disappeared from the voice picker,
   the alias editor and the language choice for reads and shares, though the
@@ -378,18 +366,9 @@ are still under review, so the final voice set is settled before release.
   files, the engine was gone and had to be downloaded again. The old version
   now comes back on the next start. An old version that can't be fully
   deleted no longer makes the update fail.
-- **Uninstalling VITS Marmalade while one of its voice packs downloads**
-  stops that download first: the download carried on, and the pack's row
-  ended on a failed install.
 - **A broken update no longer removes the engine**: an update whose unpacked
   files turned out incomplete deleted the old version too. The old version now
   keeps working and the card shows the failed update.
-- **The VITS Marmalade card's voice pack count updates after an uninstall**:
-  it kept counting the deleted packs until you left the Engines screen and
-  came back.
-- **Removing VITS Marmalade's last voice pack takes it off the Installed
-  list**: the engine stayed listed as installed, with no voices, until you
-  left the Engines screen and came back.
 - **Updating or removing Pocket no longer damages a voice**: a sentence
   waiting to start at that moment could delete its voice's prepared data, so
   that voice's next sentence took longer to start.

@@ -71,6 +71,10 @@ android {
         // Anyone running the app in an x86 emulator can do a from-source build.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
 
+        // Empty: downloads come from the catalog's GitHub URLs. Only an RC
+        // (-PsmokeRelease) given -PrcDownloadBase sets it (#263).
+        buildConfigField("String", "RC_DOWNLOAD_BASE", "\"\"")
+
         // CMake build: espeak-ng compiled from source (pinned submodule at
         // third_party/espeak-ng) into libespeak-ng.so, plus our JNI shims.
         // Play forbids downloading executable code, so the espeak lib must
@@ -190,6 +194,14 @@ android {
             // smokeRelease artifact.
             if (project.hasProperty("smokeRelease")) {
                 applicationIdSuffix = ".rc"
+                // RC downloads from a mirror, `<base>/<tag>/<file>` (#263).
+                // Pass the base on the command line only: it names a private host.
+                (project.findProperty("rcDownloadBase") as String?)?.takeIf { it.isNotEmpty() }?.let { base ->
+                    require(base.startsWith("https://") && '"' !in base && '\\' !in base) {
+                        "rcDownloadBase must be an https URL"
+                    }
+                    buildConfigField("String", "RC_DOWNLOAD_BASE", "\"$base\"")
+                }
                 signingConfig = signingConfigs.getByName("debug")
                 // The emulator's ABI too, for the network smoke test
                 // (scripts/release-smoke/network-smoke.py, #127).

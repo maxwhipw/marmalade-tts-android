@@ -545,18 +545,6 @@
     "frames": 0.933,
     "bits": 16
    }
-  },
-  "vits-marmalade-v1:zh-chaowen-medium": {
-   "file": "vits-marmalade-v1/zh-chaowen-medium.opus",
-   "text": "你好，很高兴认识你。",
-   "sha256": "41756880ba0c1405585da191c77f6325b2f4fc6458e7d23fd18b51ae39e0e121",
-   "durationMs": 1985,
-   "headCutMs": 220,
-   "bytes": 7325,
-   "watermark": {
-    "frames": 0.926,
-    "bits": 16
-   }
   }
  }
 }

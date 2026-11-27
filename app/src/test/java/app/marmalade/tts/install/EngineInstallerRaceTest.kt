@@ -110,15 +110,17 @@ class EngineInstallerRaceTest {
     }
 
     @Test
-    fun `installing the VITS engine for Chinese fetches chaowen`() = runTest {
-        installsPackFor("zh", VoicePackCatalog.ZH_CHAOWEN_MEDIUM)
+    fun `installing the VITS engine for Chinese never fetches the hidden chaowen`() = runTest {
+        // Chaowen while Chinese isn't hidden (#173); hidden for now (#264), so the engine's default pack.
+        installsPackFor("zh", VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM)
     }
 
     @Test
-    fun `installing the VITS engine for a language it has no pack for, or none, fetches the default chaowen`() = runTest {
-        // English had Jenny (Dioco) until #235; now no released pack speaks it.
-        installsPackFor("en", VoicePackCatalog.ZH_CHAOWEN_MEDIUM)
-        installsPackFor(null, VoicePackCatalog.ZH_CHAOWEN_MEDIUM)
+    fun `installing the VITS engine for a language it has no pack for, or none, fetches the default pack`() = runTest {
+        // English had Jenny (Dioco) until #235; now no released pack speaks it. The default is Chaowen while it
+        // isn't hidden, the Ukrainian pack while it is (#264; only F-Droid developer mode lists the engine then).
+        installsPackFor("en", VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM)
+        installsPackFor(null, VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM)
     }
 
     @Test

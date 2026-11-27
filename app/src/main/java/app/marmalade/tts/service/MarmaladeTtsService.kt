@@ -24,6 +24,7 @@ import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VitsVoiceCatalog
+import app.marmalade.tts.data.HiddenLanguages
 import app.marmalade.tts.data.allRetirements
 import app.marmalade.tts.data.liveVoiceId
 import app.marmalade.tts.data.isRetiredOnDisk
@@ -1436,7 +1437,9 @@ class MarmaladeTtsService : TextToSpeechService() {
          * client that saved one still speaks through [liveVoiceName]. A
          * screen-reader user's kept Kitten or Kokoro voice (#266) is not
          * retired for them ([isRetired] = [isRetiredOnDisk]), so it stays
-         * listed and `setLanguage` keeps working with it as the primary.
+         * listed and `setLanguage` keeps working with it as the primary. Nor
+         * is a hidden language's voice listed ([HiddenLanguages], #264), even
+         * with its download on disk, so the system sees that language unsupported.
          *
          * Cloud voices come last (#117), after every on-device voice. The DAO
          * orders by engine id, and "cloud-api-v1" sorts first, so a client
@@ -1454,7 +1457,7 @@ class MarmaladeTtsService : TextToSpeechService() {
             val pocketVoices = HashMap<String, Set<String>>()
             val engineInstalled = HashMap<String, Boolean>()
             return voices.filter { meta ->
-                if (isRetired(meta.id)) {
+                if (isRetired(meta.id) || HiddenLanguages.hidesVoice(meta.id)) {
                     false
                 } else if (meta.engine == VitsVoiceCatalog.ENGINE) {
                     val packId = VitsVoiceCatalog.packIdOf(meta.id) ?: return@filter false

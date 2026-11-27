@@ -11,8 +11,10 @@ bundles no voice pack.
 > Kazakh ISSAI) and the English Jenny (Dioco) pack (sections 12–13) are no
 > longer offered; the app deletes their downloads on the first start, and
 > espeak-ng left the APK. Their sections stay as the record of what 1.3.x
-> downloaded. The packs offered today are Chinese Chaowen (sections 14–17)
-> and, in developer mode, the grapheme Ukrainian pack (sections 2 and 11).
+> downloaded. Chinese Chaowen (sections 14–17) is the released pack, hidden
+> in 1.4.0 (#264) while consented Chinese voices are researched, so the one
+> pack offered today is, in developer mode, the grapheme Ukrainian pack
+> (sections 2 and 11).
 
 ## No Piper runtime code
 

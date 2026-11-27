@@ -159,9 +159,11 @@ class VoicePickerViewModelTest {
         // The promotion blocker this closes: the engine verifies as installed
         // from ONE pack, so an engine-level filter offered all 26 voices and
         // picking an absent one failed at synthesis.
-        // The installed pack is the released one, so this holds in both
-        // flavors. Developer mode is on so that, in F-Droid, the release gate
-        // isn't what hides the other packs' voices: only the disk check is.
+        // The installed pack is the staged Ukrainian one in developer mode, so
+        // only the disk check hides the others. Chaowen, the released pack the
+        // test used, is hidden with Chinese for now (#264), so no pack lists on
+        // Play and this runs on the F-Droid suite.
+        org.junit.Assume.assumeTrue(VoicePackCatalog.showsUnreleased(showDeveloper = true))
         val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         settings.setShowDeveloperEngines(true)
         val vm = newViewModel(
@@ -169,24 +171,24 @@ class VoicePickerViewModelTest {
             voices = VitsVoiceCatalog.voices,
             installer = PickerFakeInstaller(
                 installedEngines = setOf(VitsVoiceCatalog.ENGINE),
-                installedPacks = setOf(RELEASED_PACK),
+                installedPacks = setOf(MULTI_SPEAKER_PACK),
             ),
         )
 
         val listed = vm.voices.first { it.isNotEmpty() }
 
         assertEquals(
-            listOf(VitsVoiceCatalog.voiceId(RELEASED_PACK)),
+            VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.voices.map { VitsVoiceCatalog.voiceId(it.voiceKey) },
             listed.map { it.id },
         )
     }
 
     @Test
-    fun `installing a multi-speaker pack lists every one of its speakers`() = runTest {
-        // The multi-speaker pack is unreleased, which the Play build
-        // never lists, developer mode or not. The released pack installed
-        // beside it gives the list something to show in both flavors, so the
-        // test can wait for the probe and then check the flavor's rule.
+    fun `installing a multi-speaker pack lists every one of its speakers, and a hidden pack beside it none`() = runTest {
+        // The multi-speaker pack is unreleased, which the Play build never
+        // lists; Chaowen beside it is hidden with Chinese (#264), listed
+        // nowhere even on disk. So this runs on the F-Droid suite.
+        org.junit.Assume.assumeTrue(VoicePackCatalog.showsUnreleased(showDeveloper = true))
         val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         settings.setShowDeveloperEngines(true)
         val vm = newViewModel(
@@ -194,16 +196,14 @@ class VoicePickerViewModelTest {
             voices = VitsVoiceCatalog.voices,
             installer = PickerFakeInstaller(
                 installedEngines = setOf(VitsVoiceCatalog.ENGINE),
-                installedPacks = setOf(RELEASED_PACK, MULTI_SPEAKER_PACK),
+                installedPacks = setOf(HIDDEN_PACK, MULTI_SPEAKER_PACK),
             ),
         )
 
         val listed = vm.voices.first { it.isNotEmpty() }
 
-        val ukrainian = listed.filter { VitsVoiceCatalog.packIdOf(it.id) == MULTI_SPEAKER_PACK }
-        val expectedUkrainian = if (VoicePackCatalog.showsUnreleased(showDeveloper = true)) 3 else 0
-        assertEquals(expectedUkrainian, ukrainian.size)
-        assertEquals(1 + expectedUkrainian, listed.size)
+        assertEquals(3, listed.count { VitsVoiceCatalog.packIdOf(it.id) == MULTI_SPEAKER_PACK })
+        assertEquals(3, listed.size)
     }
 
     @Test
@@ -302,8 +302,8 @@ class VoicePickerViewModelTest {
     }
 
     private companion object {
-        /** The one pack every flavor lists, developer mode or not. */
-        val RELEASED_PACK = VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id
+        /** The released pack, hidden with Chinese for now (#264): listed nowhere. */
+        val HIDDEN_PACK = VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id
 
         /** The one multi-speaker pack (three speakers), unreleased. */
         val MULTI_SPEAKER_PACK = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id

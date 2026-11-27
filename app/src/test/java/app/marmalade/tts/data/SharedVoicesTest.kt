@@ -286,6 +286,8 @@ class SharedVoicesTest {
             assertTrue(engine, here.values.all { it.startsWith("$engine:") && it.substringAfter(':') in offered })
         }
         assertTrue(retired.keys.all { it in allRetirements })
+        // Start-up moves them, except onto a hidden language's voice (#264: Hindi's go nowhere for now).
+        assertTrue(retired.filterValues(HiddenLanguages::hidesVoice).keys.none { it in movableRetirements })
     }
 
     @Test

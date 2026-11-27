@@ -80,7 +80,9 @@ class EngineRecommenderTest {
         val rec = EngineRecommender.recommend(referencePhone, fdroid)!!
         assertEquals(pocket, rec.recommended)
         assertEquals(EngineFit.RECOMMENDED, rec.fits[pocket])
-        assertEquals(EngineFit.FINE, rec.fits[vits])
+        // #264: VITS isn't listed while its only released pack (Chaowen) is hidden; listed, it's fine.
+        assertNull(rec.fits[vits])
+        assertEquals(EngineFit.FINE, EngineRecommender.recommend(referencePhone, fdroid + vits)!!.fits[vits])
         assertEquals(setOf(pocket), rec.pills())
     }
 
@@ -101,7 +103,7 @@ class EngineRecommenderTest {
         assertEquals(pocket, rec.recommended)
         assertEquals(EngineFit.MAY_BE_SLOW, rec.fits[pocket])
         assertEquals(EngineFit.MAY_BE_SLOW, rec.fits[pocketDe])
-        assertEquals(EngineFit.FINE, rec.fits[vits])
+        assertEquals(EngineFit.FINE, EngineRecommender.recommend(slowPhone, fdroid + vits)!!.fits[vits])
         assertTrue(rec.pills().isEmpty())
     }
 

@@ -73,6 +73,12 @@ object LicenseCatalog {
         val textAsset: String? = null,
         /** Optional clarification (dual-licensed sub-parts, port provenance, …). */
         val note: String? = null,
+        /**
+         * The language (ISO-639-1) of a component that only that language's
+         * engine or pack uses: listed only while the language isn't hidden
+         * ([HiddenLanguages], #264). Null for everything else.
+         */
+        val language: String? = null,
     ) {
         /**
          * The bundled asset to display for this component, if any: the
@@ -182,7 +188,10 @@ object LicenseCatalog {
 
     /**
      * Declaration order is display order. Components are grouped by
-     * [Component.licenseId] in the UI, preserving this order.
+     * [Component.licenseId] in the UI, preserving this order. A hidden
+     * language's components ([Component.language], #264) are left out: the app
+     * neither ships nor offers them while it's hidden. Their texts stay in
+     * `assets/licenses/` (a few KB) so the language comes back with one line.
      */
     val components: List<Component> = listOf<Component>(
         Component(
@@ -449,6 +458,7 @@ object LicenseCatalog {
             note = "Piper's zh_CN chaowen voice, unmodified, run by the app's " +
                 "own VITS engine with its own pinyin front end. Fine-tuned " +
                 "from a base model trained on Hi-Fi TTS (next entry).",
+            language = "zh",
         ),
         Component(
             key = "hifi-tts",
@@ -461,6 +471,7 @@ object LicenseCatalog {
                     "English TTS Dataset\" (arXiv:2104.01497); audio from LibriVox " +
                     "(https://openslr.org/109/)",
             ),
+            language = "zh",
         ),
         Component(
             key = "pinyin-zh",
@@ -478,6 +489,7 @@ object LicenseCatalog {
                 "as share-alike CC-BY-SA-4.0 as a precaution: the origin of the " +
                 "phrase data is unproven. The source licences are reproduced " +
                 "in the voice pack's PROVENANCE.md.",
+            language = "zh",
         ),
         Component(
             key = "pocket-weights",
@@ -565,6 +577,7 @@ object LicenseCatalog {
             ),
             note = "Converted to ONNX from the released weights; the main transformer's " +
                 "feed-forward layers are quantized to 8-bit integers, as Saryps Labs ships them.",
+            language = "hi",
         ),
         Component(
             key = "pocket-ja-weights",
@@ -591,6 +604,7 @@ object LicenseCatalog {
                     "the reference clips are its published samples of the two Rasa voices",
             ),
             note = "Voices: Rasa Female, Rasa Male.",
+            language = "hi",
         ),
         Component(
             key = "pocket-ja-voices-ccby",
@@ -683,7 +697,7 @@ object LicenseCatalog {
                     "(https://github.com/typeassociates/MomoTrustDisplay)",
             ),
         ),
-    ) + sharedVoiceComponents()
+    ).filter { it.language !in HiddenLanguages.CODES } + sharedVoiceComponents()
 
     /**
      * The shared Pocket voices (#175, [SharedVoices]): one entry per licence,

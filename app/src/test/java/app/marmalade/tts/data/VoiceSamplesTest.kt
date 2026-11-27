@@ -60,7 +60,8 @@ class VoiceSamplesTest {
             VitsVoiceCatalog.packIdOf(voice.id).let { it?.let(VoicePackCatalog::byId)?.released == true }
         }
         val expected = (pocket + packs).map { it.id }.filter {
-            it.substringBefore(':') in offered && it !in withheld && it !in VoiceSampleSet.EXCLUDED
+            it.substringBefore(':') in offered && it !in withheld && it !in VoiceSampleSet.EXCLUDED &&
+                !HiddenLanguages.hidesVoice(it)
         }
         val ids = VoiceSampleSet.voices.map { it.id }
         assertEquals(ids.size, ids.toSet().size)
@@ -71,8 +72,8 @@ class VoiceSamplesTest {
         // Every language but Hindi, whose only voices are withheld until #200 (#259).
         assertEquals(PocketLanguages.all.map { it.engine } - PocketLanguages.HINDI.engine, PocketLanguages.all.map { it.engine }.filter { it in engines })
         assertTrue("small Pocket previews live", SmallPocket.ENGINE !in engines)
-        // Released packs only: Chaowen.
-        assertEquals(setOf("zh-chaowen-medium"), VoiceSampleSet.voices.mapNotNull { VitsVoiceCatalog.packIdOf(it.id) }.toSet())
+        // Released packs only: Chaowen, hidden with Chinese for now (#264), so none.
+        assertEquals(emptySet<String>(), VoiceSampleSet.voices.mapNotNull { VitsVoiceCatalog.packIdOf(it.id) }.toSet())
     }
 
     @Test

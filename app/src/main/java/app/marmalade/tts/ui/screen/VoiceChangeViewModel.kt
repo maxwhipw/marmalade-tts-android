@@ -82,7 +82,7 @@ class VoiceChangeViewModel @Inject constructor(
         targetStates,
     ) { moves, aliases, defaultVoice, voices, states ->
         voiceChangeNotice(
-            moves = moves,
+            recorded = moves,
             aliases = aliases,
             defaultVoiceId = defaultVoice,
             voiceName = { id -> voices.firstOrNull { it.id == id }?.spokenName },

@@ -124,7 +124,8 @@ fun isVoiceReleased(voice: VoiceMeta): Boolean {
  * has no developer mode at all ([EngineCatalog.effectiveDeveloperMode]): a
  * stored `true` shows neither a developer engine nor an unreleased pack. Play
  * also never lists voices of `fdroidOnly` engines (small Pocket), even if
- * data carried over from an F-Droid install still has them on disk.
+ * data carried over from an F-Droid install still has them on disk. A hidden
+ * language's voice ([HiddenLanguages], #264) is never pickable.
  *
  * Shared by the full-screen picker, the alias editor and onboarding's alias
  * step so the three can't disagree about what is pickable.
@@ -139,7 +140,8 @@ fun List<VoiceMeta>.pickableVoices(
     return filterAvailable(assets).filter { voice ->
         (developer || voice.engine !in EngineCatalog.developerOnlyNames) &&
             (flavor != "play" || EngineCatalog.byName(voice.engine)?.fdroidOnly != true) &&
-            (showUnreleased || isVoiceReleased(voice))
+            (showUnreleased || isVoiceReleased(voice)) &&
+            !HiddenLanguages.hidesVoice(voice.id)
     }
 }
 

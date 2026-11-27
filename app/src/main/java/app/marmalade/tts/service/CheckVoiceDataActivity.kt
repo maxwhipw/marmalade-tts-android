@@ -6,6 +6,7 @@ import android.speech.tts.TextToSpeech
 import android.util.Log
 import androidx.activity.ComponentActivity
 import app.marmalade.tts.data.CloudApiVoiceCatalog
+import app.marmalade.tts.data.HiddenLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.data.allRetirements
@@ -118,8 +119,10 @@ class CheckVoiceDataActivity : ComponentActivity() {
          * Split the catalog into available/unavailable language tags by
          * whether [MarmaladeTtsService.advertisableVoices] lets each voice
          * through; everything else (engine or pack not installed, an
-         * unreleased pack, developer-only rows) counts as unavailable. Pure
-         * so the classification is unit-testable without Robolectric.
+         * unreleased pack, developer-only rows) counts as unavailable, except a
+         * [HiddenLanguages] voice, which is in neither list (#264: Android
+         * would offer an unavailable language as installable). Pure so the
+         * classification is unit-testable without Robolectric.
          */
         internal fun classifyVoices(
             voices: List<VoiceMeta>,
@@ -135,6 +138,7 @@ class CheckVoiceDataActivity : ComponentActivity() {
             val unavailable = ArrayList<String>()
             for (v in voices) {
                 val tag = TtsLocales.bcp47ToTtsTag(v.languageCode) ?: continue
+                if (v.id !in advertised && HiddenLanguages.hides(v.languageCode)) continue
                 if (v.id in advertised) {
                     if (!available.contains(tag)) available.add(tag)
                 } else {

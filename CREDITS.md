@@ -41,7 +41,8 @@ required, but the volunteers who donated their voices have our thanks.
 ### Pocket TTS Hindi and Japanese voices
 
 The community Pocket models bring voices of their own, each recorded by a
-voice owner who released it for speech synthesis:
+voice owner who released it for speech synthesis (Hindi is not offered in
+1.4.0, #264):
 
 - **Hindi** — "Rasa Female" and "Rasa Male" are the Hindi voice artists of
   **Rasa** (AI4Bharat, IIT Madras; https://huggingface.co/datasets/ai4bharat/Rasa),
@@ -68,7 +69,7 @@ their own licences:
   trained on Yehor Smoliakov's studio-recorded Ukrainian corpora,
   **Apache-2.0** (no attribution required; acknowledged with thanks).
 - **chaowen (OHF-Voice/voice-datasets)** — the Mandarin voice
-  (`zh-chaowen-medium`, "Chaowen") is fine-tuned on the **chaowen** dataset
+  (`zh-chaowen-medium`, "Chaowen"; hidden in 1.4.0, #264) is fine-tuned on the **chaowen** dataset
   from the Open Home Foundation's crowdsourced voice-dataset collection
   (https://github.com/OHF-Voice/voice-datasets), **CC0**; the collection
   asks to be cited, and this is that citation.
@@ -98,7 +99,7 @@ Full detail, including the MIT notice for the weights:
   https://huggingface.co/datasets/Thorsten-Voice/TV-44kHz-Full) and
   **CML-TTS** German (Oliveira et al., 2023, CC BY 4.0,
   https://github.com/freds0/CML-TTS-Dataset).
-- **Pocket TTS Hindi** — Saryps Labs. "Pocket TTS Hindi by Saryps Labs,
+- **Pocket TTS Hindi** (not offered in 1.4.0, #264) — Saryps Labs. "Pocket TTS Hindi by Saryps Labs,
   based on Kyutai Pocket TTS and trained with AI4Bharat IndicVoices and
   Kathbath data. Licensed under CC BY 4.0."
   (https://huggingface.co/saryps-labs/pocket-tts-hindi); its Mimi codec is

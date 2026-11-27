@@ -92,6 +92,13 @@ internal fun pocketRetirement(target: String): Retirement {
  * stay on their own, the shared voices that left the library (#175) and
  * those an engine stopped offering under the own-language rule (#259)
  * included.
+ *
+ * A retirement onto a hidden language's voice ([HiddenLanguages], #264:
+ * Kokoro's Hindi and Mandarin voices onto Rasa and Chaowen) stays here, so
+ * the old voice is never advertised and [liveVoiceId] still maps it onto its
+ * target, whose engine isn't installed: it fails as not installed, like any
+ * voice whose engine is missing. Start-up just doesn't move anything onto it
+ * ([movableRetirements]).
  */
 internal val allRetirements: Map<String, Retirement> =
     (
@@ -102,6 +109,17 @@ internal val allRetirements: Map<String, Retirement> =
         VitsVoiceCatalog.retiredVoices.mapValues { (_, to) -> Retirement(to) } +
         RetiredKokoro.retirements +
         RetiredKitten.retirements
+
+/**
+ * The [allRetirements] start-up applies ([migrateRetiredVoices]): all but those
+ * onto a hidden language's voice ([HiddenLanguages], #264), so nothing moves
+ * onto a voice no list offers and the voices-changed card never names one. A
+ * 1.3.x alias on a Kokoro Hindi or Mandarin voice keeps that voice, which
+ * speaks nowhere (not installed); the next start after its language returns
+ * moves it, card and all.
+ */
+internal val movableRetirements: Map<String, Retirement> =
+    allRetirements.filterValues { !HiddenLanguages.hidesVoice(it.target) }
 
 /**
  * Delete the Pocket voice rows their engine no longer offers (#175: a voice
@@ -123,6 +141,9 @@ internal suspend fun pruneWithdrawnPocketVoices(voices: VoiceMetaDao, retired: S
 
 /** Each retired voice's [Retirement.target], whatever the install: the voices chosen for them. */
 internal val allRetiredVoices: Map<String, String> = allRetirements.mapValues { it.value.target }
+
+/** [allRetiredVoices] of [movableRetirements]: the intended voices start-up records. */
+internal val movableRetiredVoices: Map<String, String> = movableRetirements.mapValues { it.value.target }
 
 /** [retirements] resolved for an install where [canSpeak] tells which voices have their files. */
 internal fun resolveRetirements(
@@ -230,7 +251,9 @@ internal suspend fun promoteRetiredVoiceFallbacks(
     aliases: VoiceAliasDao,
     settings: SettingsRepository,
 ) {
-    val ready = settings.pendingRetiredVoicePromotions.first().filter { move -> move.intended?.let(canSpeak) == true }
+    // Never onto a hidden language's voice (#264), even when a test build left its download: it stays pending.
+    val ready = settings.pendingRetiredVoicePromotions.first()
+        .filter { move -> move.intended?.let { canSpeak(it) && !HiddenLanguages.hidesVoice(it) } == true }
     if (ready.isEmpty()) return
     val all = aliases.getAll().first()
     val defaultVoice = settings.defaultVoiceId.first()
