@@ -4,14 +4,15 @@
 Uses the release gate's probe (scripts/release-smoke/probe, app.marmalade.tts.smokeprobe, installed): the public
 TextToSpeech API, synthesizeToFile, so each line goes through the app's whole path (text prep, chunking, PocketEngine
 with PocketEosGate and the chunk fade, gain, EQ, limiter, watermark). Every line is rendered --reps times (Pocket
-samples at random, so each rep is another take), pulled to OUT/<tag>/, then measured with endings.py (last 50 ms
+samples at random, so each rep is another take) at --rate (default 1.0: the shared phone's system rate is left
+alone), pulled to OUT/<tag>/, then measured with endings.py (last 50 ms
 against the clip; "ends loud" above -30 dB).
 
 Hold the phone lock for the whole run (one scenario): flock ~/.cache/pixel8a-bench.lock python3 device_endings.py ...
 Lines: device_endings_lines.tsv (one German line per row; # comments).
 
-usage: device_endings.py --pkg app.marmalade.tts.debug.c261 --voice pocket-tts-de:thorsten --out DIR --tag T
-       [--reps 2] [--serial 24281JEGR01333]   (numpy, soundfile for the measure)
+usage: device_endings.py --pkg app.marmalade.tts.c261 --voice pocket-tts-de:thorsten --out DIR --tag T
+       [--reps 2] [--rate 1.0] [--serial 24281JEGR01333]   (numpy for the measure)
 """
 import argparse
 import base64
@@ -38,6 +39,7 @@ def main():
     for k in ("pkg", "voice", "out", "tag"):
         ap.add_argument("--" + k, required=True)
     ap.add_argument("--reps", type=int, default=2)
+    ap.add_argument("--rate", default="1.0", help="setSpeechRate, as a client app would (else the phone's system rate)")
     ap.add_argument("--serial", default="24281JEGR01333")
     a = ap.parse_args()
     adb = ["timeout", "240", "adb", "-s", a.serial]
@@ -52,7 +54,7 @@ def main():
             name = f"c261_{a.tag}_{n:02d}_r{rep}"
             t0 = time.time()
             out = subprocess.run(adb + ["shell", f"am instrument -w -e engine {a.pkg} -e mode speak -e voice {a.voice} "
-                                 f"-e text64 {base64.b64encode(text.encode()).decode()} -e out {name} {PROBE}"],
+                                 f"-e rate {a.rate} -e text64 {base64.b64encode(text.encode()).decode()} -e out {name} {PROBE}"],
                                  capture_output=True, text=True).stdout
             res = dict(line[len("INSTRUMENTATION_RESULT: "):].split("=", 1) for line in out.splitlines()
                        if line.startswith("INSTRUMENTATION_RESULT: ") and "=" in line)

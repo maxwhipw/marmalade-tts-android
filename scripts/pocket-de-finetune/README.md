@@ -41,7 +41,12 @@ rest of the encoder must equal v27's, so the APK's shared latents still apply); 
 `NOTICE.md` = the shipped one with the model line naming the fine-tune and its training data.
 
 `endings.py DIR...` is the end-of-clip measure (last 50 ms against the clip, dB; "ends loud" above −30 dB), also used
-on the Pixel 6a renders (`device_endings.py`).
+on the Pixel 6a renders: `device_endings.py` sends `device_endings_lines.tsv` (50 German lines: #192's lab lines, the
+roster's and the release gate's, short lines, questions, consonant endings) through the release gate's probe to the
+app, at `--rate 1.0` (the shared 6a's system speech rate is 1.82, which the app would otherwise apply), inside one
+phone lock. #261 ran it on a throwaway debug build (local `applicationIdSuffix ".c261"`, never committed) with the
+download sideloaded by `run-as` into `files/engines/pocket-tts-de` (the catalog names its sha256, so it counts as
+installed): 100 fine-tune renders and 50 on the shipped download, none ending loud (worst −38.1 and −42.2 dB).
 
 Inputs (read in place, never edited): #192's run dir `~/coding/scratch/c192-thorsten-train/runs/rnew/`, its venv,
 trainer checkout, `repo/research/thorsten-train-2026-11/` (`render192.py`, `voices.tsv`), its app-rule renders

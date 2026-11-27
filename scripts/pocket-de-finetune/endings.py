@@ -10,21 +10,35 @@ A clip "ends loud" when last50_db > -30 dB (the two cut-off clips were -26 and -
 directory (median and worst last50_db, clips ending loud, median tail) and the loud clips; --json writes every
 clip's numbers. Directories are read flat (*.wav).
 
-usage: endings.py DIR [DIR ...] [--json out.json]   (numpy, soundfile)
+usage: endings.py DIR [DIR ...] [--json out.json]   (numpy; soundfile for non-16-bit WAVs)
 """
 import json
 import sys
+import wave
 from pathlib import Path
 
 import numpy as np
-import soundfile as sf
 
 FRAME_S, LOUD_DB, LAST_S, LOUD_END_DB = 0.02, 35.0, 0.05, -30.0
 
 
-def clip_stats(p: Path) -> dict:
+def read(p: Path):
+    """(mono float64 samples, rate): soundfile when installed, else the standard library for 16-bit PCM (the phone's
+    WAVs; the hub has no soundfile)."""
+    try:
+        import soundfile as sf
+    except ImportError:
+        with wave.open(str(p)) as f:
+            if f.getsampwidth() != 2:
+                raise SystemExit(f"{p}: not 16-bit PCM, and soundfile isn't installed")
+            x = np.frombuffer(f.readframes(f.getnframes()), "<i2").astype(np.float64) / 32768
+            return x.reshape(-1, f.getnchannels()).mean(axis=1), f.getframerate()
     w, sr = sf.read(p, dtype="float64", always_2d=True)
-    w = w.mean(axis=1)
+    return w.mean(axis=1), sr
+
+
+def clip_stats(p: Path) -> dict:
+    w, sr = read(p)
     f = int(FRAME_S * sr)
     n = len(w) // f
     db = 20 * np.log10(np.sqrt((w[: n * f].reshape(n, f) ** 2).mean(1)) + 1e-9)
