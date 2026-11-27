@@ -172,9 +172,11 @@ object ScreenReaderGrace {
 
     /** Store [voices] (atomically: a torn write would read as a different decision). */
     fun write(filesDir: File, voices: Set<String>) {
+        val text = voices.joinToString("\n")
         val tmp = File(filesDir, "$STATE_FILE.tmp")
-        tmp.writeText(voices.joinToString("\n"))
-        tmp.renameTo(File(filesDir, STATE_FILE))
+        tmp.writeText(text)
+        // A failed rename would leave it undecided, decided again each start.
+        if (!tmp.renameTo(File(filesDir, STATE_FILE))) File(filesDir, STATE_FILE).writeText(text).also { tmp.delete() }
     }
 
     /**
