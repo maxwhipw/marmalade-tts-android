@@ -150,6 +150,11 @@ class MarmaladeTtsApplication : Application() {
         // Hilt populates @Inject fields during super.onCreate() — must run
         // before any access to `voiceDao` / `settings`.
         super.onCreate()
+        // An RC build fetching downloads from a mirror (#263) says so once, so
+        // logcat shows the route. The constant is empty in every other build.
+        if (BuildConfig.RC_DOWNLOAD_BASE.isNotEmpty()) {
+            Log.i("MarmaladeTtsApplication", "rc download base: ${BuildConfig.RC_DOWNLOAD_BASE}")
+        }
         // Bring Persistent keepalive back after a process death (its
         // foreground service and warm models). Smart and Off do nothing here:
         // a process start isn't use, and every app update starts one (#240).

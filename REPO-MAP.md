@@ -134,6 +134,17 @@ Pocket voices run offline, and it fails on any packet or
 connection from the app's UID or any non-system DNS lookup in that window.
 `-PsmokeRelease` builds carry x86_64 for it.
 
+**RC downloads from a mirror (#263):** an rc built with
+`-PsmokeRelease -PrcDownloadBase=<https base>` fetches every engines-repo
+release asset from `<base>/<tag>/<file>` instead of GitHub, for testing
+bundles that aren't uploaded yet. `install/EngineDownloadRoute` rewrites the
+URL inside `UrlHttpFetcher` only: catalogs, `.install_meta.json` and the
+`EngineBundle` log lines keep the GitHub URL, and the sha256 check is
+unchanged. `BuildConfig.RC_DOWNLOAD_BASE` is empty in every other build (and
+in an rc without the property); the rc logs `rc download base: …` once at
+start when it's set. Pass the base on the command line only: it names a
+private host and must never land in a tracked file.
+
 **Headless emulator on the build machine (#34):** `scripts/emulator/emulator.sh`
 (`provision` / `start` / `stop`, piped over ssh:
 `ssh "$BUILD_HOST" 'bash -s' -- start < scripts/emulator/emulator.sh`) boots

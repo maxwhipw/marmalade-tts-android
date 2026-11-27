@@ -237,6 +237,8 @@ object UrlHttpFetcher : HttpFetcher {
         fromBytes: Long,
         onConnection: (abort: () -> Unit) -> Unit = {},
     ): Pair<HttpURLConnection, Long> {
+        // An RC build may fetch from its mirror (#263); a no-op in every other build.
+        val url = EngineDownloadRoute.resolve(url)
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
