@@ -3,6 +3,7 @@ package app.marmalade.tts.audio
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import app.marmalade.tts.data.liveVoiceId
 import app.marmalade.tts.engine.EngineRegistry
 import app.marmalade.tts.service.MarmaladeSynthService
 import app.marmalade.tts.service.PreviewCompletions
@@ -262,7 +263,10 @@ class Synthesizer @Inject constructor(
     }
 
     override suspend fun preload(voiceId: String): Boolean = withContext(Dispatchers.IO) {
-        val engineName = EngineRegistry.engineNameFor(voiceId)
+        // The engine the service will speak [voiceId] on: a retired voice maps
+        // to its replacement's (#264: a held Kokoro Hindi voice to Pocket Hindi,
+        // not installed, rather than English Pocket, the default engine).
+        val engineName = EngineRegistry.engineNameFor(liveVoiceId(voiceId, appContext.filesDir))
         // The Speak screen pre-loads on every voice change, which makes this
         // the in-app "currently selected engine" signal residency protects —
         // and the moment the previously selected engine stops being special.
@@ -283,7 +287,7 @@ class Synthesizer @Inject constructor(
     }
 
     override fun isWarm(voiceId: String): Boolean =
-        engines[EngineRegistry.engineNameFor(voiceId)].isLoaded()
+        engines[EngineRegistry.engineNameFor(liveVoiceId(voiceId, appContext.filesDir))].isLoaded()
 
     override fun cancel() {
         // Scoped stop: only THIS class's active request is cancelled —
