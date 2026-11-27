@@ -116,6 +116,14 @@ its entry here in the same change.
   is deleted on start. Code: `RetiredKokoro`, `RetiredKitten` (one table of
   replacements each) and `RetiredEngineFiles` in `data/`. Not Venice's
   hosted "tts-kokoro" cloud voices, which stay.
+- **Grace period** (#266, Max 2026-11-27, 1.4.0 only). Kitten and Kokoro
+  voices a **grace user** keeps: a screen-reader user whose alias or default
+  voice used one at 1.4.0's first start, with Marmalade as the phone's speech
+  engine and no Pocket engine for that voice's language. Their **kept
+  voices** stay off the retirements until nothing names them; speech in one
+  starts with the **grace warning** at most every 10 minutes. Nobody else can
+  get Kitten or Kokoro. Code: `ScreenReaderGrace` (`data/`), `GraceWarning`
+  (`engine/`). 1.4.1 removes it.
 - **Voices-changed card.** The one-time card after an update that moved
   some of the user's voices off retired ones: which alias (or the default
   voice) now uses what, a way to choose another, and OK, which clears it

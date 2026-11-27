@@ -6,13 +6,27 @@ This project follows [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 Pocket TTS becomes the engine for every language, each voice on the engine
-of its own language. Kokoro, Kokoro German and Kitten are gone, the app no longer
-contains GPL code, and speech made on the phone carries a watermark. Under a
+of its own language. Kokoro, Kokoro German and Kitten are gone (screen-reader
+users who speak with them keep them for a short grace period), and speech made
+on the phone carries a watermark. Under a
 stricter consent check (#214), a voice ships only when its speaker's own
 words or signed donor terms name voice reproduction; many of today's voices
 are still under review, so the final voice set is settled before release.
 
 ### Added
+- **A grace period for screen-reader users on Kitten or Kokoro** (#266). If a
+  screen reader is on when this version first starts, Marmalade is the phone's
+  speech engine, and an alias or the default voice uses a Kitten or Kokoro
+  voice whose language has no Pocket TTS engine on the phone yet, that voice
+  keeps working instead of moving to Pocket. Before its speech, at most once
+  every ten minutes, it says that Marmalade has updated, that a Pocket voice
+  needs installing in the app, and that a future update removes Kokoro and
+  Kitten. Nothing else changes for these users, and nobody can newly
+  download Kitten or Kokoro. Once no alias or default voice uses them, they go
+  for good: their files are deleted at the next start. A later release removes
+  the grace period. To keep these engines working, this version still
+  contains espeak-ng (GPL-3.0-or-later) and Open JTalk, so the app as
+  distributed is GPL-3.0-or-later, as 1.3.x was; the source code stays MIT.
 - **Pocket TTS speaks eight more languages** (GitHub #30, #172): eight new
   downloads on the Engines screen. German, French, Spanish, Portuguese,
   Italian and Dutch are each Kyutai's Pocket model trained on that language.
@@ -214,15 +228,14 @@ are still under review, so the final voice set is settled before release.
   (F-Droid only), which made its voices from recordings on the phone, is
   gone; aliases on it move to English Pocket TTS's same voices, and its
   download is deleted on the first start after the update.
-- **Kitten is gone, and the app no longer contains GPL code** (#235). Kitten
-  read English through espeak-ng, a GPL-licensed pronunciation library built
-  into the app; with Kitten, espeak-ng and Open JTalk (which only Kokoro used)
-  removed, the whole app is under the MIT licence. Aliases, the default voice
-  and apps that ask for a Kitten voice by name move to an English Pocket TTS
-  voice; which voice each one gets is decided before release. Without English
-  Pocket on the phone they wait for it, and the voices-changed card offers the
-  download. Kitten's download and the pronunciation data the app kept for it
-  are deleted on the first start after the update.
+- **Kitten is gone** (#235): it is no longer offered or downloaded. Aliases,
+  the default voice and apps that ask for a Kitten voice by name move to an
+  English Pocket TTS voice; which voice each one gets is decided before
+  release. Without English Pocket on the phone they wait for it, and the
+  voices-changed card offers the download. Kitten's download and the
+  pronunciation data the app kept for it are deleted on the first start after
+  the update. Screen-reader users who speak with it keep it for now (see
+  "A grace period for screen-reader users").
 - **The Jenny (Dioco) voice pack and the developer-mode Ukrainian Lada,
   Icelandic, Swedish and Kazakh packs are gone** (#235): they needed
   espeak-ng too. Lada moves to the first voice of the other Ukrainian pack,
@@ -241,7 +254,9 @@ are still under review, so the final voice set is settled before release.
   before release too.
   Kokoro's downloads (about 300 MB, and about 170 MB for Kokoro German) are
   deleted on the first start after the update. Bulgarian, which only Kokoro
-  read (with an accent), is no longer offered on the phone.
+  read (with an accent), is no longer offered on the phone. Screen-reader
+  users who speak with Kokoro keep it for now (see "A grace period for
+  screen-reader users").
 - **Pocket's Azelma, Eponine and Fantine are no longer offered** (#160):
   they come from the VCTK recordings, whose speakers weren't asked about
   becoming app voices. Aliases, the default voice and apps that asked for one
