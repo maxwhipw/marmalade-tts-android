@@ -445,14 +445,15 @@ object VoicePackCatalog {
     /**
      * The pack installed when the user taps Install on the engine card
      * itself (rather than picking a language). Null if the engine has no
-     * packs at all, which the catalog never ships.
+     * packs at all.
      *
      * The first RELEASED pack, not merely the first catalog pack: installing
      * the user-visible engine must fetch a pack the user is actually allowed to
      * see (Chaowen since #235; Jenny (Dioco) before), never a staged
-     * developer-only one.
-     * Falls back to the first catalog pack only if nothing is released, which
-     * the catalog never ships — the engine descriptor requires a default pack.
+     * developer-only one. With none released (#264: Chaowen hidden), the first
+     * pack not of a hidden language, which only F-Droid developer mode lists
+     * the engine for; then the first catalog pack, as the engine descriptor
+     * requires a default pack.
      */
     fun defaultPackFor(engineName: String): VoicePack? =
         releasedForEngine(engineName).firstOrNull() ?: listedForEngine(engineName).firstOrNull()

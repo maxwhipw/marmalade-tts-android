@@ -225,7 +225,7 @@ class TtsLocalesTest {
             voice("$cloud:venice:tts-kokoro:bf_emma", cloud, "en-GB"),
         )
         assertEquals("$cloud:venice:tts-kokoro:zf_xiaobei", TtsLocales.defaultVoiceFor("zho", "CHN", voices)?.id)
-        // Only Mandarin has a preferred pack: English keeps list order.
+        // No preferred pack while Chinese is hidden (#264): every language keeps list order.
         assertEquals("$cloud:venice:tts-kokoro:bf_isabella", TtsLocales.defaultVoiceFor("en", "GB", voices)?.id)
     }
 

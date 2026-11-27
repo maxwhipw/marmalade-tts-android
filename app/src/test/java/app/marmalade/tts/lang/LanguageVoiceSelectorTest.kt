@@ -106,8 +106,9 @@ class LanguageVoiceSelectorTest {
     @Test
     fun `the whole shared text is what gets detected`() = runBlocking {
         // An English lead-in longer than the reader's 2000-char article
-        // sample; a share detects on all of it, so the German majority wins.
-        val text = english.repeat(30) + german.repeat(20)
+        // sample; a share detects on all of it, so the German majority (over
+        // the routing share of leaning words, MIN_SHARE) wins.
+        val text = english.repeat(30) + german.repeat(80)
         assertTrue("Bremen" !in text.substring(0, 2_000))
 
         assertTrue(selector(heart, assets = bothEngines).select(text, "share", "ShareVoice") is VoiceChoice.Installed)

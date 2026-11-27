@@ -504,7 +504,7 @@ object EngineCatalog {
             licenseNotice = defaultPack.licenseNotice,
             licenseSummaryRes = R.string.engine_vits_license,
             taglineRes = R.string.engine_vits_tagline,
-            // The default pack (Chaowen; Jenny (Dioco) until #235) is a
+            // Its released pack (Chaowen; Jenny (Dioco) until #235) is a
             // single-speaker medium VITS graph at 22.05 kHz, ~59 MB on the
             // wire — heavier than an x_low build, but a single graph. FASTEST
             // was measured on Jenny, the same graph shape.

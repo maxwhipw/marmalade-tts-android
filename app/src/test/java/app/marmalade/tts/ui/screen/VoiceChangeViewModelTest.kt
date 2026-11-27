@@ -150,8 +150,9 @@ class VoiceChangeViewModelTest {
         val pack = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM
         val lada = VitsVoiceCatalog.voiceId("${pack.id}#0")
         val settings = FakeSettings(initialId = alba)
-        // #235's move off the x_low Lada: the alias is on the medium pack's Lada, which can't speak until its pack arrives.
-        settings.addRetiredVoiceMoves(listOf(RetiredVoiceMove("Reading", VitsVoiceCatalog.voiceId("uk-lada-x_low"), lada)))
+        // A move from another engine onto Lada, which can't speak until her pack arrives (a move within VITS
+        // asks for nothing: it stayed on its own engine).
+        settings.addRetiredVoiceMoves(listOf(RetiredVoiceMove("Reading", RetiredKokoro.voiceId("af_heart"), lada)))
         val installer = RecordingInstaller(files)
         val vm = VoiceChangeViewModel(
             settings = settings,
