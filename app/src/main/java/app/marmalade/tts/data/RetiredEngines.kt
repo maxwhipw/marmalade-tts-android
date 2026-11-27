@@ -255,6 +255,8 @@ private fun engineOf(voiceId: String): String = voiceId.substringBefore(':')
  * voice encoder). Nothing can speak with them: every voice of theirs is
  * retired ([allRetirements], [migrateRetiredEngines]), and with their
  * descriptors gone no screen lists them, so the user couldn't remove them.
+ * The exception in 1.4.0 is a screen-reader user's kept Kitten or Kokoro
+ * voices, whose engine stays until the grace period ends ([deletable], #266).
  */
 object RetiredEngineFiles {
 
@@ -285,8 +287,9 @@ object RetiredEngineFiles {
 
     /**
      * The espeak-ng data tree 1.3.x unpacked from the APK for Kitten and the
-     * espeak-mode VITS packs (`filesDir/espeak-ng-data`, ~19 MB): nothing
-     * reads it since #235 removed espeak.
+     * espeak-mode VITS packs (`filesDir/espeak-ng-data`, ~19 MB). In 1.4.0
+     * only a screen-reader grace user's Kitten or Kokoro reads it (#266),
+     * so it goes once nobody is kept.
      */
     const val ESPEAK_DATA_DIR = "espeak-ng-data"
 

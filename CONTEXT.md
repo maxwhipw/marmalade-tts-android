@@ -339,7 +339,9 @@ its entry here in the same change.
   voice's own when it isn't English, else the system locale's (on system
   TTS, the request's). A lone name or loanword never moves text off it.
   Code: `LanguageRoute` in `lang/`.
-- **G2P (grapheme-to-phoneme).** Turning written words into phonemes. The
-  app has none since #235 removed espeak-ng (GPL, so the APK is MIT now);
-  only the pinyin pack converts text, through its dictionary. See the
+- **G2P (grapheme-to-phoneme).** Turning written words into phonemes.
+  #235 removed espeak-ng (GPL); 1.4.0 has it back only for the
+  screen-reader grace period's Kitten and Kokoro (**Grace period**), and
+  1.4.1 removes it again. Otherwise only the pinyin pack converts text,
+  through its dictionary. See the
   agent-wiki long-term plan for the alternatives.

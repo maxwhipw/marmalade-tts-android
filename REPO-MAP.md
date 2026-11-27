@@ -3049,9 +3049,10 @@ config quirks (lexicon paths, `lang`, int8/fp32 pairing, hidden
 `speaker_speed_priors`) caused the Kokoro (since removed) and Kitten quality regressions
 that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
 
-- **Phonemizer:** none since #235. espeak-ng (GPL, compiled into the APK
-  up to 1.3.x) left with Kitten, so the APK is MIT; Pocket and the
-  remaining VITS packs (text, pinyin) need no phonemizer. The OpenPhonemizer
+- **Phonemizer:** none for Pocket and the remaining VITS packs (text,
+  pinyin). espeak-ng (GPL) left with Kitten in #235 and is back in 1.4.0
+  only for the screen-reader grace period's Kitten and Kokoro (#266), so
+  1.4.0's APK is GPL-3.0-or-later again; 1.4.1 removes it. The OpenPhonemizer
   path (Maise, BSD-3 weights) is no way back: its weights were trained on
   espeak-generated CC-BY-SA-4.0 data (found 2026-10-12), so treat anything
   derived from it as share-alike.
@@ -3481,11 +3482,12 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   `LICENSES/vits-marmalade.md`, `LICENSES/runtime-libraries.md`,
   `LICENSES/audioseal.md`, `LICENSES/langdetect.md` (the
   language-detection table's training books) — per-component licenses.
-  Since #235 the APK holds no GPL code (espeak-ng and Open JTalk, compiled
-  in up to 1.3.x, are gone), so the source and the APK are both MIT.
-  `kitten-direct.md`, `kokoro-direct.md`, `kokoro-de.md` and `open-jtalk.md`
-  stay as the record of what 1.3.x and older shipped or downloaded (#209,
-  #235). NOTICE.md is the authority on the licensing posture.
+  The source is MIT. 1.4.0's APK compiles in espeak-ng and Open JTalk
+  again for the screen-reader grace period (#266), so it is
+  GPL-3.0-or-later, as 1.3.x was; `kitten-direct.md`, `kokoro-direct.md`,
+  `kokoro-de.md` and `open-jtalk.md` describe what grace users keep.
+  1.4.1 drops them and the APK goes back to a permissive licence.
+  NOTICE.md is the authority on the licensing posture.
 - `.review/*.md` — historical review artifacts from multi-agent
   audits. Useful for context on past decisions; don't treat as
   current truth.

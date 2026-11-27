@@ -8,7 +8,8 @@ Both are licensed under the **SIL Open Font License, Version 1.1** —
 full text in [`full-texts/OFL-1.1.txt`](full-texts/OFL-1.1.txt). The OFL
 permits bundling, redistribution, and commercial use; it does not extend
 its terms to the app's code (fonts remain under OFL, the surrounding
-source stays MIT, and the distributed APK carries no GPL code — see
+source stays MIT; the 1.4.0 APK is GPL-3.0-or-later because it compiles
+in espeak-ng for the screen-reader grace period — see
 [`../NOTICE.md`](../NOTICE.md)).
 
 ## 1. Manrope
