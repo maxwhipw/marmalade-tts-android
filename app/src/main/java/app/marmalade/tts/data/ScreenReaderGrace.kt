@@ -22,7 +22,8 @@ import java.io.File
  * **Decision point.** Start-up, once ([updateAtStart]): after Kitten Mini's
  * aliases move onto Kitten's ids and before any retirement or file deletion
  * runs. It looks at which Kitten/Kokoro voices an alias or the default voice
- * names ([decide]).
+ * names ([decide]; an unset default is 1.3.x's Bella, [defaultVoiceAtUpdate],
+ * and a kept one is then stored, since 1.4.0's unset default is Pocket's).
  *
  * **Storage.** [STATE_FILE] in `filesDir`, one kept voice id per line. No
  * file: not decided yet (the first start of 1.4.0 hasn't got there). An
@@ -99,6 +100,18 @@ object ScreenReaderGrace {
     fun pocketEngineFor(language: String): String? =
         if (language == "en") PocketVoiceCatalog.ENGINE
         else PocketLanguages.all.firstOrNull { it.languageTag.substringBefore('-') == language }?.engine
+
+    /**
+     * The voice the default voice names for the decision: the stored one,
+     * else, while Kitten is on disk, 1.3.x's built-in default (Kitten's
+     * Bella: 1.3.x stored no default until the user picked a voice, so a
+     * screen-reader user who never did speaks with Bella), else null (1.4.0's
+     * own fallback, Pocket's Mary, applies).
+     */
+    fun defaultVoiceAtUpdate(stored: String?, filesDir: File): String? =
+        stored ?: KittenDirectVoiceCatalog.DEFAULT_VOICE_ID.takeIf {
+            File(filesDir, "engines/${KittenDirectVoiceCatalog.ENGINE}").isDirectory
+        }
 
     /** What the phone says at the decision. */
     data class Phone(val screenReaderOn: Boolean, val marmaladeIsDefaultEngine: Boolean)

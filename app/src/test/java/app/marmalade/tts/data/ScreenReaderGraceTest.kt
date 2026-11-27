@@ -89,6 +89,16 @@ class ScreenReaderGraceTest {
     }
 
     @Test
+    fun `an unset default is 1_3's Bella while Kitten is on disk, else 1_4's own`() {
+        val files = dir()
+        assertNull(ScreenReaderGrace.defaultVoiceAtUpdate(null, files))
+        assertEquals(mary, ScreenReaderGrace.defaultVoiceAtUpdate(mary, files))
+        files.withEngines(KittenDirectVoiceCatalog.ENGINE)
+        assertEquals(KittenDirectVoiceCatalog.DEFAULT_VOICE_ID, ScreenReaderGrace.defaultVoiceAtUpdate(null, files))
+        assertEquals(leo, ScreenReaderGrace.defaultVoiceAtUpdate(leo, files))
+    }
+
+    @Test
     fun `a fresh install decides no grace and never asks again`() {
         val files = dir()
         assertEquals(emptySet<String>(), ScreenReaderGrace.updateAtStart(files, setOf(mary), { talkBack }))

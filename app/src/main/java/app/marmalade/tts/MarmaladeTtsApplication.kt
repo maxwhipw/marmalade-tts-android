@@ -203,12 +203,16 @@ class MarmaladeTtsApplication : Application() {
             // Kitten or Kokoro voice stays out of the retirements and its
             // engine's files stay; each later start drops the kept voices
             // nothing names any more, and with none left the period is over.
+            val storedDefault = prefs.storedDefaultVoiceId.first()
+            val defaultVoice = ScreenReaderGrace.defaultVoiceAtUpdate(storedDefault, filesDir) ?: prefs.defaultVoiceId.first()
             val kept = ScreenReaderGrace.updateAtStart(
                 filesDir,
-                referenced = aliasDao.get().getAll().first().mapTo(HashSet()) { it.voiceId } +
-                    prefs.defaultVoiceId.first(),
+                referenced = aliasDao.get().getAll().first().mapTo(HashSet()) { it.voiceId } + defaultVoice,
                 phone = { ScreenReaderGrace.phone(this@MarmaladeTtsApplication) },
             )
+            // 1.3.x's unset default was Kitten's Bella, 1.4.0's is Pocket's
+            // Mary: a kept Bella is stored so the default keeps speaking it.
+            if (storedDefault == null && defaultVoice in kept) prefs.setDefaultVoiceId(defaultVoice)
             // Retired voices (issue #19: Pocket's `marius`; #160, #171: the
             // unconsented ones and Kokoro) move onto their replacement on every
             // start, release builds too, and after the reseed so no catalog row

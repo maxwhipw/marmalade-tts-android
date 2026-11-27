@@ -89,6 +89,14 @@ open class SettingsRepository internal constructor(
     }
 
     /**
+     * The stored default voice ID, null when the user never picked one.
+     * 1.3.x stored nothing until then and meant Kitten's Bella; the
+     * screen-reader grace period's decision needs to tell that apart from
+     * a stored choice ([ScreenReaderGrace.defaultVoiceAtUpdate]).
+     */
+    open val storedDefaultVoiceId: Flow<String?> = dataStore.data.map { prefs -> prefs[KEY_DEFAULT_VOICE_ID] }
+
+    /**
      * Persists [id] as the new default voice. Suspending because DataStore's
      * edit is async; callers should run from a coroutine scope.
      */
