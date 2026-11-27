@@ -101,10 +101,15 @@ object ScreenReaderGrace {
         else -> null
     }
 
-    /** The Pocket engine that speaks [language], or null (Mandarin has none). */
+    /**
+     * The Pocket engine that speaks [language], or null (Mandarin has none;
+     * a hidden language's, Hindi's in 1.4.0, doesn't count: nothing would
+     * move onto it, [HiddenLanguages]).
+     */
     fun pocketEngineFor(language: String): String? =
         if (language == "en") PocketVoiceCatalog.ENGINE
         else PocketLanguages.all.firstOrNull { it.languageTag.substringBefore('-') == language }?.engine
+            ?.takeIf { !HiddenLanguages.hidesEngine(it) }
 
     /**
      * The voice the default voice names for the decision: the stored one,

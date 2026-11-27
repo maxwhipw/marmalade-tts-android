@@ -67,6 +67,8 @@ class ScreenReaderGraceTest {
         assertEquals(PocketVoiceCatalog.ENGINE, ScreenReaderGrace.pocketEngineFor("en"))
         assertEquals(PocketLanguages.PORTUGUESE.engine, ScreenReaderGrace.pocketEngineFor("pt"))
         assertNull(ScreenReaderGrace.pocketEngineFor("zh"))
+        // Pocket Hindi is hidden in 1.4.0 (#264): it doesn't count as having Pocket.
+        assertNull(ScreenReaderGrace.pocketEngineFor("hi"))
     }
 
     @Test
