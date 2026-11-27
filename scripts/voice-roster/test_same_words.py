@@ -50,8 +50,16 @@ class SweepTest(unittest.TestCase):
         self.assertEqual(SW.sweep_sets("en"), [])
         self.assertEqual(SW.sweep_sets("ja", "kurage"), ["max-asked"])
         self.assertEqual(SW.sweep_sets("es", "kurage"), ["spanish", "max-asked"])
-        self.assertEqual(SW.sweep_sets(None, "max-b2-26"), ["max-asked"])  # a character card (Max, 2026-11-21)
         self.assertEqual(SW.sweep_sets("de", "ramone"), [])
+
+    def test_a_character_take_asks_for_the_sweep_in_characters_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "take.wav").write_bytes(b"x")
+            chars = [{"key": f"c{n}", "name": f"C{n}", "native": "ja", "audio": {"original": "take.wav"}} for n in (1, 2)]
+            chars[0]["sweep"] = "max-asked"
+            out = SW.character_entries(chars, tmp, "/in", ENGINES, {})
+        self.assertEqual([e["sets"] for e in out], [["max-asked"], []])
+        self.assertEqual(out[0]["temperatures"], list(SW.SWEEP))
         sw = SW.shortlist_sweep([SW.entry("kerstin", "app", "K", "de", "de", {}, ENGINES, None),
                                  SW.entry("kerstin~pair1", "app", "K", "de", "de", {}, ENGINES, None),
                                  SW.entry("rita", "app", "R", "es", "es", {}, ENGINES, None, sets=SW.sweep_sets("es"))],

@@ -15,7 +15,7 @@ import re
 import sys
 from pathlib import Path
 
-GOOGLE = "build-host:~/datasets/voice/google-crowdsourced-latin-american-spanish/"
+GOOGLE = "~/datasets/voice/google-crowdsourced-latin-american-spanish/"   # after data-curator's "<host>:"
 
 
 def main(results, latents_kt, candidates, sha_file):
@@ -31,10 +31,11 @@ def main(results, latents_kt, candidates, sha_file):
            for v in women + men]
     sha = {line.split()[1]: line.split()[0] for line in Path(sha_file).read_text().splitlines() if line.strip()}
     for row in csv.DictReader(open(candidates, encoding="utf-8"), delimiter="\t"):
-        if row["clip_path"].startswith(GOOGLE):
-            name = row["clip_path"].rsplit("/", 1)[1]
+        path = row["clip_path"].partition(":")[2]
+        if path.startswith(GOOGLE):
+            name = path.rsplit("/", 1)[1]
             out.append({"key": "g_" + row["key"], "gender": row["gender"], "group": "google-es", "language": "es",
-                        "latent": None, "clip": {"path": row["clip_path"], "sha256": sha[name]}})
+                        "latent": None, "clip": {"path": "build-host:" + path, "sha256": sha[name]}})
     json.dump(out, sys.stdout, indent=1)
 
 
