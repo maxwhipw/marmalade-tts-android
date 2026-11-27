@@ -424,9 +424,10 @@ class RetiredEnginesTest {
         val vctkWomen = allRetirements.filterKeys { it.substringAfter(':') in PocketVoiceCatalog.VCTK_VOICE_KEYS }
         // English Pocket, small Pocket (#219) and the Kyutai languages.
         assertEquals(3 * (2 + PocketLanguages.all.count { it.ownVoices.isEmpty() }), vctkWomen.size)
-        // #259: an engine with no woman of its own takes its default, a man, until it has one (Portuguese today).
+        // #259: an engine with no woman of its own takes its default, a man, until it has one (Portuguese today,
+        // and German, which offers only Thorsten in 1.4.0, #261).
         val noWoman = SharedVoices.engines.filter { e -> SharedVoices.forEngine(e).none { it.gender == "female" } }
-        assertEquals(listOf(PocketLanguages.PORTUGUESE.engine), noWoman)
+        assertEquals(listOf(PocketLanguages.GERMAN.engine, PocketLanguages.PORTUGUESE.engine), noWoman)
         val ownLanguageWomen = allRetirements.filterKeys { it in SharedVoices.ownLanguageRetirements && genderOf(it) == "female" }
         for ((from, retirement) in kokoroWomen + kittenWomen + vctkWomen + ownLanguageWomen) {
             for (to in listOf(retirement.target) + retirement.fallbacks) {

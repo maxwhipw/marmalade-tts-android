@@ -135,7 +135,10 @@ class SharedVoicesTest {
     fun `each engine offers exactly the voices recorded in its language (#259)`() {
         for (engine in SharedVoices.engines) {
             val language = SharedVoices.languageOf(engine)
-            assertEquals(engine, SharedVoices.all.filter { it.language == language }.map { it.key }.toSet(), keys(engine).toSet())
+            // Except those its language holds back for now (#261: German offers only Thorsten).
+            val only = PocketLanguages.ONLY_VOICE_KEYS[language]
+            val own = SharedVoices.all.filter { it.language == language && (only == null || it.key in only) }
+            assertEquals(engine, own.map { it.key }.toSet(), keys(engine).toSet())
         }
         // Rita, a Spanish speaker, is Spanish Pocket's; Ramone, recorded in English with a German accent, English Pocket's.
         assertTrue("rita" in keys(PocketLanguages.SPANISH.engine))
