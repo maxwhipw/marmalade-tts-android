@@ -259,7 +259,8 @@ This attribution is also recorded in [`../CREDITS.md`](../CREDITS.md).
 
 Two Pocket models trained by others, in the same bundle layout and run by
 the same app code, each with consented voices of its own (none of English
-Pocket's). Downloaded like the others (release `v32`,
+Pocket's). Hindi is not offered in 1.4.0 (#264): it waits on more consented
+voices and a better model. Downloaded like the others (release `v32`,
 `pocket-tts-hi-v2026_09.tar.gz` and `pocket-tts-ja-v2026_10.tar.gz`, into
 `${filesDir}/engines/pocket-tts-hi/` and `pocket-tts-ja/`).
 
