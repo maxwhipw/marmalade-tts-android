@@ -60,7 +60,7 @@ converted, so CC-BY-4.0 is the licence that governs them.
   ships, as a plain array (`speaker_proj.npy`); the rest of the encoder
   is left out.
 
-### Language bundles (French, Spanish, Portuguese, Italian, Dutch; German up to 1.3.x)
+### Language bundles (French, Spanish, Portuguese, Italian, Dutch)
 
 - **Files per bundle:** the same names as the English bundle. From the
   language's own checkpoint: `flow_lm_main_int8_dyncache.onnx`,
