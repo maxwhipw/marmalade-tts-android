@@ -15,8 +15,8 @@ class EngineDownloadRouteTest {
         assertEquals("$base/${PocketBundleReleases.TAG}/${release.file}", EngineDownloadRoute.resolve(pocket, base))
         // A trailing slash on the base doesn't double up.
         assertEquals("$base/${PocketBundleReleases.TAG}/${release.file}", EngineDownloadRoute.resolve(pocket, "$base/"))
-        // Every engine and voice pack the catalogs know, all flavours and
-        // developer mode included, moves under the base.
+        // Every catalog entry, all flavours and developer mode included (Small
+        // Pocket's selected size), moves under the base.
         val urls = EngineCatalog.all.map { it.archive.url } + VoicePackCatalog.all.map { it.archive.url }
         urls.forEach { url ->
             val tagAndFile = url.removePrefix(EngineDownloadRoute.ENGINES_RELEASES)
