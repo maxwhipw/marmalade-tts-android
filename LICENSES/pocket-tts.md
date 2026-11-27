@@ -9,7 +9,7 @@ the onboarding wizard or Settings → Engines. The language engines
 (German, French, Spanish, Portuguese, Italian, Dutch) download the same
 way, one bundle each (release `v30`, `pocket-tts-<code>-v2026_10.tar.gz`,
 into `${filesDir}/engines/pocket-tts-<code>/`); see "Language bundles"
-below. The community Hindi and Japanese models do too (release `v32`, not
+below (German moves to a fine-tune in 1.4.0: "German, fine-tuned"). The community Hindi and Japanese models do too (release `v32`, not
 uploaded yet); see section 4.
 
 Three upstream projects contribute to the downloaded bundle. **None of
@@ -53,7 +53,7 @@ converted, so CC-BY-4.0 is the licence that governs them.
   decoder's cache length is made a variable dimension (`*_dyncache`), with
   the weights unchanged.
 
-### Language bundles (German, French, Spanish, Portuguese, Italian, Dutch)
+### Language bundles (French, Spanish, Portuguese, Italian, Dutch; German up to 1.3.x)
 
 - **Files per bundle:** the same names as the English bundle. From the
   language's own checkpoint: `flow_lm_main_int8_dyncache.onnx`,
@@ -76,13 +76,41 @@ converted, so CC-BY-4.0 is the licence that governs them.
 - **Changes made:** as for the English bundle (converted to ONNX with
   the same exporter, the main transformer quantized to 8-bit, cache
   length made a variable dimension); the English bundle's Mimi graphs
-  stand in for the language's identical codec. `bundle.json` adds the
+  stand in for the language's identical codec (the decoder graph also
+  carries English Pocket's latent statistics, `emb_mean`/`emb_std`, in
+  place of the language's own). `bundle.json` adds the
   language config's character rewrites and semicolon rule
   (`replace_characters`, `remove_semicolons`, from Kyutai's MIT
   `pocket_tts/config/<language>.yaml`).
 - **Voices:** the English bundle's ten WAVs, unchanged, with their
   embeddings made through the language's encoder (section 2 applies to
   every bundle).
+
+### German, fine-tuned (1.4.0, engines release v35, `pocket-tts-de-v2026_11c.tar.gz`)
+
+- **Model:** Kyutai's 6-layer `german` checkpoint (as above, sha256
+  `9fe42605…`), fine-tuned by Marmalade (data-curator #192, run 2,
+  step 1,000, the EMA weights) with Kyutai's training code (MIT). The
+  flow head and the Mimi codec were frozen; the main transformer, text
+  embeddings, BOS, end-of-speech head and speaker projection changed.
+- **Training data:** Thorsten-Voice by Thorsten Müller
+  (https://huggingface.co/datasets/Thorsten-Voice/TV-44kHz-Full, neutral
+  sets, **CC0-1.0**), about 30 % of the rows; CML-TTS German (Oliveira et
+  al., 2023, https://github.com/freds0/CML-TTS-Dataset, **CC-BY-4.0**;
+  LibriVox readings underneath), about 70 %, as multi-speaker replay. The
+  voice prompts during training were encoded with Silencio-2's Mimi
+  encoder (BlueRoseLabs/Silencio-2, CC-BY-4.0), which equals the encoder
+  the APK's voice latents come from; no encoder ships.
+- **License:** **CC-BY-4.0** (the fine-tune is an adaptation of Kyutai's
+  CC-BY-4.0 weights).
+- **Attribution:** "Pocket TTS" by Kyutai,
+  https://huggingface.co/kyutai/pocket-tts, licensed CC-BY-4.0;
+  fine-tuned by Marmalade on Thorsten-Voice recordings by Thorsten
+  Müller (CC0) and CML-TTS (Oliveira et al., 2023, CC BY 4.0).
+- **Changes made:** as for the other language bundles, except that the
+  decoder is this export's own (`mimi_decoder_dyncache.onnx`): its codec
+  weights are the English bundle's, and it carries the German model's own
+  latent statistics, which the other language bundles take from English.
 
 ### Code (MIT)
 

@@ -235,7 +235,7 @@ class TtsLocalesTest {
         // In its first voice: a speaker of the language (#175).
         assertEquals(german.first().id, TtsLocales.defaultVoiceFor("deu", "DEU", voices)?.id)
         assertEquals(french.first().id, TtsLocales.defaultVoiceFor("fr", null, voices)?.id)
-        assertEquals("pocket-tts-de:kerstin", TtsLocales.defaultVoiceFor("de", null, voices, "kerstin")?.id)
+        assertEquals(french[1].id, TtsLocales.defaultVoiceFor("fr", null, voices, french[1].id.substringAfter(':'))?.id)
         // Another engine's voice answers when the language's Pocket isn't installed.
         assertEquals(cloudFrench.id, TtsLocales.defaultVoiceFor("fr", "FR", voices - french.toSet())?.id)
     }

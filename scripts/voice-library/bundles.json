@@ -1,10 +1,10 @@
 {
   "pocket-tts-de": {
-    "archive": "pocket-tts-de-v2026_11b.tar.gz",
-    "sha256": "83587c5959f321e4c0794edbbec31568c98c0b357fab8838c2dec002ce0f4ef0",
-    "size": 88399963,
-    "installed": 173472674,
-    "speaker_projection_sha256": "24421af779fbdf6c18309c7ea1d83ab097c00bfc92a55b58254836adb74de718"
+    "archive": "pocket-tts-de-v2026_11c.tar.gz",
+    "sha256": "8f8e8479910ca140b412f9407a47a556cdabb231a98e488055e019b3d5cfa45d",
+    "size": 96016649,
+    "installed": 173472800,
+    "speaker_projection_sha256": "58e2d54d1f23597f140ee04927b97f19fbcb88f52f0d00c6dddea63f52a1d5bd"
   },
   "pocket-tts-en": {
     "archive": "pocket-tts-en-v2026_11b.tar.gz",

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""#258: a v35-layout Japanese Pocket download from a fresh ONNX export, built the way the shipped one was, and a
-per-component diff against the shipped download.
+"""#258, #261: a v35-layout Pocket language download from a fresh ONNX export, built the way the shipped one was, and
+a per-component diff against the shipped download. Japanese (#258) and German (#261, scripts/pocket-de-finetune/).
 
 The shipped pocket-tts-ja (engines v35, pocket-tts-ja-v2026_11b) came from #172's build_bundle.py (main: every
 MatMul dynamic int8, then edit_cache.py main; decoder: the export's own Japanese Mimi decoder through
@@ -10,7 +10,12 @@ edit_cache.py mimi; flow head, text conditioner, BOS, tokenizer: the export's fi
 
   flow_lm_main_int8_dyncache.onnx  quantize_dynamic(MatMul, QInt8, every MatMul) of the shape-inferred export,
                                    then edit_cache.py main
-  mimi_decoder_dyncache.onnx       edit_cache.py mimi on the export's decoder
+  mimi_decoder_dyncache.onnx       edit_cache.py mimi on the export's decoder; with --decoder-ref, that file copied
+                                   (the shipped German: v27's decoder, byte for byte, as #68 built it), after checking
+                                   that its codec weights are the export's. The decoder graph also carries the flow
+                                   model's latent statistics (emb_mean, emb_std: latent * std + mean before Mimi);
+                                   those may differ (#261: v27's are English Pocket's, German's own differ by up to
+                                   0.27), and diff.json records by how much
   flow_lm_flow.onnx text_conditioner.onnx bos_before_voice.npy tokenizer.model   the export's, copied
   speaker_proj.npy                 build_latents.projection of the export's mimi_encoder; the encoder's other
                                    weights must equal --encoder-ref's (so the APK's shared latents still apply)
@@ -18,12 +23,13 @@ edit_cache.py mimi; flow head, text conditioner, BOS, tokenizer: the export's fi
                                    export's state manifests)
   NOTICE.md                        the shipped one, or with --model-credit, its model line rewritten
 
-With --name pocket-tts-ja and no --model-credit, a takuma104 export must rebuild the shipped archive byte for
-byte (the recipe check). diff.json: per file, byte equality with the shipped download, and for ONNX/npy files
+With --name set to the shipped root (pocket-tts-ja, pocket-tts-de) and no --model-credit, an export of the shipped
+weights must rebuild the shipped archive byte for byte (the recipe check). diff.json: per file, byte equality with the shipped download, and for ONNX/npy files
 how many weights differ and by how much.
 
 usage: build_bundle.py --export DIR --shipped DIR --out DIR --name NAME --edit-cache edit_cache.py
-                       [--encoder-ref enc.onnx] [--model-credit TEXT]
+                       [--encoder-ref enc.onnx] [--decoder-ref mimi_decoder_dyncache.onnx] [--model-credit TEXT]
+                       [--archive FILE.tar.gz]   (default <name>.tar.gz; the archive's root dir is always <name>)
 needs: onnx, onnxruntime 1.28.0, numpy (the exporter venv); scripts/voice-library on the path (build_latents)
 """
 import argparse
@@ -44,6 +50,7 @@ sys.path.insert(0, str(HERE.parent / "voice-library"))
 from build_latents import fingerprint, projection  # noqa: E402
 
 COPIED = ["flow_lm_flow.onnx", "text_conditioner.onnx", "bos_before_voice.npy", "tokenizer.model"]
+LATENT_STATS = ("emb_mean", "emb_std")   # the flow model's, baked into the decoder graph
 MAIN, DEC, PROJ = "flow_lm_main_int8_dyncache.onnx", "mimi_decoder_dyncache.onnx", "speaker_proj.npy"
 
 
@@ -88,7 +95,9 @@ def main():
     ap.add_argument("--name", required=True)
     ap.add_argument("--edit-cache", type=Path, required=True)
     ap.add_argument("--encoder-ref", type=Path)
+    ap.add_argument("--decoder-ref", type=Path)
     ap.add_argument("--model-credit")
+    ap.add_argument("--archive")
     a = ap.parse_args()
     py = sys.executable
     out = a.out / a.name
@@ -109,7 +118,17 @@ def main():
     subprocess.run([py, str(a.edit_cache), "main", str(q), str(out / MAIN)], check=True)
     n_int8 = sum(n.op_type == "MatMulInteger" for n in onnx.load(str(out / MAIN)).graph.node)
     check(n_int8 == 26, f"expected 26 int8 MatMuls (12 MLP + 14 attention/projections), got {n_int8}")
-    subprocess.run([py, str(a.edit_cache), "mimi", str(a.export / "mimi_decoder.onnx"), str(out / DEC)], check=True)
+    latent_stats = None
+    if a.decoder_ref:
+        export_dec, ref_dec = weights(a.export / "mimi_decoder.onnx"), weights(a.decoder_ref)
+        codec = lambda w: sorted(hashlib.sha256(v.tobytes()).hexdigest() for k, v in w.items()  # noqa: E731
+                                 if v.dtype == np.float32 and k not in LATENT_STATS)
+        check(codec(export_dec) == codec(ref_dec), "the export's decoder weights differ from --decoder-ref's: not the same codec")
+        latent_stats = {k: float(np.abs(export_dec[k] - ref_dec[k]).max()) for k in LATENT_STATS}
+        print("--decoder-ref: same codec; latent stats max |export - ref|:", latent_stats)
+        shutil.copy2(a.decoder_ref, out / DEC)
+    else:
+        subprocess.run([py, str(a.edit_cache), "mimi", str(a.export / "mimi_decoder.onnx"), str(out / DEC)], check=True)
     for f in COPIED:
         shutil.copy2(a.export / f, out / f)
 
@@ -133,13 +152,14 @@ def main():
         lines = notice.split("\n")
         i = next(n for n, l in enumerate(lines) if l.startswith("- Model weights"))
         lines[i] = f"- Model weights (`{spec['bundle_name']}`): {a.model_credit} Licence: CC BY 4.0"
-        notice = "\n".join(lines).replace("# pocket-tts-ja\n", f"# {a.name}\n", 1)
+        lines[0] = f"# {a.name}"
+        notice = "\n".join(lines)
     (out / "NOTICE.md").write_text(notice)
     check(sorted(p.name for p in out.iterdir()) == sorted(p.name for p in a.shipped.iterdir()),
           "the file list differs from the shipped download")
 
     diff = {f.name: compare(f, a.shipped / f.name) for f in sorted(out.iterdir())}
-    archive = a.out / f"{a.name}.tar.gz"
+    archive = a.out / (a.archive or f"{a.name}.tar.gz")
     tar = subprocess.Popen(["tar", "--sort=name", "--owner=0", "--group=0", "--numeric-owner", "--mtime=@0",
                             "-C", str(a.out), "-cf", "-", a.name], stdout=subprocess.PIPE)
     with open(archive, "wb") as f:
@@ -149,9 +169,10 @@ def main():
     result = {"archive": archive.name, "sha256": sha256(archive), "size": archive.stat().st_size,
               "installed": sum(p.stat().st_size for p in out.iterdir()),
               "speaker_projection_sha256": hashlib.sha256(w.astype("<f4").tobytes()).hexdigest(),
-              "int8_matmuls": n_int8, "files": diff}
-    (a.out / f"{a.name}.diff.json").write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n")
-    (a.out / f"{a.name}.tar.gz.sha256").write_text(f"{result['sha256']}  {archive.name}\n")
+              "int8_matmuls": n_int8, "decoder_ref_latent_stats_diff": latent_stats, "files": diff}
+    stem = archive.name.removesuffix(".tar.gz")
+    (a.out / f"{stem}.diff.json").write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n")
+    (a.out / f"{archive.name}.sha256").write_text(f"{result['sha256']}  {archive.name}\n")
     for name, r in diff.items():
         state = "same bytes" if r["bytes_equal"] else "CHANGED " + json.dumps({k: v for k, v in r.items() if k not in ("bytes_equal", "sha256", "largest")})
         print(f"{name:34s} {state}")

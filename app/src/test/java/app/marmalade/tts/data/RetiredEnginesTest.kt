@@ -424,9 +424,10 @@ class RetiredEnginesTest {
         val vctkWomen = allRetirements.filterKeys { it.substringAfter(':') in PocketVoiceCatalog.VCTK_VOICE_KEYS }
         // English Pocket, small Pocket (#219) and the Kyutai languages.
         assertEquals(3 * (2 + PocketLanguages.all.count { it.ownVoices.isEmpty() }), vctkWomen.size)
-        // #259: an engine with no woman of its own takes its default, a man, until it has one (Portuguese today).
+        // #259: an engine with no woman of its own takes its default, a man, until it has one (Portuguese today,
+        // and German, which offers only Thorsten in 1.4.0, #261).
         val noWoman = SharedVoices.engines.filter { e -> SharedVoices.forEngine(e).none { it.gender == "female" } }
-        assertEquals(listOf(PocketLanguages.PORTUGUESE.engine), noWoman)
+        assertEquals(listOf(PocketLanguages.GERMAN.engine, PocketLanguages.PORTUGUESE.engine), noWoman)
         val ownLanguageWomen = allRetirements.filterKeys { it in SharedVoices.ownLanguageRetirements && genderOf(it) == "female" }
         for ((from, retirement) in kokoroWomen + kittenWomen + vctkWomen + ownLanguageWomen) {
             for (to in listOf(retirement.target) + retirement.fallbacks) {
@@ -761,9 +762,10 @@ class RetiredEnginesTest {
         // Pocket installed, Mary's files absent: Jenny.
         val noMary = resolveRetirements(allRetirements) { it != mary }
         assertEquals(PocketVoiceCatalog.voiceId("jenny"), noMary[azelma])
-        // German Pocket offers no Mary (#259): its one woman, Kerstin, who has no fallback but waits.
-        assertEquals(german.voiceId("kerstin"), noMary[german.voiceId("azelma")])
-        assertEquals(german.voiceId("kerstin"), resolveRetirements(allRetirements) { false }[german.voiceId("azelma")])
+        // German Pocket offers no Mary (#259) and, in 1.4.0, no woman at all (#261: Thorsten only): its
+        // default, Thorsten, who has no fallback but waits.
+        assertEquals(german.voiceId("thorsten"), noMary[german.voiceId("azelma")])
+        assertEquals(german.voiceId("thorsten"), resolveRetirements(allRetirements) { false }[german.voiceId("azelma")])
         // v21 (Alba and Javert only): the alias waits on Mary.
         assertEquals(mary, resolveRetirements(allRetirements) { it in v21 }[azelma])
         // A current install keeps the targets, and so does one with nothing installed.

@@ -16,7 +16,7 @@ internal object PocketBundleReleases {
     const val TAG: String = "v35"
 
     val byRoot: Map<String, PocketBundleRelease> = mapOf(
-        "pocket-tts-de" to PocketBundleRelease("pocket-tts-de-v2026_11b.tar.gz", "83587c5959f321e4c0794edbbec31568c98c0b357fab8838c2dec002ce0f4ef0", 88399963L, 173472674L),
+        "pocket-tts-de" to PocketBundleRelease("pocket-tts-de-v2026_11c.tar.gz", "8f8e8479910ca140b412f9407a47a556cdabb231a98e488055e019b3d5cfa45d", 96016649L, 173472800L),
         "pocket-tts-en" to PocketBundleRelease("pocket-tts-en-v2026_11b.tar.gz", "4570818bffebdb0f868b19d8b5903c4200bc8b5b2dd14afa1c06dd46091d02f9", 90726669L, 173471462L),
         "pocket-tts-es" to PocketBundleRelease("pocket-tts-es-v2026_11b.tar.gz", "d1dfb868339dfaf6e8fea6523285b02ef2f57bc9d8505cf59df2c18475e5bbd9", 89168844L, 173473406L),
         "pocket-tts-fr" to PocketBundleRelease("pocket-tts-fr-v2026_11b.tar.gz", "15b2c7d51c93bd54b571f85abc16b06b1e3510740d85e4a95e6b4452a3d71a7e", 87843292L, 173473015L),

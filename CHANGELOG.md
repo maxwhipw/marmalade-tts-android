@@ -28,6 +28,12 @@ are still under review, so the final voice set is settled before release.
   ("Bonjour.", "Cuidado!") is read on its own: read together with the next
   sentence, French voices often skipped it and Portuguese voices often stopped
   right after it (#195).
+- **A new German engine trained on Thorsten's voice** (#261): Pocket TTS
+  German is now Kyutai's German model fine-tuned on Thorsten Müller's
+  Thorsten-Voice recordings (CC0), with German CML-TTS readings mixed in to
+  keep it general, and offers only the Thorsten voice for now; the other
+  German voices come later. An alias on another German voice moves to
+  Thorsten. The download is about 96 MB.
 - **Each voice in its own language** (#175, #259): English Pocket and the
   eight Pocket languages draw on one set of consented voices, and each voice
   is offered only by the engine of the language it was recorded in, so it

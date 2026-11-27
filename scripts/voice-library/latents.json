@@ -15,8 +15,8 @@
   "checked_against": {
     "pocket-tts-de": {
       "weights": "german",
-      "projection_sha256": "24421af779fbdf6c18309c7ea1d83ab097c00bfc92a55b58254836adb74de718",
-      "worst_relative_difference": 3.525189242736815e-07
+      "projection_sha256": "58e2d54d1f23597f140ee04927b97f19fbcb88f52f0d00c6dddea63f52a1d5bd",
+      "worst_relative_difference": 0.0
     },
     "pocket-tts-en": {
       "weights": "english_2026-09",

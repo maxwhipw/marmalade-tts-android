@@ -103,10 +103,12 @@ class PocketEngineInstallCheckTest {
         try {
             layOutV35(dir)
             val settings = SettingsRepository(NoOpPreferencesDataStore)
-            // German Pocket's own woman: Mary is English Pocket's alone (#259).
-            assertEquals("kerstin", PocketEngine(ctx, settings, german).voiceToRender("$german:eponine"))
+            // Mary is English Pocket's alone (#259), and German offers no woman in 1.4.0 (#261): its default.
+            assertEquals("thorsten", PocketEngine(ctx, settings, german).voiceToRender("$german:eponine"))
             // And a voice of another language, as the retirement that moves its aliases (#259).
-            assertEquals("kerstin", PocketEngine(ctx, settings, german).voiceToRender("$german:mary"))
+            assertEquals("thorsten", PocketEngine(ctx, settings, german).voiceToRender("$german:mary"))
+            // And a German voice German holds back for now (#261).
+            assertEquals("thorsten", PocketEngine(ctx, settings, german).voiceToRender("$german:kerstin"))
             assertEquals("thorsten", PocketEngine(ctx, settings, german).voiceToRender("$german:ramone"))
         } finally {
             dir.deleteRecursively()

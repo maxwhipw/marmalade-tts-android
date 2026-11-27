@@ -66,6 +66,17 @@ def pocket_releases(src):
         r'"(pocket-tts-[a-z]{2})" to PocketBundleRelease\("([^"]+)", "([0-9a-f]{64})"', src)}
 
 
+def only_voice_keys(src):
+    """language -> the only voice keys its engine offers for now, from PocketLanguages.kt's ONLY_VOICE_KEYS (#261)."""
+    table = re.search(r"ONLY_VOICE_KEYS: Map<String, Set<String>> =(.*?)(?:\n\s*\n|\Z)", src, re.S)  # to the blank line: any layout, emptyMap() too
+    if table is None:
+        raise SystemExit("PocketLanguages.kt has no ONLY_VOICE_KEYS table")
+    return {m[0]: set(re.findall(r'"(\w+)"', m[1])) for m in re.findall(r'"(\w+)" to setOf\(([^)]*)\)', table.group(1))}
+
+
+ONLY_VOICE_KEYS = only_voice_keys((KOTLIN / "data/PocketLanguages.kt").read_text())
+
+
 def small_pocket(src):
     """(size id, label, archive file, sha256) of SmallPocket.SIZE, from SmallPocket.kt."""
     size = re.search(r'const val SIZE: String = "(\w+)"', src).group(1)
@@ -189,13 +200,15 @@ def build_voices(library, config, latents, manifests, names, langs):
 
 def offered(voice, engine, config):
     """Does the app offer this voice on this engine today (SharedVoices.forEngine, SmallPocket.voices)? Only
-    the engine of the language its clip is recorded in (#259, the app's SharedVoices.offers), and no withheld voice."""
+    the engine of the language its clip is recorded in (#259, the app's SharedVoices.offers), unless that language
+    offers only some of its voices for now (#261, ONLY_VOICE_KEYS: German, Thorsten alone), and no withheld voice."""
     if voice["key"] in config.get("withheld", {}):
         return False
     if engine["id"] == "en-small":
         # English Pocket's offered voices that have a shared latent.
         return bool(voice["latent"]) and offered(voice, {"id": "en", "engine": "pocket-tts-en", "lang": "en"}, config)
-    return voice["language"] == engine["lang"]
+    only = ONLY_VOICE_KEYS.get(engine["lang"])
+    return voice["language"] == engine["lang"] and (only is None or voice["key"] in only)
 
 
 # -- engines -----------------------------------------------------------------------------------------
