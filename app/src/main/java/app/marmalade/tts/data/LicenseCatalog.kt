@@ -514,6 +514,19 @@ object LicenseCatalog {
             textAsset = "pocket.txt",
         ),
         Component(
+            key = "pocket-small-weights",
+            name = "Small Pocket (Kyutai) — model weights",
+            role = "Small English neural voice model (F-Droid build, developer mode only)",
+            shipsIn = "Engine bundle",
+            licenseId = "CC-BY-4.0",
+            copyright = listOf(
+                "\"Pocket TTS\" by Kyutai (https://huggingface.co/kyutai/pocket-tts)",
+            ),
+            note = "Kyutai's english_7m_2026-10 model from " +
+                "kyutai/pocket-tts-without-voice-cloning (revision a7056f50), " +
+                "converted to ONNX. The model code is MIT (previous entry).",
+        ),
+        Component(
             key = "pocket-voices-ccby",
             name = "Pocket TTS voice Alba (CC-BY-4.0)", role = "Reference voice prompt",
             shipsIn = POCKET_VOICE_SHIPS_IN,
