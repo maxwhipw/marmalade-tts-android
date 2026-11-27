@@ -134,9 +134,9 @@ are still under review, so the final voice set is settled before release.
   treble on Pocket German and plays at the same loudness as the other voices.
 - **Pocket voices come with the app, and Pocket downloads are about 50 MB
   smaller** (#203): every Pocket voice now ships inside the app as one small
-  file shared by all Pocket languages (75 voices, about 1.2 MB together), and
+  file shared by all Pocket languages (about 1.1 MB for all of them), and
   a language's download carries only the part of its model that turns those
-  into its voices. English Pocket's download goes from 118 MB to 91 MB, and
+  into its voices. English Pocket's download goes from 118 MB to 91 MB, German's is 96 MB (#261), and
   the language downloads are 88 to 91 MB (Hindi 119 MB). A new or changed
   voice comes with an app update and never needs a new download. Nothing is
   computed on the phone before a voice first speaks, and Pocket no longer
@@ -152,10 +152,9 @@ are still under review, so the final voice set is settled before release.
   filter before Pocket learns the voice from it. The old conversion averaged
   or straight-line interpolated samples, which took 1 to 5 dB off the
   recording between 6 and 10 kHz and folded sound above 12 kHz back into the
-  voice. The built-in voices were rebuilt with it, and a voice you clone from
-  your own recording gets the same treatment.
+  voice. The built-in voices were rebuilt with it.
 - **Voice previews start at once** (#204): the app now includes a short
-  recording of every voice saying its preview line (580 voices, about 3.7 MB),
+  recording of every voice saying its preview line (about 0.3 MB for all of them),
   made by the app itself and watermarked like all on-device speech. Previewing
   a voice whose engine is installed plays the recording instead of loading
   the engine. Voices without one (developer-mode voices, and the withheld
@@ -327,8 +326,7 @@ are still under review, so the final voice set is settled before release.
   "Hello, I'm …" in the app's language, so on an English phone Pocket TTS
   Hindi spelled the English out letter by letter and the Japanese and Chinese
   voices read English. Each language now has its own short line, in the
-  language the engine will speak (a French voice on Pocket TTS Spanish
-  previews in Spanish).
+  language the engine will speak.
 - **Other apps no longer see the retired Kokoro voices after the update**:
   on the first start after updating, the voice list the app gives other apps
   (screen readers, system settings) could still name Kokoro's voices for a

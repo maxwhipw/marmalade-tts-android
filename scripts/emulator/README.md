@@ -14,7 +14,7 @@ the Pixel 6a.
 
 ## Run it
 
-From marmalade (the script runs on the emulator host, piped over ssh):
+From the hub (the script runs on the emulator host, piped over ssh):
 
 ```bash
 ssh "$BUILD_HOST" 'bash -s' -- provision < scripts/emulator/emulator.sh   # once per host
@@ -35,8 +35,7 @@ ssh "$BUILD_HOST" 'bash -s' -- stop      < scripts/emulator/emulator.sh   # alwa
 ## Use it
 
 Use the build machine's adb: `~/Android/Sdk/platform-tools/adb -s emulator-5580`.
-Build the APK on marmalade (`assembleFdroidDebug`, under the Gradle lock) and
-copy it over.
+Build the APK (`assembleFdroidDebug`) and copy it over.
 
 - **Install:** `adb install -r app-fdroid-debug.apk`. On first start the app
   seeds Kitten from its assets; nothing else is installed.

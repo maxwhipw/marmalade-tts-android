@@ -10,6 +10,8 @@ Reproduces app/src/main/assets/watermark/audioseal-gen16.onnx (#163):
     (audio/watermark/SincResampler.kt), so one model serves every engine rate;
   - stores the weights as fp16 with a Cast to fp32 in front of each (compute
     stays fp32; ORT folds the casts at load), when --fp16 is given;
+  - drops the exporter's stack traces (strip_traces.py: they name this
+    machine's files; ORT never reads them);
   - checks ORT against PyTorch on several lengths.
 
 Run in a throwaway venv (requirements.txt), CPU only:
@@ -28,6 +30,8 @@ import onnx
 import onnxruntime as ort
 import torch
 from onnx import TensorProto, helper, numpy_helper
+
+from strip_traces import strip
 
 REVISION = "3c19eba53390776cf2cc9ed5f6c9ac67ce72ecba"
 FILES = {
@@ -81,8 +85,10 @@ def export(module, path, outs):
     t = torch.export.Dim("T", min=320, max=16000 * 120)
     torch.onnx.export(module, (x,), path, dynamo=True, input_names=["audio"], output_names=outs,
                       dynamic_shapes={"audio": {2: t}}, opset_version=18)
-    # One self-contained file (the dynamo exporter may write external data).
+    # One self-contained file (the dynamo exporter may write external data), without the
+    # exporter's stack traces (they carry this machine's paths, #262).
     model = onnx.load(path, load_external_data=True)
+    strip(model)
     for f in os.listdir(os.path.dirname(path) or "."):
         if f.startswith(os.path.basename(path)) and f != os.path.basename(path):
             os.remove(os.path.join(os.path.dirname(path), f))

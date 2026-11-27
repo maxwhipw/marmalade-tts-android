@@ -248,7 +248,7 @@ $P scripts/clone-diagnosis/pull.py <roster lab>/results.json <copy of the roster
 # the controlled test: clear it with the heavy-work box's gatekeeper first (~2,640 renders, about an hour)
 $P scripts/clone-diagnosis/make_voices.py <roster results.json> app/.../PocketVoiceLatentsData.kt \
    ~/coding/data-curator/research/voice-search-candidates-2026-11.tsv google.sha > voices.json
-scripts/clone-diagnosis/crosstext.sh voices.json OUT     # then delete build-host:~/build/tts/c239-work
+scripts/clone-diagnosis/crosstext.sh voices.json OUT     # then delete ~/build/tts/c239-work on the box
 (cd scripts/clone-diagnosis && $P crosstext_report.py voices.json OUT --out report.json)
 $P -m unittest discover scripts/clone-diagnosis    # the measures on known cases
 ```

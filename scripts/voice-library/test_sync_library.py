@@ -21,7 +21,7 @@ def manifest(key="anna", record=RECORD):
     return {
         "key": key, "display_name_proposed": key.title(), "gender": "female", "language": "fr",
         "accent": "fr-FR", "credit": "Some TTS corpus, CC0", "licence": "CC0 1.0", "record": record,
-        "clip_path": f"build-host:~/datasets/voice/x/refs/{key}.wav", "sha256": SHA,
+        "clip_path": f"curator-box:~/datasets/voice/x/refs/{key}.wav", "sha256": SHA,
         "duration_s": 9.5, "status": "ready", "status_note": "",
     }
 
@@ -126,6 +126,18 @@ class SyncRunTest(SyncFixture):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("bert: no entry in library/consent.json", r.stderr)
         self.assertFalse(self.out.exists(), "nothing is written")
+
+    def test_library_json_names_the_build_host_neutrally(self):
+        r = self.sync([manifest("anna")], consent({"some-tts-corpus": {"confidence": "high"}}))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(self.out.read_text())["voices"][0]["clip_path"],
+                         "build-host:~/datasets/voice/x/refs/anna.wav")
+
+    def test_a_clip_path_with_no_host_stops_the_sync(self):
+        r = self.sync([{**manifest("anna"), "clip_path": "/local/anna.wav"}],
+                      consent({"some-tts-corpus": {"confidence": "high"}}))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("anna: clip_path '/local/anna.wav'", r.stderr)
 
     def test_a_voice_that_isnt_ready_needs_no_entry(self):
         pending = {**manifest("bert", "records/datasets/no-entry.md"), "status": "pending-max"}
@@ -310,7 +322,7 @@ class RecordingOverridesTest(SyncFixture):
         r = self.sync([manifest("anna")], CONSENTED, "--keep-keys", "--update-recordings")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn(f"recording changed: anna {PIN_SHA[:12]} -> {SHA[:12]}, "
-                      f"{self.PIN['clip_path']} -> {manifest()['clip_path']}", r.stdout)
+                      f"{self.PIN['clip_path']} -> build-host:~/datasets/voice/x/refs/anna.wav", r.stdout)
 
     def test_a_pin_for_a_voice_the_sync_doesnt_ship_stops_it(self):
         self.configure(recording_overrides={"zed": self.PIN})

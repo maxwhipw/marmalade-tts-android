@@ -12,11 +12,11 @@
 #         data-curator's library/heldout.tsv and research/voice-search-candidates-2026-11.tsv; the results into LAB/native-voices-lab/same-words.json + same-words/.
 # SAME_WORDS_NO_LOCK=1: skip the box's shared heavy-job lock, only when the gatekeeper says a small job may.
 # Remote: WORK (scratch: venv, downloads, character takes; delete after) and the roster's CACHE (keep it).
-# Max's character takes and the donors' audio stay in-house: the box, the hub's gitignored lab folder.
+# The character takes and the donors' audio stay in-house: the box, the hub's gitignored lab folder.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
-HOST=${VOICE_ROSTER_HOST:-build-host}
+HOST=${VOICE_ROSTER_HOST:-${BUILD_HOST:?set BUILD_HOST to the heavy-work box ssh name}}
 WORK=${SAME_WORDS_WORK:-build/tts/c231-work}                # relative to the remote home; scratch
 CACHE=${VOICE_ROSTER_CACHE:-build/tts/voice-roster-cache}
 LOCAL=${VOICE_ROSTER_LOCAL:-$HOME/.cache/voice-roster}

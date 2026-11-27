@@ -27,14 +27,14 @@
 Offline TTS engine for Android. Compose UI on top of ONNX Runtime
 (each engine's graphs run directly), ships engine models as downloadable plugins,
 registers itself as a system TTS service so any app can route through
-it. Sister project to `/home/max/coding/marmalade-tts-cli` (the
-desktop CLI ancestor) and `/home/max/coding/marmalade-android` (the
+it. Sister project to `~/coding/marmalade-tts-cli` (the
+desktop CLI ancestor) and `~/coding/marmalade-android` (the
 chat app whose visual identity was ported here).
 
 ## Build & run
 
 ```bash
-cd /home/max/coding/marmalade-tts-android
+cd ~/coding/marmalade-tts-android
 ./gradlew assembleDebug       # build only
 ./gradlew installDebug        # build + install on connected device
 ./gradlew test                # unit tests (Robolectric + JVM)
@@ -48,7 +48,7 @@ Unit tests run per flavor: `testFdroidDebugUnitTest` and
 `testPlayDebugUnitTest` must both pass. Test JVMs get
 `java.io.tmpdir = app/build/tmp/<task>/` (#47): Robolectric's ~200
 `robolectric-*` dirs per run, which a killed or starved JVM leaves
-behind, stay out of marmalade's shared `/tmp` tmpfs, and each run sweeps
+behind, stay out of the hub's shared `/tmp` tmpfs, and each run sweeps
 the previous run's leftovers. A fresh worktree has no
 `local.properties`: build with `ANDROID_HOME=$HOME/Android/Sdk`. There is
 no native code, CMake build or submodule since #235; `ndkVersion` stays
@@ -289,7 +289,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
 ("Marmalade TTS"), never per device or user.
 - `audio/watermark/Watermark.kt` — the Hilt singleton: loads
   `assets/watermark/audioseal-gen16.onnx` (30 MB, fp16 weights, fp32 compute;
-  export + SHA-256s in `tools/watermark/`) into a direct buffer (heap-backed
+  export + SHA-256s in `tools/watermark/`; the exporter's per-node stack
+  traces, with the export machine's paths, are stripped by
+  `strip_traces.py`, #262, and `WatermarkAssetTest` pins the file's sha) into a direct buffer (heap-backed
   on Android: the 30 MB sit on the Java heap until ORT has parsed them) on first use
   or `warmUpAsync` (EngineWarmup, when an engine warmed), frees it via
   `release` when an EngineResidency sweep keeps no engine. ONE thread of its
@@ -761,7 +763,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `~/coding/data-curator/library/`, needs a clean commit there and a
   `library/consent.json` entry for every ready voice it ships; writes the
   Kotlin, `scripts/voice-library/library.json` and
-  `LICENSES/pocket-voices.md`), then `build_latents.py` on the build
+  `LICENSES/pocket-voices.md`; #262: a clip path names its machine as
+  `build-host:~/…` in the repo, and the sync maps data-curator's own host
+  prefix to it, so the public tree names no host), then `build_latents.py` on the build
   machine (**since #203 the voices are the APK's latents**, see "Shared voice
   latents" below: each clip's sha256 checked against the manifest, VCTK
   refused, clips at any rate, resampled exactly like the app's former
@@ -942,8 +946,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   Whisper (ja, Kana-CER), Nemotron streaming (hi), ECAPA and WavLM similarity
   to the voice's own clip with a same-gender impostor margin and the gap from
   its own-language engine. `run.sh` rebuilds the lab (`docs/design/voice-roster-lab.html`,
-  gitignored); a cache keyed by voice, engine archive, model text, seed,
-  temperature and `cache.RENDERER_VERSION` (`build-host:~/build/tts/voice-roster-cache/`)
+  gitignored; it and the other hub-to-box scripts, `same_words.sh` and
+  `clone-diagnosis/*.sh`, ssh to `$BUILD_HOST`, which the repo doesn't name, #262); a cache keyed by voice, engine archive, model text, seed,
+  temperature and `cache.RENDERER_VERSION` (`~/build/tts/voice-roster-cache/` on the heavy-work box)
   makes a rerun render only new pairs. WavLM's scores sit close together (even
   in-language its own clip often ranks 2nd), so the lab gates identity on ECAPA
   by default and marks pairs where the two disagree. It also measures each
@@ -958,8 +963,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   and `same_words.py` drops such donors and candidates (the next same-words
   export shrinks the lab once: the shrink guard then needs
   `SAME_WORDS_ALLOW_SHRINK=1`). Not by status `blocked`: that mixes reasons,
-  and Max keeps likely-minor voices (Mary) visible, marked "sounds underage:
-  excluded" (2026-11-18; `docs/design/native-voices-lab/build.py`).
+  and Max keeps voices he ruled out (Mary) visible, marked excluded
+  (2026-11-18; `docs/design/native-voices-lab/build.py`).
   Tests: `python3 -m unittest discover scripts/voice-roster`.
   **Same-words clones** (#231, `same_words.sh` + `same_words.py` /
   `same_words_remote.py`, same cache): for every voice on the native voices lab

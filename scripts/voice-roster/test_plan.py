@@ -44,7 +44,7 @@ class VoicesTest(unittest.TestCase):
         cls.langs = P.language_blocks((P.KOTLIN / "data/PocketLanguages.kt").read_text())
         names = P.shared_names((P.KOTLIN / "data/VoiceLibraryData.kt").read_text())
         manifests = {"mary": {"status": "ready", "gender": "female", "accent": "en", "licence": "CC0 1.0"},
-                     "stephen": {"status": "blocked", "status_note": "Likely a minor", "gender": "male", "licence": "CC0 1.0"},
+                     "stephen": {"status": "blocked", "status_note": "Ruled out by Max", "gender": "male", "licence": "CC0 1.0"},
                      "rita": {"status": "pending-max", "status_note": "review", "gender": "female",
                               "accent": "es-PE", "licence": "CC0 1.0"},
                      "javert": {"status": "blocked", "gender": "male", "licence": "CC BY-SA 4.0"},

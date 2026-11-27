@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # A headless Android emulator for this app's debug build (x86_64), meant for
 # the build machine (KVM, no JDK, so no sdkmanager/avdmanager). Runs on the emulator
-# host itself; from marmalade, pipe it over ssh:
+# host itself; from the hub, pipe it over ssh:
 #
 #   ssh "$BUILD_HOST" 'bash -s' -- provision < scripts/emulator/emulator.sh   # once
 #   ssh "$BUILD_HOST" 'bash -s' -- start     < scripts/emulator/emulator.sh   # boots, prints the serial
@@ -28,7 +28,7 @@ avd_home=${ANDROID_AVD_HOME:-$HOME/.android/avd}
 log=${TMPDIR:-/tmp}/$avd.log
 repo=https://dl.google.com/android/repository
 # Emulator 36.6.11 (build 15507667) and system-images;android-35;default;x86_64 r02:
-# the versions on marmalade, where the debug build was last checked by hand.
+# the versions on the hub, where the debug build was last checked by hand.
 emu_zip=emulator-linux_x64-15507667.zip
 emu_sha256=1eade4cf2df6ea8eeead4902c635897ba12aaa32aac4389eaae0fdb498a5b830
 img_zip=sys-img/android/x86_64-35_r02.zip
