@@ -180,7 +180,7 @@ class Watermark internal constructor(
         /** Measured best on the Pixel 6a (#158): 0.14 s of CPU per second of speech, 0.22 s with one. */
         const val DEFAULT_THREADS = 2
 
-        /** The generator in the APK: fp16 weights, fp32 compute (SHA-256 in assets/watermark/SHA256SUMS). */
+        /** The generator in the APK: fp16 weights, fp32 compute (SHA-256 in tools/watermark/SHA256SUMS). */
         const val ASSET = "watermark/audioseal-gen16.onnx"
 
         private fun loadOrt(context: Context): WatermarkModel {
