@@ -705,6 +705,27 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   Rasa, are withheld until #200/#256 bring SYSPIN's):
   `SharedVoicesTest.HINDI HAS NO SPEAKABLE VOICE` says so, and release-smoke
   already refuses a build offering a withheld voice.
+- **Hidden languages** (#264, `data/HiddenLanguages.kt`, Max 2026-11-27):
+  Hindi and Chinese are offered nowhere in 1.4.0, developer mode and both
+  flavours included, one line each in `HiddenLanguages.CODES`. Choke points:
+  `EngineCatalog.visibleTo` (Pocket Hindi), `VoicePackCatalog.releasedForEngine`
+  / `listedForEngine` / `PREFERRED_PACK` (Chaowen), `pickableVoices`,
+  `MarmaladeTtsService.advertisableVoices` (so system TTS reports the language
+  unsupported even with a test build's download on disk), `VoiceSampleSet`,
+  `LicenseCatalog` (`Component.language`), `FirstVoice`, and
+  `allRetirements`, which drops any retirement whose target is hidden: a 1.3.x
+  alias on a Kokoro Hindi or Mandarin voice is not moved (it keeps the dead
+  Kokoro id, as with a removed engine; system TTS hands an unknown engine's
+  voice to its default engine) and the voices-changed card never names or
+  offers a hidden voice. `RetiredKokoro.TARGETS` keeps Rasa and Chaowen, so
+  flipping a language back moves those aliases at the next start. With
+  Chaowen hidden the VITS engine has no released pack, so `visibleTo` lists
+  it only where staged packs show (F-Droid developer mode: Ukrainian); it is
+  not `developerOnly`, which would also drop it from system-TTS routing and
+  warm-up. Tests that needed "a released pack" now pin the hidden state.
+  Scripts read the switch through `scripts/hidden_languages.py`
+  (release-smoke's expected engines, speed voices and withheld check; `render.py
+  prune`; the roster's `offered`). Downloads already on disk stay.
 - **Shared Pocket voices** (#175, `data/SharedVoices.kt`): one set of
   consented voices for all the Pocket engines, each offered by its own
   language's engine (above): data-curator's `ready` voices, plus Alba
@@ -3335,9 +3356,9 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   then) makes most users' downloads Outdated, so an `is Installed` test
   there empties the pickers after an app update. Keep `is InstallState.Installed` for install actions only
   (onboarding's skip-download guard, the Engines card's buttons).
-  Tests that need a pack listed must use the released pack (Chaowen,
-  `VoicePackCatalog.ZH_CHAOWEN_MEDIUM`) or expect
-  `showsUnreleased(...)`: Play hides staged packs even with developer mode
+  Tests that need a pack listed must use a released pack (none while
+  Chaowen, `VoicePackCatalog.ZH_CHAOWEN_MEDIUM`, is hidden, #264) or expect
+  `showsUnreleased(...)` (the Ukrainian pack, F-Droid developer mode): Play hides staged packs even with developer mode
   on, and a `flow.first { … }` waiting for one hangs into an
   `UncompletedCoroutinesError` after a minute instead of failing fast.
 - **Voice credit lines** (#37): both pickers (`VoicePickerScreen`'s and

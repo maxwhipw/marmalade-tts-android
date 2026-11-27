@@ -70,6 +70,16 @@ its entry here in the same change.
   like a retired voice's. Code: `PocketLanguages.ONLY_VOICE_KEYS`, read by
   `SharedVoices.offers` (and the voice roster's `plan.py`, the audition
   samples' `render.py prune`).
+- **Hidden language** (#264, Max 2026-11-27). A language whose on-device
+  engine or voice pack the app offers nowhere for now, developer mode and
+  both flavours included: Hindi (Pocket Hindi, waiting on consented voices
+  and a better model) and Chinese (the Chaowen pack, until Max decides after
+  data-curator's research). Hidden by data, not deleted: the engine, pack,
+  records and retirement rows stay, and a retirement onto a hidden voice is
+  held (an alias on a Kokoro Hindi or Mandarin voice keeps it). Unlike a
+  held-back voice, nothing moves. Code: `data/HiddenLanguages.kt` (one line
+  per language), read by `scripts/hidden_languages.py` for release-smoke,
+  `render.py prune` and the voice roster.
 - **Blocked voice.** A voice data-curator marks `blocked`: it is never
   added. Every share-alike or copyleft voice is one (Max's ruling, 2026-11-21,
   #253), as are voices ruled out for other reasons (Mary, likely a minor,
