@@ -6,6 +6,7 @@ import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.RetiredKitten
 import app.marmalade.tts.data.RetiredKokoro
+import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.engine.vits.VitsDirectEngine
 import app.marmalade.tts.install.EngineCatalog
@@ -66,28 +67,28 @@ class EngineRegistryTest {
     }
 
     @Test
-    fun `the removed Kokoro engines route to the default`() {
-        // #209: a retired Kokoro voice id that slips past liveVoiceId lands on English Pocket.
+    fun `Kokoro routes to itself for the screen-reader grace period`() {
+        // #209 removed Kokoro; #266 keeps it registered for 1.4.0's grace
+        // period, so a kept voice speaks. Everyone else's Kokoro ids move
+        // before routing (liveVoiceId), and its files are deleted.
         for (engine in RetiredKokoro.ENGINES) {
-            assertFalse(engine, engine in EngineRegistry.ENGINE_NAMES)
-            assertEquals(EngineRegistry.DEFAULT_ENGINE, EngineRegistry.knownEngineOrDefault(engine))
-            assertEquals(EngineRegistry.DEFAULT_ENGINE, EngineRegistry.engineNameFor("$engine:voice"))
+            assertTrue(engine, engine in EngineRegistry.ENGINE_NAMES)
+            assertEquals(engine, EngineRegistry.engineNameFor("$engine:voice"))
+            assertEquals(engine, registry[engine].engineName)
         }
-        assertSame(registry[PocketVoiceCatalog.ENGINE], registry[RetiredKokoro.ENGINE])
     }
 
     @Test
-    fun `the removed Kitten engines route to the default`() {
-        // #235: Kitten is gone; a 1.3.x Kitten voice id that slips past
+    fun `Kitten routes to itself for the grace period, Kitten Mini to the default`() {
+        // #235 removed Kitten; #266 keeps it registered for 1.4.0's grace
+        // period. Kitten Mini stays gone: a 1.3.x id of it that slips past
         // liveVoiceId lands on English Pocket.
-        for (engine in RetiredKitten.ENGINES) {
-            assertFalse(engine, engine in EngineRegistry.ENGINE_NAMES)
-            assertEquals(EngineRegistry.DEFAULT_ENGINE, EngineRegistry.knownEngineOrDefault(engine))
-            assertEquals(EngineRegistry.DEFAULT_ENGINE, EngineRegistry.engineNameFor("$engine:Bella"))
-        }
-        assertEquals(PocketVoiceCatalog.ENGINE, EngineRegistry.engineNameFor(RetiredKitten.voiceId("Bella")))
-        assertSame(registry[PocketVoiceCatalog.ENGINE], registry[RetiredKitten.ENGINE])
-        assertNull(registry.find(RetiredKitten.ENGINE))
+        assertEquals(RetiredKitten.ENGINE, EngineRegistry.engineNameFor(RetiredKitten.voiceId("Bella")))
+        assertEquals(RetiredKitten.ENGINE, registry.find(RetiredKitten.ENGINE)?.engineName)
+        assertFalse(RetiredKitten.MINI_ENGINE in EngineRegistry.ENGINE_NAMES)
+        assertEquals(EngineRegistry.DEFAULT_ENGINE, EngineRegistry.engineNameFor("${RetiredKitten.MINI_ENGINE}:Bella"))
+        assertSame(registry[PocketVoiceCatalog.ENGINE], registry[RetiredKitten.MINI_ENGINE])
+        assertNull(registry.find(RetiredKitten.MINI_ENGINE))
     }
 
     @Test
@@ -128,7 +129,10 @@ class EngineRegistryTest {
             registry.onDevice.map { it.engineName },
         )
         assertEquals(
-            listOf(PocketVoiceCatalog.ENGINE) + PocketLanguages.engineNames + VitsVoiceCatalog.ENGINE,
+            // Kitten and Kokoro too (#266): a grace user's kept engine warms
+            // as in 1.3.x; everyone else's files are gone, so theirs skip.
+            listOf(PocketVoiceCatalog.ENGINE) + PocketLanguages.engineNames + VitsVoiceCatalog.ENGINE +
+                ScreenReaderGrace.ENGINES,
             registry.warmable.map { it.engineName },
         )
     }
