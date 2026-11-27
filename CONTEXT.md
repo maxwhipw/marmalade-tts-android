@@ -76,7 +76,8 @@ its entry here in the same change.
   and a better model) and Chinese (the Chaowen pack, until Max decides after
   data-curator's research). Hidden by data, not deleted: the engine, pack,
   records and retirement rows stay, and a retirement onto a hidden voice is
-  held (an alias on a Kokoro Hindi or Mandarin voice keeps it). Unlike a
+  held (an alias on a Kokoro Hindi or Mandarin voice keeps it, and speaks
+  nowhere). Unlike a
   held-back voice, nothing moves. Code: `data/HiddenLanguages.kt` (one line
   per language), read by `scripts/hidden_languages.py` for release-smoke,
   `render.py prune` and the voice roster.

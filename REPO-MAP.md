@@ -712,12 +712,14 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   / `listedForEngine` / `PREFERRED_PACK` (Chaowen), `pickableVoices`,
   `MarmaladeTtsService.advertisableVoices` (so system TTS reports the language
   unsupported even with a test build's download on disk), `VoiceSampleSet`,
-  `LicenseCatalog` (`Component.language`), `FirstVoice`, and
-  `allRetirements`, which drops any retirement whose target is hidden: a 1.3.x
-  alias on a Kokoro Hindi or Mandarin voice is not moved (it keeps the dead
-  Kokoro id, as with a removed engine; system TTS hands an unknown engine's
-  voice to its default engine) and the voices-changed card never names or
-  offers a hidden voice. `RetiredKokoro.TARGETS` keeps Rasa and Chaowen, so
+  `LicenseCatalog` (`Component.language`), `CheckVoiceDataActivity`,
+  `FirstVoice`, and `movableRetirements` (what start-up applies), which drops
+  any retirement whose target is hidden: a 1.3.x alias on a Kokoro Hindi or
+  Mandarin voice is not moved and keeps its Kokoro id. `allRetirements` keeps
+  those rows on purpose, so `liveVoiceId` maps the old id onto the hidden
+  voice, whose engine isn't installed, and it fails as not installed (left
+  unmapped, an unknown engine's voice would go to English Pocket, the default
+  engine). The voices-changed card never names or offers a hidden voice. `RetiredKokoro.TARGETS` keeps Rasa and Chaowen, so
   flipping a language back moves those aliases at the next start. With
   Chaowen hidden the VITS engine has no released pack, so `visibleTo` lists
   it only where staged packs show (F-Droid developer mode: Ukrainian); it is
