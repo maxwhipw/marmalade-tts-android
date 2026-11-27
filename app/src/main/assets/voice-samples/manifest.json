@@ -21,12 +21,12 @@
   "pocket-tts-de:thorsten": {
    "file": "pocket-tts-de/thorsten.opus",
    "text": "Hallo, ich bin Thorsten.",
-   "sha256": "7d27ac0f9c8f58eafcd1837e0ea3b2b94f6c115bfaf570fac84b97faa559e8d9",
-   "durationMs": 1320,
+   "sha256": "de9d10c4437c09d68f777f9bc7c267a8d2fb9a70bcb21ea95aef10e0b67ae218",
+   "durationMs": 1900,
    "headCutMs": 0,
-   "bytes": 4969,
+   "bytes": 6603,
    "watermark": {
-    "frames": 1.0,
+    "frames": 0.996,
     "bits": 16
    }
   },
