@@ -316,9 +316,9 @@ class CandidateTest(unittest.TestCase):
                 {"clip_path": "curator-box:~/ds/scf.wav", "sha256": "e" * 64, "status": "blocked", "licence": "CC BY-SA 4.0"}))
             (lib / "voices/judith.json").write_text(json.dumps(
                 {"clip_path": "curator-box:~/ds/judith.wav", "sha256": "d" * 64, "license": "CC BY-NC-SA 4.0"}))
-            (lib / "voices/kid_01.json").write_text(json.dumps(
-                {"clip_path": "curator-box:~/ds/kid.wav", "sha256": "c" * 64, "status": "blocked", "licence": "CC0 1.0",
-                 "status_note": "Likely a minor"}))
+            (lib / "voices/held_01.json").write_text(json.dumps(
+                {"clip_path": "curator-box:~/ds/held.wav", "sha256": "c" * 64, "status": "blocked", "licence": "CC0 1.0",
+                 "status_note": "Ruled out by Max"}))
             tsv = Path(d) / "c.tsv"
             tsv.write_text("key\tlanguage\tgender\tconsent\tstatus\tclip_path\trecord\twhy\n"
                            "aru_09\ten\tfemale\tR\tpending-max\tcurator-box:~/ds/aru_09.wav\tliverpool-aru\tx\n"
@@ -327,12 +327,12 @@ class CandidateTest(unittest.TestCase):
                            "louis\ten\tmale\tA\tready\tcurator-box:~/l.wav\tkyutai\tx\n"
                            "scf_02484\ten\tfemale\tA\tready\tcurator-box:~/ds/scf.wav\tgoogle\tx\n"
                            "judith\tfr\tfemale\tA\tpending-max\tcurator-box:~/ds/judith.wav\tmarytts\tx\n"
-                           "kid_01\ten\tfemale\tA\tblocked\tcurator-box:~/ds/kid.wav\tkyutai\tx\n")
+                           "held_01\ten\tfemale\tA\tblocked\tcurator-box:~/ds/held.wav\tkyutai\tx\n")
             out = SW.candidate_entries([tsv, Path(d) / "missing.tsv"], lib, ENGINES, {}, {}, {"louis"})
         by = {e["key"]: e for e in out}
         # pavoque excluded, louis on the lab; scf_02484 (BY-SA) and judith (NC-SA, `license`) can't ship (#254);
-        # kid_01 is blocked for another reason and stays (the lab marks likely minors)
-        self.assertEqual(set(by), {"aru_09", "annika", "kid_01"})
+        # held_01 is blocked for another reason and stays (the lab marks voices Max ruled out)
+        self.assertEqual(set(by), {"aru_09", "annika", "held_01"})
         a = by["aru_09"]
         self.assertEqual((a["group"], a["candidate"], a["language"], a["gender"], a["engine"], a["temperatures"]),
                          ("candidate", True, "en-GB", "female", "en", [0.3]))

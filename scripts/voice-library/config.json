@@ -193,7 +193,7 @@
     },
     "mary": {
       "status": "blocked",
-      "reason": "data-curator d6e4304: excluded as likely a minor (Max, 2026-11-18, confirmed via the assistant: she sounds underage in her own recording). Max HAS ruled; still shipped because the app routes to her (English women's fallback, the VCTK and Kokoro women's retirements), so retiring her needs a replacement chosen first (#256 report)."
+      "reason": "data-curator d6e4304: held: ruled out by Max, 2026-11-18. Max HAS ruled; still shipped because the app routes to her (English women's fallback, the VCTK and Kokoro women's retirements), so retiring her needs a replacement chosen first (#256 report)."
     },
     "mic": {
       "status": "pending-max",

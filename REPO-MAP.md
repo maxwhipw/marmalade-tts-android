@@ -910,8 +910,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   and `same_words.py` drops such donors and candidates (the next same-words
   export shrinks the lab once: the shrink guard then needs
   `SAME_WORDS_ALLOW_SHRINK=1`). Not by status `blocked`: that mixes reasons,
-  and Max keeps likely-minor voices (Mary) visible, marked "sounds underage:
-  excluded" (2026-11-18; `docs/design/native-voices-lab/build.py`).
+  and Max keeps voices he ruled out (Mary) visible, marked excluded
+  (2026-11-18; `docs/design/native-voices-lab/build.py`).
   Tests: `python3 -m unittest discover scripts/voice-roster`.
   **Same-words clones** (#231, `same_words.sh` + `same_words.py` /
   `same_words_remote.py`, same cache): for every voice on the native voices lab

@@ -15,7 +15,7 @@ Status: `withheld` = config.json's withheld list (no latent; the app can't speak
 data-curator status ready; `held` = anything else (pending-max: Max's consent review). A voice whose
 manifest licence can't ship (#254, scripts/voice-library/licences.py: share-alike, non-commercial or
 no-derivatives) is no row at all, nor an impostor: it can never be a candidate. Not every `blocked`
-voice: that status mixes reasons, and Max keeps likely-minor voices (Mary) visible in the labs.
+voice: that status mixes reasons, and Max keeps voices he ruled out (Mary) visible in the labs.
 
 usage: plan.py --out plan.json [--library ~/coding/data-curator/library] [--voices k1,k2] [--engines en,ja]
 --voices renders only those voices (a pilot); --engines keeps only those engines.
