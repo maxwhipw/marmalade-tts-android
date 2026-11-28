@@ -288,7 +288,7 @@
       "language": "ja"
     }
   },
-  "_withheld_note": "Every voice whose clone Max rated \"no\" in the native-voices lab is withheld (#276, Max 2026-11-27), with three documented exceptions that ship: Kathleen (rated no 2026-11-24 on an older reference clip; Max kept her on ref8 as English women's default, 2026-11-27), and Kurage and Ei (rated no 2026-11-24 on the stock Japanese engine; Max cleared them on the #154 fine-tune 1.4.0 ships, 2026-11-27; Kurage on ref5, #269).",
+  "_withheld_note": "Every voice whose clone Max rated \"no\" in the native-voices lab is withheld (#276, Max 2026-11-27), with three documented exceptions that ship: Kathleen (rated no 2026-11-21 on an older reference clip; Max kept her on ref8 as English women's default, 2026-11-27), and Kurage and Ei (Kurage rated no 2026-11-21 on her old reference clip, Ei 2026-11-23, both on the stock Japanese engine; Max cleared them on the #154 fine-tune 1.4.0 ships, 2026-11-27; Kurage on ref5, #269). Dates are each first rating in the lab log.",
   "withheld": {
     "a96a": "Max rated the clone \"no\" in the native-voices lab (2026-11-22): his ratings are rulings, so it stays out of 1.4.0 (#276, Max 2026-11-27)",
     "aiste": "pending-max at data-curator: out of the build until Max clears it (#274; why: config.json's held)",
