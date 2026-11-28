@@ -81,7 +81,15 @@ class AutoUpdates internal constructor(
     }
 
     private suspend fun updateAll() {
-        for (target in outdated()) {
+        val targets = try {
+            outdated()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "couldn't list the outdated downloads", e)
+            return
+        }
+        for (target in targets) {
             if (target in tried || !stillOutdated(target)) continue
             try {
                 update(target)

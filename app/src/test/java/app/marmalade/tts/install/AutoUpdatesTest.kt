@@ -5,6 +5,10 @@ import app.marmalade.tts.data.PocketVoiceCatalog
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -72,9 +76,14 @@ class AutoUpdatesTest {
         val unmetered = MutableStateFlow(free)
     }
 
-    private fun TestScope.start(installer: FakeInstaller, on: Boolean, free: Boolean): Run {
+    private fun TestScope.start(
+        installer: FakeInstaller,
+        on: Boolean,
+        free: Boolean,
+        installScope: CoroutineScope = backgroundScope,
+    ): Run {
         val run = Run(installer, on, free)
-        val updates = AutoUpdates(installer, run.enabled, run.unmetered, backgroundScope)
+        val updates = AutoUpdates(installer, run.enabled, run.unmetered, installScope)
         backgroundScope.launch { updates.run() }
         runCurrent()
         return run
@@ -200,8 +209,11 @@ class AutoUpdatesTest {
         val installer = FakeInstaller(mutableMapOf(pocket to outdated, PocketLanguages.FRENCH.engine to outdated))
         installer.throwOn = pocket
         installer.gate.complete(Result.success(Unit))
-        start(installer, on = true, free = true)
+        // A supervisor like production's: backgroundScope would report the failed install as the test's error.
+        val installs = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
+        start(installer, on = true, free = true, installScope = installs)
         assertEquals(setOf(pocket, PocketLanguages.FRENCH.engine), installer.installs.toSet())
+        installs.cancel()
     }
 
     @Test

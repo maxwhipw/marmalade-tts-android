@@ -20,6 +20,7 @@ class NetworkMeterTest {
     @Test
     fun `without ACCESS_NETWORK_STATE every network counts as metered`() = runTest {
         val app: Application = ApplicationProvider.getApplicationContext()
+        // The merged manifest declares it (#270); deny it as a build without it would.
         shadowOf(app).denyPermissions(Manifest.permission.ACCESS_NETWORK_STATE)
         assertEquals(false, AndroidNetworkMeter(app).unmetered.first())
     }
