@@ -229,7 +229,7 @@ class MarmaladeTtsApplication : Application() {
                     ScreenReaderGrace.systemVoices(
                         ScreenReaderGrace.phoneLocales(),
                         advertisable,
-                        siwisAnswers = ScreenReaderGrace.read(filesDir) != null,
+                        siwisLanguages = ScreenReaderGrace.siwisLanguagesKept(filesDir),
                     ),
                 phone = { ScreenReaderGrace.phone(this@MarmaladeTtsApplication) },
             )

@@ -356,7 +356,11 @@ class MarmaladeTtsService : TextToSpeechService() {
             // Report back whatever we'd actually speak this request with,
             // so onGetLanguage stops claiming en-US for a Japanese load.
             loadedLanguage = localeDefaultVoice(lang, country, installedVoices())
-                ?.let { TtsLocales.iso3TripleFor(it.languageCode) }
+                ?.let { voice ->
+                    // Siwis answering another language reads it (#267): that language is what's loaded.
+                    if (voice.id == ScreenReaderGrace.SIWIS && !lang.isNullOrEmpty()) arrayOf(lang, country.orEmpty(), "")
+                    else TtsLocales.iso3TripleFor(voice.languageCode)
+                }
                 ?: DEFAULT_LANGUAGE
             warmUpEngine(lang, country)
         }

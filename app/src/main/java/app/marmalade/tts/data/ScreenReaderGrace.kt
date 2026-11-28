@@ -205,19 +205,24 @@ object ScreenReaderGrace {
      * screen reader reading French through a Kokoro French voice nothing
      * else names keeps it this way, and it stops counting once a voice
      * system TTS prefers for that language (its Pocket) is installed.
-     * [siwisAnswers]: [SIWIS] answers for the languages she reads but
-     * doesn't speak ([siwisFor]) only once the decision has kept her, so the
-     * decision judges what 1.3.x spoke (an Italian phone's Kokoro Sara, kept
-     * as Siwis), never a language nothing spoke before (#267).
+     * [siwisLanguages]: the languages [SIWIS] answers for here when no voice
+     * of the language does ([siwisFor]): only those of the Kokoro voices she
+     * replaced ([siwisLanguagesKept]; none at the decision), so the decision
+     * judges what 1.3.x spoke (an Italian phone's Kokoro Sara, kept as
+     * Siwis), and a phone language nothing spoke before neither starts nor
+     * prolongs her grace period (#267).
      * English is left out: system TTS speaks it with the primary alias, else
      * (1.3.x) Kitten's Bella, the unset default ([defaultVoiceAtUpdate]), so
      * the aliases and the default already name it; a region match here
      * (an en-GB phone → Kokoro's British voices) would keep a voice it
      * never spoke.
      */
-    fun systemVoices(locales: List<Locale>, speakable: List<VoiceMeta>, siwisAnswers: Boolean): Set<String> =
+    fun systemVoices(locales: List<Locale>, speakable: List<VoiceMeta>, siwisLanguages: Set<String>): Set<String> =
         locales.filter { TtsLocales.toIso2Language(it.language) != TtsLocales.BASELINE_LANGUAGE }
-            .mapNotNullTo(LinkedHashSet()) { MarmaladeTtsService.localeDefaultVoice(it.language, it.country, speakable, siwisAnswers = siwisAnswers)?.id }
+            .mapNotNullTo(LinkedHashSet()) {
+                val siwisAnswers = TtsLocales.toIso2Language(it.language) in siwisLanguages
+                MarmaladeTtsService.localeDefaultVoice(it.language, it.country, speakable, siwisAnswers = siwisAnswers)?.id
+            }
 
     /**
      * Of [rows] (the voice table), the ones system TTS would advertise at
@@ -330,7 +335,31 @@ object ScreenReaderGrace {
      * then, which a 1.3.x database may lack.
      */
     fun siwisMayBeKept(filesDir: File): Boolean =
-        File(filesDir, "engines/${KokoroDirectVoiceCatalog.ENGINE}").isDirectory && read(filesDir)?.contains(SIWIS) != false
+        File(filesDir, "engines/${KokoroDirectVoiceCatalog.ENGINE}").isDirectory &&
+            read(filesDir)?.any { graceVoiceFor(it) == SIWIS } != false
+
+    /** The languages of the Kokoro voices [SIWIS] replaced, one per line, in `filesDir` ([siwisLanguagesKept]). */
+    const val SIWIS_LANGUAGES_FILE = "screen-reader-grace-siwis.txt"
+
+    /**
+     * The languages of the Kokoro voices [SIWIS] was kept for (an Italian
+     * Sara: "it"), while she is kept; empty otherwise. [systemVoices] lets
+     * her answer for those only.
+     */
+    fun siwisLanguagesKept(filesDir: File): Set<String> {
+        if (read(filesDir)?.contains(SIWIS) != true) return emptySet()
+        return runCatching { File(filesDir, SIWIS_LANGUAGES_FILE).readLines().map { it.trim() }.filterTo(HashSet()) { it.isNotEmpty() } }
+            .getOrElse { emptySet() }
+    }
+
+    /**
+     * Whether [voiceId] (a retired voice) retires onto a voice this install
+     * can speak ([liveVoiceId]'s choice for anyone): then that voice speaks
+     * it, not [SIWIS]; a Kokoro voice whose language's Pocket is installed
+     * moved there at the decision, as everyone's does.
+     */
+    internal fun retiresToSpeakingVoice(filesDir: File, voiceId: String): Boolean =
+        allRetirements[voiceId]?.resolve { canSpeakOnDisk(filesDir, it) }?.let { canSpeakOnDisk(filesDir, it) } == true
 
     /** The engines the kept voices are on: their files stay. espeak-ng's data stays while this is non-empty. */
     fun protectedEngines(kept: Set<String>): Set<String> = kept.mapTo(HashSet(), ::engineOf)
@@ -347,8 +376,11 @@ object ScreenReaderGrace {
      * asked only then), else drop the kept voices [referenced] no longer
      * names. A kept voice is stored as the voice it is kept as
      * ([graceVoiceFor]), and what still names its old id moves there
-     * ([Start.moves]; also on a later start, for a state an earlier 1.4.0
-     * build stored). Stores the kept voices.
+     * ([Start.moves]). A later start moves the same way an alias or default
+     * still on another Kokoro voice whose replacement can't speak ([retiresToSpeakingVoice]):
+     * a start cut short between storing and moving, or a state an earlier
+     * 1.4.0 build stored. Stores the kept voices, and the languages of the
+     * Kokoro voices kept as Siwis ([SIWIS_LANGUAGES_FILE]).
      */
     fun updateAtStart(
         filesDir: File,
@@ -366,9 +398,17 @@ object ScreenReaderGrace {
         val named = referenced.mapTo(HashSet(), ::graceVoiceFor)
         val kept = decided.mapTo(LinkedHashSet(), ::graceVoiceFor).filterTo(LinkedHashSet()) { it in named }
         if (stored != null && kept != stored) Log.i(TAG, "kept $stored -> $kept")
+        val replaced = decided.filter { graceVoiceFor(it) == SIWIS && it != SIWIS }
+        if (SIWIS in kept && replaced.isNotEmpty()) {
+            // Before the kept voices: a start cut short in between finds Siwis without her languages, not the reverse.
+            val languages = replaced.mapNotNullTo(LinkedHashSet(), ::languageOf)
+            runCatching { File(filesDir, SIWIS_LANGUAGES_FILE).writeText(languages.joinToString("\n")) }
+        }
         if (kept != stored) write(filesDir, kept)
-        val moves = referenced.filter { it in decided && graceVoiceFor(it) != it && graceVoiceFor(it) in kept }
-            .associateWith(::graceVoiceFor)
+        val moves = referenced.filter {
+            val to = graceVoiceFor(it)
+            to != it && to in kept && (it in decided || !retiresToSpeakingVoice(filesDir, it))
+        }.associateWith(::graceVoiceFor)
         if (moves.isNotEmpty()) Log.i(TAG, "moving to Siwis: ${moves.keys}")
         return Start(kept, moves)
     }
