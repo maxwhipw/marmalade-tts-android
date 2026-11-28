@@ -26,7 +26,8 @@ research into consented Chinese voices.
   working instead of moving to Pocket. Kokoro speaks only as Siwis, its one
   voice recorded with consent for speech synthesis (#267): every other Kokoro
   voice is off, and a grace user's aliases and default voice on one move to
-  Siwis. Siwis reads English, Spanish, Italian, Portuguese, German and
+  Siwis. Kokoro German's one voice, Thorsten, whose recordings are
+  consented, stays Thorsten. Siwis reads English, Spanish, Italian, Portuguese, German and
   Japanese in that language, with a French accent. Before its speech, at most once every ten minutes, it says
   that Marmalade has updated, that a Pocket voice needs installing in the app,
   and that a future update removes Kokoro and Kitten. Nothing else changes for

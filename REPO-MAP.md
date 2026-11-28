@@ -421,8 +421,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     download, before v35, can't until updated, #241, so it doesn't count). Open questions are constants at the
     top of `ScreenReaderGrace` (lab `docs/design/a11y-grace-lab.html`).
   - **Kokoro only as Siwis (#267)**: `graceVoiceFor` maps every Kokoro voice
-    (and Kokoro German's Thorsten, `KOKORO_GERMAN_MOVES_TO_SIWIS`, needs
-    Kokoro on disk) to `SIWIS` (`ff_siwis`). `decide` returns the voices'
+    to `SIWIS` (`ff_siwis`). Kokoro German's Thorsten (CC0, consented) stays
+    Thorsten (`KOKORO_GERMAN_MOVES_TO_SIWIS = false`, Max 2026-11-27),
+    screen-reader grace users only. `decide` returns the voices'
     own ids; `updateAtStart` stores them mapped and returns `Start.moves`
     (old id → Siwis), which start-up applies with `migrateRetiredVoices`
     BEFORE the retirements (a later start repeats a move whose Pocket

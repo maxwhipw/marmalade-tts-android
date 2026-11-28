@@ -241,17 +241,25 @@ class ScreenReaderGraceTest {
     }
 
     @Test
-    fun `Kokoro German's Thorsten moves to Siwis when Kokoro is on disk, else is not kept`() {
-        assertTrue(ScreenReaderGrace.KOKORO_GERMAN_MOVES_TO_SIWIS)
-        assertEquals(siwis, ScreenReaderGrace.graceVoiceFor(thorsten))
+    fun `Kokoro German's Thorsten stays Thorsten for a screen-reader user, with or without Kokoro`() {
+        assertFalse(ScreenReaderGrace.KOKORO_GERMAN_MOVES_TO_SIWIS)
+        assertEquals(thorsten, ScreenReaderGrace.graceVoiceFor(thorsten))
+        // Kokoro German alone: Thorsten is kept (Max, 2026-11-27).
+        val germanOnly = dir().withEngines(KokoroGermanVoiceCatalog.ENGINE)
+        val alone = ScreenReaderGrace.updateAtStart(germanOnly, setOf(thorsten), { talkBack })
+        assertEquals(setOf(thorsten), alone.kept)
+        assertEquals(emptyMap<String, String>(), alone.moves)
+        assertEquals(setOf(KokoroGermanVoiceCatalog.ENGINE), ScreenReaderGrace.protectedEngines(alone.kept))
+        assertTrue(ScreenReaderGrace.isKept(germanOnly, thorsten))
+        // Beside Kokoro he still stays himself, not Siwis.
         val both = dir().withEngines(KokoroGermanVoiceCatalog.ENGINE, KokoroDirectVoiceCatalog.ENGINE)
         val start = ScreenReaderGrace.updateAtStart(both, setOf(thorsten), { talkBack })
-        assertEquals(setOf(siwis), start.kept)
-        assertEquals(mapOf(thorsten to siwis), start.moves)
-        assertEquals(setOf(KokoroDirectVoiceCatalog.ENGINE), ScreenReaderGrace.protectedEngines(start.kept))
-        // Kokoro German alone has no Siwis to move to.
-        val germanOnly = dir().withEngines(KokoroGermanVoiceCatalog.ENGINE)
-        assertEquals(ScreenReaderGrace.Start(emptySet(), emptyMap()), ScreenReaderGrace.updateAtStart(germanOnly, setOf(thorsten), { talkBack }))
+        assertEquals(setOf(thorsten), start.kept)
+        assertEquals(emptyMap<String, String>(), start.moves)
+        // No screen reader: no grace period, nothing kept.
+        val noReader = dir().withEngines(KokoroGermanVoiceCatalog.ENGINE)
+        val off = ScreenReaderGrace.updateAtStart(noReader, setOf(thorsten), { talkBack.copy(screenReaderOn = false) })
+        assertEquals(emptySet<String>(), off.kept)
     }
 
     @Test

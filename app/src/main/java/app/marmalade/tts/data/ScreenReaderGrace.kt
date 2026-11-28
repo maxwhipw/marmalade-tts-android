@@ -87,13 +87,13 @@ object ScreenReaderGrace {
     const val WARNING_INTERVAL_MS = 10 * 60_000L
 
     /**
-     * Kokoro German's Thorsten (consented, CC0) moves to [SIWIS] like every
-     * other Kokoro voice (true: Max's rule as written, #267), or stays
-     * Thorsten (false). Kokoro German is a bundle of its own: with true, a
-     * user who has it but not Kokoro has no Siwis to move to and keeps
-     * nothing. Open question for Max.
+     * Kokoro German's Thorsten (his recordings are CC0 and consented) stays
+     * Thorsten in the grace period (false: Max, 2026-11-27), screen-reader
+     * users only like the rest of the grace period. Kokoro German speaks no
+     * other voice. True would move him to [SIWIS] like every Kokoro voice,
+     * leaving a user with Kokoro German but no Kokoro nothing to keep.
      */
-    const val KOKORO_GERMAN_MOVES_TO_SIWIS = true
+    const val KOKORO_GERMAN_MOVES_TO_SIWIS = false
 
     // -------------------------------------------------------------------------
 
