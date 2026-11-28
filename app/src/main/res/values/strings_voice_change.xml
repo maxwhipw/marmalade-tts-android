@@ -27,12 +27,11 @@
     <string name="voice_change_choose_for">Choose another voice for %1$s</string>
     <string name="voice_change_choose_for_default">Choose another default voice</string>
     <string name="voice_change_ok">OK</string>
-    <!-- A moved voice needs an engine the phone doesn't have: engine name, download size. -->
+    <!-- A moved voice needs an engine the phone doesn't have: engine name, download size. The card has no Download button (#270): the Engines tab has it. -->
     <plurals name="voice_change_download_needed">
-        <item quantity="one">Your new voice needs %1$s, a %2$s download. Until then, it can’t speak.</item>
-        <item quantity="other">Your new voices need %1$s, a %2$s download. Until then, they can’t speak.</item>
+        <item quantity="one">Your new voice needs %1$s, a %2$s download on the Engines tab. Until then, it can’t speak.</item>
+        <item quantity="other">Your new voices need %1$s, a %2$s download on the Engines tab. Until then, they can’t speak.</item>
     </plurals>
     <!-- #171: the engine every waiting voice moves on to; they speak meanwhile. Engine name, download size. -->
-    <string name="voice_change_download_size">%1$s is a %2$s download.</string>
-    <string name="voice_change_download">Download %1$s</string>
+    <string name="voice_change_download_size">%1$s is a %2$s download on the Engines tab.</string>
 </resources>

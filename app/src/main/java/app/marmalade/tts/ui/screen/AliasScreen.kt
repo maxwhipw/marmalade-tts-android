@@ -296,7 +296,6 @@ fun AliasScreen(
                                 VoiceChangeCardContent(
                                     ui = ui,
                                     onChooseVoice = ::chooseVoice,
-                                    onDownload = voiceChangeViewModel::download,
                                     onDismiss = voiceChangeViewModel::dismiss,
                                 )
                             }
