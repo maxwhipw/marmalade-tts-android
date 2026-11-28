@@ -8,8 +8,8 @@ import app.marmalade.tts.install.SpeedTier
  * Small Pocket (#219): one of Kyutai's small English Pocket models (pocket-tts
  * 4.x, `english_{18m,7m,2m}_2026-10`), the planned replacement for Kitten in
  * 1.4.0 (Max, 2026-11-16). Developer mode only for now, and F-Droid only, so
- * the Play build doesn't change; the name, the size and the Kitten voice
- * mapping (#213) are Max's to settle.
+ * the Play build doesn't change; the name and the size are Max's to settle
+ * (Kitten's voices map by gender since #269: women to Kathleen, men to Alba).
  *
  * The production [app.marmalade.tts.engine.PocketEngine] runs it. Everything a
  * size changes is in its download's `bundle.json` (width, the flow head's
