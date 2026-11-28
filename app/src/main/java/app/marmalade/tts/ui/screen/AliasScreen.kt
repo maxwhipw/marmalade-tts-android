@@ -117,7 +117,7 @@ import kotlinx.coroutines.launch
 //     │
 //     ├── reads: AliasViewModel.aliases      ──► LazyColumn of alias cards
 //     ├── reads: AliasViewModel.editorState  ──► AliasEditorSheet (modal)
-//     ├── reads: AliasViewModel.voicesForSelectedEngine ──► voice dropdown
+//     ├── reads: AliasViewModel.voiceTree    ──► voice picker sheet
 //     ├── reads: AppRoutingViewModel.mappings   ──► each card's routing strip
 //     ├── reads: AppRoutingViewModel.sheetState ──► AppRoutingSheet (modal)
 //     │

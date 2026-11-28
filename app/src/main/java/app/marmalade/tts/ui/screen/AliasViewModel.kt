@@ -30,17 +30,13 @@ import app.marmalade.tts.perf.EngineRecommender
 import app.marmalade.tts.perf.SpeedPerfWarning
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -63,11 +59,6 @@ import kotlinx.coroutines.launch
 //     │            onEditor{Name,Engine,Voice,Speed,Effect}Change(...)
 //     │
 //     ├── engines   ◄────── AliasViewModel.engines (EngineCatalog, dev-filtered)
-//     ├── voicesFor ◄────── AliasViewModel.voicesForSelectedEngine
-//     │                          ▲
-//     │                          │ flatMapLatest(editorState.engine)
-//     │                  VoiceMetaDao.getByEngine(engine)
-//     │
 //     ├── primaryAliasId ◄────── AliasViewModel.primaryAliasId
 //     │                                  ▲
 //     │                                  │ Flow
@@ -153,7 +144,6 @@ data class EditorState(
  * screen's playback state.
  */
 @HiltViewModel
-@OptIn(ExperimentalCoroutinesApi::class)
 class AliasViewModel @Inject constructor(
     private val aliasDao: VoiceAliasDao,
     private val mappingDao: AppAliasMappingDao,
@@ -487,27 +477,6 @@ class AliasViewModel @Inject constructor(
         if (all.any { it.id == stored }) return stored
         return all.firstOrNull { it.name == stored }?.id ?: stored
     }
-
-    /**
-     * Installed voices for the engine currently selected in the editor.
-     * Recomputes when the editor's engine field changes — closes the
-     * UX hole where switching engine leaves a stale voice list visible.
-     *
-     * `distinctUntilChanged` prevents the flatMap from re-subscribing
-     * on every keystroke in the name field.
-     */
-    val voicesForSelectedEngine: StateFlow<List<VoiceMeta>> = _editorState
-        .map { it.engine }
-        .distinctUntilChanged()
-        .flatMapLatest { engine ->
-            if (engine.isBlank()) flowOf(emptyList())
-            else voiceDao.getByEngine(engine)
-        }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = emptyList(),
-        )
 
     init {
         refresh()
