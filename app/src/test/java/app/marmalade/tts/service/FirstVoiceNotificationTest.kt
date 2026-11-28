@@ -9,6 +9,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.marmalade.tts.MainActivity
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.install.VoicePackCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -19,7 +20,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** The notification an update posts when it left the phone without a voice (#235). */
+/** The notification an update posts when it left the phone without a voice (#235) or without Pocket (#267). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class FirstVoiceNotificationTest {
@@ -49,8 +50,41 @@ class FirstVoiceNotificationTest {
     }
 
     @Test
-    fun `an installed engine posts nothing`() {
+    fun `an installed Pocket engine posts nothing`() {
         assertFalse(FirstVoiceNotification.postIfNeeded(context, installed = { it == PocketVoiceCatalog.ENGINE }, systemLanguage = "en"))
+        assertFalse(FirstVoiceNotification.postIfNeeded(context, installed = { it == PocketLanguages.ITALIAN.engine }, systemLanguage = "it"))
+        assertTrue(shadowOf(manager).allNotifications.isEmpty())
+    }
+
+    @Test
+    fun `a voice that isn't Pocket gets the install-Pocket notification (#267)`() {
+        assertTrue(
+            FirstVoiceNotification.postIfNeeded(context, installed = { it == VoicePackCatalog.VITS_MARMALADE_ENGINE }, systemLanguage = "en"),
+        )
+        val notification = shadowOf(manager).allNotifications.single()
+        assertEquals("Install Marmalade's new voice engine", shadowOf(notification).contentTitle)
+        assertTrue(shadowOf(notification).contentText.toString().contains("keep using Marmalade TTS"))
+        assertEquals("Download English voice", notification.actions.single().title)
+        val tap = shadowOf(notification.contentIntent).savedIntent
+        assertEquals(PocketVoiceCatalog.ENGINE, tap.getStringExtra(FirstVoiceNotification.EXTRA_ENGINE))
+    }
+
+    @Test
+    fun `a screen-reader grace user, speaking with Kitten or Kokoro, gets the install-Pocket text too`() {
+        assertTrue(FirstVoiceNotification.postIfNeeded(context, installed = { false }, systemLanguage = "it", speaksWithoutPocket = true))
+        val notification = shadowOf(manager).allNotifications.single()
+        assertEquals("Install Marmalade's new voice engine", shadowOf(notification).contentTitle)
+        val tap = shadowOf(notification.contentIntent).savedIntent
+        assertEquals(PocketLanguages.ITALIAN.engine, tap.getStringExtra(FirstVoiceNotification.EXTRA_ENGINE))
+    }
+
+    @Test
+    fun `installing a Pocket engine takes it down, another engine doesn't`() {
+        FirstVoiceNotification.postIfNeeded(context, installed = { false }, systemLanguage = "en")
+        FirstVoiceNotification.cancelForInstalled(context, VoicePackCatalog.VITS_MARMALADE_ENGINE)
+        FirstVoiceNotification.cancelForInstalled(context, PocketLanguages.HINDI.engine)
+        assertEquals(1, shadowOf(manager).allNotifications.size)
+        FirstVoiceNotification.cancelForInstalled(context, PocketLanguages.GERMAN.engine)
         assertTrue(shadowOf(manager).allNotifications.isEmpty())
     }
 

@@ -40,6 +40,7 @@ import app.marmalade.tts.engine.api.CompressedAudioDecoder
 import app.marmalade.tts.engine.api.MediaCodecAudioDecoder
 import app.marmalade.tts.engine.api.UrlCloudSpeechHttp
 import app.marmalade.tts.install.EngineFilesChanged
+import app.marmalade.tts.service.FirstVoiceNotification
 import app.marmalade.tts.install.EngineFilesDir
 import app.marmalade.tts.lang.LangDetector
 import app.marmalade.tts.install.HttpFetcher
@@ -187,10 +188,11 @@ object AppModule {
     @Provides
     @Singleton
     fun provideEngineFilesChanged(
+        @ApplicationContext ctx: Context,
         settings: SettingsRepository,
         aliases: VoiceAliasDao,
         files: EngineFilesDir,
-    ): EngineFilesChanged = engineFilesChanged(settings, aliases, files)
+    ): EngineFilesChanged = engineFilesChanged(settings, aliases, files) { FirstVoiceNotification.cancelForInstalled(ctx, it) }
 
     /**
      * Routes the installer's `NativeEngineHandle` to the live engine
@@ -293,13 +295,16 @@ object AppModule {
  * speed-up warning re-learns it (#40). And a voice that start-up could only
  * move to a fallback may now have its intended voice, so it moves there at
  * once rather than at the next start (#171: the voices-changed card's
- * "Download Pocket TTS", or the Engines screen).
+ * "Download Pocket TTS", or the Engines screen). And a Pocket engine takes the
+ * update's install-Pocket notification down ([installed], #267).
  */
 internal fun engineFilesChanged(
     settings: SettingsRepository,
     aliases: VoiceAliasDao,
     files: EngineFilesDir,
+    installed: (engine: String) -> Unit = {},
 ): EngineFilesChanged = EngineFilesChanged { engine ->
     settings.clearEngineRtf(engine)
     promoteRetiredVoiceFallbacks({ canSpeakOnDisk(files.get(), it) }, aliases, settings)
+    installed(engine)
 }
