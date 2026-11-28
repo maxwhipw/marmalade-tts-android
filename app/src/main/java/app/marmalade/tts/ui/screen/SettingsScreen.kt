@@ -51,6 +51,7 @@ import app.marmalade.tts.ui.MarmaladeFilterChip
 import app.marmalade.tts.ui.MarmaladeIcons
 import app.marmalade.tts.ui.theme.ThemePreset
 import app.marmalade.tts.ui.theme.depth
+import app.marmalade.tts.ui.whatsnew.WhatsNew
 import app.marmalade.tts.ui.whatsnew.WhatsNewDialog
 
 // -----------------------------------------------------------------------------
@@ -432,17 +433,20 @@ private fun AboutSection(
 
     // The same pop-up AppRoot shows once after an update (#41), on demand.
     // Opening it here records nothing: it only ever shows unasked once.
-    var showWhatsNew by rememberSaveable { mutableStateOf(false) }
-    AboutRow(
-        label = stringResource(R.string.settings_whats_new),
-        supporting = stringResource(R.string.settings_whats_new_desc),
-        leading = {
-            Icon(imageVector = Icons.Filled.Star, contentDescription = null, tint = MaterialTheme.depth.faint)
-        },
-        modifier = Modifier.clickable { showWhatsNew = true },
-    )
-    if (showWhatsNew) {
-        WhatsNewDialog(onDismiss = { showWhatsNew = false })
+    // A release without notes has no row (#273).
+    WhatsNew.CURRENT_NOTES?.let { notes ->
+        var showWhatsNew by rememberSaveable { mutableStateOf(false) }
+        AboutRow(
+            label = stringResource(R.string.settings_whats_new),
+            supporting = stringResource(R.string.settings_whats_new_desc),
+            leading = {
+                Icon(imageVector = Icons.Filled.Star, contentDescription = null, tint = MaterialTheme.depth.faint)
+            },
+            modifier = Modifier.clickable { showWhatsNew = true },
+        )
+        if (showWhatsNew) {
+            WhatsNewDialog(notes = notes, onDismiss = { showWhatsNew = false })
+        }
     }
 
     AboutRow(

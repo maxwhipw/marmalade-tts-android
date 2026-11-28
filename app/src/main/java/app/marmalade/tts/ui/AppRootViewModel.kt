@@ -28,12 +28,17 @@ import kotlinx.coroutines.launch
  * per process at creation ([WhatsNew.decide]), so a fresh install is marked
  * seen before onboarding flips the flag that would make it look like an
  * update. Activity-scoped, so rotation keeps the decision; after process
- * death an undismissed pop-up simply shows again.
+ * death an undismissed pop-up simply shows again. A release without notes
+ * ([WhatsNew.CURRENT_NOTES] `null`, #273) shows and records nothing.
  */
 @HiltViewModel
-class AppRootViewModel @Inject constructor(
+class AppRootViewModel internal constructor(
     private val settings: SettingsRepository,
+    /** This release's notes; tests pass their own. */
+    val whatsNewNotes: WhatsNew.Notes?,
 ) : ViewModel() {
+    @Inject constructor(settings: SettingsRepository) : this(settings, WhatsNew.CURRENT_NOTES)
+
     val onboarded: Flow<Boolean> = settings.onboarded
     val themePreset: Flow<ThemePreset> = settings.themePreset.map { ThemePreset.fromString(it) }
     /** "system" / "light" / "dark" — see [resolveThemeIsDark] for the contract. */
@@ -49,10 +54,11 @@ class AppRootViewModel @Inject constructor(
             val decision = WhatsNew.decide(
                 seenVersion = settings.whatsNewSeenVersion.first(),
                 onboarded = settings.onboarded.first(),
+                notesVersion = whatsNewNotes?.version,
             )
             when (decision) {
                 WhatsNew.Decision.Show -> _showWhatsNew.value = true
-                WhatsNew.Decision.MarkSeen -> settings.setWhatsNewSeenVersion(WhatsNew.NOTES_VERSION)
+                WhatsNew.Decision.MarkSeen -> markWhatsNewSeen()
                 WhatsNew.Decision.None -> Unit
             }
         }
@@ -61,6 +67,10 @@ class AppRootViewModel @Inject constructor(
     /** "Got it", back or a tap outside: these notes are never shown unasked again. */
     fun dismissWhatsNew() {
         _showWhatsNew.value = false
-        viewModelScope.launch { settings.setWhatsNewSeenVersion(WhatsNew.NOTES_VERSION) }
+        viewModelScope.launch { markWhatsNewSeen() }
+    }
+
+    private suspend fun markWhatsNewSeen() {
+        whatsNewNotes?.let { settings.setWhatsNewSeenVersion(it.version) }
     }
 }

@@ -1,15 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- "What's new" pop-up (#41, ui/whatsnew/WhatsNewDialog.kt). Replace the
-         title and items for each release that has notes, and raise
-         WhatsNew.NOTES_VERSION to match. -->
-    <string name="whats_new_title">What\'s new in Marmalade 1.2</string>
-    <string-array name="whats_new_items">
-        <item>All the voice engines are faster, and voices start speaking sooner: about a second or less on most phones. (Kokoro needs its update from the Engines screen.)</item>
-        <item>Five new Pocket voices: Mary, Rita, Stephen, Ramone and Jenny.</item>
-        <item>Expressiveness: choose how lively each Pocket voice sounds, from Steady to Lively, in its alias.</item>
-        <item>The German engine has been fixed.</item>
-    </string-array>
+    <!-- "What's new" pop-up (#41, ui/whatsnew/WhatsNewDialog.kt). A release
+         with notes adds its title string and items string-array here, in
+         all 8 locales, and points WhatsNew.CURRENT_NOTES at them; see the
+         steps in WhatsNew.kt. 1.4.0 has none (#273). -->
     <string name="whats_new_got_it">Got it</string>
 
     <!-- Settings → About row that reopens it. -->
