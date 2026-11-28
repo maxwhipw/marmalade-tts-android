@@ -287,13 +287,15 @@ class AppConstantsTest(unittest.TestCase):
         # Each language's row is its default voice, PocketLanguages.kt's DEFAULT_VOICE_KEYS (#259: no Alba
         # outside English; a new default has no baseline row until the next 6a run writes one).
         self.assertNotIn("pocket-tts-hi", speed.SPEED_VOICES)  # hidden (#264): offered nowhere, so not timed
-        self.assertEqual(speed.SPEED_VOICES["pocket-tts-ja"], "pocket-tts-ja:kurage")
+        self.assertEqual(speed.SPEED_VOICES["pocket-tts-ja"], "pocket-tts-ja:mahiro")
         self.assertEqual(speed.SPEED_VOICES["pocket-tts-de"], "pocket-tts-de:thorsten")
         self.assertEqual(speed.SPEED_VOICES["pocket-tts-it"], "pocket-tts-it:paola")
         self.assertEqual(speed.POCKET_LANGUAGES["pocket-tts-ja"], "ja")
         src = (REPO / "app/src/main/java/app/marmalade/tts/data/PocketLanguages.kt").read_text()
         defaults = speed.default_voice_keys(src)
-        self.assertEqual(defaults["en"], speed.SPEED_VOICES["pocket-tts-en-v2026_04"].split(":", 1)[1])
+        # English's default, Alba, is the auto-fill echo (routing.py): its row is Kathleen, English's women's default (#269).
+        self.assertEqual("alba", defaults["en"])
+        self.assertEqual("pocket-tts-en-v2026_04:kathleen", speed.SPEED_VOICES["pocket-tts-en-v2026_04"])
         for engine, code in speed.OFFERED_POCKET_LANGUAGES.items():
             self.assertEqual(f"{engine}:{defaults[code]}", speed.SPEED_VOICES[engine])
         self.assertTrue(all(":alba" not in v for e, v in speed.SPEED_VOICES.items() if e in speed.POCKET_LANGUAGES))

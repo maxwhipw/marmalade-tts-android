@@ -104,8 +104,9 @@ def text_language(engine: str, voice: str | None = None) -> str:
 
 
 SPEED_VOICES = {
-    # Not Mary: the app's default voice is spoken by the primary alias (routing.py).
-    "pocket-tts-en-v2026_04": "pocket-tts-en-v2026_04:alba",
+    # Not Alba, the app's default voice since #269 (Mary before): a request for it is spoken by the
+    # primary alias (routing.py). Kathleen, English's default for women (#269), instead.
+    "pocket-tts-en-v2026_04": "pocket-tts-en-v2026_04:kathleen",
     **{e: v for e, v in pocket_default_voices(Path(__file__).resolve().parents[2]).items() if e in OFFERED_POCKET_LANGUAGES},
 }
 

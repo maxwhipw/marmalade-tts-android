@@ -255,9 +255,9 @@ def download_pocket(dev: Device, pkg: str) -> None:
 def offline_use(dev: Device, pkg: str) -> list[str]:
     """The UI walk and the probe's speaking run; returns a verdict per in-app play and per voice."""
     log("the rest of the setup guide")
-    dev.tap("Preview Mary")      # plays through MarmaladeSynthService
+    dev.tap("Preview Alba")      # the step's default voice since #269; plays through MarmaladeSynthService
     time.sleep(10)
-    dev.tap("Use Mary")
+    dev.tap("Use Alba")
     dev.tap("Skip .*later")      # background activity
     dev.tap("Continue")          # notifications
     dev.tap("Finish .*later")    # system TTS engine

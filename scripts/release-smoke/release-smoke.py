@@ -57,7 +57,7 @@ EXPECTED_ENGINES = ["pocket-tts-en-v2026_04", *speed.OFFERED_POCKET_LANGUAGES,
 # Advertised but not spoken by the gate: needs a network and an API key.
 SKIPPED_ENGINES = {"cloud-api-v1": "cloud voices need a network and a key"}
 # The voice the app advertises as its default (PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
-# Mary; Kitten's Bella until #235). A request for it is read as an auto-filled
+# Alba since #269; Mary from #235, Kitten's Bella before). A request for it is read as an auto-filled
 # echo and spoken by the primary alias instead (routing.py), so no row may ask for it.
 _POCKET_CATALOG = (REPO / "app/src/main/java/app/marmalade/tts/data/PocketVoiceCatalog.kt").read_text()
 DEFAULT_VOICE = (re.search(r'const val ENGINE = "([^"]+)"', _POCKET_CATALOG).group(1) + ":" +
