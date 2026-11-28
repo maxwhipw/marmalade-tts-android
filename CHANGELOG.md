@@ -69,6 +69,11 @@ research into consented Chinese voices.
   keep it general, and offers only the Thorsten voice for now; the other
   German voices come later. An alias on another German voice moves to
   Thorsten. The download is about 96 MB.
+- **Japanese voices sound more like their speakers** (#275): Pocket TTS
+  Japanese is now takuma104's model fine-tuned on the recordings of its
+  Japanese voices (Kikoto, 松風, FM44, 波音リツ) and ルナイトネイル's ITA corpus
+  reading, with the base model reading public-domain Aozora Bunko text to
+  keep it general. The download is about 95 MB.
 - **Each voice in its own language** (#175, #259): English Pocket and the
   seven Pocket languages draw on one set of consented voices, and each voice
   is offered only by the engine of the language it was recorded in, so it
