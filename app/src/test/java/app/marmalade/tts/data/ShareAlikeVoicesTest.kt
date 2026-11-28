@@ -70,7 +70,7 @@ class ShareAlikeVoicesTest {
     @Test
     fun `the published voice licence table lists no share-alike voice`() {
         val rows = File("../LICENSES/pocket-voices.md").readLines().filter { it.startsWith("| `") }
-        assertTrue("no voice rows found", rows.size > 50)
+        assertTrue("no voice rows found", rows.size > 40)   // 50 since #274 held the uncleared voices out
         for (row in rows) {
             val licence = row.split(" | ")[3]
             assertFalse(row, shareAlike.containsMatchIn(licence))

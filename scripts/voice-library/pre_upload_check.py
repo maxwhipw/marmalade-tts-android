@@ -10,7 +10,8 @@ upload. It never uploads: it prints the `gh` commands for whoever has his yes.
      data-curator's --ref; a withdrawn or blocked one needs a resync that
      retires it before anything ships. A voice pinned to another recording
      (config.json's recording_overrides, #187) is named, with its note, and so
-     is a voice config.json's `held` keeps until Max rules (#256), as long as
+     is a voice config.json's `held` keeps in code until Max rules (#256; out of
+     the build since #274: withheld, so no latent ships), as long as
      data-curator's status is still the one its entry records.
   3. The APK's shared voice latents (#203, build_latents.py): latents.bin
      matches latents.json (size, sha256), no withheld voice
@@ -181,7 +182,7 @@ def check_library(r, curator, ref, overrides, held):
         h = held.get(v["key"])
         if m["status"] != "ready" and h is not None and h["status"] == m["status"]:
             kept_back += 1
-            r.note(f"{v['key']}: held ({m['status']}) until Max rules (config.json held): {h['reason']}")
+            r.note(f"{v['key']}: held ({m['status']}), out of the build until Max rules (config.json held): {h['reason']}")
         elif m["status"] != "ready":
             bad.append(f"{v['key']} ({m['status']}: {m.get('status_note', '')})")
         elif v["key"] in overrides:

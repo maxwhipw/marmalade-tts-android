@@ -59,20 +59,21 @@ class PocketVoiceCatalogTest {
     fun `English Pocket lists its English speakers, in v27's order`() {
         val keys = PocketVoiceCatalog.voices.map { it.id.substringAfter(':') }
         // Rita is a Spanish speaker: Spanish Pocket's since #259, and retired here onto Kathleen.
-        // Mary and Stephen left in #269; Kathleen takes Mary's place.
-        assertEquals(listOf("alba", "javert", "kathleen", "ramone", "jenny"), keys)
+        // Mary and Stephen left in #269; Kathleen takes Mary's place. Jenny is withheld (#274).
+        assertEquals(listOf("alba", "javert", "kathleen", "ramone"), keys)
         assertEquals(SharedVoices.forEngine(PocketVoiceCatalog.ENGINE).map { it.key }, keys)
         assertEquals(keys.indices.toList(), PocketVoiceCatalog.voices.map { it.sortOrder })
     }
 
     @Test
     fun `every Kyutai Pocket language offers its own speakers and retires the VCTK voices onto its first woman, Marius onto its first man`() {
-        val woman = mapOf("de" to "thorsten", "fr" to "estelle", "es" to "rita", "pt" to "edresson", "it" to "paola", "nl" to "nathalie")
+        val woman = mapOf("de" to "thorsten", "fr" to "estelle", "es" to "rita", "pt" to "cadu", "it" to "paola", "nl" to "nathalie")
         // Marius (a man, retired onto Alba, English's): each language's first man; Italian has none, so its default.
-        val man = mapOf("de" to "thorsten", "fr" to "2181", "es" to "a96a", "pt" to "edresson", "it" to "paola", "nl" to "flemishguy")
+        val man = mapOf("de" to "thorsten", "fr" to "2181", "es" to "a96a", "pt" to "cadu", "it" to "paola", "nl" to "flemishguy")
         for (language in PocketLanguages.all.filter { it.ownVoices.isEmpty() }) {
             val keys = language.voices.map { it.id.substringAfter(':') }
-            val own = VoiceLibraryData.voices.filter { it.language == language.code }.map { it.key }
+            // Not the withheld ones (#274: the voices Max hasn't cleared).
+            val own = VoiceLibraryData.voices.filter { it.language == language.code && it.key !in VoiceLibraryData.withheld }.map { it.key }
             // Unless the language offers only some of them for now (#261: German, Thorsten alone).
             val only = PocketLanguages.ONLY_VOICE_KEYS[language.code]
             assertEquals(own.filter { only == null || it in only }.toSet(), keys.toSet())
@@ -91,11 +92,12 @@ class PocketVoiceCatalogTest {
         for ((key, name, gender) in listOf(
             Triple("rita", "Rita", "female"),
             Triple("ramone", "Ramone", "male"),
-            // The Jenny (Dioco) licence: "Jenny", and "Jenny (Dioco)" where practical.
-            Triple("jenny", "Jenny (Dioco)", "female"),
         )) {
             assertEquals(name, byKey.getValue(key).displayName)
             assertEquals(gender, byKey.getValue(key).gender)
         }
+        // The Jenny (Dioco) licence: "Jenny", and "Jenny (Dioco)" where practical. Withheld since #274, so no row.
+        assertEquals("Jenny (Dioco)", PocketVoiceCatalog.displayNameFor("jenny"))
+        assertEquals("female", SharedVoices.byKey("jenny")!!.gender)
     }
 }

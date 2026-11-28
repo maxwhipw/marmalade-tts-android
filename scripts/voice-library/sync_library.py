@@ -25,12 +25,15 @@ consent.json entry, no redistribution-table row) stops the sync, which names
 them all. A key already shipped may stay in `add`.
 
 config.json's `held` (#256): a voice the app ships that data-curator no longer
-marks ready (its strict consent pass of 2026-11-15 holds it pending-max, or it
-is blocked) -> its status and the reason. It keeps shipping from its manifest
-(no consent.json entry needed; the licence rule still applies) until Max
-rules. The sync stops when data-curator's status moves (ready again: drop the
-entry; another status: Max may have ruled, so update it or retire the voice),
-and when a held key isn't shipped (held never adds a voice).
+marks ready (pending-max, or blocked) -> its status and the reason. Since #274
+(Max, 2026-11-27: a release carries only the voices he has cleared) a held voice
+must also be `withheld`: it stays in the generated files (no consent.json entry
+needed; the licence rule still applies) but leaves the build, offered nowhere
+and with no latent, until Max clears it. The sync stops when data-curator's
+status moves (ready again: drop its held and withheld entries and rebuild the
+latents; another status: update the entry, or retire the voice if Max ruled it
+out), and when a held key isn't shipped (held never adds a voice). A kept voice
+whose manifest isn't ready must be withheld too.
 config.json maps licence strings to the app's licence ids and lists ready
 voices the app can't ship yet (the app must carry every voice's licence text);
 an unknown licence stops the sync, and so does a share-alike or copyleft one
@@ -77,7 +80,10 @@ path in the data-curator repo, read at its HEAD): the public source link (its "S
 ("Clip ... by Marmalade.", which CC0 rows leave out) go into
 `VoiceLibraryData.notices` (the in-app licence screen) and the licence table.
 The sync stops on a voice without a row. The licence table leaves out
-config.json's `withheld` voices: no latent of theirs ships.
+config.json's `withheld` voices: no latent of theirs ships. The Kotlin lists
+them as `VoiceLibraryData.withheld`, which no engine offers (#274,
+`SharedVoices.offers`), so start-up moves what named one; neither config.json's
+`featured` voice nor a `retired` replacement may be withheld.
 
 --keep-keys ignores `add`.
 
@@ -345,11 +351,14 @@ def main():
         check(isinstance(pin["duration_s"], (int, float)) and pin["duration_s"] > 0, f"recording_overrides {key}: bad duration_s")
         check(pin["note"].strip(), f"recording_overrides {key}: say in note why the pin exists")
     held = config.get("held", {})
+    withheld = config.get("withheld", {})
     for key, h in held.items():
         check(set(h) == {"status", "reason"} and h["status"] != "ready" and h["reason"].strip(),
               f"held {key}: needs exactly status (data-curator's, not ready) and reason")
         check(key in previous_keys,
               f"held {key}: the app doesn't ship it; held keeps a shipped voice, it never adds one (use add)")
+        check(key in withheld,
+              f"held {key}: a held voice leaves the build until Max clears it (#274): add it to config.json's withheld too")
     spoken = engine_languages(POCKET_LANGUAGES_KT.read_text())
     add = config.get("add", [])
     check(isinstance(add, list) and all(isinstance(k, str) for k in add), "add: a list of voice keys")
@@ -374,7 +383,8 @@ def main():
     for key, m in manifests.items():
         if key in held and key in wanted:
             check(m["status"] != "ready",
-                  f"held {key} is ready again at data-curator {commit}: delete its held entry (it then ships as a library voice)")
+                  f"held {key} is ready again at data-curator {commit}: delete its held and withheld entries (it then ships "
+                  "as a library voice) and rebuild the latents")
             check(m["status"] == held[key]["status"],
                   f"held {key}: data-curator {commit} says {m['status']!r}, held says {held[key]['status']!r}; "
                   "Max may have ruled: update the entry, or retire the voice if he ruled it out")
@@ -423,11 +433,13 @@ def main():
     featured = config["featured"]
     for lang, key in featured.items():
         check(key in listed or any(v["key"] == key and v["language"] == lang for v in voices), f"featured {lang}: {key} isn't a ready {lang} voice")
+        check(key not in withheld, f"featured {lang}: {key} is withheld, so no engine offers it; feature another voice or none")
     retired = config["retired"]
     live = set(keys) | set(config["kept"])
     for key, to in retired.items():
         check(key not in live, f"retired {key} is still shipped (library or kept)")
         check(to is None or to in keys or to in listed, f"retired {key}: replacement {to!r} isn't a shipped library voice")
+        check(to not in withheld, f"retired {key}: replacement {to!r} is withheld, so no engine offers it")
         check(to is not None or genders.get(key) == "male",
               f"retired {key}: name a replacement; null (each engine's first man, else its default) is for a man's voice only")
         check(genders.get(key) != "female" or genders[to] != "male", f"retired {key} is a woman's voice: {to} is a man's")
@@ -439,10 +451,12 @@ def main():
     if args.keep_keys and not args.update_recordings:
         check(not moved, f"--keep-keys: {', '.join(v['key'] for v in moved)} changed recording; "
                          "take them with --update-recordings and rebuild the latents")
-    withheld = config.get("withheld", {})
     kept = {k: manifests.get(k) for k in config["kept"] if k not in keys}
     no_manifest = sorted(k for k, m in kept.items() if m is None)
     check(not no_manifest, f"kept voices without a library manifest (their notice comes from it): {', '.join(no_manifest)}")
+    stray_withheld = sorted(set(withheld) - set(keys) - set(kept))
+    check(not stray_withheld, f"withheld voices the app doesn't carry (library or kept): {', '.join(stray_withheld)}")
+    app_withheld = sorted(withheld)
     copyleft_kept = sorted(f"{k} ({m['licence']})" for k, m in kept.items() if k not in withheld and restricted(m["licence"]))
     check(not copyleft_kept, f"kept voices under a share-alike/non-commercial/no-derivatives licence: {', '.join(copyleft_kept)}; "
                              "no such voice ships (#253, #254)")
@@ -450,12 +464,17 @@ def main():
     wrong = sorted(f"{k} (config.json {config['kept'][k].get('language')!r}, manifest {m['language']!r})"
                    for k, m in kept.items() if config["kept"][k].get("language") != m["language"])
     check(not wrong, f"kept voices whose language isn't their manifest's: {', '.join(wrong)}")
+    # #274: only cleared voices ship; a kept voice data-curator doesn't mark ready leaves the build like a held one.
+    uncleared = sorted(f"{k} ({m['status']})" for k, m in kept.items() if m["status"] != "ready" and k not in withheld)
+    check(not uncleared, f"kept voices data-curator doesn't mark ready: {', '.join(uncleared)}; "
+                         "add each to config.json's withheld until Max clears it")
     missing = sorted(k for k in list(keys) + list(kept) if k not in rows)
     check(not missing, f"no row in data-curator's {config['attribution_table']} for {', '.join(missing)}; "
                        "data-curator adds one (source link, change note) before the voice ships")
     shipped_notices = {k: rows[k] for k in sorted(list(keys) + list(kept))}
     # Changes whenever a shipped voice, a retirement or the ordering does: the app reseeds its voice rows on a new value.
-    fingerprint = hashlib.sha256(json.dumps([voices, related, featured, retired, regions], sort_keys=True).encode()).hexdigest()[:16]
+    fingerprint = hashlib.sha256(json.dumps([voices, related, featured, retired, regions, app_withheld],
+                                            sort_keys=True).encode()).hexdigest()[:16]
 
     json_text = (json.dumps({
         "_generated": f"by scripts/voice-library/sync_library.py from data-curator {commit}; do not edit",
@@ -511,6 +530,13 @@ def main():
         lines.append(f"        {kt(lang)} to {kt(featured[lang])},")
     lines += [
         "    )",
+        "",
+        "    /**",
+        "     * config.json's withheld voices (#203, #274): carried in code, offered by no engine, no latent in the",
+        "     * APK. Data-curator doesn't mark most of them ready (Max clears them first); start-up moves what named",
+        "     * one ([SharedVoices.offers]). Clearing one is a data flip: drop it from config.json, resync, rebuild the latents.",
+        "     */",
+        f"    val withheld: Set<String> = setOf({', '.join(kt(k) for k in app_withheld)})",
         "",
         "    /**",
         "     * Voices that left the library (key -> the key replacing it, null: each",

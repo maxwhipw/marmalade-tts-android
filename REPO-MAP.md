@@ -414,7 +414,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   the stage (`shapedAhead()`).
 - **Voice samples (#204)** (`assets/voice-samples/`, one per offered voice,
   `scripts/voice-samples/`; `render.py prune` drops clips of voices that left
-  an engine without re-rendering, #259) are files, marked when they were rendered: their
+  an engine, or are withheld (#274), without re-rendering, #259) are files, marked when they were rendered: their
   sessions are unmarked (`Narrator.marked`), and a track's stage is made at
   its first marked session (`TrackWriter.begin`), not when the track opens.
 - `WatermarkSinksTest` fails if audio gets a new way out (an AudioTrack or
@@ -471,8 +471,14 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     her answer only the languages of the voices she replaced
     (`files/screen-reader-grace-siwis.txt`, `siwisLanguagesKept`), so a
     second phone language never starts or prolongs her period.
-  - **Siwis held (#272)**: `SIWIS_CLEARED` (default true = the above) awaits
-    Max's ruling on Siwis's provenance; the 1.4.0 release waits on it. False:
+  - **Siwis: grace-period bridge only (#272, #274; Max 2026-11-27, option
+    b)**: `SIWIS_CLEARED` stays true (the above). She keeps speaking for
+    screen-reader users who already have Kokoro, and an alias, default or
+    system-TTS request that names her still resolves to her (the alias editor
+    and Speak show her name as the current voice), but no list offers her to
+    pick: `pickableVoices` drops every removed engine's voice, and system TTS
+    advertises her only on a grace device (`isKept`). Pocket French's Siwis is
+    a held voice (withheld, #274). False:
     `enginesFor(false)` drops Kokoro (multilingual) from `ENGINES`
     (EngineRegistry no longer dispatches to it), `graceVoiceFor` maps nothing
     to Siwis, so no Kokoro voice is kept, moved, advertised or offered
@@ -483,8 +489,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     she is cleared, so Thorsten is never stranded. A device that kept her
     under a cleared build (an RC) drops her at the next start (`updateAtStart`
     filters the stored set to grace voices and deletes her languages file);
-    the retirements then move what named her to Pocket French's Siwis or its
-    fallback. Every function depending on it takes `siwisCleared` defaulting
+    the retirements then move what named her to French's first woman
+    (Estelle; Pocket French's Siwis is withheld since #274). Every function depending on it takes `siwisCleared` defaulting
     to the const; tests pass it explicitly (or `assumeTrue` it, where a
     production entry point reads the const), so the flip is one line.
   - **Storage**: `files/screen-reader-grace.txt`, one kept voice id per line
@@ -653,8 +659,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     in this build), but a woman's target never to a man's voice while the
     engine has a woman (`PocketLanguages.fallbackKeysFor`: the engine's own
     voices of that gender in its order, else its default; English: Kathleen,
-    then Jenny, instead of Alba; Portuguese has no woman yet, so Edresson,
-    #259). On a language engine the VCTK three go to its first woman, not
+    Jenny withheld, instead of Alba; Portuguese has no woman yet, so its
+    default, Cadu since #274 withheld Edresson, #259). On a language engine the VCTK three go to its first woman, not
     Kathleen, whom only English Pocket offers (#259). A library voice retiring to null takes each engine's
     default, so `sync_library.py` allows null only for a man's voice.
     `PocketEngine.voiceToRender` also maps a retired key itself
@@ -667,8 +673,11 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     (`PocketLanguages.fallbackKeysFor(...).first()`), else its default. English
     women → **Kathleen** (`PocketVoiceCatalog.ENGLISH_WOMEN_DEFAULT_KEY`), men →
     **Alba**; Japanese women → Mahiro (who leads Japanese since #269), men →
-    FM44; an engine with no voice of that gender gives its default (Italian
-    men Paola, Portuguese women Edresson, German everyone Thorsten). No
+    Matsukaze (FM44 is withheld, #274); an engine with no voice of that gender
+    gives its default (Italian men Paola, Portuguese women Cadu, German
+    everyone Thorsten). Kokoro's `ff_siwis` (outside the grace period) goes by
+    the same rule, to French's first woman, Estelle (until #274 she went to
+    Pocket French's Siwis, now withheld). No
     fallbacks: since #241 a download speaks every voice its engine offers or
     (before v35) none, so another voice of the same engine never speaks where
     the target can't; the target stands and the voices-changed card offers the
@@ -864,8 +873,29 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   for that; tests check the tiers through `SharedVoices.order(engine) { _, _ ->
   true }`. **Hindi has no speakable voice on this branch** (its only voices,
   Rasa, are withheld until #200/#256 bring SYSPIN's):
-  `SharedVoicesTest.HINDI HAS NO SPEAKABLE VOICE` says so, and release-smoke
-  already refuses a build offering a withheld voice.
+  `SharedVoicesTest.HINDI HAS NO SPEAKABLE VOICE` says so; Hindi is hidden
+  meanwhile.
+- **Only cleared voices ship** (#274, Max 2026-11-27): a voice data-curator
+  doesn't mark `ready` is out of the build, one switch each, not deleted.
+  config.json's `withheld` is the switch (every `held` library voice and
+  every non-ready `kept` voice must be in it, the sync checks); the sync
+  writes it as `VoiceLibraryData.withheld`, and `SharedVoices.offers` is
+  false for it on every engine (but a hidden language's: hidden Hindi keeps
+  Rasa's rows so a request on one fails as not installed, #264), so lists, defaults, fallbacks, system TTS
+  and the seeded rows drop it (the fingerprint includes the set, so the
+  reseed's `pruneWithdrawnPocketVoices` deletes its rows), and
+  `ownLanguageRetirements` moves an alias, default or app request on it to
+  the engine's first voice of its gender, else its default, with the
+  voices-changed card's removal wording. `repack_latents.py` drops its
+  latent, `render.py prune` its audition sample, the sync its
+  `pocket-voices.md` row; `LicenseCatalog` skips it (`shipped`). Held in
+  1.4.0: aiste, aurelie, cll, edresson, edvardas, iago, mic, nic, oleksa,
+  regina, sabela, sharvard_f/m, siwis, stoma_f/m, vladas (library, `held`)
+  and fm44 (kept); Jenny, Ritsu and Rasa were already withheld and are now
+  offered nowhere too. Clearing one: drop its `withheld` (and `held`) entry,
+  resync, `build_latents.py` and the roster's gains on the build machine,
+  render its sample. Portuguese's featured Edresson went, so its default is
+  Cadu (first in rank).
 - **Hidden languages** (#264, `data/HiddenLanguages.kt`, Max 2026-11-27):
   Hindi and Chinese are offered nowhere in 1.4.0, developer mode and both
   flavours included, one line each in `HiddenLanguages.CODES`. Choke points:
@@ -949,9 +979,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   ships now plus config.json's **`add`** list, never data-curator's whole
   ready set (238 at HEAD, vs the app's 64). Shipped voices HEAD no longer
   marks ready (its strict consent pass db50e14 holds 15 pending-max) are in
-  config.json's **`held`** (key -> status, reason): they keep shipping until
-  Max rules, and the sync stops when data-curator's status moves (ready
-  again, or Max ruled: update or retire). To add voices: list them in `add`,
+  config.json's **`held`** (key -> status, reason): since #274 each is also
+  `withheld` (out of the build until Max clears it, above), and the sync stops
+  when data-curator's status moves (ready again: drop both entries and
+  rebuild the latents; Max ruled otherwise: update or retire). To add voices: list them in `add`,
   clone data-curator under `~/.cache/` (`git clone ~/coding/data-curator`;
   never work in its live checkout), run
   `sync_library.py --library <clone>/library --dry-run` (writes nothing;
@@ -1050,10 +1081,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   checks require the projection; a damaged one is Corrupt.
   config.json's `withheld` gets no latent (rasa_female, rasa_male until #200:
   data-curator #86 says no in any form; jenny and ritsu, custom licence
-  terms, parked by Max 2026-11-14, #205); the app still lists them in code
-  (rows, retirements, #198's Kathleen-then-Jenny fallback) until #205/#200, so
-  pre_upload_check fails on a withheld latent and release-smoke refuses to
-  run while one is still offered (`--allow-withheld` for branch tests). An embedding differing by ~1e-6 still gives a different seeded
+  terms, parked by Max 2026-11-14, #205; since #274 every held voice); the
+  app keeps them in code (`SharedVoices.all`, notices) but offers none
+  (`VoiceLibraryData.withheld`), so pre_upload_check fails on a withheld
+  latent and release-smoke refuses to run while config.json withholds a voice
+  the app's generated set doesn't (a resync missing; `--allow-withheld` for
+  branch tests). An embedding differing by ~1e-6 still gives a different seeded
   take (same voice).
   **A voice the app drops while the library still marks it ready** (#269:
   Stephen, Max's call) goes in config.json's `exclude` (with the reason) and
@@ -1062,7 +1095,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   **A voice that leaves the library** (a donor withdraws; consent) goes in
   config.json's `retired` (key → replacement key, or null for a man's voice:
   each engine's first man, else its default; #269 Stephen: Alba on English,
-  FM44 on Japanese); the sync refuses to drop a shipped key that isn't listed. It
+  Matsukaze on Japanese since #274); the sync refuses to drop a shipped key that isn't listed. It
   becomes `VoiceLibraryData.retired` → `SharedVoices.retiredVoices` →
   `allRetirements`, so aliases move. The reseed also deletes Pocket rows
   their engine no longer offers (`pruneWithdrawnPocketVoices`; retired ids
@@ -1623,8 +1656,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `defaultVoiceKeyFor`), one table that release-smoke's `speed.py` reads too
   for each language's speed voice: today the mechanical rule, its featured
   voice (config.json `featured`), else its first voice in rank order
-  (German Thorsten, French Estelle, Portuguese Edresson, Spanish Rita,
-  Italian Paola, Dutch Alex, Hindi Rasa Female, Japanese Mahiro (Max's
+  (German Thorsten, French Estelle, Portuguese Cadu (Edresson until #274),
+  Spanish Rita, Italian Paola, Dutch Alex, Hindi Rasa Female, Japanese Mahiro (Max's
   pick, #205/#269: she leads Japanese's voices, so the rule holds); English
   Alba, Max's pick), which `PocketLanguagesTest` checks. #205 replaces the picks with
   Max's in that table. Up to #259 Kyutai's six defaulted to Alba, so
@@ -1664,7 +1697,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     (`PocketLanguage.ownVoices`): Hindi `rasa_female` (default), `rasa_male`;
     Japanese `mahiro` (default, first since #269), `kurage` (ITA corpus
     reference 5 since #269), `ei`, `ritsu`, `fm44`,
-    `matsukaze` (Hadou never ships: his terms ban religious or political use, Max 2026-11-21). Keys are
+    `matsukaze` (Ritsu and FM44 withheld, so offered nowhere, #274; Hadou never ships: his terms ban religious or political use, Max 2026-11-21). Keys are
     voice ids, never rename them. Everything that assumed English Pocket's
     keys asks the language now: the fallback voice and install check
     (`PocketLanguages.defaultVoiceKeyFor`), installed keys
@@ -3532,7 +3565,9 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   `probeInstalledVoiceAssets` (engine `verify` + per-pack `verifyPack`)
   → `pickableVoices(assets, showDeveloper)` — on disk (a VITS voice needs
   its own pack, a built-in Pocket voice its latent and the download's projection) and, outside developer mode, not a developer-only engine
-  or unreleased pack. The Play flavor has no developer mode at all: its
+  or unreleased pack. Never a removed engine's voice (`RetiredEngineFiles.ENGINES`,
+  #274): the grace period's Kitten and Kokoro voices, Siwis included, keep
+  speaking but are never offered to pick. The Play flavor has no developer mode at all: its
   toggle is hidden, and `EngineCatalog.effectiveDeveloperMode` (applied by
   `SettingsRepository.showDeveloperEngines` and `pickableVoices`) turns a
   stored `true` — F-Droid data carried over — into false there. It also

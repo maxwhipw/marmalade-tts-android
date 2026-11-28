@@ -58,6 +58,9 @@ class TrimTest(unittest.TestCase):
     def test_withheld_pocket_voices_are_caught(self):
         self.assertEqual(withheld(["pocket-tts-ja:ritsu", "pocket-tts-de:jenny", "pocket-tts-de:mary", "kitten:jenny"]),
                          ["pocket-tts-ja:ritsu", "pocket-tts-de:jenny"])
+        # #274: the voices Max hasn't cleared are withheld, so prune drops their clips.
+        self.assertEqual(withheld(["pocket-tts-fr:siwis", "pocket-tts-fr:estelle", "pocket-tts-pt:edresson", "pocket-tts-ja:fm44"]),
+                         ["pocket-tts-fr:siwis", "pocket-tts-pt:edresson", "pocket-tts-ja:fm44"])
 
     def test_wav_name(self):
         self.assertEqual(wav_name("pocket-tts-es/mary.opus"), "pocket-tts-es/mary.wav")

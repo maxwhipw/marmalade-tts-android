@@ -85,7 +85,7 @@ class TtsRouterTest {
 
     @Test
     fun `a named alias wins over the primary`() = runBlocking {
-        val fr = alias("uuid-fr", "Siwis", "pocket-tts-fr:siwis")
+        val fr = alias("uuid-fr", "Estelle", "pocket-tts-fr:estelle")
         val router = routerWith(kathleen, fr)
         settings.setPrimaryAliasId(kathleen.id)
 

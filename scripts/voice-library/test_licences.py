@@ -2,6 +2,7 @@
 
 python3 -m unittest discover scripts/voice-library
 """
+import json
 import contextlib, io, shutil, sys, tempfile, unittest
 from pathlib import Path
 
@@ -66,7 +67,9 @@ class ParsersTest(unittest.TestCase):
         self.assertTrue(md and kt)
         # The licence table holds the voices with a latent (library + kept, minus withheld); the Kotlin
         # every library voice. Every library voice with a latent is in both.
-        self.assertFalse(set(kt) - set(md) - {"jenny"}, "only withheld library voices are missing from the table")
+        withheld = set(json.loads((ROOT / "scripts/voice-library/config.json").read_text())["withheld"])
+        self.assertFalse(set(kt) - set(md) - withheld, "only withheld library voices are missing from the table")
+        self.assertFalse(set(md) & withheld, "no withheld voice is in the licence table (#274)")
 
     def test_an_unreadable_row_raises(self):
         with self.assertRaises(ValueError):

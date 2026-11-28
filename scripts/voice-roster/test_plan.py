@@ -48,13 +48,13 @@ class VoicesTest(unittest.TestCase):
                      "rita": {"status": "pending-max", "status_note": "review", "gender": "female",
                               "accent": "es-PE", "licence": "CC0 1.0"},
                      "javert": {"status": "blocked", "gender": "male", "licence": "CC BY-SA 4.0"},
-                     "nic": {"status": "pending-max", "gender": "female", "license": "CC BY-NC 4.0"}}
+                     "dimitar": {"status": "pending-max", "gender": "female", "license": "CC BY-NC 4.0"}}
         cls.voices = {v["key"]: v for v in P.build_voices(cls.library, cls.config, cls.latents, manifests, names,
                                                           cls.langs)}
 
     def test_every_voice_in_the_app_is_a_row_unless_its_licence_cant_ship(self):
         want = {v["key"] for v in self.library["voices"]} | set(self.config["kept"]) | set(self.config["withheld"])
-        self.assertEqual(set(self.voices), want - {"javert", "nic"})   # BY-SA; NC via `license` (#254)
+        self.assertEqual(set(self.voices), want - {"javert", "dimitar"})   # BY-SA; NC via `license` (#254)
         self.assertIn("ramone", self.voices)                      # blocked for another reason: stays (the lab marks it)
 
     def test_status(self):

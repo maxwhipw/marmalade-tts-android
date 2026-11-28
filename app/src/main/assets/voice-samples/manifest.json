@@ -222,30 +222,6 @@
     "bits": 16
    }
   },
-  "pocket-tts-es:sharvard_f": {
-   "file": "pocket-tts-es/sharvard_f.opus",
-   "text": "Hola, soy Sharvard.",
-   "sha256": "20f6a0ac188ad85f2cfc17707368013d249cd8802926d1e91b22845698286c05",
-   "durationMs": 1320,
-   "headCutMs": 300,
-   "bytes": 5289,
-   "watermark": {
-    "frames": 0.954,
-    "bits": 16
-   }
-  },
-  "pocket-tts-es:sharvard_m": {
-   "file": "pocket-tts-es/sharvard_m.opus",
-   "text": "Hola, soy Sharvard.",
-   "sha256": "71437df7d0bb0a5e444e1126aa94c56141f9510a760773913de83103323d60fe",
-   "durationMs": 1240,
-   "headCutMs": 260,
-   "bytes": 4853,
-   "watermark": {
-    "frames": 0.931,
-    "bits": 16
-   }
-  },
   "pocket-tts-es:yesid": {
    "file": "pocket-tts-es/yesid.opus",
    "text": "Hola, soy Yesid.",
@@ -282,18 +258,6 @@
     "bits": 16
    }
   },
-  "pocket-tts-fr:aurelie": {
-   "file": "pocket-tts-fr/aurelie.opus",
-   "text": "Bonjour, je m'appelle Aurélie.",
-   "sha256": "0936afec518fd0b94f1da49458bb25377afb38f0c2c7442effda3e86565ec041",
-   "durationMs": 2080,
-   "headCutMs": 0,
-   "bytes": 7878,
-   "watermark": {
-    "frames": 1.0,
-    "bits": 16
-   }
-  },
   "pocket-tts-fr:erick": {
    "file": "pocket-tts-fr/erick.opus",
    "text": "Bonjour, je m'appelle Erick.",
@@ -315,18 +279,6 @@
    "bytes": 5203,
    "watermark": {
     "frames": 0.991,
-    "bits": 16
-   }
-  },
-  "pocket-tts-fr:siwis": {
-   "file": "pocket-tts-fr/siwis.opus",
-   "text": "Bonjour, je m'appelle Siwis.",
-   "sha256": "8825a00e8785e615fa986e8c74076129c259d17e1186180d53a7a0c481c1d358",
-   "durationMs": 1960,
-   "headCutMs": 340,
-   "bytes": 7394,
-   "watermark": {
-    "frames": 0.992,
     "bits": 16
    }
   },
@@ -363,18 +315,6 @@
    "bytes": 10531,
    "watermark": {
     "frames": 0.998,
-    "bits": 16
-   }
-  },
-  "pocket-tts-ja:fm44": {
-   "file": "pocket-tts-ja/fm44.opus",
-   "text": "はじめまして。よろしくお願いします。",
-   "sha256": "c6177a4f8b549f8e634e9a44395d72938de866324b569f415e3e213c84cc63f4",
-   "durationMs": 2670,
-   "headCutMs": 0,
-   "bytes": 9987,
-   "watermark": {
-    "frames": 1.0,
     "bits": 16
    }
   },
@@ -483,18 +423,6 @@
    "bytes": 5226,
    "watermark": {
     "frames": 0.996,
-    "bits": 16
-   }
-  },
-  "pocket-tts-pt:edresson": {
-   "file": "pocket-tts-pt/edresson.opus",
-   "text": "Olá, eu sou Edresson.",
-   "sha256": "f6159573908de6dbfd2b933974c100f7f3b4a00c78549faf35243af73d5bfed6",
-   "durationMs": 1670,
-   "headCutMs": 0,
-   "bytes": 6310,
-   "watermark": {
-    "frames": 1.0,
     "bits": 16
    }
   },

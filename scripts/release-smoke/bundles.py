@@ -81,11 +81,22 @@ def copyleft_shipped(repo: Path) -> dict[str, str]:
     return shipped_restricted(repo)
 
 
-def withheld_offered(config: dict, library: dict, hidden: set[str]) -> list[str]:
-    """Voices config.json's `withheld` keeps out of the build (#203) that the app still offers
-    (library.json's voices and the `kept` ones): no engine can speak them from a v35 download, so a
-    release must wait until their follow-up (#205; #200 for Hindi) replaces or retires them. A voice
-    of a [hidden] language (#264, HiddenLanguages.kt: Hindi's Rasa) isn't offered, so it doesn't count."""
+def app_withheld(repo: Path) -> set[str]:
+    """The voices the app itself withholds: VoiceLibraryData.kt's generated `withheld` set (#274), which
+    SharedVoices.offers keeps off every engine. The sync writes it from config.json's `withheld`."""
+    src = (repo / "app/src/main/java/app/marmalade/tts/data/VoiceLibraryData.kt").read_text()
+    m = re.search(r"val withheld: Set<String> = setOf\(([^)]*)\)", src)
+    if m is None:
+        sys.exit("VoiceLibraryData.kt has no withheld set: rerun scripts/voice-library/sync_library.py")
+    return set(re.findall(r'"([a-z0-9_]+)"', m.group(1)))
+
+
+def withheld_offered(config: dict, library: dict, hidden: set[str], app: set[str]) -> list[str]:
+    """Voices config.json's `withheld` keeps out of the build (#203; #274: every voice Max hasn't cleared)
+    that the app still offers: library.json's voices and the `kept` ones, minus the ones the app withholds
+    itself ([app], [app_withheld]: no engine offers them). No engine can speak them from a v35 download and
+    Max hasn't cleared most of them, so a release waits until the app's generated set agrees (resync). A
+    voice of a [hidden] language (#264, HiddenLanguages.kt: Hindi's Rasa) isn't offered, so it doesn't count."""
     offered = {v["key"] for v in library["voices"] if v.get("language") not in hidden} | \
         {k for k, v in config["kept"].items() if v.get("language") not in hidden}
-    return sorted(set(config.get("withheld", {})) & offered)
+    return sorted(set(config.get("withheld", {})) & (offered - app))

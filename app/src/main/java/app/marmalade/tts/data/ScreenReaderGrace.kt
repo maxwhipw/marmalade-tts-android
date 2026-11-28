@@ -49,8 +49,9 @@ import java.util.Locale
  * French; she reads the phone's language with Kokoro's phonemizer for it
  * when Kokoro has one ([SIWIS_LANGUAGES], [siwisPhonemization]): accented,
  * but not French phonemes for English words. Kitten users keep Kitten.
- * Siwis herself is held pending Max's ruling ([SIWIS_CLEARED]): with it
- * off, Kokoro takes no part and only Kitten and Thorsten are kept.
+ * She is the grace period's bridge only, never a voice to pick
+ * ([SIWIS_CLEARED]: Max, 2026-11-27); with that switch off, Kokoro takes no
+ * part and only Kitten and Thorsten are kept.
  *
  * **End.** Each start drops the kept voices nothing names any more; once
  * none is left the grace period is over, the normal retirements apply, and
@@ -98,18 +99,26 @@ object ScreenReaderGrace {
     const val KOKORO_GERMAN_MOVES_TO_SIWIS = false
 
     /**
-     * Siwis may be the grace period's Kokoro voice (#272). **Held pending
-     * Max's ruling (2026-11-27)** on "recorded to make a TTS voice, nothing
-     * from the speaker"; the 1.4.0 release waits on that answer. True is the
-     * tested #267 behaviour. False: Kokoro (multilingual) takes no part, its
+     * Siwis is the grace period's Kokoro voice (#272). **Ruled (Max,
+     * 2026-11-27, option b): a grace-period bridge only.** She keeps speaking
+     * for screen-reader users who already have Kokoro, until 1.4.1 removes
+     * the grace period, and is never offered as a voice to pick: no picker
+     * lists a removed engine's voice ([pickableVoices]), and system TTS
+     * advertises her only on a grace device ([isKept]). What already named
+     * her (an alias, the default voice, a system-TTS request) still resolves
+     * to her; that is the bridge. Pocket French's Siwis is held as a voice
+     * (withheld, #274: no latent, no engine offers her), so a non-grace
+     * `ff_siwis` retires by the gender rule to French's first woman
+     * ([RetiredKokoro]). The switch stays true, the tested #267 behaviour.
+     * False: Kokoro (multilingual) takes no part, its
      * voices retire at the update as everyone's do and its files go, and
      * [SIWIS] is never kept, advertised, spoken or offered to system TTS.
      * Kitten and Kokoro German's Thorsten are unaffected; Thorsten stays
      * Thorsten even with [KOKORO_GERMAN_MOVES_TO_SIWIS], which only applies
      * while Siwis is cleared (there is no Siwis to move him to otherwise).
      * A device that kept Siwis under a build with true drops her at its next
-     * start: what named her moves to her retirement (Pocket French's Siwis,
-     * or its fallback), as a non-grace Kokoro user's did at the update.
+     * start: what named her moves to her retirement (French's first woman),
+     * as a non-grace Kokoro user's did at the update.
      *
      * Every function that depends on it takes it as a parameter defaulting
      * to this, so the tests cover both values without flipping it.

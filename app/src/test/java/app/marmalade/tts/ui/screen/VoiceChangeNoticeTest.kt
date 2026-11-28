@@ -232,9 +232,9 @@ class VoiceChangeNoticeTest {
     @Test
     fun `a Japanese voice on a fallback until Pocket Japanese arrives is offered that engine`() {
         val japanese = EngineCatalog.byName(PocketLanguages.JAPANESE.engine)!!
-        val fm44 = PocketLanguages.JAPANESE.voiceId("fm44")
+        val matsukaze = PocketLanguages.JAPANESE.voiceId("matsukaze")
         val shown = notice(
-            listOf(RetiredVoiceMove("Reading", RetiredKokoro.voiceId("jm_kumo"), rosie, fm44)),
+            listOf(RetiredVoiceMove("Reading", RetiredKokoro.voiceId("jm_kumo"), rosie, matsukaze)),
             listOf(alias("Reading", rosie)),
             installed = { it != japanese.name },
         )

@@ -189,7 +189,7 @@ class CheckLibraryTest(unittest.TestCase):
     def test_a_held_voice_is_named_not_failed(self):
         failed, out = self.run_check({self.key: "pending-max"}, {self.key: {"status": "pending-max", "reason": "strict pass"}})
         self.assertEqual(failed, 0, out)
-        self.assertIn(f"{self.key}: held (pending-max) until Max rules (config.json held): strict pass", out)
+        self.assertIn(f"{self.key}: held (pending-max), out of the build until Max rules (config.json held): strict pass", out)
         self.assertIn("but the 1 held ones", out)
 
     def test_a_held_voice_whose_status_moved_fails(self):

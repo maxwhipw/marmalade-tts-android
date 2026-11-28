@@ -196,7 +196,7 @@ object PocketLanguages {
         "de" to "thorsten",
         "fr" to "estelle",
         "es" to "rita",
-        "pt" to "edresson",
+        "pt" to "cadu",
         "it" to "paola",
         "nl" to "alex",
         "hi" to "rasa_female",
@@ -224,9 +224,9 @@ object PocketLanguages {
      * default ([defaultVoiceKeyFor]), also for an unknown gender. A woman's
      * voice never gets a man's while the engine has a woman (#198: Alba,
      * English's default, is male-voiced: English gives Kathleen, Max's
-     * English women's default since #269, then Jenny);
-     * Portuguese has none yet, so its default, Edresson (#259, the head's
-     * interim rule of 2026-11-23).
+     * English women's default since #269; Jenny is withheld, #274);
+     * Portuguese has none yet, so its default, Cadu (#259, the head's
+     * interim rule of 2026-11-23; Edresson until #274 withheld him).
      */
     fun fallbackKeysFor(engine: String, gender: String?): List<String> {
         val sameGender = if (gender == null) emptyList() else SharedVoices.forEngine(engine).filter { it.gender == gender }.map { it.key }

@@ -176,7 +176,7 @@ class TtsLocalesTest {
             otherEnglish,
             voice("$pocket:alba", pocket, "en-US"),
             voice("$pocket:kathleen", pocket, "en-US"),
-            voice("${PocketLanguages.FRENCH.engine}:siwis", PocketLanguages.FRENCH.engine, "fr-FR"),
+            voice("${PocketLanguages.FRENCH.engine}:estelle", PocketLanguages.FRENCH.engine, "fr-FR"),
         )
         assertEquals(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, TtsLocales.defaultVoiceFor("eng", "USA", voices)?.id)
         assertEquals(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, TtsLocales.defaultVoiceFor("en", "GB", voices)?.id)

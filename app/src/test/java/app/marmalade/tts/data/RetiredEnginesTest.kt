@@ -257,6 +257,51 @@ class RetiredEnginesTest {
         promoteRetiredVoiceFallbacks(canSpeak, aliases, settings)
     }
 
+    // -- #274: only the voices Max has cleared ship; a user on a held voice moves --
+
+    @Test
+    fun `aliases and the default voice on held voices move to their engine's voice of the same gender, else its default`() = runTest {
+        val fr = PocketLanguages.FRENCH
+        val pt = PocketLanguages.PORTUGUESE
+        val ja = PocketLanguages.JAPANESE
+        val es = PocketLanguages.SPANISH
+        val held = mapOf(
+            fr.voiceId("siwis") to fr.voiceId("estelle"),       // French's first woman
+            fr.voiceId("aurelie") to fr.voiceId("estelle"),
+            pt.voiceId("edresson") to pt.voiceId("cadu"),       // Portuguese's first man, also its default now
+            ja.voiceId("fm44") to ja.voiceId("matsukaze"),      // Japanese's first man since FM44 is held
+            es.voiceId("sharvard_f") to es.voiceId("rita"),
+            es.voiceId("sharvard_m") to es.voiceId("a96a"),
+        )
+        for ((from, to) in held) assertEquals(from, to, allRetiredVoices[from])
+        val aliases = FakeAliasDao(held.keys.mapIndexed { i, id -> alias("a$i", id).copy(name = "Alias $i") })
+        val settings = FakeSettings(pt.voiceId("edresson"))
+        val voices = MemoryVoiceDao(held.keys.map(::voice))
+
+        repeat(2) { start(aliases, voices, settings) { true } }
+
+        assertEquals(held.values.toList(), aliases.getAll().first().sortedBy { it.id }.map { it.voiceId })
+        assertEquals(held.values.map { it.substringBefore(':') }, aliases.getAll().first().sortedBy { it.id }.map { it.engine })
+        assertEquals(pt.voiceId("cadu"), settings.defaultVoiceId.first())
+        // The voices-changed card lists each move once (six aliases and the default voice); the rows go.
+        assertEquals(held.size + 1, settings.retiredVoiceMoves.first().size)
+        assertEquals(emptyList<VoiceMeta>(), voices.rows.value)
+    }
+
+    @Test
+    fun `no retirement anywhere lands on a withheld voice, but hidden Hindi's Rasa (#264, #274)`() {
+        val withheldNotHidden = VoiceLibraryData.withheld - AWAITING_200
+        for ((from, retirement) in allRetirements) {
+            for (to in listOf(retirement.target) + retirement.fallbacks) {
+                assertFalse("$from -> $to", to.substringAfter(':') in withheldNotHidden)
+            }
+        }
+        // Every held voice, on every Pocket engine, is a retired id there.
+        for (key in withheldNotHidden) for (engine in SharedVoices.engines) {
+            assertTrue("$engine:$key", "$engine:$key" in allRetirements)
+        }
+    }
+
     @Test
     fun `with Pocket installed a Bella alias moves to Pocket's Kathleen, engine and all`() = runTest {
         val aliases = FakeAliasDao(listOf(alias("primary", bella).copy(name = "Reader", speed = 1.3f)))
@@ -310,60 +355,67 @@ class RetiredEnginesTest {
         assertEquals(emptyList<RetiredVoiceMove>(), settings.pendingRetiredVoicePromotions.first())
     }
 
+    // The fallback machinery (#160, #198) on Spanish Pocket: a VCTK woman's target is its first woman, Rita,
+    // and its next woman, Andrea, stands in where Rita can't speak. English had Jenny after Kathleen until
+    // #274 withheld her; English women now wait on Kathleen.
+    private val esAzelma = PocketLanguages.SPANISH.voiceId("azelma")
+    private val esRita = PocketLanguages.SPANISH.voiceId("rita")
+    private val esAndrea = PocketLanguages.SPANISH.voiceId("andrea")
+    private val esMan = PocketLanguages.SPANISH.voiceId("a96a")
+
     @Test
     fun `a fallback the user has since changed is left alone when the target arrives`() = runTest {
-        val azelma = PocketVoiceCatalog.voiceId("azelma")
-        val aliases = FakeAliasDao(listOf(alias("primary", azelma).copy(name = "Reader")))
+        val aliases = FakeAliasDao(listOf(alias("primary", esAzelma).copy(name = "Reader")))
         val settings = FakeSettings(pocketJavert)
-        start(aliases, MemoryVoiceDao(emptyList()), settings) { it == pocketJenny }
-        aliases.upsert(aliases.getAll().first().single().copy(voiceId = pocketJavert))
+        start(aliases, MemoryVoiceDao(emptyList()), settings) { it == esAndrea }
+        aliases.upsert(aliases.getAll().first().single().copy(voiceId = esMan))
 
         start(aliases, MemoryVoiceDao(emptyList()), settings) { true }
 
-        assertEquals(pocketJavert, aliases.getAll().first().single().voiceId)
+        assertEquals(esMan, aliases.getAll().first().single().voiceId)
         assertEquals(pocketJavert, settings.defaultVoiceId.first())
         // Settled without being applied: the card's line stays as it was.
-        assertEquals(listOf(RetiredVoiceMove("Reader", azelma, pocketJenny, pocketKathleen)), settings.retiredVoiceMoves.first())
+        assertEquals(listOf(RetiredVoiceMove("Reader", esAzelma, esAndrea, esRita)), settings.retiredVoiceMoves.first())
         assertEquals(emptyList<RetiredVoiceMove>(), settings.pendingRetiredVoicePromotions.first())
     }
 
     @Test
     fun `dismissing the card doesn't cancel the move to the target`() = runTest {
-        val azelma = PocketVoiceCatalog.voiceId("azelma")
-        val aliases = FakeAliasDao(listOf(alias("primary", azelma).copy(name = "Reader")))
+        val aliases = FakeAliasDao(listOf(alias("primary", esAzelma).copy(name = "Reader")))
         val settings = FakeSettings(pocketJavert)
-        start(aliases, MemoryVoiceDao(emptyList()), settings) { it == pocketJenny }
+        start(aliases, MemoryVoiceDao(emptyList()), settings) { it == esAndrea }
+        assertEquals(esAndrea, aliases.getAll().first().single().voiceId)
         settings.clearRetiredVoiceMoves()
 
         start(aliases, MemoryVoiceDao(emptyList()), settings) { true }
 
-        assertEquals(pocketKathleen, aliases.getAll().first().single().voiceId)
+        assertEquals(esRita, aliases.getAll().first().single().voiceId)
         assertEquals(emptyList<RetiredVoiceMove>(), settings.retiredVoiceMoves.first())
         assertEquals(emptyList<RetiredVoiceMove>(), settings.pendingRetiredVoicePromotions.first())
     }
 
     @Test
-    fun `a VCTK voice on a Pocket download without Kathleen takes Jenny, and moves on to Kathleen once her files arrive (#160)`() = runTest {
-        val azelma = PocketVoiceCatalog.voiceId("azelma")
-        val aliases = FakeAliasDao(listOf(alias("a1", azelma).copy(name = "Reader")))
-        val settings = FakeSettings(azelma)
-        var kathleenFiles = false
-        // Jenny but no Kathleen: Jenny until Kathleen arrives, never Alba (#198).
-        val canSpeak = { id: String -> id in v21 + pocketJenny || (kathleenFiles && id == pocketKathleen) }
+    fun `a VCTK voice on a download without its target takes the next woman, and moves on once the target's files arrive (#160)`() = runTest {
+        assertEquals(listOf(esAndrea), allRetirements.getValue(esAzelma).fallbacks)
+        val aliases = FakeAliasDao(listOf(alias("a1", esAzelma).copy(name = "Reader")))
+        val settings = FakeSettings(esAzelma)
+        var ritaFiles = false
+        // Andrea but no Rita: Andrea until Rita arrives, never a man (#198).
+        val canSpeak = { id: String -> id == esAndrea || (ritaFiles && id == esRita) }
 
         start(aliases, MemoryVoiceDao(emptyList()), settings, canSpeak)
-        assertEquals(pocketJenny, aliases.getAll().first().single().voiceId)
+        assertEquals(esAndrea, aliases.getAll().first().single().voiceId)
         assertEquals(
-            listOf(RetiredVoiceMove("Reader", azelma, pocketJenny, pocketKathleen), RetiredVoiceMove(null, azelma, pocketJenny, pocketKathleen)),
+            listOf(RetiredVoiceMove("Reader", esAzelma, esAndrea, esRita), RetiredVoiceMove(null, esAzelma, esAndrea, esRita)),
             settings.retiredVoiceMoves.first(),
         )
 
-        kathleenFiles = true
+        ritaFiles = true
         start(aliases, MemoryVoiceDao(emptyList()), settings, canSpeak)
-        assertEquals(pocketKathleen, aliases.getAll().first().single().voiceId)
-        assertEquals(pocketKathleen, settings.defaultVoiceId.first())
+        assertEquals(esRita, aliases.getAll().first().single().voiceId)
+        assertEquals(esRita, settings.defaultVoiceId.first())
         assertEquals(
-            listOf(RetiredVoiceMove("Reader", azelma, pocketKathleen), RetiredVoiceMove(null, azelma, pocketKathleen)),
+            listOf(RetiredVoiceMove("Reader", esAzelma, esRita), RetiredVoiceMove(null, esAzelma, esRita)),
             settings.retiredVoiceMoves.first(),
         )
     }
@@ -399,7 +451,8 @@ class RetiredEnginesTest {
         assertEquals(pocketKathleen, allRetiredVoices["$en:mary"])
         assertEquals(pocketAlba, allRetiredVoices["$en:stephen"])
         // Null retires a man's voice: never onto a woman, though Japanese's default is Mahiro.
-        assertEquals("${PocketLanguages.JAPANESE.engine}:fm44", allRetiredVoices["${PocketLanguages.JAPANESE.engine}:stephen"])
+        // FM44 is withheld (#274), so Japanese's first man is Matsukaze.
+        assertEquals("${PocketLanguages.JAPANESE.engine}:matsukaze", allRetiredVoices["${PocketLanguages.JAPANESE.engine}:stephen"])
         for (language in PocketLanguages.all) {
             // Each engine's first voice of their gender (its default where it has none).
             val women = PocketLanguages.fallbackKeysFor(language.engine, "female").first()
@@ -508,7 +561,7 @@ class RetiredEnginesTest {
         for ((from, retirement) in RetiredKokoro.retirements) {
             val target = retirement.target
             assertTrue("$from -> $target", target in offered)
-            // Not a voice the build withholds (#203), except Hindi's Rasa until #200 gives Hindi a clear voice.
+            // Not a voice the build withholds (#203, #274), except Hindi's Rasa until #200 gives Hindi a clear voice.
             val key = target.substringAfter(':')
             assertTrue("$from -> $target", key !in withheld || key in AWAITING_200)
             // A gender default (#269) is offered by its own engine, so nothing stands in for it meanwhile.
@@ -627,14 +680,15 @@ class RetiredEnginesTest {
     fun `without Pocket Japanese its Kokoro voices wait on the Pocket voice, while a Hindi alias keeps its Kokoro voice`() = runTest {
         val hfAlpha = RetiredKokoro.voiceId("hf_alpha")
         val jmKumo = RetiredKokoro.voiceId("jm_kumo")
-        val fm44 = PocketLanguages.JAPANESE.voiceId("fm44")
+        // Japanese's first man: Matsukaze since #274 withheld FM44.
+        val matsukaze = PocketLanguages.JAPANESE.voiceId("matsukaze")
         val aliases = FakeAliasDao(
             listOf(alias("a1", hfAlpha).copy(name = "Hindi"), alias("a2", jmKumo).copy(name = "Japanese")),
         )
         val settings = FakeSettings(hfAlpha)
         start(aliases, MemoryVoiceDao(emptyList()), settings) { false }
-        assertEquals(mapOf("Hindi" to hfAlpha, "Japanese" to fm44), aliases.getAll().first().associate { it.name to it.voiceId })
-        assertEquals(listOf(RetiredVoiceMove("Japanese", jmKumo, fm44)), settings.retiredVoiceMoves.first())
+        assertEquals(mapOf("Hindi" to hfAlpha, "Japanese" to matsukaze), aliases.getAll().first().associate { it.name to it.voiceId })
+        assertEquals(listOf(RetiredVoiceMove("Japanese", jmKumo, matsukaze)), settings.retiredVoiceMoves.first())
         assertEquals(hfAlpha, settings.defaultVoiceId.first())
         assertEquals(emptyList<RetiredVoiceMove>(), settings.pendingRetiredVoicePromotions.first())
     }
@@ -805,14 +859,15 @@ class RetiredEnginesTest {
     }
 
     @Test
-    fun `an older Pocket download without Kathleen retires the VCTK voices onto Jenny, else waits on Kathleen, never Alba (#198)`() = runTest {
+    fun `an older Pocket download without Kathleen waits on Kathleen with the VCTK voices, never Alba (#198)`() = runTest {
         val azelma = PocketVoiceCatalog.voiceId("azelma")
         val kathleen = pocketKathleen
         val alba = PocketVoiceCatalog.voiceId("alba")
         val german = PocketLanguages.GERMAN
-        // Pocket installed, Kathleen's files absent: Jenny.
+        // Pocket installed, Kathleen's files absent: Kathleen still (Jenny stood in until #274 withheld her).
         val noKathleen = resolveRetirements(allRetirements) { it != kathleen }
-        assertEquals(PocketVoiceCatalog.voiceId("jenny"), noKathleen[azelma])
+        assertEquals(kathleen, noKathleen[azelma])
+        assertEquals(emptyList<String>(), allRetirements.getValue(azelma).fallbacks)
         // German Pocket offers no Kathleen (#259) and, in 1.4.0, no woman at all (#261: Thorsten only): its
         // default, Thorsten, who has no fallback but waits.
         assertEquals(german.voiceId("thorsten"), noKathleen[german.voiceId("azelma")])
@@ -828,7 +883,7 @@ class RetiredEnginesTest {
 
     @Test
     fun `a user on none of the dropped voices gets no record`() = runTest {
-        val aliases = FakeAliasDao(listOf(alias("a1", PocketLanguages.FRENCH.voiceId("siwis"))))
+        val aliases = FakeAliasDao(listOf(alias("a1", PocketLanguages.FRENCH.voiceId("estelle"))))
         val settings = FakeSettings(pocketKathleen)
         migrateRetiredVoices(allRetiredVoices, aliases, MemoryVoiceDao(emptyList()), settings)
         assertEquals(emptyList<RetiredVoiceMove>(), settings.retiredVoiceMoves.first())

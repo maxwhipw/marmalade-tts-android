@@ -793,7 +793,7 @@ class ReaderPlaybackControllerTest {
 
     // -- The article's voice -------------------------------------------------------
 
-    private val french = VoiceChoice.Installed(PocketLanguages.FRENCH.voiceId("siwis"), PocketLanguages.FRENCH.engine)
+    private val french = VoiceChoice.Installed(PocketLanguages.FRENCH.voiceId("estelle"), PocketLanguages.FRENCH.engine)
 
     private fun articleVoices() = h.resolveTargets.filterIsInstance<ResolveTarget.Article>().map { it.choice }
 
