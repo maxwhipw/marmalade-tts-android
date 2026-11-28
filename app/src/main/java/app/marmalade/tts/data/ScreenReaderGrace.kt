@@ -8,6 +8,7 @@ import android.util.Log
 import android.view.accessibility.AccessibilityManager
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.engine.EngineRegistry
+import app.marmalade.tts.engine.pocket.PocketVoiceFiles
 import app.marmalade.tts.service.MarmaladeTtsService
 import app.marmalade.tts.service.TtsLocales
 import java.io.File
@@ -161,6 +162,21 @@ object ScreenReaderGrace {
     /** The phone's languages, most preferred first. */
     fun phoneLocales(): List<Locale> = LocaleList.getAdjustedDefault().let { list -> List(list.size()) { list[it] } }
 
+    /**
+     * Whether the Pocket engine [engine] can speak on this install: its
+     * default voice's files are there and it holds no voice encoder (what
+     * `PocketEngine.isInstalled` asks of a download). Every 1.3.x download
+     * predates v35: it has no speaker projection (and an encoder), so 1.4.0
+     * can't speak with it until it is updated (#241). Such a Pocket doesn't
+     * count as having Pocket, or its screen-reader user would move onto a
+     * voice that says nothing.
+     */
+    fun pocketSpeaks(filesDir: File, engine: String): Boolean {
+        val dir = File(filesDir, "engines/$engine")
+        return PocketVoiceFiles.has(dir, PocketLanguages.defaultVoiceKeyFor(engine)) &&
+            dir.listFiles().orEmpty().none { it.name.endsWith(".onnx") && "encoder" in it.name }
+    }
+
     /** What the phone says at the decision. */
     data class Phone(val screenReaderOn: Boolean, val marmaladeIsDefaultEngine: Boolean)
 
@@ -233,7 +249,7 @@ object ScreenReaderGrace {
         filesDir: File,
         referenced: Set<String>,
         phone: () -> Phone,
-        pocketInstalled: (engine: String) -> Boolean = { File(filesDir, "engines/$it").isDirectory },
+        pocketInstalled: (engine: String) -> Boolean = { pocketSpeaks(filesDir, it) },
     ): Set<String> {
         val stored = read(filesDir)
         val kept = if (stored == null) {

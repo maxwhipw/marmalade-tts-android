@@ -2,6 +2,7 @@ package app.marmalade.tts.data
 
 import app.marmalade.tts.service.MarmaladeTtsService
 import app.marmalade.tts.data.db.VoiceMeta
+import app.marmalade.tts.engine.pocket.PocketVoiceLatents
 import java.io.File
 import java.nio.file.Files
 import java.util.Locale
@@ -83,7 +84,7 @@ class ScreenReaderGraceTest {
         assertEquals(setOf(bella), ScreenReaderGrace.updateAtStart(files, setOf(bella, mary), phone))
         assertEquals(1, asked)
         // A Pocket install later doesn't end it; switching the last one does.
-        File(files, "engines/${PocketVoiceCatalog.ENGINE}").mkdirs()
+        speakingPocket(files, PocketVoiceCatalog.ENGINE)
         assertEquals(setOf(bella), ScreenReaderGrace.updateAtStart(files, setOf(bella, mary), phone))
         assertEquals(emptySet<String>(), ScreenReaderGrace.updateAtStart(files, setOf(mary), phone))
         assertEquals(emptySet<String>(), ScreenReaderGrace.read(files))
@@ -121,6 +122,28 @@ class ScreenReaderGraceTest {
         assertEquals(KittenDirectVoiceCatalog.voices.map { it.id }, ScreenReaderGrace.advertisableAtStart(rows, files).map { it.id })
         ScreenReaderGrace.write(files, setOf(bella))
         assertEquals(listOf(bella), ScreenReaderGrace.advertisableAtStart(rows, files).map { it.id })
+    }
+
+    /** A v35-style Pocket download of [engine]: the speaker projection, no encoder. */
+    private fun speakingPocket(files: File, engine: String): File =
+        File(files, "engines/$engine").apply { mkdirs(); File(this, PocketVoiceLatents.PROJECTION).writeText("x") }
+
+    @Test
+    fun `only a Pocket 1_4 can speak with counts as having Pocket`() {
+        val files = dir()
+        val pocket = File(files, "engines/${PocketVoiceCatalog.ENGINE}").apply { mkdirs() }
+        // A 1.3.x download (before v35): no speaker projection, a voice encoder.
+        File(pocket, "mimi_encoder.onnx").writeText("x")
+        assertFalse(ScreenReaderGrace.pocketSpeaks(files, PocketVoiceCatalog.ENGINE))
+        File(pocket, PocketVoiceLatents.PROJECTION).writeText("x")
+        assertFalse(ScreenReaderGrace.pocketSpeaks(files, PocketVoiceCatalog.ENGINE))
+        File(pocket, "mimi_encoder.onnx").delete()
+        assertTrue(ScreenReaderGrace.pocketSpeaks(files, PocketVoiceCatalog.ENGINE))
+        // So a Kitten user with only an old Pocket keeps Kitten at the update.
+        val old = dir().withEngines(KittenDirectVoiceCatalog.ENGINE, PocketVoiceCatalog.ENGINE)
+        assertEquals(setOf(bella), ScreenReaderGrace.updateAtStart(old, setOf(bella), { talkBack }))
+        val updated = dir().withEngines(KittenDirectVoiceCatalog.ENGINE).also { speakingPocket(it, PocketVoiceCatalog.ENGINE) }
+        assertEquals(emptySet<String>(), ScreenReaderGrace.updateAtStart(updated, setOf(bella), { talkBack }))
     }
 
     @Test
