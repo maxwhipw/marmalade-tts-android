@@ -64,6 +64,11 @@ this one is the rule. Consent and vetting rulings are data-curator's (below).
   worktree's submodule clone can fail on the shared config's stale path:
   clone it from the main checkout's `.git/modules/third_party/espeak-ng`
   (`git -c protocol.file.allow=always -c submodule.third_party/espeak-ng.url=<that dir> submodule update --init third_party/espeak-ng`).
+  Never commit the generated `espeak-ng-data` (GPL; `.gitignore` guards it).
+- **Built-in effect presets mirror the CLI's `BUILTIN_PRESETS`**
+  (`data/BuiltinEffects.kt`): change both repos together, and bump
+  `CATALOG_VERSION` for any built-in change. The Trailer preset is signed
+  off: never retune it.
 - **Planning docs stay local.** HANDOFF.md, plans, labs and design notes are
   gitignored; never add them to the tracked tree (add an ignore rule if a new
   one isn't covered).
