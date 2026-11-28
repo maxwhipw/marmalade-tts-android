@@ -99,7 +99,11 @@ class MainActivity : ComponentActivity() {
         startFirstVoiceDownload(intent)
     }
 
-    /** A tap on the first-voice notification: start its download; the card on Speak shows progress. */
+    /**
+     * A tap on the first-voice notification: start its download. The card on
+     * Speak shows progress when the phone has no catalog voice; someone with
+     * another one (a VITS pack, #267) sees it on the Engines screen.
+     */
     private fun startFirstVoiceDownload(intent: Intent?) {
         val engine = FirstVoiceNotification.engineToDownload(this, intent) ?: return
         FirstVoiceNotification.cancel(this)

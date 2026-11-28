@@ -13,9 +13,10 @@ import java.io.File
  * any version wrote the file (1.3.x and older), finds the database an older
  * version created, is an upgrade, and leaves [NOTICE_PENDING_FILE] for the
  * update broadcast to take ([takeNotice]). A fresh install has neither file
- * nor database; reinstalling the same version finds its own version. Backup
- * is off (`allowBackup="false"`), so no restore brings the files to a fresh
- * install.
+ * nor database; reinstalling the same version finds its own version.
+ * Backup is off (`allowBackup="false"`). A device-to-device transfer can
+ * bring both files to a fresh install, but a fresh install never gets the
+ * update broadcast, so its pending notice is never taken.
  */
 object AppUpgrade {
 
