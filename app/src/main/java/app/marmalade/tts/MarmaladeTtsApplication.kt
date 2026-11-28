@@ -14,6 +14,7 @@ import app.marmalade.tts.data.BuiltinEffects
 import app.marmalade.tts.data.RetiredEngineFiles
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.install.AppUpgrade
+import app.marmalade.tts.install.AutoUpdates
 import app.marmalade.tts.install.FirstVoice
 import app.marmalade.tts.service.FirstVoiceNotification
 import app.marmalade.tts.data.ScreenReaderGrace
@@ -132,6 +133,9 @@ class MarmaladeTtsApplication : Application() {
     @Inject
     lateinit var residency: Provider<app.marmalade.tts.service.EngineResidency>
 
+    @Inject
+    lateinit var autoUpdates: Provider<AutoUpdates>
+
     /** Critically low on memory: release idle engines, even under "Keep engine loaded: Always" (#128). */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
@@ -171,6 +175,9 @@ class MarmaladeTtsApplication : Application() {
         // foreground service and warm models). Smart and Off do nothing here:
         // a process start isn't use, and every app update starts one (#240).
         applicationScope.launch { keepalive.get().onProcessStart() }
+        // Updates of what is already downloaded, only when the user turned
+        // them on and only on an unmetered network (#270); off by default.
+        applicationScope.launch { autoUpdates.get().run() }
         // No engine ships in the APK (#112, #235): setup downloads one, and
         // the system voice speaks until it has.
         applicationScope.launch {

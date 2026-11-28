@@ -1,0 +1,173 @@
+package app.marmalade.tts.install
+
+import app.marmalade.tts.data.PocketLanguages
+import app.marmalade.tts.data.PocketVoiceCatalog
+import java.io.File
+import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Automatic updates (#270): only when turned on, only unmetered, only what is installed and outdated. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class AutoUpdatesTest {
+
+    private val pocket = PocketVoiceCatalog.ENGINE
+    private val pack = VoicePackCatalog.all.first().id
+    private val outdated = InstallState.Outdated("old", "new")
+
+    /** Reports fixed states; installs wait on [gate] until released or cancelled. */
+    private class FakeInstaller(
+        val engines: MutableMap<String, InstallState>,
+        val packs: MutableMap<String, InstallState> = mutableMapOf(),
+    ) : EngineInstaller(
+        filesDir = EngineFilesDir { File("/tmp/auto-updates-test-unused") },
+        engineHandle = { },
+        httpFetcher = { throw IOException("not used") },
+    ) {
+        val installs = mutableListOf<String>()
+        val cancels = mutableListOf<String>()
+        var gate = CompletableDeferred<Result<Unit>>()
+
+        override suspend fun verify(engineName: String) = engines[engineName] ?: InstallState.NotInstalled
+        override suspend fun verifyPack(packId: String) = packs[packId] ?: InstallState.NotInstalled
+
+        override suspend fun install(
+            engineName: String,
+            language: String?,
+            onProgress: (InstallState.Downloading) -> Unit,
+        ): Result<Unit> {
+            installs += engineName
+            return gate.await()
+        }
+
+        override suspend fun installPack(packId: String, onProgress: (InstallState.Downloading) -> Unit): Result<Unit> {
+            installs += "pack:$packId"
+            return gate.await()
+        }
+
+        override suspend fun cancelInstall(engineName: String) {
+            cancels += engineName
+            gate.complete(Result.failure(InstallCancelledException()))
+        }
+
+        override suspend fun cancelPackInstall(packId: String) {
+            cancels += "pack:$packId"
+            gate.complete(Result.failure(InstallCancelledException()))
+        }
+    }
+
+    private class Run(val installer: FakeInstaller, on: Boolean, free: Boolean) {
+        val enabled = MutableStateFlow(on)
+        val unmetered = MutableStateFlow(free)
+    }
+
+    private fun TestScope.start(installer: FakeInstaller, on: Boolean, free: Boolean): Run {
+        val run = Run(installer, on, free)
+        val updates = AutoUpdates(installer, run.enabled, run.unmetered, backgroundScope)
+        backgroundScope.launch { updates.run() }
+        runCurrent()
+        return run
+    }
+
+    @Test
+    fun `off by default, nothing updates even on Wi-Fi`() = runTest {
+        val installer = FakeInstaller(mutableMapOf(pocket to outdated))
+        start(installer, on = false, free = true)
+        assertEquals(emptyList<String>(), installer.installs)
+    }
+
+    @Test
+    fun `turned on, nothing updates on mobile data or a metered network`() = runTest {
+        val installer = FakeInstaller(mutableMapOf(pocket to outdated))
+        start(installer, on = true, free = false)
+        assertEquals(emptyList<String>(), installer.installs)
+    }
+
+    @Test
+    fun `turned on and unmetered, each outdated engine and pack updates, nothing new is downloaded`() = runTest {
+        val installer = FakeInstaller(
+            engines = mutableMapOf(
+                pocket to outdated,
+                PocketLanguages.GERMAN.engine to InstallState.Installed,
+                // Can't speak until updated (#241): an update all the same.
+                PocketLanguages.FRENCH.engine to InstallState.Outdated("v29", "v35", usable = false),
+            ),
+            packs = mutableMapOf(pack to outdated),
+        )
+        installer.gate.complete(Result.success(Unit))
+        start(installer, on = true, free = true)
+        assertEquals(listOf(pocket, PocketLanguages.FRENCH.engine, "pack:$pack").sorted(), installer.installs.sorted())
+    }
+
+    @Test
+    fun `turning it on while on Wi-Fi starts the update`() = runTest {
+        val installer = FakeInstaller(mutableMapOf(pocket to outdated))
+        installer.gate.complete(Result.success(Unit))
+        val run = start(installer, on = false, free = true)
+        run.enabled.value = true
+        runCurrent()
+        assertEquals(listOf(pocket), installer.installs)
+    }
+
+    @Test
+    fun `leaving Wi-Fi mid-update cancels it, and Wi-Fi again resumes it`() = runTest {
+        val installer = FakeInstaller(mutableMapOf(pocket to outdated))
+        val run = start(installer, on = true, free = true)
+        assertEquals(listOf(pocket), installer.installs)
+        run.unmetered.value = false
+        runCurrent()
+        assertEquals(listOf(pocket), installer.cancels)
+        // A cancel isn't a try: back on Wi-Fi it goes again.
+        installer.gate = CompletableDeferred()
+        run.unmetered.value = true
+        runCurrent()
+        assertEquals(listOf(pocket, pocket), installer.installs)
+    }
+
+    @Test
+    fun `switching it off mid-update cancels it`() = runTest {
+        val installer = FakeInstaller(mutableMapOf(pocket to outdated))
+        val run = start(installer, on = true, free = true)
+        run.enabled.value = false
+        runCurrent()
+        assertEquals(listOf(pocket), installer.cancels)
+    }
+
+    @Test
+    fun `a failed update isn't retried in a loop`() = runTest {
+        val installer = FakeInstaller(mutableMapOf(pocket to outdated))
+        installer.gate.complete(Result.failure(IOException("404")))
+        val run = start(installer, on = true, free = true)
+        run.unmetered.value = false
+        runCurrent()
+        run.unmetered.value = true
+        runCurrent()
+        assertEquals(listOf(pocket), installer.installs)
+        assertEquals(emptyList<String>(), installer.cancels)
+    }
+
+    @Test
+    fun `a download the user already started is left alone`() = runTest {
+        // verify reports the live download while an install holds the engine's lock.
+        val installer = FakeInstaller(mutableMapOf(pocket to InstallState.Downloading(1, 10, "")))
+        start(installer, on = true, free = true)
+        assertEquals(emptyList<String>(), installer.installs)
+    }
+
+    @Test
+    fun `only an unmetered network that isn't mobile data or roaming allows updates`() {
+        assertTrue(allowsAutoUpdate(notMetered = true, notRoaming = true, cellular = false))
+        assertFalse(allowsAutoUpdate(notMetered = false, notRoaming = true, cellular = false)) // a metered hotspot
+        assertFalse(allowsAutoUpdate(notMetered = true, notRoaming = false, cellular = false))
+        assertFalse(allowsAutoUpdate(notMetered = true, notRoaming = true, cellular = true)) // an "unmetered" mobile plan
+    }
+}
