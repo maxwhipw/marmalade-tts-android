@@ -309,14 +309,6 @@ object ScreenReaderGrace {
     }
 
     /**
-     * Whether [voiceId] is a kept voice: what system TTS and the in-app
-     * resolver ask per request ([liveVoiceId]). Before the first start has
-     * decided, a Kitten voice or [SIWIS] whose engine is on disk counts as
-     * kept, so a screen reader's first requests after the update, which can
-     * come before the decision, still speak; nothing is deleted before it
-     * either. Any other Kokoro voice never is ([graceVoiceFor], #267).
-     */
-    /**
      * [isKept] as 1.3.x's voices stood at the decision, before [graceVoiceFor]:
      * any Kitten or Kokoro voice 1.3.x still offered (it had retired Kokoro's
      * English, Spanish, Hindi, Japanese and Mandarin voices,
@@ -330,6 +322,14 @@ object ScreenReaderGrace {
         return voiceId in kept
     }
 
+    /**
+     * Whether [voiceId] is a kept voice: what system TTS and the in-app
+     * resolver ask per request ([liveVoiceId]). Before the first start has
+     * decided, a Kitten voice or [SIWIS] whose engine is on disk counts as
+     * kept, so a screen reader's first requests after the update, which can
+     * come before the decision, still speak; nothing is deleted before it
+     * either. Any other Kokoro voice never is ([graceVoiceFor], #267).
+     */
     fun isKept(filesDir: File, voiceId: String): Boolean {
         if (!isGraceEngineVoice(voiceId) || graceVoiceFor(voiceId) != voiceId) return false
         val kept = read(filesDir) ?: return File(filesDir, "engines/${engineOf(voiceId)}").isDirectory
