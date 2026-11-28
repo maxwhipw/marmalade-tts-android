@@ -36,6 +36,7 @@ class AutoUpdatesTest {
         val installs = mutableListOf<String>()
         val cancels = mutableListOf<String>()
         var gate = CompletableDeferred<Result<Unit>>()
+        var throwOn: String? = null
 
         override suspend fun verify(engineName: String) = engines[engineName] ?: InstallState.NotInstalled
         override suspend fun verifyPack(packId: String) = packs[packId] ?: InstallState.NotInstalled
@@ -46,6 +47,7 @@ class AutoUpdatesTest {
             onProgress: (InstallState.Downloading) -> Unit,
         ): Result<Unit> {
             installs += engineName
+            if (engineName == throwOn) throw IllegalStateException("boom")
             return gate.await()
         }
 
@@ -161,6 +163,45 @@ class AutoUpdatesTest {
         val installer = FakeInstaller(mutableMapOf(pocket to InstallState.Downloading(1, 10, "")))
         start(installer, on = true, free = true)
         assertEquals(emptyList<String>(), installer.installs)
+    }
+
+    /** Holds the first update on the gate, applies [meanwhile] to the other target, then lets it finish. */
+    private fun TestScope.secondTargetAfter(meanwhile: (FakeInstaller, String) -> Unit): FakeInstaller {
+        val french = PocketLanguages.FRENCH.engine
+        val installer = FakeInstaller(mutableMapOf(pocket to outdated, french to outdated))
+        start(installer, on = true, free = true)
+        val first = installer.installs.single()
+        meanwhile(installer, if (first == pocket) french else pocket)
+        installer.gate.complete(Result.success(Unit))
+        runCurrent()
+        return installer
+    }
+
+    @Test
+    fun `an engine removed while another updates isn't downloaded`() = runTest {
+        val installer = secondTargetAfter { fake, other -> fake.engines[other] = InstallState.NotInstalled }
+        assertEquals(1, installer.installs.size)
+    }
+
+    @Test
+    fun `an engine the user started updating meanwhile is left to them`() = runTest {
+        val installer = secondTargetAfter { fake, other -> fake.engines[other] = InstallState.Downloading(1, 10, "") }
+        assertEquals(1, installer.installs.size)
+    }
+
+    @Test
+    fun `an engine updated meanwhile to a newer catalog download isn't fetched again for the old one`() = runTest {
+        val installer = secondTargetAfter { fake, other -> fake.engines[other] = InstallState.Installed }
+        assertEquals(1, installer.installs.size)
+    }
+
+    @Test
+    fun `an install that throws doesn't stop the others or the process`() = runTest {
+        val installer = FakeInstaller(mutableMapOf(pocket to outdated, PocketLanguages.FRENCH.engine to outdated))
+        installer.throwOn = pocket
+        installer.gate.complete(Result.success(Unit))
+        start(installer, on = true, free = true)
+        assertEquals(setOf(pocket, PocketLanguages.FRENCH.engine), installer.installs.toSet())
     }
 
     @Test

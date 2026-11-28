@@ -648,7 +648,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   fallbacks this install can speak (`canSpeakOnDisk`: engine dir, a Pocket
   voice's own files, a VITS pack dir), else the target. There is no last
   resort since #235 (it was Kitten Rosie): with nothing speakable the target
-  stands and the voices-changed card offers its download.
+  stands and the voices-changed card names its download (the Engines tab has it, #270).
   `migrateRetiredVoices` applies the resolved map on every start, release
   too, after the reseed: it records the moves FIRST (crash-safe, idempotent),
   then aliases keep their ids and move with `VoiceAliasDao.repointVoice`
@@ -773,9 +773,11 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `SettingsRepository.autoUpdateOnWifi` on (off by default) and
   `NetworkMeter.unmetered` true (default network NOT_METERED, NOT_ROAMING,
   not cellular): it updates each installed `InstallState.Outdated` engine
-  bundle and voice pack in turn, never anything not installed, once per
-  process per catalog sha, and cancels its running update when either goes
-  false. Started from `MarmaladeTtsApplication`. `AndroidNetworkMeter` needs
+  bundle and voice pack in turn, never anything not installed (each target is
+  re-checked right before its turn, so one removed or updated meanwhile is
+  skipped), once per process per catalog sha, and cancels its running update
+  when either goes false (the install starts UNDISPATCHED so its cancel
+  ticket exists at once; the cancel joins the install's clean-up). Started from `MarmaladeTtsApplication`. `AndroidNetworkMeter` needs
   `ACCESS_NETWORK_STATE`, declared by the app since #270 (Max chose that over
   DownloadManager); without it, it would report metered for good. The
   Settings row ("Updates", `UpdatesSection`) shows in debug builds, and in
