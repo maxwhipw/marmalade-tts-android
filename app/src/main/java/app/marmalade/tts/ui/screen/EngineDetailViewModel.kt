@@ -60,11 +60,7 @@ import kotlinx.coroutines.launch
 //          ├── installPack(packId)       → installer.installPack(packId)
 //          ├── uninstallPack(packId)     → installer.uninstallPack(packId)
 //          ├── cancelPackInstall(id)     → installer.cancelPackInstall(id)
-//          ├── removePackDownload(id)    → installer.discardPackDownload(id)
-//          └── install()                 → installer.install(engineName)
-//                                          (used by the in-page "Install"
-//                                          affordance when the user lands on
-//                                          a not-yet-installed engine page)
+//          └── removePackDownload(id)    → installer.discardPackDownload(id)
 // -----------------------------------------------------------------------------
 
 /**
@@ -130,21 +126,6 @@ class EngineDetailViewModel @Inject constructor(
                 started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
                 initialValue = EngineProfiles.defaultsFor(engineName),
             )
-
-    /**
-     * Tracks an in-flight install kicked off from this screen so the UI
-     * can flip its affordance to a spinner. The installer's own state flow
-     * also reports Downloading/Extracting/Failed, but it doesn't capture
-     * the brief window before our first onProgress callback arrives —
-     * setting this immediately on tap removes that gap. The screen reads
-     * [installState] for everything else.
-     *
-     * Exposed primarily for the "Install this engine to see its settings"
-     * call-to-action on the detail page; the EnginesScreen still drives
-     * its own install flow through [EnginesViewModel].
-     */
-    private val _isInstalling = MutableStateFlow(false)
-    val isInstalling: StateFlow<Boolean> = _isInstalling
 
     // -- Voice packs ----------------------------------------------------------
     //
@@ -333,24 +314,6 @@ class EngineDetailViewModel @Inject constructor(
     fun resetRules() {
         viewModelScope.launch {
             settings.setEnabledRules(engineName, EngineProfiles.defaultsFor(engineName))
-        }
-    }
-
-    /**
-     * Install the engine from this page. Used by the "Install this engine"
-     * affordance shown when the user lands on a detail page for an engine
-     * they haven't installed yet. Progress is reflected via the installer's
-     * own state flow (which [installState] mirrors).
-     */
-    fun install() {
-        if (engineName.isBlank()) return
-        _isInstalling.value = true
-        viewModelScope.launch {
-            try {
-                installer.install(engineName) { /* progress reported via state flow */ }
-            } finally {
-                _isInstalling.value = false
-            }
         }
     }
 
