@@ -20,6 +20,7 @@ class AppUpgradeTest {
         val files = tempFolder.newFolder()
         assertFalse(AppUpgrade.recordStart(files, v140, hadDatabase = false))
         assertFalse(AppUpgrade.takeNotice(files))
+        assertFalse(AppUpgrade.wasUpgraded(files))
         assertEquals(v140.toString(), File(files, AppUpgrade.VERSION_FILE).readText())
         // Its database exists from now on; the version file says it was this version.
         assertFalse(AppUpgrade.recordStart(files, v140, hadDatabase = true))
@@ -29,8 +30,11 @@ class AppUpgradeTest {
     @Test
     fun `an upgrade from 1_3_x, which wrote no version file, is told by its database`() {
         val files = tempFolder.newFolder()
+        assertFalse(AppUpgrade.wasUpgraded(files))
         assertTrue(AppUpgrade.recordStart(files, v140, hadDatabase = true))
         assertTrue(AppUpgrade.takeNotice(files))
+        // An upgrader stays one (the missing-engine notification asks this).
+        assertTrue(AppUpgrade.wasUpgraded(files))
         // Once per upgrade.
         assertFalse(AppUpgrade.takeNotice(files))
         assertFalse(AppUpgrade.recordStart(files, v140, hadDatabase = true))

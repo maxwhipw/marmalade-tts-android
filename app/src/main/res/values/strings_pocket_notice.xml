@@ -4,6 +4,8 @@
     engine (#267, service/FirstVoiceNotification.kt): a screen-reader grace
     user still on Kitten or Kokoro, or someone with only a VITS voice pack. A
     phone with no voice at all gets strings_first_voice.xml's text instead.
+    pocket_missing_*: when an app asks an upgraded install for a language whose
+    Pocket isn't installed (FirstVoiceNotification.engineMissingFor).
     %1$s is a language name in the app's language ("English"), %2$s a size
     ("86.5 MB"). Its button is first_voice_download.
 
@@ -13,5 +15,8 @@
 -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="pocket_notice_title">Install Marmalade\'s new voice engine</string>
+    <!-- When an app asks an upgraded install for a language whose Pocket engine isn't installed. %1$s the language, %2$s the size. -->
+    <string name="pocket_missing_title">Marmalade needs the %1$s voice</string>
+    <string name="pocket_missing_text">An app asked Marmalade to speak %1$s, and there\'s no %1$s voice on this phone yet. Tap to download it (%2$s).</string>
     <string name="pocket_notice_text">Marmalade TTS has a new voice engine, Pocket. Tap to download the %1$s voice (%2$s) to keep using Marmalade TTS.</string>
 </resources>

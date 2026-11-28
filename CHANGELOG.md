@@ -39,7 +39,8 @@ research into consented Chinese voices.
 - **After the update, a notification asks everyone without Pocket TTS to
   install it** (#267), screen-reader grace users included; tapping it starts
   the download, and it goes once a Pocket engine is installed. A fresh install
-  doesn't get it.
+  doesn't get it. When an app later asks for a language whose Pocket TTS isn't
+  installed yet, the same notification offers that language's download.
 - **Pocket TTS speaks seven more languages** (GitHub #30, #172): seven new
   downloads on the Engines screen. German, French, Spanish, Portuguese,
   Italian and Dutch are each Kyutai's Pocket model trained on that language.

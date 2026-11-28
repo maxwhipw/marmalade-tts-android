@@ -31,6 +31,7 @@ import app.marmalade.tts.data.isRetiredOnDisk
 import app.marmalade.tts.data.isVoiceReleased
 import app.marmalade.tts.engine.vits.VitsDirectEngine
 import app.marmalade.tts.install.EngineInstaller
+import app.marmalade.tts.install.FirstVoice
 import app.marmalade.tts.install.InstalledBundle
 import app.marmalade.tts.audio.StreamingEffectChain
 import app.marmalade.tts.audio.watermark.Watermark
@@ -358,13 +359,33 @@ class MarmaladeTtsService : TextToSpeechService() {
             loadedLanguage = localeDefaultVoice(lang, country, installedVoices())
                 ?.let { voice ->
                     // Siwis answering another language reads it (#267): that language is what's loaded.
-                    if (voice.id == ScreenReaderGrace.SIWIS && !lang.isNullOrEmpty()) arrayOf(lang, country.orEmpty(), "")
+                    val asked = TtsLocales.toIso2Language(lang)?.let { l -> TtsLocales.toIso2Region(country)?.let { "$l-$it" } ?: l }
+                    if (voice.id == ScreenReaderGrace.SIWIS && asked != null) TtsLocales.iso3TripleFor(asked)
                     else TtsLocales.iso3TripleFor(voice.languageCode)
                 }
                 ?: DEFAULT_LANGUAGE
             warmUpEngine(lang, country)
+        } else {
+            // A client asked for a language no installed voice speaks (#267, #269).
+            engineMissing(lang)
         }
         return result
+    }
+
+    /**
+     * Speech, or a language load, failed for want of [language]'s Pocket
+     * engine: an upgraded install gets the install-Pocket notification
+     * ([FirstVoiceNotification.engineMissingFor], rate-limited there).
+     */
+    private fun engineMissing(language: String?) {
+        FirstVoiceNotification.engineMissingFor(this, language, ::isEngineInstalled)
+    }
+
+    /** The language [voiceId]'s Pocket engine speaks, else the request's. */
+    private fun missingLanguageFor(voiceId: String, request: SynthesisRequest): String? {
+        val engine = engineNameFor(voiceId)
+        return if (engine == PocketVoiceCatalog.ENGINE) TtsLocales.BASELINE_LANGUAGE
+        else PocketLanguages.byEngine(engine)?.code ?: request.language
     }
 
     /**
@@ -580,6 +601,7 @@ class MarmaladeTtsService : TextToSpeechService() {
             // and FileSynthesisCallback dispatch onError from done(), and the
             // framework calls done() for us only after a start()).
             Log.i(TAG, "onSynthesizeText: no voice installed")
+            engineMissing(request.language)
             callback.error(TextToSpeech.ERROR_NOT_INSTALLED_YET)
             callback.done()
             return
@@ -682,6 +704,8 @@ class MarmaladeTtsService : TextToSpeechService() {
             // reader is the worst outcome available.
             if (speakFallback(callback, rawText, params, activeSampleRate, enabled, e)) return
             Log.e(TAG, "Synthesis failed", e)
+            // A voice whose engine isn't installed (an alias or a client's saved voice, #269).
+            if (FirstVoice.isPocket(engineName) && !isEngineInstalled(engineName)) engineMissing(missingLanguageFor(voiceId, request))
             callback.error()
         }
     }

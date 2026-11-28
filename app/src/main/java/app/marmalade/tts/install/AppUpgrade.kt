@@ -15,8 +15,8 @@ import java.io.File
  * update broadcast to take ([takeNotice]). A fresh install has neither file
  * nor database; reinstalling the same version finds its own version.
  * Backup is off (`allowBackup="false"`). A device-to-device transfer can
- * bring both files to a fresh install, but a fresh install never gets the
- * update broadcast, so its pending notice is never taken.
+ * bring 1.3.x's database (or a pending notice) to a new phone; that install
+ * counts as an upgrade of that data, and its first start posts the notice.
  */
 object AppUpgrade {
 
@@ -25,6 +25,9 @@ object AppUpgrade {
 
     /** Present from an upgrade's first start until its notification was considered. */
     const val NOTICE_PENDING_FILE = "upgrade-notice-pending"
+
+    /** Present for good once an upgrade from an older version was seen ([wasUpgraded]). */
+    const val UPGRADED_FILE = "upgraded-from-older"
 
     /**
      * Record that [currentVersion] runs, at process start before anything
@@ -36,9 +39,22 @@ object AppUpgrade {
         val previous = runCatching { file.readText().trim().toLong() }.getOrNull()
         val upgraded = if (previous != null) previous < currentVersion else hadDatabase
         if (previous != currentVersion) runCatching { file.writeText(currentVersion.toString()) }
-        if (upgraded) runCatching { File(filesDir, NOTICE_PENDING_FILE).createNewFile() }
+        if (upgraded) runCatching {
+            File(filesDir, NOTICE_PENDING_FILE).createNewFile()
+            File(filesDir, UPGRADED_FILE).createNewFile()
+        }
         return upgraded
     }
+
+    /**
+     * Whether this install was ever upgraded from an older version: the
+     * missing-engine notification is for upgraders only
+     * ([app.marmalade.tts.service.FirstVoiceNotification.engineMissingFor]).
+     */
+    fun wasUpgraded(filesDir: File): Boolean = File(filesDir, UPGRADED_FILE).exists()
+
+    /** Whether an upgrade's notice is pending, without taking it. */
+    fun noticePending(filesDir: File): Boolean = File(filesDir, NOTICE_PENDING_FILE).exists()
 
     /** Whether an upgrade's notice is pending; taking it clears it, so it is true once per upgrade. */
     fun takeNotice(filesDir: File): Boolean = File(filesDir, NOTICE_PENDING_FILE).delete()

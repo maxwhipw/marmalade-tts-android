@@ -50,6 +50,17 @@ class FirstVoiceTest {
     }
 
     @Test
+    fun `the Pocket engine for a language, never English in its place, nothing for a hidden one`() {
+        assertEquals(PocketVoiceCatalog.ENGINE, FirstVoice.pocketEngineFor("eng")?.name)
+        assertEquals(PocketLanguages.GERMAN.engine, FirstVoice.pocketEngineFor("de")?.name)
+        assertEquals(PocketLanguages.PORTUGUESE.engine, FirstVoice.pocketEngineFor("por")?.name)
+        assertEquals(null, FirstVoice.pocketEngineFor("hi"))
+        assertEquals(null, FirstVoice.pocketEngineFor("zho"))
+        assertEquals(null, FirstVoice.pocketEngineFor("ko"))
+        assertEquals(null, FirstVoice.pocketEngineFor(null))
+    }
+
+    @Test
     fun `Pocket is needed while no Pocket engine is installed, whatever else is (#267)`() {
         assertTrue(FirstVoice.pocketNeeded { false })
         assertTrue(FirstVoice.pocketNeeded { it == VoicePackCatalog.VITS_MARMALADE_ENGINE })

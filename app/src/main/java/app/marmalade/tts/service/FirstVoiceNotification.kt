@@ -70,9 +70,65 @@ object FirstVoiceNotification {
         speaksWithoutPocket: Boolean = false,
     ): Boolean {
         if (!FirstVoice.pocketNeeded(installed)) return false
+        val voiceless = FirstVoice.needed(installed) && !speaksWithoutPocket
+        return post(
+            context,
+            FirstVoice.engineFor(systemLanguage),
+            if (voiceless) R.string.first_voice_title else R.string.pocket_notice_title,
+            if (voiceless) R.string.first_voice_notification_text else R.string.pocket_notice_text,
+        )
+    }
+
+    /**
+     * The one entry point for "speech failed: engine missing for [language]"
+     * (#267, #269): a client asked for a voice, an alias or a language
+     * (ISO-639-1 or -3) whose Pocket engine isn't installed, so it would be
+     * silent. On an upgraded install only ([AppUpgrade.wasUpgraded], never a
+     * fresh one, Max), the notification (the same one, updated) offers that
+     * language's Pocket. Nothing for a language with no Pocket to install: a
+     * hidden one (Hindi, Chinese, [HiddenLanguages]) or one Pocket doesn't
+     * speak ([FirstVoice.pocketEngineFor]). [engineInstalled]: whether an
+     * engine is installed; an installed one means the failure was something
+     * else. Rate-limited ([mayPost]): one notification, not one per request.
+     * True when it was posted or updated.
+     */
+    fun engineMissingFor(
+        context: Context,
+        language: String?,
+        engineInstalled: (engineName: String) -> Boolean,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Boolean {
+        if (!AppUpgrade.wasUpgraded(context.filesDir)) return false
+        val engine = FirstVoice.pocketEngineFor(language) ?: return false
+        if (engineInstalled(engine.name) || !mayPost(engine.name, nowMs)) return false
+        return post(context, engine, R.string.pocket_missing_title, R.string.pocket_missing_text).also { posted ->
+            if (posted) lastMissing = engine.name to nowMs
+            Log.i(TAG, "engine missing for $language: ${engine.name} posted=$posted")
+        }
+    }
+
+    /** The engine [engineMissingFor] last offered, and when. */
+    @Volatile private var lastMissing: Pair<String, Long>? = null
+
+    /** The same engine again at most every [SAME_ENGINE_MS]; another engine's update at most every [OTHER_ENGINE_MS]. */
+    private fun mayPost(engine: String, nowMs: Long): Boolean {
+        val (lastEngine, at) = lastMissing ?: return true
+        val since = nowMs - at
+        return since < 0 || since >= if (engine == lastEngine) SAME_ENGINE_MS else OTHER_ENGINE_MS
+    }
+
+    /** For tests: forget the rate limit. */
+    internal fun resetRateLimit() {
+        lastMissing = null
+    }
+
+    internal const val SAME_ENGINE_MS = 6 * 60 * 60_000L
+    internal const val OTHER_ENGINE_MS = 60_000L
+
+    /** Post (or update) the notification offering [engine], with [titleRes] and [textRes] (language name, size). */
+    private fun post(context: Context, engine: EngineDescriptor, titleRes: Int, textRes: Int): Boolean {
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return false
-        val engine = FirstVoice.engineFor(systemLanguage)
         val locale = context.resources.configuration.locales[0] ?: Locale.getDefault()
         val language = languageName(engine, locale)
         ensureChannel(context)
@@ -84,22 +140,16 @@ object FirstVoiceNotification {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val sizeText = formatBytes(engine.archive.sizeBytes)
-        val voiceless = FirstVoice.needed(installed) && !speaksWithoutPocket
-        val title = context.getString(if (voiceless) R.string.first_voice_title else R.string.pocket_notice_title)
-        val text = context.getString(
-            if (voiceless) R.string.first_voice_notification_text else R.string.pocket_notice_text,
-            language,
-            sizeText,
-        )
+        val text = context.getString(textRes, language, formatBytes(engine.archive.sizeBytes))
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_marmalade)
-            .setContentTitle(title)
+            .setContentTitle(context.getString(titleRes, language))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(tap)
             .addAction(0, context.getString(R.string.first_voice_download, language), tap)
             .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
             .build()
         return try {
             manager.notify(NOTIFICATION_ID, notification)
@@ -117,13 +167,16 @@ object FirstVoiceNotification {
      * At start-up, once the grace period's start-up has run: post the
      * notification when this start follows an upgrade whose notice is still
      * pending ([AppUpgrade.takeNotice]), never on a fresh install. [usable]:
-     * the catalog engines that can speak ([FirstVoice.usableEngines]).
+     * the catalog engines that can speak ([FirstVoice.usableEngines]), asked
+     * only then: every other start skips the disk checks.
      */
-    fun postAfterUpgrade(context: Context, usable: Set<String>): Boolean {
+    suspend fun postAfterUpgrade(context: Context, usable: suspend () -> Set<String>): Boolean {
+        if (!AppUpgrade.noticePending(context.filesDir)) return false
+        val engines = usable()
         if (!AppUpgrade.takeNotice(context.filesDir)) return false
         val posted = postIfNeeded(
             context,
-            installed = { it in usable },
+            installed = { it in engines },
             systemLanguage = android.os.LocaleList.getDefault()[0]?.language,
             // A screen-reader grace user still speaks with Kitten or Siwis.
             speaksWithoutPocket = ScreenReaderGrace.read(context.filesDir)?.isNotEmpty() == true,

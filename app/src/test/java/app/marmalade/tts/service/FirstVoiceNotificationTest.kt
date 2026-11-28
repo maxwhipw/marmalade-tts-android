@@ -80,23 +80,53 @@ class FirstVoiceNotificationTest {
     }
 
     @Test
-    fun `start-up posts it after an upgrade only, once (#267)`() {
+    fun `start-up posts it after an upgrade only, once (#267)`() = kotlinx.coroutines.test.runTest {
         val files = context.filesDir
-        // A fresh install: nothing pending.
+        // A fresh install: nothing pending, and the engines aren't even checked.
         AppUpgrade.recordStart(files, 10040000, hadDatabase = false)
-        assertFalse(FirstVoiceNotification.postAfterUpgrade(context, usable = emptySet()))
+        assertFalse(FirstVoiceNotification.postAfterUpgrade(context) { error("checked the engines") })
         assertTrue(shadowOf(manager).allNotifications.isEmpty())
         // An upgrade from 1.4.0: the first start posts it, the next doesn't.
         AppUpgrade.recordStart(files, 10040010, hadDatabase = true)
-        assertTrue(FirstVoiceNotification.postAfterUpgrade(context, usable = emptySet()))
+        assertTrue(FirstVoiceNotification.postAfterUpgrade(context) { emptySet() })
         assertEquals(1, shadowOf(manager).allNotifications.size)
         FirstVoiceNotification.cancel(context)
-        assertFalse(FirstVoiceNotification.postAfterUpgrade(context, usable = emptySet()))
+        assertFalse(FirstVoiceNotification.postAfterUpgrade(context) { emptySet() })
         // An upgrade that finds Pocket: none, and nothing left pending.
         AppUpgrade.recordStart(files, 10040020, hadDatabase = true)
-        assertFalse(FirstVoiceNotification.postAfterUpgrade(context, usable = setOf(PocketVoiceCatalog.ENGINE)))
+        assertFalse(FirstVoiceNotification.postAfterUpgrade(context) { setOf(PocketVoiceCatalog.ENGINE) })
         assertFalse(AppUpgrade.takeNotice(files))
         assertTrue(shadowOf(manager).allNotifications.isEmpty())
+    }
+
+    @Test
+    fun `engine missing for a language goes to upgraders only, offers that language's Pocket, one notification (#267, #269)`() {
+        FirstVoiceNotification.resetRateLimit()
+        val files = context.filesDir
+        val none = { _: String -> false }
+        // A fresh install never gets it.
+        AppUpgrade.recordStart(files, 10040000, hadDatabase = false)
+        assertFalse(FirstVoiceNotification.engineMissingFor(context, "deu", none, nowMs = 0))
+        // An upgraded one does: German's Pocket, by ISO-639-3 or -1.
+        AppUpgrade.recordStart(files, 10040010, hadDatabase = true)
+        assertTrue(FirstVoiceNotification.engineMissingFor(context, "deu", none, nowMs = 0))
+        var posted = shadowOf(manager).allNotifications.single()
+        assertEquals("Marmalade needs the German voice", shadowOf(posted).contentTitle)
+        assertEquals(PocketLanguages.GERMAN.engine, shadowOf(posted.contentIntent).savedIntent.getStringExtra(FirstVoiceNotification.EXTRA_ENGINE))
+        // Rate-limited: the same engine again much later only; another one after a minute, updating the same notification.
+        assertFalse(FirstVoiceNotification.engineMissingFor(context, "de", none, nowMs = 1_000))
+        assertFalse(FirstVoiceNotification.engineMissingFor(context, "it", none, nowMs = 1_000))
+        assertTrue(FirstVoiceNotification.engineMissingFor(context, "it", none, nowMs = FirstVoiceNotification.OTHER_ENGINE_MS))
+        posted = shadowOf(manager).allNotifications.single()
+        assertEquals(PocketLanguages.ITALIAN.engine, shadowOf(posted.contentIntent).savedIntent.getStringExtra(FirstVoiceNotification.EXTRA_ENGINE))
+        assertTrue(FirstVoiceNotification.engineMissingFor(context, "it", none, nowMs = FirstVoiceNotification.OTHER_ENGINE_MS + FirstVoiceNotification.SAME_ENGINE_MS))
+        FirstVoiceNotification.resetRateLimit()
+        // Nothing to install: hidden Hindi and Chinese, a language no Pocket speaks, an engine that is installed.
+        assertFalse(FirstVoiceNotification.engineMissingFor(context, "hin", none, nowMs = 0))
+        assertFalse(FirstVoiceNotification.engineMissingFor(context, "zh", none, nowMs = 0))
+        assertFalse(FirstVoiceNotification.engineMissingFor(context, "kor", none, nowMs = 0))
+        assertFalse(FirstVoiceNotification.engineMissingFor(context, "fr", { it == PocketLanguages.FRENCH.engine }, nowMs = 0))
+        assertEquals(1, shadowOf(manager).allNotifications.size)
     }
 
     @Test

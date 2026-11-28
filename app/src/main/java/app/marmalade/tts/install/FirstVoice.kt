@@ -4,6 +4,7 @@ import app.marmalade.tts.data.HiddenLanguages
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.SmallPocket
+import app.marmalade.tts.service.TtsLocales
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -47,6 +48,20 @@ object FirstVoice {
      */
     fun needed(installed: (engineName: String) -> Boolean): Boolean =
         EngineCatalog.all.none { !HiddenLanguages.hidesEngine(it.name) && installed(it.name) }
+
+    /**
+     * The Pocket engine that speaks [language] (ISO-639-1 or -3), or null when
+     * there is none to install: no Pocket model speaks it, or it is hidden
+     * ([HiddenLanguages], #264: Hindi, Chinese) or developer-only. Unlike
+     * [engineFor], never English Pocket in another language's place.
+     */
+    fun pocketEngineFor(language: String?): EngineDescriptor? {
+        val code = TtsLocales.toIso2Language(language) ?: return null
+        if (code == TtsLocales.BASELINE_LANGUAGE) return EngineCatalog.byName(PocketVoiceCatalog.ENGINE)
+        return PocketLanguages.all.firstOrNull { it.code == code }
+            ?.let { EngineCatalog.byName(it.engine) }
+            ?.takeIf { !it.developerOnly && !HiddenLanguages.hidesEngine(it.name) }
+    }
 
     /** A Pocket engine: English Pocket, a language's, or Small Pocket (#219). */
     fun isPocket(engineName: String): Boolean = PocketLanguages.isPocket(engineName) || engineName == SmallPocket.ENGINE

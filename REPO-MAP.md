@@ -674,7 +674,16 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `service/PackageReplacedReceiver` (MY_PACKAGE_REPLACED, now only a
   wake-up): Android doesn't deliver that broadcast to a force-stopped app
   (6a, #267). A Pocket install by any route cancels it
-  (`engineFilesChanged` → `cancelForInstalled`). Both download `FirstVoice.engineFor(system
+  (`engineFilesChanged` → `cancelForInstalled`). **Engine missing**
+  (#267/#269): `FirstVoiceNotification.engineMissingFor(context, language,
+  engineInstalled)` is the one entry point for "speech failed: engine
+  missing for <language>"; upgraders only (`AppUpgrade.wasUpgraded`), the
+  language's own Pocket (`FirstVoice.pocketEngineFor`: never English in its
+  place, nothing for hidden hi/zh or a language Pocket doesn't speak), the
+  same notification id, updated, rate-limited (same engine 6 h, another
+  1 min; in memory). System TTS calls it from `onLoadLanguage` (unsupported),
+  "no voice installed", and a Pocket voice whose engine isn't installed.
+  The first-voice offers download `FirstVoice.engineFor(system
   language)` (Pocket for it, else English Pocket) through
   `FirstVoiceDownloads`, a singleton with its own scope so leaving Speak
   doesn't cancel it. The notification starts MainActivity through the
