@@ -7,7 +7,8 @@ import kotlinx.coroutines.flow.flow
  * Engine-agnostic TTS surface.
  *
  * Every engine (Pocket TTS, VITS — both running on
- * Microsoft `onnxruntime-android` directly — and the cloud engine) implements this contract so
+ * Microsoft `onnxruntime-android` directly — the cloud engine, and in 1.4.0
+ * Kitten and Kokoro for the screen-reader grace period, #266) implements this contract so
  * the synthesis pipeline can route to any of them through one interface.
  *
  * Implementations must be thread-safe — [synthesize] runs on
@@ -37,6 +38,10 @@ interface TtsEngine {
      * caller reads this to pre-split.
      *
      * Current values:
+     *  - Kitten Direct (grace period, #266): 255 — clause chunks; one that
+     *    still overflows the model's token cap is re-split in the engine.
+     *  - Kokoro Direct (grace period): unlimited here — it sizes chunks by
+     *    its own token count (`TextChunker.planByTokens`).
      *  - VITS: 400.
      *  - Cloud API: 1000 per HTTP request (providers cap at 4096).
      *  - Pocket TTS: unlimited here — it chunks by tokenizer count itself.
@@ -50,8 +55,8 @@ interface TtsEngine {
      * [synthesize] / [synthesizeStream] itself. Engines override this to
      * false when they either *can't* (Pocket TTS — autoregressive ONNX
      * graphs with no speed input) or *shouldn't*: VITS's `length_scale`
-     * could stretch time, and Kokoro's and Kitten's `speed` tensors (until
-     * #209 and #235) degraded articulation and saturated well below the
+     * could stretch time, and Kokoro's and Kitten's `speed` tensors
+     * degraded articulation and saturated well below the
      * requested factor (measured 2026-09-12 — Kokoro topped out around 2.2x
      * when asked for 3.0x; Kitten rendered byte-identical ~1.85x audio for
      * both 2.5x and 3.0x). Time-stretching hits the
@@ -106,8 +111,9 @@ interface TtsEngine {
      * worker thread without monopolising the dispatcher.
      *
      * [phonemizationLanguage] is an optional phonemization language code
-     * (e.g. `"en-us"`). No engine acts on it since #235 (KittenDirect
-     * phonemized with it through espeak); null means "engine decides".
+     * (e.g. `"en-us"`). Only the engines that phonemize through espeak act
+     * on it (Kitten and Kokoro, kept for 1.4.0's screen-reader grace period,
+     * #266); null means "engine decides".
      *
      * [sentencePauseMs] is the alias's pause between sentences
      * ([app.marmalade.tts.data.SentencePause]): silence the engine adds

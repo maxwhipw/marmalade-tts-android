@@ -38,7 +38,7 @@ their own permissive licences and listed below.
 
 | Layer | Contents | License |
 |---|---|---|
-| Marmalade APK | Kotlin VITS engine (`engine/vits/`), ORT bindings | MIT; the APK carries no GPL code (up to 1.3.x it compiled in espeak-ng and was GPL-3.0-or-later) |
+| Marmalade APK | Kotlin VITS engine (`engine/vits/`), ORT bindings | MIT source; the 1.4.0 APK, like 1.3.x's, compiles in espeak-ng (for the screen-reader grace period, #266) and is GPL-3.0-or-later as a whole |
 | Voice pack (downloaded) | `model.onnx`, `model.onnx.json`, `MODEL_CARD`, `PROVENANCE.md` (and `pinyin-zh.txt` in the Mandarin pack) | Weights MIT (Piper checkpoints; up to 1.3.x also the custom-attribution English "Jenny (Dioco)" build); training data per pack — Apache-2.0, CC BY 4.0, CC0, or a custom attribution licence; the Mandarin pinyin dictionary CC BY-SA 4.0 as a precaution (see below) |
 
 Some of the corpora behind these packs are **CC BY 4.0, which requires
@@ -403,10 +403,11 @@ notice.
 
 ## GPL-3.0 implications
 
-None today. Voice packs contain **no GPL material**: weights are MIT,
+None for the packs. Voice packs contain **no GPL material**: weights are MIT,
 every training corpus is Apache-2.0, CC BY 4.0, CC0, or a custom
 attribution licence, and the Mandarin pack's pinyin dictionary is CC BY-SA
-4.0 data, all of which permit commercial use. The APK no longer compiles in
-espeak-ng (#235), so it carries no GPL code; up to 1.3.x it was a
-GPL-3.0-or-later combined work because of espeak-ng. Marmalade's own
-source files are MIT.
+4.0 data, all of which permit commercial use. The voice packs don't use
+espeak-ng. The 1.4.0 APK compiles it in for the screen-reader grace
+period's Kitten and Kokoro (#266), so, like 1.3.x, it is a
+GPL-3.0-or-later combined work; 1.4.1 removes it. Marmalade's own source
+files are MIT.

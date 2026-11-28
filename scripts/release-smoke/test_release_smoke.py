@@ -13,7 +13,13 @@ _spec.loader.exec_module(smoke)
 
 
 class GplLeftoversTest(unittest.TestCase):
-    """#235: the APK carries no espeak-ng or Open JTalk, so it stays MIT."""
+    """#235: an MIT APK carries no espeak-ng or Open JTalk; #266: 1.4.0's must carry them."""
+
+    GRACE_APK = (
+        "lib/arm64-v8a/libespeak-ng.so", "lib/arm64-v8a/libespeak-jni.so", "lib/arm64-v8a/libopenjtalk-jni.so",
+        "assets/espeak/espeak-ng-data/phontab", "assets/espeak/espeak-ng-data/en_dict",
+        "assets/licenses/GPL-3.0.txt", "assets/licenses/mecab.txt", "classes.dex",
+    )
 
     def apk(self, *names: str) -> Path:
         tmp = Path(tempfile.mkdtemp())
@@ -33,6 +39,17 @@ class GplLeftoversTest(unittest.TestCase):
             "lib/arm64-v8a/libespeak-ng.so", "lib/armeabi-v7a/libopenjtalk-jni.so",
             "assets/espeak/espeak-ng-data/en_dict", "assets/licenses/mecab.txt", "classes.dex"))
         self.assertEqual(len(found), 4)
+
+    def test_1_4_0_expects_them(self):
+        self.assertTrue(smoke.APK_CARRIES_GPL)  # flips back to False with 1.4.1
+        self.assertIsNone(smoke.gpl_problem(self.apk(*self.GRACE_APK), carries_gpl=True))
+        problem = smoke.gpl_problem(self.apk(*[n for n in self.GRACE_APK if "openjtalk" not in n]), carries_gpl=True)
+        self.assertIn("libopenjtalk-jni", problem)
+        self.assertIsNotNone(smoke.gpl_problem(self.apk("classes.dex"), carries_gpl=True))
+
+    def test_an_mit_build_refuses_them(self):
+        self.assertIsNone(smoke.gpl_problem(self.apk("classes.dex"), carries_gpl=False))
+        self.assertIn("must stay MIT", smoke.gpl_problem(self.apk(*self.GRACE_APK), carries_gpl=False))
 
 
 class CloningLeftoversTest(unittest.TestCase):

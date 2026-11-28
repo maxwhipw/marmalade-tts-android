@@ -74,13 +74,56 @@ android {
         // Empty: downloads come from the catalog's GitHub URLs. Only an RC
         // (-PsmokeRelease) given -PrcDownloadBase sets it (#263).
         buildConfigField("String", "RC_DOWNLOAD_BASE", "\"\"")
+
+        // CMake build: espeak-ng compiled from source (pinned submodule at
+        // third_party/espeak-ng) into libespeak-ng.so, plus our JNI shims.
+        // Play forbids downloading executable code, so the espeak lib must
+        // ship in the APK; building it from source also satisfies F-Droid.
+        // Shipping it makes the distributed APK a GPL-3.0-or-later combined
+        // work — the source tree stays MIT. See cpp/espeak-ng/CMakeLists.txt,
+        // cpp/espeak_jni.c + NOTICE.md.
+        externalNativeBuild {
+            cmake {
+                // Reproducible builds: without these, the same source built from
+                // two different checkout paths produces different .so bytes, which
+                // fails F-Droid's reproducible-build verification.
+                //   -ffile-prefix-map  strips the absolute checkout path out of
+                //     __FILE__ strings (openjtalk/mecab embeds a dozen of them).
+                //     Those strings live in a merge-strings .rodata section, so a
+                //     one-character path difference reorders the whole section and
+                //     cascades into .rela.dyn addends and .text address literals —
+                //     ~37 KB of diff from 12 strings.
+                //   --build-id=none  drops the GNU build-id note, which the NDK
+                //     derives from something path-sensitive: libespeak-ng.so was
+                //     otherwise byte-identical across two checkouts and still
+                //     differed in exactly those 20 bytes.
+                // Verified 2026-08-09 by building the same commit from two paths
+                // and comparing every APK zip entry.
+                val prefixMapRoot = rootProject.layout.projectDirectory.asFile.absolutePath
+                cFlags += listOf("-ffile-prefix-map=$prefixMapRoot=.")
+                cppFlags += listOf("-ffile-prefix-map=$prefixMapRoot=.")
+                // 16 KB page-size compliance (required by Google Play for apps
+                // targeting SDK 35+ submitted/updated after 2025-11-01). NDK
+                // 26.3 (r26) does NOT align to 16 KB by default — that only
+                // landed in r28 — so we force it via the linker. Affects this
+                // project's JNI libs (espeak-jni, openjtalk-jni, espeak-ng).
+                // Verify with `readelf -lW` → LOAD segments at 0x4000.
+                arguments += listOf(
+                    "-DANDROID_STL=c++_static",
+                    "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384 -Wl,--build-id=none",
+                    "-DCMAKE_EXE_LINKER_FLAGS=-Wl,--build-id=none",
+                )
+            }
+        }
     }
 
-    // No native code of our own since #235 (espeak-ng, Open JTalk and their
-    // JNI shims went with Kitten, so the APK is MIT and there is no CMake
-    // build). The pin stays: AGP still runs the NDK's strip over ONNX
-    // Runtime's prebuilt .so files, and a different NDK could change those
-    // bytes, which F-Droid's reproducible-build check compares.
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+
     ndkVersion = "26.3.11579264"
 
     // Two distribution flavors sharing one applicationId, signing config and
@@ -126,9 +169,9 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             isMinifyEnabled = false
-            // Emulator testing: debug builds also carry x86_64 (ORT ships
-            // x86_64 in its AAR). Release keeps the arm-only filter from
-            // defaultConfig.
+            // Emulator testing: debug builds also carry x86_64 (espeak-ng
+            // builds from source, ORT ships x86_64 in its AAR). Release
+            // keeps the arm-only filter from defaultConfig.
             ndk { abiFilters += "x86_64" }
         }
         release {
@@ -292,8 +335,8 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.1.1")
 
     // Microsoft onnxruntime-android (MIT). The inference runtime for every
-    // shipping engine — Pocket and VITS Marmalade each run their ONNX graphs
-    // directly on ORT (no sherpa-onnx wrapper).
+    // shipping engine — Kokoro Direct, Kitten Direct, and Pocket each run
+    // their ONNX graphs directly on ORT (no sherpa-onnx wrapper).
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.26.0")
 
     // Media session (lock-screen + BT transport controls in MarmaladeSynthService).
@@ -347,6 +390,115 @@ tasks.withType<Test>().configureEach {
 }
 
 // -----------------------------------------------------------------------------
+// Shared espeak-ng-data — build-time generation (FULL language set).
+//
+// espeak is one process-global instance behind every engine, and it takes
+// exactly one data path — so the app ships ONE full espeak-ng-data (every
+// language dict, ~19 MB) at an app-level asset path, seeded once to filesDir
+// by SharedEspeakData and used by every espeak engine (Kokoro's es/fr/hi/it/pt
+// voices, Kitten's en, and any alias phonemization-language override).
+// Per-bundle espeak data is ignored legacy. The GPL data is NOT committed —
+// it's compiled here from the pinned third_party/espeak-ng submodule by
+// tools/espeak-hostgen, exactly the way libespeak-ng.so is compiled-in but
+// never committed. The repo stays espeak-free; the APK is already GPL via the
+// linked .so, so the espeak *data* changes nothing license-wise.
+//
+// Output lands in build/generated/espeakAssets/ (gitignored) and is merged
+// into the APK assets. Offline + F-Droid-reproducible: the host CMake
+// deliberately avoids the submodule's deps.cmake (which network-fetches
+// libsonic). See tools/espeak-hostgen/CMakeLists.txt.
+// -----------------------------------------------------------------------------
+run {
+    val hostgenSrc = rootProject.file("tools/espeak-hostgen")
+    val submodule = rootProject.file("third_party/espeak-ng")
+    val cmakeBuildDir = layout.buildDirectory.dir("espeak-hostgen")
+    val seedAssetsDir = layout.buildDirectory.dir("generated/espeakAssets")
+    val bakedEngineRel = "espeak/espeak-ng-data"
+
+    val generateEspeakData = tasks.register("generateEspeakData") {
+        group = "build"
+        description = "Compile the full espeak-ng-data set from the espeak-ng submodule for the app-level shared phonemizer data."
+        // Incrementality: rerun only when the generator or the espeak sources change.
+        inputs.dir(hostgenSrc).withPropertyName("hostgen")
+        inputs.dir(File(submodule, "dictsource")).withPropertyName("dictsource")
+        inputs.dir(File(submodule, "phsource")).withPropertyName("phsource")
+        inputs.dir(File(submodule, "espeak-ng-data")).withPropertyName("dataSrc")
+        val outDir = seedAssetsDir.get().dir(bakedEngineRel).asFile
+        outputs.dir(outDir).withPropertyName("espeakData")
+        doLast {
+            if (!File(submodule, "src/libespeak-ng/CMakeLists.txt").exists()) {
+                throw GradleException(
+                    "espeak-ng submodule missing at $submodule — run: git submodule update --init",
+                )
+            }
+            val buildDir = cmakeBuildDir.get().asFile.apply { mkdirs() }
+            // Prefer the SDK's own cmake (same version externalNativeBuild pins):
+            // a bare PATH `cmake` doesn't exist on minimal build hosts like the
+            // F-Droid buildserver, where only the SDK package is guaranteed.
+            val sdkCmake = android.sdkDirectory.resolve("cmake/3.22.1/bin/cmake")
+            val cmakeBin = if (sdkCmake.isFile) sdkCmake.absolutePath else "cmake"
+            exec {
+                commandLine(
+                    cmakeBin, "-S", hostgenSrc.absolutePath, "-B", buildDir.absolutePath,
+                    "-DCMAKE_BUILD_TYPE=Release",
+                )
+            }
+            // Dict compiles share one dictsource working dir, so the espeakdata
+            // target must run single-job: parallel dict jobs race on that dir
+            // and make the output byte-order depend on host core count —
+            // poison for F-Droid reproducible-build verification.
+            exec {
+                commandLine(
+                    cmakeBin, "--build", buildDir.absolutePath, "--target", "espeakdata",
+                    "-j", "1",
+                )
+            }
+            val generated = File(buildDir, "espeak-ng-data")
+            // Every language Kokoro actually feeds through espeak, plus a
+            // couple of sentinels (de/ru) that only exist when the full
+            // dict loop ran — a silently-trimmed set must fail the build,
+            // not ship an English-only APK again.
+            val requiredDicts = listOf(
+                "en_dict", "es_dict", "fr_dict", "hi_dict", "it_dict",
+                "pt_dict", "de_dict", "ru_dict",
+            )
+            val missing = requiredDicts.filterNot { File(generated, it).exists() }
+            if (missing.isNotEmpty()) {
+                throw GradleException("espeak data generation incomplete at $generated — missing: $missing")
+            }
+            outDir.parentFile.mkdirs()
+            if (outDir.exists()) outDir.deleteRecursively()
+            copy {
+                from(generated)
+                into(outDir)
+            }
+            // Pre-1.0 this task emitted an English-only tree under the Kitten
+            // seed path. A stale build dir would keep shipping it alongside
+            // the shared tree — purge it so incremental builds self-heal.
+            File(seedAssetsDir.get().asFile, "engines-seed").deleteRecursively()
+        }
+    }
+
+    // The generated dir is an extra assets source root; AGP unions it with
+    // src/main/assets (disjoint paths: espeak/ is generated here and never
+    // committed there, so no collision).
+    android.sourceSets.getByName("main").assets.srcDir(seedAssetsDir)
+
+    // Every flavor×buildType's asset merge must wait for generation.
+    tasks.withType<com.android.build.gradle.tasks.MergeSourceSetFolders>().configureEach {
+        dependsOn(generateEspeakData)
+    }
+    // Lint reads the asset source roots too, so its model/analysis tasks consume
+    // this task's output. Without the edge, `assembleFdroidRelease` fails
+    // Gradle's implicit-dependency validation before it ever reaches packaging.
+    // Matched by name rather than by type: the task class
+    // (com.android.build.gradle.internal.lint.LintModelWriterTask) is AGP-internal.
+    tasks.matching { it.name.contains("lint", ignoreCase = true) }.configureEach {
+        dependsOn(generateEspeakData)
+    }
+}
+
+// -----------------------------------------------------------------------------
 // In-app privacy policy
 // -----------------------------------------------------------------------------
 // The canonical policy is the repo-root PRIVACY.md. It's copied into the APK
@@ -365,11 +517,7 @@ run {
     tasks.withType<com.android.build.gradle.tasks.MergeSourceSetFolders>().configureEach {
         dependsOn(copyPrivacyPolicy)
     }
-    // Lint reads the asset source roots too, so its model/analysis tasks consume
-    // this task's output. Without the edge, `assembleFdroidRelease` fails
-    // Gradle's implicit-dependency validation before it ever reaches packaging.
-    // Matched by name rather than by type: the task class
-    // (com.android.build.gradle.internal.lint.LintModelWriterTask) is AGP-internal.
+    // Same implicit-dependency problem as generateEspeakData above.
     tasks.matching { it.name.contains("lint", ignoreCase = true) }.configureEach {
         dependsOn(copyPrivacyPolicy)
     }

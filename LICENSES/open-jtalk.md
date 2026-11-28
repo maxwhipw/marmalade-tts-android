@@ -1,8 +1,5 @@
 # Open JTalk (Japanese phonemizer) — third-party license notice
 
-> **Removed in #235.** Open JTalk and MeCab are no longer compiled into the APK. Versions up to 1.3.x compiled it in, so this
-> notice stays as the record.
-
 Like espeak-ng, **Open JTalk is compiled directly into the APK** as native
 code. Its vendored C/C++ sources live in
 `app/src/main/cpp/openjtalk/` and are statically linked into
@@ -10,11 +7,12 @@ code. Its vendored C/C++ sources live in
 bundled MeCab analyzer are both BSD-3-Clause, so this does **not**
 introduce any GPL obligation into the APK.
 
-Open JTalk provided the Japanese text-analysis frontend (kanji→kana
-reading, mora segmentation, pitch accent) for Kokoro's Japanese voices
-up to 1.3.x. Kokoro was removed in 1.4.0 along with the Kotlin driver
-(`OpenJtalkPhonemizer.kt`); the native library is still compiled into
-the APK, though nothing calls it.
+Open JTalk provides the Japanese text-analysis frontend (kanji→kana
+reading, mora segmentation, pitch accent) consumed by the Kokoro
+Japanese voice path. The Kotlin driver lives in
+`app/src/main/java/app/marmalade/tts/phonemizer/OpenJtalkPhonemizer.kt`.
+1.4.0 carries it only for the screen-reader grace period (#266), with
+Kokoro; a later release removes it.
 
 ## 1. Open JTalk
 
@@ -40,9 +38,9 @@ the APK, though nothing calls it.
 ## 3. Dictionary — open_jtalk_dic_utf_8
 
 - **Files:** the MeCab dictionary (`open_jtalk_dic_utf_8-1.11`) is
-  **not bundled in the APK**; up to 1.3.x it downloaded as part of the
-  Kokoro engine bundle into `${filesDir}/engines/<engine>/` on opt-in
-  install, and 1.4.0 deletes that download.
+  **not bundled in the APK**; it downloads as part of the Kokoro
+  engine bundle into `${filesDir}/engines/<engine>/` on opt-in
+  install.
 - **Upstream:** http://open-jtalk.sourceforge.net/ (dictionary release)
 - **License:** Modified BSD (NAIST Japanese Dictionary / IPADIC
   lineage). Redistributed unmodified from the upstream Open JTalk

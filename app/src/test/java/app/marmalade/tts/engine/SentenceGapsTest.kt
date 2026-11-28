@@ -53,8 +53,10 @@ class SentenceGapsTest {
         // A number ending a sentence still ends it, and so does a yearless date.
         assertTrue(SentenceGaps.isSentenceBreak("Es waren 14.", "Morgen mehr."))
         assertTrue(SentenceGaps.isSentenceBreak("Bis zum 28.02.", "Danach nicht."))
-        // The chunkers' look-ahead window is long enough for "September".
-        assertFalse(SentenceGaps.isSentenceBreak("Bis zum 30.", "September. Dann".take(SentenceGaps.AFTER_WINDOW)))
+        // The follower looks far enough ahead for "September".
+        val f = SentenceGaps.Follower("Bis zum 30. September. Dann", 250)
+        assertEquals(0, f.pauseAfter("Bis zum 30."))
+        assertEquals(250, f.pauseAfter("September."))
     }
 
     @Test
@@ -82,6 +84,46 @@ class SentenceGapsTest {
             listOf("One." to 500, "See Fig." to 0, "3 here." to 500, "Two!" to 750, "Three." to 0),
             plan,
         )
+    }
+
+    @Test
+    fun `the follower reads each piece's pause off the text after it`() {
+        val text = "It was late.  See Fig. 3 now.\n\nNext para, here. Last…"
+        val f = SentenceGaps.Follower(text, 250)
+        assertEquals(250, f.pauseAfter("It was late."))
+        assertEquals(0, f.pauseAfter("See Fig."))
+        assertEquals(375, f.pauseAfter("3 now."))
+        assertEquals(0, f.pauseAfter("Next para,"))
+        assertEquals(250, f.pauseAfter("here."))
+        assertEquals(0, f.pauseAfter("Last…"))
+    }
+
+    @Test
+    fun `the follower matches pieces the chunker trimmed and joined`() {
+        val f = SentenceGaps.Follower("Yes.\n No.   Maybe.\n\nNext.", 500)
+        assertEquals(500, f.pauseAfter("Yes. No.")) // merged sentences advance as one piece
+        assertEquals(750, f.pauseAfter("Maybe."))
+        assertEquals(0, f.pauseAfter("Next."))
+    }
+
+    @Test
+    fun `a piece the follower can't place falls back to the sentence rule`() {
+        val f = SentenceGaps.Follower("Hello there. General.", 500)
+        assertEquals(500, f.pauseAfter("Rewritten text."))
+        assertEquals(0, f.pauseAfter("a clause,"))
+    }
+
+    @Test
+    fun `at Natural the follower adds nothing`() {
+        val f = SentenceGaps.Follower("One.\n\nTwo.", 0)
+        assertEquals(0, f.pauseAfter("One."))
+    }
+
+    @Test
+    fun `inner breaks list each boundary inside a piece in order`() {
+        assertEquals(listOf(true, false, true, true), SentenceGaps.innerBreaks("Yes. See Fig. 3 here. Done! Now."))
+        assertEquals(emptyList<Boolean>(), SentenceGaps.innerBreaks("It cost 3.5 dollars."))
+        assertEquals(listOf(true), SentenceGaps.innerBreaks("文。文。"))
     }
 
     @Test

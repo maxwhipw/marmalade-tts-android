@@ -89,8 +89,8 @@ import kotlinx.coroutines.withContext
 //
 // Espeak-mode packs (IPA ids from espeak-ng: Jenny and the developer-only
 // Ukrainian, Icelandic, Swedish and Kazakh packs) went with espeak in #235,
-// so the APK is MIT; a config that asks for espeak no longer loads
-// ([VitsPackConfig]).
+// and stay gone though 1.4.0 has espeak back for the screen-reader grace
+// period (#266): a config that asks for espeak doesn't load ([VitsPackConfig]).
 //
 // Residency discipline: sessions build against locals,
 // the `env` marker publishes LAST so a concurrent [isLoaded] can never see a

@@ -12,6 +12,7 @@ import app.marmalade.tts.audio.EffectBlock
 import app.marmalade.tts.audio.EffectResolver
 import app.marmalade.tts.audio.PipelineResult
 import app.marmalade.tts.audio.runSynthesisPipeline
+import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.data.SentencePause
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.VoiceLatencyTracker
@@ -26,6 +27,7 @@ import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.HiddenLanguages
 import app.marmalade.tts.data.allRetirements
 import app.marmalade.tts.data.liveVoiceId
+import app.marmalade.tts.data.isRetiredOnDisk
 import app.marmalade.tts.data.isVoiceReleased
 import app.marmalade.tts.engine.vits.VitsDirectEngine
 import app.marmalade.tts.install.EngineInstaller
@@ -36,6 +38,7 @@ import app.marmalade.tts.audio.watermark.markedInOrder
 import app.marmalade.tts.engine.EngineRegistry
 import app.marmalade.tts.engine.PocketEngine
 import app.marmalade.tts.engine.pocket.PocketVoiceFiles
+import app.marmalade.tts.engine.SpeechRequest
 import app.marmalade.tts.engine.SynthAudio
 import app.marmalade.tts.engine.TtsEngine
 import app.marmalade.tts.lang.LangDetector
@@ -61,6 +64,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 
 // -----------------------------------------------------------------------------
 // Data flow
@@ -626,13 +630,20 @@ class MarmaladeTtsService : TextToSpeechService() {
             // system-TTS route has no in-app selection, so a synthesis is
             // the only signal that this engine is the one in use.
             residency.beginSynth(engineName)
+            // The screen-reader grace warning (#266) reads this request's
+            // job, which onStop cancels, to tell a heard warning from a
+            // cut-off one, and the caller when it warns screen readers only.
+            val caller = if (ScreenReaderGrace.WARN_ON_ANY_CALLER) null else resolveCallerPackage(request)
             runBlocking {
-                synthJob = coroutineContext[Job]
+                val job = coroutineContext[Job]!!
+                synthJob = job
                 try {
-                    if (emotion == Emotion.Neutral) {
-                        streamingSynthesis(callback, rawText, engineName, params, enabled, activeSampleRate)
-                    } else {
-                        batchedSynthesis(callback, rawText, engineName, params, enabled)
+                    withContext(SpeechRequest(caller, job)) {
+                        if (emotion == Emotion.Neutral) {
+                            streamingSynthesis(callback, rawText, engineName, params, enabled, activeSampleRate)
+                        } else {
+                            batchedSynthesis(callback, rawText, engineName, params, enabled)
+                        }
                     }
                 } finally {
                     synthJob = null
@@ -1174,7 +1185,9 @@ class MarmaladeTtsService : TextToSpeechService() {
         val all = voiceSnapshot.ifEmpty {
             runBlocking { voiceDao.getAll().first() }.also { voiceSnapshot = it }
         }
-        return advertisableVoices(all, ::isEngineInstalled, ::installedPocketVoices) { vits.installedPackIds() }
+        return advertisableVoices(all, ::isEngineInstalled, ::installedPocketVoices, { vits.installedPackIds() }) {
+            isRetiredOnDisk(it, filesDir)
+        }
     }
 
     /** A Pocket engine's built-in voices on disk; see [advertisableVoices]. */
@@ -1421,9 +1434,12 @@ class MarmaladeTtsService : TextToSpeechService() {
          * A retired voice ([allRetirements]) is never advertised, whatever
          * Room holds (#180): the first start after an upgrade can list voices
          * before start-up's `migrateRetiredVoices` has deleted their rows. A
-         * client that saved one still speaks through [liveVoiceName]. Nor
-         * is a hidden language's voice ([HiddenLanguages], #264), even with
-         * its download on disk, so the system sees that language unsupported.
+         * client that saved one still speaks through [liveVoiceName]. A
+         * screen-reader user's kept Kitten or Kokoro voice (#266) is not
+         * retired for them ([isRetired] = [isRetiredOnDisk]), so it stays
+         * listed and `setLanguage` keeps working with it as the primary. Nor
+         * is a hidden language's voice listed ([HiddenLanguages], #264), even
+         * with its download on disk, so the system sees that language unsupported.
          *
          * Cloud voices come last (#117), after every on-device voice. The DAO
          * orders by engine id, and "cloud-api-v1" sorts first, so a client
@@ -1435,12 +1451,13 @@ class MarmaladeTtsService : TextToSpeechService() {
             isEngineInstalled: (String) -> Boolean,
             installedPocketVoices: (engine: String) -> Collection<String>,
             installedVitsPacks: () -> Collection<String>,
+            isRetired: (voiceId: String) -> Boolean = { it in allRetirements },
         ): List<VoiceMeta> {
             val vitsPacks by lazy { installedVitsPacks().toSet() }
             val pocketVoices = HashMap<String, Set<String>>()
             val engineInstalled = HashMap<String, Boolean>()
             return voices.filter { meta ->
-                if (meta.id in allRetirements || HiddenLanguages.hidesVoice(meta.id)) {
+                if (isRetired(meta.id) || HiddenLanguages.hidesVoice(meta.id)) {
                     false
                 } else if (meta.engine == VitsVoiceCatalog.ENGINE) {
                     val packId = VitsVoiceCatalog.packIdOf(meta.id) ?: return@filter false

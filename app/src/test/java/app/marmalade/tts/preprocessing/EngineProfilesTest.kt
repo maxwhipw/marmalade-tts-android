@@ -32,9 +32,27 @@ class EngineProfilesTest {
     }
 
     @Test
-    fun kitten_has_no_profile_of_its_own() {
-        // #235: Kitten is gone; its name is just an unknown engine now.
-        assertFalse("kitten-direct-v0_8" in EngineProfiles.DEFAULT_PROFILES)
+    fun grace_engines_get_their_1_3_4_profiles() {
+        // #266: Kitten and Kokoro are back for the screen-reader grace period, with 1.3.4's rules.
+        val all = PreprocessingRules.ALL.map { it.name }.toSet()
+        assertEquals(all, EngineProfiles.defaultsFor("kitten-direct-v0_8"))
+        val kokoro = EngineProfiles.defaultsFor("kokoro-direct-v1_0")
+        assertFalse("number" in kokoro)
+        assertTrue("heteronym" in kokoro)
+        assertFalse("currency" in EngineProfiles.defaultsFor("kokoro-de-v1_0"))
+    }
+
+    @Test
+    fun grace_kokoro_reads_its_voices_language_with_only_the_structural_rules() {
+        val all = PreprocessingRules.ALL.map { it.name }.toSet()
+        val french = EngineProfiles.forUtterance("kokoro-direct-v1_0", "kokoro-direct-v1_0:ff_siwis", all, null)
+        assertEquals(all intersect EngineProfiles.STRUCTURAL, french)
+        // An alias that names English keeps every rule; a Mandarin voice never does.
+        assertEquals(all, EngineProfiles.forUtterance("kokoro-direct-v1_0", "kokoro-direct-v1_0:ff_siwis", all, "en-us"))
+        assertEquals(all intersect EngineProfiles.STRUCTURAL, EngineProfiles.forUtterance("kokoro-direct-v1_0", "kokoro-direct-v1_0:zf_xiaoni", all, null))
+        // Kitten narrows only on an alias phonemizing another language.
+        assertEquals(all, EngineProfiles.forUtterance("kitten-direct-v0_8", "kitten-direct-v0_8:Bella", all, null))
+        assertEquals(all intersect EngineProfiles.STRUCTURAL, EngineProfiles.forUtterance("kitten-direct-v0_8", "kitten-direct-v0_8:Bella", all, "es"))
     }
 
     @Test

@@ -67,8 +67,12 @@ and its own sessions, not here.
 - **Reproducible-build inputs are frozen** unless Max says otherwise:
   `app/build.gradle.kts` dependency/version/signing blocks (the
   `ndkVersion` pin included: AGP strips ONNX Runtime's `.so` with it),
-  `gradle/`, and the release workflow. (The espeak submodule and CMake
-  build left in #235.)
+  `gradle/`, and the release workflow. The espeak submodule, the CMake build
+  and `generateEspeakData` are back for 1.4.0 exactly as v1.3.4 had them
+  (#266; `git diff v1.3.4` is empty for them): don't change them. A fresh
+  worktree's submodule clone can fail on the shared config's stale path:
+  clone it from the main checkout's `.git/modules/third_party/espeak-ng`
+  (`git -c protocol.file.allow=always -c submodule.third_party/espeak-ng.url=<that dir> submodule update --init third_party/espeak-ng`).
   F-Droid verifies our signed APK against its own rebuild.
 - **Planning docs stay local.** HANDOFF.md, `*-PLAN.md`, labs and design
   notes are gitignored; never add them to the tracked tree.
@@ -227,24 +231,30 @@ fdroiddata's recipe needs `gradle: [fdroid]`.
 
 ## Engine bundle licensing
 
-The Marmalade **source repo is MIT**, and so is the **distributed APK**:
-it carries no GPL code (#235, Max 2026-11-18). Up to 1.3.x the APK compiled
-in espeak-ng (GPL-3.0-or-later, pinned submodule, commit 96f0dbfb) and Open
-JTalk, so it was GPL-3.0-or-later; #235 removed both with Kitten, and the app
-has no native code of its own any more. Keep it that way: Play forbids
-runtime-downloading `.so` files, so any GPL library would have to live in
-the APK and would make it GPL again. Ask Max before anything GPL/LGPL could
-reach the APK (global GPL rule). `scripts/release-smoke` fails an APK that
-holds espeak or Open JTalk files.
+The Marmalade **source repo is MIT**. The **1.4.0 APK is GPL-3.0-or-later
+again**, as 1.3.x was (#266, Max 2026-11-27): it compiles in espeak-ng
+(GPL-3.0-or-later, pinned submodule, commit 96f0dbfb) and Open JTalk for the
+screen-reader grace period, which keeps Kitten and Kokoro working for
+screen-reader users who already have them (`data/ScreenReaderGrace.kt`).
+#235 had removed both (the APK was briefly MIT, Max 2026-11-18); #266 restored
+them and the native build exactly as v1.3.4 had them, nothing more. **1.4.1
+removes the grace period and goes back to MIT or Apache-2.0 (Max's choice,
+undecided)**: then delete the engines, the native build and the submodule
+again and flip `APK_CARRIES_GPL` in `scripts/release-smoke`, which in 1.4.0
+fails an APK that LACKS espeak/Open JTalk (and afterwards one that has them).
+Play forbids runtime-downloading `.so` files, so any GPL library has to live
+in the APK. Ask Max before anything GPL/LGPL beyond 1.3.4's set could reach
+the APK (global GPL rule).
 
 **Engine bundles and voice packs** (downloaded after user opt-in into
 `${filesDir}/engines/`) carry models and pronunciation data only, never
 executable code. There is **no built-in voice** (#235): a fresh install has
 no engine until the user downloads one, and Android's system voice covers
 accessibility meanwhile. Kitten (#235) and Kokoro and Kokoro German (#209)
-are gone; the app deletes their old downloads, and the `espeak-ng-data`
-copy 1.3.x unpacked, on start (`RetiredEngineFiles`), and their LICENSES
-files stay as the record of what 1.3.x shipped or downloaded.
+are in no catalog, picker or download list; the app deletes their old
+downloads, and the `espeak-ng-data` copy 1.3.x unpacked, on start
+(`RetiredEngineFiles`), except for a screen-reader grace user's kept voices
+(#266) until they switch.
 [NOTICE.md](NOTICE.md) is the authority on the licensing posture; keep it,
 `LICENSES/`, CREDITS.md and the in-app catalog (`data/LicenseCatalog.kt`)
 in agreement.

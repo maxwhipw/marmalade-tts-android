@@ -12,6 +12,7 @@ import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.RetiredKitten
 import app.marmalade.tts.data.BuiltinEffects
 import app.marmalade.tts.data.RetiredEngineFiles
+import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.VoiceLibraryData
 import app.marmalade.tts.data.movableRetiredVoices
@@ -201,6 +202,25 @@ class MarmaladeTtsApplication : Application() {
                 dao,
                 prefs,
             )
+            // The screen-reader grace period (#266): decided on 1.4.0's first
+            // start, here, after Kitten Mini's aliases moved onto Kitten and
+            // before anything below retires a voice or deletes a file. A kept
+            // Kitten or Kokoro voice stays out of the retirements and its
+            // engine's files stay; each later start drops the kept voices
+            // nothing names any more, and with none left the period is over.
+            val storedDefault = prefs.storedDefaultVoiceId.first()
+            val defaultVoice = ScreenReaderGrace.defaultVoiceAtUpdate(storedDefault, filesDir) ?: prefs.defaultVoiceId.first()
+            // System TTS's voice for each of the phone's other languages.
+            val advertisable = ScreenReaderGrace.advertisableAtStart(dao.getAll().first(), filesDir)
+            val kept = ScreenReaderGrace.updateAtStart(
+                filesDir,
+                referenced = aliasDao.get().getAll().first().mapTo(HashSet()) { it.voiceId } + defaultVoice +
+                    ScreenReaderGrace.systemVoices(ScreenReaderGrace.phoneLocales(), advertisable),
+                phone = { ScreenReaderGrace.phone(this@MarmaladeTtsApplication) },
+            )
+            // 1.3.x's unset default was Kitten's Bella, 1.4.0's is Pocket's
+            // Mary: a kept Bella is stored so the default keeps speaking it.
+            if (storedDefault == null && defaultVoice in kept) prefs.setDefaultVoiceId(defaultVoice)
             // Retired voices (issue #19: Pocket's `marius`; #160, #171: the
             // unconsented ones and Kokoro) move onto their replacement on every
             // start, release builds too, and after the reseed so no catalog row
@@ -212,11 +232,11 @@ class MarmaladeTtsApplication : Application() {
             val canSpeak = { voiceId: String -> canSpeakOnDisk(filesDir, voiceId) }
             migrateRetiredVoices(
                 // Not onto a hidden language's voice (#264): those aliases keep their old voice.
-                resolveRetirements(movableRetirements, canSpeak),
+                resolveRetirements(movableRetirements - kept, canSpeak),
                 aliasDao.get(),
                 dao,
                 prefs,
-                intended = movableRetiredVoices,
+                intended = movableRetiredVoices - kept,
             )
             promoteRetiredVoiceFallbacks(canSpeak, aliasDao.get(), prefs)
             deleteRetiredPacks()
@@ -224,8 +244,10 @@ class MarmaladeTtsApplication : Application() {
             // voices any more: its download goes (#209: Kokoro, Kokoro German;
             // #235: Kitten, Kitten Mini; #241: the Pocket developer twin), and
             // so does the espeak-ng data tree
-            // older builds unpacked for them.
-            (RetiredEngineFiles.delete(filesDir) + RetiredEngineFiles.deleteEspeakData(filesDir))
+            // older builds unpacked for them, except what a screen-reader
+            // user's grace period still speaks with (#266).
+            val espeakFreed = if (kept.isEmpty()) RetiredEngineFiles.deleteEspeakData(filesDir) else 0L
+            (RetiredEngineFiles.delete(filesDir, RetiredEngineFiles.deletable(ScreenReaderGrace.protectedEngines(kept))) + espeakFreed)
                 .takeIf { it > 0 }
                 ?.let { freed -> Log.i("MarmaladeTtsApplication", "deleted retired engine files: $freed bytes") }
             if (BuildTypeEngines.voices.isNotEmpty()) dao.upsertAll(BuildTypeEngines.voices)

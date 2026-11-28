@@ -14,6 +14,13 @@
 > - Swept for Kitten's and espeak-ng's removal (#235, 2026-11-18): no
 >   Kitten, espeak-ng, Open JTalk or native code is left and the APK is MIT;
 >   a remaining "Kitten" is history or a retired id (`data/RetiredKitten.kt`).
+> - **#266 (1.4.0, 2026-11-27) brought them back for the screen-reader grace
+>   period only**: Kitten, Kokoro, Kokoro German, espeak-ng, Open JTalk and the
+>   native build, restored verbatim from b530a547^ (native inputs = v1.3.4), so
+>   the 1.4.0 APK is GPL-3.0-or-later again; 1.4.1 removes them. They are in
+>   no catalog, picker or download list; see "Screen-reader grace period"
+>   under Engines. Older history notes above and below that call them gone
+>   describe 1.4.0 for everyone but grace users.
 
 ## In one sentence
 
@@ -391,6 +398,52 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   their measurements: tools/watermark/README.md "Checking a file".
 
 ### Engines
+- **Screen-reader grace period (#266, 1.4.0 only; 1.4.1 deletes it)**:
+  `data/ScreenReaderGrace.kt` + `engine/GraceWarning.kt`. Kitten
+  (`engine/kitten/`), Kokoro and Kokoro German (`engine/kokoro/`), their
+  phonemizers (`phonemizer/`, espeak-ng and Open JTalk over JNI,
+  `app/src/main/cpp/`) and voice data (`data/Kitten*`/`Kokoro*VoiceCatalog`,
+  never seeded) are restored verbatim from b530a547^; edits to them are
+  limited to the removed `expressiveness` parameter. They are in
+  `EngineRegistry` (dispatch, wrapped by `GraceWarning`) but in no
+  `EngineCatalog`, picker, recommender or download list
+  (`probeInstalledVoiceAssets` walks the catalog only).
+  - **Decision**: `MarmaladeTtsApplication`, on 1.4.0's first start, after
+    Kitten Mini moves onto Kitten and before any retirement or deletion:
+    `ScreenReaderGrace.updateAtStart` keeps the Kitten/Kokoro voices an
+    alias, the default voice (unset = 1.3.x's Bella while Kitten is on
+    disk, then stored: `defaultVoiceAtUpdate`) or system TTS's pick for one
+    of the phone's other languages (`systemVoices`; English is the alias's
+    or the default's) names, when a screen reader is on
+    (touch exploration or a spoken-feedback accessibility service), Marmalade
+    is the default TTS engine, the engine is on disk and no Pocket engine for
+    the voice's language can speak (`decide`; `pocketSpeaks`: a 1.3.x
+    download, before v35, can't until updated, #241, so it doesn't count). Open questions are constants at the
+    top of `ScreenReaderGrace` (lab `docs/design/a11y-grace-lab.html`).
+  - **Storage**: `files/screen-reader-grace.txt`, one kept voice id per line
+    (absent = undecided: a kept-looking voice still speaks then, unwarned;
+    empty = no grace / over). `isKept` reads it per request, like
+    `canSpeakOnDisk`.
+  - **Effect**: kept ids leave the retirement map (`allRetirements - kept`
+    at start; `liveVoiceId` and `isRetiredOnDisk` per request, so system TTS
+    advertises and speaks them), their engines' files and espeak-ng's data
+    survive `RetiredEngineFiles` (`deletable(protectedEngines(kept))`).
+  - **End**: each start intersects the kept set with what aliases, the
+    default voice and the phone languages' system voices name; empty = over, the normal retirement and deletion run.
+    A Pocket install later doesn't end it (Max: the auto-move is at the
+    update only).
+  - **Warning**: `GraceWarning.wrap` prepends `R.string.grace_warning`
+    (DRAFT, English-only file `strings_grace.xml`) + 500 ms of silence, same
+    engine and voice, through the normal pipeline, when due (≥10 min since
+    heard, not in a call). Heard = the request still not stopped 3 s (or
+    the warning's length) after its first audio: engines render ahead of
+    playback, so the request's job (`SpeechRequest`, set by
+    `MarmaladeTtsService`, cancelled by `onStop`) is the signal; stored in
+    `files/screen-reader-grace-heard.txt`. An untranslated locale speaks the
+    English text read as `en-us`.
+  - Kokoro's per-utterance language auto-detection is NOT restored: a kept
+    Kokoro voice reads its own language (`EngineProfiles.forUtterance`
+    narrows the rules by the voice's espeak code).
 - `engine/EngineRegistry.kt` — **the one `engineName → TtsEngine` table**
   (2026-09-29). Name narrowing (`knownEngineOrDefault`, `engineNameFor`,
   unknown → `DEFAULT_ENGINE`, English Pocket: a routing answer only, it may
@@ -577,7 +630,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     copy left on disk (`VitsVoiceCatalog.RETIRED_PACK_IDS`), since no screen
     lists it.
   - Removed engines' downloads: `RetiredEngineFiles.delete(filesDir)`
-    (`RetiredEngines.kt`; `RetiredKokoro.ENGINES + RetiredKitten.ENGINES`)
+    (`RetiredEngines.kt`; `RetiredKokoro.ENGINES + RetiredKitten.ENGINES`,
+    minus a screen-reader grace user's protected engines, #266)
     deletes `engines/<engine>` and every `<engine>.*` sibling (the
     installer's `.tmp`, `.archive.tmp`, `.old`), and `deleteEspeakData` the
     `files/espeak-ng-data` tree 1.3.x unpacked; both run in
@@ -2987,7 +3041,8 @@ the engine's `synthesize`/`synthesizeStream` (looked up in
 catalog reseed when `needsCatalogSeed` says so (`CATALOG_VERSION`, the voice
 library fingerprint; prunes withdrawn Pocket voices) →
 `migrateRetiredEngines` (debug-only engines, and Kitten Mini → Kitten) →
-`migrateRetiredVoices` over `resolveRetirements(allRetirements, canSpeak)`
+`ScreenReaderGrace.updateAtStart` (#266: decide once, then shrink) →
+`migrateRetiredVoices` over `resolveRetirements(allRetirements - kept, canSpeak)`
 (Kokoro's and Kitten's voices included) → `promoteRetiredVoiceFallbacks` →
 `deleteRetiredPacks()` → `RetiredEngineFiles.delete` + `deleteEspeakData`
 (removed engines' downloads, 1.3.x's espeak-ng data) → debug engine rows
@@ -3034,9 +3089,10 @@ config quirks (lexicon paths, `lang`, int8/fp32 pairing, hidden
 `speaker_speed_priors`) caused the Kokoro (since removed) and Kitten quality regressions
 that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
 
-- **Phonemizer:** none since #235. espeak-ng (GPL, compiled into the APK
-  up to 1.3.x) left with Kitten, so the APK is MIT; Pocket and the
-  remaining VITS packs (text, pinyin) need no phonemizer. The OpenPhonemizer
+- **Phonemizer:** none for Pocket and the remaining VITS packs (text,
+  pinyin). espeak-ng (GPL) left with Kitten in #235 and is back in 1.4.0
+  only for the screen-reader grace period's Kitten and Kokoro (#266), so
+  1.4.0's APK is GPL-3.0-or-later again; 1.4.1 removes it. The OpenPhonemizer
   path (Maise, BSD-3 weights) is no way back: its weights were trained on
   espeak-generated CC-BY-SA-4.0 data (found 2026-10-12), so treat anything
   derived from it as share-alike.
@@ -3466,11 +3522,12 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   `LICENSES/vits-marmalade.md`, `LICENSES/runtime-libraries.md`,
   `LICENSES/audioseal.md`, `LICENSES/langdetect.md` (the
   language-detection table's training books) — per-component licenses.
-  Since #235 the APK holds no GPL code (espeak-ng and Open JTalk, compiled
-  in up to 1.3.x, are gone), so the source and the APK are both MIT.
-  `kitten-direct.md`, `kokoro-direct.md`, `kokoro-de.md` and `open-jtalk.md`
-  stay as the record of what 1.3.x and older shipped or downloaded (#209,
-  #235). NOTICE.md is the authority on the licensing posture.
+  The source is MIT. 1.4.0's APK compiles in espeak-ng and Open JTalk
+  again for the screen-reader grace period (#266), so it is
+  GPL-3.0-or-later, as 1.3.x was; `kitten-direct.md`, `kokoro-direct.md`,
+  `kokoro-de.md` and `open-jtalk.md` describe what grace users keep.
+  1.4.1 drops them and the APK goes back to a permissive licence.
+  NOTICE.md is the authority on the licensing posture.
 - `.review/*.md` — historical review artifacts from multi-agent
   audits. Useful for context on past decisions; don't treat as
   current truth.

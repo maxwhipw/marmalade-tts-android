@@ -39,7 +39,6 @@ class BuildTypeEnginesTest {
     fun `the Kokoro stream engine retires onto Kokoro's ids, which retire onward`() {
         assertEquals(mapOf(retiredKokoro to RetiredKokoro.ENGINE), BuildTypeEngines.retiredEngines)
         for ((retired, target) in BuildTypeEngines.retiredEngines) {
-            assertFalse("$target no longer routes (#209)", target in EngineRegistry.ENGINE_NAMES)
             assertTrue("$target's voices retire onward", "$target:af_heart" in allRetirements)
             assertFalse("$retired is not listed any more", retired in BuildTypeEngines.names)
         }

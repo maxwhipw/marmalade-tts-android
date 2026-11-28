@@ -120,6 +120,23 @@ converted, so CC-BY-4.0 is the licence that governs them.
   weights are the English bundle's, and it carries the German model's own
   latent statistics, which the other language bundles take from English.
 
+### Small English models (Small Pocket, #219: the F-Droid build's developer mode only)
+
+- **Model:** Kyutai's `english_7m_2026-10` (pocket-tts 4.x), from
+  `languages/english_7m_2026-10/model.safetensors` at revision `a7056f50` of
+  https://huggingface.co/kyutai/pocket-tts-without-voice-cloning. The
+  `english_18m_2026-10` and `english_2m_2026-10` models of the same revision
+  build the same way (`scripts/voice-library/build_small_bundles.py`); the
+  app's catalog names the 7M download (`SmallPocket.SIZE`).
+- **License:** **CC-BY-4.0**.
+- **Attribution:** "Pocket TTS" by Kyutai,
+  https://huggingface.co/kyutai/pocket-tts, licensed CC-BY-4.0 (as the
+  download's own `NOTICE.md` states).
+- **Changes made:** converted to ONNX (the 18M model's main transformer
+  quantized to 8-bit integers, the 7M and 2M kept at fp32). The download
+  carries this model's speaker projection and no voice recordings, voice
+  embeddings or voice encoder; it speaks the APK's shared voices.
+
 ### Code (MIT)
 
 - **Upstream:** https://github.com/kyutai-labs/pocket-tts

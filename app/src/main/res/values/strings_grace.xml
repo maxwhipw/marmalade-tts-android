@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The spoken warning of the 1.4.0 screen-reader grace period (#266,
+    engine/GraceWarning.kt): spoken, never shown, before speech in a kept
+    Kitten or Kokoro voice, at most every 10 minutes.
+
+    DRAFT wording (the lab's W3, docs/design/a11y-grace-lab.html): Max signs
+    it off, and only then does it go into the other seven locales (until then
+    MissingTranslation is waived for this file only, as for
+    strings_voice_change.xml). A locale without its own text speaks this
+    English one, read as English (ScreenReaderGrace.ENGLISH_WHERE_UNTRANSLATED).
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="grace_warning">Marmalade has updated. Please install a new Pocket voice in the app: Kokoro and Kitten will be removed soon.</string>
+</resources>

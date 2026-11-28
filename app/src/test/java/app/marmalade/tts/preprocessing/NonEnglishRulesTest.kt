@@ -1,6 +1,5 @@
 package app.marmalade.tts.preprocessing
 
-import app.marmalade.tts.data.RetiredKitten
 import app.marmalade.tts.data.VitsVoiceCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -62,10 +61,11 @@ class NonEnglishRulesTest {
     }
 
     @Test
-    fun `the phonemization language no longer narrows anything (#235)`() {
-        // Kitten narrowed on it until #235; no engine phonemizes through
-        // espeak now, so only a VITS voice's pack decides.
-        for (engine in listOf("pocket-tts-en-v2026_04", RetiredKitten.ENGINE)) {
+    fun `the phonemization language narrows no Pocket rules`() {
+        // Pocket doesn't phonemize through espeak, so only a VITS voice's
+        // pack decides. (Kitten narrows on it again for 1.4.0's grace
+        // period, #266: EngineProfilesTest.)
+        for (engine in listOf("pocket-tts-en-v2026_04")) {
             val rules = EngineProfiles.defaultsFor(engine)
             for (language in listOf("es", "fr-fr", "en-us")) {
                 assertEquals("$engine/$language", rules, EngineProfiles.forUtterance(engine, "$engine:x", rules, language))
