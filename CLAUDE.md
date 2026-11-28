@@ -4,7 +4,7 @@ This file holds the rules in force, edited in place when they change.
 Max's rulings, dated and in his words where a source quotes them, are in
 the private agent-wiki note `~/.nexus/agent-wiki/projects/marmalade-tts-max-rulings.md`
 (this repo is public, so they don't live here). That file is the reference;
-this one is the rule. Consent and vetting rulings are data-curator's (below).
+this one is the rule. Voice curation rulings (consent, clearance, which voices ship) are data-curator's (below).
 
 ## Orientation
 
@@ -164,15 +164,18 @@ the form `vX.Y.Z: ...` mark a version bump.
 - **The app never carries a cloning capability**: the APK and every download
   hold only precomputed voices, with no encoder and no path from audio to a
   voice, developer mode included. Cloning stays in-house.
-- **Vetting belongs to the data-curator desk.** Provenance, consent and
-  licence verdicts for models, datasets and voices live in
-  `~/coding/data-curator` (`REGISTRY.md`, its records, its
-  `research/max-rulings.md`); check there before adopting anything, and ask
-  it rather than vetting here. Which voices ship is Max's call, made with the
-  assistant and data-curator; the head relays and records.
-- **Every release ships only voices Max has cleared** (a permanent rule).
-  Held voices aren't deleted: they leave the release build, one switch each,
-  until he clears them.
+- **Data-curator curates the voices; this app ships its list** (Max,
+  2026-11-27). Which voices are consented, cleared and good enough to ship,
+  and every provenance, consent and licence verdict for models, datasets and
+  voices, belong to the data-curator desk (`~/coding/data-curator`:
+  `REGISTRY.md`, its records, its `research/max-rulings.md`), working with
+  Max. Never make a consent or clearance judgment here: ask data-curator for
+  the consented voices and ship exactly those, and send it any voice
+  question (or Max ruling about a voice) instead of settling it here.
+  **Every shipped voice has a consent trail back to its data-curator
+  record.** A voice not on its list leaves the build through its `withheld`
+  switch (`scripts/voice-library/config.json`), not by deletion, so a change
+  on its side is a data flip here.
 - **In 1.4.0 each voice is offered only by its own language's pack** (the
   language its clip is recorded in), so what we produce is really the
   consented person's voice. Cross-language use is a later feature, per voice
