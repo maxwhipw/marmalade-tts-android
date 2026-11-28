@@ -141,6 +141,18 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    /** Automatic updates on an unmetered network (#270); off by default. */
+    val autoUpdateOnWifi: StateFlow<Boolean> = settings.autoUpdateOnWifi
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+            initialValue = false,
+        )
+
+    fun setAutoUpdateOnWifi(value: Boolean) {
+        viewModelScope.launch { settings.setAutoUpdateOnWifi(value) }
+    }
+
     private companion object {
         // Standard 5s grace period after the last observer detaches.
         // Matches the value used in SpeakViewModel / VoicePickerViewModel

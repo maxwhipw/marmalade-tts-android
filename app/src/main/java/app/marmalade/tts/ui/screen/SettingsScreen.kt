@@ -1,6 +1,7 @@
 package app.marmalade.tts.ui.screen
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +30,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -101,8 +104,11 @@ import app.marmalade.tts.ui.whatsnew.WhatsNewDialog
  * Sections (separated by HorizontalDivider):
  *  1. Appearance     — mode (system/light/dark) + color preset chips.
  *  2. System default — opens Android's TTS engine picker.
- *  3. About          — "What's new", privacy, licenses, version string from
- *                      [BuildConfig].
+ *  3. Keep engine loaded — Off / Smart / Always.
+ *  4. Updates        — automatic updates on Wi-Fi (#270; release builds
+ *                      only once [SHOW_AUTO_UPDATE_ROW] is on).
+ *  5. Advanced, Support, About — "What's new", privacy, licenses, version
+ *                      string from [BuildConfig].
  *
  * Text preprocessing toggles used to live here. They're per-engine settings
  * and now live on [EngineDetailScreen] — see Engines tab → tap a card →
@@ -129,6 +135,7 @@ fun SettingsScreen(
     val themePreset by viewModel.themePreset.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val keepaliveMode by viewModel.keepaliveMode.collectAsStateWithLifecycle()
+    val autoUpdateOnWifi by viewModel.autoUpdateOnWifi.collectAsStateWithLifecycle()
 
     Scaffold(
         // Nested-Scaffold inset handoff — see SpeakScreen for the full note.
@@ -174,6 +181,15 @@ fun SettingsScreen(
             )
 
             HorizontalDivider(color = line)
+
+            if (SHOW_AUTO_UPDATE_ROW || BuildConfig.DEBUG) {
+                UpdatesSection(
+                    checked = autoUpdateOnWifi,
+                    onCheckedChange = viewModel::setAutoUpdateOnWifi,
+                )
+
+                HorizontalDivider(color = line)
+            }
 
             if (onNavigateToAdvanced != null) {
                 AdvancedRow(onClick = onNavigateToAdvanced)
@@ -336,6 +352,40 @@ private fun KeepaliveSection(
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+    )
+}
+
+/**
+ * Whether release builds show the automatic-updates row (#270). Off until Max
+ * OKs the row's design and wording (the upgrade walkthrough lab's Settings
+ * mock): flip it to true then. Debug builds show it either way, for testing.
+ * The setting itself works regardless; off by default, it only changes when
+ * someone turns it on here.
+ */
+internal const val SHOW_AUTO_UPDATE_ROW = false
+
+/**
+ * "Update voice engines automatically on Wi-Fi" (#270): one switch, off by
+ * default ([app.marmalade.tts.install.AutoUpdates]). Only what is already
+ * downloaded, and never on mobile data; off, an update waits for a tap on
+ * Update.
+ */
+@Composable
+private fun UpdatesSection(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    SectionHeader(stringResource(R.string.settings_updates))
+    ListItem(
+        modifier = Modifier.toggleable(
+            value = checked,
+            role = Role.Switch,
+            onValueChange = onCheckedChange,
+        ),
+        headlineContent = { Text(stringResource(R.string.settings_auto_update)) },
+        supportingContent = { Text(stringResource(R.string.settings_auto_update_desc)) },
+        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+        colors = settingsRowColors(),
     )
 }
 
