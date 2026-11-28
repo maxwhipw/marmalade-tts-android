@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-LAB = Path.home() / "coding/marmalade-tts-android/docs/design/native-voices-lab"
+LAB = Path.home() / "coding/data-curator/labs/voice-curation/native-voices-lab"
 DC = Path.home() / "coding/data-curator"
 HOST_PATH = re.compile(r"^[a-z][a-z0-9-]*:~?/")   # data-curator's "<host>:~/datasets/..."
 

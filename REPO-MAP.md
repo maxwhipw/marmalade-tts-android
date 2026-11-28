@@ -1119,15 +1119,16 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   the #207/#221 gate, the #223 fade), then scored: Whisper large-v3, Kana
   Whisper (ja, Kana-CER), Nemotron streaming (hi), ECAPA and WavLM similarity
   to the voice's own clip with a same-gender impostor margin and the gap from
-  its own-language engine. `run.sh` rebuilds the lab (`docs/design/voice-roster-lab.html`,
-  gitignored; it and the other hub-to-box scripts, `same_words.sh` and
+  its own-language engine. `run.sh` rebuilds the lab (`voice-roster-lab.html` in data-curator's
+  `labs/voice-curation/`, the default `VOICE_ROSTER_LAB` since 2026-11-28: voice curation and its labs are
+  data-curator's, and this tooling is the engine-rendering service it calls; it and the other hub-to-box scripts, `same_words.sh` and
   `clone-diagnosis/*.sh`, ssh to `$BUILD_HOST`, which the repo doesn't name, #262); a cache keyed by voice, engine archive, model text, seed,
   temperature and `cache.RENDERER_VERSION` (`~/build/tts/voice-roster-cache/` on the heavy-work box)
   makes a rerun render only new pairs. WavLM's scores sit close together (even
   in-language its own clip often ranks 2nd), so the lab gates identity on ECAPA
   by default and marks pairs where the two disagree. It also measures each
   render's loudness (BS.1770 integrated LUFS via pyloudnorm, true peak) into
-  `docs/design/voice-roster-lab/loudness.json`, per voice x engine and the
+  `<LAB>/voice-roster-lab/loudness.json`, per voice x engine and the
   spread across voices per engine: the input to #228's loudness normalization.
   A voice whose data-curator manifest licence can't ship (#254, `licences.py`:
   share-alike, non-commercial or no-derivatives; the manifest's `licence`,
@@ -1138,7 +1139,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   export shrinks the lab once: the shrink guard then needs
   `SAME_WORDS_ALLOW_SHRINK=1`). Not by status `blocked`: that mixes reasons,
   and Max keeps voices he ruled out (Mary) visible, marked excluded
-  (2026-11-18; `docs/design/native-voices-lab/build.py`).
+  (2026-11-18; the native voices lab's `build.py`, now in data-curator's `labs/voice-curation/`).
   Tests: `python3 -m unittest discover scripts/voice-roster`.
   **Same-words clones** (#231, `same_words.sh` + `same_words.py` /
   `same_words_remote.py`, same cache): for every voice on the native voices lab
@@ -1154,8 +1155,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   PocketLimiter port only as a safety net, an app voice's clone through its
   `PocketVoiceEq` shelf as the app plays it (#252: Thorsten's card had
   played without it), as 64 kbit/s Opus (#252: 32k's SILK/hybrid mode took
-  ~2.7 dB off the highs). Output goes to the lab's gitignored
-  `native-voices-lab/same-words.json` + `same-words/`. Character and donor
+  ~2.7 dB off the highs). Output goes to `<LAB>/native-voices-lab/same-words.json` + `same-words/`, which in data-curator's lab
+  are committed symlinks into its gitignored audio dir (so the export copies onto `same-words.json`, never moves). Character and donor
   audio stays in-house. `clean_clips.py` (#249) holds the gentle reference-clip
   cleanups (DeepFilterNet3, de-ess, pop ducking, WPE dereverb, close-mic EQ)
   whose results enter the lab as recuts, and the same chains as named recipes

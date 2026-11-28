@@ -17,7 +17,7 @@ WORK=${C242_WORK:-build/tts/c242-work}          # relative to the box's home
 BUNDLES=${VOICE_ROSTER_BUNDLES:-$HOME/coding/scratch/c203/release}
 ENCODER=${C242_ENCODER:-$HOME/coding/scratch/c187/release/pocket-tts-en-v2026_11.tar.gz}
 ENCODER_SHA=852030918e0cd64c6a43cb8fb876f0e59747f0f13346651a70016dfa3a9fb2f6   # v34 English, the roster's encoder
-LAB=${C242_LAB:-$HOME/coding/marmalade-tts-android/docs/design/native-voices-lab}
+LAB=${C242_LAB:-$HOME/coding/data-curator/labs/voice-curation/native-voices-lab}
 
 ssh "$HOST" "mkdir -p $WORK/dl $WORK/bundles $WORK/out $WORK/originals"
 rsync -a --delete "$REPO/scripts/voice-roster" "$REPO/scripts/voice-library" "$REPO/scripts/pocket-bundle" \

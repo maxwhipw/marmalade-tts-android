@@ -20,7 +20,7 @@ HOST=${VOICE_ROSTER_HOST:-${BUILD_HOST:?set BUILD_HOST to the heavy-work box ssh
 WORK=${SAME_WORDS_WORK:-build/tts/c231-work}                # relative to the remote home; scratch
 CACHE=${VOICE_ROSTER_CACHE:-build/tts/voice-roster-cache}
 LOCAL=${VOICE_ROSTER_LOCAL:-$HOME/.cache/voice-roster}
-LAB=${VOICE_ROSTER_LAB:-$HOME/coding/marmalade-tts-android/docs/design}
+LAB=${VOICE_ROSTER_LAB:-$HOME/coding/data-curator/labs/voice-curation}
 # data-curator's held-out takes (library/heldout.tsv; until that is on its main, a copy of the branch's file)
 HELDOUT=${SAME_WORDS_HELDOUT:-$HOME/coding/data-curator/library/heldout.tsv}
 # #252: alternative reference clips ("<key>~refN" rows), same columns
@@ -100,5 +100,7 @@ python3 "$HERE/same_words.py" --check-shrink "$LAB/native-voices-lab/same-words.
   || [ "${SAME_WORDS_ALLOW_SHRINK:-0}" = 1 ] || exit 1
 mkdir -p "$LAB/native-voices-lab/same-words"
 rsync -a --delete "$HOST:$WORK/out/same-words/" "$LAB/native-voices-lab/same-words/"
-mv "$LOCAL/same-words.new.json" "$LAB/native-voices-lab/same-words.json"
+# cp, not mv: in data-curator's lab same-words.json is a committed symlink into its audio dir, and mv
+# would replace the link with a file (dirtying its git); cp writes through it.
+cp "$LOCAL/same-words.new.json" "$LAB/native-voices-lab/same-words.json" && rm "$LOCAL/same-words.new.json"
 echo "-> $LAB/native-voices-lab/same-words.json"

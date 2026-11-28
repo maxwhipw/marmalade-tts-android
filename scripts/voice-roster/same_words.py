@@ -24,7 +24,7 @@ The plan lists the voices; same_words_remote.py (heavy-work box) transcribes, re
 them, cached in the roster's shared cache. same_words.sh runs both halves.
 
 usage: same_words.py --out same-words-plan.json --remote-inputs DIR
-       [--lab ~/coding/marmalade-tts-android/docs/design] [--library ~/coding/data-curator/library]
+       [--lab ~/coding/data-curator/labs/voice-curation] [--library ~/coding/data-curator/library]
        [--heldout library/heldout.tsv] [--candidates research/voice-search-candidates-2026-11.tsv]
        [--overrides LAB/native-voices-lab/same-words-overrides.json] [--refs library/ref-candidates.tsv] [--voices k1,k2]
 --remote-inputs: where same_words.sh copies the character takes on the heavy-work box.
@@ -48,7 +48,7 @@ sys.path.insert(0, str(HERE))
 import cache  # noqa: E402
 import plan as P  # noqa: E402
 
-LAB = Path.home() / "coding/marmalade-tts-android/docs/design"
+LAB = Path.home() / "coding/data-curator/labs/voice-curation"
 LIBRARY = Path.home() / "coding/data-curator/library"
 # The lab's own grouping (native-voices-lab.html): an English voice with one of these accents
 # counts as that language's speaker; the clip-to-cut voices are off the page.

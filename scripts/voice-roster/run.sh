@@ -16,7 +16,7 @@ HOST=${VOICE_ROSTER_HOST:-${BUILD_HOST:?set BUILD_HOST to the heavy-work box ssh
 WORK=${VOICE_ROSTER_WORK:-build/tts/voice-roster-work}      # relative to the remote home; scratch, delete after
 CACHE=${VOICE_ROSTER_CACHE:-build/tts/voice-roster-cache}
 LOCAL=${VOICE_ROSTER_LOCAL:-$HOME/.cache/voice-roster}
-LAB=${VOICE_ROSTER_LAB:-$HOME/coding/marmalade-tts-android/docs/design}
+LAB=${VOICE_ROSTER_LAB:-$HOME/coding/data-curator/labs/voice-curation}
 BUNDLES=${VOICE_ROSTER_BUNDLES:-$HOME/coding/scratch/c203/release:$HOME/coding/scratch/c219/bundles:$HOME/coding/scratch/c187/release}
 STEPS="setup render score export"
 DRY=0; VOICES=()

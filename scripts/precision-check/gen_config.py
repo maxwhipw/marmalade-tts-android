@@ -13,7 +13,7 @@ from pathlib import Path
 lab, specs, codes = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3:]
 NAMES = {"en": "English", "de": "German", "fr": "French", "es": "Spanish", "it": "Italian", "pt": "Portuguese",
          "nl": "Dutch", "hi": "Hindi"}
-sw = json.loads((Path.home() / "coding/marmalade-tts-android/docs/design/native-voices-lab/same-words.json")
+sw = json.loads((Path.home() / "coding/data-curator/labs/voice-curation/native-voices-lab/same-words.json")
                 .read_text())["voices"]
 sw = sw if isinstance(sw, dict) else {x["key"]: x for x in sw}
 cfgp = lab / "data" / "config.json"
