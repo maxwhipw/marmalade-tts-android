@@ -1,4 +1,5 @@
 """Tests for the installed-bundle check: python3 -m unittest discover scripts/release-smoke"""
+import json
 import unittest
 from pathlib import Path
 
@@ -54,8 +55,25 @@ class WithheldTest(unittest.TestCase):
     def test_a_withheld_voice_the_app_offers_blocks(self):
         library = {"voices": [{"key": "anna"}, {"key": "jenny"}]}
         config = {"kept": {"ritsu": {}, "alba": {}}, "withheld": {"jenny": "parked", "ritsu": "parked", "gone": "x"}}
-        self.assertEqual(bundles.withheld_offered(config, library, hidden=set()), ["jenny", "ritsu"])
-        self.assertEqual(bundles.withheld_offered({"kept": {}, "withheld": {}}, library, hidden=set()), [])
+        self.assertEqual(bundles.withheld_offered(config, library, hidden=set(), app=set()), ["jenny", "ritsu"])
+        self.assertEqual(bundles.withheld_offered({"kept": {}, "withheld": {}}, library, hidden=set(), app=set()), [])
+
+    def test_a_voice_the_app_withholds_itself_doesnt_block(self):
+        # #274: the app's generated VoiceLibraryData.withheld keeps them off every engine.
+        library = {"voices": [{"key": "anna"}, {"key": "jenny"}]}
+        config = {"kept": {"ritsu": {}}, "withheld": {"jenny": "parked", "ritsu": "parked"}}
+        self.assertEqual(bundles.withheld_offered(config, library, hidden=set(), app={"jenny"}), ["ritsu"])
+        self.assertEqual(bundles.withheld_offered(config, library, hidden=set(), app={"jenny", "ritsu"}), [])
+
+    def test_this_build_offers_no_withheld_voice(self):
+        # #274: 1.4.0 ships only the voices Max has cleared; every one config.json withholds, the app withholds too.
+        repo = Path(__file__).resolve().parents[2]
+        lib = repo / "scripts/voice-library"
+        config = json.loads((lib / "config.json").read_text())
+        self.assertEqual(bundles.withheld_offered(config, json.loads((lib / "library.json").read_text()),
+                                                  bundles.hidden_languages.codes(repo), bundles.app_withheld(repo)), [])
+        self.assertTrue({"siwis", "edresson", "fm44", "aurelie"} <= bundles.app_withheld(repo))
+        self.assertEqual(set(config["withheld"]), bundles.app_withheld(repo), "resync: the app's set follows config.json")
 
     def test_this_build_ships_no_share_alike_voice(self):
         # #254: release-smoke refuses to run otherwise; scripts/voice-library/test_licences.py checks a BY-SA fixture fails.

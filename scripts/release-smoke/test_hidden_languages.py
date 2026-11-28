@@ -34,8 +34,8 @@ class HiddenLanguagesTest(unittest.TestCase):
         config = {"kept": {"rasa_female": {"language": "hi"}, "alba": {"language": "en"}},
                   "withheld": {"rasa_female": "synthetic clip", "jenny": "terms"}}
         library = {"voices": [{"key": "jenny", "language": "en"}]}
-        self.assertEqual(bundles.withheld_offered(config, library, hidden={"hi"}), ["jenny"])
-        self.assertEqual(bundles.withheld_offered(config, library, hidden=set()), ["jenny", "rasa_female"])
+        self.assertEqual(bundles.withheld_offered(config, library, hidden={"hi"}, app=set()), ["jenny"])
+        self.assertEqual(bundles.withheld_offered(config, library, hidden=set(), app=set()), ["jenny", "rasa_female"])
 
     def test_a_voice_of_a_hidden_language(self):
         packs = hidden_languages.pack_languages(REPO)
@@ -51,7 +51,8 @@ class HiddenLanguagesTest(unittest.TestCase):
     def test_release_smoke_no_longer_stops_on_rasa(self):
         lib = REPO / "scripts/voice-library"
         held = bundles.withheld_offered(json.loads((lib / "config.json").read_text()),
-                                        json.loads((lib / "library.json").read_text()), hidden_languages.codes(REPO))
+                                        json.loads((lib / "library.json").read_text()), hidden_languages.codes(REPO),
+                                        bundles.app_withheld(REPO))
         self.assertFalse({"rasa_female", "rasa_male"} & set(held), held)
 
 

@@ -669,14 +669,14 @@ def main() -> int:
         print(f"baseline: wrote {n} row(s) from {a.baseline_from} to {SPEED_BASELINE} (review and commit it)")
         return 0
 
-    # #203: voices withheld from the build (config.json) that the app still offers block a release.
+    # #203, #274: voices withheld from the build (config.json: every voice Max hasn't cleared) that the app still offers block a release.
     held = bundles.withheld_offered(json.loads((REPO / "scripts/voice-library/config.json").read_text()),
                                     json.loads((REPO / "scripts/voice-library/library.json").read_text()),
-                                    bundles.hidden_languages.codes(REPO))
+                                    bundles.hidden_languages.codes(REPO), bundles.app_withheld(REPO))
     if held and not a.allow_withheld:
-        die(f"the app still offers voices withheld from the build ({', '.join(held)}): no Pocket download "
-            f"from v35 can speak them. Replace or retire them first (#205; #200 for the Hindi voices). "
-            f"Branch testing only: --allow-withheld")
+        die(f"the app still offers voices withheld from the build ({', '.join(held)}): Max hasn't cleared them, or no "
+            f"Pocket download from v35 can speak them. Resync (scripts/voice-library/sync_library.py) so "
+            f"VoiceLibraryData.withheld lists them. Branch testing only: --allow-withheld")
     # #254: no share-alike, non-commercial or no-derivatives voice may ship (licences.py); no override, branch runs included.
     if copyleft := bundles.copyleft_shipped(REPO):
         die(f"the app ships voices under a licence that can't ship: {'; '.join(f'{k} ({w})' for k, w in copyleft.items())}. "
