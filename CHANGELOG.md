@@ -220,7 +220,8 @@ research into consented Chinese voices.
   (F-Droid only), which made its voices from recordings on the phone, is
   gone; aliases on it move to English Pocket TTS's same voices, and its
   download is deleted on the first start after the update.
-- **Kitten is gone** (#235): it is no longer offered or downloaded. Aliases,
+- **Kitten is gone** (#235): we couldn't confirm where its voices come from or
+  whether their speakers agreed, so it is no longer offered or downloaded. Aliases,
   the default voice and apps that ask for a Kitten voice by name move to an
   English Pocket TTS voice; which voice each one gets is decided before
   release. Without English Pocket on the phone they wait for it, and the

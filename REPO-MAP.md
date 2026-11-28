@@ -616,7 +616,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     (`PocketLanguages.fallbackKeysFor`: the engine's own voices of the same
     gender, else its default).
   - Kitten (`kitten-direct-v0_8`), removed in #235 (Max, 2026-11-18: no
-    built-in voice): `data/RetiredKitten.kt` keeps the engine ids and
+    built-in voice; the reason, Max 2026-11-27: its voices' origin and their
+    speakers' consent can't be confirmed. Its licence is clear, Kitten Nano's
+    included, so licensing was never the reason): `data/RetiredKitten.kt` keeps the engine ids and
     `TARGETS` (women → Mary, men → Ramone, via `englishPocketRetirement`:
     men fall back to Javert). **Every row is pending Max** (#213's
     proposals). Kitten Mini (`kitten-direct-mini-v0_8`, retired in
