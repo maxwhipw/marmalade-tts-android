@@ -127,8 +127,8 @@ research into consented Chinese voices.
   unsaved changes (swipe down, a tap outside it, or Back) asks "Discard
   changes?". With nothing changed it closes as before.
 - **Nothing downloads without your tap** (#270): downloads start only in
-  setup, on the Engines tab, or as automatic updates you have turned on.
-  Speak offers no download, and no notification downloads anything. An
+  setup or on the Engines tab. Speak offers no download, and no notification
+  downloads anything. An
   update that leaves the phone without a voice posts one notification naming
   the Pocket TTS voice for your phone's language (English where Pocket has
   no model for it) and its size; tapping it opens the Engines tab (#235).

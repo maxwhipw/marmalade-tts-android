@@ -179,7 +179,7 @@ class VoiceChangeNoticeTest {
     }
 
     @Test
-    fun `with VITS installed but not the voice's pack, the card offers the pack and its size`() {
+    fun `with VITS installed but not the voice's pack, the card names the pack and its size`() {
         val moves = listOf(RetiredVoiceMove("Reading", xiaobei, rosie, lada))
         val shown = notice(
             moves,

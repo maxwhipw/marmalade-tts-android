@@ -172,7 +172,8 @@ its entry here in the same change.
   some of the user's voices off retired ones: which alias (or the default
   voice) now uses what, a way to choose another, and OK, which clears it
   for good (#170). When a new voice needs an engine that isn't installed it
-  offers that download, size first. A move off a voice whose engine left
+  names it and its size, and says the Engines tab has it (no Download button
+  since #270). A move off a voice whose engine left
   the app (#235) gets its own line, not the removal's consent wording.
   Code: `VoiceChangeCard` in `ui/screen/`.
 - **Alias.** A user-named bundle of a voice, a speed and an effect, e.g.

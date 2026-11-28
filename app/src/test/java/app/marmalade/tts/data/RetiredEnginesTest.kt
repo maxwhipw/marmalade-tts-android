@@ -943,7 +943,7 @@ class RetiredEnginesTest {
     }
 
     @Test
-    fun `an install with no Pocket keeps every Kitten voice's target, for the card to offer`() {
+    fun `an install with no Pocket keeps every Kitten voice's target, for the card to name`() {
         val nothing = resolveRetirements(RetiredKitten.retirements) { false }
         assertEquals(RetiredKitten.retirements.mapValues { it.value.target }, nothing)
         // A woman on a v21 download waits on Kathleen too: never Alba (#198).

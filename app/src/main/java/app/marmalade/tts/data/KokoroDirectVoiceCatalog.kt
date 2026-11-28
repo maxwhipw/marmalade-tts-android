@@ -69,7 +69,7 @@ object KokoroDirectVoiceCatalog {
      * confirmed (data-curator #40). Nothing else on the phone speaks Spanish
      * natively, so without Pocket Spanish it falls to Kitten
      * ([Retirement.LAST_RESORT]: accented, but it speaks) and the
-     * voices-changed card (#170) offers the download.
+     * voices-changed card (#170) names the download.
      */
     private fun spanish(): Map<String, Retirement> {
         val rita = Retirement(PocketLanguages.all.single { it.code == "es" }.voiceId("rita"))
