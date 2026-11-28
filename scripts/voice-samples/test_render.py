@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from render import clip_languages, load_config, off_language, only_voice_keys, peak_dbfs, short_takes, trim_bounds, wav_name, withheld  # noqa: E402
+from render import clip_languages, left_the_app, load_config, off_language, only_voice_keys, peak_dbfs, retired_keys, short_takes, trim_bounds, wav_name, withheld  # noqa: E402
 
 RATE = 24_000
 CFG = load_config()["trim"]
@@ -80,6 +80,12 @@ class PruneTest(unittest.TestCase):
         ids = ["pocket-tts-de:thorsten", "pocket-tts-de:kerstin", "pocket-tts-es:rita"]
         self.assertEqual(off_language(ids, langs, {"de": {"thorsten"}}), ["pocket-tts-de:kerstin"])
         self.assertEqual(only_voice_keys(), {"de": {"thorsten"}})
+
+    def test_drops_a_voice_that_left_the_app_on_every_engine(self):
+        # #269: Mary and Stephen are config.json `retired`; their clips go wherever they were.
+        ids = ["pocket-tts-en-v2026_04:mary", "pocket-tts-en-v2026_04:alba", "pocket-tts-de:stephen", "vits-marmalade-v1:mary"]
+        self.assertEqual(left_the_app(ids, {"mary", "stephen"}), ["pocket-tts-en-v2026_04:mary", "pocket-tts-de:stephen"])
+        self.assertEqual(retired_keys(), {"mary", "stephen"})
 
     def test_stops_on_a_pocket_voice_with_no_language(self):
         with self.assertRaises(SystemExit):

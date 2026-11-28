@@ -25,7 +25,8 @@ deleted.
 the voice isn't recorded in that engine's language, or because the language
 offers only some of its voices for now (#261, PocketLanguages.ONLY_VOICE_KEYS;
 both the app's SharedVoices.offers), or because the language is hidden for now
-(#264, HiddenLanguages.kt: Hindi, Chinese's Chaowen), and nothing else: every other file and manifest row
+(#264, HiddenLanguages.kt: Hindi, Chinese's Chaowen), or because the voice left
+the app (#269, scripts/voice-library/config.json `retired`: Mary, Stephen), and nothing else: every other file and manifest row
 stays byte for byte, so a removal needs no emulator. It reads each voice's
 language from scripts/voice-library/library.json and config.json's `kept`,
 and stops on a Pocket voice it has no language for. Standard library only.
@@ -352,6 +353,17 @@ def only_voice_keys():
     return {m[0]: set(re.findall(r'"(\w+)"', m[1])) for m in re.findall(r'"(\w+)" to setOf\(([^)]*)\)', table.group(1))}
 
 
+def retired_keys(config=None):
+    """The voice keys that left the app: config.json's `retired` (#269: Mary, Stephen)."""
+    config = config or json.loads((REPO / "scripts/voice-library/config.json").read_text())
+    return set(config["retired"])
+
+
+def left_the_app(voice_ids, retired):
+    """The Pocket voice ids among [voice_ids] whose voice left the app (config.json `retired`), on any engine."""
+    return [v for v in voice_ids if POCKET_ENGINE.match(v.split(":", 1)[0]) and v.split(":", 1)[1] in retired]
+
+
 def off_language(voice_ids, languages, only=None):
     """The Pocket voice ids among [voice_ids] whose engine doesn't offer them: the voice isn't recorded in its
     engine's language (#259), or that language offers only some of its voices for now (#261, [only])."""
@@ -376,7 +388,8 @@ def prune(args, cfg):
     manifest = json.loads(text)
     if json.dumps(manifest, ensure_ascii=False, indent=1) + "\n" != text:
         sys.exit(f"{path} isn't in encode's layout: rewriting it would change more than the dropped rows")
-    drop = off_language(manifest["samples"], clip_languages(), only_voice_keys())
+    drop = left_the_app(manifest["samples"], retired_keys())
+    drop += off_language([v for v in manifest["samples"] if v not in drop], clip_languages(), only_voice_keys())
     hidden, packs = hidden_languages.codes(REPO), hidden_languages.pack_languages(REPO)
     drop += [v for v in manifest["samples"] if v not in drop and hidden_languages.hides_voice(v, hidden, packs)]
     for voice_id in drop:
@@ -385,7 +398,7 @@ def prune(args, cfg):
         if not any(d.iterdir()):
             d.rmdir()
     path.write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n")
-    print(f"dropped {len(drop)} samples of voices their engine no longer offers; {len(manifest['samples'])} left")
+    print(f"dropped {len(drop)} samples of voices their engine no longer offers or that left the app; {len(manifest['samples'])} left")
 
 
 def wav_name(opus_file):

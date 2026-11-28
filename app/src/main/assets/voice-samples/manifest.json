@@ -54,18 +54,6 @@
     "bits": 16
    }
   },
-  "pocket-tts-en-v2026_04:mary": {
-   "file": "pocket-tts-en-v2026_04/mary.opus",
-   "text": "Hello, I'm Mary.",
-   "sha256": "e4d2088cc1fa8875effecde83b00535c6ca327072b2e8d363273de93d2864adc",
-   "durationMs": 1070,
-   "headCutMs": 620,
-   "bytes": 4113,
-   "watermark": {
-    "frames": 0.956,
-    "bits": 16
-   }
-  },
   "pocket-tts-en-v2026_04:ramone": {
    "file": "pocket-tts-en-v2026_04/ramone.opus",
    "text": "Hello, I'm Ramone.",
@@ -73,18 +61,6 @@
    "durationMs": 1460,
    "headCutMs": 0,
    "bytes": 5788,
-   "watermark": {
-    "frames": 1.0,
-    "bits": 16
-   }
-  },
-  "pocket-tts-en-v2026_04:stephen": {
-   "file": "pocket-tts-en-v2026_04/stephen.opus",
-   "text": "Hello, I'm Stephen.",
-   "sha256": "29c53db0cff515d9e31db9630ba88ca67c4a812f7a39569d31464eedcf531f8b",
-   "durationMs": 1620,
-   "headCutMs": 0,
-   "bytes": 5484,
    "watermark": {
     "frames": 1.0,
     "bits": 16
