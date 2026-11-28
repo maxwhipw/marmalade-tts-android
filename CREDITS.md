@@ -12,9 +12,9 @@ attribution that some licenses (notably CC-BY-4.0) require.
 every voice in data-curator's consented voice library: recordings their
 speakers or makers released for speech synthesis or speech research. Each
 voice's source, credit and licence is in
-[`LICENSES/pocket-voices.md`](LICENSES/pocket-voices.md), the attribution
-the CC BY and Apache-2.0 voices require; the CC0 ones are
-thanked there too. The paragraphs below cover the voices that came before.
+[`LICENSES/pocket-voices.md`](LICENSES/pocket-voices.md); every library
+voice in 1.4.0 is CC0, thanked there. Voices whose consent is still being
+reviewed aren't in 1.4.0 (#274) and aren't listed. The paragraphs below cover the voices that came before.
 
 The v27–v34 Pocket bundles hold 10 predefined reference voices, of which
 the app ships four (`alba`, `javert`, `rita`, `ramone`; `jenny` is withheld,
@@ -53,9 +53,10 @@ voice owner who released it for speech synthesis (Hindi is not offered in
 - **Japanese** — "Mahiro" and "Ei": **黄琴まひろ・黄琴影 MANAコーパス読み上げ音声**
   (CV.黄鏡博人, れぷりかどーる), CC-BY-4.0. "Kurage": **黄琴海月
   ITAコーパス読み上げ音声** (CV.黄鏡博人, れぷりかどーる), CC-BY-4.0.
-  "FM44": **FM44 CORPUS** by **f-matano44**, CC-BY-4.0. "Matsukaze": **松風**'s
-  MANA corpus readings, CC-BY. "Ritsu": **波音リツ** by **カノン** (Canon),
-  whose terms need no credit; thank you all the same.
+  "Matsukaze": **松風**'s MANA corpus readings, CC-BY. "Ritsu": **波音リツ**
+  by **カノン** (Canon), whose terms need no credit; thank you all the same
+  (Ritsu isn't in 1.4.0, nor is "FM44", **FM44 CORPUS** by **f-matano44**,
+  CC-BY-4.0, whose consent is still being reviewed, #274).
 
 The upstream `cosette` (Expresso) and `jean` (EARS) voices are
 **CC-BY-NC-4.0 (non-commercial)** and are **not shipped**. Full mapping:

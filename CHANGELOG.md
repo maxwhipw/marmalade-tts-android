@@ -45,8 +45,8 @@ research into consented Chinese voices.
 - **Pocket TTS speaks seven more languages** (GitHub #30, #172): seven new
   downloads on the Engines screen. German, French, Spanish, Portuguese,
   Italian and Dutch are each Kyutai's Pocket model trained on that language.
-  Japanese is a Pocket model trained by takuma104 and brings six voices of
-  its own (Kurage, Mahiro, Ei, Ritsu, FM44, Matsukaze). Numbers, times, dates,
+  Japanese is a Pocket model trained by takuma104 and brings voices of its
+  own (Mahiro, Kurage, Ei, Matsukaze). Numbers, times, dates,
   prices, temperatures and percentages are read in the engine's own language
   (Japanese reads digits itself, and a clock time like 18:30 as 18時30分,
   #186); English words in Japanese text are spelled out letter by letter. Apps that ask for one of
@@ -170,8 +170,7 @@ research into consented Chinese voices.
   recording of every voice saying its preview line (about 0.3 MB for all of them),
   made by the app itself and watermarked like all on-device speech. Previewing
   a voice whose engine is installed plays the recording instead of loading
-  the engine. Voices without one (developer-mode voices, and the withheld
-  Jenny and Ritsu voices) preview as before.
+  the engine. Voices without one (developer-mode voices) preview as before.
 - **The app now always picks the number of ONNX threads itself**: the thread
   setting is gone from Advanced settings, and a number chosen there earlier is
   cleared on update. Tests showed more threads rarely make speech faster,
@@ -230,6 +229,10 @@ research into consented Chinese voices.
   alias is no longer used.
 
 ### Removed
+- **Voices whose consent is still being reviewed aren't in this version**
+  (#274). An alias, default voice or app request on one moves to another
+  voice of the same language and gender, or the language's default (Cadu for
+  Portuguese), and the voices-changed card says so.
 - **The app can't make a voice from a recording** (#241). Pocket speaks only
   the voices that ship inside the app, made in advance from recordings their
   speakers agreed to give; the app holds no voice encoder and no code that

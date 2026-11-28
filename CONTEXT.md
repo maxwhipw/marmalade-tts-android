@@ -92,11 +92,27 @@ its entry here in the same change.
   non-commercial by the commercial-use practice, or no-derivatives, #254)
   also keeps a voice off the labs. Code: `scripts/voice-library/licences.py`,
   `ShareAlikeVoicesTest`.
-- **Held voice.** A voice the app already ships that data-curator no longer
-  marks `ready` (pending-max after its strict consent pass of 2026-11-15, or
-  blocked): it stays in the app until Max rules (Max, 2026-11-16), listed
-  with its status and reason in `scripts/voice-library/config.json`'s
-  `held` (#256). New voices come in through that file's `add` list instead.
+- **Held voice.** A voice the app already carries that data-curator doesn't
+  mark `ready` (pending-max, or blocked): Max hasn't cleared it, so 1.4.0
+  doesn't ship it (Max, 2026-11-27, #274: a release carries only the voices
+  he has cleared). Held, not deleted: it stays in code, listed with its
+  status and reason in `scripts/voice-library/config.json`'s `held`, and is
+  **withheld**, so no engine offers it, no latent, sample or licence row of
+  it ships, and start-up moves an alias on it to the engine's voice of the
+  same gender (else its default), like a retired voice. Clearing it is a
+  data flip (drop the entries, resync, rebuild the latents). A kept voice
+  that isn't `ready` (FM44) is only `withheld`. New voices come in through
+  that file's `add` list instead.
+- **Withheld voice** (#203, #274). One switch per voice in config.json's
+  `withheld` (key -> why): offered by no engine (`SharedVoices.offers`, via
+  the generated `VoiceLibraryData.withheld`), no latent, no audition sample,
+  no licence row. Every held voice is one; so are voices parked for other
+  reasons (Jenny, Ritsu, Hindi's Rasa).
+- **Grace-period bridge.** Kokoro's Siwis in 1.4.0 (Max, 2026-11-27, option
+  b): she keeps speaking for screen-reader users who already have Kokoro,
+  and what already named her still resolves to her, but she is never offered
+  as a voice to pick (no picker lists a removed engine's voice). Pocket
+  French's Siwis is a held voice.
 - **Voice.** One speaker an engine can speak as, e.g. Pocket "Kathleen" or the
   VITS pack "Chaowen".
 - **Locked level** (#232). How lively a Pocket voice sounds, its
