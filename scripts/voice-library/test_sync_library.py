@@ -72,7 +72,7 @@ class SyncFixture(unittest.TestCase):
         shutil.copy(HERE / "licences.py", tool)
         config = json.loads((HERE / "config.json").read_text())
         config.update(exclude={}, featured={}, retired={}, kept={}, withheld={}, recording_overrides={}, held={}, add=[],
-                      attribution_table="notices.md")
+                      attribution_table="notices.md", release_list="release.tsv", consent_exceptions={})
         (tool / "config.json").write_text(json.dumps(config))
         data = self.tmp / "repo/app/src/main/java/app/marmalade/tts/data"
         data.mkdir(parents=True)
@@ -85,7 +85,7 @@ class SyncFixture(unittest.TestCase):
         (self.lib / "voices").mkdir(parents=True)
         (self.lib / "related-languages.json").write_text("{}")
 
-    def sync(self, voices, consent_json, *flags, rows=None, add=None):
+    def sync(self, voices, consent_json, *flags, rows=None, add=None, release=None):
         # config.json's add (#256): by default every ready, non-excluded voice given, as the full sync shipped before.
         exclude = json.loads((self.script.parent / "config.json").read_text())["exclude"]
         self.configure(add=add if add is not None else [v["key"] for v in voices if v["status"] == "ready" and v["key"] not in exclude])
@@ -97,6 +97,11 @@ class SyncFixture(unittest.TestCase):
                                               for v in voices}
         (self.lib / "notices.md").write_text("| Key | Record | Verdict | Why | Attribution string |\n|---|---|---|---|---|\n" + "".join(
             f"| `{k}` | [r](r.md) | yes | why | {attribution} |\n" for k, attribution in rows.items()))
+        # data-curator's release list (#276): by default a `ship` row, with its record, for every voice given.
+        release = release if release is not None else {v["key"]: "ship" for v in voices}
+        records = {v["key"]: v.get("record", RECORD) for v in voices}
+        (self.lib / "release.tsv").write_text("language\tkey\trelease\trecord\tnote\n" + "".join(
+            f"fr\t{k}\t{r}\t{records.get(k, RECORD)}\t\n" for k, r in release.items()))
         git = ["git", "-C", str(self.lib), "-c", "user.name=t", "-c", "user.email=t@t"]
         subprocess.run(git[:3] + ["init", "-q"], check=True)
         subprocess.run(git + ["add", "."], check=True)
@@ -242,7 +247,8 @@ class NoticesTest(SyncFixture):
         self.configure(kept={"kira": {"sha256": SHA, "clip_path": "build-host:~/k.wav", "language": "fr"}})
         r = self.sync([manifest("anna"), {**manifest("kira"), "status": "pending-max"}], CONSENTED)
         self.assertNotEqual(r.returncode, 0)
-        self.assertIn("kept voices data-curator doesn't mark ready: kira (pending-max)", r.stderr)
+        self.assertIn("consent trail: these shipped voices have no ready data-curator record", r.stderr)
+        self.assertIn("kira (pending-max)", r.stderr)
         self.configure(withheld={"kira": "held"})
         r = self.sync([manifest("anna"), {**manifest("kira"), "status": "pending-max"}], CONSENTED)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -255,6 +261,57 @@ class NoticesTest(SyncFixture):
         self.assertEqual(r.returncode, 0, r.stderr)
         md = (self.tmp / "repo/LICENSES/pocket-voices.md").read_text()
         self.assertIn("| `kira` | Kira * | fr-FR | CC0 1.0 | Kira Corpus | https://example.org/kira |", md)
+
+
+class ConsentTrailTest(SyncFixture):
+    """#276 (Max, 2026-11-27): every shipped voice traces back to a `ship` row of data-curator's release list."""
+
+    def setUp(self):
+        super().setUp()
+        self.configure(kept={"kira": {"sha256": SHA, "clip_path": "build-host:~/k.wav", "language": "fr"}})
+
+    def trail(self):
+        kt = self.outputs()[2].decode()
+        block = kt.split("val consentRecords: Map<String, String> = mapOf(")[1].split("    )")[0]
+        return [line.strip() for line in block.strip().splitlines()]
+
+    def test_every_shipped_voice_library_and_kept_names_its_record(self):
+        r = self.sync([manifest("anna"), manifest("bert", "records/datasets/other.md"), manifest("kira")],
+                      consent({"some-tts-corpus": {}, "other": {}}), add=["anna", "bert"])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.trail(), [f'"anna" to "{RECORD}",', '"bert" to "records/datasets/other.md",', f'"kira" to "{RECORD}",'])
+
+    def test_a_withheld_voice_has_no_trail_and_needs_none(self):
+        self.configure(withheld={"kira": "parked"})
+        r = self.sync([manifest("anna"), {**manifest("kira"), "status": "pending-max"}], CONSENTED, add=["anna"],
+                      release={"anna": "ship"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.trail(), [f'"anna" to "{RECORD}",'])
+
+    def test_a_shipped_voice_the_release_list_doesnt_ship_stops_the_sync(self):
+        before = self.sync([manifest("anna"), manifest("kira")], CONSENTED, add=["anna"])
+        self.assertEqual(before.returncode, 0, before.stderr)
+        written = self.outputs()
+        for release, why in (({"anna": "ship", "kira": "withhold"}, "kira (release list: withhold)"),
+                             ({"anna": "ship"}, "kira (release list: no row)")):
+            r = self.sync([manifest("anna"), manifest("kira")], CONSENTED, add=["anna"], release=release)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("consent trail: these shipped voices have no ready data-curator record", r.stderr)
+            self.assertIn(why, r.stderr)
+            self.assertEqual(self.outputs(), written, "nothing is written")
+
+    def test_a_documented_exception_is_its_own_trail(self):
+        self.configure(consent_exceptions={"kira": "the speaker's own recording"})
+        r = self.sync([manifest("anna"), manifest("kira")], CONSENTED, add=["anna"], release={"anna": "ship"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.trail(), [f'"anna" to "{RECORD}",', '"kira" to "the speaker\'s own recording",'])
+
+    def test_an_exception_for_a_voice_not_shipped_or_with_a_row_stops_the_sync(self):
+        for key in ("nobody", "kira"):   # kira has a release-list row by default
+            self.configure(consent_exceptions={key: "x"})
+            r = self.sync([manifest("anna"), manifest("kira")], CONSENTED, add=["anna"])
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn(f"consent_exceptions for voices the app doesn't ship, or that have a release-list row (drop the exception): {key}", r.stderr)
 
 
 class UpdateRecordingsTest(SyncFixture):

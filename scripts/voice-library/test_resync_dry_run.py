@@ -36,7 +36,7 @@ class LatentBytesTest(unittest.TestCase):
             if v["recording_sha256"] in library:
                 self.assertLessEqual(abs(frames(library[v["recording_sha256"]]["duration_s"]) - v["frames"]), 1)
                 checked += 1
-        self.assertGreater(checked, 40)   # 45 library voices with a latent since #274 (63 before the held voices left)
+        self.assertGreater(checked, 25)   # 31 library voices with a latent since #276 (45 after #274, 63 before)
 
 
 class ShippableTest(unittest.TestCase):

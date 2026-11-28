@@ -89,7 +89,9 @@ class PocketEngineInstallCheckTest {
     @Test
     fun `a present voice renders with itself, a retired one as its replacement`() {
         val engine = engine()
-        assertEquals("javert", engine.voiceToRender("${PocketVoiceCatalog.ENGINE}:javert"))
+        assertEquals("ramone", engine.voiceToRender("${PocketVoiceCatalog.ENGINE}:ramone"))
+        // #276: Javert is withheld, so English Pocket speaks a request for him as its first man, Alba.
+        assertEquals("alba", engine.voiceToRender("${PocketVoiceCatalog.ENGINE}:javert"))
         // #160: Azelma and Fantine are never spoken; Kathleen takes them (Mary until #269).
         assertEquals("kathleen", engine.voiceToRender("${PocketVoiceCatalog.ENGINE}:azelma"))
         assertEquals("kathleen", engine.voiceToRender("${PocketVoiceCatalog.ENGINE}:fantine"))

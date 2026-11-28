@@ -14,11 +14,12 @@ speakers or makers released for speech synthesis or speech research. Each
 voice's source, credit and licence is in
 [`LICENSES/pocket-voices.md`](LICENSES/pocket-voices.md); every library
 voice in 1.4.0 is CC0, thanked there. Voices whose consent is still being
-reviewed aren't in 1.4.0 (#274) and aren't listed. The paragraphs below cover the voices that came before.
+reviewed aren't in 1.4.0 (#274), nor are those whose copy didn't sound
+enough like their speaker in listening tests (#276), and neither is listed. The paragraphs below cover the voices that came before.
 
 The v27–v34 Pocket bundles hold 10 predefined reference voices, of which
-the app ships four (`alba`, `javert`, `rita`, `ramone`; `jenny` is withheld,
-`mary` and `stephen` left in #269). Two sources carry
+the app ships three (`alba`, `rita`, `ramone`; `jenny` and `javert`, #276,
+are withheld, `mary` and `stephen` left in #269). Two sources carry
 **CC-BY-4.0**, which requires attribution:
 
 - **VCTK Corpus** — `azelma`, `eponine`, `fantine` are derived from the
@@ -35,10 +36,10 @@ the app ships four (`alba`, `javert`, `rita`, `ramone`; `jenny` is withheld,
   Its custom licence requires the voice be called "Jenny", and where
   practical "Jenny (Dioco)": the app names it "Jenny (Dioco)".
 
-Three more (`javert`, `rita`, `ramone`) come from the **Unmute Voice
+Two more (`rita`, `ramone`) come from the **Unmute Voice
 Donation Project** and are **CC0** — no attribution required, but the
 volunteers who donated their voices have our thanks. (`mary` and `stephen`,
-from the same project, left the app in #269.)
+from the same project, left the app in #269; `javert` isn't in 1.4.0, #276.)
 
 ### Pocket TTS Hindi and Japanese voices
 

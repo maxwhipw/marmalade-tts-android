@@ -145,7 +145,7 @@ class SpeakViewModelTest {
             id = "id-" + "narrator-jp",
             name = "narrator-jp",
             engine = PocketVoiceCatalog.ENGINE,
-            voiceId = "pocket-tts-en-v2026_04:javert",
+            voiceId = "pocket-tts-en-v2026_04:ramone",
             speed = 1.0f,
             effectPreset = "NONE",
             createdAt = 0L,
@@ -156,7 +156,7 @@ class SpeakViewModelTest {
         vm.currentVoice.firstNonNull()
 
         vm.applyAlias("id-narrator-jp")
-        vm.currentVoice.filter { it?.id == "pocket-tts-en-v2026_04:javert" }.first()
+        vm.currentVoice.filter { it?.id == "pocket-tts-en-v2026_04:ramone" }.first()
 
         vm.onTextChanged("Konnichiwa")
         vm.speak()
@@ -172,7 +172,7 @@ class SpeakViewModelTest {
             id = "id-steady",
             name = "steady",
             engine = PocketVoiceCatalog.ENGINE,
-            voiceId = "pocket-tts-en-v2026_04:javert",
+            voiceId = "pocket-tts-en-v2026_04:ramone",
             speed = 1.0f,
             effectPreset = "NONE",
             createdAt = 0L,
@@ -183,11 +183,11 @@ class SpeakViewModelTest {
         vm.currentVoice.firstNonNull()
 
         vm.applyAlias("id-steady")
-        vm.currentVoice.filter { it?.id == "pocket-tts-en-v2026_04:javert" }.first()
+        vm.currentVoice.filter { it?.id == "pocket-tts-en-v2026_04:ramone" }.first()
         vm.onTextChanged("Hello")
         vm.speak()
         assertEquals(
-            Call("Hello", "pocket-tts-en-v2026_04:javert", 1.0f, emptyList()),
+            Call("Hello", "pocket-tts-en-v2026_04:ramone", 1.0f, emptyList()),
             player.calls.single(),
         )
     }
@@ -317,8 +317,8 @@ class SpeakViewModelTest {
         assertEquals(0.9f, vm.currentSpeed.value, 0.0f)
 
         // Simulate the user picking a different voice in the picker.
-        settings.setDefaultVoiceId("pocket-tts-en-v2026_04:javert")
-        vm.currentVoice.filter { it?.id == "pocket-tts-en-v2026_04:javert" }.first()
+        settings.setDefaultVoiceId("pocket-tts-en-v2026_04:kathleen")
+        vm.currentVoice.filter { it?.id == "pocket-tts-en-v2026_04:kathleen" }.first()
 
         // Manual voice pick should drop the alias and reset effect + speed.
         assertEquals(null, vm.activeAlias.value)

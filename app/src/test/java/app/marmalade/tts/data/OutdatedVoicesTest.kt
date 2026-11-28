@@ -74,8 +74,8 @@ class OutdatedVoicesTest {
 
         val pocketIds = engineOf(allRows.pickableVoices(assets, showDeveloper = false, flavor = "fdroid"), pocket)
             .map { it.id.substringAfter(':') }
-        // v21's VCTK three are on disk but no longer offered (#160).
-        assertEquals(listOf("alba", "javert"), pocketIds)
+        // v21's VCTK three are on disk but no longer offered (#160), nor is javert (withheld, #276).
+        assertEquals(listOf("alba"), pocketIds)
         assertFalse("kathleen" in pocketIds)
     }
 

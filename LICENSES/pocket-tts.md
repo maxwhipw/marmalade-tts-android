@@ -202,7 +202,7 @@ attribution below still applies.
 | `azelma` (not offered) | `vctk/p303_023_enhanced.wav` | VCTK | **CC-BY-4.0** |
 | `eponine` (not offered) | `vctk/p262_023_enhanced.wav` | VCTK | **CC-BY-4.0** |
 | `fantine` (not offered) | `vctk/p244_023_enhanced.wav` | VCTK | **CC-BY-4.0** |
-| `javert` | `voice-donations/Butter.wav` | Unmute Voice Donation | **CC0** |
+| `javert` (not shipped in 1.4.0, #276) | `voice-donations/Butter.wav` | Unmute Voice Donation | **CC0** |
 | `mary` (not shipped since #269) | `voice-donations/3973.wav` | Unmute Voice Donation | **CC0** |
 | `rita` | `voice-donations/spanish-limaperu.wav` | Unmute Voice Donation | **CC0** |
 | `stephen` (not shipped since #269) | `voice-donations/thepolishdane.wav` | Unmute Voice Donation | **CC0** |
@@ -264,7 +264,7 @@ derived from:
   Speech Technology Research, University of Edinburgh, CC-BY-4.0.
   https://doi.org/10.7488/ds/2645
 - **`javert`, `mary`, `rita`, `stephen`, `ramone`** (`marius` in v21
-  only; `mary` and `stephen` in the v27–v34 bundles only, not shipped since #269) — Unmute Voice Donation Project contributors, released CC0
+  only; `mary` and `stephen` in the v27–v34 bundles only, not shipped since #269; `javert` not shipped in 1.4.0, #276) — Unmute Voice Donation Project contributors, released CC0
   (no attribution required; acknowledged with thanks).
 - **`jenny`** — "Jenny (Dioco)", the jenny-tts-dataset's attribution
   (custom licence, quoted above).

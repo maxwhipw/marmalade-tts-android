@@ -230,7 +230,8 @@ research into consented Chinese voices.
 
 ### Removed
 - **Voices whose consent is still being reviewed aren't in this version**
-  (#274). An alias, default voice or app request on one moves to another
+  (#274), nor are voices whose copy didn't sound enough like their speaker
+  in listening tests (#276). An alias, default voice or app request on one moves to another
   voice of the same language and gender, or the language's default (Cadu for
   Portuguese), and the voices-changed card says so.
 - **The app can't make a voice from a recording** (#241). Pocket speaks only
