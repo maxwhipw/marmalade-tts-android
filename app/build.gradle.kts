@@ -536,8 +536,10 @@ run {
 // They only read build outputs; the APK is unchanged.
 //
 // check<Variant>TelemetryManifest fails the variant's APK, AAB and unit tests
-// (so the merge gate) when its merged manifest has the provider, its
-// authority, or ACCESS_NETWORK_STATE, which nothing else we use asks for.
+// (so the merge gate) when its merged manifest has the provider or its
+// authority. It used to fail on ACCESS_NETWORK_STATE too; since #270 the app
+// declares that itself, for Wi-Fi-only automatic updates (Max, 2026-11-27),
+// so the provider is what catches ORT's telemetry.
 abstract class TelemetryManifestGuard : DefaultTask() {
     @get:InputFile
     abstract val manifest: RegularFileProperty
@@ -558,7 +560,6 @@ abstract class TelemetryManifestGuard : DefaultTask() {
         fun hits(text: String) = listOf(
             "onnxruntime_telemetry_initializer",
             "ai.onnxruntime.TelemetryInitializer",
-            "android.permission.ACCESS_NETWORK_STATE",
         ).filter { it in text }
     }
 }
@@ -1081,9 +1082,14 @@ abstract class NoTrackingGuardsSelfTest : DefaultTask() {
         // The merged manifest: ORT's telemetry by name (#126).
         val cleanManifest = """<provider android:name="androidx.startup.InitializationProvider"/>"""
         passed("telemetry: a clean merged manifest", TelemetryManifestGuard.hits(cleanManifest))
-        for (entry in listOf("ai.onnxruntime.TelemetryInitializer", "onnxruntime_telemetry_initializer", "android.permission.ACCESS_NETWORK_STATE")) {
+        for (entry in listOf("ai.onnxruntime.TelemetryInitializer", "onnxruntime_telemetry_initializer")) {
             caught("telemetry: $entry", entry, TelemetryManifestGuard.hits("$cleanManifest<x android:name=\"$entry\"/>"))
         }
+        // Ours since #270 (Wi-Fi-only updates): the permission alone isn't telemetry.
+        passed(
+            "telemetry: ACCESS_NETWORK_STATE alone",
+            TelemetryManifestGuard.hits("$cleanManifest<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>"),
+        )
 
         // The manifest allowlist (#127, #149; STT #157's cases).
         passed(
@@ -1196,7 +1202,7 @@ androidComponents {
         val cap = variant.name.replaceFirstChar { it.uppercase() }
         val manifestGuard = tasks.register<TelemetryManifestGuard>("check${cap}TelemetryManifest") {
             group = "verification"
-            description = "Fail if the ${variant.name} merged manifest has ONNX Runtime's telemetry provider or ACCESS_NETWORK_STATE."
+            description = "Fail if the ${variant.name} merged manifest has ONNX Runtime's telemetry provider."
             manifest.set(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.MERGED_MANIFEST))
         }
         val allowlistGuard = tasks.register<ManifestAllowlistGuard>("check${cap}ManifestAllowlist") {
