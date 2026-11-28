@@ -78,7 +78,7 @@ class AppAliasMappingDaoTest {
         id = id,
         name = id,
         engine = "pocket-tts-en-v2026_04",
-        voiceId = "pocket-tts-en-v2026_04:mary",
+        voiceId = "pocket-tts-en-v2026_04:kathleen",
         speed = 1.0f,
         effectPreset = "NONE",
         createdAt = 0L,

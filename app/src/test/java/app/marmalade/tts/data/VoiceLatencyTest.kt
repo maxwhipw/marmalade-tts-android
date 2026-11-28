@@ -48,7 +48,7 @@ class VoiceLatencyTest {
     fun `an on-device voice is tracked per engine`() {
         assertEquals(
             "pocket-tts-en-v2026_04",
-            latencyKeyFor("pocket-tts-en-v2026_04:mary", "pocket-tts-en-v2026_04"),
+            latencyKeyFor("pocket-tts-en-v2026_04:kathleen", "pocket-tts-en-v2026_04"),
         )
     }
 

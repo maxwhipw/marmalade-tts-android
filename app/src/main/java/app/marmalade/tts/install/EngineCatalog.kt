@@ -430,9 +430,9 @@ object EngineCatalog {
     /**
      * Small Pocket ([SmallPocket], #219): one of Kyutai's small English Pocket
      * models, run by the production PocketEngine, the size [SmallPocket.SIZE]
-     * picks. Developer-only and F-Droid-only while Max decides the size, the
-     * name and Kitten's replacement voices (#213), so the Play build and the
-     * user-facing lists don't change. It borrows English Pocket's copy and
+     * picks. Developer-only and F-Droid-only while Max decides the size and
+     * the name (Kitten's voices map by gender since #269), so the Play build
+     * and the user-facing lists don't change. It borrows English Pocket's copy and
      * licence lines (no new strings yet); the name is a working label.
      * Quality is provisional until Max grades it.
      */

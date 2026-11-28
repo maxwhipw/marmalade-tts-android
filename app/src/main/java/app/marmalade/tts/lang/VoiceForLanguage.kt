@@ -189,7 +189,7 @@ object VoiceForLanguage {
 
     /**
      * The one log line for [decision] about a [subject] (`article`, `share`),
-     * e.g. `article lang=de primary=pocket-tts-en-v2026_04:mary unsupported ->
+     * e.g. `article lang=de primary=pocket-tts-en-v2026_04:alba unsupported ->
      * pocket-tts-de:thorsten (installed voice)`.
      */
     fun describe(subject: String, decision: VoiceDecision, primaryVoiceId: String?): String {

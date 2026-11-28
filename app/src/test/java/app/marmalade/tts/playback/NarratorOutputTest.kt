@@ -74,11 +74,11 @@ class NarratorOutputTest {
     @Test
     fun `a voice sample plays as is - no engine, no residency, no marking, no latency sample (#204)`() = runTest {
         val h = harness()
-        h.oneShotVoices = { voice(sample = "voice-samples/pocket-tts-en-v2026_04/mary.opus") }
-        val handle = h.narrator.speakOneShot(OneShotRequest("Hello, I'm Mary.", OneShotVoice.Explicit(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID), Origin.InApp))
+        h.oneShotVoices = { voice(sample = "voice-samples/pocket-tts-en-v2026_04/alba.opus") }
+        val handle = h.narrator.speakOneShot(OneShotRequest("Hello, I'm Alba.", OneShotVoice.Explicit(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID), Origin.InApp))
         h.runUntil(what = "played") { handle.outcome.isCompleted }
         assertEquals(Outcome.Played, handle.outcome.getCompleted())
-        assertEquals(listOf("voice-samples/pocket-tts-en-v2026_04/mary.opus"), h.decodedSamples)
+        assertEquals(listOf("voice-samples/pocket-tts-en-v2026_04/alba.opus"), h.decodedSamples)
         assertTrue("the engine never rendered", h.engine.renders.isEmpty())
         assertEquals(0, h.watermarkWarmUps)
         assertTrue(h.latencies.isEmpty() && h.rtfs.isEmpty())
@@ -93,8 +93,8 @@ class NarratorOutputTest {
     @Test
     fun `a voice sample stops like a live preview (#204)`() = runTest {
         val h = harness()
-        h.oneShotVoices = { voice(sample = "voice-samples/pocket-tts-en-v2026_04/mary.opus") }
-        val handle = h.narrator.speakOneShot(OneShotRequest("Hello, I'm Mary.", OneShotVoice.Explicit(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID), Origin.InApp))
+        h.oneShotVoices = { voice(sample = "voice-samples/pocket-tts-en-v2026_04/alba.opus") }
+        val handle = h.narrator.speakOneShot(OneShotRequest("Hello, I'm Alba.", OneShotVoice.Explicit(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID), Origin.InApp))
         h.runUntil(what = "playing") { h.state.oneShot?.status == Status.Playing }
         h.run(300)
         h.narrator.cancelOneShot(handle.id)

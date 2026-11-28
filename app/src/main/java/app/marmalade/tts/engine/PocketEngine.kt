@@ -370,9 +370,11 @@ open class PocketEngine(
     ): PocketTemperature.Choice = PocketTemperature.forVoice(voiceName, temperatureKnob, locks)
 
     // Keyed by voice id, so one map serves every engine: Small Pocket's ids come from its own table (#259: its
-    // `pocket-tts-en-small:rita` → Mary, as English Pocket's).
+    // `pocket-tts-en-small:rita` → Kathleen, as English Pocket's). SharedVoices.retiredVoices: a voice that left
+    // the library (#269: `…en:mary` → Kathleen, not the missing-voice Alba) even before start-up moved its alias.
     private val languageRetirements: Map<String, String> =
-        language?.retiredVoices.orEmpty() + SharedVoices.ownLanguageRetirements + SmallPocket.retiredVoices
+        language?.retiredVoices.orEmpty() + SharedVoices.ownLanguageRetirements + SharedVoices.retiredVoices +
+            SmallPocket.retiredVoices
 
     /**
      * [env] is `doLoad`'s publish-last marker — the same field

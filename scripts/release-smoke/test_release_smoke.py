@@ -90,7 +90,7 @@ class EnginesTest(unittest.TestCase):
 
     def test_the_default_voice_is_english_pocket_s(self):
         # The service reads a request for it as an auto-filled echo (routing.py).
-        self.assertEqual(smoke.DEFAULT_VOICE, "pocket-tts-en-v2026_04:mary")
+        self.assertEqual(smoke.DEFAULT_VOICE, "pocket-tts-en-v2026_04:alba")  # #269; Mary before
 
 
 if __name__ == "__main__":

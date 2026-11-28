@@ -107,10 +107,12 @@ played=0.86 path=sliced`. `path=whole` means the engine renders every piece
 whole before sending it, which the gate treats like chunk mode. VITS renders
 whole sentences anyway and logs no such line.
 
-- **Rows.** One voice per engine (`SPEED_VOICES` in `speed.py`: Kitten Leo,
-  Pocket Alba, each Pocket language's default voice (Alba for
-  Kyutai's six, Rasa Female for Hindi, Kurage for Japanese; the list comes
-  from `data/PocketLanguages.kt`), plus the first voice of every released
+- **Rows.** One voice per engine (`SPEED_VOICES` in `speed.py`: English
+  Pocket Kathleen (#269: Alba, the app's default voice, reads as an
+  auto-filled echo), each Pocket language's default voice (Thorsten, Estelle,
+  Rita, Edresson, Paola and Alex for Kyutai's six, Mahiro for Japanese;
+  Hindi is hidden; the list comes from `data/PocketLanguages.kt`), plus the
+  first voice of every released
   VITS pack) × the four speeds. Every row reads the same sentence pair in its
   voice's language, `speed:en` in `sentences.tsv` (Pocket French:
   `speed:fr`, Pocket German: `speed:de`, a VITS voice: its

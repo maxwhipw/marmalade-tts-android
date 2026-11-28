@@ -53,6 +53,15 @@ research into consented Chinese voices.
   ("Bonjour.", "Cuidado!") is read on its own: read together with the next
   sentence, French voices often skipped it and Portuguese voices often stopped
   right after it (#195).
+- **Kathleen, a new English Pocket voice** (#269): a native U.S. English
+  speaker who recorded her voice for speech synthesis (Rhasspy / Open Home
+  Foundation voice-datasets, CC0). She is English's default voice for women:
+  an English alias, default voice or app request on a retired woman's voice
+  moves to her, and Alba stays the default for men and for anyone who hasn't
+  chosen a voice.
+- **Kurage reads from a new reference recording** (#269): two lines of her
+  ITA corpus recitation, in place of the MANA corpus lines (picked by ear
+  among five references).
 - **A new German engine trained on Thorsten's voice** (#261): Pocket TTS
   German is now Kyutai's German model fine-tuned on Thorsten Müller's
   Thorsten-Voice recordings (CC0), with German CML-TTS readings mixed in to
@@ -65,8 +74,9 @@ research into consented Chinese voices.
   sounds like the person who gave it; which of them ship is decided by the
   consent check (#214) before release. Rita, a Spanish speaker, moves from
   English Pocket to Spanish Pocket: an alias or default voice on English
-  Pocket's Rita now uses Mary, and the voices-changed card says so. Each
-  language's default voice is one of its own speakers until the final picks.
+  Pocket's Rita now uses Kathleen, and the voices-changed card says so. Each
+  language's default voice is one of its own speakers; Japanese's is Mahiro
+  (#269).
   An older download keeps working and lists only the voices it has. The three VCTK
   files that older downloads still carried unused are gone. The 21 voices
   donated to Kyutai's Unmute project use Kyutai's enhanced versions of their
@@ -231,9 +241,11 @@ research into consented Chinese voices.
   download is deleted on the first start after the update.
 - **Kitten is gone** (#235): we couldn't confirm where its voices come from or
   whether their speakers agreed, so it is no longer offered or downloaded. Aliases,
-  the default voice and apps that ask for a Kitten voice by name move to an
-  English Pocket TTS voice; which voice each one gets is decided before
-  release. Without English Pocket on the phone they wait for it, and the
+  the default voice and apps that ask for a Kitten voice by name move to
+  English Pocket TTS: Kitten's women's voices to Kathleen, its men's to Alba
+  (#269). Kitten's Bella, 1.3.x's default for anyone who never picked a
+  voice, moves to Kathleen too, and the voices-changed card says so. Without
+  English Pocket on the phone they wait for it, and the
   voices-changed card offers the download. Kitten's download and the
   pronunciation data the app kept for it are deleted on the first start after
   the update. Screen-reader users who speak with it keep it for now (see
@@ -241,21 +253,22 @@ research into consented Chinese voices.
 - **The Jenny (Dioco) voice pack and the developer-mode Ukrainian Lada,
   Icelandic, Swedish and Kazakh packs are gone** (#235): they needed
   espeak-ng too. Lada moves to the first voice of the other Ukrainian pack,
-  and Jenny (Dioco) and the rest to a Pocket voice decided before release;
+  Jenny (Dioco) to Pocket's Kathleen, and the rest to the app's default
+  voice, Pocket's Alba (#269);
   their downloads are deleted on the first start after the update.
 - **Kokoro and Kokoro German are gone** (#160, #171, #209): Pocket TTS now
   speaks every language they had voices for. Aliases, the default voice and
-  apps that ask for a Kokoro voice by name move to a Pocket voice of the
-  same language and gender; which voice each one gets is decided before
-  release. Until the new voice's download is on the phone,
-  some of them speak with a voice the phone already has and move on to their
-  new voice once it is downloaded; the others wait for theirs. The
-  voices-changed card offers that download. Kokoro's Hindi and Chinese
+  apps that ask for a Kokoro voice by name move to the Pocket engine of the
+  same language, to its default voice for their gender (#269): English women
+  to Kathleen, English men to Alba, Japanese women to Mahiro; French Siwis
+  and Kokoro German's Thorsten to the same speakers on Pocket; a language
+  with no voice of that gender yet gives its default. Until that engine is on
+  the phone they wait for it, and the voices-changed card offers the
+  download. Kokoro's Hindi and Chinese
   voices have no replacement in this release (#264): an alias or default
   voice on one stays as it is, and doesn't speak, until a voice for its
   language arrives.
-  English's default voice, for anyone who hasn't chosen one, is decided
-  before release too.
+  English's default voice, for anyone who hasn't chosen one, is Alba.
   Kokoro's downloads (about 300 MB, and about 170 MB for Kokoro German) are
   deleted on the first start after the update. Bulgarian, which only Kokoro
   read (with an accent), is no longer offered on the phone. Screen-reader
@@ -264,10 +277,15 @@ research into consented Chinese voices.
 - **Pocket's Azelma, Eponine and Fantine are no longer offered** (#160):
   they come from the VCTK recordings, whose speakers weren't asked about
   becoming app voices. Aliases, the default voice and apps that asked for one
-  of them move to another Pocket voice, decided before release.
+  of them move to Kathleen on English Pocket, and to the engine's first woman
+  on another language's (its default where it has none).
 - **The Norwegian voice pack (developer mode) is gone** (#160), for the same
-  reason; a downloaded copy is deleted, and its voices move to a Pocket
-  voice decided before release.
+  reason; a downloaded copy is deleted, and its voices move to the app's
+  default voice, Pocket's Alba.
+- **Pocket's Mary and Stephen are gone** (#269): neither is offered any more,
+  and the app no longer carries them. Aliases, the default voice and apps
+  that ask for one by name move to Kathleen (Mary) and Alba (Stephen), and
+  the voices-changed card says so.
 - **No voice under a share-alike licence** (#253): a voice made from a
   recording licensed CC BY-SA would carry that licence into the speech it
   makes, so none ships. That takes out six voices added after 1.3.4 and never

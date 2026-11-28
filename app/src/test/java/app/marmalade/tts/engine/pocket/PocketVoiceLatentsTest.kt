@@ -87,10 +87,10 @@ class PocketVoiceLatentsTest {
     @Test
     fun `a voice is present with its latent and the download's projection`() {
         val dir = tmp.newFolder("pocket-tts-de")
-        assertFalse(PocketVoiceLatents.has(dir, "mary"))
+        assertFalse(PocketVoiceLatents.has(dir, "kathleen"))
         File(dir, PocketVoiceLatents.PROJECTION).writeBytes(npy(intArrayOf(PocketVoiceLatents.DIM, 4), FloatArray(PocketVoiceLatents.DIM * 4)))
-        assertTrue(PocketVoiceLatents.has(dir, "mary"))
-        assertTrue(PocketVoiceFiles.has(dir, "mary"))
+        assertTrue(PocketVoiceLatents.has(dir, "kathleen"))
+        assertTrue(PocketVoiceFiles.has(dir, "kathleen"))
         assertFalse("no latent for a key the APK doesn't carry", PocketVoiceLatents.has(dir, "nobody"))
     }
 

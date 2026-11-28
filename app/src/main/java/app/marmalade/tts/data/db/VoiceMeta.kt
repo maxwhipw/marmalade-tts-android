@@ -15,7 +15,7 @@ import androidx.room.PrimaryKey
  * `TtsEngine.isInstalled()` / `EngineInstaller.verify()` instead.
  *
  * @property id           Stable identifier — convention `"<engine>:<voiceKey>"`,
- *                        e.g. `"pocket-tts-en-v2026_04:mary"`, `"pocket-tts-de:thorsten"`.
+ *                        e.g. `"pocket-tts-en-v2026_04:alba"`, `"pocket-tts-de:thorsten"`.
  *                        Used as the `voiceName` token in the Android TTS API.
  *                        The key after `:` is the engine's internal voice
  *                        name; it may differ from [displayName] (a cloud

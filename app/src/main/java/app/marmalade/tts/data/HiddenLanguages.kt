@@ -8,7 +8,7 @@ import app.marmalade.tts.lang.UserLanguages
  * on-device engine or voice pack of a language listed here is offered nowhere,
  * developer mode and both flavours included. Nothing is deleted: the engine,
  * the pack, their voices, credits and licence records, and the voices that
- * retire onto them ([RetiredKokoro.TARGETS]) all stay, so deleting a line here
+ * retire onto them ([RetiredKokoro.retirements]) all stay, so deleting a line here
  * brings the language back as it was.
  *
  * What a hidden language loses:

@@ -60,7 +60,7 @@ interface VoiceAliasDao {
      * Move every alias on voice [fromVoiceId] onto [toVoiceId] of engine
      * [toEngine]: a retired voice moving onto its replacement, on its own
      * engine (Pocket's `marius` → `alba`, issue #19) or another (#171: a
-     * Kokoro voice → Pocket's Mary). Aliases keep their id, so per-app
+     * Kokoro voice → Pocket's Kathleen). Aliases keep their id, so per-app
      * routes and fallback pointers survive.
      */
     @Query("UPDATE voice_alias SET voiceId = :toVoiceId, engine = :toEngine WHERE voiceId = :fromVoiceId")

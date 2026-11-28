@@ -23,10 +23,10 @@ class VoiceChangeNoticeTest {
     private val nicole = RetiredKokoro.voiceId("af_nicole")
     private val heart = RetiredKokoro.voiceId("af_heart")
     // Live voices: where a move lands, and what an alias is on now.
-    private val stephen = PocketVoiceCatalog.voiceId("stephen")
+    private val ramone = PocketVoiceCatalog.voiceId("ramone")
     private val javert = PocketVoiceCatalog.voiceId("javert")
     private val azelma = PocketVoiceCatalog.voiceId("azelma")
-    private val mary = PocketVoiceCatalog.voiceId("mary")
+    private val kathleen = PocketVoiceCatalog.voiceId("kathleen")
     private val alba = PocketVoiceCatalog.voiceId("alba")
 
     // A fallback on another engine than the intended voice: Kitten's Rosie,
@@ -34,7 +34,7 @@ class VoiceChangeNoticeTest {
     // another engine since #235, but a record from then still reads.
     private val rosie = RetiredKitten.voiceId("Rosie")
 
-    private val names = mapOf(stephen to "Stephen", javert to "Javert", mary to "Mary", alba to "Alba", rosie to "Rosie")
+    private val names = mapOf(ramone to "Ramone", javert to "Javert", kathleen to "Kathleen", alba to "Alba", rosie to "Rosie")
 
     private fun alias(name: String, voiceId: String) = VoiceAlias(
         id = "id-$name",
@@ -55,51 +55,51 @@ class VoiceChangeNoticeTest {
 
     @Test
     fun `nothing recorded shows nothing`() {
-        assertNull(notice(emptyList(), listOf(alias("Reading", stephen))))
+        assertNull(notice(emptyList(), listOf(alias("Reading", ramone))))
     }
 
     @Test
     fun `an alias still on its replacement gets a line naming the new voice`() {
-        val shown = notice(listOf(RetiredVoiceMove("Reading", nicole, stephen)), listOf(alias("Reading", stephen)))
-        assertEquals(listOf(VoiceChangeLine("id-Reading", "Reading", stephen, "Stephen")), shown?.lines)
+        val shown = notice(listOf(RetiredVoiceMove("Reading", nicole, ramone)), listOf(alias("Reading", ramone)))
+        assertEquals(listOf(VoiceChangeLine("id-Reading", "Reading", ramone, "Ramone")), shown?.lines)
         assertEquals(emptyList<VoiceChangeDownload>(), shown?.downloads)
     }
 
     @Test
     fun `an alias changed since or deleted drops off, and with nothing left the card goes`() {
-        val moves = listOf(RetiredVoiceMove("Reading", nicole, stephen), RetiredVoiceMove("Gone", nicole, stephen))
+        val moves = listOf(RetiredVoiceMove("Reading", nicole, ramone), RetiredVoiceMove("Gone", nicole, ramone))
         assertNull(notice(moves, listOf(alias("Reading", javert))))
     }
 
     @Test
     fun `the default voice moving with an alias onto the same voice is one line`() {
-        val moves = listOf(RetiredVoiceMove("Alba", azelma, mary), RetiredVoiceMove(null, azelma, mary))
-        val shown = notice(moves, listOf(alias("Alba", mary)), defaultVoiceId = mary)
+        val moves = listOf(RetiredVoiceMove("Alba", azelma, kathleen), RetiredVoiceMove(null, azelma, kathleen))
+        val shown = notice(moves, listOf(alias("Alba", kathleen)), defaultVoiceId = kathleen)
         assertEquals(listOf("Alba"), shown?.lines?.map { it.aliasName })
     }
 
     @Test
     fun `the default voice moving on its own gets its line, after the aliases`() {
-        val moves = listOf(RetiredVoiceMove(null, azelma, mary), RetiredVoiceMove("Reading", nicole, stephen))
-        val shown = notice(moves, listOf(alias("Reading", stephen)), defaultVoiceId = mary)
+        val moves = listOf(RetiredVoiceMove(null, azelma, kathleen), RetiredVoiceMove("Reading", nicole, ramone))
+        val shown = notice(moves, listOf(alias("Reading", ramone)), defaultVoiceId = kathleen)
         assertEquals(
-            listOf(VoiceChangeLine("id-Reading", "Reading", stephen, "Stephen"), VoiceChangeLine(null, null, mary, "Mary")),
+            listOf(VoiceChangeLine("id-Reading", "Reading", ramone, "Ramone"), VoiceChangeLine(null, null, kathleen, "Kathleen")),
             shown?.lines,
         )
     }
 
     @Test
     fun `a default voice the user has since changed has no line`() {
-        assertNull(notice(listOf(RetiredVoiceMove(null, azelma, mary)), emptyList(), defaultVoiceId = alba))
+        assertNull(notice(listOf(RetiredVoiceMove(null, azelma, kathleen)), emptyList(), defaultVoiceId = alba))
     }
 
     @Test
     fun `a move onto a missing engine offers that engine's download with its size`() {
-        val moves = listOf(RetiredVoiceMove("Reading", nicole, alba), RetiredVoiceMove("News", heart, mary))
+        val moves = listOf(RetiredVoiceMove("Reading", nicole, alba), RetiredVoiceMove("News", heart, kathleen))
         val pocket = EngineCatalog.byName(PocketVoiceCatalog.ENGINE)!!
         val shown = notice(
             moves,
-            listOf(alias("Reading", alba), alias("News", mary)),
+            listOf(alias("Reading", alba), alias("News", kathleen)),
             installed = { it != PocketVoiceCatalog.ENGINE },
         )
         assertEquals(
@@ -117,10 +117,10 @@ class VoiceChangeNoticeTest {
 
     @Test
     fun `a move within an engine the user removed offers no download`() {
-        // #160: Azelma moved to Mary inside Pocket.
+        // #160: Azelma moved to Kathleen inside Pocket.
         val shown = notice(
-            listOf(RetiredVoiceMove("Reading", azelma, mary)),
-            listOf(alias("Reading", mary)),
+            listOf(RetiredVoiceMove("Reading", azelma, kathleen)),
+            listOf(alias("Reading", kathleen)),
             installed = { false },
         )
         assertEquals(emptyList<VoiceChangeDownload>(), shown?.downloads)
@@ -130,11 +130,11 @@ class VoiceChangeNoticeTest {
 
     @Test
     fun `a voice on a fallback until Pocket arrives names both voices and offers Pocket`() {
-        val moves = listOf(RetiredVoiceMove("Reading", nicole, rosie, mary), RetiredVoiceMove(null, nicole, rosie, mary))
+        val moves = listOf(RetiredVoiceMove("Reading", nicole, rosie, kathleen), RetiredVoiceMove(null, nicole, rosie, kathleen))
         val pocket = EngineCatalog.byName(PocketVoiceCatalog.ENGINE)!!
         val shown = notice(moves, listOf(alias("Reading", rosie)), defaultVoiceId = rosie, installed = { it != pocket.name })
         assertEquals(
-            listOf(VoiceChangeLine("id-Reading", "Reading", rosie, "Rosie", intendedVoiceName = "Mary", intendedEngineName = pocket.displayName)),
+            listOf(VoiceChangeLine("id-Reading", "Reading", rosie, "Rosie", intendedVoiceName = "Kathleen", intendedEngineName = pocket.displayName)),
             shown?.lines,
         )
         assertEquals(
@@ -145,10 +145,10 @@ class VoiceChangeNoticeTest {
 
     @Test
     fun `beside a voice that can't speak until then, the download doesn't promise speech meanwhile`() {
-        val moves = listOf(RetiredVoiceMove("Reading", nicole, rosie, mary), RetiredVoiceMove("News", heart, mary))
+        val moves = listOf(RetiredVoiceMove("Reading", nicole, rosie, kathleen), RetiredVoiceMove("News", heart, kathleen))
         val shown = notice(
             moves,
-            listOf(alias("Reading", rosie), alias("News", mary)),
+            listOf(alias("Reading", rosie), alias("News", kathleen)),
             installed = { it != PocketVoiceCatalog.ENGINE },
         )
         assertEquals(listOf(false), shown?.downloads?.map { it.speaksMeanwhile })
@@ -157,8 +157,8 @@ class VoiceChangeNoticeTest {
 
     @Test
     fun `with the intended engine installed but its voice not yet there, the line is plain and nothing downloads`() {
-        // #160 on an older Pocket download: Alba stands in for Mary until Pocket updates.
-        val shown = notice(listOf(RetiredVoiceMove("Reading", azelma, alba, mary)), listOf(alias("Reading", alba)))
+        // #160 on an older Pocket download: Alba stands in for Kathleen until Pocket updates.
+        val shown = notice(listOf(RetiredVoiceMove("Reading", azelma, alba, kathleen)), listOf(alias("Reading", alba)))
         assertEquals(listOf(VoiceChangeLine("id-Reading", "Reading", alba, "Alba")), shown?.lines)
         assertEquals(emptyList<VoiceChangeDownload>(), shown?.downloads)
     }
@@ -173,7 +173,7 @@ class VoiceChangeNoticeTest {
     @Test
     fun `a VITS voice's download is its pack, a Pocket voice's its engine`() {
         assertEquals(ukPack.id, voiceChangeDownloadKey(lada))
-        assertEquals(PocketVoiceCatalog.ENGINE, voiceChangeDownloadKey(mary))
+        assertEquals(PocketVoiceCatalog.ENGINE, voiceChangeDownloadKey(kathleen))
         // A pack this build doesn't ship falls back to the engine.
         assertEquals(VitsVoiceCatalog.ENGINE, voiceChangeDownloadKey(VitsVoiceCatalog.voiceId("xx-gone")))
     }
@@ -262,11 +262,11 @@ class VoiceChangeNoticeTest {
     fun `a fallback waiting on a hidden voice reads as a plain move, with no download`() {
         val rasa = PocketLanguages.HINDI.voiceId("rasa_female")
         val shown = notice(
-            listOf(RetiredVoiceMove("Reading", RetiredKokoro.voiceId("hf_alpha"), stephen, rasa)),
-            listOf(alias("Reading", stephen)),
+            listOf(RetiredVoiceMove("Reading", RetiredKokoro.voiceId("hf_alpha"), ramone, rasa)),
+            listOf(alias("Reading", ramone)),
             installed = { it != PocketLanguages.HINDI.engine },
         )
-        assertEquals(listOf(VoiceChangeLine("id-Reading", "Reading", stephen, "Stephen")), shown?.lines)
+        assertEquals(listOf(VoiceChangeLine("id-Reading", "Reading", ramone, "Ramone")), shown?.lines)
         assertEquals(emptyList<VoiceChangeDownload>(), shown?.downloads)
     }
 
@@ -279,7 +279,7 @@ class VoiceChangeNoticeTest {
 
     @Test
     fun `a removal alone reads as before`() {
-        val shown = notice(listOf(RetiredVoiceMove("Reading", azelma, mary)), listOf(alias("Reading", mary)))
+        val shown = notice(listOf(RetiredVoiceMove("Reading", azelma, kathleen)), listOf(alias("Reading", kathleen)))
         assertEquals(setOf(VoiceChangeReason.REMOVED), shown?.reasons)
         assertEquals(listOf(R.string.voice_change_body), bodyRes(shown!!.reasons))
     }
@@ -292,7 +292,7 @@ class VoiceChangeNoticeTest {
         assertTrue(leftWithItsEngine("${RetiredKitten.MINI_ENGINE}:Kiki"))
         assertTrue(leftWithItsEngine(VitsVoiceCatalog.voiceId(VitsVoiceCatalog.JENNY_PACK_ID)))
         assertTrue(leftWithItsEngine(VitsVoiceCatalog.voiceId("kk-issai-high#1")))
-        assertFalse(leftWithItsEngine(mary))
+        assertFalse(leftWithItsEngine(kathleen))
         assertFalse(leftWithItsEngine(azelma))
         assertFalse("Kokoro left for consent (#209)", leftWithItsEngine(nicole))
         assertFalse("NVCC left for consent (#160)", leftWithItsEngine(VitsVoiceCatalog.voiceId("no-nvcc-medium#0")))
@@ -302,7 +302,7 @@ class VoiceChangeNoticeTest {
     @Test
     fun `a move off Kitten is told as its engine leaving, not as a removal`() {
         val bella = RetiredKitten.voiceId("Bella")
-        val shown = notice(listOf(RetiredVoiceMove(null, bella, mary)), emptyList(), defaultVoiceId = mary)
+        val shown = notice(listOf(RetiredVoiceMove(null, bella, kathleen)), emptyList(), defaultVoiceId = kathleen)
         assertEquals(setOf(VoiceChangeReason.ENGINE), shown?.reasons)
         assertEquals(listOf(R.string.voice_change_body_engine), bodyRes(shown!!.reasons))
     }
@@ -310,17 +310,17 @@ class VoiceChangeNoticeTest {
     @Test
     fun `a move off the Jenny pack is told as its engine leaving`() {
         val jenny = VitsVoiceCatalog.voiceId(VitsVoiceCatalog.JENNY_PACK_ID)
-        val shown = notice(listOf(RetiredVoiceMove("Reading", jenny, mary)), listOf(alias("Reading", mary)))
+        val shown = notice(listOf(RetiredVoiceMove("Reading", jenny, kathleen)), listOf(alias("Reading", kathleen)))
         assertEquals(setOf(VoiceChangeReason.ENGINE), shown?.reasons)
     }
 
     @Test
     fun `with both reasons on the card, one body line each, the removal's first`() {
         val moves = listOf(
-            RetiredVoiceMove("Kitten", RetiredKitten.voiceId("Leo"), stephen),
-            RetiredVoiceMove("Reading", azelma, mary),
+            RetiredVoiceMove("Kitten", RetiredKitten.voiceId("Leo"), ramone),
+            RetiredVoiceMove("Reading", azelma, kathleen),
         )
-        val shown = notice(moves, listOf(alias("Kitten", stephen), alias("Reading", mary)))
+        val shown = notice(moves, listOf(alias("Kitten", ramone), alias("Reading", kathleen)))
         assertEquals(setOf(VoiceChangeReason.ENGINE, VoiceChangeReason.REMOVED), shown?.reasons)
         assertEquals(listOf(R.string.voice_change_body, R.string.voice_change_body_engine), bodyRes(shown!!.reasons))
     }

@@ -48,7 +48,7 @@ import kotlinx.coroutines.flow.first
  *    naming a voice); otherwise the primary alias, or — shared text — the
  *    voice that speaks its language ([LanguageVoiceSelector]);
  *  - no alias at all: the caller's own extras ([OneShotVoice.Routed.fallback])
- *    or the default voice (English Pocket's Mary).
+ *    or the default voice (English Pocket's Alba).
  *
  * Unknown engines narrow to English Pocket ([EngineRegistry.knownEngineOrDefault]).
  */

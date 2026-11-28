@@ -188,7 +188,7 @@ class NarratorHarness(private val test: TestScope, config: NarratorConfig = Narr
 
         fun voice(
             engine: String = ENGINE,
-            voiceId: String = "$engine:mary",
+            voiceId: String = "$engine:kathleen",
             effects: List<EffectBlock> = emptyList(),
             language: String? = null,
             aliasSpeed: Float = 1f,

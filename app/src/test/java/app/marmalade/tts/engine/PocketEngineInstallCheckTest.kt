@@ -90,10 +90,13 @@ class PocketEngineInstallCheckTest {
     fun `a present voice renders with itself, a retired one as its replacement`() {
         val engine = engine()
         assertEquals("javert", engine.voiceToRender("${PocketVoiceCatalog.ENGINE}:javert"))
-        // #160: Azelma and Fantine are never spoken; Mary takes them.
-        assertEquals("mary", engine.voiceToRender("${PocketVoiceCatalog.ENGINE}:azelma"))
-        assertEquals("mary", engine.voiceToRender("${PocketVoiceCatalog.ENGINE}:fantine"))
+        // #160: Azelma and Fantine are never spoken; Kathleen takes them (Mary until #269).
+        assertEquals("kathleen", engine.voiceToRender("${PocketVoiceCatalog.ENGINE}:azelma"))
+        assertEquals("kathleen", engine.voiceToRender("${PocketVoiceCatalog.ENGINE}:fantine"))
         assertEquals("alba", engine.voiceToRender("${PocketVoiceCatalog.ENGINE}:marius"))
+        // #269: Mary and Stephen left the library; a raw request for them speaks their replacements.
+        assertEquals("kathleen", engine.voiceToRender("${PocketVoiceCatalog.ENGINE}:mary"))
+        assertEquals("alba", engine.voiceToRender("${PocketVoiceCatalog.ENGINE}:stephen"))
     }
 
     @Test
@@ -103,10 +106,10 @@ class PocketEngineInstallCheckTest {
         try {
             layOutV35(dir)
             val settings = SettingsRepository(NoOpPreferencesDataStore)
-            // Mary is English Pocket's alone (#259), and German offers no woman in 1.4.0 (#261): its default.
+            // Kathleen is English Pocket's alone (#259), and German offers no woman in 1.4.0 (#261): its default.
             assertEquals("thorsten", PocketEngine(ctx, settings, german).voiceToRender("$german:eponine"))
             // And a voice of another language, as the retirement that moves its aliases (#259).
-            assertEquals("thorsten", PocketEngine(ctx, settings, german).voiceToRender("$german:mary"))
+            assertEquals("thorsten", PocketEngine(ctx, settings, german).voiceToRender("$german:kathleen"))
             // And a German voice German holds back for now (#261).
             assertEquals("thorsten", PocketEngine(ctx, settings, german).voiceToRender("$german:kerstin"))
             assertEquals("thorsten", PocketEngine(ctx, settings, german).voiceToRender("$german:ramone"))
@@ -170,9 +173,9 @@ class PocketEngineSharedLatentsInstallCheckTest {
         val offered = PocketVoiceFiles.offeredKeys(engineName)
         assertEquals(offered.filterTo(HashSet()) { it in PocketVoiceLatentsData.voices }, engine.installedVoiceKeys())
         assertEquals("estelle", engine.voiceToRender("$engineName:estelle"))
-        // Mary is English Pocket's (#259): French speaks a request for her with its first woman.
-        assertFalse("mary" in engine.installedVoiceKeys())
-        assertEquals("estelle", engine.voiceToRender("$engineName:mary"))
+        // Kathleen is English Pocket's (#259): French speaks a request for her with its first woman.
+        assertFalse("kathleen" in engine.installedVoiceKeys())
+        assertEquals("estelle", engine.voiceToRender("$engineName:kathleen"))
     }
 
     @Test
@@ -184,7 +187,7 @@ class PocketEngineSharedLatentsInstallCheckTest {
         assertTrue(sampled.isNotEmpty())
         for (id in sampled) assertTrue(id, canSpeakOnDisk(ctx.filesDir, id) && engine.isInstalled())
         // A voice French no longer offers has a latent too, but isn't one to move an alias onto (#259).
-        assertFalse(canSpeakOnDisk(ctx.filesDir, "$engineName:mary"))
+        assertFalse(canSpeakOnDisk(ctx.filesDir, "$engineName:kathleen"))
     }
 
     @Test

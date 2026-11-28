@@ -253,7 +253,7 @@ class AliasViewModelTest {
 
         vm.openEditor(existing) // edit mode for "narrator"
         vm.onEditorNameChange("storyteller")
-        vm.onEditorVoiceChange("pocket-tts-en-v2026_04:stephen")
+        vm.onEditorVoiceChange("pocket-tts-en-v2026_04:ramone")
         vm.onEditorEffectChange(BuiltinEffects.TELEPHONE_ID)
         vm.onEditorSpeedChange(0.9f)
 
@@ -283,7 +283,7 @@ class AliasViewModelTest {
             "A row named 'storyteller' should be upserted on rename",
             inserted,
         )
-        assertEquals("pocket-tts-en-v2026_04:stephen", inserted!!.voiceId)
+        assertEquals("pocket-tts-en-v2026_04:ramone", inserted!!.voiceId)
         assertEquals(BuiltinEffects.TELEPHONE_ID, inserted.effectId)
         assertEquals("NONE", inserted.effectPreset)
         assertEquals(0.9f, inserted.speed, 0.0f)
@@ -558,7 +558,7 @@ class AliasViewModelTest {
 
     // -- Voice preview in the picker (#86) -------------------------------------
 
-    private val mary = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("mary") }
+    private val kathleen = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("kathleen") }
     private val javert = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("javert") }
 
     /** A VM with the editor and picker open and a player whose samples play until stopped. */
@@ -575,13 +575,13 @@ class AliasViewModelTest {
         val player = RecordingPlayer()
         val vm = previewingViewModel(player)
 
-        vm.togglePreview(mary, "Hello, I'm Mary.")
+        vm.togglePreview(kathleen, "Hello, I'm Kathleen.")
 
-        assertEquals(PreviewState.Playing(mary.id), vm.previewState.value)
+        assertEquals(PreviewState.Playing(kathleen.id), vm.previewState.value)
         val call = player.calls.single()
-        assertEquals(mary.id, call.voiceId)
-        assertEquals("Hello, I'm Mary.", call.text)
-        assertFalse("a preview must not pick the voice", vm.editorState.value.voiceId == mary.id)
+        assertEquals(kathleen.id, call.voiceId)
+        assertEquals("Hello, I'm Kathleen.", call.text)
+        assertFalse("a preview must not pick the voice", vm.editorState.value.voiceId == kathleen.id)
         assertTrue("the picker stays open", vm.pickerState.value.isOpen)
     }
 
@@ -590,13 +590,13 @@ class AliasViewModelTest {
         val player = RecordingPlayer()
         val vm = previewingViewModel(player)
 
-        vm.togglePreview(mary, "Hello, I'm Mary.")
+        vm.togglePreview(kathleen, "Hello, I'm Kathleen.")
         val cancelsBefore = player.cancelCount
         vm.togglePreview(javert, "Hello, I'm Javert.")
 
         assertEquals(PreviewState.Playing(javert.id), vm.previewState.value)
-        assertTrue("Mary's sample is cancelled", player.cancelCount > cancelsBefore)
-        assertEquals(listOf(mary.id, javert.id), player.calls.map { it.voiceId })
+        assertTrue("Kathleen's sample is cancelled", player.cancelCount > cancelsBefore)
+        assertEquals(listOf(kathleen.id, javert.id), player.calls.map { it.voiceId })
     }
 
     @Test
@@ -604,9 +604,9 @@ class AliasViewModelTest {
         val player = RecordingPlayer()
         val vm = previewingViewModel(player)
 
-        vm.togglePreview(mary, "Hello, I'm Mary.")
+        vm.togglePreview(kathleen, "Hello, I'm Kathleen.")
         val cancelsBefore = player.cancelCount
-        vm.togglePreview(mary, "Hello, I'm Mary.")
+        vm.togglePreview(kathleen, "Hello, I'm Kathleen.")
 
         assertEquals(PreviewState.Idle, vm.previewState.value)
         assertEquals(cancelsBefore + 1, player.cancelCount)
@@ -617,7 +617,7 @@ class AliasViewModelTest {
     fun preview_pickingAVoiceStopsIt() = runTest {
         val player = RecordingPlayer()
         val vm = previewingViewModel(player)
-        vm.togglePreview(mary, "Hello, I'm Mary.")
+        vm.togglePreview(kathleen, "Hello, I'm Kathleen.")
         val cancelsBefore = player.cancelCount
 
         vm.pickVoice(javert)
@@ -630,7 +630,7 @@ class AliasViewModelTest {
     fun preview_dismissingThePickerStopsIt() = runTest {
         val player = RecordingPlayer()
         val vm = previewingViewModel(player)
-        vm.togglePreview(mary, "Hello, I'm Mary.")
+        vm.togglePreview(kathleen, "Hello, I'm Kathleen.")
 
         vm.dismissVoicePicker()
 
@@ -642,10 +642,10 @@ class AliasViewModelTest {
         val player = RecordingPlayer()
         val vm = previewingViewModel(player)
         vm.selectPickerSource("Pocket TTS")
-        vm.togglePreview(mary, "Hello, I'm Mary.")
+        vm.togglePreview(kathleen, "Hello, I'm Kathleen.")
 
         vm.pickerBack() // up to the source list: still in the sheet
-        assertEquals(PreviewState.Playing(mary.id), vm.previewState.value)
+        assertEquals(PreviewState.Playing(kathleen.id), vm.previewState.value)
 
         vm.pickerBack() // out of the sheet
         assertFalse(vm.pickerState.value.isOpen)
@@ -656,7 +656,7 @@ class AliasViewModelTest {
     fun preview_closingTheEditorStopsIt() = runTest {
         val player = RecordingPlayer()
         val vm = previewingViewModel(player)
-        vm.togglePreview(mary, "Hello, I'm Mary.")
+        vm.togglePreview(kathleen, "Hello, I'm Kathleen.")
 
         vm.dismissEditor()
 
@@ -682,7 +682,7 @@ class AliasViewModelTest {
         val vm = previewingViewModel(player)
 
         assertFalse(vm.canPreview(CLOUD_VOICE))
-        assertTrue(vm.canPreview(mary))
+        assertTrue(vm.canPreview(kathleen))
         vm.togglePreview(CLOUD_VOICE, "Hello, I'm af_sky.")
 
         assertTrue("nothing may reach a provider", player.calls.isEmpty())
@@ -877,8 +877,8 @@ class AliasViewModelTest {
         // smuggled into a non-Pocket alias row.
         val vm = newViewModel()
         vm.openEditor()
-        vm.onEditorVoiceChange("pocket-tts-en-v2026_04:mary")
-        assertEquals("pocket-tts-en-v2026_04:mary", vm.editorState.first().voiceId)
+        vm.onEditorVoiceChange("pocket-tts-en-v2026_04:kathleen")
+        assertEquals("pocket-tts-en-v2026_04:kathleen", vm.editorState.first().voiceId)
 
         // Engine names are accepted as opaque strings — no need for a real
         // second engine in the catalog to exercise this branch.

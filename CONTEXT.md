@@ -84,8 +84,8 @@ its entry here in the same change.
 - **Blocked voice.** A voice data-curator marks `blocked`: it is never
   added. Every share-alike or copyleft voice is one (Max's ruling, 2026-11-21,
   #253), as are voices ruled out for other reasons (Mary, by Max on
-  2026-11-18, who the labs still show, marked, and who the app still ships
-  as a held voice until a replacement is picked). A licence that can't ship (share-alike,
+  2026-11-18, who the labs still show, marked; the app dropped her in #269,
+  with Kathleen as English's default for women). A licence that can't ship (share-alike,
   non-commercial by the commercial-use practice, or no-derivatives, #254)
   also keeps a voice off the labs. Code: `scripts/voice-library/licences.py`,
   `ShareAlikeVoicesTest`.
@@ -94,7 +94,7 @@ its entry here in the same change.
   blocked): it stays in the app until Max rules (Max, 2026-11-16), listed
   with its status and reason in `scripts/voice-library/config.json`'s
   `held` (#256). New voices come in through that file's `add` list instead.
-- **Voice.** One speaker an engine can speak as, e.g. Pocket "Mary" or the
+- **Voice.** One speaker an engine can speak as, e.g. Pocket "Kathleen" or the
   VITS pack "Chaowen".
 - **Locked level** (#232). How lively a Pocket voice sounds, its
   *expressiveness*: Pocket's sampling temperature, one of 0.3, 0.5, 0.7 or
@@ -118,14 +118,19 @@ its entry here in the same change.
   lacks it; a move that landed on a fallback remembers its *intended*
   voice and finishes once that is downloaded. Code: `Retirement`,
   `allRetirements`, `liveVoiceId` in `data/RetiredEngines.kt`.
+- **Gender default** (#269, Max 2026-11-27). Where a retired voice lands
+  with no per-voice pick: its language's Pocket engine, the first voice of
+  that engine of the retired voice's gender, else the engine's default.
+  English: women Kathleen, men Alba (also the app's default voice). The
+  upgrade walkthrough (#268) is where people choose again. Code:
+  `genderRetirement` (`data/RetiredEngines.kt`), `PocketLanguages.fallbackKeysFor`.
 - **Retired engine.** An engine the app no longer offers, downloads or runs,
   but whose ids may still be saved on a phone: Kokoro and Kokoro German
   (#209), and Kitten with Kitten Mini (#235, which also dropped the VITS
   packs that needed espeak-ng). Each of its voices is a retired voice, moved
-  to one of the same language and gender (Kokoro's Mandarin to the Chaowen
-  pack; Kitten's women to Mary, men to Ramone, pending Max), and its download
-  is deleted on start. Code: `RetiredKokoro`, `RetiredKitten` (one table of
-  replacements each) and `RetiredEngineFiles` in `data/`. Not Venice's
+  to its language's *gender default* (Kokoro's Mandarin to the Chaowen
+  pack), and its download is deleted on start. Code: `RetiredKokoro`,
+  `RetiredKitten`, `genderRetirement` and `RetiredEngineFiles` in `data/`. Not Venice's
   hosted "tts-kokoro" cloud voices, which stay.
 - **Grace period** (#266, Max 2026-11-27, 1.4.0 only). Kitten and Kokoro
   voices a **grace user** keeps: a screen-reader user whose alias or default

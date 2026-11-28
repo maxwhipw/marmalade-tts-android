@@ -612,12 +612,15 @@ object LicenseCatalog {
             shipsIn = POCKET_VOICE_SHIPS_IN,
             licenseId = "CC-BY-4.0",
             copyright = listOf(
-                "黄琴海月・黄琴まひろ・黄琴影 MANAコーパス読み上げ音声 (CV.黄鏡博人, れぷりかどーる, " +
-                    "https://replicadoll.studio.site/) (Kurage, Mahiro, Ei)",
+                "黄琴まひろ・黄琴影 MANAコーパス読み上げ音声 (CV.黄鏡博人, れぷりかどーる, " +
+                    "https://replicadoll.studio.site/) (Mahiro, Ei)",
+                "黄琴海月 ITAコーパス読み上げ音声 (CV.黄鏡博人, れぷりかどーる, " +
+                    "https://replicadoll.studio.site/) (Kurage)",
                 "FM44 CORPUS by f-matano44 (https://gitlab.com/f-matano44/fm44-corpus) (FM44)",
                 "松風 MANAコーパス読み上げ音声 (Matsukaze): CC BY, version not stated, taken as 4.0",
             ) + voiceNoticeLines("kurage", "mahiro", "ei", "fm44", "matsukaze"),
-            note = "Each reference joins five or six of the published readings (the MANA corpus's SETSUZOKU lines), 11–14 seconds, levelled to -19 LUFS.",
+            note = "Each reference joins published readings, 11–14 seconds: Mahiro's, Ei's and Matsukaze's five or six of the " +
+                "MANA corpus's SETSUZOKU lines, levelled to -19 LUFS; Kurage's two ITA corpus recitation lines, not levelled.",
         ),
         Component(
             key = "pocket-ja-voice-ritsu",

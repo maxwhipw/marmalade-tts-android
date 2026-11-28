@@ -265,7 +265,7 @@ class ReaderViewModelTest {
 
     /**
      * #145: with no voice yet (setup skipped) there is no primary alias, and
-     * the Narrator reads with its default voice, English Pocket's Mary (#235):
+     * the Narrator reads with its default voice, English Pocket's Alba (#235, #269):
      * the error names its engine.
      * (The harness answers every engine with its one fake engine.)
      */
@@ -1048,7 +1048,7 @@ class ReaderViewModelTest {
         id = id,
         name = id,
         engine = engine,
-        voiceId = "$engine:mary",
+        voiceId = "$engine:kathleen",
         speed = speed,
         effectPreset = "NONE",
         createdAt = 0L,

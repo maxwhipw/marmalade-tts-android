@@ -1,6 +1,6 @@
 {
-  "_generated": "by scripts/voice-library/sync_library.py from data-curator 4d8558e; do not edit",
-  "source_commit": "4d8558e",
+  "_generated": "by scripts/voice-library/sync_library.py from data-curator 53711cd; do not edit",
+  "source_commit": "53711cd",
   "voices": [
     {
       "key": "dimitar",
@@ -66,24 +66,17 @@
       "duration_s": 16.8
     },
     {
-      "key": "mary",
+      "key": "kathleen",
       "language": "en",
-      "sha256": "694eacb2d4201356f85c968da305ee931e04dc46804a1bbec70aca3184c755db",
-      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/mary.wav",
-      "duration_s": 10.0
+      "sha256": "fdf24600a96b869ca0703f7d8678b3df6d16d4e9df6f3f54ec45b12303541747",
+      "clip_path": "build-host:~/datasets/voice/ohf-voice-voice-datasets/refs/kathleen.wav",
+      "duration_s": 10.3
     },
     {
       "key": "ramone",
       "language": "en",
       "sha256": "8d1912fbd91b14644c09cf31b062c8b451977c8b836e5027dd6cf586943cc999",
       "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/ramone.wav",
-      "duration_s": 10.0
-    },
-    {
-      "key": "stephen",
-      "language": "en",
-      "sha256": "c1ee974d8c0390529719810849e3927a003ff94123f1572b71a32dd2fdab66b7",
-      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/stephen.wav",
       "duration_s": 10.0
     },
     {

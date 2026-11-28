@@ -74,7 +74,7 @@ import kotlinx.coroutines.withContext
 //      │
 //      ├── request.voiceName  →  pickVoiceFromRequest  ──► voiceId
 //      │      │                                           e.g. "pocket-tts-de:thorsten"
-//      │      ▼                                           or "pocket-tts-en-v2026_04:mary"
+//      │      ▼                                           or "pocket-tts-en-v2026_04:alba"
 //      │   VoiceMetaDao.findById(voiceId)  (suspend, runBlocking)
 //      │      │
 //      │      ▼                                           fallback when no
@@ -579,7 +579,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         //   2. Caller-specified voice, when a deliberate pick (not an
         //      auto-filled echo of the default).
         //   3. Primary alias.
-        //   4. An installed default voice (Pocket's Mary when installed).
+        //   4. An installed default voice (Pocket's Alba when installed).
         // resolveSynthParams encodes this; see the helper kdoc.
         // resolveUtteranceLanguage then resolves an "auto" phonemization
         // alias against the text itself — before the sample rate commits,

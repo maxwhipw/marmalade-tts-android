@@ -21,8 +21,9 @@ import app.marmalade.tts.data.db.VoiceMeta
  *
  * v27 adds five voices Max picked from issue #30's candidates (issue #38),
  * named by him: four CC0 donors to Kyutai's Unmute voice-donation project
- * ([KYUTAI_DONOR_VOICE_KEYS]; each WAV is the donor's published clip from
- * `kyutai/tts-voices` `voice-donations/`, unchanged) and `jenny`, a 17 s
+ * (mary, rita, stephen, ramone; each WAV is the donor's published clip from
+ * `kyutai/tts-voices` `voice-donations/`, unchanged; Mary and Stephen left
+ * the app in #269, [KYUTAI_DONOR_VOICE_KEYS] are the two left) and `jenny`, a 17 s
  * reference cut from the Jenny (Dioco) TTS dataset, whose licence requires
  * the voice be called "Jenny", and where practical "Jenny (Dioco)", so that
  * is its name ([displayNameFor], issue #64). See `LICENSES/pocket-tts.md` for the
@@ -67,13 +68,25 @@ object PocketVoiceCatalog {
     fun voiceId(name: String): String = "$ENGINE:$name"
 
     /**
-     * The voice an app asking for English with no voice gets (#171: Pocket
-     * takes English over from Kokoro). One constant: Max picks it by ear
-     * (Mary, Stephen, Javert, Ramone); Mary for now. Not [DEFAULT_VOICE_ID],
-     * which an older download (v21) must have: that stays Alba.
+     * The app-wide default voice (#171, #235): what an app asking for English
+     * with no voice gets, and the default voice while the user has picked
+     * none. Alba (Max, 2026-11-27, #269: the English default is Alba for men
+     * and Kathleen for women; an old English voice lands on the one of its
+     * gender, [PocketLanguages.fallbackKeysFor]). Mary until #269. The same
+     * voice as [DEFAULT_VOICE_ID] now, a separate constant because the two
+     * mean different things: this is the user-facing default, that one the
+     * voice every English download must have.
      */
-    const val ENGLISH_DEFAULT_KEY = "mary"
+    const val ENGLISH_DEFAULT_KEY = "alba"
     const val ENGLISH_DEFAULT_VOICE_ID = "$ENGINE:$ENGLISH_DEFAULT_KEY"
+
+    /**
+     * English's default for women (Max, 2026-11-27, #269): Kathleen, ref8. An
+     * old English woman's voice lands on her; she leads English Pocket's
+     * women ([SharedVoices], so [PocketLanguages.fallbackKeysFor] gives her
+     * first, which `PocketVoiceCatalogTest` checks).
+     */
+    const val ENGLISH_WOMEN_DEFAULT_KEY = "kathleen"
 
     /**
      * Voice keys whose reference prompts come from the CSTR VCTK corpus. No
@@ -86,20 +99,21 @@ object PocketVoiceCatalog {
     val VCTK_VOICE_KEYS: Set<String> = setOf("azelma", "eponine", "fantine")
 
     /**
-     * Where the VCTK voices retire to: Mary, the consented donor closest to
-     * all three in a speaker-similarity check of the reference WAVs
-     * (resemblyzer, 2026-11-09; cosine to Mary 0.714 azelma, 0.607 eponine,
-     * 0.616 fantine, each the highest among javert/mary/rita/stephen/ramone).
+     * Where the VCTK voices (all three women) retire to: Kathleen, English's
+     * default for women (Max, 2026-11-27, #269). Until #269 Mary, the donor
+     * closest to all three by speaker similarity (resemblyzer, 2026-11-09);
+     * Mary has left the app.
      */
-    const val VCTK_REPLACEMENT = "mary"
+    const val VCTK_REPLACEMENT = ENGLISH_WOMEN_DEFAULT_KEY
 
     /**
-     * Voice keys added in the v27 bundle whose reference is a CC0 Kyutai
-     * Unmute voice donation (issue #38): Kyutai donor `3973` → mary,
-     * `spanish-limaperu` → rita, `thepolishdane` → stephen, `floyd2026` →
-     * ramone. `javert` came from the same programme earlier.
+     * The voice keys the v27 bundle added whose reference is a CC0 Kyutai
+     * Unmute voice donation (issue #38) and that the app still ships:
+     * `spanish-limaperu` → rita, `floyd2026` → ramone. `javert` came from the
+     * same programme earlier. Mary (donor `3973`) and Stephen
+     * (`thepolishdane`) left the app in #269 (Max, 2026-11-27).
      */
-    val KYUTAI_DONOR_VOICE_KEYS: Set<String> = setOf("mary", "rita", "stephen", "ramone")
+    val KYUTAI_DONOR_VOICE_KEYS: Set<String> = setOf("rita", "ramone")
 
     /**
      * The voices English Pocket offers ([SharedVoices.forEngine], #175): the
@@ -137,7 +151,7 @@ object PocketVoiceCatalog {
      * [retiredVoices] retired it, else itself. Keys are shared by every Pocket
      * engine (the languages and the developer twin too), so PocketEngine
      * applies this whatever its engine; a replacement the install lacks (the
-     * twin has no Mary) then falls back to Alba like any missing voice. Lets
+     * twin has no Kathleen) then falls back to Alba like any missing voice. Lets
      * a request speak the replacement even before start-up's migration has
      * moved the alias.
      */

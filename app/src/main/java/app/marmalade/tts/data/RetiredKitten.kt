@@ -27,36 +27,27 @@ object RetiredKitten {
     /** Kitten's voice ids are `<engine>:<display name>`, capitalized: `kitten-direct-v0_8:Bella`. */
     fun voiceId(name: String): String = "$ENGINE:$name"
 
-    private val pocketEn = PocketVoiceCatalog::voiceId
-
-    /**
-     * THE TABLE: every Kitten voice → the voice that replaces it. Data only,
-     * so a change of pick is one line here. **Every row is pending Max**
-     * (#235): these are #213's proposals (the voice-mapping lab: the closest
-     * consented English Pocket voice of the same gender, by ECAPA similarity
-     * and pitch), and the mapping is still his open call. Kitten's women go to
-     * Mary, the only English woman the app ships; its men go to Ramone, the
-     * closest by ear and score for all four.
-     */
-    val TARGETS: Map<String, String> = mapOf(
-        "Rosie" to pocketEn("mary"), // pending Max (#213 proposal)
-        "Kiki" to pocketEn("mary"), // pending Max (#213 proposal)
-        "Bella" to pocketEn("mary"), // pending Max (#213 proposal)
-        "Luna" to pocketEn("mary"), // pending Max (#213 proposal)
-        "Bruno" to pocketEn("ramone"), // pending Max (#213 proposal)
-        "Hugo" to pocketEn("ramone"), // pending Max (#213 proposal)
-        "Jasper" to pocketEn("ramone"), // pending Max (#213 proposal)
-        "Leo" to pocketEn("ramone"), // pending Max (#213 proposal)
+    /** Kitten's eight voices and their genders (as [KittenDirectVoiceCatalog] has them; that catalog goes in 1.4.1, this stays). */
+    val GENDERS: Map<String, String> = mapOf(
+        "Rosie" to "female",
+        "Kiki" to "female",
+        "Bella" to "female",
+        "Luna" to "female",
+        "Bruno" to "male",
+        "Hugo" to "male",
+        "Jasper" to "male",
+        "Leo" to "male",
     )
 
     /**
-     * Where every Kitten voice goes ([TARGETS]), with the English Pocket
-     * fallbacks for an install whose download lacks the target
-     * ([englishPocketRetirement]). An install with no Pocket at all (a 1.3.x
-     * user who only ever had Kitten) keeps the target, and the voices-changed
-     * card (#170) offers its download.
+     * Where every Kitten voice goes: English Pocket's default for its gender
+     * ([genderRetirement]: women Kathleen, men Alba; Max, 2026-11-27, #269:
+     * no per-voice replacement table, the upgrade walkthrough, #268, is where
+     * people re-pick). An install with no Pocket at all (a 1.3.x user who only
+     * ever had Kitten) keeps the target, and the voices-changed card (#170)
+     * offers its download.
      */
     val retirements: Map<String, Retirement> by lazy {
-        TARGETS.entries.associate { (from, to) -> voiceId(from) to englishPocketRetirement(to) }
+        GENDERS.entries.associate { (name, gender) -> voiceId(name) to genderRetirement(PocketVoiceCatalog.ENGINE, gender) }
     }
 }

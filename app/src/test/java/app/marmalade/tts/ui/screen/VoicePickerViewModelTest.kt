@@ -41,9 +41,9 @@ class VoicePickerViewModelTest {
         val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         val vm = newViewModel(settings = settings)
 
-        vm.selectVoice("pocket-tts-en-v2026_04:stephen")
+        vm.selectVoice("pocket-tts-en-v2026_04:javert")
 
-        assertEquals("pocket-tts-en-v2026_04:stephen", settings.defaultVoiceId.first())
+        assertEquals("pocket-tts-en-v2026_04:javert", settings.defaultVoiceId.first())
     }
 
     @Test
@@ -62,20 +62,20 @@ class VoicePickerViewModelTest {
         val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         val vm = newViewModel(settings = settings, player = player)
 
-        vm.togglePreview(mary)
+        vm.togglePreview(kathleen)
 
         assertEquals(1, player.calls.size)
         val (text, voiceId) = player.calls.single()
-        assertEquals("pocket-tts-en-v2026_04:mary", voiceId)
+        assertEquals("pocket-tts-en-v2026_04:kathleen", voiceId)
         // Phrase contains the voice's name so the user hears who is speaking.
-        assertTrue("expected name in '$text'", text.contains("Mary"))
+        assertTrue("expected name in '$text'", text.contains("Kathleen"))
         // As a preview, so the APK's audition sample can stand in (#204).
         assertEquals(listOf(text), player.previews)
     }
 
     // -- Sample play/stop and the cloud guard (#88) ----------------------------
 
-    private val mary = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("mary") }
+    private val kathleen = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("kathleen") }
     private val javert = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("javert") }
 
     /** A VM whose samples play until stopped, so Playing is observable. */
@@ -92,10 +92,10 @@ class VoicePickerViewModelTest {
         val player = RecordingPlayer()
         val vm = previewingViewModel(player)
 
-        vm.togglePreview(mary)
-        assertEquals(PreviewState.Playing(mary.id), vm.previewState.value)
+        vm.togglePreview(kathleen)
+        assertEquals(PreviewState.Playing(kathleen.id), vm.previewState.value)
         val cancelsBefore = player.cancelCount
-        vm.togglePreview(mary)
+        vm.togglePreview(kathleen)
 
         assertEquals(PreviewState.Idle, vm.previewState.value)
         assertEquals(cancelsBefore + 1, player.cancelCount)
@@ -107,20 +107,20 @@ class VoicePickerViewModelTest {
         val player = RecordingPlayer()
         val vm = previewingViewModel(player)
 
-        vm.togglePreview(mary)
+        vm.togglePreview(kathleen)
         val cancelsBefore = player.cancelCount
         vm.togglePreview(javert)
 
         assertEquals(PreviewState.Playing(javert.id), vm.previewState.value)
-        assertTrue("Mary's sample is cancelled", player.cancelCount > cancelsBefore)
-        assertEquals(listOf(mary.id, javert.id), player.calls.map { it.voiceId })
+        assertTrue("Kathleen's sample is cancelled", player.cancelCount > cancelsBefore)
+        assertEquals(listOf(kathleen.id, javert.id), player.calls.map { it.voiceId })
     }
 
     @Test
     fun `picking a voice stops its sample`() = runTest {
         val player = RecordingPlayer()
         val vm = previewingViewModel(player)
-        vm.togglePreview(mary)
+        vm.togglePreview(kathleen)
 
         vm.selectVoice(javert.id)
 
@@ -134,7 +134,7 @@ class VoicePickerViewModelTest {
         val vm = previewingViewModel(player)
 
         assertFalse(vm.canPreview(PICKER_CLOUD_VOICE))
-        assertTrue(vm.canPreview(mary))
+        assertTrue(vm.canPreview(kathleen))
         vm.togglePreview(PICKER_CLOUD_VOICE)
 
         assertTrue("nothing may reach a provider", player.calls.isEmpty())
@@ -248,7 +248,7 @@ class VoicePickerViewModelTest {
 
     @Test
     fun `tree groups the installed voices under their engine`() = runTest {
-        val vm = newViewModel(settings = FakeSettings(initialId = "pocket-tts-en-v2026_04:stephen"))
+        val vm = newViewModel(settings = FakeSettings(initialId = "pocket-tts-en-v2026_04:javert"))
 
         val tree = vm.voiceTree.first { it.isNotEmpty() }
 
@@ -261,7 +261,7 @@ class VoicePickerViewModelTest {
 
     @Test
     fun `drilling into a single-model source lands straight on its voices`() = runTest {
-        val vm = newViewModel(settings = FakeSettings(initialId = "pocket-tts-en-v2026_04:stephen"))
+        val vm = newViewModel(settings = FakeSettings(initialId = "pocket-tts-en-v2026_04:javert"))
         val source = vm.voiceTree.first { it.isNotEmpty() }.single()
 
         vm.selectSource(source.name)
@@ -274,7 +274,7 @@ class VoicePickerViewModelTest {
 
     @Test
     fun `back unwinds a skipped model level in one step`() = runTest {
-        val vm = newViewModel(settings = FakeSettings(initialId = "pocket-tts-en-v2026_04:stephen"))
+        val vm = newViewModel(settings = FakeSettings(initialId = "pocket-tts-en-v2026_04:javert"))
         val source = vm.voiceTree.first { it.isNotEmpty() }.single()
         vm.selectSource(source.name)
 
@@ -290,7 +290,7 @@ class VoicePickerViewModelTest {
 
     @Test
     fun `search clears before the hierarchy unwinds`() = runTest {
-        val vm = newViewModel(settings = FakeSettings(initialId = "pocket-tts-en-v2026_04:stephen"))
+        val vm = newViewModel(settings = FakeSettings(initialId = "pocket-tts-en-v2026_04:javert"))
         val source = vm.voiceTree.first { it.isNotEmpty() }.single()
         vm.selectSource(source.name)
         vm.onQueryChange("mar")

@@ -31,18 +31,18 @@ class CheckVoiceDataClassifyTest {
     )
 
     private val pocket = PocketVoiceCatalog.ENGINE
-    private val mary = voice(PocketVoiceCatalog.voiceId("mary"), pocket, "en-US")
+    private val kathleen = voice(PocketVoiceCatalog.voiceId("kathleen"), pocket, "en-US")
     private val alba = voice(PocketVoiceCatalog.voiceId("alba"), pocket, "en-US")
 
-    /** English Pocket installed with only Mary's voice file. */
-    private val maryOnDisk: (String) -> Collection<String> = { if (it == pocket) listOf("mary") else emptyList() }
+    /** English Pocket installed with only Kathleen's voice file. */
+    private val kathleenOnDisk: (String) -> Collection<String> = { if (it == pocket) listOf("kathleen") else emptyList() }
 
     @Test
     fun `voices of installed engines are available`() {
         val (available, unavailable) = CheckVoiceDataActivity.classifyVoices(
-            listOf(mary, alba),
+            listOf(kathleen, alba),
             isEngineInstalled = { it == pocket },
-            installedPocketVoices = maryOnDisk,
+            installedPocketVoices = kathleenOnDisk,
             installedVitsPacks = { emptyList() },
         )
         assertEquals(listOf("eng-USA"), available)
@@ -52,7 +52,7 @@ class CheckVoiceDataClassifyTest {
     @Test
     fun `nothing installed reports english as unavailable baseline`() {
         val (available, unavailable) = CheckVoiceDataActivity.classifyVoices(
-            listOf(mary),
+            listOf(kathleen),
             isEngineInstalled = { false },
             installedPocketVoices = { emptyList() },
             installedVitsPacks = { emptyList() },
@@ -63,16 +63,16 @@ class CheckVoiceDataClassifyTest {
 
     @Test
     fun `available wins even when an unavailable voice reported the language first`() {
-        // Alba (no voice file) reports en-US before Mary (on disk);
+        // Alba (no voice file) reports en-US before Kathleen (on disk);
         // eng-USA must still land in available only.
         val (available, unavailable) = CheckVoiceDataActivity.classifyVoices(
             listOf(
                 alba,
                 voice("pocket-tts-fr:siwis", "pocket-tts-fr", "fr-FR"),
-                mary,
+                kathleen,
             ),
             isEngineInstalled = { it == pocket },
-            installedPocketVoices = maryOnDisk,
+            installedPocketVoices = kathleenOnDisk,
             installedVitsPacks = { emptyList() },
         )
         assertEquals(listOf("eng-USA"), available)
@@ -96,9 +96,9 @@ class CheckVoiceDataClassifyTest {
     @Test
     fun `unparseable language codes are dropped`() {
         val (available, unavailable) = CheckVoiceDataActivity.classifyVoices(
-            listOf(mary.copy(languageCode = "xx-YY")),
+            listOf(kathleen.copy(languageCode = "xx-YY")),
             isEngineInstalled = { it == pocket },
-            installedPocketVoices = maryOnDisk,
+            installedPocketVoices = kathleenOnDisk,
             installedVitsPacks = { emptyList() },
         )
         assertEquals(emptyList<String>(), available)
@@ -119,7 +119,7 @@ class CheckVoiceDataClassifyTest {
     @Test
     fun `a hidden language is in neither list, even with its pack installed`() {
         val (available, unavailable) = CheckVoiceDataActivity.classifyVoices(
-            listOf(mary, chaowen),
+            listOf(kathleen, chaowen),
             isEngineInstalled = { false },
             installedPocketVoices = { emptyList() },
             installedVitsPacks = { listOf(chaowenPack) },
@@ -132,9 +132,9 @@ class CheckVoiceDataClassifyTest {
     fun `Pocket Hindi's voices put Hindi in neither list`() {
         val rasa = voice(PocketLanguages.HINDI.voiceId("rasa_female"), PocketLanguages.HINDI.engine, "hi-IN")
         val (available, unavailable) = CheckVoiceDataActivity.classifyVoices(
-            listOf(mary, rasa),
+            listOf(kathleen, rasa),
             isEngineInstalled = { true },
-            installedPocketVoices = { listOf("mary", "rasa_female") },
+            installedPocketVoices = { listOf("kathleen", "rasa_female") },
             installedVitsPacks = { emptyList() },
         )
         assertFalse("hin-IND" in available || "hin-IND" in unavailable)
@@ -174,7 +174,7 @@ class CheckVoiceDataClassifyTest {
     fun `only the Pocket voices on disk are advertised`() {
         // A v21 download: five voice files, two of them (alba, javert) among
         // today's offered seven; the VCTK three are no longer offered (#160).
-        // Mary isn't there, so offering her would speak with Alba.
+        // Kathleen isn't there, so offering her would speak with Alba.
         val v21 = listOf("alba", "azelma", "eponine", "fantine", "javert")
         val advertised = MarmaladeTtsService.advertisableVoices(
             PocketVoiceCatalog.voices,

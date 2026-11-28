@@ -26,7 +26,7 @@ class NarratorPreparerTest {
     )
 
     /** An English Pocket alias on auto-detect. */
-    private val mary = ResolvedVoice(
+    private val defaultVoice = ResolvedVoice(
         engine = PocketVoiceCatalog.ENGINE,
         voiceId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
         effectBlocks = emptyList(),
@@ -49,7 +49,7 @@ class NarratorPreparerTest {
 
     @Test
     fun `an English paragraph keeps the English rules, and no engine is handed a phonemization language`() = runBlocking {
-        val p = preparer.prepare("Marco Polo left at 9:30.", mary)
+        val p = preparer.prepare("Marco Polo left at 9:30.", defaultVoice)
 
         // No engine phonemizes through espeak since #235, so auto resolves to the voice's own.
         assertNull(p.phonemizationLanguage)

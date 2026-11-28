@@ -43,8 +43,8 @@ class VoicesTest(unittest.TestCase):
         cls.latents = json.loads((VL / "latents.json").read_text())
         cls.langs = P.language_blocks((P.KOTLIN / "data/PocketLanguages.kt").read_text())
         names = P.shared_names((P.KOTLIN / "data/VoiceLibraryData.kt").read_text())
-        manifests = {"mary": {"status": "ready", "gender": "female", "accent": "en", "licence": "CC0 1.0"},
-                     "stephen": {"status": "blocked", "status_note": "Ruled out by Max", "gender": "male", "licence": "CC0 1.0"},
+        manifests = {"kathleen": {"status": "ready", "gender": "female", "accent": "en", "licence": "CC0 1.0"},
+                     "ramone": {"status": "blocked", "status_note": "Ruled out by Max", "gender": "male", "licence": "CC0 1.0"},
                      "rita": {"status": "pending-max", "status_note": "review", "gender": "female",
                               "accent": "es-PE", "licence": "CC0 1.0"},
                      "javert": {"status": "blocked", "gender": "male", "licence": "CC BY-SA 4.0"},
@@ -55,22 +55,22 @@ class VoicesTest(unittest.TestCase):
     def test_every_voice_in_the_app_is_a_row_unless_its_licence_cant_ship(self):
         want = {v["key"] for v in self.library["voices"]} | set(self.config["kept"]) | set(self.config["withheld"])
         self.assertEqual(set(self.voices), want - {"javert", "nic"})   # BY-SA; NC via `license` (#254)
-        self.assertIn("stephen", self.voices)                     # blocked for another reason: stays (the lab marks it)
+        self.assertIn("ramone", self.voices)                      # blocked for another reason: stays (the lab marks it)
 
     def test_status(self):
-        self.assertEqual(self.voices["mary"]["status"], "clear")
+        self.assertEqual(self.voices["kathleen"]["status"], "clear")
         self.assertEqual(self.voices["rita"]["status"], "held")
         for k in self.config["withheld"]:
             self.assertEqual(self.voices[k]["status"], "withheld")
 
     def test_sound_source(self):
-        self.assertIsNotNone(self.voices["mary"]["latent"])
+        self.assertIsNotNone(self.voices["kathleen"]["latent"])
         self.assertIsNone(self.voices["jenny"]["latent"])        # withheld: no latent, rendered from its clip
         self.assertTrue(self.voices["jenny"]["renderable"])
         self.assertFalse(self.voices["rasa_female"]["renderable"])
 
     def test_missing_fields(self):
-        self.assertEqual(self.voices["mary"]["missing"], ["region"])
+        self.assertEqual(self.voices["kathleen"]["missing"], ["region"])
         self.assertEqual(self.voices["rita"]["region"], "PE")
         self.assertIn("gender", P.missing_fields({"gender": "unknown", "accent": "ne-NP", "region": "NP",
                                                   "licence": "CC0"}))
@@ -79,8 +79,8 @@ class VoicesTest(unittest.TestCase):
         engines = {e["id"]: e for e in P.build_engines()}
         off = lambda k, e: P.offered(self.voices[k], engines[e], self.config)
         # #259: only the engine of the language the clip is recorded in.
-        self.assertTrue(off("mary", "en"))
-        self.assertFalse(off("mary", "ja"))
+        self.assertTrue(off("kathleen", "en"))
+        self.assertFalse(off("kathleen", "ja"))
         self.assertTrue(off("rita", "es"))
         self.assertFalse(off("rita", "en"))
         self.assertTrue(off("kurage", "ja"))

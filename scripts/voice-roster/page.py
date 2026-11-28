@@ -420,10 +420,10 @@ def main():
     meta = (f"temperature <b>{p['temperature']}</b> (app default) · seed {p['seed']}<br>"
             f"{len(res['voices'])} voices · {len(res['engines'])} engines · {len(res['takes'])} takes<br>"
             f"repo {html.escape(str(p['repo_commit']))} · data-curator {html.escape(str(p['library_commit']))}")
-    # The one shared player starts on the reference voice's original clip (Stephen, else the first clip),
-    # so the page's media check decodes a real file.
+    # The one shared player starts on the reference voice's original clip (Alba, else the first clip;
+    # Stephen until he left the app in #269), so the page's media check decodes a real file.
     clips = {v["key"]: v["clip"]["sha256"] for v in res["voices"] if v.get("clip")}
-    sha = clips.get("stephen") or next(iter(clips.values()))
+    sha = clips.get("alba") or next(iter(clips.values()))
     first = f"voice-roster-lab/audio/ref-{sha[:20]}.opus"
     Path(sys.argv[2]).write_text(PAGE.replace("__META__", meta).replace("__FIRST_AUDIO__", first)
                                  .replace("__LICENCE_OUT__", json.dumps(gone)))
