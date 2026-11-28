@@ -1,5 +1,5 @@
 {
-  "_note": "Read by sync_library.py (#175). licences: the manifest's licence string -> the app's LicenseCatalog id and the short name the voice pickers show. exclude: ready voices the app can't ship yet, with the reason (the app must carry each voice's licence text). credit_overrides: picker credit lines that differ from the manifest's. featured: per speaker language, the voice that leads its natives (and so is the voice a plain request for the language gets); provisional until Max picks. retired: voices that left the library (a donor withdrew, or now excluded) -> the key that replaces them, or null (a man's voice only) for each engine's first man, else its default; the app deletes their rows and moves their aliases, and the sync refuses to drop a shipped voice that isn't listed here. kept: voices outside the library's ready set (sha256, clip_path on the build machine, language: the language the clip is recorded in, which the sync checks against the manifest; build_latents.py checks each clip's sha256 and ships its latent in the APK): Alba (pending Max) and #172's own voices; SharedVoices.kt holds the same. Like every voice, a kept voice is offered only by the engine of its clip's language (#259, SharedVoices.offers): Alba on English Pocket, the own voices on theirs. withheld (#203): voices that must not ship (key -> why), library or kept: build_latents.py writes no latent for them, pre_upload_check.py fails if one appears, LICENSES/pocket-voices.md leaves them out, and release-smoke refuses to run while the app still offers one (#205). The app keeps them in code (rows, retirements, fallbacks) until their follow-up replaces them, but no engine can speak them from a v35 download. accent_regions (#184): accent region (the BCP 47 region subtag, data-curator's convention: a non-native accent is the language plus the speaker's home region, so ramone's en-DE is English with a German accent) -> first the language whose engines list such a speaker right after their natives, then the other languages native to that region, whose speakers keep their usual place (gl-ES stays a Galician speaker on Spanish Pocket; en-IN is English with an Indian accent, so it sits after Hindi's natives). A region not listed places no one. recording_overrides (#187): a voice pinned to a recording other than the one its data-curator manifest names (key -> clip_path, sha256, duration_s, note), e.g. a donor's plain clip where the manifest now names the enhanced one, or a trimmed cut; the sync ships the pinned file in its place. Empty: every voice ships the library's recording. attribution_table (#203): data-curator's redistribution table (a path in its repo, read at HEAD); every shipped voice's row gives its public source link and the change note the licence screen and LICENSES/pocket-voices.md show. held (#256): voices the app ships that data-curator no longer marks ready (pending-max after its strict consent pass, or blocked) -> status (data-curator's, checked: when it changes, the sync stops so the entry is updated or the voice retired) and reason; the sync keeps shipping them from their manifests until Max rules (no consent.json entry needed), and pre_upload_check.py names them instead of failing. Only a shipped voice can be held. add (#256): voice keys to add to what the app ships; each must be ready at data-curator, not excluded or withheld, under a licence config.json maps and licences.py allows, with a consent.json entry and a redistribution-table row, or the sync stops and lists why (--dry-run lists them and goes on). A ready voice that is neither shipped nor in add is left out; keys already shipped may stay listed.",
+  "_note": "Read by sync_library.py (#175). licences: the manifest's licence string -> the app's LicenseCatalog id and the short name the voice pickers show. exclude: ready voices the app can't ship yet, with the reason (the app must carry each voice's licence text). credit_overrides: picker credit lines that differ from the manifest's. featured: per speaker language, the voice that leads its natives (and so is the voice a plain request for the language gets); provisional until Max picks. retired: voices that left the library (a donor withdrew, or now excluded) -> the key that replaces them, or null (a man's voice only) for each engine's first man, else its default; the app deletes their rows and moves their aliases, and the sync refuses to drop a shipped voice that isn't listed here. kept: voices outside the library's ready set (sha256, clip_path on the build machine, language: the language the clip is recorded in, which the sync checks against the manifest; build_latents.py checks each clip's sha256 and ships its latent in the APK): Alba (pending Max) and #172's own voices; SharedVoices.kt holds the same. Like every voice, a kept voice is offered only by the engine of its clip's language (#259, SharedVoices.offers): Alba on English Pocket, the own voices on theirs. withheld (#203, #274): voices that must not ship (key -> why), library or kept, one switch each: build_latents.py writes no latent for them, pre_upload_check.py fails if one appears, LICENSES/pocket-voices.md leaves them out, the sync lists them as VoiceLibraryData.withheld, which no engine offers (SharedVoices.offers: start-up moves what named one, like any voice its engine stopped offering), and release-smoke refuses to run while the app still offers one. They stay in code (library.json, the generated rows' data, credits' notices) so clearing one is a data flip: drop the entry (and its held one), resync, rebuild the latents. Every held voice, and every kept voice data-curator doesn't mark ready, must be withheld (Max, 2026-11-27: a release carries only the voices he has cleared). accent_regions (#184): accent region (the BCP 47 region subtag, data-curator's convention: a non-native accent is the language plus the speaker's home region, so ramone's en-DE is English with a German accent) -> first the language whose engines list such a speaker right after their natives, then the other languages native to that region, whose speakers keep their usual place (gl-ES stays a Galician speaker on Spanish Pocket; en-IN is English with an Indian accent, so it sits after Hindi's natives). A region not listed places no one. recording_overrides (#187): a voice pinned to a recording other than the one its data-curator manifest names (key -> clip_path, sha256, duration_s, note), e.g. a donor's plain clip where the manifest now names the enhanced one, or a trimmed cut; the sync ships the pinned file in its place. Empty: every voice ships the library's recording. attribution_table (#203): data-curator's redistribution table (a path in its repo, read at HEAD); every shipped voice's row gives its public source link and the change note the licence screen and LICENSES/pocket-voices.md show. held (#256, #274): library voices the app carries that data-curator doesn't mark ready (pending-max, or blocked) -> status (data-curator's, checked: when it changes, the sync stops so the entry is updated or the voice retired) and reason; the sync keeps them in the generated files from their manifests (no consent.json entry needed), each must also be withheld, so none is offered or has a latent until Max clears it, and pre_upload_check.py names them instead of failing. Only a voice the app already carries can be held. add (#256): voice keys to add to what the app ships; each must be ready at data-curator, not excluded or withheld, under a licence config.json maps and licences.py allows, with a consent.json entry and a redistribution-table row, or the sync stops and lists why (--dry-run lists them and goes on). A ready voice that is neither shipped nor in add is left out; keys already shipped may stay listed.",
   "licences": {
     "CC0 1.0": {
       "id": "CC0-1.0",
@@ -46,8 +46,7 @@
   ],
   "featured": {
     "de": "thorsten",
-    "fr": "estelle",
-    "pt": "edresson"
+    "fr": "estelle"
   },
   "accent_regions": {
     "DE": [
@@ -173,63 +172,71 @@
   "held": {
     "aiste": {
       "status": "pending-max",
-      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; out of the build until Max reviews it (Max, 2026-11-27 (#274): a release carries only the voices he has cleared; held voices leave the build, one switch each, and come back when he clears them.)"
     },
     "aurelie": {
       "status": "pending-max",
-      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; out of the build until Max reviews it (Max, 2026-11-27 (#274): a release carries only the voices he has cleared; held voices leave the build, one switch each, and come back when he clears them.)"
     },
     "cll": {
       "status": "pending-max",
-      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; out of the build until Max reviews it (Max, 2026-11-27 (#274): a release carries only the voices he has cleared; held voices leave the build, one switch each, and come back when he clears them.)"
+    },
+    "edresson": {
+      "status": "blocked",
+      "reason": "data-curator 2026-11-27 (Max, relayed): training bar only, not offered as a voice. Out of the build (Max, 2026-11-27 (#274): a release carries only the voices he has cleared; held voices leave the build, one switch each, and come back when he clears them.); retire it if it stays blocked."
     },
     "edvardas": {
       "status": "pending-max",
-      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; out of the build until Max reviews it (Max, 2026-11-27 (#274): a release carries only the voices he has cleared; held voices leave the build, one switch each, and come back when he clears them.)"
     },
     "iago": {
       "status": "pending-max",
-      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; out of the build until Max reviews it (Max, 2026-11-27 (#274): a release carries only the voices he has cleared; held voices leave the build, one switch each, and come back when he clears them.)"
     },
     "mic": {
       "status": "pending-max",
-      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; out of the build until Max reviews it (Max, 2026-11-27 (#274): a release carries only the voices he has cleared; held voices leave the build, one switch each, and come back when he clears them.)"
     },
     "nic": {
       "status": "pending-max",
-      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; out of the build until Max reviews it (Max, 2026-11-27 (#274): a release carries only the voices he has cleared; held voices leave the build, one switch each, and come back when he clears them.)"
     },
     "oleksa": {
       "status": "pending-max",
-      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; out of the build until Max reviews it (Max, 2026-11-27 (#274): a release carries only the voices he has cleared; held voices leave the build, one switch each, and come back when he clears them.)"
     },
     "regina": {
       "status": "pending-max",
-      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; out of the build until Max reviews it (Max, 2026-11-27 (#274): a release carries only the voices he has cleared; held voices leave the build, one switch each, and come back when he clears them.)"
     },
     "sabela": {
       "status": "pending-max",
-      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; out of the build until Max reviews it (Max, 2026-11-27 (#274): a release carries only the voices he has cleared; held voices leave the build, one switch each, and come back when he clears them.)"
     },
     "sharvard_f": {
       "status": "pending-max",
-      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; out of the build until Max reviews it (Max, 2026-11-27 (#274): a release carries only the voices he has cleared; held voices leave the build, one switch each, and come back when he clears them.)"
     },
     "sharvard_m": {
       "status": "pending-max",
-      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; out of the build until Max reviews it (Max, 2026-11-27 (#274): a release carries only the voices he has cleared; held voices leave the build, one switch each, and come back when he clears them.)"
+    },
+    "siwis": {
+      "status": "pending-max",
+      "reason": "data-curator 2026-11-27 (Max's two-bar decision, relayed): training bar only, not offered in 1.4.0, held for replication (O111 to Idiap). Kokoro's Siwis stays only as the screen-reader grace voice (ScreenReaderGrace), never selectable. Out of the build (Max, 2026-11-27 (#274): a release carries only the voices he has cleared; held voices leave the build, one switch each, and come back when he clears them.)"
     },
     "stoma_f": {
-      "status": "pending-max",
-      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+      "status": "blocked",
+      "reason": "data-curator 2026-11-27 (#196; Max: \"there is no research rule\"): a research corpus, base training only, never a shipped or replicated voice; recruitment and consent unpublished. Out of the build (Max, 2026-11-27 (#274): a release carries only the voices he has cleared; held voices leave the build, one switch each, and come back when he clears them.); retire it if it stays blocked."
     },
     "stoma_m": {
-      "status": "pending-max",
-      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+      "status": "blocked",
+      "reason": "data-curator 2026-11-27 (#196; Max: \"there is no research rule\"): a research corpus, base training only, never a shipped or replicated voice; recruitment and consent unpublished. Out of the build (Max, 2026-11-27 (#274): a release carries only the voices he has cleared; held voices leave the build, one switch each, and come back when he clears them.); retire it if it stays blocked."
     },
     "vladas": {
       "status": "pending-max",
-      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
+      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; out of the build until Max reviews it (Max, 2026-11-27 (#274): a release carries only the voices he has cleared; held voices leave the build, one switch each, and come back when he clears them.)"
     }
   },
   "add": [
@@ -282,10 +289,28 @@
     }
   },
   "withheld": {
+    "aiste": "pending-max at data-curator: out of the build until Max clears it (#274; why: config.json's held)",
+    "aurelie": "pending-max at data-curator: out of the build until Max clears it (#274; why: config.json's held)",
+    "cll": "pending-max at data-curator: out of the build until Max clears it (#274; why: config.json's held)",
+    "edresson": "blocked at data-curator: out of the build until Max clears it (#274; why: config.json's held)",
+    "edvardas": "pending-max at data-curator: out of the build until Max clears it (#274; why: config.json's held)",
+    "fm44": "pending-max at data-curator (held by Max 2026-11-27: ask him first, O192); a kept voice, so no held entry. Max, 2026-11-27 (#274): a release carries only the voices he has cleared; held voices leave the build, one switch each, and come back when he clears them.",
+    "iago": "pending-max at data-curator: out of the build until Max clears it (#274; why: config.json's held)",
+    "jenny": "custom licence terms, parked by Max 2026-11-14",
+    "mic": "pending-max at data-curator: out of the build until Max clears it (#274; why: config.json's held)",
+    "nic": "pending-max at data-curator: out of the build until Max clears it (#274; why: config.json's held)",
+    "oleksa": "pending-max at data-curator: out of the build until Max clears it (#274; why: config.json's held)",
     "rasa_female": "data-curator #86: the clip is Indic Tiny TTS's synthetic sample, not a Rasa recording; must not ship in any form, latents included (#200 replaces it)",
     "rasa_male": "data-curator #86: the clip is Indic Tiny TTS's synthetic sample, not a Rasa recording; must not ship in any form, latents included (#200 replaces it)",
-    "jenny": "custom licence terms, parked by Max 2026-11-14",
-    "ritsu": "custom licence terms, parked by Max 2026-11-14"
+    "regina": "pending-max at data-curator: out of the build until Max clears it (#274; why: config.json's held)",
+    "ritsu": "custom licence terms, parked by Max 2026-11-14",
+    "sabela": "pending-max at data-curator: out of the build until Max clears it (#274; why: config.json's held)",
+    "sharvard_f": "pending-max at data-curator: out of the build until Max clears it (#274; why: config.json's held)",
+    "sharvard_m": "pending-max at data-curator: out of the build until Max clears it (#274; why: config.json's held)",
+    "siwis": "pending-max at data-curator: out of the build until Max clears it (#274; why: config.json's held)",
+    "stoma_f": "blocked at data-curator: out of the build until Max clears it (#274; why: config.json's held)",
+    "stoma_m": "blocked at data-curator: out of the build until Max clears it (#274; why: config.json's held)",
+    "vladas": "pending-max at data-curator: out of the build until Max clears it (#274; why: config.json's held)"
   },
   "attribution_table": "research/apk-source-clip-redistribution-2026-11.md"
 }

@@ -26,7 +26,8 @@ class VoiceForLanguageTest {
 
     // English is Pocket's since Kokoro's English voices retired (#171).
     private val heart = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("kathleen") }
-    private val emma = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("jenny") }
+    // A second English voice (Jenny until #274 withheld her).
+    private val emma = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("ramone") }
         .copy(languageCode = "en-GB")
     // Mandarin is the VITS Chaowen pack's since Kokoro's Mandarin retired (#171,
     // #173); a second Mandarin voice, for the tests that need two, is made up.

@@ -26,7 +26,8 @@ the voice isn't recorded in that engine's language, or because the language
 offers only some of its voices for now (#261, PocketLanguages.ONLY_VOICE_KEYS;
 both the app's SharedVoices.offers), or because the language is hidden for now
 (#264, HiddenLanguages.kt: Hindi, Chinese's Chaowen), or because the voice left
-the app (#269, scripts/voice-library/config.json `retired`: Mary, Stephen), and nothing else: every other file and manifest row
+the app (#269, scripts/voice-library/config.json `retired`: Mary, Stephen), or because it is withheld from the build
+(#274, config.json `withheld`: the voices Max hasn't cleared, which no engine offers), and nothing else: every other file and manifest row
 stays byte for byte, so a removal needs no emulator. It reads each voice's
 language from scripts/voice-library/library.json and config.json's `kept`,
 and stops on a Pocket voice it has no language for. Standard library only.
@@ -389,6 +390,7 @@ def prune(args, cfg):
     if json.dumps(manifest, ensure_ascii=False, indent=1) + "\n" != text:
         sys.exit(f"{path} isn't in encode's layout: rewriting it would change more than the dropped rows")
     drop = left_the_app(manifest["samples"], retired_keys())
+    drop += [v for v in withheld(manifest["samples"]) if v not in drop]
     drop += off_language([v for v in manifest["samples"] if v not in drop], clip_languages(), only_voice_keys())
     hidden, packs = hidden_languages.codes(REPO), hidden_languages.pack_languages(REPO)
     drop += [v for v in manifest["samples"] if v not in drop and hidden_languages.hides_voice(v, hidden, packs)]
@@ -398,7 +400,7 @@ def prune(args, cfg):
         if not any(d.iterdir()):
             d.rmdir()
     path.write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n")
-    print(f"dropped {len(drop)} samples of voices their engine no longer offers or that left the app; {len(manifest['samples'])} left")
+    print(f"dropped {len(drop)} samples of voices their engine no longer offers, that are withheld or that left the app; {len(manifest['samples'])} left")
 
 
 def wav_name(opus_file):

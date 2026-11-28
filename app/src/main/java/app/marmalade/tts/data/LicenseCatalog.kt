@@ -611,14 +611,15 @@ object LicenseCatalog {
             name = "Pocket TTS Japanese voices (CC-BY-4.0)", role = "Reference voice prompts",
             shipsIn = POCKET_VOICE_SHIPS_IN,
             licenseId = "CC-BY-4.0",
-            copyright = listOf(
+            copyright = listOfNotNull(
                 "黄琴まひろ・黄琴影 MANAコーパス読み上げ音声 (CV.黄鏡博人, れぷりかどーる, " +
                     "https://replicadoll.studio.site/) (Mahiro, Ei)",
                 "黄琴海月 ITAコーパス読み上げ音声 (CV.黄鏡博人, れぷりかどーる, " +
                     "https://replicadoll.studio.site/) (Kurage)",
-                "FM44 CORPUS by f-matano44 (https://gitlab.com/f-matano44/fm44-corpus) (FM44)",
+                // Withheld in 1.4.0 (#274: not cleared yet); the line comes back with the voice.
+                "FM44 CORPUS by f-matano44 (https://gitlab.com/f-matano44/fm44-corpus) (FM44)".takeIf { shipped("fm44") },
                 "松風 MANAコーパス読み上げ音声 (Matsukaze): CC BY, version not stated, taken as 4.0",
-            ) + voiceNoticeLines("kurage", "mahiro", "ei", "fm44", "matsukaze"),
+            ) + voiceNoticeLines(*listOf("kurage", "mahiro", "ei", "fm44", "matsukaze").filter(::shipped).toTypedArray()),
             note = "Each reference joins published readings, 11–14 seconds: Mahiro's, Ei's and Matsukaze's five or six of the " +
                 "MANA corpus's SETSUZOKU lines, levelled to -19 LUFS; Kurage's two ITA corpus recitation lines, not levelled.",
         ),
@@ -709,11 +710,13 @@ object LicenseCatalog {
      * ([voiceNoticeLines], #203). Jenny keeps her own entry above (bespoke
      * terms); Alba and #172's voices are written by hand above too, with the
      * same generated source lines (not Jenny's and Ritsu's: withheld since
-     * #203, their follow-up decides their entries). LICENSES/pocket-voices.md
+     * #203, their follow-up decides their entries). Withheld voices (#274:
+     * the ones Max hasn't cleared) ship no latent and get no line; a licence
+     * none of the shipped voices has gets no entry. LICENSES/pocket-voices.md
      * has the per-voice table.
      */
     private fun sharedVoiceComponents(): List<Component> =
-        SharedVoices.all.filter { it.licenseId != null && it.licenseId != "Custom attribution" }
+        SharedVoices.all.filter { shipped(it.key) && it.licenseId != null && it.licenseId != "Custom attribution" }
             .groupBy { it.licenseId!! }
             .map { (licenseId, voices) ->
                 Component(
@@ -746,6 +749,9 @@ object LicenseCatalog {
             "encoder; each Pocket language turns it into that language's voice embedding. A latent " +
             "or embedding decodes back to a recognisable copy of the recording, so it is under the " +
             "recording's licence."
+
+    /** False for a withheld voice ([VoiceLibraryData.withheld], #274): no latent of it ships, so it gets no credit. */
+    private fun shipped(key: String): Boolean = key !in VoiceLibraryData.withheld
 
     /** One line per voice: its public source, then the change made to its clip when there is one to note (#203). */
     private fun voiceNoticeLines(vararg keys: String): List<String> = keys.map { key ->

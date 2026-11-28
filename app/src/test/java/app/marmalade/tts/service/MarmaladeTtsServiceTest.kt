@@ -586,7 +586,7 @@ class MarmaladeTtsServiceTest {
             service.resolveSynthParams(newRequestWithVoice("hello", "pocket-tts-en-v2026_04:azelma")).voiceId,
         )
         assertEquals(
-            "pocket-tts-ja:fm44",
+            "pocket-tts-ja:matsukaze",   // Japanese's first man since #274 withheld FM44
             service.resolveSynthParams(newRequestWithVoice("hello", RetiredKokoro.voiceId("jm_kumo"))).voiceId,
         )
     }
@@ -775,7 +775,7 @@ class MarmaladeTtsServiceTest {
         // TTS picker to enumerate them through Settings → Languages → TTS.
         fakeDao.rows += PocketLanguages.FRENCH.voices.associateBy { it.id }
         assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(englishDefault))
-        assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(PocketLanguages.FRENCH.voiceId("siwis")))
+        assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(PocketLanguages.FRENCH.voiceId("estelle")))
         // Unknown engines (or junk) are rejected so the system falls back
         // to the language-level default rather than us silently swallowing
         // a bad voice request.
@@ -1161,7 +1161,7 @@ class MarmaladeTtsServiceTest {
     fun voiceList_everyDefaultIsListedAndEveryLocaleHasIso3Codes() {
         fakeVits.installedPacks = listOf(chaowenPack)
         installPocket(PocketLanguages.FRENCH.engine, PocketLanguages.ITALIAN.engine)
-        for (primary in listOf(null, chaowenVoiceId, PocketLanguages.FRENCH.voiceId("siwis"), SmallPocket.voiceId("alba"))) {
+        for (primary in listOf(null, chaowenVoiceId, PocketLanguages.FRENCH.voiceId("estelle"), SmallPocket.voiceId("alba"))) {
             if (primary != null) {
                 installPrimary(engine = primary.substringBefore(':'), voiceId = primary, phonemizationLanguage = null)
             }
@@ -1229,7 +1229,7 @@ class MarmaladeTtsServiceTest {
         // voice installed: the voice is untouched, and Pocket, with no espeak
         // in its path, gets no phonemization language.
         installPocket(PocketLanguages.PORTUGUESE.engine)
-        val voice = PocketLanguages.PORTUGUESE.voiceId("edresson")
+        val voice = PocketLanguages.PORTUGUESE.voiceId("cadu")
         installPrimary(engine = PocketLanguages.PORTUGUESE.engine, voiceId = voice, phonemizationLanguage = "auto")
 
         val params = resolve(SynthesisRequest("Votre téléchargement est terminé et le fichier est prêt.", Bundle()))

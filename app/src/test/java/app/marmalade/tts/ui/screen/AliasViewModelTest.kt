@@ -848,7 +848,7 @@ class AliasViewModelTest {
         assertEquals(SentencePause.NATURAL, vm.editorState.first().sentencePause)
         vm.onEditorNameChange("bedtime")
         vm.onEditorEngineChange(PocketLanguages.FRENCH.engine)
-        vm.onEditorVoiceChange(PocketLanguages.FRENCH.voiceId("siwis"))
+        vm.onEditorVoiceChange(PocketLanguages.FRENCH.voiceId("estelle"))
         vm.onEditorSentencePauseChange(SentencePause.LONG)
 
         assertTrue(vm.save())

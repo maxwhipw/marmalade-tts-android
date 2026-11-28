@@ -57,7 +57,7 @@ class PocketLanguagesTest {
     fun `each language's default is its featured voice, else its first in rank order (#259's interim, until #205)`() {
         assertEquals(
             mapOf(
-                "de" to "thorsten", "fr" to "estelle", "es" to "rita", "pt" to "edresson", "it" to "paola",
+                "de" to "thorsten", "fr" to "estelle", "es" to "rita", "pt" to "cadu", "it" to "paola",
                 "nl" to "alex", "hi" to "rasa_female", "ja" to "mahiro",
             ),
             PocketLanguages.all.associate { it.code to it.defaultVoiceKey },
@@ -80,16 +80,16 @@ class PocketLanguagesTest {
     @Test
     fun `a voice an engine can't speak falls back to its own voice of the same gender, else its default (#259)`() {
         // English's defaults by gender (Max, 2026-11-27, #269): women Kathleen, men Alba.
-        assertEquals(listOf("kathleen", "jenny"), PocketLanguages.fallbackKeysFor(PocketVoiceCatalog.ENGINE, "female"))
+        assertEquals(listOf("kathleen"), PocketLanguages.fallbackKeysFor(PocketVoiceCatalog.ENGINE, "female"))   // Jenny is withheld
         assertEquals(listOf("alba", "javert", "ramone"), PocketLanguages.fallbackKeysFor(PocketVoiceCatalog.ENGINE, "male"))
         // Japanese's default, Mahiro (Max, #205), leads its women.
         assertEquals("mahiro", PocketLanguages.fallbackKeysFor(PocketLanguages.JAPANESE.engine, "female").first())
-        assertEquals("fm44", PocketLanguages.fallbackKeysFor(PocketLanguages.JAPANESE.engine, "male").first())
+        assertEquals(listOf("matsukaze"), PocketLanguages.fallbackKeysFor(PocketLanguages.JAPANESE.engine, "male"))   // FM44 is withheld (#274)
         // German offers only Thorsten in 1.4.0 (#261): no woman, so its default.
         assertEquals(listOf("thorsten"), PocketLanguages.fallbackKeysFor(PocketLanguages.GERMAN.engine, "female"))
         assertEquals(listOf("thorsten"), PocketLanguages.fallbackKeysFor(PocketLanguages.GERMAN.engine, "male"))
-        // Portuguese has no woman, Italian no man: the default, for now.
-        assertEquals(listOf("edresson"), PocketLanguages.fallbackKeysFor(PocketLanguages.PORTUGUESE.engine, "female"))
+        // Portuguese has no woman, Italian no man: the default, for now (Portuguese: Cadu since #274 withheld Edresson).
+        assertEquals(listOf("cadu"), PocketLanguages.fallbackKeysFor(PocketLanguages.PORTUGUESE.engine, "female"))
         assertEquals(listOf("paola"), PocketLanguages.fallbackKeysFor(PocketLanguages.ITALIAN.engine, "male"))
         // An unknown gender takes the default.
         assertEquals(listOf("alex"), PocketLanguages.fallbackKeysFor(PocketLanguages.DUTCH.engine, null))
@@ -131,14 +131,17 @@ class PocketLanguagesTest {
 
     @Test
     fun `Hindi and Japanese lead with their own consented voices, with their own credits`() {
-        // The ids #171's Kokoro retirements point at: never rename a key.
+        // The ids #171's Kokoro retirements point at: never rename a key. Withheld voices (#274: Ritsu,
+        // FM44) stay in code and come back with a data flip, but no engine offers them; Hindi's Rasa stays on
+        // hidden Hindi (#264), which nothing offers.
         assertEquals(
             listOf("pocket-tts-hi:rasa_female", "pocket-tts-hi:rasa_male"),
-            PocketLanguages.HINDI.voices.take(2).map { it.id },
+            PocketLanguages.HINDI.voices.map { it.id },
         )
+        assertEquals(listOf("mahiro", "kurage", "ei", "ritsu", "fm44", "matsukaze"), PocketLanguages.JAPANESE.ownVoices.map { it.key })
         assertEquals(
-            listOf("mahiro", "kurage", "ei", "ritsu", "fm44", "matsukaze").map { "pocket-tts-ja:$it" },
-            PocketLanguages.JAPANESE.voices.take(6).map { it.id },
+            listOf("mahiro", "kurage", "ei", "matsukaze").map { "pocket-tts-ja:$it" },
+            PocketLanguages.JAPANESE.voices.map { it.id },
         )
         assertEquals("pocket-tts-hi:rasa_female", PocketLanguages.HINDI.defaultVoiceId)
         assertEquals("pocket-tts-ja:mahiro", PocketLanguages.JAPANESE.defaultVoiceId)
@@ -148,13 +151,14 @@ class PocketLanguagesTest {
             // No VCTK retirements: they never had them.
             assertEquals(emptyMap<String, String>(), language.retiredVoices)
             assertEquals(language.defaultVoiceKey, PocketLanguages.defaultVoiceKeyFor(language.engine))
-            for (own in language.ownVoices) {
+            val notOffered = if (language.code in HiddenLanguages.CODES) emptySet() else VoiceLibraryData.withheld
+            for (own in language.ownVoices.filter { it.key !in notOffered }) {
                 val voice = language.voices.single { it.id == language.voiceId(own.key) }
                 assertNotNull(voice.id, VoiceCredits.forVoice(voice)?.source)
                 assertEquals(own.displayName, voice.displayName)
             }
             // Only their own (#259): no library voice, not Alba, not the other language's.
-            assertEquals(language.ownVoices.map { it.key }, language.voiceKeys)
+            assertEquals(language.ownVoices.map { it.key } - notOffered, language.voiceKeys)
             assertFalse("alba" in language.voiceKeys)
         }
         assertFalse("kurage" in PocketLanguages.HINDI.voiceKeys)

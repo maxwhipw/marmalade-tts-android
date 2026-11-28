@@ -48,10 +48,12 @@ object RetiredKokoro {
 
     /**
      * The voices that are the same person on Pocket: they go to themselves, not
-     * to their language's default (French Siwis; Kokoro German's Thorsten).
+     * to their language's default (Kokoro German's Thorsten). French Siwis did
+     * until #274: Pocket French's Siwis is withheld (Max hasn't cleared her as
+     * a voice, 2026-11-27), so `ff_siwis` goes by the gender rule, to French's
+     * first woman (Estelle, its default), outside the grace period.
      */
     private val SAME_SPEAKER: Map<String, String> = mapOf(
-        "ff_siwis" to PocketLanguages.FRENCH.voiceId("siwis"),
         "$GERMAN_ENGINE:thorsten" to PocketLanguages.GERMAN.voiceId("thorsten"),
     )
 
@@ -63,7 +65,7 @@ object RetiredKokoro {
      * default for the voice's gender ([genderRetirement]: English women
      * Kathleen, English men Alba; another language its first native of that
      * gender, else its default, so Japanese women Mahiro, Portuguese women
-     * Edresson until it has a woman). Two exceptions: the voices that are the
+     * Cadu until it has a woman). Two exceptions: the voices that are the
      * same person on Pocket ([SAME_SPEAKER]; no fallback, for the reason
      * [genderRetirement] has none), and Mandarin, every voice of
      * which goes to the VITS Chaowen pack, the one consented Mandarin voice

@@ -120,7 +120,8 @@ class SharedVoicesTest {
         assertEquals("$en:alba", retired["$en:gone_too"])
         // Null is for a man's voice (the sync checks): each engine's first man, not its default.
         assertEquals("$hi:rasa_male", retired["$hi:gone_too"])
-        assertEquals("$ja:fm44", retired["$ja:gone_too"])
+        // FM44 is withheld (#274): Japanese's first man is Matsukaze.
+        assertEquals("$ja:matsukaze", retired["$ja:gone_too"])
         assertEquals("$ja:kurage", retired["$ja:gone_ja"])
         assertEquals("kurage is Japanese's own; a woman's never Alba (#198)", "$en:kathleen", retired["$en:gone_ja"])
         assertEquals(3 * SharedVoices.engines.size, retired.size)
@@ -144,7 +145,11 @@ class SharedVoicesTest {
             val language = SharedVoices.languageOf(engine)
             // Except those its language holds back for now (#261: German offers only Thorsten).
             val only = PocketLanguages.ONLY_VOICE_KEYS[language]
-            val own = SharedVoices.all.filter { it.language == language && (only == null || it.key in only) }
+            // And withheld ones (#274: the voices Max hasn't cleared), which no engine offers but a hidden one (#264).
+            val own = SharedVoices.all.filter {
+                it.language == language && (only == null || it.key in only) &&
+                    (it.key !in VoiceLibraryData.withheld || language in HiddenLanguages.CODES)
+            }
             assertEquals(engine, own.map { it.key }.toSet(), keys(engine).toSet())
         }
         // Rita, a Spanish speaker, is Spanish Pocket's; Ramone, recorded in English with a German accent, English Pocket's.
@@ -160,7 +165,7 @@ class SharedVoicesTest {
     @Test
     fun `a voice whose language has no Pocket engine is offered nowhere, yet still credited`() {
         val spoken = SharedVoices.engines.map(SharedVoices::languageOf).toSet()
-        val nowhere = SharedVoices.all.filter { it.language !in spoken }
+        val nowhere = SharedVoices.all.filter { it.language !in spoken && it.key !in WITHHELD }
         assertTrue("main ships Bulgarian, Danish, … voices", nowhere.isNotEmpty())
         for (voice in nowhere) {
             assertTrue(voice.key, SharedVoices.engines.none { voice.key in keys(it) })
@@ -171,7 +176,7 @@ class SharedVoicesTest {
 
     @Test
     fun `English lists English speakers first, then its related languages in order, then the rest`() {
-        assertEquals(listOf("alba", "javert", "kathleen", "ramone", "jenny"), keys(PocketVoiceCatalog.ENGINE))
+        assertEquals(listOf("alba", "javert", "kathleen", "ramone"), keys(PocketVoiceCatalog.ENGINE))   // Jenny is withheld
         val en = everyVoice(PocketVoiceCatalog.ENGINE)
         assertEquals(listOf("alba", "javert", "kathleen", "ramone", "jenny"), en.take(5))
         assertGroups(en, "en", VoiceLibraryData.relatedLanguages.getValue("en"))
@@ -190,7 +195,9 @@ class SharedVoicesTest {
     fun `each language's featured voice leads its natives`() {
         assertEquals("estelle", keys(PocketLanguages.FRENCH.engine).first())
         assertEquals("thorsten", keys(PocketLanguages.GERMAN.engine).first())
-        assertEquals("edresson", keys(PocketLanguages.PORTUGUESE.engine).first())
+        // Portuguese features no one since #274 withheld Edresson: its first in rank order.
+        assertNull(VoiceLibraryData.featured["pt"])
+        assertEquals("cadu", keys(PocketLanguages.PORTUGUESE.engine).first())
         for (language in PocketLanguages.all) {
             assertGroups(everyVoice(language.engine), language.code, VoiceLibraryData.relatedLanguages[language.code].orEmpty())
         }
@@ -246,8 +253,10 @@ class SharedVoicesTest {
 
     @Test
     fun `Hindi and Japanese offer their own voices only`() {
+        // Ritsu and FM44 are withheld (#205, #274): in code, offered nowhere. Rasa too (#200), but Hindi is
+        // hidden (#264), so its engine keeps them for the not-installed answer and no list offers them.
         assertEquals(listOf("rasa_female", "rasa_male"), keys(PocketLanguages.HINDI.engine))
-        assertEquals(listOf("mahiro", "kurage", "ei", "ritsu", "fm44", "matsukaze"), keys(PocketLanguages.JAPANESE.engine))
+        assertEquals(listOf("mahiro", "kurage", "ei", "matsukaze"), keys(PocketLanguages.JAPANESE.engine))
         assertFalse(SharedVoices.isShared("kurage"))
         assertFalse("kurage" in keys(PocketVoiceCatalog.ENGINE))
     }
@@ -255,9 +264,9 @@ class SharedVoicesTest {
     @Test
     fun `HINDI HAS NO SPEAKABLE VOICE on this build (#259, #200)`() {
         // Hindi offers only its two Rasa voices, and both are withheld (no latent, data-curator #86),
-        // so Pocket Hindi can't speak at all until #200/#256 bring the SYSPIN Hindi voices. release-smoke
-        // already refuses a build that offers a withheld voice; this says why in plain words. When Hindi
-        // gets a voice this fails: update it then.
+        // so Pocket Hindi can't speak at all until #200/#256 bring the SYSPIN Hindi voices; Hindi is hidden
+        // meanwhile (#264), the one engine that keeps a withheld voice (#274). When Hindi gets a voice this
+        // fails: update it then.
         val speakable = keys(PocketLanguages.HINDI.engine).filter { it in PocketVoiceLatentsData.voices }
         assertEquals("Pocket Hindi's speakable voices", emptyList<String>(), speakable)
         assertTrue(keys(PocketLanguages.HINDI.engine).all { it in WITHHELD })
@@ -283,7 +292,7 @@ class SharedVoicesTest {
         assertEquals("$de:thorsten", retired["$de:alba"])
         assertEquals("$de:thorsten", retired["$de:ramone"])
         // No woman on Portuguese, no man on Italian: the engine's default.
-        assertEquals("$pt:edresson", retired["$pt:rita"])
+        assertEquals("$pt:cadu", retired["$pt:rita"])
         assertEquals("$italian:paola", retired["$italian:javert"])
         // Every voice an engine doesn't offer, and only those, onto a voice it offers.
         for (engine in SharedVoices.engines) {

@@ -488,8 +488,12 @@ class ScreenReaderGraceTest {
         assertEquals(ScreenReaderGrace.Start(setOf(bella), emptyMap()), next)
         assertEquals(setOf(bella), ScreenReaderGrace.read(files))
         assertFalse(File(files, ScreenReaderGrace.SIWIS_LANGUAGES_FILE).exists())
-        // Start-up's retirements move her alias to Pocket French's Siwis, as for any Kokoro user.
+        // Start-up's retirements move her alias as for any Kokoro user: to French's first woman, since
+        // Pocket French's Siwis is withheld (#274), never onto Pocket's Siwis.
         assertTrue(siwis in movableRetirements)
+        assertEquals(PocketLanguages.FRENCH.voiceId(PocketLanguages.fallbackKeysFor(PocketLanguages.FRENCH.engine, "female").first()),
+            RetiredKokoro.retirements.getValue(siwis).target)
+        assertFalse(RetiredKokoro.retirements.getValue(siwis).target == PocketLanguages.FRENCH.voiceId("siwis"))
         assertFalse(ScreenReaderGrace.isKept(files, siwis, siwisCleared = false))
         assertTrue(isRetiredOnDisk(siwis, files, siwisCleared = false))
         assertEquals(RetiredKokoro.retirements.getValue(siwis).target, liveVoiceId(siwis, files, siwisCleared = false))

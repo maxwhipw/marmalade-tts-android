@@ -68,7 +68,7 @@ class CheckVoiceDataClassifyTest {
         val (available, unavailable) = CheckVoiceDataActivity.classifyVoices(
             listOf(
                 alba,
-                voice("pocket-tts-fr:siwis", "pocket-tts-fr", "fr-FR"),
+                voice("pocket-tts-fr:estelle", "pocket-tts-fr", "fr-FR"),
                 kathleen,
             ),
             isEngineInstalled = { it == pocket },
