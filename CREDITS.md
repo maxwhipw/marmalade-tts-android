@@ -16,8 +16,9 @@ voice's source, credit and licence is in
 the CC BY and Apache-2.0 voices require; the CC0 ones are
 thanked there too. The paragraphs below cover the voices that came before.
 
-The Pocket bundle holds 10 predefined reference voices, of which the app
-offers 7. Two sources carry
+The v27–v34 Pocket bundles hold 10 predefined reference voices, of which
+the app ships four (`alba`, `javert`, `rita`, `ramone`; `jenny` is withheld,
+`mary` and `stephen` left in #269). Two sources carry
 **CC-BY-4.0**, which requires attribution:
 
 - **VCTK Corpus** — `azelma`, `eponine`, `fantine` are derived from the
@@ -34,9 +35,10 @@ offers 7. Two sources carry
   Its custom licence requires the voice be called "Jenny", and where
   practical "Jenny (Dioco)": the app names it "Jenny (Dioco)".
 
-Five more (`javert`, `mary`, `rita`, `stephen`, `ramone`) come from the
-**Unmute Voice Donation Project** and are **CC0** — no attribution
-required, but the volunteers who donated their voices have our thanks.
+Three more (`javert`, `rita`, `ramone`) come from the **Unmute Voice
+Donation Project** and are **CC0** — no attribution required, but the
+volunteers who donated their voices have our thanks. (`mary` and `stephen`,
+from the same project, left the app in #269.)
 
 ### Pocket TTS Hindi and Japanese voices
 
@@ -48,8 +50,9 @@ voice owner who released it for speech synthesis (Hindi is not offered in
   **Rasa** (AI4Bharat, IIT Madras; https://huggingface.co/datasets/ai4bharat/Rasa),
   **CC-BY-4.0**. The reference clips are the published samples of **Indic
   Tiny TTS: Hindi** by **Sulabh Katiyar**, CC-BY-4.0.
-- **Japanese** — "Kurage", "Mahiro" and "Ei": **黄琴海月・黄琴まひろ・黄琴影
-  MANAコーパス読み上げ音声** (CV.黄鏡博人, れぷりかどーる), CC-BY-4.0.
+- **Japanese** — "Mahiro" and "Ei": **黄琴まひろ・黄琴影 MANAコーパス読み上げ音声**
+  (CV.黄鏡博人, れぷりかどーる), CC-BY-4.0. "Kurage": **黄琴海月
+  ITAコーパス読み上げ音声** (CV.黄鏡博人, れぷりかどーる), CC-BY-4.0.
   "FM44": **FM44 CORPUS** by **f-matano44**, CC-BY-4.0. "Matsukaze": **松風**'s
   MANA corpus readings, CC-BY. "Ritsu": **波音リツ** by **カノン** (Canon),
   whose terms need no credit; thank you all the same.

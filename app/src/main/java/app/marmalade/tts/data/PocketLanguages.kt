@@ -158,7 +158,7 @@ object PocketLanguages {
     val JAPANESE = PocketLanguage(
         "ja", "pocket-tts-ja", "ja-JP", "japanese",
         ownVoices = listOf(
-            PocketOwnVoice("kurage", "Kurage", "female", VoiceCredit(source = "黄琴海月 (CV.黄鏡博人)", license = "CC BY 4.0"), "3cc1f4c01eebc295fbeb3d784526f7ac939f2bb4c875e568923b157727fcdc68"),
+            PocketOwnVoice("kurage", "Kurage", "female", VoiceCredit(source = "黄琴海月 (CV.黄鏡博人)", license = "CC BY 4.0"), "65918105dc264fb16ab5eac041b3ec0e94fa4c80bcdadbc43dfc84890949f09c"),
             PocketOwnVoice("mahiro", "Mahiro", "female", VoiceCredit(source = "黄琴まひろ (CV.黄鏡博人)", license = "CC BY 4.0"), "b86cb70283572960eb8f58dc576521a4e78464802aff1743e7640222793b6979"),
             PocketOwnVoice("ei", "Ei", "female", VoiceCredit(source = "黄琴影 (CV.黄鏡博人)", license = "CC BY 4.0"), "bee2ff2a9b1718c162ab7e1606b6db0273748a9e8dc3f370f0ec5fbd5e305b0f"),
             PocketOwnVoice("ritsu", "Ritsu", "female", VoiceCredit(source = "カノン (波音リツ)"), "4a8b1ceb8e7d6d4d40f0d778e6609fdeff5489a353201dba1326ed2152181364"),

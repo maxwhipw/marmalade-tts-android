@@ -32,7 +32,8 @@
   },
   "exclude": {
     "lwazi2_xh": "licence unclear: the bundled LICENSE.txt says CC BY 3.0, the repository label CC BY 2.5 ZA; needs one licence text",
-    "iiit_mal_abi": "custom MIT-style IIIT Hyderabad licence: its exact text isn't in the app yet"
+    "iiit_mal_abi": "custom MIT-style IIIT Hyderabad licence: its exact text isn't in the app yet",
+    "stephen": "Max, 2026-11-27 (#269): leaves the app; English men default to Alba (retired: stephen -> each engine's default)"
   },
   "credit_overrides": {
     "jenny": {
@@ -165,7 +166,10 @@
       "zh"
     ]
   },
-  "retired": {},
+  "retired": {
+    "mary": "kathleen",
+    "stephen": null
+  },
   "held": {
     "aiste": {
       "status": "pending-max",
@@ -186,14 +190,6 @@
     "iago": {
       "status": "pending-max",
       "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
-    },
-    "jenny": {
-      "status": "pending-max",
-      "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
-    },
-    "mary": {
-      "status": "blocked",
-      "reason": "data-curator d6e4304: held: ruled out by Max, 2026-11-18. Max HAS ruled; still shipped because the app routes to her (English women's fallback, the VCTK and Kokoro women's retirements), so retiring her needs a replacement chosen first (#256 report)."
     },
     "mic": {
       "status": "pending-max",
@@ -236,15 +232,10 @@
       "reason": "data-curator's strict consent pass (db50e14, Max 2026-11-15: \"Explicit consent only, I may approve some of the datasets before but I need to review them\"): the speaker's own words or signed terms don't explicitly name voice reproduction. Shipped before the pass; stays until Max reviews it (Max, 2026-11-16: held voices stay in the app until he rules)."
     }
   },
-  "add": [],
-  "recording_overrides": {
-    "thorsten": {
-      "clip_path": "build-host:~/datasets/voice/thorsten-thorsten-voice/refs/thorsten.wav",
-      "sha256": "2365427b59a7a67c28fb5793f0135d6178c0e9219d51acd3fd9d3e58031a9ac6",
-      "duration_s": 13.0,
-      "note": "#255: reference 5, Max's pick in the native voices lab (2026-11-21): two TV-44kHz-Full 2022.10 neutral lines (rows 44 + 657), 13.00 s, pinned in data-curator a3d5cf6 (the #237 clip, sha 3c63aff4..., is kept there as thorsten.prev.wav). Pinned here because main syncs the library at 4d8558e: a sync at data-curator HEAD would drop the voices its strict consent pass (db50e14) holds for Max's review, which stay in the app until he rules."
-    }
-  },
+  "add": [
+    "kathleen"
+  ],
+  "recording_overrides": {},
   "kept": {
     "alba": {
       "sha256": "46264e83cb99115c3d210260e029117566d9c64f20266d10daa78107759ede3e",
@@ -260,7 +251,7 @@
       "language": "hi"
     },
     "kurage": {
-      "sha256": "3cc1f4c01eebc295fbeb3d784526f7ac939f2bb4c875e568923b157727fcdc68",
+      "sha256": "65918105dc264fb16ab5eac041b3ec0e94fa4c80bcdadbc43dfc84890949f09c",
       "clip_path": "build-host:~/datasets/voice/replicadoll-kikoto-ita-mana-corpus/refs/kurage.wav",
       "language": "ja"
     },
