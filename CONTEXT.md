@@ -107,7 +107,14 @@ its entry here in the same change.
   `withheld` (key -> why): offered by no engine (`SharedVoices.offers`, via
   the generated `VoiceLibraryData.withheld`), no latent, no audition sample,
   no licence row. Every held voice is one; so are voices parked for other
-  reasons (Jenny, Ritsu, Hindi's Rasa).
+  reasons (Jenny, Ritsu, Hindi's Rasa), and every voice whose clone Max rated
+  "no" in the native-voices lab (#276), but three he cleared afterwards
+  (Kathleen, Kurage, Ei).
+- **Consent trail** (#276, Max 2026-11-27). Each shipped voice's link to the
+  data-curator record behind it: its `record` in data-curator's 1.4.0
+  release list, at a `ship` row (`VoiceLibraryData.consentRecords`), or a
+  documented exception in config.json's `consent_exceptions`. data-curator
+  curates the voices; the app ships exactly its list and judges no consent.
 - **Grace-period bridge.** Kokoro's Siwis in 1.4.0 (Max, 2026-11-27, option
   b): she keeps speaking for screen-reader users who already have Kokoro,
   and what already named her still resolves to her, but she is never offered

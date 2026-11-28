@@ -659,7 +659,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     in this build), but a woman's target never to a man's voice while the
     engine has a woman (`PocketLanguages.fallbackKeysFor`: the engine's own
     voices of that gender in its order, else its default; English: Kathleen,
-    Jenny withheld, instead of Alba; Portuguese has no woman yet, so its
+    Jenny withheld, instead of Alba; Spanish: Rita, Andrea withheld since #276; Portuguese has no woman yet, so its
     default, Cadu since #274 withheld Edresson, #259). On a language engine the VCTK three go to its first woman, not
     Kathleen, whom only English Pocket offers (#259). A library voice retiring to null takes each engine's
     default, so `sync_library.py` allows null only for a man's voice.
@@ -896,6 +896,39 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   resync, `build_latents.py` and the roster's gains on the build machine,
   render its sample. Portuguese's featured Edresson went, so its default is
   Cadu (first in rank).
+  **A clone Max rated "no" is withheld too** (#276, Max 2026-11-27: his
+  native-voices-lab ratings, `~/labs/_state/native-voices-lab.json`
+  `voices.<key>.clone`, are rulings): a96a, andrea, antoine_vala, breaking_1,
+  davefx, enrique, faber, flemishguy, javert, jeff, john_triguero,
+  richard_cuban, rony, tugao (latents 50 -> 36). Three rated "no" ship, the
+  documented exceptions in config.json's `_withheld_note`: Kathleen (rated on
+  an older clip; ref8 kept) and Kurage and Ei (rated on the stock Japanese
+  engine; cleared on the #154 fine-tune). Offered in 1.4.0: English Alba,
+  Kathleen, Ramone; German Thorsten; French Estelle, 2181, Erick, SSA;
+  Spanish Rita, Chujus, Manahen, Yesid, Zerocool; Portuguese Cadu; Italian
+  Paola; Dutch Alex, Nathalie, Pim, Ronnie; Japanese Mahiro, Kurage, Ei,
+  Matsukaze. So Spanish's only woman is Rita and its first man Chujus;
+  Dutch's men go to Ronnie; Japanese is the one language with a second
+  woman. `ClearedVoicesTest` pins the lists and targets. The latent golden
+  voices are alba, kurage, mahiro and matsukaze since then (Javert's rows,
+  and Hindi's projection only he fed, went; Mahiro's and Matsukaze's rows
+  are their v34 `.emb` values, which latent x projection matches to 1.5e-7).
+- **Consent trail** (#276, Max 2026-11-27: data-curator curates the voices;
+  the app makes no consent or clearance judgment): what ships is exactly
+  the `ship` rows of data-curator's release list (config.json's
+  `release_list`, `research/release-1.4.0-voices.tsv`, read at its HEAD) that
+  the app carries. `sync_library.py` stops on a shipped (not withheld)
+  library or kept voice without a ready manifest and a `ship` row, and
+  writes each one's `record` as `VoiceLibraryData.consentRecords`;
+  `ConsentTrailTest` checks every voice any engine offers, in either
+  flavour, has one, and that the trails are exactly the APK's latents.
+  config.json's `consent_exceptions` (key -> the trail in words) is for a
+  documented exception without a record; empty: Gaijin isn't in the app
+  yet, and when it lands its entry reads "Max's own recording (Max is the
+  speaker)" until data-curator's private record lands (also add its key to
+  `ConsentTrailTest.documentedExceptions`). data-curator's release list ships
+  far more voices than the app carries (165 English, Hindi's syspin_hi_m);
+  adding any is `add`'s job, with Max.
 - **Hidden languages** (#264, `data/HiddenLanguages.kt`, Max 2026-11-27):
   Hindi and Chinese are offered nowhere in 1.4.0, developer mode and both
   flavours included, one line each in `HiddenLanguages.CODES`. Choke points:
@@ -1106,7 +1139,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   hub, standard library) rewrites `latents.bin`, the Kotlin index and
   `latents.json` without them, copying every other latent byte for byte, so
   no encoder, download or build machine is needed; it refuses anything but a
-  removal and a golden voice, and with nothing to drop reproduces the
+  removal and a golden voice (alba, kurage, mahiro, matsukaze since #276), and with nothing to drop reproduces the
   committed files exactly (its test). `PocketVoiceGainData.kt` then loses
   those voices' rows and takes the new `LATENTS_SHA256`.
 - **Voice roster lab** (#225, `scripts/voice-roster/`, README there): every
