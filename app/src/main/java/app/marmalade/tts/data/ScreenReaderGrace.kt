@@ -9,6 +9,7 @@ import android.view.accessibility.AccessibilityManager
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.engine.EngineRegistry
 import app.marmalade.tts.engine.pocket.PocketVoiceFiles
+import app.marmalade.tts.lang.LangDetector
 import app.marmalade.tts.service.MarmaladeTtsService
 import app.marmalade.tts.service.TtsLocales
 import java.io.File
@@ -38,6 +39,16 @@ import java.util.Locale
  * empty file: decided, no grace (or it ended). A file is read synchronously
  * by the per-request paths ([isKept]: system TTS, the in-app resolver), the
  * same way they already stat engine files ([canSpeakOnDisk]).
+ *
+ * **Kokoro speaks only as Siwis** (#267, Max 2026-11-27). Of Kokoro's
+ * voices only `ff_siwis` has recorded-for-TTS consent (the CC BY SIWIS
+ * corpus); every other one is a copy Max's 2026-11-10 ruling bars. So a
+ * kept Kokoro voice is kept as [SIWIS] ([graceVoiceFor]): start-up moves
+ * the aliases and default voice on it there ([Start.moves]), and no other
+ * Kokoro voice is ever kept, advertised or spoken ([isKept]). Siwis is
+ * French; she reads the phone's language with Kokoro's phonemizer for it
+ * when Kokoro has one ([SIWIS_LANGUAGES], [siwisPhonemization]): accented,
+ * but not French phonemes for English words. Kitten users keep Kitten.
  *
  * **End.** Each start drops the kept voices nothing names any more; once
  * none is left the grace period is over, the normal retirements apply, and
@@ -75,6 +86,15 @@ object ScreenReaderGrace {
     /** At most one warning per this long (Max: every 10 minutes). */
     const val WARNING_INTERVAL_MS = 10 * 60_000L
 
+    /**
+     * Kokoro German's Thorsten (consented, CC0) moves to [SIWIS] like every
+     * other Kokoro voice (true: Max's rule as written, #267), or stays
+     * Thorsten (false). Kokoro German is a bundle of its own: with true, a
+     * user who has it but not Kokoro has no Siwis to move to and keeps
+     * nothing. Open question for Max.
+     */
+    const val KOKORO_GERMAN_MOVES_TO_SIWIS = true
+
     // -------------------------------------------------------------------------
 
     private const val TAG = "ScreenReaderGrace"
@@ -88,6 +108,57 @@ object ScreenReaderGrace {
             if (KOKORO_INCLUDED) listOf(KokoroDirectVoiceCatalog.ENGINE, KokoroGermanVoiceCatalog.ENGINE) else emptyList()
 
     private fun engineOf(voiceId: String) = voiceId.substringBefore(':', missingDelimiterValue = "")
+
+    /** Kokoro's one consented voice, the only Kokoro voice the grace period speaks (#267). */
+    val SIWIS: String = KokoroDirectVoiceCatalog.voiceId("ff_siwis")
+
+    /**
+     * The voice [voiceId] is kept as: [SIWIS] for every Kokoro voice (and
+     * Kokoro German's, with [KOKORO_GERMAN_MOVES_TO_SIWIS]), else itself.
+     */
+    fun graceVoiceFor(voiceId: String): String = when (engineOf(voiceId)) {
+        KokoroDirectVoiceCatalog.ENGINE -> SIWIS
+        KokoroGermanVoiceCatalog.ENGINE -> if (KOKORO_GERMAN_MOVES_TO_SIWIS) SIWIS else voiceId
+        else -> voiceId
+    }
+
+    /**
+     * The ISO-639-1 languages [SIWIS] reads with Kokoro's own phonemizer for
+     * them (the languages Kokoro spoke in 1.3.x, plus German from its
+     * partial-support tier, [LangDetector.espeakCodeFor]), minus the ones
+     * 1.4.0 hides ([HiddenLanguages]). System TTS offers her for each, so a
+     * screen reader in Italian still has a voice; any other language she
+     * reads with French phonemes.
+     */
+    val SIWIS_LANGUAGES: Set<String> =
+        setOf("en", "fr", "es", "it", "pt", "de", "ja", "hi", "zh") - HiddenLanguages.CODES
+
+    /** [SIWIS_LANGUAGES] as the BCP-47 tags system TTS lists, French first (her own). */
+    private val SIWIS_LANGUAGE_TAGS: List<String> =
+        listOf("fr-FR", "en-US", "es-ES", "it-IT", "pt-BR", "de-DE", "ja-JP", "hi-IN", "zh-CN")
+            .filter { it.substringBefore('-') in SIWIS_LANGUAGES }
+
+    /** The languages system TTS counts [voice] as speaking: [SIWIS]'s [SIWIS_LANGUAGES], else its own. */
+    fun languagesOf(voice: VoiceMeta): List<String> =
+        if (voice.id == SIWIS) SIWIS_LANGUAGE_TAGS else listOf(voice.languageCode)
+
+    /**
+     * [SIWIS] out of [advertised] for a request in [language] (ISO-639-1 or
+     * -3) she reads ([SIWIS_LANGUAGES]); null otherwise. System TTS's
+     * answer for a language no other on-device voice speaks
+     * ([MarmaladeTtsService.localeDefaultVoice]).
+     */
+    fun siwisFor(language: String?, advertised: List<VoiceMeta>): VoiceMeta? =
+        advertised.firstOrNull { it.id == SIWIS }
+            ?.takeIf { TtsLocales.toIso2Language(language)?.let { it in SIWIS_LANGUAGES } == true }
+
+    /**
+     * The espeak language [SIWIS] reads text in [language] (ISO-639-1) with:
+     * Kokoro's code for it when she reads it ([SIWIS_LANGUAGES]), null (her
+     * own French) for French and every other language.
+     */
+    fun siwisPhonemization(language: String): String? =
+        if (language == "fr" || language !in SIWIS_LANGUAGES) null else LangDetector.espeakCodeFor(language, null)
 
     /** True for a voice of one of [ENGINES]. */
     fun isGraceEngineVoice(voiceId: String): Boolean = engineOf(voiceId) in ENGINES
@@ -182,12 +253,14 @@ object ScreenReaderGrace {
 
     /**
      * The voices to keep, out of [referenced] (the voices an alias or the
-     * default voice names): a Kitten/Kokoro voice whose engine is still on
+     * default voice names): a Kitten/Kokoro voice whose engine, and the
+     * engine of the voice it is kept as ([graceVoiceFor]), are still on
      * disk ([engineOnDisk]) and whose language has no installed Pocket engine
      * ([pocketInstalled]; with [POCKET_FOR_VOICE_LANGUAGE] off, any Pocket
      * engine counts for every voice). Empty unless a screen reader is on
      * (and, with [ONLY_WHERE_MARMALADE_IS_DEFAULT_ENGINE], Marmalade is the
      * default engine). A voice not kept moves at the update like everyone's.
+     * The ids are the voices' own; [updateAtStart] maps them on.
      */
     fun decide(
         referenced: Set<String>,
@@ -199,7 +272,8 @@ object ScreenReaderGrace {
         if (ONLY_WHERE_MARMALADE_IS_DEFAULT_ENGINE && !phone.marmaladeIsDefaultEngine) return emptySet()
         val anyPocket by lazy { (listOf(PocketVoiceCatalog.ENGINE) + PocketLanguages.engineNames).any(pocketInstalled) }
         return referenced.filterTo(LinkedHashSet()) { voiceId ->
-            isGraceEngineVoice(voiceId) && engineOnDisk(engineOf(voiceId)) && run {
+            isGraceEngineVoice(voiceId) && engineOnDisk(engineOf(voiceId)) &&
+                engineOnDisk(engineOf(graceVoiceFor(voiceId))) && run {
                 if (!POCKET_FOR_VOICE_LANGUAGE) return@run !anyPocket
                 val pocket = languageOf(voiceId)?.let(::pocketEngineFor)
                 pocket == null || !pocketInstalled(pocket)
@@ -227,41 +301,64 @@ object ScreenReaderGrace {
     /**
      * Whether [voiceId] is a kept voice: what system TTS and the in-app
      * resolver ask per request ([liveVoiceId]). Before the first start has
-     * decided, a Kitten/Kokoro voice whose engine is on disk counts as kept,
-     * so a screen reader's first requests after the update, which can come
-     * before the decision, still speak; nothing is deleted before it either.
+     * decided, a Kitten voice or [SIWIS] whose engine is on disk counts as
+     * kept, so a screen reader's first requests after the update, which can
+     * come before the decision, still speak; nothing is deleted before it
+     * either. Any other Kokoro voice never is ([graceVoiceFor], #267).
      */
     fun isKept(filesDir: File, voiceId: String): Boolean {
-        if (!isGraceEngineVoice(voiceId)) return false
+        if (!isGraceEngineVoice(voiceId) || graceVoiceFor(voiceId) != voiceId) return false
         val kept = read(filesDir) ?: return File(filesDir, "engines/${engineOf(voiceId)}").isDirectory
         return voiceId in kept
     }
+
+    /**
+     * Whether [SIWIS] can be kept on this install: Kokoro is on disk and the
+     * grace period is undecided or keeps her. Start-up seeds her voice row
+     * then, which a 1.3.x database may lack.
+     */
+    fun siwisMayBeKept(filesDir: File): Boolean =
+        File(filesDir, "engines/${KokoroDirectVoiceCatalog.ENGINE}").isDirectory && read(filesDir)?.contains(SIWIS) != false
 
     /** The engines the kept voices are on: their files stay. espeak-ng's data stays while this is non-empty. */
     fun protectedEngines(kept: Set<String>): Set<String> = kept.mapTo(HashSet(), ::engineOf)
 
     /**
+     * What a start decided: the [kept] voices, and the [moves] (voice id →
+     * [SIWIS]) start-up applies to the aliases and default voice on a kept
+     * Kokoro voice ([graceVoiceFor]).
+     */
+    data class Start(val kept: Set<String>, val moves: Map<String, String>)
+
+    /**
      * The start-up step: decide on the first start ([decide], with [phone]
      * asked only then), else drop the kept voices [referenced] no longer
-     * names. Stores and returns the kept voices.
+     * names. A kept voice is stored as the voice it is kept as
+     * ([graceVoiceFor]), and what still names its old id moves there
+     * ([Start.moves]; also on a later start, for a state an earlier 1.4.0
+     * build stored). Stores the kept voices.
      */
     fun updateAtStart(
         filesDir: File,
         referenced: Set<String>,
         phone: () -> Phone,
         pocketInstalled: (engine: String) -> Boolean = { pocketSpeaks(filesDir, it) },
-    ): Set<String> {
+    ): Start {
         val stored = read(filesDir)
-        val kept = if (stored == null) {
+        val decided = stored ?: run {
             val p = phone()
             decide(referenced, p, { File(filesDir, "engines/$it").isDirectory }, pocketInstalled).also {
                 Log.i(TAG, "decided: screenReader=${p.screenReaderOn} defaultEngine=${p.marmaladeIsDefaultEngine} kept=$it")
             }
-        } else {
-            (stored intersect referenced).also { if (it != stored) Log.i(TAG, "kept $stored -> $it") }
         }
+        val named = referenced.mapTo(HashSet(), ::graceVoiceFor)
+        val kept = decided.mapTo(LinkedHashSet(), ::graceVoiceFor).filterTo(LinkedHashSet()) { it in named }
+        if (stored != null && kept != stored) Log.i(TAG, "kept $stored -> $kept")
         if (kept != stored) write(filesDir, kept)
-        return kept
+        val moves = referenced.filter { it in decided && graceVoiceFor(it) != it && graceVoiceFor(it) in kept }
+            .associateWith(::graceVoiceFor)
+        if (moves.isNotEmpty()) Log.i(TAG, "moving to Siwis: ${moves.keys}")
+        return Start(kept, moves)
     }
 
     /**

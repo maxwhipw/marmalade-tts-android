@@ -2,10 +2,13 @@ package app.marmalade.tts.engine
 
 import android.content.Context
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.media.AudioManager
 import android.util.Log
 import app.marmalade.tts.R
 import app.marmalade.tts.data.ScreenReaderGrace
+import app.marmalade.tts.lang.LangDetector
+import app.marmalade.tts.lang.LanguageRoute
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.util.Locale
@@ -35,6 +38,12 @@ import kotlinx.coroutines.launch
  * It wraps the engines in [EngineRegistry] ([wrap]), so every path that
  * speaks (system TTS, the Narrator, the Speak screen) gets it through the
  * normal pipeline: chunk mode, effects, the watermark.
+ *
+ * The same wrapper picks the language [ScreenReaderGrace.SIWIS] reads in
+ * when nothing set one (#267, [siwisReading]): the text's language, with
+ * the phone's as the prior, through Kokoro's phonemizer for it. System TTS
+ * can't tell: Android stamps a request with the voice's own locale (French)
+ * once a client has called setLanguage.
  */
 @Singleton
 class GraceWarning internal constructor(
@@ -45,6 +54,8 @@ class GraceWarning internal constructor(
     private val inCall: () -> Boolean,
     /** The packages of the screen readers that are on ([ScreenReaderGrace.WARN_ON_ANY_CALLER] off). */
     private val screenReaders: () -> Set<String>,
+    /** The language of [text] (ISO-639-1) for Siwis to read it in ([ScreenReaderGrace.siwisPhonemization]). */
+    private val textLanguage: (text: String) -> String,
     private val nowMs: () -> Long = System::currentTimeMillis,
     /** A monotonic clock for how long the warning has played. */
     internal val elapsedMs: () -> Long = { System.nanoTime() / 1_000_000 },
@@ -53,7 +64,7 @@ class GraceWarning internal constructor(
 ) {
 
     @Inject
-    constructor(@ApplicationContext context: Context) : this(
+    constructor(@ApplicationContext context: Context, route: LanguageRoute) : this(
         filesDir = context.filesDir,
         textFor = { voiceId -> warningText(context, voiceId) },
         inCall = {
@@ -61,7 +72,19 @@ class GraceWarning internal constructor(
                 setOf(AudioManager.MODE_RINGTONE, AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION)
         },
         screenReaders = { ScreenReaderGrace.screenReaderPackages(context) },
+        // The phone's language, not the app's own (a per-app language): it's what the screen reader speaks.
+        textLanguage = { text -> route.utteranceLanguage(text, route.requestOrLocale(Resources.getSystem().configuration.locales[0]?.language)) },
     )
+
+    /**
+     * The phonemization language for [voiceId] reading [text], given the
+     * caller's [requested] one: [ScreenReaderGrace.SIWIS] with none set (or
+     * "auto") reads the text's language when Kokoro has a phonemizer for it,
+     * else her own French; every other voice keeps [requested].
+     */
+    internal fun siwisReading(voiceId: String, text: String, requested: String?): String? =
+        if (voiceId != ScreenReaderGrace.SIWIS || (requested != null && requested != LangDetector.AUTO)) requested
+        else ScreenReaderGrace.siwisPhonemization(textLanguage(text))
 
     /** What the warning says and how to read it. */
     data class WarningText(val text: String, val phonemizationLanguage: String?)
@@ -93,7 +116,8 @@ class GraceWarning internal constructor(
             val caller = currentCoroutineContext()[SpeechRequest]?.callerPackage
             if (caller == null || caller !in screenReaders()) return null
         }
-        return textFor(voiceId)
+        // Siwis reads the warning in its own language too (#267).
+        return textFor(voiceId).let { w -> if (w.phonemizationLanguage != null) w else w.copy(phonemizationLanguage = siwisReading(voiceId, w.text, null)) }
     }
 
     /**
@@ -136,7 +160,8 @@ class GraceWarning internal constructor(
         )
 
         /**
-         * The warning for [voiceId]: in its language when the app has a
+         * The warning for [voiceId]: in its language ([ScreenReaderGrace.SIWIS]:
+         * the phone's) when the app has a
          * translation that differs from the English text, else the English
          * text, read as English ([ScreenReaderGrace.ENGLISH_WHERE_UNTRANSLATED]).
          * While the wording is a DRAFT every locale holds the English text.
@@ -146,7 +171,12 @@ class GraceWarning internal constructor(
                 context.createConfigurationContext(Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag(tag)) })
                     .getString(R.string.grace_warning)
             val english = inLocale("en")
-            val language = ScreenReaderGrace.languageOf(voiceId) ?: "en"
+            // Siwis reads the phone's language (#267), so her warning is in it too.
+            val language = if (voiceId == ScreenReaderGrace.SIWIS) {
+                Resources.getSystem().configuration.locales[0]?.language ?: "en"
+            } else {
+                ScreenReaderGrace.languageOf(voiceId) ?: "en"
+            }
             if (language == "en") return WarningText(english, null)
             val local = APP_LOCALES[language]?.let(::inLocale)
             return if (local != null && (local != english || !ScreenReaderGrace.ENGLISH_WHERE_UNTRANSLATED)) {
@@ -197,10 +227,11 @@ private class WarningEngine(private val inner: TtsEngine, private val warning: G
         phonemizationLanguage: String?,
         sentencePauseMs: Int,
     ): SynthAudio {
+        val reading = warning.siwisReading(voiceId, text, phonemizationLanguage)
         val due = warning.dueFor(voiceId)
-            ?: return inner.synthesize(text, voiceId, speed, phonemizationLanguage, sentencePauseMs)
+            ?: return inner.synthesize(text, voiceId, speed, reading, sentencePauseMs)
         val first = inner.synthesize(due.text, voiceId, speed, due.phonemizationLanguage ?: phonemizationLanguage, sentencePauseMs)
-        val rest = inner.synthesize(text, voiceId, speed, phonemizationLanguage, sentencePauseMs)
+        val rest = inner.synthesize(text, voiceId, speed, reading, sentencePauseMs)
         // Played as one piece, from about now.
         warning.heardUnlessStopped(requestJob(), warning.elapsedMs(), playMs(first.pcm.size.toLong(), first.sampleRate, 1f))
         val gap = ShortArray(rest.sampleRate * GraceWarning.GAP_MS / 1000)
@@ -215,9 +246,10 @@ private class WarningEngine(private val inner: TtsEngine, private val warning: G
         playbackRate: Float,
         sentencePauseMs: Int,
     ): Flow<SynthAudio> = flow {
+        val reading = warning.siwisReading(voiceId, text, phonemizationLanguage)
         val due = warning.dueFor(voiceId)
         if (due == null) {
-            inner.synthesizeStream(text, voiceId, speed, phonemizationLanguage, playbackRate, sentencePauseMs).collect { emit(it) }
+            inner.synthesizeStream(text, voiceId, speed, reading, playbackRate, sentencePauseMs).collect { emit(it) }
             return@flow
         }
         var startedAt = -1L
@@ -232,6 +264,6 @@ private class WarningEngine(private val inner: TtsEngine, private val warning: G
         if (startedAt >= 0) warning.heardUnlessStopped(requestJob(), startedAt, played)
         val gap = inner.sampleRate * GraceWarning.GAP_MS / 1000
         emit(SynthAudio(ShortArray(gap), inner.sampleRate, resumePoint = false, addedSilence = gap))
-        inner.synthesizeStream(text, voiceId, speed, phonemizationLanguage, playbackRate, sentencePauseMs).collect { emit(it) }
+        inner.synthesizeStream(text, voiceId, speed, reading, playbackRate, sentencePauseMs).collect { emit(it) }
     }
 }

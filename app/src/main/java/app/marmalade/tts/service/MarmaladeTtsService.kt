@@ -313,7 +313,8 @@ class MarmaladeTtsService : TextToSpeechService() {
      * other language is available exactly when an installed engine ships a
      * voice for it (the Pocket languages, in practice), so
      * this can no longer contradict what [CheckVoiceDataActivity]
-     * advertises through CHECK_TTS_DATA.
+     * advertises through CHECK_TTS_DATA. A screen-reader grace user's Siwis
+     * counts for every language she reads (#267, [ScreenReaderGrace.languagesOf]).
      *
      * Both ISO-639-1 ("es") and -3 ("spa") arrive here depending on the
      * caller; [TtsLocales] handles both.
@@ -325,7 +326,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         lang: String?,
         country: String?,
         variant: String?,
-    ): Int = TtsLocales.availability(lang, country, installedVoices().map { it.languageCode })
+    ): Int = TtsLocales.availability(lang, country, installedVoices().flatMap(ScreenReaderGrace::languagesOf))
 
     /**
      * Called by the framework when the user selects this engine in
@@ -1515,6 +1516,9 @@ class MarmaladeTtsService : TextToSpeechService() {
             preferVoiceKey: String? = null,
         ): VoiceMeta? =
             TtsLocales.defaultVoiceFor(lang, country, advertised.filter { it.engine != CloudApiVoiceCatalog.ENGINE }, preferVoiceKey)
+                // A screen-reader grace user's Siwis reads the languages Kokoro
+                // has a phonemizer for (#267), after any voice of the language.
+                ?: ScreenReaderGrace.siwisFor(lang, advertised)
                 ?: TtsLocales.defaultVoiceFor(lang, country, advertised, preferVoiceKey)
 
         /**
