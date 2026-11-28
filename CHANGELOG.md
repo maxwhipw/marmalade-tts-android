@@ -287,6 +287,9 @@ research into consented Chinese voices.
   and the app no longer carries them. Aliases, the default voice and apps
   that ask for one by name move to Kathleen (Mary) and Alba (Stephen), and
   the voices-changed card says so.
+- **The "What's new in Marmalade 1.2" pop-up is gone** (#273): it no longer
+  shows after the update, and Settings → About has no "What's new" row in
+  this version. The upgrade walkthrough tells you what changed instead.
 - **No voice under a share-alike licence** (#253): a voice made from a
   recording licensed CC BY-SA would carry that licence into the speech it
   makes, so none ships. That takes out six voices added after 1.3.4 and never
