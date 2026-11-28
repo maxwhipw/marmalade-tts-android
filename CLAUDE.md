@@ -170,8 +170,9 @@ the form `vX.Y.Z: ...` mark a version bump.
   `research/max-rulings.md`); check there before adopting anything, and ask
   it rather than vetting here. Which voices ship is Max's call, made with the
   assistant and data-curator; the head relays and records.
-- **1.4.0 ships only voices Max has cleared.** Held voices aren't deleted:
-  they leave the release build, one switch each, until he clears them.
+- **Every release ships only voices Max has cleared** (a permanent rule).
+  Held voices aren't deleted: they leave the release build, one switch each,
+  until he clears them.
 - **In 1.4.0 each voice is offered only by its own language's pack** (the
   language its clip is recorded in), so what we produce is really the
   consented person's voice. Cross-language use is a later feature, per voice
@@ -185,7 +186,8 @@ submodule, commit 96f0dbfb) and Open JTalk for the screen-reader grace
 period, which keeps Kitten and Kokoro working for screen-reader users who
 already have them (`data/ScreenReaderGrace.kt`). Its store and F-Droid text
 says GPL. **1.4.1 removes the grace period and goes back to MIT or
-Apache-2.0 (Max's choice, undecided)**: then delete the engines, the native
+Apache-2.0 (Max's choice at 1.4.1; he leans Apache-2.0 for its patent
+grant)**: then delete the engines, the native
 build and the submodule again and flip `APK_CARRIES_GPL` in
 `scripts/release-smoke`, which in 1.4.0 fails an APK that LACKS
 espeak/Open JTalk (and afterwards one that has them). Play forbids
