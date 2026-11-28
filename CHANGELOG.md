@@ -39,8 +39,8 @@ research into consented Chinese voices.
   JTalk, so the app as distributed is GPL-3.0-or-later, as 1.3.x was; the
   source code stays MIT.
 - **After the update, a notification asks everyone without Pocket TTS to
-  install it** (#267), screen-reader grace users included; tapping it starts
-  the download, and it goes once a Pocket engine is installed. A fresh install
+  install it** (#267), screen-reader grace users included; tapping it opens
+  the Engines tab (#270), and it goes once a Pocket engine is installed. A fresh install
   doesn't get it. When an app later asks for a language whose Pocket TTS isn't
   installed yet, the same notification offers that language's download.
 - **Pocket TTS speaks seven more languages** (GitHub #30, #172): seven new
@@ -126,13 +126,14 @@ research into consented Chinese voices.
 - **The alias editor asks before throwing edits away**: closing it with
   unsaved changes (swipe down, a tap outside it, or Back) asks "Discard
   changes?". With nothing changed it closes as before.
-- **Speak offers a voice when the phone has none** (#235): with no engine
-  installed, a card at the top of Speak offers a one-tap download of the
-  Pocket TTS voice for your phone's language (English where Pocket has no
-  model for it), with its size. An update that leaves the phone without a
-  voice also posts one notification with the same download. Until a voice is
-  downloaded, Marmalade can't speak, and neither can a screen reader that
-  uses it as its engine.
+- **Nothing downloads without your tap** (#270): downloads start only in
+  setup, on the Engines tab, or as automatic updates you have turned on.
+  Speak offers no download, and no notification downloads anything. An
+  update that leaves the phone without a voice posts one notification naming
+  the Pocket TTS voice for your phone's language (English where Pocket has
+  no model for it) and its size; tapping it opens the Engines tab (#235).
+  Until a voice is downloaded, Marmalade can't speak, and neither can a
+  screen reader that uses it as its engine.
 
 ### Changed
 - **Pocket voices are about equally loud, and louder** (#228, #233). Each
@@ -167,8 +168,8 @@ research into consented Chinese voices.
   computed on the phone before a voice first speaks, and Pocket no longer
   loads its voice encoder. A Pocket download from an earlier version doesn't
   speak until you update it (#241, below): the Engines screen offers the
-  update, and if it was your only voice, the app says it needs a voice and
-  offers the download. The licence screen
+  update, and if it was your only voice, a notification says the app needs
+  a voice and opens the Engines tab. The licence screen
   and `LICENSES/pocket-voices.md` give each voice's public source and the
   changes made to its recording.
 - **Pocket voices keep more of their recordings' clarity** (#229): a voice
@@ -263,7 +264,7 @@ research into consented Chinese voices.
   (#269). Kitten's Bella, 1.3.x's default for anyone who never picked a
   voice, moves to Kathleen too, and the voices-changed card says so. Without
   English Pocket on the phone they wait for it, and the
-  voices-changed card offers the download. Kitten's download and the
+  voices-changed card says so (the Engines tab downloads it). Kitten's download and the
   pronunciation data the app kept for it are deleted on the first start after
   the update. Screen-reader users who speak with it keep it for now (see
   "A grace period for screen-reader users").
@@ -280,8 +281,8 @@ research into consented Chinese voices.
   to Kathleen, English men to Alba, Japanese women to Mahiro; French Siwis
   and Kokoro German's Thorsten to the same speakers on Pocket; a language
   with no voice of that gender yet gives its default. Until that engine is on
-  the phone they wait for it, and the voices-changed card offers the
-  download. Kokoro's Hindi and Chinese
+  the phone they wait for it, and the voices-changed card names that
+  download, which the Engines tab has. Kokoro's Hindi and Chinese
   voices have no replacement in this release (#264): an alias or default
   voice on one stays as it is, and doesn't speak, until a voice for its
   language arrives.
