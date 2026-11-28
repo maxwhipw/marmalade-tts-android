@@ -1138,6 +1138,26 @@ class MarmaladeTtsServiceTest {
     }
 
     @Test
+    fun onSynthesizeText_autoFilledSubstituteDefault_yieldsToPrimaryAlias() {
+        // The primary is unlisted (no Chaowen pack) and so is the catalog
+        // default (no English Pocket), so the advertised default is a cloud
+        // English voice. A client echoing it back is auto-fill, not a pick:
+        // the primary must still speak. (Until #269 the substitute was another
+        // English Pocket voice; now a download that speaks English speaks Alba.)
+        uninstallEverything()
+        installCloudVoices("af_heart")
+        installPrimary(engine = VitsVoiceCatalog.ENGINE, voiceId = chaowenVoiceId, phonemizationLanguage = null)
+        fakeVits.nextPcm = ShortArray(1024) { 0 }
+        val substitute = service.onGetDefaultVoiceNameFor("eng", "USA", "")
+        assertEquals(CloudApiVoiceCatalog.ENGINE, substitute.substringBefore(':'))
+
+        service.onSynthesizeText(newRequestWithVoice("hello", substitute), FakeSynthesisCallback())
+
+        assertTrue(fakeEngine.calls.isEmpty())
+        assertEquals(chaowenVoiceId, fakeVits.calls.single().second)
+    }
+
+    @Test
     fun voiceList_everyDefaultIsListedAndEveryLocaleHasIso3Codes() {
         fakeVits.installedPacks = listOf(chaowenPack)
         installPocket(PocketLanguages.FRENCH.engine, PocketLanguages.ITALIAN.engine)
@@ -1766,7 +1786,8 @@ class MarmaladeTtsServiceTest {
         // en-GB request must still get an on-device voice, the in-app rule
         // (VoiceForLanguage.installedVoiceFor). Region matching used to pick
         // the cloud voice before language matching was tried.
-        val advertised = listOf(cloudAlice) + PocketVoiceCatalog.voices
+        // Without the catalog default (it would answer first): the locale match decides.
+        val advertised = listOf(cloudAlice) + PocketVoiceCatalog.voices.filter { it.id != englishDefault }
 
         val picked = MarmaladeTtsService.englishDefaultVoiceId(null, "GBR", advertised)
         assertEquals(PocketVoiceCatalog.ENGINE, advertised.single { it.id == picked }.engine)

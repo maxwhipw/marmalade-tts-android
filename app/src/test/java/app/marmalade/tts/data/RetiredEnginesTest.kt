@@ -501,7 +501,7 @@ class RetiredEnginesTest {
         .mapTo(HashSet()) { it.groupValues[1] }
 
     @Test
-    fun `every Kokoro target is a voice its engine offers, never withheld, with fallbacks of its gender`() {
+    fun `every Kokoro target is a voice its engine offers, never withheld, with no fallback`() {
         val offered = (
             PocketVoiceCatalog.voices + PocketLanguages.all.flatMap { it.voices } + VitsVoiceCatalog.voices
             ).map { it.id }.toSet()
@@ -509,13 +509,10 @@ class RetiredEnginesTest {
             val target = retirement.target
             assertTrue("$from -> $target", target in offered)
             // Not a voice the build withholds (#203), except Hindi's Rasa until #200 gives Hindi a clear voice.
-            // English men go to Alba since #269 (Max, 2026-11-27).
             val key = target.substringAfter(':')
             assertTrue("$from -> $target", key !in withheld || key in AWAITING_200)
-            val gender = SharedVoices.byKey(target.substringAfter(':'))?.gender ?: continue
-            for (fallback in retirement.fallbacks.filter { PocketLanguages.isPocket(it.substringBefore(':')) }) {
-                assertEquals("$from: $fallback", gender, SharedVoices.byKey(fallback.substringAfter(':'))?.gender)
-            }
+            // A gender default (#269) is offered by its own engine, so nothing stands in for it meanwhile.
+            assertEquals(from, emptyList<String>(), retirement.fallbacks)
         }
     }
 
