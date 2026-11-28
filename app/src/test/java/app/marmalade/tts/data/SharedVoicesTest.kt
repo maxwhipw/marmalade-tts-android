@@ -109,7 +109,7 @@ class SharedVoicesTest {
     }
 
     @Test
-    fun `a voice that left the library retires to its replacement where the engine offers it, else the engine's fallback for its gender`() {
+    fun `a voice that left the library retires to its replacement where the engine offers it, else the engine's fallback for its gender, a man's for none`() {
         val en = PocketVoiceCatalog.ENGINE
         val ja = PocketLanguages.JAPANESE.engine
         val hi = PocketLanguages.HINDI.engine
@@ -118,7 +118,9 @@ class SharedVoicesTest {
         assertEquals("$es:rita", retired["$es:gone"])
         assertEquals("Rita isn't Japanese's (#259): its first woman", "$ja:mahiro", retired["$ja:gone"])
         assertEquals("$en:alba", retired["$en:gone_too"])
-        assertEquals("$hi:rasa_female", retired["$hi:gone_too"])
+        // Null is for a man's voice (the sync checks): each engine's first man, not its default.
+        assertEquals("$hi:rasa_male", retired["$hi:gone_too"])
+        assertEquals("$ja:fm44", retired["$ja:gone_too"])
         assertEquals("$ja:kurage", retired["$ja:gone_ja"])
         assertEquals("kurage is Japanese's own; a woman's never Alba (#198)", "$en:kathleen", retired["$en:gone_ja"])
         assertEquals(3 * SharedVoices.engines.size, retired.size)

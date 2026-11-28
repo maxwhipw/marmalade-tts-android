@@ -974,8 +974,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `retired`; one the library no longer marks ready (Mary, `blocked`) only in
   `retired` (and out of `held`).
   **A voice that leaves the library** (a donor withdraws; consent) goes in
-  config.json's `retired` (key → replacement key, or null for each engine's
-  default); the sync refuses to drop a shipped key that isn't listed. It
+  config.json's `retired` (key → replacement key, or null for a man's voice:
+  each engine's first man, else its default; #269 Stephen: Alba on English,
+  FM44 on Japanese); the sync refuses to drop a shipped key that isn't listed. It
   becomes `VoiceLibraryData.retired` → `SharedVoices.retiredVoices` →
   `allRetirements`, so aliases move. The reseed also deletes Pocket rows
   their engine no longer offers (`pruneWithdrawnPocketVoices`; retired ids

@@ -44,7 +44,7 @@ sync stops on a ready voice without one.
 
 A voice that leaves the library (a donor withdraws, or it's excluded) and isn't
 held must be listed in config.json's `retired` (key -> the key that replaces it, or null
-for each engine's default voice): the app deletes its rows and moves every
+for each engine's first man, else its default): the app deletes its rows and moves every
 alias on it to the replacement. The sync stops if a voice the last sync
 shipped is gone and not retired. Null is for a man's voice only (its
 manifest, any status, says so): the default of English and Kyutai's
@@ -429,7 +429,7 @@ def main():
         check(key not in live, f"retired {key} is still shipped (library or kept)")
         check(to is None or to in keys or to in listed, f"retired {key}: replacement {to!r} isn't a shipped library voice")
         check(to is not None or genders.get(key) == "male",
-              f"retired {key}: name a replacement; null (each engine's default, mostly Alba, a man's voice) is for a man's voice only")
+              f"retired {key}: name a replacement; null (each engine's first man, else its default) is for a man's voice only")
         check(genders.get(key) != "female" or genders[to] != "male", f"retired {key} is a woman's voice: {to} is a man's")
     gone = sorted({v["key"] for v in previous} - live - set(retired))
     check(not gone, f"{', '.join(gone)} left the library; add each to config.json's held (status, reason: it stays until Max rules) "
@@ -514,7 +514,8 @@ def main():
         "",
         "    /**",
         "     * Voices that left the library (key -> the key replacing it, null: each",
-        "     * engine's default voice): their rows go and their aliases move ([SharedVoices.retiredVoices]).",
+        "     * engine's first man, else its default; a man's voice only): their rows go and their aliases move",
+        "     * ([SharedVoices.retiredVoices]).",
         "     */",
         "    val retired: Map<String, String?> = mapOf(",
     ]

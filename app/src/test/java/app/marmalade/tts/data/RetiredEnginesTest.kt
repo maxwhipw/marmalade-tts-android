@@ -398,10 +398,14 @@ class RetiredEnginesTest {
         assertEquals(mapOf("mary" to "kathleen", "stephen" to null), VoiceLibraryData.retired)
         assertEquals(pocketKathleen, allRetiredVoices["$en:mary"])
         assertEquals(pocketAlba, allRetiredVoices["$en:stephen"])
+        // Null retires a man's voice: never onto a woman, though Japanese's default is Mahiro.
+        assertEquals("${PocketLanguages.JAPANESE.engine}:fm44", allRetiredVoices["${PocketLanguages.JAPANESE.engine}:stephen"])
         for (language in PocketLanguages.all) {
+            // Each engine's first voice of their gender (its default where it has none).
             val women = PocketLanguages.fallbackKeysFor(language.engine, "female").first()
+            val men = PocketLanguages.fallbackKeysFor(language.engine, "male").first()
             assertEquals(language.engine, language.voiceId(women), allRetiredVoices[language.voiceId("mary")])
-            assertEquals(language.engine, language.defaultVoiceId, allRetiredVoices[language.voiceId("stephen")])
+            assertEquals(language.engine, language.voiceId(men), allRetiredVoices[language.voiceId("stephen")])
         }
         val aliases = FakeAliasDao(listOf(alias("a1", "$en:mary").copy(name = "Mary"), alias("a2", "$en:stephen").copy(name = "Stephen")))
         val voices = MemoryVoiceDao(listOf(voice("$en:mary"), voice("$en:stephen"), voice(pocketKathleen)))

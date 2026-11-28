@@ -200,7 +200,8 @@ internal object VoiceLibraryData {
 
     /**
      * Voices that left the library (key -> the key replacing it, null: each
-     * engine's default voice): their rows go and their aliases move ([SharedVoices.retiredVoices]).
+     * engine's first man, else its default; a man's voice only): their rows go and their aliases move
+     * ([SharedVoices.retiredVoices]).
      */
     val retired: Map<String, String?> = mapOf(
         "mary" to "kathleen",

@@ -223,17 +223,19 @@ object SharedVoices {
     val retiredVoices: Map<String, String> by lazy { retirementsFor(VoiceLibraryData.retired) }
 
     /**
-     * [retired] (key → replacement key, null: the engine's default) as voice
-     * ids per engine: the replacement where the engine offers it, else the
-     * engine's fallback for the replacement's gender
-     * ([PocketLanguages.fallbackKeysFor]: its default, a woman's voice for a
-     * woman). The sync makes a woman's retirement name a woman's replacement.
+     * [retired] (key → replacement key, null: a man's voice, onto each
+     * engine's first man) as voice ids per engine: the replacement where the
+     * engine offers it, else the engine's fallback for the replacement's
+     * gender, a man's for null ([PocketLanguages.fallbackKeysFor]: its default
+     * where it has none of that gender). The sync makes a woman's retirement
+     * name a woman's replacement and allows null only for a man's voice
+     * (#269: Stephen, onto Alba on English and each language's first man).
      */
     internal fun retirementsFor(retired: Map<String, String?>): Map<String, String> =
         engines.flatMap { engine ->
             val offered = forEngine(engine).mapTo(HashSet()) { it.key }
             retired.map { (key, to) ->
-                val fallback = PocketLanguages.fallbackKeysFor(engine, to?.let { byKey[it]?.gender }).first()
+                val fallback = PocketLanguages.fallbackKeysFor(engine, if (to == null) "male" else byKey[to]?.gender).first()
                 "$engine:$key" to "$engine:${to?.takeIf { it in offered } ?: fallback}"
             }
         }.toMap()

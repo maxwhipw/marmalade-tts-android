@@ -356,7 +356,7 @@ class RetiredTest(SyncFixture):
         self.rest = [bert, manifest("carl")]
 
     def test_a_woman_needs_a_replacement_that_isnt_a_man(self):
-        for to, why in ((None, "null (each engine's default"), ("bert", "retired anna is a woman's voice: bert is a man's")):
+        for to, why in ((None, "null (each engine's first man"), ("bert", "retired anna is a woman's voice: bert is a man's")):
             self.configure(retired={"anna": to})
             r = self.sync(self.rest, CONSENTED)
             self.assertNotEqual(r.returncode, 0, to)
@@ -370,7 +370,7 @@ class RetiredTest(SyncFixture):
         self.configure(retired={"anna": None})
         r = self.sync(self.rest, CONSENTED)
         self.assertNotEqual(r.returncode, 0)
-        self.assertIn("null (each engine's default", r.stderr)
+        self.assertIn("null (each engine's first man", r.stderr)
 
     def test_null_is_for_a_man_whose_manifest_says_so(self):
         (self.lib / "voices/bert.json").write_text(json.dumps({**manifest("bert"), "gender": "male", "status": "withdrawn"}))
