@@ -85,6 +85,18 @@ them as `VoiceLibraryData.withheld`, which no engine offers (#274,
 `SharedVoices.offers`), so start-up moves what named one; neither config.json's
 `featured` voice nor a `retired` replacement may be withheld.
 
+The consent trail (#276, Max 2026-11-27: data-curator curates the voices, and
+the app makes no consent or clearance judgment): every voice that ships, i.e.
+every library or kept voice not in config.json's `withheld`, needs a ready
+manifest and a `ship` row in data-curator's release list (config.json's
+`release_list`, a TSV in its repo read at HEAD: language, key, release, record,
+note), or the sync stops and names it. The row's record is the voice's trail,
+which the Kotlin lists as `VoiceLibraryData.consentRecords` (ConsentTrailTest
+checks every voice an engine offers has one). config.json's
+`consent_exceptions` (key -> the trail in words) is for a documented exception
+without a data-curator record; one for a voice the app doesn't ship, or that has
+a release-list row, stops the sync.
+
 --keep-keys ignores `add`.
 
 Each voice is offered only by the Pocket engine of the language its clip is
@@ -96,7 +108,7 @@ until a sync drops it (offered nowhere, but its latent and credit ship).
 
 usage: sync_library.py [--library ~/coding/data-curator/library] [--keep-keys [--update-recordings]] [--dry-run]
 """
-import argparse, hashlib, json, re, subprocess, sys
+import argparse, csv, hashlib, io, json, re, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -242,6 +254,11 @@ def notices(table):
     return out
 
 
+def release_list(tsv):
+    """data-curator's release list (#276: language, key, release, record, note; one row per ready voice) -> key -> row."""
+    return {r["key"]: r for r in csv.DictReader(io.StringIO(tsv), delimiter="\t")}
+
+
 def kt_voice_line(v):
     """The voice's line in VoiceLibraryData.voices."""
     c = v["credit"]
@@ -331,6 +348,9 @@ def main():
                            capture_output=True, text=True)
     check(table.returncode == 0, f"no {config['attribution_table']} at data-curator HEAD: {table.stderr.strip()}")
     rows = notices(table.stdout)
+    listed_tsv = subprocess.run(["git", "-C", top, "show", f"HEAD:{config['release_list']}"], capture_output=True, text=True)
+    check(listed_tsv.returncode == 0, f"no {config['release_list']} at data-curator HEAD: {listed_tsv.stderr.strip()}")
+    release = release_list(listed_tsv.stdout)
     related = json.loads((lib / "related-languages.json").read_text())
     related = {k: v for k, v in related.items() if not k.startswith("_")}
     regions = config["accent_regions"]
@@ -464,10 +484,29 @@ def main():
     wrong = sorted(f"{k} (config.json {config['kept'][k].get('language')!r}, manifest {m['language']!r})"
                    for k, m in kept.items() if config["kept"][k].get("language") != m["language"])
     check(not wrong, f"kept voices whose language isn't their manifest's: {', '.join(wrong)}")
-    # #274: only cleared voices ship; a kept voice data-curator doesn't mark ready leaves the build like a held one.
-    uncleared = sorted(f"{k} ({m['status']})" for k, m in kept.items() if m["status"] != "ready" and k not in withheld)
-    check(not uncleared, f"kept voices data-curator doesn't mark ready: {', '.join(uncleared)}; "
-                         "add each to config.json's withheld until Max clears it")
+    # The consent trail (#276, Max 2026-11-27): data-curator curates the voices; the app ships exactly the `ship`
+    # rows of its release list and judges no consent here. Every voice that ships (not withheld: a latent, offered
+    # by its engine), library or kept, needs a ready manifest and a `ship` row, whose record is its trail
+    # (VoiceLibraryData.consentRecords); config.json's consent_exceptions names the documented exceptions by key.
+    # A kept voice that isn't ready (fm44, #274) must be withheld.
+    exceptions = config.get("consent_exceptions", {})
+    carried = set(keys) | set(kept)
+    stray_exceptions = sorted(k for k in exceptions if k not in carried or k in withheld or k in release)
+    check(not stray_exceptions, f"consent_exceptions for voices the app doesn't ship, or that have a release-list row "
+                                f"(drop the exception): {', '.join(stray_exceptions)}")
+    def untraced(k):
+        if k in exceptions:
+            return None
+        status = manifests[k]["status"] if k in manifests else "no record"
+        if status != "ready":
+            return status
+        row = release.get(k)
+        return None if row and row["release"] == "ship" and row["record"].strip() else f"release list: {row['release'] if row else 'no row'}"
+    missing_trail = sorted(f"{k} ({untraced(k)})" for k in carried if k not in withheld and untraced(k))
+    check(not missing_trail, f"consent trail: these shipped voices have no ready data-curator record with a `ship` row in "
+                             f"{config['release_list']} at {commit}: {', '.join(missing_trail)}; data-curator decides, not "
+                             "the app (withhold them meanwhile)")
+    trail = {k: exceptions[k] if k in exceptions else release[k]["record"] for k in sorted(carried) if k not in withheld}
     missing = sorted(k for k in list(keys) + list(kept) if k not in rows)
     check(not missing, f"no row in data-curator's {config['attribution_table']} for {', '.join(missing)}; "
                        "data-curator adds one (source link, change note) before the voice ships")
@@ -537,6 +576,19 @@ def main():
         "     * one ([SharedVoices.offers]). Clearing one is a data flip: drop it from config.json, resync, rebuild the latents.",
         "     */",
         f"    val withheld: Set<String> = setOf({', '.join(kt(k) for k in app_withheld)})",
+        "",
+        "    /**",
+        "     * The consent trail (#276, Max 2026-11-27: data-curator curates the voices): every voice that ships",
+        "     * (not [withheld]) -> its record in data-curator's release list (a `ship` row of a ready voice at",
+        "     * [SOURCE_COMMIT]), or its documented exception (config.json's consent_exceptions). The sync stops on",
+        "     * a shipped voice without one; ConsentTrailTest checks every offered voice has an entry.",
+        "     */",
+        "    val consentRecords: Map<String, String> = mapOf(",
+    ]
+    for key, record in trail.items():
+        lines.append(f"        {kt(key)} to {kt(record)},")
+    lines += [
+        "    )",
         "",
         "    /**",
         "     * Voices that left the library (key -> the key replacing it, null: each",
