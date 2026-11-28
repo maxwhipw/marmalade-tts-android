@@ -54,6 +54,18 @@
     "bits": 16
    }
   },
+  "pocket-tts-en-v2026_04:kathleen": {
+   "file": "pocket-tts-en-v2026_04/kathleen.opus",
+   "text": "Hello, I'm Kathleen.",
+   "sha256": "3b3d67660446a1e995ca7bc380157914aa0ea19d4ca99b86086149b60c2723d3",
+   "durationMs": 1380,
+   "headCutMs": 260,
+   "bytes": 5313,
+   "watermark": {
+    "frames": 0.947,
+    "bits": 16
+   }
+  },
   "pocket-tts-en-v2026_04:ramone": {
    "file": "pocket-tts-en-v2026_04/ramone.opus",
    "text": "Hello, I'm Ramone.",
@@ -369,12 +381,12 @@
   "pocket-tts-ja:kurage": {
    "file": "pocket-tts-ja/kurage.opus",
    "text": "はじめまして。よろしくお願いします。",
-   "sha256": "3723dc4b96f1976cd3bb133f0f6016222fb6bb95ed7adfe4e84817fa332c40b7",
-   "durationMs": 2720,
+   "sha256": "afdef3e00a475d1b2d13a7361a4cb9f44cd27393bdd4018c18d3e3c9c3ccc359",
+   "durationMs": 2480,
    "headCutMs": 80,
-   "bytes": 9702,
+   "bytes": 8959,
    "watermark": {
-    "frames": 0.994,
+    "frames": 0.999,
     "bits": 16
    }
   },
