@@ -237,10 +237,21 @@ class NoticesTest(SyncFixture):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("kept voices whose language isn't their manifest's: kira (config.json 'ja', manifest 'fr')", r.stderr)
 
-    def test_a_kept_voice_gets_a_row_from_its_manifest(self):
-        pending = {**manifest("kira"), "status": "pending-max", "credit": "Kira Corpus, CC0"}
+    def test_a_kept_voice_that_isnt_ready_must_be_withheld(self):
+        # #274: a kept voice data-curator doesn't mark ready (fm44) leaves the build like a held one.
         self.configure(kept={"kira": {"sha256": SHA, "clip_path": "build-host:~/k.wav", "language": "fr"}})
-        r = self.sync([manifest("anna"), pending], CONSENTED)
+        r = self.sync([manifest("anna"), {**manifest("kira"), "status": "pending-max"}], CONSENTED)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("kept voices data-curator doesn't mark ready: kira (pending-max)", r.stderr)
+        self.configure(withheld={"kira": "held"})
+        r = self.sync([manifest("anna"), {**manifest("kira"), "status": "pending-max"}], CONSENTED)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('val withheld: Set<String> = setOf("kira")', self.outputs()[2].decode())
+
+    def test_a_kept_voice_gets_a_row_from_its_manifest(self):
+        cleared = {**manifest("kira"), "credit": "Kira Corpus, CC0"}   # ready, but not in add: stays a kept voice
+        self.configure(kept={"kira": {"sha256": SHA, "clip_path": "build-host:~/k.wav", "language": "fr"}})
+        r = self.sync([manifest("anna"), cleared], CONSENTED, add=["anna"])
         self.assertEqual(r.returncode, 0, r.stderr)
         md = (self.tmp / "repo/LICENSES/pocket-voices.md").read_text()
         self.assertIn("| `kira` | Kira * | fr-FR | CC0 1.0 | Kira Corpus | https://example.org/kira |", md)
@@ -398,7 +409,7 @@ class HeldTest(SyncFixture):
         self.assertEqual(self.outputs(), before, "nothing is written")
 
     def test_a_held_voice_keeps_shipping_with_the_librarys_metadata(self):
-        self.configure(held={"bert": {"status": "pending-max", "reason": "strict consent pass"}})
+        self.configure(held={"bert": {"status": "pending-max", "reason": "strict consent pass"}}, withheld={"bert": "held"})
         r = self.sync([manifest("anna"), self.bert], CONSENTED)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(sorted(self.shipped()), ["anna", "bert"])
@@ -406,7 +417,7 @@ class HeldTest(SyncFixture):
         self.assertIn("held (pending-max) bert: strict consent pass", r.stdout)
 
     def test_a_status_change_stops_the_sync(self):
-        self.configure(held={"bert": {"status": "pending-max", "reason": "strict consent pass"}})
+        self.configure(held={"bert": {"status": "pending-max", "reason": "strict consent pass"}}, withheld={"bert": "held"})
         r = self.sync([manifest("anna"), {**self.bert, "status": "blocked"}], CONSENTED)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("held bert: data-curator", r.stderr)
@@ -415,6 +426,35 @@ class HeldTest(SyncFixture):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("held bert is ready again", r.stderr)
 
+    def test_a_held_voice_must_be_withheld(self):
+        # #274 (Max, 2026-11-27): a release carries only cleared voices; a held one leaves the build.
+        self.configure(held={"bert": {"status": "pending-max", "reason": "strict consent pass"}})
+        r = self.sync([manifest("anna"), self.bert], CONSENTED)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("held bert: a held voice leaves the build until Max clears it", r.stderr)
+
+    def test_the_app_lists_the_withheld_voices_and_their_rows_leave_the_licence_table(self):
+        self.configure(held={"bert": {"status": "pending-max", "reason": "strict consent pass"}}, withheld={"bert": "held"})
+        r = self.sync([manifest("anna"), self.bert], CONSENTED)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('val withheld: Set<String> = setOf("bert")', self.outputs()[2].decode())
+        self.assertNotIn("| `bert` |", self.outputs()[1].decode())
+        self.assertIn("ready again", self.sync([manifest("anna"), manifest("bert")], CONSENTED).stderr)
+
+    def test_withholding_a_voice_changes_the_fingerprint(self):
+        # The app reseeds its rows on a new fingerprint, so the withheld voice's rows are pruned.
+        fp = lambda: next(line for line in self.outputs()[2].decode().splitlines() if "FINGERPRINT" in line)
+        before = fp()
+        self.configure(withheld={"bert": "parked"})
+        self.assertEqual(self.sync([manifest("anna"), manifest("bert")], CONSENTED).returncode, 0)
+        self.assertNotEqual(fp(), before)
+
+    def test_a_withheld_voice_cant_be_featured_or_a_replacement(self):
+        self.configure(withheld={"bert": "parked"}, featured={"fr": "bert"})
+        r = self.sync([manifest("anna"), manifest("bert")], CONSENTED)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("featured fr: bert is withheld", r.stderr)
+
     def test_held_never_adds_a_voice(self):
         self.configure(held={"carl": {"status": "pending-max", "reason": "x"}})
         r = self.sync([manifest("anna"), manifest("bert"), {**manifest("carl"), "status": "pending-max"}], CONSENTED)
@@ -422,20 +462,21 @@ class HeldTest(SyncFixture):
         self.assertIn("held carl: the app doesn't ship it", r.stderr)
 
     def test_a_held_voice_cant_also_be_excluded(self):
-        self.configure(held={"bert": {"status": "pending-max", "reason": "x"}}, exclude={"bert": "licence text"})
+        self.configure(held={"bert": {"status": "pending-max", "reason": "x"}}, withheld={"bert": "held"},
+                       exclude={"bert": "licence text"})
         r = self.sync([manifest("anna"), self.bert], CONSENTED)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("held bert is also excluded", r.stderr)
 
     def test_an_entry_needs_a_status_and_a_reason(self):
         for bad in ({"status": "pending-max"}, {"status": "ready", "reason": "x"}, {"status": "blocked", "reason": " "}):
-            self.configure(held={"bert": bad})
+            self.configure(held={"bert": bad}, withheld={"bert": "held"})
             r = self.sync([manifest("anna"), self.bert], CONSENTED)
             self.assertNotEqual(r.returncode, 0, bad)
             self.assertIn("held bert: needs exactly status", r.stderr)
 
     def test_a_held_voice_still_needs_an_allowed_licence(self):
-        self.configure(held={"bert": {"status": "pending-max", "reason": "x"}})
+        self.configure(held={"bert": {"status": "pending-max", "reason": "x"}}, withheld={"bert": "held"})
         r = self.sync([manifest("anna"), {**self.bert, "licence": "CC BY-SA 4.0"}], CONSENTED)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("bert: licence 'CC BY-SA 4.0' is share-alike", r.stderr)
