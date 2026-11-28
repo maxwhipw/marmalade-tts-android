@@ -6,6 +6,7 @@ import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.RetiredKitten
 import app.marmalade.tts.data.RetiredKokoro
+import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.engine.vits.VitsDirectEngine
@@ -70,11 +71,19 @@ class EngineRegistryTest {
     fun `Kokoro routes to itself for the screen-reader grace period`() {
         // #209 removed Kokoro; #266 keeps it registered for 1.4.0's grace
         // period, so a kept voice speaks. Everyone else's Kokoro ids move
-        // before routing (liveVoiceId), and its files are deleted.
+        // before routing (liveVoiceId), and its files are deleted. With
+        // Siwis held (#272) multilingual Kokoro isn't registered; Kokoro
+        // German is.
+        assertTrue(KokoroGermanVoiceCatalog.ENGINE in ScreenReaderGrace.ENGINES)
         for (engine in RetiredKokoro.ENGINES) {
-            assertTrue(engine, engine in EngineRegistry.ENGINE_NAMES)
-            assertEquals(engine, EngineRegistry.engineNameFor("$engine:voice"))
-            assertEquals(engine, registry[engine].engineName)
+            if (engine in ScreenReaderGrace.ENGINES) {
+                assertTrue(engine, engine in EngineRegistry.ENGINE_NAMES)
+                assertEquals(engine, EngineRegistry.engineNameFor("$engine:voice"))
+                assertEquals(engine, registry[engine].engineName)
+            } else {
+                assertFalse(engine, engine in EngineRegistry.ENGINE_NAMES)
+                assertNull(registry.find(engine))
+            }
         }
     }
 

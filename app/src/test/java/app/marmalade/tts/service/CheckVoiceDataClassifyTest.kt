@@ -81,6 +81,8 @@ class CheckVoiceDataClassifyTest {
 
     @Test
     fun `a grace user's Siwis makes every language she reads available (#267)`() {
+        // classifyVoices reads ScreenReaderGrace.SIWIS_CLEARED itself (#272).
+        org.junit.Assume.assumeTrue(app.marmalade.tts.data.ScreenReaderGrace.SIWIS_CLEARED)
         val siwis = app.marmalade.tts.data.KokoroDirectVoiceCatalog.voices.single { it.id == app.marmalade.tts.data.ScreenReaderGrace.SIWIS }
         val (available, _) = CheckVoiceDataActivity.classifyVoices(
             listOf(siwis),

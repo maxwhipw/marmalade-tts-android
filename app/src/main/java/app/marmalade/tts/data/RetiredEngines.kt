@@ -180,13 +180,18 @@ internal fun canSpeakOnDisk(filesDir: File, voiceId: String): Boolean {
  * (before start-up's migration has run, or a client that saved the name)
  * never reaches the retired voice's engine with it. A Kokoro voice whose
  * replacement can't speak here speaks as Siwis while a screen-reader grace
- * user keeps her (#267, [ScreenReaderGrace.graceVoiceFor]).
+ * user keeps her (#267, [ScreenReaderGrace.graceVoiceFor]; never while she
+ * isn't cleared, [ScreenReaderGrace.SIWIS_CLEARED], #272).
  */
-internal fun liveVoiceId(voiceId: String, filesDir: File): String {
-    if (ScreenReaderGrace.isKept(filesDir, voiceId)) return voiceId
+internal fun liveVoiceId(
+    voiceId: String,
+    filesDir: File,
+    siwisCleared: Boolean = ScreenReaderGrace.SIWIS_CLEARED,
+): String {
+    if (ScreenReaderGrace.isKept(filesDir, voiceId, siwisCleared)) return voiceId
     val retired = allRetirements[voiceId]?.resolve { canSpeakOnDisk(filesDir, it) }
-    val grace = ScreenReaderGrace.graceVoiceFor(voiceId)
-    if (grace != voiceId && (retired == null || !canSpeakOnDisk(filesDir, retired)) && ScreenReaderGrace.isKept(filesDir, grace)) {
+    val grace = ScreenReaderGrace.graceVoiceFor(voiceId, siwisCleared)
+    if (grace != voiceId && (retired == null || !canSpeakOnDisk(filesDir, retired)) && ScreenReaderGrace.isKept(filesDir, grace, siwisCleared)) {
         return grace
     }
     return retired ?: voiceId
@@ -197,8 +202,11 @@ internal fun liveVoiceId(voiceId: String, filesDir: File): String {
  * [allRetirements] and not kept for a screen-reader user's grace period
  * ([ScreenReaderGrace.isKept], #266).
  */
-internal fun isRetiredOnDisk(voiceId: String, filesDir: File): Boolean =
-    voiceId in allRetirements && !ScreenReaderGrace.isKept(filesDir, voiceId)
+internal fun isRetiredOnDisk(
+    voiceId: String,
+    filesDir: File,
+    siwisCleared: Boolean = ScreenReaderGrace.SIWIS_CLEARED,
+): Boolean = voiceId in allRetirements && !ScreenReaderGrace.isKept(filesDir, voiceId, siwisCleared)
 
 /**
  * Move everything that points at a retired voice onto its replacement
