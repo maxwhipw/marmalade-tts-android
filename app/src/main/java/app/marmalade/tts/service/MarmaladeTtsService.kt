@@ -327,7 +327,11 @@ class MarmaladeTtsService : TextToSpeechService() {
         lang: String?,
         country: String?,
         variant: String?,
-    ): Int = TtsLocales.availability(lang, country, installedVoices().flatMap(ScreenReaderGrace::languagesOf))
+    ): Int = TtsLocales.availability(lang, country, installedVoices().flatMap(ScreenReaderGrace::languagesOf)).also {
+        // A client asking for a language no installed voice speaks (#267, #269):
+        // setLanguage only asks this for one, it never loads it.
+        if (it == TextToSpeech.LANG_NOT_SUPPORTED || it == TextToSpeech.LANG_MISSING_DATA) engineMissing(lang)
+    }
 
     /**
      * Called by the framework when the user selects this engine in
@@ -365,9 +369,6 @@ class MarmaladeTtsService : TextToSpeechService() {
                 }
                 ?: DEFAULT_LANGUAGE
             warmUpEngine(lang, country)
-        } else {
-            // A client asked for a language no installed voice speaks (#267, #269).
-            engineMissing(lang)
         }
         return result
     }

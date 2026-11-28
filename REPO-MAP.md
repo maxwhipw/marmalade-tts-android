@@ -681,7 +681,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   language's own Pocket (`FirstVoice.pocketEngineFor`: never English in its
   place, nothing for hidden hi/zh or a language Pocket doesn't speak), the
   same notification id, updated, rate-limited (same engine 6 h, another
-  1 min; in memory). System TTS calls it from `onLoadLanguage` (unsupported),
+  1 min; in memory; the upgrade notice counts). System TTS calls it from
+  `onIsLanguageAvailable` (unsupported: setLanguage only queries such a language),
   "no voice installed", and a Pocket voice whose engine isn't installed.
   The first-voice offers download `FirstVoice.engineFor(system
   language)` (Pocket for it, else English Pocket) through

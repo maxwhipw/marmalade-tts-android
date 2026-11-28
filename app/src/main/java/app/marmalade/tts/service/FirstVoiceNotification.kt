@@ -71,12 +71,16 @@ object FirstVoiceNotification {
     ): Boolean {
         if (!FirstVoice.pocketNeeded(installed)) return false
         val voiceless = FirstVoice.needed(installed) && !speaksWithoutPocket
+        val engine = FirstVoice.engineFor(systemLanguage)
         return post(
             context,
-            FirstVoice.engineFor(systemLanguage),
+            engine,
             if (voiceless) R.string.first_voice_title else R.string.pocket_notice_title,
             if (voiceless) R.string.first_voice_notification_text else R.string.pocket_notice_text,
-        )
+        ).also { posted ->
+            // It offers [engine] already: an app's request for its language moments later doesn't replace it.
+            if (posted) lastMissing = engine.name to System.currentTimeMillis()
+        }
     }
 
     /**
@@ -87,7 +91,10 @@ object FirstVoiceNotification {
      * fresh one, Max), the notification (the same one, updated) offers that
      * language's Pocket. Nothing for a language with no Pocket to install: a
      * hidden one (Hindi, Chinese, [HiddenLanguages]) or one Pocket doesn't
-     * speak ([FirstVoice.pocketEngineFor]). [engineInstalled]: whether an
+     * speak ([FirstVoice.pocketEngineFor]). System TTS calls it whenever a
+     * client's language query finds no voice (Android's setLanguage only
+     * queries an unsupported language), with no voice installed, and when a
+     * Pocket voice's engine is missing. [engineInstalled]: whether an
      * engine is installed; an installed one means the failure was something
      * else. Rate-limited ([mayPost]): one notification, not one per request.
      * True when it was posted or updated.

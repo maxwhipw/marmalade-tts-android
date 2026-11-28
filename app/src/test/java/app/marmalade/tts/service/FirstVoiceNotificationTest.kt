@@ -127,6 +127,10 @@ class FirstVoiceNotificationTest {
         assertFalse(FirstVoiceNotification.engineMissingFor(context, "kor", none, nowMs = 0))
         assertFalse(FirstVoiceNotification.engineMissingFor(context, "fr", { it == PocketLanguages.FRENCH.engine }, nowMs = 0))
         assertEquals(1, shadowOf(manager).allNotifications.size)
+        // The upgrade's notification already offering English isn't replaced by an English request moments later.
+        assertTrue(FirstVoiceNotification.postIfNeeded(context, installed = { false }, systemLanguage = "en"))
+        assertFalse(FirstVoiceNotification.engineMissingFor(context, "eng", none, nowMs = System.currentTimeMillis() + 1_000))
+        assertEquals("Marmalade needs a voice", shadowOf(shadowOf(manager).allNotifications.single()).contentTitle)
     }
 
     @Test
