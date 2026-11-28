@@ -27,20 +27,21 @@ import app.marmalade.tts.ui.theme.depth
 
 /**
  * The "What's new" pop-up (#41): a modal over the Speak screen once per
- * release (see [WhatsNew.decide]), and on demand from Settings → About.
+ * release (see [WhatsNew.decide]), and on demand from Settings → About,
+ * showing [notes]. Shown only for a release that has notes.
  *
  * Every way out — "Got it", back, a tap outside — calls [onDismiss].
  * For TalkBack the title is a heading and the notes are a list ("list,
  * 4 items"), each item read as one unit without its bullet.
  */
 @Composable
-fun WhatsNewDialog(onDismiss: () -> Unit) {
-    val items = stringArrayResource(R.array.whats_new_items)
+fun WhatsNewDialog(notes: WhatsNew.Notes, onDismiss: () -> Unit) {
+    val items = stringArrayResource(notes.items)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = stringResource(R.string.whats_new_title),
+                text = stringResource(notes.title),
                 modifier = Modifier.semantics { heading() },
             )
         },

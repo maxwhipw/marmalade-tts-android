@@ -424,8 +424,9 @@ fun AppRoot(
     // screen: a launch straight into the reader from a shared link gets it
     // the next time Speak is on screen, not over the article.
     val showWhatsNew by viewModel.showWhatsNew.collectAsStateWithLifecycle()
-    if (showWhatsNew && currentRoute == Routes.Speak) {
-        WhatsNewDialog(onDismiss = viewModel::dismissWhatsNew)
+    val whatsNewNotes = viewModel.whatsNewNotes
+    if (showWhatsNew && whatsNewNotes != null && currentRoute == Routes.Speak) {
+        WhatsNewDialog(notes = whatsNewNotes, onDismiss = viewModel::dismissWhatsNew)
     }
 
     val themePreset by viewModel.themePreset.collectAsStateWithLifecycle(

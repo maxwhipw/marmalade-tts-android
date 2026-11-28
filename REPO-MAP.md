@@ -3002,16 +3002,22 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
 - **"What's new" pop-up** (#41, 1.2): `ui/whatsnew/WhatsNewDialog.kt`
   (an M3 `AlertDialog`; title is a heading, notes a TalkBack list) shown by
   `AppRoot` over the Speak route only, while `AppRootViewModel.showWhatsNew`.
-  The rule is `ui/whatsnew/WhatsNew.decide`, run once per process when
-  `AppRootViewModel` is created: stored
+  The notes are `WhatsNew.CURRENT_NOTES` (a `Notes(version, title string,
+  items array)`), **`null` for a release without notes** (#273; 1.4.0 is one:
+  its upgrade walkthrough #268 is the what's-new surface): then nothing pops
+  up, nothing is recorded and the Settings row is hidden. The rule is
+  `ui/whatsnew/WhatsNew.decide`, run once per process when
+  `AppRootViewModel` is created: no notes → nothing; stored
   `SettingsRepository.whatsNewSeenVersion` (DataStore
-  `whats_new_seen_version`) ≥ `WhatsNew.NOTES_VERSION` → nothing; else not
+  `whats_new_seen_version`) ≥ the notes' version → nothing; else not
   onboarded at launch → fresh install, record the version unshown; else
   (a 1.1.0 user has no key but is onboarded) → show, and any dismissal
-  records it. Settings → About → "What's new" opens the same dialog and
-  records nothing. **New notes for a release:** replace
-  `res/values*/strings_whats_new.xml` (8 locales; public text) and raise
-  `NOTES_VERSION` to that release's versionCode without the ABI digit.
+  records it. Settings → About → "What's new" (shown only with notes) opens
+  the same dialog and records nothing. Tests build the ViewModel with their
+  own notes through its internal constructor. **New notes for a release:**
+  add a title string and items array to `res/values*/strings_whats_new.xml`
+  (8 locales; public text) and set `CURRENT_NOTES` to them with that
+  release's versionCode without the ABI digit (steps in `WhatsNew.kt`).
 
 ### DI
 - `di/AppModule.kt` — single Hilt module. Provides:

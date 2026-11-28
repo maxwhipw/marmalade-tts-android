@@ -307,11 +307,12 @@ open class SettingsRepository internal constructor(
 
     /**
      * The notes version (a versionCode, see
-     * [app.marmalade.tts.ui.whatsnew.WhatsNew.NOTES_VERSION]) of the last
+     * [app.marmalade.tts.ui.whatsnew.WhatsNew.Notes.version]) of the last
      * "What's new" pop-up the user dismissed, or that a fresh install
      * skipped. `null` on installs from before 1.2, which never stored it;
      * [app.marmalade.tts.ui.whatsnew.WhatsNew.decide] tells those apart from
-     * fresh installs by the onboarded flag.
+     * fresh installs by the onboarded flag. A release without notes leaves
+     * it untouched.
      */
     open val whatsNewSeenVersion: Flow<Int?> = dataStore.data.map { prefs ->
         prefs[KEY_WHATS_NEW_SEEN_VERSION]

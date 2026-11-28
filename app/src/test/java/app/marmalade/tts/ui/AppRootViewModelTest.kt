@@ -22,55 +22,94 @@ class AppRootViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
+    // A release with notes; the resource ids are never resolved here.
+    private val notes = WhatsNew.Notes(version = 10_020_000, title = 0, items = 0)
+
+    private fun launch(settings: FakeSettings) = AppRootViewModel(settings, notes)
+
     @Test
     fun freshInstall_doesNotShowAndRecordsTheNotesAsSeen() = runTest {
         val settings = FakeSettings(initialId = "x", initialOnboarded = false)
 
-        val vm = AppRootViewModel(settings)
+        val vm = launch(settings)
 
         assertFalse(vm.showWhatsNew.value)
-        assertEquals(WhatsNew.NOTES_VERSION, settings.whatsNewSeenVersion.first())
+        assertEquals(notes.version, settings.whatsNewSeenVersion.first())
     }
 
     @Test
     fun freshInstall_finishingOnboarding_stillNeverShows() = runTest {
         val settings = FakeSettings(initialId = "x", initialOnboarded = false)
-        AppRootViewModel(settings)
+        launch(settings)
         settings.setOnboarded(true)
 
-        assertFalse("next launch", AppRootViewModel(settings).showWhatsNew.value)
+        assertFalse("next launch", launch(settings).showWhatsNew.value)
     }
 
     @Test
     fun userComingFrom110_seesItOnce() = runTest {
         val settings = FakeSettings(initialId = "x", initialOnboarded = true)
 
-        val first = AppRootViewModel(settings)
+        val first = launch(settings)
         assertTrue("first open after the update", first.showWhatsNew.value)
         assertNull("nothing recorded until dismissed", settings.whatsNewSeenVersion.first())
 
         first.dismissWhatsNew()
         assertFalse(first.showWhatsNew.value)
-        assertEquals(WhatsNew.NOTES_VERSION, settings.whatsNewSeenVersion.first())
+        assertEquals(notes.version, settings.whatsNewSeenVersion.first())
 
-        assertFalse("second launch", AppRootViewModel(settings).showWhatsNew.value)
-        assertFalse("third launch", AppRootViewModel(settings).showWhatsNew.value)
+        assertFalse("second launch", launch(settings).showWhatsNew.value)
+        assertFalse("third launch", launch(settings).showWhatsNew.value)
     }
 
     @Test
     fun notDismissed_showsAgainNextLaunch() = runTest {
         // Process death mid-dialog: not seen yet, so it comes back.
         val settings = FakeSettings(initialId = "x", initialOnboarded = true)
-        AppRootViewModel(settings)
+        launch(settings)
 
-        assertTrue(AppRootViewModel(settings).showWhatsNew.value)
+        assertTrue(launch(settings).showWhatsNew.value)
     }
 
     @Test
     fun olderNotesSeen_showsTheseNotes() = runTest {
         val settings = FakeSettings(initialId = "x", initialOnboarded = true)
-        settings.setWhatsNewSeenVersion(WhatsNew.NOTES_VERSION - 10_000)
+        settings.setWhatsNewSeenVersion(notes.version - 10_000)
 
-        assertTrue(AppRootViewModel(settings).showWhatsNew.value)
+        assertTrue(launch(settings).showWhatsNew.value)
+    }
+
+    @Test
+    fun noNotes_upgraderSeesNothingAndNothingIsRecorded() = runTest {
+        // #273: 1.4.0 has no notes. A 1.1.x user (onboarded, no key) and a
+        // 1.2+ user who dismissed 1.2's notes both get no pop-up, and the
+        // stored value stays as it was.
+        val fromOld = FakeSettings(initialId = "x", initialOnboarded = true)
+        val vm = AppRootViewModel(fromOld, whatsNewNotes = null)
+        assertFalse(vm.showWhatsNew.value)
+        assertNull(fromOld.whatsNewSeenVersion.first())
+
+        val from12 = FakeSettings(initialId = "x", initialOnboarded = true)
+        from12.setWhatsNewSeenVersion(10_020_000)
+        assertFalse(AppRootViewModel(from12, whatsNewNotes = null).showWhatsNew.value)
+        assertEquals(10_020_000, from12.whatsNewSeenVersion.first())
+    }
+
+    @Test
+    fun noNotes_freshInstallRecordsNothing() = runTest {
+        val settings = FakeSettings(initialId = "x", initialOnboarded = false)
+
+        val vm = AppRootViewModel(settings, whatsNewNotes = null)
+
+        assertFalse(vm.showWhatsNew.value)
+        assertNull(settings.whatsNewSeenVersion.first())
+    }
+
+    @Test
+    fun theInjectedViewModel_usesThisReleasesNotes() = runTest {
+        val vm = AppRootViewModel(FakeSettings(initialId = "x", initialOnboarded = true))
+
+        assertEquals(WhatsNew.CURRENT_NOTES, vm.whatsNewNotes)
+        assertFalse("1.4.0 has no notes", vm.showWhatsNew.value)
     }
 }
