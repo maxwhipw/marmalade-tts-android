@@ -3104,6 +3104,11 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
 
 ## Known quirks / recent gotchas
 
+- **Backtick test names can't hold `. ; [ ] / < > : \`** on the JVM: a
+  name like ``fun `held alias: fails`()`` kills the run at test compile on the
+  build box (three child runs in one day, 2026-11-27). `tts-remote-build`
+  now refuses such names on the hub before copying (exit 3). Use words or a
+  dash instead.
 - **The decoder graph carries the flow model's latent statistics** (#261).
   KevinAHM's exporter bakes `flow_lm.emb_mean` / `emb_std` into
   `mimi_decoder.onnx` (Pocket decodes `latent * std + mean`), so a decoder is
