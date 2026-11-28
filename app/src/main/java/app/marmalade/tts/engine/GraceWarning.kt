@@ -82,9 +82,12 @@ class GraceWarning internal constructor(
      * "auto") reads the text's language when Kokoro has a phonemizer for it,
      * else her own French; every other voice keeps [requested].
      */
-    internal fun siwisReading(voiceId: String, text: String, requested: String?): String? =
-        if (voiceId != ScreenReaderGrace.SIWIS || (requested != null && requested != LangDetector.AUTO)) requested
-        else ScreenReaderGrace.siwisPhonemization(textLanguage(text))
+    internal fun siwisReading(voiceId: String, text: String, requested: String?): String? {
+        if (voiceId != ScreenReaderGrace.SIWIS || (requested != null && requested != LangDetector.AUTO)) return requested
+        val language = textLanguage(text)
+        // So logcat tells which phonemizer each Siwis utterance used.
+        return ScreenReaderGrace.siwisPhonemization(language).also { Log.i(TAG, "Siwis reads $language as ${it ?: "fr-fr (her own)"}") }
+    }
 
     /** What the warning says and how to read it. */
     data class WarningText(val text: String, val phonemizationLanguage: String?)

@@ -285,7 +285,7 @@ class MarmaladeTtsApplication : Application() {
             // The first start after an upgrade (#267): no Pocket engine → the
             // install-Pocket notification, now that the grace period has
             // decided who still speaks. Never on a fresh install.
-            FirstVoiceNotification.postAfterUpgrade(this@MarmaladeTtsApplication, FirstVoice.usableEngines(installer.get()))
+            FirstVoiceNotification.postAfterUpgrade(this@MarmaladeTtsApplication) { FirstVoice.usableEngines(installer.get()) }
         }
     }
 
