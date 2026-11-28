@@ -94,6 +94,9 @@ class PocketEngineInstallCheckTest {
         assertEquals("kathleen", engine.voiceToRender("${PocketVoiceCatalog.ENGINE}:azelma"))
         assertEquals("kathleen", engine.voiceToRender("${PocketVoiceCatalog.ENGINE}:fantine"))
         assertEquals("alba", engine.voiceToRender("${PocketVoiceCatalog.ENGINE}:marius"))
+        // #269: Mary and Stephen left the library; a raw request for them speaks their replacements.
+        assertEquals("kathleen", engine.voiceToRender("${PocketVoiceCatalog.ENGINE}:mary"))
+        assertEquals("alba", engine.voiceToRender("${PocketVoiceCatalog.ENGINE}:stephen"))
     }
 
     @Test
