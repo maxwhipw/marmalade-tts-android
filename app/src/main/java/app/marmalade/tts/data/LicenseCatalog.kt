@@ -581,13 +581,18 @@ object LicenseCatalog {
         ),
         Component(
             key = "pocket-ja-weights",
-            name = "Pocket TTS Japanese (takuma104) — model weights",
+            name = "Pocket TTS Japanese (takuma104, fine-tuned by Marmalade) — model weights",
             role = "Neural voice model (Japanese)",
             shipsIn = "Engine bundle",
             licenseId = "CC-BY-4.0",
             copyright = listOf(
                 "Pocket TTS Japanese by takuma104 (https://huggingface.co/takuma104/pocket-tts-ja-cc)",
                 "Based on \"Pocket TTS\" by Kyutai (https://huggingface.co/kyutai/pocket-tts)",
+                "Fine-tuned by Marmalade on 黄琴まひろ・黄琴海月・黄琴影 ITA/MANAコーパス読み上げ音声 " +
+                    "(れぷりかどーる, CV.黄鏡博人; CC BY 4.0), 松風 ITA/MANAコーパス読み上げ音声 (CC BY), " +
+                    "FM44 CORPUS by f-matano44 (CC BY 4.0), 波音リツ (カノン) ITAコーパス読み上げ音声",
+                "and 声：ルナイトネイル(ITAコーパス) (https://runaitoneiru.fanbox.cc/posts/3786422), " +
+                    "with the base model's own voices reading public-domain Aozora Bunko (青空文庫) texts",
             ),
             note = "Converted to ONNX from the released weights, including its fine-tuned Mimi " +
                 "decoder; the main transformer is quantized to 8-bit integers.",
