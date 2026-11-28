@@ -14,6 +14,8 @@ import app.marmalade.tts.data.BuiltinEffects
 import app.marmalade.tts.data.RetiredEngineFiles
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.install.AppUpgrade
+import app.marmalade.tts.install.FirstVoice
+import app.marmalade.tts.service.FirstVoiceNotification
 import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.VoiceLibraryData
@@ -123,6 +125,9 @@ class MarmaladeTtsApplication : Application() {
 
     @Inject
     lateinit var cloudProviders: Provider<CloudProviderStore>
+
+    @Inject
+    lateinit var installer: Provider<EngineInstaller>
 
     @Inject
     lateinit var residency: Provider<app.marmalade.tts.service.EngineResidency>
@@ -277,6 +282,10 @@ class MarmaladeTtsApplication : Application() {
             // also purges the CATALOG_VERSION-25 static seed's stale
             // 2-part-id rows on upgrade.
             cloudProviders.get().sync()
+            // The first start after an upgrade (#267): no Pocket engine → the
+            // install-Pocket notification, now that the grace period has
+            // decided who still speaks. Never on a fresh install.
+            FirstVoiceNotification.postAfterUpgrade(this@MarmaladeTtsApplication, FirstVoice.usableEngines(installer.get()))
         }
     }
 

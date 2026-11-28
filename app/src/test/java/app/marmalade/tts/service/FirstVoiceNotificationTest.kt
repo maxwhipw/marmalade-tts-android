@@ -9,6 +9,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.marmalade.tts.MainActivity
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.install.AppUpgrade
 import app.marmalade.tts.install.VoicePackCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -76,6 +77,26 @@ class FirstVoiceNotificationTest {
         assertEquals("Install Marmalade's new voice engine", shadowOf(notification).contentTitle)
         val tap = shadowOf(notification.contentIntent).savedIntent
         assertEquals(PocketLanguages.ITALIAN.engine, tap.getStringExtra(FirstVoiceNotification.EXTRA_ENGINE))
+    }
+
+    @Test
+    fun `start-up posts it after an upgrade only, once (#267)`() {
+        val files = context.filesDir
+        // A fresh install: nothing pending.
+        AppUpgrade.recordStart(files, 10040000, hadDatabase = false)
+        assertFalse(FirstVoiceNotification.postAfterUpgrade(context, usable = emptySet()))
+        assertTrue(shadowOf(manager).allNotifications.isEmpty())
+        // An upgrade from 1.4.0: the first start posts it, the next doesn't.
+        AppUpgrade.recordStart(files, 10040010, hadDatabase = true)
+        assertTrue(FirstVoiceNotification.postAfterUpgrade(context, usable = emptySet()))
+        assertEquals(1, shadowOf(manager).allNotifications.size)
+        FirstVoiceNotification.cancel(context)
+        assertFalse(FirstVoiceNotification.postAfterUpgrade(context, usable = emptySet()))
+        // An upgrade that finds Pocket: none, and nothing left pending.
+        AppUpgrade.recordStart(files, 10040020, hadDatabase = true)
+        assertFalse(FirstVoiceNotification.postAfterUpgrade(context, usable = setOf(PocketVoiceCatalog.ENGINE)))
+        assertFalse(AppUpgrade.takeNotice(files))
+        assertTrue(shadowOf(manager).allNotifications.isEmpty())
     }
 
     @Test

@@ -16,17 +16,10 @@ import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.install.AppUpgrade
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.EngineDescriptor
-import app.marmalade.tts.install.EngineInstaller
 import app.marmalade.tts.install.FirstVoice
 import app.marmalade.tts.ui.onboarding.formatBytes
 import app.marmalade.tts.ui.screen.languageName
-import dagger.hilt.android.AndroidEntryPoint
-import java.io.File
 import java.util.Locale
-import javax.inject.Inject
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 /**
  * The one notification an update posts when the phone has no Pocket engine
@@ -36,7 +29,8 @@ import kotlinx.coroutines.launch
  * speaks with Kitten or Kokoro through the screen-reader grace period. Only
  * after an upgrade, never on a fresh install ([AppUpgrade]). Tapping it, or
  * its button, starts the same download as the card on Speak; it goes once a
- * Pocket engine is installed ([cancelForInstalled]).
+ * Pocket engine is installed ([cancelForInstalled]). Posted by the first
+ * start after the upgrade ([postAfterUpgrade]).
  *
  * With no voice at all it says so ([R.string.first_voice_notification_text]);
  * with one that isn't Pocket it asks to install the new engine to keep using
@@ -119,6 +113,25 @@ object FirstVoiceNotification {
 
     fun cancel(context: Context) = NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
 
+    /**
+     * At start-up, once the grace period's start-up has run: post the
+     * notification when this start follows an upgrade whose notice is still
+     * pending ([AppUpgrade.takeNotice]), never on a fresh install. [usable]:
+     * the catalog engines that can speak ([FirstVoice.usableEngines]).
+     */
+    fun postAfterUpgrade(context: Context, usable: Set<String>): Boolean {
+        if (!AppUpgrade.takeNotice(context.filesDir)) return false
+        val posted = postIfNeeded(
+            context,
+            installed = { it in usable },
+            systemLanguage = android.os.LocaleList.getDefault()[0]?.language,
+            // A screen-reader grace user still speaks with Kitten or Siwis.
+            speaksWithoutPocket = ScreenReaderGrace.read(context.filesDir)?.isNotEmpty() == true,
+        )
+        Log.i(TAG, "after the upgrade: posted=$posted")
+        return posted
+    }
+
     /** Take the notification down when [engineName], just installed, is a Pocket engine: the phone has Pocket now. */
     fun cancelForInstalled(context: Context, engineName: String) {
         if (FirstVoice.isPocket(engineName) && !HiddenLanguages.hidesEngine(engineName)) cancel(context)
@@ -140,38 +153,16 @@ object FirstVoiceNotification {
 }
 
 /**
- * After an update ([Intent.ACTION_MY_PACKAGE_REPLACED]): [FirstVoiceNotification]
- * when the phone has no Pocket engine, and only when the version before was
- * older ([AppUpgrade.takeNotice]; a reinstall of the same version sends the
- * broadcast too).
+ * After an update ([Intent.ACTION_MY_PACKAGE_REPLACED]): only wakes the
+ * process. Its start-up ([app.marmalade.tts.MarmaladeTtsApplication]) posts
+ * [FirstVoiceNotification] when the version before was older ([AppUpgrade])
+ * and the phone has no Pocket engine, after the grace period's start-up has
+ * run. The start-up does it, not this receiver, because Android doesn't
+ * deliver the broadcast to an app in the stopped state (force-stopped, seen
+ * on the 6a, #267): its next start, whatever starts it, posts it then.
  */
-@AndroidEntryPoint
 class PackageReplacedReceiver : BroadcastReceiver() {
-
-    @Inject lateinit var installer: EngineInstaller
-
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
-        if (!AppUpgrade.takeNotice(context.filesDir)) {
-            Log.i("PackageReplaced", "not an upgrade from an older version: no notification")
-            return
-        }
-        val pending = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                val usable = FirstVoice.usableEngines(installer)
-                val posted = FirstVoiceNotification.postIfNeeded(
-                    context,
-                    installed = { it in usable },
-                    systemLanguage = android.os.LocaleList.getDefault()[0]?.language,
-                    // Kitten or Kokoro still on disk: a screen-reader grace user, or
-                    // one start-up hasn't cleaned up yet. Either way not voiceless now.
-                    speaksWithoutPocket = ScreenReaderGrace.ENGINES.any { File(context.filesDir, "engines/$it").isDirectory },
-                )
-                Log.i("PackageReplaced", "first-voice notification posted=$posted")
-            } finally {
-                pending.finish()
-            }
-        }
+        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) Log.i("PackageReplaced", "updated")
     }
 }
