@@ -155,7 +155,7 @@
             android:exported="false"
             android:targetActivity="app.marmalade.tts.MainActivity" />
 
-        <!-- The first-voice notification's tap (#235): only this app can start it. -->
+        <!-- The first-voice notification's tap (#235; it opens Engines, #270): only this app can start it. -->
         <activity-alias
             android:name="app.marmalade.tts.FirstVoiceEntry"
             android:exported="false"

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Downloads only on the user's tap, and automatic updates only when turned
+    on and only on Wi-Fi (#270, Max 2026-11-27).
+    first_voice_notification_offer: the update's notification when the phone
+    has no voice (service/FirstVoiceNotification.kt); a tap opens the Engines
+    tab and downloads nothing. %1$s is a language name in the app's language
+    ("English"), %2$s a size ("86.5 MB").
+
+    DRAFT wording: Max signs it off, and only then does it go into the other
+    seven locales (until then MissingTranslation is waived for this file
+    only, as for strings_pocket_notice.xml).
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="first_voice_notification_offer">Marmalade has no voice since this update, so it can\'t speak. Tap to open the Engines tab, where you can download the %1$s voice (%2$s).</string>
+</resources>

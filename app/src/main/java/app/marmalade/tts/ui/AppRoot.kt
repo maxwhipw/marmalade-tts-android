@@ -339,13 +339,17 @@ data class ReaderRequest(
  * change, a process-death restore or a Recents relaunch. A request that
  * arrives before onboarding finishes stays pending (MainActivity saves it
  * across recreation) — the navigation happens on the first composition that
- * has a nav graph.
+ * has a nav graph. [openEnginesRequest] (a tap on the first-voice
+ * notification, #270) opens the Engines tab the same way;
+ * [onOpenEnginesConsumed] clears it.
  */
 @Composable
 fun AppRoot(
     viewModel: AppRootViewModel = viewModel(),
     readerRequest: ReaderRequest? = null,
     onReaderRequestConsumed: () -> Unit = {},
+    openEnginesRequest: Boolean = false,
+    onOpenEnginesConsumed: () -> Unit = {},
 ) {
     val onboarded by viewModel.onboarded.collectAsStateWithLifecycle(initialValue = null)
 
@@ -365,6 +369,13 @@ fun AppRoot(
         if (!openEngines) return@LaunchedEffect
         navController.navigateToTab(Routes.Engines)
         openEngines = false
+    }
+
+    // A tap on the first-voice notification itself (#270): the engine it offers is on Engines.
+    LaunchedEffect(openEnginesRequest) {
+        if (!openEnginesRequest) return@LaunchedEffect
+        navController.navigateToTab(Routes.Engines)
+        onOpenEnginesConsumed()
     }
 
     LaunchedEffect(readerRequest) {

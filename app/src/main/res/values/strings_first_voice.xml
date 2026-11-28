@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The first-voice card on Speak and the notification an update posts when the phone has no voice (#235). %1$s is a language name in the app's language ("English"), %2$s a size ("86.5 MB"). -->
+    <!-- The title and channel of the notification an update posts when the phone has no voice (#235; its text is strings_downloads.xml). -->
     <string name="first_voice_title">Marmalade needs a voice</string>
-    <string name="first_voice_body">There\'s no voice on this phone yet, so Marmalade can\'t speak, and neither can apps that use it. The %1$s voice is a %2$s download.</string>
-    <string name="first_voice_download">Download %1$s voice</string>
-    <string name="first_voice_notification_text">Marmalade has no voice since this update, so it can\'t speak. Tap to download the %1$s voice (%2$s).</string>
     <string name="first_voice_channel">Voice setup</string>
 </resources>

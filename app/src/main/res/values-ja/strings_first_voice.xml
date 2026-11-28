@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="first_voice_title">Marmaladeには音声が必要です</string>
-    <string name="first_voice_body">この端末にはまだ音声がないため、Marmaladeも、Marmaladeを使うアプリも話せません。%1$sの音声は%2$sのダウンロードです。</string>
-    <string name="first_voice_download">%1$sの音声をダウンロード</string>
-    <string name="first_voice_notification_text">このアップデートでMarmaladeの音声がなくなったため、話せません。タップして%1$sの音声（%2$s）をダウンロードしてください。</string>
     <string name="first_voice_channel">音声の設定</string>
 </resources>

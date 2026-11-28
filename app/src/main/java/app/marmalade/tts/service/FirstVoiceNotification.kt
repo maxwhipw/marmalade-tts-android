@@ -14,11 +14,9 @@ import app.marmalade.tts.R
 import app.marmalade.tts.data.HiddenLanguages
 import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.install.AppUpgrade
-import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.EngineDescriptor
 import app.marmalade.tts.install.FirstVoice
 import app.marmalade.tts.ui.onboarding.formatBytes
-import app.marmalade.tts.ui.screen.languageName
 import java.util.Locale
 
 /**
@@ -27,12 +25,15 @@ import java.util.Locale
  * for everyone without Pocket): it reaches someone who never opens the app,
  * such as a TalkBack user whose engine the update removed, or one who still
  * speaks with Kitten or Kokoro through the screen-reader grace period. Only
- * after an upgrade, never on a fresh install ([AppUpgrade]). Tapping it, or
- * its button, starts the same download as the card on Speak; it goes once a
- * Pocket engine is installed ([cancelForInstalled]). Posted by the first
- * start after the upgrade ([postAfterUpgrade]).
+ * after an upgrade, never on a fresh install ([AppUpgrade]). It never
+ * downloads: a tap opens the app on the Engines tab, where the user picks
+ * what to download (#270, Max 2026-11-27: downloads start only in setup, on
+ * the Engines tab, or as opted-in automatic updates; once the upgrade
+ * walkthrough exists, the tap opens that). It goes once a Pocket engine is
+ * installed ([cancelForInstalled]). Posted by the first start after the
+ * upgrade ([postAfterUpgrade]).
  *
- * With no voice at all it says so ([R.string.first_voice_notification_text]);
+ * With no voice at all it says so ([R.string.first_voice_notification_offer]);
  * with one that isn't Pocket it asks to install the new engine to keep using
  * Marmalade (`strings_pocket_notice.xml`, a DRAFT for Max's sign-off).
  */
@@ -41,8 +42,8 @@ object FirstVoiceNotification {
     const val CHANNEL_ID = "first_voice"
     private const val NOTIFICATION_ID = 235
 
-    /** The engine to download, on a start through [ENTRY]. */
-    const val EXTRA_ENGINE = "app.marmalade.tts.extra.FIRST_VOICE_ENGINE"
+    /** The notification's tap: open the Engines tab, download nothing (#270). */
+    const val ACTION_OPEN = "app.marmalade.tts.action.FIRST_VOICE_OPEN"
 
     /**
      * A non-exported alias of MainActivity: only this app can start it, so a
@@ -50,11 +51,9 @@ object FirstVoiceNotification {
      */
     const val ENTRY = "app.marmalade.tts.FirstVoiceEntry"
 
-    /** The engine a start of MainActivity asks to download: only through [ENTRY], and only a catalog engine. */
-    fun engineToDownload(context: Context, intent: Intent?): EngineDescriptor? {
-        if (intent?.component != ComponentName(context, ENTRY)) return null
-        return intent.getStringExtra(EXTRA_ENGINE)?.let(EngineCatalog::byName)
-    }
+    /** Whether a start of MainActivity is the notification's tap ([ACTION_OPEN] through [ENTRY]): open Engines. */
+    fun opensEngines(context: Context, intent: Intent?): Boolean =
+        intent?.component == ComponentName(context, ENTRY) && intent.action == ACTION_OPEN
 
     /**
      * Post the notification when no Pocket engine is [installed]; false when
@@ -76,7 +75,7 @@ object FirstVoiceNotification {
             context,
             engine,
             if (voiceless) R.string.first_voice_title else R.string.pocket_notice_title,
-            if (voiceless) R.string.first_voice_notification_text else R.string.pocket_notice_text,
+            if (voiceless) R.string.first_voice_notification_offer else R.string.pocket_notice_text,
         ).also { posted ->
             // It offers [engine] already: an app's request for its language moments later doesn't replace it.
             if (posted) lastMissing = engine.name to System.currentTimeMillis()
@@ -142,8 +141,7 @@ object FirstVoiceNotification {
         val tap = PendingIntent.getActivity(
             context,
             0,
-            Intent().setClassName(context, ENTRY)
-                .putExtra(EXTRA_ENGINE, engine.name)
+            Intent(ACTION_OPEN).setClassName(context, ENTRY)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
@@ -154,7 +152,6 @@ object FirstVoiceNotification {
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(tap)
-            .addAction(0, context.getString(R.string.first_voice_download, language), tap)
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
             .build()
@@ -211,6 +208,10 @@ object FirstVoiceNotification {
 
     private const val TAG = "FirstVoiceNotification"
 }
+
+/** [engine]'s language named in [inLocale]: "English", "anglais". */
+internal fun languageName(engine: EngineDescriptor, inLocale: Locale): String =
+    Locale.forLanguageTag(engine.languageCodes.first()).getDisplayLanguage(inLocale)
 
 /**
  * After an update ([Intent.ACTION_MY_PACKAGE_REPLACED]): only wakes the
