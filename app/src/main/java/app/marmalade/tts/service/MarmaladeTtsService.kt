@@ -1507,18 +1507,21 @@ class MarmaladeTtsService : TextToSpeechService() {
          * ([VoiceForLanguage.installedVoiceFor]). A cloud voice answers only
          * when no on-device voice speaks the language; whether it should is #122.
          * [preferVoiceKey]: the user's Pocket voice, kept in the language's
-         * Pocket (#68).
+         * Pocket (#68). [siwisAnswers]: a grace user's Siwis answers for a
+         * language she reads ([ScreenReaderGrace.siwisFor]; off for the grace
+         * decision itself).
          */
         internal fun localeDefaultVoice(
             lang: String?,
             country: String?,
             advertised: List<VoiceMeta>,
             preferVoiceKey: String? = null,
+            siwisAnswers: Boolean = true,
         ): VoiceMeta? =
             TtsLocales.defaultVoiceFor(lang, country, advertised.filter { it.engine != CloudApiVoiceCatalog.ENGINE }, preferVoiceKey)
                 // A screen-reader grace user's Siwis reads the languages Kokoro
                 // has a phonemizer for (#267), after any voice of the language.
-                ?: ScreenReaderGrace.siwisFor(lang, advertised)
+                ?: ScreenReaderGrace.siwisFor(lang, advertised)?.takeIf { siwisAnswers }
                 ?: TtsLocales.defaultVoiceFor(lang, country, advertised, preferVoiceKey)
 
         /**

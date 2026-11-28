@@ -205,28 +205,33 @@ object ScreenReaderGrace {
      * screen reader reading French through a Kokoro French voice nothing
      * else names keeps it this way, and it stops counting once a voice
      * system TTS prefers for that language (its Pocket) is installed.
+     * [siwisAnswers]: [SIWIS] answers for the languages she reads but
+     * doesn't speak ([siwisFor]) only once the decision has kept her, so the
+     * decision judges what 1.3.x spoke (an Italian phone's Kokoro Sara, kept
+     * as Siwis), never a language nothing spoke before (#267).
      * English is left out: system TTS speaks it with the primary alias, else
      * (1.3.x) Kitten's Bella, the unset default ([defaultVoiceAtUpdate]), so
      * the aliases and the default already name it; a region match here
      * (an en-GB phone → Kokoro's British voices) would keep a voice it
      * never spoke.
      */
-    fun systemVoices(locales: List<Locale>, speakable: List<VoiceMeta>): Set<String> =
+    fun systemVoices(locales: List<Locale>, speakable: List<VoiceMeta>, siwisAnswers: Boolean): Set<String> =
         locales.filter { TtsLocales.toIso2Language(it.language) != TtsLocales.BASELINE_LANGUAGE }
-            .mapNotNullTo(LinkedHashSet()) { MarmaladeTtsService.localeDefaultVoice(it.language, it.country, speakable)?.id }
+            .mapNotNullTo(LinkedHashSet()) { MarmaladeTtsService.localeDefaultVoice(it.language, it.country, speakable, siwisAnswers = siwisAnswers)?.id }
 
     /**
      * Of [rows] (the voice table), the ones system TTS would advertise at
      * start-up, judged on disk: an on-device system engine's voice whose
      * files are there ([canSpeakOnDisk]), not retired for this install
-     * ([isRetiredOnDisk]; before the decision a Kitten/Kokoro voice on disk
-     * counts as kept, so 1.3.x's picks are in), not of a hidden language and,
-     * for a VITS voice, released. The same rules as
-     * [MarmaladeTtsService.advertisableVoices], without the engine instances.
+     * (before the decision every Kitten/Kokoro voice on disk counts as kept,
+     * so 1.3.x's picks are in, a Kokoro voice other than [SIWIS] too; after
+     * it, the kept ones), not of a hidden language and, for a VITS voice,
+     * released. The same rules as [MarmaladeTtsService.advertisableVoices],
+     * without the engine instances.
      */
     fun advertisableAtStart(rows: List<VoiceMeta>, filesDir: File): List<VoiceMeta> = rows.filter {
         EngineRegistry.isSystemTtsEngine(it.engine) && it.engine != CloudApiVoiceCatalog.ENGINE &&
-            canSpeakOnDisk(filesDir, it.id) && !isRetiredOnDisk(it.id, filesDir) &&
+            canSpeakOnDisk(filesDir, it.id) && !(it.id in allRetirements && !keptAsBefore(filesDir, it.id)) &&
             !HiddenLanguages.hidesVoice(it.id) && (it.engine != VitsVoiceCatalog.ENGINE || isVoiceReleased(it))
     }
 
@@ -306,6 +311,13 @@ object ScreenReaderGrace {
      * come before the decision, still speak; nothing is deleted before it
      * either. Any other Kokoro voice never is ([graceVoiceFor], #267).
      */
+    /** [isKept] as 1.3.x's voices stand at the decision, before [graceVoiceFor]: any Kitten/Kokoro voice. */
+    private fun keptAsBefore(filesDir: File, voiceId: String): Boolean {
+        if (!isGraceEngineVoice(voiceId)) return false
+        val kept = read(filesDir) ?: return File(filesDir, "engines/${engineOf(voiceId)}").isDirectory
+        return voiceId in kept
+    }
+
     fun isKept(filesDir: File, voiceId: String): Boolean {
         if (!isGraceEngineVoice(voiceId) || graceVoiceFor(voiceId) != voiceId) return false
         val kept = read(filesDir) ?: return File(filesDir, "engines/${engineOf(voiceId)}").isDirectory

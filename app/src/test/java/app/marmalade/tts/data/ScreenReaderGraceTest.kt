@@ -110,12 +110,14 @@ class ScreenReaderGraceTest {
         val bellaRow = KittenDirectVoiceCatalog.voices.single { it.id == bella }
         // English is the aliases' and the default's (systemVoices leaves it out).
         val locales = listOf(Locale.FRANCE, Locale.US, Locale.UK)
-        assertEquals(setOf(siwis), ScreenReaderGrace.systemVoices(locales, listOf(siwisRow, bellaRow)))
+        assertEquals(setOf(siwis), ScreenReaderGrace.systemVoices(locales, listOf(siwisRow, bellaRow), siwisAnswers = false))
         val pocketFrench = PocketLanguages.FRENCH.voices.first()
-        assertEquals(setOf(pocketFrench.id), ScreenReaderGrace.systemVoices(locales, listOf(siwisRow, bellaRow, pocketFrench)))
+        assertEquals(setOf(pocketFrench.id), ScreenReaderGrace.systemVoices(locales, listOf(siwisRow, bellaRow, pocketFrench), siwisAnswers = false))
         // A language Siwis can't read (#267: she reads Kokoro's languages) has no voice.
-        assertEquals(emptySet<String>(), ScreenReaderGrace.systemVoices(listOf(Locale.KOREA), listOf(siwisRow, bellaRow)))
-        assertEquals(setOf(siwis), ScreenReaderGrace.systemVoices(listOf(Locale.ITALY), listOf(siwisRow, bellaRow)))
+        assertEquals(emptySet<String>(), ScreenReaderGrace.systemVoices(listOf(Locale.KOREA), listOf(siwisRow, bellaRow), siwisAnswers = true))
+        // Siwis reading Italian counts once she is kept (#267), never at the decision.
+        assertEquals(setOf(siwis), ScreenReaderGrace.systemVoices(listOf(Locale.ITALY), listOf(siwisRow, bellaRow), siwisAnswers = true))
+        assertEquals(emptySet<String>(), ScreenReaderGrace.systemVoices(listOf(Locale.ITALY), listOf(siwisRow, bellaRow), siwisAnswers = false))
     }
 
     @Test
@@ -266,6 +268,8 @@ class ScreenReaderGraceTest {
         // A client that saved another Kokoro voice is spoken as Siwis.
         assertEquals(siwis, liveVoiceId(KokoroDirectVoiceCatalog.voiceId("af_bella"), files))
         assertEquals(siwis, liveVoiceId(sara, files))
+        ScreenReaderGrace.write(files, setOf(siwis))
+        assertTrue(isRetiredOnDisk(sara, files))
         val rows = KokoroDirectVoiceCatalog.voices
         assertEquals(listOf(siwis), ScreenReaderGrace.advertisableAtStart(rows, files).map { it.id })
         // Once she isn't kept, every Kokoro voice retires.
@@ -325,5 +329,24 @@ class ScreenReaderGraceTest {
         assertEquals(pocketItalian.id, MarmaladeTtsService.localeDefaultVoice("ita", "ITA", listOf(siwisRow, pocketItalian))?.id)
         assertNull(ScreenReaderGrace.siwisFor("kor", listOf(siwisRow)))
         assertNull(ScreenReaderGrace.siwisFor("ita", listOf(bellaRow)))
+    }
+
+    @Test
+    fun `an Italian phone's Kokoro Sara is kept as Siwis, and a second phone language nothing spoke keeps nothing`() {
+        val files = dir().withEngines(KokoroDirectVoiceCatalog.ENGINE)
+        val rows = KokoroDirectVoiceCatalog.voices
+        // Undecided: 1.3.x's Kokoro voices are all advertisable for the decision.
+        val before = ScreenReaderGrace.advertisableAtStart(rows, files)
+        assertTrue(before.any { it.id == sara } && before.any { it.id == siwis })
+        // A Japanese second language: no Kokoro voice spoke it in 1.3.x.
+        assertEquals(emptySet<String>(), ScreenReaderGrace.systemVoices(listOf(Locale.US, Locale.JAPAN), before, siwisAnswers = false))
+        val italian = ScreenReaderGrace.systemVoices(listOf(Locale.ITALY), before, siwisAnswers = false)
+        assertEquals(setOf(sara), italian)
+        assertEquals(setOf(siwis), ScreenReaderGrace.updateAtStart(files, italian, { talkBack }).kept)
+        // The next start: only Siwis is advertisable, and she answers for Italian.
+        val after = ScreenReaderGrace.advertisableAtStart(rows, files)
+        assertEquals(listOf(siwis), after.map { it.id })
+        val next = ScreenReaderGrace.systemVoices(listOf(Locale.ITALY), after, siwisAnswers = true)
+        assertEquals(setOf(siwis), ScreenReaderGrace.updateAtStart(files, next, { error("decided") }).kept)
     }
 }

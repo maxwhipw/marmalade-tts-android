@@ -226,7 +226,11 @@ class MarmaladeTtsApplication : Application() {
             val grace = ScreenReaderGrace.updateAtStart(
                 filesDir,
                 referenced = aliasDao.get().getAll().first().mapTo(HashSet()) { it.voiceId } + defaultVoice +
-                    ScreenReaderGrace.systemVoices(ScreenReaderGrace.phoneLocales(), advertisable),
+                    ScreenReaderGrace.systemVoices(
+                        ScreenReaderGrace.phoneLocales(),
+                        advertisable,
+                        siwisAnswers = ScreenReaderGrace.read(filesDir) != null,
+                    ),
                 phone = { ScreenReaderGrace.phone(this@MarmaladeTtsApplication) },
             )
             val kept = grace.kept
