@@ -225,7 +225,6 @@ class MarmaladeTtsServiceTest {
     private fun withLatent(rows: List<VoiceMeta>): Int = rows.count { it.id.substringAfter(':') in PocketVoiceLatents.keys }
 
     private val englishDefault = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID
-    private val javert = PocketVoiceCatalog.voiceId("javert")
     private val ramone = PocketVoiceCatalog.voiceId("ramone")
 
     /** The primary alias's voice in [installPocketPrimary]: English Pocket, not its default. */
@@ -426,7 +425,7 @@ class MarmaladeTtsServiceTest {
         fakeEngine.nextPcm = ShortArray(1024) { 0 }
 
         val callback = FakeSynthesisCallback()
-        val request = newRequestWithVoice("hello pocket", javert)
+        val request = newRequestWithVoice("hello pocket", ramone)
 
         service.onSynthesizeText(request, callback)
 
@@ -441,7 +440,7 @@ class MarmaladeTtsServiceTest {
             fakeVits.calls.size,
         )
         // The voice id passed to the engine must round-trip unchanged.
-        assertEquals(javert, fakeEngine.calls.single().second)
+        assertEquals(ramone, fakeEngine.calls.single().second)
     }
 
     // -- Kokoro's and Kitten's voices, gone to other engines (#171, #209, #235)
@@ -1426,11 +1425,11 @@ class MarmaladeTtsServiceTest {
         // installed.
         val request = newRequestWithVoice(
             "La descarga ha terminado y el archivo está listo para usar.",
-            javert,
+            ramone,
         )
         service.onSynthesizeText(request, FakeSynthesisCallback())
 
-        assertEquals(javert, fakeEngine.calls.single().second)
+        assertEquals(ramone, fakeEngine.calls.single().second)
         assertNull(fakeEngine.languages.single())
     }
 

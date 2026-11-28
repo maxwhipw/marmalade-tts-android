@@ -42,18 +42,6 @@
     "bits": 16
    }
   },
-  "pocket-tts-en-v2026_04:javert": {
-   "file": "pocket-tts-en-v2026_04/javert.opus",
-   "text": "Hello, I'm Javert.",
-   "sha256": "903af09365577fb90b5d823ca340ea264a53dee3b63e7f448429313f2b67b4e0",
-   "durationMs": 1390,
-   "headCutMs": 740,
-   "bytes": 5389,
-   "watermark": {
-    "frames": 0.975,
-    "bits": 16
-   }
-  },
   "pocket-tts-en-v2026_04:kathleen": {
    "file": "pocket-tts-en-v2026_04/kathleen.opus",
    "text": "Hello, I'm Kathleen.",
@@ -78,54 +66,6 @@
     "bits": 16
    }
   },
-  "pocket-tts-es:a96a": {
-   "file": "pocket-tts-es/a96a.opus",
-   "text": "Hola, soy A96a.",
-   "sha256": "f62e057715fbf38957f711bbcad854aeeed68d1ea489e077c8721d973eebed3c",
-   "durationMs": 2220,
-   "headCutMs": 0,
-   "bytes": 8200,
-   "watermark": {
-    "frames": 0.997,
-    "bits": 16
-   }
-  },
-  "pocket-tts-es:andrea": {
-   "file": "pocket-tts-es/andrea.opus",
-   "text": "Hola, soy Andrea.",
-   "sha256": "f1261c29c1648dc3d968612adcfb25c438b290ce167798d388b3f8b78976ca1f",
-   "durationMs": 1600,
-   "headCutMs": 480,
-   "bytes": 5862,
-   "watermark": {
-    "frames": 0.959,
-    "bits": 16
-   }
-  },
-  "pocket-tts-es:antoine_vala": {
-   "file": "pocket-tts-es/antoine_vala.opus",
-   "text": "Hola, soy Antoine.",
-   "sha256": "adbf2a8b3fbe4534201f143ee28e4b260f90431bdacfe42e4d344014835d96c9",
-   "durationMs": 1370,
-   "headCutMs": 480,
-   "bytes": 5036,
-   "watermark": {
-    "frames": 1.0,
-    "bits": 16
-   }
-  },
-  "pocket-tts-es:breaking_1": {
-   "file": "pocket-tts-es/breaking_1.opus",
-   "text": "Hola, soy Breaking.",
-   "sha256": "f40217f0af97b0c805bea08c8d1b6f3d4247e0734d0a35f69a082151f48b00be",
-   "durationMs": 1960,
-   "headCutMs": 340,
-   "bytes": 7194,
-   "watermark": {
-    "frames": 0.984,
-    "bits": 16
-   }
-  },
   "pocket-tts-es:chujus": {
    "file": "pocket-tts-es/chujus.opus",
    "text": "Hola, soy Chujus.",
@@ -135,42 +75,6 @@
    "bytes": 6194,
    "watermark": {
     "frames": 1.0,
-    "bits": 16
-   }
-  },
-  "pocket-tts-es:davefx": {
-   "file": "pocket-tts-es/davefx.opus",
-   "text": "Hola, soy Dave.",
-   "sha256": "1f52982e7f948cd644afa031dbfec106fc4d0229e5510399ea6606d8168495ab",
-   "durationMs": 1020,
-   "headCutMs": 0,
-   "bytes": 3965,
-   "watermark": {
-    "frames": 1.0,
-    "bits": 16
-   }
-  },
-  "pocket-tts-es:enrique": {
-   "file": "pocket-tts-es/enrique.opus",
-   "text": "Hola, soy Enrique.",
-   "sha256": "e87133cddd59038f3e1d6e08f6f783bc8e4ee762c700bbed87026259febf15ad",
-   "durationMs": 1480,
-   "headCutMs": 400,
-   "bytes": 5569,
-   "watermark": {
-    "frames": 0.989,
-    "bits": 16
-   }
-  },
-  "pocket-tts-es:john_triguero": {
-   "file": "pocket-tts-es/john_triguero.opus",
-   "text": "Hola, soy John.",
-   "sha256": "e25074d5907bc8c171fab201a63dec87b17f0297b864857e247e1623d44c3a1b",
-   "durationMs": 1260,
-   "headCutMs": 320,
-   "bytes": 4640,
-   "watermark": {
-    "frames": 0.991,
     "bits": 16
    }
   },
@@ -186,18 +90,6 @@
     "bits": 16
    }
   },
-  "pocket-tts-es:richard_cuban": {
-   "file": "pocket-tts-es/richard_cuban.opus",
-   "text": "Hola, soy Richard.",
-   "sha256": "781d8453912eac283d38551f3a5e57f575d71d4e890d5c1c34c7c4ef7d99f383",
-   "durationMs": 1570,
-   "headCutMs": 0,
-   "bytes": 5675,
-   "watermark": {
-    "frames": 1.0,
-    "bits": 16
-   }
-  },
   "pocket-tts-es:rita": {
    "file": "pocket-tts-es/rita.opus",
    "text": "Hola, soy Rita.",
@@ -207,18 +99,6 @@
    "bytes": 5677,
    "watermark": {
     "frames": 0.996,
-    "bits": 16
-   }
-  },
-  "pocket-tts-es:rony": {
-   "file": "pocket-tts-es/rony.opus",
-   "text": "Hola, soy Rony.",
-   "sha256": "2948a16dedaf99adf2e557fc42870ce7b423edab091563ceeb40471acea4c8b5",
-   "durationMs": 1350,
-   "headCutMs": 540,
-   "bytes": 5046,
-   "watermark": {
-    "frames": 0.936,
     "bits": 16
    }
   },
@@ -366,18 +246,6 @@
     "bits": 16
    }
   },
-  "pocket-tts-nl:flemishguy": {
-   "file": "pocket-tts-nl/flemishguy.opus",
-   "text": "Hallo, ik ben Flemish Guy.",
-   "sha256": "db7b2909e9b9e430d857d334d22f9753c964765b19f125394776a7104e8f7257",
-   "durationMs": 1840,
-   "headCutMs": 240,
-   "bytes": 7176,
-   "watermark": {
-    "frames": 0.965,
-    "bits": 16
-   }
-  },
   "pocket-tts-nl:nathalie": {
    "file": "pocket-tts-nl/nathalie.opus",
    "text": "Hallo, ik ben Nathalie.",
@@ -423,42 +291,6 @@
    "bytes": 5226,
    "watermark": {
     "frames": 0.996,
-    "bits": 16
-   }
-  },
-  "pocket-tts-pt:faber": {
-   "file": "pocket-tts-pt/faber.opus",
-   "text": "Olá, eu sou Faber.",
-   "sha256": "d02b21550af71af73f01e17ee9c7914b3679909df296441f46fa358cb781f7f1",
-   "durationMs": 1450,
-   "headCutMs": 360,
-   "bytes": 5469,
-   "watermark": {
-    "frames": 0.982,
-    "bits": 16
-   }
-  },
-  "pocket-tts-pt:jeff": {
-   "file": "pocket-tts-pt/jeff.opus",
-   "text": "Olá, eu sou Jeff.",
-   "sha256": "9a0f5c9347d21bddc4f3bc7235876c60904310f5e46648d78c8e8eeee70d8a79",
-   "durationMs": 1400,
-   "headCutMs": 420,
-   "bytes": 5305,
-   "watermark": {
-    "frames": 0.995,
-    "bits": 16
-   }
-  },
-  "pocket-tts-pt:tugao": {
-   "file": "pocket-tts-pt/tugao.opus",
-   "text": "Olá, eu sou Tugão.",
-   "sha256": "5f2964f24425ed16e1356925236088e11a76412183cc3b2066390257b8d1a347",
-   "durationMs": 1240,
-   "headCutMs": 200,
-   "bytes": 4721,
-   "watermark": {
-    "frames": 0.933,
     "bits": 16
    }
   }

@@ -559,7 +559,7 @@ class AliasViewModelTest {
     // -- Voice preview in the picker (#86) -------------------------------------
 
     private val kathleen = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("kathleen") }
-    private val javert = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("javert") }
+    private val ramone = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("ramone") }
 
     /** A VM with the editor and picker open and a player whose samples play until stopped. */
     private fun previewingViewModel(player: RecordingPlayer): AliasViewModel {
@@ -592,11 +592,11 @@ class AliasViewModelTest {
 
         vm.togglePreview(kathleen, "Hello, I'm Kathleen.")
         val cancelsBefore = player.cancelCount
-        vm.togglePreview(javert, "Hello, I'm Javert.")
+        vm.togglePreview(ramone, "Hello, I'm Ramone.")
 
-        assertEquals(PreviewState.Playing(javert.id), vm.previewState.value)
+        assertEquals(PreviewState.Playing(ramone.id), vm.previewState.value)
         assertTrue("Kathleen's sample is cancelled", player.cancelCount > cancelsBefore)
-        assertEquals(listOf(kathleen.id, javert.id), player.calls.map { it.voiceId })
+        assertEquals(listOf(kathleen.id, ramone.id), player.calls.map { it.voiceId })
     }
 
     @Test
@@ -620,7 +620,7 @@ class AliasViewModelTest {
         vm.togglePreview(kathleen, "Hello, I'm Kathleen.")
         val cancelsBefore = player.cancelCount
 
-        vm.pickVoice(javert)
+        vm.pickVoice(ramone)
 
         assertEquals(PreviewState.Idle, vm.previewState.value)
         assertEquals(cancelsBefore + 1, player.cancelCount)

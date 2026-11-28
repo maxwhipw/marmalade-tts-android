@@ -60,7 +60,7 @@ class VoicesTest(unittest.TestCase):
     def test_status(self):
         self.assertEqual(self.voices["kathleen"]["status"], "clear")
         self.assertEqual(self.voices["rita"]["status"], "held")
-        for k in self.config["withheld"]:
+        for k in set(self.config["withheld"]) - {"javert"}:   # javert: this fixture's BY-SA licence keeps it off the lab
             self.assertEqual(self.voices[k]["status"], "withheld")
 
     def test_sound_source(self):

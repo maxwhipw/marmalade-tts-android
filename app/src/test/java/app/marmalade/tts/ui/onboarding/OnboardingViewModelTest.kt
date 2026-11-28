@@ -450,11 +450,11 @@ class OnboardingViewModelTest {
         val vm = newViewModel(aliasDao = aliasDao, installer = POCKET_ON_DISK)
         vm.prepareVoiceStep()
 
-        vm.pickVoice(PocketVoiceCatalog.voiceId("javert"))
-        assertEquals("Javert", vm.selectedVoice.first { it != null }!!.displayName)
+        vm.pickVoice(PocketVoiceCatalog.voiceId("ramone"))
+        assertEquals("Ramone", vm.selectedVoice.first { it != null }!!.displayName)
         vm.useVoice()
 
-        assertEquals("Javert", aliasDao.upsertedAliases.single().name)
+        assertEquals("Ramone", aliasDao.upsertedAliases.single().name)
     }
 
     @Test
@@ -555,16 +555,16 @@ class OnboardingViewModelTest {
         val player = RecordingPlayer().apply { holdUntilCancel = true }
         val vm = newViewModel(installer = POCKET_ON_DISK, player = player)
         vm.prepareVoiceStep()
-        val javert = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("javert") }
+        val ramone = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("ramone") }
 
-        vm.togglePreview(javert, "Hello, I'm Javert.")
-        assertEquals(PreviewState.Playing(javert.id), vm.previewState.value)
+        vm.togglePreview(ramone, "Hello, I'm Ramone.")
+        assertEquals(PreviewState.Playing(ramone.id), vm.previewState.value)
         assertEquals("hearing a voice doesn't pick it", "Alba", vm.selectedVoice.value?.displayName)
 
         vm.useVoice()
 
         assertEquals(PreviewState.Idle, vm.previewState.value)
-        assertEquals(javert.id, player.calls.single().voiceId)
+        assertEquals(ramone.id, player.calls.single().voiceId)
     }
 
     @Test

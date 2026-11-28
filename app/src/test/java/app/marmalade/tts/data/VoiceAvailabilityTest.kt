@@ -237,12 +237,12 @@ class VoiceAvailabilityTest {
         // F-Droid data.
         val pocket = PocketVoiceCatalog.ENGINE
         val pocketDev = SmallPocket.ENGINE
-        val pocketVoice = row(pocket, "$pocket:javert")
-        val devVoice = row(pocketDev, SmallPocket.voiceId("javert"))
+        val pocketVoice = row(pocket, "$pocket:ramone")
+        val devVoice = row(pocketDev, SmallPocket.voiceId("ramone"))
         val assets = InstalledVoiceAssets(
             engines = setOf(pocket, pocketDev, de),
             packs = emptySet(),
-            pocketVoices = setOf("javert"),
+            pocketVoices = setOf("ramone"),
         )
         val all = listOf(pocketVoice, devVoice, german)
 
