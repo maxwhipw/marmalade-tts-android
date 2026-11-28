@@ -120,9 +120,9 @@ measured. **Every row checks which voice spoke it** (#50): the TTS service
 logs `onSynthesizeText: asked=… voice=… engine=… speed=… effectBlocks=…` at
 Info (R8 keeps it), and a row fails unless the voice it asked for spoke it at
 its rate with no effect (`routing.py`). A request for the advertised default
-(English Pocket's Mary since #235, Kitten's Bella before) reads as an
-auto-filled echo and goes to the primary alias, so no row asks for it (speed
-takes Alba). The gate also fails an APK with any espeak/Open JTalk/MeCab
+(English Pocket's Alba since #269, Mary from #235, Kitten's Bella before)
+reads as an auto-filled echo and goes to the primary alias, so no row asks for
+it (speed takes Kathleen, English's women's default). The gate also fails an APK with any espeak/Open JTalk/MeCab
 entry (`gpl_leftovers`, #235: the APK must stay MIT). **Which cores it measures:** Android's TTS manager
 (system_server) binds the engine for every client with
 `BIND_SCHEDULE_LIKE_TOP_APP` (`dumpsys activity services`: client `system`,
@@ -579,56 +579,60 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `di/AppModule.engineFilesChanged`), unless the user changed the alias in
   between; it rewrites only the record lines it applied. Today:
   - Pocket's `marius` → `alba` (quality) and the VCTK
-    `azelma`/`eponine`/`fantine` → `mary` (#160, consent), WAVs left in the
+    `azelma`/`eponine`/`fantine` → `kathleen` (#160, consent; Mary until #269), WAVs left in the
     bundle, unread; mirrored per language engine by
     `PocketLanguage.retiredVoices`. Each falls
     back to the engine's default when the target can't be spoken (no latent
     in this build), but a woman's target never to a man's voice while the
     engine has a woman (`PocketLanguages.fallbackKeysFor`: the engine's own
-    voices of that gender in its order, else its default; English: Mary, then
-    Jenny, instead of Alba; Portuguese has no woman yet, so Edresson, #259). On
-    a language engine the VCTK three go to its first woman, not Mary, whom
-    only English Pocket offers (#259). A library voice retiring to null takes each engine's
+    voices of that gender in its order, else its default; English: Kathleen,
+    then Jenny, instead of Alba; Portuguese has no woman yet, so Edresson,
+    #259). On a language engine the VCTK three go to its first woman, not
+    Kathleen, whom only English Pocket offers (#259). A library voice retiring to null takes each engine's
     default, so `sync_library.py` allows null only for a man's voice.
     `PocketEngine.voiceToRender` also maps a retired key itself
     (`PocketVoiceCatalog.liveVoiceKey`).
-  - Kokoro and Kokoro German, removed in 1.4.0 (#209; #171 had already
-    moved Kokoro's English, Spanish, Hindi, Japanese and Mandarin voices):
-    `data/RetiredKokoro.kt` keeps the two engine ids and **`TARGETS`, the
-    one table** of every Kokoro voice key (Thorsten by full id) → its
-    replacement on the same language's engine, of the same gender, from
-    data-curator's clear list (2026-11-14): a native where one exists, else
-    the closest language's speaker (Nicola → Edresson on Pocket Italian, Dora
-    → Rita on Pocket Portuguese, until #259: each now takes its engine's
-    default, Nicola → Paola, Dora → Edresson, pending Max). English → Pocket
-    by gender, men by accent too (women Mary, since Pocket's Jenny is parked
-    for her licence terms; US men Stephen, UK men Ramone); Spanish, French, Italian, Portuguese, Hindi, Japanese and
-    German → their Pocket engine; all eight Mandarin, men too → the VITS
-    Chaowen pack (the one consented Mandarin voice). A pick changes on one
-    line there (#213's lab). `retirements` derives the fallbacks by rule:
-    English Pocket via `englishPocketRetirement` (Javert for a man, none for
-    a woman, never Alba: #198, Alba is male-voiced, ~140 Hz median F0,
-    Kyutai's "m"); another Pocket engine's same-gender `fallbackKeysFor`;
-    none for Chaowen. `RetiredEnginesTest`
-    checks the table's properties (language engine, gender, target offered,
-    never Alba).
-    A Pocket catalog's own retirement falls back through `pocketRetirement`
-    (`PocketLanguages.fallbackKeysFor`: the engine's own voices of the same
-    gender, else its default).
+  - **No per-voice replacement table** (#269, Max 2026-11-27): most
+    upgraders must download new Pocket engines anyway, so the upgrade
+    walkthrough (#268) is where people re-pick. Every Kokoro and Kitten voice
+    goes by one rule, `genderRetirement(engine, gender)` (`RetiredEngines.kt`):
+    the Pocket engine of its language, that engine's first voice of its gender
+    (`PocketLanguages.fallbackKeysFor(...).first()`), else its default. English
+    women → **Kathleen** (`PocketVoiceCatalog.ENGLISH_WOMEN_DEFAULT_KEY`), men →
+    **Alba**; Japanese women → Mahiro (who leads Japanese since #269), men →
+    FM44; an engine with no voice of that gender gives its default (Italian
+    men Paola, Portuguese women Edresson, German everyone Thorsten). No
+    fallbacks: since #241 a download speaks every voice its engine offers or
+    (before v35) none, so another voice of the same engine never speaks where
+    the target can't; the target stands and the voices-changed card offers the
+    download. `PocketVoiceCatalogTest` pins that the gender order gives Alba
+    and Kathleen.
+  - Kokoro and Kokoro German, removed in 1.4.0 (#209):
+    `data/RetiredKokoro.kt` keeps the two engine ids and `KEYS`, every Kokoro
+    voice key (the key's first letter is the language, the second the gender),
+    retired by the rule above. Exceptions: `SAME_SPEAKER` (French Siwis and
+    Kokoro German's Thorsten → the same people on Pocket) and Mandarin (all
+    eight, men too → the VITS Chaowen pack, the one consented Mandarin voice).
+    Until #269 this was `TARGETS`, a table of per-voice picks (#213's lab),
+    the English ones onto Mary, Stephen and Ramone.
   - Kitten (`kitten-direct-v0_8`), removed in #235 (Max, 2026-11-18: no
     built-in voice; the reason, Max 2026-11-27: its voices' origin and their
     speakers' consent can't be confirmed. Its licence is clear, Kitten Nano's
     included, so licensing was never the reason): `data/RetiredKitten.kt` keeps the engine ids and
-    `TARGETS` (women → Mary, men → Ramone, via `englishPocketRetirement`:
-    men fall back to Javert). **Every row is pending Max** (#213's
-    proposals). Kitten Mini (`kitten-direct-mini-v0_8`, retired in
+    `GENDERS`, retired by the rule above (women → Kathleen, men → Alba).
+    Kitten Mini (`kitten-direct-mini-v0_8`, retired in
     1.0.0-beta.1) is first moved onto Kitten's ids by `migrateRetiredEngines`
-    (`RetiredKitten.MINI_ENGINE to ENGINE`), then on to Pocket.
+    (`RetiredKitten.MINI_ENGINE to ENGINE`), then on to Pocket. A 1.3.x user
+    who never picked a default voice was on Kitten's Bella; start-up stores
+    Bella as the default (`ScreenReaderGrace.defaultVoiceAtUpdate`, while
+    Kitten's download is on disk) so it moves to Kathleen with a card line,
+    instead of the unset default turning silently into Alba (#269).
   - VITS (`VitsVoiceCatalog.retiredVoices`): the Norwegian NVCC pack (#160,
-    consent); in #235 the Jenny (Dioco) pack → Mary (pending Max), the x_low
+    consent); in #235 the Jenny (Dioco) pack → Kathleen (#269; Mary before), the x_low
     Ukrainian Lada → `uk-ukrainian_tts-medium#0`, and the other espeak-mode
     test packs (Icelandic ×4, Swedish NST, Kazakh ISSAI; NVCC too) → English
-    Pocket's default. `MarmaladeTtsApplication.deleteRetiredPacks` removes a
+    Pocket's default (Alba since #269; the catalog keeps no gender for these
+    developer-only speakers). `MarmaladeTtsApplication.deleteRetiredPacks` removes a
     copy left on disk (`VitsVoiceCatalog.RETIRED_PACK_IDS`), since no screen
     lists it.
   - Removed engines' downloads: `RetiredEngineFiles.delete(filesDir)`
@@ -660,7 +664,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   (`EngineInstaller.installPack`; the VITS engine is only its packs, so an
   installed English pack doesn't bring Chaowen), else the engine. An
   intended voice whose engine is installed but lacks the voice (an old
-  Pocket without Mary) gets a plain line and no download. A move whose old
+  Pocket without Kathleen) gets a plain line and no download. A move whose old
   voice's engine left the app (Kitten, the #235 VITS packs:
   `leftWithItsEngine`) carries `VoiceChangeReason.ENGINE`: its own body line
   ("no longer includes the engine some of your voices used"), never worded
@@ -698,7 +702,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   up (from Speak via the Aliases entry's `savedStateHandle`
   `chooseVoiceFor`), or Voices for the default voice. With no primary,
   English system TTS defaults to `PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID`
-  (Mary; one constant, Max's pick, the app-wide default voice since #235).
+  (Alba since #269, Mary before; one constant, Max's pick, the app-wide
+  default voice since #235; `ENGLISH_WOMEN_DEFAULT_KEY`, Kathleen, is
+  English's default for women).
   The installer's Pocket layout
   check requires the speaker projection and no voice encoder (#241). Consent rule: a shipped voice needs its speaker's
   agreement to becoming an app voice (Max, 2026-11-09); open or
@@ -764,7 +770,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   (Max's choice until he reviews the card's copy). Before #259 such a voice's
   row was only pruned, and the engine spoke its default with the alias still
   naming the dead voice. The one released case is English Pocket's Rita
-  (offered there since v27) → Mary; the Pocket languages were unreleased.
+  (offered there since v27) → Kathleen (Mary until #269); the Pocket languages were unreleased.
   **Reopening cross-language use** (wanted after 1.4.0, per voice x engine
   with evidence from the voice roster, #225): change `offers` alone. The
   accent-region and related-language ordering tiers, the pickers' accent note
@@ -851,13 +857,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   clip_path, sha256, duration_s, note) ships another file for a voice than
   its manifest names (a donor's plain clip, a trimmed cut) without touching
   data-curator; the sync writes the pinned recording everywhere, the dry run
-  counts it, and pre_upload_check names it. Empty by default: which file
-  Mary, Javert and Stephen ship is Max's call. **What ships, and
+  counts it, and pre_upload_check names it. Empty since #269 (Thorsten's pin
+  went when the sync moved to data-curator HEAD, whose manifest names the same clip). **What ships, and
   syncing at data-curator HEAD** (#256): the sync ships what `library.json`
   ships now plus config.json's **`add`** list, never data-curator's whole
   ready set (238 at HEAD, vs the app's 64). Shipped voices HEAD no longer
-  marks ready (its strict consent pass db50e14 holds 16 pending-max; Mary is
-  blocked, Max 2026-11-18, but the app still routes women to her) are in
+  marks ready (its strict consent pass db50e14 holds 15 pending-max) are in
   config.json's **`held`** (key -> status, reason): they keep shipping until
   Max rules, and the sync stops when data-curator's status moves (ready
   again, or Max ruled: update or retire). To add voices: list them in `add`,
@@ -871,13 +876,16 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   the roster's gains (`scripts/voice-roster/run.sh`) on the build machine. A
   listed voice that can't ship stops the real run. A kept voice put in `add`
   (Alba, #172's Japanese voices) becomes a library voice, with the
-  manifest's name and credit, still offered by its language's engine alone. Main's generated files
-  still say 4d8558e until the head's first sync at HEAD: that sync changes
-  only metadata (five OHF voices' gender to unknown, data-curator f37e078;
-  Erick's accent to `en-FR`; the licence table's CC0/CC BY spellings, 00f0c6b)
-  and no recording, so no latents rebuild: `repack_latents.py` (hub) then
-  only relabels `latents.json`'s `library_commit`, which `SharedVoicesTest`
-  compares with `VoiceLibraryData.SOURCE_COMMIT`. `pre_upload_check.py` notes held
+  manifest's name and credit, still offered by its language's engine alone. #269 made the first sync at
+  data-curator HEAD (53711cd, from a clone under `~/.cache/`): besides its own
+  changes (Kathleen added; Mary and Stephen retired; Jenny's and Mary's
+  `held` entries gone, Jenny being ready again and still `withheld`;
+  Thorsten's pin gone, HEAD's manifest naming the same clip) it took only
+  metadata (five OHF voices' gender to unknown, data-curator f37e078; Erick's
+  accent to `fr-FR`; the licence table's CC0/CC BY spellings, 00f0c6b) and no
+  other recording. `latents.json`'s `library_commit` must equal
+  `VoiceLibraryData.SOURCE_COMMIT` (`SharedVoicesTest`); a metadata-only sync
+  relabels it with `repack_latents.py` (hub). `pre_upload_check.py` notes held
   voices instead of failing them. To change one voice's recording (#237,
   #255: Thorsten), pin it here and run
   `sync_library.py --keep-keys --update-recordings --library <clone>/library`
@@ -901,7 +909,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   region (no note there; DRAFT, Max picks the wording, #184). Licences: one generated
   `LicenseCatalog` entry per licence (`sharedVoiceComponents`); config.json
   excludes ready voices whose licence text the app lacks. `SharedVoicesTest`
-  is the guard (Mary = donor 3973; no Kyutai VCTK sha; app = manifests;
+  is the guard (no Mary, donor 3973, since #269; Kathleen = her ref8 clip; no Kyutai VCTK sha; app = manifests;
   the APK's latents = every voice minus config.json's `withheld`, with the
   recordings the app names, in `latents.json`, so a resync without a latents
   rebuild fails the gate; every engine's default voice has a latent unless
@@ -957,10 +965,14 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   config.json's `withheld` gets no latent (rasa_female, rasa_male until #200:
   data-curator #86 says no in any form; jenny and ritsu, custom licence
   terms, parked by Max 2026-11-14, #205); the app still lists them in code
-  (rows, retirements, #198's Mary-then-Jenny fallback) until #205/#200, so
+  (rows, retirements, #198's Kathleen-then-Jenny fallback) until #205/#200, so
   pre_upload_check fails on a withheld latent and release-smoke refuses to
   run while one is still offered (`--allow-withheld` for branch tests). An embedding differing by ~1e-6 still gives a different seeded
   take (same voice).
+  **A voice the app drops while the library still marks it ready** (#269:
+  Stephen, Max's call) goes in config.json's `exclude` (with the reason) and
+  `retired`; one the library no longer marks ready (Mary, `blocked`) only in
+  `retired` (and out of `held`).
   **A voice that leaves the library** (a donor withdraws; consent) goes in
   config.json's `retired` (key → replacement key, or null for each engine's
   default); the sync refuses to drop a shipped key that isn't listed. It
@@ -1060,7 +1072,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `onnx.infer`). Each language's 6-layer transformer is unrelated to English's
   (weight cosine ~0.05: distilled fresh), so weight distances don't measure
   fine-tune drift; Hindi's export keeps attention fp32 (only its MLP is int8).
-- **Pocket voice sources** (#30 research, #38 shipped): v27 adds mary,
+- **Pocket voice sources** (#30 research, #38 shipped; mary and stephen
+  left the app in #269, Max 2026-11-27): v27 adds mary,
   rita, stephen, ramone (CC0 Kyutai Unmute donors `3973`,
   `spanish-limaperu`, `thepolishdane`, `floyd2026`; the published
   `voice-donations/<donor>.wav`, unchanged) and jenny (Jenny (Dioco)
@@ -1524,8 +1537,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   for each language's speed voice: today the mechanical rule, its featured
   voice (config.json `featured`), else its first voice in rank order
   (German Thorsten, French Estelle, Portuguese Edresson, Spanish Rita,
-  Italian Paola, Dutch Alex, Hindi Rasa Female, Japanese Kurage; English
-  Alba), which `PocketLanguagesTest` checks. #205 replaces the picks with
+  Italian Paola, Dutch Alex, Hindi Rasa Female, Japanese Mahiro (Max's
+  pick, #205/#269: she leads Japanese's voices, so the rule holds); English
+  Alba, Max's pick), which `PocketLanguagesTest` checks. #205 replaces the picks with
   Max's in that table. Up to #259 Kyutai's six defaulted to Alba, so
   `speed-baseline.json`'s `pocket-tts-<lang>:alba@…` rows are stale and the
   new defaults have no baseline row until the next 6a release-smoke run writes
@@ -1561,7 +1575,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     takuma104's Japanese (`pocket-tts-ja`, `pocket-tts-ja-cc` @ 6bfc869a),
     in `PocketLanguages.all` like Kyutai's six but with **own voices**
     (`PocketLanguage.ownVoices`): Hindi `rasa_female` (default), `rasa_male`;
-    Japanese `kurage` (default), `mahiro`, `ei`, `ritsu`, `fm44`,
+    Japanese `mahiro` (default, first since #269), `kurage` (ITA corpus
+    reference 5 since #269), `ei`, `ritsu`, `fm44`,
     `matsukaze` (Hadou never ships: his terms ban religious or political use, Max 2026-11-21). Keys are
     voice ids, never rename them. Everything that assumed English Pocket's
     keys asks the language now: the fallback voice and install check
@@ -2487,7 +2502,7 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   catalog *expanded* (the bug that hid 52 of the 53 multi-lang Kokoro
   voices from upgraders). Bump the constant when you change any
   `*VoiceCatalog`. The gate (`needsCatalogSeed`) also reseeds when the
-  default voice's row (English Pocket's Mary; Kitten's Bella until #235;
+  default voice's row (English Pocket's Alba since #269; Mary before, Kitten's Bella until #235;
   never retire it without moving the check) is missing under a current stamp: Room's destructive
   fallback wipes the tables but not DataStore, which left every voice list
   empty for good (#110).
@@ -2674,7 +2689,7 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     the error to the client from `done()`; without it the client hears nothing). With no primary
     alias (setup unfinished) the absolute fallback is an installed voice.
     A requested Kitten Bella (1.3.x's advertised default, saved by a
-    client) counts as an auto-fill echo like Mary (#235).
+    client) counts as an auto-fill echo like Alba, the default since #269 (#235).
 - `service/CheckVoiceDataActivity.kt` — Android invokes this to
   enumerate installed voices (BCP-47 → ISO-639-3 conversion). Filters
   through `MarmaladeTtsService.advertisableVoices`, the same rule the
@@ -2905,7 +2920,7 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   with no voice: Speak's Speak button shows "Tap to install …" (→ Engines),
   the Aliases editor's voice sheet says to install an engine from the Engines
   tab, the reader names the engine it would read with (no primary alias: the
-  Narrator's `DEFAULT_VOICE`, English Pocket's Mary since #235), and system TTS answers ERROR_NOT_INSTALLED_YET (#112b). While speed
+  Narrator's `DEFAULT_VOICE`, English Pocket's Alba since #269), and system TTS answers ERROR_NOT_INSTALLED_YET (#112b). While speed
   guesses are off (above) there is no phone check: the step shows its cards at
   once. The step shows only working dots ("Checking your phone…") and disables
   Install until `probeDone` (#76): set when the check gives a verdict, no
