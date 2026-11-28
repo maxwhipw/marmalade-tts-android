@@ -388,7 +388,10 @@ object EngineCatalog {
      *    numbers out and drops punctuation after chunking.
      *  - **Japanese**: takuma104's `takuma104/pocket-tts-ja-cc` at 6bfc869a
      *    (CC BY 4.0, from Kyutai's English Pocket), exported the same way but
-     *    with its own `mimi_decoder`: takuma104 fine-tuned the decoder.
+     *    with its own `mimi_decoder`: takuma104 fine-tuned the decoder. Since
+     *    #275 it is that model fine-tuned by Marmalade on its voices' corpora
+     *    (data-curator #154, step 1,250, EMA weights; `scripts/pocket-ja-finetune/`),
+     *    dated 2026-11.
      *
      * Their archives are [pocketArchive]'s, not uploaded yet either.
      */
@@ -423,7 +426,7 @@ object EngineCatalog {
         pocketLanguage(PocketLanguages.ITALIAN),
         pocketLanguage(PocketLanguages.DUTCH),
         pocketCommunity(PocketLanguages.HINDI, "Saryps Labs", "2026-09", R.string.engine_pocket_hi_desc, R.string.engine_pocket_hi_license),
-        pocketCommunity(PocketLanguages.JAPANESE, "takuma104", "2026-10", R.string.engine_pocket_ja_desc, R.string.engine_pocket_ja_license),
+        pocketCommunity(PocketLanguages.JAPANESE, "takuma104", "2026-11", R.string.engine_pocket_ja_desc, R.string.engine_pocket_ja_license),
     )
 
     /**

@@ -111,7 +111,11 @@ Full detail, including the MIT notice for the weights:
   Kyutai's (CC-BY-4.0).
 - **Pocket TTS Japanese** — takuma104. Weights CC-BY-4.0
   (https://huggingface.co/takuma104/pocket-tts-ja-cc), derived from Kyutai's
-  Pocket TTS (CC-BY-4.0).
+  Pocket TTS (CC-BY-4.0); fine-tuned by Marmalade on the Japanese voices'
+  readings above (Kikoto, 松風, FM44, 波音リツ) and on **ルナイトネイル**'s ITA
+  corpus reading (声：ルナイトネイル(ITAコーパス),
+  https://runaitoneiru.fanbox.cc/posts/3786422), with the base model's own
+  voices reading public-domain **Aozora Bunko** (青空文庫) texts.
 - **rhasspy/piper-voices** — the VITS checkpoints the VITS Marmalade
   engine's voice packs are built from (Michael Hansen / Rhasspy, MIT).
   Only the *voice data* is used: the app's inference is its own, and no

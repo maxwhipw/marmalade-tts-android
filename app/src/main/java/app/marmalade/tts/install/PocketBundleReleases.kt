@@ -22,7 +22,7 @@ internal object PocketBundleReleases {
         "pocket-tts-fr" to PocketBundleRelease("pocket-tts-fr-v2026_11b.tar.gz", "15b2c7d51c93bd54b571f85abc16b06b1e3510740d85e4a95e6b4452a3d71a7e", 87843292L, 173473015L),
         "pocket-tts-hi" to PocketBundleRelease("pocket-tts-hi-v2026_11b.tar.gz", "fd838e9cc89563febceacc002309dfa937533646d238b00636b10c3089cb6f01", 118586001L, 249323241L),
         "pocket-tts-it" to PocketBundleRelease("pocket-tts-it-v2026_11b.tar.gz", "1c06942a9477ca82c3892dae6598e453f9e7de50d86ba7017383e4d32b083fbd", 89129374L, 173473220L),
-        "pocket-tts-ja" to PocketBundleRelease("pocket-tts-ja-v2026_11b.tar.gz", "a46b1dbed01ba6400bd805da832e7645a433a6fb6a3aa202b995b6fee6168b47", 88337807L, 173474705L),
+        "pocket-tts-ja" to PocketBundleRelease("pocket-tts-ja-v2026_11c.tar.gz", "fb7e93858bc9e59939733367f597f8298449d51a0fbac7fb4211feff0d63a3ae", 94941410L, 173475156L),
         "pocket-tts-nl" to PocketBundleRelease("pocket-tts-nl-v2026_11b.tar.gz", "d2454f4be32e0ecd2d229a9ccb4f626cd6437f9d4cac2a85ea6c45e6ce6b51dd", 89252352L, 173471763L),
         "pocket-tts-pt" to PocketBundleRelease("pocket-tts-pt-v2026_11b.tar.gz", "1fa904b5722976c2c0012f7ff9dea1dc9d1bb2de19e1809c04fc8bb0d7ed671c", 89984863L, 173473675L),
     )

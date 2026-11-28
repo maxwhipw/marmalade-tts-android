@@ -212,6 +212,7 @@
     <string name="engine_pocket_license">Poids du modèle CC-BY-4.0, code du modèle MIT + moteur d\'exécution MIT (onnxruntime-android)&#160;; voix CC0 / CC-BY-4.0. Aucun composant GPL.</string>
     <string name="engine_pocket_language_tagline">Des voix expressives, entraînées sur cette langue.</string>
     <string name="engine_pocket_language_desc">Le modèle Pocket de Kyutai Labs entraîné sur cette langue, avec les mêmes voix que tous les Pocket TTS, locuteurs natifs en tête. La lecture est fluide sur la plupart des téléphones milieu de gamme&#160;; elle peut hacher sur le matériel plus ancien ou d\'entrée de gamme. Ne parle que cette langue.</string>
+    <string name="engine_pocket_ja_license">Poids du modèle CC-BY-4.0 (takuma104, d\'après Pocket TTS de Kyutai&#160;; affinés par Marmalade), moteur d\'exécution MIT (onnxruntime-android)&#160;; voix CC-BY-4.0. Aucun composant GPL.</string>
 
     <!-- Languages you speak (#155) -->
     <string name="languages_title">Langues que vous parlez</string>

@@ -119,6 +119,28 @@ class PocketEngineInstallCheckTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun `Japanese on the fine-tune speaks its four voices and maps the rest`() {
+        val japanese = PocketLanguages.JAPANESE.engine
+        val dir = File(ctx.filesDir, "engines/$japanese")
+        try {
+            layOutV35(dir)
+            val engine = PocketEngine(ctx, SettingsRepository(NoOpPreferencesDataStore), japanese)
+            // #275: the fine-tune was trained on these four, and 1.4.0 offers them.
+            for (key in listOf("mahiro", "kurage", "ei", "matsukaze")) {
+                assertTrue(key, key in engine.installedVoiceKeys())
+                assertEquals(key, engine.voiceToRender("$japanese:$key"))
+            }
+            // FM44 is withheld in 1.4.0 (#274): a man moves to Matsukaze; Ritsu, withheld, and another
+            // language's woman to Mahiro.
+            assertEquals("matsukaze", engine.voiceToRender("$japanese:fm44"))
+            assertEquals("mahiro", engine.voiceToRender("$japanese:ritsu"))
+            assertEquals("mahiro", engine.voiceToRender("$japanese:kathleen"))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }
 
 /**

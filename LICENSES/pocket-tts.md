@@ -8,7 +8,8 @@ Settings → Engines: English (`pocket-tts-en-v2026_11b.tar.gz`, into
 Portuguese, Italian and Dutch, one bundle each
 (`pocket-tts-<code>-v2026_11b.tar.gz`, German `pocket-tts-de-v2026_11c.tar.gz`,
 into `pocket-tts-<code>/`; see "Language bundles" and "German, fine-tuned"
-below); and the community Hindi and Japanese models (section 4). A v35
+below); and the community Hindi and Japanese models (section 4; Japanese
+`pocket-tts-ja-v2026_11c.tar.gz`, see "Japanese, fine-tuned"). A v35
 download carries the model only: no voice recordings, no voice embeddings
 and no voice encoder (section 2). Up to 1.3.x the app downloaded English
 alone, from release `v29` (`pocket-tts-en-v2026_09-mixed.tar.gz`, the same
@@ -287,9 +288,10 @@ This attribution is also recorded in [`../CREDITS.md`](../CREDITS.md).
 Two Pocket models trained by others, in the same bundle layout and run by
 the same app code, each with consented voices of its own (none of English
 Pocket's). Hindi is not offered in 1.4.0 (#264): it waits on more consented
-voices and a better model. Downloaded like the others (release `v32`,
-`pocket-tts-hi-v2026_09.tar.gz` and `pocket-tts-ja-v2026_10.tar.gz`, into
-`${filesDir}/engines/pocket-tts-hi/` and `pocket-tts-ja/`).
+voices and a better model. Downloaded like the others (release `v35`,
+`pocket-tts-hi-v2026_11b.tar.gz` and `pocket-tts-ja-v2026_11c.tar.gz`, into
+`${filesDir}/engines/pocket-tts-hi/` and `pocket-tts-ja/`; up to v34 from
+release `v32`).
 
 ### Hindi — saryps-labs/pocket-tts-hindi (CC-BY-4.0)
 
@@ -343,6 +345,34 @@ voices and a better model. Downloaded like the others (release `v32`,
   and text flags (`replace_characters`, `remove_semicolons`,
   `append_terminal_punctuation`, `capitalize_first_letter`, from
   `japanese.yaml`).
+
+### Japanese, fine-tuned (1.4.0, engines release v35, `pocket-tts-ja-v2026_11c.tar.gz`)
+
+- **Model:** takuma104's `japanese` model (as above, revision `6bfc869a`,
+  weights sha256 `308ed24b…`), fine-tuned by Marmalade (data-curator #154,
+  step 1,250, the EMA weights) with Kyutai's training code (MIT) and
+  takuma104's Japanese loader (MIT). The flow head and the Mimi codec were
+  frozen; the main transformer, text embeddings, BOS and speaker
+  projection changed.
+- **Training data:** the readings behind the Japanese voices below:
+  黄琴まひろ・黄琴海月・黄琴影 ITA/MANAコーパス読み上げ音声 (れぷりかどーる,
+  CV.黄鏡博人, **CC-BY-4.0**); 松風's ITA and MANA corpus readings
+  (**CC-BY**; his 声優統計 readings, CC-BY-SA-4.0, are not used); FM44
+  CORPUS by f-matano44 (**CC-BY-4.0**); 波音リツ's ITA corpus reading by
+  カノン (Canon's terms; her 声優統計 readings are not used). As filler:
+  ルナイトネイル's ITA corpus reading, credited 声：ルナイトネイル(ITAコーパス)
+  (terms: https://runaitoneiru.fanbox.cc/posts/3786422, read 2026-11-05;
+  they allow AI training, with credit), and the base model's own synthetic voices
+  reading public-domain Aozora Bunko (青空文庫) texts. No share-alike data.
+- **License:** **CC-BY-4.0** (the fine-tune is an adaptation of
+  takuma104's CC-BY-4.0 weights, themselves from Kyutai's).
+- **Attribution:** "Pocket TTS Japanese" by takuma104,
+  https://huggingface.co/takuma104/pocket-tts-ja-cc, CC-BY-4.0, based on
+  "Pocket TTS" by Kyutai, https://huggingface.co/kyutai/pocket-tts,
+  CC-BY-4.0; fine-tuned by Marmalade on the readings above.
+- **Changes made:** as for the Japanese bundle above (same recipe,
+  `scripts/pocket-ja-finetune/`); `flow_lm_flow.onnx`, the decoder and the
+  tokenizer are byte for byte the v2026_11b download's.
 
 ### Their voices
 

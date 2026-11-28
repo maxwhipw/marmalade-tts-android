@@ -42,11 +42,11 @@
     "speaker_projection_sha256": "f290d7c0a80d831a6642d8a2e8876030ef1d959510f9ea8fc2e9a53fad422aa4"
   },
   "pocket-tts-ja": {
-    "archive": "pocket-tts-ja-v2026_11b.tar.gz",
-    "sha256": "a46b1dbed01ba6400bd805da832e7645a433a6fb6a3aa202b995b6fee6168b47",
-    "size": 88337807,
-    "installed": 173474705,
-    "speaker_projection_sha256": "2b40acda7cec4f68d69de9d4601c3b19dfb68ac42ce3f141470cd409b7fec9e8"
+    "archive": "pocket-tts-ja-v2026_11c.tar.gz",
+    "sha256": "fb7e93858bc9e59939733367f597f8298449d51a0fbac7fb4211feff0d63a3ae",
+    "size": 94941410,
+    "installed": 173475156,
+    "speaker_projection_sha256": "03c43a085e620535e55de7b7cde7a83062e73fc7ed0eea2d1f3dd9a3af5ba2d6"
   },
   "pocket-tts-nl": {
     "archive": "pocket-tts-nl-v2026_11b.tar.gz",

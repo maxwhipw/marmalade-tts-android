@@ -189,48 +189,48 @@
   "pocket-tts-ja:ei": {
    "file": "pocket-tts-ja/ei.opus",
    "text": "はじめまして。よろしくお願いします。",
-   "sha256": "0e681f9b1c110981492a862c7ac36fed1be543ab944fd283540da3f7f2c1aea1",
-   "durationMs": 2890,
-   "headCutMs": 60,
-   "bytes": 10531,
+   "sha256": "a0b6f6c3821906e679c835777e2ff4d5ff503fa2e8fa4b754c06a37c135339da",
+   "durationMs": 3310,
+   "headCutMs": 80,
+   "bytes": 11998,
    "watermark": {
-    "frames": 0.998,
+    "frames": 0.981,
     "bits": 16
    }
   },
   "pocket-tts-ja:kurage": {
    "file": "pocket-tts-ja/kurage.opus",
    "text": "はじめまして。よろしくお願いします。",
-   "sha256": "afdef3e00a475d1b2d13a7361a4cb9f44cd27393bdd4018c18d3e3c9c3ccc359",
-   "durationMs": 2480,
-   "headCutMs": 80,
-   "bytes": 8959,
+   "sha256": "9b09e9a029c35b0334effe443fa2bb57b5928c9d68372454ee277853635b180e",
+   "durationMs": 2690,
+   "headCutMs": 0,
+   "bytes": 9713,
    "watermark": {
-    "frames": 0.999,
+    "frames": 0.991,
     "bits": 16
    }
   },
   "pocket-tts-ja:mahiro": {
    "file": "pocket-tts-ja/mahiro.opus",
    "text": "はじめまして。よろしくお願いします。",
-   "sha256": "fafcb42ceead56693bb6a3f3a1e6a84039862b6c4b35b73c24af35f005f592f5",
-   "durationMs": 3800,
-   "headCutMs": 0,
-   "bytes": 12342,
+   "sha256": "14c3e397f6fa8d4637439b338debd9b4a5a33eae36ab52cca9020bfa727b650f",
+   "durationMs": 2650,
+   "headCutMs": 100,
+   "bytes": 9642,
    "watermark": {
-    "frames": 1.0,
+    "frames": 0.93,
     "bits": 16
    }
   },
   "pocket-tts-ja:matsukaze": {
    "file": "pocket-tts-ja/matsukaze.opus",
    "text": "はじめまして。よろしくお願いします。",
-   "sha256": "e10d8c2eb1b0d0e461c6025a6786d6628936efe907418d73f65c65917f782c9c",
-   "durationMs": 3410,
-   "headCutMs": 60,
-   "bytes": 12561,
+   "sha256": "3c6f20bc91bc106d7e29026c8dc7c31e753d5674b9674455b437c564af2cf558",
+   "durationMs": 2800,
+   "headCutMs": 80,
+   "bytes": 10556,
    "watermark": {
-    "frames": 0.998,
+    "frames": 0.968,
     "bits": 16
    }
   },

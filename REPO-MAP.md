@@ -1765,10 +1765,13 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
       `~/coding/scratch/pocket-langs-68/onnx/` on the hub). fp32 main: 303 MB
       vs 76 MB (+98 MB download), ~1.6x slower on desktop. Re-run with
       `scripts/precision-check/` (make_specs → run_langs.sh → table.py).
-    - **Fine-tuned Japanese, lab only** (#258, `scripts/pocket-ja-finetune/`,
+    - **Fine-tuned Japanese** (#258 lab build, #275 ships it in 1.4.0 as
+      `pocket-tts-ja-v2026_11c.tar.gz`, engines v35; `scripts/pocket-ja-finetune/`,
       README there): data-curator #154's 1,250-step fine-tune (Max's pick,
-      2026-11-23) as `pocket-tts-ja-ft1250.tar.gz` (not in the catalog, not
-      uploaded). Same recipe as the shipped download; `run.sh base` rebuilds
+      2026-11-23). The release archive equals #258's lab build
+      `pocket-tts-ja-ft1250.tar.gz` file for file except NOTICE.md (which
+      credits the training data) and the root dir's name. Same recipe as the
+      v2026_11b download; `run.sh base` rebuilds
       the shipped `pocket-tts-ja-v2026_11b` archive byte for byte from the
       takuma104 blob, which is the recipe check. Use the checkpoint's **EMA** weights
       (what every render Max heard used); `ckpt_to_safetensors.py` goes
@@ -1786,7 +1789,14 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
       (ref ECAPA 0.499 → 0.347 ONNX, 0.345 PyTorch). Kanji guard: JKYB-mini
       94.3 % ONNX / 94.1 % PyTorch (base 94.7 %), JSUT Kana-CER 1.92 % / 1.90 %;
       1 no-EOS row in 3,196 ONNX renders. The archive gzips to 94.9 MB vs the
-      shipped 88.3 MB (installed size unchanged).
+      shipped 88.3 MB (installed size unchanged). Like German's, its new
+      speaker projection needed `latents.json`'s `checked_against` entry:
+      #275 ran `build_latents.py` with `--src` holding only the fine-tune's
+      export encoder (the export's `bundle.json` has no `onnx_files`, so a
+      scratch copy adds `mimi_encoder` and lists build_latents' GOLDEN
+      Japanese voices, Kurage, Mahiro and Matsukaze, as predefined, so their
+      golden rows come out), got `latents.bin` byte for byte, and took
+      Japanese's entry and those golden rows.
     - **German on the Thorsten fine-tune** (#261, `scripts/pocket-de-finetune/`,
       README there; ships in 1.4.0 as `pocket-tts-de-v2026_11c.tar.gz`, engines
       v35): data-curator #192's run 2 (`rnew`: 30 % Thorsten-Voice, 70 % CML-TTS

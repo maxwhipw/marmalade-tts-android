@@ -77,8 +77,8 @@
     },
     "pocket-tts-ja": {
       "weights": "japanese",
-      "projection_sha256": "2b40acda7cec4f68d69de9d4601c3b19dfb68ac42ce3f141470cd409b7fec9e8",
-      "worst_relative_difference": 4.240266662236536e-07
+      "projection_sha256": "03c43a085e620535e55de7b7cde7a83062e73fc7ed0eea2d1f3dd9a3af5ba2d6",
+      "worst_relative_difference": 0.0
     },
     "pocket-tts-nl": {
       "weights": "dutch",
