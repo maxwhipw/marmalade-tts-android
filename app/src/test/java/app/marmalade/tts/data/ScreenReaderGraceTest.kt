@@ -391,4 +391,14 @@ class ScreenReaderGraceTest {
         ScreenReaderGrace.write(files, setOf(sara))
         assertTrue(ScreenReaderGrace.siwisMayBeKept(files))
     }
+
+    @Test
+    fun `a Kokoro voice 1_3_x had retired is no system voice at the decision`() {
+        val files = dir().withEngines(KokoroDirectVoiceCatalog.ENGINE)
+        val alpha = KokoroDirectVoiceCatalog.voiceId("jf_alpha")
+        val alphaRow = VoiceMeta(id = alpha, engine = KokoroDirectVoiceCatalog.ENGINE, displayName = "Alpha", languageCode = "ja-JP", sampleRate = 24_000, gender = "female")
+        val before = ScreenReaderGrace.advertisableAtStart(KokoroDirectVoiceCatalog.voices + alphaRow, files)
+        assertFalse(before.any { it.id == alpha })
+        assertEquals(emptySet<String>(), ScreenReaderGrace.systemVoices(listOf(Locale.US, Locale.JAPAN), before, emptySet()))
+    }
 }

@@ -316,10 +316,17 @@ object ScreenReaderGrace {
      * come before the decision, still speak; nothing is deleted before it
      * either. Any other Kokoro voice never is ([graceVoiceFor], #267).
      */
-    /** [isKept] as 1.3.x's voices stand at the decision, before [graceVoiceFor]: any Kitten/Kokoro voice. */
+    /**
+     * [isKept] as 1.3.x's voices stood at the decision, before [graceVoiceFor]:
+     * any Kitten or Kokoro voice 1.3.x still offered (it had retired Kokoro's
+     * English, Spanish, Hindi, Japanese and Mandarin voices,
+     * [KokoroDirectVoiceCatalog.retirements], so system TTS never spoke
+     * them; on a ja-JP phone Kokoro's Japanese Alpha would otherwise count).
+     */
     private fun keptAsBefore(filesDir: File, voiceId: String): Boolean {
         if (!isGraceEngineVoice(voiceId)) return false
-        val kept = read(filesDir) ?: return File(filesDir, "engines/${engineOf(voiceId)}").isDirectory
+        val kept = read(filesDir)
+            ?: return File(filesDir, "engines/${engineOf(voiceId)}").isDirectory && voiceId !in KokoroDirectVoiceCatalog.retirements
         return voiceId in kept
     }
 
