@@ -24,8 +24,13 @@ class SharedVoicesTest {
     private fun language(key: String) = SharedVoices.byKey(key)!!.language
 
     @Test
-    fun `Mary is Unmute donor 3973, never Kyutai's VCTK preset of the same name`() {
-        assertTrue(SharedVoices.byKey("mary")!!.sha256 in MARY_DONOR_3973)
+    fun `Mary and Stephen left the app, Kathleen is her ref8 clip, and no voice is a Kyutai VCTK preset`() {
+        // Max, 2026-11-27 (#269): Mary (Unmute donor 3973) and Stephen are gone; Kathleen is English's default for women.
+        assertNull(SharedVoices.byKey("mary"))
+        assertNull(SharedVoices.byKey("stephen"))
+        assertTrue(SharedVoices.all.none { it.sha256 in MARY_DONOR_3973 })
+        assertEquals(KATHLEEN_REF8, SharedVoices.byKey("kathleen")!!.sha256)
+        assertEquals("female", SharedVoices.byKey("kathleen")!!.gender)
         for (voice in SharedVoices.all) {
             assertFalse("${voice.key} is a Kyutai VCTK preset", voice.sha256 in KYUTAI_VCTK_SHA256)
             assertTrue(voice.key, Regex("[0-9a-f]{64}").matches(voice.sha256))
@@ -111,11 +116,11 @@ class SharedVoicesTest {
         val es = PocketLanguages.SPANISH.engine
         val retired = SharedVoices.retirementsFor(mapOf("gone" to "rita", "gone_too" to null, "gone_ja" to "kurage"))
         assertEquals("$es:rita", retired["$es:gone"])
-        assertEquals("Rita isn't Japanese's (#259): its first woman", "$ja:kurage", retired["$ja:gone"])
+        assertEquals("Rita isn't Japanese's (#259): its first woman", "$ja:mahiro", retired["$ja:gone"])
         assertEquals("$en:alba", retired["$en:gone_too"])
         assertEquals("$hi:rasa_female", retired["$hi:gone_too"])
         assertEquals("$ja:kurage", retired["$ja:gone_ja"])
-        assertEquals("kurage is Japanese's own; a woman's never Alba (#198)", "$en:mary", retired["$en:gone_ja"])
+        assertEquals("kurage is Japanese's own; a woman's never Alba (#198)", "$en:kathleen", retired["$en:gone_ja"])
         assertEquals(3 * SharedVoices.engines.size, retired.size)
         // What ships: no retired key is still offered, every replacement is a library voice.
         assertTrue(VoiceLibraryData.retired.keys.none { SharedVoices.byKey(it) != null })
@@ -164,9 +169,9 @@ class SharedVoicesTest {
 
     @Test
     fun `English lists English speakers first, then its related languages in order, then the rest`() {
-        assertEquals(listOf("alba", "javert", "mary", "stephen", "ramone", "jenny"), keys(PocketVoiceCatalog.ENGINE))
+        assertEquals(listOf("alba", "javert", "kathleen", "ramone", "jenny"), keys(PocketVoiceCatalog.ENGINE))
         val en = everyVoice(PocketVoiceCatalog.ENGINE)
-        assertEquals(listOf("alba", "javert", "mary", "stephen", "ramone", "jenny"), en.take(6))
+        assertEquals(listOf("alba", "javert", "kathleen", "ramone", "jenny"), en.take(5))
         assertGroups(en, "en", VoiceLibraryData.relatedLanguages.getValue("en"))
     }
 
@@ -240,7 +245,7 @@ class SharedVoicesTest {
     @Test
     fun `Hindi and Japanese offer their own voices only`() {
         assertEquals(listOf("rasa_female", "rasa_male"), keys(PocketLanguages.HINDI.engine))
-        assertEquals(listOf("kurage", "mahiro", "ei", "ritsu", "fm44", "matsukaze"), keys(PocketLanguages.JAPANESE.engine))
+        assertEquals(listOf("mahiro", "kurage", "ei", "ritsu", "fm44", "matsukaze"), keys(PocketLanguages.JAPANESE.engine))
         assertFalse(SharedVoices.isShared("kurage"))
         assertFalse("kurage" in keys(PocketVoiceCatalog.ENGINE))
     }
@@ -268,8 +273,8 @@ class SharedVoicesTest {
         val pt = PocketLanguages.PORTUGUESE.engine
         val italian = PocketLanguages.ITALIAN.engine
         val retired = SharedVoices.ownLanguageRetirements
-        // The one released case: English Pocket's Rita (since v27) goes to its first woman, Mary (Max, 2026-11-23).
-        assertEquals("$en:mary", retired["$en:rita"])
+        // The one released case: English Pocket's Rita (since v27) goes to its first woman (Max, 2026-11-23), Kathleen since #269.
+        assertEquals("$en:kathleen", retired["$en:rita"])
         // German offers only Thorsten in 1.4.0 (#261): no woman, so its default.
         assertEquals("$de:thorsten", retired["$de:rita"])
         assertEquals("$de:thorsten", retired["$de:kerstin"])
@@ -296,8 +301,8 @@ class SharedVoicesTest {
         fun row(engine: String, key: String) = VoiceMeta("$engine:$key", engine, key, "x", 24000, null)
         assertEquals("es", VoiceAccents.languageOf(row(PocketVoiceCatalog.ENGINE, "rita")))
         assertNull(VoiceAccents.languageOf(row(PocketLanguages.SPANISH.engine, "rita")))
-        assertEquals("en", VoiceAccents.languageOf(row(PocketLanguages.SPANISH.engine, "mary")))
-        assertNull(VoiceAccents.languageOf(row(PocketVoiceCatalog.ENGINE, "mary")))
+        assertEquals("en", VoiceAccents.languageOf(row(PocketLanguages.SPANISH.engine, "kathleen")))
+        assertNull(VoiceAccents.languageOf(row(PocketVoiceCatalog.ENGINE, "kathleen")))
         assertNull(VoiceAccents.languageOf(row(PocketLanguages.JAPANESE.engine, "kurage")))
         assertNull("a key we don't ship", VoiceAccents.languageOf(row(PocketVoiceCatalog.ENGINE, "unknown")))
         assertNull("not Pocket", VoiceAccents.languageOf(row(VitsVoiceCatalog.ENGINE, "zh-chaowen-medium")))
@@ -313,7 +318,8 @@ class SharedVoicesTest {
 
     @Test
     fun `a library voice's picker credit names its source and licence, donors stay anonymous`() {
-        assertEquals(VoiceCredit(donor = true, license = "CC0"), SharedVoices.byKey("mary")!!.credit)
+        assertEquals(VoiceCredit(donor = true, license = "CC0"), SharedVoices.byKey("ramone")!!.credit)
+        assertEquals(VoiceCredit(source = "Kathleen (Rhasspy / Open Home Foundation voice-datasets)", license = "CC0"), SharedVoices.byKey("kathleen")!!.credit)
         assertEquals(VoiceCredit(source = "Dioco"), SharedVoices.byKey("jenny")!!.credit)
         assertEquals(VoiceCredit(source = "Alba MacKenna (Kyutai)", license = "CC BY 4.0"), SharedVoices.byKey("alba")!!.credit)
         for (voice in VoiceLibraryData.voices) {
@@ -338,10 +344,13 @@ class SharedVoicesTest {
     }
 
     private companion object {
+        /** Kathleen's reference, ref8 (Max's pick, 2026-11-23; data-curator library/voices/kathleen.json). */
+        const val KATHLEEN_REF8 = "fdf24600a96b869ca0703f7d8678b3df6d16d4e9df6f3f54ec45b12303541747"
+
         /**
-         * Unmute voice donation 3973, the clip Mary is (kyutai/tts-voices voice-donations/):
-         * `3973_enhanced.wav`, the default since #187, or the plain `3973.wav` that config.json's
-         * recording_overrides can pin. A trimmed cut of either adds its sha here.
+         * Unmute voice donation 3973, the clip Mary was (kyutai/tts-voices voice-donations/):
+         * `3973_enhanced.wav`, the default from #187, or the plain `3973.wav`. Mary left the app in
+         * #269 (Max, 2026-11-27): neither may ship.
          */
         val MARY_DONOR_3973 = setOf(
             "694eacb2d4201356f85c968da305ee931e04dc46804a1bbec70aca3184c755db",

@@ -27,7 +27,7 @@ class TtsRouterTest {
 
     private val settings = FakePreprocessSettings()
 
-    private val mary = alias(id = "uuid-mary", name = "Mary", voiceId = "pocket-tts-en-v2026_04:mary")
+    private val kathleen = alias(id = "uuid-kathleen", name = "Kathleen", voiceId = "pocket-tts-en-v2026_04:kathleen")
 
     private fun alias(id: String, name: String, voiceId: String, fallback: String? = null) =
         VoiceAlias(
@@ -51,34 +51,34 @@ class TtsRouterTest {
 
     @Test
     fun `fallback stored as an alias id resolves`() = runBlocking {
-        val cloud = alias("uuid-cloud", "Sky", cloudVoice, fallback = mary.id)
-        assertEquals(mary.voiceId, routerWith(cloud, mary).fallbackVoiceIdFor(cloud))
+        val cloud = alias("uuid-cloud", "Sky", cloudVoice, fallback = kathleen.id)
+        assertEquals(kathleen.voiceId, routerWith(cloud, kathleen).fallbackVoiceIdFor(cloud))
     }
 
     @Test
     fun `fallback stored as an alias name by the pre-v1_1 editor still resolves`() = runBlocking {
-        val cloud = alias("uuid-cloud", "Sky", cloudVoice, fallback = mary.name)
-        assertEquals(mary.voiceId, routerWith(cloud, mary).fallbackVoiceIdFor(cloud))
+        val cloud = alias("uuid-cloud", "Sky", cloudVoice, fallback = kathleen.name)
+        assertEquals(kathleen.voiceId, routerWith(cloud, kathleen).fallbackVoiceIdFor(cloud))
     }
 
     @Test
     fun `an id match wins over an alias whose name happens to equal it`() = runBlocking {
         // Contrived, but pins the precedence: ids are what the editor writes now.
-        val impostor = alias("uuid-impostor", name = mary.id, voiceId = "pocket-tts-en-v2026_04:alba")
-        val cloud = alias("uuid-cloud", "Sky", cloudVoice, fallback = mary.id)
-        assertEquals(mary.voiceId, routerWith(cloud, mary, impostor).fallbackVoiceIdFor(cloud))
+        val impostor = alias("uuid-impostor", name = kathleen.id, voiceId = "pocket-tts-en-v2026_04:alba")
+        val cloud = alias("uuid-cloud", "Sky", cloudVoice, fallback = kathleen.id)
+        assertEquals(kathleen.voiceId, routerWith(cloud, kathleen, impostor).fallbackVoiceIdFor(cloud))
     }
 
     @Test
     fun `a dangling fallback reference resolves to no fallback`() = runBlocking {
         val cloud = alias("uuid-cloud", "Sky", cloudVoice, fallback = "Deleted Alias")
-        assertNull(routerWith(cloud, mary).fallbackVoiceIdFor(cloud))
+        assertNull(routerWith(cloud, kathleen).fallbackVoiceIdFor(cloud))
     }
 
     @Test
     fun `no fallback configured resolves to no fallback`() = runBlocking {
         val cloud = alias("uuid-cloud", "Sky", cloudVoice)
-        assertNull(routerWith(cloud, mary).fallbackVoiceIdFor(cloud))
+        assertNull(routerWith(cloud, kathleen).fallbackVoiceIdFor(cloud))
     }
 
     // -- An alias named by the caller (the reader's article-language switch) ---
@@ -86,20 +86,20 @@ class TtsRouterTest {
     @Test
     fun `a named alias wins over the primary`() = runBlocking {
         val fr = alias("uuid-fr", "Siwis", "pocket-tts-fr:siwis")
-        val router = routerWith(mary, fr)
-        settings.setPrimaryAliasId(mary.id)
+        val router = routerWith(kathleen, fr)
+        settings.setPrimaryAliasId(kathleen.id)
 
         assertEquals(fr, router.resolveAlias(callerPackage = null, aliasId = fr.id))
-        assertEquals(mary, router.resolveAlias(callerPackage = null))
+        assertEquals(kathleen, router.resolveAlias(callerPackage = null))
     }
 
     /** Deleted mid-article: read on in the primary rather than fail. */
     @Test
     fun `a named alias that no longer exists falls back to the primary`() = runBlocking {
-        val router = routerWith(mary)
-        settings.setPrimaryAliasId(mary.id)
+        val router = routerWith(kathleen)
+        settings.setPrimaryAliasId(kathleen.id)
 
-        assertEquals(mary, router.resolveAlias(callerPackage = null, aliasId = "uuid-deleted"))
+        assertEquals(kathleen, router.resolveAlias(callerPackage = null, aliasId = "uuid-deleted"))
     }
 
     private class MapAliasDao(private val rows: List<VoiceAlias>) : VoiceAliasDao {

@@ -114,7 +114,7 @@ class VoiceChangeViewModelTest {
 
     /**
      * #171: a record 1.3.x wrote with Kitten installed and no Pocket: the
-     * voice was on Kitten's Rosie meanwhile and waits on Mary. (No fallback
+     * voice was on Kitten's Rosie meanwhile and waits on Kathleen. (No fallback
      * is on another engine since #235; the card still reads such a record.)
      */
     @Test
@@ -123,7 +123,7 @@ class VoiceChangeViewModelTest {
         val rosie = RetiredKitten.voiceId("Rosie")
         val settings = FakeSettings(initialId = alba)
         settings.addRetiredVoiceMoves(
-            listOf(RetiredVoiceMove("Reading", RetiredKokoro.voiceId("af_bella"), rosie, PocketVoiceCatalog.voiceId("mary"))),
+            listOf(RetiredVoiceMove("Reading", RetiredKokoro.voiceId("af_bella"), rosie, PocketVoiceCatalog.voiceId("kathleen"))),
         )
         val vm = VoiceChangeViewModel(
             settings = settings,
@@ -133,7 +133,7 @@ class VoiceChangeViewModelTest {
         )
 
         val ui = vm.ui.first { it != null }!!
-        assertEquals("Mary", ui.notice.lines.single().intendedVoiceName)
+        assertEquals("Kathleen", ui.notice.lines.single().intendedVoiceName)
         assertEquals(listOf(PocketVoiceCatalog.ENGINE), ui.notice.downloads.map { it.engine })
         assertEquals(listOf(true), ui.notice.downloads.map { it.speaksMeanwhile })
         assertEquals(InstallState.NotInstalled, ui.installStates[PocketVoiceCatalog.ENGINE])
@@ -172,18 +172,18 @@ class VoiceChangeViewModelTest {
         assertEquals(listOf("pack:${pack.id}"), installer.installs)
     }
 
-    /** #235: a 1.3.x default voice on Kitten moved to Mary; the card says Kitten left, not that a voice was removed. */
+    /** #235: a 1.3.x default voice on Kitten moved to Kathleen; the card says Kitten left, not that a voice was removed. */
     @Test
     fun `a move off Kitten carries the engine reason`() = runTest {
         val files = tempFolder.newFolder()
         File(files, "engines/${PocketVoiceCatalog.ENGINE}").mkdirs()
-        val mary = PocketVoiceCatalog.voiceId("mary")
-        val settings = FakeSettings(initialId = mary)
-        settings.addRetiredVoiceMoves(listOf(RetiredVoiceMove(null, RetiredKitten.voiceId("Bella"), mary)))
+        val kathleen = PocketVoiceCatalog.voiceId("kathleen")
+        val settings = FakeSettings(initialId = kathleen)
+        settings.addRetiredVoiceMoves(listOf(RetiredVoiceMove(null, RetiredKitten.voiceId("Bella"), kathleen)))
         val vm = viewModel(settings, RecordingInstaller(files))
 
         val ui = vm.ui.first { it != null }!!
         assertEquals(setOf(VoiceChangeReason.ENGINE), ui.notice.reasons)
-        assertEquals(listOf("Mary"), ui.notice.lines.map { it.voiceName })
+        assertEquals(listOf("Kathleen"), ui.notice.lines.map { it.voiceName })
     }
 }

@@ -133,19 +133,21 @@ object VitsVoiceCatalog {
     /**
      * Retired voice id → replacement id, applied at start by
      * [migrateRetiredVoices]:
-     *  - Jenny (Dioco, VITS) → English Pocket's Mary, the only English woman
-     *    the app ships (#213's proposal; **pending Max**, #235).
+     *  - Jenny (Dioco, VITS) → English Pocket's default for women, Kathleen
+     *    (Max, 2026-11-27, #269; Mary until then).
      *  - The x_low Ukrainian Lada → the same speaker in the Ukrainian grapheme
      *    pack, `uk-ukrainian_tts-medium#0` (same corpus family, still
      *    developer-only).
      *  - Every other dropped speaker (NVCC ×10, the Icelandic four, NST,
      *    Kazakh ISSAI ×6), none of whose languages has another voice in the
-     *    app → English Pocket's default voice. All were developer-only.
-     *    (NVCC's went to Jenny, the VITS default, until #235.)
+     *    app → the app's default voice ([PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID]:
+     *    Alba since #269, Mary before; the catalog keeps no gender for these
+     *    speakers). All were developer-only. (NVCC's went to Jenny, the VITS
+     *    default, until #235.)
      */
     val retiredVoices: Map<String, String> =
         mapOf(
-            voiceId(JENNY_PACK_ID) to PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
+            voiceId(JENNY_PACK_ID) to PocketVoiceCatalog.voiceId(PocketVoiceCatalog.ENGLISH_WOMEN_DEFAULT_KEY),
             voiceId("uk-lada-x_low") to voiceId("uk-ukrainian_tts-medium${VoicePack.SPEAKER_SEPARATOR}0"),
         ) + (
             speakers("no-nvcc-medium", 10) + speakers("kk-issai-high", 6) +

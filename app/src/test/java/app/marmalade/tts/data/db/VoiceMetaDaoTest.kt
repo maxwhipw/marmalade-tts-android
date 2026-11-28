@@ -95,10 +95,10 @@ class VoiceMetaDaoTest {
     fun findById_returnsRowOrNull() = runTest {
         dao.upsertAll(PocketVoiceCatalog.voices)
 
-        val mary = dao.findById(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
-        assertNotNull("expected to find the default voice", mary)
-        assertEquals(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, mary!!.id)
-        assertEquals(PocketVoiceCatalog.ENGINE, mary.engine)
+        val found = dao.findById(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        assertNotNull("expected to find the default voice", found)
+        assertEquals(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, found!!.id)
+        assertEquals(PocketVoiceCatalog.ENGINE, found.engine)
 
         val missing = dao.findById("does_not_exist")
         assertNull("expected null for unknown id", missing)
@@ -110,9 +110,9 @@ class VoiceMetaDaoTest {
         // upsert again with isInstalled = true; the row should reflect the
         // newer value rather than collide on the primary key.
         val original = VoiceMeta(
-            id = "pocket-tts-en-v2026_04:mary",
+            id = "pocket-tts-en-v2026_04:kathleen",
             engine = "pocket-tts-en-v2026_04",
-            displayName = "Mary",
+            displayName = "Kathleen",
             languageCode = "en-US",
             sampleRate = 24000,
             gender = "female",
@@ -138,9 +138,9 @@ class VoiceMetaDaoTest {
         // flaky. Instead, snapshot the Flow's current value after each
         // mutation and assert that each snapshot reflects the latest write.
         val voice = VoiceMeta(
-            id = "pocket-tts-en-v2026_04:mary",
+            id = "pocket-tts-en-v2026_04:kathleen",
             engine = "pocket-tts-en-v2026_04",
-            displayName = "Mary",
+            displayName = "Kathleen",
             languageCode = "en-US",
             sampleRate = 24000,
             gender = "female",

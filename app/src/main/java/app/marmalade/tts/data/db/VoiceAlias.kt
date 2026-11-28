@@ -56,7 +56,7 @@ import androidx.room.PrimaryKey
  *                         Stored as a string rather than a foreign key so
  *                         engines coming and going in the catalog don't
  *                         break stored aliases.
- * @property voiceId       Matches [VoiceMeta.id], e.g. `"pocket-tts-en-v2026_04:mary"`.
+ * @property voiceId       Matches [VoiceMeta.id], e.g. `"pocket-tts-en-v2026_04:alba"`.
  * @property speed         Playback speed multiplier, clamped 0.5f..2.0f
  *                         in the editor UI.
  * @property effectPreset  Name of the `EffectPreset` enum value, e.g.

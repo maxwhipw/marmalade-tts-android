@@ -57,7 +57,7 @@ class SpeakViewModelTest {
         assertEquals(1, player.calls.size)
         val call = player.calls.single()
         assertEquals("Hello world", call.text)
-        assertEquals("pocket-tts-en-v2026_04:mary", call.voiceId)
+        assertEquals(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, call.voiceId)
         // Default speed / effect when no alias has been applied.
         assertEquals(1.0f, call.speed, 0.0f)
         assertEquals(emptyList<EffectBlock>(), call.effectBlocks)
@@ -145,7 +145,7 @@ class SpeakViewModelTest {
             id = "id-" + "narrator-jp",
             name = "narrator-jp",
             engine = PocketVoiceCatalog.ENGINE,
-            voiceId = "pocket-tts-en-v2026_04:stephen",
+            voiceId = "pocket-tts-en-v2026_04:javert",
             speed = 1.0f,
             effectPreset = "NONE",
             createdAt = 0L,
@@ -156,7 +156,7 @@ class SpeakViewModelTest {
         vm.currentVoice.firstNonNull()
 
         vm.applyAlias("id-narrator-jp")
-        vm.currentVoice.filter { it?.id == "pocket-tts-en-v2026_04:stephen" }.first()
+        vm.currentVoice.filter { it?.id == "pocket-tts-en-v2026_04:javert" }.first()
 
         vm.onTextChanged("Konnichiwa")
         vm.speak()
@@ -172,7 +172,7 @@ class SpeakViewModelTest {
             id = "id-steady",
             name = "steady",
             engine = PocketVoiceCatalog.ENGINE,
-            voiceId = "pocket-tts-en-v2026_04:stephen",
+            voiceId = "pocket-tts-en-v2026_04:javert",
             speed = 1.0f,
             effectPreset = "NONE",
             createdAt = 0L,
@@ -183,11 +183,11 @@ class SpeakViewModelTest {
         vm.currentVoice.firstNonNull()
 
         vm.applyAlias("id-steady")
-        vm.currentVoice.filter { it?.id == "pocket-tts-en-v2026_04:stephen" }.first()
+        vm.currentVoice.filter { it?.id == "pocket-tts-en-v2026_04:javert" }.first()
         vm.onTextChanged("Hello")
         vm.speak()
         assertEquals(
-            Call("Hello", "pocket-tts-en-v2026_04:stephen", 1.0f, emptyList()),
+            Call("Hello", "pocket-tts-en-v2026_04:javert", 1.0f, emptyList()),
             player.calls.single(),
         )
     }
@@ -216,7 +216,7 @@ class SpeakViewModelTest {
             id = "id-" + "narrator",
             name = "narrator",
             engine = PocketVoiceCatalog.ENGINE,
-            voiceId = "pocket-tts-en-v2026_04:mary",
+            voiceId = "pocket-tts-en-v2026_04:kathleen",
             speed = 1.0f,
             effectPreset = "NONE",
             createdAt = 0L,
@@ -262,7 +262,7 @@ class SpeakViewModelTest {
             id = "id-" + "narrator",
             name = "narrator",
             engine = PocketVoiceCatalog.ENGINE,
-            voiceId = "pocket-tts-en-v2026_04:mary",
+            voiceId = "pocket-tts-en-v2026_04:kathleen",
             speed = 1.0f,
             effectPreset = "NONE",
             createdAt = 0L,
@@ -299,7 +299,7 @@ class SpeakViewModelTest {
             id = "id-" + "echo",
             name = "echo",
             engine = PocketVoiceCatalog.ENGINE,
-            voiceId = "pocket-tts-en-v2026_04:stephen",
+            voiceId = "pocket-tts-en-v2026_04:ramone",
             speed = 0.9f,
             effectPreset = "CAVE",
             createdAt = 0L,
@@ -355,7 +355,7 @@ class SpeakViewModelTest {
         // Simulate the seed landing — catalog flips to non-empty.
         voicesFlow.value = PocketVoiceCatalog.voices
 
-        // currentVoice should now resolve to the Mary row.
+        // currentVoice should now resolve to the default voice's row.
         val resolved = vm.currentVoice.filter { it != null }.first()
         assertNotNull(resolved)
         assertEquals(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, resolved!!.id)

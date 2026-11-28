@@ -103,16 +103,16 @@ class SmallPocketTest {
         val english = PocketVoiceCatalog.voices.map { it.id.substringAfter(':') }
         val keys = SmallPocket.voices.map { it.id.substringAfter(':') }
         assertEquals(english.filter { it in PocketVoiceLatentsData.voices }, keys)
-        assertTrue("alba" in keys && "mary" in keys)
+        assertTrue("alba" in keys && "kathleen" in keys)
         assertTrue(SmallPocket.voices.all { it.engine == SmallPocket.ENGINE && it.id.startsWith("${SmallPocket.ENGINE}:") })
-        assertEquals(PocketVoiceCatalog.voices.first { it.id.endsWith(":mary") }.displayName,
-            SmallPocket.voices.first { it.id.endsWith(":mary") }.displayName)
+        assertEquals(PocketVoiceCatalog.voices.first { it.id.endsWith(":kathleen") }.displayName,
+            SmallPocket.voices.first { it.id.endsWith(":kathleen") }.displayName)
     }
 
     @Test
     fun `English Pocket's retired voices retire here too`() {
         assertEquals(SmallPocket.voiceId("alba"), SmallPocket.retiredVoices[SmallPocket.voiceId("marius")])
-        assertEquals(SmallPocket.voiceId("mary"), SmallPocket.retiredVoices[SmallPocket.voiceId("azelma")])
+        assertEquals(SmallPocket.voiceId("kathleen"), SmallPocket.retiredVoices[SmallPocket.voiceId("azelma")])
         assertTrue(SmallPocket.voiceId("marius") in allRetirements)
         assertEquals(SmallPocket.voiceId("alba"), allRetiredVoices[SmallPocket.voiceId("marius")])
     }

@@ -175,7 +175,7 @@ class TtsLocalesTest {
         val voices = listOf(
             otherEnglish,
             voice("$pocket:alba", pocket, "en-US"),
-            voice("$pocket:mary", pocket, "en-US"),
+            voice("$pocket:kathleen", pocket, "en-US"),
             voice("${PocketLanguages.FRENCH.engine}:siwis", PocketLanguages.FRENCH.engine, "fr-FR"),
         )
         assertEquals(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, TtsLocales.defaultVoiceFor("eng", "USA", voices)?.id)
@@ -256,10 +256,10 @@ class TtsLocalesTest {
     fun `Hindi and Japanese go to their own Pocket, in its first voice (#172)`() {
         val voices = PocketLanguages.HINDI.voices + PocketLanguages.JAPANESE.voices
         assertEquals("pocket-tts-hi:rasa_female", TtsLocales.defaultVoiceFor("hin", "IND", voices)?.id)
-        assertEquals("pocket-tts-ja:kurage", TtsLocales.defaultVoiceFor("ja", "JP", voices)?.id)
+        assertEquals("pocket-tts-ja:mahiro", TtsLocales.defaultVoiceFor("ja", "JP", voices)?.id)
         // #259: no voice is offered in two languages, so neither an English voice nor a Hindi one follows its user there.
-        assertEquals("pocket-tts-ja:kurage", TtsLocales.defaultVoiceFor("ja", null, voices, TtsLocales.pocketVoiceKeyOf("pocket-tts-en-v2026_04:jenny"))?.id)
-        assertEquals("pocket-tts-ja:kurage", TtsLocales.defaultVoiceFor("ja", null, voices, TtsLocales.pocketVoiceKeyOf("pocket-tts-hi:rasa_female"))?.id)
+        assertEquals("pocket-tts-ja:mahiro", TtsLocales.defaultVoiceFor("ja", null, voices, TtsLocales.pocketVoiceKeyOf("pocket-tts-en-v2026_04:jenny"))?.id)
+        assertEquals("pocket-tts-ja:mahiro", TtsLocales.defaultVoiceFor("ja", null, voices, TtsLocales.pocketVoiceKeyOf("pocket-tts-hi:rasa_female"))?.id)
     }
 
     @Test

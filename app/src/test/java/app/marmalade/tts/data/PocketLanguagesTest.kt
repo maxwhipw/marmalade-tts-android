@@ -58,7 +58,7 @@ class PocketLanguagesTest {
         assertEquals(
             mapOf(
                 "de" to "thorsten", "fr" to "estelle", "es" to "rita", "pt" to "edresson", "it" to "paola",
-                "nl" to "alex", "hi" to "rasa_female", "ja" to "kurage",
+                "nl" to "alex", "hi" to "rasa_female", "ja" to "mahiro",
             ),
             PocketLanguages.all.associate { it.code to it.defaultVoiceKey },
         )
@@ -79,8 +79,12 @@ class PocketLanguagesTest {
 
     @Test
     fun `a voice an engine can't speak falls back to its own voice of the same gender, else its default (#259)`() {
-        assertEquals(listOf("mary", "jenny"), PocketLanguages.fallbackKeysFor(PocketVoiceCatalog.ENGINE, "female"))
-        assertEquals("alba", PocketLanguages.fallbackKeysFor(PocketVoiceCatalog.ENGINE, "male").first())
+        // English's defaults by gender (Max, 2026-11-27, #269): women Kathleen, men Alba.
+        assertEquals(listOf("kathleen", "jenny"), PocketLanguages.fallbackKeysFor(PocketVoiceCatalog.ENGINE, "female"))
+        assertEquals(listOf("alba", "javert", "ramone"), PocketLanguages.fallbackKeysFor(PocketVoiceCatalog.ENGINE, "male"))
+        // Japanese's default, Mahiro (Max, #205), leads its women.
+        assertEquals("mahiro", PocketLanguages.fallbackKeysFor(PocketLanguages.JAPANESE.engine, "female").first())
+        assertEquals("fm44", PocketLanguages.fallbackKeysFor(PocketLanguages.JAPANESE.engine, "male").first())
         // German offers only Thorsten in 1.4.0 (#261): no woman, so its default.
         assertEquals(listOf("thorsten"), PocketLanguages.fallbackKeysFor(PocketLanguages.GERMAN.engine, "female"))
         assertEquals(listOf("thorsten"), PocketLanguages.fallbackKeysFor(PocketLanguages.GERMAN.engine, "male"))
@@ -133,11 +137,11 @@ class PocketLanguagesTest {
             PocketLanguages.HINDI.voices.take(2).map { it.id },
         )
         assertEquals(
-            listOf("kurage", "mahiro", "ei", "ritsu", "fm44", "matsukaze").map { "pocket-tts-ja:$it" },
+            listOf("mahiro", "kurage", "ei", "ritsu", "fm44", "matsukaze").map { "pocket-tts-ja:$it" },
             PocketLanguages.JAPANESE.voices.take(6).map { it.id },
         )
         assertEquals("pocket-tts-hi:rasa_female", PocketLanguages.HINDI.defaultVoiceId)
-        assertEquals("pocket-tts-ja:kurage", PocketLanguages.JAPANESE.defaultVoiceId)
+        assertEquals("pocket-tts-ja:mahiro", PocketLanguages.JAPANESE.defaultVoiceId)
         // Hadou's terms ban religious or political use: never offered (Max, 2026-11-21).
         assertFalse(PocketLanguages.JAPANESE.voiceKeys.any { it == "hadou" })
         for (language in listOf(PocketLanguages.HINDI, PocketLanguages.JAPANESE)) {

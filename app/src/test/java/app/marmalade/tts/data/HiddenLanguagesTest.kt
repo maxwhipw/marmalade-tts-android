@@ -35,7 +35,7 @@ class HiddenLanguagesTest {
         assertFalse(HiddenLanguages.hidesEngine(PocketLanguages.JAPANESE.engine))
         assertFalse(HiddenLanguages.hidesEngine(vits))
         assertFalse(HiddenLanguages.hidesPack(VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id))
-        assertFalse(HiddenLanguages.hidesVoice(PocketVoiceCatalog.voiceId("mary")))
+        assertFalse(HiddenLanguages.hidesVoice(PocketVoiceCatalog.voiceId("kathleen")))
         // A retired id isn't hidden: it is a Kokoro voice, retired.
         assertFalse(HiddenLanguages.hidesVoice(RetiredKokoro.voiceId("hf_alpha")))
     }

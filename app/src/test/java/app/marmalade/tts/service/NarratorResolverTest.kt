@@ -76,18 +76,18 @@ class NarratorResolverTest {
     /** #171, #209: an alias start-up hasn't moved off a retired voice yet speaks its replacement, on that engine. */
     @Test
     fun `a retired voice speaks its replacement on the replacement's engine`() = runTest {
-        val mary = PocketVoiceCatalog.voiceId("mary")
+        val kathleen = PocketVoiceCatalog.voiceId("kathleen")
         val retired = alias("id-retired", RetiredKokoro.ENGINE, RetiredKokoro.voiceId("af_bella"), speed = 1.3f)
         val live = NarratorResolver(
             aliasFor = { id -> id?.let { aliases[it] } ?: retired },
             blocksFor = { emptyList() },
             shareChoice = { shareChoice },
             rulesFor = { engine -> setOf("rules-of-$engine") },
-            liveVoice = { id -> if (id == retired.voiceId) mary else id },
+            liveVoice = { id -> if (id == retired.voiceId) kathleen else id },
         )
 
         val v = live.resolve(ResolveTarget.Article(VoiceChoice.Primary, "Hello."))
-        assertEquals(mary, v.voiceId)
+        assertEquals(kathleen, v.voiceId)
         assertEquals(PocketVoiceCatalog.ENGINE, v.engine)
         assertEquals(setOf("rules-of-${PocketVoiceCatalog.ENGINE}"), v.rules)
         assertEquals("the alias's speed rides along", 1.3f, v.aliasSpeed)
@@ -162,7 +162,7 @@ class NarratorResolverTest {
     fun `a routed one-shot with no alias speaks its fallback`() = runTest {
         primaryId = null
         val fallback = OneShotVoice.Explicit(
-            PocketVoiceCatalog.voiceId("mary"),
+            PocketVoiceCatalog.voiceId("kathleen"),
             reverb,
             speed = 0.8f,
             engine = PocketVoiceCatalog.ENGINE,

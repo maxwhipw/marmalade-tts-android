@@ -57,25 +57,27 @@ data class Retirement(val target: String, val fallbacks: List<String> = emptyLis
 }
 
 /**
- * A retirement onto English Pocket's [target] ([RetiredKokoro], [RetiredKitten]):
- * a man falls back on Javert (a v21 download has only Alba and Javert); a
- * woman has no fallback and waits on her target, never Alba (#198: Kyutai
- * labels Alba's voice male), nor Pocket's Jenny (parked for her licence
- * terms, Max 2026-11-14).
+ * Where a retired voice of [gender] goes on the Pocket [engine] of its
+ * language (Max, 2026-11-27, #269: no per-voice replacement table): the
+ * engine's default for that gender, the first of
+ * [PocketLanguages.fallbackKeysFor] (English: women Kathleen, men Alba;
+ * another language its first native of the gender, else its default, never a
+ * man's voice for a woman while it has a woman, #198). No fallbacks: since
+ * #241 a download speaks every voice its engine offers or (before v35) none,
+ * so another voice of the same engine never speaks where the target can't.
+ * An install that can't speak it keeps the target, and the voices-changed
+ * card offers the download.
  */
-internal fun englishPocketRetirement(target: String): Retirement {
-    val gender = SharedVoices.byKey(target.substringAfter(':'))?.gender
-    val fallbacks = if (gender == "female") emptyList() else listOf(PocketVoiceCatalog.voiceId("javert"))
-    return Retirement(target, fallbacks - target)
-}
+internal fun genderRetirement(engine: String, gender: String?): Retirement =
+    Retirement("$engine:${PocketLanguages.fallbackKeysFor(engine, gender).first()}")
 
 /**
  * A Pocket retirement on [target]'s engine: that engine's default voice is
- * the fallback (#160: a v21 English Pocket has no Mary and speaks a missing
- * voice as Alba, #44, so the alias, the moves record and the sound agree),
- * but a woman's never a man's (#198, [PocketLanguages.fallbackKeysFor]): on a
- * download without Mary, a VCTK woman takes Jenny, and without her waits on
- * Mary.
+ * the fallback (#160: a v21 English Pocket has only Alba and Javert and
+ * speaks a missing voice as Alba, #44, so the alias, the moves record and the
+ * sound agree), but a woman's never a man's (#198,
+ * [PocketLanguages.fallbackKeysFor]): a VCTK woman whose install can't speak
+ * Kathleen takes the next English woman, and with none waits on Kathleen.
  */
 internal fun pocketRetirement(target: String): Retirement {
     val engine = target.substringBefore(':')
@@ -329,8 +331,8 @@ object RetiredEngineFiles {
  * One thing start-up moved off a retired voice: the alias named
  * [aliasName], or the default voice when that is null, went from voice id
  * [from] to [to]. [intended] is the voice chosen for it when the install
- * couldn't speak that one and [to] is a fallback (#171: an English Kokoro
- * man → Pocket's Ramone, Javert meanwhile); null when [to] is the chosen
+ * couldn't speak that one and [to] is a fallback (#171: the install
+ * couldn't speak the target yet); null when [to] is the chosen
  * voice. [promoteRetiredVoiceFallbacks] moves it on once it can.
  */
 data class RetiredVoiceMove(

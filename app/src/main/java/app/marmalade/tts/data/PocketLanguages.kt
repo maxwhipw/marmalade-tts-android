@@ -68,8 +68,8 @@ data class PocketLanguage(
      * [PocketVoiceCatalog.retiredVoices] under this engine's ids (#160: the
      * VCTK voices were offered in every language), onto the same replacement
      * where this engine offers it, else its fallback for the replacement's
-     * gender (#259: a French alias on Azelma moves to Estelle, not to Mary,
-     * whom French Pocket no longer offers; German, which offers no woman in
+     * gender (#259: a French alias on Azelma moves to Estelle, not to Kathleen,
+     * whom only English Pocket offers; German, which offers no woman in
      * 1.4.0, #261, to Thorsten); none for an engine with [ownVoices].
      */
     val retiredVoices: Map<String, String>
@@ -153,13 +153,17 @@ object PocketLanguages {
      * from voices whose owners released them for this (data-curator
      * `research/japanese-voices-2026-11.md`). Hadou never ships: his terms ban
      * religious or political use, which isn't free in the FOSS sense (Max,
-     * 2026-11-21).
+     * 2026-11-21). Mahiro leads: she is Japanese's default (Max, 2026-11-18
+     * and 11-21, #205; set in #269), so she is also its first woman, the
+     * voice a Japanese woman's retired voice lands on
+     * ([PocketLanguages.fallbackKeysFor]). Kurage clones from her ITA corpus
+     * reference 5 since #269 (Max's pick, 2026-11-23; data-curator 0900eaf).
      */
     val JAPANESE = PocketLanguage(
         "ja", "pocket-tts-ja", "ja-JP", "japanese",
         ownVoices = listOf(
-            PocketOwnVoice("kurage", "Kurage", "female", VoiceCredit(source = "黄琴海月 (CV.黄鏡博人)", license = "CC BY 4.0"), "65918105dc264fb16ab5eac041b3ec0e94fa4c80bcdadbc43dfc84890949f09c"),
             PocketOwnVoice("mahiro", "Mahiro", "female", VoiceCredit(source = "黄琴まひろ (CV.黄鏡博人)", license = "CC BY 4.0"), "b86cb70283572960eb8f58dc576521a4e78464802aff1743e7640222793b6979"),
+            PocketOwnVoice("kurage", "Kurage", "female", VoiceCredit(source = "黄琴海月 (CV.黄鏡博人)", license = "CC BY 4.0"), "65918105dc264fb16ab5eac041b3ec0e94fa4c80bcdadbc43dfc84890949f09c"),
             PocketOwnVoice("ei", "Ei", "female", VoiceCredit(source = "黄琴影 (CV.黄鏡博人)", license = "CC BY 4.0"), "bee2ff2a9b1718c162ab7e1606b6db0273748a9e8dc3f370f0ec5fbd5e305b0f"),
             PocketOwnVoice("ritsu", "Ritsu", "female", VoiceCredit(source = "カノン (波音リツ)"), "4a8b1ceb8e7d6d4d40f0d778e6609fdeff5489a353201dba1326ed2152181364"),
             PocketOwnVoice("fm44", "FM44", "male", VoiceCredit(source = "FM44 CORPUS (f-matano44)", license = "CC BY 4.0"), "73c19d37692f1b5d0f57b4ee3fa5f9a9ff6afa21665b517fc26469c1abe777d8"),
@@ -183,7 +187,9 @@ object PocketLanguages {
      * voice ([VoiceLibraryData.featured]), else its first voice in rank order
      * ([SharedVoices.forEngine]), which `PocketLanguagesTest` checks. #205
      * replaces the picks with Max's, here and nowhere else. Up to #259
-     * Kyutai's six languages defaulted to Alba.
+     * Kyutai's six languages defaulted to Alba. Max's picks so far (#269,
+     * 2026-11-27): English Alba, Japanese Mahiro (who leads Japanese's
+     * voices, so the rule still holds).
      */
     val DEFAULT_VOICE_KEYS: Map<String, String> = mapOf(
         "en" to "alba",
@@ -194,7 +200,7 @@ object PocketLanguages {
         "it" to "paola",
         "nl" to "alex",
         "hi" to "rasa_female",
-        "ja" to "kurage",
+        "ja" to "mahiro",
     )
 
     /**
@@ -217,7 +223,8 @@ object PocketLanguages {
      * natives of that gender in its order ([SharedVoices.forEngine]), else its
      * default ([defaultVoiceKeyFor]), also for an unknown gender. A woman's
      * voice never gets a man's while the engine has a woman (#198: Alba,
-     * English's default, is male-voiced: English gives Mary, then Jenny);
+     * English's default, is male-voiced: English gives Kathleen, Max's
+     * English women's default since #269, then Jenny);
      * Portuguese has none yet, so its default, Edresson (#259, the head's
      * interim rule of 2026-11-23).
      */

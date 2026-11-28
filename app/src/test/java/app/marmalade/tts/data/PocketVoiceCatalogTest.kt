@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Issue #19: Marius retired onto Alba. #160: the VCTK voices retired onto Mary.
+ * Issue #19: Marius retired onto Alba. #160: the VCTK voices retired onto Mary, Kathleen since #269.
  * Issue #38: the v27 voices; the developer twin keeps its v10 archive's voices.
  */
 class PocketVoiceCatalogTest {
@@ -29,18 +29,28 @@ class PocketVoiceCatalogTest {
     }
 
     @Test
+    fun `the English defaults are Alba for men and Kathleen for women, each its gender's first (#269)`() {
+        assertEquals(PocketVoiceCatalog.voiceId("alba"), PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        assertEquals(PocketVoiceCatalog.DEFAULT_VOICE_ID, PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        assertEquals("kathleen", PocketVoiceCatalog.ENGLISH_WOMEN_DEFAULT_KEY)
+        assertEquals(PocketVoiceCatalog.ENGLISH_DEFAULT_KEY, PocketLanguages.fallbackKeysFor(PocketVoiceCatalog.ENGINE, "male").first())
+        assertEquals(PocketVoiceCatalog.ENGLISH_WOMEN_DEFAULT_KEY, PocketLanguages.fallbackKeysFor(PocketVoiceCatalog.ENGINE, "female").first())
+        assertTrue(PocketVoiceCatalog.voiceId(PocketVoiceCatalog.ENGLISH_WOMEN_DEFAULT_KEY) in offered)
+    }
+
+    @Test
     fun `the default voice is offered and not a VCTK voice`() {
         assertTrue(PocketVoiceCatalog.DEFAULT_VOICE_ID in offered)
         assertFalse(PocketVoiceCatalog.DEFAULT_VOICE_ID.substringAfter(':') in PocketVoiceCatalog.VCTK_VOICE_KEYS)
     }
 
     @Test
-    fun `the VCTK voices are not offered and retire onto Mary`() {
+    fun `the VCTK voices are not offered and retire onto Kathleen`() {
         assertEquals(setOf("azelma", "eponine", "fantine"), PocketVoiceCatalog.VCTK_VOICE_KEYS)
         for (key in PocketVoiceCatalog.VCTK_VOICE_KEYS) {
             val id = PocketVoiceCatalog.voiceId(key)
             assertFalse(id in offered)
-            assertEquals(PocketVoiceCatalog.voiceId("mary"), PocketVoiceCatalog.retiredVoices[id])
+            assertEquals(PocketVoiceCatalog.voiceId("kathleen"), PocketVoiceCatalog.retiredVoices[id])
             assertEquals(null, PocketVoiceCatalog.creditFor(key))
         }
     }
@@ -48,8 +58,9 @@ class PocketVoiceCatalogTest {
     @Test
     fun `English Pocket lists its English speakers, in v27's order`() {
         val keys = PocketVoiceCatalog.voices.map { it.id.substringAfter(':') }
-        // Rita is a Spanish speaker: Spanish Pocket's since #259, and retired here onto Mary.
-        assertEquals(listOf("alba", "javert", "mary", "stephen", "ramone", "jenny"), keys)
+        // Rita is a Spanish speaker: Spanish Pocket's since #259, and retired here onto Kathleen.
+        // Mary and Stephen left in #269; Kathleen takes Mary's place.
+        assertEquals(listOf("alba", "javert", "kathleen", "ramone", "jenny"), keys)
         assertEquals(SharedVoices.forEngine(PocketVoiceCatalog.ENGINE).map { it.key }, keys)
         assertEquals(keys.indices.toList(), PocketVoiceCatalog.voices.map { it.sortOrder })
     }
@@ -78,9 +89,7 @@ class PocketVoiceCatalogTest {
         // Rita is Spanish Pocket's since #259.
         val byKey = (PocketVoiceCatalog.voices + PocketLanguages.SPANISH.voices).associateBy { it.id.substringAfter(':') }
         for ((key, name, gender) in listOf(
-            Triple("mary", "Mary", "female"),
             Triple("rita", "Rita", "female"),
-            Triple("stephen", "Stephen", "male"),
             Triple("ramone", "Ramone", "male"),
             // The Jenny (Dioco) licence: "Jenny", and "Jenny (Dioco)" where practical.
             Triple("jenny", "Jenny (Dioco)", "female"),

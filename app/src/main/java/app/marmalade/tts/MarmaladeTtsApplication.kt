@@ -219,16 +219,21 @@ class MarmaladeTtsApplication : Application() {
                 phone = { ScreenReaderGrace.phone(this@MarmaladeTtsApplication) },
             )
             // 1.3.x's unset default was Kitten's Bella, 1.4.0's is Pocket's
-            // Mary: a kept Bella is stored so the default keeps speaking it.
-            if (storedDefault == null && defaultVoice in kept) prefs.setDefaultVoiceId(defaultVoice)
+            // Alba (#269). Bella is stored, so a kept Bella keeps speaking and
+            // any other moves to English's default for women, Kathleen, below,
+            // with a line on the voices-changed card, like an alias on Bella
+            // (Max, 2026-11-27: an old English voice lands on the default of
+            // its gender), instead of turning silently into a man's voice.
+            if (storedDefault == null && ScreenReaderGrace.isGraceEngineVoice(defaultVoice)) prefs.setDefaultVoiceId(defaultVoice)
             // Retired voices (issue #19: Pocket's `marius`; #160, #171: the
             // unconsented ones and Kokoro) move onto their replacement on every
             // start, release builds too, and after the reseed so no catalog row
             // can come back. Outside the gate so an install whose catalog stamp
             // is already current still migrates; idempotent, so later starts
             // find nothing to do. Each goes to its target, or the first
-            // fallback this install can speak (an English man → Ramone, Javert
-            // on an old download); a fallback moves on once its target arrives.
+            // fallback this install can speak (an English woman → Kathleen, the
+            // next English woman when it can't); a fallback moves on once its
+            // target arrives.
             val canSpeak = { voiceId: String -> canSpeakOnDisk(filesDir, voiceId) }
             migrateRetiredVoices(
                 // Not onto a hidden language's voice (#264): those aliases keep their old voice.
@@ -286,7 +291,7 @@ class MarmaladeTtsApplication : Application() {
          * has no path from) drops every table but leaves the DataStore stamp
          * current, so the stamp alone would leave every voice list empty
          * until the user cleared app data (#110). English Pocket's default
-         * voice's row (Mary) stands for the seed: every seed writes it and
+         * voice's row (Alba; Mary until #269) stands for the seed: every seed writes it and
          * nothing deletes it (Kitten's Bella did until #235). One indexed
          * lookup per start. Never retire that voice id without moving this
          * check to another row: a retired row is deleted after each seed, and

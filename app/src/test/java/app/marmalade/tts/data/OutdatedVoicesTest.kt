@@ -76,7 +76,7 @@ class OutdatedVoicesTest {
             .map { it.id.substringAfter(':') }
         // v21's VCTK three are on disk but no longer offered (#160).
         assertEquals(listOf("alba", "javert"), pocketIds)
-        assertFalse("mary" in pocketIds)
+        assertFalse("kathleen" in pocketIds)
     }
 
     @Test
@@ -127,7 +127,7 @@ class OutdatedVoicesTest {
         assertEquals(emptySet<String>(), installer.pocketVoiceKeys())
         File(dir, PocketVoiceLatents.PROJECTION).writeText("x")
         val keys = installer.pocketVoiceKeys()
-        assertTrue("alba" in keys && "mary" in keys)
+        assertTrue("alba" in keys && "kathleen" in keys)
         // marius and the VCTK three have no latent and aren't offered.
         assertFalse(keys.any { it in setOf("marius", "azelma", "eponine", "fantine") })
     }

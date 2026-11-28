@@ -22,129 +22,68 @@ object RetiredKokoro {
 
     fun voiceId(voiceKey: String): String = "$ENGINE:$voiceKey"
 
-    private val pocketEn = PocketVoiceCatalog::voiceId
-    private val es = PocketLanguages.SPANISH::voiceId
-    private val fr = PocketLanguages.FRENCH::voiceId
-    private val hi = PocketLanguages.HINDI::voiceId
-    private val it = PocketLanguages.ITALIAN::voiceId
-    private val ja = PocketLanguages.JAPANESE::voiceId
-    private val pt = PocketLanguages.PORTUGUESE::voiceId
     private val chaowen = VitsVoiceCatalog.voiceId(VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id)
 
+    /** Every Kokoro voice key (Kokoro German's Thorsten by its full id). The key says the language (first letter) and gender (second, `f`/`m`). */
+    val KEYS: List<String> = (
+        "af_alloy af_aoede af_bella af_heart af_jessica af_kore af_nicole af_nova af_river af_sarah af_sky " +
+            "am_adam am_echo am_eric am_fenrir am_liam am_michael am_onyx am_puck am_santa " +
+            "bf_alice bf_emma bf_isabella bf_lily bm_daniel bm_fable bm_george bm_lewis " +
+            "ef_dora em_alex ff_siwis hf_alpha hf_beta hm_omega hm_psi if_sara im_nicola " +
+            "jf_alpha jf_gongitsune jf_nezumi jf_tebukuro jm_kumo pf_dora pm_alex pm_santa " +
+            "zf_xiaobei zf_xiaoni zf_xiaoxiao zf_xiaoyi zm_yunjian zm_yunxi zm_yunxia zm_yunyang"
+        ).split(' ') + "$GERMAN_ENGINE:thorsten"
+
+    /** Kokoro's language letter → the Pocket engine of that language. Mandarin (`z`) has none: Chaowen. */
+    private val POCKET_BY_LETTER: Map<Char, String> = mapOf(
+        'a' to PocketVoiceCatalog.ENGINE,
+        'b' to PocketVoiceCatalog.ENGINE,
+        'e' to PocketLanguages.SPANISH.engine,
+        'f' to PocketLanguages.FRENCH.engine,
+        'h' to PocketLanguages.HINDI.engine,
+        'i' to PocketLanguages.ITALIAN.engine,
+        'j' to PocketLanguages.JAPANESE.engine,
+        'p' to PocketLanguages.PORTUGUESE.engine,
+    )
+
     /**
-     * THE TABLE: every Kokoro voice (its key; Kokoro German's Thorsten by its
-     * full id) → the voice that replaces it. Data only: the fallbacks come
-     * from rules ([retirements]), so a change of pick is one line here
-     * (#213's lab lets Max match them by ear). Each replacement speaks the
-     * same language, is of the same gender (Kokoro's key says both: first
-     * letter the language, second `f`/`m`) where that language's engine has
-     * one, and is a voice on data-curator's clear list (2026-11-14), which
-     * `RetiredEnginesTest` checks; the one exception is Hindi's Rasa, withheld
-     * until #200 replaces her.
-     *
-     * Today's picks (#160, #171, #172, #173, #209): English → Pocket's
-     * donors by gender, and men by accent too (women Mary, since Jenny,
-     * #171's pick for the British women, is parked for her licence terms,
-     * Max 2026-11-14; American men Stephen, British men Ramone); Spanish →
-     * Rita (#171: her Spanish is confirmed, data-curator #40) and, for Alex,
-     * Rony, a Spanish-speaking man among Kyutai's donors (#209); Hindi →
-     * Rasa; Japanese → Kurage, FM44;
-     * Mandarin → the VITS Chaowen pack, the one consented Mandarin voice, so
-     * the men get it too (Hindi's and Mandarin's moves are held while their
-     * language is hidden, #264: [movableRetirements] moves nothing onto a
-     * [HiddenLanguages] voice, so those aliases keep their Kokoro voice); French Siwis → the same speaker on Pocket; Sara →
-     * Paola; the Portuguese men → Edresson, Portuguese's featured voice;
-     * Thorsten → himself on Pocket German. No native voice exists yet for an
-     * Italian man or a Portuguese woman (Max: "voices can be found later"):
-     * until #259 Nicola went to Edresson on Pocket Italian and Dora to Rita on
-     * Pocket Portuguese, voices of the closest language. 1.4.0 offers each
-     * voice only on its own language's engine (#259), so both take their
-     * engine's default ([PocketLanguages.defaultVoiceKeyFor]) until it has a
-     * voice of their gender: Nicola → Paola, Dora → Edresson. PENDING Max (#259).
+     * The voices that are the same person on Pocket: they go to themselves, not
+     * to their language's default (French Siwis; Kokoro German's Thorsten).
      */
-    val TARGETS: Map<String, String> = mapOf(
-        "af_alloy" to pocketEn("mary"),
-        "af_aoede" to pocketEn("mary"),
-        "af_bella" to pocketEn("mary"),
-        "af_heart" to pocketEn("mary"),
-        "af_jessica" to pocketEn("mary"),
-        "af_kore" to pocketEn("mary"),
-        "af_nicole" to pocketEn("mary"),
-        "af_nova" to pocketEn("mary"),
-        "af_river" to pocketEn("mary"),
-        "af_sarah" to pocketEn("mary"),
-        "af_sky" to pocketEn("mary"),
-        "am_adam" to pocketEn("stephen"),
-        "am_echo" to pocketEn("stephen"),
-        "am_eric" to pocketEn("stephen"),
-        "am_fenrir" to pocketEn("stephen"),
-        "am_liam" to pocketEn("stephen"),
-        "am_michael" to pocketEn("stephen"),
-        "am_onyx" to pocketEn("stephen"),
-        "am_puck" to pocketEn("stephen"),
-        "am_santa" to pocketEn("stephen"),
-        "bf_alice" to pocketEn("mary"),
-        "bf_emma" to pocketEn("mary"),
-        "bf_isabella" to pocketEn("mary"),
-        "bf_lily" to pocketEn("mary"),
-        "bm_daniel" to pocketEn("ramone"),
-        "bm_fable" to pocketEn("ramone"),
-        "bm_george" to pocketEn("ramone"),
-        "bm_lewis" to pocketEn("ramone"),
-        "ef_dora" to es("rita"),
-        "em_alex" to es("rony"),
-        "ff_siwis" to fr("siwis"),
-        "hf_alpha" to hi("rasa_female"),
-        "hf_beta" to hi("rasa_female"),
-        "hm_omega" to hi("rasa_male"),
-        "hm_psi" to hi("rasa_male"),
-        "if_sara" to it("paola"),
-        "im_nicola" to it("paola"),
-        "jf_alpha" to ja("kurage"),
-        "jf_gongitsune" to ja("kurage"),
-        "jf_nezumi" to ja("kurage"),
-        "jf_tebukuro" to ja("kurage"),
-        "jm_kumo" to ja("fm44"),
-        "pf_dora" to pt("edresson"),
-        "pm_alex" to pt("edresson"),
-        "pm_santa" to pt("edresson"),
-        "zf_xiaobei" to chaowen,
-        "zf_xiaoni" to chaowen,
-        "zf_xiaoxiao" to chaowen,
-        "zf_xiaoyi" to chaowen,
-        "zm_yunjian" to chaowen,
-        "zm_yunxi" to chaowen,
-        "zm_yunxia" to chaowen,
-        "zm_yunyang" to chaowen,
+    private val SAME_SPEAKER: Map<String, String> = mapOf(
+        "ff_siwis" to PocketLanguages.FRENCH.voiceId("siwis"),
         "$GERMAN_ENGINE:thorsten" to PocketLanguages.GERMAN.voiceId("thorsten"),
     )
 
     /**
-     * Where every Kokoro voice goes ([TARGETS]), with fallbacks for an install
-     * that lacks the target ([Retirement.resolve] takes the first it can
-     * speak; the voices-changed card, #170, offers the download when it can
-     * speak none):
-     *  - English Pocket: [englishPocketRetirement], Javert for a man, none
-     *    for a woman.
-     *  - Another Pocket engine: its fallback for the gender
-     *    ([PocketLanguages.fallbackKeysFor]), never one of the other gender.
-     *  - Chaowen: none (no other Mandarin voice).
+     * Where every Kokoro voice goes (Max, 2026-11-27, #269: **no per-voice
+     * replacement table**; most upgraders must download new Pocket engines
+     * anyway, so the upgrade walkthrough, #268, is where people re-pick their
+     * voices). One rule: the Pocket engine of the voice's language, its
+     * default for the voice's gender ([genderRetirement]: English women
+     * Kathleen, English men Alba; another language its first native of that
+     * gender, else its default, so Japanese women Mahiro, Portuguese women
+     * Edresson until it has a woman). Two exceptions: the voices that are the
+     * same person on Pocket ([SAME_SPEAKER]; no fallback, for the reason
+     * [genderRetirement] has none), and Mandarin, every voice of
+     * which goes to the VITS Chaowen pack, the one consented Mandarin voice
+     * (Hindi's and Mandarin's moves are held while their language is hidden,
+     * #264: [movableRetirements] moves nothing onto a [HiddenLanguages] voice,
+     * so those aliases keep their Kokoro voice). Until #269 this was a table of
+     * per-voice picks (#160, #171, #172, #173, #209, #213's lab), the English
+     * ones onto Mary and Stephen, who have left the app.
      */
     val retirements: Map<String, Retirement> by lazy {
-        TARGETS.entries.associate { (from, to) -> (if (':' in from) from else voiceId(from)) to retirementFor(to) }
-    }
-
-    private fun retirementFor(target: String): Retirement {
-        val engine = target.substringBefore(':')
-        val gender = SharedVoices.byKey(target.substringAfter(':'))?.gender
-        return when {
-            engine == PocketVoiceCatalog.ENGINE -> englishPocketRetirement(target)
-            PocketLanguages.isPocket(engine) -> {
-                val sameGender = pocketRetirement(target).fallbacks
-                    .filter { SharedVoices.byKey(it.substringAfter(':'))?.gender == gender }
-                Retirement(target, sameGender)
+        KEYS.associate { key ->
+            val id = if (':' in key) key else voiceId(key)
+            val same = SAME_SPEAKER[key]
+            val letters = key.substringAfter(':')
+            val engine = POCKET_BY_LETTER[letters[0]]
+            id to when {
+                same != null -> Retirement(same)
+                engine == null -> Retirement(chaowen)
+                else -> genderRetirement(engine, if (letters[1] == 'f') "female" else "male")
             }
-            else -> Retirement(target)
         }
     }
 }

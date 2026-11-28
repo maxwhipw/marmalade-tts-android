@@ -53,7 +53,7 @@ import kotlinx.coroutines.flow.map
  * Room for content (voices, aliases, history), DataStore for preferences.
  *
  * The fallback voice is [PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID]
- * (English Pocket's Mary). We don't seed DataStore on first launch; the Flow's map applies
+ * (English Pocket's Alba; Mary until #269). We don't seed DataStore on first launch; the Flow's map applies
  * the fallback transparently until the user picks something explicit.
  */
 @Singleton
@@ -81,7 +81,7 @@ open class SettingsRepository internal constructor(
      * the open modifier — final isn't required for `@Inject` providers.)
      */
     open val defaultVoiceId: Flow<String> = dataStore.data.map { prefs ->
-        // Default to English Pocket's Mary (Kitten's Bella until #235). The
+        // Default to English Pocket's Alba (#269; Mary before, Kitten's Bella until #235). The
         // APK carries no engine (#112), so it may not be installed: readers
         // must treat a missing engine as "no voice yet", not as an error to
         // crash on.

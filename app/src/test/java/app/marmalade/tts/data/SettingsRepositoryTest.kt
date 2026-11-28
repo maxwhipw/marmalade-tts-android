@@ -52,12 +52,12 @@ class SettingsRepositoryTest {
     }
 
     @Test
-    fun defaultValueFallsBackToEnglishPocketMaryWhenUnset() = runTest {
+    fun defaultValueFallsBackToEnglishPocketAlbaWhenUnset() = runTest {
         val repo = newRepo()
-        // Nothing written yet → fallback to English Pocket's Mary (Kitten's
+        // Nothing written yet → fallback to English Pocket's Alba (Mary until #269, Kitten's
         // Bella until #235); a download, so readers handle it being absent.
         assertEquals(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, repo.defaultVoiceId.first())
-        assertEquals("pocket-tts-en-v2026_04:mary", repo.defaultVoiceId.first())
+        assertEquals("pocket-tts-en-v2026_04:alba", repo.defaultVoiceId.first())
     }
 
     @Test
@@ -70,7 +70,7 @@ class SettingsRepositoryTest {
     @Test
     fun overwriteReplacesPreviousValue() = runTest {
         val repo = newRepo()
-        repo.setDefaultVoiceId("pocket-tts-en-v2026_04:mary")
+        repo.setDefaultVoiceId("pocket-tts-en-v2026_04:kathleen")
         repo.setDefaultVoiceId("pocket-tts-en-v2026_04:ramone")
         assertEquals("pocket-tts-en-v2026_04:ramone", repo.defaultVoiceId.first())
     }
@@ -137,8 +137,8 @@ class SettingsRepositoryTest {
     fun retiredVoiceMovesAreEmptyUntilAddedAppendAndClear() = runTest {
         val repo = newRepo()
         assertEquals(emptyList<RetiredVoiceMove>(), repo.retiredVoiceMoves.first())
-        val first = RetiredVoiceMove("Reader", "kokoro-direct-v1_0:af_nicole", "pocket-tts-en-v2026_04:mary")
-        val second = RetiredVoiceMove(null, "pocket-tts-en-v2026_04:azelma", "pocket-tts-en-v2026_04:mary")
+        val first = RetiredVoiceMove("Reader", "kokoro-direct-v1_0:af_nicole", "pocket-tts-en-v2026_04:kathleen")
+        val second = RetiredVoiceMove(null, "pocket-tts-en-v2026_04:azelma", "pocket-tts-en-v2026_04:kathleen")
         repo.addRetiredVoiceMoves(listOf(first))
         repo.addRetiredVoiceMoves(emptyList())
         repo.addRetiredVoiceMoves(listOf(second))

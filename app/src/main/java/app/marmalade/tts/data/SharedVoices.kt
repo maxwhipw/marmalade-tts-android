@@ -18,7 +18,7 @@ import app.marmalade.tts.data.db.VoiceMeta
  * @property licenseId   The recording's [LicenseCatalog.License.id]; null as [attribution].
  * @property sha256      Of the reference recording: build_bundles.py refuses a
  *                       recording that doesn't match, and `SharedVoicesTest`
- *                       pins the ones that matter (Mary is donor 3973).
+ *                       pins the ones that matter (Kathleen is her ref8 clip).
  */
 data class SharedVoice(
     val key: String,
@@ -69,13 +69,19 @@ data class VoiceNotice(val source: String, val change: String?)
  * natives), then speakers of its related languages in
  * [VoiceLibraryData.relatedLanguages]'s order, then the rest. Within a group:
  * the language's [VoiceLibraryData.featured] voice, then English Pocket's
- * pre-#175 order (Alba, Javert, Mary, Rita, Stephen, Ramone, Jenny), then
+ * order (Alba, Javert, Kathleen, Rita, Ramone, Jenny: pre-#175's, with
+ * Kathleen in Mary's place and Stephen gone, #269), then
  * #172's voices, then the library's order (language, then name). Under the
  * 1.4.0 rule every offered voice is a native, so only that last part shows.
  */
 object SharedVoices {
 
-    private val SHIPPED_ORDER: List<String> = listOf("alba", "javert", "mary", "rita", "stephen", "ramone", "jenny")
+    /**
+     * English Pocket's order. Its first man and first woman are the English
+     * defaults an old English voice of that gender lands on (Max, 2026-11-27,
+     * #269: men Alba, women Kathleen; [PocketLanguages.fallbackKeysFor]).
+     */
+    private val SHIPPED_ORDER: List<String> = listOf("alba", "javert", "kathleen", "rita", "ramone", "jenny")
 
     private val ALBA = SharedVoice(
         key = "alba",
@@ -249,10 +255,9 @@ object SharedVoices {
      * voice or an app asking by name moves to a voice the engine offers
      * instead of being pruned silently, and the voices-changed card says so
      * with its removal wording ([allRetirements]). The one released case is English Pocket's Rita, a
-     * Spanish speaker offered there since v27: she moves to Mary, the same
-     * rule (Max, 2026-11-23, with the card's existing wording; #205 swaps in
-     * his shortlisted English woman). A pair drops out once cross-language
-     * use returns for it.
+     * Spanish speaker offered there since v27: she moves to Kathleen, the
+     * same rule (Max, 2026-11-23, with the card's existing wording; Kathleen
+     * since #269). A pair drops out once cross-language use returns for it.
      */
     val ownLanguageRetirements: Map<String, String> by lazy {
         engines.flatMap { engine ->

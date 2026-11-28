@@ -104,7 +104,7 @@ internal fun voiceChangeDownloadKey(voiceId: String): String =
  * fallback ([RetiredVoiceMove.intended], #171) asks for its intended voice's
  * download instead, when that is missing; the line names both voices. An
  * intended voice whose engine is installed but lacks that voice (an old
- * Pocket without Mary) asks for nothing: only a pack is a separate download.
+ * Pocket without Kathleen) asks for nothing: only a pack is a separate download.
  * Once the download is installed, start-up or the install itself moves the
  * voice on and rewrites the record.
  *

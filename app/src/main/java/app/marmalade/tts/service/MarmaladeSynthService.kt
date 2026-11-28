@@ -56,7 +56,7 @@ import kotlinx.coroutines.launch
 //                                          prefix.
 //     EXTRA_VOICE  (String, optional)   — voice id e.g.
 //                                          "pocket-tts-de:thorsten" or
-//                                          "pocket-tts-en-v2026_04:mary". Absent:
+//                                          "pocket-tts-en-v2026_04:alba". Absent:
 //                                          the primary alias speaks (with no
 //                                          alias, PocketVoiceCatalog.
 //                                          ENGLISH_DEFAULT_VOICE_ID and these

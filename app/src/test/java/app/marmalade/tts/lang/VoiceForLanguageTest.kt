@@ -25,7 +25,7 @@ class VoiceForLanguageTest {
 
 
     // English is Pocket's since Kokoro's English voices retired (#171).
-    private val heart = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("mary") }
+    private val heart = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("kathleen") }
     private val emma = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("jenny") }
         .copy(languageCode = "en-GB")
     // Mandarin is the VITS Chaowen pack's since Kokoro's Mandarin retired (#171,
@@ -129,7 +129,7 @@ class VoiceForLanguageTest {
         assertEquals(Reason.PrimaryVoiceUnknown, decision.reason)
     }
 
-    /** No primary alias: the service speaks its default (English Pocket Mary, Kitten Bella until #235) voice. */
+    /** No primary alias: the service speaks its default (English Pocket Alba; Mary until #269, Kitten Bella until #235) voice. */
     @Test
     fun `no primary alias still moves off the service default voice`() {
         val serviceDefault = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID }
@@ -249,7 +249,7 @@ class VoiceForLanguageTest {
     fun `German finds Pocket German, the voice shared with system TTS`() {
         // #59 made the detector return de; the reader and system TTS (#60)
         // both reach Pocket German through installedVoiceFor. A primary on
-        // Pocket's Mary hears German's default: Mary is English Pocket's alone (#259).
+        // Pocket's Kathleen hears German's default: Kathleen is English Pocket's alone (#259).
         val pocketDe = PocketLanguages.GERMAN
         val german = pocketDe.voices
         val decision = choose("de", heartAlias, heart, pickable = listOf(heart, portuguese) + german)

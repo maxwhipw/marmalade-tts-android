@@ -26,7 +26,7 @@ class EngineFilesChangedTest {
     private val george = RetiredKokoro.voiceId("bm_george")
     private val javert = PocketVoiceCatalog.voiceId("javert")
     private val ramone = PocketVoiceCatalog.voiceId("ramone")
-    private val mary = PocketVoiceCatalog.voiceId("mary")
+    private val kathleen = PocketVoiceCatalog.voiceId("kathleen")
 
     /** [engine]'s download on disk: its speaker projection, which makes the APK's latents its voices (#203). */
     private fun pocketDownload(engine: String = PocketVoiceCatalog.ENGINE) {
@@ -81,17 +81,17 @@ class EngineFilesChangedTest {
         val lada = VitsVoiceCatalog.voiceId("${VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id}#0")
         val oldLada = VitsVoiceCatalog.voiceId("uk-lada-x_low")
         val reader = VoiceAlias(
-            id = "a1", name = "Reader", engine = PocketVoiceCatalog.ENGINE, voiceId = mary,
+            id = "a1", name = "Reader", engine = PocketVoiceCatalog.ENGINE, voiceId = kathleen,
             speed = 1f, effectPreset = "none", createdAt = 0L,
         )
         val aliases = FakeAliasDao(listOf(reader))
-        val settings = FakeSettings(mary)
-        settings.addRetiredVoiceMoves(listOf(RetiredVoiceMove("Reader", oldLada, mary, lada)))
+        val settings = FakeSettings(kathleen)
+        settings.addRetiredVoiceMoves(listOf(RetiredVoiceMove("Reader", oldLada, kathleen, lada)))
         val hook = engineFilesChanged(settings, aliases, EngineFilesDir { files })
 
         // Another VITS pack arriving doesn't bring the Ukrainian one.
         hook.onChanged(VitsVoiceCatalog.ENGINE)
-        assertEquals(mary, aliases.getAll().first().single().voiceId)
+        assertEquals(kathleen, aliases.getAll().first().single().voiceId)
 
         File(vits, "packs/${VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id}").mkdirs()
         hook.onChanged(VitsVoiceCatalog.ENGINE)
@@ -109,18 +109,18 @@ class EngineFilesChangedTest {
         val kurage = japanese.voiceId("kurage")
         val alpha = RetiredKokoro.voiceId("jf_alpha")
         val reader = VoiceAlias(
-            id = "a1", name = "Reader", engine = PocketVoiceCatalog.ENGINE, voiceId = mary,
+            id = "a1", name = "Reader", engine = PocketVoiceCatalog.ENGINE, voiceId = kathleen,
             speed = 1f, effectPreset = "none", createdAt = 0L,
         )
         val aliases = FakeAliasDao(listOf(reader))
-        val settings = FakeSettings(mary)
-        settings.addRetiredVoiceMoves(listOf(RetiredVoiceMove("Reader", alpha, mary, kurage)))
+        val settings = FakeSettings(kathleen)
+        settings.addRetiredVoiceMoves(listOf(RetiredVoiceMove("Reader", alpha, kathleen, kurage)))
         val hook = engineFilesChanged(settings, aliases, EngineFilesDir { files })
 
         // Another engine arriving doesn't bring Kurage.
         pocketDownload()
         hook.onChanged(PocketVoiceCatalog.ENGINE)
-        assertEquals(mary, aliases.getAll().first().single().voiceId)
+        assertEquals(kathleen, aliases.getAll().first().single().voiceId)
 
         pocketDownload(japanese.engine)
         hook.onChanged(japanese.engine)
