@@ -417,7 +417,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     or the default's) names, when a screen reader is on
     (touch exploration or a spoken-feedback accessibility service), Marmalade
     is the default TTS engine, the engine is on disk and no Pocket engine for
-    the voice's language is (`decide`). Open questions are constants at the
+    the voice's language can speak (`decide`; `pocketSpeaks`: a 1.3.x
+    download, before v35, can't until updated, #241, so it doesn't count). Open questions are constants at the
     top of `ScreenReaderGrace` (lab `docs/design/a11y-grace-lab.html`).
   - **Storage**: `files/screen-reader-grace.txt`, one kept voice id per line
     (absent = undecided: a kept-looking voice still speaks then, unwarned;

@@ -21,8 +21,9 @@ research into consented Chinese voices.
   screen reader is on when this version first starts, Marmalade is the phone's
   speech engine, and an alias, the default voice or the voice it speaks for
   the phone's language is a Kitten or Kokoro voice whose language has no
-  Pocket TTS engine on the phone yet, that voice keeps working instead of
-  moving to Pocket. Before its speech, at most once every ten minutes, it says
+  Pocket TTS engine on the phone yet that this version can speak with (a
+  Pocket download from 1.3.x needs its update first), that voice keeps
+  working instead of moving to Pocket. Before its speech, at most once every ten minutes, it says
   that Marmalade has updated, that a Pocket voice needs installing in the app,
   and that a future update removes Kokoro and Kitten. Nothing else changes for
   these users, and nobody can newly download Kitten or Kokoro. Once nothing
