@@ -181,9 +181,8 @@ data class EngineDescriptor(
     /**
      * F-Droid-flavor exclusive: hidden from every user-facing list in the
      * Play build (Max, 2026-09-06 — the Play catalog is held to a tighter
-     * quality bar). The Pocket developer twin carries it since Pocket
-     * itself reached Play (Max, 2026-10-09, issue #29), and Small Pocket
-     * while it's developer-only (#219). Routing via
+     * quality bar). Today only Small Pocket carries it, while it's
+     * developer-only (#219); the Pocket developer twin that also did left in #241. Routing via
      * [EngineCatalog.byName] still resolves it, so nothing breaks if such
      * an engine is ever present on disk.
      */

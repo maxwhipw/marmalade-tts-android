@@ -34,7 +34,7 @@ object VoiceSampleSet {
 
     /**
      * Every voice a regular user is offered in either flavor: no
-     * developer-only or F-Droid-only engine (the Pocket developer twin), no
+     * developer-only or F-Droid-only engine (Small Pocket, #219), no
      * unreleased voice pack, minus [EXCLUDED], and no
      * Pocket voice without a latent in the APK: the voices
      * `scripts/voice-library/config.json` withholds (#203), which a v35
