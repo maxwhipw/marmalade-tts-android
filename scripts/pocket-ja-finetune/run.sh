@@ -1,12 +1,13 @@
 #!/bin/bash
-# #258 on the heavy-work box: a lab-only Japanese Pocket download from data-curator #154's fine-tune, and its checks.
+# #258, #275 on the heavy-work box: the Japanese Pocket download 1.4.0 ships (#275), from data-curator #154's
+# fine-tune at step 1,250 (Max's pick, 2026-11-23), and its checks. #258 built it lab-only as pocket-tts-ja-ft1250.
 # Run the whole file inside the house rules: flock -o ~/.cache/tts-heavy.lock, after the gatekeeper's GO.
 #   run.sh all | <stage> [<stage> ...]   (setup base convert ft parity guard score)
 # Stages:
 #   setup    the exporter venv (python 3.11, exporter-requirements.txt) and KevinAHM's exporter @ b25d4a7 + our diff
 #   base     export the takuma104 weights and rebuild the shipped pocket-tts-ja-v2026_11b archive byte for byte
 #   convert  checkpoint STEP's EMA weights -> safetensors (data-curator's venv; checks in ckpt_to_safetensors.py)
-#   ft       export them and build pocket-tts-ja-ft$STEP.tar.gz in $OUT, with a component diff vs the shipped one
+#   ft       export them and build $ARCHIVE (root pocket-tts-ja) in $OUT, with a component diff vs the shipped one
 #   parity   lab2 + gaijin: ONNX ft / ONNX shipped (CPU, 2 workers) and PyTorch ft / base (GPU), seeds 0-2
 #   guard    the kanji/reading sets (JSUT 1k, short 174, JKYB-mini 1,500): ONNX ft (CPU) and PyTorch ft (GPU), seed 0
 #   score    kana-whisper (GPU), ECAPA + WavLM (CPU), data-curator's score.py on the guard sets, parity_table.py
@@ -15,15 +16,17 @@
 set -u
 STEP=${STEP:-1250}
 SHA=${SHA:-656b774cf1f916eb002125d797005149d71739070a9674febc1d2300976fe63f}
-W=$HOME/build/tts/c258-work; OUT=$HOME/build/tts/c258-out
-EVAL=$HOME/build/tts/c258-eval; GUARD=$HOME/build/tts/c258-guard
+ARCHIVE=${ARCHIVE:-pocket-tts-ja-v2026_11c.tar.gz}
+S=${SCRATCH:-$HOME/build/tts/c275}   # #258 ran with SCRATCH=~/build/tts/c258
+W=$S-work; OUT=$S-out; EVAL=$S-eval; GUARD=$S-guard
 R=$W/repo/scripts; P=$R/pocket-ja-finetune; PY=$W/venv/bin/python
 DCW=$HOME/coding/scratch/c154-japanese; DCPY=$DCW/.venv/bin/python
 HF=$HOME/.cache/huggingface/hub/models--takuma104--pocket-tts-ja-cc/snapshots/be230e44b52819d541c023b2bce01ae866ce162c
 BASE_W=$HF/japanese/model.safetensors; HF_TOK=$HF/tokenizer.model
 TOK=$W/configs/tokenizer.model   # a writable copy: the exporter copies it twice, and the HF cache's file is read-only
 SHIPPED_TGZ=$W/pocket-tts-ja-v2026_11b.tar.gz; SHIPPED_SHA=a46b1dbed01ba6400bd805da832e7645a433a6fb6a3aa202b995b6fee6168b47
-CREDIT="Pocket TTS Japanese by takuma104 (https://huggingface.co/takuma104/pocket-tts-ja-cc), based on \"Pocket TTS\" by Kyutai (https://huggingface.co/kyutai/pocket-tts), fine-tuned by Marmalade (lab build, $STEP steps; not released)."
+# The training data (data-curator research/pocket-japanese-finetune-2026-11.md, "Data"), credited per its records.
+CREDIT="Pocket TTS Japanese by takuma104 (https://huggingface.co/takuma104/pocket-tts-ja-cc), based on \"Pocket TTS\" by Kyutai (https://huggingface.co/kyutai/pocket-tts), fine-tuned by Marmalade on 黄琴まひろ・黄琴海月・黄琴影 ITA/MANAコーパス読み上げ音声 (れぷりかどーる, CV.黄鏡博人; CC BY 4.0), 松風 ITA/MANAコーパス読み上げ音声 (CC BY), FM44 CORPUS by f-matano44 (CC BY 4.0), 波音リツ (カノン) ITAコーパス読み上げ音声, 声：ルナイトネイル(ITAコーパス), and the base model's own voices reading public-domain Aozora Bunko (青空文庫) texts."
 export PATH=$HOME/.local/bin:$PATH PYTHONDONTWRITEBYTECODE=1 HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 JA_TRAIN=$DCW/scripts/ja_train
 LOG=$W/run.log
 step() { echo "== $1 $(date -Is)" | tee -a "$LOG"; }
@@ -103,10 +106,10 @@ ft() {
   step "ft export"; export_onnx "$W/weights/ft$STEP.safetensors" "$W/onnx-ft$STEP"
   step "ft bundle"; mkdir -p "$OUT"
   cpu "$W/ft.log" "$PY" "$P/build_bundle.py" --export "$W/onnx-ft$STEP/japanese" --shipped "$W/shipped/pocket-tts-ja" \
-    --out "$OUT" --name "pocket-tts-ja-ft$STEP" --edit-cache "$P/edit_cache.py" \
+    --out "$OUT" --name pocket-tts-ja --archive "$ARCHIVE" --edit-cache "$P/edit_cache.py" \
     --encoder-ref "$W/onnx-base/japanese/mimi_encoder.onnx" --model-credit "$CREDIT" || die "ft bundle"
   tail -12 "$W/ft.log" | tee -a "$LOG"
-  cp "$OUT/pocket-tts-ja-ft$STEP/bundle.json" "$OUT/pocket-tts-ja-ft$STEP.bundle.json"
+  cp "$OUT/pocket-tts-ja/bundle.json" "$OUT/${ARCHIVE%.tar.gz}.bundle.json"
   cp "$W/weights/ft$STEP.check.json" "$OUT/" 2>/dev/null
 }
 
@@ -114,7 +117,7 @@ parity() {
   ENC=$W/onnx-base/japanese/mimi_encoder.onnx
   for s in 0 1 2; do
     step "parity onnx s$s"
-    cpu2 "$W/p-onnx-ft-s$s.log" "$PY" "$P/onnx_render.py" --bundle "$OUT/pocket-tts-ja-ft$STEP" --encoder "$ENC" \
+    cpu2 "$W/p-onnx-ft-s$s.log" "$PY" "$P/onnx_render.py" --bundle "$OUT/pocket-tts-ja" --encoder "$ENC" \
       --out "$EVAL" --tag "onnx-ft$STEP-s$s" --sets lab2,gaijin --subdir voices --seed $s || die "onnx ft s$s"
     cpu2 "$W/p-onnx-sh-s$s.log" "$PY" "$P/onnx_render.py" --bundle "$W/shipped/pocket-tts-ja" --encoder "$ENC" \
       --out "$EVAL" --tag "onnx-shipped-s$s" --sets lab2,gaijin --subdir voices --seed $s || die "onnx shipped s$s"
@@ -135,7 +138,7 @@ for n, p in items.real_files().items(): shutil.copy(p, '$EVAL/real/' + n)" || di
 guard() {
   ENC=$W/onnx-base/japanese/mimi_encoder.onnx
   step "guard onnx"
-  cpu2 "$W/g-onnx.log" "$PY" "$P/onnx_render.py" --bundle "$OUT/pocket-tts-ja-ft$STEP" --encoder "$ENC" \
+  cpu2 "$W/g-onnx.log" "$PY" "$P/onnx_render.py" --bundle "$OUT/pocket-tts-ja" --encoder "$ENC" \
     --out "$GUARD" --tag "onnx-ft$STEP" --sets jsut,short,jkyb --seed 0 || die "guard onnx"
   step "guard pt"
   ( cd "$DCW/pocket-tts" && gpu "$W/g-pt.log" env PYTHONPATH=$DCPATH OMP_NUM_THREADS=8 "$DCPY" -B "$P/pt_render.py" \
