@@ -442,6 +442,22 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     her answer only the languages of the voices she replaced
     (`files/screen-reader-grace-siwis.txt`, `siwisLanguagesKept`), so a
     second phone language never starts or prolongs her period.
+  - **Siwis held (#272)**: `SIWIS_CLEARED` (default true = the above) awaits
+    Max's ruling on Siwis's provenance; the 1.4.0 release waits on it. False:
+    `enginesFor(false)` drops Kokoro (multilingual) from `ENGINES`
+    (EngineRegistry no longer dispatches to it), `graceVoiceFor` maps nothing
+    to Siwis, so no Kokoro voice is kept, moved, advertised or offered
+    (`isKept`, `siwisMayBeKept`, `siwisFor`, `languagesOf`,
+    `siwisLanguagesKept`) and its voices retire and its files go as for
+    everyone. Kitten and Thorsten are unaffected, and espeak-ng's data stays
+    while either is kept. `KOKORO_GERMAN_MOVES_TO_SIWIS` only applies while
+    she is cleared, so Thorsten is never stranded. A device that kept her
+    under a cleared build (an RC) drops her at the next start (`updateAtStart`
+    filters the stored set to grace voices and deletes her languages file);
+    the retirements then move what named her to Pocket French's Siwis or its
+    fallback. Every function depending on it takes `siwisCleared` defaulting
+    to the const; tests pass it explicitly (or `assumeTrue` it, where a
+    production entry point reads the const), so the flip is one line.
   - **Storage**: `files/screen-reader-grace.txt`, one kept voice id per line
     (absent = undecided: a kept-looking voice still speaks then, unwarned;
     empty = no grace / over). `isKept` reads it per request, like

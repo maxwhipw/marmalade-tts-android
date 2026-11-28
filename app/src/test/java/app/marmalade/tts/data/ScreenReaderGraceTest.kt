@@ -11,9 +11,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
-/** #266, #267: who keeps Kitten or Kokoro (as Siwis) through 1.4.0's screen-reader grace period, and when it ends. */
+/**
+ * #266, #267: who keeps Kitten or Kokoro (as Siwis) through 1.4.0's
+ * screen-reader grace period, and when it ends. #272: the Siwis tests pass
+ * `siwisCleared = true` (or assume it, where a production entry point reads
+ * [ScreenReaderGrace.SIWIS_CLEARED] itself), so flipping that switch to
+ * false is a one-line change; the held-Siwis tests at the end pass false.
+ */
 class ScreenReaderGraceTest {
 
     private val bella = KittenDirectVoiceCatalog.voiceId("Bella")
@@ -47,9 +54,9 @@ class ScreenReaderGraceTest {
     fun `Pocket for the voice's language moves that voice at the update, other languages stay`() {
         val englishPocket = { engine: String -> engine == PocketVoiceCatalog.ENGINE }
         // Kitten is English: English Pocket moves it; Kokoro's French voice has no French Pocket.
-        assertEquals(setOf(siwis), ScreenReaderGrace.decide(setOf(bella, siwis), talkBack, allOnDisk, englishPocket))
+        assertEquals(setOf(siwis), ScreenReaderGrace.decide(setOf(bella, siwis), talkBack, allOnDisk, englishPocket, siwisCleared = true))
         val frenchPocket = { engine: String -> engine == PocketLanguages.FRENCH.engine }
-        assertEquals(setOf(bella, dora), ScreenReaderGrace.decide(setOf(bella, siwis, dora), talkBack, allOnDisk, frenchPocket))
+        assertEquals(setOf(bella, dora), ScreenReaderGrace.decide(setOf(bella, siwis, dora), talkBack, allOnDisk, frenchPocket, siwisCleared = true))
         val germanPocket = { engine: String -> engine == PocketLanguages.GERMAN.engine }
         assertEquals(emptySet<String>(), ScreenReaderGrace.decide(setOf(thorsten), talkBack, allOnDisk, germanPocket))
     }
@@ -57,7 +64,7 @@ class ScreenReaderGraceTest {
     @Test
     fun `a voice whose engine is gone from disk is not kept`() {
         val onlyKokoro = { engine: String -> engine == KokoroDirectVoiceCatalog.ENGINE }
-        assertEquals(setOf(siwis), ScreenReaderGrace.decide(setOf(bella, siwis), talkBack, onlyKokoro, noPocket))
+        assertEquals(setOf(siwis), ScreenReaderGrace.decide(setOf(bella, siwis), talkBack, onlyKokoro, noPocket, siwisCleared = true))
     }
 
     @Test
@@ -116,8 +123,9 @@ class ScreenReaderGraceTest {
         // A language Siwis can't read (#267: she reads Kokoro's languages) has no voice.
         assertEquals(emptySet<String>(), ScreenReaderGrace.systemVoices(listOf(Locale.KOREA), listOf(siwisRow, bellaRow), siwisLanguages = setOf("it")))
         // Siwis reading Italian counts once she is kept for an Italian voice (#267), never at the decision.
-        assertEquals(setOf(siwis), ScreenReaderGrace.systemVoices(listOf(Locale.ITALY), listOf(siwisRow, bellaRow), siwisLanguages = setOf("it")))
         assertEquals(emptySet<String>(), ScreenReaderGrace.systemVoices(listOf(Locale.ITALY), listOf(siwisRow, bellaRow), siwisLanguages = emptySet()))
+        assumeTrue(ScreenReaderGrace.SIWIS_CLEARED)
+        assertEquals(setOf(siwis), ScreenReaderGrace.systemVoices(listOf(Locale.ITALY), listOf(siwisRow, bellaRow), siwisLanguages = setOf("it")))
     }
 
     @Test
@@ -203,23 +211,23 @@ class ScreenReaderGraceTest {
     @Test
     fun `every kept Kokoro voice is kept as Siwis, and what named it moves there`() {
         val files = dir().withEngines(KittenDirectVoiceCatalog.ENGINE, KokoroDirectVoiceCatalog.ENGINE)
-        val start = ScreenReaderGrace.updateAtStart(files, setOf(bella, sara, dora, mary), { talkBack })
+        val start = ScreenReaderGrace.updateAtStart(files, setOf(bella, sara, dora, mary), { talkBack }, siwisCleared = true)
         assertEquals(setOf(bella, siwis), start.kept)
         assertEquals(mapOf(sara to siwis, dora to siwis), start.moves)
         assertEquals(setOf(bella, siwis), ScreenReaderGrace.read(files))
         // The next start: the aliases are on Siwis now; nothing moves, she stays.
-        val next = ScreenReaderGrace.updateAtStart(files, setOf(bella, siwis, mary), { error("asked again") })
+        val next = ScreenReaderGrace.updateAtStart(files, setOf(bella, siwis, mary), { error("asked again") }, siwisCleared = true)
         assertEquals(setOf(bella, siwis), next.kept)
         assertEquals(emptyMap<String, String>(), next.moves)
         // Switching the last alias on her to Pocket ends hers.
-        assertEquals(setOf(bella), ScreenReaderGrace.updateAtStart(files, setOf(bella, mary), { talkBack }).kept)
+        assertEquals(setOf(bella), ScreenReaderGrace.updateAtStart(files, setOf(bella, mary), { talkBack }, siwisCleared = true).kept)
     }
 
     @Test
     fun `a Kokoro voice whose language has a Pocket moves to that Pocket, not to Siwis`() {
         val files = dir().withEngines(KokoroDirectVoiceCatalog.ENGINE)
         speakingPocket(files, PocketLanguages.PORTUGUESE.engine)
-        val start = ScreenReaderGrace.updateAtStart(files, setOf(sara, dora), { talkBack })
+        val start = ScreenReaderGrace.updateAtStart(files, setOf(sara, dora), { talkBack }, siwisCleared = true)
         assertEquals(setOf(siwis), start.kept)
         assertEquals(mapOf(sara to siwis), start.moves)
     }
@@ -235,7 +243,7 @@ class ScreenReaderGraceTest {
     fun `a state an earlier 1_4_0 build stored with another Kokoro voice moves to Siwis`() {
         val files = dir().withEngines(KokoroDirectVoiceCatalog.ENGINE)
         ScreenReaderGrace.write(files, setOf(sara))
-        val start = ScreenReaderGrace.updateAtStart(files, setOf(sara, mary), { error("decided already") })
+        val start = ScreenReaderGrace.updateAtStart(files, setOf(sara, mary), { error("decided already") }, siwisCleared = true)
         assertEquals(setOf(siwis), start.kept)
         assertEquals(mapOf(sara to siwis), start.moves)
     }
@@ -266,36 +274,36 @@ class ScreenReaderGraceTest {
     fun `no Kokoro voice but Siwis is ever kept, spoken or advertised`() {
         val files = dir().withEngines(KokoroDirectVoiceCatalog.ENGINE)
         // Undecided: Siwis on disk counts, the others never.
-        assertTrue(ScreenReaderGrace.isKept(files, siwis))
-        assertFalse(ScreenReaderGrace.isKept(files, sara))
-        assertEquals(siwis, liveVoiceId(sara, files))
+        assertTrue(ScreenReaderGrace.isKept(files, siwis, siwisCleared = true))
+        assertFalse(ScreenReaderGrace.isKept(files, sara, siwisCleared = true))
+        assertEquals(siwis, liveVoiceId(sara, files, siwisCleared = true))
         ScreenReaderGrace.write(files, setOf(siwis, sara))
-        assertFalse(ScreenReaderGrace.isKept(files, sara))
-        assertTrue(isRetiredOnDisk(sara, files))
-        assertFalse(isRetiredOnDisk(siwis, files))
+        assertFalse(ScreenReaderGrace.isKept(files, sara, siwisCleared = true))
+        assertTrue(isRetiredOnDisk(sara, files, siwisCleared = true))
+        assertFalse(isRetiredOnDisk(siwis, files, siwisCleared = true))
         // A client that saved another Kokoro voice is spoken as Siwis.
-        assertEquals(siwis, liveVoiceId(KokoroDirectVoiceCatalog.voiceId("af_bella"), files))
-        assertEquals(siwis, liveVoiceId(sara, files))
+        assertEquals(siwis, liveVoiceId(KokoroDirectVoiceCatalog.voiceId("af_bella"), files, siwisCleared = true))
+        assertEquals(siwis, liveVoiceId(sara, files, siwisCleared = true))
         ScreenReaderGrace.write(files, setOf(siwis))
-        assertTrue(isRetiredOnDisk(sara, files))
+        assertTrue(isRetiredOnDisk(sara, files, siwisCleared = true))
         val rows = KokoroDirectVoiceCatalog.voices
-        assertEquals(listOf(siwis), ScreenReaderGrace.advertisableAtStart(rows, files).map { it.id })
+        assertEquals(listOf(siwis), ScreenReaderGrace.advertisableAtStart(rows, files, siwisCleared = true).map { it.id })
         // Once she isn't kept, every Kokoro voice retires.
         ScreenReaderGrace.write(files, emptySet())
-        assertTrue(isRetiredOnDisk(siwis, files))
-        assertEquals(RetiredKokoro.retirements.getValue(sara).target, liveVoiceId(sara, files))
+        assertTrue(isRetiredOnDisk(siwis, files, siwisCleared = true))
+        assertEquals(RetiredKokoro.retirements.getValue(sara).target, liveVoiceId(sara, files, siwisCleared = true))
     }
 
     @Test
     fun `Siwis seeds her row only while she can be kept`() {
         val files = dir()
-        assertFalse(ScreenReaderGrace.siwisMayBeKept(files))
+        assertFalse(ScreenReaderGrace.siwisMayBeKept(files, siwisCleared = true))
         files.withEngines(KokoroDirectVoiceCatalog.ENGINE)
-        assertTrue(ScreenReaderGrace.siwisMayBeKept(files))
+        assertTrue(ScreenReaderGrace.siwisMayBeKept(files, siwisCleared = true))
         ScreenReaderGrace.write(files, setOf(siwis))
-        assertTrue(ScreenReaderGrace.siwisMayBeKept(files))
+        assertTrue(ScreenReaderGrace.siwisMayBeKept(files, siwisCleared = true))
         ScreenReaderGrace.write(files, setOf(bella))
-        assertFalse(ScreenReaderGrace.siwisMayBeKept(files))
+        assertFalse(ScreenReaderGrace.siwisMayBeKept(files, siwisCleared = true))
     }
 
     @Test
@@ -315,6 +323,8 @@ class ScreenReaderGraceTest {
 
     @Test
     fun `system TTS offers Siwis for each language she reads, after any voice of that language`() {
+        // Production entry points (localeDefaultVoice, availability) read the switch itself.
+        assumeTrue(ScreenReaderGrace.SIWIS_CLEARED)
         val siwisRow = KokoroDirectVoiceCatalog.voices.single { it.id == siwis }
         val bellaRow = KittenDirectVoiceCatalog.voices.single { it.id == bella }
         val tags = ScreenReaderGrace.languagesOf(siwisRow)
@@ -344,16 +354,17 @@ class ScreenReaderGraceTest {
         val files = dir().withEngines(KokoroDirectVoiceCatalog.ENGINE)
         val rows = KokoroDirectVoiceCatalog.voices
         // Undecided: 1.3.x's Kokoro voices are all advertisable for the decision.
-        val before = ScreenReaderGrace.advertisableAtStart(rows, files)
+        val before = ScreenReaderGrace.advertisableAtStart(rows, files, siwisCleared = true)
         assertTrue(before.any { it.id == sara } && before.any { it.id == siwis })
         // A Japanese second language: no Kokoro voice spoke it in 1.3.x.
         assertEquals(emptySet<String>(), ScreenReaderGrace.systemVoices(listOf(Locale.US, Locale.JAPAN), before, siwisLanguages = emptySet()))
         val italian = ScreenReaderGrace.systemVoices(listOf(Locale.ITALY), before, siwisLanguages = emptySet())
         assertEquals(setOf(sara), italian)
-        assertEquals(setOf(siwis), ScreenReaderGrace.updateAtStart(files, italian, { talkBack }).kept)
+        assertEquals(setOf(siwis), ScreenReaderGrace.updateAtStart(files, italian, { talkBack }, siwisCleared = true).kept)
         // The next start: only Siwis is advertisable, and she answers for Italian.
-        val after = ScreenReaderGrace.advertisableAtStart(rows, files)
+        val after = ScreenReaderGrace.advertisableAtStart(rows, files, siwisCleared = true)
         assertEquals(listOf(siwis), after.map { it.id })
+        assumeTrue(ScreenReaderGrace.SIWIS_CLEARED) // systemVoices → localeDefaultVoice reads the switch itself
         val next = ScreenReaderGrace.systemVoices(listOf(Locale.ITALY), after, ScreenReaderGrace.siwisLanguagesKept(files))
         assertEquals(setOf(siwis), ScreenReaderGrace.updateAtStart(files, next, { error("decided") }).kept)
     }
@@ -362,24 +373,28 @@ class ScreenReaderGraceTest {
     fun `Siwis kept for an Italian alias ends when the alias leaves her, whatever other language the phone has`() {
         val files = dir().withEngines(KokoroDirectVoiceCatalog.ENGINE)
         val rows = KokoroDirectVoiceCatalog.voices
-        assertEquals(setOf(siwis), ScreenReaderGrace.updateAtStart(files, setOf(sara), { talkBack }).kept)
-        assertEquals(setOf("it"), ScreenReaderGrace.siwisLanguagesKept(files))
+        assertEquals(setOf(siwis), ScreenReaderGrace.updateAtStart(files, setOf(sara), { talkBack }, siwisCleared = true).kept)
+        assertEquals(setOf("it"), ScreenReaderGrace.siwisLanguagesKept(files, siwisCleared = true))
         // A Spanish second language: she reads it, but no Kokoro voice of hers was Spanish.
-        val spanish = ScreenReaderGrace.systemVoices(listOf(Locale("es", "ES")), ScreenReaderGrace.advertisableAtStart(rows, files), ScreenReaderGrace.siwisLanguagesKept(files))
+        val spanish = ScreenReaderGrace.systemVoices(
+            listOf(Locale("es", "ES")),
+            ScreenReaderGrace.advertisableAtStart(rows, files, siwisCleared = true),
+            ScreenReaderGrace.siwisLanguagesKept(files, siwisCleared = true),
+        )
         assertEquals(emptySet<String>(), spanish)
-        assertEquals(setOf(siwis), ScreenReaderGrace.updateAtStart(files, setOf(siwis), { error("decided") }).kept)
-        assertEquals(emptySet<String>(), ScreenReaderGrace.updateAtStart(files, setOf(mary) + spanish, { error("decided") }).kept)
-        assertEquals(emptySet<String>(), ScreenReaderGrace.siwisLanguagesKept(files))
+        assertEquals(setOf(siwis), ScreenReaderGrace.updateAtStart(files, setOf(siwis), { error("decided") }, siwisCleared = true).kept)
+        assertEquals(emptySet<String>(), ScreenReaderGrace.updateAtStart(files, setOf(mary) + spanish, { error("decided") }, siwisCleared = true).kept)
+        assertEquals(emptySet<String>(), ScreenReaderGrace.siwisLanguagesKept(files, siwisCleared = true))
     }
 
     @Test
     fun `a saved Kokoro voice whose Pocket is installed speaks that Pocket, not Siwis`() {
         val files = dir().withEngines(KokoroDirectVoiceCatalog.ENGINE)
         ScreenReaderGrace.write(files, setOf(siwis))
-        assertEquals(siwis, liveVoiceId(dora, files))
+        assertEquals(siwis, liveVoiceId(dora, files, siwisCleared = true))
         speakingPocket(files, PocketLanguages.PORTUGUESE.engine)
-        assertEquals(RetiredKokoro.retirements.getValue(dora).target, liveVoiceId(dora, files))
-        assertEquals(siwis, liveVoiceId(sara, files))
+        assertEquals(RetiredKokoro.retirements.getValue(dora).target, liveVoiceId(dora, files, siwisCleared = true))
+        assertEquals(siwis, liveVoiceId(sara, files, siwisCleared = true))
     }
 
     @Test
@@ -388,7 +403,7 @@ class ScreenReaderGraceTest {
         // A start cut short after storing Siwis, before moving the aliases.
         ScreenReaderGrace.write(files, setOf(siwis))
         speakingPocket(files, PocketLanguages.PORTUGUESE.engine)
-        val start = ScreenReaderGrace.updateAtStart(files, setOf(sara, dora), { error("decided") })
+        val start = ScreenReaderGrace.updateAtStart(files, setOf(sara, dora), { error("decided") }, siwisCleared = true)
         assertEquals(setOf(siwis), start.kept)
         assertEquals(mapOf(sara to siwis), start.moves)
     }
@@ -397,7 +412,7 @@ class ScreenReaderGraceTest {
     fun `Siwis's row is seeded for a state an earlier 1_4_0 build stored with another Kokoro voice`() {
         val files = dir().withEngines(KokoroDirectVoiceCatalog.ENGINE)
         ScreenReaderGrace.write(files, setOf(sara))
-        assertTrue(ScreenReaderGrace.siwisMayBeKept(files))
+        assertTrue(ScreenReaderGrace.siwisMayBeKept(files, siwisCleared = true))
     }
 
     @Test
@@ -408,5 +423,79 @@ class ScreenReaderGraceTest {
         val before = ScreenReaderGrace.advertisableAtStart(KokoroDirectVoiceCatalog.voices + alphaRow, files)
         assertFalse(before.any { it.id == alpha })
         assertEquals(emptySet<String>(), ScreenReaderGrace.systemVoices(listOf(Locale.US, Locale.JAPAN), before, emptySet()))
+    }
+
+    // ---- #272: Siwis held (SIWIS_CLEARED = false) --------------------------
+
+    @Test
+    fun `with Siwis held, Kokoro takes no part and no Kokoro voice is kept, moved or spoken`() {
+        assertEquals(ScreenReaderGrace.enginesFor(ScreenReaderGrace.SIWIS_CLEARED), ScreenReaderGrace.ENGINES)
+        assertTrue(KokoroDirectVoiceCatalog.ENGINE in ScreenReaderGrace.enginesFor(siwisCleared = true))
+        assertEquals(
+            listOf(KittenDirectVoiceCatalog.ENGINE, KokoroGermanVoiceCatalog.ENGINE),
+            ScreenReaderGrace.enginesFor(siwisCleared = false),
+        )
+        assertEquals(sara, ScreenReaderGrace.graceVoiceFor(sara, siwisCleared = false))
+        assertFalse(ScreenReaderGrace.isGraceEngineVoice(siwis, siwisCleared = false))
+        val files = dir().withEngines(KittenDirectVoiceCatalog.ENGINE, KokoroDirectVoiceCatalog.ENGINE, KokoroGermanVoiceCatalog.ENGINE)
+        // Undecided: Siwis on disk doesn't count, she isn't advertised, and her row isn't seeded.
+        assertFalse(ScreenReaderGrace.isKept(files, siwis, siwisCleared = false))
+        assertFalse(ScreenReaderGrace.siwisMayBeKept(files, siwisCleared = false))
+        assertEquals(emptyList<String>(), ScreenReaderGrace.advertisableAtStart(KokoroDirectVoiceCatalog.voices, files, siwisCleared = false).map { it.id })
+        // The decision keeps Kitten and Thorsten only; nothing moves to Siwis.
+        val start = ScreenReaderGrace.updateAtStart(files, setOf(bella, sara, siwis, thorsten, mary), { talkBack }, siwisCleared = false)
+        assertEquals(setOf(bella, thorsten), start.kept)
+        assertEquals(emptyMap<String, String>(), start.moves)
+        assertEquals(setOf(bella, thorsten), ScreenReaderGrace.read(files))
+        assertFalse(File(files, ScreenReaderGrace.SIWIS_LANGUAGES_FILE).exists())
+        // Kokoro's voices retire as everyone's; its files go, Kokoro German's and Kitten's stay.
+        assertTrue(isRetiredOnDisk(siwis, files, siwisCleared = false))
+        assertEquals(RetiredKokoro.retirements.getValue(sara).target, liveVoiceId(sara, files, siwisCleared = false))
+        val deletable = RetiredEngineFiles.deletable(ScreenReaderGrace.protectedEngines(start.kept))
+        assertTrue(KokoroDirectVoiceCatalog.ENGINE in deletable)
+        assertFalse(KokoroGermanVoiceCatalog.ENGINE in deletable || KittenDirectVoiceCatalog.ENGINE in deletable)
+        // System TTS never offers her.
+        val siwisRow = KokoroDirectVoiceCatalog.voices.single { it.id == siwis }
+        assertNull(ScreenReaderGrace.siwisFor("ita", listOf(siwisRow), siwisCleared = false))
+        assertEquals(listOf("fr-FR"), ScreenReaderGrace.languagesOf(siwisRow, siwisCleared = false))
+        assertEquals(emptySet<String>(), ScreenReaderGrace.siwisLanguagesKept(files, siwisCleared = false))
+    }
+
+    @Test
+    fun `with Siwis held, Thorsten stays Thorsten even if Kokoro German were to move to her`() {
+        assertEquals(siwis, ScreenReaderGrace.graceVoiceFor(thorsten, siwisCleared = true, kokoroGermanMovesToSiwis = true))
+        assertEquals(thorsten, ScreenReaderGrace.graceVoiceFor(thorsten, siwisCleared = false, kokoroGermanMovesToSiwis = true))
+        assertEquals(thorsten, ScreenReaderGrace.graceVoiceFor(thorsten, siwisCleared = false, kokoroGermanMovesToSiwis = false))
+        val germanOnly = dir().withEngines(KokoroGermanVoiceCatalog.ENGINE)
+        assertEquals(setOf(thorsten), ScreenReaderGrace.decide(setOf(thorsten), talkBack, { it == KokoroGermanVoiceCatalog.ENGINE }, noPocket, siwisCleared = false))
+        val start = ScreenReaderGrace.updateAtStart(germanOnly, setOf(thorsten), { talkBack }, siwisCleared = false)
+        assertEquals(ScreenReaderGrace.Start(setOf(thorsten), emptyMap()), start)
+        assertTrue(ScreenReaderGrace.isKept(germanOnly, thorsten, siwisCleared = false))
+        assertEquals(thorsten, liveVoiceId(thorsten, germanOnly, siwisCleared = false))
+    }
+
+    @Test
+    fun `a device that kept Siwis under a cleared build drops her once she is held, and what named her retires as everyone's`() {
+        val files = dir().withEngines(KittenDirectVoiceCatalog.ENGINE, KokoroDirectVoiceCatalog.ENGINE)
+        // The cleared build (an RC): Sara kept as Siwis, the alias moved onto her.
+        assertEquals(setOf(bella, siwis), ScreenReaderGrace.updateAtStart(files, setOf(bella, sara), { talkBack }, siwisCleared = true).kept)
+        assertTrue(File(files, ScreenReaderGrace.SIWIS_LANGUAGES_FILE).exists())
+        // The held build's first start: Siwis drops without asking the phone again; Bella stays.
+        val next = ScreenReaderGrace.updateAtStart(files, setOf(bella, siwis), { error("decided") }, siwisCleared = false)
+        assertEquals(ScreenReaderGrace.Start(setOf(bella), emptyMap()), next)
+        assertEquals(setOf(bella), ScreenReaderGrace.read(files))
+        assertFalse(File(files, ScreenReaderGrace.SIWIS_LANGUAGES_FILE).exists())
+        // Start-up's retirements move her alias to Pocket French's Siwis, as for any Kokoro user.
+        assertTrue(siwis in movableRetirements)
+        assertFalse(ScreenReaderGrace.isKept(files, siwis, siwisCleared = false))
+        assertTrue(isRetiredOnDisk(siwis, files, siwisCleared = false))
+        assertEquals(RetiredKokoro.retirements.getValue(siwis).target, liveVoiceId(siwis, files, siwisCleared = false))
+        assertEquals(RetiredKokoro.retirements.getValue(sara).target, liveVoiceId(sara, files, siwisCleared = false))
+        assertTrue(KokoroDirectVoiceCatalog.ENGINE in RetiredEngineFiles.deletable(ScreenReaderGrace.protectedEngines(next.kept)))
+        // Siwis alone: the grace period ends (espeak-ng's data goes, the install-Pocket notice counts).
+        val siwisOnly = dir().withEngines(KokoroDirectVoiceCatalog.ENGINE)
+        ScreenReaderGrace.write(siwisOnly, setOf(siwis))
+        assertEquals(emptySet<String>(), ScreenReaderGrace.updateAtStart(siwisOnly, setOf(siwis), { error("decided") }, siwisCleared = false).kept)
+        assertEquals(emptySet<String>(), ScreenReaderGrace.read(siwisOnly))
     }
 }
