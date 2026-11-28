@@ -125,7 +125,10 @@ fun isVoiceReleased(voice: VoiceMeta): Boolean {
  * stored `true` shows neither a developer engine nor an unreleased pack. Play
  * also never lists voices of `fdroidOnly` engines (small Pocket), even if
  * data carried over from an F-Droid install still has them on disk. A hidden
- * language's voice ([HiddenLanguages], #264) is never pickable.
+ * language's voice ([HiddenLanguages], #264) is never pickable, nor is a
+ * removed engine's ([RetiredEngineFiles.ENGINES]): the screen-reader grace
+ * period's Kitten and Kokoro voices, its Siwis included, keep speaking for
+ * the users who have them but are never offered to pick (Max, 2026-11-27, #274).
  *
  * Shared by the full-screen picker, the alias editor and onboarding's alias
  * step so the three can't disagree about what is pickable.
@@ -141,7 +144,8 @@ fun List<VoiceMeta>.pickableVoices(
         (developer || voice.engine !in EngineCatalog.developerOnlyNames) &&
             (flavor != "play" || EngineCatalog.byName(voice.engine)?.fdroidOnly != true) &&
             (showUnreleased || isVoiceReleased(voice)) &&
-            !HiddenLanguages.hidesVoice(voice.id)
+            !HiddenLanguages.hidesVoice(voice.id) &&
+            voice.engine !in RetiredEngineFiles.ENGINES
     }
 }
 
