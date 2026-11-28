@@ -54,6 +54,11 @@ abstract class MarmaladeDb : RoomDatabase() {
     abstract fun voiceAliasDao(): VoiceAliasDao
     abstract fun appAliasMappingDao(): AppAliasMappingDao
     abstract fun effectDao(): EffectDao
+
+    companion object {
+        /** The database's file name; its existence at start-up marks an install that ran before ([app.marmalade.tts.install.AppUpgrade]). */
+        const val NAME = "marmalade_db"
+    }
 }
 
 /**

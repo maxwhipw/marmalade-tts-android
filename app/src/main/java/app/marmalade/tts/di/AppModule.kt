@@ -81,7 +81,7 @@ object AppModule {
         return Room.databaseBuilder(
             context,
             MarmaladeDb::class.java,
-            "marmalade_db",
+            MarmaladeDb.NAME,
         )
             // v1→v2 is destructive (v1 was a placeholder with no user data).
             // v2→v3 prefers MIGRATION_2_3 so user-toggled isInstalled flags

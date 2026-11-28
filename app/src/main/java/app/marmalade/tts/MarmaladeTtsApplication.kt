@@ -13,6 +13,7 @@ import app.marmalade.tts.data.RetiredKitten
 import app.marmalade.tts.data.BuiltinEffects
 import app.marmalade.tts.data.RetiredEngineFiles
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
+import app.marmalade.tts.install.AppUpgrade
 import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.VoiceLibraryData
@@ -25,6 +26,7 @@ import app.marmalade.tts.data.canSpeakOnDisk
 import app.marmalade.tts.data.promoteRetiredVoiceFallbacks
 import app.marmalade.tts.data.resolveRetirements
 import app.marmalade.tts.data.db.EffectDao
+import app.marmalade.tts.data.db.MarmaladeDb
 import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.data.db.VoiceMetaDao
 import app.marmalade.tts.install.EngineInstaller
@@ -152,6 +154,9 @@ class MarmaladeTtsApplication : Application() {
         // Hilt populates @Inject fields during super.onCreate() — must run
         // before any access to `voiceDao` / `settings`.
         super.onCreate()
+        // Upgrade or fresh install (#267): read before anything opens the
+        // database, whose existence marks a 1.3.x install.
+        AppUpgrade.recordStart(filesDir, BuildConfig.VERSION_CODE.toLong(), getDatabasePath(MarmaladeDb.NAME).exists())
         // An RC build fetching downloads from a mirror (#263) says so once, so
         // logcat shows the route. The constant is empty in every other build.
         if (BuildConfig.RC_DOWNLOAD_BASE.isNotEmpty()) {
