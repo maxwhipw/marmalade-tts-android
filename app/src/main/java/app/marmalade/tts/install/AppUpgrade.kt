@@ -12,7 +12,7 @@ import java.io.File
  * ([recordStart]). A start that finds an older version there, or, before
  * any version wrote the file (1.3.x and older), finds the database an older
  * version created, is an upgrade, and leaves [NOTICE_PENDING_FILE] for the
- * update broadcast to take ([takeNotice]). A fresh install has neither file
+ * start-up notification to take ([takeNotice]). A fresh install has neither file
  * nor database; reinstalling the same version finds its own version.
  * Backup is off (`allowBackup="false"`). A device-to-device transfer can
  * bring 1.3.x's database (or a pending notice) to a new phone; that install
