@@ -28,7 +28,7 @@ ASSET = "pocket-voices/latents.bin"
 BIN = ROOT / "app/src/main/assets" / ASSET
 KT = ROOT / "app/src/main/java/app/marmalade/tts/engine/pocket/PocketVoiceLatentsData.kt"
 JSON = HERE / "latents.json"
-GOLDEN = ("alba", "mary", "kurage")   # build_latents.py's GOLDEN voices
+GOLDEN = ("alba", "javert", "kurage")   # build_latents.py's GOLDEN voices (javert since #269: Mary left)
 FRAME_BYTES = 32 * 4
 
 
