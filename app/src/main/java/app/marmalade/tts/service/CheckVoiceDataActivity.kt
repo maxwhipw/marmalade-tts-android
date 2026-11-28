@@ -140,7 +140,10 @@ class CheckVoiceDataActivity : ComponentActivity() {
                 val tag = TtsLocales.bcp47ToTtsTag(v.languageCode) ?: continue
                 if (v.id !in advertised && HiddenLanguages.hides(v.languageCode)) continue
                 if (v.id in advertised) {
-                    if (!available.contains(tag)) available.add(tag)
+                    // A grace user's Siwis counts for every language she reads (#267).
+                    for (language in ScreenReaderGrace.languagesOf(v)) {
+                        TtsLocales.bcp47ToTtsTag(language)?.let { if (!available.contains(it)) available.add(it) }
+                    }
                 } else {
                     if (!unavailable.contains(tag) && !available.contains(tag)) {
                         unavailable.add(tag)

@@ -80,6 +80,20 @@ class CheckVoiceDataClassifyTest {
     }
 
     @Test
+    fun `a grace user's Siwis makes every language she reads available (#267)`() {
+        val siwis = app.marmalade.tts.data.KokoroDirectVoiceCatalog.voices.single { it.id == app.marmalade.tts.data.ScreenReaderGrace.SIWIS }
+        val (available, _) = CheckVoiceDataActivity.classifyVoices(
+            listOf(siwis),
+            isEngineInstalled = { true },
+            installedPocketVoices = { emptyList() },
+            installedVitsPacks = { emptyList() },
+            isRetired = { false },
+        )
+        assertTrue(available.containsAll(listOf("fra-FRA", "eng-USA", "ita-ITA", "por-BRA")))
+        assertFalse(available.any { it.startsWith("hin") || it.startsWith("zho") })
+    }
+
+    @Test
     fun `unparseable language codes are dropped`() {
         val (available, unavailable) = CheckVoiceDataActivity.classifyVoices(
             listOf(mary.copy(languageCode = "xx-YY")),

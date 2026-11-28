@@ -52,11 +52,12 @@ class GraceWarningTest {
     private var calling = false
     private val files: File = Files.createTempDirectory("grace-warning").toFile().also { it.deleteOnExit() }
 
-    private fun TestScope.warning(caller: Set<String> = emptySet()) = GraceWarning(
+    private fun TestScope.warning(caller: Set<String> = emptySet(), textLanguage: (String) -> String = { "fr" }) = GraceWarning(
         filesDir = files,
         textFor = { GraceWarning.WarningText("please switch now", if (it == siwis) GraceWarning.ENGLISH_PHONEMIZATION else null) },
         inCall = { calling },
         screenReaders = { caller },
+        textLanguage = textLanguage,
         nowMs = { now },
         // Each emission moves the render clock a second on (toListTicking).
         elapsedMs = { clock },
@@ -178,6 +179,23 @@ class GraceWarningTest {
         val inner = WordEngine()
         speak(warning().wrap(inner), siwis, "bonjour")
         assertEquals(listOf("please switch now" to GraceWarning.ENGLISH_PHONEMIZATION, "bonjour" to null), inner.asked)
+    }
+
+    @Test
+    fun `Siwis reads the text's language with Kokoro's phonemizer for it, unless one was set (#267)`() = runTest {
+        ScreenReaderGrace.write(files, setOf(siwis, bella))
+        val inner = WordEngine()
+        val english = warning(textLanguage = { "en" }).apply { markHeard() }.wrap(inner)
+        speak(english, siwis, "hello there")
+        english.synthesizeStream("ciao", siwis, 1f, "it", 1f, 0).toListTicking()
+        english.synthesize("hi", siwis, 1f, null, 0)
+        speak(english, bella, "hello")
+        val dutch = warning(textLanguage = { "nl" }).wrap(inner)
+        speak(dutch, siwis, "hallo daar")
+        assertEquals(
+            listOf("hello there" to "en-us", "ciao" to "it", "hi" to "en-us", "hello" to null, "hallo daar" to null),
+            inner.asked,
+        )
     }
 
     @Test

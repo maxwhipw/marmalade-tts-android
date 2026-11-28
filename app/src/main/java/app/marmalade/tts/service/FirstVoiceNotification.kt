@@ -11,24 +11,30 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import app.marmalade.tts.R
+import app.marmalade.tts.data.HiddenLanguages
+import app.marmalade.tts.data.ScreenReaderGrace
+import app.marmalade.tts.install.AppUpgrade
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.EngineDescriptor
-import app.marmalade.tts.install.EngineInstaller
 import app.marmalade.tts.install.FirstVoice
 import app.marmalade.tts.ui.onboarding.formatBytes
 import app.marmalade.tts.ui.screen.languageName
-import dagger.hilt.android.AndroidEntryPoint
 import java.util.Locale
-import javax.inject.Inject
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 /**
- * The one notification an update posts when the phone has no voice left
- * ([FirstVoice], #235): it reaches someone who never opens the app, such as a
- * TalkBack user whose engine the update removed. Tapping it, or its button,
- * starts the same download as the card on Speak.
+ * The one notification an update posts when the phone has no Pocket engine
+ * ([FirstVoice.pocketNeeded]; #235 posted it only with no voice at all, #267
+ * for everyone without Pocket): it reaches someone who never opens the app,
+ * such as a TalkBack user whose engine the update removed, or one who still
+ * speaks with Kitten or Kokoro through the screen-reader grace period. Only
+ * after an upgrade, never on a fresh install ([AppUpgrade]). Tapping it, or
+ * its button, starts the same download as the card on Speak; it goes once a
+ * Pocket engine is installed ([cancelForInstalled]). Posted by the first
+ * start after the upgrade ([postAfterUpgrade]).
+ *
+ * With no voice at all it says so ([R.string.first_voice_notification_text]);
+ * with one that isn't Pocket it asks to install the new engine to keep using
+ * Marmalade (`strings_pocket_notice.xml`, a DRAFT for Max's sign-off).
  */
 object FirstVoiceNotification {
 
@@ -51,14 +57,85 @@ object FirstVoiceNotification {
     }
 
     /**
-     * Post the notification when no engine is [installed]; false when it
-     * wasn't needed or notifications are off for the app.
+     * Post the notification when no Pocket engine is [installed]; false when
+     * it wasn't needed or notifications are off for the app.
+     * [speaksWithoutPocket]: something outside the catalog still speaks (a
+     * screen-reader grace user's Kitten or Kokoro), so the phone isn't
+     * voiceless even when no catalog engine is installed.
      */
-    fun postIfNeeded(context: Context, installed: (engineName: String) -> Boolean, systemLanguage: String?): Boolean {
-        if (!FirstVoice.needed(installed)) return false
+    fun postIfNeeded(
+        context: Context,
+        installed: (engineName: String) -> Boolean,
+        systemLanguage: String?,
+        speaksWithoutPocket: Boolean = false,
+    ): Boolean {
+        if (!FirstVoice.pocketNeeded(installed)) return false
+        val voiceless = FirstVoice.needed(installed) && !speaksWithoutPocket
+        val engine = FirstVoice.engineFor(systemLanguage)
+        return post(
+            context,
+            engine,
+            if (voiceless) R.string.first_voice_title else R.string.pocket_notice_title,
+            if (voiceless) R.string.first_voice_notification_text else R.string.pocket_notice_text,
+        ).also { posted ->
+            // It offers [engine] already: an app's request for its language moments later doesn't replace it.
+            if (posted) lastMissing = engine.name to System.currentTimeMillis()
+        }
+    }
+
+    /**
+     * The one entry point for "speech failed: engine missing for [language]"
+     * (#267, #269): a client asked for a voice, an alias or a language
+     * (ISO-639-1 or -3) whose Pocket engine isn't installed, so it would be
+     * silent. On an upgraded install only ([AppUpgrade.wasUpgraded], never a
+     * fresh one, Max), the notification (the same one, updated) offers that
+     * language's Pocket. Nothing for a language with no Pocket to install: a
+     * hidden one (Hindi, Chinese, [HiddenLanguages]) or one Pocket doesn't
+     * speak ([FirstVoice.pocketEngineFor]). System TTS calls it whenever a
+     * client's language query finds no voice (Android's setLanguage only
+     * queries an unsupported language), with no voice installed, and when a
+     * Pocket voice's engine is missing. [engineInstalled]: whether an
+     * engine is installed; an installed one means the failure was something
+     * else. Rate-limited ([mayPost]): one notification, not one per request.
+     * True when it was posted or updated.
+     */
+    fun engineMissingFor(
+        context: Context,
+        language: String?,
+        engineInstalled: (engineName: String) -> Boolean,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Boolean {
+        if (!AppUpgrade.wasUpgraded(context.filesDir)) return false
+        val engine = FirstVoice.pocketEngineFor(language) ?: return false
+        if (engineInstalled(engine.name) || !mayPost(engine.name, nowMs)) return false
+        return post(context, engine, R.string.pocket_missing_title, R.string.pocket_missing_text).also { posted ->
+            if (posted) lastMissing = engine.name to nowMs
+            Log.i(TAG, "engine missing for $language: ${engine.name} posted=$posted")
+        }
+    }
+
+    /** The engine [engineMissingFor] last offered, and when. */
+    @Volatile private var lastMissing: Pair<String, Long>? = null
+
+    /** The same engine again at most every [SAME_ENGINE_MS]; another engine's update at most every [OTHER_ENGINE_MS]. */
+    private fun mayPost(engine: String, nowMs: Long): Boolean {
+        val (lastEngine, at) = lastMissing ?: return true
+        val since = nowMs - at
+        return since < 0 || since >= if (engine == lastEngine) SAME_ENGINE_MS else OTHER_ENGINE_MS
+    }
+
+    /** For tests: forget the rate limit. */
+    internal fun resetRateLimit() {
+        lastMissing = null
+    }
+
+    internal const val SAME_ENGINE_MS = 6 * 60 * 60_000L
+    internal const val OTHER_ENGINE_MS = 60_000L
+
+    /** Post (or update) the notification offering [engine], with [titleRes] and [textRes] (language name, size). */
+    private fun post(context: Context, engine: EngineDescriptor, titleRes: Int, textRes: Int): Boolean {
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return false
-        val engine = FirstVoice.engineFor(systemLanguage)
         val locale = context.resources.configuration.locales[0] ?: Locale.getDefault()
         val language = languageName(engine, locale)
         ensureChannel(context)
@@ -70,16 +147,16 @@ object FirstVoiceNotification {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val sizeText = formatBytes(engine.archive.sizeBytes)
-        val text = context.getString(R.string.first_voice_notification_text, language, sizeText)
+        val text = context.getString(textRes, language, formatBytes(engine.archive.sizeBytes))
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_marmalade)
-            .setContentTitle(context.getString(R.string.first_voice_title))
+            .setContentTitle(context.getString(titleRes, language))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(tap)
             .addAction(0, context.getString(R.string.first_voice_download, language), tap)
             .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
             .build()
         return try {
             manager.notify(NOTIFICATION_ID, notification)
@@ -92,6 +169,33 @@ object FirstVoiceNotification {
     }
 
     fun cancel(context: Context) = NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+
+    /**
+     * At start-up, once the grace period's start-up has run: post the
+     * notification when this start follows an upgrade whose notice is still
+     * pending ([AppUpgrade.takeNotice]), never on a fresh install. [usable]:
+     * the catalog engines that can speak ([FirstVoice.usableEngines]), asked
+     * only then: every other start skips the disk checks.
+     */
+    suspend fun postAfterUpgrade(context: Context, usable: suspend () -> Set<String>): Boolean {
+        if (!AppUpgrade.noticePending(context.filesDir)) return false
+        val engines = usable()
+        if (!AppUpgrade.takeNotice(context.filesDir)) return false
+        val posted = postIfNeeded(
+            context,
+            installed = { it in engines },
+            systemLanguage = android.os.LocaleList.getDefault()[0]?.language,
+            // A screen-reader grace user still speaks with Kitten or Siwis.
+            speaksWithoutPocket = ScreenReaderGrace.read(context.filesDir)?.isNotEmpty() == true,
+        )
+        Log.i(TAG, "after the upgrade: posted=$posted")
+        return posted
+    }
+
+    /** Take the notification down when [engineName], just installed, is a Pocket engine: the phone has Pocket now. */
+    fun cancelForInstalled(context: Context, engineName: String) {
+        if (FirstVoice.isPocket(engineName) && !HiddenLanguages.hidesEngine(engineName)) cancel(context)
+    }
 
     private fun ensureChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -108,27 +212,17 @@ object FirstVoiceNotification {
     private const val TAG = "FirstVoiceNotification"
 }
 
-/** After an update ([Intent.ACTION_MY_PACKAGE_REPLACED]): [FirstVoiceNotification] when the phone has no voice. */
-@AndroidEntryPoint
+/**
+ * After an update ([Intent.ACTION_MY_PACKAGE_REPLACED]): only wakes the
+ * process. Its start-up ([app.marmalade.tts.MarmaladeTtsApplication]) posts
+ * [FirstVoiceNotification] when the version before was older ([AppUpgrade])
+ * and the phone has no Pocket engine, after the grace period's start-up has
+ * run. The start-up does it, not this receiver, because Android doesn't
+ * deliver the broadcast to an app in the stopped state (force-stopped, seen
+ * on the 6a, #267): its next start, whatever starts it, posts it then.
+ */
 class PackageReplacedReceiver : BroadcastReceiver() {
-
-    @Inject lateinit var installer: EngineInstaller
-
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
-        val pending = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                val usable = FirstVoice.usableEngines(installer)
-                val posted = FirstVoiceNotification.postIfNeeded(
-                    context,
-                    installed = { it in usable },
-                    systemLanguage = android.os.LocaleList.getDefault()[0]?.language,
-                )
-                Log.i("PackageReplaced", "first-voice notification posted=$posted")
-            } finally {
-                pending.finish()
-            }
-        }
+        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) Log.i("PackageReplaced", "updated")
     }
 }

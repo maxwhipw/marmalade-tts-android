@@ -176,11 +176,19 @@ internal fun canSpeakOnDisk(filesDir: File, voiceId: String): Boolean {
  * [filesDir] when it was retired: the voice system TTS and the in-app
  * resolver speak, so a client or an alias still naming a retired voice
  * (before start-up's migration has run, or a client that saved the name)
- * never reaches the retired voice's engine with it.
+ * never reaches the retired voice's engine with it. A Kokoro voice whose
+ * replacement can't speak here speaks as Siwis while a screen-reader grace
+ * user keeps her (#267, [ScreenReaderGrace.graceVoiceFor]).
  */
-internal fun liveVoiceId(voiceId: String, filesDir: File): String =
-    if (ScreenReaderGrace.isKept(filesDir, voiceId)) voiceId
-    else allRetirements[voiceId]?.resolve { canSpeakOnDisk(filesDir, it) } ?: voiceId
+internal fun liveVoiceId(voiceId: String, filesDir: File): String {
+    if (ScreenReaderGrace.isKept(filesDir, voiceId)) return voiceId
+    val retired = allRetirements[voiceId]?.resolve { canSpeakOnDisk(filesDir, it) }
+    val grace = ScreenReaderGrace.graceVoiceFor(voiceId)
+    if (grace != voiceId && (retired == null || !canSpeakOnDisk(filesDir, retired)) && ScreenReaderGrace.isKept(filesDir, grace)) {
+        return grace
+    }
+    return retired ?: voiceId
+}
 
 /**
  * Whether [voiceId] is retired on the install under [filesDir]: in

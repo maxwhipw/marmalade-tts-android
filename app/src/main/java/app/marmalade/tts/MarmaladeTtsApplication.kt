@@ -12,6 +12,10 @@ import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.RetiredKitten
 import app.marmalade.tts.data.BuiltinEffects
 import app.marmalade.tts.data.RetiredEngineFiles
+import app.marmalade.tts.data.KokoroDirectVoiceCatalog
+import app.marmalade.tts.install.AppUpgrade
+import app.marmalade.tts.install.FirstVoice
+import app.marmalade.tts.service.FirstVoiceNotification
 import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.VoiceLibraryData
@@ -24,6 +28,7 @@ import app.marmalade.tts.data.canSpeakOnDisk
 import app.marmalade.tts.data.promoteRetiredVoiceFallbacks
 import app.marmalade.tts.data.resolveRetirements
 import app.marmalade.tts.data.db.EffectDao
+import app.marmalade.tts.data.db.MarmaladeDb
 import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.data.db.VoiceMetaDao
 import app.marmalade.tts.install.EngineInstaller
@@ -122,6 +127,9 @@ class MarmaladeTtsApplication : Application() {
     lateinit var cloudProviders: Provider<CloudProviderStore>
 
     @Inject
+    lateinit var installer: Provider<EngineInstaller>
+
+    @Inject
     lateinit var residency: Provider<app.marmalade.tts.service.EngineResidency>
 
     /** Critically low on memory: release idle engines, even under "Keep engine loaded: Always" (#128). */
@@ -151,6 +159,9 @@ class MarmaladeTtsApplication : Application() {
         // Hilt populates @Inject fields during super.onCreate() — must run
         // before any access to `voiceDao` / `settings`.
         super.onCreate()
+        // Upgrade or fresh install (#267): read before anything opens the
+        // database, whose existence marks a 1.3.x install.
+        AppUpgrade.recordStart(filesDir, BuildConfig.VERSION_CODE.toLong(), getDatabasePath(MarmaladeDb.NAME).exists())
         // An RC build fetching downloads from a mirror (#263) says so once, so
         // logcat shows the route. The constant is empty in every other build.
         if (BuildConfig.RC_DOWNLOAD_BASE.isNotEmpty()) {
@@ -210,17 +221,31 @@ class MarmaladeTtsApplication : Application() {
             // nothing names any more, and with none left the period is over.
             val storedDefault = prefs.storedDefaultVoiceId.first()
             val defaultVoice = ScreenReaderGrace.defaultVoiceAtUpdate(storedDefault, filesDir) ?: prefs.defaultVoiceId.first()
+            // Kokoro speaks only as Siwis (#267): her row must be there for
+            // system TTS to offer her, whatever the 1.3.x database held.
+            if (ScreenReaderGrace.siwisMayBeKept(filesDir)) {
+                dao.upsertAll(KokoroDirectVoiceCatalog.voices.filter { it.id == ScreenReaderGrace.SIWIS })
+            }
             // System TTS's voice for each of the phone's other languages.
             val advertisable = ScreenReaderGrace.advertisableAtStart(dao.getAll().first(), filesDir)
-            val kept = ScreenReaderGrace.updateAtStart(
+            val grace = ScreenReaderGrace.updateAtStart(
                 filesDir,
                 referenced = aliasDao.get().getAll().first().mapTo(HashSet()) { it.voiceId } + defaultVoice +
-                    ScreenReaderGrace.systemVoices(ScreenReaderGrace.phoneLocales(), advertisable),
+                    ScreenReaderGrace.systemVoices(
+                        ScreenReaderGrace.phoneLocales(),
+                        advertisable,
+                        siwisLanguages = ScreenReaderGrace.siwisLanguagesKept(filesDir),
+                    ),
                 phone = { ScreenReaderGrace.phone(this@MarmaladeTtsApplication) },
             )
+            val kept = grace.kept
             // 1.3.x's unset default was Kitten's Bella, 1.4.0's is Pocket's
             // Mary: a kept Bella is stored so the default keeps speaking it.
             if (storedDefault == null && defaultVoice in kept) prefs.setDefaultVoiceId(defaultVoice)
+            // A kept Kokoro voice is kept as Siwis (#267): its aliases and the
+            // default voice move there, before the retirements below would
+            // move them to Pocket. The voices-changed card lists the moves.
+            migrateRetiredVoices(grace.moves, aliasDao.get(), dao, prefs)
             // Retired voices (issue #19: Pocket's `marius`; #160, #171: the
             // unconsented ones and Kokoro) move onto their replacement on every
             // start, release builds too, and after the reseed so no catalog row
@@ -257,6 +282,10 @@ class MarmaladeTtsApplication : Application() {
             // also purges the CATALOG_VERSION-25 static seed's stale
             // 2-part-id rows on upgrade.
             cloudProviders.get().sync()
+            // The first start after an upgrade (#267): no Pocket engine → the
+            // install-Pocket notification, now that the grace period has
+            // decided who still speaks. Never on a fresh install.
+            FirstVoiceNotification.postAfterUpgrade(this@MarmaladeTtsApplication) { FirstVoice.usableEngines(installer.get()) }
         }
     }
 

@@ -23,7 +23,11 @@ research into consented Chinese voices.
   the phone's language is a Kitten or Kokoro voice whose language has no
   Pocket TTS engine on the phone yet that this version can speak with (a
   Pocket download from 1.3.x needs its update first), that voice keeps
-  working instead of moving to Pocket. Before its speech, at most once every ten minutes, it says
+  working instead of moving to Pocket. Kokoro speaks only as Siwis, its one
+  voice recorded with consent for speech synthesis (#267): every other Kokoro
+  voice is off, and a grace user's aliases and default voice on one move to
+  Siwis. Siwis reads English, Spanish, Italian, Portuguese, German and
+  Japanese in that language, with a French accent. Before its speech, at most once every ten minutes, it says
   that Marmalade has updated, that a Pocket voice needs installing in the app,
   and that a future update removes Kokoro and Kitten. Nothing else changes for
   these users, and nobody can newly download Kitten or Kokoro. Once nothing
@@ -32,6 +36,11 @@ research into consented Chinese voices.
   working, this version still contains espeak-ng (GPL-3.0-or-later) and Open
   JTalk, so the app as distributed is GPL-3.0-or-later, as 1.3.x was; the
   source code stays MIT.
+- **After the update, a notification asks everyone without Pocket TTS to
+  install it** (#267), screen-reader grace users included; tapping it starts
+  the download, and it goes once a Pocket engine is installed. A fresh install
+  doesn't get it. When an app later asks for a language whose Pocket TTS isn't
+  installed yet, the same notification offers that language's download.
 - **Pocket TTS speaks seven more languages** (GitHub #30, #172): seven new
   downloads on the Engines screen. German, French, Spanish, Portuguese,
   Italian and Dutch are each Kyutai's Pocket model trained on that language.

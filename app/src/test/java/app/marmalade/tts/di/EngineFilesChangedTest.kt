@@ -38,6 +38,15 @@ class EngineFilesChangedTest {
         files.deleteRecursively()
     }
 
+    @Test
+    fun `every install is passed on, so a Pocket one can take the install-Pocket notification down (#267)`() = runTest {
+        val seen = mutableListOf<String>()
+        val hook = engineFilesChanged(FakeSettings(javert), FakeAliasDao(emptyList()), EngineFilesDir { files }) { seen += it }
+        hook.onChanged(PocketVoiceCatalog.ENGINE)
+        hook.onChanged(VitsVoiceCatalog.ENGINE)
+        assertEquals(listOf(PocketVoiceCatalog.ENGINE, VitsVoiceCatalog.ENGINE), seen)
+    }
+
     /**
      * #171: the card's "Download Pocket TTS" finishes the move at once, even
      * after its OK. An English Kokoro man waits on Ramone with Javert meanwhile.

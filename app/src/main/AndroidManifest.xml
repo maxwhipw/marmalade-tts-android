@@ -161,7 +161,7 @@
             android:exported="false"
             android:targetActivity="app.marmalade.tts.MainActivity" />
 
-        <!-- After an update: offer a voice when the update left none (#235). -->
+        <!-- After an update: wakes the process, whose start-up offers Pocket when the phone has none (#235, #267). -->
         <receiver
             android:name="app.marmalade.tts.service.PackageReplacedReceiver"
             android:exported="true">

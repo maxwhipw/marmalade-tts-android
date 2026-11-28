@@ -3,6 +3,8 @@ package app.marmalade.tts.install
 import app.marmalade.tts.data.HiddenLanguages
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.SmallPocket
+import app.marmalade.tts.service.TtsLocales
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -20,7 +22,8 @@ import kotlinx.coroutines.launch
  * no relay to another engine, no download without asking. The mitigation is a
  * one-tap offer: a card on Speak ([app.marmalade.tts.ui.screen.FirstVoicePrompt])
  * and, after an update, one notification
- * ([app.marmalade.tts.service.FirstVoiceNotification]).
+ * ([app.marmalade.tts.service.FirstVoiceNotification]), which since #267 goes
+ * to everyone the update finds without Pocket ([pocketNeeded]).
  */
 object FirstVoice {
 
@@ -45,6 +48,32 @@ object FirstVoice {
      */
     fun needed(installed: (engineName: String) -> Boolean): Boolean =
         EngineCatalog.all.none { !HiddenLanguages.hidesEngine(it.name) && installed(it.name) }
+
+    /**
+     * The Pocket engine that speaks [language] (ISO-639-1 or -3), or null when
+     * there is none to install: no Pocket model speaks it, or it is hidden
+     * ([HiddenLanguages], #264: Hindi, Chinese) or developer-only. Unlike
+     * [engineFor], never English Pocket in another language's place.
+     */
+    fun pocketEngineFor(language: String?): EngineDescriptor? {
+        val code = TtsLocales.toIso2Language(language) ?: return null
+        if (code == TtsLocales.BASELINE_LANGUAGE) return EngineCatalog.byName(PocketVoiceCatalog.ENGINE)
+        return PocketLanguages.all.firstOrNull { it.code == code }
+            ?.let { EngineCatalog.byName(it.engine) }
+            ?.takeIf { !it.developerOnly && !HiddenLanguages.hidesEngine(it.name) }
+    }
+
+    /** A Pocket engine: English Pocket, a language's, or Small Pocket (#219). */
+    fun isPocket(engineName: String): Boolean = PocketLanguages.isPocket(engineName) || engineName == SmallPocket.ENGINE
+
+    /**
+     * Whether the phone lacks Pocket (#267): no Pocket engine ([isPocket])
+     * is [installed], a hidden language's aside. What the update's
+     * notification asks for, also of someone who still speaks with another
+     * engine (a VITS pack, a screen-reader grace user's Kitten or Kokoro).
+     */
+    fun pocketNeeded(installed: (engineName: String) -> Boolean): Boolean =
+        EngineCatalog.all.none { isPocket(it.name) && !HiddenLanguages.hidesEngine(it.name) && installed(it.name) }
 
     /**
      * The catalog engines whose files can speak now, each verified on disk

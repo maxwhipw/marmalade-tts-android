@@ -132,7 +132,9 @@ its entry here in the same change.
   voice used one at 1.4.0's first start, with Marmalade as the phone's speech
   engine and no Pocket engine for that voice's language. Their **kept
   voices** stay off the retirements until nothing names them; speech in one
-  starts with the **grace warning** at most every 10 minutes. Nobody else can
+  starts with the **grace warning** at most every 10 minutes. A kept Kokoro
+  voice is kept as **Siwis** (`ff_siwis`, #267), the one Kokoro voice with
+  consent; she reads the phone's language. Nobody else can
   get Kitten or Kokoro. Code: `ScreenReaderGrace` (`data/`), `GraceWarning`
   (`engine/`). 1.4.1 removes it.
 - **Voices-changed card.** The one-time card after an update that moved

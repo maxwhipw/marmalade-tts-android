@@ -420,6 +420,27 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     the voice's language can speak (`decide`; `pocketSpeaks`: a 1.3.x
     download, before v35, can't until updated, #241, so it doesn't count). Open questions are constants at the
     top of `ScreenReaderGrace` (lab `docs/design/a11y-grace-lab.html`).
+  - **Kokoro only as Siwis (#267)**: `graceVoiceFor` maps every Kokoro voice
+    (and Kokoro German's Thorsten, `KOKORO_GERMAN_MOVES_TO_SIWIS`, needs
+    Kokoro on disk) to `SIWIS` (`ff_siwis`). `decide` returns the voices'
+    own ids; `updateAtStart` stores them mapped and returns `Start.moves`
+    (old id → Siwis), which start-up applies with `migrateRetiredVoices`
+    BEFORE the retirements (a later start repeats a move whose Pocket
+    can't speak, `retiresToSpeakingVoice`). Start-up seeds her voice row
+    (`siwisMayBeKept`). `isKept` is false for every other Kokoro voice, so
+    none is advertised; `liveVoiceId` speaks a saved one as Siwis unless its
+    Pocket speaks. She reads `SIWIS_LANGUAGES` (Kokoro's, minus hidden
+    hi/zh): system TTS counts her for each (`languagesOf`: availability,
+    CHECK_TTS_DATA; `localeDefaultVoice` → `siwisFor` after any voice of the
+    language, before cloud), and `GraceWarning`'s wrapper phonemizes her
+    text in its detected language with the phone's as prior
+    (`siwisReading` → `siwisPhonemization`): the request's language can't
+    tell, Android stamps it with her fr-FR after setLanguage. The decision's
+    system voices judge 1.3.x's voices as they were (`keptAsBefore`: a
+    Kokoro voice 1.3.x still offered; no Siwis fallback); later starts let
+    her answer only the languages of the voices she replaced
+    (`files/screen-reader-grace-siwis.txt`, `siwisLanguagesKept`), so a
+    second phone language never starts or prolongs her period.
   - **Storage**: `files/screen-reader-grace.txt`, one kept voice id per line
     (absent = undecided: a kept-looking voice still speaks then, unwarned;
     empty = no grace / over). `isKept` reads it per request, like
@@ -644,9 +665,28 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   **First voice (#235).** With no on-device engine installed
   (`FirstVoice.needed`: any `EngineCatalog.all` engine counts, VITS packs
   included), Speak shows `FirstVoicePrompt` above the voices-changed card
-  (hidden while that card offers a download), and
-  `service/PackageReplacedReceiver` (MY_PACKAGE_REPLACED) posts
-  `FirstVoiceNotification` once. Both download `FirstVoice.engineFor(system
+  (hidden while that card offers a download). Since #267
+  `FirstVoiceNotification` goes to every UPGRADE without a Pocket engine
+  (`FirstVoice.pocketNeeded`; #235's "needs a voice" text with no voice at
+  all, else the DRAFT `strings_pocket_notice.xml`), never a fresh install:
+  `install/AppUpgrade` records the versionCode each start
+  (`files/last-run-version.txt`; no file + an existing database = 1.3.x)
+  and leaves a pending notice that start-up's `postAfterUpgrade` takes once,
+  after the grace start-up. Start-up posts it, not
+  `service/PackageReplacedReceiver` (MY_PACKAGE_REPLACED, now only a
+  wake-up): Android doesn't deliver that broadcast to a force-stopped app
+  (6a, #267). A Pocket install by any route cancels it
+  (`engineFilesChanged` → `cancelForInstalled`). **Engine missing**
+  (#267/#269): `FirstVoiceNotification.engineMissingFor(context, language,
+  engineInstalled)` is the one entry point for "speech failed: engine
+  missing for <language>"; upgraders only (`AppUpgrade.wasUpgraded`), the
+  language's own Pocket (`FirstVoice.pocketEngineFor`: never English in its
+  place, nothing for hidden hi/zh or a language Pocket doesn't speak), the
+  same notification id, updated, rate-limited (same engine 6 h, another
+  1 min; in memory; the upgrade notice counts). System TTS calls it from
+  `onIsLanguageAvailable` (unsupported: setLanguage only queries such a language),
+  "no voice installed", and a Pocket voice whose engine isn't installed.
+  The first-voice offers download `FirstVoice.engineFor(system
   language)` (Pocket for it, else English Pocket) through
   `FirstVoiceDownloads`, a singleton with its own scope so leaving Speak
   doesn't cancel it. The notification starts MainActivity through the
