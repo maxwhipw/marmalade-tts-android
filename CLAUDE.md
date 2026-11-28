@@ -68,7 +68,7 @@ this one is the rule. Consent and vetting rulings are data-curator's (below).
 - **Built-in effect presets mirror the CLI's `BUILTIN_PRESETS`**
   (`data/BuiltinEffects.kt`): change both repos together, and bump
   `CATALOG_VERSION` for any built-in change. The Trailer preset is signed
-  off: never retune it.
+  off by Max: don't retune it without him.
 - **Planning docs stay local.** HANDOFF.md, plans, labs and design notes are
   gitignored; never add them to the tracked tree (add an ignore rule if a new
   one isn't covered).
