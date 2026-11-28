@@ -286,8 +286,10 @@ class ScreenReaderGraceTest {
         assertEquals(siwis, liveVoiceId(sara, files, siwisCleared = true))
         ScreenReaderGrace.write(files, setOf(siwis))
         assertTrue(isRetiredOnDisk(sara, files, siwisCleared = true))
-        val rows = KokoroDirectVoiceCatalog.voices
-        assertEquals(listOf(siwis), ScreenReaderGrace.advertisableAtStart(rows, files, siwisCleared = true).map { it.id })
+        // advertisableAtStart asks EngineRegistry, which registers Kokoro only while she is cleared.
+        if (ScreenReaderGrace.SIWIS_CLEARED) {
+            assertEquals(listOf(siwis), ScreenReaderGrace.advertisableAtStart(KokoroDirectVoiceCatalog.voices, files).map { it.id })
+        }
         // Once she isn't kept, every Kokoro voice retires.
         ScreenReaderGrace.write(files, emptySet())
         assertTrue(isRetiredOnDisk(siwis, files, siwisCleared = true))
@@ -351,6 +353,8 @@ class ScreenReaderGraceTest {
 
     @Test
     fun `an Italian phone's Kokoro Sara is kept as Siwis, and a second phone language nothing spoke keeps nothing`() {
+        // advertisableAtStart and systemVoices read the switch through EngineRegistry and localeDefaultVoice.
+        assumeTrue(ScreenReaderGrace.SIWIS_CLEARED)
         val files = dir().withEngines(KokoroDirectVoiceCatalog.ENGINE)
         val rows = KokoroDirectVoiceCatalog.voices
         // Undecided: 1.3.x's Kokoro voices are all advertisable for the decision.
@@ -364,7 +368,6 @@ class ScreenReaderGraceTest {
         // The next start: only Siwis is advertisable, and she answers for Italian.
         val after = ScreenReaderGrace.advertisableAtStart(rows, files, siwisCleared = true)
         assertEquals(listOf(siwis), after.map { it.id })
-        assumeTrue(ScreenReaderGrace.SIWIS_CLEARED) // systemVoices → localeDefaultVoice reads the switch itself
         val next = ScreenReaderGrace.systemVoices(listOf(Locale.ITALY), after, ScreenReaderGrace.siwisLanguagesKept(files))
         assertEquals(setOf(siwis), ScreenReaderGrace.updateAtStart(files, next, { error("decided") }).kept)
     }
