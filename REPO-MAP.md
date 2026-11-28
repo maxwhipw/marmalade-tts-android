@@ -33,12 +33,15 @@ chat app whose visual identity was ported here).
 
 ## Build & run
 
+Never run Gradle on the hub (CLAUDE.md): every build goes through the
+remote helper, which runs it on the heavy-work box and copies the outputs
+back.
+
 ```bash
-cd ~/coding/marmalade-tts-android
-./gradlew assembleDebug       # build only
-./gradlew installDebug        # build + install on connected device
-./gradlew test                # unit tests (Robolectric + JVM)
-./gradlew :app:lint           # lint
+tts-remote-build . :app:compileFdroidDebugKotlin   # quick compile check
+tts-remote-build . :app:assembleFdroidDebug        # debug APK
+tts-remote-build . :app:testFdroidDebugUnitTest :app:testPlayDebugUnitTest   # unit tests
+tts-remote-build . -PsmokeRelease :app:assemblePlayRelease                  # R8 smoke build
 ```
 
 `applicationIdSuffix = ".debug"` so the installed package is
@@ -50,10 +53,11 @@ Unit tests run per flavor: `testFdroidDebugUnitTest` and
 `robolectric-*` dirs per run, which a killed or starved JVM leaves
 behind, stay out of the hub's shared `/tmp` tmpfs, and each run sweeps
 the previous run's leftovers. A fresh worktree has no
-`local.properties`: build with `ANDROID_HOME=$HOME/Android/Sdk`. There is
-no native code, CMake build or submodule since #235; `ndkVersion` stays
-pinned only because AGP strips ONNX Runtime's prebuilt `.so` files with it
-(F-Droid compares those bytes).
+`local.properties`: build with `ANDROID_HOME=$HOME/Android/Sdk`. #235 removed
+the native code, CMake build and espeak-ng submodule; #266 restored them for
+1.4.0's screen-reader grace period exactly as v1.3.4 had them, and 1.4.1
+removes them again. `ndkVersion` stays pinned either way, because AGP strips
+ONNX Runtime's prebuilt `.so` files with it (F-Droid compares those bytes).
 
 Robolectric runs the real `MarmaladeTtsApplication` unless a test's
 `@Config(application = …)` says otherwise, and its `onCreate` seeds
@@ -122,8 +126,9 @@ Info (R8 keeps it), and a row fails unless the voice it asked for spoke it at
 its rate with no effect (`routing.py`). A request for the advertised default
 (English Pocket's Alba since #269, Mary from #235, Kitten's Bella before)
 reads as an auto-filled echo and goes to the primary alias, so no row asks for
-it (speed takes Kathleen, English's women's default). The gate also fails an APK with any espeak/Open JTalk/MeCab
-entry (`gpl_leftovers`, #235: the APK must stay MIT). **Which cores it measures:** Android's TTS manager
+it (speed takes Kathleen, English's women's default). The gate also checks the APK's espeak/Open JTalk/MeCab
+entries against `APK_CARRIES_GPL` (`gpl_problem`): in 1.4.0 (GPL, #266) it fails
+an APK that lacks them; from 1.4.1 (the switch flipped) one that has them. **Which cores it measures:** Android's TTS manager
 (system_server) binds the engine for every client with
 `BIND_SCHEDULE_LIKE_TOP_APP` (`dumpsys activity services`: client `system`,
 flags `0x80001`, "SLTA"), so system TTS runs on the `top-app` cpuset, X1 cores
@@ -168,6 +173,30 @@ it can't take screenshots (screencap asserts `hasReadColorBufferDma`,
 screenrecord records 0 frames). A hand-written config.ini with
 `hw.gpu.enabled=yes`, `hw.gpu.mode=swiftshader_indirect` and no skin works
 (found on #153's UI lab; the API 36 image is fine either way).
+
+## Distribution flavours (`play` vs `fdroid`)
+
+The rules are in CLAUDE.md, "Product rules". Both flavours share one
+applicationId, one signing config and one feature set (no billing
+dependency; the Pro IAP left in 1.0.0-beta.1). Neither has its own source
+set; the differences hang off `BuildConfig.FLAVOR`:
+
+- **Engine catalog:** `EngineDescriptor.fdroidOnly` engines (today only
+  Small Pocket, #219, while it's developer-only; the Pocket developer twin
+  that also carried it left in #241) are hidden from every user-facing list
+  in the Play build (`EngineCatalog.visibleTo`); routing still resolves them
+  (`EngineCatalog.byName`).
+- **Voice packs:** unreleased packs (`VoicePack.released = false`) never list
+  on Play, developer mode included (`VoicePackCatalog.showsUnreleased`), so
+  developer mode reveals nothing there and Advanced settings hides its toggle
+  (`EngineCatalog.developerModeRevealsAnything`).
+- **Bug reports:** the Settings "Report a bug" link records the flavour.
+- **Sponsors link:** shown only outside Play (`showsSponsorLink`). Tips, paid
+  packs and creator payouts: #167's lab; a Play-billing supporter purchase is
+  Forgejo #97.
+- **Release builds:** the release workflow builds
+  `bundlePlayRelease`/`assemblePlayRelease`; fdroiddata's recipe needs
+  `gradle: [fdroid]`.
 
 ## Module structure
 

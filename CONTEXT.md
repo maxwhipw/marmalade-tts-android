@@ -41,7 +41,10 @@ its entry here in the same change.
   projection. Same key, name and credit wherever it is offered. The set is
   data-curator's voice library (`ready` voices), synced by
   `scripts/voice-library/sync_library.py`. Code: `SharedVoices` in
-  `data/SharedVoices.kt`.
+  `data/SharedVoices.kt`. "Shared" is the code's name only: in 1.4.0 each
+  voice is offered by its own language's pack (below), so in prose and to Max
+  say **library voice**, never "shared", and don't treat it as a drift check
+  on other engines.
 - **Own-language rule** (#259, Max 2026-11-23, for 1.4.0). **Each voice is
   offered only by the engine of the language its reference clip is recorded
   in** (his standing heuristic: a voice's cloning reference clip must be in
