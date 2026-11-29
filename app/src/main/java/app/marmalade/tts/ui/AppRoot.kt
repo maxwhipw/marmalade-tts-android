@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.annotation.StringRes
@@ -558,14 +559,22 @@ fun AppRoot(
             popExitTransition = { MarmaladeMotion.fadeExit },
         ) {
             composable(Routes.Speak) {
-                SpeakScreen(
-                    // Voices is a detail route (off the bottom nav), so
-                    // navigate() into it and let back pop to Speak.
-                    onNavigateToVoices = { navController.navigate(Routes.Voices) },
-                    onNavigateToEngines = { navController.navigateToTab(Routes.Engines) },
-                    onNavigateToAliases = { navController.navigateToTab(Routes.Aliases) },
-                    onChooseVoiceInstead = { line -> navController.chooseAnotherVoice(line) },
-                )
+                // "Update completed" → Next opens Aliases (#280): Speak, the
+                // start destination, composes first, then the navigation
+                // below lands. This entry draws nothing until it does, so
+                // Speak never flashes (or gets read out) on the way. Plain
+                // remember: coming back to Speak later composes it afresh.
+                val handingOffToAliases = remember { openAliases }
+                if (!handingOffToAliases) {
+                    SpeakScreen(
+                        // Voices is a detail route (off the bottom nav), so
+                        // navigate() into it and let back pop to Speak.
+                        onNavigateToVoices = { navController.navigate(Routes.Voices) },
+                        onNavigateToEngines = { navController.navigateToTab(Routes.Engines) },
+                        onNavigateToAliases = { navController.navigateToTab(Routes.Aliases) },
+                        onChooseVoiceInstead = { line -> navController.chooseAnotherVoice(line) },
+                    )
+                }
             }
             composable(
                 route = "${Routes.Voices}?engine={engine}",
