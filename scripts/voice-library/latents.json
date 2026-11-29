@@ -1,11 +1,11 @@
 {
   "_generated": "by scripts/voice-library/build_latents.py; do not edit",
-  "library_commit": "cdd0cc3",
+  "library_commit": "23d7164",
   "asset": "pocket-voices/latents.bin",
   "dim": 32,
   "dtype": "float32 little-endian",
-  "size": 568448,
-  "sha256": "c7a0a74aaae198e65bcb5703ea4ba59c3d73f9754d8e11529c5677f0c0b4a269",
+  "size": 672896,
+  "sha256": "6fb5c1af8541041d84ffd287bf6e82551682871f85a1b26fc978d2a25040ce4e",
   "withheld": [
     "a96a",
     "aiste",
@@ -128,182 +128,224 @@
       "sha256": "7c45acca13203496e25ffea6dd4a9886c4828e4d5a361cc520c1e5f1f08cceae",
       "recording_sha256": "b3101f689fbe5a00f4b056125d70aba035e1e8363ff135f0431eef1de7d3a825"
     },
-    "cadu": {
+    "brokenhypocrite": {
       "offset": 90368,
+      "frames": 119,
+      "sha256": "5225bccb9f3cb0905086a2cfaffd1a5ff114ad82f57b7bfbe55e12881f12cd18",
+      "recording_sha256": "7c42da3f2fd56dded329e9fd50d85a29228604e1aacc95220710adf6ce2c6549"
+    },
+    "cadu": {
+      "offset": 105600,
       "frames": 136,
       "sha256": "9c41e0fba80569bfa384df24ea239a4e8c2aa026bef78e5e531b2b7605b3cfba",
       "recording_sha256": "4ee148a9210f600c0fbaf70bf03a08a60bf2a193e68fa1c1ecafb720a716b25e"
     },
     "chitwan": {
-      "offset": 107776,
+      "offset": 123008,
       "frames": 121,
       "sha256": "7e41c3a6cf589ef2d75711c03c97c9a3e149899718670881a085263586d4538f",
       "recording_sha256": "253f2c8a4c21d5048c9b9157566ca5c881c0724bc60c309832a2e59a4fe30c20"
     },
     "chujus": {
-      "offset": 123264,
+      "offset": 138496,
       "frames": 125,
       "sha256": "ca018a23c6ec067c50f41fab2d471b51c6939b068236b387ca6014772942eee4",
       "recording_sha256": "51c3c734f12a07e4435d0fcfaf91b92b3beecf72e9d56f0a9704244ce0fb99a0"
     },
     "darkman": {
-      "offset": 139264,
+      "offset": 154496,
       "frames": 115,
       "sha256": "175d9fed2af725de4609788e5f5c7e2577d9ec1dbcf8d761140ef84689cefd9f",
       "recording_sha256": "f09e848cb149d0e43f2da76d6afd69d6280a833b470aa02175c94650a1164662"
     },
     "denis": {
-      "offset": 153984,
+      "offset": 169216,
       "frames": 107,
       "sha256": "9287702e57deb985cd11c0add7f04e0a44012bd8d56a5d05a5b1840638376479",
       "recording_sha256": "eb29e427d2d7c014d12970bc4fc421e1f5464194a7756e716432ad636a3a23ce"
     },
     "dimitar": {
-      "offset": 167680,
+      "offset": 182912,
       "frames": 119,
       "sha256": "e26b4f754bcc446228a7aca4dcc35215c7488420d60c79a62286e41723209270",
       "recording_sha256": "483b57492e93f933db1a2a6c8ed3ef19f69bee03ad58dd2bcf196a78ddb33a38"
     },
     "dmitri": {
-      "offset": 182912,
+      "offset": 198144,
       "frames": 108,
       "sha256": "6c5da88f8029f8eda65a0a851f768d5bb6508181b3c18f32f3536fd1e79d62b1",
       "recording_sha256": "67be190898d4cf74d07dcfebd46cc570ee217eb827f9e5073f27641eaf39b36a"
     },
+    "dwp": {
+      "offset": 211968,
+      "frames": 118,
+      "sha256": "12898673ea0bed1a98d7befc524ebc6eaef3c4fbc67ca4019444539825433104",
+      "recording_sha256": "6545645cf1213447998081d43bdf23f8eef49da8dcba18245bdb8a2d009568db"
+    },
     "ei": {
-      "offset": 196736,
+      "offset": 227072,
       "frames": 152,
       "sha256": "aeed67de129051907ccc4e9b8d0bdbd8d65486811a1b32150eff47139de62a84",
       "recording_sha256": "bee2ff2a9b1718c162ab7e1606b6db0273748a9e8dc3f370f0ec5fbd5e305b0f"
     },
     "erick": {
-      "offset": 216192,
+      "offset": 246528,
       "frames": 125,
       "sha256": "ed6f7448eeefb0cd9d7ef2014fe76a6cb0c1ce5447cca038534ba979fbc492c7",
       "recording_sha256": "8bea75eddd65801fd8666cdeb336c10a5dbf6fdd589b8935daa0cb2f44336efa"
     },
     "estelle": {
-      "offset": 232192,
+      "offset": 262528,
       "frames": 155,
       "sha256": "951b6efbd213e4313074e8a1a0c304ff72a867bce715f5df998fffa4035530af",
       "recording_sha256": "014fdb34fb5b78164afb0defc0ff1fa5d663e4765c7b853f5133b965af1b5249"
     },
     "gosia": {
-      "offset": 252032,
+      "offset": 282368,
       "frames": 108,
       "sha256": "a231f6778da5003aabcf405f173c2f6044121d1fa4e6c48574240e639986b71a",
       "recording_sha256": "de7ce41a840edc2e0fd095df25ae2a5707fd61b6d6b7ea41f5bab9df9a187d70"
     },
+    "greggy": {
+      "offset": 296192,
+      "frames": 117,
+      "sha256": "55cf6fc83040ee5f1904e8467d5eaf1e75e22a77d9b1dc151cbc2889d047153e",
+      "recording_sha256": "2b30e18adb5f19a67da31170bb8199653594a85ee8f10f484138272aaf884cc2"
+    },
     "imre": {
-      "offset": 265856,
+      "offset": 311168,
       "frames": 102,
       "sha256": "00da4cdf10173537e395f31a380e745dc96091e8727bc400e8d7e60b29de7c9b",
       "recording_sha256": "2af107c05ee2b9a21169b2a54b9461fc2ab99654bab16dfa50e0888ec711ea81"
     },
     "kathleen": {
-      "offset": 278912,
+      "offset": 324224,
       "frames": 129,
       "sha256": "f06db00ce16b7fa4f83f650fbc5e89a30f1927c50814eae7f6b0e9248309e5aa",
       "recording_sha256": "fdf24600a96b869ca0703f7d8678b3df6d16d4e9df6f3f54ec45b12303541747"
     },
     "kerstin": {
-      "offset": 295424,
+      "offset": 340736,
       "frames": 104,
       "sha256": "22e6f4c86087f5ca9854e0ba4e73fe357fb2fa729065e48aa00f1536297eb80d",
       "recording_sha256": "9c0c3b7daac4ad4a321461a60cc65201f6b4970aa500b5a439c733be8e535ec9"
     },
     "kurage": {
-      "offset": 308736,
+      "offset": 354048,
       "frames": 139,
       "sha256": "8d3b603f04de38d74ec98e5fcd0bc26ad260249b1be2d7abe72b81c8f5e5f4f1",
       "recording_sha256": "65918105dc264fb16ab5eac041b3ec0e94fa4c80bcdadbc43dfc84890949f09c"
     },
     "lili": {
-      "offset": 326528,
+      "offset": 371840,
       "frames": 134,
       "sha256": "8cff4b89df36c0d79bb697e5e08d44854d68432d1f4d0f47234e7e8ea83051f2",
       "recording_sha256": "cda1d212e8523a2a592e1f7e70aa117f446a382775a743cb024214c0c86a2ef4"
     },
     "mahiro": {
-      "offset": 343680,
+      "offset": 388992,
       "frames": 172,
       "sha256": "6a95afae9e4fd415c49c2cd01d90cbf0908aa7d3928d75b637140406c656238b",
       "recording_sha256": "b86cb70283572960eb8f58dc576521a4e78464802aff1743e7640222793b6979"
     },
     "manahen": {
-      "offset": 365696,
+      "offset": 411008,
       "frames": 123,
       "sha256": "2b642095999dc915c57f2f6746d93b169281caac46798d6b734058e029874a49",
       "recording_sha256": "f235775254f7087ea720d92a61a8a1b41e46a5bbb6cf25cc08b92a66f704902e"
     },
     "matsukaze": {
-      "offset": 381440,
+      "offset": 426752,
       "frames": 153,
       "sha256": "0c134e66763932d72d7329635d8f409f07566c92151fed7163368e190c13abaf",
       "recording_sha256": "49dbc95f0573932818e5333b2b9f71523c9aaa371d6143738cc2e0bdb426ac2b"
     },
+    "midlands_bedfordshire_dialect": {
+      "offset": 446336,
+      "frames": 123,
+      "sha256": "14c01dbf4d34be8e69ff63894eebd3d8f7b52108f58e6560b1c84e732d9d36b0",
+      "recording_sha256": "333666ca8de4d51d215fe25317c1f12a9216abb844b04ac7023856f649c8cd49"
+    },
     "mihai": {
-      "offset": 401024,
+      "offset": 462080,
       "frames": 107,
       "sha256": "69c138b5ffec835bac8817bdee7d5eba3e45e617cb14f1d9f01c47d2dff6a6de",
       "recording_sha256": "d30b25523a8e42f6aa360ba4f13cb6c38e045096e9d608332daebe680d25a3bd"
     },
     "nathalie": {
-      "offset": 414720,
+      "offset": 475776,
       "frames": 115,
       "sha256": "5255b677ca3dc0453ff4bf5e2558567e03aeba1d508ea25bf9472650e9ca6674",
       "recording_sha256": "be3f89779ac9ec08cc8180c3267dccc97e920fded7e23fc736de535e3a4bb18e"
     },
     "paola": {
-      "offset": 429440,
+      "offset": 490496,
       "frames": 111,
       "sha256": "5166b6826c9602df0d765c073088a9d21aa32830f96c5d3eb2481039b95257c5",
       "recording_sha256": "c7c4cea746bedeee88908e58f03fbdc0d6db6099d0705db99cc6624092333652"
     },
     "pim": {
-      "offset": 443648,
+      "offset": 504704,
       "frames": 108,
       "sha256": "06d6aca0e370893ff94825a49b95b1aa6b1c1658eec2656cdf3d5eb2ae44c3a9",
       "recording_sha256": "6adf515dde500bd0c8acb9f5b28a0b4ee5afbc0312111db099c5a26cd7a11038"
     },
     "ramone": {
-      "offset": 457472,
+      "offset": 518528,
       "frames": 125,
       "sha256": "2ff64ae6332e312cb534503630e8cb1ea1280aca678d641f92b90993a36a1738",
       "recording_sha256": "8d1912fbd91b14644c09cf31b062c8b451977c8b836e5027dd6cf586943cc999"
     },
     "rita": {
-      "offset": 473472,
+      "offset": 534528,
       "frames": 100,
       "sha256": "ea9a948a679796d4e533f7f6b2be5a108edd441a62a063c2674173bd9697fb3a",
       "recording_sha256": "bab89e41298d71e5a3b436b2fb67fdf4accb6fbcac9119b643ae1cc8228e9b66"
     },
+    "robert": {
+      "offset": 547328,
+      "frames": 89,
+      "sha256": "702fc7ab5a734346dbc8fa3ac547b9e3e380f2aad5ad15e7cf0c99b40bfef562",
+      "recording_sha256": "c739a72248d1531b13393f1b3455088ec8d7ba663fa70cc2a77ac67757fc180c"
+    },
     "ronnie": {
-      "offset": 486272,
+      "offset": 558720,
       "frames": 127,
       "sha256": "4abfcfa08c24346d840b156b69898050c9b6777498065288544f8be7092e0569",
       "recording_sha256": "fe32acabbcc27cc752c49a6b197080adfd474e7109a9410c390a7ef956c6efd6"
     },
+    "sp46": {
+      "offset": 574976,
+      "frames": 125,
+      "sha256": "9f3f70030474f4561c88ff48e7872654c31960061b8c032a1bbaad39d79be414",
+      "recording_sha256": "d5b5f95e6568409d265d69788f20c65f809bc88e542cca06484aec5ab145ef35"
+    },
     "ssa150803": {
-      "offset": 502528,
+      "offset": 590976,
       "frames": 122,
       "sha256": "97e995006f4b643daf139b91585cf198bb9b465366d2e01b59f4aa036902c88d",
       "recording_sha256": "47512ac45da0eb0407e4c297a0dacb869c0d25c4f57b122713e1bd3c6f4fee44"
     },
     "thorsten": {
-      "offset": 518144,
+      "offset": 606592,
       "frames": 163,
       "sha256": "ff4bd4369582b831c9d99114d5ed0d1b17f71f26cdba012fe5bf85b2a46aaae8",
       "recording_sha256": "2365427b59a7a67c28fb5793f0135d6178c0e9219d51acd3fd9d3e58031a9ac6"
     },
     "yesid": {
-      "offset": 539008,
+      "offset": 627456,
       "frames": 112,
       "sha256": "89aa0de167fc3a848e66a0d79bb6e392af5a0383569f9fa09f9303237160c481",
       "recording_sha256": "1c9bc8a9c267d55d3c5c4c62860bc4a74a476c028b57bfde832df89776d86d52"
     },
+    "youfied": {
+      "offset": 641792,
+      "frames": 125,
+      "sha256": "9e94254505ae864da5839d12d094a9c97f8252010e61ca1ec07f78a2f5ee9eb9",
+      "recording_sha256": "45b06e84b5f6b1e84092c77e0afaf74060d65606b63655504052be4f266a3c34"
+    },
     "zerocool": {
-      "offset": 553344,
+      "offset": 657792,
       "frames": 118,
       "sha256": "1417595c8d921df3cc6c6a3f16fd29b05515deb9a852275d4c1bd32289969064",
       "recording_sha256": "a7c8f417a25c550821aeeaa3fc7b507c326a9a25be22fa458bcf67b63e65f01d"
