@@ -3140,7 +3140,8 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   row keeps the installer's own `Failed` (localized via
   `installFailureText`) and offers Retry + "Remove download"; when every row
   failed the step's title says "Install failed", not "Setup complete"
-  (`installingTitleRes`, #148). **System Back (#148)** is one `BackHandler`
+  (`installingTitleRes`, #148). The step is a pane titled like that title
+  (#281), so TalkBack announces its arrival and how it ended. **System Back (#148)** is one `BackHandler`
   in `OnboardingScreen` calling `vm.back()`, the on-screen Back's path, off
   on Welcome so Back leaves the app there. So `back()` must be right from
   every step, including those with no Back button: Installing stays put
@@ -3165,7 +3166,8 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
 - **Upgrade flow (#268, `ui/upgrade/UpgradeFlow.kt`, lab
   `docs/design/upgrade-walkthrough-lab.html`)**: intro → setup in upgrader
   mode → "Update completed" → Next opens the Aliases tab (`AppRoot`'s
-  `openAliases`). Shown by `AppRoot` over everything, onboarding included,
+  `openAliases`; Speak, the nav graph's start, composes first and draws
+  nothing until that navigation lands, so it never flashes, #280). Shown by `AppRoot` over everything, onboarding included,
   while `AppRootViewModel.upgradeFlow`: on at creation while
   `AppUpgrade.introPending` (an upgrade from before 1.4.0, set by
   `recordStart`; cleared when the upgrader chooses a voice, so every launch
@@ -3365,6 +3367,20 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
 
 ## Known quirks / recent gotchas
 
+- **Testing with TalkBack on: no `uiautomator`, real gestures only** (#281).
+  Every `uiautomator dump` (adb-nav's `dump`, `tap-text`, `wait-for`)
+  connects a UiAutomation, which suspends TalkBack for its length: it says
+  "TalkBack off" / "TalkBack on", ignores gestures meanwhile, and restarts
+  its TTS session afterwards (re-negotiating its voice). A polling helper
+  keeps it off almost the whole time, which is how the 1.4.0 upgrade
+  re-recording looked like "TalkBack silent". `adb shell input` swipes are
+  read as explore-by-touch, not gestures, and `sendevent` is denied by
+  SELinux. What works: a virtual touchscreen through the platform's
+  `uinput` tool (`adb shell uinput -` fed JSON register/inject/delay
+  commands; a finger stroke of ~10 moves 12 ms apart is a TalkBack swipe,
+  two taps 90 ms apart a double-tap), and `exec-out screencap` for
+  screenshots. To see what TalkBack said, log the request text in a
+  throwaway build's `onSynthesizeText` (never in a committed one).
 - **Backtick test names can't hold `. ; [ ] / < > : \`** on the JVM: a
   name like ``fun `held alias: fails`()`` kills the run at test compile on the
   build box (three child runs in one day, 2026-11-27). `tts-remote-build`

@@ -345,6 +345,14 @@ research into consented Chinese voices.
   test build speaks with its engine's default voice.
 
 ### Fixed
+- **Setup's download step speaks to screen readers** (#281). TalkBack now
+  announces the step when the downloads start and again when they end
+  ("Setup complete" or "Install failed"). It used to say nothing after
+  "Install selected" until the user explored the screen, however long the
+  downloads took.
+- **The alias list no longer flashes "No aliases yet" while it loads**
+  (#280), and "Update completed" → Next goes straight to it, without the
+  Speak screen showing for a moment on the way.
 - **No "recently used" notification without use** (#240). Opening the app,
   or an app update, no longer starts the 10-minute "Engine stays loaded"
   notification; it starts when the app reads something aloud. "Always"
