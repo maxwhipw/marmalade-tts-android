@@ -134,7 +134,6 @@ research into consented Chinese voices.
   no model for it) and its size; tapping it opens the Engines tab (#235).
   Until a voice is downloaded, Marmalade can't speak, and neither can a
   screen reader that uses it as its engine.
-
 - **Automatic updates on Wi-Fi, off by default** (#270): a switch in
   Settings (Updates) and on setup's engine step. When it's on, the engines
   and voice packs you have already downloaded update by themselves, only on
@@ -538,15 +537,6 @@ setup changes.
   sentence, like a screen reader's item, has nothing to pause between, so it
   sounds the same as before.
 
-- **Automatic updates on Wi-Fi, off by default** (#270): a switch in
-  Settings (Updates) and on setup's engine step. When it's on, the engines
-  and voice packs you have already downloaded update by themselves, only on
-  Wi-Fi, never on mobile data, roaming or a metered hotspot; it never
-  downloads anything new. When it's off, an update waits until you tap
-  Update. To tell Wi-Fi from mobile data, the app now asks for the
-  "view network connections" permission (ACCESS_NETWORK_STATE), granted at
-  install with no prompt; it reads nothing else about the network.
-
 ### Changed
 - **The selected tab's name is bold** in the bottom bar.
 - **The Google Play version no longer links to GitHub Sponsors** from
@@ -574,15 +564,6 @@ setup changes.
   the voice smooth.
 
 ## [1.3.1] - 2026-10-17
-
-- **Automatic updates on Wi-Fi, off by default** (#270): a switch in
-  Settings (Updates) and on setup's engine step. When it's on, the engines
-  and voice packs you have already downloaded update by themselves, only on
-  Wi-Fi, never on mobile data, roaming or a metered hotspot; it never
-  downloads anything new. When it's off, an update waits until you tap
-  Update. To tell Wi-Fi from mobile data, the app now asks for the
-  "view network connections" permission (ACCESS_NETWORK_STATE), granted at
-  install with no prompt; it reads nothing else about the network.
 
 ### Changed
 - **Better with TalkBack and large text**: voice lists and the alias sheet
@@ -613,15 +594,6 @@ setup changes.
   your phone's language first, from the engine the phone check recommends.
   Tap "Use" and that voice becomes your first alias, named after it. Speed
   and effects are in Aliases whenever you want them.
-
-- **Automatic updates on Wi-Fi, off by default** (#270): a switch in
-  Settings (Updates) and on setup's engine step. When it's on, the engines
-  and voice packs you have already downloaded update by themselves, only on
-  Wi-Fi, never on mobile data, roaming or a metered hotspot; it never
-  downloads anything new. When it's off, an update waits until you tap
-  Update. To tell Wi-Fi from mobile data, the app now asks for the
-  "view network connections" permission (ACCESS_NETWORK_STATE), granted at
-  install with no prompt; it reads nothing else about the network.
 
 ### Changed
 - **A more polished look**: cards, sheets and menus sit on soft layered
@@ -675,15 +647,6 @@ setup changes.
   are people who gave their voices to Kyutai's voice-donation project for
   anyone to use; Jenny is the Irish voice of the Jenny (Dioco) recordings.
   They appear once Pocket is updated on the Engines screen.
-
-- **Automatic updates on Wi-Fi, off by default** (#270): a switch in
-  Settings (Updates) and on setup's engine step. When it's on, the engines
-  and voice packs you have already downloaded update by themselves, only on
-  Wi-Fi, never on mobile data, roaming or a metered hotspot; it never
-  downloads anything new. When it's off, an update waits until you tap
-  Update. To tell Wi-Fi from mobile data, the app now asks for the
-  "view network connections" permission (ACCESS_NETWORK_STATE), granted at
-  install with no prompt; it reads nothing else about the network.
 
 ### Changed
 - **Engine quality is a meter**: in setup and on the Engines tab, each
@@ -1007,15 +970,6 @@ setup changes.
   automatically.
 - The **Sponsors** row in Settings now ships in both flavors.
 
-- **Automatic updates on Wi-Fi, off by default** (#270): a switch in
-  Settings (Updates) and on setup's engine step. When it's on, the engines
-  and voice packs you have already downloaded update by themselves, only on
-  Wi-Fi, never on mobile data, roaming or a metered hotspot; it never
-  downloads anything new. When it's off, an update waits until you tap
-  Update. To tell Wi-Fi from mobile data, the app now asks for the
-  "view network connections" permission (ACCESS_NETWORK_STATE), granted at
-  install with no prompt; it reads nothing else about the network.
-
 ### Changed
 - **Speed is now a true time-stretch on every on-device engine.** Kokoro,
   Kitten and Pocket used to feed your speed into the model (Pocket dropped
@@ -1134,15 +1088,6 @@ setup changes.
   previously the new voice only applied after deselecting and re-tapping
   the chip.
 
-- **Automatic updates on Wi-Fi, off by default** (#270): a switch in
-  Settings (Updates) and on setup's engine step. When it's on, the engines
-  and voice packs you have already downloaded update by themselves, only on
-  Wi-Fi, never on mobile data, roaming or a metered hotspot; it never
-  downloads anything new. When it's off, an update waits until you tap
-  Update. To tell Wi-Fi from mobile data, the app now asks for the
-  "view network connections" permission (ACCESS_NETWORK_STATE), granted at
-  install with no prompt; it reads nothing else about the network.
-
 ### Changed
 - Bottom navigation is now **Speak / Aliases / Effects / Engines /
   Settings**: Engines is a tab again (with its old wrench icon back;
@@ -1171,15 +1116,6 @@ setup changes.
 First public beta — feature-complete and production-ready; held in beta
 until validated across a range of devices, then promoted to `1.0.0`.
 (Continues the `0.3.0-alpha` line; see below for earlier history.)
-
-- **Automatic updates on Wi-Fi, off by default** (#270): a switch in
-  Settings (Updates) and on setup's engine step. When it's on, the engines
-  and voice packs you have already downloaded update by themselves, only on
-  Wi-Fi, never on mobile data, roaming or a metered hotspot; it never
-  downloads anything new. When it's off, an update waits until you tap
-  Update. To tell Wi-Fi from mobile data, the app now asks for the
-  "view network connections" permission (ACCESS_NETWORK_STATE), granted at
-  install with no prompt; it reads nothing else about the network.
 
 ### Changed
 - Engine names dropped the internal "Direct" label — production engines are
@@ -1238,15 +1174,6 @@ until validated across a range of devices, then promoted to `1.0.0`.
   the mimi decoder. Root-caused the glitch above; kept for ongoing optimization work.
 
 ## [0.1.3] — 2026-05-22
-
-- **Automatic updates on Wi-Fi, off by default** (#270): a switch in
-  Settings (Updates) and on setup's engine step. When it's on, the engines
-  and voice packs you have already downloaded update by themselves, only on
-  Wi-Fi, never on mobile data, roaming or a metered hotspot; it never
-  downloads anything new. When it's off, an update waits until you tap
-  Update. To tell Wi-Fi from mobile data, the app now asks for the
-  "view network connections" permission (ACCESS_NETWORK_STATE), granted at
-  install with no prompt; it reads nothing else about the network.
 
 ### Changed
 - Engine install path is now single-archive download + extraction.
