@@ -570,12 +570,6 @@ class OnboardingViewModel internal constructor(
     }
 
     /**
-     * The upgrader is through: onboarded (they were, unless 1.3.x setup was
-     * left unfinished), the primary self-healed like [finish]. Unlike
-     * [finish], no alias is required: an upgrader may have had none, and the
-     * alias [useVoice] just saved may not have reached [aliasCreated] yet.
-     */
-    /**
      * The system-voice step's Finish: true when the host should leave setup
      * now ([finish] flipped onboarded). An upgrader's setup ends through
      * [upgradeComplete] instead, so the host shows "Update completed".
@@ -586,6 +580,12 @@ class OnboardingViewModel internal constructor(
         return false
     }
 
+    /**
+     * The upgrader is through: onboarded (they were, unless 1.3.x setup was
+     * left unfinished), the primary self-healed like [finish]. Unlike
+     * [finish], no alias is required: an upgrader may have had none, and the
+     * alias [useVoice] just saved may not have reached [aliasCreated] yet.
+     */
     private fun completeUpgrade() {
         viewModelScope.launch {
             if (settings.primaryAliasId.first() == null) {
