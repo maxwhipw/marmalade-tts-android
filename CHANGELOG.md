@@ -20,14 +20,15 @@ research into consented Chinese voices.
 - **A grace period for screen-reader users on Kitten or Kokoro** (#266). If a
   screen reader is on when this version first starts, Marmalade is the phone's
   speech engine, and an alias, the default voice or the voice it speaks for
-  the phone's language is a Kitten or Kokoro voice whose language has no
+  one of the phone's languages is a Kitten or Kokoro voice whose language has no
   Pocket TTS engine on the phone yet that this version can speak with (a
   Pocket download from 1.3.x needs its update first), that voice keeps
   working instead of moving to Pocket. Kokoro speaks only as Siwis, its one
   voice recorded with consent for speech synthesis (#267): every other Kokoro
   voice is off, and a grace user's aliases and default voice on one move to
   Siwis. Kokoro German's one voice, Thorsten, whose recordings are
-  consented, stays Thorsten. Siwis reads English, Spanish, Italian, Portuguese, German and
+  consented, stays Thorsten. A kept voice shows the name 1.3.4 gave it, such
+  as "Kokoro · Siwis" (#278). Siwis reads English, Spanish, Italian, Portuguese, German and
   Japanese in that language, with a French accent. Before its speech, at most once every ten minutes, it says
   that Marmalade has updated, that a Pocket voice needs installing in the app,
   and that a future update removes Kokoro and Kitten. Nothing else changes for

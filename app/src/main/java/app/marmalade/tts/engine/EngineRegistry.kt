@@ -1,9 +1,6 @@
 package app.marmalade.tts.engine
 
 import app.marmalade.tts.data.CloudApiVoiceCatalog
-import app.marmalade.tts.data.KittenDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroDirectVoiceCatalog
-import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.ScreenReaderGrace
@@ -160,11 +157,9 @@ class EngineRegistry internal constructor(engines: List<TtsEngine>) {
          */
         fun displayName(engineName: String): String =
             EngineCatalog.byName(engineName)?.displayName
+                ?: ScreenReaderGrace.engineDisplayName(engineName)
                 ?: when (engineName) {
                     CloudApiVoiceCatalog.ENGINE -> "Cloud"
-                    KittenDirectVoiceCatalog.ENGINE -> "Kitten"
-                    KokoroDirectVoiceCatalog.ENGINE -> "Kokoro"
-                    KokoroGermanVoiceCatalog.ENGINE -> "Kokoro German"
                     else -> BuildTypeEngines.displayName(engineName) ?: engineName
                 }
     }

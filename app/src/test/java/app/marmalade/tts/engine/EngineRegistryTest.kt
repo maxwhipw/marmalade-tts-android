@@ -6,6 +6,8 @@ import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.RetiredKitten
 import app.marmalade.tts.data.RetiredKokoro
+import app.marmalade.tts.data.KittenDirectVoiceCatalog
+import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroGermanVoiceCatalog
 import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.data.VitsVoiceCatalog
@@ -161,5 +163,9 @@ class EngineRegistryTest {
         assertEquals("mystery", EngineRegistry.displayName("mystery"))
         // Notifications name an engine as the rest of the UI does (#85).
         EngineCatalog.all.forEach { assertEquals(it.displayName, EngineRegistry.displayName(it.name)) }
+        // The grace engines (#266), in no catalog, by the names 1.3.4's catalog gave them (#278).
+        assertEquals("Kitten TTS Nano", EngineRegistry.displayName(KittenDirectVoiceCatalog.ENGINE))
+        assertEquals("Kokoro", EngineRegistry.displayName(KokoroDirectVoiceCatalog.ENGINE))
+        assertEquals("Kokoro German", EngineRegistry.displayName(KokoroGermanVoiceCatalog.ENGINE))
     }
 }

@@ -360,8 +360,8 @@ class ScreenReaderGraceTest {
         // Undecided: 1.3.x's Kokoro voices are all advertisable for the decision.
         val before = ScreenReaderGrace.advertisableAtStart(rows, files, siwisCleared = true)
         assertTrue(before.any { it.id == sara } && before.any { it.id == siwis })
-        // A Japanese second language: no Kokoro voice spoke it in 1.3.x.
-        assertEquals(emptySet<String>(), ScreenReaderGrace.systemVoices(listOf(Locale.US, Locale.JAPAN), before, siwisLanguages = emptySet()))
+        // A Korean second language: no Kokoro voice spoke it in 1.3.x.
+        assertEquals(emptySet<String>(), ScreenReaderGrace.systemVoices(listOf(Locale.US, Locale.KOREA), before, siwisLanguages = emptySet()))
         val italian = ScreenReaderGrace.systemVoices(listOf(Locale.ITALY), before, siwisLanguages = emptySet())
         assertEquals(setOf(sara), italian)
         assertEquals(setOf(siwis), ScreenReaderGrace.updateAtStart(files, italian, { talkBack }, siwisCleared = true).kept)
@@ -418,14 +418,88 @@ class ScreenReaderGraceTest {
         assertTrue(ScreenReaderGrace.siwisMayBeKept(files, siwisCleared = true))
     }
 
+    // ---- #279: a second phone language 1.3.4's Kokoro spoke ---------------
+
+    private val alpha = KokoroDirectVoiceCatalog.voiceId("jf_alpha")
+    private val heart = KokoroDirectVoiceCatalog.voiceId("af_heart")
+    private val sky = KokoroDirectVoiceCatalog.voiceId("af_sky")
+    private val rosie = KittenDirectVoiceCatalog.voiceId("Rosie")
+
+    /**
+     * A 1.3.4 install's voice table: Kitten's voices and every Kokoro speaker
+     * but af_sky, the one Kokoro voice 1.3.x had retired (1.4.0's catalog
+     * retires more, #171, so its rows are built from the keys here).
+     */
+    private fun voiceTable134(): List<VoiceMeta> = KittenDirectVoiceCatalog.voices +
+        listOf("af_heart", "af_bella", "ef_dora", "ff_siwis", "if_sara", "jf_alpha", "jf_nezumi", "jm_kumo", "pf_dora").map { key ->
+            VoiceMeta(
+                id = KokoroDirectVoiceCatalog.voiceId(key),
+                engine = KokoroDirectVoiceCatalog.ENGINE,
+                displayName = KokoroDirectVoiceCatalog.prettyName(key),
+                languageCode = KokoroDirectVoiceCatalog.languageFor(key)!!,
+                sampleRate = 24_000,
+                gender = KokoroDirectVoiceCatalog.genderFor(key),
+                sortOrder = KokoroDirectVoiceCatalog.speakerIdFor(key),
+            )
+        }
+
+    /** What start-up passes [ScreenReaderGrace.updateAtStart] as referenced, for a phone with [locales]. */
+    private fun referencedAtStart(files: File, aliases: Set<String>, locales: List<Locale>, rows: List<VoiceMeta>): Set<String> =
+        aliases + ScreenReaderGrace.systemVoices(
+            locales,
+            ScreenReaderGrace.advertisableAtStart(rows, files, siwisCleared = true),
+            ScreenReaderGrace.siwisLanguagesKept(files, siwisCleared = true),
+        )
+
     @Test
-    fun `a Kokoro voice 1_3_x had retired is no system voice at the decision`() {
+    fun `af_sky, the one Kokoro voice 1_3_x had retired, is no system voice at the decision, Japanese Alpha is`() {
+        assumeTrue(ScreenReaderGrace.SIWIS_CLEARED)
         val files = dir().withEngines(KokoroDirectVoiceCatalog.ENGINE)
-        val alpha = KokoroDirectVoiceCatalog.voiceId("jf_alpha")
-        val alphaRow = VoiceMeta(id = alpha, engine = KokoroDirectVoiceCatalog.ENGINE, displayName = "Alpha", languageCode = "ja-JP", sampleRate = 24_000, gender = "female")
-        val before = ScreenReaderGrace.advertisableAtStart(KokoroDirectVoiceCatalog.voices + alphaRow, files)
-        assertFalse(before.any { it.id == alpha })
-        assertEquals(emptySet<String>(), ScreenReaderGrace.systemVoices(listOf(Locale.US, Locale.JAPAN), before, emptySet()))
+        val skyRow = KokoroDirectVoiceCatalog.voices.first().copy(id = sky, languageCode = "en-US")
+        val before = ScreenReaderGrace.advertisableAtStart(voiceTable134() + skyRow, files, siwisCleared = true).map { it.id }
+        assertFalse(sky in before)
+        assertTrue(alpha in before)
+    }
+
+    @Test
+    fun `an en-US and ja-JP phone keeps the Japanese voice 1_3_4's system TTS spoke, as Siwis for Japanese`() {
+        // The upgrade recording's 6a (#279): aliases on Kitten's Rosie and
+        // Kokoro's Heart, phone languages en-US then ja-JP. 1.3.4 answered a
+        // ja-JP request with Kokoro's Alpha (localeDefaultVoice: the first
+        // ja-JP voice), so the decision counts her for Japanese.
+        assumeTrue(ScreenReaderGrace.SIWIS_CLEARED)
+        val files = dir().withEngines(KittenDirectVoiceCatalog.ENGINE, KokoroDirectVoiceCatalog.ENGINE)
+        val referenced = referencedAtStart(files, setOf(rosie, heart, bella), listOf(Locale.US, Locale.JAPAN), voiceTable134())
+        assertTrue(alpha in referenced)
+        assertEquals(setOf(rosie, heart, bella, alpha), ScreenReaderGrace.decide(referenced, talkBack, allOnDisk, noPocket, siwisCleared = true))
+        val start = ScreenReaderGrace.updateAtStart(files, referenced, { talkBack }, siwisCleared = true)
+        assertEquals(setOf(rosie, bella, siwis), start.kept)
+        assertEquals(setOf("en", "ja"), ScreenReaderGrace.siwisLanguagesKept(files, siwisCleared = true))
+    }
+
+    @Test
+    fun `a Kitten user whose Kokoro only spoke Japanese keeps Kokoro, as Siwis, for Japanese`() {
+        // Before #279 the decision missed Alpha, kept only Kitten, and the
+        // next start deleted Kokoro: Japanese went silent at the update.
+        assumeTrue(ScreenReaderGrace.SIWIS_CLEARED)
+        val files = dir().withEngines(KittenDirectVoiceCatalog.ENGINE, KokoroDirectVoiceCatalog.ENGINE)
+        val referenced = referencedAtStart(files, setOf(rosie), listOf(Locale.US, Locale.JAPAN), voiceTable134())
+        assertEquals(setOf(rosie, siwis), ScreenReaderGrace.updateAtStart(files, referenced, { talkBack }, siwisCleared = true).kept)
+        assertEquals(setOf("ja"), ScreenReaderGrace.siwisLanguagesKept(files, siwisCleared = true))
+        assertTrue(KokoroDirectVoiceCatalog.ENGINE in ScreenReaderGrace.protectedEngines(ScreenReaderGrace.read(files)!!))
+        // The next start: Siwis still answers for Japanese, so she stays.
+        val next = referencedAtStart(files, setOf(rosie), listOf(Locale.US, Locale.JAPAN), voiceTable134())
+        assertEquals(setOf(rosie, siwis), next)
+        assertEquals(setOf(rosie, siwis), ScreenReaderGrace.updateAtStart(files, next, { error("decided") }, siwisCleared = true).kept)
+    }
+
+    @Test
+    fun `a Japanese Pocket that speaks moves the Japanese voice at the update instead`() {
+        assumeTrue(ScreenReaderGrace.SIWIS_CLEARED)
+        val files = dir().withEngines(KittenDirectVoiceCatalog.ENGINE, KokoroDirectVoiceCatalog.ENGINE)
+        speakingPocket(files, PocketLanguages.JAPANESE.engine)
+        val referenced = referencedAtStart(files, setOf(rosie), listOf(Locale.US, Locale.JAPAN), voiceTable134())
+        assertEquals(setOf(rosie), ScreenReaderGrace.updateAtStart(files, referenced, { talkBack }, siwisCleared = true).kept)
     }
 
     // ---- #272: Siwis held (SIWIS_CLEARED = false) --------------------------

@@ -467,7 +467,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     (`siwisReading` → `siwisPhonemization`): the request's language can't
     tell, Android stamps it with her fr-FR after setLanguage. The decision's
     system voices judge 1.3.x's voices as they were (`keptAsBefore`: a
-    Kokoro voice 1.3.x still offered; no Siwis fallback); later starts let
+    Kokoro voice 1.3.x still offered, which is all but `af_sky`: #171's
+    retirements of Kokoro's English, Spanish, Hindi, Japanese and Mandarin
+    voices never shipped, so 1.3.4 answered ja-JP with Alpha, #279; no Siwis
+    fallback); later starts let
     her answer only the languages of the voices she replaced
     (`files/screen-reader-grace-siwis.txt`, `siwisLanguagesKept`), so a
     second phone language never starts or prolongs her period.
@@ -493,6 +496,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     (Estelle; Pocket French's Siwis is withheld since #274). Every function depending on it takes `siwisCleared` defaulting
     to the const; tests pass it explicitly (or `assumeTrue` it, where a
     production entry point reads the const), so the flip is one line.
+  - **Names (#278)**: the engines are in no `EngineCatalog`, so
+    `ScreenReaderGrace.engineDisplayName` gives 1.3.4's catalog names
+    ("Kitten TTS Nano", "Kokoro", "Kokoro German") to `VoicePathResolver`
+    (Speak, its alias sheet, Aliases, the editor, Reader) and
+    `EngineRegistry.displayName`; a Kokoro voice shows `bareName`
+    ("Kokoro · Siwis"). Without it the UI and TalkBack showed raw ids.
   - **Storage**: `files/screen-reader-grace.txt`, one kept voice id per line
     (absent = undecided: a kept-looking voice still speaks then, unwarned;
     empty = no grace / over). `isKept` reads it per request, like
