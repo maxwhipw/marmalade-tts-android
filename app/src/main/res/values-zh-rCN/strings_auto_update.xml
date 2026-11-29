@@ -2,6 +2,4 @@
 <resources>
     <string name="auto_update_section">更新</string>
     <string name="auto_update_title">在 Wi-Fi 下自动更新语音引擎</string>
-    <string name="auto_update_desc">仅在 Wi-Fi 下更新你已下载的引擎和语音，绝不使用移动数据。关闭时，更新会等到你点按“更新”。</string>
-    <string name="auto_update_desc_short">绝不使用移动数据。</string>
 </resources>

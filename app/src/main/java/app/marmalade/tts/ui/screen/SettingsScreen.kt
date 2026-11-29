@@ -372,7 +372,6 @@ private fun UpdatesSection(
             onValueChange = onCheckedChange,
         ),
         headlineContent = { Text(stringResource(R.string.auto_update_title)) },
-        supportingContent = { Text(stringResource(R.string.auto_update_desc)) },
         trailingContent = { Switch(checked = checked, onCheckedChange = null) },
         colors = settingsRowColors(),
     )

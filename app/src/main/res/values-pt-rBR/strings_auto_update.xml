@@ -2,6 +2,4 @@
 <resources>
     <string name="auto_update_section">Atualizações</string>
     <string name="auto_update_title">Atualizar os motores de voz automaticamente no Wi-Fi</string>
-    <string name="auto_update_desc">Atualiza os motores e as vozes que você já baixou, só no Wi-Fi e nunca nos dados móveis. Quando está desativado, uma atualização espera até você tocar em Atualizar.</string>
-    <string name="auto_update_desc_short">Nunca nos dados móveis.</string>
 </resources>

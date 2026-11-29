@@ -2,6 +2,4 @@
 <resources>
     <string name="auto_update_section">Aggiornamenti</string>
     <string name="auto_update_title">Aggiorna automaticamente i motori vocali con il Wi-Fi</string>
-    <string name="auto_update_desc">Aggiorna i motori e le voci che hai già scaricato, solo con il Wi-Fi, mai con i dati mobili. Se è disattivato, un aggiornamento aspetta finché non tocchi Aggiorna.</string>
-    <string name="auto_update_desc_short">Mai con i dati mobili.</string>
 </resources>
