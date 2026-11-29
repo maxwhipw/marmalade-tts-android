@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- #268: see values/strings_upgrade.xml. DRAFT strings are marked; they follow the English after Max's sign-off. -->
+<resources>
+    <string name="upgrade_notice_title">Mise à jour majeure de Marmalade TTS</string>
+    <string name="upgrade_notice_text">Certaines voix ont été remplacées. Touchez pour télécharger votre nouvelle voix et savoir pourquoi.</string>
+    <string name="upgrade_intro_title">Une mise à jour majeure des voix de Marmalade.</string>
+    <string name="upgrade_intro_why">Nous avons remplacé la plupart des anciennes voix. Certaines des personnes qui les ont enregistrées n\'ont pas accepté que leur voix soit synthétisée, et pour d\'autres, nous n\'avons pas pu confirmer qu\'elles l\'avaient accepté.</string>
+    <string name="upgrade_intro_next">Pour continuer à utiliser Marmalade, téléchargez le nouveau moteur vocal, puis choisissez-y une voix.</string>
+    <string name="upgrade_intro_care">Nous veillons désormais davantage à ce que chaque voix de Marmalade soit utilisée avec consentement.</string>
+    <string name="upgrade_done_title">Mise à jour terminée</string>
+    <string name="upgrade_done_text">Certains de vos alias ont peut-être été réglés sur une voix par défaut, s\'ils utilisaient une voix que Marmalade TTS n\'inclut plus. Vous pouvez les vérifier et choisir de nouvelles voix.</string>
+    <string name="upgrade_done_next">Suivant</string>
+    <!-- DRAFT -->
+    <string name="upgrade_intro_screen_reader">Votre lecteur d\'écran garde une ancienne voix pour l\'instant, avec un court rappel parlé toutes les dix minutes. Une prochaine mise à jour la supprimera, alors choisissez une nouvelle voix.</string>
+    <!-- DRAFT -->
+    <string name="upgrade_intro_no_voice">Marmalade ne peut pas parler tant que vous n\'avez pas téléchargé le nouveau moteur et choisi une voix. Les applis qui l\'utilisent non plus.</string>
+    <!-- DRAFT -->
+    <string name="upgrade_intro_video">Regarder une courte vidéo sur cette mise à jour</string>
+    <string name="upgrade_intro_video_hint">S\'ouvre dans YouTube</string>
+    <!-- DRAFT -->
+    <string name="upgrade_voice_step_note">Votre voix par défaut, « %1$s », utilisera la voix choisie.</string>
+    <!-- DRAFT -->
+    <string name="upgrade_voice_step_grace">Votre lecteur d\'écran parlera aussi avec elle, et le rappel s\'arrête.</string>
+</resources>

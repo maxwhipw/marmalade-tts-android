@@ -733,11 +733,13 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
 
   **First voice (#235).** There is no built-in voice: a fresh install
   downloads one in setup. Speak offers no download at all (#270, Max
-  2026-11-27: downloads start only in setup (onboarding, later the upgrade
-  walkthrough), on the Engines tab, or as opted-in automatic updates; #235's
-  first-voice card on Speak, `FirstVoicePrompt`, and its `FirstVoiceDownloads`
-  are gone). Since #267
-  `FirstVoiceNotification` goes to every UPGRADE without a Pocket engine
+  2026-11-27: downloads start only in setup (onboarding, or its upgrader mode
+  in the 1.4.0 upgrade flow, #268), on the Engines tab, or as opted-in
+  automatic updates; #235's first-voice card on Speak, `FirstVoicePrompt`,
+  and its `FirstVoiceDownloads` are gone). An upgrade from before 1.4.0 gets
+  only the 1.4.0 upgrade notice (#268, "Upgrade flow" under Navigation).
+  Since #267 a later upgrade posts `FirstVoiceNotification` when it finds no
+  Pocket engine
   (`FirstVoice.pocketNeeded`; #235's "needs a voice" text with no voice at
   all, else the DRAFT `strings_pocket_notice.xml`), never a fresh install:
   `install/AppUpgrade` records the versionCode each start

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- #268: see values/strings_upgrade.xml. DRAFT strings are marked; they follow the English after Max's sign-off. -->
+<resources>
+    <string name="upgrade_notice_title">Marmalade TTS の大型アップデート</string>
+    <string name="upgrade_notice_text">一部のボイスが置き換えられました。タップして新しいボイスをダウンロードし、理由をご確認ください。</string>
+    <string name="upgrade_intro_title">Marmalade のボイスの大型アップデートです。</string>
+    <string name="upgrade_intro_why">以前のボイスの大半を置き換えました。話者の中には自分の声を合成されることに同意しなかった人がいて、ほかの話者については同意を確認できませんでした。</string>
+    <string name="upgrade_intro_next">Marmalade を引き続き使うには、新しい音声エンジンをダウンロードしてから、その中からボイスを選んでください。</string>
+    <string name="upgrade_intro_care">Marmalade のすべてのボイスが同意のもとで使われるよう、これまで以上に注意を払っています。</string>
+    <string name="upgrade_done_title">アップデートが完了しました</string>
+    <string name="upgrade_done_text">Marmalade TTS に含まれなくなったボイスを使っていたエイリアスは、デフォルトのボイスに設定されている場合があります。確認して新しいボイスを選べます。</string>
+    <string name="upgrade_done_next">次へ</string>
+    <!-- DRAFT -->
+    <string name="upgrade_intro_screen_reader">スクリーンリーダーは当面以前のボイスを使い、10 分ごとに短い音声のお知らせが流れます。今後のアップデートで削除されるので、新しいボイスを選んでください。</string>
+    <!-- DRAFT -->
+    <string name="upgrade_intro_no_voice">新しいエンジンをダウンロードしてボイスを選ぶまで、Marmalade は話せません。Marmalade を使うアプリも同様です。</string>
+    <!-- DRAFT -->
+    <string name="upgrade_intro_video">このアップデートについての短い動画を見る</string>
+    <string name="upgrade_intro_video_hint">YouTube で開きます</string>
+    <!-- DRAFT -->
+    <string name="upgrade_voice_step_note">デフォルトのボイス「%1$s」は、選んだボイスを使います。</string>
+    <!-- DRAFT -->
+    <string name="upgrade_voice_step_grace">スクリーンリーダーもこのボイスで話すようになり、お知らせは止まります。</string>
+</resources>

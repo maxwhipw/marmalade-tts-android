@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- #268: see values/strings_upgrade.xml. DRAFT strings are marked; they follow the English after Max's sign-off. -->
+<resources>
+    <string name="upgrade_notice_title">Aggiornamento importante di Marmalade TTS</string>
+    <string name="upgrade_notice_text">Alcune voci sono state sostituite. Tocca per scaricare la tua nuova voce e scoprire perché.</string>
+    <string name="upgrade_intro_title">Un aggiornamento importante delle voci di Marmalade.</string>
+    <string name="upgrade_intro_why">Abbiamo sostituito la maggior parte delle voci precedenti. Alcune delle persone che le hanno registrate non hanno accettato che la loro voce venisse sintetizzata, e per altre non abbiamo potuto confermare che l\'avessero accettato.</string>
+    <string name="upgrade_intro_next">Per continuare a usare Marmalade, scarica il nuovo motore vocale, poi scegli una delle sue voci.</string>
+    <string name="upgrade_intro_care">Ora facciamo più attenzione perché ogni voce di Marmalade sia usata con il consenso.</string>
+    <string name="upgrade_done_title">Aggiornamento completato</string>
+    <string name="upgrade_done_text">Alcuni dei tuoi alias potrebbero essere stati impostati su una voce predefinita, se usavano una voce che Marmalade TTS non include più. Puoi controllarli e scegliere nuove voci.</string>
+    <string name="upgrade_done_next">Avanti</string>
+    <!-- DRAFT -->
+    <string name="upgrade_intro_screen_reader">Per ora il tuo lettore di schermo mantiene una voce precedente, con un breve promemoria parlato ogni dieci minuti. Un prossimo aggiornamento la rimuoverà, quindi scegli una nuova voce.</string>
+    <!-- DRAFT -->
+    <string name="upgrade_intro_no_voice">Marmalade non può parlare finché non scarichi il nuovo motore e scegli una voce. Nemmeno le app che lo usano.</string>
+    <!-- DRAFT -->
+    <string name="upgrade_intro_video">Guarda un breve video su questo aggiornamento</string>
+    <string name="upgrade_intro_video_hint">Si apre in YouTube</string>
+    <!-- DRAFT -->
+    <string name="upgrade_voice_step_note">La tua voce predefinita, “%1$s”, userà la voce che scegli.</string>
+    <!-- DRAFT -->
+    <string name="upgrade_voice_step_grace">Anche il tuo lettore di schermo parlerà con questa voce, e il promemoria si ferma.</string>
+</resources>

@@ -20,7 +20,11 @@ import app.marmalade.tts.ui.onboarding.formatBytes
 import java.util.Locale
 
 /**
- * The one notification an update posts when the phone has no Pocket engine
+ * The one notification an update posts. An upgrade from before 1.4.0 always
+ * gets the 1.4.0 upgrade notice (#268, Max's approved text, [postUpgradeNotice]):
+ * its tap opens the upgrade intro and downloads nothing, and it replaces the
+ * first-voice and install-Pocket texts below for those upgraders. A later
+ * upgrade posts it when the phone has no Pocket engine
  * ([FirstVoice.pocketNeeded]; #235 posted it only with no voice at all, #267
  * for everyone without Pocket): it reaches someone who never opens the app,
  * such as a TalkBack user whose engine the update removed, or one who still
@@ -28,8 +32,7 @@ import java.util.Locale
  * after an upgrade, never on a fresh install ([AppUpgrade]). It never
  * downloads: a tap opens the app on the Engines tab, where the user picks
  * what to download (#270, Max 2026-11-27: downloads start only in setup, on
- * the Engines tab, or as opted-in automatic updates; once the upgrade
- * walkthrough exists, the tap opens that). It goes once a Pocket engine is
+ * the Engines tab, or as opted-in automatic updates). It goes once a Pocket engine is
  * installed ([cancelForInstalled]). Posted by the first start after the
  * upgrade ([postAfterUpgrade]).
  *
@@ -45,6 +48,9 @@ object FirstVoiceNotification {
     /** The notification's tap: open the Engines tab, download nothing (#270). */
     const val ACTION_OPEN = "app.marmalade.tts.action.FIRST_VOICE_OPEN"
 
+    /** A start through [ENTRY] from the 1.4.0 upgrade notice: open the upgrade intro (#268). */
+    const val EXTRA_OPEN_INTRO = "app.marmalade.tts.extra.OPEN_UPGRADE_INTRO"
+
     /**
      * A non-exported alias of MainActivity: only this app can start it, so a
      * start through it is the notification's tap, never another app's intent.
@@ -54,6 +60,44 @@ object FirstVoiceNotification {
     /** Whether a start of MainActivity is the notification's tap ([ACTION_OPEN] through [ENTRY]): open Engines. */
     fun opensEngines(context: Context, intent: Intent?): Boolean =
         intent?.component == ComponentName(context, ENTRY) && intent.action == ACTION_OPEN
+
+    /** Whether a start of MainActivity is the upgrade notice's tap: only through [ENTRY] (#268). */
+    fun opensIntro(context: Context, intent: Intent?): Boolean =
+        intent?.component == ComponentName(context, ENTRY) && intent.getBooleanExtra(EXTRA_OPEN_INTRO, false)
+
+    /**
+     * The 1.4.0 upgrade notice (#268): Max's approved title and text, no
+     * button; its tap opens the upgrade intro, which leads into setup. For
+     * every upgrade from before 1.4.0, whatever is installed, a screen-reader
+     * grace user too. False when notifications are off for the app.
+     */
+    fun postUpgradeNotice(context: Context, systemLanguage: String?): Boolean {
+        val manager = NotificationManagerCompat.from(context)
+        if (!manager.areNotificationsEnabled()) return false
+        ensureChannel(context)
+        val tap = PendingIntent.getActivity(
+            context,
+            0,
+            Intent().setClassName(context, ENTRY)
+                .putExtra(EXTRA_OPEN_INTRO, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val text = context.getString(R.string.upgrade_notice_text)
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_marmalade)
+            .setContentTitle(context.getString(R.string.upgrade_notice_title))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(tap)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .build()
+        return notify(manager, notification).also { posted ->
+            // An app's request for the phone's language moments later doesn't replace it.
+            if (posted) lastMissing = FirstVoice.engineFor(systemLanguage).name to System.currentTimeMillis()
+        }
+    }
 
     /**
      * Post the notification when no Pocket engine is [installed]; false when
@@ -155,7 +199,11 @@ object FirstVoiceNotification {
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
             .build()
-        return try {
+        return notify(manager, notification)
+    }
+
+    private fun notify(manager: NotificationManagerCompat, notification: android.app.Notification): Boolean =
+        try {
             manager.notify(NOTIFICATION_ID, notification)
             true
         } catch (e: SecurityException) {
@@ -163,25 +211,31 @@ object FirstVoiceNotification {
             Log.w(TAG, "notification not posted", e)
             false
         }
-    }
 
     fun cancel(context: Context) = NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
 
     /**
      * At start-up, once the grace period's start-up has run: post the
      * notification when this start follows an upgrade whose notice is still
-     * pending ([AppUpgrade.takeNotice]), never on a fresh install. [usable]:
-     * the catalog engines that can speak ([FirstVoice.usableEngines]), asked
-     * only then: every other start skips the disk checks.
+     * pending ([AppUpgrade.takeNotice]), never on a fresh install. An upgrade
+     * from before 1.4.0 ([AppUpgrade.introPending]) gets the upgrade notice
+     * ([postUpgradeNotice], #268) and nothing else. [usable]: the catalog
+     * engines that can speak ([FirstVoice.usableEngines]), asked only for a
+     * later upgrade: every other start skips the disk checks.
      */
     suspend fun postAfterUpgrade(context: Context, usable: suspend () -> Set<String>): Boolean {
         if (!AppUpgrade.noticePending(context.filesDir)) return false
+        val systemLanguage = android.os.LocaleList.getDefault()[0]?.language
+        if (AppUpgrade.introPending(context.filesDir)) {
+            if (!AppUpgrade.takeNotice(context.filesDir)) return false
+            return postUpgradeNotice(context, systemLanguage).also { Log.i(TAG, "after the upgrade to 1.4.0: posted=$it") }
+        }
         val engines = usable()
         if (!AppUpgrade.takeNotice(context.filesDir)) return false
         val posted = postIfNeeded(
             context,
             installed = { it in engines },
-            systemLanguage = android.os.LocaleList.getDefault()[0]?.language,
+            systemLanguage = systemLanguage,
             // A screen-reader grace user still speaks with Kitten or Siwis.
             speaksWithoutPocket = ScreenReaderGrace.read(context.filesDir)?.isNotEmpty() == true,
         )

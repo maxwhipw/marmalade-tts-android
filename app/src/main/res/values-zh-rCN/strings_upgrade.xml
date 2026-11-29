@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- #268: see values/strings_upgrade.xml. DRAFT strings are marked; they follow the English after Max's sign-off. -->
+<resources>
+    <string name="upgrade_notice_title">Marmalade TTS 重大更新</string>
+    <string name="upgrade_notice_text">部分语音已被替换。点按即可下载你的新语音并了解原因。</string>
+    <string name="upgrade_intro_title">Marmalade 语音的一次重大更新。</string>
+    <string name="upgrade_intro_why">我们替换了大部分旧语音。其中一些语音的说话人不同意将自己的声音用于合成，另一些则无法确认他们是否同意。</string>
+    <string name="upgrade_intro_next">要继续使用 Marmalade，请下载新的语音引擎，然后从中选择一个语音。</string>
+    <string name="upgrade_intro_care">我们现在更加用心，确保 Marmalade 中的每个语音都在获得同意的前提下使用。</string>
+    <string name="upgrade_done_title">更新已完成</string>
+    <string name="upgrade_done_text">如果你的某些别名使用了 Marmalade TTS 不再包含的语音，它们可能已被设为默认语音。你可以查看它们并选择新的语音。</string>
+    <string name="upgrade_done_next">下一步</string>
+    <!-- DRAFT -->
+    <string name="upgrade_intro_screen_reader">你的屏幕阅读器暂时保留一个旧语音，每十分钟会有一次简短的语音提醒。之后的更新会将其移除，所以请选择一个新语音。</string>
+    <!-- DRAFT -->
+    <string name="upgrade_intro_no_voice">在你下载新引擎并选择语音之前，Marmalade 无法朗读，使用它的应用也不能。</string>
+    <!-- DRAFT -->
+    <string name="upgrade_intro_video">观看关于此次更新的短视频</string>
+    <string name="upgrade_intro_video_hint">在 YouTube 中打开</string>
+    <!-- DRAFT -->
+    <string name="upgrade_voice_step_note">你的默认语音“%1$s”将使用你选择的语音。</string>
+    <!-- DRAFT -->
+    <string name="upgrade_voice_step_grace">你的屏幕阅读器也会使用这个语音朗读，提醒随之停止。</string>
+</resources>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- #268: see values/strings_upgrade.xml. DRAFT strings are marked; they follow the English after Max's sign-off. -->
+<resources>
+    <string name="upgrade_notice_title">Marmalade TTS का बड़ा अपडेट</string>
+    <string name="upgrade_notice_text">कुछ आवाज़ें बदल दी गई हैं। अपनी नई आवाज़ डाउनलोड करने और वजह जानने के लिए टैप करें।</string>
+    <string name="upgrade_intro_title">Marmalade की आवाज़ों में एक बड़ा अपडेट।</string>
+    <string name="upgrade_intro_why">हमने ज़्यादातर पुरानी आवाज़ें बदल दी हैं। उनमें से कुछ के वक्ता अपनी आवाज़ को सिंथेसाइज़ किए जाने के लिए सहमत नहीं थे, और बाकियों के लिए हम पुष्टि नहीं कर सके कि वे सहमत थे।</string>
+    <string name="upgrade_intro_next">Marmalade का इस्तेमाल जारी रखने के लिए, नया वॉइस इंजन डाउनलोड करें, फिर उसमें से एक आवाज़ चुनें।</string>
+    <string name="upgrade_intro_care">अब हम और ज़्यादा ध्यान रख रहे हैं कि Marmalade की हर आवाज़ सहमति से इस्तेमाल हो।</string>
+    <string name="upgrade_done_title">अपडेट पूरा हुआ</string>
+    <string name="upgrade_done_text">अगर आपके कुछ उपनाम ऐसी आवाज़ इस्तेमाल करते थे जो Marmalade TTS में अब नहीं है, तो हो सकता है कि उन्हें एक डिफ़ॉल्ट आवाज़ पर सेट कर दिया गया हो। आप उन्हें देखकर नई आवाज़ें चुन सकते हैं।</string>
+    <string name="upgrade_done_next">आगे</string>
+    <!-- DRAFT -->
+    <string name="upgrade_intro_screen_reader">आपका स्क्रीन रीडर अभी एक पुरानी आवाज़ रखता है, और हर दस मिनट में एक छोटा बोला गया रिमाइंडर आता है। एक आगे का अपडेट इसे हटा देगा, इसलिए कृपया एक नई आवाज़ चुनें।</string>
+    <!-- DRAFT -->
+    <string name="upgrade_intro_no_voice">जब तक आप नया इंजन डाउनलोड करके एक आवाज़ नहीं चुनते, Marmalade बोल नहीं सकता। उसे इस्तेमाल करने वाले ऐप भी नहीं।</string>
+    <!-- DRAFT -->
+    <string name="upgrade_intro_video">इस अपडेट के बारे में एक छोटा वीडियो देखें</string>
+    <string name="upgrade_intro_video_hint">YouTube में खुलता है</string>
+    <!-- DRAFT -->
+    <string name="upgrade_voice_step_note">आपकी डिफ़ॉल्ट आवाज़, “%1$s”, आपकी चुनी हुई आवाज़ इस्तेमाल करेगी।</string>
+    <!-- DRAFT -->
+    <string name="upgrade_voice_step_grace">आपका स्क्रीन रीडर भी इसी आवाज़ में बोलेगा, और रिमाइंडर बंद हो जाएगा।</string>
+</resources>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- #268: see values/strings_upgrade.xml. DRAFT strings are marked; they follow the English after Max's sign-off. -->
+<resources>
+    <string name="upgrade_notice_title">Grande atualização do Marmalade TTS</string>
+    <string name="upgrade_notice_text">Algumas vozes foram substituídas. Toque para baixar sua nova voz e saber por quê.</string>
+    <string name="upgrade_intro_title">Uma grande atualização nas vozes do Marmalade.</string>
+    <string name="upgrade_intro_why">Substituímos a maioria das vozes antigas. Algumas das pessoas que as gravaram não concordaram em ter a voz sintetizada, e para outras não conseguimos confirmar que tinham concordado.</string>
+    <string name="upgrade_intro_next">Para continuar usando o Marmalade, baixe o novo motor de voz e depois escolha uma voz dele.</string>
+    <string name="upgrade_intro_care">Agora estamos tomando mais cuidado para que toda voz do Marmalade seja usada com consentimento.</string>
+    <string name="upgrade_done_title">Atualização concluída</string>
+    <string name="upgrade_done_text">Alguns dos seus apelidos podem ter sido definidos para uma voz padrão, se usavam uma voz que o Marmalade TTS não inclui mais. Você pode revisá-los e escolher novas vozes.</string>
+    <string name="upgrade_done_next">Próximo</string>
+    <!-- DRAFT -->
+    <string name="upgrade_intro_screen_reader">Seu leitor de tela mantém uma voz antiga por enquanto, com um breve lembrete falado a cada dez minutos. Uma próxima atualização vai removê-la, então escolha uma nova voz.</string>
+    <!-- DRAFT -->
+    <string name="upgrade_intro_no_voice">O Marmalade não consegue falar até você baixar o novo motor e escolher uma voz. Nem os apps que o usam.</string>
+    <!-- DRAFT -->
+    <string name="upgrade_intro_video">Assista a um vídeo curto sobre esta atualização</string>
+    <string name="upgrade_intro_video_hint">Abre no YouTube</string>
+    <!-- DRAFT -->
+    <string name="upgrade_voice_step_note">Sua voz padrão, “%1$s”, vai usar a voz que você escolher.</string>
+    <!-- DRAFT -->
+    <string name="upgrade_voice_step_grace">Seu leitor de tela também vai falar com ela, e o lembrete para.</string>
+</resources>

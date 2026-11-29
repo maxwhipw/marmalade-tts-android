@@ -13,6 +13,7 @@ import app.marmalade.tts.install.AppUpgrade
 import app.marmalade.tts.install.VoicePackCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -97,6 +98,31 @@ class FirstVoiceNotificationTest {
         assertFalse(FirstVoiceNotification.postAfterUpgrade(context) { setOf(PocketVoiceCatalog.ENGINE) })
         assertFalse(AppUpgrade.takeNotice(files))
         assertTrue(shadowOf(manager).allNotifications.isEmpty())
+    }
+
+    @Test
+    fun `an upgrade from before 1_4_0 gets the upgrade notice only, which opens the intro and downloads nothing (#268)`() = kotlinx.coroutines.test.runTest {
+        val files = context.filesDir
+        java.io.File(files, AppUpgrade.VERSION_FILE).writeText("10030044")
+        AppUpgrade.recordStart(files, 10040000, hadDatabase = true)
+        // Whatever is installed (a Pocket engine, a grace user's Kitten): the engines aren't even checked.
+        assertTrue(FirstVoiceNotification.postAfterUpgrade(context) { error("checked the engines") })
+        val notification = shadowOf(manager).allNotifications.single()
+        assertEquals("Marmalade TTS major update", shadowOf(notification).contentTitle)
+        assertEquals("Some voices were replaced. Tap to download your new voice and see why.", shadowOf(notification).contentText)
+        // No Download button: the first-voice and install-Pocket texts never go to these upgraders.
+        assertNull(notification.actions)
+        val tap = shadowOf(notification.contentIntent).savedIntent
+        assertEquals(ComponentName(context, FirstVoiceNotification.ENTRY), tap.component)
+        assertTrue(FirstVoiceNotification.opensIntro(context, tap))
+        assertFalse(FirstVoiceNotification.opensEngines(context, tap))
+        // Once per upgrade.
+        FirstVoiceNotification.cancel(context)
+        assertFalse(FirstVoiceNotification.postAfterUpgrade(context) { emptySet() })
+        // Only our private entry opens the intro: MainActivity is exported.
+        val foreign = Intent().setClassName(context, MainActivity::class.java.name).putExtra(FirstVoiceNotification.EXTRA_OPEN_INTRO, true)
+        assertFalse(FirstVoiceNotification.opensIntro(context, foreign))
+        AppUpgrade.clearIntro(files)
     }
 
     @Test
