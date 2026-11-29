@@ -676,8 +676,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     `PocketEngine.voiceToRender` also maps a retired key itself
     (`PocketVoiceCatalog.liveVoiceKey`).
   - **No per-voice replacement table** (#269, Max 2026-11-27): most
-    upgraders must download new Pocket engines anyway, so the upgrade
-    walkthrough (#268) is where people re-pick. Every Kokoro and Kitten voice
+    upgraders must download new Pocket engines anyway, so the 1.4.0 upgrade
+    flow (#268, "Upgrade flow" under Navigation) is where people re-pick;
+    these fallbacks still run at the update (Max 2026-11-28 9:25 PM: aliases
+    on a removed voice fall back to a default voice, reviewed afterwards). Every Kokoro and Kitten voice
     goes by one rule, `genderRetirement(engine, gender)` (`RetiredEngines.kt`):
     the Pocket engine of its language, that engine's first voice of its gender
     (`PocketLanguages.fallbackKeysFor(...).first()`), else its default. English
@@ -3198,7 +3200,8 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   `AppRoot` over the Speak route only, while `AppRootViewModel.showWhatsNew`.
   The notes are `WhatsNew.CURRENT_NOTES` (a `Notes(version, title string,
   items array)`), **`null` for a release without notes** (#273; 1.4.0 is one:
-  its upgrade walkthrough #268 is the what's-new surface): then nothing pops
+  its upgrade intro and "Update completed" screens, #268, are the what's-new
+  surface): then nothing pops
   up, nothing is recorded and the Settings row is hidden. The rule is
   `ui/whatsnew/WhatsNew.decide`, run once per process when
   `AppRootViewModel` is created: no notes → nothing; stored

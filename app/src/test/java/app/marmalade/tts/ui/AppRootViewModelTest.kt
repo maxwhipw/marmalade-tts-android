@@ -112,4 +112,27 @@ class AppRootViewModelTest {
         assertEquals(WhatsNew.CURRENT_NOTES, vm.whatsNewNotes)
         assertFalse("1.4.0 has no notes", vm.showWhatsNew.value)
     }
+
+    // -- the 1.4.0 upgrade flow (#268) -----------------------------------------
+
+    @Test
+    fun theUpgradeFlowOpensWhileTheIntroIsDue_andUpdateCompletedClearsTheVoicesChangedCard() = runTest {
+        val settings = FakeSettings(initialId = "x", initialOnboarded = true)
+        settings.addRetiredVoiceMoves(listOf(app.marmalade.tts.data.RetiredVoiceMove("Mary", "a:mary", "a:kathleen")))
+        val vm = AppRootViewModel(settings, whatsNewNotes = null, introPending = { true })
+        assertTrue(vm.upgradeFlow.value)
+
+        vm.finishUpgradeFlow()
+
+        assertFalse(vm.upgradeFlow.value)
+        assertTrue("the card is only for someone who left setup unfinished", settings.retiredVoiceMoves.first().isEmpty())
+    }
+
+    @Test
+    fun theUpgradeNoticeOpensTheFlowEvenWhenTheIntroIsNoLongerDue() = runTest {
+        val vm = AppRootViewModel(FakeSettings(initialId = "x"), whatsNewNotes = null, introPending = { false })
+        assertFalse(vm.upgradeFlow.value)
+        vm.openUpgradeFlow()
+        assertTrue(vm.upgradeFlow.value)
+    }
 }
