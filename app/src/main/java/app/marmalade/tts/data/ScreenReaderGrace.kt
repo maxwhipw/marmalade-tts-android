@@ -206,6 +206,19 @@ object ScreenReaderGrace {
     fun siwisPhonemization(language: String): String? =
         if (language == "fr" || language !in SIWIS_LANGUAGES) null else LangDetector.espeakCodeFor(language, null)
 
+    /**
+     * The name 1.3.4 showed for a grace engine (its `EngineCatalog` entry's),
+     * null for any other. They are in no catalog now, so without it a kept
+     * voice's label on Speak and Aliases, which TalkBack reads, showed the raw
+     * engine id (#278).
+     */
+    fun engineDisplayName(engine: String): String? = when (engine) {
+        KittenDirectVoiceCatalog.ENGINE -> "Kitten TTS Nano"
+        KokoroDirectVoiceCatalog.ENGINE -> "Kokoro"
+        KokoroGermanVoiceCatalog.ENGINE -> "Kokoro German"
+        else -> null
+    }
+
     /** True for a voice of one of the grace engines ([enginesFor] [siwisCleared]). */
     fun isGraceEngineVoice(voiceId: String, siwisCleared: Boolean = SIWIS_CLEARED): Boolean =
         engineOf(voiceId) in enginesFor(siwisCleared)

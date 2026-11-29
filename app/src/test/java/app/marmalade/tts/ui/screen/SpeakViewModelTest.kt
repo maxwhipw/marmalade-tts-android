@@ -5,7 +5,10 @@ import app.marmalade.tts.audio.EffectChain
 import app.marmalade.tts.audio.SpeechPlayer
 import app.marmalade.tts.audio.SynthesizerException
 import app.marmalade.tts.data.BuiltinEffects
+import app.marmalade.tts.data.KittenDirectVoiceCatalog
+import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.data.db.VoiceMetaDao
@@ -528,6 +531,25 @@ class SpeakViewModelTest {
         vm.speak()
 
         assertEquals(PlaybackState.ModelMissing, vm.playbackState.value)
+    }
+
+    @Test
+    fun personas_graceVoicesShowTheir134Names() = runTest {
+        // #278: the Speak voice row and its alias sheet showed a grace user's
+        // kept voices as "kokoro-direct-v1_0 · Ff_siwis" (TalkBack read it).
+        fun alias(id: String, engine: String, voiceId: String) =
+            VoiceAlias(id = id, name = id, engine = engine, voiceId = voiceId, speed = 1.0f, effectPreset = "NONE", createdAt = 0L)
+        val vm = newViewModel(
+            aliases = listOf(
+                alias("Heart", KokoroDirectVoiceCatalog.ENGINE, ScreenReaderGrace.SIWIS),
+                alias("Reader", KittenDirectVoiceCatalog.ENGINE, KittenDirectVoiceCatalog.voiceId("Rosie")),
+            ),
+        )
+        val personas = vm.personas.first { it.size == 2 }
+        assertEquals(
+            mapOf("Heart" to "Kokoro · Siwis", "Reader" to "Kitten TTS Nano · Rosie"),
+            personas.associate { it.name to it.subtitle },
+        )
     }
 
     // -- helpers ---------------------------------------------------------------

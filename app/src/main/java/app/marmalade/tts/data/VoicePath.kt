@@ -83,10 +83,13 @@ class VoicePathResolver @Inject constructor(
         // The id's voice key is machinery-facing (`am_adam`, `javert`) —
         // show the human form the picker uses instead.
         val engineLabel = EngineCatalog.byName(engineName)?.displayName
+            ?: ScreenReaderGrace.engineDisplayName(engineName)
             ?: BuildTypeEngines.displayName(engineName)
             ?: engineName
         val voiceKey = voiceId.substringAfterLast(':', voiceId)
         val voiceLabel = when (engineName) {
+            // A grace user's kept Kokoro voice (#278): "Siwis", not "Ff_siwis".
+            KokoroDirectVoiceCatalog.ENGINE -> KokoroDirectVoiceCatalog.bareName(voiceKey)
             // A VITS voice key is a pack id, optionally `#<sid>` — capitalizing
             // it would read "Kk-issai-high#1". Use the catalog's curated name,
             // falling back to the raw key for a pack the build no longer ships.

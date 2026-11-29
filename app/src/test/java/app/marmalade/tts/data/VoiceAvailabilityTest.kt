@@ -256,6 +256,21 @@ class VoiceAvailabilityTest {
         assertEquals(all, all.pickableVoices(assets, showDeveloper = true, flavor = "fdroid"))
     }
 
+    @Test
+    fun aGraceUsersKeptVoicesAreNeverPickable() {
+        // #266/#274: a screen-reader grace user's Kitten, Kokoro (Siwis) and
+        // Kokoro German voices keep speaking, but no picker offers them, even
+        // with their engines on disk and developer mode on. #278 changed only
+        // how an already-kept voice is named.
+        val graceVoices = KittenDirectVoiceCatalog.voices + KokoroDirectVoiceCatalog.voices + KokoroGermanVoiceCatalog.voices
+        val assets = InstalledVoiceAssets(engines = ScreenReaderGrace.enginesFor(siwisCleared = true).toSet() + de, packs = emptySet())
+        for (flavor in listOf("fdroid", "play")) {
+            for (showDeveloper in listOf(false, true)) {
+                assertEquals(listOf(german), (graceVoices + german).pickableVoices(assets, showDeveloper, flavor))
+            }
+        }
+    }
+
     // -- Pocket rows Room still holds after an upgrade ------------------------
 
     @Test

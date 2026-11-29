@@ -144,4 +144,28 @@ class VoicePathTest {
             assertFalse("'$shown' leaks a raw id separator", shown.contains(":"))
         }
     }
+
+    @Test
+    fun `a screen-reader grace user's kept voices show their 1_3_4 names, not raw ids`() {
+        // #278: Kitten, Kokoro and Kokoro German are in no EngineCatalog in
+        // 1.4.0, so Speak and Aliases showed "kokoro-direct-v1_0 · Ff_siwis",
+        // and TalkBack read it aloud to the very users the grace period is for.
+        assertEquals("Kokoro · Siwis", resolver.resolve(ScreenReaderGrace.SIWIS, KokoroDirectVoiceCatalog.ENGINE).summary)
+        assertEquals("Kitten TTS Nano · Rosie", resolver.resolve(KittenDirectVoiceCatalog.voiceId("Rosie"), KittenDirectVoiceCatalog.ENGINE).summary)
+        assertEquals(
+            "Kokoro German · Thorsten",
+            resolver.resolve(KokoroGermanVoiceCatalog.DEFAULT_VOICE_ID, KokoroGermanVoiceCatalog.ENGINE).summary,
+        )
+        // The alias editor's Voice row shows the collapsed engine name.
+        assertEquals("Kokoro", resolver.resolve(ScreenReaderGrace.SIWIS, KokoroDirectVoiceCatalog.ENGINE).collapsed)
+        // Every voice a grace engine can keep: no engine key, no raw voice key.
+        val graceVoices = KittenDirectVoiceCatalog.voices + KokoroDirectVoiceCatalog.voices + KokoroGermanVoiceCatalog.voices
+        for (voice in graceVoices) {
+            val path = resolver.resolve(voice.id, voice.engine)
+            for (shown in listOf(path.source, path.voice, path.summary, path.collapsed)) {
+                assertFalse("'$shown' leaks the engine id", shown.contains(voice.engine))
+                assertFalse("'$shown' leaks a raw id separator", shown.contains(":") || shown.contains("_"))
+            }
+        }
+    }
 }
