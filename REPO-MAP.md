@@ -3148,6 +3148,37 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   on disk, whose progress step would list rows that never start), and
   SystemDefault skips the notification step below Android 13
   (`asksNotifications`), which would otherwise move straight back on.
+  **Upgrader mode (#268)**: `startUpgrade(missing, onVoiceChosen)`, called by
+  the upgrade flow, opens on EnginePick (the intro stands in for Welcome);
+  the permission steps go through `goPast`/`permissionStepAfter`, which show
+  only the `missing` ones (`missingPermissionSteps`: battery exemption not
+  granted, POST_NOTIFICATIONS not granted on 13+, Marmalade not the system
+  TTS engine) and Back skips the unshown ones (`permissionStepBefore`); the
+  voice step preselects the default alias's current voice and its line
+  (`upgrade_voice_step_note`) names that alias; `useVoice` points the
+  existing primary alias (else the first) at the pick, keeping id, name,
+  speed, effect and routes, and sets the default voice, creating an alias
+  only when there is none; the end is `upgradeComplete` (onboarded set, no
+  alias required), and the system-voice step's Finish goes there too
+  (`finishSetup`). The engine step and installer are onboarding's own.
+- **Upgrade flow (#268, `ui/upgrade/UpgradeFlow.kt`, lab
+  `docs/design/upgrade-walkthrough-lab.html`)**: intro → setup in upgrader
+  mode → "Update completed" → Next opens the Aliases tab (`AppRoot`'s
+  `openAliases`). Shown by `AppRoot` over everything, onboarding included,
+  while `AppRootViewModel.upgradeFlow`: on at creation while
+  `AppUpgrade.introPending` (an upgrade from before 1.4.0, set by
+  `recordStart`; cleared when the upgrader chooses a voice, so every launch
+  until then opens it again), and when the upgrade notice is tapped
+  (`FirstVoiceNotification.opensIntro`: only through the non-exported
+  `FirstVoiceEntry` with `EXTRA_OPEN_INTRO`; MainActivity →
+  `upgradeIntroRequested`). The notice (`postUpgradeNotice`, Max's approved
+  text, no button) is the only notification such an upgrade posts
+  (`postAfterUpgrade`), whatever is installed. The intro's text is
+  `strings_upgrade.xml` (approved, plus DRAFT screen-reader / no-voice /
+  video / voice-step lines, all 8 locales); a screen-reader grace user
+  (`ScreenReaderGrace.read` not empty) gets the screen-reader note instead
+  of "can't speak". The video link is hidden while `UpgradeIntro.VIDEO_URL`
+  is empty. The setup ViewModel has its own key (`upgrade-setup`).
 - `MainActivity.kt` — decides between `OnboardingScreen` and `AppRoot`
   based on `onboarded` flag; sets theme via `MarmaladeTtsTheme`.
 - `ui/SettingsLinks.kt` + `ui/SystemSettings.kt` (#53, ported from

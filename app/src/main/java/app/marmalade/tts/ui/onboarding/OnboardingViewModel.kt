@@ -128,6 +128,13 @@ private const val TAG = "Onboarding"
  */
 internal const val PROBE_WAIT_MS = 20_000L
 
+/** The permission steps after the voice step, in order; an upgrader sees only the missing ones (#268). */
+private val PERMISSION_STEPS = listOf(
+    OnboardingStep.BackgroundUnrestricted,
+    OnboardingStep.NotificationPermission,
+    OnboardingStep.SystemDefault,
+)
+
 /** The onboarding flow's steps, in order. */
 enum class OnboardingStep {
     /** Welcome screen — mascot + pitch + "Get started" CTA. */
@@ -473,10 +480,124 @@ class OnboardingViewModel internal constructor(
                 voiceStepFrom = OnboardingStep.Installing
                 OnboardingStep.ChooseVoice
             }
-            OnboardingStep.ChooseVoice -> OnboardingStep.BackgroundUnrestricted
-            OnboardingStep.BackgroundUnrestricted -> OnboardingStep.NotificationPermission
-            OnboardingStep.NotificationPermission -> OnboardingStep.SystemDefault
+            OnboardingStep.ChooseVoice,
+            OnboardingStep.BackgroundUnrestricted,
+            OnboardingStep.NotificationPermission,
+            -> return goPast(_step.value)
             OnboardingStep.SystemDefault -> OnboardingStep.SystemDefault
+        }
+    }
+
+    // -- upgrader mode (#268) ---------------------------------------------------
+
+    /**
+     * Setup for someone upgrading from before 1.4.0 (#268, Max 2026-11-28): the
+     * upgrade intro stands in for Welcome, so setup opens on the engine step;
+     * the battery, notification and system-voice steps show only when that one
+     * is still missing ([upgradeMissing]); "Use …" points their existing
+     * default alias at the voice instead of adding one ([useVoice]); and the
+     * end is [upgradeComplete] rather than the system-voice step's Finish.
+     */
+    private var upgrader = false
+
+    /** In upgrader mode ([startUpgrade]); a ViewModel rebuilt after process death isn't, until started again. */
+    val isUpgrader: Boolean get() = upgrader
+
+    /** The permission steps an upgrader still needs, from [startUpgrade]. */
+    private var upgradeMissing: Set<OnboardingStep> = emptySet()
+
+    /** Called once the upgrader chose a voice ([useVoice]): the intro stops opening by itself. */
+    private var onUpgradeVoiceChosen: () -> Unit = {}
+
+    /** An upgrader's setup is done: the host shows "Update completed". */
+    private val _upgradeComplete = MutableStateFlow(false)
+    val upgradeComplete: StateFlow<Boolean> = _upgradeComplete.asStateFlow()
+
+    /** The upgrader's default alias's name, for the voice step's line (null: none yet, or not an upgrader). */
+    private val _upgradeAliasName = MutableStateFlow<String?>(null)
+    val upgradeAliasName: StateFlow<String?> = _upgradeAliasName.asStateFlow()
+
+    /**
+     * Enter upgrader mode at the engine step. [missing]: which of
+     * [OnboardingStep.BackgroundUnrestricted], [OnboardingStep.NotificationPermission]
+     * and [OnboardingStep.SystemDefault] the phone still lacks; the others are
+     * skipped. The voice step preselects the default alias's voice, which it
+     * keeps when the step lists it (a voice 1.4.0 still offers, or the default
+     * voice an alias on a removed one was set to, #269). Again on a second
+     * entry (the notification tapped later): back to the engine step.
+     */
+    fun startUpgrade(missing: Set<OnboardingStep>, onVoiceChosen: () -> Unit) {
+        upgrader = true
+        upgradeMissing = missing intersect PERMISSION_STEPS.toSet()
+        onUpgradeVoiceChosen = onVoiceChosen
+        _upgradeComplete.value = false
+        _withoutVoice.value = false
+        _step.value = OnboardingStep.EnginePick
+        viewModelScope.launch {
+            val primary = upgradeAlias() ?: return@launch
+            _upgradeAliasName.value = primary.name
+            if (_pickedVoiceId.value == null) _pickedVoiceId.value = primary.voiceId
+        }
+    }
+
+    /** The alias the upgrader's pick re-points: the primary, else the first (1.3.x self-healed the same way). */
+    private suspend fun upgradeAlias(): VoiceAlias? =
+        settings.primaryAliasId.first()?.let { aliasDao.findById(it) } ?: aliasDao.getAll().first().firstOrNull()
+
+    /**
+     * The permission step after [step], or null when setup is done: every one
+     * for a new user (the system-voice step's Finish ends it), only the
+     * missing ones for an upgrader.
+     */
+    private fun permissionStepAfter(step: OnboardingStep): OnboardingStep? {
+        val rest = PERMISSION_STEPS.drop(PERMISSION_STEPS.indexOf(step) + 1)
+        return if (upgrader) rest.firstOrNull { it in upgradeMissing } else rest.firstOrNull()
+    }
+
+    /**
+     * The permission step Back returns to from [step]: the previous one shown
+     * (an upgrader's missing ones; below Android 13 the notification step
+     * moves straight on, so never that one), else null for the voice step's.
+     */
+    private fun permissionStepBefore(step: OnboardingStep): OnboardingStep? =
+        PERMISSION_STEPS.take(PERMISSION_STEPS.indexOf(step)).lastOrNull {
+            (!upgrader || it in upgradeMissing) && (it != OnboardingStep.NotificationPermission || asksNotifications)
+        }
+
+    /** Move on from [step] to the next permission step, or end an upgrader's setup. */
+    private fun goPast(step: OnboardingStep) {
+        val next = permissionStepAfter(step)
+        if (next != null) {
+            _step.value = next
+        } else if (upgrader) {
+            completeUpgrade()
+        }
+    }
+
+    /**
+     * The upgrader is through: onboarded (they were, unless 1.3.x setup was
+     * left unfinished), the primary self-healed like [finish]. Unlike
+     * [finish], no alias is required: an upgrader may have had none, and the
+     * alias [useVoice] just saved may not have reached [aliasCreated] yet.
+     */
+    /**
+     * The system-voice step's Finish: true when the host should leave setup
+     * now ([finish] flipped onboarded). An upgrader's setup ends through
+     * [upgradeComplete] instead, so the host shows "Update completed".
+     */
+    fun finishSetup(): Boolean {
+        if (!upgrader) return finish()
+        completeUpgrade()
+        return false
+    }
+
+    private fun completeUpgrade() {
+        viewModelScope.launch {
+            if (settings.primaryAliasId.first() == null) {
+                aliasDao.getAll().first().firstOrNull()?.let { settings.setPrimaryAliasId(it.id) }
+            }
+            settings.setOnboarded(true)
+            _upgradeComplete.value = true
         }
     }
 
@@ -498,20 +619,19 @@ class OnboardingViewModel internal constructor(
                 OnboardingStep.EnginePick
             }
             OnboardingStep.ChooseVoice -> voiceStepFrom
-            // Back to where the user skipped from: they may download after all.
-            OnboardingStep.BackgroundUnrestricted -> if (_withoutVoice.value) {
-                _withoutVoice.value = false
-                leftWithoutVoiceFrom
-            } else {
-                OnboardingStep.ChooseVoice
-            }
-            OnboardingStep.NotificationPermission -> OnboardingStep.BackgroundUnrestricted
-            OnboardingStep.SystemDefault -> if (asksNotifications) {
-                OnboardingStep.NotificationPermission
-            } else {
-                OnboardingStep.BackgroundUnrestricted
-            }
+            OnboardingStep.BackgroundUnrestricted,
+            OnboardingStep.NotificationPermission,
+            OnboardingStep.SystemDefault,
+            -> permissionStepBefore(_step.value) ?: backToVoice()
         }
+    }
+
+    /** Back from the first permission step: to where the user skipped from (they may download after all), else the voice step. */
+    private fun backToVoice(): OnboardingStep = if (_withoutVoice.value) {
+        _withoutVoice.value = false
+        leftWithoutVoiceFrom
+    } else {
+        OnboardingStep.ChooseVoice
     }
 
     /**
@@ -610,11 +730,11 @@ class OnboardingViewModel internal constructor(
      */
     fun continueWithoutVoice() {
         // Already past (a second tap while the step leaves): keep where it left from.
-        if (_step.value == OnboardingStep.BackgroundUnrestricted) return
+        if (_step.value in PERMISSION_STEPS || _upgradeComplete.value) return
         stopPreview()
         leftWithoutVoiceFrom = _step.value
         _withoutVoice.value = true
-        _step.value = OnboardingStep.BackgroundUnrestricted
+        goPast(_step.value)
     }
 
     /**
@@ -830,25 +950,37 @@ class OnboardingViewModel internal constructor(
         stopPreview()
         viewModelScope.launch {
             try {
-                val name = aliasNameFor(voice)
-                // Reuse the id if an alias by this name already exists (Back,
-                // then Use again), so it is edited rather than duplicated.
-                // Names are unique; ids are what routing points at.
-                val aliasId = aliasDao.findByName(name)?.id ?: VoiceAlias.newId()
-                aliasDao.upsert(
-                    VoiceAlias(
-                        name = name,
-                        engine = voice.engine,
-                        voiceId = voice.id,
-                        speed = 1.0f,
-                        effectPreset = EffectPreset.NONE.name,
-                        createdAt = now(),
-                        id = aliasId,
-                    ),
-                )
-                settings.setPrimaryAliasId(aliasId)
+                val existing = if (upgrader) upgradeAlias() else null
+                if (existing != null) {
+                    // An upgrader (#268): their default alias takes the voice and
+                    // keeps its id, name, speed, effect and per-app routes (routes
+                    // point at the id). The default voice follows the pick.
+                    aliasDao.upsert(existing.copy(engine = voice.engine, voiceId = voice.id))
+                    settings.setPrimaryAliasId(existing.id)
+                    settings.setDefaultVoiceId(voice.id)
+                } else {
+                    val name = aliasNameFor(voice)
+                    // Reuse the id if an alias by this name already exists (Back,
+                    // then Use again), so it is edited rather than duplicated.
+                    // Names are unique; ids are what routing points at.
+                    val aliasId = aliasDao.findByName(name)?.id ?: VoiceAlias.newId()
+                    aliasDao.upsert(
+                        VoiceAlias(
+                            name = name,
+                            engine = voice.engine,
+                            voiceId = voice.id,
+                            speed = 1.0f,
+                            effectPreset = EffectPreset.NONE.name,
+                            createdAt = now(),
+                            id = aliasId,
+                        ),
+                    )
+                    settings.setPrimaryAliasId(aliasId)
+                    if (upgrader) settings.setDefaultVoiceId(voice.id)
+                }
+                if (upgrader) onUpgradeVoiceChosen()
                 _withoutVoice.value = false
-                _step.value = OnboardingStep.BackgroundUnrestricted
+                goPast(OnboardingStep.ChooseVoice)
             } finally {
                 savingVoice = false
             }
@@ -862,9 +994,7 @@ class OnboardingViewModel internal constructor(
      * just leaves a less-reliable run.
      */
     fun advancePastBackground() {
-        if (_step.value == OnboardingStep.BackgroundUnrestricted) {
-            _step.value = OnboardingStep.NotificationPermission
-        }
+        if (_step.value == OnboardingStep.BackgroundUnrestricted) goPast(OnboardingStep.BackgroundUnrestricted)
     }
 
     /**
@@ -873,9 +1003,7 @@ class OnboardingViewModel internal constructor(
      * Android 12 and below. Declining never blocks onboarding.
      */
     fun advancePastNotifications() {
-        if (_step.value == OnboardingStep.NotificationPermission) {
-            _step.value = OnboardingStep.SystemDefault
-        }
+        if (_step.value == OnboardingStep.NotificationPermission) goPast(OnboardingStep.NotificationPermission)
     }
 
     /**
@@ -894,7 +1022,7 @@ class OnboardingViewModel internal constructor(
                 }
             }
         }
-        _step.value = OnboardingStep.BackgroundUnrestricted
+        goPast(OnboardingStep.ChooseVoice)
         return true
     }
 
