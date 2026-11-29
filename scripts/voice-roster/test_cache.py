@@ -51,6 +51,15 @@ class KeyTest(unittest.TestCase):
         self.assertNotEqual(base, cache.render_key(ident, "e1", "Hello.", 1, 0.7))
         self.assertNotEqual(base, cache.render_key(ident, "e1", "Hello.", 1, 0.3, renderer="999"))
 
+    def test_a_voice_renders_at_its_locked_temperature(self):
+        # #284: a lock above the default is a new take; a 0.3 lock is the same take as no lock, so it re-renders nothing.
+        base = jobs(voices=(LATENT_VOICE,))
+        self.assertEqual({j["temperature"] for j in base}, {P.TEMPERATURE})
+        self.assertEqual([j["key"] for j in jobs(voices=(dict(LATENT_VOICE, temperature=0.3),))], [j["key"] for j in base])
+        lively = jobs(voices=(dict(LATENT_VOICE, temperature=1.0),))
+        self.assertEqual({j["temperature"] for j in lively}, {1.0})
+        self.assertFalse({j["key"] for j in lively} & {j["key"] for j in base})
+
     def test_latent_voice_ignores_its_clip_and_the_encoder(self):
         a = cache.voice_identity(LATENT_VOICE, "enc1")
         b = cache.voice_identity(dict(LATENT_VOICE, clip={"path": "z", "sha256": "d" * 64}), "enc2")

@@ -129,12 +129,12 @@
   "pocket-tts-es:yesid": {
    "file": "pocket-tts-es/yesid.opus",
    "text": "Hola, soy Yesid.",
-   "sha256": "6cf185e63d6b9b57f181b4c37c0fc0722f1690345171436bbee93d0009474120",
-   "durationMs": 1780,
-   "headCutMs": 440,
-   "bytes": 6239,
+   "sha256": "2f387d20dbbb1ad128457dc40f0054b7b6b10756a31272827fee4d28a60a61a9",
+   "durationMs": 2180,
+   "headCutMs": 0,
+   "bytes": 7732,
    "watermark": {
-    "frames": 0.941,
+    "frames": 1.0,
     "bits": 16
    }
   },
@@ -153,12 +153,12 @@
   "pocket-tts-fr:2181": {
    "file": "pocket-tts-fr/2181.opus",
    "text": "Bonjour, voici ma voix.",
-   "sha256": "faf134b5189624b2c08ece95bcb7ecb4e48ca29d0dcf13d6ed892ca4a407bdb0",
-   "durationMs": 1330,
-   "headCutMs": 280,
-   "bytes": 5065,
+   "sha256": "7602c8e9045ca81ac39fb8dbf3c6818924402c399f2b137b1cbbc1c5a3c85dd8",
+   "durationMs": 1380,
+   "headCutMs": 0,
+   "bytes": 5306,
    "watermark": {
-    "frames": 0.922,
+    "frames": 1.0,
     "bits": 16
    }
   },

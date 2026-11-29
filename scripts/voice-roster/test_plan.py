@@ -101,6 +101,19 @@ class VoicesTest(unittest.TestCase):
         self.assertEqual(P.only_voice_keys(f"{head} emptyMap()\n\n    /** next */"), {})
 
 
+class LocksTest(unittest.TestCase):
+    def test_locks_are_the_apps_table(self):
+        # #284: the roster renders each voice at the level the app locks it to.
+        locks = P.locked_temperatures()
+        kt = (P.KOTLIN / P.LOCKS).read_text()
+        self.assertEqual(len(locks), kt.count('" to '))
+        self.assertEqual(locks["youfied"], 1.0)
+        self.assertEqual(locks["2181"], 0.7)
+        self.assertNotIn("alba", locks)
+        self.assertLessEqual(set(locks), set(json.loads((VL / "latents.json").read_text())["voices"]))
+        self.assertLessEqual(set(locks.values()), {0.3, 0.5, 0.7, 1.0})
+
+
 class SentencesTest(unittest.TestCase):
     def test_three_sentences_for_every_engine_language(self):
         s = json.loads((HERE / "sentences.json").read_text())["languages"]

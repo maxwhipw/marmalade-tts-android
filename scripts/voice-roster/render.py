@@ -18,7 +18,8 @@ is (the 100M languages and Small Pocket run the same code there too):
     the window (#207); Japanese ends on its first crossing (#221);
   - the chunk's last 40 ms fade out (PocketChunkFade, #223).
 Not carried over: the app samples with java.util.Random, this with numpy, so a take is the app's in
-distribution, not sample for sample. Temperature 0.3 (the app default) and seed 1 for every request.
+distribution, not sample for sample. Seed 1 for every request, each at its job's temperature: the voice's locked
+level as the app plays it (#284), else 0.3 (the app default).
 
 usage: render.py PLAN CACHE --bundles DIR --latents latents.bin [--threads 6] [--shard i/n] [--route-check]
 DIR holds the downloads unpacked: DIR/<engine root>/bundle.json (pocket-tts-en, ..., pocket-tts-en-small)
@@ -335,12 +336,13 @@ def main():
                 prompts = {v["key"]: eng.prompt(latents[v["key"]])}   # one voice's prompt at a time
             s = sent[(e["lang"], j["sentence"])]
             t0 = time.time()
-            pcm, meta = eng.render(prompts[v["key"]], s["model"], plan["seed"], plan["temperature"])
+            temp = j.get("temperature", plan["temperature"])
+            pcm, meta = eng.render(prompts[v["key"]], s["model"], plan["seed"], temp)
             secs = len(pcm) / SR
             meta.update(key=j["key"], voice=v["key"], engine=e["id"], sentence=j["sentence"], text=s["model"],
                         seconds=round(secs, 2), render_s=round(time.time() - t0, 2),
                         rtf=round((time.time() - t0) / max(secs, 1e-3), 3), seed=plan["seed"],
-                        temperature=plan["temperature"], renderer=cache.RENDERER_VERSION,
+                        temperature=temp, renderer=cache.RENDERER_VERSION,
                         voice_source="latent" if v.get("latent") else "clip+encoder")
             write_wav(out / "renders" / f"{j['key']}.wav", pcm)
             cache.write_atomic(out / "renders" / f"{j['key']}.json", json.dumps(meta, ensure_ascii=False))

@@ -127,6 +127,27 @@ class ClearedVoicesTest {
     }
 
     @Test
+    fun `every offered voice Max picked a level for is locked at it, and only those`() {
+        // #284 (data-curator, 2026-11-29): his shortlist-lab level picks are rulings, 0.3 included. Fifteen of the
+        // 30 offered voices have one (~/labs/_state/shortlist-lab.json, _at 2026-11-23T06:50:56Z; Siwis and d_29da
+        // have picks too but no Pocket voice here); the other fifteen sample at the default.
+        val picks = mapOf(
+            "2181" to 0.7f, "brokenhypocrite" to 0.7f, "cadu" to 0.3f, "dwp" to 0.3f, "erick" to 0.3f,
+            "greggy" to 0.5f, "midlands_bedfordshire_dialect" to 0.3f, "paola" to 0.3f, "robert" to 0.3f,
+            "ronnie" to 0.3f, "sp46" to 0.5f, "ssa150803" to 0.3f, "yesid" to 0.5f, "youfied" to 1.0f,
+            "zerocool" to 0.3f,
+        )
+        assertEquals(picks, PocketVoiceTemperatureData.byVoice)
+        val visible = SharedVoices.engines.filter { SharedVoices.languageOf(it) !in HiddenLanguages.CODES }
+        val offered = visible.flatMap { engine -> SharedVoices.forEngine(engine).map { it.key } }.toSet()
+        assertTrue(offered.containsAll(picks.keys))
+        for (key in offered - picks.keys) {
+            assertEquals(key, PocketTemperature.Choice(PocketTemperature.DEFAULT, PocketTemperature.Source.DEFAULT), PocketTemperature.forVoice(key))
+        }
+        assertEquals(15, (offered - picks.keys).size)
+    }
+
+    @Test
     fun `the seven English picks ship with their latents, trails and locked levels, and the defaults stay`() {
         val levels = mapOf(
             "brokenhypocrite" to 0.7f, "dwp" to 0.3f, "greggy" to 0.5f, "midlands_bedfordshire_dialect" to 0.3f,
@@ -140,8 +161,6 @@ class ClearedVoicesTest {
             assertEquals(key, "records/datasets/kyutai-unmute-voice-donations.md", VoiceLibraryData.consentRecords[key])
             assertEquals(key, PocketTemperature.Choice(levels.getValue(key), PocketTemperature.Source.LOCKED), PocketTemperature.forVoice(key))
         }
-        // Only the seven are locked: every other voice still samples at the default.
-        assertEquals(levels, PocketVoiceTemperatureData.byVoice)
         assertEquals("Robert", SharedVoices.byKey("robert")!!.displayName)   // capitalised until #271 names it
         assertEquals("kathleen", PocketLanguages.fallbackKeysFor(PocketVoiceCatalog.ENGINE, "female").single())
         assertEquals("alba", PocketLanguages.defaultVoiceKeyFor(PocketVoiceCatalog.ENGINE))
