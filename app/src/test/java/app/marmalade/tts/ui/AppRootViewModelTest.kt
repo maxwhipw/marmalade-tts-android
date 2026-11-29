@@ -116,16 +116,18 @@ class AppRootViewModelTest {
     // -- the 1.4.0 upgrade flow (#268) -----------------------------------------
 
     @Test
-    fun theUpgradeFlowOpensWhileTheIntroIsDue_andUpdateCompletedClearsTheVoicesChangedCard() = runTest {
+    fun theUpgradeFlowOpensWhileTheIntroIsDue_andChoosingAVoiceClearsTheVoicesChangedCard() = runTest {
         val settings = FakeSettings(initialId = "x", initialOnboarded = true)
         settings.addRetiredVoiceMoves(listOf(app.marmalade.tts.data.RetiredVoiceMove("Mary", "a:mary", "a:kathleen")))
         val vm = AppRootViewModel(settings, whatsNewNotes = null, introPending = { true })
         assertTrue(vm.upgradeFlow.value)
 
-        vm.finishUpgradeFlow()
+        vm.upgradeVoiceChosen()
+        assertTrue("the flow explains the upgrade's moves: no card for them", settings.retiredVoiceMoves.first().isEmpty())
+        assertTrue("still on screen until Update completed", vm.upgradeFlow.value)
 
+        vm.finishUpgradeFlow()
         assertFalse(vm.upgradeFlow.value)
-        assertTrue("the card is only for someone who left setup unfinished", settings.retiredVoiceMoves.first().isEmpty())
     }
 
     @Test

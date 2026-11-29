@@ -72,7 +72,8 @@ import kotlinx.coroutines.withContext
 //                        Done ("Update completed") ──Next──► the Aliases tab
 //
 // AppRoot shows it while AppRootViewModel.upgradeFlow. Choosing a voice clears
-// AppUpgrade's intro flag; until then every launch opens the intro again (Q5).
+// AppUpgrade's intro flag and the voices-changed card's record (the flow
+// explains the moves); until then every launch opens the intro again (Q5).
 // -----------------------------------------------------------------------------
 
 /** The upgrade flow's constants. */
@@ -103,9 +104,13 @@ internal fun missingPermissionSteps(context: Context): Set<OnboardingStep> = bui
     if (!isDefaultSystemTts(context)) add(OnboardingStep.SystemDefault)
 }
 
-/** The flow, end to end; [onFinished] after "Update completed" → Next (the host opens the alias list). */
+/**
+ * The flow, end to end. [onVoiceChosen] when setup's voice step re-points the
+ * default alias; [onFinished] after "Update completed" → Next (the host opens
+ * the alias list).
+ */
 @Composable
-fun UpgradeFlow(onFinished: () -> Unit) {
+fun UpgradeFlow(onVoiceChosen: () -> Unit, onFinished: () -> Unit) {
     val context = LocalContext.current
     var stage by rememberSaveable { mutableStateOf(Stage.Intro) }
     // Its own key: never the fresh-install wizard's ViewModel.
@@ -117,7 +122,10 @@ fun UpgradeFlow(onFinished: () -> Unit) {
     }
     fun startSetup() {
         val filesDir = context.filesDir
-        setup.startUpgrade(missingPermissionSteps(context), onVoiceChosen = { AppUpgrade.clearIntro(filesDir) })
+        setup.startUpgrade(missingPermissionSteps(context), onVoiceChosen = {
+            AppUpgrade.clearIntro(filesDir)
+            onVoiceChosen()
+        })
     }
     // Rebuilt after process death mid-setup: back into upgrader mode.
     LaunchedEffect(stage) {

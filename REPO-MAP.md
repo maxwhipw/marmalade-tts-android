@@ -3176,11 +3176,13 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   `upgradeIntroRequested`). The notice (`postUpgradeNotice`, Max's approved
   text, no button) is the only notification such an upgrade posts
   (`postAfterUpgrade`), whatever is installed. The intro's text is
-  `strings_upgrade.xml` (approved, plus DRAFT screen-reader / no-voice /
-  video / voice-step lines, all 8 locales); a screen-reader grace user
-  (`ScreenReaderGrace.read` not empty) gets the screen-reader note instead
-  of "can't speak". The video link is hidden while `UpgradeIntro.VIDEO_URL`
-  is empty. The setup ViewModel has its own key (`upgrade-setup`).
+  `strings_upgrade.xml` (all approved, all 8 locales); a screen-reader grace
+  user (`ScreenReaderGrace.read` not empty) also gets the screen-reader note.
+  The video link is hidden while `UpgradeIntro.VIDEO_URL` is empty. The setup
+  ViewModel has its own key (`upgrade-setup`). Choosing the voice
+  (`AppRootViewModel.upgradeVoiceChosen`) also clears `retiredVoiceMoves`, so
+  the voices-changed card never shows for the 1.4.0 upgrade's moves (the
+  flow explains them); it stays for later releases' retirements.
 - `MainActivity.kt` — decides between `OnboardingScreen` and `AppRoot`
   based on `onboarded` flag; sets theme via `MarmaladeTtsTheme`.
 - `ui/SettingsLinks.kt` + `ui/SystemSettings.kt` (#53, ported from

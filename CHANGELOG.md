@@ -161,10 +161,9 @@ research into consented Chinese voices.
   install with no prompt; it reads nothing else about the network.
 
 ### Changed
-- **The voices-changed card shows only to someone who leaves the upgrade's
-  setup unfinished** (#268); "Update completed" tells everyone else. It now
-  reads "Some voices were replaced", with the same general line as that
-  screen instead of one reason per engine, and it is in all eight languages.
+- **The voices-changed card no longer shows after the update from 1.3.x**
+  (#268): the upgrade intro and "Update completed" explain the changed voices
+  instead. It still shows after a later update that moves your voices.
 - **Pocket voices are about equally loud, and louder** (#228, #233). Each
   voice used to keep the level of the recording it was made from, so
   switching voices could jump in volume by up to 17 dB, and a few loud

@@ -67,13 +67,20 @@ class AppRootViewModel internal constructor(
     }
 
     /**
-     * "Update completed" → Next. Its text says what the voices-changed card
-     * would, so the card's record is cleared and the card doesn't show (Q3):
-     * it is only for someone who left setup unfinished.
+     * The upgrader chose a voice. The flow explains the 1.4.0 upgrade's
+     * voice moves itself, so the voices-changed card's record of them is
+     * cleared and the card never shows for them (Max, 2026-11-28); it stays
+     * for later releases' retirements. Until a voice is chosen the intro
+     * comes back on every launch, over everything, so the card can't show
+     * before this either.
      */
+    fun upgradeVoiceChosen() {
+        viewModelScope.launch { settings.clearRetiredVoiceMoves() }
+    }
+
+    /** "Update completed" → Next. */
     fun finishUpgradeFlow() {
         _upgradeFlow.value = false
-        viewModelScope.launch { settings.clearRetiredVoiceMoves() }
     }
 
     val onboarded: Flow<Boolean> = settings.onboarded
