@@ -27,10 +27,14 @@ object VoiceSampleSet {
     const val MANIFEST = "$ASSET_DIR/manifest.json"
 
     /**
-     * Voices that never get a sample, with why; they still preview live. None
-     * today.
+     * Voices that get no sample, with why; they still preview live. #283's
+     * English handles: their sample would say a name ("Hello, I'm Sp46.") that
+     * Max is still picking in #271; render theirs once he has.
      */
-    val EXCLUDED: Map<String, String> = emptyMap()
+    val EXCLUDED: Map<String, String> =
+        listOf("brokenhypocrite", "dwp", "midlands_bedfordshire_dialect", "sp46", "youfied").associate {
+            "${PocketVoiceCatalog.ENGINE}:$it" to "its display name is Max's pick in #271, and the sample says it"
+        }
 
     /**
      * Every voice a regular user is offered in either flavor: no

@@ -1,6 +1,6 @@
 {
  "version": 1,
- "about": "Voice audition samples (#204), rendered by scripts/voice-samples/render.py: each voice's PreviewLines line through the app's own system TTS at the engines' defaults (Pocket temperature 0.3), AudioSeal-marked by the app (0x4D54), edge silence trimmed, Ogg Opus.",
+ "about": "Voice audition samples (#204), rendered by scripts/voice-samples/render.py: each voice's PreviewLines line through the app's own system TTS at the engines' defaults (Pocket at the voice's locked temperature, #232, else 0.3), AudioSeal-marked by the app (0x4D54), edge silence trimmed, Ogg Opus.",
  "trim": {
   "windowMs": 10,
   "floorDbfs": -50,
@@ -42,6 +42,18 @@
     "bits": 16
    }
   },
+  "pocket-tts-en-v2026_04:greggy": {
+   "file": "pocket-tts-en-v2026_04/greggy.opus",
+   "text": "Hello, I'm Greggy.",
+   "sha256": "0d1ac6c1435a039f10baf5596054406822f05bd73518faf332672060536424f1",
+   "durationMs": 1000,
+   "headCutMs": 260,
+   "bytes": 4012,
+   "watermark": {
+    "frames": 0.969,
+    "bits": 16
+   }
+  },
   "pocket-tts-en-v2026_04:kathleen": {
    "file": "pocket-tts-en-v2026_04/kathleen.opus",
    "text": "Hello, I'm Kathleen.",
@@ -63,6 +75,18 @@
    "bytes": 5788,
    "watermark": {
     "frames": 1.0,
+    "bits": 16
+   }
+  },
+  "pocket-tts-en-v2026_04:robert": {
+   "file": "pocket-tts-en-v2026_04/robert.opus",
+   "text": "Hello, I'm Robert.",
+   "sha256": "1c51273a2f8f28b15a8ca0e3f478ccdfb7b3bac4b9b2bf7d1deb7aae79ccc4d8",
+   "durationMs": 1680,
+   "headCutMs": 0,
+   "bytes": 6014,
+   "watermark": {
+    "frames": 0.992,
     "bits": 16
    }
   },
