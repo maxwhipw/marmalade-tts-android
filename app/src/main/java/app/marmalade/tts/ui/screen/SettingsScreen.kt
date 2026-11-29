@@ -105,8 +105,7 @@ import app.marmalade.tts.ui.whatsnew.WhatsNewDialog
  *  1. Appearance     — mode (system/light/dark) + color preset chips.
  *  2. System default — opens Android's TTS engine picker.
  *  3. Keep engine loaded — Off / Smart / Always.
- *  4. Updates        — automatic updates on Wi-Fi (#270; release builds
- *                      only once [SHOW_AUTO_UPDATE_ROW] is on).
+ *  4. Updates        — automatic updates on Wi-Fi (#270).
  *  5. Advanced, Support, About — "What's new", privacy, licenses, version
  *                      string from [BuildConfig].
  *
@@ -182,14 +181,12 @@ fun SettingsScreen(
 
             HorizontalDivider(color = line)
 
-            if (SHOW_AUTO_UPDATE_ROW || BuildConfig.DEBUG) {
-                UpdatesSection(
-                    checked = autoUpdateOnWifi,
-                    onCheckedChange = viewModel::setAutoUpdateOnWifi,
-                )
+            UpdatesSection(
+                checked = autoUpdateOnWifi,
+                onCheckedChange = viewModel::setAutoUpdateOnWifi,
+            )
 
-                HorizontalDivider(color = line)
-            }
+            HorizontalDivider(color = line)
 
             if (onNavigateToAdvanced != null) {
                 AdvancedRow(onClick = onNavigateToAdvanced)
@@ -356,34 +353,26 @@ private fun KeepaliveSection(
 }
 
 /**
- * Whether release builds show the automatic-updates row (#270). Off until Max
- * OKs the row's design and wording (the upgrade walkthrough lab's Settings
- * mock): flip it to true then. Debug builds show it either way, for testing.
- * The setting itself works regardless; off by default, it only changes when
- * someone turns it on here.
- */
-internal const val SHOW_AUTO_UPDATE_ROW = false
-
-/**
- * "Update voice engines automatically on Wi-Fi" (#270): one switch, off by
- * default ([app.marmalade.tts.install.AutoUpdates]). Only what is already
+ * "Update voice engines automatically on Wi-Fi" (#270; Max 2026-11-28: it
+ * ships, here and on setup's engine step): one switch, off by default
+ * ([app.marmalade.tts.install.AutoUpdates]). Only what is already
  * downloaded, and never on mobile data; off, an update waits for a tap on
- * Update.
+ * Update. Wording is a DRAFT (strings_auto_update.xml).
  */
 @Composable
 private fun UpdatesSection(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    SectionHeader(stringResource(R.string.settings_updates))
+    SectionHeader(stringResource(R.string.auto_update_section))
     ListItem(
         modifier = Modifier.toggleable(
             value = checked,
             role = Role.Switch,
             onValueChange = onCheckedChange,
         ),
-        headlineContent = { Text(stringResource(R.string.settings_auto_update)) },
-        supportingContent = { Text(stringResource(R.string.settings_auto_update_desc)) },
+        headlineContent = { Text(stringResource(R.string.auto_update_title)) },
+        supportingContent = { Text(stringResource(R.string.auto_update_desc)) },
         trailingContent = { Switch(checked = checked, onCheckedChange = null) },
         colors = settingsRowColors(),
     )

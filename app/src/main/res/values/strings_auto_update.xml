@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Automatic updates (#270, Max 2026-11-27/28): one switch, off by default,
+    in Settings (ui/screen/SettingsScreen.kt, UpdatesSection) and on setup's
+    engine step (ui/onboarding/OnboardingScreen.kt). DRAFT wording: Max signs
+    it off, and expect it to change; the translations follow the English.
+-->
+<resources>
+    <string name="auto_update_section">Updates</string>
+    <string name="auto_update_title">Update voice engines automatically on Wi-Fi</string>
+    <string name="auto_update_desc">Updates the engines and voices you have already downloaded, only on Wi-Fi, never on mobile data. When this is off, an update waits until you tap Update.</string>
+    <string name="auto_update_desc_short">Only what you have already downloaded, never on mobile data. Off unless you turn it on.</string>
+</resources>

@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Downloads only on the user's tap, and automatic updates only when turned
-    on and only on Wi-Fi (#270, Max 2026-11-27).
-    settings_*: the Settings row (ui/screen/SettingsScreen.kt, UpdatesSection),
-    shown in release builds only once SHOW_AUTO_UPDATE_ROW is on.
+    Downloads only on the user's tap (#270, Max 2026-11-27); the automatic
+    updates switch is strings_auto_update.xml.
     first_voice_notification_offer: the update's notification when the phone
     has no voice (service/FirstVoiceNotification.kt); a tap opens the Engines
     tab and downloads nothing. %1$s is a language name in the app's language
@@ -14,8 +12,5 @@
     only, as for strings_pocket_notice.xml).
 -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="settings_updates">Updates</string>
-    <string name="settings_auto_update">Update voice engines automatically on Wi-Fi</string>
-    <string name="settings_auto_update_desc">Updates the engines and voices you have already downloaded, only on Wi-Fi, never on mobile data. When this is off, an update waits until you tap Update.</string>
     <string name="first_voice_notification_offer">Marmalade has no voice since this update, so it can\'t speak. Tap to open the Engines tab, where you can download the %1$s voice (%2$s).</string>
 </resources>

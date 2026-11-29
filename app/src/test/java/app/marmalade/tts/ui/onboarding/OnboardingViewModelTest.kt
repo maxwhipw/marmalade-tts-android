@@ -358,6 +358,17 @@ class OnboardingViewModelTest {
     }
 
     @Test
+    fun autoUpdateSwitch_isOffByDefaultAndTurnsTheSettingOn() = runTest {
+        // #270: the engine step offers the Settings switch, off by default.
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = false)
+        val vm = newViewModel(settings = settings)
+        assertEquals(false, vm.autoUpdateOnWifi.value)
+        vm.setAutoUpdateOnWifi(true)
+        assertEquals(true, vm.autoUpdateOnWifi.first { it })
+        assertEquals(true, settings.autoUpdate.value)
+    }
+
+    @Test
     fun finishWithoutAliasIsBlocked() = runTest {
         // No aliases in the DB → finish() must refuse to flip onboarded.
         val settings = FakeSettings(
