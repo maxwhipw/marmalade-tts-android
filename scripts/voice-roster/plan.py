@@ -8,7 +8,8 @@ Light (hub): reads only this checkout and data-curator's library manifests, and 
            its clip through the encoder) and which engines the app offers it on today;
   engines  the Pocket downloads the app's catalog names today (install/PocketBundleReleases.kt,
            and data/SmallPocket.kt's chosen size), with their archives' sha256;
-  jobs     one per voice x engine x sentence, keyed by cache.render_key.
+  jobs     one per voice x engine x sentence, keyed by cache.render_key, at the voice's locked temperature
+           (PocketVoiceTemperatureData.kt, as the app plays it; #284), else 0.3.
 render.py, score.py and export.py run from it on the heavy-work box.
 
 Status: `withheld` = config.json's withheld list (no latent; the app can't speak it); `clear` =
@@ -38,6 +39,7 @@ import pocketpcm  # noqa: E402
 from licences import restricted  # noqa: E402
 
 TEMPERATURE = 0.3  # PocketTemperature.DEFAULT, the app's level for a voice without a lock (#232)
+LOCKS = "engine/pocket/PocketVoiceTemperatureData.kt"   # each voice's locked level (temperatures.py writes it)
 SEED = 1
 KOTLIN = ROOT / "app/src/main/java/app/marmalade/tts"
 
@@ -253,16 +255,24 @@ def voice_eq(engines):
             for e in engines if pocketpcm.VOICE_EQ.get(names[e["id"]])}
 
 
+def locked_temperatures(kotlin=None):
+    """Voice key -> its locked temperature, as the app plays it (PocketVoiceTemperatureData.kt, #232)."""
+    src = ((kotlin or KOTLIN) / LOCKS).read_text()
+    return {k: float(t) for k, t in re.findall(r'"([^"]+)" to ([0-9.]+)f', src)}
+
+
 def build_jobs(voices, engines, sentences, encoder_sha):
+    """One job per voice x engine x sentence, at the voice's temperature (its lock, #284), else TEMPERATURE."""
     jobs = []
     for v in voices:
         if not v["renderable"]:
             continue
         ident = cache.voice_identity(v, encoder_sha)
+        temp = v.get("temperature", TEMPERATURE)
         for e in engines:
             for s in sentences[e["lang"]]:
-                key = cache.render_key(ident, e["sha256"], s["model"], SEED, TEMPERATURE)
-                jobs.append({"key": key, "voice": v["key"], "engine": e["id"], "sentence": s["id"]})
+                key = cache.render_key(ident, e["sha256"], s["model"], SEED, temp)
+                jobs.append({"key": key, "voice": v["key"], "engine": e["id"], "sentence": s["id"], "temperature": temp})
     return jobs
 
 
@@ -299,8 +309,10 @@ def main():
     if a.engines:
         want = a.engines.split(",")
         engines = [e for e in engines if e["id"] in want]
+    locks = locked_temperatures()
     for v in voices:
         v["offered"] = {e["id"]: offered(v, e, config) for e in engines}
+        v["temperature"] = locks.get(v["key"], TEMPERATURE)
     jobs = build_jobs(voices, engines, sentences, ENCODER["sha256"])
     if a.voices:
         want = set(a.voices.split(","))
@@ -311,7 +323,7 @@ def main():
         "repo_commit": git_head(ROOT),
         "library_commit": git_head(a.library),
         "app_library_commit": library.get("source_commit"),
-        "temperature": TEMPERATURE,
+        "temperature": TEMPERATURE,   # a voice without a lock; each voice's own is voices[].temperature (#284)
         "seed": SEED,
         "renderer": cache.RENDERER_VERSION,
         "encoder": ENCODER,

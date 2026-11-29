@@ -70,6 +70,16 @@ class TableTest(unittest.TestCase):
         extra = {"voices": {"thorsten": {"en": {"lufs": -28.0, "eq": shelf}}}}
         self.assertEqual(len(G.eq_problems(extra, results, names)), 1)
 
+    def test_temperature_must_match_the_apps_lock(self):
+        # #284: a voice is measured at the level the app samples it at (its lock, else the default).
+        loud = {"temperature": 0.3, "voices": {"youfied": {"en": {"lufs": -29.0, "temperature": 1.0}},
+                                               "alba": {"en": {"lufs": -20.0}}}}   # no own temperature: loudness.json's
+        self.assertEqual(G.temperature_problems(loud, {"youfied": 1.0}, 0.3), [])
+        self.assertEqual(len(G.temperature_problems(loud, {"youfied": 1.0, "alba": 0.5}, 0.3)), 1)
+        at_default = {"temperature": 0.3, "voices": {"youfied": {"en": {"lufs": -29.0, "temperature": 0.3},
+                                                                 "de": {"lufs": -28.0}}}}
+        self.assertEqual(len(G.temperature_problems(at_default, {"youfied": 1.0}, 0.3)), 2)
+
     def test_app_engine_names_cover_every_roster_engine(self):
         names = G.app_engine_names()
         self.assertEqual(set(names), {e["id"] for e in P.build_engines()})

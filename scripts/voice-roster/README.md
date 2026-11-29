@@ -22,8 +22,11 @@ nl, hi, ja, plus Small Pocket at `SmallPocket.SIZE`), three sentences each, with
   `~/.agents/skills/project-labs/scripts/lab-state.py voice-roster`).
 
 Data-curator chose the models (2026-11-18; records under `~/coding/data-curator/records/models/`).
-Renders are desktop renders through a port of the app's PocketEngine at **temperature 0.3, the app's
-default**, seed 1 (see `render.py`'s docstring for what is carried over and what isn't).
+Renders are desktop renders through a port of the app's PocketEngine, each voice at **the temperature the app
+plays it at**: its locked level (`PocketVoiceTemperatureData.kt`, from `temperatures.py`; #284), else the default
+0.3. Seed 1 (see `render.py`'s docstring for what is carried over and what isn't). After a lock changes, rerun
+`run.sh`: only that voice's renders are new (a 0.3 lock is the same take as none), and `gains.py` refuses
+loudness measured at another temperature than the app's.
 
 The lab is `docs/design/voice-roster-lab.html` in the main checkout (gitignored, with its data and
 audio in `docs/design/voice-roster-lab/`), served by the labs server as

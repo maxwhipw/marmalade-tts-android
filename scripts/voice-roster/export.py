@@ -105,7 +105,7 @@ def main():
         meta = json.loads(meta_p.read_text())
         lang = engines[j["engine"]]["lang"]
         t = {k: meta[k] for k in ("seconds", "frames", "budget", "eos_frame", "stopped_on_eos", "rejected_crossings",
-                                  "peak_dbfs", "rtf", "voice_source")}
+                                  "peak_dbfs", "rtf", "voice_source", "temperature")}
         asr = {"ja": "kana", "hi": "nemotron"}.get(lang, "whisper")
         s = load_score(root, asr, j["key"])
         if s:
@@ -165,6 +165,9 @@ def main():
             row["loudness"] = loudness.pair_loudness([t for _, t in tk])
             if tk[0][1].get("eq"):
                 row["loudness"]["eq"] = tk[0][1]["eq"]
+            temps = {t["temperature"] for _, t in tk}
+            if len(temps) == 1:   # what gains.py checks against the app's lock (#284)
+                row["loudness"]["temperature"] = temps.pop()
         imps = same_gender(v, voices.values())
         for m in SPEAKER_MODELS:
             own = ref_emb[m].get(vk)
@@ -213,7 +216,8 @@ def main():
                         "(oversampled to >= 192 kHz) of the desktop renders, before the app's output gain (#228; "
                         "gains.py derives it from these numbers) and its watermark. Per "
                         "voice x engine: lufs = median of its 3 sentences, true_peak = the highest. Per engine: "
-                        "the spread across voices, all of them and those the app offers there today; "
+                        "the spread across voices, all of them and those the app offers there today; temperature is "
+                        "a voice's without a lock, each pair's own is its `temperature` (the voice's lock, #284); "
                         f"over_ceiling counts voices whose true peak is above {loudness.CEILING_DBTP} dBTP."),
               "temperature": plan["temperature"], "seed": plan["seed"], "renderer": plan["renderer"],
               "repo_commit": plan["repo_commit"], **loudness.summarise(rows, list(engines))}
