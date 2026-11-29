@@ -2,13 +2,20 @@
 
 python3 -m unittest discover scripts/voice-samples
 """
+import argparse
+import hashlib
+import json
 import sys
+import tempfile
 import unittest
+import wave
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import render  # noqa: E402
 from render import clip_languages, left_the_app, load_config, off_language, only_voice_keys, peak_dbfs, retired_keys, short_takes, trim_bounds, wav_name, withheld  # noqa: E402
 
 RATE = 24_000
@@ -99,6 +106,40 @@ class PruneTest(unittest.TestCase):
         self.assertEqual(langs["alba"], "en")
         self.assertEqual(langs["kurage"], "ja")
         self.assertEqual(langs["rita"], "es")
+
+
+class EncodeOnlyTest(unittest.TestCase):
+    """encode --only (#283): new voices join the existing clips, which stay byte for byte."""
+
+    def test_adds_the_listed_voices_and_keeps_every_other_file_and_row(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(__import__("shutil").rmtree, tmp)
+        wavs, assets = tmp / "run", tmp / "assets"
+        (assets / "pocket-tts-en-v2026_04").mkdir(parents=True)
+        old_clip = assets / "pocket-tts-en-v2026_04/alba.opus"
+        old_clip.write_bytes(b"alba's take")
+        cfg = load_config()
+        old_row = {"file": "pocket-tts-en-v2026_04/alba.opus", "text": "Hello, I'm Alba.", "durationMs": 1200,
+                   "sha256": hashlib.sha256(b"alba's take").hexdigest(), "headCutMs": 0, "bytes": 11,
+                   "watermark": {"frames": 1.0, "bits": 16}}
+        (assets / "manifest.json").write_text(json.dumps(
+            {"version": 1, "trim": cfg["trim"], "opus": cfg["opus"], "samples": {"pocket-tts-en-v2026_04:alba": old_row}}))
+        voices = [{"id": f"pocket-tts-en-v2026_04:{k}", "file": f"pocket-tts-en-v2026_04/{k}.opus", "text": f"Hello, I'm {k}."}
+                  for k in ("alba", "greggy")]
+        (wavs / "pocket-tts-en-v2026_04").mkdir(parents=True)
+        (wavs / "voices.json").write_text(json.dumps(voices))
+        with wave.open(str(wavs / "pocket-tts-en-v2026_04/greggy.wav"), "wb") as w:
+            w.setnchannels(1), w.setsampwidth(2), w.setframerate(RATE)
+            w.writeframes(pcm((0.2, 0), (1.0, 0.5), (0.2, 0)))
+        with mock.patch.object(render, "Detector", lambda path: (lambda x: (1.0, 16))), \
+                mock.patch.object(render, "decode16k", lambda path: None), \
+                mock.patch.object(render, "to_opus", lambda data, rate, dest, opus: Path(dest).write_bytes(b"greggy")):
+            render.encode(argparse.Namespace(wavs=str(wavs), assets=str(assets), detector="d", only="greggy"), cfg)
+        manifest = json.loads((assets / "manifest.json").read_text())
+        self.assertEqual(old_clip.read_bytes(), b"alba's take")
+        self.assertEqual(manifest["samples"]["pocket-tts-en-v2026_04:alba"], old_row)
+        self.assertEqual(manifest["samples"]["pocket-tts-en-v2026_04:greggy"]["sha256"], hashlib.sha256(b"greggy").hexdigest())
+        self.assertEqual((assets / "pocket-tts-en-v2026_04/greggy.opus").read_bytes(), b"greggy")
 
 
 if __name__ == "__main__":

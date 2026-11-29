@@ -3,13 +3,14 @@
 
   render.py emulator --apk app-fdroid-debug.apk --run <name> --out <dir> [--only <regex>] [--keep]
                      [--sideload <staged archive>=<engine dir>]...
-  render.py encode --wavs <dir>/<name> --detector audioseal-det16.onnx [--assets <dir>]
+  render.py encode --wavs <dir>/<name> --detector audioseal-det16.onnx [--assets <dir>] [--only <regex>]
   render.py prune [--assets <dir>]
 
 `emulator` boots this repo's headless emulator (scripts/emulator/emulator.sh,
 its own AVD from config.json), installs the debug APK, and has the app render
 every sampled voice's preview line through its own system TTS path
-(VoiceSampleService: the engines at their defaults, AudioSeal mark included),
+(VoiceSampleService: the engines at their defaults, Pocket at each voice's
+locked temperature, #232, AudioSeal mark included),
 then copies the WAVs and voices.json to <out>/<run>/. A run name already
 rendered on a kept AVD renders only what is missing.
 
@@ -19,7 +20,9 @@ checks that the AudioSeal detector still finds the mark in the decoded Opus,
 and writes app/src/main/assets/voice-samples/<engine>/<key>.opus plus
 manifest.json. Any voice without a WAV, or a file the detector misses, fails
 the run before anything is written. Files of voices no longer in the set are
-deleted.
+deleted. With --only (#283) it encodes just the voices whose id matches (from an
+`emulator --only` run) and adds them to the existing clips: every other file and
+manifest row stays byte for byte, so adding a voice doesn't re-take the rest.
 
 `prune` (#259) drops the clips of voices an engine stopped offering because
 the voice isn't recorded in that engine's language, or because the language
@@ -248,6 +251,15 @@ def encode(args, cfg):
     wavs = Path(args.wavs)
     assets = Path(args.assets)
     voices = json.loads((wavs / "voices.json").read_text())
+    kept = {}
+    if args.only:
+        voices = [v for v in voices if re.search(args.only, v["id"])]
+        if not voices:
+            sys.exit(f"--only {args.only!r} matches no voice in voices.json")
+        old = json.loads((assets / "manifest.json").read_text())
+        if (old["trim"], old["opus"]) != (cfg["trim"], cfg["opus"]):
+            sys.exit("the existing clips were trimmed or encoded with other settings than config.json's: re-encode them all")
+        kept = {k: v for k, v in old["samples"].items() if k not in {v["id"] for v in voices}}
     blocked = withheld([v["id"] for v in voices])
     if blocked:
         sys.exit(f"the app listed voices that must not ship (voice-library config.json withheld): {blocked}")
@@ -294,19 +306,23 @@ def encode(args, cfg):
                 print(f"{i + 1}/{len(voices)} {v['id']} {len(data)} B frames={frames:.3f} bits={bits}", flush=True)
         if weak:
             sys.exit(f"{len(weak)} samples below {threshold} of frames marked: {weak[:10]}")
-        short = short_takes(samples, cfg["trim"]["minShareOfMedian"])
+        short = [s for s in short_takes({**kept, **samples}, cfg["trim"]["minShareOfMedian"]) if s[0] in samples]
         if short:
             sys.exit(f"{len(short)} takes much shorter than their engine's others (half a line?): listen, "
                      f"then re-render or exclude: {short}")
-        if assets.exists():
-            shutil.rmtree(assets)
-        shutil.copytree(staging, assets)
+        if args.only:
+            shutil.copytree(staging, assets, dirs_exist_ok=True)
+        else:
+            if assets.exists():
+                shutil.rmtree(assets)
+            shutil.copytree(staging, assets)
+    samples = {**kept, **samples}
     manifest = {
         "version": 1,
         "about": "Voice audition samples (#204), rendered by scripts/voice-samples/render.py: "
                  "each voice's PreviewLines line through the app's own system TTS at the engines' "
-                 "defaults (Pocket temperature 0.3), AudioSeal-marked by the app (0x4D54), edge "
-                 "silence trimmed, Ogg Opus.",
+                 "defaults (Pocket at the voice's locked temperature, #232, else 0.3), AudioSeal-marked "
+                 "by the app (0x4D54), edge silence trimmed, Ogg Opus.",
         "trim": cfg["trim"],
         "opus": cfg["opus"],
         "samples": dict(sorted(samples.items())),
@@ -422,6 +438,7 @@ def main():
     c.add_argument("--wavs", required=True)
     c.add_argument("--detector", required=True)
     c.add_argument("--assets", default=str(ASSETS))
+    c.add_argument("--only", help="regex on voice ids: encode just these and add them to the existing clips")
     r = sub.add_parser("prune")
     r.add_argument("--assets", default=str(ASSETS))
     args = p.parse_args()

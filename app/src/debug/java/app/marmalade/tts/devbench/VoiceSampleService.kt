@@ -51,8 +51,8 @@ import org.json.JSONObject
 //     disk already;
 //  3. renders each line through the app's system TTS (a TextToSpeech client
 //     bound to this package: the path TalkBack takes, AudioSeal mark
-//     included, no rate or alias, so Pocket samples at its default
-//     temperature) to `<run>/<engine>/<key>.wav`, keeping WAVs already there.
+//     included, no rate or alias, so Pocket samples at the voice's locked
+//     temperature, #232, else the default 0.3) to `<run>/<engine>/<key>.wav`, keeping WAVs already there.
 //
 // Logs `VoiceSample:` lines; the last one is `done ok=<n> failed=<m> …`.
 // -----------------------------------------------------------------------------
