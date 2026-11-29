@@ -1542,7 +1542,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     `scripts/voice-roster/gains.py` from the roster's loudness, **measured at
     each voice's locked level** (#284: the roster renders each voice at its
     `PocketVoiceTemperatureData` lock, else 0.3, and `gains.py` refuses
-    loudness taken at any other; a livelier take is louder): **−14 LUFS**
+    loudness taken at any other: Youfied at 1.0 measured 0–3 LU louder than at
+    0.3): **−14 LUFS**
     (#233: Max picked YouTube's and Spotify's level by ear over −16; #228's
     −23 was too quiet next to other apps), at most +24 dB (enough for the
     quietest offered pair, iago on hi), no longer held back

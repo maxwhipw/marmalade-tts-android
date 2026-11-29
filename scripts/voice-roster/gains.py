@@ -9,7 +9,7 @@ ends with this script) after any change to the voices or the engines.
 
 The rule, per voice x engine (gain_db):
   measured at the voice's locked temperature (#284: PocketVoiceTemperatureData.kt, else 0.3, as the app plays it;
-  a livelier take is louder, Youfied's at 1.0 by a few LU);
+  a take at another temperature has another loudness: Youfied's at 1.0 is 0-3 LU louder than at 0.3);
   measured with the voice's EQ on where it has one (#237: export.py runs those takes through pocketpcm's high
   shelf, so a brighter voice isn't left louder than the rest);
   aim at TARGET_LUFS (-14, YouTube's and Spotify's playback level; Max picked it by ear in #233's
