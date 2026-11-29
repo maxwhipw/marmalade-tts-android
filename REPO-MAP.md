@@ -944,7 +944,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   Kathleen, Ramone; German Thorsten; French Estelle, 2181, Erick, SSA;
   Spanish Rita, Chujus, Manahen, Yesid, Zerocool; Portuguese Cadu; Italian
   Paola; Dutch Alex, Nathalie, Pim, Ronnie; Japanese Mahiro, Kurage, Ei,
-  Matsukaze. So Spanish's only woman is Rita and its first man Chujus;
+  Matsukaze; and since #283 (Max 2026-11-29, data-curator 23d7164: 30 voices, its release list's `offer`
+  column) English also Brokenhypocrite, dwp, Greggy, Midlands Bedfordshire Dialect, Robert, Sp46 and Youfied,
+  after Ramone in library order (#271 picks order, defaults and the handles' names; config.json's
+  `name_overrides` capitalises Robert meanwhile). So Spanish's only woman is Rita and its first man Chujus;
   Dutch's men go to Ronnie; Japanese is the one language with a second
   woman. `ClearedVoicesTest` pins the lists and targets. The latent golden
   voices are alba, kurage, mahiro and matsukaze since then (Javert's rows,
@@ -1129,7 +1132,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   (`val_419`), and the rest of the encoder carries the same weights in all
   nine (Hindi's and Japanese's exports fold a few reshape shapes into
   constants). So the APK carries each voice once as a `[frames, 32]` float32
-  latent (`assets/pocket-voices/latents.bin`, 69 voices, 1.1 MB; key → offset
+  latent (`assets/pocket-voices/latents.bin`, 43 voices, 0.67 MB since #283; key → offset
   and frames in the generated `PocketVoiceLatentsData.kt`), and a v35
   download only its W (`speaker_proj.npy`, 128 KB; no `voices/`,
   `voice_cache/` or encoder; `bundle.json` has no `predefined_voices` and
@@ -1172,6 +1175,14 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   stay), and PocketEngine won't speak a key outside
   `PocketVoiceFiles.offeredKeys` even when the APK still has its latent. The
   scripts use explicit checks, never `assert` (`python -O` skips those).
+  **Adding voices without moving the others** (#283): `build_latents.py` in a scratch copy on the build
+  machine (onnxruntime 1.26.0, `--src` the v34 en/es/fr/hi/it/nl/pt bundles, whose projections are the
+  downloads'; de and ja are fine-tunes, so leave them out), then on the hub
+  `repack_latents.py --add <dir with that run's latents.bin + latents.json>`: voices without a latent here, or
+  whose recording changed (one re-cut voice, e.g. dwp's clip), take the run's bytes; every other latent is
+  copied from main, `checked_against`'s worst differences take the max, golden stays. #283's run re-encoded all
+  36 old voices byte for byte anyway. Its samples: `render.py emulator --only` + `encode --only` add clips
+  without re-taking the rest.
   When voices only leave (no recording changes), `repack_latents.py` (#254;
   hub, standard library) rewrites `latents.bin`, the Kotlin index and
   `latents.json` without them, copying every other latent byte for byte, so
@@ -3763,7 +3774,8 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   `VoiceSampleSet.voices` (every engine neither developer-only nor
   F-Droid-only, released packs only, no Pocket voice without an APK latent,
   i.e. none `scripts/voice-library/config.json` withholds, minus `EXCLUDED`
-  (empty today) and `EXCLUDED_PACKS` (Jenny (Dioco), retired since #235), each
+  (#283: five English handles whose sample would say a name Max is still picking in #271; they
+  preview live) and `EXCLUDED_PACKS` (Jenny (Dioco), retired since #235), each
   with its reason); others preview live. `VoiceSamplesTest` recomputes the set
   from config.json, and `render.py encode` refuses a withheld voice. The
   licence screen credits each voice's samples in that voice's own entry
