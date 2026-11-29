@@ -370,16 +370,23 @@ object ScreenReaderGrace {
     }
 
     /**
+     * The one Kokoro voice 1.3.x had retired: `af_sky`, for `af_heart` (1.2,
+     * issue #2). Every other Kokoro voice, Japanese, Spanish and English
+     * included, was offered and spoken by system TTS in 1.3.4: the
+     * [KokoroDirectVoiceCatalog.retirements] of #171 never shipped (#279).
+     */
+    private val RETIRED_IN_1_3 = setOf(KokoroDirectVoiceCatalog.voiceId("af_sky"))
+
+    /**
      * [isKept] as 1.3.x's voices stood at the decision, before [graceVoiceFor]:
-     * any Kitten or Kokoro voice 1.3.x still offered (it had retired Kokoro's
-     * English, Spanish, Hindi, Japanese and Mandarin voices,
-     * [KokoroDirectVoiceCatalog.retirements], so system TTS never spoke
-     * them; on a ja-JP phone Kokoro's Japanese Alpha would otherwise count).
+     * any Kitten or Kokoro voice 1.3.x still offered (all but
+     * [RETIRED_IN_1_3]). On a ja-JP phone 1.3.4's system TTS spoke Japanese
+     * with Kokoro's Alpha, so she counts, and is kept as Siwis (#279).
      */
     private fun keptAsBefore(filesDir: File, voiceId: String, siwisCleared: Boolean): Boolean {
         if (!isGraceEngineVoice(voiceId, siwisCleared)) return false
         val kept = read(filesDir)
-            ?: return File(filesDir, "engines/${engineOf(voiceId)}").isDirectory && voiceId !in KokoroDirectVoiceCatalog.retirements
+            ?: return File(filesDir, "engines/${engineOf(voiceId)}").isDirectory && voiceId !in RETIRED_IN_1_3
         return voiceId in kept
     }
 
