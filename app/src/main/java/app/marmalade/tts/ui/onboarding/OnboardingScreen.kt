@@ -63,6 +63,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -643,8 +646,14 @@ internal const val LIGHT_TICK_WASH = 0.35f
 
 // -- step 3 -----------------------------------------------------------------
 
+/**
+ * The download step. A pane titled like the step (#281): TalkBack announces
+ * it on arrival and again when the title settles ("Setup complete", "Install
+ * failed"). Without it a screen-reader user heard nothing from Install
+ * selected until they explored the screen, however long the downloads took.
+ */
 @Composable
-private fun InstallingStep(
+internal fun InstallingStep(
     padding: PaddingValues,
     installStates: Map<String, InstallState>,
     allEngines: List<EngineDescriptor>,
@@ -659,11 +668,13 @@ private fun InstallingStep(
         s is InstallState.Installed || s is InstallState.Failed
     }
 
+    val title = stringResource(installingTitleRes(rowsToShow.map { installStates[it.name] }))
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(padding)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp)
+            .semantics { paneTitle = title },
     ) {
         Spacer(Modifier.height(16.dp))
         // Live mascot: listening pose (lid open, waves drifting in) while
@@ -675,9 +686,9 @@ private fun InstallingStep(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = stringResource(installingTitleRes(rowsToShow.map { installStates[it.name] })),
+            text = title,
             style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().semantics { heading() },
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(16.dp))
