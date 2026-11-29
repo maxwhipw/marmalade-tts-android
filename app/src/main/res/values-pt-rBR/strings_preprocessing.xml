@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- #130A: the text-cleanup switch descriptions (see values/strings_preprocessing.xml). Examples stay in English where the rule writes English words. -->
+    <string name="preprocessing_rule_code_desc">Pula o código: blocos ```, e `comandos`, caminhos e URLs no meio do texto (`palavras` comuns ficam)</string>
+    <string name="preprocessing_rule_emoji_desc">Remove emojis e símbolos decorativos (senão os motores os leem como \"loudly crying face\", \"black square\")</string>
+    <string name="preprocessing_rule_linebreaks_desc">Fins de linha sem pontuação viram fins de frase; linhas quebradas no meio da frase são unidas</string>
+    <string name="preprocessing_rule_markdown_desc">Remove a formatação markdown (negrito/itálico/código/link/título/lista/citação)</string>
+    <string name="preprocessing_rule_html_desc">Remove as tags HTML e decodifica as entidades (&amp;amp; → &amp;)</string>
+    <string name="preprocessing_rule_heart_desc">Lê o emoticon &lt;3 como \"heart\"</string>
+    <string name="preprocessing_rule_separators_desc">Remove separadores decorativos: linhas divisórias (*** / =====), asteriscos soltos, números de nota sobrescritos</string>
+    <string name="preprocessing_rule_parens_desc">Trechos entre parênteses viram orações delimitadas por ; (pausa + ponto de divisão entre trechos)</string>
+    <string name="preprocessing_rule_email_desc">Expande e-mails: user@example.com → user at example dot com</string>
+    <string name="preprocessing_rule_url_desc">Expande URLs: https://example.com → example dot com</string>
+    <string name="preprocessing_rule_currency_desc">Expande valores em moeda: $100 → 100 dollars</string>
+    <string name="preprocessing_rule_percentage_desc" formatted="false">Expande porcentagens: 50% → 50 percent</string>
+    <string name="preprocessing_rule_time_desc">Expande horários: 10:30 → ten thirty</string>
+    <string name="preprocessing_rule_date_desc">Expande datas: 01/15/2025 → January fifteenth, 2025</string>
+    <string name="preprocessing_rule_ordinal_desc">Expande ordinais: 1st → first</string>
+    <string name="preprocessing_rule_abbreviation_desc">Expande abreviações: U.S.A. → U S A, e.g. → for example</string>
+    <string name="preprocessing_rule_filename_desc">Expande nomes de arquivo: example.txt → example dot T X T</string>
+    <string name="preprocessing_rule_year_desc">Anos por extenso: in 1850 → in eighteen fifty, the 1850s → the eighteen fifties</string>
+    <string name="preprocessing_rule_number_sign_desc">Sinal de número e sustenido, em inglês: #100 → number 100, C# → C sharp</string>
+    <string name="preprocessing_rule_hashtag_desc">Hashtags: #hello → hashtag hello</string>
+    <string name="preprocessing_rule_number_desc">Números por extenso: 42 → forty-two (os anos 1900-2099 ficam em algarismos)</string>
+    <string name="preprocessing_rule_heteronym_desc">Reescreve homógrafos conforme o contexto (Close the door → Cloze the door)</string>
+    <string name="preprocessing_rule_respell_desc">Reescritas embutidas para palavras que o espeak lê errado (biweekly → bi-weekly)</string>
+    <string name="preprocessing_rule_math_desc">Símbolos matemáticos por extenso: + → plus (só quando estão sozinhos)</string>
+    <string name="preprocessing_rule_ampersand_desc">E comercial: &amp; → and</string>
+    <string name="preprocessing_rule_repeated_punctuation_desc">Reduz repetições: \"...\" → \"…\", \"!!!\" → \"!\", \"???\" → \"?\" (limpeza da prosódia)</string>
+    <string name="preprocessing_rule_terminal_punctuation_desc">Acrescenta \".\" se o texto não termina com .!?,;: (evita cortar as últimas palavras)</string>
+</resources>

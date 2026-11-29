@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- #130A: the text-cleanup switch descriptions (see values/strings_preprocessing.xml). Examples stay in English where the rule writes English words. -->
+    <string name="preprocessing_rule_code_desc">कोड छोड़ें: ``` ब्लॉक, और टेक्स्ट के बीच के `कमांड`, पाथ और URL (साधारण `शब्द` बने रहते हैं)</string>
+    <string name="preprocessing_rule_emoji_desc">इमोजी और सजावटी चिह्न हटाएँ (वरना इंजन इन्हें \"loudly crying face\", \"black square\" की तरह पढ़ते हैं)</string>
+    <string name="preprocessing_rule_linebreaks_desc">बिना विराम चिह्न वाली पंक्ति का अंत वाक्य का अंत बन जाता है; वाक्य के बीच टूटी पंक्तियाँ जुड़ जाती हैं</string>
+    <string name="preprocessing_rule_markdown_desc">मार्कडाउन फ़ॉर्मैटिंग हटाएँ (बोल्ड/इटैलिक/कोड/लिंक/हेडिंग/सूची/उद्धरण)</string>
+    <string name="preprocessing_rule_html_desc">HTML टैग हटाएँ और एंटिटी डिकोड करें (&amp;amp; → &amp;)</string>
+    <string name="preprocessing_rule_heart_desc">&lt;3 इमोटिकॉन को \"heart\" पढ़ें</string>
+    <string name="preprocessing_rule_separators_desc">सजावटी विभाजक हटाएँ: विभाजक पंक्तियाँ (*** / =====), इधर-उधर के तारांकन, सुपरस्क्रिप्ट फ़ुटनोट अंक</string>
+    <string name="preprocessing_rule_parens_desc">कोष्ठक वाले अंश ; से अलग किए गए उपवाक्य बन जाते हैं (विराम + टुकड़ों के बीच की सीमा)</string>
+    <string name="preprocessing_rule_email_desc">ईमेल पते खोलकर पढ़ें: user@example.com → user at example dot com</string>
+    <string name="preprocessing_rule_url_desc">URL खोलकर पढ़ें: https://example.com → example dot com</string>
+    <string name="preprocessing_rule_currency_desc">मुद्रा खोलकर पढ़ें: $100 → 100 dollars</string>
+    <string name="preprocessing_rule_percentage_desc" formatted="false">प्रतिशत खोलकर पढ़ें: 50% → 50 percent</string>
+    <string name="preprocessing_rule_time_desc">समय खोलकर पढ़ें: 10:30 → ten thirty</string>
+    <string name="preprocessing_rule_date_desc">तारीख़ें खोलकर पढ़ें: 01/15/2025 → January fifteenth, 2025</string>
+    <string name="preprocessing_rule_ordinal_desc">क्रमसूचक संख्याएँ खोलकर पढ़ें: 1st → first</string>
+    <string name="preprocessing_rule_abbreviation_desc">संक्षिप्त रूप खोलकर पढ़ें: U.S.A. → U S A, e.g. → for example</string>
+    <string name="preprocessing_rule_filename_desc">फ़ाइल नाम खोलकर पढ़ें: example.txt → example dot T X T</string>
+    <string name="preprocessing_rule_year_desc">वर्ष शब्दों में: in 1850 → in eighteen fifty, the 1850s → the eighteen fifties</string>
+    <string name="preprocessing_rule_number_sign_desc">नंबर चिह्न और शार्प, अंग्रेज़ी में: #100 → number 100, C# → C sharp</string>
+    <string name="preprocessing_rule_hashtag_desc">हैशटैग: #hello → hashtag hello</string>
+    <string name="preprocessing_rule_number_desc">संख्याएँ शब्दों में: 42 → forty-two (वर्ष 1900-2099 अंकों में ही रहते हैं)</string>
+    <string name="preprocessing_rule_heteronym_desc">संदर्भ देखकर एक जैसी वर्तनी पर अलग उच्चारण वाले शब्दों की वर्तनी बदलें (Close the door → Cloze the door)</string>
+    <string name="preprocessing_rule_respell_desc">espeak जिन शब्दों को गलत पढ़ता है, उनकी पहले से तय वर्तनी (biweekly → bi-weekly)</string>
+    <string name="preprocessing_rule_math_desc">गणित के चिह्न शब्दों में: + → plus (सिर्फ़ जब अकेले हों)</string>
+    <string name="preprocessing_rule_ampersand_desc">एम्परसेंड: &amp; → and</string>
+    <string name="preprocessing_rule_repeated_punctuation_desc">दोहराव घटाएँ: \"...\" → \"…\", \"!!!\" → \"!\", \"???\" → \"?\" (लय की सफ़ाई)</string>
+    <string name="preprocessing_rule_terminal_punctuation_desc">अगर टेक्स्ट .!?,;: पर ख़त्म न हो तो \".\" जोड़ें (आख़िरी शब्द कटने से बचते हैं)</string>
+</resources>
