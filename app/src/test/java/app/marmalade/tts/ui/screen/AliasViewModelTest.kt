@@ -9,6 +9,7 @@ import app.marmalade.tts.data.VoiceLatencySource
 import app.marmalade.tts.data.VoicePathResolver
 import app.marmalade.tts.data.db.AppAliasMapping
 import app.marmalade.tts.data.db.VoiceAlias
+import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.install.EngineInstaller
 import app.marmalade.tts.install.InstallState
@@ -16,9 +17,12 @@ import app.marmalade.tts.lang.LangDetector
 import app.marmalade.tts.perf.DeviceProbe
 import app.marmalade.tts.perf.SpeedGuess
 import app.marmalade.tts.util.MainDispatcherRule
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -60,6 +64,34 @@ class AliasViewModelTest {
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
+
+    // -- Loading (#280) ----------------------------------------------------------
+
+    @Test
+    fun aliasesLoaded_isFalseUntilRoomAnswers_soTheEmptyStateDoesNotFlash() = runTest {
+        // Room answers a beat after the screen subscribes; until then the
+        // list is empty but not "no aliases".
+        val rows = MutableSharedFlow<List<VoiceAlias>>()
+        val vm = newViewModel(aliasDao = object : VoiceAliasDao by FakeAliasDao() {
+            override fun getAll() = rows
+        })
+        backgroundScope.launch { vm.aliasesLoaded.collect {} }
+        backgroundScope.launch { vm.aliases.collect {} }
+        runCurrent()
+
+        assertFalse("not loaded before Room's first answer", vm.aliasesLoaded.value)
+        rows.emit(listOf(alias("heart")))
+        runCurrent()
+        assertTrue(vm.aliasesLoaded.value)
+        assertEquals(listOf("heart"), vm.aliases.value.map { it.name })
+    }
+
+    @Test
+    fun aliasesLoaded_withNoAliases_isTrue() = runTest {
+        val vm = newViewModel()
+        assertTrue(vm.aliasesLoaded.first { it })
+        assertEquals(emptyList<VoiceAlias>(), vm.aliases.value)
+    }
 
     // -- Name validation ------------------------------------------------------
 
@@ -1206,7 +1238,7 @@ class AliasViewModelTest {
     }
 
     private fun newViewModel(
-        aliasDao: FakeAliasDao? = null,
+        aliasDao: VoiceAliasDao? = null,
         aliases: List<VoiceAlias> = emptyList(),
         settings: FakeSettings = FakeSettings(
             initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
