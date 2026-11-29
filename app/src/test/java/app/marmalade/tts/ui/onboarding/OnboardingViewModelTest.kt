@@ -1227,7 +1227,6 @@ class OnboardingViewModelTest {
 
         vm.startUpgrade(emptySet(), onVoiceChosen = { chosen++ })
         assertEquals("the intro stands in for Welcome", OnboardingStep.EnginePick, vm.step.value)
-        assertEquals("Mary", vm.upgradeAliasName.first { it != null })
         vm.prepareVoiceStep()
         assertEquals("preselects the voice the alias uses now", kathleen, vm.selectedVoice.first { it != null }!!.id)
         vm.pickVoice(ramone)
@@ -1237,6 +1236,7 @@ class OnboardingViewModelTest {
         assertTrue(vm.upgradeComplete.first { it })
         val row = aliasDao.upsertedAliases.single()
         assertEquals("their default alias keeps its id, name and speed", "id-Mary", row.id)
+        // Q8 (Max, 2026-11-28): never rename an alias, even one named after the voice it no longer uses.
         assertEquals("Mary", row.name)
         assertEquals(1.3f, row.speed)
         assertEquals(ramone, row.voiceId)

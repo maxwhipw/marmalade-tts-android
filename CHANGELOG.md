@@ -57,8 +57,9 @@ research into consented Chinese voices.
   show only if one is still missing. Then "Update completed" says aliases on a
   removed voice may have been set to a default voice, and Next opens the
   alias list to review them. Until a voice is chosen, the intro opens again on
-  each launch. A screen-reader grace user is told their older voice stays for
-  now instead of that Marmalade can't speak.
+  each launch. A screen-reader grace user is told that Marmalade keeps their
+  existing voice for now, with a reminder every ten minutes, and that a coming
+  update removes it.
 - **Pocket TTS speaks seven more languages** (GitHub #30, #172): seven new
   downloads on the Engines screen. German, French, Spanish, Portuguese,
   Italian and Dutch are each Kyutai's Pocket model trained on that language.

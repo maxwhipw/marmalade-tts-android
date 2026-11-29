@@ -513,10 +513,6 @@ class OnboardingViewModel internal constructor(
     private val _upgradeComplete = MutableStateFlow(false)
     val upgradeComplete: StateFlow<Boolean> = _upgradeComplete.asStateFlow()
 
-    /** The upgrader's default alias's name, for the voice step's line (null: none yet, or not an upgrader). */
-    private val _upgradeAliasName = MutableStateFlow<String?>(null)
-    val upgradeAliasName: StateFlow<String?> = _upgradeAliasName.asStateFlow()
-
     /**
      * Enter upgrader mode at the engine step. [missing]: which of
      * [OnboardingStep.BackgroundUnrestricted], [OnboardingStep.NotificationPermission]
@@ -535,7 +531,6 @@ class OnboardingViewModel internal constructor(
         _step.value = OnboardingStep.EnginePick
         viewModelScope.launch {
             val primary = upgradeAlias() ?: return@launch
-            _upgradeAliasName.value = primary.name
             if (_pickedVoiceId.value == null) _pickedVoiceId.value = primary.voiceId
         }
     }

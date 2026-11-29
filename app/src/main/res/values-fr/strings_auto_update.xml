@@ -3,5 +3,5 @@
     <string name="auto_update_section">Mises à jour</string>
     <string name="auto_update_title">Mettre à jour les moteurs vocaux automatiquement en Wi-Fi</string>
     <string name="auto_update_desc">Met à jour les moteurs et les voix déjà téléchargés, uniquement en Wi-Fi, jamais avec les données mobiles. Si c\'est désactivé, une mise à jour attend que vous touchiez Mettre à jour.</string>
-    <string name="auto_update_desc_short">Seulement ce que vous avez déjà téléchargé, jamais avec les données mobiles. Désactivé sauf si vous l\'activez.</string>
+    <string name="auto_update_desc_short">Jamais avec les données mobiles.</string>
 </resources>

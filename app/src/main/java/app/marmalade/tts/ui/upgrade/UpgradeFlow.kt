@@ -116,7 +116,7 @@ fun UpgradeFlow(onVoiceChosen: () -> Unit, onFinished: () -> Unit) {
     // Its own key: never the fresh-install wizard's ViewModel.
     val setup: OnboardingViewModel = viewModel(key = "upgrade-setup")
     // A screen-reader grace user still speaks with Kitten or Kokoro: the intro
-    // and the voice step say so instead of "Marmalade can't speak".
+    // tells them it keeps their voice for now.
     val grace by produceState(initialValue = false) {
         value = withContext(Dispatchers.IO) { ScreenReaderGrace.read(context.filesDir)?.isNotEmpty() == true }
     }
@@ -140,7 +140,6 @@ fun UpgradeFlow(onVoiceChosen: () -> Unit, onFinished: () -> Unit) {
             onComplete = { stage = Stage.Done },
             viewModel = setup,
             onBackFromStart = { stage = Stage.Intro },
-            upgradeGrace = grace,
         )
         Stage.Done -> {
             BackHandler(onBack = onFinished)
@@ -151,8 +150,8 @@ fun UpgradeFlow(onVoiceChosen: () -> Unit, onFinished: () -> Unit) {
 
 /**
  * The intro (#268): Max's approved title and lines, the screen-reader note
- * (grace users) or the no-voice line (DRAFTS), the video link once its URL is
- * set, and Continue only (Q5). The mascot is decorative.
+ * for grace users, the video link once its URL is set (Q6), and Continue
+ * only (Q5); all approved. The mascot is decorative.
  */
 @Composable
 private fun UpgradeIntroScreen(grace: Boolean, onContinue: () -> Unit) {
@@ -183,34 +182,28 @@ private fun UpgradeIntroScreen(grace: Boolean, onContinue: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(16.dp))
-            MarmaladeCard(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = stringResource(if (grace) R.string.upgrade_intro_screen_reader else R.string.upgrade_intro_no_voice),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(14.dp),
-                )
+            if (grace) {
+                Spacer(Modifier.height(16.dp))
+                MarmaladeCard(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = stringResource(R.string.upgrade_intro_screen_reader),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(14.dp),
+                    )
+                }
             }
             if (UpgradeIntro.VIDEO_URL.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
-                Column(
+                Text(
+                    text = stringResource(R.string.upgrade_intro_video),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable(role = Role.Button) { openVideo(context) }
-                        .padding(vertical = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        text = stringResource(R.string.upgrade_intro_video),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Text(
-                        text = stringResource(R.string.upgrade_intro_video_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                        .padding(vertical = 14.dp),
+                )
             }
             Spacer(Modifier.height(24.dp))
             Button(onClick = onContinue, modifier = Modifier.fillMaxWidth()) {

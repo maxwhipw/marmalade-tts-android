@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- #268: see values/strings_upgrade.xml. DRAFT strings are marked; they follow the English after Max's sign-off. -->
+<!-- #268: see values/strings_upgrade.xml. -->
 <resources>
     <string name="upgrade_notice_title">Aggiornamento importante di Marmalade TTS</string>
     <string name="upgrade_notice_text">Alcune voci sono state sostituite. Tocca per scaricare la tua nuova voce e scoprire perché.</string>
@@ -10,15 +10,6 @@
     <string name="upgrade_done_title">Aggiornamento completato</string>
     <string name="upgrade_done_text">Alcuni dei tuoi alias potrebbero essere stati impostati su una voce predefinita, se usavano una voce che Marmalade TTS non include più. Puoi controllarli e scegliere nuove voci.</string>
     <string name="upgrade_done_next">Avanti</string>
-    <!-- DRAFT -->
-    <string name="upgrade_intro_screen_reader">Per ora il tuo lettore di schermo mantiene una voce precedente, con un breve promemoria parlato ogni dieci minuti. Un prossimo aggiornamento la rimuoverà, quindi scegli una nuova voce.</string>
-    <!-- DRAFT -->
-    <string name="upgrade_intro_no_voice">Marmalade non può parlare finché non scarichi il nuovo motore e scegli una voce. Nemmeno le app che lo usano.</string>
-    <!-- DRAFT -->
-    <string name="upgrade_intro_video">Guarda un breve video su questo aggiornamento</string>
-    <string name="upgrade_intro_video_hint">Si apre in YouTube</string>
-    <!-- DRAFT -->
-    <string name="upgrade_voice_step_note">La tua voce predefinita, “%1$s”, userà la voce che scegli.</string>
-    <!-- DRAFT -->
-    <string name="upgrade_voice_step_grace">Anche il tuo lettore di schermo parlerà con questa voce, e il promemoria si ferma.</string>
+    <string name="upgrade_intro_screen_reader">Perché il tuo lettore di schermo continui a funzionare, per ora Marmalade mantiene la tua voce attuale, con un promemoria ogni dieci minuti. Un prossimo aggiornamento rimuoverà le voci usate ora dai tuoi alias, quindi ti invitiamo a passare a voci nuove il prima possibile.</string>
+    <string name="upgrade_intro_video">Guarda il nostro video di due minuti su YouTube sull\'aggiornamento</string>
 </resources>

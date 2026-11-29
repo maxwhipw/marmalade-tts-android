@@ -162,8 +162,6 @@ fun OnboardingScreen(
      * the upgrade intro through this.
      */
     onBackFromStart: (() -> Unit)? = null,
-    /** A screen-reader grace user upgrading: the voice step says their screen reader follows the pick. */
-    upgradeGrace: Boolean = false,
 ) {
     val step by viewModel.step.collectAsStateWithLifecycle()
     val engines by viewModel.engines.collectAsStateWithLifecycle()
@@ -178,7 +176,6 @@ fun OnboardingScreen(
     val userLanguages by viewModel.userLanguages.collectAsStateWithLifecycle()
     val autoUpdateOnWifi by viewModel.autoUpdateOnWifi.collectAsStateWithLifecycle()
     val upgradeComplete by viewModel.upgradeComplete.collectAsStateWithLifecycle()
-    val upgradeAliasName by viewModel.upgradeAliasName.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     // An upgrader's setup ends here (#268): the host shows "Update completed".
@@ -268,12 +265,6 @@ fun OnboardingScreen(
                         onFinish = { viewModel.skipVoiceStep() },
                         onSkip = viewModel::continueWithoutVoice,
                         onBack = viewModel::back,
-                        upgradeNote = upgradeAliasName?.let { name ->
-                            listOfNotNull(
-                                stringResource(R.string.upgrade_voice_step_note, name),
-                                if (upgradeGrace) stringResource(R.string.upgrade_voice_step_grace) else null,
-                            ).joinToString(" ")
-                        },
                     )
                     OnboardingStep.BackgroundUnrestricted -> BackgroundUnrestrictedStep(
                         padding = padding,

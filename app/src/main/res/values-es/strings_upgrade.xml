@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- #268: see values/strings_upgrade.xml. DRAFT strings are marked; they follow the English after Max's sign-off. -->
+<!-- #268: see values/strings_upgrade.xml. -->
 <resources>
     <string name="upgrade_notice_title">Gran actualización de Marmalade TTS</string>
     <string name="upgrade_notice_text">Se reemplazaron algunas voces. Toca para descargar tu nueva voz y ver por qué.</string>
@@ -10,15 +10,6 @@
     <string name="upgrade_done_title">Actualización completada</string>
     <string name="upgrade_done_text">Puede que algunos de tus alias se hayan cambiado a una voz predeterminada, si usaban una voz que Marmalade TTS ya no incluye. Puedes revisarlos y elegir voces nuevas.</string>
     <string name="upgrade_done_next">Siguiente</string>
-    <!-- DRAFT -->
-    <string name="upgrade_intro_screen_reader">Tu lector de pantalla conserva por ahora una voz anterior, con un breve aviso hablado cada diez minutos. Una próxima actualización la quitará, así que elige una voz nueva.</string>
-    <!-- DRAFT -->
-    <string name="upgrade_intro_no_voice">Marmalade no puede hablar hasta que descargues el nuevo motor y elijas una voz. Tampoco las apps que lo usan.</string>
-    <!-- DRAFT -->
-    <string name="upgrade_intro_video">Mira un video corto sobre esta actualización</string>
-    <string name="upgrade_intro_video_hint">Se abre en YouTube</string>
-    <!-- DRAFT -->
-    <string name="upgrade_voice_step_note">Tu voz predeterminada, “%1$s”, usará la voz que elijas.</string>
-    <!-- DRAFT -->
-    <string name="upgrade_voice_step_grace">Tu lector de pantalla también hablará con ella, y el aviso se detiene.</string>
+    <string name="upgrade_intro_screen_reader">Para que tu lector de pantalla siga funcionando, Marmalade conserva por ahora tu voz actual, con un aviso cada diez minutos. Una próxima actualización quitará las voces que usan ahora tus alias, así que te animamos a cambiar a voces nuevas lo antes posible.</string>
+    <string name="upgrade_intro_video">Mira nuestro video de dos minutos en YouTube sobre la actualización</string>
 </resources>

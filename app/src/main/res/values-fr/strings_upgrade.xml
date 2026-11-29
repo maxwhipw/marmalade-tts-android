@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- #268: see values/strings_upgrade.xml. DRAFT strings are marked; they follow the English after Max's sign-off. -->
+<!-- #268: see values/strings_upgrade.xml. -->
 <resources>
     <string name="upgrade_notice_title">Mise à jour majeure de Marmalade TTS</string>
     <string name="upgrade_notice_text">Certaines voix ont été remplacées. Touchez pour télécharger votre nouvelle voix et savoir pourquoi.</string>
@@ -10,15 +10,6 @@
     <string name="upgrade_done_title">Mise à jour terminée</string>
     <string name="upgrade_done_text">Certains de vos alias ont peut-être été réglés sur une voix par défaut, s\'ils utilisaient une voix que Marmalade TTS n\'inclut plus. Vous pouvez les vérifier et choisir de nouvelles voix.</string>
     <string name="upgrade_done_next">Suivant</string>
-    <!-- DRAFT -->
-    <string name="upgrade_intro_screen_reader">Votre lecteur d\'écran garde une ancienne voix pour l\'instant, avec un court rappel parlé toutes les dix minutes. Une prochaine mise à jour la supprimera, alors choisissez une nouvelle voix.</string>
-    <!-- DRAFT -->
-    <string name="upgrade_intro_no_voice">Marmalade ne peut pas parler tant que vous n\'avez pas téléchargé le nouveau moteur et choisi une voix. Les applis qui l\'utilisent non plus.</string>
-    <!-- DRAFT -->
-    <string name="upgrade_intro_video">Regarder une courte vidéo sur cette mise à jour</string>
-    <string name="upgrade_intro_video_hint">S\'ouvre dans YouTube</string>
-    <!-- DRAFT -->
-    <string name="upgrade_voice_step_note">Votre voix par défaut, « %1$s », utilisera la voix choisie.</string>
-    <!-- DRAFT -->
-    <string name="upgrade_voice_step_grace">Votre lecteur d\'écran parlera aussi avec elle, et le rappel s\'arrête.</string>
+    <string name="upgrade_intro_screen_reader">Pour que votre lecteur d\'écran continue de fonctionner, Marmalade garde votre voix actuelle pour l\'instant, avec un rappel toutes les dix minutes. Une prochaine mise à jour supprimera les voix qu\'utilisent actuellement vos alias : nous vous encourageons donc à passer à de nouvelles voix dès que possible.</string>
+    <string name="upgrade_intro_video">Regardez notre vidéo YouTube de deux minutes sur la mise à jour</string>
 </resources>

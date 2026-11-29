@@ -3156,8 +3156,7 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   only the `missing` ones (`missingPermissionSteps`: battery exemption not
   granted, POST_NOTIFICATIONS not granted on 13+, Marmalade not the system
   TTS engine) and Back skips the unshown ones (`permissionStepBefore`); the
-  voice step preselects the default alias's current voice and its line
-  (`upgrade_voice_step_note`) names that alias; `useVoice` points the
+  voice step preselects the default alias's current voice; `useVoice` points the
   existing primary alias (else the first) at the pick, keeping id, name,
   speed, effect and routes, and sets the default voice, creating an alias
   only when there is none; the end is `upgradeComplete` (onboarded set, no

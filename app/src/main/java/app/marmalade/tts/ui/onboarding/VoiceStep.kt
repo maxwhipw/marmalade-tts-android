@@ -93,8 +93,6 @@ internal fun ChooseVoiceStep(
     onFinish: () -> Unit,
     onSkip: () -> Unit,
     onBack: () -> Unit,
-    /** Upgrader mode (#268): which alias the pick re-points, under the body text. */
-    upgradeNote: String? = null,
 ) {
     // Probe the disk each time the step opens; a sample stops when it goes.
     LaunchedEffect(Unit) { onPrepare() }
@@ -126,15 +124,6 @@ internal fun ChooseVoiceStep(
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )
-        if (upgradeNote != null) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = upgradeNote,
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
         Spacer(Modifier.height(12.dp))
 
         when {

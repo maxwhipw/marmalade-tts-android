@@ -2,9 +2,8 @@
 <!--
     The 1.4.0 upgrade (#268): the one notification an upgrade from before 1.4.0
     posts, the intro screen it opens, and the "Update completed" screen after
-    the upgrade's setup. APPROVED: Max signed off the English (2026-11-28), and
-    every locale translates it. DRAFT: awaiting Max's sign-off, marked per
-    string; translated anyway so the build is complete, redone after sign-off.
+    the upgrade's setup. All APPROVED: Max signed off the English (2026-11-28),
+    and every locale translates it.
 -->
 <resources>
     <!-- APPROVED. The upgrade notification (pre-1.4.0 upgrades only): title, then text. Its tap opens the intro. -->
@@ -19,15 +18,8 @@
     <string name="upgrade_done_title">Update completed</string>
     <string name="upgrade_done_text">Some of your aliases may have been set to a default voice, if they used a voice Marmalade TTS no longer includes. You can review them and choose new voices.</string>
     <string name="upgrade_done_next">Next</string>
-    <!-- DRAFT (Max's sign-off pending): intro, screen-reader grace users only. -->
-    <string name="upgrade_intro_screen_reader">Your screen reader keeps an older voice for now, with a short spoken reminder every ten minutes. A later update removes it, so please choose a new voice.</string>
-    <!-- DRAFT (Max's sign-off pending): intro, everyone else. -->
-    <string name="upgrade_intro_no_voice">Marmalade can\'t speak until you download the new engine and choose a voice. Neither can apps that use it.</string>
-    <!-- DRAFT (Max's sign-off pending): the video link, shown only once UpgradeIntro.VIDEO_URL is set; then its second line. -->
-    <string name="upgrade_intro_video">Watch a short video about this update</string>
-    <string name="upgrade_intro_video_hint">Opens YouTube</string>
-    <!-- DRAFT (Max's sign-off pending): setup's voice step for upgraders. %1$s: their default alias's name. -->
-    <string name="upgrade_voice_step_note">Your default voice, “%1$s”, will use the voice you pick.</string>
-    <!-- DRAFT (Max's sign-off pending): after upgrade_voice_step_note, screen-reader grace users only. -->
-    <string name="upgrade_voice_step_grace">Your screen reader will speak with it too, and the reminder stops.</string>
+    <!-- APPROVED. The intro's note for screen-reader grace users only. -->
+    <string name="upgrade_intro_screen_reader">So your screen reader keeps working, Marmalade keeps your existing voice for now, with a reminder every ten minutes. A coming update will remove your aliases\' current voices, so we encourage you to switch to new ones as soon as you can.</string>
+    <!-- APPROVED. The intro's video link, shown only once UpgradeIntro.VIDEO_URL is set. -->
+    <string name="upgrade_intro_video">Watch our two-minute YouTube video about the update</string>
 </resources>

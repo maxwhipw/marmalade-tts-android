@@ -3,5 +3,5 @@
     <string name="auto_update_section">アップデート</string>
     <string name="auto_update_title">Wi-Fi接続時に音声エンジンを自動更新</string>
     <string name="auto_update_desc">ダウンロード済みのエンジンと音声を、Wi-Fi接続時のみ更新します。モバイルデータでは更新しません。オフのときは、「更新」をタップするまで更新を待ちます。</string>
-    <string name="auto_update_desc_short">ダウンロード済みのものだけ。モバイルデータでは更新しません。オンにするまでオフです。</string>
+    <string name="auto_update_desc_short">モバイルデータでは更新しません。</string>
 </resources>
