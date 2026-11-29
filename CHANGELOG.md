@@ -143,6 +143,10 @@ research into consented Chinese voices.
   and videos. A limiter turns the loudest moments down for a few
   milliseconds, so nothing clips. On each language the voices end up
   within about 4 dB of each other, most within 2.
+- **The Text preprocessing switches are explained in your language** (#130):
+  the description under each switch on an engine's Configure screen comes in
+  each of the app's languages instead of always English. Its examples stay
+  in English where the rule writes English words.
 - **Thorsten sounds clearer** (#237): his Pocket voice is now made from a
   full-quality recording of him (44.1 kHz, from his own Thorsten-Voice
   release) instead of a duller 22 kHz one, and on Pocket German he gets a

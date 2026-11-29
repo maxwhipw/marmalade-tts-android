@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- #130A: the text-cleanup switch descriptions (see values/strings_preprocessing.xml). Examples stay in English where the rule writes English words. -->
+    <string name="preprocessing_rule_code_desc">跳过代码：``` 代码块，以及行内的 `命令`、路径和网址（普通的 `单词` 保留）</string>
+    <string name="preprocessing_rule_emoji_desc">去掉表情符号和装饰符号（否则引擎会把它们读成“loudly crying face”“black square”）</string>
+    <string name="preprocessing_rule_linebreaks_desc">没有标点的行尾视为句末；在句子中间断开的行会接起来</string>
+    <string name="preprocessing_rule_markdown_desc">去掉 Markdown 格式（粗体/斜体/代码/链接/标题/列表/引用）</string>
+    <string name="preprocessing_rule_html_desc">去掉 HTML 标签并解码实体（&amp;amp; → &amp;）</string>
+    <string name="preprocessing_rule_heart_desc">把 &lt;3 表情读作“heart”</string>
+    <string name="preprocessing_rule_separators_desc">去掉装饰性分隔符：分隔行（*** / =====）、零散的星号、上标脚注数字</string>
+    <string name="preprocessing_rule_parens_desc">括号内容改为以 ; 分隔的分句（停顿 + 分段点）</string>
+    <string name="preprocessing_rule_email_desc">展开电子邮件地址：user@example.com → user at example dot com</string>
+    <string name="preprocessing_rule_url_desc">展开网址：https://example.com → example dot com</string>
+    <string name="preprocessing_rule_currency_desc">展开货币：$100 → 100 dollars</string>
+    <string name="preprocessing_rule_percentage_desc" formatted="false">展开百分比：50% → 50 percent</string>
+    <string name="preprocessing_rule_time_desc">展开时间：10:30 → ten thirty</string>
+    <string name="preprocessing_rule_date_desc">展开日期：01/15/2025 → January fifteenth, 2025</string>
+    <string name="preprocessing_rule_ordinal_desc">展开序数词：1st → first</string>
+    <string name="preprocessing_rule_abbreviation_desc">展开缩写：U.S.A. → U S A，e.g. → for example</string>
+    <string name="preprocessing_rule_filename_desc">展开文件名：example.txt → example dot T X T</string>
+    <string name="preprocessing_rule_year_desc">年份转为英文读法：in 1850 → in eighteen fifty，the 1850s → the eighteen fifties</string>
+    <string name="preprocessing_rule_number_sign_desc">井号和升号按英语读：#100 → number 100，C# → C sharp</string>
+    <string name="preprocessing_rule_hashtag_desc">话题标签：#hello → hashtag hello</string>
+    <string name="preprocessing_rule_number_desc">数字转为英文读法：42 → forty-two（1900-2099 年份保留数字）</string>
+    <string name="preprocessing_rule_heteronym_desc">根据上下文改写同形异音词（Close the door → Cloze the door）</string>
+    <string name="preprocessing_rule_respell_desc">内置改写，用于 espeak 读错的词（biweekly → bi-weekly）</string>
+    <string name="preprocessing_rule_math_desc">数学符号转为英文读法：+ → plus（仅限单独出现时）</string>
+    <string name="preprocessing_rule_ampersand_desc">&amp; 符号：&amp; → and</string>
+    <string name="preprocessing_rule_repeated_punctuation_desc">合并连续符号：“...” → “…”，“!!!” → “!”，“???” → “?”（韵律整理）</string>
+    <string name="preprocessing_rule_terminal_punctuation_desc">如果文本不是以 .!?,;: 结尾，就补上“.”（避免最后几个词被截断）</string>
+</resources>

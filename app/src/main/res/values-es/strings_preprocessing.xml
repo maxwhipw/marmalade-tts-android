@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- #130A: the text-cleanup switch descriptions (see values/strings_preprocessing.xml). Examples stay in English where the rule writes English words. -->
+    <string name="preprocessing_rule_code_desc">Omite el código: bloques ```, y `comandos`, rutas y URL en línea (las `palabras` normales se quedan)</string>
+    <string name="preprocessing_rule_emoji_desc">Quita los emojis y los símbolos decorativos (si no, los motores los leen como «loudly crying face», «black square»)</string>
+    <string name="preprocessing_rule_linebreaks_desc">Los finales de línea sin puntuación pasan a ser finales de frase; las líneas cortadas a mitad de frase se unen</string>
+    <string name="preprocessing_rule_markdown_desc">Quita el formato markdown (negrita/cursiva/código/enlace/encabezado/lista/cita)</string>
+    <string name="preprocessing_rule_html_desc">Quita las etiquetas HTML y decodifica las entidades (&amp;amp; → &amp;)</string>
+    <string name="preprocessing_rule_heart_desc">Lee el emoticono &lt;3 como «heart»</string>
+    <string name="preprocessing_rule_separators_desc">Quita los separadores decorativos: líneas de separación (*** / =====), asteriscos sueltos, números de nota en superíndice</string>
+    <string name="preprocessing_rule_parens_desc">Los paréntesis pasan a ser incisos delimitados por ; (pausa + punto de corte entre fragmentos)</string>
+    <string name="preprocessing_rule_email_desc">Desarrolla los correos: user@example.com → user at example dot com</string>
+    <string name="preprocessing_rule_url_desc">Desarrolla las URL: https://example.com → example dot com</string>
+    <string name="preprocessing_rule_currency_desc">Desarrolla las monedas: $100 → 100 dollars</string>
+    <string name="preprocessing_rule_percentage_desc" formatted="false">Desarrolla los porcentajes: 50% → 50 percent</string>
+    <string name="preprocessing_rule_time_desc">Desarrolla las horas: 10:30 → ten thirty</string>
+    <string name="preprocessing_rule_date_desc">Desarrolla las fechas: 01/15/2025 → January fifteenth, 2025</string>
+    <string name="preprocessing_rule_ordinal_desc">Desarrolla los ordinales: 1st → first</string>
+    <string name="preprocessing_rule_abbreviation_desc">Desarrolla las abreviaturas: U.S.A. → U S A, e.g. → for example</string>
+    <string name="preprocessing_rule_filename_desc">Desarrolla los nombres de archivo: example.txt → example dot T X T</string>
+    <string name="preprocessing_rule_year_desc">Años en palabras: in 1850 → in eighteen fifty, the 1850s → the eighteen fifties</string>
+    <string name="preprocessing_rule_number_sign_desc">Signo de número y sostenido, en inglés: #100 → number 100, C# → C sharp</string>
+    <string name="preprocessing_rule_hashtag_desc">Hashtags: #hello → hashtag hello</string>
+    <string name="preprocessing_rule_number_desc">Números en palabras: 42 → forty-two (los años 1900-2099 se quedan en cifras)</string>
+    <string name="preprocessing_rule_heteronym_desc">Reescribe homógrafos según el contexto (Close the door → Cloze the door)</string>
+    <string name="preprocessing_rule_respell_desc">Reescrituras integradas para palabras que espeak lee mal (biweekly → bi-weekly)</string>
+    <string name="preprocessing_rule_math_desc">Símbolos matemáticos en palabras: + → plus (solo cuando van sueltos)</string>
+    <string name="preprocessing_rule_ampersand_desc">Signo et: &amp; → and</string>
+    <string name="preprocessing_rule_repeated_punctuation_desc">Reduce las series: «...» → «…», «!!!» → «!», «???» → «?» (limpieza de la prosodia)</string>
+    <string name="preprocessing_rule_terminal_punctuation_desc">Añade «.» si el texto no termina en .!?,;: (evita que se corten las últimas palabras)</string>
+</resources>

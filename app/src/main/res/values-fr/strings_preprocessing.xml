@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- #130A: the text-cleanup switch descriptions (see values/strings_preprocessing.xml). Examples stay in English where the rule writes English words. -->
+    <string name="preprocessing_rule_code_desc">Ignore le code&#160;: blocs ```, et `commandes`, chemins et URL en ligne (les `mots` ordinaires restent)</string>
+    <string name="preprocessing_rule_emoji_desc">Supprime les émojis et les symboles décoratifs (sinon, les moteurs prononcent «&#160;loudly crying face&#160;», «&#160;black square&#160;»)</string>
+    <string name="preprocessing_rule_linebreaks_desc">Les fins de ligne sans ponctuation deviennent des fins de phrase&#160;; les lignes coupées en milieu de phrase sont rejointes</string>
+    <string name="preprocessing_rule_markdown_desc">Supprime la mise en forme Markdown (gras/italique/code/lien/titre/liste/citation)</string>
+    <string name="preprocessing_rule_html_desc">Supprime les balises HTML et décode les entités (&amp;amp; → &amp;)</string>
+    <string name="preprocessing_rule_heart_desc">Lit l\'émoticône &lt;3 comme «&#160;heart&#160;»</string>
+    <string name="preprocessing_rule_separators_desc">Supprime les séparateurs décoratifs&#160;: lignes de séparation (*** / =====), astérisques isolés, appels de note en exposant</string>
+    <string name="preprocessing_rule_parens_desc">Les parenthèses deviennent des propositions délimitées par des ; (pause + point de découpe entre segments)</string>
+    <string name="preprocessing_rule_email_desc">Développe les e-mails&#160;: user@example.com → user at example dot com</string>
+    <string name="preprocessing_rule_url_desc">Développe les URL&#160;: https://example.com → example dot com</string>
+    <string name="preprocessing_rule_currency_desc">Développe les montants&#160;: $100 → 100 dollars</string>
+    <string name="preprocessing_rule_percentage_desc" formatted="false">Développe les pourcentages&#160;: 50% → 50 percent</string>
+    <string name="preprocessing_rule_time_desc">Développe les heures&#160;: 10:30 → ten thirty</string>
+    <string name="preprocessing_rule_date_desc">Développe les dates&#160;: 01/15/2025 → January fifteenth, 2025</string>
+    <string name="preprocessing_rule_ordinal_desc">Développe les ordinaux&#160;: 1st → first</string>
+    <string name="preprocessing_rule_abbreviation_desc">Développe les abréviations&#160;: U.S.A. → U S A, e.g. → for example</string>
+    <string name="preprocessing_rule_filename_desc">Développe les noms de fichier&#160;: example.txt → example dot T X T</string>
+    <string name="preprocessing_rule_year_desc">Années en toutes lettres&#160;: in 1850 → in eighteen fifty, the 1850s → the eighteen fifties</string>
+    <string name="preprocessing_rule_number_sign_desc">Signe numéro et dièse, en anglais&#160;: #100 → number 100, C# → C sharp</string>
+    <string name="preprocessing_rule_hashtag_desc">Hashtags&#160;: #hello → hashtag hello</string>
+    <string name="preprocessing_rule_number_desc">Nombres en toutes lettres&#160;: 42 → forty-two (les années 1900-2099 restent en chiffres)</string>
+    <string name="preprocessing_rule_heteronym_desc">Réécrit les homographes selon le contexte (Close the door → Cloze the door)</string>
+    <string name="preprocessing_rule_respell_desc">Réécritures intégrées pour les mots qu\'espeak lit mal (biweekly → bi-weekly)</string>
+    <string name="preprocessing_rule_math_desc">Symboles mathématiques en toutes lettres&#160;: + → plus (seulement quand ils sont isolés)</string>
+    <string name="preprocessing_rule_ampersand_desc">Esperluette&#160;: &amp; → and</string>
+    <string name="preprocessing_rule_repeated_punctuation_desc">Réduit les répétitions&#160;: «&#160;...&#160;» → «&#160;…&#160;», «&#160;!!!&#160;» → «&#160;!&#160;», «&#160;???&#160;» → «&#160;?&#160;» (nettoyage de la prosodie)</string>
+    <string name="preprocessing_rule_terminal_punctuation_desc">Ajoute «&#160;.&#160;» si le texte ne se termine pas par .!?,;: (évite que les derniers mots soient coupés)</string>
+</resources>

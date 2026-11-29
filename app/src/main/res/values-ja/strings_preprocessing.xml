@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- #130A: the text-cleanup switch descriptions (see values/strings_preprocessing.xml). Examples stay in English where the rule writes English words. -->
+    <string name="preprocessing_rule_code_desc">コードを読み飛ばします：``` ブロックと、文中の `コマンド`・パス・URL（普通の `単語` はそのまま）</string>
+    <string name="preprocessing_rule_emoji_desc">絵文字や装飾記号を取り除きます（取り除かないと、エンジンが「loudly crying face」「black square」のように読み上げます）</string>
+    <string name="preprocessing_rule_linebreaks_desc">句読点のない行末を文末として扱い、文の途中で折り返された行はつなげます</string>
+    <string name="preprocessing_rule_markdown_desc">Markdown の書式を取り除きます（太字/斜体/コード/リンク/見出し/リスト/引用）</string>
+    <string name="preprocessing_rule_html_desc">HTML タグを取り除き、文字参照を元に戻します（&amp;amp; → &amp;）</string>
+    <string name="preprocessing_rule_heart_desc">顔文字 &lt;3 を「heart」と読みます</string>
+    <string name="preprocessing_rule_separators_desc">装飾用の区切りを取り除きます：区切り行（*** / =====）、単独のアスタリスク、上付きの脚注番号</string>
+    <string name="preprocessing_rule_parens_desc">かっこ書きを ; で区切った節にします（間 + 分割位置）</string>
+    <string name="preprocessing_rule_email_desc">メールアドレスを展開します：user@example.com → user at example dot com</string>
+    <string name="preprocessing_rule_url_desc">URL を展開します：https://example.com → example dot com</string>
+    <string name="preprocessing_rule_currency_desc">通貨を展開します：$100 → 100 dollars</string>
+    <string name="preprocessing_rule_percentage_desc" formatted="false">パーセントを展開します：50% → 50 percent</string>
+    <string name="preprocessing_rule_time_desc">時刻を展開します：10:30 → ten thirty</string>
+    <string name="preprocessing_rule_date_desc">日付を展開します：01/15/2025 → January fifteenth, 2025</string>
+    <string name="preprocessing_rule_ordinal_desc">序数を展開します：1st → first</string>
+    <string name="preprocessing_rule_abbreviation_desc">略語を展開します：U.S.A. → U S A、e.g. → for example</string>
+    <string name="preprocessing_rule_filename_desc">ファイル名を展開します：example.txt → example dot T X T</string>
+    <string name="preprocessing_rule_year_desc">年を英語の読みにします：in 1850 → in eighteen fifty、the 1850s → the eighteen fifties</string>
+    <string name="preprocessing_rule_number_sign_desc">番号記号とシャープを英語で読みます：#100 → number 100、C# → C sharp</string>
+    <string name="preprocessing_rule_hashtag_desc">ハッシュタグ：#hello → hashtag hello</string>
+    <string name="preprocessing_rule_number_desc">数字を英語の読みにします：42 → forty-two（1900〜2099 の年は数字のまま）</string>
+    <string name="preprocessing_rule_heteronym_desc">文脈に応じて、同じつづりで読みが違う語を書き換えます（Close the door → Cloze the door）</string>
+    <string name="preprocessing_rule_respell_desc">espeak が読み間違える語の組み込みの書き換え（biweekly → bi-weekly）</string>
+    <string name="preprocessing_rule_math_desc">数学記号を英語の読みにします：+ → plus（単独のときのみ）</string>
+    <string name="preprocessing_rule_ampersand_desc">アンパサンド：&amp; → and</string>
+    <string name="preprocessing_rule_repeated_punctuation_desc">連続した記号をまとめます：「...」→「…」、「!!!」→「!」、「???」→「?」（抑揚の整理）</string>
+    <string name="preprocessing_rule_terminal_punctuation_desc">テキストが .!?,;: で終わっていなければ「.」を付けます（最後の語が途切れるのを防ぎます）</string>
+</resources>
