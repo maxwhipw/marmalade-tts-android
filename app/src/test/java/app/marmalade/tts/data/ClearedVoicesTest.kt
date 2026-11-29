@@ -121,8 +121,9 @@ class ClearedVoicesTest {
         assertEquals(listOf("paola"), keys(PocketLanguages.ITALIAN.engine))
         assertEquals(listOf("alex", "nathalie", "pim", "ronnie"), keys(PocketLanguages.DUTCH.engine))
         assertEquals(listOf("mahiro", "kurage", "ei", "matsukaze"), keys(PocketLanguages.JAPANESE.engine))
-        // 30 in all: data-curator's `offer` = yes rows at 23d7164.
-        assertEquals(30, SharedVoices.engines.flatMap { keys(it) }.toSet().size)
+        // 30 in all: data-curator's `offer` = yes rows at 23d7164 (hidden Hindi keeps Rasa's rows, #264, offered to no one).
+        val visible = SharedVoices.engines.filter { SharedVoices.languageOf(it) !in HiddenLanguages.CODES }
+        assertEquals(30, visible.flatMap { keys(it) }.toSet().size)
     }
 
     @Test
