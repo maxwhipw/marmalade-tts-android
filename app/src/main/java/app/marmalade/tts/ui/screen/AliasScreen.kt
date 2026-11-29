@@ -161,6 +161,7 @@ fun AliasScreen(
     voiceChangeViewModel: VoiceChangeViewModel = hiltViewModel(),
 ) {
     val aliases by viewModel.aliases.collectAsStateWithLifecycle()
+    val aliasesLoaded by viewModel.aliasesLoaded.collectAsStateWithLifecycle()
     val editorState by viewModel.editorState.collectAsStateWithLifecycle()
     val primaryAliasId by viewModel.primaryAliasId.collectAsStateWithLifecycle()
     val effects by viewModel.effects.collectAsStateWithLifecycle()
@@ -268,7 +269,9 @@ fun AliasScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            if (aliases.isEmpty()) {
+            if (!aliasesLoaded) {
+                // Still loading (#280): an empty "No aliases yet" here would flash, and TalkBack could read it.
+            } else if (aliases.isEmpty()) {
                 EmptyState()
             } else {
                 LazyColumn(

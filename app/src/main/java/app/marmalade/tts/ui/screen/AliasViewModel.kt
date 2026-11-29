@@ -203,11 +203,33 @@ class AliasViewModel @Inject constructor(
      */
     internal var now: () -> Long = { System.currentTimeMillis() }
 
-    val aliases: StateFlow<List<VoiceAlias>> = aliasDao.getAll()
+    /** Room's alias list; null until its first answer. */
+    private val storedAliases: StateFlow<List<VoiceAlias>?> = aliasDao.getAll()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null,
+        )
+
+    val aliases: StateFlow<List<VoiceAlias>> = storedAliases
+        .map { it.orEmpty() }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = emptyList(),
+        )
+
+    /**
+     * Room has answered at least once, so an empty [aliases] really means
+     * none (#280): until then the screen shows neither the list nor its
+     * "No aliases yet" state, which otherwise flashed on every first open.
+     */
+    val aliasesLoaded: StateFlow<Boolean> = storedAliases
+        .map { it != null }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = false,
         )
 
     /**
