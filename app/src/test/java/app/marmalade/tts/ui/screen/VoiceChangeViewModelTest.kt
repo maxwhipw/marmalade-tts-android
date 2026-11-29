@@ -13,7 +13,6 @@ import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.util.MainDispatcherRule
 import java.io.File
 import java.io.IOException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -51,16 +50,14 @@ class VoiceChangeViewModelTest {
         engineHandle = { },
         httpFetcher = { throw IOException("not used") },
     ) {
+        /** Any install the card started: there must be none (#270). */
         val installs = mutableListOf<String>()
-        /** Holds each install until completed, like a download in progress. */
-        var gate: CompletableDeferred<Unit>? = null
         override suspend fun install(
             engineName: String,
             language: String?,
             onProgress: (InstallState.Downloading) -> Unit,
         ): Result<Unit> {
             installs += engineName
-            gate?.await()
             return Result.success(Unit)
         }
         override suspend fun installPack(
@@ -96,7 +93,7 @@ class VoiceChangeViewModelTest {
     }
 
     @Test
-    fun `a missing engine is offered, and Download installs it`() = runTest {
+    fun `a missing engine is named, and nothing downloads from the card (#270)`() = runTest {
         val installer = RecordingInstaller(tempFolder.newFolder())
         val settings = FakeSettings(initialId = alba)
         settings.addRetiredVoiceMoves(listOf(RetiredVoiceMove("Reading", nicole, alba)))
@@ -104,12 +101,8 @@ class VoiceChangeViewModelTest {
         val ui = vm.ui.first { it != null }
         assertEquals(listOf(PocketVoiceCatalog.ENGINE), ui?.notice?.downloads?.map { it.engine })
         assertEquals(InstallState.NotInstalled, ui?.installStates?.get(PocketVoiceCatalog.ENGINE))
-
-        installer.gate = CompletableDeferred()
-        vm.download(PocketVoiceCatalog.ENGINE)
-        vm.download(PocketVoiceCatalog.ENGINE) // a second tap while it runs
-        installer.gate?.complete(Unit)
-        assertEquals(listOf(PocketVoiceCatalog.ENGINE), installer.installs)
+        // Named, never fetched: the Engines tab downloads it (#270).
+        assertEquals(emptyList<String>(), installer.installs)
     }
 
     /**
@@ -140,11 +133,11 @@ class VoiceChangeViewModelTest {
     }
 
     /**
-     * #173: VITS installed without the pack a moved voice needs; Download installs the pack, not the engine.
+     * #173: VITS installed without the pack a moved voice needs; the card names the pack, not the engine.
      * (Ukrainian: Chaowen, the case's pack until #264, is hidden with Chinese and never offered.)
      */
     @Test
-    fun `a voice waiting on a missing pack is offered the pack, and Download installs it`() = runTest {
+    fun `a voice waiting on a missing pack is told of the pack`() = runTest {
         val files = tempFolder.newFolder()
         File(files, "engines/${VitsVoiceCatalog.ENGINE}/packs").mkdirs()
         val pack = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM
@@ -168,8 +161,7 @@ class VoiceChangeViewModelTest {
         assertNull(ui.notice.lines.single().intendedEngineName)
         assertEquals(InstallState.NotInstalled, ui.installStates[pack.id])
 
-        vm.download(pack.id)
-        assertEquals(listOf("pack:${pack.id}"), installer.installs)
+        assertEquals(emptyList<String>(), installer.installs)
     }
 
     /** #235: a 1.3.x default voice on Kitten moved to Kathleen; the card says Kitten left, not that a voice was removed. */

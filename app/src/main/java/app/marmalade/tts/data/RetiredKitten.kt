@@ -45,7 +45,7 @@ object RetiredKitten {
      * no per-voice replacement table, the upgrade walkthrough, #268, is where
      * people re-pick). An install with no Pocket at all (a 1.3.x user who only
      * ever had Kitten) keeps the target, and the voices-changed card (#170)
-     * offers its download.
+     * names its download, which the Engines tab has (#270).
      */
     val retirements: Map<String, Retirement> by lazy {
         GENDERS.entries.associate { (name, gender) -> voiceId(name) to genderRetirement(PocketVoiceCatalog.ENGINE, gender) }

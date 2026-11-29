@@ -8,7 +8,6 @@ import app.marmalade.tts.data.db.VoiceMetaDao
 import app.marmalade.tts.install.EngineInstaller
 import app.marmalade.tts.install.InstallState
 import app.marmalade.tts.install.VoicePackCatalog
-import app.marmalade.tts.install.isInFlight
 import app.marmalade.tts.install.isUsableOnDisk
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -95,31 +94,10 @@ class VoiceChangeViewModel @Inject constructor(
         viewModelScope.launch { settings.clearRetiredVoiceMoves() }
     }
 
-    /**
-     * Download [key] ([VoiceChangeDownload.key]: an engine, or a voice pack)
-     * for the voices that moved onto it, or wait on it. Progress, failure and
-     * the end reach the card through the installer's state flow, which the
-     * Engines screen shares; the install's own result adds nothing. A voice
-     * waiting on [key] moves on to its intended voice as the install finishes
-     * (the installer's EngineFilesChanged hook runs
-     * promoteRetiredVoiceFallbacks, after a pack's install too), and its line
-     * follows the record.
-     */
-    fun download(key: String) {
-        val isPack = VoicePackCatalog.byId(key) != null
-        val state = if (isPack) installer.packState(key) else installer.state(key)
-        // A second tap before the installer reports the download would queue
-        // another install, which starts the download over.
-        if (state.value.isInFlight || !starting.add(key)) return
-        viewModelScope.launch {
-            try {
-                if (isPack) installer.installPack(key) {} else installer.install(key) {}
-            } finally {
-                starting.remove(key)
-            }
-        }
-    }
-
-    /** Downloads [download] has started and not yet finished. Main thread only. */
-    private val starting = mutableSetOf<String>()
+    // The card offers no download (#270, Max 2026-11-27): the Engines tab
+    // does. A download started there reaches the card through the
+    // installer's state flow ([targetStates]); a voice waiting on it moves on
+    // to its intended voice as it finishes (the installer's
+    // EngineFilesChanged hook runs promoteRetiredVoiceFallbacks), and its line
+    // follows the record.
 }

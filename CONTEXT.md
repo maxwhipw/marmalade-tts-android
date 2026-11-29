@@ -172,7 +172,8 @@ its entry here in the same change.
   some of the user's voices off retired ones: which alias (or the default
   voice) now uses what, a way to choose another, and OK, which clears it
   for good (#170). When a new voice needs an engine that isn't installed it
-  offers that download, size first. A move off a voice whose engine left
+  names it and its size, and says the Engines tab has it (no Download button
+  since #270). A move off a voice whose engine left
   the app (#235) gets its own line, not the removal's consent wording.
   Code: `VoiceChangeCard` in `ui/screen/`.
 - **Alias.** A user-named bundle of a voice, a speed and an effect, e.g.
@@ -266,10 +267,17 @@ its entry here in the same change.
   Kitten". With Marmalade as the system engine and no voice, TalkBack is
   silent (it doesn't fall back on another engine; seen on the 6a), an
   accepted rough edge: no relay, no unasked download. See **First voice**.
-- **First voice** (#235). The one-tap offer of a voice while no on-device
-  engine is installed: a card at the top of Speak and, after an update, one
-  notification, both downloading Pocket for the system language (English
-  where Pocket has none). `install/FirstVoice.kt`.
+- **First voice** (#235). What the phone needs while no on-device engine is
+  installed: setup downloads one on a fresh install; after an update, one
+  notification names Pocket for the system language (English where Pocket
+  has none) and opens the Engines tab. Since #270 nothing on Speak offers a
+  download and the notification never downloads. `install/FirstVoice.kt`.
+- **Automatic updates** (#270). Opt-in, off by default: updates of the
+  engines and voice packs already downloaded, only on an unmetered network
+  that isn't mobile data. Off, an update is only offered (Update). Nothing is
+  ever downloaded for the first time without the user's tap, and downloads
+  start only in setup, on the Engines tab, or as these updates. The switch
+  is in Settings and on setup's engine step. `install/AutoUpdates.kt`.
 - **Engines release.** A numbered GitHub release (v27, v28, v29 …) that hosts
   the bundles. A new one means new download URLs and checksums in the
   catalog.

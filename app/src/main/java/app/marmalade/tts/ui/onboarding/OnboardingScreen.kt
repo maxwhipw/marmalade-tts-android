@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,6 +41,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
@@ -166,6 +168,7 @@ fun OnboardingScreen(
     val probeDone by viewModel.probeDone.collectAsStateWithLifecycle()
     val recommendation by viewModel.recommendation.collectAsStateWithLifecycle()
     val userLanguages by viewModel.userLanguages.collectAsStateWithLifecycle()
+    val autoUpdateOnWifi by viewModel.autoUpdateOnWifi.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     // "Languages you speak" (#155), opened from the engine step's line. Setup
@@ -212,6 +215,8 @@ fun OnboardingScreen(
                         probePending = !probeDone,
                         selectedIds = selected,
                         onToggle = viewModel::toggle,
+                        autoUpdate = autoUpdateOnWifi,
+                        onAutoUpdateChange = viewModel::setAutoUpdateOnWifi,
                         onInstall = viewModel::installSelected,
                         // Installs nothing (the selection set pre-selects the
                         // recommended engines, so installSelected() here would
@@ -329,6 +334,39 @@ private fun WelcomeStep(
 
 // -- step 2 -----------------------------------------------------------------
 
+/**
+ * "Update voice engines automatically on Wi-Fi" (#270, Max 2026-11-28): the
+ * Settings switch, also offered here under the engines, off by default. It
+ * only ever updates what is already downloaded, never on mobile data.
+ */
+@Composable
+private fun AutoUpdateRow(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.auto_update_title),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Text(
+                text = stringResource(R.string.auto_update_desc_short),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
 @Composable
 private fun EnginePickStep(
     padding: PaddingValues,
@@ -339,6 +377,8 @@ private fun EnginePickStep(
     probePending: Boolean,
     selectedIds: Set<String>,
     onToggle: (String) -> Unit,
+    autoUpdate: Boolean,
+    onAutoUpdateChange: (Boolean) -> Unit,
     onInstall: () -> Unit,
     onSkip: () -> Unit,
 ) {
@@ -451,6 +491,14 @@ private fun EnginePickStep(
                     }
                 }
             }
+        }
+
+        if (!probePending) {
+            AutoUpdateRow(
+                checked = autoUpdate,
+                onCheckedChange = onAutoUpdateChange,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
 
         // No on-screen Back: like the other steps, the system back gesture

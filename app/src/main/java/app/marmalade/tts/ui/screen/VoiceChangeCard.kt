@@ -19,7 +19,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,6 +43,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.marmalade.tts.R
 import app.marmalade.tts.install.InstallState
+import app.marmalade.tts.install.isInFlight
 import app.marmalade.tts.ui.MarmaladeIcons
 import app.marmalade.tts.ui.components.MarmaladeCard
 import app.marmalade.tts.ui.onboarding.formatBytes
@@ -60,8 +60,10 @@ import app.marmalade.tts.ui.theme.riseIn
  * [onChooseVoice] gets the line whose voice the user wants to change: an
  * alias line opens that alias's voice picker, the default voice's opens the
  * Voices screen. A move onto an engine (or a VITS voice pack) the phone lacks
- * adds a download block, with the size stated before anything downloads
- * (Play's rule).
+ * adds a line naming it and its size, and where to download it: the Engines
+ * tab. The card has no Download button (#270, Max 2026-11-27: downloads start
+ * only in setup, on the Engines tab, or as opted-in automatic updates); it
+ * shows the progress of a download started there.
  */
 @Composable
 fun VoiceChangeCard(
@@ -82,7 +84,6 @@ fun VoiceChangeCard(
                 VoiceChangeCardContent(
                     ui = content,
                     onChooseVoice = onChooseVoice,
-                    onDownload = viewModel::download,
                     onDismiss = viewModel::dismiss,
                 )
             }
@@ -97,7 +98,6 @@ private class LastShown { var ui: VoiceChangeUi? = null }
 internal fun VoiceChangeCardContent(
     ui: VoiceChangeUi,
     onChooseVoice: (VoiceChangeLine) -> Unit,
-    onDownload: (downloadKey: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val lines = ui.notice.lines
@@ -140,7 +140,6 @@ internal fun VoiceChangeCardContent(
                 DownloadBlock(
                     download = download,
                     state = ui.installStates[download.key] ?: InstallState.NotInstalled,
-                    onDownload = { onDownload(download.key) },
                 )
             }
             Spacer(Modifier.height(8.dp))
@@ -218,14 +217,13 @@ private fun LineRow(line: VoiceChangeLine, onChoose: () -> Unit) {
 }
 
 /**
- * The engine or pack some moved voices now need: what it is and its size, then the
- * download, its progress, or its error with the same button to retry.
+ * The engine or pack some moved voices now need: what it is, its size and
+ * that the Engines tab downloads it, then the progress of a download running.
  */
 @Composable
 private fun DownloadBlock(
     download: VoiceChangeDownload,
     state: InstallState,
-    onDownload: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
         Text(
@@ -241,29 +239,14 @@ private fun DownloadBlock(
             },
             style = MaterialTheme.typography.bodyMedium,
         )
-        Spacer(Modifier.height(8.dp))
-        when (state) {
-            is InstallState.Downloading, is InstallState.Extracting -> InstallProgress(state)
-            else -> {
-                if (state is InstallState.Failed) {
-                    Text(
-                        text = installFailureText(state),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    )
-                    Spacer(Modifier.height(4.dp))
-                }
-                // Outlined: OK stays the card's one filled button.
-                OutlinedButton(onClick = onDownload) {
-                    Text(stringResource(R.string.voice_change_download, download.engineName))
-                }
-            }
+        if (state.isInFlight) {
+            Spacer(Modifier.height(8.dp))
+            InstallProgress(state)
         }
     }
 }
 
-/** A download's or an install's progress bar and byte count; also the first-voice card's (#235). */
+/** A download's or an install's progress bar and byte count. */
 @Composable
 internal fun InstallProgress(state: InstallState) {
     when (state) {

@@ -245,7 +245,8 @@ app/src/main/
   the 1.30.0 and 1.31.1 AARs; 1.26.0 and 1.28.0 have none of it). PRIVACY.md
   promises no telemetry. Build guards in `app/build.gradle.kts` fail a bump
   (#126, #127): `check<Variant>TelemetryManifest` (merged manifest: the
-  provider, its authority or `ACCESS_NETWORK_STATE`) and
+  provider or its authority; `ACCESS_NETWORK_STATE` left this list in #270,
+  when the app began declaring it for Wi-Fi-only updates) and
   `check<Variant>ManifestAllowlist` (every permission, provider, receiver,
   service, instrumentation, androidx.startup initializer and `<application>`
   hook such as `appComponentFactory` or `usesCleartextTraffic` must be on
@@ -647,7 +648,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   fallbacks this install can speak (`canSpeakOnDisk`: engine dir, a Pocket
   voice's own files, a VITS pack dir), else the target. There is no last
   resort since #235 (it was Kitten Rosie): with nothing speakable the target
-  stands and the voices-changed card offers its download.
+  stands and the voices-changed card names its download (the Engines tab has it, #270).
   `migrateRetiredVoices` applies the resolved map on every start, release
   too, after the reseed: it records the moves FIRST (crash-safe, idempotent),
   then aliases keep their ids and move with `VoiceAliasDao.repointVoice`
@@ -730,10 +731,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     `deleteRetiredPacks()`, once the voice moves have run. Logs `deleted
     retired engine files: N bytes`; no UI text.
 
-  **First voice (#235).** With no on-device engine installed
-  (`FirstVoice.needed`: any `EngineCatalog.all` engine counts, VITS packs
-  included), Speak shows `FirstVoicePrompt` above the voices-changed card
-  (hidden while that card offers a download). Since #267
+  **First voice (#235).** There is no built-in voice: a fresh install
+  downloads one in setup. Speak offers no download at all (#270, Max
+  2026-11-27: downloads start only in setup (onboarding, later the upgrade
+  walkthrough), on the Engines tab, or as opted-in automatic updates; #235's
+  first-voice card on Speak, `FirstVoicePrompt`, and its `FirstVoiceDownloads`
+  are gone). Since #267
   `FirstVoiceNotification` goes to every UPGRADE without a Pocket engine
   (`FirstVoice.pocketNeeded`; #235's "needs a voice" text with no voice at
   all, else the DRAFT `strings_pocket_notice.xml`), never a fresh install:
@@ -754,17 +757,38 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   1 min; in memory; the upgrade notice counts). System TTS calls it from
   `onIsLanguageAvailable` (unsupported: setLanguage only queries such a language),
   "no voice installed", and a Pocket voice whose engine isn't installed.
-  The first-voice offers download `FirstVoice.engineFor(system
-  language)` (Pocket for it, else English Pocket) through
-  `FirstVoiceDownloads`, a singleton with its own scope so leaving Speak
-  doesn't cancel it. The notification starts MainActivity through the
-  non-exported alias `app.marmalade.tts.FirstVoiceEntry` (the reader's
-  #128 pattern), so another app's intent to the exported activity can't
-  start a download. No relay to another engine and no unasked download (Max,
-  2026-11-18): TalkBack on Marmalade with no voice is silent until then.
+  The notification names `FirstVoice.engineFor(system language)` (Pocket
+  for it, else English Pocket) and has no button: its tap
+  (`FirstVoiceNotification.ACTION_OPEN`) starts MainActivity through the
+  non-exported alias `app.marmalade.tts.FirstVoiceEntry` (the reader's #128
+  pattern), which opens the Engines tab (`AppRoot`'s `openEnginesRequest`)
+  and downloads nothing (#270: Max's RC started Pocket's download when he
+  tapped it). Once the upgrade walkthrough exists, the tap opens that. No
+  relay to another engine and no unasked download (Max, 2026-11-18):
+  TalkBack on Marmalade with no voice is silent until then.
 
-  The voices-changed card (`ui/screen/VoiceChangeNotice.kt`) offers what a
-  waiting voice needs by `voiceChangeDownloadKey`: a VITS voice's pack
+  **No download without a tap; automatic updates opt-in (#270).** The only
+  places a download starts: onboarding's "Install selected", the Engines tab
+  and engine pages, and `install/AutoUpdates.kt`. AutoUpdates runs with
+  `SettingsRepository.autoUpdateOnWifi` on (off by default) and
+  `NetworkMeter.unmetered` true (default network NOT_METERED, NOT_ROAMING,
+  not cellular): it updates each installed `InstallState.Outdated` engine
+  bundle and voice pack in turn, never anything not installed (each target is
+  re-checked right before its turn, so one removed or updated meanwhile is
+  skipped), once per process per catalog sha, and cancels its running update
+  when either goes false (the install starts UNDISPATCHED so its cancel
+  ticket exists at once; the cancel joins the install's clean-up). Started from `MarmaladeTtsApplication`. `AndroidNetworkMeter` needs
+  `ACCESS_NETWORK_STATE`, declared by the app since #270 (Max chose that over
+  DownloadManager); without it, it would report metered for good. The
+  switch ships in two places (Max, 2026-11-28), both writing the one
+  setting: Settings' "Updates" row (`UpdatesSection`) and setup's engine step
+  (`AutoUpdateRow` in `OnboardingScreen`, under the engine list). Wording is
+  a DRAFT in `strings_auto_update.xml`, all 8 locales.
+
+  The voices-changed card (`ui/screen/VoiceChangeNotice.kt`) names what a
+  waiting voice needs, and that the Engines tab downloads it (no Download
+  button since #270; it shows the progress of one started there), by
+  `voiceChangeDownloadKey`: a VITS voice's pack
   (`EngineInstaller.installPack`; the VITS engine is only its packs, so an
   installed English pack doesn't bring Chaowen), else the engine. An
   intended voice whose engine is installed but lacks the voice (an old
@@ -1281,7 +1305,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   installer reports `InstallState.Outdated(usable = false)` (an update that
   must be taken; `isUsableOnDisk` false, so no list, routing or first-voice
   check counts it; the Engines card still shows Update, and with no other
-  engine the first-voice card/notification offers the download. The
+  engine the update's notification points to the Engines tab. The
   update-time notification and the keepalive's process-start check verify the
   disk through `FirstVoice.usableEngines`: `EngineInstaller.state()`'s first
   value only says the directory exists, which hid the notification on the

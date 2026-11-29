@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="first_voice_title">Marmalade 需要一个语音</string>
-    <string name="first_voice_body">这部手机上还没有语音，所以 Marmalade 无法朗读，使用它的应用也不行。%1$s语音需要下载 %2$s。</string>
-    <string name="first_voice_download">下载%1$s语音</string>
-    <string name="first_voice_notification_text">此次更新后 Marmalade 没有可用的语音，无法朗读。点按即可下载%1$s语音（%2$s）。</string>
     <string name="first_voice_channel">语音设置</string>
 </resources>

@@ -45,7 +45,8 @@ internal suspend fun migrateRetiredEngines(
  * Where a retired voice goes: [target], the voice chosen for it, or, when
  * this install can't speak that, the first of [fallbacks] it can (#171).
  * When nothing in the chain can speak, the target stands, and the
- * voices-changed card (#170) offers its download. There is no last resort
+ * voices-changed card (#170) names its download, which the Engines tab has
+ * (#270). There is no last resort
  * any more: Kitten was the one engine every install was expected to have,
  * and it is gone (#235), so an install with no engine has no voice until
  * the user downloads one, and the system voice speaks meanwhile.
@@ -66,7 +67,7 @@ data class Retirement(val target: String, val fallbacks: List<String> = emptyLis
  * #241 a download speaks every voice its engine offers or (before v35) none,
  * so another voice of the same engine never speaks where the target can't.
  * An install that can't speak it keeps the target, and the voices-changed
- * card offers the download.
+ * card names the download, which the Engines tab has (#270).
  */
 internal fun genderRetirement(engine: String, gender: String?): Retirement =
     Retirement("$engine:${PocketLanguages.fallbackKeysFor(engine, gender).first()}")

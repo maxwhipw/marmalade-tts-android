@@ -165,6 +165,12 @@ internal class FakeSettings(
         onboardedState.value = value
     }
 
+    val autoUpdate = MutableStateFlow(false)
+    override val autoUpdateOnWifi: Flow<Boolean> = autoUpdate
+    override suspend fun setAutoUpdateOnWifi(value: Boolean) {
+        autoUpdate.value = value
+    }
+
     val voiceMoves = MutableStateFlow<List<RetiredVoiceMove>>(emptyList())
     override val retiredVoiceMoves: Flow<List<RetiredVoiceMove>> = voiceMoves
     override suspend fun addRetiredVoiceMoves(moves: List<RetiredVoiceMove>) {

@@ -75,6 +75,17 @@ class SettingsRepositoryTest {
         assertEquals("pocket-tts-en-v2026_04:ramone", repo.defaultVoiceId.first())
     }
 
+    @Test
+    fun autoUpdateOnWifi_isOffUntilTurnedOn() = runTest {
+        val repo = newRepo()
+        // #270: off by default, so nothing updates without the user's say.
+        assertEquals(false, repo.autoUpdateOnWifi.first())
+        repo.setAutoUpdateOnWifi(true)
+        assertEquals(true, repo.autoUpdateOnWifi.first())
+        repo.setAutoUpdateOnWifi(false)
+        assertEquals(false, repo.autoUpdateOnWifi.first())
+    }
+
     // -- primaryAliasId -----------------------------------------------------
 
     @Test

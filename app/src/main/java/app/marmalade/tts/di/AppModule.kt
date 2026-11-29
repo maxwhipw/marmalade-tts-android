@@ -141,6 +141,13 @@ object AppModule {
     @Singleton
     fun provideSpeechPlayer(impl: Synthesizer): SpeechPlayer = impl
 
+    /** Whether the network may carry an automatic update (#270); an interface so AutoUpdates' tests can fake it. */
+    @Provides
+    @Singleton
+    fun provideNetworkMeter(
+        impl: app.marmalade.tts.install.AndroidNetworkMeter,
+    ): app.marmalade.tts.install.NetworkMeter = impl
+
     /**
      * Which voice reads an article — the primary alias unless its voice
      * doesn't speak the article's language. An interface so ReaderViewModel's

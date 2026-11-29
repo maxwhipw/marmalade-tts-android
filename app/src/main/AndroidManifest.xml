@@ -54,6 +54,14 @@
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!--
+      Whether the network is Wi-Fi or mobile data, for opted-in automatic
+      updates only (#270, Max 2026-11-27: off by default, never on mobile
+      data; install/NetworkMeter.kt). Ours, not ONNX Runtime's: its telemetry
+      provider stays banned (app/build.gradle.kts, TelemetryManifestGuard).
+    -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!--
       Per-app voice routing (Settings → "Per-app voices") enumerates the
       device's launchable apps so the user can pick one. Android 11+
       requires explicit visibility declarations to see other packages;
@@ -155,7 +163,7 @@
             android:exported="false"
             android:targetActivity="app.marmalade.tts.MainActivity" />
 
-        <!-- The first-voice notification's tap (#235): only this app can start it. -->
+        <!-- The first-voice notification's tap (#235; it opens Engines, #270): only this app can start it. -->
         <activity-alias
             android:name="app.marmalade.tts.FirstVoiceEntry"
             android:exported="false"

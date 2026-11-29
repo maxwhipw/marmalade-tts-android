@@ -563,6 +563,17 @@ class OnboardingViewModel internal constructor(
     private var leftWithoutVoiceFrom = OnboardingStep.ChooseVoice
 
     /**
+     * Automatic updates on Wi-Fi (#270, Max 2026-11-28: offered on the engine
+     * step as well as in Settings): the same setting, off by default.
+     */
+    val autoUpdateOnWifi: StateFlow<Boolean> = settings.autoUpdateOnWifi
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun setAutoUpdateOnWifi(on: Boolean) {
+        viewModelScope.launch { settings.setAutoUpdateOnWifi(on) }
+    }
+
+    /**
      * Skip engine installation entirely: download nothing (regardless of
      * what's pre-selected). Always offered (#145). With a voice already on
      * disk (setup run again) the voice step lists it; with none, setup goes on without a voice

@@ -487,6 +487,20 @@ open class SettingsRepository internal constructor(
         prefs[KEY_CLOUD_DISCLAIMER_ACCEPTED] ?: false
     }
 
+    /**
+     * Automatic updates of the engines and voice packs already downloaded,
+     * on an unmetered network only ([app.marmalade.tts.install.AutoUpdates],
+     * #270). Off by default (Max, 2026-11-27): an update is then only
+     * offered, never fetched without the user's tap.
+     */
+    open val autoUpdateOnWifi: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_AUTO_UPDATE_ON_WIFI] ?: false
+    }
+
+    open suspend fun setAutoUpdateOnWifi(value: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_AUTO_UPDATE_ON_WIFI] = value }
+    }
+
     /** Records acceptance of the cloud disclaimer. One-way by design. */
     open suspend fun acceptCloudDisclaimer() {
         dataStore.edit { prefs ->
@@ -836,6 +850,7 @@ open class SettingsRepository internal constructor(
         // Show the legacy sherpa engines in the engine lists. Absent ⇒
         // BuildConfig.DEBUG (shown in debug, hidden in release). v0.3.0-alpha.10.Z.
         private val KEY_SHOW_DEVELOPER_ENGINES = booleanPreferencesKey("show_developer_engines")
+        private val KEY_AUTO_UPDATE_ON_WIFI = booleanPreferencesKey("auto_update_on_wifi")
 
         // "Languages you speak" (#155): comma-joined language codes.
         private val KEY_USER_LANGUAGES_ADDED = stringPreferencesKey("user_languages_added")

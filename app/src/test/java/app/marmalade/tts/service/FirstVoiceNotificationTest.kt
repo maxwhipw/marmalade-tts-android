@@ -13,7 +13,6 @@ import app.marmalade.tts.install.AppUpgrade
 import app.marmalade.tts.install.VoicePackCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,17 +36,20 @@ class FirstVoiceNotificationTest {
         val notification = posted.single()
         assertEquals(FirstVoiceNotification.CHANNEL_ID, notification.channelId)
         assertEquals("Marmalade needs a voice", shadowOf(notification).contentTitle)
-        assertEquals("Download English voice", notification.actions.single().title)
+        assertTrue(text(notification).contains("download the English voice"))
+        // It never downloads (#270): no button, and its tap opens the Engines tab.
+        assertTrue(notification.actions.isNullOrEmpty())
         val tap = shadowOf(notification.contentIntent).savedIntent
         assertEquals(ComponentName(context, FirstVoiceNotification.ENTRY), tap.component)
-        assertEquals(PocketVoiceCatalog.ENGINE, tap.getStringExtra(FirstVoiceNotification.EXTRA_ENGINE))
+        assertTrue(FirstVoiceNotification.opensEngines(context, tap))
     }
+
+    private fun text(notification: android.app.Notification) = shadowOf(notification).contentText.toString()
 
     @Test
     fun `a German phone is offered Pocket German`() {
         FirstVoiceNotification.postIfNeeded(context, installed = { false }, systemLanguage = "de")
-        val tap = shadowOf(shadowOf(manager).allNotifications.single().contentIntent).savedIntent
-        assertEquals(PocketLanguages.GERMAN.engine, tap.getStringExtra(FirstVoiceNotification.EXTRA_ENGINE))
+        assertTrue(text(shadowOf(manager).allNotifications.single()).contains("German voice"))
     }
 
     @Test
@@ -64,10 +66,9 @@ class FirstVoiceNotificationTest {
         )
         val notification = shadowOf(manager).allNotifications.single()
         assertEquals("Install Marmalade's new voice engine", shadowOf(notification).contentTitle)
-        assertTrue(shadowOf(notification).contentText.toString().contains("keep using Marmalade TTS"))
-        assertEquals("Download English voice", notification.actions.single().title)
-        val tap = shadowOf(notification.contentIntent).savedIntent
-        assertEquals(PocketVoiceCatalog.ENGINE, tap.getStringExtra(FirstVoiceNotification.EXTRA_ENGINE))
+        assertTrue(text(notification).contains("keep using Marmalade TTS"))
+        assertTrue(text(notification).contains("English voice"))
+        assertTrue(notification.actions.isNullOrEmpty())
     }
 
     @Test
@@ -75,8 +76,7 @@ class FirstVoiceNotificationTest {
         assertTrue(FirstVoiceNotification.postIfNeeded(context, installed = { false }, systemLanguage = "it", speaksWithoutPocket = true))
         val notification = shadowOf(manager).allNotifications.single()
         assertEquals("Install Marmalade's new voice engine", shadowOf(notification).contentTitle)
-        val tap = shadowOf(notification.contentIntent).savedIntent
-        assertEquals(PocketLanguages.ITALIAN.engine, tap.getStringExtra(FirstVoiceNotification.EXTRA_ENGINE))
+        assertTrue(text(notification).contains("Italian voice"))
     }
 
     @Test
@@ -112,13 +112,13 @@ class FirstVoiceNotificationTest {
         assertTrue(FirstVoiceNotification.engineMissingFor(context, "deu", none, nowMs = 0))
         var posted = shadowOf(manager).allNotifications.single()
         assertEquals("Marmalade needs the German voice", shadowOf(posted).contentTitle)
-        assertEquals(PocketLanguages.GERMAN.engine, shadowOf(posted.contentIntent).savedIntent.getStringExtra(FirstVoiceNotification.EXTRA_ENGINE))
+        assertTrue(text(posted).contains("German"))
         // Rate-limited: the same engine again much later only; another one after a minute, updating the same notification.
         assertFalse(FirstVoiceNotification.engineMissingFor(context, "de", none, nowMs = 1_000))
         assertFalse(FirstVoiceNotification.engineMissingFor(context, "it", none, nowMs = 1_000))
         assertTrue(FirstVoiceNotification.engineMissingFor(context, "it", none, nowMs = FirstVoiceNotification.OTHER_ENGINE_MS))
         posted = shadowOf(manager).allNotifications.single()
-        assertEquals(PocketLanguages.ITALIAN.engine, shadowOf(posted.contentIntent).savedIntent.getStringExtra(FirstVoiceNotification.EXTRA_ENGINE))
+        assertEquals("Marmalade needs the Italian voice", shadowOf(posted).contentTitle)
         assertTrue(FirstVoiceNotification.engineMissingFor(context, "it", none, nowMs = FirstVoiceNotification.OTHER_ENGINE_MS + FirstVoiceNotification.SAME_ENGINE_MS))
         FirstVoiceNotification.resetRateLimit()
         // Nothing to install: hidden Hindi and Chinese, a language no Pocket speaks, an engine that is installed.
@@ -150,16 +150,11 @@ class FirstVoiceNotificationTest {
     }
 
     @Test
-    fun `only a start through the private entry, naming a catalog engine, downloads`() {
-        fun start(component: String, engine: String?) =
-            Intent().setClassName(context, component).apply { engine?.let { putExtra(FirstVoiceNotification.EXTRA_ENGINE, it) } }
-        assertEquals(
-            PocketVoiceCatalog.ENGINE,
-            FirstVoiceNotification.engineToDownload(context, start(FirstVoiceNotification.ENTRY, PocketVoiceCatalog.ENGINE))?.name,
-        )
-        // MainActivity is exported: another app's intent to it never downloads.
-        assertNull(FirstVoiceNotification.engineToDownload(context, start(MainActivity::class.java.name, PocketVoiceCatalog.ENGINE)))
-        assertNull(FirstVoiceNotification.engineToDownload(context, start(FirstVoiceNotification.ENTRY, "kitten-direct-v0_8")))
-        assertNull(FirstVoiceNotification.engineToDownload(context, start(FirstVoiceNotification.ENTRY, null)))
+    fun `only the notification's own start opens Engines, and nothing downloads (#270)`() {
+        fun start(component: String, action: String?) = Intent(action).setClassName(context, component)
+        assertTrue(FirstVoiceNotification.opensEngines(context, start(FirstVoiceNotification.ENTRY, FirstVoiceNotification.ACTION_OPEN)))
+        // MainActivity is exported: another app's intent to it doesn't count.
+        assertFalse(FirstVoiceNotification.opensEngines(context, start(MainActivity::class.java.name, FirstVoiceNotification.ACTION_OPEN)))
+        assertFalse(FirstVoiceNotification.opensEngines(context, start(FirstVoiceNotification.ENTRY, null)))
     }
 }

@@ -500,7 +500,7 @@ class MarmaladeTtsServiceTest {
         assertEquals(englishDefault, resolved(RetiredKokoro.voiceId("am_adam")))
         assertEquals(englishDefault, resolved(RetiredKokoro.voiceId("bm_lewis")))
         // Without Kathleen's files her target stands (#198: never Alba), and
-        // the voices-changed card offers its download. No last resort speaks
+        // the voices-changed card names its download. No last resort speaks
         // in its place since Kitten went (#235).
         dropLatent("kathleen")
         assertEquals(kathleen, resolved(RetiredKokoro.voiceId("af_heart")))

@@ -7,8 +7,9 @@
 # Before adding a line, find out which library brought the entry (the
 # manifest-merger report in app/build/outputs/logs/) and what it does. No
 # telemetry, analytics or ads, ever (PRIVACY.md). ONNX Runtime 1.29+'s
-# ai.onnxruntime.TelemetryInitializer provider and its ACCESS_NETWORK_STATE
-# are the case this list exists for (#126).
+# ai.onnxruntime.TelemetryInitializer provider is the case this list exists
+# for (#126); it also brings ACCESS_NETWORK_STATE, which since #270 we declare
+# ourselves for Wi-Fi-only updates, so the provider is what the guard catches.
 #
 # <kind> <name> [selector ...]
 #   kind      uses-permission (uses-permission-sdk-23 too), permission,
@@ -34,6 +35,7 @@ usesCleartextTraffic false                                  # no plain HTTP; a l
 
 # Permissions
 uses-permission android.permission.INTERNET                               # downloads, cloud voices, shared links (AndroidManifest.xml says which)
+uses-permission android.permission.ACCESS_NETWORK_STATE                   # ours (#270): Wi-Fi vs mobile data for opted-in automatic updates; ORT's telemetry provider stays banned
 uses-permission android.permission.FOREGROUND_SERVICE                     # reading aloud in the background
 uses-permission android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK      # MarmaladeSynthService
 uses-permission android.permission.FOREGROUND_SERVICE_SPECIAL_USE         # MarmaladeKeepaliveService; the debug bench services
