@@ -58,14 +58,9 @@ docs/release/PLAY-CONSOLE-RESPONSES.md
 docs/release/*-lab.html
 docs/release/*.drafts.json
 docs/release/ui-*/
-docs/design/*-lab.html
-docs/design/*-lab/
-docs/design/watermark-lab/
-docs/design/watermark-listen-lab/
-docs/design/voice-consent-lab/
-docs/design/voice-candidates-lab/
-docs/design/engine-contenders-lab/
-docs/design/voice-change-card-lab/
-docs/design/labs.json
-docs/design/pocket-voices/
-docs/design/mandarin-chaowen-lab/
+# docs/design is local planning (labs, mockups, recordings), except the launcher-icon
+# sources below; a new design file needs no rule of its own.
+docs/design/*
+!docs/design/assets/
+!docs/design/build-launcher-icon.mjs
+!docs/design/icon-art.js
