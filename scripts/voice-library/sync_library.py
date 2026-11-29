@@ -69,6 +69,10 @@ recording everywhere the sync writes it (library.json, so build_latents.py
 checks and ships the pinned file; the Kotlin sha; the licence table). A pin
 for a voice the sync doesn't ship stops it.
 
+config.json's name_overrides (#283) gives a library voice a display name other than its
+manifest's `display_name_proposed` (key -> name), e.g. a capital letter for a lowercase handle until Max picks
+names; one for a voice the sync doesn't ship stops it.
+
 config.json's accent_regions is the table the app's accent-region tier reads
 (`SharedVoices`, #184): a speaker whose accent region belongs to an engine's
 language comes right after that engine's natives.
@@ -220,7 +224,7 @@ def entry(m, config):
     credit.update(config["credit_overrides"].get(m["key"], {}))
     return {
         "key": m["key"],
-        "name": m["display_name_proposed"],
+        "name": config.get("name_overrides", {}).get(m["key"], m["display_name_proposed"]),
         "gender": None if m["gender"] == "unknown" else m["gender"],
         "language": m["language"],
         "accent": m["accent"] or None,
@@ -450,6 +454,9 @@ def main():
     check(len(keys) == len(set(keys)), "duplicate keys")
     stray = sorted(set(overrides) - set(keys) - listed)
     check(not stray, f"recording_overrides for voices the sync doesn't ship: {', '.join(stray)}")
+    names = config.get("name_overrides", {})
+    stray_names = sorted(k for k, n in names.items() if k not in keys and k not in listed or not str(n).strip())
+    check(not stray_names, f"name_overrides for voices the sync doesn't ship, or empty: {', '.join(stray_names)}")
     featured = config["featured"]
     for lang, key in featured.items():
         check(key in listed or any(v["key"] == key and v["language"] == lang for v in voices), f"featured {lang}: {key} isn't a ready {lang} voice")
