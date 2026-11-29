@@ -676,8 +676,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     `PocketEngine.voiceToRender` also maps a retired key itself
     (`PocketVoiceCatalog.liveVoiceKey`).
   - **No per-voice replacement table** (#269, Max 2026-11-27): most
-    upgraders must download new Pocket engines anyway, so the upgrade
-    walkthrough (#268) is where people re-pick. Every Kokoro and Kitten voice
+    upgraders must download new Pocket engines anyway, so the 1.4.0 upgrade
+    flow (#268, "Upgrade flow" under Navigation) is where people re-pick;
+    these fallbacks still run at the update (Max 2026-11-28 9:25 PM: aliases
+    on a removed voice fall back to a default voice, reviewed afterwards). Every Kokoro and Kitten voice
     goes by one rule, `genderRetirement(engine, gender)` (`RetiredEngines.kt`):
     the Pocket engine of its language, that engine's first voice of its gender
     (`PocketLanguages.fallbackKeysFor(...).first()`), else its default. English
@@ -733,11 +735,13 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
 
   **First voice (#235).** There is no built-in voice: a fresh install
   downloads one in setup. Speak offers no download at all (#270, Max
-  2026-11-27: downloads start only in setup (onboarding, later the upgrade
-  walkthrough), on the Engines tab, or as opted-in automatic updates; #235's
-  first-voice card on Speak, `FirstVoicePrompt`, and its `FirstVoiceDownloads`
-  are gone). Since #267
-  `FirstVoiceNotification` goes to every UPGRADE without a Pocket engine
+  2026-11-27: downloads start only in setup (onboarding, or its upgrader mode
+  in the 1.4.0 upgrade flow, #268), on the Engines tab, or as opted-in
+  automatic updates; #235's first-voice card on Speak, `FirstVoicePrompt`,
+  and its `FirstVoiceDownloads` are gone). An upgrade from before 1.4.0 gets
+  only the 1.4.0 upgrade notice (#268, "Upgrade flow" under Navigation).
+  Since #267 a later upgrade posts `FirstVoiceNotification` when it finds no
+  Pocket engine
   (`FirstVoice.pocketNeeded`; #235's "needs a voice" text with no voice at
   all, else the DRAFT `strings_pocket_notice.xml`), never a fresh install:
   `install/AppUpgrade` records the versionCode each start
@@ -3146,6 +3150,38 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   on disk, whose progress step would list rows that never start), and
   SystemDefault skips the notification step below Android 13
   (`asksNotifications`), which would otherwise move straight back on.
+  **Upgrader mode (#268)**: `startUpgrade(missing, onVoiceChosen)`, called by
+  the upgrade flow, opens on EnginePick (the intro stands in for Welcome);
+  the permission steps go through `goPast`/`permissionStepAfter`, which show
+  only the `missing` ones (`missingPermissionSteps`: battery exemption not
+  granted, POST_NOTIFICATIONS not granted on 13+, Marmalade not the system
+  TTS engine) and Back skips the unshown ones (`permissionStepBefore`); the
+  voice step preselects the default alias's current voice; `useVoice` points the
+  existing primary alias (else the first) at the pick, keeping id, name,
+  speed, effect and routes, and sets the default voice, creating an alias
+  only when there is none; the end is `upgradeComplete` (onboarded set, no
+  alias required), and the system-voice step's Finish goes there too
+  (`finishSetup`). The engine step and installer are onboarding's own.
+- **Upgrade flow (#268, `ui/upgrade/UpgradeFlow.kt`, lab
+  `docs/design/upgrade-walkthrough-lab.html`)**: intro → setup in upgrader
+  mode → "Update completed" → Next opens the Aliases tab (`AppRoot`'s
+  `openAliases`). Shown by `AppRoot` over everything, onboarding included,
+  while `AppRootViewModel.upgradeFlow`: on at creation while
+  `AppUpgrade.introPending` (an upgrade from before 1.4.0, set by
+  `recordStart`; cleared when the upgrader chooses a voice, so every launch
+  until then opens it again), and when the upgrade notice is tapped
+  (`FirstVoiceNotification.opensIntro`: only through the non-exported
+  `FirstVoiceEntry` with `EXTRA_OPEN_INTRO`; MainActivity →
+  `upgradeIntroRequested`). The notice (`postUpgradeNotice`, Max's approved
+  text, no button) is the only notification such an upgrade posts
+  (`postAfterUpgrade`), whatever is installed. The intro's text is
+  `strings_upgrade.xml` (all approved, all 8 locales); a screen-reader grace
+  user (`ScreenReaderGrace.read` not empty) also gets the screen-reader note.
+  The video link is hidden while `UpgradeIntro.VIDEO_URL` is empty. The setup
+  ViewModel has its own key (`upgrade-setup`). Choosing the voice
+  (`AppRootViewModel.upgradeVoiceChosen`) also clears `retiredVoiceMoves`, so
+  the voices-changed card never shows for the 1.4.0 upgrade's moves (the
+  flow explains them); it stays for later releases' retirements.
 - `MainActivity.kt` — decides between `OnboardingScreen` and `AppRoot`
   based on `onboarded` flag; sets theme via `MarmaladeTtsTheme`.
 - `ui/SettingsLinks.kt` + `ui/SystemSettings.kt` (#53, ported from
@@ -3165,7 +3201,8 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   `AppRoot` over the Speak route only, while `AppRootViewModel.showWhatsNew`.
   The notes are `WhatsNew.CURRENT_NOTES` (a `Notes(version, title string,
   items array)`), **`null` for a release without notes** (#273; 1.4.0 is one:
-  its upgrade walkthrough #268 is the what's-new surface): then nothing pops
+  its upgrade intro and "Update completed" screens, #268, are the what's-new
+  surface): then nothing pops
   up, nothing is recorded and the Settings row is hidden. The rule is
   `ui/whatsnew/WhatsNew.decide`, run once per process when
   `AppRootViewModel` is created: no notes → nothing; stored

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- #268: see values/strings_upgrade.xml. -->
+<resources>
+    <string name="upgrade_notice_title">Grande atualização do Marmalade TTS</string>
+    <string name="upgrade_notice_text">Algumas vozes foram substituídas. Toque para baixar sua nova voz e saber por quê.</string>
+    <string name="upgrade_intro_title">Uma grande atualização nas vozes do Marmalade.</string>
+    <string name="upgrade_intro_why">Substituímos a maioria das vozes antigas. Algumas das pessoas que as gravaram não concordaram em ter a voz sintetizada, e para outras não conseguimos confirmar que tinham concordado.</string>
+    <string name="upgrade_intro_next">Para continuar usando o Marmalade, baixe o novo motor de voz e depois escolha uma voz dele.</string>
+    <string name="upgrade_intro_care">Agora estamos tomando mais cuidado para que toda voz do Marmalade seja usada com consentimento.</string>
+    <string name="upgrade_done_title">Atualização concluída</string>
+    <string name="upgrade_done_text">Alguns dos seus apelidos podem ter sido definidos para uma voz padrão, se usavam uma voz que o Marmalade TTS não inclui mais. Você pode revisá-los e escolher novas vozes.</string>
+    <string name="upgrade_done_next">Próximo</string>
+    <string name="upgrade_intro_screen_reader">Para que seu leitor de tela continue funcionando, o Marmalade mantém sua voz atual por enquanto, com um lembrete a cada dez minutos. Uma próxima atualização vai remover as vozes que seus apelidos usam agora, então recomendamos que você mude para vozes novas o quanto antes.</string>
+    <string name="upgrade_intro_video">Assista ao nosso vídeo de dois minutos no YouTube sobre a atualização</string>
+</resources>

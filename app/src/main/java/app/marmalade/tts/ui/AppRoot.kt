@@ -53,6 +53,7 @@ import app.marmalade.tts.R
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.service.SpeakDispatcher
 import app.marmalade.tts.ui.onboarding.OnboardingScreen
+import app.marmalade.tts.ui.upgrade.UpgradeFlow
 import app.marmalade.tts.ui.reader.ReaderScreen
 import app.marmalade.tts.ui.reader.ReaderViewModel
 import app.marmalade.tts.ui.screen.AdvancedSettingsScreen
@@ -350,13 +351,33 @@ fun AppRoot(
     onReaderRequestConsumed: () -> Unit = {},
     openEnginesRequest: Boolean = false,
     onOpenEnginesConsumed: () -> Unit = {},
+    /** The 1.4.0 upgrade notice was tapped (#268); [onUpgradeIntroRequestConsumed] clears it. */
+    upgradeIntroRequested: Boolean = false,
+    onUpgradeIntroRequestConsumed: () -> Unit = {},
 ) {
     val onboarded by viewModel.onboarded.collectAsStateWithLifecycle(initialValue = null)
+    val upgradeFlow by viewModel.upgradeFlow.collectAsStateWithLifecycle()
+
+    LaunchedEffect(upgradeIntroRequested) {
+        if (!upgradeIntroRequested) return@LaunchedEffect
+        viewModel.openUpgradeFlow()
+        onUpgradeIntroRequestConsumed()
+    }
 
     val onboardedNow = onboarded ?: return
 
     // Setup finished without a voice (#145): open on Engines, where one is installed.
     var openEngines by rememberSaveable { mutableStateOf(false) }
+    // The upgrade flow's "Update completed" → Next (#268): open on the alias list.
+    var openAliases by rememberSaveable { mutableStateOf(false) }
+    if (upgradeFlow) {
+        // Over everything, onboarding included: its setup runs inside (upgrader mode).
+        UpgradeFlow(onVoiceChosen = viewModel::upgradeVoiceChosen, onFinished = {
+            openAliases = true
+            viewModel.finishUpgradeFlow()
+        })
+        return
+    }
     if (!onboardedNow) {
         // The Flow recomposes once onboarded flips.
         OnboardingScreen(onComplete = { withoutVoice -> openEngines = withoutVoice })
@@ -376,6 +397,12 @@ fun AppRoot(
         if (!openEnginesRequest) return@LaunchedEffect
         navController.navigateToTab(Routes.Engines)
         onOpenEnginesConsumed()
+    }
+
+    LaunchedEffect(openAliases) {
+        if (!openAliases) return@LaunchedEffect
+        navController.navigateToTab(Routes.Aliases)
+        openAliases = false
     }
 
     LaunchedEffect(readerRequest) {

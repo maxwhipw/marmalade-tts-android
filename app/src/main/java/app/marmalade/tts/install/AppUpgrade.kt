@@ -30,6 +30,16 @@ object AppUpgrade {
     const val UPGRADED_FILE = "upgraded-from-older"
 
     /**
+     * Present from an upgrade from before 1.4.0 until the user chooses a voice
+     * in the upgrade's setup (#268): the app opens on the upgrade intro while
+     * it is there ([introPending], [clearIntro]).
+     */
+    const val INTRO_PENDING_FILE = "upgrade-intro-pending"
+
+    /** 1.4.0's versionCode without the ABI digit: an older version came before the voice change (#268). */
+    const val VERSION_1_4_0 = 10_040_000L
+
+    /**
      * Record that [currentVersion] runs, at process start before anything
      * opens the database ([hadDatabase]: it existed already). True when the
      * version before was older.
@@ -42,8 +52,18 @@ object AppUpgrade {
         if (upgraded) runCatching {
             File(filesDir, NOTICE_PENDING_FILE).createNewFile()
             File(filesDir, UPGRADED_FILE).createNewFile()
+            // No version file means 1.3.x or older, which is before 1.4.0 too.
+            if ((previous ?: 0L) < VERSION_1_4_0) File(filesDir, INTRO_PENDING_FILE).createNewFile()
         }
         return upgraded
+    }
+
+    /** Whether the upgrade intro is still due: an upgrade from before 1.4.0 whose user hasn't chosen a voice yet (#268). */
+    fun introPending(filesDir: File): Boolean = File(filesDir, INTRO_PENDING_FILE).exists()
+
+    /** The user chose a voice in the upgrade's setup: the intro no longer opens by itself. */
+    fun clearIntro(filesDir: File) {
+        File(filesDir, INTRO_PENDING_FILE).delete()
     }
 
     /**

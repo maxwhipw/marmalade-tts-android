@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- #268: see values/strings_upgrade.xml. -->
+<resources>
+    <string name="upgrade_notice_title">Mise à jour majeure de Marmalade TTS</string>
+    <string name="upgrade_notice_text">Certaines voix ont été remplacées. Touchez pour télécharger votre nouvelle voix et savoir pourquoi.</string>
+    <string name="upgrade_intro_title">Une mise à jour majeure des voix de Marmalade.</string>
+    <string name="upgrade_intro_why">Nous avons remplacé la plupart des anciennes voix. Certaines des personnes qui les ont enregistrées n\'ont pas accepté que leur voix soit synthétisée, et pour d\'autres, nous n\'avons pas pu confirmer qu\'elles l\'avaient accepté.</string>
+    <string name="upgrade_intro_next">Pour continuer à utiliser Marmalade, téléchargez le nouveau moteur vocal, puis choisissez-y une voix.</string>
+    <string name="upgrade_intro_care">Nous veillons désormais davantage à ce que chaque voix de Marmalade soit utilisée avec consentement.</string>
+    <string name="upgrade_done_title">Mise à jour terminée</string>
+    <string name="upgrade_done_text">Certains de vos alias ont peut-être été réglés sur une voix par défaut, s\'ils utilisaient une voix que Marmalade TTS n\'inclut plus. Vous pouvez les vérifier et choisir de nouvelles voix.</string>
+    <string name="upgrade_done_next">Suivant</string>
+    <string name="upgrade_intro_screen_reader">Pour que votre lecteur d\'écran continue de fonctionner, Marmalade garde votre voix actuelle pour l\'instant, avec un rappel toutes les dix minutes. Une prochaine mise à jour supprimera les voix qu\'utilisent actuellement vos alias : nous vous encourageons donc à passer à de nouvelles voix dès que possible.</string>
+    <string name="upgrade_intro_video">Regardez notre vidéo YouTube de deux minutes sur la mise à jour</string>
+</resources>

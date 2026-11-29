@@ -156,6 +156,12 @@ import java.util.Locale
 fun OnboardingScreen(
     onComplete: (withoutVoice: Boolean) -> Unit,
     viewModel: OnboardingViewModel = viewModel(),
+    /**
+     * Upgrader mode (#268), started by the host with
+     * [OnboardingViewModel.startUpgrade]: Back on the engine step returns to
+     * the upgrade intro through this.
+     */
+    onBackFromStart: (() -> Unit)? = null,
 ) {
     val step by viewModel.step.collectAsStateWithLifecycle()
     val engines by viewModel.engines.collectAsStateWithLifecycle()
@@ -169,7 +175,13 @@ fun OnboardingScreen(
     val recommendation by viewModel.recommendation.collectAsStateWithLifecycle()
     val userLanguages by viewModel.userLanguages.collectAsStateWithLifecycle()
     val autoUpdateOnWifi by viewModel.autoUpdateOnWifi.collectAsStateWithLifecycle()
+    val upgradeComplete by viewModel.upgradeComplete.collectAsStateWithLifecycle()
     val context = LocalContext.current
+
+    // An upgrader's setup ends here (#268): the host shows "Update completed".
+    LaunchedEffect(upgradeComplete) {
+        if (upgradeComplete) onComplete(viewModel.withoutVoice.value)
+    }
 
     // "Languages you speak" (#155), opened from the engine step's line. Setup
     // gains no step: the screen covers the wizard until Done or Back.
@@ -178,7 +190,9 @@ fun OnboardingScreen(
     // System Back steps back through setup like the on-screen Back (#148);
     // it used to close the app from any step. Welcome has nowhere to go back
     // to, so Back leaves the app there as before.
-    BackHandler(enabled = step != OnboardingStep.Welcome && !showLanguages, onBack = viewModel::back)
+    BackHandler(enabled = step != OnboardingStep.Welcome && !showLanguages) {
+        if (step == OnboardingStep.EnginePick && onBackFromStart != null) onBackFromStart() else viewModel.back()
+    }
 
     if (showLanguages) {
         // viewModel(), not hiltViewModel(): outside the nav graph (REPO-MAP,
@@ -269,7 +283,7 @@ fun OnboardingScreen(
                             app.marmalade.tts.ui.openSystemTtsSettings(context)
                         },
                         onFinish = {
-                            if (viewModel.finish()) onComplete(viewModel.withoutVoice.value)
+                            if (viewModel.finishSetup()) onComplete(viewModel.withoutVoice.value)
                         },
                     )
                 }

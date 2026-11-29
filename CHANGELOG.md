@@ -38,11 +38,28 @@ research into consented Chinese voices.
   working, this version still contains espeak-ng (GPL-3.0-or-later) and Open
   JTalk, so the app as distributed is GPL-3.0-or-later, as 1.3.x was; the
   source code stays MIT.
-- **After the update, a notification asks everyone without Pocket TTS to
-  install it** (#267), screen-reader grace users included; tapping it opens
-  the Engines tab (#270), and it goes once a Pocket engine is installed. A fresh install
-  doesn't get it. When an app later asks for a language whose Pocket TTS isn't
-  installed yet, the same notification offers that language's download.
+- **After the update from 1.3.x, one notification, "Marmalade TTS major
+  update"** (#267, #268), for everyone who updates, screen-reader grace users
+  included. Tapping it opens the upgrade intro (below); it downloads nothing,
+  and it goes once a Pocket engine is installed. A fresh install doesn't get
+  it. A later update that finds no Pocket TTS posts #267's notification
+  instead, whose tap opens the Engines tab (#270). When an app later asks for
+  a language whose Pocket TTS isn't installed yet, the same notification
+  offers that language's download.
+- **An upgrade intro, then setup** (#268). On the first launch after the
+  update from 1.3.x (or from the notification), one screen says what happened:
+  most of the older voices were replaced, because some of their speakers
+  didn't agree to having their voices synthesized and for others that
+  couldn't be confirmed. Continue leads into the app's setup: choose and
+  download the new engine (the update re-downloads a 1.3.x Pocket TTS), then
+  pick a voice, which your default alias takes, keeping its name, speed,
+  effect and app routes. The battery, notification and system-voice steps
+  show only if one is still missing. Then "Update completed" says aliases on a
+  removed voice may have been set to a default voice, and Next opens the
+  alias list to review them. Until a voice is chosen, the intro opens again on
+  each launch. A screen-reader grace user is told that Marmalade keeps their
+  existing voice for now, with a reminder every ten minutes, and that a coming
+  update removes it.
 - **Pocket TTS speaks seven more languages** (GitHub #30, #172): seven new
   downloads on the Engines screen. German, French, Spanish, Portuguese,
   Italian and Dutch are each Kyutai's Pocket model trained on that language.
@@ -131,7 +148,8 @@ research into consented Chinese voices.
   Speak offers no download, and no notification downloads anything. An
   update that leaves the phone without a voice posts one notification naming
   the Pocket TTS voice for your phone's language (English where Pocket has
-  no model for it) and its size; tapping it opens the Engines tab (#235).
+  no model for it) and its size; tapping it opens the Engines tab (#235). The
+  update from 1.3.x posts the "major update" one instead (#268).
   Until a voice is downloaded, Marmalade can't speak, and neither can a
   screen reader that uses it as its engine.
 - **Automatic updates on Wi-Fi, off by default** (#270): a switch in
@@ -144,6 +162,9 @@ research into consented Chinese voices.
   install with no prompt; it reads nothing else about the network.
 
 ### Changed
+- **The voices-changed card no longer shows after the update from 1.3.x**
+  (#268): the upgrade intro and "Update completed" explain the changed voices
+  instead. It still shows after a later update that moves your voices.
 - **Pocket voices are about equally loud, and louder** (#228, #233). Each
   voice used to keep the level of the recording it was made from, so
   switching voices could jump in volume by up to 17 dB, and a few loud
@@ -314,7 +335,8 @@ research into consented Chinese voices.
   the voices-changed card says so.
 - **The "What's new in Marmalade 1.2" pop-up is gone** (#273): it no longer
   shows after the update, and Settings → About has no "What's new" row in
-  this version. The upgrade walkthrough tells you what changed instead.
+  this version. The upgrade intro and "Update completed" screens tell you what
+  changed instead.
 - **No voice under a share-alike licence** (#253): a voice made from a
   recording licensed CC BY-SA would carry that licence into the speech it
   makes, so none ships. That takes out six voices added after 1.3.4 and never

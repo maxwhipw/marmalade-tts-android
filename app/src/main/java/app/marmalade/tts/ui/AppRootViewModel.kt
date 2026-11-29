@@ -1,11 +1,14 @@
 package app.marmalade.tts.ui
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.marmalade.tts.data.SettingsRepository
+import app.marmalade.tts.install.AppUpgrade
 import app.marmalade.tts.ui.theme.ThemePreset
 import app.marmalade.tts.ui.whatsnew.WhatsNew
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,14 +33,55 @@ import kotlinx.coroutines.launch
  * update. Activity-scoped, so rotation keeps the decision; after process
  * death an undismissed pop-up simply shows again. A release without notes
  * ([WhatsNew.CURRENT_NOTES] `null`, #273) shows and records nothing.
+ *
+ * And whether the 1.4.0 upgrade flow is on screen (#268, [upgradeFlow]).
  */
 @HiltViewModel
 class AppRootViewModel internal constructor(
     private val settings: SettingsRepository,
     /** This release's notes; tests pass their own. */
     val whatsNewNotes: WhatsNew.Notes?,
+    /** [AppUpgrade.introPending], read once at creation; tests pass their own. */
+    introPending: () -> Boolean = { false },
 ) : ViewModel() {
-    @Inject constructor(settings: SettingsRepository) : this(settings, WhatsNew.CURRENT_NOTES)
+    @Inject constructor(settings: SettingsRepository, @ApplicationContext context: Context) :
+        this(settings, WhatsNew.CURRENT_NOTES, { AppUpgrade.introPending(context.filesDir) })
+
+    internal constructor(settings: SettingsRepository) : this(settings, WhatsNew.CURRENT_NOTES)
+
+    private val _upgradeFlow = MutableStateFlow(introPending())
+
+    /**
+     * The 1.4.0 upgrade flow is on screen (#268): the intro, setup in
+     * upgrader mode, then "Update completed". On at creation while the intro
+     * is due (an upgrade from before 1.4.0, no voice chosen yet: every launch
+     * until then, Q5), and when the upgrade notice is tapped
+     * ([openUpgradeFlow]). Activity-scoped: once open it stays until
+     * [finishUpgradeFlow], though choosing a voice clears the due flag midway.
+     */
+    val upgradeFlow: StateFlow<Boolean> = _upgradeFlow.asStateFlow()
+
+    /** The upgrade notice was tapped. */
+    fun openUpgradeFlow() {
+        _upgradeFlow.value = true
+    }
+
+    /**
+     * The upgrader chose a voice. The flow explains the 1.4.0 upgrade's
+     * voice moves itself, so the voices-changed card's record of them is
+     * cleared and the card never shows for them (Max, 2026-11-28); it stays
+     * for later releases' retirements. Until a voice is chosen the intro
+     * comes back on every launch, over everything, so the card can't show
+     * before this either.
+     */
+    fun upgradeVoiceChosen() {
+        viewModelScope.launch { settings.clearRetiredVoiceMoves() }
+    }
+
+    /** "Update completed" → Next. */
+    fun finishUpgradeFlow() {
+        _upgradeFlow.value = false
+    }
 
     val onboarded: Flow<Boolean> = settings.onboarded
     val themePreset: Flow<ThemePreset> = settings.themePreset.map { ThemePreset.fromString(it) }

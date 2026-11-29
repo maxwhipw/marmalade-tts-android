@@ -44,6 +44,8 @@ class MainActivity : ComponentActivity() {
 
     /** Set by a tap on the first-voice notification (#235, #270): open the Engines tab. */
     private val openEnginesRequest = mutableStateOf(false)
+    /** The 1.4.0 upgrade notice was tapped (#268): AppRoot opens the upgrade intro, then clears it. */
+    private val upgradeIntroRequest = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,6 +65,7 @@ class MainActivity : ComponentActivity() {
         // Like the reader's request: only a fresh start acts on the intent.
         if (savedInstanceState == null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
             handleFirstVoiceNotification(intent)
+            upgradeIntroRequest.value = FirstVoiceNotification.opensIntro(this, intent)
         }
         enableEdgeToEdge()
         setContent {
@@ -87,6 +90,8 @@ class MainActivity : ComponentActivity() {
                     onReaderRequestConsumed = { readerRequest.value = null },
                     openEnginesRequest = openEnginesRequest.value,
                     onOpenEnginesConsumed = { openEnginesRequest.value = false },
+                    upgradeIntroRequested = upgradeIntroRequest.value,
+                    onUpgradeIntroRequestConsumed = { upgradeIntroRequest.value = false },
                 )
             }
         }
@@ -97,6 +102,7 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         readerRequest.value = readerRequestFrom(intent)
         handleFirstVoiceNotification(intent)
+        if (FirstVoiceNotification.opensIntro(this, intent)) upgradeIntroRequest.value = true
     }
 
     /**

@@ -3,5 +3,5 @@
     <string name="auto_update_section">अपडेट</string>
     <string name="auto_update_title">वाई-फ़ाई पर वॉइस इंजन अपने-आप अपडेट करें</string>
     <string name="auto_update_desc">आपके डाउनलोड किए गए इंजन और आवाज़ें सिर्फ़ वाई-फ़ाई पर अपडेट होती हैं, मोबाइल डेटा पर कभी नहीं। यह बंद हो तो अपडेट तब तक रुका रहता है जब तक आप अपडेट करें पर टैप न करें।</string>
-    <string name="auto_update_desc_short">सिर्फ़ वही जो आपने डाउनलोड किया है, मोबाइल डेटा पर कभी नहीं। जब तक आप इसे चालू न करें, यह बंद रहता है।</string>
+    <string name="auto_update_desc_short">मोबाइल डेटा पर कभी नहीं।</string>
 </resources>

@@ -52,4 +52,35 @@ class AppUpgradeTest {
         assertFalse(AppUpgrade.recordStart(files, v140, hadDatabase = true))
         assertFalse(AppUpgrade.takeNotice(files))
     }
+
+    @Test
+    fun `an upgrade from before 1_4_0 leaves the intro due until a voice is chosen (#268)`() {
+        // 1.3.x wrote no version file: its database tells.
+        val from13 = tempFolder.newFolder()
+        AppUpgrade.recordStart(from13, v140 + 4, hadDatabase = true)
+        assertTrue(AppUpgrade.introPending(from13))
+        // Later starts keep it due (the intro opens on each launch) until the user chooses a voice.
+        AppUpgrade.recordStart(from13, v140 + 4, hadDatabase = true)
+        assertTrue(AppUpgrade.introPending(from13))
+        AppUpgrade.clearIntro(from13)
+        assertFalse(AppUpgrade.introPending(from13))
+        // A later upgrade (1.4.0 to 1.4.1) doesn't bring it back.
+        AppUpgrade.recordStart(from13, v140 + 14, hadDatabase = true)
+        assertFalse(AppUpgrade.introPending(from13))
+
+        // An older versionCode on file (a 1.3.4 that already wrote one, an RC before 1.4.0) counts too.
+        val from134 = tempFolder.newFolder()
+        File(from134, AppUpgrade.VERSION_FILE).writeText("10030044")
+        AppUpgrade.recordStart(from134, v140 + 4, hadDatabase = true)
+        assertTrue(AppUpgrade.introPending(from134))
+    }
+
+    @Test
+    fun `a fresh install or an upgrade from 1_4_0 on never gets the intro`() {
+        val fresh = tempFolder.newFolder()
+        AppUpgrade.recordStart(fresh, v140 + 4, hadDatabase = false)
+        assertFalse(AppUpgrade.introPending(fresh))
+        AppUpgrade.recordStart(fresh, v140 + 14, hadDatabase = true)
+        assertFalse(AppUpgrade.introPending(fresh))
+    }
 }
