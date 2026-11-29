@@ -2566,6 +2566,12 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   sharp"; the CLI's hashtag rule does both), next to `hashtag` ("#word" →
   "hashtag word", German too). Both run right before `number`, as in the
   CLI, so "#1" is "number one".
+- Each rule's switch description is a string resource,
+  `preprocessing_rule_<name>_desc` in `strings_preprocessing.xml` (all 8
+  locales, #130A; `PreprocessingRule.descriptionRes`). A new rule needs one
+  in every locale (`PreprocessingRuleDescriptionsTest`). An example shows
+  what the rule really outputs, so one that writes English words keeps its
+  English example in every locale.
 - `preprocessing/EngineProfiles.kt` — default rule sets per engine.
   Pocket's language engines get no rule that writes English
   ("Ich <3 dich" read "Ich heart dich"); their engines read numbers and

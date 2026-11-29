@@ -625,7 +625,7 @@ private fun PreprocessingSection(
                             style = MaterialTheme.typography.bodyLarge,
                         )
                         Text(
-                            text = rule.description,
+                            text = stringResource(rule.descriptionRes),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

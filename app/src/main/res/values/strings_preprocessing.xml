@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The text-cleanup switches on an engine's Configure screen (#130A), one per PreprocessingRule, in PreprocessingRules.ALL order.
+         Examples show what the rule really outputs: rules that write English words keep English examples in every locale. -->
+    <string name="preprocessing_rule_code_desc">Skip code: ``` blocks, and inline `commands`, paths and URLs (plain `words` stay)</string>
+    <string name="preprocessing_rule_emoji_desc">Strip emoji and decorative symbols (engines pronounce them as \"loudly crying face\", \"black square\" otherwise)</string>
+    <string name="preprocessing_rule_linebreaks_desc">Unpunctuated line ends become sentence ends; soft wraps join</string>
+    <string name="preprocessing_rule_markdown_desc">Strip markdown formatting (bold/italic/code/link/heading/list/quote)</string>
+    <string name="preprocessing_rule_html_desc">Strip HTML tags and decode entities (&amp;amp; → &amp;)</string>
+    <string name="preprocessing_rule_heart_desc">Read the &lt;3 emoticon as \"heart\"</string>
+    <string name="preprocessing_rule_separators_desc">Strip decorative separators: dinkus lines (*** / =====), stray asterisks, superscript footnote digits</string>
+    <string name="preprocessing_rule_parens_desc">Parentheticals become ;-delimited clauses (pause + chunk seam)</string>
+    <string name="preprocessing_rule_email_desc">Expand emails: user@example.com → user at example dot com</string>
+    <string name="preprocessing_rule_url_desc">Expand URLs: https://example.com → example dot com</string>
+    <string name="preprocessing_rule_currency_desc">Expand currency: $100 → 100 dollars</string>
+    <string name="preprocessing_rule_percentage_desc" formatted="false">Expand percent: 50% → 50 percent</string>
+    <string name="preprocessing_rule_time_desc">Expand times: 10:30 → ten thirty</string>
+    <string name="preprocessing_rule_date_desc">Expand dates: 01/15/2025 → January fifteenth, 2025</string>
+    <string name="preprocessing_rule_ordinal_desc">Expand ordinals: 1st → first</string>
+    <string name="preprocessing_rule_abbreviation_desc">Expand abbreviations: U.S.A. → U S A, e.g. → for example</string>
+    <string name="preprocessing_rule_filename_desc">Expand filenames: example.txt → example dot T X T</string>
+    <string name="preprocessing_rule_year_desc">Years to words: in 1850 → in eighteen fifty, the 1850s → the eighteen fifties</string>
+    <string name="preprocessing_rule_number_sign_desc">Number sign and sharp, in English: #100 → number 100, C# → C sharp</string>
+    <string name="preprocessing_rule_hashtag_desc">Hashtags: #hello → hashtag hello</string>
+    <string name="preprocessing_rule_number_desc">Numbers to words: 42 → forty-two (years 1900-2099 left as digits)</string>
+    <string name="preprocessing_rule_heteronym_desc">Context-gated heteronym respellings (Close the door → Cloze the door)</string>
+    <string name="preprocessing_rule_respell_desc">Built-in respellings for words espeak misreads (biweekly → bi-weekly)</string>
+    <string name="preprocessing_rule_math_desc">Math symbols to words: + → plus (only when standalone)</string>
+    <string name="preprocessing_rule_ampersand_desc">Ampersand: &amp; → and</string>
+    <string name="preprocessing_rule_repeated_punctuation_desc">Collapse runs: \"...\" → \"…\", \"!!!\" → \"!\", \"???\" → \"?\" (prosody cleanup)</string>
+    <string name="preprocessing_rule_terminal_punctuation_desc">Append \".\" if the input doesn\'t end with .!?,;: (avoids cut-off final words)</string>
+</resources>

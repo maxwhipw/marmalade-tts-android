@@ -1,5 +1,7 @@
 package app.marmalade.tts.preprocessing
 
+import app.marmalade.tts.R
+
 // -----------------------------------------------------------------------------
 // Data flow
 // -----------------------------------------------------------------------------
@@ -1438,100 +1440,100 @@ object PreprocessingRules {
         //    linebreaks would punctuate its lines, markdown unwrap it.
         PreprocessingRule(
             name = CODE,
-            description = "Skip code: ``` blocks, and inline `commands`, paths and URLs (plain `words` stay)",
+            descriptionRes = R.string.preprocessing_rule_code_desc,
             transform = ::stripCode,
         ),
         // 1. Strip emojis first (disjoint codepoint range, but stripping
         //    early keeps later debug output readable).
         PreprocessingRule(
             name = "emoji",
-            description = "Strip emoji and decorative symbols (engines pronounce them as \"loudly crying face\", \"black square\" otherwise)",
+            descriptionRes = R.string.preprocessing_rule_emoji_desc,
             transform = ::stripEmojis,
         ),
         // 1b. Resolve line breaks BEFORE markdown so bullet/heading markers
         //     are still visible (mirrors the CLI's priority order).
         PreprocessingRule(
             name = "linebreaks",
-            description = "Unpunctuated line ends become sentence ends; soft wraps join",
+            descriptionRes = R.string.preprocessing_rule_linebreaks_desc,
             transform = ::linebreaks,
         ),
         // 2. Strip markdown + HTML before URL/number rules see syntax noise.
         PreprocessingRule(
             name = "markdown",
-            description = "Strip markdown formatting (bold/italic/code/link/heading/list/quote)",
+            descriptionRes = R.string.preprocessing_rule_markdown_desc,
             transform = ::stripMarkdown,
         ),
         PreprocessingRule(
             name = "html",
-            description = "Strip HTML tags and decode entities (&amp; → &)",
+            descriptionRes = R.string.preprocessing_rule_html_desc,
             transform = ::stripHtml,
         ),
         // 2a. After html, which decodes "&lt;3" to "<3". English profiles only.
         PreprocessingRule(
             name = "heart",
-            description = "Read the <3 emoticon as \"heart\"",
+            descriptionRes = R.string.preprocessing_rule_heart_desc,
             transform = ::readHeart,
         ),
         PreprocessingRule(
             name = "separators",
-            description = "Strip decorative separators: dinkus lines (*** / =====), stray asterisks, superscript footnote digits",
+            descriptionRes = R.string.preprocessing_rule_separators_desc,
             transform = ::stripSeparators,
         ),
         // 2b. Rewrite parentheticals AFTER markdown (link syntax uses parens)
         //     and separators, BEFORE the structured/number rules.
         PreprocessingRule(
             name = "parens",
-            description = "Parentheticals become ;-delimited clauses (pause + chunk seam)",
+            descriptionRes = R.string.preprocessing_rule_parens_desc,
             transform = ::parens,
         ),
         // 3. Capture structured patterns (email, url) before the number /
         //    filename rules eat their dots.
         PreprocessingRule(
             name = "email",
-            description = "Expand emails: user@example.com → user at example dot com",
+            descriptionRes = R.string.preprocessing_rule_email_desc,
             transform = ::expandEmail,
         ),
         PreprocessingRule(
             name = "url",
-            description = "Expand URLs: https://example.com → example dot com",
+            descriptionRes = R.string.preprocessing_rule_url_desc,
             transform = ::expandUrl,
         ),
         // 4. Money / percent before generic numbers.
         PreprocessingRule(
             name = "currency",
-            description = "Expand currency: \$100 → 100 dollars",
+            descriptionRes = R.string.preprocessing_rule_currency_desc,
             transform = ::expandCurrency,
         ),
         PreprocessingRule(
             name = "percentage",
-            description = "Expand percent: 50% → 50 percent",
+            descriptionRes = R.string.preprocessing_rule_percentage_desc,
             transform = ::expandPercentage,
         ),
         // 5. Time / date / ordinal before generic numbers.
         PreprocessingRule(
             name = "time",
-            description = "Expand times: 10:30 → ten thirty",
+            descriptionRes = R.string.preprocessing_rule_time_desc,
             transform = ::expandTime,
         ),
         PreprocessingRule(
             name = "date",
-            description = "Expand dates: 01/15/2025 → January fifteenth, 2025",
+            descriptionRes = R.string.preprocessing_rule_date_desc,
             transform = ::expandDate,
         ),
         PreprocessingRule(
             name = "ordinal",
-            description = "Expand ordinals: 1st → first",
+            descriptionRes = R.string.preprocessing_rule_ordinal_desc,
             transform = ::expandOrdinal,
         ),
         // 6. Abbreviations before filename (both have dots).
         PreprocessingRule(
             name = "abbreviation",
-            description = "Expand abbreviations: U.S.A. → U S A, e.g. → for example",
+            descriptionRes = R.string.preprocessing_rule_abbreviation_desc,
             transform = ::expandAbbreviation,
         ),
         PreprocessingRule(
             name = "filename",
-            description = "Expand filenames: example.txt → example dot T X T",
+            descriptionRes = R.string.preprocessing_rule_filename_desc,
             transform = ::expandFilename,
         ),
         // 6a. Years before numbers, which would spell "1850" as a quantity
@@ -1539,7 +1541,7 @@ object PreprocessingRules {
         //     fifteenth, 1850" is a year.
         PreprocessingRule(
             name = "year",
-            description = "Years to words: in 1850 → in eighteen fifty, the 1850s → the eighteen fifties",
+            descriptionRes = R.string.preprocessing_rule_year_desc,
             transform = ::expandYear,
         ),
         // 6b. Number sign and hashtags right before numbers: "#1" → "number
@@ -1548,19 +1550,19 @@ object PreprocessingRules {
         //     only, so it goes first and hashtag skips digits.
         PreprocessingRule(
             name = "number_sign",
-            description = "Number sign and sharp, in English: #100 → number 100, C# → C sharp",
+            descriptionRes = R.string.preprocessing_rule_number_sign_desc,
             transform = ::expandNumberSign,
         ),
         PreprocessingRule(
             name = "hashtag",
-            description = "Hashtags: #hello → hashtag hello",
+            descriptionRes = R.string.preprocessing_rule_hashtag_desc,
             transform = ::expandHashtag,
         ),
         // 7. Bare numbers last so currency / dates / ordinals get first crack.
         //    Years 1900-2099 stay as digits.
         PreprocessingRule(
             name = "number",
-            description = "Numbers to words: 42 → forty-two (years 1900-2099 left as digits)",
+            descriptionRes = R.string.preprocessing_rule_number_desc,
             transform = ::expandNumber,
         ),
         // 7b. Heteronyms (context-gated) then flat respellings, AFTER number
@@ -1569,24 +1571,24 @@ object PreprocessingRules {
         //     ([EngineProfiles]). No pronounce rule on Android (no YAML dict).
         PreprocessingRule(
             name = "heteronym",
-            description = "Context-gated heteronym respellings (Close the door → Cloze the door)",
+            descriptionRes = R.string.preprocessing_rule_heteronym_desc,
             transform = ::heteronym,
         ),
         PreprocessingRule(
             name = "respell",
-            description = "Built-in respellings for words espeak misreads (biweekly → bi-weekly)",
+            descriptionRes = R.string.preprocessing_rule_respell_desc,
             transform = ::respell,
         ),
         // 8. Tail end — math / ampersand operate on the already-normalized
         //    text.
         PreprocessingRule(
             name = "math",
-            description = "Math symbols to words: + → plus (only when standalone)",
+            descriptionRes = R.string.preprocessing_rule_math_desc,
             transform = ::expandMath,
         ),
         PreprocessingRule(
             name = "ampersand",
-            description = "Ampersand: & → and",
+            descriptionRes = R.string.preprocessing_rule_ampersand_desc,
             transform = ::expandAmpersand,
         ),
         // 9. Collapse repeated terminal punctuation BEFORE the final
@@ -1594,7 +1596,7 @@ object PreprocessingRules {
         //    canonical single-glyph endings and doesn't double-stamp.
         PreprocessingRule(
             name = "repeated_punctuation",
-            description = "Collapse runs: \"...\" → \"…\", \"!!!\" → \"!\", \"???\" → \"?\" (prosody cleanup)",
+            descriptionRes = R.string.preprocessing_rule_repeated_punctuation_desc,
             transform = ::collapseRepeatedPunctuation,
         ),
         // 10. Final touch-up: ensure the input ends with prosodic
@@ -1604,7 +1606,7 @@ object PreprocessingRules {
         //    masked by our appended period.
         PreprocessingRule(
             name = "terminal_punctuation",
-            description = "Append \".\" if the input doesn't end with .!?,;: (avoids cut-off final words)",
+            descriptionRes = R.string.preprocessing_rule_terminal_punctuation_desc,
             transform = ::ensureTerminalPunctuation,
         ),
     )
