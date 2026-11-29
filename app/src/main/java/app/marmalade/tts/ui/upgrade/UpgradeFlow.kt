@@ -172,28 +172,10 @@ private fun UpgradeIntroScreen(grace: Boolean, onContinue: () -> Unit) {
                 modifier = Modifier.semantics { heading() },
             )
             Spacer(Modifier.height(12.dp))
-            CenteredBody(stringResource(R.string.upgrade_intro_why))
-            Spacer(Modifier.height(12.dp))
-            CenteredBody(stringResource(R.string.upgrade_intro_next))
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = stringResource(R.string.upgrade_intro_care),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            if (grace) {
-                Spacer(Modifier.height(16.dp))
-                MarmaladeCard(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = stringResource(R.string.upgrade_intro_screen_reader),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(14.dp),
-                    )
-                }
-            }
+            CenteredBody(stringResource(R.string.upgrade_intro_body))
+            // The video link sits right under the paragraph (Max, 2026-11-29).
             if (UpgradeIntro.VIDEO_URL.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     text = stringResource(R.string.upgrade_intro_video),
                     style = MaterialTheme.typography.titleSmall,
@@ -204,6 +186,16 @@ private fun UpgradeIntroScreen(grace: Boolean, onContinue: () -> Unit) {
                         .clickable(role = Role.Button) { openVideo(context) }
                         .padding(vertical = 14.dp),
                 )
+            }
+            if (grace) {
+                Spacer(Modifier.height(16.dp))
+                MarmaladeCard(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = stringResource(R.string.upgrade_intro_screen_reader),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(14.dp),
+                    )
+                }
             }
             Spacer(Modifier.height(24.dp))
             Button(onClick = onContinue, modifier = Modifier.fillMaxWidth()) {

@@ -4,12 +4,10 @@
     <string name="upgrade_notice_title">Aggiornamento importante di Marmalade TTS</string>
     <string name="upgrade_notice_text">Alcune voci sono state sostituite. Tocca per scaricare la tua nuova voce e scoprire perché.</string>
     <string name="upgrade_intro_title">Un aggiornamento importante delle voci di Marmalade.</string>
-    <string name="upgrade_intro_why">Abbiamo sostituito la maggior parte delle voci precedenti. Alcune delle persone che le hanno registrate non hanno accettato che la loro voce venisse sintetizzata, e per altre non abbiamo potuto confermare che l\'avessero accettato.</string>
-    <string name="upgrade_intro_next">Per continuare a usare Marmalade, scarica il nuovo motore vocale, poi scegli una delle sue voci.</string>
-    <string name="upgrade_intro_care">Ora facciamo più attenzione perché ogni voce di Marmalade sia usata con il consenso.</string>
+    <string name="upgrade_intro_body">Alcune persone le cui voci erano incluse in precedenza non hanno accettato che la loro voce venisse sintetizzata, e per altre non abbiamo potuto confermare il consenso. Scarica il nuovo motore pulito per continuare a usare Marmalade TTS con voci usate con il consenso.</string>
     <string name="upgrade_done_title">Aggiornamento completato</string>
     <string name="upgrade_done_text">Alcuni dei tuoi alias potrebbero essere stati impostati su una voce predefinita, se usavano una voce che Marmalade TTS non include più. Puoi controllarli e scegliere nuove voci.</string>
     <string name="upgrade_done_next">Avanti</string>
     <string name="upgrade_intro_screen_reader">Perché il tuo lettore di schermo continui a funzionare, per ora Marmalade mantiene la tua voce attuale, con un promemoria ogni dieci minuti. Un prossimo aggiornamento rimuoverà le voci usate ora dai tuoi alias, quindi ti invitiamo a passare a voci nuove il prima possibile.</string>
-    <string name="upgrade_intro_video">Guarda il nostro video di due minuti su YouTube sull\'aggiornamento</string>
+    <string name="upgrade_intro_video">Scopri di più su YouTube 2:30min</string>
 </resources>

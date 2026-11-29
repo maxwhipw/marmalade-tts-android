@@ -4,12 +4,10 @@
     <string name="upgrade_notice_title">Marmalade TTS 重大更新</string>
     <string name="upgrade_notice_text">部分语音已被替换。点按即可下载你的新语音并了解原因。</string>
     <string name="upgrade_intro_title">Marmalade 语音的一次重大更新。</string>
-    <string name="upgrade_intro_why">我们替换了大部分旧语音。其中一些语音的说话人不同意将自己的声音用于合成，另一些则无法确认他们是否同意。</string>
-    <string name="upgrade_intro_next">要继续使用 Marmalade，请下载新的语音引擎，然后从中选择一个语音。</string>
-    <string name="upgrade_intro_care">我们现在更加用心，确保 Marmalade 中的每个语音都在获得同意的前提下使用。</string>
+    <string name="upgrade_intro_body">此前收录的部分说话人不同意将自己的声音用于合成，另一些则无法确认其同意。下载新的纯净引擎，即可继续使用 Marmalade TTS 及经同意的语音。</string>
     <string name="upgrade_done_title">更新已完成</string>
     <string name="upgrade_done_text">如果你的某些别名使用了 Marmalade TTS 不再包含的语音，它们可能已被设为默认语音。你可以查看它们并选择新的语音。</string>
     <string name="upgrade_done_next">下一步</string>
     <string name="upgrade_intro_screen_reader">为了让你的屏幕阅读器继续工作，Marmalade 暂时保留你现有的语音，并每十分钟提醒一次。之后的更新将移除你的别名目前使用的语音，因此我们建议你尽快换用新的语音。</string>
-    <string name="upgrade_intro_video">观看我们关于此次更新的两分钟 YouTube 视频</string>
+    <string name="upgrade_intro_video">在 YouTube 上了解更多 2:30min</string>
 </resources>

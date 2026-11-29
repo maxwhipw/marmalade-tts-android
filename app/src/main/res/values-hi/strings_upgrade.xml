@@ -4,12 +4,10 @@
     <string name="upgrade_notice_title">Marmalade TTS का बड़ा अपडेट</string>
     <string name="upgrade_notice_text">कुछ आवाज़ें बदल दी गई हैं। अपनी नई आवाज़ डाउनलोड करने और वजह जानने के लिए टैप करें।</string>
     <string name="upgrade_intro_title">Marmalade की आवाज़ों में एक बड़ा अपडेट।</string>
-    <string name="upgrade_intro_why">हमने ज़्यादातर पुरानी आवाज़ें बदल दी हैं। उनमें से कुछ के वक्ता अपनी आवाज़ को सिंथेसाइज़ किए जाने के लिए सहमत नहीं थे, और बाकियों के लिए हम पुष्टि नहीं कर सके कि वे सहमत थे।</string>
-    <string name="upgrade_intro_next">Marmalade का इस्तेमाल जारी रखने के लिए, नया वॉइस इंजन डाउनलोड करें, फिर उसमें से एक आवाज़ चुनें।</string>
-    <string name="upgrade_intro_care">अब हम और ज़्यादा ध्यान रख रहे हैं कि Marmalade की हर आवाज़ सहमति से इस्तेमाल हो।</string>
+    <string name="upgrade_intro_body">पहले शामिल कुछ वक्ता अपनी आवाज़ को सिंथेसाइज़ किए जाने के लिए सहमत नहीं थे, और बाकियों के लिए हम सहमति की पुष्टि नहीं कर सके। सहमति वाली आवाज़ों के साथ Marmalade TTS का इस्तेमाल जारी रखने के लिए नया साफ़ इंजन डाउनलोड करें।</string>
     <string name="upgrade_done_title">अपडेट पूरा हुआ</string>
     <string name="upgrade_done_text">अगर आपके कुछ उपनाम ऐसी आवाज़ इस्तेमाल करते थे जो Marmalade TTS में अब नहीं है, तो हो सकता है कि उन्हें एक डिफ़ॉल्ट आवाज़ पर सेट कर दिया गया हो। आप उन्हें देखकर नई आवाज़ें चुन सकते हैं।</string>
     <string name="upgrade_done_next">आगे</string>
     <string name="upgrade_intro_screen_reader">ताकि आपका स्क्रीन रीडर काम करता रहे, Marmalade अभी के लिए आपकी मौजूदा आवाज़ रखता है, और हर दस मिनट में एक रिमाइंडर आता है। एक आने वाला अपडेट आपके उपनामों की मौजूदा आवाज़ें हटा देगा, इसलिए हम आपको जल्द से जल्द नई आवाज़ों पर जाने की सलाह देते हैं।</string>
-    <string name="upgrade_intro_video">अपडेट के बारे में हमारा दो मिनट का YouTube वीडियो देखें</string>
+    <string name="upgrade_intro_video">YouTube पर और जानें 2:30min</string>
 </resources>
