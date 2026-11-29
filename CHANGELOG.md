@@ -173,7 +173,8 @@ research into consented Chinese voices.
   voice used to keep the level of the recording it was made from, so
   switching voices could jump in volume by up to 17 dB, and a few loud
   voices were clipped (distorted). Each voice now gets its own volume on
-  each Pocket language, measured from its renders, at about the level of
+  each Pocket language, measured from its renders at the expressiveness it
+  speaks at (#284), at about the level of
   YouTube and Spotify (−14 LUFS), so voices sound closer to other apps
   and videos. A limiter turns the loudest moments down for a few
   milliseconds, so nothing clips. On each language the voices end up
