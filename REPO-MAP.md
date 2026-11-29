@@ -780,9 +780,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   ticket exists at once; the cancel joins the install's clean-up). Started from `MarmaladeTtsApplication`. `AndroidNetworkMeter` needs
   `ACCESS_NETWORK_STATE`, declared by the app since #270 (Max chose that over
   DownloadManager); without it, it would report metered for good. The
-  Settings row ("Updates", `UpdatesSection`) shows in debug builds, and in
-  release ones once `SHOW_AUTO_UPDATE_ROW` (SettingsScreen.kt) is flipped
-  after Max's OK.
+  switch ships in two places (Max, 2026-11-28), both writing the one
+  setting: Settings' "Updates" row (`UpdatesSection`) and setup's engine step
+  (`AutoUpdateRow` in `OnboardingScreen`, under the engine list). Wording is
+  a DRAFT in `strings_auto_update.xml`, all 8 locales.
 
   The voices-changed card (`ui/screen/VoiceChangeNotice.kt`) names what a
   waiting voice needs, and that the Engines tab downloads it (no Download

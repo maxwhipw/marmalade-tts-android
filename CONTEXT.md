@@ -276,8 +276,8 @@ its entry here in the same change.
   engines and voice packs already downloaded, only on an unmetered network
   that isn't mobile data. Off, an update is only offered (Update). Nothing is
   ever downloaded for the first time without the user's tap, and downloads
-  start only in setup, on the Engines tab, or as these updates.
-  `install/AutoUpdates.kt`.
+  start only in setup, on the Engines tab, or as these updates. The switch
+  is in Settings and on setup's engine step. `install/AutoUpdates.kt`.
 - **Engines release.** A numbered GitHub release (v27, v28, v29 …) that hosts
   the bundles. A new one means new download URLs and checksums in the
   catalog.
