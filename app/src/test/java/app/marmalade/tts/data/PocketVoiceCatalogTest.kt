@@ -60,7 +60,8 @@ class PocketVoiceCatalogTest {
         val keys = PocketVoiceCatalog.voices.map { it.id.substringAfter(':') }
         // Rita is a Spanish speaker: Spanish Pocket's since #259, and retired here onto Kathleen.
         // Mary and Stephen left in #269; Kathleen takes Mary's place. Jenny (#274) and Javert (#276) are withheld.
-        assertEquals(listOf("alba", "kathleen", "ramone"), keys)
+        // #283's seven follow, in library order.
+        assertEquals(listOf("alba", "kathleen", "ramone", "brokenhypocrite", "dwp", "greggy", "midlands_bedfordshire_dialect", "robert", "sp46", "youfied"), keys)
         assertEquals(SharedVoices.forEngine(PocketVoiceCatalog.ENGINE).map { it.key }, keys)
         assertEquals(keys.indices.toList(), PocketVoiceCatalog.voices.map { it.sortOrder })
     }

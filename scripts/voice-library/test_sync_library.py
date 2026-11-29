@@ -71,7 +71,7 @@ class SyncFixture(unittest.TestCase):
         shutil.copy(HERE / "sync_library.py", tool)
         shutil.copy(HERE / "licences.py", tool)
         config = json.loads((HERE / "config.json").read_text())
-        config.update(exclude={}, featured={}, retired={}, kept={}, withheld={}, recording_overrides={}, held={}, add=[],
+        config.update(exclude={}, featured={}, retired={}, kept={}, withheld={}, recording_overrides={}, held={}, add=[], name_overrides={},
                       attribution_table="notices.md", release_list="release.tsv", consent_exceptions={})
         (tool / "config.json").write_text(json.dumps(config))
         data = self.tmp / "repo/app/src/main/java/app/marmalade/tts/data"
@@ -352,6 +352,26 @@ class UpdateRecordingsTest(SyncFixture):
         r = self.sync(self.newer, CONSENTED, "--update-recordings")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("--update-recordings goes with --keep-keys", r.stderr)
+
+
+class NameOverridesTest(SyncFixture):
+    """config.json's name_overrides (#283): a display name other than the manifest's."""
+
+    def test_the_override_names_the_voice_everywhere_and_nothing_else_changes(self):
+        self.configure(name_overrides={"anna": "Annie"})
+        r = self.sync([{**manifest("anna"), "display_name_proposed": "anna"}, manifest("bert")], CONSENTED)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        kotlin = (self.tmp / "repo/app/src/main/java/app/marmalade/tts/data/VoiceLibraryData.kt").read_text()
+        self.assertIn('SharedVoice("anna", "Annie",', kotlin)
+        self.assertIn('SharedVoice("bert", "Bert",', kotlin)
+        self.assertIn("| `anna` | Annie |", (self.tmp / "repo/LICENSES/pocket-voices.md").read_text())
+
+    def test_an_override_for_a_voice_the_sync_doesnt_ship_or_an_empty_one_stops_it(self):
+        for names, why in [({"zed": "Zed"}, "zed"), ({"anna": " "}, "anna")]:
+            self.configure(name_overrides=names)
+            r = self.sync([manifest("anna")], CONSENTED)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn(f"name_overrides for voices the sync doesn't ship, or empty: {why}", r.stderr)
 
 
 class RecordingOverridesTest(SyncFixture):

@@ -1,6 +1,6 @@
 {
-  "_generated": "by scripts/voice-library/sync_library.py from data-curator cdd0cc3; do not edit",
-  "source_commit": "cdd0cc3",
+  "_generated": "by scripts/voice-library/sync_library.py from data-curator 23d7164; do not edit",
+  "source_commit": "23d7164",
   "voices": [
     {
       "key": "dimitar",
@@ -52,6 +52,27 @@
       "duration_s": 9.78
     },
     {
+      "key": "brokenhypocrite",
+      "language": "en",
+      "sha256": "7c42da3f2fd56dded329e9fd50d85a29228604e1aacc95220710adf6ce2c6549",
+      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/brokenhypocrite.wav",
+      "duration_s": 9.52
+    },
+    {
+      "key": "dwp",
+      "language": "en",
+      "sha256": "6545645cf1213447998081d43bdf23f8eef49da8dcba18245bdb8a2d009568db",
+      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/dwp.wav",
+      "duration_s": 9.44
+    },
+    {
+      "key": "greggy",
+      "language": "en",
+      "sha256": "2b30e18adb5f19a67da31170bb8199653594a85ee8f10f484138272aaf884cc2",
+      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/greggy.wav",
+      "duration_s": 9.36
+    },
+    {
       "key": "javert",
       "language": "en",
       "sha256": "aa96ee410641efc0457e02dabd2c0298316cc5fe840a9f769df098423dedfe7c",
@@ -73,10 +94,38 @@
       "duration_s": 10.3
     },
     {
+      "key": "midlands_bedfordshire_dialect",
+      "language": "en",
+      "sha256": "333666ca8de4d51d215fe25317c1f12a9216abb844b04ac7023856f649c8cd49",
+      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/midlands_bedfordshire_dialect.wav",
+      "duration_s": 9.78
+    },
+    {
       "key": "ramone",
       "language": "en",
       "sha256": "8d1912fbd91b14644c09cf31b062c8b451977c8b836e5027dd6cf586943cc999",
       "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/ramone.wav",
+      "duration_s": 10.0
+    },
+    {
+      "key": "robert",
+      "language": "en",
+      "sha256": "c739a72248d1531b13393f1b3455088ec8d7ba663fa70cc2a77ac67757fc180c",
+      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/robert.wav",
+      "duration_s": 7.12
+    },
+    {
+      "key": "sp46",
+      "language": "en",
+      "sha256": "d5b5f95e6568409d265d69788f20c65f809bc88e542cca06484aec5ab145ef35",
+      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/sp46.wav",
+      "duration_s": 10.0
+    },
+    {
+      "key": "youfied",
+      "language": "en",
+      "sha256": "45b06e84b5f6b1e84092c77e0afaf74060d65606b63655504052be4f266a3c34",
+      "clip_path": "build-host:~/datasets/voice/kyutai-unmute-voice-donations/refs/youfied.wav",
       "duration_s": 10.0
     },
     {

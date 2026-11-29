@@ -19,7 +19,7 @@ def latents_of(frames):
                        "recording_sha256": key * 4}
         blob += raw
     return bytes(blob), {"asset": R.ASSET, "size": len(blob), "sha256": hashlib.sha256(blob).hexdigest(),
-                         "checked_against": {"pocket-tts-fr": {"worst_relative_difference": 3e-7}}, "voices": voices}
+                         "checked_against": {"pocket-tts-fr": {"projection_sha256": "fr", "worst_relative_difference": 3e-7}}, "voices": voices}
 
 
 class RealFilesTest(unittest.TestCase):
@@ -62,6 +62,45 @@ class RepackTest(unittest.TestCase):
             with self.assertRaises(SystemExit) as e:
                 R.repack(self.blob, self.latents, want)
             self.assertIn(why, str(e.exception))
+
+    def test_add_takes_new_voices_from_the_run_and_keeps_every_other_byte(self):
+        # The run re-encoded bert differently (another ORT build): bert keeps the bytes from here.
+        b_blob, b_latents = latents_of({"bert": 2, "erik": 4})
+        b_latents["checked_against"] = {"pocket-tts-fr": {"projection_sha256": "fr", "worst_relative_difference": 5e-7}}
+        want = {"bert": "bert" * 4, "carl": "carl" * 4, "dora": "dora" * 4, "erik": "erik" * 4}
+        blob, new, dropped = R.repack(self.blob, self.latents, want, (b_blob, b_latents))
+        self.assertEqual(dropped, [])
+        self.assertEqual(list(new["voices"]), ["bert", "carl", "dora", "erik"])
+        self.assertEqual(blob[:-4 * R.FRAME_BYTES], self.blob)
+        e = b_latents["voices"]["erik"]
+        self.assertEqual(blob[-4 * R.FRAME_BYTES:], b_blob[e["offset"]:])
+        self.assertEqual(new["voices"]["erik"]["sha256"], e["sha256"])
+        self.assertEqual(new["checked_against"]["pocket-tts-fr"]["worst_relative_difference"], 5e-7)
+        self.assertEqual(self.latents["checked_against"]["pocket-tts-fr"]["worst_relative_difference"], 3e-7)
+
+    def test_add_replaces_a_voice_whose_recording_changed_and_nothing_else(self):
+        b_blob, b_latents = latents_of({"bert": 2, "carl": 5})
+        b_latents["voices"]["carl"]["recording_sha256"] = "recut"
+        want = {"bert": "bert" * 4, "carl": "recut", "dora": "dora" * 4}
+        blob, new, _ = R.repack(self.blob, self.latents, want, (b_blob, b_latents))
+        e = b_latents["voices"]["carl"]
+        self.assertEqual((new["voices"]["carl"]["frames"], new["voices"]["carl"]["sha256"]), (5, e["sha256"]))
+        old = self.latents["voices"]
+        self.assertEqual(blob[:2 * R.FRAME_BYTES], self.blob[:2 * R.FRAME_BYTES])   # bert, from here
+        self.assertEqual(blob[-R.FRAME_BYTES:], self.blob[old["dora"]["offset"]:])  # dora, from here
+
+    def test_add_refuses_a_run_without_the_recording_or_checked_against_another_projection(self):
+        want = {"bert": "bert" * 4, "erik": "erik" * 4}
+        b_blob, b_latents = latents_of({"erik": 1})
+        b_latents["voices"]["erik"]["recording_sha256"] = "other"
+        with self.assertRaises(SystemExit) as e:
+            R.repack(self.blob, self.latents, want, (b_blob, b_latents))
+        self.assertIn("no latent of the recording to ship for erik", str(e.exception))
+        b_blob, b_latents = latents_of({"erik": 1})
+        b_latents["checked_against"] = {"pocket-tts-de": {"projection_sha256": "x", "worst_relative_difference": 0}}
+        with self.assertRaises(SystemExit) as e:
+            R.repack(self.blob, self.latents, want, (b_blob, b_latents))
+        self.assertIn("checked pocket-tts-de against another projection", str(e.exception))
 
     def test_refuses_a_blob_that_isnt_the_one_recorded(self):
         with self.assertRaises(SystemExit) as e:

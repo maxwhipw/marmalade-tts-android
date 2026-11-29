@@ -26,8 +26,9 @@ The app renders them itself, so they are what the app says:
    the debug APK and starts `VoiceSampleService` (debug builds only). That
    lists the voices and their lines, installs their engines and packs through
    the app's own installer, and renders each line through the app's system
-   TTS path: the engines at their defaults (Pocket at temperature 0.3), the
-   AudioSeal mark (0x4D54) added by the app as for any on-device speech.
+   TTS path: the engines at their defaults (Pocket at each voice's locked
+   temperature, #232, else 0.3), the AudioSeal mark (0x4D54) added by the app
+   as for any on-device speech.
 2. `render.py encode` trims edge silence, encodes Ogg Opus (32 kbit/s, 120 ms
    frames, `-application audio`, bit-exact), runs the AudioSeal detector on
    every decoded clip (fails below 0.9 of frames marked), and writes the
@@ -72,7 +73,13 @@ taskset -c 0-7,16-23 nice -n 19 choom -n 500 -- python3 scripts/voice-samples/re
 ```
 
 then copy `app/src/main/assets/voice-samples/` back into your checkout and
-run the unit tests. `--keep` leaves the emulator up, with its engines
+run the unit tests.
+
+**Adding voices without re-taking the rest** (#283): render just them with
+`emulator --only '<regex>'`, then `encode --only '<same regex>'` on that run.
+It encodes those voices and adds them to the clips already in `--assets`;
+every other file and manifest row stays byte for byte (a full encode would
+need every voice's WAV, and a re-render is a new take). `--keep` leaves the emulator up, with its engines
 installed, for a quick `--only '<regex>'` re-render of a few voices (delete
 their WAVs on the AVD first); otherwise stop it and delete the AVD
 (`~/.android/avd/marmalade-tts-samples.*`) when done.

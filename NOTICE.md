@@ -93,7 +93,7 @@ licenses before download. No bundle the app downloads today contains GPL
 components. Per-bundle detail is in the [`LICENSES/`](LICENSES/) folder.
 
 Since #203 the APK also carries every Pocket voice as a shared latent
-(`assets/pocket-voices/latents.bin`, about 1.2 MB): a few numbers per audio
+(`assets/pocket-voices/latents.bin`, about 0.7 MB): a few numbers per audio
 frame that Pocket's Mimi encoder computed from the voice's reference
 recording, which each Pocket language turns into its voice. A latent decodes
 back to a recognisable copy of its recording, so each one is under its

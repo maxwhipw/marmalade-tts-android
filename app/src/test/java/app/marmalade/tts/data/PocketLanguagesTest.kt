@@ -81,7 +81,11 @@ class PocketLanguagesTest {
     fun `a voice an engine can't speak falls back to its own voice of the same gender, else its default (#259)`() {
         // English's defaults by gender (Max, 2026-11-27, #269): women Kathleen, men Alba.
         assertEquals(listOf("kathleen"), PocketLanguages.fallbackKeysFor(PocketVoiceCatalog.ENGINE, "female"))   // Jenny is withheld
-        assertEquals(listOf("alba", "ramone"), PocketLanguages.fallbackKeysFor(PocketVoiceCatalog.ENGINE, "male"))   // Javert is withheld (#276)
+        // Javert is withheld (#276); #283's seven men follow Ramone.
+        assertEquals(
+            listOf("alba", "ramone", "brokenhypocrite", "dwp", "greggy", "midlands_bedfordshire_dialect", "robert", "sp46", "youfied"),
+            PocketLanguages.fallbackKeysFor(PocketVoiceCatalog.ENGINE, "male"),
+        )
         // Japanese's default, Mahiro (Max, #205), leads its women.
         assertEquals("mahiro", PocketLanguages.fallbackKeysFor(PocketLanguages.JAPANESE.engine, "female").first())
         assertEquals(listOf("matsukaze"), PocketLanguages.fallbackKeysFor(PocketLanguages.JAPANESE.engine, "male"))   // FM44 is withheld (#274)

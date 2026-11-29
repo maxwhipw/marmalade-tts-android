@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drop voices from the APK's shared voice latents without re-encoding anything (#254).
+"""Drop voices from the APK's shared voice latents, or add new ones, without re-encoding the rest (#254, #283).
 
 build_latents.py writes every shipped voice's latent into latents.bin, keys in sorted
 order, back to back, and indexes them in PocketVoiceLatentsData.kt and latents.json.
@@ -10,13 +10,24 @@ minus withheld), each one's bytes copied from the current latents.bin, so it nee
 encoders, no downloads and no build machine, and a later build_latents.py run on the same
 ONNX Runtime build writes the same bytes.
 
-It refuses anything but a removal: a voice to ship without a latent, or whose recording
-sha256 isn't the one its latent was made from, needs build_latents.py. Each latent's
+Without --add it refuses anything but a removal: a voice to ship without a latent, or whose
+recording sha256 isn't the one its latent was made from, needs build_latents.py. Each latent's
 sha256 is checked before it is copied. latent-golden.json and each language's
 `checked_against` stay as they are (the check's worst difference was measured over a
 superset of these voices, so it still bounds them); a golden voice can't be dropped.
 
-usage: repack_latents.py [--dry-run]
+--add DIR (#283) adds voices, or replaces one whose recording changed: DIR holds the latents.bin
+and latents.json of a build_latents.py run (on the build machine, in a scratch copy of this
+checkout) that includes them. A voice to ship that has no latent here, or whose recording isn't
+the one its latent here was made from, takes its bytes from that run, if the run encoded the
+recording to ship; every other voice keeps its bytes from here, so adding or re-cutting one voice
+never moves another voice's take (a rebuild on another ONNX Runtime build would, by ~1e-6). Each language
+the run checked against must carry the projection recorded here; its worst difference becomes
+the larger of the two. A language the run didn't check keeps its entry, which then bounds the
+old voices only (the encoders share every weight but the projection, so the run's languages
+cover the new latents). latent-golden.json stays as it is.
+
+usage: repack_latents.py [--dry-run] [--add DIR]
 needs: the standard library only (runs on the hub)
 """
 import argparse, hashlib, json, sys
@@ -64,45 +75,81 @@ def kt_file(entries, size):
     return "\n".join(lines)
 
 
-def repack(blob, latents, want):
-    """(new blob, new latents.json dict, dropped keys). Exits on anything but a pure removal."""
+def latent_bytes(blob, e, key, where):
+    raw = blob[e["offset"]: e["offset"] + e["frames"] * FRAME_BYTES]
+    if hashlib.sha256(raw).hexdigest() != e["sha256"]:
+        sys.exit(f"{key}: its bytes in {where} don't match its latents.json sha256")
+    return raw
+
+
+def repack(blob, latents, want, built=None):
+    """(new blob, new latents.json dict, dropped keys). Exits on anything but a pure removal, or with
+    built = (blob, latents.json dict) of a build_latents.py run, a removal plus voices taken from that run."""
     old = latents["voices"]
-    missing = sorted(k for k in want if k not in old)
-    if missing:
-        sys.exit(f"no latent yet for {', '.join(missing)}: run build_latents.py on the build machine")
-    moved = sorted(k for k, sha in want.items() if old[k]["recording_sha256"] != sha)
-    if moved:
+    added = sorted(k for k in want if k not in old)
+    if added and built is None:
+        sys.exit(f"no latent yet for {', '.join(added)}: run build_latents.py on the build machine")
+    moved = sorted(k for k, sha in want.items() if k in old and old[k]["recording_sha256"] != sha)
+    if moved and built is None:
         sys.exit(f"recording changed for {', '.join(moved)}: run build_latents.py on the build machine")
+    added = sorted(added + moved)
     if hashlib.sha256(blob).hexdigest() != latents["sha256"] or len(blob) != latents["size"]:
         sys.exit(f"{ASSET} doesn't match latents.json: rebuild with build_latents.py")
+    checked = latents["checked_against"]
+    if built is not None:
+        b_blob, b_latents = built
+        if hashlib.sha256(b_blob).hexdigest() != b_latents["sha256"] or len(b_blob) != b_latents["size"]:
+            sys.exit("the --add run's latents.bin doesn't match its latents.json")
+        lacking = sorted(k for k in added if b_latents["voices"].get(k, {}).get("recording_sha256") != want[k])
+        if lacking:
+            sys.exit(f"the --add run has no latent of the recording to ship for {', '.join(lacking)}")
+        checked = {name: dict(c) for name, c in checked.items()}
+        for name, c in b_latents["checked_against"].items():
+            if checked.get(name, {}).get("projection_sha256") != c["projection_sha256"]:
+                sys.exit(f"the --add run checked {name} against another projection than latents.json records")
+            checked[name]["worst_relative_difference"] = max(checked[name]["worst_relative_difference"],
+                                                             c["worst_relative_difference"])
     dropped = sorted(set(old) - set(want))
     golden = sorted(set(dropped) & set(GOLDEN))
     if golden:
         sys.exit(f"{', '.join(golden)} feed latent-golden.json: change build_latents.GOLDEN and rebuild")
     out, entries = bytearray(), {}
     for key in want:
-        e = old[key]
-        raw = blob[e["offset"]: e["offset"] + e["frames"] * FRAME_BYTES]
-        if hashlib.sha256(raw).hexdigest() != e["sha256"]:
-            sys.exit(f"{key}: its bytes in {ASSET} don't match latents.json's sha256")
+        if key not in added:
+            e, raw = old[key], latent_bytes(blob, old[key], key, ASSET)
+        else:
+            e = built[1]["voices"][key]
+            raw = latent_bytes(built[0], e, key, "the --add run's latents.bin")
         entries[key] = {**e, "offset": len(out)}
         out += raw
-    new = {**latents, "size": len(out), "sha256": hashlib.sha256(out).hexdigest(), "voices": entries}
+    new = {**latents, "size": len(out), "sha256": hashlib.sha256(out).hexdigest(), "checked_against": checked,
+           "voices": entries}
     return bytes(out), new, dropped
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dry-run", action="store_true", help="say what would go, write nothing")
+    ap.add_argument("--add", type=Path, metavar="DIR",
+                    help="take the voices that have no latent yet from the latents.bin and latents.json in DIR")
     a = ap.parse_args()
     library = json.loads((HERE / "library.json").read_text())
     config = json.loads((HERE / "config.json").read_text())
     latents = json.loads(JSON.read_text())
-    blob, new, dropped = repack(BIN.read_bytes(), latents, wanted(library, config))
+    built = None
+    if a.add:
+        built = ((a.add / "latents.bin").read_bytes(), json.loads((a.add / "latents.json").read_text()))
+    blob, new, dropped = repack(BIN.read_bytes(), latents, wanted(library, config), built)
     new["library_commit"] = library["source_commit"]
     new["withheld"] = sorted(config.get("withheld", {}))
+    added = sorted(k for k, e in new["voices"].items() if latents["voices"].get(k, {}).get("sha256") != e["sha256"])
     print(f"{len(new['voices'])} voices, {len(blob):,} bytes (was {latents['size']:,}); "
-          f"dropped: {', '.join(dropped) or 'none'}")
+          f"dropped: {', '.join(dropped) or 'none'}; added or replaced: {', '.join(added) or 'none'}")
+    if built:
+        kept = [k for k in new["voices"] if k not in added]
+        same = [k for k in kept if built[1]["voices"].get(k, {}).get("sha256") == latents["voices"][k]["sha256"]]
+        print(f"the --add run re-encoded {len(same)} of the {len(kept)} kept voices byte for byte "
+              f"(their bytes come from {ASSET} either way)")
     if a.dry_run:
         return
     BIN.write_bytes(blob)
