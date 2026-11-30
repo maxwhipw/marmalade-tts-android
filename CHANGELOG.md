@@ -44,8 +44,8 @@ research into consented Chinese voices.
   included. Tapping it opens the upgrade intro (below); it downloads nothing,
   and it goes once a Pocket engine is installed. A fresh install doesn't get
   it. A later update that finds no Pocket TTS posts #267's notification
-  instead, whose tap opens the Engines tab (#270). Once a voice is chosen in
-  the upgrade's setup, an app asking for a language whose Pocket TTS isn't
+  instead, whose tap opens the Engines tab (#270). Once the upgrade's setup
+  reaches "Update completed", an app asking for a language whose Pocket TTS isn't
   installed yet gets the same notification offering that language's
   download; until then the "major update" notification stays (#287).
 - **An upgrade intro, then setup** (#268). On the first launch after the
@@ -54,13 +54,13 @@ research into consented Chinese voices.
   synthesized, and for others consent couldn't be confirmed, so the new
   engine comes with consented voices; a link opens a 2:30 YouTube video about the update. Continue leads into the app's setup: choose and
   download the new engine (the update re-downloads a 1.3.x Pocket TTS; this
-  step can't be skipped, and Back returns to the intro), then
-  pick a voice, which your default alias takes, keeping its name, speed,
-  effect and app routes. The battery, notification and system-voice steps
-  show only if one is still missing. Then "Update completed" says aliases on a
-  removed voice may have been set to a default voice, and Next opens the
-  alias list to review them. Until a voice is chosen, the intro opens again on
-  each launch. A screen-reader grace user is told that Marmalade keeps their
+  step can't be skipped, and Back returns to the intro). Setup doesn't ask
+  for a voice: aliases keep the voices the update gave them until you change
+  them (#290). The battery, notification and system-voice steps show only if
+  one is still missing. Then "Update completed" says aliases on a removed
+  voice may have been set to a default voice, and Next opens the alias list
+  to review them. Until setup reaches "Update completed", which needs the new
+  engine downloaded, the intro opens again on each launch. A screen-reader grace user is told that Marmalade keeps their
   existing voice for now, with a reminder every ten minutes, and that a coming
   update removes it.
 - **Pocket TTS speaks seven more languages** (GitHub #30, #172): seven new

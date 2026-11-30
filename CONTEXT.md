@@ -183,10 +183,11 @@ its entry here in the same change.
   "walkthrough": Max ruled out extra screens. Spec: REPO-MAP, "Upgrade
   flow". Code: `ui/upgrade/UpgradeFlow.kt`, `install/AppUpgrade.kt`.
 - **Upgrader mode.** Onboarding's setup run for an upgrader: it starts at the
-  engine step, shows only the permission steps still missing, and the voice
-  the user picks goes to their existing primary alias (name and routes
-  kept) instead of a new one. It has no Skip: the new engine's install
-  can't be skipped (#287). Code: `OnboardingViewModel.startUpgrade`.
+  engine step, has no voice step (#290: aliases keep the voices the update
+  gave them, edited afterwards on the Aliases list), and shows only the
+  permission steps still missing. It has no Skip: the new engine's install
+  can't be skipped, and it ends at "Update completed" only with an engine
+  installed (#287). Code: `OnboardingViewModel.startUpgrade`.
 - **Alias.** A user-named bundle of a voice, a speed and an effect, e.g.
   "Steady narrator". Apps and the reader speak through aliases, not raw
   voices. In code it is `VoiceAlias`; the UI components call it a

@@ -3178,18 +3178,21 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   on disk, whose progress step would list rows that never start), and
   SystemDefault skips the notification step below Android 13
   (`asksNotifications`), which would otherwise move straight back on.
-  **Upgrader mode (#268)**: `startUpgrade(missing, onVoiceChosen)`, called by
-  the upgrade flow, opens on EnginePick (the intro stands in for Welcome);
-  the permission steps go through `goPast`/`permissionStepAfter`, which show
-  only the `missing` ones (`missingPermissionSteps`: battery exemption not
-  granted, POST_NOTIFICATIONS not granted on 13+, Marmalade not the system
-  TTS engine) and Back skips the unshown ones (`permissionStepBefore`); the
-  voice step preselects the default alias's current voice; `useVoice` points the
-  existing primary alias (else the first) at the pick, keeping id, name,
-  speed, effect and routes, and sets the default voice, creating an alias
-  only when there is none; the end is `upgradeComplete` (onboarded set, no
-  alias required), and the system-voice step's Finish goes there too
-  (`finishSetup`). The engine step and installer are onboarding's own.
+  **Upgrader mode (#268)**: `startUpgrade(missing, onComplete)`, called by
+  the upgrade flow, opens on EnginePick (the intro stands in for Welcome)
+  and has **no voice step** (#290): `next()` from Installing goes straight to
+  the permission steps, only once `installingCanContinue` (every row settled
+  and one Installed; the screen's Continue uses the same rule through
+  `upgrading`), and Back from the first permission step returns to Installing
+  (`backBeforePermissions`). The permission steps go through
+  `goPast`/`permissionStepAfter`, which show only the `missing` ones
+  (`missingPermissionSteps`: battery exemption not granted,
+  POST_NOTIFICATIONS not granted on 13+, Marmalade not the system TTS
+  engine) and Back skips the unshown ones (`permissionStepBefore`). Setup
+  writes no alias and leaves the default voice alone. The end is
+  `upgradeComplete` (onboarded set, primary self-healed, no alias required;
+  `onComplete` runs just before it), and the system-voice step's Finish goes
+  there too (`finishSetup`). The engine step and installer are onboarding's own.
 - **Upgrade flow (#268, the 1.4.0 upgrade; `ui/upgrade/UpgradeFlow.kt`, lab
   `docs/design/upgrade-walkthrough-lab.html`)**. This is the one written
   spec of the flow, from Max's rulings on #267–#270 and #278–#281 (the
@@ -3215,55 +3218,57 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     its only button. Text: `strings_upgrade.xml`, all approved, all 8
     locales. No other screen and no eyebrow text.
   - **Setup in upgrader mode** (`OnboardingViewModel.startUpgrade`, above):
-    the engine step with the Wi-Fi auto-update switch → the downloads → the
-    voice step, preselecting the default alias's current voice → only the
-    permission steps still missing → "Update completed". Back on the engine
-    step returns to the intro. Choosing a voice ("Use …") points the primary
-    alias (else the first) at it, keeping its id, name, speed, effect and app
-    routes, and sets the default voice; it creates an alias only when there
-    is none. **Aliases are never renamed.**
+    the engine step with the Wi-Fi auto-update switch → the downloads → only
+    the permission steps still missing → "Update completed". **No voice
+    step** (#290, Max 2026-11-29: setup doesn't ask the upgrader to pick a
+    voice; they edit voices on the Aliases list afterwards). Back on the
+    engine step returns to the intro; Back on the first permission step
+    returns to the downloads.
   - **No Skip** (#287, Max 2026-11-29: installing the new engine can't be
     skipped). `OnboardingViewModel.offersSkip` is false in upgrader mode: no
-    Skip on the engine step, none on the voice step's "no voices" state, and
-    "Finish setup" there only once a voice can speak (`skipEngineInstall`,
-    `continueWithoutVoice` and `skipVoiceStep` refuse too). The ways out are
-    Back (voice step → the downloads and their Retry → the engine step → the
-    intro; Back on the progress step waits while a download runs, as for
-    everyone) and leaving the app; the intro reopens on the next launch.
-    Offline, every download fails and Back leads to Retry or the intro. A
-    fresh install keeps its Skip (#145).
-  - **Other aliases.** The update's first start has already moved every
-    alias, and the default voice, that used a removed voice to a default
-    voice (`migrateRetiredVoices` with #269's `genderRetirement`: its
-    language's Pocket engine, that engine's first voice of the same gender,
-    else its default), unless the grace period keeps it. Setup changes only
-    the primary alias; "Update completed" tells the user to review the rest.
+    Skip on the engine step (`skipEngineInstall` and `continueWithoutVoice`
+    refuse too), and the downloads' Continue is on only once every download
+    settled with at least one installed (`installingCanContinue`; `next()`
+    checks the same). The ways out are Retry, Back (the downloads → the
+    engine step → the intro; Back on the progress step waits while a
+    download runs, as for everyone) and leaving the app; the intro reopens on
+    the next launch. Offline, every download fails, Continue stays off, and
+    Retry or Back are left. A fresh install keeps its Skip (#145) and its
+    voice step.
+  - **Aliases.** The update's first start has already moved every alias,
+    and the default voice, that used a removed voice to a default voice
+    (`migrateRetiredVoices` with #269's `genderRetirement`: its language's
+    Pocket engine, that engine's first voice of the same gender, else its
+    default), unless the grace period keeps it. Setup changes no alias and
+    not the default voice (#290): they keep those voices until the user
+    changes them. **Aliases are never renamed.** "Update completed" tells the
+    user to review them. The engine step ticks engines by the user's
+    languages (phone, keyboard, "Languages you speak"), not by the languages
+    their aliases use.
   - **"Update completed" → Next** (system Back too) → the **Aliases list**
     (`AppRoot`'s `openAliases`), where the user edits each alias's voice
     themselves. Speak, the nav graph's start, composes first and draws
     nothing until that navigation lands, and the list shows nothing until
     Room answers (#280).
-  - **Later launches.** Until a voice is chosen in this setup
-    (`useVoice` → `AppUpgrade.clearIntro`), every launch opens the intro
-    again, over everything, onboarding included. "Finish setup" on the voice
-    step (an alias existed and a voice can speak) still reaches "Update
-    completed" without clearing it. Once a voice is chosen the app opens
-    normally.
-  - **Voices-changed card.** Not for this upgrade: choosing the voice clears
-    its record (`AppRootViewModel.upgradeVoiceChosen`), and so does "Update
-    completed" → Next (`finishUpgradeFlow`, #287), so an upgrader who
-    finished setup without choosing doesn't see it either. The card is in no
-    release yet; it stays for a later update that moves voices.
+  - **Later launches.** Until setup reaches "Update completed" (#290: the
+    upgrade counts as done once the engine is downloaded and that screen is
+    reached; `startUpgrade`'s `onComplete` → `AppUpgrade.clearIntro`), every
+    launch opens the intro again, over everything, onboarding included.
+    Afterwards the app opens normally.
+  - **Voices-changed card.** Not for this upgrade: "Update completed" →
+    Next clears its record (`AppRootViewModel.finishUpgradeFlow`, #287). The
+    card is in no release yet; it stays for a later update that moves voices.
   - **Screen-reader grace users** (see "Screen-reader grace period"): the
     same notice and intro, plus the screen-reader note. Their kept voices
-    keep speaking all through, with the ten-minute reminder; choosing a voice
-    re-points only the primary alias, and other aliases stay on kept voices
-    until the user switches them. 1.4.1 ends the grace period.
+    keep speaking all through, with the ten-minute reminder; setup changes no
+    alias, so they stay on kept voices until the user switches them. 1.4.1
+    ends the grace period.
   - **Engine missing.** After the update, an app asking for a language whose
     Pocket isn't installed gets `FirstVoiceNotification.engineMissingFor`
     (same notification id, rate-limited), whose tap opens the Engines tab.
     While the intro is due it posts nothing (#287), so it never replaces
-    the upgrade notice before the user has been through the intro.
+    the upgrade notice before the user has been through the intro; from
+    "Update completed" on it works normally (#290).
   - **Not in the flow:** no What's new pop-up in 1.4.0 (#273); the
     per-engine Configure screen stays as it is (its switches move to Settings
     in 1.4.1, #130).
