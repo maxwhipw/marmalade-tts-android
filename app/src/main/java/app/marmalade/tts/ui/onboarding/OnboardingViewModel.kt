@@ -552,6 +552,7 @@ class OnboardingViewModel internal constructor(
         upgraderMode.value = true
         upgradeMissing = missing intersect PERMISSION_STEPS.toSet()
         onUpgradeComplete = onComplete
+        completingUpgrade = false
         _upgradeComplete.value = false
         _withoutVoice.value = false
         _step.value = OnboardingStep.EnginePick
@@ -605,17 +606,30 @@ class OnboardingViewModel internal constructor(
      * left unfinished), the primary self-healed like [finish]. Unlike
      * [finish], no alias is required: an upgrader may have had none. Reached
      * only past the downloads, so with the new engine installed (#287, #290).
+     *
+     * The voices-changed card's record goes here too, with the intro flag
+     * ([onUpgradeComplete]): the flow explains the 1.4.0 upgrade's moves, so
+     * the card never shows for them (Max, 2026-11-28), even if the app is
+     * closed on "Update completed" before its Next (which clears it as well,
+     * #287), when the intro is no longer due to bring the flow back.
      */
     private fun completeUpgrade() {
+        // Once: a second Continue tap on the downloads would run it again.
+        if (completingUpgrade) return
+        completingUpgrade = true
         viewModelScope.launch {
             if (settings.primaryAliasId.first() == null) {
                 aliasDao.getAll().first().firstOrNull()?.let { settings.setPrimaryAliasId(it.id) }
             }
             settings.setOnboarded(true)
+            settings.clearRetiredVoiceMoves()
             onUpgradeComplete()
             _upgradeComplete.value = true
         }
     }
+
+    /** [completeUpgrade] has run since [startUpgrade]. Main-thread only. */
+    private var completingUpgrade = false
 
     /**
      * Move back: the on-screen Back buttons and system Back (#148) alike. The

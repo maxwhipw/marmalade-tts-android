@@ -54,12 +54,12 @@ class AppUpgradeTest {
     }
 
     @Test
-    fun `an upgrade from before 1_4_0 leaves the intro due until a voice is chosen (#268)`() {
+    fun `an upgrade from before 1_4_0 leaves the intro due until setup reaches Update completed (#268, #290)`() {
         // 1.3.x wrote no version file: its database tells.
         val from13 = tempFolder.newFolder()
         AppUpgrade.recordStart(from13, v140 + 4, hadDatabase = true)
         assertTrue(AppUpgrade.introPending(from13))
-        // Later starts keep it due (the intro opens on each launch) until the user chooses a voice.
+        // Later starts keep it due (the intro opens on each launch) until setup reaches "Update completed".
         AppUpgrade.recordStart(from13, v140 + 4, hadDatabase = true)
         assertTrue(AppUpgrade.introPending(from13))
         AppUpgrade.clearIntro(from13)

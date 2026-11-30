@@ -71,9 +71,10 @@ class AppRootViewModel internal constructor(
      * "Update completed" → Next. The flow explains the 1.4.0 upgrade's voice
      * moves itself, so the voices-changed card's record of them is cleared
      * and the card never shows for them (Max, 2026-11-28; #287); it stays for
-     * later releases' retirements. Until setup reaches "Update completed" the
-     * intro comes back on every launch, over everything, so the card can't
-     * show before this either.
+     * later releases' retirements. Setup already cleared it on reaching
+     * "Update completed" (#290, `OnboardingViewModel.completeUpgrade`); this
+     * is the safety net. Until then the intro comes back on every launch,
+     * over everything, so the card can't show before either.
      */
     fun finishUpgradeFlow() {
         _upgradeFlow.value = false

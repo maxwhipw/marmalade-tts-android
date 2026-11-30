@@ -1235,6 +1235,7 @@ class OnboardingViewModelTest {
         // default voices the update gave them, and "Update completed" means done.
         val settings = FakeSettings(initialId = kathleen, initialOnboarded = true)
         settings.setPrimaryAliasId("id-Mary")
+        settings.addRetiredVoiceMoves(listOf(app.marmalade.tts.data.RetiredVoiceMove("Mary", "a:mary", kathleen)))
         val aliasDao = FakeAliasDao(initial = listOf(upgraderAlias("Mary", kathleen)))
         val vm = newViewModel(settings = settings, aliasDao = aliasDao)
         var completed = 0
@@ -1248,10 +1249,15 @@ class OnboardingViewModelTest {
         assertEquals("not done before the downloads lead on", 0, completed)
 
         vm.next()
+        vm.next() // a double tap on Continue
 
         assertTrue(vm.upgradeComplete.first { it })
         assertEquals("never the voice step", OnboardingStep.Installing, vm.step.value)
         assertEquals("the intro's flag clears at Update completed, once", 1, completed)
+        assertTrue(
+            "the voices-changed card's record goes with it, even if Next is never tapped",
+            settings.retiredVoiceMoves.first().isEmpty(),
+        )
         assertTrue("no alias written", aliasDao.upsertedAliases.isEmpty())
         assertEquals("the default voice the update gave stays", kathleen, settings.defaultVoiceId.first())
         assertEquals("id-Mary", settings.primaryAliasId.first())

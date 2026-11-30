@@ -3258,9 +3258,12 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     reached; `startUpgrade`'s `onComplete` → `AppUpgrade.clearIntro`), every
     launch opens the intro again, over everything, onboarding included.
     Afterwards the app opens normally.
-  - **Voices-changed card.** Not for this upgrade: "Update completed" →
-    Next clears its record (`AppRootViewModel.finishUpgradeFlow`, #287). The
-    card is in no release yet; it stays for a later update that moves voices.
+  - **Voices-changed card.** Not for this upgrade: setup reaching "Update
+    completed" clears its record with the intro flag
+    (`OnboardingViewModel.completeUpgrade`, #290), so closing the app there
+    before Next can't bring it up, and "Update completed" → Next clears it
+    again (`AppRootViewModel.finishUpgradeFlow`, #287). The card is in no
+    release yet; it stays for a later update that moves voices.
   - **Screen-reader grace users** (see "Screen-reader grace period"): the
     same notice and intro, plus the screen-reader note. Their kept voices
     keep speaking all through, with the ten-minute reminder; setup changes no
