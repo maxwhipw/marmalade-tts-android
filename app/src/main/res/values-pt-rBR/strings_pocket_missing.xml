@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pocket_missing_title">Voz em %1$s não instalada</string>
+    <string name="pocket_missing_text">Um app queria que o Marmalade TTS falasse em %1$s. Toque para baixar uma voz em %1$s (%2$s).</string>
+</resources>

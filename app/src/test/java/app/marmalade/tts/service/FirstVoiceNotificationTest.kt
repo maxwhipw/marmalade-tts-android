@@ -137,14 +137,14 @@ class FirstVoiceNotificationTest {
         AppUpgrade.recordStart(files, 10040010, hadDatabase = true)
         assertTrue(FirstVoiceNotification.engineMissingFor(context, "deu", none, nowMs = 0))
         var posted = shadowOf(manager).allNotifications.single()
-        assertEquals("Marmalade needs the German voice", shadowOf(posted).contentTitle)
+        assertEquals("German voice not installed", shadowOf(posted).contentTitle)
         assertTrue(text(posted).contains("German"))
         // Rate-limited: the same engine again much later only; another one after a minute, updating the same notification.
         assertFalse(FirstVoiceNotification.engineMissingFor(context, "de", none, nowMs = 1_000))
         assertFalse(FirstVoiceNotification.engineMissingFor(context, "it", none, nowMs = 1_000))
         assertTrue(FirstVoiceNotification.engineMissingFor(context, "it", none, nowMs = FirstVoiceNotification.OTHER_ENGINE_MS))
         posted = shadowOf(manager).allNotifications.single()
-        assertEquals("Marmalade needs the Italian voice", shadowOf(posted).contentTitle)
+        assertEquals("Italian voice not installed", shadowOf(posted).contentTitle)
         assertTrue(FirstVoiceNotification.engineMissingFor(context, "it", none, nowMs = FirstVoiceNotification.OTHER_ENGINE_MS + FirstVoiceNotification.SAME_ENGINE_MS))
         FirstVoiceNotification.resetRateLimit()
         // Nothing to install: hidden Hindi and Chinese, a language no Pocket speaks, an engine that is installed.

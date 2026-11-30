@@ -38,7 +38,9 @@ import java.util.Locale
  *
  * With no voice at all it says so ([R.string.first_voice_notification_offer]);
  * with one that isn't Pocket it asks to install the new engine to keep using
- * Marmalade (`strings_pocket_notice.xml`, a DRAFT for Max's sign-off).
+ * Marmalade (`strings_pocket_notice.xml`, a DRAFT for Max's sign-off). An
+ * app's request for a missing language posts [engineMissingFor]'s approved
+ * text (`strings_pocket_missing.xml`).
  */
 object FirstVoiceNotification {
 

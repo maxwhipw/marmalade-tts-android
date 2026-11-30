@@ -30,8 +30,9 @@ research into consented Chinese voices.
   consented, stays Thorsten. A kept voice shows the name 1.3.4 gave it, such
   as "Kokoro · Siwis" (#278). Siwis reads English, Spanish, Italian, Portuguese, German and
   Japanese in that language, with a French accent. Before its speech, at most once every ten minutes, it says
-  that Marmalade has updated, that a Pocket voice needs installing in the app,
-  and that a future update removes Kokoro and Kitten. Nothing else changes for
+  that Marmalade TTS has updated, that a Pocket voice needs installing in the app,
+  and that Kokoro and Kitten will be removed soon, in the voice's language
+  where the app is translated (#287). Nothing else changes for
   these users, and nobody can newly download Kitten or Kokoro. Once nothing
   uses them any more, they go for good: their files are deleted at the next
   start. A later release removes the grace period. To keep these engines

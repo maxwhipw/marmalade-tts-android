@@ -516,14 +516,15 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     A Pocket install later doesn't end it (Max: the auto-move is at the
     update only).
   - **Warning**: `GraceWarning.wrap` prepends `R.string.grace_warning`
-    (DRAFT, English-only file `strings_grace.xml`) + 500 ms of silence, same
+    (`strings_grace.xml`, approved, all 8 locales, #287) + 500 ms of silence, same
     engine and voice, through the normal pipeline, when due (≥10 min since
     heard, not in a call). Heard = the request still not stopped 3 s (or
     the warning's length) after its first audio: engines render ahead of
     playback, so the request's job (`SpeechRequest`, set by
     `MarmaladeTtsService`, cancelled by `onStop`) is the signal; stored in
-    `files/screen-reader-grace-heard.txt`. An untranslated locale speaks the
-    English text read as `en-us`.
+    `files/screen-reader-grace-heard.txt`. The warning is in the voice's
+    language (Siwis: the phone's); a language the app doesn't translate
+    speaks the English text read as `en-us`.
   - Kokoro's per-utterance language auto-detection is NOT restored: a kept
     Kokoro voice reads its own language (`EngineProfiles.forUtterance`
     narrows the rules by the voice's espeak code).
@@ -761,7 +762,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   same notification id, updated, rate-limited (same engine 6 h, another
   1 min; in memory; the upgrade notice counts), and nothing at all while
   the 1.4.0 upgrade intro is due (`AppUpgrade.introPending`, #287: the
-  upgrade notice stays until the user has been through the intro). System TTS calls it from
+  upgrade notice stays until the user has been through the intro). Its text
+  is approved, all 8 locales (`strings_pocket_missing.xml`, #287). System TTS calls it from
   `onIsLanguageAvailable` (unsupported: setLanguage only queries such a language),
   "no voice installed", and a Pocket voice whose engine isn't installed.
   The notification names `FirstVoice.engineFor(system language)` (Pocket

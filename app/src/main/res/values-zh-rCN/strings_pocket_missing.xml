@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pocket_missing_title">未安装%1$s语音</string>
+    <string name="pocket_missing_text">有应用想让 Marmalade TTS 说%1$s。点按即可下载%1$s语音（%2$s）。</string>
+</resources>
