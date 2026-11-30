@@ -2776,7 +2776,7 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   picks for voices that aren't Pocket voices here (Siwis, d_29da): run it on
   a copy filtered to the offered voices (#284). Every explicit pick is
   locked, 0.3 included. After a lock changes, rerun the roster
-  (`run.sh --voices <the latents.json keys>`, then `gains.py` by hand) and
+  (`run.sh --voices <the latents.json keys>`, then `gains.py solve` and `table` by hand, as `scripts/voice-roster/README.md` says) and
   re-render the voice's sample: gains are measured at the lock. Debug knob
   `temperature=<t>` overrides every voice.
 - `data/db/AppAliasMapping.kt` + DAO — per-app routing (packageName

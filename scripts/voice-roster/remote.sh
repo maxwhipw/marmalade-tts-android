@@ -2,10 +2,12 @@
 # Voice roster (#225), heavy-work box side. run.sh copies this folder, plan.json and the APK's
 # latents.bin to WORK and calls it; clear the run with the heavy-work box's gatekeeper first.
 #
-#   remote.sh WORK CACHE STEP...     STEP: setup | unpack | render | score | export | all
+#   remote.sh WORK CACHE STEP...     STEP: setup | unpack | render | score | export | gains | all
+#   (gains: Pocket's output gains solved after the app's chain, #285; VOICE_ROSTER_TARGET=<LUFS> overrides
+#   gains.TARGET_LUFS)
 #
 # WORK  scratch: venv/, bundles/ (unpacked downloads, render only), dl/ (the archives), out/ (results.json,
-#       loudness.json, audio/)
+#       loudness.json, solved.json, audio/)
 # CACHE the render and score cache that makes reruns incremental (keep it between runs)
 # Heavy steps run under the box's shared heavy-job lock, pinned to half the cores at nice 19.
 set -euo pipefail
@@ -88,7 +90,11 @@ for step in "$@"; do
     export)
       rm -rf "$WORK/out"; mkdir -p "$WORK/out"
       $PIN "$PY" "$HERE/export.py" "$WORK/plan.json" "$CACHE" "$WORK/out" ;;
-    all) "$0" "$WORK" "$CACHE" setup render score export ;;
+    gains)
+      memory_ok
+      $HEAVY $PIN "$PY" "$HERE/gains.py" solve --results "$WORK/out/results.json" --loudness "$WORK/out/loudness.json" \
+        --cache "$CACHE" --out "$WORK/out/solved.json" --workers 8 ${VOICE_ROSTER_TARGET:+--target "$VOICE_ROSTER_TARGET"} ;;
+    all) "$0" "$WORK" "$CACHE" setup render score export gains ;;
     *) echo "unknown step $step"; exit 2 ;;
   esac
 done

@@ -3,8 +3,8 @@
 PocketLimiter, PCM16), measured again (loudness.measure_pcm).
 
 Runs on the heavy-work box next to the render cache, with the roster venv (numpy, scipy, pyloudnorm,
-soundfile). Gains follow gains.py's rule from loudness.json (the renders' level before any gain), at
-gains.TARGET_LUFS unless --target says otherwise; that is what PocketVoiceGainData.kt holds.
+soundfile). The gains are `gains.py solve`'s (--solved, #285: each solved so the pair's output measures at its
+target), the ones PocketVoiceGainData.kt holds when `gains.py table` is made from the same file.
 
 A pair with a voice EQ (loudness.json's eq, #237) goes through its high shelf between the gain and the limiter,
 as in the app. --voices limits the run to some voices.
@@ -17,8 +17,8 @@ per engine, over the pairs the app offers, the LUFS spread, how many pairs pass 
 median peak cut and the reduction's median and worst. The ranking by lu_cut picks the voices to listen
 to for squash or pumping (#233).
 
-usage: limited.py --results results.json --loudness loudness.json --cache CACHE --out limited.json
-                  [--target -14] [--all] [--workers 4] [--voices k1,k2]
+usage: limited.py --results results.json --loudness loudness.json --solved solved.json --cache CACHE
+                  --out limited.json [--all] [--workers 4] [--voices k1,k2]
 """
 import argparse
 import json
@@ -113,24 +113,27 @@ def main():
     ap.add_argument("--loudness", required=True)
     ap.add_argument("--cache", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--target", type=float, default=gains.TARGET_LUFS)
+    ap.add_argument("--solved", required=True, help="gains.py solve's output: the gains to measure")
     ap.add_argument("--all", action="store_true", help="every pair, not just the ones the app offers")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--voices", help="only these voices (comma-separated), e.g. after one voice's change")
     a = ap.parse_args()
     results = json.loads(Path(a.results).read_text())
     loud = json.loads(Path(a.loudness).read_text())["voices"]
+    solved = json.loads(Path(a.solved).read_text())
+    if solved["loudness_sha256"] != gains.file_sha256(a.loudness):
+        raise SystemExit("limited.py: solved.json was solved from another loudness.json")
     pairs, jobs = [], []
     for p in results["pairs"]:
         m = loud.get(p["voice"], {}).get(p["engine"])
         # The pairs gains.build_table gives a gain (the rest play at 0 dB in the app).
-        if not m or m.get("lufs") is None or m.get("true_peak") is None or m.get("measured") != m.get("of"):
+        if not gains.whole(m):
             continue
         if not (p.get("offered") or a.all):
             continue
         if a.voices and p["voice"] not in a.voices.split(","):
             continue
-        g = gains.gain_db(m["lufs"], target=a.target)
+        g = solved["pairs"][p["voice"]][p["engine"]]["gain_db"]
         pairs.append((p, g))
         jobs += [(k, g, m.get("eq")) for k in p["keys"]]
     with Pool(a.workers, initializer=init, initargs=(a.cache,)) as pool:
@@ -143,7 +146,7 @@ def main():
                      "eq": loud[p["voice"]][p["engine"]].get("eq"),
                      "lufs": pl["lufs"], "true_peak": pl["true_peak"], "peak_cut": max(t[1] for t in takes),
                      "reduction": worst_take([t[2] for t in takes])})
-    doc = {"_generated": "by scripts/voice-roster/limited.py (#233)", "target_lufs": a.target,
+    doc = {"_generated": "by scripts/voice-roster/limited.py (#233)", "target_lufs": solved["target_lufs"],
            "limiter": {"ceiling_dbfs": pocketpcm.CEILING_DBFS, "lookahead_ms": pocketpcm.LOOKAHEAD_MS,
                        "release_ms": pocketpcm.RELEASE_MS},
            "engines": summarise(rows), "pairs": rows}

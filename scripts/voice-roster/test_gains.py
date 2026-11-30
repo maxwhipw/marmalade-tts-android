@@ -1,6 +1,8 @@
-"""gains.py (#228): the gain rule, the staleness check and the Kotlin it writes."""
+"""gains.py (#228, #285): the solver, the staleness checks and the Kotlin it writes."""
+import importlib.util
 import json
 import math
+import random
 import sys
 import unittest
 from pathlib import Path
@@ -11,22 +13,111 @@ import gains as G  # noqa: E402
 import plan as P  # noqa: E402
 
 
-class GainRuleTest(unittest.TestCase):
-    def test_aims_at_the_target(self):
-        self.assertEqual(G.gain_db(-29.1), 15.1)
-        self.assertEqual(G.gain_db(-12.5), -1.5)
-        self.assertEqual(G.gain_db(-29.1, target=-23.0), 6.1)
+HAVE_DSP = all(importlib.util.find_spec(m) for m in ("numpy", "scipy", "pyloudnorm"))
 
-    def test_peaks_do_not_hold_it_back(self):
-        # #228 held this pair at +2.5 for its peak; the limiter takes care of peaks now (#233).
-        self.assertEqual(G.gain_db(-29.0), 15.0)
+
+class GainRuleTest(unittest.TestCase):
+    """#233's rule before the limiter: now only the solver's start and a comparison."""
+
+    def test_aims_at_the_target(self):
+        self.assertEqual(G.gain_db(-29.1, target=-14.0), 15.1)
+        self.assertEqual(G.gain_db(-12.5, target=-14.0), -1.5)
+        self.assertEqual(G.gain_db(-29.1, target=-23.0), 6.1)
 
     def test_boost_is_capped(self):
         self.assertEqual(G.gain_db(-67.9), G.MAX_BOOST_DB)
-        self.assertEqual(G.gain_db(-38.08), math.floor((G.TARGET_LUFS + 38.08) * 10) / 10)   # the quietest offered pair (iago, hi) reaches the target
 
     def test_rounds_down(self):
-        self.assertEqual(G.gain_db(-30.06), 16.0)
+        self.assertEqual(G.gain_db(-30.06, target=-14.0), 16.0)
+
+
+def limited(lufs, knee=-17.0, ratio=0.35):
+    """A stand-in for the chain: the output follows the gain 1:1 up to the knee, then at ratio (the limiter taking
+    more the louder it is pushed), measured to 0.01 LU."""
+    def measure(g):
+        x = lufs + g
+        return round(x if x <= knee else knee + (x - knee) * ratio, 2)
+    return measure
+
+
+class SolverTest(unittest.TestCase):
+    """#285: the gain is solved against the loudness after the chain."""
+
+    def test_converges_on_the_target(self):
+        rnd = random.Random(285)
+        for _ in range(200):
+            lufs, target = rnd.uniform(-38, -12), rnd.choice([-14.0, -15.0, -16.0, -17.0])
+            knee, ratio = rnd.uniform(-22, -14), rnd.uniform(0.15, 1.0)
+            measure = limited(lufs, knee, ratio)
+            g, got, steps = G.solve_gain(measure, G.start_gain(lufs, target), target)
+            if g >= G.MAX_BOOST_DB:
+                continue
+            self.assertLessEqual(abs(got - target), G.TOLERANCE_LU, (lufs, target, knee, ratio))
+            self.assertEqual(got, measure(g))                    # what it reports is the table gain's output
+            self.assertEqual(g, round(g, 1))                     # a 0.1 dB step, exactly the table's value
+            self.assertLessEqual(steps, 8)
+
+    def test_heavy_limiting_needs_more_than_the_old_rule(self):
+        # The limiter takes 1.5 LU off a render the old rule brought to -14 before it.
+        measure = limited(-25.0, knee=-16.0, ratio=0.4)
+        g, got, _ = G.solve_gain(measure, G.start_gain(-25.0, -14.0), -14.0)
+        self.assertGreater(g, G.gain_db(-25.0, target=-14.0))
+        self.assertLessEqual(abs(got + 14.0), G.TOLERANCE_LU)
+
+    def test_the_cap_holds(self):
+        measure = limited(-60.0)
+        g, got, _ = G.solve_gain(measure, G.start_gain(-60.0, -15.0), -15.0)
+        self.assertEqual(g, G.MAX_BOOST_DB)
+        self.assertEqual(got, measure(G.MAX_BOOST_DB))
+        self.assertLess(got, -15.0 - G.TOLERANCE_LU)
+
+    def test_a_pair_at_the_target_is_unchanged(self):
+        calls = []
+
+        def measure(g):
+            calls.append(g)
+            return -15.0 + g
+        self.assertEqual(G.solve_gain(measure, G.start_gain(-15.0, -15.0), -15.0), (0.0, -15.0, 1))
+        self.assertEqual(calls, [0.0])
+
+    def test_no_tenth_within_tolerance_takes_the_nearer(self):
+        # A jump of 0.5 LU between two neighbouring tenths: neither is within 0.1, the nearer one wins.
+        measure = lambda g: -15.3 if g < 3.05 else -14.8   # noqa: E731
+        g, got, _ = G.solve_gain(measure, 0.0, -15.0)
+        self.assertEqual((g, got), (3.1, -14.8))
+
+
+@unittest.skipUnless(HAVE_DSP, "needs numpy, scipy, pyloudnorm (the roster's venv)")
+class SolverThroughTheChainTest(unittest.TestCase):
+    """The solve through pocketpcm's exact chain on a synthetic take: a pulsing, peaky tone the limiter has to work
+    on once it is pushed."""
+    SR = 24000
+
+    def take(self, level):
+        sr = self.SR
+        return [level * math.sin(2 * math.pi * 180 * i / sr) ** 15 * (0.6 + 0.4 * math.sin(2 * math.pi * 3 * i / sr))
+                for i in range(sr * 2)]
+
+    def test_lands_on_the_target(self):
+        import loudness as L
+        import pocketpcm
+        x = self.take(0.2)                                         # about -27 LUFS: the cap is out of reach
+        measure = G.pair_measure([x], self.SR, None)
+        pre = L.measure_pcm(x, self.SR)["lufs"]
+        g, got, _ = G.solve_gain(measure, G.start_gain(pre, -14.0), -14.0)
+        self.assertLessEqual(abs(got + 14.0), G.TOLERANCE_LU)
+        again = L.measure_pcm(pocketpcm.render(x, self.SR, g), self.SR)["lufs"]
+        self.assertEqual(again, got)
+        self.assertGreater(g, G.gain_db(pre, target=-14.0))     # the limiter took some, the solve made it up
+
+    def test_a_take_at_the_target_is_unchanged(self):
+        import loudness as L
+        x = self.take(0.05)
+        lufs = L.measure_pcm(x, self.SR)["lufs"]
+        x = [v * 10 ** ((-30.0 - lufs) / 20) for v in x]          # quiet: the limiter never touches it
+        g, got, steps = G.solve_gain(G.pair_measure([x], self.SR, None), 0.0, -30.0)
+        self.assertEqual((g, steps), (0.0, 1))
+        self.assertLessEqual(abs(got + 30.0), G.TOLERANCE_LU)
 
 
 def fake(latents_sha="L", eng_sha="E"):
@@ -45,10 +136,28 @@ def fake(latents_sha="L", eng_sha="E"):
 class TableTest(unittest.TestCase):
     names = {"en": "pocket-tts-en-v2026_04", "de": "pocket-tts-de"}
 
+    solved = {"pairs": {"a": {"en": {"gain_db": 6.5, "lufs": -15.0, "capped": False},
+                              "de": {"gain_db": 11.2, "lufs": -15.03, "capped": False}},
+                        "b": {"en": {"gain_db": 13.0, "lufs": -15.0, "capped": False}}}}
+
     def test_only_whole_measurements_of_voices_with_a_latent(self):
         results, latents, loud = fake()
-        t = G.build_table(loud, results, latents, self.names)
-        self.assertEqual(t, {"pocket-tts-en-v2026_04": {"a": 6.0}, "pocket-tts-de": {"a": 12.0}})
+        t, missing = G.build_table(loud, self.solved, results, latents, self.names)
+        self.assertEqual(t, {"pocket-tts-en-v2026_04": {"a": 6.5}, "pocket-tts-de": {"a": 11.2}})
+        self.assertEqual(missing, [])
+
+    def test_a_pair_the_solve_missed_is_a_problem(self):
+        results, latents, loud = fake()
+        solved = {"pairs": {"a": {"en": self.solved["pairs"]["a"]["en"]}}}
+        _, missing = G.build_table(loud, solved, results, latents, self.names)
+        self.assertEqual(missing, ["a on de"])
+
+    def test_solved_must_match_target_loudness_and_limiter(self):
+        good = {"target_lufs": -15.0, "loudness_sha256": "S", "limiter": dict(G.LIMITER)}
+        self.assertEqual(G.solved_problems(good, "S", -15.0), [])
+        self.assertEqual(len(G.solved_problems(good, "S", -14.0)), 1)
+        self.assertEqual(len(G.solved_problems(good, "other", -15.0)), 1)
+        self.assertEqual(len(G.solved_problems(dict(good, limiter={**G.LIMITER, "release_ms": 50}), "S", -15.0)), 1)
 
     def test_stale_measurements_are_refused(self):
         results, latents, _ = fake(latents_sha="old", eng_sha="old")
@@ -91,8 +200,9 @@ class TableTest(unittest.TestCase):
         """PocketVoiceGainData.kt names this checkout's latents (the Kotlin test checks the rest)."""
         kt = G.OUT.read_text()
         latents = json.loads((HERE.parent / "voice-library/latents.json").read_text())
-        self.assertIn(f'LATENTS_SHA256: String = "{latents["sha256"]}"', kt)
-        self.assertIn("GENERATED by scripts/voice-roster/gains.py", kt)
+        for want in (f'LATENTS_SHA256: String = "{latents["sha256"]}"', "GENERATED by scripts/voice-roster/gains.py",
+                     ):
+            self.assertTrue(want in kt, want)
 
 
 if __name__ == "__main__":
