@@ -703,7 +703,7 @@ class OnboardingViewModel internal constructor(
 
     /**
      * Skip engine installation entirely: download nothing (regardless of
-     * what's pre-selected). Always offered (#145). With a voice already on
+     * what's pre-selected). Offered to a new user (#145). With a voice already on
      * disk (setup run again) the voice step lists it; with none, setup goes on without a voice
      * ([continueWithoutVoice]). Engines can always be installed later from
      * the Engines tab. Not for an upgrader ([offersSkip], #287).
