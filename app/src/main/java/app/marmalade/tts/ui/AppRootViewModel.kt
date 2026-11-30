@@ -68,22 +68,12 @@ class AppRootViewModel internal constructor(
     }
 
     /**
-     * The upgrader chose a voice. The flow explains the 1.4.0 upgrade's
-     * voice moves itself, so the voices-changed card's record of them is
-     * cleared and the card never shows for them (Max, 2026-11-28); it stays
-     * for later releases' retirements. Until a voice is chosen the intro
-     * comes back on every launch, over everything, so the card can't show
-     * before this either.
-     */
-    fun upgradeVoiceChosen() {
-        viewModelScope.launch { settings.clearRetiredVoiceMoves() }
-    }
-
-    /**
-     * "Update completed" → Next. Clears the voices-changed card's record too,
-     * as [upgradeVoiceChosen] does (#287, Max 2026-11-29): a safety net, so
-     * the card can't show to an upgrader who reached the end without choosing
-     * a voice ("Finish setup" on the voice step).
+     * "Update completed" → Next. The flow explains the 1.4.0 upgrade's voice
+     * moves itself, so the voices-changed card's record of them is cleared
+     * and the card never shows for them (Max, 2026-11-28; #287); it stays for
+     * later releases' retirements. Until setup reaches "Update completed" the
+     * intro comes back on every launch, over everything, so the card can't
+     * show before this either.
      */
     fun finishUpgradeFlow() {
         _upgradeFlow.value = false

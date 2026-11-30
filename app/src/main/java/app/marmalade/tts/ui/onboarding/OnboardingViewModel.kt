@@ -555,15 +555,7 @@ class OnboardingViewModel internal constructor(
         _upgradeComplete.value = false
         _withoutVoice.value = false
         _step.value = OnboardingStep.EnginePick
-        viewModelScope.launch {
-            val primary = upgradeAlias() ?: return@launch
-            if (_pickedVoiceId.value == null) _pickedVoiceId.value = primary.voiceId
-        }
     }
-
-    /** The alias the upgrader's pick re-points: the primary, else the first (1.3.x self-healed the same way). */
-    private suspend fun upgradeAlias(): VoiceAlias? =
-        settings.primaryAliasId.first()?.let { aliasDao.findById(it) } ?: aliasDao.getAll().first().firstOrNull()
 
     /**
      * The permission step after [step] (the voice step, or an upgrader's
@@ -983,34 +975,23 @@ class OnboardingViewModel internal constructor(
         stopPreview()
         viewModelScope.launch {
             try {
-                val existing = if (upgrader) upgradeAlias() else null
-                if (existing != null) {
-                    // An upgrader (#268): their default alias takes the voice and
-                    // keeps its id, name, speed, effect and per-app routes (routes
-                    // point at the id). The default voice follows the pick.
-                    aliasDao.upsert(existing.copy(engine = voice.engine, voiceId = voice.id))
-                    settings.setPrimaryAliasId(existing.id)
-                    settings.setDefaultVoiceId(voice.id)
-                } else {
-                    val name = aliasNameFor(voice)
-                    // Reuse the id if an alias by this name already exists (Back,
-                    // then Use again), so it is edited rather than duplicated.
-                    // Names are unique; ids are what routing points at.
-                    val aliasId = aliasDao.findByName(name)?.id ?: VoiceAlias.newId()
-                    aliasDao.upsert(
-                        VoiceAlias(
-                            name = name,
-                            engine = voice.engine,
-                            voiceId = voice.id,
-                            speed = 1.0f,
-                            effectPreset = EffectPreset.NONE.name,
-                            createdAt = now(),
-                            id = aliasId,
-                        ),
-                    )
-                    settings.setPrimaryAliasId(aliasId)
-                    if (upgrader) settings.setDefaultVoiceId(voice.id)
-                }
+                val name = aliasNameFor(voice)
+                // Reuse the id if an alias by this name already exists (Back,
+                // then Use again), so it is edited rather than duplicated.
+                // Names are unique; ids are what routing points at.
+                val aliasId = aliasDao.findByName(name)?.id ?: VoiceAlias.newId()
+                aliasDao.upsert(
+                    VoiceAlias(
+                        name = name,
+                        engine = voice.engine,
+                        voiceId = voice.id,
+                        speed = 1.0f,
+                        effectPreset = EffectPreset.NONE.name,
+                        createdAt = now(),
+                        id = aliasId,
+                    ),
+                )
+                settings.setPrimaryAliasId(aliasId)
                 _withoutVoice.value = false
                 goPast(OnboardingStep.ChooseVoice)
             } finally {
@@ -1042,13 +1023,10 @@ class OnboardingViewModel internal constructor(
      * "Finish setup" on the voice step: an alias already existed as it opened
      * ([aliasOnEntry]), so move on without saving another.
      * Self-heal the primary if it's unset, then go to the battery step: the
-     * battery, notification and system-TTS steps still lie ahead. An
-     * upgrader only once a voice can speak: with nothing installed it would
-     * skip the engine's install (#287).
+     * battery, notification and system-TTS steps still lie ahead.
      */
     fun skipVoiceStep(): Boolean {
         if (!aliasCreated.value) return false
-        if (upgrader && voiceGroups.value.isNullOrEmpty()) return false
         stopPreview()
         viewModelScope.launch {
             if (settings.primaryAliasId.first() == null) {
