@@ -79,11 +79,10 @@ import kotlinx.coroutines.withContext
 /** The upgrade flow's constants. */
 object UpgradeIntro {
     /**
-     * The 1.4.0 explainer video (a link, not embedded). Empty until Max's
-     * channel has it: the intro hides the link meanwhile (Q6), so a release
-     * never shows a dead one.
+     * The 1.4.0 explainer video (a link, not embedded; Max, 2026-11-29). An
+     * empty value hides the link (Q6), so a release never shows a dead one.
      */
-    const val VIDEO_URL = ""
+    const val VIDEO_URL = "https://youtu.be/X3KzifYn4jk"
 }
 
 private enum class Stage { Intro, Setup, Done }
