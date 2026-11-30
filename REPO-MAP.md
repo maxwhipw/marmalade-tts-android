@@ -3246,10 +3246,10 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     completed" without clearing it. Once a voice is chosen the app opens
     normally.
   - **Voices-changed card.** Not for this upgrade: choosing the voice clears
-    its record (`AppRootViewModel.upgradeVoiceChosen`). The card is in no
-    release yet; it stays for a later update that moves voices. Open (#286):
-    after a Skip the record isn't cleared, so the card shows on Aliases and
-    Speak.
+    its record (`AppRootViewModel.upgradeVoiceChosen`), and so does "Update
+    completed" → Next (`finishUpgradeFlow`, #287), so an upgrader who
+    finished setup without choosing doesn't see it either. The card is in no
+    release yet; it stays for a later update that moves voices.
   - **Screen-reader grace users** (see "Screen-reader grace period"): the
     same notice and intro, plus the screen-reader note. Their kept voices
     keep speaking all through, with the ten-minute reminder; choosing a voice

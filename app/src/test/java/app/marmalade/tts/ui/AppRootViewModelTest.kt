@@ -131,6 +131,19 @@ class AppRootViewModelTest {
     }
 
     @Test
+    fun updateCompletedNextClearsTheVoicesChangedCardEvenWithoutAVoiceChosen() = runTest {
+        // #287: "Finish setup" on the voice step reaches the end without upgradeVoiceChosen.
+        val settings = FakeSettings(initialId = "x", initialOnboarded = true)
+        settings.addRetiredVoiceMoves(listOf(app.marmalade.tts.data.RetiredVoiceMove("Mary", "a:mary", "a:kathleen")))
+        val vm = AppRootViewModel(settings, whatsNewNotes = null, introPending = { true })
+
+        vm.finishUpgradeFlow()
+
+        assertFalse(vm.upgradeFlow.value)
+        assertTrue("no card for the upgrade's moves", settings.retiredVoiceMoves.first().isEmpty())
+    }
+
+    @Test
     fun theUpgradeNoticeOpensTheFlowEvenWhenTheIntroIsNoLongerDue() = runTest {
         val vm = AppRootViewModel(FakeSettings(initialId = "x"), whatsNewNotes = null, introPending = { false })
         assertFalse(vm.upgradeFlow.value)
