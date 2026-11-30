@@ -30,6 +30,15 @@ class InstallingTitleTest {
     }
 
     @Test
+    fun anUpgraderSeesDownloadCompleteInsteadOfSetupComplete() {
+        // #290 (Max, 2026-11-29): their setup goes on after the downloads.
+        assertEquals(R.string.onboarding_download_complete, installingTitleRes(listOf(InstallState.Installed), upgrader = true))
+        assertEquals(R.string.onboarding_download_complete, installingTitleRes(listOf(failed, InstallState.Installed), upgrader = true))
+        assertEquals(R.string.onboarding_install_failed, installingTitleRes(listOf(failed, failed), upgrader = true))
+        assertEquals(R.string.onboarding_installing_engines, installingTitleRes(listOf(downloading), upgrader = true))
+    }
+
+    @Test
     fun nothingToInstallIsComplete() {
         assertEquals(R.string.onboarding_setup_complete, installingTitleRes(emptyList()))
     }

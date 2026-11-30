@@ -16,6 +16,8 @@
     <string name="onboarding_download_size">डाउनलोड: %1$s</string>
 
     <string name="onboarding_setup_complete">सेटअप पूरा हुआ</string>
+    <!-- APPROVED English (Max, 2026-11-29), #290; translation not native-reviewed. -->
+    <string name="onboarding_download_complete">डाउनलोड पूरा हुआ</string>
     <string name="onboarding_installing_engines">इंजन इंस्टॉल हो रहे हैं</string>
     <string name="onboarding_no_engines_selected">कोई इंजन नहीं चुना गया — आप इंजन टैब से कभी भी कोई इंजन इंस्टॉल कर सकते हैं।</string>
     <string name="onboarding_continue">आगे बढ़ें</string>

@@ -54,10 +54,11 @@ class AppRootViewModel internal constructor(
     /**
      * The 1.4.0 upgrade flow is on screen (#268): the intro, setup in
      * upgrader mode, then "Update completed". On at creation while the intro
-     * is due (an upgrade from before 1.4.0, no voice chosen yet: every launch
-     * until then, Q5), and when the upgrade notice is tapped
-     * ([openUpgradeFlow]). Activity-scoped: once open it stays until
-     * [finishUpgradeFlow], though choosing a voice clears the due flag midway.
+     * is due (an upgrade from before 1.4.0 whose setup hasn't reached "Update
+     * completed" yet: every launch until then, Q5), and when the upgrade
+     * notice is tapped ([openUpgradeFlow]). Activity-scoped: once open it
+     * stays until [finishUpgradeFlow], though reaching "Update completed"
+     * clears the due flag just before (#290).
      */
     val upgradeFlow: StateFlow<Boolean> = _upgradeFlow.asStateFlow()
 
@@ -67,22 +68,13 @@ class AppRootViewModel internal constructor(
     }
 
     /**
-     * The upgrader chose a voice. The flow explains the 1.4.0 upgrade's
-     * voice moves itself, so the voices-changed card's record of them is
-     * cleared and the card never shows for them (Max, 2026-11-28); it stays
-     * for later releases' retirements. Until a voice is chosen the intro
-     * comes back on every launch, over everything, so the card can't show
-     * before this either.
-     */
-    fun upgradeVoiceChosen() {
-        viewModelScope.launch { settings.clearRetiredVoiceMoves() }
-    }
-
-    /**
-     * "Update completed" → Next. Clears the voices-changed card's record too,
-     * as [upgradeVoiceChosen] does (#287, Max 2026-11-29): a safety net, so
-     * the card can't show to an upgrader who reached the end without choosing
-     * a voice ("Finish setup" on the voice step).
+     * "Update completed" → Next. The flow explains the 1.4.0 upgrade's voice
+     * moves itself, so the voices-changed card's record of them is cleared
+     * and the card never shows for them (Max, 2026-11-28; #287); it stays for
+     * later releases' retirements. Setup already cleared it on reaching
+     * "Update completed" (#290, `OnboardingViewModel.completeUpgrade`); this
+     * is the safety net. Until then the intro comes back on every launch,
+     * over everything, so the card can't show before either.
      */
     fun finishUpgradeFlow() {
         _upgradeFlow.value = false

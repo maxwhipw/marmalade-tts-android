@@ -30,9 +30,10 @@ object AppUpgrade {
     const val UPGRADED_FILE = "upgraded-from-older"
 
     /**
-     * Present from an upgrade from before 1.4.0 until the user chooses a voice
-     * in the upgrade's setup (#268): the app opens on the upgrade intro while
-     * it is there ([introPending], [clearIntro]).
+     * Present from an upgrade from before 1.4.0 until the upgrade's setup
+     * reaches "Update completed" (#268; #290: with the new engine installed):
+     * the app opens on the upgrade intro while it is there ([introPending],
+     * [clearIntro]).
      */
     const val INTRO_PENDING_FILE = "upgrade-intro-pending"
 
@@ -58,10 +59,10 @@ object AppUpgrade {
         return upgraded
     }
 
-    /** Whether the upgrade intro is still due: an upgrade from before 1.4.0 whose user hasn't chosen a voice yet (#268). */
+    /** Whether the upgrade intro is still due: an upgrade from before 1.4.0 whose setup hasn't reached "Update completed" (#268, #290). */
     fun introPending(filesDir: File): Boolean = File(filesDir, INTRO_PENDING_FILE).exists()
 
-    /** The user chose a voice in the upgrade's setup: the intro no longer opens by itself. */
+    /** The upgrade's setup reached "Update completed" (#290): the intro no longer opens by itself. */
     fun clearIntro(filesDir: File) {
         File(filesDir, INTRO_PENDING_FILE).delete()
     }

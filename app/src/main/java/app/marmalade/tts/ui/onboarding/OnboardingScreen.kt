@@ -116,7 +116,8 @@ import java.util.Locale
 //     ├── Installing step: progress per engine
 //     │    │
 //     │    ├── all engines reached terminal state (Installed/Failed)
-//     │    │      → "Continue" → vm.next() (advances to ChooseVoice)
+//     │    │      → "Continue" → vm.next() (advances to ChooseVoice; an
+//     │    │      upgrader skips it, and needs one Installed, #290)
 //     │    │
 //     │    └── Failed engine row offers retry → vm.retry(name), plus
 //     │        "Remove download" → vm.removeDownload(name) while a partial
@@ -180,6 +181,7 @@ fun OnboardingScreen(
     val autoUpdateOnWifi by viewModel.autoUpdateOnWifi.collectAsStateWithLifecycle()
     val upgradeComplete by viewModel.upgradeComplete.collectAsStateWithLifecycle()
     val offersSkip by viewModel.offersSkip.collectAsStateWithLifecycle()
+    val upgrading by viewModel.upgrading.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     // An upgrader's setup ends here (#268): the host shows "Update completed".
@@ -250,9 +252,13 @@ fun OnboardingScreen(
                         selectedIds = selected,
                         onRetry = viewModel::retry,
                         onRemoveDownload = viewModel::removeDownload,
+                        // An upgrader goes on only with the new engine (#287, #290).
+                        needsAnInstall = upgrading,
                         onContinue = {
                             // Advance to the voice step: it lists what installed,
-                            // or offers Skip when nothing did (#145).
+                            // or offers Skip when nothing did (#145). An upgrader
+                            // has no voice step (#290): the missing permission
+                            // steps, else "Update completed".
                             viewModel.next()
                         },
                     )
@@ -268,7 +274,7 @@ fun OnboardingScreen(
                         onStopPreview = viewModel::stopPreview,
                         onUse = viewModel::useVoice,
                         onFinish = { viewModel.skipVoiceStep() },
-                        onSkip = if (offersSkip) viewModel::continueWithoutVoice else null,
+                        onSkip = viewModel::continueWithoutVoice,
                         onBack = viewModel::back,
                     )
                     OnboardingStep.BackgroundUnrestricted -> BackgroundUnrestrictedStep(
@@ -666,14 +672,17 @@ internal fun InstallingStep(
     onRetry: (String) -> Unit,
     onRemoveDownload: (String) -> Unit,
     onContinue: () -> Unit,
+    /**
+     * An upgrader (#290): Continue needs one row Installed
+     * ([installingCanContinue]), and the title says "Download complete".
+     */
+    needsAnInstall: Boolean = false,
 ) {
     val rowsToShow = allEngines.filter { it.name in selectedIds }
-    val allDone = rowsToShow.all { e ->
-        val s = installStates[e.name]
-        s is InstallState.Installed || s is InstallState.Failed
-    }
+    val rowStates = rowsToShow.map { installStates[it.name] }
+    val allDone = rowStates.all { it is InstallState.Installed || it is InstallState.Failed }
 
-    val title = stringResource(installingTitleRes(rowsToShow.map { installStates[it.name] }))
+    val title = stringResource(installingTitleRes(rowStates, upgrader = needsAnInstall))
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -726,7 +735,7 @@ internal fun InstallingStep(
         Spacer(Modifier.height(12.dp))
         Button(
             onClick = onContinue,
-            enabled = allDone || rowsToShow.isEmpty(),
+            enabled = installingCanContinue(rowStates, needsAnInstall),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(stringResource(R.string.onboarding_continue))
@@ -842,13 +851,16 @@ private fun InstallRow(
 /**
  * The progress step's title for its rows' [states]: installing until every
  * row has settled, then "Setup complete", or "Install failed" when every one
- * failed (#148: that used to say "Setup complete" too).
+ * failed (#148: that used to say "Setup complete" too). An [upgrader] sees
+ * "Download complete" in place of "Setup complete" (#290, Max 2026-11-29):
+ * their setup goes on to the permission steps and "Update completed".
  */
 @StringRes
-internal fun installingTitleRes(states: List<InstallState?>): Int = when {
+internal fun installingTitleRes(states: List<InstallState?>, upgrader: Boolean = false): Int = when {
     !states.all { it is InstallState.Installed || it is InstallState.Failed } ->
         R.string.onboarding_installing_engines
     states.isNotEmpty() && states.all { it is InstallState.Failed } -> R.string.onboarding_install_failed
+    upgrader -> R.string.onboarding_download_complete
     else -> R.string.onboarding_setup_complete
 }
 

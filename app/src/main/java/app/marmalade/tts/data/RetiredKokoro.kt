@@ -60,8 +60,8 @@ object RetiredKokoro {
     /**
      * Where every Kokoro voice goes (Max, 2026-11-27, #269: **no per-voice
      * replacement table**; most upgraders must download new Pocket engines
-     * anyway, so the upgrade flow's setup, #268, is where people re-pick their
-     * voices). One rule: the Pocket engine of the voice's language, its
+     * anyway, and after the upgrade flow's setup, #268, people re-pick their
+     * voices on the Aliases list, #290). One rule: the Pocket engine of the voice's language, its
      * default for the voice's gender ([genderRetirement]: English women
      * Kathleen, English men Alba; another language its first native of that
      * gender, else its default, so Japanese women Mahiro, Portuguese women

@@ -16,6 +16,8 @@
     <string name="onboarding_download_size">ダウンロード: %1$s</string>
 
     <string name="onboarding_setup_complete">セットアップ完了</string>
+    <!-- APPROVED English (Max, 2026-11-29), #290; translation not native-reviewed. -->
+    <string name="onboarding_download_complete">ダウンロード完了</string>
     <string name="onboarding_installing_engines">エンジンをインストール中</string>
     <string name="onboarding_no_engines_selected">エンジンが選択されていません。エンジンタブからいつでもインストールできます。</string>
     <string name="onboarding_continue">次へ</string>
