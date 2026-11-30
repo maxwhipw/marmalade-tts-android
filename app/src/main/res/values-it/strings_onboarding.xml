@@ -16,6 +16,8 @@
     <string name="onboarding_download_size">Download: %1$s</string>
 
     <string name="onboarding_setup_complete">Configurazione completata</string>
+    <!-- APPROVED English (Max, 2026-11-29), #290; translation not native-reviewed. -->
+    <string name="onboarding_download_complete">Download completato</string>
     <string name="onboarding_installing_engines">Installazione dei motori</string>
     <string name="onboarding_no_engines_selected">Nessun motore selezionato — puoi installarne uno quando vuoi dalla scheda Motori.</string>
     <string name="onboarding_continue">Continua</string>

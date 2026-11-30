@@ -672,14 +672,17 @@ internal fun InstallingStep(
     onRetry: (String) -> Unit,
     onRemoveDownload: (String) -> Unit,
     onContinue: () -> Unit,
-    /** Continue needs one row Installed ([installingCanContinue]): an upgrader (#290). */
+    /**
+     * An upgrader (#290): Continue needs one row Installed
+     * ([installingCanContinue]), and the title says "Download complete".
+     */
     needsAnInstall: Boolean = false,
 ) {
     val rowsToShow = allEngines.filter { it.name in selectedIds }
     val rowStates = rowsToShow.map { installStates[it.name] }
     val allDone = rowStates.all { it is InstallState.Installed || it is InstallState.Failed }
 
-    val title = stringResource(installingTitleRes(rowsToShow.map { installStates[it.name] }))
+    val title = stringResource(installingTitleRes(rowStates, upgrader = needsAnInstall))
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -848,13 +851,16 @@ private fun InstallRow(
 /**
  * The progress step's title for its rows' [states]: installing until every
  * row has settled, then "Setup complete", or "Install failed" when every one
- * failed (#148: that used to say "Setup complete" too).
+ * failed (#148: that used to say "Setup complete" too). An [upgrader] sees
+ * "Download complete" in place of "Setup complete" (#290, Max 2026-11-29):
+ * their setup goes on to the permission steps and "Update completed".
  */
 @StringRes
-internal fun installingTitleRes(states: List<InstallState?>): Int = when {
+internal fun installingTitleRes(states: List<InstallState?>, upgrader: Boolean = false): Int = when {
     !states.all { it is InstallState.Installed || it is InstallState.Failed } ->
         R.string.onboarding_installing_engines
     states.isNotEmpty() && states.all { it is InstallState.Failed } -> R.string.onboarding_install_failed
+    upgrader -> R.string.onboarding_download_complete
     else -> R.string.onboarding_setup_complete
 }
 

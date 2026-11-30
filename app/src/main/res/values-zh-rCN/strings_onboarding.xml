@@ -16,6 +16,8 @@
     <string name="onboarding_download_size">下载大小：%1$s</string>
 
     <string name="onboarding_setup_complete">设置完成</string>
+    <!-- APPROVED English (Max, 2026-11-29), #290; translation not native-reviewed. -->
+    <string name="onboarding_download_complete">下载完成</string>
     <string name="onboarding_installing_engines">正在安装引擎</string>
     <string name="onboarding_no_engines_selected">未选择任何引擎 — 你可以随时在“引擎”标签页安装。</string>
     <string name="onboarding_continue">继续</string>

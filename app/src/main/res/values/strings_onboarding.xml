@@ -16,6 +16,8 @@
     <string name="onboarding_download_size">Download: %1$s</string>
 
     <string name="onboarding_setup_complete">Setup complete</string>
+    <!-- APPROVED (Max, 2026-11-29): the progress step's title for an upgrader (#290). -->
+    <string name="onboarding_download_complete">Download complete</string>
     <string name="onboarding_installing_engines">Installing engines</string>
     <string name="onboarding_no_engines_selected">No engines selected — you can install one any time from the Engines tab.</string>
     <string name="onboarding_continue">Continue</string>

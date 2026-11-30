@@ -3167,7 +3167,8 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   row keeps the installer's own `Failed` (localized via
   `installFailureText`) and offers Retry + "Remove download"; when every row
   failed the step's title says "Install failed", not "Setup complete"
-  (`installingTitleRes`, #148). The step is a pane titled like that title
+  (`installingTitleRes`, #148); an upgrader's says "Download complete" in
+  place of "Setup complete" (#290). The step is a pane titled like that title
   (#281), so TalkBack announces its arrival and how it ended. **System Back (#148)** is one `BackHandler`
   in `OnboardingScreen` calling `vm.back()`, the on-screen Back's path, off
   on Welcome so Back leaves the app there. So `back()` must be right from
@@ -3223,7 +3224,9 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     step** (#290, Max 2026-11-29: setup doesn't ask the upgrader to pick a
     voice; they edit voices on the Aliases list afterwards). Back on the
     engine step returns to the intro; Back on the first permission step
-    returns to the downloads.
+    returns to the downloads. The downloads' title says "Download complete"
+    where a fresh install's says "Setup complete" (#290, Max 2026-11-29;
+    `onboarding_download_complete`, approved, 8 locales).
   - **No Skip** (#287, Max 2026-11-29: installing the new engine can't be
     skipped). `OnboardingViewModel.offersSkip` is false in upgrader mode: no
     Skip on the engine step (`skipEngineInstall` and `continueWithoutVoice`
