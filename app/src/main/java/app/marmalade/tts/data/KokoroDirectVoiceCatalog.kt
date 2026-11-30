@@ -1,15 +1,14 @@
 package app.marmalade.tts.data
 
 import app.marmalade.tts.data.db.VoiceMeta
-import app.marmalade.tts.install.VoicePackCatalog
 
 /**
  * Static catalog of the Kokoro v1.0 voices, served by the direct-ORT
  * `KokoroDirectEngine`: the 53 speakers of the bundle's `voices.bin`, of
- * which the app offers all but the retired ones ([retirements]): 29 after
- * #160, and #171 retires the rest language by language as each gets a
- * consented substitute on another engine: all but French, Italian and
- * Brazilian Portuguese so far.
+ * which [voices] lists the French, Italian and Brazilian Portuguese ones
+ * ([HIDDEN]). Since 1.4.0 Kokoro is in no catalog or picker: it speaks only
+ * in the screen-reader grace period, as Siwis ([ScreenReaderGrace], #266,
+ * #267).
  *
  * Voice naming convention (upstream `hexgrad/Kokoro-82M` v1.0):
  *   First letter (region/language):
@@ -27,88 +26,27 @@ object KokoroDirectVoiceCatalog {
     fun voiceId(voiceKey: String): String = "$ENGINE:$voiceKey"
 
     /**
-     * Where Kokoro's voices go (#171, Max 2026-11-10: Kokoro isn't an ethical
-     * model and leaves every language; #160 retired the first 23 for
-     * consent). Every target is a consented voice on another engine;
-     * [Retirement.resolve] takes the first one this install can speak. A
-     * language is in only once its substitute exists; the rest stay offered.
-     * The table is provisional (Max reviews it, and picks the English default
-     * by ear: [PocketVoiceCatalog.ENGLISH_DEFAULT_KEY]).
+     * The Kokoro voices [voices] leaves out: every English, Spanish, Hindi,
+     * Japanese and Mandarin speaker, as #171 hid them language by language.
+     * Only the list's contents are used (the grace-period engine's warm-up
+     * voice and streaming-layout check go by [voices]). Where these voices go
+     * at the update is [RetiredKokoro.retirements] (#269: the gender rule, no
+     * per-voice table); 1.3.4 still offered them all (#279).
      */
-    val retirements: Map<String, Retirement> by lazy {
-        english() + spanish() + hindiAndJapanese() + MANDARIN
-    }
-
-    /**
-     * English → Pocket's consented donors by accent and gender: American
-     * women → Mary, American men → Stephen, British women → Jenny, British
-     * men → Ramone. Without that voice (no Pocket, or a v21 download with
-     * only Alba and Javert): the other woman donor (Jenny, Mary) for a
-     * woman, Javert for a man, then Kitten's first voice of the same gender
-     * (Rosie, Bruno), so a moved alias keeps speaking and sounds like what
-     * its record says. Never Alba for a woman (#198): Kyutai labels Alba's
-     * voice male, and so does [SharedVoices].
-     */
-    private fun english(): Map<String, Retirement> {
-        val pocket = PocketVoiceCatalog::voiceId
-        val rosie = KittenDirectVoiceCatalog.voiceId("Rosie")
-        val man = listOf(pocket("javert"), KittenDirectVoiceCatalog.voiceId("Bruno"))
-        val groups = listOf(
-            "af_alloy af_aoede af_bella af_heart af_jessica af_kore af_nicole af_nova af_river af_sarah af_sky" to
-                Retirement(pocket("mary"), listOf(pocket("jenny"), rosie)),
-            "am_adam am_echo am_eric am_fenrir am_liam am_michael am_onyx am_puck am_santa" to
-                Retirement(pocket("stephen"), man),
-            "bf_alice bf_emma bf_isabella bf_lily" to Retirement(pocket("jenny"), listOf(pocket("mary"), rosie)),
-            "bm_daniel bm_fable bm_george bm_lewis" to Retirement(pocket("ramone"), man),
-        )
-        return groups.flatMap { (keys, to) -> keys.split(' ').map { voiceId(it) to to } }.toMap()
-    }
-
-    /**
-     * Spanish → Pocket Spanish's Rita, the one donor whose Spanish is
-     * confirmed (data-curator #40). Nothing else on the phone speaks Spanish
-     * natively, so without Pocket Spanish it falls to Kitten
-     * ([Retirement.LAST_RESORT]: accented, but it speaks) and the
-     * voices-changed card (#170) names the download.
-     */
-    private fun spanish(): Map<String, Retirement> {
-        val rita = Retirement(PocketLanguages.all.single { it.code == "es" }.voiceId("rita"))
-        return listOf("ef_dora", "em_alex").associate { voiceId(it) to rita }
-    }
-
-    /**
-     * Hindi and Japanese → their Pocket engines (#172) by gender: Hindi women
-     * → Rasa Female, men → Rasa Male; Japanese women → Kurage, Kumo → FM44.
-     * Japanese includes #160's four unconsented voices (an announcer's
-     * children's-story readings, Koniwa), which went to Alpha until then.
-     * Without that Pocket engine, Kitten ([Retirement.LAST_RESORT]) until the
-     * voices-changed card's download.
-     */
-    private fun hindiAndJapanese(): Map<String, Retirement> {
-        val hi = PocketLanguages.HINDI::voiceId
-        val ja = PocketLanguages.JAPANESE::voiceId
-        val groups = listOf(
-            "hf_alpha hf_beta" to Retirement(hi("rasa_female")),
-            "hm_omega hm_psi" to Retirement(hi("rasa_male")),
-            "jf_alpha jf_gongitsune jf_nezumi jf_tebukuro" to Retirement(ja("kurage")),
-            "jm_kumo" to Retirement(ja("fm44")),
-        )
-        return groups.flatMap { (keys, to) -> keys.split(' ').map { voiceId(it) to to } }.toMap()
-    }
-
-    /**
-     * Mandarin → the VITS chaowen pack (#173). Chaowen is the one consented
-     * Mandarin voice, a single speaker, so Kokoro's men get it too. Without
-     * the pack, Kitten ([Retirement.LAST_RESORT]: accented English rather
-     * than silence) until the voices-changed card's pack download.
-     */
-    private val MANDARIN: Map<String, Retirement> by lazy {
-        val chaowen = Retirement(VitsVoiceCatalog.voiceId(VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id))
-        listOf(
-            "zf_xiaobei", "zf_xiaoni", "zf_xiaoxiao", "zf_xiaoyi",
-            "zm_yunjian", "zm_yunxi", "zm_yunxia", "zm_yunyang",
-        ).associate { voiceId(it) to chaowen }
-    }
+    private val HIDDEN: Set<String> = listOf(
+        // American English
+        "af_alloy af_aoede af_bella af_heart af_jessica af_kore af_nicole af_nova af_river af_sarah af_sky",
+        "am_adam am_echo am_eric am_fenrir am_liam am_michael am_onyx am_puck am_santa",
+        // British English
+        "bf_alice bf_emma bf_isabella bf_lily",
+        "bm_daniel bm_fable bm_george bm_lewis",
+        // Spanish, Hindi, Japanese
+        "ef_dora em_alex",
+        "hf_alpha hf_beta hm_omega hm_psi",
+        "jf_alpha jf_gongitsune jf_nezumi jf_tebukuro jm_kumo",
+        // Mandarin
+        "zf_xiaobei zf_xiaoni zf_xiaoxiao zf_xiaoyi zm_yunjian zm_yunxi zm_yunxia zm_yunyang",
+    ).flatMap { it.split(' ') }.mapTo(HashSet(), ::voiceId)
 
     /**
      * All 53 Kokoro v1.0 voices, in the exact order Sherpa-ONNX's
@@ -186,8 +124,8 @@ object KokoroDirectVoiceCatalog {
         seed("zm_yunyang"),
     ).mapIndexed { i, v -> v.copy(sortOrder = i) }
 
-    /** The voices the app offers: every speaker but the retired ones ([retirements]). */
-    val voices: List<VoiceMeta> by lazy { speakerVoices.filter { it.id !in retirements } }
+    /** The voices this catalog lists: every speaker but the [HIDDEN] ones (French, Italian, Brazilian Portuguese). */
+    val voices: List<VoiceMeta> by lazy { speakerVoices.filter { it.id !in HIDDEN } }
 
     /**
      * Map a raw voice key (the `af_bella` part of the voice id — NOT the

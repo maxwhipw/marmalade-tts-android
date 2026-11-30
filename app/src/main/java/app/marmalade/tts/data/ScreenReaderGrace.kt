@@ -373,7 +373,7 @@ object ScreenReaderGrace {
      * The one Kokoro voice 1.3.x had retired: `af_sky`, for `af_heart` (1.2,
      * issue #2). Every other Kokoro voice, Japanese, Spanish and English
      * included, was offered and spoken by system TTS in 1.3.4: the
-     * [KokoroDirectVoiceCatalog.retirements] of #171 never shipped (#279).
+     * voices #171 hid (KokoroDirectVoiceCatalog's list) never shipped (#279).
      */
     private val RETIRED_IN_1_3 = setOf(KokoroDirectVoiceCatalog.voiceId("af_sky"))
 
