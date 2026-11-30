@@ -648,7 +648,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   fallbacks this install can speak (`canSpeakOnDisk`: engine dir, a Pocket
   voice's own files, a VITS pack dir), else the target. There is no last
   resort since #235 (it was Kitten Rosie): with nothing speakable the target
-  stands and the voices-changed card names its download (the Engines tab has it, #270).
+  stands until its download (the 1.4.0 upgrade flow's setup; after a later
+  update the voices-changed card names it, and the Engines tab has it, #270).
   `migrateRetiredVoices` applies the resolved map on every start, release
   too, after the reseed: it records the moves FIRST (crash-safe, idempotent),
   then aliases keep their ids and move with `VoiceAliasDao.repointVoice`
@@ -692,8 +693,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     Pocket French's Siwis, now withheld). No
     fallbacks: since #241 a download speaks every voice its engine offers or
     (before v35) none, so another voice of the same engine never speaks where
-    the target can't; the target stands and the voices-changed card offers the
-    download. `PocketVoiceCatalogTest` pins that the gender order gives Alba
+    the target can't; the target stands until that download.
+    `PocketVoiceCatalogTest` pins that the gender order gives Alba
     and Kathleen.
   - Kokoro and Kokoro German, removed in 1.4.0 (#209):
     `data/RetiredKokoro.kt` keeps the two engine ids and `KEYS`, every Kokoro
@@ -767,7 +768,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   non-exported alias `app.marmalade.tts.FirstVoiceEntry` (the reader's #128
   pattern), which opens the Engines tab (`AppRoot`'s `openEnginesRequest`)
   and downloads nothing (#270: Max's RC started Pocket's download when he
-  tapped it). Once the upgrade walkthrough exists, the tap opens that. No
+  tapped it). The 1.4.0 upgrade notice is the exception: its tap opens the
+  upgrade flow ("Upgrade flow" under Navigation). No
   relay to another engine and no unasked download (Max, 2026-11-18):
   TalkBack on Marmalade with no voice is silent until then.
 
@@ -786,8 +788,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   DownloadManager); without it, it would report metered for good. The
   switch ships in two places (Max, 2026-11-28), both writing the one
   setting: Settings' "Updates" row (`UpdatesSection`) and setup's engine step
-  (`AutoUpdateRow` in `OnboardingScreen`, under the engine list). Wording is
-  a DRAFT in `strings_auto_update.xml`, all 8 locales.
+  (`AutoUpdateRow` in `OnboardingScreen`, under the engine list). Both show
+  only the approved title (`strings_auto_update.xml`, all 8 locales).
 
   The voices-changed card (`ui/screen/VoiceChangeNotice.kt`) names what a
   waiting voice needs, and that the Engines tab downloads it (no Download
@@ -817,7 +819,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   3 or 4 fields) is appended to `SettingsRepository.retiredVoiceMoves` for a
   one-time notice; nothing is written when nothing moved. The notice is the **voices-changed card**
   (#170, `ui/screen/VoiceChangeCard.kt`, text a draft until Max signs it
-  off, English only till then): at the top of Speak and of the Aliases tab,
+  off, English only till then; in no release yet, and not shown for the
+  1.4.0 upgrade's moves, "Upgrade flow" under Navigation): at the top of Speak and of the Aliases tab,
   one `VoiceChangeViewModel` each over the same record, so OK on either
   clears it. `voiceChangeNotice` (`VoiceChangeNotice.kt`) decides the lines:
   a move stays only while its alias (by name) still uses the replacement,
@@ -3183,27 +3186,74 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   only when there is none; the end is `upgradeComplete` (onboarded set, no
   alias required), and the system-voice step's Finish goes there too
   (`finishSetup`). The engine step and installer are onboarding's own.
-- **Upgrade flow (#268, `ui/upgrade/UpgradeFlow.kt`, lab
-  `docs/design/upgrade-walkthrough-lab.html`)**: intro → setup in upgrader
-  mode → "Update completed" → Next opens the Aliases tab (`AppRoot`'s
-  `openAliases`; Speak, the nav graph's start, composes first and draws
-  nothing until that navigation lands, so it never flashes, #280). Shown by `AppRoot` over everything, onboarding included,
-  while `AppRootViewModel.upgradeFlow`: on at creation while
-  `AppUpgrade.introPending` (an upgrade from before 1.4.0, set by
-  `recordStart`; cleared when the upgrader chooses a voice, so every launch
-  until then opens it again), and when the upgrade notice is tapped
-  (`FirstVoiceNotification.opensIntro`: only through the non-exported
-  `FirstVoiceEntry` with `EXTRA_OPEN_INTRO`; MainActivity →
-  `upgradeIntroRequested`). The notice (`postUpgradeNotice`, Max's approved
-  text, no button) is the only notification such an upgrade posts
-  (`postAfterUpgrade`), whatever is installed. The intro's text is
-  `strings_upgrade.xml` (all approved, all 8 locales); a screen-reader grace
-  user (`ScreenReaderGrace.read` not empty) also gets the screen-reader note.
-  The video link is hidden while `UpgradeIntro.VIDEO_URL` is empty. The setup
-  ViewModel has its own key (`upgrade-setup`). Choosing the voice
-  (`AppRootViewModel.upgradeVoiceChosen`) also clears `retiredVoiceMoves`, so
-  the voices-changed card never shows for the 1.4.0 upgrade's moves (the
-  flow explains them); it stays for later releases' retirements.
+- **Upgrade flow (#268, the 1.4.0 upgrade; `ui/upgrade/UpgradeFlow.kt`, lab
+  `docs/design/upgrade-walkthrough-lab.html`)**. This is the one written
+  spec of the flow, from Max's rulings on #267–#270 and #278–#281 (the
+  latest ruling wins; checked against the code in #286):
+  - **Who.** Every upgrade from before 1.4.0: `AppUpgrade.recordStart` sets
+    `introPending` when the version that ran before is older than
+    `VERSION_1_4_0`, or when there is no version file but a database (1.3.x).
+    A fresh install never sees it (ordinary onboarding, no notification), nor
+    does an upgrade from 1.4.0 on.
+  - **Notification.** That upgrade's first start posts one notification,
+    the upgrade notice (`postUpgradeNotice`, approved text, no button),
+    whatever is installed, screen-reader grace users included
+    (`postAfterUpgrade`; the start-up posts it, not
+    `PackageReplacedReceiver`). Its tap opens the flow
+    (`FirstVoiceNotification.opensIntro`, only through the non-exported
+    `FirstVoiceEntry`), even once the intro is no longer due
+    (`openUpgradeFlow`). Any Pocket install takes it down
+    (`cancelForInstalled`). With the app's notifications off nothing is
+    posted, and the flow still opens at launch.
+  - **Intro.** Mascot (decorative), title, one paragraph, the video link
+    (hidden while `UpgradeIntro.VIDEO_URL` is empty), the screen-reader note
+    for grace users only (`ScreenReaderGrace.read` not empty), and Continue,
+    its only button. Text: `strings_upgrade.xml`, all approved, all 8
+    locales. No other screen and no eyebrow text.
+  - **Setup in upgrader mode** (`OnboardingViewModel.startUpgrade`, above):
+    the engine step with the Wi-Fi auto-update switch → the downloads → the
+    voice step, preselecting the default alias's current voice → only the
+    permission steps still missing → "Update completed". Back on the engine
+    step returns to the intro. Choosing a voice ("Use …") points the primary
+    alias (else the first) at it, keeping its id, name, speed, effect and app
+    routes, and sets the default voice; it creates an alias only when there
+    is none. **Aliases are never renamed.**
+  - **Other aliases.** The update's first start has already moved every
+    alias, and the default voice, that used a removed voice to a default
+    voice (`migrateRetiredVoices` with #269's `genderRetirement`: its
+    language's Pocket engine, that engine's first voice of the same gender,
+    else its default), unless the grace period keeps it. Setup changes only
+    the primary alias; "Update completed" tells the user to review the rest.
+  - **"Update completed" → Next** (system Back too) → the **Aliases list**
+    (`AppRoot`'s `openAliases`), where the user edits each alias's voice
+    themselves. Speak, the nav graph's start, composes first and draws
+    nothing until that navigation lands, and the list shows nothing until
+    Room answers (#280).
+  - **Later launches.** Until a voice is chosen in this setup
+    (`useVoice` → `AppUpgrade.clearIntro`), every launch opens the intro
+    again, over everything, onboarding included. Skip on the engine step and
+    "Finish setup" on the voice step still reach "Update completed", without
+    clearing it. Once a voice is chosen the app opens normally.
+  - **Voices-changed card.** Not for this upgrade: choosing the voice clears
+    its record (`AppRootViewModel.upgradeVoiceChosen`). The card is in no
+    release yet; it stays for a later update that moves voices. Open (#286):
+    after a Skip the record isn't cleared, so the card shows on Aliases and
+    Speak.
+  - **Screen-reader grace users** (see "Screen-reader grace period"): the
+    same notice and intro, plus the screen-reader note. Their kept voices
+    keep speaking all through, with the ten-minute reminder; choosing a voice
+    re-points only the primary alias, and other aliases stay on kept voices
+    until the user switches them. 1.4.1 ends the grace period.
+  - **Engine missing.** After the update, an app asking for a language whose
+    Pocket isn't installed gets `FirstVoiceNotification.engineMissingFor`
+    (same notification id, rate-limited), whose tap opens the Engines tab.
+    Open (#286): while the intro is due it can replace the upgrade notice,
+    and its text is an English-only draft.
+  - **Not in the flow:** no What's new pop-up in 1.4.0 (#273); the
+    per-engine Configure screen stays as it is (its switches move to Settings
+    in 1.4.1, #130).
+  - The setup ViewModel has its own key (`upgrade-setup`), so it is never
+    the fresh-install wizard's.
 - `MainActivity.kt` — decides between `OnboardingScreen` and `AppRoot`
   based on `onboarded` flag; sets theme via `MarmaladeTtsTheme`.
 - `ui/SettingsLinks.kt` + `ui/SystemSettings.kt` (#53, ported from
