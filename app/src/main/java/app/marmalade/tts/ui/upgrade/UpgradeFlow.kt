@@ -66,14 +66,15 @@ import kotlinx.coroutines.withContext
 //     ▼
 //   Intro ──Continue──► setup in upgrader mode (OnboardingScreen +
 //     ▲                  OnboardingViewModel.startUpgrade: engine pick →
-//     └──Back (engine)── install → voice → only the missing permission steps)
-//                          │ onComplete
+//     └──Back (engine)── install → only the missing permission steps; no
+//                          │ voice step, #290) onComplete
 //                          ▼
 //                        Done ("Update completed") ──Next──► the Aliases tab
 //
-// AppRoot shows it while AppRootViewModel.upgradeFlow. Choosing a voice clears
-// AppUpgrade's intro flag and the voices-changed card's record (the flow
-// explains the moves); until then every launch opens the intro again (Q5).
+// AppRoot shows it while AppRootViewModel.upgradeFlow. Setup reaching "Update
+// completed" (only with the new engine installed, #287) clears AppUpgrade's
+// intro flag (#290); until then every launch opens the intro again (Q5). Next
+// clears the voices-changed card's record (the flow explains the moves).
 // -----------------------------------------------------------------------------
 
 /** The upgrade flow's constants. */
@@ -104,12 +105,12 @@ internal fun missingPermissionSteps(context: Context): Set<OnboardingStep> = bui
 }
 
 /**
- * The flow, end to end. [onVoiceChosen] when setup's voice step re-points the
- * default alias; [onFinished] after "Update completed" → Next (the host opens
- * the alias list).
+ * The flow, end to end. [onFinished] after "Update completed" → Next (the host
+ * opens the alias list). Setup changes no alias (#290): aliases keep the
+ * voices the update gave them until the user edits them there.
  */
 @Composable
-fun UpgradeFlow(onVoiceChosen: () -> Unit, onFinished: () -> Unit) {
+fun UpgradeFlow(onFinished: () -> Unit) {
     val context = LocalContext.current
     var stage by rememberSaveable { mutableStateOf(Stage.Intro) }
     // Its own key: never the fresh-install wizard's ViewModel.
@@ -121,10 +122,8 @@ fun UpgradeFlow(onVoiceChosen: () -> Unit, onFinished: () -> Unit) {
     }
     fun startSetup() {
         val filesDir = context.filesDir
-        setup.startUpgrade(missingPermissionSteps(context), onVoiceChosen = {
-            AppUpgrade.clearIntro(filesDir)
-            onVoiceChosen()
-        })
+        // "Update completed" means done (#290): the intro stops opening by itself.
+        setup.startUpgrade(missingPermissionSteps(context), onComplete = { AppUpgrade.clearIntro(filesDir) })
     }
     // Rebuilt after process death mid-setup: back into upgrader mode.
     LaunchedEffect(stage) {

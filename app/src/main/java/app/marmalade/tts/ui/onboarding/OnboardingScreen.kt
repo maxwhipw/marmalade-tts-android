@@ -116,7 +116,8 @@ import java.util.Locale
 //     ├── Installing step: progress per engine
 //     │    │
 //     │    ├── all engines reached terminal state (Installed/Failed)
-//     │    │      → "Continue" → vm.next() (advances to ChooseVoice)
+//     │    │      → "Continue" → vm.next() (advances to ChooseVoice; an
+//     │    │      upgrader skips it, and needs one Installed, #290)
 //     │    │
 //     │    └── Failed engine row offers retry → vm.retry(name), plus
 //     │        "Remove download" → vm.removeDownload(name) while a partial
@@ -180,6 +181,7 @@ fun OnboardingScreen(
     val autoUpdateOnWifi by viewModel.autoUpdateOnWifi.collectAsStateWithLifecycle()
     val upgradeComplete by viewModel.upgradeComplete.collectAsStateWithLifecycle()
     val offersSkip by viewModel.offersSkip.collectAsStateWithLifecycle()
+    val upgrading by viewModel.upgrading.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     // An upgrader's setup ends here (#268): the host shows "Update completed".
@@ -250,9 +252,13 @@ fun OnboardingScreen(
                         selectedIds = selected,
                         onRetry = viewModel::retry,
                         onRemoveDownload = viewModel::removeDownload,
+                        // An upgrader goes on only with the new engine (#287, #290).
+                        needsAnInstall = upgrading,
                         onContinue = {
                             // Advance to the voice step: it lists what installed,
-                            // or offers Skip when nothing did (#145).
+                            // or offers Skip when nothing did (#145). An upgrader
+                            // has no voice step (#290): the missing permission
+                            // steps, else "Update completed".
                             viewModel.next()
                         },
                     )
@@ -666,12 +672,12 @@ internal fun InstallingStep(
     onRetry: (String) -> Unit,
     onRemoveDownload: (String) -> Unit,
     onContinue: () -> Unit,
+    /** Continue needs one row Installed ([installingCanContinue]): an upgrader (#290). */
+    needsAnInstall: Boolean = false,
 ) {
     val rowsToShow = allEngines.filter { it.name in selectedIds }
-    val allDone = rowsToShow.all { e ->
-        val s = installStates[e.name]
-        s is InstallState.Installed || s is InstallState.Failed
-    }
+    val rowStates = rowsToShow.map { installStates[it.name] }
+    val allDone = rowStates.all { it is InstallState.Installed || it is InstallState.Failed }
 
     val title = stringResource(installingTitleRes(rowsToShow.map { installStates[it.name] }))
     Column(
@@ -726,7 +732,7 @@ internal fun InstallingStep(
         Spacer(Modifier.height(12.dp))
         Button(
             onClick = onContinue,
-            enabled = allDone || rowsToShow.isEmpty(),
+            enabled = installingCanContinue(rowStates, needsAnInstall),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(stringResource(R.string.onboarding_continue))

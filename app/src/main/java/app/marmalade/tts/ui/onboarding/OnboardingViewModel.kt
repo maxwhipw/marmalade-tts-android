@@ -95,7 +95,9 @@ import kotlinx.coroutines.launch
 //     │     ├── installer.install(name) { progress -> updateState(name, progress) }
 //     │     └── installStates.update { it + (name -> Installed | Failed) }  (latest run only, #150)
 //     │
-//     └── (UI calls next() once all-done to advance to ChooseVoice)
+//     └── (UI calls next() once all-done to advance to ChooseVoice; an
+//          upgrader goes on to the missing permission steps instead, and
+//          only once an engine installed: installingCanContinue, #290)
 //
 //   useVoice()
 //     │
@@ -128,7 +130,7 @@ private const val TAG = "Onboarding"
  */
 internal const val PROBE_WAIT_MS = 20_000L
 
-/** The permission steps after the voice step, in order; an upgrader sees only the missing ones (#268). */
+/** The permission steps after the voice step (an upgrader's downloads, #290), in order; an upgrader sees only the missing ones (#268). */
 private val PERMISSION_STEPS = listOf(
     OnboardingStep.BackgroundUnrestricted,
     OnboardingStep.NotificationPermission,
@@ -477,6 +479,14 @@ class OnboardingViewModel internal constructor(
             OnboardingStep.Welcome -> OnboardingStep.EnginePick
             OnboardingStep.EnginePick -> OnboardingStep.Installing
             OnboardingStep.Installing -> {
+                if (upgrader) {
+                    // No voice step for an upgrader (#290, Max 2026-11-29): on to
+                    // the permission steps still missing, else "Update completed",
+                    // and only with the new engine installed (#287).
+                    val rows = _selectedEngineIds.value.map { _installStates.value[it] }
+                    if (installingCanContinue(rows, needsAnInstall = true)) goPast(OnboardingStep.Installing)
+                    return
+                }
                 voiceStepFrom = OnboardingStep.Installing
                 OnboardingStep.ChooseVoice
             }
@@ -493,20 +503,24 @@ class OnboardingViewModel internal constructor(
     /**
      * Setup for someone upgrading from before 1.4.0 (#268, Max 2026-11-28): the
      * upgrade intro stands in for Welcome, so setup opens on the engine step;
-     * the battery, notification and system-voice steps show only when that one
-     * is still missing ([upgradeMissing]); "Use …" points their existing
-     * default alias at the voice instead of adding one ([useVoice]); and the
-     * end is [upgradeComplete] rather than the system-voice step's Finish.
-     * And the new engine's install can't be skipped (#287, Max 2026-11-29):
-     * no Skip on the engine step, nor on the voice step when nothing
-     * installed ([offersSkip]). Back to the intro, or leaving the app, is the
-     * way out; the intro reopens on the next launch.
+     * there is no voice step (#290, Max 2026-11-29: aliases keep the voices
+     * the update gave them, and the user edits them on the Aliases list
+     * afterwards); the battery, notification and system-voice steps show only
+     * when that one is still missing ([upgradeMissing]); and the end is
+     * [upgradeComplete] rather than the system-voice step's Finish. The new
+     * engine's install can't be skipped (#287, Max 2026-11-29): no Skip on
+     * the engine step ([offersSkip]), and the downloads lead on only once one
+     * installed ([installingCanContinue]). Back to the intro, or leaving the
+     * app, is the way out; the intro reopens on the next launch.
      */
     private val upgraderMode = MutableStateFlow(false)
     private val upgrader: Boolean get() = upgraderMode.value
 
     /** In upgrader mode ([startUpgrade]); a ViewModel rebuilt after process death isn't, until started again. */
     val isUpgrader: Boolean get() = upgrader
+
+    /** [isUpgrader], for the screen: the progress step's Continue needs an engine installed (#290). */
+    val upgrading: StateFlow<Boolean> = upgraderMode.asStateFlow()
 
     /**
      * Setup offers to go on without installing anything: Skip on the engine
@@ -519,8 +533,8 @@ class OnboardingViewModel internal constructor(
     /** The permission steps an upgrader still needs, from [startUpgrade]. */
     private var upgradeMissing: Set<OnboardingStep> = emptySet()
 
-    /** Called once the upgrader chose a voice ([useVoice]): the intro stops opening by itself. */
-    private var onUpgradeVoiceChosen: () -> Unit = {}
+    /** Called as an upgrader's setup ends ([upgradeComplete]): the intro stops opening by itself (#290). */
+    private var onUpgradeComplete: () -> Unit = {}
 
     /** An upgrader's setup is done: the host shows "Update completed". */
     private val _upgradeComplete = MutableStateFlow(false)
@@ -530,15 +544,14 @@ class OnboardingViewModel internal constructor(
      * Enter upgrader mode at the engine step. [missing]: which of
      * [OnboardingStep.BackgroundUnrestricted], [OnboardingStep.NotificationPermission]
      * and [OnboardingStep.SystemDefault] the phone still lacks; the others are
-     * skipped. The voice step preselects the default alias's voice, which it
-     * keeps when the step lists it (a voice 1.4.0 still offers, or the default
-     * voice an alias on a removed one was set to, #269). Again on a second
-     * entry (the notification tapped later): back to the engine step.
+     * skipped. [onComplete] runs as setup ends, just before [upgradeComplete]
+     * (the host clears the intro's due flag there). Again on a second entry
+     * (the notification tapped later): back to the engine step.
      */
-    fun startUpgrade(missing: Set<OnboardingStep>, onVoiceChosen: () -> Unit) {
+    fun startUpgrade(missing: Set<OnboardingStep>, onComplete: () -> Unit) {
         upgraderMode.value = true
         upgradeMissing = missing intersect PERMISSION_STEPS.toSet()
-        onUpgradeVoiceChosen = onVoiceChosen
+        onUpgradeComplete = onComplete
         _upgradeComplete.value = false
         _withoutVoice.value = false
         _step.value = OnboardingStep.EnginePick
@@ -553,8 +566,9 @@ class OnboardingViewModel internal constructor(
         settings.primaryAliasId.first()?.let { aliasDao.findById(it) } ?: aliasDao.getAll().first().firstOrNull()
 
     /**
-     * The permission step after [step], or null when setup is done: every one
-     * for a new user (the system-voice step's Finish ends it), only the
+     * The permission step after [step] (the voice step, or an upgrader's
+     * downloads, comes before them all), or null when setup is done: every
+     * one for a new user (the system-voice step's Finish ends it), only the
      * missing ones for an upgrader.
      */
     private fun permissionStepAfter(step: OnboardingStep): OnboardingStep? {
@@ -565,7 +579,8 @@ class OnboardingViewModel internal constructor(
     /**
      * The permission step Back returns to from [step]: the previous one shown
      * (an upgrader's missing ones; below Android 13 the notification step
-     * moves straight on, so never that one), else null for the voice step's.
+     * moves straight on, so never that one), else null for the step before
+     * them ([backBeforePermissions]).
      */
     private fun permissionStepBefore(step: OnboardingStep): OnboardingStep? =
         PERMISSION_STEPS.take(PERMISSION_STEPS.indexOf(step)).lastOrNull {
@@ -596,8 +611,8 @@ class OnboardingViewModel internal constructor(
     /**
      * The upgrader is through: onboarded (they were, unless 1.3.x setup was
      * left unfinished), the primary self-healed like [finish]. Unlike
-     * [finish], no alias is required: an upgrader may have had none, and the
-     * alias [useVoice] just saved may not have reached [aliasCreated] yet.
+     * [finish], no alias is required: an upgrader may have had none. Reached
+     * only past the downloads, so with the new engine installed (#287, #290).
      */
     private fun completeUpgrade() {
         viewModelScope.launch {
@@ -605,6 +620,7 @@ class OnboardingViewModel internal constructor(
                 aliasDao.getAll().first().firstOrNull()?.let { settings.setPrimaryAliasId(it.id) }
             }
             settings.setOnboarded(true)
+            onUpgradeComplete()
             _upgradeComplete.value = true
         }
     }
@@ -630,16 +646,22 @@ class OnboardingViewModel internal constructor(
             OnboardingStep.BackgroundUnrestricted,
             OnboardingStep.NotificationPermission,
             OnboardingStep.SystemDefault,
-            -> permissionStepBefore(_step.value) ?: backToVoice()
+            -> permissionStepBefore(_step.value) ?: backBeforePermissions()
         }
     }
 
-    /** Back from the first permission step: to where the user skipped from (they may download after all), else the voice step. */
-    private fun backToVoice(): OnboardingStep = if (_withoutVoice.value) {
-        _withoutVoice.value = false
-        leftWithoutVoiceFrom
-    } else {
-        OnboardingStep.ChooseVoice
+    /**
+     * Back from the first permission step: an upgrader's downloads (they have
+     * no voice step, #290); to where the user skipped from (they may download
+     * after all); else the voice step.
+     */
+    private fun backBeforePermissions(): OnboardingStep = when {
+        upgrader -> OnboardingStep.Installing
+        _withoutVoice.value -> {
+            _withoutVoice.value = false
+            leftWithoutVoiceFrom
+        }
+        else -> OnboardingStep.ChooseVoice
     }
 
     /**
@@ -989,7 +1011,6 @@ class OnboardingViewModel internal constructor(
                     settings.setPrimaryAliasId(aliasId)
                     if (upgrader) settings.setDefaultVoiceId(voice.id)
                 }
-                if (upgrader) onUpgradeVoiceChosen()
                 _withoutVoice.value = false
                 goPast(OnboardingStep.ChooseVoice)
             } finally {
@@ -1120,3 +1141,15 @@ internal fun installOutcome(result: Result<Unit>, live: InstallState): InstallSt
             }
         },
     )
+
+/**
+ * The progress step's Continue is on: every row settled (Installed or Failed),
+ * or none was selected. An upgrader ([needsAnInstall], #290) also needs one
+ * row Installed: their setup goes on from here to "Update completed", which
+ * comes only with the new engine (#287); with every download failed, Retry or
+ * Back.
+ */
+internal fun installingCanContinue(rows: List<InstallState?>, needsAnInstall: Boolean): Boolean {
+    val settled = rows.all { it is InstallState.Installed || it is InstallState.Failed }
+    return settled && (!needsAnInstall || rows.any { it is InstallState.Installed })
+}

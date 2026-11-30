@@ -42,8 +42,8 @@ object RetiredKitten {
     /**
      * Where every Kitten voice goes: English Pocket's default for its gender
      * ([genderRetirement]: women Kathleen, men Alba; Max, 2026-11-27, #269:
-     * no per-voice replacement table, the upgrade flow's setup, #268, is where
-     * people re-pick). An install with no Pocket at all (a 1.3.x user who only
+     * no per-voice replacement table; after the upgrade flow's setup, #268,
+     * people re-pick on the Aliases list, #290). An install with no Pocket at all (a 1.3.x user who only
      * ever had Kitten) keeps the target, silent until English Pocket is
      * downloaded, which the upgrade flow's setup offers first.
      */

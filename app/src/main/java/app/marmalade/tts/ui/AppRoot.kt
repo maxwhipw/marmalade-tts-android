@@ -373,7 +373,7 @@ fun AppRoot(
     var openAliases by rememberSaveable { mutableStateOf(false) }
     if (upgradeFlow) {
         // Over everything, onboarding included: its setup runs inside (upgrader mode).
-        UpgradeFlow(onVoiceChosen = viewModel::upgradeVoiceChosen, onFinished = {
+        UpgradeFlow(onFinished = {
             openAliases = true
             viewModel.finishUpgradeFlow()
         })

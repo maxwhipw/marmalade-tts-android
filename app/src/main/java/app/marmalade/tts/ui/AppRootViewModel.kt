@@ -54,10 +54,11 @@ class AppRootViewModel internal constructor(
     /**
      * The 1.4.0 upgrade flow is on screen (#268): the intro, setup in
      * upgrader mode, then "Update completed". On at creation while the intro
-     * is due (an upgrade from before 1.4.0, no voice chosen yet: every launch
-     * until then, Q5), and when the upgrade notice is tapped
-     * ([openUpgradeFlow]). Activity-scoped: once open it stays until
-     * [finishUpgradeFlow], though choosing a voice clears the due flag midway.
+     * is due (an upgrade from before 1.4.0 whose setup hasn't reached "Update
+     * completed" yet: every launch until then, Q5), and when the upgrade
+     * notice is tapped ([openUpgradeFlow]). Activity-scoped: once open it
+     * stays until [finishUpgradeFlow], though reaching "Update completed"
+     * clears the due flag just before (#290).
      */
     val upgradeFlow: StateFlow<Boolean> = _upgradeFlow.asStateFlow()
 
