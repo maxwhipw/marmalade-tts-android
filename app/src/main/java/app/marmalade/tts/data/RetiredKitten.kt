@@ -42,10 +42,10 @@ object RetiredKitten {
     /**
      * Where every Kitten voice goes: English Pocket's default for its gender
      * ([genderRetirement]: women Kathleen, men Alba; Max, 2026-11-27, #269:
-     * no per-voice replacement table, the upgrade walkthrough, #268, is where
+     * no per-voice replacement table, the upgrade flow's setup, #268, is where
      * people re-pick). An install with no Pocket at all (a 1.3.x user who only
-     * ever had Kitten) keeps the target, and the voices-changed card (#170)
-     * names its download, which the Engines tab has (#270).
+     * ever had Kitten) keeps the target, silent until English Pocket is
+     * downloaded, which the upgrade flow's setup offers first.
      */
     val retirements: Map<String, Retirement> by lazy {
         GENDERS.entries.associate { (name, gender) -> voiceId(name) to genderRetirement(PocketVoiceCatalog.ENGINE, gender) }

@@ -106,9 +106,10 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * A tap on the first-voice notification opens the Engines tab, where the
-     * user picks what to download. It never downloads by itself (#270, Max
-     * 2026-11-27); once the upgrade walkthrough exists, the tap opens that.
+     * A tap on the first-voice or engine-missing notification opens the
+     * Engines tab, where the user picks what to download. It never downloads
+     * by itself (#270, Max 2026-11-27). The 1.4.0 upgrade notice's tap opens
+     * the upgrade flow instead ([FirstVoiceNotification.opensIntro], #268).
      */
     private fun handleFirstVoiceNotification(intent: Intent?) {
         if (FirstVoiceNotification.opensEngines(this, intent)) openEnginesRequest.value = true

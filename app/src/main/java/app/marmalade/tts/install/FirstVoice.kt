@@ -13,11 +13,13 @@ import app.marmalade.tts.service.TtsLocales
  * as the system engine, TalkBack is silent meanwhile (it doesn't fall back on
  * another engine), an accepted rough edge of this release (Max, 2026-11-18):
  * no relay to another engine, no download without asking. A fresh install
- * downloads one in setup; after an update, one notification
- * ([app.marmalade.tts.service.FirstVoiceNotification]), which since #267 goes
- * to everyone the update finds without Pocket ([pocketNeeded]), opens the
- * Engines tab. Speak offers no download (#270, Max 2026-11-27: downloads
- * start only in setup, on the Engines tab, or as opted-in automatic updates).
+ * downloads one in setup. After an update, one notification
+ * ([app.marmalade.tts.service.FirstVoiceNotification]): from before 1.4.0
+ * the upgrade notice, whose tap opens the upgrade flow's setup (#268); after
+ * a later update, for everyone it finds without Pocket ([pocketNeeded],
+ * #267), one whose tap opens the Engines tab. Speak offers no download
+ * (#270, Max 2026-11-27: downloads start only in setup, on the Engines tab,
+ * or as opted-in automatic updates).
  */
 object FirstVoice {
 
