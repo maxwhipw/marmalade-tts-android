@@ -3218,6 +3218,16 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     alias (else the first) at it, keeping its id, name, speed, effect and app
     routes, and sets the default voice; it creates an alias only when there
     is none. **Aliases are never renamed.**
+  - **No Skip** (#287, Max 2026-11-29: installing the new engine can't be
+    skipped). `OnboardingViewModel.offersSkip` is false in upgrader mode: no
+    Skip on the engine step, none on the voice step's "no voices" state, and
+    "Finish setup" there only once a voice can speak (`skipEngineInstall`,
+    `continueWithoutVoice` and `skipVoiceStep` refuse too). The ways out are
+    Back (voice step → the downloads and their Retry → the engine step → the
+    intro; Back on the progress step waits while a download runs, as for
+    everyone) and leaving the app; the intro reopens on the next launch.
+    Offline, every download fails and Back leads to Retry or the intro. A
+    fresh install keeps its Skip (#145).
   - **Other aliases.** The update's first start has already moved every
     alias, and the default voice, that used a removed voice to a default
     voice (`migrateRetiredVoices` with #269's `genderRetirement`: its
@@ -3231,9 +3241,10 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     Room answers (#280).
   - **Later launches.** Until a voice is chosen in this setup
     (`useVoice` → `AppUpgrade.clearIntro`), every launch opens the intro
-    again, over everything, onboarding included. Skip on the engine step and
-    "Finish setup" on the voice step still reach "Update completed", without
-    clearing it. Once a voice is chosen the app opens normally.
+    again, over everything, onboarding included. "Finish setup" on the voice
+    step (an alias existed and a voice can speak) still reaches "Update
+    completed" without clearing it. Once a voice is chosen the app opens
+    normally.
   - **Voices-changed card.** Not for this upgrade: choosing the voice clears
     its record (`AppRootViewModel.upgradeVoiceChosen`). The card is in no
     release yet; it stays for a later update that moves voices. Open (#286):

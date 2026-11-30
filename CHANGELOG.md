@@ -51,7 +51,8 @@ research into consented Chinese voices.
   some previously included speakers didn't agree to having their voices
   synthesized, and for others consent couldn't be confirmed, so the new
   engine comes with consented voices; a link opens a 2:30 YouTube video about the update. Continue leads into the app's setup: choose and
-  download the new engine (the update re-downloads a 1.3.x Pocket TTS), then
+  download the new engine (the update re-downloads a 1.3.x Pocket TTS; this
+  step can't be skipped, and Back returns to the intro), then
   pick a voice, which your default alias takes, keeping its name, speed,
   effect and app routes. The battery, notification and system-voice steps
   show only if one is still missing. Then "Update completed" says aliases on a

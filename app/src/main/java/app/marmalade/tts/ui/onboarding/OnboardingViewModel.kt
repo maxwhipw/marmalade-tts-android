@@ -103,7 +103,7 @@ import kotlinx.coroutines.launch
 //     ├── settings.setPrimaryAliasId(id)  — first alias is primary
 //     └── step = BackgroundUnrestricted
 //
-//   skipEngineInstall()  (always offered, #145)
+//   skipEngineInstall()  (a new user only, #145; never an upgrader, #287)
 //     │
 //     ├── a voice on disk ──► ChooseVoice
 //     └── none ──► continueWithoutVoice() ──► BackgroundUnrestricted
@@ -497,11 +497,24 @@ class OnboardingViewModel internal constructor(
      * is still missing ([upgradeMissing]); "Use …" points their existing
      * default alias at the voice instead of adding one ([useVoice]); and the
      * end is [upgradeComplete] rather than the system-voice step's Finish.
+     * And the new engine's install can't be skipped (#287, Max 2026-11-29):
+     * no Skip on the engine step, nor on the voice step when nothing
+     * installed ([offersSkip]). Back to the intro, or leaving the app, is the
+     * way out; the intro reopens on the next launch.
      */
-    private var upgrader = false
+    private val upgraderMode = MutableStateFlow(false)
+    private val upgrader: Boolean get() = upgraderMode.value
 
     /** In upgrader mode ([startUpgrade]); a ViewModel rebuilt after process death isn't, until started again. */
     val isUpgrader: Boolean get() = upgrader
+
+    /**
+     * Setup offers to go on without installing anything: Skip on the engine
+     * step, and on the voice step when nothing can speak (#145, so an offline
+     * first launch still gets into the app). Never in upgrader mode (#287).
+     */
+    val offersSkip: StateFlow<Boolean> = upgraderMode.map { !it }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
     /** The permission steps an upgrader still needs, from [startUpgrade]. */
     private var upgradeMissing: Set<OnboardingStep> = emptySet()
@@ -523,7 +536,7 @@ class OnboardingViewModel internal constructor(
      * entry (the notification tapped later): back to the engine step.
      */
     fun startUpgrade(missing: Set<OnboardingStep>, onVoiceChosen: () -> Unit) {
-        upgrader = true
+        upgraderMode.value = true
         upgradeMissing = missing intersect PERMISSION_STEPS.toSet()
         onUpgradeVoiceChosen = onVoiceChosen
         _upgradeComplete.value = false
@@ -693,9 +706,10 @@ class OnboardingViewModel internal constructor(
      * what's pre-selected). Always offered (#145). With a voice already on
      * disk (setup run again) the voice step lists it; with none, setup goes on without a voice
      * ([continueWithoutVoice]). Engines can always be installed later from
-     * the Engines tab.
+     * the Engines tab. Not for an upgrader ([offersSkip], #287).
      */
     fun skipEngineInstall() {
+        if (upgrader) return
         // One disk check at a time: a double tap would otherwise run two.
         if (skipping) return
         skipping = true
@@ -721,9 +735,11 @@ class OnboardingViewModel internal constructor(
 
     /**
      * Go on to the battery step with no voice ([withoutVoice]): from the
-     * engine step's Skip, or the voice step's when nothing can speak.
+     * engine step's Skip, or the voice step's when nothing can speak. Not for
+     * an upgrader ([offersSkip], #287).
      */
     fun continueWithoutVoice() {
+        if (upgrader) return
         // Already past (a second tap while the step leaves): keep where it left from.
         if (_step.value in PERMISSION_STEPS || _upgradeComplete.value) return
         stopPreview()
@@ -1005,10 +1021,13 @@ class OnboardingViewModel internal constructor(
      * "Finish setup" on the voice step: an alias already existed as it opened
      * ([aliasOnEntry]), so move on without saving another.
      * Self-heal the primary if it's unset, then go to the battery step: the
-     * battery, notification and system-TTS steps still lie ahead.
+     * battery, notification and system-TTS steps still lie ahead. An
+     * upgrader only once a voice can speak: with nothing installed it would
+     * skip the engine's install (#287).
      */
     fun skipVoiceStep(): Boolean {
         if (!aliasCreated.value) return false
+        if (upgrader && voiceGroups.value.isNullOrEmpty()) return false
         stopPreview()
         viewModelScope.launch {
             if (settings.primaryAliasId.first() == null) {

@@ -960,6 +960,7 @@ class OnboardingViewModelTest {
         val vm = newViewModel(installer = installer, settings = settings, aliasDao = aliasDao)
         vm.next()
         vm.probeDone.first { it }
+        assertTrue("a new user is offered Skip (#145), unlike an upgrader (#287)", vm.offersSkip.value)
 
         vm.skipEngineInstall()
 
@@ -1309,16 +1310,69 @@ class OnboardingViewModelTest {
         assertEquals(ramone, settings.defaultVoiceId.first())
     }
 
+    // #287 (Max, 2026-11-29): an upgrader can't skip installing the new engine.
+
     @Test
-    fun anUpgraderWhoSkipsTheDownloadsWithNothingOnDiskEndsWithoutAVoice() = runTest {
-        val vm = newViewModel(aliasDao = FakeAliasDao(initial = listOf(upgraderAlias("Reading", kathleen))))
+    fun anUpgraderIsNotOfferedSkipAndSkippingTheDownloadsDoesNothing() = runTest {
+        val installer = RecordingInstaller(behaviour = { Result.success(Unit) })
+        val vm = newViewModel(installer = installer, aliasDao = FakeAliasDao(initial = listOf(upgraderAlias("Reading", kathleen))))
+        assertTrue(vm.offersSkip.value)
         var chosen = false
         vm.startUpgrade(emptySet(), onVoiceChosen = { chosen = true })
+        assertFalse(vm.offersSkip.value)
 
         vm.skipEngineInstall()
+        vm.continueWithoutVoice()
+        advanceUntilIdle()
 
+        assertEquals("still on the engine step", OnboardingStep.EnginePick, vm.step.value)
+        assertFalse(vm.withoutVoice.value)
+        assertFalse(vm.upgradeComplete.value)
+        assertFalse(chosen)
+        assertTrue(installer.installCalls.isEmpty())
+    }
+
+    @Test
+    fun anUpgraderWhoseDownloadsAllFailedCanOnlyGoBackToRetry() = runTest {
+        // Offline: every download fails, nothing can speak. "Finish setup" (an alias
+        // exists) and Skip would both end setup without the engine; Back leads to Retry.
+        val vm = newViewModel(
+            installer = RecordingInstaller(behaviour = { Result.failure(java.io.IOException("offline")) }),
+            aliasDao = FakeAliasDao(initial = listOf(upgraderAlias("Reading", kathleen))),
+        )
+        vm.startUpgrade(emptySet(), onVoiceChosen = {})
+        vm.probeDone.first { it }
+        vm.installSelected()
+        vm.next()
+        vm.prepareVoiceStep()
+        assertEquals(emptyList<VoiceGroup>(), vm.voiceGroups.first { it != null })
+        vm.aliasCreated.first { it }
+
+        assertFalse("no Finish setup without a voice", vm.skipVoiceStep())
+        vm.continueWithoutVoice()
+        advanceUntilIdle()
+        assertEquals(OnboardingStep.ChooseVoice, vm.step.value)
+        assertFalse(vm.upgradeComplete.value)
+
+        vm.back()
+        assertEquals("back to the failed downloads and their Retry", OnboardingStep.Installing, vm.step.value)
+        vm.back()
+        assertEquals("then the engine step, whose Back is the intro", OnboardingStep.EnginePick, vm.step.value)
+    }
+
+    @Test
+    fun anUpgraderWithTheEngineInstalledMayStillFinishWithoutChoosing() = runTest {
+        // The voice step's "Finish setup" keeps the voice the alias has (#287: a
+        // question for Max, unchanged): setup ends without clearing the intro.
+        val vm = newViewModel(installer = POCKET_ON_DISK, aliasDao = FakeAliasDao(initial = listOf(upgraderAlias("Reading", kathleen))))
+        var chosen = false
+        vm.startUpgrade(emptySet(), onVoiceChosen = { chosen = true })
+        vm.prepareVoiceStep()
+        assertTrue(vm.voiceGroups.first { it != null }!!.isNotEmpty())
+        vm.aliasCreated.first { it }
+
+        assertTrue(vm.skipVoiceStep())
         assertTrue(vm.upgradeComplete.first { it })
-        assertTrue(vm.withoutVoice.value)
         assertFalse("no voice chosen: the intro comes back next launch", chosen)
     }
 
