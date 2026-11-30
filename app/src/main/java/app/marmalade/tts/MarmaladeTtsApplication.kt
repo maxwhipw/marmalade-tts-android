@@ -249,13 +249,14 @@ class MarmaladeTtsApplication : Application() {
             // 1.3.x's unset default was Kitten's Bella, 1.4.0's is Pocket's
             // Alba (#269). Bella is stored, so a kept Bella keeps speaking and
             // any other moves to English's default for women, Kathleen, below,
-            // with a line on the voices-changed card, like an alias on Bella
-            // (Max, 2026-11-27: an old English voice lands on the default of
-            // its gender), instead of turning silently into a man's voice.
+            // like an alias on Bella (Max, 2026-11-27: an old English voice
+            // lands on the default of its gender), instead of turning into a
+            // man's voice.
             if (storedDefault == null && ScreenReaderGrace.isGraceEngineVoice(defaultVoice)) prefs.setDefaultVoiceId(defaultVoice)
             // A kept Kokoro voice is kept as Siwis (#267): its aliases and the
             // default voice move there, before the retirements below would
-            // move them to Pocket. The voices-changed card lists the moves.
+            // move them to Pocket. The moves are recorded for the voices-changed
+            // card; the 1.4.0 upgrade flow clears that record (#268).
             migrateRetiredVoices(grace.moves, aliasDao.get(), dao, prefs)
             // Retired voices (issue #19: Pocket's `marius`; #160, #171: the
             // unconsented ones and Kokoro) move onto their replacement on every
@@ -294,9 +295,10 @@ class MarmaladeTtsApplication : Application() {
             // also purges the CATALOG_VERSION-25 static seed's stale
             // 2-part-id rows on upgrade.
             cloudProviders.get().sync()
-            // The first start after an upgrade (#267): no Pocket engine → the
-            // install-Pocket notification, now that the grace period has
-            // decided who still speaks. Never on a fresh install.
+            // The first start after an upgrade, now that the grace period has
+            // decided who still speaks: from before 1.4.0, the upgrade notice
+            // (#268); a later one, the install-Pocket notification when no
+            // Pocket engine is installed (#267). Never on a fresh install.
             FirstVoiceNotification.postAfterUpgrade(this@MarmaladeTtsApplication) { FirstVoice.usableEngines(installer.get()) }
         }
     }

@@ -71,7 +71,7 @@ class WhatsNewTest {
 
     @Test
     fun release140_hasNoNotes() {
-        // The upgrade walkthrough (#268) is 1.4.0's what's-new surface, and
+        // The upgrade flow (#268) is 1.4.0's what's-new surface, and
         // the 1.2 notes named voices that are gone (#269).
         assertNull(WhatsNew.CURRENT_NOTES)
         assertEquals(Decision.None, WhatsNew.decide(seenVersion = null, onboarded = true))

@@ -357,7 +357,7 @@ private fun KeepaliveSection(
  * ships, here and on setup's engine step): one switch, off by default
  * ([app.marmalade.tts.install.AutoUpdates]). Only what is already
  * downloaded, and never on mobile data; off, an update waits for a tap on
- * Update. Wording is a DRAFT (strings_auto_update.xml).
+ * Update. The title is Max's approved wording (strings_auto_update.xml).
  */
 @Composable
 private fun UpdatesSection(

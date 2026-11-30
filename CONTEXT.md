@@ -148,7 +148,7 @@ its entry here in the same change.
   with no per-voice pick: its language's Pocket engine, the first voice of
   that engine of the retired voice's gender, else the engine's default.
   English: women Kathleen, men Alba (also the app's default voice). The
-  upgrade walkthrough (#268) is where people choose again. Code:
+  *upgrade flow* (#268) is where people choose again. Code:
   `genderRetirement` (`data/RetiredEngines.kt`), `PocketLanguages.fallbackKeysFor`.
 - **Retired engine.** An engine the app no longer offers, downloads or runs,
   but whose ids may still be saved on a phone: Kokoro and Kokoro German
@@ -175,7 +175,17 @@ its entry here in the same change.
   names it and its size, and says the Engines tab has it (no Download button
   since #270). A move off a voice whose engine left
   the app (#235) gets its own line, not the removal's consent wording.
-  Code: `VoiceChangeCard` in `ui/screen/`.
+  In no release yet: the *upgrade flow* replaces it for the update to
+  1.4.0. Code: `VoiceChangeCard` in `ui/screen/`.
+- **Upgrade flow** (#268, 1.4.0). What an upgrade from before 1.4.0 goes
+  through: the upgrade notice, an intro screen, setup in *upgrader mode*,
+  then "Update completed", whose Next opens the Aliases list. Not a
+  "walkthrough": Max ruled out extra screens. Spec: REPO-MAP, "Upgrade
+  flow". Code: `ui/upgrade/UpgradeFlow.kt`, `install/AppUpgrade.kt`.
+- **Upgrader mode.** Onboarding's setup run for an upgrader: it starts at the
+  engine step, shows only the permission steps still missing, and the voice
+  the user picks goes to their existing primary alias (name and routes
+  kept) instead of a new one. Code: `OnboardingViewModel.startUpgrade`.
 - **Alias.** A user-named bundle of a voice, a speed and an effect, e.g.
   "Steady narrator". Apps and the reader speak through aliases, not raw
   voices. In code it is `VoiceAlias`; the UI components call it a

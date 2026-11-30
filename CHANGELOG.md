@@ -104,7 +104,7 @@ research into consented Chinese voices.
   sounds like the person who gave it; which of them ship is decided by the
   consent check (#214) before release. Rita, a Spanish speaker, moves from
   English Pocket to Spanish Pocket: an alias or default voice on English
-  Pocket's Rita now uses Kathleen, and the voices-changed card says so. Each
+  Pocket's Rita now uses Kathleen. Each
   language's default voice is one of its own speakers; Japanese's is Mahiro
   (#269).
   An older download keeps working and lists only the voices it has. The three VCTK
@@ -166,9 +166,6 @@ research into consented Chinese voices.
   install with no prompt; it reads nothing else about the network.
 
 ### Changed
-- **The voices-changed card no longer shows after the update from 1.3.x**
-  (#268): the upgrade intro and "Update completed" explain the changed voices
-  instead. It still shows after a later update that moves your voices.
 - **Pocket voices are about equally loud, and louder** (#228, #233). Each
   voice used to keep the level of the recording it was made from, so
   switching voices could jump in volume by up to 17 dB, and a few loud
@@ -280,7 +277,7 @@ research into consented Chinese voices.
   (#274), nor are voices whose copy didn't sound enough like their speaker
   in listening tests (#276). An alias, default voice or app request on one moves to another
   voice of the same language and gender, or the language's default (Cadu for
-  Portuguese), and the voices-changed card says so.
+  Portuguese).
 - **The app can't make a voice from a recording** (#241). Pocket speaks only
   the voices that ship inside the app, made in advance from recordings their
   speakers agreed to give; the app holds no voice encoder and no code that
@@ -296,9 +293,8 @@ research into consented Chinese voices.
   the default voice and apps that ask for a Kitten voice by name move to
   English Pocket TTS: Kitten's women's voices to Kathleen, its men's to Alba
   (#269). Kitten's Bella, 1.3.x's default for anyone who never picked a
-  voice, moves to Kathleen too, and the voices-changed card says so. Without
-  English Pocket on the phone they wait for it, and the
-  voices-changed card says so (the Engines tab downloads it). Kitten's download and the
+  voice, moves to Kathleen too. Without English Pocket on the phone they wait
+  for it (setup and the Engines tab download it). Kitten's download and the
   pronunciation data the app kept for it are deleted on the first start after
   the update. Screen-reader users who speak with it keep it for now (see
   "A grace period for screen-reader users").
@@ -315,8 +311,7 @@ research into consented Chinese voices.
   to Kathleen, English men to Alba, Japanese women to Mahiro; French Siwis
   and Kokoro German's Thorsten to the same speakers on Pocket; a language
   with no voice of that gender yet gives its default. Until that engine is on
-  the phone they wait for it, and the voices-changed card names that
-  download, which the Engines tab has. Kokoro's Hindi and Chinese
+  the phone they wait for it. Kokoro's Hindi and Chinese
   voices have no replacement in this release (#264): an alias or default
   voice on one stays as it is, and doesn't speak, until a voice for its
   language arrives.
@@ -336,8 +331,7 @@ research into consented Chinese voices.
   default voice, Pocket's Alba.
 - **Pocket's Mary and Stephen are gone** (#269): neither is offered any more,
   and the app no longer carries them. Aliases, the default voice and apps
-  that ask for one by name move to Kathleen (Mary) and Alba (Stephen), and
-  the voices-changed card says so.
+  that ask for one by name move to Kathleen (Mary) and Alba (Stephen).
 - **The "What's new in Marmalade 1.2" pop-up is gone** (#273): it no longer
   shows after the update, and Settings → About has no "What's new" row in
   this version. The upgrade intro and "Update completed" screens tell you what
