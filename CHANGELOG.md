@@ -169,16 +169,16 @@ research into consented Chinese voices.
   install with no prompt; it reads nothing else about the network.
 
 ### Changed
-- **Pocket voices are about equally loud, and louder** (#228, #233). Each
+- **Pocket voices are equally loud, and louder** (#228, #233, #285). Each
   voice used to keep the level of the recording it was made from, so
   switching voices could jump in volume by up to 17 dB, and a few loud
   voices were clipped (distorted). Each voice now gets its own volume on
   each Pocket language, measured from its renders at the expressiveness it
-  speaks at (#284), at about the level of
-  YouTube and Spotify (−14 LUFS), so voices sound closer to other apps
-  and videos. A limiter turns the loudest moments down for a few
-  milliseconds, so nothing clips. On each language the voices end up
-  within about 4 dB of each other, most within 2.
+  speaks at (#284) and set so that what you hear, after the limiter that
+  turns the loudest moments down for a few milliseconds so nothing clips,
+  is the same level for every voice: all voices on all Pocket languages
+  within about 0.2 dB of each other, at about the level of YouTube and
+  Spotify (−15 LUFS).
 - **The Text preprocessing switches are explained in your language** (#130):
   the description under each switch on an engine's Configure screen comes in
   each of the app's languages instead of always English. Its examples stay
