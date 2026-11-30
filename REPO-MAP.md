@@ -516,14 +516,15 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     A Pocket install later doesn't end it (Max: the auto-move is at the
     update only).
   - **Warning**: `GraceWarning.wrap` prepends `R.string.grace_warning`
-    (DRAFT, English-only file `strings_grace.xml`) + 500 ms of silence, same
+    (`strings_grace.xml`, approved, all 8 locales, #287) + 500 ms of silence, same
     engine and voice, through the normal pipeline, when due (≥10 min since
     heard, not in a call). Heard = the request still not stopped 3 s (or
     the warning's length) after its first audio: engines render ahead of
     playback, so the request's job (`SpeechRequest`, set by
     `MarmaladeTtsService`, cancelled by `onStop`) is the signal; stored in
-    `files/screen-reader-grace-heard.txt`. An untranslated locale speaks the
-    English text read as `en-us`.
+    `files/screen-reader-grace-heard.txt`. The warning is in the voice's
+    language (Siwis: the phone's); a language the app doesn't translate
+    speaks the English text read as `en-us`.
   - Kokoro's per-utterance language auto-detection is NOT restored: a kept
     Kokoro voice reads its own language (`EngineProfiles.forUtterance`
     narrows the rules by the voice's espeak code).
@@ -759,7 +760,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   language's own Pocket (`FirstVoice.pocketEngineFor`: never English in its
   place, nothing for hidden hi/zh or a language Pocket doesn't speak), the
   same notification id, updated, rate-limited (same engine 6 h, another
-  1 min; in memory; the upgrade notice counts). System TTS calls it from
+  1 min; in memory; the upgrade notice counts), and nothing at all while
+  the 1.4.0 upgrade intro is due (`AppUpgrade.introPending`, #287: the
+  upgrade notice stays until the user has been through the intro). Its text
+  is approved, all 8 locales (`strings_pocket_missing.xml`, #287). System TTS calls it from
   `onIsLanguageAvailable` (unsupported: setLanguage only queries such a language),
   "no voice installed", and a Pocket voice whose engine isn't installed.
   The notification names `FirstVoice.engineFor(system language)` (Pocket
@@ -3218,6 +3222,16 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     alias (else the first) at it, keeping its id, name, speed, effect and app
     routes, and sets the default voice; it creates an alias only when there
     is none. **Aliases are never renamed.**
+  - **No Skip** (#287, Max 2026-11-29: installing the new engine can't be
+    skipped). `OnboardingViewModel.offersSkip` is false in upgrader mode: no
+    Skip on the engine step, none on the voice step's "no voices" state, and
+    "Finish setup" there only once a voice can speak (`skipEngineInstall`,
+    `continueWithoutVoice` and `skipVoiceStep` refuse too). The ways out are
+    Back (voice step → the downloads and their Retry → the engine step → the
+    intro; Back on the progress step waits while a download runs, as for
+    everyone) and leaving the app; the intro reopens on the next launch.
+    Offline, every download fails and Back leads to Retry or the intro. A
+    fresh install keeps its Skip (#145).
   - **Other aliases.** The update's first start has already moved every
     alias, and the default voice, that used a removed voice to a default
     voice (`migrateRetiredVoices` with #269's `genderRetirement`: its
@@ -3231,14 +3245,15 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     Room answers (#280).
   - **Later launches.** Until a voice is chosen in this setup
     (`useVoice` → `AppUpgrade.clearIntro`), every launch opens the intro
-    again, over everything, onboarding included. Skip on the engine step and
-    "Finish setup" on the voice step still reach "Update completed", without
-    clearing it. Once a voice is chosen the app opens normally.
+    again, over everything, onboarding included. "Finish setup" on the voice
+    step (an alias existed and a voice can speak) still reaches "Update
+    completed" without clearing it. Once a voice is chosen the app opens
+    normally.
   - **Voices-changed card.** Not for this upgrade: choosing the voice clears
-    its record (`AppRootViewModel.upgradeVoiceChosen`). The card is in no
-    release yet; it stays for a later update that moves voices. Open (#286):
-    after a Skip the record isn't cleared, so the card shows on Aliases and
-    Speak.
+    its record (`AppRootViewModel.upgradeVoiceChosen`), and so does "Update
+    completed" → Next (`finishUpgradeFlow`, #287), so an upgrader who
+    finished setup without choosing doesn't see it either. The card is in no
+    release yet; it stays for a later update that moves voices.
   - **Screen-reader grace users** (see "Screen-reader grace period"): the
     same notice and intro, plus the screen-reader note. Their kept voices
     keep speaking all through, with the ten-minute reminder; choosing a voice
@@ -3247,8 +3262,8 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   - **Engine missing.** After the update, an app asking for a language whose
     Pocket isn't installed gets `FirstVoiceNotification.engineMissingFor`
     (same notification id, rate-limited), whose tap opens the Engines tab.
-    Open (#286): while the intro is due it can replace the upgrade notice,
-    and its text is an English-only draft.
+    While the intro is due it posts nothing (#287), so it never replaces
+    the upgrade notice before the user has been through the intro.
   - **Not in the flow:** no What's new pop-up in 1.4.0 (#273); the
     per-engine Configure screen stays as it is (its switches move to Settings
     in 1.4.1, #130).

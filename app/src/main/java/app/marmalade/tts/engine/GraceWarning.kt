@@ -167,7 +167,7 @@ class GraceWarning internal constructor(
          * the phone's) when the app has a
          * translation that differs from the English text, else the English
          * text, read as English ([ScreenReaderGrace.ENGLISH_WHERE_UNTRANSLATED]).
-         * While the wording is a DRAFT every locale holds the English text.
+         * All 8 app locales translate it (approved English, #287).
          */
         internal fun warningText(context: Context, voiceId: String): WarningText {
             fun inLocale(tag: String): String =

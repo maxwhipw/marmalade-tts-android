@@ -185,7 +185,8 @@ its entry here in the same change.
 - **Upgrader mode.** Onboarding's setup run for an upgrader: it starts at the
   engine step, shows only the permission steps still missing, and the voice
   the user picks goes to their existing primary alias (name and routes
-  kept) instead of a new one. Code: `OnboardingViewModel.startUpgrade`.
+  kept) instead of a new one. It has no Skip: the new engine's install
+  can't be skipped (#287). Code: `OnboardingViewModel.startUpgrade`.
 - **Alias.** A user-named bundle of a voice, a speed and an effect, e.g.
   "Steady narrator". Apps and the reader speak through aliases, not raw
   voices. In code it is `VoiceAlias`; the UI components call it a

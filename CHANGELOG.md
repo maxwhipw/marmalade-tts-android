@@ -30,8 +30,9 @@ research into consented Chinese voices.
   consented, stays Thorsten. A kept voice shows the name 1.3.4 gave it, such
   as "Kokoro · Siwis" (#278). Siwis reads English, Spanish, Italian, Portuguese, German and
   Japanese in that language, with a French accent. Before its speech, at most once every ten minutes, it says
-  that Marmalade has updated, that a Pocket voice needs installing in the app,
-  and that a future update removes Kokoro and Kitten. Nothing else changes for
+  that Marmalade TTS has updated, that a Pocket voice needs installing in the app,
+  and that Kokoro and Kitten will be removed soon, in the voice's language
+  where the app is translated (#287). Nothing else changes for
   these users, and nobody can newly download Kitten or Kokoro. Once nothing
   uses them any more, they go for good: their files are deleted at the next
   start. A later release removes the grace period. To keep these engines
@@ -43,15 +44,17 @@ research into consented Chinese voices.
   included. Tapping it opens the upgrade intro (below); it downloads nothing,
   and it goes once a Pocket engine is installed. A fresh install doesn't get
   it. A later update that finds no Pocket TTS posts #267's notification
-  instead, whose tap opens the Engines tab (#270). When an app later asks for
-  a language whose Pocket TTS isn't installed yet, the same notification
-  offers that language's download.
+  instead, whose tap opens the Engines tab (#270). Once a voice is chosen in
+  the upgrade's setup, an app asking for a language whose Pocket TTS isn't
+  installed yet gets the same notification offering that language's
+  download; until then the "major update" notification stays (#287).
 - **An upgrade intro, then setup** (#268). On the first launch after the
   update from 1.3.x (or from the notification), one screen says what happened:
   some previously included speakers didn't agree to having their voices
   synthesized, and for others consent couldn't be confirmed, so the new
   engine comes with consented voices; a link opens a 2:30 YouTube video about the update. Continue leads into the app's setup: choose and
-  download the new engine (the update re-downloads a 1.3.x Pocket TTS), then
+  download the new engine (the update re-downloads a 1.3.x Pocket TTS; this
+  step can't be skipped, and Back returns to the intro), then
   pick a voice, which your default alias takes, keeping its name, speed,
   effect and app routes. The battery, notification and system-voice steps
   show only if one is still missing. Then "Update completed" says aliases on a

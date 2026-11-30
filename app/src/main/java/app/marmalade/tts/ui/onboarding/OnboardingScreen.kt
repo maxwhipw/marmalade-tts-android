@@ -112,7 +112,7 @@ import java.util.Locale
 //     ├── EnginePick step: working dots until vm.probeDone, then
 //     │    cards + "Install selected"                    → vm.installSelected()
 //     │    (+ "Skip" → vm.skipEngineInstall(): the voice step with a voice on
-//     │    disk, else on without one, #145)
+//     │    disk, else on without one, #145; not for an upgrader, #287)
 //     ├── Installing step: progress per engine
 //     │    │
 //     │    ├── all engines reached terminal state (Installed/Failed)
@@ -179,6 +179,7 @@ fun OnboardingScreen(
     val userLanguages by viewModel.userLanguages.collectAsStateWithLifecycle()
     val autoUpdateOnWifi by viewModel.autoUpdateOnWifi.collectAsStateWithLifecycle()
     val upgradeComplete by viewModel.upgradeComplete.collectAsStateWithLifecycle()
+    val offersSkip by viewModel.offersSkip.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     // An upgrader's setup ends here (#268): the host shows "Update completed".
@@ -237,9 +238,10 @@ fun OnboardingScreen(
                         onInstall = viewModel::installSelected,
                         // Installs nothing (the selection set pre-selects the
                         // recommended engines, so installSelected() here would
-                        // silently download them). Always offered (#145): an
-                        // offline first launch must still get into the app.
-                        onSkip = viewModel::skipEngineInstall,
+                        // silently download them). Offered to a new user (#145:
+                        // an offline first launch must still get into the app),
+                        // never to an upgrader (#287: Back returns to the intro).
+                        onSkip = if (offersSkip) viewModel::skipEngineInstall else null,
                     )
                     OnboardingStep.Installing -> InstallingStep(
                         padding = padding,
@@ -266,7 +268,7 @@ fun OnboardingScreen(
                         onStopPreview = viewModel::stopPreview,
                         onUse = viewModel::useVoice,
                         onFinish = { viewModel.skipVoiceStep() },
-                        onSkip = viewModel::continueWithoutVoice,
+                        onSkip = if (offersSkip) viewModel::continueWithoutVoice else null,
                         onBack = viewModel::back,
                     )
                     OnboardingStep.BackgroundUnrestricted -> BackgroundUnrestrictedStep(
@@ -391,7 +393,8 @@ private fun EnginePickStep(
     autoUpdate: Boolean,
     onAutoUpdateChange: (Boolean) -> Unit,
     onInstall: () -> Unit,
-    onSkip: () -> Unit,
+    /** Null: no Skip (an upgrader, #287). */
+    onSkip: (() -> Unit)?,
 ) {
     Column(
         modifier = Modifier
@@ -519,8 +522,10 @@ private fun EnginePickStep(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onSkip) { Text(stringResource(R.string.onboarding_skip)) }
-            Spacer(Modifier.size(8.dp))
+            if (onSkip != null) {
+                TextButton(onClick = onSkip) { Text(stringResource(R.string.onboarding_skip)) }
+                Spacer(Modifier.size(8.dp))
+            }
             // Off while checking: the verdict still has to tick the
             // recommended engine, and Install now would fetch only part
             // of what the list will show. Skip stays on: it fetches

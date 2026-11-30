@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="grace_warning">Marmalade TTS 已更新。请在应用中安装新的 Pocket 语音：Kokoro 和 Kitten 即将被移除。</string>
+</resources>

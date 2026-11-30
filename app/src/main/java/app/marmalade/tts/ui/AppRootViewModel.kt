@@ -78,9 +78,15 @@ class AppRootViewModel internal constructor(
         viewModelScope.launch { settings.clearRetiredVoiceMoves() }
     }
 
-    /** "Update completed" → Next. */
+    /**
+     * "Update completed" → Next. Clears the voices-changed card's record too,
+     * as [upgradeVoiceChosen] does (#287, Max 2026-11-29): a safety net, so
+     * the card can't show to an upgrader who reached the end without choosing
+     * a voice ("Finish setup" on the voice step).
+     */
     fun finishUpgradeFlow() {
         _upgradeFlow.value = false
+        viewModelScope.launch { settings.clearRetiredVoiceMoves() }
     }
 
     val onboarded: Flow<Boolean> = settings.onboarded

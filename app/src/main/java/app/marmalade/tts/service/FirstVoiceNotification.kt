@@ -38,7 +38,9 @@ import java.util.Locale
  *
  * With no voice at all it says so ([R.string.first_voice_notification_offer]);
  * with one that isn't Pocket it asks to install the new engine to keep using
- * Marmalade (`strings_pocket_notice.xml`, a DRAFT for Max's sign-off).
+ * Marmalade (`strings_pocket_notice.xml`, a DRAFT for Max's sign-off). An
+ * app's request for a missing language posts [engineMissingFor]'s approved
+ * text (`strings_pocket_missing.xml`).
  */
 object FirstVoiceNotification {
 
@@ -140,7 +142,9 @@ object FirstVoiceNotification {
      * Pocket voice's engine is missing. [engineInstalled]: whether an
      * engine is installed; an installed one means the failure was something
      * else. Rate-limited ([mayPost]): one notification, not one per request.
-     * True when it was posted or updated.
+     * Nothing while the 1.4.0 upgrade intro is due ([AppUpgrade.introPending],
+     * #287, Max 2026-11-29): the upgrade notice stays until the user has been
+     * through the intro. True when it was posted or updated.
      */
     fun engineMissingFor(
         context: Context,
@@ -150,6 +154,10 @@ object FirstVoiceNotification {
     ): Boolean {
         if (!AppUpgrade.wasUpgraded(context.filesDir)) return false
         val engine = FirstVoice.pocketEngineFor(language) ?: return false
+        if (AppUpgrade.introPending(context.filesDir)) {
+            Log.i(TAG, "engine missing for $language: not posted, the upgrade intro is still due")
+            return false
+        }
         if (engineInstalled(engine.name) || !mayPost(engine.name, nowMs)) return false
         return post(context, engine, R.string.pocket_missing_title, R.string.pocket_missing_text).also { posted ->
             if (posted) lastMissing = engine.name to nowMs

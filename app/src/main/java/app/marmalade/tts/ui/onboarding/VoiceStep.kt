@@ -71,7 +71,8 @@ import app.marmalade.tts.ui.theme.depth
 //   row tap      → vm.pickVoice(id)       (doesn't stop a playing sample)
 //   speaker tap  → vm.togglePreview(…)    (hearing never picks)
 //   "Use Alba"   → vm.useVoice()          → the battery step
-//   "Skip"       → vm.continueWithoutVoice() (only when nothing can speak, #145)
+//   "Skip"       → vm.continueWithoutVoice() (only when nothing can speak, #145;
+//                  never for an upgrader, #287: Back leads to Retry)
 // -----------------------------------------------------------------------------
 
 /** Voices a section shows before "Show N more": the lead engine's, then the rest's. */
@@ -91,7 +92,8 @@ internal fun ChooseVoiceStep(
     onStopPreview: () -> Unit,
     onUse: () -> Unit,
     onFinish: () -> Unit,
-    onSkip: () -> Unit,
+    /** Null: no Skip, and no "Finish setup" while nothing can speak (an upgrader, #287). */
+    onSkip: (() -> Unit)?,
     onBack: () -> Unit,
 ) {
     // Probe the disk each time the step opens; a sample stops when it goes.
@@ -150,8 +152,10 @@ internal fun ChooseVoiceStep(
                 Spacer(Modifier.height(8.dp))
                 Row {
                     TextButton(onClick = onBack) { Text(stringResource(R.string.onboarding_back)) }
-                    Spacer(Modifier.width(8.dp))
-                    TextButton(onClick = onSkip) { Text(stringResource(R.string.onboarding_skip)) }
+                    if (onSkip != null) {
+                        Spacer(Modifier.width(8.dp))
+                        TextButton(onClick = onSkip) { Text(stringResource(R.string.onboarding_skip)) }
+                    }
                 }
             }
 
@@ -205,8 +209,9 @@ internal fun ChooseVoiceStep(
         }
         // An alias already existed when the step opened (sideloaded data, or
         // setup restarted after an alias was saved): move on without saving
-        // another.
-        if (aliasOnEntry) {
+        // another. An upgrader only once a voice can speak, or it would skip
+        // the engine's install (#287).
+        if (aliasOnEntry && (onSkip != null || !groups.isNullOrEmpty())) {
             TextButton(onClick = onFinish, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.onboarding_alias_finish_setup))
             }

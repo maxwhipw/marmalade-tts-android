@@ -137,14 +137,14 @@ class FirstVoiceNotificationTest {
         AppUpgrade.recordStart(files, 10040010, hadDatabase = true)
         assertTrue(FirstVoiceNotification.engineMissingFor(context, "deu", none, nowMs = 0))
         var posted = shadowOf(manager).allNotifications.single()
-        assertEquals("Marmalade needs the German voice", shadowOf(posted).contentTitle)
+        assertEquals("German voice not installed", shadowOf(posted).contentTitle)
         assertTrue(text(posted).contains("German"))
         // Rate-limited: the same engine again much later only; another one after a minute, updating the same notification.
         assertFalse(FirstVoiceNotification.engineMissingFor(context, "de", none, nowMs = 1_000))
         assertFalse(FirstVoiceNotification.engineMissingFor(context, "it", none, nowMs = 1_000))
         assertTrue(FirstVoiceNotification.engineMissingFor(context, "it", none, nowMs = FirstVoiceNotification.OTHER_ENGINE_MS))
         posted = shadowOf(manager).allNotifications.single()
-        assertEquals("Marmalade needs the Italian voice", shadowOf(posted).contentTitle)
+        assertEquals("Italian voice not installed", shadowOf(posted).contentTitle)
         assertTrue(FirstVoiceNotification.engineMissingFor(context, "it", none, nowMs = FirstVoiceNotification.OTHER_ENGINE_MS + FirstVoiceNotification.SAME_ENGINE_MS))
         FirstVoiceNotification.resetRateLimit()
         // Nothing to install: hidden Hindi and Chinese, a language no Pocket speaks, an engine that is installed.
@@ -157,6 +157,25 @@ class FirstVoiceNotificationTest {
         assertTrue(FirstVoiceNotification.postIfNeeded(context, installed = { false }, systemLanguage = "en"))
         assertFalse(FirstVoiceNotification.engineMissingFor(context, "eng", none, nowMs = System.currentTimeMillis() + 1_000))
         assertEquals("Marmalade needs a voice", shadowOf(shadowOf(manager).allNotifications.single()).contentTitle)
+    }
+
+    @Test
+    fun `while the upgrade intro is due, engine missing leaves the upgrade notice alone (#287)`() = kotlinx.coroutines.test.runTest {
+        FirstVoiceNotification.resetRateLimit()
+        val files = context.filesDir
+        val none = { _: String -> false }
+        java.io.File(files, AppUpgrade.VERSION_FILE).writeText("10030044")
+        AppUpgrade.recordStart(files, 10040000, hadDatabase = true)
+        assertTrue(AppUpgrade.introPending(files))
+        assertTrue(FirstVoiceNotification.postAfterUpgrade(context) { emptySet() })
+
+        assertFalse(FirstVoiceNotification.engineMissingFor(context, "deu", none, nowMs = 0))
+        assertEquals("Marmalade TTS major update", shadowOf(shadowOf(manager).allNotifications.single()).contentTitle)
+
+        // Through the intro (a voice chosen): it posts as before, replacing the notice.
+        AppUpgrade.clearIntro(files)
+        assertTrue(FirstVoiceNotification.engineMissingFor(context, "deu", none, nowMs = 0))
+        assertTrue(shadowOf(shadowOf(manager).allNotifications.single()).contentTitle.contains("German"))
     }
 
     @Test
