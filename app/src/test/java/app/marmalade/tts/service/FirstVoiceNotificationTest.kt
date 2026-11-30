@@ -160,6 +160,25 @@ class FirstVoiceNotificationTest {
     }
 
     @Test
+    fun `while the upgrade intro is due, engine missing leaves the upgrade notice alone (#287)`() = kotlinx.coroutines.test.runTest {
+        FirstVoiceNotification.resetRateLimit()
+        val files = context.filesDir
+        val none = { _: String -> false }
+        java.io.File(files, AppUpgrade.VERSION_FILE).writeText("10030044")
+        AppUpgrade.recordStart(files, 10040000, hadDatabase = true)
+        assertTrue(AppUpgrade.introPending(files))
+        assertTrue(FirstVoiceNotification.postAfterUpgrade(context) { emptySet() })
+
+        assertFalse(FirstVoiceNotification.engineMissingFor(context, "deu", none, nowMs = 0))
+        assertEquals("Marmalade TTS major update", shadowOf(shadowOf(manager).allNotifications.single()).contentTitle)
+
+        // Through the intro (a voice chosen): it posts as before, replacing the notice.
+        AppUpgrade.clearIntro(files)
+        assertTrue(FirstVoiceNotification.engineMissingFor(context, "deu", none, nowMs = 0))
+        assertTrue(shadowOf(shadowOf(manager).allNotifications.single()).contentTitle.contains("German"))
+    }
+
+    @Test
     fun `installing a Pocket engine takes it down, another engine doesn't`() {
         FirstVoiceNotification.postIfNeeded(context, installed = { false }, systemLanguage = "en")
         FirstVoiceNotification.cancelForInstalled(context, VoicePackCatalog.VITS_MARMALADE_ENGINE)

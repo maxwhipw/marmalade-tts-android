@@ -759,7 +759,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   language's own Pocket (`FirstVoice.pocketEngineFor`: never English in its
   place, nothing for hidden hi/zh or a language Pocket doesn't speak), the
   same notification id, updated, rate-limited (same engine 6 h, another
-  1 min; in memory; the upgrade notice counts). System TTS calls it from
+  1 min; in memory; the upgrade notice counts), and nothing at all while
+  the 1.4.0 upgrade intro is due (`AppUpgrade.introPending`, #287: the
+  upgrade notice stays until the user has been through the intro). System TTS calls it from
   `onIsLanguageAvailable` (unsupported: setLanguage only queries such a language),
   "no voice installed", and a Pocket voice whose engine isn't installed.
   The notification names `FirstVoice.engineFor(system language)` (Pocket
@@ -3258,8 +3260,8 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   - **Engine missing.** After the update, an app asking for a language whose
     Pocket isn't installed gets `FirstVoiceNotification.engineMissingFor`
     (same notification id, rate-limited), whose tap opens the Engines tab.
-    Open (#286): while the intro is due it can replace the upgrade notice,
-    and its text is an English-only draft.
+    While the intro is due it posts nothing (#287), so it never replaces
+    the upgrade notice before the user has been through the intro.
   - **Not in the flow:** no What's new pop-up in 1.4.0 (#273); the
     per-engine Configure screen stays as it is (its switches move to Settings
     in 1.4.1, #130).

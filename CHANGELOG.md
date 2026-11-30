@@ -43,9 +43,10 @@ research into consented Chinese voices.
   included. Tapping it opens the upgrade intro (below); it downloads nothing,
   and it goes once a Pocket engine is installed. A fresh install doesn't get
   it. A later update that finds no Pocket TTS posts #267's notification
-  instead, whose tap opens the Engines tab (#270). When an app later asks for
-  a language whose Pocket TTS isn't installed yet, the same notification
-  offers that language's download.
+  instead, whose tap opens the Engines tab (#270). Once a voice is chosen in
+  the upgrade's setup, an app asking for a language whose Pocket TTS isn't
+  installed yet gets the same notification offering that language's
+  download; until then the "major update" notification stays (#287).
 - **An upgrade intro, then setup** (#268). On the first launch after the
   update from 1.3.x (or from the notification), one screen says what happened:
   some previously included speakers didn't agree to having their voices
