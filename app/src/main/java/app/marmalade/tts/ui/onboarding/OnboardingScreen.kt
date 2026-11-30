@@ -274,7 +274,7 @@ fun OnboardingScreen(
                         onStopPreview = viewModel::stopPreview,
                         onUse = viewModel::useVoice,
                         onFinish = { viewModel.skipVoiceStep() },
-                        onSkip = if (offersSkip) viewModel::continueWithoutVoice else null,
+                        onSkip = viewModel::continueWithoutVoice,
                         onBack = viewModel::back,
                     )
                     OnboardingStep.BackgroundUnrestricted -> BackgroundUnrestrictedStep(
