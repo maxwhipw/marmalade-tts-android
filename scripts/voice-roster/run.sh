@@ -3,10 +3,13 @@
 # from a checkout of main; the heavy steps run on the heavy-work box over ssh.
 # Clear the run with the heavy-work box's gatekeeper first (say how many renders `--dry-run` reports).
 #
-#   scripts/voice-roster/run.sh [--dry-run] [--voices k1,k2] [--steps "setup render score export"]
+#   scripts/voice-roster/run.sh [--dry-run] [--voices k1,k2] [--steps "setup render score export gains"]
+#                               [--target <LUFS>]
 #
 # Hub:    plan.json (plan.py), then the lab page (page.py) into the main checkout's docs/design,
-#         and Pocket's gain table (gains.py, #228) into this checkout.
+#         and Pocket's gain table (gains.py table, #228) into this checkout.
+# Box:    renders, scores, the export, and the gains solved after the app's chain (gains.py solve, #285) at
+#         gains.TARGET_LUFS, or --target's level.
 # Remote: WORK (scratch; the archives, unpacked downloads, venv) and CACHE (renders and scores:
 #         keep it, it is what makes a rerun render only new pairs).
 set -euo pipefail
@@ -18,17 +21,20 @@ CACHE=${VOICE_ROSTER_CACHE:-build/tts/voice-roster-cache}
 LOCAL=${VOICE_ROSTER_LOCAL:-$HOME/.cache/voice-roster}
 LAB=${VOICE_ROSTER_LAB:-$HOME/coding/data-curator/labs/voice-curation}
 BUNDLES=${VOICE_ROSTER_BUNDLES:-$HOME/coding/scratch/c203/release:$HOME/coding/scratch/c219/bundles:$HOME/coding/scratch/c187/release}
-STEPS="setup render score export"
-DRY=0; VOICES=()
+STEPS="setup render score export gains"
+DRY=0; VOICES=(); TARGET=()
 while [ $# -gt 0 ]; do
   case $1 in
     --dry-run) DRY=1 ;;
     --voices) VOICES=(--voices "$2"); shift ;;
     --steps) STEPS=$2; shift ;;
+    --target) TARGET=(--target "$2"); shift ;;
     *) echo "unknown option $1"; exit 2 ;;
   esac
   shift
 done
+# A pilot (--voices) measures only some voices, so it leaves the gains alone.
+[ ${#VOICES[@]} = 0 ] || STEPS=${STEPS//gains/}
 mkdir -p "$LOCAL"
 python3 "$HERE/plan.py" --out "$LOCAL/plan.json" "${VOICES[@]}"
 
@@ -61,7 +67,7 @@ done ;;
 esac
 
 # Detached on the box (setsid + nohup), so a dropped ssh doesn't stop a long run; this waits for it.
-ssh "$HOST" "cd && rm -f '$WORK/run.pid' && setsid -f bash '$WORK/scripts/voice-roster/remote.sh' '$WORK' '$CACHE' $STEPS \
+ssh "$HOST" "cd && rm -f '$WORK/run.pid' && VOICE_ROSTER_TARGET='${TARGET[1]:-}' setsid -f bash '$WORK/scripts/voice-roster/remote.sh' '$WORK' '$CACHE' $STEPS \
   > '$WORK/run.log' 2>&1 < /dev/null"
 until ssh "$HOST" "test -s '$WORK/run.pid'"; do sleep 2; done
 echo "running on $HOST; log: $WORK/run.log"
@@ -69,15 +75,17 @@ while ssh "$HOST" "kill -0 \$(cat '$WORK/run.pid') 2>/dev/null"; do sleep 60; do
 ssh "$HOST" "tail -n 25 '$WORK/run.log'; grep -q '^voice-roster: done$' '$WORK/run.log'" || { echo "remote run failed"; exit 1; }
 
 # Results and audio back to the lab folder (the page and its audio are gitignored).
-case " $STEPS " in *" export "*) ;; *) exit 0 ;; esac
 mkdir -p "$LAB/voice-roster-lab"
-rsync -a --delete "$HOST:$WORK/out/audio/" "$LAB/voice-roster-lab/audio/"
-rsync -a "$HOST:$WORK/out/results.json" "$HOST:$WORK/out/loudness.json" "$LAB/voice-roster-lab/"
-python3 "$HERE/page.py" "$LAB/voice-roster-lab/results.json" "$LAB/voice-roster-lab.html"
+case " $STEPS " in *" export "*)
+  rsync -a --delete "$HOST:$WORK/out/audio/" "$LAB/voice-roster-lab/audio/"
+  rsync -a "$HOST:$WORK/out/results.json" "$HOST:$WORK/out/loudness.json" "$LAB/voice-roster-lab/"
+  python3 "$HERE/page.py" "$LAB/voice-roster-lab/results.json" "$LAB/voice-roster-lab.html" ;;
+esac
 
-# Pocket's output gain per voice x engine (#228), into this checkout's Kotlin: commit the change.
-# A pilot (--voices) measures only some voices, so it leaves the table alone.
-if [ ${#VOICES[@]} = 0 ]; then
-  python3 "$HERE/gains.py" --results "$LAB/voice-roster-lab/results.json" --loudness "$LAB/voice-roster-lab/loudness.json"
-  git -C "$ROOT" status --short -- app/src/main/java/app/marmalade/tts/engine/pocket/PocketVoiceGainData.kt
-fi
+# Pocket's output gain per voice x engine (#228, #285), into this checkout's Kotlin: commit the change.
+case " $STEPS " in *" gains "*)
+  rsync -a "$HOST:$WORK/out/results.json" "$HOST:$WORK/out/loudness.json" "$HOST:$WORK/out/solved.json" "$LAB/voice-roster-lab/"
+  python3 "$HERE/gains.py" table --results "$LAB/voice-roster-lab/results.json" \
+    --loudness "$LAB/voice-roster-lab/loudness.json" --solved "$LAB/voice-roster-lab/solved.json" "${TARGET[@]}"
+  git -C "$ROOT" status --short -- app/src/main/java/app/marmalade/tts/engine/pocket/PocketVoiceGainData.kt ;;
+esac

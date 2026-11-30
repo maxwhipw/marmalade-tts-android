@@ -71,39 +71,56 @@ sha256 plus the encoder archive's), the engine archive's sha256, the exact model
 temperature and `cache.RENDERER_VERSION`: bump that when `render.py` changes what it produces. A
 transcript or embedding is keyed by its model and the audio's key.
 
-## Pocket's output gain (#228, #233)
+## Pocket's output gain (#228, #233, #285)
 
 A Pocket clone copies its reference recording's level, so before #228 voices differed by 10–17 LU
 on most engines. `gains.py` (the last step of a full `run.sh`) writes
 `app/src/main/java/app/marmalade/tts/engine/pocket/PocketVoiceGainData.kt`: per engine and voice a
-gain in dB that brings the voice to **−14 LUFS** (#233: YouTube's and Spotify's playback level, which Max
-picked by ear over −16; #228 used −23, too quiet next to other apps), at most +24 dB, rounded down to 0.1 dB. `PocketPcm` applies it to every sample, then the
-app's look-ahead limiter (`PocketLimiter`, −1.5 dB on a 4× oversampled peak estimate) keeps the true
-peak under −1 dBTP.
+gain in dB, **solved so the voice's output after the app's whole chain** (gain, EQ, `PocketLimiter`,
+PCM16, through `pocketpcm.py`'s exact port) **measures at `gains.TARGET_LUFS`** within 0.1 LU: the median
+of its 3 takes, each its own request. 0.1 dB steps, at most +24 dB. `PocketPcm` applies the gain to every
+sample, then the app's look-ahead limiter (`PocketLimiter`, −1.5 dB on a 4× oversampled peak estimate) keeps
+the true peak under −1 dBTP.
+
+**Changing the level:** `TARGET_LUFS` in `gains.py` is the one place it is set (Max picks it by ear, #285), or
+`run.sh --target <LUFS>` for one run; the generated Kotlin's header says which target it was solved at. A new
+target needs a new solve (no renders): `run.sh --steps gains [--target T]`.
+
+Before #285 the gain brought each render to −14 LUFS *before* the limiter (#233), so the limiter took 0–4 LU
+off some voices and the output spread 2.7 LU across the offered pairs (median −15.3). Solved after it, the
+offered pairs land within 0.1 LU of each other.
+
+Two steps, because the solve needs the render cache and the table needs this checkout:
+- `gains.py solve` (heavy-work box, the roster venv; `remote.sh`'s `gains` step) runs every pair with a whole
+  measurement through pocketpcm, starting from #233's gain and stepping by secant until the output measures at
+  the target (a few measurements per pair), and writes `solved.json` (the target, `loudness.json`'s sha256 and
+  the limiter's settings with it).
+- `gains.py table` (hub) writes the Kotlin from `solved.json`, and refuses one solved at another target, from
+  another `loudness.json` or with another limiter.
+
 A voice with an EQ (`PocketVoiceEq.kt`, mirrored in `pocketpcm.VOICE_EQ`; #237: Thorsten on German Pocket,
 a +3.5 dB high shelf from 3 kHz) gets it between the gain and the limiter. The plan carries the table
 (`voice_eq`), `export.py` measures those pairs' loudness through the shelf (`loudness.json` records it as
 `eq`), and `gains.py` refuses measurements made with another EQ than the app's: after an EQ change, rerun
-`run.sh --steps export` (no renders) and `gains.py`.
-`pocketpcm.py` is an exact port of that stage; `limited.py` measures the cached renders through it
-on the heavy-work box (with the roster venv) and reports per engine the offered pairs' LUFS spread,
-pairs over −1 dBTP (must be 0), the limiter's peak cut and how hard it works (the share of each take
-turned down by more than 0.1, 1, 3 and 6 dB, and the loudness it takes away), with the hardest-limited
-pairs: the voices to listen to for squash or pumping (`--target -16` measures another level):
+`run.sh --steps "export gains"` (no renders).
+`limited.py` measures the cached renders through pocketpcm with `solved.json`'s gains on the heavy-work box
+and reports per engine the offered pairs' LUFS spread, pairs over −1 dBTP (must be 0), the limiter's peak cut
+and how hard it works (the share of each take turned down by more than 0.1, 1, 3 and 6 dB, and `lu_cut`, the
+loudness it takes away), with the hardest-limited pairs: the voices to listen to for squash or pumping:
 
 ```bash
 venv/bin/python scripts/voice-roster/limited.py --results out/results.json --loudness out/loudness.json \
-  --cache ~/build/tts/voice-roster-cache --out limited.json --workers 4
+  --solved out/solved.json --cache ~/build/tts/voice-roster-cache --out limited.json --workers 4
 ```
 Per voice × engine, not per voice: Spanish and Portuguese carry little of the clip's level, so one
 gain per voice would widen their spread (4.4 → 9.7 LU, 4.6 → 12.3 LU).
 
-The renders are measured **without** the gain, so a rerun derives the same table from the same
+The renders are stored **without** the gain, so a rerun derives the same table from the same
 renders. Commit the regenerated file. `gains.py` refuses measurements made on other latents or
 downloads than the checkout ships, and `PocketVoiceGainTest` fails the unit tests until the table
-matches them: **after any latent, download or voice change, rerun `run.sh`** (a full run, not
-`--voices`). By hand: `gains.py --results <lab>/results.json --loudness <lab>/loudness.json`. It
-prints each engine's spread before and after.
+matches them: **after any latent, download, voice, EQ or limiter change, rerun `run.sh`** (a full run, not
+`--voices`). By hand: `gains.py solve` on the box, then `gains.py table --results <lab>/results.json
+--loudness <lab>/loudness.json --solved <lab>/solved.json`. It prints each engine's spread before and after.
 
 Pocket's audition samples (`scripts/voice-samples/`, #204) are rendered through the app, so
 re-render them after the table changes, or their level won't match the voice's live speech.
@@ -281,7 +298,7 @@ never commit them or the transcripts.
 - `score.py`: ASR, speaker embeddings and loudness (heavy-work box).
 - `metrics.py`, `loudness.py`, `export.py`: per-take and per-pair numbers into `results.json` and
   `loudness.json`, Opus audio.
-- `gains.py`: Pocket's output gain table (#228) from `loudness.json`.
+- `gains.py`: Pocket's output gain table (#228), solved after the app's chain (#285): `solve` on the box, `table` on the hub.
 - `temperatures.py`: each voice's locked temperature (#232) from Max's picks in the shortlist lab
   (`--picks ~/labs/_state/shortlist-lab.json`); runs on the hub, standard library only.
 - `page.py`: the lab page. `run.sh` / `remote.sh`: the two halves of a run.
