@@ -50,10 +50,14 @@ import java.io.File
  * installed at all: then picking a voice can't help and engine-missing's
  * Engines tab can.
  *
- * **"<primary> is speaking for <alias>" (#302C, Max 2026-12-01).** An app's
- * alias that can't speak falls back to the primary alias when the primary
- * can ([MarmaladeTtsService.SynthParams.fellBack]). That posts a silent
- * notice ([FELL_BACK_ID]: no sound, no vibration, no heads-up) naming both,
+ * **"<stand-in> is speaking for <alias>" (#302C, #302E, Max 2026-12-01).**
+ * A system-TTS request whose alias can't speak (an app's alias or the
+ * primary) gets a stand-in ([MarmaladeTtsService.SynthParams.fellBack]):
+ * the primary when it works and speaks the request's language, else the
+ * default voice of an installed engine that speaks it, else the working
+ * primary in any language. That posts a silent notice ([FELL_BACK_ID]: no
+ * sound, no vibration, no heads-up) naming both (a stand-in voice by its
+ * display name),
  * at most once every [FELL_BACK_INTERVAL_MS] whichever alias it names
  * ([FELL_BACK_FILE] keeps the last time across restarts), one at a time.
  * Its tap opens the alias in the editor. Screen-reader users get the same
@@ -86,8 +90,12 @@ object SpeechNotices {
         data class SpokeInstead(val fellBack: FellBack) : Notice
     }
 
-    /** An app's alias [from] can't speak, so the primary alias [to] spoke for it (#302C). */
-    data class FellBack(val from: VoiceAlias, val to: VoiceAlias)
+    /**
+     * The alias [from] can't speak, so a stand-in spoke for it (#302C,
+     * #302E): [to] is its name, an alias's (the primary, or [from]'s offline
+     * fallback alias) or a voice's display name (an engine's default voice).
+     */
+    data class FellBack(val from: VoiceAlias, val to: String)
 
     /** The phone's state at one speech attempt, as far as [decide] needs it. */
     data class Attempt(
@@ -103,7 +111,7 @@ object SpeechNotices {
         val emptyNoticeFor: String? = null,
         /** A screen-reader user was already shown [emptyAlias]'s notice ([TOLD_FILE]). */
         val toldScreenReader: Boolean = false,
-        /** The primary spoke for an app's alias that can't (#302C). */
+        /** A stand-in spoke for an alias that can't (#302C, #302E). */
         val fellBack: FellBack? = null,
         /** [FELL_BACK_INTERVAL_MS] has passed since the last silent notice (or there was none). */
         val fellBackDue: Boolean = true,
@@ -194,7 +202,7 @@ object SpeechNotices {
             }
             is Notice.SpokeInstead -> postSpokeInstead(context, notice.fellBack).also { posted ->
                 if (posted) runCatching { File(context.filesDir, FELL_BACK_FILE).writeText(nowMs.toString()) }
-                Log.i(TAG, "speech attempt: ${notice.fellBack.to.id} spoke for ${notice.fellBack.from.id}, silent notice posted=$posted")
+                Log.i(TAG, "speech attempt: ${notice.fellBack.to} spoke for ${notice.fellBack.from.id}, silent notice posted=$posted")
             }
         }
     }
@@ -248,8 +256,8 @@ object SpeechNotices {
             context,
             FELL_BACK_ID,
             fellBack.from,
-            context.getString(R.string.alias_fell_back_notice_title, fellBack.from.name, fellBack.to.name),
-            context.getString(R.string.alias_fell_back_notice_text, fellBack.from.name, fellBack.to.name),
+            context.getString(R.string.alias_fell_back_notice_title, fellBack.from.name, fellBack.to),
+            context.getString(R.string.alias_fell_back_notice_text, fellBack.from.name, fellBack.to),
             silent = true,
         )
 

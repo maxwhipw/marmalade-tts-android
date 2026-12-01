@@ -204,10 +204,13 @@ its entry here in the same change.
   speak as Siwis, are not empty. An empty alias is marked (a note on its
   card and in its editor, a dot on the Aliases tab), is never made primary,
   and system TTS won't load its voice for another app. #288's "voice
-  missing" after an import is the same state. An app routed to one speaks
-  with the primary when the primary can (#302C, a *fall-back*, with a silent
-  notice at most every 6 h); otherwise its requests fail and post "<alias>
-  has no voice" (#302B).
+  missing" after an import is the same state. A system-TTS request routed
+  to one (an app's alias or the primary) is spoken by a *stand-in* (#302C,
+  #302E, a *fall-back*, with a silent notice at most every 6 h): the
+  primary if it works and speaks the request's language, else an installed
+  engine's default voice of that language, else the working primary in any
+  language. With none, the request fails and posts "<alias> has no voice"
+  (#302B).
 - **Speech attempt** (#302). A system-TTS synthesis request with text, from
   another app. What makes the speech notices come back: the upgrade notice
   while the upgrade intro is due, "<alias> has no voice", and the silent

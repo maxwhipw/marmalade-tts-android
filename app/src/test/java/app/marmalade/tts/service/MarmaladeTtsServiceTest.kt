@@ -726,7 +726,7 @@ class MarmaladeTtsServiceTest {
         installRoutes(greta, alba)
         val params = service.resolveSynthParams(fromCaller())
         assertEquals(englishDefault, params.voiceId)
-        assertEquals(SpeechNotices.FellBack(greta, alba), params.fellBack)
+        assertEquals(SpeechNotices.FellBack(greta, alba.name), params.fellBack)
         assertNull(params.emptyAlias)
     }
 
@@ -753,6 +753,223 @@ class MarmaladeTtsServiceTest {
         assertEquals(ramone, params.voiceId)
         assertNull(params.fellBack)
         assertNull(params.emptyAlias)
+    }
+
+    // -- #305 L2/L3: a stop before synthesis starts, a failure before the try --
+
+    /** #305 L2: a stop while the engine's residency is being set up (it can wait on a release) cancels the request. */
+    @Test
+    fun aStopDuringBeginSynthCancelsTheRequest() {
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        var stopped = false
+        setField(service, "residency", EngineResidency(
+            releasers = emptyMap(),
+            keepaliveMode = { KeepaliveMode.Off },
+            clock = { if (!stopped) { stopped = true; service.onStop() }; 0L },
+        ))
+        val callback = FakeSynthesisCallback()
+
+        service.onSynthesizeText(newRequestWithVoice("hello", ramone), callback)
+
+        assertTrue(stopped)
+        assertTrue(fakeEngine.calls.isEmpty())
+        assertTrue(callback.events.none { it is FakeSynthesisCallback.Event.AudioAvailable })
+        assertEquals(FakeSynthesisCallback.Event.Done, callback.events.last())
+    }
+
+    /** #305 L2: a stop while the request is still resolving its voice (before synthJob exists) cancels it too. */
+    @Test
+    fun aStopDuringVoiceResolutionCancelsTheRequest() {
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        installPocketPrimary()
+        var stopped = false
+        setField(service, "effectResolver", object : EffectResolver {
+            override suspend fun blocksFor(effectId: String?): List<EffectBlock> {
+                stopped = true
+                service.onStop()
+                return emptyList()
+            }
+        })
+        val callback = FakeSynthesisCallback()
+
+        service.onSynthesizeText(SynthesisRequest("hello", Bundle()), callback)
+
+        assertTrue(stopped)
+        assertTrue(fakeEngine.calls.isEmpty())
+        assertEquals(FakeSynthesisCallback.Event.Done, callback.events.last())
+    }
+
+    /** #305 L2: a stop of the last request doesn't cancel the next one. */
+    @Test
+    fun aStopOfTheLastRequestDoesNotCancelTheNext() {
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        service.onStop()
+
+        service.onSynthesizeText(newRequestWithVoice("hello", ramone), FakeSynthesisCallback())
+
+        assertEquals(1, fakeEngine.calls.size)
+    }
+
+    /** #305 L3: a failure while resolving the voice (a DB read) fails the request instead of crashing. */
+    @Test
+    fun aFailureBeforeSynthesisFailsTheRequest() {
+        installPocketPrimary()
+        setField(service, "effectResolver", object : EffectResolver {
+            override suspend fun blocksFor(effectId: String?): List<EffectBlock> =
+                throw android.database.sqlite.SQLiteException("disk I/O error")
+        })
+        val callback = FakeSynthesisCallback()
+
+        service.onSynthesizeText(SynthesisRequest("hello", Bundle()), callback)
+
+        assertTrue(callback.events.any { it is FakeSynthesisCallback.Event.Error })
+        assertEquals(FakeSynthesisCallback.Event.Done, callback.events.last())
+        assertTrue(fakeEngine.calls.isEmpty())
+    }
+
+    // -- #302E: who stands in for an alias that can't speak ------------------
+
+    /** A request from the routed app ([installRoutes]) in [language] (ISO-639-3, as the framework sends it). */
+    private fun fromCallerIn(language: String, country: String = ""): SynthesisRequest =
+        fromCaller().also { setLanguage(it, language, country) }
+
+    private val germanDefault get() = PocketLanguages.GERMAN.defaultVoiceId
+
+    /** Step 1: the primary works and speaks the request's language. */
+    @Test
+    fun standIn_step1_thePrimaryWhenItSpeaksTheLanguage() {
+        val greta = alias("greta", hindiVoice)
+        val alba = alias("alba", englishDefault)
+        installPocket(PocketLanguages.GERMAN.engine)
+        installRoutes(greta, alba)
+        val params = service.resolveSynthParams(fromCallerIn("eng", "USA"))
+        assertEquals(englishDefault, params.voiceId)
+        assertEquals(SpeechNotices.FellBack(greta, "alba"), params.fellBack)
+    }
+
+    /** Step 2: the primary doesn't speak the language, an installed engine's default voice does, with the alias's speed. */
+    @Test
+    fun standIn_step2_anInstalledEnginesDefaultVoiceOfTheLanguage() {
+        val greta = alias("greta", hindiVoice).copy(speed = 1.3f)
+        installPocket(PocketLanguages.GERMAN.engine)
+        installRoutes(greta, alias("alba", englishDefault))
+        val params = service.resolveSynthParams(fromCallerIn("deu", "DEU"))
+        assertEquals(germanDefault, params.voiceId)
+        assertEquals(1.3f, params.speed)
+        val name = fakeDao.rows.getValue(germanDefault).displayName
+        assertEquals(SpeechNotices.FellBack(greta, name), params.fellBack)
+        assertNull(params.emptyAlias)
+    }
+
+    /** Step 3: no engine speaks the language; the working primary speaks it anyway (an accent beats silence). */
+    @Test
+    fun standIn_step3_thePrimaryInAnyLanguage() {
+        val greta = alias("greta", hindiVoice)
+        installRoutes(greta, alias("alba", englishDefault))
+        val params = service.resolveSynthParams(fromCallerIn("deu", "DEU"))
+        assertEquals(englishDefault, params.voiceId)
+        assertEquals(SpeechNotices.FellBack(greta, "alba"), params.fellBack)
+    }
+
+    /** Step 4: nothing stands in; the alias speaks, fails and is named for "has no voice". */
+    @Test
+    fun standIn_step4_noneAndTheRequestFails() {
+        val greta = alias("greta", hindiVoice)
+        installRoutes(greta, null)
+        val params = service.resolveSynthParams(fromCallerIn("deu", "DEU"))
+        assertEquals(greta, params.emptyAlias)
+        assertNull(params.fellBack)
+    }
+
+    /** The primary itself can't speak: no alias stands in for it, an engine's default voice of the language does. */
+    @Test
+    fun standIn_forAnEmptyPrimary_anEnginesDefaultVoice_andTheSilentNotice() {
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        val shade = org.robolectric.Shadows.shadowOf(ctx.getSystemService(android.app.NotificationManager::class.java))
+        val german = "${PocketLanguages.GERMAN.engine}:${app.marmalade.tts.data.SharedVoices.forEngine(PocketLanguages.GERMAN.engine).first().key}"
+        installPrimary(engine = PocketLanguages.GERMAN.engine, voiceId = german, phonemizationLanguage = null)
+        fakeEngine.nextPcm = ShortArray(1024)
+
+        service.onSynthesizeText(newRequestWithLanguage("hello", "eng", "USA"), FakeSynthesisCallback())
+
+        assertEquals(englishDefault, fakeEngine.calls.single().second)
+        val name = fakeDao.rows.getValue(englishDefault).displayName
+        assertEquals("$name is speaking for primary", org.robolectric.Shadows.shadowOf(shade.allNotifications.single()).contentTitle)
+    }
+
+    /**
+     * #304 review H1: a TalkBack user whose 1.3.x primary is on English
+     * Pocket (its old download can't speak until updated) and whose grace
+     * period kept Kitten's Bella hears Bella, with the grace warning first,
+     * instead of silence.
+     */
+    @Test
+    fun standIn_h1_aGraceUsersKeptBellaSpeaksForAPrimaryOnAnOldEnglishPocket() {
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        val bella = KittenDirectVoiceCatalog.voiceId("Bella")
+        try {
+            // The 1.3.x English Pocket download: no speaker projection, so it can't speak.
+            java.io.File(ctx.filesDir, "engines/${PocketVoiceCatalog.ENGINE}/${PocketVoiceLatents.PROJECTION}").delete()
+            java.io.File(ctx.filesDir, "engines/${KittenDirectVoiceCatalog.ENGINE}").mkdirs()
+            app.marmalade.tts.data.ScreenReaderGrace.write(ctx.filesDir, setOf(bella))
+            val kitten = RecordingEngine(KittenDirectVoiceCatalog.ENGINE)
+            val warning = app.marmalade.tts.engine.GraceWarning(
+                filesDir = ctx.filesDir,
+                textFor = { app.marmalade.tts.engine.GraceWarning.WarningText("please install the new engine", null) },
+                inCall = { false },
+                screenReaders = { emptySet() },
+                textLanguage = { "en" },
+            )
+            register(warning.wrap(kitten))
+            fakeDao.rows += KittenDirectVoiceCatalog.voices.associateBy { it.id }
+            installPocketPrimary()
+
+            val request = newRequestWithLanguage("hello", "eng", "USA")
+            assertEquals(bella, service.resolveSynthParams(request).voiceId)
+            service.onSynthesizeText(request, FakeSynthesisCallback())
+
+            // The grace warning plays first, as when Bella speaks directly, then the speech.
+            assertEquals("please install the new engine", kitten.texts.first())
+            assertEquals(2, kitten.texts.size)
+            assertTrue(kitten.texts[1].startsWith("hello"))
+            assertTrue(kitten.voices.all { it == bella })
+            assertTrue(fakeEngine.calls.isEmpty())
+            // The silent notice names the stand-in voice by its display name.
+            val shade = org.robolectric.Shadows.shadowOf(ctx.getSystemService(android.app.NotificationManager::class.java))
+            assertEquals("Bella is speaking for primary", org.robolectric.Shadows.shadowOf(shade.allNotifications.single()).contentTitle)
+        } finally {
+            java.io.File(ctx.filesDir, app.marmalade.tts.data.ScreenReaderGrace.STATE_FILE).delete()
+            java.io.File(ctx.filesDir, app.marmalade.tts.engine.GraceWarning.HEARD_FILE).delete()
+        }
+    }
+
+    /** Step 2's order and gates, on [MarmaladeTtsService.languageStandIn] itself. */
+    @Test
+    fun languageStandIn_prefersTheOldVoicesEngine_thenCatalogOrder_andKeepsToOfferedEngines() {
+        val english = PocketVoiceCatalog.voices
+        val kittenBella = KittenDirectVoiceCatalog.voices.first { it.id == KittenDirectVoiceCatalog.voiceId("Bella") }
+        val advertised = english + kittenBella
+        fun pick(prefer: List<String>, flavor: String = "fdroid", rows: List<VoiceMeta> = advertised, speaks: (String) -> Boolean = { true }) =
+            MarmaladeTtsService.languageStandIn("eng", "USA", rows, prefer, speaks, flavor)?.id
+        // Catalog order: English Pocket first, its default voice (Alba).
+        assertEquals(englishDefault, pick(emptyList()))
+        // The old voice's engine first: a grace user's Kitten.
+        assertEquals(kittenBella.id, pick(listOf(KittenDirectVoiceCatalog.ENGINE)))
+        // An engine whose voices can't speak is skipped.
+        assertEquals(kittenBella.id, pick(emptyList(), speaks = { !it.startsWith(PocketVoiceCatalog.ENGINE) }))
+        // A hidden language's engine is never a stand-in, even preferred: Pocket Hindi.
+        val hindi = PocketLanguages.HINDI
+        val hindiRow = VoiceMeta(id = hindi.defaultVoiceId, engine = hindi.engine, displayName = "x", languageCode = "hi-IN", sampleRate = 24_000, gender = null)
+        assertNull(MarmaladeTtsService.languageStandIn("hin", "IND", listOf(hindiRow), listOf(hindi.engine), { true }, "fdroid"))
+        // Cloud voices are no installed engine.
+        val cloudRow = VoiceMeta(id = CloudApiVoiceCatalog.voiceId("openai", "tts-1", "alloy"), engine = CloudApiVoiceCatalog.ENGINE, displayName = "Alloy", languageCode = "en-US", sampleRate = 24_000, gender = null)
+        assertNull(pick(listOf(CloudApiVoiceCatalog.ENGINE), rows = listOf(cloudRow)))
+        // Play: an F-Droid-only engine is never one, even preferred.
+        val fdroidOnly = app.marmalade.tts.install.EngineCatalog.all.firstOrNull { it.fdroidOnly }
+        if (fdroidOnly != null) {
+            val row = VoiceMeta(id = "${fdroidOnly.name}:x", engine = fdroidOnly.name, displayName = "x", languageCode = "en-US", sampleRate = 24_000, gender = null)
+            assertNull(pick(listOf(fdroidOnly.name), flavor = "play", rows = listOf(row)))
+        }
     }
 
     /** #302C end to end: the primary speaks and the silent notice names both aliases. */
@@ -2621,6 +2838,42 @@ internal class FakeCloudEngine : TtsEngine {
     ): Flow<SynthAudio> = kotlinx.coroutines.flow.flow {
         emit(synthesize(text, voiceId, speed, phonemizationLanguage, sentencePauseMs))
         failAfterFirstChunk?.let { throw it }
+    }
+
+    override fun release() = Unit
+}
+
+/** An on-device engine that records what it was asked to speak and answers with audio (#302E's grace tests). */
+internal class RecordingEngine(override val engineName: String) : TtsEngine {
+    val texts = mutableListOf<String>()
+    val voices = mutableListOf<String>()
+    override val sampleRate: Int = 24_000
+    override fun isInstalled(): Boolean = true
+    override fun isLoaded(): Boolean = true
+    override fun ensureModelLoaded() = Unit
+    override suspend fun synthesize(
+        text: String,
+        voiceId: String,
+        speed: Float,
+        phonemizationLanguage: String?,
+        sentencePauseMs: Int,
+    ): SynthAudio {
+        texts += text
+        voices += voiceId
+        return SynthAudio(ShortArray(2_400) { 1_000 }, sampleRate)
+    }
+
+    override fun synthesizeStream(
+        text: String,
+        voiceId: String,
+        speed: Float,
+        phonemizationLanguage: String?,
+        playbackRate: Float,
+        sentencePauseMs: Int,
+    ): Flow<SynthAudio> = kotlinx.coroutines.flow.flow {
+        texts += text
+        voices += voiceId
+        emit(SynthAudio(ShortArray(2_400) { 1_000 }, sampleRate))
     }
 
     override fun release() = Unit
