@@ -45,6 +45,7 @@ import app.marmalade.tts.engine.api.UrlCloudSpeechHttp
 import app.marmalade.tts.install.EngineFilesChanged
 import app.marmalade.tts.install.EngineFilesSignal
 import app.marmalade.tts.service.FirstVoiceNotification
+import app.marmalade.tts.service.SpeechNotices
 import app.marmalade.tts.install.EngineFilesDir
 import app.marmalade.tts.lang.LangDetector
 import app.marmalade.tts.install.HttpFetcher
@@ -209,7 +210,11 @@ object AppModule {
         aliases: VoiceAliasDao,
         files: EngineFilesDir,
         signal: EngineFilesSignal,
-    ): EngineFilesChanged = engineFilesChanged(settings, aliases, files, signal) { FirstVoiceNotification.cancelForInstalled(ctx, it) }
+    ): EngineFilesChanged = engineFilesChanged(settings, aliases, files, signal) {
+        FirstVoiceNotification.cancelForInstalled(ctx, it)
+        // "<alias> has no voice" goes once the voice it was posted for speaks (#302B).
+        SpeechNotices.cancelIfSpeaks(ctx)
+    }
 
     /**
      * Routes the installer's `NativeEngineHandle` to the live engine

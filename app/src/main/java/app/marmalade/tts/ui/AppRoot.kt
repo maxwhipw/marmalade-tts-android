@@ -367,6 +367,9 @@ fun AppRoot(
     /** The 1.4.0 upgrade notice was tapped (#268); [onUpgradeIntroRequestConsumed] clears it. */
     upgradeIntroRequested: Boolean = false,
     onUpgradeIntroRequestConsumed: () -> Unit = {},
+    /** "<alias> has no voice" was tapped (#302B): open this alias id in the editor; [onOpenAliasConsumed] clears it. */
+    openAliasRequest: String? = null,
+    onOpenAliasConsumed: () -> Unit = {},
 ) {
     val onboarded by viewModel.onboarded.collectAsStateWithLifecycle(initialValue = null)
     val upgradeFlow by viewModel.upgradeFlow.collectAsStateWithLifecycle()
@@ -414,6 +417,14 @@ fun AppRoot(
         enginesFocus = request.engine
         navController.navigateToTab(Routes.Engines)
         onOpenEnginesConsumed()
+    }
+
+    // A tap on "<alias> has no voice" (#302B): that alias's editor on the Aliases tab.
+    LaunchedEffect(openAliasRequest) {
+        val aliasId = openAliasRequest ?: return@LaunchedEffect
+        navController.navigateToTab(Routes.Aliases)
+        navController.getBackStackEntry(Routes.Aliases).savedStateHandle[OPEN_ALIAS] = aliasId
+        onOpenAliasConsumed()
     }
 
     LaunchedEffect(openAliases) {
@@ -677,11 +688,16 @@ fun AppRoot(
                 val chooseVoiceFor by entry.savedStateHandle
                     .getStateFlow<String?>(CHOOSE_VOICE_FOR, null)
                     .collectAsStateWithLifecycle()
+                val openAlias by entry.savedStateHandle
+                    .getStateFlow<String?>(OPEN_ALIAS, null)
+                    .collectAsStateWithLifecycle()
                 AliasScreen(
                     onBack = { navController.navigateToTab(Routes.Speak) },
                     onNavigateToVoices = { navController.navigate(Routes.Voices) },
                     chooseVoiceFor = chooseVoiceFor,
                     onChooseVoiceForHandled = { entry.savedStateHandle[CHOOSE_VOICE_FOR] = null },
+                    openAlias = openAlias,
+                    onOpenAliasHandled = { entry.savedStateHandle[OPEN_ALIAS] = null },
                 )
             }
             composable(Routes.Effects) {
@@ -771,6 +787,9 @@ private fun NavHostController.chooseAnotherVoice(line: VoiceChangeLine) {
 }
 
 private const val CHOOSE_VOICE_FOR = "chooseVoiceFor"
+
+/** The alias the Aliases tab opens in the editor: a tap on "<alias> has no voice" (#302B). */
+private const val OPEN_ALIAS = "openAlias"
 
 /**
  * Bottom-nav-style navigation: drop everything above the start destination,

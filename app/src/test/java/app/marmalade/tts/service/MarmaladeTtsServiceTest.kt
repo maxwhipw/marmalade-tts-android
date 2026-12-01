@@ -712,6 +712,30 @@ class MarmaladeTtsServiceTest {
         }
     }
 
+    /**
+     * #302B: a request routed to an alias with no voice names it for the
+     * "has no voice" notice, which replaces engine-missing for that request;
+     * a deliberate pick of another voice never reached the alias.
+     */
+    @Test
+    fun aRequestRoutedToAPrimaryWithNoVoicePostsItsNoticeNotEngineMissing() {
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        val shade = org.robolectric.Shadows.shadowOf(ctx.getSystemService(android.app.NotificationManager::class.java))
+        // An upgraded install, intro done: engine-missing could post.
+        app.marmalade.tts.install.AppUpgrade.recordStart(ctx.filesDir, 10040010, hadDatabase = true)
+        FirstVoiceNotification.resetRateLimit()
+        // The primary is on Pocket German, which isn't installed.
+        val german = "${PocketLanguages.GERMAN.engine}:${app.marmalade.tts.data.SharedVoices.forEngine(PocketLanguages.GERMAN.engine).first().key}"
+        installPrimary(engine = PocketLanguages.GERMAN.engine, voiceId = german, phonemizationLanguage = null)
+        assertEquals("id-test", service.resolveSynthParams(SynthesisRequest("hello", Bundle())).emptyAlias?.id)
+        // A deliberate pick of an installed voice doesn't reach the primary.
+        assertNull(service.resolveSynthParams(newRequestWithVoice("hello", ramone)).emptyAlias)
+
+        service.onSynthesizeText(SynthesisRequest("hello", Bundle()), FakeSynthesisCallback())
+        val posted = shade.allNotifications.single()
+        assertEquals("primary has no voice", org.robolectric.Shadows.shadowOf(posted).contentTitle)
+    }
+
     @Test
     fun aRequestNamingAVoiceRetiredForConsentResolvesToItsReplacementOnEveryEngine() {
         for ((old, replacement) in systemTtsRetirements()) {

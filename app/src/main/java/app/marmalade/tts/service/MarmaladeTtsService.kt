@@ -605,9 +605,13 @@ class MarmaladeTtsService : TextToSpeechService() {
             callback.done()
             return
         }
-        // A speech attempt (#302): the upgrade notice comes back while its intro is due.
-        SpeechNotices.onSpeechAttempt(this)
-        if (installedVoices().isEmpty()) {
+        // A speech attempt (#302): the upgrade notice comes back while its
+        // intro is due; an alias with no voice gets its own notice, which
+        // replaces engine-missing for this request.
+        val voiceInstalled = installedVoices().isNotEmpty()
+        SpeechNotices.onSpeechAttempt(this, params.emptyAlias, voiceInstalled)
+        val engineMissingMayPost = SpeechNotices.engineMissingMayPost(params.emptyAlias, voiceInstalled)
+        if (!voiceInstalled) {
             // No voice yet (the APK carries none, #112): the framework's code
             // for "voice data not downloaded", without a start(). error() only
             // records it; done() is what tells the client (AOSP's Playback-
@@ -718,7 +722,9 @@ class MarmaladeTtsService : TextToSpeechService() {
             if (speakFallback(callback, rawText, params, activeSampleRate, enabled, e)) return
             Log.e(TAG, "Synthesis failed", e)
             // A voice whose engine isn't installed (an alias or a client's saved voice, #269).
-            if (FirstVoice.isPocket(engineName) && !isEngineInstalled(engineName)) engineMissing(missingLanguageFor(voiceId, request))
+            if (engineMissingMayPost && FirstVoice.isPocket(engineName) && !isEngineInstalled(engineName)) {
+                engineMissing(missingLanguageFor(voiceId, request))
+            }
             callback.error()
         }
     }
@@ -958,6 +964,14 @@ class MarmaladeTtsService : TextToSpeechService() {
         val fallbackVoiceId: String? = null,
         /** See [app.marmalade.tts.data.db.VoiceAlias.sentencePauseMs]. 0 = Natural. */
         val sentencePauseMs: Int = 0,
+        /**
+         * The alias this request was routed to (an app's alias, else the
+         * primary) when its voice can't speak here ([emptyVoiceOf], #294):
+         * the "has no voice" notice names it (#302B). With
+         * [FALL_THROUGH_EMPTY_ALIASES] off the request speaks it and fails;
+         * on, it was skipped and another voice speaks.
+         */
+        val emptyAlias: VoiceAlias? = null,
     )
 
     /**
@@ -1005,8 +1019,13 @@ class MarmaladeTtsService : TextToSpeechService() {
         // cache miss, so we still issue one blocking pull at most.
         // resolveCallerPackage returns null when the UID can't be resolved
         // (shared UID, etc.); resolvePerApp returns null for that too.
+        // The first alias on the way whose voice can't speak (#302B): an
+        // app's alias, else the primary when step 3 is reached.
+        var emptyAlias: VoiceAlias? = null
         val resolved: SynthParams? = runBlocking {
-            speakingAlias(router.resolvePerApp(callerPackage))?.let { perApp ->
+            val perAppRoute = router.resolvePerApp(callerPackage)
+            if (perAppRoute != null && isEmptyAlias(perAppRoute)) emptyAlias = perAppRoute
+            speakingAlias(perAppRoute, emptyAlias != null)?.let { perApp ->
                 return@runBlocking SynthParams(
                     voiceId = perApp.voiceId,
                     speed = perApp.speed,
@@ -1021,7 +1040,9 @@ class MarmaladeTtsService : TextToSpeechService() {
             // auto-filled echo of our advertised default.
             // (A per-app alias returned above; with none, or one skipped by
             // speakingAlias, this is the primary.)
-            val primary: VoiceAlias? = speakingAlias(router.resolvePrimary())
+            val primaryRoute = router.resolvePrimary()
+            val primaryEmpty = primaryRoute != null && isEmptyAlias(primaryRoute)
+            val primary: VoiceAlias? = speakingAlias(primaryRoute, primaryEmpty)
 
             // 2. Caller-specified voice, when deliberate (see kdoc). With
             // no primary set, every requested voice is honored — there is
@@ -1058,6 +1079,7 @@ class MarmaladeTtsService : TextToSpeechService() {
             }
 
             // 3. Primary alias fallback.
+            if (primaryEmpty && emptyAlias == null) emptyAlias = primaryRoute
             if (primary != null) {
                 SynthParams(
                     voiceId = primary.voiceId,
@@ -1077,6 +1099,7 @@ class MarmaladeTtsService : TextToSpeechService() {
             val live = resolved.copy(
                 voiceId = liveVoiceName(resolved.voiceId),
                 fallbackVoiceId = resolved.fallbackVoiceId?.let(::liveVoiceName),
+                emptyAlias = emptyAlias,
             )
             return applyClientRate(request, live)
         }
@@ -1095,9 +1118,13 @@ class MarmaladeTtsService : TextToSpeechService() {
                     ?: PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
                 speed = 1.0f,
                 effectBlocks = emptyList(),
+                emptyAlias = emptyAlias,
             ),
         )
     }
+
+    /** Whether [alias]'s voice can't speak here ([emptyVoiceOf]: stat calls only). */
+    private fun isEmptyAlias(alias: VoiceAlias): Boolean = emptyVoiceOf(alias.voiceId, filesDir) != null
 
     /**
      * [alias], or null when [fallThrough] is on and its voice can't speak here
@@ -1109,8 +1136,11 @@ class MarmaladeTtsService : TextToSpeechService() {
      * The head recommends on for both once #295 lands (a voice skips scripts
      * it can't read, so falling through can't produce garbled speech).
      */
-    internal fun speakingAlias(alias: VoiceAlias?, fallThrough: Boolean = FALL_THROUGH_EMPTY_ALIASES): VoiceAlias? =
-        if (alias == null || !fallThrough || emptyVoiceOf(alias.voiceId, filesDir) == null) alias else null
+    internal fun speakingAlias(
+        alias: VoiceAlias?,
+        empty: Boolean = alias != null && isEmptyAlias(alias),
+        fallThrough: Boolean = FALL_THROUGH_EMPTY_ALIASES,
+    ): VoiceAlias? = if (alias == null || !fallThrough || !empty) alias else null
 
     /**
      * Scale the resolved speed by the client's requested speech rate

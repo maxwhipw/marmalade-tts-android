@@ -158,6 +158,9 @@ fun AliasScreen(
     /** An alias id whose voice picker to open on arrival (the voices-changed card on Speak, #170). */
     chooseVoiceFor: String? = null,
     onChooseVoiceForHandled: () -> Unit = {},
+    /** An alias id to open in the editor on arrival (a tap on "<alias> has no voice", #302B). */
+    openAlias: String? = null,
+    onOpenAliasHandled: () -> Unit = {},
     viewModel: AliasViewModel = hiltViewModel(),
     routingViewModel: AppRoutingViewModel = hiltViewModel(),
     voiceChangeViewModel: VoiceChangeViewModel = hiltViewModel(),
@@ -209,6 +212,12 @@ fun AliasScreen(
         viewModel.openEditor(alias)
         viewModel.openVoicePicker()
         onChooseVoiceForHandled()
+    }
+    // "<alias> has no voice" (#302B): that alias's editor, where its note offers "Pick a voice".
+    LaunchedEffect(openAlias, aliases) {
+        val alias = aliases.firstOrNull { it.id == openAlias } ?: return@LaunchedEffect
+        viewModel.openEditor(alias)
+        onOpenAliasHandled()
     }
 
     // Card order: primary first, then aliases that route at least one app, then
