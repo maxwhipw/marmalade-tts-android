@@ -7,6 +7,8 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import page  # noqa: E402
 
 
 class BlockedTest(unittest.TestCase):
@@ -33,6 +35,17 @@ class BlockedTest(unittest.TestCase):
         self.assertIn("ref-" + "b" * 20, page)                   # the first clip isn't a blocked voice's
         self.assertNotIn("__LICENCE_OUT__", page)
 
+
+    def test_a_rewrite_keeps_the_retired_banner_blocks(self):
+        old = ("<html><head>\n<!-- retired:head --><script>x</script><!-- /retired:head -->\n<meta charset=utf-8>"
+               "</head><body>\n<!-- retired:body --><div>Retired</div><!-- /retired:body -->\n<h1>old</h1></body></html>")
+        new = "<html><head><meta charset=utf-8></head><body><h1>new</h1></body></html>"
+        out = page.keep_retired(old, new)
+        self.assertIn("<!-- retired:head --><script>x</script><!-- /retired:head -->", out)
+        self.assertIn("<!-- retired:body --><div>Retired</div><!-- /retired:body -->", out)
+        self.assertIn("<h1>new</h1>", out)
+        self.assertEqual(page.keep_retired(old, out), out)          # idempotent
+        self.assertEqual(page.keep_retired(new, new), new)          # nothing to keep
 
 if __name__ == "__main__":
     unittest.main()

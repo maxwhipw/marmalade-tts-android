@@ -10,10 +10,16 @@ share-alike, non-commercial or no-derivatives) are written into the page, which 
 page rebuilt on an older results.json drops them without a rerun. Max's verdicts on them stay in the
 state file. Other `blocked` voices stay listed (Max keeps voices he ruled out, like Mary, visible).
 
+The page is retired as a rating page (data-curator #209): its scripts/retire_lab.py puts a banner and a
+save blocker in marked blocks (<!-- retired:head --> … <!-- /retired:head -->, <!-- retired:body --> …
+<!-- /retired:body -->). A rewrite carries those blocks over from the page it replaces (keep_retired), so a
+roster render doesn't drop the banner.
+
 usage: page.py RESULTS_JSON OUT_HTML [LIBRARY]   (LIBRARY: data-curator's library/, the default below)
 """
 import html
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -412,6 +418,20 @@ def licence_out(keys, library):
     return sorted(out)
 
 
+RETIRED_BLOCKS = (("<!-- retired:head -->", "<!-- /retired:head -->", r"<head(\s[^>]*)?>"),
+                  ("<!-- retired:body -->", "<!-- /retired:body -->", r"<body[^>]*>"))
+
+
+def keep_retired(old, new):
+    """[new] with the retired blocks [old] carries, each put right after <head>/<body> as retire_lab.py does."""
+    for start, end, tag in RETIRED_BLOCKS:
+        m = re.search(re.escape(start) + ".*?" + re.escape(end), old, flags=re.S)
+        at = re.search(tag, new, flags=re.I)
+        if m and at and m.group(0) not in new:
+            new = new[:at.end()] + "\n" + m.group(0) + "\n" + new[at.end():]
+    return new
+
+
 def main():
     res = json.loads(Path(sys.argv[1]).read_text())
     gone = licence_out([v["key"] for v in res["voices"]], sys.argv[3] if len(sys.argv) > 3 else LIBRARY)
@@ -425,8 +445,9 @@ def main():
     clips = {v["key"]: v["clip"]["sha256"] for v in res["voices"] if v.get("clip")}
     sha = clips.get("alba") or next(iter(clips.values()))
     first = f"voice-roster-lab/audio/ref-{sha[:20]}.opus"
-    Path(sys.argv[2]).write_text(PAGE.replace("__META__", meta).replace("__FIRST_AUDIO__", first)
-                                 .replace("__LICENCE_OUT__", json.dumps(gone)))
+    out = Path(sys.argv[2])
+    page = PAGE.replace("__META__", meta).replace("__FIRST_AUDIO__", first).replace("__LICENCE_OUT__", json.dumps(gone))
+    out.write_text(keep_retired(out.read_text(), page) if out.is_file() else page)
     print("wrote", sys.argv[2], f"(left out, licence can't ship: {', '.join(gone)})" if gone else "")
 
 
