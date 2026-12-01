@@ -437,7 +437,11 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   limited to the removed `expressiveness` parameter. They are in
   `EngineRegistry` (dispatch, wrapped by `GraceWarning`) but in no
   `EngineCatalog`, picker, recommender or download list
-  (`probeInstalledVoiceAssets` walks the catalog only).
+  (`probeInstalledVoiceAssets` walks the catalog only). They're `warmable`,
+  but `EngineWarmup` loads one only while a kept voice is on it
+  (`protectedEngines(read(..))`; undecided = none, #306 L1): the warm-up at
+  1.4.0's first start would otherwise load Kokoro for a user the decision
+  then doesn't keep, whose files start-up deletes.
   - **Decision**: `MarmaladeTtsApplication`, on 1.4.0's first start, after
     Kitten Mini moves onto Kitten and before any retirement or deletion:
     `ScreenReaderGrace.updateAtStart` keeps the Kitten/Kokoro voices an

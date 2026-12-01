@@ -1,8 +1,11 @@
 package app.marmalade.tts.service
 
+import android.content.Context
 import android.util.Log
 import app.marmalade.tts.audio.watermark.Watermark
+import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.engine.EngineRegistry
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -34,9 +37,26 @@ class EngineWarmup internal constructor(
     private val warmWatermark: () -> Unit = {},
     /** False for an engine residency released under memory pressure (#181): warming it would only loop. */
     private val mayWarm: (String) -> Boolean = { true },
+    /**
+     * The screen-reader grace engines a kept voice is on (#266,
+     * [ScreenReaderGrace.protectedEngines]); empty before the first start
+     * decides. Only these grace engines are warmed: the others' files are
+     * deleted at start-up, and a warm-up racing that would hold a model
+     * (Kokoro's is ~150 MB) for nobody until the process dies (#306 L1).
+     */
+    private val keptGraceEngines: () -> Set<String> = { emptySet() },
 ) {
-    @Inject constructor(engines: EngineRegistry, watermark: Watermark, residency: EngineResidency) :
-        this(engines, watermark::warmUpAsync, residency::mayWarm)
+    @Inject constructor(
+        @ApplicationContext context: Context,
+        engines: EngineRegistry,
+        watermark: Watermark,
+        residency: EngineResidency,
+    ) : this(
+        engines,
+        watermark::warmUpAsync,
+        residency::mayWarm,
+        { ScreenReaderGrace.read(context.filesDir)?.let(ScreenReaderGrace::protectedEngines).orEmpty() },
+    )
 
     // Application-lifetime scope; never cancelled (singletons live as long
     // as the process). IO because ensureModelLoaded reads model bytes off
@@ -45,31 +65,39 @@ class EngineWarmup internal constructor(
 
     /** Fire-and-forget: load every installed engine in the background. */
     fun warmInstalledAsync() {
-        scope.launch {
-            // Every on-device engine but the developer-only ones — VITS
-            // included, so Persistent keepalive keeps it resident:
-            // EngineResidency releases it too, and a load/release pair that
-            // skipped it was asymmetric.
-            var loaded = false
-            for (engine in engines.warmable) {
-                val name = engine.engineName
-                if (!mayWarm(name)) {
-                    Log.d(TAG, "$name engine warm-up skipped: released under memory pressure")
-                    continue
-                }
-                try {
-                    engine.ensureModelLoaded()
-                    loaded = true
-                    Log.d(TAG, "$name engine warm-up complete")
-                } catch (ex: Exception) {
-                    // Not-installed is the common case; real failures will
-                    // resurface with context on the first explicit synth.
-                    Log.d(TAG, "$name engine warm-up skipped: ${ex.message}")
-                }
+        scope.launch { warmInstalled() }
+    }
+
+    /** [warmInstalledAsync]'s work, on the caller's thread. */
+    internal fun warmInstalled() {
+        // Every on-device engine but the developer-only ones — VITS
+        // included, so Persistent keepalive keeps it resident:
+        // EngineResidency releases it too, and a load/release pair that
+        // skipped it was asymmetric.
+        var loaded = false
+        val keptGrace = keptGraceEngines()
+        for (engine in engines.warmable) {
+            val name = engine.engineName
+            if (name in ScreenReaderGrace.ENGINES && name !in keptGrace) {
+                Log.d(TAG, "$name engine warm-up skipped: no kept screen-reader grace voice on it")
+                continue
             }
-            // Only with an engine to mark: a fresh install has none yet.
-            if (loaded) warmWatermark()
+            if (!mayWarm(name)) {
+                Log.d(TAG, "$name engine warm-up skipped: released under memory pressure")
+                continue
+            }
+            try {
+                engine.ensureModelLoaded()
+                loaded = true
+                Log.d(TAG, "$name engine warm-up complete")
+            } catch (ex: Exception) {
+                // Not-installed is the common case; real failures will
+                // resurface with context on the first explicit synth.
+                Log.d(TAG, "$name engine warm-up skipped: ${ex.message}")
+            }
         }
+        // Only with an engine to mark: a fresh install has none yet.
+        if (loaded) warmWatermark()
     }
 
     companion object {
