@@ -47,12 +47,36 @@ fi
 PASSWORD=$(keepassxc-cli show -s -a Password "$DB" "$ENTRY")
 ALIAS=$(keepassxc-cli show -a keyAlias "$DB" "$ENTRY" 2>/dev/null || echo "$ENTRY")
 
+# A value in java.util.Properties' format: Gradle reads the file with
+# load(InputStream), which decodes ISO-8859-1, so anything past ASCII goes in
+# as \uXXXX (UTF-16, as Java counts); a backslash is an escape there, and
+# leading whitespace is dropped.
+prop() {
+    local LC_ALL=C.UTF-8 v=${1//\\/\\\\} out="" c n i
+    case $v in [[:space:]]*) v="\\$v" ;; esac
+    for ((i = 0; i < ${#v}; i++)); do
+        c=${v:i:1}
+        printf -v n '%d' "'$c"
+        if ((n < 128)); then
+            out+=$c
+        elif ((n < 0x10000)); then
+            printf -v c '\\u%04x' "$n"; out+=$c
+        else
+            ((n -= 0x10000))
+            printf -v c '\\u%04x\\u%04x' $((0xD800 + (n >> 10))) $((0xDC00 + (n & 0x3FF))); out+=$c
+        fi
+    done
+    printf '%s' "$out"
+}
+
+# umask only applies to a new file: remove an old (perhaps 0644) one first.
 umask 077
+rm -f "$OUT"
 cat > "$OUT" <<EOF
-storeFile=$KEYSTORE
-storePassword=$PASSWORD
-keyAlias=$ALIAS
-keyPassword=$PASSWORD
+storeFile=$(prop "$KEYSTORE")
+storePassword=$(prop "$PASSWORD")
+keyAlias=$(prop "$ALIAS")
+keyPassword=$(prop "$PASSWORD")
 EOF
 
 # Optional second quartet: the distribution key that signs the fdroid
@@ -68,10 +92,10 @@ if [ $# -ge 4 ]; then
     DIST_PASSWORD=$(keepassxc-cli show -s -a Password "$DB" "$DIST_ENTRY")
     DIST_ALIAS=$(keepassxc-cli show -a keyAlias "$DB" "$DIST_ENTRY" 2>/dev/null || echo "$DIST_ENTRY")
     cat >> "$OUT" <<EOF
-distStoreFile=$DIST_KEYSTORE
-distStorePassword=$DIST_PASSWORD
-distKeyAlias=$DIST_ALIAS
-distKeyPassword=$DIST_PASSWORD
+distStoreFile=$(prop "$DIST_KEYSTORE")
+distStorePassword=$(prop "$DIST_PASSWORD")
+distKeyAlias=$(prop "$DIST_ALIAS")
+distKeyPassword=$(prop "$DIST_PASSWORD")
 EOF
 fi
 
