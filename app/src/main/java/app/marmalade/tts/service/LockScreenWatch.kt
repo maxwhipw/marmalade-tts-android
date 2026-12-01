@@ -27,11 +27,7 @@ import androidx.core.content.ContextCompat
  */
 internal class LockScreenWatch(private val context: Context, private val onChange: () -> Unit) {
 
-    /**
-     * Set by the broadcasts once one arrives: off at screen-off, on at
-     * USER_PRESENT. Not read from KeyguardManager then, which can still say
-     * "locked" while USER_PRESENT is delivered (seen on the emulator).
-     */
+    /** Set by the broadcasts once one arrives ([afterBroadcast]). */
     @Volatile
     private var unlocked: Boolean? = null
 
@@ -40,7 +36,9 @@ internal class LockScreenWatch(private val context: Context, private val onChang
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            unlocked = intent.action == Intent.ACTION_USER_PRESENT
+            val next = afterBroadcast(intent.action, unlocked) { isKeyguardLocked(context) }
+            if (next == unlocked) return
+            unlocked = next
             onChange()
         }
     }
@@ -48,11 +46,12 @@ internal class LockScreenWatch(private val context: Context, private val onChang
     fun start() {
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
         }
         // Exported: SystemUI (its own uid, not the system's) sends USER_PRESENT,
-        // and a not-exported receiver never gets it (Android 16 emulator). Both
-        // are protected broadcasts, so no ordinary app can send them.
+        // and a not-exported receiver never gets it (Android 16 emulator). All
+        // three are protected broadcasts, so no ordinary app can send them.
         ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
     }
 
@@ -60,11 +59,28 @@ internal class LockScreenWatch(private val context: Context, private val onChang
         runCatching { context.unregisterReceiver(receiver) }
     }
 
-    private companion object {
-        fun mayQuoteNow(context: Context): Boolean {
-            val locked = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked ?: true
+    internal companion object {
+        /**
+         * The unlocked state after a broadcast: off at SCREEN_OFF, on at
+         * USER_PRESENT. SCREEN_ON only ever turns it on, when the keyguard
+         * isn't locked: a screen woken inside the lock delay never locked,
+         * so no USER_PRESENT follows (#308 L5). It never turns it off: the
+         * keyguard can still read "locked" while USER_PRESENT is delivered
+         * (seen on the emulator), so a late SCREEN_ON must not undo it.
+         */
+        fun afterBroadcast(action: String?, current: Boolean?, keyguardLocked: () -> Boolean): Boolean? = when (action) {
+            Intent.ACTION_SCREEN_OFF -> false
+            Intent.ACTION_USER_PRESENT -> true
+            Intent.ACTION_SCREEN_ON -> if (keyguardLocked()) current else true
+            else -> current
+        }
+
+        private fun isKeyguardLocked(context: Context): Boolean =
+            context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked ?: true
+
+        private fun mayQuoteNow(context: Context): Boolean {
             val screenOn = context.getSystemService(PowerManager::class.java)?.isInteractive ?: false
-            return screenOn && !locked
+            return screenOn && !isKeyguardLocked(context)
         }
     }
 }

@@ -3765,7 +3765,10 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   on, PIN set, the player showed the quoted text). So `service/LockScreenWatch`
   drops the quote while the phone is locked or the screen off (SCREEN_OFF /
   USER_PRESENT broadcasts set the state; `KeyguardManager.isKeyguardLocked` can
-  still read true while USER_PRESENT is delivered) and re-renders on each.
+  still read true while USER_PRESENT is delivered) and re-renders on each
+  change. SCREEN_ON only turns the quote back on when the keyguard isn't
+  locked (`afterBroadcast`, #308 L5): a screen woken inside the lock delay
+  never locked, so no USER_PRESENT comes.
   Its receiver is registered **exported**: SystemUI, under its own uid, sends
   USER_PRESENT, and a `RECEIVER_NOT_EXPORTED` receiver never gets it.
   Power-menu **Lockdown** can't be handled: it locks with the screen on, apps
