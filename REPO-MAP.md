@@ -1822,11 +1822,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   - **Streamed render** (`streamChunks`, "E"): frames go to the decoder in
     slices while the AR loop runs; by default the decoder runs on its own
     coroutine (`pocket.stream=inline` decodes on the AR thread). The decoder's
-    job queue holds 2 slices (`DECODE_QUEUE`), so when the Narrator's
-    read-ahead permit closes the AR loop stops too: past it the engine renders
-    at most `ENGINE_AHEAD_CHUNKS` (8, now counting slices) + 4 slices, about
-    30 s or 6 sentences of long text on the 6a (an unlimited queue rendered
-    the whole segment). Slices are
+    job queue holds 2 slices (`DECODE_QUEUE`). When the Narrator's read-ahead
+    permit closes, the render finishes the mini-chunk it is on and stops at the
+    next chunk boundary, without the synth lock (`LockedRender`, #309 H1: it
+    used to park in its flow's send holding the lock). Slices are
     cut by deadline (`PocketSliceClock`): the first at 6 frames, each later
     one when waiting one more frame would let playback run dry (min 4 frames,
     max the exact batch). Fixed doubling slices (6/12/24/46) stalled in 13
@@ -2251,7 +2250,8 @@ and `MarmaladeSynthService` is its foreground host. System TTS
 - `playback/RenderPlanner.kt` — pure "what to render next": ~60 s ahead for
   on-device voices (also while paused), cloud only this segment + the next.
   `NarratorConfig(todaysDepthOnly = true)` depth-limits every voice — how
-  C1–C3 must run until G (Pocket holds its lock for a whole utterance). The
+  C1–C3 must run until G (Pocket held its lock for a whole utterance until
+  #309 H1). The
   60 s cap applies to depth-limited voices too, so one huge segment (a long
   share with no blank lines) never renders whole into the heap.
 - `playback/AudioOutput.kt` — the writer port: stream items (Begin/Write/End)
@@ -3797,10 +3797,10 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
 
 - **A synthesis can queue on an engine's synth lock behind a `release()`
   (#142).** It passed the loaded check (`env != null`) before the release
-  began, so clearing fields in another order can't help. Pocket
-  holds `synthLock` for the whole utterance and take it through
-  `withLockLoaded` (`engine/LoadedLock.kt`), which rechecks `env` under the
-  lock and loads again if a release ran meanwhile. The developer twin
+  began, so clearing fields in another order can't help. Pocket takes
+  `synthLock` through `LockedRender.lockLoaded` (`engine/LockedRender.kt`),
+  which rechecks `env` under the lock and loads again if a release ran
+  meanwhile. The developer twin
   (gone since #241) NPE'd on `bundle!!`; Pocket's old `.emb` read threw inside
   a catch-all that deleted the voice's `.emb`. VITS takes the lock per ORT call and
   read fields with `?: error(...)` (VITS's captured pack hits ORT's own
@@ -3809,6 +3809,28 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   `ShadowOrtEnvironment` (Robolectric, `instrumentedPackages =
   ["ai.onnxruntime"]`) skips ORT's native static init, and an
   `OrtEnvironment` allocated without its constructor stands in as `env`.
+
+- **A Pocket render never waits on its consumer holding `synthLock` (#309
+  H1).** It used to send into its flow under the lock, so while the reader's
+  read-ahead permit was closed or the article paused, the render parked there
+  holding it: TalkBack on the same engine went silent and `release()` (an
+  update's swap, an uninstall) hung until the article resumed. Now its audio
+  goes through `LockedRender` (`engine/LockedRender.kt`): `put` never
+  suspends, and a forwarder outside the lock does the sends. Between two
+  mini-chunks the render lets go of the lock if the forwarder is parked on
+  the consumer or anyone waits for the lock (`SynthLock` counts waiters), once
+  the decoder has finished the chunk; it takes it back when the consumer has
+  taken everything, so it renders at most about one mini-chunk past what was
+  accepted. Uncontended and keeping up, it keeps the lock and its
+  decode/AR overlap across chunks. Safe because each mini-chunk starts from
+  fresh flow_lm and mimi state (the EQ and limiter are the request's own).
+  On taking the lock back it fails if the engine was released meanwhile
+  (`releases` counter), re-sets `noiseStd`, and restarts its horizon if
+  another render ran. Two renders on one engine (the reader and TalkBack)
+  therefore take turns by mini-chunk; the debug `pocket.seed` knob is only
+  bit-exact without such interleaving. Logcat: `StreamPerf` `pocket
+  hand-over before chunk=N backedUp=…`. `LockedRenderTest` covers it; the
+  wiring needs a device (no ORT on the JVM).
 
 - **Never call `TtsEngine.release()` on an engine that may be reading.**
   VITS checks `env` per chunk and Pocket aborts, so a release between

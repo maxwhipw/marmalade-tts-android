@@ -377,6 +377,12 @@ pack is held back too (#307).
   test build speaks with its engine's default voice.
 
 ### Fixed
+- **TalkBack keeps talking while the reader has an article playing or paused
+  on the same Pocket TTS voice** (#309). While the reader's article was
+  paused, or had read far enough ahead, the screen reader on the same engine
+  said nothing until the article went on, and updating or removing that
+  engine hung. Now the article and the screen reader take turns, a sentence
+  or two at a time.
 - **Dutch text is read by the Dutch voice** (#311). With automatic language
   on, the reader, shared text and system text-to-speech didn't know Dutch:
   Dutch text went to an English voice, or, when German Pocket TTS was

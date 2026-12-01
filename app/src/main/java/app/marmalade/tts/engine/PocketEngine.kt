@@ -57,13 +57,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -103,10 +105,11 @@ import kotlinx.coroutines.withContext
  * surface is [TtsEngine] — same contract Synthesizer + the two TTS services
  * route through.
  *
- * Thread-safety: model loading is gated by a coroutine [Mutex]; synthesis
- * itself is gated by [Mutex.withLock] so concurrent `synthesize` calls
- * serialise (the model's KV cache state isn't reentrant). Within one
- * request the decoder runs on a second coroutine, on its own state.
+ * Thread-safety: model loading is gated by a coroutine [Mutex]; every ORT
+ * run is under the [SynthLock], so concurrent requests take turns and
+ * release() never closes a session mid-run. A render may hand the lock to
+ * another caller between two mini-chunks ([LockedRender], #309 H1). Within
+ * one request the decoder runs on a second coroutine, on its own state.
  */
 @Singleton
 open class PocketEngine(
@@ -166,14 +169,29 @@ open class PocketEngine(
     }
 
     private val loadLock = Mutex()
-    private val synthLock = Mutex()
+
+    /**
+     * Held by everything that runs an ORT session, and by [release]. A render
+     * holds it across its mini-chunks but lets go between two of them when its
+     * consumer stops taking audio or another caller waits ([LockedRender], #309 H1).
+     */
+    private val synthLock = SynthLock()
 
     /**
      * Raised by [release] so an in-flight synth (which holds [synthLock]
-     * for the whole utterance) aborts at its next per-frame check instead
+     * while it renders) aborts at its next per-frame check instead
      * of making release wait out the full AR loop.
      */
     private val releaseRequested = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Counts releases (under [synthLock] or the failed load's loadLock), so a render that let go of the lock can tell it was released meanwhile. */
+    @Volatile private var releases = 0
+
+    /** Numbers each render (under [synthLock]). */
+    private var renders = 0
+
+    /** The render that last took [synthLock], so one that let go of it can tell another ran meanwhile. */
+    private var lastRender = 0
 
     // -- live state (null while not loaded) ----------------------------------
 
@@ -288,7 +306,8 @@ open class PocketEngine(
     /**
      * The request's starting-noise std, from its voice's temperature
      * ([temperatureFor]). Set under [synthLock] at the start of each
-     * request and read by [runFlowEuler] under the same lock.
+     * request, and again when a render takes the lock back (#309 H1), and
+     * read by [runFlowEuler] under the same lock.
      */
     private var noiseStd: Float = sqrt(PocketTemperature.DEFAULT)
 
@@ -788,16 +807,31 @@ open class PocketEngine(
         val pace = RenderMode.paceFor(engineName, settingsRepository, ctx.filesDir, playbackRate)
 
         // Everything that touches an ORT session runs under synthLock, and the
-        // decoder coroutine ([streamChunks]) is a child of this inner
-        // coroutineScope rather than of the channelFlow's producer scope. That way, when the
-        // AR loop throws (Stop's ensureActive, the release check), the scope
-        // cancels and then WAITS for an in-flight decode before withLock
-        // releases — otherwise release() could close mimi_decoder mid-run()
-        // (native SIGSEGV).
+        // decoder coroutine ([streamChunks]) is a child of streamChunks' own
+        // scope, so when the AR loop throws (Stop's ensureActive, the release
+        // check) the scope cancels and then WAITS for an in-flight decode
+        // before the lock is let go: otherwise release() could close
+        // mimi_decoder mid-run() (native SIGSEGV).
         // A release can run while this waits on the lock (an uninstall, an
-        // update's swap): withLockLoaded then loads the engine again, and the
+        // update's swap): lockLoaded then loads the engine again, and the
         // render uses that load's bundle (#142).
-        synthLock.withLockLoaded({ ensureLoadedSuspending() }, { env != null }) { coroutineScope {
+        // The render never suspends on its consumer while holding the lock
+        // (#309 H1): its audio goes out through [LockedRender], and between
+        // mini-chunks it lets go of the lock when the consumer has stopped
+        // taking audio (the reader's permit closed, the article paused) or
+        // another caller waits (TalkBack on this engine, release()). That is
+        // safe because each mini-chunk starts from fresh flow_lm and mimi
+        // state; what the gap can change is re-checked when it takes the lock
+        // back: a release fails the render, as one mid-chunk does, and another
+        // request's reset of the engine's fields is undone.
+        val render = LockedRender<SynthAudio>(this, channel, synthLock) { a ->
+            horizon.onEmitted((a.pcm.size * 1000.0 / a.sampleRate / pace.rate()).toLong())
+        }
+        try {
+            render.lockLoaded({ ensureLoadedSuspending() }, { env != null })
+            val releasesAtStart = releases
+            val renderNumber = ++renders
+            lastRender = renderNumber
             // Under the lock (#309 L5): a request queued behind a render mustn't reset the running one's horizon.
             horizon.delayedBy(markingDelay)
             horizon.startRequest(pace.rate())
@@ -812,12 +846,24 @@ open class PocketEngine(
             // #237: its tone fix, if it has one (a high shelf, before the limiter).
             val shelf = if (voiceEq) PocketVoiceEq.shelfFor(engineName, voiceName) else null
             Log.d(TAG, "request voice=$voiceName gain=${gainDb}dB" + (shelf?.let { " eq=highshelf ${it.freqHz}Hz ${it.gainDb}dB s=${it.slope}" } ?: ""))
+            val retaken = {
+                check(releases == releasesAtStart) { "Pocket engine released mid-synthesis" }
+                noiseStd = temperature.noiseStd
+                if (lastRender != renderNumber) {
+                    lastRender = renderNumber
+                    horizon.delayedBy(markingDelay)
+                    horizon.startRequest(pace.rate())
+                }
+            }
             streamChunks(
-                this@channelFlow, loaded, voiceEmb, miniChunks, playbackRate, pace, streamStartNs, loadWaitMs,
+                render, retaken, loaded, voiceEmb, miniChunks, playbackRate, pace, streamStartNs, loadWaitMs,
                 pauseAfter, PocketPcm.dbToLinear(gainDb), shelf,
             )
             if (profileRequestsLeft > 0 && --profileRequestsLeft == 0) endOrtProfiling()
-        } }
+        } finally {
+            render.unlock()
+        }
+        render.finish()
     }.flowOn(Dispatchers.Default)
 
     /**
@@ -924,9 +970,16 @@ open class PocketEngine(
      * decoder's coroutine is a child of this scope, so a cancelled render
      * still waits for a decode in flight before [synthLock] is released
      * (same rule as the whole-chunk pipeline).
+     *
+     * Audio goes to [render], never straight into the flow (#309 H1). Between
+     * two mini-chunks, when [LockedRender.shouldHandOver] says so, it waits for
+     * the decoder to finish the chunk (nothing then runs under the lock), lets
+     * go of the lock until the consumer has taken the audio, and calls
+     * [retaken] once it has the lock back.
      */
     private suspend fun streamChunks(
-        out: ProducerScope<SynthAudio>,
+        render: LockedRender<SynthAudio>,
+        retaken: () -> Unit,
         bundle: PocketBundle,
         voiceEmb: FloatArray,
         miniChunks: List<String>,
@@ -969,8 +1022,7 @@ open class PocketEngine(
                     Log.d(PERF_TAG, "pocket TTFA=${ttfa}ms (loadWait=${loadWaitMs}ms + producePath=${ttfa - loadWaitMs}ms) stream=$streamMode")
                 }
                 Log.d(PERF_TAG, "pocket send audio=${a.pcm.size * 1000L / a.sampleRate}ms")
-                out.send(a)
-                horizon.onEmitted((a.pcm.size * 1000.0 / a.sampleRate / pace.rate()).toLong())
+                render.put(a)
             }
         }
         // The AR loop's pace (ms per step, not the prefill, not an inline
@@ -1069,11 +1121,16 @@ open class PocketEngine(
                 }
             }
         }
-        // Bounded, so the AR loop waits when the decoder does: when the
-        // collector stops taking audio (the Narrator's read-ahead permit), the
-        // decoder blocks in send() and, two slices later, so does the AR loop,
-        // instead of rendering the rest of the request.
+        // Bounded, so the AR loop waits when the decoder falls behind. A
+        // consumer that stops taking audio (the Narrator's read-ahead permit)
+        // stops the render at the next chunk boundary instead ([render]).
         val jobs = Channel<DecodeJob>(DECODE_QUEUE)
+        // Chunks whose last job has been decoded: a hand-over waits for the chunk before it.
+        val chunksDecoded = MutableStateFlow(0)
+        suspend fun decode(job: DecodeJob) {
+            decoder.decode(job)
+            if (job.last) chunksDecoded.update { it + 1 }
+        }
         val worker = if (overlap) {
             launch(Dispatchers.Default) {
                 try {
@@ -1081,7 +1138,7 @@ open class PocketEngine(
                         // A queued job is received without suspending, so it
                         // would not see the AR side's failure on its own.
                         ensureActive()
-                        decoder.decode(job)
+                        decode(job)
                     }
                 } finally {
                     decoder.close()
@@ -1090,9 +1147,16 @@ open class PocketEngine(
         } else {
             null
         }
-        suspend fun submit(job: DecodeJob) = if (worker != null) jobs.send(job) else decoder.decode(job)
+        suspend fun submit(job: DecodeJob) = if (worker != null) jobs.send(job) else decode(job)
         try {
             for ((idx, miniChunk) in miniChunks.withIndex()) {
+                if (idx > 0 && render.shouldHandOver) {
+                    // #309 H1: no ORT run of this render may be in flight while another caller holds the lock.
+                    chunksDecoded.first { it >= idx }
+                    Log.d(PERF_TAG, "pocket hand-over before chunk=$idx backedUp=${render.backedUp}")
+                    render.handOver()
+                    retaken()
+                }
                 val chunkStartNs = System.nanoTime()
                 var slice = 0
                 var chunkFrames = 0
@@ -1298,8 +1362,8 @@ open class PocketEngine(
         try {
             // Closing a session another thread is mid-run() on is a native
             // SIGSEGV, so release must exclude BOTH a concurrent load
-            // (loadLock) and a concurrent synth (synthLock). synthesizeStream
-            // holds synthLock for the whole utterance, so we first raise
+            // (loadLock) and a concurrent synth (synthLock). A rendering
+            // synthesizeStream holds synthLock, so we first raise
             // [releaseRequested] — the AR loop's per-frame check aborts the
             // synth within ~one frame — then take synthLock → loadLock and
             // close. That lock order can't deadlock: this is the only place
@@ -1351,6 +1415,7 @@ open class PocketEngine(
         flowInitStates.values.forEach(PocketInitStates.shared::release)
         flowInitStates.clear()
         voiceEmbeddings.clear()
+        releases++
         // OrtEnvironment is process-scoped; don't close it.
         env = null
     }

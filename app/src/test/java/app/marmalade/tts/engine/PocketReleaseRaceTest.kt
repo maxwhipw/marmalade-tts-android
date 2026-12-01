@@ -156,7 +156,7 @@ class PocketReleaseRaceTest {
 
     /**
      * Makes [engine] look loaded from [dir]'s bundle.json and swaps its synth
-     * lock for a [CountingMutex], which it returns.
+     * lock for one over a [CountingMutex], which it returns.
      */
     private fun fakeLoaded(engine: TtsEngine, dir: File, tokenizer: Boolean): CountingMutex {
         set(engine, "env", unsafeAllocate(OrtEnvironment::class.java))
@@ -165,7 +165,7 @@ class PocketReleaseRaceTest {
             val model = File(dir, "tokenizer.model").apply { writeBytes(unkOnlyTokenizerModel()) }
             set(engine, "tokenizer", PocketTokenizer.load(model))
         }
-        return CountingMutex().also { set(engine, "synthLock", it) }
+        return CountingMutex().also { set(engine, "synthLock", SynthLock(it)) }
     }
 
     private fun set(target: Any, name: String, value: Any) {

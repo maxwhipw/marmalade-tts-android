@@ -28,8 +28,8 @@ import kotlinx.coroutines.withContext
  *
  * Models the two engine behaviours the Narrator must survive:
  *  - a **[synthLock]** held per chunk (VITS-like) or for the whole
- *    utterance (Pocket-like, `PocketEngine.kt:682`), shareable with a fake
- *    system-TTS caller;
+ *    utterance (Pocket before #309 H1, which also sent under it), shareable
+ *    with a fake system-TTS caller;
  *  - a **non-abortable** mode: a chunk in flight ignores cancellation until
  *    it ends (the pre-9c941cb class — ORT ran the abandoned chunk to the end).
  */
