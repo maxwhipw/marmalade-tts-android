@@ -27,6 +27,8 @@ import app.marmalade.tts.data.movableRetirements
 import app.marmalade.tts.data.pruneWithdrawnPocketVoices
 import app.marmalade.tts.data.canSpeakOnDisk
 import app.marmalade.tts.data.promoteRetiredVoiceFallbacks
+import app.marmalade.tts.data.emptyVoiceOf
+import app.marmalade.tts.data.healPrimaryAlias
 import app.marmalade.tts.data.resolveRetirements
 import app.marmalade.tts.data.db.EffectDao
 import app.marmalade.tts.data.db.MarmaladeDb
@@ -277,6 +279,8 @@ class MarmaladeTtsApplication : Application() {
                 intended = movableRetiredVoices - kept,
             )
             promoteRetiredVoiceFallbacks(canSpeak, aliasDao.get(), prefs)
+            // No primary while no alias could speak (#294): the first that can now becomes it.
+            healPrimaryAlias(prefs, aliasDao.get()) { emptyVoiceOf(it, filesDir) }
             deleteRetiredPacks()
             // After the moves above, nothing points at a removed engine's
             // voices any more: its download goes (#209: Kokoro, Kokoro German;

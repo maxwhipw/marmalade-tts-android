@@ -11,6 +11,7 @@ import app.marmalade.tts.data.InstalledVoiceAssets
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.PreviewLines
 import app.marmalade.tts.data.EmptyVoiceCheck
+import app.marmalade.tts.data.healPrimaryAlias
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.pickableVoices
 import app.marmalade.tts.data.db.VoiceAlias
@@ -279,11 +280,7 @@ class OnboardingViewModel internal constructor(
      * With none, the primary stays unset, which every screen and system TTS
      * handle.
      */
-    private suspend fun healPrimary() {
-        if (settings.primaryAliasId.first() != null) return
-        aliasDao.getAll().first().firstOrNull { emptyVoiceCheck.of(it.voiceId) == null }
-            ?.let { settings.setPrimaryAliasId(it.id) }
-    }
+    private suspend fun healPrimary() = healPrimaryAlias(settings, aliasDao, emptyVoiceCheck)
 
     /**
      * Clock indirection for tests, mirroring [AliasViewModel.now]. Hilt's

@@ -1,9 +1,11 @@
 package app.marmalade.tts.data
 
+import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.engine.BuildTypeEngines
 import app.marmalade.tts.engine.pocket.PocketVoiceFiles
 import app.marmalade.tts.install.VoicePackCatalog
 import java.io.File
+import kotlinx.coroutines.flow.first
 
 /**
  * Why a voice id can't speak on this install: the **empty** state of an alias
@@ -94,4 +96,19 @@ fun interface EmptyVoiceCheck {
         /** Every voice speaks: for tests that don't care. */
         val NONE = EmptyVoiceCheck { null }
     }
+}
+
+/**
+ * Set an unset primary to the first alias (oldest first) whose voice speaks
+ * (#294): never one that can't, and with none, the primary stays unset,
+ * which system TTS and every screen handle. Run by setup's finish
+ * (`OnboardingViewModel`), at every start and after every engine or pack
+ * install, so aliases left with no primary while none could speak (all on
+ * a hidden language, or an import before its engine is downloaded, #288)
+ * get one as soon as one can. A set primary is never changed here.
+ */
+suspend fun healPrimaryAlias(settings: SettingsRepository, aliases: VoiceAliasDao, check: EmptyVoiceCheck) {
+    if (settings.primaryAliasId.first() != null) return
+    aliases.getAll().first().firstOrNull { check.of(it.voiceId) == null }
+        ?.let { settings.setPrimaryAliasId(it.id) }
 }
