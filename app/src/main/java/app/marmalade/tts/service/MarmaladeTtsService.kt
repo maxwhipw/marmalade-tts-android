@@ -785,8 +785,9 @@ class MarmaladeTtsService : TextToSpeechService() {
 
     /**
      * Retry [params]'s utterance with its fallback voice. Returns true when
-     * the callback is closed: the fallback spoke, or the client stopped it
-     * (#308 L6: a stop is not a failure).
+     * the callback is closed: the fallback spoke, or the client stopped it,
+     * by a cancellation or by the sink rejecting audio (#308 L6, #312: a
+     * stop is not a failure).
      *
      * **Only retries when the primary voice delivered no audio.** The
      * fallback can only re-speak the whole utterance — the framework has no
@@ -862,6 +863,12 @@ class MarmaladeTtsService : TextToSpeechService() {
             // onStop() fired while the fallback spoke, as on the main path.
             Log.d(TAG, "Fallback synthesis stopped by client")
             callback.done()
+            true
+        } catch (e: ChunkRejectedException) {
+            // The client stopped or disconnected while the fallback spoke (or
+            // a file sink failed): routine, as on the main path (#312).
+            Log.w(TAG, "${e.message} — aborting the fallback (client stop or sink failure)")
+            callback.error()
             true
         } catch (fallbackError: Exception) {
             // Both voices failed — report the original cause, which is the
