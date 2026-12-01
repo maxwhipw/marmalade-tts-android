@@ -154,6 +154,12 @@ class MarmaladeSynthService : Service() {
         ui?.takeIf { it.onAir }?.let { notificationManager?.notify(NOTIFICATION_ID, buildNotification(it)) }
     }
 
+    /** Headphones unplugged or a headset gone mid-read: pause rather than carry on aloud (#309 M3). */
+    private val noisyWatch = NoisyWatch(this) {
+        Log.i(TAG, "audio becoming noisy: pausing")
+        narrator.pause()
+    }
+
     override fun onCreate() {
         super.onCreate()
         notificationManager = getSystemService(NotificationManager::class.java)
@@ -247,6 +253,7 @@ class MarmaladeSynthService : Service() {
         }
         shim.onSettled = {}
         lockWatch.stop()
+        noisyWatch.listening = false
         scope.cancel()
         mediaSession?.release()
         mediaSession = null
@@ -300,6 +307,7 @@ class MarmaladeSynthService : Service() {
         val next = ServiceUi.render(state, mediaState)
         val wasOnAir = ui?.onAir == true
         ui = next
+        noisyWatch.listening = next.wakeLock
         mediaState = next.mediaState
         updateMediaSession(next)
         ServiceUi.errorToPost(state, lastErrorId)?.let {

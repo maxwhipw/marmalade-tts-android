@@ -3861,6 +3861,14 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   ignoring later notification updates and session metadata (Android 16
   emulator, 2026-11-04).
 
+- **Headphones unplugged pause the read (#309 M3).** `service/NoisyWatch`
+  registers an `ACTION_AUDIO_BECOMING_NOISY` receiver while
+  `ServiceUi.wakeLock` says something is buffering or playing, and calls
+  `narrator.pause()` (the one-shot on air, else the article). The receiver is
+  exported like `LockScreenWatch`'s (a protected broadcast, so only the system
+  can send it). adb can't send it (SecurityException), so the 6a check is the
+  registration in `dumpsys activity broadcasts` while a read plays.
+
 - **Low memory overrides keep-loaded only on a critical signal (#128).**
   Under pressure `EngineResidency` ignores Persistent keepalive and releases
   engines idle longer than `PRESSURE_IDLE_MS` (1 min), never the selected one

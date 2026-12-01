@@ -383,6 +383,8 @@ pack is held back too (#307).
   said nothing until the article went on, and updating or removing that
   engine hung. Now the article and the screen reader take turns, a sentence
   or two at a time.
+- **Unplugging headphones or losing a Bluetooth headset pauses the read**
+  (#309). It used to carry on aloud through the phone's speaker.
 - **Play during a phone call no longer leaves the article's old audio
   queued** (#309). The reader couldn't play then, but the next Play, after the
   call, first played what was left of the old buffer and then jumped back. It
