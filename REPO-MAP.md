@@ -3831,17 +3831,24 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   it keeps the lock and its
   decode/AR overlap across chunks. Safe because each mini-chunk starts from
   fresh flow_lm and mimi state (the EQ and limiter are the request's own).
-  On taking the lock back it fails if the engine was released meanwhile
-  (`releases` counter), re-sets `noiseStd`, and restarts its horizon if
-  another render ran. Only the render that last took the lock writes the
+  On taking the lock back, if the engine was released meanwhile (`releases`
+  counter: an update's swap or a reinstall during a paused read; idle and
+  pressure sweeps skip an engine a paused article holds) it loads it again
+  and carries on, failing only if the reload's `PocketBundle` differs
+  (`StateSpec` compares shapes by content for this); the decoder reads
+  `mimiState` per chunk, so it picks up the reload's. It also re-sets
+  `noiseStd` and restarts its horizon if another render ran. Only the render that last took the lock writes the
   engine's `PlaybackHorizon` (`HorizonTurns`, #309 review): a handed-over
   render's forwarder still delivers audio, and its Stop can land, while
   another render holds the lock, and neither may count in that render's
   chunk-mode cover. Two renders on one engine (the reader and TalkBack)
   therefore take turns by mini-chunk; the debug `pocket.seed` knob is only
   bit-exact without such interleaving. Logcat: `StreamPerf` `pocket
-  hand-over before chunk=N backedUp=…`. `LockedRenderTest` covers it; the
-  wiring needs a device (no ORT on the JVM).
+  hand-over before chunk=N backedUp=…` when it lets go and `pocket retook
+  the lock before chunk=N` when it has it back, and `PocketEngine` `engine released
+  while a render waited …` for a reload. `LockedRenderTest` covers the
+  boundary (`LockedRender.boundary`); the Pocket wiring needs a device (no
+  ORT on the JVM).
 
 - **Never call `TtsEngine.release()` on an engine that may be reading.**
   VITS checks `env` per chunk and Pocket aborts, so a release between

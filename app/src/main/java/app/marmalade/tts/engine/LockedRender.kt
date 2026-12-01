@@ -88,7 +88,8 @@ internal suspend inline fun <T> SynthLock.withLock(block: () -> T): T {
  * from the voice prompt's state, its decoder from the init state), so between
  * pieces nothing the render owns is tied to the engine's sessions. What another
  * caller can change meanwhile is the caller's to re-check after [handOver]: an
- * engine released in the gap, or engine fields a later request reset.
+ * engine released in the gap (Pocket loads it again), or engine fields a
+ * later request reset.
  */
 internal class LockedRender<T>(
     scope: CoroutineScope,

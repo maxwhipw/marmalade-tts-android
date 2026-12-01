@@ -832,7 +832,8 @@ open class PocketEngine(
         // another caller waits (TalkBack on this engine, release()). That is
         // safe because each mini-chunk starts from fresh flow_lm and mimi
         // state; what the gap can change is re-checked when it takes the lock
-        // back: a release fails the render, as one mid-chunk does, and another
+        // back: after a release it loads the engine again and goes on with the
+        // same model (it fails if a different one came in), and another
         // request's reset of the engine's fields is undone.
         val turn = horizonTurns.turn(markingDelay, pace::rate)
         val render = LockedRender<SynthAudio>(this, channel, synthLock) { a ->
@@ -840,11 +841,11 @@ open class PocketEngine(
         }
         try {
             render.lockLoaded({ ensureLoadedSuspending() }, { env != null })
-            val releasesAtStart = releases
+            var releasesSeen = releases
             // Under the lock (#309 L5): a request queued behind a render mustn't reset the running one's horizon.
             turn.take()
             val loaded = this@PocketEngine.bundle ?: error("bundle missing after load")
-            val voiceEmb = embeddingForVoice(voiceName)
+            var voiceEmb = embeddingForVoice(voiceName)
             seed?.let { random.setSeed(it) }
             val temperature = temperatureFor(voiceName)
             noiseStd = temperature.noiseStd
@@ -855,12 +856,23 @@ open class PocketEngine(
             val shelf = if (voiceEq) PocketVoiceEq.shelfFor(engineName, voiceName) else null
             Log.d(TAG, "request voice=$voiceName gain=${gainDb}dB" + (shelf?.let { " eq=highshelf ${it.freqHz}Hz ${it.gainDb}dB s=${it.slope}" } ?: ""))
             val retaken: suspend () -> Unit = {
-                check(releases == releasesAtStart) { "Pocket engine released mid-synthesis" }
+                if (releases != releasesSeen) {
+                    // #309 review: released while this render let go of the lock (an
+                    // update's swap, a reinstall, during a paused read). The next
+                    // mini-chunk starts from fresh state anyway, so load again and go on,
+                    // rather than fail the article on resume. Holding synthLock while
+                    // taking loadLock is release()'s own order, so it can't deadlock.
+                    ensureLoadedSuspending()
+                    check(this@PocketEngine.bundle == loaded) { "Pocket engine replaced by a different model mid-synthesis" }
+                    voiceEmb = embeddingForVoice(voiceName)
+                    releasesSeen = releases
+                    Log.i(TAG, "engine released while a render waited for its consumer: loaded again, continuing")
+                }
                 noiseStd = temperature.noiseStd
                 turn.take()
             }
             streamChunks(
-                render, retaken, turn, loaded, voiceEmb, miniChunks, playbackRate, pace, streamStartNs, loadWaitMs,
+                render, retaken, turn, loaded, { voiceEmb }, miniChunks, playbackRate, pace, streamStartNs, loadWaitMs,
                 pauseAfter, PocketPcm.dbToLinear(gainDb), shelf,
             )
             if (profileRequestsLeft > 0 && --profileRequestsLeft == 0) endOrtProfiling()
@@ -907,7 +919,6 @@ open class PocketEngine(
         shelf: PocketShelf?,
         private val onDecoded: suspend (SynthAudio?, DecodeJob, Double) -> Unit,
     ) {
-        private val init = mimiState ?: error("mimi state missing — engine not loaded?")
         private var carry: PocketStateCarry? = null
         private var times = PocketTimes()
         private var chunkDecodeNs = 0L
@@ -926,7 +937,11 @@ open class PocketEngine(
             var decodeNs = 0L
             if (job.frames > 0) {
                 val c = carry ?: PocketStateCarry(
-                    PocketStateCarry.bindSlots(env ?: error("ORT env missing"), bundle.mimiStateManifest, init),
+                    // Read per chunk, not kept: a reload between chunks (#309 review) replaces it.
+                    PocketStateCarry.bindSlots(
+                        env ?: error("ORT env missing"), bundle.mimiStateManifest,
+                        mimiState ?: error("mimi state missing — engine not loaded?"),
+                    ),
                 ).also { carry = it }
                 val t0 = System.nanoTime()
                 pcm = decodeMimiChunk(bundle, job.latents, job.frames, c, times)
@@ -989,7 +1004,8 @@ open class PocketEngine(
         /** This render's turn at [horizon] ([HorizonTurns]). */
         turn: HorizonTurns.Turn,
         bundle: PocketBundle,
-        voiceEmb: FloatArray,
+        /** The voice's embedding, read per mini-chunk: [retaken] reads it again after a reload. */
+        voiceEmb: () -> FloatArray,
         miniChunks: List<String>,
         playbackRate: Float,
         pace: RequestPace,
@@ -1187,7 +1203,7 @@ open class PocketEngine(
                     submit(DecodeJob(idx, slice++, index, flat, n, last, chunkStartNs, if (last) chunkFrames else 0))
                 }
                 val onPrompt = { ms: Long -> if (idx == 0) chunk0PromptMs = ms }
-                generateChunkLatents(bundle, voiceEmb, miniChunk, idx, onPrompt) { latent ->
+                generateChunkLatents(bundle, voiceEmb(), miniChunk, idx, onPrompt) { latent ->
                     val nowNs = System.nanoTime()
                     if (chunkFrames > 0) {
                         val interval = (nowNs - lastFrameNs) / 1e6
