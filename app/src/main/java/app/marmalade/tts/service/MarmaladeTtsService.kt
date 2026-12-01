@@ -747,7 +747,8 @@ class MarmaladeTtsService : TextToSpeechService() {
 
     /**
      * Retry [params]'s utterance with its fallback voice. Returns true when
-     * the fallback spoke and the callback is closed.
+     * the callback is closed: the fallback spoke, or the client stopped it
+     * (#308 L6: a stop is not a failure).
      *
      * **Only retries when the primary voice delivered no audio.** The
      * fallback can only re-speak the whole utterance — the framework has no
@@ -818,6 +819,11 @@ class MarmaladeTtsService : TextToSpeechService() {
                     residency.endSynth(fallbackEngine)
                 }
             }
+            true
+        } catch (e: CancellationException) {
+            // onStop() fired while the fallback spoke, as on the main path.
+            Log.d(TAG, "Fallback synthesis stopped by client")
+            callback.done()
             true
         } catch (fallbackError: Exception) {
             // Both voices failed — report the original cause, which is the
