@@ -889,7 +889,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   install alone (#307 M1): a user's Update tap queued behind it goes on,
   where `cancelInstall` would stop every install of the target. The stop is
   read by the install's ticket, so a stop before the install starts counts;
-  the cancel joins the install's clean-up. A download that fails on the
+  the cancel joins the install's clean-up. A stop keeps the stamped partial
+  (`InstallTicket.userCancelled` is false), so a Wi-Fi blip loses no progress
+  and the next unmetered spell resumes; a user's Cancel deletes it (#313). A download that fails on the
   network after the app left the screen (#313 M7b: Android's freezer stalls
   the socket and the read times out on thaw) isn't a try either: the stop
   carries `backgrounded` (`AppVisibility.backgroundedSince(mark)`, from
