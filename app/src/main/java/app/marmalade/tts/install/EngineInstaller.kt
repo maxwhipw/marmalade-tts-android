@@ -969,6 +969,8 @@ open class EngineInstaller @Inject constructor(
      * the target's lock.
      */
     private fun alreadyCurrent(stateKey: String, finalDir: File, verify: (File) -> InstallState): Boolean {
+        // No meta: [verify] reads it as current, but nothing records which download it holds (#313).
+        if (!File(finalDir, INSTALL_META_FILENAME).isFile) return false
         if (!finalDir.isDirectory || verify(finalDir) != InstallState.Installed) return false
         Log.i(TAG, "${finalDir.name} is already current; nothing to download")
         stateFlow(stateKey).value = InstallState.Installed

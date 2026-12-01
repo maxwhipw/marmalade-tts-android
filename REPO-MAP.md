@@ -2507,7 +2507,8 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     target already current once it holds the lock returns success without
     fetching (`alreadyCurrent`, #307 M1: a tap queued behind an automatic
     update downloaded it all again), and reports no files changed. An
-    outdated download counts as usable only when its layout is whole, for
+    install with no meta never counts as already current there, so an
+    install over it downloads (#313). An outdated download counts as usable only when its layout is whole, for
     packs as for engines (`Outdated.usable`, #307 L12). No engine ships in the APK
     (#112, #235); the `contentFingerprint` path for 1.3.x's APK-copied
     Kitten went with Kitten.

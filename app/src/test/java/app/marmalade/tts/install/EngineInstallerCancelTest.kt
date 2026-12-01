@@ -224,6 +224,22 @@ class EngineInstallerCancelTest {
     }
 
     @Test
+    fun `an install over a whole folder with no install meta downloads it (#313)`() = runTest {
+        val (descriptor, archive) = bundle()
+        fetcher.payloads[descriptor.archive.url] = archive
+        assertTrue(installer.install(descriptor) {}.isSuccess)
+        val meta = File(filesDir, "engines/${descriptor.name}/.install_meta.json")
+        assertTrue(meta.delete())
+        fetcher.requested.clear()
+
+        // It reads as installed, but nothing records which download it holds.
+        assertTrue(installer.install(descriptor) {}.isSuccess)
+
+        assertEquals(listOf(descriptor.archive.url), fetcher.requested)
+        assertTrue(meta.isFile)
+    }
+
+    @Test
     fun `a pack install queued behind another of the same download doesn't fetch it again (#307 M1)`() = runTest {
         val (pack, archive) = pack()
         val stream = GatedStream(archive, heldAt = archive.size / 2)
