@@ -749,7 +749,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   (`FirstVoice.pocketNeeded`; #235's "needs a voice" text with no voice at
   all, else the DRAFT `strings_pocket_notice.xml`), never a fresh install:
   `install/AppUpgrade` records the versionCode each start
-  (`files/last-run-version.txt`; no file + an existing database = 1.3.x)
+  (`files/last-run-version.txt`, written atomically through a `.tmp`
+  rename; no file + an existing database = 1.3.x; a file that doesn't read
+  as a number = no upgrade, #312 L8)
   and leaves a pending notice that start-up's `postAfterUpgrade` takes once,
   after the grace start-up. Start-up posts it, not
   `service/PackageReplacedReceiver` (MY_PACKAGE_REPLACED, now only a

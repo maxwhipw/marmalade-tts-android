@@ -83,4 +83,18 @@ class AppUpgradeTest {
         AppUpgrade.recordStart(fresh, v140 + 14, hadDatabase = true)
         assertFalse(AppUpgrade.introPending(fresh))
     }
+
+    @Test
+    fun `an unreadable version file is no upgrade, and is replaced whole (#312 L8)`() {
+        for (junk in listOf("", "garbage")) {
+            val files = tempFolder.newFolder()
+            File(files, AppUpgrade.VERSION_FILE).writeText(junk)
+
+            assertFalse("'$junk' counts as no upgrade", AppUpgrade.recordStart(files, v140, hadDatabase = true))
+            assertFalse(AppUpgrade.introPending(files))
+            assertFalse(AppUpgrade.takeNotice(files))
+            assertEquals(v140.toString(), File(files, AppUpgrade.VERSION_FILE).readText())
+            assertFalse("no temporary file left", File(files, AppUpgrade.VERSION_FILE + ".tmp").exists())
+        }
+    }
 }
