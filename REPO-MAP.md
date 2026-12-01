@@ -2891,8 +2891,12 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   voiceId + speed + effectId + phonemizationLanguage + expressiveness).
   `phonemizationLanguage` is **vestigial since #235** (only Kitten acted on
   it): the editor saves null and shows a disabled "English (US)" field for
-  English-only engines; the column, the `TtsEngine` param and
-  `UtteranceLanguage.espeakFor` (always null) await a follow-up removal.
+  English-only engines. In 1.4.0 the screen-reader grace period's Kitten
+  acts on it again (#266): `UtteranceLanguage.espeakFor` and
+  `renderLanguage` have their 1.3.4 Kitten branch back (#306 L10), so a kept
+  Kitten alias on auto reads the detected language, accented, and
+  `UtteranceLanguage.resolve` detects only for Kitten. The column, the
+  `TtsEngine` param and `espeakFor` await removal with the grace period (1.4.1).
   `fallbackAliasId` holds another alias's **id** (not a FK; the editor
   writes ids since v1.1.0). `expressiveness` (v12, #36) is **unused since
   #232**: it held the alias editor's Expressiveness slider (Pocket's
