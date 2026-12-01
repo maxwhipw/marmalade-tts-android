@@ -454,7 +454,14 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     (touch exploration or a spoken-feedback accessibility service), Marmalade
     is the default TTS engine, the engine is on disk and no Pocket engine for
     the voice's language can speak (`decide`; `pocketSpeaks`: a 1.3.x
-    download, before v35, can't until updated, #241, so it doesn't count). Open questions are constants at the
+    download, before v35, can't until updated, #241, so it doesn't count).
+    #302G (Max 2026-12-01, "Keep Bella for them"): start-up passes the named
+    voices through `withBellaWhenNothingSpeaks`, which adds Kitten's Bella
+    while Kitten is on disk and none of them can speak (`emptyVoiceOf`: a
+    1.3.x Pocket default or primary whose download predates v35), so
+    `decide` keeps her for a screen-reader user and system TTS's stand-in
+    (`MarmaladeTtsService.standIn`) reaches her; asked each start, so she
+    drops once one of their voices speaks. Open questions are constants at the
     top of `ScreenReaderGrace` (lab `docs/design/a11y-grace-lab.html`).
   - **Kokoro only as Siwis (#267)**: `graceVoiceFor` maps every Kokoro voice
     to `SIWIS` (`ff_siwis`). Kokoro German's Thorsten (CC0, consented) stays
@@ -842,7 +849,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     counts; the old voice's engine first, then the primary's, then catalog
     order), with the empty alias's speed, effect and pause; (3) the working
     primary in any language (Max 2026-12-01: an accent beats silence);
-    (4) none: the request fails with "has no voice". A grace voice standing
+    (3b, #302G) a screen-reader grace user's kept voice in any language
+    (`graceStandIn`: one of the language, then one that reads it, Siwis's
+    set, then Bella), reading through auto-detect (#306 L10; Max 2026-11-30:
+    grace accents are acceptable); (4) none: the request fails with "has no
+    voice". The warning on a Kitten voice reads its English text as English
+    whatever the request's reading (`warningReading`). A grace voice standing
     in is wrapped by `GraceWarning` like any of its speech, so the spoken
     ten-minute warning still plays first. A stand-in posts a silent
     notice (`FELL_BACK_ID` = 3021, `setSilent`: no sound, no vibration; the
