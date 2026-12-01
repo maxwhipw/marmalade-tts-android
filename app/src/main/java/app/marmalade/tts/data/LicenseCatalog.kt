@@ -590,7 +590,8 @@ object LicenseCatalog {
                 "Based on \"Pocket TTS\" by Kyutai (https://huggingface.co/kyutai/pocket-tts)",
                 "Fine-tuned by Marmalade on 黄琴まひろ・黄琴海月・黄琴影 ITA/MANAコーパス読み上げ音声 " +
                     "(れぷりかどーる, CV.黄鏡博人; CC BY 4.0), 松風 ITA/MANAコーパス読み上げ音声 (CC BY), " +
-                    "FM44 CORPUS by f-matano44 (CC BY 4.0), 波音リツ (カノン) ITAコーパス読み上げ音声",
+                    "FM44 CORPUS by f-matano44 (https://gitlab.com/f-matano44/fm44-corpus; CC BY 4.0), " +
+                    "波音リツ (カノン) ITAコーパス読み上げ音声",
                 "and 声：ルナイトネイル(ITAコーパス) (https://runaitoneiru.fanbox.cc/posts/3786422), " +
                     "with the base model's own voices reading public-domain Aozora Bunko (青空文庫) texts",
             ),

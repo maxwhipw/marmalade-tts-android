@@ -358,7 +358,8 @@ release `v32`).
   黄琴まひろ・黄琴海月・黄琴影 ITA/MANAコーパス読み上げ音声 (れぷりかどーる,
   CV.黄鏡博人, **CC-BY-4.0**); 松風's ITA and MANA corpus readings
   (**CC-BY**; his 声優統計 readings, CC-BY-SA-4.0, are not used); FM44
-  CORPUS by f-matano44 (**CC-BY-4.0**); 波音リツ's ITA corpus reading by
+  CORPUS by f-matano44 (https://gitlab.com/f-matano44/fm44-corpus,
+  **CC-BY-4.0**); 波音リツ's ITA corpus reading by
   カノン (Canon's terms; her 声優統計 readings are not used). As filler:
   ルナイトネイル's ITA corpus reading, credited 声：ルナイトネイル(ITAコーパス)
   (terms: https://runaitoneiru.fanbox.cc/posts/3786422, read 2026-11-05;
