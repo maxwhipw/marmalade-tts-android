@@ -3299,6 +3299,12 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   Welcome → EnginePick → Installing → ChooseVoice → BackgroundUnrestricted
   → NotificationPermission → SystemDefault, one path for everyone (#87:
   the old "Use defaults" shortcut skipped the battery step).
+  Both of its ViewModels (the fresh install's, and `UpgradeFlow`'s keyed
+  `"upgrade-setup"`) are activity-scoped, outside the nav graph, so they
+  outlive setup: the Room-backed `aliasCreated`, `voiceGroups` and
+  `selectedVoice` run in `setupScope`, which `finish()` and
+  `completeUpgrade()` cancel (#308), and `autoUpdateOnWifi` is
+  `WhileSubscribed`.
   **ChooseVoice** (`ui/onboarding/VoiceStep.kt`, Max's concept A of the
   walkthrough-87 lab) lists the installed, pickable voices grouped by engine,
   each with #86's speaker sample (`VoicePreviewer` in the VM, so it plays

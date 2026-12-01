@@ -37,7 +37,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -288,6 +291,19 @@ class OnboardingViewModel internal constructor(
      * fixed value via direct construction.
      */
     internal var now: () -> Long = { System.currentTimeMillis() }
+
+    /**
+     * Where the Room subscriptions only setup needs run ([aliasCreated],
+     * [voiceGroups], [selectedVoice]), ended once setup is done
+     * ([endSetupSubscriptions]). Both OnboardingViewModels are scoped to the
+     * activity (outside the nav graph), so in [viewModelScope] they ran on
+     * for as long as the app stayed open (#308).
+     */
+    private val setupJob = SupervisorJob(viewModelScope.coroutineContext[Job])
+    private val setupScope = CoroutineScope(viewModelScope.coroutineContext + setupJob)
+
+    /** Setup is done: its Room subscriptions stop, their last values stay. */
+    private fun endSetupSubscriptions() = setupJob.cancel()
 
     /**
      * The user's languages (#155), read before the first recommendation
@@ -639,6 +655,9 @@ class OnboardingViewModel internal constructor(
             settings.clearRetiredVoiceMoves()
             onUpgradeComplete()
             _upgradeComplete.value = true
+            // An upgrader has no voice step and needs no alias: a later entry
+            // (startUpgrade again) needs none of them either.
+            endSetupSubscriptions()
         }
     }
 
@@ -737,7 +756,7 @@ class OnboardingViewModel internal constructor(
      * step as well as in Settings): the same setting, off by default.
      */
     val autoUpdateOnWifi: StateFlow<Boolean> = settings.autoUpdateOnWifi
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     fun setAutoUpdateOnWifi(on: Boolean) {
         viewModelScope.launch { settings.setAutoUpdateOnWifi(on) }
@@ -879,7 +898,7 @@ class OnboardingViewModel internal constructor(
     val aliasCreated: StateFlow<Boolean> = aliasDao.getAll()
         .map { it.isNotEmpty() }
         .stateIn(
-            scope = viewModelScope,
+            scope = setupScope,
             started = SharingStarted.Eagerly,
             initialValue = false,
         )
@@ -914,7 +933,7 @@ class OnboardingViewModel internal constructor(
                     ?: EngineCatalog.all.filter { it.isRecommended }.map { it.name }.toSet(),
             )
         }.stateIn(
-            scope = viewModelScope,
+            scope = setupScope,
             started = SharingStarted.Eagerly,
             initialValue = null,
         )
@@ -931,7 +950,7 @@ class OnboardingViewModel internal constructor(
             val listed = groups.orEmpty().flatMap { it.voices }
             listed.firstOrNull { it.id == picked } ?: groups.orEmpty().defaultVoice()
         }.stateIn(
-            scope = viewModelScope,
+            scope = setupScope,
             started = SharingStarted.Eagerly,
             initialValue = null,
         )
@@ -1082,6 +1101,7 @@ class OnboardingViewModel internal constructor(
             // exists, auto-promote the first one that speaks.
             healPrimary()
             settings.setOnboarded(true)
+            endSetupSubscriptions()
         }
         return true
     }

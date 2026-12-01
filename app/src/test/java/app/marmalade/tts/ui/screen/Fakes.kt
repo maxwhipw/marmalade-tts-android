@@ -391,6 +391,9 @@ internal class FakeAliasDao(
     val deletedIds = mutableListOf<String>()
 
     override fun getAll() = state
+
+    /** Collectors of [getAll] right now. */
+    val subscribers: Int get() = state.subscriptionCount.value
     override suspend fun findById(id: String): VoiceAlias? =
         state.value.firstOrNull { it.id == id }
     override suspend fun findByName(name: String): VoiceAlias? =

@@ -1357,6 +1357,34 @@ class OnboardingViewModelTest {
         assertEquals(kathleen, settings.defaultVoiceId.first())
     }
 
+    // #308: the ViewModel is activity-scoped, so setup's Room subscriptions
+    // must end with setup rather than run as long as the app is open.
+    @Test
+    fun setupsAliasSubscriptionEndsWhenSetupIsDone() = runTest {
+        val aliasDao = FakeAliasDao(initial = listOf(alias("alba")))
+        val vm = newViewModel(aliasDao = aliasDao)
+        vm.aliasCreated.first { it }
+        assertEquals(1, aliasDao.subscribers)
+
+        assertTrue(vm.finish())
+        advanceUntilIdle()
+
+        assertEquals(0, aliasDao.subscribers)
+    }
+
+    @Test
+    fun anUpgradersAliasSubscriptionEndsAtUpdateCompleted() = runTest {
+        val aliasDao = FakeAliasDao(initial = listOf(upgraderAlias("Reading", kathleen)))
+        val vm = newViewModel(installer = RecordingInstaller(behaviour = { Result.success(Unit) }), aliasDao = aliasDao)
+        vm.aliasCreated.first { it }
+        vm.upgradeAndInstall(emptySet(), onComplete = {})
+        vm.next()
+        vm.upgradeComplete.first { it }
+        advanceUntilIdle()
+
+        assertEquals(0, aliasDao.subscribers)
+    }
+
     // #308 L15: UpgradeFlow shows setup only once `upgrading`, so a ViewModel
     // rebuilt after process death must never be upgrading while still on Welcome.
     @Test
