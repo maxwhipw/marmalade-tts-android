@@ -182,9 +182,19 @@ class CloudProviderStore @Inject constructor(
      * configures them, which is what gates them out of the pickers and
      * alias editor. Stale rows (removed voices, unkeyed providers, the
      * CATALOG_VERSION-25 static seed) are dropped by the replace.
+     *
+     * While the keys can't be read (a busy Keystore at start), the rows stay
+     * as they are (#308 L2): they were built from these same keys, and
+     * "unavailable" read as "no keys" used to drop every cloud voice until
+     * the next start.
      */
     suspend fun sync() {
-        val keys = settings.cloudApiKeys.first()
+        val keys = try {
+            settings.cloudApiKeysNow()
+        } catch (e: KeysUnavailable) {
+            Log.w(TAG, "cloud API keys unavailable for now; cloud voice rows kept")
+            return
+        }
         val rows = providers()
             .filter { !keys[it.id].isNullOrBlank() }
             .flatMap { provider ->

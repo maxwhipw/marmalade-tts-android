@@ -38,14 +38,13 @@ class EngineRegistry internal constructor(engines: List<TtsEngine>) {
         pocketSmall: PocketSmallEngine,
         vits: VitsDirectEngine,
         cloudApi: CloudApiEngine,
-        buildTypeEngines: Set<@JvmSuppressWildcards TtsEngine>,
         kitten: KittenDirectEngine,
         kokoro: KokoroDirectEngine,
         kokoroGerman: KokoroGermanEngine,
         graceWarning: GraceWarning,
     ) : this(
         listOf(pocket) + pocketLanguages.all +
-            listOf(pocketSmall, vits, cloudApi) + buildTypeEngines +
+            listOf(pocketSmall, vits, cloudApi) +
             // The screen-reader grace period's engines (#266), behind its
             // warning: only a kept voice ever routes here (liveVoiceId).
             listOf(kitten, kokoro, kokoroGerman).filter { it.engineName in ScreenReaderGrace.ENGINES }.map(graceWarning::wrap),
@@ -62,13 +61,9 @@ class EngineRegistry internal constructor(engines: List<TtsEngine>) {
 
     /**
      * What a warm-up loads: the on-device engines minus developer-only
-     * diagnostic ones, which a regular user never routes to, and the debug
-     * build's sideloaded [BuildTypeEngines] (two big models nobody asked for
-     * unless an alias uses them; the first read loads them).
+     * diagnostic ones, which a regular user never routes to.
      */
-    val warmable: List<TtsEngine> = onDevice.filter {
-        it.engineName !in EngineCatalog.developerOnlyNames && it.engineName !in BuildTypeEngines.names
-    }
+    val warmable: List<TtsEngine> = onDevice.filter { it.engineName !in EngineCatalog.developerOnlyNames }
 
     /** The engine named [engineName], or null when this registry has none by that name. */
     fun find(engineName: String): TtsEngine? = table[engineName]
@@ -96,8 +91,7 @@ class EngineRegistry internal constructor(engines: List<TtsEngine>) {
         const val DEFAULT_ENGINE: String = PocketVoiceCatalog.ENGINE
 
         /**
-         * Every engine the app can dispatch to, in-app ([BuildTypeEngines]:
-         * debug only). Kitten and Kokoro ([ScreenReaderGrace.ENGINES], #266)
+         * Every engine the app can dispatch to, in-app. Kitten and Kokoro ([ScreenReaderGrace.ENGINES], #266)
          * are here for a screen-reader user's kept voices only; no catalog,
          * picker or download list has them, and everyone else's voices of
          * theirs are retired before they reach dispatch.
@@ -108,7 +102,7 @@ class EngineRegistry internal constructor(engines: List<TtsEngine>) {
             SmallPocket.ENGINE,
             VitsVoiceCatalog.ENGINE,
             CloudApiVoiceCatalog.ENGINE,
-        ) + BuildTypeEngines.names + ScreenReaderGrace.ENGINES
+        ) + ScreenReaderGrace.ENGINES
 
         /**
          * The engines system TTS dispatches to and advertises: every engine
@@ -158,9 +152,6 @@ class EngineRegistry internal constructor(engines: List<TtsEngine>) {
         fun displayName(engineName: String): String =
             EngineCatalog.byName(engineName)?.displayName
                 ?: ScreenReaderGrace.engineDisplayName(engineName)
-                ?: when (engineName) {
-                    CloudApiVoiceCatalog.ENGINE -> "Cloud"
-                    else -> BuildTypeEngines.displayName(engineName) ?: engineName
-                }
+                ?: if (engineName == CloudApiVoiceCatalog.ENGINE) "Cloud" else engineName
     }
 }

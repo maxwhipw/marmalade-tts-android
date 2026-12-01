@@ -14,7 +14,7 @@ import app.marmalade.tts.playback.Status
  * distinct state; nothing else decides what the notification says.
  *
  * "On air" is what the listener hears: a one-shot (share, Speak screen,
- * Tasker) if there is one, else the article. Previous/Next exist only for
+ * preview) if there is one, else the article. Previous/Next exist only for
  * the article (Max, §6 Q5: no paragraph buttons for shared text).
  */
 data class ServiceUi(

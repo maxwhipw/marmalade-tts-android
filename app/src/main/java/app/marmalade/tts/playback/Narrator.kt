@@ -48,7 +48,7 @@ data class NarratorConfig(
 /**
  * **The one owner of in-app speech** (reader-session redesign, step B): the
  * article (segments, voice, speed, cursor, buffered audio), the one-shots
- * (shares, the Speak screen, previews, Tasker), focus, and what the writer
+ * (shares, the Speak screen, previews), focus, and what the writer
  * plays. Everyone else sends commands and reads [state].
  *
  * Built once per process by `di/NarratorModule`; MarmaladeSynthService is its

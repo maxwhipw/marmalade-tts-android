@@ -32,7 +32,7 @@ import kotlinx.coroutines.Dispatchers
 
 /**
  * The process's one [Narrator] — the owner of all in-app speech (reader,
- * Speak screen, shares, Tasker) — wired to its device ports. System TTS
+ * Speak screen, shares) — wired to its device ports. System TTS
  * (MarmaladeTtsService) does not go through it.
  */
 @Module

@@ -1,7 +1,6 @@
 package app.marmalade.tts.data
 
 import app.marmalade.tts.data.cloud.CloudProviderDirectory
-import app.marmalade.tts.engine.BuildTypeEngines
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.VoicePackCatalog
 import javax.inject.Inject
@@ -90,7 +89,6 @@ class VoicePathResolver @Inject constructor(
         // show the human form the picker uses instead.
         val knownEngineLabel = EngineCatalog.byName(engineName)?.displayName
             ?: ScreenReaderGrace.engineDisplayName(engineName)
-            ?: BuildTypeEngines.displayName(engineName)
         val engineLabel = knownEngineLabel ?: engineName
         val voiceKey = voiceId.substringAfterLast(':', voiceId)
         val vitsVoice = if (engineName == VitsVoiceCatalog.ENGINE) VoicePackCatalog.voiceByKey(engineName, voiceKey) else null
@@ -103,8 +101,7 @@ class VoicePathResolver @Inject constructor(
             VitsVoiceCatalog.ENGINE -> vitsVoice?.displayName ?: voiceKey
             PocketVoiceCatalog.ENGINE, SmallPocket.ENGINE -> PocketVoiceCatalog.displayNameFor(voiceKey)
             in PocketLanguages.engineNames -> PocketLanguages.byEngine(engineName)!!.displayNameFor(voiceKey)
-            else -> BuildTypeEngines.voiceLabel(engineName, voiceKey)
-                ?: voiceKey.replaceFirstChar { it.uppercase() }
+            else -> voiceKey.replaceFirstChar { it.uppercase() }
         }
         return VoicePath(
             source = engineLabel,

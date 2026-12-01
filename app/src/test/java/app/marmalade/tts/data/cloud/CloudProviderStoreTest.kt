@@ -144,4 +144,20 @@ class CloudProviderStoreTest {
         assertEquals("https://tts.newco.example/v1", moved.baseUrl)
         assertTrue(moved.movedOffSite)
     }
+
+    @Test
+    fun `sync keeps the cloud voice rows while the keys can't be read`() {
+        // #308 L2: a busy Keystore used to read as "no keys", and the replace
+        // dropped every cloud voice until the next start.
+        val busyCipher = object : KeyCipher {
+            override fun encrypt(plain: ByteArray): ByteArray = throw java.security.KeyStoreException("BACKEND_BUSY")
+            override fun decrypt(sealed: ByteArray): ByteArray = throw java.security.KeyStoreException("BACKEND_BUSY")
+        }
+        val keyFile = File(tempFolder.newFolder(), "keys.bin").apply { writeBytes(byteArrayOf(1)) }
+        val busy = SettingsRepository(dataStore, BuildConfig.VERSION_CODE, EncryptedCloudApiKeys(keyFile, busyCipher, dataStore))
+
+        // FakeDao throws on any write, so a replace would fail the test.
+        runBlocking { CloudProviderStore(context, offline, FakeDao(emptyList()), busy).sync() }
+        assertTrue("the key file is kept", keyFile.exists())
+    }
 }

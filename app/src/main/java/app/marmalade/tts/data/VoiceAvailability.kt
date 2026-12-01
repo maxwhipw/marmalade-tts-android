@@ -2,7 +2,6 @@ package app.marmalade.tts.data
 
 import app.marmalade.tts.BuildConfig
 import app.marmalade.tts.data.db.VoiceMeta
-import app.marmalade.tts.engine.BuildTypeEngines
 import app.marmalade.tts.engine.pocket.PocketVoiceFiles
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.EngineInstaller
@@ -187,9 +186,6 @@ suspend fun probeInstalledVoiceAssets(
         for (pack in VoicePackCatalog.forEngine(engine.name)) {
             if (installer.packUsableOnDisk(pack.id)) packs += pack.id
         }
-    }
-    for (name in BuildTypeEngines.names) {
-        if (installer.verify(name).isUsableOnDisk) engines += name
     }
     if (anyCloudKeySet) engines += CloudApiVoiceCatalog.ENGINE
     val pocketVoices =

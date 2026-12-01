@@ -219,4 +219,51 @@ class EncryptedCloudApiKeysTest {
             assertFalse("$plain: kept", keyFile.exists())
         }
     }
+
+    @Test
+    fun `current throws while the Keystore fails, where keys reports none`() = runTest {
+        saveBoth()
+        val cipher = FlakyCipher(AesGcm { phoneKey }).apply { failure = { KeyStoreException("BACKEND_BUSY") } }
+        val keys = EncryptedCloudApiKeys(keyFile, cipher, settings)
+
+        assertTrue(runCatching { keys.current() }.exceptionOrNull() is KeysUnavailable)
+        cipher.failure = null
+        assertEquals(both, keys.current())
+    }
+
+    @Test
+    fun `a disk failure while moving plaintext keys is KeysUnavailable, not a crash`() = runTest {
+        plaintext("cloud_api_key_venice" to "sk-venice")
+        // A file where the key folder should be: the write can't create it.
+        keyFile.parentFile!!.parentFile!!.mkdirs()
+        keyFile.parentFile!!.writeText("not a folder")
+        val keys = store()
+
+        assertTrue(runCatching { keys.current() }.exceptionOrNull() is KeysUnavailable)
+        assertEquals("the flow retries instead of throwing", emptyMap<String, String>(), keys.keys.first())
+        assertTrue(runCatching { keys.set("openai", "sk-openai") }.exceptionOrNull() is KeysUnavailable)
+
+        keyFile.parentFile!!.delete()
+        assertEquals(mapOf("venice" to "sk-venice"), keys.current())
+    }
+
+    @Test
+    fun `anyStored answers without the Keystore`() = runTest {
+        val cipher = FlakyCipher(AesGcm { phoneKey })
+        assertFalse(EncryptedCloudApiKeys(keyFile, cipher, settings).anyStored())
+
+        plaintext("cloud_api_key_venice" to "sk-venice")
+        cipher.failure = { error("the Keystore was touched") }
+        assertTrue("a key waiting to move counts", EncryptedCloudApiKeys(keyFile, cipher, settings).anyStored())
+
+        cipher.failure = null
+        val keys = EncryptedCloudApiKeys(keyFile, cipher, settings)
+        assertEquals(mapOf("venice" to "sk-venice"), keys.current())
+        cipher.failure = { error("the Keystore was touched") }
+        assertTrue("the key file counts", EncryptedCloudApiKeys(keyFile, cipher, settings).anyStored())
+
+        cipher.failure = null
+        keys.set("venice", "")
+        assertFalse("loaded: no keys", keys.anyStored())
+    }
 }

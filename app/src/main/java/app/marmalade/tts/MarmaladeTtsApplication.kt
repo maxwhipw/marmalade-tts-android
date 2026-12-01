@@ -5,11 +5,11 @@ import android.util.Log
 import app.marmalade.tts.data.cloud.CloudProviderStore
 import app.marmalade.tts.data.RetiredPocketDev
 import app.marmalade.tts.data.SmallPocket
-import app.marmalade.tts.engine.BuildTypeEngines
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.RetiredKitten
+import app.marmalade.tts.data.RetiredKokoro
 import app.marmalade.tts.data.BuiltinEffects
 import app.marmalade.tts.data.RetiredEngineFiles
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
@@ -212,16 +212,18 @@ class MarmaladeTtsApplication : Application() {
                 prefs.setCatalogVersion(CATALOG_VERSION)
                 prefs.setVoiceLibrarySeeded(VoiceLibraryData.FINGERPRINT)
             }
-            // Debug-only engines (issue #9) sit outside CATALOG_VERSION: a
-            // debug install over an up-to-date catalog still gets their rows,
-            // and whatever pointed at a retired one moves to its replacement.
-            // Kitten Mini (1.0.0-beta.1) moves onto Kitten's same eight
-            // voices, which the voice retirements below then move on (#235);
-            // the Pocket developer twin onto English Pocket's same keys (#241).
-            // Every start, idempotent.
+            // Whatever pointed at a retired engine moves to its replacement:
+            // the debug build's Kokoro streaming prototype onto Kokoro's same
+            // keys (#13), Kitten Mini (1.0.0-beta.1) onto Kitten's same eight
+            // voices, which the voice retirements below then move on (#235),
+            // and the Pocket developer twin onto English Pocket's same keys
+            // (#241). Every start, idempotent.
             migrateRetiredEngines(
-                BuildTypeEngines.retiredEngines + (RetiredKitten.MINI_ENGINE to RetiredKitten.ENGINE) +
-                    (RetiredPocketDev.ENGINE to PocketVoiceCatalog.ENGINE),
+                mapOf(
+                    RetiredKokoro.STREAM_DEV_ENGINE to RetiredKokoro.ENGINE,
+                    RetiredKitten.MINI_ENGINE to RetiredKitten.ENGINE,
+                    RetiredPocketDev.ENGINE to PocketVoiceCatalog.ENGINE,
+                ),
                 aliasDao.get(),
                 dao,
                 prefs,
@@ -300,7 +302,6 @@ class MarmaladeTtsApplication : Application() {
             (RetiredEngineFiles.delete(filesDir, RetiredEngineFiles.deletable(ScreenReaderGrace.protectedEngines(kept))) + espeakFreed)
                 .takeIf { it > 0 }
                 ?.let { freed -> Log.i("MarmaladeTtsApplication", "deleted retired engine files: $freed bytes") }
-            if (BuildTypeEngines.voices.isNotEmpty()) dao.upsertAll(BuildTypeEngines.voices)
             // Cloud API voices are not seeded from a static catalog — the
             // provider store owns those rows (descriptors + live discovery)
             // and rebuilds them from its local caches on every start. This

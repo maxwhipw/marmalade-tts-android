@@ -4,7 +4,6 @@ import android.util.Log
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.SmallPocket
-import app.marmalade.tts.engine.BuildTypeEngines
 import app.marmalade.tts.engine.pocket.PocketVoiceFiles
 import app.marmalade.tts.engine.pocket.PocketVoiceLatents
 import java.io.BufferedInputStream
@@ -1316,12 +1315,7 @@ open class EngineInstaller @Inject constructor(
      * screen on first composition.
      */
     open suspend fun verify(engineName: String): InstallState {
-        val descriptor = EngineCatalog.byName(engineName)
-            ?: return if (BuildTypeEngines.isInstalled(engineName, filesDir.get())) {
-                InstallState.Installed // a sideloaded debug-only engine (issue #9)
-            } else {
-                InstallState.NotInstalled
-            }
+        val descriptor = EngineCatalog.byName(engineName) ?: return InstallState.NotInstalled
         return verifyDescriptor(descriptor)
     }
 

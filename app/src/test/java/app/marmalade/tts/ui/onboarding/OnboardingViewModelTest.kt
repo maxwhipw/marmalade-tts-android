@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -1354,6 +1355,50 @@ class OnboardingViewModelTest {
         assertTrue(aliasDao.upsertedAliases.isEmpty())
         assertNull(settings.primaryAliasId.first())
         assertEquals(kathleen, settings.defaultVoiceId.first())
+    }
+
+    // #308: the ViewModel is activity-scoped, so setup's Room subscriptions
+    // must end with setup rather than run as long as the app is open.
+    @Test
+    fun setupsAliasSubscriptionEndsWhenSetupIsDone() = runTest {
+        val aliasDao = FakeAliasDao(initial = listOf(alias("alba")))
+        val vm = newViewModel(aliasDao = aliasDao)
+        vm.aliasCreated.first { it }
+        assertEquals(1, aliasDao.subscribers)
+
+        assertTrue(vm.finish())
+        advanceUntilIdle()
+
+        assertEquals(0, aliasDao.subscribers)
+    }
+
+    @Test
+    fun anUpgradersAliasSubscriptionEndsAtUpdateCompleted() = runTest {
+        val aliasDao = FakeAliasDao(initial = listOf(upgraderAlias("Reading", kathleen)))
+        val vm = newViewModel(installer = RecordingInstaller(behaviour = { Result.success(Unit) }), aliasDao = aliasDao)
+        vm.aliasCreated.first { it }
+        vm.upgradeAndInstall(emptySet(), onComplete = {})
+        vm.next()
+        vm.upgradeComplete.first { it }
+        advanceUntilIdle()
+
+        assertEquals(0, aliasDao.subscribers)
+    }
+
+    // #308 L15: UpgradeFlow shows setup only once `upgrading`, so a ViewModel
+    // rebuilt after process death must never be upgrading while still on Welcome.
+    @Test
+    fun upgradingTurnsOnOnlyOnceTheEngineStepIsThere() = runTest {
+        val vm = newViewModel(aliasDao = FakeAliasDao(initial = listOf(upgraderAlias("Reading", kathleen))))
+        assertEquals(OnboardingStep.Welcome, vm.step.value)
+        val stepsSeen = mutableListOf<OnboardingStep>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            vm.upgrading.collect { if (it) stepsSeen += vm.step.value }
+        }
+
+        vm.startUpgrade(emptySet(), onComplete = {})
+
+        assertEquals(listOf(OnboardingStep.EnginePick), stepsSeen)
     }
 
     // #287 (Max, 2026-11-29): an upgrader can't skip installing the new engine.

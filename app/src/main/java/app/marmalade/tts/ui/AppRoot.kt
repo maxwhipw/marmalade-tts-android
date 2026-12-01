@@ -96,32 +96,35 @@ import app.marmalade.tts.ui.whatsnew.WhatsNewDialog
 //                    │     v0.1.4 commit for why `hiltViewModel()` doesn't
 //                    │     work at the root of a NavHost-less composition).
 //                    │
+//                    ├── if (upgradeFlow) ─► UpgradeFlow() (#268, over
+//                    │     everything, its setup inside; Next → Aliases)
+//                    │
 //                    ├── if (!onboarded) ─► OnboardingScreen() (no nav bar)
 //                    │
 //                    └── else: Scaffold { bottomBar = NavigationBar(...) }
 //                              NavHost(startDestination = Routes.Speak)
-//                                ├── Routes.Speak        → SpeakScreen     (tab)
-//                                ├── Routes.Aliases      → AliasScreen     (tab, v0.1.18+)
-//                                ├── Routes.Effects      → EffectsScreen   (tab)
-//                                ├── Routes.Engines      → EnginesScreen   (tab again
-//                                │                          since v0.3.0-alpha.12)
-//                                ├── Routes.Settings     → SettingsScreen  (tab)
+//                                tabs: Speak, Aliases, Effects, Engines, Settings
+//                                details (no nav bar):
 //                                ├── voices?engine={e}   → VoicePickerScreen
-//                                │                         (detail; from Speak, or
+//                                │                         (from Speak, or
 //                                │                          engine-scoped from
 //                                │                          EngineDetailScreen)
-//                                ├── engine/{name}        → EngineDetailScreen
-//                                │                         (detail; no nav bar)
-//                                └── Routes.Languages    → LanguagesScreen
-//                                                          (detail, from the
-//                                                          Engines tab, #155)
+//                                ├── engine/{name}       → EngineDetailScreen
+//                                ├── Routes.Languages    → LanguagesScreen
+//                                │                         (from Engines, #155)
+//                                ├── Routes.EffectEditor → EffectEditorScreen
+//                                ├── Routes.ReaderPattern → ReaderScreen
+//                                │                         (shared links)
+//                                ├── Licenses, license_text/{key}, Privacy
+//                                │                         (from Settings)
+//                                └── AdvancedSettings → Benchmark (debug)
 //                              + WhatsNewDialog over Speak, once per release
 //                                (AppRootViewModel.showWhatsNew)
 //
 //   Bottom-nav tabs use popUpTo(startDestinationId) + saveState/restoreState
 //   so tab switching never grows the back stack — matches marmalade-android.
-//   Engines and engine/{name} are detail screens (nav bar hidden), reached
-//   via navigate() and dismissed with popBackStack().
+//   Detail screens are reached via navigate() and dismissed with
+//   popBackStack(); the nav bar hides on them (showBottomBar).
 //
 //   Per-app voice routing used to be a Routes.AppMappings detail screen off
 //   Settings. It now lives on the Aliases tab, on the alias each route points
@@ -239,8 +242,8 @@ object Routes {
 
     /**
      * Debug-only benchmark surface — measures per-engine synth timings
-     * across the installed engines. Reachable from Settings only in
-     * `BuildConfig.DEBUG` builds; the composable + route still exist in
+     * across the installed engines. Reachable from Settings → Advanced only
+     * in `BuildConfig.DEBUG` builds; the composable + route still exist in
      * release builds (dead code, ~5 KB) but no surface routes to it.
      */
     const val Benchmark = "benchmark"

@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -45,9 +46,25 @@ interface CloudApiKeys {
      * when the stored keys can't be read right now, rather than replace them.
      */
     suspend fun set(providerId: String, value: String)
+
+    /**
+     * The keys, or [KeysUnavailable] while they can't be read, where [keys]
+     * reports none: for work that must not take "unavailable" for "no keys"
+     * (#308 L2: rebuilding the cloud voice rows).
+     */
+    suspend fun current(): Map<String, String>
+
+    /**
+     * Whether any key is saved, answered without the Keystore: cheap enough
+     * for any thread, the main one included, and never throws.
+     */
+    fun anyStored(): Boolean
 }
 
-/** The Keystore failed, maybe only for now (busy, or an error that may pass). Nothing was changed. */
+/**
+ * The Keystore or the key file's storage failed, maybe only for now (busy, or
+ * an error that may pass). Nothing was changed.
+ */
 class KeysUnavailable(cause: Throwable) : IOException("Cloud API keys unavailable: ${cause.javaClass.simpleName}", cause)
 
 /** Keys held in memory only: the default for tests that build a SettingsRepository by hand. */
@@ -58,6 +75,10 @@ class InMemoryCloudApiKeys : CloudApiKeys {
     override suspend fun set(providerId: String, value: String) {
         state.value = if (value.isBlank()) state.value - providerId else state.value + (providerId to value)
     }
+
+    override suspend fun current(): Map<String, String> = state.value
+
+    override fun anyStored(): Boolean = state.value.isNotEmpty()
 }
 
 /**
@@ -69,9 +90,10 @@ class InMemoryCloudApiKeys : CloudApiKeys {
  * The Keystore key never leaves the phone, so a copy of the file made some
  * other way can't be read: a file that can never be read (its tag fails
  * under this phone's key, or its layout is damaged) is deleted and reads as
- * no keys. Any other Keystore failure may pass (KeyStoreException with
- * BACKEND_BUSY, ProviderException, ...), so it deletes nothing and caches
- * nothing: [keys] reports no keys meanwhile and retries, and [set] throws.
+ * no keys. Any other failure may pass (KeyStoreException with BACKEND_BUSY,
+ * ProviderException, an I/O error, ...), so it deletes nothing and caches
+ * nothing: [keys] reports no keys meanwhile and retries, and [set] and
+ * [current] throw [KeysUnavailable]. [anyStored] never touches the Keystore.
  *
  * Keys used to sit in plain text in the settings DataStore
  * (`cloud_api_key_<provider>`, and `cloud_api_key` from the single-provider
@@ -112,6 +134,20 @@ class EncryptedCloudApiKeys internal constructor(
         emitAll(state.filterNotNull())
     }
 
+    override suspend fun current(): Map<String, String> = mutex.withLock { loadLocked() }
+
+    /**
+     * The loaded keys once read; before that, whether the file or a key
+     * still waiting to move out of the settings file exists. A file that
+     * then turns out never readable counts until the first read deletes it.
+     */
+    override fun anyStored(): Boolean {
+        state.value?.let { return it.isNotEmpty() }
+        if (file.exists()) return true
+        // The settings DataStore, not the Keystore: a snapshot read.
+        return runCatching { runBlocking { plaintextKeys(settings.data.first()) }.isNotEmpty() }.getOrDefault(false)
+    }
+
     override suspend fun set(providerId: String, value: String) {
         mutex.withLock {
             val current = loadLocked()
@@ -121,9 +157,20 @@ class EncryptedCloudApiKeys internal constructor(
         }
     }
 
-    /** Under [mutex]. */
+    /** Under [mutex]. Throws [KeysUnavailable], never a bare I/O error (#308 L2). */
     private suspend fun loadLocked(): Map<String, String> {
         state.value?.let { return it }
+        return try {
+            loadAndMoveLocked()
+        } catch (e: KeysUnavailable) {
+            throw e
+        } catch (e: IOException) {
+            // The settings DataStore failed mid-move: retried like the Keystore.
+            throw KeysUnavailable(e)
+        }
+    }
+
+    private suspend fun loadAndMoveLocked(): Map<String, String> {
         val stored = read()
         val plaintext = plaintextKeys(settings.data.first())
         val keys = if (plaintext.isEmpty()) {
@@ -155,21 +202,25 @@ class EncryptedCloudApiKeys internal constructor(
         }
     }
 
-    /** Throws [KeysUnavailable] when the Keystore fails; the file is left as it was. */
+    /** Throws [KeysUnavailable] when the Keystore or the disk fails; the file is left as it was. */
     private suspend fun write(keys: Map<String, String>) = withContext(Dispatchers.IO) {
-        file.parentFile?.mkdirs()
-        if (keys.isEmpty()) {
-            file.delete()
-            return@withContext
-        }
         val sealed = try {
-            cipher.encrypt(encode(keys))
+            if (keys.isEmpty()) null else cipher.encrypt(encode(keys))
         } catch (e: Exception) {
             throw KeysUnavailable(e)
         }
-        val tmp = File(file.path + ".tmp")
-        tmp.writeBytes(sealed)
-        if (!tmp.renameTo(file)) error("Couldn't replace ${file.name}")
+        try {
+            file.parentFile?.mkdirs()
+            if (sealed == null) {
+                if (!file.delete() && file.exists()) throw IOException("Couldn't delete ${file.name}")
+                return@withContext
+            }
+            val tmp = File(file.path + ".tmp")
+            tmp.writeBytes(sealed)
+            if (!tmp.renameTo(file)) throw IOException("Couldn't replace ${file.name}")
+        } catch (e: IOException) {
+            throw KeysUnavailable(e)
+        }
     }
 
     companion object {

@@ -315,15 +315,17 @@ private fun Modifier.blockTouches(): Modifier = pointerInput(Unit) {
 // -- step 1 -----------------------------------------------------------------
 
 @Composable
-private fun WelcomeStep(
+internal fun WelcomeStep(
     padding: PaddingValues,
     onGetStarted: () -> Unit,
 ) {
+    val title = stringResource(R.string.onboarding_welcome_title)
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(padding)
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 24.dp)
+            .semantics { paneTitle = title },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -336,9 +338,10 @@ private fun WelcomeStep(
         )
         Spacer(Modifier.height(24.dp))
         Text(
-            text = stringResource(R.string.onboarding_welcome_title),
+            text = title,
             style = MaterialTheme.typography.headlineSmall,
             textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.height(12.dp))
         Text(
@@ -387,7 +390,7 @@ private fun AutoUpdateRow(
 }
 
 @Composable
-private fun EnginePickStep(
+internal fun EnginePickStep(
     padding: PaddingValues,
     cards: List<EngineCardState>,
     recommendation: LocaleRecommendation?,
@@ -402,17 +405,19 @@ private fun EnginePickStep(
     /** Null: no Skip (an upgrader, #287). */
     onSkip: (() -> Unit)?,
 ) {
+    val title = stringResource(R.string.onboarding_engines_title)
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(padding)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp)
+            .semantics { paneTitle = title },
     ) {
         Spacer(Modifier.height(16.dp))
         Text(
-            text = stringResource(R.string.onboarding_engines_title),
+            text = title,
             style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().semantics { heading() },
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(8.dp))
@@ -468,8 +473,9 @@ private fun EnginePickStep(
             // follow the order back to the top.
             val order = cards.map { it.descriptor.name }
             LaunchedEffect(order) { listState.scrollToItem(0) }
-            // The engines for the user's languages, recommended first (#99,
-            // Max's #30 design; #155); only developer mode has "Show more".
+            // The engines for the user's languages and those already on the
+            // phone, recommended first (#99, Max's #30 design); the other
+            // languages' engines wait behind "Show more" (#155).
             var showAll by rememberSaveable { mutableStateOf(false) }
             val (first, more) = cards.partition { !it.isMore }
             LazyColumn(
@@ -907,7 +913,7 @@ private fun downloadDetail(state: InstallState.Downloading): String {
  * "Continue".
  */
 @Composable
-private fun BackgroundUnrestrictedStep(
+internal fun BackgroundUnrestrictedStep(
     padding: PaddingValues,
     onOpenSettings: () -> Unit,
     onContinue: () -> Unit,
@@ -929,12 +935,18 @@ private fun BackgroundUnrestrictedStep(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    val title = if (isAllowed) {
+        stringResource(R.string.onboarding_background_title_allowed)
+    } else {
+        stringResource(R.string.onboarding_background_title)
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(padding)
             .padding(24.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .semantics { paneTitle = title },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Image(
@@ -944,14 +956,11 @@ private fun BackgroundUnrestrictedStep(
         )
         Spacer(Modifier.height(16.dp))
         Text(
-            text = if (isAllowed) {
-                stringResource(R.string.onboarding_background_title_allowed)
-            } else {
-                stringResource(R.string.onboarding_background_title)
-            },
+            text = title,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.height(12.dp))
         Text(
@@ -1001,7 +1010,7 @@ private fun BackgroundUnrestrictedStep(
  * those notices — the engine still stays warm).
  */
 @Composable
-private fun NotificationPermissionStep(
+internal fun NotificationPermissionStep(
     padding: PaddingValues,
     onContinue: () -> Unit,
 ) {
@@ -1028,12 +1037,18 @@ private fun NotificationPermissionStep(
         if (result) onContinue()
     }
 
+    val title = if (granted) {
+        stringResource(R.string.onboarding_notifications_title_granted)
+    } else {
+        stringResource(R.string.onboarding_notifications_title)
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(padding)
             .padding(24.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .semantics { paneTitle = title },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Image(
@@ -1043,14 +1058,11 @@ private fun NotificationPermissionStep(
         )
         Spacer(Modifier.height(16.dp))
         Text(
-            text = if (granted) {
-                stringResource(R.string.onboarding_notifications_title_granted)
-            } else {
-                stringResource(R.string.onboarding_notifications_title)
-            },
+            text = title,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.height(12.dp))
         Text(
@@ -1101,7 +1113,7 @@ private fun NotificationPermissionStep(
  * and the only affordance becomes "Finish".
  */
 @Composable
-private fun SystemDefaultStep(
+internal fun SystemDefaultStep(
     padding: PaddingValues,
     onOpenSystemSettings: () -> Unit,
     onFinish: () -> Unit,
@@ -1123,12 +1135,18 @@ private fun SystemDefaultStep(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    val title = if (isDefault) {
+        stringResource(R.string.onboarding_system_title_done)
+    } else {
+        stringResource(R.string.onboarding_system_title)
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(padding)
             .padding(24.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .semantics { paneTitle = title },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Image(
@@ -1138,13 +1156,10 @@ private fun SystemDefaultStep(
         )
         Spacer(Modifier.height(16.dp))
         Text(
-            text = if (isDefault) {
-                stringResource(R.string.onboarding_system_title_done)
-            } else {
-                stringResource(R.string.onboarding_system_title)
-            },
+            text = title,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.height(12.dp))
         Text(

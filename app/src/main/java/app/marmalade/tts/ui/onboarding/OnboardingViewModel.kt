@@ -37,7 +37,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -208,8 +211,8 @@ enum class OnboardingStep {
  * @property mayBeSlow Predicted to stutter here. Usually [fit] says so; a
  *   recommended engine can be slow too, when it is the only one that speaks
  *   one of the user's languages (#99).
- * @property isMore Listed behind "Show more": not recommended (#99, Max's
- *   #30 design).
+ * @property isMore Listed behind "Show more": an engine for none of the
+ *   user's languages and not on the phone (#155).
  */
 data class EngineCardState(
     val descriptor: EngineDescriptor,
@@ -224,12 +227,16 @@ data class EngineCardState(
 }
 
 /**
- * ViewModel for the onboarding flow.
+ * ViewModel for the onboarding flow, and for the 1.4.0 upgrade's setup in
+ * upgrader mode ([startUpgrade], #268).
  *
  * Holds:
- *  - the current step (Welcome / EnginePick / Installing),
+ *  - the current step ([OnboardingStep]: Welcome, EnginePick, Installing,
+ *    ChooseVoice, then the battery, notification and system-voice steps),
+ *  - the phone check's recommendation and the engine cards it orders,
  *  - the set of engine names the user has ticked,
- *  - the live install state per engine (driven by [EngineInstaller]).
+ *  - the live install state per engine (driven by [EngineInstaller]),
+ *  - the voice step's list, pick and sample preview.
  *
  * Why not split into one VM per step: the steps share state (selected
  * engines, install progress) and the lifecycle of the install operation
@@ -288,6 +295,19 @@ class OnboardingViewModel internal constructor(
      * fixed value via direct construction.
      */
     internal var now: () -> Long = { System.currentTimeMillis() }
+
+    /**
+     * Where the Room subscriptions only setup needs run ([aliasCreated],
+     * [voiceGroups], [selectedVoice]), ended once setup is done
+     * ([endSetupSubscriptions]). Both OnboardingViewModels are scoped to the
+     * activity (outside the nav graph), so in [viewModelScope] they ran on
+     * for as long as the app stayed open (#308).
+     */
+    private val setupJob = SupervisorJob(viewModelScope.coroutineContext[Job])
+    private val setupScope = CoroutineScope(viewModelScope.coroutineContext + setupJob)
+
+    /** Setup is done: its Room subscriptions stop, their last values stay. */
+    private fun endSetupSubscriptions() = setupJob.cancel()
 
     /**
      * The user's languages (#155), read before the first recommendation
@@ -563,13 +583,15 @@ class OnboardingViewModel internal constructor(
      * (the notification tapped later): back to the engine step.
      */
     fun startUpgrade(missing: Set<OnboardingStep>, onComplete: () -> Unit) {
-        upgraderMode.value = true
         upgradeMissing = missing intersect PERMISSION_STEPS.toSet()
         onUpgradeComplete = onComplete
         completingUpgrade = false
         _upgradeComplete.value = false
         _withoutVoice.value = false
         _step.value = OnboardingStep.EnginePick
+        // Last: UpgradeFlow shows setup once [upgrading], which must find the
+        // engine step already there, never Welcome (#308 L15).
+        upgraderMode.value = true
     }
 
     /**
@@ -637,6 +659,9 @@ class OnboardingViewModel internal constructor(
             settings.clearRetiredVoiceMoves()
             onUpgradeComplete()
             _upgradeComplete.value = true
+            // An upgrader has no voice step and needs no alias: a later entry
+            // (startUpgrade again) needs none of them either.
+            endSetupSubscriptions()
         }
     }
 
@@ -735,7 +760,7 @@ class OnboardingViewModel internal constructor(
      * step as well as in Settings): the same setting, off by default.
      */
     val autoUpdateOnWifi: StateFlow<Boolean> = settings.autoUpdateOnWifi
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     fun setAutoUpdateOnWifi(on: Boolean) {
         viewModelScope.launch { settings.setAutoUpdateOnWifi(on) }
@@ -877,7 +902,7 @@ class OnboardingViewModel internal constructor(
     val aliasCreated: StateFlow<Boolean> = aliasDao.getAll()
         .map { it.isNotEmpty() }
         .stateIn(
-            scope = viewModelScope,
+            scope = setupScope,
             started = SharingStarted.Eagerly,
             initialValue = false,
         )
@@ -912,7 +937,7 @@ class OnboardingViewModel internal constructor(
                     ?: EngineCatalog.all.filter { it.isRecommended }.map { it.name }.toSet(),
             )
         }.stateIn(
-            scope = viewModelScope,
+            scope = setupScope,
             started = SharingStarted.Eagerly,
             initialValue = null,
         )
@@ -929,7 +954,7 @@ class OnboardingViewModel internal constructor(
             val listed = groups.orEmpty().flatMap { it.voices }
             listed.firstOrNull { it.id == picked } ?: groups.orEmpty().defaultVoice()
         }.stateIn(
-            scope = viewModelScope,
+            scope = setupScope,
             started = SharingStarted.Eagerly,
             initialValue = null,
         )
@@ -1080,6 +1105,7 @@ class OnboardingViewModel internal constructor(
             // exists, auto-promote the first one that speaks.
             healPrimary()
             settings.setOnboarded(true)
+            endSetupSubscriptions()
         }
         return true
     }

@@ -248,18 +248,8 @@ fun AliasScreen(
         }
     }
 
-    // Card order: primary first, then aliases that route at least one app, then
-    // the unrouted ones. The DAO's createdAt ASC order breaks ties inside each
-    // group (sortedWith is stable), so promoting or routing an alias moves it
-    // without reshuffling its neighbours.
     val orderedAliases = remember(aliases, mappings, primaryAliasId) {
-        val routedNames = mappings.mapTo(mutableSetOf()) { it.aliasId }
-        aliases.sortedWith(
-            compareBy(
-                { it.name != primaryAliasId },
-                { it.name !in routedNames },
-            ),
-        )
+        aliasCardOrder(aliases, primaryAliasId, mappings.mapTo(mutableSetOf()) { it.aliasId })
     }
 
     // Dismissing the voice picker returns focus to whatever held it before
@@ -1532,3 +1522,14 @@ private fun MetaChip(
         }
     }
 }
+
+/**
+ * Card order: the primary first, then aliases that route at least one app,
+ * then the unrouted ones. [primaryId] and [routedIds] are alias ids (#296:
+ * comparing names to them never matched, so the primary sat in creation
+ * order). The DAO's createdAt ASC order breaks ties inside each group
+ * (sortedWith is stable), so promoting or routing an alias moves it without
+ * reshuffling its neighbours.
+ */
+internal fun aliasCardOrder(aliases: List<VoiceAlias>, primaryId: String?, routedIds: Set<String>): List<VoiceAlias> =
+    aliases.sortedWith(compareBy({ it.id != primaryId }, { it.id !in routedIds }))

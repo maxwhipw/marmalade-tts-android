@@ -600,7 +600,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     `threads` knob below is the one override, for our benches. The old
     `intra_op_threads` DataStore key is dropped on the first start after the
     update by `data/RetiredSettingsMigration` (a DataStore `DataMigration`
-    wired in `AppModule`; add any future retired key to its list). With the
+    wired in `AppModule`; add any future retired key to its list; it also
+    drops `baked_default_seeded`, unread since #112, #308). With the
     thread chips gone, Advanced settings holds only the developer toggle and
     the debug benchmark, so the Play release build (neither) hides the
     Settings → Advanced row (`AppRoot` passes `onNavigateToAdvanced = null`).
@@ -624,27 +625,15 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   = CPUs 5–7), found while tuning Kokoro's planner (#16, #25; removed in
   #209). Kokoro's planner study (int8 ALBERT, an English student encoder)
   stays in `~/coding/scratch/kokoro-planner-k16/` (README.md).
-- **Debug-only pickable engines (`BuildTypeEngines`, issue #9)**: a
-  prototype engine can be made selectable like any other voice in the DEBUG
-  build (aliases, the picker, the primary alias that system TTS uses). None
-  is listed today ("Kitten Nano (streaming)" retired in #10, "Kokoro
-  (streaming)" (`kokoro-stream-dev`) in #13 "E"). The seam is
-  `engine/BuildTypeEngines.kt`, one file per build type: `src/debug/` lists
-  the engines, their voice rows, labels and an on-disk check, and binds the
-  instances into `EngineRegistry`'s `Set<TtsEngine>` (Hilt `@ElementsIntoSet`);
-  `src/release/` is an empty twin with the same signatures, so release builds
-  list, route to and load nothing extra. `retiredEngines` (retired engine →
-  replacement with the same voice keys; debug: `kokoro-stream-dev` →
-  `RetiredKokoro.ENGINE`, whose voices the voice retirements then move on)
-  is applied at every start by `data/RetiredEngines.kt`
-  (`migrateRetiredEngines`): aliases and the default voice move, the retired
-  voice rows go; idempotent, a no-op in release. Main code consults the seam
-  in `EngineRegistry` (`ENGINE_NAMES`, never `warmable`, `displayName`),
-  `MarmaladeTtsApplication` (retirements, then rows upserted on every start,
-  outside CATALOG_VERSION), `EngineInstaller.verify` +
-  `probeInstalledVoiceAssets` (sideloaded = installed), `VoicePath` and the
-  alias editor's engine list. Bundles stay sideloaded (no catalog entry); a
-  debug-only engine goes through the seam, never into `EngineCatalog`.
+- **Retired engines** (`migrateRetiredEngines` in `data/RetiredEngines.kt`,
+  every start, idempotent): retired engine → replacement with the same voice
+  keys, listed in `MarmaladeTtsApplication`: the debug build's "Kokoro
+  (streaming)" prototype (`RetiredKokoro.STREAM_DEV_ENGINE`, #13 "E") →
+  Kokoro, whose voices the voice retirements then move on; Kitten Mini →
+  Kitten; the Pocket developer twin → English Pocket. Aliases and the
+  default voice move, the retired voice rows go. (The debug-only engine seam
+  `BuildTypeEngines`, issue #9, listed no engine after #13 and was removed in
+  #308; a future prototype would need a new one.)
 - **Retired voices** (issue #19, cross-engine since #171): a voice dropped
   from a catalog goes in that catalog's retirement table, a
   `Retirement(target, fallbacks)` per retired id (`data/RetiredEngines.kt`;
@@ -2228,7 +2217,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
 The reader-session redesign (local plan `docs/release/READER-SESSION-PLAN.md`,
 steps A → C1 → C2 → C3 → E → G). Since C1 every in-app read goes through the
 one Narrator: the reader drives it directly (`ReaderPlaybackController`), the
-Speak screen / previews / shares / Tasker reach it through the service's
+Speak screen / previews / shares reach it through the service's
 `ACTION_SPEAK` shim (`SpeakShim`; step E moves the in-app callers in-process),
 and `MarmaladeSynthService` is its foreground host. System TTS
 (`MarmaladeTtsService`) does not use it. The package itself is pure Kotlin.
@@ -2261,7 +2250,7 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   next; preparing continues while paused except after `PauseReason.Navigation`;
   every speed change (cloud too) is the writer's live Tempo, engines render
   at 1.0 (speed range: the article 0.5–3, the reader's slider 0.5–2; a one-shot
-  0.25–4, system TTS's range, for Tasker's `EXTRA_SPEED`); permanent focus loss → `Paused(FocusLoss)`; 30 min paused → stopped
+  0.25–4, system TTS's range, for the intent's `EXTRA_SPEED`); permanent focus loss → `Paused(FocusLoss)`; 30 min paused → stopped
   (Idle, the shell stops); Previous/Next act on the article only (Next past
   the last block finishes it; from a stopped article both start playing, as
   the reader always did). `play`/`pause`/`toggle` act on the one-shot on air,
@@ -2421,17 +2410,23 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   approximation (limits documented on `registrableDomain`). Any change to
   the engines repo's `cloud-providers.json` needs Max's manual review;
   agents never merge it.
-- "Installed" = any provider key in `SettingsRepository.cloudApiKeys`,
-  which reads `data/cloud/CloudApiKeys.kt`'s `EncryptedCloudApiKeys` (#128):
+- "Installed" = any provider key saved (`SettingsRepository.anyCloudApiKeyStored`
+  → `CloudApiKeys.anyStored`: the loaded keys, else whether the key file or
+  a plaintext key waiting to move exists, never the Keystore, because
+  `CloudApiEngine.isInstalled` runs on the main thread, #308 L2). The keys
+  themselves are `SettingsRepository.cloudApiKeys`, which reads `data/cloud/CloudApiKeys.kt`'s `EncryptedCloudApiKeys` (#128):
   `files/secrets/cloud-api-keys.bin`, AES-GCM under an Android Keystore key,
   excluded from device transfer by `res/xml/data_extraction_rules.xml`. The
   first read moves the old plaintext DataStore prefs (`cloud_api_key_<provider>`,
   legacy `cloud_api_key` as Venice) into it and deletes them. Only a file
   that can never be read (AEADBadTagException, damaged layout or contents)
-  is deleted; any other Keystore failure (BACKEND_BUSY and the like) keeps
-  it and caches nothing: `keys` emits empty after a few failed reads and
-  keeps retrying, `set` throws `KeysUnavailable` (CloudApiViewModel shows
-  it on the card). A
+  is deleted; any other failure (BACKEND_BUSY and the like, or an I/O
+  error on the file or the settings DataStore mid-move) keeps it and caches
+  nothing: `keys` emits empty after a few failed reads and keeps retrying,
+  `set` throws `KeysUnavailable` (CloudApiViewModel shows it on the card),
+  and so does `current()` (`SettingsRepository.cloudApiKeysNow`), which
+  `CloudProviderStore.sync` reads so a busy Keystore at start leaves the
+  cloud voice rows alone instead of dropping them as "no keys". A
   `SettingsRepository` built by hand in a test gets `InMemoryCloudApiKeys`. Configure UI: Engines tab → Cloud voices card →
   `ui/screen/CloudApiScreen.kt`.
 - Key dialog (`ProviderKeyDialog`): a password field (#117). The typed
@@ -3169,7 +3164,10 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   `voices?engine={e}`, reached from Speak or engine-scoped from
   EngineDetailScreen). Other detail routes: EngineDetail/{name},
   CloudApi, Licenses, EffectEditor, Reader. Bottom bar hides on detail
-  routes (`showBottomBar` predicate at the top of AppRoot).
+  routes (`showBottomBar` predicate at the top of AppRoot). The Aliases
+  tab's cards run primary first, then aliases routing an app, then the rest,
+  creation order inside each group (`aliasCardOrder` in `AliasScreen.kt`; it
+  compares alias ids, #296).
 - **Reader mode** (`Routes.ReaderPattern` = `reader?url=…&text=…` →
   `ui/reader/ReaderScreen.kt` + `ReaderViewModel.kt`): share a link →
   fetch + extract (`reader/ArticleFetcher`, `reader/ArticleExtractor`,
@@ -3305,6 +3303,12 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   Welcome → EnginePick → Installing → ChooseVoice → BackgroundUnrestricted
   → NotificationPermission → SystemDefault, one path for everyone (#87:
   the old "Use defaults" shortcut skipped the battery step).
+  Both of its ViewModels (the fresh install's, and `UpgradeFlow`'s keyed
+  `"upgrade-setup"`) are activity-scoped, outside the nav graph, so they
+  outlive setup: the Room-backed `aliasCreated`, `voiceGroups` and
+  `selectedVoice` run in `setupScope`, which `finish()` and
+  `completeUpgrade()` cancel (#308), and `autoUpdateOnWifi` is
+  `WhileSubscribed`.
   **ChooseVoice** (`ui/onboarding/VoiceStep.kt`, Max's concept A of the
   walkthrough-87 lab) lists the installed, pickable voices grouped by engine,
   each with #86's speaker sample (`VoicePreviewer` in the VM, so it plays
@@ -3349,7 +3353,10 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   failed the step's title says "Install failed", not "Setup complete"
   (`installingTitleRes`, #148); an upgrader's says "Download complete" in
   place of "Setup complete" (#290). The step is a pane titled like that title
-  (#281), so TalkBack announces its arrival and how it ended. **System Back (#148)** is one `BackHandler`
+  (#281), so TalkBack announces its arrival and how it ended. Every setup step
+  does the same (#308 M7): its root carries `semantics { paneTitle = title }`
+  and its title Text `heading()`, the title string reused, so `AnimatedContent`
+  swapping steps under a TalkBack user's finger is announced. **System Back (#148)** is one `BackHandler`
   in `OnboardingScreen` calling `vm.back()`, the on-screen Back's path, off
   on Welcome so Back leaves the app there. So `back()` must be right from
   every step, including those with no Back button: Installing stays put
@@ -3408,7 +3415,11 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     engine step returns to the intro; Back on the first permission step
     returns to the downloads. The downloads' title says "Download complete"
     where a fresh install's says "Setup complete" (#290, Max 2026-11-29;
-    `onboarding_download_complete`, approved, 8 locales).
+    `onboarding_download_complete`, approved, 8 locales). After process
+    death mid-setup the stage is restored but the ViewModel isn't:
+    `UpgradeFlow` re-enters upgrader mode in an effect and draws nothing
+    until `upgrading` is true, which `startUpgrade` sets last, after the
+    engine step (#308 L15: the fresh-install Welcome flashed for a frame).
   - **No Skip** (#287, Max 2026-11-29: installing the new engine can't be
     skipped). `OnboardingViewModel.offersSkip` is false in upgrader mode: no
     Skip on the engine step (`skipEngineInstall` and `continueWithoutVoice`
@@ -3587,7 +3598,7 @@ the engine's `synthesize`/`synthesizeStream` (looked up in
 **App start** (`MarmaladeTtsApplication.onCreate`, one IO coroutine) →
 catalog reseed when `needsCatalogSeed` says so (`CATALOG_VERSION`, the voice
 library fingerprint; prunes withdrawn Pocket voices) →
-`migrateRetiredEngines` (debug-only engines, and Kitten Mini → Kitten) →
+`migrateRetiredEngines` (the Kokoro streaming prototype, Kitten Mini, the Pocket twin) →
 `ScreenReaderGrace.updateAtStart` (#266: decide once, then shrink) →
 `migrateRetiredVoices` over `resolveRetirements(allRetirements - kept, canSpeak)`
 (Kokoro's and Kitten's voices included) → `promoteRetiredVoiceFallbacks` →
@@ -3774,7 +3785,10 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   on, PIN set, the player showed the quoted text). So `service/LockScreenWatch`
   drops the quote while the phone is locked or the screen off (SCREEN_OFF /
   USER_PRESENT broadcasts set the state; `KeyguardManager.isKeyguardLocked` can
-  still read true while USER_PRESENT is delivered) and re-renders on each.
+  still read true while USER_PRESENT is delivered) and re-renders on each
+  change. SCREEN_ON only turns the quote back on when the keyguard isn't
+  locked (`afterBroadcast`, #308 L5): a screen woken inside the lock delay
+  never locked, so no USER_PRESENT comes.
   Its receiver is registered **exported**: SystemUI, under its own uid, sends
   USER_PRESENT, and a `RECEIVER_NOT_EXPORTED` receiver never gets it.
   Power-menu **Lockdown** can't be handled: it locks with the screen on, apps

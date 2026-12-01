@@ -1,6 +1,7 @@
 package app.marmalade.tts.data
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.preferencesOf
@@ -15,6 +16,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -58,6 +60,16 @@ class RetiredSettingsMigrationTest {
         val later = PreferenceDataStoreFactory.create(scope = CoroutineScope(laterJob + Dispatchers.IO)) { file }
         assertNull(later.data.first()[threads])
         laterJob.cancelAndJoin()
+    }
+
+    @Test
+    fun `the built-in voice's seeded flag goes too (#308)`() = runTest {
+        val seeded = booleanPreferencesKey("baked_default_seeded")
+        val before = preferencesOf(seeded to true, theme to "dark")
+        assertTrue(RetiredSettingsMigration.shouldMigrate(before))
+        val after = RetiredSettingsMigration.migrate(before)
+        assertNull(after[seeded])
+        assertEquals("dark", after[theme])
     }
 
     @Test

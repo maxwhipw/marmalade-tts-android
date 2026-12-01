@@ -26,6 +26,13 @@ class RetiredEnginesTest {
 
     private val retired = mapOf("kokoro-stream-dev" to "kokoro-direct-v1_0")
 
+    @Test
+    fun `the Kokoro stream prototype retires onto Kokoro's ids, which retire onward`() {
+        assertEquals("kokoro-stream-dev", RetiredKokoro.STREAM_DEV_ENGINE)
+        assertTrue("${RetiredKokoro.ENGINE}:af_heart" in allRetirements)
+        assertFalse(RetiredKokoro.STREAM_DEV_ENGINE in app.marmalade.tts.engine.EngineRegistry.ENGINE_NAMES)
+    }
+
     private fun alias(id: String, voiceId: String) = VoiceAlias(
         id = id,
         name = id,

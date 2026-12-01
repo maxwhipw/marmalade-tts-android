@@ -1,7 +1,6 @@
 package app.marmalade.tts.data
 
 import app.marmalade.tts.data.db.VoiceAliasDao
-import app.marmalade.tts.engine.BuildTypeEngines
 import app.marmalade.tts.engine.pocket.PocketVoiceFiles
 import app.marmalade.tts.install.VoicePackCatalog
 import java.io.File
@@ -71,7 +70,7 @@ fun emptyVoiceOf(
 /**
  * Whether this build has [voiceId] at all, whatever is on disk: a voice its
  * Pocket engine offers, a VITS voice of a catalog pack, a screen-reader grace
- * user's kept voice, or a debug build's engine.
+ * user's kept voice.
  */
 private fun isKnownVoice(voiceId: String, filesDir: File, siwisCleared: Boolean): Boolean {
     val engine = voiceId.substringBefore(':', missingDelimiterValue = "")
@@ -81,7 +80,7 @@ private fun isKnownVoice(voiceId: String, filesDir: File, siwisCleared: Boolean)
         PocketLanguages.isPocket(engine) || engine == SmallPocket.ENGINE -> key in PocketVoiceFiles.offeredKeys(engine)
         engine == VitsVoiceCatalog.ENGINE -> VoicePackCatalog.voiceByKey(engine, key) != null
         engine in ScreenReaderGrace.enginesFor(siwisCleared) -> ScreenReaderGrace.isKept(filesDir, voiceId, siwisCleared)
-        else -> engine in BuildTypeEngines.names
+        else -> false
     }
 }
 
