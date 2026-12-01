@@ -25,6 +25,7 @@ import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.data.db.VoiceMetaDao
 import app.marmalade.tts.engine.BuildTypeEngines
 import app.marmalade.tts.install.EngineCatalog
+import app.marmalade.tts.install.EngineFilesSignal
 import app.marmalade.tts.install.EngineInstaller
 import app.marmalade.tts.perf.DeviceProbe
 import app.marmalade.tts.perf.DeviceProbeSource
@@ -36,7 +37,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
@@ -79,8 +83,10 @@ import kotlinx.coroutines.launch
 //          └── setPrimary(id) → SettingsRepository.setPrimaryAliasId(id)
 //                               (never for an alias whose voice can't speak, #294)
 //
-//   emptyVoices ◄── aliases × refresh(), each voice through EmptyVoiceCheck
-//                   (the alias card's and editor's "no voice" note, #294)
+//   emptyVoices ◄── aliases × refresh() × EngineFilesSignal, each voice through
+//                   EmptyVoiceCheck, on IO (the alias card's "no voice" note, #294)
+//   editorVoice ◄── the editor's voice × the same triggers (its note, and
+//                   whether it offers Make primary)
 // -----------------------------------------------------------------------------
 
 /** Why an attempted save was rejected. UI shows this inline under the name field. */
@@ -162,6 +168,7 @@ class AliasViewModel @Inject constructor(
     effectDao: EffectDao,
     synthesizer: SpeechPlayer,
     private val emptyVoiceCheck: EmptyVoiceCheck,
+    engineFiles: EngineFilesSignal,
 ) : ViewModel() {
 
     /**
@@ -242,14 +249,18 @@ class AliasViewModel @Inject constructor(
     /** Bumped by [refresh], so [emptyVoices] re-reads the disk after an install elsewhere. */
     private val diskChecks = MutableStateFlow(0)
 
+    /** When to re-read the disk: [refresh] (screen entry) and every engine or pack install. */
+    private val diskTicks = combine(diskChecks, engineFiles.changes) { a, b -> a to b }
+
     /**
      * Each alias whose voice can't speak, by alias id, and why (#294,
      * [app.marmalade.tts.data.emptyVoiceOf]); an alias that speaks is absent.
      * The card and the editor mark these, and none can be made primary.
      */
-    val emptyVoices: StateFlow<Map<String, EmptyVoice>> = combine(aliases, diskChecks) { all, _ ->
+    val emptyVoices: StateFlow<Map<String, EmptyVoice>> = combine(aliases, diskTicks) { all, _ ->
         all.mapNotNull { alias -> emptyVoiceCheck.of(alias.voiceId)?.let { alias.id to it } }.toMap()
     }
+        .flowOn(Dispatchers.IO)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -323,6 +334,29 @@ class AliasViewModel @Inject constructor(
 
     private val _editorState = MutableStateFlow(EditorState())
     val editorState: StateFlow<EditorState> = _editorState.asStateFlow()
+
+    /**
+     * The open editor's voice note and Make primary, read together off the
+     * main thread (#294): the selected voice's [EmptyVoice] (the note) and
+     * [canSetPrimary] (the saved voice speaks). Re-read when the voice, the
+     * alias list, the primary or the disk changes; a keystroke in the name
+     * field doesn't.
+     */
+    val editorVoice: StateFlow<EditorVoice> = combine(
+        _editorState.map { Triple(it.voiceId, it.editingId, it.isNew) }.distinctUntilChanged(),
+        aliases,
+        primaryAliasId,
+        diskTicks,
+    ) { _, _, primary, _ ->
+        val editor = _editorState.value
+        EditorVoice(empty = emptyVoiceFor(editor.voiceId), canSetPrimary = canSetPrimary(editor, primary))
+    }
+        .flowOn(Dispatchers.IO)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = EditorVoice(),
+        )
 
     /** The editor as [openEditor] filled it in; [hasUnsavedEdits] compares against it. */
     private var editorBaseline: EditorState? = null
@@ -821,6 +855,9 @@ class AliasViewModel @Inject constructor(
         else -> error
     }
 }
+
+/** [AliasViewModel.editorVoice]: why the editor's voice can't speak (null: it can), and whether Make primary shows. */
+data class EditorVoice(val empty: EmptyVoice? = null, val canSetPrimary: Boolean = false)
 
 /**
  * Engine choice for the alias editor's picker — decoupled from

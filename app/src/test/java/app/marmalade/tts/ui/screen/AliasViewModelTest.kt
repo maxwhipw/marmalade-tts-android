@@ -13,6 +13,7 @@ import app.marmalade.tts.data.db.AppAliasMapping
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.data.db.VoiceMeta
+import app.marmalade.tts.install.EngineFilesSignal
 import app.marmalade.tts.install.EngineInstaller
 import app.marmalade.tts.install.InstallState
 import app.marmalade.tts.lang.LangDetector
@@ -656,6 +657,46 @@ class AliasViewModelTest {
         assertTrue(vm.save())
 
         assertNull(settings.primaryAliasId.first())
+    }
+
+    @Test
+    fun savingAFixedAlias_withNoPrimary_promotesIt() = runTest {
+        // The recovery path: no primary (every alias was empty), the user picks a working voice and saves.
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = true)
+        val priya = alias("priya", voiceId = hindi)
+        val vm = newViewModel(aliases = listOf(priya), settings = settings, emptyVoiceCheck = hiddenHindi)
+        vm.aliases.first { it.isNotEmpty() }
+
+        vm.openEditor(priya)
+        vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        assertTrue(vm.save())
+
+        assertEquals("id-priya", settings.primaryAliasId.first())
+    }
+
+    @Test
+    fun editorVoice_givesTheNoteAndMakePrimaryTogether_andFollowsAnInstall() = runTest {
+        // A voice that can't speak until its engine arrives (NotDownloaded), then can.
+        var downloaded = false
+        val french = PocketLanguages.FRENCH.voiceId("estelle")
+        val check = EmptyVoiceCheck { if (it == french && !downloaded) EmptyVoice.NotDownloaded(PocketLanguages.FRENCH.engine) else null }
+        val signal = EngineFilesSignal()
+        val story = alias("story", engine = PocketLanguages.FRENCH.engine, voiceId = french)
+        val vm = newViewModel(aliases = listOf(alias("alba"), story), emptyVoiceCheck = check, engineFiles = signal)
+        vm.aliases.first { it.size == 2 }
+
+        vm.openEditor(story)
+        assertEquals(
+            EditorVoice(EmptyVoice.NotDownloaded(PocketLanguages.FRENCH.engine), canSetPrimary = false),
+            vm.editorVoice.first { it.empty != null },
+        )
+        assertEquals(mapOf("id-story" to EmptyVoice.NotDownloaded(PocketLanguages.FRENCH.engine)), vm.emptyVoices.first { it.isNotEmpty() })
+
+        // The download finishes while the editor is open: both clear together, with no refresh().
+        downloaded = true
+        signal.changed()
+        assertEquals(EditorVoice(empty = null, canSetPrimary = true), vm.editorVoice.first { it.empty == null })
+        assertEquals(emptyMap<String, EmptyVoice>(), vm.emptyVoices.first { it.isEmpty() })
     }
 
     // -- Delete behaviour -----------------------------------------------------
@@ -1355,6 +1396,7 @@ class AliasViewModelTest {
         deviceProbe: FakeDeviceProbe = FakeDeviceProbe(),
         player: RecordingPlayer = RecordingPlayer(),
         emptyVoiceCheck: EmptyVoiceCheck = EmptyVoiceCheck.NONE,
+        engineFiles: EngineFilesSignal = EngineFilesSignal(),
     ): AliasViewModel {
         require(aliasDao == null || aliases.isEmpty()) {
             "Pass either aliasDao or aliases, not both"
@@ -1375,6 +1417,7 @@ class AliasViewModelTest {
             effectDao = FakeEffectDao(),
             synthesizer = player,
             emptyVoiceCheck = emptyVoiceCheck,
+            engineFiles = engineFiles,
         )
     }
 

@@ -173,6 +173,7 @@ fun AliasScreen(
     val showSpeedWarning by viewModel.showSpeedWarning.collectAsStateWithLifecycle()
     val previewState by viewModel.previewState.collectAsStateWithLifecycle()
     val emptyVoices by viewModel.emptyVoices.collectAsStateWithLifecycle()
+    val editorVoice by viewModel.editorVoice.collectAsStateWithLifecycle()
 
     val mappings by routingViewModel.mappings.collectAsStateWithLifecycle()
     val installedApps by routingViewModel.installedApps.collectAsStateWithLifecycle()
@@ -344,10 +345,9 @@ fun AliasScreen(
     }
 
     if (editorState.isOpen) {
-        val editorEmpty = remember(editorState.voiceId, emptyVoices) { viewModel.emptyVoiceFor(editorState.voiceId) }
         AliasEditorSheet(
             state = editorState,
-            empty = editorEmpty,
+            empty = editorVoice.empty,
             voicePath = editorState.voiceId.takeIf { it.isNotBlank() }
                 ?.let { viewModel.voicePathFor(it, editorState.engine) },
             effects = effects,
@@ -363,7 +363,7 @@ fun AliasScreen(
             // — comparing it to originalName (a name) never matched, which left
             // "Make primary" showing on the alias that already was. Never for
             // an alias whose voice can't speak (#294).
-            canSetPrimary = viewModel.canSetPrimary(editorState, primaryAliasId),
+            canSetPrimary = editorVoice.canSetPrimary,
             showSpeedWarning = showSpeedWarning,
             fallbackCandidates = viewModel.fallbackCandidates(),
             onSetPrimary = {
