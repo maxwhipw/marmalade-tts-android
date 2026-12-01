@@ -25,6 +25,7 @@ import app.marmalade.tts.data.db.AppAliasMappingDao
 import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.data.db.VoiceMetaDao
+import app.marmalade.tts.di.IoDispatcher
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.EngineFilesSignal
 import app.marmalade.tts.install.EngineInstaller
@@ -39,7 +40,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
@@ -172,6 +173,7 @@ class AliasViewModel @Inject constructor(
     private val emptyVoiceCheck: EmptyVoiceCheck,
     engineFiles: EngineFilesSignal,
     private val aliasNotices: AliasNotices,
+    @IoDispatcher io: CoroutineDispatcher,
 ) : ViewModel() {
 
     /**
@@ -288,7 +290,7 @@ class AliasViewModel @Inject constructor(
     val emptyVoices: StateFlow<Map<String, EmptyVoice>> = combine(aliases, diskTicks) { all, _ ->
         all.mapNotNull { alias -> emptyVoiceCheck.of(alias.voiceId)?.let { alias.id to it } }.toMap()
     }
-        .flowOn(Dispatchers.IO)
+        .flowOn(io)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -376,7 +378,7 @@ class AliasViewModel @Inject constructor(
         val editor = _editorState.value
         EditorVoice(empty = emptyVoiceFor(editor.voiceId), canSetPrimary = canSetPrimary(editor, primary))
     }
-        .flowOn(Dispatchers.IO)
+        .flowOn(io)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),

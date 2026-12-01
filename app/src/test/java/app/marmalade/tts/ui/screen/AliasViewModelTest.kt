@@ -1482,6 +1482,9 @@ class AliasViewModelTest {
             emptyVoiceCheck = emptyVoiceCheck,
             engineFiles = engineFiles,
             aliasNotices = aliasNotices,
+            // The test dispatcher, not the real IO: emptyVoices' and editorVoice's
+            // sharing runs on it, so their stop timers can't fire after the test (#314).
+            io = mainDispatcherRule.dispatcher,
         )
     }
 

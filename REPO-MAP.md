@@ -3835,7 +3835,11 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   with `vm.cancelAndJoinScope()` (`util/ViewModelScopes.kt`): that work
   resumes the VM through Main when it ends, and after the rule resets Main
   the resume throws into whichever test runs next
-  (`UncaughtExceptionsBeforeTest`).
+  (`UncaughtExceptionsBeforeTest`). The same goes for a VM's
+  `flowOn(Dispatchers.IO).stateIn(viewModelScope, WhileSubscribed(…))`: they
+  fuse, so the sharing coroutine and its stop timer run on real IO and fire
+  after the test (#314). Inject `@IoDispatcher` (`di/IoDispatcher.kt`) and
+  pass the test's `mainDispatcherRule.dispatcher`, as `AliasViewModel` does.
 
 - **A reordered lazy list hides its new first item (#99).** `LazyColumn`
   keeps the previously first visible key in view, so when the phone check
