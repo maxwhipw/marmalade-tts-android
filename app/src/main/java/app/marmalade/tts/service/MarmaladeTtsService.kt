@@ -610,7 +610,9 @@ class MarmaladeTtsService : TextToSpeechService() {
         // replaces engine-missing for this request, and one the primary
         // spoke for gets the silent one.
         val voiceInstalled = installedVoices().isNotEmpty()
-        SpeechNotices.onSpeechAttempt(this, params.emptyAlias, voiceInstalled, params.fellBack)
+        // A notice is optional: its failure (a binder call) never costs the speech.
+        runCatching { SpeechNotices.onSpeechAttempt(this, params.emptyAlias, voiceInstalled, params.fellBack) }
+            .onFailure { Log.w(TAG, "speech notices failed", it) }
         val engineMissingMayPost = SpeechNotices.engineMissingMayPost(params.emptyAlias, voiceInstalled)
         if (!voiceInstalled) {
             // No voice yet (the APK carries none, #112): the framework's code
