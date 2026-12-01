@@ -381,6 +381,11 @@ research into consented Chinese voices.
   ("Setup complete" or "Install failed"). It used to say nothing after
   "Install selected" until the user explored the screen, however long the
   downloads took.
+- **Every setup step now announces itself to screen readers** (#308).
+  TalkBack reads each step's title when it appears (Welcome, the engines,
+  the voice, battery, notifications and system default), and each title is a
+  heading. Before, tapping "Get started" or Continue moved to a new step in
+  silence.
 - **The alias list no longer flashes "No aliases yet" while it loads**
   (#280), and "Update completed" → Next goes straight to it, without the
   Speak screen showing for a moment on the way.

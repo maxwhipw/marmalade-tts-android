@@ -3334,7 +3334,10 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   failed the step's title says "Install failed", not "Setup complete"
   (`installingTitleRes`, #148); an upgrader's says "Download complete" in
   place of "Setup complete" (#290). The step is a pane titled like that title
-  (#281), so TalkBack announces its arrival and how it ended. **System Back (#148)** is one `BackHandler`
+  (#281), so TalkBack announces its arrival and how it ended. Every setup step
+  does the same (#308 M7): its root carries `semantics { paneTitle = title }`
+  and its title Text `heading()`, the title string reused, so `AnimatedContent`
+  swapping steps under a TalkBack user's finger is announced. **System Back (#148)** is one `BackHandler`
   in `OnboardingScreen` calling `vm.back()`, the on-screen Back's path, off
   on Welcome so Back leaves the app there. So `back()` must be right from
   every step, including those with no Back button: Installing stays put
