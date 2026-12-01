@@ -557,7 +557,12 @@ private fun AliasCardBody(
             )
             if (empty != null) {
                 Spacer(Modifier.height(8.dp))
-                EmptyVoiceNote(reason = emptyVoiceReason(empty), onPickVoice = onPickVoice, onRemove = onRemove)
+                EmptyVoiceNote(
+                    reason = emptyVoiceReason(empty),
+                    onPickVoice = onPickVoice,
+                    onRemove = onRemove,
+                    aliasName = alias.name,
+                )
             }
             Spacer(Modifier.height(10.dp))
             // Wraps rather than squeezing the last chip at large font sizes

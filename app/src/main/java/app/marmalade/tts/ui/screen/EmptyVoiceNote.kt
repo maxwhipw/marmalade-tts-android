@@ -19,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.os.ConfigurationCompat
@@ -75,7 +77,8 @@ fun emptyVoiceReason(empty: EmptyVoice): String = when (empty) {
  * The note: [reason] and its actions. [onRemove] null leaves "Remove" out
  * (the editor, which has Delete; the last alias, which can't go). TalkBack
  * reads the reason with whatever holds the note (the card or the editor's
- * column) and each action as its own button.
+ * column) and each action as its own button; on a card, where several notes
+ * may show, [aliasName] makes them "Pick a voice for Priya", "Remove Priya".
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -84,6 +87,7 @@ fun EmptyVoiceNote(
     onPickVoice: () -> Unit,
     modifier: Modifier = Modifier,
     onRemove: (() -> Unit)? = null,
+    aliasName: String? = null,
 ) {
     val colors = emptyNoteColors()
     Surface(
@@ -105,19 +109,33 @@ fun EmptyVoiceNote(
                 modifier = Modifier.offset(x = (-8).dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                NoteAction(stringResource(R.string.alias_empty_pick_voice), colors.ink, onPickVoice)
-                if (onRemove != null) NoteAction(stringResource(R.string.alias_empty_remove), colors.ink, onRemove)
+                NoteAction(
+                    label = stringResource(R.string.alias_empty_pick_voice),
+                    spoken = aliasName?.let { stringResource(R.string.alias_empty_pick_voice_for, it) },
+                    ink = colors.ink,
+                    onClick = onPickVoice,
+                )
+                if (onRemove != null) {
+                    NoteAction(
+                        label = stringResource(R.string.alias_empty_remove),
+                        spoken = aliasName?.let { stringResource(R.string.alias_empty_remove_alias, it) },
+                        ink = colors.ink,
+                        onClick = onRemove,
+                    )
+                }
             }
         }
     }
 }
 
+/** One of the note's text buttons; [spoken], when set, is what TalkBack reads instead of [label]. */
 @Composable
-private fun NoteAction(label: String, ink: Color, onClick: () -> Unit) {
+private fun NoteAction(label: String, spoken: String?, ink: Color, onClick: () -> Unit) {
     TextButton(
         onClick = onClick,
         colors = ButtonDefaults.textButtonColors(contentColor = ink),
         contentPadding = PaddingValues(horizontal = 8.dp),
+        modifier = if (spoken != null) Modifier.semantics { contentDescription = spoken } else Modifier,
     ) {
         Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
     }
