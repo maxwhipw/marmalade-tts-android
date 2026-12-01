@@ -10,12 +10,14 @@ import app.marmalade.tts.data.SentencePause
 import app.marmalade.tts.data.InstalledVoiceAssets
 import app.marmalade.tts.data.LatencyBucket
 import app.marmalade.tts.data.PreviewLines
+import app.marmalade.tts.data.RetiredVoiceOrigin
 import app.marmalade.tts.data.VoiceLatencySource
 import app.marmalade.tts.data.VoicePath
 import app.marmalade.tts.data.VoicePathResolver
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.pickableVoices
 import app.marmalade.tts.data.probeInstalledVoiceAssets
+import app.marmalade.tts.data.voiceTheAliasHad
 import app.marmalade.tts.data.db.Effect
 import app.marmalade.tts.data.db.EffectDao
 import app.marmalade.tts.data.db.VoiceAlias
@@ -196,6 +198,28 @@ class AliasViewModel @Inject constructor(
     /** Same, for the editor's in-progress selection (not yet an alias). */
     fun voicePathFor(voiceId: String, engine: String): VoicePath =
         voicePaths.resolve(voiceId, engine)
+
+    /**
+     * The voice each alias had before start-up moved it onto one this
+     * install couldn't speak (#299), for [wasVoiceName].
+     */
+    val retiredVoiceOrigins: StateFlow<Map<String, RetiredVoiceOrigin>> = settings.retiredVoiceOrigins
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyMap(),
+        )
+
+    /**
+     * The voice an empty alias's "was" line names (#299): the one alias
+     * [aliasId] had ([voiceTheAliasHad]), not a replacement start-up moved
+     * it onto that it never heard. Null when the build has no name for it
+     * ([VoicePath.nameKnown]): the line is left out rather than show an id.
+     */
+    fun wasVoiceName(aliasId: String?, voiceId: String, origins: Map<String, RetiredVoiceOrigin>): String? {
+        val had = voiceTheAliasHad(aliasId, voiceId, origins)
+        return voicePaths.resolve(had, had.substringBefore(':')).takeIf { it.nameKnown }?.voice
+    }
 
     /**
      * All effects (built-in + custom), for the editor's effect picker. The

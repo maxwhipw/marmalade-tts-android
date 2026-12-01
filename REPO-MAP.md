@@ -1029,6 +1029,20 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   default voice name it is given, so every `advertisableVoices` row passes
   `emptyVoiceOf` (`MarmaladeTtsServiceTest` "everyListedVoiceLoads_*", per
   install state; Small Pocket is listed per voice like the other Pockets).
+  **The note's "was" names the voice the user had** (#299): the card's
+  "No voice · was …" and the editor's line under "No voice" come from
+  `AliasViewModel.wasVoiceName`. A start-up move onto a voice the install
+  can't speak (a Kokoro Siwis alias onto Pocket French's Estelle, French not
+  downloaded) leaves a `RetiredVoiceOrigin` (alias id → the voice it had),
+  written by `migrateRetiredVoices(canSpeak = …)` into
+  `SettingsRepository.retiredVoiceOrigins`, apart from the card's
+  `retiredVoiceMoves` that the 1.4.0 flow clears; `voiceTheAliasHad` picks
+  it while the alias still has that target, and `pruneRetiredVoiceOrigins`
+  drops it at start once the target speaks, the voice changed or the alias
+  is gone. A second move keeps the first voice (`RetiredVoiceOrigin.merge`).
+  A hidden language's Kokoro voice stays on its alias (#264), so it names
+  itself. No "was" when `VoicePath.nameKnown` is false (an engine the build
+  doesn't know, a VITS pack it no longer ships): no tidied raw ids.
   Not changed yet (Max's open calls on #294, conflicts A and B):
   `MarmaladeTtsService.speakingAlias` would skip an empty per-app alias for
   the primary and an empty primary for the installed default voice; it is off

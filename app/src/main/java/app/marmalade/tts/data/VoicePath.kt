@@ -37,12 +37,16 @@ import javax.inject.Singleton
  *                      there is nothing to show.
  * @property voice      The voice's own name.
  * @property isCloud    True when synthesis needs the network.
+ * @property nameKnown  False when [voice] is only the id tidied up ("En_US-amy-medium"):
+ *                      an on-device engine this build doesn't know, or a VITS pack it
+ *                      no longer ships. An empty alias's "was" line leaves it out (#299).
  */
 data class VoicePath(
     val source: String,
     val model: String,
     val voice: String,
     val isCloud: Boolean,
+    val nameKnown: Boolean = true,
 ) {
     /**
      * The path without the redundant middle step: "Pocket TTS" on device,
@@ -82,19 +86,19 @@ class VoicePathResolver @Inject constructor(
         // On-device: the engine is the model, and the id is `engine:voice`.
         // The id's voice key is machinery-facing (`am_adam`, `javert`) —
         // show the human form the picker uses instead.
-        val engineLabel = EngineCatalog.byName(engineName)?.displayName
+        val knownEngineLabel = EngineCatalog.byName(engineName)?.displayName
             ?: ScreenReaderGrace.engineDisplayName(engineName)
             ?: BuildTypeEngines.displayName(engineName)
-            ?: engineName
+        val engineLabel = knownEngineLabel ?: engineName
         val voiceKey = voiceId.substringAfterLast(':', voiceId)
+        val vitsVoice = if (engineName == VitsVoiceCatalog.ENGINE) VoicePackCatalog.voiceByKey(engineName, voiceKey) else null
         val voiceLabel = when (engineName) {
             // A grace user's kept Kokoro voice (#278): "Siwis", not "Ff_siwis".
             KokoroDirectVoiceCatalog.ENGINE -> KokoroDirectVoiceCatalog.bareName(voiceKey)
             // A VITS voice key is a pack id, optionally `#<sid>` — capitalizing
             // it would read "Kk-issai-high#1". Use the catalog's curated name,
             // falling back to the raw key for a pack the build no longer ships.
-            VitsVoiceCatalog.ENGINE ->
-                VoicePackCatalog.voiceByKey(engineName, voiceKey)?.displayName ?: voiceKey
+            VitsVoiceCatalog.ENGINE -> vitsVoice?.displayName ?: voiceKey
             PocketVoiceCatalog.ENGINE, SmallPocket.ENGINE -> PocketVoiceCatalog.displayNameFor(voiceKey)
             in PocketLanguages.engineNames -> PocketLanguages.byEngine(engineName)!!.displayNameFor(voiceKey)
             else -> BuildTypeEngines.voiceLabel(engineName, voiceKey)
@@ -105,6 +109,7 @@ class VoicePathResolver @Inject constructor(
             model = engineLabel,
             voice = voiceLabel,
             isCloud = false,
+            nameKnown = knownEngineLabel != null && (engineName != VitsVoiceCatalog.ENGINE || vitsVoice != null),
         )
     }
 }
