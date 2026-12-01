@@ -35,6 +35,13 @@ internal class SynthLock(private val mutex: Mutex = Mutex()) {
         }
     }
 
+    /**
+     * Takes the lock if it is free, without counting as a waiter: for work
+     * that should give way to a render rather than make it hand over (the
+     * engine's async warmup).
+     */
+    fun tryLock(): Boolean = mutex.tryLock()
+
     fun unlock() = mutex.unlock()
 }
 

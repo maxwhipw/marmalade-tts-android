@@ -538,9 +538,20 @@ open class PocketEngine(
         env = ort
 
         // P-D: warmup runs async, so a Speak tap that lands first waits
-        // briefly on synthLock instead of on the whole load.
+        // briefly on synthLock instead of on the whole load. A render that got
+        // the lock first warms the graphs itself, so the warmup skips rather
+        // than wait (#309 review): queued, it would count as a waiter and make
+        // that render hand the lock over at its first chunk boundary.
         warmupJob = warmupScope.launch {
-            synthLock.withLock { warmupSynth() }
+            if (!synthLock.tryLock()) {
+                Log.d(TAG, "warmup skipped: a render holds the synth lock")
+                return@launch
+            }
+            try {
+                warmupSynth()
+            } finally {
+                synthLock.unlock()
+            }
         }
     }
 

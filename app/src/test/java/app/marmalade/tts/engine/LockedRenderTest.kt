@@ -131,6 +131,17 @@ class LockedRenderTest {
         assertEquals("spoke", other.await())
     }
 
+    /** #309 review: the async warmup tries the lock and never counts as waiting, so it can't make a render hand over. */
+    @Test
+    fun `tryLock never counts as wanted`() = runBlocking {
+        lock.lock()
+        assertFalse(lock.tryLock())
+        assertFalse(lock.wanted)
+        lock.unlock()
+        assertTrue(lock.tryLock())
+        lock.unlock()
+    }
+
     /** Takes the lock through [LockedRender.lockLoaded] (#142), as a Pocket render does; returns `loaded` under it. */
     private suspend fun takeLoaded(state: LoadState): Boolean = coroutineScope {
         val render = LockedRender(this, Channel<Int>(), lock)
