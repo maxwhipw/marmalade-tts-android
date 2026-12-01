@@ -122,7 +122,8 @@ class EffectsViewModel @Inject constructor(
 
     override fun onCleared() {
         super.onCleared()
-        synthesizer.cancel()
+        // Only this screen's own preview, never someone else's read (#312 M6).
+        if (_preview.value.playingId != null) synthesizer.cancel()
     }
 
     /**

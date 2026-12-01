@@ -8,6 +8,7 @@ import app.marmalade.tts.data.BuiltinEffects
 import app.marmalade.tts.data.db.Effect
 import app.marmalade.tts.data.db.EffectDao
 import app.marmalade.tts.util.MainDispatcherRule
+import app.marmalade.tts.util.clearAsIfScreenLeft
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -263,5 +264,29 @@ class EffectEditorViewModelTest {
 
         assertTrue(player.calls.isEmpty())
         assertTrue(vm.state.value.preview is EffectPreviewState.Error)
+    }
+
+    // -- Leaving the screen (#312 M6) -----------------------------------------
+
+    @Test
+    fun `leaving the editor stops its own preview`() = runTest {
+        val player = RecordingPlayer().apply { holdUntilCancel = true }
+        val vm = newViewModel(player = player)
+        vm.preview()
+        assertEquals(EffectPreviewState.Playing, vm.state.value.preview)
+
+        vm.clearAsIfScreenLeft()
+
+        assertEquals(1, player.cancelCount)
+    }
+
+    @Test
+    fun `leaving the editor leaves someone else's read playing`() = runTest {
+        val player = RecordingPlayer()
+        val vm = newViewModel(player = player)
+
+        vm.clearAsIfScreenLeft()
+
+        assertEquals("a Speak read on the shared player isn't the editor's to stop", 0, player.cancelCount)
     }
 }

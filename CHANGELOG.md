@@ -422,6 +422,9 @@ pack is held back too (#307).
   ("Setup complete" or "Install failed"). It used to say nothing after
   "Install selected" until the user explored the screen, however long the
   downloads took.
+- **Leaving the effect editor no longer stops a read** (#312). Going back
+  from the editor stopped whatever was speaking, such as a text started on
+  Speak; now it stops only the editor's own preview.
 - **The primary alias is first in the alias list again** (#296). The list
   meant to show it first, then the aliases that route an app, but it kept
   every alias in the order it was made.

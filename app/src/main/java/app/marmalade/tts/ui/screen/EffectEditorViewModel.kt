@@ -247,7 +247,9 @@ class EffectEditorViewModel @Inject constructor(
 
     override fun onCleared() {
         super.onCleared()
-        synthesizer.cancel()
+        // Only this screen's own preview: the player is a singleton, and an
+        // unguarded cancel stopped a Speak read still playing (#312 M6).
+        if (_state.value.preview is EffectPreviewState.Playing) synthesizer.cancel()
     }
 
     private fun decode(json: String): List<EffectBlock> =
