@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // -----------------------------------------------------------------------------
 // Data flow
@@ -160,7 +161,9 @@ class CloudApiViewModel @Inject constructor(
             val result = store.discoverVoices(provider)
             _busyIds.update { it - provider.id }
             result.fold(
-                onSuccess = { _providers.value = store.providers() },
+                // Off Main: providers() reads files and the settings when its
+                // cache is cold (sync() may have skipped warming it).
+                onSuccess = { _providers.value = withContext(Dispatchers.IO) { store.providers() } },
                 onFailure = { err ->
                     _errors.update {
                         it + (provider.id to (err.message ?: appContext.getString(R.string.engines_cloud_discovery_failed)))

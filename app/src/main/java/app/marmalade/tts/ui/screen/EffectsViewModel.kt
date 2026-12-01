@@ -9,6 +9,7 @@ import app.marmalade.tts.audio.EffectBlockJson
 import app.marmalade.tts.audio.SpeechPlayer
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.db.EffectDao
+import app.marmalade.tts.data.db.VoiceMetaDao
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,6 +59,7 @@ class EffectsViewModel @Inject constructor(
     private val effectDao: EffectDao,
     private val settings: SettingsRepository,
     private val synthesizer: SpeechPlayer,
+    private val voiceDao: VoiceMetaDao,
 ) : ViewModel() {
 
     val effects: StateFlow<List<EffectCard>> = effectDao.getAll()
@@ -80,7 +82,7 @@ class EffectsViewModel @Inject constructor(
     private var previewGeneration = 0L
 
     /**
-     * Speak [EFFECT_PREVIEW_TEXT] with the default voice through [card]'s
+     * Speak the default voice's preview line ([effectPreviewLine]) through [card]'s
      * chain. Tapping play on a second card supersedes the first rather than
      * layering two voices over each other.
      */
@@ -98,7 +100,7 @@ class EffectsViewModel @Inject constructor(
                 )
                 return@launch
             }
-            val result = synthesizer.speak(EFFECT_PREVIEW_TEXT, voiceId, 1.0f, card.chain, null)
+            val result = synthesizer.speak(effectPreviewLine(voiceDao, voiceId), voiceId, 1.0f, card.chain, null)
             if (generation != previewGeneration) return@launch // superseded
             _preview.value = result.fold(
                 onSuccess = { EffectsPreviewState() },
@@ -122,7 +124,8 @@ class EffectsViewModel @Inject constructor(
 
     override fun onCleared() {
         super.onCleared()
-        synthesizer.cancel()
+        // Only this screen's own preview, never someone else's read (#312 M6).
+        if (_preview.value.playingId != null) synthesizer.cancel()
     }
 
     /**

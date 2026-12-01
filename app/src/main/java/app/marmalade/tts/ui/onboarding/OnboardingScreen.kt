@@ -91,6 +91,7 @@ import app.marmalade.tts.ui.components.JarMascotState
 import app.marmalade.tts.ui.components.MarmaladeCard
 import app.marmalade.tts.ui.components.WorkingDots
 import app.marmalade.tts.ui.screen.installFailureText
+import app.marmalade.tts.ui.formatBytes
 import app.marmalade.tts.ui.theme.MarmaladeMotion
 import app.marmalade.tts.ui.theme.MarmaladeToast
 import app.marmalade.tts.ui.theme.depth
@@ -1204,15 +1205,4 @@ internal fun SystemDefaultStep(
             )
         }
     }
-}
-
-internal fun formatBytes(bytes: Long): String {
-    if (bytes < 0L) return "—"
-    if (bytes < 1024L) return "$bytes B"
-    val kb = bytes / 1024.0
-    if (kb < 1024.0) return "${"%.1f".format(kb)} KB"
-    val mb = kb / 1024.0
-    if (mb < 1024.0) return "${"%.1f".format(mb)} MB"
-    val gb = mb / 1024.0
-    return "${"%.2f".format(gb)} GB"
 }

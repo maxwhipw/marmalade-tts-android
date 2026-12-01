@@ -46,7 +46,7 @@ import app.marmalade.tts.install.InstallState
 import app.marmalade.tts.install.isInFlight
 import app.marmalade.tts.ui.MarmaladeIcons
 import app.marmalade.tts.ui.components.MarmaladeCard
-import app.marmalade.tts.ui.onboarding.formatBytes
+import app.marmalade.tts.ui.formatBytes
 import app.marmalade.tts.ui.theme.MarmaladeMotion
 import app.marmalade.tts.ui.theme.depth
 import app.marmalade.tts.ui.theme.riseIn

@@ -7,7 +7,9 @@ import app.marmalade.tts.audio.EffectBlockJson
 import app.marmalade.tts.data.BuiltinEffects
 import app.marmalade.tts.data.db.Effect
 import app.marmalade.tts.data.db.EffectDao
+import app.marmalade.tts.data.db.VoiceMetaDao
 import app.marmalade.tts.util.MainDispatcherRule
+import app.marmalade.tts.util.clearAsIfScreenLeft
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -62,6 +64,7 @@ class EffectEditorViewModelTest {
         dupeId: String? = null,
         player: RecordingPlayer = RecordingPlayer(),
         settings: FakeSettings = FakeSettings(initialId = "voice-x"),
+        voiceDao: VoiceMetaDao = FakeDao(emptyList()),
     ): EffectEditorViewModel {
         val handle = SavedStateHandle(
             buildMap {
@@ -69,7 +72,7 @@ class EffectEditorViewModelTest {
                 dupeId?.let { put(EffectEditorViewModel.ARG_DUPE_ID, it) }
             },
         )
-        return EffectEditorViewModel(dao, settings, player, handle, ApplicationProvider.getApplicationContext())
+        return EffectEditorViewModel(dao, settings, player, voiceDao, handle, ApplicationProvider.getApplicationContext())
     }
 
     // -- Initial load ---------------------------------------------------------
@@ -250,6 +253,8 @@ class EffectEditorViewModelTest {
         assertEquals(1, player.calls.size)
         val call = player.calls.single()
         assertEquals("voice-x", call.voiceId)
+        // No row for voice-x: the plain English preview line (#312 M10).
+        assertEquals("Hello, nice to meet you.", call.text)
         assertEquals(listOf(EffectBlock.Reverb(40f)), call.effectBlocks)
         // Success path returns the preview button to Idle.
         assertEquals(EffectPreviewState.Idle, vm.state.value.preview)
@@ -263,5 +268,40 @@ class EffectEditorViewModelTest {
 
         assertTrue(player.calls.isEmpty())
         assertTrue(vm.state.value.preview is EffectPreviewState.Error)
+    }
+
+    // -- Leaving the screen (#312 M6) -----------------------------------------
+
+    @Test
+    fun `leaving the editor stops its own preview`() = runTest {
+        val player = RecordingPlayer().apply { holdUntilCancel = true }
+        val vm = newViewModel(player = player)
+        vm.preview()
+        assertEquals(EffectPreviewState.Playing, vm.state.value.preview)
+
+        vm.clearAsIfScreenLeft()
+
+        assertEquals(1, player.cancelCount)
+    }
+
+    @Test
+    fun `leaving the editor leaves someone else's read playing`() = runTest {
+        val player = RecordingPlayer()
+        val vm = newViewModel(player = player)
+
+        vm.clearAsIfScreenLeft()
+
+        assertEquals("a Speak read on the shared player isn't the editor's to stop", 0, player.cancelCount)
+    }
+
+    @Test
+    fun `the editor's preview speaks the default voice's own preview line`() = runTest {
+        val kana = app.marmalade.tts.data.db.VoiceMeta("pocket-tts-ja:kana", "pocket-tts-ja", "Kana", "ja", 24_000, "female")
+        val player = RecordingPlayer()
+        val vm = newViewModel(player = player, settings = FakeSettings(initialId = kana.id), voiceDao = FakeDao(listOf(kana)))
+
+        vm.preview()
+
+        assertEquals("はじめまして。よろしくお願いします。", player.calls.single().text)
     }
 }

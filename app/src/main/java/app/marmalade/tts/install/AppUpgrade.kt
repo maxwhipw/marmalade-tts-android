@@ -44,12 +44,26 @@ object AppUpgrade {
      * Record that [currentVersion] runs, at process start before anything
      * opens the database ([hadDatabase]: it existed already). True when the
      * version before was older.
+     *
+     * A version file that exists but doesn't read as a number counts as no
+     * upgrade (#312 L8): only this file says which version ran, and guessing
+     * "older" would re-run the 1.4.0 intro and notice. It is written to a
+     * temporary file and renamed into place, so a power cut can't leave a
+     * truncated version ("1004") that reads as older.
      */
     fun recordStart(filesDir: File, currentVersion: Long, hadDatabase: Boolean): Boolean {
         val file = File(filesDir, VERSION_FILE)
         val previous = runCatching { file.readText().trim().toLong() }.getOrNull()
-        val upgraded = if (previous != null) previous < currentVersion else hadDatabase
-        if (previous != currentVersion) runCatching { file.writeText(currentVersion.toString()) }
+        val upgraded = when {
+            previous != null -> previous < currentVersion
+            file.exists() -> false
+            else -> hadDatabase
+        }
+        if (previous != currentVersion) runCatching {
+            val tmp = File(filesDir, "$VERSION_FILE.tmp")
+            tmp.writeText(currentVersion.toString())
+            check(tmp.renameTo(file)) { "couldn't replace $VERSION_FILE" }
+        }
         if (upgraded) runCatching {
             File(filesDir, NOTICE_PENDING_FILE).createNewFile()
             File(filesDir, UPGRADED_FILE).createNewFile()

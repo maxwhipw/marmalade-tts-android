@@ -19,6 +19,22 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 
 /**
+ * Open [url] in the user's browser. False (logged) when nothing can open it:
+ * no browser installed (ActivityNotFoundException), or a link Android refuses
+ * (a `file://` URL throws FileUriExposedException). Any RuntimeException is
+ * caught because this process also hosts the system TTS service, so a crash
+ * here would take other apps' speech down too.
+ */
+fun openInBrowser(context: Context, url: String): Boolean =
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    } catch (e: RuntimeException) {
+        Log.w("openInBrowser", "Couldn't open a link in a browser (${e.javaClass.simpleName})")
+        false
+    }
+
+/**
  * Open the system Text-to-Speech settings so the user can pick Marmalade as
  * the preferred engine. Returns false if no Settings page opened. Targets per
  * Android version: [SettingsLinks]; how they're opened: [SystemSettings].

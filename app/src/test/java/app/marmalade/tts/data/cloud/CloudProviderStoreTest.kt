@@ -157,7 +157,23 @@ class CloudProviderStoreTest {
         val busy = SettingsRepository(dataStore, BuildConfig.VERSION_CODE, EncryptedCloudApiKeys(keyFile, busyCipher, dataStore))
 
         // FakeDao throws on any write, so a replace would fail the test.
-        runBlocking { CloudProviderStore(context, offline, FakeDao(emptyList()), busy).sync() }
+        val store = CloudProviderStore(context, offline, FakeDao(emptyList()), busy)
+        runBlocking { store.sync() }
         assertTrue("the key file is kept", keyFile.exists())
+        // #312: the provider list was still loaded, so later synchronous lookups find it warm.
+        assertTrue(store.providerById("venice") != null)
+    }
+
+    @Test
+    fun `a full disk fails a provider list refresh instead of crashing`() {
+        // #312 L9: the cache write threw out of the Cloud voices screen's scope.
+        val bundled = context.assets.open("cloud-providers.json").use { it.readBytes().toString(Charsets.UTF_8) }
+        File(context.filesDir, "cloud").deleteRecursively()
+        File(context.filesDir, "cloud").writeText("a file where the cache folder goes") // writes under it fail
+        val store = CloudProviderStore(context, CloudJsonHttp { _, _ -> bundled }, FakeDao(emptyList()), settings)
+
+        assertFalse(runBlocking { store.refreshProviders() })
+
+        File(context.filesDir, "cloud").delete()
     }
 }

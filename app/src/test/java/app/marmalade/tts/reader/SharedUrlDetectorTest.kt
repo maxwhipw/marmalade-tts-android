@@ -196,4 +196,26 @@ class SharedUrlDetectorTest {
             SharedUrlDetector.findUrl("https://ja.wikipedia.org/wiki/日本"),
         )
     }
+
+    // #312 L14: one crafted share froze the share screen (quadratic bracket count).
+    @Test(timeout = 5_000)
+    fun `a url followed by a flood of closing brackets is trimmed in linear time`() {
+        assertEquals("https://a.b/", SharedUrlDetector.findUrl("https://a.b/" + ")".repeat(300_000)))
+    }
+
+    @Test
+    fun `a sentence's closing bracket comes off but the url's own stays`() {
+        assertEquals(
+            "https://en.wikipedia.org/wiki/Mercury_(planet)",
+            SharedUrlDetector.findUrl("(see https://en.wikipedia.org/wiki/Mercury_(planet))."),
+        )
+        assertEquals("https://x.org/a_[b]", SharedUrlDetector.findUrl("[https://x.org/a_[b]]"))
+    }
+
+    @Test
+    fun `a share too long to be a link and its label is prose`() {
+        val long = "https://a.b/" + "x".repeat(SharedUrlDetector.MAX_URL_CHARS + SharedUrlDetector.MAX_LABEL_CHARS)
+        assertNull(SharedUrlDetector.findLinkShare(long))
+        assertEquals("https://a.b/x", SharedUrlDetector.findLinkShare("https://a.b/x"))
+    }
 }

@@ -2,7 +2,6 @@ package app.marmalade.tts.ui.intent
 
 import android.content.Intent
 import app.marmalade.tts.reader.SharedUrlDetector
-import app.marmalade.tts.service.SpeakDispatcher
 
 // -----------------------------------------------------------------------------
 // ShareRouting — the one decision ShareIntentActivity makes.
@@ -41,11 +40,11 @@ internal object ShareRouting {
             if (url != null) {
                 return ShareRoute.Reader(
                     url = url,
-                    // The share text rides along as a navigation argument, so
-                    // cap it at the length the speak path would clamp it to
-                    // anyway rather than putting an unbounded string on the
-                    // back stack.
-                    sharedText = text.orEmpty().take(SpeakDispatcher.MAX_TEXT_LENGTH),
+                    // Rides along as a navigation argument: bounded, because
+                    // findLinkShare only accepts a share up to
+                    // MAX_LABEL_CHARS + MAX_URL_CHARS, under the speak path's
+                    // MAX_TEXT_LENGTH (#312 L14; ShareRoutingTest checks).
+                    sharedText = text.orEmpty(),
                 )
             }
         }

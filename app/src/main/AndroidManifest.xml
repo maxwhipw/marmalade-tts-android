@@ -169,10 +169,14 @@
             android:exported="false"
             android:targetActivity="app.marmalade.tts.MainActivity" />
 
-        <!-- After an update: wakes the process, whose start-up offers Pocket when the phone has none (#235, #267). -->
+        <!--
+          After an update: wakes the process, whose start-up offers Pocket when the phone has none (#235, #267).
+          Not exported (#312): the system sends MY_PACKAGE_REPLACED itself, and the
+          system uid passes a not-exported receiver's check; no other app needs to reach it.
+        -->
         <receiver
             android:name="app.marmalade.tts.service.PackageReplacedReceiver"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>

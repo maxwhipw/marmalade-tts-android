@@ -422,6 +422,30 @@ pack is held back too (#307).
   ("Setup complete" or "Install failed"). It used to say nothing after
   "Install selected" until the user explored the screen, however long the
   downloads took.
+- **Download and install sizes are written the way Android writes them in
+  your language** (#312): "45 Mo" in French rather than "45,0 MB" beside
+  French text. They are also counted the way Android counts them (1 MB =
+  1,000,000 bytes), so a size can read a little larger than before.
+- **Settings → About's links no longer crash the app on a phone with no
+  browser** (#312); they do nothing instead.
+- **A full phone no longer crashes the Cloud voices screen** (#312): saving
+  the downloaded provider or voice list now fails quietly instead.
+- **A damaged settings file no longer crashes the app** (#312). The app
+  and its speech service failed on every start until the app's data was
+  cleared, which also deleted the user's aliases. Now the settings start
+  over and setup runs again; aliases, app routes, effects and cloud keys
+  are kept.
+- **Android's "Listen to an example" reads a sentence in the voice's
+  language** (#312). It used the app's language, so German Pocket read
+  "Hello, this is Marmalade speaking." Languages the app has no sample for
+  now get Android's own sample sentence.
+- **Effect previews speak in the default voice's language** (#312). They
+  read an English sentence, or one in the app's language, whatever the
+  voice; a Japanese voice got "The quick brown fox…". Now they say the
+  voice's own short greeting, as voice previews do.
+- **Leaving the effect editor no longer stops a read** (#312). Going back
+  from the editor stopped whatever was speaking, such as a text started on
+  Speak; now it stops only the editor's own preview.
 - **The primary alias is first in the alias list again** (#296). The list
   meant to show it first, then the aliases that route an app, but it kept
   every alias in the order it was made.

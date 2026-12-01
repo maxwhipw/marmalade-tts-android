@@ -31,6 +31,13 @@ object SharedUrlDetector {
     internal const val MAX_LABEL_CHARS = 120
 
     /**
+     * The longest URL a link share may carry. Browsers and servers stop well
+     * before this; a longer share is prose (or a crafted string) and is read
+     * aloud, never scanned for a link to open (#312 L14).
+     */
+    internal const val MAX_URL_CHARS = 8_192
+
+    /**
      * The URL to open in the reader when [sharedText] is essentially a link,
      * or `null` when it isn't (no link at all, or prose with a link in it).
      *
@@ -45,6 +52,8 @@ object SharedUrlDetector {
      * multi-line message, or a long post with a link in it is spoken.
      */
     fun findLinkShare(sharedText: String?): String? {
+        // Too long to be a link and its label: prose, spoken as text.
+        if (sharedText != null && sharedText.length > MAX_LABEL_CHARS + MAX_URL_CHARS) return null
         val url = findUrl(sharedText) ?: return null
         val text = sharedText.orEmpty()
         val start = text.indexOf(url)
@@ -105,21 +114,25 @@ object SharedUrlDetector {
      * Wikipedia-style URLs legitimately end in `)` — e.g.
      * `…/Mercury_(planet)` — so a closing bracket only comes off when the
      * URL contains no matching opener.
+     *
+     * Linear: the brackets are counted once and the counts kept as closers
+     * come off (#312 L14: re-counting the body for each trailing `)` made a
+     * URL followed by 300k of them freeze the share screen).
      */
     private fun trimTrailingPunctuation(url: String): String {
+        val counts = HashMap<Char, Int>()
+        for (c in url) if (c in CLOSING_BRACKETS || c in CLOSING_BRACKETS.values) counts[c] = (counts[c] ?: 0) + 1
         var end = url.length
         while (end > 0) {
             val c = url[end - 1]
             val drop = when {
                 TRAILING_PUNCTUATION.indexOf(c) >= 0 -> true
-                c in CLOSING_BRACKETS -> {
-                    val opener = CLOSING_BRACKETS.getValue(c)
-                    val body = url.substring(0, end - 1)
-                    body.count { it == opener } <= body.count { it == c }
-                }
+                // In the body before this closer: openers (never dropped), and the other closers.
+                c in CLOSING_BRACKETS -> (counts[CLOSING_BRACKETS.getValue(c)] ?: 0) <= counts.getValue(c) - 1
                 else -> false
             }
             if (!drop) break
+            if (c in CLOSING_BRACKETS) counts[c] = counts.getValue(c) - 1
             end--
         }
         return url.substring(0, end)

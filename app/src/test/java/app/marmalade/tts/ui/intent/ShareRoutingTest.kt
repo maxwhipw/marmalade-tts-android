@@ -1,8 +1,10 @@
 package app.marmalade.tts.ui.intent
 
 import android.content.Intent
+import app.marmalade.tts.reader.SharedUrlDetector
 import app.marmalade.tts.service.SpeakDispatcher
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 // -----------------------------------------------------------------------------
@@ -79,14 +81,11 @@ class ShareRoutingTest {
     }
 
     @Test
-    fun `reader shared text is capped at the dispatcher's limit`() {
+    fun `a share too long to be a link is spoken, so the reader never carries more than the dispatcher's limit`() {
+        // #312 L14: findLinkShare treats it as prose before scanning it.
         val long = "https://example.com/" + "a".repeat(SpeakDispatcher.MAX_TEXT_LENGTH)
 
-        val route = ShareRouting.routeFor(Intent.ACTION_SEND, long)
-
-        assertEquals(
-            SpeakDispatcher.MAX_TEXT_LENGTH,
-            (route as ShareRoute.Reader).sharedText.length,
-        )
+        assertEquals(ShareRoute.Speak(long), ShareRouting.routeFor(Intent.ACTION_SEND, long))
+        assertTrue(SharedUrlDetector.MAX_LABEL_CHARS + SharedUrlDetector.MAX_URL_CHARS <= SpeakDispatcher.MAX_TEXT_LENGTH)
     }
 }

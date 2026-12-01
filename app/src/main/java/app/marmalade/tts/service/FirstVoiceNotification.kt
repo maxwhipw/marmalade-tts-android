@@ -17,7 +17,7 @@ import app.marmalade.tts.install.AppUpgrade
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.EngineDescriptor
 import app.marmalade.tts.install.FirstVoice
-import app.marmalade.tts.ui.onboarding.formatBytes
+import app.marmalade.tts.ui.formatBytes
 import java.util.Locale
 
 /**
@@ -211,7 +211,7 @@ object FirstVoiceNotification {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val text = context.getString(textRes, language, formatBytes(engine.archive.sizeBytes))
+        val text = context.getString(textRes, language, formatBytes(context, engine.archive.sizeBytes))
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_marmalade)
             .setContentTitle(context.getString(titleRes, language))

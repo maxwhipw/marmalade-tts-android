@@ -8,9 +8,11 @@ import androidx.lifecycle.viewModelScope
 import app.marmalade.tts.R
 import app.marmalade.tts.audio.EffectBlock
 import app.marmalade.tts.audio.EffectBlockJson
+import app.marmalade.tts.data.PreviewLines
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.db.Effect
 import app.marmalade.tts.data.db.EffectDao
+import app.marmalade.tts.data.db.VoiceMetaDao
 import app.marmalade.tts.ui.components.effectDisplayName
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -34,12 +36,19 @@ import kotlinx.coroutines.launch
 //     └── state: EffectEditorState(name, blocks, isEdit, …) ──► EffectEditorScreen
 //
 //   Save encodes [blocks] via EffectBlockJson and upserts a custom (isBuiltin=
-//   false) Effect. Preview synthesizes a fixed sample with the default voice and
-//   the in-progress chain through the same SpeechPlayer the Speak screen uses.
+//   false) Effect. Preview speaks the default voice's own preview line
+//   ([effectPreviewLine]) through the in-progress chain, with the same
+//   SpeechPlayer the Speak screen uses.
 // -----------------------------------------------------------------------------
 
-/** Sample line every effect preview speaks — editor and catalog alike. */
-internal const val EFFECT_PREVIEW_TEXT = "The quick brown fox jumps over the lazy dog."
+/**
+ * What an effect preview speaks, editor and Effects tab alike: the default
+ * voice's own preview line ([PreviewLines.lineFor]), in the language the
+ * voice speaks, never a fixed English sentence or the UI language's (#312
+ * M10: since 1.4.0 each voice speaks only its own language).
+ */
+internal suspend fun effectPreviewLine(voiceDao: VoiceMetaDao, voiceId: String): String =
+    voiceDao.findById(voiceId)?.let(PreviewLines::lineFor) ?: PreviewLines.lines.getValue("en").plain
 
 /** Coarse state for the editor's Preview button. */
 sealed interface EffectPreviewState {
@@ -79,6 +88,7 @@ class EffectEditorViewModel @Inject constructor(
     private val effectDao: EffectDao,
     private val settings: SettingsRepository,
     private val synthesizer: app.marmalade.tts.audio.SpeechPlayer,
+    private val voiceDao: VoiceMetaDao,
     savedStateHandle: SavedStateHandle,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
@@ -172,11 +182,6 @@ class EffectEditorViewModel @Inject constructor(
     }
 
     /**
-     * Synthesize a fixed sample with the current default voice and the
-     * in-progress chain, then play it. The chip "Playing" state clears when
-     * [SpeechPlayer.speak] returns (it suspends until playback drains).
-     */
-    /**
      * Monotonic token for the latest preview/stop. A stopped preview's
      * coroutine still completes (Synthesizer.speak returns success on
      * cancellation) and must not overwrite the state a newer action set.
@@ -184,7 +189,12 @@ class EffectEditorViewModel @Inject constructor(
      */
     private var previewGeneration = 0L
 
-    fun preview(text: String = EFFECT_PREVIEW_TEXT) {
+    /**
+     * Speak the default voice's preview line ([effectPreviewLine]) through
+     * the in-progress chain. The "Playing" state clears when
+     * [SpeechPlayer.speak] returns (it suspends until playback drains).
+     */
+    fun preview() {
         if (_state.value.preview is EffectPreviewState.Playing) return
         val generation = ++previewGeneration
         _state.value = _state.value.copy(preview = EffectPreviewState.Playing)
@@ -199,6 +209,7 @@ class EffectEditorViewModel @Inject constructor(
                 )
                 return@launch
             }
+            val text = effectPreviewLine(voiceDao, voiceId)
             val result =
                 synthesizer.speak(text, voiceId, 1.0f, _state.value.blocks, null)
             if (generation != previewGeneration) return@launch // superseded
@@ -247,7 +258,9 @@ class EffectEditorViewModel @Inject constructor(
 
     override fun onCleared() {
         super.onCleared()
-        synthesizer.cancel()
+        // Only this screen's own preview: the player is a singleton, and an
+        // unguarded cancel stopped a Speak read still playing (#312 M6).
+        if (_state.value.preview is EffectPreviewState.Playing) synthesizer.cancel()
     }
 
     private fun decode(json: String): List<EffectBlock> =

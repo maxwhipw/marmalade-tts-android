@@ -1,9 +1,5 @@
 package app.marmalade.tts.ui.screen
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.util.Log
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -39,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import app.marmalade.tts.R
 import app.marmalade.tts.data.LicenseCatalog
 import app.marmalade.tts.ui.components.MarmaladeListItem
+import app.marmalade.tts.ui.openInBrowser
 import app.marmalade.tts.ui.theme.depth
 
 // -----------------------------------------------------------------------------
@@ -114,7 +111,7 @@ fun LicensesScreen(
                 .verticalScroll(rememberScrollState()),
         ) {
             PostureSection(onOpenSource = {
-                openUrl(context, LicenseCatalog.POSTURE.CORRESPONDING_SOURCE_URL)
+                openInBrowser(context, LicenseCatalog.POSTURE.CORRESPONDING_SOURCE_URL)
             })
 
             LicenseCatalog.groupedByLicense().forEach { (license, members) ->
@@ -127,7 +124,7 @@ fun LicensesScreen(
                             if (component.resolvedAsset() != null) {
                                 onViewComponentText(component.key)
                             } else {
-                                openUrl(context, license.url)
+                                openInBrowser(context, license.url)
                             }
                         },
                     )
@@ -311,17 +308,4 @@ private fun SectionHeader(label: String) {
             .semantics { heading() }
             .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
     )
-}
-
-/** Open [url] in the user's browser; no-op (logged) if nothing can handle it. */
-private fun openUrl(context: Context, url: String) {
-    try {
-        context.startActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            },
-        )
-    } catch (e: ActivityNotFoundException) {
-        Log.w("LicensesScreen", "No browser to open $url", e)
-    }
 }

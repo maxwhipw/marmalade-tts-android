@@ -77,7 +77,7 @@ import app.marmalade.tts.ui.components.LanguagesLine
 import app.marmalade.tts.ui.components.ShowMoreEnginesButton
 import app.marmalade.tts.ui.components.UnspokenLanguagesNote
 import app.marmalade.tts.ui.components.recommendedLabel
-import app.marmalade.tts.ui.onboarding.formatBytes
+import app.marmalade.tts.ui.formatBytes
 import kotlinx.coroutines.flow.first
 
 // -----------------------------------------------------------------------------

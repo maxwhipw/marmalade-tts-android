@@ -749,11 +749,13 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   (`FirstVoice.pocketNeeded`; #235's "needs a voice" text with no voice at
   all, else the DRAFT `strings_pocket_notice.xml`), never a fresh install:
   `install/AppUpgrade` records the versionCode each start
-  (`files/last-run-version.txt`; no file + an existing database = 1.3.x)
+  (`files/last-run-version.txt`, written atomically through a `.tmp`
+  rename; no file + an existing database = 1.3.x; a file that doesn't read
+  as a number = no upgrade, #312 L8)
   and leaves a pending notice that start-up's `postAfterUpgrade` takes once,
   after the grace start-up. Start-up posts it, not
   `service/PackageReplacedReceiver` (MY_PACKAGE_REPLACED, now only a
-  wake-up): Android doesn't deliver that broadcast to a force-stopped app
+  wake-up; not exported since #312, which the system's broadcast passes): Android doesn't deliver that broadcast to a force-stopped app
   (6a, #267). A Pocket install by any route cancels it
   (`engineFilesChanged` → `cancelForInstalled`). **Engine missing**
   (#267/#269): `FirstVoiceNotification.engineMissingFor(context, language,
@@ -828,7 +830,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     `AppRoot`'s `openAliasRequest` → the Aliases entry's `OPEN_ALIAS` →
     `AliasScreen` opens that alias's editor (`openAliasStep`: an alias since
     deleted leaves the user on the list; an editor holding unsaved edits is
-    never replaced). It (and #302C's) goes when the voice it named speaks
+    never replaced; the voices-changed card's "Choose another voice" goes
+    through it too, #312 L11). It (and #302C's) goes when the voice it named speaks
     after an install (`engineFilesChanged` → `cancelIfSpeaks`), and when the
     user saves that alias with a voice that speaks, deletes it, or removes
     an app's route to it (`AliasNotices`, injected into `AliasViewModel` and
@@ -2427,7 +2430,9 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   fetched descriptor overrides (engines repo), and per-provider live
   voice discovery; owns the engine's `voice_meta` rows via
   `VoiceMetaDao.replaceEngine` (no static catalog / CATALOG_VERSION
-  involvement). Caches under `filesDir/cloud/`. The remote copy may add
+  involvement). Caches under `filesDir/cloud/`; a failed cache write or
+  row replace (a full disk) fails the refresh or discovery instead of
+  throwing (`storeAndSync`, #312 L9). The remote copy may add
   providers and change models, but may only move a **built-in**
   provider's `baseUrl` (where saved API keys go) within its own site —
   `CloudProviders.pinBuiltInSites`; an off-site move keeps the bundled
@@ -3018,6 +3023,10 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   mode, primary alias name, keep-engine-loaded, per-engine preprocessing
   enables, the last "What's new" notes seen — see Navigation). `keepEngineLoaded` is **stored but unused** as of v0.1.16
   — UI toggle was removed; the engines don't honour it yet.
+  A file that can't be parsed starts over empty (`SettingsCorruptionHandler`,
+  #312 L7) instead of every read throwing: nothing the user made is in it
+  (aliases, routes and effects are Room, cloud keys their own file), but
+  setup runs again and the settings reset; its KDoc lists what goes.
 
 ### Pause between sentences (#96)
 An alias's `sentencePauseMs` ([`data/SentencePause.kt`](app/src/main/java/app/marmalade/tts/data/SentencePause.kt):
@@ -3157,8 +3166,11 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   enumerate installed voices (BCP-47 → ISO-639-3 conversion). Filters
   through `MarmaladeTtsService.advertisableVoices`, the same rule the
   service's voice list uses (VITS per pack + released only)
-- `service/GetSampleTextActivity.kt` — returns "Hello, this is
-  Marmalade speaking." for the system picker's Play button
+- `service/GetSampleTextActivity.kt` — the sample sentence for Settings'
+  "Listen to an example", in the language Settings asks for (its
+  `language` extra), read from that language's resources (#312 M9);
+  a language with no translated `service_sample_text` (`SAMPLE_LOCALES`)
+  answers `LANG_NOT_SUPPORTED`, so Settings uses its own sentence
 - `service/TtsRouter.kt` — `@Singleton` that resolves
   `(callerPackage) → VoiceAlias?` via: per-app mapping → primary
   alias → engine default. Gotcha (#176): `callerPackage` comes from
@@ -3187,7 +3199,9 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   share trampoline makes (ACTION_SEND that is essentially just a link —
   `reader/SharedUrlDetector.findLinkShare`: a URL plus at most a short
   one-line title — → reader; everything else, prose containing a link and
-  PROCESS_TEXT included → speak). Unit-tested on the JVM.
+  PROCESS_TEXT included → speak). A share longer than a label plus
+  `MAX_URL_CHARS` is prose without a scan, and the trailing-bracket trim is
+  linear (#312 L14: a crafted share froze it). Unit-tested on the JVM.
 - `service/SpeakDispatcher.kt` — wraps the foreground-service start
   intent for shared text (share sheet, PROCESS_TEXT, the reader's "read
   text as-is"); marks it `EXTRA_SHARED`, so the Narrator's resolver
@@ -4151,7 +4165,9 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   UI locale, so it is not a string resource. The voice name goes in only
   when it is written in the line's script; a Hindi or Japanese model spells
   a Latin name out letter by letter. A new language needs a line:
-  `PreviewLinesTest` checks every seeded catalog row.
+  `PreviewLinesTest` checks every seeded catalog row. Effect previews (the
+  editor and the Effects tab) speak the default voice's preview line too
+  (`effectPreviewLine`, #312 M10), not a fixed English pangram.
 - **Kokoro-architecture ONNX files carry a broken inverse STFT** (issue #6,
   2026-10-05; Kitten was one). Kokoro's export-friendly `CustomSTFT`
   (`disable_complex=True`) never doubles the one-sided middle bins and never
