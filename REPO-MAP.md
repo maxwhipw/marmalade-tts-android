@@ -3424,7 +3424,7 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   - `ui/components/Surfaces.kt` — the parts screens use: `MarmaladeCard`
     (card fill, hairline, soft shadow, animated toast wash when `selected`;
     never an accent border), `MarmaladeSheet` (use for every bottom sheet; a
-    `ListItem` inside needs a transparent container or it paints the page
+    list row inside needs a transparent container or it paints the page
     colour over the sheet), `MarmaladeMenu` (an `ExposedDropdownMenu` can't
     use it: dress it the same by hand), `chevronAngle`, `WorkingDots` (Max
     rejected spinning rings; it carries the old indicator's "in progress"
@@ -3438,6 +3438,10 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   - Round-2 picks (Max, 2026-10-16): a ticked engine card in light mode
     takes a faint toast wash (`LIGHT_TICK_WASH` in
     `ui/onboarding/OnboardingScreen.kt`); stepped sliders show no marks.
+- `ui/components/MarmaladeListItem.kt` (#298) — every list row: Material's
+  `ListItem` measured narrower than its padding and icons crashes (Known
+  quirks, "A list row at width 0"); `ListItemWidthGuardTest` fails on a bare
+  `ListItem(` anywhere in `src/main`.
 - `ui/components/SliderMarks.kt` (#84) — `SteppedSliderTrack`, the track of
   every stepped slider (`SpeedSlider`, the alias editor's pause between sentences):
   Material's dot per detent read as a dotted line, so it draws no marks
@@ -3518,6 +3522,19 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   Marmalade code.
 
 ## Known quirks / recent gotchas
+
+- **A list row at width 0 crashes Material 3 1.3.1's `ListItem`** (#298).
+  It takes its padding and leading/trailing widths off the width it gets
+  without stopping at zero, so its supporting text gets a negative width and
+  every `Text`'s `graphicsLayer` throws "maxWidth(-189) must be >= than
+  minWidth(0)" from `minIntrinsicHeight`. Settings hit it once on the 6a
+  as dark mode came on (a chevron row's 72 dp is exactly 189 px there, so the
+  row was measured at width 0 for a frame). M3 1.4 clamps at zero, but the
+  Compose versions are frozen with the build inputs, so every row goes
+  through `MarmaladeListItem`, which never lets the row be measured
+  narrower than 120 dp. Testing a width in Robolectric: the root is measured
+  at a fixed width, so `Modifier.width(0.dp)` is stretched to it; use
+  `requiredWidth`.
 
 - **Testing with TalkBack on: no `uiautomator`, real gestures only** (#281).
   Every `uiautomator dump` (adb-nav's `dump`, `tap-text`, `wait-for`)

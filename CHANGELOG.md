@@ -355,6 +355,9 @@ research into consented Chinese voices.
   test build speaks with its engine's default voice.
 
 ### Fixed
+- **Settings no longer crashes when dark mode comes on** (#298). It crashed
+  once when the screen was redrawn for the new theme and a row was laid out
+  at zero width for a moment.
 - **Setup's download step speaks to screen readers** (#281). TalkBack now
   announces the step when the downloads start and again when they end
   ("Setup complete" or "Install failed"). It used to say nothing after

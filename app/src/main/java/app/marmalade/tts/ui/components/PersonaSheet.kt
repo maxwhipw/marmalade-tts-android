@@ -17,7 +17,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -96,7 +95,7 @@ fun PersonaSheet(
             color = MaterialTheme.depth.line,
             modifier = Modifier.padding(vertical = 4.dp),
         )
-        ListItem(
+        MarmaladeListItem(
             headlineContent = { Text(stringResource(R.string.speak_pick_voice_directly)) },
             leadingContent = {
                 Icon(MarmaladeIcons.Speak, contentDescription = null)
@@ -107,7 +106,7 @@ fun PersonaSheet(
                 onDismiss()
             },
         )
-        ListItem(
+        MarmaladeListItem(
             headlineContent = { Text(stringResource(R.string.speak_new_persona)) },
             leadingContent = {
                 Icon(Icons.Filled.Add, contentDescription = null)
@@ -163,7 +162,7 @@ fun PersonaRow(persona: Persona, active: Boolean, onClick: () -> Unit) {
         animationSpec = MarmaladeMotion.fast(),
         label = "personaWash",
     )
-    ListItem(
+    MarmaladeListItem(
         headlineContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Gives way first, so a long name at a large font size can't

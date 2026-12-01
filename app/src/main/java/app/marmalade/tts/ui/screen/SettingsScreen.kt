@@ -26,7 +26,6 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -52,6 +51,7 @@ import app.marmalade.tts.R
 import app.marmalade.tts.service.KeepaliveMode
 import app.marmalade.tts.ui.MarmaladeFilterChip
 import app.marmalade.tts.ui.MarmaladeIcons
+import app.marmalade.tts.ui.components.MarmaladeListItem
 import app.marmalade.tts.ui.theme.ThemePreset
 import app.marmalade.tts.ui.theme.depth
 import app.marmalade.tts.ui.whatsnew.WhatsNew
@@ -274,7 +274,7 @@ private fun AppearanceSection(
 private fun SystemDefaultSection() {
     SectionHeader(stringResource(R.string.settings_system_integration))
     val context = androidx.compose.ui.platform.LocalContext.current
-    ListItem(
+    MarmaladeListItem(
         modifier = Modifier.clickable {
             app.marmalade.tts.ui.openSystemTtsSettings(context)
         },
@@ -365,7 +365,7 @@ private fun UpdatesSection(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     SectionHeader(stringResource(R.string.auto_update_section))
-    ListItem(
+    MarmaladeListItem(
         modifier = Modifier.toggleable(
             value = checked,
             role = Role.Switch,
@@ -382,7 +382,7 @@ private fun UpdatesSection(
 private fun AdvancedRow(onClick: () -> Unit) {
     SectionHeader(stringResource(R.string.settings_advanced))
 
-    ListItem(
+    MarmaladeListItem(
         modifier = Modifier.clickable(onClick = onClick),
         headlineContent = { Text(stringResource(R.string.settings_advanced_row)) },
         supportingContent = {
@@ -539,7 +539,7 @@ internal fun AboutLinkRow(
 
 /**
  * About-section row drawn as a plain centered [Row] rather than M3's
- * [ListItem]: with two supporting lines ListItem becomes "three-line"
+ * ListItem ([MarmaladeListItem]): with two supporting lines ListItem becomes "three-line"
  * and pins leadingContent to the top, which reads as misaligned next
  * to rows whose icon floats mid-height. Center-aligning everything is
  * what the section wants.
