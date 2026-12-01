@@ -2202,7 +2202,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
 The reader-session redesign (local plan `docs/release/READER-SESSION-PLAN.md`,
 steps A → C1 → C2 → C3 → E → G). Since C1 every in-app read goes through the
 one Narrator: the reader drives it directly (`ReaderPlaybackController`), the
-Speak screen / previews / shares / Tasker reach it through the service's
+Speak screen / previews / shares reach it through the service's
 `ACTION_SPEAK` shim (`SpeakShim`; step E moves the in-app callers in-process),
 and `MarmaladeSynthService` is its foreground host. System TTS
 (`MarmaladeTtsService`) does not use it. The package itself is pure Kotlin.
@@ -2235,7 +2235,7 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   next; preparing continues while paused except after `PauseReason.Navigation`;
   every speed change (cloud too) is the writer's live Tempo, engines render
   at 1.0 (speed range: the article 0.5–3, the reader's slider 0.5–2; a one-shot
-  0.25–4, system TTS's range, for Tasker's `EXTRA_SPEED`); permanent focus loss → `Paused(FocusLoss)`; 30 min paused → stopped
+  0.25–4, system TTS's range, for the intent's `EXTRA_SPEED`); permanent focus loss → `Paused(FocusLoss)`; 30 min paused → stopped
   (Idle, the shell stops); Previous/Next act on the article only (Next past
   the last block finishes it; from a stopped article both start playing, as
   the reader always did). `play`/`pause`/`toggle` act on the one-shot on air,

@@ -250,7 +250,7 @@ object ScreenReaderGrace {
      * else, while Kitten is on disk, 1.3.x's built-in default (Kitten's
      * Bella: 1.3.x stored no default until the user picked a voice, so a
      * screen-reader user who never did speaks with Bella), else null (1.4.0's
-     * own fallback, Pocket's Mary, applies).
+     * own fallback, English Pocket's Alba since #269, applies).
      */
     fun defaultVoiceAtUpdate(stored: String?, filesDir: File): String? =
         stored ?: KittenDirectVoiceCatalog.DEFAULT_VOICE_ID.takeIf {

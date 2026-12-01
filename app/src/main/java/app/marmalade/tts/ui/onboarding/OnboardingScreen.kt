@@ -473,8 +473,9 @@ private fun EnginePickStep(
             // follow the order back to the top.
             val order = cards.map { it.descriptor.name }
             LaunchedEffect(order) { listState.scrollToItem(0) }
-            // The engines for the user's languages, recommended first (#99,
-            // Max's #30 design; #155); only developer mode has "Show more".
+            // The engines for the user's languages and those already on the
+            // phone, recommended first (#99, Max's #30 design); the other
+            // languages' engines wait behind "Show more" (#155).
             var showAll by rememberSaveable { mutableStateOf(false) }
             val (first, more) = cards.partition { !it.isMore }
             LazyColumn(

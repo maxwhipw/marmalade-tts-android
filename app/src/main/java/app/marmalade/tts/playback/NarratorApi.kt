@@ -106,8 +106,8 @@ interface NarratorControl {
         const val MAX_SPEED = 3.0f
 
         /**
-         * A one-shot's speed range (Speak screen, previews, shares, Tasker's
-         * `EXTRA_SPEED`): what system TTS and the cloud engine accept. Before
+         * A one-shot's speed range (Speak screen, previews, shares, the
+         * intent's `EXTRA_SPEED`): what system TTS and the cloud engine accept. Before
          * C1 the intent's speed went to the engine or Tempo unclamped; the
          * writer's Tempo is tested across this range (StreamingEffectChainTest).
          */
@@ -193,7 +193,7 @@ enum class Origin {
     /** Speak screen, previews, the reader's "read as-is": a UI shows errors. */
     InApp,
 
-    /** Share sheet, PROCESS_TEXT, Tasker: nothing on screen, so the shell posts errors. */
+    /** Share sheet, PROCESS_TEXT: nothing on screen, so the shell posts errors. */
     External,
 }
 
@@ -230,7 +230,7 @@ data class OneShotRequest(
 )
 
 sealed interface OneShotVoice {
-    /** Speak screen / previews / a Tasker call naming a voice: exactly this voice, speed and chain. */
+    /** Speak screen / previews: exactly this voice, speed and chain. */
     data class Explicit(
         val voiceId: String,
         val effectBlocks: List<EffectBlock> = emptyList(),
@@ -247,7 +247,7 @@ sealed interface OneShotVoice {
 
     /**
      * The primary alias or a specific alias. [fallback] is spoken when no
-     * alias resolves (no primary alias set): a Tasker call's own engine,
+     * alias resolves (no primary alias set): the request's own engine,
      * speed and effect extras.
      */
     data class Routed(val choice: VoiceChoice, val fallback: Explicit? = null) : OneShotVoice

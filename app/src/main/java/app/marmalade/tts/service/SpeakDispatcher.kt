@@ -41,7 +41,7 @@ import androidx.core.content.ContextCompat
 
 /**
  * Centralised dispatch helper for "speak this text" callers that aren't
- * inside the main app UI — share-sheet, future Tasker integration, etc.
+ * inside the main app UI: the share sheet and PROCESS_TEXT.
  *
  * Keeping validation here means every entry point applies the same rules:
  * blank rejection, length clamp, and the exact intent shape that

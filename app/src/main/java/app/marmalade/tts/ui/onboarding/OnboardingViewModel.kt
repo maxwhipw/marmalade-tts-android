@@ -211,8 +211,8 @@ enum class OnboardingStep {
  * @property mayBeSlow Predicted to stutter here. Usually [fit] says so; a
  *   recommended engine can be slow too, when it is the only one that speaks
  *   one of the user's languages (#99).
- * @property isMore Listed behind "Show more": not recommended (#99, Max's
- *   #30 design).
+ * @property isMore Listed behind "Show more": an engine for none of the
+ *   user's languages and not on the phone (#155).
  */
 data class EngineCardState(
     val descriptor: EngineDescriptor,
@@ -227,12 +227,16 @@ data class EngineCardState(
 }
 
 /**
- * ViewModel for the onboarding flow.
+ * ViewModel for the onboarding flow, and for the 1.4.0 upgrade's setup in
+ * upgrader mode ([startUpgrade], #268).
  *
  * Holds:
- *  - the current step (Welcome / EnginePick / Installing),
+ *  - the current step ([OnboardingStep]: Welcome, EnginePick, Installing,
+ *    ChooseVoice, then the battery, notification and system-voice steps),
+ *  - the phone check's recommendation and the engine cards it orders,
  *  - the set of engine names the user has ticked,
- *  - the live install state per engine (driven by [EngineInstaller]).
+ *  - the live install state per engine (driven by [EngineInstaller]),
+ *  - the voice step's list, pick and sample preview.
  *
  * Why not split into one VM per step: the steps share state (selected
  * engines, install progress) and the lifecycle of the install operation

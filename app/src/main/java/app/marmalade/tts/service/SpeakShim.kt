@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 /**
  * The trivial intent shim between `ACTION_SPEAK` callers (the Speak screen
  * and previews through [app.marmalade.tts.audio.Synthesizer], the share sheet
- * through [SpeakDispatcher], Tasker) and the Narrator, until step E moves the
+ * through [SpeakDispatcher]) and the Narrator, until step E moves the
  * in-app callers in-process: one request id → one one-shot → exactly one
  * [PreviewCompletions] post; `ACTION_STOP_REQUEST` → cancel that one-shot.
  * External requests (id 0) post nothing — their errors are the service's

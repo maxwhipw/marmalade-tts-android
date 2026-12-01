@@ -44,8 +44,8 @@ import kotlinx.coroutines.flow.first
  *    primary ([TtsRouter.resolveAlias]). The session speed replaces the
  *    alias's speed separately (the Narrator's live tempo), so the rest of the
  *    alias still applies;
- *  - a one-shot: an explicit voice as given (Speak screen, previews, Tasker
- *    naming a voice); otherwise the primary alias, or — shared text — the
+ *  - a one-shot: an explicit voice as given (Speak screen, previews);
+ *    otherwise the primary alias, or — shared text — the
  *    voice that speaks its language ([LanguageVoiceSelector]);
  *  - no alias at all: the caller's own extras ([OneShotVoice.Routed.fallback])
  *    or the default voice (English Pocket's Alba).

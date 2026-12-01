@@ -44,7 +44,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 // -----------------------------------------------------------------------------
-// Public intent contract
+// Intent contract: in-app callers only (the service isn't exported)
 // -----------------------------------------------------------------------------
 //
 //   Action: "app.marmalade.tts.action.SPEAK"
@@ -74,7 +74,7 @@ import kotlinx.coroutines.launch
 // -----------------------------------------------------------------------------
 //
 //   A SHELL. All in-app speech — the reader's article, the Speak screen and
-//   previews, shares, Tasker — is owned by the process's one Narrator
+//   previews, shares — is owned by the process's one Narrator
 //   (playback/Narrator.kt): queue, voice, speed, cursor, audio focus,
 //   residency, keepalive, latency stats and the writer (AudioTrackOutput).
 //   This service only:
@@ -177,9 +177,9 @@ class MarmaladeSynthService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStartId = startId
         when (intent?.action) {
-            // Sent with startForegroundService (Synthesizer, SpeakDispatcher,
-            // Tasker): it owes a startForeground, immediately — Android 12+
-            // throws if we delay.
+            // Sent with startForegroundService (Synthesizer, SpeakDispatcher):
+            // it owes a startForeground, immediately — Android 12+ throws if
+            // we delay.
             ACTION_SPEAK -> {
                 promoteToForeground()
                 val parsed = parseRequest(intent)
@@ -463,7 +463,7 @@ class MarmaladeSynthService : Service() {
     }
 
     /**
-     * A failure of a UI-less one-shot (share sheet, Tasker), as its own
+     * A failure of a UI-less one-shot (share sheet, PROCESS_TEXT), as its own
      * dismissable notification on a separate id — the foreground one is
      * removed moments later when the service stops. In-app requests show
      * their errors on screen instead.
@@ -710,15 +710,15 @@ class MarmaladeSynthService : Service() {
 
         /**
          * The voice an `ACTION_SPEAK` asks for. A named voice is spoken exactly
-         * (Speak screen, previews, a Tasker call naming one); otherwise the
+         * (Speak screen, previews); otherwise the
          * primary alias — or, for shared text, the voice that speaks its
          * language — with the caller's own engine/speed/effect/language extras
          * as the fallback when no alias resolves.
          */
         internal fun voiceOf(intent: Intent): OneShotVoice {
             val effectPreset = intent.getStringExtra(EXTRA_EFFECT)
-                // Unknown values fall back to NONE — safer than throwing on a
-                // typo'd extra from a third-party caller (Tasker etc).
+                // An unknown name (a preset since removed) falls back to NONE
+                // rather than failing the request.
                 ?.let { name -> EffectPreset.entries.firstOrNull { it.name == name } ?: EffectPreset.NONE }
                 ?: EffectPreset.NONE
             // The intent contract speaks in presets; in-app requests carry
