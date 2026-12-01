@@ -77,11 +77,12 @@ import kotlinx.coroutines.sync.withLock
  * next [sweep]. The cloud engine is deliberately absent: it holds no model,
  * so there is nothing to evict.
  *
- * Thread model: [beginSynth] / [endSynth] / [select] are called from
- * arbitrary dispatchers (system-TTS binder threads, the Speak ViewModel,
- * the share-sheet service) and only touch in-memory state under a lock.
- * The one exception: [beginSynth] waits while its engine is mid-eviction
- * (see [evicting]). The eviction itself runs off those threads,
+ * Thread model: [markSynth] / [endSynth] / [select] are called from
+ * arbitrary dispatchers (system-TTS binder threads, the Narrator's loop, the
+ * Speak ViewModel) and only touch in-memory state under a lock. The one
+ * exception is [awaitRelease] (and [beginSynth], which calls it): it waits
+ * while its engine is mid-eviction (see [evicting]), so the Narrator calls it
+ * from its render job, never its loop. The eviction itself runs off those threads,
  * serialized — `release()` uses `runBlocking` internally, so it must never
  * run on Dispatchers.Main.
  */
@@ -149,8 +150,8 @@ class EngineResidency internal constructor(
      * Engines a sweep has decided to release and is releasing now. Set in
      * the same locked section as the idle decision, so a synthesis can't
      * slip in between "idle" and `release()` (#119 CORRECT-13): PocketEngine
-     * aborts a running synthesis on release. [beginSynth] waits until the
-     * engine leaves this set, then reloads it.
+     * aborts a running synthesis on release. [awaitRelease] waits until the
+     * engine leaves this set; the synthesis then reloads it.
      */
     private val evicting = HashSet<String>()
 
@@ -158,21 +159,40 @@ class EngineResidency internal constructor(
     private val releasedUnderPressure = HashSet<String>()
 
     /**
-     * A synthesis is starting on [engineName]. Marks the engine active and
-     * sweeps — a new synthesis is exactly the moment the *other* engines
-     * became least likely to be needed.
+     * A synthesis is starting on [engineName]: [markSynth], then
+     * [awaitRelease]. For callers that may block (system-TTS binder threads);
+     * the Narrator calls the two apart, so its loop never waits (#306 M8).
      */
-    override fun beginSynth(engineName: String) {
+    fun beginSynth(engineName: String) {
+        markSynth(engineName)
+        awaitRelease(engineName)
+    }
+
+    /**
+     * Marks the engine active and sweeps — a new synthesis is exactly the
+     * moment the *other* engines became least likely to be needed. Never
+     * blocks: an engine a sweep is releasing right now still finishes that
+     * release, and from here on every sweep keeps it.
+     */
+    override fun markSynth(engine: String) {
         synchronized(stateLock) {
-            // As long as that release takes: closing the engine's sessions,
-            // after any warmup or benchmark holding its locks.
-            while (engineName in evicting) (stateLock as Object).wait()
-            releasedUnderPressure -= engineName
-            inFlight[engineName] = (inFlight[engineName] ?: 0) + 1
-            lastActivated[engineName] = clock()
-            lastUse[engineName] = ++useSeq
+            releasedUnderPressure -= engine
+            inFlight[engine] = (inFlight[engine] ?: 0) + 1
+            lastActivated[engine] = clock()
+            lastUse[engine] = ++useSeq
         }
         sweep()
+    }
+
+    /**
+     * Waits while [engine] is mid-release ([evicting]): as long as that
+     * release takes, closing the engine's sessions after any load, warmup or
+     * benchmark holding its locks. The synthesis then reloads it.
+     */
+    override fun awaitRelease(engine: String) {
+        synchronized(stateLock) {
+            while (engine in evicting) (stateLock as Object).wait()
+        }
     }
 
     /**

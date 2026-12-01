@@ -862,7 +862,7 @@ class Narrator(
             return
         }
         if (s.residencyEngine == null) {
-            residency.beginSynth(voice.engine)
+            residency.markSynth(voice.engine)
             s.residencyEngine = voice.engine
         }
         val engine = engines.engine(voice.engine)
@@ -873,6 +873,8 @@ class Narrator(
         val markDelay = if (voice.cloud) null else watermark.delay()
         val context = workDispatcher + LivePlaybackRate(s.liveTempo) + (markDelay?.let { MarkingDelay(it) } ?: EmptyCoroutineContext)
         val job = scope.launch(context) {
+            // Here, not on the loop: Stop, Pause and focus changes mustn't queue behind a release.
+            residency.awaitRelease(voice.engine)
             renderer.render(engine, voice, seg.text, rate, permit, paragraphPauseMs(s, segment)) { event ->
                 inbox.trySend(Msg.Rendered(sessionId, token, event))
             }

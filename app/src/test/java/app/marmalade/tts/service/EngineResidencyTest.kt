@@ -321,6 +321,54 @@ class EngineResidencyTest {
         synth.join(5_000)
     }
 
+    /**
+     * #306 M8: the Narrator's loop marked its engine through beginSynth, so a
+     * release in progress (seconds, when it waits for a load) held Stop, Pause
+     * and focus changes up behind it. Marking never waits; only awaitRelease,
+     * which the render job calls, does. And the marked engine survives the
+     * next sweep.
+     */
+    @Test
+    fun `marking a synthesis during an eviction doesn't wait, awaitRelease does`() {
+        val releaseEntered = CountDownLatch(1)
+        val releaseMayFinish = CountDownLatch(1)
+        var releases = 0
+        val r = EngineResidency(
+            releasers = linkedMapOf<String, () -> Unit>(
+                pocket to {
+                    releases++
+                    releaseEntered.countDown()
+                    releaseMayFinish.await()
+                },
+            ),
+            keepaliveMode = { KeepaliveMode.Smart },
+            clock = { now },
+            idleTimeoutMs = SMART_TIMEOUT_MS,
+            scope = CoroutineScope(kotlinx.coroutines.Job().apply { cancel() }),
+        )
+        val sweeper = thread { runBlocking { r.sweepNow() } }
+        assertTrue("release never started", releaseEntered.await(5, TimeUnit.SECONDS))
+
+        val marked = CountDownLatch(1)
+        val ready = CountDownLatch(1)
+        val synth = thread {
+            r.markSynth(pocket)
+            marked.countDown()
+            r.awaitRelease(pocket)
+            ready.countDown()
+        }
+        assertTrue("markSynth waited for the release", marked.await(1, TimeUnit.SECONDS))
+        assertFalse("awaitRelease returned mid-release", ready.await(300, TimeUnit.MILLISECONDS))
+
+        releaseMayFinish.countDown()
+        assertTrue("awaitRelease never returned", ready.await(5, TimeUnit.SECONDS))
+        sweeper.join(5_000)
+        synth.join(5_000)
+        now += SMART_TIMEOUT_MS + 1
+        runBlocking { r.sweepNow() }
+        assertEquals("the marked engine was released again", 1, releases)
+    }
+
     @Test
     fun `an engine in use when the sweep reaches it is not released`() {
         // The other side of the same race: a synthesis that begins before the

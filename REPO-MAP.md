@@ -3697,12 +3697,18 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   "English"** on its card (Pocket Dutch did, #68). `EngineLanguageNamesTest`
   fails until every catalog language has a name and a flag.
 
-- **`EngineResidency.beginSynth` can block (#119).** The sweep marks an
-  engine `evicting` in the same locked section where it decides the engine
-  is idle, and `beginSynth` waits until that release finishes, so a new
-  synthesis never runs into a release (`PocketEngine.release()` aborts a
-  running synthesis). The wait lasts as long as that release (closing the
-  engine's sessions, after any warmup or benchmark holding its locks).
+- **`EngineResidency.awaitRelease` (and `beginSynth`, which calls it) can
+  block (#119).** The sweep marks an engine `evicting` in the same locked
+  section where it decides the engine is idle, and `awaitRelease` waits until
+  that release finishes, so a new synthesis never runs into a release
+  (`PocketEngine.release()` aborts a running synthesis). The wait lasts as
+  long as that release (closing the engine's sessions, after any load, warmup
+  or benchmark holding its locks): seconds. So the Narrator splits it (#306
+  M8): its loop only `markSynth`s (never blocks; from then on no sweep
+  releases the engine), and the render job calls `awaitRelease` on the work
+  dispatcher before it touches the engine, so Stop, Pause and focus changes
+  never queue behind a release. System TTS calls the blocking `beginSynth`
+  on its binder thread.
 
 - **A synthesis can queue on an engine's synth lock behind a `release()`
   (#142).** It passed the loaded check (`env != null`) before the release
