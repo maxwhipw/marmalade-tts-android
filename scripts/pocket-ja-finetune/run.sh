@@ -30,16 +30,17 @@ CREDIT="Pocket TTS Japanese by takuma104 (https://huggingface.co/takuma104/pocke
 export PATH=$HOME/.local/bin:$PATH PYTHONDONTWRITEBYTECODE=1 HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 JA_TRAIN=$DCW/scripts/ja_train
 LOG=$W/run.log
 step() { echo "== $1 $(date -Is)" | tee -a "$LOG"; }
-die() { step "FAILED: $1"; exit 1; }
+die() { local rc=$?; step "FAILED: $1"; [ "$rc" -ge 3 ] && [ "$rc" -le 5 ] && exit "$rc"; exit 1; }   # keep the stops' codes
+game() { ~/.local/bin/game-running; [ $? -ne 1 ]; }   # exit 0 = a game; an error (or no script) counts as one
 gate() {
-  if [ ! -x ~/.local/bin/game-running ] || ~/.local/bin/game-running; then step "GAME-RUNNING-stop"; exit 3; fi
+  if game; then step "GAME-RUNNING-stop"; exit 3; fi
   local a; a=$(free -g | awk '/^Mem:/{print $7}'); [ "$a" -lt 20 ] && { step "LOW-MEMORY-stop ($a GB)"; exit 4; }
   return 0
 }
 # cpu/gpu <log> <cmd...>: one step under the rules; a game starting kills it (exit 3).
 watch() { local p=$1 guard=${2:-}
   while kill -0 "$p" 2>/dev/null; do
-    ~/.local/bin/game-running && { step "GAME started, stopping"; kill -9 -- -"$p"; exit 3; }
+    game && { step "GAME started, stopping"; kill -9 -- -"$p"; exit 3; }
     if [ -n "$guard" ]; then
       local g=$(( ($(cat /sys/class/drm/card1/device/mem_info_vram_used) + $(cat /sys/class/drm/card1/device/mem_info_gtt_used)) / 1073741824 ))
       [ "$g" -ge 38 ] && { step "GPU guard ${g}G, stopping"; kill -9 -- -"$p"; exit 5; }
@@ -49,7 +50,8 @@ watch() { local p=$1 guard=${2:-}
 cpu() { local log=$1; shift; gate
   setsid timeout --kill-after=30 10800 choom -n 500 -- taskset -c 0-7,16-23 nice -n 19 "$@" >>"$log" 2>&1 & watch $!; }
 cpu2() { local log=$1; shift; gate   # two ONNX workers, 4 threads each, both under one watch
-  setsid bash -c "choom -n 500 -- taskset -c 0-7,16-23 nice -n 19 $* --threads 4 --shard 0/2 >>$log.0 2>&1 &
+  : > "$log.0"; : > "$log.1"   # fresh logs: the OK check below must not see an earlier run's
+  setsid timeout --kill-after=30 10800 bash -c "choom -n 500 -- taskset -c 0-7,16-23 nice -n 19 $* --threads 4 --shard 0/2 >>$log.0 2>&1 &
                   choom -n 500 -- taskset -c 0-7,16-23 nice -n 19 $* --threads 4 --shard 1/2 >>$log.1 2>&1 & wait" & watch $!
   grep -q "^OK" "$log.0" && grep -q "^OK" "$log.1"; }
 gpu() { local log=$1; shift; gate
@@ -91,7 +93,7 @@ base() {
     --out "$W/repro" --name pocket-tts-ja --edit-cache "$P/edit_cache.py" || die "base rebuild"
   tail -12 "$W/base.log" | tee -a "$LOG"
   [ "$(cut -d' ' -f1 "$W/repro/pocket-tts-ja.tar.gz.sha256")" = "$SHIPPED_SHA" ] && step "base: SHIPPED ARCHIVE REPRODUCED BYTE FOR BYTE" \
-    || step "base: archive differs from the shipped one (see $W/repro/pocket-tts-ja.diff.json)"
+    || die "recipe check: the rebuild differs from the shipped archive (see $W/repro/pocket-tts-ja.diff.json)"
 }
 
 convert() {

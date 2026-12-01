@@ -279,6 +279,19 @@ class AppConstantsTest(unittest.TestCase):
             self.assertIn(engine, m.costs)
         self.assertIn("vits-marmalade-v1", m.costs)
 
+    def test_the_prediction_is_the_app_s_for_an_unmeasured_phone(self):
+        # EngineRecommender.probeKittenRtf on the reference phone with no stored Kitten RTF (every fresh
+        # 1.4 install): ANCHOR_PROBE_RTF x (score / score) x TIER1_CONSERVATISM, then x the engine's cost.
+        m = speed.read_warning_model(REPO)
+        self.assertEqual(1.15, m.conservatism)
+        engine = "pocket-tts-en-v2026_04"
+        self.assertAlmostEqual(m.anchor_probe_rtf * 1.15 * m.costs[engine], m.predicted_rtf(engine))
+        self.assertIsNone(m.predicted_rtf("unknown"))
+        # warns() follows it: the line sits where the conservatism tips the 1.0x prediction over the threshold.
+        edge = speed.WarningModel(anchor_probe_rtf=0.5, costs={"e": 1.0}, threshold=0.55, conservatism=1.15)
+        self.assertTrue(edge.warns("e", 1.0))
+        self.assertFalse(speed.WarningModel(anchor_probe_rtf=0.5, costs={"e": 1.0}, threshold=0.55).warns("e", 1.0))
+
     def test_reads_the_speed_guess_switch(self):
         src = (REPO / "app/src/main/java/app/marmalade/tts/perf/SpeedGuess.kt").read_text()
         self.assertEqual(speed.read_warning_model(REPO).guesses, "ENABLED: Boolean = true" in src)

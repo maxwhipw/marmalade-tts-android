@@ -67,7 +67,13 @@ device shows: JNI, missing assets, classes R8 stripped.
    that calls `setSpeechRate` gets its own rate: the speed stage does.) If the app's process dies or restarts during a row, that row
    fails at once and the run carries on. An expected engine that the phone
    doesn't advertise is a FAIL row, not a skip. Cloud voices are skipped
-   (network + key).
+   (network + key). Every voice the app advertises is also checked, whatever
+   `--engines` speaks (#305 L18): one of an engine outside the expected and
+   skipped ones (a developer engine, a hidden language's, a grace-period
+   Kitten or Kokoro left on the phone), of a hidden language
+   (`HiddenLanguages.kt`), of an unreleased VITS pack (the Ukrainian pack,
+   #307) or withheld (`VoiceLibraryData.withheld`; `--allow-withheld` waives
+   this one) counts as a failure.
 7. Runs the speed stage (below).
 8. Prints a pass/fail table per stage and exits 1 on any failure (2 on a
    setup error). Results (`table.md`, `speed-table.md`, `results.json`, the
@@ -164,7 +170,7 @@ whole sentences anyway and logs no such line.
     such a row passes with a note, and only the baseline bounds its waits.
   The warning is computed the way a fresh install on the reference phone
   sees it: no measured RTF yet, so `EngineRecommender`'s prediction
-  (`ANCHOR_PROBE_RTF` × `REFERENCE_COST`) × speed > 0.6
+  (`ANCHOR_PROBE_RTF` × `TIER1_CONSERVATISM` × `REFERENCE_COST`) × speed > 0.6
   (`EFFECTIVE_RTF_THRESHOLD`). Since #54 the same decision puts the engine in
   chunk mode, so on the reference phone "warns" and `mode=chunk` agree. The
   gate reads those constants from the Kotlin, so retuning a cost retunes the

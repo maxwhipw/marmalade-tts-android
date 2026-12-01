@@ -301,16 +301,18 @@ def write_as_heard(src: Path, gaps: list[Gap], dest: Path) -> None:
 class WarningModel:
     """SpeedPerfWarning.shouldWarn on a fresh install of the reference phone:
     no measured RTF yet, so the probe prediction (EngineRecommender: the
-    reference probe RTF x the engine's cost) decides. With SpeedGuess off
+    reference probe RTF x TIER1_CONSERVATISM, as an unmeasured phone's score
+    gives it, x the engine's cost) decides. With SpeedGuess off
     (#145) only a measured RTF warns, so a fresh install never does."""
     anchor_probe_rtf: float
     costs: dict[str, float]  # engine name → REFERENCE_COST
     threshold: float
     guesses: bool = True  # perf/SpeedGuess.ENABLED
+    conservatism: float = 1.0  # EngineRecommender.TIER1_CONSERVATISM
 
     def predicted_rtf(self, engine: str) -> float | None:
         cost = self.costs.get(engine)
-        return None if cost is None else self.anchor_probe_rtf * cost
+        return None if cost is None else self.anchor_probe_rtf * self.conservatism * cost
 
     def warns(self, engine: str, speed: float, static_threshold: float = 1.35) -> bool:
         if not self.guesses:
@@ -339,10 +341,11 @@ def read_warning_model(repo: Path) -> WarningModel:
     language_cost = float(re.search(r"POCKET_LANGUAGE_REFERENCE_COST = ([\d.]+)", rec).group(1))
     costs.update({engine: language_cost for engine in POCKET_LANGUAGES})
     anchor = float(re.search(r"ANCHOR_PROBE_RTF: Double = ([\d.]+)", rec).group(1))
+    conservatism = float(re.search(r"TIER1_CONSERVATISM: Double = ([\d.]+)", rec).group(1))
     threshold = float(re.search(r"EFFECTIVE_RTF_THRESHOLD: Double = ([\d.]+)", warn).group(1))
     guesses = re.search(r"const val ENABLED: Boolean = (true|false)",
                         (src / "perf/SpeedGuess.kt").read_text()).group(1) == "true"
-    return WarningModel(anchor, costs, threshold, guesses)
+    return WarningModel(anchor, costs, threshold, guesses, conservatism)
 
 
 def released_vits_packs(repo: Path) -> list[str]:

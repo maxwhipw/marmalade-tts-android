@@ -75,7 +75,9 @@ Pixel 6a, from the R8 build, and exits non-zero on any failure (no audio,
 implausible length, silence, or an error/exception logged by the app's
 process; for Pocket French and Portuguese also a short opening sentence
 that didn't come as its own piece, #195/#196, read from the app's `pieces:`
-line). It drives the app through the public `TextToSpeech` API from a
+line), or on any advertised voice no release may offer (an unexpected
+engine, a hidden language's, an unreleased VITS pack's or a withheld one,
+#305 L18). It drives the app through the public `TextToSpeech` API from a
 test-only probe APK (`scripts/release-smoke/probe/`, built by the SDK's
 build tools outside Gradle), so R8's renaming doesn't matter and no
 debug-only hook is needed. The rc package's engine bundles are installed
@@ -1455,7 +1457,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `voice_cache/<voice>.emb` per voice, made by
   `scripts/pocket-bundle/make_voice_cache.py` from the bundle's WAVs and
   `mimi_encoder` (the app's former preprocessing ported exactly), so phones
-  rarely encoded. On-phone encoding cost memory roughly with the square of a
+  rarely encoded. The script is in-house only now: it writes to an `--out`
+  directory of its own and refuses a bundle, a release staging directory or
+  an app checkout (#310), so its output can't ship. On-phone encoding cost memory roughly with the square of a
   clip's length (Pixel 6a first use: +1.09 GB for a 10 s clip, +2.65 GB for
   Jenny's 16.8 s; with the `.emb`, +0.43 GB); the history is in git before
   #241. A ~1e-7 embedding difference changes a seeded take (the sampler

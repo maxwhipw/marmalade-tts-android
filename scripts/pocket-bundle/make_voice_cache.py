@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """Precompute a Pocket bundle's voice embeddings (issue #38).
 
-Writes `voice_cache/<voice>.emb` for every voice in bundle.json's
+Writes `<out>/<voice>.emb` for every voice in bundle.json's
 `predefined_voices`, from `voices/<voice>.wav` and the SAME bundle's
-`mimi_encoder.onnx`, so no phone has to encode a built-in voice on first use
-(that encode peaks at +1.1 GB on a Pixel 6a for a 10 s reference and +2.65 GB
-for Jenny's 16.8 s one). PocketEngine reads `voice_cache/<voice>.emb` before it
-would encode, and falls back to the WAV when the file is missing or the wrong
-size, so the WAVs stay in the bundle.
+`mimi_encoder.onnx`. Bundles v27 to v34 shipped these as
+`voice_cache/<voice>.emb`, so no phone had to encode a built-in voice on first
+use (that encode peaked at +1.1 GB on a Pixel 6a for a 10 s reference and
++2.65 GB for Jenny's 16.8 s one).
 
 The preprocessing mirrors the app's former encode path for a built-in voice
 exactly (PocketAudio.readWav, then PocketAudio.prepareReference: resample,
@@ -19,6 +18,13 @@ Since #241 the app has no encode path and reads no .emb (it speaks only the
 APK's latents, which build_latents.py makes with this preprocessing); this is
 an in-house voice tool.
 
+ITS OUTPUT MUST NEVER SHIP (#241: the app carries no path from audio to a
+voice). The .emb files go to --out, a directory of their own: it refuses one
+inside or under a bundle (a bundle.json in it or above it), inside an app
+checkout (app/src/main/assets above it), holding anything but .emb files, or
+beside a bundle or an archive (a release staging directory holds archives and
+bundle dirs).
+
 Checks (the script fails if one doesn't hold):
   - two encodes of each voice are bit-identical (one ORT thread, deterministic);
   - each embedding is [frames, conditioning_dim] with frames = ceil(samples / samples_per_frame);
@@ -26,7 +32,7 @@ Checks (the script fails if one doesn't hold):
     path, e.g. pulled from a device's voice_cache) is reported as max abs diff,
     and must stay under --tolerance.
 
-usage: make_voice_cache.py <bundle-dir> [--compare DIR] [--tolerance 1e-4]
+usage: make_voice_cache.py <bundle-dir> --out DIR [--compare DIR] [--tolerance 1e-4]
 needs: numpy, onnxruntime
 """
 import argparse, functools, json, math, struct, sys
@@ -154,12 +160,40 @@ def read_emb(path, dim):
     return np.frombuffer(b, dtype="<f4", offset=4).reshape(frames, dim)
 
 
+WARNING = ("make_voice_cache: in-house tool. Its .emb files must never ship: never into a bundle, a release "
+           "staging directory or the app (#241).")
+
+
+def refuse_reason(out, bundle):
+    """Why [out] may not take the .emb files, or None. See the module doc: never a bundle, an app checkout
+    or a release staging directory, so nothing this writes can reach a download or the APK."""
+    out, bundle = out.resolve(), bundle.resolve()
+    if out == bundle or bundle in out.parents:
+        return f"{out} is inside the bundle {bundle}"
+    for d in (out, *out.parents):
+        if (d / "bundle.json").exists():
+            return f"{out} is in or under a bundle ({d / 'bundle.json'})"
+        if (d / "app" / "src" / "main" / "assets").is_dir():
+            return f"{out} is inside an app checkout ({d})"
+    if out.is_dir() and (other := sorted(p.name for p in out.iterdir() if p.suffix != ".emb")):
+        return f"{out} holds more than .emb files ({', '.join(other[:5])}): a staging directory?"
+    if out.parent.is_dir() and (beside := sorted(p.name for p in out.parent.iterdir()
+                                                 if (p / "bundle.json").exists() or p.name.endswith(".tar.gz"))):
+        return f"{out.parent} holds bundles or archives ({', '.join(beside[:5])}): a staging directory?"
+    return None
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("bundle", type=Path)
+    ap.add_argument("--out", type=Path, required=True,
+                    help="a directory of its own for the .emb files; never a bundle, staging dir or the app")
     ap.add_argument("--compare", type=Path)
     ap.add_argument("--tolerance", type=float, default=1e-4)
     a = ap.parse_args()
+    print(WARNING, file=sys.stderr)
+    if reason := refuse_reason(a.out, a.bundle):
+        sys.exit(f"make_voice_cache: refusing to write: {reason}")
     spec = json.loads((a.bundle / "bundle.json").read_text())
     dim, spf = spec["conditioning_dim"], spec["samples_per_frame"]
     so = ort.SessionOptions()
@@ -167,8 +201,8 @@ def main():
     so.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
     session = ort.InferenceSession(str(a.bundle / spec["onnx_files"]["mimi_encoder"]), so,
                                    providers=["CPUExecutionProvider"])
-    out_dir = a.bundle / "voice_cache"
-    out_dir.mkdir(exist_ok=True)
+    out_dir = a.out
+    out_dir.mkdir(parents=True, exist_ok=True)
     ok = True
     for voice in spec["predefined_voices"]:
         pcm = preprocess(a.bundle / "voices" / f"{voice}.wav", spec)
