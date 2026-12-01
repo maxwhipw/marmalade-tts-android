@@ -27,6 +27,7 @@ import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.HiddenLanguages
 import app.marmalade.tts.data.allRetirements
 import app.marmalade.tts.data.liveVoiceId
+import app.marmalade.tts.data.emptyVoiceOf
 import app.marmalade.tts.data.isRetiredOnDisk
 import app.marmalade.tts.data.isVoiceReleased
 import app.marmalade.tts.engine.vits.VitsDirectEngine
@@ -509,9 +510,17 @@ class MarmaladeTtsService : TextToSpeechService() {
      * the catalog knows about, and a retired one a client
      * saved before it went ([liveVoiceName]); reject the rest so the system
      * falls back to the language-level default.
+     *
+     * Rejected too: a voice that can't speak here ([emptyVoiceOf], #294, Max
+     * 2026-11-30: apps mustn't route to a voice that stays silent), such as a
+     * saved 1.3.x Kokoro Hindi voice, whose replacement is hidden, or one
+     * whose engine isn't downloaded. The framework then leaves the client's
+     * voice unset (`TextToSpeech.setVoice` returns ERROR) instead of the client
+     * believing it has a working voice.
      */
     override fun onLoadVoice(voiceName: String?): Int {
         if (voiceName.isNullOrEmpty()) return TextToSpeech.ERROR
+        if (emptyVoiceOf(voiceName, filesDir) != null) return TextToSpeech.ERROR
         val live = liveVoiceName(voiceName)
         // Cache-first: every voice the catalog ships gets seeded into
         // voiceEngineCache by the onCreate collector. Defensive runBlocking

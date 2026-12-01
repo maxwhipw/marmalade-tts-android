@@ -13,6 +13,7 @@ import app.marmalade.tts.audio.watermark.MarkingLatency
 import app.marmalade.tts.audio.watermark.Watermark
 import app.marmalade.tts.audio.watermark.WatermarkModel
 import app.marmalade.tts.data.CloudApiVoiceCatalog
+import app.marmalade.tts.data.HiddenLanguages
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.RetiredKokoro
@@ -558,20 +559,46 @@ class MarmaladeTtsServiceTest {
 
     @Test
     fun anAppThatSavedAVoiceRetiredForConsentStillLoadsItOnEveryEngine() {
-        val retired = systemTtsRetirements()
+        val all = systemTtsRetirements()
         // Both Kokoros (every voice, #209), Kitten (every voice, #235), English
         // Pocket, every Pocket language (#259: the voices of other languages) and VITS all have some.
         assertEquals(
             setOf(PocketVoiceCatalog.ENGINE, VitsVoiceCatalog.ENGINE, RetiredKitten.ENGINE) + RetiredKokoro.ENGINES +
                 PocketLanguages.all.map { it.engine },
-            retired.keys.map { it.substringBefore(':') }.toSet(),
+            all.keys.map { it.substringBefore(':') }.toSet(),
         )
+        // Every replacement downloaded, so each can speak.
+        installPocket(*PocketLanguages.all.map { it.engine }.toTypedArray())
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        all.values.mapNotNull(VitsVoiceCatalog::packIdOf).forEach { java.io.File(ctx.filesDir, "engines/${VitsVoiceCatalog.ENGINE}/packs/$it").mkdirs() }
         val offered = service.onGetVoices().map { it.name }.toSet()
-        for (old in retired.keys) {
+        // #294: one whose replacement is a hidden language's (Kokoro's Hindi and
+        // Mandarin voices) can't speak, so the client isn't told it loaded.
+        val (hidden, retired) = all.entries.partition { HiddenLanguages.hidesVoice(it.value) }
+        assertTrue(hidden.any { it.key == RetiredKokoro.voiceId("hf_alpha") })
+        for ((old, _) in retired) {
             assertTrue(old, old !in offered)
             assertEquals(old, TextToSpeech.SUCCESS, service.onLoadVoice(old))
             assertEquals(old, TextToSpeech.SUCCESS, service.onIsValidVoiceName(old))
         }
+        for ((old, _) in hidden) {
+            assertEquals(old, TextToSpeech.ERROR, service.onLoadVoice(old))
+            assertEquals(old, TextToSpeech.ERROR, service.onIsValidVoiceName(old))
+        }
+    }
+
+    /** #294: a client that saved a voice which can't speak here gets ERROR, so its framework falls back. */
+    @Test
+    fun onLoadVoice_refusesAVoiceThatCannotSpeakHere() {
+        // A 1.3.x Kokoro Hindi voice: it maps onto Pocket Hindi, hidden in 1.4.0 (#264).
+        fakeDao.rows += PocketLanguages.all.flatMap { it.voices }.associateBy { it.id }
+        assertEquals(TextToSpeech.ERROR, service.onLoadVoice(RetiredKokoro.voiceId("hf_alpha")))
+        assertEquals(TextToSpeech.ERROR, service.onLoadVoice(RetiredKokoro.voiceId("zf_xiaobei")))
+        // A voice whose engine isn't downloaded: French Pocket's Estelle, French not installed.
+        assertEquals(TextToSpeech.ERROR, service.onLoadVoice(PocketLanguages.FRENCH.voiceId("estelle")))
+        // English is unaffected: installed, so its voices load.
+        assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(englishDefault))
+        assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(ramone))
     }
 
     @Test
@@ -772,7 +799,7 @@ class MarmaladeTtsServiceTest {
     fun onLoadVoice_acceptsBothEnginesAndRejectsUnknown() {
         // Both engines' voices must round-trip — required for the system
         // TTS picker to enumerate them through Settings → Languages → TTS.
-        fakeDao.rows += PocketLanguages.FRENCH.voices.associateBy { it.id }
+        installPocket(PocketLanguages.FRENCH.engine)
         assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(englishDefault))
         assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(PocketLanguages.FRENCH.voiceId("estelle")))
         // Unknown engines (or junk) are rejected so the system falls back
@@ -1680,7 +1707,15 @@ class MarmaladeTtsServiceTest {
     fun onLoadVoice_acceptsAVitsVoice() {
         // The system voice picker round-trips a VITS voice id — before the
         // wiring, isKnownEngine rejected it and the system dropped the voice.
-        assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(chaowenVoiceId))
+        // Its pack must be on disk (#294); Chaowen, hidden with Chinese (#264),
+        // is refused even then.
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        for (pack in listOf(ukrainianPack, chaowenPack)) {
+            java.io.File(ctx.filesDir, "engines/${VitsVoiceCatalog.ENGINE}/packs/$pack").mkdirs()
+        }
+        val ukrainian = VitsVoiceCatalog.voiceId(VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.voices.first().voiceKey)
+        assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(ukrainian))
+        assertEquals(TextToSpeech.ERROR, service.onLoadVoice(chaowenVoiceId))
     }
 
     @Test
