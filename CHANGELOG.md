@@ -383,6 +383,10 @@ pack is held back too (#307).
   said nothing until the article went on, and updating or removing that
   engine hung. Now the article and the screen reader take turns, a sentence
   or two at a time.
+- **Play during a phone call no longer leaves the article's old audio
+  queued** (#309). The reader couldn't play then, but the next Play, after the
+  call, first played what was left of the old buffer and then jumped back. It
+  now starts the paragraph again right away.
 - **Dutch text is read by the Dutch voice** (#311). With automatic language
   on, the reader, shared text and system text-to-speech didn't know Dutch:
   Dutch text went to an English voice, or, when German Pocket TTS was

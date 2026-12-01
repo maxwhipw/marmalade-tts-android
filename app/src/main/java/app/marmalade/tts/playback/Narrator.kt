@@ -759,12 +759,12 @@ class Narrator(
         if (focusHeld) focusSuspended = false
         if (!focusHeld) {
             log("focus denied")
+            // As any failure (#309 L4): a paused session's queued audio, render and residency go.
             if (s.isArticle) {
+                stopArticle(s)
                 s.status = Status.Failed(FailureKind.FOCUS_DENIED)
             } else {
-                (s.kind as Kind.OneShot).outcome.complete(Outcome.Failed(FailureKind.FOCUS_DENIED, "audio focus denied"))
-                s.status = Status.Failed(FailureKind.FOCUS_DENIED)
-                oneShots.remove(s)
+                endOneShot(s, Outcome.Failed(FailureKind.FOCUS_DENIED, "audio focus denied"))
             }
         }
         return focusHeld
