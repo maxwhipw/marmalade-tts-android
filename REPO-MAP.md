@@ -3199,7 +3199,9 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   share trampoline makes (ACTION_SEND that is essentially just a link —
   `reader/SharedUrlDetector.findLinkShare`: a URL plus at most a short
   one-line title — → reader; everything else, prose containing a link and
-  PROCESS_TEXT included → speak). Unit-tested on the JVM.
+  PROCESS_TEXT included → speak). A share longer than a label plus
+  `MAX_URL_CHARS` is prose without a scan, and the trailing-bracket trim is
+  linear (#312 L14: a crafted share froze it). Unit-tested on the JVM.
 - `service/SpeakDispatcher.kt` — wraps the foreground-service start
   intent for shared text (share sheet, PROCESS_TEXT, the reader's "read
   text as-is"); marks it `EXTRA_SHARED`, so the Narrator's resolver
