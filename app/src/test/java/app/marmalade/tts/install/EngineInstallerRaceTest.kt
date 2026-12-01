@@ -321,6 +321,7 @@ class EngineInstallerRaceTest {
         val (descriptor, archive) = bundle()
         fetcher.payloads[descriptor.archive.url] = archive
         assertTrue(installer.install(descriptor) {}.isSuccess)
+        markOutdated(File(filesDir, "engines/${descriptor.name}"))
         val stream = GateStream(archive, servedBytes = archive.size / 2)
         fetcher.streams[descriptor.archive.url] = { stream }
 
@@ -348,12 +349,14 @@ class EngineInstallerRaceTest {
         val stuck = File(filesDir, "engines/${descriptor.name}/stuck").apply { mkdirs() }
         File(stuck, "held").writeText("x")
         assertTrue(stuck.setWritable(false))
+        markOutdated(File(filesDir, "engines/${descriptor.name}"))
         try {
             val result = installer.install(descriptor) {}
 
             assertTrue("the update failed: $result", result.isSuccess)
             assertEquals(InstallState.Installed, installer.verifyAgainst(descriptor))
             // The undeletable part of the old copy is still there.
+            markOutdated(File(filesDir, "engines/${descriptor.name}"))
             assertTrue("the next update failed", installer.install(descriptor) {}.isSuccess)
             assertTrue(installer.uninstall(descriptor.name).isSuccess)
             newInstaller()
@@ -376,7 +379,8 @@ class EngineInstallerRaceTest {
         assertTrue("the old install is back", File(engine, OLD_MARKER).isFile)
         assertFalse(File(crashed, "engines/${descriptor.name}.old").exists())
         assertFalse(File(crashed, "engines/${descriptor.name}.tmp").exists())
-        assertEquals(InstallState.Installed, restarted.verifyAgainst(descriptor))
+        // The older download, still whole.
+        assertTrue(restarted.verifyAgainst(descriptor).let { it is InstallState.Outdated && it.usable })
     }
 
     @Test
@@ -398,6 +402,7 @@ class EngineInstallerRaceTest {
         fetcher.payloads[descriptor.archive.url] = archive
         assertTrue(installer.install(descriptor) {}.isSuccess)
         File(filesDir, "engines/${descriptor.name}/$OLD_MARKER").writeText("old")
+        markOutdated(File(filesDir, "engines/${descriptor.name}"))
         val scratch = File(filesDir, "engines/${descriptor.name}.tmp")
         installer.onRename = { from, _, rename -> if (from == scratch) false else rename() }
 
@@ -406,7 +411,7 @@ class EngineInstallerRaceTest {
         assertTrue(result.isFailure)
         assertTrue(File(filesDir, "engines/${descriptor.name}/$OLD_MARKER").isFile)
         assertFalse(File(filesDir, "engines/${descriptor.name}.old").exists())
-        assertEquals(InstallState.Installed, installer.verifyAgainst(descriptor))
+        assertTrue(installer.verifyAgainst(descriptor).let { it is InstallState.Outdated && it.usable })
     }
 
     @Test
@@ -458,6 +463,7 @@ class EngineInstallerRaceTest {
         fetcher.payloads[descriptor.archive.url] = archive
         assertTrue(installer.install(descriptor) {}.isSuccess)
         File(filesDir, "engines/${descriptor.name}/$OLD_MARKER").writeText("old")
+        markOutdated(File(filesDir, "engines/${descriptor.name}"))
         val crashed = tempFolder.newFolder("crashed")
         var step = 0
         installer.onRename = { _, _, rename ->

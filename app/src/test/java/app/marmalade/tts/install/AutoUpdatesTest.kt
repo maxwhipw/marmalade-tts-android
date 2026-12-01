@@ -45,30 +45,24 @@ class AutoUpdatesTest {
         override suspend fun verify(engineName: String) = engines[engineName] ?: InstallState.NotInstalled
         override suspend fun verifyPack(packId: String) = packs[packId] ?: InstallState.NotInstalled
 
-        override suspend fun install(
-            engineName: String,
-            language: String?,
-            onProgress: (InstallState.Downloading) -> Unit,
-        ): Result<Unit> {
-            installs += engineName
-            if (engineName == throwOn) throw IllegalStateException("boom")
+        private val updating = mutableMapOf<InstallStop, String>()
+
+        override suspend fun update(name: String, isPack: Boolean, stop: InstallStop): Result<Unit> {
+            val target = if (isPack) "pack:$name" else name
+            installs += target
+            updating[stop] = target
+            if (name == throwOn) throw IllegalStateException("boom")
             return gate.await()
         }
 
-        override suspend fun installPack(packId: String, onProgress: (InstallState.Downloading) -> Unit): Result<Unit> {
-            installs += "pack:$packId"
-            return gate.await()
-        }
-
-        override suspend fun cancelInstall(engineName: String) {
-            cancels += engineName
+        override suspend fun stopUpdate(stop: InstallStop) {
+            cancels += updating.getValue(stop)
             gate.complete(Result.failure(InstallCancelledException()))
         }
 
-        override suspend fun cancelPackInstall(packId: String) {
-            cancels += "pack:$packId"
-            gate.complete(Result.failure(InstallCancelledException()))
-        }
+        // AutoUpdates cancels only its own update (#307 M1), never every install of the target.
+        override suspend fun cancelInstall(engineName: String): Unit = throw AssertionError("cancelInstall($engineName)")
+        override suspend fun cancelPackInstall(packId: String): Unit = throw AssertionError("cancelPackInstall($packId)")
     }
 
     private class Run(val installer: FakeInstaller, on: Boolean, free: Boolean) {

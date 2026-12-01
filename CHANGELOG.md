@@ -185,9 +185,12 @@ pack is held back too (#307).
 - **Automatic updates on Wi-Fi, off by default** (#270): a switch in
   Settings (Updates) and on setup's engine step. When it's on, the engines
   and voice packs you have already downloaded update by themselves, only on
-  Wi-Fi, never on mobile data, roaming or a metered hotspot; it never
-  downloads anything new. When it's off, an update waits until you tap
-  Update. To tell Wi-Fi from mobile data, the app now asks for the
+  Wi-Fi that reaches the internet (not one still at its sign-in page), never
+  on mobile data, roaming or a metered hotspot; it never downloads anything
+  new (#307). When it's off, an update waits until you tap Update. Tapping
+  Update while the same update is running by itself waits for it instead of
+  downloading it a second time, and losing Wi-Fi stops only the automatic
+  update, not your tap (#307). To tell Wi-Fi from mobile data, the app now asks for the
   "view network connections" permission (ACCESS_NETWORK_STATE), granted at
   install with no prompt; it reads nothing else about the network.
 

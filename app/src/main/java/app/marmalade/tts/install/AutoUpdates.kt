@@ -30,7 +30,7 @@ import kotlinx.coroutines.withContext
  * [run] lives for the process (the application scope). Whenever both
  * conditions hold it updates each [InstallState.Outdated] target in turn; when
  * either stops holding (the switch goes off, Wi-Fi drops to mobile data) the
- * running update is cancelled ([EngineInstaller.cancelInstall]), and its
+ * running update is cancelled ([EngineInstaller.stopUpdate]), and its
  * partial download is cleaned up like a user's Cancel. A target is tried once
  * per process for each catalog version, so a failed update (a 404, a full
  * disk) isn't retried in a loop; its Failed state shows on the Engines tab
@@ -40,10 +40,11 @@ import kotlinx.coroutines.withContext
  * Each target is checked again right before its turn ([stillOutdated]): one
  * the user removed, updated or started downloading meanwhile is skipped, so
  * this never downloads what isn't installed. If the user taps Update on the
- * very target this is fetching, their install queues behind this one, and a
- * cancel here (Wi-Fi lost) stops both: the installer's cancel covers every
- * install of a target already asked for. Their tap then shows the
- * installer's state, not an error.
+ * very target this is fetching, their install queues behind this one. When
+ * this one finishes, theirs finds the target current and returns at once
+ * instead of downloading it again (#307 M1). A cancel here (Wi-Fi lost) stops
+ * this update alone ([EngineInstaller.stopUpdate]), so their tap then goes
+ * ahead as any tap does.
  */
 @Singleton
 class AutoUpdates internal constructor(
@@ -117,18 +118,19 @@ class AutoUpdates internal constructor(
         Log.i(TAG, "updating ${target.name} on an unmetered network")
         // In a scope of its own: a cancelled await returns at once, while the
         // download's blocking read would hold up a cancelled child until it
-        // finished, on whatever network the phone has moved to. UNDISPATCHED:
-        // the install takes its cancel ticket before its first suspension, so
-        // a cancel that comes right away still finds it.
+        // finished, on whatever network the phone has moved to. A stop that
+        // comes before the install takes its cancel ticket still counts: the
+        // ticket reads the stop itself.
+        val stop = InstallStop()
         val install = installScope.async(start = CoroutineStart.UNDISPATCHED) {
-            if (target.isPack) installer.installPack(target.name) {} else installer.install(target.name) {}
+            installer.update(target.name, target.isPack, stop)
         }
         val result = try {
             install.await()
         } catch (e: CancellationException) {
             // Left the unmetered network, or the switch went off, mid-update.
             withContext(NonCancellable) {
-                if (target.isPack) installer.cancelPackInstall(target.name) else installer.cancelInstall(target.name)
+                installer.stopUpdate(stop)
                 // Wait for its clean-up (the cancel aborts the connection), so
                 // a quick return to Wi-Fi finds the target outdated again, not
                 // still downloading.

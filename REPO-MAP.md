@@ -866,8 +866,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   bundle and voice pack in turn, never anything not installed (each target is
   re-checked right before its turn, so one removed or updated meanwhile is
   skipped), once per process per catalog sha, and cancels its running update
-  when either goes false (the install starts UNDISPATCHED so its cancel
-  ticket exists at once; the cancel joins the install's clean-up). Started from `MarmaladeTtsApplication`. `AndroidNetworkMeter` needs
+  when either goes false. It installs through `EngineInstaller.update(name,
+  isPack, InstallStop)` and stops with `stopUpdate(stop)`, which cancels that
+  install alone (#307 M1): a user's Update tap queued behind it goes on,
+  where `cancelInstall` would stop every install of the target. The stop is
+  read by the install's ticket, so a stop before the install starts counts;
+  the cancel joins the install's clean-up. Started from `MarmaladeTtsApplication`. `AndroidNetworkMeter` needs
   `ACCESS_NETWORK_STATE`, declared by the app since #270 (Max chose that over
   DownloadManager); without it, it would report metered for good. The
   switch ships in two places (Max, 2026-11-28), both writing the one
@@ -2447,7 +2451,12 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     carries the kind; `ui/screen/EnginesScreen.installFailureText(state)`
     is the one localized rendering (engine cards, pack rows, onboarding).
   - An install is current when its `.install_meta.json` records the
-    catalog's sha (or one of `sameContentAs`). No engine ships in the APK
+    catalog's sha (or one of `sameContentAs`). An install that finds its
+    target already current once it holds the lock returns success without
+    fetching (`alreadyCurrent`, #307 M1: a tap queued behind an automatic
+    update downloaded it all again), and reports no files changed. An
+    outdated download counts as usable only when its layout is whole, for
+    packs as for engines (`Outdated.usable`, #307 L12). No engine ships in the APK
     (#112, #235); the `contentFingerprint` path for 1.3.x's APK-copied
     Kitten went with Kitten.
   - A failed download keeps its partial archive for resume

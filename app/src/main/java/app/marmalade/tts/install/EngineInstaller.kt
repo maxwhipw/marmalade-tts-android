@@ -298,6 +298,9 @@ object UrlHttpFetcher : HttpFetcher {
 //     │
 //     ├── EngineCatalog.byName(name) ──► EngineDescriptor (carries EngineArchive)
 //     │
+//     ├── take the engine's lock; return at once if engineDir already holds
+//     │   this download (an install queued behind another, #307 M1)
+//     │
 //     ├── _state[name].value = Downloading(0, archive.sizeBytes, "archive")
 //     │
 //     ├── Stream archive bytes:
@@ -563,8 +566,8 @@ open class EngineInstaller @Inject constructor(
      */
     private val enginePacks = ConcurrentHashMap<String, String>()
 
-    private fun ticket(key: String): InstallTicket =
-        InstallTicket(cancelGenerations.computeIfAbsent(key) { AtomicLong() })
+    private fun ticket(key: String, stop: InstallStop? = null): InstallTicket =
+        InstallTicket(cancelGenerations.computeIfAbsent(key) { AtomicLong() }, stop)
 
     /**
      * Returns a hot [StateFlow] of [InstallState] for [engineName]. The initial
@@ -587,9 +590,10 @@ open class EngineInstaller @Inject constructor(
      * decompresses + untars it into the engine directory. Reports progress
      * through [onProgress] and updates the per-engine state flow.
      *
-     * Re-running install on an already-installed engine is idempotent:
-     * the existing engine directory is removed first so the new install
-     * starts clean.
+     * Re-running install on an engine that already holds this download
+     * returns success without fetching it again (#307 M1). An older or
+     * damaged install keeps working until the new download, extraction and
+     * layout check have all passed; only then is it swapped out.
      *
      * @param language the language ([app.marmalade.tts.lang.UserLanguages.code])
      *   the engine is installed for, when setup or a recommendation picked it
@@ -692,6 +696,29 @@ open class EngineInstaller @Inject constructor(
         cancelTarget(packStateKey(packId))
     }
 
+    /**
+     * [AutoUpdates]' update of the engine bundle [name], or of the voice pack
+     * [name] when [isPack]: [install] or [installPack], except that
+     * [stopUpdate] with the same [stop] cancels this install alone. A user's
+     * tap on the same target, queued behind it, goes on (#307 M1).
+     */
+    open suspend fun update(name: String, isPack: Boolean, stop: InstallStop): Result<Unit> {
+        if (isPack) {
+            val pack = VoicePackCatalog.byId(name)
+                ?: return failed(packStateKey(name), "Unknown voice pack: $name")
+            return installPackInternal(pack, onProgress = {}, ticket = ticket(packStateKey(pack.id), stop))
+        }
+        val descriptor = EngineCatalog.byName(name)?.takeIf { !it.isPackBased }
+            ?: return failed(name, "Not an engine bundle: $name")
+        return installViaDescriptor(descriptor, onProgress = {}, stop = stop)
+    }
+
+    /**
+     * Cancel the [update] that holds [stop], as [cancelInstall] would, but
+     * only that one. On [Dispatchers.IO]: it can abort a live connection.
+     */
+    open suspend fun stopUpdate(stop: InstallStop): Unit = withContext(Dispatchers.IO) { stop.request() }
+
     private fun cancelTarget(key: String) {
         cancelGenerations.computeIfAbsent(key) { AtomicLong() }.incrementAndGet()
         // Unblocks a read stalled on a dead connection; the pipeline sees the
@@ -787,8 +814,11 @@ open class EngineInstaller @Inject constructor(
         mirror: MutableStateFlow<InstallState>? = null,
     ): Result<Unit> {
         val key = packStateKey(pack.id)
+        var current = false
         return withContext(Dispatchers.IO) {
             installMutex(key).withLock {
+                current = alreadyCurrent(key, packDirFor(pack)) { dir -> verifyPackLayout(pack, dir) }
+                if (current) return@withLock Result.success(Unit)
                 // Packs live one level deeper than engines, so the shared parent
                 // (engines/<engine>/packs/) may not exist yet. The atomic rename
                 // still happens inside a single directory.
@@ -809,7 +839,7 @@ open class EngineInstaller @Inject constructor(
                     onProgress = onProgress,
                 ) { dir -> verifyPackLayout(pack, dir) }
             }.also {
-                if (it.isSuccess) {
+                if (it.isSuccess && !current) {
                     notifyFilesChanged(pack.engine)
                     probePackEngine(pack)
                 }
@@ -887,11 +917,17 @@ open class EngineInstaller @Inject constructor(
     internal suspend fun installViaDescriptor(
         descriptor: EngineDescriptor,
         onProgress: (InstallState.Downloading) -> Unit,
+        stop: InstallStop? = null,
     ): Result<Unit> {
         // Taken before the lock wait, so a Cancel also stops a queued install.
-        val ticket = ticket(descriptor.name)
+        val ticket = ticket(descriptor.name, stop)
+        var current = false
         return withContext(Dispatchers.IO) {
             installMutex(descriptor.name).withLock {
+                current = alreadyCurrent(descriptor.name, engineDirFor(descriptor.name)) { dir ->
+                    verifyLayout(descriptor, dir)
+                }
+                if (current) return@withLock Result.success(Unit)
                 runArchiveInstall(
                     stateKey = descriptor.name,
                     release = { engineHandle.release(descriptor.name) },
@@ -904,8 +940,24 @@ open class EngineInstaller @Inject constructor(
                     ticket = ticket,
                     onProgress = onProgress,
                 ) { dir -> verifyLayout(descriptor, dir) }
-            }.also { if (it.isSuccess) notifyFilesChanged(descriptor.name) }
+            }.also { if (it.isSuccess && !current) notifyFilesChanged(descriptor.name) }
         }
+    }
+
+    /**
+     * Whether [finalDir] already holds what an install of [stateKey] would
+     * fetch: its install meta records the catalog's download and [verify]
+     * finds it whole. Then the install has nothing to do and settles the
+     * state on Installed. It happens when an install queued behind another of
+     * the same target, such as a user's tap behind an automatic update
+     * (#307 M1), which would otherwise download it all again. The caller holds
+     * the target's lock.
+     */
+    private fun alreadyCurrent(stateKey: String, finalDir: File, verify: (File) -> InstallState): Boolean {
+        if (!finalDir.isDirectory || verify(finalDir) != InstallState.Installed) return false
+        Log.i(TAG, "${finalDir.name} is already current; nothing to download")
+        stateFlow(stateKey).value = InstallState.Installed
+        return true
     }
 
     /**
@@ -1559,12 +1611,14 @@ open class EngineInstaller @Inject constructor(
         try {
             val rangeResult = httpFetcher.openRange(url, partialBytes) { abort ->
                 liveDownloads[stateKey] = abort
+                ticket.stop?.attach(abort)
                 // A cancel that landed before this had nothing to abort, and
                 // disconnecting before connect() wouldn't stop the connect.
                 ticket.throwIfCancelled()
             }
             val rangeStart = rangeResult.startedAtBytes
             liveDownloads[stateKey] = rangeResult.abort
+            ticket.stop?.attach(rangeResult.abort)
             rangeResult.stream.use { input ->
                 // Same race as above, for a fetcher that has no onConnection.
                 ticket.throwIfCancelled()
@@ -1618,6 +1672,7 @@ open class EngineInstaller @Inject constructor(
         } finally {
             // One install per target at a time (its mutex), so this is ours.
             liveDownloads.remove(stateKey)
+            ticket.stop?.attach(null)
         }
         return digest.digest().toHex()
     }
@@ -1976,12 +2031,13 @@ private const val NO_SPACE_MESSAGE =
 
 /**
  * One install's view of its target's cancel generation, taken when the install
- * is called: [cancelled] once [EngineInstaller.cancelInstall] has bumped it.
+ * is called: [cancelled] once [EngineInstaller.cancelInstall] has bumped it, or
+ * once its own [stop] is requested ([EngineInstaller.stopUpdate]).
  */
-internal class InstallTicket(private val generation: AtomicLong) {
+internal class InstallTicket(private val generation: AtomicLong, val stop: InstallStop? = null) {
     private val issued = generation.get()
 
-    val cancelled: Boolean get() = generation.get() != issued
+    val cancelled: Boolean get() = generation.get() != issued || stop?.requested == true
 
     fun throwIfCancelled() {
         if (cancelled) throw InstallCancelledException()
@@ -2011,3 +2067,38 @@ private fun ByteArray.toHex(): String {
 }
 
 private val HEX_CHARS = "0123456789abcdef".toCharArray()
+
+/**
+ * A cancel for one install alone ([EngineInstaller.update]). Unlike
+ * [EngineInstaller.cancelInstall], it never stops another install of the same
+ * target queued behind this one: [AutoUpdates] stops its own update with it
+ * when Wi-Fi goes, and a user's tap waiting behind it goes on (#307 M1).
+ */
+class InstallStop {
+    @Volatile
+    internal var requested: Boolean = false
+        private set
+
+    /** The running download's [RangeResult.abort], while there is one. */
+    @Volatile
+    private var abort: (() -> Unit)? = null
+
+    internal fun attach(abort: (() -> Unit)?) {
+        this.abort = abort
+    }
+
+    /**
+     * Set before reading [abort], while the download sets [abort] before it
+     * checks [requested]: one of the two always sees the other.
+     */
+    internal fun request() {
+        requested = true
+        abort?.let {
+            try {
+                it()
+            } catch (t: Throwable) {
+                Log.w("InstallStop", "Aborting the stopped download failed", t)
+            }
+        }
+    }
+}
