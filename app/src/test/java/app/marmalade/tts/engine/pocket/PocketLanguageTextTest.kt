@@ -194,6 +194,21 @@ class PocketLanguageTextTest {
     }
 
     @Test
+    fun `German reads phone numbers and zero-led strings digit by digit (#306 M3)`() {
+        // It read "007" as "sieben" and "01067" as "tausendsiebenundsechzig".
+        assertEquals("null null sieben", numbers("007", "de"))
+        assertEquals("PLZ null eins null sechs sieben Dresden", numbers("PLZ 01067 Dresden", "de"))
+        assertEquals("null drei null eins zwei drei vier fünf sechs sieben", numbers("030 1234567", "de"))
+        assertEquals("null eins sieben eins eins zwei drei", numbers("0171/123", "de"))
+        assertEquals("eins zwei drei vier fünf sechs sieben acht neun null", numbers("1234567890", "de"))
+        // Still numbers: a padded date, a decimal, a time, an hour before "Uhr".
+        assertEquals("am ersten Februar.", numbers("am 01.02.", "de"))
+        assertEquals("null Komma fünf", numbers("0,5", "de"))
+        assertEquals("neun Uhr fünf", numbers("09:05", "de"))
+        assertEquals("um acht Uhr", numbers("um 08 Uhr", "de"))
+    }
+
+    @Test
     fun `text without digits, and languages without an expander, are untouched`() {
         val text = "Bonjour, ça va ?"
         assertEquals(text, numbers(text, "fr"))

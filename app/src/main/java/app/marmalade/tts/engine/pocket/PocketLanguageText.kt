@@ -292,10 +292,34 @@ internal object PocketNumbers {
     )
 
     fun expand(text: String, language: String): String = when {
-        language == "de" -> GermanTextNormalizer.normalize(MINUS.replace(text, "minus "))
+        language == "de" -> german(text)
         !text.any { it in '0'..'9' } -> text
         else -> WORDS[language]?.let { expandWith(text, language, it) } ?: text
     }
+
+    /**
+     * German goes through [GermanTextNormalizer], after the steps the other
+     * languages' [expandWith] has and it lacks (#306): a minus read, and a
+     * zero-led run, a run longer than nine digits, or a phone number's groups
+     * read digit by digit (it read "007" as "sieben", "030 1234567" as
+     * "dreißig eine Million …").
+     */
+    private fun german(text: String): String {
+        var s = MINUS.replace(text, "minus ")
+        s = GERMAN_DIGIT_RUN.replace(s) { m ->
+            m.value.filter { it in '0'..'9' }.map { GermanTextNormalizer.intToDe((it - '0').toLong()) }.joinToString(" ")
+        }
+        return GermanTextNormalizer.normalize(s)
+    }
+
+    /**
+     * A zero-led run with any groups after it ("007", "01067", "030 1234567",
+     * "0171/123456"), or a run of ten or more digits. Not part of a date,
+     * time or decimal ("01.02.", "09:05", "3,05", "2026-01-05"), nor an hour
+     * before "Uhr".
+     */
+    private val GERMAN_DIGIT_RUN =
+        Regex("""(?<![0-9.,:]|[0-9][-/])(?:0[0-9]+(?:[ /-][0-9]+)*|[0-9]{10,})(?![0-9]|[.,:][0-9])(?!\s*Uhr)""")
 
     /**
      * Only the dates and prices of [expand], for an espeak voice (#102):
