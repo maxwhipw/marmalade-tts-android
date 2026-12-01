@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.marmalade.tts.audio.SpeechPlayer
 import app.marmalade.tts.data.CloudApiVoiceCatalog
+import app.marmalade.tts.data.EmptyVoice
+import app.marmalade.tts.data.EmptyVoiceCheck
 import app.marmalade.tts.data.SentencePause
 import app.marmalade.tts.data.InstalledVoiceAssets
 import app.marmalade.tts.data.LatencyBucket
@@ -75,6 +77,10 @@ import kotlinx.coroutines.launch
 //          ├── delete(id) → VoiceAliasDao.delete(id) + release its apps
 //          │               + promote a successor.
 //          └── setPrimary(id) → SettingsRepository.setPrimaryAliasId(id)
+//                               (never for an alias whose voice can't speak, #294)
+//
+//   emptyVoices ◄── aliases × refresh(), each voice through EmptyVoiceCheck
+//                   (the alias card's and editor's "no voice" note, #294)
 // -----------------------------------------------------------------------------
 
 /** Why an attempted save was rejected. UI shows this inline under the name field. */
@@ -155,6 +161,7 @@ class AliasViewModel @Inject constructor(
     latencySource: VoiceLatencySource,
     effectDao: EffectDao,
     synthesizer: SpeechPlayer,
+    private val emptyVoiceCheck: EmptyVoiceCheck,
 ) : ViewModel() {
 
     /**
@@ -231,6 +238,30 @@ class AliasViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = false,
         )
+
+    /** Bumped by [refresh], so [emptyVoices] re-reads the disk after an install elsewhere. */
+    private val diskChecks = MutableStateFlow(0)
+
+    /**
+     * Each alias whose voice can't speak, by alias id, and why (#294,
+     * [app.marmalade.tts.data.emptyVoiceOf]); an alias that speaks is absent.
+     * The card and the editor mark these, and none can be made primary.
+     */
+    val emptyVoices: StateFlow<Map<String, EmptyVoice>> = combine(aliases, diskChecks) { all, _ ->
+        all.mapNotNull { alias -> emptyVoiceCheck.of(alias.voiceId)?.let { alias.id to it } }.toMap()
+    }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyMap(),
+        )
+
+    /** Why [voiceId] can't speak, or null: the editor's selection, before it is saved. */
+    fun emptyVoiceFor(voiceId: String): EmptyVoice? =
+        voiceId.takeIf { it.isNotBlank() }?.let(emptyVoiceCheck::of)
+
+    /** Whether [alias] may be the primary: its voice speaks (#294). */
+    private fun canBePrimary(alias: VoiceAlias): Boolean = emptyVoiceCheck.of(alias.voiceId) == null
 
     /**
      * The currently designated primary alias's id (or null when none is
@@ -516,6 +547,7 @@ class AliasViewModel @Inject constructor(
      * returning surfaces it without an app restart.
      */
     fun refresh() {
+        diskChecks.value++
         viewModelScope.launch {
             // Cloud API engine: any configured provider key == installed (no bundle).
             _installedAssets.value = probeInstalledVoiceAssets(
@@ -687,8 +719,9 @@ class AliasViewModel @Inject constructor(
             // First-alias-becomes-primary: promote whenever nothing is set
             // yet. Covers fresh installs and the "primary was deleted, next
             // created alias inherits" recovery path. There is deliberately
-            // no rename branch any more — there is nothing to retarget.
-            if (settings.primaryAliasId.first() == null) {
+            // no rename branch any more — there is nothing to retarget. Never
+            // an alias whose voice can't speak (#294).
+            if (settings.primaryAliasId.first() == null && canBePrimary(alias)) {
                 promoteToPrimary(alias.id)
             }
         }
@@ -704,10 +737,11 @@ class AliasViewModel @Inject constructor(
      *    at least one alias must always have at least one. UI gates the
      *    button too; this is a defense-in-depth check.
      *  - If the deleted alias was the primary, auto-promote the oldest
-     *    remaining alias (createdAt ASC, matching the DAO sort) so we
-     *    never sit in a "aliases exist but no primary" state. Pair with
-     *    the auto-promote rule in [save] which handles the fresh-install
-     *    + recovery cases.
+     *    remaining alias whose voice speaks (createdAt ASC, matching the
+     *    DAO sort). Pair with the auto-promote rule in [save] which handles
+     *    the fresh-install + recovery cases. When none speaks (#294: every
+     *    one left is empty) there is no primary, which system TTS and every
+     *    screen handle, rather than a primary that can't speak.
      *  - The apps routed to it are released, so they fall back to the
      *    primary and can be routed again from any alias. Left behind, the
      *    routing sheet showed them owned by the deleted alias's raw id and
@@ -720,10 +754,10 @@ class AliasViewModel @Inject constructor(
             aliasDao.delete(id)
             mappingDao.releaseAppsRoutedTo(id)
             if (wasPrimary) {
-                val successor = aliases.value.firstOrNull { it.id != id }?.id
-                // Null can't happen behind the size<=1 guard, but a null
-                // pointer is also the documented "no primary" state, so
-                // write it through rather than inventing a successor.
+                val successor = aliases.value.firstOrNull { it.id != id && canBePrimary(it) }?.id
+                // Null when every remaining alias is empty (#294): a null
+                // pointer is the documented "no primary" state, so write it
+                // through rather than promoting an alias that can't speak.
                 if (successor != null) promoteToPrimary(successor)
                 else settings.setPrimaryAliasId(null)
             }
@@ -732,16 +766,29 @@ class AliasViewModel @Inject constructor(
     }
 
     /**
-     * Explicitly designate [id] as the primary alias. The caller is
-     * responsible for passing the id of an existing alias — this method
-     * does not cross-check against [aliases] (the UI only exposes the
-     * action via context menus on already-rendered rows, so the row's
-     * existence is implicit at call time).
+     * Explicitly designate [id] as the primary alias. Refused for an alias
+     * whose voice can't speak (#294, Max 2026-11-30: no "Make primary" for
+     * an alias with no working voice); the editor doesn't offer it then
+     * ([canSetPrimary]), and this is the defence in depth.
      */
     fun setPrimary(id: String) {
         viewModelScope.launch {
+            val alias = aliasDao.findById(id)
+            if (alias != null && !canBePrimary(alias)) return@launch
             promoteToPrimary(id)
         }
+    }
+
+    /**
+     * Whether the editor offers "Make primary" for [editor]: a saved alias
+     * that isn't the primary already and whose voice, as saved, speaks
+     * (#294). Picking a working voice and saving makes it eligible.
+     */
+    fun canSetPrimary(editor: EditorState, primaryAliasId: String?): Boolean {
+        val id = editor.editingId ?: return false
+        if (editor.isNew || id == primaryAliasId) return false
+        val saved = aliases.value.firstOrNull { it.id == id } ?: return false
+        return canBePrimary(saved)
     }
 
     /**

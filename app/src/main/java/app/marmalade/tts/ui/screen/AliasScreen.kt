@@ -345,10 +345,9 @@ fun AliasScreen(
             // the only control there that wasn't "open the editor".
             // primaryAliasId is an alias id, so this compares against editingId
             // — comparing it to originalName (a name) never matched, which left
-            // "Make primary" showing on the alias that already was.
-            canSetPrimary = !editorState.isNew &&
-                editorState.editingId != null &&
-                editorState.editingId != primaryAliasId,
+            // "Make primary" showing on the alias that already was. Never for
+            // an alias whose voice can't speak (#294).
+            canSetPrimary = viewModel.canSetPrimary(editorState, primaryAliasId),
             showSpeedWarning = showSpeedWarning,
             fallbackCandidates = viewModel.fallbackCandidates(),
             onSetPrimary = {
