@@ -209,6 +209,15 @@ class PocketLanguageTextTest {
     }
 
     @Test
+    fun `German splits digits from letters, as the other languages do (#306 M4)`() {
+        // Digits stuck to letters reached the model as digits: noise.
+        assertEquals("MP drei", numbers("MP3", "de"))
+        assertEquals("A vier", numbers("A4", "de"))
+        assertEquals("fünf G", numbers("5G", "de"))
+        assertEquals("zehn km", numbers("10km", "de"))
+    }
+
+    @Test
     fun `text without digits, and languages without an expander, are untouched`() {
         val text = "Bonjour, ça va ?"
         assertEquals(text, numbers(text, "fr"))

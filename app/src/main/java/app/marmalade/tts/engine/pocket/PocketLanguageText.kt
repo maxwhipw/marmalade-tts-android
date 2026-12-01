@@ -299,13 +299,15 @@ internal object PocketNumbers {
 
     /**
      * German goes through [GermanTextNormalizer], after the steps the other
-     * languages' [expandWith] has and it lacks (#306): a minus read, and a
-     * zero-led run, a run longer than nine digits, or a phone number's groups
-     * read digit by digit (it read "007" as "sieben", "030 1234567" as
-     * "dreißig eine Million …").
+     * languages' [expandWith] has and it lacks (#306): digits against letters
+     * split off ("MP3", "5G", which reached the model as digits), a minus
+     * read, and a zero-led run, a run longer than nine digits, or a phone
+     * number's groups read digit by digit (it read "007" as "sieben",
+     * "030 1234567" as "dreißig eine Million …").
      */
     private fun german(text: String): String {
-        var s = MINUS.replace(text, "minus ")
+        var s = LETTER_DIGIT.replace(text, " ")
+        s = MINUS.replace(s, "minus ")
         s = GERMAN_DIGIT_RUN.replace(s) { m ->
             m.value.filter { it in '0'..'9' }.map { GermanTextNormalizer.intToDe((it - '0').toLong()) }.joinToString(" ")
         }
