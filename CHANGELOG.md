@@ -422,6 +422,11 @@ pack is held back too (#307).
   ("Setup complete" or "Install failed"). It used to say nothing after
   "Install selected" until the user explored the screen, however long the
   downloads took.
+- **A damaged settings file no longer crashes the app** (#312). The app
+  and its speech service failed on every start until the app's data was
+  cleared, which also deleted the user's aliases. Now the settings start
+  over and setup runs again; aliases, app routes, effects and cloud keys
+  are kept.
 - **Android's "Listen to an example" reads a sentence in the voice's
   language** (#312). It used the app's language, so German Pocket read
   "Hello, this is Marmalade speaking." Languages the app has no sample for

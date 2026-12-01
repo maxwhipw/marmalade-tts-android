@@ -3018,6 +3018,10 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   mode, primary alias name, keep-engine-loaded, per-engine preprocessing
   enables, the last "What's new" notes seen — see Navigation). `keepEngineLoaded` is **stored but unused** as of v0.1.16
   — UI toggle was removed; the engines don't honour it yet.
+  A file that can't be parsed starts over empty (`SettingsCorruptionHandler`,
+  #312 L7) instead of every read throwing: nothing the user made is in it
+  (aliases, routes and effects are Room, cloud keys their own file), but
+  setup runs again and the settings reset; its KDoc lists what goes.
 
 ### Pause between sentences (#96)
 An alias's `sentencePauseMs` ([`data/SentencePause.kt`](app/src/main/java/app/marmalade/tts/data/SentencePause.kt):
