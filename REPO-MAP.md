@@ -772,7 +772,13 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   non-exported alias `app.marmalade.tts.FirstVoiceEntry` (the reader's #128
   pattern), which opens the Engines tab (`AppRoot`'s `openEnginesRequest`)
   and downloads nothing (#270: Max's RC started Pocket's download when he
-  tapped it). The 1.4.0 upgrade notice is the exception: its tap opens the
+  tapped it). The tap carries the offered engine (`EXTRA_ENGINE`, read by
+  `FirstVoiceNotification.engineToShow`, catalog engines only) and Engines
+  shows it (#300, `EnginesScreen(focusEngine)`): On-device, "Show more"
+  opened if it waits there (`enginesListPlace`), scrolled to, again if the
+  list reorders (the recommendation's back-to-top scroll is skipped
+  meanwhile), until the user drags the list or leaves it. No highlight:
+  the app has no such pattern. The 1.4.0 upgrade notice is the exception: its tap opens the
   upgrade flow ("Upgrade flow" under Navigation). No
   relay to another engine and no unasked download (Max, 2026-11-18):
   TalkBack on Marmalade with no voice is silent until then.

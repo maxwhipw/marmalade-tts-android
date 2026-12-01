@@ -18,6 +18,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.marmalade.tts.service.FirstVoiceNotification
 import app.marmalade.tts.ui.AppRoot
 import app.marmalade.tts.ui.AppRootViewModel
+import app.marmalade.tts.ui.OpenEnginesRequest
 import app.marmalade.tts.ui.ReaderRequest
 import app.marmalade.tts.ui.theme.MarmaladeTtsTheme
 import app.marmalade.tts.ui.theme.ThemePreset
@@ -42,8 +43,8 @@ class MainActivity : ComponentActivity() {
      */
     private val readerRequest = mutableStateOf<ReaderRequest?>(null)
 
-    /** Set by a tap on the first-voice notification (#235, #270): open the Engines tab. */
-    private val openEnginesRequest = mutableStateOf(false)
+    /** Set by a tap on the first-voice notification (#235, #270): open the Engines tab on its engine (#300). */
+    private val openEnginesRequest = mutableStateOf<OpenEnginesRequest?>(null)
     /** The 1.4.0 upgrade notice was tapped (#268): AppRoot opens the upgrade intro, then clears it. */
     private val upgradeIntroRequest = mutableStateOf(false)
 
@@ -89,7 +90,7 @@ class MainActivity : ComponentActivity() {
                     readerRequest = readerRequest.value,
                     onReaderRequestConsumed = { readerRequest.value = null },
                     openEnginesRequest = openEnginesRequest.value,
-                    onOpenEnginesConsumed = { openEnginesRequest.value = false },
+                    onOpenEnginesConsumed = { openEnginesRequest.value = null },
                     upgradeIntroRequested = upgradeIntroRequest.value,
                     onUpgradeIntroRequestConsumed = { upgradeIntroRequest.value = false },
                 )
@@ -112,7 +113,9 @@ class MainActivity : ComponentActivity() {
      * the upgrade flow instead ([FirstVoiceNotification.opensIntro], #268).
      */
     private fun handleFirstVoiceNotification(intent: Intent?) {
-        if (FirstVoiceNotification.opensEngines(this, intent)) openEnginesRequest.value = true
+        if (FirstVoiceNotification.opensEngines(this, intent)) {
+            openEnginesRequest.value = OpenEnginesRequest(FirstVoiceNotification.engineToShow(this, intent))
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

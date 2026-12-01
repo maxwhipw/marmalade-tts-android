@@ -202,4 +202,22 @@ class FirstVoiceNotificationTest {
         assertFalse(FirstVoiceNotification.opensEngines(context, start(MainActivity::class.java.name, FirstVoiceNotification.ACTION_OPEN)))
         assertFalse(FirstVoiceNotification.opensEngines(context, start(FirstVoiceNotification.ENTRY, null)))
     }
+
+    @Test
+    fun `the tap names the engine it offers, so Engines shows it (#300)`() {
+        FirstVoiceNotification.resetRateLimit()
+        AppUpgrade.recordStart(context.filesDir, 10040010, hadDatabase = true)
+        AppUpgrade.clearIntro(context.filesDir)
+        assertTrue(FirstVoiceNotification.engineMissingFor(context, "fr", { false }, nowMs = 0))
+        val tap = shadowOf(shadowOf(manager).allNotifications.single().contentIntent).savedIntent
+        assertEquals(PocketLanguages.FRENCH.engine, FirstVoiceNotification.engineToShow(context, tap))
+
+        fun start(component: String, engine: String?) =
+            Intent(FirstVoiceNotification.ACTION_OPEN).setClassName(context, component).putExtra(FirstVoiceNotification.EXTRA_ENGINE, engine)
+        // Not the notification's own start, an engine the catalog doesn't have, or an older notification without one.
+        assertNull(FirstVoiceNotification.engineToShow(context, start(MainActivity::class.java.name, PocketLanguages.FRENCH.engine)))
+        assertNull(FirstVoiceNotification.engineToShow(context, start(FirstVoiceNotification.ENTRY, "no-such-engine")))
+        assertNull(FirstVoiceNotification.engineToShow(context, start(FirstVoiceNotification.ENTRY, null)))
+        assertTrue(FirstVoiceNotification.opensEngines(context, start(FirstVoiceNotification.ENTRY, null)))
+    }
 }
