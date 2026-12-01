@@ -2406,17 +2406,23 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   approximation (limits documented on `registrableDomain`). Any change to
   the engines repo's `cloud-providers.json` needs Max's manual review;
   agents never merge it.
-- "Installed" = any provider key in `SettingsRepository.cloudApiKeys`,
-  which reads `data/cloud/CloudApiKeys.kt`'s `EncryptedCloudApiKeys` (#128):
+- "Installed" = any provider key saved (`SettingsRepository.anyCloudApiKeyStored`
+  → `CloudApiKeys.anyStored`: the loaded keys, else whether the key file or
+  a plaintext key waiting to move exists, never the Keystore, because
+  `CloudApiEngine.isInstalled` runs on the main thread, #308 L2). The keys
+  themselves are `SettingsRepository.cloudApiKeys`, which reads `data/cloud/CloudApiKeys.kt`'s `EncryptedCloudApiKeys` (#128):
   `files/secrets/cloud-api-keys.bin`, AES-GCM under an Android Keystore key,
   excluded from device transfer by `res/xml/data_extraction_rules.xml`. The
   first read moves the old plaintext DataStore prefs (`cloud_api_key_<provider>`,
   legacy `cloud_api_key` as Venice) into it and deletes them. Only a file
   that can never be read (AEADBadTagException, damaged layout or contents)
-  is deleted; any other Keystore failure (BACKEND_BUSY and the like) keeps
-  it and caches nothing: `keys` emits empty after a few failed reads and
-  keeps retrying, `set` throws `KeysUnavailable` (CloudApiViewModel shows
-  it on the card). A
+  is deleted; any other failure (BACKEND_BUSY and the like, or an I/O
+  error on the file or the settings DataStore mid-move) keeps it and caches
+  nothing: `keys` emits empty after a few failed reads and keeps retrying,
+  `set` throws `KeysUnavailable` (CloudApiViewModel shows it on the card),
+  and so does `current()` (`SettingsRepository.cloudApiKeysNow`), which
+  `CloudProviderStore.sync` reads so a busy Keystore at start leaves the
+  cloud voice rows alone instead of dropping them as "no keys". A
   `SettingsRepository` built by hand in a test gets `InMemoryCloudApiKeys`. Configure UI: Engines tab → Cloud voices card →
   `ui/screen/CloudApiScreen.kt`.
 - Key dialog (`ProviderKeyDialog`): a password field (#117). The typed

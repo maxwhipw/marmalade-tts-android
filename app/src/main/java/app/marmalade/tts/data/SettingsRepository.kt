@@ -493,6 +493,18 @@ open class SettingsRepository internal constructor(
      */
     open val cloudApiKeys: Flow<Map<String, String>> = apiKeys.keys
 
+    /**
+     * The keys, throwing [app.marmalade.tts.data.cloud.KeysUnavailable] while
+     * they can't be read, where [cloudApiKeys] reports none (#308 L2).
+     */
+    open suspend fun cloudApiKeysNow(): Map<String, String> = apiKeys.current()
+
+    /**
+     * Whether any cloud provider has a key, without the Keystore: safe on the
+     * main thread ([app.marmalade.tts.engine.api.CloudApiEngine.isInstalled]).
+     */
+    open fun anyCloudApiKeyStored(): Boolean = apiKeys.anyStored()
+
     /** One provider's Cloud API key; blank when unconfigured. */
     open fun cloudApiKeyFor(providerId: String): Flow<String> =
         cloudApiKeys.map { it[providerId] ?: "" }

@@ -27,7 +27,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 
 /**
  * Cloud API engine — synthesis over an OpenAI-compatible `/audio/speech`
@@ -92,10 +91,11 @@ class CloudApiEngine @Inject constructor(
     override val maxInputChars: Int = 1000
 
     override fun isInstalled(): Boolean =
-        // Sync-by-contract; a DataStore snapshot read is a few ms and the
-        // one main-thread caller (CheckVoiceDataActivity) already
-        // runBlocks a Room read in the same spot.
-        runBlocking { settings.cloudApiKeys.first() }.isNotEmpty()
+        // Sync-by-contract, and called on the main thread
+        // (CheckVoiceDataActivity, the benchmark screen): answered without
+        // the Keystore, whose first decrypt can retry for most of a second
+        // (#308 L2).
+        settings.anyCloudApiKeyStored()
 
     /**
      * Always warm: there is no local model to page in. The first request's

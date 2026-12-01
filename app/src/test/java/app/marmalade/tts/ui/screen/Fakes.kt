@@ -235,6 +235,8 @@ internal class FakeSettings(
     // on the NoOp store they would throw instead of emitting.
     private val cloudKeys = MutableStateFlow<Map<String, String>>(emptyMap())
     override val cloudApiKeys: Flow<Map<String, String>> = cloudKeys
+    override suspend fun cloudApiKeysNow(): Map<String, String> = cloudKeys.value
+    override fun anyCloudApiKeyStored(): Boolean = cloudKeys.value.isNotEmpty()
     private val cloudKeyUrls = MutableStateFlow<Map<String, String>>(emptyMap())
     override val cloudApiKeyBaseUrls: Flow<Map<String, String>> = cloudKeyUrls
     /** Set to make every key save fail as the real store does when the Keystore is unavailable. */
