@@ -988,6 +988,73 @@ class MarmaladeTtsServiceTest {
         }
     }
 
+    /**
+     * #302G step 3b (Max 2026-11-30: grace accents are acceptable): a
+     * German-phone TalkBack user whose primary is on an un-updated German
+     * Pocket hears the kept Bella reading German (auto-detect, #306 L10),
+     * the English warning first, and gets the silent notice.
+     */
+    @Test
+    fun standIn_302g_step3b_aKeptGraceVoiceSpeaksAnyLanguage() {
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        val shade = org.robolectric.Shadows.shadowOf(ctx.getSystemService(android.app.NotificationManager::class.java))
+        val bella = KittenDirectVoiceCatalog.voiceId("Bella")
+        try {
+            installPocket(PocketLanguages.GERMAN.engine)
+            // The 1.3.x German Pocket download: no speaker projection.
+            java.io.File(ctx.filesDir, "engines/${PocketLanguages.GERMAN.engine}/${PocketVoiceLatents.PROJECTION}").delete()
+            java.io.File(ctx.filesDir, "engines/${KittenDirectVoiceCatalog.ENGINE}").mkdirs()
+            app.marmalade.tts.data.ScreenReaderGrace.write(ctx.filesDir, setOf(bella))
+            val kitten = RecordingEngine(KittenDirectVoiceCatalog.ENGINE)
+            val warning = app.marmalade.tts.engine.GraceWarning(
+                filesDir = ctx.filesDir,
+                textFor = { app.marmalade.tts.engine.GraceWarning.WarningText("please install the new engine", null) },
+                inCall = { false },
+                screenReaders = { emptySet() },
+                textLanguage = { "en" },
+            )
+            register(warning.wrap(kitten))
+            fakeDao.rows += KittenDirectVoiceCatalog.voices.associateBy { it.id }
+            installPrimary(engine = PocketLanguages.GERMAN.engine, voiceId = PocketLanguages.GERMAN.defaultVoiceId, phonemizationLanguage = null)
+
+            val request = newRequestWithLanguage("Guten Tag, wie geht es dir heute? Das Wetter ist schön.", "deu", "DEU")
+            val params = service.resolveSynthParams(request)
+            assertEquals(bella, params.voiceId)
+            assertEquals(LangDetector.AUTO, params.phonemizationLanguage)
+            service.onSynthesizeText(request, FakeSynthesisCallback())
+
+            assertEquals("please install the new engine", kitten.texts.first())
+            assertNull(kitten.readings.first())
+            assertTrue(kitten.texts.last().startsWith("Guten Tag"))
+            assertEquals(LangDetector.espeakCodeFor("de", KittenDirectVoiceCatalog.ESPEAK_VOICE), kitten.readings.last())
+            assertTrue(kitten.voices.all { it == bella })
+            assertEquals("Bella is speaking for primary", org.robolectric.Shadows.shadowOf(shade.allNotifications.single()).contentTitle)
+        } finally {
+            java.io.File(ctx.filesDir, app.marmalade.tts.data.ScreenReaderGrace.STATE_FILE).delete()
+            java.io.File(ctx.filesDir, app.marmalade.tts.engine.GraceWarning.HEARD_FILE).delete()
+        }
+    }
+
+    /** Step 3b's pick, on [MarmaladeTtsService.graceStandIn] itself. */
+    @Test
+    fun graceStandIn_prefersAKeptVoiceOfTheLanguage_thenBella_andOnlyGraceVoicesThatSpeak() {
+        val bellaRow = KittenDirectVoiceCatalog.voices.single { it.id == KittenDirectVoiceCatalog.DEFAULT_VOICE_ID }
+        val rosieRow = KittenDirectVoiceCatalog.voices.single { it.id == KittenDirectVoiceCatalog.voiceId("Rosie") }
+        val pocket = PocketVoiceCatalog.voices
+        assertEquals(bellaRow.id, MarmaladeTtsService.graceStandIn("deu", pocket + rosieRow + bellaRow) { true }?.id)
+        assertEquals(rosieRow.id, MarmaladeTtsService.graceStandIn("deu", pocket + rosieRow) { true }?.id)
+        assertEquals(rosieRow.id, MarmaladeTtsService.graceStandIn(null, listOf(rosieRow)) { true }?.id)
+        // Never a voice that can't speak, never a non-grace voice.
+        assertNull(MarmaladeTtsService.graceStandIn("eng", pocket + bellaRow) { false })
+        assertNull(MarmaladeTtsService.graceStandIn("eng", pocket) { true })
+        if (app.marmalade.tts.data.ScreenReaderGrace.SIWIS_CLEARED) {
+            val siwisRow = KokoroDirectVoiceCatalog.voices.single { it.id == app.marmalade.tts.data.ScreenReaderGrace.SIWIS }
+            // Siwis reads German (#267): she beats Bella for it, not for English.
+            assertEquals(siwisRow.id, MarmaladeTtsService.graceStandIn("deu", listOf(bellaRow, siwisRow)) { true }?.id)
+            assertEquals(bellaRow.id, MarmaladeTtsService.graceStandIn("eng", listOf(siwisRow, bellaRow)) { true }?.id)
+        }
+    }
+
     /** Step 2's order and gates, on [MarmaladeTtsService.languageStandIn] itself. */
     @Test
     fun languageStandIn_prefersTheOldVoicesEngine_thenCatalogOrder_andKeepsToOfferedEngines() {
@@ -2892,6 +2959,7 @@ internal class FakeCloudEngine : TtsEngine {
 internal class RecordingEngine(override val engineName: String) : TtsEngine {
     val texts = mutableListOf<String>()
     val voices = mutableListOf<String>()
+    val readings = mutableListOf<String?>()
     override val sampleRate: Int = 24_000
     override fun isInstalled(): Boolean = true
     override fun isLoaded(): Boolean = true
@@ -2905,6 +2973,7 @@ internal class RecordingEngine(override val engineName: String) : TtsEngine {
     ): SynthAudio {
         texts += text
         voices += voiceId
+        readings += phonemizationLanguage
         return SynthAudio(ShortArray(2_400) { 1_000 }, sampleRate)
     }
 
@@ -2918,6 +2987,7 @@ internal class RecordingEngine(override val engineName: String) : TtsEngine {
     ): Flow<SynthAudio> = kotlinx.coroutines.flow.flow {
         texts += text
         voices += voiceId
+        readings += phonemizationLanguage
         emit(SynthAudio(ShortArray(2_400) { 1_000 }, sampleRate))
     }
 

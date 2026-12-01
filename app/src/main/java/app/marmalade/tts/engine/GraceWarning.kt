@@ -221,6 +221,18 @@ private fun playMs(samples: Long, sampleRate: Int, playbackRate: Float): Long =
  * sooner (a swipe cancels the request) leaves it due, so the next speech
  * starts with it again.
  */
+/**
+ * How [due] is read on [voiceId] for a request read in [requested]: its own
+ * reading when it names one; else the request's while that is in the voice's
+ * own language (an en-gb Kitten alias reads it en-gb); else the voice's own.
+ * A null reading is the voice's language, the one its warning is in, so a
+ * Kitten voice reading German text (auto-detect, #306 L10; a stand-in, #302G)
+ * still reads its English warning as English.
+ */
+private fun warningReading(due: GraceWarning.WarningText, voiceId: String, requested: String?): String? =
+    due.phonemizationLanguage
+        ?: requested?.takeIf { it.substringBefore('-').lowercase() == ScreenReaderGrace.languageOf(voiceId) }
+
 private class WarningEngine(private val inner: TtsEngine, private val warning: GraceWarning) : TtsEngine by inner {
 
     override suspend fun synthesize(
@@ -233,7 +245,7 @@ private class WarningEngine(private val inner: TtsEngine, private val warning: G
         val reading = warning.siwisReading(voiceId, text, phonemizationLanguage)
         val due = warning.dueFor(voiceId)
             ?: return inner.synthesize(text, voiceId, speed, reading, sentencePauseMs)
-        val first = inner.synthesize(due.text, voiceId, speed, due.phonemizationLanguage ?: phonemizationLanguage, sentencePauseMs)
+        val first = inner.synthesize(due.text, voiceId, speed, warningReading(due, voiceId, phonemizationLanguage), sentencePauseMs)
         val rest = inner.synthesize(text, voiceId, speed, reading, sentencePauseMs)
         // Played as one piece, from about now.
         warning.heardUnlessStopped(requestJob(), warning.elapsedMs(), playMs(first.pcm.size.toLong(), first.sampleRate, 1f))
@@ -257,7 +269,7 @@ private class WarningEngine(private val inner: TtsEngine, private val warning: G
         }
         var startedAt = -1L
         var played = 0L
-        inner.synthesizeStream(due.text, voiceId, speed, due.phonemizationLanguage ?: phonemizationLanguage, playbackRate, sentencePauseMs)
+        inner.synthesizeStream(due.text, voiceId, speed, warningReading(due, voiceId, phonemizationLanguage), playbackRate, sentencePauseMs)
             .collect { audio ->
                 if (startedAt < 0 && audio.pcm.isNotEmpty()) startedAt = warning.elapsedMs()
                 played += playMs(audio.pcm.size.toLong(), audio.sampleRate, playbackRate)

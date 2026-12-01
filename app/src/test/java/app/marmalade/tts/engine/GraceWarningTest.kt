@@ -80,6 +80,21 @@ class GraceWarningTest {
         return out
     }
 
+    /** #302G: a Kitten voice reading German text (auto-detect, or standing in) reads its English warning as English. */
+    @Test
+    fun `the English warning on Kitten keeps the request's reading only when it is English`() = runTest {
+        ScreenReaderGrace.write(files, setOf(bella))
+        val inner = WordEngine()
+        val engine = warning().wrap(inner)
+        engine.synthesizeStream("guten tag", bella, 1f, "de", 1f, 0).toListTicking().also { settle() }
+        assertEquals(listOf("please switch now" to null, "guten tag" to "de"), inner.asked)
+        inner.asked.clear()
+        now += ScreenReaderGrace.WARNING_INTERVAL_MS
+        // An en-gb alias reads it en-gb, as before.
+        engine.synthesize("hello", bella, 1f, "en-gb", 0)
+        assertEquals(listOf("please switch now" to "en-gb", "hello" to "en-gb"), inner.asked)
+    }
+
     @Test
     fun `a kept voice hears the warning first, then not again for ten minutes`() = runTest {
         ScreenReaderGrace.write(files, setOf(bella))
