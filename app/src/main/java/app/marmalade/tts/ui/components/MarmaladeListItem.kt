@@ -10,8 +10,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Material 3's [ListItem], safe to measure at any width (#298). Use it for
+ * Material 3's [ListItem], safe to lay out at any width (#298). Use it for
  * every list row: `ListItemWidthGuardTest` fails on a bare `ListItem(`.
+ * The guard covers measuring, not intrinsic queries: a parent asking a row's
+ * intrinsic height at a narrow width (`Modifier.height(IntrinsicSize.Min)`)
+ * still reaches Material's subtraction. Nothing in the app asks that.
  *
  * Material 3 1.3.1's ListItem takes its padding and its leading and trailing
  * widths off the width it gets without stopping at zero. Measured narrower

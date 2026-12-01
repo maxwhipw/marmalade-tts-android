@@ -88,10 +88,17 @@ class ListItemWidthGuardTest {
 
     @Test
     fun everyListRowInTheAppGoesThroughTheGuard() {
-        val bare = Regex("""(?<![A-Za-z.])ListItem\(""")
-        val offenders = File("src/main/java").walkTopDown()
+        val sources = File("src/main/java")
+        assertTrue("run from the app module", sources.isDirectory)
+        // Material's, written bare or in full; the reader's ArticleBlock.ListItem is another thing.
+        val bare = Regex("""(?<![A-Za-z])ListItem\(""")
+        val offenders = sources.walkTopDown()
             .filter { it.extension == "kt" && it.name != "MarmaladeListItem.kt" }
-            .filter { file -> file.readLines().any { bare.containsMatchIn(it) && !it.contains("class ListItem(") } }
+            .filter { file ->
+                file.readLines().any { line ->
+                    bare.containsMatchIn(line.replace("ArticleBlock.ListItem(", "").replace("class ListItem(", ""))
+                }
+            }
             .map { it.name }
             .toList()
         assertEquals("use MarmaladeListItem, not Material's ListItem (#298)", emptyList<String>(), offenders)
