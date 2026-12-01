@@ -4151,7 +4151,9 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   UI locale, so it is not a string resource. The voice name goes in only
   when it is written in the line's script; a Hindi or Japanese model spells
   a Latin name out letter by letter. A new language needs a line:
-  `PreviewLinesTest` checks every seeded catalog row.
+  `PreviewLinesTest` checks every seeded catalog row. Effect previews (the
+  editor and the Effects tab) speak the default voice's preview line too
+  (`effectPreviewLine`, #312 M10), not a fixed English pangram.
 - **Kokoro-architecture ONNX files carry a broken inverse STFT** (issue #6,
   2026-10-05; Kitten was one). Kokoro's export-friendly `CustomSTFT`
   (`disable_complex=True`) never doubles the one-sided middle bins and never

@@ -422,6 +422,10 @@ pack is held back too (#307).
   ("Setup complete" or "Install failed"). It used to say nothing after
   "Install selected" until the user explored the screen, however long the
   downloads took.
+- **Effect previews speak in the default voice's language** (#312). They
+  read an English sentence, or one in the app's language, whatever the
+  voice; a Japanese voice got "The quick brown fox…". Now they say the
+  voice's own short greeting, as voice previews do.
 - **Leaving the effect editor no longer stops a read** (#312). Going back
   from the editor stopped whatever was speaking, such as a text started on
   Speak; now it stops only the editor's own preview.

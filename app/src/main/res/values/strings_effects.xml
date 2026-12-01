@@ -120,7 +120,6 @@
     <string name="effects_value_ratio">%1$.1f:1</string>
     <string name="effects_value_bits">%1$.0f-bit</string>
     <string name="effects_value_times">%1$d×</string>
-    <string name="effects_preview_text">The quick brown fox jumps over the lazy dog.</string>
     <!-- Built-in effect names, keyed by BuiltinEffects id (BuiltinEffects.nameRes) -->
     <string name="effects_preset_cave">Cave</string>
     <string name="effects_preset_chipmunk">Chipmunk</string>

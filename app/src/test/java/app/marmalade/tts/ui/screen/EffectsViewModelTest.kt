@@ -1,6 +1,8 @@
 package app.marmalade.tts.ui.screen
 
 import app.marmalade.tts.audio.EffectBlock
+import app.marmalade.tts.data.PreviewLines
+import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.util.MainDispatcherRule
 import app.marmalade.tts.util.clearAsIfScreenLeft
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -18,8 +20,11 @@ class EffectsViewModelTest {
 
     private val card = EffectCard("custom:a", "Cave-ish", isBuiltin = false, chain = listOf(EffectBlock.Reverb(40f)))
 
-    private fun newViewModel(player: RecordingPlayer, settings: FakeSettings = FakeSettings(initialId = "voice-x")) =
-        EffectsViewModel(FakeEffectDao(initial = emptyList()), settings, player)
+    private fun newViewModel(
+        player: RecordingPlayer,
+        settings: FakeSettings = FakeSettings(initialId = "voice-x"),
+        voices: List<VoiceMeta> = emptyList(),
+    ) = EffectsViewModel(FakeEffectDao(initial = emptyList()), settings, player, FakeDao(voices))
 
     @Test
     fun `leaving the tab stops a card's own preview`() = runTest {
@@ -41,5 +46,28 @@ class EffectsViewModelTest {
         vm.clearAsIfScreenLeft()
 
         assertEquals(0, player.cancelCount)
+    }
+
+    // #312 M10: the preview speaks the default voice's own language.
+    @Test
+    fun `a card preview speaks the default voice's own preview line`() = runTest {
+        val kana = VoiceMeta("pocket-tts-ja:kana", "pocket-tts-ja", "Kana", "ja", 24_000, "female")
+        val player = RecordingPlayer()
+        val vm = newViewModel(player, FakeSettings(initialId = kana.id), voices = listOf(kana))
+
+        vm.preview(card)
+
+        assertEquals(PreviewLines.lineFor(kana), player.calls.single().text)
+        assertEquals("はじめまして。よろしくお願いします。", player.calls.single().text)
+    }
+
+    @Test
+    fun `a default voice with no row falls back to the plain English line`() = runTest {
+        val player = RecordingPlayer()
+        val vm = newViewModel(player)
+
+        vm.preview(card)
+
+        assertEquals("Hello, nice to meet you.", player.calls.single().text)
     }
 }
