@@ -191,8 +191,17 @@ private class Biquad(
     companion object {
         private const val Q = 0.70710678f // Butterworth
 
+        /**
+         * [hz] kept below Nyquist (#309 L16): at or above half the rate the
+         * filter's poles leave the unit circle and it blows up (a burst, then
+         * NaN). The editor's Lowpass reaches 12 kHz; VITS voices run at 16 kHz.
+         */
+        private fun belowNyquist(hz: Float, sr: Int): Float = hz.coerceIn(1f, NYQUIST_FRACTION * sr)
+
+        private const val NYQUIST_FRACTION = 0.45f
+
         fun lowPass(cutoffHz: Float, sr: Int): Biquad {
-            val w0 = 2.0 * PI * cutoffHz / sr
+            val w0 = 2.0 * PI * belowNyquist(cutoffHz, sr) / sr
             val cosw = cos(w0); val alpha = sin(w0) / (2.0 * Q)
             val a0 = 1 + alpha
             return Biquad(
@@ -205,7 +214,7 @@ private class Biquad(
         }
 
         fun highPass(cutoffHz: Float, sr: Int): Biquad {
-            val w0 = 2.0 * PI * cutoffHz / sr
+            val w0 = 2.0 * PI * belowNyquist(cutoffHz, sr) / sr
             val cosw = cos(w0); val alpha = sin(w0) / (2.0 * Q)
             val a0 = 1 + alpha
             return Biquad(
@@ -220,7 +229,7 @@ private class Biquad(
         // RBJ peaking EQ: a bell boost/cut of [dbGain] centered at [f0], width [q].
         fun peaking(f0: Float, dbGain: Float, q: Float, sr: Int): Biquad {
             val a = 10.0.pow(dbGain / 40.0)
-            val w0 = 2.0 * PI * f0 / sr
+            val w0 = 2.0 * PI * belowNyquist(f0, sr) / sr
             val cosw = cos(w0); val alpha = sin(w0) / (2.0 * q)
             val a0 = 1 + alpha / a
             return Biquad(
