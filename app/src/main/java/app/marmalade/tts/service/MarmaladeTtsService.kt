@@ -1416,10 +1416,7 @@ class MarmaladeTtsService : TextToSpeechService() {
                 request,
                 routed.copy(
                     phonemizationLanguage = UtteranceLanguage.espeakFor(engineNameFor(alias.voiceId), alias.voiceId, language),
-                    emptyAlias = params.emptyAlias,
-                    // A stand-in's notice names who speaks now (#314 review F2).
-                    fellBack = params.fellBack?.copy(to = alias.name),
-                ),
+                ).withNoticesAfterReroute(params, alias.name),
             )
         }
         // English text with no English alias stays on its voice. A
@@ -1455,9 +1452,21 @@ class MarmaladeTtsService : TextToSpeechService() {
             phonemizationLanguage = voiceEspeak,
             fallbackVoiceId = null,
             fallbackAlias = null,
-            fellBack = params.fellBack?.copy(to = voice.displayName),
-        )
+        ).withNoticesAfterReroute(params, voice.displayName)
     }
+
+    /**
+     * These params, with the notices [before]'s reroute to [speaker] (an
+     * alias's name, a voice's display name) calls for: a stand-in's notice
+     * names who speaks now (#314 review F2), and an alias that can't speak
+     * and had no stand-in gets the silent "<speaker> is speaking for <alias>"
+     * instead of "has no voice", because something speaks after all (F3).
+     */
+    private fun SynthParams.withNoticesAfterReroute(before: SynthParams, speaker: String): SynthParams =
+        copy(
+            emptyAlias = null,
+            fellBack = before.emptyAlias?.let { SpeechNotices.FellBack(it, speaker) } ?: before.fellBack?.copy(to = speaker),
+        )
 
     /**
      * Catalog rows the system may be offered — see [advertisableVoices],

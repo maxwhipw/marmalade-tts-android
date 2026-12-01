@@ -2163,6 +2163,53 @@ class MarmaladeTtsServiceTest {
         assertEquals(SpeechNotices.FellBack(greta, fakeDao.rows.getValue(installed.voiceId).displayName), installed.fellBack)
     }
 
+    /**
+     * #314 review F3: an auto-detect app alias that can't speak, with no
+     * stand-in (no primary): the reroute finds the user's Spanish alias, so
+     * the request posts the silent "lucia is speaking for greta", not
+     * "greta has no voice".
+     */
+    @Test
+    fun aRerouteForAnAliasThatCantSpeakPostsSpokeInsteadNotNoVoice() {
+        val greta = alias("greta", hindiVoice).copy(phonemizationLanguage = LangDetector.AUTO)
+        val lucia = languageAlias("lucia", spanishOthers.first(), createdAt = 1)
+        installPocket(PocketLanguages.SPANISH.engine)
+        installRoutes(greta, null, others = listOf(lucia))
+
+        val params = resolve(fromCaller(spanishText))
+
+        assertEquals(lucia.voiceId, params.voiceId)
+        assertNull(params.emptyAlias)
+        assertEquals(SpeechNotices.FellBack(greta, "lucia"), params.fellBack)
+    }
+
+    /**
+     * #314 review F3: an auto-detect primary that can't speak, whose own
+     * offline fallback can. When the reroute finds the user's alias of the
+     * text's language, that alias is named at once; when nothing speaks the
+     * text's language, the fallback stays and the notice still waits for the
+     * outcome (#302 review F5).
+     */
+    @Test
+    fun anEmptyPrimaryWithAWorkingFallback_aRerouteNamesTheAlias_elseTheNoticeWaits() {
+        val lucia = languageAlias("lucia", spanishOthers.first(), createdAt = 1)
+        installPocket(PocketLanguages.SPANISH.engine)
+        installPrimary(PocketVoiceCatalog.ENGINE, hindiVoice, "auto", fallbackTo = pocketFallback, others = listOf(lucia))
+
+        val spanish = resolve(SynthesisRequest(spanishText, Bundle()))
+        assertEquals(lucia.voiceId, spanish.voiceId)
+        assertNull(spanish.emptyAlias)
+        assertNull(spanish.fallbackAlias)
+        assertEquals("lucia", spanish.fellBack?.to)
+        assertEquals("primary", spanish.fellBack?.from?.name)
+
+        // Chinese: no alias or installed voice speaks it.
+        val chinese = resolve(SynthesisRequest("今天天气很好，我们去公园散步吧", Bundle()))
+        assertEquals("primary", chinese.emptyAlias?.name)
+        assertEquals(pocketFallback, chinese.fallbackAlias)
+        assertNull(chinese.fellBack)
+    }
+
     /** A Venice Kokoro French voice (a known language: `ff_`), as a provider with a key lists it. */
     private val cloudFrench = VoiceMeta(
         id = "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:ff_siwis",
