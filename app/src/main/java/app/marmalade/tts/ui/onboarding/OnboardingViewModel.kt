@@ -563,13 +563,15 @@ class OnboardingViewModel internal constructor(
      * (the notification tapped later): back to the engine step.
      */
     fun startUpgrade(missing: Set<OnboardingStep>, onComplete: () -> Unit) {
-        upgraderMode.value = true
         upgradeMissing = missing intersect PERMISSION_STEPS.toSet()
         onUpgradeComplete = onComplete
         completingUpgrade = false
         _upgradeComplete.value = false
         _withoutVoice.value = false
         _step.value = OnboardingStep.EnginePick
+        // Last: UpgradeFlow shows setup once [upgrading], which must find the
+        // engine step already there, never Welcome (#308 L15).
+        upgraderMode.value = true
     }
 
     /**

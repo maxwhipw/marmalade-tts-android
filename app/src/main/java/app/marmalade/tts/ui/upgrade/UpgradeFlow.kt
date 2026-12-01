@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.marmalade.tts.R
 import app.marmalade.tts.data.ScreenReaderGrace
@@ -129,16 +130,23 @@ fun UpgradeFlow(onFinished: () -> Unit) {
     LaunchedEffect(stage) {
         if (stage == Stage.Setup && !setup.isUpgrader) startSetup()
     }
+    val upgrading by setup.upgrading.collectAsStateWithLifecycle()
     when (stage) {
         Stage.Intro -> UpgradeIntroScreen(grace = grace, onContinue = {
             startSetup()
             stage = Stage.Setup
         })
-        Stage.Setup -> OnboardingScreen(
-            onComplete = { stage = Stage.Done },
-            viewModel = setup,
-            onBackFromStart = { stage = Stage.Intro },
-        )
+        // Nothing until upgrader mode is back (#308 L15): a ViewModel rebuilt
+        // after process death opens on the fresh-install Welcome step, which
+        // flashed (and TalkBack could announce) for a frame before the effect
+        // above moved it to the engine step.
+        Stage.Setup -> if (upgrading) {
+            OnboardingScreen(
+                onComplete = { stage = Stage.Done },
+                viewModel = setup,
+                onBackFromStart = { stage = Stage.Intro },
+            )
+        }
         Stage.Done -> {
             BackHandler(onBack = onFinished)
             UpgradeDoneScreen(onNext = onFinished)

@@ -3405,7 +3405,11 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     engine step returns to the intro; Back on the first permission step
     returns to the downloads. The downloads' title says "Download complete"
     where a fresh install's says "Setup complete" (#290, Max 2026-11-29;
-    `onboarding_download_complete`, approved, 8 locales).
+    `onboarding_download_complete`, approved, 8 locales). After process
+    death mid-setup the stage is restored but the ViewModel isn't:
+    `UpgradeFlow` re-enters upgrader mode in an effect and draws nothing
+    until `upgrading` is true, which `startUpgrade` sets last, after the
+    engine step (#308 L15: the fresh-install Welcome flashed for a frame).
   - **No Skip** (#287, Max 2026-11-29: installing the new engine can't be
     skipped). `OnboardingViewModel.offersSkip` is false in upgrader mode: no
     Skip on the engine step (`skipEngineInstall` and `continueWithoutVoice`
