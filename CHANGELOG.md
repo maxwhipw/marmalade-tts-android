@@ -82,6 +82,7 @@ pack is held back too (#307).
 - **An alias with no working voice gets a stand-in** (#302). When an app's
   alias, or the primary alias, can't speak, the request is spoken by the
   primary alias if it works and speaks the request's language; otherwise by
+  your first other alias whose on-device voice speaks it (#314); otherwise by
   the default voice of an installed engine that speaks that language (a
   screen-reader user's kept Kitten voice counts); otherwise by the working
   primary in whatever language it speaks; otherwise, for a screen-reader
@@ -204,6 +205,25 @@ pack is held back too (#307).
   install with no prompt; it reads nothing else about the network.
 
 ### Changed
+- **Other apps reach your own alias for a language** (#314). An app or a
+  screen reader that asks for a language your primary alias doesn't speak
+  now gets your first alias whose on-device voice speaks it, at that alias's
+  speed and with its effect, instead of the engine's default voice at normal
+  speed. When your primary speaks the language, the app gets your primary,
+  even if its voice isn't the engine's default voice for that language
+  (before, such apps got the default voice). An alias set to
+  detect the language that meets text in a language its voice doesn't speak
+  now reads it with your first alias whose on-device voice speaks that
+  language, at that alias's speed and with its effect, as the reader and
+  shared text already did. Only with no such alias does it fall back to the
+  installed engine's default voice of the language. The same goes for the
+  voice that stands in for an alias that can't speak. A cloud alias is never
+  picked this way. An alias set to detect the language whose own voice
+  speaks the text's language keeps that voice; before, it switched to the
+  engine's default voice of the language. English text on such an alias with
+  a non-English voice now reaches your English alias too. When this happens
+  for an alias that can't speak, the silent notice names the voice that
+  actually spoke, instead of saying the alias has no voice.
 - **Pocket voices are equally loud, and louder** (#228, #233, #285). Each
   voice used to keep the level of the recording it was made from, so
   switching voices could jump in volume by up to 17 dB, and a few loud

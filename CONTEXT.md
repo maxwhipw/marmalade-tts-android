@@ -208,9 +208,10 @@ its entry here in the same change.
   missing" after an import is the same state. A system-TTS request routed
   to one (an app's alias or the primary) is spoken by a *stand-in* (#302C,
   #302E, a *fall-back*, with a silent notice at most every 6 h): the
-  primary if it works and speaks the request's language, else an installed
-  engine's default voice of that language, else the working primary in any
-  language. With none, the request fails and posts "<alias> has no voice"
+  primary if it works and speaks the request's language, else the user's
+  first other alias whose on-device voice works and speaks it (#314), else
+  an installed engine's default voice of that language, else the working
+  primary in any language. With none, the request fails and posts "<alias> has no voice"
   (#302B).
 - **Speech attempt** (#302). A system-TTS synthesis request with text, from
   another app. What makes the speech notices come back: the upgrade notice
@@ -218,7 +219,9 @@ its entry here in the same change.
   fall-back notice. In-app speech isn't one. Code: `service/SpeechNotices.kt`.
 - **Per-app mapping.** An alias assigned to one calling app, so that app
   always speaks in it. Code: `AppAliasMapping`. Resolution order: per-app
-  mapping, then the primary alias.
+  mapping, then a voice the app picked by name, then the alias for the
+  request's language (the primary when it speaks it, else the user's first
+  alias of it, #314), then the primary alias.
 - **Effect.** Audio processing attached to an alias, such as pitch, reverb,
   echo or a telephone filter: built-ins, plus the user's own copies of them.
 - **Pause between sentences.** Silence an alias adds after each sentence, on

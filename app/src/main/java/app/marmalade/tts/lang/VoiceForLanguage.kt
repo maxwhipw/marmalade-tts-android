@@ -42,9 +42,12 @@ import app.marmalade.tts.service.TtsLocales
 //   their primary. Callers: reader/LanguageAwareReaderVoicePicker and
 //   MarmaladeSynthService's share route, both through LanguageVoiceSelector.
 //   System TTS (MarmaladeTtsService) decides per utterance and only for an
-//   auto-detect alias, but its reroute is the same "installed voice" step
-//   (installedVoiceFor), so German on an English alias reaches an installed
-//   German voice (#60).
+//   auto-detect alias, with the same two steps after its voice: the user's
+//   own alias first (aliasSpeaking, #314), then an installed voice
+//   (installedVoiceFor), so German on an English alias reaches the user's
+//   German alias, else an installed German voice (#60). Its stand-in for an
+//   alias that can't speak (#302E) tries the user's alias of the request's
+//   language before an engine's default voice too.
 // -----------------------------------------------------------------------------
 
 /** The voice a text is spoken in. */
@@ -150,11 +153,7 @@ object VoiceForLanguage {
 
         // Cloud voices are excluded here and below: see the privacy rule above.
         val onDevice = pickable.filter { it.engine != CloudApiVoiceCatalog.ENGINE }
-        val onDeviceById = onDevice.associateBy { it.id }
-        aliases.firstOrNull { alias ->
-            alias.id != primary?.id &&
-                onDeviceById[alias.voiceId]?.let { speaks(spokenLanguage(it), language) } == true
-        }?.let { alias ->
+        aliasSpeaking(language, aliases.filter { it.id != primary?.id }, onDevice)?.let { alias ->
             return VoiceDecision(
                 voice = VoiceChoice.Alias(
                     aliasId = alias.id,
@@ -175,6 +174,25 @@ object VoiceForLanguage {
             )
         }
         return keep(VoiceDecision.Reason.NoVoiceForLanguage)
+    }
+
+    /**
+     * The first of [aliases] (the alias list's order) whose voice is one of
+     * [voices], is on-device, speaks [language] (ISO-639-1) and [works], or
+     * null. Never a cloud alias (the privacy rule above). One rule for
+     * [choose] (the reader, shares) and system TTS's auto-detect reroute and
+     * stand-in (#314), which pass `works` = the voice can speak here.
+     */
+    fun aliasSpeaking(
+        language: String,
+        aliases: List<VoiceAlias>,
+        voices: List<VoiceMeta>,
+        works: (VoiceAlias) -> Boolean = { true },
+    ): VoiceAlias? {
+        val onDevice = voices.filter { it.engine != CloudApiVoiceCatalog.ENGINE }.associateBy { it.id }
+        return aliases.firstOrNull { alias ->
+            onDevice[alias.voiceId]?.let { speaks(spokenLanguage(it), language) } == true && works(alias)
+        }
     }
 
     /**

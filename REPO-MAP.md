@@ -845,8 +845,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     (`MarmaladeTtsService.standIn`, `SynthParams.fellBack` = from alias, to
     name), in order: (1) the primary alias, if it works and speaks the
     request's language (`SynthesisRequest.language`; a request with none
-    skips the check and step 2), with the primary's speed, effect and
-    offline fallback; (2) the default voice for that language of an
+    skips the check and steps 1b and 2), with the primary's speed, effect and
+    offline fallback; (1b, #314) the user's first other alias, in the alias
+    list's order, whose on-device voice works and speaks that language
+    (`userAliasFor` → `VoiceForLanguage.aliasSpeaking`, the reader's rule;
+    never a cloud alias), with its own voice, speed, effect, pause and
+    language, no offline fallback; (2) the default voice for that language of an
     installed engine (`languageStandIn`: `TtsLocales.defaultVoiceFor` over
     `installedVoices()`, so hidden, withheld, unreleased and undownloaded
     voices are out; engines limited to `EngineCatalog.visibleTo(flavour)`
@@ -1180,7 +1184,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   start: French downloaded and deleted in one session still says "was Siwis".
   Conflicts A and B are settled (#302C, #302E, Max 2026-12-01): an alias
   that can't speak, an app's or the primary, gets a stand-in (the primary,
-  or an installed engine's default voice of the request's language). With
+  the user's own alias of the request's language (#314), or an installed
+  engine's default voice of that language). With
   none the request fails as not installed and posts "<alias> has no voice"
   (#302B); a stand-in posts the silent notice
   ("Speech notices" under Install / download). The engine-not-downloaded note offers "Pick a voice", not
@@ -2196,7 +2201,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     (`preferVoiceKey`, from the primary alias or the request's voice), so
     an Alba alias reads German in Pocket German's Alba, and a Pocket German
     primary reads English in English Pocket's Alba; the reader's
-    `VoiceForLanguage` and system TTS's auto-language step share it.
+    `VoiceForLanguage` and system TTS's auto-language step share it, after
+    the user's own alias of the language (`VoiceForLanguage.aliasSpeaking`,
+    #314).
     **Dutch is not detectable yet:** `LangDetector`'s table (trained by the
     CLI's `tools/langdetect-train`, mirrored exactly) has no `nl`, and Dutch
     text detects as `de`. A client asking for Dutch reaches Pocket Dutch
@@ -3251,12 +3258,27 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   reader (`LanguageVoiceSelector`: other on-device alias → installed on-device voice
   → primary), logged as `D/ShareVoice`. Explicit-voice callers (Speak
   screen, previews) and the reader are untouched; system TTS
-  (`MarmaladeTtsService`) keeps its own per-utterance rerouting, only for
-  an auto-detect alias and only to an installed voice
-  (`resolveUtteranceLanguage` → `VoiceForLanguage.installedVoiceFor`, the
-  reader's step: `TtsLocales.defaultVoiceFor`'s order, the language's
-  preferred VITS pack, then its own Pocket (#68), then the rest, never
-  cloud; #60).
+  (`MarmaladeTtsService`) asks the same rule per request (#314 review F1,
+  `aliasForLanguage`): a request with a language speaks as the primary when
+  it speaks it, else the user's first on-device alias of it; that alias's
+  voice is what `onGetDefaultVoiceNameFor` answers, so Android stamps it into
+  `voiceName` and `resolveSynthParams` reads it back as an echo (as it does
+  the language's default voice, the pre-#314 answer); a different voice
+  picked by name stays deliberate. It also keeps its own per-utterance rerouting, only for
+  an auto-detect alias and only when its voice doesn't speak the detected
+  language (`resolveUtteranceLanguage`; `ownVoiceSpeaks` reads the catalog
+  row and `emptyVoiceOf`, no file scan), with the reader's two steps: the
+  user's first on-device alias of that language that can speak, the primary
+  first, English included (`userAliasFor` → `VoiceForLanguage.aliasSpeaking`,
+  #314: its voice, speed × the client's rate, effect, pause and its own
+  language setting unless none or auto; its offline fallback dropped), else,
+  for non-English text only, an installed voice
+  (`VoiceForLanguage.installedVoiceFor`: `TtsLocales.defaultVoiceFor`'s
+  order, the language's preferred VITS pack, then its own Pocket (#68), then
+  the rest; #60). Never cloud. After either reroute the notices follow who
+  spoke (`withNoticesAfterReroute`, #314 review F2/F3): a stand-in's
+  `fellBack` names the new speaker, and an alias that couldn't speak and had
+  no stand-in gets the silent "spoke instead" instead of "has no voice".
   `request.voiceName` doesn't block it: Android fills it in from
   `onGetDefaultVoiceNameFor` for any client that calls `setLanguage`
   (emulator-verified), and a deliberate pick never carries "auto"
