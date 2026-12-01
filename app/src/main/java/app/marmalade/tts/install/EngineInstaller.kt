@@ -897,12 +897,16 @@ open class EngineInstaller @Inject constructor(
      */
     private fun verifyPackLayout(pack: VoicePack, dir: File): InstallState {
         val outdated = checkInstallMeta(pack.archive, dir)
-        if (outdated != null) return outdated
         val model = File(dir, PACK_MODEL_FILE)
-        if (!model.isFile || model.length() < MIN_MODEL_BYTES) return InstallState.Corrupt
         val config = File(dir, PACK_CONFIG_FILE)
-        if (!config.isFile || config.length() == 0L) return InstallState.Corrupt
-        return InstallState.Installed
+        val layout = if (!model.isFile || model.length() < MIN_MODEL_BYTES || !config.isFile || config.length() == 0L) {
+            InstallState.Corrupt
+        } else {
+            InstallState.Installed
+        }
+        // An older download is still an update, damaged or not, but only a
+        // whole one can speak meanwhile (as [verifyLayout] has it for engines).
+        return outdated?.copy(usable = layout == InstallState.Installed) ?: layout
     }
 
     /**
@@ -1838,12 +1842,10 @@ open class EngineInstaller @Inject constructor(
         for (pack in known) {
             val packDir = File(packsDir, pack.id)
             if (!packDir.isDirectory) continue
-            when (verifyPackLayout(pack, packDir)) {
-                is InstallState.Corrupt -> sawCorrupt = true
-                // Installed or Outdated both mean "this pack can synthesize
-                // right now" — Outdated is a soft update prompt on the pack.
-                else -> return InstallState.Installed
-            }
+            // Installed, or a whole Outdated pack (a soft update prompt on
+            // it), can synthesize right now; a damaged one can't.
+            if (verifyPackLayout(pack, packDir).isUsableOnDisk) return InstallState.Installed
+            sawCorrupt = true
         }
         return if (sawCorrupt) InstallState.Corrupt else InstallState.NotInstalled
     }

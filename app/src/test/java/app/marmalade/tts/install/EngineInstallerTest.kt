@@ -553,6 +553,26 @@ class EngineInstallerTest {
     }
 
     @Test
+    fun aDamagedPackWhoseDownloadIsOutdatedIsAnUpdateButCantSpeak() = runTest {
+        // #307 L12: engines had this right; a pack counted any older download as usable.
+        val pack = voicePack(ByteArray(0))
+        val packDir = File(filesDir, "engines/${pack.engine}/packs/${pack.id}").apply { mkdirs() }
+        File(packDir, ".install_meta.json").writeText("""{"archive_sha256":"older","archive_url":"x"}""")
+        File(packDir, "model.onnx").writeBytes(ByteArray(2 * 1024 * 1024) { 0x42 }) // no config
+
+        val damaged = installer.verifyPackAgainst(pack)
+        assertTrue("got $damaged", damaged is InstallState.Outdated && !damaged.usable)
+        assertFalse(damaged.isUsableOnDisk)
+        // Nor does it make its engine usable.
+        assertEquals(InstallState.Corrupt, installer.verify(pack.engine))
+
+        File(packDir, "model.onnx.json").writeText(PACK_CONFIG_JSON)
+        val whole = installer.verifyPackAgainst(pack)
+        assertTrue("got $whole", whole is InstallState.Outdated && whole.usable)
+        assertEquals(InstallState.Installed, installer.verify(pack.engine))
+    }
+
+    @Test
     fun uninstallingOnePackKeepsTheOtherPacksOfTheEngine() = runTest {
         val pack = stagePack(VITS_PACK_LAYOUT)
         assertTrue(installer.installPack(pack) {}.isSuccess)
