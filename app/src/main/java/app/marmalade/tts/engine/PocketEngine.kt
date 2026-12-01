@@ -620,7 +620,7 @@ open class PocketEngine(
      * without warm caches. Logged so we know if a build silently
      * regressed warmup.
      */
-    private fun warmupSynth() {
+    private suspend fun warmupSynth() {
         val tStart = System.currentTimeMillis()
         try {
             val bundle = bundle ?: return
@@ -653,6 +653,8 @@ open class PocketEngine(
                 runMimiDecoder(bundle, flat, mimiState ?: return)
             }
             Log.i(TAG, "Pocket warmup synth completed in ${System.currentTimeMillis() - tStart} ms")
+        } catch (c: kotlinx.coroutines.CancellationException) {
+            throw c
         } catch (t: Throwable) {
             Log.w(TAG, "Pocket warmup failed (non-fatal): ${t.message}")
         }
@@ -1878,6 +1880,29 @@ open class PocketEngine(
         return current
     }
 
+    /**
+     * One ORT run that a cancelled render aborts instead of waiting out
+     * ([abortableInference], #309 L1): a Stop or a TalkBack swipe used to wait
+     * for a decoder slice in flight (up to ~1 s for 46 frames on a 6a) before
+     * the lock was let go. The run's [OrtSession.Result] must be closed or
+     * handed to a [PocketStateCarry] (which closes it) even when the render was
+     * cancelled after the run finished: [abortableInference] then throws.
+     *
+     * Only the decoder's runs use it. Each call costs a RunOptions and a
+     * watcher coroutine, ~0.3-0.6 ms on the 6a: nothing beside an 80 ms+
+     * slice, but 10-20% of the AR loop's 3 ms flow step, which runs every
+     * frame and already checks for cancellation between frames.
+     */
+    private suspend fun abortableRun(run: (OrtSession.RunOptions) -> OrtSession.Result): OrtSession.Result {
+        var result: OrtSession.Result? = null
+        try {
+            return abortableInference(engineName, { OrtRunAbort() }) { abort -> run(abort.options).also { result = it } }
+        } catch (c: kotlinx.coroutines.CancellationException) {
+            result?.close()
+            throw c
+        }
+    }
+
     // -- mimi decoder --------------------------------------------------------
 
     /**
@@ -1885,7 +1910,7 @@ open class PocketEngine(
      * [carry] (zero-copy, #15 "A": the run's state outputs become the next
      * run's inputs).
      */
-    private fun decodeMimiChunk(
+    private suspend fun decodeMimiChunk(
         bundle: PocketBundle,
         latents: FloatArray,
         numFrames: Int,
@@ -1905,7 +1930,7 @@ open class PocketEngine(
             carry.bind(bundle.mimiStateManifest, inputs)
             val out = FloatArray(numFrames * bundle.samplesPerFrame)
             val runStartNs = System.nanoTime()
-            val result = session.run(inputs)
+            val result = abortableRun { session.run(inputs, it) }
             val runEndNs = System.nanoTime()
             try {
                 val audioTensor = result.get("audio_frame").orElseThrow {
@@ -1931,7 +1956,7 @@ open class PocketEngine(
      * Decode [latents] whole, from [mimiState] (the warmup's decode; the
      * streamed render decodes slice by slice in [streamChunks]).
      */
-    private fun runMimiDecoder(
+    private suspend fun runMimiDecoder(
         bundle: PocketBundle,
         latents: FloatArray,
         mimiState: PocketStates,

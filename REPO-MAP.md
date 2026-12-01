@@ -4001,10 +4001,15 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   (cancelled)`). Without it the abandoned chunk ran to completion under
   synthLock and the service's synth mutex, and a reader tap paid for it.
   A new ORT engine should route its runs through it too, consuming and
-  closing the `Result` inside the block. Pocket doesn't use it: its AR
-  steps are short with an `ensureActive` between them, but a cancelled
-  render still waits for a decoder slice in flight (up to ~1 s for a
-  46-frame slice on a 6a) before releasing `synthLock`.
+  closing the `Result` inside the block. Pocket's decoder runs go through it
+  since #309 L1 (`PocketEngine.abortableRun`): a cancelled render used to
+  wait for a decoder slice in flight (up to ~1 s for a 46-frame slice on a
+  6a) before releasing `synthLock`. Its results are handed to a
+  `PocketStateCarry`, so `abortableRun` closes one itself when the job was
+  cancelled just after its run finished. Pocket's AR runs (flow_lm_main,
+  flow_lm_flow, the text conditioner) stay plain: the wrapper costs
+  ~0.3-0.6 ms a run on the 6a, 10-20% of the 3 ms flow step every frame,
+  and the AR loop checks for cancellation between frames anyway.
 - **User `speed` is a time-stretch, not a model parameter**: Pocket's
   ONNX graphs are autoregressive with no speed input, and Kitten's and
   Kokoro's `speed` tensors saturated (~1.85x for both 2.5x and 3.0x) while
