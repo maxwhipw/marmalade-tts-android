@@ -104,8 +104,8 @@ class DeviceCapability @Inject constructor(
      * reports no frequencies — null means "no signal", which callers must
      * not confuse with "slow". See [computeScoreOf].
      *
-     * Single-cluster devices have no efficiency tier to exclude, so every
-     * core counts; that's the same rule [CpuClusterDetector] applies.
+     * Single-tier devices have no efficiency tier to exclude; they count at
+     * most two cores (#309 M8).
      */
     fun computeScore(): Double? {
         val clusters = CpuClusterDetector.readClusters()
@@ -144,21 +144,25 @@ class DeviceCapability @Inject constructor(
 /**
  * Tier 1's score for [clusters]: Σ over non-efficiency clusters of
  * `coreCount × maxFreqGhz`, or null when there is no signal — no clusters,
- * or none reporting a real frequency ([MIN_REAL_FREQ_KHZ]). The Android 36
- * x86_64 emulator's `dummy` cpufreq driver reports 2 kHz per policy, which
- * scored 0.00, "slowest phone ever" rather than "unknown" (#77): chunk mode
- * then played every unused engine in whole pieces.
+ * or none reporting a real frequency ([CpuClusterDetector.MIN_REAL_FREQ_KHZ]).
+ * The Android 36 x86_64 emulator's `dummy` cpufreq driver reports 2 kHz per
+ * policy, which scored 0.00, "slowest phone ever" rather than "unknown" (#77):
+ * chunk mode then played every unused engine in whole pieces.
+ *
+ * A single-tier device (every core at one top frequency) counts at most
+ * [SINGLE_TIER_CORES] of its cores (#309 M8). It has no fast tier, and
+ * counting all of them rated budget phones above the 6a (a Snapdragon 450,
+ * 8 × 1.8 GHz, scored 14.4 against the 6a's 10.1), so Pocket was predicted
+ * real-time where it stuttered. Pocket's AR loop keeps about one core busy.
  */
 internal fun computeScoreOf(clusters: List<CpuClusterDetector.Cluster>): Double? {
-    val known = clusters.filter { it.maxFreqKhz >= MIN_REAL_FREQ_KHZ }
+    val known = clusters.filter { it.maxFreqKhz >= CpuClusterDetector.MIN_REAL_FREQ_KHZ }
     if (known.isEmpty()) return null
     val minFreq = known.minOf { it.maxFreqKhz }
-    val perf = known.filter { it.maxFreqKhz > minFreq }.ifEmpty { known }
+    val perf = known.filter { it.maxFreqKhz > minFreq }
+    if (perf.isEmpty()) return minOf(known.sumOf { it.cpuCount }, SINGLE_TIER_CORES) * (minFreq / 1_000_000.0)
     return perf.sumOf { it.cpuCount * (it.maxFreqKhz / 1_000_000.0) }
 }
 
-/**
- * A `cpuinfo_max_freq` below this (100 MHz, in kHz) is a placeholder, not a
- * CPU: no phone core tops out that low, and emulators report 0 or 2.
- */
-private const val MIN_REAL_FREQ_KHZ = 100_000L
+/** The cores a single-tier device's score counts ([computeScoreOf]). */
+private const val SINGLE_TIER_CORES = 2

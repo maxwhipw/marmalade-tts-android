@@ -593,7 +593,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     least two other fast cores remain (`CpuClusterDetector.threadsFor`; a
     1 + 1 + 6 Snapdragon 765G keeps it, or it would drop to one thread);
     apps can't read `/dev/cpuset` (SELinux), so the rule is general, not a
-    lookup.
+    lookup. A policy with a placeholder `cpuinfo_max_freq` (under 100 MHz)
+    is left out of the tiers (#309 L19); a single-tier phone still gets all
+    cores but one (unmeasured on such a phone).
   - **Threads are always auto (#157)**: every engine takes its count from
     `engine/EngineThreads.forLoad`, which logs `intra-op threads N (auto)`
     (or `(debug knob)`) under the engine's tag at load. There is no user
@@ -2575,7 +2577,9 @@ and `MarmaladeSynthService` is its foreground host. System TTS
 - `perf/DeviceCapability.kt` — the probe, `DeviceCapability(settings)`: a
   Tier-1 CPU score from sysfs (null, "no signal", when no policy reports a
   real `cpuinfo_max_freq`: under 100 MHz counts as none, since the x86_64
-  emulator's `dummy` driver reports 2 kHz, #77), plus Tier 2, **read only**:
+  emulator's `dummy` driver reports 2 kHz, #77; a single-tier phone counts at
+  most 2 cores, #309 M8, or a Snapdragon 450's 8 little cores outscored the
+  6a), plus Tier 2, **read only**:
   the Kitten benchmark RTF a 1.3.x install stored
   (`SettingsRepository.kittenRtfMeasurement`, ignored if older than
   `MEASURED_SINCE_MILLIS`). Nothing measures since #235 removed Kitten, but

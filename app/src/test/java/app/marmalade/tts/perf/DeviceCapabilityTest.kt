@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -34,9 +35,26 @@ class DeviceCapabilityTest {
         assertEquals(3 * 2.4 + 1 * 3.0, computeScoreOf(clusters)!!, 1e-9)
     }
 
+    /**
+     * #309 M8: a single-tier phone counts at most two cores. Counting all of
+     * them rated budget phones above the 6a: Pocket's AR loop keeps about one
+     * core busy, so eight little cores don't render faster than two.
+     */
     @Test
-    fun `a single cluster counts every core`() {
-        assertEquals(8 * 2.0, computeScoreOf(listOf(Cluster(2_000_000, 8)))!!, 1e-9)
+    fun `a single cluster counts at most two cores`() {
+        assertEquals(2 * 2.0, computeScoreOf(listOf(Cluster(2_000_000, 8)))!!, 1e-9)
+        assertEquals(1 * 1.4, computeScoreOf(listOf(Cluster(1_400_000, 1)))!!, 1e-9)
+    }
+
+    @Test
+    fun `single-tier budget phones score below the Pixel 6a`() {
+        // Snapdragon 450 (Galaxy A03-class): 8 x A53 at 1.8 GHz, one policy.
+        val sd450 = listOf(Cluster(1_800_000, 8))
+        // Unisoc T606: 2 x A75 + 6 x A55, both policies at 1.6 GHz.
+        val t606 = listOf(Cluster(1_600_000, 6), Cluster(1_600_000, 2))
+        for (phone in listOf(sd450, t606)) {
+            assertTrue("$phone scored ${computeScoreOf(phone)}", computeScoreOf(phone)!! < EngineRecommender.ANCHOR_COMPUTE_SCORE / 2)
+        }
     }
 
     @Test

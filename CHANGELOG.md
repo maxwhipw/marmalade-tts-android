@@ -385,6 +385,10 @@ pack is held back too (#307).
   or two at a time.
 - **Unplugging headphones or losing a Bluetooth headset pauses the read**
   (#309). It used to carry on aloud through the phone's speaker.
+- **Budget phones whose cores all run at one speed are no longer rated
+  faster than a Pixel 6a** (#309), such as phones with a Snapdragon 450. On
+  them Pocket TTS could stutter mid-sentence, because Marmalade didn't split
+  speech into sentence-sized pieces where they needed it.
 - **Play during a phone call no longer leaves the article's old audio
   queued** (#309). The reader couldn't play then, but the next Play, after the
   call, first played what was left of the old buffer and then jumped back. It

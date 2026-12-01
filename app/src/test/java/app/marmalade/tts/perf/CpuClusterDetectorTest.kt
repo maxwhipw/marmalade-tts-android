@@ -60,6 +60,26 @@ class CpuClusterDetectorTest {
         assertEquals(1, threads(Cluster(1_400_000, 1)))
     }
 
+    /** #309 L19: a policy reading a placeholder frequency (0, or the emulator's 2 kHz) isn't the slow tier. */
+    @Test
+    fun `a placeholder frequency doesn't make every real cluster fast`() {
+        assertEquals(4, threads(Cluster(2, 2), Cluster(1_800_000, 4), Cluster(2_400_000, 4)))
+        assertEquals(4, threads(Cluster(0, 2), Cluster(1_800_000, 4), Cluster(2_400_000, 4)))
+    }
+
+    /** The x86_64 emulator's `dummy` driver: every policy at 2 kHz, read as one tier as before. */
+    @Test
+    fun `only placeholder frequencies count as a single tier`() {
+        assertEquals(3, threads(Cluster(2, 1), Cluster(2, 1), Cluster(2, 1), Cluster(2, 1)))
+    }
+
+    /** #309 M8: the reference phone's own thread count doesn't move. */
+    @Test
+    fun `Pixel 6a - 4 little, 2 mid, 2 prime - uses the 4 fast cores`() {
+        // Tensor G1 sysfs: policy0 1.80 GHz cpus 0-3, policy4 2.25 GHz 4-5, policy6 2.80 GHz 6-7.
+        assertEquals(4, threads(Cluster(1_803_000, 4), Cluster(2_253_000, 2), Cluster(2_802_000, 2)))
+    }
+
     @Test
     fun `unreadable sysfs has no answer`() {
         assertNull(CpuClusterDetector.threadsFor(emptyList()))
