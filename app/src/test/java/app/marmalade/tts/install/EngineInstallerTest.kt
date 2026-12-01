@@ -353,8 +353,8 @@ class EngineInstallerTest {
             "v2 fresh",
             File(filesDir, "engines/${v1Descriptor.name}/tokenizer.model").readText(),
         )
-        // Native handle was released before the reinstall touched the
-        // existing engine dir.
+        // The native handle was released before the old files were deleted
+        // (after the swap's renames, #313 L6).
         assertTrue(
             "reinstall should release the native handle before deleting model files",
             fakeEngine.released,

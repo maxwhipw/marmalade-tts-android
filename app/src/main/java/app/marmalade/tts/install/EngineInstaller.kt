@@ -335,7 +335,7 @@ object UrlHttpFetcher : HttpFetcher {
 //     ├── layout check of scratchDir — required files present + non-zero
 //     │     (does NOT re-hash; the archive sha256 already proved bytes are correct)
 //     │
-//     ├── swapIn: engineDir → engineDir.old, scratchDir → engineDir, delete .old
+//     ├── swapIn: engineDir → engineDir.old, scratchDir → engineDir, release, delete .old
 //     │
 //     └── _state[name].value = Installed
 //
@@ -1243,13 +1243,30 @@ open class EngineInstaller @Inject constructor(
      * [sweepStaleScratch] puts it back. Renames within one directory, so each
      * step is a single atomic inode flip. If the new copy can't move in, the
      * old one moves back and the user keeps a working engine.
+     *
+     * The engine is released only after both renames (#313 L6). Released
+     * first, a request waiting on the engine could load it again in the gap
+     * between the renames: find no folder, or read the old `bundle.json` with
+     * the new graphs. A rename doesn't disturb the old files' open handles
+     * and mmaps, so the loaded engine keeps reading the old copy at `.old`
+     * until the release; the next load reads the new one. `.old` is deleted
+     * after the release.
      */
     private fun swapIn(release: () -> Unit, scratchDir: File, finalDir: File) {
         val old = movedAside(finalDir)
         // A copy a failed delete left behind; the move aside needs the name.
         if (!discardMovedAside(finalDir)) throw IOException("Could not delete ${old.absolutePath}")
-        if (finalDir.exists()) {
-            // The engine could be holding open mmap'd model bytes.
+        val replacing = finalDir.exists()
+        if (replacing && !renameDir(finalDir, old)) {
+            throw IOException("Could not move ${finalDir.absolutePath} aside")
+        }
+        if (!renameDir(scratchDir, finalDir)) {
+            if (old.exists() && !renameDir(old, finalDir)) {
+                Log.w(TAG, "Could not move ${old.absolutePath} back; the next start restores it")
+            }
+            throw IOException("Could not rename ${scratchDir.absolutePath} to ${finalDir.absolutePath}")
+        }
+        if (replacing) {
             try {
                 release()
             } catch (_: Throwable) {
@@ -1257,15 +1274,6 @@ open class EngineInstaller @Inject constructor(
                 // exception-free, but a faulty native build shouldn't
                 // block a reinstall.
             }
-            if (!renameDir(finalDir, old)) {
-                throw IOException("Could not move ${finalDir.absolutePath} aside")
-            }
-        }
-        if (!renameDir(scratchDir, finalDir)) {
-            if (old.exists() && !renameDir(old, finalDir)) {
-                Log.w(TAG, "Could not move ${old.absolutePath} back; the next start restores it")
-            }
-            throw IOException("Could not rename ${scratchDir.absolutePath} to ${finalDir.absolutePath}")
         }
         if (old.exists() && !old.deleteRecursively()) {
             Log.w(TAG, "Could not delete all of ${old.absolutePath}; the next start retries")

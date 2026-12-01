@@ -2578,8 +2578,12 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     there, so a malformed bundle (sha256 right, a file missing) fails
     before the old install is touched.
   - **Crash-safe swap (#119):** `swapIn` renames the old install to
-    `<name>.old`, the scratch dir to `<name>`, then deletes `.old`; if the
-    second rename fails the old one moves back. The startup sweep moves a
+    `<name>.old`, the scratch dir to `<name>`, then releases the engine (or
+    pack) and deletes `.old`; if the second rename fails the old one moves
+    back. The release comes after both renames (#313 L6): released first, a
+    request waiting on the engine could reload it between the renames and
+    find no folder or a half-swapped one. Renames don't disturb the loaded
+    engine's open files and mmaps. The startup sweep moves a
     `.old` back when `<name>` is missing (a crash between the two renames),
     else deletes it. A `.old` that won't fully delete is renamed to a `.tmp`
     name (`discardMovedAside`), which the sweep deletes and never restores;
