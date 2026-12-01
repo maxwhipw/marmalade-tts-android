@@ -199,6 +199,14 @@ internal object PocketNumbers {
         val dateOf: String,
         /** How the first of a month is said ("premier", "primo"), or null for the plain number. */
         val firstDay: String?,
+        /**
+         * For a [clockPattern] that also takes a dot (10.30): the words a
+         * dotted time follows ("alle", "las", "om") or that follow it ("h",
+         * "horas"). Without one, "12.50" or "3.25" is a price or a decimal,
+         * not a time (#311 M5: "Cuesta $12.50" read "dólares doce y cincuenta").
+         */
+        val dotClockBefore: Set<String> = emptySet(),
+        val dotClockAfter: Set<String> = emptySet(),
     )
 
     // Declared before [WORDS], which holds the clock patterns.
@@ -256,6 +264,8 @@ internal object PocketNumbers {
             ordinalM = "%spellout-ordinal-masculine", ordinalF = "%spellout-ordinal-feminine",
             months = listOf("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"),
             dateOf = " de ", firstDay = null,
+            dotClockBefore = setOf("las", "la", "desde", "hasta", "hacia", "sobre"),
+            dotClockAfter = setOf("h", "hs", "hrs", "horas"),
         ),
         "pt" to Words(
             "por cento", "vírgula", { h, m -> if (m == null) h else "$h e $m" }, clockPattern = CLOCK, minus = "menos",
@@ -278,6 +288,8 @@ internal object PocketNumbers {
             ordinalM = "%spellout-ordinal-masculine", ordinalF = "%spellout-ordinal-feminine",
             months = listOf("gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"),
             dateOf = " ", firstDay = "primo",
+            dotClockBefore = setOf("alle", "dalle", "ore", "le", "verso", "entro", "fino"),
+            dotClockAfter = setOf("h", "ore"),
         ),
         "nl" to Words(
             "procent", "komma", { h, m -> if (m == null) "$h uur" else "$h uur $m" }, clockPattern = CLOCK_OR_DOT_NL, minus = "min",
@@ -288,6 +300,9 @@ internal object PocketNumbers {
             cardinalM = null, cardinalF = null, ordinalM = "%spellout-ordinal", ordinalF = "%spellout-ordinal",
             months = listOf("januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"),
             dateOf = " ", firstDay = null,
+            // "uur" after it is part of CLOCK_OR_DOT_NL's match.
+            dotClockBefore = setOf("om", "tot", "van", "vanaf", "rond", "tussen"),
+            dotClockAfter = setOf("uur"),
         ),
     )
 
@@ -345,10 +360,13 @@ internal object PocketNumbers {
         val spell = speller(language, null)
         val p = patterns(language)
         var s = dates(text, language, w)
+        val beforeClocks = s
         s = w.clockPattern.replace(s) { m ->
             val h = m.groupValues[1].toInt()
             val min = (m.groupValues[2].ifEmpty { m.groupValues[3] }).ifEmpty { "0" }.toInt()
-            if (h > 23 || min > 59) m.value else w.clock(spell(h.toLong()), if (min == 0) null else spell(min.toLong()))
+            if (h > 23 || min > 59) return@replace m.value
+            if (m.value[m.groupValues[1].length] == '.' && !dotIsClock(beforeClocks, m, w)) return@replace m.value
+            w.clock(spell(h.toLong()), if (min == 0) null else spell(min.toLong()))
         }
         s = w.ordinal.replace(s) { m ->
             val digits = m.groupValues[1]
@@ -368,6 +386,24 @@ internal object PocketNumbers {
         s = p.number.replace(s) { m -> number(m.value, w, spell) }
         return INTEGER.replace(s) { m -> spellDigits(m.value, spell) }
     }
+
+    /**
+     * A dotted "10.30" is a time only next to a time word ([Words.dotClockBefore],
+     * [Words.dotClockAfter]), and never as a price or a percentage: a symbol
+     * before it, or %, ° or a currency after it.
+     */
+    private fun dotIsClock(text: String, m: MatchResult, w: Words): Boolean {
+        val before = text.substring(0, m.range.first).trimEnd()
+        val after = text.substring(m.range.last + 1)
+        if (before.lastOrNull()?.let { it in "€$£" } == true || NOT_A_TIME_AFTER.containsMatchIn(after)) return false
+        val wordBefore = before.takeLastWhile { it.isLetter() }.lowercase()
+        val wordAfter = WORD_AFTER.find(after)?.groupValues?.get(1)?.lowercase()
+        val inMatch = m.value.takeLastWhile { it.isLetter() }.lowercase() // nl's "uur" is in the match
+        return wordBefore in w.dotClockBefore || wordAfter in w.dotClockAfter || inMatch in w.dotClockAfter
+    }
+
+    private val NOT_A_TIME_AFTER = Regex("""^\s?[%°€$£]""")
+    private val WORD_AFTER = Regex("""^\s?(\p{L}+)""")
 
     /**
      * Dates (24.10.2026, 24/10/2026, 24-10-2026, 28/02) with the month's name,

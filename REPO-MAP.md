@@ -1926,7 +1926,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     names and ICU's `%spellout-numbering-year`; a yearless "28/02" only with
     a slash, a two-digit month and a zero-padded part or a day past 12, so
     "24/7", "1/2" and a rating "8/10" stay numbers, #138),
-    clock times (10.30 in it/nl/es, 18 h 30 in French), ordinals (1er, 2ª,
+    clock times (10.30 in it/nl/es only next to a time word, `dotClockBefore`/
+    `dotClockAfter`: "alle 10.30", "a las 10.15", "10.30 uur", never after a
+    currency symbol or before %/°/a currency; otherwise "12.50" is a price or
+    decimal, #311 M5; 18 h 30 in French), ordinals (1er, 2ª,
     3e), prices with cents, temperatures, decimals with grouped thousands
     (1.234,56) and percent, and a minus before a number (not after a letter
     or a digit: "COVID-19", "10-20"; `MINUS`, all six and Hindi, #306); then upstream `prepare_text_prompt`'s character

@@ -383,6 +383,11 @@ research into consented Chinese voices.
   read "$1.5B" as "one dollar and fifty cents B". A K, M, B, T, bn, mn or tn
   right after an amount now reads as thousand, million, billion or trillion
   ("one point five billion dollars").
+- **Pocket TTS Spanish, Italian and Dutch no longer read prices and decimals
+  as clock times** (#311). A number written with a dot ("$12.50", "3.25%",
+  "1.50 metros") was read as a time ("doce y cincuenta"). A dotted time is now
+  read as one only next to a time word ("a las 10.15", "alle 10.30", "om
+  10.30", "10.30 horas").
 - **An alias's offline fallback voice reads text with its own engine's
   text rules** (#306). When a voice failed and its fallback alias spoke
   instead, the fallback got the failed voice's rules: a cloud voice falling
