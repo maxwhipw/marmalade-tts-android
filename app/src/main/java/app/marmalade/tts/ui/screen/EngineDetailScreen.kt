@@ -73,7 +73,7 @@ import app.marmalade.tts.preprocessing.PreprocessingRules
 import app.marmalade.tts.ui.components.QualityMeter
 import app.marmalade.tts.ui.components.languageDisplayName
 import app.marmalade.tts.ui.components.qualityGradeLabelRes
-import app.marmalade.tts.ui.onboarding.formatBytes
+import app.marmalade.tts.ui.formatBytes
 import app.marmalade.tts.ui.theme.depth
 
 // -----------------------------------------------------------------------------
