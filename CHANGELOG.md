@@ -88,10 +88,11 @@ research into consented Chinese voices.
   downloads on the Engines screen. German, French, Spanish, Portuguese,
   Italian and Dutch are each Kyutai's Pocket model trained on that language.
   Japanese is a Pocket model trained by takuma104 and brings voices of its
-  own (Mahiro, Kurage, Ei, Matsukaze). Numbers, times, dates,
-  prices, temperatures and percentages are read in the engine's own language
-  (Japanese reads digits itself, and a clock time like 18:30 as 18時30分,
-  #186); English words in Japanese text are spelled out letter by letter. Apps that ask for one of
+  own (Mahiro, Kurage, Ei, Matsukaze). Numbers (a minus sign included),
+  times, dates, prices, temperatures and percentages are read in the
+  engine's own language, and a phone number or a number with a leading zero
+  ("007") digit by digit (#306) (Japanese reads digits itself, and a clock
+  time like 18:30 as 18時30分, #186); English words in Japanese text are spelled out letter by letter. Apps that ask for one of
   these languages get its Pocket voice. In French and Portuguese, a one- or two-word sentence before another
   ("Bonjour.", "Cuidado!") is read on its own: read together with the next
   sentence, French voices often skipped it and Portuguese voices often stopped

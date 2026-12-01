@@ -1913,7 +1913,11 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     on purpose since #138: "am vierzehnten März" after am/vom/zum/den…, and
     a yearless "28.02." as a date when a part is zero-padded or a date word
     comes before it, so "Python 3.12." stays a number; its golden vectors in
-    `src/test/resources/german/fixtures.json` carry the new readings), the
+    `src/test/resources/german/fixtures.json` carry the new readings; Pocket
+    German's own steps run first, in `PocketNumbers.german`, so the
+    normalizer and its vectors stay Kokoro German's: digits split from
+    letters, a minus read, and a zero-led run, a phone number's groups or a
+    run over nine digits read digit by digit, #306), the
     others through ICU's `spellout`
     via `android.icu.text.MessageFormat` (RuleBasedNumberFormat is hidden
     from the compile SDK; ordinals and gendered cardinals through named
@@ -1924,7 +1928,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     "24/7", "1/2" and a rating "8/10" stay numbers, #138),
     clock times (10.30 in it/nl/es, 18 h 30 in French), ordinals (1er, 2ª,
     3e), prices with cents, temperatures, decimals with grouped thousands
-    (1.234,56) and percent; then upstream `prepare_text_prompt`'s character
+    (1.234,56) and percent, and a minus before a number (not after a letter
+    or a digit: "COVID-19", "10-20"; `MINUS`, all six and Hindi, #306); then upstream `prepare_text_prompt`'s character
     rewrites; then
     `PocketSymbols`: none of the six tokenizers has `% € $ £ ° + & @` (German
     not even `-`), so each becomes a word instead of an unknown token. English
