@@ -636,7 +636,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         // intro is due; an alias with no voice gets its own notice, which
         // replaces engine-missing for this request, and one the primary
         // spoke for gets the silent one.
-        val voiceInstalled = installedVoices().isNotEmpty()
+        val voiceInstalled = anyVoiceInstalled(voiceId)
         // An empty alias whose offline fallback alias may still speak: its
         // notice waits for the outcome (#302 review F5): the silent "spoke
         // instead" when the fallback spoke, "has no voice" when nothing did.
@@ -1394,10 +1394,13 @@ class MarmaladeTtsService : TextToSpeechService() {
      * Negotiation callbacks can arrive on a binder thread before the
      * onCreate collector has filled [voiceSnapshot], so an empty snapshot
      * falls back to one blocking DAO read — the same defensive pattern
-     * [onLoadVoice] uses. The filter itself stats each engine's files (a
-     * few ms), so the synthesis path calls this only off its common case:
-     * a non-English auto-detect reroute, or a requested voice that is
-     * neither the primary's nor the catalog default ([resolveSynthParams]).
+     * [onLoadVoice] uses. The filter itself stats each engine's files and
+     * scans the VITS packs (a few ms), so the synthesis path calls this
+     * only off its common case: a non-English auto-detect reroute, a
+     * requested voice that is neither the primary's nor the catalog default
+     * ([resolveSynthParams]), an alias that needs a stand-in ([standIn]),
+     * and the "any voice installed?" check when the voice about to speak
+     * can't ([anyVoiceInstalled]).
      */
     private fun installedVoices(): List<VoiceMeta> {
         val all = voiceSnapshot.ifEmpty {
@@ -1407,6 +1410,19 @@ class MarmaladeTtsService : TextToSpeechService() {
             isRetiredOnDisk(it, filesDir)
         }
     }
+
+    /**
+     * Whether any voice is installed, for a request about to speak with
+     * [voiceId]: yes when that voice speaks ([emptyVoiceOf], stat calls
+     * only), the common case; else the full list decides ([installedVoices]).
+     * A cloud voice always asks the list: [emptyVoiceOf] calls every cloud
+     * voice speakable, while the list holds one only when its provider is set
+     * up. Not cached: an install changes the answer, and a stale "no" would
+     * silence a screen reader.
+     */
+    private fun anyVoiceInstalled(voiceId: String): Boolean =
+        (CloudApiVoiceCatalog.parseVoiceId(voiceId) == null && emptyVoiceOf(voiceId, filesDir) == null) ||
+            installedVoices().isNotEmpty()
 
     /** A Pocket engine's built-in voices on disk; see [advertisableVoices]. */
     private fun installedPocketVoices(engine: String): Set<String> =
