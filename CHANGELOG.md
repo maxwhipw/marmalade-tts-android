@@ -368,6 +368,10 @@ research into consented Chinese voices.
   test build speaks with its engine's default voice.
 
 ### Fixed
+- **An alias's offline fallback voice reads text with its own engine's
+  text rules** (#306). When a voice failed and its fallback alias spoke
+  instead, the fallback got the failed voice's rules: a cloud voice falling
+  back to Pocket TTS German read "9:30 Uhr" as "nine thirty Uhr".
 - **Settings no longer crashes when dark mode comes on** (#298). It crashed
   once when the screen was redrawn for the new theme and a row was laid out
   at zero width for a moment.
