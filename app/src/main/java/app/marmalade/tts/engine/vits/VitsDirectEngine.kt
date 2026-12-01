@@ -478,21 +478,18 @@ open class VitsDirectEngine @Inject constructor(
             VitsPhonemeType.PINYIN -> {
                 val converted = MandarinPinyin.convert(chunk, pack.pinyin ?: error("pinyin dictionary missing"))
                 if (converted.missing.isNotEmpty()) {
-                    Log.w(
-                        TAG,
-                        "skipped ${converted.missing.values.sum()} Han character(s) absent from the " +
-                            "pinyin dictionary: ${VitsPhonemeIds.describeMissing(converted.missing)}",
-                    )
+                    // The count only at Warn: the code points are the user's
+                    // text, so they stay at Debug, which release strips (#306 L16).
+                    Log.w(TAG, "skipped ${converted.missing.values.sum()} Han character(s) absent from the pinyin dictionary")
+                    Log.d(TAG, "absent from the pinyin dictionary: ${VitsPhonemeIds.describeMissing(converted.missing)}")
                 }
                 VitsPhonemeIds.encodePinyin(converted.units, idMap)
             }
         }
         if (encoded.missing.isNotEmpty()) {
-            Log.w(
-                TAG,
-                "skipped ${encoded.missing.values.sum()} phoneme(s) absent from the " +
-                    "pack's map: ${VitsPhonemeIds.describeMissing(encoded.missing)}",
-            )
+            // A grapheme pack's phonemes are the user's characters: the same split.
+            Log.w(TAG, "skipped ${encoded.missing.values.sum()} phoneme(s) absent from the pack's map")
+            Log.d(TAG, "absent from the pack's map: ${VitsPhonemeIds.describeMissing(encoded.missing)}")
         }
         val pcm = runInference(pack, encoded.ids, sid)
         return SynthAudio(pcm = pcm, sampleRate = pack.config.sampleRate)
