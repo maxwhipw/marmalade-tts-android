@@ -731,7 +731,7 @@ open class PocketEngine(
         sentencePauseMs: Int,
     ): Flow<SynthAudio> = channelFlow {
         // Marked audio is heard later than emitted (#163): the horizon allows for it.
-        horizon.delayedBy(MarkingDelay.of(coroutineContext))
+        val markingDelay = MarkingDelay.of(coroutineContext)
         // TTFA diagnostic: split the load wait from the first render, so a
         // cold start's load + warmup shows up apart from synthesis.
         val streamStartNs = System.nanoTime()
@@ -786,7 +786,6 @@ open class PocketEngine(
             Log.d(TAG, "  chunk[$i] (${c.length} chars): \"${c.take(80)}${if (c.length > 80) "…" else ""}\"")
         }
         val pace = RenderMode.paceFor(engineName, settingsRepository, ctx.filesDir, playbackRate)
-        horizon.startRequest(pace.rate())
 
         // Everything that touches an ORT session runs under synthLock, and the
         // decoder coroutine ([streamChunks]) is a child of this inner
@@ -799,6 +798,9 @@ open class PocketEngine(
         // update's swap): withLockLoaded then loads the engine again, and the
         // render uses that load's bundle (#142).
         synthLock.withLockLoaded({ ensureLoadedSuspending() }, { env != null }) { coroutineScope {
+            // Under the lock (#309 L5): a request queued behind a render mustn't reset the running one's horizon.
+            horizon.delayedBy(markingDelay)
+            horizon.startRequest(pace.rate())
             val loaded = this@PocketEngine.bundle ?: error("bundle missing after load")
             val voiceEmb = embeddingForVoice(voiceName)
             seed?.let { random.setSeed(it) }

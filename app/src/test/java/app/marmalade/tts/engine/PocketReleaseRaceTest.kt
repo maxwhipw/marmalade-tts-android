@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -68,6 +69,35 @@ class PocketReleaseRaceTest {
 
         assertTrue("the release-raced synthesis deleted ${projection.name}", projection.isFile)
         assertTrue("the queued synthesis failed with: $error", error is EngineNotInstalledException)
+    }
+
+    /**
+     * #309 L5: a request queued behind a running render mustn't reset that
+     * render's playback model (its marking delay and the audio it has queued)
+     * before it gets the synth lock.
+     */
+    @Test
+    fun `a Pocket request queued on the synth lock leaves the running render's horizon alone`() {
+        val engine = PocketEngine(ctx, SettingsRepository(DefaultSettings))
+        val dir = layOutBundle(PocketVoiceCatalog.ENGINE)
+        File(dir, PocketVoiceLatents.PROJECTION).writeBytes(PocketVoiceLatentsTest.npy(intArrayOf(32, 1024), FloatArray(32 * 1024)))
+        val synthLock = fakeLoaded(engine, dir, tokenizer = true)
+        val horizon = engine.javaClass.getDeclaredField("horizon").apply { isAccessible = true }.get(engine) as PlaybackHorizon
+        // The running render: it holds the lock, its audio is marked 42 ms late, 5 s of it is queued.
+        runBlocking { synthLock.lock() }
+        horizon.delayedBy { 42L }
+        horizon.startRequest(1f)
+        horizon.onEmitted(5_000)
+
+        val queued = thread { runCatching { runBlocking { engine.synthesizeStream("Hello there.", PocketVoiceCatalog.DEFAULT_VOICE_ID, 1f).collect {} } } }
+        awaitTrue("the request never queued on the synth lock") { synthLock.lockCalls.get() >= 2 }
+
+        assertEquals("the queued request changed the render's marking delay", 42L, horizon.delayMs())
+        assertTrue("the queued request dropped the render's queued audio", horizon.requestRemainingMs() > 4_000)
+        // Let the queued request through; it then fails to render (no ORT on the JVM).
+        synthLock.unlock()
+        queued.join(10_000)
+        assertFalse("the queued request is stuck", queued.isAlive)
     }
 
     /**
