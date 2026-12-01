@@ -1048,7 +1048,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   is gone. A second move keeps the first voice (`RetiredVoiceOrigin.merge`).
   A hidden language's Kokoro voice stays on its alias (#264), so it names
   itself. No "was" when `VoicePath.nameKnown` is false (an engine the build
-  doesn't know, a VITS pack it no longer ships): no tidied raw ids.
+  doesn't know, a VITS pack it no longer ships: the tidied key would be a raw
+  id), nor before the record has been read. A known record is only pruned at
+  start: French downloaded and deleted in one session still says "was Siwis".
   Not changed yet (Max's open calls on #294, conflicts A and B):
   `MarmaladeTtsService.speakingAlias` would skip an empty per-app alias for
   the primary and an empty primary for the installed default voice; it is off

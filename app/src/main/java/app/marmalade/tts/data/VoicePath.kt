@@ -37,9 +37,11 @@ import javax.inject.Singleton
  *                      there is nothing to show.
  * @property voice      The voice's own name.
  * @property isCloud    True when synthesis needs the network.
- * @property nameKnown  False when [voice] is only the id tidied up ("En_US-amy-medium"):
- *                      an on-device engine this build doesn't know, or a VITS pack it
- *                      no longer ships. An empty alias's "was" line leaves it out (#299).
+ * @property nameKnown  False when [voice] is only the key of an on-device engine this
+ *                      build doesn't know tidied up ("En_US-amy-medium"), or a VITS pack
+ *                      it no longer ships. An empty alias's "was" line leaves it out
+ *                      (#299). (A Pocket or Kitten key is the voice's name, so a voice
+ *                      no longer offered still reads as one: "Aurelie".)
  */
 data class VoicePath(
     val source: String,

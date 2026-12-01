@@ -201,22 +201,25 @@ class AliasViewModel @Inject constructor(
 
     /**
      * The voice each alias had before start-up moved it onto one this
-     * install couldn't speak (#299), for [wasVoiceName].
+     * install couldn't speak (#299), for [wasVoiceName]; null until read.
      */
-    val retiredVoiceOrigins: StateFlow<Map<String, RetiredVoiceOrigin>> = settings.retiredVoiceOrigins
+    val retiredVoiceOrigins: StateFlow<Map<String, RetiredVoiceOrigin>?> = settings.retiredVoiceOrigins
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = emptyMap(),
+            initialValue = null,
         )
 
     /**
      * The voice an empty alias's "was" line names (#299): the one alias
      * [aliasId] had ([voiceTheAliasHad]), not a replacement start-up moved
-     * it onto that it never heard. Null when the build has no name for it
-     * ([VoicePath.nameKnown]): the line is left out rather than show an id.
+     * it onto that it never heard. Null, and the line left out, while
+     * [origins] hasn't been read yet (it would name the replacement for a
+     * moment) and when the build has no name for the voice
+     * ([VoicePath.nameKnown]) rather than show an id.
      */
-    fun wasVoiceName(aliasId: String?, voiceId: String, origins: Map<String, RetiredVoiceOrigin>): String? {
+    fun wasVoiceName(aliasId: String?, voiceId: String, origins: Map<String, RetiredVoiceOrigin>?): String? {
+        if (origins == null) return null
         val had = voiceTheAliasHad(aliasId, voiceId, origins)
         return voicePaths.resolve(had, had.substringBefore(':')).takeIf { it.nameKnown }?.voice
     }

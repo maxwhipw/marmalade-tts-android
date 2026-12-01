@@ -1403,6 +1403,8 @@ class AliasViewModelTest {
         assertEquals("Alpha", vm.wasVoiceName("a3", RetiredKokoro.voiceId("hf_alpha"), origins))
         // A voice this build has no name for: no "was" line rather than a tidied id.
         assertNull(vm.wasVoiceName("a4", "piper-v1:en_US-amy-medium", origins))
+        // Before the record is read: no line, rather than "was Estelle" for a moment.
+        assertNull(vm.wasVoiceName("a1", estelle, null))
     }
 
     private fun newViewModel(
