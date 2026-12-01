@@ -425,7 +425,7 @@ research into consented Chinese voices.
   1850s") or on a line of its own is now read the way people say it
   ("eighteen fifty", "sixteen hundred", "ten sixty-six"). Counts such as
   "1234 people" are read as numbers as before, and so is a count ending a
-  sentence after "of", "by" or "from" ("a total of 1250.", #306).
+  sentence after "of" ("a total of 1250.", #306).
 - **"$1999" is read as a price, not a year** (#192): English Pocket TTS read
   it as "nineteen ninety-nine dollars", which sounds like $19.99. An amount
   from 1900 to 2099 with a currency after it is now read as "one thousand

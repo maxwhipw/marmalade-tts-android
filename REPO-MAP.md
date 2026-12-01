@@ -2760,9 +2760,10 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   1914 to 1918"), a capitalised month, before or after an era, as a decade
   ("1850s") or alone on its line; a lowercase word after it that isn't a small
   word ("of 1234 people") leaves it to `number` unless it's a round hundred,
-  and so does a clause end ([.!?;:], not a comma) after "of"/"by"/"from" for
-  a 1000-1899 that isn't a round hundred or range end, unless a time word
-  comes before ("the summer of 1776."; #306 L8: "a total of 1250.").
+  and so does a clause end ([.!?;:], not a comma) after "of" for a 1000-1899
+  that isn't a round hundred or range end, unless a time word comes before
+  ("the summer of 1776."; #306 L8: "a total of 1250."); the other year words
+  read a year there ("finished by 1850.").
   1900-2099 with no year context still reach the engine as digits, which
   Pocket reads as a year. An amount of money isn't one (#192): `number`
   spells a 1900-2099 followed by a currency name (a scale word may come
