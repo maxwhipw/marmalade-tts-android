@@ -343,10 +343,11 @@ object EngineCatalog {
      * [POCKET_TTS_EN]'s v27 bundle and laid out the same way: the language's
      * flow LM (int8, symbolic cache), flow head, text conditioner, BOS and
      * SentencePiece tokenizer; English's `mimi_decoder` byte for byte (every
-     * codec tensor is identical across languages); English's `mimi_encoder`
-     * graph with the language's speaker projection; since #175 every shared
-     * voice's embedding through that encoder ([pocketArchive]; the #68 build
-     * had English Pocket's ten voice WAVs). bundle.json adds Kyutai's
+     * codec tensor is identical across languages); and the language's speaker
+     * projection (`speaker_proj.npy`), which turns the APK's shared voice
+     * latents into this language's voices (engines release v35, #203). Like
+     * English's, a v35 download carries no encoder and no voice
+     * ([pocketArchive]). bundle.json adds Kyutai's
      * `replace_characters` and `remove_semicolons` for the language. Tooling
      * and checks live on the build machine (REPO-MAP, "Pocket languages").
      *
@@ -382,8 +383,8 @@ object EngineCatalog {
      *    (CC BY 4.0; trained from scratch on AI4Bharat IndicVoices and
      *    Kathbath, Kyutai's frozen Mimi), re-exported from its safetensors
      *    with the #68 recipe: int8 `flow_lm_main` with a symbolic cache;
-     *    v27's `mimi_decoder` byte for byte (the codec is Kyutai's); v27's
-     *    `mimi_encoder` graph with Hindi's speaker projection. Its tokenizer
+     *    v27's `mimi_decoder` byte for byte (the codec is Kyutai's); Hindi's
+     *    speaker projection, and no encoder or voice (v35, #203). Its tokenizer
      *    has no punctuation and no digits, so [PocketLanguageText] spells
      *    numbers out and drops punctuation after chunking.
      *  - **Japanese**: takuma104's `takuma104/pocket-tts-ja-cc` at 6bfc869a

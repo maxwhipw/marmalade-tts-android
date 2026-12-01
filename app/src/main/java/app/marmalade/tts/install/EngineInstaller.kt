@@ -124,11 +124,6 @@ class InstallException(
 class InstallCancelledException : IOException("Install cancelled")
 
 /**
- * Abstraction over the HTTP fetch step. Production wires this to
- * `HttpURLConnection`; unit tests substitute a synchronous in-memory
- * fetcher so they don't need to stand up a real TCP server.
- */
-/**
  * Told after an install puts new files under an engine: its bundle or a voice
  * pack. Production drops the engine's
  * measured RTF ([app.marmalade.tts.data.SettingsRepository.clearEngineRtf]),
@@ -142,6 +137,11 @@ fun interface EngineFilesChanged {
     }
 }
 
+/**
+ * Abstraction over the HTTP fetch step. Production wires this to
+ * `HttpURLConnection`; unit tests substitute a synchronous in-memory
+ * fetcher so they don't need to stand up a real TCP server.
+ */
 fun interface HttpFetcher {
     /**
      * Open an input stream for [url]. Implementations are responsible for
@@ -320,10 +320,12 @@ object UrlHttpFetcher : HttpFetcher {
 //     │      │     └── stream bytes into ${scratchDir}/<relPath>
 //     │      └── delete archive.tmp
 //     │
-//     ├── atomic rename scratchDir → engineDir
+//     ├── write .install_meta.json into scratchDir
 //     │
-//     ├── verifyDescriptor() — confirms required files are present + non-zero
+//     ├── layout check of scratchDir — required files present + non-zero
 //     │     (does NOT re-hash; the archive sha256 already proved bytes are correct)
+//     │
+//     ├── swapIn: engineDir → engineDir.old, scratchDir → engineDir, delete .old
 //     │
 //     └── _state[name].value = Installed
 //
@@ -341,16 +343,16 @@ object UrlHttpFetcher : HttpFetcher {
 //   Voice packs (pack-based engines — VITS Marmalade) reuse the SAME
 //   pipeline, only with different paths and a different layout check:
 //
-//   EngineInstaller.installPack("uk-lada-x_low")
+//   EngineInstaller.installPack("zh-chaowen-medium")
 //     │
 //     ├── VoicePackCatalog.byId(packId) ──► VoicePack (carries EngineArchive)
 //     │
-//     ├── GET → sha256 → tar extract → atomic rename, all into
+//     ├── GET → sha256 → tar extract → swap in, all into
 //     │      engines/<engine>/packs/<packId>{.archive.tmp,.tmp,}
 //     │
 //     ├── verifyPackLayout() — model.onnx + model.onnx.json present
 //     │
-//     └── _state["pack:uk-lada-x_low"].value = Installed
+//     └── _state["pack:zh-chaowen-medium"].value = Installed
 //
 //   install("vits-marmalade-v1") forwards to installPack(defaultPackId), so
 //   the engine card's Install button installs the default language pack;
@@ -1030,8 +1032,8 @@ open class EngineInstaller @Inject constructor(
         //
         // A pre-existing finalDir (reinstall/update) is deliberately NOT
         // touched here: the currently-working engine must survive a failed
-        // download or extraction. It's deleted at the last moment, right
-        // before the atomic rename in step 7. The cost is transient double
+        // download or extraction. It's moved aside only at the last moment
+        // (step 7, [swapIn]) and deleted once the new one is in place. The cost is transient double
         // disk usage during an update (old engine + new scratch); the win is
         // that an aborted update on flaky wifi never leaves the user with no
         // engine at all.
@@ -1923,10 +1925,10 @@ open class EngineInstaller @Inject constructor(
      * its scratch dir before the swap, so a failed install never leaves a
      * stale meta file.
      *
-     * Failure to write is logged but non-fatal: the engine still works,
-     * the only consequence is that the next [verifyLayout] will see a
-     * missing meta and surface InstallState.Outdated until the user
-     * re-installs.
+     * Failure to write is logged but non-fatal: the engine still works, and
+     * the next [checkInstallMeta] finds no meta and stamps the current
+     * catalog's into it ([checkInstallMeta] has why), so it reads as current,
+     * while [installedBundles] reports its download as unknown until then.
      */
     private fun writeInstallMeta(dir: File, archive: EngineArchive) {
         val meta = org.json.JSONObject().apply {

@@ -25,7 +25,8 @@ are withheld, `mary` and `stephen` left in #269). Two sources carry
 - **VCTK Corpus** — `azelma`, `eponine`, `fantine` are derived from the
   **CSTR VCTK Corpus** (speakers p303, p262, p244), Centre for Speech
   Technology Research, University of Edinburgh. Licensed **CC-BY-4.0**.
-  Still in the Pocket bundle, but no longer offered as voices (2026-11-09).
+  In the v27–v34 Pocket bundles, never offered since 2026-11-09; the
+  shared voice set's bundles (#175) and 1.4.0 carry none of them.
   https://doi.org/10.7488/ds/2645
 - **Alba MacKenna** — the `alba` voice, released by Kyutai under
   **CC-BY-4.0** (`kyutai/tts-voices`, `alba-mackenna/`).

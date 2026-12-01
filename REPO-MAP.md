@@ -2441,11 +2441,13 @@ and `MarmaladeSynthService` is its foreground host. System TTS
 ### Install / download
 - `install/EngineCatalog.kt` — descriptors for installable engines
   (URL, sha256, archiveRoot, label, isRecommended). Single tarball
-  per engine (`.tar.bz2`).
+  per engine (`.tar.gz` since engines v29; the extractor still reads a
+  `.tar.bz2`, picked by magic bytes).
 - `install/EngineInstaller.kt` — HTTP download, sha256 verify,
-  tar.bz2 extract via Apache `commons-compress`, atomic rename. Per-
-  engine `StateFlow<InstallState>` (Idle / Downloading / Extracting /
-  Installed / Failed).
+  tar extract via Apache `commons-compress` (gzip through native zlib),
+  crash-safe swap. Per-target `StateFlow<InstallState>` (NotInstalled /
+  Downloading / Extracting / Installed / Outdated / Corrupt / Failed),
+  a pack's seeded from its own folder.
   - Refuses up front (`InstallFailure.NO_SPACE`) when free space can't
     hold the remaining download + unpacked size + margin; HTTP 404/410
     maps to `InstallFailure.NOT_AVAILABLE`. `InstallState.Failed.failure`
