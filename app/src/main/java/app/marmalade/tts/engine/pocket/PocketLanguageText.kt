@@ -321,7 +321,10 @@ internal object PocketNumbers {
      * "030 1234567" as "dreißig eine Million …").
      */
     private fun german(text: String): String {
-        var s = LETTER_DIGIT.replace(text, " ")
+        // "9.30 Uhr", the usual German way, as "9:30 Uhr", which the
+        // normalizer reads as a time ("neun.dreißig Uhr" before, #311 L12).
+        var s = GERMAN_DOT_TIME.replace(text, "$1:$2")
+        s = LETTER_DIGIT.replace(s, " ")
         s = MINUS.replace(s, "minus ")
         s = GERMAN_DIGIT_RUN.replace(s) { m ->
             m.value.filter { it in '0'..'9' }.map { GermanTextNormalizer.intToDe((it - '0').toLong()) }.joinToString(" ")
@@ -335,6 +338,8 @@ internal object PocketNumbers {
      * time or decimal ("01.02.", "09:05", "3,05", "2026-01-05"), nor an hour
      * before "Uhr".
      */
+    private val GERMAN_DOT_TIME = Regex("""(?<![0-9.,])([0-9]{1,2})\.([0-9]{2})(?=\s*Uhr(?!\p{L}))""")
+
     private val GERMAN_DIGIT_RUN =
         Regex("""(?<![0-9.,:]|[0-9][-/])(?:0[0-9]+(?:[ /-][0-9]+)*|[0-9]{10,})(?![0-9]|[.,:][0-9])(?!\s*Uhr)""")
 

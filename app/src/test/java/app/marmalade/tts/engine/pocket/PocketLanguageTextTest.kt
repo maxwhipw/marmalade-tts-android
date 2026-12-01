@@ -226,6 +226,15 @@ class PocketLanguageTextTest {
     }
 
     @Test
+    fun `German reads a dotted time before Uhr (#311 L12)`() {
+        // It read "um 9.30 Uhr" as "um neun.dreißig Uhr".
+        assertEquals("um neun Uhr dreißig", numbers("um 9.30 Uhr", "de"))
+        assertEquals("ab achtzehn Uhr.", numbers("ab 18.00 Uhr.", "de"))
+        // Without "Uhr" a dotted pair is a date or a number, as before.
+        assertEquals("am ersten Februar.", numbers("am 01.02.", "de"))
+    }
+
+    @Test
     fun `German splits digits from letters, as the other languages do (#306 M4)`() {
         // Digits stuck to letters reached the model as digits: noise.
         assertEquals("MP drei", numbers("MP3", "de"))

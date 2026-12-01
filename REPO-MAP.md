@@ -1915,8 +1915,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     comes before it, so "Python 3.12." stays a number; its golden vectors in
     `src/test/resources/german/fixtures.json` carry the new readings; Pocket
     German's own steps run first, in `PocketNumbers.german`, so the
-    normalizer and its vectors stay Kokoro German's: digits split from
-    letters, a minus read, and a zero-led run, a phone number's groups or a
+    normalizer and its vectors stay Kokoro German's: "9.30 Uhr" as
+    "9:30 Uhr" (#311 L12), digits split from letters, a minus read, and a zero-led run, a phone number's groups or a
     run over nine digits read digit by digit, #306), the
     others through ICU's `spellout`
     via `android.icu.text.MessageFormat` (RuleBasedNumberFormat is hidden
