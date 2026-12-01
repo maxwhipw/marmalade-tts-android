@@ -297,6 +297,45 @@ class NarratorSessionsTest {
         h.done()
     }
 
+    /**
+     * #309 L4: Play on an article paused by a permanent focus loss, while
+     * focus is still denied (the call goes on), stops it, as any failure does. It used to leave its buffered audio
+     * queued, its render running and its residency held, so the next Play
+     * heard the rest of the old buffer before the block started again.
+     */
+    @Test
+    fun `8e - play on a paused article while focus is denied drops its audio, the next play starts the block`() = runTest {
+        val h = harness()
+        h.open(article(3))
+        val id = h.narrator.articleId()!!
+        h.runUntil { h.firstHeard(id, 1) != null }
+        // A call takes focus for good: the article pauses in place and lets focus go.
+        h.narrator.onFocusChange(FocusChange.Loss)
+        h.settle()
+        assertEquals(Status.Paused(PausedBy.FocusLoss), h.article.status)
+        h.focus.grant = false
+        h.narrator.playArticle()
+        h.settle()
+        assertEquals(Status.Failed(FailureKind.FOCUS_DENIED), h.article.status)
+        val deniedAt = h.now()
+        assertTrue(
+            "the denied article's audio was left queued",
+            h.output.commands.any { (t, c) -> t >= deniedAt && c is OutputCommand.Flush && c.sessionId == id },
+        )
+        assertTrue("the denied article still holds its engine", h.residency.held.isEmpty())
+
+        h.run(5_000)
+        h.focus.grant = true
+        h.narrator.playArticle()
+        val playAt = h.now()
+        h.runUntil { h.firstHeard(id, 1, after = playAt) != null }
+        val epoch = h.narrator.articleEpoch()!!
+        val heard = h.heardStarts().filter { it.first >= playAt && it.second.sessionId == id }
+        assertTrue("old audio played after Play: $heard", heard.all { it.second.epoch == epoch })
+        assertEquals("Play didn't restart the block", ChunkTag(id, epoch, 1, 0), heard.first().second)
+        h.done()
+    }
+
     @Test
     fun `a permanent loss stops one-shots`() = runTest {
         val h = harness()

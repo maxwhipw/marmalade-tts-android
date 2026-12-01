@@ -243,7 +243,9 @@ class CloudApiEngine @Inject constructor(
             // Compressed payload (MP3). These models never stream, so
             // the whole body is already waiting — buffer, decode, emit
             // once. See CompressedAudioDecoder for why this is a seam.
-            val decoded = decoder.decode(stream.readBytes())
+            val bytes = stream.readBytes()
+            // Interruptible, so a Stop ends a decode that hangs (#309 L17).
+            val decoded = kotlinx.coroutines.runInterruptible { decoder.decode(bytes) }
             if (decoded.sampleRate != expectedRate) {
                 throw IOException(
                     "Cloud API decoded to unexpected rate: " +

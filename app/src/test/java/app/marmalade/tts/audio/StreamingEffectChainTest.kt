@@ -46,6 +46,26 @@ class StreamingEffectChainTest {
         return out.toShortArray()
     }
 
+    /**
+     * #309 L16: a filter set above the voice's Nyquist frequency (the editor's
+     * Lowpass slider reaches 12 kHz; VITS voices run at 16 and 22.05 kHz) was
+     * unstable: a burst, then NaN. At exactly half the rate its poles sat on
+     * the unit circle. The factories clamp to 0.45 × the sample rate.
+     */
+    @Test
+    fun `filters above Nyquist stay stable`() {
+        for (rate in listOf(16_000, 22_050, 24_000)) {
+            val pcm = ShortArray(rate * 2) { i -> (1000.0 * sin(2.0 * PI * 220.0 * i / rate)).toInt().toShort() }
+            for (block in listOf(EffectBlock.Lowpass(12_000f), EffectBlock.Highpass(12_000f), EffectBlock.Mid(12_000f, 6f), EffectBlock.Lowpass(rate / 2f))) {
+                val chain = StreamingEffectChain(listOf(block), rate)
+                val out = chain.process(pcm) + chain.flush()
+                val peak = out.maxOf { abs(it.toInt()) }
+                assertTrue("$block at $rate Hz peaked at $peak", peak <= 2_000)
+                assertTrue("$block at $rate Hz went silent (NaN)", block is EffectBlock.Highpass || out.takeLast(rate / 10).any { it != 0.toShort() })
+            }
+        }
+    }
+
     @Test
     fun `cave chunked equals whole`() {
         val pcm = signal(20_000)

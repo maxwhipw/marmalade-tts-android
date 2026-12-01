@@ -52,6 +52,12 @@ object CpuClusterDetector {
     private const val MIN_THREADS_WITHOUT_PRIME = 2
 
     /**
+     * A `cpuinfo_max_freq` below this (100 MHz, in kHz) is a placeholder, not a
+     * CPU: no phone core tops out that low, and emulators report 0 or 2.
+     */
+    internal const val MIN_REAL_FREQ_KHZ = 100_000L
+
+    /**
      * Returns the intra-op thread count for this device: its performance
      * cores, without a lone prime core ([threadsFor]). Always at least 1;
      * capped at 8 since ORT gains diminish past that on consumer hardware.
@@ -96,11 +102,17 @@ object CpuClusterDetector {
      * dropping it would halve the threads, while two threads with one on a
      * little core still beat one. A single-tier device uses all its cores
      * but one. Null when [clusters] is empty (sysfs unreadable).
+     *
+     * A cluster reporting a placeholder frequency ([MIN_REAL_FREQ_KHZ]) is
+     * left out of the tiers (#309 L19): read as the slowest tier, it made
+     * every real cluster "fast". When all of them do (the emulator's `dummy`
+     * driver), the device counts as single-tier.
      */
     fun threadsFor(clusters: List<Cluster>): Int? {
         if (clusters.isEmpty()) return null
-        val minFreq = clusters.minOf { it.maxFreqKhz }
-        val perf = clusters.filter { it.maxFreqKhz > minFreq }
+        val known = clusters.filter { it.maxFreqKhz >= MIN_REAL_FREQ_KHZ }
+        val minFreq = known.minOfOrNull { it.maxFreqKhz }
+        val perf = if (minFreq == null) emptyList() else known.filter { it.maxFreqKhz > minFreq }
         if (perf.isEmpty()) {
             // Single-tier device (old Snapdragon 4xx etc.): all cores but one,
             // leaving a core for the OS scheduler.

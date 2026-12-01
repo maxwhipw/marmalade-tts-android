@@ -382,6 +382,22 @@ pack is held back too (#307).
   test build speaks with its engine's default voice.
 
 ### Fixed
+- **TalkBack keeps talking while the reader has an article playing or paused
+  on the same Pocket TTS voice** (#309). While the reader's article was
+  paused, or had read far enough ahead, the screen reader on the same engine
+  said nothing until the article went on, and updating or removing that
+  engine hung. Now the article and the screen reader take turns, a sentence
+  or two at a time.
+- **Unplugging headphones or losing a Bluetooth headset pauses the read**
+  (#309). It used to carry on aloud through the phone's speaker.
+- **Budget phones whose cores all run at one speed are no longer rated
+  faster than a Pixel 6a** (#309), such as phones with a Snapdragon 450. On
+  them Pocket TTS could stutter mid-sentence, because Marmalade didn't split
+  speech into sentence-sized pieces where they needed it.
+- **Play during a phone call no longer leaves the article's old audio
+  queued** (#309). The reader couldn't play then, but the next Play, after the
+  call, first played what was left of the old buffer and then jumped back. It
+  now starts the paragraph again right away.
 - **Dutch text is read by the Dutch voice** (#311). With automatic language
   on, the reader, shared text and system text-to-speech didn't know Dutch:
   Dutch text went to an English voice, or, when German Pocket TTS was

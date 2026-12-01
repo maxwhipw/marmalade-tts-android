@@ -167,6 +167,20 @@ private interface BlockProcessor {
     fun flush(): FloatArray = FloatArray(0)
 }
 
+/** Collects a block's output samples in a growable [FloatArray], without boxing each one. */
+private class FloatSink {
+    private var buf = FloatArray(256)
+    private var len = 0
+
+    fun add(samples: FloatArray) {
+        if (len + samples.size > buf.size) buf = buf.copyOf(maxOf(len + samples.size, buf.size * 2))
+        System.arraycopy(samples, 0, buf, len, samples.size)
+        len += samples.size
+    }
+
+    fun toFloatArray(): FloatArray = buf.copyOf(len)
+}
+
 // ── Biquad (RBJ cookbook) — shared by Bandpass + shelf EQ ─────────────────────
 
 private class Biquad(
@@ -191,8 +205,17 @@ private class Biquad(
     companion object {
         private const val Q = 0.70710678f // Butterworth
 
+        /**
+         * [hz] kept below Nyquist (#309 L16): at or above half the rate the
+         * filter's poles leave the unit circle and it blows up (a burst, then
+         * NaN). The editor's Lowpass reaches 12 kHz; VITS voices run at 16 kHz.
+         */
+        private fun belowNyquist(hz: Float, sr: Int): Float = hz.coerceIn(1f, NYQUIST_FRACTION * sr)
+
+        private const val NYQUIST_FRACTION = 0.45f
+
         fun lowPass(cutoffHz: Float, sr: Int): Biquad {
-            val w0 = 2.0 * PI * cutoffHz / sr
+            val w0 = 2.0 * PI * belowNyquist(cutoffHz, sr) / sr
             val cosw = cos(w0); val alpha = sin(w0) / (2.0 * Q)
             val a0 = 1 + alpha
             return Biquad(
@@ -205,7 +228,7 @@ private class Biquad(
         }
 
         fun highPass(cutoffHz: Float, sr: Int): Biquad {
-            val w0 = 2.0 * PI * cutoffHz / sr
+            val w0 = 2.0 * PI * belowNyquist(cutoffHz, sr) / sr
             val cosw = cos(w0); val alpha = sin(w0) / (2.0 * Q)
             val a0 = 1 + alpha
             return Biquad(
@@ -220,7 +243,7 @@ private class Biquad(
         // RBJ peaking EQ: a bell boost/cut of [dbGain] centered at [f0], width [q].
         fun peaking(f0: Float, dbGain: Float, q: Float, sr: Int): Biquad {
             val a = 10.0.pow(dbGain / 40.0)
-            val w0 = 2.0 * PI * f0 / sr
+            val w0 = 2.0 * PI * belowNyquist(f0, sr) / sr
             val cosw = cos(w0); val alpha = sin(w0) / (2.0 * q)
             val a0 = 1 + alpha / a
             return Biquad(
@@ -527,7 +550,7 @@ private class TempoProcessor(factor: Float) : BlockProcessor {
     }
 
     private fun runFrames(): FloatArray {
-        val emitted = ArrayList<Float>()
+        val emitted = FloatSink()
         // A frame runs once all input it could pick is here (its search reach
         // included), never sooner: that keeps chunked == whole.
         while (readPos.toInt() + w + (if (continuation < 0) 0 else TOL) <= inLen) {
@@ -546,7 +569,7 @@ private class TempoProcessor(factor: Float) : BlockProcessor {
             synth += hs
             // Output below `synth` is finalized — no future frame (placed at
             // ≥ synth) touches it. Emit + left-shift the accumulators.
-            for (s in normalize(0, synth)) emitted.add(s)
+            emitted.add(normalize(0, synth))
             shiftAcc(synth)
             accLen -= synth
             synth = 0
@@ -827,7 +850,7 @@ private class MonotoneProcessor(targetHz: Float, private val sr: Int) : BlockPro
      * window.
      */
     private fun advance(): FloatArray {
-        val emitted = ArrayList<Float>()
+        val emitted = FloatSink()
         while (true) {
             val hopBefore = nextHop
             val markBefore = nextMarkPos
@@ -921,7 +944,7 @@ private class MonotoneProcessor(targetHz: Float, private val sr: Int) : BlockPro
 
     // ── 3. Synthesis ────────────────────────────────────────────────────────
 
-    private fun runSynthesis(emitted: ArrayList<Float>) {
+    private fun runSynthesis(emitted: FloatSink) {
         while (marks.isNotEmpty()) {
             // Drop marks the cursor has moved past — the head is then the
             // nearest one, which needs its successor present to be sure.
@@ -940,7 +963,7 @@ private class MonotoneProcessor(targetHz: Float, private val sr: Int) : BlockPro
             // output below that is finalized. Emit and left-shift.
             val finalized = (outPos.toLong() - maxHalf - accBase).toInt()
             if (finalized > 0) {
-                for (s in normalize(finalized)) emitted.add(s)
+                emitted.add(normalize(finalized))
                 shiftAcc(finalized)
             }
         }

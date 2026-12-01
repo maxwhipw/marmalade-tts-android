@@ -600,7 +600,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     least two other fast cores remain (`CpuClusterDetector.threadsFor`; a
     1 + 1 + 6 Snapdragon 765G keeps it, or it would drop to one thread);
     apps can't read `/dev/cpuset` (SELinux), so the rule is general, not a
-    lookup.
+    lookup. A policy with a placeholder `cpuinfo_max_freq` (under 100 MHz)
+    is left out of the tiers (#309 L19); a single-tier phone still gets all
+    cores but one (unmeasured on such a phone).
   - **Threads are always auto (#157)**: every engine takes its count from
     `engine/EngineThreads.forLoad`, which logs `intra-op threads N (auto)`
     (or `(debug knob)`) under the engine's tag at load. There is no user
@@ -1837,11 +1839,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   - **Streamed render** (`streamChunks`, "E"): frames go to the decoder in
     slices while the AR loop runs; by default the decoder runs on its own
     coroutine (`pocket.stream=inline` decodes on the AR thread). The decoder's
-    job queue holds 2 slices (`DECODE_QUEUE`), so when the Narrator's
-    read-ahead permit closes the AR loop stops too: past it the engine renders
-    at most `ENGINE_AHEAD_CHUNKS` (8, now counting slices) + 4 slices, about
-    30 s or 6 sentences of long text on the 6a (an unlimited queue rendered
-    the whole segment). Slices are
+    job queue holds 2 slices (`DECODE_QUEUE`). When the Narrator's read-ahead
+    permit closes, the render finishes the mini-chunk it is on and stops at the
+    next chunk boundary, without the synth lock (`LockedRender`, #309 H1: it
+    used to park in its flow's send holding the lock). Slices are
     cut by deadline (`PocketSliceClock`): the first at 6 frames, each later
     one when waiting one more frame would let playback run dry (min 4 frames,
     max the exact batch). Fixed doubling slices (6/12/24/46) stalled in 13
@@ -2266,7 +2267,8 @@ and `MarmaladeSynthService` is its foreground host. System TTS
 - `playback/RenderPlanner.kt` — pure "what to render next": ~60 s ahead for
   on-device voices (also while paused), cloud only this segment + the next.
   `NarratorConfig(todaysDepthOnly = true)` depth-limits every voice — how
-  C1–C3 must run until G (Pocket holds its lock for a whole utterance). The
+  C1–C3 must run until G (Pocket held its lock for a whole utterance until
+  #309 H1). The
   60 s cap applies to depth-limited voices too, so one huge segment (a long
   share with no blank lines) never renders whole into the heap.
 - `playback/AudioOutput.kt` — the writer port: stream items (Begin/Write/End)
@@ -2592,7 +2594,9 @@ and `MarmaladeSynthService` is its foreground host. System TTS
 - `perf/DeviceCapability.kt` — the probe, `DeviceCapability(settings)`: a
   Tier-1 CPU score from sysfs (null, "no signal", when no policy reports a
   real `cpuinfo_max_freq`: under 100 MHz counts as none, since the x86_64
-  emulator's `dummy` driver reports 2 kHz, #77), plus Tier 2, **read only**:
+  emulator's `dummy` driver reports 2 kHz, #77; a single-tier phone counts at
+  most 2 cores, #309 M8, or a Snapdragon 450's 8 little cores outscored the
+  6a), plus Tier 2, **read only**:
   the Kitten benchmark RTF a 1.3.x install stored
   (`SettingsRepository.kittenRtfMeasurement`, ignored if older than
   `MEASURED_SINCE_MILLIS`). Nothing measures since #235 removed Kitten, but
@@ -3823,10 +3827,10 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
 
 - **A synthesis can queue on an engine's synth lock behind a `release()`
   (#142).** It passed the loaded check (`env != null`) before the release
-  began, so clearing fields in another order can't help. Pocket
-  holds `synthLock` for the whole utterance and take it through
-  `withLockLoaded` (`engine/LoadedLock.kt`), which rechecks `env` under the
-  lock and loads again if a release ran meanwhile. The developer twin
+  began, so clearing fields in another order can't help. Pocket takes
+  `synthLock` through `LockedRender.lockLoaded` (`engine/LockedRender.kt`),
+  which rechecks `env` under the lock and loads again if a release ran
+  meanwhile. The developer twin
   (gone since #241) NPE'd on `bundle!!`; Pocket's old `.emb` read threw inside
   a catch-all that deleted the voice's `.emb`. VITS takes the lock per ORT call and
   read fields with `?: error(...)` (VITS's captured pack hits ORT's own
@@ -3835,6 +3839,28 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   `ShadowOrtEnvironment` (Robolectric, `instrumentedPackages =
   ["ai.onnxruntime"]`) skips ORT's native static init, and an
   `OrtEnvironment` allocated without its constructor stands in as `env`.
+
+- **A Pocket render never waits on its consumer holding `synthLock` (#309
+  H1).** It used to send into its flow under the lock, so while the reader's
+  read-ahead permit was closed or the article paused, the render parked there
+  holding it: TalkBack on the same engine went silent and `release()` (an
+  update's swap, an uninstall) hung until the article resumed. Now its audio
+  goes through `LockedRender` (`engine/LockedRender.kt`): `put` never
+  suspends, and a forwarder outside the lock does the sends. Between two
+  mini-chunks the render lets go of the lock if the forwarder is parked on
+  the consumer or anyone waits for the lock (`SynthLock` counts waiters), once
+  the decoder has finished the chunk; it takes it back when the consumer has
+  taken everything, so it renders at most about one mini-chunk past what was
+  accepted. Uncontended and keeping up, it keeps the lock and its
+  decode/AR overlap across chunks. Safe because each mini-chunk starts from
+  fresh flow_lm and mimi state (the EQ and limiter are the request's own).
+  On taking the lock back it fails if the engine was released meanwhile
+  (`releases` counter), re-sets `noiseStd`, and restarts its horizon if
+  another render ran. Two renders on one engine (the reader and TalkBack)
+  therefore take turns by mini-chunk; the debug `pocket.seed` knob is only
+  bit-exact without such interleaving. Logcat: `StreamPerf` `pocket
+  hand-over before chunk=N backedUp=…`. `LockedRenderTest` covers it; the
+  wiring needs a device (no ORT on the JVM).
 
 - **Never call `TtsEngine.release()` on an engine that may be reading.**
   VITS checks `env` per chunk and Pocket aborts, so a release between
@@ -3864,6 +3890,14 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   the lock-screen player freezes on what it showed when Lockdown was tapped,
   ignoring later notification updates and session metadata (Android 16
   emulator, 2026-11-04).
+
+- **Headphones unplugged pause the read (#309 M3).** `service/NoisyWatch`
+  registers an `ACTION_AUDIO_BECOMING_NOISY` receiver while
+  `ServiceUi.wakeLock` says something is buffering or playing, and calls
+  `narrator.pause()` (the one-shot on air, else the article). The receiver is
+  exported like `LockScreenWatch`'s (a protected broadcast, so only the system
+  can send it). adb can't send it (SecurityException), so the 6a check is the
+  registration in `dumpsys activity broadcasts` while a read plays.
 
 - **Low memory overrides keep-loaded only on a critical signal (#128).**
   Under pressure `EngineResidency` ignores Persistent keepalive and releases
@@ -4005,10 +4039,15 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   (cancelled)`). Without it the abandoned chunk ran to completion under
   synthLock and the service's synth mutex, and a reader tap paid for it.
   A new ORT engine should route its runs through it too, consuming and
-  closing the `Result` inside the block. Pocket doesn't use it: its AR
-  steps are short with an `ensureActive` between them, but a cancelled
-  render still waits for a decoder slice in flight (up to ~1 s for a
-  46-frame slice on a 6a) before releasing `synthLock`.
+  closing the `Result` inside the block. Pocket's decoder runs go through it
+  since #309 L1 (`PocketEngine.abortableRun`): a cancelled render used to
+  wait for a decoder slice in flight (up to ~1 s for a 46-frame slice on a
+  6a) before releasing `synthLock`. Its results are handed to a
+  `PocketStateCarry`, so `abortableRun` closes one itself when the job was
+  cancelled just after its run finished. Pocket's AR runs (flow_lm_main,
+  flow_lm_flow, the text conditioner) stay plain: the wrapper costs
+  ~0.3-0.6 ms a run on the 6a, 10-20% of the 3 ms flow step every frame,
+  and the AR loop checks for cancellation between frames anyway.
 - **User `speed` is a time-stretch, not a model parameter**: Pocket's
   ONNX graphs are autoregressive with no speed input, and Kitten's and
   Kokoro's `speed` tensors saturated (~1.85x for both 2.5x and 3.0x) while
