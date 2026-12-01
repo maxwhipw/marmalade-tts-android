@@ -75,7 +75,9 @@ Pixel 6a, from the R8 build, and exits non-zero on any failure (no audio,
 implausible length, silence, or an error/exception logged by the app's
 process; for Pocket French and Portuguese also a short opening sentence
 that didn't come as its own piece, #195/#196, read from the app's `pieces:`
-line). It drives the app through the public `TextToSpeech` API from a
+line), or on any advertised voice no release may offer (an unexpected
+engine, a hidden language's, an unreleased VITS pack's or a withheld one,
+#305 L18). It drives the app through the public `TextToSpeech` API from a
 test-only probe APK (`scripts/release-smoke/probe/`, built by the SDK's
 build tools outside Gradle), so R8's renaming doesn't matter and no
 debug-only hook is needed. The rc package's engine bundles are installed

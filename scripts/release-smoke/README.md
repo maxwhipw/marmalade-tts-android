@@ -67,7 +67,13 @@ device shows: JNI, missing assets, classes R8 stripped.
    that calls `setSpeechRate` gets its own rate: the speed stage does.) If the app's process dies or restarts during a row, that row
    fails at once and the run carries on. An expected engine that the phone
    doesn't advertise is a FAIL row, not a skip. Cloud voices are skipped
-   (network + key).
+   (network + key). Every voice the app advertises is also checked, whatever
+   `--engines` speaks (#305 L18): one of an engine outside the expected and
+   skipped ones (a developer engine, a hidden language's, a grace-period
+   Kitten or Kokoro left on the phone), of a hidden language
+   (`HiddenLanguages.kt`), of an unreleased VITS pack (the Ukrainian pack,
+   #307) or withheld (`VoiceLibraryData.withheld`; `--allow-withheld` waives
+   this one) counts as a failure.
 7. Runs the speed stage (below).
 8. Prints a pass/fail table per stage and exits 1 on any failure (2 on a
    setup error). Results (`table.md`, `speed-table.md`, `results.json`, the

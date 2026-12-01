@@ -34,6 +34,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import bundles
+import hidden_languages  # noqa: E402 (scripts/ is on the path via bundles)
 import pieces
 import routing
 import speed
@@ -363,6 +364,27 @@ def pick_rows(voices: list[tuple[str, str]], all_voices: bool) -> list[Row]:
         seen.add(key)
         rows.append(Row(engine=engine, locale=locale, voice=name))
     return rows
+
+
+def advertised_problems(voices: list[str], expected: list[str], skipped: set[str], hidden: set[str],
+                        packs: dict[str, str], released_vits: list[str], withheld: set[str]) -> list[str]:
+    """Voices the app advertises to system TTS that no release may (#305 L18): an engine outside
+    [expected] ∪ [skipped] (a developer engine, a hidden language's, a grace-period Kitten or Kokoro
+    left on the phone), a [hidden] language's voice (hidden_languages.hides_voice), a VITS voice
+    whose pack isn't released (#307: the Ukrainian pack), or a voice the app withholds ([withheld],
+    bundles.app_withheld). One line per voice; empty when the list is clean."""
+    out = []
+    for voice in sorted(voices):
+        engine, _, key = voice.partition(":")
+        if engine not in expected and engine not in skipped:
+            out.append(f"{voice}: engine {engine} isn't one a release offers")
+        elif hidden_languages.hides_voice(voice, hidden, packs):
+            out.append(f"{voice}: a hidden language's voice (HiddenLanguages.kt)")
+        elif engine == VITS_ENGINE and key.split("#")[0] not in released_vits:
+            out.append(f"{voice}: its VITS pack isn't released")
+        elif key in withheld:
+            out.append(f"{voice}: withheld (VoiceLibraryData.withheld)")
+    return out
 
 
 def app_exceptions(phone: Phone, pkg: str, since: str, pids: set[str], allow: list[re.Pattern]) -> list[str]:
@@ -739,10 +761,18 @@ def main() -> int:
         return bundles.label(installed, bundles.key(engine, voice, VITS_ENGINE))
 
     voices = [tuple(v.split(",", 1)) for v in listed.get("voices", "").split(";") if "," in v]
+    # #305 L18: what the app advertises at all, whatever --engines speaks. --allow-withheld waives withheld voices only.
+    offered_wrongly = advertised_problems([name for name, _ in voices], EXPECTED_ENGINES, set(SKIPPED_ENGINES),
+                                          hidden_languages.codes(REPO), hidden_languages.pack_languages(REPO),
+                                          speed.released_vits_packs(REPO),
+                                          set() if a.allow_withheld else bundles.app_withheld(REPO))
+    for line in offered_wrongly:
+        print(f"ADVERTISED, BUT NO RELEASE MAY: {line}", file=sys.stderr)
     stamp = time.strftime("%Y-%m-%d %H:%M")
     results: dict = {"build": build, "serial": serial, "speech_rate": rate,
-                     "bundles": {n: asdict(b) for n, b in installed.items()}, "not_catalog": outdated}
-    failed = 0
+                     "bundles": {n: asdict(b) for n, b in installed.items()}, "not_catalog": outdated,
+                     "advertised_wrongly": offered_wrongly}
+    failed = len(offered_wrongly)
 
     if a.stage in ("all", "smoke"):
         rows = [r for r in pick_rows(voices, a.all_voices) if r.engine in engines]
@@ -797,7 +827,7 @@ def main() -> int:
     (out / "results.json").write_text(json.dumps(results, indent=2, ensure_ascii=False))
     print(f"\nresults: {out}")
     if failed:
-        print(f"GATE FAILED: {failed} row(s)", file=sys.stderr)
+        print(f"GATE FAILED: {failed} row(s) or wrongly advertised voice(s)", file=sys.stderr)
         return 1
     print("GATE PASSED")
     return 0

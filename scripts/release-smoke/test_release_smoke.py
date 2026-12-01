@@ -93,5 +93,55 @@ class EnginesTest(unittest.TestCase):
         self.assertEqual(smoke.DEFAULT_VOICE, "pocket-tts-en-v2026_04:alba")  # #269; Mary before
 
 
+class AdvertisedTest(unittest.TestCase):
+    """#305 L18: every advertised voice is checked, not only the engines under test."""
+
+    EXPECTED = ["pocket-tts-en-v2026_04", "pocket-tts-de-v2026_04"]
+    PACKS = {"uk-ukrainian_tts-medium": "uk", "zh-chaowen-medium": "zh", "en-jenny-medium": "en"}
+
+    def problems(self, *voices, expected=None, released=(), withheld=frozenset({"jenny", "siwis"})):
+        return smoke.advertised_problems(list(voices), expected or self.EXPECTED, {"cloud-api-v1"}, {"hi", "zh"},
+                                         self.PACKS, list(released), set(withheld))
+
+    def test_a_release_s_voices_pass(self):
+        self.assertEqual([], self.problems("pocket-tts-en-v2026_04:alba", "pocket-tts-de-v2026_04:eva",
+                                           "cloud-api-v1:openai#nova"))
+
+    def test_an_unexpected_engine_fails(self):
+        out = self.problems("pocket-tts-en-v2026_04:alba", "kokoro-direct-v1_0:ff_siwis", "pocket-tts-dev:alba")
+        self.assertEqual(2, len(out))
+        self.assertIn("kokoro-direct-v1_0", out[0])
+        self.assertIn("pocket-tts-dev", out[1])
+
+    def test_the_ukrainian_pack_fails(self):
+        # #307 takes it out of every build: advertised while VITS has no released pack (an unexpected engine) ...
+        self.assertEqual(1, len(self.problems(f"{smoke.VITS_ENGINE}:uk-ukrainian_tts-medium#0")))
+        # ... and while another pack is released, so VITS is expected.
+        out = self.problems(f"{smoke.VITS_ENGINE}:uk-ukrainian_tts-medium#1", f"{smoke.VITS_ENGINE}:en-jenny-medium#0",
+                            expected=[*self.EXPECTED, smoke.VITS_ENGINE], released=["en-jenny-medium"],
+                            withheld=set())
+        self.assertEqual([f"{smoke.VITS_ENGINE}:uk-ukrainian_tts-medium#1: its VITS pack isn't released"], out)
+
+    def test_a_hidden_language_s_voice_fails(self):
+        out = self.problems(f"{smoke.VITS_ENGINE}:zh-chaowen-medium#0",
+                            expected=[*self.EXPECTED, smoke.VITS_ENGINE], released=["zh-chaowen-medium"])
+        self.assertEqual(1, len(out))
+        self.assertIn("hidden language", out[0])
+        # A hidden Pocket language is expected nowhere, so it fails as an engine whichever way it's caught.
+        self.assertEqual(1, len(self.problems("pocket-tts-hi-v2026_11:rasa", expected=[*self.EXPECTED, "pocket-tts-hi-v2026_11"])))
+
+    def test_a_withheld_voice_fails(self):
+        out = self.problems("pocket-tts-en-v2026_04:jenny", "pocket-tts-en-v2026_04:alba")
+        self.assertEqual(["pocket-tts-en-v2026_04:jenny: withheld (VoiceLibraryData.withheld)"], out)
+
+    def test_main_s_inputs_read_from_this_checkout(self):
+        # Shapes only: which voices are withheld and which packs exist are data-curator's and #307's to change.
+        packs = smoke.hidden_languages.pack_languages(smoke.REPO)
+        self.assertTrue(packs and all(len(lang) == 2 for lang in packs.values()))
+        self.assertTrue(set(smoke.speed.released_vits_packs(smoke.REPO)) <= set(packs))
+        withheld = smoke.bundles.app_withheld(smoke.REPO)
+        self.assertTrue(withheld and all(":" not in k for k in withheld))
+
+
 if __name__ == "__main__":
     unittest.main()
