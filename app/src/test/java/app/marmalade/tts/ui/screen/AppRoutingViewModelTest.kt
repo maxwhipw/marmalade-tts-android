@@ -86,6 +86,28 @@ class AppRoutingViewModelTest {
         )
     }
 
+    /** #294: an alias whose voice can't speak takes no new apps; the ones routed there can still go. */
+    @Test
+    fun aRemoveOnlySheet_letsRoutedAppsGoButTakesNoNewOnes() = runTest {
+        val dao = FakeAppAliasMappingDao(listOf(mapping("com.moon.reader", "narrator")))
+        val vm = newViewModel(
+            dao = dao,
+            roster = listOf(installed("com.moon.reader", "Moon+ Reader"), installed("com.bible.study", "Bible Study")),
+        )
+        vm.mappings.first { it.isNotEmpty() }
+
+        vm.openSheet("narrator", "narrator", removeOnly = true)
+        vm.toggle("com.bible.study") // refused: not routed here
+        assertEquals(setOf("com.moon.reader"), vm.sheetState.value.selected)
+        vm.toggle("com.moon.reader") // untick: allowed
+        vm.toggle("com.moon.reader") // and back
+        vm.toggle("com.moon.reader")
+        vm.saveRouting()
+
+        assertTrue(dao.upserted.isEmpty())
+        assertEquals(emptyList<String>(), dao.getAll().first().map { it.packageName })
+    }
+
     // -- Saving ---------------------------------------------------------------
 
     @Test

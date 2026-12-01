@@ -324,7 +324,11 @@ fun AliasScreen(
                             voicePath = viewModel.voicePathFor(alias),
                             routedApps = mappings.filter { it.aliasId == alias.id },
                             onOpenEditor = { viewModel.openEditor(alias) },
-                            onOpenRouting = { routingViewModel.openSheet(alias.id, alias.name) },
+                            // An alias that can't speak takes no new apps (#294): its
+                            // sheet only lets the apps already routed there go.
+                            onOpenRouting = {
+                                routingViewModel.openSheet(alias.id, alias.name, removeOnly = alias.id in emptyVoices)
+                            },
                             empty = emptyVoices[alias.id],
                             onPickVoice = {
                                 viewModel.openEditor(alias)
@@ -584,14 +588,19 @@ private fun AliasCardBody(
                 MetaChip(text = effectName)
             }
         }
-        Spacer(Modifier.height(10.dp))
-        RoutingStrip(
-            aliasName = alias.name,
-            routedApps = routedApps,
-            isPrimary = isPrimary,
-            onClick = onOpenRouting,
-            modifier = Modifier.padding(horizontal = 12.dp),
-        )
+        // An alias that can't speak doesn't invite routing (#294): no new app
+        // may be routed to a silent alias. Apps already routed there still show,
+        // and their sheet only lets them go.
+        if (empty == null || routedApps.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            RoutingStrip(
+                aliasName = alias.name,
+                routedApps = routedApps,
+                isPrimary = isPrimary,
+                onClick = onOpenRouting,
+                modifier = Modifier.padding(horizontal = 12.dp),
+            )
+        }
     }
 }
 

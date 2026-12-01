@@ -189,7 +189,8 @@ fun AppRoutingSheet(
                             // the same app could appear "selectable" from two
                             // aliases and the last save won. Un-route it there
                             // first — the row names where to go.
-                            enabled = owner == null,
+                            // An alias that can't speak takes no new apps (#294).
+                            enabled = owner == null && (!state.removeOnly || app.packageName in state.routedOnOpen),
                             onToggle = { onToggle(app.packageName) },
                         )
                     }

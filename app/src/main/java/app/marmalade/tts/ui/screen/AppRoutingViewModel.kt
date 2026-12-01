@@ -149,6 +149,14 @@ data class RoutingSheetState(
     val aliasName: String = "",
     val selected: Set<String> = emptySet(),
     val query: String = "",
+    /**
+     * Only the apps already routed here may be unticked; none can be added
+     * (#294: the alias's voice can't speak, and no new app may be routed to
+     * a silent alias).
+     */
+    val removeOnly: Boolean = false,
+    /** The apps routed here when the sheet opened: what [removeOnly] lets the user untick. */
+    val routedOnOpen: Set<String> = emptySet(),
 )
 
 /**
@@ -221,16 +229,19 @@ class AppRoutingViewModel @Inject constructor(
      * clean up mappings they made while subscribed, and it puts the paywall at
      * the moment of intent rather than on the door.
      */
-    fun openSheet(aliasId: String, aliasName: String) {
+    fun openSheet(aliasId: String, aliasName: String, removeOnly: Boolean = false) {
         loadInstalledApps()
+        val routed = mappings.value
+            .filter { it.aliasId == aliasId }
+            .map { it.packageName }
+            .toSet()
         _sheetState.value = RoutingSheetState(
             isOpen = true,
             aliasId = aliasId,
             aliasName = aliasName,
-            selected = mappings.value
-                .filter { it.aliasId == aliasId }
-                .map { it.packageName }
-                .toSet(),
+            selected = routed,
+            removeOnly = removeOnly,
+            routedOnOpen = routed,
         )
     }
 
@@ -242,9 +253,10 @@ class AppRoutingViewModel @Inject constructor(
         _sheetState.value = _sheetState.value.copy(query = query)
     }
 
-    /** Tick or untick [packageName]. */
+    /** Tick or untick [packageName]; a [RoutingSheetState.removeOnly] sheet ticks only what it opened with. */
     fun toggle(packageName: String) {
         val state = _sheetState.value
+        if (state.removeOnly && packageName !in state.routedOnOpen) return
         _sheetState.value =
             if (packageName in state.selected) {
                 state.copy(selected = state.selected - packageName)
