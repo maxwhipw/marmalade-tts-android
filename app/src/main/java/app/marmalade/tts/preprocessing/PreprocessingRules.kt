@@ -463,7 +463,11 @@ object PreprocessingRules {
     // The cost: "in 2020 dollars" (prices of that year) reads as a count too.
     // Nor is a number with a thousands comma ("1,999 people", "2,000").
 
-    private val numberRegex = Regex("\\b$INT_GROUPED(?:\\.\\d+)?\\b")
+    // \p{Nd} and lookarounds, not \d and \b: the phone's ICU \d and \b
+    // know every script's digits ("１.５"), the JVM's only ASCII, so this
+    // keeps tests and phones alike (#306 L9).
+    private val numberRegex =
+        Regex("(?<![\\p{L}\\p{N}_])(?:\\p{Nd}{1,3}(?:,\\p{Nd}{3})+|\\p{Nd}+)(?:\\.\\p{Nd}+)?(?![\\p{L}\\p{N}_])")
     private val currencyNameAfter = Regex(
         "\\s+(?:(?:thousand|million|billion|trillion)\\s+)?" +
             "(?:dollars?|pounds?|euros?|yen|cents?|penny|pennies|units)\\b",
@@ -482,7 +486,7 @@ object PreprocessingRules {
                     val frac = parts[1]
                     val wholeWords = spellCardinal(whole)
                     val fracWords = frac.map { digit ->
-                        spellCardinal((digit - '0').toLong())
+                        spellCardinal(digit.digitToInt().toLong())
                     }.joinToString(" ")
                     "$wholeWords point $fracWords"
                 } else {
@@ -535,6 +539,18 @@ object PreprocessingRules {
     // people", "in 1201 cases"). A round hundred reads the same either way
     // ("fifteen hundred people"), so only the others are checked.
     private val wordAfterRegex = Regex("^\\s+([a-z]+)\\b")
+
+    // Where a clause ends right after the number, "of" gives no evidence: "a
+    // total of 1250." is a count (#306 L8), "the summer of 1776." a year. So
+    // after "of" a 1000-1899 that isn't a round hundred or a range end is a
+    // year there only after a time word ("summer of", "March of", "the end
+    // of"); a comma doesn't end the clause. The other year words ("by", "from",
+    // "in" …) keep reading a year there ("finished by 1850."). 1900-2099 needs
+    // no check: the number rule leaves it as digits anyway.
+    private val clauseEndRegex = Regex("^\\s*(?:[.!?;:]|$)")
+    private val TIME_WORDS: Set<String> = MONTH_NAMES.lowercase().split('|').toSet() + setOf(
+        "spring", "summer", "autumn", "fall", "winter", "year", "years", "class", "end", "start", "beginning", "middle",
+    )
     private val WORDS_AFTER_A_YEAR = setOf(
         "a", "an", "the", "and", "or", "but", "so", "to", "at", "on", "in", "of", "for", "from", "by", "with",
         "as", "when", "while", "where", "after", "before", "until", "till", "since", "during", "through",
@@ -570,8 +586,15 @@ object PreprocessingRules {
         val decades = out
         out = yearAfterWordRegex.replace(decades) { m ->
             val last = (m.groupValues[4].ifEmpty { m.groupValues[2] }).toLong()
-            val next = wordAfterRegex.find(decades.substring(m.range.last + 1))?.groupValues?.get(1)
+            val after = decades.substring(m.range.last + 1)
+            val next = wordAfterRegex.find(after)?.groupValues?.get(1)
             if (last % 100L != 0L && next != null && next !in WORDS_AFTER_A_YEAR) return@replace m.value
+            if (last % 100L != 0L && last < 1900L && m.groupValues[4].isEmpty() &&
+                m.groupValues[1].trim().equals("of", ignoreCase = true) && clauseEndRegex.containsMatchIn(after) &&
+                decades.substring(0, m.range.first).trimEnd().takeLastWhile { it.isLetter() }.lowercase() !in TIME_WORDS
+            ) {
+                return@replace m.value
+            }
             val first = m.groupValues[1] + spellYear(m.groupValues[2].toLong())
             if (m.groupValues[4].isEmpty()) first
             else first + m.groupValues[3] + spellYear(m.groupValues[4].toLong())

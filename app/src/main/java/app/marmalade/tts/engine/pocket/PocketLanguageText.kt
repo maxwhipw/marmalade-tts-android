@@ -221,6 +221,13 @@ internal object PocketNumbers {
         Regex("""(?<![0-9.,])([0-9]{1,2})(?:[:.]([0-9]{2})|h([0-9]{2}))(?![0-9]|[.,][0-9]|\p{L})(?:\s?uur(?!\p{L}))?""")
     private val GROUP_TAIL = Regex("""[0-9][. \u00A0\u202F][0-9]{3}$""")
     private val LETTER_DIGIT = Regex("""(?<=\p{L})(?=[0-9])|(?<=[0-9])(?=\p{L})""")
+    /**
+     * A minus sign or hyphen before a number, not after a letter or another
+     * number: "-5", "(−3,5)", but not "COVID-19" or "10-20". Read as the
+     * language's word ([Words.minus]); German's hyphen becomes a space
+     * ([PocketSymbols]), so "-5 °C" read "fünf Grad" (#306 M2).
+     */
+    private val MINUS = Regex("""(?<![\p{L}0-9.,])[-−](?=[0-9])""")
     private val INTEGER = Regex("""[0-9]+""")
 
     private val INDICATOR = Regex("""(?<![0-9])([0-9]+)\.?([ºª])""")
@@ -285,10 +292,36 @@ internal object PocketNumbers {
     )
 
     fun expand(text: String, language: String): String = when {
-        language == "de" -> GermanTextNormalizer.normalize(text)
+        language == "de" -> german(text)
         !text.any { it in '0'..'9' } -> text
         else -> WORDS[language]?.let { expandWith(text, language, it) } ?: text
     }
+
+    /**
+     * German goes through [GermanTextNormalizer], after the steps the other
+     * languages' [expandWith] has and it lacks (#306): digits against letters
+     * split off ("MP3", "5G", which reached the model as digits), a minus
+     * read, and a zero-led run, a run longer than nine digits, or a phone
+     * number's groups read digit by digit (it read "007" as "sieben",
+     * "030 1234567" as "dreißig eine Million …").
+     */
+    private fun german(text: String): String {
+        var s = LETTER_DIGIT.replace(text, " ")
+        s = MINUS.replace(s, "minus ")
+        s = GERMAN_DIGIT_RUN.replace(s) { m ->
+            m.value.filter { it in '0'..'9' }.map { GermanTextNormalizer.intToDe((it - '0').toLong()) }.joinToString(" ")
+        }
+        return GermanTextNormalizer.normalize(s)
+    }
+
+    /**
+     * A zero-led run with any groups after it ("007", "01067", "030 1234567",
+     * "0171/123456"), or a run of ten or more digits. Not part of a date,
+     * time or decimal ("01.02.", "09:05", "3,05", "2026-01-05"), nor an hour
+     * before "Uhr".
+     */
+    private val GERMAN_DIGIT_RUN =
+        Regex("""(?<![0-9.,:]|[0-9][-/])(?:0[0-9]+(?:[ /-][0-9]+)*|[0-9]{10,})(?![0-9]|[.,:][0-9])(?!\s*Uhr)""")
 
     /**
      * Only the dates and prices of [expand], for an espeak voice (#102):
@@ -324,11 +357,12 @@ internal object PocketNumbers {
         }
         // "MP3", "A4", "2x": a digit run against letters is its own word.
         s = LETTER_DIGIT.replace(s, " ")
+        s = MINUS.replace(s, w.minus + " ")
         s = prices(s, language, w)
         s = p.degree.replace(s) { m ->
-            val n = m.groupValues[2]
+            val n = m.groupValues[1]
             val amount = if (n == "1") w.degree.one else number(n, w, spell) + " " + w.degree.many
-            (if (m.groupValues[1].isEmpty()) "" else w.minus + " ") + amount + if (m.groupValues[3] == "F") " Fahrenheit" else ""
+            amount + if (m.groupValues[2] == "F") " Fahrenheit" else ""
         }
         s = p.percent.replace(s) { m -> number(m.groupValues[1], w, spell) + " " + w.percent }
         s = p.number.replace(s) { m -> number(m.value, w, spell) }
@@ -450,7 +484,8 @@ internal object PocketNumbers {
             percent = Regex("$start($num)$end\\s?%"),
             moneyAfter = Regex("$start($num)$end\\s?$currency"),
             moneyBefore = Regex("$currency\\s?($num)$end"),
-            degree = Regex("""(?<![0-9.,\p{L}-])([-−])?""" + "($num)$end" + """\s?°\s?([CF](?!\p{L}))?"""),
+            // Its minus is read by [MINUS] first.
+            degree = Regex("""(?<![0-9.,\p{L}-])""" + "($num)$end" + """\s?°\s?([CF](?!\p{L}))?"""),
         )
     }
 

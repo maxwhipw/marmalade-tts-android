@@ -1,5 +1,6 @@
 package app.marmalade.tts.lang
 
+import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.RetiredKitten
 import app.marmalade.tts.data.VitsVoiceCatalog
@@ -18,7 +19,8 @@ import org.junit.Test
  * — a fake detector would only pin the fake.
  *
  * Kitten's cases (an auto-detected language phonemized by espeak on its
- * English voice, accented) went with it and espeak in #235.
+ * English voice, accented) are back for 1.4.0's screen-reader grace period
+ * (#266, #306 L10).
  */
 class UtteranceLanguageTest {
 
@@ -58,14 +60,13 @@ class UtteranceLanguageTest {
         assertEquals("de", UtteranceLanguage.resolve(route, pocket, mary, "de", english))
     }
 
-    // -- no engine phonemizes through espeak (#235) --------------------------
+    // -- only the grace period's Kitten phonemizes through espeak (#235, #266) --
 
     @Test
-    fun noEngineHasAnEspeakToPointAnywhere() {
+    fun noOtherEngineHasAnEspeakToPointAnywhere() {
         // A leftover sentinel clears to the engine's own language rather than
-        // naming one it can't act on. Kitten's id included: a stale alias that
-        // still names it routes to English Pocket.
-        val engines = EngineRegistry.ENGINE_NAMES + RetiredKitten.ENGINE
+        // naming one it can't act on.
+        val engines = EngineRegistry.ENGINE_NAMES - KittenDirectVoiceCatalog.ENGINE
         for (engine in engines) {
             for (language in listOf("en", "es", "de", "bg", "ja", null)) {
                 assertNull("$engine/$language", UtteranceLanguage.espeakFor(engine, "$engine:voice", language))
@@ -77,6 +78,25 @@ class UtteranceLanguageTest {
                 )
             }
         }
+    }
+
+    /**
+     * #306 L10: 1.3.4 phonemized an auto Kitten alias's text in its detected
+     * language (accented, Max 2026-08-08: "better than nothing"); 1.4.0's
+     * restored Kitten (#266) read it all with English rules.
+     */
+    @Test
+    fun aKeptKittenAliasOnAutoReadsTheDetectedLanguage() {
+        val kitten = KittenDirectVoiceCatalog.ENGINE
+        val bella = KittenDirectVoiceCatalog.voiceId("Bella")
+        assertEquals(RetiredKitten.ENGINE, kitten)
+        assertEquals("es", UtteranceLanguage.resolve(route, kitten, bella, LangDetector.AUTO, spanish))
+        assertEquals("en-us", UtteranceLanguage.resolve(route, kitten, bella, LangDetector.AUTO, english))
+        assertEquals("fr-fr", UtteranceLanguage.espeakFor(kitten, bella, "fr"))
+        // A null column stays English, as in 1.3.4.
+        assertNull(UtteranceLanguage.resolve(route, kitten, bella, null, spanish))
+        // Its headings share its paragraphs' speed record.
+        assertEquals("en-us", UtteranceLanguage.renderLanguage(kitten, bella, null))
     }
 
     // -- renderLanguage: what a measured render speed is kept per (#54) -------

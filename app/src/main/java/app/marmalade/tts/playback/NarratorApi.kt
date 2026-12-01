@@ -347,7 +347,16 @@ fun interface HostPort {
 }
 
 interface ResidencyPort {
-    fun beginSynth(engine: String)
+    /** A synthesis on [engine] starts, so no sweep releases it. Never blocks: the loop thread calls it. */
+    fun markSynth(engine: String)
+
+    /**
+     * Returns once [engine] isn't being released, which can take seconds (a
+     * release waits for a load in progress). The render job calls it, off the
+     * loop thread, before it touches the engine (#306 M8).
+     */
+    fun awaitRelease(engine: String)
+
     fun endSynth(engine: String)
 }
 

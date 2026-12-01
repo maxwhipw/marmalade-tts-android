@@ -72,6 +72,18 @@ class NarratorOutputTest {
     }
 
     @Test
+    fun `the render job, not the loop, waits for its engine's release (#306 M8)`() = runTest {
+        val h = harness()
+        h.open(article(1))
+        h.runUntil(what = "finished") { h.article.status == Status.Finished }
+        // FakeResidency checks each wait comes after the loop's mark.
+        assertEquals(listOf(NarratorHarness.ENGINE), h.residency.begins)
+        assertTrue("no render job waited on its engine", h.residency.awaited.isNotEmpty())
+        assertTrue(h.residency.awaited.all { it == NarratorHarness.ENGINE })
+        h.done()
+    }
+
+    @Test
     fun `a voice sample plays as is - no engine, no residency, no marking, no latency sample (#204)`() = runTest {
         val h = harness()
         h.oneShotVoices = { voice(sample = "voice-samples/pocket-tts-en-v2026_04/alba.opus") }

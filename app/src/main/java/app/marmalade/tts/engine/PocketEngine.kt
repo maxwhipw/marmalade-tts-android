@@ -144,7 +144,7 @@ open class PocketEngine(
     override val maxInputChars: Int = Int.MAX_VALUE
 
     /**
-     * Pocket's five ONNX graphs are autoregressive and expose no speed
+     * Pocket's four ONNX graphs are autoregressive and expose no speed
      * input — nothing in the pipeline can change the rate. The services
      * time-stretch the output instead; see [TtsEngine.supportsNativeSpeed].
      */
@@ -593,7 +593,7 @@ open class PocketEngine(
      * load (which the user already waits for once per process).
      *
      * What we warm up:
-     *   - the default voice's embedding ([embeddingForVoice]; it encodes only for a WAV-only voice)
+     *   - the default voice's embedding ([embeddingForVoice]: its shared latent × the speaker projection)
      *   - text_conditioner + flow_lm_main + flow_lm_flow (via 2 AR steps)
      *   - mimi_decoder (via [runMimiDecoder])
      *
@@ -934,7 +934,7 @@ open class PocketEngine(
         loadWaitMs: Long,
         /** Per mini-chunk: the ms of silence that follow it, an alias's pause (#96). */
         pauseAfter: List<Int>,
-        /** The voice's output gain, linear ([PocketPcm.gainFor], #228). */
+        /** The voice's output gain, linear ([PocketPcm.gainDbFor], #228). */
         gain: Float,
         /** The voice's high shelf ([PocketVoiceEq], #237), or null. */
         shelf: PocketShelf?,
@@ -2052,7 +2052,7 @@ open class PocketEngine(
 
         /**
          * Files that exist in every Pocket bundle regardless of variant.
-         * The 5 ONNX filenames are variant-specific (declared in bundle.json's
+         * The four ONNX filenames are variant-specific (declared in bundle.json's
          * `onnx_files` block) and checked separately in [isInstalled].
          */
         private val REQUIRED_NON_ONNX_FILES = listOf(

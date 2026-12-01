@@ -125,7 +125,9 @@ class LanguageRoute internal constructor(
 
     /**
      * The running language of one utterance read fragment by fragment: each
-     * fragment's language becomes the next one's prior.
+     * fragment's language becomes the next one's prior. The CLI's form, used
+     * only by the eval (LangRouteEvalTest); the Narrator judges each segment
+     * under the whole text's language instead.
      */
     inner class Utterance(private val home: String) {
         private var ctx = home

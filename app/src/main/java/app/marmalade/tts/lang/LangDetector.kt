@@ -85,7 +85,10 @@ class LangDetector(
      * Language of [text], or null when the guess would be noise.
      *
      * One of `en es fr it pt de ja zh hi`, i.e. the languages a Marmalade
-     * voice speaks.
+     * voice speaks. No route calls it since #134 ([LanguageRoute] decides
+     * from [script] and [costs]): it stays as the detector's own test
+     * surface (LangDetectorTest, the CLI's mirror) and the eval's "before"
+     * (LangRouteEvalTest), as does [trigramDetect].
      */
     fun detect(text: String): String? = when (val s = script(text)) {
         HAN -> systemCjk

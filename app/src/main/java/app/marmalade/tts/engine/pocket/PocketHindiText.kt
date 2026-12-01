@@ -66,6 +66,8 @@ internal object PocketHindiText {
         }
         s = MONEY_BEFORE.replace(s) { m -> money(m.groupValues[2], m.groupValues[1]) }
         s = MONEY_AFTER.replace(s) { m -> money(m.groupValues[1], m.groupValues[2]) }
+        // A minus before a number; the hyphen itself goes in [forModel] (#306 M2).
+        s = MINUS.replace(s, "माइनस ")
         s = PERCENT.replace(s) { m -> number(m.groupValues[1]) + " प्रतिशत" }
         s = NUMBER.replace(s) { m -> number(m.value) }
         return s
@@ -132,6 +134,8 @@ internal object PocketHindiText {
 
     /** Indian grouping (1,00,000), Western (100,000) or none, with an optional decimal part. */
     private const val NUM = """(?:[0-9]{1,3}(?:,[0-9]{2,3})+|[0-9]+)(?:\.[0-9]+)?"""
+    /** A minus sign or hyphen before a number, not after a letter or another number ("10-11-2026" is a date). */
+    private val MINUS = Regex("""(?<![\p{L}\p{M}0-9.,])[-−](?=[0-9])""")
     private val NUMBER = Regex("""(?<![0-9.,])$NUM(?![0-9])""")
     private val PERCENT = Regex("""(?<![0-9.,])($NUM)\s?%""")
     private val MONEY_BEFORE = Regex("""(₹|Rs\.?|रु\.?|\$|€|£)\s?($NUM)(?![0-9])""")

@@ -354,6 +354,14 @@ class PreprocessorTest {
     }
 
     @Test
+    fun number_otherScriptDigits() {
+        // #306 L9: the decimal part did `digit - '0'`, so a full-width "１.５"
+        // (which the phone's ICU \d matches) read "one point <garbage>".
+        assertEquals("one point five", only("number", "\uFF11.\uFF15"))
+        assertEquals("forty-two", only("number", "\u0664\u0662"))
+    }
+
+    @Test
     fun number_thousandsSeparatorIsOneNumber() {
         // Regression (CLI df81d25): "1,234" used to split on the comma into
         // three fragments ("one,two hundred and thirty-four"). INT_GROUPED

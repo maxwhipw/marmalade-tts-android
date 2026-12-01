@@ -437,7 +437,11 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   limited to the removed `expressiveness` parameter. They are in
   `EngineRegistry` (dispatch, wrapped by `GraceWarning`) but in no
   `EngineCatalog`, picker, recommender or download list
-  (`probeInstalledVoiceAssets` walks the catalog only).
+  (`probeInstalledVoiceAssets` walks the catalog only). They're `warmable`,
+  but `EngineWarmup` loads one only while a kept voice is on it
+  (`protectedEngines(read(..))`; undecided = none, #306 L1): the warm-up at
+  1.4.0's first start would otherwise load Kokoro for a user the decision
+  then doesn't keep, whose files start-up deletes.
   - **Decision**: `MarmaladeTtsApplication`, on 1.4.0's first start, after
     Kitten Mini moves onto Kitten and before any retirement or deletion:
     `ScreenReaderGrace.updateAtStart` keeps the Kitten/Kokoro voices an
@@ -1909,7 +1913,11 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     on purpose since #138: "am vierzehnten März" after am/vom/zum/den…, and
     a yearless "28.02." as a date when a part is zero-padded or a date word
     comes before it, so "Python 3.12." stays a number; its golden vectors in
-    `src/test/resources/german/fixtures.json` carry the new readings), the
+    `src/test/resources/german/fixtures.json` carry the new readings; Pocket
+    German's own steps run first, in `PocketNumbers.german`, so the
+    normalizer and its vectors stay Kokoro German's: digits split from
+    letters, a minus read, and a zero-led run, a phone number's groups or a
+    run over nine digits read digit by digit, #306), the
     others through ICU's `spellout`
     via `android.icu.text.MessageFormat` (RuleBasedNumberFormat is hidden
     from the compile SDK; ordinals and gendered cardinals through named
@@ -1920,7 +1928,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     "24/7", "1/2" and a rating "8/10" stay numbers, #138),
     clock times (10.30 in it/nl/es, 18 h 30 in French), ordinals (1er, 2ª,
     3e), prices with cents, temperatures, decimals with grouped thousands
-    (1.234,56) and percent; then upstream `prepare_text_prompt`'s character
+    (1.234,56) and percent, and a minus before a number (not after a letter
+    or a digit: "COVID-19", "10-20"; `MINUS`, all six and Hindi, #306); then upstream `prepare_text_prompt`'s character
     rewrites; then
     `PocketSymbols`: none of the six tokenizers has `% € $ £ ° + & @` (German
     not even `-`), so each becomes a word instead of an unknown token. English
@@ -2750,7 +2759,11 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   out as a year after a year word ("in", "of", "since" …, with a range: "from
   1914 to 1918"), a capitalised month, before or after an era, as a decade
   ("1850s") or alone on its line; a lowercase word after it that isn't a small
-  word ("of 1234 people") leaves it to `number` unless it's a round hundred.
+  word ("of 1234 people") leaves it to `number` unless it's a round hundred,
+  and so does a clause end ([.!?;:], not a comma) after "of" for a 1000-1899
+  that isn't a round hundred or range end, unless a time word comes before
+  ("the summer of 1776."; #306 L8: "a total of 1250."); the other year words
+  read a year there ("finished by 1850.").
   1900-2099 with no year context still reach the engine as digits, which
   Pocket reads as a year. An amount of money isn't one (#192): `number`
   spells a 1900-2099 followed by a currency name (a scale word may come
@@ -2884,8 +2897,12 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   voiceId + speed + effectId + phonemizationLanguage + expressiveness).
   `phonemizationLanguage` is **vestigial since #235** (only Kitten acted on
   it): the editor saves null and shows a disabled "English (US)" field for
-  English-only engines; the column, the `TtsEngine` param and
-  `UtteranceLanguage.espeakFor` (always null) await a follow-up removal.
+  English-only engines. In 1.4.0 the screen-reader grace period's Kitten
+  acts on it again (#266): `UtteranceLanguage.espeakFor` and
+  `renderLanguage` have their 1.3.4 Kitten branch back (#306 L10), so a kept
+  Kitten alias on auto reads the detected language, accented, and
+  `UtteranceLanguage.resolve` detects only for Kitten. The column, the
+  `TtsEngine` param and `espeakFor` await removal with the grace period (1.4.1).
   `fallbackAliasId` holds another alias's **id** (not a FK; the editor
   writes ids since v1.1.0). `expressiveness` (v12, #36) is **unused since
   #232**: it held the alias editor's Expressiveness slider (Pocket's
@@ -3697,12 +3714,18 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   "English"** on its card (Pocket Dutch did, #68). `EngineLanguageNamesTest`
   fails until every catalog language has a name and a flag.
 
-- **`EngineResidency.beginSynth` can block (#119).** The sweep marks an
-  engine `evicting` in the same locked section where it decides the engine
-  is idle, and `beginSynth` waits until that release finishes, so a new
-  synthesis never runs into a release (`PocketEngine.release()` aborts a
-  running synthesis). The wait lasts as long as that release (closing the
-  engine's sessions, after any warmup or benchmark holding its locks).
+- **`EngineResidency.awaitRelease` (and `beginSynth`, which calls it) can
+  block (#119).** The sweep marks an engine `evicting` in the same locked
+  section where it decides the engine is idle, and `awaitRelease` waits until
+  that release finishes, so a new synthesis never runs into a release
+  (`PocketEngine.release()` aborts a running synthesis). The wait lasts as
+  long as that release (closing the engine's sessions, after any load, warmup
+  or benchmark holding its locks): seconds. So the Narrator splits it (#306
+  M8): its loop only `markSynth`s (never blocks; from then on no sweep
+  releases the engine), and the render job calls `awaitRelease` on the work
+  dispatcher before it touches the engine, so Stop, Pause and focus changes
+  never queue behind a release. System TTS calls the blocking `beginSynth`
+  on its binder thread.
 
 - **A synthesis can queue on an engine's synth lock behind a `release()`
   (#142).** It passed the loaded check (`env != null`) before the release

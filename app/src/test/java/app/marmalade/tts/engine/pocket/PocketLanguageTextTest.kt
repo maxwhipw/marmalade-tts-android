@@ -143,6 +143,25 @@ class PocketLanguageTextTest {
     }
 
     @Test
+    fun `a minus before a number is read as the language's word (#306 M2)`() {
+        fun prepare(text: String, language: String) = PocketLanguageText.prepare(text, language, emptyMap())
+        // German's hyphen became a space, so "-5 °C" read "fünf Grad".
+        assertEquals("Morgen minus fünf Grad.", prepare("Morgen -5 °C.", "de"))
+        assertEquals("minus drei Komma fünf", numbers("\u22123,5", "de"))
+        assertEquals("Il fait moins cinq.", numbers("Il fait -5.", "fr"))
+        assertEquals("menos doce", numbers("-12", "es"))
+        assertEquals("menos doze", numbers("-12", "pt"))
+        assertEquals("meno dodici", numbers("-12", "it"))
+        assertEquals("min twaalf", numbers("-12", "nl"))
+        assertEquals("moins cinq euros", numbers("-5 €", "fr"))
+        assertEquals("minus fünf Euro", numbers("-5 €", "de"))
+        // A hyphen after a letter or between numbers is no minus.
+        assertEquals("COVID neunzehn", prepare("COVID-19", "de"))
+        assertEquals("Seiten zehn zwanzig", prepare("Seiten 10-20", "de"))
+        assertEquals("pages dix-vingt", numbers("pages 10-20", "fr"))
+    }
+
+    @Test
     fun `symbols the tokenizers lack become words`() {
         fun prepare(text: String, language: String) = PocketLanguageText.prepare(text, language, emptyMap())
         assertEquals("cincuenta por ciento", prepare("50 %", "es"))
@@ -172,6 +191,30 @@ class PocketLanguageTextTest {
     fun `phone numbers and zero-led strings read digit by digit`() {
         assertEquals("cero seis uno dos tres cuatro cinco seis siete ocho", numbers("0612345678", "es"))
         assertEquals("zéro zéro sept", numbers("007", "fr"))
+    }
+
+    @Test
+    fun `German reads phone numbers and zero-led strings digit by digit (#306 M3)`() {
+        // It read "007" as "sieben" and "01067" as "tausendsiebenundsechzig".
+        assertEquals("null null sieben", numbers("007", "de"))
+        assertEquals("PLZ null eins null sechs sieben Dresden", numbers("PLZ 01067 Dresden", "de"))
+        assertEquals("null drei null eins zwei drei vier fünf sechs sieben", numbers("030 1234567", "de"))
+        assertEquals("null eins sieben eins eins zwei drei", numbers("0171/123", "de"))
+        assertEquals("eins zwei drei vier fünf sechs sieben acht neun null", numbers("1234567890", "de"))
+        // Still numbers: a padded date, a decimal, a time, an hour before "Uhr".
+        assertEquals("am ersten Februar.", numbers("am 01.02.", "de"))
+        assertEquals("null Komma fünf", numbers("0,5", "de"))
+        assertEquals("neun Uhr fünf", numbers("09:05", "de"))
+        assertEquals("um acht Uhr", numbers("um 08 Uhr", "de"))
+    }
+
+    @Test
+    fun `German splits digits from letters, as the other languages do (#306 M4)`() {
+        // Digits stuck to letters reached the model as digits: noise.
+        assertEquals("MP drei", numbers("MP3", "de"))
+        assertEquals("A vier", numbers("A4", "de"))
+        assertEquals("fünf G", numbers("5G", "de"))
+        assertEquals("zehn km", numbers("10km", "de"))
     }
 
     @Test

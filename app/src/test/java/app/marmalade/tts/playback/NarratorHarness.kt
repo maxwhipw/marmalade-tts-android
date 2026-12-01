@@ -238,9 +238,17 @@ class FakeResidency : ResidencyPort {
     val held = HashMap<String, Int>()
     val begins = ArrayList<String>()
 
-    override fun beginSynth(engine: String) {
+    /** Engines a render job waited on before rendering (#306 M8). */
+    val awaited = ArrayList<String>()
+
+    override fun markSynth(engine: String) {
         begins += engine
         held[engine] = (held[engine] ?: 0) + 1
+    }
+
+    override fun awaitRelease(engine: String) {
+        check((held[engine] ?: 0) > 0) { "awaitRelease before markSynth for $engine" }
+        awaited += engine
     }
 
     override fun endSynth(engine: String) {

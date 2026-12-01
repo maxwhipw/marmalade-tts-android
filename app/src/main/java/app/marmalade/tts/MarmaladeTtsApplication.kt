@@ -142,7 +142,10 @@ class MarmaladeTtsApplication : Application() {
     /** Critically low on memory: release idle engines, even under "Keep engine loaded: Always" (#128). */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        residency.get().onTrimMemory(level)
+        // Level first: the first get() builds the residency, the engine
+        // registry and every engine, on the main thread, for routine levels
+        // like UI_HIDDEN too (#306 L3).
+        if (app.marmalade.tts.service.EngineResidency.isMemoryPressure(level)) residency.get().onTrimMemory(level)
     }
 
     /**

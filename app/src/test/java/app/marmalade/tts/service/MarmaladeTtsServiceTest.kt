@@ -1853,6 +1853,25 @@ class MarmaladeTtsServiceTest {
         assertEquals(0, callback.events.count { it == FakeSynthesisCallback.Event.Done })
     }
 
+    /**
+     * #306 L7: the fallback got the failed voice's text rules, so a cloud
+     * voice's English time rule wrote "nine thirty" for a fallback whose
+     * engine has it off (a German Pocket fallback read "nine thirty Uhr").
+     */
+    @Test
+    fun onSynthesizeText_fallbackVoiceGetsItsOwnEnginesTextRules() {
+        fakeSettings.rulesByEngine[CloudApiVoiceCatalog.ENGINE] = setOf("time")
+        fakeSettings.rulesByEngine[PocketVoiceCatalog.ENGINE] = emptySet()
+        val cloud = installCloudPrimaryWithPocketFallback()
+        cloud.synthesizeException = IllegalStateException("network down")
+        fakeEngine.nextPcm = ShortArray(1024) { 0 }
+
+        service.onSynthesizeText(SynthesisRequest("Meet at 9:30", Bundle()), FakeSynthesisCallback())
+
+        val text = fakeEngine.calls.single().first
+        assertTrue(text, "9:30" in text && "nine" !in text)
+    }
+
     /** A cloud primary (24 kHz, like Pocket, so the fallback may speak) with a Pocket fallback; returns the cloud fake. */
     private fun installCloudPrimaryWithPocketFallback(): FakeCloudEngine {
         val cloud = installCloudVoices("bf_alice")
@@ -2503,7 +2522,11 @@ internal class FakePreprocessSettings(
     initialRules: Set<String> = EngineProfiles.defaultsFor(PocketVoiceCatalog.ENGINE),
 ) : SettingsRepository(NoOpPreferencesDataStoreForService) {
     private val rules = MutableStateFlow(initialRules)
-    override fun enabledRules(engineName: String): Flow<Set<String>> = rules
+
+    /** An engine's own rule set, where a test gives one; every other engine gets [rules]. */
+    val rulesByEngine = HashMap<String, Set<String>>()
+    override fun enabledRules(engineName: String): Flow<Set<String>> =
+        rulesByEngine[engineName]?.let { MutableStateFlow(it) } ?: rules
     override suspend fun setEnabledRules(engineName: String, rules: Set<String>) {
         this.rules.value = rules
     }

@@ -725,7 +725,7 @@ class MarmaladeTtsService : TextToSpeechService() {
             // what makes a cloud voice safe to set as the system engine: a
             // dead network otherwise means silence, which for a screen
             // reader is the worst outcome available.
-            if (speakFallback(callback, rawText, params, activeSampleRate, enabled, e)) {
+            if (speakFallback(callback, rawText, params, activeSampleRate, e)) {
                 if (noticeAfter != null) speechNotices(null, voiceInstalled, SpeechNotices.FellBack(noticeAfter, params.fallbackAlias!!))
                 return
             }
@@ -771,7 +771,6 @@ class MarmaladeTtsService : TextToSpeechService() {
         rawText: String,
         params: SynthParams,
         activeSampleRate: Int,
-        enabled: Set<String>,
         cause: Exception,
     ): Boolean {
         val fallbackVoiceId = params.fallbackVoiceId ?: return false
@@ -790,6 +789,17 @@ class MarmaladeTtsService : TextToSpeechService() {
             return false
         }
         Log.w(TAG, "synthesis failed (${cause.message}); falling back to $fallbackVoiceId")
+        // The fallback's own engine's rules, not the failed voice's (#306 L7):
+        // a cloud voice's English time rule made "9:30 Uhr" "nine thirty Uhr"
+        // for a German Pocket fallback.
+        val fallbackRules = EngineProfiles.forUtterance(
+            fallbackEngine,
+            fallbackVoiceId,
+            rulesCache[fallbackEngine]
+                ?: runBlocking { settings.enabledRules(fallbackEngine).first() }
+                    .also { rulesCache[fallbackEngine] = it },
+            params.phonemizationLanguage,
+        )
         return try {
             residency.beginSynth(fallbackEngine)
             runBlocking {
@@ -800,7 +810,7 @@ class MarmaladeTtsService : TextToSpeechService() {
                         rawText,
                         fallbackEngine,
                         params.copy(voiceId = fallbackVoiceId, fallbackVoiceId = null),
-                        enabled,
+                        fallbackRules,
                         activeSampleRate,
                     )
                 } finally {
