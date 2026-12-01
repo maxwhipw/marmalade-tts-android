@@ -60,7 +60,8 @@ this one is the rule. Voice curation rulings (consent, clearance, which voices s
   `gradle/`, and the release workflow. F-Droid verifies our signed APK
   against its own rebuild. For 1.4.0 the espeak submodule, the CMake build
   and `generateEspeakData` are back exactly as v1.3.4 had them (#266;
-  `git diff v1.3.4` is empty for them): don't change them. A fresh
+  `git diff v1.3.4` shows only one reworded comment in the
+  `generateEspeakData` block): don't change them. A fresh
   worktree's submodule clone can fail on the shared config's stale path:
   clone it from the main checkout's `.git/modules/third_party/espeak-ng`
   (`git -c protocol.file.allow=always -c submodule.third_party/espeak-ng.url=<that dir> submodule update --init third_party/espeak-ng`).
