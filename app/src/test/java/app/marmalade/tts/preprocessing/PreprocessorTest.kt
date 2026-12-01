@@ -261,6 +261,23 @@ class PreprocessorTest {
     }
 
     @Test
+    fun currency_abbreviatedScale() {
+        // #311 M4: "$1.5B" read "one dollar and fifty cents B".
+        assertEquals("Startup raises 1.5 billion dollars", only("currency", "Startup raises \$1.5B"))
+        assertEquals("50 million dollars", only("currency", "\$50M"))
+        assertEquals("10 thousand dollars a year", only("currency", "\$10k a year"))
+        assertEquals("2 billion pounds", only("currency", "£2bn"))
+        assertEquals("3 million euros", only("currency", "€3mn"))
+        assertEquals("1.2 trillion dollars", only("currency", "\$1.2T"))
+        assertEquals(
+            "one point five billion dollars",
+            preprocessor.apply("\$1.5B", setOf("currency", "number")),
+        )
+        // Only a whole token: "$5Mbps" keeps its letters.
+        assertEquals("5 dollars Mbps", only("currency", "\$5Mbps"))
+    }
+
+    @Test
     fun currency_overflowingAmountIsLeftUnchanged() {
         // >19 digits overflows Long. Must pass through untouched instead
         // of throwing NumberFormatException out of the synthesis pipeline

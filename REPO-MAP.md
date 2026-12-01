@@ -2745,7 +2745,8 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   goes in both apps and both copies. The html rule strips only tag-shaped text
   (`<!--…-->|<[/!?]?[A-Za-z][^<>]*>`), and the currency rule reads a
   one-digit fraction as tenths and keeps a following scale word ("$1.5
-  billion" → "1.5 billion dollars") (#121); the CLI's
+  billion" → "1.5 billion dollars") (#121), or its abbreviation glued on
+  ("$1.5B", "$50M", "£2bn", "$10k"; #311 M4, not in the CLI); the CLI's
   `ts/src/preprocessing.ts` matches since its #46. The time rule writes an
   undotted am/pm in capitals and reads an hour with only a suffix ("7:05 am"
   → "seven oh five AM", "7pm" → "seven PM"; "a.m." stays as written):

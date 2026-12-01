@@ -190,9 +190,17 @@ object PreprocessingRules {
     // partially matched ($3.50 + a stray "1"). Mirrors ts/src/preprocessing.ts.
     // A scale word after the amount ("$1.5 billion") is captured too: the
     // amount and the scale come first and the currency name after ("1.5
-    // billion dollars"), leaving the decimal to the number rule (#121).
-    private val currencyRegex =
-        Regex("([\$£€¥])($INT_GROUPED(?:\\.\\d+)?)(?:\\s+((?i:thousand|million|billion|trillion))\\b)?")
+    // billion dollars"), leaving the decimal to the number rule (#121), and
+    // so is its abbreviation glued to the amount ("$1.5B", "$50M", "£2bn",
+    // "$10k": #311 M4, which read "one dollar and fifty cents B").
+    private val currencyRegex = Regex(
+        "([\$£€¥])($INT_GROUPED(?:\\.\\d+)?)" +
+            "(?:\\s+((?i:thousand|million|billion|trillion))\\b|((?i:[kmbt]|bn|mn|tn))\\b)?",
+    )
+    private val SCALE_ABBREVIATIONS = mapOf(
+        "k" to "thousand", "m" to "million", "mn" to "million", "b" to "billion", "bn" to "billion",
+        "t" to "trillion", "tn" to "trillion",
+    )
 
     // Singular/plural names per unit. Plurals are explicit per currency:
     // yen is invariant (no "s"), so "¥100" reads "100 yen", not "100 yens".
@@ -221,7 +229,7 @@ object PreprocessingRules {
             val sym = m.groupValues[1]
             val amount = m.groupValues[2]
             val names = currencySymbols[sym] ?: CurrencyNames("units", "units", "", "")
-            val scale = m.groupValues[3]
+            val scale = m.groupValues[3].ifEmpty { SCALE_ABBREVIATIONS[m.groupValues[4].lowercase()].orEmpty() }
             if (scale.isNotEmpty()) {
                 "$amount $scale ${names.majorPlural}"
             } else if ("." in amount) {

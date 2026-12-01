@@ -379,6 +379,10 @@ research into consented Chinese voices.
   "007") or longer than nine digits without thousands commas was read as a
   quantity ("forty-eight thousand two hundred thirteen"), so a one-time
   code was heard wrong.
+- **"$1.5B", "$50M", "£2bn" and "$10k" are read as amounts** (#311): English
+  read "$1.5B" as "one dollar and fifty cents B". A K, M, B, T, bn, mn or tn
+  right after an amount now reads as thousand, million, billion or trillion
+  ("one point five billion dollars").
 - **An alias's offline fallback voice reads text with its own engine's
   text rules** (#306). When a voice failed and its fallback alias spoke
   instead, the fallback got the failed voice's rules: a cloud voice falling
