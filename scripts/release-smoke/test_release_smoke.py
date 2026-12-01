@@ -1,4 +1,5 @@
 import importlib.util
+import re
 import shutil
 import sys
 import tempfile
@@ -87,6 +88,16 @@ class EnginesTest(unittest.TestCase):
         self.assertEqual([], smoke.speed.released_vits_packs(smoke.REPO))
         self.assertNotIn(smoke.VITS_ENGINE, smoke.EXPECTED_ENGINES)
         self.assertNotIn("pocket-tts-hi", smoke.EXPECTED_ENGINES)
+
+    def test_every_expected_engine_has_its_catalog_release(self):
+        # #305: Pocket URLs come from PocketBundleReleases.url(), which the old URL scan couldn't see.
+        tag = re.search(r'TAG: String = "(v\d+)"', (smoke.REPO / "app/src/main/java/app/marmalade/tts/install/"
+                                                    "PocketBundleReleases.kt").read_text()).group(1)
+        tags = smoke.read_catalog()
+        for engine in smoke.EXPECTED_ENGINES:
+            if engine != smoke.VITS_ENGINE:
+                self.assertEqual(tag, tags.get(engine), engine)
+        self.assertRegex(tags[smoke.VITS_ENGINE], r"^v\d+$")
 
     def test_the_default_voice_is_english_pocket_s(self):
         # The service reads a request for it as an auto-filled echo (routing.py).

@@ -332,16 +332,22 @@ def load_sentences() -> dict[str, str]:
     return out
 
 
-def read_catalog() -> dict[str, str]:
+def read_catalog(repo: Path = REPO) -> dict[str, str]:
     """From EngineCatalog.kt: engine name → the bundle release its catalog entry
-    downloads (e.g. 'v23')."""
-    src = (REPO / "app/src/main/java/app/marmalade/tts/install/EngineCatalog.kt").read_text()
+    downloads (e.g. 'v35'). A Pocket entry's URL comes from PocketBundleReleases
+    (its TAG); the language engines' entries are one template (pocketArchive(language.engine))."""
+    install = repo / "app/src/main/java/app/marmalade/tts/install"
+    src = (install / "EngineCatalog.kt").read_text()
+    pocket_tag = re.search(r'const val TAG: String = "(v\d+)"', (install / "PocketBundleReleases.kt").read_text()).group(1)
     out = {}
     for m in re.finditer(r'name = "([\w.-]+)",(.*?)(?=\n\s+name = |\Z)', src, re.S):
         v = re.search(r"releases/download/(v\d+)/", m.group(2))
-        if v:
-            out.setdefault(m.group(1), v.group(1))
-    packs = (REPO / "app/src/main/java/app/marmalade/tts/install/VoicePackCatalog.kt").read_text()
+        if v or "PocketBundleReleases" in m.group(2):
+            out.setdefault(m.group(1), v.group(1) if v else pocket_tag)
+    if "pocketArchive(language.engine)" in src:
+        for engine in speed.POCKET_LANGUAGES:
+            out.setdefault(engine, pocket_tag)
+    packs = (install / "VoicePackCatalog.kt").read_text()
     v = re.search(r"PACK_RELEASE_BASE_URL[^=]*=\s*\"[^\"]*/(v\d+)\"", packs)
     if v:
         out[VITS_ENGINE] = v.group(1)
