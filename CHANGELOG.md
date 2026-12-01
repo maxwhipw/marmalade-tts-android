@@ -404,7 +404,7 @@ pack is held back too (#307).
   the next tap now carries on from there. A partial download is kept for a
   week. An automatic update the phone cut off in the background no longer
   shows an error on the Engines screen: it's tried again later and carries
-  on from where it stopped.
+  on from where it stopped, as does one stopped because Wi-Fi was lost.
 - **Dutch text is read by the Dutch voice** (#311). With automatic language
   on, the reader, shared text and system text-to-speech didn't know Dutch:
   Dutch text went to an English voice, or, when German Pocket TTS was

@@ -32,8 +32,9 @@ import kotlinx.coroutines.withContext
  * [run] lives for the process (the application scope). Whenever both
  * conditions hold it updates each [InstallState.Outdated] target in turn; when
  * either stops holding (the switch goes off, Wi-Fi drops to mobile data) the
- * running update is cancelled ([EngineInstaller.stopUpdate]), and its
- * partial download is cleaned up like a user's Cancel. A target is tried once
+ * running update is cancelled ([EngineInstaller.stopUpdate]); unlike a user's
+ * Cancel, that keeps its partial download, so the next unmetered spell
+ * resumes it (#313). A target is tried once
  * per process for each catalog version, so a failed update (a 404, a full
  * disk) isn't retried in a loop; its Failed state shows on the Engines tab
  * as any failed download does. A cancelled one is tried again when the

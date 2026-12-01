@@ -1168,8 +1168,16 @@ open class EngineInstaller @Inject constructor(
             // A cancel shows up as InstallCancelledException from a ticket
             // check, or as whatever the read of the stream it closed threw.
             if (!pastCancelPoint && ticket.cancelled) {
-                Log.i(TAG, "Install of $label cancelled")
-                discardLeftovers(scratchDir, archiveTmp)
+                // A user's Cancel deletes what was fetched. An automatic
+                // update's stop (Wi-Fi lost, the switch turned off) keeps the
+                // stamped partial, so the next unmetered spell resumes it.
+                if (ticket.userCancelled) {
+                    Log.i(TAG, "Install of $label cancelled")
+                    discardLeftovers(scratchDir, archiveTmp)
+                } else {
+                    Log.i(TAG, "Update of $label stopped; keeping its partial to resume")
+                    if (scratchDir.exists()) scratchDir.deleteRecursively()
+                }
                 sf.value = if (finalDir.isDirectory) verify(finalDir) else InstallState.NotInstalled
                 return Result.failure(InstallCancelledException())
             }
@@ -2146,7 +2154,10 @@ private const val NO_SPACE_MESSAGE =
 internal class InstallTicket(private val generation: AtomicLong, val stop: InstallStop? = null) {
     private val issued = generation.get()
 
-    val cancelled: Boolean get() = generation.get() != issued || stop?.requested == true
+    /** A [EngineInstaller.cancelInstall] since this ticket was issued. */
+    val userCancelled: Boolean get() = generation.get() != issued
+
+    val cancelled: Boolean get() = userCancelled || stop?.requested == true
 
     fun throwIfCancelled() {
         if (cancelled) throw InstallCancelledException()
@@ -2191,7 +2202,8 @@ private val HEX_CHARS = "0123456789abcdef".toCharArray()
  * A cancel for one install alone ([EngineInstaller.update]). Unlike
  * [EngineInstaller.cancelInstall], it never stops another install of the same
  * target queued behind this one: [AutoUpdates] stops its own update with it
- * when Wi-Fi goes, and a user's tap waiting behind it goes on (#307 M1).
+ * when Wi-Fi goes, and a user's tap waiting behind it goes on (#307 M1). Nor
+ * does it delete the partial download: the next try resumes it (#313).
  *
  * [backgrounded] says whether the app left the screen since the install
  * began. A network failure of its download then returns

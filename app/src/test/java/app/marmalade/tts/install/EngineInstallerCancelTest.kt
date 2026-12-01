@@ -278,7 +278,27 @@ class EngineInstallerCancelTest {
     }
 
     @Test
-    fun `a user's cancel still stops an automatic update`() = runTest {
+    fun `stopping an automatic update keeps its stamped partial for the next try (#313)`() = runTest {
+        val (descriptor, archive) = bundle()
+        val stream = StallingStream(archive, servedBytes = archive.size / 2)
+        fetcher.streams[descriptor.archive.url] = { stream }
+        val stop = InstallStop()
+
+        val update = async(start = CoroutineStart.UNDISPATCHED) { installer.installViaDescriptor(descriptor, {}, stop) }
+        stream.awaitStall()
+        // Wi-Fi went.
+        installer.stopUpdate(stop)
+
+        assertTrue(update.await().exceptionOrNull() is InstallCancelledException)
+        val partial = File(filesDir, "engines/${descriptor.name}.archive.tmp")
+        assertTrue("kept so the next unmetered spell resumes it", partial.length() > 0L)
+        assertEquals(descriptor.archive.sha256, File(filesDir, "engines/${descriptor.name}.archive.sha256").readText())
+        assertFalse(File(filesDir, "engines/${descriptor.name}.tmp").exists())
+        assertEquals(InstallState.NotInstalled, installer.state(descriptor.name).value)
+    }
+
+    @Test
+    fun `a user's cancel still stops an automatic update, and deletes its partial`() = runTest {
         val (descriptor, archive) = bundle()
         val stream = StallingStream(archive, servedBytes = archive.size / 2)
         fetcher.streams[descriptor.archive.url] = { stream }
@@ -291,6 +311,8 @@ class EngineInstallerCancelTest {
 
         assertTrue(update.await().exceptionOrNull() is InstallCancelledException)
         assertEquals(InstallState.NotInstalled, installer.state(descriptor.name).value)
+        assertFalse(File(filesDir, "engines/${descriptor.name}.archive.tmp").exists())
+        assertFalse(File(filesDir, "engines/${descriptor.name}.archive.sha256").exists())
     }
 
     // -- #313 M7b: a download the background cut off ----------------------
