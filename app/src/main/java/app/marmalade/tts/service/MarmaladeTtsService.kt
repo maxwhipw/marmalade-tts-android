@@ -19,6 +19,7 @@ import app.marmalade.tts.data.VoiceLatencyTracker
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.data.db.VoiceMetaDao
+import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.RetiredKitten
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
@@ -1233,6 +1234,10 @@ class MarmaladeTtsService : TextToSpeechService() {
      *     voice counts), with [empty]'s speed, effect and pause;
      *  3. [primary] when its voice speaks, in any language (Max 12-01: an
      *     accented voice beats silence);
+     *  3b. a screen-reader grace user's kept voice, in any language
+     *     ([graceStandIn], #302G; Max 2026-11-30: grace accents are
+     *     acceptable), reading the text through auto-detect (#306 L10), with
+     *     [empty]'s speed, effect and pause;
      * else null, and the request speaks [empty] and fails. The pair's
      * second half names who spoke, for the silent notice.
      */
@@ -1265,7 +1270,14 @@ class MarmaladeTtsService : TextToSpeechService() {
             }
         }
         if (working != null) return aliasParams(working, withFallback = true) to SpeechNotices.FellBack(empty, working.name)
-        return null
+        val grace = graceStandIn(language, advertised, speaks = { emptyVoiceOf(it, filesDir) == null }) ?: return null
+        return SynthParams(
+            voiceId = grace.id,
+            speed = empty.speed,
+            effectBlocks = effectResolver.blocksFor(empty.effectId),
+            phonemizationLanguage = LangDetector.AUTO,
+            sentencePauseMs = empty.sentencePauseMs,
+        ) to SpeechNotices.FellBack(empty, grace.displayName)
     }
 
     /** Whether [voiceId] (as listed in [advertised]) reads [language] (ISO-639-1 or -3): its own, or Siwis's set. */
@@ -1746,6 +1758,23 @@ class MarmaladeTtsService : TextToSpeechService() {
             return listed(primaryVoiceId)
                 ?: listed(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
                 ?: localeDefaultVoice(TtsLocales.BASELINE_LANGUAGE, country, advertised)?.id
+        }
+
+        /**
+         * Step 3b of [standIn] (#302G): a screen-reader grace user's kept
+         * voice out of [advertised] (which lists only the kept ones of the
+         * grace engines) that [speaks], for a request in any [language]: one
+         * of [language] first, then one that reads it (Siwis's set,
+         * [ScreenReaderGrace.languagesOf]), then Kitten's Bella, then the first.
+         */
+        internal fun graceStandIn(language: String?, advertised: List<VoiceMeta>, speaks: (voiceId: String) -> Boolean): VoiceMeta? {
+            val grace = ScreenReaderGrace.enginesFor(ScreenReaderGrace.SIWIS_CLEARED)
+            val kept = advertised.filter { it.engine in grace && speaks(it.id) }
+            val wanted = TtsLocales.toIso2Language(language)
+            fun reads(tag: String) = wanted != null && TtsLocales.toIso2Language(tag.substringBefore('-')) == wanted
+            return kept.firstOrNull { reads(it.languageCode) }
+                ?: kept.firstOrNull { meta -> ScreenReaderGrace.languagesOf(meta).any(::reads) }
+                ?: kept.firstOrNull { it.id == KittenDirectVoiceCatalog.DEFAULT_VOICE_ID } ?: kept.firstOrNull()
         }
 
         /**

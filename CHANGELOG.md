@@ -24,7 +24,10 @@ pack is held back too (#307).
   one of the phone's languages is a Kitten or Kokoro voice whose language has no
   Pocket TTS engine on the phone yet that this version can speak with (a
   Pocket download from 1.3.x needs its update first), that voice keeps
-  working instead of moving to Pocket. Kokoro speaks only as Siwis, its one
+  working instead of moving to Pocket. A screen-reader user none of whose
+  voices can speak after the update (a Pocket voice from 1.3.x whose download
+  needs its update) keeps Kitten's Bella the same way, until one of their
+  voices speaks again (#302). Kokoro speaks only as Siwis, its one
   voice recorded with consent for speech synthesis (#267): every other Kokoro
   voice is off, and a grace user's aliases and default voice on one move to
   Siwis. Kokoro German's one voice, Thorsten, whose recordings are
@@ -81,8 +84,10 @@ pack is held back too (#307).
   primary alias if it works and speaks the request's language; otherwise by
   the default voice of an installed engine that speaks that language (a
   screen-reader user's kept Kitten voice counts); otherwise by the working
-  primary in whatever language it speaks. A silent notification says which
-  voice spoke for which alias, at most once every six hours; tapping it
+  primary in whatever language it speaks; otherwise, for a screen-reader
+  user who kept a Kitten or Kokoro voice, by that voice, with its accent. A
+  silent notification says which voice spoke for which alias, at most once
+  every six hours; tapping it
   opens that alias to pick a voice. When nothing can stand in, the request
   fails as before and a notification with sound says the
   alias has no voice, once at a time (once per alias with a screen reader
