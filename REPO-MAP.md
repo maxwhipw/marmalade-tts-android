@@ -999,6 +999,30 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   Scripts read the switch through `scripts/hidden_languages.py`
   (release-smoke's expected engines, speed voices and withheld check; `render.py
   prune`; the roster's `offered`). Downloads already on disk stay.
+- **Empty aliases** (#294, Max 2026-11-30; CONTEXT "Empty alias"): **one
+  function, `emptyVoiceOf(voiceId, filesDir)` (`data/EmptyVoice.kt`), says
+  whether a voice can't speak here and why** (`EmptyVoice`: `HiddenLanguage`
+  with its code, `NoVoice`, `NotDownloaded` with the engine and VITS pack).
+  It judges `liveVoiceId`'s voice, so a retirement counts by its target and a
+  grace user's Kokoro voice by Siwis (never empty while she speaks); cloud
+  voices are never empty. Order: hidden (`HiddenLanguages.hiddenLanguageOf`),
+  then unknown to the build (a Pocket key its engine doesn't offer, a VITS key
+  no pack declares, an unkept grace voice, an unknown engine), then
+  `canSpeakOnDisk`. View models take it as the injectable `EmptyVoiceCheck`
+  (bound in `AppModule` to the files dir; tests pass a lambda). Users:
+  `AliasViewModel.emptyVoices` (card + editor note, `ui/screen/EmptyVoiceNote.kt`,
+  lab option b, strings DRAFT in `strings_empty_voice.xml`, English only
+  until Max signs them off), `AliasTabViewModel` (the Aliases tab's dot,
+  re-checked on every tab change), every path that sets the primary
+  (`AliasViewModel.setPrimary`/`canSetPrimary`, save's and delete's
+  auto-promotion, onboarding's `healPrimary`: never an empty alias; with
+  none that speaks the primary stays unset), and system TTS's `onLoadVoice`
+  / `onIsValidVoiceName` (ERROR, so `TextToSpeech.setVoice` fails and the
+  client keeps no voice it can't use; hidden and missing voices were already
+  out of `advertisableVoices` and the language answers). Not changed yet
+  (Max's open calls on #294): an empty PRIMARY still answers requests with
+  its voice and fails; a per-app route to an empty alias still errors; the
+  engine-not-downloaded note offers "Pick a voice", not "Download".
 - **Shared Pocket voices** (#175, `data/SharedVoices.kt`): one set of
   consented voices for all the Pocket engines, each offered by its own
   language's engine (above): data-curator's `ready` voices, plus Alba
@@ -2892,6 +2916,11 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
 - `service/MarmaladeTtsService.kt` — `TextToSpeechService` subclass;
   handles `onSynthesizeText`, `onIsLanguageAvailable`, `onLoadLanguage`,
   `onGetLanguage`, `onLoadVoice`
+  - **`onLoadVoice` refuses a voice that can't speak** (#294, `emptyVoiceOf`):
+    a saved 1.3.x Kokoro Hindi id (mapped onto hidden Rasa) or a voice whose
+    engine isn't downloaded answers ERROR, not SUCCESS, so the framework
+    leaves the client's voice unset. A request that names such a voice
+    directly still resolves as before (and fails as not installed).
   - **Warm-up follows the loaded language** (#240): `onLoadLanguage` warms
     the engine of `warmUpVoiceFor`, the voice `onGetDefaultVoiceNameFor`
     would answer (English: the primary alias/default voice; another

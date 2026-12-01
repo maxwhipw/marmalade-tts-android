@@ -195,6 +195,16 @@ its entry here in the same change.
 - **Primary alias.** The alias used when nothing more specific applies. It is
   marked "Primary" in the UI. Setup creates the first one from the voice the
   user picks, named after that voice ("Alba"), #87.
+- **Empty alias** (#294, Max 2026-11-30). An alias whose voice can't speak
+  on this phone: its language is hidden (a 1.3.x alias on a Kokoro Hindi or
+  Mandarin voice), the build has no such voice and nothing replaces it, or
+  its engine (or VITS pack) isn't downloaded. One definition,
+  `emptyVoiceOf` (`data/EmptyVoice.kt`), judges the voice that would speak
+  (`liveVoiceId`), so a screen-reader grace user's Kokoro aliases, which
+  speak as Siwis, are not empty. An empty alias is marked (a note on its
+  card and in its editor, a dot on the Aliases tab), is never made primary,
+  and system TTS won't load its voice for another app. #288's "voice
+  missing" after an import is the same state.
 - **Per-app mapping.** An alias assigned to one calling app, so that app
   always speaks in it. Code: `AppAliasMapping`. Resolution order: per-app
   mapping, then the primary alias.
