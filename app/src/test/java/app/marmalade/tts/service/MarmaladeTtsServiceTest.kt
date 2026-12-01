@@ -14,6 +14,8 @@ import app.marmalade.tts.audio.watermark.Watermark
 import app.marmalade.tts.audio.watermark.WatermarkModel
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.HiddenLanguages
+import app.marmalade.tts.data.KittenDirectVoiceCatalog
+import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.RetiredKokoro
@@ -599,6 +601,76 @@ class MarmaladeTtsServiceTest {
         // English is unaffected: installed, so its voices load.
         assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(englishDefault))
         assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(ramone))
+    }
+
+    // -- #294: what's listed must load ------------------------------------------
+    //
+    // The framework's setLanguage asks onGetDefaultVoiceNameFor, then loads that
+    // voice, and reports LANG_NOT_SUPPORTED if the load fails. So since
+    // onLoadVoice refuses a voice that can't speak (emptyVoiceOf), every voice
+    // advertisableVoices lists, and every default answer, must pass it.
+
+    private fun assertEveryAdvertisedVoiceLoads(state: String) {
+        val listed = service.onGetVoices()
+        assertTrue("$state: something is listed", listed.isNotEmpty())
+        for (voice in listed) {
+            assertEquals("$state: ${voice.name}", TextToSpeech.SUCCESS, service.onLoadVoice(voice.name))
+        }
+        val locales = listed.map { it.locale }.distinct() + listOf(Locale.US, Locale.UK, Locale.FRANCE, Locale.GERMANY, Locale.JAPAN)
+        for (locale in locales) {
+            val country = runCatching { locale.isO3Country }.getOrDefault("")
+            val name = service.onGetDefaultVoiceNameFor(locale.isO3Language, country, "")
+            if (name.isNotEmpty()) assertEquals("$state: default for $locale, $name", TextToSpeech.SUCCESS, service.onLoadVoice(name))
+        }
+    }
+
+    @Test
+    fun everyListedVoiceLoads_withPocketLanguagesAndAVitsPack() {
+        installPocket(PocketLanguages.FRENCH.engine, PocketLanguages.GERMAN.engine)
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        java.io.File(ctx.filesDir, "engines/${VitsVoiceCatalog.ENGINE}/packs/$ukrainianPack").mkdirs()
+        fakeVits.installedPacks = listOf(ukrainianPack)
+        assertEveryAdvertisedVoiceLoads("English, French, German Pocket + a VITS pack")
+    }
+
+    @Test
+    fun everyListedVoiceLoads_withCloudVoices() {
+        installCloudVoices("af_heart", "bf_alice")
+        assertEveryAdvertisedVoiceLoads("cloud key")
+    }
+
+    @Test
+    fun everyListedVoiceLoads_forAScreenReaderGraceUser_keptKittenAndSiwis() {
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        val bella = KittenDirectVoiceCatalog.voiceId("Bella")
+        val siwis = KokoroDirectVoiceCatalog.voiceId("ff_siwis")
+        try {
+            for (engine in listOf(KittenDirectVoiceCatalog.ENGINE, KokoroDirectVoiceCatalog.ENGINE)) {
+                java.io.File(ctx.filesDir, "engines/$engine").mkdirs()
+                register(FakeDiskEngine(engine))
+            }
+            app.marmalade.tts.data.ScreenReaderGrace.write(ctx.filesDir, setOf(bella, siwis))
+            fakeDao.rows += (KittenDirectVoiceCatalog.voices + KokoroDirectVoiceCatalog.voices).associateBy { it.id }
+
+            assertTrue(service.onGetVoices().any { it.name == bella })
+            assertEveryAdvertisedVoiceLoads("grace: Kitten Bella and Siwis kept")
+            // A kept Kitten voice loads; one the user didn't keep follows its retirement, onto English Pocket.
+            assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(bella))
+            assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(KittenDirectVoiceCatalog.voiceId("Leo")))
+        } finally {
+            java.io.File(ctx.filesDir, app.marmalade.tts.data.ScreenReaderGrace.STATE_FILE).delete()
+            java.io.File(ctx.filesDir, app.marmalade.tts.data.ScreenReaderGrace.SIWIS_LANGUAGES_FILE).delete()
+        }
+    }
+
+    /** Small Pocket (developer-only, so never listed to apps today) lists a voice only with its files, as canSpeakOnDisk asks. */
+    @Test
+    fun smallPocketIsListedPerVoiceLikeEveryPocket() {
+        val rows = SmallPocket.voices
+        val key = rows.first().id.substringAfter(':')
+        fun listed(present: Set<String>) = MarmaladeTtsService.advertisableVoices(rows, { true }, { present }, { emptySet() }).map { it.id }
+        assertEquals(emptyList<String>(), listed(emptySet()))
+        assertEquals(listOf(rows.first().id), listed(setOf(key)))
     }
 
     @Test
@@ -2295,6 +2367,32 @@ private val NoOpPreferencesDataStoreForService =
     }
 
 /** A cloud engine with a saved key: installed; the negotiation tests never ask it to speak. */
+/** An installed engine that only exists by name (a screen-reader grace user's Kitten or Kokoro, #294's listing tests). */
+internal class FakeDiskEngine(override val engineName: String) : TtsEngine {
+    override val sampleRate: Int = 24_000
+    override fun isInstalled(): Boolean = true
+    override fun isLoaded(): Boolean = true
+    override fun ensureModelLoaded() = Unit
+    override suspend fun synthesize(
+        text: String,
+        voiceId: String,
+        speed: Float,
+        phonemizationLanguage: String?,
+        sentencePauseMs: Int,
+    ): SynthAudio = error("not used")
+
+    override fun synthesizeStream(
+        text: String,
+        voiceId: String,
+        speed: Float,
+        phonemizationLanguage: String?,
+        playbackRate: Float,
+        sentencePauseMs: Int,
+    ): Flow<SynthAudio> = error("not used")
+
+    override fun release() = Unit
+}
+
 internal class FakeCloudEngine : TtsEngine {
     override val engineName: String = CloudApiVoiceCatalog.ENGINE
     override val sampleRate: Int = 24_000

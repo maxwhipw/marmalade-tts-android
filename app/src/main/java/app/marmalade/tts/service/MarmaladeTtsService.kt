@@ -23,6 +23,7 @@ import app.marmalade.tts.data.RetiredKitten
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.SmallPocket
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.HiddenLanguages
 import app.marmalade.tts.data.allRetirements
@@ -1501,6 +1502,14 @@ class MarmaladeTtsService : TextToSpeechService() {
                 } else if (meta.engine == VitsVoiceCatalog.ENGINE) {
                     val packId = VitsVoiceCatalog.packIdOf(meta.id) ?: return@filter false
                     isVoiceReleased(meta) && packId in vitsPacks
+                } else if (meta.engine == SmallPocket.ENGINE) {
+                    // Small Pocket's ids are its own, not the catalog's isOffered
+                    // knows: an offered key with its files, as canSpeakOnDisk
+                    // requires (#294: what's listed must load, onLoadVoice).
+                    val key = meta.id.substringAfter(':')
+                    engineInstalled.getOrPut(meta.engine) { isEngineInstalled(meta.engine) } &&
+                        key in PocketVoiceFiles.offeredKeys(meta.engine) &&
+                        key in pocketVoices.getOrPut(meta.engine) { installedPocketVoices(meta.engine).toSet() }
                 } else {
                     engineInstalled.getOrPut(meta.engine) { isEngineInstalled(meta.engine) } &&
                         (!PocketLanguages.isPocket(meta.engine) ||
