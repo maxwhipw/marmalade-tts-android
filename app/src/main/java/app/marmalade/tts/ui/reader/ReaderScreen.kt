@@ -1,10 +1,7 @@
 package app.marmalade.tts.ui.reader
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.os.SystemClock
-import android.util.Log
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
@@ -101,6 +98,7 @@ import app.marmalade.tts.reader.ReaderPlaybackState
 import app.marmalade.tts.reader.ReaderPlaybackStatus
 import app.marmalade.tts.service.SpeakDispatcher
 import app.marmalade.tts.ui.components.WorkingDots
+import app.marmalade.tts.ui.openInBrowser
 import app.marmalade.tts.ui.theme.MarmaladeMotion
 import app.marmalade.tts.ui.theme.SoftShadow
 import app.marmalade.tts.ui.theme.darkDepth
@@ -302,7 +300,7 @@ fun ReaderScreen(
                     ReaderUiState.Loading -> LoadingBody(host = viewModel.pageHost)
                     is ReaderUiState.Failed -> FailedBody(
                         reason = current.reason,
-                        onOpenInBrowser = { openUrl(context, viewModel.url) },
+                        onOpenInBrowser = { openInBrowser(context, viewModel.url) },
                         onReadAsIs = {
                             SpeakDispatcher.dispatch(context, viewModel.sharedText)
                             onBack()
@@ -314,7 +312,7 @@ fun ReaderScreen(
                         tocJump = tocJump,
                         surface = surface,
                         showShortExtractionNotice = showShortExtractionNotice,
-                        onOpenInBrowser = { openUrl(context, viewModel.url) },
+                        onOpenInBrowser = { openInBrowser(context, viewModel.url) },
                         onDismissNotice = viewModel::onDismissShortExtractionNotice,
                         onBlockTapped = viewModel::onBlockTapped,
                     )
@@ -1068,21 +1066,3 @@ private fun ReaderFailure.messageRes(): Int = when (this) {
     ReaderFailure.NotPublic -> R.string.reader_failed_not_public
 }
 
-/**
- * Open [url] in the user's browser; no-op (logged) if it can't be opened.
- *
- * Catches every RuntimeException, not just ActivityNotFoundException: a
- * `file://` link throws FileUriExposedException, and this process also hosts
- * the system TTS service — a crash here would take other apps' speech down.
- */
-private fun openUrl(context: Context, url: String) {
-    try {
-        context.startActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            },
-        )
-    } catch (e: RuntimeException) {
-        Log.w("ReaderScreen", "Couldn't open the shared link in a browser", e)
-    }
-}

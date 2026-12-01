@@ -1,11 +1,8 @@
 package app.marmalade.tts.ui.upgrade
 
 import android.Manifest
-import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -52,6 +49,7 @@ import app.marmalade.tts.install.AppUpgrade
 import app.marmalade.tts.ui.components.MarmaladeCard
 import app.marmalade.tts.ui.isDefaultSystemTts
 import app.marmalade.tts.ui.isIgnoringBatteryOptimizations
+import app.marmalade.tts.ui.openInBrowser
 import app.marmalade.tts.ui.onboarding.OnboardingScreen
 import app.marmalade.tts.ui.onboarding.OnboardingStep
 import app.marmalade.tts.ui.onboarding.OnboardingViewModel
@@ -189,7 +187,7 @@ private fun UpgradeIntroScreen(grace: Boolean, onContinue: () -> Unit) {
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(role = Role.Button) { openVideo(context) }
+                        .clickable(role = Role.Button) { openInBrowser(context, UpgradeIntro.VIDEO_URL) }
                         .padding(vertical = 14.dp),
                 )
             }
@@ -258,10 +256,3 @@ private fun CenteredBody(text: String) {
     Text(text = text, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
 }
 
-private fun openVideo(context: Context) {
-    try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UpgradeIntro.VIDEO_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (_: ActivityNotFoundException) {
-        // No browser: nothing to open it with.
-    }
-}
