@@ -2429,7 +2429,9 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   fetched descriptor overrides (engines repo), and per-provider live
   voice discovery; owns the engine's `voice_meta` rows via
   `VoiceMetaDao.replaceEngine` (no static catalog / CATALOG_VERSION
-  involvement). Caches under `filesDir/cloud/`. The remote copy may add
+  involvement). Caches under `filesDir/cloud/`; a failed cache write or
+  row replace (a full disk) fails the refresh or discovery instead of
+  throwing (`storeAndSync`, #312 L9). The remote copy may add
   providers and change models, but may only move a **built-in**
   provider's `baseUrl` (where saved API keys go) within its own site —
   `CloudProviders.pinBuiltInSites`; an off-site move keeps the bundled

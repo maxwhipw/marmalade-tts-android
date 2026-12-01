@@ -1,6 +1,7 @@
 package app.marmalade.tts.data.cloud
 
 import android.content.Context
+import android.database.sqlite.SQLiteException
 import android.util.Log
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.SettingsRepository
@@ -134,10 +135,7 @@ class CloudProviderStore @Inject constructor(
             Log.w(TAG, "remote provider list malformed; keeping current", e)
             return@withContext false
         }
-        providersCacheFile.writeText(body)
-        cached = null
-        sync()
-        true
+        storeAndSync(providersCacheFile, body).isSuccess
     }
 
     /**
@@ -169,11 +167,27 @@ class CloudProviderStore @Inject constructor(
                     IOException("${provider.displayName} listed no usable TTS models"),
                 )
             }
-            voicesCacheFile(provider.id).writeText(body)
-            cached = null
-            sync()
-            Result.success(models)
+            storeAndSync(voicesCacheFile(provider.id), body).map { models }
         }
+
+    /**
+     * Cache [body] in [file] and rebuild the rows from it. A full disk (the
+     * file write, or Room's replace) is a failure, not a crash (#312 L9):
+     * these run in the Cloud voices screen's viewModelScope, where a thrown
+     * IOException or SQLiteFullException took the app down.
+     */
+    private suspend fun storeAndSync(file: File, body: String): Result<Unit> = try {
+        file.writeText(body)
+        cached = null
+        sync()
+        Result.success(Unit)
+    } catch (e: IOException) {
+        Log.w(TAG, "couldn't store ${file.name}: ${e.message}")
+        Result.failure(e)
+    } catch (e: SQLiteException) {
+        Log.w(TAG, "couldn't store the cloud voices: ${e.message}")
+        Result.failure(e)
+    }
 
     /**
      * Rebuild the Cloud API engine's Room rows: every (model × voice) of
