@@ -2196,7 +2196,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     (`preferVoiceKey`, from the primary alias or the request's voice), so
     an Alba alias reads German in Pocket German's Alba, and a Pocket German
     primary reads English in English Pocket's Alba; the reader's
-    `VoiceForLanguage` and system TTS's auto-language step share it.
+    `VoiceForLanguage` and system TTS's auto-language step share it, after
+    the user's own alias of the language (`VoiceForLanguage.aliasSpeaking`,
+    #314).
     **Dutch is not detectable yet:** `LangDetector`'s table (trained by the
     CLI's `tools/langdetect-train`, mirrored exactly) has no `nl`, and Dutch
     text detects as `de`. A client asking for Dutch reaches Pocket Dutch
@@ -3252,11 +3254,14 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   → primary), logged as `D/ShareVoice`. Explicit-voice callers (Speak
   screen, previews) and the reader are untouched; system TTS
   (`MarmaladeTtsService`) keeps its own per-utterance rerouting, only for
-  an auto-detect alias and only to an installed voice
-  (`resolveUtteranceLanguage` → `VoiceForLanguage.installedVoiceFor`, the
-  reader's step: `TtsLocales.defaultVoiceFor`'s order, the language's
-  preferred VITS pack, then its own Pocket (#68), then the rest, never
-  cloud; #60).
+  an auto-detect alias and only when its voice doesn't speak the detected
+  language (`resolveUtteranceLanguage`), with the reader's two steps: the
+  user's first on-device alias of that language that can speak
+  (`userAliasFor` → `VoiceForLanguage.aliasSpeaking`, #314: its voice,
+  speed × the client's rate, effect and pause; its offline fallback
+  dropped), else an installed voice (`VoiceForLanguage.installedVoiceFor`:
+  `TtsLocales.defaultVoiceFor`'s order, the language's preferred VITS pack,
+  then its own Pocket (#68), then the rest; #60). Never cloud.
   `request.voiceName` doesn't block it: Android fills it in from
   `onGetDefaultVoiceNameFor` for any client that calls `setLanguage`
   (emulator-verified), and a deliberate pick never carries "auto"

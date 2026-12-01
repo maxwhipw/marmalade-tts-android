@@ -1294,6 +1294,18 @@ class MarmaladeTtsService : TextToSpeechService() {
         return ScreenReaderGrace.languagesOf(meta).any { TtsLocales.toIso2Language(it.substringBefore('-').substringBefore('_')) == wanted }
     }
 
+    /**
+     * The user's first alias (the alias list's order) whose voice is listed
+     * in [advertised], on-device, speaks [language] (ISO-639-1 or -3) and
+     * can speak here, with its voice id the live one; null when none
+     * ([VoiceForLanguage.aliasSpeaking], the reader's rule, #314).
+     */
+    private suspend fun userAliasFor(language: String, advertised: List<VoiceMeta>): VoiceAlias? {
+        val wanted = TtsLocales.toIso2Language(language) ?: return null
+        val aliases = router.aliases().map { it.copy(voiceId = liveVoiceName(it.voiceId)) }
+        return VoiceForLanguage.aliasSpeaking(wanted, aliases, advertised) { !isEmptyAlias(it) }
+    }
+
     /** Whether [alias]'s voice can't speak here ([emptyVoiceOf]: stat calls only). */
     private fun isEmptyAlias(alias: VoiceAlias): Boolean = emptyVoiceOf(alias.voiceId, filesDir) != null
 
@@ -1330,9 +1342,11 @@ class MarmaladeTtsService : TextToSpeechService() {
      * - A null column is left completely alone: no detection, no reroute.
      *   The alias has to opt in ([LangDetector.AUTO]). (On a Kokoro voice,
      *   detection was the default until #209 removed Kokoro.)
-     * - Having opted in, a non-English utterance on one of them prefers
-     *   an installed on-device voice of that language, the language's
-     *   Pocket first (the reader's rule); with none installed
+     * - Having opted in, a non-English utterance its voice doesn't speak
+     *   goes, as the reader's does, to the user's first on-device alias of
+     *   that language whose voice can speak (#314: its voice, speed, effect
+     *   and pause), else an installed on-device voice of that language, the
+     *   language's Pocket first; with neither
      *   the voice stands and reads it in its own language, except a
      *   screen-reader grace user's kept Kitten voice, which reads it in the
      *   detected language, accented (Max 2026-08-08; restored by #306 L10).
@@ -1386,6 +1400,28 @@ class MarmaladeTtsService : TextToSpeechService() {
         // client that calls setLanguage, from onGetDefaultVoiceNameFor (the
         // primary's voice; seen on the emulator, #60), and checking it
         // blocked this reroute for ordinary apps.
+        val advertised = installedVoices()
+        // The voice already speaks it (a Spanish alias on Chujus reading
+        // Spanish): it stays, as the reader keeps a primary that speaks the
+        // text's language (#314). Before, it went to the language's default
+        // voice (Rita).
+        val own = advertised.firstOrNull { it.id == params.voiceId }?.let(VoiceForLanguage::spokenLanguage)
+        if (VoiceForLanguage.speaks(own, language)) return selfRendered
+        // The reader's "another alias" step (#314, Max 2026-12-01): the
+        // user's first on-device alias of that language that can speak, with
+        // its own voice, speed, effect and pause. Its offline fallback is
+        // dropped like the alias's below.
+        runBlocking { userAliasFor(language, advertised)?.let { it to aliasParams(it, withFallback = false) } }?.let { (alias, routed) ->
+            Log.d(TAG, "auto language: prior=$prior → $language on ${params.voiceId} → alias=${alias.id} voice=${alias.voiceId}")
+            return applyClientRate(
+                request,
+                routed.copy(
+                    phonemizationLanguage = UtteranceLanguage.espeakFor(engineNameFor(alias.voiceId), alias.voiceId, language),
+                    emptyAlias = params.emptyAlias,
+                    fellBack = params.fellBack,
+                ),
+            )
+        }
         // The reader's "installed voice of that language" step
         // (VoiceForLanguage.installedVoiceFor): the language's own Pocket
         // (#68; a Pocket voice keeps its voice there) first, any other
@@ -1393,7 +1429,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         // non-English language, so this never swaps one accent for another.
         val voice = VoiceForLanguage.installedVoiceFor(
             language,
-            installedVoices(),
+            advertised,
             TtsLocales.pocketVoiceKeyOf(params.voiceId),
         )
             ?: return selfRendered

@@ -96,6 +96,9 @@ class TtsRouter @Inject constructor(
         return resolvePrimary()
     }
 
+    /** Every alias, in the alias list's order (createdAt). */
+    suspend fun aliases(): List<VoiceAlias> = aliasDao.getAll().first()
+
     /** The primary alias; null when none is set or it was deleted. */
     suspend fun resolvePrimary(): VoiceAlias? {
         val primaryId = settings.primaryAliasId.first() ?: return null

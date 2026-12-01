@@ -204,6 +204,15 @@ pack is held back too (#307).
   install with no prompt; it reads nothing else about the network.
 
 ### Changed
+- **Other apps reach your own alias for a language** (#314). An alias set to
+  detect the language that meets text in a language its voice doesn't speak
+  now reads it with your first alias whose on-device voice speaks that
+  language, at that alias's speed and with its effect, as the reader and
+  shared text already did. Only with no such alias does it fall back to the
+  installed engine's default voice of the language. A cloud alias is never
+  picked this way. An alias set to detect the language whose own voice
+  speaks the text's language keeps that voice; before, it switched to the
+  engine's default voice of the language.
 - **Pocket voices are equally loud, and louder** (#228, #233, #285). Each
   voice used to keep the level of the recording it was made from, so
   switching voices could jump in volume by up to 17 dB, and a few loud

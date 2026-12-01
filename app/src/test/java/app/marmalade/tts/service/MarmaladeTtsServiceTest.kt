@@ -683,11 +683,18 @@ class MarmaladeTtsServiceTest {
         speed = 1f, effectPreset = "NONE", createdAt = 0L,
     )
 
-    /** An app (uid [CALLER_UID], package [CALLER]) routed to [perApp]; [primary] set as the primary when given. */
-    private fun installRoutes(perApp: app.marmalade.tts.data.db.VoiceAlias, primary: app.marmalade.tts.data.db.VoiceAlias?) {
+    /**
+     * An app (uid [CALLER_UID], package [CALLER]) routed to [perApp]; [primary]
+     * set as the primary when given; [others] after them in the alias list.
+     */
+    private fun installRoutes(
+        perApp: app.marmalade.tts.data.db.VoiceAlias,
+        primary: app.marmalade.tts.data.db.VoiceAlias?,
+        others: List<app.marmalade.tts.data.db.VoiceAlias> = emptyList(),
+    ) {
         val ctx: Context = ApplicationProvider.getApplicationContext()
         org.robolectric.Shadows.shadowOf(ctx.packageManager).setNameForUid(CALLER_UID, CALLER)
-        val rows = listOfNotNull(perApp, primary)
+        val rows = (listOfNotNull(perApp, primary) + others).sortedBy { it.createdAt }
         val aliasDao = object : app.marmalade.tts.data.db.VoiceAliasDao {
             override fun getAll() = kotlinx.coroutines.flow.flowOf(rows)
             override suspend fun findById(id: String) = rows.firstOrNull { it.id == id }
@@ -1252,6 +1259,7 @@ class MarmaladeTtsServiceTest {
         fallbackTo: app.marmalade.tts.data.db.VoiceAlias? = null,
         expressiveness: Float? = null,
         sentencePauseMs: Int = 0,
+        others: List<app.marmalade.tts.data.db.VoiceAlias> = emptyList(),
     ) {
         val alias = app.marmalade.tts.data.db.VoiceAlias(
             name = "primary",
@@ -1266,7 +1274,8 @@ class MarmaladeTtsServiceTest {
             expressiveness = expressiveness,
             sentencePauseMs = sentencePauseMs,
         )
-        val rows = listOfNotNull(alias, fallbackTo)
+        // The real DAO's order: createdAt (stable, so ties keep this order).
+        val rows = (listOfNotNull(alias, fallbackTo) + others).sortedBy { it.createdAt }
         val aliasDao = object : app.marmalade.tts.data.db.VoiceAliasDao {
             override fun getAll(): kotlinx.coroutines.flow.Flow<List<app.marmalade.tts.data.db.VoiceAlias>> =
                 kotlinx.coroutines.flow.flowOf(rows)
@@ -1973,6 +1982,138 @@ class MarmaladeTtsServiceTest {
         val request = newRequestWithVoice(germanText, voiceName).also { setLanguage(it, "deu", "DEU") }
 
         assertEquals(voiceName, resolve(request).voiceId)
+    }
+
+    // -- #314: the user's own alias of a language before an engine's voice --
+
+    /** Pocket Spanish voices that are neither its default nor the primary's (Kathleen's) key, so a pick of one is the alias's. */
+    private val spanishOthers: List<String>
+        get() = PocketLanguages.SPANISH.voices.map { it.id }
+            .filter { it != PocketLanguages.SPANISH.defaultVoiceId && it.substringAfter(':') != "kathleen" }
+
+    private val spanishText = "La descarga ha terminado y el archivo ya está listo para usar."
+
+    /** An alias the user made for a language, after the primary in the alias list. */
+    private fun languageAlias(id: String, voiceId: String, createdAt: Long, speed: Float = 1f) =
+        alias(id, voiceId).copy(createdAt = createdAt, speed = speed)
+
+    /**
+     * #314 (Max 2026-12-01): an auto-detect alias's Spanish utterance goes to
+     * the user's own Spanish alias, with its voice, speed, effect and pause,
+     * before Pocket Spanish's default voice. Its offline fallback is dropped.
+     */
+    @Test
+    fun autoAliasReroutesSpanishToTheUsersSpanishAlias() {
+        val greta = languageAlias("greta", spanishOthers.first(), createdAt = 1, speed = 1.2f)
+            .copy(effectId = "cave", sentencePauseMs = 300)
+        installPrimary(
+            engine = PocketVoiceCatalog.ENGINE,
+            voiceId = kathleen,
+            phonemizationLanguage = "auto",
+            fallbackTo = pocketFallback,
+            others = listOf(greta),
+        )
+        installPocket(PocketLanguages.SPANISH.engine)
+        val cave = listOf(EffectBlock.Reverb(50f))
+        setField(service, "effectResolver", object : EffectResolver {
+            override suspend fun blocksFor(effectId: String?): List<EffectBlock> = if (effectId == "cave") cave else emptyList()
+        })
+
+        val params = resolve(SynthesisRequest(spanishText, Bundle()))
+
+        assertEquals(greta.voiceId, params.voiceId)
+        assertEquals(1.2f, params.speed)
+        assertEquals(cave, params.effectBlocks)
+        assertEquals(300, params.sentencePauseMs)
+        assertNull(params.phonemizationLanguage)
+        assertNull(params.fallbackVoiceId)
+
+        // The client's speech rate still scales the alias's speed.
+        val faster = SynthesisRequest(spanishText, Bundle()).also { req ->
+            SynthesisRequest::class.java.getDeclaredField("mSpeechRate").apply { isAccessible = true }.setInt(req, 200)
+        }
+        assertEquals(2.4f, resolve(faster).speed, 0.001f)
+    }
+
+    /**
+     * #314, German (one voice offered, Thorsten, Pocket German's default):
+     * the user's German alias on him speaks at its own speed with its own
+     * effect, not as the engine's default voice at the English alias's.
+     */
+    @Test
+    fun autoAliasReroutesGermanToTheUsersGermanAlias() {
+        val thorsten = languageAlias("thorsten", germanDefault, createdAt = 1, speed = 0.8f).copy(effectId = "cave")
+        installPrimary(PocketVoiceCatalog.ENGINE, kathleen, "auto", others = listOf(thorsten))
+        installPocket(PocketLanguages.GERMAN.engine)
+        val cave = listOf(EffectBlock.Reverb(50f))
+        setField(service, "effectResolver", object : EffectResolver {
+            override suspend fun blocksFor(effectId: String?): List<EffectBlock> = if (effectId == "cave") cave else emptyList()
+        })
+
+        val params = resolve(SynthesisRequest(germanText, Bundle()))
+
+        assertEquals(germanDefault, params.voiceId)
+        assertEquals(0.8f, params.speed)
+        assertEquals(cave, params.effectBlocks)
+    }
+
+    /** #314: a Spanish alias whose voice can't speak (no latent in this build) is skipped for the next Spanish alias. */
+    @Test
+    fun autoAliasSkipsASpanishAliasWhoseVoiceCantSpeak() {
+        val (silentVoice, workingVoice) = spanishOthers.take(2)
+        dropLatent(silentVoice.substringAfter(':'))
+        val silent = languageAlias("silent", silentVoice, createdAt = 1)
+        val working = languageAlias("working", workingVoice, createdAt = 2)
+        installPrimary(PocketVoiceCatalog.ENGINE, kathleen, "auto", others = listOf(silent, working))
+        installPocket(PocketLanguages.SPANISH.engine)
+
+        assertEquals(workingVoice, resolve(SynthesisRequest(spanishText, Bundle())).voiceId)
+    }
+
+    /** A Venice Kokoro French voice (a known language: `ff_`), as a provider with a key lists it. */
+    private val cloudFrench = VoiceMeta(
+        id = "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:ff_siwis",
+        engine = CloudApiVoiceCatalog.ENGINE,
+        displayName = "Siwis (cloud)",
+        languageCode = "fr-FR",
+        sampleRate = 24_000,
+        gender = null,
+    )
+
+    private val frenchText = "Le téléchargement est terminé et le fichier est prêt à être utilisé."
+
+    /**
+     * #314 and the privacy rule (Max 2026-09-28): an auto-detect alias never
+     * sends text to a cloud alias, even one first in the list that speaks
+     * the language; the next on-device alias does, else Pocket French.
+     */
+    @Test
+    fun autoAliasNeverReroutesToACloudAlias() {
+        register(FakeCloudEngine())
+        fakeDao.rows[cloudFrench.id] = cloudFrench
+        val cloud = languageAlias("cloud", cloudFrench.id, createdAt = 1)
+        val frenchOther = PocketLanguages.FRENCH.voices.map { it.id }
+            .first { it != PocketLanguages.FRENCH.defaultVoiceId && it.substringAfter(':') != "kathleen" }
+        val onDevice = languageAlias("amelie", frenchOther, createdAt = 2)
+        installPocket(PocketLanguages.FRENCH.engine)
+
+        installPrimary(PocketVoiceCatalog.ENGINE, kathleen, "auto", others = listOf(cloud))
+        assertEquals(PocketLanguages.FRENCH.defaultVoiceId, resolve(SynthesisRequest(frenchText, Bundle())).voiceId)
+
+        installPrimary(PocketVoiceCatalog.ENGINE, kathleen, "auto", others = listOf(cloud, onDevice))
+        assertEquals(frenchOther, resolve(SynthesisRequest(frenchText, Bundle())).voiceId)
+    }
+
+    /** #314: an auto-detect alias whose own voice speaks the language keeps it, even with another alias of that language first. */
+    @Test
+    fun autoAliasWhoseVoiceSpeaksTheLanguageKeepsIt() {
+        val (own, other) = spanishOthers.take(2)
+        installPrimary(PocketLanguages.SPANISH.engine, own, "auto", others = listOf(languageAlias("other", other, createdAt = -1)))
+        installPocket(PocketLanguages.SPANISH.engine)
+
+        val params = resolve(SynthesisRequest(spanishText, Bundle()))
+        assertEquals(own, params.voiceId)
+        assertEquals(1.5f, params.speed)
     }
 
     @Test
