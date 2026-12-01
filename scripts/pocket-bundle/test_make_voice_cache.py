@@ -7,14 +7,15 @@ one, and the table keeps the APK's latents (build_latents.py) reproducible.
 
 python3 -m unittest discover scripts/pocket-bundle   (needs numpy; onnxruntime isn't used)
 """
-import math, sys, tempfile, types, unittest, wave
+import io, math, sys, tempfile, types, unittest, unittest.mock, wave
 from pathlib import Path
 
 import numpy as np
 
 sys.modules.setdefault("onnxruntime", types.ModuleType("onnxruntime"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from make_voice_cache import preprocess, resample  # noqa: E402
+import make_voice_cache  # noqa: E402
+from make_voice_cache import preprocess, refuse_reason, resample  # noqa: E402
 
 SPEC = {"sample_rate": 24000, "samples_per_frame": 1920}
 
@@ -81,6 +82,65 @@ class PreprocessTest(unittest.TestCase):
                 pcm = preprocess(wav, SPEC)
                 self.assertLessEqual(abs(len(pcm) - 9.5 * 24000), 1, rate)
                 self.assertEqual(math.ceil(len(pcm) / SPEC["samples_per_frame"]), 119, rate)
+
+
+class NeverShipsTest(unittest.TestCase):
+    """#305: the .emb files never go into a bundle, a release staging directory or an app checkout."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.bundle = self.root / "staging" / "pocket-tts-ja"
+        (self.bundle / "voices").mkdir(parents=True)
+        (self.bundle / "bundle.json").write_text("{}")
+
+    def test_a_directory_of_its_own_is_fine(self):
+        self.assertIsNone(refuse_reason(self.root / "embs", self.bundle))      # not made yet
+        (self.root / "embs").mkdir()
+        (self.root / "embs" / "alba.emb").write_bytes(b"")
+        self.assertIsNone(refuse_reason(self.root / "embs", self.bundle))      # a rerun
+
+    def test_the_bundle_and_anything_under_it_are_refused(self):
+        for out in (self.bundle, self.bundle / "voice_cache", self.bundle / "voices" / "x"):
+            self.assertIn("inside the bundle", refuse_reason(out, self.bundle), out)
+
+    def test_another_bundle_is_refused(self):
+        other = self.root / "out" / "pocket-tts-de"
+        other.mkdir(parents=True)
+        (other / "bundle.json").write_text("{}")
+        self.assertIn("under a bundle", refuse_reason(other / "voice_cache", self.bundle))
+
+    def test_a_staging_directory_is_refused(self):
+        staging = self.bundle.parent
+        (staging / "pocket-tts-ja-v2026_11c.tar.gz").write_bytes(b"")
+        self.assertIn("more than .emb files", refuse_reason(staging, self.bundle))
+
+    def test_a_new_directory_in_a_staging_directory_is_refused(self):
+        # Beside a bundle dir (run.sh's $OUT after ft) or an archive.
+        self.assertIn("holds bundles or archives", refuse_reason(self.bundle.parent / "embs", self.bundle))
+        other = self.root / "upload"
+        other.mkdir()
+        (other / "pocket-tts-de-v2026_11c.tar.gz").write_bytes(b"")
+        self.assertIn("holds bundles or archives", refuse_reason(other / "embs", self.bundle))
+
+    def test_an_app_checkout_is_refused(self):
+        repo = self.root / "checkout"
+        (repo / "app" / "src" / "main" / "assets").mkdir(parents=True)
+        for out in (repo / "app" / "src" / "main" / "assets" / "voices", repo / "build" / "embs"):
+            self.assertIn("app checkout", refuse_reason(out, self.bundle), out)
+        # This checkout too: nothing written under it can reach the APK.
+        self.assertIn("app checkout", refuse_reason(Path(__file__).resolve().parent / "embs", self.bundle))
+
+    def test_main_refuses_before_it_loads_anything(self):
+        argv = ["make_voice_cache.py", str(self.bundle), "--out", str(self.bundle / "voice_cache")]
+        with unittest.mock.patch.object(sys, "argv", argv), \
+                unittest.mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            with self.assertRaises(SystemExit) as stop:
+                make_voice_cache.main()
+        self.assertIn("refusing to write", str(stop.exception.code))
+        self.assertIn("must never ship", err.getvalue())
+        self.assertFalse((self.bundle / "voice_cache").exists())
 
 
 if __name__ == "__main__":
