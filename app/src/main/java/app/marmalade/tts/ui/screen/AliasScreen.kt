@@ -143,7 +143,7 @@ internal sealed interface OpenAliasStep {
     /** Nothing asked, or the aliases aren't read yet. */
     data object Wait : OpenAliasStep
 
-    /** Forget the request and stay on the list: the alias is gone. */
+    /** Forget the request and stay where the user is: the alias is gone, or an editor holds unsaved edits. */
     data object Drop : OpenAliasStep
 
     /** Open [alias] in the editor. */
@@ -151,13 +151,14 @@ internal sealed interface OpenAliasStep {
 }
 
 /**
- * The tap's [aliasId] against the loaded [aliases] (#302 review F10): a
- * deleted alias leaves the user on the list.
+ * The tap's [aliasId] against the loaded [aliases] (#302 review F10, F13):
+ * a deleted alias leaves the user on the list, and an open editor with
+ * [unsavedEdits] is never replaced, so nothing typed is lost.
  */
-internal fun openAliasStep(aliasId: String?, loaded: Boolean, aliases: List<VoiceAlias>): OpenAliasStep {
+internal fun openAliasStep(aliasId: String?, loaded: Boolean, aliases: List<VoiceAlias>, unsavedEdits: Boolean): OpenAliasStep {
     if (aliasId == null || !loaded) return OpenAliasStep.Wait
     val alias = aliases.firstOrNull { it.id == aliasId } ?: return OpenAliasStep.Drop
-    return OpenAliasStep.Open(alias)
+    return if (unsavedEdits) OpenAliasStep.Drop else OpenAliasStep.Open(alias)
 }
 
 /** Fully-rounded shape shared by this screen's chips, badges and action buttons. */
@@ -237,7 +238,7 @@ fun AliasScreen(
     }
     // An alias notice (#302B, #302C): that alias's editor, where its note offers "Pick a voice".
     LaunchedEffect(openAlias, aliases, aliasesLoaded) {
-        when (val step = openAliasStep(openAlias, aliasesLoaded, aliases)) {
+        when (val step = openAliasStep(openAlias, aliasesLoaded, aliases, viewModel.hasUnsavedEdits())) {
             OpenAliasStep.Wait -> Unit
             OpenAliasStep.Drop -> onOpenAliasHandled()
             is OpenAliasStep.Open -> {
