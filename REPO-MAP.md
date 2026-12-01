@@ -864,7 +864,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `NetworkMeter.unmetered` true (default network NOT_METERED, NOT_ROAMING,
   VALIDATED, not cellular; VALIDATED since #307 L11, so a captive portal's
   Wi-Fi doesn't start a download that can only fail): it updates each installed `InstallState.Outdated` engine
-  bundle and voice pack in turn, never anything not installed (each target is
+  bundle and voice pack in turn (never a hidden language's, #307), never anything not installed (each target is
   re-checked right before its turn, so one removed or updated meanwhile is
   skipped), once per process per catalog sha, and cancels its running update
   when either goes false. It installs through `EngineInstaller.update(name,
