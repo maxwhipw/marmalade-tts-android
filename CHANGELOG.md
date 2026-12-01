@@ -75,11 +75,15 @@ research into consented Chinese voices.
   alias can't be made primary, and setup or deleting the primary never makes
   it primary. Other apps that saved its voice are told the voice isn't
   available, so they fall back instead of believing it works.
-- **An app routed to an alias with no working voice speaks with the primary
-  alias** when the primary has one (#302). A silent notification says which
-  alias the primary spoke for, at most once every six hours; tapping it
-  opens that alias to pick a voice. When the primary has no working voice
-  either, the request fails as before and a notification with sound says the
+- **An alias with no working voice gets a stand-in** (#302). When an app's
+  alias, or the primary alias, can't speak, the request is spoken by the
+  primary alias if it works and speaks the request's language; otherwise by
+  the default voice of an installed engine that speaks that language (a
+  screen-reader user's kept Kitten voice counts); otherwise by the working
+  primary in whatever language it speaks. A silent notification says which
+  voice spoke for which alias, at most once every six hours; tapping it
+  opens that alias to pick a voice. When nothing can stand in, the request
+  fails as before and a notification with sound says the
   alias has no voice, once at a time (once per alias with a screen reader
   on, until the alias works again); tapping it opens the alias. Both go
   away once the alias is given a working voice, deleted or loses the app's

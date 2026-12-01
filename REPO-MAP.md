@@ -836,13 +836,27 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     an app's route to it (`AliasNotices`, injected into `AliasViewModel` and
     `AppRoutingViewModel`). Strings DRAFT, all 8 locales
     (`strings_empty_alias_notice.xml`).
-  - **Fall back to the primary (#302C, Max 2026-12-01)**: an app's alias
-    (per-app route) that can't speak is spoken by the primary alias when
-    the primary can (`SynthParams.fellBack` = from, to), with the primary's
-    speed, effect and offline fallback. An empty primary has no stand-in
-    (#294's conflict A unchanged: it fails). The fall-back posts a silent
+  - **Stand-ins (#302C, #302E, Max 2026-12-01)**: a system-TTS request
+    whose alias can't speak (an app's per-app alias, or the primary when its
+    own offline fallback alias can't speak either) gets a stand-in
+    (`MarmaladeTtsService.standIn`, `SynthParams.fellBack` = from alias, to
+    name), in order: (1) the primary alias, if it works and speaks the
+    request's language (`SynthesisRequest.language`; a request with none
+    skips the check and step 2), with the primary's speed, effect and
+    offline fallback; (2) the default voice for that language of an
+    installed engine (`languageStandIn`: `TtsLocales.defaultVoiceFor` over
+    `installedVoices()`, so hidden, withheld, unreleased and undownloaded
+    voices are out; engines limited to `EngineCatalog.visibleTo(flavour)`
+    plus the screen-reader grace engines, so a grace user's kept Bella
+    counts; the old voice's engine first, then the primary's, then catalog
+    order), with the empty alias's speed, effect and pause; (3) the working
+    primary in any language (Max 2026-12-01: an accent beats silence);
+    (4) none: the request fails with "has no voice". A grace voice standing
+    in is wrapped by `GraceWarning` like any of its speech, so the spoken
+    ten-minute warning still plays first. A stand-in posts a silent
     notice (`FELL_BACK_ID` = 3021, `setSilent`: no sound, no vibration; the
-    channel never heads-up), "<primary> is speaking for <alias>", at most
+    channel never heads-up), "<stand-in> is speaking for <alias>" (a voice
+    by its display name), at most
     once per `FELL_BACK_INTERVAL_MS` (6 h) across all aliases, last time in
     `files/alias-fell-back-notice-at.txt` so a restart keeps it; one at a
     time; tap opens the alias like #302B's. Screen-reader users get the
@@ -1125,10 +1139,11 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   doesn't know, a VITS pack it no longer ships: the tidied key would be a raw
   id), nor before the record has been read. A known record is only pruned at
   start: French downloaded and deleted in one session still says "was Siwis".
-  Conflict B is settled (#302C, Max 2026-12-01): an app's alias that can't
-  speak falls back to a working primary. Conflict A (an empty primary) is
-  unchanged: no stand-in, the request fails as not installed. Either failure
-  posts "<alias> has no voice" (#302B); a fall-back posts the silent notice
+  Conflicts A and B are settled (#302C, #302E, Max 2026-12-01): an alias
+  that can't speak, an app's or the primary, gets a stand-in (the primary,
+  or an installed engine's default voice of the request's language). With
+  none the request fails as not installed and posts "<alias> has no voice"
+  (#302B); a stand-in posts the silent notice
   ("Speech notices" under Install / download). The engine-not-downloaded note offers "Pick a voice", not
   "Download" (conflict C).
 - **Shared Pocket voices** (#175, `data/SharedVoices.kt`): one set of
