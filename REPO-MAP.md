@@ -791,7 +791,11 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   count; in the app the intro shows and #294 marks the alias). It reads
   only what's needed: one stat call (`introPending`) when nothing can be
   due; the screen-reader check and the shade (`activeNotifications`, by id)
-  only while the intro is due or the request reached an empty alias.
+  only while something could post: not for a fall-back whose notice isn't
+  due, nor for a screen-reader user while the intro is due (shortcuts to
+  `decide`'s answer). The service calls it inside `runCatching`: a notice
+  that throws never costs the speech. Release logs show posts only ("nothing
+  posted" is Debug).
   - **Upgrade notice comes back (#302A)**: while `AppUpgrade.introPending`,
     an attempt by someone without a screen reader re-posts
     `postUpgradeNotice` (id 235) when it isn't in the shade (swiped away,
@@ -807,17 +811,27 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     Own id (`EMPTY_ALIAS_ID` = 302), same "Voice setup" channel; extras carry
     the alias id and voice. Newly shown: alerts. Showing for that alias:
     nothing. Showing for another: re-posted naming the new one, silent
-    (`setOnlyAlertOnce`). Screen-reader users: once per alias, never after a
-    dismissal (`files/empty-alias-notice-told.txt`). Not while the intro is
-    due. It replaces engine-missing for that request
+    (`setOnlyAlertOnce`). Screen-reader users: once per alias, checked
+    before the change to another alias (two apps on two empty aliases
+    can't swap it for ever); not again after a dismissal until the voice
+    speaks again (`cancelIfSpeaks` drops its line) or the alias is fixed or
+    deleted (`files/empty-alias-notice-told.txt`, "<alias id> <voice id>"
+    lines). Not while the intro is due. An empty alias whose offline
+    fallback alias (`SynthParams.fallbackAlias`, the primary's role) then
+    speaks gets #302C's silent notice naming that fallback instead: that
+    request's notice waits for the outcome. It replaces engine-missing for that request
     (`engineMissingMayPost`), except with no voice installed at all, where
     engine-missing's Engines tab is the fix. Tap: `ACTION_OPEN_ALIAS` +
     `EXTRA_ALIAS_ID` through `FirstVoiceEntry` (`aliasToOpen`) →
     `AppRoot`'s `openAliasRequest` → the Aliases entry's `OPEN_ALIAS` →
-    `AliasScreen` opens that alias's editor. `engineFilesChanged` takes it (and #302C's)
-    down once the voice it named speaks (`cancelIfSpeaks`); an alias edited
-    to another voice keeps it until tapped or swiped. Strings DRAFT,
-    English only (`strings_empty_alias_notice.xml`).
+    `AliasScreen` opens that alias's editor (`openAliasStep`: an alias since
+    deleted leaves the user on the list; an editor holding unsaved edits is
+    never replaced). It (and #302C's) goes when the voice it named speaks
+    after an install (`engineFilesChanged` → `cancelIfSpeaks`), and when the
+    user saves that alias with a voice that speaks, deletes it, or removes
+    an app's route to it (`AliasNotices`, injected into `AliasViewModel` and
+    `AppRoutingViewModel`). Strings DRAFT, all 8 locales
+    (`strings_empty_alias_notice.xml`).
   - **Fall back to the primary (#302C, Max 2026-12-01)**: an app's alias
     (per-app route) that can't speak is spoken by the primary alias when
     the primary can (`SynthParams.fellBack` = from, to), with the primary's

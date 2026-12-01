@@ -81,7 +81,9 @@ research into consented Chinese voices.
   opens that alias to pick a voice. When the primary has no working voice
   either, the request fails as before and a notification with sound says the
   alias has no voice, once at a time (once per alias with a screen reader
-  on); tapping it opens the alias.
+  on, until the alias works again); tapping it opens the alias. Both go
+  away once the alias is given a working voice, deleted or loses the app's
+  route.
 - **Pocket TTS speaks seven more languages** (GitHub #30, #172): seven new
   downloads on the Engines screen. German, French, Spanish, Portuguese,
   Italian and Dutch are each Kyutai's Pocket model trained on that language.
