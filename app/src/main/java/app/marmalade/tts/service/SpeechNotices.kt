@@ -152,7 +152,13 @@ object SpeechNotices {
     ): Boolean {
         val introPending = AppUpgrade.introPending(context.filesDir)
         if (!introPending && fellBack == null && (emptyAlias == null || !voiceInstalled)) return false
+        // Shortcuts to [decide]'s None before the binder calls, for the two
+        // states that repeat on every utterance: a fall-back whose notice
+        // isn't due, and a screen-reader user while the intro is due.
+        val fellBackDue = fellBack != null && fellBackDue(context.filesDir, nowMs)
+        if (!introPending && fellBack != null && !fellBackDue) return false
         val screenReaderOn = ScreenReaderGrace.screenReaderOn(context)
+        if (introPending && screenReaderOn) return false
         val shade = context.getSystemService(NotificationManager::class.java).activeNotifications
         val attempt = Attempt(
             introPending = introPending,
@@ -164,11 +170,11 @@ object SpeechNotices {
                 ?.let { it.notification.extras.getString(EXTRA_ALIAS_ID).orEmpty() },
             toldScreenReader = emptyAlias != null && screenReaderOn && emptyAlias.id in told(context.filesDir),
             fellBack = fellBack,
-            fellBackDue = fellBack != null && fellBackDue(context.filesDir, nowMs),
+            fellBackDue = fellBackDue,
         )
         return when (val notice = decide(attempt)) {
             Notice.None -> {
-                Log.i(
+                Log.d(
                     TAG,
                     "speech attempt: nothing posted (introDue=$introPending screenReader=$screenReaderOn " +
                         "upgradeShowing=${attempt.upgradeShowing} emptyAlias=${emptyAlias?.id} showingFor=${attempt.emptyNoticeFor})",
