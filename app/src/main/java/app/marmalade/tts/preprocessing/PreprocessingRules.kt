@@ -463,7 +463,11 @@ object PreprocessingRules {
     // The cost: "in 2020 dollars" (prices of that year) reads as a count too.
     // Nor is a number with a thousands comma ("1,999 people", "2,000").
 
-    private val numberRegex = Regex("\\b$INT_GROUPED(?:\\.\\d+)?\\b")
+    // \p{Nd} and lookarounds, not \d and \b: the phone's ICU \d and \b
+    // know every script's digits ("１.５"), the JVM's only ASCII, so this
+    // keeps tests and phones alike (#306 L9).
+    private val numberRegex =
+        Regex("(?<![\\p{L}\\p{N}_])(?:\\p{Nd}{1,3}(?:,\\p{Nd}{3})+|\\p{Nd}+)(?:\\.\\p{Nd}+)?(?![\\p{L}\\p{N}_])")
     private val currencyNameAfter = Regex(
         "\\s+(?:(?:thousand|million|billion|trillion)\\s+)?" +
             "(?:dollars?|pounds?|euros?|yen|cents?|penny|pennies|units)\\b",
@@ -482,7 +486,7 @@ object PreprocessingRules {
                     val frac = parts[1]
                     val wholeWords = spellCardinal(whole)
                     val fracWords = frac.map { digit ->
-                        spellCardinal((digit - '0').toLong())
+                        spellCardinal(digit.digitToInt().toLong())
                     }.joinToString(" ")
                     "$wholeWords point $fracWords"
                 } else {
