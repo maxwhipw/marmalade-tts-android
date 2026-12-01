@@ -154,6 +154,13 @@ object AppModule {
         impl: app.marmalade.tts.install.AndroidNetworkMeter,
     ): app.marmalade.tts.install.NetworkMeter = impl
 
+    /** Whether the user can see the app (#313 M7b); an interface so AutoUpdates' tests can fake it. */
+    @Provides
+    @Singleton
+    fun provideAppVisibility(
+        impl: app.marmalade.tts.install.ActivityVisibility,
+    ): app.marmalade.tts.install.AppVisibility = impl
+
     /**
      * Which voice reads an article — the primary alias unless its voice
      * doesn't speak the article's language. An interface so ReaderViewModel's

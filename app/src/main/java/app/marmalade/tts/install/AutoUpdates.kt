@@ -37,7 +37,10 @@ import kotlinx.coroutines.withContext
  * per process for each catalog version, so a failed update (a 404, a full
  * disk) isn't retried in a loop; its Failed state shows on the Engines tab
  * as any failed download does. A cancelled one is tried again when the
- * network comes back.
+ * network comes back. So is one whose download failed after the app left the
+ * screen ([AppVisibility], #313 M7b), which is most likely Android freezing
+ * the process rather than a fault: it shows no error card and resumes from
+ * its partial download.
  *
  * Each target is checked again right before its turn ([stillOutdated]): one
  * the user removed, updated or started downloading meanwhile is skipped, so
@@ -54,10 +57,11 @@ class AutoUpdates internal constructor(
     private val enabled: Flow<Boolean>,
     private val unmetered: Flow<Boolean>,
     private val installScope: CoroutineScope,
+    private val visibility: AppVisibility = AppVisibility.ALWAYS_VISIBLE,
 ) {
     @Inject
-    constructor(installer: EngineInstaller, settings: SettingsRepository, network: NetworkMeter) :
-        this(installer, settings.autoUpdateOnWifi, network.unmetered, CoroutineScope(SupervisorJob() + Dispatchers.IO))
+    constructor(installer: EngineInstaller, settings: SettingsRepository, network: NetworkMeter, visibility: AppVisibility) :
+        this(installer, settings.autoUpdateOnWifi, network.unmetered, CoroutineScope(SupervisorJob() + Dispatchers.IO), visibility)
 
     /** What an update replaces: an engine's bundle, or a voice pack. */
     internal data class Target(val name: String, val isPack: Boolean, val expectedSha256: String)
@@ -124,7 +128,8 @@ class AutoUpdates internal constructor(
         // finished, on whatever network the phone has moved to. A stop that
         // comes before the install takes its cancel ticket still counts: the
         // ticket reads the stop itself.
-        val stop = InstallStop()
+        val mark = visibility.mark()
+        val stop = InstallStop(backgrounded = { visibility.backgroundedSince(mark) })
         val install = installScope.async(start = CoroutineStart.UNDISPATCHED) {
             installer.update(target.name, target.isPack, stop)
         }
@@ -142,7 +147,8 @@ class AutoUpdates internal constructor(
             Log.i(TAG, "update of ${target.name} stopped: not allowed any more")
             throw e
         }
-        // A cancel (above, or the user's) isn't a try: the next unmetered spell takes it again.
+        // A cancel (above, or the user's) isn't a try, nor is a download the
+        // background cut off (InstallInterruptedException): the next unmetered spell takes it again.
         if (result.exceptionOrNull() !is InstallCancelledException) tried += target
         Log.i(TAG, "update of ${target.name}: ${if (result.isSuccess) "done" else result.exceptionOrNull()?.message}")
     }

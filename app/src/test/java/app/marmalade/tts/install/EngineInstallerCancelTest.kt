@@ -277,6 +277,57 @@ class EngineInstallerCancelTest {
         assertEquals(InstallState.NotInstalled, installer.state(descriptor.name).value)
     }
 
+    // -- #313 M7b: a download the background cut off ----------------------
+
+    @Test
+    fun `an automatic update cut off in the background keeps its partial and shows the old install, not Failed`() = runTest {
+        val (old, oldArchive) = bundle()
+        fetcher.payloads[old.archive.url] = oldArchive
+        assertTrue(installer.install(old) {}.isSuccess)
+        markOutdated(File(filesDir, "engines/${old.name}"))
+        val (descriptor, archive) = bundle(newerLayout())
+        // Same URL: a stream takes precedence over the payload.
+        fetcher.streams[descriptor.archive.url] = { FailingAfterStream(archive.size / 2, IOException("timeout")) }
+
+        val result = installer.installViaDescriptor(descriptor, {}, InstallStop(backgrounded = { true }))
+
+        assertTrue("got $result", result.exceptionOrNull() is InstallInterruptedException)
+        val partial = File(filesDir, "engines/${descriptor.name}.archive.tmp")
+        assertEquals("kept so the next try resumes", archive.size / 2L, partial.length())
+        assertFalse(File(filesDir, "engines/${descriptor.name}.tmp").exists())
+        assertTrue(installer.state(descriptor.name).value is InstallState.Outdated)
+        assertTrue(File(filesDir, "engines/${descriptor.name}/flow_lm_main.onnx").isFile)
+    }
+
+    @Test
+    fun `the same failure while the app is on screen is a failure`() = runTest {
+        val (descriptor, archive) = bundle()
+        fetcher.streams[descriptor.archive.url] = { FailingAfterStream(archive.size / 2, IOException("timeout")) }
+
+        val result = installer.installViaDescriptor(descriptor, {}, InstallStop(backgrounded = { false }))
+
+        assertFalse(result.exceptionOrNull() is InstallCancelledException)
+        assertTrue(installer.state(descriptor.name).value is InstallState.Failed)
+    }
+
+    @Test
+    fun `a full disk or a wrong download in the background is still a failure`() = runTest {
+        val (descriptor, archive) = bundle()
+        fetcher.streams[descriptor.archive.url] = {
+            FailingAfterStream(archive.size / 2, IOException("write failed: ENOSPC (No space left on device)"))
+        }
+        val full = installer.installViaDescriptor(descriptor, {}, InstallStop(backgrounded = { true }))
+        assertFalse(full.exceptionOrNull() is InstallCancelledException)
+        assertEquals(InstallFailure.NO_SPACE, (installer.state(descriptor.name).value as InstallState.Failed).failure)
+
+        fetcher.streams.remove(descriptor.archive.url)
+        fetcher.payloads[descriptor.archive.url] = archive
+        val wrong = descriptor.copy(archive = descriptor.archive.copy(sha256 = "0".repeat(64)))
+        val mismatch = installer.installViaDescriptor(wrong, {}, InstallStop(backgrounded = { true }))
+        assertFalse(mismatch.exceptionOrNull() is InstallCancelledException)
+        assertTrue(installer.state(descriptor.name).value is InstallState.Failed)
+    }
+
     @Test
     fun `cancel on a pack download deletes the partial and returns to not installed`() = runTest {
         val archive = buildArchive(

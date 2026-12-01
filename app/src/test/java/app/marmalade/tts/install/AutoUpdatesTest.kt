@@ -39,6 +39,7 @@ class AutoUpdatesTest {
     ) {
         val installs = mutableListOf<String>()
         val cancels = mutableListOf<String>()
+        val stops = mutableListOf<InstallStop>()
         var gate = CompletableDeferred<Result<Unit>>()
         var throwOn: String? = null
 
@@ -50,6 +51,7 @@ class AutoUpdatesTest {
         override suspend fun update(name: String, isPack: Boolean, stop: InstallStop): Result<Unit> {
             val target = if (isPack) "pack:$name" else name
             installs += target
+            stops += stop
             updating[stop] = target
             if (name == throwOn) throw IllegalStateException("boom")
             return gate.await()
@@ -75,9 +77,10 @@ class AutoUpdatesTest {
         on: Boolean,
         free: Boolean,
         installScope: CoroutineScope = backgroundScope,
+        visibility: AppVisibility = AppVisibility.ALWAYS_VISIBLE,
     ): Run {
         val run = Run(installer, on, free)
-        val updates = AutoUpdates(installer, run.enabled, run.unmetered, installScope)
+        val updates = AutoUpdates(installer, run.enabled, run.unmetered, installScope, visibility)
         backgroundScope.launch { updates.run() }
         runCurrent()
         return run
@@ -174,6 +177,45 @@ class AutoUpdatesTest {
         runCurrent()
         assertEquals(listOf(pocket), installer.installs)
         assertEquals(emptyList<String>(), installer.cancels)
+    }
+
+    @Test
+    fun `a download the background cut off is tried again, not counted as tried`() = runTest {
+        val installer = FakeInstaller(mutableMapOf(pocket to outdated))
+        installer.gate.complete(Result.failure(InstallInterruptedException()))
+        val run = start(installer, on = true, free = true)
+        installer.gate = CompletableDeferred()
+        run.unmetered.value = false
+        runCurrent()
+        run.unmetered.value = true
+        runCurrent()
+        assertEquals(listOf(pocket, pocket), installer.installs)
+    }
+
+    /** Visible until [leave]; counts leaves like [ActivityVisibility]. */
+    private class FakeVisibility : AppVisibility {
+        var visible = true
+        var leaves = 0L
+        fun leave() {
+            visible = false
+            leaves++
+        }
+        override fun mark() = leaves
+        override fun backgroundedSince(mark: Long) = !visible || leaves != mark
+    }
+
+    @Test
+    fun `an update's stop reports whether the app left the screen since the update began`() = runTest {
+        val installer = FakeInstaller(mutableMapOf(pocket to outdated))
+        val visibility = FakeVisibility()
+        start(installer, on = true, free = true, visibility = visibility)
+        val stop = installer.stops.single()
+        assertFalse(stop.backgrounded())
+        visibility.leave()
+        assertTrue(stop.backgrounded())
+        // Back on screen: it was still away at some point during the download.
+        visibility.visible = true
+        assertTrue(stop.backgrounded())
     }
 
     @Test

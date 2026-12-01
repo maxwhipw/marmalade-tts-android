@@ -386,7 +386,9 @@ pack is held back too (#307).
   download stopped because the app closed, or because the phone stopped it in
   the background, kept what it had fetched only until the app next started;
   the next tap now carries on from there. A partial download is kept for a
-  week.
+  week. An automatic update the phone cut off in the background no longer
+  shows an error on the Engines screen: it's tried again later and carries
+  on from where it stopped.
 - **Dutch text is read by the Dutch voice** (#311). With automatic language
   on, the reader, shared text and system text-to-speech didn't know Dutch:
   Dutch text went to an English voice, or, when German Pocket TTS was

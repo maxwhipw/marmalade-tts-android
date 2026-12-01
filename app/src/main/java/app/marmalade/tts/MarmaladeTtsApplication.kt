@@ -139,6 +139,9 @@ class MarmaladeTtsApplication : Application() {
     @Inject
     lateinit var autoUpdates: Provider<AutoUpdates>
 
+    @Inject
+    lateinit var activityVisibility: app.marmalade.tts.install.ActivityVisibility
+
     /** Critically low on memory: release idle engines, even under "Keep engine loaded: Always" (#128). */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
@@ -169,6 +172,8 @@ class MarmaladeTtsApplication : Application() {
         // Hilt populates @Inject fields during super.onCreate() — must run
         // before any access to `voiceDao` / `settings`.
         super.onCreate()
+        // Before any activity starts, so its count is right (#313 M7b).
+        registerActivityLifecycleCallbacks(activityVisibility)
         // Upgrade or fresh install (#267): read before anything opens the
         // database, whose existence marks a 1.3.x install.
         AppUpgrade.recordStart(filesDir, BuildConfig.VERSION_CODE.toLong(), getDatabasePath(MarmaladeDb.NAME).exists())

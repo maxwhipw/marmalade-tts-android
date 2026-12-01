@@ -121,7 +121,17 @@ class InstallException(
  * target's state is back on what's on disk (NotInstalled, or the old version
  * an update was replacing), so callers show that state, not an error.
  */
-class InstallCancelledException : IOException("Install cancelled")
+open class InstallCancelledException(message: String = "Install cancelled") : IOException(message)
+
+/**
+ * An automatic update's download failed after the app left the screen
+ * ([InstallStop.backgrounded], #313 M7b): most likely Android froze the
+ * process and the connection timed out, not a fault of the download. Treated
+ * as a cancel: the target's state is back on what's on disk, with no error
+ * card for an update the user never started, and [AutoUpdates] tries it
+ * again. Unlike a cancel, the partial download stays, so that try resumes.
+ */
+class InstallInterruptedException : InstallCancelledException("Download interrupted in the background")
 
 /**
  * Told after an install puts new files under an engine: its bundle or a voice
@@ -1044,6 +1054,9 @@ open class EngineInstaller @Inject constructor(
         // Set once the install can no longer be cancelled, so a later failure
         // is reported as one even if a Cancel was tapped meanwhile.
         var pastCancelPoint = false
+        // While the archive downloads: a network failure then may be the
+        // background's doing ([InstallStop.backgrounded]).
+        var downloading = false
         return try {
             // Cancelled while it waited for the lock: nothing fetched yet.
             ticket.throwIfCancelled()
@@ -1069,6 +1082,7 @@ open class EngineInstaller @Inject constructor(
 
             Log.d(TAG, "Downloading ${archive.url} → ${archiveTmp.absolutePath}")
             val startedAt = System.nanoTime()
+            downloading = true
             val fetchedSha = downloadArchive(stateKey, ticket, archive.url, archiveTmp, totalBytes) { fetched ->
                 val update = InstallState.Downloading(
                     bytesFetched = fetched,
@@ -1078,6 +1092,7 @@ open class EngineInstaller @Inject constructor(
                 showProgress(update)
                 onProgress(update)
             }
+            downloading = false
 
             // 2. Verify archive hash.
             if (!fetchedSha.equals(archive.sha256, ignoreCase = true)) {
@@ -1154,6 +1169,14 @@ open class EngineInstaller @Inject constructor(
                 discardLeftovers(scratchDir, archiveTmp)
                 sf.value = if (finalDir.isDirectory) verify(finalDir) else InstallState.NotInstalled
                 return Result.failure(InstallCancelledException())
+            }
+            if (downloading && t is IOException && t !is InstallException && !t.isOutOfSpace() &&
+                ticket.stop?.backgrounded?.invoke() == true
+            ) {
+                Log.i(TAG, "Download of $label interrupted in the background; keeping its partial to resume", t)
+                if (scratchDir.exists()) scratchDir.deleteRecursively()
+                sf.value = if (finalDir.isDirectory) verify(finalDir) else InstallState.NotInstalled
+                return Result.failure(InstallInterruptedException())
             }
             Log.w(TAG, "Install of $label failed", t)
             // Tear down the partial scratch dir (post-extract state is
@@ -2162,8 +2185,12 @@ private val HEX_CHARS = "0123456789abcdef".toCharArray()
  * [EngineInstaller.cancelInstall], it never stops another install of the same
  * target queued behind this one: [AutoUpdates] stops its own update with it
  * when Wi-Fi goes, and a user's tap waiting behind it goes on (#307 M1).
+ *
+ * [backgrounded] says whether the app left the screen since the install
+ * began. A network failure of its download then returns
+ * [InstallInterruptedException] instead of a failure (#313 M7b).
  */
-class InstallStop {
+class InstallStop(internal val backgrounded: () -> Boolean = { false }) {
     @Volatile
     internal var requested: Boolean = false
         private set

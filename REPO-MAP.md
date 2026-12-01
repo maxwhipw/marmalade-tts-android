@@ -889,7 +889,21 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   install alone (#307 M1): a user's Update tap queued behind it goes on,
   where `cancelInstall` would stop every install of the target. The stop is
   read by the install's ticket, so a stop before the install starts counts;
-  the cancel joins the install's clean-up. Started from `MarmaladeTtsApplication`. `AndroidNetworkMeter` needs
+  the cancel joins the install's clean-up. A download that fails on the
+  network after the app left the screen (#313 M7b: Android's freezer stalls
+  the socket and the read times out on thaw) isn't a try either: the stop
+  carries `backgrounded` (`AppVisibility.backgroundedSince(mark)`, from
+  `ActivityVisibility`, registered in `MarmaladeTtsApplication.onCreate`;
+  true when no activity is started or one left since the mark, a rotation
+  excepted), and the pipeline then returns `InstallInterruptedException` (a
+  subclass of `InstallCancelledException`), keeps the partial, deletes the
+  scratch dir and publishes the disk state, so no Failed card shows for an
+  update the user never started. A full disk, a sha mismatch or an
+  `InstallException` (HTTP 404) stays a failure. Only AutoUpdates' stops
+  carry it: a user's download that fails stays Failed with Retry (which
+  resumes), since onboarding's Installing step has no Retry for a
+  NotInstalled row and couldn't continue. Nothing holds the process during a
+  download (no FGS); #313's report weighs the options. Started from `MarmaladeTtsApplication`. `AndroidNetworkMeter` needs
   `ACCESS_NETWORK_STATE`, declared by the app since #270 (Max chose that over
   DownloadManager); without it, it would report metered for good. The
   switch ships in two places (Max, 2026-11-28), both writing the one
