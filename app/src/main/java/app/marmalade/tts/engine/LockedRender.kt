@@ -35,6 +35,13 @@ internal class SynthLock(private val mutex: Mutex = Mutex()) {
         }
     }
 
+    /**
+     * Takes the lock if it is free, without counting as a waiter: for work
+     * that should give way to a render rather than make it hand over (the
+     * engine's async warmup).
+     */
+    fun tryLock(): Boolean = mutex.tryLock()
+
     fun unlock() = mutex.unlock()
 }
 
@@ -65,8 +72,15 @@ internal suspend inline fun <T> SynthLock.withLock(block: () -> T): T {
  *   stopped taking audio ([backedUp]), or someone is waiting for the lock. If
  *   so, and nothing of the render is running under the lock any more, it calls
  *   [handOver]: let go, wait until the consumer has taken everything put so
- *   far, take the lock back. That wait is the render's back-pressure, so it
- *   renders at most about one piece past what the consumer has accepted.
+ *   far, take the lock back. That wait is the render's back-pressure. It is
+ *   loose: [backedUp] is read when a piece's frames are done, before its tail
+ *   is decoded and put, and a chunk-mode gate can hold a whole piece's audio,
+ *   so a parked consumer can let the render start one more piece. What waits
+ *   in the queue is bounded at about two pieces, beyond the consumer's own
+ *   buffer.
+ * - A caller that starts waiting just after a boundary waits for the next
+ *   piece to finish (a sentence: seconds on a slow phone). `release()` doesn't
+ *   wait for it: Pocket's AR loop checks its release flag every frame.
  * - Uncontended and keeping up, it never lets go, so a render keeps its
  *   overlap of one piece's tail with the next one's start.
  *
@@ -74,7 +88,8 @@ internal suspend inline fun <T> SynthLock.withLock(block: () -> T): T {
  * from the voice prompt's state, its decoder from the init state), so between
  * pieces nothing the render owns is tied to the engine's sessions. What another
  * caller can change meanwhile is the caller's to re-check after [handOver]: an
- * engine released in the gap, or engine fields a later request reset.
+ * engine released in the gap (Pocket loads it again), or engine fields a
+ * later request reset.
  */
 internal class LockedRender<T>(
     scope: CoroutineScope,
@@ -142,11 +157,27 @@ internal class LockedRender<T>(
     val shouldHandOver: Boolean get() = backedUp || lock.wanted
 
     /**
+     * A boundary between two pieces, holding the lock. If [shouldHandOver]:
+     * waits for [idle] (until nothing of the render runs under the lock, e.g.
+     * its decoder has finished the piece), lets the lock go until the consumer
+     * has taken everything ([handOver]), and calls [retaken] once it has the
+     * lock back, to re-check what another caller may have changed meanwhile.
+     * Returns whether it handed the lock over.
+     */
+    suspend fun boundary(idle: suspend () -> Unit, retaken: suspend () -> Unit): Boolean {
+        if (!shouldHandOver) return false
+        idle()
+        handOver()
+        retaken()
+        return true
+    }
+
+    /**
      * Lets go of the lock until the consumer has taken everything put so far,
      * then takes it back. Call it only with nothing of this render running
      * under the lock.
      */
-    suspend fun handOver() {
+    private suspend fun handOver() {
         check(held) { "handOver without the lock" }
         held = false
         lock.unlock()
@@ -161,6 +192,19 @@ internal class LockedRender<T>(
             held = false
             lock.unlock()
         }
+    }
+
+    /**
+     * The render failed with [cause] (an error, not a cancellation): lets go of
+     * the lock, hands everything put to the flow, then throws [cause], as a
+     * render that sent straight into its flow did before #309 H1. Without it the
+     * queued items die with the forwarder when the scope fails. (The error
+     * still cancels the collector, so the flow's own buffer is lost, as before.)
+     */
+    suspend fun failed(cause: Throwable): Nothing {
+        unlock()
+        if (cause !is kotlinx.coroutines.CancellationException) finish()
+        throw cause
     }
 
     /** No more items: waits, without the lock, until the consumer has taken them all. */

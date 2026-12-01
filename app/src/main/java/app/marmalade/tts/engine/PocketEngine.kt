@@ -187,12 +187,6 @@ open class PocketEngine(
     /** Counts releases (under [synthLock] or the failed load's loadLock), so a render that let go of the lock can tell it was released meanwhile. */
     @Volatile private var releases = 0
 
-    /** Numbers each render (under [synthLock]). */
-    private var renders = 0
-
-    /** The render that last took [synthLock], so one that let go of it can tell another ran meanwhile. */
-    private var lastRender = 0
-
     // -- live state (null while not loaded) ----------------------------------
 
     @Volatile private var env: OrtEnvironment? = null
@@ -275,6 +269,9 @@ open class PocketEngine(
      * the listener.
      */
     private val horizon = PlaybackHorizon()
+
+    /** Only the render that last took [synthLock] writes [horizon] (#309 review). */
+    private val horizonTurns = HorizonTurns(horizon)
 
     /** Audio per text token (EWMA), to estimate a request's length for the hold. */
     @Volatile private var streamMsPerToken = DEFAULT_MS_PER_TOKEN
@@ -538,9 +535,20 @@ open class PocketEngine(
         env = ort
 
         // P-D: warmup runs async, so a Speak tap that lands first waits
-        // briefly on synthLock instead of on the whole load.
+        // briefly on synthLock instead of on the whole load. A render that got
+        // the lock first warms the graphs itself, so the warmup skips rather
+        // than wait (#309 review): queued, it would count as a waiter and make
+        // that render hand the lock over at its first chunk boundary.
         warmupJob = warmupScope.launch {
-            synthLock.withLock { warmupSynth() }
+            if (!synthLock.tryLock()) {
+                Log.d(TAG, "warmup skipped: a render holds the synth lock")
+                return@launch
+            }
+            try {
+                warmupSynth()
+            } finally {
+                synthLock.unlock()
+            }
         }
     }
 
@@ -824,21 +832,20 @@ open class PocketEngine(
         // another caller waits (TalkBack on this engine, release()). That is
         // safe because each mini-chunk starts from fresh flow_lm and mimi
         // state; what the gap can change is re-checked when it takes the lock
-        // back: a release fails the render, as one mid-chunk does, and another
+        // back: after a release it loads the engine again and goes on with the
+        // same model (it fails if a different one came in), and another
         // request's reset of the engine's fields is undone.
+        val turn = horizonTurns.turn(markingDelay, pace::rate)
         val render = LockedRender<SynthAudio>(this, channel, synthLock) { a ->
-            horizon.onEmitted((a.pcm.size * 1000.0 / a.sampleRate / pace.rate()).toLong())
+            turn.emitted((a.pcm.size * 1000.0 / a.sampleRate / pace.rate()).toLong())
         }
         try {
             render.lockLoaded({ ensureLoadedSuspending() }, { env != null })
-            val releasesAtStart = releases
-            val renderNumber = ++renders
-            lastRender = renderNumber
+            var releasesSeen = releases
             // Under the lock (#309 L5): a request queued behind a render mustn't reset the running one's horizon.
-            horizon.delayedBy(markingDelay)
-            horizon.startRequest(pace.rate())
+            turn.take()
             val loaded = this@PocketEngine.bundle ?: error("bundle missing after load")
-            val voiceEmb = embeddingForVoice(voiceName)
+            var voiceEmb = embeddingForVoice(voiceName)
             seed?.let { random.setSeed(it) }
             val temperature = temperatureFor(voiceName)
             noiseStd = temperature.noiseStd
@@ -848,20 +855,29 @@ open class PocketEngine(
             // #237: its tone fix, if it has one (a high shelf, before the limiter).
             val shelf = if (voiceEq) PocketVoiceEq.shelfFor(engineName, voiceName) else null
             Log.d(TAG, "request voice=$voiceName gain=${gainDb}dB" + (shelf?.let { " eq=highshelf ${it.freqHz}Hz ${it.gainDb}dB s=${it.slope}" } ?: ""))
-            val retaken = {
-                check(releases == releasesAtStart) { "Pocket engine released mid-synthesis" }
-                noiseStd = temperature.noiseStd
-                if (lastRender != renderNumber) {
-                    lastRender = renderNumber
-                    horizon.delayedBy(markingDelay)
-                    horizon.startRequest(pace.rate())
+            val retaken: suspend () -> Unit = {
+                if (releases != releasesSeen) {
+                    // #309 review: released while this render let go of the lock (an
+                    // update's swap, a reinstall, during a paused read). The next
+                    // mini-chunk starts from fresh state anyway, so load again and go on,
+                    // rather than fail the article on resume. Holding synthLock while
+                    // taking loadLock is release()'s own order, so it can't deadlock.
+                    ensureLoadedSuspending()
+                    check(this@PocketEngine.bundle == loaded) { "Pocket engine replaced by a different model mid-synthesis" }
+                    voiceEmb = embeddingForVoice(voiceName)
+                    releasesSeen = releases
+                    Log.i(TAG, "engine released while a render waited for its consumer: loaded again, continuing")
                 }
+                noiseStd = temperature.noiseStd
+                turn.take()
             }
             streamChunks(
-                render, retaken, loaded, voiceEmb, miniChunks, playbackRate, pace, streamStartNs, loadWaitMs,
+                render, retaken, turn, loaded, { voiceEmb }, miniChunks, playbackRate, pace, streamStartNs, loadWaitMs,
                 pauseAfter, PocketPcm.dbToLinear(gainDb), shelf,
             )
             if (profileRequestsLeft > 0 && --profileRequestsLeft == 0) endOrtProfiling()
+        } catch (t: Throwable) {
+            render.failed(t)
         } finally {
             render.unlock()
         }
@@ -903,7 +919,6 @@ open class PocketEngine(
         shelf: PocketShelf?,
         private val onDecoded: suspend (SynthAudio?, DecodeJob, Double) -> Unit,
     ) {
-        private val init = mimiState ?: error("mimi state missing — engine not loaded?")
         private var carry: PocketStateCarry? = null
         private var times = PocketTimes()
         private var chunkDecodeNs = 0L
@@ -922,7 +937,11 @@ open class PocketEngine(
             var decodeNs = 0L
             if (job.frames > 0) {
                 val c = carry ?: PocketStateCarry(
-                    PocketStateCarry.bindSlots(env ?: error("ORT env missing"), bundle.mimiStateManifest, init),
+                    // Read per chunk, not kept: a reload between chunks (#309 review) replaces it.
+                    PocketStateCarry.bindSlots(
+                        env ?: error("ORT env missing"), bundle.mimiStateManifest,
+                        mimiState ?: error("mimi state missing — engine not loaded?"),
+                    ),
                 ).also { carry = it }
                 val t0 = System.nanoTime()
                 pcm = decodeMimiChunk(bundle, job.latents, job.frames, c, times)
@@ -981,9 +1000,12 @@ open class PocketEngine(
      */
     private suspend fun streamChunks(
         render: LockedRender<SynthAudio>,
-        retaken: () -> Unit,
+        retaken: suspend () -> Unit,
+        /** This render's turn at [horizon] ([HorizonTurns]). */
+        turn: HorizonTurns.Turn,
         bundle: PocketBundle,
-        voiceEmb: FloatArray,
+        /** The voice's embedding, read per mini-chunk: [retaken] reads it again after a reload. */
+        voiceEmb: () -> FloatArray,
         miniChunks: List<String>,
         playbackRate: Float,
         pace: RequestPace,
@@ -1152,12 +1174,19 @@ open class PocketEngine(
         suspend fun submit(job: DecodeJob) = if (worker != null) jobs.send(job) else decode(job)
         try {
             for ((idx, miniChunk) in miniChunks.withIndex()) {
-                if (idx > 0 && render.shouldHandOver) {
-                    // #309 H1: no ORT run of this render may be in flight while another caller holds the lock.
-                    chunksDecoded.first { it >= idx }
-                    Log.d(PERF_TAG, "pocket hand-over before chunk=$idx backedUp=${render.backedUp}")
-                    render.handOver()
-                    retaken()
+                if (idx > 0) {
+                    val backedUp = render.backedUp
+                    render.boundary(
+                        idle = {
+                            // #309 H1: no ORT run of this render may be in flight while another caller holds the lock.
+                            chunksDecoded.first { it >= idx }
+                            Log.d(PERF_TAG, "pocket hand-over before chunk=$idx backedUp=$backedUp")
+                        },
+                        retaken = {
+                            retaken()
+                            Log.d(PERF_TAG, "pocket retook the lock before chunk=$idx")
+                        },
+                    )
                 }
                 val chunkStartNs = System.nanoTime()
                 var slice = 0
@@ -1174,7 +1203,7 @@ open class PocketEngine(
                     submit(DecodeJob(idx, slice++, index, flat, n, last, chunkStartNs, if (last) chunkFrames else 0))
                 }
                 val onPrompt = { ms: Long -> if (idx == 0) chunk0PromptMs = ms }
-                generateChunkLatents(bundle, voiceEmb, miniChunk, idx, onPrompt) { latent ->
+                generateChunkLatents(bundle, voiceEmb(), miniChunk, idx, onPrompt) { latent ->
                     val nowNs = System.nanoTime()
                     if (chunkFrames > 0) {
                         val interval = (nowNs - lastFrameNs) / 1e6
@@ -1196,7 +1225,7 @@ open class PocketEngine(
             streamArMsPerFrame = arMs
         } catch (t: Throwable) {
             // Cancelled or failed: what this stream sent has been cut off.
-            horizon.clear()
+            turn.clear()
             throw t
         } finally {
             // A render shorter than its hold ends here, not when the timer fires.

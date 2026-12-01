@@ -168,7 +168,16 @@ data class PocketBundle(
         val shape: LongArray,
         /** Module path from the manifest (e.g. `decoder_transformer…/cache`); "" if absent. */
         val path: String = "",
-    )
+    ) {
+        // By content, so two loads of one bundle.json compare equal (PocketEngine's
+        // reload mid-render checks that it got the same model back).
+        override fun equals(other: Any?): Boolean = other is StateSpec && index == other.index &&
+            inputName == other.inputName && outputName == other.outputName && dtype == other.dtype &&
+            fill == other.fill && shape.contentEquals(other.shape) && path == other.path
+
+        override fun hashCode(): Int =
+            listOf(index, inputName, outputName, dtype, fill, path).hashCode() * 31 + shape.contentHashCode()
+    }
 
     enum class StateDtype { FLOAT32, INT64, BOOL }
 
