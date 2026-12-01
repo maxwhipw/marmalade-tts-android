@@ -397,6 +397,33 @@ class EngineInstallerRaceTest {
     }
 
     @Test
+    fun `an update releases the engine only after both renames, then deletes the old copy (#313 L6)`() = runTest {
+        val (descriptor, archive) = bundle()
+        fetcher.payloads[descriptor.archive.url] = archive
+        var renames = 0
+        val engine = File(filesDir, "engines/${descriptor.name}")
+        val old = File(filesDir, "engines/${descriptor.name}.old")
+        val seenAtRelease = mutableListOf<String>()
+        installer = TestInstaller(
+            EngineFilesDir { filesDir },
+            { _ -> seenAtRelease += "renames=$renames old=${old.isDirectory} new=${File(engine, OLD_MARKER).exists().not()}" },
+            fetcher,
+        )
+        assertTrue(installer.install(descriptor) {}.isSuccess)
+        assertEquals("a fresh install has nothing to release", emptyList<String>(), seenAtRelease)
+        File(engine, OLD_MARKER).writeText("old")
+        markOutdated(engine)
+        installer.onRename = { _, _, rename -> rename().also { renames++ } }
+
+        assertTrue(installer.install(descriptor) {}.isSuccess)
+
+        // At the release the new copy is in place and the old one still aside, so a
+        // request waiting on the engine reloads the new files, never a half-swapped folder.
+        assertEquals(listOf("renames=2 old=true new=true"), seenAtRelease)
+        assertFalse(old.exists())
+    }
+
+    @Test
     fun `a new install that can't move in puts the old one back`() = runTest {
         val (descriptor, archive) = bundle()
         fetcher.payloads[descriptor.archive.url] = archive

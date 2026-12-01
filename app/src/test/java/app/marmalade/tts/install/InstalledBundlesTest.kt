@@ -95,7 +95,7 @@ class InstalledBundlesTest {
             byName.getValue("pocket-tts-en-v2026_04").logLine(),
         )
         assertEquals(true, byName.getValue("${pack.engine}:${pack.id}").isCurrent)
-        // Read-only: unlike verify(), a missing meta isn't stamped as current.
+        // Read-only: a missing meta isn't stamped as current.
         assertFalse(File(pocket, ".install_meta.json").exists())
     }
 

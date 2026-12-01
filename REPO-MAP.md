@@ -894,7 +894,24 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   install alone (#307 M1): a user's Update tap queued behind it goes on,
   where `cancelInstall` would stop every install of the target. The stop is
   read by the install's ticket, so a stop before the install starts counts;
-  the cancel joins the install's clean-up. Started from `MarmaladeTtsApplication`. `AndroidNetworkMeter` needs
+  the cancel joins the install's clean-up. A download that fails on the
+  network after the app left the screen (#313 M7b: Android's freezer stalls
+  the socket and the read times out on thaw) isn't a try either: the stop
+  carries `backgrounded` (`AppVisibility.backgroundedSince(mark)`, from
+  `ActivityVisibility`, registered in `MarmaladeTtsApplication.onCreate`;
+  true when no activity is started or one left since the mark, a rotation
+  excepted), and the pipeline then returns `InstallInterruptedException` (a
+  subclass of `InstallCancelledException`), keeps the partial, deletes the
+  scratch dir and publishes the disk state, so no Failed card shows for an
+  update the user never started. Only a connection loss counts
+  (`isConnectionLoss`: a timeout, socket error or DNS failure in the cause
+  chain); an HTTP error status, a full disk or a sha mismatch stays a
+  failure, so a persistent server error is still tried once, not refetched
+  on every Wi-Fi spell. Only AutoUpdates' stops
+  carry it: a user's download that fails stays Failed with Retry (which
+  resumes), since onboarding's Installing step has no Retry for a
+  NotInstalled row and couldn't continue. Nothing holds the process during a
+  download (no FGS); #313's report weighs the options. Started from `MarmaladeTtsApplication`. `AndroidNetworkMeter` needs
   `ACCESS_NETWORK_STATE`, declared by the app since #270 (Max chose that over
   DownloadManager); without it, it would report metered for good. The
   switch ships in two places (Max, 2026-11-28), both writing the one
@@ -2490,18 +2507,31 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     carries the kind; `ui/screen/EnginesScreen.installFailureText(state)`
     is the one localized rendering (engine cards, pack rows, onboarding).
   - An install is current when its `.install_meta.json` records the
-    catalog's sha (or one of `sameContentAs`). An install that finds its
+    catalog's sha (or one of `sameContentAs`), or has no meta (only a failed
+    meta write leaves none). Status checks only read it (#313): the old
+    fallback stamped a missing meta from `verify`, without the target's lock,
+    and could recreate the file mid-uninstall. An install that finds its
     target already current once it holds the lock returns success without
     fetching (`alreadyCurrent`, #307 M1: a tap queued behind an automatic
     update downloaded it all again), and reports no files changed. An
-    outdated download counts as usable only when its layout is whole, for
+    install with no meta never counts as already current there, so an
+    install over it downloads (#313). An outdated download counts as usable only when its layout is whole, for
     packs as for engines (`Outdated.usable`, #307 L12). No engine ships in the APK
     (#112, #235); the `contentFingerprint` path for 1.3.x's APK-copied
     Kitten went with Kitten.
   - A failed download keeps its partial archive for resume
     (`Failed.partialDownloadBytes`); "Remove download" →
-    `discardDownload` / `discardPackDownload` deletes it. Stale `*.tmp`
-    scratch dirs/archives are swept when the installer is constructed.
+    `discardDownload` / `discardPackDownload` deletes it. The partial
+    survives a restart too (#313 M7a), so a download the phone froze or
+    killed in the background resumes on the next tap: each download first
+    writes a stamp beside it (`<name>.archive.sha256`, the catalog sha), and
+    a stamp naming another sha discards the partial before resuming.
+    `sweepStaleScratch` (when the installer is constructed) keeps a partial
+    only while its target is still in the catalog and not a hidden
+    language's, its stamp names the current sha, and it was written within
+    `PARTIAL_KEEP_MS` (7 days: after a restart no screen offers Remove
+    download). It deletes every other partial, orphan stamps, scratch dirs
+    and other `*.tmp` names.
   - **A probe never replaces Failed** (#144, Max 2026-11-04: an error stays
     until the user dismisses it). `verify` / `verifyPack` still return the
     disk's answer (after a failed update the old files speak, and
@@ -2516,8 +2546,8 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     remove actions write the installer's state back (a failed uninstall's
     error lives only in the screen's map). Onboarding keeps its own Failed
     until Retry; its install collector skips the flow's current value
-    (`drop(1)`), which would replay the old Failed under a fresh Retry, and only an engine's latest install run writes its row (`installRuns`, #150): the installer publishes Failed before `install` returns, so a Retry can start while the failed run is still finishing. `EnginesViewModel.install` (`installRuns`) and `EngineDetailViewModel.installPack` (`packInstallRuns`) drop a stale run's result the same way. An app restart clears it: flows start from the disk, and the
-    startup sweep deletes partial downloads.
+    (`drop(1)`), which would replay the old Failed under a fresh Retry, and only an engine's latest install run writes its row (`installRuns`, #150): the installer publishes Failed before `install` returns, so a Retry can start while the failed run is still finishing. `EnginesViewModel.install` (`installRuns`) and `EngineDetailViewModel.installPack` (`packInstallRuns`) drop a stale run's result the same way. An app restart clears it: flows start from the disk (a partial the
+    sweep kept shows nowhere until the next tap resumes it).
   - **Cancel (#131):** `cancelInstall(engine)` / `cancelPackInstall(id)`
     bump a per-target cancel generation. Each install takes an
     `InstallTicket` when called (before waiting on the install mutex), so a
@@ -2562,8 +2592,12 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     there, so a malformed bundle (sha256 right, a file missing) fails
     before the old install is touched.
   - **Crash-safe swap (#119):** `swapIn` renames the old install to
-    `<name>.old`, the scratch dir to `<name>`, then deletes `.old`; if the
-    second rename fails the old one moves back. The startup sweep moves a
+    `<name>.old`, the scratch dir to `<name>`, then releases the engine (or
+    pack) and deletes `.old`; if the second rename fails the old one moves
+    back. The release comes after both renames (#313 L6): released first, a
+    request waiting on the engine could reload it between the renames and
+    find no folder or a half-swapped one. Renames don't disturb the loaded
+    engine's open files and mmaps. The startup sweep moves a
     `.old` back when `<name>` is missing (a crash between the two renames),
     else deletes it. A `.old` that won't fully delete is renamed to a `.tmp`
     name (`discardMovedAside`), which the sweep deletes and never restores;

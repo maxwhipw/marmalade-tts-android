@@ -398,6 +398,13 @@ pack is held back too (#307).
   queued** (#309). The reader couldn't play then, but the next Play, after the
   call, first played what was left of the old buffer and then jumped back. It
   now starts the paragraph again right away.
+- **An interrupted download resumes after the app restarts** (#313). A
+  download stopped because the app closed, or because the phone stopped it in
+  the background, kept what it had fetched only until the app next started;
+  the next tap now carries on from there. A partial download is kept for a
+  week. An automatic update the phone cut off in the background no longer
+  shows an error on the Engines screen: it's tried again later and carries
+  on from where it stopped.
 - **Dutch text is read by the Dutch voice** (#311). With automatic language
   on, the reader, shared text and system text-to-speech didn't know Dutch:
   Dutch text went to an English voice, or, when German Pocket TTS was
