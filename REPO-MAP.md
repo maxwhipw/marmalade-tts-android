@@ -3824,8 +3824,11 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   mini-chunks the render lets go of the lock if the forwarder is parked on
   the consumer or anyone waits for the lock (`SynthLock` counts waiters), once
   the decoder has finished the chunk; it takes it back when the consumer has
-  taken everything, so it renders at most about one mini-chunk past what was
-  accepted. Uncontended and keeping up, it keeps the lock and its
+  taken everything. With a parked consumer the render's own queue holds at
+  most about two mini-chunks beyond the consumer's buffer (`backedUp` is read
+  before a chunk's tail is decoded), and a TalkBack request that arrives just
+  after a boundary waits for the next mini-chunk. Uncontended and keeping up,
+  it keeps the lock and its
   decode/AR overlap across chunks. Safe because each mini-chunk starts from
   fresh flow_lm and mimi state (the EQ and limiter are the request's own).
   On taking the lock back it fails if the engine was released meanwhile

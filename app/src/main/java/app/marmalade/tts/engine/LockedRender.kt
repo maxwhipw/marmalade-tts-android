@@ -72,8 +72,15 @@ internal suspend inline fun <T> SynthLock.withLock(block: () -> T): T {
  *   stopped taking audio ([backedUp]), or someone is waiting for the lock. If
  *   so, and nothing of the render is running under the lock any more, it calls
  *   [handOver]: let go, wait until the consumer has taken everything put so
- *   far, take the lock back. That wait is the render's back-pressure, so it
- *   renders at most about one piece past what the consumer has accepted.
+ *   far, take the lock back. That wait is the render's back-pressure. It is
+ *   loose: [backedUp] is read when a piece's frames are done, before its tail
+ *   is decoded and put, and a chunk-mode gate can hold a whole piece's audio,
+ *   so a parked consumer can let the render start one more piece. What waits
+ *   in the queue is bounded at about two pieces, beyond the consumer's own
+ *   buffer.
+ * - A caller that starts waiting just after a boundary waits for the next
+ *   piece to finish (a sentence: seconds on a slow phone). `release()` doesn't
+ *   wait for it: Pocket's AR loop checks its release flag every frame.
  * - Uncontended and keeping up, it never lets go, so a render keeps its
  *   overlap of one piece's tail with the next one's start.
  *
