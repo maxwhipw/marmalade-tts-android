@@ -333,4 +333,50 @@ class SpeechNoticesTest {
         assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(priya, alba), nowMs = t0 + 2 * SpeechNotices.FELL_BACK_INTERVAL_MS))
         assertEquals(listOf("Alba is speaking for Priya"), titles())
     }
+
+    // -- review fixes: told lines, fixes in the app, 3021 on install ---------
+
+    private val cloudVoice = CloudApiVoiceCatalog.voiceId("openai", "tts-1", "alloy")
+
+    @Test
+    fun `fixing or deleting an alias in the app takes its notices down`() {
+        screenReader(true)
+        val fellBackFrom = emptyAlias("a3", "Mia")
+        assertTrue(SpeechNotices.onSpeechAttempt(context, priya))
+        assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(fellBackFrom, alba)))
+        assertEquals(2, shadowOf(manager).allNotifications.size)
+        // Another alias's fix leaves both alone.
+        SpeechNotices.aliasFixedOrDeleted(context, ravi.id)
+        assertEquals(2, shadowOf(manager).allNotifications.size)
+
+        SpeechNotices.aliasFixedOrDeleted(context, priya.id)
+        assertEquals(listOf("Alba is speaking for Mia"), titles())
+
+        SpeechNotices.aliasFixedOrDeleted(context, fellBackFrom.id)
+        assertTrue(shadowOf(manager).allNotifications.isEmpty())
+    }
+
+    @Test
+    fun `an alias that loses an app's route has its notices taken down, and stays told`() {
+        screenReader(true)
+        assertTrue(SpeechNotices.onSpeechAttempt(context, priya))
+        SpeechNotices.aliasUnrouted(context, priya.id)
+        assertTrue(shadowOf(manager).allNotifications.isEmpty())
+        // Still broken: no new notice for a screen-reader user.
+        assertFalse(SpeechNotices.onSpeechAttempt(context, priya))
+    }
+
+    @Test
+    fun `an install takes the silent notice down once the alias's voice speaks`() {
+        val t0 = 1_000_000_000_000L
+        SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(priya, alba), nowMs = t0)
+        SpeechNotices.cancelIfSpeaks(context)
+        assertEquals("Priya still can't speak", 1, shadowOf(manager).allNotifications.size)
+        manager.cancelAll()
+        val cloud = emptyAlias("a4", "Nova", cloudVoice)
+        SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(cloud, alba), nowMs = t0 + SpeechNotices.FELL_BACK_INTERVAL_MS)
+        assertEquals(1, shadowOf(manager).allNotifications.size)
+        SpeechNotices.cancelIfSpeaks(context)
+        assertTrue(shadowOf(manager).allNotifications.isEmpty())
+    }
 }

@@ -21,6 +21,7 @@ import app.marmalade.tts.install.InstallState
 import app.marmalade.tts.lang.LangDetector
 import app.marmalade.tts.perf.DeviceProbe
 import app.marmalade.tts.perf.SpeedGuess
+import app.marmalade.tts.service.AliasNotices
 import app.marmalade.tts.util.MainDispatcherRule
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
@@ -441,6 +442,7 @@ class AliasViewModelTest {
             mappingDao = mappings,
             aliasDao = aliasDao,
             appsProvider = FakeInstalledAppsProvider(listOf(InstalledApp("com.maps", "Maps", null))),
+            aliasNotices = AliasNotices.NONE,
         )
         vm.aliases.first { it.size == 2 }
 
@@ -575,6 +577,44 @@ class AliasViewModelTest {
         assertEquals(EmptyVoice.HiddenLanguage("hi"), vm.emptyVoiceFor(hindi))
         assertNull(vm.emptyVoiceFor(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID))
         assertNull("nothing picked yet is no voice to judge", vm.emptyVoiceFor(""))
+    }
+
+    /** Records what [AliasNotices] was told (#302 review F10). */
+    private class RecordingAliasNotices : AliasNotices {
+        val fixed = mutableListOf<String>()
+        val unrouted = mutableListOf<String>()
+        override fun fixedOrDeleted(aliasId: String) { fixed += aliasId }
+        override fun unrouted(aliasId: String) { unrouted += aliasId }
+    }
+
+    /** #302 review F10: saving an alias with a voice that speaks takes its notices down; one still empty keeps them. */
+    @Test
+    fun saveWithAWorkingVoiceTellsTheNotices_saveStillEmptyDoesNot() = runTest {
+        val notices = RecordingAliasNotices()
+        val priya = alias("priya", voiceId = hindi)
+        val vm = newViewModel(aliases = listOf(alias("alba"), priya), emptyVoiceCheck = hiddenHindi, aliasNotices = notices)
+        vm.aliases.first { it.size == 2 }
+
+        vm.openEditor(priya)
+        vm.onEditorSpeedChange(1.5f)
+        assertTrue(vm.save())
+        assertEquals("still on hidden Hindi", emptyList<String>(), notices.fixed)
+
+        vm.openEditor(priya)
+        vm.onEditorEngineChange(PocketVoiceCatalog.ENGINE)
+        vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        assertTrue(vm.save())
+        assertEquals(listOf("id-priya"), notices.fixed)
+    }
+
+    /** #302 review F10: deleting an alias takes its notices down. */
+    @Test
+    fun deleteTellsTheNotices() = runTest {
+        val notices = RecordingAliasNotices()
+        val vm = newViewModel(aliases = listOf(alias("alba"), alias("priya", voiceId = hindi)), aliasNotices = notices)
+        vm.aliases.first { it.size == 2 }
+        assertTrue(vm.delete("id-priya"))
+        assertEquals(listOf("id-priya"), notices.fixed)
     }
 
     @Test
@@ -1419,6 +1459,7 @@ class AliasViewModelTest {
         player: RecordingPlayer = RecordingPlayer(),
         emptyVoiceCheck: EmptyVoiceCheck = EmptyVoiceCheck.NONE,
         engineFiles: EngineFilesSignal = EngineFilesSignal(),
+        aliasNotices: AliasNotices = AliasNotices.NONE,
     ): AliasViewModel {
         require(aliasDao == null || aliases.isEmpty()) {
             "Pass either aliasDao or aliases, not both"
@@ -1440,6 +1481,7 @@ class AliasViewModelTest {
             synthesizer = player,
             emptyVoiceCheck = emptyVoiceCheck,
             engineFiles = engineFiles,
+            aliasNotices = aliasNotices,
         )
     }
 

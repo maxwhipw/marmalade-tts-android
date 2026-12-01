@@ -319,6 +319,19 @@ object SpeechNotices {
             }
     }
 
+    /** The user saved [aliasId] with a voice that speaks, or deleted it (#302 review F10): its notices go. */
+    fun aliasFixedOrDeleted(context: Context, aliasId: String) = cancelFor(context, aliasId)
+
+    /** An app's route to [aliasId] was removed (#302 review F10): its notices go. */
+    fun aliasUnrouted(context: Context, aliasId: String) = cancelFor(context, aliasId)
+
+    /** Take down notices 302 and 3021 when they name [aliasId]. */
+    private fun cancelFor(context: Context, aliasId: String) {
+        context.getSystemService(NotificationManager::class.java).activeNotifications
+            .filter { (it.id == EMPTY_ALIAS_ID || it.id == FELL_BACK_ID) && it.notification.extras.getString(EXTRA_ALIAS_ID) == aliasId }
+            .forEach { NotificationManagerCompat.from(context).cancel(it.id) }
+    }
+
     private fun told(filesDir: File): Set<String> =
         runCatching { File(filesDir, TOLD_FILE).readLines().filterTo(HashSet()) { it.isNotBlank() } }.getOrDefault(emptySet())
 
@@ -326,5 +339,32 @@ object SpeechNotices {
         if (aliasId !in told(filesDir)) runCatching { File(filesDir, TOLD_FILE).appendText("$aliasId\n") }
     }
 
+    /** [AliasNotices] on this install. */
+    fun aliasNotices(context: Context): AliasNotices = object : AliasNotices {
+        override fun fixedOrDeleted(aliasId: String) = aliasFixedOrDeleted(context, aliasId)
+        override fun unrouted(aliasId: String) = aliasUnrouted(context, aliasId)
+    }
+
     private const val TAG = "SpeechNotices"
+}
+
+/**
+ * Takes an alias's notices (#302) down when the user fixes it in the app
+ * (#302 review F10): the alias editor and the routing sheet call it. Bound
+ * in `AppModule` to [SpeechNotices.aliasNotices]; tests pass [NONE] or a
+ * recorder.
+ */
+interface AliasNotices {
+    /** [aliasId] was saved with a voice that speaks, or deleted. */
+    fun fixedOrDeleted(aliasId: String)
+
+    /** An app's route to [aliasId] was removed. */
+    fun unrouted(aliasId: String)
+
+    companion object {
+        val NONE: AliasNotices = object : AliasNotices {
+            override fun fixedOrDeleted(aliasId: String) = Unit
+            override fun unrouted(aliasId: String) = Unit
+        }
+    }
 }

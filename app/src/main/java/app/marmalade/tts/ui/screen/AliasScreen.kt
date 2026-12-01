@@ -138,6 +138,28 @@ import kotlinx.coroutines.launch
 //   sheet scoped to it. Two ViewModels back one screen — see AppRoutingViewModel.
 // -----------------------------------------------------------------------------
 
+/** What a tap on an alias notice (#302) does once it reaches the Aliases tab ([openAliasStep]). */
+internal sealed interface OpenAliasStep {
+    /** Nothing asked, or the aliases aren't read yet. */
+    data object Wait : OpenAliasStep
+
+    /** Forget the request and stay on the list: the alias is gone. */
+    data object Drop : OpenAliasStep
+
+    /** Open [alias] in the editor. */
+    data class Open(val alias: VoiceAlias) : OpenAliasStep
+}
+
+/**
+ * The tap's [aliasId] against the loaded [aliases] (#302 review F10): a
+ * deleted alias leaves the user on the list.
+ */
+internal fun openAliasStep(aliasId: String?, loaded: Boolean, aliases: List<VoiceAlias>): OpenAliasStep {
+    if (aliasId == null || !loaded) return OpenAliasStep.Wait
+    val alias = aliases.firstOrNull { it.id == aliasId } ?: return OpenAliasStep.Drop
+    return OpenAliasStep.Open(alias)
+}
+
 /** Fully-rounded shape shared by this screen's chips, badges and action buttons. */
 private val PillShape = RoundedCornerShape(999.dp)
 
@@ -214,10 +236,15 @@ fun AliasScreen(
         onChooseVoiceForHandled()
     }
     // An alias notice (#302B, #302C): that alias's editor, where its note offers "Pick a voice".
-    LaunchedEffect(openAlias, aliases) {
-        val alias = aliases.firstOrNull { it.id == openAlias } ?: return@LaunchedEffect
-        viewModel.openEditor(alias)
-        onOpenAliasHandled()
+    LaunchedEffect(openAlias, aliases, aliasesLoaded) {
+        when (val step = openAliasStep(openAlias, aliasesLoaded, aliases)) {
+            OpenAliasStep.Wait -> Unit
+            OpenAliasStep.Drop -> onOpenAliasHandled()
+            is OpenAliasStep.Open -> {
+                viewModel.openEditor(step.alias)
+                onOpenAliasHandled()
+            }
+        }
     }
 
     // Card order: primary first, then aliases that route at least one app, then

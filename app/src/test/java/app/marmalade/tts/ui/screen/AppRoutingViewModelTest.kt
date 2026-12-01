@@ -3,6 +3,7 @@ package app.marmalade.tts.ui.screen
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.db.AppAliasMapping
 import app.marmalade.tts.data.db.VoiceAlias
+import app.marmalade.tts.service.AliasNotices
 import app.marmalade.tts.util.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -135,6 +136,33 @@ class AppRoutingViewModelTest {
             dao.upserted.single().displayName,
         )
         assertEquals(listOf("com.moon.reader"), dao.deleted)
+    }
+
+    /** #302 review F10: an alias that loses an app's route has its notices taken down; adding one doesn't. */
+    @Test
+    fun saveRouting_removingARouteTellsTheNotices() = runTest {
+        val unrouted = mutableListOf<String>()
+        val notices = object : AliasNotices {
+            override fun fixedOrDeleted(aliasId: String) = Unit
+            override fun unrouted(aliasId: String) { unrouted += aliasId }
+        }
+        val dao = FakeAppAliasMappingDao(listOf(mapping("com.moon.reader", "narrator")))
+        val vm = newViewModel(
+            dao = dao,
+            roster = listOf(installed("com.moon.reader", "Moon+ Reader"), installed("com.bible.study", "Bible Study")),
+            aliasNotices = notices,
+        )
+        vm.mappings.first { it.isNotEmpty() }
+
+        vm.openSheet("narrator", "narrator")
+        vm.toggle("com.bible.study")
+        vm.saveRouting()
+        assertEquals(emptyList<String>(), unrouted)
+
+        vm.openSheet("narrator", "narrator")
+        vm.toggle("com.moon.reader")
+        vm.saveRouting()
+        assertEquals(listOf("narrator"), unrouted)
     }
 
     @Test
@@ -282,10 +310,12 @@ class AppRoutingViewModelTest {
         aliasDao: FakeAliasDao = FakeAliasDao(
             (dao.getAll().value.map { it.aliasId } + "narrator").distinct().map(::aliasWithId),
         ),
+        aliasNotices: AliasNotices = AliasNotices.NONE,
     ) = AppRoutingViewModel(
         mappingDao = dao,
         aliasDao = aliasDao,
         appsProvider = FakeInstalledAppsProvider(roster),
+        aliasNotices = aliasNotices,
     )
 
     /** An alias whose id and name are both [name], as [mapping] keys them. */

@@ -45,6 +45,7 @@ import app.marmalade.tts.engine.api.UrlCloudSpeechHttp
 import app.marmalade.tts.install.EngineFilesChanged
 import app.marmalade.tts.install.EngineFilesSignal
 import app.marmalade.tts.service.FirstVoiceNotification
+import app.marmalade.tts.service.AliasNotices
 import app.marmalade.tts.service.SpeechNotices
 import app.marmalade.tts.install.EngineFilesDir
 import app.marmalade.tts.lang.LangDetector
@@ -200,6 +201,10 @@ object AppModule {
     @Provides
     fun provideEmptyVoiceCheck(files: EngineFilesDir): EmptyVoiceCheck =
         EmptyVoiceCheck { emptyVoiceOf(it, files.get()) }
+
+    /** Takes an alias's notices down when the user fixes it in the app (#302 review F10). */
+    @Provides
+    fun provideAliasNotices(@ApplicationContext ctx: Context): AliasNotices = SpeechNotices.aliasNotices(ctx)
 
     /** See [engineFilesChanged]. */
     @Provides
