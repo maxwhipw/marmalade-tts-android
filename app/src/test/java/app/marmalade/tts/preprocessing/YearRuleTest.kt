@@ -141,6 +141,23 @@ class YearRuleTest {
     }
 
     @Test
+    fun aCountEndingAClauseAfterOfByOrFromIsNoYear() {
+        // #306 L8: no word after it to show a count, so "a total of 1250."
+        // read "a total of twelve fifty".
+        assertEquals("a total of one thousand two hundred fifty.", pocket("a total of 1250."))
+        assertEquals("It rose by one thousand two hundred fifty; then it fell.", pocket("It rose by 1250; then it fell."))
+        assertEquals("up from one thousand two hundred fifty!", pocket("up from 1250!"))
+        // Still years: a time word before "of", a round hundred, a range, a
+        // comma after it, the other year words, and 1900-2099.
+        assertEquals("the summer of seventeen seventy-six.", pocket("the summer of 1776."))
+        assertEquals("a total of fifteen hundred.", pocket("a total of 1500."))
+        assertEquals("from eighteen fourteen to eighteen eighteen.", pocket("from 1814 to 1818."))
+        assertEquals("By eighteen fifty, the town had grown.", pocket("By 1850, the town had grown."))
+        assertEquals("He was born in eighteen fifty.", pocket("He was born in 1850."))
+        assertEquals("done by twenty thirty.", pocket("done by 2030."))
+    }
+
+    @Test
     fun quantitiesStayForTheNumberRule() {
         // A noun after the number makes it a count.
         assertEquals("a crowd of one thousand two hundred thirty-four people.", pocket("a crowd of 1234 people"))

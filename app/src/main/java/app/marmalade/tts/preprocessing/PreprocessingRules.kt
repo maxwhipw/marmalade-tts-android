@@ -535,6 +535,18 @@ object PreprocessingRules {
     // people", "in 1201 cases"). A round hundred reads the same either way
     // ("fifteen hundred people"), so only the others are checked.
     private val wordAfterRegex = Regex("^\\s+([a-z]+)\\b")
+
+    // Where a clause ends right after the number, "of", "by" and "from" give
+    // no evidence: "a total of 1250." is a count (#306 L8), "the summer of
+    // 1776." a year. So a 1000-1899 that isn't a round hundred or a range end
+    // is a year there only after a time word ("summer of", "March of", "the
+    // end of"); a comma doesn't end the clause ("By 1850, the town …").
+    // 1900-2099 needs no check: the number rule leaves it as digits anyway.
+    private val clauseEndRegex = Regex("^\\s*(?:[.!?;:]|$)")
+    private val WORDS_NAMING_NO_YEAR = setOf("of", "by", "from")
+    private val TIME_WORDS: Set<String> = MONTH_NAMES.lowercase().split('|').toSet() + setOf(
+        "spring", "summer", "autumn", "fall", "winter", "year", "years", "class", "end", "start", "beginning", "middle",
+    )
     private val WORDS_AFTER_A_YEAR = setOf(
         "a", "an", "the", "and", "or", "but", "so", "to", "at", "on", "in", "of", "for", "from", "by", "with",
         "as", "when", "while", "where", "after", "before", "until", "till", "since", "during", "through",
@@ -570,8 +582,15 @@ object PreprocessingRules {
         val decades = out
         out = yearAfterWordRegex.replace(decades) { m ->
             val last = (m.groupValues[4].ifEmpty { m.groupValues[2] }).toLong()
-            val next = wordAfterRegex.find(decades.substring(m.range.last + 1))?.groupValues?.get(1)
+            val after = decades.substring(m.range.last + 1)
+            val next = wordAfterRegex.find(after)?.groupValues?.get(1)
             if (last % 100L != 0L && next != null && next !in WORDS_AFTER_A_YEAR) return@replace m.value
+            if (last % 100L != 0L && last < 1900L && m.groupValues[4].isEmpty() &&
+                m.groupValues[1].trim().lowercase() in WORDS_NAMING_NO_YEAR && clauseEndRegex.containsMatchIn(after) &&
+                decades.substring(0, m.range.first).trimEnd().takeLastWhile { it.isLetter() }.lowercase() !in TIME_WORDS
+            ) {
+                return@replace m.value
+            }
             val first = m.groupValues[1] + spellYear(m.groupValues[2].toLong())
             if (m.groupValues[4].isEmpty()) first
             else first + m.groupValues[3] + spellYear(m.groupValues[4].toLong())
