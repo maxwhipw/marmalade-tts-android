@@ -315,7 +315,7 @@ private fun Modifier.blockTouches(): Modifier = pointerInput(Unit) {
 // -- step 1 -----------------------------------------------------------------
 
 @Composable
-private fun WelcomeStep(
+internal fun WelcomeStep(
     padding: PaddingValues,
     onGetStarted: () -> Unit,
 ) {
@@ -390,7 +390,7 @@ private fun AutoUpdateRow(
 }
 
 @Composable
-private fun EnginePickStep(
+internal fun EnginePickStep(
     padding: PaddingValues,
     cards: List<EngineCardState>,
     recommendation: LocaleRecommendation?,
@@ -913,7 +913,7 @@ private fun downloadDetail(state: InstallState.Downloading): String {
  * "Continue".
  */
 @Composable
-private fun BackgroundUnrestrictedStep(
+internal fun BackgroundUnrestrictedStep(
     padding: PaddingValues,
     onOpenSettings: () -> Unit,
     onContinue: () -> Unit,
@@ -1010,7 +1010,7 @@ private fun BackgroundUnrestrictedStep(
  * those notices — the engine still stays warm).
  */
 @Composable
-private fun NotificationPermissionStep(
+internal fun NotificationPermissionStep(
     padding: PaddingValues,
     onContinue: () -> Unit,
 ) {
@@ -1113,7 +1113,7 @@ private fun NotificationPermissionStep(
  * and the only affordance becomes "Finish".
  */
 @Composable
-private fun SystemDefaultStep(
+internal fun SystemDefaultStep(
     padding: PaddingValues,
     onOpenSystemSettings: () -> Unit,
     onFinish: () -> Unit,
