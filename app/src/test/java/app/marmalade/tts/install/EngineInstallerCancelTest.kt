@@ -287,7 +287,7 @@ class EngineInstallerCancelTest {
         markOutdated(File(filesDir, "engines/${old.name}"))
         val (descriptor, archive) = bundle(newerLayout())
         // Same URL: a stream takes precedence over the payload.
-        fetcher.streams[descriptor.archive.url] = { FailingAfterStream(archive.size / 2, IOException("timeout")) }
+        fetcher.streams[descriptor.archive.url] = { FailingAfterStream(archive.size / 2, java.net.SocketTimeoutException("timeout")) }
 
         val result = installer.installViaDescriptor(descriptor, {}, InstallStop(backgrounded = { true }))
 
@@ -302,7 +302,7 @@ class EngineInstallerCancelTest {
     @Test
     fun `the same failure while the app is on screen is a failure`() = runTest {
         val (descriptor, archive) = bundle()
-        fetcher.streams[descriptor.archive.url] = { FailingAfterStream(archive.size / 2, IOException("timeout")) }
+        fetcher.streams[descriptor.archive.url] = { FailingAfterStream(archive.size / 2, java.net.SocketTimeoutException("timeout")) }
 
         val result = installer.installViaDescriptor(descriptor, {}, InstallStop(backgrounded = { false }))
 
@@ -311,8 +311,13 @@ class EngineInstallerCancelTest {
     }
 
     @Test
-    fun `a full disk or a wrong download in the background is still a failure`() = runTest {
+    fun `a full disk, an HTTP error or a wrong download in the background is still a failure`() = runTest {
         val (descriptor, archive) = bundle()
+        fetcher.streams[descriptor.archive.url] = { throw IOException("HTTP 500 fetching ${descriptor.archive.url}") }
+        val serverError = installer.installViaDescriptor(descriptor, {}, InstallStop(backgrounded = { true }))
+        assertFalse(serverError.exceptionOrNull() is InstallCancelledException)
+        assertTrue(installer.state(descriptor.name).value is InstallState.Failed)
+
         fetcher.streams[descriptor.archive.url] = {
             FailingAfterStream(archive.size / 2, IOException("write failed: ENOSPC (No space left on device)"))
         }

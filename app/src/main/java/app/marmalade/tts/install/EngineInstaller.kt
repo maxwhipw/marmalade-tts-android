@@ -1171,9 +1171,7 @@ open class EngineInstaller @Inject constructor(
                 sf.value = if (finalDir.isDirectory) verify(finalDir) else InstallState.NotInstalled
                 return Result.failure(InstallCancelledException())
             }
-            if (downloading && t is IOException && t !is InstallException && !t.isOutOfSpace() &&
-                ticket.stop?.backgrounded?.invoke() == true
-            ) {
+            if (downloading && t.isConnectionLoss() && ticket.stop?.backgrounded?.invoke() == true) {
                 Log.i(TAG, "Download of $label interrupted in the background; keeping its partial to resume", t)
                 if (scratchDir.exists()) scratchDir.deleteRecursively()
                 sf.value = if (finalDir.isDirectory) verify(finalDir) else InstallState.NotInstalled
@@ -2162,6 +2160,16 @@ private fun Throwable.isOutOfSpace(): Boolean =
     generateSequence(this) { it.cause }.any { t ->
         val message = t.message ?: return@any false
         "ENOSPC" in message || "No space left on device" in message
+    }
+
+/**
+ * True when [this] or a cause is the connection timing out or dropping, as a
+ * frozen process's does when it thaws (#313 M7b). An HTTP error status, a
+ * full disk or a wrong download is not.
+ */
+private fun Throwable.isConnectionLoss(): Boolean =
+    generateSequence(this) { it.cause }.any {
+        it is java.io.InterruptedIOException || it is java.net.SocketException || it is java.net.UnknownHostException
     }
 
 /** Lowercase hex encoding for SHA-256 output. */

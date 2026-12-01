@@ -898,8 +898,11 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   excepted), and the pipeline then returns `InstallInterruptedException` (a
   subclass of `InstallCancelledException`), keeps the partial, deletes the
   scratch dir and publishes the disk state, so no Failed card shows for an
-  update the user never started. A full disk, a sha mismatch or an
-  `InstallException` (HTTP 404) stays a failure. Only AutoUpdates' stops
+  update the user never started. Only a connection loss counts
+  (`isConnectionLoss`: a timeout, socket error or DNS failure in the cause
+  chain); an HTTP error status, a full disk or a sha mismatch stays a
+  failure, so a persistent server error is still tried once, not refetched
+  on every Wi-Fi spell. Only AutoUpdates' stops
   carry it: a user's download that fails stays Failed with Retry (which
   resumes), since onboarding's Installing step has no Retry for a
   NotInstalled row and couldn't continue. Nothing holds the process during a
