@@ -865,9 +865,9 @@ class EngineInstallerTest {
         File(strayScratch, "half.onnx").writeText("half")
         val packs = File(engines, "${VoicePackCatalog.VITS_MARMALADE_ENGINE}/packs").apply { mkdirs() }
         val installedPack = File(packs, "zh-chaowen-medium").apply { mkdirs() }
-        val hiddenPack = VoicePackCatalog.byId("zh-chaowen-medium")!!
-        val strayPackArchive = File(packs, "zh-chaowen-medium.archive.tmp").apply { writeText("partial") }
-        File(packs, "zh-chaowen-medium.archive.sha256").writeText(hiddenPack.archive.sha256)
+        // A pack the catalog no longer has, stamped as if current.
+        val strayPackArchive = File(packs, "xx-gone-medium.archive.tmp").apply { writeText("partial") }
+        File(packs, "xx-gone-medium.archive.sha256").writeText("0".repeat(64))
 
         TestInstaller(EngineFilesDir { filesDir }, FakeNativeEngineHandle(), FakeHttpFetcher())
 
@@ -875,7 +875,7 @@ class EngineInstallerTest {
         assertFalse(strayStamp.exists())
         assertFalse(strayScratch.exists())
         assertFalse(strayPackArchive.exists())
-        assertFalse(File(packs, "zh-chaowen-medium.archive.sha256").exists())
+        assertFalse(File(packs, "xx-gone-medium.archive.sha256").exists())
         assertTrue(File(installed, "flow_lm_main.onnx").isFile)
         assertTrue(installedPack.isDirectory)
     }
@@ -924,6 +924,20 @@ class EngineInstallerTest {
             assertFalse("sha=$sha age=$age", partial.exists())
             assertFalse("sha=$sha age=$age", stampOf(partial).exists())
         }
+    }
+
+    @Test
+    fun constructionDeletesAHiddenLanguagesPackPartial() {
+        val hidden = VoicePackCatalog.all.firstOrNull { app.marmalade.tts.data.HiddenLanguages.hidesPack(it.id) }
+        org.junit.Assume.assumeTrue("no language is hidden", hidden != null)
+        val packs = File(filesDir, "engines/${hidden!!.engine}/packs").apply { mkdirs() }
+        val partial = File(packs, "${hidden.id}.archive.tmp").apply { writeText("partial") }
+        stampOf(partial).writeText(hidden.archive.sha256)
+
+        TestInstaller(EngineFilesDir { filesDir }, FakeNativeEngineHandle(), FakeHttpFetcher())
+
+        assertFalse("no list offers it, so nothing can resume it", partial.exists())
+        assertFalse(stampOf(partial).exists())
     }
 
     @Test

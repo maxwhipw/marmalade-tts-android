@@ -1049,7 +1049,6 @@ open class EngineInstaller @Inject constructor(
         if (scratchDir.exists()) scratchDir.deleteRecursively()
         scratchDir.mkdirs()
         archiveTmp.parentFile?.mkdirs()
-        stampPartial(archiveTmp, archive)
 
         // Set once the install can no longer be cancelled, so a later failure
         // is reported as one even if a Cancel was tapped meanwhile.
@@ -1060,6 +1059,8 @@ open class EngineInstaller @Inject constructor(
         return try {
             // Cancelled while it waited for the lock: nothing fetched yet.
             ticket.throwIfCancelled()
+            // Inside the try: a full disk fails the stamp's write too.
+            stampPartial(archiveTmp, archive)
             val totalBytes = archive.sizeBytes
 
             // 0. Make sure it fits. Peak extra usage is the rest of the
