@@ -187,12 +187,6 @@ open class PocketEngine(
     /** Counts releases (under [synthLock] or the failed load's loadLock), so a render that let go of the lock can tell it was released meanwhile. */
     @Volatile private var releases = 0
 
-    /** Numbers each render (under [synthLock]). */
-    private var renders = 0
-
-    /** The render that last took [synthLock], so one that let go of it can tell another ran meanwhile. */
-    private var lastRender = 0
-
     // -- live state (null while not loaded) ----------------------------------
 
     @Volatile private var env: OrtEnvironment? = null
@@ -275,6 +269,9 @@ open class PocketEngine(
      * the listener.
      */
     private val horizon = PlaybackHorizon()
+
+    /** Only the render that last took [synthLock] writes [horizon] (#309 review). */
+    private val horizonTurns = HorizonTurns(horizon)
 
     /** Audio per text token (EWMA), to estimate a request's length for the hold. */
     @Volatile private var streamMsPerToken = DEFAULT_MS_PER_TOKEN
@@ -837,17 +834,15 @@ open class PocketEngine(
         // state; what the gap can change is re-checked when it takes the lock
         // back: a release fails the render, as one mid-chunk does, and another
         // request's reset of the engine's fields is undone.
+        val turn = horizonTurns.turn(markingDelay, pace::rate)
         val render = LockedRender<SynthAudio>(this, channel, synthLock) { a ->
-            horizon.onEmitted((a.pcm.size * 1000.0 / a.sampleRate / pace.rate()).toLong())
+            turn.emitted((a.pcm.size * 1000.0 / a.sampleRate / pace.rate()).toLong())
         }
         try {
             render.lockLoaded({ ensureLoadedSuspending() }, { env != null })
             val releasesAtStart = releases
-            val renderNumber = ++renders
-            lastRender = renderNumber
             // Under the lock (#309 L5): a request queued behind a render mustn't reset the running one's horizon.
-            horizon.delayedBy(markingDelay)
-            horizon.startRequest(pace.rate())
+            turn.take()
             val loaded = this@PocketEngine.bundle ?: error("bundle missing after load")
             val voiceEmb = embeddingForVoice(voiceName)
             seed?.let { random.setSeed(it) }
@@ -862,14 +857,10 @@ open class PocketEngine(
             val retaken = {
                 check(releases == releasesAtStart) { "Pocket engine released mid-synthesis" }
                 noiseStd = temperature.noiseStd
-                if (lastRender != renderNumber) {
-                    lastRender = renderNumber
-                    horizon.delayedBy(markingDelay)
-                    horizon.startRequest(pace.rate())
-                }
+                turn.take()
             }
             streamChunks(
-                render, retaken, loaded, voiceEmb, miniChunks, playbackRate, pace, streamStartNs, loadWaitMs,
+                render, retaken, turn, loaded, voiceEmb, miniChunks, playbackRate, pace, streamStartNs, loadWaitMs,
                 pauseAfter, PocketPcm.dbToLinear(gainDb), shelf,
             )
             if (profileRequestsLeft > 0 && --profileRequestsLeft == 0) endOrtProfiling()
@@ -995,6 +986,8 @@ open class PocketEngine(
     private suspend fun streamChunks(
         render: LockedRender<SynthAudio>,
         retaken: () -> Unit,
+        /** This render's turn at [horizon] ([HorizonTurns]). */
+        turn: HorizonTurns.Turn,
         bundle: PocketBundle,
         voiceEmb: FloatArray,
         miniChunks: List<String>,
@@ -1209,7 +1202,7 @@ open class PocketEngine(
             streamArMsPerFrame = arMs
         } catch (t: Throwable) {
             // Cancelled or failed: what this stream sent has been cut off.
-            horizon.clear()
+            turn.clear()
             throw t
         } finally {
             // A render shorter than its hold ends here, not when the timer fires.

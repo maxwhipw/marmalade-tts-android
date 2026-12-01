@@ -115,3 +115,49 @@ class PlaybackHorizon(private val nowNs: () -> Long = System::nanoTime) {
         requestBusy = false
     }
 }
+
+/**
+ * Which render may write an engine's [PlaybackHorizon]: the one that last
+ * took its synth lock (#309 review).
+ *
+ * Renders on one engine take turns at the lock ([LockedRender]), but a
+ * render's audio reaches the listener ([Turn.emitted], on its forwarder) and
+ * its cancellation ([Turn.clear]) can land while another render holds the
+ * lock. If both wrote the horizon, one request's audio would count as
+ * another's cover (chunk mode would let that request's pieces go early and it
+ * could run dry), and one request's Stop would wipe another's queue. So a
+ * render writes only while it has the turn, and a render that takes the turn
+ * back from another starts its request model again, as a new request does.
+ */
+class HorizonTurns(private val horizon: PlaybackHorizon) {
+
+    private var current: Turn? = null
+
+    /** A render's turn, heard [delayMs] late at [rate]. */
+    fun turn(delayMs: () -> Long, rate: () -> Float): Turn = Turn(delayMs, rate)
+
+    inner class Turn internal constructor(private val delayMs: () -> Long, private val rate: () -> Float) {
+
+        /**
+         * Under the synth lock, at the render's start and each time it takes
+         * the lock back: the turn is this render's, and the request model
+         * starts again if another render had it.
+         */
+        fun take() = synchronized(horizon) {
+            if (current === this) return@synchronized
+            current = this
+            horizon.delayedBy(delayMs)
+            horizon.startRequest(rate())
+        }
+
+        /** [playedMs] of this render's audio went downstream; ignored once another render has the turn. */
+        fun emitted(playedMs: Long) = synchronized(horizon) {
+            if (current === this) horizon.onEmitted(playedMs)
+        }
+
+        /** This render was cancelled or failed; ignored once another render has the turn. */
+        fun clear() = synchronized(horizon) {
+            if (current === this) horizon.clear()
+        }
+    }
+}

@@ -78,4 +78,37 @@ class PlaybackHorizonTest {
         assertEquals(1000, horizon.remainingMs())
         assertEquals(0, horizon.delayMs())
     }
+
+    /**
+     * #309 review: two renders on one engine take turns at its lock. Audio the
+     * first one's forwarder delivers, or its cancellation, after the second
+     * took the lock must not touch the second's request model.
+     */
+    @Test
+    fun onlyTheRenderWithTheTurnWritesTheHorizon() {
+        val turns = HorizonTurns(horizon)
+        val reader = turns.turn({ 250L }, { 1f })
+        val talkBack = turns.turn({ 0L }, { 1f })
+        reader.take()
+        reader.emitted(5_000)
+        assertEquals(250, horizon.delayMs())
+        assertEquals(5_000, horizon.requestRemainingMs())
+
+        talkBack.take() // the reader handed the lock over
+        assertEquals(0, horizon.delayMs())
+        assertEquals("a new request counts only its own audio", 0, horizon.requestRemainingMs())
+        reader.emitted(3_000) // the reader's forwarder delivers queued audio
+        assertEquals("the reader's audio counted as TalkBack's cover", 0, horizon.requestRemainingMs())
+        talkBack.emitted(1_000)
+        reader.clear() // the reader is stopped while TalkBack holds the lock
+        assertEquals("the reader's Stop wiped TalkBack's queue", 1_000, horizon.requestRemainingMs())
+
+        reader.take() // the reader takes the lock back: its request model starts again
+        assertEquals(250, horizon.delayMs())
+        assertEquals(0, horizon.requestRemainingMs())
+        reader.take() // taking it again with the turn changes nothing
+        reader.emitted(2_000)
+        reader.take()
+        assertEquals(2_000, horizon.requestRemainingMs())
+    }
 }

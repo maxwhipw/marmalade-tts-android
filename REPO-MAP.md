@@ -3833,7 +3833,11 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   fresh flow_lm and mimi state (the EQ and limiter are the request's own).
   On taking the lock back it fails if the engine was released meanwhile
   (`releases` counter), re-sets `noiseStd`, and restarts its horizon if
-  another render ran. Two renders on one engine (the reader and TalkBack)
+  another render ran. Only the render that last took the lock writes the
+  engine's `PlaybackHorizon` (`HorizonTurns`, #309 review): a handed-over
+  render's forwarder still delivers audio, and its Stop can land, while
+  another render holds the lock, and neither may count in that render's
+  chunk-mode cover. Two renders on one engine (the reader and TalkBack)
   therefore take turns by mini-chunk; the debug `pocket.seed` knob is only
   bit-exact without such interleaving. Logcat: `StreamPerf` `pocket
   hand-over before chunk=N backedUp=…`. `LockedRenderTest` covers it; the
