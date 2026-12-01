@@ -2259,6 +2259,39 @@ class MarmaladeTtsServiceTest {
         assertEquals(frenchOther, resolve(SynthesisRequest(frenchText, Bundle())).voiceId)
     }
 
+    /**
+     * #314 review F5 and the privacy rule (Max 2026-09-28): the stay-put and
+     * reroute paths never move text TO a cloud voice. A Spanish auto-detect
+     * alias reading Spanish stays on its own voice with a cloud Spanish alias
+     * first in the list; reading English with only a cloud English alias, it
+     * stays on its own voice too.
+     */
+    @Test
+    fun autoAliasNeverMovesTextToACloudVoice() {
+        fun cloudRow(key: String, tag: String) = VoiceMeta(
+            id = "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:$key",
+            engine = CloudApiVoiceCatalog.ENGINE,
+            displayName = key,
+            languageCode = tag,
+            sampleRate = 24_000,
+            gender = null,
+        )
+        val dora = cloudRow("ef_dora", "es-ES")
+        val heart = cloudRow("af_heart", "en-US")
+        register(FakeCloudEngine())
+        fakeDao.rows[dora.id] = dora
+        fakeDao.rows[heart.id] = heart
+        installPocket(PocketLanguages.SPANISH.engine)
+        val own = spanishOthers.first()
+        installPrimary(
+            PocketLanguages.SPANISH.engine, own, "auto",
+            others = listOf(languageAlias("dora", dora.id, createdAt = -2), languageAlias("heart", heart.id, createdAt = -1)),
+        )
+
+        assertEquals(own, resolve(SynthesisRequest(spanishText, Bundle())).voiceId)
+        assertEquals(own, resolve(SynthesisRequest("Your download has finished and the file is ready to use.", Bundle())).voiceId)
+    }
+
     /** #314: an auto-detect alias whose own voice speaks the language keeps it, even with another alias of that language first. */
     @Test
     fun autoAliasWhoseVoiceSpeaksTheLanguageKeepsIt() {
