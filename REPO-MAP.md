@@ -784,6 +784,75 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   relay to another engine and no unasked download (Max, 2026-11-18):
   TalkBack on Marmalade with no voice is silent until then.
 
+  **Speech notices (#302, Max 2026-11-30; `service/SpeechNotices.kt`).**
+  `SpeechNotices.decide` is the one place that says which notice a
+  *speech attempt* gets: a system-TTS `onSynthesizeText` with text (blank
+  requests, `onIsLanguageAvailable`/`onLoadVoice` and in-app speech don't
+  count; in the app the intro shows and #294 marks the alias). It reads
+  only what's needed: one stat call (`introPending`) when nothing can be
+  due; the screen-reader check and the shade (`activeNotifications`, by id)
+  only while something could post: not for a fall-back whose notice isn't
+  due, nor for a screen-reader user while the intro is due (shortcuts to
+  `decide`'s answer). The service calls it inside `runCatching`: a notice
+  that throws never costs the speech. Release logs show posts only ("nothing
+  posted" is Debug).
+  - **Upgrade notice comes back (#302A)**: while `AppUpgrade.introPending`,
+    an attempt by someone without a screen reader re-posts
+    `postUpgradeNotice` (id 235) when it isn't in the shade (swiped away,
+    rebooted): a new post, so it alerts. While it shows, nothing at all (no
+    re-post, so no update and no sound). Screen-reader users: no re-post
+    (start-up's one post, and a grace user's ten-minute `GraceWarning`).
+    Nothing else posts while the intro is due.
+  - **"<alias> has no voice" (#302B)**: `resolveSynthParams` puts the alias
+    the request reached in `SynthParams.emptyAlias` when `emptyVoiceOf` says
+    it can't speak and nothing speaks for it: an app's alias with no working
+    primary, or the primary itself, only when step 3 is reached (a
+    deliberate pick of another voice doesn't count). It speaks and fails.
+    Own id (`EMPTY_ALIAS_ID` = 302), same "Voice setup" channel; extras carry
+    the alias id and voice. Newly shown: alerts. Showing for that alias:
+    nothing. Showing for another: re-posted naming the new one, silent
+    (`setOnlyAlertOnce`). Screen-reader users: once per alias, checked
+    before the change to another alias (two apps on two empty aliases
+    can't swap it for ever); not again after a dismissal until the voice
+    speaks again (`cancelIfSpeaks` drops its line) or the alias is fixed or
+    deleted (`files/empty-alias-notice-told.txt`, "<alias id> <voice id>"
+    lines). Not while the intro is due. An empty alias whose offline
+    fallback alias (`SynthParams.fallbackAlias`, the primary's role) then
+    speaks gets #302C's silent notice naming that fallback instead: that
+    request's notice waits for the outcome. It replaces engine-missing for that request
+    (`engineMissingMayPost`), except with no voice installed at all, where
+    engine-missing's Engines tab is the fix. Tap: `ACTION_OPEN_ALIAS` +
+    `EXTRA_ALIAS_ID` through `FirstVoiceEntry` (`aliasToOpen`) →
+    `AppRoot`'s `openAliasRequest` → the Aliases entry's `OPEN_ALIAS` →
+    `AliasScreen` opens that alias's editor (`openAliasStep`: an alias since
+    deleted leaves the user on the list; an editor holding unsaved edits is
+    never replaced). It (and #302C's) goes when the voice it named speaks
+    after an install (`engineFilesChanged` → `cancelIfSpeaks`), and when the
+    user saves that alias with a voice that speaks, deletes it, or removes
+    an app's route to it (`AliasNotices`, injected into `AliasViewModel` and
+    `AppRoutingViewModel`). Strings DRAFT, all 8 locales
+    (`strings_empty_alias_notice.xml`).
+  - **Fall back to the primary (#302C, Max 2026-12-01)**: an app's alias
+    (per-app route) that can't speak is spoken by the primary alias when
+    the primary can (`SynthParams.fellBack` = from, to), with the primary's
+    speed, effect and offline fallback. An empty primary has no stand-in
+    (#294's conflict A unchanged: it fails). The fall-back posts a silent
+    notice (`FELL_BACK_ID` = 3021, `setSilent`: no sound, no vibration; the
+    channel never heads-up), "<primary> is speaking for <alias>", at most
+    once per `FELL_BACK_INTERVAL_MS` (6 h) across all aliases, last time in
+    `files/alias-fell-back-notice-at.txt` so a restart keeps it; one at a
+    time; tap opens the alias like #302B's. Screen-reader users get the
+    same and no spoken warning (Max: no doubled speech). Not while the
+    intro is due. Strings DRAFT, all 8 locales
+    (`strings_alias_fell_back_notice.xml`).
+  - **"Screen reader on"** = `ScreenReaderGrace.screenReaderOn` (touch
+    exploration, or an enabled `FEEDBACK_SPOKEN` accessibility service),
+    the grace period's own test.
+  - **Channel**: all use `first_voice` ("Voice setup"),
+    `IMPORTANCE_DEFAULT`: sound and a status-bar icon, no heads-up. Android
+    can't raise an existing channel's importance, so heads-up would need a
+    new channel id; not done.
+
   **No download without a tap; automatic updates opt-in (#270).** The only
   places a download starts: onboarding's "Install selected", the Engines tab
   and engine pages, and `install/AutoUpdates.kt`. AutoUpdates runs with
@@ -1052,11 +1121,11 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   doesn't know, a VITS pack it no longer ships: the tidied key would be a raw
   id), nor before the record has been read. A known record is only pruned at
   start: French downloaded and deleted in one session still says "was Siwis".
-  Not changed yet (Max's open calls on #294, conflicts A and B):
-  `MarmaladeTtsService.speakingAlias` would skip an empty per-app alias for
-  the primary and an empty primary for the installed default voice; it is off
-  (`FALL_THROUGH_EMPTY_ALIASES = false`), so such a request still fails as
-  not installed. The engine-not-downloaded note offers "Pick a voice", not
+  Conflict B is settled (#302C, Max 2026-12-01): an app's alias that can't
+  speak falls back to a working primary. Conflict A (an empty primary) is
+  unchanged: no stand-in, the request fails as not installed. Either failure
+  posts "<alias> has no voice" (#302B); a fall-back posts the silent notice
+  ("Speech notices" under Install / download). The engine-not-downloaded note offers "Pick a voice", not
   "Download" (conflict C).
 - **Shared Pocket voices** (#175, `data/SharedVoices.kt`): one set of
   consented voices for all the Pocket engines, each offered by its own
@@ -3291,7 +3360,9 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     `FirstVoiceEntry`), even once the intro is no longer due
     (`openUpgradeFlow`). Any Pocket install takes it down
     (`cancelForInstalled`). With the app's notifications off nothing is
-    posted, and the flow still opens at launch.
+    posted, and the flow still opens at launch. While the intro is due, a
+    speech attempt by someone without a screen reader posts it again when
+    it isn't showing (#302A, "Speech notices" under Install / download).
   - **Intro.** Mascot (decorative), title, one paragraph, the video link
     (hidden while `UpgradeIntro.VIDEO_URL` is empty), the screen-reader note
     for grace users only (`ScreenReaderGrace.read` not empty), and Continue,

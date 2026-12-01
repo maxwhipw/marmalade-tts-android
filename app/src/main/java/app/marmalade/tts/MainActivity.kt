@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.marmalade.tts.service.FirstVoiceNotification
+import app.marmalade.tts.service.SpeechNotices
 import app.marmalade.tts.ui.AppRoot
 import app.marmalade.tts.ui.AppRootViewModel
 import app.marmalade.tts.ui.OpenEnginesRequest
@@ -47,6 +48,8 @@ class MainActivity : ComponentActivity() {
     private val openEnginesRequest = mutableStateOf<OpenEnginesRequest?>(null)
     /** The 1.4.0 upgrade notice was tapped (#268): AppRoot opens the upgrade intro, then clears it. */
     private val upgradeIntroRequest = mutableStateOf(false)
+    /** An alias notice was tapped ("<alias> has no voice", #302B, or the fall-back one, #302C): AppRoot opens that alias (its id) in the editor, then clears it. */
+    private val openAliasRequest = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,6 +70,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
             handleFirstVoiceNotification(intent)
             upgradeIntroRequest.value = FirstVoiceNotification.opensIntro(this, intent)
+            openAliasRequest.value = SpeechNotices.aliasToOpen(this, intent)
         }
         enableEdgeToEdge()
         setContent {
@@ -93,6 +97,8 @@ class MainActivity : ComponentActivity() {
                     onOpenEnginesConsumed = { openEnginesRequest.value = null },
                     upgradeIntroRequested = upgradeIntroRequest.value,
                     onUpgradeIntroRequestConsumed = { upgradeIntroRequest.value = false },
+                    openAliasRequest = openAliasRequest.value,
+                    onOpenAliasConsumed = { openAliasRequest.value = null },
                 )
             }
         }
@@ -104,6 +110,7 @@ class MainActivity : ComponentActivity() {
         readerRequest.value = readerRequestFrom(intent)
         handleFirstVoiceNotification(intent)
         if (FirstVoiceNotification.opensIntro(this, intent)) upgradeIntroRequest.value = true
+        SpeechNotices.aliasToOpen(this, intent)?.let { openAliasRequest.value = it }
     }
 
     /**

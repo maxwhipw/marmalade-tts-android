@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import app.marmalade.tts.data.db.AppAliasMapping
 import app.marmalade.tts.data.db.AppAliasMappingDao
 import app.marmalade.tts.data.db.VoiceAliasDao
+import app.marmalade.tts.service.AliasNotices
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -173,6 +174,7 @@ class AppRoutingViewModel @Inject constructor(
     private val mappingDao: AppAliasMappingDao,
     private val aliasDao: VoiceAliasDao,
     private val appsProvider: InstalledAppsProvider,
+    private val aliasNotices: AliasNotices,
 ) : ViewModel() {
 
     /**
@@ -311,6 +313,8 @@ class AppRoutingViewModel @Inject constructor(
             for (packageName in removed) {
                 mappingDao.delete(packageName)
             }
+            // An app no longer asks this alias to speak (#302 review F10).
+            if (removed.isNotEmpty()) aliasNotices.unrouted(aliasId)
         }
         _sheetState.value = RoutingSheetState()
     }

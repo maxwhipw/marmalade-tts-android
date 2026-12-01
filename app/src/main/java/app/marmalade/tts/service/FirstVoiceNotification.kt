@@ -46,7 +46,7 @@ import java.util.Locale
 object FirstVoiceNotification {
 
     const val CHANNEL_ID = "first_voice"
-    private const val NOTIFICATION_ID = 235
+    internal const val NOTIFICATION_ID = 235
 
     /** The notification's tap: open the Engines tab, download nothing (#270). */
     const val ACTION_OPEN = "app.marmalade.tts.action.FIRST_VOICE_OPEN"
@@ -270,7 +270,7 @@ object FirstVoiceNotification {
         if (FirstVoice.isPocket(engineName) && !HiddenLanguages.hidesEngine(engineName)) cancel(context)
     }
 
-    private fun ensureChannel(context: Context) {
+    internal fun ensureChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
         if (manager.getNotificationChannel(CHANNEL_ID) != null) return
         manager.createNotificationChannel(

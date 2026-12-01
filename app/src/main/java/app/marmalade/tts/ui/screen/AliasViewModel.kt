@@ -33,6 +33,7 @@ import app.marmalade.tts.perf.DeviceProbe
 import app.marmalade.tts.perf.DeviceProbeSource
 import app.marmalade.tts.perf.EngineRecommender
 import app.marmalade.tts.perf.SpeedPerfWarning
+import app.marmalade.tts.service.AliasNotices
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -171,6 +172,7 @@ class AliasViewModel @Inject constructor(
     synthesizer: SpeechPlayer,
     private val emptyVoiceCheck: EmptyVoiceCheck,
     engineFiles: EngineFilesSignal,
+    private val aliasNotices: AliasNotices,
 ) : ViewModel() {
 
     /**
@@ -785,6 +787,9 @@ class AliasViewModel @Inject constructor(
             if (settings.primaryAliasId.first() == null && canBePrimary(alias)) {
                 promoteToPrimary(alias.id)
             }
+            // Saved with a voice that speaks: its "has no voice" or
+            // "spoke instead" notice is out of date (#302 review F10).
+            if (emptyVoiceCheck.of(alias.voiceId) == null) aliasNotices.fixedOrDeleted(alias.id)
         }
         _editorState.value = EditorState()
         return true
@@ -814,6 +819,7 @@ class AliasViewModel @Inject constructor(
             val wasPrimary = settings.primaryAliasId.first() == id
             aliasDao.delete(id)
             mappingDao.releaseAppsRoutedTo(id)
+            aliasNotices.fixedOrDeleted(id)
             if (wasPrimary) {
                 val successor = aliases.value.firstOrNull { it.id != id && canBePrimary(it) }?.id
                 // Null when every remaining alias is empty (#294): a null
