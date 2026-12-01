@@ -258,6 +258,24 @@ object ScreenReaderGrace {
         }
 
     /**
+     * [referenced] plus Kitten's Bella when none of the user's own voices can
+     * speak on this install ([emptyVoiceOf]) and Kitten is on disk; else
+     * [referenced] as it is (#302G, Max 2026-12-01: "Keep Bella for them").
+     * The case: a 1.3.x Pocket default or primary whose download predates the
+     * speaker projection (#241), with no Kitten voice of its own named. Counted
+     * as named, [decide] keeps her for a screen-reader user like any named
+     * Kitten voice (none for anyone else), so system TTS's stand-in reaches
+     * her (`MarmaladeTtsService.standIn`) and the spoken warning plays. Each
+     * start asks again, so once one of their voices speaks (Pocket updated,
+     * another voice picked) nothing names her and [updateAtStart] drops her.
+     */
+    fun withBellaWhenNothingSpeaks(referenced: Set<String>, filesDir: File): Set<String> {
+        if (!File(filesDir, "engines/${KittenDirectVoiceCatalog.ENGINE}").isDirectory) return referenced
+        if (referenced.any { emptyVoiceOf(it, filesDir) == null }) return referenced
+        return referenced + KittenDirectVoiceCatalog.DEFAULT_VOICE_ID
+    }
+
+    /**
      * The voices system TTS speaks for [locales] other than English when no
      * alias names one: the voice of [speakable] (the voices this install
      * advertises, [advertisableAtStart])

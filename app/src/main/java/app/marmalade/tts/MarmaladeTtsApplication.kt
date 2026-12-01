@@ -245,12 +245,16 @@ class MarmaladeTtsApplication : Application() {
             val advertisable = ScreenReaderGrace.advertisableAtStart(dao.getAll().first(), filesDir)
             val grace = ScreenReaderGrace.updateAtStart(
                 filesDir,
-                referenced = aliasDao.get().getAll().first().mapTo(HashSet()) { it.voiceId } + defaultVoice +
-                    ScreenReaderGrace.systemVoices(
-                        ScreenReaderGrace.phoneLocales(),
-                        advertisable,
-                        siwisLanguages = ScreenReaderGrace.siwisLanguagesKept(filesDir),
-                    ),
+                // Kitten's Bella too while none of these can speak (#302G).
+                referenced = ScreenReaderGrace.withBellaWhenNothingSpeaks(
+                    aliasDao.get().getAll().first().mapTo(HashSet()) { it.voiceId } + defaultVoice +
+                        ScreenReaderGrace.systemVoices(
+                            ScreenReaderGrace.phoneLocales(),
+                            advertisable,
+                            siwisLanguages = ScreenReaderGrace.siwisLanguagesKept(filesDir),
+                        ),
+                    filesDir,
+                ),
                 phone = { ScreenReaderGrace.phone(this@MarmaladeTtsApplication) },
             )
             val kept = grace.kept

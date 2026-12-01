@@ -138,6 +138,47 @@ class ScreenReaderGraceTest {
         assertEquals(listOf(bella), ScreenReaderGrace.advertisableAtStart(rows, files).map { it.id })
     }
 
+    /** A 1.3.x English Pocket download (before v35): no speaker projection, a voice encoder (#241). */
+    private fun oldPocket(files: File): File =
+        File(files, "engines/${PocketVoiceCatalog.ENGINE}").apply { mkdirs(); File(this, "mimi_encoder.onnx").writeText("x") }
+
+    @Test
+    fun `Bella counts as named while none of the user's voices can speak and Kitten is on disk`() {
+        val kathleen = PocketVoiceCatalog.voiceId("kathleen")
+        val files = dir().withEngines(KittenDirectVoiceCatalog.ENGINE).also(::oldPocket)
+        assertEquals(setOf(mary, kathleen, bella), ScreenReaderGrace.withBellaWhenNothingSpeaks(setOf(mary, kathleen), files))
+        // One voice that speaks (here a Kitten alias, kept-looking before the decision) and nothing is added.
+        assertEquals(setOf(mary, leo), ScreenReaderGrace.withBellaWhenNothingSpeaks(setOf(mary, leo), files))
+        // No Kitten on disk: no Bella to keep.
+        val noKitten = dir().also(::oldPocket)
+        assertEquals(setOf(mary), ScreenReaderGrace.withBellaWhenNothingSpeaks(setOf(mary), noKitten))
+        // A Pocket that speaks: nothing new.
+        val updated = dir().withEngines(KittenDirectVoiceCatalog.ENGINE).also { speakingPocket(it, PocketVoiceCatalog.ENGINE) }
+        assertEquals(setOf(mary), ScreenReaderGrace.withBellaWhenNothingSpeaks(setOf(mary), updated))
+    }
+
+    @Test
+    fun `a screen-reader user whose own voices can't speak keeps Bella until one does (302G)`() {
+        // A 1.3.4 setup with a Pocket voice: Pocket's Alba (the stored default and the primary), an old download.
+        val files = dir().withEngines(KittenDirectVoiceCatalog.ENGINE).also(::oldPocket)
+        val start = { ScreenReaderGrace.updateAtStart(files, ScreenReaderGrace.withBellaWhenNothingSpeaks(setOf(mary), files), { talkBack }) }
+        assertEquals(setOf(bella), start().kept)
+        assertEquals(setOf(bella), start().kept)
+        // Pocket updated: Alba speaks, nothing names Bella, the period is over.
+        speakingPocket(files, PocketVoiceCatalog.ENGINE).also { File(it, "mimi_encoder.onnx").delete() }
+        assertEquals(emptySet<String>(), start().kept)
+        assertEquals(emptySet<String>(), ScreenReaderGrace.read(files))
+    }
+
+    @Test
+    fun `no screen reader, or a Pocket that speaks, keeps nothing new (302G)`() {
+        val files = dir().withEngines(KittenDirectVoiceCatalog.ENGINE).also(::oldPocket)
+        val sighted = talkBack.copy(screenReaderOn = false)
+        assertEquals(emptySet<String>(), ScreenReaderGrace.updateAtStart(files, ScreenReaderGrace.withBellaWhenNothingSpeaks(setOf(mary), files), { sighted }).kept)
+        val updated = dir().withEngines(KittenDirectVoiceCatalog.ENGINE).also { speakingPocket(it, PocketVoiceCatalog.ENGINE) }
+        assertEquals(emptySet<String>(), ScreenReaderGrace.updateAtStart(updated, ScreenReaderGrace.withBellaWhenNothingSpeaks(setOf(mary), updated), { talkBack }).kept)
+    }
+
     /** A v35-style Pocket download of [engine]: the speaker projection, no encoder. */
     private fun speakingPocket(files: File, engine: String): File =
         File(files, "engines/$engine").apply { mkdirs(); File(this, PocketVoiceLatents.PROJECTION).writeText("x") }

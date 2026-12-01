@@ -943,6 +943,51 @@ class MarmaladeTtsServiceTest {
         }
     }
 
+    /**
+     * #302G (Max 2026-12-01, "Keep Bella for them"): a TalkBack user set up
+     * on 1.3.4 with a Pocket voice (stored as the default too, so nothing
+     * names Kitten) and an old English Pocket download. Start-up's decision
+     * keeps Bella, and she speaks for the primary, the grace warning first.
+     */
+    @Test
+    fun standIn_302g_aScreenReaderUserWithNoSpeakingVoiceKeepsBellaAndHearsHer() {
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        val bella = KittenDirectVoiceCatalog.voiceId("Bella")
+        try {
+            java.io.File(ctx.filesDir, "engines/${PocketVoiceCatalog.ENGINE}/${PocketVoiceLatents.PROJECTION}").delete()
+            java.io.File(ctx.filesDir, "engines/${KittenDirectVoiceCatalog.ENGINE}").mkdirs()
+            val talkBack = app.marmalade.tts.data.ScreenReaderGrace.Phone(screenReaderOn = true, marmaladeIsDefaultEngine = true)
+            val start = app.marmalade.tts.data.ScreenReaderGrace.updateAtStart(
+                ctx.filesDir,
+                app.marmalade.tts.data.ScreenReaderGrace.withBellaWhenNothingSpeaks(setOf(kathleen, englishDefault), ctx.filesDir),
+                { talkBack },
+            )
+            assertEquals(setOf(bella), start.kept)
+
+            val kitten = RecordingEngine(KittenDirectVoiceCatalog.ENGINE)
+            val warning = app.marmalade.tts.engine.GraceWarning(
+                filesDir = ctx.filesDir,
+                textFor = { app.marmalade.tts.engine.GraceWarning.WarningText("please install the new engine", null) },
+                inCall = { false },
+                screenReaders = { emptySet() },
+                textLanguage = { "en" },
+            )
+            register(warning.wrap(kitten))
+            fakeDao.rows += KittenDirectVoiceCatalog.voices.associateBy { it.id }
+            installPocketPrimary()
+
+            service.onSynthesizeText(newRequestWithLanguage("hello", "eng", "USA"), FakeSynthesisCallback())
+
+            assertEquals("please install the new engine", kitten.texts.first())
+            assertTrue(kitten.texts.last().startsWith("hello"))
+            assertTrue(kitten.voices.all { it == bella })
+            assertTrue(fakeEngine.calls.isEmpty())
+        } finally {
+            java.io.File(ctx.filesDir, app.marmalade.tts.data.ScreenReaderGrace.STATE_FILE).delete()
+            java.io.File(ctx.filesDir, app.marmalade.tts.engine.GraceWarning.HEARD_FILE).delete()
+        }
+    }
+
     /** Step 2's order and gates, on [MarmaladeTtsService.languageStandIn] itself. */
     @Test
     fun languageStandIn_prefersTheOldVoicesEngine_thenCatalogOrder_andKeepsToOfferedEngines() {
