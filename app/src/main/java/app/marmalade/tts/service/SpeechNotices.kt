@@ -118,8 +118,10 @@ object SpeechNotices {
         return when {
             !attempt.voiceInstalled -> Notice.None
             attempt.emptyNoticeFor == alias.id -> Notice.None
-            attempt.emptyNoticeFor != null -> Notice.EmptyAlias(alias, newlyShown = false)
+            // Before the change to another alias: two apps on two empty
+            // aliases would otherwise swap the showing notice for ever.
             attempt.screenReaderOn && attempt.toldScreenReader -> Notice.None
+            attempt.emptyNoticeFor != null -> Notice.EmptyAlias(alias, newlyShown = false)
             else -> Notice.EmptyAlias(alias, newlyShown = true)
         }
     }

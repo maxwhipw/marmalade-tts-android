@@ -169,6 +169,26 @@ class SpeechNoticesTest {
     }
 
     @Test
+    fun `a screen-reader user already told about an alias isn't shown it again in place of another alias's notice`() {
+        // Two apps on two empty aliases, the notice showing for the other one.
+        assertEquals(Notice.None, SpeechNotices.decide(attempt(screenReaderOn = true, toldScreenReader = true, emptyNoticeFor = ravi.id)))
+        // Not told yet: the change to this alias, silently.
+        assertEquals(Notice.EmptyAlias(priya, newlyShown = false), SpeechNotices.decide(attempt(screenReaderOn = true, emptyNoticeFor = ravi.id)))
+    }
+
+    @Test
+    fun `two apps on two empty aliases don't swap a screen-reader user's notice back and forth`() {
+        screenReader(true)
+        assertTrue(SpeechNotices.onSpeechAttempt(context, priya))
+        assertTrue(SpeechNotices.onSpeechAttempt(context, ravi))
+        assertEquals(listOf("Ravi has no voice"), titles())
+        // Both told: alternating requests change nothing.
+        assertFalse(SpeechNotices.onSpeechAttempt(context, priya))
+        assertFalse(SpeechNotices.onSpeechAttempt(context, ravi))
+        assertEquals(listOf("Ravi has no voice"), titles())
+    }
+
+    @Test
     fun `an alias that speaks - nothing`() {
         assertEquals(Notice.None, SpeechNotices.decide(attempt(emptyAlias = null)))
         assertTrue(SpeechNotices.engineMissingMayPost(emptyAlias = null, voiceInstalled = true))
