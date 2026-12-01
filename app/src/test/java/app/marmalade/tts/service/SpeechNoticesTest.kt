@@ -297,7 +297,7 @@ class SpeechNoticesTest {
 
     @Test
     fun `a fall-back posts the silent notice when the interval has passed, screen reader or not`() {
-        val fellBack = SpeechNotices.FellBack(priya, alba)
+        val fellBack = SpeechNotices.FellBack(priya, alba.name)
         for (screenReaderOn in listOf(false, true)) {
             assertEquals(
                 Notice.SpokeInstead(fellBack),
@@ -312,7 +312,7 @@ class SpeechNoticesTest {
     @Test
     fun `the silent notice names both aliases, makes no sound, opens the alias, and comes at most every 6 hours`() {
         val t0 = 1_000_000_000_000L
-        assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(priya, alba), nowMs = t0))
+        assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(priya, alba.name), nowMs = t0))
         val notification = shadowOf(manager).allNotifications.single()
         assertEquals("Alba is speaking for Priya", shadowOf(notification).contentTitle)
         assertEquals("Priya has no voice, so Alba spoke instead. Tap to pick a voice for Priya.", shadowOf(notification).contentText)
@@ -324,13 +324,13 @@ class SpeechNoticesTest {
         assertEquals(priya.id, SpeechNotices.aliasToOpen(context, shadowOf(notification.contentIntent).savedIntent))
         // Within 6 hours: nothing, even for another alias and after a dismissal.
         manager.cancelAll()
-        assertFalse(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(ravi, alba), nowMs = t0 + 60 * 60_000L))
+        assertFalse(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(ravi, alba.name), nowMs = t0 + 60 * 60_000L))
         assertTrue(shadowOf(manager).allNotifications.isEmpty())
         // The interval is read back from disk, as after a restart: 6 hours on, the next one, naming its alias.
-        assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(ravi, alba), nowMs = t0 + SpeechNotices.FELL_BACK_INTERVAL_MS))
+        assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(ravi, alba.name), nowMs = t0 + SpeechNotices.FELL_BACK_INTERVAL_MS))
         assertEquals(listOf("Alba is speaking for Ravi"), titles())
         // One at a time: a later one replaces it.
-        assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(priya, alba), nowMs = t0 + 2 * SpeechNotices.FELL_BACK_INTERVAL_MS))
+        assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(priya, alba.name), nowMs = t0 + 2 * SpeechNotices.FELL_BACK_INTERVAL_MS))
         assertEquals(listOf("Alba is speaking for Priya"), titles())
     }
 
@@ -359,7 +359,7 @@ class SpeechNoticesTest {
         screenReader(true)
         val fellBackFrom = emptyAlias("a3", "Mia")
         assertTrue(SpeechNotices.onSpeechAttempt(context, priya))
-        assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(fellBackFrom, alba)))
+        assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(fellBackFrom, alba.name)))
         assertEquals(2, shadowOf(manager).allNotifications.size)
         // Another alias's fix leaves both alone.
         SpeechNotices.aliasFixedOrDeleted(context, ravi.id)
@@ -386,12 +386,12 @@ class SpeechNoticesTest {
     @Test
     fun `an install takes the silent notice down once the alias's voice speaks`() {
         val t0 = 1_000_000_000_000L
-        SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(priya, alba), nowMs = t0)
+        SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(priya, alba.name), nowMs = t0)
         SpeechNotices.cancelIfSpeaks(context)
         assertEquals("Priya still can't speak", 1, shadowOf(manager).allNotifications.size)
         manager.cancelAll()
         val cloud = emptyAlias("a4", "Nova", cloudVoice)
-        SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(cloud, alba), nowMs = t0 + SpeechNotices.FELL_BACK_INTERVAL_MS)
+        SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(cloud, alba.name), nowMs = t0 + SpeechNotices.FELL_BACK_INTERVAL_MS)
         assertEquals(1, shadowOf(manager).allNotifications.size)
         SpeechNotices.cancelIfSpeaks(context)
         assertTrue(shadowOf(manager).allNotifications.isEmpty())
