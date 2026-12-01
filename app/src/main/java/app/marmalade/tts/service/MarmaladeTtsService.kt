@@ -1417,7 +1417,8 @@ class MarmaladeTtsService : TextToSpeechService() {
                 routed.copy(
                     phonemizationLanguage = UtteranceLanguage.espeakFor(engineNameFor(alias.voiceId), alias.voiceId, language),
                     emptyAlias = params.emptyAlias,
-                    fellBack = params.fellBack,
+                    // A stand-in's notice names who speaks now (#314 review F2).
+                    fellBack = params.fellBack?.copy(to = alias.name),
                 ),
             )
         }
@@ -1454,6 +1455,7 @@ class MarmaladeTtsService : TextToSpeechService() {
             phonemizationLanguage = voiceEspeak,
             fallbackVoiceId = null,
             fallbackAlias = null,
+            fellBack = params.fellBack?.copy(to = voice.displayName),
         )
     }
 

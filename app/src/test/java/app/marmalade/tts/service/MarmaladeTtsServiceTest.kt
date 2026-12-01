@@ -2137,6 +2137,32 @@ class MarmaladeTtsServiceTest {
         assertEquals(germanDefault, resolve(SynthesisRequest(text, Bundle())).voiceId)
     }
 
+    /**
+     * #314 review F2: an app's alias that can't speak, stood in for by an
+     * English auto-detect primary on an English request; the text is
+     * Spanish, so the user's Spanish alias speaks, and the silent notice
+     * names it, not the primary. With no Spanish alias, Pocket Spanish's
+     * default voice speaks and is named.
+     */
+    @Test
+    fun aRerouteAfterAStandInNamesWhoSpokeInTheNotice() {
+        val greta = alias("greta", hindiVoice)
+        val primary = alias("alba", kathleen).copy(phonemizationLanguage = LangDetector.AUTO)
+        val lucia = languageAlias("lucia", spanishOthers.first(), createdAt = 1)
+        installPocket(PocketLanguages.SPANISH.engine)
+        fun request() = fromCaller(spanishText).also { setLanguage(it, "eng", "USA") }
+
+        installRoutes(greta, primary, others = listOf(lucia))
+        val params = resolve(request())
+        assertEquals(lucia.voiceId, params.voiceId)
+        assertEquals(SpeechNotices.FellBack(greta, "lucia"), params.fellBack)
+
+        installRoutes(greta, primary)
+        val installed = resolve(request())
+        assertEquals(PocketLanguages.SPANISH.defaultVoiceId, installed.voiceId)
+        assertEquals(SpeechNotices.FellBack(greta, fakeDao.rows.getValue(installed.voiceId).displayName), installed.fellBack)
+    }
+
     /** A Venice Kokoro French voice (a known language: `ff_`), as a provider with a key lists it. */
     private val cloudFrench = VoiceMeta(
         id = "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:ff_siwis",
