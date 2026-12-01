@@ -573,6 +573,15 @@ class EngineInstallerTest {
     }
 
     @Test
+    fun anUpdateIsOnlyForAnEngineBundleOrAPack() = runTest {
+        // #307 M1: AutoUpdates' entry point; a pack-based engine updates through its packs.
+        val result = installer.update(VoicePackCatalog.VITS_MARMALADE_ENGINE, isPack = false, stop = InstallStop())
+        assertTrue("got $result", result.exceptionOrNull()?.message?.contains("Not an engine bundle") == true)
+        assertTrue(installer.update("not-a-pack", isPack = true, stop = InstallStop()).isFailure)
+        assertTrue("nothing fetched: ${fetcher.requested}", fetcher.requested.isEmpty())
+    }
+
+    @Test
     fun aPacksStateStartsFromItsOwnFolder() {
         // #307 L13: it read engines/pack:<id>, which never exists, so a pack on disk flashed NotInstalled.
         val pack = voicePack(ByteArray(0))
