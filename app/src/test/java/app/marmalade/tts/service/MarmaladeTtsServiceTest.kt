@@ -815,6 +815,27 @@ class MarmaladeTtsServiceTest {
         assertEquals("primary has no voice", org.robolectric.Shadows.shadowOf(posted).contentTitle)
     }
 
+    /**
+     * #302 review F5: an empty primary whose offline fallback alias then
+     * speaks did speak, so it gets the silent "spoke instead" notice, not
+     * "has no voice"; with no fallback that speaks, "has no voice".
+     */
+    @Test
+    fun anEmptyPrimaryWhoseFallbackSpeaksPostsTheSilentNoticeNotTheDing() {
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        val shade = org.robolectric.Shadows.shadowOf(ctx.getSystemService(android.app.NotificationManager::class.java))
+        val german = "${PocketLanguages.GERMAN.engine}:${app.marmalade.tts.data.SharedVoices.forEngine(PocketLanguages.GERMAN.engine).first().key}"
+        installPrimary(engine = PocketLanguages.GERMAN.engine, voiceId = german, phonemizationLanguage = null, fallbackTo = pocketFallback)
+        fakeEngine.nextPcm = ShortArray(1024)
+
+        service.onSynthesizeText(SynthesisRequest("hello", Bundle()), FakeSynthesisCallback())
+
+        // The fallback alias spoke.
+        assertEquals(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, fakeEngine.calls.single().second)
+        val posted = shade.allNotifications.single()
+        assertEquals("offline is speaking for primary", org.robolectric.Shadows.shadowOf(posted).contentTitle)
+    }
+
     @Test
     fun aRequestNamingAVoiceRetiredForConsentResolvesToItsReplacementOnEveryEngine() {
         for ((old, replacement) in systemTtsRetirements()) {

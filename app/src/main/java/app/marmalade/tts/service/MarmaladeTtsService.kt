@@ -610,9 +610,12 @@ class MarmaladeTtsService : TextToSpeechService() {
         // replaces engine-missing for this request, and one the primary
         // spoke for gets the silent one.
         val voiceInstalled = installedVoices().isNotEmpty()
-        // A notice is optional: its failure (a binder call) never costs the speech.
-        runCatching { SpeechNotices.onSpeechAttempt(this, params.emptyAlias, voiceInstalled, params.fellBack) }
-            .onFailure { Log.w(TAG, "speech notices failed", it) }
+        // An empty alias whose offline fallback alias may still speak: its
+        // notice waits for the outcome (#302 review F5): the silent "spoke
+        // instead" when the fallback spoke, "has no voice" when nothing did.
+        // The upgrade notice doesn't wait.
+        val noticeAfter = params.emptyAlias?.takeIf { params.fallbackAlias != null }
+        speechNotices(params.emptyAlias.takeIf { noticeAfter == null }, voiceInstalled, params.fellBack)
         val engineMissingMayPost = SpeechNotices.engineMissingMayPost(params.emptyAlias, voiceInstalled)
         if (!voiceInstalled) {
             // No voice yet (the APK carries none, #112): the framework's code
@@ -722,7 +725,11 @@ class MarmaladeTtsService : TextToSpeechService() {
             // what makes a cloud voice safe to set as the system engine: a
             // dead network otherwise means silence, which for a screen
             // reader is the worst outcome available.
-            if (speakFallback(callback, rawText, params, activeSampleRate, enabled, e)) return
+            if (speakFallback(callback, rawText, params, activeSampleRate, enabled, e)) {
+                if (noticeAfter != null) speechNotices(null, voiceInstalled, SpeechNotices.FellBack(noticeAfter, params.fallbackAlias!!))
+                return
+            }
+            if (noticeAfter != null) speechNotices(noticeAfter, voiceInstalled, null)
             Log.e(TAG, "Synthesis failed", e)
             // A voice whose engine isn't installed (an alias or a client's saved voice, #269).
             if (engineMissingMayPost && FirstVoice.isPocket(engineName) && !isEngineInstalled(engineName)) {
@@ -730,6 +737,12 @@ class MarmaladeTtsService : TextToSpeechService() {
             }
             callback.error()
         }
+    }
+
+    /** [SpeechNotices.onSpeechAttempt]; a notice is optional, so its failure (a binder call) never costs the speech. */
+    private fun speechNotices(emptyAlias: VoiceAlias?, voiceInstalled: Boolean, fellBack: SpeechNotices.FellBack?) {
+        runCatching { SpeechNotices.onSpeechAttempt(this, emptyAlias, voiceInstalled, fellBack) }
+            .onFailure { Log.w(TAG, "speech notices failed", it) }
     }
 
     /**
@@ -965,6 +978,8 @@ class MarmaladeTtsService : TextToSpeechService() {
          * alias at all.
          */
         val fallbackVoiceId: String? = null,
+        /** The alias [fallbackVoiceId] comes from, for the notice when it speaks (#302 review F5). */
+        val fallbackAlias: VoiceAlias? = null,
         /** See [app.marmalade.tts.data.db.VoiceAlias.sentencePauseMs]. 0 = Natural. */
         val sentencePauseMs: Int = 0,
         /**
@@ -1130,14 +1145,18 @@ class MarmaladeTtsService : TextToSpeechService() {
     }
 
     /** [alias]'s voice, speed, effect and pause; [withFallback]: with its offline fallback voice (the primary's role). */
-    private suspend fun aliasParams(alias: VoiceAlias, withFallback: Boolean) = SynthParams(
-        voiceId = alias.voiceId,
-        speed = alias.speed,
-        effectBlocks = effectResolver.blocksFor(alias.effectId),
-        phonemizationLanguage = alias.phonemizationLanguage,
-        fallbackVoiceId = if (withFallback) router.fallbackVoiceIdFor(alias) else null,
-        sentencePauseMs = alias.sentencePauseMs,
-    )
+    private suspend fun aliasParams(alias: VoiceAlias, withFallback: Boolean): SynthParams {
+        val fallback = if (withFallback) router.fallbackAliasFor(alias) else null
+        return SynthParams(
+            voiceId = alias.voiceId,
+            speed = alias.speed,
+            effectBlocks = effectResolver.blocksFor(alias.effectId),
+            phonemizationLanguage = alias.phonemizationLanguage,
+            fallbackVoiceId = fallback?.voiceId,
+            fallbackAlias = fallback,
+            sentencePauseMs = alias.sentencePauseMs,
+        )
+    }
 
     /** Whether [alias]'s voice can't speak here ([emptyVoiceOf]: stat calls only). */
     private fun isEmptyAlias(alias: VoiceAlias): Boolean = emptyVoiceOf(alias.voiceId, filesDir) != null
@@ -1253,6 +1272,7 @@ class MarmaladeTtsService : TextToSpeechService() {
             voiceId = voice.id,
             phonemizationLanguage = voiceEspeak,
             fallbackVoiceId = null,
+            fallbackAlias = null,
         )
     }
 

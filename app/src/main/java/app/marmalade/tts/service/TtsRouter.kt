@@ -131,8 +131,9 @@ class TtsRouter @Inject constructor(
      * between two rows. A rename since then breaks such a reference exactly
      * as it did before — it dangles, and there is no fallback.
      */
-    suspend fun fallbackVoiceIdFor(alias: VoiceAlias): String? =
-        alias.fallbackAliasId
-            ?.let { ref -> aliasDao.findById(ref) ?: aliasDao.findByName(ref) }
-            ?.voiceId
+    suspend fun fallbackVoiceIdFor(alias: VoiceAlias): String? = fallbackAliasFor(alias)?.voiceId
+
+    /** The alias [fallbackVoiceIdFor] takes its voice from (the silent "spoke instead" notice names it, #302). */
+    suspend fun fallbackAliasFor(alias: VoiceAlias): VoiceAlias? =
+        alias.fallbackAliasId?.let { ref -> aliasDao.findById(ref) ?: aliasDao.findByName(ref) }
 }
