@@ -110,7 +110,23 @@ class AutoUpdatesTest {
         )
         installer.gate.complete(Result.success(Unit))
         start(installer, on = true, free = true)
-        assertEquals(listOf(pocket, PocketLanguages.FRENCH.engine, "pack:$pack").sorted(), installer.installs.sorted())
+        // The pack only while its language isn't hidden: every pack is in 1.4.0 (#264, #307).
+        val packUpdate = listOfNotNull("pack:$pack".takeIf { !app.marmalade.tts.data.HiddenLanguages.hidesPack(pack) })
+        assertEquals((listOf(pocket, PocketLanguages.FRENCH.engine) + packUpdate).sorted(), installer.installs.sorted())
+    }
+
+    @Test
+    fun `a hidden language's engine or pack is never updated, even outdated on disk`() = runTest {
+        val installer = FakeInstaller(
+            engines = mutableMapOf(PocketLanguages.HINDI.engine to outdated),
+            packs = mutableMapOf(
+                VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id to outdated,
+                VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id to outdated,
+            ),
+        )
+        installer.gate.complete(Result.success(Unit))
+        start(installer, on = true, free = true)
+        assertEquals(emptyList<String>(), installer.installs)
     }
 
     @Test

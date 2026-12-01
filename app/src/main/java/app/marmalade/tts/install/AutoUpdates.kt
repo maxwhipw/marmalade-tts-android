@@ -1,6 +1,7 @@
 package app.marmalade.tts.install
 
 import android.util.Log
+import app.marmalade.tts.data.HiddenLanguages
 import app.marmalade.tts.data.SettingsRepository
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -73,10 +74,11 @@ class AutoUpdates internal constructor(
 
     /** The installed engines and packs whose download the catalog has replaced. */
     internal suspend fun outdated(): List<Target> {
-        val engines = EngineCatalog.all.filter { !it.isPackBased }.mapNotNull { engine ->
+        // Never a hidden language's (#264, #307): no list offers it, so nothing fetches it either.
+        val engines = EngineCatalog.all.filter { !it.isPackBased && !HiddenLanguages.hidesEngine(it.name) }.mapNotNull { engine ->
             (installer.verify(engine.name) as? InstallState.Outdated)?.let { Target(engine.name, false, it.expectedSha256) }
         }
-        val packs = VoicePackCatalog.all.mapNotNull { pack ->
+        val packs = VoicePackCatalog.all.filter { !HiddenLanguages.hidesPack(it.id) }.mapNotNull { pack ->
             (installer.verifyPack(pack.id) as? InstallState.Outdated)?.let { Target(pack.id, true, it.expectedSha256) }
         }
         return engines + packs

@@ -64,9 +64,9 @@ object VitsVoiceCatalog {
      * Default voice = the first voice of the engine's default pack
      * ([VoicePackCatalog.defaultPackFor]): the first RELEASED pack (Chaowen
      * since #235, Jenny before), so the engine's own default never points at a
-     * staged developer-only voice while it has one; with Chaowen hidden
-     * (#264), the first listed pack (Ukrainian), as only F-Droid developer
-     * mode lists the engine.
+     * staged developer-only voice while it has one; with every pack hidden
+     * (Chaowen #264, Ukrainian #307), the first in the catalog, a Ukrainian
+     * voice nothing offers.
      */
     val DEFAULT_VOICE_ID: String =
         voiceId(VoicePackCatalog.defaultPackFor(ENGINE)?.voices?.firstOrNull()?.voiceKey ?: "")

@@ -486,10 +486,9 @@ object EngineCatalog {
      *
      * User-visible since v1.1 (Max, 2026-09-22), with Jenny (Dioco) its one
      * reviewed pack until #235; Chaowen (#173) is its released pack, hidden
-     * for now with Chinese (#264), so [visibleTo] lists the engine only where
-     * its staged packs show (F-Droid developer mode) until it offers a pack
-     * again. The Ukrainian grapheme pack stays developer-only via
-     * [VoicePack.released]. `fdroidOnly = false` — Play is a target, because
+     * for now with Chinese (#264), and the Ukrainian grapheme pack, staged
+     * ([VoicePack.released] false), is hidden too (#307), so [visibleTo] lists
+     * the engine nowhere until a pack lists again. `fdroidOnly = false` — Play is a target, because
      * the exposed pack's weights and training data are permissive end to end.
      */
     private val VITS_MARMALADE: EngineDescriptor = run {
