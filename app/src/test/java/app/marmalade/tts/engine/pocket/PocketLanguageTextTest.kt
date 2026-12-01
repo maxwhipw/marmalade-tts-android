@@ -143,6 +143,25 @@ class PocketLanguageTextTest {
     }
 
     @Test
+    fun `a minus before a number is read as the language's word (#306 M2)`() {
+        fun prepare(text: String, language: String) = PocketLanguageText.prepare(text, language, emptyMap())
+        // German's hyphen became a space, so "-5 °C" read "fünf Grad".
+        assertEquals("Morgen minus fünf Grad.", prepare("Morgen -5 °C.", "de"))
+        assertEquals("minus drei Komma fünf", numbers("\u22123,5", "de"))
+        assertEquals("Il fait moins cinq.", numbers("Il fait -5.", "fr"))
+        assertEquals("menos doce", numbers("-12", "es"))
+        assertEquals("menos doze", numbers("-12", "pt"))
+        assertEquals("meno dodici", numbers("-12", "it"))
+        assertEquals("min twaalf", numbers("-12", "nl"))
+        assertEquals("moins cinq euros", numbers("-5 €", "fr"))
+        assertEquals("minus fünf Euro", numbers("-5 €", "de"))
+        // A hyphen after a letter or between numbers is no minus.
+        assertEquals("COVID neunzehn", prepare("COVID-19", "de"))
+        assertEquals("Seiten zehn zwanzig", prepare("Seiten 10-20", "de"))
+        assertEquals("pages dix-vingt", numbers("pages 10-20", "fr"))
+    }
+
+    @Test
     fun `symbols the tokenizers lack become words`() {
         fun prepare(text: String, language: String) = PocketLanguageText.prepare(text, language, emptyMap())
         assertEquals("cincuenta por ciento", prepare("50 %", "es"))

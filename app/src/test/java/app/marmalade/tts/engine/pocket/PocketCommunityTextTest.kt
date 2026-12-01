@@ -35,6 +35,9 @@ class PocketCommunityTextTest {
         assertTrue(hi("10/11/2026").none { it in '0'..'9' })
         // A phone number reads digit by digit.
         assertEquals("शून्य नौ आठ", hi("098"))
+        // A minus before a number is read, not dropped with the hyphen (#306 M2).
+        assertEquals("माइनस पाँच डिग्री", hi("-5°"))
+        assertEquals("माइनस दो दशमलव पाँच", hi("\u22122.5"))
     }
 
     @Test
