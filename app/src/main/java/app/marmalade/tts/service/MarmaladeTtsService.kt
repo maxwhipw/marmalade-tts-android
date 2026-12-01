@@ -605,6 +605,8 @@ class MarmaladeTtsService : TextToSpeechService() {
             callback.done()
             return
         }
+        // A speech attempt (#302): the upgrade notice comes back while its intro is due.
+        SpeechNotices.onSpeechAttempt(this)
         if (installedVoices().isEmpty()) {
             // No voice yet (the APK carries none, #112): the framework's code
             // for "voice data not downloaded", without a start(). error() only

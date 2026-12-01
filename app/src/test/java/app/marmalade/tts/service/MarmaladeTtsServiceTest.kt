@@ -689,6 +689,29 @@ class MarmaladeTtsServiceTest {
         assertNull(service.speakingAlias(null, fallThrough = true))
     }
 
+    /** #302A: a system-TTS request with text is a speech attempt; the upgrade notice comes back while its intro is due. */
+    @Test
+    fun aSpeechAttemptWhileTheUpgradeIntroIsDuePostsTheUpgradeNoticeAgain() {
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        val shade = org.robolectric.Shadows.shadowOf(ctx.getSystemService(android.app.NotificationManager::class.java))
+        java.io.File(ctx.filesDir, app.marmalade.tts.install.AppUpgrade.VERSION_FILE).writeText("10030044")
+        app.marmalade.tts.install.AppUpgrade.recordStart(ctx.filesDir, 10040000, hadDatabase = true)
+        try {
+            fakeEngine.nextPcm = ShortArray(1024)
+            // A blank request isn't an attempt.
+            service.onSynthesizeText(newRequestWithVoice(" ", englishDefault), FakeSynthesisCallback())
+            assertTrue(shade.allNotifications.isEmpty())
+            service.onSynthesizeText(newRequestWithVoice("hello", englishDefault), FakeSynthesisCallback())
+            assertEquals(1, shade.allNotifications.size)
+            // It still speaks.
+            assertEquals(1, fakeEngine.calls.size)
+            service.onSynthesizeText(newRequestWithVoice("hello", englishDefault), FakeSynthesisCallback())
+            assertEquals(1, shade.allNotifications.size)
+        } finally {
+            app.marmalade.tts.install.AppUpgrade.clearIntro(ctx.filesDir)
+        }
+    }
+
     @Test
     fun aRequestNamingAVoiceRetiredForConsentResolvesToItsReplacementOnEveryEngine() {
         for ((old, replacement) in systemTtsRetirements()) {
