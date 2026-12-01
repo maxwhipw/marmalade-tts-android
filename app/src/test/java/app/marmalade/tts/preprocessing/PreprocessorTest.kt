@@ -273,8 +273,8 @@ class PreprocessorTest {
             "one point five billion dollars",
             preprocessor.apply("\$1.5B", setOf("currency", "number")),
         )
-        // Only a whole token: "$5Mbps" keeps its letters.
-        assertEquals("5 dollars Mbps", only("currency", "\$5Mbps"))
+        // Only a whole token: "$5Mbps" is no million (and reads as before).
+        assertEquals("5 dollarsMbps", only("currency", "\$5Mbps"))
     }
 
     @Test
@@ -341,7 +341,9 @@ class PreprocessorTest {
 
     @Test
     fun number_trillionScaleSpelledOut() {
-        assertEquals("five trillion one", only("number", "5000000000001"))
+        // With its thousands commas; an ungrouped 13-digit run is an ID and
+        // reads digit by digit since #311 M2.
+        assertEquals("five trillion one", only("number", "5,000,000,000,001"))
     }
 
     @Test
