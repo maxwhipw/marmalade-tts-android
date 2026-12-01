@@ -9,5 +9,5 @@
     <string name="upgrade_done_text">Certains de vos alias ont peut-être été réglés sur une voix par défaut, s\'ils utilisaient une voix que Marmalade TTS n\'inclut plus. Vous pouvez les vérifier et choisir de nouvelles voix.</string>
     <string name="upgrade_done_next">Suivant</string>
     <string name="upgrade_intro_screen_reader">Pour que votre lecteur d\'écran continue de fonctionner, Marmalade garde votre voix actuelle pour l\'instant, avec un rappel toutes les dix minutes. Une prochaine mise à jour supprimera les voix qu\'utilisent actuellement vos alias : nous vous encourageons donc à passer à de nouvelles voix dès que possible.</string>
-    <string name="upgrade_intro_video">En savoir plus sur YouTube 2:30min</string>
+    <string name="upgrade_intro_video">En savoir plus sur YouTube (2:30min)</string>
 </resources>

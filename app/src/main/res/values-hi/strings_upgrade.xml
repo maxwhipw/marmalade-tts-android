@@ -9,5 +9,5 @@
     <string name="upgrade_done_text">अगर आपके कुछ उपनाम ऐसी आवाज़ इस्तेमाल करते थे जो Marmalade TTS में अब नहीं है, तो हो सकता है कि उन्हें एक डिफ़ॉल्ट आवाज़ पर सेट कर दिया गया हो। आप उन्हें देखकर नई आवाज़ें चुन सकते हैं।</string>
     <string name="upgrade_done_next">आगे</string>
     <string name="upgrade_intro_screen_reader">ताकि आपका स्क्रीन रीडर काम करता रहे, Marmalade अभी के लिए आपकी मौजूदा आवाज़ रखता है, और हर दस मिनट में एक रिमाइंडर आता है। एक आने वाला अपडेट आपके उपनामों की मौजूदा आवाज़ें हटा देगा, इसलिए हम आपको जल्द से जल्द नई आवाज़ों पर जाने की सलाह देते हैं।</string>
-    <string name="upgrade_intro_video">YouTube पर और जानें 2:30min</string>
+    <string name="upgrade_intro_video">YouTube पर और जानें (2:30min)</string>
 </resources>

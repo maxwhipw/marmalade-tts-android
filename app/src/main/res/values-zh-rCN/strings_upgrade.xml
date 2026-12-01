@@ -9,5 +9,5 @@
     <string name="upgrade_done_text">如果你的某些别名使用了 Marmalade TTS 不再包含的语音，它们可能已被设为默认语音。你可以查看它们并选择新的语音。</string>
     <string name="upgrade_done_next">下一步</string>
     <string name="upgrade_intro_screen_reader">为了让你的屏幕阅读器继续工作，Marmalade 暂时保留你现有的语音，并每十分钟提醒一次。之后的更新将移除你的别名目前使用的语音，因此我们建议你尽快换用新的语音。</string>
-    <string name="upgrade_intro_video">在 YouTube 上了解更多 2:30min</string>
+    <string name="upgrade_intro_video">在 YouTube 上了解更多 (2:30min)</string>
 </resources>

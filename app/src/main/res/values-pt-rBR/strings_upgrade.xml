@@ -9,5 +9,5 @@
     <string name="upgrade_done_text">Alguns dos seus apelidos podem ter sido definidos para uma voz padrão, se usavam uma voz que o Marmalade TTS não inclui mais. Você pode revisá-los e escolher novas vozes.</string>
     <string name="upgrade_done_next">Próximo</string>
     <string name="upgrade_intro_screen_reader">Para que seu leitor de tela continue funcionando, o Marmalade mantém sua voz atual por enquanto, com um lembrete a cada dez minutos. Uma próxima atualização vai remover as vozes que seus apelidos usam agora, então recomendamos que você mude para vozes novas o quanto antes.</string>
-    <string name="upgrade_intro_video">Saiba mais no YouTube 2:30min</string>
+    <string name="upgrade_intro_video">Saiba mais no YouTube (2:30min)</string>
 </resources>
