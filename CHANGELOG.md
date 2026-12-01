@@ -422,6 +422,8 @@ pack is held back too (#307).
   ("Setup complete" or "Install failed"). It used to say nothing after
   "Install selected" until the user explored the screen, however long the
   downloads took.
+- **Settings → About's links no longer crash the app on a phone with no
+  browser** (#312); they do nothing instead.
 - **A full phone no longer crashes the Cloud voices screen** (#312): saving
   the downloaded provider or voice list now fails quietly instead.
 - **A damaged settings file no longer crashes the app** (#312). The app

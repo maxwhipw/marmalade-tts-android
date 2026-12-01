@@ -528,12 +528,8 @@ internal fun AboutLinkRow(
         label = label,
         supporting = supporting,
         leading = leading,
-        modifier = Modifier.clickable {
-            ctx.startActivity(
-                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
-                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        },
+        // No browser installed: nothing happens rather than a crash (#312 L10).
+        modifier = Modifier.clickable { app.marmalade.tts.ui.openInBrowser(ctx, url) },
     )
 }
 
