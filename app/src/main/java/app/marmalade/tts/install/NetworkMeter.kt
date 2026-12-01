@@ -18,17 +18,20 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** Whether the phone's network may carry an automatic update ([AutoUpdates], #270). */
 interface NetworkMeter {
-    /** True while the default network is unmetered and not mobile data or roaming; false otherwise. */
+    /** True while the default network is unmetered, validated, and not mobile data or roaming; false otherwise. */
     val unmetered: Flow<Boolean>
 }
 
 /**
  * An automatic update's network test (#270): unmetered
  * (NET_CAPABILITY_NOT_METERED, which a metered Wi-Fi hotspot lacks), not
- * roaming, and not mobile data even on a plan the carrier marks unmetered.
+ * roaming, not mobile data even on a plan the carrier marks unmetered, and
+ * validated (NET_CAPABILITY_VALIDATED: Android reached the internet through
+ * it), so a captive portal's Wi-Fi doesn't start a download that can only
+ * fail (#307 L11).
  */
-internal fun allowsAutoUpdate(notMetered: Boolean, notRoaming: Boolean, cellular: Boolean): Boolean =
-    notMetered && notRoaming && !cellular
+internal fun allowsAutoUpdate(notMetered: Boolean, notRoaming: Boolean, cellular: Boolean, validated: Boolean): Boolean =
+    notMetered && notRoaming && !cellular && validated
 
 /**
  * [NetworkMeter] on Android's default-network callback. Reading a network's
@@ -58,6 +61,7 @@ class AndroidNetworkMeter @Inject constructor(@ApplicationContext private val co
                         notMetered = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
                         notRoaming = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING),
                         cellular = caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
+                        validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
                     ),
                 )
             }

@@ -211,10 +211,11 @@ class AutoUpdatesTest {
     }
 
     @Test
-    fun `only an unmetered network that isn't mobile data or roaming allows updates`() {
-        assertTrue(allowsAutoUpdate(notMetered = true, notRoaming = true, cellular = false))
-        assertFalse(allowsAutoUpdate(notMetered = false, notRoaming = true, cellular = false)) // a metered hotspot
-        assertFalse(allowsAutoUpdate(notMetered = true, notRoaming = false, cellular = false))
-        assertFalse(allowsAutoUpdate(notMetered = true, notRoaming = true, cellular = true)) // an "unmetered" mobile plan
+    fun `only a validated unmetered network that isn't mobile data or roaming allows updates`() {
+        assertTrue(allowsAutoUpdate(notMetered = true, notRoaming = true, cellular = false, validated = true))
+        assertFalse(allowsAutoUpdate(notMetered = false, notRoaming = true, cellular = false, validated = true)) // a metered hotspot
+        assertFalse(allowsAutoUpdate(notMetered = true, notRoaming = false, cellular = false, validated = true))
+        assertFalse(allowsAutoUpdate(notMetered = true, notRoaming = true, cellular = true, validated = true)) // an "unmetered" mobile plan
+        assertFalse(allowsAutoUpdate(notMetered = true, notRoaming = true, cellular = false, validated = false)) // a captive portal (#307 L11)
     }
 }

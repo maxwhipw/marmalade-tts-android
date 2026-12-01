@@ -862,7 +862,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   and engine pages, and `install/AutoUpdates.kt`. AutoUpdates runs with
   `SettingsRepository.autoUpdateOnWifi` on (off by default) and
   `NetworkMeter.unmetered` true (default network NOT_METERED, NOT_ROAMING,
-  not cellular): it updates each installed `InstallState.Outdated` engine
+  VALIDATED, not cellular; VALIDATED since #307 L11, so a captive portal's
+  Wi-Fi doesn't start a download that can only fail): it updates each installed `InstallState.Outdated` engine
   bundle and voice pack in turn, never anything not installed (each target is
   re-checked right before its turn, so one removed or updated meanwhile is
   skipped), once per process per catalog sha, and cancels its running update

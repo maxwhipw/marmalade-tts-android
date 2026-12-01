@@ -22,7 +22,8 @@ import kotlinx.coroutines.withContext
  * Automatic updates of the engines and voice packs already on the phone
  * (#270, Max 2026-11-27): off by default, and only while the user has turned
  * them on ([SettingsRepository.autoUpdateOnWifi]) AND the phone is on an
- * unmetered network that isn't mobile data ([NetworkMeter]). Otherwise an
+ * unmetered network that isn't mobile data and reaches the internet
+ * ([NetworkMeter]). Otherwise an
  * update is only offered (the Update button of [InstallState.Outdated]),
  * never fetched. Nothing that isn't installed is ever downloaded here: a
  * first download always takes the user's tap.
