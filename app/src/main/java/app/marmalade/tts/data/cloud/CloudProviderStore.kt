@@ -201,15 +201,21 @@ class CloudProviderStore @Inject constructor(
      * as they are (#308 L2): they were built from these same keys, and
      * "unavailable" read as "no keys" used to drop every cloud voice until
      * the next start.
+     *
+     * The provider list is loaded first either way, so start-up (on an IO
+     * thread) always warms [providers]' cache: a cold load runBlocks the
+     * settings in [pinKeyed], and the synchronous callers (VoicePathResolver,
+     * VoiceLatency) can run on the main thread (#312).
      */
     suspend fun sync() {
+        val all = providers()
         val keys = try {
             settings.cloudApiKeysNow()
         } catch (e: KeysUnavailable) {
             Log.w(TAG, "cloud API keys unavailable for now; cloud voice rows kept")
             return
         }
-        val rows = providers()
+        val rows = all
             .filter { !keys[it.id].isNullOrBlank() }
             .flatMap { provider ->
                 provider.models.flatMap { model ->
@@ -288,8 +294,16 @@ class CloudProviderStore @Inject constructor(
      * CloudApiEngine.isInstalled.
      */
     private fun pinKeyed(bundled: List<CloudProvider>, providers: List<CloudProvider>): List<CloudProvider> {
+        // Keys that can't be read right now count as none, at once rather
+        // than after the keys flow's retries (#312): as before, nothing is
+        // recorded then, and the saved URLs still pin every recorded key.
         val (keys, saved) = runBlocking {
-            settings.cloudApiKeys.first() to settings.cloudApiKeyBaseUrls.first()
+            val keys = try {
+                settings.cloudApiKeysNow()
+            } catch (e: KeysUnavailable) {
+                emptyMap()
+            }
+            keys to settings.cloudApiKeyBaseUrls.first()
         }
         val unrecorded = providers
             .filter { !keys[it.id].isNullOrBlank() && it.id !in saved }

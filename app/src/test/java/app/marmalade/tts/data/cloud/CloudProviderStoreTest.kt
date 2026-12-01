@@ -157,8 +157,11 @@ class CloudProviderStoreTest {
         val busy = SettingsRepository(dataStore, BuildConfig.VERSION_CODE, EncryptedCloudApiKeys(keyFile, busyCipher, dataStore))
 
         // FakeDao throws on any write, so a replace would fail the test.
-        runBlocking { CloudProviderStore(context, offline, FakeDao(emptyList()), busy).sync() }
+        val store = CloudProviderStore(context, offline, FakeDao(emptyList()), busy)
+        runBlocking { store.sync() }
         assertTrue("the key file is kept", keyFile.exists())
+        // #312: the provider list was still loaded, so later synchronous lookups find it warm.
+        assertTrue(store.providerById("venice") != null)
     }
 
     @Test
