@@ -179,6 +179,35 @@ class VoiceForLanguageTest {
         assertEquals("id-chaowen", (onDevice.voice as VoiceChoice.Alias).aliasId)
     }
 
+    /**
+     * #314: the one alias rule the reader and system TTS share: list order,
+     * never a cloud alias, never one whose voice doesn't [works].
+     */
+    @Test
+    fun `aliasSpeaking takes the first working on-device alias of the language`() {
+        val cloudZh = VoiceMeta(
+            id = "cloud-api-v1:venice:tts-kokoro:zf_xiaobei",
+            engine = CloudApiVoiceCatalog.ENGINE,
+            displayName = "Xiaobei",
+            languageCode = "zh-CN",
+            sampleRate = 24_000,
+            gender = "female",
+        )
+        val cloudAlias = alias("id-cloud", cloudZh, createdAt = 1)
+        val first = alias("id-chaowen-1", chaowen, createdAt = 2)
+        val second = alias("id-chaowen-2", chaowen, createdAt = 3)
+        val aliases = listOf(heartAlias, cloudAlias, first, second)
+        val voices = listOf(heart, cloudZh, chaowen)
+
+        assertEquals(first, VoiceForLanguage.aliasSpeaking("zh", aliases, voices))
+        // One whose voice can't speak is skipped for the next.
+        assertEquals(second, VoiceForLanguage.aliasSpeaking("zh", aliases, voices) { it != first })
+        // A cloud alias is never one, even alone.
+        assertNull(VoiceForLanguage.aliasSpeaking("zh", listOf(cloudAlias), voices))
+        // A voice not among [voices] (not installed) is none either.
+        assertNull(VoiceForLanguage.aliasSpeaking("zh", aliases, listOf(heart)))
+    }
+
     /** A cloud alias the user made primary is still used when it speaks the language. */
     @Test
     fun `a cloud primary alias is still used`() {
