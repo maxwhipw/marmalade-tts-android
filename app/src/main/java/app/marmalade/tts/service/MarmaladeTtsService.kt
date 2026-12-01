@@ -1407,7 +1407,8 @@ class MarmaladeTtsService : TextToSpeechService() {
         if (ownVoiceSpeaks(params.voiceId, language)) return selfRendered
         // The reader's "another alias" step (#314, Max 2026-12-01), English
         // included: the user's first on-device alias of that language that
-        // can speak, with its own voice, speed, effect and pause. Its offline
+        // can speak, with its own voice, speed, effect, pause and language
+        // setting. Its offline
         // fallback is dropped like the alias's below.
         val advertised = installedVoices()
         runBlocking { userAliasFor(language, advertised)?.let { it to aliasParams(it, withFallback = false) } }?.let { (alias, routed) ->
@@ -1415,7 +1416,10 @@ class MarmaladeTtsService : TextToSpeechService() {
             return applyClientRate(
                 request,
                 routed.copy(
-                    phonemizationLanguage = UtteranceLanguage.espeakFor(engineNameFor(alias.voiceId), alias.voiceId, language),
+                    // The alias's own language setting, unless it has none or
+                    // detects (#314 review F6): then the detected one.
+                    phonemizationLanguage = routed.phonemizationLanguage?.takeUnless(UtteranceLanguage::isAuto)
+                        ?: UtteranceLanguage.espeakFor(engineNameFor(alias.voiceId), alias.voiceId, language),
                 ).withNoticesAfterReroute(params, alias.name),
             )
         }

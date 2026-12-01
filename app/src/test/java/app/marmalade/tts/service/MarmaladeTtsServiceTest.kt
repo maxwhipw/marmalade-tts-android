@@ -2210,6 +2210,21 @@ class MarmaladeTtsServiceTest {
         assertNull(chinese.fellBack)
     }
 
+    /**
+     * #314 review F6: a routed alias keeps its own explicit language setting
+     * (an older alias's stored "es"); one that detects, or has none, gets the
+     * detected language's reading (null on Pocket).
+     */
+    @Test
+    fun aRoutedAliasKeepsItsOwnLanguageSetting() {
+        installPocket(PocketLanguages.SPANISH.engine)
+        for ((stored, expected) in listOf("es" to "es", LangDetector.AUTO to null, null to null)) {
+            val lucia = languageAlias("lucia", spanishOthers.first(), createdAt = 1).copy(phonemizationLanguage = stored)
+            installPrimary(PocketVoiceCatalog.ENGINE, kathleen, "auto", others = listOf(lucia))
+            assertEquals("stored=$stored", expected, resolve(SynthesisRequest(spanishText, Bundle())).phonemizationLanguage)
+        }
+    }
+
     /** A Venice Kokoro French voice (a known language: `ff_`), as a provider with a key lists it. */
     private val cloudFrench = VoiceMeta(
         id = "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:ff_siwis",
