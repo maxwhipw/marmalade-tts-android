@@ -1308,8 +1308,9 @@ class MarmaladeTtsService : TextToSpeechService() {
      * - Having opted in, a non-English utterance on one of them prefers
      *   an installed on-device voice of that language, the language's
      *   Pocket first (the reader's rule); with none installed
-     *   the voice stands and reads it in its own language (Kitten read it
-     *   in the detected language, accented, per Max 2026-08-08, until #235).
+     *   the voice stands and reads it in its own language, except a
+     *   screen-reader grace user's kept Kitten voice, which reads it in the
+     *   detected language, accented (Max 2026-08-08; restored by #306 L10).
      * - A voice the caller picked on purpose is never rerouted: it arrives
      *   with no language, so it never opts in. A voice name that echoes the
      *   alias's own (Android's auto-fill) does not stop the reroute.
@@ -1339,9 +1340,9 @@ class MarmaladeTtsService : TextToSpeechService() {
         )
         val language = languageRoute.utteranceLanguage(text, prior)
 
-        // What the voice we already have would do with this language: no
-        // engine phonemizes in another language since #235 (Kitten did,
-        // accented), so it gets null and reads in its own.
+        // What the voice we already have would do with this language: a
+        // kept Kitten voice phonemizes it, accented (#306 L10); every other
+        // engine gets null and reads in its own.
         val selfRendered = params.copy(
             phonemizationLanguage = UtteranceLanguage.espeakFor(engine, params.voiceId, language),
         )
