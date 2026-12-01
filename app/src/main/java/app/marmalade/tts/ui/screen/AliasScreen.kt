@@ -158,7 +158,7 @@ fun AliasScreen(
     /** An alias id whose voice picker to open on arrival (the voices-changed card on Speak, #170). */
     chooseVoiceFor: String? = null,
     onChooseVoiceForHandled: () -> Unit = {},
-    /** An alias id to open in the editor on arrival (a tap on "<alias> has no voice", #302B). */
+    /** An alias id to open in the editor on arrival (a tap on an alias notice, #302B and #302C). */
     openAlias: String? = null,
     onOpenAliasHandled: () -> Unit = {},
     viewModel: AliasViewModel = hiltViewModel(),
@@ -213,7 +213,7 @@ fun AliasScreen(
         viewModel.openVoicePicker()
         onChooseVoiceForHandled()
     }
-    // "<alias> has no voice" (#302B): that alias's editor, where its note offers "Pick a voice".
+    // An alias notice (#302B, #302C): that alias's editor, where its note offers "Pick a voice".
     LaunchedEffect(openAlias, aliases) {
         val alias = aliases.firstOrNull { it.id == openAlias } ?: return@LaunchedEffect
         viewModel.openEditor(alias)

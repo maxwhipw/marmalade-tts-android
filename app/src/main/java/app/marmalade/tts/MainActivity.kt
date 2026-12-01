@@ -48,7 +48,7 @@ class MainActivity : ComponentActivity() {
     private val openEnginesRequest = mutableStateOf<OpenEnginesRequest?>(null)
     /** The 1.4.0 upgrade notice was tapped (#268): AppRoot opens the upgrade intro, then clears it. */
     private val upgradeIntroRequest = mutableStateOf(false)
-    /** "<alias> has no voice" was tapped (#302B): AppRoot opens that alias (its id) in the editor, then clears it. */
+    /** An alias notice was tapped ("<alias> has no voice", #302B, or the fall-back one, #302C): AppRoot opens that alias (its id) in the editor, then clears it. */
     private val openAliasRequest = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -367,7 +367,7 @@ fun AppRoot(
     /** The 1.4.0 upgrade notice was tapped (#268); [onUpgradeIntroRequestConsumed] clears it. */
     upgradeIntroRequested: Boolean = false,
     onUpgradeIntroRequestConsumed: () -> Unit = {},
-    /** "<alias> has no voice" was tapped (#302B): open this alias id in the editor; [onOpenAliasConsumed] clears it. */
+    /** An alias notice was tapped (#302B, #302C): open this alias id in the editor; [onOpenAliasConsumed] clears it. */
     openAliasRequest: String? = null,
     onOpenAliasConsumed: () -> Unit = {},
 ) {
@@ -419,7 +419,7 @@ fun AppRoot(
         onOpenEnginesConsumed()
     }
 
-    // A tap on "<alias> has no voice" (#302B): that alias's editor on the Aliases tab.
+    // A tap on an alias notice (#302B, #302C): that alias's editor on the Aliases tab.
     LaunchedEffect(openAliasRequest) {
         val aliasId = openAliasRequest ?: return@LaunchedEffect
         navController.navigateToTab(Routes.Aliases)
@@ -788,7 +788,7 @@ private fun NavHostController.chooseAnotherVoice(line: VoiceChangeLine) {
 
 private const val CHOOSE_VOICE_FOR = "chooseVoiceFor"
 
-/** The alias the Aliases tab opens in the editor: a tap on "<alias> has no voice" (#302B). */
+/** The alias the Aliases tab opens in the editor: a tap on an alias notice (#302B, #302C). */
 private const val OPEN_ALIAS = "openAlias"
 
 /**
