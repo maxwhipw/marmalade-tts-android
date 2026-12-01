@@ -50,7 +50,8 @@ fun interface CompressedAudioDecoder {
     /**
      * Decode [bytes] to PCM. Throws [IOException] if the payload isn't
      * decodable audio — callers treat that the same as a malformed
-     * response.
+     * response. Blocking; an interrupt (`runInterruptible`) ends it with
+     * an [InterruptedException].
      */
     fun decode(bytes: ByteArray): DecodedAudio
 }
@@ -81,8 +82,9 @@ class MediaCodecAudioDecoder(private val cacheDir: File) : CompressedAudioDecode
 
     private fun decodeFile(file: File): DecodedAudio {
         val extractor = MediaExtractor()
-        extractor.setDataSource(file.absolutePath)
         try {
+            // Inside the try (#309 L17): a payload it can't open still releases the extractor.
+            extractor.setDataSource(file.absolutePath)
             val track = (0 until extractor.trackCount).firstOrNull { i ->
                 extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME)
                     ?.startsWith("audio/") == true
@@ -112,14 +114,22 @@ class MediaCodecAudioDecoder(private val cacheDir: File) : CompressedAudioDecode
         }
     }
 
-    /** Feed the extractor's samples through [codec] and collect the PCM. */
+    /**
+     * Feed the extractor's samples through [codec] and collect the PCM. A
+     * codec that never reports the end of the stream fails after
+     * [DRAIN_DEADLINE_MS], and a cancelled caller (an interrupt) stops it
+     * between buffers (#309 L17): the loop used to spin on forever.
+     */
     private fun drain(codec: MediaCodec, extractor: MediaExtractor): ShortArray {
         val info = MediaCodec.BufferInfo()
         val out = ArrayList<ShortArray>()
         var inputDone = false
         var outputDone = false
+        val deadline = System.nanoTime() + DRAIN_DEADLINE_MS * 1_000_000
 
         while (!outputDone) {
+            if (Thread.interrupted()) throw InterruptedException("decode cancelled")
+            if (System.nanoTime() > deadline) throw IOException("Decoder didn't finish within $DRAIN_DEADLINE_MS ms")
             if (!inputDone) {
                 val inIndex = codec.dequeueInputBuffer(TIMEOUT_US)
                 if (inIndex >= 0) {
@@ -191,5 +201,8 @@ class MediaCodecAudioDecoder(private val cacheDir: File) : CompressedAudioDecode
 
     private companion object {
         const val TIMEOUT_US = 10_000L
+
+        /** Utterance-sized payloads decode in well under a second. */
+        const val DRAIN_DEADLINE_MS = 30_000L
     }
 }
