@@ -339,7 +339,23 @@ class SpeechNoticesTest {
     private val cloudVoice = CloudApiVoiceCatalog.voiceId("openai", "tts-1", "alloy")
 
     @Test
-    fun `fixing or deleting an alias in the app takes its notices down`() {
+    fun `a screen-reader user is told again once the alias's voice spoke again and broke later`() {
+        screenReader(true)
+        assertTrue(SpeechNotices.onSpeechAttempt(context, priya))
+        manager.cancelAll()
+        assertFalse(SpeechNotices.onSpeechAttempt(context, priya))
+        // Its voice speaks again (an install): pretend Priya's told voice is one that speaks.
+        java.io.File(files, SpeechNotices.TOLD_FILE).writeText("${priya.id} $cloudVoice\n${ravi.id} ${ravi.voiceId}\n")
+        SpeechNotices.cancelIfSpeaks(context)
+        assertEquals("${ravi.id} ${ravi.voiceId}\n", java.io.File(files, SpeechNotices.TOLD_FILE).readText())
+        // Broken again later: told again.
+        assertTrue(SpeechNotices.onSpeechAttempt(context, priya))
+        manager.cancelAll()
+        assertFalse(SpeechNotices.onSpeechAttempt(context, ravi))
+    }
+
+    @Test
+    fun `fixing or deleting an alias in the app takes its notices down and forgets the told line`() {
         screenReader(true)
         val fellBackFrom = emptyAlias("a3", "Mia")
         assertTrue(SpeechNotices.onSpeechAttempt(context, priya))
@@ -351,9 +367,10 @@ class SpeechNoticesTest {
 
         SpeechNotices.aliasFixedOrDeleted(context, priya.id)
         assertEquals(listOf("Alba is speaking for Mia"), titles())
+        assertTrue("told again if it breaks later", SpeechNotices.onSpeechAttempt(context, priya))
 
         SpeechNotices.aliasFixedOrDeleted(context, fellBackFrom.id)
-        assertTrue(shadowOf(manager).allNotifications.isEmpty())
+        assertEquals(listOf("Priya has no voice"), titles())
     }
 
     @Test

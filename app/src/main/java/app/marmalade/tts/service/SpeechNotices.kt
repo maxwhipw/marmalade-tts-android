@@ -43,8 +43,9 @@ import java.io.File
  * notice ([EMPTY_ALIAS_ID]), whose tap opens that alias in the editor. With
  * sound when newly shown; while it shows for that alias, nothing; while it
  * shows for another alias, it changes to this one silently (one id, only
- * alert once). A screen-reader user gets it once per alias and never again
- * after dismissing it ([TOLD_FILE]). It replaces the engine-missing notice
+ * alert once). A screen-reader user gets it once per alias, and not again
+ * after dismissing it until its voice speaks again or the alias is fixed
+ * ([TOLD_FILE]). It replaces the engine-missing notice
  * for that request ([engineMissingMayPost]), except when no voice is
  * installed at all: then picking a voice can't help and engine-missing's
  * Engines tab can.
@@ -188,7 +189,7 @@ object SpeechNotices {
                 }
             }
             is Notice.EmptyAlias -> postEmptyAlias(context, notice.alias).also { posted ->
-                if (posted && screenReaderOn) tell(context.filesDir, notice.alias.id)
+                if (posted && screenReaderOn) tell(context.filesDir, notice.alias)
                 Log.i(TAG, "speech attempt: alias ${notice.alias.id} has no voice, posted=$posted newlyShown=${notice.newlyShown}")
             }
             is Notice.SpokeInstead -> postSpokeInstead(context, notice.fellBack).also { posted ->
@@ -212,7 +213,12 @@ object SpeechNotices {
     /** The alias's voice when posted, in the notification's extras ([cancelIfSpeaks]). */
     private const val EXTRA_VOICE_ID = "app.marmalade.tts.extra.VOICE_ID"
 
-    /** The alias ids a screen-reader user was shown the notice for, one per line, in filesDir. */
+    /**
+     * The aliases a screen-reader user was shown the notice for, in filesDir:
+     * one "<alias id> <voice id>" per line. A line goes when that voice
+     * speaks again ([cancelIfSpeaks]) or the alias is fixed or deleted
+     * ([aliasFixedOrDeleted]), so a later break tells them again.
+     */
     const val TOLD_FILE = "empty-alias-notice-told.txt"
 
     /**
@@ -308,7 +314,8 @@ object SpeechNotices {
 
     /**
      * After an engine or pack install: take either alias notice down when
-     * the voice it was posted for speaks now.
+     * the voice it was posted for speaks now, and forget the screen-reader
+     * "told" lines of voices that speak again ([TOLD_FILE]).
      */
     fun cancelIfSpeaks(context: Context) {
         context.getSystemService(NotificationManager::class.java).activeNotifications
@@ -317,10 +324,18 @@ object SpeechNotices {
                 val voiceId = showing.notification.extras.getString(EXTRA_VOICE_ID) ?: return@forEach
                 if (emptyVoiceOf(voiceId, context.filesDir) == null) NotificationManagerCompat.from(context).cancel(showing.id)
             }
+        rewriteTold(context.filesDir) { (_, voiceId) -> voiceId != null && emptyVoiceOf(voiceId, context.filesDir) == null }
     }
 
-    /** The user saved [aliasId] with a voice that speaks, or deleted it (#302 review F10): its notices go. */
-    fun aliasFixedOrDeleted(context: Context, aliasId: String) = cancelFor(context, aliasId)
+    /**
+     * The user saved [aliasId] with a voice that speaks, or deleted it (#302
+     * review F10): its notices go, and its screen-reader "told" line, so a
+     * later break tells them again.
+     */
+    fun aliasFixedOrDeleted(context: Context, aliasId: String) {
+        cancelFor(context, aliasId)
+        rewriteTold(context.filesDir) { (id, _) -> id == aliasId }
+    }
 
     /** An app's route to [aliasId] was removed (#302 review F10): its notices go. */
     fun aliasUnrouted(context: Context, aliasId: String) = cancelFor(context, aliasId)
@@ -332,11 +347,23 @@ object SpeechNotices {
             .forEach { NotificationManagerCompat.from(context).cancel(it.id) }
     }
 
-    private fun told(filesDir: File): Set<String> =
-        runCatching { File(filesDir, TOLD_FILE).readLines().filterTo(HashSet()) { it.isNotBlank() } }.getOrDefault(emptySet())
+    /** [TOLD_FILE]'s lines as (alias id, voice id or null for a line without one). */
+    private fun toldLines(filesDir: File): List<Pair<String, String?>> =
+        runCatching { File(filesDir, TOLD_FILE).readLines() }.getOrDefault(emptyList())
+            .mapNotNull { line -> line.trim().takeIf { it.isNotEmpty() }?.split(' ', limit = 2)?.let { it[0] to it.getOrNull(1) } }
 
-    private fun tell(filesDir: File, aliasId: String) {
-        if (aliasId !in told(filesDir)) runCatching { File(filesDir, TOLD_FILE).appendText("$aliasId\n") }
+    private fun told(filesDir: File): Set<String> = toldLines(filesDir).mapTo(HashSet()) { it.first }
+
+    private fun tell(filesDir: File, alias: VoiceAlias) {
+        if (alias.id !in told(filesDir)) runCatching { File(filesDir, TOLD_FILE).appendText("${alias.id} ${alias.voiceId}\n") }
+    }
+
+    /** Drop the [TOLD_FILE] lines [drop] picks. */
+    private fun rewriteTold(filesDir: File, drop: (Pair<String, String?>) -> Boolean) {
+        val lines = toldLines(filesDir)
+        val kept = lines.filterNot(drop)
+        if (kept.size == lines.size) return
+        runCatching { File(filesDir, TOLD_FILE).writeText(kept.joinToString("") { (id, voice) -> if (voice == null) "$id\n" else "$id $voice\n" }) }
     }
 
     /** [AliasNotices] on this install. */
