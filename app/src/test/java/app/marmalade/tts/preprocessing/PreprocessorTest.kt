@@ -641,6 +641,18 @@ class PreprocessorTest {
     }
 
     @Test
+    fun emoji_strips_notification_symbols() {
+        // #311 L15: these reached Pocket as byte-fallback tokens.
+        for (sym in listOf("⏰", "⌛", "⏳", "⌚", "⏩", "⬅", "⬆", "⬇", "↩", "↔", "⤴", "‼", "⁉", "™", "©", "®", "ℹ",
+            "🅰", "🆕", "🆗", "🈁", "🉑", "🀄", "🃏")) {
+            assertEquals(sym, "before after", only("emoji", "before $sym after"))
+        }
+        // Text symbols next door stay: ⌀, the degree and numero signs.
+        assertEquals("⌀ 5 cm", only("emoji", "⌀ 5 cm"))
+        assertEquals("№ 5", only("emoji", "№ 5"))
+    }
+
+    @Test
     fun emoji_strips_geometric_scene_break_symbols() {
         // Light-novel scene breaks (#9): ■ and friends were below the old
         // U+2600 range start and got read aloud as "black square".

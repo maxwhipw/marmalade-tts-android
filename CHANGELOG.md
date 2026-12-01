@@ -394,6 +394,9 @@ research into consented Chinese voices.
   A part over 12 now decides the order; otherwise a phone outside the US (and
   the few other places that write the month first) reads the day first ("the
   fifth of December 2025"). A date neither order can read is left as written.
+- **More symbols are skipped instead of read as noise** (#311): ⏰ ⌛ ⏳ ⏩,
+  arrows such as ⬅ and ↩, ‼ ⁉ ™ © ® ℹ, and enclosed letters such as 🆕 and 🆗,
+  common in notifications.
 - **An alias's offline fallback voice reads text with its own engine's
   text rules** (#306). When a voice failed and its fallback alias spoke
   instead, the fallback got the failed voice's rules: a cloud voice falling

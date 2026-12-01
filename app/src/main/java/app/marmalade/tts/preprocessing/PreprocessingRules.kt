@@ -1075,7 +1075,11 @@ object PreprocessingRules {
     // markers light novels use; engines read them as "black square", #9),
     // U+1F1E6–U+1F1FF (regional indicators / flag halves), the four emoji
     // outside those ranges (⬛ ⬜ ⭐ ⭕), ※ (reference mark, another common
-    // scene break), ZWJ, VS16, combining enclosing keycap.
+    // scene break), ZWJ, VS16, combining enclosing keycap. Beyond the CLI's
+    // (#311 L15; they reached Pocket as byte-fallback tokens): the emoji of
+    // U+23xx (⌚ ⌛ ⌨ ⏏ ⏩–⏳ ⏸–⏺), the emoji arrows (↔–↙ ↩ ↪ ⤴ ⤵ ⬅–⬇),
+    // ‼ ⁉ ™ © ® ℹ, 🀄 🃏 and the enclosed letters and ideographs
+    // U+1F170–U+1F251 (🅰 🆕 🆗 🈁 🉑).
 
     // Java/Kotlin Pattern syntax: `\x{...}` is the Unicode-aware
     // code-point escape (supports astral plane). `\uXXXX` is BMP-only.
@@ -1085,6 +1089,10 @@ object PreprocessingRules {
             "\\u2500-\\u27BF" +
             "\\x{1F1E6}-\\x{1F1FF}" +
             "\\u2B1B\\u2B1C\\u2B50\\u2B55" +
+            "\\u231A\\u231B\\u2328\\u23CF\\u23E9-\\u23F3\\u23F8-\\u23FA" +
+            "\\u2194-\\u2199\\u21A9\\u21AA\\u2934\\u2935\\u2B05-\\u2B07" +
+            "\\u203C\\u2049\\u2122\\u00A9\\u00AE\\u2139" +
+            "\\x{1F004}\\x{1F0CF}\\x{1F170}-\\x{1F251}" +
             "\\u203B" +
             "\\u200D" +
             "\\uFE0F" +
