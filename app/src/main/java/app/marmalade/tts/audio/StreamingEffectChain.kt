@@ -167,6 +167,20 @@ private interface BlockProcessor {
     fun flush(): FloatArray = FloatArray(0)
 }
 
+/** Collects a block's output samples in a growable [FloatArray], without boxing each one. */
+private class FloatSink {
+    private var buf = FloatArray(256)
+    private var len = 0
+
+    fun add(samples: FloatArray) {
+        if (len + samples.size > buf.size) buf = buf.copyOf(maxOf(len + samples.size, buf.size * 2))
+        System.arraycopy(samples, 0, buf, len, samples.size)
+        len += samples.size
+    }
+
+    fun toFloatArray(): FloatArray = buf.copyOf(len)
+}
+
 // ── Biquad (RBJ cookbook) — shared by Bandpass + shelf EQ ─────────────────────
 
 private class Biquad(
@@ -536,7 +550,7 @@ private class TempoProcessor(factor: Float) : BlockProcessor {
     }
 
     private fun runFrames(): FloatArray {
-        val emitted = ArrayList<Float>()
+        val emitted = FloatSink()
         // A frame runs once all input it could pick is here (its search reach
         // included), never sooner: that keeps chunked == whole.
         while (readPos.toInt() + w + (if (continuation < 0) 0 else TOL) <= inLen) {
@@ -555,7 +569,7 @@ private class TempoProcessor(factor: Float) : BlockProcessor {
             synth += hs
             // Output below `synth` is finalized — no future frame (placed at
             // ≥ synth) touches it. Emit + left-shift the accumulators.
-            for (s in normalize(0, synth)) emitted.add(s)
+            emitted.add(normalize(0, synth))
             shiftAcc(synth)
             accLen -= synth
             synth = 0
@@ -836,7 +850,7 @@ private class MonotoneProcessor(targetHz: Float, private val sr: Int) : BlockPro
      * window.
      */
     private fun advance(): FloatArray {
-        val emitted = ArrayList<Float>()
+        val emitted = FloatSink()
         while (true) {
             val hopBefore = nextHop
             val markBefore = nextMarkPos
@@ -930,7 +944,7 @@ private class MonotoneProcessor(targetHz: Float, private val sr: Int) : BlockPro
 
     // ── 3. Synthesis ────────────────────────────────────────────────────────
 
-    private fun runSynthesis(emitted: ArrayList<Float>) {
+    private fun runSynthesis(emitted: FloatSink) {
         while (marks.isNotEmpty()) {
             // Drop marks the cursor has moved past — the head is then the
             // nearest one, which needs its successor present to be sure.
@@ -949,7 +963,7 @@ private class MonotoneProcessor(targetHz: Float, private val sr: Int) : BlockPro
             // output below that is finalized. Emit and left-shift.
             val finalized = (outPos.toLong() - maxHalf - accBase).toInt()
             if (finalized > 0) {
-                for (s in normalize(finalized)) emitted.add(s)
+                emitted.add(normalize(finalized))
                 shiftAcc(finalized)
             }
         }
