@@ -1517,8 +1517,15 @@ open class EngineInstaller @Inject constructor(
             states[engineName]?.let { return it }
             // Initialise from disk so observers see a meaningful starting state.
             // verify() will refine it asynchronously, but for the synchronous
-            // path used here we just check the engine directory exists.
-            val initial = if (engineDirFor(engineName).isDirectory) {
+            // path used here we just check the target's directory exists: a
+            // pack's own, under its engine (#307 L13).
+            val pack = if (engineName.startsWith(PACK_STATE_PREFIX)) {
+                VoicePackCatalog.byId(engineName.removePrefix(PACK_STATE_PREFIX))
+            } else {
+                null
+            }
+            val dir = pack?.let(::packDirFor) ?: engineDirFor(engineName)
+            val initial = if (dir.isDirectory) {
                 InstallState.Installed
             } else {
                 InstallState.NotInstalled

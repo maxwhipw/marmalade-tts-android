@@ -573,6 +573,16 @@ class EngineInstallerTest {
     }
 
     @Test
+    fun aPacksStateStartsFromItsOwnFolder() {
+        // #307 L13: it read engines/pack:<id>, which never exists, so a pack on disk flashed NotInstalled.
+        val pack = voicePack(ByteArray(0))
+        File(filesDir, "engines/${pack.engine}/packs/${pack.id}").mkdirs()
+
+        assertEquals(InstallState.Installed, installer.packState(pack.id).value)
+        assertEquals(InstallState.NotInstalled, installer.packState(VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id).value)
+    }
+
+    @Test
     fun uninstallingOnePackKeepsTheOtherPacksOfTheEngine() = runTest {
         val pack = stagePack(VITS_PACK_LAYOUT)
         assertTrue(installer.installPack(pack) {}.isSuccess)
