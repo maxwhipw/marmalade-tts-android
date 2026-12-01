@@ -810,6 +810,23 @@ class MarmaladeTtsServiceTest {
         assertEquals(1, fakeEngine.calls.size)
     }
 
+    /** #305 L3: a failure while resolving the voice (a DB read) fails the request instead of crashing. */
+    @Test
+    fun aFailureBeforeSynthesisFailsTheRequest() {
+        installPocketPrimary()
+        setField(service, "effectResolver", object : EffectResolver {
+            override suspend fun blocksFor(effectId: String?): List<EffectBlock> =
+                throw android.database.sqlite.SQLiteException("disk I/O error")
+        })
+        val callback = FakeSynthesisCallback()
+
+        service.onSynthesizeText(SynthesisRequest("hello", Bundle()), callback)
+
+        assertTrue(callback.events.any { it is FakeSynthesisCallback.Event.Error })
+        assertEquals(FakeSynthesisCallback.Event.Done, callback.events.last())
+        assertTrue(fakeEngine.calls.isEmpty())
+    }
+
     // -- #302E: who stands in for an alias that can't speak ------------------
 
     /** A request from the routed app ([installRoutes]) in [language] (ISO-639-3, as the framework sends it). */

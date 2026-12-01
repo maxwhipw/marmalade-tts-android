@@ -595,6 +595,20 @@ class MarmaladeTtsService : TextToSpeechService() {
     // synthesis orchestration without subclassing the framework type.
     public override fun onSynthesizeText(request: SynthesisRequest, callback: SynthesisCallback) {
         stopRequested = false
+        try {
+            synthesizeText(request, callback)
+        } catch (e: Exception) {
+            // What escapes [synthesizeText]: its voice resolution and set-up
+            // (Room and DataStore reads) run before its own try (#305 L3).
+            // Thrown on the framework's synthesis thread it would crash the
+            // process on every request, so the request fails instead.
+            Log.e(TAG, "onSynthesizeText failed before synthesis", e)
+            callback.error()
+            callback.done()
+        }
+    }
+
+    private fun synthesizeText(request: SynthesisRequest, callback: SynthesisCallback) {
         val rawText = request.charSequenceText?.toString().orEmpty()
 
         // Voice negotiation. Order of precedence (most-specific wins):
