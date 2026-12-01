@@ -219,7 +219,9 @@ its entry here in the same change.
   fall-back notice. In-app speech isn't one. Code: `service/SpeechNotices.kt`.
 - **Per-app mapping.** An alias assigned to one calling app, so that app
   always speaks in it. Code: `AppAliasMapping`. Resolution order: per-app
-  mapping, then the primary alias.
+  mapping, then a voice the app picked by name, then the alias for the
+  request's language (the primary when it speaks it, else the user's first
+  alias of it, #314), then the primary alias.
 - **Effect.** Audio processing attached to an alias, such as pitch, reverb,
   echo or a telephone filter: built-ins, plus the user's own copies of them.
 - **Pause between sentences.** Silence an alias adds after each sentence, on

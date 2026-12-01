@@ -2225,6 +2225,86 @@ class MarmaladeTtsServiceTest {
         }
     }
 
+    /**
+     * #314 review F1: an app that calls setLanguage(es) on an English
+     * primary. Android stamps onGetDefaultVoiceNameFor's answer into the
+     * request; it is now the user's Spanish alias's voice, and the request
+     * speaks as that alias (speed, effect, pause), as does one stamped with
+     * Pocket Spanish's default voice (the answer before #314) or with no
+     * voice name. A different Spanish voice picked by name stays deliberate.
+     */
+    @Test
+    fun aSpanishRequestOnAnEnglishPrimaryReachesTheUsersSpanishAlias() {
+        val (aliasVoice, otherVoice) = spanishOthers.take(2)
+        val lucia = languageAlias("lucia", aliasVoice, createdAt = 1, speed = 1.2f).copy(effectId = "cave", sentencePauseMs = 300)
+        installPrimary(PocketVoiceCatalog.ENGINE, kathleen, null, others = listOf(lucia))
+        installPocket(PocketLanguages.SPANISH.engine)
+        val cave = listOf(EffectBlock.Reverb(50f))
+        setField(service, "effectResolver", object : EffectResolver {
+            override suspend fun blocksFor(effectId: String?): List<EffectBlock> = if (effectId == "cave") cave else emptyList()
+        })
+
+        val voiceName = service.onGetDefaultVoiceNameFor("spa", "ESP", "")
+        assertEquals(aliasVoice, voiceName)
+        assertEquals(TextToSpeech.SUCCESS, service.onIsValidVoiceName(voiceName))
+        assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(voiceName))
+        assertTrue(service.onGetVoices().any { it.name == voiceName })
+
+        fun spanish(voice: String?) = (if (voice == null) SynthesisRequest(spanishText, Bundle()) else newRequestWithVoice(spanishText, voice))
+            .also { setLanguage(it, "spa", "ESP") }
+        for (stamped in listOf(voiceName, PocketLanguages.SPANISH.defaultVoiceId, null)) {
+            val params = resolve(spanish(stamped))
+            assertEquals("stamped=$stamped", aliasVoice, params.voiceId)
+            assertEquals(1.2f, params.speed)
+            assertEquals(cave, params.effectBlocks)
+            assertEquals(300, params.sentencePauseMs)
+        }
+
+        val picked = resolve(spanish(otherVoice))
+        assertEquals(otherVoice, picked.voiceId)
+        assertEquals(1.0f, picked.speed)
+        assertEquals(emptyList<EffectBlock>(), picked.effectBlocks)
+
+        // An English request still gets the English primary.
+        assertEquals(kathleen, service.onGetDefaultVoiceNameFor("eng", "USA", ""))
+    }
+
+    /** #314 review F1, German: Thorsten is Pocket German's default too, so only the alias's speed tells; it is the alias's. */
+    @Test
+    fun aGermanRequestOnAnEnglishPrimarySpeaksAtTheGermanAliasSpeed() {
+        val thorsten = languageAlias("thorsten", germanDefault, createdAt = 1, speed = 0.8f)
+        installPrimary(PocketVoiceCatalog.ENGINE, kathleen, null, others = listOf(thorsten))
+        installPocket(PocketLanguages.GERMAN.engine)
+        val voiceName = service.onGetDefaultVoiceNameFor("deu", "DEU", "")
+        assertEquals(germanDefault, voiceName)
+
+        val params = resolve(newRequestWithVoice(germanText, voiceName).also { setLanguage(it, "deu", "DEU") })
+        assertEquals(germanDefault, params.voiceId)
+        assertEquals(0.8f, params.speed)
+    }
+
+    /**
+     * #314 review F1: a primary that speaks the request's language keeps it,
+     * with another alias of that language first in the list. A Spanish
+     * primary on a voice that isn't Pocket Spanish's default is advertised
+     * for Spanish, and a request stamped with the default voice (the answer
+     * before #314) is an echo of it: before, that spoke the default voice at
+     * 1.0x.
+     */
+    @Test
+    fun aRequestInThePrimarysLanguageKeepsThePrimary() {
+        val (own, other) = spanishOthers.take(2)
+        installPrimary(PocketLanguages.SPANISH.engine, own, null, others = listOf(languageAlias("other", other, createdAt = -1)))
+        installPocket(PocketLanguages.SPANISH.engine)
+        val voiceName = service.onGetDefaultVoiceNameFor("spa", "ESP", "")
+        assertEquals(own, voiceName)
+        for (stamped in listOf(voiceName, PocketLanguages.SPANISH.defaultVoiceId)) {
+            val params = resolve(newRequestWithVoice(spanishText, stamped).also { setLanguage(it, "spa", "ESP") })
+            assertEquals("stamped=$stamped", own, params.voiceId)
+            assertEquals(1.5f, params.speed)
+        }
+    }
+
     /** A Venice Kokoro French voice (a known language: `ff_`), as a provider with a key lists it. */
     private val cloudFrench = VoiceMeta(
         id = "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:ff_siwis",

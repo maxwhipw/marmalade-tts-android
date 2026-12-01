@@ -3258,7 +3258,13 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   reader (`LanguageVoiceSelector`: other on-device alias → installed on-device voice
   → primary), logged as `D/ShareVoice`. Explicit-voice callers (Speak
   screen, previews) and the reader are untouched; system TTS
-  (`MarmaladeTtsService`) keeps its own per-utterance rerouting, only for
+  (`MarmaladeTtsService`) asks the same rule per request (#314 review F1,
+  `aliasForLanguage`): a request with a language speaks as the primary when
+  it speaks it, else the user's first on-device alias of it; that alias's
+  voice is what `onGetDefaultVoiceNameFor` answers, so Android stamps it into
+  `voiceName` and `resolveSynthParams` reads it back as an echo (as it does
+  the language's default voice, the pre-#314 answer); a different voice
+  picked by name stays deliberate. It also keeps its own per-utterance rerouting, only for
   an auto-detect alias and only when its voice doesn't speak the detected
   language (`resolveUtteranceLanguage`), with the reader's two steps: the
   user's first on-device alias of that language that can speak

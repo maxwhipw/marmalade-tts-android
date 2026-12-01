@@ -205,7 +205,13 @@ pack is held back too (#307).
   install with no prompt; it reads nothing else about the network.
 
 ### Changed
-- **Other apps reach your own alias for a language** (#314). An alias set to
+- **Other apps reach your own alias for a language** (#314). An app or a
+  screen reader that asks for a language your primary alias doesn't speak
+  now gets your first alias whose on-device voice speaks it, at that alias's
+  speed and with its effect, instead of the engine's default voice at normal
+  speed. When your primary speaks the language, the app gets your primary,
+  even if its voice isn't the engine's default voice for that language
+  (before, such apps got the default voice). An alias set to
   detect the language that meets text in a language its voice doesn't speak
   now reads it with your first alias whose on-device voice speaks that
   language, at that alias's speed and with its effect, as the reader and

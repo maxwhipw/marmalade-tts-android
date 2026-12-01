@@ -467,7 +467,9 @@ class MarmaladeTtsService : TextToSpeechService() {
                 }
                 val routedVoiceId = router.resolveAlias(callerPackage = null)?.voiceId
                     ?: settings.defaultVoiceId.first()
-                val voiceId = warmUpVoiceFor(lang, country, routedVoiceId, installedVoices())
+                // The alias for the language (#314 review F1): the primary, or the user's alias of it.
+                val voiceId = aliasForLanguage(lang, router.resolvePrimary())?.voiceId?.let(::liveVoiceName)
+                    ?: warmUpVoiceFor(lang, country, routedVoiceId, installedVoices())
                 val routed = engineNameFor(voiceId)
                 Log.i(TAG, "warm-up: $routed for lang=$lang (voice $voiceId)")
                 // The marker too (#163), unless the voice is a cloud one; a
@@ -569,10 +571,18 @@ class MarmaladeTtsService : TextToSpeechService() {
         if (onIsLanguageAvailable(lang, country, variant) == TextToSpeech.LANG_NOT_SUPPORTED) {
             return ""
         }
-        // Non-English request → answer from the catalog. The alias set is
-        // the user's English-shaped setup (primary alias, per-app
-        // mappings); handing a French request an English alias voice is
-        // how the engine ends up reading French with an American voice.
+        // The alias for the language: the primary when it speaks it, else the
+        // user's own alias of it (#314 review F1). Android stamps this answer
+        // into every request of a client that calls setLanguage, and
+        // resolveSynthParams reads it back as an echo, so the alias speaks
+        // with its speed and effect. Only a voice onGetVoices lists.
+        runBlocking { aliasForLanguage(lang, router.resolvePrimary()) }
+            ?.let { liveVoiceName(it.voiceId) }
+            ?.takeIf { voice -> installedVoices().any { it.id == voice } }
+            ?.let { return it }
+        // Otherwise a non-English request → answer from the catalog: handing
+        // a French request the English primary's voice is how the engine
+        // ends up reading French with an American voice.
         if (TtsLocales.toIso2Language(lang) != TtsLocales.BASELINE_LANGUAGE) {
             // A Pocket primary keeps its voice when the language's Pocket answers (#68).
             val primaryPocketKey = TtsLocales.pocketVoiceKeyOf(runBlocking { router.resolveAlias(null)?.voiceId })
@@ -616,6 +626,8 @@ class MarmaladeTtsService : TextToSpeechService() {
         //   1. Per-app mapping for the caller's package name.
         //   2. Caller-specified voice, when a deliberate pick (not an
         //      auto-filled echo of the default).
+        //   2b. The user's alias of the request's language, when the primary
+        //      doesn't speak it and the requested voice is none or an echo.
         //   3. Primary alias.
         //   4. An installed default voice (Pocket's Alba when installed).
         // resolveSynthParams encodes this; see the helper kdoc.
@@ -1081,13 +1093,21 @@ class MarmaladeTtsService : TextToSpeechService() {
      *      requested voice is NOT deliberate when it merely echoes what
      *      we advertise as the default (the primary alias's voice, or the
      *      catalog default while a primary exists, or the listed English
-     *      voice [englishDefaultVoiceId] names in its place; a caller can't
+     *      voice [englishDefaultVoiceId] names in its place, or, for a
+     *      request with a language, the alias-for-the-language's voice or
+     *      that language's default voice (step 2b); a caller can't
      *      pick that one voice on purpose while a primary is set, the same
      *      trade-off as the catalog default): clients auto-fill
      *      `voiceName` from [onGetDefaultVoiceNameFor] / system Settings,
      *      and before this distinction the auto-filled Kokoro default
      *      outranked the primary alias on every request, so a Kitten
      *      primary could never fire ("it keeps speaking Bella Kokoro").
+     *   2b. **The alias for the request's language** ([aliasForLanguage],
+     *      #314 review F1): the primary when it speaks it, else the user's
+     *      alias of it. Taken when the requested voice is none or an echo
+     *      (its own voice, the language's default voice, or an echo of step
+     *      2), so a client that calls setLanguage reaches it; a voice picked
+     *      by name stays step 2. For the primary this is step 3.
      *   3. Primary alias — same fields from the user-designated primary.
      *      Also taken when the caller requested exactly the primary's
      *      voice, so the alias's speed/effect ride along.
@@ -1145,7 +1165,26 @@ class MarmaladeTtsService : TextToSpeechService() {
                         requested != RetiredKitten.voiceId("Bella") &&
                         requested != englishDefaultVoiceId(primary.voiceId, request.country, installedVoices()))
                 )
-            if (requested != null && deliberate) {
+            // A request in a language speaks as the alias for it (#314 review
+            // F1, Max 2026-12-01: every path): the primary when it speaks
+            // it, else the user's own alias of it, with its voice, speed,
+            // effect and pause, when the requested voice is none or an echo:
+            // the alias's voice (what onGetDefaultVoiceNameFor answers), the
+            // language's default voice (what it answered before #314, and a
+            // client may have saved), or one of the echoes above. A
+            // different voice an app picked by name stays deliberate.
+            val language = request.language?.takeIf { it.isNotBlank() }
+            val languageAlias = aliasForLanguage(language, primary)
+            val echo = languageAlias != null && (
+                requested == null || !deliberate || requested == liveVoiceName(languageAlias.voiceId) ||
+                    requested == localeDefaultVoice(language, request.country, installedVoices(), TtsLocales.pocketVoiceKeyOf(primary?.voiceId))?.id
+                )
+            if (echo && languageAlias != null && languageAlias.id != primary?.id) {
+                Log.d(TAG, "language alias: lang=$language requested=$requested → alias=${languageAlias.id} voice=${languageAlias.voiceId} speed=${languageAlias.speed}")
+                return@runBlocking aliasParams(languageAlias, withFallback = false)
+            }
+            // An echo for the primary goes on to step 3.
+            if (requested != null && deliberate && !echo) {
                 val cachedEngine = voiceEngineCache[requested]?.engine
                 if (cachedEngine != null && isKnownEngine(cachedEngine)) {
                     return@runBlocking SynthParams(
@@ -1309,8 +1348,30 @@ class MarmaladeTtsService : TextToSpeechService() {
      */
     private suspend fun userAliasFor(language: String, advertised: List<VoiceMeta>): VoiceAlias? {
         val wanted = TtsLocales.toIso2Language(language) ?: return null
-        val aliases = router.aliases().map { it.copy(voiceId = liveVoiceName(it.voiceId)) }
+        // The primary first, as the reader keeps a primary that speaks the language.
+        val primaryId = router.resolvePrimary()?.id
+        val aliases = router.aliases().sortedBy { it.id != primaryId }.map { it.copy(voiceId = liveVoiceName(it.voiceId)) }
         return VoiceForLanguage.aliasSpeaking(wanted, aliases, advertised) { !isEmptyAlias(it) }
+    }
+
+    /**
+     * The alias a request in [language] speaks with (#314 review F1, the
+     * reader's rule): [primary] when its voice works and speaks it, else the
+     * user's alias of that language ([userAliasFor]), else null. Null too
+     * with no language, and when the primary's language is unknown (a
+     * multilingual cloud voice, no catalog row) or its voice can't speak (its
+     * stand-in decides, with its notice). Cheap when the primary speaks the
+     * language, the common case: one catalog lookup, no file scan.
+     */
+    private suspend fun aliasForLanguage(language: String?, primary: VoiceAlias?): VoiceAlias? {
+        val wanted = TtsLocales.toIso2Language(language?.takeIf { it.isNotBlank() }) ?: return null
+        if (primary != null) {
+            val row = voiceRows().firstOrNull { it.id == liveVoiceName(primary.voiceId) } ?: return null
+            val spoken = VoiceForLanguage.spokenLanguage(row) ?: return null
+            if (isEmptyAlias(primary)) return null
+            if (VoiceForLanguage.speaks(spoken, wanted)) return primary
+        }
+        return userAliasFor(wanted, installedVoices())
     }
 
     /** Whether [alias]'s voice can't speak here ([emptyVoiceOf]: stat calls only). */
