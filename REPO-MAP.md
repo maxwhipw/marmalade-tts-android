@@ -600,7 +600,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     `threads` knob below is the one override, for our benches. The old
     `intra_op_threads` DataStore key is dropped on the first start after the
     update by `data/RetiredSettingsMigration` (a DataStore `DataMigration`
-    wired in `AppModule`; add any future retired key to its list). With the
+    wired in `AppModule`; add any future retired key to its list; it also
+    drops `baked_default_seeded`, unread since #112, #308). With the
     thread chips gone, Advanced settings holds only the developer toggle and
     the debug benchmark, so the Play release build (neither) hides the
     Settings → Advanced row (`AppRoot` passes `onNavigateToAdvanced = null`).
