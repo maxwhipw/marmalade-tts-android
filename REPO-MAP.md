@@ -755,7 +755,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   and leaves a pending notice that start-up's `postAfterUpgrade` takes once,
   after the grace start-up. Start-up posts it, not
   `service/PackageReplacedReceiver` (MY_PACKAGE_REPLACED, now only a
-  wake-up): Android doesn't deliver that broadcast to a force-stopped app
+  wake-up; not exported since #312, which the system's broadcast passes): Android doesn't deliver that broadcast to a force-stopped app
   (6a, #267). A Pocket install by any route cancels it
   (`engineFilesChanged` → `cancelForInstalled`). **Engine missing**
   (#267/#269): `FirstVoiceNotification.engineMissingFor(context, language,
