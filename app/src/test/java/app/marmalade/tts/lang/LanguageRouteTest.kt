@@ -92,6 +92,25 @@ class LanguageRouteTest {
         assertEquals("fr", route.utteranceLanguage("Votre téléchargement est terminé et le fichier est prêt.", "ja"))
     }
 
+    // -- Dutch, which the trigram table can't score (#311 M1) -----------------
+
+    private val dutch = "Je download is klaar en het bestand staat nu op je telefoon, dus je kunt het meteen gebruiken."
+
+    @Test
+    fun `Dutch text stays with a Dutch prior, and clearly foreign text still switches`() {
+        // The Dutch voice is a prior; before, nl wasn't a language the route
+        // knew, so the prior was English and Dutch text went to another voice.
+        assertEquals("nl", route.priorFor(PocketLanguages.DUTCH.engine, LangDetector.AUTO))
+        assertEquals("nl", route.utteranceLanguage(dutch, "nl"))
+        assertEquals("nl", route.utteranceLanguage("Morgen gaan we met de trein naar Amsterdam, want het weer is mooi.", "nl"))
+        assertEquals("nl", route.utteranceLanguage("42.", "nl"))
+        assertEquals("en", route.utteranceLanguage("Your download has finished and the file is ready to use on your phone.", "nl"))
+        assertEquals("fr", route.utteranceLanguage("Votre téléchargement est terminé et le fichier est prêt.", "nl"))
+        // An English voice on a Dutch phone: the locale is the prior.
+        locale = Locale("nl", "NL")
+        assertEquals("nl", route.priorFor(pocketEn, null))
+    }
+
     // -- context --------------------------------------------------------------
 
     @Test
@@ -114,8 +133,9 @@ class LanguageRouteTest {
 
     @Test
     fun `a locale language no voice can phonemize counts as English`() {
+        // Dutch has a voice since Pocket Dutch (#311 M1).
         locale = Locale("nl", "NL")
-        assertEquals("en", route.localeLanguage())
+        assertEquals("nl", route.localeLanguage())
         locale = Locale.KOREA
         assertEquals("en", route.localeLanguage())
         // Android's difference from the CLI: Bulgarian counts as a language a
@@ -131,7 +151,8 @@ class LanguageRouteTest {
         assertEquals("es", route.requestOrLocale("es"))
         assertEquals("bg", route.requestOrLocale("bg"))
         assertEquals("fr", route.requestOrLocale(null))
-        assertEquals("fr", route.requestOrLocale("nl"))
+        assertEquals("nl", route.requestOrLocale("nl"))
+        assertEquals("fr", route.requestOrLocale("ko"))
         assertEquals("es", route.priorFor(pocketEn, null, base = route.requestOrLocale("es")))
         // The voice's own language still comes first.
         assertEquals("fr", route.priorFor(pocketFr, null, base = route.requestOrLocale("es")))

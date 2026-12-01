@@ -190,9 +190,17 @@ object PreprocessingRules {
     // partially matched ($3.50 + a stray "1"). Mirrors ts/src/preprocessing.ts.
     // A scale word after the amount ("$1.5 billion") is captured too: the
     // amount and the scale come first and the currency name after ("1.5
-    // billion dollars"), leaving the decimal to the number rule (#121).
-    private val currencyRegex =
-        Regex("([\$£€¥])($INT_GROUPED(?:\\.\\d+)?)(?:\\s+((?i:thousand|million|billion|trillion))\\b)?")
+    // billion dollars"), leaving the decimal to the number rule (#121), and
+    // so is its abbreviation glued to the amount ("$1.5B", "$50M", "£2bn",
+    // "$10k": #311 M4, which read "one dollar and fifty cents B").
+    private val currencyRegex = Regex(
+        "([\$£€¥])($INT_GROUPED(?:\\.\\d+)?)" +
+            "(?:\\s+((?i:thousand|million|billion|trillion))\\b|((?i:[kmbt]|bn|mn|tn))\\b)?",
+    )
+    private val SCALE_ABBREVIATIONS = mapOf(
+        "k" to "thousand", "m" to "million", "mn" to "million", "b" to "billion", "bn" to "billion",
+        "t" to "trillion", "tn" to "trillion",
+    )
 
     // Singular/plural names per unit. Plurals are explicit per currency:
     // yen is invariant (no "s"), so "¥100" reads "100 yen", not "100 yens".
@@ -221,7 +229,7 @@ object PreprocessingRules {
             val sym = m.groupValues[1]
             val amount = m.groupValues[2]
             val names = currencySymbols[sym] ?: CurrencyNames("units", "units", "", "")
-            val scale = m.groupValues[3]
+            val scale = m.groupValues[3].ifEmpty { SCALE_ABBREVIATIONS[m.groupValues[4].lowercase()].orEmpty() }
             if (scale.isNotEmpty()) {
                 "$amount $scale ${names.majorPlural}"
             } else if ("." in amount) {
@@ -322,24 +330,41 @@ object PreprocessingRules {
 
     // -- Date rule ------------------------------------------------------------
     //
-    // 01/15/2025 → January fifteenth, 2025. CLI: _date_slash.
+    // 01/15/2025 → January fifteenth, 2025; 25/12/2025 → the twenty-fifth of
+    // December 2025. CLI: _date_slash, which reads every date month first.
+    //
+    // The order (#311 L13): a first part over 12 is a day, a second over 12 a
+    // day; when both could be months, the phone's region decides: month first
+    // only where people write it so (the US and a few others, or a locale
+    // with no region), day first everywhere else (en-GB, en-IN, en-AU …).
+    // A date neither order can read ("13/13/2025") stays whole: the number
+    // rule leaves its parts alone rather than reading "thirteen/thirteen".
 
     private val dateRegex = Regex("\\b(\\d{1,2})/(\\d{1,2})/(\\d{4})\\b")
     private val MONTHS = listOf(
         "January", "February", "March", "April", "May", "June",
         "July", "August", "September", "October", "November", "December",
     )
+
+    /** Regions that write the month first; "" is a locale with no region (the status quo). */
+    private val MONTH_FIRST_REGIONS = setOf("", "US", "PH", "CA", "PR", "GU", "AS", "MP", "VI", "UM", "FM", "MH", "PW")
+
     private fun expandDate(text: String): String =
         dateRegex.replace(text) { m ->
-            val month = m.groupValues[1].toLongOrNull() ?: return@replace m.value
-            val day = m.groupValues[2].toLongOrNull() ?: return@replace m.value
-            val year = m.groupValues[3] // keep year literal so the number rule
-            // doesn't verbalize it (we explicitly preserve years 1900-2099)
-            if (month in 1L..12L) {
-                "${MONTHS[(month - 1L).toInt()]} ${spellOrdinal(day)}, $year"
-            } else {
-                m.value
+            val a = m.groupValues[1].toLong()
+            val b = m.groupValues[2].toLong()
+            // Keep the year literal so the number rule doesn't verbalize it
+            // (we explicitly preserve years 1900-2099).
+            val year = m.groupValues[3]
+            val monthFirst = when {
+                a !in 1L..31L || b !in 1L..31L -> return@replace m.value
+                a > 12L && b > 12L -> return@replace m.value
+                a > 12L -> false
+                b > 12L -> true
+                else -> java.util.Locale.getDefault().country.uppercase() in MONTH_FIRST_REGIONS
             }
+            if (monthFirst) "${MONTHS[(a - 1L).toInt()]} ${spellOrdinal(b)}, $year"
+            else "the ${spellOrdinal(a)} of ${MONTHS[(b - 1L).toInt()]} $year"
         }
 
     // -- Email rule -----------------------------------------------------------
@@ -473,8 +498,14 @@ object PreprocessingRules {
             "(?:dollars?|pounds?|euros?|yen|cents?|penny|pennies|units)\\b",
         RegexOption.IGNORE_CASE,
     ).toPattern()
-    private fun expandNumber(text: String): String =
-        numberRegex.replace(text) { m ->
+    /** Up to 999 999 999 reads as one number; a longer run without thousands commas is digits. */
+    private const val MAX_CARDINAL_DIGITS = 9
+
+    private fun expandNumber(text: String): String {
+        // A slash date the date rule couldn't read stays whole (#311 L13).
+        val dates = if ('/' in text) dateRegex.findAll(text).map { it.range }.toList() else emptyList()
+        return numberRegex.replace(text) { m ->
+            if (dates.any { m.range.first >= it.first && m.range.last <= it.last }) return@replace m.value
             val raw = m.value
             // The pattern only lets a comma appear as a strict 3-digit group
             // separator, so dropping them recovers the plain integer value.
@@ -489,6 +520,10 @@ object PreprocessingRules {
                         spellCardinal(digit.digitToInt().toLong())
                     }.joinToString(" ")
                     "$wholeWords point $fracWords"
+                } else if ("," !in raw && (bare.length > MAX_CARDINAL_DIGITS || (bare.length > 1 && bare[0] == '0'))) {
+                    // A code, ZIP or ID ("048213", "02134", "1234567890"):
+                    // digit by digit, as the Pocket languages read them (#311 M2).
+                    bare.map { spellCardinal(it.digitToInt().toLong()) }.joinToString(" ")
                 } else {
                     val n = bare.toLong()
                     // CLI year-protection band: 1900-2099 stays as digits,
@@ -501,6 +536,7 @@ object PreprocessingRules {
                 raw
             }
         }
+    }
 
     // -- Year rule ------------------------------------------------------------
     //
@@ -1039,7 +1075,11 @@ object PreprocessingRules {
     // markers light novels use; engines read them as "black square", #9),
     // U+1F1E6–U+1F1FF (regional indicators / flag halves), the four emoji
     // outside those ranges (⬛ ⬜ ⭐ ⭕), ※ (reference mark, another common
-    // scene break), ZWJ, VS16, combining enclosing keycap.
+    // scene break), ZWJ, VS16, combining enclosing keycap. Beyond the CLI's
+    // (#311 L15; they reached Pocket as byte-fallback tokens): the emoji of
+    // U+23xx (⌚ ⌛ ⌨ ⏏ ⏩–⏳ ⏸–⏺), the emoji arrows (↔–↙ ↩ ↪ ⤴ ⤵ ⬅–⬇),
+    // ‼ ⁉ ™ © ® ℹ, 🀄 🃏 and the enclosed letters and ideographs
+    // U+1F170–U+1F251 (🅰 🆕 🆗 🈁 🉑).
 
     // Java/Kotlin Pattern syntax: `\x{...}` is the Unicode-aware
     // code-point escape (supports astral plane). `\uXXXX` is BMP-only.
@@ -1049,6 +1089,10 @@ object PreprocessingRules {
             "\\u2500-\\u27BF" +
             "\\x{1F1E6}-\\x{1F1FF}" +
             "\\u2B1B\\u2B1C\\u2B50\\u2B55" +
+            "\\u231A\\u231B\\u2328\\u23CF\\u23E9-\\u23F3\\u23F8-\\u23FA" +
+            "\\u2194-\\u2199\\u21A9\\u21AA\\u2934\\u2935\\u2B05-\\u2B07" +
+            "\\u203C\\u2049\\u2122\\u00A9\\u00AE\\u2139" +
+            "\\x{1F004}\\x{1F0CF}\\x{1F170}-\\x{1F251}" +
             "\\u203B" +
             "\\u200D" +
             "\\uFE0F" +

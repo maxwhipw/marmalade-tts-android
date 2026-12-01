@@ -377,6 +377,34 @@ pack is held back too (#307).
   test build speaks with its engine's default voice.
 
 ### Fixed
+- **Dutch text is read by the Dutch voice** (#311). With automatic language
+  on, the reader, shared text and system text-to-speech didn't know Dutch:
+  Dutch text went to an English voice, or, when German Pocket TTS was
+  installed, sometimes to the German one. A Dutch voice or a Dutch phone now
+  keeps Dutch text in Dutch; text clearly in another language still switches.
+- **Codes and long numbers are read digit by digit in English** (#311). A
+  number starting with 0 ("Your code is 048213", a ZIP code like "02134",
+  "007") or longer than nine digits without thousands commas was read as a
+  quantity ("forty-eight thousand two hundred thirteen"), so a one-time
+  code was heard wrong.
+- **"$1.5B", "$50M", "£2bn" and "$10k" are read as amounts** (#311): English
+  read "$1.5B" as "one dollar and fifty cents B". A K, M, B, T, bn, mn or tn
+  right after an amount now reads as thousand, million, billion or trillion
+  ("one point five billion dollars").
+- **Pocket TTS Spanish, Italian and Dutch no longer read prices and decimals
+  as clock times** (#311). A number written with a dot ("$12.50", "3.25%",
+  "1.50 metros") was read as a time ("doce y cincuenta"). A dotted time is now
+  read as one only next to a time word ("a las 10.15", "alle 10.30", "om
+  10.30", "10.30 horas").
+- **English slash dates follow the date and the phone's region** (#311).
+  Every date was read month first, so on a UK, Indian or Australian phone
+  "05/12/2025" was "May twelfth" and "25/12/2025" "twenty-five/twelve/2025".
+  A part over 12 now decides the order; otherwise a phone outside the US (and
+  the few other places that write the month first) reads the day first ("the
+  fifth of December 2025"). A date neither order can read is left as written.
+- **More symbols are skipped instead of read as noise** (#311): ⏰ ⌛ ⏳ ⏩,
+  arrows such as ⬅ and ↩, ‼ ⁉ ™ © ® ℹ, and enclosed letters such as 🆕 and 🆗,
+  common in notifications.
 - **An alias's offline fallback voice reads text with its own engine's
   text rules** (#306). When a voice failed and its fallback alias spoke
   instead, the fallback got the failed voice's rules: a cloud voice falling

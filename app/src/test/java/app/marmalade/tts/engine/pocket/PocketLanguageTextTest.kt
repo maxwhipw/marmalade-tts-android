@@ -69,6 +69,23 @@ class PocketLanguageTextTest {
     }
 
     @Test
+    fun `a dotted number is a time only next to a time word (#311 M5)`() {
+        // Prices, percentages and decimals written with a dot read as times:
+        // "Cuesta $12.50." was "Cuesta dólares doce y cincuenta".
+        assertEquals("Cuesta doce dólares con cincuenta.", numbers("Cuesta \$12.50.", "es"))
+        assertEquals("subió tres coma veinticinco por ciento", numbers("subió 3.25%", "es"))
+        assertEquals("mide uno coma cincuenta metros", numbers("mide 1.50 metros", "es"))
+        assertEquals("costa dodici euro e cinquanta", numbers("costa 12.50 €", "it"))
+        assertEquals("fa venti virgola cinquanta gradi", numbers("fa 20.50 °C", "it"))
+        // Still times after or before a time word.
+        assertEquals("a las diez y quince", numbers("a las 10.15", "es"))
+        assertEquals("abre diez y treinta horas", numbers("abre 10.30 horas", "es"))
+        assertEquals("dalle nove alle diciotto", numbers("dalle 9.00 alle 18.00", "it"))
+        assertEquals("om tien uur dertig", numbers("om 10.30", "nl"))
+        assertEquals("tien uur dertig vandaag", numbers("10.30 uur vandaag", "nl"))
+    }
+
+    @Test
     fun `typed dates are read with the month's name (#138)`() {
         // The #135 measurement heard "cinco siete dos mil veinticinco" and "veintiocho/cero dos".
         assertEquals("el cinco de julio de dos mil veinticinco a las diez y quince", numbers("el 05/07/2025 a las 10:15", "es"))
@@ -206,6 +223,15 @@ class PocketLanguageTextTest {
         assertEquals("null Komma fünf", numbers("0,5", "de"))
         assertEquals("neun Uhr fünf", numbers("09:05", "de"))
         assertEquals("um acht Uhr", numbers("um 08 Uhr", "de"))
+    }
+
+    @Test
+    fun `German reads a dotted time before Uhr (#311 L12)`() {
+        // It read "um 9.30 Uhr" as "um neun.dreißig Uhr".
+        assertEquals("um neun Uhr dreißig", numbers("um 9.30 Uhr", "de"))
+        assertEquals("ab achtzehn Uhr.", numbers("ab 18.00 Uhr.", "de"))
+        // Without "Uhr" a dotted pair is a date or a number, as before.
+        assertEquals("am ersten Februar.", numbers("am 01.02.", "de"))
     }
 
     @Test

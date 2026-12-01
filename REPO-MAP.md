@@ -1935,8 +1935,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     comes before it, so "Python 3.12." stays a number; its golden vectors in
     `src/test/resources/german/fixtures.json` carry the new readings; Pocket
     German's own steps run first, in `PocketNumbers.german`, so the
-    normalizer and its vectors stay Kokoro German's: digits split from
-    letters, a minus read, and a zero-led run, a phone number's groups or a
+    normalizer and its vectors stay Kokoro German's: "9.30 Uhr" as
+    "9:30 Uhr" (#311 L12), digits split from letters, a minus read, and a zero-led run, a phone number's groups or a
     run over nine digits read digit by digit, #306), the
     others through ICU's `spellout`
     via `android.icu.text.MessageFormat` (RuleBasedNumberFormat is hidden
@@ -1946,7 +1946,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     names and ICU's `%spellout-numbering-year`; a yearless "28/02" only with
     a slash, a two-digit month and a zero-padded part or a day past 12, so
     "24/7", "1/2" and a rating "8/10" stay numbers, #138),
-    clock times (10.30 in it/nl/es, 18 h 30 in French), ordinals (1er, 2ª,
+    clock times (10.30 in it/nl/es only next to a time word, `dotClockBefore`/
+    `dotClockAfter`: "alle 10.30", "a las 10.15", "10.30 uur", never after a
+    currency symbol or before %/°/a currency; otherwise "12.50" is a price or
+    decimal, #311 M5; 18 h 30 in French), ordinals (1er, 2ª,
     3e), prices with cents, temperatures, decimals with grouped thousands
     (1.234,56) and percent, and a minus before a number (not after a letter
     or a digit: "COVID-19", "10-20"; `MINUS`, all six and Hindi, #306); then upstream `prepare_text_prompt`'s character
@@ -2779,7 +2782,8 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   goes in both apps and both copies. The html rule strips only tag-shaped text
   (`<!--…-->|<[/!?]?[A-Za-z][^<>]*>`), and the currency rule reads a
   one-digit fraction as tenths and keeps a following scale word ("$1.5
-  billion" → "1.5 billion dollars") (#121); the CLI's
+  billion" → "1.5 billion dollars") (#121), or its abbreviation glued on
+  ("$1.5B", "$50M", "£2bn", "$10k"; #311 M4, not in the CLI); the CLI's
   `ts/src/preprocessing.ts` matches since its #46. The time rule writes an
   undotted am/pm in capitals and reads an hour with only a suffix ("7:05 am"
   → "seven oh five AM", "7pm" → "seven PM"; "a.m." stays as written):
@@ -2805,6 +2809,14 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   "one thousand nine hundred ninety-nine dollars" (Pocket said "nineteen
   ninety-nine dollars", heard as "$19.99"); "in 2020 dollars" pays for it.
   Nor is a number with a thousands comma ("1,999 people", "2,000").
+  A zero-led run ("048213", "02134", "007") or one over nine digits without
+  thousands commas reads digit by digit (#311 M2; the CLI still reads them as
+  quantities). A zero-led ordinal ("02nd") reads as the ordinal, unchanged.
+  The slash `date` rule (#311 L13; the CLI reads every date month first)
+  takes a part over 12 as the day; with both ≤ 12 it reads month first only
+  for a `Locale.getDefault()` region in `MONTH_FIRST_REGIONS` (US, PH, CA …,
+  or none), day first ("the fifth of December 2025") elsewhere; a date
+  neither order reads stays whole (`expandNumber` skips its digits).
   Deliberate differences
   from the CLI: the £ minor plural ("pennies" here, "pennys" there); a "#"
   glued onto a letter is no hashtag, and a note letter before it reads
@@ -2882,6 +2894,12 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   the default locale for a client that sets none, so it can't tell an
   explicit language from a default one; the CLI's explicit code is a hard
   override instead. The voice's own non-English language still comes first.
+  (4) Dutch (#311 M1): every Pocket language is a route language, so a
+  Dutch voice or locale is a Dutch prior. Neither table has nl trigrams, so
+  Latin text under a Dutch prior is weighed against German
+  (`SCORED_STAND_IN`, nl → de) and stays Dutch unless clearly a third
+  language (an English article switches; Dutch, which scores as German,
+  never does; German text stays Dutch too). The CLI routes nl as English.
 - Per utterance on system TTS (the CLI's one-shot form). In the Narrator,
   `NarratorResolver` decides the whole text's language once (the article
   sample, or a one-shot's text) into `ResolvedVoice.textLanguage`, and each

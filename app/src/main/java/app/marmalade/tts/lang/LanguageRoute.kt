@@ -17,19 +17,25 @@ import javax.inject.Singleton
  * The **prior** ([priorFor]): an alias's explicit language; else the voice's
  * own language when it isn't English (#44b: an auto-detecting French voice
  * reads "Bonjour." as French); else the system locale's language.
- * A locale language no voice can phonemize (nl, ko, ru) counts as English:
- * a prior nothing can route would only show up on the fragments with no
- * evidence ("42.", names), flipping them alone. Unlike the CLI, Bulgarian
- * stays: the detector can't score it, but `LangDetector.espeakCodeFor`
- * lists it (for an opted-in Kitten alias's accented reading, until #235).
+ * A locale language no voice speaks (ko, ru) counts as English: a prior
+ * nothing can route would only show up on the fragments with no evidence
+ * ("42.", names), flipping them alone. Every Pocket language counts, Dutch
+ * included (#311 M1: Dutch text went to an English or German voice). Unlike
+ * the CLI, Bulgarian stays: the detector can't score it, but
+ * `LangDetector.espeakCodeFor` lists it (for the grace period's Kitten).
  *
  * A **switch** ([fragmentLanguage]) weighs several signals rather than one
  * detector threshold:
  *
  * - **script**: kana, Han and Devanagari decide on their own; Latin text
  *   under a prior the trigram stage can't score (ja, bg) is weighed against
- *   English; text in a script the table has no trigrams for (Cyrillic,
- *   Greek) is no evidence and keeps the context.
+ *   English, except under Dutch, a Latin-script language the table lacks
+ *   (the CLI's table has no nl either): it is weighed against German, its
+ *   nearest scored language ([SCORED_STAND_IN]), and stays Dutch unless
+ *   clearly in another language, so Dutch text never reads as German or
+ *   English while an English article still switches. Text in a script the
+ *   table has no trigrams for (Cyrillic, Greek) is no evidence and keeps the
+ *   context.
  * - **names**: capitalised words that don't start a sentence, and words with
  *   inner capitals (MiMo, iPhone, NASA), are names or products and carry no
  *   evidence. Neither does a fragment made only of them.
@@ -112,13 +118,14 @@ class LanguageRoute internal constructor(
         val words = evidenceWords(text)
         if (words.kept.isEmpty()) return ctx // names only: no evidence either way
         val langs = detector.langs
-        val ref = if (ctx in langs) ctx else if (home in langs) home else "en"
+        val ref = if (ctx in langs) ctx else SCORED_STAND_IN[ctx] ?: if (home in langs) home else "en"
         clearlyForeign(words, ref)?.let { return it }
-        if (ref != ctx) return ref
-        if (ctx != home && home in langs) {
+        if (ref != ctx && ref != SCORED_STAND_IN[ctx]) return ref
+        val homeRef = if (home in langs) home else SCORED_STAND_IN[home]
+        if (ctx != home && homeRef != null && ctx in langs) {
             // A foreign stretch ends once a fragment leans home.
             val c = costsByLang(words.kept.joinToString(" "))
-            if ((c.cost(ctx) - c.cost(home)).toDouble() / c.nTri >= WORD_LEAN) return home
+            if ((c.cost(ctx) - c.cost(homeRef)).toDouble() / c.nTri >= WORD_LEAN) return home
         }
         return ctx
     }
@@ -198,9 +205,9 @@ class LanguageRoute internal constructor(
     /** The one language [engine]'s voices speak, from the catalogs; null for English-only or unknown. */
     private fun voiceLanguageOf(engine: String): String? = PocketLanguages.byEngine(engine)?.code
 
-    /** [lang] lowercased when [LangDetector.espeakCodeFor] lists it, else null. */
+    /** [lang] lowercased when a Pocket language or [LangDetector.espeakCodeFor] has it, else null. */
     private fun known(lang: String): String? =
-        lang.lowercase().takeIf { LangDetector.espeakCodeFor(it, null) != null }
+        lang.lowercase().takeIf { l -> PocketLanguages.all.any { it.code == l } || LangDetector.espeakCodeFor(l, null) != null }
 
     private fun isLatin(ch: Char): Boolean =
         ch.isLetter() && Character.UnicodeScript.of(ch.code) == Character.UnicodeScript.LATIN
@@ -226,6 +233,14 @@ class LanguageRoute internal constructor(
         const val MIN_GAP = 300L
 
         private val CJK = setOf("ja", "zh")
+
+        /**
+         * A Latin-script language the trigram table lacks → the scored
+         * language Latin text under it is weighed against (#311 M1). Dutch
+         * text scores closest to German, so a switch away needs text clearly
+         * in a third language (an English article does; Dutch never does).
+         */
+        private val SCORED_STAND_IN = mapOf("nl" to "de")
         private val WORD = Regex("\\p{L}+")
 
         // Punctuation between two words that makes the second start a

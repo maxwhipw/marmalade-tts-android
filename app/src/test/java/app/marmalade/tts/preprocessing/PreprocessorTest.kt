@@ -261,6 +261,23 @@ class PreprocessorTest {
     }
 
     @Test
+    fun currency_abbreviatedScale() {
+        // #311 M4: "$1.5B" read "one dollar and fifty cents B".
+        assertEquals("Startup raises 1.5 billion dollars", only("currency", "Startup raises \$1.5B"))
+        assertEquals("50 million dollars", only("currency", "\$50M"))
+        assertEquals("10 thousand dollars a year", only("currency", "\$10k a year"))
+        assertEquals("2 billion pounds", only("currency", "£2bn"))
+        assertEquals("3 million euros", only("currency", "€3mn"))
+        assertEquals("1.2 trillion dollars", only("currency", "\$1.2T"))
+        assertEquals(
+            "one point five billion dollars",
+            preprocessor.apply("\$1.5B", setOf("currency", "number")),
+        )
+        // Only a whole token: "$5Mbps" is no million (and reads as before).
+        assertEquals("5 dollarsMbps", only("currency", "\$5Mbps"))
+    }
+
+    @Test
     fun currency_overflowingAmountIsLeftUnchanged() {
         // >19 digits overflows Long. Must pass through untouched instead
         // of throwing NumberFormatException out of the synthesis pipeline
@@ -324,7 +341,9 @@ class PreprocessorTest {
 
     @Test
     fun number_trillionScaleSpelledOut() {
-        assertEquals("five trillion one", only("number", "5000000000001"))
+        // With its thousands commas; an ungrouped 13-digit run is an ID and
+        // reads digit by digit since #311 M2.
+        assertEquals("five trillion one", only("number", "5,000,000,000,001"))
     }
 
     @Test
@@ -351,6 +370,57 @@ class PreprocessorTest {
     fun number_decimal_pointwise() {
         // CLI: 99.5 → "ninety-nine point five".
         assertEquals("ninety-nine point five", only("number", "99.5"))
+    }
+
+    /** [block] with the default locale set to [locale], restored after. */
+    private fun <T> inLocale(locale: java.util.Locale, block: () -> T): T {
+        val before = java.util.Locale.getDefault()
+        java.util.Locale.setDefault(locale)
+        try {
+            return block()
+        } finally {
+            java.util.Locale.setDefault(before)
+        }
+    }
+
+    @Test
+    fun date_orderFollowsTheDateAndTheRegion() {
+        // #311 L13: every date was month first, so a UK "05/12/2025" read "May
+        // twelfth" and "25/12/2025" "twenty-five/twelve/2025".
+        val rules = setOf("date", "number")
+        inLocale(java.util.Locale.UK) {
+            assertEquals("the fifth of December 2025", preprocessor.apply("05/12/2025", rules))
+        }
+        inLocale(java.util.Locale("en", "IN")) {
+            assertEquals("the fifth of December 2025", preprocessor.apply("05/12/2025", rules))
+        }
+        inLocale(java.util.Locale.US) {
+            assertEquals("May twelfth, 2025", preprocessor.apply("05/12/2025", rules))
+            // A part over 12 decides the order wherever the phone is.
+            assertEquals("the twenty-fifth of December 2025", preprocessor.apply("25/12/2025", rules))
+            assertEquals("December twenty-fifth, 2025", preprocessor.apply("12/25/2025", rules))
+            // Neither order reads it: whole, not "thirteen/thirteen/2025".
+            assertEquals("13/13/2025", preprocessor.apply("13/13/2025", rules))
+            assertEquals("on 45/12/2025 we", preprocessor.apply("on 45/12/2025 we", rules))
+        }
+    }
+
+    @Test
+    fun number_codesAndLongIdsDigitByDigit() {
+        // #311 M2: "048213" read "forty-eight thousand two hundred thirteen",
+        // so a TalkBack user heard a different one-time code.
+        assertEquals("Your code is zero four eight two one three", only("number", "Your code is 048213"))
+        assertEquals("zero zero seven", only("number", "007"))
+        assertEquals("Boston zero two one three four", only("number", "Boston 02134"))
+        assertEquals("one two three four five six seven eight nine zero", only("number", "1234567890"))
+        // Still numbers: zero alone, a decimal, nine digits, a grouped run.
+        assertEquals("zero", only("number", "0"))
+        assertEquals("zero point five", only("number", "0.5"))
+        assertEquals(
+            "one hundred twenty-three million four hundred fifty-six thousand seven hundred eighty-nine",
+            only("number", "123456789"),
+        )
+        assertEquals("one billion", only("number", "1,000,000,000"))
     }
 
     @Test
@@ -570,6 +640,18 @@ class PreprocessorTest {
         // Emoji codepoints get replaced with a space; the final
         // whitespace-collapse pass yields a single inter-word gap.
         assertEquals("Hello world", only("emoji", "Hello 🤣 world"))
+    }
+
+    @Test
+    fun emoji_strips_notification_symbols() {
+        // #311 L15: these reached Pocket as byte-fallback tokens.
+        for (sym in listOf("⏰", "⌛", "⏳", "⌚", "⏩", "⬅", "⬆", "⬇", "↩", "↔", "⤴", "‼", "⁉", "™", "©", "®", "ℹ",
+            "🅰", "🆕", "🆗", "🈁", "🉑", "🀄", "🃏")) {
+            assertEquals(sym, "before after", only("emoji", "before $sym after"))
+        }
+        // Text symbols next door stay: ⌀, the degree and numero signs.
+        assertEquals("⌀ 5 cm", only("emoji", "⌀ 5 cm"))
+        assertEquals("№ 5", only("emoji", "№ 5"))
     }
 
     @Test
