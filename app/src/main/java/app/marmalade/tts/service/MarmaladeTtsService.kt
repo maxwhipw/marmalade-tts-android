@@ -1349,11 +1349,11 @@ class MarmaladeTtsService : TextToSpeechService() {
      * - A null column is left completely alone: no detection, no reroute.
      *   The alias has to opt in ([LangDetector.AUTO]). (On a Kokoro voice,
      *   detection was the default until #209 removed Kokoro.)
-     * - Having opted in, a non-English utterance its voice doesn't speak
-     *   goes, as the reader's does, to the user's first on-device alias of
-     *   that language whose voice can speak (#314: its voice, speed, effect
-     *   and pause), else an installed on-device voice of that language, the
-     *   language's Pocket first; with neither
+     * - Having opted in, an utterance its voice doesn't speak goes, as the
+     *   reader's does, to the user's first on-device alias of that language
+     *   whose voice can speak (#314, English too: its voice, speed, effect
+     *   and pause), else, for a non-English one, an installed on-device
+     *   voice of that language, the language's Pocket first; with neither
      *   the voice stands and reads it in its own language, except a
      *   screen-reader grace user's kept Kitten voice, which reads it in the
      *   detected language, accented (Max 2026-08-08; restored by #306 L10).
@@ -1392,14 +1392,6 @@ class MarmaladeTtsService : TextToSpeechService() {
         val selfRendered = params.copy(
             phonemizationLanguage = UtteranceLanguage.espeakFor(engine, params.voiceId, language),
         )
-        // A voice carrying the literal "auto". A non-English utterance
-        // prefers an installed voice of that language — a model that was
-        // trained on it beats an accent. With none installed the voice
-        // stands and reads it itself (Max, 2026-08-08, of Kitten's accented
-        // non-English: "not good but not unusable — better than nothing").
-        if (language == TtsLocales.BASELINE_LANGUAGE) {
-            return selfRendered
-        }
         // No check of request.voiceName here: a caller's deliberate pick
         // never reaches this point (resolveSynthParams gives it no
         // phonemization language, so isAuto is false above). A named voice
@@ -1407,17 +1399,17 @@ class MarmaladeTtsService : TextToSpeechService() {
         // client that calls setLanguage, from onGetDefaultVoiceNameFor (the
         // primary's voice; seen on the emulator, #60), and checking it
         // blocked this reroute for ordinary apps.
-        val advertised = installedVoices()
+        //
         // The voice already speaks it (a Spanish alias on Chujus reading
         // Spanish): it stays, as the reader keeps a primary that speaks the
         // text's language (#314). Before, it went to the language's default
         // voice (Rita).
-        val own = advertised.firstOrNull { it.id == params.voiceId }?.let(VoiceForLanguage::spokenLanguage)
-        if (VoiceForLanguage.speaks(own, language)) return selfRendered
-        // The reader's "another alias" step (#314, Max 2026-12-01): the
-        // user's first on-device alias of that language that can speak, with
-        // its own voice, speed, effect and pause. Its offline fallback is
-        // dropped like the alias's below.
+        if (ownVoiceSpeaks(params.voiceId, language)) return selfRendered
+        // The reader's "another alias" step (#314, Max 2026-12-01), English
+        // included: the user's first on-device alias of that language that
+        // can speak, with its own voice, speed, effect and pause. Its offline
+        // fallback is dropped like the alias's below.
+        val advertised = installedVoices()
         runBlocking { userAliasFor(language, advertised)?.let { it to aliasParams(it, withFallback = false) } }?.let { (alias, routed) ->
             Log.d(TAG, "auto language: prior=$prior → $language on ${params.voiceId} → alias=${alias.id} voice=${alias.voiceId}")
             return applyClientRate(
@@ -1428,6 +1420,15 @@ class MarmaladeTtsService : TextToSpeechService() {
                     fellBack = params.fellBack,
                 ),
             )
+        }
+        // English text with no English alias stays on its voice. A
+        // non-English utterance prefers an installed voice of that language,
+        // a model trained on it beats an accent. With none installed the
+        // voice stands and reads it itself (Max, 2026-08-08, of Kitten's
+        // accented non-English: "not good but not unusable — better than
+        // nothing").
+        if (language == TtsLocales.BASELINE_LANGUAGE) {
+            return selfRendered
         }
         // The reader's "installed voice of that language" step
         // (VoiceForLanguage.installedVoiceFor): the language's own Pocket
@@ -1465,19 +1466,33 @@ class MarmaladeTtsService : TextToSpeechService() {
      * falls back to one blocking DAO read — the same defensive pattern
      * [onLoadVoice] uses. The filter itself stats each engine's files and
      * scans the VITS packs (a few ms), so the synthesis path calls this
-     * only off its common case: a non-English auto-detect reroute, a
+     * only off its common case: an auto-detect reroute (its voice doesn't
+     * speak the text's language), a
      * requested voice that is neither the primary's nor the catalog default
      * ([resolveSynthParams]), an alias that needs a stand-in ([standIn]),
      * and the "any voice installed?" check when the voice about to speak
      * can't ([anyVoiceInstalled]).
      */
     private fun installedVoices(): List<VoiceMeta> {
-        val all = voiceSnapshot.ifEmpty {
-            runBlocking { voiceDao.getAll().first() }.also { voiceSnapshot = it }
-        }
-        return advertisableVoices(all, ::isEngineInstalled, ::installedPocketVoices, { vits.installedPackIds() }) {
+        return advertisableVoices(voiceRows(), ::isEngineInstalled, ::installedPocketVoices, { vits.installedPackIds() }) {
             isRetiredOnDisk(it, filesDir)
         }
+    }
+
+    /** Every catalog row, from [voiceSnapshot] (one blocking DAO read while it is still empty; see [installedVoices]). */
+    private fun voiceRows(): List<VoiceMeta> = voiceSnapshot.ifEmpty {
+        runBlocking { voiceDao.getAll().first() }.also { voiceSnapshot = it }
+    }
+
+    /**
+     * Whether [voiceId] speaks [language] (ISO-639-1) and can speak here:
+     * its own catalog language ([VoiceForLanguage.spokenLanguage]) and
+     * [emptyVoiceOf], no file scan, so English text on an English alias
+     * stays on its cheap path (#314).
+     */
+    private fun ownVoiceSpeaks(voiceId: String, language: String): Boolean {
+        val spoken = voiceRows().firstOrNull { it.id == voiceId }?.let(VoiceForLanguage::spokenLanguage)
+        return VoiceForLanguage.speaks(spoken, language) && emptyVoiceOf(voiceId, filesDir) == null
     }
 
     /**

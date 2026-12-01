@@ -2117,6 +2117,26 @@ class MarmaladeTtsServiceTest {
         assertEquals(workingVoice, resolve(SynthesisRequest(spanishText, Bundle())).voiceId)
     }
 
+    /**
+     * #314 review F4: English text on a German auto-detect alias goes to the
+     * user's English alias like any other language; with none it stays on
+     * the German voice (no installed-voice step for English).
+     */
+    @Test
+    fun autoAliasReroutesEnglishToTheUsersEnglishAlias() {
+        val english = languageAlias("ramone", ramone, createdAt = 1, speed = 1.1f)
+        installPocket(PocketLanguages.GERMAN.engine)
+        val text = "Your download has finished and the file is ready to use."
+
+        installPrimary(PocketLanguages.GERMAN.engine, germanDefault, "auto", others = listOf(english))
+        val params = resolve(SynthesisRequest(text, Bundle()))
+        assertEquals(ramone, params.voiceId)
+        assertEquals(1.1f, params.speed)
+
+        installPrimary(PocketLanguages.GERMAN.engine, germanDefault, "auto")
+        assertEquals(germanDefault, resolve(SynthesisRequest(text, Bundle())).voiceId)
+    }
+
     /** A Venice Kokoro French voice (a known language: `ff_`), as a provider with a key lists it. */
     private val cloudFrench = VoiceMeta(
         id = "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:ff_siwis",
