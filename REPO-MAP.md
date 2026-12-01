@@ -3154,7 +3154,10 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   `voices?engine={e}`, reached from Speak or engine-scoped from
   EngineDetailScreen). Other detail routes: EngineDetail/{name},
   CloudApi, Licenses, EffectEditor, Reader. Bottom bar hides on detail
-  routes (`showBottomBar` predicate at the top of AppRoot).
+  routes (`showBottomBar` predicate at the top of AppRoot). The Aliases
+  tab's cards run primary first, then aliases routing an app, then the rest,
+  creation order inside each group (`aliasCardOrder` in `AliasScreen.kt`; it
+  compares alias ids, #296).
 - **Reader mode** (`Routes.ReaderPattern` = `reader?url=…&text=…` →
   `ui/reader/ReaderScreen.kt` + `ReaderViewModel.kt`): share a link →
   fetch + extract (`reader/ArticleFetcher`, `reader/ArticleExtractor`,

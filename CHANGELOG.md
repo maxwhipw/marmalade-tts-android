@@ -381,6 +381,9 @@ research into consented Chinese voices.
   ("Setup complete" or "Install failed"). It used to say nothing after
   "Install selected" until the user explored the screen, however long the
   downloads took.
+- **The primary alias is first in the alias list again** (#296). The list
+  meant to show it first, then the aliases that route an app, but it kept
+  every alias in the order it was made.
 - **Every setup step now announces itself to screen readers** (#308).
   TalkBack reads each step's title when it appears (Welcome, the engines,
   the voice, battery, notifications and system default), and each title is a
