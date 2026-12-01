@@ -668,9 +668,8 @@ class MarmaladeSynthService : Service() {
         // file is consumed (deleted) here.
         val text = intent.getStringExtra(EXTRA_TEXT)?.takeIf { it.isNotBlank() }
             ?: intent.getStringExtra(EXTRA_TEXT_FILE)?.let { path ->
-                val f = java.io.File(path)
                 // Only ever our own cache files — refuse anything else.
-                if (!f.absolutePath.startsWith(cacheDir.absolutePath)) return null
+                val f = cacheFileAt(cacheDir, path) ?: return null
                 runCatching { f.readText() }.getOrNull().also { f.delete() }
             }?.takeIf { it.isNotBlank() }
             ?: return null
@@ -687,6 +686,18 @@ class MarmaladeSynthService : Service() {
 
     companion object {
         private const val TAG = "MarmaladeSynthService"
+
+        /**
+         * [path] as a file inside [cacheDir], or null when it isn't one. The
+         * canonical paths are compared, with a separator (#312): a plain
+         * prefix test let `cache/../files/…` and a sibling `cache2/…` through.
+         * The service isn't exported, so only our own code sends this.
+         */
+        internal fun cacheFileAt(cacheDir: java.io.File, path: String): java.io.File? {
+            val file = runCatching { java.io.File(path).canonicalFile }.getOrNull() ?: return null
+            val dir = runCatching { cacheDir.canonicalPath }.getOrNull() ?: return null
+            return file.takeIf { it.path.startsWith(dir + java.io.File.separator) }
+        }
         private const val CHANNEL_ID = "marmalade_synth"
         private const val NOTIFICATION_ID = 1
 
