@@ -462,7 +462,10 @@ class EngineDetailViewModelTest {
         VoicePackCatalog.listedForEngine(VoicePackCatalog.VITS_MARMALADE_ENGINE)
             .filter { it.released || VoicePackCatalog.showsUnreleased(showDeveloper = true) }
 
-    /** Skip on Play, where no pack lists while Chinese is hidden (#264); the F-Droid suite covers the case. */
+    /**
+     * Skip while no pack lists: on Play while Chinese is hidden (#264), and in every build while Ukrainian
+     * is too (#307). The cases come back with a listed pack; installer-level pack tests still run.
+     */
     private fun assumePacksListed() =
         org.junit.Assume.assumeTrue(LISTED_PACK in visiblePacks().map { it.id })
 
@@ -490,8 +493,8 @@ class EngineDetailViewModelTest {
     private companion object {
         /**
          * The pack the pack-mechanics cases drive: the staged Ukrainian one, listed in F-Droid developer mode.
-         * They used Chaowen, the released pack every flavor lists, until #264 hid it with Chinese; with no
-         * released pack left, Play lists none, so those cases run on the F-Droid suite only ([assumePacksListed]).
+         * They used Chaowen, the released pack every flavor lists, until #264 hid it with Chinese; #307 hid
+         * Ukrainian too, so no build lists a pack and those cases skip ([assumePacksListed]).
          */
         val LISTED_PACK = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id
 

@@ -148,9 +148,11 @@ fun voicePackGroups(
     engineName: String,
     states: Map<String, InstallState>,
     includeUnreleased: Boolean = false,
-): List<VoicePackLanguageGroup> =
-    packsFor(engineName, includeUnreleased)
-        .map { pack -> VoicePackRow(pack, states[pack.id] ?: InstallState.NotInstalled) }
+): List<VoicePackLanguageGroup> = voicePackGroups(packsFor(engineName, includeUnreleased), states)
+
+/** [voicePackGroups] of the given [packs]; a seam for tests while no pack is listed (#307). */
+internal fun voicePackGroups(packs: List<VoicePack>, states: Map<String, InstallState>): List<VoicePackLanguageGroup> =
+    packs.map { pack -> VoicePackRow(pack, states[pack.id] ?: InstallState.NotInstalled) }
         .groupBy { it.pack.languageCode }
         .map { (language, rows) -> VoicePackLanguageGroup(language, rows) }
 
@@ -162,14 +164,15 @@ fun voicePackSummary(
     engineName: String,
     states: Map<String, InstallState>,
     includeUnreleased: Boolean = false,
-): VoicePackSummary {
-    val packs = packsFor(engineName, includeUnreleased)
-    return VoicePackSummary(
+): VoicePackSummary = voicePackSummary(packsFor(engineName, includeUnreleased), states)
+
+/** [voicePackSummary] of the given [packs]; a seam for tests while no pack is listed (#307). */
+internal fun voicePackSummary(packs: List<VoicePack>, states: Map<String, InstallState>): VoicePackSummary =
+    VoicePackSummary(
         packCount = packs.size,
         languageCount = packs.map { it.languageCode }.distinct().size,
         installedCount = packs.count { pack -> states[pack.id]?.isUsableOnDisk == true },
     )
-}
 
 /** Released-only by default; the whole staged catalog in developer mode; a hidden language's pack never (#264). */
 private fun packsFor(engineName: String, includeUnreleased: Boolean): List<VoicePack> =

@@ -12,9 +12,10 @@ bundles no voice pack.
 > longer offered; the app deletes their downloads on the first start, and
 > espeak-ng left the APK. Their sections stay as the record of what 1.3.x
 > downloaded. Chinese Chaowen (sections 14–17) is the released pack, hidden
-> in 1.4.0 (#264) while consented Chinese voices are researched, so the one
-> pack offered today is, in developer mode, the grapheme Ukrainian pack
-> (sections 2 and 11).
+> in 1.4.0 (#264) while consented Chinese voices are researched, and the
+> grapheme Ukrainian pack (sections 2 and 11) is hidden too (#307: held by
+> data-curator, no speaker has cleared the replication bar), so 1.4.0
+> offers no voice pack, developer mode included.
 
 ## No Piper runtime code
 

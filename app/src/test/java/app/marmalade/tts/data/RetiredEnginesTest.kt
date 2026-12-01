@@ -1077,6 +1077,8 @@ class RetiredEnginesTest {
         // A VITS retirement has no fallback: an install without the target waits on it.
         assertEquals(Retirement(pocketKathleen), allRetirements[jenny])
         assertEquals(Retirement(ladaMedium), allRetirements[ladaXLow])
+        // Ukrainian is hidden in 1.4.0 (#307), so start-up leaves a Lada x_low alias where it is.
+        assertFalse(ladaXLow in movableRetirements)
         assertEquals(pocketKathleen, resolveRetirements(allRetirements) { false }[jenny])
         // Every other espeak-mode pack's voices go to the app's default voice, Alba (no other voice speaks their languages).
         for (id in listOf("kk-issai-high#3", "is-bui-medium", "sv-nst-medium").map(VitsVoiceCatalog::voiceId)) {

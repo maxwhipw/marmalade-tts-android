@@ -70,7 +70,7 @@ model weights are MIT throughout; the corpora they were trained on carry
 their own licences:
 
 - **egorsmkv/ukrainian-tts-datasets** — the Ukrainian voices
-  (the three-speaker `uk-ukrainian_tts-medium`; up to 1.3.x also `uk-lada-x_low`) are
+  (the three-speaker `uk-ukrainian_tts-medium`, hidden in 1.4.0, #307; up to 1.3.x also `uk-lada-x_low`) are
   trained on Yehor Smoliakov's studio-recorded Ukrainian corpora,
   **Apache-2.0** (no attribution required; acknowledged with thanks).
 - **chaowen (OHF-Voice/voice-datasets)** — the Mandarin voice

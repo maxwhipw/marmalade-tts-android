@@ -164,7 +164,8 @@ class VoiceChangeNoticeTest {
     }
 
     // -- #171/#173: an intended voice in a VITS pack the phone lacks --
-    // (Ukraine's staged pack: Chaowen, the one released pack, is hidden for now, #264.)
+    // (Ukraine's staged pack: Chaowen, the one released pack, is hidden for now, #264, and
+    // the Ukrainian pack too since #307, so the card names and offers neither.)
 
     private val ukPack = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM
     private val lada = VitsVoiceCatalog.voiceId("${ukPack.id}#0")
@@ -179,33 +180,16 @@ class VoiceChangeNoticeTest {
     }
 
     @Test
-    fun `with VITS installed but not the voice's pack, the card names the pack and its size`() {
-        val moves = listOf(RetiredVoiceMove("Reading", xiaobei, rosie, lada))
+    fun `an intended voice of the held Ukrainian pack is neither named nor offered`() {
+        // The card named the pack and its size (#171/#173) while the pack was offered; #307 hides
+        // Ukrainian, and a hidden language's voice is never named or offered (#264).
         val shown = notice(
-            moves,
+            listOf(RetiredVoiceMove("Reading", xiaobei, rosie, lada)),
             listOf(alias("Reading", rosie)),
-            // The VITS engine (another pack) is installed; this voice's pack isn't.
             installed = { it != ukPack.id },
         )
-        assertEquals(
-            listOf(
-                VoiceChangeLine(
-                    "id-Reading", "Reading", rosie, "Rosie",
-                    intendedVoiceName = "${ukPack.id}#0", intendedEngineName = ukPack.displayName, intendedInPack = true,
-                ),
-            ),
-            shown?.lines,
-        )
-        assertEquals(
-            listOf(
-                VoiceChangeDownload(
-                    VitsVoiceCatalog.ENGINE, ukPack.displayName, ukPack.archive.sizeBytes,
-                    voiceCount = 1, speaksMeanwhile = true, packId = ukPack.id,
-                ),
-            ),
-            shown?.downloads,
-        )
-        assertEquals(ukPack.id, shown?.downloads?.single()?.key)
+        assertEquals(listOf(VoiceChangeLine("id-Reading", "Reading", rosie, "Rosie")), shown?.lines)
+        assertEquals(emptyList<VoiceChangeDownload>(), shown?.downloads)
     }
 
     @Test
@@ -220,13 +204,14 @@ class VoiceChangeNoticeTest {
     }
 
     @Test
-    fun `a voice that landed on a pack voice itself, with no pack, can't speak until the pack is downloaded`() {
+    fun `a voice that landed on a held pack's voice isn't shown`() {
+        // It asked for the pack's download until #307 hid Ukrainian.
         val shown = notice(
             listOf(RetiredVoiceMove("Reading", xiaobei, lada)),
             listOf(alias("Reading", lada)),
             installed = { it != ukPack.id },
         )
-        assertEquals(listOf(ukPack.id to false), shown?.downloads?.map { it.key to it.speaksMeanwhile })
+        assertNull(shown)
     }
 
     @Test

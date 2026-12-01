@@ -1960,17 +1960,17 @@ class MarmaladeTtsServiceTest {
     }
 
     @Test
-    fun onLoadVoice_acceptsAVitsVoice() {
-        // The system voice picker round-trips a VITS voice id — before the
-        // wiring, isKnownEngine rejected it and the system dropped the voice.
-        // Its pack must be on disk (#294); Chaowen, hidden with Chinese (#264),
-        // is refused even then.
+    fun onLoadVoice_refusesAHiddenLanguagesVitsVoiceEvenOnDisk() {
+        // The system voice picker round-trips a VITS voice id once its pack is
+        // on disk (#294). Both packs are hidden in 1.4.0, Chaowen with Chinese
+        // (#264) and the Ukrainian one with Ukrainian (#307, Lada included), so
+        // each is refused even then.
         val ctx: Context = ApplicationProvider.getApplicationContext()
         for (pack in listOf(ukrainianPack, chaowenPack)) {
             java.io.File(ctx.filesDir, "engines/${VitsVoiceCatalog.ENGINE}/packs/$pack").mkdirs()
         }
         val ukrainian = VitsVoiceCatalog.voiceId(VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.voices.first().voiceKey)
-        assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(ukrainian))
+        assertEquals(TextToSpeech.ERROR, service.onLoadVoice(ukrainian))
         assertEquals(TextToSpeech.ERROR, service.onLoadVoice(chaowenVoiceId))
     }
 

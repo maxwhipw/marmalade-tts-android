@@ -11,8 +11,8 @@ REPO = Path(__file__).resolve().parents[2]
 
 
 class HiddenLanguagesTest(unittest.TestCase):
-    def test_the_app_hides_hindi_and_chinese(self):
-        self.assertEqual(hidden_languages.codes(REPO), {"hi", "zh"})
+    def test_the_app_hides_hindi_chinese_and_ukrainian(self):
+        self.assertEqual(hidden_languages.codes(REPO), {"hi", "zh", "uk"})
 
     def test_any_layout_and_an_empty_set(self):
         many = 'val CODES: Set<String> = setOf(\n        // Chinese: hidden (pending research)\n        "zh",\n        "hi", // Hindi\n    )'
@@ -29,6 +29,7 @@ class HiddenLanguagesTest(unittest.TestCase):
         self.assertNotIn("pocket-tts-hi", speed.SPEED_VOICES)
         self.assertIn("pocket-tts-hi", speed.POCKET_LANGUAGES)  # still known: its text language
         self.assertNotIn("zh-chaowen-medium", speed.released_vits_packs(REPO))
+        self.assertNotIn("uk-ukrainian_tts-medium", speed.released_vits_packs(REPO))
 
     def test_a_hidden_languages_withheld_voice_doesnt_stop_a_release(self):
         config = {"kept": {"rasa_female": {"language": "hi"}, "alba": {"language": "en"}},

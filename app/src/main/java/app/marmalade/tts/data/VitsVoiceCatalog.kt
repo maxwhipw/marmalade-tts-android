@@ -136,8 +136,9 @@ object VitsVoiceCatalog {
      *  - Jenny (Dioco, VITS) → English Pocket's default for women, Kathleen
      *    (Max, 2026-11-27, #269; Mary until then).
      *  - The x_low Ukrainian Lada → the same speaker in the Ukrainian grapheme
-     *    pack, `uk-ukrainian_tts-medium#0` (same corpus family, still
-     *    developer-only).
+     *    pack, `uk-ukrainian_tts-medium#0` (same corpus family). Ukrainian is
+     *    hidden in 1.4.0 ([HiddenLanguages], #307), so [movableRetirements]
+     *    leaves such an alias where it is.
      *  - Every other dropped speaker (NVCC ×10, the Icelandic four, NST,
      *    Kazakh ISSAI ×6), none of whose languages has another voice in the
      *    app → the app's default voice ([PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID]:

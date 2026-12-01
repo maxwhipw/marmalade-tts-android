@@ -557,9 +557,10 @@ object EngineCatalog {
      * unconditionally — even in developer mode — so the Play build's
      * catalog matches its store listing. An engine of a hidden language
      * ([HiddenLanguages], #264: Pocket Hindi) is dropped everywhere, and a
-     * pack-based engine with no released pack left (VITS while Chaowen is
-     * hidden) shows only where its staged packs do
-     * ([VoicePackCatalog.showsUnreleased]). Routing must keep using [byName]
+     * pack-based engine with no released pack left shows only where one of
+     * its staged packs is listed ([VoicePackCatalog.showsUnreleased],
+     * [VoicePackCatalog.listedForEngine]): VITS nowhere in 1.4.0, with
+     * Chinese and Ukrainian both hidden. Routing must keep using [byName]
      * — never this — so aliases on a hidden engine still resolve.
      */
     fun visibleTo(
@@ -571,20 +572,22 @@ object EngineCatalog {
             .filter { !HiddenLanguages.hidesEngine(it.name) }
             .filter {
                 !it.isPackBased || VoicePackCatalog.releasedForEngine(it.name).isNotEmpty() ||
-                    VoicePackCatalog.showsUnreleased(showDeveloper, flavor)
+                    (VoicePackCatalog.showsUnreleased(showDeveloper, flavor) &&
+                        VoicePackCatalog.listedForEngine(it.name).isNotEmpty())
             }
             .sortedBy { it.developerOnly }
 
     /**
      * Whether the developer-mode setting reveals anything in [flavor]: a
-     * developer-only engine that [visibleTo] shows there, or unreleased voice
-     * packs ([VoicePackCatalog.showsUnreleased]). In the Play build neither
+     * developer-only engine that [visibleTo] shows there, or an unreleased
+     * voice pack no hidden language holds back ([VoicePackCatalog.showsUnreleased]). In the Play build neither
      * applies (every developer engine is fdroidOnly), so Settings hides a
      * toggle that would do nothing.
      */
     fun developerModeRevealsAnything(flavor: String = BuildConfig.FLAVOR): Boolean =
         visibleTo(showDeveloper = true, flavor).any { it.developerOnly } ||
-            VoicePackCatalog.showsUnreleased(showDeveloper = true, flavor)
+            (VoicePackCatalog.showsUnreleased(showDeveloper = true, flavor) &&
+                VoicePackCatalog.all.any { !it.released && !HiddenLanguages.hidesPack(it.id) })
 
     /**
      * Developer mode as it takes effect: the [stored] setting, but only in a

@@ -14,7 +14,8 @@ words or signed donor terms name voice reproduction; many of today's voices
 are still under review, so the final voice set is settled before release.
 Hindi and Chinese are held back for now (#264): Hindi waits for more
 consented voices and a better model, and Chinese, hidden in this build, for
-research into consented Chinese voices.
+research into consented Chinese voices. The developer-mode Ukrainian voice
+pack is held back too (#307).
 
 ### Added
 - **A grace period for screen-reader users on Kitten or Kokoro** (#266). If a
@@ -325,9 +326,9 @@ research into consented Chinese voices.
   "A grace period for screen-reader users").
 - **The Jenny (Dioco) voice pack and the developer-mode Ukrainian Lada,
   Icelandic, Swedish and Kazakh packs are gone** (#235): they needed
-  espeak-ng too. Lada moves to the first voice of the other Ukrainian pack,
-  Jenny (Dioco) to Pocket's Kathleen, and the rest to the app's default
-  voice, Pocket's Alba (#269);
+  espeak-ng too. Jenny (Dioco) moves to Pocket's Kathleen, and the rest to
+  the app's default voice, Pocket's Alba (#269); Lada stays as she is, and
+  doesn't speak, because the other Ukrainian pack is held back too (#307);
   their downloads are deleted on the first start after the update.
 - **Kokoro and Kokoro German are gone** (#160, #171, #209): Pocket TTS now
   speaks every language they had voices for. Aliases, the default voice and

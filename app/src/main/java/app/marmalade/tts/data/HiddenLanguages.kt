@@ -16,9 +16,9 @@ import app.marmalade.tts.lang.UserLanguages
  *    the languages a user can add, and the first-voice offer ([app.marmalade.tts.install.FirstVoice]);
  *  - its voice pack leaves every pack list ([VoicePackCatalog.releasedForEngine]
  *    and the developer view) and stops being its language's preferred pack;
- *    the VITS engine, whose only released pack is Chaowen, is listed only
- *    where its staged packs are (F-Droid developer mode) while it has no
- *    other;
+ *    the VITS engine is listed only while one of its packs is (released, or
+ *    staged in F-Droid developer mode): with Chinese and Ukrainian both
+ *    hidden it is listed nowhere;
  *  - its voices are neither pickable ([pickableVoices]) nor advertised to
  *    system TTS ([app.marmalade.tts.service.MarmaladeTtsService.advertisableVoices]),
  *    so its language is unsupported there, even with its download on disk;
@@ -57,6 +57,9 @@ object HiddenLanguages {
         // into consented Chinese voices (Max, 2026-11-27). Chaowen's download
         // isn't published yet either.
         "zh",
+        // Ukrainian: the VITS pack is held by data-curator: no speaker has
+        // cleared the replication bar (#307). Its download isn't published.
+        "uk",
     )
 
     /** Whether the language of [languageTag] (BCP-47, e.g. `zh-CN`) is hidden. */

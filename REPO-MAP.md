@@ -1058,7 +1058,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   adding any is `add`'s job, with Max.
 - **Hidden languages** (#264, `data/HiddenLanguages.kt`, Max 2026-11-27):
   Hindi and Chinese are offered nowhere in 1.4.0, developer mode and both
-  flavours included, one line each in `HiddenLanguages.CODES`. Choke points:
+  flavours included, one line each in `HiddenLanguages.CODES`. Ukrainian
+  joined them in #307: data-curator holds the whole Ukrainian VITS pack (no
+  speaker has cleared the replication bar), Lada included. Choke points:
   `EngineCatalog.visibleTo` (Pocket Hindi), `VoicePackCatalog.releasedForEngine`
   / `listedForEngine` / `PREFERRED_PACK` (Chaowen), `pickableVoices`,
   `MarmaladeTtsService.advertisableVoices` (so system TTS reports the language
@@ -1072,10 +1074,15 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   unmapped, an unknown engine's voice would go to English Pocket, the default
   engine). The voices-changed card never names or offers a hidden voice. `RetiredKokoro.TARGETS` keeps Rasa and Chaowen, so
   flipping a language back moves those aliases at the next start. With
-  Chaowen hidden the VITS engine has no released pack, so `visibleTo` lists
-  it only where staged packs show (F-Droid developer mode: Ukrainian); it is
-  not `developerOnly`, which would also drop it from system-TTS routing and
-  warm-up. Tests that needed "a released pack" now pin the hidden state.
+  Chaowen and the Ukrainian pack hidden the VITS engine has no listed pack, so
+  `visibleTo` lists it nowhere (it lists a pack-based engine only while one
+  of its packs is listed: released, or staged in F-Droid developer mode) and
+  `developerModeRevealsAnything` counts only a listed staged pack; it is not
+  `developerOnly`, which would also drop it from system-TTS routing and
+  warm-up. Tests that needed "a released pack" now pin the hidden state; the
+  view-model pack-mechanics cases skip until a pack lists again, and
+  `VoicePackRowsTest` drives the grouping and counts through
+  `voicePackGroups(packs, …)` / `voicePackSummary(packs, …)`.
   Scripts read the switch through `scripts/hidden_languages.py`
   (release-smoke's expected engines, speed voices and withheld check; `render.py
   prune`; the roster's `offered`). Downloads already on disk stay.
@@ -2157,7 +2164,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   checkpoints as downloadable voice packs (`install/VoicePackCatalog.kt`),
   our own ORT path, no Piper code. Two packs (`VoicePackCatalog.all`):
   Ukrainian `uk-ukrainian_tts-medium` (unreleased) and Chinese Chaowen
-  (released, so the engine's default pack). The frontend forks on the pack
+  (released), both hidden in 1.4.0 (#264, #307), so the engine's default
+  pack falls back to the first in the catalog and no list shows the engine. The frontend forks on the pack
   config's `phoneme_type` (`VitsPackConfig.VitsPhonemeType`): `text`
   (graphemes) and, since #173, **`pinyin`** (Mandarin chaowen,
   `zh-chaowen-medium`). `espeak` (IPA, also upstream's default when the
@@ -4002,10 +4010,10 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   then) makes most users' downloads Outdated, so an `is Installed` test
   there empties the pickers after an app update. Keep `is InstallState.Installed` for install actions only
   (onboarding's skip-download guard, the Engines card's buttons).
-  Tests that need a pack listed must use a released pack (none while
-  Chaowen, `VoicePackCatalog.ZH_CHAOWEN_MEDIUM`, is hidden, #264) or expect
-  `showsUnreleased(...)` (the Ukrainian pack, F-Droid developer mode): Play hides staged packs even with developer mode
-  on, and a `flow.first { … }` waiting for one hangs into an
+  Tests that need a pack listed must assume one is (`listedForEngine`, plus
+  `showsUnreleased(...)` for a staged one; none is in 1.4.0: Chaowen hidden by
+  #264, the Ukrainian pack by #307): Play hides staged packs even with
+  developer mode on, and a `flow.first { … }` waiting for one hangs into an
   `UncompletedCoroutinesError` after a minute instead of failing fast.
 - **Voice credit lines** (#37): both pickers (`VoicePickerScreen`'s and
   `VoicePickerSheet`'s `VoiceRow`) show `VoiceCreditLine` under a voice,
