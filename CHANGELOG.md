@@ -422,6 +422,10 @@ pack is held back too (#307).
   ("Setup complete" or "Install failed"). It used to say nothing after
   "Install selected" until the user explored the screen, however long the
   downloads took.
+- **Android's "Listen to an example" reads a sentence in the voice's
+  language** (#312). It used the app's language, so German Pocket read
+  "Hello, this is Marmalade speaking." Languages the app has no sample for
+  now get Android's own sample sentence.
 - **Effect previews speak in the default voice's language** (#312). They
   read an English sentence, or one in the app's language, whatever the
   voice; a Japanese voice got "The quick brown fox…". Now they say the

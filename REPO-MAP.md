@@ -3157,8 +3157,11 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   enumerate installed voices (BCP-47 → ISO-639-3 conversion). Filters
   through `MarmaladeTtsService.advertisableVoices`, the same rule the
   service's voice list uses (VITS per pack + released only)
-- `service/GetSampleTextActivity.kt` — returns "Hello, this is
-  Marmalade speaking." for the system picker's Play button
+- `service/GetSampleTextActivity.kt` — the sample sentence for Settings'
+  "Listen to an example", in the language Settings asks for (its
+  `language` extra), read from that language's resources (#312 M9);
+  a language with no translated `service_sample_text` (`SAMPLE_LOCALES`)
+  answers `LANG_NOT_SUPPORTED`, so Settings uses its own sentence
 - `service/TtsRouter.kt` — `@Singleton` that resolves
   `(callerPackage) → VoiceAlias?` via: per-app mapping → primary
   alias → engine default. Gotcha (#176): `callerPackage` comes from
