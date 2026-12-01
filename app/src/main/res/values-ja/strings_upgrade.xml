@@ -2,7 +2,7 @@
 <!-- #268: see values/strings_upgrade.xml. -->
 <resources>
     <string name="upgrade_notice_title">Marmalade TTS の大型アップデート</string>
-    <string name="upgrade_notice_text">一部のボイスが置き換えられました。タップして新しいボイスをダウンロードし、理由をご確認ください。</string>
+    <string name="upgrade_notice_text">一部のボイスが置き換えられました。タップしてエンジンとボイスを設定してください。</string>
     <string name="upgrade_intro_title">Marmalade のボイスの大型アップデートです。</string>
     <string name="upgrade_intro_body">以前収録されていた話者の中には、自分の声を合成されることに同意しなかった人がいて、ほかの話者については同意を確認できませんでした。同意を得たボイスで Marmalade TTS を使い続けるには、新しいクリーンなエンジンをダウンロードしてください。</string>
     <string name="upgrade_done_title">アップデートが完了しました</string>

@@ -109,7 +109,7 @@ class FirstVoiceNotificationTest {
         assertTrue(FirstVoiceNotification.postAfterUpgrade(context) { error("checked the engines") })
         val notification = shadowOf(manager).allNotifications.single()
         assertEquals("Marmalade TTS major update", shadowOf(notification).contentTitle)
-        assertEquals("Some voices were replaced. Tap to download your new voice and see why.", shadowOf(notification).contentText)
+        assertEquals("Some voices were replaced. Tap to set up the engines and voices.", shadowOf(notification).contentText)
         // No Download button: the first-voice and install-Pocket texts never go to these upgraders.
         assertNull(notification.actions)
         val tap = shadowOf(notification.contentIntent).savedIntent

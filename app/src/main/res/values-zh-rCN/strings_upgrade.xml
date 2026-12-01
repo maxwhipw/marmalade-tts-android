@@ -2,7 +2,7 @@
 <!-- #268: see values/strings_upgrade.xml. -->
 <resources>
     <string name="upgrade_notice_title">Marmalade TTS 重大更新</string>
-    <string name="upgrade_notice_text">部分语音已被替换。点按即可下载你的新语音并了解原因。</string>
+    <string name="upgrade_notice_text">部分语音已被替换。点按即可设置引擎和语音。</string>
     <string name="upgrade_intro_title">Marmalade 语音的一次重大更新。</string>
     <string name="upgrade_intro_body">此前收录的部分说话人不同意将自己的声音用于合成，另一些则无法确认其同意。下载新的纯净引擎，即可继续使用 Marmalade TTS 及经同意的语音。</string>
     <string name="upgrade_done_title">更新已完成</string>

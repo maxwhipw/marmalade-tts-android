@@ -6,9 +6,9 @@
     and every locale translates it.
 -->
 <resources>
-    <!-- APPROVED. The upgrade notification (pre-1.4.0 upgrades only): title, then text. Its tap opens the intro. -->
+    <!-- APPROVED. The upgrade notification (pre-1.4.0 upgrades only): title, then text (Max, 2026-11-30: "Tap to set up the engines and voices."). Its tap opens the intro. -->
     <string name="upgrade_notice_title">Marmalade TTS major update</string>
-    <string name="upgrade_notice_text">Some voices were replaced. Tap to download your new voice and see why.</string>
+    <string name="upgrade_notice_text">Some voices were replaced. Tap to set up the engines and voices.</string>
     <!-- APPROVED. The intro screen: title, then one paragraph (Max, 2026-11-29: his words, version B; the care line is cut). -->
     <string name="upgrade_intro_title">A major update to Marmalade\'s voices.</string>
     <string name="upgrade_intro_body">Some previously included speakers didn\'t agree to have their voices synthesized, and for others we couldn\'t confirm consent. Download the new clean engine to continue using Marmalade TTS with consented voices.</string>

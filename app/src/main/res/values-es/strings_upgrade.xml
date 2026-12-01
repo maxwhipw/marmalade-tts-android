@@ -2,7 +2,7 @@
 <!-- #268: see values/strings_upgrade.xml. -->
 <resources>
     <string name="upgrade_notice_title">Gran actualización de Marmalade TTS</string>
-    <string name="upgrade_notice_text">Se reemplazaron algunas voces. Toca para descargar tu nueva voz y ver por qué.</string>
+    <string name="upgrade_notice_text">Se reemplazaron algunas voces. Toca para configurar los motores y las voces.</string>
     <string name="upgrade_intro_title">Una gran actualización de las voces de Marmalade.</string>
     <string name="upgrade_intro_body">Algunas de las personas cuyas voces se incluían antes no aceptaron que se sintetizara su voz, y en otros casos no pudimos confirmar el consentimiento. Descarga el nuevo motor limpio para seguir usando Marmalade TTS con voces que cuentan con consentimiento.</string>
     <string name="upgrade_done_title">Actualización completada</string>
