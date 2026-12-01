@@ -48,6 +48,10 @@ research into consented Chinese voices.
   reaches "Update completed", an app asking for a language whose Pocket TTS isn't
   installed yet gets the same notification offering that language's
   download; until then the "major update" notification stays (#287).
+  Until the upgrade's setup is done, an app that asks Marmalade to speak
+  brings the notification back, with its sound, if it was swiped away; while
+  it shows, nothing more is posted (#302). With a screen reader on it isn't
+  posted again.
 - **An upgrade intro, then setup** (#268). On the first launch after the
   update from 1.3.x (or from the notification), one screen says what happened:
   some previously included speakers didn't agree to having their voices
@@ -71,6 +75,13 @@ research into consented Chinese voices.
   alias can't be made primary, and setup or deleting the primary never makes
   it primary. Other apps that saved its voice are told the voice isn't
   available, so they fall back instead of believing it works.
+- **An app routed to an alias with no working voice speaks with the primary
+  alias** when the primary has one (#302). A silent notification says which
+  alias the primary spoke for, at most once every six hours; tapping it
+  opens that alias to pick a voice. When the primary has no working voice
+  either, the request fails as before and a notification with sound says the
+  alias has no voice, once at a time (once per alias with a screen reader
+  on); tapping it opens the alias.
 - **Pocket TTS speaks seven more languages** (GitHub #30, #172): seven new
   downloads on the Engines screen. German, French, Spanish, Portuguese,
   Italian and Dutch are each Kyutai's Pocket model trained on that language.
