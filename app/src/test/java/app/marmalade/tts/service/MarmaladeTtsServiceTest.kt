@@ -93,6 +93,11 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class MarmaladeTtsServiceTest {
 
+    private companion object {
+        const val CALLER = "com.example.reader"
+        const val CALLER_UID = 10_999
+    }
+
     private lateinit var service: MarmaladeTtsService
     private lateinit var fakeEngine: FakePocketEngine
     private lateinit var fakeVits: FakeVitsDirectEngine
@@ -673,20 +678,94 @@ class MarmaladeTtsServiceTest {
         assertEquals(listOf(rows.first().id), listed(setOf(key)))
     }
 
-    /** The guard for #294's conflicts A and B: off, nothing changes; on, an alias that can't speak is skipped. */
+    private fun alias(id: String, voiceId: String) = app.marmalade.tts.data.db.VoiceAlias(
+        name = id, id = id, engine = voiceId.substringBefore(':'), voiceId = voiceId,
+        speed = 1f, effectPreset = "NONE", createdAt = 0L,
+    )
+
+    /** An app (uid [CALLER_UID], package [CALLER]) routed to [perApp]; [primary] set as the primary when given. */
+    private fun installRoutes(perApp: app.marmalade.tts.data.db.VoiceAlias, primary: app.marmalade.tts.data.db.VoiceAlias?) {
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        org.robolectric.Shadows.shadowOf(ctx.packageManager).setNameForUid(CALLER_UID, CALLER)
+        val rows = listOfNotNull(perApp, primary)
+        val aliasDao = object : app.marmalade.tts.data.db.VoiceAliasDao {
+            override fun getAll() = kotlinx.coroutines.flow.flowOf(rows)
+            override suspend fun findById(id: String) = rows.firstOrNull { it.id == id }
+            override suspend fun findByName(name: String) = rows.firstOrNull { it.name == name }
+            override suspend fun upsert(alias: app.marmalade.tts.data.db.VoiceAlias) = Unit
+            override suspend fun delete(id: String) = Unit
+            override suspend fun repointEngine(fromEngine: String, toEngine: String) = Unit
+            override suspend fun repointVoice(fromVoiceId: String, toVoiceId: String, toEngine: String) = Unit
+        }
+        val mapping = app.marmalade.tts.data.db.AppAliasMapping(CALLER, perApp.id, null, 0L)
+        val mappingDao = object : app.marmalade.tts.data.db.AppAliasMappingDao {
+            override fun getAll() = kotlinx.coroutines.flow.flowOf(listOf(mapping))
+            override suspend fun findByPackage(packageName: String) = mapping.takeIf { packageName == CALLER }
+            override suspend fun upsert(mapping: app.marmalade.tts.data.db.AppAliasMapping) = Unit
+            override suspend fun delete(packageName: String) = Unit
+            override suspend fun releaseAppsRoutedTo(aliasName: String) = Unit
+            override suspend fun deleteOrphans() = Unit
+        }
+        primary?.let { kotlinx.coroutines.runBlocking { fakeSettings.setPrimaryAliasId(it.id) } }
+        setField(service, "router", TtsRouter(mappingDao = mappingDao, aliasDao = aliasDao, settings = fakeSettings))
+    }
+
+    /** A request from the routed app ([installRoutes]). */
+    private fun fromCaller(text: String = "hello"): SynthesisRequest =
+        SynthesisRequest(text, Bundle()).also { req ->
+            SynthesisRequest::class.java.getDeclaredField("mCallerUid").apply { isAccessible = true }.setInt(req, CALLER_UID)
+        }
+
+    private val hindiVoice = RetiredKokoro.voiceId("hf_alpha")
+
+    /** #302C (Max 2026-12-01): an app's alias that can't speak falls back to a working primary. */
     @Test
-    fun speakingAlias_skipsAnAliasThatCannotSpeakOnlyWhenSwitchedOn() {
-        assertFalse(MarmaladeTtsService.FALL_THROUGH_EMPTY_ALIASES)
-        fun alias(voiceId: String) = app.marmalade.tts.data.db.VoiceAlias(
-            name = voiceId, id = voiceId, engine = voiceId.substringBefore(':'), voiceId = voiceId,
-            speed = 1f, effectPreset = "NONE", createdAt = 0L,
-        )
-        val hindi = alias(RetiredKokoro.voiceId("hf_alpha"))
-        val alba = alias(englishDefault)
-        assertEquals(hindi, service.speakingAlias(hindi))
-        assertNull(service.speakingAlias(hindi, fallThrough = true))
-        assertEquals(alba, service.speakingAlias(alba, fallThrough = true))
-        assertNull(service.speakingAlias(null, fallThrough = true))
+    fun anAppsAliasWithNoVoiceFallsBackToAWorkingPrimary() {
+        val greta = alias("greta", hindiVoice)
+        val alba = alias("alba", englishDefault)
+        installRoutes(greta, alba)
+        val params = service.resolveSynthParams(fromCaller())
+        assertEquals(englishDefault, params.voiceId)
+        assertEquals(SpeechNotices.FellBack(greta, alba), params.fellBack)
+        assertNull(params.emptyAlias)
+    }
+
+    /** #302C: with no working primary nothing stands in; the app's alias speaks, fails, and is named for its notice (#302B). */
+    @Test
+    fun anAppsAliasWithNoVoiceAndNoWorkingPrimarySpeaksItselfAndIsNamed() {
+        val greta = alias("greta", hindiVoice)
+        for (primary in listOf(null, alias("rasa", RetiredKokoro.voiceId("hm_omega")))) {
+            installRoutes(greta, primary)
+            val params = service.resolveSynthParams(fromCaller())
+            // Greta's own voice (as its replacement on hidden Hindi), not English.
+            assertEquals(app.marmalade.tts.data.liveVoiceId(hindiVoice, ApplicationProvider.getApplicationContext<Context>().filesDir), params.voiceId)
+            assertEquals(greta, params.emptyAlias)
+            assertNull(params.fellBack)
+        }
+    }
+
+    /** An app's alias that speaks is used as before, with nothing to report. */
+    @Test
+    fun anAppsWorkingAliasIsUsedWithNothingToReport() {
+        val ramoneAlias = alias("ramone", ramone)
+        installRoutes(ramoneAlias, alias("alba", englishDefault))
+        val params = service.resolveSynthParams(fromCaller())
+        assertEquals(ramone, params.voiceId)
+        assertNull(params.fellBack)
+        assertNull(params.emptyAlias)
+    }
+
+    /** #302C end to end: the primary speaks and the silent notice names both aliases. */
+    @Test
+    fun aFallBackSpeaksWithThePrimaryAndPostsTheSilentNotice() {
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        val shade = org.robolectric.Shadows.shadowOf(ctx.getSystemService(android.app.NotificationManager::class.java))
+        installRoutes(alias("greta", hindiVoice), alias("alba", englishDefault))
+        fakeEngine.nextPcm = ShortArray(1024)
+        service.onSynthesizeText(fromCaller(), FakeSynthesisCallback())
+        assertEquals(englishDefault, fakeEngine.calls.single().second)
+        val posted = shade.allNotifications.single()
+        assertEquals("alba is speaking for greta", org.robolectric.Shadows.shadowOf(posted).contentTitle)
     }
 
     /** #302A: a system-TTS request with text is a speech attempt; the upgrade notice comes back while its intro is due. */

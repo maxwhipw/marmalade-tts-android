@@ -38,6 +38,7 @@ class SpeechNoticesTest {
     fun tearDown() {
         AppUpgrade.clearIntro(files)
         java.io.File(files, SpeechNotices.TOLD_FILE).delete()
+        java.io.File(files, SpeechNotices.FELL_BACK_FILE).delete()
     }
 
     /** An alias on hidden Hindi's voice: it can't speak (#294). */
@@ -268,5 +269,48 @@ class SpeechNoticesTest {
         assertNull(SpeechNotices.aliasToOpen(context, null))
         val engines = Intent(FirstVoiceNotification.ACTION_OPEN).setClassName(context, FirstVoiceNotification.ENTRY)
         assertNull(SpeechNotices.aliasToOpen(context, engines))
+    }
+
+    // -- #302C: the primary spoke for an app's alias -------------------------
+
+    private val alba = emptyAlias("p1", "Alba", "pocket-tts-en-v2026_04:alba")
+
+    @Test
+    fun `a fall-back posts the silent notice when the interval has passed, screen reader or not`() {
+        val fellBack = SpeechNotices.FellBack(priya, alba)
+        for (screenReaderOn in listOf(false, true)) {
+            assertEquals(
+                Notice.SpokeInstead(fellBack),
+                SpeechNotices.decide(attempt(emptyAlias = null, screenReaderOn = screenReaderOn).copy(fellBack = fellBack, fellBackDue = true)),
+            )
+        }
+        assertEquals(Notice.None, SpeechNotices.decide(attempt(emptyAlias = null).copy(fellBack = fellBack, fellBackDue = false)))
+        // The upgrade notice still has priority while the intro is due.
+        assertEquals(Notice.Upgrade, SpeechNotices.decide(attempt(emptyAlias = null, introPending = true).copy(fellBack = fellBack)))
+    }
+
+    @Test
+    fun `the silent notice names both aliases, makes no sound, opens the alias, and comes at most every 6 hours`() {
+        val t0 = 1_000_000_000_000L
+        assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(priya, alba), nowMs = t0))
+        val notification = shadowOf(manager).allNotifications.single()
+        assertEquals("Alba is speaking for Priya", shadowOf(notification).contentTitle)
+        assertEquals("Priya has no voice, so Alba spoke instead. Tap to pick a voice for Priya.", shadowOf(notification).contentText)
+        // Silent: NotificationCompat.setSilent makes it a group child that never alerts, with no sound or vibration.
+        assertEquals(android.app.Notification.GROUP_ALERT_SUMMARY, notification.groupAlertBehavior)
+        assertTrue(notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY == 0)
+        assertNull(notification.sound)
+        assertNull(notification.vibrate)
+        assertEquals(priya.id, SpeechNotices.aliasToOpen(context, shadowOf(notification.contentIntent).savedIntent))
+        // Within 6 hours: nothing, even for another alias and after a dismissal.
+        manager.cancelAll()
+        assertFalse(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(ravi, alba), nowMs = t0 + 60 * 60_000L))
+        assertTrue(shadowOf(manager).allNotifications.isEmpty())
+        // The interval is read back from disk, as after a restart: 6 hours on, the next one, naming its alias.
+        assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(ravi, alba), nowMs = t0 + SpeechNotices.FELL_BACK_INTERVAL_MS))
+        assertEquals(listOf("Alba is speaking for Ravi"), titles())
+        // One at a time: a later one replaces it.
+        assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(priya, alba), nowMs = t0 + 2 * SpeechNotices.FELL_BACK_INTERVAL_MS))
+        assertEquals(listOf("Alba is speaking for Priya"), titles())
     }
 }

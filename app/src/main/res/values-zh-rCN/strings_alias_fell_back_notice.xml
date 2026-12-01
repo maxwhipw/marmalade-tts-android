@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The silent notification when an app's alias has no working voice and the
+    primary alias speaks for it (#302C, Max 2026-12-01).
+    service/SpeechNotices.kt. %1$s is the app's alias ("Greta"), %2$s the
+    primary alias that spoke ("Alba"). Its tap opens %1$s in the editor.
+
+    DRAFT wording, in all 8 locales: Max signs off the English, then the
+    translations follow it.
+-->
+<resources>
+    <string name="alias_fell_back_notice_title">%2$s 正在代替 %1$s 说话</string>
+    <string name="alias_fell_back_notice_text">%1$s 没有语音，所以由 %2$s 代为朗读。点按即可为 %1$s 选择语音。</string>
+</resources>

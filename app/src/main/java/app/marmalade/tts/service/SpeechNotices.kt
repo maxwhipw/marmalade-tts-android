@@ -49,6 +49,16 @@ import java.io.File
  * installed at all: then picking a voice can't help and engine-missing's
  * Engines tab can.
  *
+ * **"<primary> is speaking for <alias>" (#302C, Max 2026-12-01).** An app's
+ * alias that can't speak falls back to the primary alias when the primary
+ * can ([MarmaladeTtsService.SynthParams.fellBack]). That posts a silent
+ * notice ([FELL_BACK_ID]: no sound, no vibration, no heads-up) naming both,
+ * at most once every [FELL_BACK_INTERVAL_MS] whichever alias it names
+ * ([FELL_BACK_FILE] keeps the last time across restarts), one at a time.
+ * Its tap opens the alias in the editor. Screen-reader users get the same
+ * silent notice and no spoken warning (Max: "we don't want to double up
+ * screen reader speech").
+ *
  * "Screen reader on" is [ScreenReaderGrace.screenReaderOn], the grace
  * period's own definition, so the users the ruling sends to the spoken
  * warning are the ones the grace period judged: explore-by-touch on, or an
@@ -70,7 +80,13 @@ object SpeechNotices {
          * notice, silently.
          */
         data class EmptyAlias(val alias: VoiceAlias, val newlyShown: Boolean) : Notice
+
+        /** Post the silent "[FellBack.to] is speaking for [FellBack.from]" ([FELL_BACK_INTERVAL_MS] has passed). */
+        data class SpokeInstead(val fellBack: FellBack) : Notice
     }
+
+    /** An app's alias [from] can't speak, so the primary alias [to] spoke for it (#302C). */
+    data class FellBack(val from: VoiceAlias, val to: VoiceAlias)
 
     /** The phone's state at one speech attempt, as far as [decide] needs it. */
     data class Attempt(
@@ -86,6 +102,10 @@ object SpeechNotices {
         val emptyNoticeFor: String? = null,
         /** A screen-reader user was already shown [emptyAlias]'s notice ([TOLD_FILE]). */
         val toldScreenReader: Boolean = false,
+        /** The primary spoke for an app's alias that can't (#302C). */
+        val fellBack: FellBack? = null,
+        /** [FELL_BACK_INTERVAL_MS] has passed since the last silent notice (or there was none). */
+        val fellBackDue: Boolean = true,
     )
 
     /** Which notice [attempt] posts: the one source of truth (#302). */
@@ -93,6 +113,7 @@ object SpeechNotices {
         if (attempt.introPending) {
             return if (attempt.screenReaderOn || attempt.upgradeShowing) Notice.None else Notice.Upgrade
         }
+        attempt.fellBack?.let { return if (attempt.fellBackDue) Notice.SpokeInstead(it) else Notice.None }
         val alias = attempt.emptyAlias ?: return Notice.None
         return when {
             !attempt.voiceInstalled -> Notice.None
@@ -120,9 +141,15 @@ object SpeechNotices {
      * screen-reader and shade checks run only when something could be due.
      * True when a notice was posted or changed.
      */
-    fun onSpeechAttempt(context: Context, emptyAlias: VoiceAlias? = null, voiceInstalled: Boolean = true): Boolean {
+    fun onSpeechAttempt(
+        context: Context,
+        emptyAlias: VoiceAlias? = null,
+        voiceInstalled: Boolean = true,
+        fellBack: FellBack? = null,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Boolean {
         val introPending = AppUpgrade.introPending(context.filesDir)
-        if (!introPending && (emptyAlias == null || !voiceInstalled)) return false
+        if (!introPending && fellBack == null && (emptyAlias == null || !voiceInstalled)) return false
         val screenReaderOn = ScreenReaderGrace.screenReaderOn(context)
         val shade = context.getSystemService(NotificationManager::class.java).activeNotifications
         val attempt = Attempt(
@@ -134,6 +161,8 @@ object SpeechNotices {
             emptyNoticeFor = shade.firstOrNull { it.id == EMPTY_ALIAS_ID }
                 ?.let { it.notification.extras.getString(EXTRA_ALIAS_ID).orEmpty() },
             toldScreenReader = emptyAlias != null && screenReaderOn && emptyAlias.id in told(context.filesDir),
+            fellBack = fellBack,
+            fellBackDue = fellBack != null && fellBackDue(context.filesDir, nowMs),
         )
         return when (val notice = decide(attempt)) {
             Notice.None -> {
@@ -153,6 +182,10 @@ object SpeechNotices {
             is Notice.EmptyAlias -> postEmptyAlias(context, notice.alias).also { posted ->
                 if (posted && screenReaderOn) tell(context.filesDir, notice.alias.id)
                 Log.i(TAG, "speech attempt: alias ${notice.alias.id} has no voice, posted=$posted newlyShown=${notice.newlyShown}")
+            }
+            is Notice.SpokeInstead -> postSpokeInstead(context, notice.fellBack).also { posted ->
+                if (posted) runCatching { File(context.filesDir, FELL_BACK_FILE).writeText(nowMs.toString()) }
+                Log.i(TAG, "speech attempt: ${notice.fellBack.to.id} spoke for ${notice.fellBack.from.id}, silent notice posted=$posted")
             }
         }
     }
@@ -185,35 +218,61 @@ object SpeechNotices {
         }?.getStringExtra(EXTRA_ALIAS_ID)
 
     /** Post (or change) "[alias] has no voice". False when notifications are off for the app. */
-    private fun postEmptyAlias(context: Context, alias: VoiceAlias): Boolean {
+    private fun postEmptyAlias(context: Context, alias: VoiceAlias): Boolean =
+        post(
+            context,
+            EMPTY_ALIAS_ID,
+            alias,
+            context.getString(R.string.empty_alias_notice_title, alias.name),
+            context.getString(R.string.empty_alias_notice_text, alias.name),
+            silent = false,
+        )
+
+    /** Post the silent "[FellBack.to] is speaking for [FellBack.from]" (#302C). */
+    private fun postSpokeInstead(context: Context, fellBack: FellBack): Boolean =
+        post(
+            context,
+            FELL_BACK_ID,
+            fellBack.from,
+            context.getString(R.string.alias_fell_back_notice_title, fellBack.from.name, fellBack.to.name),
+            context.getString(R.string.alias_fell_back_notice_text, fellBack.from.name, fellBack.to.name),
+            silent = true,
+        )
+
+    /**
+     * Post notification [id] about [alias], whose tap opens it in the editor.
+     * [silent]: no sound or vibration ever; otherwise it alerts when newly
+     * shown and not when it changes while showing (only alert once).
+     */
+    private fun post(context: Context, id: Int, alias: VoiceAlias, title: String, text: String, silent: Boolean): Boolean {
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return false
         FirstVoiceNotification.ensureChannel(context)
         val tap = PendingIntent.getActivity(
             context,
-            EMPTY_ALIAS_ID,
+            // Its own request code: the other notice's tap keeps its alias.
+            id,
             Intent(ACTION_OPEN_ALIAS).setClassName(context, FirstVoiceNotification.ENTRY)
                 .putExtra(EXTRA_ALIAS_ID, alias.id)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val text = context.getString(R.string.empty_alias_notice_text, alias.name)
         val notification = NotificationCompat.Builder(context, FirstVoiceNotification.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_marmalade)
-            .setContentTitle(context.getString(R.string.empty_alias_notice_title, alias.name))
+            .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(tap)
             .setAutoCancel(true)
-            // A change to another alias while it shows makes no sound; a post after a dismissal does.
             .setOnlyAlertOnce(true)
+            .setSilent(silent)
             .addExtras(Bundle().apply {
                 putString(EXTRA_ALIAS_ID, alias.id)
                 putString(EXTRA_VOICE_ID, alias.voiceId)
             })
             .build()
         return try {
-            manager.notify(EMPTY_ALIAS_ID, notification)
+            manager.notify(id, notification)
             true
         } catch (e: SecurityException) {
             Log.w(TAG, "notification not posted", e)
@@ -221,15 +280,35 @@ object SpeechNotices {
         }
     }
 
+    // -- the silent "spoke instead" notice (#302C) ---------------------------
+
+    /** Its notification id: one at a time, whichever alias it names. */
+    const val FELL_BACK_ID = 3021
+
+    /** At most one silent notice per this long (Max 2026-12-01: "every 6 hours"). */
+    const val FELL_BACK_INTERVAL_MS = 6 * 60 * 60_000L
+
+    /** When the last silent notice was posted (epoch ms), in filesDir, so a restart keeps the interval. */
+    const val FELL_BACK_FILE = "alias-fell-back-notice-at.txt"
+
+    private fun fellBackDue(filesDir: File, nowMs: Long): Boolean {
+        val last = runCatching { File(filesDir, FELL_BACK_FILE).readText().trim().toLong() }.getOrNull() ?: return true
+        val since = nowMs - last
+        // A clock set back counts as due rather than silencing it for good.
+        return since < 0 || since >= FELL_BACK_INTERVAL_MS
+    }
+
     /**
-     * After an engine or pack install: take the notice down when the voice
-     * it was posted for speaks now.
+     * After an engine or pack install: take either alias notice down when
+     * the voice it was posted for speaks now.
      */
     fun cancelIfSpeaks(context: Context) {
-        val showing = context.getSystemService(NotificationManager::class.java).activeNotifications
-            .firstOrNull { it.id == EMPTY_ALIAS_ID } ?: return
-        val voiceId = showing.notification.extras.getString(EXTRA_VOICE_ID) ?: return
-        if (emptyVoiceOf(voiceId, context.filesDir) == null) NotificationManagerCompat.from(context).cancel(EMPTY_ALIAS_ID)
+        context.getSystemService(NotificationManager::class.java).activeNotifications
+            .filter { it.id == EMPTY_ALIAS_ID || it.id == FELL_BACK_ID }
+            .forEach { showing ->
+                val voiceId = showing.notification.extras.getString(EXTRA_VOICE_ID) ?: return@forEach
+                if (emptyVoiceOf(voiceId, context.filesDir) == null) NotificationManagerCompat.from(context).cancel(showing.id)
+            }
     }
 
     private fun told(filesDir: File): Set<String> =
