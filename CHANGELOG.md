@@ -388,6 +388,12 @@ research into consented Chinese voices.
   "1.50 metros") was read as a time ("doce y cincuenta"). A dotted time is now
   read as one only next to a time word ("a las 10.15", "alle 10.30", "om
   10.30", "10.30 horas").
+- **English slash dates follow the date and the phone's region** (#311).
+  Every date was read month first, so on a UK, Indian or Australian phone
+  "05/12/2025" was "May twelfth" and "25/12/2025" "twenty-five/twelve/2025".
+  A part over 12 now decides the order; otherwise a phone outside the US (and
+  the few other places that write the month first) reads the day first ("the
+  fifth of December 2025"). A date neither order can read is left as written.
 - **An alias's offline fallback voice reads text with its own engine's
   text rules** (#306). When a voice failed and its fallback alias spoke
   instead, the fallback got the failed voice's rules: a cloud voice falling

@@ -330,24 +330,41 @@ object PreprocessingRules {
 
     // -- Date rule ------------------------------------------------------------
     //
-    // 01/15/2025 → January fifteenth, 2025. CLI: _date_slash.
+    // 01/15/2025 → January fifteenth, 2025; 25/12/2025 → the twenty-fifth of
+    // December 2025. CLI: _date_slash, which reads every date month first.
+    //
+    // The order (#311 L13): a first part over 12 is a day, a second over 12 a
+    // day; when both could be months, the phone's region decides: month first
+    // only where people write it so (the US and a few others, or a locale
+    // with no region), day first everywhere else (en-GB, en-IN, en-AU …).
+    // A date neither order can read ("13/13/2025") stays whole: the number
+    // rule leaves its parts alone rather than reading "thirteen/thirteen".
 
     private val dateRegex = Regex("\\b(\\d{1,2})/(\\d{1,2})/(\\d{4})\\b")
     private val MONTHS = listOf(
         "January", "February", "March", "April", "May", "June",
         "July", "August", "September", "October", "November", "December",
     )
+
+    /** Regions that write the month first; "" is a locale with no region (the status quo). */
+    private val MONTH_FIRST_REGIONS = setOf("", "US", "PH", "CA", "PR", "GU", "AS", "MP", "VI", "UM", "FM", "MH", "PW")
+
     private fun expandDate(text: String): String =
         dateRegex.replace(text) { m ->
-            val month = m.groupValues[1].toLongOrNull() ?: return@replace m.value
-            val day = m.groupValues[2].toLongOrNull() ?: return@replace m.value
-            val year = m.groupValues[3] // keep year literal so the number rule
-            // doesn't verbalize it (we explicitly preserve years 1900-2099)
-            if (month in 1L..12L) {
-                "${MONTHS[(month - 1L).toInt()]} ${spellOrdinal(day)}, $year"
-            } else {
-                m.value
+            val a = m.groupValues[1].toLong()
+            val b = m.groupValues[2].toLong()
+            // Keep the year literal so the number rule doesn't verbalize it
+            // (we explicitly preserve years 1900-2099).
+            val year = m.groupValues[3]
+            val monthFirst = when {
+                a !in 1L..31L || b !in 1L..31L -> return@replace m.value
+                a > 12L && b > 12L -> return@replace m.value
+                a > 12L -> false
+                b > 12L -> true
+                else -> java.util.Locale.getDefault().country.uppercase() in MONTH_FIRST_REGIONS
             }
+            if (monthFirst) "${MONTHS[(a - 1L).toInt()]} ${spellOrdinal(b)}, $year"
+            else "the ${spellOrdinal(a)} of ${MONTHS[(b - 1L).toInt()]} $year"
         }
 
     // -- Email rule -----------------------------------------------------------
@@ -484,8 +501,11 @@ object PreprocessingRules {
     /** Up to 999 999 999 reads as one number; a longer run without thousands commas is digits. */
     private const val MAX_CARDINAL_DIGITS = 9
 
-    private fun expandNumber(text: String): String =
-        numberRegex.replace(text) { m ->
+    private fun expandNumber(text: String): String {
+        // A slash date the date rule couldn't read stays whole (#311 L13).
+        val dates = if ('/' in text) dateRegex.findAll(text).map { it.range }.toList() else emptyList()
+        return numberRegex.replace(text) { m ->
+            if (dates.any { m.range.first >= it.first && m.range.last <= it.last }) return@replace m.value
             val raw = m.value
             // The pattern only lets a comma appear as a strict 3-digit group
             // separator, so dropping them recovers the plain integer value.
@@ -516,6 +536,7 @@ object PreprocessingRules {
                 raw
             }
         }
+    }
 
     // -- Year rule ------------------------------------------------------------
     //

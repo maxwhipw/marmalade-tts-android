@@ -370,6 +370,39 @@ class PreprocessorTest {
         assertEquals("ninety-nine point five", only("number", "99.5"))
     }
 
+    /** [block] with the default locale set to [locale], restored after. */
+    private fun <T> inLocale(locale: java.util.Locale, block: () -> T): T {
+        val before = java.util.Locale.getDefault()
+        java.util.Locale.setDefault(locale)
+        try {
+            return block()
+        } finally {
+            java.util.Locale.setDefault(before)
+        }
+    }
+
+    @Test
+    fun date_orderFollowsTheDateAndTheRegion() {
+        // #311 L13: every date was month first, so a UK "05/12/2025" read "May
+        // twelfth" and "25/12/2025" "twenty-five/twelve/2025".
+        val rules = setOf("date", "number")
+        inLocale(java.util.Locale.UK) {
+            assertEquals("the fifth of December 2025", preprocessor.apply("05/12/2025", rules))
+        }
+        inLocale(java.util.Locale("en", "IN")) {
+            assertEquals("the fifth of December 2025", preprocessor.apply("05/12/2025", rules))
+        }
+        inLocale(java.util.Locale.US) {
+            assertEquals("May twelfth, 2025", preprocessor.apply("05/12/2025", rules))
+            // A part over 12 decides the order wherever the phone is.
+            assertEquals("the twenty-fifth of December 2025", preprocessor.apply("25/12/2025", rules))
+            assertEquals("December twenty-fifth, 2025", preprocessor.apply("12/25/2025", rules))
+            // Neither order reads it: whole, not "thirteen/thirteen/2025".
+            assertEquals("13/13/2025", preprocessor.apply("13/13/2025", rules))
+            assertEquals("on 45/12/2025 we", preprocessor.apply("on 45/12/2025 we", rules))
+        }
+    }
+
     @Test
     fun number_codesAndLongIdsDigitByDigit() {
         // #311 M2: "048213" read "forty-eight thousand two hundred thirteen",

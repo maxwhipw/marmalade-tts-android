@@ -2778,6 +2778,11 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   A zero-led run ("048213", "02134", "007") or one over nine digits without
   thousands commas reads digit by digit (#311 M2; the CLI still reads them as
   quantities). A zero-led ordinal ("02nd") reads as the ordinal, unchanged.
+  The slash `date` rule (#311 L13; the CLI reads every date month first)
+  takes a part over 12 as the day; with both ≤ 12 it reads month first only
+  for a `Locale.getDefault()` region in `MONTH_FIRST_REGIONS` (US, PH, CA …,
+  or none), day first ("the fifth of December 2025") elsewhere; a date
+  neither order reads stays whole (`expandNumber` skips its digits).
   Deliberate differences
   from the CLI: the £ minor plural ("pennies" here, "pennys" there); a "#"
   glued onto a letter is no hashtag, and a note letter before it reads
