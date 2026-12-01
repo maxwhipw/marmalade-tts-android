@@ -29,6 +29,8 @@ import app.marmalade.tts.data.cloud.CloudJsonHttp
 import app.marmalade.tts.data.RetiredSettingsMigration
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.canSpeakOnDisk
+import app.marmalade.tts.data.EmptyVoiceCheck
+import app.marmalade.tts.data.emptyVoiceOf
 import app.marmalade.tts.data.promoteRetiredVoiceFallbacks
 import app.marmalade.tts.data.VoiceLatencySource
 import app.marmalade.tts.data.VoiceLatencyTracker
@@ -190,6 +192,11 @@ object AppModule {
     @Singleton
     fun provideEngineFilesDir(@ApplicationContext ctx: Context): EngineFilesDir =
         EngineFilesDir { ctx.filesDir }
+
+    /** Whether an alias's voice can't speak on this install (#294, [emptyVoiceOf]). */
+    @Provides
+    fun provideEmptyVoiceCheck(files: EngineFilesDir): EmptyVoiceCheck =
+        EmptyVoiceCheck { emptyVoiceOf(it, files.get()) }
 
     /** See [engineFilesChanged]. */
     @Provides
