@@ -2313,13 +2313,14 @@ open class PocketEngine(
         /** Sub-sentence boundary: `,`, `;`, or `:` followed by whitespace, or 、，；： with or without. */
         private val COMMA_SPLIT_REGEX = Regex("(?<=[,;:])\\s+|(?<=[、，；：])\\s*")
 
-        // Stochastic noise source for the flow/Euler sampler (nextGaussian()
-        // per Euler step). NOTE: this is a STATIC companion singleton — shared
-        // process-wide, NOT ThreadLocal and NOT engine-scoped. Access is
-        // serialised via synthLock so the draw order is deterministic within a
-        // synth, but the seed is the global default → output is non-reproducible
-        // run-to-run. Seeding it (per utterance) would make generation
-        // deterministic — deliberately not done (see the RTF/validation notes).
+        // Noise source for the flow/Euler sampler (nextGaussian() per Euler
+        // step). A companion singleton, shared by every Pocket engine in the
+        // process, and each engine has its own synthLock, so renders on two
+        // engines draw from it in turn (java.util.Random is thread-safe), as
+        // two renders on one engine do when they hand its lock over between
+        // mini-chunks (#309 H1). Its seed is the default, so output differs
+        // run to run; the debug knob `pocket.seed` reseeds it per request,
+        // which is bit-exact only while nothing else renders.
         private val random: java.util.Random = java.util.Random()
     }
 }
