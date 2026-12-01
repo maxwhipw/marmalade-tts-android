@@ -2493,8 +2493,17 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     Kitten went with Kitten.
   - A failed download keeps its partial archive for resume
     (`Failed.partialDownloadBytes`); "Remove download" →
-    `discardDownload` / `discardPackDownload` deletes it. Stale `*.tmp`
-    scratch dirs/archives are swept when the installer is constructed.
+    `discardDownload` / `discardPackDownload` deletes it. The partial
+    survives a restart too (#313 M7a), so a download the phone froze or
+    killed in the background resumes on the next tap: each download first
+    writes a stamp beside it (`<name>.archive.sha256`, the catalog sha), and
+    a stamp naming another sha discards the partial before resuming.
+    `sweepStaleScratch` (when the installer is constructed) keeps a partial
+    only while its target is still in the catalog and not a hidden
+    language's, its stamp names the current sha, and it was written within
+    `PARTIAL_KEEP_MS` (7 days: after a restart no screen offers Remove
+    download). It deletes every other partial, orphan stamps, scratch dirs
+    and other `*.tmp` names.
   - **A probe never replaces Failed** (#144, Max 2026-11-04: an error stays
     until the user dismisses it). `verify` / `verifyPack` still return the
     disk's answer (after a failed update the old files speak, and
@@ -2509,8 +2518,8 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     remove actions write the installer's state back (a failed uninstall's
     error lives only in the screen's map). Onboarding keeps its own Failed
     until Retry; its install collector skips the flow's current value
-    (`drop(1)`), which would replay the old Failed under a fresh Retry, and only an engine's latest install run writes its row (`installRuns`, #150): the installer publishes Failed before `install` returns, so a Retry can start while the failed run is still finishing. `EnginesViewModel.install` (`installRuns`) and `EngineDetailViewModel.installPack` (`packInstallRuns`) drop a stale run's result the same way. An app restart clears it: flows start from the disk, and the
-    startup sweep deletes partial downloads.
+    (`drop(1)`), which would replay the old Failed under a fresh Retry, and only an engine's latest install run writes its row (`installRuns`, #150): the installer publishes Failed before `install` returns, so a Retry can start while the failed run is still finishing. `EnginesViewModel.install` (`installRuns`) and `EngineDetailViewModel.installPack` (`packInstallRuns`) drop a stale run's result the same way. An app restart clears it: flows start from the disk (a partial the
+    sweep kept shows nowhere until the next tap resumes it).
   - **Cancel (#131):** `cancelInstall(engine)` / `cancelPackInstall(id)`
     bump a per-target cancel generation. Each install takes an
     `InstallTicket` when called (before waiting on the install mutex), so a

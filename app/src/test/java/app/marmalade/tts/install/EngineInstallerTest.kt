@@ -857,20 +857,122 @@ class EngineInstallerTest {
         val engines = File(filesDir, "engines")
         val installed = File(engines, "pocket-tts-de").apply { mkdirs() }
         File(installed, "flow_lm_main.onnx").writeText("model")
+        // A partial of no catalog engine, a scratch dir, and a hidden language's pack partial.
         val strayArchive = File(engines, "pocket-tts-en-v2026_04.archive.tmp").apply { writeText("partial") }
+        val strayStamp = File(engines, "pocket-tts-en-v2026_04.archive.sha256").apply { writeText("abc") }
         val strayScratch = File(engines, "pocket-tts-en-v2026_04.tmp").apply { mkdirs() }
         File(strayScratch, "half.onnx").writeText("half")
         val packs = File(engines, "${VoicePackCatalog.VITS_MARMALADE_ENGINE}/packs").apply { mkdirs() }
         val installedPack = File(packs, "zh-chaowen-medium").apply { mkdirs() }
+        val hiddenPack = VoicePackCatalog.byId("zh-chaowen-medium")!!
         val strayPackArchive = File(packs, "zh-chaowen-medium.archive.tmp").apply { writeText("partial") }
+        File(packs, "zh-chaowen-medium.archive.sha256").writeText(hiddenPack.archive.sha256)
 
         TestInstaller(EngineFilesDir { filesDir }, FakeNativeEngineHandle(), FakeHttpFetcher())
 
         assertFalse(strayArchive.exists())
+        assertFalse(strayStamp.exists())
         assertFalse(strayScratch.exists())
         assertFalse(strayPackArchive.exists())
+        assertFalse(File(packs, "zh-chaowen-medium.archive.sha256").exists())
         assertTrue(File(installed, "flow_lm_main.onnx").isFile)
         assertTrue(installedPack.isDirectory)
+    }
+
+    // -- #313 M7a: a partial download survives a restart ------------------
+
+    /** An engine the catalog offers, with a download of its own. */
+    private val offeredEngine: EngineDescriptor
+        get() = EngineCatalog.all.first { !it.isPackBased && !app.marmalade.tts.data.HiddenLanguages.hidesEngine(it.name) }
+
+    private fun partialOf(name: String, sha: String?, ageMs: Long = 0L): File {
+        val engines = File(filesDir, "engines").apply { mkdirs() }
+        val partial = File(engines, "$name.archive.tmp").apply { writeText("partial") }
+        partial.setLastModified(System.currentTimeMillis() - ageMs)
+        if (sha != null) File(engines, "$name.archive.sha256").writeText(sha)
+        return partial
+    }
+
+    private fun stampOf(partial: File) = File(partial.parentFile, partial.name.removeSuffix(".tmp") + ".sha256")
+
+    @Test
+    fun constructionKeepsAFreshPartialOfTheCatalogsCurrentDownload() {
+        val engine = offeredEngine
+        val partial = partialOf(engine.name, engine.archive.sha256)
+        val scratch = File(filesDir, "engines/${engine.name}.tmp").apply { mkdirs() }
+
+        TestInstaller(EngineFilesDir { filesDir }, FakeNativeEngineHandle(), FakeHttpFetcher())
+
+        assertTrue("kept so the next tap resumes it", partial.isFile)
+        assertTrue(stampOf(partial).isFile)
+        assertFalse("scratch dirs always go", scratch.exists())
+    }
+
+    @Test
+    fun constructionDeletesAPartialOfAnotherDownloadAnUnstampedOneOrAnOldOne() {
+        val engine = offeredEngine
+        for ((sha, age) in listOf(
+            "0".repeat(64) to 0L,
+            null to 0L,
+            engine.archive.sha256 to EngineInstaller.PARTIAL_KEEP_MS + 60_000L,
+        )) {
+            val partial = partialOf(engine.name, sha, age)
+
+            TestInstaller(EngineFilesDir { filesDir }, FakeNativeEngineHandle(), FakeHttpFetcher())
+
+            assertFalse("sha=$sha age=$age", partial.exists())
+            assertFalse("sha=$sha age=$age", stampOf(partial).exists())
+        }
+    }
+
+    @Test
+    fun constructionDeletesAStampWhosePartialIsGone() {
+        val stamp = File(filesDir, "engines/${offeredEngine.name}.archive.sha256")
+        stamp.parentFile!!.mkdirs()
+        stamp.writeText(offeredEngine.archive.sha256)
+
+        TestInstaller(EngineFilesDir { filesDir }, FakeNativeEngineHandle(), FakeHttpFetcher())
+
+        assertFalse(stamp.exists())
+    }
+
+    @Test
+    fun aDownloadStampsItsPartialAndASuccessfulInstallDeletesTheStamp() = runTest {
+        val descriptor = stageBundle(BUNDLE_LAYOUT)
+        fetcher.streams[descriptor.archive.url] = { FailingAfterStream(1024, IOException("connection reset")) }
+
+        assertTrue(installer.install(descriptor) {}.isFailure)
+        val partial = File(filesDir, "engines/${descriptor.name}.archive.tmp")
+        assertTrue(partial.isFile)
+        assertEquals(descriptor.archive.sha256, stampOf(partial).readText())
+
+        fetcher.streams.remove(descriptor.archive.url)
+        assertTrue(installer.install(descriptor) {}.isSuccess)
+        assertFalse(partial.exists())
+        assertFalse(stampOf(partial).exists())
+    }
+
+    @Test
+    fun aPartialStampedForAnotherDownloadIsDiscardedBeforeResuming() = runTest {
+        // The whole archive is on disk, which would install with no fetch,
+        // but its stamp names another catalog download, so it's discarded
+        // and fetched again. The URL isn't served: the fetch fails.
+        val archive = buildArchive(BUNDLE_LAYOUT, archiveRootName = ARCHIVE_ROOT)
+        val descriptor = engineDescriptor(ENGINE_NAME, "https://test/pocket-tts-en/bundle.tar.bz2", archive)
+        val partial = File(filesDir, "engines/${descriptor.name}.archive.tmp")
+        partial.parentFile!!.mkdirs()
+        partial.writeBytes(archive)
+        stampOf(partial).writeText("0".repeat(64))
+
+        assertTrue(installer.install(descriptor) {}.isFailure)
+        assertEquals(listOf(descriptor.archive.url), fetcher.requested)
+
+        // Stamped for this download, the same bytes install with no fetch.
+        partial.writeBytes(archive)
+        stampOf(partial).writeText(descriptor.archive.sha256)
+        fetcher.requested.clear()
+        assertTrue(installer.install(descriptor) {}.isSuccess)
+        assertEquals(emptyList<String>(), fetcher.requested)
     }
 
     // -- fixture machinery -------------------------------------------------

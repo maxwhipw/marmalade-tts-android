@@ -1,6 +1,7 @@
 package app.marmalade.tts.install
 
 import android.util.Log
+import app.marmalade.tts.data.HiddenLanguages
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.SmallPocket
@@ -788,8 +789,7 @@ open class EngineInstaller @Inject constructor(
                 }
                 val scratch = packScratchDirFor(pack)
                 if (scratch.exists()) scratch.deleteRecursively()
-                val archiveTmp = packArchiveTmpFor(pack)
-                if (archiveTmp.exists()) archiveTmp.delete()
+                deletePartial(packArchiveTmpFor(pack))
                 stateFlow(key).value = InstallState.NotInstalled
                 probePackEngine(pack)
                 Result.success(Unit)
@@ -1039,6 +1039,7 @@ open class EngineInstaller @Inject constructor(
         if (scratchDir.exists()) scratchDir.deleteRecursively()
         scratchDir.mkdirs()
         archiveTmp.parentFile?.mkdirs()
+        stampPartial(archiveTmp, archive)
 
         // Set once the install can no longer be cancelled, so a later failure
         // is reported as one even if a Cancel was tapped meanwhile.
@@ -1105,7 +1106,7 @@ open class EngineInstaller @Inject constructor(
             pastCancelPoint = true
 
             // 4. Delete the archive scratch file — it's served its purpose.
-            archiveTmp.delete()
+            deletePartial(archiveTmp)
 
             // 5. Stamp the install meta, recording which catalog entry produced
             // this bundle so [verifyLayout] can tell when the catalog has since
@@ -1171,7 +1172,7 @@ open class EngineInstaller @Inject constructor(
             if (outOfSpace ||
                 (t is IOException && t.message?.contains("mismatch", ignoreCase = true) == true)
             ) {
-                if (archiveTmp.exists()) archiveTmp.delete()
+                deletePartial(archiveTmp)
             }
             if (scratchDir.exists()) scratchDir.deleteRecursively()
             val error: IOException = when {
@@ -1277,43 +1278,117 @@ open class EngineInstaller @Inject constructor(
     /** Delete a failed install's scratch dir and partial archive. */
     private fun discardLeftovers(scratchDir: File, archiveTmp: File) {
         if (scratchDir.exists()) scratchDir.deleteRecursively()
-        if (archiveTmp.exists()) archiveTmp.delete()
+        deletePartial(archiveTmp)
     }
 
     /**
-     * Construction-time cleanup of scratch dirs and partial archives
-     * (`*.tmp`, `*.archive.tmp`) under `engines/` and each engine's `packs/`.
-     * A `<name>.old` (an install the process died while swapping out,
-     * [swapIn]) moves back to `<name>` when that's missing, else it goes.
+     * Record beside [archiveTmp] which download its bytes belong to
+     * (`<name>.archive.sha256`), so a partial can outlive the process
+     * ([sweepStaleScratch]) and still never be resumed against a different
+     * download (#313 M7a). A partial whose stamp names another sha is
+     * deleted first: the catalog changed since it was fetched. One with no
+     * stamp is kept: only a hand-placed file lacks one, since every
+     * download stamps before its first byte, and the sha check after the
+     * download rejects wrong bytes anyway.
+     */
+    private fun stampPartial(archiveTmp: File, archive: EngineArchive) {
+        val stamp = stampFor(archiveTmp)
+        val stamped = if (stamp.isFile) stamp.readText().trim() else null
+        if (stamped != null && !stamped.equals(archive.sha256, ignoreCase = true) && archiveTmp.exists()) {
+            Log.i(TAG, "Discarding ${archiveTmp.name}: it was fetched for another catalog download")
+            archiveTmp.delete()
+        }
+        stamp.writeText(archive.sha256)
+    }
+
+    /** A partial download's stamp ([stampPartial]). */
+    private fun stampFor(archiveTmp: File): File =
+        File(archiveTmp.parentFile, archiveTmp.name.removeSuffix(PARTIAL_SUFFIX) + STAMP_SUFFIX)
+
+    /** Delete a partial download and its stamp. */
+    private fun deletePartial(archiveTmp: File) {
+        if (archiveTmp.exists()) archiveTmp.delete()
+        stampFor(archiveTmp).delete()
+    }
+
+    /**
+     * Whether [partial] can still be resumed: [archive] is the catalog's
+     * current download for its target (null when the target left the catalog
+     * or its language is hidden), its stamp names that download, and it was
+     * written to within [PARTIAL_KEEP_MS].
+     */
+    private fun resumable(partial: File, archive: EngineArchive?, now: Long): Boolean {
+        if (archive == null || !partial.isFile || now - partial.lastModified() > PARTIAL_KEEP_MS) return false
+        val stamp = stampFor(partial)
+        return stamp.isFile && stamp.readText().trim().equals(archive.sha256, ignoreCase = true)
+    }
+
+    /**
+     * Construction-time cleanup under `engines/` and each engine's `packs/`.
+     * Safe because nothing can be installing yet: this is the process's only
+     * installer and it isn't constructed. Only lists two directory levels, so
+     * it's cheap on whichever thread Hilt builds us.
      *
-     * A partial archive only survives a failure so a retry *in this process*
-     * can resume. After a restart its Failed state — and with it the "Remove
-     * download" action — is gone, so without this sweep up to ~200 MB would
-     * sit invisible and unreclaimable until the user happened to retry that
-     * one engine. Safe because nothing can be installing yet: this is the
-     * process's only installer and it isn't constructed. Only lists two
-     * directory levels, so it's cheap on whichever thread Hilt builds us.
+     * - A `<name>.old` (an install the process died while swapping out,
+     *   [swapIn]) moves back to `<name>` when that's missing, else it goes.
+     * - A partial download (`<name>.archive.tmp`) stays while its target is
+     *   still in the catalog and offered, its stamp names the catalog's
+     *   current download, and it was written within [PARTIAL_KEEP_MS] (#313
+     *   M7a). A download the phone froze or killed in the background then
+     *   resumes where it stopped when the user taps it again. Any other
+     *   partial goes, with its stamp: after a restart no screen offers
+     *   "Remove download" for it, so one the user has walked away from
+     *   mustn't hold up to ~200 MB for good.
+     * - A stamp whose partial is gone goes too.
+     * - Scratch dirs and any other `*.tmp` (a half-extracted bundle, a stuck
+     *   `.old` renamed for deletion) go.
      */
     private fun sweepStaleScratch() {
         val enginesRoot = File(filesDir.get(), "engines")
         val engineDirs = enginesRoot.listFiles()?.filter { it.isDirectory } ?: return
-        val parents = listOf(enginesRoot) + engineDirs.map { File(it, PACKS_DIR_NAME) }
-        for (parent in parents) {
-            for (leftover in parent.listFiles().orEmpty()) {
-                if (leftover.name.endsWith(OLD_SUFFIX)) {
-                    val final = File(parent, leftover.name.removeSuffix(OLD_SUFFIX))
+        val now = System.currentTimeMillis()
+        sweepDir(enginesRoot, now) { name ->
+            EngineCatalog.byName(name)?.takeIf { !it.isPackBased && !HiddenLanguages.hidesEngine(name) }?.archive
+        }
+        for (engineDir in engineDirs) {
+            sweepDir(File(engineDir, PACKS_DIR_NAME), now) { id ->
+                VoicePackCatalog.byId(id)?.takeIf { it.engine == engineDir.name && !HiddenLanguages.hidesPack(id) }?.archive
+            }
+        }
+    }
+
+    /** [sweepStaleScratch] for one directory; [currentArchive] is a target's catalog download, null if none. */
+    private fun sweepDir(parent: File, now: Long, currentArchive: (String) -> EngineArchive?) {
+        for (leftover in parent.listFiles().orEmpty()) {
+            val name = leftover.name
+            when {
+                name.endsWith(OLD_SUFFIX) -> {
+                    val final = File(parent, name.removeSuffix(OLD_SUFFIX))
                     if (!final.exists()) {
                         Log.i(TAG, "Restoring ${final.absolutePath}, cut off mid-update")
                         // The only copy: never deleted, retried next start.
                         if (!leftover.renameTo(final)) Log.w(TAG, "Could not restore ${final.absolutePath}")
                         continue
                     }
-                } else if (!leftover.name.endsWith(".tmp")) {
+                }
+                name.endsWith(PARTIAL_SUFFIX) -> {
+                    if (resumable(leftover, currentArchive(name.removeSuffix(PARTIAL_SUFFIX)), now)) {
+                        Log.i(TAG, "Keeping ${leftover.absolutePath} (${leftover.length()} bytes) to resume")
+                        continue
+                    }
+                    Log.i(TAG, "Removing stale partial download ${leftover.absolutePath}")
+                    leftover.deleteRecursively()
+                    stampFor(leftover).delete()
                     continue
                 }
-                Log.i(TAG, "Removing stale install leftover ${leftover.absolutePath}")
-                leftover.deleteRecursively()
+                name.endsWith(STAMP_SUFFIX) -> {
+                    if (!File(parent, name.removeSuffix(STAMP_SUFFIX) + PARTIAL_SUFFIX).exists()) leftover.delete()
+                    continue
+                }
+                !name.endsWith(".tmp") -> continue
             }
+            Log.i(TAG, "Removing stale install leftover ${leftover.absolutePath}")
+            leftover.deleteRecursively()
         }
     }
 
@@ -2002,6 +2077,15 @@ open class EngineInstaller @Inject constructor(
 
         /** Suffix of an install moved aside while its update swaps in ([swapIn]). */
         private const val OLD_SUFFIX: String = ".old"
+
+        /** A partial download's name ends in this: `<name>.archive.tmp`. */
+        private const val PARTIAL_SUFFIX: String = ".archive.tmp"
+
+        /** Its stamp's ([stampPartial]): `<name>.archive.sha256`. */
+        private const val STAMP_SUFFIX: String = ".archive.sha256"
+
+        /** How long an untouched partial download is kept across restarts ([sweepStaleScratch]). */
+        internal const val PARTIAL_KEEP_MS: Long = 7L * 24 * 60 * 60 * 1000
 
         /** Subdirectory of a pack-based engine holding one dir per voice pack. */
         internal const val PACKS_DIR_NAME: String = "packs"
