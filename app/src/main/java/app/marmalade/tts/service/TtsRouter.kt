@@ -93,8 +93,11 @@ class TtsRouter @Inject constructor(
     suspend fun resolveAlias(callerPackage: String?, aliasId: String? = null): VoiceAlias? {
         aliasId?.let { aliasDao.findById(it) }?.let { return it }
         resolvePerApp(callerPackage)?.let { return it }
+        return resolvePrimary()
+    }
 
-        // 2. Primary fallback.
+    /** The primary alias; null when none is set or it was deleted. */
+    suspend fun resolvePrimary(): VoiceAlias? {
         val primaryId = settings.primaryAliasId.first() ?: return null
         return aliasDao.findById(primaryId)
     }

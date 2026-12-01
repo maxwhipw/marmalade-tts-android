@@ -673,6 +673,22 @@ class MarmaladeTtsServiceTest {
         assertEquals(listOf(rows.first().id), listed(setOf(key)))
     }
 
+    /** The guard for #294's conflicts A and B: off, nothing changes; on, an alias that can't speak is skipped. */
+    @Test
+    fun speakingAlias_skipsAnAliasThatCannotSpeakOnlyWhenSwitchedOn() {
+        assertFalse(MarmaladeTtsService.FALL_THROUGH_EMPTY_ALIASES)
+        fun alias(voiceId: String) = app.marmalade.tts.data.db.VoiceAlias(
+            name = voiceId, id = voiceId, engine = voiceId.substringBefore(':'), voiceId = voiceId,
+            speed = 1f, effectPreset = "NONE", createdAt = 0L,
+        )
+        val hindi = alias(RetiredKokoro.voiceId("hf_alpha"))
+        val alba = alias(englishDefault)
+        assertEquals(hindi, service.speakingAlias(hindi))
+        assertNull(service.speakingAlias(hindi, fallThrough = true))
+        assertEquals(alba, service.speakingAlias(alba, fallThrough = true))
+        assertNull(service.speakingAlias(null, fallThrough = true))
+    }
+
     @Test
     fun aRequestNamingAVoiceRetiredForConsentResolvesToItsReplacementOnEveryEngine() {
         for ((old, replacement) in systemTtsRetirements()) {

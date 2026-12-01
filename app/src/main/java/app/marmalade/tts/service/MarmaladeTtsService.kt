@@ -1004,7 +1004,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         // resolveCallerPackage returns null when the UID can't be resolved
         // (shared UID, etc.); resolvePerApp returns null for that too.
         val resolved: SynthParams? = runBlocking {
-            router.resolvePerApp(callerPackage)?.let { perApp ->
+            speakingAlias(router.resolvePerApp(callerPackage))?.let { perApp ->
                 return@runBlocking SynthParams(
                     voiceId = perApp.voiceId,
                     speed = perApp.speed,
@@ -1017,7 +1017,9 @@ class MarmaladeTtsService : TextToSpeechService() {
             // Resolve the primary up front — it decides whether the
             // caller-supplied voiceName is a deliberate pick or an
             // auto-filled echo of our advertised default.
-            val primary: VoiceAlias? = router.resolveAlias(callerPackage)
+            // (A per-app alias returned above; with none, or one skipped by
+            // speakingAlias, this is the primary.)
+            val primary: VoiceAlias? = speakingAlias(router.resolvePrimary())
 
             // 2. Caller-specified voice, when deliberate (see kdoc). With
             // no primary set, every requested voice is honored — there is
@@ -1094,6 +1096,19 @@ class MarmaladeTtsService : TextToSpeechService() {
             ),
         )
     }
+
+    /**
+     * [alias], or null when [fallThrough] is on and its voice can't speak here
+     * ([emptyVoiceOf]): then [resolveSynthParams] skips it, a per-app alias for
+     * the primary and the primary for the installed default voice, instead of
+     * failing the request. #294's conflicts A (an empty primary) and B (a
+     * per-app route to an empty alias), waiting on Max: off
+     * ([FALL_THROUGH_EMPTY_ALIASES]), so such a request fails as before.
+     * The head recommends on for both once #295 lands (a voice skips scripts
+     * it can't read, so falling through can't produce garbled speech).
+     */
+    internal fun speakingAlias(alias: VoiceAlias?, fallThrough: Boolean = FALL_THROUGH_EMPTY_ALIASES): VoiceAlias? =
+        if (alias == null || !fallThrough || emptyVoiceOf(alias.voiceId, filesDir) == null) alias else null
 
     /**
      * Scale the resolved speed by the client's requested speech rate
@@ -1447,6 +1462,9 @@ class MarmaladeTtsService : TextToSpeechService() {
 
         /** Longest window the watermark marks at once on this path (#163). */
         private const val MARK_MAX_WINDOW_MS = 1_000
+
+        /** [speakingAlias]'s switch: #294's conflicts A and B, off until Max decides. */
+        internal const val FALL_THROUGH_EMPTY_ALIASES = false
 
         /**
          * The rows of [voices] the system TTS surfaces may advertise — both
