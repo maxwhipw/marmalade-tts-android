@@ -777,8 +777,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   shows it (#300, `EnginesScreen(focusEngine)`): On-device, "Show more"
   opened if it waits there (`enginesListPlace`), scrolled to, again if the
   list reorders (the recommendation's back-to-top scroll is skipped
-  meanwhile), until the user drags the list or leaves it. No highlight:
-  the app has no such pattern. The 1.4.0 upgrade notice is the exception: its tap opens the
+  meanwhile), until the user scrolls the list (any scroll but the screen's
+  own, so a screen reader's too), taps "Show less" or leaves it. No
+  highlight: the app has no such pattern. The 1.4.0 upgrade notice is the exception: its tap opens the
   upgrade flow ("Upgrade flow" under Navigation). No
   relay to another engine and no unasked download (Max, 2026-11-18):
   TalkBack on Marmalade with no voice is silent until then.

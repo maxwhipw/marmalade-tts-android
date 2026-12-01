@@ -3,7 +3,6 @@ package app.marmalade.tts.ui.screen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +45,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -130,10 +130,10 @@ fun EnginesScreen(
      * An engine to show, by name: the one a notification tap offered (#300).
      * The list opens on On-device, "Show more" opens if it waits there, and
      * it is scrolled into view, again if the list reorders, until the user
-     * scrolls the list or leaves it.
+     * scrolls the list, taps "Show less" or leaves it.
      */
     focusEngine: String? = null,
-    /** The user has scrolled or left the list: [focusEngine] is done with. */
+    /** The user has scrolled, toggled or left the list: [focusEngine] is done with. */
     onFocusShown: () -> Unit = {},
     viewModel: EnginesViewModel = hiltViewModel(),
 ) {
@@ -220,24 +220,33 @@ fun EnginesScreen(
                 // changed recommendation back to the top, but not on a return
                 // from an engine's details, which keeps the reader's place.
                 val listState = rememberLazyListState()
+                // A notification's engine (#300), when the list holds it.
+                val focusPlace = focusEngine?.let { enginesListPlace(it, first, more) }
                 val recommended = recommendation.engines.joinToString(",")
                 var shownFor by rememberSaveable { mutableStateOf<String?>(null) }
                 LaunchedEffect(recommended) {
-                    if (focusEngine == null && shownFor != null && shownFor != recommended) listState.scrollToItem(0)
+                    if (focusPlace == null && shownFor != null && shownFor != recommended) listState.scrollToItem(0)
                     shownFor = recommended
                 }
-                // A notification's engine (#300): shown and scrolled to, again
+                // The notification's engine: shown and scrolled to, again
                 // whenever the list changes under it, until the user scrolls
-                // the list or leaves it.
+                // the list (a drag or a screen reader's scroll), taps "Show
+                // less", or leaves it.
                 val header = if (recommendation.unspoken.isNotEmpty()) 2 else 1
-                LaunchedEffect(focusEngine, first, more) {
-                    val place = focusEngine?.let { enginesListPlace(it, first, more) } ?: return@LaunchedEffect
+                var scrollingToFocus by remember { mutableStateOf(false) }
+                LaunchedEffect(focusPlace) {
+                    val place = focusPlace ?: return@LaunchedEffect
                     if (place.behindShowMore) showAll = true
-                    listState.animateScrollToItem(header + place.index)
+                    scrollingToFocus = true
+                    try {
+                        listState.animateScrollToItem(header + place.index)
+                    } finally {
+                        scrollingToFocus = false
+                    }
                 }
                 if (focusEngine != null) {
                     LaunchedEffect(listState) {
-                        listState.interactionSource.interactions.first { it is DragInteraction.Start }
+                        snapshotFlow { listState.isScrollInProgress && !scrollingToFocus }.first { it }
                         onFocusShown()
                     }
                     DisposableEffect(Unit) { onDispose { onFocusShown() } }
@@ -277,7 +286,10 @@ fun EnginesScreen(
                             ShowMoreEnginesButton(
                                 expanded = showAll,
                                 hidden = more.size,
-                                onToggle = { showAll = !showAll },
+                                onToggle = {
+                                    showAll = !showAll
+                                    if (focusEngine != null) onFocusShown()
+                                },
                                 modifier = Modifier
                                     .animateItem()
                                     .fillMaxWidth(),
