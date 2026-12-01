@@ -19,7 +19,8 @@ F-Droid) includes **espeak-ng**, compiled from source into
 did. espeak-ng is **GPL-3.0-or-later**, so the APK as a whole is
 distributed under the terms of the **GPL-3.0-or-later**. Every other piece
 of code and data in the APK is under a GPL-3.0-compatible license (MIT,
-BSD, Apache-2.0, MPL-2.0, or the Unicode license). The brand fonts are
+BSD, Apache-2.0, MPL-2.0, or the Unicode license; the voice latents and
+audition samples, CC0-1.0 or CC-BY-4.0). The brand fonts are
 OFL-1.1 and ride along as separate font files under their own terms. The
 Marmalade source files themselves remain MIT (see above).
 

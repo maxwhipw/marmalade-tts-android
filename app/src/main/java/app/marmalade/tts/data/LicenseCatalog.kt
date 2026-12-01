@@ -106,7 +106,8 @@ object LicenseCatalog {
             "so the app as distributed is a GPL combined work. Every other " +
             "piece of code and data in it is under a GPL-3.0-compatible " +
             "license (MIT, BSD, Apache-2.0, MPL-2.0, or the Unicode " +
-            "license), and the brand fonts are OFL-1.1. The MPL-2.0 part is " +
+            "license; the voice latents and audition samples, CC0-1.0 or " +
+            "CC-BY-4.0), and the brand fonts are OFL-1.1. The MPL-2.0 part is " +
             "Eigen, built into ONNX Runtime; its source is at " +
             "gitlab.com/libeigen/eigen. Engine bundles you download contain " +
             "models and pronunciation data, never executable code."
