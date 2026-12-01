@@ -220,7 +220,10 @@ pack is held back too (#307).
   voice that stands in for an alias that can't speak. A cloud alias is never
   picked this way. An alias set to detect the language whose own voice
   speaks the text's language keeps that voice; before, it switched to the
-  engine's default voice of the language.
+  engine's default voice of the language. English text on such an alias with
+  a non-English voice now reaches your English alias too. When this happens
+  for an alias that can't speak, the silent notice names the voice that
+  actually spoke, instead of saying the alias has no voice.
 - **Pocket voices are equally loud, and louder** (#228, #233, #285). Each
   voice used to keep the level of the recording it was made from, so
   switching voices could jump in volume by up to 17 dB, and a few loud

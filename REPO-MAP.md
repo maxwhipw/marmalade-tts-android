@@ -3266,13 +3266,19 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   the language's default voice, the pre-#314 answer); a different voice
   picked by name stays deliberate. It also keeps its own per-utterance rerouting, only for
   an auto-detect alias and only when its voice doesn't speak the detected
-  language (`resolveUtteranceLanguage`), with the reader's two steps: the
-  user's first on-device alias of that language that can speak
-  (`userAliasFor` → `VoiceForLanguage.aliasSpeaking`, #314: its voice,
-  speed × the client's rate, effect and pause; its offline fallback
-  dropped), else an installed voice (`VoiceForLanguage.installedVoiceFor`:
-  `TtsLocales.defaultVoiceFor`'s order, the language's preferred VITS pack,
-  then its own Pocket (#68), then the rest; #60). Never cloud.
+  language (`resolveUtteranceLanguage`; `ownVoiceSpeaks` reads the catalog
+  row and `emptyVoiceOf`, no file scan), with the reader's two steps: the
+  user's first on-device alias of that language that can speak, the primary
+  first, English included (`userAliasFor` → `VoiceForLanguage.aliasSpeaking`,
+  #314: its voice, speed × the client's rate, effect, pause and its own
+  language setting unless none or auto; its offline fallback dropped), else,
+  for non-English text only, an installed voice
+  (`VoiceForLanguage.installedVoiceFor`: `TtsLocales.defaultVoiceFor`'s
+  order, the language's preferred VITS pack, then its own Pocket (#68), then
+  the rest; #60). Never cloud. After either reroute the notices follow who
+  spoke (`withNoticesAfterReroute`, #314 review F2/F3): a stand-in's
+  `fellBack` names the new speaker, and an alias that couldn't speak and had
+  no stand-in gets the silent "spoke instead" instead of "has no voice".
   `request.voiceName` doesn't block it: Android fills it in from
   `onGetDefaultVoiceNameFor` for any client that calls `setLanguage`
   (emulator-verified), and a deliberate pick never carries "auto"
