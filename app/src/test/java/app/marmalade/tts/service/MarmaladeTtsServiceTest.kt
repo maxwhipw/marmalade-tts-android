@@ -826,6 +826,8 @@ class MarmaladeTtsServiceTest {
         val shade = org.robolectric.Shadows.shadowOf(ctx.getSystemService(android.app.NotificationManager::class.java))
         val german = "${PocketLanguages.GERMAN.engine}:${app.marmalade.tts.data.SharedVoices.forEngine(PocketLanguages.GERMAN.engine).first().key}"
         installPrimary(engine = PocketLanguages.GERMAN.engine, voiceId = german, phonemizationLanguage = null, fallbackTo = pocketFallback)
+        // Pocket German in the registry but not downloaded: it fails before any audio, as on a phone.
+        register(PocketEngine(ctx, fakeSettings, PocketLanguages.GERMAN.engine))
         fakeEngine.nextPcm = ShortArray(1024)
 
         service.onSynthesizeText(SynthesisRequest("hello", Bundle()), FakeSynthesisCallback())
