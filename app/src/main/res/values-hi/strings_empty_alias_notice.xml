@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The notification a system-TTS request posts when the alias it was routed
+    to has no working voice and nothing spoke in its place (#302B, Max
+    2026-11-30). service/SpeechNotices.kt. %1$s is the alias's name
+    ("Priya"). Its tap opens that alias in the editor.
+
+    DRAFT wording, in all 8 locales: Max signs off the English, then the
+    translations follow it.
+-->
+<resources>
+    <string name="empty_alias_notice_title">%1$s के पास कोई आवाज़ नहीं है</string>
+    <string name="empty_alias_notice_text">एक ऐप ने %1$s से बोलने को कहा। %1$s के लिए आवाज़ चुनने के लिए टैप करें।</string>
+</resources>

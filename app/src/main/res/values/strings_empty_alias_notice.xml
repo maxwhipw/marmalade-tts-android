@@ -1,15 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     The notification a system-TTS request posts when the alias it was routed
-    to has no working voice (#302B, Max 2026-11-30). service/SpeechNotices.kt.
-    %1$s is the alias's name ("Priya"). Its tap opens that alias in the
-    editor.
+    to has no working voice and nothing spoke in its place (#302B, Max
+    2026-11-30). service/SpeechNotices.kt. %1$s is the alias's name
+    ("Priya"). Its tap opens that alias in the editor.
 
-    DRAFT wording: Max signs it off, and only then does it go into the other
-    seven locales (until then MissingTranslation is waived for this file
-    only, as for strings_empty_voice.xml).
+    DRAFT wording, in all 8 locales: Max signs off the English, then the
+    translations follow it.
 -->
-<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+<resources>
     <string name="empty_alias_notice_title">%1$s has no voice</string>
     <string name="empty_alias_notice_text">An app asked %1$s to speak. Tap to pick a voice for %1$s.</string>
 </resources>
