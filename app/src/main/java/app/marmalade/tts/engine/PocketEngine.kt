@@ -854,7 +854,7 @@ open class PocketEngine(
             // #237: its tone fix, if it has one (a high shelf, before the limiter).
             val shelf = if (voiceEq) PocketVoiceEq.shelfFor(engineName, voiceName) else null
             Log.d(TAG, "request voice=$voiceName gain=${gainDb}dB" + (shelf?.let { " eq=highshelf ${it.freqHz}Hz ${it.gainDb}dB s=${it.slope}" } ?: ""))
-            val retaken = {
+            val retaken: suspend () -> Unit = {
                 check(releases == releasesAtStart) { "Pocket engine released mid-synthesis" }
                 noiseStd = temperature.noiseStd
                 turn.take()
@@ -985,7 +985,7 @@ open class PocketEngine(
      */
     private suspend fun streamChunks(
         render: LockedRender<SynthAudio>,
-        retaken: () -> Unit,
+        retaken: suspend () -> Unit,
         /** This render's turn at [horizon] ([HorizonTurns]). */
         turn: HorizonTurns.Turn,
         bundle: PocketBundle,
@@ -1158,12 +1158,19 @@ open class PocketEngine(
         suspend fun submit(job: DecodeJob) = if (worker != null) jobs.send(job) else decode(job)
         try {
             for ((idx, miniChunk) in miniChunks.withIndex()) {
-                if (idx > 0 && render.shouldHandOver) {
-                    // #309 H1: no ORT run of this render may be in flight while another caller holds the lock.
-                    chunksDecoded.first { it >= idx }
-                    Log.d(PERF_TAG, "pocket hand-over before chunk=$idx backedUp=${render.backedUp}")
-                    render.handOver()
-                    retaken()
+                if (idx > 0) {
+                    val backedUp = render.backedUp
+                    render.boundary(
+                        idle = {
+                            // #309 H1: no ORT run of this render may be in flight while another caller holds the lock.
+                            chunksDecoded.first { it >= idx }
+                            Log.d(PERF_TAG, "pocket hand-over before chunk=$idx backedUp=$backedUp")
+                        },
+                        retaken = {
+                            retaken()
+                            Log.d(PERF_TAG, "pocket retook the lock before chunk=$idx")
+                        },
+                    )
                 }
                 val chunkStartNs = System.nanoTime()
                 var slice = 0

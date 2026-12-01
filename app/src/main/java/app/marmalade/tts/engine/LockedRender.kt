@@ -156,11 +156,27 @@ internal class LockedRender<T>(
     val shouldHandOver: Boolean get() = backedUp || lock.wanted
 
     /**
+     * A boundary between two pieces, holding the lock. If [shouldHandOver]:
+     * waits for [idle] (until nothing of the render runs under the lock, e.g.
+     * its decoder has finished the piece), lets the lock go until the consumer
+     * has taken everything ([handOver]), and calls [retaken] once it has the
+     * lock back, to re-check what another caller may have changed meanwhile.
+     * Returns whether it handed the lock over.
+     */
+    suspend fun boundary(idle: suspend () -> Unit, retaken: suspend () -> Unit): Boolean {
+        if (!shouldHandOver) return false
+        idle()
+        handOver()
+        retaken()
+        return true
+    }
+
+    /**
      * Lets go of the lock until the consumer has taken everything put so far,
      * then takes it back. Call it only with nothing of this render running
      * under the lock.
      */
-    suspend fun handOver() {
+    private suspend fun handOver() {
         check(held) { "handOver without the lock" }
         held = false
         lock.unlock()
