@@ -287,6 +287,15 @@ object LicenseCatalog {
             copyright = listOf("Copyright 2001-2024 The Apache Software Foundation"),
         ),
         Component(
+            key = "commons-codec",
+            name = "Apache Commons Codec", role = "Rule tables carried by Commons Compress",
+            shipsIn = "APK",
+            licenseId = "Apache-2.0",
+            copyright = listOf("Copyright 2002-2024 The Apache Software Foundation"),
+            note = "Only its phonetic-matching rule tables ship, as Java resources; " +
+                "none of its code survives the release build's shrinking.",
+        ),
+        Component(
             key = "readability4j",
             name = "Readability4J", role = "Reader-mode article extraction",
             shipsIn = "APK",

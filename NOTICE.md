@@ -116,6 +116,7 @@ engines release v35 carry no voices, only each model's speaker projection.
 | Apache Commons Compress | Engine-bundle extraction | APK | Apache-2.0 |
 | Apache Commons IO | Stream helpers used by Commons Compress | APK | Apache-2.0 |
 | Apache Commons Lang | String helpers used by Commons Compress | APK | Apache-2.0 |
+| Apache Commons Codec | Phonetic-matching rule tables (`org/apache/commons/codec/language/`), Java resources of a Commons Compress dependency; no Commons Codec code survives R8 | APK | Apache-2.0 |
 | Readability4J | Reader-mode article extraction | APK | Apache-2.0 |
 | SLF4J API | Logging facade (dependency of Readability4J) | APK | MIT |
 | jsoup | HTML parser (reader mode) | APK | MIT |

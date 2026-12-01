@@ -4101,6 +4101,10 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   couldn't hear the patch in a blind listen, so it never shipped. Kitten's
   trainability and ~8 kHz band limit (#7, #8) are in
   `~/coding/scratch/kitten-trainable-k0/README.md`.
+- **R8 strips a dependency's classes but not its Java resources.** Whether a
+  library ships is a question for the release APK (`unzip -l`), not only the
+  mapping: commons-codec has no class in the mapping, yet its 128 rule-table
+  `.txt` files are in every APK, so it has licence entries (#307 L17).
 
 ## Where the docs live
 

@@ -223,6 +223,8 @@ Versions up to 1.3.x also offered these VITS voice packs, removed in #235:
 - **Apache Commons Compress** — Apache-2.0. Engine-bundle extraction.
 - **Apache Commons IO** and **Apache Commons Lang** — Apache-2.0. Helpers
   Commons Compress uses.
+- **Apache Commons Codec** — Apache-2.0. Its phonetic-matching rule tables
+  ride along with Commons Compress; none of its code ships.
 - **Readability4J** (dankito) — Apache-2.0. Pulls the article out of a
   shared web page for reader mode. It is a Kotlin port of **Mozilla's
   Readability.js** (© 2010 Arc90 Inc; © 2010-2026 Mozilla and
