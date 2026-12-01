@@ -63,6 +63,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
@@ -273,6 +274,15 @@ class MarmaladeTtsService : TextToSpeechService() {
      */
     @Volatile
     private var synthJob: Job? = null
+
+    /**
+     * The client stopped the request in progress (#305 L2). [onStop] can
+     * come while the request is still resolving its voice, before
+     * [synthJob] exists; the synthesis checks this once it has set
+     * [synthJob], so such a stop isn't lost. Reset as each request starts.
+     */
+    @Volatile
+    private var stopRequested = false
 
     /**
      * Whether the current request has handed the framework any audio yet —
@@ -584,6 +594,7 @@ class MarmaladeTtsService : TextToSpeechService() {
     // Widened to public so MarmaladeTtsServiceTest can exercise the
     // synthesis orchestration without subclassing the framework type.
     public override fun onSynthesizeText(request: SynthesisRequest, callback: SynthesisCallback) {
+        stopRequested = false
         val rawText = request.charSequenceText?.toString().orEmpty()
 
         // Voice negotiation. Order of precedence (most-specific wins):
@@ -678,28 +689,38 @@ class MarmaladeTtsService : TextToSpeechService() {
             // batched path, because ProsodyApplier shapes the whole PCM and
             // has no streaming form yet.
             val emotion = EmojiProsody.detect(rawText).emotion
-            // Marks this engine resident for the residency window — the
-            // system-TTS route has no in-app selection, so a synthesis is
-            // the only signal that this engine is the one in use.
-            residency.beginSynth(engineName)
             // The screen-reader grace warning (#266) reads this request's
             // job, which onStop cancels, to tell a heard warning from a
             // cut-off one, and the caller when it warns screen readers only.
             val caller = if (ScreenReaderGrace.WARN_ON_ANY_CALLER) null else resolveCallerPackage(request)
             runBlocking {
                 val job = coroutineContext[Job]!!
+                // Set before anything that can wait, so onStop can cancel it;
+                // a stop that came before it ([stopRequested]) cancels it here
+                // (#305 L2).
                 synthJob = job
+                if (stopRequested) job.cancel()
                 try {
-                    withContext(SpeechRequest(caller, job)) {
-                        if (emotion == Emotion.Neutral) {
-                            streamingSynthesis(callback, rawText, engineName, params, enabled, activeSampleRate)
-                        } else {
-                            batchedSynthesis(callback, rawText, engineName, params, enabled)
+                    ensureActive()
+                    // Marks this engine resident for the residency window — the
+                    // system-TTS route has no in-app selection, so a synthesis is
+                    // the only signal that this engine is the one in use. It
+                    // can wait while the engine is being released.
+                    residency.beginSynth(engineName)
+                    try {
+                        ensureActive()
+                        withContext(SpeechRequest(caller, job)) {
+                            if (emotion == Emotion.Neutral) {
+                                streamingSynthesis(callback, rawText, engineName, params, enabled, activeSampleRate)
+                            } else {
+                                batchedSynthesis(callback, rawText, engineName, params, enabled)
+                            }
                         }
+                    } finally {
+                        residency.endSynth(engineName)
                     }
                 } finally {
                     synthJob = null
-                    residency.endSynth(engineName)
                 }
             }
         } catch (e: CancellationException) {
@@ -961,6 +982,9 @@ class MarmaladeTtsService : TextToSpeechService() {
         // AR frame), so a long utterance stops burning CPU within ~one
         // chunk instead of running to completion.
         Log.d(TAG, "onStop: client requested stop")
+        // The flag first: a synthesis that sets synthJob after this read
+        // sees it (#305 L2).
+        stopRequested = true
         synthJob?.cancel()
     }
 

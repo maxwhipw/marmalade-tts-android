@@ -755,6 +755,61 @@ class MarmaladeTtsServiceTest {
         assertNull(params.emptyAlias)
     }
 
+    // -- #305 L2/L3: a stop before synthesis starts, a failure before the try --
+
+    /** #305 L2: a stop while the engine's residency is being set up (it can wait on a release) cancels the request. */
+    @Test
+    fun aStopDuringBeginSynthCancelsTheRequest() {
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        var stopped = false
+        setField(service, "residency", EngineResidency(
+            releasers = emptyMap(),
+            keepaliveMode = { KeepaliveMode.Off },
+            clock = { if (!stopped) { stopped = true; service.onStop() }; 0L },
+        ))
+        val callback = FakeSynthesisCallback()
+
+        service.onSynthesizeText(newRequestWithVoice("hello", ramone), callback)
+
+        assertTrue(stopped)
+        assertTrue(fakeEngine.calls.isEmpty())
+        assertTrue(callback.events.none { it is FakeSynthesisCallback.Event.AudioAvailable })
+        assertEquals(FakeSynthesisCallback.Event.Done, callback.events.last())
+    }
+
+    /** #305 L2: a stop while the request is still resolving its voice (before synthJob exists) cancels it too. */
+    @Test
+    fun aStopDuringVoiceResolutionCancelsTheRequest() {
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        installPocketPrimary()
+        var stopped = false
+        setField(service, "effectResolver", object : EffectResolver {
+            override suspend fun blocksFor(effectId: String?): List<EffectBlock> {
+                stopped = true
+                service.onStop()
+                return emptyList()
+            }
+        })
+        val callback = FakeSynthesisCallback()
+
+        service.onSynthesizeText(SynthesisRequest("hello", Bundle()), callback)
+
+        assertTrue(stopped)
+        assertTrue(fakeEngine.calls.isEmpty())
+        assertEquals(FakeSynthesisCallback.Event.Done, callback.events.last())
+    }
+
+    /** #305 L2: a stop of the last request doesn't cancel the next one. */
+    @Test
+    fun aStopOfTheLastRequestDoesNotCancelTheNext() {
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        service.onStop()
+
+        service.onSynthesizeText(newRequestWithVoice("hello", ramone), FakeSynthesisCallback())
+
+        assertEquals(1, fakeEngine.calls.size)
+    }
+
     // -- #302E: who stands in for an alias that can't speak ------------------
 
     /** A request from the routed app ([installRoutes]) in [language] (ISO-639-3, as the framework sends it). */
