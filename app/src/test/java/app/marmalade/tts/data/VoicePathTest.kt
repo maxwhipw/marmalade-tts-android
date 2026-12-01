@@ -168,4 +168,18 @@ class VoicePathTest {
             }
         }
     }
+
+    @Test
+    fun `a voice of an engine this build doesn't know has no known name, so an empty alias names nothing (#299)`() {
+        val unknown = resolver.resolve("piper-v1:en_US-amy-medium", "piper-v1")
+        assertEquals("En_US-amy-medium", unknown.voice)
+        assertFalse(unknown.nameKnown)
+        assertFalse(resolver.resolve("${VitsVoiceCatalog.ENGINE}:gone-pack", VitsVoiceCatalog.ENGINE).nameKnown)
+        // Retired and grace engines' voices still have their names.
+        val siwis = resolver.resolve(RetiredKokoro.voiceId("ff_siwis"), RetiredKokoro.voiceId("ff_siwis").substringBefore(':'))
+        assertEquals("Siwis", siwis.voice)
+        assertTrue(siwis.nameKnown)
+        assertTrue(resolver.resolve(RetiredKitten.voiceId("Bella"), RetiredKitten.ENGINE).nameKnown)
+        assertTrue(resolver.resolve(PocketLanguages.FRENCH.voiceId("estelle"), PocketLanguages.FRENCH.engine).nameKnown)
+    }
 }

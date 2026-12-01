@@ -256,8 +256,58 @@ class RetiredEnginesTest {
 
     /** What MarmaladeTtsApplication runs at start, on an install where [canSpeak] tells what's on disk. */
     private suspend fun start(aliases: FakeAliasDao, voices: MemoryVoiceDao, settings: FakeSettings, canSpeak: (String) -> Boolean) {
-        migrateRetiredVoices(resolveRetirements(movableRetirements, canSpeak), aliases, voices, settings, intended = movableRetiredVoices)
+        migrateRetiredVoices(resolveRetirements(movableRetirements, canSpeak), aliases, voices, settings, intended = movableRetiredVoices, canSpeak = canSpeak)
         promoteRetiredVoiceFallbacks(canSpeak, aliases, settings)
+        pruneRetiredVoiceOrigins(canSpeak, aliases, settings)
+    }
+
+    // -- #299: an empty alias's "was" names the voice the user had --
+
+    @Test
+    fun `an alias moved onto a voice the phone can't speak keeps the voice it had, the empty note's was (#299)`() = runTest {
+        val siwis = RetiredKokoro.voiceId("ff_siwis")
+        val estelle = RetiredKokoro.retirements.getValue(siwis).target
+        assertEquals(PocketLanguages.FRENCH.voiceId("estelle"), estelle)
+        val bella = RetiredKitten.voiceId("Bella")
+        val aliases = FakeAliasDao(listOf(alias("a1", siwis).copy(name = "Amélie"), alias("a2", bella).copy(name = "Book")))
+        val settings = FakeSettings(siwis)
+        // Pocket English is on the phone, French isn't: Bella's alias lands on Kathleen, who speaks.
+        val canSpeak = { id: String -> id.startsWith(PocketVoiceCatalog.ENGINE + ":") }
+
+        repeat(2) { start(aliases, MemoryVoiceDao(emptyList()), settings, canSpeak) }
+
+        val moved = aliases.getAll().first().associate { it.id to it.voiceId }
+        assertEquals(estelle, moved["a1"])
+        assertEquals(mapOf("a1" to RetiredVoiceOrigin("a1", siwis, estelle)), settings.retiredVoiceOrigins.first())
+        val origins = settings.retiredVoiceOrigins.first()
+        assertEquals(siwis, voiceTheAliasHad("a1", estelle, origins))
+        // An alias that landed on a voice it speaks, or has no record, names its own voice.
+        assertEquals(moved["a2"], voiceTheAliasHad("a2", moved.getValue("a2"), origins))
+        assertEquals(estelle, voiceTheAliasHad(null, estelle, origins))
+        // The 1.4.0 flow clears the card's record; this one stays.
+        settings.clearRetiredVoiceMoves()
+        start(aliases, MemoryVoiceDao(emptyList()), settings, canSpeak)
+        assertEquals(siwis, voiceTheAliasHad("a1", estelle, settings.retiredVoiceOrigins.first()))
+    }
+
+    @Test
+    fun `the record goes once the voice speaks, the alias has another voice, or is gone (#299)`() = runTest {
+        val siwis = RetiredKokoro.voiceId("ff_siwis")
+        val sara = RetiredKokoro.voiceId("if_sara")
+        val nicola = RetiredKokoro.voiceId("im_nicola")
+        val aliases = FakeAliasDao(listOf(alias("a1", siwis), alias("a2", sara), alias("a3", nicola)))
+        val settings = FakeSettings(siwis)
+        start(aliases, MemoryVoiceDao(emptyList()), settings) { false }
+        assertEquals(setOf("a1", "a2", "a3"), settings.retiredVoiceOrigins.first().keys)
+
+        // a1: French downloaded, so the user hears Estelle from now on.
+        // a2: the user picked another voice. a3: deleted.
+        val estelle = aliases.getAll().first().single { it.id == "a1" }.voiceId
+        aliases.upsert(aliases.getAll().first().single { it.id == "a2" }.copy(voiceId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID))
+        aliases.delete("a3")
+        start(aliases, MemoryVoiceDao(emptyList()), settings) { it == estelle }
+
+        assertEquals(emptyMap<String, RetiredVoiceOrigin>(), settings.retiredVoiceOrigins.first())
     }
 
     // -- #274: only the voices Max has cleared ship; a user on a held voice moves --

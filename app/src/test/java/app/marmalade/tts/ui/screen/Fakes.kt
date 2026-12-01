@@ -7,6 +7,7 @@ import app.marmalade.tts.audio.SpeechPlayer
 import app.marmalade.tts.data.BuiltinEffects
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.RetiredVoiceMove
+import app.marmalade.tts.data.RetiredVoiceOrigin
 import app.marmalade.tts.data.db.AppAliasMapping
 import app.marmalade.tts.data.db.AppAliasMappingDao
 import app.marmalade.tts.data.db.Effect
@@ -185,6 +186,15 @@ internal class FakeSettings(
     }
     override suspend fun clearRetiredVoiceMoves() {
         voiceMoves.value = emptyList()
+    }
+
+    val voiceOrigins = MutableStateFlow<Map<String, RetiredVoiceOrigin>>(emptyMap())
+    override val retiredVoiceOrigins: Flow<Map<String, RetiredVoiceOrigin>> = voiceOrigins
+    override suspend fun addRetiredVoiceOrigins(origins: List<RetiredVoiceOrigin>) {
+        voiceOrigins.value = RetiredVoiceOrigin.merge(voiceOrigins.value, origins)
+    }
+    override suspend fun forgetRetiredVoiceOrigins(aliasIds: Collection<String>) {
+        voiceOrigins.value = voiceOrigins.value - aliasIds.toSet()
     }
 
     // Primary alias pointer (nullable). Mirrors the prod field — null

@@ -160,6 +160,25 @@ class SettingsRepositoryTest {
         assertEquals(emptyList<RetiredVoiceMove>(), repo.retiredVoiceMoves.first())
     }
 
+    @Test
+    fun retiredVoiceOriginsKeepTheFirstVoiceAcrossMovesAndAreForgottenByAlias() = runTest {
+        val repo = newRepo()
+        assertEquals(emptyMap<String, RetiredVoiceOrigin>(), repo.retiredVoiceOrigins.first())
+        repo.addRetiredVoiceOrigins(listOf(RetiredVoiceOrigin("a1", "k:siwis", "p:estelle"), RetiredVoiceOrigin("a2", "k:sara", "p:paola")))
+        // A later move of a1 from where the first left it: a1 still had Siwis.
+        repo.addRetiredVoiceOrigins(listOf(RetiredVoiceOrigin("a1", "p:estelle", "p:juliette")))
+        // A start cut short and run again records the same move twice.
+        repo.addRetiredVoiceOrigins(listOf(RetiredVoiceOrigin("a2", "k:sara", "p:paola")))
+        assertEquals(
+            mapOf("a1" to RetiredVoiceOrigin("a1", "k:siwis", "p:juliette"), "a2" to RetiredVoiceOrigin("a2", "k:sara", "p:paola")),
+            repo.retiredVoiceOrigins.first(),
+        )
+        repo.forgetRetiredVoiceOrigins(listOf("a1"))
+        assertEquals(setOf("a2"), repo.retiredVoiceOrigins.first().keys)
+        repo.forgetRetiredVoiceOrigins(listOf("a2"))
+        assertEquals(emptyMap<String, RetiredVoiceOrigin>(), repo.retiredVoiceOrigins.first())
+    }
+
     private fun newRepo(): SettingsRepository = SettingsRepository(newDataStore())
 
     private fun newDataStore() = PreferenceDataStoreFactory.create(

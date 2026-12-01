@@ -14,6 +14,7 @@ import app.marmalade.tts.R
 import app.marmalade.tts.data.HiddenLanguages
 import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.install.AppUpgrade
+import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.EngineDescriptor
 import app.marmalade.tts.install.FirstVoice
 import app.marmalade.tts.ui.onboarding.formatBytes
@@ -50,6 +51,9 @@ object FirstVoiceNotification {
     /** The notification's tap: open the Engines tab, download nothing (#270). */
     const val ACTION_OPEN = "app.marmalade.tts.action.FIRST_VOICE_OPEN"
 
+    /** The engine the notification offers ([EngineDescriptor.name]): the Engines tab shows it (#300). */
+    const val EXTRA_ENGINE = "app.marmalade.tts.extra.ENGINE"
+
     /** A start through [ENTRY] from the 1.4.0 upgrade notice: open the upgrade intro (#268). */
     const val EXTRA_OPEN_INTRO = "app.marmalade.tts.extra.OPEN_UPGRADE_INTRO"
 
@@ -62,6 +66,15 @@ object FirstVoiceNotification {
     /** Whether a start of MainActivity is the notification's tap ([ACTION_OPEN] through [ENTRY]): open Engines. */
     fun opensEngines(context: Context, intent: Intent?): Boolean =
         intent?.component == ComponentName(context, ENTRY) && intent.action == ACTION_OPEN
+
+    /**
+     * The engine a tap on the notification offered, for the Engines tab to
+     * show (#300); null when [intent] isn't the tap ([opensEngines]) or names
+     * no engine of the catalog (a notification an older version posted).
+     */
+    fun engineToShow(context: Context, intent: Intent?): String? =
+        intent?.takeIf { opensEngines(context, it) }?.getStringExtra(EXTRA_ENGINE)
+            ?.takeIf { EngineCatalog.byName(it) != null }
 
     /** Whether a start of MainActivity is the upgrade notice's tap: only through [ENTRY] (#268). */
     fun opensIntro(context: Context, intent: Intent?): Boolean =
@@ -194,6 +207,7 @@ object FirstVoiceNotification {
             context,
             0,
             Intent(ACTION_OPEN).setClassName(context, ENTRY)
+                .putExtra(EXTRA_ENGINE, engine.name)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )

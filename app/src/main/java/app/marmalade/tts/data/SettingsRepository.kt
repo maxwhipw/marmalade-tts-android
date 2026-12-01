@@ -390,6 +390,33 @@ open class SettingsRepository internal constructor(
     }
 
     /**
+     * The voices start-up moved aliases off onto ones the install couldn't
+     * speak (#299), by alias id ([RetiredVoiceOrigin]). Nothing clears it
+     * but [forgetRetiredVoiceOrigins].
+     */
+    open val retiredVoiceOrigins: Flow<Map<String, RetiredVoiceOrigin>> = dataStore.data.map { prefs ->
+        RetiredVoiceOrigin.decode(prefs[KEY_RETIRED_VOICE_ORIGINS]).associateBy { it.aliasId }
+    }
+
+    /** Record [origins], one per alias ([RetiredVoiceOrigin.merge]). */
+    open suspend fun addRetiredVoiceOrigins(origins: List<RetiredVoiceOrigin>) {
+        if (origins.isEmpty()) return
+        dataStore.edit { prefs ->
+            val stored = RetiredVoiceOrigin.decode(prefs[KEY_RETIRED_VOICE_ORIGINS]).associateBy { it.aliasId }
+            prefs[KEY_RETIRED_VOICE_ORIGINS] = RetiredVoiceOrigin.encode(RetiredVoiceOrigin.merge(stored, origins).values)
+        }
+    }
+
+    /** Drop the [retiredVoiceOrigins] of [aliasIds]. */
+    open suspend fun forgetRetiredVoiceOrigins(aliasIds: Collection<String>) {
+        dataStore.edit { prefs ->
+            val kept = RetiredVoiceOrigin.decode(prefs[KEY_RETIRED_VOICE_ORIGINS]).filter { it.aliasId !in aliasIds }
+            if (kept.isEmpty()) prefs.remove(KEY_RETIRED_VOICE_ORIGINS)
+            else prefs[KEY_RETIRED_VOICE_ORIGINS] = RetiredVoiceOrigin.encode(kept)
+        }
+    }
+
+    /**
      * The set of enabled text-preprocessing rule names for [engineName].
      *
      * Stored as a comma-separated string under
@@ -846,6 +873,10 @@ open class SettingsRepository internal constructor(
 
         // Moves on a fallback, waiting for their intended voice (#171), same encoding.
         private val KEY_RETIRED_VOICE_PENDING = stringPreferencesKey("retired_voice_pending")
+
+        // The voice each alias had before a move onto a voice the install
+        // couldn't speak (#299), RetiredVoiceOrigin.encode.
+        private val KEY_RETIRED_VOICE_ORIGINS = stringPreferencesKey("retired_voice_origins")
 
         // Show the legacy sherpa engines in the engine lists. Absent ⇒
         // BuildConfig.DEBUG (shown in debug, hidden in release). v0.3.0-alpha.10.Z.

@@ -16,7 +16,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -34,6 +33,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.marmalade.tts.R
 import app.marmalade.tts.install.EngineCatalog
+import app.marmalade.tts.ui.components.MarmaladeListItem
 import app.marmalade.tts.ui.theme.depth
 
 // -----------------------------------------------------------------------------
@@ -120,7 +120,7 @@ private fun DeveloperEnginesSection(
 ) {
     SectionHeader(stringResource(R.string.settings_developer))
 
-    ListItem(
+    MarmaladeListItem(
         modifier = Modifier.toggleable(
             value = checked,
             role = Role.Switch,
@@ -149,7 +149,7 @@ private fun DeveloperEnginesSection(
 private fun BenchmarkSection(onClick: () -> Unit) {
     SectionHeader(stringResource(R.string.settings_debug))
 
-    ListItem(
+    MarmaladeListItem(
         modifier = Modifier.clickable(onClick = onClick),
         headlineContent = { Text(stringResource(R.string.settings_benchmark)) },
         supportingContent = {

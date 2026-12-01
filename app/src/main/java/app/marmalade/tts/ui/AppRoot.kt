@@ -333,6 +333,13 @@ data class ReaderRequest(
 }
 
 /**
+ * A tap on the first-voice or engine-missing notification (#270): open the
+ * Engines tab, with [engine] (an [app.marmalade.tts.install.EngineDescriptor]
+ * name) shown when the notification offered one (#300).
+ */
+data class OpenEnginesRequest(val engine: String?)
+
+/**
  * Top-level navigation root. Gates on onboarding state, then renders the
  * main app shell — a Scaffold with a bottom NavigationBar and a NavHost.
  *
@@ -347,15 +354,15 @@ data class ReaderRequest(
  * arrives before onboarding finishes stays pending (MainActivity saves it
  * across recreation) — the navigation happens on the first composition that
  * has a nav graph. [openEnginesRequest] (a tap on the first-voice
- * notification, #270) opens the Engines tab the same way;
- * [onOpenEnginesConsumed] clears it.
+ * notification, #270) opens the Engines tab the same way, showing the
+ * engine it offered (#300); [onOpenEnginesConsumed] clears it.
  */
 @Composable
 fun AppRoot(
     viewModel: AppRootViewModel = viewModel(),
     readerRequest: ReaderRequest? = null,
     onReaderRequestConsumed: () -> Unit = {},
-    openEnginesRequest: Boolean = false,
+    openEnginesRequest: OpenEnginesRequest? = null,
     onOpenEnginesConsumed: () -> Unit = {},
     /** The 1.4.0 upgrade notice was tapped (#268); [onUpgradeIntroRequestConsumed] clears it. */
     upgradeIntroRequested: Boolean = false,
@@ -376,6 +383,8 @@ fun AppRoot(
     var openEngines by rememberSaveable { mutableStateOf(false) }
     // The upgrade flow's "Update completed" → Next (#268): open on the alias list.
     var openAliases by rememberSaveable { mutableStateOf(false) }
+    // The engine a notification tap offered, until Engines has shown it (#300).
+    var enginesFocus by rememberSaveable { mutableStateOf<String?>(null) }
     if (upgradeFlow) {
         // Over everything, onboarding included: its setup runs inside (upgrader mode).
         UpgradeFlow(onFinished = {
@@ -398,9 +407,11 @@ fun AppRoot(
         openEngines = false
     }
 
-    // A tap on the first-voice notification itself (#270): the engine it offers is on Engines.
+    // A tap on the first-voice notification itself (#270): the engine it
+    // offers is on Engines, shown even when it waits behind "Show more" (#300).
     LaunchedEffect(openEnginesRequest) {
-        if (!openEnginesRequest) return@LaunchedEffect
+        val request = openEnginesRequest ?: return@LaunchedEffect
+        enginesFocus = request.engine
         navController.navigateToTab(Routes.Engines)
         onOpenEnginesConsumed()
     }
@@ -628,6 +639,8 @@ fun AppRoot(
                         navController.navigate(Routes.engineDetail(engine.name))
                     },
                     onChangeLanguages = { navController.navigate(Routes.Languages) },
+                    focusEngine = enginesFocus,
+                    onFocusShown = { enginesFocus = null },
                 )
             }
             composable(Routes.Languages) {

@@ -6,6 +6,8 @@ import app.marmalade.tts.data.EmptyVoice
 import app.marmalade.tts.data.EmptyVoiceCheck
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.RetiredKokoro
+import app.marmalade.tts.data.RetiredVoiceOrigin
 import app.marmalade.tts.data.SentencePause
 import app.marmalade.tts.data.VoiceLatencySource
 import app.marmalade.tts.data.VoicePathResolver
@@ -1383,6 +1385,26 @@ class AliasViewModelTest {
         settings.clearEngineRtf(PocketVoiceCatalog.ENGINE)
 
         assertFalse(vm.showSpeedWarning.first())
+    }
+
+    @Test
+    fun `an empty alias's was names the voice it had, not a replacement it never heard, and nothing for an unknown voice (#299)`() = runTest {
+        val vm = newViewModel()
+        val siwis = RetiredKokoro.voiceId("ff_siwis")
+        val estelle = PocketLanguages.FRENCH.voiceId("estelle")
+        val origins = mapOf("a1" to RetiredVoiceOrigin("a1", siwis, estelle))
+        assertEquals("Siwis", vm.wasVoiceName("a1", estelle, origins))
+        // The editor's alias id is null for a new alias, and another alias has no record.
+        assertEquals("Estelle", vm.wasVoiceName(null, estelle, origins))
+        assertEquals("Estelle", vm.wasVoiceName("a2", estelle, origins))
+        // A record for a voice the alias no longer has says nothing.
+        assertEquals("Alba", vm.wasVoiceName("a1", PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, origins))
+        // A hidden language's Kokoro voice stays on the alias (#264): its own name.
+        assertEquals("Alpha", vm.wasVoiceName("a3", RetiredKokoro.voiceId("hf_alpha"), origins))
+        // A voice this build has no name for: no "was" line rather than a tidied id.
+        assertNull(vm.wasVoiceName("a4", "piper-v1:en_US-amy-medium", origins))
+        // Before the record is read: no line, rather than "was Estelle" for a moment.
+        assertNull(vm.wasVoiceName("a1", estelle, null))
     }
 
     private fun newViewModel(

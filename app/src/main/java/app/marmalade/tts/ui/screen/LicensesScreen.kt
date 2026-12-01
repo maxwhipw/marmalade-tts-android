@@ -23,7 +23,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -39,6 +38,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import app.marmalade.tts.R
 import app.marmalade.tts.data.LicenseCatalog
+import app.marmalade.tts.ui.components.MarmaladeListItem
 import app.marmalade.tts.ui.theme.depth
 
 // -----------------------------------------------------------------------------
@@ -151,7 +151,7 @@ private fun PostureSection(onOpenSource: () -> Unit) {
         style = MaterialTheme.typography.bodyMedium,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
     )
-    ListItem(
+    MarmaladeListItem(
         modifier = Modifier.clickable(onClick = onOpenSource),
         headlineContent = { Text(LicenseCatalog.POSTURE.CORRESPONDING_SOURCE_LABEL) },
         supportingContent = { Text(LicenseCatalog.POSTURE.CORRESPONDING_SOURCE_URL) },
@@ -173,7 +173,7 @@ private fun ComponentRow(
     component: LicenseCatalog.Component,
     onClick: () -> Unit,
 ) {
-    ListItem(
+    MarmaladeListItem(
         modifier = Modifier.clickable(onClick = onClick),
         headlineContent = { Text(component.name) },
         supportingContent = {

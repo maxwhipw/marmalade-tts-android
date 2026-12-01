@@ -772,7 +772,14 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   non-exported alias `app.marmalade.tts.FirstVoiceEntry` (the reader's #128
   pattern), which opens the Engines tab (`AppRoot`'s `openEnginesRequest`)
   and downloads nothing (#270: Max's RC started Pocket's download when he
-  tapped it). The 1.4.0 upgrade notice is the exception: its tap opens the
+  tapped it). The tap carries the offered engine (`EXTRA_ENGINE`, read by
+  `FirstVoiceNotification.engineToShow`, catalog engines only) and Engines
+  shows it (#300, `EnginesScreen(focusEngine)`): On-device, "Show more"
+  opened if it waits there (`enginesListPlace`), scrolled to, again if the
+  list reorders (the recommendation's back-to-top scroll is skipped
+  meanwhile), until the user scrolls the list (any scroll but the screen's
+  own, so a screen reader's too), taps "Show less" or leaves it. No
+  highlight: the app has no such pattern. The 1.4.0 upgrade notice is the exception: its tap opens the
   upgrade flow ("Upgrade flow" under Navigation). No
   relay to another engine and no unasked download (Max, 2026-11-18):
   TalkBack on Marmalade with no voice is silent until then.
@@ -1029,6 +1036,22 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   default voice name it is given, so every `advertisableVoices` row passes
   `emptyVoiceOf` (`MarmaladeTtsServiceTest` "everyListedVoiceLoads_*", per
   install state; Small Pocket is listed per voice like the other Pockets).
+  **The note's "was" names the voice the user had** (#299): the card's
+  "No voice · was …" and the editor's line under "No voice" come from
+  `AliasViewModel.wasVoiceName`. A start-up move onto a voice the install
+  can't speak (a Kokoro Siwis alias onto Pocket French's Estelle, French not
+  downloaded) leaves a `RetiredVoiceOrigin` (alias id → the voice it had),
+  written by `migrateRetiredVoices(canSpeak = …)` into
+  `SettingsRepository.retiredVoiceOrigins`, apart from the card's
+  `retiredVoiceMoves` that the 1.4.0 flow clears; `voiceTheAliasHad` picks
+  it while the alias still has that target, and `pruneRetiredVoiceOrigins`
+  drops it at start once the target speaks, the voice changed or the alias
+  is gone. A second move keeps the first voice (`RetiredVoiceOrigin.merge`).
+  A hidden language's Kokoro voice stays on its alias (#264), so it names
+  itself. No "was" when `VoicePath.nameKnown` is false (an engine the build
+  doesn't know, a VITS pack it no longer ships: the tidied key would be a raw
+  id), nor before the record has been read. A known record is only pruned at
+  start: French downloaded and deleted in one session still says "was Siwis".
   Not changed yet (Max's open calls on #294, conflicts A and B):
   `MarmaladeTtsService.speakingAlias` would skip an empty per-app alias for
   the primary and an empty primary for the installed default voice; it is off
@@ -3424,7 +3447,7 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   - `ui/components/Surfaces.kt` — the parts screens use: `MarmaladeCard`
     (card fill, hairline, soft shadow, animated toast wash when `selected`;
     never an accent border), `MarmaladeSheet` (use for every bottom sheet; a
-    `ListItem` inside needs a transparent container or it paints the page
+    list row inside needs a transparent container or it paints the page
     colour over the sheet), `MarmaladeMenu` (an `ExposedDropdownMenu` can't
     use it: dress it the same by hand), `chevronAngle`, `WorkingDots` (Max
     rejected spinning rings; it carries the old indicator's "in progress"
@@ -3438,6 +3461,10 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   - Round-2 picks (Max, 2026-10-16): a ticked engine card in light mode
     takes a faint toast wash (`LIGHT_TICK_WASH` in
     `ui/onboarding/OnboardingScreen.kt`); stepped sliders show no marks.
+- `ui/components/MarmaladeListItem.kt` (#298) — every list row: Material's
+  `ListItem` measured narrower than its padding and icons crashes (Known
+  quirks, "A list row at width 0"); `ListItemWidthGuardTest` fails on a bare
+  `ListItem(` anywhere in `src/main`.
 - `ui/components/SliderMarks.kt` (#84) — `SteppedSliderTrack`, the track of
   every stepped slider (`SpeedSlider`, the alias editor's pause between sentences):
   Material's dot per detent read as a dotted line, so it draws no marks
@@ -3518,6 +3545,19 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   Marmalade code.
 
 ## Known quirks / recent gotchas
+
+- **A list row at width 0 crashes Material 3 1.3.1's `ListItem`** (#298).
+  It takes its padding and leading/trailing widths off the width it gets
+  without stopping at zero, so its supporting text gets a negative width and
+  every `Text`'s `graphicsLayer` throws "maxWidth(-189) must be >= than
+  minWidth(0)" from `minIntrinsicHeight`. Settings hit it once on the 6a
+  as dark mode came on (a chevron row's 72 dp is exactly 189 px there, so the
+  row was measured at width 0 for a frame). M3 1.4 clamps at zero, but the
+  Compose versions are frozen with the build inputs, so every row goes
+  through `MarmaladeListItem`, which never lets the row be measured
+  narrower than 120 dp. Testing a width in Robolectric: the root is measured
+  at a fixed width, so `Modifier.width(0.dp)` is stretched to it; use
+  `requiredWidth`.
 
 - **Testing with TalkBack on: no `uiautomator`, real gestures only** (#281).
   Every `uiautomator dump` (adb-nav's `dump`, `tap-text`, `wait-for`)

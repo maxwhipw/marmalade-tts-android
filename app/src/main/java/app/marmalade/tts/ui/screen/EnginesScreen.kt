@@ -38,12 +38,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,6 +78,7 @@ import app.marmalade.tts.ui.components.ShowMoreEnginesButton
 import app.marmalade.tts.ui.components.UnspokenLanguagesNote
 import app.marmalade.tts.ui.components.recommendedLabel
 import app.marmalade.tts.ui.onboarding.formatBytes
+import kotlinx.coroutines.flow.first
 
 // -----------------------------------------------------------------------------
 // Data flow
@@ -123,6 +126,15 @@ import app.marmalade.tts.ui.onboarding.formatBytes
 fun EnginesScreen(
     onEngineSettings: (EngineDescriptor) -> Unit,
     onChangeLanguages: () -> Unit,
+    /**
+     * An engine to show, by name: the one a notification tap offered (#300).
+     * The list opens on On-device, "Show more" opens if it waits there, and
+     * it is scrolled into view, again if the list reorders, until the user
+     * scrolls the list, taps "Show less" or leaves it.
+     */
+    focusEngine: String? = null,
+    /** The user has scrolled, toggled or left the list: [focusEngine] is done with. */
+    onFocusShown: () -> Unit = {},
     viewModel: EnginesViewModel = hiltViewModel(),
 ) {
     val engines by viewModel.engines.collectAsStateWithLifecycle()
@@ -150,6 +162,8 @@ fun EnginesScreen(
     // more" for everyone (Max, 2026-11-07), with the developer engines in
     // developer mode.
     var showAll by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(focusEngine) { if (focusEngine != null) showCloud = false }
 
     // Verify install state once when the screen is composed — covers the
     // case where the user installed engines in onboarding and is now
@@ -206,11 +220,36 @@ fun EnginesScreen(
                 // changed recommendation back to the top, but not on a return
                 // from an engine's details, which keeps the reader's place.
                 val listState = rememberLazyListState()
+                // A notification's engine (#300), when the list holds it.
+                val focusPlace = focusEngine?.let { enginesListPlace(it, first, more) }
                 val recommended = recommendation.engines.joinToString(",")
                 var shownFor by rememberSaveable { mutableStateOf<String?>(null) }
                 LaunchedEffect(recommended) {
-                    if (shownFor != null && shownFor != recommended) listState.scrollToItem(0)
+                    if (focusPlace == null && shownFor != null && shownFor != recommended) listState.scrollToItem(0)
                     shownFor = recommended
+                }
+                // The notification's engine: shown and scrolled to, again
+                // whenever the list changes under it, until the user scrolls
+                // the list (a drag or a screen reader's scroll), taps "Show
+                // less", or leaves it.
+                val header = if (recommendation.unspoken.isNotEmpty()) 2 else 1
+                var scrollingToFocus by remember { mutableStateOf(false) }
+                LaunchedEffect(focusPlace) {
+                    val place = focusPlace ?: return@LaunchedEffect
+                    if (place.behindShowMore) showAll = true
+                    scrollingToFocus = true
+                    try {
+                        listState.animateScrollToItem(header + place.index)
+                    } finally {
+                        scrollingToFocus = false
+                    }
+                }
+                if (focusEngine != null) {
+                    LaunchedEffect(listState) {
+                        snapshotFlow { listState.isScrollInProgress && !scrollingToFocus }.first { it }
+                        onFocusShown()
+                    }
+                    DisposableEffect(Unit) { onDispose { onFocusShown() } }
                 }
                 LazyColumn(
                     state = listState,
@@ -247,7 +286,10 @@ fun EnginesScreen(
                             ShowMoreEnginesButton(
                                 expanded = showAll,
                                 hidden = more.size,
-                                onToggle = { showAll = !showAll },
+                                onToggle = {
+                                    showAll = !showAll
+                                    if (focusEngine != null) onFocusShown()
+                                },
                                 modifier = Modifier
                                     .animateItem()
                                     .fillMaxWidth(),
@@ -781,4 +823,20 @@ private fun UninstallConfirmDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.engines_cancel)) }
         },
     )
+}
+
+/**
+ * Where [name] sits on the Engines list (#300): its [index] among the cards
+ * once "Show more" is open, and whether it waits behind it
+ * ([behindShowMore]). Null when the list doesn't hold it.
+ */
+internal data class EnginesListPlace(val index: Int, val behindShowMore: Boolean)
+
+internal fun enginesListPlace(
+    name: String,
+    first: List<EngineDescriptor>,
+    more: List<EngineDescriptor>,
+): EnginesListPlace? {
+    val index = (first + more).indexOfFirst { it.name == name }
+    return if (index < 0) null else EnginesListPlace(index, behindShowMore = index >= first.size)
 }

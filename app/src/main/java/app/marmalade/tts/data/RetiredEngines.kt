@@ -221,7 +221,9 @@ internal fun isRetiredOnDisk(
  * go, so nothing offers them. What moved is added to
  * [SettingsRepository.retiredVoiceMoves] for a one-time notice (#160), with
  * the voice chosen for it ([intended], a [Retirement.target]) when the
- * install could only take a fallback.
+ * install could only take a fallback. An alias moved onto a voice
+ * [canSpeak] says the install can't speak keeps a [RetiredVoiceOrigin]
+ * (#299), so its empty note names the voice it had.
  * Idempotent (a second run finds nothing to move) and a no-op for an empty
  * [retired].
  */
@@ -231,6 +233,7 @@ internal suspend fun migrateRetiredVoices(
     voices: VoiceMetaDao,
     settings: SettingsRepository,
     intended: Map<String, String> = emptyMap(),
+    canSpeak: (voiceId: String) -> Boolean = { true },
 ) {
     if (retired.isEmpty()) return
     fun move(alias: String?, from: String, to: String) =
@@ -245,6 +248,11 @@ internal suspend fun migrateRetiredVoices(
     // one cut short before them only records the same moves again, which
     // addRetiredVoiceMoves drops.
     settings.addRetiredVoiceMoves(moved)
+    settings.addRetiredVoiceOrigins(
+        all.mapNotNull { alias ->
+            retired[alias.voiceId]?.takeIf { !canSpeak(it) }?.let { RetiredVoiceOrigin(alias.id, alias.voiceId, it) }
+        },
+    )
     // Only what this install holds: the map has hundreds of ids since #259,
     // and a write per id on every start would be a write per id for nothing.
     val used = all.mapTo(HashSet()) { it.voiceId }
@@ -380,4 +388,67 @@ data class RetiredVoiceMove(
                 RetiredVoiceMove(fields[0].ifEmpty { null }, fields[1], fields[2], fields.getOrNull(3))
             }
     }
+}
+
+/**
+ * The voice an alias had before start-up moved it, retirement by
+ * retirement, onto [to], a voice this install couldn't speak (#299): the
+ * user never heard [to], so the alias's empty note says "was" [from]
+ * ([voiceTheAliasHad]), not "was" [to]. Kept apart from
+ * [SettingsRepository.retiredVoiceMoves], which the voices-changed card and
+ * the 1.4.0 upgrade flow clear, so it outlives them. Recorded by
+ * [migrateRetiredVoices], dropped by [pruneRetiredVoiceOrigins].
+ */
+data class RetiredVoiceOrigin(val aliasId: String, val from: String, val to: String) {
+    internal companion object {
+        // RetiredVoiceMove's separators: no alias id or voice id contains them.
+        private const val RECORD = '\u001E'
+        private const val FIELD = '\u001F'
+
+        fun encode(origins: Collection<RetiredVoiceOrigin>): String =
+            origins.joinToString(RECORD.toString()) { listOf(it.aliasId, it.from, it.to).joinToString(FIELD.toString()) }
+
+        fun decode(stored: String?): List<RetiredVoiceOrigin> =
+            stored.orEmpty().split(RECORD).mapNotNull { record ->
+                record.split(FIELD).takeIf { it.size == 3 }?.let { RetiredVoiceOrigin(it[0], it[1], it[2]) }
+            }
+
+        /**
+         * [stored] (by alias id) with [origins] recorded, one per alias. A
+         * second move of the same alias keeps the first voice: moved A → B,
+         * then B → C, it had A.
+         */
+        fun merge(stored: Map<String, RetiredVoiceOrigin>, origins: List<RetiredVoiceOrigin>): Map<String, RetiredVoiceOrigin> =
+            origins.fold(stored) { acc, origin ->
+                val earlier = acc[origin.aliasId]?.takeIf { it.to == origin.from }
+                acc + (origin.aliasId to (earlier?.let { origin.copy(from = it.from) } ?: origin))
+            }
+    }
+}
+
+/**
+ * The voice alias [aliasId] had when its voice is [voiceId] (#299): the one
+ * start-up moved it off when that move landed on a voice the install
+ * couldn't speak ([RetiredVoiceOrigin]), else [voiceId] itself. What the
+ * empty note's "was" line names.
+ */
+fun voiceTheAliasHad(aliasId: String?, voiceId: String, origins: Map<String, RetiredVoiceOrigin>): String =
+    origins[aliasId]?.takeIf { it.to == voiceId }?.from ?: voiceId
+
+/**
+ * Forget the [RetiredVoiceOrigin]s that no longer say anything (#299): the
+ * alias is gone, or now has another voice, or its voice can speak, so the
+ * user has heard it and an empty note later rightly names it. Runs every
+ * start, after the moves.
+ */
+internal suspend fun pruneRetiredVoiceOrigins(
+    canSpeak: (voiceId: String) -> Boolean,
+    aliases: VoiceAliasDao,
+    settings: SettingsRepository,
+) {
+    val origins = settings.retiredVoiceOrigins.first()
+    if (origins.isEmpty()) return
+    val voiceOf = aliases.getAll().first().associate { it.id to it.voiceId }
+    val stale = origins.values.filter { voiceOf[it.aliasId] != it.to || canSpeak(it.to) }
+    if (stale.isNotEmpty()) settings.forgetRetiredVoiceOrigins(stale.map { it.aliasId })
 }

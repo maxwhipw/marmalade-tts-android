@@ -174,6 +174,7 @@ fun AliasScreen(
     val previewState by viewModel.previewState.collectAsStateWithLifecycle()
     val emptyVoices by viewModel.emptyVoices.collectAsStateWithLifecycle()
     val editorVoice by viewModel.editorVoice.collectAsStateWithLifecycle()
+    val retiredVoiceOrigins by viewModel.retiredVoiceOrigins.collectAsStateWithLifecycle()
 
     val mappings by routingViewModel.mappings.collectAsStateWithLifecycle()
     val installedApps by routingViewModel.installedApps.collectAsStateWithLifecycle()
@@ -331,6 +332,7 @@ fun AliasScreen(
                                 routingViewModel.openSheet(alias.id, alias.name, removeOnly = alias.id in emptyVoices)
                             },
                             empty = emptyVoices[alias.id],
+                            wasVoice = viewModel.wasVoiceName(alias.id, alias.voiceId, retiredVoiceOrigins),
                             onPickVoice = {
                                 viewModel.openEditor(alias)
                                 viewModel.openVoicePicker()
@@ -348,6 +350,8 @@ fun AliasScreen(
         AliasEditorSheet(
             state = editorState,
             empty = editorVoice.empty,
+            wasVoice = editorState.voiceId.takeIf { it.isNotBlank() }
+                ?.let { viewModel.wasVoiceName(editorState.editingId, it, retiredVoiceOrigins) },
             voicePath = editorState.voiceId.takeIf { it.isNotBlank() }
                 ?.let { viewModel.voicePathFor(it, editorState.engine) },
             effects = effects,
@@ -487,13 +491,15 @@ private fun AliasCard(
     onOpenRouting: () -> Unit,
     modifier: Modifier = Modifier,
     empty: EmptyVoice? = null,
+    /** The voice an empty alias had, for "was …"; null leaves that out (#299). */
+    wasVoice: String? = null,
     onPickVoice: () -> Unit = {},
     onRemove: (() -> Unit)? = null,
 ) {
     // An alias that can't speak (#294) gets an edge in the note's ink.
     val edge = empty?.let { BorderStroke(1.5.dp, emptyNoteColors().ink) }
     val body: @Composable ColumnScope.() -> Unit = {
-        AliasCardBody(alias, isPrimary, effectName, voicePath, routedApps, onOpenRouting, empty, onPickVoice, onRemove)
+        AliasCardBody(alias, isPrimary, effectName, voicePath, routedApps, onOpenRouting, empty, wasVoice, onPickVoice, onRemove)
     }
     // Dark mode gets the lab's card (hairline, soft shadow); light mode keeps
     // the plain Material card it had, by Max's pick in the #83 lab (G).
@@ -514,6 +520,7 @@ private fun AliasCardBody(
     routedApps: List<AppAliasMapping>,
     onOpenRouting: () -> Unit,
     empty: EmptyVoice?,
+    wasVoice: String?,
     onPickVoice: () -> Unit,
     onRemove: (() -> Unit)?,
 ) {
@@ -546,11 +553,11 @@ private fun AliasCardBody(
                 if (isPrimary) PrimaryPill()
             }
             Text(
-                text = if (empty == null) {
-                    voicePath.summary
-                } else {
-                    stringResource(R.string.alias_empty_no_voice) + " · " +
-                        stringResource(R.string.alias_empty_was, voicePath.voice)
+                text = when {
+                    empty == null -> voicePath.summary
+                    wasVoice == null -> stringResource(R.string.alias_empty_no_voice)
+                    else -> stringResource(R.string.alias_empty_no_voice) + " · " +
+                        stringResource(R.string.alias_empty_was, wasVoice)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -822,6 +829,8 @@ private fun AliasEditorSheet(
     state: EditorState,
     /** Why the selected voice can't speak (#294), or null. */
     empty: EmptyVoice?,
+    /** The voice the alias had, for "was …" under an empty voice (#299). */
+    wasVoice: String?,
     voicePath: VoicePath?,
     effects: List<Effect>,
     canDelete: Boolean,
@@ -920,6 +929,7 @@ private fun AliasEditorSheet(
             VoiceRowField(
                 path = voicePath,
                 empty = empty != null,
+                wasVoice = wasVoice,
                 isError = state.error is SaveError.MissingVoice,
                 onClick = onOpenVoicePicker,
             )
@@ -1128,6 +1138,8 @@ private fun VoiceRowField(
     onClick: () -> Unit,
     /** The voice can't speak (#294): "No voice", with what it was under it. */
     empty: Boolean = false,
+    /** What it was ([AliasViewModel.wasVoiceName]); null leaves the line out (#299). */
+    wasVoice: String? = null,
 ) {
     PickerField(
         label = stringResource(R.string.alias_voice_label),
@@ -1135,7 +1147,7 @@ private fun VoiceRowField(
             empty -> stringResource(R.string.alias_empty_no_voice)
             else -> path?.voice ?: stringResource(R.string.alias_voice_placeholder)
         },
-        supporting = if (empty && path != null) stringResource(R.string.alias_empty_was, path.voice) else path?.collapsed,
+        supporting = if (empty) wasVoice?.let { stringResource(R.string.alias_empty_was, it) } else path?.collapsed,
         isPlaceholder = path == null || empty,
         isError = isError,
         errorText = stringResource(R.string.alias_voice_error),
