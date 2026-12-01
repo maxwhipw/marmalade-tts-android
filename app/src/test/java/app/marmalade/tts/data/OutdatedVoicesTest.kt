@@ -109,7 +109,10 @@ class OutdatedVoicesTest {
         val assets = probeInstalledVoiceAssets(installer, anyCloudKeySet = false)
         assertTrue(vits in assets.engines)
         assertEquals(setOf(pack), assets.packs)
-        assertTrue(allRows.pickableVoices(assets, showDeveloper = true, flavor = "fdroid").any { it.engine == vits })
+        // Pickable only while a build lists the pack: Ukrainian is hidden in 1.4.0 (#307).
+        if (VoicePackCatalog.listedForEngine(vits).any { it.id == pack }) {
+            assertTrue(allRows.pickableVoices(assets, showDeveloper = true, flavor = "fdroid").any { it.engine == vits })
+        }
     }
 
     @Test

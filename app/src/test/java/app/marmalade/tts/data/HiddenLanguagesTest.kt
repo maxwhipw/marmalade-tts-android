@@ -14,7 +14,8 @@ import org.junit.Test
 
 /**
  * #264 (Max, 2026-11-27): Hindi and Chinese are offered nowhere in 1.4.0, developer mode and both
- * flavours included, each behind one line of [HiddenLanguages.CODES].
+ * flavours included, each behind one line of [HiddenLanguages.CODES]; Ukrainian too (#307: its pack
+ * is held by data-curator).
  */
 class HiddenLanguagesTest {
 
@@ -23,18 +24,24 @@ class HiddenLanguagesTest {
     private val chaowen = VoicePackCatalog.ZH_CHAOWEN_MEDIUM
     private val chaowenVoice = VitsVoiceCatalog.voiceId(chaowen.id)
     private val rasa = PocketLanguages.HINDI.voiceId("rasa_female")
+    private val ukrainian = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM
+    private val lada = VitsVoiceCatalog.voiceId("${ukrainian.id}#0")
     private val flavors = listOf("play", "fdroid")
 
     @Test
-    fun `Hindi and Chinese are hidden, nothing else`() {
-        assertEquals(setOf("hi", "zh"), HiddenLanguages.CODES)
+    fun `Hindi, Chinese and Ukrainian are hidden, nothing else`() {
+        assertEquals(setOf("hi", "zh", "uk"), HiddenLanguages.CODES)
         assertTrue(HiddenLanguages.hidesEngine(hindi))
         assertTrue(HiddenLanguages.hidesPack(chaowen.id))
         assertTrue(HiddenLanguages.hidesVoice(rasa))
         assertTrue(HiddenLanguages.hidesVoice(chaowenVoice))
         assertFalse(HiddenLanguages.hidesEngine(PocketLanguages.JAPANESE.engine))
         assertFalse(HiddenLanguages.hidesEngine(vits))
-        assertFalse(HiddenLanguages.hidesPack(VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id))
+        assertTrue(HiddenLanguages.hidesPack(VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id))
+        // Every speaker of the Ukrainian pack, Lada included (#307).
+        for (voice in VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.voices) {
+            assertTrue(voice.voiceKey, HiddenLanguages.hidesVoice(VitsVoiceCatalog.voiceId(voice.voiceKey)))
+        }
         assertFalse(HiddenLanguages.hidesVoice(PocketVoiceCatalog.voiceId("kathleen")))
         // A retired id isn't hidden: it is a Kokoro voice, retired.
         assertFalse(HiddenLanguages.hidesVoice(RetiredKokoro.voiceId("hf_alpha")))
@@ -50,7 +57,7 @@ class HiddenLanguagesTest {
     }
 
     @Test
-    fun `with Chaowen hidden VITS is listed only in F-Droid developer mode, and Play still has no developer toggle`() {
+    fun `with Chaowen and the Ukrainian pack hidden VITS is listed nowhere, developer mode included`() {
         val descriptor = EngineCatalog.byName(vits)!!
         // Not developer-only: that would also take it out of system TTS routing and warm-up.
         assertFalse(descriptor.developerOnly)
@@ -58,10 +65,9 @@ class HiddenLanguagesTest {
         assertEquals(emptyList<String>(), descriptor.languageCodes)
         assertTrue(EngineCatalog.visibleTo(showDeveloper = false, flavor = "fdroid").none { it.name == vits })
         assertTrue(EngineCatalog.visibleTo(showDeveloper = true, flavor = "play").none { it.name == vits })
-        assertTrue(EngineCatalog.visibleTo(showDeveloper = true, flavor = "fdroid").any { it.name == vits })
+        assertTrue(EngineCatalog.visibleTo(showDeveloper = true, flavor = "fdroid").none { it.name == vits })
         assertFalse(EngineCatalog.developerModeRevealsAnything("play"))
-        // The card's own Install fetches a pack a developer may see, never Chaowen.
-        assertEquals(VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id, descriptor.defaultPackId)
+        assertEquals(emptyList<Any>(), VoicePackCatalog.listedForEngine(vits))
     }
 
     @Test
@@ -78,10 +84,10 @@ class HiddenLanguagesTest {
 
     @Test
     fun `a hidden language's voice is never pickable, even on disk in developer mode`() {
-        val voices = listOf(row(rasa, hindi, "hi-IN"), row(chaowenVoice, vits, "zh-CN"))
+        val voices = listOf(row(rasa, hindi, "hi-IN"), row(chaowenVoice, vits, "zh-CN"), row(lada, vits, "uk-UA"))
         val assets = InstalledVoiceAssets(
             engines = setOf(hindi, vits),
-            packs = setOf(chaowen.id),
+            packs = setOf(chaowen.id, ukrainian.id),
             pocketLanguageVoices = mapOf(hindi to setOf("rasa_female")),
         )
         for (flavor in flavors) for (developer in listOf(false, true)) {
@@ -92,10 +98,10 @@ class HiddenLanguagesTest {
     @Test
     fun `system TTS advertises no hidden language's voice, even on disk`() {
         val advertised = MarmaladeTtsService.advertisableVoices(
-            listOf(row(rasa, hindi, "hi-IN"), row(chaowenVoice, vits, "zh-CN")),
+            listOf(row(rasa, hindi, "hi-IN"), row(chaowenVoice, vits, "zh-CN"), row(lada, vits, "uk-UA")),
             isEngineInstalled = { true },
             installedPocketVoices = { listOf("rasa_female") },
-            installedVitsPacks = { listOf(chaowen.id) },
+            installedVitsPacks = { listOf(chaowen.id, ukrainian.id) },
         )
         assertEquals(emptyList<VoiceMeta>(), advertised)
     }
@@ -111,6 +117,7 @@ class HiddenLanguagesTest {
         val offered = LanguagesViewModel.offeredCodes()
         assertFalse("hi" in offered)
         assertFalse("zh" in offered)
+        assertFalse("uk" in offered)
         assertTrue("ja" in offered)
     }
 

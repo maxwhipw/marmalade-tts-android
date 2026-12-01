@@ -141,6 +141,8 @@ class VoiceChangeViewModelTest {
         val files = tempFolder.newFolder()
         File(files, "engines/${VitsVoiceCatalog.ENGINE}/packs").mkdirs()
         val pack = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM
+        // Skips while Ukrainian is hidden (#307): the card then neither names nor offers the pack.
+        org.junit.Assume.assumeFalse(app.marmalade.tts.data.HiddenLanguages.hidesPack(pack.id))
         val lada = VitsVoiceCatalog.voiceId("${pack.id}#0")
         val settings = FakeSettings(initialId = alba)
         // A move from another engine onto Lada, which can't speak until her pack arrives (a move within VITS

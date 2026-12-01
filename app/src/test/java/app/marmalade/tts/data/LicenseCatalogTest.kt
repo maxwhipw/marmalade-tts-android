@@ -68,6 +68,15 @@ class LicenseCatalogTest {
     }
 
     @Test
+    fun aWithheldVoiceHasNoEntry() {
+        // #307 M6: Jenny's and Ritsu's own entries credited voices 1.4.0 doesn't carry (#274).
+        val keys = LicenseCatalog.components.map { it.key }
+        for ((voice, key) in listOf("jenny" to "pocket-voice-jenny", "ritsu" to "pocket-ja-voice-ritsu")) {
+            assertEquals(key, voice !in VoiceLibraryData.withheld, key in keys)
+        }
+    }
+
+    @Test
     fun everyComponentHasAttribution() {
         for (component in LicenseCatalog.components) {
             assertTrue(

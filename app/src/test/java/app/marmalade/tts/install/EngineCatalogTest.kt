@@ -129,8 +129,8 @@ class EngineCatalogTest {
         // VITS Marmalade went user-visible for v1.1 (Max, 2026-09-22) — it
         // ships its reviewed pack (Chaowen; Jenny until #235) and gates the rest per-pack via
         // VoicePack.released, so the engine itself no longer needs to hide.
-        // While Chinese is hidden (#264) VITS has no pack an ordinary user may
-        // see, so only developer mode lists it, and Pocket Hindi is in no list.
+        // While Chinese (#264) and Ukrainian (#307) are hidden VITS has no pack
+        // anyone may see, so no list shows it, nor Pocket Hindi.
         assertEquals(
             setOf("pocket-tts-en-small"),
             EngineCatalog.developerOnlyNames,
@@ -140,12 +140,12 @@ class EngineCatalogTest {
             EngineCatalog.all.size - 3,
             EngineCatalog.visibleTo(showDeveloper = false, flavor = "fdroid").size,
         )
-        // visibleTo(true) keeps every engine but the hidden one, and sorts the
+        // visibleTo(true) keeps every engine but the hidden ones, and sorts the
         // developer-only ones to the end, ordered production-first.
         val visibleAll = EngineCatalog.visibleTo(showDeveloper = true, flavor = "fdroid")
         assertEquals(
-            "visibleTo(true) contains the whole catalog but hidden Hindi",
-            EngineCatalog.all.filter { it.name != "pocket-tts-hi" }.toSet(),
+            "visibleTo(true) contains the whole catalog but hidden Hindi and pack-less VITS",
+            EngineCatalog.all.filter { it.name != "pocket-tts-hi" && it.name != "vits-marmalade-v1" }.toSet(),
             visibleAll.toSet(),
         )
         val firstDeveloperIdx = visibleAll.indexOfFirst { it.developerOnly }
@@ -166,7 +166,7 @@ class EngineCatalogTest {
             setOf("pocket-tts-en-small"),
             EngineCatalog.all.filter { it.fdroidOnly }.map { it.name }.toSet(),
         )
-        // VITS isn't, but while Chinese is hidden (#264) its staged packs are all it has, and Play never shows those.
+        // VITS isn't, but while Chinese and Ukrainian are hidden (#264, #307) it has no pack to show.
         assertTrue(EngineCatalog.visibleTo(showDeveloper = true, flavor = "play").none { it.name == "vits-marmalade-v1" })
         for (showDeveloper in listOf(false, true)) {
             assertTrue(
@@ -203,7 +203,7 @@ class EngineCatalogTest {
 
     @Test
     fun developerModeRevealsNothingOnPlay() {
-        // The Settings toggle is hidden where it would be a no-op.
+        // The Settings toggle is hidden where it would be a no-op. On F-Droid it reveals Small Pocket.
         assertTrue(EngineCatalog.developerModeRevealsAnything(flavor = "fdroid"))
         assertFalse(EngineCatalog.developerModeRevealsAnything(flavor = "play"))
     }
@@ -442,9 +442,9 @@ class EngineCatalogTest {
         assertEquals("vits-marmalade-v1", defaultPack.engine)
         // The default pack is the released one (Chaowen; Jenny until #235), so
         // "install the engine" fetches the user-visible voice — never a staged
-        // developer-only pack. While Chinese is hidden (#264) nothing is
-        // released and only F-Droid developer mode lists the engine: the first
-        // pack a developer may see, never the hidden Chaowen.
+        // developer-only pack. While Chinese and Ukrainian are hidden (#264,
+        // #307) no list shows the engine; the descriptor still needs a default
+        // pack, the first in the catalog.
         assertEquals("uk-ukrainian_tts-medium", vits.defaultPackId)
         assertEquals(VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.archive, vits.archive)
         // The card's download/install sizes and the bytes the installer

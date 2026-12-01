@@ -25,7 +25,8 @@ are withheld, `mary` and `stephen` left in #269). Two sources carry
 - **VCTK Corpus** — `azelma`, `eponine`, `fantine` are derived from the
   **CSTR VCTK Corpus** (speakers p303, p262, p244), Centre for Speech
   Technology Research, University of Edinburgh. Licensed **CC-BY-4.0**.
-  Still in the Pocket bundle, but no longer offered as voices (2026-11-09).
+  In the v27–v34 Pocket bundles, never offered since 2026-11-09; the
+  shared voice set's bundles (#175) and 1.4.0 carry none of them.
   https://doi.org/10.7488/ds/2645
 - **Alba MacKenna** — the `alba` voice, released by Kyutai under
   **CC-BY-4.0** (`kyutai/tts-voices`, `alba-mackenna/`).
@@ -70,7 +71,7 @@ model weights are MIT throughout; the corpora they were trained on carry
 their own licences:
 
 - **egorsmkv/ukrainian-tts-datasets** — the Ukrainian voices
-  (the three-speaker `uk-ukrainian_tts-medium`; up to 1.3.x also `uk-lada-x_low`) are
+  (the three-speaker `uk-ukrainian_tts-medium`, hidden in 1.4.0, #307; up to 1.3.x also `uk-lada-x_low`) are
   trained on Yehor Smoliakov's studio-recorded Ukrainian corpora,
   **Apache-2.0** (no attribution required; acknowledged with thanks).
 - **chaowen (OHF-Voice/voice-datasets)** — the Mandarin voice
@@ -222,6 +223,8 @@ Versions up to 1.3.x also offered these VITS voice packs, removed in #235:
 - **Apache Commons Compress** — Apache-2.0. Engine-bundle extraction.
 - **Apache Commons IO** and **Apache Commons Lang** — Apache-2.0. Helpers
   Commons Compress uses.
+- **Apache Commons Codec** — Apache-2.0. Its phonetic-matching rule tables
+  ride along with Commons Compress; none of its code ships.
 - **Readability4J** (dankito) — Apache-2.0. Pulls the article out of a
   shared web page for reader mode. It is a Kotlin port of **Mozilla's
   Readability.js** (© 2010 Arc90 Inc; © 2010-2026 Mozilla and

@@ -424,6 +424,8 @@ class EngineInstallerTest {
         val v1Descriptor = stageBundle(BUNDLE_LAYOUT)
         val first = installer.install(v1Descriptor) {}
         assertTrue("first install should succeed, got $first", first.isSuccess)
+        val engineDir = File(filesDir, "engines/${v1Descriptor.name}")
+        markOutdated(engineDir)
 
         // Update attempt whose download fails (URL no longer registered).
         fetcher.payloads.remove(v1Descriptor.archive.url)
@@ -431,10 +433,9 @@ class EngineInstallerTest {
         assertTrue("expected update failure, got $second", second.isFailure)
 
         // The previously-working engine must survive the failed update.
-        val engineDir = File(filesDir, "engines/${v1Descriptor.name}")
         assertTrue("engine dir should survive a failed update", engineDir.isDirectory)
         assertEquals("tokenizer", File(engineDir, "tokenizer.model").readText())
-        assertEquals(InstallState.Installed, installer.verifyAgainst(v1Descriptor))
+        assertTrue(installer.verifyAgainst(v1Descriptor).isUsableOnDisk)
     }
 
     // -- voice packs -------------------------------------------------------
@@ -552,6 +553,45 @@ class EngineInstallerTest {
     }
 
     @Test
+    fun aDamagedPackWhoseDownloadIsOutdatedIsAnUpdateButCantSpeak() = runTest {
+        // #307 L12: engines had this right; a pack counted any older download as usable.
+        val pack = voicePack(ByteArray(0))
+        val packDir = File(filesDir, "engines/${pack.engine}/packs/${pack.id}").apply { mkdirs() }
+        File(packDir, ".install_meta.json").writeText("""{"archive_sha256":"older","archive_url":"x"}""")
+        File(packDir, "model.onnx").writeBytes(ByteArray(2 * 1024 * 1024) { 0x42 }) // no config
+
+        val damaged = installer.verifyPackAgainst(pack)
+        assertTrue("got $damaged", damaged is InstallState.Outdated && !damaged.usable)
+        assertFalse(damaged.isUsableOnDisk)
+        // Nor does it make its engine usable.
+        assertEquals(InstallState.Corrupt, installer.verify(pack.engine))
+
+        File(packDir, "model.onnx.json").writeText(PACK_CONFIG_JSON)
+        val whole = installer.verifyPackAgainst(pack)
+        assertTrue("got $whole", whole is InstallState.Outdated && whole.usable)
+        assertEquals(InstallState.Installed, installer.verify(pack.engine))
+    }
+
+    @Test
+    fun anUpdateIsOnlyForAnEngineBundleOrAPack() = runTest {
+        // #307 M1: AutoUpdates' entry point; a pack-based engine updates through its packs.
+        val result = installer.update(VoicePackCatalog.VITS_MARMALADE_ENGINE, isPack = false, stop = InstallStop())
+        assertTrue("got $result", result.exceptionOrNull()?.message?.contains("Not an engine bundle") == true)
+        assertTrue(installer.update("not-a-pack", isPack = true, stop = InstallStop()).isFailure)
+        assertTrue("nothing fetched: ${fetcher.requested}", fetcher.requested.isEmpty())
+    }
+
+    @Test
+    fun aPacksStateStartsFromItsOwnFolder() {
+        // #307 L13: it read engines/pack:<id>, which never exists, so a pack on disk flashed NotInstalled.
+        val pack = voicePack(ByteArray(0))
+        File(filesDir, "engines/${pack.engine}/packs/${pack.id}").mkdirs()
+
+        assertEquals(InstallState.Installed, installer.packState(pack.id).value)
+        assertEquals(InstallState.NotInstalled, installer.packState(VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id).value)
+    }
+
+    @Test
     fun uninstallingOnePackKeepsTheOtherPacksOfTheEngine() = runTest {
         val pack = stagePack(VITS_PACK_LAYOUT)
         assertTrue(installer.installPack(pack) {}.isSuccess)
@@ -624,6 +664,7 @@ class EngineInstallerTest {
         assertTrue(installer.install(descriptor) {}.isSuccess)
         // Fresh install: nothing to replace, so nothing released.
         assertTrue(fakeEngine.releasedEngines.isEmpty())
+        markOutdated(File(filesDir, "engines/${descriptor.name}"))
 
         assertTrue(installer.install(descriptor) {}.isSuccess)
 
@@ -634,6 +675,7 @@ class EngineInstallerTest {
     fun aPackUpdateReleasesOnlyThatPack() = runTest {
         val pack = stagePack(VITS_PACK_LAYOUT)
         assertTrue(installer.installPack(pack) {}.isSuccess)
+        markOutdated(File(filesDir, "engines/${pack.engine}/packs/${pack.id}"))
 
         assertTrue(installer.installPack(pack) {}.isSuccess)
 
@@ -772,7 +814,9 @@ class EngineInstallerTest {
     fun aProbeAfterAFailedUpdateReportsTheOldInstallButKeepsTheError() = runTest {
         val descriptor = stageBundle(BUNDLE_LAYOUT)
         assertTrue(installer.install(descriptor) {}.isSuccess)
-        val update = descriptor.copy(archive = descriptor.archive.copy(url = "https://test/pocket-tts-en/v2.tar.bz2"))
+        val update = descriptor.copy(
+            archive = descriptor.archive.copy(url = "https://test/pocket-tts-en/v2.tar.bz2", sha256 = "f".repeat(64)),
+        )
         fetcher.streams[update.archive.url] = { FailingAfterStream(1024, IOException("connection reset")) }
         assertTrue(installer.install(update) {}.isFailure)
 
@@ -1024,6 +1068,14 @@ internal class TestInstaller(
     override fun renameDir(from: File, to: File): Boolean =
         onRename?.invoke(from, to) { super.renameDir(from, to) } ?: super.renameDir(from, to)
 }
+
+/**
+ * Make the install in [dir] read as an older download, so installing the same
+ * archive again is an update: an install of a target already current fetches
+ * nothing (#307 M1).
+ */
+internal fun markOutdated(dir: File) =
+    File(dir, ".install_meta.json").writeText("""{"archive_sha256":"older","archive_url":"x"}""")
 
 /** Native-handle double that records which engines were released. */
 internal class FakeNativeEngineHandle : NativeEngineHandle {

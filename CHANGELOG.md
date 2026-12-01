@@ -14,7 +14,8 @@ words or signed donor terms name voice reproduction; many of today's voices
 are still under review, so the final voice set is settled before release.
 Hindi and Chinese are held back for now (#264): Hindi waits for more
 consented voices and a better model, and Chinese, hidden in this build, for
-research into consented Chinese voices.
+research into consented Chinese voices. The developer-mode Ukrainian voice
+pack is held back too (#307).
 
 ### Added
 - **A grace period for screen-reader users on Kitten or Kokoro** (#266). If a
@@ -188,9 +189,12 @@ research into consented Chinese voices.
 - **Automatic updates on Wi-Fi, off by default** (#270): a switch in
   Settings (Updates) and on setup's engine step. When it's on, the engines
   and voice packs you have already downloaded update by themselves, only on
-  Wi-Fi, never on mobile data, roaming or a metered hotspot; it never
-  downloads anything new. When it's off, an update waits until you tap
-  Update. To tell Wi-Fi from mobile data, the app now asks for the
+  Wi-Fi that reaches the internet (not one still at its sign-in page), never
+  on mobile data, roaming or a metered hotspot; it never downloads anything
+  new (#307). When it's off, an update waits until you tap Update. Tapping
+  Update while the same update is running by itself waits for it instead of
+  downloading it a second time, and losing Wi-Fi stops only the automatic
+  update, not your tap (#307). To tell Wi-Fi from mobile data, the app now asks for the
   "view network connections" permission (ACCESS_NETWORK_STATE), granted at
   install with no prompt; it reads nothing else about the network.
 
@@ -329,9 +333,9 @@ research into consented Chinese voices.
   "A grace period for screen-reader users").
 - **The Jenny (Dioco) voice pack and the developer-mode Ukrainian Lada,
   Icelandic, Swedish and Kazakh packs are gone** (#235): they needed
-  espeak-ng too. Lada moves to the first voice of the other Ukrainian pack,
-  Jenny (Dioco) to Pocket's Kathleen, and the rest to the app's default
-  voice, Pocket's Alba (#269);
+  espeak-ng too. Jenny (Dioco) moves to Pocket's Kathleen, and the rest to
+  the app's default voice, Pocket's Alba (#269); Lada stays as she is, and
+  doesn't speak, because the other Ukrainian pack is held back too (#307);
   their downloads are deleted on the first start after the update.
 - **Kokoro and Kokoro German are gone** (#160, #171, #209): Pocket TTS now
   speaks every language they had voices for. Aliases, the default voice and

@@ -80,12 +80,26 @@ class EmptyVoiceTest {
 
     @Test
     fun `a VITS voice needs its own pack`() {
-        val pack = VoicePackCatalog.forEngine(VitsVoiceCatalog.ENGINE).first { !HiddenLanguages.hidesPack(it.id) }
+        val pack = VoicePackCatalog.forEngine(VitsVoiceCatalog.ENGINE).firstOrNull { !HiddenLanguages.hidesPack(it.id) }
+        // Every VITS pack is hidden in 1.4.0 (Chinese #264, Ukrainian #307); the next case covers that.
+        org.junit.Assume.assumeTrue(pack != null)
+        pack!!
         val voice = "${VitsVoiceCatalog.ENGINE}:${pack.voices.first().voiceKey}"
         engineDir(VitsVoiceCatalog.ENGINE)
         assertEquals(EmptyVoice.NotDownloaded(VitsVoiceCatalog.ENGINE, pack.id), emptyVoiceOf(voice, files))
         File(files, "engines/${VitsVoiceCatalog.ENGINE}/packs/${pack.id}").mkdirs()
         assertNull(emptyVoiceOf(voice, files))
+    }
+
+    @Test
+    fun `a voice of the held Ukrainian pack is a hidden language's, even downloaded`() {
+        // #307: data-curator holds the whole pack, Lada included.
+        val pack = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM
+        engineDir(VitsVoiceCatalog.ENGINE)
+        File(files, "engines/${VitsVoiceCatalog.ENGINE}/packs/${pack.id}").mkdirs()
+        for (voice in pack.voices) {
+            assertEquals(EmptyVoice.HiddenLanguage("uk"), emptyVoiceOf(VitsVoiceCatalog.voiceId(voice.voiceKey), files))
+        }
     }
 
     @Test

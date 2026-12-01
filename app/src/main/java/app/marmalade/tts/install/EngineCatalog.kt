@@ -343,10 +343,11 @@ object EngineCatalog {
      * [POCKET_TTS_EN]'s v27 bundle and laid out the same way: the language's
      * flow LM (int8, symbolic cache), flow head, text conditioner, BOS and
      * SentencePiece tokenizer; English's `mimi_decoder` byte for byte (every
-     * codec tensor is identical across languages); English's `mimi_encoder`
-     * graph with the language's speaker projection; since #175 every shared
-     * voice's embedding through that encoder ([pocketArchive]; the #68 build
-     * had English Pocket's ten voice WAVs). bundle.json adds Kyutai's
+     * codec tensor is identical across languages); and the language's speaker
+     * projection (`speaker_proj.npy`), which turns the APK's shared voice
+     * latents into this language's voices (engines release v35, #203). Like
+     * English's, a v35 download carries no encoder and no voice
+     * ([pocketArchive]). bundle.json adds Kyutai's
      * `replace_characters` and `remove_semicolons` for the language. Tooling
      * and checks live on the build machine (REPO-MAP, "Pocket languages").
      *
@@ -382,8 +383,8 @@ object EngineCatalog {
      *    (CC BY 4.0; trained from scratch on AI4Bharat IndicVoices and
      *    Kathbath, Kyutai's frozen Mimi), re-exported from its safetensors
      *    with the #68 recipe: int8 `flow_lm_main` with a symbolic cache;
-     *    v27's `mimi_decoder` byte for byte (the codec is Kyutai's); v27's
-     *    `mimi_encoder` graph with Hindi's speaker projection. Its tokenizer
+     *    v27's `mimi_decoder` byte for byte (the codec is Kyutai's); Hindi's
+     *    speaker projection, and no encoder or voice (v35, #203). Its tokenizer
      *    has no punctuation and no digits, so [PocketLanguageText] spells
      *    numbers out and drops punctuation after chunking.
      *  - **Japanese**: takuma104's `takuma104/pocket-tts-ja-cc` at 6bfc869a
@@ -485,10 +486,9 @@ object EngineCatalog {
      *
      * User-visible since v1.1 (Max, 2026-09-22), with Jenny (Dioco) its one
      * reviewed pack until #235; Chaowen (#173) is its released pack, hidden
-     * for now with Chinese (#264), so [visibleTo] lists the engine only where
-     * its staged packs show (F-Droid developer mode) until it offers a pack
-     * again. The Ukrainian grapheme pack stays developer-only via
-     * [VoicePack.released]. `fdroidOnly = false` — Play is a target, because
+     * for now with Chinese (#264), and the Ukrainian grapheme pack, staged
+     * ([VoicePack.released] false), is hidden too (#307), so [visibleTo] lists
+     * the engine nowhere until a pack lists again. `fdroidOnly = false` — Play is a target, because
      * the exposed pack's weights and training data are permissive end to end.
      */
     private val VITS_MARMALADE: EngineDescriptor = run {
@@ -557,9 +557,10 @@ object EngineCatalog {
      * unconditionally — even in developer mode — so the Play build's
      * catalog matches its store listing. An engine of a hidden language
      * ([HiddenLanguages], #264: Pocket Hindi) is dropped everywhere, and a
-     * pack-based engine with no released pack left (VITS while Chaowen is
-     * hidden) shows only where its staged packs do
-     * ([VoicePackCatalog.showsUnreleased]). Routing must keep using [byName]
+     * pack-based engine with no released pack left shows only where one of
+     * its staged packs is listed ([VoicePackCatalog.showsUnreleased],
+     * [VoicePackCatalog.listedForEngine]): VITS nowhere in 1.4.0, with
+     * Chinese and Ukrainian both hidden. Routing must keep using [byName]
      * — never this — so aliases on a hidden engine still resolve.
      */
     fun visibleTo(
@@ -571,20 +572,22 @@ object EngineCatalog {
             .filter { !HiddenLanguages.hidesEngine(it.name) }
             .filter {
                 !it.isPackBased || VoicePackCatalog.releasedForEngine(it.name).isNotEmpty() ||
-                    VoicePackCatalog.showsUnreleased(showDeveloper, flavor)
+                    (VoicePackCatalog.showsUnreleased(showDeveloper, flavor) &&
+                        VoicePackCatalog.listedForEngine(it.name).isNotEmpty())
             }
             .sortedBy { it.developerOnly }
 
     /**
      * Whether the developer-mode setting reveals anything in [flavor]: a
-     * developer-only engine that [visibleTo] shows there, or unreleased voice
-     * packs ([VoicePackCatalog.showsUnreleased]). In the Play build neither
+     * developer-only engine that [visibleTo] shows there, or an unreleased
+     * voice pack no hidden language holds back ([VoicePackCatalog.showsUnreleased]). In the Play build neither
      * applies (every developer engine is fdroidOnly), so Settings hides a
      * toggle that would do nothing.
      */
     fun developerModeRevealsAnything(flavor: String = BuildConfig.FLAVOR): Boolean =
         visibleTo(showDeveloper = true, flavor).any { it.developerOnly } ||
-            VoicePackCatalog.showsUnreleased(showDeveloper = true, flavor)
+            (VoicePackCatalog.showsUnreleased(showDeveloper = true, flavor) &&
+                VoicePackCatalog.all.any { !it.released && !HiddenLanguages.hidesPack(it.id) })
 
     /**
      * Developer mode as it takes effect: the [stored] setting, but only in a

@@ -865,12 +865,17 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   and engine pages, and `install/AutoUpdates.kt`. AutoUpdates runs with
   `SettingsRepository.autoUpdateOnWifi` on (off by default) and
   `NetworkMeter.unmetered` true (default network NOT_METERED, NOT_ROAMING,
-  not cellular): it updates each installed `InstallState.Outdated` engine
-  bundle and voice pack in turn, never anything not installed (each target is
+  VALIDATED, not cellular; VALIDATED since #307 L11, so a captive portal's
+  Wi-Fi doesn't start a download that can only fail): it updates each installed `InstallState.Outdated` engine
+  bundle and voice pack in turn (never a hidden language's, #307), never anything not installed (each target is
   re-checked right before its turn, so one removed or updated meanwhile is
   skipped), once per process per catalog sha, and cancels its running update
-  when either goes false (the install starts UNDISPATCHED so its cancel
-  ticket exists at once; the cancel joins the install's clean-up). Started from `MarmaladeTtsApplication`. `AndroidNetworkMeter` needs
+  when either goes false. It installs through `EngineInstaller.update(name,
+  isPack, InstallStop)` and stops with `stopUpdate(stop)`, which cancels that
+  install alone (#307 M1): a user's Update tap queued behind it goes on,
+  where `cancelInstall` would stop every install of the target. The stop is
+  read by the install's ticket, so a stop before the install starts counts;
+  the cancel joins the install's clean-up. Started from `MarmaladeTtsApplication`. `AndroidNetworkMeter` needs
   `ACCESS_NETWORK_STATE`, declared by the app since #270 (Max chose that over
   DownloadManager); without it, it would report metered for good. The
   switch ships in two places (Max, 2026-11-28), both writing the one
@@ -1061,7 +1066,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   adding any is `add`'s job, with Max.
 - **Hidden languages** (#264, `data/HiddenLanguages.kt`, Max 2026-11-27):
   Hindi and Chinese are offered nowhere in 1.4.0, developer mode and both
-  flavours included, one line each in `HiddenLanguages.CODES`. Choke points:
+  flavours included, one line each in `HiddenLanguages.CODES`. Ukrainian
+  joined them in #307: data-curator holds the whole Ukrainian VITS pack (no
+  speaker has cleared the replication bar), Lada included. Choke points:
   `EngineCatalog.visibleTo` (Pocket Hindi), `VoicePackCatalog.releasedForEngine`
   / `listedForEngine` / `PREFERRED_PACK` (Chaowen), `pickableVoices`,
   `MarmaladeTtsService.advertisableVoices` (so system TTS reports the language
@@ -1075,10 +1082,15 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   unmapped, an unknown engine's voice would go to English Pocket, the default
   engine). The voices-changed card never names or offers a hidden voice. `RetiredKokoro.TARGETS` keeps Rasa and Chaowen, so
   flipping a language back moves those aliases at the next start. With
-  Chaowen hidden the VITS engine has no released pack, so `visibleTo` lists
-  it only where staged packs show (F-Droid developer mode: Ukrainian); it is
-  not `developerOnly`, which would also drop it from system-TTS routing and
-  warm-up. Tests that needed "a released pack" now pin the hidden state.
+  Chaowen and the Ukrainian pack hidden the VITS engine has no listed pack, so
+  `visibleTo` lists it nowhere (it lists a pack-based engine only while one
+  of its packs is listed: released, or staged in F-Droid developer mode) and
+  `developerModeRevealsAnything` counts only a listed staged pack; it is not
+  `developerOnly`, which would also drop it from system-TTS routing and
+  warm-up. Tests that needed "a released pack" now pin the hidden state; the
+  view-model pack-mechanics cases skip until a pack lists again, and
+  `VoicePackRowsTest` drives the grouping and counts through
+  `voicePackGroups(packs, …)` / `voicePackSummary(packs, …)`.
   Scripts read the switch through `scripts/hidden_languages.py`
   (release-smoke's expected engines, speed voices and withheld check; `render.py
   prune`; the roster's `offered`). Downloads already on disk stay.
@@ -2161,7 +2173,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   checkpoints as downloadable voice packs (`install/VoicePackCatalog.kt`),
   our own ORT path, no Piper code. Two packs (`VoicePackCatalog.all`):
   Ukrainian `uk-ukrainian_tts-medium` (unreleased) and Chinese Chaowen
-  (released, so the engine's default pack). The frontend forks on the pack
+  (released), both hidden in 1.4.0 (#264, #307), so the engine's default
+  pack falls back to the first in the catalog and no list shows the engine. The frontend forks on the pack
   config's `phoneme_type` (`VitsPackConfig.VitsPhonemeType`): `text`
   (graphemes) and, since #173, **`pinyin`** (Mandarin chaowen,
   `zh-chaowen-medium`). `espeak` (IPA, also upstream's default when the
@@ -2438,18 +2451,25 @@ and `MarmaladeSynthService` is its foreground host. System TTS
 ### Install / download
 - `install/EngineCatalog.kt` — descriptors for installable engines
   (URL, sha256, archiveRoot, label, isRecommended). Single tarball
-  per engine (`.tar.bz2`).
+  per engine (`.tar.gz` since engines v29; the extractor still reads a
+  `.tar.bz2`, picked by magic bytes).
 - `install/EngineInstaller.kt` — HTTP download, sha256 verify,
-  tar.bz2 extract via Apache `commons-compress`, atomic rename. Per-
-  engine `StateFlow<InstallState>` (Idle / Downloading / Extracting /
-  Installed / Failed).
+  tar extract via Apache `commons-compress` (gzip through native zlib),
+  crash-safe swap. Per-target `StateFlow<InstallState>` (NotInstalled /
+  Downloading / Extracting / Installed / Outdated / Corrupt / Failed),
+  a pack's seeded from its own folder.
   - Refuses up front (`InstallFailure.NO_SPACE`) when free space can't
     hold the remaining download + unpacked size + margin; HTTP 404/410
     maps to `InstallFailure.NOT_AVAILABLE`. `InstallState.Failed.failure`
     carries the kind; `ui/screen/EnginesScreen.installFailureText(state)`
     is the one localized rendering (engine cards, pack rows, onboarding).
   - An install is current when its `.install_meta.json` records the
-    catalog's sha (or one of `sameContentAs`). No engine ships in the APK
+    catalog's sha (or one of `sameContentAs`). An install that finds its
+    target already current once it holds the lock returns success without
+    fetching (`alreadyCurrent`, #307 M1: a tap queued behind an automatic
+    update downloaded it all again), and reports no files changed. An
+    outdated download counts as usable only when its layout is whole, for
+    packs as for engines (`Outdated.usable`, #307 L12). No engine ships in the APK
     (#112, #235); the `contentFingerprint` path for 1.3.x's APK-copied
     Kitten went with Kitten.
   - A failed download keeps its partial archive for resume
@@ -4031,10 +4051,10 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   then) makes most users' downloads Outdated, so an `is Installed` test
   there empties the pickers after an app update. Keep `is InstallState.Installed` for install actions only
   (onboarding's skip-download guard, the Engines card's buttons).
-  Tests that need a pack listed must use a released pack (none while
-  Chaowen, `VoicePackCatalog.ZH_CHAOWEN_MEDIUM`, is hidden, #264) or expect
-  `showsUnreleased(...)` (the Ukrainian pack, F-Droid developer mode): Play hides staged packs even with developer mode
-  on, and a `flow.first { … }` waiting for one hangs into an
+  Tests that need a pack listed must assume one is (`listedForEngine`, plus
+  `showsUnreleased(...)` for a staged one; none is in 1.4.0: Chaowen hidden by
+  #264, the Ukrainian pack by #307): Play hides staged packs even with
+  developer mode on, and a `flow.first { … }` waiting for one hangs into an
   `UncompletedCoroutinesError` after a minute instead of failing fast.
 - **Voice credit lines** (#37): both pickers (`VoicePickerScreen`'s and
   `VoicePickerSheet`'s `VoiceRow`) show `VoiceCreditLine` under a voice,
@@ -4110,6 +4130,10 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   couldn't hear the patch in a blind listen, so it never shipped. Kitten's
   trainability and ~8 kHz band limit (#7, #8) are in
   `~/coding/scratch/kitten-trainable-k0/README.md`.
+- **R8 strips a dependency's classes but not its Java resources.** Whether a
+  library ships is a question for the release APK (`unzip -l`), not only the
+  mapping: commons-codec has no class in the mapping, yet its 128 rule-table
+  `.txt` files are in every APK, so it has licence entries (#307 L17).
 
 ## Where the docs live
 

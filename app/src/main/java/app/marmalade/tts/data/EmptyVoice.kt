@@ -21,7 +21,7 @@ sealed interface EmptyVoice {
 
     /**
      * The voice speaks a language this release hides ([HiddenLanguages]):
-     * Hindi or Chinese in 1.4.0, including a 1.3.x Kokoro voice whose
+     * Hindi, Chinese or Ukrainian in 1.4.0, including a 1.3.x Kokoro voice whose
      * replacement is hidden. [language] is its ISO-639-1 code.
      */
     data class HiddenLanguage(val language: String) : EmptyVoice

@@ -106,7 +106,8 @@ object LicenseCatalog {
             "so the app as distributed is a GPL combined work. Every other " +
             "piece of code and data in it is under a GPL-3.0-compatible " +
             "license (MIT, BSD, Apache-2.0, MPL-2.0, or the Unicode " +
-            "license), and the brand fonts are OFL-1.1. The MPL-2.0 part is " +
+            "license; the voice latents and audition samples, CC0-1.0 or " +
+            "CC-BY-4.0), and the brand fonts are OFL-1.1. The MPL-2.0 part is " +
             "Eigen, built into ONNX Runtime; its source is at " +
             "gitlab.com/libeigen/eigen. Engine bundles you download contain " +
             "models and pronunciation data, never executable code."
@@ -193,7 +194,7 @@ object LicenseCatalog {
      * neither ships nor offers them while it's hidden. Their texts stay in
      * `assets/licenses/` (a few KB) so the language comes back with one line.
      */
-    val components: List<Component> = listOf<Component>(
+    val components: List<Component> = listOfNotNull<Component>(
         Component(
             key = "marmalade",
             name = "Marmalade", role = "This app", shipsIn = "APK (source)",
@@ -284,6 +285,15 @@ object LicenseCatalog {
             shipsIn = "APK",
             licenseId = "Apache-2.0",
             copyright = listOf("Copyright 2001-2024 The Apache Software Foundation"),
+        ),
+        Component(
+            key = "commons-codec",
+            name = "Apache Commons Codec", role = "Rule tables carried by Commons Compress",
+            shipsIn = "APK",
+            licenseId = "Apache-2.0",
+            copyright = listOf("Copyright 2002-2024 The Apache Software Foundation"),
+            note = "Only its phonetic-matching rule tables ship, as Java resources; " +
+                "none of its code survives the release build's shrinking.",
         ),
         Component(
             key = "readability4j",
@@ -548,6 +558,8 @@ object LicenseCatalog {
                 "voices (azelma, eponine, fantine), no longer offered since #160 and dropped from " +
                 "the rebuilt bundles.",
         ),
+        // Withheld in 1.4.0 (#274), as FM44's line below: the entry comes back
+        // with the voice, its text asset kept for that (#307 M6).
         Component(
             key = "pocket-voice-jenny",
             name = "Pocket TTS voice Jenny (Dioco)", role = "Reference voice prompt",
@@ -563,7 +575,7 @@ object LicenseCatalog {
                 "\"Jenny\", and where practical \"Jenny (Dioco)\": the voice " +
                 "is named Jenny and credited \"Jenny (Dioco)\" in the voice " +
                 "pickers. Commercial use is permitted.",
-        ),
+        ).takeIf { shipped("jenny") },
         Component(
             key = "pocket-hi-weights",
             name = "Pocket TTS Hindi (Saryps Labs) — model weights",
@@ -629,6 +641,7 @@ object LicenseCatalog {
             note = "Each reference joins published readings, 11–14 seconds: Mahiro's, Ei's and Matsukaze's five or six of the " +
                 "MANA corpus's SETSUZOKU lines, levelled to -19 LUFS; Kurage's two ITA corpus recitation lines, not levelled.",
         ),
+        // Withheld in 1.4.0 (#274), as Jenny above (#307 M6).
         Component(
             key = "pocket-ja-voice-ritsu",
             name = "Pocket TTS Japanese voice Ritsu", role = "Reference voice prompt",
@@ -637,7 +650,7 @@ object LicenseCatalog {
             copyright = listOf("波音リツ — カノン (https://www.canon-voice.com/)"),
             textAsset = "pocket-ritsu.txt",
             note = "Commercial use and redistribution allowed; no credit required, given anyway.",
-        ),
+        ).takeIf { shipped("ritsu") },
         Component(
             key = "openjtalk-dict",
             name = "open_jtalk dictionary", role = "Japanese MeCab dictionary",
@@ -714,9 +727,9 @@ object LicenseCatalog {
      * each recording's attribution line naming the voices it gives, then each
      * voice's public source and the change made to its clip
      * ([voiceNoticeLines], #203). Jenny keeps her own entry above (bespoke
-     * terms); Alba and #172's voices are written by hand above too, with the
-     * same generated source lines (not Jenny's and Ritsu's: withheld since
-     * #203, their follow-up decides their entries). Withheld voices (#274:
+     * terms), as Ritsu does, each shown only while the voice ships; Alba and
+     * #172's voices are written by hand above too, with the same generated
+     * source lines. Withheld voices (#274:
      * the ones Max hasn't cleared) ship no latent and get no line; a licence
      * none of the shipped voices has gets no entry. LICENSES/pocket-voices.md
      * has the per-voice table.

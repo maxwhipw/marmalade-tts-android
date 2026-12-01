@@ -154,9 +154,11 @@ class EngineInstallerCancelTest {
 
     @Test
     fun `cancelling an update keeps the installed engine`() = runTest {
-        val (descriptor, archive) = bundle()
-        fetcher.payloads[descriptor.archive.url] = archive
-        assertTrue(installer.install(descriptor) {}.isSuccess)
+        val (installed, oldArchive) = bundle()
+        fetcher.payloads[installed.archive.url] = oldArchive
+        assertTrue(installer.install(installed) {}.isSuccess)
+        // The catalog's newer download of the same engine.
+        val (descriptor, archive) = bundle(newerLayout())
         val stream = StallingStream(archive, servedBytes = archive.size / 2)
         fetcher.streams[descriptor.archive.url] = { stream }
 
@@ -166,7 +168,8 @@ class EngineInstallerCancelTest {
 
         assertTrue(update.await().exceptionOrNull() is InstallCancelledException)
         assertTrue(File(filesDir, "engines/${descriptor.name}/flow_lm_main.onnx").isFile)
-        assertEquals(InstallState.Installed, installer.state(descriptor.name).value)
+        // The older download, still whole and still an update.
+        assertTrue(installer.state(descriptor.name).value.let { it is InstallState.Outdated && it.usable })
     }
 
     @Test
@@ -196,6 +199,81 @@ class EngineInstallerCancelTest {
         assertTrue(second.await().exceptionOrNull() is InstallCancelledException)
         assertEquals("the queued install never fetched", 1, fetcher.requested.size)
         assertFalse(File(filesDir, "engines/${descriptor.name}.archive.tmp").exists())
+        assertEquals(InstallState.NotInstalled, installer.state(descriptor.name).value)
+    }
+
+    @Test
+    fun `an install queued behind another of the same download doesn't fetch it again (#307 M1)`() = runTest {
+        val changed = mutableListOf<String>()
+        installer = TestInstaller(EngineFilesDir { filesDir }, FakeNativeEngineHandle(), fetcher, { changed += it })
+        val (descriptor, archive) = bundle()
+        val stream = GatedStream(archive, heldAt = archive.size / 2)
+        fetcher.streams[descriptor.archive.url] = { stream }
+
+        // An automatic update, then the user's tap on the same engine.
+        val first = async(start = CoroutineStart.UNDISPATCHED) { installer.install(descriptor) {} }
+        stream.awaitHeld()
+        val second = async(start = CoroutineStart.UNDISPATCHED) { installer.install(descriptor) {} }
+        stream.release()
+
+        assertTrue(first.await().isSuccess)
+        assertTrue(second.await().isSuccess)
+        assertEquals("downloaded once", 1, fetcher.requested.size)
+        assertEquals("its files changed once", listOf(descriptor.name), changed)
+        assertEquals(InstallState.Installed, installer.state(descriptor.name).value)
+    }
+
+    @Test
+    fun `a pack install queued behind another of the same download doesn't fetch it again (#307 M1)`() = runTest {
+        val (pack, archive) = pack()
+        val stream = GatedStream(archive, heldAt = archive.size / 2)
+        fetcher.streams[pack.archive.url] = { stream }
+
+        val first = async(start = CoroutineStart.UNDISPATCHED) { installer.installPack(pack) {} }
+        stream.awaitHeld()
+        val second = async(start = CoroutineStart.UNDISPATCHED) { installer.installPack(pack) {} }
+        stream.release()
+
+        assertTrue(first.await().isSuccess)
+        assertTrue(second.await().isSuccess)
+        assertEquals("downloaded once", 1, fetcher.requested.size)
+        assertEquals(InstallState.Installed, installer.packState(pack.id).value)
+    }
+
+    @Test
+    fun `stopping an automatic update leaves the user's install queued behind it to download (#307 M1)`() = runTest {
+        val (descriptor, archive) = bundle()
+        val stalling = StallingStream(archive, servedBytes = archive.size / 2)
+        var opened = 0
+        fetcher.streams[descriptor.archive.url] = { if (opened++ == 0) stalling else archive.inputStream() }
+
+        val stop = InstallStop()
+        val update = async(start = CoroutineStart.UNDISPATCHED) { installer.installViaDescriptor(descriptor, {}, stop) }
+        stalling.awaitStall()
+        val tap = async(start = CoroutineStart.UNDISPATCHED) { installer.install(descriptor) {} }
+        // Wi-Fi went.
+        installer.stopUpdate(stop)
+
+        assertTrue(update.await().exceptionOrNull() is InstallCancelledException)
+        assertTrue("the stalled read was unblocked", stalling.closed)
+        assertTrue(tap.await().isSuccess)
+        assertEquals(2, fetcher.requested.size)
+        assertEquals(InstallState.Installed, installer.state(descriptor.name).value)
+    }
+
+    @Test
+    fun `a user's cancel still stops an automatic update`() = runTest {
+        val (descriptor, archive) = bundle()
+        val stream = StallingStream(archive, servedBytes = archive.size / 2)
+        fetcher.streams[descriptor.archive.url] = { stream }
+
+        val update = async(start = CoroutineStart.UNDISPATCHED) {
+            installer.installViaDescriptor(descriptor, {}, InstallStop())
+        }
+        stream.awaitStall()
+        installer.cancelInstall(descriptor.name)
+
+        assertTrue(update.await().exceptionOrNull() is InstallCancelledException)
         assertEquals(InstallState.NotInstalled, installer.state(descriptor.name).value)
     }
 
@@ -232,9 +310,37 @@ class EngineInstallerCancelTest {
         assertEquals(InstallState.NotInstalled, installer.packState(pack.id).value)
     }
 
+    /** [bundle]'s layout with one file changed, so its download has another sha. */
+    private fun newerLayout(): Map<String, ByteArray> =
+        EngineInstallerTest.BUNDLE_LAYOUT + ("tokenizer.model" to "tokenizer v2".toByteArray())
+
+    /** A Ukrainian-shaped voice pack served from a test URL, and its archive bytes. */
+    private fun pack(): Pair<VoicePack, ByteArray> {
+        val root = "${VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id}/"
+        val archive = buildArchive(
+            mapOf(
+                "model.onnx" to ByteArray(1_500_000) { (it and 0xFF).toByte() },
+                "model.onnx.json" to """{"audio":{"sample_rate":16000}}""".toByteArray(),
+            ),
+            archiveRootName = root,
+        )
+        val pack = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.copy(
+            archive = EngineArchive(
+                url = "https://test/vits/pack.tar.bz2",
+                sha256 = sha256Hex(archive),
+                sizeBytes = archive.size.toLong(),
+                archiveRoot = root,
+            ),
+            installedSizeBytes = archive.size * 2L,
+        )
+        return pack to archive
+    }
+
     /** An English Pocket bundle (the layout check routes by this name) and its archive bytes. */
-    private fun bundle(): Pair<EngineDescriptor, ByteArray> {
-        val archive = buildArchive(EngineInstallerTest.BUNDLE_LAYOUT, EngineInstallerTest.ARCHIVE_ROOT)
+    private fun bundle(
+        layout: Map<String, ByteArray> = EngineInstallerTest.BUNDLE_LAYOUT,
+    ): Pair<EngineDescriptor, ByteArray> {
+        val archive = buildArchive(layout, EngineInstallerTest.ARCHIVE_ROOT)
         val descriptor = EngineDescriptor(
             name = EngineInstallerTest.ENGINE_NAME,
             displayName = "Pocket TTS",
@@ -306,6 +412,37 @@ private class StallingStream(
         }
         closed = true
         closedLatch.countDown()
+    }
+}
+
+/** Serves [bytes], holding the read at [heldAt] until [release]. */
+private class GatedStream(private val bytes: ByteArray, private val heldAt: Int) : InputStream() {
+    private var position = 0
+    private val held = CountDownLatch(1)
+    private val released = CountDownLatch(1)
+
+    fun awaitHeld() {
+        assertTrue("download never reached the hold", held.await(10, TimeUnit.SECONDS))
+    }
+
+    fun release() = released.countDown()
+
+    override fun read(): Int {
+        val one = ByteArray(1)
+        return if (read(one, 0, 1) == -1) -1 else one[0].toInt() and 0xFF
+    }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int {
+        if (position == heldAt) {
+            held.countDown()
+            if (!released.await(10, TimeUnit.SECONDS)) throw IOException("never released")
+        }
+        if (position >= bytes.size) return -1
+        val end = if (position < heldAt) heldAt else bytes.size
+        val n = minOf(len, end - position)
+        System.arraycopy(bytes, position, b, off, n)
+        position += n
+        return n
     }
 }
 

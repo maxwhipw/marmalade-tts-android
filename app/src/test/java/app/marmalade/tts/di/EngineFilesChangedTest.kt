@@ -1,5 +1,6 @@
 package app.marmalade.tts.di
 
+import app.marmalade.tts.data.HiddenLanguages
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.RetiredKokoro
@@ -120,10 +121,14 @@ class EngineFilesChangedTest {
         assertEquals("the card stays dismissed", emptyList<RetiredVoiceMove>(), settings.retiredVoiceMoves.first())
     }
 
-    /** #173: the card's pack download (VITS already there, with another pack) moves a voice waiting on the pack there. */
+    /**
+     * #173: the card's pack download (VITS already there, with another pack) moves a voice waiting on the pack
+     * there. Skips while Ukrainian is hidden (#307): nothing moves onto a hidden voice.
+     */
     @Test
     fun `a pack install moves a voice waiting on it there`() = runTest {
         // Ukrainian: Chaowen, the case's pack until #264, is hidden with Chinese, and nothing moves onto it.
+        org.junit.Assume.assumeFalse(HiddenLanguages.hidesPack(VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id))
         pocketDownload()
         val vits = File(files, "engines/${VitsVoiceCatalog.ENGINE}")
         File(vits, "packs/${VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id}").mkdirs()

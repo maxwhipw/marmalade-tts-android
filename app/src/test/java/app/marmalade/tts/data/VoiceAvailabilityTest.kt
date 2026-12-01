@@ -35,7 +35,7 @@ class VoiceAvailabilityTest {
     )
 
     // The two packs #235 left: Ukrainian (three speakers, developer-only) and
-    // Chaowen (one speaker, released).
+    // Chaowen (one speaker, released), both hidden in 1.4.0 (#264, #307).
     private val uk = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id
     private val zh = VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id
 
@@ -179,13 +179,14 @@ class VoiceAvailabilityTest {
         )
         val all = listOf(devVoice, german, chaowen, staged)
 
-        // Chaowen, the released pack, is hidden with Chinese for now (#264): never pickable.
+        // Chaowen, the released pack, is hidden with Chinese for now (#264), and the staged
+        // Ukrainian pack with Ukrainian (#307): never pickable, developer mode included.
         assertEquals(
             listOf(german),
             all.pickableVoices(assets, showDeveloper = false, flavor = "fdroid"),
         )
         assertEquals(
-            listOf(devVoice, german, staged),
+            listOf(devVoice, german),
             all.pickableVoices(assets, showDeveloper = true, flavor = "fdroid"),
         )
         // Neither pack on disk: neither pack's voices, developer mode or not.

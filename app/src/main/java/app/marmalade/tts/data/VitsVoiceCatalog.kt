@@ -64,9 +64,9 @@ object VitsVoiceCatalog {
      * Default voice = the first voice of the engine's default pack
      * ([VoicePackCatalog.defaultPackFor]): the first RELEASED pack (Chaowen
      * since #235, Jenny before), so the engine's own default never points at a
-     * staged developer-only voice while it has one; with Chaowen hidden
-     * (#264), the first listed pack (Ukrainian), as only F-Droid developer
-     * mode lists the engine.
+     * staged developer-only voice while it has one; with every pack hidden
+     * (Chaowen #264, Ukrainian #307), the first in the catalog, a Ukrainian
+     * voice nothing offers.
      */
     val DEFAULT_VOICE_ID: String =
         voiceId(VoicePackCatalog.defaultPackFor(ENGINE)?.voices?.firstOrNull()?.voiceKey ?: "")
@@ -136,8 +136,9 @@ object VitsVoiceCatalog {
      *  - Jenny (Dioco, VITS) → English Pocket's default for women, Kathleen
      *    (Max, 2026-11-27, #269; Mary until then).
      *  - The x_low Ukrainian Lada → the same speaker in the Ukrainian grapheme
-     *    pack, `uk-ukrainian_tts-medium#0` (same corpus family, still
-     *    developer-only).
+     *    pack, `uk-ukrainian_tts-medium#0` (same corpus family). Ukrainian is
+     *    hidden in 1.4.0 ([HiddenLanguages], #307), so [movableRetirements]
+     *    leaves such an alias where it is.
      *  - Every other dropped speaker (NVCC ×10, the Icelandic four, NST,
      *    Kazakh ISSAI ×6), none of whose languages has another voice in the
      *    app → the app's default voice ([PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID]:

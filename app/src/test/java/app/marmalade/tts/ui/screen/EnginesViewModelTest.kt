@@ -236,7 +236,11 @@ class EnginesViewModelTest {
     ) = EnginesViewModel(installer, settings, probe, RuntimeEnvironment.getApplication(), languages, aliasDao)
 
     private suspend fun viewModelWithPackOnDisk(installer: EngineInstaller): EnginesViewModel {
-        org.junit.Assume.assumeTrue(VoicePackCatalog.showsUnreleased(showDeveloper = true))
+        // Skips while no build lists the pack (#307: Ukrainian is hidden).
+        org.junit.Assume.assumeTrue(
+            PACK in VoicePackCatalog.listedForEngine(PACK.engine) &&
+                (PACK.released || VoicePackCatalog.showsUnreleased(showDeveloper = true)),
+        )
         File(filesDir, "engines/${PACK.engine}/packs/${PACK.id}").apply {
             mkdirs()
             File(this, "model.onnx").writeBytes(ByteArray(1_100_000))
@@ -255,7 +259,7 @@ class EnginesViewModelTest {
     private companion object {
         /**
          * The staged Ukrainian pack, counted in F-Droid developer mode. Chaowen, the released pack these cases
-         * used, is hidden with Chinese for now (#264), and Play counts no staged pack, so they run on F-Droid.
+         * used, is hidden with Chinese for now (#264), and Ukrainian too (#307), so they skip until a pack lists.
          */
         val PACK = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM
         val POCKET_DE = PocketLanguages.GERMAN.engine

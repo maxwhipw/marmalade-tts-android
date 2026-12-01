@@ -111,7 +111,8 @@ the pinned `third_party/espeak-ng` submodule. See
 The distributed APK compiles in espeak-ng, so the APK as a whole is a
 GPL-3.0-or-later combined work. Every other piece of code and data in
 the APK is under a GPL-3.0-compatible license (MIT, BSD, Apache-2.0,
-MPL-2.0, or the Unicode license), the brand fonts are OFL-1.1, and
+MPL-2.0, or the Unicode license; the voice latents and audition samples,
+CC0-1.0 or CC-BY-4.0), the brand fonts are OFL-1.1, and
 Marmalade's own source files remain MIT. Kitten bundles up to v22 also
 carried GPL-licensed espeak-ng-data; the v31 bundle carries none. See
 [`../NOTICE.md`](../NOTICE.md).

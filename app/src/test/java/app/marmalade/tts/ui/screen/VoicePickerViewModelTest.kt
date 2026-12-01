@@ -161,9 +161,9 @@ class VoicePickerViewModelTest {
         // picking an absent one failed at synthesis.
         // The installed pack is the staged Ukrainian one in developer mode, so
         // only the disk check hides the others. Chaowen, the released pack the
-        // test used, is hidden with Chinese for now (#264), so no pack lists on
-        // Play and this runs on the F-Droid suite.
-        org.junit.Assume.assumeTrue(VoicePackCatalog.showsUnreleased(showDeveloper = true))
+        // test used, is hidden with Chinese for now (#264), and Ukrainian too
+        // (#307), so this skips until a pack lists again.
+        assumeMultiSpeakerPackListed()
         val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         settings.setShowDeveloperEngines(true)
         val vm = newViewModel(
@@ -187,8 +187,9 @@ class VoicePickerViewModelTest {
     fun `installing a multi-speaker pack lists every one of its speakers, and a hidden pack beside it none`() = runTest {
         // The multi-speaker pack is unreleased, which the Play build never
         // lists; Chaowen beside it is hidden with Chinese (#264), listed
-        // nowhere even on disk. So this runs on the F-Droid suite.
-        org.junit.Assume.assumeTrue(VoicePackCatalog.showsUnreleased(showDeveloper = true))
+        // nowhere even on disk. Ukrainian is hidden too (#307), so this skips
+        // until a multi-speaker pack lists again.
+        assumeMultiSpeakerPackListed()
         val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         settings.setShowDeveloperEngines(true)
         val vm = newViewModel(
@@ -205,6 +206,12 @@ class VoicePickerViewModelTest {
         assertEquals(3, listed.count { VitsVoiceCatalog.packIdOf(it.id) == MULTI_SPEAKER_PACK })
         assertEquals(3, listed.size)
     }
+
+    /** Skip while no build lists [MULTI_SPEAKER_PACK]: Play never lists a staged pack, and #307 hides it everywhere. */
+    private fun assumeMultiSpeakerPackListed() = org.junit.Assume.assumeTrue(
+        VoicePackCatalog.listedForEngine(VitsVoiceCatalog.ENGINE).any { it.id == MULTI_SPEAKER_PACK } &&
+            VoicePackCatalog.showsUnreleased(showDeveloper = true),
+    )
 
     @Test
     fun `an installed engine with no packs lists no voices at all`() = runTest {

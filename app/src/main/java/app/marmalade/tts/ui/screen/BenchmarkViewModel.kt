@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.marmalade.tts.R
+import app.marmalade.tts.data.HiddenLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.engine.EnginePhaseTimings
@@ -59,7 +60,9 @@ class BenchmarkViewModel @Inject constructor(
     private val engineHandles: Map<String, Pair<TtsEngine, String>> = mapOf(
         PocketVoiceCatalog.ENGINE to (pocket to PocketVoiceCatalog.DEFAULT_VOICE_ID),
         VitsVoiceCatalog.ENGINE to (vits to VitsVoiceCatalog.DEFAULT_VOICE_ID),
-    )
+        // Not a hidden language's voice, debug builds included: VITS's default
+        // is a Ukrainian voice while every VITS pack is hidden (#307).
+    ).filterValues { (_, voice) -> !HiddenLanguages.hidesVoice(voice) }
 
     /**
      * Benchmark profiles, derived from [EngineCatalog.all] (the canonical

@@ -61,8 +61,21 @@ the other files in this folder). Versions are authoritative in
   > This product includes software developed at
   > The Apache Software Foundation (https://www.apache.org/).
 
-Commons Compress also declares commons-codec, but no class of it survives R8,
-so it does not ship.
+### Apache Commons Codec — commons-codec:commons-codec (dependency of Commons Compress)
+
+- **Role:** none at runtime. Version 1.17.1; no class of it survives R8, but
+  its Java resources do ship: the 128 phonetic-matching rule tables under
+  `org/apache/commons/codec/language/` (Beider-Morse `bm/*.txt` and
+  `dmrules.txt`, about 230 KB), checked against a `-PsmokeRelease` APK (#307).
+- **Upstream:** https://commons.apache.org/proper/commons-codec/
+- **License:** Apache-2.0
+- **Notice** (from its `NOTICE.txt`):
+
+  > Apache Commons Codec
+  > Copyright 2002-2024 The Apache Software Foundation
+  >
+  > This product includes software developed at
+  > The Apache Software Foundation (https://www.apache.org/).
 
 ## 3. Readability4J — com.github.dankito:Readability4J
 

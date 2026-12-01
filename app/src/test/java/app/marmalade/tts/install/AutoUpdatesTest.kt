@@ -45,30 +45,24 @@ class AutoUpdatesTest {
         override suspend fun verify(engineName: String) = engines[engineName] ?: InstallState.NotInstalled
         override suspend fun verifyPack(packId: String) = packs[packId] ?: InstallState.NotInstalled
 
-        override suspend fun install(
-            engineName: String,
-            language: String?,
-            onProgress: (InstallState.Downloading) -> Unit,
-        ): Result<Unit> {
-            installs += engineName
-            if (engineName == throwOn) throw IllegalStateException("boom")
+        private val updating = mutableMapOf<InstallStop, String>()
+
+        override suspend fun update(name: String, isPack: Boolean, stop: InstallStop): Result<Unit> {
+            val target = if (isPack) "pack:$name" else name
+            installs += target
+            updating[stop] = target
+            if (name == throwOn) throw IllegalStateException("boom")
             return gate.await()
         }
 
-        override suspend fun installPack(packId: String, onProgress: (InstallState.Downloading) -> Unit): Result<Unit> {
-            installs += "pack:$packId"
-            return gate.await()
-        }
-
-        override suspend fun cancelInstall(engineName: String) {
-            cancels += engineName
+        override suspend fun stopUpdate(stop: InstallStop) {
+            cancels += updating.getValue(stop)
             gate.complete(Result.failure(InstallCancelledException()))
         }
 
-        override suspend fun cancelPackInstall(packId: String) {
-            cancels += "pack:$packId"
-            gate.complete(Result.failure(InstallCancelledException()))
-        }
+        // AutoUpdates cancels only its own update (#307 M1), never every install of the target.
+        override suspend fun cancelInstall(engineName: String): Unit = throw AssertionError("cancelInstall($engineName)")
+        override suspend fun cancelPackInstall(packId: String): Unit = throw AssertionError("cancelPackInstall($packId)")
     }
 
     private class Run(val installer: FakeInstaller, on: Boolean, free: Boolean) {
@@ -116,7 +110,23 @@ class AutoUpdatesTest {
         )
         installer.gate.complete(Result.success(Unit))
         start(installer, on = true, free = true)
-        assertEquals(listOf(pocket, PocketLanguages.FRENCH.engine, "pack:$pack").sorted(), installer.installs.sorted())
+        // The pack only while its language isn't hidden: every pack is in 1.4.0 (#264, #307).
+        val packUpdate = listOfNotNull("pack:$pack".takeIf { !app.marmalade.tts.data.HiddenLanguages.hidesPack(pack) })
+        assertEquals((listOf(pocket, PocketLanguages.FRENCH.engine) + packUpdate).sorted(), installer.installs.sorted())
+    }
+
+    @Test
+    fun `a hidden language's engine or pack is never updated, even outdated on disk`() = runTest {
+        val installer = FakeInstaller(
+            engines = mutableMapOf(PocketLanguages.HINDI.engine to outdated),
+            packs = mutableMapOf(
+                VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id to outdated,
+                VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id to outdated,
+            ),
+        )
+        installer.gate.complete(Result.success(Unit))
+        start(installer, on = true, free = true)
+        assertEquals(emptyList<String>(), installer.installs)
     }
 
     @Test
@@ -217,10 +227,11 @@ class AutoUpdatesTest {
     }
 
     @Test
-    fun `only an unmetered network that isn't mobile data or roaming allows updates`() {
-        assertTrue(allowsAutoUpdate(notMetered = true, notRoaming = true, cellular = false))
-        assertFalse(allowsAutoUpdate(notMetered = false, notRoaming = true, cellular = false)) // a metered hotspot
-        assertFalse(allowsAutoUpdate(notMetered = true, notRoaming = false, cellular = false))
-        assertFalse(allowsAutoUpdate(notMetered = true, notRoaming = true, cellular = true)) // an "unmetered" mobile plan
+    fun `only a validated unmetered network that isn't mobile data or roaming allows updates`() {
+        assertTrue(allowsAutoUpdate(notMetered = true, notRoaming = true, cellular = false, validated = true))
+        assertFalse(allowsAutoUpdate(notMetered = false, notRoaming = true, cellular = false, validated = true)) // a metered hotspot
+        assertFalse(allowsAutoUpdate(notMetered = true, notRoaming = false, cellular = false, validated = true))
+        assertFalse(allowsAutoUpdate(notMetered = true, notRoaming = true, cellular = true, validated = true)) // an "unmetered" mobile plan
+        assertFalse(allowsAutoUpdate(notMetered = true, notRoaming = true, cellular = false, validated = false)) // a captive portal (#307 L11)
     }
 }
