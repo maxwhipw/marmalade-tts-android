@@ -18,9 +18,7 @@ import kotlin.math.pow
  */
 internal object PocketPcm {
 
-    /** The linear gain for [voice] on [engine] (1 for a voice the roster hasn't measured there). */
-    fun gainFor(engine: String, voice: String): Float = dbToLinear(gainDbFor(engine, voice))
-
+    /** The gain for [voice] on [engine] in dB (0 for a voice the roster hasn't measured there). */
     fun gainDbFor(engine: String, voice: String): Float = PocketVoiceGainData.gainsDb[engine]?.get(voice) ?: 0f
 
     fun dbToLinear(db: Float): Float = 10f.pow(db / 20f)

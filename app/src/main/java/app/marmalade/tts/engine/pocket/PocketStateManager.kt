@@ -26,8 +26,8 @@ import java.nio.ByteOrder
 // tensors that was ~50 MB of memcpy traffic per AR frame; with the direct-
 // buffer path the same data stays in native memory across frames.
 //
-// This copying path is now only used by the developer engine and the quant
-// bench; the shipped engine carries state without copying (PocketStateCarry,
+// This copying path is now only used by the quant bench (PocketQuantBench);
+// the shipped engine carries state without copying (PocketStateCarry,
 // #15 "A"). It allocates a fresh OnnxTensor per call because it was once
 // believed that `OrtSession.Result.close()` also invalidates the input
 // tensors passed to that run. The carry relies on the opposite, and it

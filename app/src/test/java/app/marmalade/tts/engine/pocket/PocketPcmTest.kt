@@ -23,7 +23,7 @@ class PocketPcmTest {
         val x = floatArrayOf(0.25f, -0.1f)
         PocketPcm.scale(x, PocketPcm.dbToLinear(6.0206f))
         assertArrayEquals(floatArrayOf(0.5f, -0.2f), x, 1e-5f)
-        assertEquals(1f, PocketPcm.gainFor("pocket-tts-de", "no-such-voice"), 0f)
-        assertEquals(1f, PocketPcm.gainFor("no-such-engine", "alba"), 0f)
+        assertEquals(0f, PocketPcm.gainDbFor("pocket-tts-de", "no-such-voice"), 0f)
+        assertEquals(0f, PocketPcm.gainDbFor("no-such-engine", "alba"), 0f)
     }
 }

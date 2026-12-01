@@ -73,6 +73,8 @@ object UtteranceLanguage {
         base: String? = null,
     ): String? {
         if (!isAuto(stored)) return stored
+        // Every other engine renders its own language: detecting would be wasted.
+        if (engineName != KittenDirectVoiceCatalog.ENGINE) return null
         val prior = route.priorFor(engineName, stored, base = base ?: route.localeLanguage())
         val language = route.utteranceLanguage(text, prior)
         return espeakFor(engineName, voiceId, language)
