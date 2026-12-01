@@ -2771,6 +2771,9 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   "one thousand nine hundred ninety-nine dollars" (Pocket said "nineteen
   ninety-nine dollars", heard as "$19.99"); "in 2020 dollars" pays for it.
   Nor is a number with a thousands comma ("1,999 people", "2,000").
+  A zero-led run ("048213", "02134", "007") or one over nine digits without
+  thousands commas reads digit by digit (#311 M2; the CLI still reads them as
+  quantities). A zero-led ordinal ("02nd") reads as the ordinal, unchanged.
   Deliberate differences
   from the CLI: the £ minor plural ("pennies" here, "pennys" there); a "#"
   glued onto a letter is no hashtag, and a note letter before it reads

@@ -354,6 +354,24 @@ class PreprocessorTest {
     }
 
     @Test
+    fun number_codesAndLongIdsDigitByDigit() {
+        // #311 M2: "048213" read "forty-eight thousand two hundred thirteen",
+        // so a TalkBack user heard a different one-time code.
+        assertEquals("Your code is zero four eight two one three", only("number", "Your code is 048213"))
+        assertEquals("zero zero seven", only("number", "007"))
+        assertEquals("Boston zero two one three four", only("number", "Boston 02134"))
+        assertEquals("one two three four five six seven eight nine zero", only("number", "1234567890"))
+        // Still numbers: zero alone, a decimal, nine digits, a grouped run.
+        assertEquals("zero", only("number", "0"))
+        assertEquals("zero point five", only("number", "0.5"))
+        assertEquals(
+            "one hundred twenty-three million four hundred fifty-six thousand seven hundred eighty-nine",
+            only("number", "123456789"),
+        )
+        assertEquals("one billion", only("number", "1,000,000,000"))
+    }
+
+    @Test
     fun number_otherScriptDigits() {
         // #306 L9: the decimal part did `digit - '0'`, so a full-width "１.５"
         // (which the phone's ICU \d matches) read "one point <garbage>".

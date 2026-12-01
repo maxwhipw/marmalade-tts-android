@@ -473,6 +473,9 @@ object PreprocessingRules {
             "(?:dollars?|pounds?|euros?|yen|cents?|penny|pennies|units)\\b",
         RegexOption.IGNORE_CASE,
     ).toPattern()
+    /** Up to 999 999 999 reads as one number; a longer run without thousands commas is digits. */
+    private const val MAX_CARDINAL_DIGITS = 9
+
     private fun expandNumber(text: String): String =
         numberRegex.replace(text) { m ->
             val raw = m.value
@@ -489,6 +492,10 @@ object PreprocessingRules {
                         spellCardinal(digit.digitToInt().toLong())
                     }.joinToString(" ")
                     "$wholeWords point $fracWords"
+                } else if ("," !in raw && (bare.length > MAX_CARDINAL_DIGITS || (bare.length > 1 && bare[0] == '0'))) {
+                    // A code, ZIP or ID ("048213", "02134", "1234567890"):
+                    // digit by digit, as the Pocket languages read them (#311 M2).
+                    bare.map { spellCardinal(it.digitToInt().toLong()) }.joinToString(" ")
                 } else {
                     val n = bare.toLong()
                     // CLI year-protection band: 1900-2099 stays as digits,

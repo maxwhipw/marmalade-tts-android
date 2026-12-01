@@ -374,6 +374,11 @@ research into consented Chinese voices.
   Dutch text went to an English voice, or, when German Pocket TTS was
   installed, sometimes to the German one. A Dutch voice or a Dutch phone now
   keeps Dutch text in Dutch; text clearly in another language still switches.
+- **Codes and long numbers are read digit by digit in English** (#311). A
+  number starting with 0 ("Your code is 048213", a ZIP code like "02134",
+  "007") or longer than nine digits without thousands commas was read as a
+  quantity ("forty-eight thousand two hundred thirteen"), so a one-time
+  code was heard wrong.
 - **An alias's offline fallback voice reads text with its own engine's
   text rules** (#306). When a voice failed and its fallback alias spoke
   instead, the fallback got the failed voice's rules: a cloud voice falling
