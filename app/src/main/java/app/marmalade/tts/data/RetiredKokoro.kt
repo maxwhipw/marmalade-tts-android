@@ -17,6 +17,14 @@ object RetiredKokoro {
     const val ENGINE = "kokoro-direct-v1_0"
     const val GERMAN_ENGINE = "kokoro-de-v1_0"
 
+    /**
+     * "Kokoro (streaming)", a debug-build-only prototype retired in #13 "E"
+     * when Kokoro streamed itself. Start-up moves what pointed at it onto
+     * [ENGINE]'s same voice keys, whose [retirements] then move them on.
+     * No release build ever had it.
+     */
+    const val STREAM_DEV_ENGINE = "kokoro-stream-dev"
+
     /** The two engines' ids, which are also their download directories under `engines/`. */
     val ENGINES: List<String> = listOf(ENGINE, GERMAN_ENGINE)
 

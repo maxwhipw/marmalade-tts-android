@@ -624,27 +624,15 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   = CPUs 5–7), found while tuning Kokoro's planner (#16, #25; removed in
   #209). Kokoro's planner study (int8 ALBERT, an English student encoder)
   stays in `~/coding/scratch/kokoro-planner-k16/` (README.md).
-- **Debug-only pickable engines (`BuildTypeEngines`, issue #9)**: a
-  prototype engine can be made selectable like any other voice in the DEBUG
-  build (aliases, the picker, the primary alias that system TTS uses). None
-  is listed today ("Kitten Nano (streaming)" retired in #10, "Kokoro
-  (streaming)" (`kokoro-stream-dev`) in #13 "E"). The seam is
-  `engine/BuildTypeEngines.kt`, one file per build type: `src/debug/` lists
-  the engines, their voice rows, labels and an on-disk check, and binds the
-  instances into `EngineRegistry`'s `Set<TtsEngine>` (Hilt `@ElementsIntoSet`);
-  `src/release/` is an empty twin with the same signatures, so release builds
-  list, route to and load nothing extra. `retiredEngines` (retired engine →
-  replacement with the same voice keys; debug: `kokoro-stream-dev` →
-  `RetiredKokoro.ENGINE`, whose voices the voice retirements then move on)
-  is applied at every start by `data/RetiredEngines.kt`
-  (`migrateRetiredEngines`): aliases and the default voice move, the retired
-  voice rows go; idempotent, a no-op in release. Main code consults the seam
-  in `EngineRegistry` (`ENGINE_NAMES`, never `warmable`, `displayName`),
-  `MarmaladeTtsApplication` (retirements, then rows upserted on every start,
-  outside CATALOG_VERSION), `EngineInstaller.verify` +
-  `probeInstalledVoiceAssets` (sideloaded = installed), `VoicePath` and the
-  alias editor's engine list. Bundles stay sideloaded (no catalog entry); a
-  debug-only engine goes through the seam, never into `EngineCatalog`.
+- **Retired engines** (`migrateRetiredEngines` in `data/RetiredEngines.kt`,
+  every start, idempotent): retired engine → replacement with the same voice
+  keys, listed in `MarmaladeTtsApplication`: the debug build's "Kokoro
+  (streaming)" prototype (`RetiredKokoro.STREAM_DEV_ENGINE`, #13 "E") →
+  Kokoro, whose voices the voice retirements then move on; Kitten Mini →
+  Kitten; the Pocket developer twin → English Pocket. Aliases and the
+  default voice move, the retired voice rows go. (The debug-only engine seam
+  `BuildTypeEngines`, issue #9, listed no engine after #13 and was removed in
+  #308; a future prototype would need a new one.)
 - **Retired voices** (issue #19, cross-engine since #171): a voice dropped
   from a catalog goes in that catalog's retirement table, a
   `Retirement(target, fallbacks)` per retired id (`data/RetiredEngines.kt`;
@@ -3594,7 +3582,7 @@ the engine's `synthesize`/`synthesizeStream` (looked up in
 **App start** (`MarmaladeTtsApplication.onCreate`, one IO coroutine) →
 catalog reseed when `needsCatalogSeed` says so (`CATALOG_VERSION`, the voice
 library fingerprint; prunes withdrawn Pocket voices) →
-`migrateRetiredEngines` (debug-only engines, and Kitten Mini → Kitten) →
+`migrateRetiredEngines` (the Kokoro streaming prototype, Kitten Mini, the Pocket twin) →
 `ScreenReaderGrace.updateAtStart` (#266: decide once, then shrink) →
 `migrateRetiredVoices` over `resolveRetirements(allRetirements - kept, canSpeak)`
 (Kokoro's and Kitten's voices included) → `promoteRetiredVoiceFallbacks` →
