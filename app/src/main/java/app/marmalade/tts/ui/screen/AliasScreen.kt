@@ -153,7 +153,8 @@ internal sealed interface OpenAliasStep {
 /**
  * The tap's [aliasId] against the loaded [aliases] (#302 review F10, F13):
  * a deleted alias leaves the user on the list, and an open editor with
- * [unsavedEdits] is never replaced, so nothing typed is lost.
+ * [unsavedEdits] is never replaced, so nothing typed is lost. An alias
+ * notice's tap and "Choose another voice" (#312 L11) both go through it.
  */
 internal fun openAliasStep(aliasId: String?, loaded: Boolean, aliases: List<VoiceAlias>, unsavedEdits: Boolean): OpenAliasStep {
     if (aliasId == null || !loaded) return OpenAliasStep.Wait
@@ -220,21 +221,29 @@ fun AliasScreen(
 
     // "Choose another voice" on the voices-changed card (#170): that alias's
     // editor with its voice picker open, as if the user had tapped through.
+    // Through openAliasStep like an alias notice (#312 L11): an editor with
+    // unsaved edits is never replaced.
     fun chooseVoice(line: VoiceChangeLine) {
-        val alias = aliases.firstOrNull { it.id == line.aliasId }
-        if (alias == null) {
-            onNavigateToVoices()
-        } else {
-            viewModel.openEditor(alias)
-            viewModel.openVoicePicker()
+        when (val step = openAliasStep(line.aliasId, loaded = true, aliases, viewModel.hasUnsavedEdits())) {
+            is OpenAliasStep.Open -> {
+                viewModel.openEditor(step.alias)
+                viewModel.openVoicePicker()
+            }
+            else -> if (aliases.none { it.id == line.aliasId }) onNavigateToVoices()
         }
     }
-    // The same, asked for from Speak's card; waits for the aliases to load.
-    LaunchedEffect(chooseVoiceFor, aliases) {
-        val alias = aliases.firstOrNull { it.id == chooseVoiceFor } ?: return@LaunchedEffect
-        viewModel.openEditor(alias)
-        viewModel.openVoicePicker()
-        onChooseVoiceForHandled()
+    // The same, asked for from Speak's card; waits for the aliases to load,
+    // and drops a request for an alias since deleted.
+    LaunchedEffect(chooseVoiceFor, aliases, aliasesLoaded) {
+        when (val step = openAliasStep(chooseVoiceFor, aliasesLoaded, aliases, viewModel.hasUnsavedEdits())) {
+            OpenAliasStep.Wait -> Unit
+            OpenAliasStep.Drop -> onChooseVoiceForHandled()
+            is OpenAliasStep.Open -> {
+                viewModel.openEditor(step.alias)
+                viewModel.openVoicePicker()
+                onChooseVoiceForHandled()
+            }
+        }
     }
     // An alias notice (#302B, #302C): that alias's editor, where its note offers "Pick a voice".
     LaunchedEffect(openAlias, aliases, aliasesLoaded) {

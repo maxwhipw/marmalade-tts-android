@@ -830,7 +830,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     `AppRoot`'s `openAliasRequest` → the Aliases entry's `OPEN_ALIAS` →
     `AliasScreen` opens that alias's editor (`openAliasStep`: an alias since
     deleted leaves the user on the list; an editor holding unsaved edits is
-    never replaced). It (and #302C's) goes when the voice it named speaks
+    never replaced; the voices-changed card's "Choose another voice" goes
+    through it too, #312 L11). It (and #302C's) goes when the voice it named speaks
     after an install (`engineFilesChanged` → `cancelIfSpeaks`), and when the
     user saves that alias with a voice that speaks, deletes it, or removes
     an app's route to it (`AliasNotices`, injected into `AliasViewModel` and
