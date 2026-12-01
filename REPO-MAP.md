@@ -845,8 +845,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     (`MarmaladeTtsService.standIn`, `SynthParams.fellBack` = from alias, to
     name), in order: (1) the primary alias, if it works and speaks the
     request's language (`SynthesisRequest.language`; a request with none
-    skips the check and step 2), with the primary's speed, effect and
-    offline fallback; (2) the default voice for that language of an
+    skips the check and steps 1b and 2), with the primary's speed, effect and
+    offline fallback; (1b, #314) the user's first other alias, in the alias
+    list's order, whose on-device voice works and speaks that language
+    (`userAliasFor` → `VoiceForLanguage.aliasSpeaking`, the reader's rule;
+    never a cloud alias), with its own voice, speed, effect, pause and
+    language, no offline fallback; (2) the default voice for that language of an
     installed engine (`languageStandIn`: `TtsLocales.defaultVoiceFor` over
     `installedVoices()`, so hidden, withheld, unreleased and undownloaded
     voices are out; engines limited to `EngineCatalog.visibleTo(flavour)`
@@ -1180,7 +1184,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   start: French downloaded and deleted in one session still says "was Siwis".
   Conflicts A and B are settled (#302C, #302E, Max 2026-12-01): an alias
   that can't speak, an app's or the primary, gets a stand-in (the primary,
-  or an installed engine's default voice of the request's language). With
+  the user's own alias of the request's language (#314), or an installed
+  engine's default voice of that language). With
   none the request fails as not installed and posts "<alias> has no voice"
   (#302B); a stand-in posts the silent notice
   ("Speech notices" under Install / download). The engine-not-downloaded note offers "Pick a voice", not

@@ -54,8 +54,10 @@ import java.io.File
  * A system-TTS request whose alias can't speak (an app's alias or the
  * primary) gets a stand-in ([MarmaladeTtsService.SynthParams.fellBack]):
  * the primary when it works and speaks the request's language, else the
- * default voice of an installed engine that speaks it, else the working
- * primary in any language. That posts a silent notice ([FELL_BACK_ID]: no
+ * user's first other alias whose on-device voice works and speaks it (#314),
+ * else the default voice of an installed engine that speaks it, else the
+ * working primary in any language, else a screen-reader grace user's kept
+ * voice (#302G). That posts a silent notice ([FELL_BACK_ID]: no
  * sound, no vibration, no heads-up) naming both (a stand-in voice by its
  * display name),
  * at most once every [FELL_BACK_INTERVAL_MS] whichever alias it names
@@ -92,8 +94,9 @@ object SpeechNotices {
 
     /**
      * The alias [from] can't speak, so a stand-in spoke for it (#302C,
-     * #302E): [to] is its name, an alias's (the primary, or [from]'s offline
-     * fallback alias) or a voice's display name (an engine's default voice).
+     * #302E): [to] is its name, an alias's (the primary, the user's alias of
+     * the request's language (#314), or [from]'s offline fallback alias) or a
+     * voice's display name (an engine's default voice, a grace voice).
      */
     data class FellBack(val from: VoiceAlias, val to: String)
 

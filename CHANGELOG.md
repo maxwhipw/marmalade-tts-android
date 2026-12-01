@@ -82,6 +82,7 @@ pack is held back too (#307).
 - **An alias with no working voice gets a stand-in** (#302). When an app's
   alias, or the primary alias, can't speak, the request is spoken by the
   primary alias if it works and speaks the request's language; otherwise by
+  your first other alias whose on-device voice speaks it (#314); otherwise by
   the default voice of an installed engine that speaks that language (a
   screen-reader user's kept Kitten voice counts); otherwise by the working
   primary in whatever language it speaks; otherwise, for a screen-reader
@@ -209,7 +210,8 @@ pack is held back too (#307).
   now reads it with your first alias whose on-device voice speaks that
   language, at that alias's speed and with its effect, as the reader and
   shared text already did. Only with no such alias does it fall back to the
-  installed engine's default voice of the language. A cloud alias is never
+  installed engine's default voice of the language. The same goes for the
+  voice that stands in for an alias that can't speak. A cloud alias is never
   picked this way. An alias set to detect the language whose own voice
   speaks the text's language keeps that voice; before, it switched to the
   engine's default voice of the language.

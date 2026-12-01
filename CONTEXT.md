@@ -208,9 +208,10 @@ its entry here in the same change.
   missing" after an import is the same state. A system-TTS request routed
   to one (an app's alias or the primary) is spoken by a *stand-in* (#302C,
   #302E, a *fall-back*, with a silent notice at most every 6 h): the
-  primary if it works and speaks the request's language, else an installed
-  engine's default voice of that language, else the working primary in any
-  language. With none, the request fails and posts "<alias> has no voice"
+  primary if it works and speaks the request's language, else the user's
+  first other alias whose on-device voice works and speaks it (#314), else
+  an installed engine's default voice of that language, else the working
+  primary in any language. With none, the request fails and posts "<alias> has no voice"
   (#302B).
 - **Speech attempt** (#302). A system-TTS synthesis request with text, from
   another app. What makes the speech notices come back: the upgrade notice

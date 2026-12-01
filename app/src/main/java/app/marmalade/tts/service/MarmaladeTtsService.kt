@@ -1235,6 +1235,9 @@ class MarmaladeTtsService : TextToSpeechService() {
      * if that engine supports the language and do the silent
      * notification"), in this order:
      *  1. [primary], when its voice speaks and speaks the request's language;
+     *  1b. the user's first other alias (the alias list's order) whose
+     *     on-device voice works and speaks that language ([userAliasFor],
+     *     #314), with its own voice, speed, effect, pause and language;
      *  2. the default voice for that language of an installed engine
      *     ([languageStandIn]: the old voice's engine first, then the
      *     primary's, then catalog order; a screen-reader grace user's kept
@@ -1260,6 +1263,10 @@ class MarmaladeTtsService : TextToSpeechService() {
             return aliasParams(working, withFallback = true) to SpeechNotices.FellBack(empty, working.name)
         }
         if (language != null) {
+            // The user's own alias of the language (#314), the reader's rule.
+            userAliasFor(language, advertised)?.let { alias ->
+                return aliasParams(alias, withFallback = false) to SpeechNotices.FellBack(empty, alias.name)
+            }
             val voice = languageStandIn(
                 language,
                 request.country,

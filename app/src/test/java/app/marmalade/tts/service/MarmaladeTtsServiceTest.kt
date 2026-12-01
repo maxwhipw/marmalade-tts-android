@@ -868,6 +868,53 @@ class MarmaladeTtsServiceTest {
         assertNull(params.emptyAlias)
     }
 
+    /**
+     * Step 1b (#314, Max 2026-12-01): the primary doesn't speak the language,
+     * the user's own Spanish alias does: it stands in with its own voice and
+     * speed before Pocket Spanish's default voice, and the notice names it.
+     */
+    @Test
+    fun standIn_step1b_theUsersOwnAliasOfTheLanguage() {
+        val greta = alias("greta", hindiVoice).copy(speed = 1.3f)
+        val spanish = languageAlias("lucia", spanishOthers.first(), createdAt = 1, speed = 0.9f)
+        installPocket(PocketLanguages.SPANISH.engine)
+        installRoutes(greta, alias("alba", englishDefault), others = listOf(spanish))
+        val params = service.resolveSynthParams(fromCallerIn("spa", "ESP"))
+        assertEquals(spanish.voiceId, params.voiceId)
+        assertEquals(0.9f, params.speed)
+        assertEquals(SpeechNotices.FellBack(greta, "lucia"), params.fellBack)
+        assertNull(params.emptyAlias)
+    }
+
+    /** Step 1b never picks a cloud alias, nor one whose voice can't speak: Pocket Spanish's default stands in. */
+    @Test
+    fun standIn_step1b_neverACloudAliasNorOneThatCantSpeak() {
+        register(FakeCloudEngine())
+        fakeDao.rows[cloudFrench.id] = cloudFrench
+        val greta = alias("greta", hindiVoice)
+        val cloud = languageAlias("cloud", cloudFrench.id, createdAt = 1)
+        // Both before the first request: the service lists the DAO's rows once.
+        installPocket(PocketLanguages.FRENCH.engine, PocketLanguages.SPANISH.engine)
+        installRoutes(greta, alias("alba", englishDefault), others = listOf(cloud))
+        assertEquals(PocketLanguages.FRENCH.defaultVoiceId, service.resolveSynthParams(fromCallerIn("fra", "FRA")).voiceId)
+
+        val silentVoice = spanishOthers.first()
+        dropLatent(silentVoice.substringAfter(':'))
+        installRoutes(greta, alias("alba", englishDefault), others = listOf(languageAlias("silent", silentVoice, createdAt = 1)))
+        assertEquals(PocketLanguages.SPANISH.defaultVoiceId, service.resolveSynthParams(fromCallerIn("spa", "ESP")).voiceId)
+    }
+
+    /** An empty primary's stand-in is the user's alias of the request's language too, named in the notice. */
+    @Test
+    fun standIn_forAnEmptyPrimary_theUsersAliasOfTheLanguage() {
+        val spanish = languageAlias("lucia", spanishOthers.first(), createdAt = 1)
+        installPrimary(engine = PocketVoiceCatalog.ENGINE, voiceId = hindiVoice, phonemizationLanguage = null, others = listOf(spanish))
+        installPocket(PocketLanguages.SPANISH.engine)
+        val params = service.resolveSynthParams(newRequestWithLanguage(spanishText, "spa", "ESP"))
+        assertEquals(spanish.voiceId, params.voiceId)
+        assertEquals("lucia", params.fellBack?.to)
+    }
+
     /** Step 3: no engine speaks the language; the working primary speaks it anyway (an accent beats silence). */
     @Test
     fun standIn_step3_thePrimaryInAnyLanguage() {
