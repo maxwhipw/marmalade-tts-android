@@ -2025,10 +2025,9 @@ open class EngineInstaller @Inject constructor(
      * its scratch dir before the swap, so a failed install never leaves a
      * stale meta file.
      *
-     * Failure to write is logged but non-fatal: the engine still works, and
-     * the next [checkInstallMeta] finds no meta and stamps the current
-     * catalog's into it ([checkInstallMeta] has why), so it reads as current,
-     * while [installedBundles] reports its download as unknown until then.
+     * Failure to write is logged but non-fatal: the engine still works.
+     * With no meta, [checkInstallMeta] reads the install as current (it has
+     * why), and [installedBundles] reports its download as unknown.
      */
     private fun writeInstallMeta(dir: File, archive: EngineArchive) {
         val meta = org.json.JSONObject().apply {
@@ -2048,27 +2047,16 @@ open class EngineInstaller @Inject constructor(
      * the catalog's nor one of its [EngineArchive.sameContentAs]. Returns `null` when the install matches (caller
      * proceeds with the structural layout check).
      *
-     * If the meta file is missing entirely (pre-v0.3.0-alpha.7 install with
-     * no meta-writing code yet), we bootstrap it from the current catalog
-     * and return `null`. The assumption is "the user installed this from
-     * the current catalog at some point and the contents on disk reflect
-     * whatever the catalog said *then*"; without a recorded sha we can't
-     * prove otherwise, and flagging every pre-feature install as outdated
-     * fires false positives across every engine on the upgrade APK.
-     *
-     * Cost of this bootstrap: if the catalog changed since the user's last
-     * install (as is the case for Pocket on v9 → v10 here), they won't see
-     * an "Update available" prompt and must go through Uninstall + Install
-     * once to migrate. From the next install forward, the meta is recorded
-     * correctly and future catalog updates surface as Outdated normally.
+     * A missing meta file also returns `null`: every install writes one
+     * ([writeInstallMeta]), so only a meta write that failed leaves an install
+     * without it, and that install came from the catalog. This only reads
+     * (#313): a status check runs without the target's lock, and a write here
+     * could recreate the file in a folder an uninstall is deleting.
      */
     private fun checkInstallMeta(archive: EngineArchive, dir: File): InstallState.Outdated? {
         val metaFile = File(dir, INSTALL_META_FILENAME)
         val expected = archive.sha256
-        if (!metaFile.isFile) {
-            writeInstallMeta(dir, archive)
-            return null
-        }
+        if (!metaFile.isFile) return null
         val recorded = runCatching {
             org.json.JSONObject(metaFile.readText()).getString("archive_sha256")
         }.getOrNull()

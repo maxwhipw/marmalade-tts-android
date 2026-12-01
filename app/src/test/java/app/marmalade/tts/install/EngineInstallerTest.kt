@@ -229,8 +229,7 @@ class EngineInstallerTest {
 
         val dir = File(filesDir, "engines/${descriptor.name}")
         dir.mkdirs()
-        // A bare install_meta-less dir bootstraps a meta then fails the layout
-        // check → Corrupt.
+        // A bare install_meta-less dir fails the layout check → Corrupt.
         assertEquals(
             "empty dir should be Corrupt",
             InstallState.Corrupt,
@@ -239,6 +238,8 @@ class EngineInstallerTest {
 
         stageBundleLayout(dir)
         assertEquals(InstallState.Installed, installer.verifyAgainst(descriptor))
+        // A status check never writes (#313): no meta is stamped into the folder.
+        assertFalse(File(dir, ".install_meta.json").exists())
 
         File(dir, PocketVoiceLatents.PROJECTION).delete()
         assertEquals("no speaker projection is Corrupt", InstallState.Corrupt, installer.verifyAgainst(descriptor))

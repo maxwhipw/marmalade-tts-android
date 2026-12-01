@@ -2497,7 +2497,10 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     carries the kind; `ui/screen/EnginesScreen.installFailureText(state)`
     is the one localized rendering (engine cards, pack rows, onboarding).
   - An install is current when its `.install_meta.json` records the
-    catalog's sha (or one of `sameContentAs`). An install that finds its
+    catalog's sha (or one of `sameContentAs`), or has no meta (only a failed
+    meta write leaves none). Status checks only read it (#313): the old
+    fallback stamped a missing meta from `verify`, without the target's lock,
+    and could recreate the file mid-uninstall. An install that finds its
     target already current once it holds the lock returns success without
     fetching (`alreadyCurrent`, #307 M1: a tap queued behind an automatic
     update downloaded it all again), and reports no files changed. An
