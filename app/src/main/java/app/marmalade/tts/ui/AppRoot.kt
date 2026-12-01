@@ -15,6 +15,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -73,6 +77,7 @@ import app.marmalade.tts.ui.screen.SettingsScreen
 import app.marmalade.tts.ui.screen.SpeakScreen
 import app.marmalade.tts.ui.screen.VoiceChangeLine
 import app.marmalade.tts.ui.screen.VoicePickerScreen
+import app.marmalade.tts.ui.screen.emptyNoteColors
 import app.marmalade.tts.ui.theme.MarmaladeMotion
 import app.marmalade.tts.ui.theme.MarmaladeToast
 import app.marmalade.tts.ui.theme.MarmaladeToastInk
@@ -472,6 +477,11 @@ fun AppRoot(
         initialValue = ThemePreset.MARMALADE,
     )
     val depth = MaterialTheme.depth
+    // The dot on the Aliases tab while an alias's voice can't speak (#294),
+    // re-checked on every tab change (an engine installed on Engines, say).
+    val aliasTab: AliasTabViewModel = viewModel()
+    val anyAliasEmpty by aliasTab.anyAliasEmpty.collectAsStateWithLifecycle()
+    LaunchedEffect(currentRoute) { aliasTab.refresh() }
     // A detail page rises 8 dp into place as it fades in (#83); built here
     // because riseIn() reads the density, which the NavHost's transition
     // lambdas can't.
@@ -517,14 +527,34 @@ fun AppRoot(
                                 it.route == tab.route
                             } == true
                             val label = stringResource(tab.label)
+                            val dot = tab.route == Routes.Aliases && anyAliasEmpty
+                            // The label is what TalkBack reads for the item (the
+                            // bar clears the icon's description), so the dot's
+                            // meaning rides on it.
+                            val spokenLabel = if (dot) "$label, ${stringResource(R.string.alias_tab_needs_voice)}" else label
                             NavigationBarItem(
                                 selected = selected,
                                 onClick = { navController.navigateToTab(tab.route) },
                                 icon = {
-                                    Icon(
-                                        imageVector = if (selected) tab.filledIcon else tab.outlinedIcon,
-                                        contentDescription = label,
-                                    )
+                                    // On the selected tab the dot sits on the
+                                    // indicator pill, so it takes the selected
+                                    // icon's ink (the note's peach vanishes on
+                                    // dark mode's toast pill); elsewhere the note's.
+                                    val dotColor = when {
+                                        !selected -> emptyNoteColors().ink
+                                        usesMarmaladePalette(themePreset) -> MarmaladeToastInk
+                                        else -> MaterialTheme.colorScheme.onSecondaryContainer
+                                    }
+                                    BadgedBox(
+                                        badge = {
+                                            if (dot) Badge(containerColor = dotColor)
+                                        },
+                                    ) {
+                                        Icon(
+                                            imageVector = if (selected) tab.filledIcon else tab.outlinedIcon,
+                                            contentDescription = label,
+                                        )
+                                    }
                                 },
                                 // As the shared library's MarmaladeNavigationBarLabel
                                 // (marmalade-ui 99ca502, which STT uses): one line,
@@ -535,6 +565,7 @@ fun AppRoot(
                                         fontWeight = if (selected) FontWeight.Bold else null,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.semantics { contentDescription = spokenLabel },
                                     )
                                 },
                                 colors = itemColors,

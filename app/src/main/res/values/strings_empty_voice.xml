@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    An alias whose voice can't speak (#294, the empty state; lab option b):
+    the note on its alias card and in its editor, and the dot on the Aliases
+    tab. ui/screen/EmptyVoiceNote.kt.
+    alias_empty_was: %1$s is the voice the alias had ("Alpha").
+    alias_empty_hidden_language: %1$s is a language name in the app's
+    language ("Hindi").
+    alias_empty_not_downloaded: %1$s is an engine or voice pack name
+    ("Pocket TTS French").
+    alias_tab_needs_voice: what TalkBack adds to the Aliases tab while the dot
+    shows.
+    alias_empty_pick_voice_for, alias_empty_remove_alias: what TalkBack reads
+    for the card's two buttons; %1$s is the alias's name ("Priya").
+
+    DRAFT wording: Max signs it off, and only then does it go into the other
+    seven locales (until then MissingTranslation is waived for this file
+    only, as for strings_pocket_notice.xml).
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="alias_empty_no_voice">No voice</string>
+    <string name="alias_empty_was">was %1$s</string>
+    <string name="alias_empty_hidden_language">%1$s isn\'t available right now</string>
+    <string name="alias_empty_no_longer_offered">This voice is no longer offered</string>
+    <string name="alias_empty_not_downloaded">%1$s isn\'t on this phone</string>
+    <string name="alias_empty_pick_voice">Pick a voice</string>
+    <string name="alias_empty_remove">Remove</string>
+    <string name="alias_empty_pick_voice_for">Pick a voice for %1$s</string>
+    <string name="alias_empty_remove_alias">Remove %1$s</string>
+    <string name="alias_tab_needs_voice">An alias has no voice</string>
+</resources>

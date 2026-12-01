@@ -2,6 +2,8 @@ package app.marmalade.tts.ui.screen
 
 import app.marmalade.tts.data.BuiltinEffects
 import app.marmalade.tts.data.CloudApiVoiceCatalog
+import app.marmalade.tts.data.EmptyVoice
+import app.marmalade.tts.data.EmptyVoiceCheck
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.SentencePause
@@ -11,6 +13,7 @@ import app.marmalade.tts.data.db.AppAliasMapping
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.data.db.VoiceMeta
+import app.marmalade.tts.install.EngineFilesSignal
 import app.marmalade.tts.install.EngineInstaller
 import app.marmalade.tts.install.InstallState
 import app.marmalade.tts.lang.LangDetector
@@ -549,6 +552,151 @@ class AliasViewModelTest {
             "storyteller",
             dao.findById(existing.id)?.name,
         )
+    }
+
+    // -- Aliases whose voice can't speak (#294) ---------------------------------
+
+    /** Hindi's voices are hidden in 1.4.0: an alias still on a 1.3.x Kokoro Hindi voice can't speak. */
+    private val hindi = "kokoro-direct-v1_0:hf_alpha"
+    private val hiddenHindi = EmptyVoiceCheck { if (it == hindi) EmptyVoice.HiddenLanguage("hi") else null }
+
+    @Test
+    fun emptyVoices_namesEachAliasThatCannotSpeak_andWhy() = runTest {
+        val vm = newViewModel(
+            aliases = listOf(alias("priya", voiceId = hindi), alias("alba")),
+            emptyVoiceCheck = hiddenHindi,
+        )
+        assertEquals(
+            mapOf("id-priya" to EmptyVoice.HiddenLanguage("hi")),
+            vm.emptyVoices.first { it.isNotEmpty() },
+        )
+        assertEquals(EmptyVoice.HiddenLanguage("hi"), vm.emptyVoiceFor(hindi))
+        assertNull(vm.emptyVoiceFor(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID))
+        assertNull("nothing picked yet is no voice to judge", vm.emptyVoiceFor(""))
+    }
+
+    @Test
+    fun setPrimary_isRefusedForAnAliasWhoseVoiceCannotSpeak() = runTest {
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = true)
+        settings.setPrimaryAliasId("id-alba")
+        val vm = newViewModel(
+            aliases = listOf(alias("alba"), alias("priya", voiceId = hindi), alias("reading")),
+            settings = settings,
+            emptyVoiceCheck = hiddenHindi,
+        )
+        vm.aliases.first { it.size == 3 }
+
+        vm.setPrimary("id-priya")
+        assertEquals("id-alba", settings.primaryAliasId.first())
+
+        vm.setPrimary("id-reading")
+        assertEquals("a speaking alias still can be", "id-reading", settings.primaryAliasId.first())
+    }
+
+    @Test
+    fun theEditorOffersMakePrimaryOnlyForASavedSpeakingAlias() = runTest {
+        val priya = alias("priya", voiceId = hindi)
+        val reading = alias("reading")
+        val vm = newViewModel(aliases = listOf(alias("alba"), priya, reading), emptyVoiceCheck = hiddenHindi)
+        vm.aliases.first { it.size == 3 }
+
+        vm.openEditor(priya)
+        assertFalse(vm.canSetPrimary(vm.editorState.value, primaryAliasId = "id-alba"))
+        // Picking a working voice isn't enough until it is saved.
+        vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        assertFalse(vm.canSetPrimary(vm.editorState.value, primaryAliasId = "id-alba"))
+
+        vm.openEditor(reading)
+        assertTrue(vm.canSetPrimary(vm.editorState.value, primaryAliasId = "id-alba"))
+        assertFalse("not on the primary itself", vm.canSetPrimary(vm.editorState.value, primaryAliasId = "id-reading"))
+        vm.openEditor(null)
+        assertFalse("not on a new alias", vm.canSetPrimary(vm.editorState.value, primaryAliasId = "id-alba"))
+    }
+
+    @Test
+    fun deletingThePrimary_promotesTheFirstSpeakingAlias_skippingOnesThatCannotSpeak() = runTest {
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = true)
+        settings.setPrimaryAliasId("id-alba")
+        val vm = newViewModel(
+            aliases = listOf(alias("alba"), alias("priya", voiceId = hindi), alias("reading")),
+            settings = settings,
+            emptyVoiceCheck = hiddenHindi,
+        )
+        vm.aliases.first { it.size == 3 }
+
+        vm.delete("id-alba")
+
+        assertEquals("id-reading", settings.primaryAliasId.first())
+    }
+
+    @Test
+    fun deletingThePrimary_withOnlyAliasesThatCannotSpeakLeft_leavesNoPrimary() = runTest {
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = true)
+        settings.setPrimaryAliasId("id-alba")
+        val vm = newViewModel(
+            aliases = listOf(alias("alba"), alias("priya", voiceId = hindi)),
+            settings = settings,
+            emptyVoiceCheck = hiddenHindi,
+        )
+        vm.aliases.first { it.size == 2 }
+
+        vm.delete("id-alba")
+
+        assertNull(settings.primaryAliasId.first())
+    }
+
+    @Test
+    fun savingAnAliasThatCannotSpeak_withNoPrimary_doesNotPromoteIt() = runTest {
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = true)
+        val priya = alias("priya", voiceId = hindi)
+        val vm = newViewModel(aliases = listOf(priya), settings = settings, emptyVoiceCheck = hiddenHindi)
+        vm.aliases.first { it.isNotEmpty() }
+
+        vm.openEditor(priya)
+        vm.onEditorNameChange("hindi")
+        assertTrue(vm.save())
+
+        assertNull(settings.primaryAliasId.first())
+    }
+
+    @Test
+    fun savingAFixedAlias_withNoPrimary_promotesIt() = runTest {
+        // The recovery path: no primary (every alias was empty), the user picks a working voice and saves.
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = true)
+        val priya = alias("priya", voiceId = hindi)
+        val vm = newViewModel(aliases = listOf(priya), settings = settings, emptyVoiceCheck = hiddenHindi)
+        vm.aliases.first { it.isNotEmpty() }
+
+        vm.openEditor(priya)
+        vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        assertTrue(vm.save())
+
+        assertEquals("id-priya", settings.primaryAliasId.first())
+    }
+
+    @Test
+    fun editorVoice_givesTheNoteAndMakePrimaryTogether_andFollowsAnInstall() = runTest {
+        // A voice that can't speak until its engine arrives (NotDownloaded), then can.
+        var downloaded = false
+        val french = PocketLanguages.FRENCH.voiceId("estelle")
+        val check = EmptyVoiceCheck { if (it == french && !downloaded) EmptyVoice.NotDownloaded(PocketLanguages.FRENCH.engine) else null }
+        val signal = EngineFilesSignal()
+        val story = alias("story", engine = PocketLanguages.FRENCH.engine, voiceId = french)
+        val vm = newViewModel(aliases = listOf(alias("alba"), story), emptyVoiceCheck = check, engineFiles = signal)
+        vm.aliases.first { it.size == 2 }
+
+        vm.openEditor(story)
+        assertEquals(
+            EditorVoice(EmptyVoice.NotDownloaded(PocketLanguages.FRENCH.engine), canSetPrimary = false),
+            vm.editorVoice.first { it.empty != null },
+        )
+        assertEquals(mapOf("id-story" to EmptyVoice.NotDownloaded(PocketLanguages.FRENCH.engine)), vm.emptyVoices.first { it.isNotEmpty() })
+
+        // The download finishes while the editor is open: both clear together, with no refresh().
+        downloaded = true
+        signal.changed()
+        assertEquals(EditorVoice(empty = null, canSetPrimary = true), vm.editorVoice.first { it.empty == null })
+        assertEquals(emptyMap<String, EmptyVoice>(), vm.emptyVoices.first { it.isEmpty() })
     }
 
     // -- Delete behaviour -----------------------------------------------------
@@ -1247,6 +1395,8 @@ class AliasViewModelTest {
         mappingDao: FakeAppAliasMappingDao = FakeAppAliasMappingDao(),
         deviceProbe: FakeDeviceProbe = FakeDeviceProbe(),
         player: RecordingPlayer = RecordingPlayer(),
+        emptyVoiceCheck: EmptyVoiceCheck = EmptyVoiceCheck.NONE,
+        engineFiles: EngineFilesSignal = EngineFilesSignal(),
     ): AliasViewModel {
         require(aliasDao == null || aliases.isEmpty()) {
             "Pass either aliasDao or aliases, not both"
@@ -1266,6 +1416,8 @@ class AliasViewModelTest {
             latencySource = VoiceLatencySource { flowOf(emptyMap()) },
             effectDao = FakeEffectDao(),
             synthesizer = player,
+            emptyVoiceCheck = emptyVoiceCheck,
+            engineFiles = engineFiles,
         )
     }
 

@@ -29,6 +29,9 @@ import app.marmalade.tts.data.cloud.CloudJsonHttp
 import app.marmalade.tts.data.RetiredSettingsMigration
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.canSpeakOnDisk
+import app.marmalade.tts.data.EmptyVoiceCheck
+import app.marmalade.tts.data.emptyVoiceOf
+import app.marmalade.tts.data.healPrimaryAlias
 import app.marmalade.tts.data.promoteRetiredVoiceFallbacks
 import app.marmalade.tts.data.VoiceLatencySource
 import app.marmalade.tts.data.VoiceLatencyTracker
@@ -40,6 +43,7 @@ import app.marmalade.tts.engine.api.CompressedAudioDecoder
 import app.marmalade.tts.engine.api.MediaCodecAudioDecoder
 import app.marmalade.tts.engine.api.UrlCloudSpeechHttp
 import app.marmalade.tts.install.EngineFilesChanged
+import app.marmalade.tts.install.EngineFilesSignal
 import app.marmalade.tts.service.FirstVoiceNotification
 import app.marmalade.tts.install.EngineFilesDir
 import app.marmalade.tts.lang.LangDetector
@@ -191,6 +195,11 @@ object AppModule {
     fun provideEngineFilesDir(@ApplicationContext ctx: Context): EngineFilesDir =
         EngineFilesDir { ctx.filesDir }
 
+    /** Whether an alias's voice can't speak on this install (#294, [emptyVoiceOf]). */
+    @Provides
+    fun provideEmptyVoiceCheck(files: EngineFilesDir): EmptyVoiceCheck =
+        EmptyVoiceCheck { emptyVoiceOf(it, files.get()) }
+
     /** See [engineFilesChanged]. */
     @Provides
     @Singleton
@@ -199,7 +208,8 @@ object AppModule {
         settings: SettingsRepository,
         aliases: VoiceAliasDao,
         files: EngineFilesDir,
-    ): EngineFilesChanged = engineFilesChanged(settings, aliases, files) { FirstVoiceNotification.cancelForInstalled(ctx, it) }
+        signal: EngineFilesSignal,
+    ): EngineFilesChanged = engineFilesChanged(settings, aliases, files, signal) { FirstVoiceNotification.cancelForInstalled(ctx, it) }
 
     /**
      * Routes the installer's `NativeEngineHandle` to the live engine
@@ -303,15 +313,20 @@ object AppModule {
  * move to a fallback may now have its intended voice, so it moves there at
  * once rather than at the next start (#171: a download in setup, the
  * upgrade flow's included, or on the Engines screen). And a Pocket engine takes the
- * update's install-Pocket notification down ([installed], #267).
+ * update's install-Pocket notification down ([installed], #267). And with no
+ * primary set, the first alias that now speaks becomes it ([healPrimaryAlias],
+ * #294), and [signal] tells the screens showing what can speak to re-read it.
  */
 internal fun engineFilesChanged(
     settings: SettingsRepository,
     aliases: VoiceAliasDao,
     files: EngineFilesDir,
+    signal: EngineFilesSignal = EngineFilesSignal(),
     installed: (engine: String) -> Unit = {},
 ): EngineFilesChanged = EngineFilesChanged { engine ->
     settings.clearEngineRtf(engine)
     promoteRetiredVoiceFallbacks({ canSpeakOnDisk(files.get(), it) }, aliases, settings)
+    healPrimaryAlias(settings, aliases) { emptyVoiceOf(it, files.get()) }
+    signal.changed()
     installed(engine)
 }

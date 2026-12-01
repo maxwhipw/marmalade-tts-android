@@ -23,10 +23,12 @@ import app.marmalade.tts.data.RetiredKitten
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.SmallPocket
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.HiddenLanguages
 import app.marmalade.tts.data.allRetirements
 import app.marmalade.tts.data.liveVoiceId
+import app.marmalade.tts.data.emptyVoiceOf
 import app.marmalade.tts.data.isRetiredOnDisk
 import app.marmalade.tts.data.isVoiceReleased
 import app.marmalade.tts.engine.vits.VitsDirectEngine
@@ -509,9 +511,17 @@ class MarmaladeTtsService : TextToSpeechService() {
      * the catalog knows about, and a retired one a client
      * saved before it went ([liveVoiceName]); reject the rest so the system
      * falls back to the language-level default.
+     *
+     * Rejected too: a voice that can't speak here ([emptyVoiceOf], #294, Max
+     * 2026-11-30: apps mustn't route to a voice that stays silent), such as a
+     * saved 1.3.x Kokoro Hindi voice, whose replacement is hidden, or one
+     * whose engine isn't downloaded. The framework then leaves the client's
+     * voice unset (`TextToSpeech.setVoice` returns ERROR) instead of the client
+     * believing it has a working voice.
      */
     override fun onLoadVoice(voiceName: String?): Int {
         if (voiceName.isNullOrEmpty()) return TextToSpeech.ERROR
+        if (emptyVoiceOf(voiceName, filesDir) != null) return TextToSpeech.ERROR
         val live = liveVoiceName(voiceName)
         // Cache-first: every voice the catalog ships gets seeded into
         // voiceEngineCache by the onCreate collector. Defensive runBlocking
@@ -994,7 +1004,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         // resolveCallerPackage returns null when the UID can't be resolved
         // (shared UID, etc.); resolvePerApp returns null for that too.
         val resolved: SynthParams? = runBlocking {
-            router.resolvePerApp(callerPackage)?.let { perApp ->
+            speakingAlias(router.resolvePerApp(callerPackage))?.let { perApp ->
                 return@runBlocking SynthParams(
                     voiceId = perApp.voiceId,
                     speed = perApp.speed,
@@ -1007,7 +1017,9 @@ class MarmaladeTtsService : TextToSpeechService() {
             // Resolve the primary up front — it decides whether the
             // caller-supplied voiceName is a deliberate pick or an
             // auto-filled echo of our advertised default.
-            val primary: VoiceAlias? = router.resolveAlias(callerPackage)
+            // (A per-app alias returned above; with none, or one skipped by
+            // speakingAlias, this is the primary.)
+            val primary: VoiceAlias? = speakingAlias(router.resolvePrimary())
 
             // 2. Caller-specified voice, when deliberate (see kdoc). With
             // no primary set, every requested voice is honored — there is
@@ -1084,6 +1096,19 @@ class MarmaladeTtsService : TextToSpeechService() {
             ),
         )
     }
+
+    /**
+     * [alias], or null when [fallThrough] is on and its voice can't speak here
+     * ([emptyVoiceOf]): then [resolveSynthParams] skips it, a per-app alias for
+     * the primary and the primary for the installed default voice, instead of
+     * failing the request. #294's conflicts A (an empty primary) and B (a
+     * per-app route to an empty alias), waiting on Max: off
+     * ([FALL_THROUGH_EMPTY_ALIASES]), so such a request fails as before.
+     * The head recommends on for both once #295 lands (a voice skips scripts
+     * it can't read, so falling through can't produce garbled speech).
+     */
+    internal fun speakingAlias(alias: VoiceAlias?, fallThrough: Boolean = FALL_THROUGH_EMPTY_ALIASES): VoiceAlias? =
+        if (alias == null || !fallThrough || emptyVoiceOf(alias.voiceId, filesDir) == null) alias else null
 
     /**
      * Scale the resolved speed by the client's requested speech rate
@@ -1438,6 +1463,9 @@ class MarmaladeTtsService : TextToSpeechService() {
         /** Longest window the watermark marks at once on this path (#163). */
         private const val MARK_MAX_WINDOW_MS = 1_000
 
+        /** [speakingAlias]'s switch: #294's conflicts A and B, off until Max decides. */
+        internal const val FALL_THROUGH_EMPTY_ALIASES = false
+
         /**
          * The rows of [voices] the system TTS surfaces may advertise — both
          * this service's negotiation callbacks and [CheckVoiceDataActivity]'s
@@ -1492,6 +1520,14 @@ class MarmaladeTtsService : TextToSpeechService() {
                 } else if (meta.engine == VitsVoiceCatalog.ENGINE) {
                     val packId = VitsVoiceCatalog.packIdOf(meta.id) ?: return@filter false
                     isVoiceReleased(meta) && packId in vitsPacks
+                } else if (meta.engine == SmallPocket.ENGINE) {
+                    // Small Pocket's ids are its own, not the catalog's isOffered
+                    // knows: an offered key with its files, as canSpeakOnDisk
+                    // requires (#294: what's listed must load, onLoadVoice).
+                    val key = meta.id.substringAfter(':')
+                    engineInstalled.getOrPut(meta.engine) { isEngineInstalled(meta.engine) } &&
+                        key in PocketVoiceFiles.offeredKeys(meta.engine) &&
+                        key in pocketVoices.getOrPut(meta.engine) { installedPocketVoices(meta.engine).toSet() }
                 } else {
                     engineInstalled.getOrPut(meta.engine) { isEngineInstalled(meta.engine) } &&
                         (!PocketLanguages.isPocket(meta.engine) ||

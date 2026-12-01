@@ -8,6 +8,7 @@ import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.engine.pocket.PocketVoiceLatents
 import app.marmalade.tts.install.EngineFilesDir
+import app.marmalade.tts.install.EngineFilesSignal
 import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.ui.screen.FakeAliasDao
 import app.marmalade.tts.ui.screen.FakeSettings
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** What an install runs after it puts new files under an engine ([engineFilesChanged]). */
@@ -36,6 +38,44 @@ class EngineFilesChangedTest {
     @After
     fun cleanUp() {
         files.deleteRecursively()
+    }
+
+    /**
+     * #294: aliases left with no primary while none could speak (an import
+     * before its engine is downloaded, #288) get one once a download makes
+     * one speak, and the screens are told to re-read the disk.
+     */
+    @Test
+    fun `a download that makes an alias speak sets it as the missing primary, and signals`() = runTest {
+        val hindi = VoiceAlias(
+            id = "a1", name = "Priya", engine = RetiredKokoro.ENGINE, voiceId = RetiredKokoro.voiceId("hf_alpha"),
+            speed = 1f, effectPreset = "none", createdAt = 0L,
+        )
+        val reader = VoiceAlias(
+            id = "a2", name = "Reader", engine = PocketVoiceCatalog.ENGINE, voiceId = kathleen,
+            speed = 1f, effectPreset = "none", createdAt = 1L,
+        )
+        val aliases = FakeAliasDao(listOf(hindi, reader))
+        val settings = FakeSettings(kathleen)
+        val signal = EngineFilesSignal()
+        val hook = engineFilesChanged(settings, aliases, EngineFilesDir { files }, signal)
+
+        // A VITS pack: neither alias speaks yet, so still no primary.
+        File(files, "engines/${VitsVoiceCatalog.ENGINE}/packs/${VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id}").mkdirs()
+        hook.onChanged(VitsVoiceCatalog.ENGINE)
+        assertNull(settings.primaryAliasId.first())
+        assertEquals(1, signal.changes.value)
+
+        pocketDownload()
+        hook.onChanged(PocketVoiceCatalog.ENGINE)
+        // Reader, not the older Hindi alias, which can't speak.
+        assertEquals("a2", settings.primaryAliasId.first())
+        assertEquals(2, signal.changes.value)
+
+        // A set primary is never changed.
+        settings.setPrimaryAliasId("a1")
+        hook.onChanged(PocketVoiceCatalog.ENGINE)
+        assertEquals("a1", settings.primaryAliasId.first())
     }
 
     @Test

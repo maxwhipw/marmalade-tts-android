@@ -10,6 +10,8 @@ import app.marmalade.tts.audio.SpeechPlayer
 import app.marmalade.tts.data.InstalledVoiceAssets
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.PreviewLines
+import app.marmalade.tts.data.EmptyVoiceCheck
+import app.marmalade.tts.data.healPrimaryAlias
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.pickableVoices
 import app.marmalade.tts.data.db.VoiceAlias
@@ -252,6 +254,8 @@ class OnboardingViewModel internal constructor(
     private val asksNotifications: Boolean = true,
     /** The user's languages, first first ([UserLanguageRepository.languages]); tests hand in their own. */
     private val userLanguageFlow: Flow<List<Locale>>,
+    /** Whether an alias's voice can't speak (#294): the self-healed primary is never such an alias. */
+    private val emptyVoiceCheck: EmptyVoiceCheck = EmptyVoiceCheck.NONE,
 ) : ViewModel() {
 
     @Inject constructor(
@@ -262,11 +266,21 @@ class OnboardingViewModel internal constructor(
         deviceProbe: DeviceProbeSource,
         player: SpeechPlayer,
         languages: UserLanguageRepository,
+        emptyVoiceCheck: EmptyVoiceCheck,
     ) : this(
         installer, settings, aliasDao, voiceDao, deviceProbe, player,
         asksNotifications = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
         userLanguageFlow = languages.languages,
+        emptyVoiceCheck = emptyVoiceCheck,
     )
+
+    /**
+     * Self-heal an unset primary: the first alias whose voice speaks (#294:
+     * never one that can't, e.g. a 1.3.x alias on a Kokoro Hindi voice).
+     * With none, the primary stays unset, which every screen and system TTS
+     * handle.
+     */
+    private suspend fun healPrimary() = healPrimaryAlias(settings, aliasDao, emptyVoiceCheck)
 
     /**
      * Clock indirection for tests, mirroring [AliasViewModel.now]. Hilt's
@@ -618,9 +632,7 @@ class OnboardingViewModel internal constructor(
         if (completingUpgrade) return
         completingUpgrade = true
         viewModelScope.launch {
-            if (settings.primaryAliasId.first() == null) {
-                aliasDao.getAll().first().firstOrNull()?.let { settings.setPrimaryAliasId(it.id) }
-            }
+            healPrimary()
             settings.setOnboarded(true)
             settings.clearRetiredVoiceMoves()
             onUpgradeComplete()
@@ -1042,13 +1054,7 @@ class OnboardingViewModel internal constructor(
     fun skipVoiceStep(): Boolean {
         if (!aliasCreated.value) return false
         stopPreview()
-        viewModelScope.launch {
-            if (settings.primaryAliasId.first() == null) {
-                aliasDao.getAll().first().firstOrNull()?.let { first ->
-                    settings.setPrimaryAliasId(first.id)
-                }
-            }
-        }
+        viewModelScope.launch { healPrimary() }
         goPast(OnboardingStep.ChooseVoice)
         return true
     }
@@ -1061,9 +1067,8 @@ class OnboardingViewModel internal constructor(
      * then there is nothing to make an alias of, and no primary is set
      * (every screen copes with none). Also self-heals the primary pointer — if
      * an alias exists but no primary is set (existing user, sideloaded
-     * DB, etc.), the first alias is auto-promoted to primary before
-     * flipping onboarded so downstream consumers always see a valid
-     * primary on a freshly-onboarded user.
+     * DB, etc.), the first alias whose voice speaks is auto-promoted to
+     * primary before flipping onboarded ([healPrimary]).
      *
      * @return true if onboarded was flipped, false if blocked by the
      *   "must create at least one alias" gate.
@@ -1072,12 +1077,8 @@ class OnboardingViewModel internal constructor(
         if (!aliasCreated.value && !_withoutVoice.value) return false
         viewModelScope.launch {
             // Self-heal: if there's no primary set but at least one alias
-            // exists, auto-promote the first alias to primary.
-            if (settings.primaryAliasId.first() == null) {
-                aliasDao.getAll().first().firstOrNull()?.let { first ->
-                    settings.setPrimaryAliasId(first.id)
-                }
-            }
+            // exists, auto-promote the first one that speaks.
+            healPrimary()
             settings.setOnboarded(true)
         }
         return true

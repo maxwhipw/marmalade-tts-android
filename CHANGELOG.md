@@ -63,6 +63,14 @@ research into consented Chinese voices.
   engine downloaded, the intro opens again on each launch. A screen-reader grace user is told that Marmalade keeps their
   existing voice for now, with a reminder every ten minutes, and that a coming
   update removes it.
+- **Aliases with no working voice are marked** (#294). An alias whose voice
+  can't speak on the phone (its language, such as Hindi or Chinese, isn't
+  available in this release, its voice is no longer offered, or its engine
+  isn't downloaded) shows a note on its card and in its editor saying why,
+  with "Pick a voice" and "Remove", and a dot on the Aliases tab. Such an
+  alias can't be made primary, and setup or deleting the primary never makes
+  it primary. Other apps that saved its voice are told the voice isn't
+  available, so they fall back instead of believing it works.
 - **Pocket TTS speaks seven more languages** (GitHub #30, #172): seven new
   downloads on the Engines screen. German, French, Spanish, Portuguese,
   Italian and Dutch are each Kyutai's Pocket model trained on that language.

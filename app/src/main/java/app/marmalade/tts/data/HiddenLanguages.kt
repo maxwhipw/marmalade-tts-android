@@ -69,6 +69,16 @@ object HiddenLanguages {
     fun hidesPack(packId: String): Boolean = VoicePackCatalog.byId(packId)?.let { hides(it.languageCode) } == true
 
     /** Whether [voiceId] (`engine:key`) belongs to a hidden engine or pack. Cloud and retired ids never do. */
-    fun hidesVoice(voiceId: String): Boolean =
-        hidesEngine(voiceId.substringBefore(':')) || VitsVoiceCatalog.packIdOf(voiceId)?.let(::hidesPack) == true
+    fun hidesVoice(voiceId: String): Boolean = hiddenLanguageOf(voiceId) != null
+
+    /**
+     * The hidden language ([CODES]) [voiceId] speaks, when it belongs to a
+     * hidden engine or pack; else null. Cloud and retired ids never do.
+     * Names the language in an empty alias's note (#294, [emptyVoiceOf]).
+     */
+    fun hiddenLanguageOf(voiceId: String): String? {
+        val engine = PocketLanguages.byEngine(voiceId.substringBefore(':'))?.code
+        val pack = VitsVoiceCatalog.packIdOf(voiceId)?.let(VoicePackCatalog::byId)?.languageCode?.let(UserLanguages::code)
+        return listOfNotNull(engine, pack).firstOrNull { it in CODES }
+    }
 }

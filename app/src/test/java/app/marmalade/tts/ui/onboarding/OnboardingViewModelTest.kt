@@ -1,6 +1,8 @@
 package app.marmalade.tts.ui.onboarding
 
 import app.marmalade.tts.audio.EffectPreset
+import app.marmalade.tts.data.EmptyVoice
+import app.marmalade.tts.data.EmptyVoiceCheck
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VitsVoiceCatalog
@@ -383,6 +385,40 @@ class OnboardingViewModelTest {
 
         assertFalse("finish() should refuse when no alias exists", flipped)
         assertEquals(false, settings.onboarded.first())
+    }
+
+    @Test
+    fun finishSelfHealsThePrimaryToTheFirstAliasThatSpeaks_neverOneThatCannot() = runTest {
+        // #294: a 1.3.x alias on a Kokoro Hindi voice (hidden in 1.4.0) can't speak, so it is never the primary.
+        val hindi = alias("priya").copy(voiceId = "kokoro-direct-v1_0:hf_alpha", engine = "kokoro-direct-v1_0")
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = false)
+        val vm = newViewModel(
+            settings = settings,
+            aliasDao = FakeAliasDao(initial = listOf(hindi, alias("alba"))),
+            emptyVoiceCheck = { if (it == hindi.voiceId) EmptyVoice.HiddenLanguage("hi") else null },
+        )
+        vm.aliasCreated.first { it }
+
+        assertTrue(vm.finish())
+
+        assertEquals("id-alba", settings.primaryAliasId.first())
+    }
+
+    @Test
+    fun finishWithOnlyAliasesThatCannotSpeak_leavesNoPrimary() = runTest {
+        val hindi = alias("priya").copy(voiceId = "kokoro-direct-v1_0:hf_alpha", engine = "kokoro-direct-v1_0")
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = false)
+        val vm = newViewModel(
+            settings = settings,
+            aliasDao = FakeAliasDao(initial = listOf(hindi)),
+            emptyVoiceCheck = { EmptyVoice.HiddenLanguage("hi") },
+        )
+        vm.aliasCreated.first { it }
+
+        assertTrue(vm.finish())
+
+        assertEquals(true, settings.onboarded.first())
+        assertNull(settings.primaryAliasId.first())
     }
 
     @Test
@@ -1426,11 +1462,12 @@ class OnboardingViewModelTest {
         /** Off as shipped ([app.marmalade.tts.perf.SpeedGuess]); the speed-verdict tests turn it on. */
         speedGuesses: Boolean = false,
         asksNotifications: Boolean = true,
+        emptyVoiceCheck: EmptyVoiceCheck = EmptyVoiceCheck.NONE,
     ): OnboardingViewModel {
         val voiceDao = FakeDao(voices = voices)
         return OnboardingViewModel(
             installer, settings, aliasDao, voiceDao, deviceProbe, player, speedGuesses, asksNotifications,
-            languageFlow ?: flowOf(languages),
+            languageFlow ?: flowOf(languages), emptyVoiceCheck,
         )
     }
 

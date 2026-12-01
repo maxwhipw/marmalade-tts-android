@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -93,6 +94,7 @@ import app.marmalade.tts.R
 import app.marmalade.tts.data.db.AppAliasMapping
 import app.marmalade.tts.data.db.Effect
 import app.marmalade.tts.data.db.VoiceAlias
+import app.marmalade.tts.data.EmptyVoice
 import app.marmalade.tts.data.SentencePause
 import app.marmalade.tts.data.SmallPocket
 import app.marmalade.tts.data.PocketVoiceCatalog
@@ -170,6 +172,8 @@ fun AliasScreen(
     val voiceLatency by viewModel.voiceLatency.collectAsStateWithLifecycle()
     val showSpeedWarning by viewModel.showSpeedWarning.collectAsStateWithLifecycle()
     val previewState by viewModel.previewState.collectAsStateWithLifecycle()
+    val emptyVoices by viewModel.emptyVoices.collectAsStateWithLifecycle()
+    val editorVoice by viewModel.editorVoice.collectAsStateWithLifecycle()
 
     val mappings by routingViewModel.mappings.collectAsStateWithLifecycle()
     val installedApps by routingViewModel.installedApps.collectAsStateWithLifecycle()
@@ -321,7 +325,18 @@ fun AliasScreen(
                             voicePath = viewModel.voicePathFor(alias),
                             routedApps = mappings.filter { it.aliasId == alias.id },
                             onOpenEditor = { viewModel.openEditor(alias) },
-                            onOpenRouting = { routingViewModel.openSheet(alias.id, alias.name) },
+                            // An alias that can't speak takes no new apps (#294): its
+                            // sheet only lets the apps already routed there go.
+                            onOpenRouting = {
+                                routingViewModel.openSheet(alias.id, alias.name, removeOnly = alias.id in emptyVoices)
+                            },
+                            empty = emptyVoices[alias.id],
+                            onPickVoice = {
+                                viewModel.openEditor(alias)
+                                viewModel.openVoicePicker()
+                            },
+                            // The last alias can't be deleted (see the editor's canDelete).
+                            onRemove = if (aliases.size > 1) ({ pendingDelete = alias }) else null,
                         )
                     }
                 }
@@ -332,6 +347,7 @@ fun AliasScreen(
     if (editorState.isOpen) {
         AliasEditorSheet(
             state = editorState,
+            empty = editorVoice.empty,
             voicePath = editorState.voiceId.takeIf { it.isNotBlank() }
                 ?.let { viewModel.voicePathFor(it, editorState.engine) },
             effects = effects,
@@ -345,10 +361,9 @@ fun AliasScreen(
             // the only control there that wasn't "open the editor".
             // primaryAliasId is an alias id, so this compares against editingId
             // — comparing it to originalName (a name) never matched, which left
-            // "Make primary" showing on the alias that already was.
-            canSetPrimary = !editorState.isNew &&
-                editorState.editingId != null &&
-                editorState.editingId != primaryAliasId,
+            // "Make primary" showing on the alias that already was. Never for
+            // an alias whose voice can't speak (#294).
+            canSetPrimary = editorVoice.canSetPrimary,
             showSpeedWarning = showSpeedWarning,
             fallbackCandidates = viewModel.fallbackCandidates(),
             onSetPrimary = {
@@ -471,17 +486,21 @@ private fun AliasCard(
     onOpenEditor: () -> Unit,
     onOpenRouting: () -> Unit,
     modifier: Modifier = Modifier,
+    empty: EmptyVoice? = null,
+    onPickVoice: () -> Unit = {},
+    onRemove: (() -> Unit)? = null,
 ) {
+    // An alias that can't speak (#294) gets an edge in the note's ink.
+    val edge = empty?.let { BorderStroke(1.5.dp, emptyNoteColors().ink) }
+    val body: @Composable ColumnScope.() -> Unit = {
+        AliasCardBody(alias, isPrimary, effectName, voicePath, routedApps, onOpenRouting, empty, onPickVoice, onRemove)
+    }
     // Dark mode gets the lab's card (hairline, soft shadow); light mode keeps
     // the plain Material card it had, by Max's pick in the #83 lab (G).
     if (MaterialTheme.depth.isDark) {
-        MarmaladeCard(modifier = modifier.fillMaxWidth(), onClick = onOpenEditor) {
-            AliasCardBody(alias, isPrimary, effectName, voicePath, routedApps, onOpenRouting)
-        }
+        MarmaladeCard(modifier = modifier.fillMaxWidth(), onClick = onOpenEditor, border = edge, content = body)
     } else {
-        Card(modifier = modifier.fillMaxWidth().clickable(onClick = onOpenEditor)) {
-            AliasCardBody(alias, isPrimary, effectName, voicePath, routedApps, onOpenRouting)
-        }
+        Card(modifier = modifier.fillMaxWidth().clickable(onClick = onOpenEditor), border = edge, content = body)
     }
 }
 
@@ -494,6 +513,9 @@ private fun AliasCardBody(
     voicePath: VoicePath,
     routedApps: List<AppAliasMapping>,
     onOpenRouting: () -> Unit,
+    empty: EmptyVoice?,
+    onPickVoice: () -> Unit,
+    onRemove: (() -> Unit)?,
 ) {
     Column(modifier = Modifier.padding(vertical = 12.dp)) {
         // The star used to sit in its own leading column, which left a
@@ -524,10 +546,24 @@ private fun AliasCardBody(
                 if (isPrimary) PrimaryPill()
             }
             Text(
-                text = voicePath.summary,
+                text = if (empty == null) {
+                    voicePath.summary
+                } else {
+                    stringResource(R.string.alias_empty_no_voice) + " · " +
+                        stringResource(R.string.alias_empty_was, voicePath.voice)
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (empty != null) {
+                Spacer(Modifier.height(8.dp))
+                EmptyVoiceNote(
+                    reason = emptyVoiceReason(empty),
+                    onPickVoice = onPickVoice,
+                    onRemove = onRemove,
+                    aliasName = alias.name,
+                )
+            }
             Spacer(Modifier.height(10.dp))
             // Wraps rather than squeezing the last chip at large font sizes
             // or with a long effect name.
@@ -539,29 +575,37 @@ private fun AliasCardBody(
                 // can fail, so it leads — and it's the only filled chip,
                 // which is what makes it readable at a glance in a row
                 // of otherwise identical outlines.
-                MetaChip(
-                    text = stringResource(
-                        if (voicePath.isCloud) {
-                            R.string.alias_chip_cloud
-                        } else {
-                            R.string.alias_chip_on_device
-                        },
-                    ),
-                    filled = true,
-                    leadingCloud = voicePath.isCloud,
-                )
+                // An alias with no voice runs nowhere, so it has no such chip (#294).
+                if (empty == null) {
+                    MetaChip(
+                        text = stringResource(
+                            if (voicePath.isCloud) {
+                                R.string.alias_chip_cloud
+                            } else {
+                                R.string.alias_chip_on_device
+                            },
+                        ),
+                        filled = true,
+                        leadingCloud = voicePath.isCloud,
+                    )
+                }
                 MetaChip(text = stringResource(R.string.alias_speed_chip, alias.speed))
                 MetaChip(text = effectName)
             }
         }
-        Spacer(Modifier.height(10.dp))
-        RoutingStrip(
-            aliasName = alias.name,
-            routedApps = routedApps,
-            isPrimary = isPrimary,
-            onClick = onOpenRouting,
-            modifier = Modifier.padding(horizontal = 12.dp),
-        )
+        // An alias that can't speak doesn't invite routing (#294): no new app
+        // may be routed to a silent alias. Apps already routed there still show,
+        // and their sheet only lets them go.
+        if (empty == null || routedApps.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            RoutingStrip(
+                aliasName = alias.name,
+                routedApps = routedApps,
+                isPrimary = isPrimary,
+                onClick = onOpenRouting,
+                modifier = Modifier.padding(horizontal = 12.dp),
+            )
+        }
     }
 }
 
@@ -776,6 +820,8 @@ private fun AllAppsIcon(size: Dp) {
 @Composable
 private fun AliasEditorSheet(
     state: EditorState,
+    /** Why the selected voice can't speak (#294), or null. */
+    empty: EmptyVoice?,
     voicePath: VoicePath?,
     effects: List<Effect>,
     canDelete: Boolean,
@@ -867,8 +913,13 @@ private fun AliasEditorSheet(
             // forced the user to know which engine owned a voice before
             // they could pick it. Now the row opens the drill-down picker
             // and the two move together — see AliasViewModel.pickVoice.
+            // A voice that can't speak (#294): the note, then the field reads "No voice".
+            if (empty != null) {
+                EmptyVoiceNote(reason = emptyVoiceReason(empty), onPickVoice = onOpenVoicePicker)
+            }
             VoiceRowField(
                 path = voicePath,
+                empty = empty != null,
                 isError = state.error is SaveError.MissingVoice,
                 onClick = onOpenVoicePicker,
             )
@@ -1075,12 +1126,17 @@ private fun VoiceRowField(
     path: VoicePath?,
     isError: Boolean,
     onClick: () -> Unit,
+    /** The voice can't speak (#294): "No voice", with what it was under it. */
+    empty: Boolean = false,
 ) {
     PickerField(
         label = stringResource(R.string.alias_voice_label),
-        value = path?.voice ?: stringResource(R.string.alias_voice_placeholder),
-        supporting = path?.collapsed,
-        isPlaceholder = path == null,
+        value = when {
+            empty -> stringResource(R.string.alias_empty_no_voice)
+            else -> path?.voice ?: stringResource(R.string.alias_voice_placeholder)
+        },
+        supporting = if (empty && path != null) stringResource(R.string.alias_empty_was, path.voice) else path?.collapsed,
+        isPlaceholder = path == null || empty,
         isError = isError,
         errorText = stringResource(R.string.alias_voice_error),
         onClick = onClick,
