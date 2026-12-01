@@ -131,6 +131,35 @@ class LockedRenderTest {
         assertEquals("spoke", other.await())
     }
 
+    /**
+     * #309 review: a render that fails hands what it already put to the flow before
+     * the error. Rendezvous, so "handed over" means "collected": the error then
+     * cancels the collector, which loses whatever its flow buffers.
+     */
+    @Test
+    fun `a failed render hands what it put to the flow before failing`() = runBlocking {
+        val received = ArrayList<Int>()
+        val flow = channelFlow {
+            val render = LockedRender<Int>(this, channel, lock)
+            try {
+                render.lockLoaded({}, { true })
+                repeat(5) { render.put(it) }
+                error("the model failed")
+            } catch (t: Throwable) {
+                render.failed(t)
+            } finally {
+                render.unlock()
+            }
+        }.flowOn(Dispatchers.Default).buffer(0)
+        val error = runCatching { flow.collect { received.add(it); delay(20) } }.exceptionOrNull()
+        assertEquals("the model failed", error?.message)
+        // All 5 were collected, bar the last when the error's cancel lands before the
+        // collector's block runs; without the hand-over the forwarder dies at once.
+        assertEquals((0 until received.size).toList(), received)
+        assertTrue("the render failed before handing its audio to the flow", received.size >= 4)
+        assertFalse(mutex.isLocked)
+    }
+
     /** #309 review: the async warmup tries the lock and never counts as waiting, so it can't make a render hand over. */
     @Test
     fun `tryLock never counts as wanted`() = runBlocking {

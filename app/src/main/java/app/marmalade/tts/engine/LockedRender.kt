@@ -177,6 +177,19 @@ internal class LockedRender<T>(
         }
     }
 
+    /**
+     * The render failed with [cause] (an error, not a cancellation): lets go of
+     * the lock, hands everything put to the flow, then throws [cause], as a
+     * render that sent straight into its flow did before #309 H1. Without it the
+     * queued items die with the forwarder when the scope fails. (The error
+     * still cancels the collector, so the flow's own buffer is lost, as before.)
+     */
+    suspend fun failed(cause: Throwable): Nothing {
+        unlock()
+        if (cause !is kotlinx.coroutines.CancellationException) finish()
+        throw cause
+    }
+
     /** No more items: waits, without the lock, until the consumer has taken them all. */
     suspend fun finish() {
         check(!held) { "finish with the lock held" }

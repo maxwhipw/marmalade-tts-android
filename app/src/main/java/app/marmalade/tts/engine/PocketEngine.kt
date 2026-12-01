@@ -873,6 +873,8 @@ open class PocketEngine(
                 pauseAfter, PocketPcm.dbToLinear(gainDb), shelf,
             )
             if (profileRequestsLeft > 0 && --profileRequestsLeft == 0) endOrtProfiling()
+        } catch (t: Throwable) {
+            render.failed(t)
         } finally {
             render.unlock()
         }
