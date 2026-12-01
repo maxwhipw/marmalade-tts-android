@@ -369,6 +369,11 @@ research into consented Chinese voices.
   test build speaks with its engine's default voice.
 
 ### Fixed
+- **Dutch text is read by the Dutch voice** (#311). With automatic language
+  on, the reader, shared text and system text-to-speech didn't know Dutch:
+  Dutch text went to an English voice, or, when German Pocket TTS was
+  installed, sometimes to the German one. A Dutch voice or a Dutch phone now
+  keeps Dutch text in Dutch; text clearly in another language still switches.
 - **An alias's offline fallback voice reads text with its own engine's
   text rules** (#306). When a voice failed and its fallback alias spoke
   instead, the fallback got the failed voice's rules: a cloud voice falling

@@ -2848,6 +2848,12 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   the default locale for a client that sets none, so it can't tell an
   explicit language from a default one; the CLI's explicit code is a hard
   override instead. The voice's own non-English language still comes first.
+  (4) Dutch (#311 M1): every Pocket language is a route language, so a
+  Dutch voice or locale is a Dutch prior. Neither table has nl trigrams, so
+  Latin text under a Dutch prior is weighed against German
+  (`SCORED_STAND_IN`, nl → de) and stays Dutch unless clearly a third
+  language (an English article switches; Dutch, which scores as German,
+  never does; German text stays Dutch too). The CLI routes nl as English.
 - Per utterance on system TTS (the CLI's one-shot form). In the Narrator,
   `NarratorResolver` decides the whole text's language once (the article
   sample, or a one-shot's text) into `ResolvedVoice.textLanguage`, and each
