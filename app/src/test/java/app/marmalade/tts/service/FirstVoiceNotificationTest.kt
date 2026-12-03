@@ -126,13 +126,16 @@ class FirstVoiceNotificationTest {
     }
 
     @Test
-    fun `engine missing for a language goes to upgraders only, offers that language's Pocket, one notification (#267, #269)`() {
+    fun `engine missing for a language goes to upgraders and new installs set up with no voice, offers that language's Pocket, one notification (#267, #269)`() {
         FirstVoiceNotification.resetRateLimit()
         val files = context.filesDir
         val none = { _: String -> false }
-        // A fresh install never gets it.
+        // A fresh install with a voice, or still in setup, never gets it; one set up with none does (#317).
         AppUpgrade.recordStart(files, 10040000, hadDatabase = false)
         assertFalse(FirstVoiceNotification.engineMissingFor(context, "deu", none, nowMs = 0))
+        assertTrue(FirstVoiceNotification.engineMissingFor(context, "deu", none, nowMs = 0) { true })
+        FirstVoiceNotification.cancel(context)
+        FirstVoiceNotification.resetRateLimit()
         // An upgraded one does: German's Pocket, by ISO-639-3 or -1.
         AppUpgrade.recordStart(files, 10040010, hadDatabase = true)
         assertTrue(FirstVoiceNotification.engineMissingFor(context, "deu", none, nowMs = 0))

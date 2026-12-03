@@ -146,8 +146,10 @@ object FirstVoiceNotification {
      * The one entry point for "speech failed: engine missing for [language]"
      * (#267, #269): a client asked for a voice, an alias or a language
      * (ISO-639-1 or -3) whose Pocket engine isn't installed, so it would be
-     * silent. On an upgraded install only ([AppUpgrade.wasUpgraded], never a
-     * fresh one, Max), the notification (the same one, updated) offers that
+     * silent. On an upgraded install ([AppUpgrade.wasUpgraded]), or a fresh
+     * one whose setup is done and that has no working voice
+     * ([setUpWithoutVoice], #317, Max 2026-12-02; with one, a fresh install
+     * gets nothing), the notification (the same one, updated) offers that
      * language's Pocket. Nothing for a language with no Pocket to install: a
      * hidden one (Hindi, Chinese, [HiddenLanguages]) or one Pocket doesn't
      * speak ([FirstVoice.pocketEngineFor]). System TTS calls it whenever a
@@ -165,8 +167,9 @@ object FirstVoiceNotification {
         language: String?,
         engineInstalled: (engineName: String) -> Boolean,
         nowMs: Long = System.currentTimeMillis(),
+        setUpWithoutVoice: () -> Boolean = { false },
     ): Boolean {
-        if (!AppUpgrade.wasUpgraded(context.filesDir)) return false
+        if (!AppUpgrade.wasUpgraded(context.filesDir) && !setUpWithoutVoice()) return false
         val engine = FirstVoice.pocketEngineFor(language) ?: return false
         if (AppUpgrade.introPending(context.filesDir)) {
             Log.i(TAG, "engine missing for $language: not posted, the upgrade intro is still due")
