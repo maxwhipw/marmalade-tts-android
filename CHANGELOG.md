@@ -448,6 +448,8 @@ pack is held back too (#307).
   scrolls to the error, and a screen reader says it.
 - **Saving a cloud voice key with the phone's storage full no longer crashes
   the app** (#318); the provider's card shows the error.
+- **Text with a very long run of spaces or blank lines no longer stalls before
+  it's read** (#318).
 - **The licence line of the Pocket languages from Kyutai** (German, French,
   Spanish, Portuguese, Italian, Dutch) said their voices are "CC0 / CC-BY-4.0",
   English's line; every one of their voices is CC0, and now it says so (#301).

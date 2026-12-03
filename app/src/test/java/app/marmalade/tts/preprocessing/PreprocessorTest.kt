@@ -59,6 +59,49 @@ class PreprocessorTest {
         assertEquals("a\n\nb", collapseWhitespacePreservingNewlines("a" + " \n".repeat(50_000) + "b"))
     }
 
+    /** #318: linebreaks, parens and heteronym took time with the square of a whitespace run: 20,000 newlines took heteronym 10 s. */
+    @Test(timeout = 20_000)
+    fun whitespace_noRuleIsSlowOnALongRun() {
+        for (unit in listOf(" ", "\t", "\n", " \n", "\n\t ")) {
+            // 30 of them, longer than the cap, give what 20,000 give.
+            assertEquals(all("Close the door.${unit.repeat(30)}He read it."), all("Close the door.${unit.repeat(20_000)}He read it."))
+        }
+        // A run the html rule leaves behind.
+        assertEquals("a b", only("html", "a" + " <b>".repeat(20_000) + " b"))
+    }
+
+    /** #318: shortening the long whitespace runs before each rule changes no rule's output. */
+    @Test
+    fun whitespace_sameOutputAsTheRulesWithoutShortRuns() {
+        fun before(text: String, rules: Set<String>): String {
+            var out = text
+            for (rule in PreprocessingRules.ALL) if (rule.name in rules) out = rule.transform(out)
+            return collapseWhitespacePreservingNewlines(out)
+        }
+
+        val words = listOf(
+            "Close", "the", "door", "read", "yesterday", "He", "lead", "pipe", "minute", "(an aside)", "(s)", "(", ")", "- item", "* star",
+            "1.", "2)", "# Head", ">", "```", "```bash", "~~~py", "`ls -la`", "`", "ls", ":", ".", ",", "!", "&", "<b>", "</b>", "&nbsp;", "<3",
+            "$5", "million", "10", "pm", "5:30", "1999", "to", "2001", "AD", "~", "=", "***", "_it_", "**b**", "\"q\"", "'90s", "x", "\r", "\u00A0",
+            "a@b.co", "https://a.co/x", "50%", "×", "e.g.",
+        )
+        val space = listOf(" ", " ", "\n", "\t", "\n\n", "  ", " \n")
+        val random = kotlin.random.Random(3182)
+        val sets = listOf(EngineProfiles.defaultsFor("kitten"), EngineProfiles.defaultsFor("vits-marmalade-v1"), PreprocessingRules.ALL.map { it.name }.toSet()) +
+            PreprocessingRules.ALL.map { setOf(it.name) }
+        repeat(30_000) { n ->
+            val text = buildString {
+                repeat(random.nextInt(1, 9)) {
+                    append(words[random.nextInt(words.size)])
+                    // Most runs short, some longer than the cap, mixed.
+                    repeat(if (random.nextInt(4) == 0) random.nextInt(60) else random.nextInt(4)) { append(space[random.nextInt(space.size)]) }
+                }
+            }
+            val rules = sets[n % sets.size]
+            assertEquals("rules ${rules.singleOrNull() ?: rules.size} on <${text.replace("\n", "\\n").replace("\t", "\\t")}>", before(text, rules), preprocessor.apply(text, rules))
+        }
+    }
+
     /** #318: the one-pass collapse gives what the three passes before it gave. */
     @Test
     fun whitespace_sameOutputAsTheThreePassesBefore() {

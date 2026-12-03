@@ -2835,7 +2835,12 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   QualityGradeTest; agents never change them.
 
 ### Preprocessing
-- `preprocessing/Preprocessor.kt` — applies the rule set
+- `preprocessing/Preprocessor.kt` — applies the rule set. Before each rule it
+  shortens whitespace runs of 25 characters or more (`shortenLongRuns`, #318):
+  linebreaks, parens and heteronym are quadratic in a run's length and stay as
+  the CLI has them. The ends of a run are kept because a rule may take a
+  character off them (ampersand); a property test compares every rule's output.
+  Only spaces, tabs and newlines: a run of `\r\n` isn't shortened.
 - `preprocessing/PreprocessingRules.kt` — 27 rules, most ported from the CLI
   (numbers, abbreviations, symbols, etc.); `ALL`'s order is the order they
   run. **`code` runs first** (#143, the CLI's #52): it silently removes
