@@ -9,7 +9,8 @@ import org.junit.Test
  * Every on-device path goes through the watermark (#163). Audio leaves the
  * app at exactly two places: the Narrator's AudioTrack (AudioTrackOutput's
  * writer, whose stage marks it) and system TTS's `callback.audioAvailable`
- * (MarmaladeTtsService.streamPcm, called only with marked audio). A new
+ * (MarmaladeTtsService.streamPcm, called only with marked audio; for a cloud
+ * alias through StartAtFirstAudio, a wrapper that adds no audio). A new
  * AudioTrack or audioAvailable call elsewhere would skip the mark: this test
  * fails until it is routed through a [WatermarkStage] and listed here.
  */
@@ -30,7 +31,8 @@ class WatermarkSinksTest {
             filesUsing(Regex("""AudioTrack\.Builder\(|AudioTrack\(""")),
         )
         assertEquals(
-            listOf("app/marmalade/tts/service/MarmaladeTtsService.kt"),
+            // StartAtFirstAudio only passes on what streamPcm hands it (#319).
+            listOf("app/marmalade/tts/service/MarmaladeTtsService.kt", "app/marmalade/tts/service/StartAtFirstAudio.kt"),
             filesUsing(Regex("""\.audioAvailable\(""")),
         )
     }

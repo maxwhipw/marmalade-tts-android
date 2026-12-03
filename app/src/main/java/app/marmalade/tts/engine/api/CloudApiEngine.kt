@@ -491,6 +491,9 @@ internal fun explainStatus(code: Int): String = when (code) {
     else -> "the provider rejected the request"
 }
 
+/** The provider answered, with an error status: not a missing connection ([app.marmalade.tts.service.NetworkState]). */
+class CloudHttpException(val code: Int) : IOException("Cloud API HTTP $code — ${explainStatus(code)}")
+
 /** Production [CloudSpeechHttp] on HttpURLConnection (no extra deps). */
 class UrlCloudSpeechHttp @Inject constructor() : CloudSpeechHttp {
     override fun post(
@@ -523,7 +526,7 @@ class UrlCloudSpeechHttp @Inject constructor() : CloudSpeechHttp {
             // one place a provider can hand back the user's own text.
             conn.errorStream?.close()
             conn.disconnect()
-            throw IOException("Cloud API HTTP $code — ${explainStatus(code)}")
+            throw CloudHttpException(code)
         }
         return conn.inputStream
     }
