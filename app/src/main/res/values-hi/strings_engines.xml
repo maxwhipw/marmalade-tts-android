@@ -24,6 +24,11 @@
     <string name="engines_tab_local">डिवाइस पर</string>
     <string name="engines_tab_cloud">क्लाउड</string>
 
+    <string name="engines_install_named">%1$s इंस्टॉल करें</string>
+    <string name="engines_uninstall_named">%1$s अनइंस्टॉल करें</string>
+    <string name="engines_configure_named">%1$s सेट करें</string>
+    <string name="engines_update_named">%1$s अपडेट करें</string>
+    <string name="engines_reinstall_named">%1$s दोबारा इंस्टॉल करें</string>
     <string name="engines_install">इंस्टॉल करें</string>
     <string name="engines_uninstall">अनइंस्टॉल करें</string>
     <string name="engines_retry">फिर से कोशिश करें</string>
@@ -143,18 +148,7 @@
     <string name="pocket_bench_no_bundle">bundle.json नहीं मिला — Pocket इंजन इंस्टॉल करें या उसे files/pocket-quant/ में डालें</string>
 
     <!-- इंजन-चयन स्पेक कॉलम (A3) -->
-    <string name="engine_spec_speed">गति</string>
-    <string name="engine_spec_quality">गुणवत्ता</string>
-    <string name="engine_spec_languages">भाषाएँ</string>
-    <string name="engine_speed_fastest">सबसे तेज़</string>
-    <string name="engine_speed_fast">तेज़</string>
-    <string name="engine_speed_moderate">मध्यम</string>
-    <string name="engine_speed_heavy">भारी</string>
-    <string name="engine_speed_cd">गति: %1$s</string>
-    <string name="engine_languages_see_all">सभी %1$d देखें</string>
-    <string name="engine_languages_info_cd">समर्थित भाषाएँ दिखाएँ</string>
-    <string name="engine_languages_dialog_title">समर्थित भाषाएँ</string>
-    <string name="engine_languages_dialog_close">बंद करें</string>
+    <string name="engine_details_close">बंद करें</string>
     <string name="language_english">अंग्रेज़ी</string>
     <string name="language_en_us">अंग्रेज़ी (अमेरिकी)</string>
     <string name="language_en_gb">अंग्रेज़ी (ब्रिटिश)</string>

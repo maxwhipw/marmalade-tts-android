@@ -205,6 +205,14 @@ pack is held back too (#307).
   install with no prompt; it reads nothing else about the network.
 
 ### Changed
+- **Simpler engine cards** (#315), on the Engines tab and in setup: the title is
+  the engine's language, in the phone's language, with the engine's name under
+  it; "Recommended" sits at the end of that line when it fits; the text takes
+  the card's full width; and the buttons are icons (download, uninstall,
+  configure, cancel) next to "Show more", which TalkBack reads with the
+  language ("Install Italian"). The Speed and Quality meters are gone from the
+  engines (voice packs keep their quality grade). Developer engines keep their
+  name as the title.
 - **Other apps reach your own alias for a language** (#314). An app or a
   screen reader that asks for a language your primary alias doesn't speak
   now gets your first alias whose on-device voice speaks it, at that alias's

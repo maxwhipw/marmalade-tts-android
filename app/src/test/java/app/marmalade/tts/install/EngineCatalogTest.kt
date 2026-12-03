@@ -361,8 +361,6 @@ class EngineCatalogTest {
                 licenseNotice = "",
                 licenseSummaryRes = R.string.engine_pocket_license,
                 taglineRes = R.string.engine_pocket_tagline,
-                speedTier = SpeedTier.FAST,
-                quality = QualityGrade.GOOD,
                 languageCodes = listOf("en"),
             )
             throw AssertionError("expected IllegalArgumentException for empty archive url")
@@ -389,48 +387,12 @@ class EngineCatalogTest {
                 licenseNotice = "",
                 licenseSummaryRes = R.string.engine_pocket_license,
                 taglineRes = R.string.engine_pocket_tagline,
-                speedTier = SpeedTier.FAST,
-                quality = QualityGrade.GOOD,
                 languageCodes = listOf("en"),
             )
             throw AssertionError("expected IllegalArgumentException for zero archive size")
         } catch (_: IllegalArgumentException) {
             // pass
         }
-    }
-
-    // -- A3 spec-column data ------------------------------------------------
-
-    @Test
-    fun speedTiersMatchTheDesign() {
-        // The A3 spec-column card leads with speed; pin the tier per engine so
-        // a stray edit can't silently demote the fastest default. Tiers are
-        // #18's Pixel 6a bench (see SpeedTier).
-        assertEquals(SpeedTier.FASTEST, EngineCatalog.byName("vits-marmalade-v1")!!.speedTier)
-        assertEquals(SpeedTier.FAST, EngineCatalog.byName("pocket-tts-en-v2026_04")!!.speedTier)
-    }
-
-    @Test
-    fun everyEngineCarriesMaxsQualityGrade() {
-        // DO NOT edit these to make a test pass. They are Max's listening
-        // grades (2026-10-13, issue #78); changing one means he listened
-        // again. Keyed on every catalog engine, so a new engine fails here
-        // until Max grades it.
-        val expected = mapOf(
-            "pocket-tts-en-v2026_04" to QualityGrade.EXCELLENT,
-            "vits-marmalade-v1" to QualityGrade.BASIC,
-        ) + listOf("de", "fr", "es", "pt", "it", "nl", "hi", "ja").associate {
-            // PROVISIONAL (#68, 2026-10-24; hi and ja #172, 2026-11-10): Max has not
-            // graded the Pocket languages yet. Replace with his grades, then drop this comment.
-            "pocket-tts-$it" to QualityGrade.GOOD
-        } + mapOf(
-            // PROVISIONAL (#219, 2026-11-16): small Pocket is ungraded; Max picks its size by ear first.
-            "pocket-tts-en-small" to QualityGrade.GOOD,
-        )
-        assertEquals(expected, EngineCatalog.all.associate { it.name to it.quality })
-        // Pocket fills the meter; VITS is two below (Kitten sat between until #235).
-        assertEquals(4, QualityGrade.EXCELLENT.meterFill)
-        assertEquals(2, EngineCatalog.byName("vits-marmalade-v1")!!.quality.meterFill)
     }
 
     @Test

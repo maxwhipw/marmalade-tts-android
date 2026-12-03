@@ -69,7 +69,6 @@ class SmallPocketTest {
         assertEquals(size.sizeBytes, d.downloadSizeBytes)
         assertEquals(size.installedSizeBytes, d.installedSizeBytes)
         assertEquals("pocket-tts-en-small-${size.key}/", d.archive.archiveRoot)
-        assertEquals(size.speedTier, d.speedTier)
     }
 
     @Test

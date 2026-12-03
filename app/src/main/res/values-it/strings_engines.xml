@@ -25,6 +25,11 @@
     <string name="engines_tab_local">Sul dispositivo</string>
     <string name="engines_tab_cloud">Cloud</string>
 
+    <string name="engines_install_named">Installa %1$s</string>
+    <string name="engines_uninstall_named">Disinstalla %1$s</string>
+    <string name="engines_configure_named">Configura %1$s</string>
+    <string name="engines_update_named">Aggiorna %1$s</string>
+    <string name="engines_reinstall_named">Reinstalla %1$s</string>
     <string name="engines_install">Installa</string>
     <string name="engines_uninstall">Disinstalla</string>
     <string name="engines_retry">Riprova</string>
@@ -145,18 +150,7 @@
     <string name="pocket_bench_no_bundle">bundle.json non trovato — installa il motore Pocket o copialo in files/pocket-quant/</string>
 
     <!-- Colonne di specifiche del selettore motori (A3) -->
-    <string name="engine_spec_speed">Velocità</string>
-    <string name="engine_spec_quality">Qualità</string>
-    <string name="engine_spec_languages">Lingue</string>
-    <string name="engine_speed_fastest">Velocissimo</string>
-    <string name="engine_speed_fast">Veloce</string>
-    <string name="engine_speed_moderate">Medio</string>
-    <string name="engine_speed_heavy">Pesante</string>
-    <string name="engine_speed_cd">Velocità: %1$s</string>
-    <string name="engine_languages_see_all">Vedi tutte le %1$d</string>
-    <string name="engine_languages_info_cd">Mostra le lingue supportate</string>
-    <string name="engine_languages_dialog_title">Lingue supportate</string>
-    <string name="engine_languages_dialog_close">Chiudi</string>
+    <string name="engine_details_close">Chiudi</string>
     <string name="language_english">Inglese</string>
     <string name="language_en_us">Inglese (USA)</string>
     <string name="language_en_gb">Inglese (Regno Unito)</string>

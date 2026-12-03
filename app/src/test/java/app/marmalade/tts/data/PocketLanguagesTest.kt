@@ -3,7 +3,6 @@ package app.marmalade.tts.data
 import app.marmalade.tts.engine.EngineRegistry
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.PocketBundleReleases
-import app.marmalade.tts.install.SpeedTier
 import app.marmalade.tts.perf.EngineRecommender
 import app.marmalade.tts.preprocessing.EngineProfiles
 import org.junit.Assert.assertEquals
@@ -115,7 +114,6 @@ class PocketLanguagesTest {
             assertEquals(language.displayName, descriptor.displayName)
             assertEquals("${language.engine}/", descriptor.archive.archiveRoot)
             assertEquals(PocketBundleReleases.url(language.engine), descriptor.archive.url)
-            assertEquals(SpeedTier.FAST, descriptor.speedTier)
             assertFalse(descriptor.developerOnly || descriptor.fdroidOnly)
             assertTrue(EngineRegistry.isSystemTtsEngine(language.engine))
             assertTrue(PocketLanguages.isPocket(language.engine))

@@ -1,5 +1,6 @@
 package app.marmalade.tts.ui.screen
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,9 +14,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -24,16 +25,20 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,6 +55,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -68,14 +75,14 @@ import app.marmalade.tts.install.InstallFailure
 import app.marmalade.tts.install.InstallState
 import app.marmalade.tts.install.VoicePackSummary
 import app.marmalade.tts.install.isInFlight
-import app.marmalade.tts.ui.components.EngineSpecColumn
+import app.marmalade.tts.ui.components.EngineCardText
 import app.marmalade.tts.ui.components.MarmaladeCard
-import app.marmalade.tts.ui.components.MayBeSlowPill
 import app.marmalade.tts.ui.components.RecommendedLabel
-import app.marmalade.tts.ui.components.RecommendedPill
 import app.marmalade.tts.ui.components.LanguagesLine
 import app.marmalade.tts.ui.components.ShowMoreEnginesButton
+import app.marmalade.tts.ui.components.SplitLine
 import app.marmalade.tts.ui.components.UnspokenLanguagesNote
+import app.marmalade.tts.ui.components.engineCardTitle
 import app.marmalade.tts.ui.components.recommendedLabel
 import app.marmalade.tts.ui.formatBytes
 import kotlinx.coroutines.flow.first
@@ -94,19 +101,18 @@ import kotlinx.coroutines.flow.first
 //     │   (EngineDetailScreen → Voice packs).
 //     │
 //     ├── per card:
-//     │     NotInstalled → "Install" button → confirm dialog → vm.install(name)
-//     │     Downloading  → CircularProgressIndicator + linear progress strip
-//     │     Extracting   → CircularProgressIndicator + determinate strip
-//     │                    (both: "Cancel" + a TalkBack custom action →
-//     │                     vm.cancelInstall(name), #131)
-//     │     Installed    → "Uninstall" (outlined) + "Engine settings" (filled)
-//     │                    confirm dialog before uninstall;
-//     │                    Engine settings → onEngineSettings(engine) →
-//     │                                       AppRoot navigates to
-//     │                                       engine/<name>
-//     │     Failed       → "Retry" + reason text below; "Remove download"
-//     │                    too when a partial archive was left on disk
+//     │   (icons on the "Show more" line, #315; a state that needs a word has one)
+//     │     NotInstalled → download icon → confirm dialog → vm.install(name)
+//     │     Downloading,
+//     │     Extracting   → progress strip + X icon (and a TalkBack custom
+//     │                    action) → vm.cancelInstall(name), #131
+//     │     Installed    → bin icon (confirm dialog before uninstall) + cog:
+//     │                    onEngineSettings(engine) → AppRoot navigates to
+//     │                    engine/<name>
+//     │     Failed       → reason text + X icon (dismiss), or the bin when a
+//     │                    partial archive was left on disk, + "Retry"
 //     │     Corrupt      → "Reinstall"
+//     │     Outdated     → cog + "Update"
 //     │
 //
 //   Cards are the shared MarmaladeCard (card fill, hairline edge, soft
@@ -327,8 +333,7 @@ fun EnginesScreen(
 /**
  * The On-device / Cloud switch above the engine list — a two-segment pill.
  * The selected segment fills with primaryContainer (the Toast peach), NOT the
- * accent orange, which stays reserved for the Install / Configure CTAs so the
- * screen never floods with accent. The two segments are a selectable group so
+ * accent orange, so the screen never floods with accent. The two segments are a selectable group so
  * TalkBack announces them as tabs.
  */
 @Composable
@@ -392,7 +397,7 @@ private fun SourceSegment(
 }
 
 @Composable
-private fun EngineCard(
+internal fun EngineCard(
     engine: EngineDescriptor,
     /** The Recommended pill's text ([recommendedLabel]); null for no pill. */
     recommendedLabel: RecommendedLabel?,
@@ -409,19 +414,16 @@ private fun EngineCard(
     onEngineSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Resting card leads with the A3 spec column (Speed / Quality / Languages)
-    // + one line of prose + the download/installed sizes. "Show more" reveals
-    // the full description and the license — the GPL disclosure has to stay
-    // reachable for install consent, but it's too verbose to sit in the resting
-    // card (it's also on the install-confirm dialog and Settings → About →
-    // Licenses). It opens in a dialog rather than expanding inline: expanding
-    // reflowed the whole list and pushed the neighbouring cards around.
+    // "Show more" reveals the full description and the license: the license
+    // has to stay reachable for install consent, but it's too verbose to sit in
+    // the resting card (it's also on the install-confirm dialog and Settings →
+    // About → Licenses). It opens in a dialog rather than expanding inline:
+    // expanding reflowed the whole list and pushed the neighbouring cards around.
     var showDetails by remember(engine.name) { mutableStateOf(false) }
 
     // One TalkBack object per engine (Max's 2026-08-09 TalkBack pass):
-    // the card's text fragments — name, tagline, sizes, the spec column
-    // with speed tier / quality / language names — merge into a single
-    // swipe stop, matching the onboarding picker's toggleable cards. The
+    // the card's text fragments (title, engine name, tagline, sizes)
+    // merge into a single swipe stop, matching the onboarding picker's toggleable cards. The
     // action buttons, "Show more", and the transient progress/error lines
     // (their own merge boundaries, so their live regions keep announcing)
     // remain separate stops. While it downloads, Cancel is also a custom
@@ -441,86 +443,32 @@ private fun EngineCard(
                 }
             },
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                // Top, not centered: the spec column is taller than the text
-                // column, and centering let the engine name drift below its
-                // SPEED label on the taller cards.
-                verticalAlignment = Alignment.Top,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    // Header row: display name + an optional developer tag.
-                    // The install/uninstall/update buttons below communicate
-                    // download state, so no status chip here. Only the legacy
-                    // sherpa engines carry a tag; production engines leave the
-                    // slot empty.
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = engine.displayName,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (engine.developerOnly) {
-                            DeveloperBadge()
-                        }
-                    }
-                    // The pills sit under the name, as on setup's cards.
-                    if (recommendedLabel != null) {
-                        Spacer(Modifier.height(4.dp))
-                        RecommendedPill(recommendedLabel)
-                    }
-                    if (mayBeSlow) {
-                        Spacer(Modifier.height(4.dp))
-                        MayBeSlowPill()
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = stringResource(engine.taglineRes),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = stringResource(
-                            R.string.engines_size_summary,
-                            formatBytes(engine.downloadSizeBytes),
-                            formatBytes(engine.installedSizeBytes),
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    // Pack-based engine: the size line above is the DEFAULT
-                    // pack's, which on its own implies the card's Install
-                    // button gets you every language. This line is the honest
-                    // version — how many packs exist, across how many
-                    // languages, and how many are actually on the phone. The
-                    // rest of them are installed from Configure → Voice packs.
-                    if (packSummary != null) {
-                        Text(
-                            text = packSummaryLine(packSummary),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    // Show more lives INSIDE the text column, directly under the
-                    // size line. The row's height is set by the taller spec
-                    // column, so a sibling below the row would be pushed down by
-                    // all of that leftover height — a gap that got worse once
-                    // the columns were top-aligned. Sitting in the column keeps
-                    // it tight to the text it expands.
-                    Text(
-                        text = stringResource(R.string.engines_show_more),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .padding(vertical = 4.dp)
-                            .clickable(role = Role.Button) { showDetails = true },
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                EngineSpecColumn(engine = engine)
+        Column(modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp)) {
+            // The action icons below communicate download state, so no status
+            // chip here; only a developer engine carries a badge.
+            EngineCardText(
+                engine = engine,
+                recommendedLabel = recommendedLabel,
+                mayBeSlow = mayBeSlow,
+                size = stringResource(
+                    R.string.engines_size_summary,
+                    formatBytes(engine.downloadSizeBytes),
+                    formatBytes(engine.installedSizeBytes),
+                ),
+                badge = if (engine.developerOnly) ({ DeveloperBadge() }) else null,
+            )
+            // Pack-based engine: the size line above is the DEFAULT
+            // pack's, which on its own implies the card's Install
+            // button gets you every language. This line is the honest
+            // version — how many packs exist, across how many
+            // languages, and how many are actually on the phone. The
+            // rest of them are installed from Configure → Voice packs.
+            if (packSummary != null) {
+                Text(
+                    text = packSummaryLine(packSummary),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
             // In-progress strip + label. Kept identical to the v0.1.10
@@ -581,23 +529,43 @@ private fun EngineCard(
                     modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
                 )
             }
-
-            Spacer(Modifier.height(12.dp))
-
-            // Action row. Right-aligned by default; Installed state shows
-            // two buttons with an Uninstall (outlined, destructive-ish)
-            // on the left and Engine settings (filled, primary action)
-            // on the right.
-            ActionRow(
-                state = state,
-                onInstall = onInstallRequested,
-                onUninstall = onUninstallRequested,
-                onRetry = onRetry,
-                onRemoveDownload = onRemoveDownload,
-                onCancel = onCancel,
-                onEngineSettings = onEngineSettings,
-            )
         }
+        // The last line: "Show more", and the actions at its right. The icon
+        // buttons' own 48 dp give it its height and its inner margins, hence
+        // the smaller padding here.
+        SplitLine(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 8.dp, bottom = 4.dp),
+            wrappedEnd = Alignment.End,
+            start = {
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clickable(role = Role.Button) { showDetails = true }
+                        .padding(end = 12.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(
+                        text = stringResource(R.string.engines_show_more),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            },
+            end = {
+                EngineActions(
+                    title = engineCardTitle(engine),
+                    state = state,
+                    onInstall = onInstallRequested,
+                    onUninstall = onUninstallRequested,
+                    onRetry = onRetry,
+                    onRemoveDownload = onRemoveDownload,
+                    onCancel = onCancel,
+                    onEngineSettings = onEngineSettings,
+                )
+            },
+        )
     }
 
     if (showDetails) {
@@ -635,7 +603,7 @@ private fun EngineDetailsDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.engine_languages_dialog_close))
+                Text(stringResource(R.string.engine_details_close))
             }
         },
     )
@@ -658,8 +626,15 @@ private fun DeveloperBadge() {
     )
 }
 
+/**
+ * An engine card's actions, in the plain icon style Max picked (#315): the
+ * download, the Settings tab's cog and Effects' bin. TalkBack hears what each
+ * does to [title] ("Install Italian"). The states the lab didn't draw keep
+ * their word (Update, Retry, Reinstall): no icon says those by itself.
+ */
 @Composable
-private fun ActionRow(
+private fun EngineActions(
+    title: String,
     state: InstallState,
     onInstall: () -> Unit,
     onUninstall: () -> Unit,
@@ -668,81 +643,66 @@ private fun ActionRow(
     onCancel: () -> Unit,
     onEngineSettings: () -> Unit,
 ) {
-    val canRemoveDownload = state is InstallState.Failed && state.partialDownloadBytes > 0L
+    val main = MaterialTheme.colorScheme.primary
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        // Two-button states anchor the secondary action left and the primary
-        // right, so the destructive Uninstall isn't a thumb-width from Engine
-        // settings. Single-button states keep the CTA in its usual right corner.
-        horizontalArrangement = when {
-            state is InstallState.Installed || state is InstallState.Outdated -> Arrangement.SpaceBetween
-            state is InstallState.Failed -> Arrangement.SpaceBetween
-            else -> Arrangement.End
-        },
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when (state) {
-            InstallState.NotInstalled -> {
-                Button(onClick = onInstall) { Text(stringResource(R.string.engines_install)) }
-            }
-            is InstallState.Downloading, is InstallState.Extracting -> {
-                // A small spinner and Cancel (#131): progress + label are
-                // shown above in the card body. Cancelling deletes the
-                // partial download and the card returns to Install.
-                Box(
-                    modifier = Modifier.height(36.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator(
-                        // .size() — see EngineDetailScreen for the same
-                        // fix. .height() alone leaves the spinner width
-                        // unconstrained and it draws ~2x larger than the
-                        // declared height. Bug Max reported in v0.1.19.
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.5.dp,
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                val cancelLabel = stringResource(R.string.engines_cancel_download)
-                TextButton(
-                    onClick = onCancel,
-                    modifier = Modifier.semantics { contentDescription = cancelLabel },
-                ) { Text(stringResource(R.string.engines_cancel)) }
-            }
+            InstallState.NotInstalled ->
+                ActionIcon(
+                    ImageVector.vectorResource(R.drawable.ic_download),
+                    stringResource(R.string.engines_install_named, title),
+                    main,
+                    onInstall,
+                )
+            // Cancelling deletes the partial download and the card returns to
+            // the download icon (#131).
+            is InstallState.Downloading, is InstallState.Extracting ->
+                ActionIcon(Icons.Filled.Close, stringResource(R.string.engines_cancel_download), quiet, onCancel)
             InstallState.Installed -> {
-                OutlinedButton(onClick = onUninstall) { Text(stringResource(R.string.engines_uninstall)) }
-                Button(onClick = onEngineSettings) { Text(stringResource(R.string.engines_configure)) }
+                ActionIcon(Icons.Filled.Delete, stringResource(R.string.engines_uninstall_named, title), quiet, onUninstall)
+                ActionIcon(Icons.Filled.Settings, stringResource(R.string.engines_configure_named, title), main, onEngineSettings)
             }
             is InstallState.Failed -> {
                 // The error stays until the user acts on it (#144). With no
                 // partial download to remove, Dismiss runs the same clean-up.
-                if (canRemoveDownload) {
-                    OutlinedButton(onClick = onRemoveDownload) {
-                        Text(stringResource(R.string.engines_remove_download))
-                    }
+                if (state.partialDownloadBytes > 0L) {
+                    ActionIcon(Icons.Filled.Delete, stringResource(R.string.engines_remove_download), quiet, onRemoveDownload)
                 } else {
-                    DismissErrorButton(onClick = onRemoveDownload)
+                    ActionIcon(Icons.Filled.Close, stringResource(R.string.engines_dismiss_error), quiet, onRemoveDownload)
                 }
-                Button(onClick = onRetry) { Text(stringResource(R.string.engines_retry)) }
+                TextButton(onClick = onRetry) { Text(stringResource(R.string.engines_retry)) }
             }
-            InstallState.Corrupt -> {
-                Button(onClick = onRetry) { Text(stringResource(R.string.engines_reinstall)) }
-            }
+            InstallState.Corrupt ->
+                ActionWord(R.string.engines_reinstall, stringResource(R.string.engines_reinstall_named, title), onRetry)
             is InstallState.Outdated -> {
                 // The current install usually still works (not a Pocket
                 // download from before v35, #241: Outdated.usable); the user
-                // can keep using it while the new bundle downloads. We
-                // surface Update as the primary action and leave Engine
-                // settings reachable so they don't lose access to alias
-                // management.
-                OutlinedButton(onClick = onEngineSettings) { Text(stringResource(R.string.engines_configure)) }
-                Button(onClick = onInstall) { Text(stringResource(R.string.engines_update)) }
+                // can keep using it while the new bundle downloads, so its
+                // settings stay reachable.
+                ActionIcon(Icons.Filled.Settings, stringResource(R.string.engines_configure_named, title), main, onEngineSettings)
+                ActionWord(R.string.engines_update, stringResource(R.string.engines_update_named, title), onInstall)
             }
         }
     }
 }
 
-/** Clears a failed card's or pack row's error when there's no download to remove (#144). */
+@Composable
+private fun ActionIcon(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
+    IconButton(onClick = onClick) { Icon(icon, contentDescription = label, tint = tint) }
+}
+
+@Composable
+private fun ActionWord(@StringRes word: Int, label: String, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.semantics { contentDescription = label },
+    ) { Text(stringResource(word)) }
+}
+
+/** Clears a failed pack row's error when there's no download to remove (#144). */
 @Composable
 fun DismissErrorButton(onClick: () -> Unit) {
     val label = stringResource(R.string.engines_dismiss_error)

@@ -16,7 +16,6 @@ import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -44,7 +43,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,7 +53,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -77,15 +74,13 @@ import app.marmalade.tts.R
 import app.marmalade.tts.install.EngineDescriptor
 import app.marmalade.tts.install.InstallState
 import app.marmalade.tts.perf.LocaleRecommendation
-import app.marmalade.tts.ui.components.MayBeSlowPill
+import app.marmalade.tts.ui.components.EngineCardText
 import app.marmalade.tts.ui.components.RecommendedLabel
-import app.marmalade.tts.ui.components.RecommendedPill
 import app.marmalade.tts.ui.components.LanguagesLine
 import app.marmalade.tts.ui.components.ShowMoreEnginesButton
 import app.marmalade.tts.ui.components.UnspokenLanguagesNote
 import app.marmalade.tts.ui.screen.LanguagesScreen
 import app.marmalade.tts.ui.components.recommendedLabel
-import app.marmalade.tts.ui.components.EngineSpecColumn
 import app.marmalade.tts.ui.components.JarMascot
 import app.marmalade.tts.ui.components.JarMascotState
 import app.marmalade.tts.ui.components.MarmaladeCard
@@ -555,11 +550,8 @@ internal fun EnginePickStep(
 }
 
 /**
- * A3 "spec columns" engine card. Left: checkbox + name (+ Recommended pill) +
- * one honest line of prose + a demoted download size. Right: the shared
- * [EngineSpecColumn] stacking Speed / Quality / Languages so the three engines
- * compare axis-to-axis down the list. The espeak/phonemizer/license prose is
- * gone from the resting card — the license still lives on the Engines-tab card
+ * Setup's engine card: a checkbox and the Engines tab's [EngineCardText], with
+ * the download size (#315). The license lives on the Engines-tab card
  * (behind "Show more") and in Settings → About → Licenses.
  *
  * [recommendedLabel] is the Recommended pill's text ([recommendedLabel]),
@@ -603,58 +595,22 @@ private fun EngineCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .indication(interaction, ripple())
-                .padding(14.dp)
-                .height(IntrinsicSize.Min),
+                .padding(14.dp),
             // Top-aligned like the Engines tab cards.
             verticalAlignment = Alignment.Top,
         ) {
-                Checkbox(
-                    checked = isSelected,
-                    onCheckedChange = null,
-                )
-                Spacer(Modifier.size(8.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = engine.displayName,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                // The fit pill sits under the title (Max's pick after seeing
-                // the top-right corner variant, 2026-08-08), on its own line
-                // so a long engine name can never crush it
-                // (recommended-badge-lab R1). A recommended engine can be slow
-                // too: the only one that speaks one of the user's languages.
-                if (recommendedLabel != null) {
-                    Spacer(Modifier.height(4.dp))
-                    RecommendedPill(recommendedLabel)
-                }
-                if (mayBeSlow) {
-                    Spacer(Modifier.height(4.dp))
-                    MayBeSlowPill()
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = stringResource(engine.taglineRes),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = stringResource(
-                        R.string.onboarding_download_size,
-                        formatBytes(engine.downloadSizeBytes),
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                }
-                Spacer(Modifier.size(12.dp))
-                VerticalDivider(
-                    modifier = Modifier.padding(vertical = 2.dp),
-                    color = MaterialTheme.depth.line,
-                )
-                Spacer(Modifier.size(12.dp))
-                EngineSpecColumn(engine = engine)
+            Checkbox(
+                checked = isSelected,
+                onCheckedChange = null,
+            )
+            Spacer(Modifier.size(8.dp))
+            EngineCardText(
+                engine = engine,
+                recommendedLabel = recommendedLabel,
+                mayBeSlow = mayBeSlow,
+                size = stringResource(R.string.onboarding_download_size, formatBytes(engine.downloadSizeBytes)),
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }

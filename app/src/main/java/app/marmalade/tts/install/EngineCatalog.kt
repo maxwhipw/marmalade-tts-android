@@ -71,32 +71,6 @@ data class EngineArchive(
 }
 
 /**
- * Relative synthesis-speed tier — the hero axis on the engine-select card
- * (the "A3 spec columns" design). [meterFill] is how many of the card's
- * four meter segments render filled, and it doubles as the colour key: the
- * meter is coloured by fill count (4 = green, 3 = light green, 2 = amber,
- * 1 = red — see EngineSpecColumn.meterFillColor), so a shorter bar is also
- * a hotter colour and a single red tick reads as "slow", never as "one of
- * four good".
- *
- * Tiers follow one same-phone bench (issue #18, Pixel 6a, 2026-10-09; RTF =
- * render time ÷ audio, B1 sentences): FASTEST = Kitten (0.26, first sound
- * 0.4 s) and VITS on Jenny (0.17, 0.7 s), both gone since #235 (VITS keeps
- * the tier); FAST = Pocket (0.63, 0.55 s; the v27
- * bundle 0.49, 0.38 s, issue #38's same-phone re-bench, so still FAST);
- * MODERATE was Kokoro (0.87 published render, 2.1 s) and Kokoro German
- * (0.83, 3.1 s), which barely kept up on that phone with the screen off;
- * no engine is MODERATE since #209 removed both. HEAVY is left for the
- * Pocket clean-reference build. Re-bench before moving an engine.
- */
-enum class SpeedTier(val meterFill: Int) {
-    FASTEST(4),
-    FAST(3),
-    MODERATE(2),
-    HEAVY(1),
-}
-
-/**
  * Description of a downloadable engine bundle.
  *
  * Static metadata only — no I/O. The installer + UI both consume this; it
@@ -147,20 +121,14 @@ enum class SpeedTier(val meterFill: Int) {
  *                             install card, e.g. "… No GPL
  *                             components."
  * @property taglineRes        String resource for the short one-line pitch
- *                             shown on the spec-column engine card. This is
- *                             the residual prose after the structured
- *                             Speed/Quality/Languages chrome takes over the
- *                             card.
- * @property speedTier         Relative synthesis-speed tier — the hero axis
- *                             on the engine-select card.
- * @property quality           How good this engine sounds, on the same linear
- *                             [QualityGrade] scale as the voice packs. A
- *                             listening judgement owned by Max; agents never
- *                             change it (pinned by EngineCatalogTest).
- * @property languageCodes     BCP-47 codes this engine can speak. Size 1 →
- *                             the card shows the single language's name; size
- *                             > 1 → it shows "<n> languages" with an info
- *                             affordance that lists them.
+ *                             shown on the engine card.
+ * @property languageCodes     BCP-47 codes this engine can speak. One: the
+ *                             engine card is titled with the language
+ *                             ([app.marmalade.tts.ui.components.titleLanguage]);
+ *                             several: the card lists them under the name.
+ * @property familyName        The name without its language ("Pocket TTS" for
+ *                             "Pocket TTS German"), shown under a card title
+ *                             that is the language (#315).
  */
 data class EngineDescriptor(
     val name: String,
@@ -174,9 +142,8 @@ data class EngineDescriptor(
     val licenseNotice: String,
     @StringRes val licenseSummaryRes: Int,
     @StringRes val taglineRes: Int,
-    val speedTier: SpeedTier,
-    val quality: QualityGrade,
     val languageCodes: List<String>,
+    val familyName: String = displayName,
     val developerOnly: Boolean = false,
     /**
      * F-Droid-flavor exclusive: hidden from every user-facing list in the
@@ -227,6 +194,9 @@ data class EngineDescriptor(
  * [VoicePack] from [VoicePackCatalog].
  */
 object EngineCatalog {
+
+    /** [EngineDescriptor.familyName] of every Pocket language. */
+    private const val POCKET_FAMILY = "Pocket TTS"
 
     // Unpacked sizes (sum of file sizes after tar extraction). Compute via
     //   find <extracted-dir> -type f -exec stat -c %s {} + | awk '{s+=$1} END {print s}'
@@ -303,7 +273,7 @@ object EngineCatalog {
      */
     private val POCKET_TTS_EN: EngineDescriptor = EngineDescriptor(
         name = "pocket-tts-en-v2026_04",
-        displayName = "Pocket TTS",
+        displayName = POCKET_FAMILY,
         releaseName = "Pocket TTS (English, 2026-09)",
         descriptionRes = R.string.engine_pocket_desc,
         downloadSizeBytes = PocketBundleReleases.byRoot.getValue("pocket-tts-en").sizeBytes,
@@ -313,8 +283,6 @@ object EngineCatalog {
         licenseNotice = "LICENSES/pocket-tts.md",
         licenseSummaryRes = R.string.engine_pocket_license,
         taglineRes = R.string.engine_pocket_tagline,
-        speedTier = SpeedTier.FAST,
-        quality = QualityGrade.EXCELLENT,
         languageCodes = listOf("en"),
     )
 
@@ -354,8 +322,6 @@ object EngineCatalog {
      * German (#261) is that checkpoint fine-tuned on Thorsten-Voice recordings
      * (data-curator #192, run 2, step 1,000; `scripts/pocket-de-finetune/`),
      * with its own decoder graph (German's latent statistics), dated 2026-11.
-     *
-     * Quality is provisional until Max grades them (agents never set a grade).
      */
     private fun pocketLanguage(language: PocketLanguage): EngineDescriptor = EngineDescriptor(
         name = language.engine,
@@ -369,9 +335,8 @@ object EngineCatalog {
         licenseNotice = "LICENSES/pocket-tts.md",
         licenseSummaryRes = R.string.engine_pocket_license,
         taglineRes = R.string.engine_pocket_language_tagline,
-        speedTier = SpeedTier.FAST,
-        quality = QualityGrade.GOOD,
         languageCodes = listOf(language.languageTag),
+        familyName = POCKET_FAMILY,
     )
 
     /**
@@ -414,9 +379,8 @@ object EngineCatalog {
         licenseNotice = "LICENSES/pocket-tts.md",
         licenseSummaryRes = licenseSummaryRes,
         taglineRes = R.string.engine_pocket_language_tagline,
-        speedTier = SpeedTier.FAST,
-        quality = QualityGrade.GOOD,
         languageCodes = listOf(language.languageTag),
+        familyName = POCKET_FAMILY,
     )
 
     private val POCKET_TTS_LANGUAGES: List<EngineDescriptor> = listOf(
@@ -437,7 +401,6 @@ object EngineCatalog {
      * the name (Kitten's voices map by gender since #269), so the Play build
      * and the user-facing lists don't change. It borrows English Pocket's copy and
      * licence lines (no new strings yet); the name is a working label.
-     * Quality is provisional until Max grades it.
      */
     private val POCKET_TTS_EN_SMALL: EngineDescriptor = SmallPocket.size.let { size ->
         EngineDescriptor(
@@ -458,8 +421,6 @@ object EngineCatalog {
             licenseNotice = "LICENSES/pocket-tts.md",
             licenseSummaryRes = R.string.engine_pocket_license,
             taglineRes = R.string.engine_pocket_tagline,
-            speedTier = size.speedTier,
-            quality = QualityGrade.GOOD,
             languageCodes = listOf("en"),
             fdroidOnly = true,
         )
@@ -506,17 +467,8 @@ object EngineCatalog {
             licenseNotice = defaultPack.licenseNotice,
             licenseSummaryRes = R.string.engine_vits_license,
             taglineRes = R.string.engine_vits_tagline,
-            // Its released pack (Chaowen; Jenny (Dioco) until #235) is a
-            // single-speaker medium VITS graph at 22.05 kHz, ~59 MB on the
-            // wire — heavier than an x_low build, but a single graph. FASTEST
-            // was measured on Jenny, the same graph shape.
-            speedTier = SpeedTier.FASTEST,
-            // Max's grade for the engine (2026-10-13), two below Pocket. It may differ from a pack's own grade: the card
-            // compares engines with each other, while a pack grade ranks the
-            // packs that share this one VITS graph.
-            quality = QualityGrade.BASIC,
             // The distinct locales the card advertises: the RELEASED packs only,
-            // so the spec column matches what an ordinary user can actually
+            // so the card matches what an ordinary user can actually
             // install (Chinese since #235). Developer mode reaches the staged
             // packs through Configure → Voice packs, not this line. Pinned to
             // VoicePackCatalog by EngineCatalogTest.

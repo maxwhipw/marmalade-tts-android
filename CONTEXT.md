@@ -353,9 +353,9 @@ its entry here in the same change.
   screen says so. Every other engine waits behind "Show more", for everyone
   (Max, 2026-11-07); developer mode adds the developer engines there. Code:
   `LanguageRecommender` in `perf/`.
-- **Quality grade.** How good an engine or a voice pack sounds, on one ranked
-  scale: Excellent, Good, Basic, Rough. Shown as a four-segment meter like
-  speed; TalkBack reads the word. Grades are Max's listening judgement and
+- **Quality grade.** How good a voice pack sounds, on one ranked
+  scale: Excellent, Good, Basic, Rough. Shown as a four-segment meter;
+  TalkBack reads the word. (Engines had one too, on their cards, until #315.) Grades are Max's listening judgement and
   agents never change them. Code: `QualityGrade` in `install/QualityGrade.kt`.
 
 ## Builds and distribution
