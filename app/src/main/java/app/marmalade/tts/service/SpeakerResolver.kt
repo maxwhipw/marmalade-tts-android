@@ -70,7 +70,9 @@ private val DUTCH_NOT_ENGLISH = setOf("de", "van", "en", "te", "je")
  *     it, ahead of the request's language, which Android stamps on by itself.
  *     Text clearly in a language it doesn't speak ([clearLanguage]) goes on to
  *     rows 3 and 4 for that language, and stays when nobody speaks it (Max
- *     2026-12-03). Letters its voice can't read go to an on-device primary
+ *     2026-12-03). From an on-device alias it never goes to a cloud one
+ *     ([mayReachCloud]): the first on-device alias of the language takes it
+ *     instead of a cloud primary. Letters its voice can't read go to an on-device primary
  *     whose voice reads them.
  *  2. A voice the app picked by name, at 1.0x ([pickedByName]: not an echo of
  *     a default we advertise).
@@ -159,7 +161,7 @@ internal class SpeakerResolver(
             val its = language?.takeIf { (!isCloud(own) && speaks(own)) || inItsLanguage(own, ask, it) != null }
             return asked(own, ask, its ?: languageOfText(ask).code)
         }
-        ofLanguage(language, ask)?.let { return if (speaks(own)) it else it.copy(standsFor = own) }
+        ofLanguage(language, ask, cloudToo = mayReachCloud(own))?.let { return if (speaks(own)) it else it.copy(standsFor = own) }
         return asked(own, ask, language)
     }
 
@@ -171,9 +173,25 @@ internal class SpeakerResolver(
     private fun keeps(routed: VoiceAlias, language: String): Boolean =
         languageOf(routed).let { it == null || it == language }
 
-    /** Rows 3 and 4: the primary of [language], else an installed voice of it; null when there's neither, or it can't read the letters. */
-    private fun ofLanguage(language: String, ask: SpeechAsk): SpeakerChoice? {
-        val primary = primaries.byLanguage[language]
+    /**
+     * Whether text of an app routed to [routed] may be handed to a cloud
+     * primary of its language. Not from an on-device alias: a cloud primary
+     * carried over from 1.3.x became one without a new tap, so text that
+     * stays on the phone today would leave it after an update.
+     * PROVISIONAL (#319, not put to Max): `= true` lets it.
+     */
+    private fun mayReachCloud(routed: VoiceAlias): Boolean = isCloud(routed)
+
+    /**
+     * Rows 3 and 4: the primary of [language], else an installed voice of it;
+     * null when there's neither, or it can't read the letters. Without
+     * [cloudToo] the first on-device alias of the language takes a cloud
+     * primary's place.
+     */
+    private fun ofLanguage(language: String, ask: SpeechAsk, cloudToo: Boolean = true): SpeakerChoice? {
+        val primary = primaries.byLanguage[language]?.let {
+            if (cloudToo || !isCloud(it)) it else firstOnDevice(primaries.ordered, language, ask)
+        }
         if (!isWrittenIn(language, ask.text)) return null
         if (primary != null) {
             if (!mayRead(primary, ask.text)) return null
@@ -216,11 +234,13 @@ internal class SpeakerResolver(
     /** Rows a to c: who else speaks [language] for [alias]. */
     private fun inItsLanguage(alias: VoiceAlias, ask: SpeechAsk, language: String): Speaker? {
         val candidates = listOfNotNull(pickedFallback(alias), primaries.byLanguage[language]) + primaries.ordered
-        return candidates.firstOrNull {
-            it.id != alias.id && !isCloud(it) && languageOf(it) == language && speaks(it) && reads(it, ask.text)
-        }?.let(Speaker::OfAlias)
+        return firstOnDevice(candidates.filter { it.id != alias.id }, language, ask)?.let(Speaker::OfAlias)
             ?: installedVoice(language, ask, like = alias, prefer = listOfNotNull(alias, primaries.main))
     }
+
+    /** The first of [aliases] whose on-device voice works, speaks [language] and reads the letters. */
+    private fun firstOnDevice(aliases: List<VoiceAlias>, language: String, ask: SpeechAsk): VoiceAlias? =
+        aliases.firstOrNull { !isCloud(it) && languageOf(it) == language && speaks(it) && reads(it, ask.text) }
 
     /** The alias's own offline fallback, when it can speak here. */
     private fun pickedFallback(alias: VoiceAlias): VoiceAlias? = alias.fallbackAliasId

@@ -3348,6 +3348,8 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   measured: of 117,000 texts in the six table languages, 11 changed language wrongly
   at 30, 29 with no minimum and 1 at 50, where far less foreign text than
   at 30 still reaches its own voice. The PROVISIONAL marks in it are Forgejo #319's.
+  Text of an app routed to an on-device alias never reaches a cloud one
+  (`mayReachCloud`): a migrated 1.3.x cloud primary is nobody's new choice.
 - `onGetDefaultVoiceNameFor` answers with the language's primary's voice (for a
   multilingual cloud one, the on-device default of the language);
   Android stamps that into `voiceName` for any client that calls

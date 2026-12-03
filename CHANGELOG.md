@@ -247,11 +247,14 @@ pack is held back too (#307).
 - **An app with its own alias keeps it, except for text clearly in another
   language** (#319). A longer text in a language the alias doesn't speak goes to
   that language's primary or an installed voice of it; short or unclear
-  text stays, and so does everything when nothing speaks the language.
+  text stays, and so does everything when nothing speaks the language. Text of
+  an app with an on-device alias never goes to a cloud alias this way: your
+  first on-device alias of the language reads it, or an installed voice.
 - **A cloud voice never stands in for an on-device one** (#317), and other
   apps' text goes to a cloud alias only if the app is routed to it, the app
-  picked that voice by name, or you made it primary for the text's language
-  or, as your phone language's primary, for text no other alias is for.
+  picked that voice by name, or the app has no alias of its own and the cloud
+  alias is primary for the text's language or, as your phone language's
+  primary, for text no other alias is for.
 - **A new install that finished setup with no voice** gets the "voice not
   installed" notification when an app asks it to speak (#317). Until now only
   updated installs did.
