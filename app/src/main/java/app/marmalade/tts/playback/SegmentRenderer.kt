@@ -67,6 +67,8 @@ internal class SegmentRenderer(
         try {
             val prepared = preparer.prepare(text, voice)
             if (prepared.text.isBlank()) {
+                // Nothing to say is no error, but an engine that isn't downloaded still is (#295).
+                if (text.isNotBlank() && !engine.isInstalled()) engine.ensureModelLoaded()
                 emit(RenderEvent.Done)
                 return
             }

@@ -3113,8 +3113,11 @@ class MarmaladeTtsServiceTest {
     fun unreadText_aVoiceThatIsntDownloadedStillFails() {
         installPrimary(engine = PocketLanguages.GERMAN.engine, voiceId = PocketLanguages.GERMAN.defaultVoiceId, phonemizationLanguage = null)
         register(PocketEngine(ApplicationProvider.getApplicationContext(), fakeSettings, PocketLanguages.GERMAN.engine))
-        val callback = speak(SynthesisRequest(devanagari, Bundle()))
-        assertTrue(callback.events.toString(), callback.events.any { it is FakeSynthesisCallback.Event.Error })
+        // Punctuation alone too, which a voice that is here keeps quiet about.
+        for (text in listOf(devanagari, "…", "#")) {
+            val callback = speak(SynthesisRequest(text, Bundle()))
+            assertTrue("$text ${callback.events}", callback.events.any { it is FakeSynthesisCallback.Event.Error })
+        }
         assertEquals(listOf("primary has no voice"), shade())
     }
 

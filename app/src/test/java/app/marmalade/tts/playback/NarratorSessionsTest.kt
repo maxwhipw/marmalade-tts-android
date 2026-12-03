@@ -385,6 +385,21 @@ class NarratorSessionsTest {
         h.done()
     }
 
+    /** #295: a text with nothing for the voice to say is no error, but a voice that isn't downloaded still is. */
+    @Test
+    fun `16b1 - text with nothing to say still fails on an engine that is not installed`() = runTest {
+        val h = harness()
+        val silent = share().copy(text = "😭")
+        val fine = h.narrator.speakOneShot(silent)
+        h.runUntil { fine.outcome.isCompleted }
+        assertFalse(fine.outcome.getCompleted() is Outcome.Failed)
+        h.engine.installed = false
+        val missing = h.narrator.speakOneShot(silent)
+        h.runUntil { missing.outcome.isCompleted }
+        assertEquals(FailureKind.MODEL_MISSING, (missing.outcome.getCompleted() as Outcome.Failed).kind)
+        h.done()
+    }
+
     /** The notice lives in the Narrator, not the service: once shown it must not come back. */
     @Test
     fun `16b2 - a shown notice is cleared, a stale acknowledgement changes nothing`() = runTest {

@@ -87,9 +87,11 @@ class Preprocessor @Inject constructor(
      */
     fun prepare(raw: String, enabledRules: Set<String>, engineName: String, voiceId: String): PreparedText {
         val scripts = ReadableText.scriptsOf(engineName, voiceId)
-            ?: return PreparedText(EmojiProsody.stripEmojis(apply(raw, enabledRules)))
-        val text = ReadableText.asciiDigits(raw)
-        val prepared = ReadableText.of(text, EmojiProsody.stripEmojis(apply(text, enabledRules)), scripts)
+            ?: return unfiltered(raw, enabledRules)
+        val text = ReadableText.asciiDigits(raw, ReadableText.decimalMark(engineName, voiceId))
+        // The text's own words: without markup the html rule takes out ("<b>", "&amp;").
+        val own = if (HTML_RULE in enabledRules && text.any { it == '<' || it == '&' }) apply(text, setOf(HTML_RULE)) else text
+        val prepared = ReadableText.of(own, unfiltered(text, enabledRules).text, scripts)
         if (prepared.skipped.isNotEmpty()) {
             // Scripts and letter counts only, never the text.
             Log.i(TAG, "skipped text $voiceId can't read: ${prepared.skipped.entries.joinToString { "${it.key}×${it.value}" }} nothingLeft=${prepared.text.isEmpty()}")
@@ -97,8 +99,13 @@ class Preprocessor @Inject constructor(
         return prepared
     }
 
+    /** [raw] with the rules applied and the emoji stripped, nothing skipped: for a voice that can't speak here, whose engine must still fail. */
+    fun unfiltered(raw: String, enabledRules: Set<String>): PreparedText =
+        PreparedText(EmojiProsody.stripEmojis(apply(raw, enabledRules)))
+
     private companion object {
         const val TAG = "Preprocessor"
+        const val HTML_RULE = "html"
     }
 }
 

@@ -826,8 +826,8 @@ class MarmaladeTtsService : TextToSpeechService() {
             phonemizationLanguage,
         )
         val prepared = preprocessor.prepare(rawText, rules, engineName, voiceId)
-        val unread = prepared.unread ?: return prepared
-        return if (emptyVoiceOf(voiceId, filesDir) != null) PreparedText(unread) else prepared
+        if (prepared.text.isNotBlank() || emptyVoiceOf(voiceId, filesDir) == null) return prepared
+        return preprocessor.unfiltered(rawText, rules)
     }
 
     /**

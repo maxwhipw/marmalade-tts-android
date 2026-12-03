@@ -148,6 +148,92 @@ class ReadableTextTest {
         assertEquals("42.", german("४२ सेब"))
     }
 
+    // -- what must never change the meaning (#295 review) --------------------
+
+    private fun latin(text: String) = ReadableText.of(text, text, setOf(UnicodeScript.LATIN)).text
+
+    /** Deleting the letter says something else: "20 μg" → "20 g" is a million times the dose (F1). Mu U+03BC, micro U+00B5, omega U+03A9, ohm U+2126. */
+    @Test
+    fun `a Greek letter used as a symbol stays in text the voice reads`() {
+        val texts = listOf(
+            "Take 20 μg now.", "20 µg", "5–10 μm", "10 kΩ", "10 kΩ", "10 Ω", "10 Ω.", "2πr", "πr²",
+            "θ = 30°", "α-blocker", "β-carotene", "ΔT = 5", "H₂β", "x² + α₂β³", "ΔE₁₂", "Ναι means yes.", "The Δ, then Σ.", "ᵦ is 1",
+        )
+        for (text in texts) assertEquals(PreparedText(text), ReadableText.of(text, text, setOf(UnicodeScript.LATIN)))
+        val ja = ReadableText.scriptsOf(PocketLanguages.JAPANESE.engine, "x")!!
+        for (text in listOf("10μm", "β版", "δ株", "5Ωです", "プラスα", "Σは和")) assertEquals(PreparedText(text), ReadableText.of(text, text, ja))
+        // Through the whole rule sets.
+        assertTrue(english("Take 20 μg now"), "μg" in english("Take 20 μg now"))
+        assertTrue(german("Der Wert ist 10 kΩ"), "kΩ" in german("Der Wert ist 10 kΩ"))
+        assertTrue(japanese("20μgです"), "μg" in japanese("20μgです"))
+        // Other skipped text around it doesn't take it along.
+        assertEquals("Take 20 μg now", latin("Take 20 μg сейчас now"))
+    }
+
+    @Test
+    fun `Greek words go, with the short ones beside them, and Greek alone is unread`() {
+        assertEquals("means house", latin("Το σπίτι means house"))
+        assertEquals("It means house and yard", latin("It means house and yard (το σπίτι και η αυλή)"))
+        // A symbol in the same text is still one.
+        assertEquals("20 μg daily", latin("20 μg φάρμακο daily"))
+        assertEquals("10 kΩ", latin("10 kΩ αντίσταση"))
+        assertEquals("10 Ω", latin("10 Ω αντίσταση"))
+        assertEquals("means house. Take 20 μg", latin("Το σπίτι means house. Take 20 μg"))
+        for (text in listOf("Ναι", "α", "Ω", "Ω", "μ", "α & β")) {
+            val p = prepare(text, PocketVoiceCatalog.ENGINE)
+            assertEquals(text, "", p.text)
+            assertTrue(text, p.unread != null)
+        }
+    }
+
+    @Test
+    fun `a gap never changes a number`() {
+        // A sign or a point of its own stays.
+        assertEquals("Temp -5 °C", latin("Temp Москва -5 °C"))
+        assertEquals("Temp −5 °C", latin("Temp Москва −5 °C"))
+        assertEquals("Costs .5 kg", latin("Costs 東京 .5 kg"))
+        assertEquals("One. .5 kg", latin("One. 東京 .5 kg"))
+        assertEquals("+5 and ~5", latin("東京 +5 and ~5"))
+        // A hyphen that joined a skipped word is no minus.
+        assertEquals("10 landed", latin("Союз-10 landed"))
+        assertEquals("The 154 landed", latin("The Ту-154 landed"))
+        // Two numbers stay two ("10 500" is one in French).
+        assertEquals("10, 500 m", latin("10 東京 500 m"))
+        assertEquals("2024, 3, 5", latin("2024年3月5日"))
+        assertEquals("5 < 6 and 7 > 3", latin("5 < 6 東京 and 7 > 3"))
+        assertEquals("5 < > 3", latin("5 < 東京 > 3"))
+        // A price keeps a currency sign that Unicode gives a script.
+        assertEquals("costs ৳500", latin("দাম costs ৳500"))
+    }
+
+    @Test
+    fun `Arabic's number signs go with its digits`() {
+        assertEquals(english("3.5 kg"), english("٣٫٥ kg"))
+        assertEquals(german("3,5 kg"), german("٣٫٥ kg"))
+        assertEquals(english("1000 kg"), english("١٬٠٠٠ kg"))
+        assertEquals(german("50% mehr"), german("٥٠٪ mehr"))
+    }
+
+    /** Only punctuation with no spoken value is silenced; every other symbol reaches the engine as before (F2). */
+    @Test
+    fun `symbols alone go to the engine as before`() {
+        for (engine in listOf(PocketVoiceCatalog.ENGINE, PocketLanguages.GERMAN.engine, PocketLanguages.JAPANESE.engine, PocketLanguages.HINDI.engine)) {
+            val rules = EngineProfiles.forUtterance(engine, "$engine:x", EngineProfiles.defaultsFor(engine), null)
+            for (text in "# * / < > ~ ^ -> ¥ ¢ © ™ § → × ÷ − √ ∞ ≠ № ℃ ★ @ & % + = \$".split(' ')) {
+                assertEquals("$engine $text", EmojiProsody.stripEmojis(preprocessor.apply(text, rules)), prepare(text, engine).text)
+            }
+        }
+    }
+
+    /** The notice's language comes from the text itself, not from what the rules wrote into it (F5). */
+    @Test
+    fun `unread text is the original, and markup is none of its words`() {
+        fun language(text: String) = prepare(text, PocketVoiceCatalog.ENGINE).unread?.let(app.marmalade.tts.lang.UnreadLanguage::of)
+        assertEquals("hi", language("राम & श्याम यहाँ हैं"))
+        assertEquals("hi", language("<b>राम &amp; श्याम यहाँ हैं</b>"))
+        assertEquals("", english("<b>राम &amp; श्याम</b>"))
+    }
+
     // -- the other voice classes --------------------------------------------
 
     @Test
