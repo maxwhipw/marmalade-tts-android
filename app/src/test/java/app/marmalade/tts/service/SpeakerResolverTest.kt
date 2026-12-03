@@ -33,6 +33,7 @@ class SpeakerResolverTest {
     private val french = "le temps est très beau et nous allons au grand parc avec les enfants de la voisine"
     private val dutch = "het weer is vandaag mooi en wij gaan met de kinderen naar het park, dat is niet ver"
     private val japanese = "今日はとても天気がいいです"
+    private val chinese = "今天天气很好"
     private val russian = "Сегодня очень хорошая погода"
     private val name = "Max Weber"
 
@@ -359,13 +360,53 @@ class SpeakerResolverTest {
         assertEquals("de", choice.language)
     }
 
-    /** #320, unchanged: a request in a language the app doesn't know, on a cloud alias. */
+    /**
+     * As it was on main, where a cloud alias's fallback armed itself (review
+     * H1): its picked one, else the phone language's primary if on-device,
+     * else the first working on-device alias, else an installed voice.
+     */
     @Test
-    fun `row e - a cloud alias in a language no voice speaks has only its picked fallback`() {
+    fun `row e - a cloud alias in a language no voice speaks is stood in for on-device`() {
+        val automatic = rig(de, en, cloud, pointers = mapOf("en" to cloud))
         val swedish = ask("vädret är fint i dag", language = "swe")
-        assertNull(rig(en, cloud).resolver.standIn(cloud, swedish, "en"))
-        val sky = cloud.copy(fallbackAliasId = ramone.id)
-        assertEquals("ramone", rig(en, ramone, sky).standIn(sky, swedish, "en"))
+        assertEquals("the first in the list, as English's primary is the cloud alias", "de", automatic.standIn(cloud, swedish, "en"))
+        assertEquals("de", automatic.standIn(cloud, ask(french), "fr"))
+        assertEquals("the phone language's", "en", rig(de, en, cloud).standIn(cloud, ask(french), "fr"))
+        assertEquals("en", rig(de, en, cloud, silent = setOf(de), pointers = mapOf("en" to cloud)).standIn(cloud, ask(french), "fr"))
+        val picked = cloud.copy(fallbackAliasId = ramone.id)
+        assertEquals("ramone", rig(en, ramone, picked).standIn(picked, ask(french), "fr"))
+        assertEquals("ramone", rig(en, ramone, picked).standIn(picked, swedish, "en"))
+        // One that reads the letters; with none the first is asked, and #295 keeps it quiet.
+        assertEquals("ja", rig(en, ja, cloud).standIn(cloud, ask(chinese), "zh"))
+        assertEquals("en", rig(en, ja, cloud).standIn(cloud, ask(russian), "ru"))
+        // No on-device alias at all: an installed voice.
+        val voice = rig(cloud, installed = PocketVoiceCatalog.voices).resolver.standIn(cloud, ask(french), "fr")
+        assertEquals(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, (voice as Speaker.OfVoice).voiceId)
+        assertNull("nothing on the phone speaks", rig(cloud).resolver.standIn(cloud, ask(french), "fr"))
+    }
+
+    // -- a grace user's Kokoro alias (review M3) -------------------------------
+
+    /** An English Kokoro alias speaks as Siwis, French by birth: it stays English's primary, and a routed app's alias. */
+    @Test
+    fun `grace - English's primary on a Kokoro voice reads English, whatever else there is`() {
+        val siwis = alias("siwis", ScreenReaderGrace.SIWIS)
+        val rig = rig(kitten, siwis, pointers = mapOf("en" to siwis), installed = KokoroDirectVoiceCatalog.voices.filter { it.id == ScreenReaderGrace.SIWIS })
+        for (text in listOf(english, name, french)) assertEquals(text, "siwis", rig.said(ask(text)))
+        val kittens = rig(kitten, siwis, pointers = mapOf("en" to kitten))
+        assertEquals("siwis", kittens.said(ask(english, app = siwis)))
+        assertEquals("kitten", kittens.said(ask(english)))
+    }
+
+    // -- a cloud primary turned off (review M2) ---------------------------------
+
+    /** Row 6: English turned off on a cloud alias that is still German's primary. */
+    @Test
+    fun `row 6 - text nobody is primary for goes to an installed voice before a cloud primary of another language`() {
+        val german = rig(cloud, pointers = mapOf("de" to cloud), installed = PocketLanguages.FRENCH.voices)
+        assertEquals(PocketLanguages.FRENCH.defaultVoiceId, german.said(ask(english)))
+        assertEquals("cloud", german.said(ask(this.german)))
+        assertEquals("nothing else on the phone can speak", "cloud", rig(cloud, pointers = mapOf("de" to cloud)).said(ask(english)))
     }
 
     // -- No network --------------------------------------------------------------

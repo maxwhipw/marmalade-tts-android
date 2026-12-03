@@ -742,7 +742,8 @@ class MarmaladeTtsService : TextToSpeechService() {
             val instead = speakInstead(callback, rawText, params, e)
             if (instead != null) {
                 val (prepared, speaker) = instead
-                val spoke = prepared.text.isNotBlank() && !NetworkState.looksOffline(this, e)
+                // Not one that was stopped, or read nothing, before a sound.
+                val spoke = audioDelivered && !NetworkState.looksOffline(this, e)
                 speechNotices(null, voiceInstalled, speaker.fellBack.takeIf { spoke }, prepared.unread)
                 return
             }
