@@ -148,18 +148,18 @@ open class SettingsRepository internal constructor(
             val changed = change(pointersIn(prefs))
             prefs[KEY_PRIMARY_ALIAS_IDS] =
                 changed.byLanguage.orEmpty().mapTo(HashSet()) { (language, id) -> "$language=$id" } +
-                changed.turnedOff.map { (language, id) -> "$language=$TURNED_OFF$id" }
+                changed.turnedOff.map { "$it=$TURNED_OFF" }
             prefs.remove(KEY_PRIMARY_ALIAS_ID)
         }
     }
 
     private fun pointersIn(prefs: Preferences): PrimaryPointers {
         val stored = prefs[KEY_PRIMARY_ALIAS_IDS]?.map { it.substringBefore('=') to it.substringAfter('=') }
-        val (off, on) = stored.orEmpty().partition { (_, id) -> id.startsWith(TURNED_OFF) }
+        val (off, on) = stored.orEmpty().partition { (_, id) -> id == TURNED_OFF }
         return PrimaryPointers(
             byLanguage = stored?.let { on.toMap() },
             legacyId = prefs[KEY_PRIMARY_ALIAS_ID],
-            turnedOff = off.associate { (language, id) -> language to id.removePrefix(TURNED_OFF) },
+            turnedOff = off.mapTo(HashSet()) { (language, _) -> language },
         )
     }
 
@@ -855,7 +855,7 @@ open class SettingsRepository internal constructor(
         // One primary alias per language (#319), as "<language>=<alias id>".
         private val KEY_PRIMARY_ALIAS_IDS = stringSetPreferencesKey("primary_alias_ids")
 
-        /** Before an alias id in it: the cloud alias the user turned off for that language ([PrimaryPointers.turnedOff]). */
+        /** In place of an alias id in it: the user turned that language's cloud primary off ([PrimaryPointers.turnedOff]). */
         private const val TURNED_OFF = "!"
 
         // The single primary of 1.3.x and of 1.4.0 test builds before #319

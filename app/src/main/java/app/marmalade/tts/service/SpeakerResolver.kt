@@ -103,10 +103,10 @@ private val DUTCH_NOT_ENGLISH = setOf("de", "van", "en", "te", "je")
  *  d. for an on-device alias: another on-device primary that reads the
  *     letters (row 5's order), then a grace user's kept voice;
  *  e. for a cloud alias, in a language no on-device voice speaks (#320): its
- *     picked fallback, whatever it speaks, else the phone language's primary
- *     if on-device, else the first working on-device alias in the list, else
- *     an installed voice: the first that reads the letters, or the first of
- *     the aliases, which #295 then keeps quiet.
+ *     picked fallback, whatever it speaks, else who speaks the phone's
+ *     language (rows b and c), else the first working on-device alias in the
+ *     list, else an installed voice: the first that reads the letters, or the
+ *     first of the aliases, which #295 then keeps quiet.
  * Each of a to c must read the text's letters.
  *
  * @param works whether a voice id can speak here ([app.marmalade.tts.data.emptyVoiceOf]); true for cloud voices.
@@ -230,7 +230,10 @@ internal class SpeakerResolver(
         // A cloud alias asked in a language no on-device voice speaks: as before #319 (#320).
         if (!(isCloud(alias) && languageIsForeign(ask))) inItsLanguage(alias, ask, language)?.let { return it }
         if (isCloud(alias)) {
-            val onDevice = (listOfNotNull(pickedFallback(alias), primaries.byLanguage[home]) + primaries.ordered).filter { !isCloud(it) && speaks(it) }
+            val picked = pickedFallback(alias)
+            if (picked != null && reads(picked, ask.text)) return Speaker.OfAlias(picked)
+            inItsLanguage(alias, ask, home)?.let { return it }
+            val onDevice = (listOfNotNull(picked, primaries.byLanguage[home]) + primaries.ordered).filter { !isCloud(it) && speaks(it) }
             return (onDevice.firstOrNull { reads(it, ask.text) } ?: onDevice.firstOrNull())?.let(Speaker::OfAlias)
                 ?: anyInstalledVoice(ask)?.let { Speaker.OfVoice(it, nameOf(it), like = alias) }
         }

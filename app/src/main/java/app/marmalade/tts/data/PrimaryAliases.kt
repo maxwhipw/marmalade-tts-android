@@ -10,13 +10,14 @@ import app.marmalade.tts.install.VoicePackCatalog
  *   [PrimaryAliases.settled] wrote it; null until something did.
  * @property legacyId   the one primary of 1.3.x and of 1.4.0 test builds
  *   before #319 (`primary_alias_id`); gone once [byLanguage] is written.
- * @property turnedOff  language → the cloud alias the user turned off as its
- *   primary: no cloud alias becomes a primary by itself again.
+ * @property turnedOff  the languages whose cloud primary the user turned off:
+ *   while there are any, no cloud alias becomes a primary by itself, not even
+ *   after the one turned off is deleted.
  */
 data class PrimaryPointers(
     val byLanguage: Map<String, String>? = null,
     val legacyId: String? = null,
-    val turnedOff: Map<String, String> = emptyMap(),
+    val turnedOff: Set<String> = emptySet(),
 )
 
 /**
@@ -111,8 +112,7 @@ data class PrimaryAliases(
         ): PrimaryPointers {
             val stored = validPointers(pointers, now.ordered, now.home, languageOf, userLanguages).mapValues { it.value.id }
             val byLanguage = now.byLanguage.filterValues(works).mapValues { it.value.id } + stored
-            val turnedOff = pointers.turnedOff.filterValues { id -> now.ordered.any { it.id == id } }
-            return PrimaryPointers(byLanguage, turnedOff = turnedOff)
+            return PrimaryPointers(byLanguage, turnedOff = pointers.turnedOff)
         }
 
         /**
@@ -136,7 +136,7 @@ data class PrimaryAliases(
             }.toMap()
             if (held.isNotEmpty()) return held
             val single = byId[pointers.legacyId.takeIf { pointers.byLanguage == null }]
-                ?: aliases.firstOrNull().takeIf { aliases.all(::isCloud) && pointers.turnedOff.values.none { it in byId } }
+                ?: aliases.firstOrNull().takeIf { aliases.all(::isCloud) && pointers.turnedOff.isEmpty() }
                 ?: return emptyMap()
             val languages = languageOf(single)?.let(::setOf) ?: userLanguages().ifEmpty { setOf(home) }
             return languages.associateWith { single }

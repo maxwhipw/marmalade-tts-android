@@ -3336,7 +3336,7 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   turned off unless nothing else on the phone could speak (`canTurnOff`), and
   it stays off: the language may then have no primary.
 - Storage: DataStore string set `primary_alias_ids` (`<language>=<alias id>`,
-  and `<language>=!<alias id>` for a cloud alias turned off).
+  and `<language>=!` where the user turned a cloud primary off).
   The old `primary_alias_id` is read until the new key is written (an
   on-device one for its own language, a multilingual cloud one for all of
   "Languages you speak"), so a 1.3.x or early 1.4.0 install migrates with the
@@ -3354,7 +3354,7 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   from `PrimaryAliasRepository.of`; `installedVoices()` is asked lazily, at most once.
   The service keeps the stored pointers, aliases and routes open
   (`followPrimaries`): opening the flows per request cost 60 ms on the 6a. Before the
-  first emission, and after the follower failed, a request reads them itself.
+  first emission, and after the follower failed, a request reads them itself (and then follows again).
   Detection sees a text's first `JUDGED_CHARS` = 1,000 characters.
   A language needs `MIN_EVIDENCE_LETTERS` = 30 letters of evidence to go
   against the app's alias, the request or the phone. That number was

@@ -180,6 +180,22 @@ class PrimaryAliasesTest {
         assertEquals(emptyMap<String, String>(), repo.ids())
     }
 
+    /** The re-check's L6: the other cloud alias must not take the place once the one turned off is deleted. */
+    @Test
+    fun `deleting the cloud alias turned off doesn't make another cloud alias primary`() = runTest {
+        voices = PocketVoiceCatalog.voices
+        val repo = repo(alloy, sky)
+        repo.settle()
+        assertTrue(repo.release("en"))
+        val after = repo(sky)
+        repeat(2) {
+            assertEquals(emptyMap<String, String>(), after.ids())
+            after.settle()
+        }
+        after.make("sky", "en")
+        assertEquals("the user's own tap", mapOf("en" to "sky"), after.ids())
+    }
+
     @Test
     fun `a cloud primary can't be turned off when nothing else on the phone can speak`() = runTest {
         val repo = repo(alloy)

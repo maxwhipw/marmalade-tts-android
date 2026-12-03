@@ -114,7 +114,7 @@ class SettingsRepositoryTest {
         repo.updatePrimaryPointers { PrimaryPointers(emptyMap()) }
         assertEquals("written and empty is not unset", PrimaryPointers(emptyMap()), repo.primaryPointers.first())
 
-        val off = PrimaryPointers(mapOf("en" to "alba", "de" to "thorsten"), turnedOff = mapOf("de" to "alloy"))
+        val off = PrimaryPointers(mapOf("en" to "alba", "de" to "thorsten"), turnedOff = setOf("de"))
         repo.updatePrimaryPointers { off }
         assertEquals(off, repo.primaryPointers.first())
     }

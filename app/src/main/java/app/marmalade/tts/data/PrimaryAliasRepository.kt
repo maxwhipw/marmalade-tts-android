@@ -131,7 +131,7 @@ class PrimaryAliasRepository internal constructor(
         settle()
         settings.updatePrimaryPointers {
             if (it.byLanguage?.get(language) != alias.id) it
-            else PrimaryPointers(it.byLanguage - language, turnedOff = it.turnedOff + (language to alias.id))
+            else PrimaryPointers(it.byLanguage - language, turnedOff = it.turnedOff + language)
         }
         settle()
         return true

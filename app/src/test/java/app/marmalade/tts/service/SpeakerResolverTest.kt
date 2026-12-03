@@ -362,15 +362,24 @@ class SpeakerResolverTest {
 
     /**
      * As it was on main, where a cloud alias's fallback armed itself (review
-     * H1): its picked one, else the phone language's primary if on-device,
-     * else the first working on-device alias, else an installed voice.
+     * H1): its picked one, else who speaks the phone's language (its primary
+     * if on-device, an alias, an installed voice), else the first working
+     * on-device alias, else an installed voice.
      */
     @Test
     fun `row e - a cloud alias in a language no voice speaks is stood in for on-device`() {
         val automatic = rig(de, en, cloud, pointers = mapOf("en" to cloud))
         val swedish = ask("vädret är fint i dag", language = "swe")
-        assertEquals("the first in the list, as English's primary is the cloud alias", "de", automatic.standIn(cloud, swedish, "en"))
-        assertEquals("de", automatic.standIn(cloud, ask(french), "fr"))
+        assertEquals("the phone's language, though its primary is the cloud alias", "en", automatic.standIn(cloud, swedish, "en"))
+        assertEquals("en", automatic.standIn(cloud, ask(french), "fr"))
+        // No English alias that works: an installed English voice, before the German alias.
+        for (rig in listOf(
+            rig(de, cloud, pointers = mapOf("en" to cloud), installed = PocketVoiceCatalog.voices),
+            rig(de, en, cloud, pointers = mapOf("en" to cloud), silent = setOf(en), installed = PocketVoiceCatalog.voices.filter { it.id != en.voiceId }),
+        )) assertTrue((rig.resolver.standIn(cloud, ask(french), "fr") as Speaker.OfVoice).voiceId.startsWith(PocketVoiceCatalog.ENGINE))
+        assertEquals("nobody speaks English", "de", rig(de, cloud, pointers = mapOf("en" to cloud)).standIn(cloud, ask(french), "fr"))
+        // The English alias can't read it: one that can, before her.
+        assertEquals("ja", rig(de, en, ja, cloud, pointers = mapOf("en" to cloud)).standIn(cloud, ask(chinese), "zh"))
         assertEquals("the phone language's", "en", rig(de, en, cloud).standIn(cloud, ask(french), "fr"))
         assertEquals("en", rig(de, en, cloud, silent = setOf(de), pointers = mapOf("en" to cloud)).standIn(cloud, ask(french), "fr"))
         val picked = cloud.copy(fallbackAliasId = ramone.id)

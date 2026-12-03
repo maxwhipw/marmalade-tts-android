@@ -1081,15 +1081,22 @@ class MarmaladeTtsService : TextToSpeechService() {
         )
     }
 
+    @Volatile
+    private var following: Job? = null
+
     /** Keep [primariesSnapshot] current while the service lives; a failure drops it, so nothing old is kept. */
     internal fun followPrimaries(): Job = serviceScope.launch {
         primaryAliases.stored
             .catch { Log.w(TAG, "following the primaries failed, reading them per request", it) }
             .onCompletion { primariesSnapshot = null }
             .collect { primariesSnapshot = it }
-    }
+    }.also { following = it }
 
-    private suspend fun storedPrimaries(): StoredPrimaries = primariesSnapshot ?: primaryAliases.stored.first()
+    private suspend fun storedPrimaries(): StoredPrimaries {
+        primariesSnapshot?.let { return it }
+        if (following?.isActive == false) followPrimaries() // it failed: try again
+        return primaryAliases.stored.first()
+    }
 
     /** For one request: each answer about a voice stats files, so it is asked once. */
     private fun speakerResolver(primaries: PrimaryAliases): SpeakerResolver {

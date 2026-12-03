@@ -2719,6 +2719,22 @@ class MarmaladeTtsServiceTest {
         assertEquals(emptyList<String>(), shade())
     }
 
+    /** The same with the provider answering an error: the silent notice names both. */
+    @Test
+    fun cloudFailure_onAutomatic_anErrorFromTheProvider_theStandInSpeaksWithTheNotice() {
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        val cloud = installCloudVoices("bf_alice")
+        val alloy = cloudAlice.copy(id = "${CloudApiVoiceCatalog.ENGINE}:openai:gpt-4o-mini-tts:alloy")
+        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = alloy.id, phonemizationLanguage = null, others = listOf(pocketFallback))
+        fakeSettings.setPrimaries(mapOf("en" to "id-test"))
+        cloud.synthesizeException = app.marmalade.tts.engine.api.CloudHttpException(500)
+        fakeEngine.nextPcm = ShortArray(1024) { 0 }
+        assertTrue(audioBytes(speak(SynthesisRequest(spanishText, Bundle()))) > 0)
+        assertEquals(englishDefault, fakeEngine.calls.single().second)
+        assertEquals(listOf("offline is speaking for primary"), shade())
+        assertNull(org.robolectric.Shadows.shadowOf(ctx.getSystemService(android.app.NotificationManager::class.java)).allNotifications.single().sound)
+    }
+
     // -- The primaries kept in memory (#319) ----------------------------------
 
     /** [installRoutes]' app routed to Kathleen, Alba the primary, over DAOs that change; [reads]: times the aliases were opened. */
@@ -2793,9 +2809,9 @@ class MarmaladeTtsServiceTest {
         job.cancel()
     }
 
-    /** A follower that failed or stopped must not leave an old snapshot behind. */
+    /** A follower that failed must not leave an old snapshot behind, and the next request starts it again. */
     @Test
-    fun primaries_areReadPerRequestOnceFollowingThemFailed() {
+    fun primaries_areReadByTheRequestAfterFollowingThemFailed_whichFollowsThemAgain() {
         var failing = false
         val f = Followed { failing }
         val job = f.follow()
@@ -2808,10 +2824,15 @@ class MarmaladeTtsServiceTest {
         assertEquals(null, f.snapshot())
         fakeSettings.setPrimaries(mapOf("en" to "kath"))
         assertEquals(kathleen, f.voice())
+        f.eventually("following") { if (f.snapshot() == null) "not following" else "following" }
+    }
 
-        val again = f.follow()
-        runBlocking { again.cancel(); again.join() }
-        assertEquals("stopped", null, f.snapshot())
+    @Test
+    fun primaries_aFollowerThatStoppedLeavesNoSnapshot() {
+        val f = Followed()
+        val job = f.follow()
+        runBlocking { job.cancel(); job.join() }
+        assertEquals(null, f.snapshot())
     }
 
     /** No fallback picked: the installed English voice speaks, even at another sample rate than the cloud voice's (#319). */
