@@ -199,6 +199,7 @@
     <string name="engine_pocket_tagline">सबसे भावपूर्ण और दमदार अंग्रेज़ी वॉइस।</string>
     <string name="engine_pocket_desc">अंग्रेज़ी की सबसे भावपूर्ण वॉइस — दर्जनों वॉइस पहले से मौजूद, अंग्रेज़ी बोलने वाले पहले। ज़्यादातर मिड-रेंज फ़ोन पर बिना रुकावट चलता है; पुराने और सस्ते हार्डवेयर पर अटक सकता है। सिर्फ़ अंग्रेज़ी। Kyutai Labs का मॉडल, साफ़ आउटपुट के लिए मिक्स्ड-प्रिसिज़न बिल्ड में।</string>
     <string name="engine_pocket_license">CC-BY-4.0 मॉडल वेट्स, MIT मॉडल कोड + MIT रनटाइम (onnxruntime-android); वॉइस CC0 / CC-BY-4.0। कोई GPL घटक नहीं।</string>
+    <string name="engine_pocket_language_license">CC-BY-4.0 मॉडल वेट्स, MIT मॉडल कोड + MIT रनटाइम (onnxruntime-android); वॉइस CC0। कोई GPL घटक नहीं।</string>
     <string name="engine_pocket_language_tagline">इसी भाषा पर प्रशिक्षित, भावपूर्ण आवाज़ें।</string>
     <string name="engine_pocket_language_desc">Kyutai Labs का Pocket मॉडल, इसी भाषा पर प्रशिक्षित, हर Pocket TTS वाली वही आवाज़ों के साथ, इस भाषा के मूल वक्ता पहले। ज़्यादातर मिड-रेंज फ़ोन पर सहज चलता है; पुराने और बजट हार्डवेयर पर अटक सकता है। सिर्फ़ यही भाषा बोलता है।</string>
     <string name="engine_pocket_ja_license">CC-BY-4.0 मॉडल वेट्स (takuma104, Kyutai के Pocket TTS से; Marmalade द्वारा फ़ाइन-ट्यून किए गए), MIT रनटाइम (onnxruntime-android); वॉइस CC-BY-4.0। कोई GPL घटक नहीं।</string>

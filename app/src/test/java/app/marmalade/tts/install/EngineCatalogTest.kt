@@ -2,6 +2,7 @@ package app.marmalade.tts.install
 
 import androidx.test.core.app.ApplicationProvider
 import app.marmalade.tts.R
+import app.marmalade.tts.data.SharedVoices
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -339,6 +340,24 @@ class EngineCatalogTest {
             "pocket license summary should explicitly state it has no GPL — was '$pocketSummary'",
             pocketSummary.lowercase().contains("no gpl"),
         )
+    }
+
+    @Test
+    fun aKyutaiLanguagesLicenceLineNamesItsOwnVoicesLicence() {
+        // #301: English's line ("voices CC0 / CC-BY-4.0") was shared by the six
+        // Kyutai languages, whose offered voices are all CC0 (Alba, the CC BY
+        // voice, is English's alone).
+        val ccBy = Regex("CC.BY", RegexOption.IGNORE_CASE)
+        for (language in listOf("de", "fr", "es", "pt", "it", "nl")) {
+            val engine = EngineCatalog.byName("pocket-tts-$language")!!
+            val licences = SharedVoices.forEngine(engine.name).map { it.licenseId }.distinct()
+            assertEquals("$language voices", listOf("CC0-1.0"), licences)
+            val line = resources.getString(engine.licenseSummaryRes)
+            val voices = line.substringAfter("voices").substringBefore(".")
+            assertTrue("$language: '$line'", voices.contains("CC0") && !ccBy.containsMatchIn(voices))
+        }
+        val english = resources.getString(EngineCatalog.byName("pocket-tts-en-v2026_04")!!.licenseSummaryRes)
+        assertTrue(english, english.contains("voices CC0 / CC-BY-4.0"))
     }
 
     @Test

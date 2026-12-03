@@ -410,6 +410,9 @@ pack is held back too (#307).
   test build speaks with its engine's default voice.
 
 ### Fixed
+- **The licence line of the Pocket languages from Kyutai** (German, French,
+  Spanish, Portuguese, Italian, Dutch) said their voices are "CC0 / CC-BY-4.0",
+  English's line; every one of their voices is CC0, and now it says so (#301).
 - **TalkBack keeps talking while the reader has an article playing or paused
   on the same Pocket TTS voice** (#309). While the reader's article was
   paused, or had read far enough ahead, the screen reader on the same engine

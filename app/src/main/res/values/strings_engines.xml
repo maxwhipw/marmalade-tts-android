@@ -94,6 +94,8 @@
     <!-- #175 DRAFT, wording with Max: the Pocket descriptions no longer count voices (every engine has the shared set). -->
     <string name="engine_pocket_desc">The most expressive English voices, with dozens of built-in voices, English speakers first. Keeps up on most mid-range phones; can stutter on older and budget hardware. English only. Kyutai Labs\' model in a mixed-precision build for clean output.</string>
     <string name="engine_pocket_license">CC-BY-4.0 model weights, MIT model code + MIT runtime (onnxruntime-android); voices CC0 / CC-BY-4.0. No GPL components.</string>
+    <!-- A factual licence line (#301): the Kyutai languages' voices are all CC0 (LICENSES/pocket-voices.md). -->
+    <string name="engine_pocket_language_license">CC-BY-4.0 model weights, MIT model code + MIT runtime (onnxruntime-android); voices CC0. No GPL components.</string>
     <string name="engine_pocket_language_tagline">Expressive voices, trained on this language.</string>
     <string name="engine_pocket_language_desc">Kyutai Labs\' Pocket model trained on this language, with the same voices as every Pocket TTS, native speakers first. Keeps up on most mid-range phones; can stutter on older and budget hardware. Speaks this language only.</string>
     <!-- #172 drafts: English only until Max signs off the wording, then all 8 locales. -->

@@ -333,7 +333,7 @@ object EngineCatalog {
         isRecommended = false,
         archive = pocketArchive(language.engine),
         licenseNotice = "LICENSES/pocket-tts.md",
-        licenseSummaryRes = R.string.engine_pocket_license,
+        licenseSummaryRes = R.string.engine_pocket_language_license,
         taglineRes = R.string.engine_pocket_language_tagline,
         languageCodes = listOf(language.languageTag),
         familyName = POCKET_FAMILY,
