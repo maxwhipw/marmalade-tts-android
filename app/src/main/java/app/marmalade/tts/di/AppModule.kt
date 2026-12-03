@@ -226,6 +226,8 @@ object AppModule {
         signal: EngineFilesSignal,
     ): EngineFilesChanged = engineFilesChanged(settings, aliases, files, signal) {
         FirstVoiceNotification.cancelForInstalled(ctx, it)
+        // So does an offer of this engine in "couldn't read some text" (#295).
+        SpeechNotices.cancelOfferOf(ctx, it)
         // "<alias> has no voice" goes once the voice it was posted for speaks (#302B).
         SpeechNotices.cancelIfSpeaks(ctx)
     }

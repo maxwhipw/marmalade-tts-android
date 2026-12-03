@@ -659,7 +659,12 @@ class MarmaladeTtsService : TextToSpeechService() {
         // instead" when the fallback spoke, "has no voice" when nothing did.
         // The upgrade notice doesn't wait.
         val noticeAfter = params.emptyAlias?.takeIf { params.fallbackAlias != null }
-        speechNotices(params.emptyAlias.takeIf { noticeAfter == null }, voiceInstalled, params.fellBack.takeIf { prepared.text.isNotBlank() })
+        speechNotices(
+            params.emptyAlias.takeIf { noticeAfter == null },
+            voiceInstalled,
+            params.fellBack.takeIf { prepared.text.isNotBlank() },
+            prepared.unread,
+        )
         val engineMissingMayPost = SpeechNotices.engineMissingMayPost(params.emptyAlias, voiceInstalled)
         if (!voiceInstalled) {
             // No voice yet (the APK carries none, #112): the framework's code
@@ -767,10 +772,12 @@ class MarmaladeTtsService : TextToSpeechService() {
             // reader is the worst outcome available.
             val fallbackText = speakFallback(callback, rawText, params, activeSampleRate, e)
             if (fallbackText != null) {
-                if (noticeAfter != null) {
-                    // Nothing the fallback could read (#295): nobody spoke, and the alias still has no voice.
-                    if (fallbackText.text.isBlank()) speechNotices(noticeAfter, voiceInstalled, null)
-                    else speechNotices(null, voiceInstalled, SpeechNotices.FellBack(noticeAfter, params.fallbackAlias!!.name))
+                if (fallbackText.text.isBlank()) {
+                    // Nothing the fallback could read (#295): nobody spoke, and
+                    // an alias with no voice still has none.
+                    speechNotices(noticeAfter, voiceInstalled, null, fallbackText.unread)
+                } else if (noticeAfter != null) {
+                    speechNotices(null, voiceInstalled, SpeechNotices.FellBack(noticeAfter, params.fallbackAlias!!.name))
                 }
                 return
             }
@@ -785,8 +792,14 @@ class MarmaladeTtsService : TextToSpeechService() {
     }
 
     /** [SpeechNotices.onSpeechAttempt]; a notice is optional, so its failure (a binder call) never costs the speech. */
-    private fun speechNotices(emptyAlias: VoiceAlias?, voiceInstalled: Boolean, fellBack: SpeechNotices.FellBack?) {
-        runCatching { SpeechNotices.onSpeechAttempt(this, emptyAlias, voiceInstalled, fellBack) }
+    private fun speechNotices(
+        emptyAlias: VoiceAlias?,
+        voiceInstalled: Boolean,
+        fellBack: SpeechNotices.FellBack?,
+        unread: String? = null,
+    ) {
+        val unreadText = unread?.let { SpeechNotices.UnreadText(it) { installedVoices().flatMap(ScreenReaderGrace::languagesOf) } }
+        runCatching { SpeechNotices.onSpeechAttempt(this, emptyAlias, voiceInstalled, fellBack, unreadText) }
             .onFailure { Log.w(TAG, "speech notices failed", it) }
     }
 

@@ -9,12 +9,19 @@ import android.os.Bundle
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import app.marmalade.tts.BuildConfig
 import app.marmalade.tts.R
 import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.emptyVoiceOf
 import app.marmalade.tts.install.AppUpgrade
+import app.marmalade.tts.install.EngineCatalog
+import app.marmalade.tts.install.VoicePackCatalog
+import app.marmalade.tts.lang.UnreadLanguage
+import app.marmalade.tts.lang.UserLanguages
+import app.marmalade.tts.ui.formatBytes
 import java.io.File
+import java.util.Locale
 
 /**
  * What one speech attempt puts in the notification shade (#302, Max
@@ -66,6 +73,17 @@ import java.io.File
  * silent notice and no spoken warning (Max: "we don't want to double up
  * screen reader speech").
  *
+ * **"Couldn't read some text" (#295, Max 2026-12-02).** A request whose text
+ * had letters, none of which the voice that spoke (a stand-in, an offline
+ * fallback) can read, so nothing was said ([app.marmalade.tts.preprocessing.PreparedText.unread]):
+ * a silent notice on its own id ([UNREAD_ID]), at most once every
+ * [FELL_BACK_INTERVAL_MS] whichever language ([UNREAD_FILE]). Not for partly
+ * skipped text, nor blank, emoji-only or punctuation-only text. It names the
+ * text's language when the text settles it ([UnreadLanguage]) and never holds
+ * the text. It comes after the upgrade notice and "has no voice", and takes
+ * the place of "is speaking for", since nobody spoke. Fresh installs get it
+ * too, the download offer included ([OFFER_DOWNLOAD_ON_FRESH_INSTALLS]).
+ *
  * "Screen reader on" is [ScreenReaderGrace.screenReaderOn], the grace
  * period's own definition, so the users the ruling sends to the spoken
  * warning are the ones the grace period judged: explore-by-touch on, or an
@@ -90,6 +108,57 @@ object SpeechNotices {
 
         /** Post the silent "[FellBack.to] is speaking for [FellBack.from]" ([FELL_BACK_INTERVAL_MS] has passed). */
         data class SpokeInstead(val fellBack: FellBack) : Notice
+
+        /** Post the silent "couldn't read some text" (#295). */
+        data class Unread(val about: UnreadAbout) : Notice
+    }
+
+    /** A request's text the voice could read none of, and the languages (BCP-47) this install has a voice for, asked only when needed. */
+    class UnreadText(val text: String, val spokenLanguages: () -> Collection<String>)
+
+    /** What the "couldn't read some text" notice says about the text (#295). */
+    sealed interface UnreadAbout {
+        /** Its language ([language], ISO-639-1) has no voice in this build: a hidden one (Hindi, Chinese, Ukrainian) included. */
+        data class Unsupported(val language: String) : UnreadAbout
+
+        /** This build's catalog has [engine] for it, a [sizeBytes] download. */
+        data class Downloadable(val language: String, val engine: String, val sizeBytes: Long) : UnreadAbout
+
+        /** The text doesn't settle its language, or a voice for it is installed but another one was asked. */
+        data object Unclear : UnreadAbout
+    }
+
+    /**
+     * Whether the "couldn't read some text" notice offers a download on a
+     * fresh install too. Engine-missing never posts there (Max's older rule,
+     * [FirstVoiceNotification.engineMissingFor]); his words on this notice
+     * (2026-12-02) set no such limit. **Asked of Max, not yet answered**:
+     * false gives a fresh install [UnreadAbout.Unclear]'s text instead.
+     */
+    const val OFFER_DOWNLOAD_ON_FRESH_INSTALLS = true
+
+    /**
+     * What the notice says about [text]: its language when the text settles
+     * it ([UnreadLanguage], never the request's label), and whether this
+     * build's catalog ([EngineCatalog.visibleTo] without developer mode, so a
+     * hidden language's engine is in neither flavour and an F-Droid-only one
+     * not on Play) has a voice for it. [spokenLanguages]: see [UnreadText].
+     */
+    internal fun unreadAbout(
+        text: String,
+        spokenLanguages: () -> Collection<String>,
+        mayOfferDownload: Boolean,
+        flavor: String = BuildConfig.FLAVOR,
+    ): UnreadAbout {
+        val language = UnreadLanguage.of(text) ?: return UnreadAbout.Unclear
+        if (spokenLanguages().any { UserLanguages.code(it) == language }) return UnreadAbout.Unclear
+        val engine = EngineCatalog.visibleTo(showDeveloper = false, flavor = flavor)
+            .firstOrNull { e -> e.languageCodes.any { UserLanguages.code(it) == language } }
+            ?: return UnreadAbout.Unsupported(language)
+        if (!mayOfferDownload) return UnreadAbout.Unclear
+        // A pack-based engine downloads the language's pack.
+        val archive = VoicePackCatalog.packFor(engine.name, language)?.archive ?: engine.archive
+        return UnreadAbout.Downloadable(language, engine.name, archive.sizeBytes)
     }
 
     /**
@@ -118,6 +187,12 @@ object SpeechNotices {
         val fellBack: FellBack? = null,
         /** [FELL_BACK_INTERVAL_MS] has passed since the last silent notice (or there was none). */
         val fellBackDue: Boolean = true,
+        /** The voice could read none of the text (#295): what its notice would say. */
+        val unread: UnreadAbout? = null,
+        /** [FELL_BACK_INTERVAL_MS] has passed since the last "couldn't read some text" (or there was none). */
+        val unreadDue: Boolean = true,
+        /** The engine-missing notice offers [unread]'s download already ([FirstVoiceNotification.offers]). */
+        val engineMissingOffersIt: Boolean = false,
     )
 
     /** Which notice [attempt] posts: the one source of truth (#302). */
@@ -125,8 +200,12 @@ object SpeechNotices {
         if (attempt.introPending) {
             return if (attempt.screenReaderOn || attempt.upgradeShowing) Notice.None else Notice.Upgrade
         }
-        attempt.fellBack?.let { return if (attempt.fellBackDue) Notice.SpokeInstead(it) else Notice.None }
-        val alias = attempt.emptyAlias ?: return Notice.None
+        // A stand-in that could read nothing spoke for nobody (#295).
+        if (attempt.unread == null) {
+            attempt.fellBack?.let { return if (attempt.fellBackDue) Notice.SpokeInstead(it) else Notice.None }
+        }
+        val alias = attempt.emptyAlias
+            ?: return attempt.unread?.takeIf { attempt.unreadDue && !attempt.engineMissingOffersIt }?.let(Notice::Unread) ?: Notice.None
         return when {
             !attempt.voiceInstalled -> Notice.None
             attempt.emptyNoticeFor == alias.id -> Notice.None
@@ -150,7 +229,9 @@ object SpeechNotices {
 
     /**
      * A system-TTS speech attempt that reached [emptyAlias] (null: none, or
-     * its voice speaks), with [voiceInstalled]: post what [decide] says. The
+     * its voice speaks), with [voiceInstalled], a stand-in that spoke
+     * ([fellBack]) or text nobody could read ([unread]): post what [decide]
+     * says. The
      * common case (no intro due, no empty alias) costs one stat call; the
      * screen-reader and shade checks run only when something could be due.
      * True when a notice was posted or changed.
@@ -160,18 +241,25 @@ object SpeechNotices {
         emptyAlias: VoiceAlias? = null,
         voiceInstalled: Boolean = true,
         fellBack: FellBack? = null,
+        unread: UnreadText? = null,
         nowMs: Long = System.currentTimeMillis(),
     ): Boolean {
         val introPending = AppUpgrade.introPending(context.filesDir)
-        if (!introPending && fellBack == null && (emptyAlias == null || !voiceInstalled)) return false
-        // Shortcuts to [decide]'s None before the binder calls, for the two
-        // states that repeat on every utterance: a fall-back whose notice
-        // isn't due, and a screen-reader user while the intro is due.
-        val fellBackDue = fellBack != null && fellBackDue(context.filesDir, nowMs)
-        if (!introPending && fellBack != null && !fellBackDue) return false
+        if (!introPending && fellBack == null && unread == null && (emptyAlias == null || !voiceInstalled)) return false
+        // Shortcuts to [decide]'s None before the binder calls, for the
+        // states that repeat on every utterance: a fall-back or unreadable
+        // text whose notice isn't due, and a screen-reader user while the
+        // intro is due.
+        val fellBackDue = fellBack != null && silentDue(context.filesDir, FELL_BACK_FILE, nowMs)
+        if (!introPending && unread == null && fellBack != null && !fellBackDue) return false
+        val unreadDue = unread != null && silentDue(context.filesDir, UNREAD_FILE, nowMs)
+        if (!introPending && unread != null && emptyAlias == null && !unreadDue) return false
         val screenReaderOn = ScreenReaderGrace.screenReaderOn(context)
         if (introPending && screenReaderOn) return false
         val shade = context.getSystemService(NotificationManager::class.java).activeNotifications
+        val about = unread?.let {
+            unreadAbout(it.text, it.spokenLanguages, OFFER_DOWNLOAD_ON_FRESH_INSTALLS || AppUpgrade.wasUpgraded(context.filesDir))
+        }
         val attempt = Attempt(
             introPending = introPending,
             screenReaderOn = screenReaderOn,
@@ -183,6 +271,9 @@ object SpeechNotices {
             toldScreenReader = emptyAlias != null && screenReaderOn && emptyAlias.id in told(context.filesDir),
             fellBack = fellBack,
             fellBackDue = fellBackDue,
+            unread = about,
+            unreadDue = unreadDue,
+            engineMissingOffersIt = about is UnreadAbout.Downloadable && FirstVoiceNotification.offers(context, about.engine, nowMs),
         )
         return when (val notice = decide(attempt)) {
             Notice.None -> {
@@ -206,6 +297,10 @@ object SpeechNotices {
             is Notice.SpokeInstead -> postSpokeInstead(context, notice.fellBack).also { posted ->
                 if (posted) runCatching { File(context.filesDir, FELL_BACK_FILE).writeText(nowMs.toString()) }
                 Log.i(TAG, "speech attempt: ${notice.fellBack.to} spoke for ${notice.fellBack.from.id}, silent notice posted=$posted")
+            }
+            is Notice.Unread -> postUnread(context, notice.about, nowMs).also { posted ->
+                // Its kind and language only, never the text.
+                Log.i(TAG, "speech attempt: text the voice can't read (${notice.about}), silent notice posted=$posted")
             }
         }
     }
@@ -270,9 +365,6 @@ object SpeechNotices {
      * shown and not when it changes while showing (only alert once).
      */
     private fun post(context: Context, id: Int, alias: VoiceAlias, title: String, text: String, silent: Boolean): Boolean {
-        val manager = NotificationManagerCompat.from(context)
-        if (!manager.areNotificationsEnabled()) return false
-        FirstVoiceNotification.ensureChannel(context)
         val tap = PendingIntent.getActivity(
             context,
             // Its own request code: the other notice's tap keeps its alias.
@@ -282,6 +374,18 @@ object SpeechNotices {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        val extras = Bundle().apply {
+            putString(EXTRA_ALIAS_ID, alias.id)
+            putString(EXTRA_VOICE_ID, alias.voiceId)
+        }
+        return post(context, id, title, text, silent, tap, extras)
+    }
+
+    /** Post notification [id] on the "Voice setup" channel; false when notifications are off for the app. */
+    private fun post(context: Context, id: Int, title: String, text: String, silent: Boolean, tap: PendingIntent, extras: Bundle): Boolean {
+        val manager = NotificationManagerCompat.from(context)
+        if (!manager.areNotificationsEnabled()) return false
+        FirstVoiceNotification.ensureChannel(context)
         val notification = NotificationCompat.Builder(context, FirstVoiceNotification.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_marmalade)
             .setContentTitle(title)
@@ -291,10 +395,7 @@ object SpeechNotices {
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
             .setSilent(silent)
-            .addExtras(Bundle().apply {
-                putString(EXTRA_ALIAS_ID, alias.id)
-                putString(EXTRA_VOICE_ID, alias.voiceId)
-            })
+            .addExtras(extras)
             .build()
         return try {
             manager.notify(id, notification)
@@ -316,11 +417,62 @@ object SpeechNotices {
     /** When the last silent notice was posted (epoch ms), in filesDir, so a restart keeps the interval. */
     const val FELL_BACK_FILE = "alias-fell-back-notice-at.txt"
 
-    private fun fellBackDue(filesDir: File, nowMs: Long): Boolean {
-        val last = runCatching { File(filesDir, FELL_BACK_FILE).readText().trim().toLong() }.getOrNull() ?: return true
+    /** Whether [FELL_BACK_INTERVAL_MS] has passed since the time in [file] ([FELL_BACK_FILE], [UNREAD_FILE]). */
+    private fun silentDue(filesDir: File, file: String, nowMs: Long): Boolean {
+        val last = runCatching { File(filesDir, file).readText().trim().toLong() }.getOrNull() ?: return true
         val since = nowMs - last
         // A clock set back counts as due rather than silencing it for good.
         return since < 0 || since >= FELL_BACK_INTERVAL_MS
+    }
+
+    // -- the silent "couldn't read some text" notice (#295) -------------------
+
+    /** Its notification id: one at a time, whichever language. */
+    const val UNREAD_ID = 295
+
+    /** When it was last posted (epoch ms), in filesDir: its own limit, apart from [FELL_BACK_FILE]'s. */
+    const val UNREAD_FILE = "unread-text-notice-at.txt"
+
+    /**
+     * Post the silent "couldn't read some text". The time is stored first, and
+     * without it nothing is posted: TalkBack may read the notification aloud
+     * through this engine, and on a phone in a language the voice can't read
+     * that request is itself unreadable, so an unlimited post could go round
+     * for ever.
+     */
+    private fun postUnread(context: Context, about: UnreadAbout, nowMs: Long): Boolean {
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
+        if (runCatching { File(context.filesDir, UNREAD_FILE).writeText(nowMs.toString()) }.isFailure) return false
+        val locale = context.resources.configuration.locales[0] ?: Locale.getDefault()
+        fun name(language: String) = Locale.forLanguageTag(language).getDisplayLanguage(locale)
+        val text = when (about) {
+            is UnreadAbout.Unsupported -> context.getString(R.string.unread_notice_unsupported, name(about.language))
+            is UnreadAbout.Downloadable ->
+                context.getString(R.string.unread_notice_downloadable, name(about.language), formatBytes(context, about.sizeBytes))
+            UnreadAbout.Unclear -> context.getString(R.string.unread_notice_unclear)
+        }
+        val engine = (about as? UnreadAbout.Downloadable)?.engine
+        val tap = if (engine != null) {
+            FirstVoiceNotification.openEnginesTap(context, engine, requestCode = UNREAD_ID)
+        } else {
+            // Just the app: no action or extra that [MainActivity] acts on.
+            PendingIntent.getActivity(
+                context,
+                UNREAD_ID,
+                Intent(Intent.ACTION_MAIN).setClassName(context, FirstVoiceNotification.ENTRY)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+        }
+        val extras = Bundle().apply { engine?.let { putString(FirstVoiceNotification.EXTRA_ENGINE, it) } }
+        return post(context, UNREAD_ID, context.getString(R.string.unread_notice_title), text, silent = true, tap, extras)
+    }
+
+    /** [engine] was just installed: a notice offering its download goes. */
+    fun cancelOfferOf(context: Context, engine: String) {
+        context.getSystemService(NotificationManager::class.java).activeNotifications
+            .filter { it.id == UNREAD_ID && it.notification.extras.getString(FirstVoiceNotification.EXTRA_ENGINE) == engine }
+            .forEach { NotificationManagerCompat.from(context).cancel(it.id) }
     }
 
     /**

@@ -9,11 +9,14 @@ import android.view.accessibility.AccessibilityManager
 import androidx.test.core.app.ApplicationProvider
 import app.marmalade.tts.MainActivity
 import app.marmalade.tts.data.CloudApiVoiceCatalog
+import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.RetiredKokoro
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.install.AppUpgrade
+import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.service.SpeechNotices.Attempt
 import app.marmalade.tts.service.SpeechNotices.Notice
+import app.marmalade.tts.service.SpeechNotices.UnreadAbout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -39,6 +42,7 @@ class SpeechNoticesTest {
         AppUpgrade.clearIntro(files)
         java.io.File(files, SpeechNotices.TOLD_FILE).delete()
         java.io.File(files, SpeechNotices.FELL_BACK_FILE).delete()
+        java.io.File(files, SpeechNotices.UNREAD_FILE).delete()
     }
 
     /** An alias on hidden Hindi's voice: it can't speak (#294). */
@@ -395,5 +399,131 @@ class SpeechNoticesTest {
         assertEquals(1, shadowOf(manager).allNotifications.size)
         SpeechNotices.cancelIfSpeaks(context)
         assertTrue(shadowOf(manager).allNotifications.isEmpty())
+    }
+
+    // -- "couldn't read some text" (#295, Max 2026-12-02) --------------------
+
+    private val hindiText = "यह फ़ाइल तैयार है।"
+    private val japaneseText = "これは東京です。"
+    private val hour = 60 * 60_000L
+
+    private fun unread(text: String, spoken: List<String> = listOf("en-US")) = SpeechNotices.UnreadText(text) { spoken }
+
+    private fun unreadNotice() = shadowOf(manager).getNotification(SpeechNotices.UNREAD_ID)
+
+    private fun unreadAttempt(
+        about: UnreadAbout = UnreadAbout.Unclear,
+        introPending: Boolean = false,
+        emptyAlias: VoiceAlias? = null,
+        fellBack: SpeechNotices.FellBack? = null,
+        unreadDue: Boolean = true,
+        engineMissingOffersIt: Boolean = false,
+    ) = Attempt(
+        introPending = introPending, screenReaderOn = false, upgradeShowing = introPending, emptyAlias = emptyAlias,
+        fellBack = fellBack, unread = about, unreadDue = unreadDue, engineMissingOffersIt = engineMissingOffersIt,
+    )
+
+    @Test
+    fun `unread text - after the intro and "has no voice", before "is speaking for"`() {
+        assertEquals(Notice.Unread(UnreadAbout.Unclear), SpeechNotices.decide(unreadAttempt()))
+        assertEquals(Notice.None, SpeechNotices.decide(unreadAttempt(introPending = true)))
+        assertEquals(Notice.EmptyAlias(priya, newlyShown = true), SpeechNotices.decide(unreadAttempt(emptyAlias = priya)))
+        val fellBack = SpeechNotices.FellBack(priya, "Alba")
+        assertEquals(Notice.Unread(UnreadAbout.Unclear), SpeechNotices.decide(unreadAttempt(fellBack = fellBack)))
+        // Not due: nothing, and never "is speaking for" in its place.
+        assertEquals(Notice.None, SpeechNotices.decide(unreadAttempt(fellBack = fellBack, unreadDue = false)))
+        assertEquals(Notice.None, SpeechNotices.decide(unreadAttempt(engineMissingOffersIt = true)))
+    }
+
+    @Test
+    fun `unread text - the language it names, and what this build can offer`() {
+        fun about(text: String, spoken: List<String> = listOf("en-US"), offer: Boolean = true, flavor: String = "fdroid") =
+            SpeechNotices.unreadAbout(text, { spoken }, offer, flavor)
+        for (flavor in listOf("fdroid", "play")) {
+            // Hidden languages: not supported, never an offer.
+            assertEquals(UnreadAbout.Unsupported("hi"), about(hindiText, flavor = flavor))
+            assertEquals(UnreadAbout.Unsupported("zh"), about("你好吗", flavor = flavor))
+            assertEquals(UnreadAbout.Unsupported("uk"), about("Її мова", flavor = flavor))
+            assertEquals(UnreadAbout.Unsupported("ko"), about("안녕하세요", flavor = flavor))
+            // Offered exactly where this flavour's catalog lists Japanese.
+            val listed = EngineCatalog.visibleTo(false, flavor).firstOrNull { it.name == PocketLanguages.JAPANESE.engine }
+            val expected = if (listed == null) UnreadAbout.Unsupported("ja") else UnreadAbout.Downloadable("ja", listed.name, listed.archive.sizeBytes)
+            assertEquals(expected, about(japaneseText, flavor = flavor))
+        }
+        // Its voice is installed but another was asked; unclear text; an offer withheld.
+        assertEquals(UnreadAbout.Unclear, about(japaneseText, spoken = listOf("en-US", "ja-JP")))
+        assertEquals(UnreadAbout.Unclear, about("Привет"))
+        assertEquals(UnreadAbout.Unclear, about(japaneseText, offer = false))
+    }
+
+    @Test
+    fun `unread text - a silent notice on a fresh install, once in six hours whichever language, kept apart from the fell-back one`() {
+        assertFalse(AppUpgrade.wasUpgraded(files))
+        val t0 = 1_000_000_000L
+        assertTrue(SpeechNotices.onSpeechAttempt(context, unread = unread(hindiText), nowMs = t0))
+        val notice = unreadNotice()
+        assertEquals("Marmalade TTS couldn't read some text", shadowOf(notice).contentTitle)
+        assertEquals("Hindi isn't supported yet.", shadowOf(notice).contentText)
+        // Silent, as the fell-back notice is.
+        assertEquals(android.app.Notification.GROUP_ALERT_SUMMARY, notice.groupAlertBehavior)
+        // Never the app's text.
+        assertFalse(notice.extras.keySet().any { "फ़ाइल" in notice.extras.get(it).toString() })
+        // Its tap only opens the app.
+        val tap = shadowOf(notice.contentIntent).savedIntent
+        assertEquals(ComponentName(context, FirstVoiceNotification.ENTRY), tap.component)
+        assertFalse(FirstVoiceNotification.opensEngines(context, tap))
+        assertNull(SpeechNotices.aliasToOpen(context, tap))
+
+        assertFalse(SpeechNotices.onSpeechAttempt(context, unread = unread(japaneseText), nowMs = t0 + 6 * hour - 1))
+        // The fell-back notice has its own six hours.
+        assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(priya, "Alba"), nowMs = t0 + 1))
+        assertTrue(SpeechNotices.onSpeechAttempt(context, unread = unread("Привет"), nowMs = t0 + 6 * hour))
+        assertEquals("It uses letters this voice can't read.", shadowOf(unreadNotice()).contentText)
+    }
+
+    @Test
+    fun `unread text - a download offer opens Engines on that engine, and goes once it is installed`() {
+        assertTrue(SpeechNotices.OFFER_DOWNLOAD_ON_FRESH_INSTALLS)
+        assertTrue(SpeechNotices.onSpeechAttempt(context, unread = unread(japaneseText)))
+        val notice = unreadNotice()
+        assertTrue(shadowOf(notice).contentText.toString(), shadowOf(notice).contentText.startsWith("Tap to download a Japanese voice ("))
+        val tap = shadowOf(notice.contentIntent).savedIntent
+        assertTrue(FirstVoiceNotification.opensEngines(context, tap))
+        assertEquals(PocketLanguages.JAPANESE.engine, FirstVoiceNotification.engineToShow(context, tap))
+        SpeechNotices.cancelOfferOf(context, PocketLanguages.GERMAN.engine)
+        assertEquals(1, shadowOf(manager).allNotifications.size)
+        SpeechNotices.cancelOfferOf(context, PocketLanguages.JAPANESE.engine)
+        assertTrue(shadowOf(manager).allNotifications.isEmpty())
+    }
+
+    @Test
+    fun `unread text - not while engine-missing offers the same language, which doesn't use up its six hours`() {
+        FirstVoiceNotification.resetRateLimit()
+        java.io.File(files, AppUpgrade.UPGRADED_FILE).writeText("")
+        try {
+            val t0 = 1_000_000_000L
+            assertTrue(FirstVoiceNotification.engineMissingFor(context, "jpn", { false }, t0))
+            assertFalse(SpeechNotices.onSpeechAttempt(context, unread = unread(japaneseText), nowMs = t0 + hour))
+            // Swiped away, still within its limit.
+            FirstVoiceNotification.cancel(context)
+            assertFalse(SpeechNotices.onSpeechAttempt(context, unread = unread(japaneseText), nowMs = t0 + 2 * hour))
+            // Showing after a restart, which forgot the limit.
+            assertTrue(FirstVoiceNotification.engineMissingFor(context, "jpn", { false }, t0 + 6 * hour))
+            FirstVoiceNotification.resetRateLimit()
+            assertFalse(SpeechNotices.onSpeechAttempt(context, unread = unread(japaneseText), nowMs = t0 + 7 * hour))
+            // Another language isn't what it offers.
+            assertTrue(SpeechNotices.onSpeechAttempt(context, unread = unread(hindiText), nowMs = t0 + 7 * hour))
+        } finally {
+            java.io.File(files, AppUpgrade.UPGRADED_FILE).delete()
+            FirstVoiceNotification.resetRateLimit()
+        }
+    }
+
+    @Test
+    fun `unread text - nothing with notifications off, and the six hours aren't used up`() {
+        shadowOf(manager).setNotificationsEnabled(false)
+        assertFalse(SpeechNotices.onSpeechAttempt(context, unread = unread(hindiText)))
+        shadowOf(manager).setNotificationsEnabled(true)
+        assertTrue(SpeechNotices.onSpeechAttempt(context, unread = unread(hindiText)))
     }
 }

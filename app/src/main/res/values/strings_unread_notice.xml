@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The silent notification when an app sent text the voice could read none of
+    (#295, Max 2026-12-02: a silent notice, at most once every six hours).
+    service/SpeechNotices.kt. %1$s is a language name in the app's language
+    ("Hindi"), %2$s a download size ("86.5 MB"). It never holds the app's text.
+    The downloadable text's tap opens the Engines tab, which downloads nothing
+    by itself; the others' taps open the app.
+
+    DRAFT wording: Max finds the title right (2026-12-02); the three body texts
+    still need Max's sign-off. Then all of it is translated in all seven
+    locales (until then MissingTranslation is waived for this file only).
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="unread_notice_title">Marmalade TTS couldn\'t read some text</string>
+    <!-- The text's language is known and Marmalade doesn't speak it yet. -->
+    <string name="unread_notice_unsupported">%1$s isn\'t supported yet.</string>
+    <!-- The language is known and its voice can be downloaded. -->
+    <string name="unread_notice_downloadable">Tap to download a %1$s voice (%2$s).</string>
+    <!-- The language is unclear, or a voice for it is installed but another voice was asked. -->
+    <string name="unread_notice_unclear">It uses letters this voice can\'t read.</string>
+</resources>

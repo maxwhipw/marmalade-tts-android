@@ -3014,6 +3014,8 @@ class MarmaladeTtsServiceTest {
             .allNotifications.map { org.robolectric.Shadows.shadowOf(it).contentTitle.toString() }
     }
 
+    private val unreadTitle = "Marmalade TTS couldn't read some text"
+
     private fun speak(request: SynthesisRequest) = FakeSynthesisCallback().also { service.onSynthesizeText(request, it) }
 
     /** Success with no audio: start and done, no error. */
@@ -3035,13 +3037,14 @@ class MarmaladeTtsServiceTest {
     }
 
     @Test
-    fun unreadText_noneReadableIsASilentSuccess_whateverTheRequestsLanguage() {
+    fun unreadText_noneReadableIsASilentSuccess_whateverTheRequestsLanguage_andPostsOnce() {
         fakeEngine.nextPcm = ShortArray(1024) { 1 }
         for (language in listOf("eng", "hin")) {
             val request = newRequestWithVoice(devanagari, englishDefault).also { setLanguage(it, language, "") }
             assertSilentSuccess(speak(request))
         }
         assertTrue(fakeEngine.calls.isEmpty())
+        assertEquals(listOf(unreadTitle), shade())
         // English text labelled Hindi is read as ever.
         speak(newRequestWithVoice("Hello there.", englishDefault).also { setLanguage(it, "hin", "IND") })
         assertEquals("Hello there.", fakeEngine.calls.single().first)
@@ -3080,6 +3083,18 @@ class MarmaladeTtsServiceTest {
         assertEquals(emptyList<String>(), shade())
         assertSilentSuccess(speak(SynthesisRequest(devanagari, Bundle())))
         assertEquals(1, fakeEngine.calls.size)
+        assertEquals(listOf(unreadTitle), shade())
+    }
+
+    /** #302C's stand-in that could read nothing spoke for nobody: no "is speaking for", and its six hours aren't used up. */
+    @Test
+    fun unreadText_aStandInThatReadsNothingIsntSpeakingForAnyone() {
+        installRoutes(alias("greta", hindiVoice), alias("alba", englishDefault))
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        assertSilentSuccess(speak(fromCaller(devanagari)))
+        assertEquals(listOf(unreadTitle), shade())
+        speak(fromCaller("hello"))
+        assertEquals(setOf(unreadTitle, "alba is speaking for greta"), shade().toSet())
     }
 
     /** An alias with no voice whose offline fallback reads nothing: still "has no voice", as that comes first. */

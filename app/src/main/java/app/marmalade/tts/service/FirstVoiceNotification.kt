@@ -7,6 +7,7 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -178,6 +179,18 @@ object FirstVoiceNotification {
         }
     }
 
+    /**
+     * Whether this notification offers [engine] already: it is in the shade
+     * offering it, or did so within its own limit ([SAME_ENGINE_MS]). The
+     * "couldn't read some text" notice ([SpeechNotices], #295) then doesn't
+     * offer the same download a second time.
+     */
+    internal fun offers(context: Context, engine: String, nowMs: Long): Boolean {
+        val recent = lastMissing?.let { (last, at) -> last == engine && nowMs - at in 0 until SAME_ENGINE_MS } == true
+        return recent || context.getSystemService(NotificationManager::class.java).activeNotifications
+            .any { it.id == NOTIFICATION_ID && it.notification.extras.getString(EXTRA_ENGINE) == engine }
+    }
+
     /** The engine [engineMissingFor] last offered, and when. */
     @Volatile private var lastMissing: Pair<String, Long>? = null
 
@@ -203,14 +216,7 @@ object FirstVoiceNotification {
         val locale = context.resources.configuration.locales[0] ?: Locale.getDefault()
         val language = languageName(engine, locale)
         ensureChannel(context)
-        val tap = PendingIntent.getActivity(
-            context,
-            0,
-            Intent(ACTION_OPEN).setClassName(context, ENTRY)
-                .putExtra(EXTRA_ENGINE, engine.name)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+        val tap = openEnginesTap(context, engine.name, requestCode = 0)
         val text = context.getString(textRes, language, formatBytes(context, engine.archive.sizeBytes))
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_marmalade)
@@ -220,9 +226,20 @@ object FirstVoiceNotification {
             .setContentIntent(tap)
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
+            .addExtras(Bundle().apply { putString(EXTRA_ENGINE, engine.name) })
             .build()
         return notify(manager, notification)
     }
+
+    /** A notification's tap that opens the Engines tab showing [engine] ([opensEngines], [engineToShow]). Downloads nothing. */
+    internal fun openEnginesTap(context: Context, engine: String, requestCode: Int): PendingIntent = PendingIntent.getActivity(
+        context,
+        requestCode,
+        Intent(ACTION_OPEN).setClassName(context, ENTRY)
+            .putExtra(EXTRA_ENGINE, engine)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
 
     private fun notify(manager: NotificationManagerCompat, notification: android.app.Notification): Boolean =
         try {
