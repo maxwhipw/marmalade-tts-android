@@ -79,14 +79,14 @@ pack is held back too (#307).
   alias can't be made primary, and setup or deleting the primary never makes
   it primary. Other apps that saved its voice are told the voice isn't
   available, so they fall back instead of believing it works.
-- **An alias with no working voice gets a stand-in** (#302). When an app's
-  alias, or the primary alias, can't speak, the request is spoken by the
-  primary alias if it works and speaks the request's language; otherwise by
-  your first other alias whose on-device voice speaks it (#314); otherwise by
-  the default voice of an installed engine that speaks that language (a
-  screen-reader user's kept Kitten voice counts); otherwise by the working
-  primary in whatever language it speaks; otherwise, for a screen-reader
-  user who kept a Kitten or Kokoro voice, by that voice, with its accent. A
+- **An alias with no working voice gets a stand-in** (#302, #319). When the
+  alias another app reaches can't speak, the request is spoken, always on the
+  phone, by: that alias's own offline fallback, if it has one that speaks the
+  language; the language's primary alias, or your first other alias that
+  speaks it; an installed voice of the language (a screen-reader user's kept
+  Kitten voice counts); another on-device primary alias that can read the
+  letters; or, for a screen-reader user who kept a Kitten or Kokoro voice,
+  that voice, with its accent. A
   silent notification says which voice spoke for which alias, at most once
   every six hours; tapping it
   opens that alias to pick a voice. When nothing can stand in, the request
@@ -227,25 +227,34 @@ pack is held back too (#307).
   language ("Install Italian"). The Speed and Quality meters are gone from the
   engines (voice packs keep their quality grade). Developer engines keep their
   name as the title.
-- **Other apps reach your own alias for a language** (#314). An app or a
-  screen reader that asks for a language your primary alias doesn't speak
-  now gets your first alias whose on-device voice speaks it, at that alias's
-  speed and with its effect, instead of the engine's default voice at normal
-  speed. When your primary speaks the language, the app gets your primary,
-  even if its voice isn't the engine's default voice for that language
-  (before, such apps got the default voice). An alias set to
-  detect the language that meets text in a language its voice doesn't speak
-  now reads it with your first alias whose on-device voice speaks that
-  language, at that alias's speed and with its effect, as the reader and
-  shared text already did. Only with no such alias does it fall back to the
-  installed engine's default voice of the language. The same goes for the
-  voice that stands in for an alias that can't speak. A cloud alias is never
-  picked this way. An alias set to detect the language whose own voice
-  speaks the text's language keeps that voice; before, it switched to the
-  engine's default voice of the language. English text on such an alias with
-  a non-English voice now reaches your English alias too. When this happens
-  for an alias that can't speak, the silent notice names the voice that
-  actually spoke, instead of saying the alias has no voice.
+- **Each language has its own primary alias** (#319, #314). Text in a language
+  is read by that language's primary: in other apps, the reader and shared
+  text. With one alias per language there is nothing to choose: an alias that
+  is alone in its language is its primary. With several, the editor has a
+  switch, "Primary for German", instead of the "Make primary" button, and the
+  alias list says "PRIMARY · GERMAN" (just "PRIMARY" when you have one
+  language). A cloud alias that speaks many languages has a switch for each
+  language you use. Updating keeps what you had: an on-device primary stays
+  primary for its own language, the other languages start with the first
+  alias in the list, and a cloud primary stays primary for all the languages
+  you speak.
+- **How another app's request finds its voice** (#319). The text decides the
+  language. If that isn't clear, the language the app asks for counts when
+  there is a voice for it, then the phone's language. Letters count too: Latin
+  text never goes to a Japanese primary when there's an English one. With no
+  alias for the language, an installed voice of it reads the text. This holds
+  for every alias, not only one set to detect the language.
+- **An app with its own alias keeps it, except for text clearly in another
+  language** (#319). A longer text in a language the alias doesn't speak goes to
+  that language's primary or an installed voice of it; short or unclear
+  text stays, and so does everything when nothing speaks the language.
+- **A cloud voice never stands in for an on-device one** (#317), and other
+  apps' text goes to a cloud alias only if the app is routed to it, the app
+  picked that voice by name, or you made it primary for the text's language
+  or, as your phone language's primary, for text no other alias is for.
+- **A new install that finished setup with no voice** gets the "voice not
+  installed" notification when an app asks it to speak (#317). Until now only
+  updated installs did.
 - **Pocket voices are equally loud, and louder** (#228, #233, #285). Each
   voice used to keep the level of the recording it was made from, so
   switching voices could jump in volume by up to 17 dB, and a few loud
@@ -478,6 +487,15 @@ pack is held back too (#307).
 - **More symbols are skipped instead of read as noise** (#311): ⏰ ⌛ ⏳ ⏩,
   arrows such as ⬅ and ↩, ‼ ⁉ ™ © ® ℹ, and enclosed letters such as 🆕 and 🆗,
   common in notifications.
+- **A cloud alias's "Offline fallback" works in every case** (#319, #317). It
+  failed when the two voices had different sample rates, and with none picked
+  nobody spoke. Nothing picked now says "Automatic": your first on-device
+  alias that speaks the language, then an installed voice of it. With no network the fallback
+  speaks at once instead of after a timeout, and nothing is posted; when the
+  provider refuses (key, credit, limits, its servers), the silent
+  notification says who is speaking for the alias. Choosing a cloud voice no
+  longer fills the field in by itself. In the app itself (Speak, the reader)
+  there is no fallback yet.
 - **An alias's offline fallback voice reads text with its own engine's
   text rules** (#306). When a voice failed and its fallback alias spoke
   instead, the fallback got the failed voice's rules: a cloud voice falling

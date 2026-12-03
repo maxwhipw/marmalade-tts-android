@@ -235,7 +235,7 @@ app/src/main/
   installer, router.
 - **Data**: Room (v13 schema, 4 entities) for voice/alias/per-app/effect
   mappings; DataStore Preferences for user settings (theme, primary
-  alias, per-engine preprocessing rule toggles).
+  aliases per language, per-engine preprocessing rule toggles).
 - **Engines**: every shipping engine runs its ONNX graphs directly on
   Microsoft's `com.microsoft.onnxruntime:onnxruntime-android` (1.26.0, from
   Maven; the vendored sherpa-onnx AAR is gone). **Stay at ORT 1.28 or lower
@@ -461,7 +461,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     while Kitten is on disk and none of them can speak (`emptyVoiceOf`: a
     1.3.x Pocket default or primary whose download predates v35), so
     `decide` keeps her for a screen-reader user and system TTS's stand-in
-    (`MarmaladeTtsService.standIn`) reaches her; asked each start, so she
+    (`SpeakerResolver.standIn`) reaches her; asked each start, so she
     drops once one of their voices speaks. Open questions are constants at the
     top of `ScreenReaderGrace` (lab `docs/design/a11y-grace-lab.html`).
   - **Kokoro only as Siwis (#267)**: `graceVoiceFor` maps every Kokoro voice
@@ -810,10 +810,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     re-post, so no update and no sound). Screen-reader users: no re-post
     (start-up's one post, and a grace user's ten-minute `GraceWarning`).
     Nothing else posts while the intro is due.
-  - **"<alias> has no voice" (#302B)**: `resolveSynthParams` puts the alias
-    the request reached in `SynthParams.emptyAlias` when `emptyVoiceOf` says
-    it can't speak and nothing speaks for it: an app's alias with no working
-    primary, or the primary itself, only when step 3 is reached (a
+  - **"<alias> has no voice" (#302B)**: `resolveSpeaker` puts the alias
+    asked to speak in `SynthParams.emptyAlias` when `emptyVoiceOf` says
+    it can't and nobody stands in for it (`SpeakerChoice.empty`; a
     deliberate pick of another voice doesn't count). It speaks and fails.
     Own id (`EMPTY_ALIAS_ID` = 302), same "Voice setup" channel; extras carry
     the alias id and voice. Newly shown: alerts. Showing for that alias:
@@ -823,10 +822,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     can't swap it for ever); not again after a dismissal until the voice
     speaks again (`cancelIfSpeaks` drops its line) or the alias is fixed or
     deleted (`files/empty-alias-notice-told.txt`, "<alias id> <voice id>"
-    lines). Not while the intro is due. An empty alias whose offline
-    fallback alias (`SynthParams.fallbackAlias`, the primary's role) then
-    speaks gets #302C's silent notice naming that fallback instead: that
-    request's notice waits for the outcome. It replaces engine-missing for that request
+    lines). Not while the intro is due. It replaces engine-missing for that request
     (`engineMissingMayPost`), except with no voice installed at all, where
     engine-missing's Engines tab is the fix. Tap: `ACTION_OPEN_ALIAS` +
     `EXTRA_ALIAS_ID` through `FirstVoiceEntry` (`aliasToOpen`) →
@@ -840,30 +836,21 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     an app's route to it (`AliasNotices`, injected into `AliasViewModel` and
     `AppRoutingViewModel`). Strings DRAFT, all 8 locales
     (`strings_empty_alias_notice.xml`).
-  - **Stand-ins (#302C, #302E, Max 2026-12-01)**: a system-TTS request
-    whose alias can't speak (an app's per-app alias, or the primary when its
-    own offline fallback alias can't speak either) gets a stand-in
-    (`MarmaladeTtsService.standIn`, `SynthParams.fellBack` = from alias, to
-    name), in order: (1) the primary alias, if it works and speaks the
-    request's language (`SynthesisRequest.language`; a request with none
-    skips the check and steps 1b and 2), with the primary's speed, effect and
-    offline fallback; (1b, #314) the user's first other alias, in the alias
-    list's order, whose on-device voice works and speaks that language
-    (`userAliasFor` → `VoiceForLanguage.aliasSpeaking`, the reader's rule;
-    never a cloud alias), with its own voice, speed, effect, pause and
-    language, no offline fallback; (2) the default voice for that language of an
-    installed engine (`languageStandIn`: `TtsLocales.defaultVoiceFor` over
-    `installedVoices()`, so hidden, withheld, unreleased and undownloaded
+  - **Stand-ins (#302C, #302E, #319)**: a system-TTS request whose alias can't
+    speak gets a stand-in, always on-device: `SpeakerResolver.standIn`, rows a
+    to e of its KDoc (`SynthParams.fellBack` = from alias, to name).
+    An installed voice comes from `languageStandIn`: `TtsLocales.defaultVoiceFor`
+    over `installedVoices()`, so hidden, withheld, unreleased and undownloaded
     voices are out; engines limited to `EngineCatalog.visibleTo(flavour)`
     plus the screen-reader grace engines, so a grace user's kept Bella
-    counts; the old voice's engine first, then the primary's, then catalog
-    order), with the empty alias's speed, effect and pause; (3) the working
-    primary in any language (Max 2026-12-01: an accent beats silence);
-    (3b, #302G) a screen-reader grace user's kept voice in any language
-    (`graceStandIn`: one of the language, then one that reads it, Siwis's
-    set, then Bella), reading through auto-detect (#306 L10; Max 2026-11-30:
-    grace accents are acceptable); (4) none: the request fails with "has no
-    voice". The warning on a Kitten voice reads its English text as English
+    counts; the old voice's engine first, then the main alias's, then catalog
+    order. It speaks with the empty alias's speed, effect and pause. Last, a
+    screen-reader grace user's kept voice in any language (`graceStandIn`:
+    one of the language, then one that reads it, Siwis's set, then Bella),
+    reading the text's language (#306 L10; Max 2026-11-30: grace accents are
+    acceptable). With none, the request fails with "has no voice". A cloud
+    alias whose provider failed before any audio gets the same notice, title
+    only, unless the phone was offline (`NetworkState.looksOffline`, #317). The warning on a Kitten voice reads its English text as English
     whatever the request's reading (`warningReading`). A grace voice standing
     in is wrapped by `GraceWarning` like any of its speech, so the spoken
     ten-minute warning still plays first. A stand-in posts a silent
@@ -1177,9 +1164,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   dot, same triggers plus every tab change), the routing strip (an empty
   alias shows no "Route apps to …" invitation, and its sheet opens
   `removeOnly`: routed apps can go, none can be added), every path that sets
-  the primary (`AliasViewModel.setPrimary`/`canSetPrimary`, save's and
-  delete's auto-promotion: never an empty alias; with none that speaks the
-  primary stays unset, and `healPrimaryAlias` sets the first that speaks
+  a primary (`PrimaryAliases.of`: an empty alias is only a language's primary
+  when the language has no working one; `PrimaryAliasRepository.settle` runs
   from setup's finish, at every start and after every install), and system
   TTS's `onLoadVoice` / `onIsValidVoiceName` (ERROR, so `TextToSpeech.setVoice`
   fails and the client keeps no voice it can't use; hidden and missing voices
@@ -1205,9 +1191,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   id), nor before the record has been read. A known record is only pruned at
   start: French downloaded and deleted in one session still says "was Siwis".
   Conflicts A and B are settled (#302C, #302E, Max 2026-12-01): an alias
-  that can't speak, an app's or the primary, gets a stand-in (the primary,
-  the user's own alias of the request's language (#314), or an installed
-  engine's default voice of that language). With
+  that can't speak, an app's or a primary, gets a stand-in (`SpeakerResolver`,
+  #319). With
   none the request fails as not installed and posts "<alias> has no voice"
   (#302B); a stand-in posts the silent notice
   ("Speech notices" under Install / download). The engine-not-downloaded note offers "Pick a voice", not
@@ -2220,18 +2205,16 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     switch, `PREFERRED_ENGINE`/`prefersPocket`, went with Kokoro in #209).
     `TtsLocales.defaultVoiceFor` ranks a language's preferred VITS pack, then
     its Pocket, then the rest, and keeps the user's Pocket voice key
-    (`preferVoiceKey`, from the primary alias or the request's voice), so
-    an Alba alias reads German in Pocket German's Alba, and a Pocket German
-    primary reads English in English Pocket's Alba; the reader's
-    `VoiceForLanguage` and system TTS's auto-language step share it, after
-    the user's own alias of the language (`VoiceForLanguage.aliasSpeaking`,
-    #314).
+    (`preferVoiceKey`, from the main alias or the request's voice) where
+    engines share one; the reader's `VoiceForLanguage` and system TTS's
+    `SpeakerResolver` use it when no alias is primary for the language (#319).
     **Dutch is not detectable yet:** `LangDetector`'s table (trained by the
     CLI's `tools/langdetect-train`, mirrored exactly) has no `nl`, and Dutch
     text detects as `de`. A client asking for Dutch reaches Pocket Dutch
-    (its auto-filled voice isn't the primary's, so nothing reroutes it),
-    but the reader and an auto alias's per-utterance step send Dutch text
-    to a German voice if one is installed. Retraining with Dutch is Forgejo #100.
+    (the request's language decides unclear text), and system TTS tells
+    Dutch by its everyday words (`SpeakerResolver`'s `DUTCH_WORDS`, #319), but
+    the reader sends Dutch text to a German voice if one is installed, unless
+    the phone is Dutch. Retraining with Dutch is Forgejo #100.
   - **Catalog**: `EngineCatalog.pocketLanguage(...)` builds each card; one
     archive per language, `pocket-tts-<code>-v2026_10.tar.gz` on engines
     release v30. Costs = English Pocket's (same graphs and shapes):
@@ -3013,7 +2996,7 @@ and `MarmaladeSynthService` is its foreground host. System TTS
 
 ### Language of unclear text (#134)
 - `lang/LanguageRoute.kt` decides the language of text that names none, for
-  all three routes: system TTS (`MarmaladeTtsService.resolveUtteranceLanguage`),
+  all three routes: system TTS (`SpeakerResolver`, which adds its own minimum length and Dutch words, #319),
   the Narrator's per-segment step (`UtteranceLanguage.resolve`, from
   `NarratorPreparer`) and the reader/share voice pick (`LanguageVoiceSelector`).
   Max's rule (2026-11-03, CLI #44): unclear text is in the **prior**'s
@@ -3029,8 +3012,8 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   voice's own language when it isn't English (`PocketLanguages.byEngine
   (engine)?.code`: a Pocket language engine; #44b's case was an auto Kokoro
   `ff_siwis`); else the system locale's
-  (`Locale.getDefault()`, read per decision), or on system TTS the request's
-  language (`requestOrLocale`).
+  (`Locale.getDefault()`, read per decision). Who speaks is judged under the
+  phone's language or the request's, whichever `SpeakerResolver` expects (#319).
 - **Android's differences from the CLI policy** (agreed with the head,
   2026-11-03): (1) a locale or request language counts when
   `LangDetector.espeakCodeFor` maps it (the name outlived espeak), not only
@@ -3142,15 +3125,15 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   → aliasId). `aliasId` is deliberately **not a foreign key**: the alias
   upsert is a REPLACE (delete + insert), so a cascade would drop an app's
   routing on every alias edit (`text_rule.scope` has the same trap). So
-  `AliasViewModel.delete` and `promoteToPrimary` call
-  `releaseAppsRoutedTo`, `AppRoutingViewModel` runs `deleteOrphans()` when
+  `AliasViewModel.delete` calls
+  `releaseAppsRoutedTo` (making an alias primary keeps its routes since #319), `AppRoutingViewModel` runs `deleteOrphans()` when
   it starts, and its `mappings` hides rows naming a missing alias. The
   routing sheet never shows an alias id (GitHub #32 showed "Routed to
   <uuid>" and regressed once; `AppRoutingViewModelTest`,
   `AliasViewModelTest.deletingAnAlias_freesItsAppsToBeRoutedElsewhere`,
   `AppAliasMappingDaoTest` guard it).
 - `data/SettingsRepository.kt` — DataStore Prefs (theme preset, theme
-  mode, primary alias name, keep-engine-loaded, per-engine preprocessing
+  mode, primary aliases, keep-engine-loaded, per-engine preprocessing
   enables, the last "What's new" notes seen — see Navigation). `keepEngineLoaded` is **stored but unused** as of v0.1.16
   — UI toggle was removed; the engines don't honour it yet.
   A file that can't be parsed starts over empty (`SettingsCorruptionHandler`,
@@ -3265,7 +3248,7 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     load voices" (GitHub #37); whether it is that report's cause is
     unconfirmed without a Samsung phone. English answers come from `englishDefaultVoiceId` (primary
     alias's voice → English Pocket's default → an installed English voice,
-    each only if listed), and `resolveSynthParams` treats that substitute as an
+    each only if listed), and `SpeakerResolver.pickedByName` treats that substitute as an
     auto-fill echo, so the primary still speaks. Reproduce a client's view
     with the smoke probe's `voices` mode (`scripts/release-smoke/README.md`).
   - **Cloud voices are listed last** (`advertisableVoices`, #117): the DAO
@@ -3302,8 +3285,7 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   a language with no translated `service_sample_text` (`SAMPLE_LOCALES`)
   answers `LANG_NOT_SUPPORTED`, so Settings uses its own sentence
 - `service/TtsRouter.kt` — `@Singleton` that resolves
-  `(callerPackage) → VoiceAlias?` via: per-app mapping → primary
-  alias → engine default. Gotcha (#176): `callerPackage` comes from
+  `(callerPackage) → VoiceAlias?`: the app's own alias, or null. Gotcha (#176): `callerPackage` comes from
   `getNameForUid(callerUid)`, which Android 11+ package visibility filters,
   and the manifest's `<queries>` covers LAUNCHER apps only. A per-app row for
   the release-smoke probe (no launcher entry) never fired on the 6a: the
@@ -3312,8 +3294,7 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   can't be routed either: Settings runs as the shared `android.uid.system`
   uid, so `getNameForUid` never gives `com.android.settings` (a Settings row
   spoke the primary alias on the 6a, #218). Test routing with an ordinary
-  launcher app. `fallbackVoiceIdFor(alias)` resolves a cloud
-  alias's offline fallback by id, then by name (legacy rows stored a name)
+  launcher app. The narrator's alias by id also comes from here.
 - `AndroidManifest.xml` — `TTS_SERVICE` intent-filter declares
   `DEFAULT` category, `CHECK_TTS_DATA` + `GET_SAMPLE_TEXT` + `CONFIGURE_ENGINE`
   filters are also wired. `xml/tts_engine.xml` declares
@@ -3336,35 +3317,47 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   intent for shared text (share sheet, PROCESS_TEXT, the reader's "read
   text as-is"); marks it `EXTRA_SHARED`, so the Narrator's resolver
   (`NarratorResolver`, `OneShotVoice.LanguageAware`) detects the whole
-  text's language once and, if the
-  primary alias's voice doesn't speak it, uses the same choice as the
-  reader (`LanguageVoiceSelector`: other on-device alias → installed on-device voice
-  → primary), logged as `D/ShareVoice`. Explicit-voice callers (Speak
-  screen, previews) and the reader are untouched; system TTS
-  (`MarmaladeTtsService`) asks the same rule per request (#314 review F1,
-  `aliasForLanguage`): a request with a language speaks as the primary when
-  it speaks it, else the user's first on-device alias of it; that alias's
-  voice is what `onGetDefaultVoiceNameFor` answers, so Android stamps it into
-  `voiceName` and `resolveSynthParams` reads it back as an echo (as it does
-  the language's default voice, the pre-#314 answer); a different voice
-  picked by name stays deliberate. It also keeps its own per-utterance rerouting, only for
-  an auto-detect alias and only when its voice doesn't speak the detected
-  language (`resolveUtteranceLanguage`; `ownVoiceSpeaks` reads the catalog
-  row and `emptyVoiceOf`, no file scan), with the reader's two steps: the
-  user's first on-device alias of that language that can speak, the primary
-  first, English included (`userAliasFor` → `VoiceForLanguage.aliasSpeaking`,
-  #314: its voice, speed × the client's rate, effect, pause and its own
-  language setting unless none or auto; its offline fallback dropped), else,
-  for non-English text only, an installed voice
-  (`VoiceForLanguage.installedVoiceFor`: `TtsLocales.defaultVoiceFor`'s
-  order, the language's preferred VITS pack, then its own Pocket (#68), then
-  the rest; #60). Never cloud. After either reroute the notices follow who
-  spoke (`withNoticesAfterReroute`, #314 review F2/F3): a stand-in's
-  `fellBack` names the new speaker, and an alias that couldn't speak and had
-  no stand-in gets the silent "spoke instead" instead of "has no voice".
-  `request.voiceName` doesn't block it: Android fills it in from
-  `onGetDefaultVoiceNameFor` for any client that calls `setLanguage`
-  (emulator-verified), and a deliberate pick never carries "auto"
+  text's language once and uses the same choice as the
+  reader (`LanguageVoiceSelector`: that language's primary → installed
+  on-device voice → main alias), logged as `D/ShareVoice`. Explicit-voice
+  callers (Speak screen, previews) and the reader are untouched. System TTS
+  has its own resolver, next.
+
+### Who speaks: one primary per language (#319)
+- `data/PrimaryAliases.kt` (pure) computes each language's primary from the
+  stored pointers and what is on the phone *now*: a deleted primary, or one
+  whose voice went away, needs no repair, and gets its place back if the
+  voice returns. `PrimaryAliasRepository` feeds it: `primaries` (a flow),
+  `now()`, `settle()` (writes the computed state down: every start, after
+  every install, around an alias save or delete), `make`/`release` (the
+  editor's switches, applied at once). A cloud alias is primary only where
+  the user said so; on-device ones fill in by themselves.
+- Storage: DataStore string set `primary_alias_ids` (`<language>=<alias id>`).
+  The old `primary_alias_id` is read until the new key is written (an
+  on-device one for its own language, a multilingual cloud one for all of
+  "Languages you speak"), so a 1.3.x or early 1.4.0 install migrates with the
+  first `settle()`. No Room change.
+- `PrimaryAliases.main` is for what carries no language: Speak's opening
+  alias, an in-app read with no text language.
+- `service/SpeakerResolver.kt` decides who speaks a system-TTS request, and is
+  the only place that does: rows 1 to 6 (who is asked) and a to e (who stands
+  in) are its KDoc; `SpeakerResolverTest` has a test per row. Built per request
+  from `PrimaryAliases.now()`; `installedVoices()` is asked lazily, at most once.
+  A language needs `MIN_EVIDENCE_LETTERS` = 30 letters of evidence to go
+  against the app's alias, the request or the phone. That number was
+  measured: of 117,000 texts in the six table languages, 11 changed language wrongly
+  at 30, 29 with no minimum and 1 at 50, where far less foreign text than
+  at 30 still reaches its own voice. The PROVISIONAL marks in it are Forgejo #319's.
+- `onGetDefaultVoiceNameFor` answers with the language's primary's voice (for a
+  multilingual cloud one, the on-device default of the language);
+  Android stamps that into `voiceName` for any client that calls
+  `setLanguage`, so `pickedByName` reads it back as an echo, not a pick. A
+  different voice picked by name stays deliberate.
+- A cloud alias's failure: `SynthParams.ifCloudFails` (asked only then) speaks
+  the whole utterance, only while no audio was delivered. `service/StartAtFirstAudio`
+  holds `callback.start()` back until the first audio, so the fallback can
+  have another sample rate. With no network at all (`NetworkState.none`)
+  the cloud isn't tried.
 
 ### Navigation
 - `ui/AppRoot.kt` — Scaffold + NavigationBar (5 tabs) + NavHost.
@@ -3441,23 +3434,19 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   close it. **Voice per article** (`reader/ReaderVoicePicker.kt`
   over the shared `lang/VoiceForLanguage.kt` + `lang/LanguageVoiceSelector.kt`,
   2026-09-28): once per article, before the first block, the reader
-  detects the article's language (`LangDetector` over the first ~2000
+  detects the article's language (`LanguageRoute` over `LangDetector` over the first ~2000
   chars: en es fr it pt de by char trigrams, ja zh hi by script; German
   joined in #59, the table's provenance is `LICENSES/langdetect.md` and it is
   trained by the CLI repo's `tools/langdetect-train/`, so the two ship the
-  same table) and, if the primary alias's voice doesn't speak it
-  (`VoiceMeta.languageCode`, language subtag only; a multilingual cloud
-  voice — OpenAI-style, stored as `en-US` as a placeholder — counts as
-  speaking everything, `CloudApiVoiceCatalog.hasKnownLanguage`), reads it in another
-  on-device alias whose voice does (`VoiceChoice.Alias` →
+  same table) and the
+  language's primary alias reads it (`VoiceChoice.Alias` →
   `TtsRouter.resolveAlias(aliasId=…)` in `NarratorResolver`), else an installed on-device,
   pickable voice of that language (`VoiceChoice.Installed`, dry, 1.0x), else the
-  primary as before. **Never a cloud voice or cloud alias** (Max's privacy
-  rule): text reaches a provider only through a cloud primary. Unclear text is
-  in the primary voice's language when it speaks one non-English language
-  (`LanguageRoute.priorFor`, #134), so a German primary keeps reading text
-  the detector can't place (#59); on an English primary it is the system
-  locale's. A rebind keeps the article's voice; logged as `D/ReaderVoice`.
+  main alias. **Never a cloud voice** by itself (Max's privacy
+  rule): text reaches a provider only through a cloud alias the user made
+  primary. Unclear text is in the phone's language when a primary or an
+  installed voice speaks it, else in the main alias's (#134, #319). A rebind
+  keeps the article's voice; logged as `D/ReaderVoice`.
   **The voice follows the primary alias (#66):** the Narrator resolves an
   article's voice once per session, so before #66 a held article (re-shared,
   reopened from the notification) kept reading in the old primary forever.
@@ -3591,7 +3580,7 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   POST_NOTIFICATIONS not granted on 13+, Marmalade not the system TTS
   engine) and Back skips the unshown ones (`permissionStepBefore`). Setup
   writes no alias and leaves the default voice alone. The end is
-  `upgradeComplete` (onboarded set, primary self-healed, no alias required;
+  `upgradeComplete` (onboarded set, primaries settled, no alias required;
   `onComplete` runs just before it), and the system-voice step's Finish goes
   there too (`finishSetup`). The engine step and installer are onboarding's own.
 - **Upgrade flow (#268, the 1.4.0 upgrade; `ui/upgrade/UpgradeFlow.kt`, lab
