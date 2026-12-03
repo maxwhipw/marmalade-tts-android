@@ -257,10 +257,10 @@ object SpeechNotices {
         // intro is due.
         val fellBackDue = fellBack != null && silentDue(context.filesDir, FELL_BACK_FILE, nowMs)
         if (!introPending && unread == null && fellBack != null && !fellBackDue) return false
-        // With notifications off the time is never stored, so it stays due: one cheap check instead of all the work below.
-        val unreadDue = unread != null && silentDue(context.filesDir, UNREAD_FILE, nowMs) &&
-            NotificationManagerCompat.from(context).areNotificationsEnabled()
+        val unreadDue = unread != null && silentDue(context.filesDir, UNREAD_FILE, nowMs)
         if (!introPending && unread != null && emptyAlias == null && !unreadDue) return false
+        // Nothing could show, so nothing is recorded as shown and every notice stays due (#318).
+        if (!FirstVoiceNotification.canShow(context)) return false
         val screenReaderOn = ScreenReaderGrace.screenReaderOn(context)
         if (introPending && screenReaderOn) return false
         val shade = context.getSystemService(NotificationManager::class.java).activeNotifications
@@ -344,7 +344,7 @@ object SpeechNotices {
             it.component == ComponentName(context, FirstVoiceNotification.ENTRY) && it.action == ACTION_OPEN_ALIAS
         }?.getStringExtra(EXTRA_ALIAS_ID)
 
-    /** Post (or change) "[alias] has no voice". False when notifications are off for the app. */
+    /** Post (or change) "[alias] has no voice". False when it can't show. */
     private fun postEmptyAlias(context: Context, alias: VoiceAlias): Boolean =
         post(
             context,
@@ -388,11 +388,9 @@ object SpeechNotices {
         return post(context, id, title, text, silent, tap, extras)
     }
 
-    /** Post notification [id] on the "Voice setup" channel; false when notifications are off for the app. */
+    /** Post notification [id] on the "Voice setup" channel; false when it can't show ([FirstVoiceNotification.canShow]). */
     private fun post(context: Context, id: Int, title: String, text: String?, silent: Boolean, tap: PendingIntent, extras: Bundle): Boolean {
-        val manager = NotificationManagerCompat.from(context)
-        if (!manager.areNotificationsEnabled()) return false
-        FirstVoiceNotification.ensureChannel(context)
+        if (!FirstVoiceNotification.canShow(context)) return false
         val notification = NotificationCompat.Builder(context, FirstVoiceNotification.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_marmalade)
             .setContentTitle(title)
@@ -405,7 +403,7 @@ object SpeechNotices {
             .addExtras(extras)
             .build()
         return try {
-            manager.notify(id, notification)
+            NotificationManagerCompat.from(context).notify(id, notification)
             true
         } catch (e: SecurityException) {
             Log.w(TAG, "notification not posted", e)

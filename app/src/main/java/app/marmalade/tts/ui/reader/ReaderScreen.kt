@@ -304,7 +304,7 @@ fun ReaderScreen(
                         onReadAsIs = {
                             SpeakDispatcher.dispatch(context, viewModel.sharedText)
                             onBack()
-                        },
+                        }.takeIf { viewModel.canReadAsIs },
                     )
                     is ReaderUiState.Ready -> ArticleBody(
                         article = current,
@@ -413,7 +413,8 @@ private fun LoadingBody(host: String) {
 private fun FailedBody(
     reason: ReaderFailure,
     onOpenInBrowser: () -> Unit,
-    onReadAsIs: () -> Unit,
+    /** Null when there is no shared text to read: no button. */
+    onReadAsIs: (() -> Unit)?,
 ) {
     Column(
         modifier = Modifier.fillMaxSize().padding(READING_MARGIN),
@@ -447,9 +448,11 @@ private fun FailedBody(
         Button(onClick = onOpenInBrowser, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.reader_open_in_browser))
         }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = onReadAsIs, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.reader_read_as_is))
+        if (onReadAsIs != null) {
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = onReadAsIs, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.reader_read_as_is))
+            }
         }
     }
 }

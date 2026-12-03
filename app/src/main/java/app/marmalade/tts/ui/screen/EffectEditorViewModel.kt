@@ -235,12 +235,13 @@ class EffectEditorViewModel @Inject constructor(
      * Validate + persist. Blank name is the only hard error (the chain may be
      * empty — that's a valid "dry" effect). Calls [onSaved] after the upsert so
      * the screen can pop back. Custom effects always save with isBuiltin=false.
+     * False when the save was refused.
      */
-    fun save(onSaved: () -> Unit) {
+    fun save(onSaved: () -> Unit): Boolean {
         val name = _state.value.name.trim()
         if (name.isBlank()) {
             _state.value = _state.value.copy(nameError = true)
-            return
+            return false
         }
         viewModelScope.launch {
             effectDao.upsert(
@@ -254,6 +255,7 @@ class EffectEditorViewModel @Inject constructor(
             )
             onSaved()
         }
+        return true
     }
 
     override fun onCleared() {

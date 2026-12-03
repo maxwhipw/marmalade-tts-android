@@ -14,7 +14,8 @@ import javax.inject.Singleton
 //   Preprocessor.apply(text, enabledRules)
 //     │
 //     ├── for each rule in PreprocessingRules.ALL (CLI priority order):
-//     │       if rule.name in enabledRules: text = rule.transform(text)
+//     │       if rule.name in enabledRules: text = rule.transform(text),
+//     │       its very long whitespace runs shortened first
 //     │
 //     ├── collapse whitespace runs (newline-preserving — see below)
 //     │
@@ -70,7 +71,7 @@ class Preprocessor @Inject constructor(
         var out = text
         for (rule in PreprocessingRules.ALL) {
             if (rule.name in enabledRules) {
-                out = rule.transform(out)
+                out = rule.transform(shortenLongRuns(out))
             }
         }
         // Final whitespace collapse, newline-preserving (see the module
@@ -109,14 +110,26 @@ class Preprocessor @Inject constructor(
     }
 }
 
-/** Whitespace run containing two or more newlines → paragraph break. */
-private val PARAGRAPH_RUN = Regex("[^\\S\\n]*\\n(?:[^\\S\\n]*\\n)+[^\\S\\n]*")
+/** A run of spaces, tabs and newlines longer than any real text needs. */
+private val LONG_RUN = Regex("[ \\t\\n]{25,}")
 
-/** Whitespace run containing exactly one newline → line break. */
-private val NEWLINE_RUN = Regex("[^\\S\\n]*\\n[^\\S\\n]*")
+/**
+ * [text] with each [LONG_RUN] cut to its first and last ten characters and up
+ * to four of the newlines between them, so a rule that takes a character or
+ * two off an end (ampersand) still leaves the same break: none, a line or a
+ * paragraph. Several rules (linebreaks, parens, heteronym) take time with the
+ * square of a run's length, and they mirror the CLI's, so the runs are
+ * shortened instead (#318). Before every rule: html, for one, leaves long
+ * runs of its own.
+ */
+private fun shortenLongRuns(text: String): String =
+    text.replace(LONG_RUN) { match ->
+        val run = match.value
+        run.take(10) + run.substring(10, run.length - 10).filter { it == '\n' }.take(4) + run.takeLast(10)
+    }
 
-/** Horizontal whitespace run (spaces/tabs, no newline) → one space. */
-private val HORIZONTAL_RUN = Regex("[^\\S\\n]+")
+/** A whole whitespace run. `\s` is the platform's (Java's on the JVM, ICU's on Android, which has the no-break space too). */
+private val WHITESPACE_RUN = Regex("\\s+")
 
 /**
  * Collapse whitespace runs while keeping the newline structure the
@@ -125,10 +138,17 @@ private val HORIZONTAL_RUN = Regex("[^\\S\\n]+")
  * [Preprocessor.apply] and [EmojiProsody.stripEmojis] — both run before
  * the engine, and either one flattening newlines would silently disable
  * TextChunker's paragraph handling and Pocket's P-AM line-break pauses.
+ *
+ * One pass over whole runs, so the time is linear (#318): patterns looking
+ * for a newline inside a run rescanned a long run of spaces from each space.
  */
 internal fun collapseWhitespacePreservingNewlines(text: String): String =
     text
-        .replace(PARAGRAPH_RUN, "\n\n")
-        .replace(NEWLINE_RUN, "\n")
-        .replace(HORIZONTAL_RUN, " ")
+        .replace(WHITESPACE_RUN) { run ->
+            when (run.value.count { it == '\n' }) {
+                0 -> " "
+                1 -> "\n"
+                else -> "\n\n"
+            }
+        }
         .trim()

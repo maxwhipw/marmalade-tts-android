@@ -888,7 +888,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     exploration, or an enabled `FEEDBACK_SPOKEN` accessibility service),
     the grace period's own test.
   - **Channel**: all use `first_voice` ("Voice setup"),
-    `IMPORTANCE_DEFAULT`: sound and a status-bar icon, no heads-up. Android
+    `IMPORTANCE_DEFAULT`: sound and a status-bar icon, no heads-up.
+    `FirstVoiceNotification.canShow` is the one check before any of them:
+    notifications on for the app *and* that channel. With either off,
+    nothing posts and nothing is recorded as shown: no six-hour time, no
+    "told" line, no `lastMissing` (#318; `notify` to a blocked channel
+    "succeeds"). Android
     can't raise an existing channel's importance, so heads-up would need a
     new channel id; not done.
 
@@ -2465,7 +2470,8 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   `VoiceMetaDao.replaceEngine` (no static catalog / CATALOG_VERSION
   involvement). Caches under `filesDir/cloud/`; a failed cache write or
   row replace (a full disk) fails the refresh or discovery instead of
-  throwing (`storeAndSync`, #312 L9). The remote copy may add
+  throwing (`storeAndSync`, #312 L9); `sync` itself throws, and
+  `CloudApiViewModel.setKey` shows it on the card (#318). The remote copy may add
   providers and change models, but may only move a **built-in**
   provider's `baseUrl` (where saved API keys go) within its own site —
   `CloudProviders.pinBuiltInSites`; an off-site move keeps the bundled
@@ -2829,7 +2835,12 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   QualityGradeTest; agents never change them.
 
 ### Preprocessing
-- `preprocessing/Preprocessor.kt` — applies the rule set
+- `preprocessing/Preprocessor.kt` — applies the rule set. Before each rule it
+  shortens whitespace runs of 25 characters or more (`shortenLongRuns`, #318):
+  linebreaks, parens and heteronym are quadratic in a run's length and stay as
+  the CLI has them. The ends of a run are kept because a rule may take a
+  character off them (ampersand); a property test compares every rule's output.
+  Only spaces, tabs and newlines: a run of `\r\n` isn't shortened.
 - `preprocessing/PreprocessingRules.kt` — 27 rules, most ported from the CLI
   (numbers, abbreviations, symbols, etc.); `ALL`'s order is the order they
   run. **`code` runs first** (#143, the CLI's #52): it silently removes
@@ -4263,6 +4274,12 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   only fire when an alias is active. `SpeakViewModel` auto-applies
   the primary alias on init (v0.1.18) so effects fire on first
   Speak without needing the user to tap the alias chip manually.
+- **A refused Save scrolls to its error and says it (#318):**
+  `ui/components/RefusedSave.kt`, used by the alias and effect editors, which
+  count refusals (`save()` returns false). It announces instead of using a live
+  region, which stays silent when the text doesn't change (the same mistake
+  twice, or the alias name's help line that only turns red). Call it inside
+  the sheet's content, so it speaks from the sheet's window.
 - **A dirty alias editor asks before closing (#131), and material3 1.3.1's
   sheet only half helps.** Swipe and scrim tap consult the sheet state's
   `confirmValueChange` (veto = the sheet springs back), but Back doesn't: the

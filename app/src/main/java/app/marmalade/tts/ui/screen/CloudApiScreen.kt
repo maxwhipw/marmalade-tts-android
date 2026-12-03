@@ -125,7 +125,7 @@ fun CloudApiContent(
                 ProviderCard(
                     provider = provider,
                     keyed = provider.id in keyedIds,
-                    voiceCount = voiceCounts[provider.id] ?: 0,
+                    voiceCount = voiceCounts?.let { it[provider.id] ?: 0 },
                     busy = provider.id in busyIds,
                     error = errors[provider.id],
                     onSetKey = { keyDialogForId = provider.id },
@@ -265,11 +265,27 @@ private fun DisclaimerPoint(title: String, body: String) {
     Spacer(Modifier.height(20.dp))
 }
 
+/** What a provider card says under its name. */
+internal enum class CloudCardLine { KeyHint, Syncing, Voices }
+
+/**
+ * "Syncing" only while something is ([busy]) or the saved voices are still
+ * being read ([voiceCount] null). With none and nothing running, the last
+ * sync failed or found none, and the line says 0 voices (#318): it used to
+ * say "syncing" for ever.
+ */
+internal fun cloudCardLine(keyed: Boolean, voiceCount: Int?, busy: Boolean): CloudCardLine = when {
+    !keyed -> CloudCardLine.KeyHint
+    voiceCount == null || (voiceCount == 0 && busy) -> CloudCardLine.Syncing
+    else -> CloudCardLine.Voices
+}
+
 @Composable
 private fun ProviderCard(
     provider: CloudProvider,
     keyed: Boolean,
-    voiceCount: Int,
+    /** Null while the saved voices are still being read. */
+    voiceCount: Int?,
     busy: Boolean,
     error: String?,
     onSetKey: () -> Unit,
@@ -297,15 +313,15 @@ private fun ProviderCard(
 
             val modelSummary = provider.models.joinToString { it.displayName }
             Text(
-                text = when {
-                    keyed && voiceCount > 0 -> pluralStringResource(
+                text = when (cloudCardLine(keyed, voiceCount, busy)) {
+                    CloudCardLine.Voices -> pluralStringResource(
                         R.plurals.engines_cloud_voice_summary,
-                        voiceCount,
-                        voiceCount,
+                        voiceCount ?: 0,
+                        voiceCount ?: 0,
                         modelSummary,
                     )
-                    keyed -> stringResource(R.string.engines_cloud_syncing)
-                    else -> stringResource(R.string.engines_cloud_key_hint, provider.keyHint)
+                    CloudCardLine.Syncing -> stringResource(R.string.engines_cloud_syncing)
+                    CloudCardLine.KeyHint -> stringResource(R.string.engines_cloud_key_hint, provider.keyHint)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

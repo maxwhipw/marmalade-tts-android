@@ -38,7 +38,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -55,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.marmalade.tts.R
 import app.marmalade.tts.audio.EffectBlock
 import app.marmalade.tts.ui.components.MarmaladeCard
+import app.marmalade.tts.ui.components.RefusedSaveEffect
 import app.marmalade.tts.ui.components.marmaladeSliderColors
 
 // -----------------------------------------------------------------------------
@@ -78,6 +81,9 @@ fun EffectEditorScreen(
     viewModel: EffectEditorViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var refusedSaves by remember { mutableIntStateOf(0) }
+    val formScroll = rememberScrollState()
+    RefusedSaveEffect(refusedSaves, formScroll, R.string.effects_name_error.takeIf { state.nameError })
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -105,7 +111,7 @@ fun EffectEditorScreen(
                     }
                 },
                 actions = {
-                    TextButton(onClick = { viewModel.save(onSaved = onBack) }) {
+                    TextButton(onClick = { if (!viewModel.save(onSaved = onBack)) refusedSaves++ }) {
                         Text(stringResource(R.string.effects_save))
                     }
                 },
@@ -126,7 +132,7 @@ fun EffectEditorScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(formScroll)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

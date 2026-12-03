@@ -85,12 +85,10 @@ object FirstVoiceNotification {
      * The 1.4.0 upgrade notice (#268): Max's approved title and text, no
      * button; its tap opens the upgrade intro, which leads into setup. For
      * every upgrade from before 1.4.0, whatever is installed, a screen-reader
-     * grace user too. False when notifications are off for the app.
+     * grace user too. False when it can't show ([canShow]).
      */
     fun postUpgradeNotice(context: Context, systemLanguage: String?): Boolean {
-        val manager = NotificationManagerCompat.from(context)
-        if (!manager.areNotificationsEnabled()) return false
-        ensureChannel(context)
+        if (!canShow(context)) return false
         val tap = PendingIntent.getActivity(
             context,
             0,
@@ -109,7 +107,7 @@ object FirstVoiceNotification {
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
             .build()
-        return notify(manager, notification).also { posted ->
+        return notify(NotificationManagerCompat.from(context), notification).also { posted ->
             // An app's request for the phone's language moments later doesn't replace it.
             if (posted) lastMissing = FirstVoice.engineFor(systemLanguage).name to System.currentTimeMillis()
         }
@@ -117,7 +115,7 @@ object FirstVoiceNotification {
 
     /**
      * Post the notification when no Pocket engine is [installed]; false when
-     * it wasn't needed or notifications are off for the app.
+     * it wasn't needed or can't show ([canShow]).
      * [speaksWithoutPocket]: something outside the catalog still speaks (a
      * screen-reader grace user's Kitten or Kokoro), so the phone isn't
      * voiceless even when no catalog engine is installed.
@@ -214,11 +212,9 @@ object FirstVoiceNotification {
 
     /** Post (or update) the notification offering [engine], with [titleRes] and [textRes] (language name, size). */
     private fun post(context: Context, engine: EngineDescriptor, titleRes: Int, textRes: Int): Boolean {
-        val manager = NotificationManagerCompat.from(context)
-        if (!manager.areNotificationsEnabled()) return false
+        if (!canShow(context)) return false
         val locale = context.resources.configuration.locales[0] ?: Locale.getDefault()
         val language = languageName(engine, locale)
-        ensureChannel(context)
         val tap = openEnginesTap(context, engine.name, requestCode = 0)
         val text = context.getString(textRes, language, formatBytes(context, engine.archive.sizeBytes))
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -231,7 +227,7 @@ object FirstVoiceNotification {
             .setOnlyAlertOnce(true)
             .addExtras(Bundle().apply { putString(EXTRA_ENGINE, engine.name) })
             .build()
-        return notify(manager, notification)
+        return notify(NotificationManagerCompat.from(context), notification)
     }
 
     /** A notification's tap that opens the Engines tab showing [engine] ([opensEngines], [engineToShow]). Downloads nothing. */
@@ -288,6 +284,19 @@ object FirstVoiceNotification {
     /** Take the notification down when [engineName], just installed, is a Pocket engine: the phone has Pocket now. */
     fun cancelForInstalled(context: Context, engineName: String) {
         if (FirstVoice.isPocket(engineName) && !HiddenLanguages.hidesEngine(engineName)) cancel(context)
+    }
+
+    /**
+     * Whether a notice on the "Voice setup" channel would show: notifications
+     * are on for the app and for the channel (#318). Posting to a channel the
+     * user turned off "succeeds" and shows nothing, so without this a notice
+     * counted as shown. Creates the channel.
+     */
+    internal fun canShow(context: Context): Boolean {
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
+        ensureChannel(context)
+        return context.getSystemService(NotificationManager::class.java)
+            .getNotificationChannel(CHANNEL_ID)?.importance != NotificationManager.IMPORTANCE_NONE
     }
 
     internal fun ensureChannel(context: Context) {

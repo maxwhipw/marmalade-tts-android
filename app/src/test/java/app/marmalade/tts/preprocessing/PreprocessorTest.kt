@@ -50,6 +50,76 @@ class PreprocessorTest {
 
     // ── whitespace collapse (newline-preserving) ─────────────────────
 
+    /** #318: a long run of spaces took time with its square; 100,000 of them didn't finish in 100 s. */
+    @Test(timeout = 5_000)
+    fun whitespace_aLongRunTakesLinearTime() {
+        val spaces = " ".repeat(100_000)
+        assertEquals("a b", collapseWhitespacePreservingNewlines("a${spaces}b"))
+        assertEquals("a\nb", collapseWhitespacePreservingNewlines("a$spaces\n${spaces}b"))
+        assertEquals("a\n\nb", collapseWhitespacePreservingNewlines("a" + " \n".repeat(50_000) + "b"))
+    }
+
+    /** #318: linebreaks, parens and heteronym took time with the square of a whitespace run: 20,000 newlines took heteronym 10 s. */
+    @Test(timeout = 20_000)
+    fun whitespace_noRuleIsSlowOnALongRun() {
+        for (unit in listOf(" ", "\t", "\n", " \n", "\n\t ")) {
+            // 30 of them, longer than the cap, give what 20,000 give.
+            assertEquals(all("Close the door.${unit.repeat(30)}He read it."), all("Close the door.${unit.repeat(20_000)}He read it."))
+        }
+        // A run the html rule leaves behind.
+        assertEquals("a b", only("html", "a" + " <b>".repeat(20_000) + " b"))
+    }
+
+    /** #318: shortening the long whitespace runs before each rule changes no rule's output. */
+    @Test
+    fun whitespace_sameOutputAsTheRulesWithoutShortRuns() {
+        fun before(text: String, rules: Set<String>): String {
+            var out = text
+            for (rule in PreprocessingRules.ALL) if (rule.name in rules) out = rule.transform(out)
+            return collapseWhitespacePreservingNewlines(out)
+        }
+
+        val words = listOf(
+            "Close", "the", "door", "read", "yesterday", "He", "lead", "pipe", "minute", "(an aside)", "(s)", "(", ")", "- item", "* star",
+            "1.", "2)", "# Head", ">", "```", "```bash", "~~~py", "`ls -la`", "`", "ls", ":", ".", ",", "!", "&", "<b>", "</b>", "&nbsp;", "<3",
+            "$5", "million", "10", "pm", "5:30", "1999", "to", "2001", "AD", "~", "=", "***", "_it_", "**b**", "\"q\"", "'90s", "x", "\r", "\u00A0",
+            "a@b.co", "https://a.co/x", "50%", "×", "e.g.",
+        )
+        val space = listOf(" ", " ", "\n", "\t", "\n\n", "  ", " \n")
+        val random = kotlin.random.Random(3182)
+        val sets = listOf(EngineProfiles.defaultsFor("kitten"), EngineProfiles.defaultsFor("vits-marmalade-v1"), PreprocessingRules.ALL.map { it.name }.toSet()) +
+            PreprocessingRules.ALL.map { setOf(it.name) }
+        repeat(30_000) { n ->
+            val text = buildString {
+                repeat(random.nextInt(1, 9)) {
+                    append(words[random.nextInt(words.size)])
+                    // Most runs short, some longer than the cap, mixed.
+                    repeat(if (random.nextInt(4) == 0) random.nextInt(60) else random.nextInt(4)) { append(space[random.nextInt(space.size)]) }
+                }
+            }
+            val rules = sets[n % sets.size]
+            assertEquals("rules ${rules.singleOrNull() ?: rules.size} on <${text.replace("\n", "\\n").replace("\t", "\\t")}>", before(text, rules), preprocessor.apply(text, rules))
+        }
+    }
+
+    /** #318: the one-pass collapse gives what the three passes before it gave. */
+    @Test
+    fun whitespace_sameOutputAsTheThreePassesBefore() {
+        val paragraph = Regex("[^\\S\\n]*\\n(?:[^\\S\\n]*\\n)+[^\\S\\n]*")
+        val newline = Regex("[^\\S\\n]*\\n[^\\S\\n]*")
+        val horizontal = Regex("[^\\S\\n]+")
+        fun before(text: String) =
+            text.replace(paragraph, "\n\n").replace(newline, "\n").replace(horizontal, " ").trim()
+
+        // Every whitespace Java, Kotlin's trim or ICU knows, and a few that only look like it.
+        val alphabet = "ab.$\\ \n\n\n\t\r\u000B\u000C\u001C\u0085\u00A0\u1680\u2003\u2028\u2029\u202F\u3000\u200B\uFEFF"
+        val random = kotlin.random.Random(318)
+        repeat(200_000) {
+            val text = String(CharArray(random.nextInt(13)) { alphabet[random.nextInt(alphabet.length)] })
+            assertEquals(before(text), collapseWhitespacePreservingNewlines(text))
+        }
+    }
+
     @Test
     fun whitespace_horizontalRunsCollapseToOneSpace() {
         assertEquals("a b c", preprocessor.apply("a  \t b   c", emptySet()))
