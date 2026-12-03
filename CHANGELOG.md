@@ -234,7 +234,7 @@ pack is held back too (#307).
   switch, "Primary for German", instead of the "Make primary" button, and the
   alias list says "PRIMARY · GERMAN" (just "PRIMARY" when you have one
   language). A cloud alias that speaks many languages has a switch for each
-  language you use. Updating keeps what you had: an on-device primary stays
+  language you use, and stays off where you turn it off. Updating keeps what you had: an on-device primary stays
   primary for its own language, the other languages start with the first
   alias in the list, and a cloud primary stays primary for all the languages
   you speak.
@@ -493,7 +493,8 @@ pack is held back too (#307).
 - **A cloud alias's "Offline fallback" works in every case** (#319, #317). It
   failed when the two voices had different sample rates, and with none picked
   nobody spoke. Nothing picked now says "Automatic": your first on-device
-  alias that speaks the language, then an installed voice of it. With no network the fallback
+  alias that speaks the language, then an installed voice of it, and in a
+  language no on-device voice speaks, an on-device alias anyway. With no network the fallback
   speaks at once instead of after a timeout, and nothing is posted; when the
   provider refuses (key, credit, limits, its servers), the silent
   notification says who is speaking for the alias. Choosing a cloud voice no

@@ -196,8 +196,8 @@ its entry here in the same change.
 - **Primary alias** (#319, Max 2026-12-02). Each language's own: the alias that
   speaks text in that language when the app has none of its own. An alias
   alone in its language is its primary by itself. A cloud alias is one only
-  for languages the user switched on; a multilingual one can be primary for
-  several. The UI says "PRIMARY · GERMAN", or just "PRIMARY" with one
+  for languages the user switched on, and can be switched off again; a
+  multilingual one can be primary for several. The UI says "PRIMARY · GERMAN", or just "PRIMARY" with one
   language. Setup creates the first one from the voice the user picks, named
   after it ("Alba"), #87. Code: `PrimaryAliases`, `PrimaryAliasRepository`.
 - **Main alias** (#319). The alias for what carries no language (Speak's

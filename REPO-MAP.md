@@ -3284,8 +3284,9 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   `language` extra), read from that language's resources (#312 M9);
   a language with no translated `service_sample_text` (`SAMPLE_LOCALES`)
   answers `LANG_NOT_SUPPORTED`, so Settings uses its own sentence
-- `service/TtsRouter.kt` — `@Singleton` that resolves
-  `(callerPackage) → VoiceAlias?`: the app's own alias, or null. Gotcha (#176): `callerPackage` comes from
+- `service/TtsRouter.kt` — `@Singleton`: the narrator's alias by id, else the main
+  alias. System TTS finds an app's own alias in `MarmaladeTtsService.resolveSpeaker`.
+  Gotcha (#176): its caller package comes from
   `getNameForUid(callerUid)`, which Android 11+ package visibility filters,
   and the manifest's `<queries>` covers LAUNCHER apps only. A per-app row for
   the release-smoke probe (no launcher entry) never fired on the 6a: the
@@ -3294,7 +3295,7 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   can't be routed either: Settings runs as the shared `android.uid.system`
   uid, so `getNameForUid` never gives `com.android.settings` (a Settings row
   spoke the primary alias on the 6a, #218). Test routing with an ordinary
-  launcher app. The narrator's alias by id also comes from here.
+  launcher app.
 - `AndroidManifest.xml` — `TTS_SERVICE` intent-filter declares
   `DEFAULT` category, `CHECK_TTS_DATA` + `GET_SAMPLE_TEXT` + `CONFIGURE_ENGINE`
   filters are also wired. `xml/tts_engine.xml` declares
@@ -3331,18 +3332,30 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   `now()`, `settle()` (writes the computed state down: every start, after
   every install, around an alias save or delete), `make`/`release` (the
   editor's switches, applied at once). A cloud alias is primary only where
-  the user said so; on-device ones fill in by themselves.
-- Storage: DataStore string set `primary_alias_ids` (`<language>=<alias id>`).
+  the user said so; on-device ones fill in by themselves. Its switch can be
+  turned off unless nothing else on the phone could speak (`canTurnOff`), and
+  it stays off: the language may then have no primary.
+- Storage: DataStore string set `primary_alias_ids` (`<language>=<alias id>`,
+  and `<language>=!<alias id>` for a cloud alias turned off).
   The old `primary_alias_id` is read until the new key is written (an
   on-device one for its own language, a multilingual cloud one for all of
   "Languages you speak"), so a 1.3.x or early 1.4.0 install migrates with the
-  first `settle()`. No Room change.
+  first `settle()`. No Room change. `settle()` reads Room inside the DataStore
+  edit, so a choice made at the same moment isn't lost; inside an edit, never
+  start another edit of the same store (it deadlocks), reading is fine.
+- A screen-reader grace user's Kokoro alias is a primary in its own voice's
+  language, not in French, Siwis's. Start-up settles before `grace.moves`
+  rewrites the alias to Siwis, as the row no longer tells its language after.
 - `PrimaryAliases.main` is for what carries no language: Speak's opening
   alias, an in-app read with no text language.
 - `service/SpeakerResolver.kt` decides who speaks a system-TTS request, and is
   the only place that does: rows 1 to 6 (who is asked) and a to e (who stands
   in) are its KDoc; `SpeakerResolverTest` has a test per row. Built per request
-  from `PrimaryAliases.now()`; `installedVoices()` is asked lazily, at most once.
+  from `PrimaryAliasRepository.of`; `installedVoices()` is asked lazily, at most once.
+  The service keeps the stored pointers, aliases and routes open
+  (`followPrimaries`): opening the flows per request cost 60 ms on the 6a. Before the
+  first emission, and after the follower failed, a request reads them itself.
+  Detection sees a text's first `JUDGED_CHARS` = 1,000 characters.
   A language needs `MIN_EVIDENCE_LETTERS` = 30 letters of evidence to go
   against the app's alias, the request or the phone. That number was
   measured: of 117,000 texts in the six table languages, 11 changed language wrongly
@@ -3359,7 +3372,8 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   the whole utterance, only while no audio was delivered. `service/StartAtFirstAudio`
   holds `callback.start()` back until the first audio, so the fallback can
   have another sample rate. With no network at all (`NetworkState.none`)
-  the cloud isn't tried.
+  the cloud isn't tried. In a language no on-device voice speaks, an on-device
+  alias still speaks (row e).
 
 ### Navigation
 - `ui/AppRoot.kt` — Scaffold + NavigationBar (5 tabs) + NavHost.
@@ -3794,7 +3808,7 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
 
 **External app calls TTS** → Android binds `MarmaladeTtsService` →
 `onSynthesizeText` resolves voice via cache (or `runBlocking` DAO
-miss) → `TtsRouter.resolveAlias(callerPackage)` picks the alias →
+miss) → `SpeakerResolver` picks who speaks →
 `runSynthesisPipeline(text, engine, voiceId, speed, rules, preset, synthLambda)` →
 the engine's `synthesize`/`synthesizeStream` (looked up in
 `EngineRegistry`) → PCM16 written back to the framework callback.
