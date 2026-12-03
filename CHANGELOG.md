@@ -205,6 +205,20 @@ pack is held back too (#307).
   install with no prompt; it reads nothing else about the network.
 
 ### Changed
+- **A voice skips the letters it can't read** (#295). An English voice used
+  to make noise out of Hindi, Russian or Japanese letters. Now a voice on the
+  phone leaves out letters of a script it doesn't read and speaks the rest;
+  when it can read none of a text, or only punctuation is left, it stays
+  quiet and the app is told the speech finished, with no error. Greek letters
+  used as symbols ("20 μg", "10 kΩ") still reach the voice. Digits of
+  other scripts (४२, ٤٢) are read as numbers. The same goes for the reader
+  and Speak. Cloud voices, and the Kitten and Kokoro voices a screen-reader
+  user keeps, get the whole text as before. Apps are still told that Hindi
+  and Chinese aren't supported.
+- **A silent notification when an app's text couldn't be read at all**
+  (#295), at most once every six hours. It names the language when the text
+  settles it, and offers the download if Marmalade has a voice for it. It
+  doesn't contain the text.
 - **Simpler engine cards** (#315), on the Engines tab and in setup: the title is
   the engine's language, in the phone's language, with the engine's name under
   it; "Recommended" sits at the end of that line when it fits; the text takes

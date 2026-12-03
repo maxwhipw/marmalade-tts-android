@@ -1,5 +1,6 @@
 package app.marmalade.tts.preprocessing
 
+import android.util.Log
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -75,6 +76,36 @@ class Preprocessor @Inject constructor(
         // Final whitespace collapse, newline-preserving (see the module
         // comment for why this diverges from the CLI's flat collapse).
         return collapseWhitespacePreservingNewlines(out)
+    }
+
+    /**
+     * [raw] as [voiceId] of [engineName] gets it, for every path that speaks
+     * (system TTS streaming, batched and offline fallback; the Narrator's
+     * segments): [enabledRules], the emotion-emoji strip, and what the voice
+     * can't read skipped ([ReadableText], #295). Called with the voice that
+     * finally speaks, after every reroute.
+     */
+    fun prepare(raw: String, enabledRules: Set<String>, engineName: String, voiceId: String): PreparedText {
+        val scripts = ReadableText.scriptsOf(engineName, voiceId)
+            ?: return unfiltered(raw, enabledRules)
+        val text = ReadableText.asciiDigits(raw, ReadableText.decimalMark(engineName, voiceId))
+        // The text's own words: without markup the html rule takes out ("<b>", "&amp;").
+        val own = if (HTML_RULE in enabledRules && text.any { it == '<' || it == '&' }) apply(text, setOf(HTML_RULE)) else text
+        val prepared = ReadableText.of(own, unfiltered(text, enabledRules).text, scripts)
+        if (prepared.skipped.isNotEmpty()) {
+            // Scripts and letter counts only, never the text.
+            Log.i(TAG, "skipped text $voiceId can't read: ${prepared.skipped.entries.joinToString { "${it.key}×${it.value}" }} nothingLeft=${prepared.text.isEmpty()}")
+        }
+        return prepared
+    }
+
+    /** [raw] with the rules applied and the emoji stripped, nothing skipped: for a voice that can't speak here, whose engine must still fail. */
+    fun unfiltered(raw: String, enabledRules: Set<String>): PreparedText =
+        PreparedText(EmojiProsody.stripEmojis(apply(raw, enabledRules)))
+
+    private companion object {
+        const val TAG = "Preprocessor"
+        const val HTML_RULE = "html"
     }
 }
 

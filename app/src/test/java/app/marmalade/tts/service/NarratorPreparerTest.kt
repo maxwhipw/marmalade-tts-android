@@ -1,5 +1,6 @@
 package app.marmalade.tts.service
 
+import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.install.VoicePackCatalog
@@ -61,5 +62,16 @@ class NarratorPreparerTest {
         val p = preparer.prepare("Зустрінемось о 9:30.", ukrainian)
 
         assertEquals("Зустрінемось о 9:30.", p.text)
+    }
+
+    /** #295: the reader's and Speak's segments skip what their voice can't read; one it can't read at all is blank. */
+    @Test
+    fun `a segment loses what its voice can't read`() = runBlocking {
+        val english = defaultVoice.copy(phonemizationLanguage = null)
+        assertEquals("Play for me.", preparer.prepare("Play 東京 for me.", english).text)
+        assertEquals("", preparer.prepare("नमस्ते दुनिया", english).text)
+        assertEquals("", preparer.prepare("…", english).text)
+        val bella = english.copy(engine = KittenDirectVoiceCatalog.ENGINE, voiceId = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        assertEquals("नमस्ते दुनिया", preparer.prepare("नमस्ते दुनिया", bella).text.trimEnd('.'))
     }
 }

@@ -221,11 +221,11 @@ class LangDetector(
          * deliberately absent. Mirrored in the CLI's langdetect.py —
          * keep the two in lockstep.
          */
-        private val HAN_ZH = (
+        internal val HAN_ZH = (
             "这说对时东车书长门问间语读关开见觉认识谁让过还进远边达选们么军动头" +
                 "买卖妈红电华个为从发汉现乐你她它吗呢吧哪咱啥們嗎讓麼沒氣"
             ).toSet()
-        private val HAN_JA =
+        internal val HAN_JA =
             "込働峠畑辻枠匂塀笹図円売読絵駅験単桜気帰歯労楽実徳縄渋択沢変遅剣塩拝恵姫黒悪圧".toSet()
 
         /**

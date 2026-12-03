@@ -190,8 +190,8 @@ class NarratorResolver internal constructor(
 /**
  * Per-segment text preparation, in the render job: the canonical order of
  * [app.marmalade.tts.audio.runSynthesisPipeline] — emotion from the raw text
- * (the emoji are the signal), the user's preprocessing rules, then the emoji
- * strip. The phonemizer language is resolved per segment
+ * (the emoji are the signal), then [Preprocessor.prepare]: the user's
+ * preprocessing rules, the emoji strip and the script filter (#295). The phonemizer language is resolved per segment
  * ([UtteranceLanguage]), so a mixed-language page follows its paragraphs,
  * and a non-English segment on a VITS pack keeps only the
  * language-neutral rules ([EngineProfiles.forUtterance], #136, #138).
@@ -213,7 +213,7 @@ class NarratorPreparer @Inject constructor(
             base = voice.textLanguage,
         )
         val rules = EngineProfiles.forUtterance(voice.engine, voice.voiceId, voice.rules, language)
-        val stripped = EmojiProsody.stripEmojis(preprocessor.apply(text, rules))
-        return PreparedSegment(stripped, language, emotion)
+        // A segment the voice can't read at all is blank: silence, and the next one plays (#295).
+        return PreparedSegment(preprocessor.prepare(text, rules, voice.engine, voice.voiceId).text, language, emotion)
     }
 }

@@ -216,7 +216,14 @@ its entry here in the same change.
 - **Speech attempt** (#302). A system-TTS synthesis request with text, from
   another app. What makes the speech notices come back: the upgrade notice
   while the upgrade intro is due, "<alias> has no voice", and the silent
-  fall-back notice. In-app speech isn't one. Code: `service/SpeechNotices.kt`.
+  fall-back and "couldn't read some text" (#295) notices. In-app speech isn't one. Code: `service/SpeechNotices.kt`.
+- **Readable text** (#295). The part of a text a voice can read: the scripts
+  it reads (Latin for most, kana, Han and Latin for Japanese) and numbers.
+  The rest is *skipped text*; a text with letters and none readable is
+  *unread text*, which is silence, no error, and the silent "couldn't read
+  some text" notice for system TTS. Decided by the text and the voice that
+  finally speaks, never by the request's language. Cloud voices and the grace
+  period's voices read everything. Code: `preprocessing/ReadableText.kt`.
 - **Per-app mapping.** An alias assigned to one calling app, so that app
   always speaks in it. Code: `AppAliasMapping`. Resolution order: per-app
   mapping, then a voice the app picked by name, then the alias for the

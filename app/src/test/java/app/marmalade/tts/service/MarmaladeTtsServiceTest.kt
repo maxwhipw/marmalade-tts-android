@@ -1,5 +1,6 @@
 package app.marmalade.tts.service
 
+import android.app.Application
 import android.content.Context
 import android.media.AudioFormat
 import android.os.Bundle
@@ -60,6 +61,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 // ---------------------------------------------------------------------------
 // Data flow
@@ -90,7 +92,10 @@ import org.robolectric.RobolectricTestRunner
 //   onSynthesizeText flow to assert against.
 // ---------------------------------------------------------------------------
 
+// The plain Application: these tests inject by reflection, and each Hilt component the real one
+// builds stays in the test JVM's memory (about 1 MB a test).
 @RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class MarmaladeTtsServiceTest {
 
     private companion object {
@@ -1185,6 +1190,7 @@ class MarmaladeTtsServiceTest {
         val shade = org.robolectric.Shadows.shadowOf(ctx.getSystemService(android.app.NotificationManager::class.java))
         // An upgraded install, intro done: engine-missing could post.
         app.marmalade.tts.install.AppUpgrade.recordStart(ctx.filesDir, 10040010, hadDatabase = true)
+        app.marmalade.tts.install.AppUpgrade.clearIntro(ctx.filesDir)
         FirstVoiceNotification.resetRateLimit()
         // The primary is on Pocket German, which isn't installed.
         val german = "${PocketLanguages.GERMAN.engine}:${app.marmalade.tts.data.SharedVoices.forEngine(PocketLanguages.GERMAN.engine).first().key}"
@@ -1864,11 +1870,16 @@ class MarmaladeTtsServiceTest {
         installPocketPrimary()
         fakeEngine.nextPcm = ShortArray(1024)
 
-        val request = newRequestWithLanguage("こんにちは", "jpn", "JPN")
-        service.onSynthesizeText(request, FakeSynthesisCallback())
+        service.onSynthesizeText(newRequestWithLanguage("Hello", "jpn", "JPN"), FakeSynthesisCallback())
 
         assertEquals(kathleen, fakeEngine.calls.single().second)
         assertNull(fakeEngine.languages.single())
+
+        // Japanese text keeps the voice too, and it stays quiet: she can't read it (#295).
+        val japanese = newRequestWithLanguage("こんにちは", "jpn", "JPN")
+        assertEquals(kathleen, resolve(japanese).voiceId)
+        service.onSynthesizeText(japanese, FakeSynthesisCallback())
+        assertEquals(1, fakeEngine.calls.size)
     }
 
     @Test
@@ -1944,25 +1955,28 @@ class MarmaladeTtsServiceTest {
         // An auto-detect English Pocket alias hands a non-English utterance to
         // an installed voice of that language (the Portuguese and German cases
         // below). Chinese went to the VITS Chaowen pack (#173) until #264 hid
-        // Chinese: Chaowen on disk is no Chinese voice, so the primary speaks.
+        // Chinese: Chaowen on disk is no Chinese voice, so the primary keeps it,
+        // and stays quiet: it can't read Chinese (#295).
         installPocketPrimary(phonemizationLanguage = "auto")
         fakeVits.installedPacks = listOf(VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id)
         fakeVits.nextPcm = ShortArray(1024)
 
         val request = SynthesisRequest("今天天气很好，我们去公园散步吧", Bundle())
+        assertEquals(kathleen, resolve(request).voiceId)
         service.onSynthesizeText(request, FakeSynthesisCallback())
 
         assertEquals(0, fakeVits.calls.size)
-        assertEquals(1, fakeEngine.calls.size)
+        assertEquals(0, fakeEngine.calls.size)
     }
 
     @Test
     fun onSynthesizeText_autoAliasWithNoVoiceForTheLanguageStaysPut() {
         installPocketPrimary(phonemizationLanguage = "auto")
-        // No Chaowen pack installed → no Chinese voice to reroute to.
+        // No Chaowen pack installed → no Chinese voice to reroute to. The
+        // English name is the part this voice can read (#295).
         fakeEngine.nextPcm = ShortArray(1024)
 
-        val request = SynthesisRequest("今天天气很好，我们去公园散步吧", Bundle())
+        val request = SynthesisRequest("今天天气很好，我们去公园散步吧 Anna", Bundle())
         service.onSynthesizeText(request, FakeSynthesisCallback())
 
         // The alias's voice keeps the utterance, handed no language: Pocket
@@ -2988,6 +3002,154 @@ class MarmaladeTtsServiceTest {
         service.onSynthesizeText(newRequestWithVoice("hello world", "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:bf_alice"), callback)
         // Exactly the provider's audio: no mark added.
         assertArrayEquals(cloud.nextPcm, pcmOf(callback))
+    }
+
+    // -- text the voice can't read (#295, Max 2026-12-02) --------------------
+
+    private val devanagari = "यह फ़ाइल तैयार है।"
+
+    private fun shade(): List<String> {
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        return org.robolectric.Shadows.shadowOf(ctx.getSystemService(android.app.NotificationManager::class.java))
+            .allNotifications.map { org.robolectric.Shadows.shadowOf(it).contentTitle.toString() }
+    }
+
+    private val unreadTitle = "Marmalade TTS couldn't read some text"
+
+    private fun speak(request: SynthesisRequest) = FakeSynthesisCallback().also { service.onSynthesizeText(request, it) }
+
+    /** Success with no audio: start and done, no error. */
+    private fun assertSilentSuccess(callback: FakeSynthesisCallback) {
+        assertEquals(2, callback.events.size)
+        assertTrue(callback.events[0] is FakeSynthesisCallback.Event.Start)
+        assertEquals(FakeSynthesisCallback.Event.Done, callback.events[1])
+    }
+
+    @Test
+    fun unreadText_mixedTextIsSpokenWithoutIt_andPostsNothing() {
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        val callback = speak(newRequestWithVoice("Play 東京 for me.", englishDefault))
+        assertEquals("Play for me.", fakeEngine.calls.single().first)
+        assertTrue(audioBytes(callback) > 0)
+        assertEquals(emptyList<String>(), shade())
+        // Range callbacks point into the client's text; this service sends none.
+        assertTrue(callback.events.none { it is FakeSynthesisCallback.Event.RangeStart })
+    }
+
+    @Test
+    fun unreadText_noneReadableIsASilentSuccess_whateverTheRequestsLanguage_andPostsOnce() {
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        for (language in listOf("eng", "hin")) {
+            val request = newRequestWithVoice(devanagari, englishDefault).also { setLanguage(it, language, "") }
+            assertSilentSuccess(speak(request))
+        }
+        assertTrue(fakeEngine.calls.isEmpty())
+        assertEquals(listOf(unreadTitle), shade())
+        // English text labelled Hindi is read as ever.
+        speak(newRequestWithVoice("Hello there.", englishDefault).also { setLanguage(it, "hin", "IND") })
+        assertEquals("Hello there.", fakeEngine.calls.single().first)
+    }
+
+    @Test
+    fun unreadText_punctuationAndEmojiAloneAreSilent_withNoNotice() {
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        for (text in listOf("…", "—", "?!", "😭", "😭 …")) assertSilentSuccess(speak(newRequestWithVoice(text, englishDefault)))
+        assertTrue(fakeEngine.calls.isEmpty())
+        assertEquals(emptyList<String>(), shade())
+    }
+
+    /** The batched path (an emotion emoji) is filtered too. */
+    @Test
+    fun unreadText_theBatchedPathSkipsItToo() {
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        speak(newRequestWithVoice("So sad 東京 today 😭", englishDefault))
+        assertEquals("So sad today", fakeEngine.calls.single().first.trimEnd('.'))
+        assertSilentSuccess(speak(newRequestWithVoice("$devanagari 😭", englishDefault)))
+        assertEquals(1, fakeEngine.calls.size)
+    }
+
+    /** A cloud voice gets all of it; the offline fallback that then speaks, only what it reads. */
+    @Test
+    fun unreadText_theFilterIsTheOneOfTheVoiceThatFinallySpeaks_cloudToOfflineFallback() {
+        val cloud = installCloudPrimaryWithPocketFallback()
+        cloud.nextPcm = ShortArray(1024) { 1 }
+        assertTrue(audioBytes(speak(SynthesisRequest(devanagari, Bundle()))) > 0)
+        assertEquals(emptyList<String>(), shade())
+
+        cloud.synthesizeException = java.io.IOException("offline")
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        speak(SynthesisRequest("Play 東京 for me.", Bundle()))
+        assertEquals("Play for me.", fakeEngine.calls.single().first)
+        assertEquals(emptyList<String>(), shade())
+        assertSilentSuccess(speak(SynthesisRequest(devanagari, Bundle())))
+        assertEquals(1, fakeEngine.calls.size)
+        assertEquals(listOf(unreadTitle), shade())
+    }
+
+    /** #302C's stand-in that could read nothing spoke for nobody: no "is speaking for", and its six hours aren't used up. */
+    @Test
+    fun unreadText_aStandInThatReadsNothingIsntSpeakingForAnyone() {
+        installRoutes(alias("greta", hindiVoice), alias("alba", englishDefault))
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        assertSilentSuccess(speak(fromCaller(devanagari)))
+        assertEquals(listOf(unreadTitle), shade())
+        speak(fromCaller("hello"))
+        assertEquals(setOf(unreadTitle, "alba is speaking for greta"), shade().toSet())
+    }
+
+    /** An alias with no voice whose offline fallback reads nothing: still "has no voice", as that comes first. */
+    @Test
+    fun unreadText_anEmptyPrimaryWhoseFallbackReadsNothingStillHasNoVoice() {
+        val german = PocketLanguages.GERMAN.defaultVoiceId
+        installPrimary(engine = PocketLanguages.GERMAN.engine, voiceId = german, phonemizationLanguage = null, fallbackTo = pocketFallback)
+        register(PocketEngine(ApplicationProvider.getApplicationContext(), fakeSettings, PocketLanguages.GERMAN.engine))
+        assertSilentSuccess(speak(SynthesisRequest(devanagari, Bundle())))
+        assertTrue(fakeEngine.calls.isEmpty())
+        assertEquals(listOf("primary has no voice"), shade())
+    }
+
+    /** Errors stay for engine state: a voice that isn't downloaded still fails, also on text it couldn't read. */
+    @Test
+    fun unreadText_aVoiceThatIsntDownloadedStillFails() {
+        installPrimary(engine = PocketLanguages.GERMAN.engine, voiceId = PocketLanguages.GERMAN.defaultVoiceId, phonemizationLanguage = null)
+        register(PocketEngine(ApplicationProvider.getApplicationContext(), fakeSettings, PocketLanguages.GERMAN.engine))
+        // Punctuation alone too, which a voice that is here keeps quiet about.
+        for (text in listOf(devanagari, "…", "#")) {
+            val callback = speak(SynthesisRequest(text, Bundle()))
+            assertTrue("$text ${callback.events}", callback.events.any { it is FakeSynthesisCallback.Event.Error })
+        }
+        assertEquals(listOf("primary has no voice"), shade())
+    }
+
+    /** A screen-reader grace user's Bella reads through espeak: she still gets every script, and nothing is posted. */
+    @Test
+    fun unreadText_aGraceVoiceGetsEveryScript() {
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        val bella = KittenDirectVoiceCatalog.voiceId("Bella")
+        try {
+            java.io.File(ctx.filesDir, "engines/${KittenDirectVoiceCatalog.ENGINE}").mkdirs()
+            app.marmalade.tts.data.ScreenReaderGrace.write(ctx.filesDir, setOf(bella))
+            val kitten = RecordingEngine(KittenDirectVoiceCatalog.ENGINE)
+            register(kitten)
+            fakeDao.rows += KittenDirectVoiceCatalog.voices.associateBy { it.id }
+            installPrimary(engine = KittenDirectVoiceCatalog.ENGINE, voiceId = bella, phonemizationLanguage = null)
+            for (text in listOf(devanagari, "Привет мир", "…")) speak(SynthesisRequest(text, Bundle()))
+            assertEquals(3, kitten.texts.size)
+            assertTrue(kitten.texts[0], "फ़ाइल" in kitten.texts[0])
+            assertTrue(kitten.texts[1], "Привет мир" in kitten.texts[1])
+            assertEquals(emptyList<String>(), shade())
+        } finally {
+            java.io.File(ctx.filesDir, app.marmalade.tts.data.ScreenReaderGrace.STATE_FILE).delete()
+        }
+    }
+
+    /** The answers apps get about languages don't change: skipping doesn't make Hindi or Chinese available. */
+    @Test
+    fun unreadText_hindiAndChineseStayNotSupported() {
+        for (language in listOf("hin", "zho")) {
+            assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable(language, "", ""))
+            assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onLoadLanguage(language, "", ""))
+        }
     }
 
     /** Set a (possibly private/lateinit) field by reflection. */
