@@ -184,6 +184,9 @@ class ReaderViewModel @Inject constructor(
     /** The original share payload, for the failure UI's "read text as-is" action. */
     val sharedText: String = savedStateHandle[ARG_TEXT] ?: ""
 
+    /** Whether there is any: the playing notification's tap carries none (#318). */
+    val canReadAsIs: Boolean = sharedText.isNotBlank()
+
     /**
      * The link came from another app, not from the user's own share (#128, SEC-6).
      * Absent counts as true: only our own entry points say otherwise.

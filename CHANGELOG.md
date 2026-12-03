@@ -444,6 +444,8 @@ pack is held back too (#307).
   alias still counted it, but the list didn't show it.
 - **A cloud provider's card no longer says "syncing voices" when nothing is
   syncing** (#318). With no voices after a failed sync it says 0 voices.
+- **"Read text as-is" shows only when there is text to read** (#318). After a
+  tap on the playing article's notification it could show and do nothing.
 - **The licence line of the Pocket languages from Kyutai** (German, French,
   Spanish, Portuguese, Italian, Dutch) said their voices are "CC0 / CC-BY-4.0",
   English's line; every one of their voices is CC0, and now it says so (#301).

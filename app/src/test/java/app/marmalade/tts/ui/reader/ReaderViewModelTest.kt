@@ -694,6 +694,14 @@ class ReaderViewModelTest {
     )
 
     /** The voice the Narrator was asked to resolve for the article, each time it did. */
+    /** #318: the playing notification's tap carries no text, and "Read text as-is" then did nothing. */
+    @Test
+    fun `read as-is is offered only when there is text to read`() = runTest {
+        assertTrue(newViewModel(sharedText = "Marmalade Ships $url").canReadAsIs)
+        assertFalse(newViewModel(sharedText = "").canReadAsIs)
+        assertFalse(newViewModel(sharedText = " \n").canReadAsIs)
+    }
+
     private fun articleVoices() = h.resolveTargets.filterIsInstance<ResolveTarget.Article>().map { it.choice }
 
     /** Another alias picked for the language starts at ITS speed, not the primary's. */
