@@ -108,7 +108,8 @@ object ReadableText {
     fun of(raw: String, prepared: String, scripts: Set<UnicodeScript>): PreparedText {
         val ownReadable = hasReadable(raw, scripts)
         val skipped = LinkedHashMap<UnicodeScript, Int>()
-        val kept = skip(prepared, scripts, if (ownReadable) greekSymbols(prepared, scripts) else BitSet(), skipped)
+        val text = if (UnicodeScript.HAN in scripts) prepared else MINUS_AFTER_UNSPACED.replace(prepared, " ")
+        val kept = skip(text, scripts, if (ownReadable) greekSymbols(text, scripts) else BitSet(), skipped)
         return when {
             skipped.isEmpty() -> PreparedText(if (isSilent(prepared)) "" else prepared)
             ownReadable && hasReadable(kept, scripts) -> PreparedText(tidy(kept), skipped)
@@ -274,7 +275,7 @@ object ReadableText {
     private fun tidy(text: String): String {
         var s = JOINED_GAPS.replace(text, "")
         // Innermost first, for nested brackets.
-        repeat(MAX_NESTING) { s = EMPTY_BRACKETS.replace(s, GAP.toString()) }
+        repeat(MAX_NESTING) { s = EMPTY_GERMAN_QUOTES.replace(EMPTY_BRACKETS.replace(s, GAP.toString()), GAP.toString()) }
         s = JOINED_GAPS.replace(s, "")
         s = HYPHEN_TO_NUMBER.replace(s, GAP.toString())
         s = BETWEEN_NUMBERS.replace(s, ", ")
@@ -311,6 +312,19 @@ object ReadableText {
     /** Brackets or quotes with nothing else in them. A straight quote or < > opens only before, and closes only after, a non-space. */
     private val EMPTY_BRACKETS =
         Regex("""(?:[\(\[\{«“‘„「『《〈【（]|["<](?! ))[ ,;.!?…·/\-–—\:]*\u0001[ ,;.!?…·/\-–—\:\u0001]*(?:[\)\]\}»”’」』》〉】）]|(?<! )[">])""")
+    /** „…“, ‚…‘ and »…«, whose closing mark opens elsewhere: "«Oui» … «non»" keeps its quotes. */
+    private val EMPTY_GERMAN_QUOTES = Regex(
+        """„[ ,;.!?…·/\-–—\:]*\u0001[ ,;.!?…·/\-–—\:\u0001]*“|‚[ ,;.!?…·/\-–—\:]*\u0001[ ,;.!?…·/\-–—\:\u0001]*‘|""" +
+            """»(?! )[ ,;.!?…·/\-–—\:]*\u0001[ ,;.!?…·/\-–—\:\u0001]*(?<! )«""",
+    )
+    /**
+     * Between Thai, Lao, Tibetan, Burmese, Khmer, kana or Han, written without
+     * spaces, and a hyphen before a number: that is a minus ("気温は-5度"), and a
+     * space here keeps it from [HYPHEN_TO_NUMBER]. Not after a one-letter
+     * counter, where it is a range ("9時-17時").
+     */
+    private val MINUS_AFTER_UNSPACED =
+        Regex("""(?<=(?<![0-9])[\u0E00-\u109F\u1780-\u17FF\u3005-\u3007\u3041-\u312F\u3400-\u9FFF\uFF66-\uFF9D])(?=[\-–][0-9])""")
     /** "Союз-10": the hyphen joined a word that is gone, and "-10" would be minus ten. */
     private val HYPHEN_TO_NUMBER = Regex("""\u0001[\-‐‑–—](?=[0-9])""")
     /** "10 東京 500": "10 500" would be one number in some languages. */

@@ -2976,7 +2976,9 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     `greekSymbols` keeps runs of up to 3 letters in text the voice otherwise
     reads, except the short words of a Greek phrase with a longer word. `tidy`
     keeps a number's sign and point, drops the hyphen in "Союз-10" (it would be
-    minus ten), and puts a comma between two numbers a gap separated ("10 500"
+    minus ten; after a script written without spaces it is a minus and stays,
+    "気温は-5度", except after a one-letter counter, "9時-17時"), and puts a
+    comma between two numbers a gap separated ("10 500"
     is one number in French). No μ → µ mapping: English's tokenizer has a piece
     for μ U+03BC, none for µ U+00B5 or Ω, and the other tokenizers for neither.
     Still lost: a number's multiplier or unit written as a word or character of

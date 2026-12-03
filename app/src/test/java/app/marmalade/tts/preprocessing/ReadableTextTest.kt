@@ -73,6 +73,11 @@ class ReadableTextTest {
         // The rules turn brackets into pauses before the skip, so the bracket cases go without them.
         fun tidied(text: String) = ReadableText.of(text, text, setOf(UnicodeScript.LATIN)).text
         assertEquals("Moscow; is big.", english("Moscow (Москва) is big."))
+        // German quotes, both ways round, and quotes that only stand beside the gap.
+        assertEquals("Er sagte und ging.", tidied("Er sagte „東京“ und ging."))
+        assertEquals("Er sagte und ging.", tidied("Er sagte ‚東京‘ und ging."))
+        assertEquals("Er sagte und ging.", tidied("Er sagte »東京« und ging."))
+        assertEquals("«Oui» «non»", tidied("«Oui» 東京 «non»"))
         assertEquals("A (b) c.", tidied("A (b (Москва)) [привет [мир]] c."))
         assertEquals("Play, now.", english("Play, 東京, now"))
         assertEquals("Moscow is big.", tidied("Moscow (Москва) is big."))
@@ -197,6 +202,11 @@ class ReadableTextTest {
         // A hyphen that joined a skipped word is no minus.
         assertEquals("10 landed", latin("Союз-10 landed"))
         assertEquals("The 154 landed", latin("The Ту-154 landed"))
+        // After text written without spaces it is one, except in a range ("9時-17時").
+        assertEquals("-5", latin("気温は-5度です"))
+        assertEquals("-5°C today", latin("東京-5°C today"))
+        assertEquals("Temp -5 today", latin("Temp อุณหภูมิ-5 today"))
+        assertEquals("Open 9, 17", latin("Open 9時-17時"))
         // Two numbers stay two ("10 500" is one in French).
         assertEquals("10, 500 m", latin("10 東京 500 m"))
         assertEquals("2024, 3, 5", latin("2024年3月5日"))
