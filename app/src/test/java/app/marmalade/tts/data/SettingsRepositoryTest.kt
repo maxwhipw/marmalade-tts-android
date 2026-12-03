@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -86,38 +87,47 @@ class SettingsRepositoryTest {
         assertEquals(false, repo.autoUpdateOnWifi.first())
     }
 
-    // -- primaryAliasId -----------------------------------------------------
+    // -- primaryPointers (#319) ----------------------------------------------
 
     @Test
-    fun primaryAliasId_defaultsToNullWhenUnset() = runTest {
-        val repo = newRepo()
-        assertNull(
-            "Fresh install should have a null primary alias",
-            repo.primaryAliasId.first(),
-        )
+    fun primaryPointers_areUnsetOnAFreshInstall() = runTest {
+        assertEquals(PrimaryPointers(), newRepo().primaryPointers.first())
     }
 
+    /** The one primary of 1.3.x is read until the per-language pointers are written, then gone. */
     @Test
-    fun setPrimaryAliasId_roundTripsThroughDataStore() = runTest {
-        val repo = newRepo()
-        repo.setPrimaryAliasId("narrator")
-        assertEquals("narrator", repo.primaryAliasId.first())
+    fun updatePrimaryPointers_readsTheOldPrimary_andReplacesIt() = runTest {
+        val store = newDataStore()
+        store.edit { it[stringPreferencesKey("primary_alias_id")] = "narrator" }
+        val repo = SettingsRepository(store)
+        assertEquals(PrimaryPointers(byLanguage = null, legacyId = "narrator"), repo.primaryPointers.first())
+
+        repo.updatePrimaryPointers { old ->
+            assertEquals("narrator", old.legacyId)
+            PrimaryPointers(mapOf("en" to "narrator", "de" to "a=b"))
+        }
+
+        // An id with "=" in it survives (they are UUIDs; nothing else writes one).
+        assertEquals(PrimaryPointers(mapOf("en" to "narrator", "de" to "a=b"), legacyId = null), repo.primaryPointers.first())
+        assertNull(store.data.first()[stringPreferencesKey("primary_alias_id")])
+
+        repo.updatePrimaryPointers { PrimaryPointers(emptyMap()) }
+        assertEquals("written and empty is not unset", PrimaryPointers(emptyMap()), repo.primaryPointers.first())
+
+        val off = PrimaryPointers(mapOf("en" to "alba", "de" to "thorsten"), turnedOff = setOf("de"))
+        repo.updatePrimaryPointers { off }
+        assertEquals(off, repo.primaryPointers.first())
     }
 
+    /** [PrimaryAliasRepository.settle] asks for "Languages you speak" inside its edit, on a store nothing has read yet. */
     @Test
-    fun setPrimaryAliasId_nullClearsThePointer() = runTest {
+    fun updatePrimaryPointers_canReadTheSameStore() = runTest {
         val repo = newRepo()
-        repo.setPrimaryAliasId("narrator")
-        assertEquals("narrator", repo.primaryAliasId.first())
-
-        // Null write must remove the key, not store an empty string —
-        // otherwise consumers can't distinguish "user cleared" from
-        // "never set".
-        repo.setPrimaryAliasId(null)
-        assertNull(
-            "Writing null should remove the key entirely",
-            repo.primaryAliasId.first(),
-        )
+        repo.updatePrimaryPointers { stored ->
+            assertEquals(repo.userLanguageChoices.first(), repo.userLanguageChoices.first())
+            stored.copy(byLanguage = mapOf("en" to "alba"))
+        }
+        assertEquals(mapOf("en" to "alba"), repo.primaryPointers.first().byLanguage)
     }
 
     // -- reader display settings ---------------------------------------------

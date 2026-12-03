@@ -134,6 +134,10 @@ object CloudApiVoiceCatalog {
     fun hasKnownLanguage(voiceId: String): Boolean =
         parseVoiceId(voiceId)?.let { isKokoroStyle(it.voice) } ?: false
 
+    /** The one language (ISO-639-1) cloud voice [voiceId] speaks, null for a multilingual one ([hasKnownLanguage]). */
+    fun languageOf(voiceId: String): String? =
+        parseVoiceId(voiceId)?.voice?.takeIf(::isKokoroStyle)?.let { KOKORO_STYLE_LANGUAGES[it[0]]?.second?.substringBefore('-') }
+
     /**
      * Short provenance line for a cloud voice row ("Venice · Kokoro"),
      * shown in the picker so a voice that exists under two providers or

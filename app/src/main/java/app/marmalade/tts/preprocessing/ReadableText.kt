@@ -71,6 +71,31 @@ object ReadableText {
     }
 
     /**
+     * Whether [voiceId] reads a text whose letters are mostly [main]
+     * ([mainScripts]; kana and Han count together), or that has letters of no
+     * script to ask about: who speaks (#319) is decided before anything is skipped.
+     */
+    fun readsLetters(main: Set<UnicodeScript>, engineName: String, voiceId: String): Boolean {
+        val scripts = scriptsOf(engineName, voiceId) ?: return true
+        return main.isEmpty() || main.any { it in scripts }
+    }
+
+    /** The script most of [text]'s letters are in (kana with Han, as they occur); empty with no letters. */
+    fun mainScripts(text: String): Set<UnicodeScript> {
+        val counts = HashMap<UnicodeScript, Int>()
+        forEachCodePoint(text) { cp -> if (Character.isLetter(cp)) scriptOf(cp).takeUnless(::isNeutral)?.let { counts.merge(it, 1, Int::plus) } }
+        val japanese = counts.keys.filter { it in JAPANESE }
+        val other = counts.filterKeys { it !in JAPANESE }.maxByOrNull { it.value }
+        return when {
+            japanese.isNotEmpty() && japanese.sumOf { counts.getValue(it) } >= (other?.value ?: 0) -> japanese.toSet()
+            other != null -> setOf(other.key)
+            else -> emptySet()
+        }
+    }
+
+    private val JAPANESE = setOf(UnicodeScript.HIRAGANA, UnicodeScript.KATAKANA, UnicodeScript.HAN)
+
+    /**
      * Every decimal digit (Devanagari, Arabic-Indic, full-width …) as its
      * ASCII one, before the rules run: no tokenizer has a piece for the
      * others, so they came out as noise, while a number is a number in any

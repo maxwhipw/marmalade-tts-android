@@ -6,6 +6,7 @@
     <string name="alias_empty_title">尚无别名</string>
     <string name="alias_empty_body">别名把语音、语速和音效保存在一个名字下，例如“旁白”或“戏剧腔”。点按 + 新建一个。</string>
     <string name="alias_primary_pill">主别名</string>
+    <string name="alias_primary_pill_language">主别名 · %1$s</string>
     <string name="alias_chip_cloud">云端</string>
     <string name="alias_chip_on_device">本机</string>
     <string name="alias_speed_chip">%1$.2f×</string>
@@ -17,6 +18,7 @@
     <string name="alias_routed_apps_with_unrouted">已指向的应用：%1$s，以及所有未指定的应用</string>
     <string name="alias_routed_apps">已指向的应用：%1$s</string>
     <string name="alias_all_unrouted_apps">所有未指定的应用</string>
+    <string name="alias_language_in_unrouted_apps">所有未指定的应用中的%1$s</string>
     <string name="alias_plus_all_unrouted">+ 所有未指定</string>
     <string name="alias_choose_apps_for">为 %1$s 选择应用</string>
     <plurals name="alias_app_count">
@@ -53,13 +55,14 @@
     <string name="alias_sentence_pause_long">长</string>
     <string name="alias_effect_label">音效</string>
     <string name="alias_pick_effect">选择音效</string>
-    <string name="alias_make_primary">设为主别名</string>
+    <string name="alias_primary_for">%1$s的主别名</string>
+    <string name="alias_primary_locked">请改为将其他别名设为主别名</string>
     <string name="alias_save">保存</string>
 
     <!-- Offline fallback -->
     <string name="alias_no_fallback_candidates">没有可回退的本机别名。</string>
     <string name="alias_offline_fallback">离线回退</string>
-    <string name="alias_fallback_none">无</string>
+    <string name="alias_fallback_automatic">自动</string>
 
     <!-- Phonemization language -->
     <string name="alias_phonemization_language">音素化语言</string>

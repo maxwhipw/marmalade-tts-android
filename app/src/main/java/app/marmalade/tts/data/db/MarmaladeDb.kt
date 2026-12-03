@@ -26,7 +26,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  *       surfaces missing files as ModelMissing, prompting reinstall).
  * - v4: adds `app_alias_mapping` table for per-app alias routing — when
  *       an external app calls the system TTS service without specifying
- *       a voice, [app.marmalade.tts.service.TtsRouter] looks up the
+ *       a voice, [app.marmalade.tts.service.MarmaladeTtsService] looks up the
  *       caller's package here to decide which voice alias to use.
  *       v3→v4 uses [MIGRATION_3_4], a clean CREATE TABLE that leaves
  *       `voice_meta` and `voice_alias` untouched.

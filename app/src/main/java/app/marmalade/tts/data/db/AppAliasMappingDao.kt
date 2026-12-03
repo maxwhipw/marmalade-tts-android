@@ -9,10 +9,8 @@ import kotlinx.coroutines.flow.Flow
 /**
  * Room DAO for [AppAliasMapping] rows.
  *
- * Mirrors [VoiceAliasDao]'s split between Flow-based observation and
- * suspend single-row lookup. The mapping list is observed by the
- * per-app voices screen; the suspend `findByPackage` is used on the
- * synthesis path (one-shot lookup in [app.marmalade.tts.service.TtsRouter]).
+ * The mapping list is observed by the per-app voices screen and by system
+ * TTS ([app.marmalade.tts.data.PrimaryAliasRepository.stored]).
  *
  * Upserts use `OnConflictStrategy.REPLACE` so editing a mapping is just
  * an `upsert(mapping.copy(...))` with the same package name as PK.
@@ -23,9 +21,6 @@ interface AppAliasMappingDao {
     @Query("SELECT * FROM app_alias_mapping ORDER BY createdAt ASC")
     fun getAll(): Flow<List<AppAliasMapping>>
 
-    @Query("SELECT * FROM app_alias_mapping WHERE packageName = :packageName LIMIT 1")
-    suspend fun findByPackage(packageName: String): AppAliasMapping?
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(mapping: AppAliasMapping)
 
@@ -35,16 +30,10 @@ interface AppAliasMappingDao {
     /**
      * Drop every mapping pointing at [aliasId].
      *
-     * Used when an alias is promoted to primary or deleted.
-     *
-     * - Promoted: the primary already catches every caller that has no rule
-     *   of its own, so rows naming it are redundant — and worse, the alias
-     *   card deliberately makes the primary's routing strip inert, so those
-     *   rows become unreachable and the apps are stuck on it with no way to
-     *   move them.
-     * - Deleted: a row naming a missing alias has no card to edit it from,
-     *   and the routing sheet used to show it as owned by a raw id that
-     *   couldn't be ticked (GitHub #32).
+     * Used when an alias is deleted: a row naming a missing alias has no card
+     * to edit it from, and the routing sheet used to show it as owned by a raw
+     * id that couldn't be ticked (GitHub #32). An alias made primary keeps its
+     * apps (#319).
      */
     @Query("DELETE FROM app_alias_mapping WHERE aliasId = :aliasId")
     suspend fun releaseAppsRoutedTo(aliasId: String)

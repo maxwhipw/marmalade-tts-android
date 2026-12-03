@@ -19,18 +19,14 @@ import androidx.room.PrimaryKey
 //                 AppRoutingViewModel.saveRouting() — diffs one alias's tick
 //                 set against its saved rows: upsert additions, delete removals.
 //
-//   TtsRouter.resolveAlias(callerPackage)
-//     │
-//     ▼
-//   AppAliasMappingDao.findByPackage(packageName) ──► AppAliasMapping?
-//     │
-//     └─► VoiceAliasDao.findById(mapping.aliasId) ──► VoiceAlias?
+//   PrimaryAliasRepository.stored ──► MarmaladeTtsService.resolveSpeaker
+//     the calling app's row, then its alias
 //
 //   Note: aliasId is NOT a foreign key. Deleting an alias releases its
 //   apps (AliasViewModel.delete), and rows an older version left behind
 //   are purged when the routing UI loads (AppAliasMappingDao.deleteOrphans).
-//   Until then the router treats such a row as no mapping and falls
-//   through to the primary — see TtsRouter for the precedence rules.
+//   Until then such a row counts as no mapping: the request goes by its
+//   language (SpeakerResolver).
 // -----------------------------------------------------------------------------
 
 /**
@@ -39,8 +35,8 @@ import androidx.room.PrimaryKey
  * When an external app invokes the system TTS service without specifying
  * a voice, [MarmaladeTtsService] reads `SynthesisRequest.callerUid`,
  * resolves to a package name via `PackageManager.getNameForUid`, and looks
- * up this table to decide which alias to use. Falls through to the primary
- * alias (see [app.marmalade.tts.data.SettingsRepository.primaryAliasName])
+ * up this table to decide which alias to use. Falls through to the text
+ * language's primary alias ([app.marmalade.tts.service.SpeakerResolver])
  * when no mapping matches, or when the referenced alias has been deleted.
  *
  * The primary key is the [packageName] — one mapping per app. Editing a

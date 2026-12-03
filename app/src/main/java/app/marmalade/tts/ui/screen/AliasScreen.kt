@@ -1,5 +1,6 @@
 package app.marmalade.tts.ui.screen
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,10 +26,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -51,6 +53,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ModalBottomSheetProperties
@@ -73,12 +76,14 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -91,6 +96,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.marmalade.tts.R
+import app.marmalade.tts.data.aliasCardOrder
 import app.marmalade.tts.data.db.AppAliasMapping
 import app.marmalade.tts.data.db.Effect
 import app.marmalade.tts.data.db.VoiceAlias
@@ -99,12 +105,11 @@ import app.marmalade.tts.data.SentencePause
 import app.marmalade.tts.data.SmallPocket
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VoicePath
-import app.marmalade.tts.data.db.VoiceMeta
-import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.ui.components.MarmaladeCard
 import app.marmalade.tts.ui.components.MarmaladeSheet
 import app.marmalade.tts.ui.components.SpeedSlider
 import app.marmalade.tts.ui.components.SteppedSliderTrack
+import app.marmalade.tts.ui.components.languageName
 import app.marmalade.tts.ui.theme.MarmaladeMotion
 import app.marmalade.tts.ui.theme.MarmaladeToast
 import app.marmalade.tts.ui.theme.MarmaladeToastInk
@@ -192,7 +197,7 @@ fun AliasScreen(
     val aliases by viewModel.aliases.collectAsStateWithLifecycle()
     val aliasesLoaded by viewModel.aliasesLoaded.collectAsStateWithLifecycle()
     val editorState by viewModel.editorState.collectAsStateWithLifecycle()
-    val primaryAliasId by viewModel.primaryAliasId.collectAsStateWithLifecycle()
+    val primaries by viewModel.primaries.collectAsStateWithLifecycle()
     val effects by viewModel.effects.collectAsStateWithLifecycle()
     val voiceTree by viewModel.voiceTree.collectAsStateWithLifecycle()
     val pickerState by viewModel.pickerState.collectAsStateWithLifecycle()
@@ -257,9 +262,10 @@ fun AliasScreen(
         }
     }
 
-    val orderedAliases = remember(aliases, mappings, primaryAliasId) {
-        aliasCardOrder(aliases, primaryAliasId, mappings.mapTo(mutableSetOf()) { it.aliasId })
+    val orderedAliases = remember(aliases, mappings, primaries) {
+        aliasCardOrder(aliases, primaries.ids, mappings.mapTo(mutableSetOf()) { it.aliasId })
     }
+    val severalLanguages = primaries.byLanguage.size > 1
 
     // Dismissing the voice picker returns focus to whatever held it before
     // the sheet opened — the Name field — which pops the keyboard and drops
@@ -356,7 +362,7 @@ fun AliasScreen(
                                 fadeOutSpec = MarmaladeMotion.fast(),
                             ),
                             alias = alias,
-                            isPrimary = alias.id == primaryAliasId,
+                            primaryFor = primaryLabel(primaries.languagesOf(alias.id), severalLanguages),
                             effectName = effects.firstOrNull { it.id == alias.effectId }?.name
                                 ?: stringResource(R.string.alias_no_effect),
                             voicePath = viewModel.voicePathFor(alias),
@@ -396,18 +402,11 @@ fun AliasScreen(
             // once any have been created. AliasViewModel.delete also defends
             // this invariant; hiding the button is the primary UX cue.
             canDelete = !editorState.isNew && aliases.size > 1,
-            // Promoting is only meaningful for a saved alias that isn't
-            // already primary. The star that used to do this on the card was
-            // the only control there that wasn't "open the editor".
-            // primaryAliasId is an alias id, so this compares against editingId
-            // — comparing it to originalName (a name) never matched, which left
-            // "Make primary" showing on the alias that already was. Never for
-            // an alias whose voice can't speak (#294).
-            canSetPrimary = editorVoice.canSetPrimary,
+            primarySwitches = editorVoice.primarySwitches,
             showSpeedWarning = showSpeedWarning,
             fallbackCandidates = viewModel.fallbackCandidates(),
-            onSetPrimary = {
-                editorState.editingId?.let { viewModel.setPrimary(it) }
+            onSetPrimary = { language, on ->
+                editorState.editingId?.let { viewModel.setPrimary(it, language, on) }
             },
             onNameChange = viewModel::onEditorNameChange,
             onOpenVoicePicker = viewModel::openVoicePicker,
@@ -512,14 +511,13 @@ private fun EmptyState() {
  * The card is entirely a tap target that opens the editor — no edit pencil,
  * no trash icon, and no primary star. The star was a second way of saying
  * what the PRIMARY pill already says, and it was the only control on the
- * card that did something other than open the editor; promoting an alias
- * now lives in the editor alongside Delete, next to the rest of its
- * settings.
+ * card that did something other than open the editor; the "Primary for"
+ * switches live in the editor (#319).
  */
 @Composable
 private fun AliasCard(
     alias: VoiceAlias,
-    isPrimary: Boolean,
+    primaryFor: PrimaryLabel?,
     effectName: String,
     voicePath: VoicePath,
     routedApps: List<AppAliasMapping>,
@@ -535,7 +533,7 @@ private fun AliasCard(
     // An alias that can't speak (#294) gets an edge in the note's ink.
     val edge = empty?.let { BorderStroke(1.5.dp, emptyNoteColors().ink) }
     val body: @Composable ColumnScope.() -> Unit = {
-        AliasCardBody(alias, isPrimary, effectName, voicePath, routedApps, onOpenRouting, empty, wasVoice, onPickVoice, onRemove)
+        AliasCardBody(alias, primaryFor, effectName, voicePath, routedApps, onOpenRouting, empty, wasVoice, onPickVoice, onRemove)
     }
     // Dark mode gets the lab's card (hairline, soft shadow); light mode keeps
     // the plain Material card it had, by Max's pick in the #83 lab (G).
@@ -550,7 +548,7 @@ private fun AliasCard(
 @Composable
 private fun AliasCardBody(
     alias: VoiceAlias,
-    isPrimary: Boolean,
+    primaryFor: PrimaryLabel?,
     effectName: String,
     voicePath: VoicePath,
     routedApps: List<AppAliasMapping>,
@@ -586,7 +584,7 @@ private fun AliasCardBody(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                if (isPrimary) PrimaryPill()
+                if (primaryFor != null) PrimaryPill(primaryFor)
             }
             Text(
                 text = when {
@@ -644,7 +642,7 @@ private fun AliasCardBody(
             RoutingStrip(
                 aliasName = alias.name,
                 routedApps = routedApps,
-                isPrimary = isPrimary,
+                primaryFor = primaryFor,
                 onClick = onOpenRouting,
                 modifier = Modifier.padding(horizontal = 12.dp),
             )
@@ -656,24 +654,27 @@ private fun AliasCardBody(
  * "Which apps speak with this alias" — routing state, shown on the alias it
  * belongs to.
  *
- * The primary alias gets an extra line spelling out the fallback rule
- * ("…and everything you haven't routed"). That rule governs most synthesis
+ * A primary alias gets an extra line spelling out the fallback rule ("…and
+ * everything you haven't routed", in its languages when there are several). That rule governs most synthesis
  * calls the app serves and had no UI anywhere before this.
  */
 @Composable
 private fun RoutingStrip(
     aliasName: String,
     routedApps: List<AppAliasMapping>,
-    isPrimary: Boolean,
+    primaryFor: PrimaryLabel?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val shape = MaterialTheme.shapes.small
     val depth = MaterialTheme.depth
+    val isPrimary = primaryFor != null
+    val unrouted = primaryFor?.languages?.let { stringResource(R.string.alias_language_in_unrouted_apps, it) }
+        ?: stringResource(R.string.alias_all_unrouted_apps)
 
     // A non-primary alias with no routes has nothing to report, so it gets an
     // invitation instead of an empty state. The primary always has something
-    // to say — it is the fallback for every unrouted app.
+    // to say — it reads every unrouted app (in its languages).
     if (routedApps.isEmpty() && !isPrimary) {
         // Ghost ink in dark, not a hairline: a dash broken into gaps needs a
         // little more weight than a solid edge to read at all. Light keeps
@@ -720,6 +721,10 @@ private fun RoutingStrip(
     // the "3 apps" count in a single announcement.
     val appNames = rememberAppLabels(routedApps.map { it.packageName })
     val routingSummary = when {
+        primaryFor?.languages != null -> stringResource(
+            R.string.alias_routed_apps,
+            (appNames + unrouted).joinToString(", "),
+        )
         appNames.isEmpty() -> stringResource(R.string.alias_routed_apps_unrouted_only)
         isPrimary -> stringResource(
             R.string.alias_routed_apps_with_unrouted,
@@ -728,11 +733,13 @@ private fun RoutingStrip(
         else -> stringResource(R.string.alias_routed_apps, appNames.joinToString(", "))
     }
 
-    // The primary's strip is a statement, not a control. Routing an app to
-    // the primary changes nothing — it is already the fallback for every app
-    // the user hasn't routed elsewhere — so opening the app picker from here
-    // could only ever produce a no-op assignment. Non-primary aliases keep
-    // the affordance.
+    // With one language, the primary's strip is a statement, not a control:
+    // routing an app to it changes nothing, it already reads every app the
+    // user hasn't routed elsewhere. With several, a route gives it the app's
+    // unclear text too, so it opens the picker like any other alias; and so
+    // does one that has routes (it kept them when it became primary), or the
+    // apps could never be released.
+    val tappable = !isPrimary || primaryFor?.languages != null || routedApps.isNotEmpty()
     //
     // Dark: the agent-cards lab's "pointer" row, a faint ink wash with a
     // hairline, so it reads as a panel set into the card rather than a second
@@ -744,7 +751,7 @@ private fun RoutingStrip(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .then(if (isPrimary) Modifier else Modifier.clickable(onClick = onClick))
+            .then(if (tappable) Modifier.clickable(onClick = onClick) else Modifier)
             .semantics(mergeDescendants = true) { contentDescription = routingSummary },
     ) {
         Row(
@@ -771,7 +778,7 @@ private fun RoutingStrip(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = if (routedApps.isEmpty()) {
-                        stringResource(R.string.alias_all_unrouted_apps)
+                        unrouted
                     } else {
                         pluralStringResource(
                             R.plurals.alias_app_count,
@@ -784,16 +791,14 @@ private fun RoutingStrip(
                 )
                 if (isPrimary && routedApps.isNotEmpty()) {
                     Text(
-                        text = stringResource(R.string.alias_plus_all_unrouted),
+                        text = if (primaryFor?.languages == null) stringResource(R.string.alias_plus_all_unrouted) else "+ $unrouted",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            // No chevron on the primary at all — nothing to drill into when
-            // the strip isn't tappable. Elsewhere it marks a real affordance,
-            // which an alias with no routes doesn't have either.
-            if (routedApps.isNotEmpty() && !isPrimary) {
+            // No chevron where there's nothing to drill into.
+            if (tappable) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = stringResource(
@@ -870,10 +875,10 @@ private fun AliasEditorSheet(
     voicePath: VoicePath?,
     effects: List<Effect>,
     canDelete: Boolean,
-    canSetPrimary: Boolean,
+    primarySwitches: List<PrimarySwitch>,
     showSpeedWarning: Boolean,
     fallbackCandidates: List<VoiceAlias>,
-    onSetPrimary: () -> Unit,
+    onSetPrimary: (language: String, on: Boolean) -> Unit,
     onNameChange: (String) -> Unit,
     onOpenVoicePicker: () -> Unit,
     onFallbackChange: (String?) -> Unit,
@@ -1031,6 +1036,8 @@ private fun AliasEditorSheet(
                 onPick = onEffectChange,
             )
 
+            if (primarySwitches.isNotEmpty()) PrimarySwitches(primarySwitches, onSetPrimary)
+
             // Pocket speaks the language of its engine, and English Pocket
             // English, so its language field is shown disabled at English
             // rather than removed: the fact that the language is fixed is
@@ -1060,12 +1067,6 @@ private fun AliasEditorSheet(
                     ) { Text(stringResource(R.string.alias_delete)) }
                 }
                 Spacer(Modifier.weight(1f))
-                if (canSetPrimary) {
-                    TextButton(onClick = onSetPrimary) {
-                        Text(stringResource(R.string.alias_make_primary))
-                    }
-                }
-                Spacer(Modifier.size(8.dp))
                 Button(onClick = onSave) { Text(stringResource(R.string.alias_save)) }
             }
         }
@@ -1383,9 +1384,9 @@ private fun errorTextFor(error: SaveError?): Int? = when (error) {
  * Picks the alias a cloud voice falls back to when the network is gone.
  *
  * Candidates are on-device aliases only — a cloud alias can't rescue
- * another cloud alias from the same dead network. "Don't fall back" stays
- * available for someone who would rather hear an error than an unexpected
- * voice.
+ * another cloud alias from the same dead network. "Automatic" (nothing
+ * picked): whoever speaks the text's language on the phone takes over
+ * (service/SpeakerResolver, #319).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1411,11 +1412,10 @@ private fun FallbackPicker(
         ) {
             // [selected] is an alias id; show that alias's name. An id that
             // matches no candidate (its alias was deleted, or has since become
-            // a cloud alias) reads as "Don't fall back" — the router can't
-            // fall back to it either.
+            // a cloud alias) counts as not picked: "Automatic".
             OutlinedTextField(
                 value = candidates.firstOrNull { it.id == selected }?.name
-                    ?: stringResource(R.string.alias_fallback_none),
+                    ?: stringResource(R.string.alias_fallback_automatic),
                 onValueChange = {},
                 readOnly = true,
                 label = { Text(stringResource(R.string.alias_offline_fallback)) },
@@ -1443,7 +1443,7 @@ private fun FallbackPicker(
                     )
                 }
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.alias_fallback_none)) },
+                    text = { Text(stringResource(R.string.alias_fallback_automatic)) },
                     onClick = { onPick(null); expanded = false },
                 )
             }
@@ -1459,19 +1459,68 @@ private fun FallbackPicker(
  * Primary orange in light; toast in dark, where bright orange is off-brand.
  */
 @Composable
-private fun PrimaryPill() {
+private fun PrimaryPill(primaryFor: PrimaryLabel) {
+    val locale = LocalConfiguration.current.locales[0]
+    val spoken = primaryFor.languages?.let { stringResource(R.string.alias_primary_for, it) }
     val dark = MaterialTheme.depth.isDark
     Surface(
         shape = PillShape,
         color = if (dark) MarmaladeToast else MaterialTheme.colorScheme.primary,
     ) {
         Text(
-            text = stringResource(R.string.alias_primary_pill),
+            text = primaryFor.languages?.let { stringResource(R.string.alias_primary_pill_language, it.uppercase(locale)) }
+                ?: stringResource(R.string.alias_primary_pill),
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             color = if (dark) MarmaladeToastInk else MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+            // "Primary for German" instead of capitals and a middle dot.
+            modifier = Modifier
+                .padding(horizontal = 9.dp, vertical = 3.dp)
+                .then(if (spoken == null) Modifier else Modifier.semantics { contentDescription = spoken }),
         )
+    }
+}
+
+/** A primary alias's languages, by name ("German, English"); null when every alias is in one language (#319). */
+private data class PrimaryLabel(val languages: String?)
+
+@Composable
+private fun primaryLabel(languages: List<String>, several: Boolean): PrimaryLabel? {
+    if (languages.isEmpty()) return null
+    val locale = LocalConfiguration.current.locales[0]
+    return PrimaryLabel(if (several) languages.joinToString(", ") { languageName(it, locale) } else null)
+}
+
+/**
+ * The editor's "Primary for <language>" switches (#319), in place of the old
+ * "Make primary" button. One that can't be turned off says what to do
+ * instead when it is tapped.
+ */
+@Composable
+private fun PrimarySwitches(switches: List<PrimarySwitch>, onSet: (language: String, on: Boolean) -> Unit) {
+    val locale = LocalConfiguration.current.locales[0]
+    val context = LocalContext.current
+    val instead = stringResource(R.string.alias_primary_locked)
+    Column {
+        for (switch in switches) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .toggleable(value = switch.on, role = Role.Switch) { on ->
+                        if (switch.locked) Toast.makeText(context, instead, Toast.LENGTH_SHORT).show()
+                        else onSet(switch.language, on)
+                    }
+                    .heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.alias_primary_for, languageName(switch.language, locale)),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(checked = switch.on, onCheckedChange = null)
+            }
+        }
     }
 }
 
@@ -1531,14 +1580,3 @@ private fun MetaChip(
         }
     }
 }
-
-/**
- * Card order: the primary first, then aliases that route at least one app,
- * then the unrouted ones. [primaryId] and [routedIds] are alias ids (#296:
- * comparing names to them never matched, so the primary sat in creation
- * order). The DAO's createdAt ASC order breaks ties inside each group
- * (sortedWith is stable), so promoting or routing an alias moves it without
- * reshuffling its neighbours.
- */
-internal fun aliasCardOrder(aliases: List<VoiceAlias>, primaryId: String?, routedIds: Set<String>): List<VoiceAlias> =
-    aliases.sortedWith(compareBy({ it.id != primaryId }, { it.id !in routedIds }))

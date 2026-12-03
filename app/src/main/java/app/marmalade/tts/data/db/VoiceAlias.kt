@@ -113,9 +113,11 @@ data class VoiceAlias(
      * Only meaningful for cloud voices, which are the one thing in the app
      * that can simply stop working: a dead network used to mean an error
      * and silence, which for an engine backing a screen reader is the worst
-     * possible outcome. The editor offers this only for cloud voices and
-     * defaults it to the primary on-device alias, so the protection exists
-     * without the user configuring anything.
+     * possible outcome. The editor offers this only for cloud voices. Null is
+     * "Automatic": an on-device alias or voice that speaks the text's
+     * language takes over without the user configuring anything, as it does
+     * when the picked one doesn't speak it (#319,
+     * [app.marmalade.tts.service.SpeakerResolver]).
      *
      * Not a foreign key, matching [AppAliasMapping.aliasName]: if the
      * referenced alias is deleted the reference lingers harmlessly and the

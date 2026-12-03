@@ -6,6 +6,7 @@
     <string name="alias_empty_title">No aliases yet</string>
     <string name="alias_empty_body">Aliases save a voice + speed + effect under a name like \"narrator\" or \"dramatic\". Tap + to create one.</string>
     <string name="alias_primary_pill">PRIMARY</string>
+    <string name="alias_primary_pill_language">PRIMARY · %1$s</string>
     <string name="alias_chip_cloud">Cloud</string>
     <string name="alias_chip_on_device">On device</string>
     <string name="alias_speed_chip">%1$.2f×</string>
@@ -17,6 +18,7 @@
     <string name="alias_routed_apps_with_unrouted">Routed apps: %1$s, plus all unrouted apps</string>
     <string name="alias_routed_apps">Routed apps: %1$s</string>
     <string name="alias_all_unrouted_apps">All unrouted apps</string>
+    <string name="alias_language_in_unrouted_apps">%1$s in all unrouted apps</string>
     <string name="alias_plus_all_unrouted">+ all unrouted</string>
     <string name="alias_choose_apps_for">Choose apps for %1$s</string>
     <plurals name="alias_app_count">
@@ -56,13 +58,14 @@
     <string name="alias_sentence_pause_long">Long</string>
     <string name="alias_effect_label">Effect</string>
     <string name="alias_pick_effect">Pick effect</string>
-    <string name="alias_make_primary">Make primary</string>
+    <string name="alias_primary_for">Primary for %1$s</string>
+    <string name="alias_primary_locked">Make another alias primary instead</string>
     <string name="alias_save">Save</string>
 
     <!-- Offline fallback -->
     <string name="alias_no_fallback_candidates">No on-device alias to fall back to.</string>
     <string name="alias_offline_fallback">Offline fallback</string>
-    <string name="alias_fallback_none">None</string>
+    <string name="alias_fallback_automatic">Automatic</string>
 
     <!-- Phonemization language -->
     <string name="alias_phonemization_language">Phonemization language</string>

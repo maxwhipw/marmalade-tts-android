@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import app.marmalade.tts.BuildConfig
 import app.marmalade.tts.data.cloud.CloudApiKeys
 import app.marmalade.tts.data.cloud.EncryptedCloudApiKeys
@@ -131,41 +132,35 @@ open class SettingsRepository internal constructor(
     }
 
     /**
-     * [app.marmalade.tts.data.db.VoiceAlias.id] of the alias designated
-     * **primary** — the fallback voice/effect/speed bundle used when no
-     * per-app rule matches, or when an external caller asks marmalade to
-     * speak without naming a voice.
+     * The stored primary aliases, one per language (#319), and the single one
+     * older versions kept. Read it through [PrimaryAliasRepository], which
+     * also knows what works on this phone.
      *
-     * Emits `null` when no primary is set (fresh install, or the primary
-     * was deleted). Callers must treat a stale pointer as null and
-     * re-derive; the id is deliberately not a foreign key.
-     *
-     * Held an alias *name* before db v10, which meant a rename silently
-     * detached the primary unless every write site remembered to retarget
-     * it. Ids do not need remembering.
-     *
-     * Stored as a user preference rather than a column on `VoiceAlias` so
-     * the alias table has no "is primary" flag to keep consistent.
+     * A preference rather than a column on `VoiceAlias`, so the alias table
+     * has no flag to keep consistent. Each value is a `VoiceAlias.id`; a
+     * deleted alias's id is no pointer.
      */
-    open val primaryAliasId: Flow<String?> = dataStore.data.map { prefs ->
-        prefs[KEY_PRIMARY_ALIAS_ID]
+    open val primaryPointers: Flow<PrimaryPointers> = dataStore.data.map(::pointersIn)
+
+    /** Change the stored primaries in one edit; writing them removes the single one of older versions. */
+    open suspend fun updatePrimaryPointers(change: suspend (PrimaryPointers) -> PrimaryPointers) {
+        dataStore.edit { prefs ->
+            val changed = change(pointersIn(prefs))
+            prefs[KEY_PRIMARY_ALIAS_IDS] =
+                changed.byLanguage.orEmpty().mapTo(HashSet()) { (language, id) -> "$language=$id" } +
+                changed.turnedOff.map { "$it=$TURNED_OFF" }
+            prefs.remove(KEY_PRIMARY_ALIAS_ID)
+        }
     }
 
-    /**
-     * Set (or clear) the primary alias pointer.
-     *
-     * Passing `null` removes the key from the DataStore rather than
-     * storing an empty string — keeps the "no primary set" state
-     * indistinguishable from a fresh install on read.
-     */
-    open suspend fun setPrimaryAliasId(value: String?) {
-        dataStore.edit { prefs ->
-            if (value == null) {
-                prefs.remove(KEY_PRIMARY_ALIAS_ID)
-            } else {
-                prefs[KEY_PRIMARY_ALIAS_ID] = value
-            }
-        }
+    private fun pointersIn(prefs: Preferences): PrimaryPointers {
+        val stored = prefs[KEY_PRIMARY_ALIAS_IDS]?.map { it.substringBefore('=') to it.substringAfter('=') }
+        val (off, on) = stored.orEmpty().partition { (_, id) -> id == TURNED_OFF }
+        return PrimaryPointers(
+            byLanguage = stored?.let { on.toMap() },
+            legacyId = prefs[KEY_PRIMARY_ALIAS_ID],
+            turnedOff = off.mapTo(HashSet()) { (language, _) -> language },
+        )
     }
 
     /**
@@ -857,15 +852,14 @@ open class SettingsRepository internal constructor(
         // Keep-engine-loaded toggle; default true preserves pre-toggle behavior.
         private val KEY_KEEP_LOADED = booleanPreferencesKey("keep_engine_loaded")
 
-        // Primary alias pointer (nullable). Null is encoded as
-        // "key absent from DataStore" — see [setPrimaryAliasId].
-        // Points at VoiceAlias.id since db v10. Deliberately a NEW key
-        // rather than a reused one: the old "primary_alias_name" holds a
-        // display name, and a stale name silently resolving to nothing is
-        // exactly the failure v10 set out to remove. DataStore survives the
-        // destructive DB step, so the old key may still be on disk; nothing
-        // reads it, and a pointer at a wiped alias is already handled as
-        // "no primary" by every caller.
+        // One primary alias per language (#319), as "<language>=<alias id>".
+        private val KEY_PRIMARY_ALIAS_IDS = stringSetPreferencesKey("primary_alias_ids")
+
+        /** In place of an alias id in it: the user turned that language's cloud primary off ([PrimaryPointers.turnedOff]). */
+        private const val TURNED_OFF = "!"
+
+        // The single primary of 1.3.x and of 1.4.0 test builds before #319
+        // (a VoiceAlias.id since db v10): read until the key above is written.
         private val KEY_PRIMARY_ALIAS_ID = stringPreferencesKey("primary_alias_id")
 
         // Last-seeded catalog version. v0.1.19 introduces this so that

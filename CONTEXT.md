@@ -193,9 +193,18 @@ its entry here in the same change.
   "Steady narrator". Apps and the reader speak through aliases, not raw
   voices. In code it is `VoiceAlias`; the UI components call it a
   *persona* (`PersonaSheet`, `PersonaRow`).
-- **Primary alias.** The alias used when nothing more specific applies. It is
-  marked "Primary" in the UI. Setup creates the first one from the voice the
-  user picks, named after that voice ("Alba"), #87.
+- **Primary alias** (#319, Max 2026-12-02). Each language's own: the alias that
+  speaks text in that language when the app has none of its own. An alias
+  alone in its language is its primary by itself. A cloud alias is one only
+  for languages the user switched on, and can be switched off again; a
+  multilingual one can be primary for several. The UI says "PRIMARY · GERMAN", or just "PRIMARY" with one
+  language. Setup creates the first one from the voice the user picks, named
+  after it ("Alba"), #87. Code: `PrimaryAliases`, `PrimaryAliasRepository`.
+- **Main alias** (#319). The alias for what carries no language (Speak's
+  opening alias): the phone language's primary, else English's, else the
+  first primary in the list. Not a word the UI uses. Code: `PrimaryAliases.main`.
+- **Offline fallback.** The on-device alias a cloud alias names to speak for
+  it in other apps when its provider can't; "Automatic" when none is picked.
 - **Empty alias** (#294, Max 2026-11-30). An alias whose voice can't speak
   on this phone: its language is hidden (a 1.3.x alias on a Kokoro Hindi or
   Mandarin voice), the build has no such voice and nothing replaces it, or
@@ -206,13 +215,9 @@ its entry here in the same change.
   card and in its editor, a dot on the Aliases tab), is never made primary,
   and system TTS won't load its voice for another app. #288's "voice
   missing" after an import is the same state. A system-TTS request routed
-  to one (an app's alias or the primary) is spoken by a *stand-in* (#302C,
-  #302E, a *fall-back*, with a silent notice at most every 6 h): the
-  primary if it works and speaks the request's language, else the user's
-  first other alias whose on-device voice works and speaks it (#314), else
-  an installed engine's default voice of that language, else the working
-  primary in any language. With none, the request fails and posts "<alias> has no voice"
-  (#302B).
+  to one is spoken by a *stand-in* (#302C, #302E, a *fall-back*, with a silent
+  notice at most every 6 h), always on-device: `SpeakerResolver`'s rows a to
+  e. With none, the request fails and posts "<alias> has no voice" (#302B).
 - **Speech attempt** (#302). A system-TTS synthesis request with text, from
   another app. What makes the speech notices come back: the upgrade notice
   while the upgrade intro is due, "<alias> has no voice", and the silent
@@ -225,10 +230,11 @@ its entry here in the same change.
   finally speaks, never by the request's language. Cloud voices and the grace
   period's voices read everything. Code: `preprocessing/ReadableText.kt`.
 - **Per-app mapping.** An alias assigned to one calling app, so that app
-  always speaks in it. Code: `AppAliasMapping`. Resolution order: per-app
-  mapping, then a voice the app picked by name, then the alias for the
-  request's language (the primary when it speaks it, else the user's first
-  alias of it, #314), then the primary alias.
+  always speaks in it, except text clearly in a language the alias doesn't
+  speak (#319). Code: `AppAliasMapping`. The whole order is in one place,
+  `SpeakerResolver`'s KDoc: per-app mapping, a voice the app picked by name,
+  the text's language's primary, an installed voice of it, another primary
+  that reads the letters.
 - **Effect.** Audio processing attached to an alias, such as pitch, reverb,
   echo or a telephone filter: built-ins, plus the user's own copies of them.
 - **Pause between sentences.** Silence an alias adds after each sentence, on

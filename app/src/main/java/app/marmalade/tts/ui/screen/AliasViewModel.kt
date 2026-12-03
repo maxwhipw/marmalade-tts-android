@@ -10,6 +10,8 @@ import app.marmalade.tts.data.SentencePause
 import app.marmalade.tts.data.InstalledVoiceAssets
 import app.marmalade.tts.data.LatencyBucket
 import app.marmalade.tts.data.PreviewLines
+import app.marmalade.tts.data.PrimaryAliasRepository
+import app.marmalade.tts.data.PrimaryAliases
 import app.marmalade.tts.data.RetiredVoiceOrigin
 import app.marmalade.tts.data.VoiceLatencySource
 import app.marmalade.tts.data.VoicePath
@@ -44,7 +46,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -68,10 +69,8 @@ import kotlinx.coroutines.launch
 //     │            onEditor{Name,Engine,Voice,Speed,Effect}Change(...)
 //     │
 //     ├── engines   ◄────── AliasViewModel.engines (EngineCatalog, dev-filtered)
-//     ├── primaryAliasId ◄────── AliasViewModel.primaryAliasId
-//     │                                  ▲
-//     │                                  │ Flow
-//     │                          SettingsRepository.primaryAliasId
+//     ├── primaries ◄──── AliasViewModel.primaries (PrimaryAliasRepository:
+//     │                   each language's primary alias, #319)
 //     │
 //     ├── previewState ◄──── AliasViewModel.previewState (picker sheet rows)
 //     │                          ▲
@@ -79,17 +78,16 @@ import kotlinx.coroutines.launch
 //     │                  (stopped when the sheet or the editor closes)
 //     │
 //     └── actions
-//          ├── save()    → validate → VoiceAliasDao.upsert(...)
-//          │                + auto-promote first alias to primary if none set.
+//          ├── save()     → validate → VoiceAliasDao.upsert(...)
 //          ├── delete(id) → VoiceAliasDao.delete(id) + release its apps
-//          │               + promote a successor.
-//          └── setPrimary(id) → SettingsRepository.setPrimaryAliasId(id)
+//          │                (both settle the primaries around the change)
+//          └── setPrimary(id, language, on) → PrimaryAliasRepository
 //                               (never for an alias whose voice can't speak, #294)
 //
 //   emptyVoices ◄── aliases × refresh() × EngineFilesSignal, each voice through
 //                   EmptyVoiceCheck, on IO (the alias card's "no voice" note, #294)
 //   editorVoice ◄── the editor's voice × the same triggers (its note, and
-//                   whether it offers Make primary)
+//                   its "Primary for" switches)
 // -----------------------------------------------------------------------------
 
 /** Why an attempted save was rejected. UI shows this inline under the name field. */
@@ -162,6 +160,7 @@ data class EditorState(
 class AliasViewModel @Inject constructor(
     private val aliasDao: VoiceAliasDao,
     private val mappingDao: AppAliasMappingDao,
+    private val primaryAliases: PrimaryAliasRepository,
     private val voiceDao: VoiceMetaDao,
     private val settings: SettingsRepository,
     private val installer: EngineInstaller,
@@ -304,18 +303,13 @@ class AliasViewModel @Inject constructor(
     /** Whether [alias] may be the primary: its voice speaks (#294). */
     private fun canBePrimary(alias: VoiceAlias): Boolean = emptyVoiceCheck.of(alias.voiceId) == null
 
-    /**
-     * The currently designated primary alias's id (or null when none is
-     * set). Sourced verbatim from [SettingsRepository.primaryAliasId] —
-     * callers that need a "resolved" primary (i.e. fall back to null when
-     * that alias has been deleted) should cross-check against
-     * [aliases] before consuming.
-     */
-    val primaryAliasId: StateFlow<String?> = settings.primaryAliasId
+    /** Each language's primary alias (#319): the cards' pills and order. */
+    val primaries: StateFlow<PrimaryAliases> = primaryAliases.primaries
+        .flowOn(io)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = null,
+            initialValue = PrimaryAliases.NONE,
         )
 
     /**
@@ -363,20 +357,20 @@ class AliasViewModel @Inject constructor(
     val editorState: StateFlow<EditorState> = _editorState.asStateFlow()
 
     /**
-     * The open editor's voice note and Make primary, read together off the
-     * main thread (#294): the selected voice's [EmptyVoice] (the note) and
-     * [canSetPrimary] (the saved voice speaks). Re-read when the voice, the
-     * alias list, the primary or the disk changes; a keystroke in the name
-     * field doesn't.
+     * The open editor's voice note and its "Primary for" switches, read
+     * together off the main thread (#294): the selected voice's [EmptyVoice]
+     * (the note) and [primarySwitches]. Re-read when the voice, the alias
+     * list, the primaries or the disk changes; a keystroke in the name field
+     * doesn't.
      */
     val editorVoice: StateFlow<EditorVoice> = combine(
         _editorState.map { Triple(it.voiceId, it.editingId, it.isNew) }.distinctUntilChanged(),
         aliases,
-        primaryAliasId,
+        primaries,
         diskTicks,
-    ) { _, _, primary, _ ->
+    ) { _, _, primaries, _ ->
         val editor = _editorState.value
-        EditorVoice(empty = emptyVoiceFor(editor.voiceId), canSetPrimary = canSetPrimary(editor, primary))
+        EditorVoice(empty = emptyVoiceFor(editor.voiceId), primarySwitches = primarySwitches(editor, primaries))
     }
         .flowOn(io)
         .stateIn(
@@ -533,15 +527,9 @@ class AliasViewModel @Inject constructor(
         _editorState.value = state.copy(
             engine = voice.engine,
             voiceId = voice.id,
-            // Choosing a cloud voice arms the fallback automatically. The
-            // protection is worth nothing if it depends on the user knowing
-            // to configure it, and "speaks in a different voice" beats
-            // "says nothing" when the network drops mid-sentence.
-            fallbackAliasId = when {
-                !isCloud -> null
-                state.fallbackAliasId != null -> state.fallbackAliasId
-                else -> defaultFallbackAlias()
-            },
+            // A cloud voice starts on "Automatic" (#319): whoever speaks the
+            // text's language on the phone takes over.
+            fallbackAliasId = state.fallbackAliasId.takeIf { isCloud },
             error = null,
         )
         stopPreview()
@@ -549,9 +537,8 @@ class AliasViewModel @Inject constructor(
     }
 
     /**
-     * [aliasId] is the chosen alias's [VoiceAlias.id], never its name — the
-     * router resolves the pointer with `findById`, so a name stored here
-     * silently disarms the fallback. Null = "Don't fall back".
+     * [aliasId] is the chosen alias's [VoiceAlias.id], never its name. Null =
+     * "Automatic": the stand-in rules pick (service/SpeakerResolver, row b on).
      */
     fun onEditorFallbackChange(aliasId: String?) {
         _editorState.value = _editorState.value.copy(fallbackAliasId = aliasId)
@@ -567,14 +554,6 @@ class AliasViewModel @Inject constructor(
         return aliases.value.filter {
             it.id != editing && !voicePaths.resolve(it.voiceId, it.engine).isCloud
         }
-    }
-
-    /** Id of the primary on-device alias if there is one, else of any on-device alias. */
-    private fun defaultFallbackAlias(): String? {
-        val candidates = fallbackCandidates()
-        val primary = primaryAliasId.value
-        return candidates.firstOrNull { it.id == primary }?.id
-            ?: candidates.firstOrNull()?.id
     }
 
     /**
@@ -772,19 +751,16 @@ class AliasViewModel @Inject constructor(
         viewModelScope.launch {
             // A rename is now a plain upsert on the same id — one UPDATE,
             // no delete-and-reinsert. Per-app routing, other aliases'
-            // fallback pointers and the primary pointer all reference the
+            // fallback pointers and the primary pointers all reference the
             // id, so none of them need touching and none of them can be
-            // left naming a row that no longer exists.
+            // left naming a row that no longer exists. The settle before it
+            // pins who is primary now, so this save can't displace anyone.
+            primaryAliases.settle()
             aliasDao.upsert(alias)
 
-            // First-alias-becomes-primary: promote whenever nothing is set
-            // yet. Covers fresh installs and the "primary was deleted, next
-            // created alias inherits" recovery path. There is deliberately
-            // no rename branch any more — there is nothing to retarget. Never
-            // an alias whose voice can't speak (#294).
-            if (settings.primaryAliasId.first() == null && canBePrimary(alias)) {
-                promoteToPrimary(alias.id)
-            }
+            // A language's first alias is written down as its primary, and an
+            // alias moved to another language's voice hands its place on.
+            primaryAliases.settle()
             // Saved with a voice that speaks: its "has no voice" or
             // "spoke instead" notice is out of date (#302 review F10).
             if (emptyVoiceCheck.of(alias.voiceId) == null) aliasNotices.fixedOrDeleted(alias.id)
@@ -800,12 +776,9 @@ class AliasViewModel @Inject constructor(
      *  - The last remaining alias cannot be deleted — every install with
      *    at least one alias must always have at least one. UI gates the
      *    button too; this is a defense-in-depth check.
-     *  - If the deleted alias was the primary, auto-promote the oldest
-     *    remaining alias whose voice speaks (createdAt ASC, matching the
-     *    DAO sort). Pair with the auto-promote rule in [save] which handles
-     *    the fresh-install + recovery cases. When none speaks (#294: every
-     *    one left is empty) there is no primary, which system TTS and every
-     *    screen handle, rather than a primary that can't speak.
+     *  - If the deleted alias was a language's primary, the next alias in the
+     *    list that speaks the language and works takes its place
+     *    ([PrimaryAliases.of]).
      *  - The apps routed to it are released, so they fall back to the
      *    primary and can be routed again from any alias. Left behind, the
      *    routing sheet showed them owned by the deleted alias's raw id and
@@ -814,61 +787,49 @@ class AliasViewModel @Inject constructor(
     fun delete(id: String): Boolean {
         if (aliases.value.size <= 1) return false
         viewModelScope.launch {
-            val wasPrimary = settings.primaryAliasId.first() == id
+            primaryAliases.settle()
             aliasDao.delete(id)
             mappingDao.releaseAppsRoutedTo(id)
             aliasNotices.fixedOrDeleted(id)
-            if (wasPrimary) {
-                val successor = aliases.value.firstOrNull { it.id != id && canBePrimary(it) }?.id
-                // Null when every remaining alias is empty (#294): a null
-                // pointer is the documented "no primary" state, so write it
-                // through rather than promoting an alias that can't speak.
-                if (successor != null) promoteToPrimary(successor)
-                else settings.setPrimaryAliasId(null)
-            }
+            primaryAliases.settle()
         }
         return true
     }
 
     /**
-     * Explicitly designate [id] as the primary alias. Refused for an alias
-     * whose voice can't speak (#294, Max 2026-11-30: no "Make primary" for
-     * an alias with no working voice); the editor doesn't offer it then
-     * ([canSetPrimary]), and this is the defence in depth.
+     * The editor's "Primary for [language]" switch: on makes [id] that
+     * language's primary, off makes a cloud alias step down
+     * ([PrimaryAliasRepository.release]). It applies at once while the rest
+     * of the editor waits for Save, as "Make primary" did. The apps routed to
+     * the alias stay routed to it: being a primary is per language, a route
+     * is for the whole app. Refused for an alias whose voice can't speak
+     * (#294, Max 2026-11-30); the editor doesn't show the switch then
+     * ([primarySwitches]).
      */
-    fun setPrimary(id: String) {
+    fun setPrimary(id: String, language: String, on: Boolean) {
         viewModelScope.launch {
-            val alias = aliasDao.findById(id)
-            if (alias != null && !canBePrimary(alias)) return@launch
-            promoteToPrimary(id)
+            if (!on) {
+                primaryAliases.release(language)
+                return@launch
+            }
+            val alias = aliasDao.findById(id) ?: return@launch
+            if (canBePrimary(alias)) primaryAliases.make(id, language)
         }
     }
 
     /**
-     * Whether the editor offers "Make primary" for [editor]: a saved alias
-     * that isn't the primary already and whose voice, as saved, speaks
-     * (#294). Picking a working voice and saving makes it eligible.
+     * The "Primary for" switches [editor] shows: one for the alias's own
+     * language, or one for each of the user's languages on a multilingual
+     * cloud voice. None for an alias that isn't saved yet, whose voice was
+     * changed and not saved, or whose voice can't speak (#294).
      */
-    fun canSetPrimary(editor: EditorState, primaryAliasId: String?): Boolean {
-        val id = editor.editingId ?: return false
-        if (editor.isNew || id == primaryAliasId) return false
-        val saved = aliases.value.firstOrNull { it.id == id } ?: return false
-        return canBePrimary(saved)
-    }
-
-    /**
-     * Point the primary at [id] and release any apps routed to it.
-     *
-     * The release is not tidiness, it is the fix for a trap: the primary
-     * is already the fallback for every caller without a rule of its own,
-     * so per-app rows naming it change nothing — but the alias card makes
-     * the primary's routing strip inert, so once promoted those rows can
-     * no longer be edited and the apps are pinned to it permanently.
-     * Dropping them leaves every app reachable again.
-     */
-    private suspend fun promoteToPrimary(id: String) {
-        settings.setPrimaryAliasId(id)
-        mappingDao.releaseAppsRoutedTo(id)
+    private suspend fun primarySwitches(editor: EditorState, primaries: PrimaryAliases): List<PrimarySwitch> {
+        val saved = aliases.value.firstOrNull { it.id == editor.editingId } ?: return emptyList()
+        if (editor.isNew || saved.voiceId != editor.voiceId || !canBePrimary(saved)) return emptyList()
+        return primaryAliases.offeredLanguages(saved, primaries).map { language ->
+            val on = primaries.byLanguage[language]?.id == saved.id
+            PrimarySwitch(language, on, locked = on && !primaryAliases.canTurnOff(saved))
+        }
     }
 
     // -- internals -------------------------------------------------------------
@@ -887,8 +848,11 @@ class AliasViewModel @Inject constructor(
     }
 }
 
-/** [AliasViewModel.editorVoice]: why the editor's voice can't speak (null: it can), and whether Make primary shows. */
-data class EditorVoice(val empty: EmptyVoice? = null, val canSetPrimary: Boolean = false)
+/** [AliasViewModel.editorVoice]: why the editor's voice can't speak (null: it can), and its "Primary for" switches. */
+data class EditorVoice(val empty: EmptyVoice? = null, val primarySwitches: List<PrimarySwitch> = emptyList())
+
+/** One "Primary for <language>" switch; [locked]: it is on and can't be turned off ([PrimaryAliasRepository.canTurnOff]). */
+data class PrimarySwitch(val language: String, val on: Boolean, val locked: Boolean = false)
 
 /**
  * Engine choice for the alias editor's picker — decoupled from

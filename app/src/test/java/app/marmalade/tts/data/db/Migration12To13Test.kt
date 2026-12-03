@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.After
@@ -92,7 +93,7 @@ class Migration12To13Test {
             assertEquals("builtin:cave", alias.effectId)
             assertEquals(0.4f, alias.expressiveness!!, 0f)
             assertEquals(0, alias.sentencePauseMs)
-            assertEquals("a1", db.appAliasMappingDao().findByPackage("org.example.reader")?.aliasId)
+            assertEquals("a1", db.appAliasMappingDao().getAll().first().single { it.packageName == "org.example.reader" }.aliasId)
         } finally {
             db.close()
         }

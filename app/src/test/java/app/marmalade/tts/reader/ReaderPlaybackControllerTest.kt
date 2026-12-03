@@ -2,6 +2,7 @@ package app.marmalade.tts.reader
 
 import android.support.v4.media.session.PlaybackStateCompat
 import app.marmalade.tts.data.PocketLanguages
+import app.marmalade.tts.data.PrimaryAliases
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.lang.VoiceChoice
 import app.marmalade.tts.playback.FailureKind
@@ -19,7 +20,9 @@ import app.marmalade.tts.playback.Status
 import app.marmalade.tts.playback.Track
 import app.marmalade.tts.service.PlaybackHost
 import app.marmalade.tts.service.ServiceUi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -50,6 +53,9 @@ class ReaderPlaybackControllerTest {
 
     /** The primary alias the controller follows, and what a pick returns (#66). */
     private val primary = MutableStateFlow<VoiceAlias?>(alias("adam", NarratorHarness.ENGINE))
+    private val onePrimary = primary.map { main ->
+        PrimaryAliases(listOfNotNull(main).associateBy { "en" }, emptyMap(), listOfNotNull(main), home = "en")
+    }
     private var picked: Pair<VoiceChoice, Float> = VoiceChoice.Primary to 1.0f
     private var picks = 0
 
@@ -1099,6 +1105,31 @@ class ReaderPlaybackControllerTest {
         done()
     }
 
+    /** #319: German's primary changing says nothing about an article read in English. */
+    @Test
+    fun `another language's primary leaves the reading alone`() = runTest {
+        rig(primaries = german.map { de ->
+            val adam = alias("adam", NarratorHarness.ENGINE)
+            PrimaryAliases(mapOf("en" to adam, "de" to de), emptyMap(), listOf(adam, de), home = "en")
+        })
+        playing(harness = false)
+        h.runUntil { heard(0) != null }
+
+        german.value = alias("thorsten", NarratorHarness.VITS_ENGINE)
+        h.settle()
+        assertEquals("asked again", 1, picks)
+        assertEquals("but still read by the same alias", 1, articleVoices().size)
+
+        // Read by German's primary: its change is heard.
+        picked = VoiceChoice.Alias("thorsten", "v", NarratorHarness.VITS_ENGINE, 1f) to 1f
+        german.value = german.value.copy(id = "thorsten", speed = 1.1f)
+        h.settle()
+        assertEquals(2, articleVoices().size)
+        done()
+    }
+
+    private val german = MutableStateFlow(alias("karlsson", NarratorHarness.ENGINE))
+
     @Test
     fun `renaming the primary does not restart the block`() = runTest {
         playing()
@@ -1272,7 +1303,7 @@ class ReaderPlaybackControllerTest {
     }
 
     /** A fresh harness and a controller on it, the controller's projection on the test scheduler. */
-    private fun TestScope.rig() {
+    private fun TestScope.rig(primaries: Flow<PrimaryAliases> = onePrimary) {
         h = NarratorHarness(this, NarratorConfig(todaysDepthOnly = true))
         controller = ReaderPlaybackController(
             narrator = h.narrator,
@@ -1281,7 +1312,7 @@ class ReaderPlaybackControllerTest {
                 hostAllowed
             },
             scope = backgroundScope,
-            primary = primary,
+            primaries = primaries,
             pickVoice = {
                 picks++
                 picked

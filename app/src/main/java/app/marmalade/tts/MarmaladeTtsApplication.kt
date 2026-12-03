@@ -28,8 +28,7 @@ import app.marmalade.tts.data.pruneWithdrawnPocketVoices
 import app.marmalade.tts.data.canSpeakOnDisk
 import app.marmalade.tts.data.promoteRetiredVoiceFallbacks
 import app.marmalade.tts.data.pruneRetiredVoiceOrigins
-import app.marmalade.tts.data.emptyVoiceOf
-import app.marmalade.tts.data.healPrimaryAlias
+import app.marmalade.tts.data.PrimaryAliasRepository
 import app.marmalade.tts.data.resolveRetirements
 import app.marmalade.tts.data.db.EffectDao
 import app.marmalade.tts.data.db.MarmaladeDb
@@ -120,6 +119,9 @@ class MarmaladeTtsApplication : Application() {
 
     @Inject
     lateinit var aliasDao: Provider<VoiceAliasDao>
+
+    @Inject
+    lateinit var primaryAliases: Provider<PrimaryAliasRepository>
 
     @Inject
     lateinit var effectDao: Provider<EffectDao>
@@ -274,6 +276,9 @@ class MarmaladeTtsApplication : Application() {
             // default voice move there, before the retirements below would
             // move them to Pocket. The moves are recorded for the voices-changed
             // card; the 1.4.0 upgrade flow clears that record (#268).
+            // Before they move: an alias on an English Kokoro voice is English's
+            // primary, which its new voice, French Siwis, no longer says (#319).
+            if (grace.moves.isNotEmpty()) primaryAliases.get().settle()
             migrateRetiredVoices(grace.moves, aliasDao.get(), dao, prefs)
             // Retired voices (issue #19: Pocket's `marius`; #160, #171: the
             // unconsented ones and Kokoro) move onto their replacement on every
@@ -298,8 +303,8 @@ class MarmaladeTtsApplication : Application() {
             )
             promoteRetiredVoiceFallbacks(canSpeak, aliasDao.get(), prefs)
             pruneRetiredVoiceOrigins(canSpeak, aliasDao.get(), prefs)
-            // No primary while no alias could speak (#294): the first that can now becomes it.
-            healPrimaryAlias(prefs, aliasDao.get()) { emptyVoiceOf(it, filesDir) }
+            // Each language's primary alias, the single one of older versions included (#319).
+            primaryAliases.get().settle()
             deleteRetiredPacks()
             // After the moves above, nothing points at a removed engine's
             // voices any more: its download goes (#209: Kokoro, Kokoro German;

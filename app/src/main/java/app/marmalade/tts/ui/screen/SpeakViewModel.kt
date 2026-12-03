@@ -9,6 +9,8 @@ import app.marmalade.tts.audio.EffectBlock
 import app.marmalade.tts.audio.EffectResolver
 import app.marmalade.tts.audio.SpeechPlayer
 import app.marmalade.tts.audio.SynthesizerException
+import app.marmalade.tts.data.PrimaryAliasRepository
+import app.marmalade.tts.data.PrimaryAliases
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.VoicePathResolver
 import app.marmalade.tts.data.db.VoiceAlias
@@ -54,7 +56,7 @@ import kotlinx.coroutines.launch
 //     ├── activeAlias ◄────── SpeakViewModel.activeAlias
 //     │                          ▲
 //     │                          │ set by applyAlias(id); also auto-set on
-//     │                          │ VM init from settings.primaryAliasId so
+//     │                          │ VM init from PrimaryAliasRepository so
 //     │                          │ effects/speed configured on the primary
 //     │                          │ alias fire on first Speak. Cleared when
 //     │                          │ defaultVoiceId emits a value that doesn't
@@ -124,6 +126,7 @@ class SpeakViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val voiceDao: VoiceMetaDao,
     private val aliasDao: VoiceAliasDao,
+    private val primaryAliases: PrimaryAliasRepository,
     private val effectResolver: EffectResolver,
     private val voicePaths: VoicePathResolver,
 ) : ViewModel() {
@@ -259,7 +262,7 @@ class SpeakViewModel @Inject constructor(
 
     /** Every saved persona, in the order the alias screen shows them. */
     val personas: StateFlow<List<Persona>> =
-        combine(aliases, settings.primaryAliasId) { rows, primary ->
+        combine(aliases, primaryAliases.primaries) { rows, primaries ->
             rows.map { alias ->
                 val path = voicePaths.resolve(alias.voiceId, alias.engine)
                 Persona(
@@ -267,7 +270,7 @@ class SpeakViewModel @Inject constructor(
                     name = alias.name,
                     subtitle = path.summary,
                     isCloud = path.isCloud,
-                    isPrimary = alias.id == primary,
+                    isPrimary = alias.id in primaries.ids,
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -411,15 +414,15 @@ class SpeakViewModel @Inject constructor(
     }
 
     /**
-     * Resolve the primary alias from settings and apply it. No-op if none
-     * is set, which is the case right after onboarding for users who
+     * Apply the phone language's primary alias ([PrimaryAliases.main]). No-op
+     * if there is none, which is the case right after onboarding for users who
      * skipped the alias step. Logs (not throws) on misconfiguration so a
      * stale primary pointer never blocks the Speak screen from rendering.
      */
     private fun autoApplyPrimaryAlias() {
         viewModelScope.launch {
-            val primary = settings.primaryAliasId.first()
-            if (primary.isNullOrBlank()) {
+            val primary = primaryAliases.now().main?.id
+            if (primary == null) {
                 Log.d(TAG, "autoApplyPrimaryAlias: no primary set, leaving defaults")
                 return@launch
             }

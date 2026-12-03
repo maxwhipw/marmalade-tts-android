@@ -37,7 +37,7 @@ class NarratorResolverTest {
     private var shareChoice: VoiceChoice = VoiceChoice.Primary
 
     private val resolver = NarratorResolver(
-        // TtsRouter.resolveAlias(null, id): the named alias, else the primary.
+        // TtsRouter.resolveAlias(id): the named alias, else the primary.
         aliasFor = { id -> id?.let { aliases[it] } ?: primaryId?.let { aliases[it] } },
         blocksFor = { effectId -> if (effectId == "fx-reverb") reverb else emptyList() },
         shareChoice = { shareChoice },

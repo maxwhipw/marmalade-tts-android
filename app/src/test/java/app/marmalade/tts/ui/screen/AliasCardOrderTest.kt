@@ -1,6 +1,7 @@
 package app.marmalade.tts.ui.screen
 
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.aliasCardOrder
 import app.marmalade.tts.data.db.VoiceAlias
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -22,19 +23,19 @@ class AliasCardOrderTest {
 
     @Test
     fun `the primary comes first though it was created last`() {
-        assertEquals(listOf("Alba", "Greta", "News"), names(aliasCardOrder(listOf(greta, news, alba), "id-3", emptySet())))
+        assertEquals(listOf("Alba", "Greta", "News"), names(aliasCardOrder(listOf(greta, news, alba), setOf("id-3"), emptySet())))
     }
 
     @Test
     fun `aliases routing an app come before unrouted ones, creation order inside each group`() {
         assertEquals(
             listOf("Alba", "News", "Greta"),
-            names(aliasCardOrder(listOf(greta, news, alba), "id-3", setOf("id-2"))),
+            names(aliasCardOrder(listOf(greta, news, alba), setOf("id-3"), setOf("id-2"))),
         )
     }
 
     @Test
     fun `no primary keeps creation order apart from routing`() {
-        assertEquals(listOf("Greta", "News", "Alba"), names(aliasCardOrder(listOf(greta, news, alba), null, emptySet())))
+        assertEquals(listOf("Greta", "News", "Alba"), names(aliasCardOrder(listOf(greta, news, alba), emptySet(), emptySet())))
     }
 }

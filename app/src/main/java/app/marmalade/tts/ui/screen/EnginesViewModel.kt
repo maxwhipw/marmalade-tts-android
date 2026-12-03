@@ -5,8 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.marmalade.tts.BuildConfig
 import app.marmalade.tts.R
+import app.marmalade.tts.data.PrimaryAliasRepository
 import app.marmalade.tts.data.SettingsRepository
-import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.EngineDescriptor
 import app.marmalade.tts.install.EngineInstaller
@@ -86,7 +86,7 @@ class EnginesViewModel @Inject constructor(
     private val deviceProbe: DeviceProbeSource,
     @ApplicationContext private val appContext: Context,
     private val languages: UserLanguageRepository,
-    private val aliasDao: VoiceAliasDao,
+    private val primaryAliases: PrimaryAliasRepository,
 ) : ViewModel() {
 
     /**
@@ -283,8 +283,8 @@ class EnginesViewModel @Inject constructor(
                     }
                 }
             }
-            val active = settings.primaryAliasId.first()?.let { aliasDao.findById(it)?.engine }
-            _ownEngines.value = _installStates.value.filterValues { it != InstallState.NotInstalled }.keys + listOfNotNull(active)
+            val active = primaryAliases.now().byLanguage.values.map { it.engine }
+            _ownEngines.value = _installStates.value.filterValues { it != InstallState.NotInstalled }.keys + active
         }
     }
 

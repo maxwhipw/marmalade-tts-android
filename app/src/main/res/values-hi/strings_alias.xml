@@ -6,6 +6,7 @@
     <string name="alias_empty_title">अभी कोई उपनाम नहीं है</string>
     <string name="alias_empty_body">उपनाम किसी वॉइस + स्पीड + इफ़ेक्ट को \"narrator\" या \"dramatic\" जैसे एक नाम के नीचे सेव कर लेते हैं। नया बनाने के लिए + पर टैप करें।</string>
     <string name="alias_primary_pill">प्राथमिक</string>
+    <string name="alias_primary_pill_language">प्राथमिक · %1$s</string>
     <string name="alias_chip_cloud">क्लाउड</string>
     <string name="alias_chip_on_device">डिवाइस पर</string>
     <string name="alias_speed_chip">%1$.2f×</string>
@@ -17,6 +18,7 @@
     <string name="alias_routed_apps_with_unrouted">भेजे गए ऐप्स: %1$s, और वे सभी ऐप्स जो कहीं और नहीं भेजे गए</string>
     <string name="alias_routed_apps">भेजे गए ऐप्स: %1$s</string>
     <string name="alias_all_unrouted_apps">वे सभी ऐप्स जो कहीं और नहीं भेजे गए</string>
+    <string name="alias_language_in_unrouted_apps">%1$s, वे सभी ऐप्स जो कहीं और नहीं भेजे गए</string>
     <string name="alias_plus_all_unrouted">+ बाकी सभी</string>
     <string name="alias_choose_apps_for">%1$s के लिए ऐप्स चुनें</string>
     <plurals name="alias_app_count">
@@ -54,13 +56,14 @@
     <string name="alias_sentence_pause_long">लंबा</string>
     <string name="alias_effect_label">इफ़ेक्ट</string>
     <string name="alias_pick_effect">इफ़ेक्ट चुनें</string>
-    <string name="alias_make_primary">प्राथमिक बनाएँ</string>
+    <string name="alias_primary_for">%1$s के लिए प्राथमिक</string>
+    <string name="alias_primary_locked">इसके बजाय किसी दूसरे उपनाम को प्राथमिक बनाएँ</string>
     <string name="alias_save">सेव करें</string>
 
     <!-- Offline fallback -->
     <string name="alias_no_fallback_candidates">फ़ॉलबैक के लिए डिवाइस पर कोई उपनाम नहीं है।</string>
     <string name="alias_offline_fallback">ऑफ़लाइन फ़ॉलबैक</string>
-    <string name="alias_fallback_none">कोई नहीं</string>
+    <string name="alias_fallback_automatic">अपने-आप</string>
 
     <!-- Phonemization language -->
     <string name="alias_phonemization_language">फ़ोनेमाइज़ेशन की भाषा</string>

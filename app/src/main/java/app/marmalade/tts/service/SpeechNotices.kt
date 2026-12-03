@@ -58,20 +58,17 @@ import java.util.Locale
  * Engines tab can.
  *
  * **"<stand-in> is speaking for <alias>" (#302C, #302E, Max 2026-12-01).**
- * A system-TTS request whose alias can't speak (an app's alias or the
- * primary) gets a stand-in ([MarmaladeTtsService.SynthParams.fellBack]):
- * the primary when it works and speaks the request's language, else the
- * user's first other alias whose on-device voice works and speaks it (#314),
- * else the default voice of an installed engine that speaks it, else the
- * working primary in any language, else a screen-reader grace user's kept
- * voice (#302G). That posts a silent notice ([FELL_BACK_ID]: no
- * sound, no vibration, no heads-up) naming both (a stand-in voice by its
- * display name),
- * at most once every [FELL_BACK_INTERVAL_MS] whichever alias it names
- * ([FELL_BACK_FILE] keeps the last time across restarts), one at a time.
- * Its tap opens the alias in the editor. Screen-reader users get the same
- * silent notice and no spoken warning (Max: "we don't want to double up
- * screen reader speech").
+ * A system-TTS request whose alias can't speak gets a stand-in, always
+ * on-device ([SpeakerResolver], rows a to e;
+ * [MarmaladeTtsService.SynthParams.fellBack]). That posts a silent notice
+ * ([FELL_BACK_ID]: no sound, no vibration, no heads-up) naming both (a
+ * stand-in voice by its display name), at most once every
+ * [FELL_BACK_INTERVAL_MS] whichever alias it names ([FELL_BACK_FILE] keeps
+ * the last time across restarts), one at a time. Its tap opens the alias in
+ * the editor. Screen-reader users get the same silent notice and no spoken
+ * warning (Max: "we don't want to double up screen reader speech"). A cloud
+ * alias whose provider failed gets it too, title only, but not when the phone
+ * was offline (Max 2026-12-02, [NetworkState.looksOffline]).
  *
  * **"Couldn't read some text" (#295, Max 2026-12-02).** A request whose text
  * had letters, none of which the voice that spoke (a stand-in, an offline
@@ -164,10 +161,18 @@ object SpeechNotices {
     /**
      * The alias [from] can't speak, so a stand-in spoke for it (#302C,
      * #302E): [to] is its name, an alias's (the primary, the user's alias of
-     * the request's language (#314), or [from]'s offline fallback alias) or a
+     * the text's language, or [from]'s offline fallback alias) or a
      * voice's display name (an engine's default voice, a grace voice).
      */
-    data class FellBack(val from: VoiceAlias, val to: String)
+    data class FellBack(
+        val from: VoiceAlias,
+        val to: String,
+        /**
+         * [from] is a cloud alias whose provider failed (#317): the notice is
+         * its title only, because its text says "has no voice".
+         */
+        val cloudFailed: Boolean = false,
+    )
 
     /** The phone's state at one speech attempt, as far as [decide] needs it. */
     data class Attempt(
@@ -357,7 +362,7 @@ object SpeechNotices {
             FELL_BACK_ID,
             fellBack.from,
             context.getString(R.string.alias_fell_back_notice_title, fellBack.from.name, fellBack.to),
-            context.getString(R.string.alias_fell_back_notice_text, fellBack.from.name, fellBack.to),
+            if (fellBack.cloudFailed) null else context.getString(R.string.alias_fell_back_notice_text, fellBack.from.name, fellBack.to),
             silent = true,
         )
 
@@ -366,7 +371,7 @@ object SpeechNotices {
      * [silent]: no sound or vibration ever; otherwise it alerts when newly
      * shown and not when it changes while showing (only alert once).
      */
-    private fun post(context: Context, id: Int, alias: VoiceAlias, title: String, text: String, silent: Boolean): Boolean {
+    private fun post(context: Context, id: Int, alias: VoiceAlias, title: String, text: String?, silent: Boolean): Boolean {
         val tap = PendingIntent.getActivity(
             context,
             // Its own request code: the other notice's tap keeps its alias.
@@ -384,7 +389,7 @@ object SpeechNotices {
     }
 
     /** Post notification [id] on the "Voice setup" channel; false when notifications are off for the app. */
-    private fun post(context: Context, id: Int, title: String, text: String, silent: Boolean, tap: PendingIntent, extras: Bundle): Boolean {
+    private fun post(context: Context, id: Int, title: String, text: String?, silent: Boolean, tap: PendingIntent, extras: Bundle): Boolean {
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return false
         FirstVoiceNotification.ensureChannel(context)

@@ -32,10 +32,10 @@ import javax.inject.Singleton
  *   English, except under Dutch, a Latin-script language the table lacks
  *   (the CLI's table has no nl either): it is weighed against German, its
  *   nearest scored language ([SCORED_STAND_IN]), and stays Dutch unless
- *   clearly in another language, so Dutch text never reads as German or
- *   English while an English article still switches. Text in a script the
- *   table has no trigrams for (Cyrillic, Greek) is no evidence and keeps the
- *   context.
+ *   clearly in another language: never German, but some Dutch does switch
+ *   away (2 to 5% of sentences, #319's measurement; #100 is the fix). An
+ *   English article switches. Text in a script the table has no trigrams for
+ *   (Cyrillic, Greek) is no evidence and keeps the context.
  * - **names**: capitalised words that don't start a sentence, and words with
  *   inner capitals (MiMo, iPhone, NASA), are names or products and carry no
  *   evidence. Neither does a fragment made only of them.
@@ -104,7 +104,10 @@ class LanguageRoute internal constructor(
      * so far, [home] its prior. Always a language: [ctx] when nothing is
      * clear.
      */
-    fun fragmentLanguage(text: String, ctx: String, home: String): String {
+    fun fragmentLanguage(text: String, ctx: String, home: String): String =
+        fragmentLanguage(text, ctx, home) { evidenceWords(text) }
+
+    private fun fragmentLanguage(text: String, ctx: String, home: String, evidence: () -> Words): String {
         val script = detector.script(text) ?: return ctx
         if (script == LangDetector.HAN) {
             // A short kana-free Han run reads as whichever of ja/zh is the
@@ -115,7 +118,7 @@ class LanguageRoute internal constructor(
         if (script != LangDetector.LATIN) return script
         if (text.none(::isLatin)) return ctx // Cyrillic, Greek: no trigram evidence
 
-        val words = evidenceWords(text)
+        val words = evidence()
         if (words.kept.isEmpty()) return ctx // names only: no evidence either way
         val langs = detector.langs
         val ref = if (ctx in langs) ctx else SCORED_STAND_IN[ctx] ?: if (home in langs) home else "en"
@@ -131,6 +134,43 @@ class LanguageRoute internal constructor(
     }
 
     /**
+     * How many letters of [text] are evidence that it is in [language]: names
+     * and products don't count, and German's capitalised nouns do, as in
+     * [fragmentLanguage]'s own test. Who speaks a request asks it (#319); the
+     * reader's per-segment choice doesn't.
+     */
+    fun evidenceLetters(text: String, language: String): Int = evidenceWords(text).lettersFor(language)
+
+    /** [utteranceLanguage] and the [evidenceLetters] for it, from one pass over [text]. */
+    fun judge(text: String, prior: String): Judged {
+        val words = evidenceWords(text)
+        val language = fragmentLanguage(text, prior, prior) { words }
+        return Judged(language, words.lettersFor(language))
+    }
+
+    data class Judged(val language: String, val evidenceLetters: Int)
+
+    /**
+     * Which of [candidates] Latin-letter [text] is most probably in, for text
+     * nothing else settles (#319, Max 2026-12-02); null when it's a tie, as a
+     * lone name or a word or two usually is (the detector's own margins).
+     * A language the table doesn't score (Japanese) is the answer only when
+     * it is the only one: ABC text never goes to a Japanese voice when there's
+     * an English one. Dutch is weighed as its stand-in German, so those two tie.
+     */
+    fun mostProbable(text: String, candidates: Set<String>): String? {
+        val scored = candidates.filter { it in detector.langs || it in SCORED_STAND_IN }
+        if (scored.size < 2) return scored.firstOrNull() ?: candidates.singleOrNull()
+        val words = evidenceWords(text).kept
+        if (words.isEmpty()) return null
+        val costs = costsByLang(words.joinToString(" "))
+        if (costs.nTri < LangDetector.MIN_TRIGRAMS) return null
+        val ranked = scored.map { it to costs.cost(SCORED_STAND_IN[it] ?: it) }.sortedBy { it.second }
+        val margin = (ranked[1].second - ranked[0].second).toDouble() / costs.nTri
+        return ranked[0].first.takeIf { margin >= LangDetector.requiredMargin(costs.nTri) }
+    }
+
+    /**
      * The running language of one utterance read fragment by fragment: each
      * fragment's language becomes the next one's prior. The CLI's form, used
      * only by the eval (LangRouteEvalTest); the Narrator judges each segment
@@ -143,7 +183,9 @@ class LanguageRoute internal constructor(
         fun next(text: String): String = fragmentLanguage(text, ctx, home).also { ctx = it }
     }
 
-    private class Words(val kept: List<String>, val nouns: List<String>)
+    private class Words(val kept: List<String>, val nouns: List<String>) {
+        fun lettersFor(language: String): Int = (if (language == "de") nouns else kept).sumOf { it.length }
+    }
 
     /**
      * The letter runs of [text] (the words the trigram stage sees): `kept`
@@ -237,8 +279,9 @@ class LanguageRoute internal constructor(
         /**
          * A Latin-script language the trigram table lacks → the scored
          * language Latin text under it is weighed against (#311 M1). Dutch
-         * text scores closest to German, so a switch away needs text clearly
-         * in a third language (an English article does; Dutch never does).
+         * text mostly scores closest to German, so a switch away needs text clearly
+         * in a third language: an English article is, and so, wrongly, are 2 to
+         * 5% of Dutch sentences (#319; #100 is the fix).
          */
         private val SCORED_STAND_IN = mapOf("nl" to "de")
         private val WORD = Regex("\\p{L}+")

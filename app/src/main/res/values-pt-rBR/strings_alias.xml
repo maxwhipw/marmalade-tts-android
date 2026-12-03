@@ -6,6 +6,7 @@
     <string name="alias_empty_title">Nenhum apelido ainda</string>
     <string name="alias_empty_body">Apelidos guardam voz + velocidade + efeito sob um nome como \"narrador\" ou \"dramático\". Toque em + para criar um.</string>
     <string name="alias_primary_pill">PRINCIPAL</string>
+    <string name="alias_primary_pill_language">PRINCIPAL · %1$s</string>
     <string name="alias_chip_cloud">Nuvem</string>
     <string name="alias_chip_on_device">No dispositivo</string>
     <string name="alias_speed_chip">%1$.2f×</string>
@@ -17,6 +18,7 @@
     <string name="alias_routed_apps_with_unrouted">Apps direcionados: %1$s, além de todos os apps sem direcionamento</string>
     <string name="alias_routed_apps">Apps direcionados: %1$s</string>
     <string name="alias_all_unrouted_apps">Todos os apps sem direcionamento</string>
+    <string name="alias_language_in_unrouted_apps">%1$s em todos os apps sem direcionamento</string>
     <string name="alias_plus_all_unrouted">+ todos sem direcionamento</string>
     <string name="alias_choose_apps_for">Escolher apps para %1$s</string>
     <plurals name="alias_app_count">
@@ -54,13 +56,14 @@
     <string name="alias_sentence_pause_long">Longa</string>
     <string name="alias_effect_label">Efeito</string>
     <string name="alias_pick_effect">Escolher efeito</string>
-    <string name="alias_make_primary">Tornar principal</string>
+    <string name="alias_primary_for">Principal para %1$s</string>
+    <string name="alias_primary_locked">Torne outro apelido principal</string>
     <string name="alias_save">Salvar</string>
 
     <!-- Alternativa offline -->
     <string name="alias_no_fallback_candidates">Nenhum apelido no dispositivo para usar como alternativa.</string>
     <string name="alias_offline_fallback">Alternativa offline</string>
-    <string name="alias_fallback_none">Nenhuma</string>
+    <string name="alias_fallback_automatic">Automática</string>
 
     <!-- Idioma de fonemização -->
     <string name="alias_phonemization_language">Idioma de fonemização</string>
