@@ -320,7 +320,8 @@ When investigating **{concern}**, start at **{files}**:
   reads over a playing article (which resumes after it) and **replaces an
   article the user paused** (the Narrator decides — plan §2.8)
 - Order of the canonical chain: emoji-detect → preprocess →
-  strip-emoji → engine synth → ProsodyApplier → EffectChain → **watermark**
+  strip-emoji → skip what the voice can't read (#295, "Readable text" under
+  Preprocessing) → engine synth → ProsodyApplier → EffectChain → **watermark**
   (for the Narrator's audio the EffectChain step runs on the playback side —
   see "effect chain at PLAYBACK" under Known quirks — and the watermark after
   it, in the writer)
@@ -875,6 +876,27 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     same and no spoken warning (Max: no doubled speech). Not while the
     intro is due. Strings DRAFT, all 8 locales
     (`strings_alias_fell_back_notice.xml`).
+  - **"Marmalade TTS couldn't read some text" (#295, Max 2026-12-02)**: a
+    request whose text had letters and whose voice (the one that finally
+    spoke) could read none (`PreparedText.unread`). Silent, own id
+    (`UNREAD_ID` = 295), own six hours whichever language
+    (`files/unread-text-notice-at.txt`, written *before* posting, and nothing
+    posts if it can't be: TalkBack may read the notification through this
+    engine, and in a language the voice can't read that could go round for
+    ever). Order in `decide`: the intro, "has no voice", this, then "is
+    speaking for", which a request nobody could read never posts or uses up.
+    Never for partly skipped, blank, emoji-only or punctuation-only text, nor
+    in-app speech. The language is the text's (`lang/UnreadLanguage.kt`, null
+    unless the text settles it; not `LangDetector.script`, which answers "hi"
+    for Marathi), never the request's. `unreadAbout`: no voice in this
+    flavour's `EngineCatalog.visibleTo` (hidden languages included) →
+    "isn't supported yet"; one it lists → the download offer, whose tap shows
+    that engine on the Engines tab; unclear, or a voice for it installed →
+    the plain text; the other taps open the app. Not posted while
+    engine-missing (235) offers the same download or did within its own 6 h
+    (`FirstVoiceNotification.offers`; its extras carry the engine). Fresh
+    installs get it, the offer too: `OFFER_DOWNLOAD_ON_FRESH_INSTALLS`, asked
+    of Max. Strings DRAFT, English only (`strings_unread_notice.xml`).
   - **"Screen reader on"** = `ScreenReaderGrace.screenReaderOn` (touch
     exploration, or an enabled `FEEDBACK_SPOKEN` accessibility service),
     the grace period's own test.
@@ -2344,7 +2366,7 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   `Narrator.newLoopDispatcher()`, logcat tag `Narrator`) over
   `service/NarratorResolver.kt` (voice once per session: alias / installed /
   explicit / language-aware share, the no-alias fallback, rules, cloud flag;
-  `NarratorPreparer` = rules → emoji strip → per-segment language; the
+  `NarratorPreparer` = per-segment language → `Preprocessor.prepare`; the
   phonemizer language it also resolves is vestigial since #235),
   `service/NarratorPorts.kt` (`ServiceHost` = "service is foreground now",
   `AudioFocusPort` = one `AudioFocusRequest` per hold, `NarratorStats` = TTFA
@@ -2919,6 +2941,45 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   `lang/ChineseNumbers.isChinese` (Han, no kana, at least as many Han
   characters as other-script words) tells Chinese text apart. Pocket's
   language engines drop a bare "<" or ">".
+- **Readable text (#295, Max 2026-12-02; `preprocessing/ReadableText.kt`).**
+  Every path that speaks gets its text from `Preprocessor.prepare(raw, rules,
+  engine, voiceId)` → `PreparedText`: rules, emoji strip, then what the voice
+  can't read skipped. Callers: `MarmaladeTtsService.textFor` (streaming,
+  batched, offline fallback: each for the voice that finally speaks, after
+  every reroute) and `NarratorPreparer`. Never call `Preprocessor.apply`
+  straight from a synthesis path.
+  - `ReadableText.scriptsOf(engine, voiceId)` is the one table, from each
+    engine's text front end (tokenizer pieces checked 2026-12-02): English,
+    small Pocket and Kyutai's languages Latin; Japanese kana + Han + Latin
+    and the one Greek letter its tokenizer has, α ("プラスα"); Hindi
+    Devanagari + Latin (spelled out as Hindi letter names); Chaowen Han +
+    Latin (Mandarin letter names); the Ukrainian pack Cyrillic only. Null =
+    nothing skipped: cloud voices and the screen-reader grace engines
+    (espeak reads many scripts). **A new engine or language needs its row.**
+    English's tokenizer does hold some Greek, Cyrillic, Hebrew, Arabic,
+    Devanagari and Thai letters, but the model speaks only English, and the
+    rest are raw bytes it voices as noise.
+  - Each run of letters of another script, marks and joiners with it, is one
+    gap that `tidy` closes (empty brackets, doubled commas, 。 and । as ".").
+    Text with nothing to skip is untouched. Digits of any script become ASCII
+    *before* the rules (no tokenizer has pieces for the others).
+  - No letter or number left → empty text → `start()` + `done()`, no audio,
+    no error (an `error()` makes TalkBack drop the item's later parts, #295's
+    6a test). So "…", "—" or "★" alone never reach a model; a lone symbol an
+    engine has a word for ("%", "+") does, as before. A word only a rule
+    wrote ("&" → "and" between two skipped words) doesn't count.
+  - A voice that can't speak here (`emptyVoiceOf`) never turns text into
+    silence: its engine still fails, so the offline fallback gets its turn.
+  - Nothing maps back to the source text: system TTS sends no `rangeStart`,
+    and the reader highlights whole blocks by index, so a skipped run can't
+    shift a highlight. If word ranges are ever added, they need an offset map
+    through the rules too, not only through this.
+  - Logs: `Preprocessor: skipped text <voice> can't read: DEVANAGARI×12
+    nothingLeft=true`, never the text; `onSynthesizeText`'s line ends with
+    the request's `lang=`, which says nothing sure about the text (Android
+    fills in the default language when an app's `setLanguage` was refused).
+  - `TextToSpeech.LANG_NOT_SUPPORTED` is -2, as is `STOPPED`: passing it to
+    `callback.error` ends the utterance without telling the client.
 - `preprocessing/EmojiProsody.kt` — detects emoji → emotion mapping
 - `preprocessing/ProsodyApplier.kt` — applies emotion to engine
   params (speed, energy)
