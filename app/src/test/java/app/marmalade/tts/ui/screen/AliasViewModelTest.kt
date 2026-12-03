@@ -578,18 +578,24 @@ class AliasViewModelTest {
         assertEquals(mapOf("de" to "id-thorsten", "en" to "id-narrator"), settings.pointers.value.byLanguage)
     }
 
-    /** With no on-device alias to take over, the cloud primary keeps its place. */
+    /** A cloud primary can be turned off unless nothing else on the phone can speak (review M2). */
     @Test
-    fun aCloudPrimaryNobodyCanReplace_isLocked_andTurningItOffDoesNothing() = runTest {
-        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = true)
-        settings.setOldPrimary("id-sky")
-        val vm = newViewModel(aliases = listOf(cloudAlias), settings = settings)
-        vm.aliases.first { it.isNotEmpty() }
-        vm.openEditor(cloudAlias)
-
-        assertEquals(listOf(PrimarySwitch("en", on = true, locked = true)), vm.editorVoice.first { it.primarySwitches.isNotEmpty() }.primarySwitches)
-        vm.setPrimary("id-sky", "en", on = false)
-        assertEquals("id-sky", vm.primaries.first { it.byLanguage.isNotEmpty() }.byLanguage["en"]?.id)
+    fun aCloudPrimary_isLockedOnlyWhenNothingElseCanSpeak() = runTest {
+        for (nothingElse in listOf(true, false)) {
+            val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = true)
+            settings.setOldPrimary("id-sky")
+            val vm = newViewModel(
+                aliases = listOf(cloudAlias),
+                settings = settings,
+                emptyVoiceCheck = { if (nothingElse && !it.startsWith(CLOUD_VOICE.engine)) EmptyVoice.NoVoice else null },
+            )
+            vm.aliases.first { it.isNotEmpty() }
+            vm.openEditor(cloudAlias)
+            val switches = vm.editorVoice.first { it.primarySwitches.isNotEmpty() }.primarySwitches
+            assertEquals(listOf(PrimarySwitch("en", on = true, locked = nothingElse)), switches)
+            vm.setPrimary("id-sky", "en", on = false)
+            assertEquals(if (nothingElse) "id-sky" else null, vm.primaries.first { (it.byLanguage["en"] != null) == nothingElse && it.ordered.isNotEmpty() }.byLanguage["en"]?.id)
+        }
     }
 
     @Test

@@ -113,6 +113,21 @@ class SettingsRepositoryTest {
 
         repo.updatePrimaryPointers { PrimaryPointers(emptyMap()) }
         assertEquals("written and empty is not unset", PrimaryPointers(emptyMap()), repo.primaryPointers.first())
+
+        val off = PrimaryPointers(mapOf("en" to "alba", "de" to "thorsten"), turnedOff = mapOf("de" to "alloy"))
+        repo.updatePrimaryPointers { off }
+        assertEquals(off, repo.primaryPointers.first())
+    }
+
+    /** [PrimaryAliasRepository.settle] asks for "Languages you speak" inside its edit, on a store nothing has read yet. */
+    @Test
+    fun updatePrimaryPointers_canReadTheSameStore() = runTest {
+        val repo = newRepo()
+        repo.updatePrimaryPointers { stored ->
+            assertEquals(repo.userLanguageChoices.first(), repo.userLanguageChoices.first())
+            stored.copy(byLanguage = mapOf("en" to "alba"))
+        }
+        assertEquals(mapOf("en" to "alba"), repo.primaryPointers.first().byLanguage)
     }
 
     // -- reader display settings ---------------------------------------------

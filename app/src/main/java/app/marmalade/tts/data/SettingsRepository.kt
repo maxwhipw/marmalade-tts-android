@@ -145,16 +145,23 @@ open class SettingsRepository internal constructor(
     /** Change the stored primaries in one edit; writing them removes the single one of older versions. */
     open suspend fun updatePrimaryPointers(change: suspend (PrimaryPointers) -> PrimaryPointers) {
         dataStore.edit { prefs ->
+            val changed = change(pointersIn(prefs))
             prefs[KEY_PRIMARY_ALIAS_IDS] =
-                change(pointersIn(prefs)).byLanguage.orEmpty().mapTo(HashSet()) { (language, id) -> "$language=$id" }
+                changed.byLanguage.orEmpty().mapTo(HashSet()) { (language, id) -> "$language=$id" } +
+                changed.turnedOff.map { (language, id) -> "$language=$TURNED_OFF$id" }
             prefs.remove(KEY_PRIMARY_ALIAS_ID)
         }
     }
 
-    private fun pointersIn(prefs: Preferences) = PrimaryPointers(
-        byLanguage = prefs[KEY_PRIMARY_ALIAS_IDS]?.associate { it.substringBefore('=') to it.substringAfter('=') },
-        legacyId = prefs[KEY_PRIMARY_ALIAS_ID],
-    )
+    private fun pointersIn(prefs: Preferences): PrimaryPointers {
+        val stored = prefs[KEY_PRIMARY_ALIAS_IDS]?.map { it.substringBefore('=') to it.substringAfter('=') }
+        val (off, on) = stored.orEmpty().partition { (_, id) -> id.startsWith(TURNED_OFF) }
+        return PrimaryPointers(
+            byLanguage = stored?.let { on.toMap() },
+            legacyId = prefs[KEY_PRIMARY_ALIAS_ID],
+            turnedOff = off.associate { (language, id) -> language to id.removePrefix(TURNED_OFF) },
+        )
+    }
 
     /**
      * Emits the persisted theme preset name (one of [ThemePreset.name]),
@@ -847,6 +854,9 @@ open class SettingsRepository internal constructor(
 
         // One primary alias per language (#319), as "<language>=<alias id>".
         private val KEY_PRIMARY_ALIAS_IDS = stringSetPreferencesKey("primary_alias_ids")
+
+        /** Before an alias id in it: the cloud alias the user turned off for that language ([PrimaryPointers.turnedOff]). */
+        private const val TURNED_OFF = "!"
 
         // The single primary of 1.3.x and of 1.4.0 test builds before #319
         // (a VoiceAlias.id since db v10): read until the key above is written.

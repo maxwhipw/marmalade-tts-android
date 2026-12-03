@@ -10,10 +10,13 @@ import app.marmalade.tts.install.VoicePackCatalog
  *   [PrimaryAliases.settled] wrote it; null until something did.
  * @property legacyId   the one primary of 1.3.x and of 1.4.0 test builds
  *   before #319 (`primary_alias_id`); gone once [byLanguage] is written.
+ * @property turnedOff  language → the cloud alias the user turned off as its
+ *   primary: no cloud alias becomes a primary by itself again.
  */
 data class PrimaryPointers(
     val byLanguage: Map<String, String>? = null,
     val legacyId: String? = null,
+    val turnedOff: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -50,12 +53,8 @@ data class PrimaryAliases(
     /** The languages [aliasId] is the primary of, sorted. */
     fun languagesOf(aliasId: String): List<String> = byLanguage.filterValues { it.id == aliasId }.keys.sorted()
 
-    /** Who becomes [language]'s primary when its own steps down: the first other working on-device alias that speaks it. */
-    fun successorOf(language: String, languageOf: (VoiceAlias) -> String?, works: (VoiceAlias) -> Boolean): VoiceAlias? =
-        ordered.firstOrNull { it.id != byLanguage[language]?.id && !isCloud(it) && languageOf(it) == language && works(it) }
-
     /** The primaries' ids. */
-    val ids: Set<String> get() = byLanguage.values.mapTo(HashSet()) { it.id }
+    val ids: Set<String> = byLanguage.values.mapTo(HashSet()) { it.id }
 
     companion object {
         val NONE = PrimaryAliases(emptyMap(), emptyMap(), emptyList(), "en")
@@ -86,7 +85,10 @@ data class PrimaryAliases(
                 val pointed = stored[language]
                 // Never a cloud voice by itself: only the user's own pointer
                 // sends text to a provider (Max 2026-09-28).
-                val own = onDevice.filter { languageOf(it) == language }
+                // A grace user's Siwis alias that is another language's primary isn't French's too.
+                val own = onDevice.filter { alias ->
+                    languageOf(alias) == language && (alias.voiceId != ScreenReaderGrace.SIWIS || stored.values.none { it.id == alias.id })
+                }
                 val next = if (pointed != null && works(pointed)) null else own.firstOrNull(works)
                 if (next != null && pointed != null) replaced[language] = pointed
                 (next ?: pointed ?: own.firstOrNull())?.let { byLanguage[language] = it }
@@ -108,7 +110,9 @@ data class PrimaryAliases(
             userLanguages: suspend () -> Set<String>,
         ): PrimaryPointers {
             val stored = validPointers(pointers, now.ordered, now.home, languageOf, userLanguages).mapValues { it.value.id }
-            return PrimaryPointers(now.byLanguage.filterValues(works).mapValues { it.value.id } + stored)
+            val byLanguage = now.byLanguage.filterValues(works).mapValues { it.value.id } + stored
+            val turnedOff = pointers.turnedOff.filterValues { id -> now.ordered.any { it.id == id } }
+            return PrimaryPointers(byLanguage, turnedOff = turnedOff)
         }
 
         /**
@@ -117,7 +121,7 @@ data class PrimaryAliases(
          * pointer). Before #319's key was written: the old single primary, an
          * on-device one for its own language, a multilingual cloud one for all
          * of the user's. With nothing stored and no on-device alias at all, a
-         * cloud alias is taken the same way: there is nobody else.
+         * cloud alias is taken the same way, unless the user turned one off.
          */
         private suspend fun validPointers(
             pointers: PrimaryPointers,
@@ -128,15 +132,23 @@ data class PrimaryAliases(
         ): Map<String, VoiceAlias> {
             val byId = aliases.associateBy { it.id }
             val held = pointers.byLanguage.orEmpty().mapNotNull { (language, id) ->
-                byId[id]?.takeIf { alias -> languageOf(alias).let { it == null || it == language } }?.let { language to it }
+                byId[id]?.takeIf { alias -> languageOf(alias).let { it == null || it == language } || isSiwisOf(alias, language) }?.let { language to it }
             }.toMap()
             if (held.isNotEmpty()) return held
             val single = byId[pointers.legacyId.takeIf { pointers.byLanguage == null }]
-                ?: aliases.firstOrNull().takeIf { aliases.all(::isCloud) }
+                ?: aliases.firstOrNull().takeIf { aliases.all(::isCloud) && pointers.turnedOff.values.none { it in byId } }
                 ?: return emptyMap()
             val languages = languageOf(single)?.let(::setOf) ?: userLanguages().ifEmpty { setOf(home) }
             return languages.associateWith { single }
         }
+
+        /**
+         * A screen-reader grace user's alias that start-up moved from a Kokoro
+         * voice of [language] to Siwis, who reads it: still that language's
+         * primary (its pointer was written before the move).
+         */
+        private fun isSiwisOf(alias: VoiceAlias, language: String) =
+            alias.voiceId == ScreenReaderGrace.SIWIS && language in ScreenReaderGrace.SIWIS_LANGUAGES
 
         /**
          * The language (ISO-639-1) of on-device voice [voiceId] (a live id,

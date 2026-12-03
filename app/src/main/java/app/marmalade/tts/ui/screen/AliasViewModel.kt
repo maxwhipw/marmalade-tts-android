@@ -798,7 +798,7 @@ class AliasViewModel @Inject constructor(
 
     /**
      * The editor's "Primary for [language]" switch: on makes [id] that
-     * language's primary, off hands it to the next alias
+     * language's primary, off makes a cloud alias step down
      * ([PrimaryAliasRepository.release]). It applies at once while the rest
      * of the editor waits for Save, as "Make primary" did. The apps routed to
      * the alias stay routed to it: being a primary is per language, a route
@@ -828,7 +828,7 @@ class AliasViewModel @Inject constructor(
         if (editor.isNew || saved.voiceId != editor.voiceId || !canBePrimary(saved)) return emptyList()
         return primaryAliases.offeredLanguages(saved, primaries).map { language ->
             val on = primaries.byLanguage[language]?.id == saved.id
-            PrimarySwitch(language, on, locked = on && !primaryAliases.canTurnOff(saved, language, primaries))
+            PrimarySwitch(language, on, locked = on && !primaryAliases.canTurnOff(saved))
         }
     }
 

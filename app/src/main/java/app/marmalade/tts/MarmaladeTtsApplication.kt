@@ -276,6 +276,9 @@ class MarmaladeTtsApplication : Application() {
             // default voice move there, before the retirements below would
             // move them to Pocket. The moves are recorded for the voices-changed
             // card; the 1.4.0 upgrade flow clears that record (#268).
+            // Before they move: an alias on an English Kokoro voice is English's
+            // primary, which its new voice, French Siwis, no longer says (#319).
+            if (grace.moves.isNotEmpty()) primaryAliases.get().settle()
             migrateRetiredVoices(grace.moves, aliasDao.get(), dao, prefs)
             // Retired voices (issue #19: Pocket's `marius`; #160, #171: the
             // unconsented ones and Kokoro) move onto their replacement on every

@@ -2,6 +2,7 @@ package app.marmalade.tts.data
 
 import app.marmalade.tts.data.db.AppAliasMapping
 import app.marmalade.tts.data.db.VoiceAlias
+import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.ui.screen.FakeAliasDao
 import app.marmalade.tts.ui.screen.FakeAppAliasMappingDao
 import app.marmalade.tts.ui.screen.FakeDao
@@ -26,6 +27,8 @@ class PrimaryAliasesTest {
     private val settings = FakeSettings(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
     private val mappings = FakeAppAliasMappingDao()
     private var working: (String) -> Boolean = { true }
+    private var live: (String) -> String = { it }
+    private var voices: List<VoiceMeta> = emptyList()
 
     // -- Migration: one primary for everything, from 1.3.x or an earlier 1.4.0 ----
 
@@ -130,11 +133,104 @@ class PrimaryAliasesTest {
         assertEquals(mapOf("de" to "alloy", "en" to "alba"), repo.ids())
         assertEquals(setOf("de", "en"), repo.offeredLanguages(alloy, repo.now()))
 
-        assertTrue(repo.canTurnOff(alloy, "de", repo.now()))
-        assertFalse("an on-device primary can't be turned off", repo.canTurnOff(alba, "en", repo.now()))
+        assertTrue(repo.canTurnOff(alloy))
+        assertFalse("an on-device primary can't be turned off", repo.canTurnOff(alba))
         assertTrue(repo.release("de"))
         assertEquals(mapOf("de" to "thorsten", "en" to "alba"), repo.ids())
-        assertFalse("nobody else speaks English", repo.release("en"))
+    }
+
+    /**
+     * Review M2: an on-device primary can't be turned off, a cloud one can,
+     * and then stays off: German has no primary, however often the state is
+     * settled, until an on-device alias speaks it or the user turns it on.
+     */
+    @Test
+    fun `a cloud primary turned off stays off`() = runTest {
+        for (others in listOf(arrayOf(alba, alloy), arrayOf(alloy))) {
+            settings.pointers.value = PrimaryPointers()
+            voices = PocketVoiceCatalog.voices
+            val repo = repo(*others)
+            repo.make("alloy", "de")
+            assertTrue(repo.canTurnOff(alloy))
+            assertTrue(repo.release("de"))
+            repeat(3) {
+                assertEquals(null, repo.ids()["de"])
+                repo.settle()
+            }
+            // An on-device alias takes the place, and its end doesn't bring the cloud back.
+            val german = repo(*others, thorsten)
+            german.settle()
+            assertEquals("thorsten", german.ids()["de"])
+            repo.settle()
+            assertEquals(null, repo.ids()["de"])
+            repo.make("alloy", "de")
+            assertEquals("alloy", repo.ids()["de"])
+        }
+    }
+
+    /** The last one, with only an installed voice beside it: off, and no cloud alias takes over by itself. */
+    @Test
+    fun `turning off the only cloud primary leaves none`() = runTest {
+        voices = PocketVoiceCatalog.voices
+        val repo = repo(alloy, sky)
+        repo.settle()
+        assertEquals(setOf("en"), repo.ids().keys)
+        assertTrue(repo.release("en"))
+        repo.settle()
+        assertEquals(emptyMap<String, String>(), repo.ids())
+    }
+
+    @Test
+    fun `a cloud primary can't be turned off when nothing else on the phone can speak`() = runTest {
+        val repo = repo(alloy)
+        assertFalse(repo.canTurnOff(alloy))
+        assertFalse(repo.release("en"))
+        assertEquals("alloy", repo.ids()["en"])
+    }
+
+    /**
+     * Review M3: a screen-reader grace user's Kokoro alias speaks as Siwis,
+     * who is French, but was an English voice. It is English's primary: at
+     * once, after start-up moved its voice to Siwis, and after a download
+     * let it speak as a Pocket voice.
+     */
+    @Test
+    fun `a grace user's English Kokoro primary stays English's`() = runTest {
+        val bella = "${KokoroDirectVoiceCatalog.ENGINE}:af_bella"
+        val kokoro = alias("kokoro", bella)
+        val kitten = alias("kitten", KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
+        live = { if (it == bella) ScreenReaderGrace.SIWIS else it }
+        settings.setOldPrimary("kokoro")
+        val before = repo(kitten, kokoro)
+        assertEquals(mapOf("en" to "kokoro"), before.ids())
+        before.settle()
+
+        val moved = repo(kitten, kokoro.copy(voiceId = ScreenReaderGrace.SIWIS))
+        assertEquals(mapOf("en" to "kokoro"), moved.ids())
+        moved.settle()
+        assertEquals(mapOf("en" to "kokoro"), settings.pointers.value.byLanguage)
+
+        // Pocket English arrives.
+        for (now in listOf(kokoro, alias("kokoro", PocketVoiceCatalog.voiceId("kathleen")))) {
+            live = { if (it == bella) PocketVoiceCatalog.voiceId("kathleen") else it }
+            val later = repo(alba, kitten, now)
+            later.settle()
+            assertEquals("kokoro", later.ids()["en"])
+        }
+    }
+
+    /** Review L4: a save and its switch landing while settle() works must not be judged by the list from before. */
+    @Test
+    fun `settle doesn't drop a choice made at the same moment`() = runTest {
+        val dao = FakeAliasDao(listOf(alba))
+        val repo = fakePrimaryAliases(settings, dao, mappings, FakeDao(emptyList()))
+        repo.settle()
+        settings.beforeEdit = {
+            dao.upsert(ramone)
+            repo.make("ramone", "en")
+        }
+        repo.settle()
+        assertEquals(mapOf("en" to "ramone"), settings.pointers.value.byLanguage)
     }
 
     @Test
@@ -158,8 +254,8 @@ class PrimaryAliasesTest {
     private suspend fun PrimaryAliasRepository.ids() = now().byLanguage.mapValues { it.value.id }
 
     private fun repo(vararg aliases: VoiceAlias, home: String = "en", spoken: Set<String> = emptySet()) = fakePrimaryAliases(
-        settings, FakeAliasDao(aliases.toList()), mappings, FakeDao(emptyList()),
-        works = { working(it) }, spokenByUser = spoken, home = { home },
+        settings, FakeAliasDao(aliases.toList()), mappings, FakeDao(voices),
+        works = { working(it) }, spokenByUser = spoken, home = { home }, live = { live(it) },
     )
 
     private fun alias(id: String, voiceId: String) = VoiceAlias(

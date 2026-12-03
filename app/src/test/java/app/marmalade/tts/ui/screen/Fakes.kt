@@ -203,7 +203,11 @@ internal class FakeSettings(
     // The primary pointers (#319), in memory. Fresh fixtures have none.
     val pointers = MutableStateFlow(PrimaryPointers())
     override val primaryPointers: Flow<PrimaryPointers> = pointers
+    /** Runs before the next edit of the pointers, as a save racing it would. */
+    var beforeEdit: (suspend () -> Unit)? = null
+
     override suspend fun updatePrimaryPointers(change: suspend (PrimaryPointers) -> PrimaryPointers) {
+        beforeEdit?.also { beforeEdit = null }?.invoke()
         pointers.value = change(pointers.value)
     }
 
@@ -546,6 +550,7 @@ internal fun fakePrimaryAliases(
     works: (String) -> Boolean = { true },
     spokenByUser: Set<String> = emptySet(),
     home: () -> String = { "en" },
+    live: (String) -> String = { it },
 ) = PrimaryAliasRepository(
-    settings, aliasDao, mappingDao, voiceDao, signal, works, live = { it }, home = home, spokenByUser = { spokenByUser },
+    settings, aliasDao, mappingDao, voiceDao, signal, works, live = live, home = home, spokenByUser = { spokenByUser },
 )
