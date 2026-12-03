@@ -1,7 +1,5 @@
 package app.marmalade.tts.service
 
-import app.marmalade.tts.data.db.AppAliasMapping
-import app.marmalade.tts.data.db.AppAliasMappingDao
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.ui.screen.fakePrimaryAliases
@@ -33,7 +31,6 @@ class TtsRouterTest {
         )
 
     private fun routerWith(vararg aliases: VoiceAlias) = TtsRouter(
-        mappingDao = NoMappings,
         aliasDao = MapAliasDao(aliases.toList()),
         primaryAliases = fakePrimaryAliases(settings, MapAliasDao(aliases.toList())),
     )
@@ -46,8 +43,8 @@ class TtsRouterTest {
         val router = routerWith(kathleen, fr)
         settings.setOldPrimary(kathleen.id)
 
-        assertEquals(fr, router.resolveAlias(callerPackage = null, aliasId = fr.id))
-        assertEquals(kathleen, router.resolveAlias(callerPackage = null))
+        assertEquals(fr, router.resolveAlias(fr.id))
+        assertEquals(kathleen, router.resolveAlias(null))
     }
 
     /** Deleted mid-article: read on in the primary rather than fail. */
@@ -56,7 +53,7 @@ class TtsRouterTest {
         val router = routerWith(kathleen)
         settings.setOldPrimary(kathleen.id)
 
-        assertEquals(kathleen, router.resolveAlias(callerPackage = null, aliasId = "uuid-deleted"))
+        assertEquals(kathleen, router.resolveAlias("uuid-deleted"))
     }
 
     private class MapAliasDao(private val rows: List<VoiceAlias>) : VoiceAliasDao {
@@ -67,14 +64,5 @@ class TtsRouterTest {
         override suspend fun delete(id: String) = Unit
         override suspend fun repointEngine(fromEngine: String, toEngine: String) = Unit
         override suspend fun repointVoice(fromVoiceId: String, toVoiceId: String, toEngine: String) = Unit
-    }
-
-    private object NoMappings : AppAliasMappingDao {
-        override fun getAll(): Flow<List<AppAliasMapping>> = flowOf(emptyList())
-        override suspend fun findByPackage(packageName: String) = null
-        override suspend fun upsert(mapping: AppAliasMapping) = Unit
-        override suspend fun delete(packageName: String) = Unit
-        override suspend fun releaseAppsRoutedTo(aliasName: String) = Unit
-        override suspend fun deleteOrphans() = Unit
     }
 }

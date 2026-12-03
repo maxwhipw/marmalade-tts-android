@@ -11,8 +11,8 @@ import kotlinx.coroutines.flow.Flow
  *
  * Mirrors [VoiceAliasDao]'s split between Flow-based observation and
  * suspend single-row lookup. The mapping list is observed by the
- * per-app voices screen; the suspend `findByPackage` is used on the
- * synthesis path (one-shot lookup in [app.marmalade.tts.service.TtsRouter]).
+ * per-app voices screen and by system TTS
+ * ([app.marmalade.tts.data.PrimaryAliasRepository.stored]).
  *
  * Upserts use `OnConflictStrategy.REPLACE` so editing a mapping is just
  * an `upsert(mapping.copy(...))` with the same package name as PK.

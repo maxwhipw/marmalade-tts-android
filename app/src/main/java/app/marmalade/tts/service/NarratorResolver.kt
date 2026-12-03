@@ -81,7 +81,7 @@ class NarratorResolver internal constructor(
         engines: EngineRegistry,
         samples: VoiceSamples,
     ) : this(
-        aliasFor = { id -> router.resolveAlias(callerPackage = null, aliasId = id) },
+        aliasFor = { id -> router.resolveAlias(id) },
         blocksFor = effects::blocksFor,
         shareChoice = { text -> languageVoices.select(text, subject = "share", logTag = SHARE_VOICE_TAG) },
         rulesFor = { engine -> settings.enabledRules(engine).first() },
