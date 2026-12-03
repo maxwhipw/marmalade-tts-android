@@ -2,7 +2,6 @@ package app.marmalade.tts.data
 
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.engine.pocket.PocketVoiceLatentsData
-import app.marmalade.tts.install.SpeedTier
 
 /**
  * Small Pocket (#219): one of Kyutai's small English Pocket models (pocket-tts
@@ -32,8 +31,8 @@ object SmallPocket {
      * One size's download. [file] goes up on the engines release
      * [app.marmalade.tts.install.PocketBundleReleases.TAG] with the other
      * Pocket bundles; **not uploaded**, so the download 404s until Max says
-     * yes. [speedTier] follows #174's Pixel 6a render RTF (app threads,
-     * 64-bit): 18M 0.28, 7M 0.20, 2M 0.10 (Kitten 0.15, Pocket 0.48).
+     * yes. #174's Pixel 6a render RTF (app threads, 64-bit): 18M 0.28,
+     * 7M 0.20, 2M 0.10 (Kitten 0.15, Pocket 0.48).
      */
     data class Size(
         val key: String,
@@ -42,7 +41,6 @@ object SmallPocket {
         val sha256: String,
         val sizeBytes: Long,
         val installedSizeBytes: Long,
-        val speedTier: SpeedTier,
     )
 
     /** From build_small_bundles.py's sizes.json (2026-11-16 build, staged, not uploaded). */
@@ -50,17 +48,14 @@ object SmallPocket {
         Size(
             "18m", "18M", "pocket-tts-en-small-18m-v2026_11.tar.gz",
             "e0803d58e0030d14681565560021d872a9ec625ca0cacb179cf81203c7f51b61", 30_351_530L, 36_769_626L,
-            SpeedTier.FAST,
         ),
         Size(
             "7m", "7M", "pocket-tts-en-small-7m-v2026_11.tar.gz",
             "a6aaed05f5e3772529e67f193fcf41321751b2f69726e6c85b378d6a9343b553", 25_722_498L, 29_294_514L,
-            SpeedTier.FASTEST,
         ),
         Size(
             "2m", "2M", "pocket-tts-en-small-2m-v2026_11.tar.gz",
             "84e59ed75a54ff44b4a91e914f6b1c092f1fee6f20d2665710cfcba44b3cd998", 7_313_822L, 8_926_402L,
-            SpeedTier.FASTEST,
         ),
     ).associateBy { it.key }
 

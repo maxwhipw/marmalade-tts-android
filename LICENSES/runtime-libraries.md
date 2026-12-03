@@ -172,7 +172,9 @@ Database**, so those tables are compiled into `libespeak-ng.so` too.
   unchanged;
   `volume_up` (the Speak tab) and `cloud` adapted (redrawn arcs, a
   cropped viewport). And `res/drawable/ic_reader_voice.xml`, the reader's
-  alias dial: Material Symbols Rounded `record_voice_over`, unchanged.
+  alias dial: Material Symbols Rounded `record_voice_over`, unchanged; and
+  `res/drawable/ic_download.xml`, the engine cards' download icon: `file_download`
+  (filled), unchanged.
 - **Upstream:** https://github.com/google/material-design-icons
   (checked at commit 49d4db3)
 - **License:** Apache-2.0

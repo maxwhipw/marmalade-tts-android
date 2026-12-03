@@ -2777,7 +2777,7 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   (no TTS manager service, so no hold) and keep those pre-#52 costs:
   `FOREGROUND_COST`, picked by `DeviceProbe.readerOnFastCores` (=
   `TopAppHold.supported`, the hold's own SDK gate).
-- Re-bench before changing a cost or a `SpeedTier`: costs are bench
+- Re-bench before changing a cost: costs are bench
   service RTF ÷ in-app probe RTF, and the bench must run on the reader's
   cores: `EngineBenchService --ez topApp true` holds the reader's TTS
   session for the run. **Where an engine runs decides its speed on the 6a
@@ -2806,14 +2806,21 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   fixed ratios don't carry across hardware. The engine's own second short
   sentence after a load predicted every engine near a line within −8…+17%.
   Driver, results and lab: `~/coding/scratch/mtts-speed-146/`.
-- `install/EngineCatalog.kt` `SpeedTier` — the card's 4-segment meter,
-  from the same bench: VITS 4 (measured on Jenny, the same graph shape as
-  Chaowen), Pocket 3 (v27 0.49 RTF, still FAST),
-  HEAVY only the Pocket clean-reference build; MODERATE (2) is unused since
-  Kokoro's removal.
-- `install/QualityGrade.kt` — the card's Quality meter (`EngineDescriptor.quality`)
-  and the voice-pack meter share this ranked scale (#78): Pocket 4,
-  VITS 2 (Kitten was 3); the Pocket languages 3 for now (#68, provisional). Max's listening grades, pinned by EngineCatalogTest and
+- **Engine cards** (#315, Max's lab pick R2 / Plain / Icons): the Engines tab
+  (`ui/screen/EnginesScreen.kt` `EngineCard`) and setup share
+  `ui/components/EngineCardText.kt`. The title is the engine's language
+  (`titleLanguage`, the translated `language_*` string) with
+  `EngineDescriptor.familyName` under it; a developer, pack-based or
+  multi-language engine is titled with its name, its languages under it. The
+  Recommended pill ends the title line, or goes below it when the two don't
+  fit (`ui/components/SplitLine.kt`, which also lays out the "Show more" line
+  with the action icons). Install, Uninstall, Configure and Cancel are icons
+  whose TalkBack label names the card's title; Update, Retry and Reinstall
+  keep their word. No Speed or Quality on engines: `SpeedTier` and
+  `EngineDescriptor.quality` are gone. Tested by `EngineCardTest`. Dialogs,
+  the download step and the detail screen still say `displayName`.
+- `install/QualityGrade.kt` — the voice packs' ranked scale, shown by
+  `ui/components/QualityMeter.kt` (#78). Max's listening grades, pinned by
   QualityGradeTest; agents never change them.
 
 ### Preprocessing

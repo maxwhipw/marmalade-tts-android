@@ -24,22 +24,9 @@
     <string name="engines_tab_local">On-device</string>
     <string name="engines_tab_cloud">Cloud</string>
 
-    <!-- A3 engine-select spec columns (shared: onboarding picker + Engines tab) -->
-    <string name="engine_spec_speed">Speed</string>
-    <string name="engine_spec_quality">Quality</string>
-    <string name="engine_spec_languages">Languages</string>
-    <string name="engine_speed_fastest">Fastest</string>
-    <string name="engine_speed_fast">Fast</string>
-    <string name="engine_speed_moderate">Moderate</string>
-    <string name="engine_speed_heavy">Heavy</string>
-    <!-- %1$s = one of the speed words above. Spoken label for the speed meter. -->
-    <string name="engine_speed_cd">Speed: %1$s</string>
-    <!-- Tappable spec value for a multi-language engine; sits under the "LANGUAGES"
-         overline, so the noun is supplied by the label above (%1$d = language count). -->
-    <string name="engine_languages_see_all">See all %1$d</string>
-    <string name="engine_languages_info_cd">Show supported languages</string>
-    <string name="engine_languages_dialog_title">Supported languages</string>
-    <string name="engine_languages_dialog_close">Close</string>
+    <string name="engine_details_close">Close</string>
+
+    <!-- Language names: the title of an engine card (#315), so capitalised. -->
     <string name="language_english">English</string>
     <string name="language_en_us">English (US)</string>
     <string name="language_en_gb">English (UK)</string>
@@ -59,10 +46,9 @@
     <string name="language_nb">Norwegian (Bokmål)</string>
     <string name="language_nl">Dutch</string>
 
-    <!-- Audio-quality grades (QualityGrade) for voice packs and engines. Linear
-         scale, shown wherever a pack or one of its voices is offered; the
-         engine cards show only the meter, and TalkBack reads the grade through
-         pack_quality_cd. "Rough recording"
+    <!-- Audio-quality grades (QualityGrade) for voice packs. Linear
+         scale, shown wherever a pack or one of its voices is offered; TalkBack
+         reads the grade through pack_quality_cd. "Rough recording"
          says plainly that the source audio is noisy — we ship the pack anyway
          because a rough voice beats no voice, so the label must not soften. -->
     <string name="pack_quality_excellent">Excellent</string>
@@ -108,6 +94,8 @@
     <!-- #175 DRAFT, wording with Max: the Pocket descriptions no longer count voices (every engine has the shared set). -->
     <string name="engine_pocket_desc">The most expressive English voices, with dozens of built-in voices, English speakers first. Keeps up on most mid-range phones; can stutter on older and budget hardware. English only. Kyutai Labs\' model in a mixed-precision build for clean output.</string>
     <string name="engine_pocket_license">CC-BY-4.0 model weights, MIT model code + MIT runtime (onnxruntime-android); voices CC0 / CC-BY-4.0. No GPL components.</string>
+    <!-- A factual licence line (#301): the Kyutai languages' voices are all CC0 (LICENSES/pocket-voices.md). -->
+    <string name="engine_pocket_language_license">CC-BY-4.0 model weights, MIT model code + MIT runtime (onnxruntime-android); voices CC0. No GPL components.</string>
     <string name="engine_pocket_language_tagline">Expressive voices, trained on this language.</string>
     <string name="engine_pocket_language_desc">Kyutai Labs\' Pocket model trained on this language, with the same voices as every Pocket TTS, native speakers first. Keeps up on most mid-range phones; can stutter on older and budget hardware. Speaks this language only.</string>
     <!-- #172 drafts: English only until Max signs off the wording, then all 8 locales. -->
@@ -123,6 +111,12 @@
     <string name="engine_vits_desc" translatable="false">Marmalade\'s own runtime for Piper-class VITS voices. Ships the Chinese voice Chaowen: a self-contained ~59 MB download with permissive weights and training data. Runs fully on your device.</string>
     <string name="engine_vits_license" translatable="false">Voice packs carry their own licenses. The Chinese Chaowen pack: MIT model weights (Piper voices) and CC0 training data, fine-tuned from a base model trained on Hi-Fi TTS (CC BY 4.0). No Piper runtime code.</string>
 
+    <!-- An engine card's buttons as TalkBack reads them (#315): %1$s is the card's title, "Italian" or an engine's name. -->
+    <string name="engines_install_named">Install %1$s</string>
+    <string name="engines_uninstall_named">Uninstall %1$s</string>
+    <string name="engines_configure_named">Configure %1$s</string>
+    <string name="engines_update_named">Update %1$s</string>
+    <string name="engines_reinstall_named">Reinstall %1$s</string>
     <string name="engines_install">Install</string>
     <string name="engines_uninstall">Uninstall</string>
     <string name="engines_retry">Retry</string>
