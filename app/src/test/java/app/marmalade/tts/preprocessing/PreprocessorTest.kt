@@ -50,6 +50,33 @@ class PreprocessorTest {
 
     // ── whitespace collapse (newline-preserving) ─────────────────────
 
+    /** #318: a long run of spaces took time with its square; 100,000 of them didn't finish in 100 s. */
+    @Test(timeout = 5_000)
+    fun whitespace_aLongRunTakesLinearTime() {
+        val spaces = " ".repeat(100_000)
+        assertEquals("a b", collapseWhitespacePreservingNewlines("a${spaces}b"))
+        assertEquals("a\nb", collapseWhitespacePreservingNewlines("a$spaces\n${spaces}b"))
+        assertEquals("a\n\nb", collapseWhitespacePreservingNewlines("a" + " \n".repeat(50_000) + "b"))
+    }
+
+    /** #318: the one-pass collapse gives what the three passes before it gave. */
+    @Test
+    fun whitespace_sameOutputAsTheThreePassesBefore() {
+        val paragraph = Regex("[^\\S\\n]*\\n(?:[^\\S\\n]*\\n)+[^\\S\\n]*")
+        val newline = Regex("[^\\S\\n]*\\n[^\\S\\n]*")
+        val horizontal = Regex("[^\\S\\n]+")
+        fun before(text: String) =
+            text.replace(paragraph, "\n\n").replace(newline, "\n").replace(horizontal, " ").trim()
+
+        // Every whitespace Java, Kotlin's trim or ICU knows, and a few that only look like it.
+        val alphabet = "ab.$\\ \n\n\n\t\r\u000B\u000C\u001C\u0085\u00A0\u1680\u2003\u2028\u2029\u202F\u3000\u200B\uFEFF"
+        val random = kotlin.random.Random(318)
+        repeat(200_000) {
+            val text = String(CharArray(random.nextInt(13)) { alphabet[random.nextInt(alphabet.length)] })
+            assertEquals(before(text), collapseWhitespacePreservingNewlines(text))
+        }
+    }
+
     @Test
     fun whitespace_horizontalRunsCollapseToOneSpace() {
         assertEquals("a b c", preprocessor.apply("a  \t b   c", emptySet()))

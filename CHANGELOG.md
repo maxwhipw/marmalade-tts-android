@@ -436,6 +436,8 @@ pack is held back too (#307).
   test build speaks with its engine's default voice.
 
 ### Fixed
+- **Text with a very long run of spaces no longer stalls before it's read**
+  (#318).
 - **The licence line of the Pocket languages from Kyutai** (German, French,
   Spanish, Portuguese, Italian, Dutch) said their voices are "CC0 / CC-BY-4.0",
   English's line; every one of their voices is CC0, and now it says so (#301).

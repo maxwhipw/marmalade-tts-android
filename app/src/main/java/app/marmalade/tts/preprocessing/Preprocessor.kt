@@ -109,14 +109,8 @@ class Preprocessor @Inject constructor(
     }
 }
 
-/** Whitespace run containing two or more newlines → paragraph break. */
-private val PARAGRAPH_RUN = Regex("[^\\S\\n]*\\n(?:[^\\S\\n]*\\n)+[^\\S\\n]*")
-
-/** Whitespace run containing exactly one newline → line break. */
-private val NEWLINE_RUN = Regex("[^\\S\\n]*\\n[^\\S\\n]*")
-
-/** Horizontal whitespace run (spaces/tabs, no newline) → one space. */
-private val HORIZONTAL_RUN = Regex("[^\\S\\n]+")
+/** A whole whitespace run. `\s` is the platform's (Java's on the JVM, ICU's on Android, which has the no-break space too). */
+private val WHITESPACE_RUN = Regex("\\s+")
 
 /**
  * Collapse whitespace runs while keeping the newline structure the
@@ -125,10 +119,17 @@ private val HORIZONTAL_RUN = Regex("[^\\S\\n]+")
  * [Preprocessor.apply] and [EmojiProsody.stripEmojis] — both run before
  * the engine, and either one flattening newlines would silently disable
  * TextChunker's paragraph handling and Pocket's P-AM line-break pauses.
+ *
+ * One pass over whole runs, so the time is linear (#318): patterns looking
+ * for a newline inside a run rescanned a long run of spaces from each space.
  */
 internal fun collapseWhitespacePreservingNewlines(text: String): String =
     text
-        .replace(PARAGRAPH_RUN, "\n\n")
-        .replace(NEWLINE_RUN, "\n")
-        .replace(HORIZONTAL_RUN, " ")
+        .replace(WHITESPACE_RUN) { run ->
+            when (run.value.count { it == '\n' }) {
+                0 -> " "
+                1 -> "\n"
+                else -> "\n\n"
+            }
+        }
         .trim()
