@@ -1,0 +1,195 @@
+package app.marmalade.tts.preprocessing
+
+import app.marmalade.tts.data.CloudApiVoiceCatalog
+import app.marmalade.tts.data.KittenDirectVoiceCatalog
+import app.marmalade.tts.data.PocketLanguages
+import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.ScreenReaderGrace
+import app.marmalade.tts.data.SmallPocket
+import app.marmalade.tts.data.VitsVoiceCatalog
+import app.marmalade.tts.engine.EngineRegistry
+import app.marmalade.tts.install.VoicePackCatalog
+import java.lang.Character.UnicodeScript
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Skipping what a voice can't read (#295, Max 2026-12-02), per voice class. */
+class ReadableTextTest {
+
+    private val preprocessor = Preprocessor(PreprocessingRules.ALL.associateBy { it.name })
+
+    private fun prepare(text: String, engine: String, voiceId: String = "$engine:x"): PreparedText =
+        preprocessor.prepare(text, EngineProfiles.forUtterance(engine, voiceId, EngineProfiles.defaultsFor(engine), null), engine, voiceId)
+
+    private fun english(text: String) = prepare(text, PocketVoiceCatalog.ENGINE).text
+    private fun german(text: String) = prepare(text, PocketLanguages.GERMAN.engine).text
+    private fun japanese(text: String) = prepare(text, PocketLanguages.JAPANESE.engine).text
+    private fun hindi(text: String) = prepare(text, PocketLanguages.HINDI.engine).text
+
+    // -- the sets ------------------------------------------------------------
+
+    @Test
+    fun `every engine's scripts, or none for a voice nothing is skipped for`() {
+        val latin = setOf(UnicodeScript.LATIN)
+        fun of(engine: String, voiceId: String = "$engine:x") = ReadableText.scriptsOf(engine, voiceId)
+        assertEquals(latin, of(PocketVoiceCatalog.ENGINE))
+        assertEquals(latin, of(SmallPocket.ENGINE))
+        for (l in PocketLanguages.all - PocketLanguages.JAPANESE - PocketLanguages.HINDI) assertEquals(l.code, latin, of(l.engine))
+        assertEquals(setOf(UnicodeScript.DEVANAGARI, UnicodeScript.LATIN), of(PocketLanguages.HINDI.engine))
+        assertEquals(setOf(UnicodeScript.HIRAGANA, UnicodeScript.KATAKANA, UnicodeScript.HAN, UnicodeScript.LATIN), of(PocketLanguages.JAPANESE.engine))
+        fun pack(p: app.marmalade.tts.install.VoicePack) = of(VitsVoiceCatalog.ENGINE, VitsVoiceCatalog.voiceId(p.voices.first().voiceKey))
+        assertEquals(setOf(UnicodeScript.HAN, UnicodeScript.LATIN), pack(VoicePackCatalog.ZH_CHAOWEN_MEDIUM))
+        assertEquals(setOf(UnicodeScript.CYRILLIC), pack(VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM))
+        assertNull(of(CloudApiVoiceCatalog.ENGINE))
+        assertTrue(ScreenReaderGrace.ENGINES.isNotEmpty())
+        for (grace in ScreenReaderGrace.ENGINES) assertNull(grace, of(grace))
+        // Exactly those are exempt.
+        assertEquals(ScreenReaderGrace.ENGINES + CloudApiVoiceCatalog.ENGINE, EngineRegistry.ENGINE_NAMES.filter { of(it) == null }.sortedBy { it == CloudApiVoiceCatalog.ENGINE })
+    }
+
+    // -- Latin voices --------------------------------------------------------
+
+    @Test
+    fun `mixed text loses only the other script, and neighbours don't fuse`() {
+        assertEquals("Play for me.", english("Play 東京 for me."))
+        assertEquals("Hello world.", english("Helloनमस्तेworld"))
+        assertEquals("Hello. Next one.", english("Hello नमस्ते। Next one."))
+        assertEquals("Das ist und das.", german("Das ist Москва und das."))
+    }
+
+    @Test
+    fun `marks, joiners and length marks go with their letters`() {
+        assertEquals("a b.", english("a हिन्दी‍क़ b"))
+        assertEquals("a b.", english("a コーヒー b"))
+        assertEquals("a b.", english("a مُحَمَّـد b"))
+        // A Latin letter's own combining accent stays.
+        assertEquals("café au lait.", english("café au lait"))
+    }
+
+    @Test
+    fun `the gap is tidied`() {
+        // The rules turn brackets into pauses before the skip, so the bracket cases go without them.
+        fun tidied(text: String) = ReadableText.of(text, text, setOf(UnicodeScript.LATIN)).text
+        assertEquals("Moscow; is big.", english("Moscow (Москва) is big."))
+        assertEquals("A (b) c.", tidied("A (b (Москва)) [привет [мир]] c."))
+        assertEquals("Play, now.", english("Play, 東京, now"))
+        assertEquals("Moscow is big.", tidied("Moscow (Москва) is big."))
+        assertEquals("Moscow (the capital) is big.", tidied("Moscow (Москва, the capital) is big."))
+        assertEquals("Moscow (the capital) is big.", tidied("Moscow (the capital, Москва) is big."))
+        assertEquals("He said and left.", english("He said \"привет мир\" and left."))
+        assertEquals("hello there.", english("привет, мир: hello there"))
+        assertEquals("Hello there.", english("привет. Как дела? Хорошо. Hello there"))
+        assertEquals("\"Yes\" \"no\".", english("\"Yes\" привет \"no\""))
+        assertEquals("Er - ging.", german("Er - привет - ging"))
+        assertEquals("-5 Grad.", german("Москва -5 Grad"))
+        assertEquals("I live in.", english("I live in 東京."))
+        assertEquals("Note.", english("Note: привет"))
+        assertEquals("One. Two.", english("One. Привет. Мир! Two."))
+        assertEquals("First.\n\nLast.", german("First.\n\nПривет мир.\n\nLast."))
+    }
+
+    @Test
+    fun `text with nothing to skip comes back as before`() {
+        val rules = EngineProfiles.defaultsFor(PocketVoiceCatalog.ENGINE)
+        for (text in listOf("Hello, world!", "(a) \"b\" , c ;", "Ça va? Ñandú, Straße, ﬁne.", "𝐍𝐞𝐰 ª 5º µm", "50% & more…", "Say “hi” — now", "🎉 party 1️⃣")) {
+            assertEquals(text, EmojiProsody.stripEmojis(preprocessor.apply(text, rules)), english(text))
+        }
+    }
+
+    @Test
+    fun `nothing readable leaves nothing, and says which letters went`() {
+        val p = prepare("नमस्ते, दुनिया!", PocketVoiceCatalog.ENGINE)
+        assertEquals("", p.text)
+        assertEquals(setOf(UnicodeScript.DEVANAGARI), p.skipped.keys)
+        assertTrue(p.unread!!.contains("नमस्ते"))
+        assertEquals("", english("東京。"))
+        assertEquals("", english("コーヒー"))
+        assertEquals("", english("привет 👋"))
+    }
+
+    @Test
+    fun `a word a rule wrote for a symbol isn't the text's own`() {
+        // The ampersand rule writes "and" between two words the voice can't read.
+        assertEquals("", english("राम & श्याम"))
+        assertEquals("Tom and.", english("Tom & श्याम"))
+    }
+
+    @Test
+    fun `partly read text is never unread`() {
+        assertNull(prepare("Play 東京", PocketVoiceCatalog.ENGINE).unread)
+        assertNull(prepare("東京 5", PocketVoiceCatalog.ENGINE).unread)
+    }
+
+    @Test
+    fun `blank, emoji and punctuation alone are nothing to say, not unread text`() {
+        for (text in listOf("…", "—", "...", "?!", "(\"\")", "🤣", "•", " ")) {
+            assertEquals(text, PreparedText(""), prepare(text, PocketVoiceCatalog.ENGINE))
+            assertEquals(text, PreparedText(""), prepare(text, PocketLanguages.JAPANESE.engine))
+        }
+        assertEquals(PreparedText(""), prepare("।", PocketLanguages.HINDI.engine))
+    }
+
+    @Test
+    fun `numbers and the symbols an engine has words for stay alone`() {
+        assertEquals("42.", german("42"))
+        assertEquals("½.", german("½"))
+        assertEquals("%.", german("%"))
+        assertEquals("+.", german("+"))
+    }
+
+    @Test
+    fun `digits of every script are read as numbers`() {
+        assertEquals(english("42 apples"), english("४२ apples"))
+        assertEquals(english("42 apples"), english("٤٢ apples"))
+        assertEquals("42 Äpfel.", german("۴۲ Äpfel"))
+        // Alone among unreadable letters, the number is still said.
+        assertEquals("42.", german("४२ सेब"))
+    }
+
+    // -- the other voice classes --------------------------------------------
+
+    @Test
+    fun `Japanese reads kana, kanji and Latin`() {
+        assertEquals("東京タワーはTokyo Towerです。", japanese("東京タワーはTokyo Towerです。"))
+        assertEquals("プラスα、ｶﾀｶﾅ、人々.", japanese("プラスα、ｶﾀｶﾅ、人々"))
+        assertEquals("", japanese("नमस्ते"))
+        assertEquals("", japanese("привет"))
+        assertEquals("東京 です。", japanese("東京 Москва です。"))
+    }
+
+    @Test
+    fun `Hindi reads Devanagari and Latin, which it spells out`() {
+        // The terminal_punctuation rule doesn't know the danda, and adds its own full stop.
+        assertEquals("यह PDF है।.", hindi("यह PDF है।"))
+        assertEquals("यह है।.", hindi("यह 東京 है।"))
+        assertEquals("", hindi("東京"))
+    }
+
+    @Test
+    fun `Chinese reads Han and Latin letters, not kana, and Ukrainian only Cyrillic`() {
+        fun pack(p: app.marmalade.tts.install.VoicePack, text: String) = prepare(text, VitsVoiceCatalog.ENGINE, VitsVoiceCatalog.voiceId(p.voices.first().voiceKey)).text
+        assertEquals("我有PDF。", pack(VoicePackCatalog.ZH_CHAOWEN_MEDIUM, "我有PDF。"))
+        assertEquals("", pack(VoicePackCatalog.ZH_CHAOWEN_MEDIUM, "コーヒー"))
+        assertEquals("Привіт.", pack(VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM, "Привіт hello."))
+    }
+
+    @Test
+    fun `cloud and grace voices keep every script, and their punctuation and digits`() {
+        val texts = listOf("नमस्ते दुनिया", "Hello привет 東京", "…", "४२")
+        for (engine in ScreenReaderGrace.ENGINES + CloudApiVoiceCatalog.ENGINE) for (text in texts) {
+            val rules = EngineProfiles.forUtterance(engine, "$engine:x", EngineProfiles.defaultsFor(engine), null)
+            assertEquals("$engine $text", PreparedText(EmojiProsody.stripEmojis(preprocessor.apply(text, rules))), prepare(text, engine))
+        }
+        assertTrue(prepare("नमस्ते", KittenDirectVoiceCatalog.ENGINE).text.contains("नमस्ते"))
+    }
+
+    @Test
+    fun `a long text with many gaps stays quick`() {
+        val started = System.nanoTime()
+        val out = prepare("(привет, мир) ; ".repeat(5_000) + "end", PocketLanguages.GERMAN.engine).text
+        assertEquals("end.", out)
+        assertTrue("took ${(System.nanoTime() - started) / 1_000_000} ms", System.nanoTime() - started < 10_000_000_000)
+    }
+}

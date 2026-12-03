@@ -25,11 +25,11 @@ import app.marmalade.tts.preprocessing.ProsodyApplier
 //
 //   Canonical chain:
 //     1. EmojiProsody.detect(rawText)            ──► ProsodyHint
-//     2. Preprocessor.apply(rawText, rules)      ──► normalised text
-//     3. EmojiProsody.stripEmojis(normalised)    ──► engine-safe text
-//     4. synthesize(text, voiceId, speed)        ──► SynthAudio
-//     5. ProsodyApplier.apply(pcm, sr, emotion)        ──► emotion-shaped PCM
-//     6. EffectChain.applyChain(pcm, sr, effectBlocks) ──► effect-shaped PCM
+//     2. Preprocessor.prepare(rawText, …)        ──► engine-safe text (rules,
+//        emoji strip, script filter #295), done by the caller
+//     3. synthesize(text, voiceId, speed)        ──► SynthAudio
+//     4. ProsodyApplier.apply(pcm, sr, emotion)        ──► emotion-shaped PCM
+//     5. EffectChain.applyChain(pcm, sr, effectBlocks) ──► effect-shaped PCM
 //
 //   Returns a [PipelineResult] so callers can distinguish "input was
 //   blank / emoji-only" (Empty) from a successful synthesis. Engine
@@ -53,8 +53,8 @@ sealed class PipelineResult {
     }
 
     /**
-     * Input collapsed to nothing speakable (blank text, or text that was
-     * emoji-only and got stripped). Callers should close their callback
+     * Input collapsed to nothing speakable (blank text, text that was
+     * emoji-only and got stripped, or text the voice can't read, #295). Callers should close their callback
      * cleanly without invoking the engine.
      */
     object Empty : PipelineResult()
@@ -66,38 +66,27 @@ sealed class PipelineResult {
  * the pipeline doesn't read DataStore / Room / Settings, so it's cheap to
  * call and free of side effects.
  *
- * @param rawText user text, possibly containing emojis.
+ * @param rawText user text, possibly containing emojis (the emotion).
+ * @param text [rawText] as the engine gets it ([Preprocessor.prepare]).
  * @param voiceId the engine-prefixed voice id (e.g. `"pocket-tts-en-v2026_04:alba"`),
  *   passed straight through to [synthesize].
  * @param speed length-scale style; 1.0 = native pace, > 1 = faster.
- * @param enabledRules pre-resolved set of preprocessing rule names.
  * @param effectBlocks pre-resolved effect chain (empty = dry).
- * @param preprocessor the shared [Preprocessor] (DI singleton).
  * @param synthesize the engine call — `(text, voiceId, speed) -> SynthAudio`.
  *   Suspending so callers stay free to dispatch on their own thread.
  */
 suspend fun runSynthesisPipeline(
     rawText: String,
+    text: String,
     voiceId: String,
     speed: Float,
-    enabledRules: Set<String>,
     effectBlocks: List<EffectBlock>,
-    preprocessor: Preprocessor,
     synthesize: suspend (text: String, voiceId: String, speed: Float) -> SynthAudio,
 ): PipelineResult {
-    if (rawText.isBlank()) return PipelineResult.Empty
-
-    // Emoji prosody is computed off the *raw* text (the emojis are the
-    // signal). The text fed to the engine then goes through:
-    //   1. User-configured text preprocessing (currency, numbers,
-    //      abbreviations, … per Settings → Text preprocessing).
-    //   2. Emotion-emoji stripping — a safety net for the emoji in the
-    //      EmojiProsody set, in case the user disabled the preprocessing
-    //      `emoji` rule.
-    val hint = EmojiProsody.detect(rawText)
-    val preprocessed = preprocessor.apply(rawText, enabledRules)
-    val text = EmojiProsody.stripEmojis(preprocessed)
     if (text.isBlank()) return PipelineResult.Empty
+
+    // Emoji prosody is computed off the *raw* text: the emojis are the signal.
+    val hint = EmojiProsody.detect(rawText)
 
     val audio: SynthAudio = synthesize(text, voiceId, speed)
 

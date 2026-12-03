@@ -8,7 +8,7 @@ effect. On the gate's rc the primary is Pocket, so until #50 every "Kitten"
 row was timed on Pocket. The service logs one line per request
 (MarmaladeTtsService, Info, so R8 keeps it):
 
-    onSynthesizeText: asked=<voice or -> voice=<voice> engine=<engine> speed=<x> effectBlocks=<n> chars=<n>
+    onSynthesizeText: asked=<voice or -> voice=<voice> engine=<engine> speed=<x> effectBlocks=<n> chars=<n> lang=<language>-<country>
 
 and a row counts only when the voice it asked for spoke it, at the rate it
 asked for, with no effect.

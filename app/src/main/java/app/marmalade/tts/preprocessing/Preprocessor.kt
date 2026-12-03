@@ -1,5 +1,6 @@
 package app.marmalade.tts.preprocessing
 
+import android.util.Log
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -75,6 +76,29 @@ class Preprocessor @Inject constructor(
         // Final whitespace collapse, newline-preserving (see the module
         // comment for why this diverges from the CLI's flat collapse).
         return collapseWhitespacePreservingNewlines(out)
+    }
+
+    /**
+     * [raw] as [voiceId] of [engineName] gets it, for every path that speaks
+     * (system TTS streaming, batched and offline fallback; the Narrator's
+     * segments): [enabledRules], the emotion-emoji strip, and what the voice
+     * can't read skipped ([ReadableText], #295). Called with the voice that
+     * finally speaks, after every reroute.
+     */
+    fun prepare(raw: String, enabledRules: Set<String>, engineName: String, voiceId: String): PreparedText {
+        val scripts = ReadableText.scriptsOf(engineName, voiceId)
+            ?: return PreparedText(EmojiProsody.stripEmojis(apply(raw, enabledRules)))
+        val text = ReadableText.asciiDigits(raw)
+        val prepared = ReadableText.of(text, EmojiProsody.stripEmojis(apply(text, enabledRules)), scripts)
+        if (prepared.skipped.isNotEmpty()) {
+            // Scripts and letter counts only, never the text.
+            Log.i(TAG, "skipped text $voiceId can't read: ${prepared.skipped.entries.joinToString { "${it.key}×${it.value}" }} nothingLeft=${prepared.text.isEmpty()}")
+        }
+        return prepared
+    }
+
+    private companion object {
+        const val TAG = "Preprocessor"
     }
 }
 

@@ -54,6 +54,7 @@ import app.marmalade.tts.lang.VoiceForLanguage
 import app.marmalade.tts.preprocessing.EmojiProsody
 import app.marmalade.tts.preprocessing.Emotion
 import app.marmalade.tts.preprocessing.EngineProfiles
+import app.marmalade.tts.preprocessing.PreparedText
 import app.marmalade.tts.preprocessing.Preprocessor
 import dagger.hilt.android.AndroidEntryPoint
 import java.util.concurrent.ConcurrentHashMap
@@ -100,11 +101,11 @@ import kotlinx.coroutines.withContext
 //      │      ├── EmojiProsody.detect(raw) ──► ProsodyHint(emotion, intensity)
 //      │      ├── settings.enabledRules(engineName).first()  (runBlocking)
 //      │      │     ──► Set<String> of enabled preprocessing rule names
-//      │      ├── Preprocessor.apply(raw, enabled)  ──► normalized text
-//      │      │     (HTML decode, currency, numbers→words, etc.)
-//      │      └── EmojiProsody.stripEmojis(normalized) ──► cleaned text
-//      │              for the engine (so 🤣 isn't read out as "rolling
-//      │              on the floor laughing face").
+//      │      └── Preprocessor.prepare(raw, …) ──► text for the engine:
+//      │              the rules (HTML decode, currency, numbers→words, etc.),
+//      │              emotion emoji stripped (so 🤣 isn't read out as "rolling
+//      │              on the floor laughing face"), and what the voice can't
+//      │              read skipped (#295).
 //      ▼
 //   callback.start(sampleRateFor(engineName), ENCODING_PCM_16BIT, mono)
 //      │
@@ -645,17 +646,20 @@ class MarmaladeTtsService : TextToSpeechService() {
             callback.done()
             return
         }
+        // The text this voice gets, before the notices: a stand-in that finds
+        // nothing it can read didn't speak for anyone (#295).
+        val voiceInstalled = anyVoiceInstalled(voiceId)
+        val prepared = if (voiceInstalled) textFor(rawText, engineName, voiceId, params.phonemizationLanguage) else PreparedText("")
         // A speech attempt (#302): the upgrade notice comes back while its
         // intro is due; an alias with no voice gets its own notice, which
         // replaces engine-missing for this request, and one the primary
         // spoke for gets the silent one.
-        val voiceInstalled = anyVoiceInstalled(voiceId)
         // An empty alias whose offline fallback alias may still speak: its
         // notice waits for the outcome (#302 review F5): the silent "spoke
         // instead" when the fallback spoke, "has no voice" when nothing did.
         // The upgrade notice doesn't wait.
         val noticeAfter = params.emptyAlias?.takeIf { params.fallbackAlias != null }
-        speechNotices(params.emptyAlias.takeIf { noticeAfter == null }, voiceInstalled, params.fellBack)
+        speechNotices(params.emptyAlias.takeIf { noticeAfter == null }, voiceInstalled, params.fellBack.takeIf { prepared.text.isNotBlank() })
         val engineMissingMayPost = SpeechNotices.engineMissingMayPost(params.emptyAlias, voiceInstalled)
         if (!voiceInstalled) {
             // No voice yet (the APK carries none, #112): the framework's code
@@ -670,31 +674,17 @@ class MarmaladeTtsService : TextToSpeechService() {
             return
         }
 
-        // Hot path: prefer the cache (populated by the onLoadLanguage warm-up
-        // collector). Cache miss means either (a) onLoadLanguage hasn't fired
-        // yet for this engine, or (b) the engine name is unknown. In either
-        // case fall back to a single runBlocking pull so correctness is
-        // preserved even on first synthesis after install. Rules are
-        // looked up per-engine so a user who curates Pocket's ruleset
-        // separately from VITS's gets the right behaviour.
-        val enabled = EngineProfiles.forUtterance(
-            engineName,
-            voiceId,
-            rulesCache[engineName]
-                ?: runBlocking { settings.enabledRules(engineName).first() }
-                    .also { rulesCache[engineName] = it },
-            params.phonemizationLanguage,
-        )
-
         // Info, so release builds keep it: the release gate checks that each
         // row was spoken by the voice it asked for, at its rate (#50: a
         // request for Kitten's default voice is an auto-fill echo and goes
         // to the primary alias, so the gate's "Kitten" rows were Pocket).
+        // lang is the label the request carries, which says nothing sure
+        // about the text (#295); last, after what the gate's pattern reads.
         Log.i(
             TAG,
             "onSynthesizeText: asked=${request.voiceName.orEmpty().ifBlank { "-" }} voice=$voiceId " +
                 "engine=$engineName speed=${params.speed} effectBlocks=${params.effectBlocks.size} " +
-                "chars=${rawText.length}",
+                "chars=${rawText.length} lang=${request.language.orEmpty().ifBlank { "-" }}-${request.country.orEmpty().ifBlank { "-" }}",
         )
 
         val startResult = callback.start(
@@ -738,9 +728,9 @@ class MarmaladeTtsService : TextToSpeechService() {
                         ensureActive()
                         withContext(SpeechRequest(caller, job)) {
                             if (emotion == Emotion.Neutral) {
-                                streamingSynthesis(callback, rawText, engineName, params, enabled, activeSampleRate)
+                                streamingSynthesis(callback, prepared.text, engineName, params, activeSampleRate)
                             } else {
-                                batchedSynthesis(callback, rawText, engineName, params, enabled)
+                                batchedSynthesis(callback, rawText, prepared.text, engineName, params)
                             }
                         }
                     } finally {
@@ -775,8 +765,13 @@ class MarmaladeTtsService : TextToSpeechService() {
             // what makes a cloud voice safe to set as the system engine: a
             // dead network otherwise means silence, which for a screen
             // reader is the worst outcome available.
-            if (speakFallback(callback, rawText, params, activeSampleRate, e)) {
-                if (noticeAfter != null) speechNotices(null, voiceInstalled, SpeechNotices.FellBack(noticeAfter, params.fallbackAlias!!.name))
+            val fallbackText = speakFallback(callback, rawText, params, activeSampleRate, e)
+            if (fallbackText != null) {
+                if (noticeAfter != null) {
+                    // Nothing the fallback could read (#295): nobody spoke, and the alias still has no voice.
+                    if (fallbackText.text.isBlank()) speechNotices(noticeAfter, voiceInstalled, null)
+                    else speechNotices(null, voiceInstalled, SpeechNotices.FellBack(noticeAfter, params.fallbackAlias!!.name))
+                }
                 return
             }
             if (noticeAfter != null) speechNotices(noticeAfter, voiceInstalled, null)
@@ -796,8 +791,36 @@ class MarmaladeTtsService : TextToSpeechService() {
     }
 
     /**
-     * Retry [params]'s utterance with its fallback voice. Returns true when
-     * the callback is closed: the fallback spoke, or the client stopped it,
+     * [rawText] as [voiceId], the voice that speaks, gets it
+     * ([Preprocessor.prepare]), with its engine's own rules: looked up per
+     * engine, so a user who curates Pocket's ruleset separately from VITS's
+     * gets the right behaviour. The rules come from the cache the
+     * onLoadLanguage warm-up fills; a miss (onLoadLanguage hasn't fired for
+     * this engine yet) costs one blocking read.
+     *
+     * A voice that can't speak here ([emptyVoiceOf]: not downloaded, hidden)
+     * never turns text into silence: its engine's failure is engine state,
+     * which still errors or reaches the offline fallback, whose own voice may
+     * read the text (#295).
+     */
+    private fun textFor(rawText: String, engineName: String, voiceId: String, phonemizationLanguage: String?): PreparedText {
+        val rules = EngineProfiles.forUtterance(
+            engineName,
+            voiceId,
+            rulesCache[engineName]
+                ?: runBlocking { settings.enabledRules(engineName).first() }
+                    .also { rulesCache[engineName] = it },
+            phonemizationLanguage,
+        )
+        val prepared = preprocessor.prepare(rawText, rules, engineName, voiceId)
+        val unread = prepared.unread ?: return prepared
+        return if (emptyVoiceOf(voiceId, filesDir) != null) PreparedText(unread) else prepared
+    }
+
+    /**
+     * Retry [params]'s utterance with its fallback voice. Returns the text it
+     * was given when the callback is closed, else null: the fallback spoke
+     * (or could read none of the text: blank), or the client stopped it,
      * by a cancellation or by the sink rejecting audio (#308 L6, #312: a
      * stop is not a failure).
      *
@@ -824,11 +847,11 @@ class MarmaladeTtsService : TextToSpeechService() {
         params: SynthParams,
         activeSampleRate: Int,
         cause: Exception,
-    ): Boolean {
-        val fallbackVoiceId = params.fallbackVoiceId ?: return false
+    ): PreparedText? {
+        val fallbackVoiceId = params.fallbackVoiceId ?: return null
         if (audioDelivered) {
             Log.w(TAG, "primary voice failed mid-utterance — not re-speaking it with $fallbackVoiceId")
-            return false
+            return null
         }
         val fallbackEngine = engineNameFor(fallbackVoiceId)
         val fallbackRate = sampleRateFor(fallbackVoiceId, fallbackEngine)
@@ -838,20 +861,13 @@ class MarmaladeTtsService : TextToSpeechService() {
                 "fallback $fallbackVoiceId is ${fallbackRate}Hz but the stream is " +
                     "${activeSampleRate}Hz — cannot retry without a pitch shift",
             )
-            return false
+            return null
         }
         Log.w(TAG, "synthesis failed (${cause.message}); falling back to $fallbackVoiceId")
         // The fallback's own engine's rules, not the failed voice's (#306 L7):
         // a cloud voice's English time rule made "9:30 Uhr" "nine thirty Uhr"
         // for a German Pocket fallback.
-        val fallbackRules = EngineProfiles.forUtterance(
-            fallbackEngine,
-            fallbackVoiceId,
-            rulesCache[fallbackEngine]
-                ?: runBlocking { settings.enabledRules(fallbackEngine).first() }
-                    .also { rulesCache[fallbackEngine] = it },
-            params.phonemizationLanguage,
-        )
+        val prepared = textFor(rawText, fallbackEngine, fallbackVoiceId, params.phonemizationLanguage)
         return try {
             residency.beginSynth(fallbackEngine)
             runBlocking {
@@ -859,10 +875,9 @@ class MarmaladeTtsService : TextToSpeechService() {
                 try {
                     streamingSynthesis(
                         callback,
-                        rawText,
+                        prepared.text,
                         fallbackEngine,
                         params.copy(voiceId = fallbackVoiceId, fallbackVoiceId = null),
-                        fallbackRules,
                         activeSampleRate,
                     )
                 } finally {
@@ -870,23 +885,23 @@ class MarmaladeTtsService : TextToSpeechService() {
                     residency.endSynth(fallbackEngine)
                 }
             }
-            true
+            prepared
         } catch (e: CancellationException) {
             // onStop() fired while the fallback spoke, as on the main path.
             Log.d(TAG, "Fallback synthesis stopped by client")
             callback.done()
-            true
+            prepared
         } catch (e: ChunkRejectedException) {
             // The client stopped or disconnected while the fallback spoke (or
             // a file sink failed): routine, as on the main path (#312).
             Log.w(TAG, "${e.message} — aborting the fallback (client stop or sink failure)")
             callback.error()
-            true
+            prepared
         } catch (fallbackError: Exception) {
             // Both voices failed — report the original cause, which is the
             // one the user can act on.
             Log.e(TAG, "fallback voice also failed", fallbackError)
-            false
+            null
         }
     }
 
@@ -898,22 +913,21 @@ class MarmaladeTtsService : TextToSpeechService() {
      * sits on the heap in full, and [onStop] gets a real cancellation
      * point between chunks (per AR frame on Pocket).
      *
+     * [text] is the voice's text ([textFor]); blank (emoji-only input, or
+     * nothing the voice can read, #295) finishes successfully with no audio.
+     *
      * [committedRate] is what `callback.start()` declared. Chunks are
      * written raw whatever their own rate, so a mismatch is only logged —
      * it is a [sampleRateFor] bug, audible as a pitch/tempo shift.
      */
     private suspend fun streamingSynthesis(
         callback: SynthesisCallback,
-        rawText: String,
+        text: String,
         engineName: String,
         params: SynthParams,
-        enabledRules: Set<String>,
         committedRate: Int,
     ) {
-        val preprocessed = preprocessor.apply(rawText, enabledRules)
-        val stripped = EmojiProsody.stripEmojis(preprocessed)
-        if (stripped.isBlank()) {
-            // Input collapsed to nothing speakable (e.g. emoji-only text).
+        if (text.isBlank()) {
             callback.done()
             return
         }
@@ -940,7 +954,7 @@ class MarmaladeTtsService : TextToSpeechService() {
                 // the paragraph pause at a blank line, all in this one request.
                 streamForEngine(
                     engineName,
-                    stripped,
+                    text,
                     params.voiceId,
                     plan.speed,
                     params.phonemizationLanguage,
@@ -986,18 +1000,17 @@ class MarmaladeTtsService : TextToSpeechService() {
     private suspend fun batchedSynthesis(
         callback: SynthesisCallback,
         rawText: String,
+        text: String,
         engineName: String,
         params: SynthParams,
-        enabledRules: Set<String>,
     ) {
         val plan = applySpeedFallback(engineHandleFor(engineName), params.speed, params.effectBlocks)
         val result = runSynthesisPipeline(
             rawText = rawText,
+            text = text,
             voiceId = params.voiceId,
             speed = plan.speed,
-            enabledRules = enabledRules,
             effectBlocks = plan.blocks,
-            preprocessor = preprocessor,
             synthesize = { t, v, s ->
                 synthesizeForEngine(engineName, t, v, s, params.phonemizationLanguage, pauseFor(engineName, params))
             },
