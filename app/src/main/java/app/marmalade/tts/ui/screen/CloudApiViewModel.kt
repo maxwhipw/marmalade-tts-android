@@ -1,6 +1,7 @@
 package app.marmalade.tts.ui.screen
 
 import android.content.Context
+import android.database.sqlite.SQLiteException
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -11,10 +12,10 @@ import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.cloud.CloudProvider
 import app.marmalade.tts.data.cloud.CloudProviderStore
-import app.marmalade.tts.data.cloud.KeysUnavailable
 import app.marmalade.tts.data.db.VoiceMetaDao
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -140,7 +141,8 @@ class CloudApiViewModel @Inject constructor(
             // (CloudProviders.pinKeyedSites): where the user agreed to send it.
             try {
                 settings.setCloudApiKey(provider.id, value, provider.baseUrl)
-            } catch (e: KeysUnavailable) {
+            } catch (e: IOException) {
+                // KeysUnavailable, or the settings file on a full disk.
                 _errors.update { it + (provider.id to appContext.getString(R.string.engines_cloud_key_save_failed)) }
                 return@launch
             }
@@ -148,6 +150,12 @@ class CloudApiViewModel @Inject constructor(
             _busyIds.update { it + provider.id }
             try {
                 store.sync()
+            } catch (e: IOException) {
+                showSyncError(provider, e)
+                return@launch
+            } catch (e: SQLiteException) {
+                showSyncError(provider, e)
+                return@launch
             } finally {
                 _busyIds.update { it - provider.id }
             }
@@ -169,12 +177,15 @@ class CloudApiViewModel @Inject constructor(
                 // Off Main: providers() reads files and the settings when its
                 // cache is cold (sync() may have skipped warming it).
                 onSuccess = { _providers.value = withContext(Dispatchers.IO) { store.providers() } },
-                onFailure = { err ->
-                    _errors.update {
-                        it + (provider.id to (err.message ?: appContext.getString(R.string.engines_cloud_discovery_failed)))
-                    }
-                },
+                onFailure = { err -> showSyncError(provider, err) },
             )
+        }
+    }
+
+    /** [provider]'s voices couldn't be fetched or stored (a full disk, #312 L9, #318): say so on its card. */
+    private fun showSyncError(provider: CloudProvider, err: Throwable) {
+        _errors.update {
+            it + (provider.id to (err.message ?: appContext.getString(R.string.engines_cloud_discovery_failed)))
         }
     }
 }

@@ -2470,7 +2470,8 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   `VoiceMetaDao.replaceEngine` (no static catalog / CATALOG_VERSION
   involvement). Caches under `filesDir/cloud/`; a failed cache write or
   row replace (a full disk) fails the refresh or discovery instead of
-  throwing (`storeAndSync`, #312 L9). The remote copy may add
+  throwing (`storeAndSync`, #312 L9); `sync` itself throws, and
+  `CloudApiViewModel.setKey` shows it on the card (#318). The remote copy may add
   providers and change models, but may only move a **built-in**
   provider's `baseUrl` (where saved API keys go) within its own site —
   `CloudProviders.pinBuiltInSites`; an off-site move keeps the bundled
