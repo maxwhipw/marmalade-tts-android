@@ -5,16 +5,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * Every language an engine card lists has a name and a flag. An unnamed code
- * falls back to "English" on the card, which is how Pocket Dutch read as an
- * English engine (#68).
+ * Every language an engine card shows has a name: without one the card would
+ * be titled with the raw code ("nl-NL").
  */
 class EngineLanguageNamesTest {
 
     @Test
-    fun `every catalog language has a name and a flag`() {
+    fun `every catalog language has a name`() {
         val codes = EngineCatalog.all.flatMap { it.languageCodes }.distinct()
         assertEquals(emptyList<String>(), codes.filter { languageNameResOrNull(it) == null })
-        assertEquals(emptyList<String>(), codes.filter { languageFlagOrNull(it) == null })
     }
 }

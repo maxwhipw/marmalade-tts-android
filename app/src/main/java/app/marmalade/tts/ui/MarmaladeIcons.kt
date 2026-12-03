@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
  *
  * Speak, Cloud, Bug, LicenseDoc, Privacy and Languages come from Material Design icons
  * (Apache-2.0), credited in NOTICE.md, LICENSES/runtime-libraries.md and
- * LicenseCatalog ("material-icons"), as is res/drawable/ic_reader_voice.xml.
+ * LicenseCatalog ("material-icons"), as are res/drawable/ic_reader_voice.xml and ic_download.xml.
  * A new Material glyph goes there too.
  */
 object MarmaladeIcons {

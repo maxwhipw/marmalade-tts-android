@@ -375,6 +375,8 @@ dependencies {
 
 tasks.withType<Test>().configureEach {
     useJUnit()
+    // Gradle's default is 512 MB. A branch gate filled it and hung (#315).
+    maxHeapSize = "2g"
     // Robolectric makes ~200 robolectric-* dirs per run in java.io.tmpdir and
     // deletes them in a shutdown hook capped at 10 s. A test JVM that is
     // killed or starved leaves them all behind, and on marmalade /tmp is a

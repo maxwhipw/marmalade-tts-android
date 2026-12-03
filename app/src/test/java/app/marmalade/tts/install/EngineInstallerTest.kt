@@ -1064,8 +1064,6 @@ class EngineInstallerTest {
         licenseNotice = "n/a",
         licenseSummaryRes = R.string.engine_pocket_license,
         taglineRes = R.string.engine_pocket_tagline,
-        speedTier = SpeedTier.FAST,
-        quality = QualityGrade.GOOD,
         languageCodes = listOf("en"),
     )
 

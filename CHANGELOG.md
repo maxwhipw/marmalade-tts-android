@@ -218,6 +218,14 @@ pack is held back too (#307).
   (#295), at most once every six hours. It names the language when the text
   settles it, and offers the download if Marmalade has a voice for it. It
   doesn't contain the text.
+- **Simpler engine cards** (#315), on the Engines tab and in setup: the title is
+  the engine's language, in the phone's language, with the engine's name under
+  it; "Recommended" sits at the end of that line when it fits; the text takes
+  the card's full width; and the buttons are icons (download, uninstall,
+  configure, cancel) next to "Show more", which TalkBack reads with the
+  language ("Install Italian"). The Speed and Quality meters are gone from the
+  engines (voice packs keep their quality grade). Developer engines keep their
+  name as the title.
 - **Other apps reach your own alias for a language** (#314). An app or a
   screen reader that asks for a language your primary alias doesn't speak
   now gets your first alias whose on-device voice speaks it, at that alias's
@@ -415,6 +423,9 @@ pack is held back too (#307).
   test build speaks with its engine's default voice.
 
 ### Fixed
+- **The licence line of the Pocket languages from Kyutai** (German, French,
+  Spanish, Portuguese, Italian, Dutch) said their voices are "CC0 / CC-BY-4.0",
+  English's line; every one of their voices is CC0, and now it says so (#301).
 - **TalkBack keeps talking while the reader has an article playing or paused
   on the same Pocket TTS voice** (#309). While the reader's article was
   paused, or had read far enough ahead, the screen reader on the same engine

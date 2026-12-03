@@ -24,6 +24,11 @@
     <string name="engines_tab_local">डिवाइस पर</string>
     <string name="engines_tab_cloud">क्लाउड</string>
 
+    <string name="engines_install_named">%1$s इंस्टॉल करें</string>
+    <string name="engines_uninstall_named">%1$s अनइंस्टॉल करें</string>
+    <string name="engines_configure_named">%1$s सेट करें</string>
+    <string name="engines_update_named">%1$s अपडेट करें</string>
+    <string name="engines_reinstall_named">%1$s दोबारा इंस्टॉल करें</string>
     <string name="engines_install">इंस्टॉल करें</string>
     <string name="engines_uninstall">अनइंस्टॉल करें</string>
     <string name="engines_retry">फिर से कोशिश करें</string>
@@ -143,18 +148,7 @@
     <string name="pocket_bench_no_bundle">bundle.json नहीं मिला — Pocket इंजन इंस्टॉल करें या उसे files/pocket-quant/ में डालें</string>
 
     <!-- इंजन-चयन स्पेक कॉलम (A3) -->
-    <string name="engine_spec_speed">गति</string>
-    <string name="engine_spec_quality">गुणवत्ता</string>
-    <string name="engine_spec_languages">भाषाएँ</string>
-    <string name="engine_speed_fastest">सबसे तेज़</string>
-    <string name="engine_speed_fast">तेज़</string>
-    <string name="engine_speed_moderate">मध्यम</string>
-    <string name="engine_speed_heavy">भारी</string>
-    <string name="engine_speed_cd">गति: %1$s</string>
-    <string name="engine_languages_see_all">सभी %1$d देखें</string>
-    <string name="engine_languages_info_cd">समर्थित भाषाएँ दिखाएँ</string>
-    <string name="engine_languages_dialog_title">समर्थित भाषाएँ</string>
-    <string name="engine_languages_dialog_close">बंद करें</string>
+    <string name="engine_details_close">बंद करें</string>
     <string name="language_english">अंग्रेज़ी</string>
     <string name="language_en_us">अंग्रेज़ी (अमेरिकी)</string>
     <string name="language_en_gb">अंग्रेज़ी (ब्रिटिश)</string>
@@ -205,6 +199,7 @@
     <string name="engine_pocket_tagline">सबसे भावपूर्ण और दमदार अंग्रेज़ी वॉइस।</string>
     <string name="engine_pocket_desc">अंग्रेज़ी की सबसे भावपूर्ण वॉइस — दर्जनों वॉइस पहले से मौजूद, अंग्रेज़ी बोलने वाले पहले। ज़्यादातर मिड-रेंज फ़ोन पर बिना रुकावट चलता है; पुराने और सस्ते हार्डवेयर पर अटक सकता है। सिर्फ़ अंग्रेज़ी। Kyutai Labs का मॉडल, साफ़ आउटपुट के लिए मिक्स्ड-प्रिसिज़न बिल्ड में।</string>
     <string name="engine_pocket_license">CC-BY-4.0 मॉडल वेट्स, MIT मॉडल कोड + MIT रनटाइम (onnxruntime-android); वॉइस CC0 / CC-BY-4.0। कोई GPL घटक नहीं।</string>
+    <string name="engine_pocket_language_license">CC-BY-4.0 मॉडल वेट्स, MIT मॉडल कोड + MIT रनटाइम (onnxruntime-android); वॉइस CC0। कोई GPL घटक नहीं।</string>
     <string name="engine_pocket_language_tagline">इसी भाषा पर प्रशिक्षित, भावपूर्ण आवाज़ें।</string>
     <string name="engine_pocket_language_desc">Kyutai Labs का Pocket मॉडल, इसी भाषा पर प्रशिक्षित, हर Pocket TTS वाली वही आवाज़ों के साथ, इस भाषा के मूल वक्ता पहले। ज़्यादातर मिड-रेंज फ़ोन पर सहज चलता है; पुराने और बजट हार्डवेयर पर अटक सकता है। सिर्फ़ यही भाषा बोलता है।</string>
     <string name="engine_pocket_ja_license">CC-BY-4.0 मॉडल वेट्स (takuma104, Kyutai के Pocket TTS से; Marmalade द्वारा फ़ाइन-ट्यून किए गए), MIT रनटाइम (onnxruntime-android); वॉइस CC-BY-4.0। कोई GPL घटक नहीं।</string>

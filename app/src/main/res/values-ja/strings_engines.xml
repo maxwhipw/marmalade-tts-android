@@ -24,6 +24,11 @@
     <string name="engines_tab_local">デバイス内</string>
     <string name="engines_tab_cloud">クラウド</string>
 
+    <string name="engines_install_named">%1$sをインストール</string>
+    <string name="engines_uninstall_named">%1$sをアンインストール</string>
+    <string name="engines_configure_named">%1$sの設定</string>
+    <string name="engines_update_named">%1$sを更新</string>
+    <string name="engines_reinstall_named">%1$sを再インストール</string>
     <string name="engines_install">インストール</string>
     <string name="engines_uninstall">アンインストール</string>
     <string name="engines_retry">再試行</string>
@@ -141,18 +146,7 @@
     <string name="pocket_bench_no_bundle">bundle.json が見つかりません — Pocket エンジンをインストールするか files/pocket-quant/ に配置してください</string>
 
     <!-- エンジン選択のスペック列 (A3) -->
-    <string name="engine_spec_speed">速度</string>
-    <string name="engine_spec_quality">品質</string>
-    <string name="engine_spec_languages">言語</string>
-    <string name="engine_speed_fastest">最速</string>
-    <string name="engine_speed_fast">高速</string>
-    <string name="engine_speed_moderate">中速</string>
-    <string name="engine_speed_heavy">重い</string>
-    <string name="engine_speed_cd">速度: %1$s</string>
-    <string name="engine_languages_see_all">%1$d言語をすべて表示</string>
-    <string name="engine_languages_info_cd">対応言語を表示</string>
-    <string name="engine_languages_dialog_title">対応言語</string>
-    <string name="engine_languages_dialog_close">閉じる</string>
+    <string name="engine_details_close">閉じる</string>
     <string name="language_english">英語</string>
     <string name="language_en_us">英語（米国）</string>
     <string name="language_en_gb">英語（英国）</string>
@@ -200,6 +194,7 @@
     <string name="engine_pocket_tagline">最も表現力があり、個性的な英語ボイス。</string>
     <string name="engine_pocket_desc">英語のボイスは最も表現力があります。内蔵ボイスは数十種類で、英語話者のボイスが先頭です。ほとんどのミドルレンジ端末でなめらかに再生されますが、古い端末や低価格の端末では途切れることがあります。英語のみ。Kyutai Labs のモデルを、クリアな音質のために混合精度でビルドしたものです。</string>
     <string name="engine_pocket_license">モデルの重みは CC-BY-4.0、モデルのコードは MIT、ランタイム（onnxruntime-android）も MIT。ボイスは CC0 / CC-BY-4.0。GPL コンポーネントはありません。</string>
+    <string name="engine_pocket_language_license">モデルの重みは CC-BY-4.0、モデルのコードは MIT、ランタイム（onnxruntime-android）も MIT。ボイスは CC0。GPL コンポーネントはありません。</string>
     <string name="engine_pocket_language_tagline">この言語で学習した、表現力豊かなボイス。</string>
     <string name="engine_pocket_language_desc">この言語で学習した Kyutai Labs の Pocket モデル。ボイスはすべての Pocket TTS と共通で、この言語のネイティブ話者が先頭です。ほとんどのミドルレンジ端末でなめらかに再生されますが、古い端末や低価格の端末では途切れることがあります。この言語のみ。</string>
     <string name="engine_pocket_ja_license">モデルの重みは CC-BY-4.0（takuma104 のモデル、Kyutai の Pocket TTS 由来。Marmalade がファインチューニング）、ランタイム（onnxruntime-android）は MIT。ボイスは CC-BY-4.0。GPL コンポーネントはありません。</string>
