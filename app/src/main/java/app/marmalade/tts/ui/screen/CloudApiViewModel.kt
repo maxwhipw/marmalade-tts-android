@@ -71,14 +71,14 @@ class CloudApiViewModel @Inject constructor(
         .map { it.keys }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
-    /** Synced voice count per provider id (from the Room rows). */
-    val voiceCounts: StateFlow<Map<String, Int>> = voiceDao
+    /** Synced voice count per provider id (from the Room rows); null until they're read. */
+    val voiceCounts: StateFlow<Map<String, Int>?> = voiceDao
         .getByEngine(CloudApiVoiceCatalog.ENGINE)
         .map { rows ->
             rows.groupingBy { CloudApiVoiceCatalog.parseVoiceId(it.id)?.providerId ?: "?" }
                 .eachCount()
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /**
      * Whether the cloud disclaimer has been accepted, or **null** while the
@@ -107,7 +107,7 @@ class CloudApiViewModel @Inject constructor(
         keyDraft = ""
     }
 
-    /** Provider ids with a voice discovery in flight. */
+    /** Provider ids whose voices are being discovered or stored. */
     private val _busyIds = MutableStateFlow<Set<String>>(emptySet())
     val busyIds: StateFlow<Set<String>> = _busyIds.asStateFlow()
 
@@ -145,7 +145,12 @@ class CloudApiViewModel @Inject constructor(
                 return@launch
             }
             _errors.update { it - provider.id }
-            store.sync()
+            _busyIds.update { it + provider.id }
+            try {
+                store.sync()
+            } finally {
+                _busyIds.update { it - provider.id }
+            }
             if (value.isNotBlank() && provider.discoverVoices) {
                 refreshVoices(provider)
             }

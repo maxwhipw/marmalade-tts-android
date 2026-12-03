@@ -102,6 +102,35 @@ class CloudApiViewModelTest {
         assertEquals(emptyMap<String, String>(), runBlocking { settings.cloudApiKeys.first() })
     }
 
+    // -- the card's "syncing voices" line (#318) ------------------------------
+
+    @Test
+    fun `the card says syncing only while something syncs`() {
+        assertEquals(CloudCardLine.KeyHint, cloudCardLine(keyed = false, voiceCount = 0, busy = false))
+        assertEquals(CloudCardLine.Voices, cloudCardLine(keyed = true, voiceCount = 3, busy = true))
+        assertEquals(CloudCardLine.Syncing, cloudCardLine(keyed = true, voiceCount = 0, busy = true))
+        // The voice rows are still being read.
+        assertEquals(CloudCardLine.Syncing, cloudCardLine(keyed = true, voiceCount = null, busy = false))
+        // Nothing is running and there are none: discovery failed, or the sync was skipped.
+        assertEquals(CloudCardLine.Voices, cloudCardLine(keyed = true, voiceCount = 0, busy = false))
+    }
+
+    @Test
+    fun `a saved key's card is busy until its voices are stored`() {
+        val stored = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val dao = object : app.marmalade.tts.data.db.VoiceMetaDao by FakeDao(emptyList()) {
+            override suspend fun replaceEngine(engine: String, voices: List<app.marmalade.tts.data.db.VoiceMeta>) = stored.await()
+        }
+        val store = CloudProviderStore(context, http, dao, settings)
+        val vm = CloudApiViewModel(store, settings, dao, context)
+        val openai = store.providers().first { !it.discoverVoices }
+
+        vm.setKey(openai, "sk-new")
+        assertEquals(setOf(openai.id), vm.busyIds.value)
+        stored.complete(Unit)
+        assertEquals(emptySet<String>(), vm.busyIds.value)
+    }
+
     // The key dialog's draft (#156): the ViewModel outlives a rotation, so
     // the typed key does too; closing the dialog empties it.
     @Test

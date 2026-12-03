@@ -442,6 +442,8 @@ pack is held back too (#307).
   (#318); it shows an error instead.
 - **An uninstalled app can be unticked in an alias's app list** (#318). The
   alias still counted it, but the list didn't show it.
+- **A cloud provider's card no longer says "syncing voices" when nothing is
+  syncing** (#318). With no voices after a failed sync it says 0 voices.
 - **The licence line of the Pocket languages from Kyutai** (German, French,
   Spanish, Portuguese, Italian, Dutch) said their voices are "CC0 / CC-BY-4.0",
   English's line; every one of their voices is CC0, and now it says so (#301).
