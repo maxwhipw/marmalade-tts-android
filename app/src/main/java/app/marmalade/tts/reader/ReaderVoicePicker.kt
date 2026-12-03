@@ -9,7 +9,7 @@ import kotlin.math.roundToInt
 
 /**
  * Picks the voice an article is read in — when it is loaded, before the
- * first block, and again when the primary alias changes (#66,
+ * first block, and again when a primary alias changes (#66,
  * ReaderPlaybackController); a rebind to an article already held keeps it.
  * The rule is shared with the share route: see
  * app/marmalade/tts/lang/VoiceForLanguage.kt.
@@ -52,7 +52,7 @@ class LanguageAwareReaderVoicePicker @Inject constructor(
 /**
  * The speed the reader starts an article at: the own speed of the alias it is
  * read in, so reading begins exactly as fast as that voice is tuned to speak.
- * For [VoiceChoice.Primary] that is [primaryAlias] — the same lookup as
+ * For [VoiceChoice.Primary] that is [primaryAlias], the main one — the same lookup as
  * [app.marmalade.tts.service.TtsRouter.resolveAlias] with no caller package.
  * 1.0 when there is no primary alias, and for an installed voice no alias uses.
  */

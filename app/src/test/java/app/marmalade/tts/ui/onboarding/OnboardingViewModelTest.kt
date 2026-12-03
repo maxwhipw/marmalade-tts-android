@@ -24,6 +24,7 @@ import app.marmalade.tts.ui.screen.PreviewState
 import app.marmalade.tts.ui.screen.RecordingPlayer
 import app.marmalade.tts.util.MainDispatcherRule
 import app.marmalade.tts.util.cancelAndJoinScope
+import app.marmalade.tts.ui.screen.fakePrimaryAliases
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -402,7 +403,7 @@ class OnboardingViewModelTest {
 
         assertTrue(vm.finish())
 
-        assertEquals("id-alba", settings.primaryAliasId.first())
+        assertEquals(mapOf("en" to "id-alba"), settings.pointers.value.byLanguage)
     }
 
     @Test
@@ -419,7 +420,7 @@ class OnboardingViewModelTest {
         assertTrue(vm.finish())
 
         assertEquals(true, settings.onboarded.first())
-        assertNull(settings.primaryAliasId.first())
+        assertEquals(emptyMap<String, String>(), settings.pointers.value.byLanguage.orEmpty())
     }
 
     @Test
@@ -450,8 +451,8 @@ class OnboardingViewModelTest {
         assertEquals(true, settings.onboarded.first())
         assertEquals(
             "Primary should self-heal to the existing alias",
-            "id-test",
-            settings.primaryAliasId.first(),
+            mapOf("en" to "id-test"),
+            settings.pointers.value.byLanguage,
         )
     }
 
@@ -478,8 +479,8 @@ class OnboardingViewModelTest {
         assertEquals(EffectPreset.NONE.name, row.effectPreset)
         assertEquals(
             "The primary points at the created row's id, not its label",
-            row.id,
-            settings.primaryAliasId.first(),
+            mapOf("en" to row.id),
+            settings.pointers.value.byLanguage,
         )
         // One path for everyone: the battery step, then notifications.
         // onboarded stays false until finish() on the final step.
@@ -1009,7 +1010,7 @@ class OnboardingViewModelTest {
 
         assertTrue("finish() completes without an alias", vm.finish())
         assertEquals(true, settings.onboarded.first())
-        assertNull("no primary without a voice", settings.primaryAliasId.first())
+        assertEquals("no primary without a voice", emptyMap<String, String>(), settings.pointers.value.byLanguage.orEmpty())
         assertTrue(installer.installCalls.isEmpty())
         assertTrue(aliasDao.upsertedAliases.isEmpty())
     }
@@ -1271,7 +1272,7 @@ class OnboardingViewModelTest {
         // #290 (Max, 2026-11-29): no voice pick in the upgrade; aliases keep the
         // default voices the update gave them, and "Update completed" means done.
         val settings = FakeSettings(initialId = kathleen, initialOnboarded = true)
-        settings.setPrimaryAliasId("id-Mary")
+        settings.setOldPrimary("id-Mary")
         settings.addRetiredVoiceMoves(listOf(app.marmalade.tts.data.RetiredVoiceMove("Mary", "a:mary", kathleen)))
         val aliasDao = FakeAliasDao(initial = listOf(upgraderAlias("Mary", kathleen)))
         val vm = newViewModel(settings = settings, aliasDao = aliasDao)
@@ -1297,7 +1298,7 @@ class OnboardingViewModelTest {
         )
         assertTrue("no alias written", aliasDao.upsertedAliases.isEmpty())
         assertEquals("the default voice the update gave stays", kathleen, settings.defaultVoiceId.first())
-        assertEquals("id-Mary", settings.primaryAliasId.first())
+        assertEquals("id-Mary", settings.pointers.value.legacyId ?: settings.pointers.value.byLanguage?.get("en"))
         assertEquals(true, settings.onboarded.first())
     }
 
@@ -1353,7 +1354,7 @@ class OnboardingViewModelTest {
 
         assertTrue(vm.upgradeComplete.first { it })
         assertTrue(aliasDao.upsertedAliases.isEmpty())
-        assertNull(settings.primaryAliasId.first())
+        assertEquals(emptyMap<String, String>(), settings.pointers.value.byLanguage.orEmpty())
         assertEquals(kathleen, settings.defaultVoiceId.first())
     }
 
@@ -1512,7 +1513,8 @@ class OnboardingViewModelTest {
         val voiceDao = FakeDao(voices = voices)
         return OnboardingViewModel(
             installer, settings, aliasDao, voiceDao, deviceProbe, player, speedGuesses, asksNotifications,
-            languageFlow ?: flowOf(languages), emptyVoiceCheck,
+            languageFlow ?: flowOf(languages),
+            fakePrimaryAliases(settings, aliasDao, works = { emptyVoiceCheck.of(it) == null }),
         )
     }
 

@@ -6,6 +6,7 @@ import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.RetiredKokoro
 import app.marmalade.tts.data.RetiredVoiceMove
 import app.marmalade.tts.data.VitsVoiceCatalog
+import app.marmalade.tts.data.emptyVoiceOf
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.engine.pocket.PocketVoiceLatents
 import app.marmalade.tts.install.EngineFilesDir
@@ -13,13 +14,13 @@ import app.marmalade.tts.install.EngineFilesSignal
 import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.ui.screen.FakeAliasDao
 import app.marmalade.tts.ui.screen.FakeSettings
+import app.marmalade.tts.ui.screen.fakePrimaryAliases
 import java.io.File
 import java.nio.file.Files
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** What an install runs after it puts new files under an engine ([engineFilesChanged]). */
@@ -59,24 +60,25 @@ class EngineFilesChangedTest {
         val aliases = FakeAliasDao(listOf(hindi, reader))
         val settings = FakeSettings(kathleen)
         val signal = EngineFilesSignal()
-        val hook = engineFilesChanged(settings, aliases, EngineFilesDir { files }, signal)
+        val primaries = fakePrimaryAliases(settings, aliases, works = { emptyVoiceOf(it, files) == null })
+        val hook = engineFilesChanged(settings, aliases, EngineFilesDir { files }, signal, primaries::settle)
 
         // A VITS pack: neither alias speaks yet, so still no primary.
         File(files, "engines/${VitsVoiceCatalog.ENGINE}/packs/${VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id}").mkdirs()
         hook.onChanged(VitsVoiceCatalog.ENGINE)
-        assertNull(settings.primaryAliasId.first())
+        assertEquals(emptyMap<String, String>(), settings.pointers.value.byLanguage)
         assertEquals(1, signal.changes.value)
 
         pocketDownload()
         hook.onChanged(PocketVoiceCatalog.ENGINE)
         // Reader, not the older Hindi alias, which can't speak.
-        assertEquals("a2", settings.primaryAliasId.first())
+        assertEquals(mapOf("en" to "a2"), settings.pointers.value.byLanguage)
         assertEquals(2, signal.changes.value)
 
-        // A set primary is never changed.
-        settings.setPrimaryAliasId("a1")
+        // A set primary is never changed, though its alias can't speak.
+        settings.setOldPrimary("a1")
         hook.onChanged(PocketVoiceCatalog.ENGINE)
-        assertEquals("a1", settings.primaryAliasId.first())
+        assertEquals("a1", settings.pointers.value.byLanguage?.get("en"))
     }
 
     @Test

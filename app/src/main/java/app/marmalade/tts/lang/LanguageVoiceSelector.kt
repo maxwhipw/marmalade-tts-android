@@ -2,9 +2,8 @@ package app.marmalade.tts.lang
 
 import android.util.Log
 import app.marmalade.tts.data.InstalledVoiceAssets
-import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.PrimaryAliasRepository
 import app.marmalade.tts.data.SettingsRepository
-import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.data.db.VoiceMetaDao
 import app.marmalade.tts.data.pickableVoices
 import app.marmalade.tts.data.probeInstalledVoiceAssets
@@ -16,8 +15,7 @@ import kotlinx.coroutines.flow.firstOrNull
 
 /**
  * Gathers what [VoiceForLanguage.choose] needs — the text's language
- * ([LanguageRoute], under the primary's prior), the aliases and the pickable
- * voices — and logs the one line per decision.
+ * ([LanguageRoute]), the primaries and the pickable voices — and logs the one line per decision.
  * Shared by the reader (once per article) and the share route (once per
  * shared text) so the two can't disagree; see VoiceForLanguage.kt for the rule.
  */
@@ -25,7 +23,7 @@ import kotlinx.coroutines.flow.firstOrNull
 class LanguageVoiceSelector internal constructor(
     private val route: LanguageRoute,
     private val settings: SettingsRepository,
-    private val aliasDao: VoiceAliasDao,
+    private val primaryAliases: PrimaryAliasRepository,
     private val voiceDao: VoiceMetaDao,
     /** What is on disk; injected so the choice is testable without an installer. */
     private val probeAssets: suspend () -> InstalledVoiceAssets,
@@ -35,13 +33,13 @@ class LanguageVoiceSelector internal constructor(
     constructor(
         route: LanguageRoute,
         settings: SettingsRepository,
-        aliasDao: VoiceAliasDao,
+        primaryAliases: PrimaryAliasRepository,
         voiceDao: VoiceMetaDao,
         installer: EngineInstaller,
     ) : this(
         route = route,
         settings = settings,
-        aliasDao = aliasDao,
+        primaryAliases = primaryAliases,
         voiceDao = voiceDao,
         probeAssets = {
             probeInstalledVoiceAssets(
@@ -56,28 +54,16 @@ class LanguageVoiceSelector internal constructor(
      * line (`D/ReaderVoice: article lang=…`, `D/ShareVoice: share lang=…`).
      */
     suspend fun select(text: String, subject: String, logTag: String): VoiceChoice {
-        val primary = settings.primaryAliasId.first()?.let { aliasDao.findById(it) }
-        // With no primary alias the service speaks its own default voice.
-        val primaryVoiceId = primary?.voiceId ?: PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID
-        val primaryVoice = voiceDao.findById(primaryVoiceId)
-        // Unclear text is in the primary's language when that voice speaks
-        // one non-English language, else the system locale's (#134).
-        val prior = route.priorFor(
-            engine = primary?.engine ?: PocketVoiceCatalog.ENGINE,
-            stored = primary?.phonemizationLanguage,
-            voiceLanguage = primaryVoice?.let(VoiceForLanguage::spokenLanguage),
+        val primaries = primaryAliases.now()
+        val pickable = voiceDao.getAll().first().pickableVoices(
+            assets = probeAssets(),
+            showDeveloper = settings.showDeveloperEngines.firstOrNull() == true,
         )
-        val decision = VoiceForLanguage.choose(
-            language = route.utteranceLanguage(text, prior),
-            primary = primary,
-            primaryVoice = primaryVoice,
-            aliases = aliasDao.getAll().first(),
-            pickable = voiceDao.getAll().first().pickableVoices(
-                assets = probeAssets(),
-                showDeveloper = settings.showDeveloperEngines.firstOrNull() == true,
-            ),
-        )
-        Log.d(logTag, VoiceForLanguage.describe(subject, decision, primaryVoiceId))
+        // Unclear text is in the phone's language (#134) when a voice speaks it, else in the main alias's.
+        val prior = primaries.home.takeIf { it in primaries.byLanguage || VoiceForLanguage.installedVoiceFor(it, pickable) != null }
+            ?: primaries.main?.let(primaryAliases::languageOf) ?: primaries.home
+        val decision = VoiceForLanguage.choose(route.utteranceLanguage(text, prior), primaries, pickable)
+        Log.d(logTag, VoiceForLanguage.describe(subject, decision, primaries.main?.voiceId))
         return decision.voice
     }
 }

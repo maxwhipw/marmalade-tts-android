@@ -31,6 +31,7 @@ import app.marmalade.tts.ui.screen.FakeAliasDao
 import app.marmalade.tts.ui.screen.FakeDeviceProbe
 import app.marmalade.tts.ui.screen.FakeSettings
 import app.marmalade.tts.util.MainDispatcherRule
+import app.marmalade.tts.ui.screen.fakePrimaryAliases
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -171,6 +172,7 @@ class ReaderViewModelTest {
             playbackController = newController(),
             settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID),
             aliasDao = FakeAliasDao(),
+            primaryAliases = fakePrimaryAliases(FakeSettings(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID), FakeAliasDao()),
             deviceProbe = FakeDeviceProbe(),
             voicePicker = FakeVoicePicker(VoiceChoice.Primary),
             parseDispatcher = Dispatchers.Main,
@@ -246,7 +248,7 @@ class ReaderViewModelTest {
     @Test
     fun `a missing engine names the primary alias's engine`() = runTest {
         val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
-        settings.setPrimaryAliasId("id-1x")
+        settings.setOldPrimary("id-1x")
         // On another engine than the default voice's, so the name tells them apart.
         val german = PocketLanguages.GERMAN.engine
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "id-1x", speed = 1.0f, engine = german)))
@@ -471,7 +473,7 @@ class ReaderViewModelTest {
     @Test
     fun `a new article starts at the primary alias's speed`() = runTest {
         val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
-        settings.setPrimaryAliasId("id-fast")
+        settings.setOldPrimary("id-fast")
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "id-fast", speed = 2.0f)))
         val vm = newViewModel(extraction = threeBlocks(), settings = settings, aliasDao = aliasDao)
         vm.state.first()
@@ -485,7 +487,7 @@ class ReaderViewModelTest {
     @Test
     fun `the starting speed drops the alias slider's float noise`() = runTest {
         val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
-        settings.setPrimaryAliasId("id-noisy")
+        settings.setOldPrimary("id-noisy")
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "id-noisy", speed = 1.1000001f)))
         val vm = newViewModel(extraction = threeBlocks(), settings = settings, aliasDao = aliasDao)
         vm.state.first()
@@ -698,7 +700,7 @@ class ReaderViewModelTest {
     @Test
     fun `an article read in another alias starts at that alias's speed`() = runTest {
         val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
-        settings.setPrimaryAliasId("id-fast")
+        settings.setOldPrimary("id-fast")
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "id-fast", speed = 2.0f)))
         val vm = newViewModel(
             extraction = threeBlocks(),
@@ -718,7 +720,7 @@ class ReaderViewModelTest {
     @Test
     fun `an article read in an installed voice starts at 1x`() = runTest {
         val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
-        settings.setPrimaryAliasId("id-fast")
+        settings.setOldPrimary("id-fast")
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "id-fast", speed = 2.0f)))
         val vm = newViewModel(
             extraction = threeBlocks(),
@@ -750,7 +752,7 @@ class ReaderViewModelTest {
     @Test
     fun `a missing engine names the picked voice's engine`() = runTest {
         val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
-        settings.setPrimaryAliasId("id-1x")
+        settings.setOldPrimary("id-1x")
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "id-1x", speed = 1.0f)))
         val vm = newViewModel(
             extraction = threeBlocks(),
@@ -921,7 +923,7 @@ class ReaderViewModelTest {
         // 1.35 static threshold. No probe and no measured RTF: the static
         // rule is a guess too, so it warns only while SpeedGuess is on (#145).
         val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
-        settings.setPrimaryAliasId("id-fast")
+        settings.setOldPrimary("id-fast")
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "id-fast", speed = 1.5f)))
         val vm = newViewModel(extraction = threeBlocks(), settings = settings, aliasDao = aliasDao)
         vm.state.first()
@@ -933,7 +935,7 @@ class ReaderViewModelTest {
     @Test
     fun `speed warning stays off below the static threshold with no RTF signal`() = runTest {
         val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
-        settings.setPrimaryAliasId("id-slow")
+        settings.setOldPrimary("id-slow")
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "id-slow", speed = 1.2f)))
         val vm = newViewModel(extraction = threeBlocks(), settings = settings, aliasDao = aliasDao)
         vm.state.first()
@@ -951,7 +953,7 @@ class ReaderViewModelTest {
     @Test
     fun `speed warning follows the chosen speed, not the alias's`() = runTest {
         val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
-        settings.setPrimaryAliasId("id-fast")
+        settings.setOldPrimary("id-fast")
         settings.setEngineRtfForTest(PocketVoiceCatalog.ENGINE, 0.4)
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "id-fast", speed = 2.0f)))
         val vm = newViewModel(extraction = threeBlocks(), settings = settings, aliasDao = aliasDao)
@@ -971,7 +973,7 @@ class ReaderViewModelTest {
         // Pocket RTF of 0.9 pushes effective RTF (0.9 × 1.0) past 0.6, so the
         // warning fires on measurement, proving measured beats the fallback.
         val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
-        settings.setPrimaryAliasId("id-1x")
+        settings.setOldPrimary("id-1x")
         settings.setEngineRtfForTest(PocketVoiceCatalog.ENGINE, 0.9)
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "id-1x", speed = 1.0f)))
         val vm = newViewModel(settings = settings, aliasDao = aliasDao)
@@ -987,7 +989,7 @@ class ReaderViewModelTest {
         // the warning runs on the prediction: 2.55 × 1.0 > 0.6. Off (#145),
         // a guess never warns. Alias speed 1.0 keeps the static rule silent.
         val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
-        settings.setPrimaryAliasId("id-1x")
+        settings.setOldPrimary("id-1x")
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "id-1x", speed = 1.0f)))
         val vm = newViewModel(
             settings = settings,
@@ -1005,7 +1007,7 @@ class ReaderViewModelTest {
     @Test
     fun `the voice chip names the primary alias reading the article`() = runTest {
         val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
-        settings.setPrimaryAliasId("adam")
+        settings.setOldPrimary("adam")
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "adam", speed = 1f), alias(id = "jenny", speed = 1f)))
         val vm = newViewModel(extraction = threeBlocks(), settings = settings, aliasDao = aliasDao)
         vm.state.first { it is ReaderUiState.Ready }
@@ -1026,7 +1028,7 @@ class ReaderViewModelTest {
     @Test
     fun `picking an alias reads the rest of the article in it`() = runTest {
         val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
-        settings.setPrimaryAliasId("adam")
+        settings.setOldPrimary("adam")
         val jenny = alias(id = "jenny", speed = 1.25f)
         val aliasDao = FakeAliasDao(initial = listOf(alias(id = "adam", speed = 1f), jenny))
         val vm = newViewModel(extraction = threeBlocks(), settings = settings, aliasDao = aliasDao)
@@ -1105,6 +1107,7 @@ class ReaderViewModelTest {
         playbackController = controller,
         settings = settings,
         aliasDao = aliasDao,
+        primaryAliases = fakePrimaryAliases(settings, aliasDao),
         deviceProbe = deviceProbe,
         voicePicker = voicePicker,
         parseDispatcher = parseDispatcher,

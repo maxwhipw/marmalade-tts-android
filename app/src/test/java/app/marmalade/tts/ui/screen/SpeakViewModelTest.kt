@@ -345,6 +345,7 @@ class SpeakViewModelTest {
             settings = settings,
             voiceDao = dao,
             aliasDao = FakeAliasDao(),
+            primaryAliases = fakePrimaryAliases(settings, FakeAliasDao()),
             effectResolver = FakeEffectResolver(),
             // No cloud providers configured — every test voice is on-device.
             voicePaths = VoicePathResolver { null },
@@ -571,6 +572,7 @@ class SpeakViewModelTest {
             settings = settings,
             voiceDao = dao,
             aliasDao = resolvedAliasDao,
+            primaryAliases = fakePrimaryAliases(settings, resolvedAliasDao),
             effectResolver = FakeEffectResolver(),
             // No cloud providers configured — every test voice is on-device.
             voicePaths = VoicePathResolver { null },

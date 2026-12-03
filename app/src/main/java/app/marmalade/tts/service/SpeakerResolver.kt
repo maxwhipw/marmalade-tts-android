@@ -1,0 +1,386 @@
+package app.marmalade.tts.service
+
+import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.PrimaryAliases
+import app.marmalade.tts.data.RetiredKitten
+import app.marmalade.tts.data.ScreenReaderGrace
+import app.marmalade.tts.data.db.VoiceAlias
+import app.marmalade.tts.data.db.VoiceMeta
+import app.marmalade.tts.engine.EngineRegistry
+import app.marmalade.tts.lang.LanguageRoute
+import app.marmalade.tts.preprocessing.ReadableText
+import java.lang.Character.UnicodeScript
+
+/** Who speaks: an alias, or a voice no alias uses. */
+internal sealed interface Speaker {
+    data class OfAlias(val alias: VoiceAlias) : Speaker
+
+    /**
+     * @property like     the alias whose speed, effect and pause it speaks with; null: 1.0x and dry.
+     * @property anyLanguage a screen-reader grace user's kept voice standing in
+     *   for any language: it reads the text's own (#306 L10).
+     */
+    data class OfVoice(val voiceId: String, val name: String, val like: VoiceAlias?, val anyLanguage: Boolean = false) : Speaker
+}
+
+/** One system-TTS request, as far as choosing who speaks needs it. */
+internal data class SpeechAsk(
+    val text: String,
+    /** The alias the calling app is routed to. */
+    val appAlias: VoiceAlias? = null,
+    /** The voice the request names, as its live id, when the app has it. */
+    val voiceName: String? = null,
+    /** The request's language and country as Android sends them (ISO-639-1 or -3). */
+    val language: String? = null,
+    val country: String? = null,
+)
+
+/**
+ * [SpeakerResolver]'s answer.
+ *
+ * @property language  the text's language.
+ * @property standsFor the alias [speaker] speaks for because it has no voice: the silent notice names both (#302).
+ * @property empty     the alias asked for has no voice and nobody stands in: it speaks, fails, and gets "has no voice".
+ */
+internal data class SpeakerChoice(
+    val speaker: Speaker,
+    val language: String,
+    val standsFor: VoiceAlias? = null,
+    val empty: VoiceAlias? = null,
+)
+
+/**
+ * Everyday Dutch words that are no words of English, German, French, Spanish,
+ * Italian or Portuguese: the detection table has no Dutch, so it takes some
+ * Dutch text for English or German. [DUTCH_NOT_ENGLISH]: more of them, which
+ * only tell Dutch from English.
+ */
+private val DUTCH_WORDS = setOf(
+    "het", "een", "ik", "niet", "voor", "ook", "maar", "naar", "zijn", "deze", "wordt", "heeft", "hebben", "bij", "uit",
+    "geen", "mijn", "moet", "waar", "kunnen", "vandaag", "nog", "zal", "aan", "dat", "wel", "veel", "omdat", "jij", "gaat",
+)
+private val DUTCH_NOT_ENGLISH = setOf("de", "van", "en", "te", "je")
+
+/**
+ * Who speaks one system-TTS request (#319). The only place that decides it;
+ * built per request from what is on the phone now.
+ *
+ * **Who is asked** ([choose]; the first that applies):
+ *  1. The app's own alias. Unclear or short text (a name) always stays with
+ *     it, ahead of the request's language, which Android stamps on by itself.
+ *     Text clearly in a language it doesn't speak ([clearLanguage]) goes on to
+ *     rows 3 and 4 for that language, and stays when nobody speaks it (Max
+ *     2026-12-03). Letters its voice can't read go to an on-device primary
+ *     whose voice reads them.
+ *  2. A voice the app picked by name, at 1.0x ([pickedByName]: not an echo of
+ *     a default we advertise).
+ *  3. The primary of the text's language ([languageOfText]: the one it is
+ *     clearly in, else the request's, else the phone's).
+ *  4. With no alias in it: an installed on-device voice of it, then a grace
+ *     user's Siwis for a language she reads (her alias if there is one).
+ *  5. Otherwise the phone language's primary, if its voice reads the letters
+ *     and the language is written in them (ABC text never goes to a Japanese
+ *     primary when there's an English one); else the primary of the most
+ *     probable language among those that do, on a tie the first in the list;
+ *     else any primary whose voice reads them. A cloud primary takes part
+ *     only as the phone language's: text in a language the user didn't choose
+ *     it for isn't sent to a provider. A multilingual one that is the phone
+ *     language's takes the request, as the single primary did (#320).
+ *  6. Nobody reads the letters: the phone language's primary is picked, and
+ *     #295 keeps it quiet.
+ *
+ * **Who stands in** when the one asked can't speak ([standIn]), never a cloud
+ * voice (Max 2026-12-02):
+ *  a. its own offline fallback, if it works and speaks the language;
+ *  b. the language's primary if on-device, else the first working on-device
+ *     alias in the list that speaks it;
+ *  c. an installed voice that speaks it (an engine's default), or Siwis;
+ *  d. for an on-device alias: another on-device primary that reads the
+ *     letters (row 5's order), then a grace user's kept voice;
+ *  e. for a cloud alias, in a language no on-device voice speaks (#320):
+ *     its picked fallback, whatever it speaks, else nobody.
+ * Each of a to c must read the text's letters.
+ *
+ * @param works whether a voice id can speak here ([app.marmalade.tts.data.emptyVoiceOf]); true for cloud voices.
+ * @param live  a voice id's live one ([app.marmalade.tts.data.liveVoiceId]).
+ * @param installed what system TTS lists; a file scan, so asked at most once and only off the common path.
+ * @param offline whether Android reports no network.
+ */
+internal class SpeakerResolver(
+    private val primaries: PrimaryAliases,
+    private val languageOf: (VoiceAlias) -> String?,
+    private val works: (voiceId: String) -> Boolean,
+    private val live: (voiceId: String) -> String,
+    installed: () -> List<VoiceMeta>,
+    private val route: LanguageRoute,
+    private val offline: () -> Boolean,
+) {
+    private val advertised by lazy(LazyThreadSafetyMode.NONE, installed)
+    private val home get() = primaries.home
+
+    fun choose(ask: SpeechAsk): SpeakerChoice {
+        // 1
+        ask.appAlias?.let { return routed(it, ask) }
+        // 2
+        if (pickedByName(ask)) {
+            val id = ask.voiceName!!
+            return SpeakerChoice(Speaker.OfVoice(id, id, like = null), home)
+        }
+        // 3 and 4
+        val inText = languageOfText(ask)
+        val language = inText.code
+        ofLanguage(language, ask)?.let { return it }
+        // 5
+        anyPrimary(ask.text)?.let { (its, alias) ->
+            // Unclear text is then in that primary's language.
+            return asked(alias, ask, if (inText.clear) language else its)
+        }
+        // 6
+        val probable = primaries.byLanguage[home]
+            ?: primaries.ordered.firstOrNull { it.id in primaries.ids && !isCloud(it) }
+            ?: primaries.main
+        if (probable != null) return asked(probable, ask, language)
+        // No alias at all (setup unfinished): any installed voice.
+        val voice = MarmaladeTtsService.englishDefaultVoiceId(null, ask.country, advertised)
+            ?: advertised.firstOrNull()?.id
+            ?: PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID
+        return SpeakerChoice(Speaker.OfVoice(voice, voice, like = null), language)
+    }
+
+    /** Row 1: [own], the calling app's alias, or who takes over from it. */
+    private fun routed(own: VoiceAlias, ask: SpeechAsk): SpeakerChoice {
+        val ownLanguage = languageOf(own)
+        val language = ownLanguage?.let { clearLanguage(ask.text, it) }
+        if (language == null || keeps(own, language)) {
+            if (!reads(own, ask.text)) {
+                anyPrimary(ask.text, except = own)?.let { (its, alias) -> return asked(alias, ask, its) }
+            }
+            // For its stand-in: the request's language where nobody else speaks the alias's own.
+            val its = language?.takeIf { (!isCloud(own) && speaks(own)) || inItsLanguage(own, ask, it) != null }
+            return asked(own, ask, its ?: languageOfText(ask).code)
+        }
+        ofLanguage(language, ask)?.let { return if (speaks(own)) it else it.copy(standsFor = own) }
+        return asked(own, ask, language)
+    }
+
+    /**
+     * Whether a routed alias keeps text clearly in [language]: it speaks it.
+     * PROVISIONAL (#319, not put to Max): a multilingual cloud voice speaks
+     * every language, so it keeps everything.
+     */
+    private fun keeps(routed: VoiceAlias, language: String): Boolean =
+        languageOf(routed).let { it == null || it == language }
+
+    /** Rows 3 and 4: the primary of [language], else an installed voice of it; null when there's neither, or it can't read the letters. */
+    private fun ofLanguage(language: String, ask: SpeechAsk): SpeakerChoice? {
+        val primary = primaries.byLanguage[language]
+        if (!isWrittenIn(language, ask.text)) return null
+        if (primary != null) {
+            if (!mayRead(primary, ask.text)) return null
+            return asked(primary, ask, language).let { choice ->
+                // The alias the user made primary has no voice, and the next one speaks for it.
+                if (choice.standsFor == null && choice.empty == null) choice.copy(standsFor = primaries.replaced[language]) else choice
+            }
+        }
+        val main = primaries.main
+        val voice = installedVoice(language, ask, like = main, prefer = listOfNotNull(main)) ?: return null
+        // The user's main alias has no voice and no alias of theirs speaks this: the voice speaks for it.
+        return SpeakerChoice(voice, language, standsFor = main?.takeUnless(::speaks))
+    }
+
+    /** [alias] speaks, or its stand-in does. */
+    private fun asked(alias: VoiceAlias, ask: SpeechAsk, language: String): SpeakerChoice {
+        if (isCloud(alias)) {
+            // No network: straight to the fallback, with no notice (Max 2026-12-02).
+            val instead = if (offline()) standIn(alias, ask, language) else null
+            return SpeakerChoice(instead ?: Speaker.OfAlias(alias), language)
+        }
+        if (speaks(alias)) return SpeakerChoice(Speaker.OfAlias(alias), language)
+        val instead = standIn(alias, ask, language)
+        return if (instead != null) SpeakerChoice(instead, language, standsFor = alias)
+        else SpeakerChoice(Speaker.OfAlias(alias), language, empty = alias)
+    }
+
+    /** Rows a to e of the class comment: who speaks for [alias], always on-device; null: nobody. */
+    fun standIn(alias: VoiceAlias, ask: SpeechAsk, language: String): Speaker? {
+        // A cloud alias asked in a language no on-device voice speaks: as before #319 (#320).
+        if (!(isCloud(alias) && languageIsForeign(ask))) inItsLanguage(alias, ask, language)?.let { return it }
+        if (isCloud(alias)) return pickedFallback(alias)?.let(Speaker::OfAlias)
+        val others = primaries.byLanguage.values.filter { it.id != alias.id && !isCloud(it) && speaks(it) }
+        (anyPrimary(ask.text, except = alias)?.second ?: others.firstOrNull { it.id == primaries.main?.id } ?: others.firstOrNull())
+            ?.let { return Speaker.OfAlias(it) }
+        return MarmaladeTtsService.graceStandIn(language, advertised, works)
+            ?.let { Speaker.OfVoice(it.id, it.displayName, like = alias, anyLanguage = true) }
+    }
+
+    /** Rows a to c: who else speaks [language] for [alias]. */
+    private fun inItsLanguage(alias: VoiceAlias, ask: SpeechAsk, language: String): Speaker? {
+        val candidates = listOfNotNull(pickedFallback(alias), primaries.byLanguage[language]) + primaries.ordered
+        return candidates.firstOrNull {
+            it.id != alias.id && !isCloud(it) && languageOf(it) == language && speaks(it) && reads(it, ask.text)
+        }?.let(Speaker::OfAlias)
+            ?: installedVoice(language, ask, like = alias, prefer = listOfNotNull(alias, primaries.main))
+    }
+
+    /** The alias's own offline fallback, when it can speak here. */
+    private fun pickedFallback(alias: VoiceAlias): VoiceAlias? = alias.fallbackAliasId
+        // The editor stored the fallback's name instead of its id until v1.1.0.
+        ?.let { ref -> primaries.ordered.firstOrNull { it.id == ref } ?: primaries.ordered.firstOrNull { it.name == ref } }
+        ?.takeIf { it.id != alias.id && !isCloud(it) && speaks(it) }
+
+    /** An installed on-device voice of [language] that reads the letters, else Siwis for a language she reads. */
+    private fun installedVoice(language: String, ask: SpeechAsk, like: VoiceAlias?, prefer: List<VoiceAlias>): Speaker? {
+        val voice = MarmaladeTtsService.languageStandIn(
+            language,
+            ask.country,
+            advertised,
+            preferEngines = prefer.mapNotNull { EngineRegistry.enginePrefixOf(it.voiceId) },
+            speaks = works,
+        )
+        if (voice != null && ReadableText.readsLettersOf(ask.text, voice.engine, voice.id)) {
+            return Speaker.OfVoice(voice.id, voice.displayName, like)
+        }
+        val siwis = ScreenReaderGrace.siwisFor(language, advertised)?.takeIf { works(it.id) } ?: return null
+        return primaries.ordered.firstOrNull { live(it.voiceId) == siwis.id }?.let(Speaker::OfAlias)
+            ?: Speaker.OfVoice(siwis.id, siwis.displayName, like)
+    }
+
+    /**
+     * Row 5: the primary for a text whose own language has nobody, with the
+     * language it is primary of; null when none reads the letters. [except]:
+     * the alias another one is looked for, when only on-device ones count.
+     */
+    private fun anyPrimary(text: String, except: VoiceAlias? = null): Pair<String, VoiceAlias>? {
+        val ofHome = primaries.byLanguage[home]
+        if (except == null && ofHome != null && isCloud(ofHome) && languageOf(ofHome) == null) return home to ofHome
+        val all = primaries.byLanguage.filterValues { alias ->
+            alias.id != except?.id && reads(alias, text) &&
+                if (isCloud(alias)) except == null && alias.id == ofHome?.id else speaks(alias)
+        }
+        val readers = all.filterKeys { isWrittenIn(it, text) }.ifEmpty { all }
+        val language = when {
+            home in readers -> home
+            readers.size < 2 -> readers.keys.firstOrNull() ?: return null
+            ReadableText.mainScripts(text).let { it.isEmpty() || it == LATIN } -> route.mostProbable(text, readers.keys)
+            else -> null
+        } ?: primaries.ordered.firstNotNullOf { alias -> readers.entries.firstOrNull { it.value.id == alias.id }?.key }
+        return language to readers.getValue(language)
+    }
+
+    /** @property clear the text itself says so; else the request or the phone does. */
+    private class TextLanguage(val code: String, val clear: Boolean)
+
+    /**
+     * The language of a text whose app has no alias of its own: the one it is
+     * clearly in, else the request's ([requestLanguageCounts]), else the
+     * phone's (Max 2026-12-03: "yes the phones language").
+     */
+    private fun languageOfText(ask: SpeechAsk): TextLanguage {
+        val unclear = TtsLocales.toIso2Language(ask.language)?.takeIf { requestLanguageCounts(it, ask) } ?: home
+        val language = clearLanguage(ask.text, unclear)
+        return TextLanguage(language, clear = language != unclear)
+    }
+
+    /**
+     * Whether the language an app asks for decides unclear text: when the
+     * user has a voice for it. Android stamps the phone's language on a
+     * request that asks for none.
+     *
+     * PROVISIONAL (#319, not put to Max): `= false` gives every unclear text
+     * of an unrouted app to the phone language's primary.
+     */
+    private fun requestLanguageCounts(requested: String, ask: SpeechAsk): Boolean = hasVoiceFor(requested, ask)
+
+    /**
+     * The language [text] is clearly in when that isn't [expected], else
+     * [expected]: [LanguageRoute]'s test plus [MIN_EVIDENCE_LETTERS]. Letters
+     * that settle the language by themselves (kana, Han, Devanagari) need no
+     * minimum: PROVISIONAL (#319, not put to Max).
+     *
+     * Dutch is told by its words: two [DUTCH_WORDS] make a text Dutch, and one
+     * is enough not to take it for something else than [expected]. The one-word
+     * rule was chosen on the texts it was measured on, with no untouched half;
+     * a language identifier (#100) is the proper fix.
+     */
+    private fun clearLanguage(text: String, expected: String): String {
+        if (ReadableText.mainScripts(text) != LATIN) return route.utteranceLanguage(text, expected)
+        val words = Regex("\\p{L}+").findAll(text).map { it.value.lowercase() }.toList()
+        val language = when (words.count { it in DUTCH_WORDS }) {
+            0 -> route.utteranceLanguage(text, expected)
+            1 -> expected
+            else -> "nl"
+        }
+        if (expected == "nl" && language == "en" && words.any { it in DUTCH_NOT_ENGLISH }) return expected
+        return if (route.evidenceLetters(text, language) >= MIN_EVIDENCE_LETTERS) language else expected
+    }
+
+    /** Whether [language] is written in the letters most of [text] is in; true with no letters. */
+    private fun isWrittenIn(language: String, text: String): Boolean {
+        val main = ReadableText.mainScripts(text)
+        return main.isEmpty() || main.any { it in lettersOf(language) }
+    }
+
+    private fun hasVoiceFor(language: String, ask: SpeechAsk): Boolean =
+        language in primaries.byLanguage ||
+            MarmaladeTtsService.languageStandIn(language, ask.country, advertised, emptyList(), works) != null
+
+    /** The request is labelled with a language this app has no on-device voice for, and its letters don't say otherwise. */
+    private fun languageIsForeign(ask: SpeechAsk): Boolean =
+        !ask.language.isNullOrBlank() && TtsLocales.toIso2Language(ask.language) == null &&
+            ReadableText.mainScripts(ask.text).let { it.isEmpty() || it == LATIN }
+
+    /**
+     * Whether the app chose the request's voice itself. Not when it echoes
+     * what we advertise as a default, because Android fills that in for every
+     * client that calls setLanguage ([MarmaladeTtsService.onGetDefaultVoiceNameFor]):
+     * a primary's voice, the request language's default voice, the catalog's
+     * English default, or 1.3.x's (a client may have saved it, #235). With no
+     * alias at all there is nothing to echo.
+     */
+    private fun pickedByName(ask: SpeechAsk): Boolean {
+        val name = ask.voiceName ?: return false
+        if (primaries.byLanguage.isEmpty()) return true
+        if (name == PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID || name == RetiredKitten.voiceId("Bella")) return false
+        if (primaries.byLanguage.values.any { live(it.voiceId) == name }) return false
+        return name != MarmaladeTtsService.englishDefaultVoiceId(primaries.byLanguage["en"]?.voiceId, ask.country, advertised) &&
+            name != MarmaladeTtsService.localeDefaultVoice(
+                ask.language, ask.country, advertised, TtsLocales.pocketVoiceKeyOf(primaries.main?.voiceId),
+            )?.id
+    }
+
+    private fun isCloud(alias: VoiceAlias) = PrimaryAliases.isCloud(alias)
+
+    private fun speaks(alias: VoiceAlias) = works(alias.voiceId)
+
+    private fun reads(alias: VoiceAlias, text: String): Boolean = live(alias.voiceId).let { voice ->
+        ReadableText.readsLettersOf(text, voice.substringBefore(':'), voice)
+    }
+
+    /**
+     * Row 3's letter check. A cloud voice reads every script, so one that
+     * isn't the phone language's primary gets only text in the letters of the
+     * language the user chose it for ([ofLanguage] checked those).
+     */
+    private fun mayRead(alias: VoiceAlias, text: String): Boolean = isCloud(alias) || reads(alias, text)
+
+    /** The letters [language] is written in. */
+    private fun lettersOf(language: String): Set<UnicodeScript> = when (language) {
+        "ja" -> setOf(UnicodeScript.HIRAGANA, UnicodeScript.KATAKANA, UnicodeScript.HAN)
+        "zh" -> setOf(UnicodeScript.HAN)
+        "hi" -> setOf(UnicodeScript.DEVANAGARI)
+        "uk", "bg" -> setOf(UnicodeScript.CYRILLIC)
+        else -> LATIN
+    }
+
+    companion object {
+        /**
+         * The letters of evidence ([LanguageRoute.evidenceLetters]) a text
+         * needs before it decides its own language against the app's alias,
+         * the request or the phone (Max 2026-12-03: "only ... after a certain
+         * length").
+         */
+        const val MIN_EVIDENCE_LETTERS = 30
+
+        private val LATIN = setOf(UnicodeScript.LATIN)
+    }
+}

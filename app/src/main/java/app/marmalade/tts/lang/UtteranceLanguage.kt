@@ -17,9 +17,7 @@ import app.marmalade.tts.data.KittenDirectVoiceCatalog
  * Kitten (#266; 1.4.1 removes it): trained on en-us IPA, it phonemizes
  * through espeak, so an alias that opts into auto-detect reads the detected
  * language's espeak rules on the Kitten voice, accented, as in 1.3.4 (#306
- * L10). The opt-in also matters to system TTS, which hands a non-English
- * utterance to an installed voice of that language
- * ([app.marmalade.tts.service.MarmaladeTtsService.resolveUtteranceLanguage]).
+ * L10). System TTS resolves the language itself ([app.marmalade.tts.service.SpeakerResolver]).
  */
 object UtteranceLanguage {
 

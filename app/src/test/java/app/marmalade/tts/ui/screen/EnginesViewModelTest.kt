@@ -213,7 +213,7 @@ class EnginesViewModelTest {
             name = "Ralf", id = "id-ralf", engine = POCKET_DE, voiceId = PocketLanguages.GERMAN.defaultVoiceId,
             speed = 1f, effectPreset = "NONE", createdAt = 0L,
         )
-        settings.setPrimaryAliasId(alias.id)
+        settings.setOldPrimary(alias.id)
         val vm = enginesViewModel(
             EngineInstaller(EngineFilesDir { filesDir }, { }, { throw IOException("not used") }),
             settings,
@@ -233,7 +233,7 @@ class EnginesViewModelTest {
         probe: FakeDeviceProbe,
         languages: UserLanguageRepository = UserLanguageRepository(RuntimeEnvironment.getApplication(), settings),
         aliasDao: FakeAliasDao = FakeAliasDao(),
-    ) = EnginesViewModel(installer, settings, probe, RuntimeEnvironment.getApplication(), languages, aliasDao)
+    ) = EnginesViewModel(installer, settings, probe, RuntimeEnvironment.getApplication(), languages, fakePrimaryAliases(settings, aliasDao))
 
     private suspend fun viewModelWithPackOnDisk(installer: EngineInstaller): EnginesViewModel {
         // Skips while no build lists the pack (#307: Ukrainian is hidden).

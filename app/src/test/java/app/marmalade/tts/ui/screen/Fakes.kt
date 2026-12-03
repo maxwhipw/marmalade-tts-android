@@ -5,6 +5,8 @@ import app.marmalade.tts.audio.EffectChain
 import app.marmalade.tts.audio.EffectResolver
 import app.marmalade.tts.audio.SpeechPlayer
 import app.marmalade.tts.data.BuiltinEffects
+import app.marmalade.tts.data.PrimaryAliasRepository
+import app.marmalade.tts.data.PrimaryPointers
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.RetiredVoiceMove
 import app.marmalade.tts.data.RetiredVoiceOrigin
@@ -16,6 +18,7 @@ import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.data.db.VoiceMetaDao
+import app.marmalade.tts.install.EngineFilesSignal
 import app.marmalade.tts.preprocessing.EngineProfiles
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
@@ -197,12 +200,16 @@ internal class FakeSettings(
         voiceOrigins.value = voiceOrigins.value - aliasIds.toSet()
     }
 
-    // Primary alias pointer (nullable). Mirrors the prod field — null
-    // means "no primary set" and is the default for fresh test fixtures.
-    private val primaryAlias = MutableStateFlow<String?>(null)
-    override val primaryAliasId: Flow<String?> = primaryAlias
-    override suspend fun setPrimaryAliasId(value: String?) {
-        primaryAlias.value = value
+    // The primary pointers (#319), in memory. Fresh fixtures have none.
+    val pointers = MutableStateFlow(PrimaryPointers())
+    override val primaryPointers: Flow<PrimaryPointers> = pointers
+    override suspend fun updatePrimaryPointers(change: suspend (PrimaryPointers) -> PrimaryPointers) {
+        pointers.value = change(pointers.value)
+    }
+
+    /** The one primary an install from before #319 has stored. */
+    fun setOldPrimary(id: String) {
+        pointers.value = PrimaryPointers(legacyId = id)
     }
 
     // Backed by NoOpPreferencesDataStore, the real implementations of these
@@ -528,3 +535,17 @@ internal val NoOpPreferencesDataStore =
         ): androidx.datastore.preferences.core.Preferences =
             throw UnsupportedOperationException("test stub")
     }
+
+/** A [PrimaryAliasRepository] over fakes, on an English phone unless [home] says otherwise; every voice works unless [works] says no. */
+internal fun fakePrimaryAliases(
+    settings: SettingsRepository,
+    aliasDao: VoiceAliasDao,
+    mappingDao: AppAliasMappingDao = FakeAppAliasMappingDao(),
+    voiceDao: VoiceMetaDao = FakeDao(emptyList()),
+    signal: EngineFilesSignal = EngineFilesSignal(),
+    works: (String) -> Boolean = { true },
+    spokenByUser: Set<String> = emptySet(),
+    home: () -> String = { "en" },
+) = PrimaryAliasRepository(
+    settings, aliasDao, mappingDao, voiceDao, signal, works, live = { it }, home = home, spokenByUser = { spokenByUser },
+)

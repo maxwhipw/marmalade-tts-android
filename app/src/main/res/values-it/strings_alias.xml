@@ -6,6 +6,7 @@
     <string name="alias_empty_title">Ancora nessun alias</string>
     <string name="alias_empty_body">Un alias salva voce + velocità + effetto sotto un nome come \"narratore\" o \"drammatico\". Tocca + per crearne uno.</string>
     <string name="alias_primary_pill">PRINCIPALE</string>
+    <string name="alias_primary_pill_language">PRINCIPALE · %1$s</string>
     <string name="alias_chip_cloud">Cloud</string>
     <string name="alias_chip_on_device">Sul dispositivo</string>
     <string name="alias_speed_chip">%1$.2f×</string>
@@ -17,6 +18,7 @@
     <string name="alias_routed_apps_with_unrouted">App assegnate: %1$s, più tutte le app non assegnate</string>
     <string name="alias_routed_apps">App assegnate: %1$s</string>
     <string name="alias_all_unrouted_apps">Tutte le app non assegnate</string>
+    <string name="alias_language_in_unrouted_apps">%1$s in tutte le app non assegnate</string>
     <string name="alias_plus_all_unrouted">+ tutte le non assegnate</string>
     <string name="alias_choose_apps_for">Scegli le app per %1$s</string>
     <plurals name="alias_app_count">
@@ -54,13 +56,14 @@
     <string name="alias_sentence_pause_long">Lunga</string>
     <string name="alias_effect_label">Effetto</string>
     <string name="alias_pick_effect">Scegli un effetto</string>
-    <string name="alias_make_primary">Imposta come principale</string>
+    <string name="alias_primary_for">Principale per: %1$s</string>
+    <string name="alias_primary_locked">Imposta invece un altro alias come principale</string>
     <string name="alias_save">Salva</string>
 
     <!-- Ripiego offline -->
     <string name="alias_no_fallback_candidates">Nessun alias sul dispositivo su cui ripiegare.</string>
     <string name="alias_offline_fallback">Ripiego offline</string>
-    <string name="alias_fallback_none">Nessuno</string>
+    <string name="alias_fallback_automatic">Automatico</string>
 
     <!-- Lingua di fonemizzazione -->
     <string name="alias_phonemization_language">Lingua di fonemizzazione</string>

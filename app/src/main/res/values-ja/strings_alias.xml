@@ -6,6 +6,7 @@
     <string name="alias_empty_title">エイリアスがまだありません</string>
     <string name="alias_empty_body">エイリアスは、ボイスと速度とエフェクトの組み合わせを「ナレーター」「劇的」などの名前で保存する機能です。＋をタップして作成してください。</string>
     <string name="alias_primary_pill">メイン</string>
+    <string name="alias_primary_pill_language">メイン · %1$s</string>
     <string name="alias_chip_cloud">クラウド</string>
     <string name="alias_chip_on_device">端末内</string>
     <string name="alias_speed_chip">%1$.2f×</string>
@@ -17,6 +18,7 @@
     <string name="alias_routed_apps_with_unrouted">割り当て済みのアプリ: %1$s、および未割り当てのすべてのアプリ</string>
     <string name="alias_routed_apps">割り当て済みのアプリ: %1$s</string>
     <string name="alias_all_unrouted_apps">未割り当てのすべてのアプリ</string>
+    <string name="alias_language_in_unrouted_apps">未割り当てのすべてのアプリの%1$s</string>
     <string name="alias_plus_all_unrouted">＋未割り当てすべて</string>
     <string name="alias_choose_apps_for">%1$s に使うアプリを選択</string>
     <plurals name="alias_app_count">
@@ -53,13 +55,14 @@
     <string name="alias_sentence_pause_long">長め</string>
     <string name="alias_effect_label">エフェクト</string>
     <string name="alias_pick_effect">エフェクトを選択</string>
-    <string name="alias_make_primary">メインにする</string>
+    <string name="alias_primary_for">%1$sのメイン</string>
+    <string name="alias_primary_locked">代わりに別のエイリアスをメインにしてください</string>
     <string name="alias_save">保存</string>
 
     <!-- Offline fallback -->
     <string name="alias_no_fallback_candidates">代わりに使える端末内のエイリアスがありません。</string>
     <string name="alias_offline_fallback">オフライン時の代替</string>
-    <string name="alias_fallback_none">なし</string>
+    <string name="alias_fallback_automatic">自動</string>
 
     <!-- Phonemization language -->
     <string name="alias_phonemization_language">音素化する言語</string>

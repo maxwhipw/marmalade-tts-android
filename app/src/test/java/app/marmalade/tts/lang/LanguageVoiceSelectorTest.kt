@@ -10,6 +10,7 @@ import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.ui.screen.FakeAliasDao
 import app.marmalade.tts.ui.screen.FakeDao
 import app.marmalade.tts.ui.screen.FakeSettings
+import app.marmalade.tts.ui.screen.fakePrimaryAliases
 import java.io.File
 import java.util.Locale
 import kotlinx.coroutines.runBlocking
@@ -114,8 +115,13 @@ class LanguageVoiceSelectorTest {
         assertTrue(selector(heart, assets = bothEngines).select(text, "share", "ShareVoice") is VoiceChoice.Installed)
     }
 
+    /** #319: German's primary reads it on an English phone; on a German one it is the main alias too. */
     @Test
-    fun `a German article on a German primary stays on it`() = runBlocking {
+    fun `a German article is read by the German primary`() = runBlocking {
+        val choice = selector(germanAlias, heart, assets = bothEngines).select(german, "article", "ReaderVoice")
+        assertEquals(VoiceChoice.Alias(germanAlias.id, germanAlias.voiceId, pocketDe, 1.0f), choice)
+
+        locale = Locale.GERMANY
         assertEquals(VoiceChoice.Primary, selector(germanAlias, heart, assets = bothEngines).select(german, "article", "ReaderVoice"))
     }
 
@@ -136,16 +142,22 @@ class LanguageVoiceSelectorTest {
     }
 
     @Test
-    fun `an English article on a German primary moves to an English voice`() = runBlocking {
+    fun `an English article on a German phone is read by the English primary`() = runBlocking {
+        locale = Locale.GERMANY
         val choice = selector(germanAlias, heart, assets = bothEngines).select(english.repeat(3), "article", "ReaderVoice")
 
         assertEquals(VoiceChoice.Alias(heart.id, heart.voiceId, pocket, 1.0f), choice)
     }
 
-    /** Unclear text is the German voice's language (#134): it is never swapped for an English default. */
+    /** Unclear text is in the phone's language; with no alias or voice of it, in the main alias's (#319). */
     @Test
-    fun `text the detector can't place stays on a German primary`() = runBlocking {
+    fun `text the detector can't place is read by the phone language's primary`() = runBlocking {
+        locale = Locale.GERMANY
         assertEquals(VoiceChoice.Primary, selector(germanAlias, heart, assets = bothEngines).select("OK 42", "article", "ReaderVoice"))
+
+        locale = Locale.ENGLISH
+        val onlyGerman = InstalledVoiceAssets(engines = setOf(pocketDe))
+        assertEquals(VoiceChoice.Primary, selector(germanAlias, assets = onlyGerman).select("OK 42", "article", "ReaderVoice"))
     }
 
     /** #134: names carry no evidence ("Marco Polo" read as Italian before). */
@@ -165,9 +177,10 @@ class LanguageVoiceSelectorTest {
         assertEquals(PocketLanguages.FRENCH.engine, choice.engine)
     }
 
-    /** #44b: a primary voice in one non-English language keeps unclear text, whatever the locale. */
+    /** The phone is French: so is the main alias. Was (#44b): the single French primary, whatever the locale. */
     @Test
-    fun `unclear text stays on a French primary`() = runBlocking {
+    fun `unclear text stays on a French primary on a French phone`() = runBlocking {
+        locale = Locale.FRANCE
         val siwis = alias("id-siwis", PocketLanguages.FRENCH, createdAt = 1)
         assertEquals(VoiceChoice.Primary, selector(siwis, heart).select("OK 42", "share", "ShareVoice"))
     }
@@ -183,11 +196,12 @@ class LanguageVoiceSelectorTest {
         ),
     ): LanguageVoiceSelector {
         val settings = FakeSettings(initialId = primary.voiceId)
-        runBlocking { settings.setPrimaryAliasId(primary.id) }
+        settings.setOldPrimary(primary.id)
+        val route = LanguageRoute(LangDetector(File("src/main/assets/langdetect.tab").readLines(), systemCjk = null)) { locale }
         return LanguageVoiceSelector(
-            route = LanguageRoute(LangDetector(File("src/main/assets/langdetect.tab").readLines(), systemCjk = null)) { locale },
+            route = route,
             settings = settings,
-            aliasDao = FakeAliasDao(initial = listOf(primary) + others),
+            primaryAliases = fakePrimaryAliases(settings, FakeAliasDao(initial = listOf(primary) + others), home = route::localeLanguage),
             voiceDao = FakeDao(
                 PocketVoiceCatalog.voices + PocketLanguages.all.flatMap { it.voices } + VitsVoiceCatalog.voices,
             ),

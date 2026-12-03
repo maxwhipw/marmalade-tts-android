@@ -1,8 +1,8 @@
 package app.marmalade.tts.reader
 
-import app.marmalade.tts.data.SettingsRepository
+import app.marmalade.tts.data.PrimaryAliasRepository
+import app.marmalade.tts.data.PrimaryAliases
 import app.marmalade.tts.data.db.VoiceAlias
-import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.lang.VoiceChoice
 import app.marmalade.tts.playback.ArticleView
 import app.marmalade.tts.playback.FailureKind
@@ -23,9 +23,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -130,10 +128,10 @@ class ReaderPlaybackController internal constructor(
     private val host: PlaybackHost,
     private val scope: CoroutineScope,
     /**
-     * The primary alias, or null for none. Every change after the first value
-     * picks the held article's voice again (#66).
+     * The primary aliases. Every change after the first value picks the held
+     * article's voice again (#66).
      */
-    primary: Flow<VoiceAlias?> = emptyFlow(),
+    primaries: Flow<PrimaryAliases> = emptyFlow(),
     /** The voice an article is read in, and the session speed that voice starts at. */
     private val pickVoice: suspend (ReaderArticle) -> Pair<VoiceChoice, Float> = { VoiceChoice.Primary to 1.0f },
 ) {
@@ -143,18 +141,15 @@ class ReaderPlaybackController internal constructor(
         narrator: NarratorControl,
         host: PlaybackHost,
         picker: ReaderVoicePicker,
-        settings: SettingsRepository,
-        aliasDao: VoiceAliasDao,
+        primaryAliases: PrimaryAliasRepository,
     ) : this(
         narrator = narrator,
         host = host,
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
-        primary = combine(settings.primaryAliasId, aliasDao.getAll()) { id, aliases ->
-            aliases.firstOrNull { it.id == id }
-        },
+        primaries = primaryAliases.primaries,
         pickVoice = { article ->
             val voice = picker.voiceFor(article)
-            voice to readerStartingSpeed(voice) { settings.primaryAliasId.first()?.let { aliasDao.findById(it) } }
+            voice to readerStartingSpeed(voice) { primaryAliases.now().main }
         },
     )
 
@@ -175,24 +170,39 @@ class ReaderPlaybackController internal constructor(
         combine(narrator.state, held, ::project)
             .stateIn(scope, SharingStarted.Eagerly, current())
 
-    /** The primary alias's id as last seen, for [pickAlias]. */
+    /** The main alias's id as last seen, for [pickAlias]. */
     @Volatile
-    private var primaryId: String? = null
+    private var mainId: String? = null
 
     init {
-        // Only what can change the voice counts: renaming the primary or
+        // Only what can change the voice counts: renaming a primary or
         // setting its fallback must not restart the block being read.
         scope.launch {
-            primary
-                .map {
-                    primaryId = it?.id
-                    it?.copy(name = "", createdAt = 0, fallbackAliasId = null)
+            var last: Primaries? = null
+            primaries
+                .map { now ->
+                    mainId = now.main?.id
+                    Primaries(now.main?.voiceOnly(), now.byLanguage.mapValues { it.value.voiceOnly() })
                 }
                 .distinctUntilChanged()
-                .drop(1)
-                .collect { onPrimaryChanged() }
+                .collect { now ->
+                    last?.let { onPrimaryChanged(it, now) }
+                    last = now
+                }
         }
     }
+
+    /** What of the primary aliases can change who reads. */
+    private data class Primaries(val main: VoiceAlias?, val byLanguage: Map<String, VoiceAlias>) {
+        /** The alias behind [voice], when it's a primary. */
+        fun behind(voice: VoiceChoice): VoiceAlias? = when (voice) {
+            VoiceChoice.Primary -> main
+            is VoiceChoice.Alias -> byLanguage.values.firstOrNull { it.id == voice.aliasId }
+            is VoiceChoice.Installed -> null
+        }
+    }
+
+    private fun VoiceAlias.voiceOnly() = copy(name = "", createdAt = 0, fallbackAliasId = null)
 
     /**
      * Load [article] for reading in [voice], its session speed starting at
@@ -237,7 +247,7 @@ class ReaderPlaybackController internal constructor(
         val h = held.value
         val article = h.article ?: return
         val reading = when (val current = h.voice) {
-            VoiceChoice.Primary -> primaryId == alias.id
+            VoiceChoice.Primary -> mainId == alias.id
             is VoiceChoice.Alias -> current.aliasId == alias.id
             is VoiceChoice.Installed -> false
         }
@@ -322,14 +332,18 @@ class ReaderPlaybackController internal constructor(
 
     private fun blockCount(): Int = held.value.article?.blocks?.size ?: 0
 
-    /** The primary alias changed: pick the held article's voice again, unless the user picked one. */
-    private suspend fun onPrimaryChanged() {
+    /**
+     * A primary alias changed: pick the held article's voice again, unless the
+     * user picked one. Another language's primary leaves the reading alone.
+     */
+    private suspend fun onPrimaryChanged(before: Primaries, now: Primaries) {
         val article = held.value.article ?: return
         if (held.value.voicePicked) return
         val (voice, speed) = pickVoice(article)
         // The pick suspends: the article may have changed, or the user picked, meanwhile.
         val h = held.value
         if (h.article?.url != article.url || h.voicePicked) return
+        if (voice == h.voice && before.behind(voice) == now.behind(voice)) return
         held.value = h.copy(voice = voice, startingSpeed = speed)
         narrator.setArticleVoice(article.url, voice, speed)
     }

@@ -1,17 +1,16 @@
 package app.marmalade.tts.service
 
-import app.marmalade.tts.data.SettingsRepository
+import app.marmalade.tts.data.PrimaryAliasRepository
 import app.marmalade.tts.data.db.AppAliasMappingDao
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceAliasDao
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.flow.first
 
 // -----------------------------------------------------------------------------
 // Data flow
 // -----------------------------------------------------------------------------
-//   MarmaladeTtsService.onSynthesizeText (or MarmaladeSynthService.runOne)
+//   in-app speech (NarratorResolver)
 //     │
 //     │  callerPackage = packageManager.getNameForUid(request.callerUid)
 //     │                  (or null for shared-UID system apps / non-IPC paths)
@@ -28,13 +27,10 @@ import kotlinx.coroutines.flow.first
 //     │             │
 //     │             └── if alias != null → return alias  (per-app match)
 //     │
-//     ├── SettingsRepository.primaryAliasId.first() ──► primaryName?
-//     │     │
-//     │     └── VoiceAliasDao.findById(primaryId) ──► alias?
-//     │           │
-//     │           └── return alias OR null  (primary fallback)
+//     ├── PrimaryAliasRepository.now().main ──► the phone language's primary
+//     │     (a system-TTS request goes by its language: SpeakerResolver, #319)
 //     │
-//     └── if no primary set or primary alias missing → null
+//     └── if there is no alias → null
 //         (caller falls back to engine default voice + 1.0× speed + NONE effect)
 // -----------------------------------------------------------------------------
 
@@ -71,7 +67,7 @@ import kotlinx.coroutines.flow.first
 class TtsRouter @Inject constructor(
     private val mappingDao: AppAliasMappingDao,
     private val aliasDao: VoiceAliasDao,
-    private val settings: SettingsRepository,
+    private val primaryAliases: PrimaryAliasRepository,
 ) {
 
     /**
@@ -93,16 +89,7 @@ class TtsRouter @Inject constructor(
     suspend fun resolveAlias(callerPackage: String?, aliasId: String? = null): VoiceAlias? {
         aliasId?.let { aliasDao.findById(it) }?.let { return it }
         resolvePerApp(callerPackage)?.let { return it }
-        return resolvePrimary()
-    }
-
-    /** Every alias, in the alias list's order (createdAt). */
-    suspend fun aliases(): List<VoiceAlias> = aliasDao.getAll().first()
-
-    /** The primary alias; null when none is set or it was deleted. */
-    suspend fun resolvePrimary(): VoiceAlias? {
-        val primaryId = settings.primaryAliasId.first() ?: return null
-        return aliasDao.findById(primaryId)
+        return primaryAliases.now().main
     }
 
     /**
@@ -120,23 +107,4 @@ class TtsRouter @Inject constructor(
         val mapping = mappingDao.findByPackage(callerPackage) ?: return null
         return aliasDao.findById(mapping.aliasId)
     }
-
-    /**
-     * The voice an alias falls back to when its own voice can't be reached,
-     * or null when it has none (or the referenced alias has since been
-     * deleted — [VoiceAlias.fallbackAliasId] is deliberately not a foreign
-     * key, so a dangling reference is expected rather than exceptional).
-     *
-     * The reference is looked up as an id first, then as a name: the alias
-     * editor stored the target's *name* in `fallbackAliasId` from the db v10
-     * id re-key until v1.1.0, and those rows are still out there. Names are
-     * unique (see the `voice_alias` index), so the name lookup can't pick
-     * between two rows. A rename since then breaks such a reference exactly
-     * as it did before — it dangles, and there is no fallback.
-     */
-    suspend fun fallbackVoiceIdFor(alias: VoiceAlias): String? = fallbackAliasFor(alias)?.voiceId
-
-    /** The alias [fallbackVoiceIdFor] takes its voice from (the silent "spoke instead" notice names it, #302). */
-    suspend fun fallbackAliasFor(alias: VoiceAlias): VoiceAlias? =
-        alias.fallbackAliasId?.let { ref -> aliasDao.findById(ref) ?: aliasDao.findByName(ref) }
 }

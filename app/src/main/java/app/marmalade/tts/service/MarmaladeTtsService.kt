@@ -20,10 +20,11 @@ import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.data.db.VoiceMetaDao
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
-import app.marmalade.tts.data.RetiredKitten
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.PrimaryAliasRepository
+import app.marmalade.tts.data.PrimaryAliases
 import app.marmalade.tts.data.SmallPocket
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.HiddenLanguages
@@ -79,22 +80,11 @@ import kotlinx.coroutines.withContext
 // -----------------------------------------------------------------------------
 //   Android system  ── onSynthesizeText(request, callback) ──▶  this service
 //      │
-//      ├── request.voiceName  →  pickVoiceFromRequest  ──► voiceId
-//      │      │                                           e.g. "pocket-tts-de:thorsten"
-//      │      ▼                                           or "pocket-tts-en-v2026_04:alba"
-//      │   VoiceMetaDao.findById(voiceId)  (suspend, runBlocking)
-//      │      │
-//      │      ▼                                           fallback when no
-//      │   engineNameFor(voiceId)  ──► EngineRegistry name    match: English Pocket
-//      │
-//      ├── if voiceName is absent OR merely echoes our advertised default
-//      │    (clients auto-fill it from onGetDefaultVoiceNameFor): routing fires
-//      │      packageManager.getNameForUid(request.callerUid) ──► pkg?
-//      │      TtsRouter.resolveAlias(pkg)  (suspend, runBlocking)
-//      │        ├── per-app mapping (com.spotify → "narrator") wins, OR
-//      │        ├── primary alias is the next fallback, OR
-//      │        └── null → engine default voice (existing behaviour)
-//      │      Resolved alias supplies voiceId + speed + effectPreset.
+//      ├── resolveSpeaker  ──► SynthParams (voice, speed, effect, pause)
+//      │      TtsRouter.resolvePerApp(calling package)  ──► the app's own alias?
+//      │      SpeakerResolver.choose(text, app alias, named voice, language)
+//      │        the app's alias, the text language's primary, an installed
+//      │        voice of it …: its class comment has the whole table (#319)
 //      │
 //      ├── request.charSequenceText  → String (raw, may contain emojis)
 //      │      │
@@ -139,8 +129,7 @@ import kotlinx.coroutines.withContext
 //   Language negotiation (onIsLanguageAvailable / onGetDefaultVoiceNameFor)
 //   answers from the languages of the *installed* voices — English always,
 //   plus whatever else is on disk (the Pocket languages, VITS packs).
-//   A request that names no voice but does name a non-English language is
-//   redirected to a voice of that language by applyRequestLanguage.
+//   Who speaks a request in a language: SpeakerResolver.
 //
 //   onLoadLanguage additionally fires a background warm-up — calling
 //   ensureModelLoaded() off-thread — so that the first onSynthesizeText
@@ -190,6 +179,8 @@ class MarmaladeTtsService : TextToSpeechService() {
 
     @Inject lateinit var router: TtsRouter
 
+    @Inject lateinit var primaryAliases: PrimaryAliasRepository
+
     @Inject lateinit var effectResolver: EffectResolver
 
     @Inject lateinit var engineWarmup: EngineWarmup
@@ -218,7 +209,7 @@ class MarmaladeTtsService : TextToSpeechService() {
     // Room/DataStore checkpointing under load, that spin flirted with
     // Android's ~10 s synthesis watchdog; the cache lookups are O(1) and
     // never block. A single defensive runBlocking fallback remains in
-    // resolveSynthParams for voices that arrive after the service started
+    // isKnownVoice for voices that arrive after the service started
     // (e.g. a freshly-installed engine seeds new rows), so correctness is
     // preserved even on a cache miss.
     //
@@ -288,9 +279,9 @@ class MarmaladeTtsService : TextToSpeechService() {
 
     /**
      * Whether the current request has handed the framework any audio yet —
-     * set by [streamPcm], reset per [onSynthesizeText]. [speakFallback]
-     * reads it: once the primary voice has been heard, re-speaking the
-     * whole utterance in the fallback voice would repeat its opening.
+     * set by [streamPcm], reset per [onSynthesizeText]. [speakInstead]
+     * reads it: once the cloud voice has been heard, re-speaking the
+     * whole utterance in another voice would repeat its opening.
      */
     @Volatile
     private var audioDelivered = false
@@ -391,11 +382,14 @@ class MarmaladeTtsService : TextToSpeechService() {
 
     /**
      * Speech, or a language load, failed for want of [language]'s Pocket
-     * engine: an upgraded install gets the install-Pocket notification
+     * engine: an upgraded install, or one whose setup is done and has no
+     * voice at all (#317, Max 2026-12-02), gets the install-Pocket notification
      * ([FirstVoiceNotification.engineMissingFor], rate-limited there).
      */
     private fun engineMissing(language: String?) {
-        FirstVoiceNotification.engineMissingFor(this, language, ::isEngineInstalled)
+        FirstVoiceNotification.engineMissingFor(this, language, ::isEngineInstalled, setUpWithoutVoice = {
+            installedVoices().isEmpty() && runBlocking { settings.onboarded.first() }
+        })
     }
 
     /** The language [voiceId]'s Pocket engine speaks, else the request's. */
@@ -466,10 +460,11 @@ class MarmaladeTtsService : TextToSpeechService() {
                     engineWarmup.warmInstalledAsync()
                     return@launch
                 }
-                val routedVoiceId = router.resolveAlias(callerPackage = null)?.voiceId
-                    ?: settings.defaultVoiceId.first()
-                // The alias for the language (#314 review F1): the primary, or the user's alias of it.
-                val voiceId = aliasForLanguage(lang, router.resolvePrimary())?.voiceId?.let(::liveVoiceName)
+                val primaries = primaryAliases.now()
+                val routedVoiceId = primaries.main?.voiceId?.let(::liveVoiceName) ?: settings.defaultVoiceId.first()
+                // The language's primary, else the voice it defaults to.
+                val voiceId = primaries.byLanguage[TtsLocales.toIso2Language(lang)]
+                    ?.takeIf { emptyVoiceOf(it.voiceId, filesDir) == null }?.voiceId?.let(::liveVoiceName)
                     ?: warmUpVoiceFor(lang, country, routedVoiceId, installedVoices())
                 val routed = engineNameFor(voiceId)
                 Log.i(TAG, "warm-up: $routed for lang=$lang (voice $voiceId)")
@@ -572,35 +567,26 @@ class MarmaladeTtsService : TextToSpeechService() {
         if (onIsLanguageAvailable(lang, country, variant) == TextToSpeech.LANG_NOT_SUPPORTED) {
             return ""
         }
-        // The alias for the language: the primary when it speaks it, else the
-        // user's own alias of it (#314 review F1). Android stamps this answer
-        // into every request of a client that calls setLanguage, and
-        // resolveSynthParams reads it back as an echo, so the alias speaks
-        // with its speed and effect. Only a voice onGetVoices lists.
-        runBlocking { aliasForLanguage(lang, router.resolvePrimary()) }
-            ?.let { liveVoiceName(it.voiceId) }
-            ?.takeIf { voice -> installedVoices().any { it.id == voice } }
-            ?.let { return it }
-        // Otherwise a non-English request → answer from the catalog: handing
-        // a French request the English primary's voice is how the engine
-        // ends up reading French with an American voice.
-        if (TtsLocales.toIso2Language(lang) != TtsLocales.BASELINE_LANGUAGE) {
-            // A Pocket primary keeps its voice when the language's Pocket answers (#68).
-            val primaryPocketKey = TtsLocales.pocketVoiceKeyOf(runBlocking { router.resolveAlias(null)?.voiceId })
-            localeDefaultVoice(lang, country, installedVoices(), primaryPocketKey)
-                ?.let { return it.id }
+        // The language's primary (#319). Android stamps this answer into every
+        // request of a client that calls setLanguage, and takes the request's
+        // language from the voice it names: so a multilingual cloud primary,
+        // listed as en-US, isn't named for another language; the language's
+        // on-device default is, and SpeakerResolver reads it as an echo. Only
+        // a voice onGetVoices lists: the framework looks the name up there.
+        val primaries = runBlocking { primaryAliases.now() }
+        val language = TtsLocales.toIso2Language(lang)
+        val listed = installedVoices()
+        fun named(alias: VoiceAlias?) = alias?.takeIf { emptyVoiceOf(it.voiceId, filesDir) == null }
+            ?.let { liveVoiceName(it.voiceId) }?.takeIf { voice -> listed.any { it.id == voice } }
+        val primary = primaries.byLanguage[language]
+        if (primary != null && primaryAliases.languageOf(primary) == language) named(primary)?.let { return it }
+        if (language != TtsLocales.BASELINE_LANGUAGE) {
+            // A Pocket user keeps their voice when the language's Pocket answers (#68).
+            localeDefaultVoice(lang, country, listed, TtsLocales.pocketVoiceKeyOf(primaries.main?.voiceId))?.let { return it.id }
         }
-        // English request → the user's primary alias voice when one is
-        // set, falling back to the catalog-recommended default, each only
-        // when onGetVoices lists it (englishDefaultVoiceId, #108). Clients
-        // auto-fill SynthesisRequest.voiceName from this answer, so
-        // advertising the hardcoded Kokoro default here while the user
-        // had a (say) Pocket primary alias made every request arrive
-        // pre-stamped with Kokoro Bella — and the primary never fired.
-        // runBlocking is fine: this is a rare negotiation callback on a
-        // binder thread, not the per-utterance synthesis hot path.
-        val primaryVoiceId = runBlocking { router.resolveAlias(null)?.voiceId }
-        return englishDefaultVoiceId(primaryVoiceId, country, installedVoices()).orEmpty()
+        // English: a voice of its own, else the main alias's, so English stays
+        // available with no English voice installed.
+        return englishDefaultVoiceId(primary?.let(::named), country, listed) ?: named(primaries.main).orEmpty()
     }
 
     // Widened to public so MarmaladeTtsServiceTest can exercise the
@@ -620,25 +606,17 @@ class MarmaladeTtsService : TextToSpeechService() {
         }
     }
 
-    private fun synthesizeText(request: SynthesisRequest, callback: SynthesisCallback) {
+    private fun synthesizeText(request: SynthesisRequest, clientCallback: SynthesisCallback) {
         val rawText = request.charSequenceText?.toString().orEmpty()
 
-        // Voice negotiation. Order of precedence (most-specific wins):
-        //   1. Per-app mapping for the caller's package name.
-        //   2. Caller-specified voice, when a deliberate pick (not an
-        //      auto-filled echo of the default).
-        //   2b. The user's alias of the request's language, when the primary
-        //      doesn't speak it and the requested voice is none or an echo.
-        //   3. Primary alias.
-        //   4. An installed default voice (Pocket's Alba when installed).
-        // resolveSynthParams encodes this; see the helper kdoc.
-        // resolveUtteranceLanguage then resolves an "auto" phonemization
-        // alias against the text itself — before the sample rate commits,
-        // so a capability reroute still lands in time.
-        val params = resolveUtteranceLanguage(request, resolveSynthParams(request), rawText)
+        // Who speaks: [SpeakerResolver].
+        val params = resolveSpeaker(request)
         val voiceId = params.voiceId
         val engineName = engineNameFor(voiceId)
         val activeSampleRate = sampleRateFor(voiceId, engineName)
+        // A cloud voice may fail before its first audio, and its fallback may
+        // have another rate: start() waits for the audio (#319).
+        val callback = if (params.cloudAlias != null) StartAtFirstAudio(clientCallback) else clientCallback
 
         if (rawText.isBlank()) {
             // Open + close so the system isn't left waiting on us.
@@ -654,17 +632,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         // intro is due; an alias with no voice gets its own notice, which
         // replaces engine-missing for this request, and one the primary
         // spoke for gets the silent one.
-        // An empty alias whose offline fallback alias may still speak: its
-        // notice waits for the outcome (#302 review F5): the silent "spoke
-        // instead" when the fallback spoke, "has no voice" when nothing did.
-        // The upgrade notice doesn't wait.
-        val noticeAfter = params.emptyAlias?.takeIf { params.fallbackAlias != null }
-        speechNotices(
-            params.emptyAlias.takeIf { noticeAfter == null },
-            voiceInstalled,
-            params.fellBack.takeIf { prepared.text.isNotBlank() },
-            prepared.unread,
-        )
+        speechNotices(params.emptyAlias, voiceInstalled, params.fellBack.takeIf { prepared.text.isNotBlank() }, prepared.unread)
         val engineMissingMayPost = SpeechNotices.engineMissingMayPost(params.emptyAlias, voiceInstalled)
         if (!voiceInstalled) {
             // No voice yet (the APK carries none, #112): the framework's code
@@ -766,22 +734,18 @@ class MarmaladeTtsService : TextToSpeechService() {
             // exception. The system retries or falls back to its default
             // engine — never produces fake audio.
             //
-            // Before giving up, try the alias's offline fallback. This is
-            // what makes a cloud voice safe to set as the system engine: a
-            // dead network otherwise means silence, which for a screen
-            // reader is the worst outcome available.
-            val fallbackText = speakFallback(callback, rawText, params, activeSampleRate, e)
-            if (fallbackText != null) {
-                if (fallbackText.text.isBlank()) {
-                    // Nothing the fallback could read (#295): nobody spoke, and
-                    // an alias with no voice still has none.
-                    speechNotices(noticeAfter, voiceInstalled, null, fallbackText.unread)
-                } else if (noticeAfter != null) {
-                    speechNotices(null, voiceInstalled, SpeechNotices.FellBack(noticeAfter, params.fallbackAlias!!.name))
-                }
+            // Before giving up, a cloud alias's stand-in. This is what makes a
+            // cloud voice safe to set as the system engine: a dead network
+            // otherwise means silence, which for a screen reader is the worst
+            // outcome available. No notice when the phone was offline (Max
+            // 2026-12-02: the user figures that out).
+            val instead = speakInstead(callback, rawText, params, e)
+            if (instead != null) {
+                val (prepared, speaker) = instead
+                val spoke = prepared.text.isNotBlank() && !NetworkState.looksOffline(this, e)
+                speechNotices(null, voiceInstalled, speaker.fellBack.takeIf { spoke }, prepared.unread)
                 return
             }
-            if (noticeAfter != null) speechNotices(noticeAfter, voiceInstalled, null)
             Log.e(TAG, "Synthesis failed", e)
             // A voice whose engine isn't installed (an alias or a client's saved voice, #269).
             if (engineMissingMayPost && FirstVoice.isPocket(engineName) && !isEngineInstalled(engineName)) {
@@ -831,89 +795,74 @@ class MarmaladeTtsService : TextToSpeechService() {
     }
 
     /**
-     * Retry [params]'s utterance with its fallback voice. Returns the text it
-     * was given when the callback is closed, else null: the fallback spoke
-     * (or could read none of the text: blank), or the client stopped it,
-     * by a cancellation or by the sink rejecting audio (#308 L6, #312: a
-     * stop is not a failure).
+     * The failed cloud voice's utterance spoken by its stand-in
+     * ([SynthParams.ifCloudFails]). Returns the text it was given and its
+     * parameters when the callback is closed, else null: it spoke (or could
+     * read none of the text: blank), or the client stopped it, by a
+     * cancellation or by the sink rejecting audio (#308 L6, #312: a stop is
+     * not a failure).
      *
-     * **Only retries when the primary voice delivered no audio.** The
-     * fallback can only re-speak the whole utterance — the framework has no
-     * notion of "resume from here", and chunk boundaries don't map back to
-     * text offsets — so a cloud voice that dropped mid-sentence would have a
-     * screen-reader user hear the opening twice. A truncated utterance with
-     * an error is the lesser harm; the client moves on to the next one.
+     * **Only when the cloud voice delivered no audio.** The stand-in can only
+     * re-speak the whole utterance: the framework has no notion of "resume
+     * from here", and chunk boundaries don't map back to text offsets, so a
+     * voice that dropped mid-sentence would have a screen-reader user hear
+     * the opening twice.
      *
-     * **Only retries when the fallback's rate matches what was already
-     * committed** in `callback.start()`. The framework gives no way to
-     * revise that rate mid-request, so speaking 24 kHz audio into a stream
-     * declared at 48 kHz would play the whole utterance at the wrong pitch —
-     * strictly worse than the error we'd otherwise report. In practice the
-     * rates match, because on-device engines are all 24 kHz and so are most
-     * cloud voices; a 48 kHz cloud voice (Gradium, Inworld) simply can't be
-     * rescued on this path today. Lifting that needs deferred `start()`,
-     * which is a bigger change to the streaming sequencing.
+     * It speaks at its own sample rate: the callback hasn't started yet
+     * ([StartAtFirstAudio]).
      */
-    private fun speakFallback(
+    private fun speakInstead(
         callback: SynthesisCallback,
         rawText: String,
-        params: SynthParams,
-        activeSampleRate: Int,
+        failed: SynthParams,
         cause: Exception,
-    ): PreparedText? {
-        val fallbackVoiceId = params.fallbackVoiceId ?: return null
+    ): Pair<PreparedText, SynthParams>? {
+        if (failed.cloudAlias == null) return null
         if (audioDelivered) {
-            Log.w(TAG, "primary voice failed mid-utterance — not re-speaking it with $fallbackVoiceId")
+            Log.w(TAG, "cloud voice failed mid-utterance — not re-speaking it")
             return null
         }
-        val fallbackEngine = engineNameFor(fallbackVoiceId)
-        val fallbackRate = sampleRateFor(fallbackVoiceId, fallbackEngine)
-        if (fallbackRate != activeSampleRate) {
-            Log.w(
-                TAG,
-                "fallback $fallbackVoiceId is ${fallbackRate}Hz but the stream is " +
-                    "${activeSampleRate}Hz — cannot retry without a pitch shift",
-            )
-            return null
-        }
-        Log.w(TAG, "synthesis failed (${cause.message}); falling back to $fallbackVoiceId")
-        // The fallback's own engine's rules, not the failed voice's (#306 L7):
-        // a cloud voice's English time rule made "9:30 Uhr" "nine thirty Uhr"
-        // for a German Pocket fallback.
-        val prepared = textFor(rawText, fallbackEngine, fallbackVoiceId, params.phonemizationLanguage)
+        val params = failed.ifCloudFails() ?: return null
+        val engine = engineNameFor(params.voiceId)
+        val rate = sampleRateFor(params.voiceId, engine)
+        Log.w(TAG, "synthesis failed (${cause.message}); ${params.voiceId} speaks instead at $rate Hz")
+        // Its own engine's rules, not the failed voice's (#306 L7): a cloud
+        // voice's English time rule made "9:30 Uhr" "nine thirty Uhr" for a
+        // German Pocket stand-in.
+        val prepared = textFor(rawText, engine, params.voiceId, params.phonemizationLanguage)
         return try {
-            residency.beginSynth(fallbackEngine)
+            callback.start(rate, AudioFormat.ENCODING_PCM_16BIT, 1)
             runBlocking {
                 synthJob = coroutineContext[Job]
+                if (stopRequested) coroutineContext[Job]!!.cancel()
                 try {
-                    streamingSynthesis(
-                        callback,
-                        prepared.text,
-                        fallbackEngine,
-                        params.copy(voiceId = fallbackVoiceId, fallbackVoiceId = null),
-                        activeSampleRate,
-                    )
+                    ensureActive()
+                    residency.beginSynth(engine)
+                    try {
+                        streamingSynthesis(callback, prepared.text, engine, params, rate)
+                    } finally {
+                        residency.endSynth(engine)
+                    }
                 } finally {
                     synthJob = null
-                    residency.endSynth(fallbackEngine)
                 }
             }
-            prepared
+            prepared to params
         } catch (e: CancellationException) {
-            // onStop() fired while the fallback spoke, as on the main path.
-            Log.d(TAG, "Fallback synthesis stopped by client")
+            // onStop() fired while the stand-in spoke, as on the main path.
+            Log.d(TAG, "Stand-in synthesis stopped by client")
             callback.done()
-            prepared
+            prepared to params
         } catch (e: ChunkRejectedException) {
-            // The client stopped or disconnected while the fallback spoke (or
+            // The client stopped or disconnected while the stand-in spoke (or
             // a file sink failed): routine, as on the main path (#312).
-            Log.w(TAG, "${e.message} — aborting the fallback (client stop or sink failure)")
+            Log.w(TAG, "${e.message} — aborting the stand-in (client stop or sink failure)")
             callback.error()
-            prepared
+            prepared to params
         } catch (fallbackError: Exception) {
             // Both voices failed — report the original cause, which is the
             // one the user can act on.
-            Log.e(TAG, "fallback voice also failed", fallbackError)
+            Log.e(TAG, "stand-in voice also failed", fallbackError)
             null
         }
     }
@@ -1064,7 +1013,7 @@ class MarmaladeTtsService : TextToSpeechService() {
 
     /**
      * Bundle of synthesis parameters resolved for the current request.
-     * Returned from [resolveSynthParams] so the precedence rule lives in
+     * Returned from [resolveSpeaker] so the precedence rule lives in
      * exactly one place.
      */
     internal data class SynthParams(
@@ -1073,335 +1022,100 @@ class MarmaladeTtsService : TextToSpeechService() {
         val effectBlocks: List<EffectBlock>,
         /** See [app.marmalade.tts.data.db.VoiceAlias.phonemizationLanguage]. Null = engine default. */
         val phonemizationLanguage: String? = null,
-        /**
-         * Voice to retry with if [voiceId] fails — resolved from the alias's
-         * [app.marmalade.tts.data.db.VoiceAlias.fallbackAliasId]. Null when
-         * the alias has no fallback, or when the request didn't come from an
-         * alias at all.
-         */
-        val fallbackVoiceId: String? = null,
-        /** The alias [fallbackVoiceId] comes from, for the notice when it speaks (#302 review F5). */
-        val fallbackAlias: VoiceAlias? = null,
+        /** The cloud alias speaking, and who speaks if it fails before any audio (asked only then; null: nobody). */
+        val cloudAlias: VoiceAlias? = null,
+        val ifCloudFails: () -> SynthParams? = { null },
         /** See [app.marmalade.tts.data.db.VoiceAlias.sentencePauseMs]. 0 = Natural. */
         val sentencePauseMs: Int = 0,
-        /**
-         * The alias this request was routed to (an app's alias, else the
-         * primary) when its voice can't speak here ([emptyVoiceOf], #294)
-         * and nothing spoke in its place: the request speaks it and fails,
-         * and the "has no voice" notice names it (#302B).
-         */
+        /** [SpeakerChoice.empty]: the request speaks it and fails, and the "has no voice" notice names it (#302B). */
         val emptyAlias: VoiceAlias? = null,
-        /**
-         * An app's alias whose voice can't speak here, and the working
-         * primary alias that speaks for it (this request's voice; #302C,
-         * Max 2026-12-01): the silent "spoke instead" notice names both.
-         */
+        /** A stand-in speaks for an alias with no voice ([SpeakerChoice.standsFor]): the silent notice names both (#302C). */
         val fellBack: SpeechNotices.FellBack? = null,
     )
 
     /**
-     * Resolve the voice/speed/effect bundle for this synthesis request.
-     *
-     * Order of precedence (most-specific wins):
-     *   1. **Per-app mapping** for the caller's package name — voice +
-     *      speed + effect from the mapped alias. Beats the caller-
-     *      specified voice on purpose: most TTS clients auto-fill
-     *      `request.voiceName` from system Settings, so without this
-     *      precedence the user's "this app gets this voice" choice
-     *      would never fire for ordinary apps. When the mapped alias's
-     *      voice can't speak here ([emptyVoiceOf]) and the primary alias's
-     *      can, the primary speaks instead (#302C, Max 2026-12-01;
-     *      [SynthParams.fellBack]); when neither can, the mapped alias
-     *      speaks and fails ([SynthParams.emptyAlias]).
-     *   2. Caller-specified [SynthesisRequest.getVoiceName] when it is a
-     *      **deliberate pick** — engine-default speed (1.0×) and no
-     *      effect, because the caller asked for that exact voice. A
-     *      requested voice is NOT deliberate when it merely echoes what
-     *      we advertise as the default (the primary alias's voice, or the
-     *      catalog default while a primary exists, or the listed English
-     *      voice [englishDefaultVoiceId] names in its place, or, for a
-     *      request with a language, the alias-for-the-language's voice or
-     *      that language's default voice (step 2b); a caller can't
-     *      pick that one voice on purpose while a primary is set, the same
-     *      trade-off as the catalog default): clients auto-fill
-     *      `voiceName` from [onGetDefaultVoiceNameFor] / system Settings,
-     *      and before this distinction the auto-filled Kokoro default
-     *      outranked the primary alias on every request, so a Kitten
-     *      primary could never fire ("it keeps speaking Bella Kokoro").
-     *   2b. **The alias for the request's language** ([aliasForLanguage],
-     *      #314 review F1): the primary when it speaks it, else the user's
-     *      alias of it. Taken when the requested voice is none or an echo
-     *      (its own voice, the language's default voice, or an echo of step
-     *      2), so a client that calls setLanguage reaches it; a voice picked
-     *      by name stays step 2. For the primary this is step 3.
-     *   3. Primary alias — same fields from the user-designated primary.
-     *      Also taken when the caller requested exactly the primary's
-     *      voice, so the alias's speed/effect ride along.
-     *   4. An installed default voice + 1.0× speed + no effect (English
-     *      Pocket's default when it is installed). Also honors a
-     *      caller-requested voice when no primary alias is set. With no
-     *      voice installed at all, [onSynthesizeText] never gets here: it
-     *      answers ERROR_NOT_INSTALLED_YET (#112, #235).
+     * The voice, speed, effect, pause and reading for this request, from
+     * [SpeakerResolver.choose]: who speaks is decided there and nowhere else.
      *
      * Runs blocking on the synth-worker thread per the TextToSpeechService
-     * contract (the system explicitly calls `onSynthesizeText` off the
-     * main thread).
+     * contract (the system explicitly calls `onSynthesizeText` off the main
+     * thread).
      */
-    internal fun resolveSynthParams(request: SynthesisRequest): SynthParams {
-        val requested = request.voiceName?.takeIf { it.isNotBlank() }?.let(::liveVoiceName)
-        val callerPackage = resolveCallerPackage(request)
-
-        // 1. Per-app mapping wins over the caller-specified voice. Single
-        // runBlocking that also covers the caller-voice DAO lookup on a
-        // cache miss, so we still issue one blocking pull at most.
-        // resolveCallerPackage returns null when the UID can't be resolved
-        // (shared UID, etc.); resolvePerApp returns null for that too.
-        // An alias on the way whose voice can't speak (#302): a stand-in
-        // speaks for it ([standIn], [fellBack]), else it speaks and fails
-        // ([emptyAlias]): an app's alias, or the primary reached at step 3.
-        var emptyAlias: VoiceAlias? = null
-        var fellBack: SpeechNotices.FellBack? = null
-        val resolved: SynthParams? = runBlocking {
-            router.resolvePerApp(callerPackage)?.let { perApp ->
-                if (!isEmptyAlias(perApp)) return@runBlocking aliasParams(perApp, withFallback = false)
-                standIn(perApp, router.resolvePrimary(), request)?.let { (params, standInFor) ->
-                    fellBack = standInFor
-                    return@runBlocking params
+    internal fun resolveSpeaker(request: SynthesisRequest): SynthParams = runBlocking {
+        val resolver = speakerResolver()
+        val ask = SpeechAsk(
+            text = request.charSequenceText?.toString().orEmpty(),
+            appAlias = router.resolvePerApp(resolveCallerPackage(request)),
+            voiceName = request.voiceName?.takeIf { it.isNotBlank() }?.let(::liveVoiceName)?.takeIf { isKnownVoice(it) },
+            language = request.language,
+            country = request.country,
+        )
+        val choice = resolver.choose(ask)
+        val params = paramsFor(choice.speaker, choice.language, request)
+        val alias = (choice.speaker as? Speaker.OfAlias)?.alias
+        Log.d(TAG, "speaker: lang=${request.language} text=${choice.language} requested=${request.voiceName} → alias=${alias?.id} voice=${params.voiceId} speed=${params.speed}")
+        params.copy(
+            emptyAlias = choice.empty,
+            fellBack = choice.standsFor?.let { SpeechNotices.FellBack(it, nameOf(choice.speaker)) },
+            cloudAlias = alias?.takeIf(PrimaryAliases::isCloud),
+            ifCloudFails = {
+                alias?.takeIf(PrimaryAliases::isCloud)?.let { resolver.standIn(it, ask, choice.language) }?.let { speaker ->
+                    runBlocking { paramsFor(speaker, choice.language, request) }
+                        .copy(fellBack = SpeechNotices.FellBack(alias, nameOf(speaker), cloudFailed = true))
                 }
-                emptyAlias = perApp
-                return@runBlocking aliasParams(perApp, withFallback = false)
-            }
+            },
+        )
+    }
 
-            // Resolve the primary up front — it decides whether the
-            // caller-supplied voiceName is a deliberate pick or an
-            // auto-filled echo of our advertised default.
-            val primary: VoiceAlias? = router.resolvePrimary()
+    private suspend fun speakerResolver() = SpeakerResolver(
+        primaries = primaryAliases.now(),
+        languageOf = primaryAliases::languageOf,
+        works = { emptyVoiceOf(it, filesDir) == null },
+        live = ::liveVoiceName,
+        installed = ::installedVoices,
+        route = languageRoute,
+        offline = { NetworkState.none(this) },
+    )
 
-            // 2. Caller-specified voice, when deliberate (see kdoc). With
-            // no primary set, every requested voice is honored — there is
-            // nothing for the auto-fill to mask. Cache-first so the common
-            // "request specifies a voice that was seeded at install" path
-            // stays off the synth-worker's blocking road.
-            val deliberate = requested != null && (
-                primary == null ||
-                    (requested != primary.voiceId &&
-                        requested != PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID &&
-                        // 1.3.x advertised Kitten's Bella as the default, and a
-                        // client that saved that auto-fill still sends it (#235).
-                        requested != RetiredKitten.voiceId("Bella") &&
-                        requested != englishDefaultVoiceId(primary.voiceId, request.country, installedVoices()))
-                )
-            // A request in a language speaks as the alias for it (#314 review
-            // F1, Max 2026-12-01: every path): the primary when it speaks
-            // it, else the user's own alias of it, with its voice, speed,
-            // effect and pause, when the requested voice is none or an echo:
-            // the alias's voice (what onGetDefaultVoiceNameFor answers), the
-            // language's default voice (what it answered before #314, and a
-            // client may have saved), or one of the echoes above. A
-            // different voice an app picked by name stays deliberate.
-            val language = request.language?.takeIf { it.isNotBlank() }
-            val languageAlias = aliasForLanguage(language, primary)
-            val echo = languageAlias != null && (
-                requested == null || !deliberate || requested == liveVoiceName(languageAlias.voiceId) ||
-                    requested == localeDefaultVoice(language, request.country, installedVoices(), TtsLocales.pocketVoiceKeyOf(primary?.voiceId))?.id
-                )
-            if (echo && languageAlias != null && languageAlias.id != primary?.id) {
-                Log.d(TAG, "language alias: lang=$language requested=$requested → alias=${languageAlias.id} voice=${languageAlias.voiceId} speed=${languageAlias.speed}")
-                return@runBlocking aliasParams(languageAlias, withFallback = false)
-            }
-            // An echo for the primary goes on to step 3.
-            if (requested != null && deliberate && !echo) {
-                val cachedEngine = voiceEngineCache[requested]?.engine
-                if (cachedEngine != null && isKnownEngine(cachedEngine)) {
-                    return@runBlocking SynthParams(
-                        voiceId = requested,
-                        speed = 1.0f,
-                        effectBlocks = emptyList(),
-                    )
-                }
-                val hit = voiceDao.findById(requested)
-                if (hit != null && isKnownEngine(hit.engine)) {
-                    voiceEngineCache[hit.id] = VoiceRouting(hit.engine, hit.sampleRate)
-                    return@runBlocking SynthParams(
-                        voiceId = hit.id,
-                        speed = 1.0f,
-                        effectBlocks = emptyList(),
-                    )
-                }
-            }
+    private fun nameOf(speaker: Speaker): String = when (speaker) {
+        is Speaker.OfAlias -> speaker.alias.name
+        is Speaker.OfVoice -> speaker.name
+    }
 
-            // 3. Primary alias fallback. One that can't speak gets a stand-in
-            // (#302E), unless its own offline fallback alias speaks (#302
-            // review F5: the user's pick, tried after it fails); with
-            // neither it speaks and fails.
-            if (primary != null) {
-                if (isEmptyAlias(primary)) {
-                    val ownFallbackSpeaks = router.fallbackAliasFor(primary)?.let { !isEmptyAlias(it) } == true
-                    if (!ownFallbackSpeaks) {
-                        standIn(primary, primary, request)?.let { (params, standInFor) ->
-                            fellBack = standInFor
-                            return@runBlocking params
-                        }
-                    }
-                    emptyAlias = primary
-                }
-                aliasParams(primary, withFallback = true)
-            } else {
-                null
-            }
+    /** [speaker]'s synthesis parameters for text in [language], scaled to the client's rate. */
+    private suspend fun paramsFor(speaker: Speaker, language: String, request: SynthesisRequest): SynthParams {
+        val alias = when (speaker) {
+            is Speaker.OfAlias -> speaker.alias
+            is Speaker.OfVoice -> speaker.like
         }
-        // An alias or per-app route still on a retired voice (start-up's
-        // migration hasn't run yet) speaks its replacement too.
-        if (resolved != null) {
-            val live = resolved.copy(
-                voiceId = liveVoiceName(resolved.voiceId),
-                fallbackVoiceId = resolved.fallbackVoiceId?.let(::liveVoiceName),
-                emptyAlias = emptyAlias,
-                fellBack = fellBack,
-            )
-            return applyClientRate(request, live)
+        // An alias still on a retired voice (start-up's migration hasn't run yet) speaks its replacement.
+        val voiceId = if (speaker is Speaker.OfVoice) speaker.voiceId else liveVoiceName(alias!!.voiceId)
+        val engine = engineNameFor(voiceId)
+        val reading = when {
+            speaker is Speaker.OfVoice && speaker.anyLanguage -> LangDetector.AUTO
+            speaker is Speaker.OfAlias -> speaker.alias.phonemizationLanguage
+            else -> null
         }
-
-        // 4. Absolute fallback (no primary alias yet: setup unfinished) — an
-        // installed voice with unchanged speed and no effect: the advertised
-        // English default (Pocket's, #171), else any installed voice.
-        // onSynthesizeText answers "not installed" before asking when there
-        // is none (#112), so the last default is only a routing answer.
-        val advertised = installedVoices()
         return applyClientRate(
             request,
             SynthParams(
-                voiceId = englishDefaultVoiceId(null, request.country, advertised)
-                    ?: advertised.firstOrNull()?.id
-                    ?: PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
-                speed = 1.0f,
-                effectBlocks = emptyList(),
+                voiceId = voiceId,
+                speed = alias?.speed ?: 1.0f,
+                effectBlocks = alias?.let { effectResolver.blocksFor(it.effectId) }.orEmpty(),
+                // Only the grace period's Kitten reads other languages (#306 L10); null everywhere else.
+                phonemizationLanguage = if (UtteranceLanguage.isAuto(reading)) UtteranceLanguage.espeakFor(engine, voiceId, language) else reading,
+                sentencePauseMs = alias?.sentencePauseMs ?: 0,
             ),
         )
     }
 
-    /** [alias]'s voice, speed, effect and pause; [withFallback]: with its offline fallback voice (the primary's role). */
-    private suspend fun aliasParams(alias: VoiceAlias, withFallback: Boolean): SynthParams {
-        val fallback = if (withFallback) router.fallbackAliasFor(alias) else null
-        return SynthParams(
-            voiceId = alias.voiceId,
-            speed = alias.speed,
-            effectBlocks = effectResolver.blocksFor(alias.effectId),
-            phonemizationLanguage = alias.phonemizationLanguage,
-            fallbackVoiceId = fallback?.voiceId,
-            fallbackAlias = fallback,
-            sentencePauseMs = alias.sentencePauseMs,
-        )
+    /** Whether [voiceId] has a catalog row of an engine system TTS routes to (cache first). */
+    private suspend fun isKnownVoice(voiceId: String): Boolean {
+        voiceEngineCache[voiceId]?.let { return isKnownEngine(it.engine) }
+        val row = voiceDao.findById(voiceId)?.takeIf { isKnownEngine(it.engine) } ?: return false
+        voiceEngineCache[row.id] = VoiceRouting(row.engine, row.sampleRate)
+        return true
     }
-
-    /**
-     * Who speaks for [empty], an alias whose voice can't speak here (#302E,
-     * Max 2026-12-01: "failed requests fall back to an engine default voice
-     * if that engine supports the language and do the silent
-     * notification"), in this order:
-     *  1. [primary], when its voice speaks and speaks the request's language;
-     *  1b. the user's first other alias (the alias list's order) whose
-     *     on-device voice works and speaks that language ([userAliasFor],
-     *     #314), with its own voice, speed, effect, pause and language;
-     *  2. the default voice for that language of an installed engine
-     *     ([languageStandIn]: the old voice's engine first, then the
-     *     primary's, then catalog order; a screen-reader grace user's kept
-     *     voice counts), with [empty]'s speed, effect and pause;
-     *  3. [primary] when its voice speaks, in any language (Max 12-01: an
-     *     accented voice beats silence);
-     *  3b. a screen-reader grace user's kept voice, in any language
-     *     ([graceStandIn], #302G; Max 2026-11-30: grace accents are
-     *     acceptable), reading the text through auto-detect (#306 L10), with
-     *     [empty]'s speed, effect and pause;
-     * else null, and the request speaks [empty] and fails. The pair's
-     * second half names who spoke, for the silent notice.
-     */
-    private suspend fun standIn(
-        empty: VoiceAlias,
-        primary: VoiceAlias?,
-        request: SynthesisRequest,
-    ): Pair<SynthParams, SpeechNotices.FellBack>? {
-        val working = primary?.takeIf { it.id != empty.id && !isEmptyAlias(it) }
-        val advertised = installedVoices()
-        val language = request.language?.takeIf { it.isNotBlank() }
-        if (working != null && (language == null || speaksLanguage(liveVoiceName(working.voiceId), language, advertised))) {
-            return aliasParams(working, withFallback = true) to SpeechNotices.FellBack(empty, working.name)
-        }
-        if (language != null) {
-            // The user's own alias of the language (#314), the reader's rule.
-            userAliasFor(language, advertised)?.let { alias ->
-                return aliasParams(alias, withFallback = false) to SpeechNotices.FellBack(empty, alias.name)
-            }
-            val voice = languageStandIn(
-                language,
-                request.country,
-                advertised,
-                preferEngines = listOfNotNull(EngineRegistry.enginePrefixOf(empty.voiceId), primary?.voiceId?.let(EngineRegistry::enginePrefixOf)),
-                speaks = { emptyVoiceOf(it, filesDir) == null },
-            )
-            if (voice != null) {
-                return SynthParams(
-                    voiceId = voice.id,
-                    speed = empty.speed,
-                    effectBlocks = effectResolver.blocksFor(empty.effectId),
-                    sentencePauseMs = empty.sentencePauseMs,
-                ) to SpeechNotices.FellBack(empty, voice.displayName)
-            }
-        }
-        if (working != null) return aliasParams(working, withFallback = true) to SpeechNotices.FellBack(empty, working.name)
-        val grace = graceStandIn(language, advertised, speaks = { emptyVoiceOf(it, filesDir) == null }) ?: return null
-        return SynthParams(
-            voiceId = grace.id,
-            speed = empty.speed,
-            effectBlocks = effectResolver.blocksFor(empty.effectId),
-            phonemizationLanguage = LangDetector.AUTO,
-            sentencePauseMs = empty.sentencePauseMs,
-        ) to SpeechNotices.FellBack(empty, grace.displayName)
-    }
-
-    /** Whether [voiceId] (as listed in [advertised]) reads [language] (ISO-639-1 or -3): its own, or Siwis's set. */
-    private fun speaksLanguage(voiceId: String, language: String, advertised: List<VoiceMeta>): Boolean {
-        val meta = advertised.firstOrNull { it.id == voiceId } ?: return false
-        val wanted = TtsLocales.toIso2Language(language) ?: return false
-        return ScreenReaderGrace.languagesOf(meta).any { TtsLocales.toIso2Language(it.substringBefore('-').substringBefore('_')) == wanted }
-    }
-
-    /**
-     * The user's first alias (the alias list's order) whose voice is listed
-     * in [advertised], on-device, speaks [language] (ISO-639-1 or -3) and
-     * can speak here, with its voice id the live one; null when none
-     * ([VoiceForLanguage.aliasSpeaking], the reader's rule, #314).
-     */
-    private suspend fun userAliasFor(language: String, advertised: List<VoiceMeta>): VoiceAlias? {
-        val wanted = TtsLocales.toIso2Language(language) ?: return null
-        // The primary first, as the reader keeps a primary that speaks the language.
-        val primaryId = router.resolvePrimary()?.id
-        val aliases = router.aliases().sortedBy { it.id != primaryId }.map { it.copy(voiceId = liveVoiceName(it.voiceId)) }
-        return VoiceForLanguage.aliasSpeaking(wanted, aliases, advertised) { !isEmptyAlias(it) }
-    }
-
-    /**
-     * The alias a request in [language] speaks with (#314 review F1, the
-     * reader's rule): [primary] when its voice works and speaks it, else the
-     * user's alias of that language ([userAliasFor]), else null. Null too
-     * with no language, and when the primary's language is unknown (a
-     * multilingual cloud voice, no catalog row) or its voice can't speak (its
-     * stand-in decides, with its notice). Cheap when the primary speaks the
-     * language, the common case: one catalog lookup, no file scan.
-     */
-    private suspend fun aliasForLanguage(language: String?, primary: VoiceAlias?): VoiceAlias? {
-        val wanted = TtsLocales.toIso2Language(language?.takeIf { it.isNotBlank() }) ?: return null
-        if (primary != null) {
-            val row = voiceRows().firstOrNull { it.id == liveVoiceName(primary.voiceId) } ?: return null
-            val spoken = VoiceForLanguage.spokenLanguage(row) ?: return null
-            if (isEmptyAlias(primary)) return null
-            if (VoiceForLanguage.speaks(spoken, wanted)) return primary
-        }
-        return userAliasFor(wanted, installedVoices())
-    }
-
-    /** Whether [alias]'s voice can't speak here ([emptyVoiceOf]: stat calls only). */
-    private fun isEmptyAlias(alias: VoiceAlias): Boolean = emptyVoiceOf(alias.voiceId, filesDir) != null
 
     /**
      * Scale the resolved speed by the client's requested speech rate
@@ -1423,143 +1137,6 @@ class MarmaladeTtsService : TextToSpeechService() {
     }
 
     /**
-     * Resolve auto-detected phonemization against the utterance's own
-     * [text].
-     *
-     * The design (Max, 2026-08-07): **phonemization language is orthogonal
-     * to voice.** Detecting French does not change who is speaking — it
-     * changes which rules their mouth follows, and a French sentence read
-     * by an American voice is accented French, which is the desirable
-     * outcome, not a bug to route around.
-     *
-     * Which means:
-     * - A null column is left completely alone: no detection, no reroute.
-     *   The alias has to opt in ([LangDetector.AUTO]). (On a Kokoro voice,
-     *   detection was the default until #209 removed Kokoro.)
-     * - Having opted in, an utterance its voice doesn't speak goes, as the
-     *   reader's does, to the user's first on-device alias of that language
-     *   whose voice can speak (#314, English too: its voice, speed, effect
-     *   and pause), else, for a non-English one, an installed on-device
-     *   voice of that language, the language's Pocket first; with neither
-     *   the voice stands and reads it in its own language, except a
-     *   screen-reader grace user's kept Kitten voice, which reads it in the
-     *   detected language, accented (Max 2026-08-08; restored by #306 L10).
-     * - A voice the caller picked on purpose is never rerouted: it arrives
-     *   with no language, so it never opts in. A voice name that echoes the
-     *   alias's own (Android's auto-fill) does not stop the reroute.
-     * - The **request's** language no longer picks a voice or a language.
-     *   Text that isn't clearly in another language is in its prior's
-     *   (#134, [LanguageRoute]): the voice's own when it speaks one
-     *   non-English language (a Pocket German voice), else the request's
-     *   (which is the system locale's for a client that sets none). A lone
-     *   name or loanword never moves it.
-     * - Detection is per utterance, never per chunk, and never guesses a
-     *   region: the en-US / en-GB split comes from the voice's own
-     *   catalog default, via `LangDetector.espeakCodeFor`.
-     */
-    internal fun resolveUtteranceLanguage(
-        request: SynthesisRequest,
-        params: SynthParams,
-        text: String,
-    ): SynthParams {
-        val engine = engineNameFor(params.voiceId)
-        val stored = params.phonemizationLanguage
-        if (!UtteranceLanguage.isAuto(stored)) return params
-
-        val prior = languageRoute.priorFor(
-            engine,
-            stored,
-            base = languageRoute.requestOrLocale(TtsLocales.toIso2Language(request.language)),
-        )
-        val language = languageRoute.utteranceLanguage(text, prior)
-
-        // What the voice we already have would do with this language: a
-        // kept Kitten voice phonemizes it, accented (#306 L10); every other
-        // engine gets null and reads in its own.
-        val selfRendered = params.copy(
-            phonemizationLanguage = UtteranceLanguage.espeakFor(engine, params.voiceId, language),
-        )
-        // No check of request.voiceName here: a caller's deliberate pick
-        // never reaches this point (resolveSynthParams gives it no
-        // phonemization language, so isAuto is false above). A named voice
-        // that does is the alias's: Android fills voiceName in for every
-        // client that calls setLanguage, from onGetDefaultVoiceNameFor (the
-        // primary's voice; seen on the emulator, #60), and checking it
-        // blocked this reroute for ordinary apps.
-        //
-        // The voice already speaks it (a Spanish alias on Chujus reading
-        // Spanish): it stays, as the reader keeps a primary that speaks the
-        // text's language (#314). Before, it went to the language's default
-        // voice (Rita).
-        if (ownVoiceSpeaks(params.voiceId, language)) return selfRendered
-        // The reader's "another alias" step (#314, Max 2026-12-01), English
-        // included: the user's first on-device alias of that language that
-        // can speak, with its own voice, speed, effect, pause and language
-        // setting. Its offline
-        // fallback is dropped like the alias's below.
-        val advertised = installedVoices()
-        runBlocking { userAliasFor(language, advertised)?.let { it to aliasParams(it, withFallback = false) } }?.let { (alias, routed) ->
-            Log.d(TAG, "auto language: prior=$prior → $language on ${params.voiceId} → alias=${alias.id} voice=${alias.voiceId}")
-            return applyClientRate(
-                request,
-                routed.copy(
-                    // The alias's own language setting, unless it has none or
-                    // detects (#314 review F6): then the detected one.
-                    phonemizationLanguage = routed.phonemizationLanguage?.takeUnless(UtteranceLanguage::isAuto)
-                        ?: UtteranceLanguage.espeakFor(engineNameFor(alias.voiceId), alias.voiceId, language),
-                ).withNoticesAfterReroute(params, alias.name),
-            )
-        }
-        // English text with no English alias stays on its voice. A
-        // non-English utterance prefers an installed voice of that language,
-        // a model trained on it beats an accent. With none installed the
-        // voice stands and reads it itself (Max, 2026-08-08, of Kitten's
-        // accented non-English: "not good but not unusable — better than
-        // nothing").
-        if (language == TtsLocales.BASELINE_LANGUAGE) {
-            return selfRendered
-        }
-        // The reader's "installed voice of that language" step
-        // (VoiceForLanguage.installedVoiceFor): the language's own Pocket
-        // (#68; a Pocket voice keeps its voice there) first, any other
-        // on-device engine that speaks it next, never a cloud voice. An English-only voice can't match a
-        // non-English language, so this never swaps one accent for another.
-        val voice = VoiceForLanguage.installedVoiceFor(
-            language,
-            advertised,
-            TtsLocales.pocketVoiceKeyOf(params.voiceId),
-        )
-            ?: return selfRendered
-        val voiceEspeak = UtteranceLanguage.espeakFor(voice.engine, voice.id, language)
-        Log.d(
-            TAG,
-            "auto language: prior=$prior → $language on ${params.voiceId} → " +
-                "voice=${voice.id} phonemization=$voiceEspeak",
-        )
-        // The alias's offline fallback is dropped: it points at another
-        // alias, which would speak the wrong language.
-        return params.copy(
-            voiceId = voice.id,
-            phonemizationLanguage = voiceEspeak,
-            fallbackVoiceId = null,
-            fallbackAlias = null,
-        ).withNoticesAfterReroute(params, voice.displayName)
-    }
-
-    /**
-     * These params, with the notices [before]'s reroute to [speaker] (an
-     * alias's name, a voice's display name) calls for: a stand-in's notice
-     * names who speaks now (#314 review F2), and an alias that can't speak
-     * and had no stand-in gets the silent "<speaker> is speaking for <alias>"
-     * instead of "has no voice", because something speaks after all (F3).
-     */
-    private fun SynthParams.withNoticesAfterReroute(before: SynthParams, speaker: String): SynthParams =
-        copy(
-            emptyAlias = null,
-            fellBack = before.emptyAlias?.let { SpeechNotices.FellBack(it, speaker) } ?: before.fellBack?.copy(to = speaker),
-        )
-
-    /**
      * Catalog rows the system may be offered — see [advertisableVoices],
      * which [CheckVoiceDataActivity] shares so the two surfaces agree.
      *
@@ -1568,10 +1145,8 @@ class MarmaladeTtsService : TextToSpeechService() {
      * falls back to one blocking DAO read — the same defensive pattern
      * [onLoadVoice] uses. The filter itself stats each engine's files and
      * scans the VITS packs (a few ms), so the synthesis path calls this
-     * only off its common case: an auto-detect reroute (its voice doesn't
-     * speak the text's language), a
-     * requested voice that is neither the primary's nor the catalog default
-     * ([resolveSynthParams]), an alias that needs a stand-in ([standIn]),
+     * only off its common case ([SpeakerResolver]: a language with no alias,
+     * a requested voice that is no primary's, an alias that needs a stand-in)
      * and the "any voice installed?" check when the voice about to speak
      * can't ([anyVoiceInstalled]).
      */
@@ -1584,17 +1159,6 @@ class MarmaladeTtsService : TextToSpeechService() {
     /** Every catalog row, from [voiceSnapshot] (one blocking DAO read while it is still empty; see [installedVoices]). */
     private fun voiceRows(): List<VoiceMeta> = voiceSnapshot.ifEmpty {
         runBlocking { voiceDao.getAll().first() }.also { voiceSnapshot = it }
-    }
-
-    /**
-     * Whether [voiceId] speaks [language] (ISO-639-1) and can speak here:
-     * its own catalog language ([VoiceForLanguage.spokenLanguage]) and
-     * [emptyVoiceOf], no file scan, so English text on an English alias
-     * stays on its cheap path (#314).
-     */
-    private fun ownVoiceSpeaks(voiceId: String, language: String): Boolean {
-        val spoken = voiceRows().firstOrNull { it.id == voiceId }?.let(VoiceForLanguage::spokenLanguage)
-        return VoiceForLanguage.speaks(spoken, language) && emptyVoiceOf(voiceId, filesDir) == null
     }
 
     /**
@@ -1646,17 +1210,6 @@ class MarmaladeTtsService : TextToSpeechService() {
     }
 
     /**
-     * Resolve the voice ID for this synthesis request (legacy shape).
-     *
-     * Retained as a thin wrapper over [resolveSynthParams] so existing
-     * call sites that only want the voice ID don't have to deal with the
-     * triple-bundle. Tests still pin this via reflection on the older
-     * shape — see MarmaladeTtsServiceTest.
-     */
-    internal fun pickVoiceFromRequest(request: SynthesisRequest): String =
-        resolveSynthParams(request).voiceId
-
-    /**
      * Engine name embedded in [voiceId] (everything before the first `:`).
      * Defaults to English Pocket ([EngineRegistry.DEFAULT_ENGINE]) when the form doesn't match — the catch-all
      * keeps the synthesis path robust against junk input from third-party
@@ -1677,7 +1230,7 @@ class MarmaladeTtsService : TextToSpeechService() {
      * there and only audible through system TTS.)
      *
      * A cache miss reads the row (the same defensive runBlocking
-     * [onLoadVoice] and [resolveSynthParams] use): the cache fills
+     * [onLoadVoice] and [isKnownVoice] use): the cache fills
      * asynchronously from onCreate, and the alias paths hand back a voice id
      * without touching it, so a cold process's first utterance used to miss
      * here. For VITS that meant the engine constant — the last-loaded pack's
@@ -1711,7 +1264,7 @@ class MarmaladeTtsService : TextToSpeechService() {
      * which the caller `runBlocking`s on the system-TTS worker thread.
      *
      * Unknown engine names degrade to English Pocket — same fallback as
-     * [pickVoiceFromRequest]; the upstream voice-negotiation paths already
+     * [engineNameFor]; the upstream voice-negotiation paths already
      * filtered out engines we don't know about.
      */
     private suspend fun synthesizeForEngine(
@@ -1913,7 +1466,7 @@ class MarmaladeTtsService : TextToSpeechService() {
          * `setLanguage(en-US)` fail with LANG_NOT_SUPPORTED, while speaking
          * still worked (the suspected cause of Samsung Routines' "Couldn't
          * load voices", GitHub #37; unconfirmed without a Samsung phone).
-         * [resolveSynthParams] treats a substitute as an auto-fill echo too,
+         * [SpeakerResolver] treats a substitute as an auto-fill echo too,
          * so the primary alias still speaks.
          */
         internal fun englishDefaultVoiceId(
@@ -1928,7 +1481,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         }
 
         /**
-         * Step 3b of [standIn] (#302G): a screen-reader grace user's kept
+         * [SpeakerResolver]'s last stand-in (row d, #302G): a screen-reader grace user's kept
          * voice out of [advertised] (which lists only the kept ones of the
          * grace engines) that [speaks], for a request in any [language]: one
          * of [language] first, then one that reads it (Siwis's set,
@@ -1945,7 +1498,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         }
 
         /**
-         * Step 2 of [standIn] (#302E): the default voice for [language] of an
+         * [SpeakerResolver]'s row 4 and stand-in row c (#302E): the default voice for [language] of an
          * installed engine, out of [advertised] (what system TTS lists:
          * installed, released, not withheld or hidden). On-device engines
          * only, offered in this [flavor] ([EngineCatalog.visibleTo] without

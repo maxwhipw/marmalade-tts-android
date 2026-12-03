@@ -6,6 +6,7 @@ import app.marmalade.tts.data.EmptyVoice
 import app.marmalade.tts.data.EmptyVoiceCheck
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.PrimaryPointers
 import app.marmalade.tts.data.RetiredKokoro
 import app.marmalade.tts.data.RetiredVoiceOrigin
 import app.marmalade.tts.data.SentencePause
@@ -350,7 +351,7 @@ class AliasViewModelTest {
             initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
             initialOnboarded = true,
         )
-        assertNull("Primary should start null", settings.primaryAliasId.first())
+        assertEquals("Primary should start unset", PrimaryPointers(), settings.pointers.value)
 
         val dao = FakeAliasDao()
         val vm = newViewModel(aliasDao = dao, settings = settings)
@@ -362,8 +363,8 @@ class AliasViewModelTest {
 
         assertEquals(
             "First-created alias should auto-promote to primary",
-            dao.findByName("narrator")?.id,
-            settings.primaryAliasId.first(),
+            mapOf("en" to dao.findByName("narrator")?.id),
+            settings.pointers.value.byLanguage,
         )
     }
 
@@ -382,7 +383,7 @@ class AliasViewModelTest {
         vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         vm.save()
         val firstId = dao.findByName("narrator")!!.id
-        assertEquals(firstId, settings.primaryAliasId.first())
+        assertEquals(mapOf("en" to firstId), settings.pointers.value.byLanguage)
 
         // Second alias — primary should NOT change.
         vm.openEditor()
@@ -392,35 +393,64 @@ class AliasViewModelTest {
 
         assertEquals(
             "Primary should remain on the first alias",
-            firstId,
-            settings.primaryAliasId.first(),
+            mapOf("en" to firstId),
+            settings.pointers.value.byLanguage,
         )
     }
 
     @Test
     fun deletingPrimaryAlias_promotesSuccessor() = runTest {
-        // Invariant: while any alias exists, exactly one is primary. Deleting
-        // the primary must promote a remaining alias, not clear the pointer.
-        val primary = alias("narrator")
-        val other = alias("storyteller")
-        val settings = FakeSettings(
-            initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
-            initialOnboarded = true,
-        )
-        settings.setPrimaryAliasId("narrator")
-        val vm = newViewModel(
-            aliasDao = FakeAliasDao(initial = listOf(primary, other)),
-            settings = settings,
-        )
+        // While a language has a working alias, one of them is its primary.
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = true)
+        settings.setOldPrimary("id-narrator")
+        val vm = newViewModel(aliases = listOf(alias("narrator"), alias("storyteller")), settings = settings)
         vm.aliases.first { it.size == 2 }
 
-        vm.delete("narrator")
+        vm.delete("id-narrator")
 
         assertEquals(
             "Deleting the primary should promote the remaining alias",
-            "id-narrator",
-            settings.primaryAliasId.first(),
+            mapOf("en" to "id-storyteller"),
+            settings.pointers.value.byLanguage,
         )
+    }
+
+    /** #319: a new alias becomes primary only of a language that had none; the others stay. */
+    @Test
+    fun aNewLanguagesFirstAlias_isItsPrimary_andEnglishKeepsItsOwn() = runTest {
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = true)
+        settings.setOldPrimary("id-narrator")
+        val dao = FakeAliasDao(listOf(alias("early"), alias("narrator")))
+        val vm = newViewModel(aliasDao = dao, settings = settings)
+        vm.aliases.first { it.size == 2 }
+
+        for (name in listOf("thorsten", "karlsson")) {
+            vm.openEditor()
+            vm.onEditorNameChange(name)
+            vm.pickVoice(PocketLanguages.GERMAN.voices.first())
+            assertTrue(vm.save())
+        }
+
+        assertEquals(
+            mapOf("de" to dao.findByName("thorsten")?.id, "en" to "id-narrator"),
+            settings.pointers.value.byLanguage,
+        )
+    }
+
+    /** #319: moved to a German voice, an alias is no English primary any more. */
+    @Test
+    fun movingThePrimaryToAnotherLanguagesVoice_handsItsPlaceOn() = runTest {
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = true)
+        settings.setOldPrimary("id-narrator")
+        val narrator = alias("narrator")
+        val vm = newViewModel(aliases = listOf(narrator, alias("storyteller")), settings = settings)
+        vm.aliases.first { it.size == 2 }
+
+        vm.openEditor(narrator)
+        vm.pickVoice(PocketLanguages.GERMAN.voices.first())
+        assertTrue(vm.save())
+
+        assertEquals(mapOf("de" to "id-narrator", "en" to "id-storyteller"), settings.pointers.value.byLanguage)
     }
 
     @Test
@@ -480,50 +510,86 @@ class AliasViewModelTest {
 
     @Test
     fun deletingNonPrimaryAlias_preservesPrimaryPointer() = runTest {
-        val primary = alias("narrator")
-        val other = alias("storyteller")
-        val settings = FakeSettings(
-            initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
-            initialOnboarded = true,
-        )
-        settings.setPrimaryAliasId("narrator")
-        val vm = newViewModel(
-            aliasDao = FakeAliasDao(initial = listOf(primary, other)),
-            settings = settings,
-        )
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = true)
+        settings.setOldPrimary("id-narrator")
+        val vm = newViewModel(aliases = listOf(alias("narrator"), alias("storyteller")), settings = settings)
         vm.aliases.first { it.size == 2 }
 
-        vm.delete("storyteller")
+        vm.delete("id-storyteller")
 
-        assertEquals(
-            "Deleting a non-primary alias should not affect the primary pointer",
-            "narrator",
-            settings.primaryAliasId.first(),
-        )
+        assertEquals(mapOf("en" to "id-narrator"), settings.pointers.value.byLanguage)
     }
 
     @Test
-    fun setPrimary_explicitlyChangesPointer() = runTest {
-        val first = alias("narrator")
-        val second = alias("storyteller")
-        val settings = FakeSettings(
-            initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
-            initialOnboarded = true,
-        )
-        settings.setPrimaryAliasId("narrator")
+    fun setPrimary_changesOnlyThatLanguage() = runTest {
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = true)
+        settings.setOldPrimary("id-narrator")
         val vm = newViewModel(
-            aliasDao = FakeAliasDao(initial = listOf(first, second)),
+            aliases = listOf(alias("narrator"), german("thorsten"), alias("storyteller"), german("karlsson")),
             settings = settings,
         )
-        vm.aliases.first { it.size == 2 }
+        vm.aliases.first { it.size == 4 }
 
-        vm.setPrimary("storyteller")
+        vm.setPrimary("id-storyteller", "en", on = true)
+        assertEquals(mapOf("de" to "id-thorsten", "en" to "id-storyteller"), settings.pointers.value.byLanguage)
 
-        assertEquals(
-            "Primary should follow the explicit setPrimary call",
-            "storyteller",
-            settings.primaryAliasId.first(),
+        vm.setPrimary("id-karlsson", "de", on = true)
+        assertEquals(mapOf("de" to "id-karlsson", "en" to "id-storyteller"), settings.pointers.value.byLanguage)
+    }
+
+    private fun german(name: String) =
+        alias(name, engine = PocketLanguages.GERMAN.engine, voiceId = PocketLanguages.GERMAN.defaultVoiceId)
+
+    /** A multilingual cloud voice: it has no language of its own. */
+    private val cloudAlias get() = alias("sky", engine = CLOUD_VOICE.engine, voiceId = "${CLOUD_VOICE.engine}:openai:gpt-4o-mini-tts:alloy")
+
+    /**
+     * Max approved it 2026-12-03: an on-device primary's switch can't be
+     * turned off ("Make another alias primary instead"); a cloud one's can,
+     * when another alias takes over.
+     */
+    @Test
+    fun primarySwitches_lockWhatCannotBeTurnedOff() = runTest {
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = true)
+        val narrator = alias("narrator")
+        val vm = newViewModel(
+            aliases = listOf(narrator, cloudAlias, german("thorsten")),
+            settings = settings,
         )
+        vm.aliases.first { it.size == 3 }
+
+        vm.openEditor(narrator)
+        assertEquals(listOf(PrimarySwitch("en", on = true, locked = true)), vm.editorVoice.first { it.primarySwitches.isNotEmpty() }.primarySwitches)
+
+        // A multilingual cloud voice: one switch per language of the user's.
+        vm.openEditor(cloudAlias)
+        assertEquals(
+            listOf(PrimarySwitch("de", on = false), PrimarySwitch("en", on = false)),
+            vm.editorVoice.first { it.primarySwitches.size == 2 }.primarySwitches,
+        )
+        vm.setPrimary("id-sky", "de", on = true)
+        assertEquals(mapOf("de" to "id-sky", "en" to "id-narrator"), settings.pointers.value.byLanguage)
+        assertEquals(
+            listOf(PrimarySwitch("de", on = true, locked = false), PrimarySwitch("en", on = false)),
+            vm.editorVoice.first { it.primarySwitches.any { s -> s.on } }.primarySwitches,
+        )
+        // Off: German goes back to the alias that speaks it.
+        vm.setPrimary("id-sky", "de", on = false)
+        assertEquals(mapOf("de" to "id-thorsten", "en" to "id-narrator"), settings.pointers.value.byLanguage)
+    }
+
+    /** With no on-device alias to take over, the cloud primary keeps its place. */
+    @Test
+    fun aCloudPrimaryNobodyCanReplace_isLocked_andTurningItOffDoesNothing() = runTest {
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = true)
+        settings.setOldPrimary("id-sky")
+        val vm = newViewModel(aliases = listOf(cloudAlias), settings = settings)
+        vm.aliases.first { it.isNotEmpty() }
+        vm.openEditor(cloudAlias)
+
+        assertEquals(listOf(PrimarySwitch("en", on = true, locked = true)), vm.editorVoice.first { it.primarySwitches.isNotEmpty() }.primarySwitches)
+        vm.setPrimary("id-sky", "en", on = false)
+        assertEquals("id-sky", vm.primaries.first { it.byLanguage.isNotEmpty() }.byLanguage["en"]?.id)
     }
 
     @Test
@@ -538,7 +604,7 @@ class AliasViewModelTest {
             initialOnboarded = true,
         )
         val dao = FakeAliasDao(initial = listOf(existing))
-        settings.setPrimaryAliasId(existing.id)
+        settings.setOldPrimary(existing.id)
         val vm = newViewModel(aliasDao = dao, settings = settings)
         vm.aliases.first { it.isNotEmpty() }
 
@@ -548,8 +614,8 @@ class AliasViewModelTest {
 
         assertEquals(
             "The primary pointer is an id and a rename must not disturb it",
-            existing.id,
-            settings.primaryAliasId.first(),
+            mapOf("en" to existing.id),
+            settings.pointers.value.byLanguage,
         )
         assertEquals(
             "...and it still resolves to the alias, under its new label",
@@ -620,7 +686,7 @@ class AliasViewModelTest {
     @Test
     fun setPrimary_isRefusedForAnAliasWhoseVoiceCannotSpeak() = runTest {
         val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = true)
-        settings.setPrimaryAliasId("id-alba")
+        settings.setOldPrimary("id-alba")
         val vm = newViewModel(
             aliases = listOf(alias("alba"), alias("priya", voiceId = hindi), alias("reading")),
             settings = settings,
@@ -628,37 +694,41 @@ class AliasViewModelTest {
         )
         vm.aliases.first { it.size == 3 }
 
-        vm.setPrimary("id-priya")
-        assertEquals("id-alba", settings.primaryAliasId.first())
+        vm.setPrimary("id-priya", "en", on = true)
+        assertEquals("id-alba", vm.primaries.first { it.byLanguage.isNotEmpty() }.byLanguage["en"]?.id)
 
-        vm.setPrimary("id-reading")
-        assertEquals("a speaking alias still can be", "id-reading", settings.primaryAliasId.first())
+        vm.setPrimary("id-reading", "en", on = true)
+        assertEquals("a speaking alias still can be", mapOf("en" to "id-reading"), settings.pointers.value.byLanguage)
     }
 
     @Test
-    fun theEditorOffersMakePrimaryOnlyForASavedSpeakingAlias() = runTest {
+    fun theEditorOffersThePrimarySwitchOnlyForASavedSpeakingAlias() = runTest {
         val priya = alias("priya", voiceId = hindi)
         val reading = alias("reading")
         val vm = newViewModel(aliases = listOf(alias("alba"), priya, reading), emptyVoiceCheck = hiddenHindi)
         vm.aliases.first { it.size == 3 }
+        vm.primaries.first { it.byLanguage.isNotEmpty() }
+        suspend fun switches() = vm.editorVoice.first().primarySwitches
 
         vm.openEditor(priya)
-        assertFalse(vm.canSetPrimary(vm.editorState.value, primaryAliasId = "id-alba"))
+        assertEquals(emptyList<PrimarySwitch>(), switches())
         // Picking a working voice isn't enough until it is saved.
         vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
-        assertFalse(vm.canSetPrimary(vm.editorState.value, primaryAliasId = "id-alba"))
+        assertEquals(emptyList<PrimarySwitch>(), switches())
 
         vm.openEditor(reading)
-        assertTrue(vm.canSetPrimary(vm.editorState.value, primaryAliasId = "id-alba"))
-        assertFalse("not on the primary itself", vm.canSetPrimary(vm.editorState.value, primaryAliasId = "id-reading"))
+        assertEquals(listOf(PrimarySwitch("en", on = false)), vm.editorVoice.first { it.primarySwitches.isNotEmpty() }.primarySwitches)
+        // An unsaved voice change hides it: its language may not be the saved one.
+        vm.pickVoice(PocketLanguages.GERMAN.voices.first())
+        assertEquals(emptyList<PrimarySwitch>(), vm.editorVoice.first { it.primarySwitches.isEmpty() }.primarySwitches)
         vm.openEditor(null)
-        assertFalse("not on a new alias", vm.canSetPrimary(vm.editorState.value, primaryAliasId = "id-alba"))
+        assertEquals(emptyList<PrimarySwitch>(), switches())
     }
 
     @Test
     fun deletingThePrimary_promotesTheFirstSpeakingAlias_skippingOnesThatCannotSpeak() = runTest {
         val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = true)
-        settings.setPrimaryAliasId("id-alba")
+        settings.setOldPrimary("id-alba")
         val vm = newViewModel(
             aliases = listOf(alias("alba"), alias("priya", voiceId = hindi), alias("reading")),
             settings = settings,
@@ -668,13 +738,13 @@ class AliasViewModelTest {
 
         vm.delete("id-alba")
 
-        assertEquals("id-reading", settings.primaryAliasId.first())
+        assertEquals(mapOf("en" to "id-reading"), settings.pointers.value.byLanguage)
     }
 
     @Test
     fun deletingThePrimary_withOnlyAliasesThatCannotSpeakLeft_leavesNoPrimary() = runTest {
         val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = true)
-        settings.setPrimaryAliasId("id-alba")
+        settings.setOldPrimary("id-alba")
         val vm = newViewModel(
             aliases = listOf(alias("alba"), alias("priya", voiceId = hindi)),
             settings = settings,
@@ -684,7 +754,7 @@ class AliasViewModelTest {
 
         vm.delete("id-alba")
 
-        assertNull(settings.primaryAliasId.first())
+        assertEquals(emptyMap<String, String>(), settings.pointers.value.byLanguage)
     }
 
     @Test
@@ -698,7 +768,7 @@ class AliasViewModelTest {
         vm.onEditorNameChange("hindi")
         assertTrue(vm.save())
 
-        assertNull(settings.primaryAliasId.first())
+        assertEquals(emptyMap<String, String>(), settings.pointers.value.byLanguage)
     }
 
     @Test
@@ -713,11 +783,11 @@ class AliasViewModelTest {
         vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         assertTrue(vm.save())
 
-        assertEquals("id-priya", settings.primaryAliasId.first())
+        assertEquals(mapOf("en" to "id-priya"), settings.pointers.value.byLanguage)
     }
 
     @Test
-    fun editorVoice_givesTheNoteAndMakePrimaryTogether_andFollowsAnInstall() = runTest {
+    fun editorVoice_givesTheNoteAndThePrimarySwitchTogether_andFollowsAnInstall() = runTest {
         // A voice that can't speak until its engine arrives (NotDownloaded), then can.
         var downloaded = false
         val french = PocketLanguages.FRENCH.voiceId("estelle")
@@ -729,7 +799,7 @@ class AliasViewModelTest {
 
         vm.openEditor(story)
         assertEquals(
-            EditorVoice(EmptyVoice.NotDownloaded(PocketLanguages.FRENCH.engine), canSetPrimary = false),
+            EditorVoice(EmptyVoice.NotDownloaded(PocketLanguages.FRENCH.engine), emptyList()),
             vm.editorVoice.first { it.empty != null },
         )
         assertEquals(mapOf("id-story" to EmptyVoice.NotDownloaded(PocketLanguages.FRENCH.engine)), vm.emptyVoices.first { it.isNotEmpty() })
@@ -737,7 +807,10 @@ class AliasViewModelTest {
         // The download finishes while the editor is open: both clear together, with no refresh().
         downloaded = true
         signal.changed()
-        assertEquals(EditorVoice(empty = null, canSetPrimary = true), vm.editorVoice.first { it.empty == null })
+        assertEquals(
+            EditorVoice(empty = null, listOf(PrimarySwitch("fr", on = true, locked = true))),
+            vm.editorVoice.first { it.empty == null && it.primarySwitches.isNotEmpty() },
+        )
         assertEquals(emptyMap<String, EmptyVoice>(), vm.emptyVoices.first { it.isEmpty() })
     }
 
@@ -1115,35 +1188,20 @@ class AliasViewModelTest {
         )
     }
 
-    // -- promotion releases routing -------------------------------------------
+    // -- promotion keeps routing (#319) ---------------------------------------
 
+    /** Was: promotion released the apps. A route is for the whole app, a primary only for one language. */
     @Test
-    fun setPrimary_releasesTheAppsRoutedToThatAlias() = runTest {
-        // The trap this closes: the alias card makes the PRIMARY's routing
-        // strip inert on purpose, so any per-app row still naming the newly
-        // promoted alias becomes uneditable and its apps are pinned to it
-        // with no way out. The rows are redundant anyway — the primary
-        // already catches every caller without a rule of its own.
+    fun setPrimary_keepsTheAppsRoutedToThatAlias() = runTest {
         val mappings = FakeAppAliasMappingDao(
-            listOf(
-                AppAliasMapping("com.moon.reader", "id-narrator", null, 0L),
-                AppAliasMapping("org.signal", "id-narrator", null, 0L),
-                AppAliasMapping("com.spotify.music", "id-robot", null, 0L),
-            ),
+            listOf(AppAliasMapping("com.moon.reader", "id-narrator", null, 0L), AppAliasMapping("com.spotify.music", "id-robot", null, 0L)),
         )
-        val vm = newViewModel(
-            aliases = listOf(alias("narrator"), alias("robot")),
-            mappingDao = mappings,
-        )
+        val vm = newViewModel(aliases = listOf(alias("narrator"), alias("robot")), mappingDao = mappings)
 
-        vm.setPrimary("id-narrator")
+        vm.setPrimary("id-narrator", "en", on = true)
 
-        assertEquals(listOf("id-narrator"), mappings.released)
-        assertEquals(
-            "Only the promoted alias's rows are dropped",
-            listOf("com.spotify.music"),
-            mappings.getAll().first().map { it.packageName },
-        )
+        assertEquals(emptyList<String>(), mappings.released)
+        assertEquals(2, mappings.getAll().first().size)
     }
 
     @Test
@@ -1155,7 +1213,7 @@ class AliasViewModelTest {
         )
         val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         val existing = alias("narrator")
-        settings.setPrimaryAliasId(existing.id)
+        settings.setOldPrimary(existing.id)
         val vm = newViewModel(
             aliases = listOf(existing),
             mappingDao = mappings,
@@ -1166,7 +1224,7 @@ class AliasViewModelTest {
         vm.onEditorNameChange("storyteller")
         assertTrue(vm.save())
 
-        assertEquals(existing.id, settings.primaryAliasId.first())
+        assertEquals(mapOf("en" to existing.id), settings.pointers.value.byLanguage)
         assertEquals(
             "A rename must not drop anyone's routing",
             emptyList<String>(),
@@ -1189,12 +1247,7 @@ class AliasViewModelTest {
             ),
         )
         val dao = FakeAliasDao(initial = listOf(existing))
-        // Something else must already be primary. With no primary set, save()
-        // auto-promotes this alias — which correctly releases its routing, and
-        // would mask the thing under test.
-        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
-        settings.setPrimaryAliasId("id-someone-else")
-        val vm = newViewModel(aliasDao = dao, mappingDao = mappings, settings = settings)
+        val vm = newViewModel(aliasDao = dao, mappingDao = mappings)
         vm.aliases.first { it.isNotEmpty() }
 
         vm.openEditor(existing)
@@ -1243,40 +1296,20 @@ class AliasViewModelTest {
 
     // -- Cloud offline fallback (ids, not names) --------------------------------
 
+    /** #319: a new cloud pick leaves the fallback on "Automatic"; was: the primary's id was filled in. */
     @Test
-    fun pickingCloudVoice_defaultsFallbackToPrimaryAliasId_andRouterCanResolveIt() = runTest {
-        // The picker used to store the fallback's *name*, and the default
-        // compared names against the primary *id*, so the router's
-        // findById(fallbackAliasId) never found anything: the fallback
-        // silently never fired.
-        val backup = alias("backup")
-        val other = alias("other")
-        val dao = FakeAliasDao(initial = listOf(other, backup))
-        val settings = FakeSettings(
-            initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
-            initialOnboarded = true,
-        )
-        settings.setPrimaryAliasId(backup.id)
-        val vm = newViewModel(aliasDao = dao, settings = settings)
-        vm.aliases.first { it.size == 2 }
-        vm.primaryAliasId.first { it == backup.id }
+    fun pickingCloudVoice_leavesTheFallbackAutomatic() = runTest {
+        val dao = FakeAliasDao(initial = listOf(alias("backup")))
+        val vm = newViewModel(aliasDao = dao)
+        vm.aliases.first { it.isNotEmpty() }
 
         vm.openEditor()
         vm.onEditorNameChange("gradium")
         vm.pickVoice(CLOUD_VOICE)
 
-        assertEquals(
-            "Choosing a cloud voice arms the fallback with the primary's id",
-            backup.id,
-            vm.editorState.first().fallbackAliasId,
-        )
+        assertNull(vm.editorState.first().fallbackAliasId)
         assertTrue(vm.save())
-        val saved = dao.findByName("gradium")!!
-        assertEquals(
-            "The stored pointer resolves the way TtsRouter looks it up",
-            "backup",
-            dao.findById(saved.fallbackAliasId!!)?.name,
-        )
+        assertNull(dao.findByName("gradium")!!.fallbackAliasId)
     }
 
     @Test
@@ -1469,6 +1502,9 @@ class AliasViewModelTest {
         return AliasViewModel(
             aliasDao = dao,
             mappingDao = mappingDao,
+            primaryAliases = fakePrimaryAliases(
+                settings, dao, mappingDao, voiceDao, engineFiles, works = { emptyVoiceCheck.of(it) == null },
+            ),
             voiceDao = voiceDao,
             settings = settings,
             installer = AliasFakeInstaller(),

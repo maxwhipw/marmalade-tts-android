@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.marmalade.tts.data.CloudApiVoiceCatalog
+import app.marmalade.tts.data.PrimaryAliasRepository
+import app.marmalade.tts.data.PrimaryAliases
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.VoicePathResolver
 import app.marmalade.tts.install.EngineCatalog
@@ -167,6 +169,7 @@ class ReaderViewModel @Inject constructor(
     private val playbackController: ReaderPlaybackController,
     private val settings: SettingsRepository,
     private val aliasDao: VoiceAliasDao,
+    private val primaryAliases: PrimaryAliasRepository,
     private val deviceProbe: DeviceProbeSource,
     private val voicePicker: ReaderVoicePicker,
     @ReaderParseDispatcher private val parseDispatcher: CoroutineDispatcher,
@@ -232,18 +235,15 @@ class ReaderViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ReaderDisplayPrefs())
 
     /**
-     * The primary alias's engine — the one the service routes the reader to
+     * The main alias's engine ([PrimaryAliases.main]) — the one the service routes the reader to
      * (see [app.marmalade.tts.service.TtsRouter.resolveAlias]) when the
      * article's voice is [VoiceChoice.Primary]. With no primary alias (setup
      * finished without a voice, #145, or it has been deleted) the Narrator
      * reads with its default voice ([NarratorResolver.DEFAULT_VOICE]), so this
      * names that voice's engine.
      */
-    private val primaryAlias: StateFlow<PrimaryAlias> = combine(
-        settings.primaryAliasId,
-        aliasDao.getAll(),
-    ) { primaryId, aliases ->
-        PrimaryAlias(engine = aliases.firstOrNull { it.id == primaryId }?.engine ?: DEFAULT_ENGINE)
+    private val primaryAlias: StateFlow<PrimaryAlias> = primaryAliases.primaries.map { primaries ->
+        PrimaryAlias(engine = primaries.main?.engine ?: DEFAULT_ENGINE)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, PrimaryAlias(engine = ""))
 
     /**
@@ -263,7 +263,7 @@ class ReaderViewModel @Inject constructor(
 
     /** Every alias, for the reader's alias picker, in the alias screen's order. */
     val aliases: StateFlow<List<Persona>> =
-        combine(aliasDao.getAll(), settings.primaryAliasId) { rows, primaryId ->
+        combine(aliasDao.getAll(), primaryAliases.primaries) { rows, primaries ->
             rows.map { alias ->
                 val path = voicePaths.resolve(alias.voiceId, alias.engine)
                 Persona(
@@ -271,7 +271,7 @@ class ReaderViewModel @Inject constructor(
                     name = alias.name,
                     subtitle = path.summary,
                     isCloud = path.isCloud,
-                    isPrimary = alias.id == primaryId,
+                    isPrimary = alias.id in primaries.ids,
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -284,8 +284,8 @@ class ReaderViewModel @Inject constructor(
      * an installed voice.
      */
     val readingVoice: StateFlow<ReadingVoice?> =
-        combine(playback, aliasDao.getAll(), settings.primaryAliasId) { pb, rows, primaryId ->
-            val primary = rows.firstOrNull { it.id == primaryId }
+        combine(playback, aliasDao.getAll(), primaryAliases.primaries) { pb, rows, primaries ->
+            val primary = primaries.main
             val alias = when (val voice = pb.voice) {
                 VoiceChoice.Primary -> primary
                 is VoiceChoice.Alias -> rows.firstOrNull { it.id == voice.aliasId } ?: primary
@@ -536,7 +536,7 @@ class ReaderViewModel @Inject constructor(
 
     /** [readerStartingSpeed], the primary read directly: [primaryAlias] may still be its placeholder. */
     private suspend fun startingSpeed(voice: VoiceChoice): Float =
-        readerStartingSpeed(voice) { settings.primaryAliasId.first()?.let { aliasDao.findById(it) } }
+        readerStartingSpeed(voice) { primaryAliases.now().main }
 
     companion object {
         /**

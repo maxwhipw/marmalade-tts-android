@@ -39,8 +39,8 @@ import androidx.room.PrimaryKey
  * When an external app invokes the system TTS service without specifying
  * a voice, [MarmaladeTtsService] reads `SynthesisRequest.callerUid`,
  * resolves to a package name via `PackageManager.getNameForUid`, and looks
- * up this table to decide which alias to use. Falls through to the primary
- * alias (see [app.marmalade.tts.data.SettingsRepository.primaryAliasName])
+ * up this table to decide which alias to use. Falls through to the text
+ * language's primary alias ([app.marmalade.tts.service.SpeakerResolver])
  * when no mapping matches, or when the referenced alias has been deleted.
  *
  * The primary key is the [packageName] — one mapping per app. Editing a
