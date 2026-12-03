@@ -54,6 +54,9 @@ import kotlin.math.sin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.runBlocking
 import app.marmalade.tts.engine.EngineRegistry
 import app.marmalade.tts.engine.MarkingDelay
 import org.junit.Assert.assertArrayEquals
@@ -215,7 +218,6 @@ class MarmaladeTtsServiceTest {
             spokenByUser = { setOf(languageRoute.localeLanguage()) },
         )
         setField(service, "primaryAliases", primaryAliases)
-        setField(service, "router", TtsRouter(mappingDao, aliasDao, primaryAliases))
     }
 
     /** Engines a test added beside the English Pocket and VITS fakes ([register]). */
@@ -2685,6 +2687,133 @@ class MarmaladeTtsServiceTest {
         assertEquals(emptyList<String>(), shade())
     }
 
+    /** Review L5: a stop after the cloud voice failed and before its stand-in starts: nothing speaks, and no notice says it did. */
+    @Test
+    fun cloudFailure_aStopBeforeTheStandInStarts_isCleanAndSaysNothing() {
+        val cloud = installCloudPrimaryWithPocketFallback()
+        cloud.synthesizeException = app.marmalade.tts.engine.api.CloudHttpException(500)
+        cloud.whenAsked = { service.onStop() }
+        fakeEngine.nextPcm = ShortArray(1024) { 0 }
+        val callback = speak(SynthesisRequest("hello world", Bundle()))
+        assertTrue(fakeEngine.calls.isEmpty())
+        assertEquals(0, audioBytes(callback))
+        assertEquals(1, callback.events.count { it == FakeSynthesisCallback.Event.Done })
+        assertTrue(callback.events.none { it is FakeSynthesisCallback.Event.Error })
+        assertEquals(emptyList<String>(), shade())
+        // The next request is spoken.
+        cloud.whenAsked = {}
+        assertTrue(audioBytes(speak(SynthesisRequest("hello again", Bundle()))) > 0)
+    }
+
+    /** Review H1: nothing picked, and text in a language no voice here speaks: an on-device voice speaks, as on main. */
+    @Test
+    fun cloudFailure_onAutomatic_inALanguageNoVoiceSpeaks_anOnDeviceAliasSpeaks() {
+        val cloud = installCloudVoices("bf_alice")
+        val alloy = cloudAlice.copy(id = "${CloudApiVoiceCatalog.ENGINE}:openai:gpt-4o-mini-tts:alloy")
+        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = alloy.id, phonemizationLanguage = null, others = listOf(pocketFallback))
+        fakeSettings.setPrimaries(mapOf("en" to "id-test"))
+        cloud.synthesizeException = java.net.UnknownHostException("api.example")
+        fakeEngine.nextPcm = ShortArray(1024) { 0 }
+        assertTrue(audioBytes(speak(SynthesisRequest(spanishText, Bundle()))) > 0)
+        assertEquals(englishDefault, fakeEngine.calls.single().second)
+        assertEquals(emptyList<String>(), shade())
+    }
+
+    // -- The primaries kept in memory (#319) ----------------------------------
+
+    /** [installRoutes]' app routed to Kathleen, Alba the primary, over DAOs that change; [reads]: times the aliases were opened. */
+    private inner class Followed(failing: () -> Boolean = { false }) {
+        val aliases = app.marmalade.tts.ui.screen.FakeAliasDao(listOf(alias("alba", englishDefault), alias("kath", kathleen), alias("nova", cloudAlice.id)))
+        val routes = app.marmalade.tts.ui.screen.FakeAppAliasMappingDao(listOf(app.marmalade.tts.data.db.AppAliasMapping(CALLER, "kath", null, 0L)))
+        val reads = java.util.concurrent.atomic.AtomicInteger()
+
+        init {
+            val ctx: Context = ApplicationProvider.getApplicationContext()
+            org.robolectric.Shadows.shadowOf(ctx.packageManager).setNameForUid(CALLER_UID, CALLER)
+            installCloudVoices("bf_alice")
+            fakeSettings.setPrimaries(mapOf("en" to "alba"))
+            val dao = object : app.marmalade.tts.data.db.VoiceAliasDao by aliases {
+                override fun getAll() = aliases.getAll().onStart { reads.incrementAndGet() }.onEach { check(!failing()) { "the database went away" } }
+            }
+            wireAliases(routes, dao)
+        }
+
+        val repository = service.primaryAliases
+        fun voice(): String = resolve(SynthesisRequest("hello", Bundle())).voiceId
+        fun routedVoice(): String = resolve(fromCaller()).voiceId
+
+        fun eventually(expected: String, actual: () -> String) {
+            val until = System.nanoTime() + 5_000_000_000
+            while (actual() != expected && System.nanoTime() < until) Thread.sleep(5)
+            assertEquals(expected, actual())
+        }
+
+        fun follow(): kotlinx.coroutines.Job {
+            val job = service.followPrimaries()
+            val until = System.nanoTime() + 5_000_000_000
+            while (snapshot() == null && System.nanoTime() < until) Thread.sleep(5)
+            checkNotNull(snapshot())
+            return job
+        }
+
+        fun snapshot(): Any? = MarmaladeTtsService::class.java.getDeclaredField("primariesSnapshot").apply { isAccessible = true }.get(service)
+    }
+
+    /** Before the first emission a request reads them itself. */
+    @Test
+    fun primaries_aRequestBeforeTheFirstEmissionReadsThem() {
+        val f = Followed()
+        assertEquals(null, f.snapshot())
+        assertEquals(englishDefault, f.voice())
+        assertEquals(kathleen, f.routedVoice())
+        assertEquals(2, f.reads.get())
+    }
+
+    @Test
+    fun primaries_aRequestSeesEveryChangeMadeInTheApp_withoutReadingThemAgain() {
+        val f = Followed()
+        val job = f.follow()
+        assertEquals(englishDefault, f.voice())
+        assertEquals(kathleen, f.routedVoice())
+
+        runBlocking { f.routes.delete(CALLER) } // the route removed
+        f.eventually(englishDefault, f::routedVoice)
+        fakeSettings.setPrimaries(mapOf("en" to "kath")) // the primary moved
+        f.eventually(kathleen, f::voice)
+        fakeSettings.setPrimaries(mapOf("en" to "nova"))
+        f.eventually(cloudAlice.id, f::voice)
+        assertEquals("only the follower opened them", 1, f.reads.get())
+
+        runBlocking { assertTrue(f.repository.release("en")) } // the cloud primary's switch off
+        val opened = f.reads.get()
+        f.eventually(englishDefault, f::voice)
+        runBlocking { f.aliases.delete("alba") } // an alias deleted
+        f.eventually(kathleen, f::voice)
+        assertEquals(opened, f.reads.get())
+        job.cancel()
+    }
+
+    /** A follower that failed or stopped must not leave an old snapshot behind. */
+    @Test
+    fun primaries_areReadPerRequestOnceFollowingThemFailed() {
+        var failing = false
+        val f = Followed { failing }
+        val job = f.follow()
+        failing = true
+        runBlocking {
+            f.aliases.upsert(alias("new", kathleen))
+            job.join()
+        }
+        failing = false
+        assertEquals(null, f.snapshot())
+        fakeSettings.setPrimaries(mapOf("en" to "kath"))
+        assertEquals(kathleen, f.voice())
+
+        val again = f.follow()
+        runBlocking { again.cancel(); again.join() }
+        assertEquals("stopped", null, f.snapshot())
+    }
+
     /** No fallback picked: the installed English voice speaks, even at another sample rate than the cloud voice's (#319). */
     @Test
     fun cloudFailure_withNoPickedFallback_anInstalledVoiceSpeaksAtItsOwnRate() {
@@ -3602,6 +3731,9 @@ internal class FakeCloudEngine : TtsEngine {
     /** How often the provider was asked. */
     var calls = 0
 
+    /** Runs when the provider is asked. */
+    var whenAsked: () -> Unit = {}
+
     /** What a synthesis returns; nothing by default (the negotiation tests never synthesize). */
     var nextPcm: ShortArray? = null
 
@@ -3625,6 +3757,7 @@ internal class FakeCloudEngine : TtsEngine {
         sentencePauseMs: Int,
     ): SynthAudio {
         calls++
+        whenAsked()
         synthesizeException?.let { throw it }
         return SynthAudio(pcm = nextPcm ?: error("not used"), sampleRate = sampleRate)
     }

@@ -429,6 +429,22 @@ class SpeakerResolverTest {
         assertEquals(ramone, choice.standsFor)
     }
 
+    /** The language of a long text is judged on its start ([SpeakerResolver.JUDGED_CHARS]); its letters on all of it. */
+    @Test
+    fun `a long text that goes on in another language goes to the first one`() {
+        val start = "$german. ".repeat(SpeakerResolver.JUDGED_CHARS / german.length + 1)
+        val rest = "$english. ".repeat(40)
+        assertTrue(rest.length > 2 * start.length)
+        val rig = rig(en, de)
+        assertEquals("de", rig.said(ask(start + rest)))
+        assertEquals("de", rig.said(ask(start + rest, app = en)))
+        assertEquals("en", rig.said(ask(rest + start, app = de)))
+        // Mostly Japanese: only its voice reads it, whatever the start is.
+        assertEquals("ja", rig(en, de, ja).said(ask(start + japanese.repeat(200))))
+        // One word without a space in it.
+        assertEquals("en", rig.said(ask("a".repeat(3000))))
+    }
+
     // -- Helpers -------------------------------------------------------------------
 
     private class Rig(val resolver: SpeakerResolver) {

@@ -276,7 +276,7 @@ internal class SpeakerResolver(
             preferEngines = prefer.mapNotNull { EngineRegistry.enginePrefixOf(it.voiceId) },
             speaks = works,
         )
-        if (voice != null && voice.id != ScreenReaderGrace.SIWIS && ReadableText.readsLettersOf(ask.text, voice.engine, voice.id)) {
+        if (voice != null && voice.id != ScreenReaderGrace.SIWIS && ReadableText.readsLetters(mainScripts(ask.text), voice.engine, voice.id)) {
             return Speaker.OfVoice(voice.id, voice.displayName, like)
         }
         val siwis = ScreenReaderGrace.siwisFor(language, advertised)?.takeIf { works(it.id) } ?: return null
@@ -300,7 +300,7 @@ internal class SpeakerResolver(
         val language = when {
             home in readers -> home
             readers.size < 2 -> readers.keys.firstOrNull() ?: return null
-            ReadableText.mainScripts(text).let { it.isEmpty() || it == LATIN } -> route.mostProbable(text, readers.keys)
+            mainScripts(text).let { it.isEmpty() || it == LATIN } -> route.mostProbable(judgedPart(text), readers.keys)
             else -> null
         } ?: primaries.ordered.firstNotNullOf { alias -> readers.entries.firstOrNull { it.value.id == alias.id }?.key }
         return language to readers.getValue(language)
@@ -334,7 +334,8 @@ internal class SpeakerResolver(
      * The language [text] is clearly in when that isn't [expected], else
      * [expected]: [LanguageRoute]'s test plus [MIN_EVIDENCE_LETTERS]. Letters
      * that settle the language by themselves (kana, Han, Devanagari) need no
-     * minimum: PROVISIONAL (#319, not put to Max).
+     * minimum: PROVISIONAL (#319, not put to Max). Which letters a text is in
+     * is asked of all of it, its language of the start ([judgedPart]).
      *
      * Dutch is told by its words: two [DUTCH_WORDS] make a text Dutch, and one
      * is enough not to take it for something else than [expected]. The one-word
@@ -342,20 +343,27 @@ internal class SpeakerResolver(
      * a language identifier (#100) is the proper fix.
      */
     private fun clearLanguage(text: String, expected: String): String {
-        if (ReadableText.mainScripts(text) != LATIN) return route.utteranceLanguage(text, expected)
-        val words = WORD.findAll(text).map { it.value.lowercase() }.toList()
-        val language = when (words.count { it in DUTCH_WORDS }) {
-            0 -> route.utteranceLanguage(text, expected)
-            1 -> expected
-            else -> "nl"
+        if (mainScripts(text) != LATIN) return route.utteranceLanguage(text, expected)
+        val start = judgedPart(text)
+        val words = WORD.findAll(start).map { it.value.lowercase() }.toList()
+        val judged = when (words.count { it in DUTCH_WORDS }) {
+            0 -> route.judge(start, expected)
+            1 -> return expected
+            else -> LanguageRoute.Judged("nl", route.evidenceLetters(start, "nl"))
         }
-        if (expected == "nl" && language == "en" && words.any { it in DUTCH_NOT_ENGLISH }) return expected
-        return if (route.evidenceLetters(text, language) >= MIN_EVIDENCE_LETTERS) language else expected
+        if (expected == "nl" && judged.language == "en" && words.any { it in DUTCH_NOT_ENGLISH }) return expected
+        return if (judged.evidenceLetters >= MIN_EVIDENCE_LETTERS) judged.language else expected
     }
+
+    private var scripts: Pair<String, Set<UnicodeScript>>? = null
+
+    /** [ReadableText.mainScripts], kept for the request's text: a scan of all of it, and most rows ask. */
+    private fun mainScripts(text: String): Set<UnicodeScript> =
+        scripts?.takeIf { it.first === text }?.second ?: ReadableText.mainScripts(text).also { scripts = text to it }
 
     /** Whether [language] is written in the letters most of [text] is in; true with no letters. */
     private fun isWrittenIn(language: String, text: String): Boolean {
-        val main = ReadableText.mainScripts(text)
+        val main = mainScripts(text)
         return main.isEmpty() || main.any { it in lettersOf(language) }
     }
 
@@ -366,7 +374,7 @@ internal class SpeakerResolver(
     /** The request is labelled with a language this app has no on-device voice for, and its letters don't say otherwise. */
     private fun languageIsForeign(ask: SpeechAsk): Boolean =
         !ask.language.isNullOrBlank() && TtsLocales.toIso2Language(ask.language) == null &&
-            ReadableText.mainScripts(ask.text).let { it.isEmpty() || it == LATIN }
+            mainScripts(ask.text).let { it.isEmpty() || it == LATIN }
 
     /**
      * Whether the app chose the request's voice itself. Not when it echoes
@@ -392,7 +400,7 @@ internal class SpeakerResolver(
     private fun speaks(alias: VoiceAlias) = works(alias.voiceId)
 
     private fun reads(alias: VoiceAlias, text: String): Boolean = live(alias.voiceId).let { voice ->
-        ReadableText.readsLettersOf(text, voice.substringBefore(':'), voice)
+        ReadableText.readsLetters(mainScripts(text), voice.substringBefore(':'), voice)
     }
 
     /**
@@ -419,6 +427,21 @@ internal class SpeakerResolver(
          * length").
          */
         const val MIN_EVIDENCE_LETTERS = 30
+
+        /**
+         * A longer text's language is judged on this many characters of its
+         * start: detection on a whole 4,000-character text held the speech
+         * back by 200 ms. A text that goes on in another language keeps the
+         * first one's speaker.
+         */
+        const val JUDGED_CHARS = 1000
+
+        /** [text]'s first [JUDGED_CHARS], cut at a word. */
+        private fun judgedPart(text: String): String {
+            if (text.length <= JUDGED_CHARS) return text
+            val cut = (JUDGED_CHARS downTo 1).firstOrNull { text[it].isWhitespace() } ?: JUDGED_CHARS
+            return text.substring(0, cut)
+        }
 
         private val LATIN = setOf(UnicodeScript.LATIN)
         private val WORD = Regex("\\p{L}+")

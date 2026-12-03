@@ -23,6 +23,18 @@ class LanguageRouteTest {
 
     private fun en(text: String) = route.utteranceLanguage(text, "en")
 
+    /** One pass, the same answers as the two it replaces (#319). */
+    @Test
+    fun judge_isTheLanguageAndItsEvidence() {
+        for (text in listOf(
+            "Votre téléchargement est terminé et le fichier est prêt.", "Der Download ist abgeschlossen und die Datei ist bereit.",
+            "Your download has finished.", "Marco Polo", "42.", "", "明日", "Привет",
+        )) for (prior in listOf("en", "de", "nl", "ja")) {
+            val language = route.utteranceLanguage(text, prior)
+            assertEquals(LanguageRoute.Judged(language, route.evidenceLetters(text, language)), route.judge(text, prior))
+        }
+    }
+
     // -- names, products and loanwords never flip English ---------------------
 
     @Test

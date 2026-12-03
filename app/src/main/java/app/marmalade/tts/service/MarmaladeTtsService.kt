@@ -25,6 +25,7 @@ import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.PrimaryAliasRepository
 import app.marmalade.tts.data.PrimaryAliases
+import app.marmalade.tts.data.StoredPrimaries
 import app.marmalade.tts.data.SmallPocket
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.HiddenLanguages
@@ -68,7 +69,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
@@ -81,7 +84,7 @@ import kotlinx.coroutines.withContext
 //   Android system  ── onSynthesizeText(request, callback) ──▶  this service
 //      │
 //      ├── resolveSpeaker  ──► SynthParams (voice, speed, effect, pause)
-//      │      TtsRouter.resolvePerApp(calling package)  ──► the app's own alias?
+//      │      the calling package's route  ──► the app's own alias?
 //      │      SpeakerResolver.choose(text, app alias, named voice, language)
 //      │        the app's alias, the text language's primary, an installed
 //      │        voice of it …: its class comment has the whole table (#319)
@@ -177,8 +180,6 @@ class MarmaladeTtsService : TextToSpeechService() {
 
     @Inject lateinit var settings: SettingsRepository
 
-    @Inject lateinit var router: TtsRouter
-
     @Inject lateinit var primaryAliases: PrimaryAliasRepository
 
     @Inject lateinit var effectResolver: EffectResolver
@@ -233,6 +234,14 @@ class MarmaladeTtsService : TextToSpeechService() {
      */
     @Volatile
     private var voiceSnapshot: List<VoiceMeta> = emptyList()
+
+    /**
+     * What the primaries are computed from, kept current by [followPrimaries];
+     * null before its first answer and after it ended, when each request
+     * reads it ([storedPrimaries]).
+     */
+    @Volatile
+    private var primariesSnapshot: StoredPrimaries? = null
 
     /**
      * The `[language, country, variant]` triple last loaded through
@@ -305,6 +314,7 @@ class MarmaladeTtsService : TextToSpeechService() {
                 voiceSnapshot = voices
             }
         }
+        followPrimaries()
         // Which download each engine on disk came from, once per start: the
         // release gate reads these lines to refuse timing an outdated bundle (#51).
         serviceScope.launch {
@@ -460,7 +470,7 @@ class MarmaladeTtsService : TextToSpeechService() {
                     engineWarmup.warmInstalledAsync()
                     return@launch
                 }
-                val primaries = primaryAliases.now()
+                val primaries = primaryAliases.of(storedPrimaries())
                 val routedVoiceId = primaries.main?.voiceId?.let(::liveVoiceName) ?: settings.defaultVoiceId.first()
                 // The language's primary, else the voice it defaults to.
                 val voiceId = primaries.byLanguage[TtsLocales.toIso2Language(lang)]
@@ -573,7 +583,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         // listed as en-US, isn't named for another language; the language's
         // on-device default is, and SpeakerResolver reads it as an echo. Only
         // a voice onGetVoices lists: the framework looks the name up there.
-        val primaries = runBlocking { primaryAliases.now() }
+        val primaries = runBlocking { primaryAliases.of(storedPrimaries()) }
         val language = TtsLocales.toIso2Language(lang)
         val listed = installedVoices()
         fun named(alias: VoiceAlias?) = alias?.takeIf { emptyVoiceOf(it.voiceId, filesDir) == null }
@@ -1043,10 +1053,13 @@ class MarmaladeTtsService : TextToSpeechService() {
      * thread).
      */
     internal fun resolveSpeaker(request: SynthesisRequest): SynthParams = runBlocking {
-        val resolver = speakerResolver()
+        val stored = storedPrimaries()
+        val primaries = primaryAliases.of(stored)
+        val resolver = speakerResolver(primaries)
+        val route = resolveCallerPackage(request)?.let { caller -> stored.routes.firstOrNull { it.packageName == caller } }
         val ask = SpeechAsk(
             text = request.charSequenceText?.toString().orEmpty(),
-            appAlias = router.resolvePerApp(resolveCallerPackage(request)),
+            appAlias = route?.let { r -> primaries.ordered.firstOrNull { it.id == r.aliasId } },
             voiceName = request.voiceName?.takeIf { it.isNotBlank() }?.let(::liveVoiceName)?.takeIf { isKnownVoice(it) },
             language = request.language,
             country = request.country,
@@ -1068,15 +1081,31 @@ class MarmaladeTtsService : TextToSpeechService() {
         )
     }
 
-    private suspend fun speakerResolver() = SpeakerResolver(
-        primaries = primaryAliases.now(),
-        languageOf = primaryAliases::languageOf,
-        works = { emptyVoiceOf(it, filesDir) == null },
-        live = ::liveVoiceName,
-        installed = ::installedVoices,
-        route = languageRoute,
-        offline = { NetworkState.none(this) },
-    )
+    /** Keep [primariesSnapshot] current while the service lives; a failure drops it, so nothing old is kept. */
+    internal fun followPrimaries(): Job = serviceScope.launch {
+        primaryAliases.stored
+            .catch { Log.w(TAG, "following the primaries failed, reading them per request", it) }
+            .onCompletion { primariesSnapshot = null }
+            .collect { primariesSnapshot = it }
+    }
+
+    private suspend fun storedPrimaries(): StoredPrimaries = primariesSnapshot ?: primaryAliases.stored.first()
+
+    /** For one request: each answer about a voice stats files, so it is asked once. */
+    private fun speakerResolver(primaries: PrimaryAliases): SpeakerResolver {
+        val languages = HashMap<String, String?>()
+        val working = HashMap<String, Boolean>()
+        val live = HashMap<String, String>()
+        return SpeakerResolver(
+            primaries = primaries,
+            languageOf = { languages.getOrPut(it.voiceId) { primaryAliases.languageOf(it) } },
+            works = { working.getOrPut(it) { emptyVoiceOf(it, filesDir) == null } },
+            live = { live.getOrPut(it) { liveVoiceName(it) } },
+            installed = ::installedVoices,
+            route = languageRoute,
+            offline = { NetworkState.none(this) },
+        )
+    }
 
     private fun nameOf(speaker: Speaker): String = when (speaker) {
         is Speaker.OfAlias -> speaker.alias.name
@@ -1195,8 +1224,7 @@ class MarmaladeTtsService : TextToSpeechService() {
      * Look up the calling app's package name from
      * [SynthesisRequest.getCallerUid]. Returns null when the UID is
      * shared between multiple apps (PackageManager returns null in that
-     * case) — the router treats null as "skip per-app routing, use the
-     * primary directly".
+     * case): no route then.
      *
      * Wrapped in a try/catch because PackageManager can throw on hostile
      * input; we degrade gracefully rather than crashing the synth worker.

@@ -104,7 +104,10 @@ class LanguageRoute internal constructor(
      * so far, [home] its prior. Always a language: [ctx] when nothing is
      * clear.
      */
-    fun fragmentLanguage(text: String, ctx: String, home: String): String {
+    fun fragmentLanguage(text: String, ctx: String, home: String): String =
+        fragmentLanguage(text, ctx, home) { evidenceWords(text) }
+
+    private fun fragmentLanguage(text: String, ctx: String, home: String, evidence: () -> Words): String {
         val script = detector.script(text) ?: return ctx
         if (script == LangDetector.HAN) {
             // A short kana-free Han run reads as whichever of ja/zh is the
@@ -115,7 +118,7 @@ class LanguageRoute internal constructor(
         if (script != LangDetector.LATIN) return script
         if (text.none(::isLatin)) return ctx // Cyrillic, Greek: no trigram evidence
 
-        val words = evidenceWords(text)
+        val words = evidence()
         if (words.kept.isEmpty()) return ctx // names only: no evidence either way
         val langs = detector.langs
         val ref = if (ctx in langs) ctx else SCORED_STAND_IN[ctx] ?: if (home in langs) home else "en"
@@ -136,8 +139,16 @@ class LanguageRoute internal constructor(
      * [fragmentLanguage]'s own test. Who speaks a request asks it (#319); the
      * reader's per-segment choice doesn't.
      */
-    fun evidenceLetters(text: String, language: String): Int =
-        evidenceWords(text).let { if (language == "de") it.nouns else it.kept }.sumOf { it.length }
+    fun evidenceLetters(text: String, language: String): Int = evidenceWords(text).lettersFor(language)
+
+    /** [utteranceLanguage] and the [evidenceLetters] for it, from one pass over [text]. */
+    fun judge(text: String, prior: String): Judged {
+        val words = evidenceWords(text)
+        val language = fragmentLanguage(text, prior, prior) { words }
+        return Judged(language, words.lettersFor(language))
+    }
+
+    data class Judged(val language: String, val evidenceLetters: Int)
 
     /**
      * Which of [candidates] Latin-letter [text] is most probably in, for text
@@ -172,7 +183,9 @@ class LanguageRoute internal constructor(
         fun next(text: String): String = fragmentLanguage(text, ctx, home).also { ctx = it }
     }
 
-    private class Words(val kept: List<String>, val nouns: List<String>)
+    private class Words(val kept: List<String>, val nouns: List<String>) {
+        fun lettersFor(language: String): Int = (if (language == "de") nouns else kept).sumOf { it.length }
+    }
 
     /**
      * The letter runs of [text] (the words the trigram stage sees): `kept`

@@ -71,13 +71,12 @@ object ReadableText {
     }
 
     /**
-     * Whether [voiceId] reads the letters [text] is mostly written in (kana
-     * and Han count together), or has letters of no script to ask about: who
-     * speaks (#319) is decided before anything is skipped.
+     * Whether [voiceId] reads a text whose letters are mostly [main]
+     * ([mainScripts]; kana and Han count together), or that has letters of no
+     * script to ask about: who speaks (#319) is decided before anything is skipped.
      */
-    fun readsLettersOf(text: String, engineName: String, voiceId: String): Boolean {
+    fun readsLetters(main: Set<UnicodeScript>, engineName: String, voiceId: String): Boolean {
         val scripts = scriptsOf(engineName, voiceId) ?: return true
-        val main = mainScripts(text)
         return main.isEmpty() || main.any { it in scripts }
     }
 
