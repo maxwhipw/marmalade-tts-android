@@ -131,6 +131,35 @@ class LanguageRoute internal constructor(
     }
 
     /**
+     * How many letters of [text] are evidence that it is in [language]: names
+     * and products don't count, and German's capitalised nouns do, as in
+     * [fragmentLanguage]'s own test. Who speaks a request asks it (#319); the
+     * reader's per-segment choice doesn't.
+     */
+    fun evidenceLetters(text: String, language: String): Int =
+        evidenceWords(text).let { if (language == "de") it.nouns else it.kept }.sumOf { it.length }
+
+    /**
+     * Which of [candidates] Latin-letter [text] is most probably in, for text
+     * nothing else settles (#319, Max 2026-12-02); null when it's a tie, as a
+     * lone name or a word or two usually is (the detector's own margins).
+     * A language the table doesn't score (Japanese) is the answer only when
+     * it is the only one: ABC text never goes to a Japanese voice when there's
+     * an English one. Dutch is weighed as its stand-in German, so those two tie.
+     */
+    fun mostProbable(text: String, candidates: Set<String>): String? {
+        val scored = candidates.filter { it in detector.langs || it in SCORED_STAND_IN }
+        if (scored.size < 2) return scored.firstOrNull() ?: candidates.singleOrNull()
+        val words = evidenceWords(text).kept
+        if (words.isEmpty()) return null
+        val costs = costsByLang(words.joinToString(" "))
+        if (costs.nTri < LangDetector.MIN_TRIGRAMS) return null
+        val ranked = scored.map { it to costs.cost(SCORED_STAND_IN[it] ?: it) }.sortedBy { it.second }
+        val margin = (ranked[1].second - ranked[0].second).toDouble() / costs.nTri
+        return ranked[0].first.takeIf { margin >= LangDetector.requiredMargin(costs.nTri) }
+    }
+
+    /**
      * The running language of one utterance read fragment by fragment: each
      * fragment's language becomes the next one's prior. The CLI's form, used
      * only by the eval (LangRouteEvalTest); the Narrator judges each segment
