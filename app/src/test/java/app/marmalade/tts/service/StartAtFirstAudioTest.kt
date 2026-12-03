@@ -54,6 +54,15 @@ class StartAtFirstAudioTest {
         assertFalse(inner.events.last() is FakeSynthesisCallback.Event.Start)
     }
 
+    /** Review L5: the service's own done() after an error isn't a second one for the client. */
+    @Test
+    fun `a done after an error is not passed on twice`() {
+        declare(24_000)
+        callback.error(TextToSpeech.ERROR_NOT_INSTALLED_YET)
+        callback.done()
+        assertEquals(1, inner.events.count { it == FakeSynthesisCallback.Event.Done })
+    }
+
     @Test
     fun `an error after audio is passed on alone`() {
         declare(24_000)

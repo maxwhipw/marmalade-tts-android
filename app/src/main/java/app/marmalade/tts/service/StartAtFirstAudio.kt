@@ -11,7 +11,8 @@ import android.speech.tts.TextToSpeech
  *
  * A request that ends with no audio still closes as the framework expects:
  * [done] starts first, so it is a success with nothing to say; [error] before
- * a start is only recorded there, and its done() tells the client.
+ * a start is only recorded there, and its done() tells the client. A later
+ * [done] then does nothing.
  */
 internal class StartAtFirstAudio(private val inner: SynthesisCallback) : SynthesisCallback {
 
@@ -41,6 +42,7 @@ internal class StartAtFirstAudio(private val inner: SynthesisCallback) : Synthes
     }
 
     override fun done(): Int {
+        if (failed && !started) return TextToSpeech.SUCCESS // error() told the client
         if (!failed) startNow()
         return inner.done()
     }
