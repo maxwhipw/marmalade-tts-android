@@ -205,10 +205,16 @@ class Synthesizer @Inject constructor(
         // same-process; the old in-process path had no cap, so huge pastes
         // travel as a cache file the service consumes (reads + deletes).
         val textFile = if (text.length > LARGE_TEXT_CHARS) {
-            withContext(Dispatchers.IO) {
-                java.io.File(appContext.cacheDir, "speak-$requestId.txt")
-                    .apply { writeText(text) }
+            val file = java.io.File(appContext.cacheDir, "speak-$requestId.txt")
+            try {
+                withContext(Dispatchers.IO) { file.writeText(text) }
+            } catch (e: java.io.IOException) {
+                // Storage full (#318): a failed speak, and the half-written file goes.
+                file.delete()
+                completion.cancel()
+                return@coroutineScope Result.failure(SynthesizerException.SynthesisFailed(e))
             }
+            file
         } else {
             null
         }
