@@ -209,7 +209,8 @@ pack is held back too (#307).
   to make noise out of Hindi, Russian or Japanese letters. Now a voice on the
   phone leaves out letters of a script it doesn't read and speaks the rest;
   when it can read none of a text, or only punctuation is left, it stays
-  quiet and the app is told the speech finished, with no error. Digits of
+  quiet and the app is told the speech finished, with no error. Greek letters
+  used as symbols ("20 μg", "10 kΩ") still reach the voice. Digits of
   other scripts (४२, ٤٢) are read as numbers. The same goes for the reader
   and Speak. Cloud voices, and the Kitten and Kokoro voices a screen-reader
   user keeps, get the whole text as before. Apps are still told that Hindi

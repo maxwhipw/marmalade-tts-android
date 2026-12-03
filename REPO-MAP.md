@@ -2969,14 +2969,27 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   - Each run of letters of another script, marks and joiners with it, is one
     gap that `tidy` closes (empty brackets, doubled commas, 。 and । as ".").
     Text with nothing to skip is untouched. Digits of any script become ASCII
-    *before* the rules (no tokenizer has pieces for the others).
-  - No letter or number left → empty text → `start()` + `done()`, no audio,
-    no error (an `error()` makes TalkBack drop the item's later parts, #295's
-    6a test). So "…", "—" or "★" alone never reach a model; a lone symbol an
-    engine has a word for ("%", "+") does, as before. A word only a rule
-    wrote ("&" → "and" between two skipped words) doesn't count.
+    *before* the rules (no tokenizer has pieces for the others), with Arabic's
+    decimal, thousands and percent signs.
+  - **A skip must not change the meaning.** Greek letters used as symbols stay,
+    as before #295 ("20 μg" without μ is a million times the dose):
+    `greekSymbols` keeps runs of up to 3 letters in text the voice otherwise
+    reads, except the short words of a Greek phrase with a longer word. `tidy`
+    keeps a number's sign and point, drops the hyphen in "Союз-10" (it would be
+    minus ten), and puts a comma between two numbers a gap separated ("10 500"
+    is one number in French). No μ → µ mapping: English's tokenizer has a piece
+    for μ U+03BC, none for µ U+00B5 or Ω, and the other tokenizers for neither.
+    Still lost: a number's multiplier or unit written as a word or character of
+    another script ("10万" → "10", "5 млн" → "5").
+  - No letter or number left after skipping → empty text → `start()` +
+    `done()`, no audio, no error (an `error()` makes TalkBack drop the item's
+    later parts, #295's 6a test). With nothing skipped, only text that is all
+    punctuation with no spoken value (`SILENT`: "…", "—", "?!") is silenced;
+    every other symbol goes to the engine as before. A word only a rule wrote
+    ("&" → "and" between two skipped words) doesn't count, nor does markup.
   - A voice that can't speak here (`emptyVoiceOf`) never turns text into
-    silence: its engine still fails, so the offline fallback gets its turn.
+    silence: its engine still fails, so the offline fallback gets its turn. In
+    the app `SegmentRenderer` still fails on an engine that isn't downloaded.
   - Nothing maps back to the source text: system TTS sends no `rangeStart`,
     and the reader highlights whole blocks by index, so a skipped run can't
     shift a highlight. If word ranges are ever added, they need an offset map
