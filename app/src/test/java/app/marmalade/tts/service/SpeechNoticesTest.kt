@@ -483,6 +483,7 @@ class SpeechNoticesTest {
 
     @Test
     fun `unread text - a download offer opens Engines on that engine, and goes once it is installed`() {
+        // PENDING: whether fresh installs get the offer is Max's answer, to be settled before the 1.4.0 release.
         assertTrue(SpeechNotices.OFFER_DOWNLOAD_ON_FRESH_INSTALLS)
         assertTrue(SpeechNotices.onSpeechAttempt(context, unread = unread(japaneseText)))
         val notice = unreadNotice()
@@ -522,7 +523,9 @@ class SpeechNoticesTest {
     @Test
     fun `unread text - nothing with notifications off, and the six hours aren't used up`() {
         shadowOf(manager).setNotificationsEnabled(false)
-        assertFalse(SpeechNotices.onSpeechAttempt(context, unread = unread(hindiText)))
+        // Nor does each such text redo the notice's work (the voice list among it).
+        val text = SpeechNotices.UnreadText(hindiText) { error("asked for the installed voices") }
+        assertFalse(SpeechNotices.onSpeechAttempt(context, unread = text))
         shadowOf(manager).setNotificationsEnabled(true)
         assertTrue(SpeechNotices.onSpeechAttempt(context, unread = unread(hindiText)))
     }

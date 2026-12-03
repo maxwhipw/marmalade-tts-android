@@ -252,7 +252,9 @@ object SpeechNotices {
         // intro is due.
         val fellBackDue = fellBack != null && silentDue(context.filesDir, FELL_BACK_FILE, nowMs)
         if (!introPending && unread == null && fellBack != null && !fellBackDue) return false
-        val unreadDue = unread != null && silentDue(context.filesDir, UNREAD_FILE, nowMs)
+        // With notifications off the time is never stored, so it stays due: one cheap check instead of all the work below.
+        val unreadDue = unread != null && silentDue(context.filesDir, UNREAD_FILE, nowMs) &&
+            NotificationManagerCompat.from(context).areNotificationsEnabled()
         if (!introPending && unread != null && emptyAlias == null && !unreadDue) return false
         val screenReaderOn = ScreenReaderGrace.screenReaderOn(context)
         if (introPending && screenReaderOn) return false
@@ -441,7 +443,6 @@ object SpeechNotices {
      * for ever.
      */
     private fun postUnread(context: Context, about: UnreadAbout, nowMs: Long): Boolean {
-        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
         if (runCatching { File(context.filesDir, UNREAD_FILE).writeText(nowMs.toString()) }.isFailure) return false
         val locale = context.resources.configuration.locales[0] ?: Locale.getDefault()
         fun name(language: String) = Locale.forLanguageTag(language).getDisplayLanguage(locale)
