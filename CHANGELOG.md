@@ -436,8 +436,6 @@ pack is held back too (#307).
   test build speaks with its engine's default voice.
 
 ### Fixed
-- **Text with a very long run of spaces no longer stalls before it's read**
-  (#318).
 - **A very long paste with the phone's storage full no longer crashes Speak**
   (#318); it shows an error instead.
 - **An uninstalled app can be unticked in an alias's app list** (#318). The
