@@ -4268,6 +4268,12 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   only fire when an alias is active. `SpeakViewModel` auto-applies
   the primary alias on init (v0.1.18) so effects fire on first
   Speak without needing the user to tap the alias chip manually.
+- **A refused Save scrolls to its error and says it (#318):**
+  `ui/components/RefusedSave.kt`, used by the alias and effect editors, which
+  count refusals (`save()` returns false). It announces instead of using a live
+  region, which stays silent when the text doesn't change (the same mistake
+  twice, or the alias name's help line that only turns red). Call it inside
+  the sheet's content, so it speaks from the sheet's window.
 - **A dirty alias editor asks before closing (#131), and material3 1.3.1's
   sheet only half helps.** Swipe and scrim tap consult the sheet state's
   `confirmValueChange` (veto = the sheet springs back), but Back doesn't: the

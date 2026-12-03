@@ -63,6 +63,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -107,6 +108,7 @@ import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VoicePath
 import app.marmalade.tts.ui.components.MarmaladeCard
 import app.marmalade.tts.ui.components.MarmaladeSheet
+import app.marmalade.tts.ui.components.RefusedSaveEffect
 import app.marmalade.tts.ui.components.SpeedSlider
 import app.marmalade.tts.ui.components.SteppedSliderTrack
 import app.marmalade.tts.ui.components.languageName
@@ -417,7 +419,7 @@ fun AliasScreen(
             onDelete = {
                 pendingDelete = aliases.firstOrNull { it.id == editorState.editingId }
             },
-            onSave = { viewModel.save() },
+            onSave = viewModel::save,
             hasUnsavedEdits = viewModel::hasUnsavedEdits,
             onDismiss = viewModel::dismissEditor,
         )
@@ -886,7 +888,8 @@ private fun AliasEditorSheet(
     onSentencePauseChange: (SentencePause) -> Unit,
     onEffectChange: (String?) -> Unit,
     onDelete: () -> Unit,
-    onSave: () -> Unit,
+    /** False when the save was refused ([EditorState.error]). */
+    onSave: () -> Boolean,
     hasUnsavedEdits: () -> Boolean,
     onDismiss: () -> Unit,
 ) {
@@ -918,9 +921,12 @@ private fun AliasEditorSheet(
                 }
             }
         }
+        var refusedSaves by remember { mutableIntStateOf(0) }
+        val formScroll = rememberScrollState()
+        RefusedSaveEffect(refusedSaves, formScroll, errorTextFor(state.error))
         Column(
             modifier = Modifier
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(formScroll)
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1067,7 +1073,7 @@ private fun AliasEditorSheet(
                     ) { Text(stringResource(R.string.alias_delete)) }
                 }
                 Spacer(Modifier.weight(1f))
-                Button(onClick = onSave) { Text(stringResource(R.string.alias_save)) }
+                Button(onClick = { if (!onSave()) refusedSaves++ }) { Text(stringResource(R.string.alias_save)) }
             }
         }
     }
