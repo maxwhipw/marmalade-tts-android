@@ -529,4 +529,50 @@ class SpeechNoticesTest {
         shadowOf(manager).setNotificationsEnabled(true)
         assertTrue(SpeechNotices.onSpeechAttempt(context, unread = unread(hindiText)))
     }
+
+    // -- only the "Voice setup" channel turned off (#318) ---------------------
+
+    /** The user turned the channel's notifications off (or back on) in Android's settings. */
+    private fun channel(on: Boolean) {
+        FirstVoiceNotification.ensureChannel(context)
+        manager.getNotificationChannel(FirstVoiceNotification.CHANNEL_ID).importance =
+            if (on) NotificationManager.IMPORTANCE_DEFAULT else NotificationManager.IMPORTANCE_NONE
+    }
+
+    @Test
+    fun `channel off - a screen-reader user isn't recorded as told`() {
+        screenReader(true)
+        channel(on = false)
+        assertFalse(SpeechNotices.onSpeechAttempt(context, priya))
+        assertFalse(java.io.File(files, SpeechNotices.TOLD_FILE).exists())
+        channel(on = true)
+        assertTrue(SpeechNotices.onSpeechAttempt(context, priya))
+    }
+
+    @Test
+    fun `channel off - neither silent notice uses up its six hours`() {
+        val fellBack = SpeechNotices.FellBack(priya, "Alba")
+        channel(on = false)
+        assertFalse(SpeechNotices.onSpeechAttempt(context, fellBack = fellBack))
+        assertFalse(java.io.File(files, SpeechNotices.FELL_BACK_FILE).exists())
+        assertFalse(SpeechNotices.onSpeechAttempt(context, unread = unread(hindiText)))
+        assertFalse(java.io.File(files, SpeechNotices.UNREAD_FILE).exists())
+        channel(on = true)
+        assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = fellBack))
+        assertTrue(SpeechNotices.onSpeechAttempt(context, unread = unread(hindiText)))
+    }
+
+    @Test
+    fun `channel off - the upgrade and engine-missing notices don't count as shown`() {
+        FirstVoiceNotification.resetRateLimit()
+        channel(on = false)
+        introDue()
+        assertFalse(SpeechNotices.onSpeechAttempt(context))
+        AppUpgrade.clearIntro(files)
+        assertFalse(FirstVoiceNotification.engineMissingFor(context, "deu", { false }, nowMs = 0) { true })
+        channel(on = true)
+        // Its six hours weren't used up.
+        assertTrue(FirstVoiceNotification.engineMissingFor(context, "deu", { false }, nowMs = 1) { true })
+        FirstVoiceNotification.resetRateLimit()
+    }
 }

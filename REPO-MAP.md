@@ -888,7 +888,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     exploration, or an enabled `FEEDBACK_SPOKEN` accessibility service),
     the grace period's own test.
   - **Channel**: all use `first_voice` ("Voice setup"),
-    `IMPORTANCE_DEFAULT`: sound and a status-bar icon, no heads-up. Android
+    `IMPORTANCE_DEFAULT`: sound and a status-bar icon, no heads-up.
+    `FirstVoiceNotification.canShow` is the one check before any of them:
+    notifications on for the app *and* that channel. With either off,
+    nothing posts and nothing is recorded as shown: no six-hour time, no
+    "told" line, no `lastMissing` (#318; `notify` to a blocked channel
+    "succeeds"). Android
     can't raise an existing channel's importance, so heads-up would need a
     new channel id; not done.
 
