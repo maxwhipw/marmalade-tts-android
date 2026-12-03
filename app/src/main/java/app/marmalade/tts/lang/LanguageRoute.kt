@@ -32,10 +32,10 @@ import javax.inject.Singleton
  *   English, except under Dutch, a Latin-script language the table lacks
  *   (the CLI's table has no nl either): it is weighed against German, its
  *   nearest scored language ([SCORED_STAND_IN]), and stays Dutch unless
- *   clearly in another language, so Dutch text never reads as German or
- *   English while an English article still switches. Text in a script the
- *   table has no trigrams for (Cyrillic, Greek) is no evidence and keeps the
- *   context.
+ *   clearly in another language: never German, but some Dutch does switch
+ *   away (2 to 5% of sentences, #319's measurement; #100 is the fix). An
+ *   English article switches. Text in a script the table has no trigrams for
+ *   (Cyrillic, Greek) is no evidence and keeps the context.
  * - **names**: capitalised words that don't start a sentence, and words with
  *   inner capitals (MiMo, iPhone, NASA), are names or products and carry no
  *   evidence. Neither does a fragment made only of them.
@@ -266,8 +266,9 @@ class LanguageRoute internal constructor(
         /**
          * A Latin-script language the trigram table lacks → the scored
          * language Latin text under it is weighed against (#311 M1). Dutch
-         * text scores closest to German, so a switch away needs text clearly
-         * in a third language (an English article does; Dutch never does).
+         * text mostly scores closest to German, so a switch away needs text clearly
+         * in a third language: an English article is, and so, wrongly, are 2 to
+         * 5% of Dutch sentences (#319; #100 is the fix).
          */
         private val SCORED_STAND_IN = mapOf("nl" to "de")
         private val WORD = Regex("\\p{L}+")

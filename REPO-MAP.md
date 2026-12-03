@@ -3028,8 +3028,8 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   Dutch voice or locale is a Dutch prior. Neither table has nl trigrams, so
   Latin text under a Dutch prior is weighed against German
   (`SCORED_STAND_IN`, nl → de) and stays Dutch unless clearly a third
-  language (an English article switches; Dutch, which scores as German,
-  never does; German text stays Dutch too). The CLI routes nl as English.
+  language (an English article switches, and so, wrongly, do 2 to 5% of
+  Dutch sentences, #319; German text stays Dutch too). The CLI routes nl as English.
 - Per utterance on system TTS (the CLI's one-shot form). In the Narrator,
   `NarratorResolver` decides the whole text's language once (the article
   sample, or a one-shot's text) into `ResolvedVoice.textLanguage`, and each
