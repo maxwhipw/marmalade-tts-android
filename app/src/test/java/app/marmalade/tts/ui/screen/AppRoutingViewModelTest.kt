@@ -109,6 +109,40 @@ class AppRoutingViewModelTest {
         assertEquals(emptyList<String>(), dao.getAll().first().map { it.packageName })
     }
 
+    // -- The sheet's rows -----------------------------------------------------
+
+    /** #318: a route to an app since uninstalled had no row, so it couldn't be removed. */
+    @Test
+    fun theSheetListsARoutedAppThatIsNoLongerInstalled() = runTest {
+        val dao = FakeAppAliasMappingDao(
+            listOf(
+                mapping("com.gone", "narrator").copy(displayName = "Gone Reader"),
+                mapping("com.gone.nameless", "narrator").copy(displayName = null),
+                // Another alias's: that alias's sheet lists it.
+                mapping("com.gone.elsewhere", "quick read"),
+            ),
+        )
+        val vm = newViewModel(dao = dao, roster = listOf(installed("com.maps", "Maps")))
+        vm.mappings.first { it.isNotEmpty() }
+        vm.openSheet("narrator", "narrator")
+
+        fun rows(query: String = "") =
+            routingRows(vm.installedApps.value, vm.mappings.value, vm.sheetState.value.routedOnOpen, query)
+                .map { it.packageName to it.displayName }
+
+        assertEquals(
+            listOf("com.gone.nameless" to "com.gone.nameless", "com.gone" to "Gone Reader", "com.maps" to "Maps"),
+            rows(),
+        )
+        assertEquals(listOf("com.gone" to "Gone Reader"), rows("gone r"))
+
+        vm.toggle("com.gone")
+        // Its row stays until the sheet closes, so the tick can go back.
+        assertTrue("com.gone" in rows().map { it.first })
+        vm.saveRouting()
+        assertEquals(listOf("com.gone"), dao.deleted)
+    }
+
     // -- Saving ---------------------------------------------------------------
 
     @Test

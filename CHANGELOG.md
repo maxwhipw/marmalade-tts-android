@@ -440,6 +440,8 @@ pack is held back too (#307).
   (#318).
 - **A very long paste with the phone's storage full no longer crashes Speak**
   (#318); it shows an error instead.
+- **An uninstalled app can be unticked in an alias's app list** (#318). The
+  alias still counted it, but the list didn't show it.
 - **The licence line of the Pocket languages from Kyutai** (German, French,
   Spanish, Portuguese, Italian, Dutch) said their voices are "CC0 / CC-BY-4.0",
   English's line; every one of their voices is CC0, and now it says so (#301).

@@ -78,6 +78,32 @@ import app.marmalade.tts.ui.theme.depth
 // -----------------------------------------------------------------------------
 
 /**
+ * The sheet's rows: the roster, plus the apps in [routed] (routed to this
+ * alias when the sheet opened) that are no longer in it, uninstalled say,
+ * under the name saved with the route, so the route can be unticked (#318).
+ * The routed ones come first; [query] filters by name or package.
+ */
+internal fun routingRows(
+    installedApps: List<InstalledApp>,
+    mappings: List<AppAliasMapping>,
+    routed: Set<String>,
+    query: String,
+): List<InstalledApp> {
+    val wanted = query.trim().lowercase()
+    val listed = installedApps.mapTo(HashSet()) { it.packageName }
+    val gone = mappings
+        .filter { it.packageName in routed && it.packageName !in listed }
+        .map { InstalledApp(it.packageName, it.displayName ?: it.packageName, icon = null) }
+    return (installedApps + gone)
+        .filter { app ->
+            wanted.isEmpty() ||
+                app.displayName.lowercase().contains(wanted) ||
+                app.packageName.lowercase().contains(wanted)
+        }
+        .sortedWith(compareByDescending<InstalledApp> { it.packageName in routed }.thenBy { it.displayName.lowercase() })
+}
+
+/**
  * Bottom sheet listing every launchable app with a tick for "uses this alias".
  *
  * Ticked rows float to the top so the alias's current routing is visible
@@ -110,15 +136,8 @@ fun AppRoutingSheet(
     // ticked it, out from under the finger that just tapped it.
     val initiallyRouted = remember(state.aliasId) { state.selected }
 
-    val visible = remember(installedApps, state.query, initiallyRouted) {
-        val query = state.query.trim().lowercase()
-        installedApps
-            .filter { app ->
-                query.isEmpty() ||
-                    app.displayName.lowercase().contains(query) ||
-                    app.packageName.lowercase().contains(query)
-            }
-            .sortedByDescending { it.packageName in initiallyRouted }
+    val visible = remember(installedApps, mappings, state.query, initiallyRouted) {
+        routingRows(installedApps, mappings, initiallyRouted, state.query)
     }
 
     MarmaladeSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
