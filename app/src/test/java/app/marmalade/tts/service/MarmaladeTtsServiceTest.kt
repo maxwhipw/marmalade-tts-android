@@ -297,7 +297,6 @@ class MarmaladeTtsServiceTest {
     private object EmptyMappingDao : app.marmalade.tts.data.db.AppAliasMappingDao {
         override fun getAll(): kotlinx.coroutines.flow.Flow<List<app.marmalade.tts.data.db.AppAliasMapping>> =
             kotlinx.coroutines.flow.flowOf(emptyList())
-        override suspend fun findByPackage(packageName: String) = null
         override suspend fun upsert(mapping: app.marmalade.tts.data.db.AppAliasMapping) = Unit
         override suspend fun delete(packageName: String) = Unit
         override suspend fun releaseAppsRoutedTo(aliasName: String) = Unit
@@ -721,7 +720,6 @@ class MarmaladeTtsServiceTest {
         val mapping = app.marmalade.tts.data.db.AppAliasMapping(CALLER, perApp.id, null, 0L)
         val mappingDao = object : app.marmalade.tts.data.db.AppAliasMappingDao {
             override fun getAll() = kotlinx.coroutines.flow.flowOf(listOf(mapping))
-            override suspend fun findByPackage(packageName: String) = mapping.takeIf { packageName == CALLER }
             override suspend fun upsert(mapping: app.marmalade.tts.data.db.AppAliasMapping) = Unit
             override suspend fun delete(packageName: String) = Unit
             override suspend fun releaseAppsRoutedTo(aliasName: String) = Unit

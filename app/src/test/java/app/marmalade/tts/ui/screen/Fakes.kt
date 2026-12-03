@@ -487,8 +487,6 @@ internal class FakeAppAliasMappingDao(
     var orphanSweeps = 0
 
     override fun getAll() = state
-    override suspend fun findByPackage(packageName: String): AppAliasMapping? =
-        state.value.firstOrNull { it.packageName == packageName }
 
     override suspend fun upsert(mapping: AppAliasMapping) {
         upserted += mapping
