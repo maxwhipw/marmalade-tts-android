@@ -570,18 +570,28 @@ class MarmaladeTtsService : TextToSpeechService() {
     private fun liveVoiceName(voiceName: String): String = liveVoiceId(voiceName, filesDir)
 
     /**
-     * The cloud voices [onGetDefaultVoiceNameFor] has named, for this process:
-     * a request carrying one is an echo, never an app's pick (#325 review M1,
-     * [SpeakerResolver]'s row 2).
+     * The cloud voices [onGetDefaultVoiceNameFor] has ever named: a request
+     * carrying one is an echo, never an app's pick (#325 review M1,
+     * [SpeakerResolver]'s row 2). Read from [SettingsRepository.cloudDefaultVoices]
+     * on first use and written back as it grows, so it outlives the process
+     * (review N1): a client may keep the name across our process's death.
      */
-    private val cloudDefaults: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    private val cloudDefaults: MutableSet<String> by lazy {
+        java.util.concurrent.ConcurrentHashMap.newKeySet<String>().apply {
+            addAll(runCatching { runBlocking { settings.cloudDefaultVoices.first() } }.getOrDefault(emptySet()))
+        }
+    }
 
     public override fun onGetDefaultVoiceNameFor(
         lang: String?,
         country: String?,
         variant: String?,
-    ): String = defaultVoiceNameFor(lang, country, variant).also {
-        if (it.startsWith(CloudApiVoiceCatalog.ENGINE + ":")) cloudDefaults += it
+    ): String = defaultVoiceNameFor(lang, country, variant).also { name ->
+        if (name.startsWith(CloudApiVoiceCatalog.ENGINE + ":") && cloudDefaults.add(name)) {
+            // Written before the client can stamp it into a request.
+            runCatching { runBlocking { settings.addCloudDefaultVoice(name) } }
+                .onFailure { Log.w(TAG, "couldn't keep the cloud default $name", it) }
+        }
     }
 
     private fun defaultVoiceNameFor(lang: String?, country: String?, variant: String?): String {
@@ -618,7 +628,12 @@ class MarmaladeTtsService : TextToSpeechService() {
         // available with no English voice installed; a cloud main alias only
         // as the language's own primary.
         val main = primaries.main?.takeIf { !PrimaryAliases.isCloud(it) || it.id == primary?.id }
-        return englishDefaultVoiceId(primaryVoice, country, offered) ?: named(main).orEmpty()
+        return englishDefaultVoiceId(primaryVoice, country, offered) ?: named(main)
+            // Before naming nothing (setLanguage would then fail), the phone
+            // language's primary, a cloud one too (review N2): its name is an
+            // echo ([cloudDefaults]), so rows 3 to 6 still decide who speaks.
+            ?: named(primaries.byLanguage[primaries.home])
+            ?: ""
     }
 
     // Widened to public so MarmaladeTtsServiceTest can exercise the

@@ -131,6 +131,17 @@ class SettingsRepositoryTest {
         assertEquals(setOf("en=nova", "#one-language"), store.data.first()[stringSetPreferencesKey("primary_alias_ids")])
     }
 
+    /** #325 review N1: the cloud voices named as a default are kept on disk, so they outlive the process. */
+    @Test
+    fun cloudDefaultVoices_areKept() = runTest {
+        val store = newDataStore()
+        val repo = SettingsRepository(store)
+        assertEquals(emptySet<String>(), repo.cloudDefaultVoices.first())
+        repo.addCloudDefaultVoice("cloud-api-v1:openai:gpt-4o-mini-tts:nova")
+        repo.addCloudDefaultVoice("cloud-api-v1:openai:gpt-4o-mini-tts:nova")
+        assertEquals(setOf("cloud-api-v1:openai:gpt-4o-mini-tts:nova"), SettingsRepository(store).cloudDefaultVoices.first())
+    }
+
     /** [PrimaryAliasRepository.settle] asks for "Languages you speak" inside its edit, on a store nothing has read yet. */
     @Test
     fun updatePrimaryPointers_canReadTheSameStore() = runTest {

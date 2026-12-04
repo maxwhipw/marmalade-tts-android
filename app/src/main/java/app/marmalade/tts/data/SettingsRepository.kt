@@ -153,6 +153,19 @@ open class SettingsRepository internal constructor(
         }
     }
 
+    /**
+     * The cloud voices system TTS has named as a default (#325 review N1): a
+     * request carrying one is an echo, never an app's pick. Kept on disk,
+     * because a client keeps the name it was given across the service
+     * process's death. Only grows, by a voice id at a time.
+     */
+    open val cloudDefaultVoices: Flow<Set<String>> = dataStore.data.map { it[KEY_CLOUD_DEFAULT_VOICES].orEmpty() }
+
+    /** Add [voiceId] to [cloudDefaultVoices]. */
+    open suspend fun addCloudDefaultVoice(voiceId: String) {
+        dataStore.edit { it[KEY_CLOUD_DEFAULT_VOICES] = it[KEY_CLOUD_DEFAULT_VOICES].orEmpty() + voiceId }
+    }
+
     private fun pointersIn(prefs: Preferences): PrimaryPointers {
         val stored = prefs[KEY_PRIMARY_ALIAS_IDS]
         // An early 1.4.0 build's "<language>=!" (a cloud primary turned off) is
@@ -856,6 +869,7 @@ open class SettingsRepository internal constructor(
 
         // One primary alias per language (#319), as "<language>=<alias id>".
         private val KEY_PRIMARY_ALIAS_IDS = stringSetPreferencesKey("primary_alias_ids")
+        private val KEY_CLOUD_DEFAULT_VOICES = stringSetPreferencesKey("cloud_default_voices")
 
         /** In place of an alias id in it, from early 1.4.0 builds: the user turned that language's cloud primary off. Read as no pointer. */
         private const val OLD_TURNED_OFF = "!"

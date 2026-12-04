@@ -3435,6 +3435,57 @@ class MarmaladeTtsServiceTest {
         assertEquals(2, cloud.calls)
     }
 
+    /**
+     * #325 review N1: a cloud default named before the service process died
+     * (kept on disk) is still an echo: a client that reconnects may keep
+     * its old voice name. No on-device voice here, so it's quiet.
+     */
+    @Test
+    fun cloudNeverFallsBack_aCloudDefaultNamedBeforeTheProcessDiedIsStillAnEcho() {
+        uninstallEverything()
+        val cloud = installCloudVoices("af_heart")
+        val heart = "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:af_heart"
+        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = heart, phonemizationLanguage = "en")
+        fakeSettings.setPrimaries(emptyMap())
+        fakeSettings.cloudDefaults.value = setOf(heart) // written by the process before
+        cloud.nextPcm = ShortArray(1024) { 1 }
+        assertSilentSuccess(speak(newRequestWithVoice("hello there, the weather is nice today and we are going out", heart)))
+        assertEquals(0, cloud.calls)
+    }
+
+    /** #325 review N1: what the default answer names is written down. */
+    @Test
+    fun aCloudDefaultIsWrittenDown() {
+        uninstallEverything()
+        installCloudVoices("af_heart")
+        val heart = "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:af_heart"
+        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = heart, phonemizationLanguage = "en")
+        fakeSettings.setPrimaries(mapOf("en" to "id-test"))
+        assertEquals(heart, service.onGetDefaultVoiceNameFor("eng", "USA", ""))
+        assertEquals(setOf(heart), fakeSettings.cloudDefaults.value)
+    }
+
+    /**
+     * #325 review N2: before answering "", the default names the phone
+     * language's primary, a cloud one too. Its name is then an echo: French
+     * text, which nobody here is primary for, never reaches it.
+     */
+    @Test
+    fun defaultVoiceName_lastNamesThePhoneLanguagesPrimary_asAnEcho() {
+        uninstallEverything()
+        val cloud = FakeCloudEngine()
+        register(cloud)
+        val heart = VoiceMeta("${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:af_heart", CloudApiVoiceCatalog.ENGINE, "af_heart", "en-US", 24_000, null)
+        setField(service, "voiceDao", FakeVoiceMetaDao(listOf(heart, cloudFrench) + PocketVoiceCatalog.voices + VitsVoiceCatalog.voices))
+        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = heart.id, phonemizationLanguage = "en")
+        fakeSettings.setPrimaries(mapOf("en" to "id-test"))
+        val name = service.onGetDefaultVoiceNameFor("fra", "FRA", "")
+        assertEquals(heart.id, name)
+        cloud.nextPcm = ShortArray(1024) { 1 }
+        assertSilentSuccess(speak(newRequestWithVoice(frenchText, name).also { setLanguage(it, "fra", "FRA") }))
+        assertEquals(0, cloud.calls)
+    }
+
     /** #302C's stand-in that could read nothing spoke for nobody: no "is speaking for", and its six hours aren't used up. */
     @Test
     fun unreadText_aStandInThatReadsNothingIsntSpeakingForAnyone() {
@@ -3784,6 +3835,13 @@ internal class FakePreprocessSettings(
         rulesByEngine[engineName]?.let { MutableStateFlow(it) } ?: rules
     override suspend fun setEnabledRules(engineName: String, rules: Set<String>) {
         this.rules.value = rules
+    }
+
+    /** The cloud default names on "disk" (#325 review N1). */
+    val cloudDefaults = MutableStateFlow(emptySet<String>())
+    override val cloudDefaultVoices: Flow<Set<String>> = cloudDefaults
+    override suspend fun addCloudDefaultVoice(voiceId: String) {
+        cloudDefaults.value = cloudDefaults.value + voiceId
     }
 
     // In memory: the parent's flow is on the no-op DataStore, which never emits.
