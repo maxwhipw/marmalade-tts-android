@@ -2703,16 +2703,22 @@ class MarmaladeTtsServiceTest {
         assertTrue(audioBytes(speak(SynthesisRequest("hello again", Bundle()))) > 0)
     }
 
-    /** Review H1: nothing picked, and text in a language no voice here speaks: an on-device voice speaks, as on main. */
+    /**
+     * Review H1: nothing picked, and the cloud primary's text in a language no
+     * voice here speaks: an on-device voice speaks, as on main. The cloud
+     * alias is Spanish's primary: Max's ruling of 2026-12-03 21:53 (#325)
+     * keeps text of a language it isn't primary for away from it.
+     */
     @Test
     fun cloudFailure_onAutomatic_inALanguageNoVoiceSpeaks_anOnDeviceAliasSpeaks() {
         val cloud = installCloudVoices("bf_alice")
         val alloy = cloudAlice.copy(id = "${CloudApiVoiceCatalog.ENGINE}:openai:gpt-4o-mini-tts:alloy")
         installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = alloy.id, phonemizationLanguage = null, others = listOf(pocketFallback))
-        fakeSettings.setPrimaries(mapOf("en" to "id-test"))
+        fakeSettings.setPrimaries(mapOf("en" to "id-test", "es" to "id-test"))
         cloud.synthesizeException = java.net.UnknownHostException("api.example")
         fakeEngine.nextPcm = ShortArray(1024) { 0 }
         assertTrue(audioBytes(speak(SynthesisRequest(spanishText, Bundle()))) > 0)
+        assertEquals(1, cloud.calls)
         assertEquals(englishDefault, fakeEngine.calls.single().second)
         assertEquals(emptyList<String>(), shade())
     }
@@ -2724,10 +2730,12 @@ class MarmaladeTtsServiceTest {
         val cloud = installCloudVoices("bf_alice")
         val alloy = cloudAlice.copy(id = "${CloudApiVoiceCatalog.ENGINE}:openai:gpt-4o-mini-tts:alloy")
         installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = alloy.id, phonemizationLanguage = null, others = listOf(pocketFallback))
-        fakeSettings.setPrimaries(mapOf("en" to "id-test"))
+        // Spanish's primary too: see the test above (#325).
+        fakeSettings.setPrimaries(mapOf("en" to "id-test", "es" to "id-test"))
         cloud.synthesizeException = app.marmalade.tts.engine.api.CloudHttpException(500)
         fakeEngine.nextPcm = ShortArray(1024) { 0 }
         assertTrue(audioBytes(speak(SynthesisRequest(spanishText, Bundle()))) > 0)
+        assertEquals(1, cloud.calls)
         assertEquals(englishDefault, fakeEngine.calls.single().second)
         assertEquals(listOf("offline is speaking for primary"), shade())
         assertNull(org.robolectric.Shadows.shadowOf(ctx.getSystemService(android.app.NotificationManager::class.java)).allNotifications.single().sound)
@@ -3310,12 +3318,18 @@ class MarmaladeTtsServiceTest {
         assertEquals(1, fakeEngine.calls.size)
     }
 
-    /** A cloud voice gets all of it; the offline fallback that then speaks, only what it reads. */
+    /**
+     * A cloud voice gets all of its language's text; the offline fallback that
+     * then speaks, only what it reads. Changed by Max's ruling of 2026-12-03
+     * 21:53 (#325), "cloud voices aren't used as fallbacks": Devanagari text,
+     * in no language the cloud voice is primary for, went to it until then.
+     */
     @Test
     fun unreadText_theFilterIsTheOneOfTheVoiceThatFinallySpeaks_cloudToOfflineFallback() {
         val cloud = installCloudPrimaryWithPocketFallback()
         cloud.nextPcm = ShortArray(1024) { 1 }
-        assertTrue(audioBytes(speak(SynthesisRequest(devanagari, Bundle()))) > 0)
+        assertTrue(audioBytes(speak(SynthesisRequest("Play 東京 for me.", Bundle()))) > 0)
+        assertEquals(1, cloud.calls)
         assertEquals(emptyList<String>(), shade())
 
         cloud.synthesizeException = java.io.IOException("offline")
@@ -3326,6 +3340,47 @@ class MarmaladeTtsServiceTest {
         assertSilentSuccess(speak(SynthesisRequest(devanagari, Bundle())))
         assertEquals(1, fakeEngine.calls.size)
         assertEquals(listOf(unreadTitle), shade())
+    }
+
+    /**
+     * #325 (Max 2026-12-03 21:53): Japanese turned off on the cloud primary of
+     * English, no Japanese voice. The text never reaches the provider: the
+     * offline alias can't read it, so it's quiet with #295's notice.
+     */
+    @Test
+    fun cloudNeverFallsBack_aLanguageTheCloudPrimaryIsntPrimaryFor_isQuietWithTheNotice() {
+        val cloud = installCloudVoices("bf_alice")
+        val alloy = "${CloudApiVoiceCatalog.ENGINE}:openai:gpt-4o-mini-tts:alloy"
+        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = alloy, phonemizationLanguage = null, fallbackTo = pocketFallback)
+        fakeSettings.setPrimaries(mapOf("en" to "id-test"))
+        cloud.nextPcm = ShortArray(1024) { 1 }
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        for (text in listOf("今日はとても天気がいいです", "Сегодня очень хорошая погода", devanagari)) {
+            assertSilentSuccess(speak(SynthesisRequest(text, Bundle()).also { setLanguage(it, "jpn", "") }))
+        }
+        assertEquals(0, cloud.calls)
+        assertTrue(fakeEngine.calls.isEmpty())
+        assertEquals(listOf(unreadTitle), shade())
+        // English is still its.
+        assertTrue(audioBytes(speak(SynthesisRequest("hello there, how are you today", Bundle()))) > 0)
+        assertEquals(1, cloud.calls)
+    }
+
+    /** #325: only cloud aliases and no on-device voice: text in a language they aren't primary for is quiet, with the notice. */
+    @Test
+    fun cloudNeverFallsBack_noOnDeviceVoiceAtAll_isQuietWithTheNotice() {
+        uninstallEverything()
+        val cloud = installCloudVoices("bf_alice")
+        val alloy = "${CloudApiVoiceCatalog.ENGINE}:openai:gpt-4o-mini-tts:alloy"
+        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = alloy, phonemizationLanguage = null)
+        fakeSettings.setPrimaries(mapOf("de" to "id-test"))
+        cloud.nextPcm = ShortArray(1024) { 1 }
+        assertSilentSuccess(speak(SynthesisRequest("hello there, the weather is nice today and we are going out", Bundle())))
+        assertEquals(0, cloud.calls)
+        assertEquals(listOf(unreadTitle), shade())
+        // German is its.
+        assertTrue(audioBytes(speak(SynthesisRequest("das Wetter ist heute sehr schön und wir gehen in den Park", Bundle()))) > 0)
+        assertEquals(1, cloud.calls)
     }
 
     /** #302C's stand-in that could read nothing spoke for nobody: no "is speaking for", and its six hours aren't used up. */

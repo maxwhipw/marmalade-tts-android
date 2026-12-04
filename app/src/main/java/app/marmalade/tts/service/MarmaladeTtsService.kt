@@ -621,6 +621,15 @@ class MarmaladeTtsService : TextToSpeechService() {
 
         // Who speaks: [SpeakerResolver].
         val params = resolveSpeaker(request)
+        if (params.nobody) {
+            // Nobody may read it (#325): quiet and no error, as for text no
+            // voice reads (#295), with its notice when the text has letters.
+            Log.i(TAG, "onSynthesizeText: nobody on the phone may read it chars=${rawText.length}")
+            clientCallback.start(NOBODY_SAMPLE_RATE, AudioFormat.ENCODING_PCM_16BIT, 1)
+            clientCallback.done()
+            if (rawText.any(Char::isLetter)) speechNotices(null, voiceInstalled = true, fellBack = null, unread = rawText)
+            return
+        }
         val voiceId = params.voiceId
         val engineName = engineNameFor(voiceId)
         val activeSampleRate = sampleRateFor(voiceId, engineName)
@@ -1042,6 +1051,8 @@ class MarmaladeTtsService : TextToSpeechService() {
         val emptyAlias: VoiceAlias? = null,
         /** A stand-in speaks for an alias with no voice ([SpeakerChoice.standsFor]): the silent notice names both (#302C). */
         val fellBack: SpeechNotices.FellBack? = null,
+        /** [Speaker.Nobody]: nobody on the phone may read the text; the other fields are unused. */
+        val nobody: Boolean = false,
     )
 
     /**
@@ -1065,6 +1076,10 @@ class MarmaladeTtsService : TextToSpeechService() {
             country = request.country,
         )
         val choice = resolver.choose(ask)
+        if (choice.speaker == Speaker.Nobody) {
+            Log.d(TAG, "speaker: lang=${request.language} text=${choice.language} requested=${request.voiceName} → nobody")
+            return@runBlocking SynthParams(voiceId = "", speed = 1f, effectBlocks = emptyList(), nobody = true)
+        }
         val params = paramsFor(choice.speaker, choice.language, request)
         val alias = (choice.speaker as? Speaker.OfAlias)?.alias
         Log.d(TAG, "speaker: lang=${request.language} text=${choice.language} requested=${request.voiceName} → alias=${alias?.id} voice=${params.voiceId} speed=${params.speed}")
@@ -1117,6 +1132,7 @@ class MarmaladeTtsService : TextToSpeechService() {
     private fun nameOf(speaker: Speaker): String = when (speaker) {
         is Speaker.OfAlias -> speaker.alias.name
         is Speaker.OfVoice -> speaker.name
+        Speaker.Nobody -> ""
     }
 
     /** [speaker]'s synthesis parameters for text in [language], scaled to the client's rate. */
@@ -1124,6 +1140,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         val alias = when (speaker) {
             is Speaker.OfAlias -> speaker.alias
             is Speaker.OfVoice -> speaker.like
+            Speaker.Nobody -> error("nobody speaks: resolveSpeaker answers it")
         }
         // An alias still on a retired voice (start-up's migration hasn't run yet) speaks its replacement.
         val voiceId = if (speaker is Speaker.OfVoice) speaker.voiceId else liveVoiceName(alias!!.voiceId)
@@ -1611,6 +1628,9 @@ class MarmaladeTtsService : TextToSpeechService() {
             return localeDefaultVoice(lang, country, installed, TtsLocales.pocketVoiceKeyOf(routedVoiceId))?.id
                 ?: routedVoiceId
         }
+
+        /** The rate a request nobody reads ([Speaker.Nobody]) declares: no audio follows. */
+        private const val NOBODY_SAMPLE_RATE = 24_000
 
         /** What [onGetLanguage] reports until a language is loaded. */
         private val DEFAULT_LANGUAGE = arrayOf("eng", "USA", "")

@@ -1,6 +1,7 @@
 package app.marmalade.tts.lang
 
 import app.marmalade.tts.data.CloudApiVoiceCatalog
+import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.PrimaryAliases
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.service.TtsLocales
@@ -22,11 +23,15 @@ import app.marmalade.tts.service.TtsLocales
 //       │                                    catalog order —
 //       │                                    TtsLocales.defaultVoiceFor)
 //       ▼ none
-//     the main alias (PrimaryAliases.main)
+//     the main alias (PrimaryAliases.main), if on-device; else the first
+//       on-device alias in the list (primaries first), else an installed
+//       on-device voice, else the default voice (an error if not on disk)
 //
 //   Privacy rule (Max, 2026-09-28): the auto-pick NEVER picks a cloud voice.
 //   Sending the text to a provider happens only when the user made that cloud
-//   alias the language's primary, or it is the main alias. Callers:
+//   alias the language's primary: a cloud voice is never a fallback (Max,
+//   2026-12-03, #325), so a cloud main alias doesn't take a language nobody
+//   speaks. Callers:
 //   reader/LanguageAwareReaderVoicePicker and MarmaladeSynthService's share
 //   route, both through LanguageVoiceSelector. System TTS decides per request
 //   (service/SpeakerResolver.kt).
@@ -64,7 +69,7 @@ data class VoiceDecision(
         /** An installed voice speaks it; no alias does. */
         InstalledVoice,
 
-        /** Nothing installed speaks it: the main alias. */
+        /** Nothing installed speaks it: the main alias, or an on-device voice when that is a cloud one. */
         NoVoiceForLanguage,
     }
 }
@@ -94,7 +99,23 @@ object VoiceForLanguage {
         installedVoiceFor(language, pickable, TtsLocales.pocketVoiceKeyOf(main?.voiceId))?.let { voice ->
             return VoiceDecision(VoiceChoice.Installed(voice.id, voice.engine), language, VoiceDecision.Reason.InstalledVoice)
         }
-        return VoiceDecision(VoiceChoice.Primary, language, VoiceDecision.Reason.NoVoiceForLanguage)
+        return VoiceDecision(nobodySpeaks(primaries, pickable), language, VoiceDecision.Reason.NoVoiceForLanguage)
+    }
+
+    /**
+     * Who reads a language nothing here speaks: the main alias, never a cloud
+     * one (Max 2026-12-03, #325: a cloud voice is never a fallback); then the
+     * first on-device alias whose voice is on disk, then an installed
+     * on-device voice, then the default voice, which fails if it isn't on disk.
+     */
+    private fun nobodySpeaks(primaries: PrimaryAliases, pickable: List<VoiceMeta>): VoiceChoice {
+        val main = primaries.main
+        if (main == null || !PrimaryAliases.isCloud(main)) return VoiceChoice.Primary
+        primaries.ordered.firstOrNull { alias -> !PrimaryAliases.isCloud(alias) && pickable.any { it.id == alias.voiceId } }?.let { alias ->
+            return VoiceChoice.Alias(aliasId = alias.id, voiceId = alias.voiceId, engine = alias.engine, speed = alias.speed)
+        }
+        val voice = installedVoiceFor(TtsLocales.BASELINE_LANGUAGE, pickable) ?: pickable.firstOrNull { it.engine != CloudApiVoiceCatalog.ENGINE }
+        return VoiceChoice.Installed(voice?.id ?: PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, voice?.engine ?: PocketVoiceCatalog.ENGINE)
     }
 
     /**
