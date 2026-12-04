@@ -3374,7 +3374,8 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   that alias speaks the language, else Automatic; that language's pointer;
   app routes stay on the original. A cloud alias primary for nothing takes
   its Kokoro-style voice's language, else the phone's. A cut-off run is
-  picked up on the next start: the original keeps the language it got, and
+  picked up on the next start: the original keeps the language it got (only
+  when the run's copies exist: a first run ignores a pre-#209 value), and
   copies are found by voice, language and createdAt just after the original
   (not by name, which changes with the phone's language). While it fails
   (a Room or DataStore error) every read of `stored` fails, so system TTS
@@ -3425,13 +3426,14 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
 - `onGetDefaultVoiceNameFor` answers with the language's primary's voice (a
   cloud one only if its listed voice is in that language, else the on-device
   default of the language); it never names a cloud voice but a primary's
-  (#325 review H1), so with no voice to name it answers "".
+  (#325 review H1). Before answering "" (setLanguage then fails) it names
+  the phone language's primary, a cloud one too (review N2).
   Android stamps that into `voiceName` for any client that calls
   `setLanguage`, so `pickedByName` reads it back as an echo, not a pick. The
-  service remembers (in memory) every cloud voice it named: a request
-  carrying one is an echo even once that alias is no longer a primary
-  (review M1; a client whose service process died asks again on
-  reconnecting). A different voice picked by name stays deliberate, a cloud
+  service keeps every cloud voice it named on disk (DataStore
+  `cloud_default_voices`, review N1: a client keeps the name across our
+  process's death): a request carrying one is an echo even once that alias
+  is no longer a primary (review M1). A different voice picked by name stays deliberate, a cloud
   one too if we never named it.
 - A cloud alias's failure: `SynthParams.ifCloudFails` (asked only then) speaks
   the whole utterance, only while no audio was delivered. `service/StartAtFirstAudio`
@@ -3465,8 +3467,9 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   is used), and "Copy for another language", which opens an unsaved copy
   (`copyForLanguage`; with unsaved edits it asks "Discard changes?" first).
   The switch is pending (Save applies it) for a new cloud alias or one whose
-  voice or language changed; it starts from the real state, and saved off it
-  removes the alias's pointer. The chip shows the language the switch offers
+  voice or language changed; it starts from the real state, is locked on
+  where Save couldn't turn it off, and saved off it removes the alias's
+  pointer. Another voice in the same language keeps a kept fallback. The chip shows the language the switch offers
   (`offeredLanguage`).
 - **Reader mode** (`Routes.ReaderPattern` = `reader?url=…&text=…` →
   `ui/reader/ReaderScreen.kt` + `ReaderViewModel.kt`): share a link →

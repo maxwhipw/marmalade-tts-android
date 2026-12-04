@@ -412,10 +412,11 @@ internal class SpeakerResolver(
      * in where Max's rule (2026-12-03 21:53) says it never does. So it
      * resolves as if no voice was named: the primary of the text's language
      * speaks, the cloud alias itself if it still is that. The service keeps
-     * these names in memory only; that is enough, because a client whose
-     * service process died reconnects and asks for its default again,
-     * replacing the old name. A cloud voice we never named as a default was
-     * chosen by the user in that app: a real pick.
+     * these names on disk (review N1): a client whose service process died
+     * may reconnect keeping its old name. A cloud voice we never named as a
+     * default was chosen by the user in that app: a real pick. One record
+     * serves every client, so an app whose user picked that very voice loses
+     * the pick once it is no primary (review N5, a question for Max).
      */
     private fun pickedByName(ask: SpeechAsk): Boolean {
         val name = ask.voiceName ?: return false
