@@ -3332,11 +3332,13 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   linear (#312 L14: a crafted share froze it). Unit-tested on the JVM.
 - `service/SpeakDispatcher.kt` — wraps the foreground-service start
   intent for shared text (share sheet, PROCESS_TEXT, the reader's "read
-  text as-is"); marks it `EXTRA_SHARED`, so the Narrator's resolver
-  (`NarratorResolver`, `OneShotVoice.LanguageAware`) detects the whole
+  text as-is"); marks it `EXTRA_SHARED`. Every `ACTION_SPEAK` with no
+  voice named (shared or not since #325 review M4) goes to the Narrator's
+  resolver as `OneShotVoice.LanguageAware`, which detects the whole
   text's language once and uses the same choice as the
   reader (`LanguageVoiceSelector`: that language's primary → installed
-  on-device voice → main alias), logged as `D/ShareVoice`. Explicit-voice
+  on-device voice → `VoiceForLanguage`'s on-device last step; unclear text
+  is the phone's language, never the main alias's), logged as `D/ShareVoice`. Explicit-voice
   callers (Speak screen, previews) and the reader are untouched. System TTS
   has its own resolver, next.
 
@@ -3372,7 +3374,11 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   that alias speaks the language, else Automatic; that language's pointer;
   app routes stay on the original. A cloud alias primary for nothing takes
   its Kokoro-style voice's language, else the phone's. A cut-off run is
-  picked up on the next start (copies are found by name and voice). The
+  picked up on the next start: the original keeps the language it got, and
+  copies are found by voice, language and createdAt just after the original
+  (not by name, which changes with the phone's language). While it fails
+  (a Room or DataStore error) every read of `stored` fails, so system TTS
+  errors until a later start succeeds. The
   defaults here (who keeps the original, the copy names) are Max's accepted
   defaults, easy to change. `settle()` reads Room inside the DataStore
   edit, so a choice made at the same moment isn't lost; inside an edit, never
@@ -3411,15 +3417,22 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   reads quiet. With no on-device voice at all, `Speaker.Nobody`: the service
   answers start and done with no audio and posts #295's notice. The same holds
   in-app: `VoiceForLanguage`'s last step never hands a cloud main alias a
-  language nothing speaks, and `TtsRouter.resolveAlias` never replaces a
-  deleted alias with a cloud main alias. A cloud alias the user picks (Speak,
+  language nothing speaks, `LanguageVoiceSelector` counts unclear text as the
+  phone's language, a one-shot with no voice named follows its text's
+  language, and `TtsRouter.resolveAlias` never replaces a deleted alias with
+  a cloud main alias. A cloud alias the user picks (Speak,
   an app's route, a voice an app picks by name) is a choice, not a fallback.
 - `onGetDefaultVoiceNameFor` answers with the language's primary's voice (a
   cloud one only if its listed voice is in that language, else the on-device
-  default of the language);
+  default of the language); it never names a cloud voice but a primary's
+  (#325 review H1), so with no voice to name it answers "".
   Android stamps that into `voiceName` for any client that calls
-  `setLanguage`, so `pickedByName` reads it back as an echo, not a pick. A
-  different voice picked by name stays deliberate.
+  `setLanguage`, so `pickedByName` reads it back as an echo, not a pick. The
+  service remembers (in memory) every cloud voice it named: a request
+  carrying one is an echo even once that alias is no longer a primary
+  (review M1; a client whose service process died asks again on
+  reconnecting). A different voice picked by name stays deliberate, a cloud
+  one too if we never named it.
 - A cloud alias's failure: `SynthParams.ifCloudFails` (asked only then) speaks
   the whole utterance, only while no audio was delivered. `service/StartAtFirstAudio`
   holds `callback.start()` back until the first audio, so the fallback can
@@ -3448,8 +3461,13 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   German" (`clearAndSetSemantics`), never "star". A cloud alias's editor has
   a Language row (the engines' languages, `AliasViewModel.cloudLanguages`),
   one "Primary for <language>" switch, a fallback picker of that language's
-  on-device aliases, and "Copy for another language", which opens an unsaved
-  copy (`copyForLanguage`).
+  on-device aliases (plus a stored fallback of another language, shown as it
+  is used), and "Copy for another language", which opens an unsaved copy
+  (`copyForLanguage`; with unsaved edits it asks "Discard changes?" first).
+  The switch is pending (Save applies it) for a new cloud alias or one whose
+  voice or language changed; it starts from the real state, and saved off it
+  removes the alias's pointer. The chip shows the language the switch offers
+  (`offeredLanguage`).
 - **Reader mode** (`Routes.ReaderPattern` = `reader?url=…&text=…` →
   `ui/reader/ReaderScreen.kt` + `ReaderViewModel.kt`): share a link →
   fetch + extract (`reader/ArticleFetcher`, `reader/ArticleExtractor`,
