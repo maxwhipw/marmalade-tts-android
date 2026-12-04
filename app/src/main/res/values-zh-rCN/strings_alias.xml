@@ -36,7 +36,7 @@
     <!-- Editor sheet -->
     <string name="alias_edit_title">编辑 %1$s</string>
     <string name="alias_name_label">名称</string>
-    <string name="alias_name_help">可使用字母、数字、空格和连字符，最多 50 个字符。</string>
+    <string name="alias_name_help">可使用字母、数字、空格、连字符和间隔号（·），最多 50 个字符。</string>
     <string name="alias_error_name_taken">该名称已被使用。</string>
     <string name="alias_error_missing_voice">请为此别名选择语音。</string>
     <string name="alias_voice_label">语音</string>

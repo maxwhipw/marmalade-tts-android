@@ -36,7 +36,7 @@
     <!-- Editor sheet -->
     <string name="alias_edit_title">%1$s を編集</string>
     <string name="alias_name_label">名前</string>
-    <string name="alias_name_help">英数字、スペース、ハイフンが使えます（50 文字まで）。</string>
+    <string name="alias_name_help">英数字、スペース、ハイフン、中点（·）が使えます（50 文字まで）。</string>
     <string name="alias_error_name_taken">その名前はすでに使われています。</string>
     <string name="alias_error_missing_voice">このエイリアスに使うボイスを選んでください。</string>
     <string name="alias_voice_label">ボイス</string>

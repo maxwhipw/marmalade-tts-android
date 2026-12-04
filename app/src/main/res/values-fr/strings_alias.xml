@@ -37,7 +37,7 @@
     <!-- Editor sheet -->
     <string name="alias_edit_title">Modifier %1$s</string>
     <string name="alias_name_label">Nom</string>
-    <string name="alias_name_help">Lettres, chiffres, espaces, tirets — 50 caractères maximum.</string>
+    <string name="alias_name_help">Lettres, chiffres, espaces, tirets et points (·) — 50 caractères maximum.</string>
     <string name="alias_error_name_taken">Ce nom est déjà utilisé.</string>
     <string name="alias_error_missing_voice">Choisissez une voix pour cet alias.</string>
     <string name="alias_voice_label">Voix</string>

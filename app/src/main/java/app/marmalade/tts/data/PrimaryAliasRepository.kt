@@ -225,8 +225,13 @@ class PrimaryAliasRepository internal constructor(
      * hears changes. These three are Max's defaults, easy to change here.
      *
      * The pointers and [PrimaryPointers.oneLanguage] are written in one edit
-     * after the aliases; a copy a cut-off run already made is found again by
-     * its name and voice rather than made twice.
+     * after the aliases. A run cut off before that edit is picked up on the
+     * next start: the original keeps the language that run gave it, and a
+     * copy it already made is found again by its voice, language and place
+     * just after the original (its name may read differently once the
+     * phone's language changed), not made twice (#325 review L8). While Room
+     * or DataStore fails here every read of [stored] fails with it, so system
+     * TTS errors until a later start succeeds.
      */
     suspend fun ensureOneLanguage() {
         if (hasOneLanguage) return
@@ -260,16 +265,21 @@ class PrimaryAliasRepository internal constructor(
             val languages = before.languagesOf(alias.id).filter { byLanguage[it] == alias.id }
             val own = when {
                 languages.isEmpty() -> CloudApiVoiceCatalog.languageOf(alias.voiceId) ?: home()
+                // A cut-off run's choice, kept even if the phone's language changed since.
+                alias.phonemizationLanguage in languages -> alias.phonemizationLanguage!!
                 home() in languages -> home()
                 else -> languages.first()
             }
             aliasDao.upsert(alias.withLanguage(own))
+            val after = alias.createdAt + 1..alias.createdAt + languages.size
             for ((n, language) in (languages - own).withIndex()) {
-                val name = copyName(alias.name, language)
-                val copy = aliases.firstOrNull { it.name == name && it.voiceId == alias.voiceId }
+                val copy = aliases.firstOrNull {
+                    it.id != alias.id && it.id !in copies && it.voiceId == alias.voiceId &&
+                        it.phonemizationLanguage == language && it.createdAt in after
+                }
                     ?: alias.copy(
                         id = VoiceAlias.newId(),
-                        name = uniqueName(name, taken),
+                        name = uniqueCopyName(alias.name, language, taken),
                         createdAt = alias.createdAt + n + 1,
                         fallbackAliasId = alias.fallbackAliasId?.takeIf { ref -> fallbackSpeaks(ref, language, aliases) },
                     ).also { taken += it.name }
@@ -287,9 +297,13 @@ class PrimaryAliasRepository internal constructor(
         return !PrimaryAliases.isCloud(fallback) && languageOf(fallback) == language
     }
 
-    /** [name] if no alias has it, else with " 2", " 3" … */
-    private fun uniqueName(name: String, taken: Set<String>): String =
-        generateSequence(2) { it + 1 }.map { "$name $it" }.firstOrNull { it !in taken }.takeIf { name in taken } ?: name
+    /**
+     * [copyName] if no alias in [taken] has it, else with " 2", " 3" …, the
+     * alias's name cut to keep the whole within an alias name's length.
+     */
+    fun uniqueCopyName(name: String, language: String, taken: Set<String>): String =
+        copyName(name, language).takeIf { it !in taken }
+            ?: generateSequence(2) { it + 1 }.map { n -> copyName(name, language, reserve = " $n".length) + " $n" }.first { it !in taken }
 
     /** The languages of the on-device voices that can speak here. */
     private suspend fun installedLanguages(): List<String> =
@@ -302,10 +316,10 @@ class PrimaryAliasRepository internal constructor(
      * language named in the phone's language (Max 2026-12-03), the alias's
      * name cut to keep it within an alias name's length.
      */
-    fun copyName(name: String, language: String, ui: Locale = Locale.getDefault()): String {
+    fun copyName(name: String, language: String, ui: Locale = Locale.getDefault(), reserve: Int = 0): String {
         val languageName = Locale.forLanguageTag(language).getDisplayLanguage(ui).replaceFirstChar { it.titlecase(ui) }
         val pattern = copyPattern()
-        val room = VoiceAlias.MAX_NAME_LENGTH - pattern.format("", languageName).length
+        val room = VoiceAlias.MAX_NAME_LENGTH - reserve - pattern.format("", languageName).length
         return pattern.format(name.take(room.coerceAtLeast(1)).trimEnd(), languageName)
     }
 }

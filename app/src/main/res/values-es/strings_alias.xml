@@ -37,7 +37,7 @@
     <!-- Hoja del editor -->
     <string name="alias_edit_title">Editar %1$s</string>
     <string name="alias_name_label">Nombre</string>
-    <string name="alias_name_help">Letras, dígitos, espacios y guiones: hasta 50 caracteres.</string>
+    <string name="alias_name_help">Letras, dígitos, espacios, guiones y puntos (·): hasta 50 caracteres.</string>
     <string name="alias_error_name_taken">Ese nombre ya está en uso.</string>
     <string name="alias_error_missing_voice">Elige una voz para este alias.</string>
     <string name="alias_voice_label">Voz</string>

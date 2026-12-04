@@ -37,7 +37,7 @@
     <!-- Riquadro di modifica -->
     <string name="alias_edit_title">Modifica %1$s</string>
     <string name="alias_name_label">Nome</string>
-    <string name="alias_name_help">Lettere, cifre, spazi, trattini — fino a 50 caratteri.</string>
+    <string name="alias_name_help">Lettere, cifre, spazi, trattini e punti (·) — fino a 50 caratteri.</string>
     <string name="alias_error_name_taken">Questo nome è già in uso.</string>
     <string name="alias_error_missing_voice">Scegli una voce per questo alias.</string>
     <string name="alias_voice_label">Voce</string>

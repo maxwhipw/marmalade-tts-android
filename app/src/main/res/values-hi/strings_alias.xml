@@ -37,7 +37,7 @@
     <!-- Editor sheet -->
     <string name="alias_edit_title">%1$s में बदलाव करें</string>
     <string name="alias_name_label">नाम</string>
-    <string name="alias_name_help">अक्षर, अंक, स्पेस और डैश — ज़्यादा से ज़्यादा 50 वर्ण।</string>
+    <string name="alias_name_help">अक्षर, अंक, स्पेस, डैश और बिंदु (·) — ज़्यादा से ज़्यादा 50 वर्ण।</string>
     <string name="alias_error_name_taken">यह नाम पहले से इस्तेमाल में है।</string>
     <string name="alias_error_missing_voice">इस उपनाम के लिए कोई वॉइस चुनें।</string>
     <string name="alias_voice_label">वॉइस</string>

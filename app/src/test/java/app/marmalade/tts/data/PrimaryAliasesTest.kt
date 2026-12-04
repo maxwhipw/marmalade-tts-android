@@ -287,6 +287,55 @@ class PrimaryAliasesTest {
     }
 
     /**
+     * #325 review L8: a run cut off after its copies, resumed after the
+     * phone's language changed: the copies are found by voice and language,
+     * not by name (which now reads "Deutsch"), and no second set is made.
+     */
+    @Test
+    fun `a resumed update after a phone language change makes no second set of copies`() = runTest {
+        val before = java.util.Locale.getDefault()
+        java.util.Locale.setDefault(java.util.Locale.GERMANY)
+        try { resumedAfterALanguageChange() } finally { java.util.Locale.setDefault(before) }
+    }
+
+    private suspend fun resumedAfterALanguageChange() {
+        val first = alloy.withLanguage("en")
+        val german = alloy.copy(id = "made-de", name = "alloy · German", createdAt = 1).withLanguage("de")
+        val japanese = alloy.copy(id = "made-ja", name = "alloy · Japanese", createdAt = 2).withLanguage("ja")
+        settings.pointers.value = PrimaryPointers(mapOf("en" to "alloy", "de" to "alloy", "ja" to "alloy"))
+        val dao = FakeAliasDao(listOf(alba, first, german, japanese))
+        val repo = fakePrimaryAliases(settings, dao, mappings, FakeDao(voices), home = { "de" })
+        repo.settle()
+        assertEquals(3, dao.getAll().value.count { PrimaryAliases.isCloud(it) })
+        assertEquals(mapOf("de" to "made-de", "en" to "alloy", "ja" to "made-ja"), repo.ids())
+    }
+
+    /** #325 review L8: a taken copy name gets " 2" within an alias name's length. */
+    @Test
+    fun `a taken copy name stays a valid alias name`() = runTest {
+        java.util.Locale.setDefault(java.util.Locale.US)
+        val long = alloy.copy(name = "A very long cloud alias name for the narrator")
+        val copyName = fakePrimaryAliases(settings, FakeAliasDao(emptyList()), mappings, FakeDao(voices)).copyName(long.name, "de")
+        val taken = alias("other", PocketLanguages.GERMAN.defaultVoiceId).copy(name = copyName)
+        settings.pointers.value = PrimaryPointers(mapOf("en" to "alloy", "de" to "alloy"))
+        val dao = FakeAliasDao(listOf(alba, long, taken))
+        fakePrimaryAliases(settings, dao, mappings, FakeDao(voices)).settle()
+        val copy = dao.getAll().value.single { PrimaryAliases.isCloud(it) && it.id != "alloy" }
+        assertTrue(copy.name, copy.name.endsWith(" 2") && VoiceAlias.isValidName(copy.name))
+    }
+
+    /** #325 review L1: on a Hindi phone the copy's name has combining marks; it is still a valid name. */
+    @Test
+    fun `a copy named on a Hindi phone is a valid alias name`() {
+        val repo = fakePrimaryAliases(settings, FakeAliasDao(emptyList()), mappings, FakeDao(voices))
+        for (language in listOf("de", "hi", "ja")) {
+            val name = repo.copyName("Nova", language, java.util.Locale.forLanguageTag("hi"))
+            assertTrue(name, VoiceAlias.isValidName(name))
+        }
+        assertTrue(VoiceAlias.isValidName("हिन्दी आवाज़"))
+    }
+
+    /**
      * Review M3: a screen-reader grace user's Kokoro alias speaks as Siwis,
      * who is French, but was an English voice. It is English's primary: at
      * once, after start-up moved its voice to Siwis, and after a download

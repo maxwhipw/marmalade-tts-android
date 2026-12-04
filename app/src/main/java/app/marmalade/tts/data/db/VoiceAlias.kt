@@ -200,7 +200,11 @@ data class VoiceAlias(
             if (trimmed.isEmpty() || trimmed.length > MAX_NAME_LENGTH) return false
             return trimmed.all {
                 // The middle dot: a cloud alias's copy for another language, "Nova · German" (#319).
-                it.isLetterOrDigit() || it == ' ' || it == '-' || it == '_' || it == '\'' || it == '·'
+                // Combining marks: Hindi and other scripts write letters with them, as a
+                // copy named on such a phone does ("Nova · जर्मन", #325 review L1).
+                it.isLetterOrDigit() || it == ' ' || it == '-' || it == '_' || it == '\'' || it == '·' ||
+                    Character.getType(it) == Character.NON_SPACING_MARK.toInt() ||
+                    Character.getType(it) == Character.COMBINING_SPACING_MARK.toInt()
             }
         }
 

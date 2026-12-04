@@ -37,7 +37,7 @@
     <!-- Folha do editor -->
     <string name="alias_edit_title">Editar %1$s</string>
     <string name="alias_name_label">Nome</string>
-    <string name="alias_name_help">Letras, números, espaços e hifens — até 50 caracteres.</string>
+    <string name="alias_name_help">Letras, números, espaços, hifens e pontos (·) — até 50 caracteres.</string>
     <string name="alias_error_name_taken">Esse nome já está em uso.</string>
     <string name="alias_error_missing_voice">Escolha uma voz para este apelido.</string>
     <string name="alias_voice_label">Voz</string>
