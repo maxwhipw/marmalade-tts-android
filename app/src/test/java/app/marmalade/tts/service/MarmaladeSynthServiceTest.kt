@@ -6,7 +6,6 @@ import app.marmalade.tts.audio.EffectBlockJson
 import app.marmalade.tts.audio.EffectChain
 import app.marmalade.tts.audio.EffectPreset
 import app.marmalade.tts.data.PocketVoiceCatalog
-import app.marmalade.tts.lang.VoiceChoice
 import app.marmalade.tts.playback.OneShotVoice
 import app.marmalade.tts.playback.Origin
 import org.junit.Assert.assertEquals
@@ -74,14 +73,20 @@ class MarmaladeSynthServiceTest {
         assertFalse((without as OneShotVoice.Explicit).preview)
     }
 
-    /** No voice named: the primary alias, with the caller's own extras if no alias is set. */
+    /**
+     * No voice named: the voice that speaks the text's language, as for shared
+     * text, with the caller's own extras if no alias is set. Was: the main
+     * alias, which could be a cloud alias of another language than the
+     * text's. Changed by Max's rulings of 2026-12-03 (21:53, a cloud voice is
+     * never a fallback; unclear text counts as the phone's language), #325
+     * review M4.
+     */
     @Test
-    fun `no voice goes to the primary alias, the caller's extras as the fallback`() {
+    fun `no voice goes to the voice of the text's language, the caller's extras as the fallback`() {
         val voice = parse { putExtra(MarmaladeSynthService.EXTRA_ENGINE, "pocket-tts-en-v2026_04") }.request.voice
 
         assertEquals(
-            OneShotVoice.Routed(
-                VoiceChoice.Primary,
+            OneShotVoice.LanguageAware(
                 fallback = OneShotVoice.Explicit(
                     voiceId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
                     engine = "pocket-tts-en-v2026_04",

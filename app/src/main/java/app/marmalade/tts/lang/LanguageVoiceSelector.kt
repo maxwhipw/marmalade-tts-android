@@ -59,10 +59,11 @@ class LanguageVoiceSelector internal constructor(
             assets = probeAssets(),
             showDeveloper = settings.showDeveloperEngines.firstOrNull() == true,
         )
-        // Unclear text is in the phone's language (#134) when a voice speaks it, else in the main alias's.
-        val prior = primaries.home.takeIf { it in primaries.byLanguage || VoiceForLanguage.installedVoiceFor(it, pickable) != null }
-            ?: primaries.main?.let(primaryAliases::languageOf) ?: primaries.home
-        val decision = VoiceForLanguage.choose(route.utteranceLanguage(text, prior), primaries, pickable)
+        // Unclear text is in the phone's language (#134; Max 2026-12-03), never the
+        // main alias's: that could hand it to a cloud primary of another language,
+        // a cloud voice standing in (#325 review M4). With no voice for the phone's
+        // language VoiceForLanguage's last step reads it, on-device.
+        val decision = VoiceForLanguage.choose(route.utteranceLanguage(text, primaries.home), primaries, pickable)
         Log.d(logTag, VoiceForLanguage.describe(subject, decision, primaries.main?.voiceId))
         return decision.voice
     }
