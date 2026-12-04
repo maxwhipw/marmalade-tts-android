@@ -109,6 +109,38 @@ class VoiceForLanguageTest {
         assertEquals("id-cloud", (decision.voice as VoiceChoice.Alias).aliasId)
     }
 
+    /**
+     * Max 2026-12-03 (#325): a cloud voice is never a fallback, so a cloud
+     * main alias doesn't read a language nothing here speaks: an on-device
+     * alias does, else an installed voice, else the default voice.
+     */
+    @Test
+    fun `nothing that speaks it never goes to a cloud main alias`() {
+        val nova = VoiceMeta(
+            id = "cloud-api-v1:openai:gpt-4o-mini-tts:nova",
+            engine = CloudApiVoiceCatalog.ENGINE,
+            displayName = "Nova",
+            languageCode = "en-US",
+            sampleRate = 24_000,
+            gender = null,
+        )
+        val novaAlias = alias("id-nova", nova)
+        val ptAlias = alias("id-pt", portuguese, speed = 1.2f, createdAt = 2)
+        val withAlias = choose("zh", mapOf("en" to novaAlias, "pt" to ptAlias), pickable = listOf(nova, portuguese))
+        assertEquals(VoiceChoice.Alias("id-pt", portuguese.id, portuguese.engine, 1.2f), withAlias.voice)
+        assertEquals(Reason.NoVoiceForLanguage, withAlias.reason)
+        assertEquals(
+            VoiceChoice.Installed(heart.id, heart.engine),
+            choose("zh", mapOf("en" to novaAlias), pickable = listOf(nova, heart)).voice,
+        )
+        assertEquals(
+            VoiceChoice.Installed(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, PocketVoiceCatalog.ENGINE),
+            choose("zh", mapOf("en" to novaAlias), pickable = listOf(nova)).voice,
+        )
+        // Its own language is still its.
+        assertEquals(VoiceChoice.Primary, choose("en", mapOf("en" to novaAlias), pickable = listOf(nova)).voice)
+    }
+
     @Test
     fun `German finds Pocket German, the voice shared with system TTS`() {
         // #59 made the detector return de; the reader and system TTS (#60)

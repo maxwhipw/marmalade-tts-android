@@ -4,6 +4,8 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import app.marmalade.tts.data.CloudApiVoiceCatalog
+import app.marmalade.tts.lang.LangDetector
 
 // -----------------------------------------------------------------------------
 // Data flow
@@ -93,6 +95,11 @@ data class VoiceAlias(
      * no migration.
      *
      * Added in db v5 (alpha.10.L).
+     *
+     * A cloud alias keeps its one language here instead (#319, Max
+     * 2026-12-03 22:00: one language per alias): read and write it only
+     * through [cloudLanguage] and [withLanguage], and engines get
+     * [readingLanguage], so the column can be renamed in one place.
      */
     val phonemizationLanguage: String? = null,
     /**
@@ -148,6 +155,27 @@ data class VoiceAlias(
     @ColumnInfo(defaultValue = "0")
     val sentencePauseMs: Int = 0,
 ) {
+    private val isCloud: Boolean get() = CloudApiVoiceCatalog.parseVoiceId(voiceId) != null
+
+    /**
+     * A cloud alias's one language (ISO-639-1), null when it has none yet
+     * (a row from before one language per alias, #319) or it isn't a cloud
+     * alias: an on-device alias speaks its voice's language. Stored in
+     * [phonemizationLanguage].
+     */
+    val cloudLanguage: String?
+        get() = phonemizationLanguage?.takeIf { isCloud && it != LangDetector.AUTO }?.substringBefore('-')?.lowercase()
+
+    /** This cloud alias speaking [language] ([cloudLanguage]). */
+    fun withLanguage(language: String): VoiceAlias = copy(phonemizationLanguage = language)
+
+    /**
+     * The [phonemizationLanguage] engines and text rules get: never a cloud
+     * alias's [cloudLanguage], which only decides who speaks. Cloud voices
+     * keep the rules they had before one language per alias.
+     */
+    val readingLanguage: String? get() = phonemizationLanguage.takeUnless { isCloud }
+
     companion object {
         /** A fresh opaque id. Only creation calls this; renames never do. */
         fun newId(): String = java.util.UUID.randomUUID().toString()
@@ -171,7 +199,12 @@ data class VoiceAlias(
             val trimmed = candidate.trim()
             if (trimmed.isEmpty() || trimmed.length > MAX_NAME_LENGTH) return false
             return trimmed.all {
-                it.isLetterOrDigit() || it == ' ' || it == '-' || it == '_' || it == '\''
+                // The middle dot: a cloud alias's copy for another language, "Nova · German" (#319).
+                // Combining marks: Hindi and other scripts write letters with them, as a
+                // copy named on such a phone does ("Nova · जर्मन", #325 review L1).
+                it.isLetterOrDigit() || it == ' ' || it == '-' || it == '_' || it == '\'' || it == '·' ||
+                    Character.getType(it) == Character.NON_SPACING_MARK.toInt() ||
+                    Character.getType(it) == Character.COMBINING_SPACING_MARK.toInt()
             }
         }
 

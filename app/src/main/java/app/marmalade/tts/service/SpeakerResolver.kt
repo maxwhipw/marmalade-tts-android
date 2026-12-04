@@ -22,6 +22,13 @@ internal sealed interface Speaker {
      *   for any language: it reads the text's own (#306 L10).
      */
     data class OfVoice(val voiceId: String, val name: String, val like: VoiceAlias?, val anyLanguage: Boolean = false) : Speaker
+
+    /**
+     * Nobody on the phone may read the text: no on-device voice at all, and
+     * it isn't a cloud voice's (Max 2026-12-03, #325). Quiet, with #295's
+     * "couldn't read some text".
+     */
+    data object Nobody : Speaker
 }
 
 /** One system-TTS request, as far as choosing who speaks needs it. */
@@ -85,14 +92,14 @@ private val DUTCH_NOT_ENGLISH = setOf("de", "van", "en", "te", "je")
  *     and the language is written in them (ABC text never goes to a Japanese
  *     primary when there's an English one); else the primary of the most
  *     probable language among those that do, on a tie the first in the list;
- *     else any primary whose voice reads them. A cloud primary takes part
- *     only as the phone language's: text in a language the user didn't choose
- *     it for isn't sent to a provider. A multilingual one that is the phone
- *     language's takes the request, as the single primary did (#320).
- *  6. Nobody reads the letters: the phone language's primary is picked, else
- *     an on-device one, and #295 keeps it quiet. With no such primary (the
- *     user turned the cloud one off), an installed voice; a cloud primary of
- *     another language only when nothing else on the phone can speak.
+ *     else any primary whose voice reads them. Never a cloud one: the text
+ *     isn't in a language it is primary for (rows 3 and 4 had it), and a
+ *     cloud voice is never a fallback (Max 2026-12-03, #325). The first
+ *     on-device alias of a cloud primary's language takes its place.
+ *  6. Nobody reads the letters: the phone language's on-device primary, or
+ *     that place's taker, else another on-device primary, else an installed
+ *     on-device voice, and #295 keeps it quiet. Never a cloud voice: with no
+ *     on-device voice at all, [Speaker.Nobody].
  *
  * **Who stands in** when the one asked can't speak ([standIn]), never a cloud
  * voice (Max 2026-12-02):
@@ -113,6 +120,7 @@ private val DUTCH_NOT_ENGLISH = setOf("de", "van", "en", "te", "je")
  * @param live  a voice id's live one ([app.marmalade.tts.data.liveVoiceId]).
  * @param installed what system TTS lists; a file scan, so asked at most once and only off the common path.
  * @param offline whether Android reports no network.
+ * @param handedOut whether the service named this cloud voice as a default ([pickedByName]).
  */
 internal class SpeakerResolver(
     private val primaries: PrimaryAliases,
@@ -122,6 +130,7 @@ internal class SpeakerResolver(
     installed: () -> List<VoiceMeta>,
     private val route: LanguageRoute,
     private val offline: () -> Boolean,
+    private val handedOut: (voiceId: String) -> Boolean = { false },
 ) {
     private val advertised by lazy(LazyThreadSafetyMode.NONE, installed)
     private val home get() = primaries.home
@@ -143,13 +152,16 @@ internal class SpeakerResolver(
             // Unclear text is then in that primary's language.
             return asked(alias, ask, if (inText.clear) language else its)
         }
-        // 6
-        val probable = primaries.byLanguage[home] ?: primaries.ordered.firstOrNull { it.id in primaries.ids && !isCloud(it) }
+        // 6: never a cloud voice (Max 2026-12-03, #325)
+        val ofHome = primaries.byLanguage[home]?.takeUnless(::isCloud)
+            ?: primaries.ordered.firstOrNull { !isCloud(it) && languageOf(it) == home && speaks(it) }
+        val probable = ofHome ?: primaries.ordered.firstOrNull { it.id in primaries.ids && !isCloud(it) }
         if (probable != null) return asked(probable, ask, language)
         anyInstalledVoice(ask)?.let { return SpeakerChoice(Speaker.OfVoice(it, it, like = null), language) }
-        primaries.main?.let { return asked(it, ask, language) }
-        // No alias and no on-device voice at all (setup unfinished).
-        val voice = advertised.firstOrNull()?.id ?: PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID
+        // Only cloud aliases, and the text is in no language they are primary for (or none is a primary).
+        if (primaries.ordered.isNotEmpty()) return SpeakerChoice(Speaker.Nobody, language)
+        // No alias and no on-device voice at all (setup unfinished): it fails, and the engine-missing notice says so.
+        val voice = advertised.firstOrNull { it.engine != CloudApiVoiceCatalog.ENGINE }?.id ?: PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID
         return SpeakerChoice(Speaker.OfVoice(voice, voice, like = null), language)
     }
 
@@ -171,20 +183,21 @@ internal class SpeakerResolver(
 
     /**
      * Whether a routed alias keeps text clearly in [language]: it speaks it.
-     * PROVISIONAL (#319, not put to Max): a multilingual cloud voice speaks
-     * every language, so it keeps everything. A grace user's Siwis alias
-     * keeps what she reads, as it did.
+     * Every alias speaks one language, a cloud one too (Max 2026-12-03 22:00),
+     * so a routed cloud alias hands such text on like an on-device one. A
+     * grace user's Siwis alias keeps what she reads, as it did.
      */
     private fun keeps(routed: VoiceAlias, language: String): Boolean =
-        languageOf(routed).let { it == null || it == language } ||
+        languageOf(routed) == language ||
             live(routed.voiceId) == ScreenReaderGrace.SIWIS && language in ScreenReaderGrace.SIWIS_LANGUAGES
 
     /**
      * Whether text of an app routed to [routed] may be handed to a cloud
      * primary of its language. Not from an on-device alias: a cloud primary
      * carried over from 1.3.x became one without a new tap, so text that
-     * stays on the phone today would leave it after an update.
-     * PROVISIONAL (#319, not put to Max): `= true` lets it.
+     * stays on the phone today would leave it after an update. Max's ruling
+     * (2026-12-03 21:43), asked whether such text should ever go to a cloud
+     * voice: "Yeah, that would, I agree with the head on that." (never).
      */
     private fun mayReachCloud(routed: VoiceAlias): Boolean = isCloud(routed)
 
@@ -260,8 +273,11 @@ internal class SpeakerResolver(
 
     /** The first of [aliases] whose on-device voice works, speaks [language] and reads the letters. */
     private fun firstOnDevice(aliases: List<VoiceAlias>, language: String, ask: SpeechAsk): VoiceAlias? =
+        firstOnDevice(aliases, language, ask.text)
+
+    private fun firstOnDevice(aliases: List<VoiceAlias>, language: String, text: String): VoiceAlias? =
         aliases.firstOrNull {
-            !isCloud(it) && (languageOf(it) == language || primaries.byLanguage[language]?.id == it.id) && speaks(it) && reads(it, ask.text)
+            !isCloud(it) && (languageOf(it) == language || primaries.byLanguage[language]?.id == it.id) && speaks(it) && reads(it, text)
         }
 
     /** The alias's own offline fallback, when it can speak here. */
@@ -288,17 +304,18 @@ internal class SpeakerResolver(
     }
 
     /**
-     * Row 5: the primary for a text whose own language has nobody, with the
-     * language it is primary of; null when none reads the letters. [except]:
-     * the alias another one is looked for, when only on-device ones count.
+     * Row 5: the on-device primary for a text whose own language has nobody,
+     * with the language it is primary of; null when none reads the letters.
+     * A cloud primary's place goes to the first on-device alias of its
+     * language: a cloud voice is never a fallback (Max 2026-12-03, #325).
+     * [except]: the alias another one is looked for.
      */
     private fun anyPrimary(text: String, except: VoiceAlias? = null): Pair<String, VoiceAlias>? {
-        val ofHome = primaries.byLanguage[home]
-        if (except == null && ofHome != null && isCloud(ofHome) && languageOf(ofHome) == null) return home to ofHome
-        val all = primaries.byLanguage.filterValues { alias ->
-            alias.id != except?.id && reads(alias, text) &&
-                if (isCloud(alias)) except == null && alias.id == ofHome?.id else speaks(alias)
-        }
+        val others = primaries.ordered.filter { it.id != except?.id }
+        val all = primaries.byLanguage.mapNotNull { (language, alias) ->
+            val who = if (isCloud(alias)) firstOnDevice(others, language, text) else alias.takeIf { it.id != except?.id && speaks(it) && reads(it, text) }
+            who?.let { language to it }
+        }.toMap()
         val readers = all.filterKeys { isWrittenIn(it, text) }.ifEmpty { all }
         val language = when {
             home in readers -> home
@@ -326,10 +343,9 @@ internal class SpeakerResolver(
     /**
      * Whether the language an app asks for decides unclear text: when the
      * user has a voice for it. Android stamps the phone's language on a
-     * request that asks for none.
-     *
-     * PROVISIONAL (#319, not put to Max): `= false` gives every unclear text
-     * of an unrouted app to the phone language's primary.
+     * request that asks for none. Max's ruling (2026-12-03 21:40): "if the
+     * app asked for a specific language, then that's probably what we air
+     * towards."
      */
     private fun requestLanguageCounts(requested: String, ask: SpeechAsk): Boolean = hasVoiceFor(requested, ask)
 
@@ -385,10 +401,26 @@ internal class SpeakerResolver(
      * client that calls setLanguage ([MarmaladeTtsService.onGetDefaultVoiceNameFor]):
      * a primary's voice, the request language's default voice, the catalog's
      * English default, or 1.3.x's (a client may have saved it, #235). With no
-     * alias at all there is nothing to echo.
+     * primary at all there is nothing to echo, but a cloud voice we handed out.
+     *
+     * **A cloud voice we once named as a default is an echo** ([handedOut],
+     * #325 review M1). Android stamps the default per connection and per
+     * setLanguage, so a long-lived client (TalkBack keeps one for days) keeps
+     * sending a cloud primary's voice after the user turned the switch off,
+     * moved the alias to another language or deleted it. Taken as the app's
+     * pick, its text would keep reaching the provider, a cloud voice standing
+     * in where Max's rule (2026-12-03 21:53) says it never does. So it
+     * resolves as if no voice was named: the primary of the text's language
+     * speaks, the cloud alias itself if it still is that. The service keeps
+     * these names on disk (review N1): a client whose service process died
+     * may reconnect keeping its old name. A cloud voice we never named as a
+     * default was chosen by the user in that app: a real pick. One record
+     * serves every client, so an app whose user picked that very voice loses
+     * the pick once it is no primary (review N5, a question for Max).
      */
     private fun pickedByName(ask: SpeechAsk): Boolean {
         val name = ask.voiceName ?: return false
+        if (handedOut(name)) return false
         if (primaries.byLanguage.isEmpty()) return true
         if (name == PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID || name == RetiredKitten.voiceId("Bella")) return false
         if (primaries.byLanguage.values.any { live(it.voiceId) == name }) return false
@@ -407,9 +439,9 @@ internal class SpeakerResolver(
     }
 
     /**
-     * Row 3's letter check. A cloud voice reads every script, so one that
-     * isn't the phone language's primary gets only text in the letters of the
-     * language the user chose it for ([ofLanguage] checked those).
+     * Row 3's letter check. A cloud voice reads every script, so it gets
+     * only text in the letters of the language the user chose it for
+     * ([ofLanguage] checked those).
      */
     private fun mayRead(alias: VoiceAlias, text: String): Boolean = isCloud(alias) || reads(alias, text)
 

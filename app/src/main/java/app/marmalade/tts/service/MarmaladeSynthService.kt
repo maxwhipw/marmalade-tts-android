@@ -23,7 +23,6 @@ import app.marmalade.tts.audio.EffectChain
 import app.marmalade.tts.audio.EffectPreset
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.engine.EngineRegistry
-import app.marmalade.tts.lang.VoiceChoice
 import app.marmalade.tts.playback.ErrorNotice
 import app.marmalade.tts.playback.FailureKind
 import app.marmalade.tts.playback.Narrator
@@ -729,10 +728,12 @@ class MarmaladeSynthService : Service() {
 
         /**
          * The voice an `ACTION_SPEAK` asks for. A named voice is spoken exactly
-         * (Speak screen, previews); otherwise the
-         * primary alias — or, for shared text, the voice that speaks its
-         * language — with the caller's own engine/speed/effect/language extras
-         * as the fallback when no alias resolves.
+         * (Speak screen, previews); otherwise the voice that speaks the text's
+         * language, shared or not, with the caller's own
+         * engine/speed/effect/language extras as the fallback when no alias
+         * resolves. Not the main alias: it can be a cloud alias of another
+         * language than the text's, and a cloud voice never stands in (Max
+         * 2026-12-03 21:53, #325 review M4).
          */
         internal fun voiceOf(intent: Intent): OneShotVoice {
             val effectPreset = intent.getStringExtra(EXTRA_EFFECT)
@@ -759,11 +760,7 @@ class MarmaladeSynthService : Service() {
                 sentencePauseMs = (intent.extras?.get(EXTRA_SENTENCE_PAUSE_MS) as? Int)?.coerceAtLeast(0) ?: 0,
                 preview = intent.getBooleanExtra(EXTRA_PREVIEW, false),
             )
-            return when {
-                named != null -> given
-                intent.getBooleanExtra(EXTRA_SHARED, false) -> OneShotVoice.LanguageAware(fallback = given)
-                else -> OneShotVoice.Routed(VoiceChoice.Primary, fallback = given)
-            }
+            return if (named != null) given else OneShotVoice.LanguageAware(fallback = given)
         }
 
         // -- public intent contract --------------------------------------------
@@ -818,8 +815,9 @@ class MarmaladeSynthService : Service() {
         /**
          * Boolean, default false. True marks plain text shared into the app
          * ([SpeakDispatcher]: the share sheet, PROCESS_TEXT, the reader's
-         * "read text as-is"). With no [EXTRA_VOICE] it is spoken in a voice
-         * that speaks its language when the primary alias's doesn't.
+         * "read text as-is"). Since #325 (review M4) every request with no
+         * [EXTRA_VOICE] is spoken in a voice that speaks its language, so it
+         * no longer changes the voice; the intent contract keeps it.
          */
         const val EXTRA_SHARED: String = "app.marmalade.tts.extra.SHARED"
 

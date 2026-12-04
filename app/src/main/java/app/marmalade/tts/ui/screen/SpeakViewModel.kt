@@ -325,7 +325,7 @@ class SpeakViewModel @Inject constructor(
                 if (fresh != null) {
                     _currentEffectBlocks.value = effectResolver.blocksFor(fresh.effectId)
                     _currentSpeed.value = fresh.speed
-                    _currentPhonemizationLanguage.value = fresh.phonemizationLanguage
+                    _currentPhonemizationLanguage.value = fresh.readingLanguage
                     currentSentencePauseMs = fresh.sentencePauseMs
                     // The edit may also have changed the alias's VOICE.
                     // Follow it (mirroring applyAlias) or the chip keeps
@@ -487,7 +487,7 @@ class SpeakViewModel @Inject constructor(
 
             _currentEffectBlocks.value = effectResolver.blocksFor(alias.effectId)
             _currentSpeed.value = alias.speed
-            _currentPhonemizationLanguage.value = alias.phonemizationLanguage
+            _currentPhonemizationLanguage.value = alias.readingLanguage
             currentSentencePauseMs = alias.sentencePauseMs
             _activeAlias.value = alias.id
         }

@@ -418,7 +418,10 @@ internal class FakeAliasDao(
         // REPLACE semantics on the real PK, which is the id — so a rename
         // updates a row here exactly as it does in Room, rather than
         // leaving the old name behind and hiding the bug this fixes.
-        state.value = state.value.filterNot { it.id == alias.id } + alias
+        // In place: Room lists by createdAt, which an update keeps.
+        val rows = state.value
+        val at = rows.indexOfFirst { it.id == alias.id }
+        state.value = if (at < 0) rows + alias else rows.toMutableList().also { it[at] = alias }
     }
 
     override suspend fun delete(id: String) {

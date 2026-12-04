@@ -1,5 +1,7 @@
 package app.marmalade.tts.data
 
+import android.content.Context
+import app.marmalade.tts.R
 import app.marmalade.tts.data.db.AppAliasMapping
 import app.marmalade.tts.data.db.AppAliasMappingDao
 import app.marmalade.tts.data.db.VoiceAlias
@@ -12,11 +14,17 @@ import app.marmalade.tts.lang.LanguageRoute
 import app.marmalade.tts.lang.UserLanguageRepository
 import app.marmalade.tts.lang.UserLanguages
 import app.marmalade.tts.lang.VoiceForLanguage
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import java.util.Locale
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** What the primaries are computed from ([PrimaryAliasRepository.of]), as stored; [aliases] oldest first. */
 data class StoredPrimaries(
@@ -45,6 +53,8 @@ class PrimaryAliasRepository internal constructor(
     private val home: () -> String,
     /** "Languages you speak", as language codes. */
     private val spokenByUser: suspend () -> Set<String>,
+    /** A copy's name, "%1$s · %2$s" ([copyName]): the string resource, in the phone's language. */
+    private val copyPattern: () -> String = { "%1\$s · %2\$s" },
 ) {
 
     @Inject
@@ -57,6 +67,7 @@ class PrimaryAliasRepository internal constructor(
         files: EngineFilesDir,
         route: LanguageRoute,
         languages: UserLanguageRepository,
+        @ApplicationContext context: Context,
     ) : this(
         settings = settings,
         aliasDao = aliasDao,
@@ -67,14 +78,18 @@ class PrimaryAliasRepository internal constructor(
         live = { liveVoiceId(it, files.get()) },
         home = route::localeLanguage,
         spokenByUser = { languages.languages.first().mapTo(LinkedHashSet(), UserLanguages::code) },
+        copyPattern = { context.getString(R.string.alias_copy_name) },
     )
 
     /**
      * The stored state, followed. Opening it costs about 60 ms on a Pixel 6a,
-     * so system TTS keeps it open and asks [of] per request.
+     * so system TTS keeps it open and asks [of] per request. Nothing is read
+     * before every cloud alias has one language ([ensureOneLanguage]).
      */
-    val stored: Flow<StoredPrimaries> =
-        combine(settings.primaryPointers, aliasDao.getAll(), mappingDao.getAll(), ::StoredPrimaries)
+    val stored: Flow<StoredPrimaries> = flow {
+        ensureOneLanguage()
+        emitAll(combine(settings.primaryPointers, aliasDao.getAll(), mappingDao.getAll(), ::StoredPrimaries))
+    }
 
     /** The primaries, followed through alias, routing and download changes. */
     val primaries: Flow<PrimaryAliases> = combine(stored, signal.changes) { stored, _ -> of(stored) }
@@ -83,12 +98,13 @@ class PrimaryAliasRepository internal constructor(
 
     /** The primaries of [stored], with the voices on the phone and its language as they are now. */
     suspend fun of(stored: StoredPrimaries): PrimaryAliases {
-        // Asked per language below, and each answer stats files: once per voice.
+        // Asked per language below, and each answer stats files: once per alias
+        // (a cloud alias and its copies share a voice, not a language).
         val languages = HashMap<String, String?>()
         val working = HashMap<String, Boolean>()
         return PrimaryAliases.of(
             stored.pointers, stored.aliases, stored.routes.mapTo(HashSet()) { it.aliasId }, home(),
-            languageOf = { languages.getOrPut(it.voiceId) { languageOf(it) } },
+            languageOf = { languages.getOrPut(it.id) { languageOf(it) } },
             works = { working.getOrPut(it.voiceId) { works(it.voiceId) } },
             userLanguages = { userLanguages(stored.aliases) },
         )
@@ -103,6 +119,8 @@ class PrimaryAliasRepository internal constructor(
      * by the list from before it.
      */
     suspend fun settle() {
+        // A cloud alias without its one language would lose its pointers here.
+        ensureOneLanguage()
         settings.updatePrimaryPointers { stored ->
             val now = of(StoredPrimaries(stored, aliasDao.getAll().first(), mappingDao.getAll().first()))
             PrimaryAliases.settled(stored, now, ::languageOf, { works(it.voiceId) }) { userLanguages(now.ordered) }
@@ -112,17 +130,15 @@ class PrimaryAliasRepository internal constructor(
     /** Make [aliasId] the primary of [language]. */
     suspend fun make(aliasId: String, language: String) {
         settle()
-        settings.updatePrimaryPointers {
-            PrimaryPointers(it.byLanguage.orEmpty() + (language to aliasId), turnedOff = it.turnedOff - language)
-        }
+        settings.updatePrimaryPointers { it.copy(byLanguage = it.byLanguage.orEmpty() + (language to aliasId)) }
     }
 
     /**
      * The editor's switch turned off: [language]'s cloud primary steps down.
      * The first on-device alias that speaks the language takes its place, if
-     * there is one; else the language has no primary, and it stays so
-     * ([PrimaryPointers.turnedOff]). False, and nothing changed, where
-     * [canTurnOff] says no.
+     * there is one; else the language has no primary, and it stays so, as a
+     * cloud alias never becomes one by itself. False, and nothing changed,
+     * where [canTurnOff] says no.
      */
     suspend fun release(language: String): Boolean {
         val now = now()
@@ -130,8 +146,7 @@ class PrimaryAliasRepository internal constructor(
         if (!canTurnOff(alias)) return false
         settle()
         settings.updatePrimaryPointers {
-            if (it.byLanguage?.get(language) != alias.id) it
-            else PrimaryPointers(it.byLanguage - language, turnedOff = it.turnedOff + language)
+            if (it.byLanguage?.get(language) != alias.id) it else it.copy(byLanguage = it.byLanguage - language)
         }
         settle()
         return true
@@ -148,17 +163,20 @@ class PrimaryAliasRepository internal constructor(
         (aliasDao.getAll().first().any { !PrimaryAliases.isCloud(it) && works(it.voiceId) } || installedLanguages().isNotEmpty())
 
     /**
-     * The languages the editor offers a switch for on [alias]: its own (and,
-     * on a grace user's Siwis alias, the one it is primary of), or the user's
-     * for a multilingual cloud voice.
+     * The language the editor offers a switch for on [alias]: its own, or on
+     * a grace user's Siwis alias the one it is primary of.
      */
-    suspend fun offeredLanguages(alias: VoiceAlias, now: PrimaryAliases): Set<String> =
-        languageOf(alias)?.let { now.languagesOf(alias.id).toSet().ifEmpty { setOf(it) } }
-            ?: (userLanguages(now.ordered) + now.byLanguage.keys).ifEmpty { setOf(now.home) }.toSortedSet()
+    fun offeredLanguage(alias: VoiceAlias, now: PrimaryAliases): String =
+        now.languagesOf(alias.id).firstOrNull() ?: languageOf(alias)
 
-    /** [alias]'s language (ISO-639-1), null for a multilingual cloud voice. */
-    fun languageOf(alias: VoiceAlias): String? {
-        if (PrimaryAliases.isCloud(alias)) return CloudApiVoiceCatalog.languageOf(alias.voiceId)
+    /**
+     * [alias]'s language (ISO-639-1). Every alias speaks one (Max 2026-12-03
+     * 22:00): an on-device one its voice's, a cloud one the language it was
+     * given ([VoiceAlias.cloudLanguage]), else its one-language voice's, else
+     * the phone's.
+     */
+    fun languageOf(alias: VoiceAlias): String {
+        if (PrimaryAliases.isCloud(alias)) return alias.cloudLanguage ?: CloudApiVoiceCatalog.languageOf(alias.voiceId) ?: home()
         val live = live(alias.voiceId)
         // A grace user's Kokoro alias is in its own voice's language, not in
         // that of Siwis, who speaks for it (#267).
@@ -169,20 +187,144 @@ class PrimaryAliasRepository internal constructor(
     }
 
     /**
-     * The languages a multilingual cloud voice can be primary for: the
-     * on-device aliases', the installed voices' and "Languages you speak",
-     * as far as this build has an on-device voice for them (a language
-     * without one is #320, undecided).
+     * The languages a cloud alias primary before one language per alias was
+     * primary for, when it was the single primary of 1.3.x: the on-device
+     * aliases', the installed voices' and "Languages you speak", as far as
+     * this build has an on-device voice for them.
      */
     private suspend fun userLanguages(aliases: List<VoiceAlias>): Set<String> {
-        val catalog = EngineCatalog.visibleTo(showDeveloper = false).flatMap { it.languageCodes }.mapTo(HashSet(), UserLanguages::code)
-        val ofAliases = aliases.filterNot(PrimaryAliases::isCloud).mapNotNull(::languageOf)
+        val catalog = cloudLanguages().toSet()
+        val ofAliases = aliases.filterNot(PrimaryAliases::isCloud).map(::languageOf)
         return (ofAliases + installedLanguages() + spokenByUser()).filterTo(sortedSetOf()) { it in catalog }
     }
+
+    /**
+     * The languages a cloud alias can have: those the app can tell apart in
+     * a text, its engines' (Max 2026-12-03, as "Languages you speak" offers),
+     * even where the provider speaks more.
+     */
+    fun cloudLanguages(): List<String> =
+        EngineCatalog.visibleTo(showDeveloper = false).flatMap { it.languageCodes }.map(UserLanguages::code).distinct().sorted()
+
+    private val oneLanguage = Mutex()
+
+    @Volatile
+    private var hasOneLanguage = false
+
+    /**
+     * One language per alias (Max 2026-12-03 22:00), once per install: each
+     * cloud alias from before it gets one. Who is primary is read first as
+     * it was (a 1.3.x cloud primary for all the user's languages, an early
+     * 1.4.0 one for the languages it was switched on for). A cloud alias
+     * primary for several languages keeps the phone's (else the first) and
+     * gets a copy per other language, "Nova · German", with its voice,
+     * speed, effect and pause, and its fallback where that speaks the
+     * language (else Automatic); each copy is its language's primary. App
+     * routes stay on the original. Primary for one language: that one; for
+     * none: its one-language voice's, else the phone's. Nothing anyone
+     * hears changes. These three are Max's defaults, easy to change here.
+     *
+     * The pointers and [PrimaryPointers.oneLanguage] are written in one edit
+     * after the aliases. A run cut off before that edit is picked up on the
+     * next start: the original keeps the language that run gave it, and a
+     * copy it already made is found again by its voice, language and place
+     * just after the original (its name may read differently once the
+     * phone's language changed), not made twice (#325 review L8). While Room
+     * or DataStore fails here every read of [stored] fails with it, so system
+     * TTS errors until a later start succeeds.
+     */
+    suspend fun ensureOneLanguage() {
+        if (hasOneLanguage) return
+        oneLanguage.withLock {
+            if (hasOneLanguage) return
+            settings.updatePrimaryPointers { pointers ->
+                if (pointers.oneLanguage) pointers else splitCloudAliases(pointers)
+            }
+            hasOneLanguage = true
+        }
+    }
+
+    /** [ensureOneLanguage]'s work, inside the pointers' edit; returns the pointers to store. */
+    private suspend fun splitCloudAliases(pointers: PrimaryPointers): PrimaryPointers {
+        val aliases = aliasDao.getAll().first()
+        val routes = mappingDao.getAll().first()
+        val cloud = aliases.filter(PrimaryAliases::isCloud)
+        // Who is primary as it was: a cloud alias's language is its voice's, or none (multilingual).
+        val asItWas: (VoiceAlias) -> String? = { if (PrimaryAliases.isCloud(it)) CloudApiVoiceCatalog.languageOf(it.voiceId) else languageOf(it) }
+        val worksOf = { alias: VoiceAlias -> works(alias.voiceId) }
+        val before = PrimaryAliases.of(
+            pointers, aliases, routes.mapTo(HashSet()) { it.aliasId }, home(), asItWas, worksOf,
+        ) { userLanguages(aliases) }
+        val byLanguage = PrimaryAliases.settled(pointers, before, asItWas, worksOf) { userLanguages(aliases) }
+            .byLanguage.orEmpty().toMutableMap()
+        val taken = aliases.mapTo(HashSet()) { it.name }
+        // Copies given their language here, so a cut-off run's copy isn't handled again as an alias of its own.
+        val copies = HashSet<String>()
+        for (alias in cloud) {
+            if (alias.id in copies) continue
+            val languages = before.languagesOf(alias.id).filter { byLanguage[it] == alias.id }
+            val after = alias.createdAt + 1..alias.createdAt + languages.size
+            fun madeFor(language: String) = aliases.firstOrNull {
+                it.id != alias.id && it.id !in copies && it.voiceId == alias.voiceId &&
+                    it.phonemizationLanguage == language && it.createdAt in after
+            }
+            // Resumed: a cut-off run already made copies. Only then is the
+            // original's stored language that run's choice; on a first run it
+            // can be a value from before #209 (review N6), which is ignored.
+            val resumed = languages.any { madeFor(it) != null }
+            val own = when {
+                languages.isEmpty() -> CloudApiVoiceCatalog.languageOf(alias.voiceId) ?: home()
+                // A cut-off run's choice, kept even if the phone's language changed since.
+                resumed && alias.phonemizationLanguage in languages -> alias.phonemizationLanguage!!
+                home() in languages -> home()
+                else -> languages.first()
+            }
+            aliasDao.upsert(alias.withLanguage(own))
+            for ((n, language) in (languages - own).withIndex()) {
+                val copy = madeFor(language)
+                    ?: alias.copy(
+                        id = VoiceAlias.newId(),
+                        name = uniqueCopyName(alias.name, language, taken),
+                        createdAt = alias.createdAt + n + 1,
+                        fallbackAliasId = alias.fallbackAliasId?.takeIf { ref -> fallbackSpeaks(ref, language, aliases) },
+                    ).also { taken += it.name }
+                aliasDao.upsert(copy.withLanguage(language))
+                copies += copy.id
+                byLanguage[language] = copy.id
+            }
+        }
+        return PrimaryPointers(byLanguage, oneLanguage = true)
+    }
+
+    /** Whether the fallback [ref] (an id, or a name from before v1.1) names an on-device alias of [language]. */
+    private fun fallbackSpeaks(ref: String, language: String, aliases: List<VoiceAlias>): Boolean {
+        val fallback = aliases.firstOrNull { it.id == ref } ?: aliases.firstOrNull { it.name == ref } ?: return false
+        return !PrimaryAliases.isCloud(fallback) && languageOf(fallback) == language
+    }
+
+    /**
+     * [copyName] if no alias in [taken] has it, else with " 2", " 3" …, the
+     * alias's name cut to keep the whole within an alias name's length.
+     */
+    fun uniqueCopyName(name: String, language: String, taken: Set<String>): String =
+        copyName(name, language).takeIf { it !in taken }
+            ?: generateSequence(2) { it + 1 }.map { n -> copyName(name, language, reserve = " $n".length) + " $n" }.first { it !in taken }
 
     /** The languages of the on-device voices that can speak here. */
     private suspend fun installedLanguages(): List<String> =
         voiceDao.getAll().first().filter { it.engine != CloudApiVoiceCatalog.ENGINE }
             .groupBy { VoiceForLanguage.languageOf(it.languageCode) }
             .filterValues { voices -> voices.any { works(it.id) } }.keys.filterNotNull()
+
+    /**
+     * A cloud alias's copy for another language: "Nova · German", the
+     * language named in the phone's language (Max 2026-12-03), the alias's
+     * name cut to keep it within an alias name's length.
+     */
+    fun copyName(name: String, language: String, ui: Locale = Locale.getDefault(), reserve: Int = 0): String {
+        val languageName = Locale.forLanguageTag(language).getDisplayLanguage(ui).replaceFirstChar { it.titlecase(ui) }
+        val pattern = copyPattern()
+        val room = VoiceAlias.MAX_NAME_LENGTH - reserve - pattern.format("", languageName).length
+        return pattern.format(name.take(room.coerceAtLeast(1)).trimEnd(), languageName)
+    }
 }

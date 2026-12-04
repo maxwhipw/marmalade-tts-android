@@ -140,6 +140,14 @@ data class EditorState(
      * offered for cloud voices; see [VoiceAlias.sentencePauseMs].
      */
     val sentencePause: SentencePause = SentencePause.NATURAL,
+    /** A cloud alias's one language (#319, Max 2026-12-03 22:00); null for an on-device voice, whose language is its own. */
+    val language: String? = null,
+    /**
+     * Save makes the alias its language's primary: a new cloud alias, or one
+     * moved to another language, whose language has no primary starts with
+     * it on (Max 2026-12-03). A saved alias's switch applies at once instead.
+     */
+    val primaryOnSave: Boolean = false,
     val error: SaveError? = null,
 )
 
@@ -313,6 +321,22 @@ class AliasViewModel @Inject constructor(
         )
 
     /**
+     * Each alias's one language (#319), by alias id: the cards' language
+     * chips. The language its switch offers ([PrimaryAliasRepository.offeredLanguage]),
+     * so a grace user's Siwis alias that is English's primary reads "★ English"
+     * as its switch does (#325 review L7).
+     */
+    val aliasLanguages: StateFlow<Map<String, String>> = combine(aliases, primaries) { all, now ->
+        all.associate { it.id to primaryAliases.offeredLanguage(it, now) }
+    }
+        .flowOn(io)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyMap(),
+        )
+
+    /**
      * Engines whose on-disk layout currently passes [EngineInstaller.verify].
      * Seeded by [refresh] (init + when the screen becomes active). Same
      * source of truth the voice picker uses — [VoiceMeta.isInstalled] is
@@ -364,7 +388,7 @@ class AliasViewModel @Inject constructor(
      * doesn't.
      */
     val editorVoice: StateFlow<EditorVoice> = combine(
-        _editorState.map { Triple(it.voiceId, it.editingId, it.isNew) }.distinctUntilChanged(),
+        _editorState.map { listOf(it.voiceId, it.editingId, it.isNew, it.language, it.primaryOnSave) }.distinctUntilChanged(),
         aliases,
         primaries,
         diskTicks,
@@ -524,16 +548,88 @@ class AliasViewModel @Inject constructor(
     fun pickVoice(voice: VoiceMeta) {
         val state = _editorState.value
         val isCloud = voicePaths.resolve(voice.id, voice.engine).isCloud
-        _editorState.value = state.copy(
-            engine = voice.engine,
-            voiceId = voice.id,
-            // A cloud voice starts on "Automatic" (#319): whoever speaks the
-            // text's language on the phone takes over.
-            fallbackAliasId = state.fallbackAliasId.takeIf { isCloud },
-            error = null,
+        // A cloud alias keeps its language; a new one starts on its voice's, else the phone's.
+        val language = if (isCloud) state.language ?: CloudApiVoiceCatalog.languageOf(voice.id) ?: primaries.value.home else null
+        _editorState.value = withLanguage(
+            state.copy(
+                engine = voice.engine,
+                voiceId = voice.id,
+                // A cloud voice starts on "Automatic" (#319): whoever speaks the
+                // text's language on the phone takes over.
+                fallbackAliasId = state.fallbackAliasId.takeIf { isCloud },
+                error = null,
+            ),
+            language,
         )
         stopPreview()
         _pickerState.value = VoicePickerState()
+    }
+
+    /** The languages a cloud alias can have ([PrimaryAliasRepository.cloudLanguages]). */
+    fun cloudLanguages(): List<String> = primaryAliases.cloudLanguages()
+
+    /** The editor's "Language" row (cloud aliases). */
+    fun onEditorLanguageChange(language: String) {
+        _editorState.value = withLanguage(_editorState.value, language)
+    }
+
+    /**
+     * [state] in [language]: a fallback that doesn't speak it goes back to
+     * "Automatic", and Save makes the alias primary when the language has
+     * none. An alias that stays in its saved language starts from what it is
+     * (#325 review M3: a primary given another voice shows its switch on).
+     */
+    private fun withLanguage(state: EditorState, language: String?): EditorState {
+        if (language == null) return state.copy(language = null, primaryOnSave = false)
+        val saved = aliases.value.firstOrNull { it.id == state.editingId }
+        val moved = saved == null || !PrimaryAliases.isCloud(saved) || primaryAliases.languageOf(saved) != language
+        // A kept fallback stays while the language does (review L3: another voice keeps it).
+        val keep = state.fallbackAliasId.takeIf { state.language == language }
+        val fallback = state.fallbackAliasId?.takeIf { id -> fallbackCandidates(language, keep = keep).any { it.id == id } }
+        val primary = primaries.value.byLanguage[language]
+        return state.copy(
+            language = language,
+            fallbackAliasId = fallback,
+            primaryOnSave = if (moved) primary == null || primary.id == state.editingId else primary?.id == state.editingId,
+        )
+    }
+
+    /** Whether [state]'s "Primary for" switch is a pending one, applied by Save ([primarySwitches]). */
+    private fun pendingSwitch(state: EditorState): Boolean {
+        val language = state.language ?: return false
+        val saved = aliases.value.firstOrNull { it.id == state.editingId } ?: return true
+        return saved.voiceId != state.voiceId || primaryAliases.languageOf(saved) != language
+    }
+
+    /**
+     * "Copy for another language": an unsaved new alias in [language] with
+     * the open one's voice, speed, effect and pause, named "Nova · German";
+     * Save keeps it. False, and nothing changed, while the open alias has
+     * unsaved edits, unless [discard]: the screen asks "Discard changes?"
+     * first (#325 review L2).
+     */
+    fun copyForLanguage(language: String, discard: Boolean = false): Boolean {
+        if (!discard && hasUnsavedEdits()) return false
+        val state = _editorState.value
+        val name = primaryAliases.uniqueCopyName(state.name.trim(), language, aliases.value.mapTo(HashSet()) { it.name })
+        stopPreview()
+        val copy = withLanguage(
+            EditorState(
+                isOpen = true,
+                isNew = true,
+                name = name,
+                engine = state.engine,
+                voiceId = state.voiceId,
+                speed = state.speed,
+                effectId = state.effectId,
+                sentencePause = state.sentencePause,
+            ),
+            language,
+        )
+        // Against an empty editor: leaving the copy asks before it's lost.
+        editorBaseline = EditorState(isOpen = true)
+        _editorState.value = copy
+        return true
     }
 
     /**
@@ -546,13 +642,21 @@ class AliasViewModel @Inject constructor(
 
     /**
      * Aliases eligible as a fallback: on-device only (a cloud alias can't
-     * rescue another cloud alias from a dead network) and never the alias
-     * being edited.
+     * rescue another cloud alias from a dead network, and a cloud voice is
+     * never a fallback, Max 2026-12-03), in the alias's language, and never
+     * the alias being edited. Plus [keep], the fallback the alias has now,
+     * even of another language (an update's original keeps its own): the
+     * picker never says "Automatic" while another alias is used (#325
+     * review L3).
      */
-    fun fallbackCandidates(): List<VoiceAlias> {
+    fun fallbackCandidates(
+        language: String? = _editorState.value.language,
+        keep: String? = _editorState.value.fallbackAliasId,
+    ): List<VoiceAlias> {
         val editing = _editorState.value.editingId
         return aliases.value.filter {
-            it.id != editing && !voicePaths.resolve(it.voiceId, it.engine).isCloud
+            it.id != editing && !voicePaths.resolve(it.voiceId, it.engine).isCloud &&
+                (language == null || it.id == keep || primaryAliases.languageOf(it) == language)
         }
     }
 
@@ -630,6 +734,7 @@ class AliasViewModel @Inject constructor(
                 // disarm a cloud alias's offline fallback.
                 fallbackAliasId = fallbackIdOf(existing),
                 sentencePause = SentencePause.fromMs(existing.sentencePauseMs),
+                language = existing.takeIf(PrimaryAliases::isCloud)?.let(primaryAliases::languageOf),
             )
         }
         editorBaseline = opened
@@ -730,7 +835,7 @@ class AliasViewModel @Inject constructor(
             // the one that read auto-detect, left in #235 (and Kokoro, which
             // read the others, in #209). Whatever an older alias carried is
             // normalized away on save rather than kept for later reads to
-            // ignore.
+            // ignore. A cloud alias's language goes in its place, below.
             phonemizationLanguage = null,
             effectId = state.effectId,
             // Only cloud voices can fail for lack of a network, so only they
@@ -746,8 +851,12 @@ class AliasViewModel @Inject constructor(
             // Natural rather than persisting dead data.
             sentencePauseMs = state.sentencePause.sentenceMs
                 .takeIf { SentencePause.appliesTo(state.engine) } ?: 0,
-        )
+        ).let { alias ->
+            if (!voicePaths.resolve(state.voiceId, state.engine).isCloud) return@let alias
+            alias.withLanguage(state.language ?: CloudApiVoiceCatalog.languageOf(state.voiceId) ?: primaries.value.home)
+        }
 
+        val pending = pendingSwitch(state)
         viewModelScope.launch {
             // A rename is now a plain upsert on the same id — one UPDATE,
             // no delete-and-reinsert. Per-app routing, other aliases'
@@ -761,6 +870,17 @@ class AliasViewModel @Inject constructor(
             // A language's first alias is written down as its primary, and an
             // alias moved to another language's voice hands its place on.
             primaryAliases.settle()
+            // A cloud alias becomes a primary only by the user's own save, and
+            // a pending switch saved off leaves it none (#325 review M2: an
+            // on-device primary moved to a cloud voice kept its pointer).
+            val language = alias.cloudLanguage
+            if (language != null && pending) {
+                if (state.primaryOnSave && canBePrimary(alias)) {
+                    primaryAliases.make(alias.id, language)
+                } else if (primaryAliases.now().byLanguage[language]?.id == alias.id) {
+                    primaryAliases.release(language)
+                }
+            }
             // Saved with a voice that speaks: its "has no voice" or
             // "spoke instead" notice is out of date (#302 review F10).
             if (emptyVoiceCheck.of(alias.voiceId) == null) aliasNotices.fixedOrDeleted(alias.id)
@@ -806,7 +926,12 @@ class AliasViewModel @Inject constructor(
      * (#294, Max 2026-11-30); the editor doesn't show the switch then
      * ([primarySwitches]).
      */
-    fun setPrimary(id: String, language: String, on: Boolean) {
+    fun setPrimary(id: String?, language: String, on: Boolean) {
+        if (id == null || editorVoice.value.primarySwitches.any { it.pending }) {
+            // Not saved yet, or moved to another language: Save applies it.
+            _editorState.value = _editorState.value.copy(primaryOnSave = on)
+            return
+        }
         viewModelScope.launch {
             if (!on) {
                 primaryAliases.release(language)
@@ -818,18 +943,28 @@ class AliasViewModel @Inject constructor(
     }
 
     /**
-     * The "Primary for" switches [editor] shows: one for the alias's own
-     * language, or one for each of the user's languages on a multilingual
-     * cloud voice. None for an alias that isn't saved yet, whose voice was
-     * changed and not saved, or whose voice can't speak (#294).
+     * The "Primary for <language>" switch [editor] shows (one language per
+     * alias, Max 2026-12-03). A new cloud alias, or one moved to another
+     * language, gets a pending one that Save applies ([EditorState.primaryOnSave]).
+     * None for an on-device alias that isn't saved yet, a voice changed and
+     * not saved, or a voice that can't speak (#294).
      */
     private suspend fun primarySwitches(editor: EditorState, primaries: PrimaryAliases): List<PrimarySwitch> {
-        val saved = aliases.value.firstOrNull { it.id == editor.editingId } ?: return emptyList()
-        if (editor.isNew || saved.voiceId != editor.voiceId || !canBePrimary(saved)) return emptyList()
-        return primaryAliases.offeredLanguages(saved, primaries).map { language ->
-            val on = primaries.byLanguage[language]?.id == saved.id
-            PrimarySwitch(language, on, locked = on && !primaryAliases.canTurnOff(saved))
+        val saved = aliases.value.firstOrNull { it.id == editor.editingId }
+        val language = editor.language
+        val voiceChanged = saved == null || saved.voiceId != editor.voiceId
+        if (language != null && (voiceChanged || primaryAliases.languageOf(saved!!) != language)) {
+            if (emptyVoiceFor(editor.voiceId) != null) return emptyList()
+            // Locked on where Save couldn't turn it off: it is the primary and
+            // nothing else on the phone could speak (review N3).
+            val locked = saved != null && primaries.byLanguage[language]?.id == saved.id &&
+                !primaryAliases.canTurnOff(saved.copy(voiceId = editor.voiceId, engine = editor.engine))
+            return listOf(PrimarySwitch(language, editor.primaryOnSave || locked, locked = locked, pending = true))
         }
+        if (saved == null || editor.isNew || voiceChanged || !canBePrimary(saved)) return emptyList()
+        val own = primaryAliases.offeredLanguage(saved, primaries)
+        val on = primaries.byLanguage[own]?.id == saved.id
+        return listOf(PrimarySwitch(own, on, locked = on && !primaryAliases.canTurnOff(saved)))
     }
 
     // -- internals -------------------------------------------------------------
@@ -851,8 +986,11 @@ class AliasViewModel @Inject constructor(
 /** [AliasViewModel.editorVoice]: why the editor's voice can't speak (null: it can), and its "Primary for" switches. */
 data class EditorVoice(val empty: EmptyVoice? = null, val primarySwitches: List<PrimarySwitch> = emptyList())
 
-/** One "Primary for <language>" switch; [locked]: it is on and can't be turned off ([PrimaryAliasRepository.canTurnOff]). */
-data class PrimarySwitch(val language: String, val on: Boolean, val locked: Boolean = false)
+/**
+ * One "Primary for <language>" switch; [locked]: it is on and can't be turned
+ * off ([PrimaryAliasRepository.canTurnOff]); [pending]: Save applies it.
+ */
+data class PrimarySwitch(val language: String, val on: Boolean, val locked: Boolean = false, val pending: Boolean = false)
 
 /**
  * Engine choice for the alias editor's picker — decoupled from

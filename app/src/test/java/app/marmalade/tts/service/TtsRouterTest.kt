@@ -56,6 +56,17 @@ class TtsRouterTest {
         assertEquals(kathleen, router.resolveAlias("uuid-deleted"))
     }
 
+    /** Max 2026-12-03 (#325): a cloud voice never stands in, also not for a deleted alias. */
+    @Test
+    fun `a named alias that no longer exists never falls back to a cloud primary`() = runBlocking {
+        val nova = alias("uuid-nova", "Nova", "cloud-api-v1:openai:gpt-4o-mini-tts:nova")
+        val router = routerWith(nova)
+        settings.setOldPrimary(nova.id)
+
+        assertEquals(null, router.resolveAlias("uuid-deleted"))
+        assertEquals("unnamed: the main alias, as asked", nova, router.resolveAlias(null))
+    }
+
     private class MapAliasDao(private val rows: List<VoiceAlias>) : VoiceAliasDao {
         override fun getAll(): Flow<List<VoiceAlias>> = flowOf(rows)
         override suspend fun findById(id: String) = rows.firstOrNull { it.id == id }

@@ -40,7 +40,7 @@ class PrimaryAliasesTest {
         assertEquals(mapOf("de" to "karlsson", "en" to "ramone"), repo.ids())
 
         repo.settle()
-        assertEquals(PrimaryPointers(mapOf("de" to "karlsson", "en" to "ramone")), settings.pointers.value)
+        assertEquals(PrimaryPointers(mapOf("de" to "karlsson", "en" to "ramone"), oneLanguage = true), settings.pointers.value)
         assertEquals(mapOf("de" to "karlsson", "en" to "ramone"), repo.ids())
     }
 
@@ -52,12 +52,28 @@ class PrimaryAliasesTest {
         assertEquals("thorsten", repo(alba, karlsson, thorsten).ids()["de"])
     }
 
+    /**
+     * Changed by Max's ruling of 2026-12-03 22:00, one language per alias:
+     * a 1.3.x cloud primary stayed primary for all the user's languages
+     * (his 12-03 answer); now it keeps the phone's and a copy per other
+     * language is each one's primary (his default 1), so the outcome holds.
+     */
     @Test
-    fun `a cloud primary stays primary for all the user's languages`() = runTest {
+    fun `a 1_3 cloud primary for all the user's languages becomes one alias per language`() = runTest {
+        java.util.Locale.setDefault(java.util.Locale.US)
         settings.setOldPrimary("alloy")
-        val repo = repo(alba, alloy, thorsten, spoken = setOf("en", "fr"))
+        val dao = FakeAliasDao(listOf(alba, alloy.copy(fallbackAliasId = "alba"), thorsten))
+        val repo = fakePrimaryAliases(settings, dao, mappings, FakeDao(voices), spokenByUser = setOf("en", "fr"))
         repo.settle()
-        assertEquals(mapOf("de" to "alloy", "en" to "alloy", "fr" to "alloy"), settings.pointers.value.byLanguage)
+        val byName = dao.getAll().value.associateBy { it.name }
+        assertEquals("en", byName.getValue("alloy").cloudLanguage)
+        val german = byName.getValue("alloy · German")
+        val french = byName.getValue("alloy · French")
+        assertEquals(listOf("de", "fr"), listOf(german.cloudLanguage, french.cloudLanguage))
+        assertEquals(alloy.voiceId, german.voiceId)
+        assertEquals("its fallback doesn't speak German: Automatic", null, german.fallbackAliasId)
+        assertEquals(mapOf("de" to german.id, "en" to "alloy", "fr" to french.id), settings.pointers.value.byLanguage)
+        assertTrue(settings.pointers.value.oneLanguage)
     }
 
     @Test
@@ -115,25 +131,35 @@ class PrimaryAliasesTest {
         assertEquals(mapOf("de" to "thorsten", "en" to "alba"), repo(alba, ramone, thorsten).ids())
     }
 
-    /** Only the user's own pointer sends text to a provider (Max 2026-09-28). */
+    /**
+     * Only the user's own save or switch makes a cloud alias a primary (Max
+     * 2026-09-28; 2026-12-03, with one language per alias). Changed: until
+     * then a cloud alias alone on the phone became primary by itself.
+     */
     @Test
-    fun `a cloud alias never becomes primary by itself beside an on-device one`() = runTest {
+    fun `a cloud alias never becomes primary by itself`() = runTest {
         val repo = repo(alloy, alba, thorsten)
         repo.settle()
         assertFalse("alloy" in repo.now().ids)
-        // Alone, there is nobody else.
         settings.pointers.value = PrimaryPointers()
-        assertEquals(mapOf("en" to "alloy"), repo(alloy).ids())
+        val alone = repo(alloy)
+        alone.settle()
+        assertEquals(emptyMap<String, String>(), alone.ids())
     }
 
     @Test
-    fun `a cloud alias is primary for exactly the languages chosen`() = runTest {
-        val repo = repo(alba, thorsten, alloy)
+    fun `a cloud alias is primary for its one language when chosen`() = runTest {
+        settings.pointers.value = PrimaryPointers(oneLanguage = true) // updated already: its language stays
+        val german = alloy.withLanguage("de")
+        val repo = repo(alba, thorsten, german)
         repo.make("alloy", "de")
         assertEquals(mapOf("de" to "alloy", "en" to "alba"), repo.ids())
-        assertEquals(setOf("de", "en"), repo.offeredLanguages(alloy, repo.now()))
+        assertEquals("de", repo.offeredLanguage(german, repo.now()))
+        // A pointer for another language than its own counts as none.
+        repo.make("alloy", "fr")
+        assertEquals(mapOf("de" to "alloy", "en" to "alba"), repo.ids())
 
-        assertTrue(repo.canTurnOff(alloy))
+        assertTrue(repo.canTurnOff(german))
         assertFalse("an on-device primary can't be turned off", repo.canTurnOff(alba))
         assertTrue(repo.release("de"))
         assertEquals(mapOf("de" to "thorsten", "en" to "alba"), repo.ids())
@@ -143,24 +169,26 @@ class PrimaryAliasesTest {
      * Review M2: an on-device primary can't be turned off, a cloud one can,
      * and then stays off: German has no primary, however often the state is
      * settled, until an on-device alias speaks it or the user turns it on.
+     * No marks are needed for it since a cloud alias is never primary by itself.
      */
     @Test
     fun `a cloud primary turned off stays off`() = runTest {
-        for (others in listOf(arrayOf(alba, alloy), arrayOf(alloy))) {
-            settings.pointers.value = PrimaryPointers()
+        val german = alloy.withLanguage("de")
+        for (others in listOf(arrayOf(alba, german), arrayOf(german))) {
+            settings.pointers.value = PrimaryPointers(oneLanguage = true)
             voices = PocketVoiceCatalog.voices
             val repo = repo(*others)
             repo.make("alloy", "de")
-            assertTrue(repo.canTurnOff(alloy))
+            assertTrue(repo.canTurnOff(german))
             assertTrue(repo.release("de"))
             repeat(3) {
                 assertEquals(null, repo.ids()["de"])
                 repo.settle()
             }
             // An on-device alias takes the place, and its end doesn't bring the cloud back.
-            val german = repo(*others, thorsten)
-            german.settle()
-            assertEquals("thorsten", german.ids()["de"])
+            val withThorsten = repo(*others, thorsten)
+            withThorsten.settle()
+            assertEquals("thorsten", withThorsten.ids()["de"])
             repo.settle()
             assertEquals(null, repo.ids()["de"])
             repo.make("alloy", "de")
@@ -173,25 +201,15 @@ class PrimaryAliasesTest {
     fun `turning off the only cloud primary leaves none`() = runTest {
         voices = PocketVoiceCatalog.voices
         val repo = repo(alloy, sky)
-        repo.settle()
-        assertEquals(setOf("en"), repo.ids().keys)
+        repo.make("alloy", "en")
+        assertEquals(mapOf("en" to "alloy"), repo.ids())
         assertTrue(repo.release("en"))
         repo.settle()
         assertEquals(emptyMap<String, String>(), repo.ids())
-    }
-
-    /** The re-check's L6: the other cloud alias must not take the place once the one turned off is deleted. */
-    @Test
-    fun `deleting the cloud alias turned off doesn't make another cloud alias primary`() = runTest {
-        voices = PocketVoiceCatalog.voices
-        val repo = repo(alloy, sky)
-        repo.settle()
-        assertTrue(repo.release("en"))
+        // Deleting it doesn't make the other cloud alias primary either (the re-check's L6).
         val after = repo(sky)
-        repeat(2) {
-            assertEquals(emptyMap<String, String>(), after.ids())
-            after.settle()
-        }
+        after.settle()
+        assertEquals(emptyMap<String, String>(), after.ids())
         after.make("sky", "en")
         assertEquals("the user's own tap", mapOf("en" to "sky"), after.ids())
     }
@@ -199,9 +217,138 @@ class PrimaryAliasesTest {
     @Test
     fun `a cloud primary can't be turned off when nothing else on the phone can speak`() = runTest {
         val repo = repo(alloy)
+        repo.make("alloy", "en")
         assertFalse(repo.canTurnOff(alloy))
         assertFalse(repo.release("en"))
         assertEquals("alloy", repo.ids()["en"])
+    }
+
+    // -- One language per alias: the update (Max 2026-12-03 22:00) ---------------
+
+    /** An early 1.4.0 install: a cloud alias primary for English, German and Japanese, routed, with a picked fallback. */
+    @Test
+    fun `the update gives each language of a cloud primary its own copy, once`() = runTest {
+        java.util.Locale.setDefault(java.util.Locale.US)
+        val nova = alloy.copy(name = "Nova", speed = 1.3f, effectId = "builtin:cave", fallbackAliasId = "alba", createdAt = 5)
+        settings.pointers.value = PrimaryPointers(mapOf("en" to "alloy", "de" to "alloy", "ja" to "alloy"))
+        mappings.upsert(AppAliasMapping("com.example.chat", "alloy", null, 0L))
+        val dao = FakeAliasDao(listOf(alba, nova, thorsten))
+        val repo = fakePrimaryAliases(settings, dao, mappings, FakeDao(voices))
+        repeat(2) { repo.settle() }
+        fakePrimaryAliases(settings, dao, mappings, FakeDao(voices)).settle() // another start
+        val all = dao.getAll().value
+        assertEquals(setOf("alba", "Nova", "Nova · German", "Nova · Japanese", "thorsten"), all.map { it.name }.toSet())
+        assertEquals(5, all.size)
+        val (german, japanese) = listOf("Nova · German", "Nova · Japanese").map { n -> all.single { it.name == n } }
+        for (copy in listOf(german, japanese)) {
+            assertEquals(listOf(nova.voiceId, 1.3f, "builtin:cave"), listOf(copy.voiceId, copy.speed, copy.effectId))
+            assertEquals(null, copy.fallbackAliasId)
+        }
+        assertEquals("en", all.single { it.id == "alloy" }.cloudLanguage)
+        assertEquals("alba", all.single { it.id == "alloy" }.fallbackAliasId)
+        assertEquals(mapOf("de" to german.id, "en" to "alloy", "ja" to japanese.id), repo.ids())
+        assertEquals("routes stay on the original", listOf("alloy"), mappings.getAll().value.map { it.aliasId })
+    }
+
+    @Test
+    fun `the update keeps the phone's language, else the first, and finds a taken name`() = runTest {
+        java.util.Locale.setDefault(java.util.Locale.US)
+        val taken = alias("other", PocketLanguages.JAPANESE.defaultVoiceId).copy(name = "alloy · Japanese")
+        settings.pointers.value = PrimaryPointers(mapOf("de" to "alloy", "ja" to "alloy"))
+        val dao = FakeAliasDao(listOf(alba, alloy, taken))
+        fakePrimaryAliases(settings, dao, mappings, FakeDao(voices), home = { "fr" }).settle()
+        val all = dao.getAll().value
+        assertEquals("de", all.single { it.id == "alloy" }.cloudLanguage)
+        assertEquals("ja", all.single { it.name == "alloy · Japanese 2" }.cloudLanguage)
+    }
+
+    /** Primary for nothing: its one-language voice's language, else the phone's; nobody's primary by it. */
+    @Test
+    fun `the update gives a cloud alias primary for nothing its voice's or the phone's language`() = runTest {
+        val dao = FakeAliasDao(listOf(alba, alloy, sky.copy(id = "sky")))
+        fakePrimaryAliases(settings, dao, mappings, FakeDao(voices), home = { "de" }).settle()
+        val all = dao.getAll().value.associateBy { it.id }
+        assertEquals("de", all.getValue("alloy").cloudLanguage)
+        assertEquals("en", all.getValue("sky").cloudLanguage)
+        assertEquals(2, dao.getAll().value.count { PrimaryAliases.isCloud(it) })
+    }
+
+    /** A run cut off after its copies but before the pointers: the next one finds them instead of making more. */
+    @Test
+    fun `the update finds a copy a cut-off run made`() = runTest {
+        java.util.Locale.setDefault(java.util.Locale.US)
+        val made = alloy.copy(id = "made", name = "alloy · German", createdAt = 1).withLanguage("de")
+        settings.pointers.value = PrimaryPointers(mapOf("en" to "alloy", "de" to "alloy"))
+        val dao = FakeAliasDao(listOf(alba, alloy, made))
+        val repo = fakePrimaryAliases(settings, dao, mappings, FakeDao(voices))
+        repo.settle()
+        assertEquals(3, dao.getAll().value.size)
+        assertEquals(mapOf("de" to "made", "en" to "alloy"), repo.ids())
+    }
+
+    /**
+     * #325 review L8: a run cut off after its copies, resumed after the
+     * phone's language changed: the copies are found by voice and language,
+     * not by name (which now reads "Deutsch"), and no second set is made.
+     */
+    @Test
+    fun `a resumed update after a phone language change makes no second set of copies`() = runTest {
+        val before = java.util.Locale.getDefault()
+        java.util.Locale.setDefault(java.util.Locale.GERMANY)
+        try { resumedAfterALanguageChange() } finally { java.util.Locale.setDefault(before) }
+    }
+
+    private suspend fun resumedAfterALanguageChange() {
+        val first = alloy.withLanguage("en")
+        val german = alloy.copy(id = "made-de", name = "alloy · German", createdAt = 1).withLanguage("de")
+        val japanese = alloy.copy(id = "made-ja", name = "alloy · Japanese", createdAt = 2).withLanguage("ja")
+        settings.pointers.value = PrimaryPointers(mapOf("en" to "alloy", "de" to "alloy", "ja" to "alloy"))
+        val dao = FakeAliasDao(listOf(alba, first, german, japanese))
+        val repo = fakePrimaryAliases(settings, dao, mappings, FakeDao(voices), home = { "de" })
+        repo.settle()
+        assertEquals(3, dao.getAll().value.count { PrimaryAliases.isCloud(it) })
+        assertEquals(mapOf("de" to "made-de", "en" to "alloy", "ja" to "made-ja"), repo.ids())
+    }
+
+    /**
+     * #325 review N6: a first run ignores an old phonemization value on a
+     * cloud alias (a build before #209 could leave "de" there): the phone's
+     * language keeps the original. Only a resumed run, whose copies exist,
+     * trusts the language it finds.
+     */
+    @Test
+    fun `a first update run ignores an old phonemization value`() = runTest {
+        java.util.Locale.setDefault(java.util.Locale.US)
+        settings.pointers.value = PrimaryPointers(mapOf("en" to "alloy", "de" to "alloy"))
+        val dao = FakeAliasDao(listOf(alba, alloy.copy(phonemizationLanguage = "de")))
+        fakePrimaryAliases(settings, dao, mappings, FakeDao(voices)).settle()
+        assertEquals("en", dao.getAll().value.single { it.id == "alloy" }.cloudLanguage)
+        assertEquals("de", dao.getAll().value.single { it.name == "alloy · German" }.cloudLanguage)
+    }
+
+    /** #325 review L8: a taken copy name gets " 2" within an alias name's length. */
+    @Test
+    fun `a taken copy name stays a valid alias name`() = runTest {
+        java.util.Locale.setDefault(java.util.Locale.US)
+        val long = alloy.copy(name = "A very long cloud alias name for the narrator")
+        val copyName = fakePrimaryAliases(settings, FakeAliasDao(emptyList()), mappings, FakeDao(voices)).copyName(long.name, "de")
+        val taken = alias("other", PocketLanguages.GERMAN.defaultVoiceId).copy(name = copyName)
+        settings.pointers.value = PrimaryPointers(mapOf("en" to "alloy", "de" to "alloy"))
+        val dao = FakeAliasDao(listOf(alba, long, taken))
+        fakePrimaryAliases(settings, dao, mappings, FakeDao(voices)).settle()
+        val copy = dao.getAll().value.single { PrimaryAliases.isCloud(it) && it.id != "alloy" }
+        assertTrue(copy.name, copy.name.endsWith(" 2") && VoiceAlias.isValidName(copy.name))
+    }
+
+    /** #325 review L1: on a Hindi phone the copy's name has combining marks; it is still a valid name. */
+    @Test
+    fun `a copy named on a Hindi phone is a valid alias name`() {
+        val repo = fakePrimaryAliases(settings, FakeAliasDao(emptyList()), mappings, FakeDao(voices))
+        for (language in listOf("de", "hi", "ja")) {
+            val name = repo.copyName("Nova", language, java.util.Locale.forLanguageTag("hi"))
+            assertTrue(name, VoiceAlias.isValidName(name))
+        }
+        assertTrue(VoiceAlias.isValidName("हिन्दी आवाज़"))
     }
 
     /**

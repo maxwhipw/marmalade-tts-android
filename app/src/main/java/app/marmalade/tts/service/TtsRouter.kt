@@ -1,6 +1,7 @@
 package app.marmalade.tts.service
 
 import app.marmalade.tts.data.PrimaryAliasRepository
+import app.marmalade.tts.data.PrimaryAliases
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceAliasDao
 import javax.inject.Inject
@@ -19,9 +20,13 @@ class TtsRouter @Inject constructor(
     /**
      * @param aliasId an alias the caller named outright (the reader, reading
      *   an article in a language the primary's voice doesn't speak); a deleted
-     *   one falls through to the main alias.
+     *   one falls through to the main alias, unless that is a cloud one: a
+     *   cloud voice never stands in for another alias (Max 2026-12-03, #325).
      * @return null with no alias: the caller speaks the default voice, dry, at 1.0x.
      */
-    suspend fun resolveAlias(aliasId: String?): VoiceAlias? =
-        aliasId?.let { aliasDao.findById(it) } ?: primaryAliases.now().main
+    suspend fun resolveAlias(aliasId: String?): VoiceAlias? {
+        val main = primaryAliases.now().main
+        if (aliasId == null) return main
+        return aliasDao.findById(aliasId) ?: main?.takeUnless(PrimaryAliases::isCloud)
+    }
 }

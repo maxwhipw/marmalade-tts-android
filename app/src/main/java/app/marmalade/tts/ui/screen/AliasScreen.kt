@@ -208,6 +208,7 @@ fun AliasScreen(
     val previewState by viewModel.previewState.collectAsStateWithLifecycle()
     val emptyVoices by viewModel.emptyVoices.collectAsStateWithLifecycle()
     val editorVoice by viewModel.editorVoice.collectAsStateWithLifecycle()
+    val aliasLanguages by viewModel.aliasLanguages.collectAsStateWithLifecycle()
     val retiredVoiceOrigins by viewModel.retiredVoiceOrigins.collectAsStateWithLifecycle()
 
     val mappings by routingViewModel.mappings.collectAsStateWithLifecycle()
@@ -364,6 +365,7 @@ fun AliasScreen(
                                 fadeOutSpec = MarmaladeMotion.fast(),
                             ),
                             alias = alias,
+                            language = aliasLanguages[alias.id],
                             primaryFor = primaryLabel(primaries.languagesOf(alias.id), severalLanguages),
                             effectName = effects.firstOrNull { it.id == alias.effectId }?.name
                                 ?: stringResource(R.string.alias_no_effect),
@@ -407,9 +409,10 @@ fun AliasScreen(
             primarySwitches = editorVoice.primarySwitches,
             showSpeedWarning = showSpeedWarning,
             fallbackCandidates = viewModel.fallbackCandidates(),
-            onSetPrimary = { language, on ->
-                editorState.editingId?.let { viewModel.setPrimary(it, language, on) }
-            },
+            languages = viewModel.cloudLanguages(),
+            onLanguageChange = viewModel::onEditorLanguageChange,
+            onCopyForLanguage = viewModel::copyForLanguage,
+            onSetPrimary = { language, on -> viewModel.setPrimary(editorState.editingId, language, on) },
             onNameChange = viewModel::onEditorNameChange,
             onOpenVoicePicker = viewModel::openVoicePicker,
             onFallbackChange = viewModel::onEditorFallbackChange,
@@ -519,6 +522,8 @@ private fun EmptyState() {
 @Composable
 private fun AliasCard(
     alias: VoiceAlias,
+    /** The language it speaks (one per alias, #319); its chip carries ★ on a primary. */
+    language: String?,
     primaryFor: PrimaryLabel?,
     effectName: String,
     voicePath: VoicePath,
@@ -535,7 +540,7 @@ private fun AliasCard(
     // An alias that can't speak (#294) gets an edge in the note's ink.
     val edge = empty?.let { BorderStroke(1.5.dp, emptyNoteColors().ink) }
     val body: @Composable ColumnScope.() -> Unit = {
-        AliasCardBody(alias, primaryFor, effectName, voicePath, routedApps, onOpenRouting, empty, wasVoice, onPickVoice, onRemove)
+        AliasCardBody(alias, language, primaryFor, effectName, voicePath, routedApps, onOpenRouting, empty, wasVoice, onPickVoice, onRemove)
     }
     // Dark mode gets the lab's card (hairline, soft shadow); light mode keeps
     // the plain Material card it had, by Max's pick in the #83 lab (G).
@@ -550,6 +555,7 @@ private fun AliasCard(
 @Composable
 private fun AliasCardBody(
     alias: VoiceAlias,
+    language: String?,
     primaryFor: PrimaryLabel?,
     effectName: String,
     voicePath: VoicePath,
@@ -566,28 +572,16 @@ private fun AliasCardBody(
         // whole row read lopsided. Inline with the name it reads as what
         // it is — a property of the alias, not a separate control column.
         Column(modifier = Modifier.padding(horizontal = 14.dp)) {
-            // Pill sits hard right rather than trailing the name:
-            // it's a status badge, not part of the title, and a fixed
-            // corner keeps it in the same place regardless of how long
-            // the alias name is.
-            Row(
+            // A primary shows as ★ in its language chip below (Max,
+            // 2026-12-03 22:05); the PRIMARY pill that sat here is gone.
+            Text(
+                text = alias.name,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // The name takes all the slack so the pill is pushed to
-                // the edge. It used to be weight(fill = false) followed by
-                // a weighted Spacer, which made two weighted siblings
-                // split the leftover evenly — landing the pill mid-card.
-                Text(
-                    text = alias.name,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                if (primaryFor != null) PrimaryPill(primaryFor)
-            }
+            )
             Text(
                 text = when {
                     empty == null -> voicePath.summary
@@ -632,6 +626,7 @@ private fun AliasCardBody(
                         leadingCloud = voicePath.isCloud,
                     )
                 }
+                if (language != null) LanguageChip(language, primary = primaryFor != null)
                 MetaChip(text = stringResource(R.string.alias_speed_chip, alias.speed))
                 MetaChip(text = effectName)
             }
@@ -880,6 +875,11 @@ private fun AliasEditorSheet(
     primarySwitches: List<PrimarySwitch>,
     showSpeedWarning: Boolean,
     fallbackCandidates: List<VoiceAlias>,
+    /** The languages a cloud alias can have (#319). */
+    languages: List<String>,
+    onLanguageChange: (String) -> Unit,
+    /** False while the open alias has unsaved edits, unless discarding them (then it asks first). */
+    onCopyForLanguage: (language: String, discard: Boolean) -> Boolean,
     onSetPrimary: (language: String, on: Boolean) -> Unit,
     onNameChange: (String) -> Unit,
     onOpenVoicePicker: () -> Unit,
@@ -894,6 +894,8 @@ private fun AliasEditorSheet(
     onDismiss: () -> Unit,
 ) {
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    // "Copy for another language" waiting on "Discard changes?" (#325 review L2).
+    var copyAfterDiscard by rememberSaveable { mutableStateOf<String?>(null) }
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
         confirmValueChange = { target ->
@@ -985,6 +987,11 @@ private fun AliasEditorSheet(
             // fallback only appears for them. Hidden entirely otherwise
             // rather than shown disabled — a permanently-greyed control on
             // every on-device alias would be noise.
+            // A cloud alias speaks one language, like an on-device one (Max
+            // 2026-12-03 22:00); an on-device voice's is its own.
+            if (voicePath?.isCloud == true && state.language != null) {
+                LanguagePicker(selected = state.language, options = languages, onPick = onLanguageChange)
+            }
             if (voicePath?.isCloud == true) {
                 FallbackPicker(
                     selected = state.fallbackAliasId,
@@ -1044,6 +1051,26 @@ private fun AliasEditorSheet(
 
             if (primarySwitches.isNotEmpty()) PrimarySwitches(primarySwitches, onSetPrimary)
 
+            // The same voice for another language: a new alias, opened unsaved.
+            if (!state.isNew && voicePath?.isCloud == true && state.language != null) {
+                var copying by remember { mutableStateOf(false) }
+                TextButton(onClick = { copying = true }) { Text(stringResource(R.string.alias_copy_for_language)) }
+                if (copying) {
+                    LanguageDialog(
+                        title = stringResource(R.string.alias_copy_for_language),
+                        options = languages - state.language,
+                        onPick = {
+                            copying = false
+                            if (!onCopyForLanguage(it, false)) {
+                                copyAfterDiscard = it
+                                confirmDiscard = true
+                            }
+                        },
+                        onDismiss = { copying = false },
+                    )
+                }
+            }
+
             // Pocket speaks the language of its engine, and English Pocket
             // English, so its language field is shown disabled at English
             // rather than removed: the fact that the language is fixed is
@@ -1080,18 +1107,20 @@ private fun AliasEditorSheet(
 
     if (confirmDiscard) {
         AlertDialog(
-            onDismissRequest = { confirmDiscard = false },
+            onDismissRequest = { confirmDiscard = false; copyAfterDiscard = null },
             title = { Text(stringResource(R.string.alias_discard_title)) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         confirmDiscard = false
-                        onDismiss()
+                        val copy = copyAfterDiscard
+                        copyAfterDiscard = null
+                        if (copy != null) onCopyForLanguage(copy, true) else onDismiss()
                     },
                 ) { Text(stringResource(R.string.alias_discard)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDiscard = false }) {
+                TextButton(onClick = { confirmDiscard = false; copyAfterDiscard = null }) {
                     Text(stringResource(R.string.alias_keep_editing))
                 }
             },
@@ -1457,36 +1486,6 @@ private fun FallbackPicker(
     }
 }
 
-/**
- * The "PRIMARY" badge. A small caps pill rather than an [AssistChip] —
- * AssistChip is a 32dp-tall interactive control, and using one for a
- * non-interactive label made it compete with the alias name it sits next to.
- *
- * Primary orange in light; toast in dark, where bright orange is off-brand.
- */
-@Composable
-private fun PrimaryPill(primaryFor: PrimaryLabel) {
-    val locale = LocalConfiguration.current.locales[0]
-    val spoken = primaryFor.languages?.let { stringResource(R.string.alias_primary_for, it) }
-    val dark = MaterialTheme.depth.isDark
-    Surface(
-        shape = PillShape,
-        color = if (dark) MarmaladeToast else MaterialTheme.colorScheme.primary,
-    ) {
-        Text(
-            text = primaryFor.languages?.let { stringResource(R.string.alias_primary_pill_language, it.uppercase(locale)) }
-                ?: stringResource(R.string.alias_primary_pill),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = if (dark) MarmaladeToastInk else MaterialTheme.colorScheme.onPrimary,
-            // "Primary for German" instead of capitals and a middle dot.
-            modifier = Modifier
-                .padding(horizontal = 9.dp, vertical = 3.dp)
-                .then(if (spoken == null) Modifier else Modifier.semantics { contentDescription = spoken }),
-        )
-    }
-}
-
 /** A primary alias's languages, by name ("German, English"); null when every alias is in one language (#319). */
 private data class PrimaryLabel(val languages: String?)
 
@@ -1530,17 +1529,108 @@ private fun PrimarySwitches(switches: List<PrimarySwitch>, onSet: (language: Str
     }
 }
 
+/** A cloud alias's "Language" row (#319): the languages the app can tell apart in a text. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LanguagePicker(selected: String, options: List<String>, onPick: (String) -> Unit) {
+    val locale = LocalConfiguration.current.locales[0]
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(
+            value = languageName(selected, locale),
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(stringResource(R.string.alias_language)) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier
+                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                .fillMaxWidth(),
+        )
+        // Dressed like the offline fallback's menu.
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            shape = MaterialTheme.shapes.small,
+            containerColor = MaterialTheme.depth.raised,
+            tonalElevation = 0.dp,
+            shadowElevation = 8.dp,
+            border = BorderStroke(1.dp, MaterialTheme.depth.line2),
+        ) {
+            for (language in options) {
+                DropdownMenuItem(
+                    text = { Text(languageName(language, locale)) },
+                    onClick = { onPick(language); expanded = false },
+                )
+            }
+        }
+    }
+}
+
+/** "Copy for another language": the languages to pick from. */
+@Composable
+private fun LanguageDialog(title: String, options: List<String>, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    val locale = LocalConfiguration.current.locales[0]
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                for (language in options) {
+                    Text(
+                        text = languageName(language, locale),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(role = Role.Button) { onPick(language) }
+                            .heightIn(min = 48.dp)
+                            .padding(vertical = 12.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.alias_cancel)) } },
+    )
+}
+
+/**
+ * The alias's language chip (one language per alias, #319). On a primary it
+ * carries ★ in the toast colours (Max 2026-12-03 22:05: "Like a star within
+ * the chip"); TalkBack reads "German, Primary for German", never the star.
+ */
+@Composable
+private fun LanguageChip(language: String, primary: Boolean) {
+    val name = languageName(language, LocalConfiguration.current.locales[0])
+    if (!primary) {
+        MetaChip(text = name)
+        return
+    }
+    val spoken = name + ", " + stringResource(R.string.alias_primary_for, name)
+    Surface(
+        shape = PillShape,
+        color = MarmaladeToast,
+        modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
+    ) {
+        Text(
+            text = "★ $name",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = MarmaladeToastInk,
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+        )
+    }
+}
+
 /**
  * A compact metadata chip for the alias card.
  *
- * Hand-rolled rather than [AssistChip] for the same reason as [PrimaryPill]:
- * these are labels, not buttons (the whole card is the tap target), and the
- * Material chip's minimum height made three of them dominate the card.
+ * Hand-rolled rather than [AssistChip]: these are labels, not buttons (the
+ * whole card is the tap target), and the Material chip's minimum height made
+ * three of them dominate the card.
  *
- * [filled] marks the one chip that carries real information: toast in light
- * (the scheme's primaryContainer), a toast wash with toast text in dark, so
- * it stays quieter than the solid PRIMARY pill above it. The rest are quiet
- * outlines: a hairline edge and dim text.
+ * [filled] marks the chip that says where the voice runs: toast in light
+ * (the scheme's primaryContainer), a toast wash with toast text in dark. The
+ * rest are quiet outlines: a hairline edge and dim text.
  */
 @Composable
 private fun MetaChip(

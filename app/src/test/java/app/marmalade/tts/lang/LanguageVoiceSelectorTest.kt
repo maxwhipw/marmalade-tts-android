@@ -160,6 +160,23 @@ class LanguageVoiceSelectorTest {
         assertEquals(VoiceChoice.Primary, selector(germanAlias, assets = onlyGerman).select("OK 42", "article", "ReaderVoice"))
     }
 
+    /**
+     * #325 review M4 (Max 2026-12-03: unclear text counts as the phone's
+     * language; 21:53: a cloud voice is never a fallback). An English phone
+     * with no English voice, a cloud alias German's primary: unclear shared
+     * text is English, never handed to the German cloud alias.
+     */
+    @Test
+    fun `unclear text never goes to a cloud primary of another language than the phone's`() = runBlocking {
+        val cloudDe = VoiceAlias(
+            id = "id-cloud", name = "cloud", engine = "cloud-api-v1", voiceId = "cloud-api-v1:openai:gpt-4o-mini-tts:alloy",
+            speed = 1.0f, effectPreset = "NONE", createdAt = 1, phonemizationLanguage = "de",
+        )
+        val choice = selector(cloudDe, assets = InstalledVoiceAssets(engines = setOf(pocketDe)), pointers = mapOf("de" to "id-cloud"))
+            .select("OK 42", "share", "ShareVoice")
+        assertTrue("$choice", choice != VoiceChoice.Primary && (choice as? VoiceChoice.Alias)?.aliasId != "id-cloud")
+    }
+
     /** #134: names carry no evidence ("Marco Polo" read as Italian before). */
     @Test
     fun `a share full of names stays on an English primary`() = runBlocking {
@@ -194,9 +211,10 @@ class LanguageVoiceSelectorTest {
             engines = setOf(pocket, vits, PocketLanguages.FRENCH.engine, PocketLanguages.ITALIAN.engine),
             packs = setOf(chaowenPack),
         ),
+        pointers: Map<String, String>? = null,
     ): LanguageVoiceSelector {
         val settings = FakeSettings(initialId = primary.voiceId)
-        settings.setOldPrimary(primary.id)
+        if (pointers == null) settings.setOldPrimary(primary.id) else settings.pointers.value = app.marmalade.tts.data.PrimaryPointers(pointers, oneLanguage = true)
         val route = LanguageRoute(LangDetector(File("src/main/assets/langdetect.tab").readLines(), systemCjk = null)) { locale }
         return LanguageVoiceSelector(
             route = route,

@@ -569,19 +569,40 @@ class MarmaladeTtsService : TextToSpeechService() {
      */
     private fun liveVoiceName(voiceName: String): String = liveVoiceId(voiceName, filesDir)
 
+    /**
+     * The cloud voices [onGetDefaultVoiceNameFor] has ever named: a request
+     * carrying one is an echo, never an app's pick (#325 review M1,
+     * [SpeakerResolver]'s row 2). Read from [SettingsRepository.cloudDefaultVoices]
+     * on first use and written back as it grows, so it outlives the process
+     * (review N1): a client may keep the name across our process's death.
+     */
+    private val cloudDefaults: MutableSet<String> by lazy {
+        java.util.concurrent.ConcurrentHashMap.newKeySet<String>().apply {
+            addAll(runCatching { runBlocking { settings.cloudDefaultVoices.first() } }.getOrDefault(emptySet()))
+        }
+    }
+
     public override fun onGetDefaultVoiceNameFor(
         lang: String?,
         country: String?,
         variant: String?,
-    ): String {
+    ): String = defaultVoiceNameFor(lang, country, variant).also { name ->
+        if (name.startsWith(CloudApiVoiceCatalog.ENGINE + ":") && cloudDefaults.add(name)) {
+            // Written before the client can stamp it into a request.
+            runCatching { runBlocking { settings.addCloudDefaultVoice(name) } }
+                .onFailure { Log.w(TAG, "couldn't keep the cloud default $name", it) }
+        }
+    }
+
+    private fun defaultVoiceNameFor(lang: String?, country: String?, variant: String?): String {
         if (onIsLanguageAvailable(lang, country, variant) == TextToSpeech.LANG_NOT_SUPPORTED) {
             return ""
         }
         // The language's primary (#319). Android stamps this answer into every
         // request of a client that calls setLanguage, and takes the request's
-        // language from the voice it names: so a multilingual cloud primary,
-        // listed as en-US, isn't named for another language; the language's
-        // on-device default is, and SpeakerResolver reads it as an echo. Only
+        // language from the voice it names: so a cloud primary listed under
+        // another language (OpenAI's voices are all en-US) isn't named; the
+        // language's on-device default is, and SpeakerResolver reads it as an echo. Only
         // a voice onGetVoices lists: the framework looks the name up there.
         val primaries = runBlocking { primaryAliases.of(storedPrimaries()) }
         val language = TtsLocales.toIso2Language(lang)
@@ -589,14 +610,30 @@ class MarmaladeTtsService : TextToSpeechService() {
         fun named(alias: VoiceAlias?) = alias?.takeIf { emptyVoiceOf(it.voiceId, filesDir) == null }
             ?.let { liveVoiceName(it.voiceId) }?.takeIf { voice -> listed.any { it.id == voice } }
         val primary = primaries.byLanguage[language]
-        if (primary != null && primaryAliases.languageOf(primary) == language) named(primary)?.let { return it }
+        val listedAs = primary?.let { named(it) }?.let { voice -> listed.first { it.id == voice }.languageCode.substringBefore('-') }
+        val listedRight = primary != null && (!PrimaryAliases.isCloud(primary) || TtsLocales.toIso2Language(listedAs) == language)
+        if (primary != null && primaryAliases.languageOf(primary) == language && listedRight) {
+            named(primary)?.let { return it }
+        }
+        // Never a cloud voice but the language's primary's (#325 review H1):
+        // Android stamps the answer into the client's requests, and a cloud
+        // voice that is no primary must never be how its text reaches a provider.
+        val primaryVoice = primary?.let(::named)
+        val offered = listed.filter { it.engine != CloudApiVoiceCatalog.ENGINE || it.id == primaryVoice }
         if (language != TtsLocales.BASELINE_LANGUAGE) {
             // A Pocket user keeps their voice when the language's Pocket answers (#68).
-            localeDefaultVoice(lang, country, listed, TtsLocales.pocketVoiceKeyOf(primaries.main?.voiceId))?.let { return it.id }
+            localeDefaultVoice(lang, country, offered, TtsLocales.pocketVoiceKeyOf(primaries.main?.voiceId))?.let { return it.id }
         }
         // English: a voice of its own, else the main alias's, so English stays
-        // available with no English voice installed.
-        return englishDefaultVoiceId(primary?.let(::named), country, listed) ?: named(primaries.main).orEmpty()
+        // available with no English voice installed; a cloud main alias only
+        // as the language's own primary.
+        val main = primaries.main?.takeIf { !PrimaryAliases.isCloud(it) || it.id == primary?.id }
+        return englishDefaultVoiceId(primaryVoice, country, offered) ?: named(main)
+            // Before naming nothing (setLanguage would then fail), the phone
+            // language's primary, a cloud one too (review N2): its name is an
+            // echo ([cloudDefaults]), so rows 3 to 6 still decide who speaks.
+            ?: named(primaries.byLanguage[primaries.home])
+            ?: ""
     }
 
     // Widened to public so MarmaladeTtsServiceTest can exercise the
@@ -621,6 +658,15 @@ class MarmaladeTtsService : TextToSpeechService() {
 
         // Who speaks: [SpeakerResolver].
         val params = resolveSpeaker(request)
+        if (params.nobody) {
+            // Nobody may read it (#325): quiet and no error, as for text no
+            // voice reads (#295), with its notice when the text has letters.
+            Log.i(TAG, "onSynthesizeText: nobody on the phone may read it chars=${rawText.length}")
+            clientCallback.start(NOBODY_SAMPLE_RATE, AudioFormat.ENCODING_PCM_16BIT, 1)
+            clientCallback.done()
+            if (rawText.any(Char::isLetter)) speechNotices(null, voiceInstalled = true, fellBack = null, unread = rawText)
+            return
+        }
         val voiceId = params.voiceId
         val engineName = engineNameFor(voiceId)
         val activeSampleRate = sampleRateFor(voiceId, engineName)
@@ -1042,6 +1088,8 @@ class MarmaladeTtsService : TextToSpeechService() {
         val emptyAlias: VoiceAlias? = null,
         /** A stand-in speaks for an alias with no voice ([SpeakerChoice.standsFor]): the silent notice names both (#302C). */
         val fellBack: SpeechNotices.FellBack? = null,
+        /** [Speaker.Nobody]: nobody on the phone may read the text; the other fields are unused. */
+        val nobody: Boolean = false,
     )
 
     /**
@@ -1065,6 +1113,10 @@ class MarmaladeTtsService : TextToSpeechService() {
             country = request.country,
         )
         val choice = resolver.choose(ask)
+        if (choice.speaker == Speaker.Nobody) {
+            Log.d(TAG, "speaker: lang=${request.language} text=${choice.language} requested=${request.voiceName} → nobody")
+            return@runBlocking SynthParams(voiceId = "", speed = 1f, effectBlocks = emptyList(), nobody = true)
+        }
         val params = paramsFor(choice.speaker, choice.language, request)
         val alias = (choice.speaker as? Speaker.OfAlias)?.alias
         Log.d(TAG, "speaker: lang=${request.language} text=${choice.language} requested=${request.voiceName} → alias=${alias?.id} voice=${params.voiceId} speed=${params.speed}")
@@ -1105,18 +1157,20 @@ class MarmaladeTtsService : TextToSpeechService() {
         val live = HashMap<String, String>()
         return SpeakerResolver(
             primaries = primaries,
-            languageOf = { languages.getOrPut(it.voiceId) { primaryAliases.languageOf(it) } },
+            languageOf = { languages.getOrPut(it.id) { primaryAliases.languageOf(it) } },
             works = { working.getOrPut(it) { emptyVoiceOf(it, filesDir) == null } },
             live = { live.getOrPut(it) { liveVoiceName(it) } },
             installed = ::installedVoices,
             route = languageRoute,
             offline = { NetworkState.none(this) },
+            handedOut = { it in cloudDefaults },
         )
     }
 
     private fun nameOf(speaker: Speaker): String = when (speaker) {
         is Speaker.OfAlias -> speaker.alias.name
         is Speaker.OfVoice -> speaker.name
+        Speaker.Nobody -> ""
     }
 
     /** [speaker]'s synthesis parameters for text in [language], scaled to the client's rate. */
@@ -1124,13 +1178,14 @@ class MarmaladeTtsService : TextToSpeechService() {
         val alias = when (speaker) {
             is Speaker.OfAlias -> speaker.alias
             is Speaker.OfVoice -> speaker.like
+            Speaker.Nobody -> error("nobody speaks: resolveSpeaker answers it")
         }
         // An alias still on a retired voice (start-up's migration hasn't run yet) speaks its replacement.
         val voiceId = if (speaker is Speaker.OfVoice) speaker.voiceId else liveVoiceName(alias!!.voiceId)
         val engine = engineNameFor(voiceId)
         val reading = when {
             speaker is Speaker.OfVoice && speaker.anyLanguage -> LangDetector.AUTO
-            speaker is Speaker.OfAlias -> speaker.alias.phonemizationLanguage
+            speaker is Speaker.OfAlias -> speaker.alias.readingLanguage
             else -> null
         }
         return applyClientRate(
@@ -1611,6 +1666,9 @@ class MarmaladeTtsService : TextToSpeechService() {
             return localeDefaultVoice(lang, country, installed, TtsLocales.pocketVoiceKeyOf(routedVoiceId))?.id
                 ?: routedVoiceId
         }
+
+        /** The rate a request nobody reads ([Speaker.Nobody]) declares: no audio follows. */
+        private const val NOBODY_SAMPLE_RATE = 24_000
 
         /** What [onGetLanguage] reports until a language is loaded. */
         private val DEFAULT_LANGUAGE = arrayOf("eng", "USA", "")

@@ -10,14 +10,13 @@ import app.marmalade.tts.install.VoicePackCatalog
  *   [PrimaryAliases.settled] wrote it; null until something did.
  * @property legacyId   the one primary of 1.3.x and of 1.4.0 test builds
  *   before #319 (`primary_alias_id`); gone once [byLanguage] is written.
- * @property turnedOff  the languages whose cloud primary the user turned off:
- *   while there are any, no cloud alias becomes a primary by itself, not even
- *   after the one turned off is deleted.
+ * @property oneLanguage every cloud alias has been given one language
+ *   ([PrimaryAliasRepository.ensureOneLanguage], Max 2026-12-03 22:00).
  */
 data class PrimaryPointers(
     val byLanguage: Map<String, String>? = null,
     val legacyId: String? = null,
-    val turnedOff: Set<String> = emptySet(),
+    val oneLanguage: Boolean = false,
 )
 
 /**
@@ -63,7 +62,9 @@ data class PrimaryAliases(
         /**
          * @param aliases       every alias, oldest first (the DAO's order).
          * @param routedIds     aliases an app is routed to.
-         * @param languageOf    an alias's language, null for a multilingual cloud voice.
+         * @param languageOf    an alias's language; null only for a cloud alias
+         *   from before one language per alias, which the update reads as
+         *   multilingual.
          * @param works         whether its voice can speak here ([emptyVoiceOf]).
          * @param userLanguages the languages a cloud voice taken over from
          *   before #319 stays primary for; asked only then.
@@ -112,16 +113,17 @@ data class PrimaryAliases(
         ): PrimaryPointers {
             val stored = validPointers(pointers, now.ordered, now.home, languageOf, userLanguages).mapValues { it.value.id }
             val byLanguage = now.byLanguage.filterValues(works).mapValues { it.value.id } + stored
-            return PrimaryPointers(byLanguage, turnedOff = pointers.turnedOff)
+            return PrimaryPointers(byLanguage, oneLanguage = pointers.oneLanguage)
         }
 
         /**
          * The stored pointers that hold: the alias exists and its voice speaks
          * the language (an alias moved to another language's voice is no
          * pointer). Before #319's key was written: the old single primary, an
-         * on-device one for its own language, a multilingual cloud one for all
-         * of the user's. With nothing stored and no on-device alias at all, a
-         * cloud alias is taken the same way, unless the user turned one off.
+         * on-device one for its own language, a multilingual cloud one (before
+         * one language per alias) for all of the user's. A cloud alias is
+         * never taken by itself: only the user's own save or switch makes it
+         * a primary (Max 2026-12-03).
          */
         private suspend fun validPointers(
             pointers: PrimaryPointers,
@@ -135,9 +137,7 @@ data class PrimaryAliases(
                 byId[id]?.takeIf { alias -> languageOf(alias).let { it == null || it == language } || isSiwisOf(alias, language) }?.let { language to it }
             }.toMap()
             if (held.isNotEmpty()) return held
-            val single = byId[pointers.legacyId.takeIf { pointers.byLanguage == null }]
-                ?: aliases.firstOrNull().takeIf { aliases.all(::isCloud) && pointers.turnedOff.isEmpty() }
-                ?: return emptyMap()
+            val single = byId[pointers.legacyId.takeIf { pointers.byLanguage == null }] ?: return emptyMap()
             val languages = languageOf(single)?.let(::setOf) ?: userLanguages().ifEmpty { setOf(home) }
             return languages.associateWith { single }
         }

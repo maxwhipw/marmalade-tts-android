@@ -231,13 +231,18 @@ pack is held back too (#307).
   is read by that language's primary: in other apps, the reader and shared
   text. With one alias per language there is nothing to choose: an alias that
   is alone in its language is its primary. With several, the editor has a
-  switch, "Primary for German", instead of the "Make primary" button, and the
-  alias list says "PRIMARY · GERMAN" (just "PRIMARY" when you have one
-  language). A cloud alias that speaks many languages has a switch for each
-  language you use, and stays off where you turn it off. Updating keeps what you had: an on-device primary stays
-  primary for its own language, the other languages start with the first
-  alias in the list, and a cloud primary stays primary for all the languages
-  you speak.
+  switch, "Primary for German", instead of the "Make primary" button, and
+  each alias's language shows on its card, with a star on a primary
+  ("★ German"). Updating keeps what you had: an on-device primary stays
+  primary for its own language, and the other languages start with the first
+  alias in the list.
+- **Every alias speaks one language, cloud aliases too** (#319). A cloud
+  alias's editor has a Language row and "Copy for another language", which
+  opens a copy with the same voice, speed and effect for the language you
+  pick. Updating turns a cloud alias that was primary for several languages
+  into one alias per language ("Nova · German", "Nova · Japanese"), each the
+  primary of its language, so what you hear stays the same; apps routed to it
+  stay on the original.
 - **How another app's request finds its voice** (#319). The text decides the
   language. If that isn't clear, the language the app asks for counts when
   there is a voice for it, then the phone's language. Letters count too: Latin
@@ -250,11 +255,14 @@ pack is held back too (#307).
   text stays, and so does everything when nothing speaks the language. Text of
   an app with an on-device alias never goes to a cloud alias this way: your
   first on-device alias of the language reads it, or an installed voice.
-- **A cloud voice never stands in for an on-device one** (#317), and other
-  apps' text goes to a cloud alias only if the app is routed to it, the app
-  picked that voice by name, or the app has no alias of its own and the cloud
-  alias is primary for the text's language or, as your phone language's
-  primary, for text no other alias is for.
+- **A cloud voice is never a fallback** (#317, #325). Other apps' text goes to
+  a cloud alias only if the app is routed to it, the app picked that voice by
+  name, or the text is in a language the cloud alias is primary for (short or
+  unclear text counts as the language the app asks for, else the phone's). Text
+  in a language no voice on the phone speaks, and letters no voice reads, never
+  go to a cloud voice: they stay quiet, with the "couldn't read some text"
+  notification. The same goes for the reader and shared text, which a cloud
+  primary no longer reads in a language you have no voice for.
 - **A new install that finished setup with no voice** gets the "voice not
   installed" notification when an app asks it to speak (#317). Until now only
   updated installs did.

@@ -5,8 +5,6 @@
     <string name="alias_create">エイリアスを作成</string>
     <string name="alias_empty_title">エイリアスがまだありません</string>
     <string name="alias_empty_body">エイリアスは、ボイスと速度とエフェクトの組み合わせを「ナレーター」「劇的」などの名前で保存する機能です。＋をタップして作成してください。</string>
-    <string name="alias_primary_pill">メイン</string>
-    <string name="alias_primary_pill_language">メイン · %1$s</string>
     <string name="alias_chip_cloud">クラウド</string>
     <string name="alias_chip_on_device">端末内</string>
     <string name="alias_speed_chip">%1$.2f×</string>
@@ -38,7 +36,7 @@
     <!-- Editor sheet -->
     <string name="alias_edit_title">%1$s を編集</string>
     <string name="alias_name_label">名前</string>
-    <string name="alias_name_help">英数字、スペース、ハイフンが使えます（50 文字まで）。</string>
+    <string name="alias_name_help">英数字、スペース、ハイフン、中点（·）が使えます（50 文字まで）。</string>
     <string name="alias_error_name_taken">その名前はすでに使われています。</string>
     <string name="alias_error_missing_voice">このエイリアスに使うボイスを選んでください。</string>
     <string name="alias_voice_label">ボイス</string>
@@ -56,6 +54,11 @@
     <string name="alias_effect_label">エフェクト</string>
     <string name="alias_pick_effect">エフェクトを選択</string>
     <string name="alias_primary_for">%1$sのメイン</string>
+    <!-- A cloud alias's one language (#319, one language per alias) and its copy for another one. -->
+    <string name="alias_language">言語</string>
+    <string name="alias_copy_for_language">別の言語用にコピー</string>
+    <!-- A copy's name: the alias's name, then the language. -->
+    <string name="alias_copy_name">%1$s · %2$s</string>
     <string name="alias_primary_locked">代わりに別のエイリアスをメインにしてください</string>
     <string name="alias_save">保存</string>
 

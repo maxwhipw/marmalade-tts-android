@@ -5,8 +5,6 @@
     <string name="alias_create">Créer un alias</string>
     <string name="alias_empty_title">Aucun alias pour l\'instant</string>
     <string name="alias_empty_body">Un alias enregistre une voix + une vitesse + un effet sous un nom comme «&#160;narrateur&#160;» ou «&#160;dramatique&#160;». Appuyez sur + pour en créer un.</string>
-    <string name="alias_primary_pill">PRINCIPAL</string>
-    <string name="alias_primary_pill_language">PRINCIPAL · %1$s</string>
     <string name="alias_chip_cloud">Cloud</string>
     <string name="alias_chip_on_device">Sur l\'appareil</string>
     <string name="alias_speed_chip">%1$.2f×</string>
@@ -39,7 +37,7 @@
     <!-- Editor sheet -->
     <string name="alias_edit_title">Modifier %1$s</string>
     <string name="alias_name_label">Nom</string>
-    <string name="alias_name_help">Lettres, chiffres, espaces, tirets — 50 caractères maximum.</string>
+    <string name="alias_name_help">Lettres, chiffres, espaces, tirets et points (·) — 50 caractères maximum.</string>
     <string name="alias_error_name_taken">Ce nom est déjà utilisé.</string>
     <string name="alias_error_missing_voice">Choisissez une voix pour cet alias.</string>
     <string name="alias_voice_label">Voix</string>
@@ -57,6 +55,11 @@
     <string name="alias_effect_label">Effet</string>
     <string name="alias_pick_effect">Choisir un effet</string>
     <string name="alias_primary_for">Principal pour : %1$s</string>
+    <!-- A cloud alias's one language (#319, one language per alias) and its copy for another one. -->
+    <string name="alias_language">Langue</string>
+    <string name="alias_copy_for_language">Copier pour une autre langue</string>
+    <!-- A copy's name: the alias's name, then the language. -->
+    <string name="alias_copy_name">%1$s · %2$s</string>
     <string name="alias_primary_locked">Définissez plutôt un autre alias comme principal</string>
     <string name="alias_save">Enregistrer</string>
 
