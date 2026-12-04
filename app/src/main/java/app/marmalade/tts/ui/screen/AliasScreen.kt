@@ -878,7 +878,8 @@ private fun AliasEditorSheet(
     /** The languages a cloud alias can have (#319). */
     languages: List<String>,
     onLanguageChange: (String) -> Unit,
-    onCopyForLanguage: (String) -> Unit,
+    /** False while the open alias has unsaved edits, unless discarding them (then it asks first). */
+    onCopyForLanguage: (language: String, discard: Boolean) -> Boolean,
     onSetPrimary: (language: String, on: Boolean) -> Unit,
     onNameChange: (String) -> Unit,
     onOpenVoicePicker: () -> Unit,
@@ -893,6 +894,8 @@ private fun AliasEditorSheet(
     onDismiss: () -> Unit,
 ) {
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    // "Copy for another language" waiting on "Discard changes?" (#325 review L2).
+    var copyAfterDiscard by rememberSaveable { mutableStateOf<String?>(null) }
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
         confirmValueChange = { target ->
@@ -1056,7 +1059,13 @@ private fun AliasEditorSheet(
                     LanguageDialog(
                         title = stringResource(R.string.alias_copy_for_language),
                         options = languages - state.language,
-                        onPick = { copying = false; onCopyForLanguage(it) },
+                        onPick = {
+                            copying = false
+                            if (!onCopyForLanguage(it, false)) {
+                                copyAfterDiscard = it
+                                confirmDiscard = true
+                            }
+                        },
                         onDismiss = { copying = false },
                     )
                 }
@@ -1098,18 +1107,20 @@ private fun AliasEditorSheet(
 
     if (confirmDiscard) {
         AlertDialog(
-            onDismissRequest = { confirmDiscard = false },
+            onDismissRequest = { confirmDiscard = false; copyAfterDiscard = null },
             title = { Text(stringResource(R.string.alias_discard_title)) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         confirmDiscard = false
-                        onDismiss()
+                        val copy = copyAfterDiscard
+                        copyAfterDiscard = null
+                        if (copy != null) onCopyForLanguage(copy, true) else onDismiss()
                     },
                 ) { Text(stringResource(R.string.alias_discard)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDiscard = false }) {
+                TextButton(onClick = { confirmDiscard = false; copyAfterDiscard = null }) {
                     Text(stringResource(R.string.alias_keep_editing))
                 }
             },

@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -634,6 +635,87 @@ class AliasViewModelTest {
         assertTrue("leaving it asks first", vm.hasUnsavedEdits())
         assertTrue(vm.save())
         assertEquals("ja", aliasDao.getAll().first { it.size == 3 }.single { it.name == "sky · Japanese" }.cloudLanguage)
+    }
+
+    /**
+     * #325 review M2: English's on-device primary moved to a cloud voice,
+     * its pending "Primary for English" switch turned off, then saved: it is
+     * no longer English's primary, so English text never reaches the
+     * provider against the switch (Max 2026-12-03 21:53).
+     */
+    @Test
+    fun aPendingSwitchSavedOff_removesTheCloudAliasPointer() = runTest {
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = true)
+        val aliasDao = FakeAliasDao(listOf(alias("narrator")))
+        val vm = newViewModel(aliasDao = aliasDao, settings = settings)
+        vm.aliases.first { it.isNotEmpty() }
+        vm.primaries.first { it.byLanguage.isNotEmpty() }
+        vm.openEditor(aliasDao.findById("id-narrator")!!)
+        vm.pickVoice(CLOUD_VOICE)
+        assertEquals(listOf(PrimarySwitch("en", on = true, pending = true)), vm.editorVoice.first { it.primarySwitches.any { s -> s.pending } }.primarySwitches)
+        vm.setPrimary("id-narrator", "en", on = false)
+        assertTrue(vm.save())
+        advanceUntilIdle()
+        assertTrue(aliasDao.findById("id-narrator")!!.cloudLanguage == "en")
+        assertNull(settings.pointers.value.byLanguage?.get("en"))
+    }
+
+    /** #325 review M3: a cloud primary given another voice, same language: its pending switch shows it on, as it is. */
+    @Test
+    fun aCloudPrimaryWhoseVoiceChanges_showsItsSwitchOn() = runTest {
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = true)
+        settings.pointers.value = PrimaryPointers(mapOf("en" to "id-sky"), oneLanguage = true)
+        val aliasDao = FakeAliasDao(listOf(alias("narrator"), cloudAlias.withLanguage("en")))
+        val vm = newViewModel(aliasDao = aliasDao, settings = settings)
+        vm.aliases.first { it.size == 2 }
+        vm.primaries.first { it.byLanguage["en"]?.id == "id-sky" }
+        vm.openEditor(aliasDao.findById("id-sky")!!)
+        vm.pickVoice(CLOUD_VOICE) // af_sky, after alloy: another voice, still English
+        assertEquals(listOf(PrimarySwitch("en", on = true, pending = true)), vm.editorVoice.first { it.primarySwitches.any { s -> s.pending } }.primarySwitches)
+        assertTrue(vm.save())
+        advanceUntilIdle()
+        assertEquals("id-sky", settings.pointers.value.byLanguage?.get("en"))
+    }
+
+    /** #325 review L2: "Copy for another language" with unsaved edits asks first (the editor's "Discard changes?"). */
+    @Test
+    fun copyForAnotherLanguage_withUnsavedEdits_asksFirst() = runTest {
+        val aliasDao = FakeAliasDao(listOf(alias("narrator"), cloudAlias))
+        val vm = newViewModel(aliasDao = aliasDao)
+        vm.aliases.first { it.size == 2 }
+        vm.openEditor(aliasDao.findById("id-sky")!!)
+        vm.onEditorSpeedChange(1.2f)
+        assertFalse(vm.copyForLanguage("ja"))
+        assertEquals("id-sky", vm.editorState.value.editingId)
+        assertTrue(vm.copyForLanguage("ja", discard = true))
+        assertTrue(vm.editorState.value.isNew)
+    }
+
+    /** #325 review L3: a stored fallback of another language still shows, never "Automatic" while it is used. */
+    @Test
+    fun theFallbackPicker_showsAStoredFallbackOfAnotherLanguage() = runTest {
+        val sky = cloudAlias.withLanguage("en").copy(fallbackAliasId = "id-thorsten")
+        val vm = newViewModel(aliases = listOf(alias("narrator"), german("thorsten"), sky))
+        vm.aliases.first { it.size == 3 }
+        vm.openEditor(sky)
+        assertEquals("id-thorsten", vm.editorState.value.fallbackAliasId)
+        assertTrue(vm.fallbackCandidates().any { it.id == "id-thorsten" })
+    }
+
+    /**
+     * #325 review L7: a screen-reader grace user's alias that start-up moved
+     * to Siwis is still English's primary; its card's chip names English, as
+     * its switch does, not Siwis's French.
+     */
+    @Test
+    fun aMovedSiwisPrimary_chipNamesTheLanguageItIsPrimaryFor() = runTest {
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = true)
+        settings.pointers.value = PrimaryPointers(mapOf("en" to "id-siwis"), oneLanguage = true)
+        val siwis = alias("siwis", engine = app.marmalade.tts.data.ScreenReaderGrace.SIWIS.substringBefore(':'), voiceId = app.marmalade.tts.data.ScreenReaderGrace.SIWIS)
+        val vm = newViewModel(aliases = listOf(siwis), settings = settings)
+        vm.primaries.first { it.byLanguage["en"]?.id == "id-siwis" }
+        // Before the fix it stays "fr": the timeout fails the test rather than hanging it.
+        kotlinx.coroutines.withTimeout(5_000) { vm.aliasLanguages.first { it["id-siwis"] == "en" } }
     }
 
     /** A cloud primary can be turned off unless nothing else on the phone can speak (review M2). */
