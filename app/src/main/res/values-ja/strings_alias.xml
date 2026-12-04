@@ -5,8 +5,6 @@
     <string name="alias_create">エイリアスを作成</string>
     <string name="alias_empty_title">エイリアスがまだありません</string>
     <string name="alias_empty_body">エイリアスは、ボイスと速度とエフェクトの組み合わせを「ナレーター」「劇的」などの名前で保存する機能です。＋をタップして作成してください。</string>
-    <string name="alias_primary_pill">メイン</string>
-    <string name="alias_primary_pill_language">メイン · %1$s</string>
     <string name="alias_chip_cloud">クラウド</string>
     <string name="alias_chip_on_device">端末内</string>
     <string name="alias_speed_chip">%1$.2f×</string>

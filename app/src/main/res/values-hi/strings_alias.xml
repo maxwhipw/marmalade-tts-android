@@ -5,8 +5,6 @@
     <string name="alias_create">उपनाम बनाएँ</string>
     <string name="alias_empty_title">अभी कोई उपनाम नहीं है</string>
     <string name="alias_empty_body">उपनाम किसी वॉइस + स्पीड + इफ़ेक्ट को \"narrator\" या \"dramatic\" जैसे एक नाम के नीचे सेव कर लेते हैं। नया बनाने के लिए + पर टैप करें।</string>
-    <string name="alias_primary_pill">प्राथमिक</string>
-    <string name="alias_primary_pill_language">प्राथमिक · %1$s</string>
     <string name="alias_chip_cloud">क्लाउड</string>
     <string name="alias_chip_on_device">डिवाइस पर</string>
     <string name="alias_speed_chip">%1$.2f×</string>

@@ -5,8 +5,6 @@
     <string name="alias_create">新建别名</string>
     <string name="alias_empty_title">尚无别名</string>
     <string name="alias_empty_body">别名把语音、语速和音效保存在一个名字下，例如“旁白”或“戏剧腔”。点按 + 新建一个。</string>
-    <string name="alias_primary_pill">主别名</string>
-    <string name="alias_primary_pill_language">主别名 · %1$s</string>
     <string name="alias_chip_cloud">云端</string>
     <string name="alias_chip_on_device">本机</string>
     <string name="alias_speed_chip">%1$.2f×</string>
