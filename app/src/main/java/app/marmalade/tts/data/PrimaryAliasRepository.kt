@@ -263,20 +263,25 @@ class PrimaryAliasRepository internal constructor(
         for (alias in cloud) {
             if (alias.id in copies) continue
             val languages = before.languagesOf(alias.id).filter { byLanguage[it] == alias.id }
+            val after = alias.createdAt + 1..alias.createdAt + languages.size
+            fun madeFor(language: String) = aliases.firstOrNull {
+                it.id != alias.id && it.id !in copies && it.voiceId == alias.voiceId &&
+                    it.phonemizationLanguage == language && it.createdAt in after
+            }
+            // Resumed: a cut-off run already made copies. Only then is the
+            // original's stored language that run's choice; on a first run it
+            // can be a value from before #209 (review N6), which is ignored.
+            val resumed = languages.any { madeFor(it) != null }
             val own = when {
                 languages.isEmpty() -> CloudApiVoiceCatalog.languageOf(alias.voiceId) ?: home()
                 // A cut-off run's choice, kept even if the phone's language changed since.
-                alias.phonemizationLanguage in languages -> alias.phonemizationLanguage!!
+                resumed && alias.phonemizationLanguage in languages -> alias.phonemizationLanguage!!
                 home() in languages -> home()
                 else -> languages.first()
             }
             aliasDao.upsert(alias.withLanguage(own))
-            val after = alias.createdAt + 1..alias.createdAt + languages.size
             for ((n, language) in (languages - own).withIndex()) {
-                val copy = aliases.firstOrNull {
-                    it.id != alias.id && it.id !in copies && it.voiceId == alias.voiceId &&
-                        it.phonemizationLanguage == language && it.createdAt in after
-                }
+                val copy = madeFor(language)
                     ?: alias.copy(
                         id = VoiceAlias.newId(),
                         name = uniqueCopyName(alias.name, language, taken),

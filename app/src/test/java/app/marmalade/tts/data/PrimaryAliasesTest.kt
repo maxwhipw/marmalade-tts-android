@@ -310,6 +310,22 @@ class PrimaryAliasesTest {
         assertEquals(mapOf("de" to "made-de", "en" to "alloy", "ja" to "made-ja"), repo.ids())
     }
 
+    /**
+     * #325 review N6: a first run ignores an old phonemization value on a
+     * cloud alias (a build before #209 could leave "de" there): the phone's
+     * language keeps the original. Only a resumed run, whose copies exist,
+     * trusts the language it finds.
+     */
+    @Test
+    fun `a first update run ignores an old phonemization value`() = runTest {
+        java.util.Locale.setDefault(java.util.Locale.US)
+        settings.pointers.value = PrimaryPointers(mapOf("en" to "alloy", "de" to "alloy"))
+        val dao = FakeAliasDao(listOf(alba, alloy.copy(phonemizationLanguage = "de")))
+        fakePrimaryAliases(settings, dao, mappings, FakeDao(voices)).settle()
+        assertEquals("en", dao.getAll().value.single { it.id == "alloy" }.cloudLanguage)
+        assertEquals("de", dao.getAll().value.single { it.name == "alloy · German" }.cloudLanguage)
+    }
+
     /** #325 review L8: a taken copy name gets " 2" within an alias name's length. */
     @Test
     fun `a taken copy name stays a valid alias name`() = runTest {
