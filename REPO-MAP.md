@@ -3371,9 +3371,24 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   against the app's alias, the request or the phone. That number was
   measured: of 117,000 texts in the six table languages, 11 changed language wrongly
   at 30, 29 with no minimum and 1 at 50, where far less foreign text than
-  at 30 still reaches its own voice. The PROVISIONAL marks in it are Forgejo #319's.
+  at 30 still reaches its own voice. The PROVISIONAL marks left in it (`keeps`,
+  letters with no minimum) are Forgejo #319's.
   Text of an app routed to an on-device alias never reaches a cloud one
-  (`mayReachCloud`): a migrated 1.3.x cloud primary is nobody's new choice.
+  (`mayReachCloud`, Max's ruling 2026-12-03 21:43): a migrated 1.3.x cloud
+  primary is nobody's new choice. An app's requested language decides unclear
+  text when the user has a voice for it (`requestLanguageCounts`, 21:40).
+- **A cloud voice is never a fallback** (#325, Max 2026-12-03 21:53). It speaks
+  only text in a language it is primary for (rows 3 and 4; unclear text counts
+  as the request's or the phone's language) and text of an app routed to it
+  (row 1). Rows 5 and 6 never pick one: the first on-device alias of a cloud
+  primary's language takes its place there, and #295's filter, which a cloud
+  voice skips (`ReadableText.scriptsOf` is null for it), keeps letters nobody
+  reads quiet. With no on-device voice at all, `Speaker.Nobody`: the service
+  answers start and done with no audio and posts #295's notice. The same holds
+  in-app: `VoiceForLanguage`'s last step never hands a cloud main alias a
+  language nothing speaks, and `TtsRouter.resolveAlias` never replaces a
+  deleted alias with a cloud main alias. A cloud alias the user picks (Speak,
+  an app's route, a voice an app picks by name) is a choice, not a fallback.
 - `onGetDefaultVoiceNameFor` answers with the language's primary's voice (for a
   multilingual cloud one, the on-device default of the language);
   Android stamps that into `voiceName` for any client that calls

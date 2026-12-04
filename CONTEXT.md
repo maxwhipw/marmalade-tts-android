@@ -205,6 +205,9 @@ its entry here in the same change.
   first primary in the list. Not a word the UI uses. Code: `PrimaryAliases.main`.
 - **Offline fallback.** The on-device alias a cloud alias names to speak for
   it in other apps when its provider can't; "Automatic" when none is picked.
+  The other way round never happens: a cloud voice is never a fallback or a
+  stand-in for anything (Max 2026-12-03, #325). It speaks only text in a
+  language it is primary for and text of an app routed to it.
 - **Empty alias** (#294, Max 2026-11-30). An alias whose voice can't speak
   on this phone: its language is hidden (a 1.3.x alias on a Kokoro Hindi or
   Mandarin voice), the build has no such voice and nothing replaces it, or

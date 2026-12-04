@@ -250,11 +250,14 @@ pack is held back too (#307).
   text stays, and so does everything when nothing speaks the language. Text of
   an app with an on-device alias never goes to a cloud alias this way: your
   first on-device alias of the language reads it, or an installed voice.
-- **A cloud voice never stands in for an on-device one** (#317), and other
-  apps' text goes to a cloud alias only if the app is routed to it, the app
-  picked that voice by name, or the app has no alias of its own and the cloud
-  alias is primary for the text's language or, as your phone language's
-  primary, for text no other alias is for.
+- **A cloud voice is never a fallback** (#317, #325). Other apps' text goes to
+  a cloud alias only if the app is routed to it, the app picked that voice by
+  name, or the text is in a language the cloud alias is primary for (short or
+  unclear text counts as the language the app asks for, else the phone's). Text
+  in a language no voice on the phone speaks, and letters no voice reads, never
+  go to a cloud voice: they stay quiet, with the "couldn't read some text"
+  notification. The same goes for the reader and shared text, which a cloud
+  primary no longer reads in a language you have no voice for.
 - **A new install that finished setup with no voice** gets the "voice not
   installed" notification when an app asks it to speak (#317). Until now only
   updated installs did.
