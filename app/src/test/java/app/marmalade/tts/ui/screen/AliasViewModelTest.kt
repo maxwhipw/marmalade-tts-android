@@ -677,6 +677,39 @@ class AliasViewModelTest {
         assertEquals("id-sky", settings.pointers.value.byLanguage?.get("en"))
     }
 
+    /**
+     * #325 review N3: an all-cloud user's cloud primary given another voice:
+     * its pending switch can't be turned off (nothing else could speak), so
+     * it shows locked on, as the saved one does.
+     */
+    @Test
+    fun aPendingSwitchThatCannotBeTurnedOff_showsLockedOn() = runTest {
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = true)
+        settings.pointers.value = PrimaryPointers(mapOf("en" to "id-sky"), oneLanguage = true)
+        val aliasDao = FakeAliasDao(listOf(cloudAlias.withLanguage("en")))
+        val vm = newViewModel(
+            aliasDao = aliasDao,
+            settings = settings,
+            emptyVoiceCheck = { if (!it.startsWith(CLOUD_VOICE.engine)) EmptyVoice.NoVoice else null },
+        )
+        vm.aliases.first { it.isNotEmpty() }
+        vm.primaries.first { it.byLanguage["en"]?.id == "id-sky" }
+        vm.openEditor(aliasDao.findById("id-sky")!!)
+        vm.pickVoice(CLOUD_VOICE)
+        assertEquals(listOf(PrimarySwitch("en", on = true, locked = true, pending = true)), vm.editorVoice.first { it.primarySwitches.any { s -> s.pending } }.primarySwitches)
+    }
+
+    /** #325 review L3: picking another cloud voice keeps a kept fallback of another language. */
+    @Test
+    fun anotherCloudVoice_keepsAKeptFallback() = runTest {
+        val sky = cloudAlias.withLanguage("en").copy(fallbackAliasId = "id-thorsten")
+        val vm = newViewModel(aliases = listOf(alias("narrator"), german("thorsten"), sky))
+        vm.aliases.first { it.size == 3 }
+        vm.openEditor(sky)
+        vm.pickVoice(CLOUD_VOICE)
+        assertEquals("id-thorsten", vm.editorState.value.fallbackAliasId)
+    }
+
     /** #325 review L2: "Copy for another language" with unsaved edits asks first (the editor's "Discard changes?"). */
     @Test
     fun copyForAnotherLanguage_withUnsavedEdits_asksFirst() = runTest {

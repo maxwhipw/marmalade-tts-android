@@ -583,7 +583,9 @@ class AliasViewModel @Inject constructor(
         if (language == null) return state.copy(language = null, primaryOnSave = false)
         val saved = aliases.value.firstOrNull { it.id == state.editingId }
         val moved = saved == null || !PrimaryAliases.isCloud(saved) || primaryAliases.languageOf(saved) != language
-        val fallback = state.fallbackAliasId?.takeIf { id -> fallbackCandidates(language, keep = null).any { it.id == id } }
+        // A kept fallback stays while the language does (review L3: another voice keeps it).
+        val keep = state.fallbackAliasId.takeIf { state.language == language }
+        val fallback = state.fallbackAliasId?.takeIf { id -> fallbackCandidates(language, keep = keep).any { it.id == id } }
         val primary = primaries.value.byLanguage[language]
         return state.copy(
             language = language,
@@ -953,7 +955,11 @@ class AliasViewModel @Inject constructor(
         val voiceChanged = saved == null || saved.voiceId != editor.voiceId
         if (language != null && (voiceChanged || primaryAliases.languageOf(saved!!) != language)) {
             if (emptyVoiceFor(editor.voiceId) != null) return emptyList()
-            return listOf(PrimarySwitch(language, editor.primaryOnSave, pending = true))
+            // Locked on where Save couldn't turn it off: it is the primary and
+            // nothing else on the phone could speak (review N3).
+            val locked = saved != null && primaries.byLanguage[language]?.id == saved.id &&
+                !primaryAliases.canTurnOff(saved.copy(voiceId = editor.voiceId, engine = editor.engine))
+            return listOf(PrimarySwitch(language, editor.primaryOnSave || locked, locked = locked, pending = true))
         }
         if (saved == null || editor.isNew || voiceChanged || !canBePrimary(saved)) return emptyList()
         val own = primaryAliases.offeredLanguage(saved, primaries)
