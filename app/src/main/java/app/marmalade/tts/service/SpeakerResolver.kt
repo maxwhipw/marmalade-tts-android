@@ -120,6 +120,7 @@ private val DUTCH_NOT_ENGLISH = setOf("de", "van", "en", "te", "je")
  * @param live  a voice id's live one ([app.marmalade.tts.data.liveVoiceId]).
  * @param installed what system TTS lists; a file scan, so asked at most once and only off the common path.
  * @param offline whether Android reports no network.
+ * @param handedOut whether the service named this cloud voice as a default ([pickedByName]).
  */
 internal class SpeakerResolver(
     private val primaries: PrimaryAliases,
@@ -129,6 +130,7 @@ internal class SpeakerResolver(
     installed: () -> List<VoiceMeta>,
     private val route: LanguageRoute,
     private val offline: () -> Boolean,
+    private val handedOut: (voiceId: String) -> Boolean = { false },
 ) {
     private val advertised by lazy(LazyThreadSafetyMode.NONE, installed)
     private val home get() = primaries.home
@@ -156,8 +158,8 @@ internal class SpeakerResolver(
         val probable = ofHome ?: primaries.ordered.firstOrNull { it.id in primaries.ids && !isCloud(it) }
         if (probable != null) return asked(probable, ask, language)
         anyInstalledVoice(ask)?.let { return SpeakerChoice(Speaker.OfVoice(it, it, like = null), language) }
-        // Only cloud aliases, and the text is in no language they are primary for.
-        if (primaries.byLanguage.isNotEmpty()) return SpeakerChoice(Speaker.Nobody, language)
+        // Only cloud aliases, and the text is in no language they are primary for (or none is a primary).
+        if (primaries.ordered.isNotEmpty()) return SpeakerChoice(Speaker.Nobody, language)
         // No alias and no on-device voice at all (setup unfinished): it fails, and the engine-missing notice says so.
         val voice = advertised.firstOrNull { it.engine != CloudApiVoiceCatalog.ENGINE }?.id ?: PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID
         return SpeakerChoice(Speaker.OfVoice(voice, voice, like = null), language)
@@ -399,10 +401,25 @@ internal class SpeakerResolver(
      * client that calls setLanguage ([MarmaladeTtsService.onGetDefaultVoiceNameFor]):
      * a primary's voice, the request language's default voice, the catalog's
      * English default, or 1.3.x's (a client may have saved it, #235). With no
-     * alias at all there is nothing to echo.
+     * primary at all there is nothing to echo, but a cloud voice we handed out.
+     *
+     * **A cloud voice we once named as a default is an echo** ([handedOut],
+     * #325 review M1). Android stamps the default per connection and per
+     * setLanguage, so a long-lived client (TalkBack keeps one for days) keeps
+     * sending a cloud primary's voice after the user turned the switch off,
+     * moved the alias to another language or deleted it. Taken as the app's
+     * pick, its text would keep reaching the provider, a cloud voice standing
+     * in where Max's rule (2026-12-03 21:53) says it never does. So it
+     * resolves as if no voice was named: the primary of the text's language
+     * speaks, the cloud alias itself if it still is that. The service keeps
+     * these names in memory only; that is enough, because a client whose
+     * service process died reconnects and asks for its default again,
+     * replacing the old name. A cloud voice we never named as a default was
+     * chosen by the user in that app: a real pick.
      */
     private fun pickedByName(ask: SpeechAsk): Boolean {
         val name = ask.voiceName ?: return false
+        if (handedOut(name)) return false
         if (primaries.byLanguage.isEmpty()) return true
         if (name == PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID || name == RetiredKitten.voiceId("Bella")) return false
         if (primaries.byLanguage.values.any { live(it.voiceId) == name }) return false

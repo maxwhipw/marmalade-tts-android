@@ -1816,21 +1816,23 @@ class MarmaladeTtsServiceTest {
         assertEquals(1, callback.events.count { it is FakeSynthesisCallback.Event.Error })
     }
 
+    /**
+     * The primary is unlisted (no Chaowen pack) and so is the catalog default
+     * (no English Pocket). The advertised default used to be a cloud English
+     * voice, which a client echoed back. Changed by #325 review H1 (Max
+     * 2026-12-03 21:53, "cloud voices aren't used as fallbacks"): a cloud
+     * voice that is no language's primary is never named, so there is no
+     * default to name, and the primary still speaks the client's request.
+     */
     @Test
-    fun onSynthesizeText_autoFilledSubstituteDefault_yieldsToPrimaryAlias() {
-        // The primary is unlisted (no Chaowen pack) and so is the catalog
-        // default (no English Pocket), so the advertised default is a cloud
-        // English voice. A client echoing it back is auto-fill, not a pick:
-        // the primary must still speak. (Until #269 the substitute was another
-        // English Pocket voice; now a download that speaks English speaks Alba.)
+    fun onSynthesizeText_noListedEnglishDefault_namesNoCloudVoice_andThePrimarySpeaks() {
         uninstallEverything()
         installCloudVoices("af_heart")
         installPrimary(engine = VitsVoiceCatalog.ENGINE, voiceId = chaowenVoiceId, phonemizationLanguage = null)
         fakeVits.nextPcm = ShortArray(1024) { 0 }
-        val substitute = service.onGetDefaultVoiceNameFor("eng", "USA", "")
-        assertEquals(CloudApiVoiceCatalog.ENGINE, substitute.substringBefore(':'))
+        assertEquals("", service.onGetDefaultVoiceNameFor("eng", "USA", ""))
 
-        service.onSynthesizeText(newRequestWithVoice("hello", substitute), FakeSynthesisCallback())
+        service.onSynthesizeText(newRequestWithLanguage("hello", "eng", "USA"), FakeSynthesisCallback())
 
         assertTrue(fakeEngine.calls.isEmpty())
         assertEquals(chaowenVoiceId, fakeVits.calls.single().second)
@@ -3383,6 +3385,54 @@ class MarmaladeTtsServiceTest {
         // German is its.
         assertTrue(audioBytes(speak(SynthesisRequest("das Wetter ist heute sehr schön und wir gehen in den Park", Bundle()))) > 0)
         assertEquals(1, cloud.calls)
+    }
+
+    /**
+     * Review H1 (#325, Max 2026-12-03 21:53): a cloud alias that is no
+     * language's primary, and no on-device voice. The default-voice answer
+     * never names a cloud voice then (only a primary's may be), and the text
+     * ends at row 6: quiet, with #295's notice, never at the provider.
+     */
+    @Test
+    fun cloudNeverFallsBack_noPrimaryAtAll_noCloudDefault_andQuiet() {
+        uninstallEverything()
+        val cloud = installCloudVoices("af_heart")
+        val heart = "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:af_heart"
+        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = heart, phonemizationLanguage = "en")
+        fakeSettings.setPrimaries(emptyMap())
+        assertFalse(service.onGetDefaultVoiceNameFor("eng", "USA", "").startsWith(CloudApiVoiceCatalog.ENGINE))
+        cloud.nextPcm = ShortArray(1024) { 1 }
+        assertSilentSuccess(speak(SynthesisRequest("hello there, the weather is nice today and we are going out", Bundle())))
+        assertEquals(0, cloud.calls)
+        assertEquals(listOf(unreadTitle), shade())
+    }
+
+    /**
+     * Review M1 (#325): a cloud primary of English is named as English's
+     * default, so a client's requests carry its voice. Once it is no longer
+     * the primary, that stamped name is a stale echo, not the app's pick:
+     * quiet here, with no on-device voice. A cloud voice we never named as a
+     * default is the user's choice in that app, and speaks.
+     */
+    @Test
+    fun cloudNeverFallsBack_aStaleCloudDefaultIsAnEcho_aCloudVoiceNeverAdvertisedIsAPick() {
+        uninstallEverything()
+        val cloud = installCloudVoices("af_heart", "af_bella")
+        val heart = "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:af_heart"
+        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = heart, phonemizationLanguage = "en")
+        fakeSettings.setPrimaries(mapOf("en" to "id-test"))
+        assertEquals(heart, service.onGetDefaultVoiceNameFor("eng", "USA", ""))
+        cloud.nextPcm = ShortArray(1024) { 1 }
+        val text = "hello there, the weather is nice today and we are going out"
+        assertTrue(audioBytes(speak(newRequestWithVoice(text, heart))) > 0)
+        assertEquals(1, cloud.calls)
+
+        fakeSettings.setPrimaries(emptyMap())
+        assertSilentSuccess(speak(newRequestWithVoice(text, heart)))
+        assertEquals(1, cloud.calls)
+
+        assertTrue(audioBytes(speak(newRequestWithVoice(text, "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:af_bella"))) > 0)
+        assertEquals(2, cloud.calls)
     }
 
     /** #302C's stand-in that could read nothing spoke for nobody: no "is speaking for", and its six hours aren't used up. */

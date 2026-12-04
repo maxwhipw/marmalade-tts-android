@@ -569,11 +569,22 @@ class MarmaladeTtsService : TextToSpeechService() {
      */
     private fun liveVoiceName(voiceName: String): String = liveVoiceId(voiceName, filesDir)
 
+    /**
+     * The cloud voices [onGetDefaultVoiceNameFor] has named, for this process:
+     * a request carrying one is an echo, never an app's pick (#325 review M1,
+     * [SpeakerResolver]'s row 2).
+     */
+    private val cloudDefaults: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
     public override fun onGetDefaultVoiceNameFor(
         lang: String?,
         country: String?,
         variant: String?,
-    ): String {
+    ): String = defaultVoiceNameFor(lang, country, variant).also {
+        if (it.startsWith(CloudApiVoiceCatalog.ENGINE + ":")) cloudDefaults += it
+    }
+
+    private fun defaultVoiceNameFor(lang: String?, country: String?, variant: String?): String {
         if (onIsLanguageAvailable(lang, country, variant) == TextToSpeech.LANG_NOT_SUPPORTED) {
             return ""
         }
@@ -594,13 +605,20 @@ class MarmaladeTtsService : TextToSpeechService() {
         if (primary != null && primaryAliases.languageOf(primary) == language && listedRight) {
             named(primary)?.let { return it }
         }
+        // Never a cloud voice but the language's primary's (#325 review H1):
+        // Android stamps the answer into the client's requests, and a cloud
+        // voice that is no primary must never be how its text reaches a provider.
+        val primaryVoice = primary?.let(::named)
+        val offered = listed.filter { it.engine != CloudApiVoiceCatalog.ENGINE || it.id == primaryVoice }
         if (language != TtsLocales.BASELINE_LANGUAGE) {
             // A Pocket user keeps their voice when the language's Pocket answers (#68).
-            localeDefaultVoice(lang, country, listed, TtsLocales.pocketVoiceKeyOf(primaries.main?.voiceId))?.let { return it.id }
+            localeDefaultVoice(lang, country, offered, TtsLocales.pocketVoiceKeyOf(primaries.main?.voiceId))?.let { return it.id }
         }
         // English: a voice of its own, else the main alias's, so English stays
-        // available with no English voice installed.
-        return englishDefaultVoiceId(primary?.let(::named), country, listed) ?: named(primaries.main).orEmpty()
+        // available with no English voice installed; a cloud main alias only
+        // as the language's own primary.
+        val main = primaries.main?.takeIf { !PrimaryAliases.isCloud(it) || it.id == primary?.id }
+        return englishDefaultVoiceId(primaryVoice, country, offered) ?: named(main).orEmpty()
     }
 
     // Widened to public so MarmaladeTtsServiceTest can exercise the
@@ -1130,6 +1148,7 @@ class MarmaladeTtsService : TextToSpeechService() {
             installed = ::installedVoices,
             route = languageRoute,
             offline = { NetworkState.none(this) },
+            handedOut = { it in cloudDefaults },
         )
     }
 
