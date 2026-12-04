@@ -109,12 +109,13 @@ class SpeakerResolverTest {
     }
 
     /**
-     * PROVISIONAL (not put to Max): text of an app routed to an on-device
-     * alias never leaves the phone by itself, not even for a cloud primary of
-     * exactly its language (a migrated 1.3.x one became that without a tap).
+     * Max's ruling, 2026-12-03 21:43 ("Yeah, that would, I agree with the head
+     * on that"): text of an app routed to an on-device alias never goes to a
+     * cloud alias, not even to a cloud primary of exactly its language (a
+     * migrated 1.3.x one became that without a tap).
      */
     @Test
-    fun `PROVISIONAL row 1 privacy - an on-device routed app's text never goes to a cloud primary`() {
+    fun `row 1 privacy - an on-device routed app's text never goes to a cloud primary`() {
         // The first on-device alias of the language.
         val both = rig(en, de, fr, cloud, pointers = mapOf("de" to cloud))
         assertEquals("de", both.said(ask(german, app = fr)))
@@ -192,9 +193,13 @@ class SpeakerResolverTest {
         }
     }
 
-    /** PROVISIONAL (not put to Max): the request's own language comes before the phone's, when the user has a voice for it. */
+    /**
+     * Max's ruling, 2026-12-03 21:40 ("if the app asked for a specific
+     * language, then that's probably what we air towards"): the request's own
+     * language comes before the phone's, when the user has a voice for it.
+     */
     @Test
-    fun `PROVISIONAL row 3 - unclear text takes the language the app asks for`() {
+    fun `row 3 - unclear text takes the language the app asks for`() {
         assertEquals("fr", rig(en, de, fr).said(ask("chat", language = "fra")))
         assertEquals("de", rig(en, de, fr).said(ask(name, language = "de")))
         // Clear, long text goes by itself, whatever the request says.

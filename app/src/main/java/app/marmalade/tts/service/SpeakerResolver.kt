@@ -193,8 +193,9 @@ internal class SpeakerResolver(
      * Whether text of an app routed to [routed] may be handed to a cloud
      * primary of its language. Not from an on-device alias: a cloud primary
      * carried over from 1.3.x became one without a new tap, so text that
-     * stays on the phone today would leave it after an update.
-     * PROVISIONAL (#319, not put to Max): `= true` lets it.
+     * stays on the phone today would leave it after an update. Max's ruling
+     * (2026-12-03 21:43), asked whether such text should ever go to a cloud
+     * voice: "Yeah, that would, I agree with the head on that." (never).
      */
     private fun mayReachCloud(routed: VoiceAlias): Boolean = isCloud(routed)
 
@@ -340,10 +341,9 @@ internal class SpeakerResolver(
     /**
      * Whether the language an app asks for decides unclear text: when the
      * user has a voice for it. Android stamps the phone's language on a
-     * request that asks for none.
-     *
-     * PROVISIONAL (#319, not put to Max): `= false` gives every unclear text
-     * of an unrouted app to the phone language's primary.
+     * request that asks for none. Max's ruling (2026-12-03 21:40): "if the
+     * app asked for a specific language, then that's probably what we air
+     * towards."
      */
     private fun requestLanguageCounts(requested: String, ask: SpeechAsk): Boolean = hasVoiceFor(requested, ask)
 
