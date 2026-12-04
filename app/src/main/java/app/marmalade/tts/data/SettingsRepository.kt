@@ -148,18 +148,20 @@ open class SettingsRepository internal constructor(
             val changed = change(pointersIn(prefs))
             prefs[KEY_PRIMARY_ALIAS_IDS] =
                 changed.byLanguage.orEmpty().mapTo(HashSet()) { (language, id) -> "$language=$id" } +
-                changed.turnedOff.map { "$it=$TURNED_OFF" }
+                listOfNotNull(ONE_LANGUAGE.takeIf { changed.oneLanguage })
             prefs.remove(KEY_PRIMARY_ALIAS_ID)
         }
     }
 
     private fun pointersIn(prefs: Preferences): PrimaryPointers {
-        val stored = prefs[KEY_PRIMARY_ALIAS_IDS]?.map { it.substringBefore('=') to it.substringAfter('=') }
-        val (off, on) = stored.orEmpty().partition { (_, id) -> id == TURNED_OFF }
+        val stored = prefs[KEY_PRIMARY_ALIAS_IDS]
+        // An early 1.4.0 build's "<language>=!" (a cloud primary turned off) is
+        // no pointer: that alias isn't the language's primary.
+        val pointers = stored?.filter { it != ONE_LANGUAGE }?.map { it.substringBefore('=') to it.substringAfter('=') }
         return PrimaryPointers(
-            byLanguage = stored?.let { on.toMap() },
+            byLanguage = pointers?.filter { (_, id) -> id != OLD_TURNED_OFF }?.toMap(),
             legacyId = prefs[KEY_PRIMARY_ALIAS_ID],
-            turnedOff = off.mapTo(HashSet()) { (language, _) -> language },
+            oneLanguage = stored?.contains(ONE_LANGUAGE) == true,
         )
     }
 
@@ -855,8 +857,15 @@ open class SettingsRepository internal constructor(
         // One primary alias per language (#319), as "<language>=<alias id>".
         private val KEY_PRIMARY_ALIAS_IDS = stringSetPreferencesKey("primary_alias_ids")
 
-        /** In place of an alias id in it: the user turned that language's cloud primary off ([PrimaryPointers.turnedOff]). */
-        private const val TURNED_OFF = "!"
+        /** In place of an alias id in it, from early 1.4.0 builds: the user turned that language's cloud primary off. Read as no pointer. */
+        private const val OLD_TURNED_OFF = "!"
+
+        /**
+         * An entry of it saying every cloud alias has one language
+         * ([PrimaryPointers.oneLanguage]): written in the same edit as the
+         * pointers the update changes.
+         */
+        private const val ONE_LANGUAGE = "#one-language"
 
         // The single primary of 1.3.x and of 1.4.0 test builds before #319
         // (a VoiceAlias.id since db v10): read until the key above is written.

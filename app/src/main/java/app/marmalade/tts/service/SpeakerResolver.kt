@@ -181,12 +181,12 @@ internal class SpeakerResolver(
 
     /**
      * Whether a routed alias keeps text clearly in [language]: it speaks it.
-     * PROVISIONAL (#319, not put to Max): a multilingual cloud voice speaks
-     * every language, so it keeps everything. A grace user's Siwis alias
-     * keeps what she reads, as it did.
+     * Every alias speaks one language, a cloud one too (Max 2026-12-03 22:00),
+     * so a routed cloud alias hands such text on like an on-device one. A
+     * grace user's Siwis alias keeps what she reads, as it did.
      */
     private fun keeps(routed: VoiceAlias, language: String): Boolean =
-        languageOf(routed).let { it == null || it == language } ||
+        languageOf(routed) == language ||
             live(routed.voiceId) == ScreenReaderGrace.SIWIS && language in ScreenReaderGrace.SIWIS_LANGUAGES
 
     /**

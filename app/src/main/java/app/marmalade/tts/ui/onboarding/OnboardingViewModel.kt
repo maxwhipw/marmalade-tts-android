@@ -1032,7 +1032,7 @@ class OnboardingViewModel internal constructor(
                 )
                 aliasDao.upsert(alias)
                 // Primary of its own language; another language's stays (#319).
-                primaryAliases.languageOf(alias)?.let { primaryAliases.make(aliasId, it) }
+                primaryAliases.make(aliasId, primaryAliases.languageOf(alias))
                 _withoutVoice.value = false
                 goPast(OnboardingStep.ChooseVoice)
             } finally {

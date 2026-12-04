@@ -42,7 +42,10 @@ class SpeakerResolverTest {
     private val fr = alias("fr", PocketLanguages.FRENCH.defaultVoiceId)
     private val ja = alias("ja", PocketLanguages.JAPANESE.defaultVoiceId)
     private val nl = alias("nl", PocketLanguages.DUTCH.defaultVoiceId)
+    /** A cloud alias in the phone's language, English (one language per alias, Max 2026-12-03 22:00). */
     private val cloud = alias("cloud", "cloud-api-v1:openai:gpt-4o-mini-tts:alloy")
+    /** The same cloud alias given German. */
+    private val cloudDe = cloud.withLanguage("de")
     private val kitten = alias("kitten", KittenDirectVoiceCatalog.DEFAULT_VOICE_ID)
 
     // -- 1: the app's own alias ----------------------------------------------
@@ -102,10 +105,18 @@ class SpeakerResolverTest {
         assertEquals("ja", rig(en, ja).said(ask("はい", app = en)))
     }
 
-    /** PROVISIONAL (not put to Max): a multilingual cloud alias speaks the text's language, so it keeps it. */
+    /**
+     * Changed by Max's ruling of 2026-12-03 22:00, one language per alias:
+     * until then a multilingual cloud alias routed to an app kept text in
+     * every language (provisional). Now it hands clearly other-language text
+     * on like an on-device one, and keeps it when nobody speaks it.
+     */
     @Test
-    fun `PROVISIONAL row 1 - a multilingual cloud alias keeps text in any language`() {
-        assertEquals("cloud", rig(en, de, cloud).said(ask(german, app = cloud)))
+    fun `row 1 - a routed cloud alias hands clearly other-language text on`() {
+        assertEquals("de", rig(en, de, cloud).said(ask(german, app = cloud)))
+        assertEquals("cloud", rig(en, cloud).said(ask(german, app = cloud)))
+        assertEquals("cloud", rig(en, de, cloud).said(ask(english, app = cloud)))
+        assertEquals("cloud", rig(en, de, cloud).said(ask(name, app = cloud)))
     }
 
     /**
@@ -117,22 +128,22 @@ class SpeakerResolverTest {
     @Test
     fun `row 1 privacy - an on-device routed app's text never goes to a cloud primary`() {
         // The first on-device alias of the language.
-        val both = rig(en, de, fr, cloud, pointers = mapOf("de" to cloud))
+        val both = rig(en, de, fr, cloudDe, pointers = mapOf("de" to cloudDe))
         assertEquals("de", both.said(ask(german, app = fr)))
         assertEquals("cloud", both.said(ask(german))) // an unrouted app's does
         // None: an installed voice of it.
-        val installed = rig(en, fr, cloud, pointers = mapOf("de" to cloud), installed = PocketLanguages.GERMAN.voices).choose(ask(german, app = fr))
+        val installed = rig(en, fr, cloudDe, pointers = mapOf("de" to cloudDe), installed = PocketLanguages.GERMAN.voices).choose(ask(german, app = fr))
         assertEquals(PocketLanguages.GERMAN.defaultVoiceId, (installed.speaker as Speaker.OfVoice).voiceId)
         // Neither: it stays.
-        assertEquals("fr", rig(en, fr, cloud, pointers = mapOf("de" to cloud)).said(ask(german, app = fr)))
-        // Nor with a migrated cloud primary of every language, nor when the routed alias has no voice.
-        val all = mapOf("en" to cloud, "de" to cloud, "fr" to cloud, "ja" to cloud)
-        assertEquals("fr", rig(fr, cloud, pointers = all).said(ask(german, app = fr)))
-        assertEquals("de", rig(de, fr, cloud, pointers = all, silent = setOf(fr)).said(ask(german, app = fr)))
+        assertEquals("fr", rig(en, fr, cloudDe, pointers = mapOf("de" to cloudDe)).said(ask(german, app = fr)))
+        // Nor when the routed alias has no voice.
+        val all = mapOf("de" to cloudDe)
+        assertEquals("fr", rig(fr, cloudDe, pointers = all).said(ask(german, app = fr)))
+        assertEquals("de", rig(de, fr, cloudDe, pointers = all, silent = setOf(fr)).said(ask(german, app = fr)))
         // Letters the routed voice can't read, clear or not.
-        for (text in listOf(japanese, "今日は", russian)) assertEquals(text, "fr", rig(fr, cloud, pointers = all).said(ask(text, app = fr)))
+        for (text in listOf(japanese, "今日は", russian)) assertEquals(text, "fr", rig(fr, cloudDe, pointers = all).said(ask(text, app = fr)))
         for (text in listOf(french, russian, name, japanese)) {
-            assertEquals(text, "en", rig(en, cloud, pointers = mapOf("de" to cloud)).said(ask(text, app = en)))
+            assertEquals(text, "en", rig(en, cloudDe, pointers = mapOf("de" to cloudDe)).said(ask(text, app = en)))
         }
     }
 
@@ -140,7 +151,7 @@ class SpeakerResolverTest {
     @Test
     fun `row 1 - a cloud routed app's text may go to a cloud primary`() {
         val siwis = alias("siwis", "cloud-api-v1:venice:tts-kokoro:ff_siwis")
-        assertEquals("cloud", rig(en, siwis, cloud, pointers = mapOf("de" to cloud)).said(ask(german, app = siwis)))
+        assertEquals("cloud", rig(en, siwis, cloudDe, pointers = mapOf("de" to cloudDe)).said(ask(german, app = siwis)))
     }
 
     /** #302 C: an app's alias with no voice. */
@@ -276,7 +287,7 @@ class SpeakerResolverTest {
     /** The head's privacy rule: German made primary on a cloud voice doesn't send it Russian or unclear text. */
     @Test
     fun `row 5 privacy - a cloud primary of another language never gets unclear or foreign text`() {
-        val rig = rig(en, cloud, pointers = mapOf("de" to cloud))
+        val rig = rig(en, cloudDe, pointers = mapOf("de" to cloudDe))
         for (text in listOf(russian, name, "42", french, japanese)) assertEquals(text, "en", rig.said(ask(text)))
         assertEquals("cloud", rig.said(ask(german)))
         // Not by its request's label either, in letters German isn't written in.
@@ -462,11 +473,11 @@ class SpeakerResolverTest {
     /** Row 6: English turned off on a cloud alias that is still German's primary. */
     @Test
     fun `row 6 - text nobody is primary for goes to an installed voice before a cloud primary of another language`() {
-        val german = rig(cloud, pointers = mapOf("de" to cloud), installed = PocketLanguages.FRENCH.voices)
+        val german = rig(cloudDe, pointers = mapOf("de" to cloudDe), installed = PocketLanguages.FRENCH.voices)
         assertEquals(PocketLanguages.FRENCH.defaultVoiceId, german.said(ask(english)))
         assertEquals("cloud", german.said(ask(this.german)))
         // Changed by Max's ruling of 2026-12-03 21:53 (#325): with nothing else on the phone, nobody, never the cloud voice.
-        assertEquals(Speaker.Nobody, rig(cloud, pointers = mapOf("de" to cloud)).choose(ask(english)).speaker)
+        assertEquals(Speaker.Nobody, rig(cloudDe, pointers = mapOf("de" to cloudDe)).choose(ask(english)).speaker)
     }
 
     // -- No network --------------------------------------------------------------
@@ -478,7 +489,7 @@ class SpeakerResolverTest {
         assertEquals("en", who(choice))
         assertNull(choice.standsFor)
         // Nobody to stand in: the cloud voice is tried, and fails.
-        assertEquals("cloud", rig(cloud, offline = true).said(ask(english)))
+        assertEquals("cloud", rig(cloud, pointers = mapOf("en" to cloud), offline = true).said(ask(english)))
     }
 
     /** #302: the primary the user chose has no voice and the next alias speaks for it. */
@@ -523,8 +534,10 @@ class SpeakerResolverTest {
         offline: Boolean = false,
     ): Rig {
         val works = { voiceId: String -> silent.none { it.voiceId == voiceId } }
+        // As PrimaryAliasRepository.languageOf: every alias speaks one language.
         val languageOf = { alias: VoiceAlias ->
-            if (PrimaryAliases.isCloud(alias)) CloudApiVoiceCatalog.languageOf(alias.voiceId) else PrimaryAliases.onDeviceLanguageOf(alias.voiceId)
+            if (PrimaryAliases.isCloud(alias)) alias.cloudLanguage ?: CloudApiVoiceCatalog.languageOf(alias.voiceId) ?: home
+            else PrimaryAliases.onDeviceLanguageOf(alias.voiceId)
         }
         val primaries = kotlinx.coroutines.runBlocking {
             PrimaryAliases.of(

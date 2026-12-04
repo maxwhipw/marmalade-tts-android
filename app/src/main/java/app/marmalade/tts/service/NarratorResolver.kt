@@ -142,7 +142,7 @@ class NarratorResolver internal constructor(
             engine = alias.engine,
             voiceId = alias.voiceId,
             effectBlocks = blocksFor(alias.effectId),
-            phonemizationLanguage = alias.phonemizationLanguage,
+            phonemizationLanguage = alias.readingLanguage,
             aliasSpeed = alias.speed,
             cloud = false,
             rules = emptySet(),

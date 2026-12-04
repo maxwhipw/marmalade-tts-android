@@ -2707,14 +2707,15 @@ class MarmaladeTtsServiceTest {
      * Review H1: nothing picked, and the cloud primary's text in a language no
      * voice here speaks: an on-device voice speaks, as on main. The cloud
      * alias is Spanish's primary: Max's ruling of 2026-12-03 21:53 (#325)
-     * keeps text of a language it isn't primary for away from it.
+     * keeps text of a language it isn't primary for away from it, and since
+     * 22:00 it speaks that one language.
      */
     @Test
     fun cloudFailure_onAutomatic_inALanguageNoVoiceSpeaks_anOnDeviceAliasSpeaks() {
         val cloud = installCloudVoices("bf_alice")
         val alloy = cloudAlice.copy(id = "${CloudApiVoiceCatalog.ENGINE}:openai:gpt-4o-mini-tts:alloy")
-        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = alloy.id, phonemizationLanguage = null, others = listOf(pocketFallback))
-        fakeSettings.setPrimaries(mapOf("en" to "id-test", "es" to "id-test"))
+        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = alloy.id, phonemizationLanguage = "es", others = listOf(pocketFallback))
+        fakeSettings.setPrimaries(mapOf("es" to "id-test"))
         cloud.synthesizeException = java.net.UnknownHostException("api.example")
         fakeEngine.nextPcm = ShortArray(1024) { 0 }
         assertTrue(audioBytes(speak(SynthesisRequest(spanishText, Bundle()))) > 0)
@@ -2729,9 +2730,9 @@ class MarmaladeTtsServiceTest {
         val ctx: Context = ApplicationProvider.getApplicationContext()
         val cloud = installCloudVoices("bf_alice")
         val alloy = cloudAlice.copy(id = "${CloudApiVoiceCatalog.ENGINE}:openai:gpt-4o-mini-tts:alloy")
-        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = alloy.id, phonemizationLanguage = null, others = listOf(pocketFallback))
-        // Spanish's primary too: see the test above (#325).
-        fakeSettings.setPrimaries(mapOf("en" to "id-test", "es" to "id-test"))
+        // Spanish's primary: see the test above (#325).
+        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = alloy.id, phonemizationLanguage = "es", others = listOf(pocketFallback))
+        fakeSettings.setPrimaries(mapOf("es" to "id-test"))
         cloud.synthesizeException = app.marmalade.tts.engine.api.CloudHttpException(500)
         fakeEngine.nextPcm = ShortArray(1024) { 0 }
         assertTrue(audioBytes(speak(SynthesisRequest(spanishText, Bundle()))) > 0)
@@ -3372,7 +3373,8 @@ class MarmaladeTtsServiceTest {
         uninstallEverything()
         val cloud = installCloudVoices("bf_alice")
         val alloy = "${CloudApiVoiceCatalog.ENGINE}:openai:gpt-4o-mini-tts:alloy"
-        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = alloy, phonemizationLanguage = null)
+        // A cloud alias speaking German (one language per alias), kept in the column installPrimary sets.
+        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = alloy, phonemizationLanguage = "de")
         fakeSettings.setPrimaries(mapOf("de" to "id-test"))
         cloud.nextPcm = ShortArray(1024) { 1 }
         assertSilentSuccess(speak(SynthesisRequest("hello there, the weather is nice today and we are going out", Bundle())))
@@ -3746,9 +3748,9 @@ internal class FakePreprocessSettings(
         pointers.value = PrimaryPointers(legacyId = id)
     }
 
-    /** Primaries chosen per language (#319). */
+    /** Primaries chosen per language (#319), on an install that has one language per alias already. */
     fun setPrimaries(byLanguage: Map<String, String>) {
-        pointers.value = PrimaryPointers(byLanguage)
+        pointers.value = PrimaryPointers(byLanguage, oneLanguage = true)
     }
 
     private val onboardedState = MutableStateFlow(false)

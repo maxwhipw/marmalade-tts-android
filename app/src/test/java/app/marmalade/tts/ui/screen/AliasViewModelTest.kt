@@ -540,20 +540,24 @@ class AliasViewModelTest {
     private fun german(name: String) =
         alias(name, engine = PocketLanguages.GERMAN.engine, voiceId = PocketLanguages.GERMAN.defaultVoiceId)
 
-    /** A multilingual cloud voice: it has no language of its own. */
+    /** A cloud alias on a voice that speaks many languages; it speaks one (Max 2026-12-03 22:00), the phone's unless given another. */
     private val cloudAlias get() = alias("sky", engine = CLOUD_VOICE.engine, voiceId = "${CLOUD_VOICE.engine}:openai:gpt-4o-mini-tts:alloy")
 
     /**
      * Max approved it 2026-12-03: an on-device primary's switch can't be
      * turned off ("Make another alias primary instead"); a cloud one's can,
-     * when another alias takes over.
+     * when another alias takes over. Changed by his ruling of 22:00, one
+     * language per alias: a cloud alias has one switch, for its language,
+     * not one per language of the user's.
      */
     @Test
     fun primarySwitches_lockWhatCannotBeTurnedOff() = runTest {
         val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = true)
+        settings.pointers.value = app.marmalade.tts.data.PrimaryPointers(oneLanguage = true)
         val narrator = alias("narrator")
+        val sky = cloudAlias.withLanguage("de")
         val vm = newViewModel(
-            aliases = listOf(narrator, cloudAlias, german("thorsten")),
+            aliases = listOf(narrator, sky, german("thorsten")),
             settings = settings,
         )
         vm.aliases.first { it.size == 3 }
@@ -561,21 +565,75 @@ class AliasViewModelTest {
         vm.openEditor(narrator)
         assertEquals(listOf(PrimarySwitch("en", on = true, locked = true)), vm.editorVoice.first { it.primarySwitches.isNotEmpty() }.primarySwitches)
 
-        // A multilingual cloud voice: one switch per language of the user's.
-        vm.openEditor(cloudAlias)
-        assertEquals(
-            listOf(PrimarySwitch("de", on = false), PrimarySwitch("en", on = false)),
-            vm.editorVoice.first { it.primarySwitches.size == 2 }.primarySwitches,
-        )
+        vm.openEditor(sky)
+        assertEquals(listOf(PrimarySwitch("de", on = false)), vm.editorVoice.first { it.primarySwitches.isNotEmpty() }.primarySwitches)
         vm.setPrimary("id-sky", "de", on = true)
         assertEquals(mapOf("de" to "id-sky", "en" to "id-narrator"), settings.pointers.value.byLanguage)
         assertEquals(
-            listOf(PrimarySwitch("de", on = true, locked = false), PrimarySwitch("en", on = false)),
+            listOf(PrimarySwitch("de", on = true, locked = false)),
             vm.editorVoice.first { it.primarySwitches.any { s -> s.on } }.primarySwitches,
         )
         // Off: German goes back to the alias that speaks it.
         vm.setPrimary("id-sky", "de", on = false)
         assertEquals(mapOf("de" to "id-thorsten", "en" to "id-narrator"), settings.pointers.value.byLanguage)
+    }
+
+    /** A new cloud alias speaks its voice's language, else the phone's; Save makes it primary when the language has none (Max 2026-12-03). */
+    @Test
+    fun aNewCloudAlias_getsALanguage_andSaveMakesItPrimaryWhereThereIsNone() = runTest {
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = true)
+        val aliasDao = FakeAliasDao(listOf(alias("narrator")))
+        val vm = newViewModel(aliasDao = aliasDao, settings = settings)
+        vm.aliases.first { it.isNotEmpty() }
+        vm.primaries.first { it.byLanguage.isNotEmpty() }
+        val alloy = CLOUD_VOICE.copy(id = "${CLOUD_VOICE.engine}:openai:gpt-4o-mini-tts:alloy")
+
+        vm.openEditor()
+        vm.onEditorNameChange("nova")
+        vm.pickVoice(alloy)
+        assertEquals("en", vm.editorState.value.language)
+        assertEquals("English has a primary: off", false, vm.editorState.value.primaryOnSave)
+        assertEquals(listOf(PrimarySwitch("en", on = false, pending = true)), vm.editorVoice.first { it.primarySwitches.isNotEmpty() }.primarySwitches)
+
+        vm.onEditorLanguageChange("de")
+        assertEquals(listOf(PrimarySwitch("de", on = true, pending = true)), vm.editorVoice.first { it.primarySwitches.any { s -> s.language == "de" } }.primarySwitches)
+        assertTrue(vm.save())
+        val saved = settings.pointers.first { it.byLanguage?.containsKey("de") == true }
+        val nova = aliasDao.findByName("nova")!!
+        assertEquals("de", nova.cloudLanguage)
+        assertEquals(nova.id, saved.byLanguage!!["de"])
+        assertEquals("id-narrator", saved.byLanguage!!["en"])
+    }
+
+    /** The offline fallback lists only on-device aliases of the alias's language (Max 2026-12-03); another language's goes back to Automatic. */
+    @Test
+    fun theFallbackPicker_listsOnlyTheAliasesLanguage() = runTest {
+        val narrator = alias("narrator")
+        val sky = cloudAlias.copy(fallbackAliasId = "id-narrator")
+        val vm = newViewModel(aliases = listOf(narrator, german("thorsten"), sky))
+        vm.aliases.first { it.size == 3 }
+        vm.openEditor(sky)
+        assertEquals(listOf("id-narrator"), vm.fallbackCandidates().map { it.id })
+        vm.onEditorLanguageChange("de")
+        assertEquals(listOf("id-thorsten"), vm.fallbackCandidates().map { it.id })
+        assertNull(vm.editorState.value.fallbackAliasId)
+    }
+
+    /** "Copy for another language": an unsaved new alias with the same voice, speed, effect and pause (Max 2026-12-03). */
+    @Test
+    fun copyForAnotherLanguage_opensTheCopyUnsaved() = runTest {
+        java.util.Locale.setDefault(java.util.Locale.US)
+        val aliasDao = FakeAliasDao(listOf(alias("narrator"), cloudAlias.copy(speed = 1.4f, effectId = "builtin:cave", fallbackAliasId = "id-narrator")))
+        val vm = newViewModel(aliasDao = aliasDao)
+        vm.aliases.first { it.size == 2 }
+        vm.openEditor(aliasDao.findById("id-sky")!!)
+        vm.copyForLanguage("ja")
+        val copy = vm.editorState.value
+        assertEquals(listOf(true, "sky · Japanese", "ja", 1.4f, "builtin:cave", null), listOf(copy.isNew, copy.name, copy.language, copy.speed, copy.effectId, copy.fallbackAliasId))
+        assertEquals(cloudAlias.voiceId, copy.voiceId)
+        assertTrue("leaving it asks first", vm.hasUnsavedEdits())
+        assertTrue(vm.save())
+        assertEquals("ja", aliasDao.getAll().first { it.size == 3 }.single { it.name == "sky · Japanese" }.cloudLanguage)
     }
 
     /** A cloud primary can be turned off unless nothing else on the phone can speak (review M2). */

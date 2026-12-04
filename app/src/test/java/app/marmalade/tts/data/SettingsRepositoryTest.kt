@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -114,9 +115,20 @@ class SettingsRepositoryTest {
         repo.updatePrimaryPointers { PrimaryPointers(emptyMap()) }
         assertEquals("written and empty is not unset", PrimaryPointers(emptyMap()), repo.primaryPointers.first())
 
-        val off = PrimaryPointers(mapOf("en" to "alba", "de" to "thorsten"), turnedOff = setOf("de"))
-        repo.updatePrimaryPointers { off }
-        assertEquals(off, repo.primaryPointers.first())
+        val updated = PrimaryPointers(mapOf("en" to "alba", "de" to "thorsten"), oneLanguage = true)
+        repo.updatePrimaryPointers { updated }
+        assertEquals(updated, repo.primaryPointers.first())
+    }
+
+    /** An early 1.4.0 build's "de=!" (a cloud primary turned off) reads as no pointer (one language per alias, #319). */
+    @Test
+    fun primaryPointers_anOldTurnedOffMarkIsNoPointer() = runTest {
+        val store = newDataStore()
+        store.edit { it[stringSetPreferencesKey("primary_alias_ids")] = setOf("en=nova", "de=!", "ja=!") }
+        val repo = SettingsRepository(store)
+        assertEquals(PrimaryPointers(mapOf("en" to "nova")), repo.primaryPointers.first())
+        repo.updatePrimaryPointers { it.copy(oneLanguage = true) }
+        assertEquals(setOf("en=nova", "#one-language"), store.data.first()[stringSetPreferencesKey("primary_alias_ids")])
     }
 
     /** [PrimaryAliasRepository.settle] asks for "Languages you speak" inside its edit, on a store nothing has read yet. */

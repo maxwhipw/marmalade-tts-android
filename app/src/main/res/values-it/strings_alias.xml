@@ -57,6 +57,11 @@
     <string name="alias_effect_label">Effetto</string>
     <string name="alias_pick_effect">Scegli un effetto</string>
     <string name="alias_primary_for">Principale per: %1$s</string>
+    <!-- A cloud alias's one language (#319, one language per alias) and its copy for another one. -->
+    <string name="alias_language">Lingua</string>
+    <string name="alias_copy_for_language">Copia per un\'altra lingua</string>
+    <!-- A copy's name: the alias's name, then the language. -->
+    <string name="alias_copy_name">%1$s · %2$s</string>
     <string name="alias_primary_locked">Imposta invece un altro alias come principale</string>
     <string name="alias_save">Salva</string>
 
