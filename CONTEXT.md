@@ -192,13 +192,18 @@ its entry here in the same change.
 - **Alias.** A user-named bundle of a voice, a speed and an effect, e.g.
   "Steady narrator". Apps and the reader speak through aliases, not raw
   voices. In code it is `VoiceAlias`; the UI components call it a
-  *persona* (`PersonaSheet`, `PersonaRow`).
+  *persona* (`PersonaSheet`, `PersonaRow`). Every alias speaks **one
+  language** (#319, Max 2026-12-03 22:00): an on-device alias its voice's,
+  a cloud alias the one in its editor's Language row. The same cloud voice
+  in another language is another alias, a **copy** ("Nova · German"), made
+  by the editor's "Copy for another language" or by the one-language update
+  (REPO-MAP, "Who speaks").
 - **Primary alias** (#319, Max 2026-12-02). Each language's own: the alias that
   speaks text in that language when the app has none of its own. An alias
   alone in its language is its primary by itself. A cloud alias is one only
-  for languages the user switched on, and can be switched off again; a
-  multilingual one can be primary for several. The UI says "PRIMARY · GERMAN", or just "PRIMARY" with one
-  language. Setup creates the first one from the voice the user picks, named
+  where the user switched it on, and can be switched off again. The UI
+  marks it with a ★ on the card's language chip ("★ German"; TalkBack:
+  "German, Primary for German"). Setup creates the first one from the voice the user picks, named
   after it ("Alba"), #87. Code: `PrimaryAliases`, `PrimaryAliasRepository`.
 - **Main alias** (#319). The alias for what carries no language (Speak's
   opening alias): the phone language's primary, else English's, else the

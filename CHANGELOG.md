@@ -231,13 +231,18 @@ pack is held back too (#307).
   is read by that language's primary: in other apps, the reader and shared
   text. With one alias per language there is nothing to choose: an alias that
   is alone in its language is its primary. With several, the editor has a
-  switch, "Primary for German", instead of the "Make primary" button, and the
-  alias list says "PRIMARY · GERMAN" (just "PRIMARY" when you have one
-  language). A cloud alias that speaks many languages has a switch for each
-  language you use, and stays off where you turn it off. Updating keeps what you had: an on-device primary stays
-  primary for its own language, the other languages start with the first
-  alias in the list, and a cloud primary stays primary for all the languages
-  you speak.
+  switch, "Primary for German", instead of the "Make primary" button, and
+  each alias's language shows on its card, with a star on a primary
+  ("★ German"). Updating keeps what you had: an on-device primary stays
+  primary for its own language, and the other languages start with the first
+  alias in the list.
+- **Every alias speaks one language, cloud aliases too** (#319). A cloud
+  alias's editor has a Language row and "Copy for another language", which
+  opens a copy with the same voice, speed and effect for the language you
+  pick. Updating turns a cloud alias that was primary for several languages
+  into one alias per language ("Nova · German", "Nova · Japanese"), each the
+  primary of its language, so what you hear stays the same; apps routed to it
+  stay on the original.
 - **How another app's request finds its voice** (#319). The text decides the
   language. If that isn't clear, the language the app asks for counts when
   there is a voice for it, then the phone's language. Letters count too: Latin

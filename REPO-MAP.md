@@ -3096,6 +3096,11 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   Kitten alias on auto reads the detected language, accented, and
   `UtteranceLanguage.resolve` detects only for Kitten. The column, the
   `TtsEngine` param and `espeakFor` await removal with the grace period (1.4.1).
+  **A cloud alias keeps its one language in this column** (#319, Max
+  2026-12-03 22:00: one language per alias), ISO-639-1 ("de"); no Room
+  change. Read and write it only through `VoiceAlias.cloudLanguage`,
+  `withLanguage` and `readingLanguage` (the text rules and detection prior
+  see null for a cloud alias, so its rules are what they were before).
   `fallbackAliasId` holds another alias's **id** (not a FK; the editor
   writes ids since v1.1.0). `expressiveness` (v12, #36) is **unused since
   #232**: it held the alias editor's Expressiveness slider (Pocket's
@@ -3342,16 +3347,34 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   voice returns. `PrimaryAliasRepository` feeds it: `primaries` (a flow),
   `now()`, `settle()` (writes the computed state down: every start, after
   every install, around an alias save or delete), `make`/`release` (the
-  editor's switches, applied at once). A cloud alias is primary only where
-  the user said so; on-device ones fill in by themselves. Its switch can be
-  turned off unless nothing else on the phone could speak (`canTurnOff`), and
-  it stays off: the language may then have no primary.
+  editor's switch, applied at once). **Every alias speaks one language**
+  (#319, Max 2026-12-03 22:00): an on-device one its voice's, a cloud one the
+  language in its editor's Language row (`languageOf`). A cloud alias is
+  primary only where the user said so, by its editor's switch: on by default
+  for a new cloud alias (or one whose language changed) when its language
+  has no primary, and Save sets the pointer. `settle()` never makes a cloud
+  alias primary by itself; on-device ones fill in by themselves. The
+  on-device switch can be turned off unless nothing else on the phone could
+  speak (`canTurnOff`). A cloud primary turned off leaves the language to its
+  first on-device alias, or to nobody.
 - Storage: DataStore string set `primary_alias_ids` (`<language>=<alias id>`,
-  and `<language>=!` where the user turned a cloud primary off).
-  The old `primary_alias_id` is read until the new key is written (an
-  on-device one for its own language, a multilingual cloud one for all of
-  "Languages you speak"), so a 1.3.x or early 1.4.0 install migrates with the
-  first `settle()`. No Room change. `settle()` reads Room inside the DataStore
+  plus `#one-language` once the update below has run). Old `<language>=!`
+  marks read as no pointer. The old `primary_alias_id` is read until the new
+  key is written, so a 1.3.x or early 1.4.0 install migrates with the
+  first `settle()`. No Room change.
+- **The one-language update** (`ensureOneLanguage`, run once before `stored`
+  emits and before `settle()`): a cloud alias primary for several languages
+  (main's `en=X,de=X,ja=X`, or 1.3.x's single cloud primary, which counted
+  for all of "Languages you speak") keeps one, the phone's language if it is
+  among them, else the first, and each other language gets a copy named
+  `alias_copy_name` ("Nova · German", the language named in the phone's
+  language): same voice, speed, effect, pause; its offline fallback only if
+  that alias speaks the language, else Automatic; that language's pointer;
+  app routes stay on the original. A cloud alias primary for nothing takes
+  its Kokoro-style voice's language, else the phone's. A cut-off run is
+  picked up on the next start (copies are found by name and voice). The
+  defaults here (who keeps the original, the copy names) are Max's accepted
+  defaults, easy to change. `settle()` reads Room inside the DataStore
   edit, so a choice made at the same moment isn't lost; inside an edit, never
   start another edit of the same store (it deadlocks), reading is fine.
 - A screen-reader grace user's Kokoro alias is a primary in its own voice's
@@ -3371,8 +3394,10 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   against the app's alias, the request or the phone. That number was
   measured: of 117,000 texts in the six table languages, 11 changed language wrongly
   at 30, 29 with no minimum and 1 at 50, where far less foreign text than
-  at 30 still reaches its own voice. The PROVISIONAL marks left in it (`keeps`,
-  letters with no minimum) are Forgejo #319's.
+  at 30 still reaches its own voice. The PROVISIONAL mark left in it (letters
+  with no minimum) is Forgejo #319's. A routed alias, cloud or on-device,
+  keeps its own language only (`keeps`): clearly other-language text goes to
+  that language's primary.
   Text of an app routed to an on-device alias never reaches a cloud one
   (`mayReachCloud`, Max's ruling 2026-12-03 21:43): a migrated 1.3.x cloud
   primary is nobody's new choice. An app's requested language decides unclear
@@ -3389,8 +3414,9 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   language nothing speaks, and `TtsRouter.resolveAlias` never replaces a
   deleted alias with a cloud main alias. A cloud alias the user picks (Speak,
   an app's route, a voice an app picks by name) is a choice, not a fallback.
-- `onGetDefaultVoiceNameFor` answers with the language's primary's voice (for a
-  multilingual cloud one, the on-device default of the language);
+- `onGetDefaultVoiceNameFor` answers with the language's primary's voice (a
+  cloud one only if its listed voice is in that language, else the on-device
+  default of the language);
   Android stamps that into `voiceName` for any client that calls
   `setLanguage`, so `pickedByName` reads it back as an echo, not a pick. A
   different voice picked by name stays deliberate.
@@ -3416,6 +3442,14 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   tab's cards run primary first, then aliases routing an app, then the rest,
   creation order inside each group (`aliasCardOrder` in `AliasScreen.kt`; it
   compares alias ids, #296).
+  Every card carries a language chip; a primary's chip has a ★ in toast
+  colours (`LanguageChip`; Max picked it 2026-12-03 22:05, replacing the
+  PRIMARY pill, whose code is gone). TalkBack reads "German, Primary for
+  German" (`clearAndSetSemantics`), never "star". A cloud alias's editor has
+  a Language row (the engines' languages, `AliasViewModel.cloudLanguages`),
+  one "Primary for <language>" switch, a fallback picker of that language's
+  on-device aliases, and "Copy for another language", which opens an unsaved
+  copy (`copyForLanguage`).
 - **Reader mode** (`Routes.ReaderPattern` = `reader?url=…&text=…` →
   `ui/reader/ReaderScreen.kt` + `ReaderViewModel.kt`): share a link →
   fetch + extract (`reader/ArticleFetcher`, `reader/ArticleExtractor`,
