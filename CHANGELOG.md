@@ -731,6 +731,9 @@ pack is held back too (#307).
 - **An article no longer starts reading by itself half an hour after you
   paused a shared text read over it** (#340). Both now stop, and Play picks
   the article up at its place.
+- **A paragraph with an emoji starts speaking as soon as any other does**
+  (#340). Its emotion's tone used to need the whole paragraph rendered
+  first, a long silence for a long paragraph.
 
 ## [1.3.4] - 2026-11-07
 

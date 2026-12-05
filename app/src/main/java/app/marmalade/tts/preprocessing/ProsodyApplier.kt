@@ -20,21 +20,9 @@ import kotlin.math.sqrt
 //      │
 //      ├── lookup Emotion ──► ProsodyParams(rateRatio, semitones, dB, extras)
 //      │
-//      ├── pitch shift via resampling
-//      │      (changes pitch AND duration by the same factor — see TODO).
-//      │
-//      ├── rate change via second-pass resampling
-//      │      (changes duration only, applied as another resample on the
-//      │       already-pitched buffer; pitch reverts to ratio*rateRatio).
-//      │
-//      │      Result: pitch shifts by `semitones`, duration scales by
-//      │      1 / rateRatio. The first resample is by `pitchRatio`, the
-//      │      second by `pitchRatio / rateRatio`, so the net pitch is
-//      │      `pitchRatio * (rateRatio / pitchRatio) = rateRatio`... no wait
-//      │      — see comments in `apply` for the correct math. The v0.1
-//      │      compromise: do resample-only pitch shift, then a separate
-//      │      WSOLA-free rate via another resample. Pitch + rate are NOT
-//      │      independently decoupled in v0.1; tracked below.
+//      ├── pitch + rate in one linear resample at pitchRatio / rateRatio
+//      │      (coupled in v0.1: pitch and duration both move by that one
+//      │       ratio, as two passes at pitchRatio then 1/rateRatio did).
 //      │
 //      // TODO: decouple pitch and rate with the WSOLA Tempo stage in
 //      //   audio/StreamingEffectChain.kt (#91), as sox `tempo` + `pitch` do
@@ -45,7 +33,8 @@ import kotlin.math.sqrt
 //      └── per-emotion extras: tremolo (Nervous), distortion (Angry),
 //          gentle LPF (Loving). All in-place on the resampled buffer.
 //
-//   Output: a new ShortArray. Input is never mutated.
+//   Output: a new ShortArray. Input is never mutated. [ProsodyApplier.Stream]
+//   does the same piece by piece, carrying its state, for streamed audio.
 // -----------------------------------------------------------------------------
 
 /**
@@ -99,10 +88,8 @@ private val PARAMS: Map<Emotion, ProsodyParams> = mapOf(
  *   - Pitch shift and rate change both ride on linear-interpolated
  *     resampling, so they are coupled: shifting pitch up by N semitones
  *     also shortens the sample by the same ratio, and vice versa.
- *     We compensate by doing pitch first, then a second resample to land
- *     the duration where we want it — but that loses the pitch we just
- *     applied. So in v0.1, pitch and rate share a single resample pass
- *     whose ratio combines both. See the TODO at the top of the file.
+ *     In v0.1, pitch and rate share a single resample pass whose ratio
+ *     combines both. See the TODO at the top of the file.
  *   - The extras (tremolo, distortion, low-pass) are applied at the
  *     output sample rate after resampling. They're cheap and stable.
  */
@@ -115,139 +102,102 @@ object ProsodyApplier {
      */
     fun apply(pcm: ShortArray, sampleRate: Int, emotion: Emotion): ShortArray {
         if (emotion == Emotion.Neutral || pcm.isEmpty()) return pcm
-        val p = PARAMS[emotion] ?: return pcm
-
-        // -- pitch + rate (coupled, v0.1) -------------------------------------
-        //
-        // Resampling by ratio R:
-        //   - read R input samples per output sample
-        //   - output is shorter by 1/R
-        //   - pitch shifts UP by R
-        //
-        // We want pitch ratio P = 2^(semitones/12) and rate ratio T.
-        // For a real implementation P and T are independent; here they
-        // share one resample, so:
-        //   - combined ratio = P (so pitch is right)
-        //   - duration accidentally scales by 1/P
-        //   - then a *second* resample at ratio P/T fixes duration but
-        //     reverts pitch to T. To keep both close to the spec we just
-        //     prefer the pitch shift (the perceptually-dominant cue) and
-        //     accept a small duration error vs the rateRatio target.
-        //
-        // // TODO: decouple via WSOLA for v0.2.
-
-        val pitchRatio = 2.0.pow(p.semitones.toDouble() / 12.0).toFloat()
-        // Combine: do the pitch resample, then time-scale the result by
-        // 1/rateRatio via a second resample at the inverse ratio of what
-        // we want. Concretely: pitch then duration. The end-pitch is
-        // off by rateRatio, which for our params (|rateRatio - 1| ≤ 8%)
-        // is well under a semitone of unintended drift.
-        val pitched = resampleLinear(pcm, pitchRatio)
-        val timed = if (p.rateRatio == 1f) pitched
-                    else resampleLinear(pitched, 1f / p.rateRatio)
-
-        // Float headroom for the remaining stages.
-        val buf = FloatArray(timed.size) { timed[it].toFloat() }
-
-        // -- volume (linear gain from dB) -------------------------------------
-        if (p.gainDb != 0f) {
-            val linear = 10.0.pow(p.gainDb.toDouble() / 20.0).toFloat()
-            for (i in buf.indices) buf[i] *= linear
-        }
-
-        // -- per-emotion extras -----------------------------------------------
-        if (p.tremoloDb > 0f) applyTremolo(buf, sampleRate, depthDb = p.tremoloDb, hz = 5f)
-        if (p.distortion > 0f) applyDistortion(buf, p.distortion)
-        if (p.lowpassHz > 0f) applyOnePoleLowpass(buf, sampleRate, p.lowpassHz)
-
-        return clampToShort(buf)
-    }
-
-    // -- private --------------------------------------------------------------
-
-    /**
-     * Linear-interpolated resampler. Reading at [ratio] samples per output
-     * sample means a `ratio > 1` shortens and pitches up; `ratio < 1`
-     * lengthens and pitches down.
-     */
-    internal fun resampleLinear(pcm: ShortArray, ratio: Float): ShortArray {
-        if (ratio == 1f || pcm.isEmpty()) return pcm.copyOf()
-        // Output length: floor(n / ratio). At least 1 sample so we don't
-        // round small inputs to nothing.
-        val outLen = maxOf(1, (pcm.size / ratio).toInt())
-        val out = ShortArray(outLen)
-        for (i in 0 until outLen) {
-            val srcIdx = i * ratio.toDouble()
-            val lo = srcIdx.toInt()
-            val hi = lo + 1
-            val frac = (srcIdx - lo).toFloat()
-            val a = pcm[lo].toFloat()
-            val b = if (hi < pcm.size) pcm[hi].toFloat() else a
-            val v = a * (1f - frac) + b * frac
-            out[i] = v.toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
-        }
-        return out
+        val stream = Stream(sampleRate, emotion)
+        return stream.process(pcm) + stream.finish()
     }
 
     /**
-     * 5 Hz amplitude wobble with `depthDb` peak-to-trough excursion. Used
-     * for Nervous emotion. AM via multiplication on the float buffer; no
-     * filtering needed.
+     * The same shaping applied piece by piece as an engine streams (Fa M12):
+     * the resampler, tremolo phase and low-pass carry their state across
+     * [process] calls, so slicing the input doesn't change the sound and a
+     * segment with an emoji plays as it renders instead of after it.
+     * [finish] returns the last output sample or two, which need the input's
+     * end; a streaming caller may drop them.
      */
-    private fun applyTremolo(buf: FloatArray, sampleRate: Int, depthDb: Float, hz: Float) {
-        // depthDb is the half-amplitude swing in dB. Convert to a linear
-        // depth around 1.0: depth ≈ 10^(depthDb/20) - 1 for the +depthDb
-        // peak; we use the symmetric form (1 + d*sin(...)) with d set so
-        // that +d corresponds to +depthDb.
-        val d = (10.0.pow(depthDb.toDouble() / 20.0) - 1.0).toFloat()
-        for (i in buf.indices) {
-            val t = i.toDouble() / sampleRate
-            val mod = 1f + d * sin(2.0 * PI * hz * t).toFloat()
-            buf[i] *= mod
-        }
-    }
+    class Stream(private val sampleRate: Int, emotion: Emotion) {
+        private val p: ProsodyParams? = PARAMS[emotion]?.takeIf { emotion != Emotion.Neutral }
 
-    /**
-     * Soft saturator at strength 0..1. Uses x / sqrt(1 + (k·x)²) — a
-     * smooth tanh-like curve that adds harmonics without hard clipping.
-     */
-    private fun applyDistortion(buf: FloatArray, amount: Float) {
-        if (amount <= 0f) return
-        val k = 1f + 4f * amount.coerceIn(0f, 1f) // amount=0.25 → k=2
-        val full = Short.MAX_VALUE.toFloat()
-        for (i in buf.indices) {
-            val x = buf[i] / full
-            val y = (k * x) / sqrt(1f + (k * x) * (k * x))
-            buf[i] = y * full
-        }
-    }
+        // Pitch and rate share one resample (see the TODO at the top): the
+        // pitch resample at P, then the duration resample at 1/rateRatio,
+        // read P/rateRatio input samples per output sample.
+        private val ratio: Double = p?.let { 2.0.pow(it.semitones.toDouble() / 12.0) / it.rateRatio } ?: 1.0
+        private val gain = p?.let { 10.0.pow(it.gainDb.toDouble() / 20.0).toFloat() } ?: 1f
+        private val tremoloDepth = p?.let { (10.0.pow(it.tremoloDb.toDouble() / 20.0) - 1.0).toFloat() } ?: 0f
+        private val distortionK = p?.let { 1f + 4f * it.distortion.coerceIn(0f, 1f) } ?: 1f
+        private val lowpassAlpha = p?.takeIf { it.lowpassHz > 0f }?.let {
+            val dt = 1.0 / sampleRate
+            val rc = 1.0 / (2.0 * PI * it.lowpassHz)
+            (dt / (rc + dt)).toFloat()
+        } ?: 0f
 
-    /**
-     * One-pole low-pass filter, RC-style. `cutoffHz` is the -3 dB point.
-     * Stable for any `cutoffHz < sampleRate / 2`; we don't validate
-     * because all our presets sit well under Nyquist.
-     */
-    private fun applyOnePoleLowpass(buf: FloatArray, sampleRate: Int, cutoffHz: Float) {
-        val dt = 1.0 / sampleRate
-        val rc = 1.0 / (2.0 * PI * cutoffHz)
-        val alpha = (dt / (rc + dt)).toFloat()
-        var prev = 0f
-        for (i in buf.indices) {
-            prev += alpha * (buf[i] - prev)
-            buf[i] = prev
-        }
-    }
+        /** Absolute input position of the next output sample. */
+        private var pos = 0.0
+        /** Input samples received so far. */
+        private var consumed = 0L
+        /** The previous piece's last sample: the left side of the next interpolation. */
+        private var carry: Float = 0f
+        /** Output samples produced so far: the tremolo's clock. */
+        private var produced = 0L
+        private var lowpassPrev = 0f
 
-    private fun clampToShort(buf: FloatArray): ShortArray {
-        val out = ShortArray(buf.size)
-        for (i in buf.indices) {
-            val v = buf[i]
-            out[i] = when {
-                v >= Short.MAX_VALUE.toFloat() -> Short.MAX_VALUE
-                v <= Short.MIN_VALUE.toFloat() -> Short.MIN_VALUE
-                else -> v.toInt().toShort()
+        fun process(pcm: ShortArray): ShortArray {
+            if (p == null) return pcm
+            if (pcm.isEmpty()) return pcm
+            val start = consumed
+            val end = consumed + pcm.size
+            val out = resample(end - 1) { i -> if (i < start) carry else pcm[(i - start).toInt()].toFloat() }
+            consumed = end
+            carry = pcm.last().toFloat()
+            return shape(out)
+        }
+
+        fun finish(): ShortArray {
+            if (p == null || consumed == 0L) return ShortArray(0)
+            // Past the end the right side is the last sample, as the whole-buffer resampler did.
+            return shape(resample(consumed) { carry })
+        }
+
+        /** Output samples whose right-hand input sample is at most [lastIndex]. */
+        private inline fun resample(lastIndex: Long, sample: (Long) -> Float): FloatArray {
+            var buf = FloatArray(maxOf(16, ((lastIndex - pos) / ratio).toInt() + 2))
+            var n = 0
+            while (true) {
+                val lo = pos.toLong()
+                if (lo + 1 > lastIndex) break
+                val frac = (pos - lo).toFloat()
+                val a = sample(lo)
+                val b = sample(lo + 1)
+                if (n == buf.size) buf = buf.copyOf(buf.size * 2)
+                buf[n++] = a * (1f - frac) + b * frac
+                pos += ratio
             }
+            return buf.copyOf(n)
         }
-        return out
+
+        private fun shape(buf: FloatArray): ShortArray {
+            val params = p!!
+            val full = Short.MAX_VALUE.toFloat()
+            for (i in buf.indices) {
+                var v = buf[i] * gain
+                if (params.tremoloDb > 0f) {
+                    // 5 Hz amplitude wobble, for Nervous.
+                    val t = (produced + i).toDouble() / sampleRate
+                    v *= 1f + tremoloDepth * sin(2.0 * PI * 5.0 * t).toFloat()
+                }
+                if (params.distortion > 0f) {
+                    // Soft saturator x / sqrt(1 + (k·x)²): harmonics without hard clipping.
+                    val x = distortionK * v / full
+                    v = x / sqrt(1f + x * x) * full
+                }
+                if (params.lowpassHz > 0f) {
+                    // One-pole RC low-pass; all presets sit well under Nyquist.
+                    lowpassPrev += lowpassAlpha * (v - lowpassPrev)
+                    v = lowpassPrev
+                }
+                buf[i] = v
+            }
+            produced += buf.size
+            return ShortArray(buf.size) { buf[it].coerceIn(Short.MIN_VALUE.toFloat(), full).toInt().toShort() }
+        }
     }
 }

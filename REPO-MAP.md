@@ -2391,6 +2391,9 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   and one RTF sample per job (chunks after a permit wait are skewed: the
   engines keep rendering into their own buffer meanwhile — cut from the
   channelFlow's 64 to `ENGINE_AHEAD_CHUNKS = 8` by a fused `.buffer(8)`).
+  A segment with an emoji's emotion streams too: each chunk goes through
+  `ProsodyApplier.Stream`, which carries the resampler, tremolo and
+  low-pass state across chunks (Fa M12; it used to render the segment whole).
 - Device side (step C1): `di/NarratorModule.kt` builds the one `Narrator`
   (`NarratorConfig(todaysDepthOnly = true)` until G, loop on
   `Narrator.newLoopDispatcher()`, logcat tag `Narrator`) over
@@ -3039,8 +3042,9 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   - `TextToSpeech.LANG_NOT_SUPPORTED` is -2, as is `STOPPED`: passing it to
     `callback.error` ends the utterance without telling the client.
 - `preprocessing/EmojiProsody.kt` — detects emoji → emotion mapping
-- `preprocessing/ProsodyApplier.kt` — applies emotion to engine
-  params (speed, energy)
+- `preprocessing/ProsodyApplier.kt` — shapes PCM for an emotion (one
+  resample for pitch and rate, gain, tremolo, distortion, low-pass); `apply`
+  for a whole buffer, `Stream` piece by piece with the same output
 - espeak-ng's text and IPA fixups (`phonemizer/EspeakPhonemizer`,
   `EsTextFixups`, `SymbolWords`, `DegreeFixups`, `EnPhonemeFixups`, the JNI
   shim's clause-punctuation and dash re-injection, `tools/espeak-shim-check`)

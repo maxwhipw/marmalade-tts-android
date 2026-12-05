@@ -19,11 +19,11 @@ import kotlin.math.sqrt
  *  - Nervous adds an amplitude wobble (per-window RMS std dev jumps).
  *  - Every emotion produces a sensible output length (±20 % of input).
  *  - Empty input is a no-op for every emotion.
+ *  - The streaming form, fed in slices, sounds the same as the whole buffer.
  *
  * Documented expected length ratios for a 24-kHz, 4800-sample input
- * (apply does pitch resample by pitchRatio, then rate resample by
- *  1/rateRatio when rateRatio != 1; net length ≈ inLen * rateRatio /
- *  pitchRatio, with pitchRatio = 2^(semitones/12)):
+ * (apply resamples once at pitchRatio / rateRatio; net length ≈
+ *  inLen * rateRatio / pitchRatio, with pitchRatio = 2^(semitones/12)):
  *
  *   Emotion     | rateRatio | semitones | pitchRatio | netLen / inLen
  *   ------------|-----------|-----------|-----------|----------------
@@ -41,7 +41,7 @@ import kotlin.math.sqrt
  *   Neutral     |   identity (returns input reference)
  *
  *  All ratios fall comfortably inside ±20 % of 1.0; the assertion uses
- *  that tolerance to absorb integer rounding in resampleLinear.
+ *  that tolerance to absorb integer rounding in the resampler.
  *
  * Pure-JVM unit tests. No Robolectric, no Android context.
  */
@@ -176,6 +176,33 @@ class ProsodyApplierTest {
                 "expected within ±20 % of $n",
                 ratio in 0.80..1.20,
             )
+        }
+    }
+
+    // ── streaming (Fa M12) ──────────────────────────────────────────
+
+    @Test
+    fun `Stream fed in engine-sized slices matches the whole buffer for every emotion`() {
+        val input = sineWave(440.0, sampleRate, durationMs = 500, amplitude = 12_000)
+        // Uneven slices, like Pocket's 4-frame pieces and a long sentence.
+        val sizes = listOf(1_920, 7, 1, 3_840, 333, 1_920)
+        for (emotion in Emotion.values()) {
+            val whole = ProsodyApplier.apply(input, sampleRate, emotion)
+            val stream = ProsodyApplier.Stream(sampleRate, emotion)
+            val pieces = ArrayList<ShortArray>()
+            var at = 0
+            var k = 0
+            while (at < input.size) {
+                val n = minOf(sizes[k++ % sizes.size], input.size - at)
+                pieces += stream.process(input.copyOfRange(at, at + n))
+                at += n
+            }
+            val streamed = pieces.fold(ShortArray(0)) { acc, p -> acc + p }
+            // Only the tail [finish] would add is missing.
+            assertTrue("$emotion length ${streamed.size} vs ${whole.size}", whole.size - streamed.size in 0..2)
+            for (i in streamed.indices) {
+                assertTrue("$emotion sample $i: ${streamed[i]} vs ${whole[i]}", abs(streamed[i] - whole[i]) <= 1)
+            }
         }
     }
 

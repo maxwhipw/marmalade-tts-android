@@ -181,16 +181,17 @@ class NarratorBudgetTest {
     }
 
     @Test
-    fun `23 - an emoji segment renders whole first, then prosody, and live speed applies`() = runTest {
+    fun `23 - an emoji segment streams with its prosody, and live speed applies`() = runTest {
         val h = harness()
         val segs = listOf(paragraph(1, fill = 'a'), paragraph(3, fill = 'b').replace("b.", "b 😁.").let { it })
         h.open(segs)
         val id = h.narrator.articleId()!!
         h.runUntil { h.firstHeard(id, 1) != null }
         val stripped = app.marmalade.tts.preprocessing.EmojiProsody.stripEmojis(segs[1])
-        val lastRender = h.engine.rendersOf(stripped).maxOf { it.endMs }
-        assertTrue("whole segment rendered before it is heard", h.firstHeard(id, 1)!! >= lastRender)
-        assertEquals("one chunk", 1, h.heardStarts().count { it.second.segment == 1 })
+        val pieces = h.engine.chunksOf(stripped).size
+        assertTrue("several sentence chunks", pieces > 1)
+        // Fa M12: it used to render whole, then play as one chunk.
+        h.runUntil { h.heardStarts().count { it.second.segment == 1 } > 1 }
         val t = h.now()
         h.narrator.setSpeed(2f)
         h.runUntil { h.article.status == Status.Finished }
