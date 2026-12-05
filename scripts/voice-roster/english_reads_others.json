@@ -1,0 +1,61 @@
+{
+  "_note": "#329: one short everyday paragraph per language, the same content in each (market, walk home, dinner), written by hand for this test. Three sentences; each sentence is one request, as the app's chunker would send it (each stays under the bundles' 50-token chunk limit, checked by english_reads_others.py clips). No digits or symbols, so the app's number and symbol rules have nothing to change. Japanese: the original for the native engine, its kana reading (particles as pronounced) for Kana-CER, and two hand-written Hepburn romanisations for the English engine: 'hepburn' with macrons, 'ascii' with long vowels spelt out (ii, ou, oo), as a converter without macrons writes them.",
+  "texts": {
+    "sv": {"label": "Swedish", "native": null, "sentences": [
+      "I morse gick jag till torget för att köpa bröd, ost och färsk frukt.",
+      "Vädret var varmt, så jag gick långsamt hem genom parken.",
+      "I kväll äter vi middag med min syster."]},
+    "de": {"label": "German", "native": "de", "sentences": [
+      "Heute Morgen bin ich auf den Markt gegangen, um Brot, Käse und frisches Obst zu kaufen.",
+      "Das Wetter war warm, also bin ich langsam durch den Park nach Hause gelaufen.",
+      "Heute Abend essen wir mit meiner Schwester."]},
+    "fr": {"label": "French", "native": "fr", "sentences": [
+      "Ce matin, je suis allé au marché pour acheter du pain, du fromage et des fruits frais.",
+      "Il faisait chaud, alors je suis rentré lentement à pied par le parc.",
+      "Ce soir, nous dînons avec ma sœur."]},
+    "es": {"label": "Spanish", "native": "es", "sentences": [
+      "Esta mañana fui al mercado a comprar pan, queso y fruta fresca.",
+      "Hacía calor, así que volví a casa despacio por el parque.",
+      "Esta noche cenamos con mi hermana."]},
+    "it": {"label": "Italian", "native": "it", "sentences": [
+      "Stamattina sono andato al mercato a comprare pane, formaggio e frutta fresca.",
+      "Faceva caldo, così sono tornato a casa piano attraverso il parco.",
+      "Stasera ceniamo con mia sorella."]},
+    "nl": {"label": "Dutch", "native": "nl", "sentences": [
+      "Vanochtend ben ik naar de markt gegaan om brood, kaas en vers fruit te kopen.",
+      "Het was warm, dus ik liep langzaam door het park naar huis.",
+      "Vanavond eten we bij mijn zus."]},
+    "pt": {"label": "Portuguese", "native": "pt", "sentences": [
+      "Hoje de manhã fui ao mercado comprar pão, queijo e frutas frescas.",
+      "Estava calor, então voltei para casa devagar pelo parque.",
+      "Hoje à noite vamos jantar com a minha irmã."]},
+    "pl": {"label": "Polish", "native": null, "sentences": [
+      "Dziś rano poszedłem na targ kupić chleb, ser i świeże owoce.",
+      "Było ciepło, więc wracałem powoli do domu przez park.",
+      "Wieczorem jemy kolację z moją siostrą."]},
+    "fi": {"label": "Finnish", "native": null, "sentences": [
+      "Tänä aamuna kävin torilla ostamassa leipää, juustoa ja tuoreita hedelmiä.",
+      "Sää oli lämmin, joten kävelin hitaasti kotiin puiston läpi.",
+      "Tänä iltana syömme päivällistä siskoni kanssa."]},
+    "id": {"label": "Indonesian", "native": null, "sentences": [
+      "Tadi pagi saya pergi ke pasar untuk membeli roti, keju, dan buah segar.",
+      "Cuacanya hangat, jadi saya berjalan pelan-pelan pulang melewati taman.",
+      "Nanti malam kami makan malam bersama kakak perempuan saya."]},
+    "ja": {"label": "Japanese", "native": "ja", "sentences": [
+      "今朝、市場へパンとチーズと新鮮な果物を買いに行きました。",
+      "暖かかったので、公園を通ってゆっくり歩いて帰りました。",
+      "今夜は姉と一緒に晩ご飯を食べます。"],
+      "kana": [
+        ["ケサイチバエパントチーズトシンセンナクダモノオカイニイキマシタアタタカカッタノデコーエンオトオッテユックリアルイテカエリマシタコンヤワアネトイッショニバンゴハンオタベマス",
+         "ケサシジョーエパントチーズトシンセンナクダモノオカイニイキマシタアタタカカッタノデコーエンオトオッテユックリアルイテカエリマシタコンヤワアネトイッショニバンゴハンオタベマス"]],
+      "romaji": {
+        "hepburn": [
+          "Kesa, ichiba e pan to chīzu to shinsen na kudamono o kai ni ikimashita.",
+          "Atatakakatta node, kōen o tōtte yukkuri aruite kaerimashita.",
+          "Kon'ya wa ane to issho ni bangohan o tabemasu."],
+        "ascii": [
+          "Kesa, ichiba e pan to chiizu to shinsen na kudamono o kai ni ikimashita.",
+          "Atatakakatta node, kouen o tootte yukkuri aruite kaerimashita.",
+          "Konya wa ane to issho ni bangohan o tabemasu."]}}
+  }
+}

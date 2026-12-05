@@ -289,6 +289,28 @@ gitignored `docs/design`. Scratch on the box is `$SAME_WORDS_WORK` (default `~/b
 venv, downloads, the character takes): delete it after a run. The character takes and the donors' audio stay in-house;
 never commit them or the transcripts.
 
+## English voices reading other languages (#329)
+
+Research for #316: how understandable is the English Pocket engine when it reads text in another language?
+`english_reads_others.py` cuts the roster plan down to 4 of the English voices the app offers (Alba, Kathleen,
+Ramone, Greggy: `EN_VOICES`) at their app temperatures, seed 1, reading one everyday 3-sentence paragraph per
+language (`english_reads_others.json`: sv de fr es it nl pt pl fi id as written, Japanese as hand-written
+Hepburn romaji with macrons and in ASCII), plus one shipped voice on each native Pocket engine reading the same
+paragraph (`NATIVE_VOICE`). Each sentence is one request through `render.py` unchanged, with the target engine's
+`replace_characters` applied (English has none); the sentences are joined with 0.3 s of silence into one clip.
+Whisper large-v3 told the target language gives the WER; Japanese is heard by Kana Whisper and scored as Kana-CER
+on its reading, and the romaji clips also by Whisper told English. Same normalisation (`metrics.py`) for all.
+
+```bash
+BUILD_HOST=<heavy-work box> scripts/voice-roster/english_reads_others.sh --dry-run   # the counts for the gatekeeper
+BUILD_HOST=<heavy-work box> scripts/voice-roster/english_reads_others.sh             # setup render clips score, then the report
+```
+
+Scratch on the box is `~/c329` (venv, downloads, renders, clips; delete it after). The table and transcripts land in
+`~/.cache/c329/`, the lab in the main checkout's `docs/design/english-reads-others-lab.html` with its Opus files beside
+it (gitignored; notes under labs state key `english-reads-others`). `--steps ""` rebuilds only the report and lab
+(`C329_SUMMARY=<html fragment>` for its summary box).
+
 ## Files
 
 - `plan.py`: voices, engines and jobs from this checkout and data-curator's manifests.
@@ -304,6 +326,7 @@ never commit them or the transcripts.
 - `page.py`: the lab page. `run.sh` / `remote.sh`: the two halves of a run.
 - `same_words.py` / `same_words_remote.py`, `same_words.sh` / `same_words_remote.sh`: the same-words clones (#231).
 - `clean_clips.py`: the cleaned reference clips (#249).
+- `english_reads_others.py` / `.json` / `.sh` / `_remote.sh`: English voices reading other languages (#329).
 - `requirements.in` / `requirements.lock`: the heavy-work box's venv (torch from the CPU index).
 
 Tests (no third-party packages beyond numpy): `python3 -m unittest discover scripts/voice-roster`.
