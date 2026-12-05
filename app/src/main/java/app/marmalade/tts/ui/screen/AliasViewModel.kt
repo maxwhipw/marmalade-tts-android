@@ -305,6 +305,15 @@ class AliasViewModel @Inject constructor(
             initialValue = emptyMap(),
         )
 
+    /** The engines Engines lists ([EngineCatalog.visibleTo]): where an empty alias's "Download" can go. */
+    val visibleEngines: StateFlow<Set<String>> = settings.showDeveloperEngines
+        .map { showDeveloper -> EngineCatalog.visibleTo(showDeveloper).mapTo(HashSet()) { it.name } }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = EngineCatalog.visibleTo(showDeveloper = false).mapTo(HashSet()) { it.name },
+        )
+
     /** Why [voiceId] can't speak, or null: the editor's selection, before it is saved. */
     fun emptyVoiceFor(voiceId: String): EmptyVoice? =
         voiceId.takeIf { it.isNotBlank() }?.let(emptyVoiceCheck::of)

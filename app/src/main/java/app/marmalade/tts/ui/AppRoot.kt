@@ -701,6 +701,10 @@ fun AppRoot(
                     onChooseVoiceForHandled = { entry.savedStateHandle[CHOOSE_VOICE_FOR] = null },
                     openAlias = openAlias,
                     onOpenAliasHandled = { entry.savedStateHandle[OPEN_ALIAS] = null },
+                    onOpenEngine = { engine ->
+                        enginesFocus = engine
+                        navController.navigateToTab(Routes.Engines)
+                    },
                 )
             }
             composable(Routes.Effects) {

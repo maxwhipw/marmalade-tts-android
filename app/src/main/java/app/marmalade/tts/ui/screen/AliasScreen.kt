@@ -201,6 +201,8 @@ fun AliasScreen(
     /** An alias id to open in the editor on arrival (a tap on an alias notice, #302B and #302C). */
     openAlias: String? = null,
     onOpenAliasHandled: () -> Unit = {},
+    /** An empty alias's "Download" (#294, Max 2026-12-02 C): Engines, showing this engine. */
+    onOpenEngine: (String) -> Unit = {},
     viewModel: AliasViewModel = hiltViewModel(),
     routingViewModel: AppRoutingViewModel = hiltViewModel(),
     voiceChangeViewModel: VoiceChangeViewModel = hiltViewModel(),
@@ -219,6 +221,7 @@ fun AliasScreen(
     val editorVoice by viewModel.editorVoice.collectAsStateWithLifecycle()
     val aliasLanguages by viewModel.aliasLanguages.collectAsStateWithLifecycle()
     val retiredVoiceOrigins by viewModel.retiredVoiceOrigins.collectAsStateWithLifecycle()
+    val visibleEngines by viewModel.visibleEngines.collectAsStateWithLifecycle()
 
     val mappings by routingViewModel.mappings.collectAsStateWithLifecycle()
     val installedApps by routingViewModel.installedApps.collectAsStateWithLifecycle()
@@ -392,6 +395,8 @@ fun AliasScreen(
                                 viewModel.openEditor(alias)
                                 viewModel.openVoicePicker()
                             },
+                            onDownload = downloadEngineFor(emptyVoices[alias.id], visibleEngines)
+                                ?.let { engine -> { onOpenEngine(engine) } },
                             // The last alias can't be deleted (see the editor's canDelete).
                             onRemove = if (aliases.size > 1) ({ pendingDelete = alias }) else null,
                         )
@@ -424,6 +429,7 @@ fun AliasScreen(
             onSetPrimary = { language, on -> viewModel.setPrimary(editorState.editingId, language, on) },
             onNameChange = viewModel::onEditorNameChange,
             onOpenVoicePicker = viewModel::openVoicePicker,
+            onDownload = downloadEngineFor(editorVoice.empty, visibleEngines)?.let { engine -> { onOpenEngine(engine) } },
             onFallbackChange = viewModel::onEditorFallbackChange,
             onSpeedChange = viewModel::onEditorSpeedChange,
             onSentencePauseChange = viewModel::onEditorSentencePauseChange,
@@ -544,12 +550,13 @@ private fun AliasCard(
     /** The voice an empty alias had, for "was …"; null leaves that out (#299). */
     wasVoice: String? = null,
     onPickVoice: () -> Unit = {},
+    onDownload: (() -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
 ) {
     // An alias that can't speak (#294) gets an edge in the note's ink.
     val edge = empty?.let { BorderStroke(1.5.dp, emptyNoteColors().ink) }
     val body: @Composable ColumnScope.() -> Unit = {
-        AliasCardBody(alias, language, primaryFor, effectName, voicePath, routedApps, onOpenRouting, empty, wasVoice, onPickVoice, onRemove)
+        AliasCardBody(alias, language, primaryFor, effectName, voicePath, routedApps, onOpenRouting, empty, wasVoice, onPickVoice, onDownload, onRemove)
     }
     // Dark mode gets the lab's card (hairline, soft shadow); light mode keeps
     // the plain Material card it had, by Max's pick in the #83 lab (G).
@@ -573,6 +580,7 @@ private fun AliasCardBody(
     empty: EmptyVoice?,
     wasVoice: String?,
     onPickVoice: () -> Unit,
+    onDownload: (() -> Unit)?,
     onRemove: (() -> Unit)?,
 ) {
     Column(modifier = Modifier.padding(vertical = 12.dp)) {
@@ -606,6 +614,7 @@ private fun AliasCardBody(
                 EmptyVoiceNote(
                     reason = emptyVoiceReason(empty),
                     onPickVoice = onPickVoice,
+                    onDownload = onDownload,
                     onRemove = onRemove,
                     aliasName = alias.name,
                 )
@@ -928,6 +937,8 @@ private fun AliasEditorSheet(
     onSetPrimary: (language: String, on: Boolean) -> Unit,
     onNameChange: (String) -> Unit,
     onOpenVoicePicker: () -> Unit,
+    /** Set when the selected voice's engine isn't downloaded: the note's "Download". */
+    onDownload: (() -> Unit)?,
     onFallbackChange: (String?) -> Unit,
     onSpeedChange: (Float) -> Unit,
     onSentencePauseChange: (SentencePause) -> Unit,
@@ -1018,7 +1029,7 @@ private fun AliasEditorSheet(
             // and the two move together — see AliasViewModel.pickVoice.
             // A voice that can't speak (#294): the note, then the field reads "No voice".
             if (empty != null) {
-                EmptyVoiceNote(reason = emptyVoiceReason(empty), onPickVoice = onOpenVoicePicker)
+                EmptyVoiceNote(reason = emptyVoiceReason(empty), onPickVoice = onOpenVoicePicker, onDownload = onDownload)
             }
             VoiceRowField(
                 path = voicePath,
