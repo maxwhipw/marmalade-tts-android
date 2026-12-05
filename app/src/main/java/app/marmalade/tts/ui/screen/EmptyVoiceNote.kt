@@ -35,7 +35,8 @@ import java.util.Locale
 // -----------------------------------------------------------------------------
 // The empty state's look (#294, lab option b, Max 2026-11-30): a tinted note
 // saying why the alias can't speak, with "Pick a voice" (and on the card
-// "Remove") right there; the alias card gets an edge in the note's ink, and
+// "Remove") right there; "Download" in place of "Pick a voice" when the
+// voice's engine is on Engines but not on the phone (Max 2026-12-02 C); the alias card gets an edge in the note's ink, and
 // the Aliases tab a dot in it (AppRoot). Text is DRAFT until Max signs it off
 // (strings_empty_voice.xml).
 // -----------------------------------------------------------------------------
@@ -74,7 +75,17 @@ fun emptyVoiceReason(empty: EmptyVoice): String = when (empty) {
 }
 
 /**
- * The note: [reason] and its actions. [onRemove] null leaves "Remove" out
+ * The engine "Download" opens on Engines for [empty]: its engine when the
+ * voice is [EmptyVoice.NotDownloaded] and Engines lists that engine
+ * ([visibleEngines], [EngineCatalog.visibleTo]); otherwise null and the note
+ * offers "Pick a voice" (a grace engine, which nothing offers for download).
+ */
+fun downloadEngineFor(empty: EmptyVoice?, visibleEngines: Set<String>): String? =
+    (empty as? EmptyVoice.NotDownloaded)?.engine?.takeIf { it in visibleEngines }
+
+/**
+ * The note: [reason] and its actions. [onDownload], when set, replaces
+ * "Pick a voice" with "Download" ([downloadEngineFor]). [onRemove] null leaves "Remove" out
  * (the editor, which has Delete; the last alias, which can't go). TalkBack
  * reads the reason with whatever holds the note (the card or the editor's
  * column) and each action as its own button; on a card, where several notes
@@ -86,6 +97,7 @@ fun EmptyVoiceNote(
     reason: String,
     onPickVoice: () -> Unit,
     modifier: Modifier = Modifier,
+    onDownload: (() -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
     aliasName: String? = null,
 ) {
@@ -109,12 +121,21 @@ fun EmptyVoiceNote(
                 modifier = Modifier.offset(x = (-8).dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                NoteAction(
-                    label = stringResource(R.string.alias_empty_pick_voice),
-                    spoken = aliasName?.let { stringResource(R.string.alias_empty_pick_voice_for, it) },
-                    ink = colors.ink,
-                    onClick = onPickVoice,
-                )
+                if (onDownload != null) {
+                    NoteAction(
+                        label = stringResource(R.string.alias_empty_download),
+                        spoken = aliasName?.let { stringResource(R.string.alias_empty_download_for, it) },
+                        ink = colors.ink,
+                        onClick = onDownload,
+                    )
+                } else {
+                    NoteAction(
+                        label = stringResource(R.string.alias_empty_pick_voice),
+                        spoken = aliasName?.let { stringResource(R.string.alias_empty_pick_voice_for, it) },
+                        ink = colors.ink,
+                        onClick = onPickVoice,
+                    )
+                }
                 if (onRemove != null) {
                     NoteAction(
                         label = stringResource(R.string.alias_empty_remove),

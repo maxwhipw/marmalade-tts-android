@@ -1,5 +1,6 @@
 package app.marmalade.tts.ui.screen
 
+import android.util.Log
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
@@ -55,14 +56,8 @@ sealed interface EffectPreviewState {
     object Idle : EffectPreviewState
     object Playing : EffectPreviewState
 
-    /**
-     * [messageRes] names the failure; [detail] carries the engine's own message
-     * when there is one, which has no resource to come from.
-     */
-    data class Error(
-        @StringRes val messageRes: Int,
-        val detail: String? = null,
-    ) : EffectPreviewState
+    /** [messageRes] names the failure; the engine's own detail goes to logcat only. */
+    data class Error(@StringRes val messageRes: Int) : EffectPreviewState
 }
 
 /**
@@ -217,7 +212,8 @@ class EffectEditorViewModel @Inject constructor(
                 preview = result.fold(
                     onSuccess = { EffectPreviewState.Idle },
                     onFailure = {
-                        EffectPreviewState.Error(R.string.effects_preview_failed, it.message)
+                        Log.w("EffectEditorViewModel", "effect preview failed: ${it.message}", it)
+                        EffectPreviewState.Error(R.string.effects_preview_failed)
                     },
                 ),
             )

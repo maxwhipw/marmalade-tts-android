@@ -1,5 +1,6 @@
 package app.marmalade.tts.ui.screen
 
+import app.marmalade.tts.R
 import app.marmalade.tts.audio.EffectBlock
 import app.marmalade.tts.audio.EffectChain
 import app.marmalade.tts.audio.SpeechPlayer
@@ -106,7 +107,7 @@ class SpeakViewModelTest {
 
         val state = vm.playbackState.value
         assertTrue("Expected Error, got $state", state is PlaybackState.Error)
-        assertEquals("boom", (state as PlaybackState.Error).message)
+        assertEquals(R.string.speak_error_synthesis_failed, (state as PlaybackState.Error).messageRes)
     }
 
     @Test

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alias_empty_download">डाउनलोड करें</string>
+    <string name="alias_empty_download_for">%1$s की आवाज़ डाउनलोड करें</string>
+</resources>

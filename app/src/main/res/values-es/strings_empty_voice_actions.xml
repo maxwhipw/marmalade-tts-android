@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alias_empty_download">Descargar</string>
+    <string name="alias_empty_download_for">Descargar la voz de %1$s</string>
+</resources>

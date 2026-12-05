@@ -264,7 +264,7 @@ private fun AppearanceSection(
             MarmaladeFilterChip(
                 selected = preset == currentPreset,
                 onClick = { onPresetSelected(preset) },
-                label = { Text(preset.displayName) },
+                label = { Text(stringResource(preset.labelRes)) },
             )
         }
     }

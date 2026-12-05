@@ -221,7 +221,7 @@ private fun PreviewRow(
         if (preview is EffectPreviewState.Error) {
             Spacer(Modifier.height(6.dp))
             Text(
-                text = preview.detail ?: stringResource(preview.messageRes),
+                text = stringResource(preview.messageRes),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )

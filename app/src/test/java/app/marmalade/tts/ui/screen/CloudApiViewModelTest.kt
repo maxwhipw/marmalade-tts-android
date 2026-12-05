@@ -145,7 +145,7 @@ class CloudApiViewModelTest {
 
             vm.setKey(venice, "sk-new")
 
-            assertEquals("disk full", vm.errors.value[venice.id])
+            assertEquals(context.getString(R.string.engines_cloud_discovery_failed), vm.errors.value[venice.id])
             assertEquals(emptySet<String>(), vm.busyIds.value)
             assertEquals(emptyList<String>(), http.urls)
         }
