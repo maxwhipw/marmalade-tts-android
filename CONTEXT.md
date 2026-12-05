@@ -232,8 +232,8 @@ its entry here in the same change.
   fall-back and "couldn't read some text" (#295) notices, and the *download hint*. In-app speech isn't one. Code: `service/SpeechNotices.kt`.
 - **Download hint** (#334, Max 2026-12-05). The silent "Looks like you're
   reading Italian" notice: a clear paragraph (the 30-letter evidence rule) in
-  Spanish, French, German, Italian, Portuguese or Dutch, with no voice for it,
-  was read by a voice of another language, accent and all, and the catalog
+  any language the app recognises, English included (#339), with no voice for
+  it, was read by a voice of another language, accent and all, and the catalog
   has that language's engine. At most every 6 h across languages; a
   per-language "Don't remind me" turns it off. Short foreign bits ("Bonjour")
   never trigger it. Code: `SpeakerResolver.downloadHint`, `service/SpeechNotices.kt`.

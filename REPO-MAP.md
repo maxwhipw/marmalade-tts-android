@@ -889,10 +889,15 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     download hint. `SpeakerResolver.downloadHint` (asked in `resolveSpeaker`,
     carried as `SynthParams.foreignLanguage`) names the language when the text
     is clearly (`clearLanguage`, the 30-letter rule, measured against the
-    reading voice's language) in one of `DOWNLOAD_HINT_LANGUAGES` (es fr de it
-    pt nl) and no alias (cloud or voiceless included) or installed voice
-    speaks it; it never changes who speaks, and is null for Nobody, an empty
-    alias and the grace any-language voice. `clearLanguage` keeps its last
+    reading voice's language) in any other language the detector names
+    (en es fr de it pt nl by letters and words, ja zh hi by script; #339: no
+    fixed list, English included), in letters the reading voice reads
+    (`readsAny`: a Japanese voice reads Latin, so English on a Japanese-only
+    phone gets the hint; kana under an English voice isn't read, #295's
+    notice instead), and no alias (cloud or voiceless included) or installed
+    voice speaks it; it never changes who speaks, and is null for Nobody, an
+    empty alias and the grace any-language voice. Whether an engine exists is
+    `offerFor`'s question below (zh and hi: none in 2.0.0, so no hint). `clearLanguage` keeps its last
     answer, so the hint's question is usually free. Posted only when the
     voice spoke something (not unread text), last in `decide` (any other due
     notice takes its place; "is speaking for" within its six hours doesn't).
