@@ -1300,7 +1300,9 @@ class MarmaladeTtsService : TextToSpeechService() {
             Log.d(TAG, "speaker: lang=${request.language} text=${choice.language} requested=${request.voiceName} → nobody")
             return@runBlocking SynthParams(voiceId = "", speed = 1f, effectBlocks = emptyList(), nobody = true, noVoiceLine = noVoiceLine)
         }
-        val params = paramsOf(choice, ask, resolver, request).copy(foreignLanguage = resolver.downloadHint(ask, choice))
+        // The hint is optional: its failure never costs the speech.
+        val foreign = runCatching { resolver.downloadHint(ask, choice) }.onFailure { Log.w(TAG, "download hint failed", it) }.getOrNull()
+        val params = paramsOf(choice, ask, resolver, request).copy(foreignLanguage = foreign)
         Log.d(TAG, "speaker: lang=${request.language} text=${choice.language} requested=${request.voiceName} → alias=${(choice.speaker as? Speaker.OfAlias)?.alias?.id} voice=${params.voiceId} speed=${params.speed}")
         params.copy(noVoiceLine = noVoiceLine)
     }

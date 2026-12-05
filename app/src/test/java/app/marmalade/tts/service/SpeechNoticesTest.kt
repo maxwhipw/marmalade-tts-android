@@ -553,6 +553,8 @@ class SpeechNoticesTest {
         assertEquals(Notice.SpokeInstead(fellBack), SpeechNotices.decide(attempt().copy(fellBack = fellBack)))
         // "Is speaking for" not due: the hint can still come.
         assertEquals(Notice.DownloadHint(offer), SpeechNotices.decide(attempt().copy(fellBack = fellBack, fellBackDue = false)))
+        // ... but never "has no voice" in its place, as before.
+        assertEquals(Notice.None, SpeechNotices.decide(attempt().copy(fellBack = fellBack, fellBackDue = false, emptyAlias = priya, hint = null)))
     }
 
     /** Only what this flavour's catalog (the store listing, for Play) offers, for each of the six languages. */
@@ -605,6 +607,9 @@ class SpeechNoticesTest {
         assertTrue(SpeechNotices.onSpeechAttempt(context, unread = unread(hindiText), nowMs = t0 + 2))
         manager.cancelAll()
         // Read back from disk, as after a restart.
+        // Within the six hours nothing else is asked (a screen reader repeats it on every utterance).
+        val asksNothing = SpeechNotices.ForeignText("es", muted = { error("asked the settings") }, fetched = { _, _ -> error("asked the installer") })
+        assertFalse(SpeechNotices.onSpeechAttempt(context, foreign = asksNothing, nowMs = t0 + hour))
         assertTrue(SpeechNotices.onSpeechAttempt(context, foreign = foreign("es"), nowMs = t0 + 6 * hour))
         assertEquals("Looks like you're reading Spanish", shadowOf(hintNotice()).contentTitle)
     }

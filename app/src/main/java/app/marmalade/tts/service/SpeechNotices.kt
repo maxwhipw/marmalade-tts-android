@@ -249,7 +249,13 @@ object SpeechNotices {
             return if (attempt.screenReaderOn || attempt.upgradeShowing) Notice.None else Notice.Upgrade
         }
         // A stand-in that could read nothing spoke for nobody (#295).
-        if (attempt.unread == null && attempt.fellBackDue) attempt.fellBack?.let { return Notice.SpokeInstead(it) }
+        if (attempt.unread == null) {
+            attempt.fellBack?.let {
+                if (attempt.fellBackDue) return Notice.SpokeInstead(it)
+                // Within its six hours only the download hint may still come (#334).
+                if (attempt.emptyAlias != null) return Notice.None
+            }
+        }
         val alias = attempt.emptyAlias ?: return when {
             attempt.unread != null -> attempt.unread.takeIf { attempt.unreadDue && !attempt.engineMissingOffersIt }?.let(Notice::Unread)
             // Last of all: the text was read, by a voice of another language (#334).
@@ -305,12 +311,15 @@ object SpeechNotices {
         val hintAlone = foreign != null && unread == null && emptyAlias == null && (fellBack == null || !fellBackDue)
         val hintDue = hintAlone && silentDue(context.filesDir, HINT_FILE, nowMs)
         if (!introPending && hintAlone && !hintDue) return hintSuppressed(foreign, "within six hours of the last one")
-        if (!introPending && unread == null && fellBack != null && !fellBackDue && !hintDue) return false
+        // Its own checks first, before any binder call: a muted language repeats on every utterance.
+        val hint = if (hintDue && !introPending) hintOffer(context, foreign!!, nowMs) else null
+        if (!introPending && unread == null && fellBack != null && !fellBackDue && hint == null) return false
+        if (!introPending && hintAlone && hint == null) return false
         val unreadDue = unread != null && silentDue(context.filesDir, UNREAD_FILE, nowMs)
         if (!introPending && unread != null && emptyAlias == null && !unreadDue) return false
         // Nothing could show, so nothing is recorded as shown and every notice stays due (#318).
         if (!FirstVoiceNotification.canShow(context)) {
-            if (hintDue) hintSuppressed(foreign, "notifications are off")
+            if (hint != null) hintSuppressed(foreign, "notifications are off")
             return false
         }
         val screenReaderOn = ScreenReaderGrace.screenReaderOn(context)
@@ -333,7 +342,7 @@ object SpeechNotices {
             unread = about,
             unreadDue = unreadDue,
             engineMissingOffersIt = about is UnreadAbout.Downloadable && FirstVoiceNotification.offers(context, about.engine, nowMs),
-            hint = if (hintDue && !introPending) hintOffer(context, foreign!!, nowMs) else null,
+            hint = hint,
             hintDue = hintDue,
         )
         return when (val notice = decide(attempt)) {
@@ -569,11 +578,19 @@ object SpeechNotices {
         return offer
     }
 
-    /** One log line for a hint that isn't posted, and why; false, for [onSpeechAttempt]. */
+    /**
+     * One log line for a hint that isn't posted, and why; false, for
+     * [onSpeechAttempt]. Info the first time in a row for that language and
+     * reason, debug after: a screen reader repeats it on every utterance.
+     */
     private fun hintSuppressed(foreign: ForeignText?, why: String): Boolean {
-        Log.i(TAG, "speech attempt: clear ${foreign?.language} text read by another language's voice, no download hint: $why")
+        val line = "speech attempt: clear ${foreign?.language} text read by another language's voice, no download hint: $why"
+        if (line != lastSuppressed) Log.i(TAG, line) else Log.d(TAG, line)
+        lastSuppressed = line
         return false
     }
+
+    @Volatile private var lastSuppressed: String? = null
 
     /**
      * Post the silent "Looks like you're reading <language>". The time is

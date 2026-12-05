@@ -907,8 +907,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     `openEnginesTap` on that engine. Button "Don't remind me for <language>"
     → `DownloadHintReceiver` (Hilt, not exported, `goAsync`) via
     `hintMuteRequested`, which takes the notice down; an engine install takes
-    it down too (`cancelOfferOf`). One log line per post or suppression,
-    never the text. Strings signed off, all 8 locales
+    it down too (`cancelOfferOf`). One log line per post or suppression
+    (info once per language and reason in a row, then debug: a screen reader
+    repeats it per utterance), never the text. A suppressed hint asks only
+    its own file, the catalog, the settings and the installer, before any
+    binder call; `resolveSpeaker` guards `downloadHint` so it never costs
+    speech. Strings signed off, all 8 locales
     (`strings_download_hint.xml`).
   - **"Screen reader on"** = `ScreenReaderGrace.screenReaderOn` (touch
     exploration, or an enabled `FEEDBACK_SPOKEN` accessibility service),

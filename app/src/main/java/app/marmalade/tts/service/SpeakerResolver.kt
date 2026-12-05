@@ -227,7 +227,7 @@ internal class SpeakerResolver(
         val reader = when (val speaker = choice.speaker) {
             Speaker.Nobody -> return null
             is Speaker.OfAlias -> languageOf(speaker.alias)
-            is Speaker.OfVoice -> if (speaker.anyLanguage) return null else speaker.like?.let(languageOf)
+            is Speaker.OfVoice -> if (speaker.anyLanguage) return null else PrimaryAliases.onDeviceLanguageOf(live(speaker.voiceId))
         } ?: home
         if (choice.empty != null) return null
         val language = clearLanguage(ask.text, reader)

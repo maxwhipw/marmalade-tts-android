@@ -744,6 +744,10 @@ class SpeakerResolverTest {
         assertEquals("en", who(rig.choose(ask)))
         assertEquals("it", rig.hint(ask))
         assertNull(rig.hint(ask(english, language = "ita")))
+        // A voice the app picked by name reads in its own language, not the phone's.
+        val picked = ask(italian, language = "ita").copy(voiceName = PocketVoiceCatalog.voiceId("ramone"))
+        assertEquals(PocketVoiceCatalog.voiceId("ramone"), who(rig.choose(picked)))
+        assertEquals("it", rig.hint(picked))
     }
 
     // -- Helpers -------------------------------------------------------------------
