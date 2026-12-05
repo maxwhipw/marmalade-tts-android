@@ -3295,6 +3295,9 @@ class MarmaladeTtsServiceTest {
     @Test
     fun downloadHint_aClearEnglishParagraphOnAGermanOnlyPhone_isReadByGerman_andAsksForEnglish() {
         systemLocale = Locale.GERMANY
+        // No English: setUp's English Pocket download is gone.
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        java.io.File(ctx.filesDir, "engines/${PocketVoiceCatalog.ENGINE}").deleteRecursively()
         installPocket(PocketLanguages.GERMAN.engine)
         installPrimary(engine = PocketLanguages.GERMAN.engine, voiceId = germanDefault, phonemizationLanguage = null)
         val params = service.resolveSpeaker(SynthesisRequest("the weather is nice today and we are going to the park with the children", Bundle()))
