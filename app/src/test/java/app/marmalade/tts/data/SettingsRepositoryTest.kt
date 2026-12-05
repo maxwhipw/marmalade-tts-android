@@ -142,6 +142,18 @@ class SettingsRepositoryTest {
         assertEquals(setOf("cloud-api-v1:openai:gpt-4o-mini-tts:nova"), SettingsRepository(store).cloudDefaultVoices.first())
     }
 
+    /** #334: "Don't remind me for <language>" is kept per language, across restarts (a new repository on the same file). */
+    @Test
+    fun downloadHintMutedLanguages_areKeptPerLanguage() = runTest {
+        val store = newDataStore()
+        val repo = SettingsRepository(store)
+        assertEquals(emptySet<String>(), repo.downloadHintMuted.first())
+        repo.muteDownloadHint("it")
+        repo.muteDownloadHint("it")
+        repo.muteDownloadHint("es")
+        assertEquals(setOf("it", "es"), SettingsRepository(store).downloadHintMuted.first())
+    }
+
     /** [PrimaryAliasRepository.settle] asks for "Languages you speak" inside its edit, on a store nothing has read yet. */
     @Test
     fun updatePrimaryPointers_canReadTheSameStore() = runTest {
