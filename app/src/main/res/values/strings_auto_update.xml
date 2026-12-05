@@ -3,12 +3,16 @@
     Automatic updates (#270, Max 2026-11-27/28): one switch, off by default,
     in Settings (ui/screen/SettingsScreen.kt, UpdatesSection) and on setup's
     engine step (ui/onboarding/OnboardingScreen.kt). The title is APPROVED
-    (Max, 2026-11-28, #268 lab C22). Both places show the title alone, with
-    no description (Max, 2026-11-28 10:39 PM: "Never on mobile data" is
-    implied by "on Wi-Fi"). The section name "Updates" follows Settings'
-    other section names.
+    (Max, 2026-11-28, #268 lab C22), with no further description (Max,
+    2026-11-28 10:39 PM: "Never on mobile data" is implied by "on Wi-Fi").
+    Setup's engine step shows the title alone. Settings shows the short label
+    "Automatic updates" with the title as the muted line under it, like its
+    other rows (Max, 2026-12-05, #332: the long title wrapped to two lines in
+    the big label text). The section name "Updates" follows Settings' other
+    section names.
 -->
 <resources>
     <string name="auto_update_section">Updates</string>
+    <string name="auto_update_label">Automatic updates</string>
     <string name="auto_update_title">Update voice engines automatically on Wi-Fi</string>
 </resources>
