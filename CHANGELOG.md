@@ -10,8 +10,8 @@ of its own language. Kokoro, Kokoro German and Kitten are gone (screen-reader
 users who speak with them keep them for a short grace period), and speech made
 on the phone carries a watermark. Under a
 stricter consent check (#214), a voice ships only when its speaker's own
-words or signed donor terms name voice reproduction; many of today's voices
-are still under review, so the final voice set is settled before release.
+words or signed donor terms name voice reproduction; voices still under
+review aren't in this version.
 Hindi and Chinese are held back for now (#264): Hindi waits for more
 consented voices and a better model, and Chinese, hidden in this build, for
 research into consented Chinese voices. The developer-mode Ukrainian voice
