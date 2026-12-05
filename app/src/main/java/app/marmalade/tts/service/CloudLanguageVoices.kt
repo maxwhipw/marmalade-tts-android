@@ -1,5 +1,9 @@
 package app.marmalade.tts.service
 
+import app.marmalade.tts.data.CloudApiVoiceCatalog
+import app.marmalade.tts.data.PrimaryAliases
+import app.marmalade.tts.data.db.VoiceMeta
+
 /**
  * The names of the voices system TTS lists for a cloud alias in the language
  * it is primary for, when its catalog voice is listed under another one
@@ -24,7 +28,25 @@ internal object CloudLanguageVoices {
         val at = name.lastIndexOf(SEPARATOR)
         if (at <= 0 || at == name.length - 1) return null
         val voiceId = name.substring(0, at)
-        if (app.marmalade.tts.data.CloudApiVoiceCatalog.parseVoiceId(voiceId) == null) return null
+        if (CloudApiVoiceCatalog.parseVoiceId(voiceId) == null) return null
         return voiceId to name.substring(at + 1)
     }
+
+    /**
+     * One voice per language a cloud alias of [primaries] is primary for,
+     * when its provider is [keyed] (review L2) and its voice, among [listed],
+     * is listed under another language: `alloy` (en-US) primary for German
+     * gives `alloy@de` in German. One already listed in its language (Venice's
+     * `ef_dora`, es-ES, primary for Spanish) gets none (re-check F2).
+     */
+    fun of(primaries: PrimaryAliases, keyed: (providerId: String) -> Boolean, listed: List<VoiceMeta>): List<VoiceMeta> =
+        primaries.byLanguage.mapNotNull { (language, alias) ->
+            val provider = CloudApiVoiceCatalog.parseVoiceId(alias.voiceId)?.providerId ?: return@mapNotNull null
+            val row = listed.firstOrNull { it.id == alias.voiceId } ?: return@mapNotNull null
+            when {
+                !keyed(provider) || TtsLocales.toIso2Language(language) == null -> null
+                TtsLocales.toIso2Language(row.languageCode.substringBefore('-')) == language -> null
+                else -> row.copy(id = name(row.id, language), displayName = "${row.displayName} ($language)", languageCode = language)
+            }
+        }
 }

@@ -283,7 +283,8 @@ pack is held back too (#307).
   whether a language is available, or sets it, is told yes for a language a
   cloud alias is primary for, such as a cloud alias set to Hindi, when its
   provider has a key. That alias then reads the app's text in that language,
-  short text included.
+  short text included, and Android's text-to-speech settings list the
+  language too.
 - **A new install that finished setup with no voice** gets the "voice not
   installed" notification when an app asks it to speak (#317). Until now only
   updated installs did.

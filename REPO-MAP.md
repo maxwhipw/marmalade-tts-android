@@ -3282,7 +3282,8 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     German cloud primary's own voice would turn a `setLanguage(GERMAN)`
     client's requests English and short German text would miss the alias
     (review M1). So for each cloud primary whose provider has a key and whose
-    voice is listed under another language, the service lists a voice
+    voice is listed under another language (`CloudLanguageVoices.of`; one
+    listed in its own, region aside, gets none), the service lists a voice
     `<voiceId>@<language>` in that language (`onGetVoices`, network;
     `onLoadVoice` accepts it while listed), `onGetDefaultVoiceNameFor` names
     it for that language, `onIsLanguageAvailable` counts only that language
@@ -3292,9 +3293,13 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     decides (row 3). Not recorded in `cloud_default_voices`. Not every
     language a provider could speak with no alias of it: asked of Max.
     Read from the service's snapshots of the primaries and the keys
-    (`followCloudKeys`); before they arrive, read only off the main thread
-    (`onLoadLanguage` runs in `onCreate` there, review L3), else none; a
-    failed read is none.
+    (`followCloudKeys`). Before they arrive (`onLoadLanguage` runs in
+    `onCreate` on the main thread), one read of the primaries, so a
+    cloud-only phone language isn't "not supported" with an install notice;
+    the keys then only off the main thread (the Keystore may be waited on),
+    while on it any key stored counts (`anyCloudApiKeyStored`, review L3). A
+    failed read is none. `CheckVoiceDataActivity` (CHECK_TTS_DATA, which
+    Android's TTS settings read) reports the same languages available.
   - **Country matches** (`TtsLocales.availability`): a language/region is
     `LANG_COUNTRY_AVAILABLE` when an installed voice carries that region;
     English with any voice installed is at least `LANG_AVAILABLE`, and en-US
@@ -3492,7 +3497,10 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   `NeverAnError`: a failure ends start + done, never `error()`, its start-up
   throwing too (review L1). A cloud voice gets only the line. A line played
   to its end is kept in memory (`LineAudio`, the last 8, by voice, speed,
-  effect, pause and text) and replayed from there (review N1: every
+  effect, pause, reading language, text and watermark state; cleared when
+  the voice rows, an engine's text rules or the primaries change, and a new
+  setting that changes a line's sound must clear it too) and replayed from
+  there (review N1: every
   unreadable item a swipe reaches says it, a render or a provider request
   each time). **Select to Speak** declares spoken feedback and ships in
   TalkBack's package (6a, `dumpsys accessibility`) but can't explore by

@@ -9,12 +9,26 @@ import app.marmalade.tts.audio.EffectBlock
  * item a screen reader swipes to says it, so the same few seconds of audio
  * would be rendered, or sent to a cloud provider, on each swipe. One
  * process's memory only, a handful of lines; the audio is what the client
- * got, watermark included.
+ * got, watermark included. Whatever else changes how a line renders (an
+ * engine's text rules, the voice rows an install writes, the primaries)
+ * clears it ([Cache.clear], re-check F4); a new such setting must too.
  */
 internal class LineAudio(private val format: Triple<Int, Int, Int>, private val pcm: ByteArray) {
 
-    /** Who said which line, how: the voice, its speed (the client's rate in it), effect and pause, and the words. */
-    data class Key(val voiceId: String, val speed: Float, val effectBlocks: List<EffectBlock>, val sentencePauseMs: Int, val text: String)
+    /**
+     * Who said which line, how: the voice, its speed (the client's rate in
+     * it), effect, pause and reading language, the words, and whether it was
+     * marked.
+     */
+    data class Key(
+        val voiceId: String,
+        val speed: Float,
+        val effectBlocks: List<EffectBlock>,
+        val sentencePauseMs: Int,
+        val phonemizationLanguage: String?,
+        val text: String,
+        val marked: Boolean,
+    )
 
     /** Plays it again into [callback]: start, the audio in the client's buffer size, done. */
     fun replay(callback: SynthesisCallback) {
@@ -65,6 +79,8 @@ internal class LineAudio(private val format: Triple<Int, Int, Int>, private val 
         @Synchronized operator fun get(key: Key): LineAudio? = map[key]
 
         @Synchronized operator fun set(key: Key, audio: LineAudio) { map[key] = audio }
+
+        @Synchronized fun clear() = map.clear()
 
         private companion object {
             const val MAX = 8

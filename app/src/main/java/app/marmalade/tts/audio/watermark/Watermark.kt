@@ -48,6 +48,9 @@ class Watermark internal constructor(
     private val trace: () -> ((String) -> Unit)? = { null },
     private val pacingOn: () -> Boolean = { true },
 ) {
+    /** Whether audio is marked now (the developer knob `watermark=off` turns it off). */
+    fun isOn(): Boolean = enabled()
+
     @Inject constructor(@ApplicationContext context: Context) : this(
         loadModel = { loadOrt(context) },
         enabled = { EngineDevKnobs.get(context.filesDir, "watermark") != "off" },

@@ -312,6 +312,7 @@ class MarmaladeTtsService : TextToSpeechService() {
                 // tiny (≤ 20 entries) and a full replace keeps removals
                 // honest if a future revision deletes voices.
                 voiceEngineCache.clear()
+                lineAudio.clear() // an install may have changed a line's voice (re-check F4)
                 for (v in voices) {
                     voiceEngineCache[v.id] = VoiceRouting(v.engine, v.sampleRate)
                 }
@@ -422,28 +423,22 @@ class MarmaladeTtsService : TextToSpeechService() {
      * language a provider could speak: with no alias of it, nothing reads that
      * text (#325), and whether it counts is asked of Max.
      *
-     * From the service's snapshots of the primaries and the keys; before they
-     * arrive, read here only off the main thread (review L3: Android calls
-     * [onLoadLanguage] from `onCreate` there), else none. A failed read is none.
+     * From the service's snapshots of the primaries and the keys. Before
+     * they arrive (Android calls [onLoadLanguage] from `onCreate`), one read
+     * of the primaries, so a cloud-only phone language isn't answered "not
+     * supported" with an install notice (re-check F1). The keys are read then
+     * only off the main thread, where the Keystore may be waited on; on it,
+     * any key stored counts (review L3). A failed read is none.
      */
     private fun cloudLanguageVoices(): List<VoiceMeta> = runCatching {
-        val mayBlock = Looper.myLooper() != Looper.getMainLooper()
-        val stored = primariesSnapshot ?: (if (mayBlock) runBlocking { storedPrimaries() } else null) ?: return emptyList()
-        val keys = cloudKeysSnapshot ?: (if (mayBlock) keysWithValues(runBlocking { settings.cloudApiKeysNow() }) else null)
-            ?: return emptyList()
-        if (keys.isEmpty()) return emptyList()
-        val primaries = runBlocking { primaryAliases.of(stored) }
-        val listed = installedVoices()
-        primaries.byLanguage.mapNotNull { (language, alias) ->
-            val provider = CloudApiVoiceCatalog.parseVoiceId(alias.voiceId)?.providerId ?: return@mapNotNull null
-            val row = listed.firstOrNull { it.id == alias.voiceId }
-            when {
-                provider !in keys || row == null || TtsLocales.toIso2Language(language) == null -> null
-                // Its own voice is listed in the language already.
-                TtsLocales.toIso2Language(row.languageCode) == language -> null
-                else -> row.copy(id = CloudLanguageVoices.name(row.id, language), displayName = "${row.displayName} ($language)", languageCode = language)
+        val stored = primariesSnapshot ?: runBlocking { storedPrimaries() }
+        val keyed: (String) -> Boolean = cloudKeysSnapshot?.let { keys -> { it in keys } }
+            ?: if (Looper.myLooper() == Looper.getMainLooper()) {
+                settings.anyCloudApiKeyStored().let { any -> { any } }
+            } else {
+                keysWithValues(runBlocking { settings.cloudApiKeysNow() }).let { keys -> { it in keys } }
             }
-        }
+        CloudLanguageVoices.of(runBlocking { primaryAliases.of(stored) }, keyed, installedVoices())
     }.getOrElse {
         // While the primaries can't be read (a failing update, REPO-MAP), no cloud language counts.
         Log.w(TAG, "couldn't read the cloud primaries' languages", it)
@@ -512,6 +507,7 @@ class MarmaladeTtsService : TextToSpeechService() {
                 serviceScope.launch {
                     settings.enabledRules(engineName).collect { rules ->
                         rulesCache[engineName] = rules
+                        lineAudio.clear() // the rules shape a line's words (re-check F4)
                     }
                 }
             }
@@ -770,7 +766,10 @@ class MarmaladeTtsService : TextToSpeechService() {
             return false
         }
         val quiet = NeverAnError(clientCallback)
-        val key = LineAudio.Key(line.voiceId, line.speed, line.effectBlocks, line.sentencePauseMs, line.text!!)
+        val key = LineAudio.Key(
+            line.voiceId, line.speed, line.effectBlocks, line.sentencePauseMs, line.phonemizationLanguage, line.text!!,
+            marked = watermark.isOn(),
+        )
         // Said before in this process: its audio again, no render or provider request (review N1).
         lineAudio[key]?.let { audio ->
             Log.i(TAG, "speaker: no-voice line for $label → the same line again, from memory")
@@ -1330,7 +1329,10 @@ class MarmaladeTtsService : TextToSpeechService() {
         primaryAliases.stored
             .catch { Log.w(TAG, "following the primaries failed, reading them per request", it) }
             .onCompletion { primariesSnapshot = null }
-            .collect { primariesSnapshot = it }
+            .collect {
+                primariesSnapshot = it
+                lineAudio.clear() // an alias's voice or settings changed (re-check F4)
+            }
     }.also { following = it }
 
     private suspend fun storedPrimaries(): StoredPrimaries {

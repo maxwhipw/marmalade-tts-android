@@ -3574,12 +3574,35 @@ class MarmaladeTtsServiceTest {
         offMain { assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("deu", "", "")) }
     }
 
-    /** #328 review L3: on the main thread (onCreate's onLoadLanguage), before the snapshots arrive, nothing is read. */
+    /**
+     * #328 re-check F1, review L3: on the main thread before the snapshots
+     * arrive (onCreate's onLoadLanguage), a cloud-only phone language still
+     * loads, with no install notice, and the Keystore isn't waited on: any key
+     * stored counts there.
+     */
     @Test
-    fun cloudPrimaryLanguage_isNotReadOnTheMainThreadBeforeTheSnapshot() {
+    fun cloudPrimaryLanguage_loadsOnTheMainThreadBeforeTheSnapshots_withoutTheKeystore() {
         installCloudPrimaryOf("de")
-        assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("deu", "", ""))
+        assertEquals(TextToSpeech.LANG_AVAILABLE, service.onLoadLanguage("deu", "DEU", ""))
+        assertEquals("deu", service.onGetLanguage()[0])
         offMain { assertEquals(TextToSpeech.LANG_AVAILABLE, service.onIsLanguageAvailable("deu", "", "")) }
+        assertEquals(0, fakeSettings.keysNowOnMain)
+    }
+
+    /** #328 re-check F1: with no key stored at all, the main thread's answer is still "not supported". */
+    @Test
+    fun cloudPrimaryLanguage_withNoKeyStored_isNotAvailableOnTheMainThread() {
+        installCloudPrimaryOf("de", key = false)
+        assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("deu", "", ""))
+    }
+
+    /** #328 re-check F2: a cloud primary already listed in its language (Alice, en-GB, for English) gets no twin. */
+    @Test
+    fun cloudPrimaryInItsOwnLanguage_getsNoSecondVoice() {
+        installCloudPrimaryOf("en")
+        val names = offMain { service.onGetVoices().map { it.name } }
+        assertTrue(cloudAlice.id in names)
+        assertTrue(names.none { CloudLanguageVoices.isOne(it) })
     }
 
     // -- #327: a screen reader whose text nothing reads hears a line ------------------
@@ -3684,6 +3707,23 @@ class MarmaladeTtsServiceTest {
         assertEquals(1, fakeEngine.calls.size)
         assertSpokeWithoutError(second)
         assertEquals(audioBytes(first), audioBytes(second))
+    }
+
+    /**
+     * #327 re-check F4: what changes the rendered line is in the cache's key:
+     * the alias's reading language, and whether audio is marked.
+     */
+    @Test
+    fun noVoiceLine_aChangedReadingLanguageOrMarkIsRenderedAgain() {
+        installPocketPrimary()
+        fakeEngine.nextPcm = ShortArray(4096) { (it % 100).toShort() }
+        assertSpokeWithoutError(speak(fromScreenReader(devanagari)))
+        installPocketPrimary(phonemizationLanguage = "en")
+        assertSpokeWithoutError(speak(fromScreenReader(devanagari)))
+        assertEquals(2, fakeEngine.calls.size)
+        setField(service, "watermark", Watermark({ WatermarkModel { FloatArray(it.size) } }, { false }, Executor { it.run() }, {}))
+        assertSpokeWithoutError(speak(fromScreenReader(devanagari)))
+        assertEquals(3, fakeEngine.calls.size)
     }
 
     /** Review L1: the line's start-up failing (a DataStore read) closes quietly, never an error to the screen reader. */
@@ -4081,7 +4121,11 @@ internal class FakePreprocessSettings(
     /** The cloud providers' keys, in memory. */
     val keys = MutableStateFlow(emptyMap<String, String>())
     override val cloudApiKeys: Flow<Map<String, String>> = keys
-    override suspend fun cloudApiKeysNow(): Map<String, String> = keys.value
+    /** Key reads on the main thread, where the Keystore must not be waited on (#328 review L3). */
+    var keysNowOnMain = 0
+    override suspend fun cloudApiKeysNow(): Map<String, String> = keys.value.also {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) keysNowOnMain++
+    }
     override fun anyCloudApiKeyStored(): Boolean = keys.value.isNotEmpty()
 
     /** Rule reads throw while set: a DataStore failure. */
