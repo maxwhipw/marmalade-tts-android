@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="screen_reader_no_voice_line">%1$s pidió un idioma sin ninguna voz configurada</string>
+    <string name="screen_reader_talkback_spoken_name">TalkBack</string>
+</resources>

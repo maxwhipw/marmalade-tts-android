@@ -3486,6 +3486,285 @@ class MarmaladeTtsServiceTest {
         assertEquals(0, cloud.calls)
     }
 
+    // -- #328: a cloud alias's language counts as available -------------------------
+
+    /** [block] on another thread than the test's, which Robolectric runs as the main one. */
+    private fun <T> offMain(block: () -> T): T {
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            return executor.submit(java.util.concurrent.Callable(block)).get()
+        } finally {
+            executor.shutdown()
+        }
+    }
+
+    /** A cloud alias on Alice (listed en-GB) set to [language] and made its primary; [others] beside it. */
+    private fun installCloudPrimaryOf(language: String, key: Boolean = true, others: Map<String, app.marmalade.tts.data.db.VoiceAlias> = emptyMap()): FakeCloudEngine {
+        val cloud = installCloudVoices("bf_alice")
+        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = cloudAlice.id, phonemizationLanguage = language, others = others.values.toList())
+        fakeSettings.setPrimaries(mapOf(language to "id-test") + others.mapValues { it.value.id })
+        if (key) fakeSettings.keys.value = mapOf("venice" to "made-up-key")
+        cloud.nextPcm = ShortArray(1024) { 1 }
+        return cloud
+    }
+
+    /**
+     * Max 2026-12-04 (#328): a cloud provider the user set up "should be
+     * factored into the mix". A cloud alias that is Hindi's primary makes
+     * Hindi available, loaded and reported; a provider's other languages
+     * don't count (asked of Max), nor a cloud alias that is no primary.
+     */
+    @Test
+    fun cloudPrimaryLanguage_isAvailable_loaded_andReported() {
+        installCloudPrimaryOf("hi")
+        offMain {
+            assertEquals(TextToSpeech.LANG_AVAILABLE, service.onIsLanguageAvailable("hin", "IND", ""))
+            assertEquals(TextToSpeech.LANG_AVAILABLE, service.onLoadLanguage("hin", "IND", ""))
+            assertEquals("hin", service.onGetLanguage()[0])
+            // A language the provider could speak, with no alias of it: not counted.
+            assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("jpn", "JPN", ""))
+        }
+        // No longer a primary: Hindi isn't available.
+        fakeSettings.setPrimaries(emptyMap())
+        offMain { assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("hin", "IND", "")) }
+    }
+
+    /**
+     * #328 review M1: Android stamps a client's requests with the locale of
+     * the voice the default names. A German cloud primary on a voice listed
+     * en-GB gets a voice of its own for German, named German's default, so
+     * after setLanguage(GERMAN) short German text ("Guten Tag": no 30 letters
+     * of evidence) still reaches it, as the language the app asked for (row
+     * 3), with an on-device English primary beside it.
+     */
+    @Test
+    fun cloudPrimaryLanguage_keepsTheAskedLanguageThroughSetLanguage() {
+        val narrator = alias("narrator", kathleen)
+        val cloud = installCloudPrimaryOf("de", others = mapOf("en" to narrator))
+        val name = "${cloudAlice.id}@de"
+        offMain {
+            assertEquals(TextToSpeech.LANG_AVAILABLE, service.onIsLanguageAvailable("deu", "", ""))
+            assertEquals(name, service.onGetDefaultVoiceNameFor("deu", "", ""))
+            val voice = service.onGetVoices().single { it.name == name }
+            assertEquals("de", voice.locale.language)
+            assertTrue(voice.isNetworkConnectionRequired)
+            assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(name))
+            // Not an on-device voice, and no German one is offered.
+            assertTrue(service.onGetVoices().none { it.locale.language == "de" && it.name != name })
+        }
+        // It's never kept as a cloud default (a pick it can't be).
+        assertTrue(fakeSettings.cloudDefaults.value.none { it.contains('@') })
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        val request = newRequestWithVoice("Guten Tag", name).also { setLanguage(it, "deu", "") }
+        assertTrue(audioBytes(speak(request)) > 0)
+        assertEquals(1, cloud.calls)
+        assertTrue(fakeEngine.calls.isEmpty())
+    }
+
+    /** #328 review L2: a cloud primary whose provider has no key makes nothing available. */
+    @Test
+    fun cloudPrimaryLanguage_withoutItsProvidersKey_isNotAvailable() {
+        installCloudPrimaryOf("de", key = false)
+        offMain {
+            assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("deu", "", ""))
+            assertTrue(service.onGetVoices().none { it.name.contains('@') })
+        }
+        // A key for another provider doesn't count either.
+        fakeSettings.keys.value = mapOf("openai" to "made-up-key")
+        offMain { assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("deu", "", "")) }
+    }
+
+    /**
+     * #328 re-check F1, review L3: on the main thread before the snapshots
+     * arrive (onCreate's onLoadLanguage), a cloud-only phone language still
+     * loads, with no install notice, and the Keystore isn't waited on: any key
+     * stored counts there.
+     */
+    @Test
+    fun cloudPrimaryLanguage_loadsOnTheMainThreadBeforeTheSnapshots_withoutTheKeystore() {
+        installCloudPrimaryOf("de")
+        assertEquals(TextToSpeech.LANG_AVAILABLE, service.onLoadLanguage("deu", "DEU", ""))
+        assertEquals("deu", service.onGetLanguage()[0])
+        offMain { assertEquals(TextToSpeech.LANG_AVAILABLE, service.onIsLanguageAvailable("deu", "", "")) }
+        assertEquals(0, fakeSettings.keysNowOnMain)
+    }
+
+    /** #328 re-check F1: with no key stored at all, the main thread's answer is still "not supported". */
+    @Test
+    fun cloudPrimaryLanguage_withNoKeyStored_isNotAvailableOnTheMainThread() {
+        installCloudPrimaryOf("de", key = false)
+        assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("deu", "", ""))
+    }
+
+    /** #328 re-check F2: a cloud primary already listed in its language (Alice, en-GB, for English) gets no twin. */
+    @Test
+    fun cloudPrimaryInItsOwnLanguage_getsNoSecondVoice() {
+        installCloudPrimaryOf("en")
+        val names = offMain { service.onGetVoices().map { it.name } }
+        assertTrue(cloudAlice.id in names)
+        assertTrue(names.none { CloudLanguageVoices.isOne(it) })
+    }
+
+    // -- #327: a screen reader whose text nothing reads hears a line ------------------
+
+    private val talkBack = NoVoiceLine.TALKBACK
+    /** The line as the engine gets it: the English rules end the sentence with a period. */
+    private val line = "TalkBack requested a language with no voice set up."
+
+    /** A request from [caller], a screen reader that is on unless [screenReader] is false. */
+    private fun fromScreenReader(text: String, caller: String = talkBack, screenReader: Boolean = true): SynthesisRequest {
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        org.robolectric.Shadows.shadowOf(ctx.packageManager).setNameForUid(CALLER_UID, caller)
+        service.screenReaderLabelOf = { if (screenReader && it == caller) "TalkBack" else null }
+        return SynthesisRequest(text, Bundle()).also { req ->
+            SynthesisRequest::class.java.getDeclaredField("mCallerUid").apply { isAccessible = true }.setInt(req, CALLER_UID)
+        }
+    }
+
+    private fun assertSpokeWithoutError(callback: FakeSynthesisCallback) {
+        assertTrue(callback.events.first() is FakeSynthesisCallback.Event.Start)
+        assertEquals(FakeSynthesisCallback.Event.Done, callback.events.last())
+        assertTrue(callback.events.none { it is FakeSynthesisCallback.Event.Error })
+        assertTrue(audioBytes(callback) > 0)
+    }
+
+    /** Max 2026-12-04: TalkBack asks for Hindi, nobody here reads it: the English primary says the line; the notice stays. */
+    @Test
+    fun noVoiceLine_talkBackAsksForHindi_theEnglishPrimarySaysTheLine_andTheNoticeStays() {
+        installPocketPrimary()
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        val callback = speak(fromScreenReader(devanagari))
+        assertSpokeWithoutError(callback)
+        assertEquals(line, fakeEngine.calls.single().first)
+        assertEquals(listOf(unreadTitle), shade())
+        // With the primary's own speed (Pocket applies it after the engine call, so the params say it).
+        assertEquals(1.5f, resolve(fromScreenReader(devanagari)).noVoiceLine(talkBack, "TalkBack")!!.speed)
+    }
+
+    /** Any other caller: quiet, as before #327. */
+    @Test
+    fun noVoiceLine_notAScreenReader_staysQuiet() {
+        installPocketPrimary()
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        assertSilentSuccess(speak(fromScreenReader(devanagari, screenReader = false)))
+        assertSilentSuccess(speak(fromScreenReader(devanagari, caller = CALLER, screenReader = false)))
+        assertTrue(fakeEngine.calls.isEmpty())
+        assertEquals(listOf(unreadTitle), shade())
+    }
+
+    /** Partly readable text is read without the rest, as before; text with no letters stays quiet. */
+    @Test
+    fun noVoiceLine_partlyReadableOrLetterlessText_isUnchanged() {
+        installPocketPrimary()
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        speak(fromScreenReader("Play 東京 for me."))
+        assertEquals("Play for me.", fakeEngine.calls.single().first)
+        for (text in listOf("…", "😭")) assertSilentSuccess(speak(fromScreenReader(text)))
+        assertEquals(1, fakeEngine.calls.size)
+        assertEquals(emptyList<String>(), shade())
+    }
+
+    /** A cloud primary of the phone's language: the provider gets only the line, never the text; failing, its fallback says it; its own line is kept. */
+    @Test
+    fun noVoiceLine_aCloudPrimarySaysOnlyTheLine_andFailingItsFallbackDoes() {
+        val cloud = installCloudPrimaryWithPocketFallback()
+        cloud.synthesizeException = java.io.IOException("offline")
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        assertSpokeWithoutError(speak(fromScreenReader(devanagari)))
+        assertEquals(line, fakeEngine.calls.single().first)
+        assertEquals(listOf(line), cloud.texts)
+
+        // The stand-in's line isn't kept as the cloud voice's: the next one asks the provider again.
+        cloud.synthesizeException = null
+        cloud.nextPcm = ShortArray(1024) { 1 }
+        assertSpokeWithoutError(speak(fromScreenReader(devanagari)))
+        assertEquals(listOf(line, line), cloud.texts)
+
+        // Its own line is (review N1): played again without a request.
+        assertSpokeWithoutError(speak(fromScreenReader(devanagari)))
+        assertEquals(listOf(line, line), cloud.texts)
+        assertEquals(1, fakeEngine.calls.size)
+    }
+
+    /** The line's voice failing with nobody to stand in: still no error to the screen reader. */
+    @Test
+    fun noVoiceLine_aFailingLineIsAQuietSuccess() {
+        installPocketPrimary()
+        fakeEngine.synthesizeException = IllegalStateException("broken")
+        val callback = speak(fromScreenReader(devanagari))
+        assertTrue(callback.events.first() is FakeSynthesisCallback.Event.Start)
+        assertEquals(FakeSynthesisCallback.Event.Done, callback.events.last())
+        assertTrue(callback.events.none { it is FakeSynthesisCallback.Event.Error })
+    }
+
+    /** Review N1: the same line again is played from memory, not rendered (or sent to a provider) again. */
+    @Test
+    fun noVoiceLine_theSameLineAgainIsPlayedFromMemory() {
+        installPocketPrimary()
+        fakeEngine.nextPcm = ShortArray(4096) { (it % 100).toShort() }
+        val first = speak(fromScreenReader(devanagari))
+        val second = speak(fromScreenReader(devanagari))
+        assertEquals(1, fakeEngine.calls.size)
+        assertSpokeWithoutError(second)
+        assertEquals(audioBytes(first), audioBytes(second))
+    }
+
+    /**
+     * #327 re-check F4: what changes the rendered line is in the cache's key:
+     * the alias's reading language, and whether audio is marked.
+     */
+    @Test
+    fun noVoiceLine_aChangedReadingLanguageOrMarkIsRenderedAgain() {
+        installPocketPrimary()
+        fakeEngine.nextPcm = ShortArray(4096) { (it % 100).toShort() }
+        assertSpokeWithoutError(speak(fromScreenReader(devanagari)))
+        installPocketPrimary(phonemizationLanguage = "en")
+        assertSpokeWithoutError(speak(fromScreenReader(devanagari)))
+        assertEquals(2, fakeEngine.calls.size)
+        setField(service, "watermark", Watermark({ WatermarkModel { FloatArray(it.size) } }, { false }, Executor { it.run() }, {}))
+        assertSpokeWithoutError(speak(fromScreenReader(devanagari)))
+        assertEquals(3, fakeEngine.calls.size)
+    }
+
+    /** Review L1: the line's start-up failing (a DataStore read) closes quietly, never an error to the screen reader. */
+    @Test
+    fun noVoiceLine_aStartUpFailureIsNoError() {
+        val cloud = installCloudVoices("bf_alice")
+        installRoutes(alias("sky", cloudAlice.id), primary = alias("narrator", kathleen))
+        cloud.nextPcm = ShortArray(1024) { 1 }
+        fakeSettings.rulesFail = true
+        val callback = speak(fromScreenReader("das Wetter ist heute sehr schön und wir gehen mit den Kindern in den großen Park", caller = CALLER))
+        assertTrue(callback.events.first() is FakeSynthesisCallback.Event.Start)
+        assertEquals(FakeSynthesisCallback.Event.Done, callback.events.last())
+        assertTrue(callback.events.none { it is FakeSynthesisCallback.Event.Error })
+        assertEquals(0, cloud.calls)
+    }
+
+    /**
+     * Max 2026-12-04: an app routed to a cloud alias sends clearly German
+     * text, no voice here speaks German: the cloud alias never reads it. A
+     * screen reader hears the line from the phone language's primary; any
+     * other app is quiet with the notice.
+     */
+    @Test
+    fun noVoiceLine_aRoutedCloudAliasNeverReadsALanguageNobodySpeaks() {
+        val cloud = installCloudVoices("bf_alice")
+        installRoutes(alias("sky", cloudAlice.id), primary = alias("narrator", kathleen))
+        cloud.nextPcm = ShortArray(1024) { 1 }
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        val german = "das Wetter ist heute sehr schön und wir gehen mit den Kindern in den großen Park"
+        assertSilentSuccess(speak(fromCaller(german)))
+        assertEquals(0, cloud.calls)
+        assertEquals(listOf(unreadTitle), shade())
+
+        assertSpokeWithoutError(speak(fromScreenReader(german, caller = CALLER)))
+        assertEquals(0, cloud.calls)
+        assertEquals(line, fakeEngine.calls.single().first)
+        // English is still the cloud alias's.
+        speak(fromCaller("hello there, the weather is nice today and we are going out"))
+        assertEquals(1, cloud.calls)
+    }
+
     /** #302C's stand-in that could read nothing spoke for nobody: no "is speaking for", and its six hours aren't used up. */
     @Test
     fun unreadText_aStandInThatReadsNothingIsntSpeakingForAnyone() {
@@ -3831,11 +4110,26 @@ internal class FakePreprocessSettings(
 
     /** An engine's own rule set, where a test gives one; every other engine gets [rules]. */
     val rulesByEngine = HashMap<String, Set<String>>()
-    override fun enabledRules(engineName: String): Flow<Set<String>> =
-        rulesByEngine[engineName]?.let { MutableStateFlow(it) } ?: rules
+    override fun enabledRules(engineName: String): Flow<Set<String>> {
+        if (rulesFail) throw java.io.IOException("rules unreadable")
+        return rulesByEngine[engineName]?.let { MutableStateFlow(it) } ?: rules
+    }
     override suspend fun setEnabledRules(engineName: String, rules: Set<String>) {
         this.rules.value = rules
     }
+
+    /** The cloud providers' keys, in memory. */
+    val keys = MutableStateFlow(emptyMap<String, String>())
+    override val cloudApiKeys: Flow<Map<String, String>> = keys
+    /** Key reads on the main thread, where the Keystore must not be waited on (#328 review L3). */
+    var keysNowOnMain = 0
+    override suspend fun cloudApiKeysNow(): Map<String, String> = keys.value.also {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) keysNowOnMain++
+    }
+    override fun anyCloudApiKeyStored(): Boolean = keys.value.isNotEmpty()
+
+    /** Rule reads throw while set: a DataStore failure. */
+    var rulesFail = false
 
     /** The cloud default names on "disk" (#325 review N1). */
     val cloudDefaults = MutableStateFlow(emptySet<String>())
@@ -3915,6 +4209,9 @@ internal class FakeCloudEngine : TtsEngine {
     /** How often the provider was asked. */
     var calls = 0
 
+    /** What the provider was sent, one text per call. */
+    val texts = mutableListOf<String>()
+
     /** Runs when the provider is asked. */
     var whenAsked: () -> Unit = {}
 
@@ -3941,6 +4238,7 @@ internal class FakeCloudEngine : TtsEngine {
         sentencePauseMs: Int,
     ): SynthAudio {
         calls++
+        texts += text
         whenAsked()
         synthesizeException?.let { throw it }
         return SynthAudio(pcm = nextPcm ?: error("not used"), sampleRate = sampleRate)

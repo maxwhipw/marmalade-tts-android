@@ -2,6 +2,7 @@ package app.marmalade.tts.service
 
 import android.os.SystemClock
 import android.media.AudioFormat
+import android.os.Looper
 import android.speech.tts.SynthesisCallback
 import android.speech.tts.SynthesisRequest
 import android.speech.tts.TextToSpeech
@@ -197,6 +198,9 @@ class MarmaladeTtsService : TextToSpeechService() {
     /** The last step of every on-device synthesis (#163): see [markedInOrder]. */
     @Inject lateinit var watermark: Watermark
 
+    /** The name of the screen reader of a package when it is one that is on, else null (#327; tests replace it). */
+    internal var screenReaderLabelOf: (callerPackage: String) -> String? = { NoVoiceLine.screenReaderLabel(this, it) }
+
     // Bound to the service lifecycle (cancelled in onDestroy). Used for the
     // background model warm-up kicked off from onLoadLanguage. Dispatchers.IO
     // because ensureModelLoaded() reads ~44 MB off disk before handing to JNI.
@@ -308,6 +312,7 @@ class MarmaladeTtsService : TextToSpeechService() {
                 // tiny (≤ 20 entries) and a full replace keeps removals
                 // honest if a future revision deletes voices.
                 voiceEngineCache.clear()
+                lineAudio.clear() // an install may have changed a line's voice (re-check F4)
                 for (v in voices) {
                     voiceEngineCache[v.id] = VoiceRouting(v.engine, v.sampleRate)
                 }
@@ -315,6 +320,7 @@ class MarmaladeTtsService : TextToSpeechService() {
             }
         }
         followPrimaries()
+        followCloudKeys()
         // Which download each engine on disk came from, once per start: the
         // release gate reads these lines to refuse timing an outdated bundle (#51).
         serviceScope.launch {
@@ -344,7 +350,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         lang: String?,
         country: String?,
         variant: String?,
-    ): Int = TtsLocales.availability(lang, country, installedVoices().flatMap(ScreenReaderGrace::languagesOf)).also {
+    ): Int = availability(lang, country).also {
         // A client asking for a language no installed voice speaks (#267, #269):
         // setLanguage only asks this for one, it never loads it.
         if (it == TextToSpeech.LANG_NOT_SUPPORTED || it == TextToSpeech.LANG_MISSING_DATA) engineMissing(lang)
@@ -384,11 +390,62 @@ class MarmaladeTtsService : TextToSpeechService() {
                     if (voice.id == ScreenReaderGrace.SIWIS && asked != null) TtsLocales.iso3TripleFor(asked)
                     else TtsLocales.iso3TripleFor(voice.languageCode)
                 }
+                // A cloud primary's language no on-device voice speaks (#328).
+                ?: TtsLocales.toIso2Language(lang)?.takeIf { l -> cloudLanguageVoices().any { it.languageCode == l } }
+                    ?.let(TtsLocales::iso3TripleFor)
                 ?: DEFAULT_LANGUAGE
             warmUpEngine(lang, country)
         }
         return result
     }
+
+    /**
+     * [TtsLocales.availability] of the installed voices' languages; a language
+     * they don't speak is available when a cloud alias is its primary
+     * ([cloudLanguageVoices], #328): only that language, never English by
+     * itself (review L2).
+     */
+    private fun availability(lang: String?, country: String?): Int {
+        val result = TtsLocales.availability(lang, country, installedVoices().flatMap(ScreenReaderGrace::languagesOf))
+        if (result != TextToSpeech.LANG_NOT_SUPPORTED && result != TextToSpeech.LANG_MISSING_DATA) return result
+        val language = TtsLocales.toIso2Language(lang) ?: return result
+        return if (cloudLanguageVoices().any { it.languageCode == language }) TextToSpeech.LANG_AVAILABLE else result
+    }
+
+    /**
+     * A voice for each language a cloud alias is primary for whose own voice
+     * is listed under another language (#328, Max 2026-12-04: a cloud provider
+     * the user set up "should be factored into the mix"): OpenAI's voices are
+     * all en-US. Named [CloudLanguageVoices.name] and listed in that
+     * language, so [onGetVoices] offers it, [onGetDefaultVoiceNameFor] names it
+     * and Android stamps a client's requests with the language it asked for
+     * (review M1). Only aliases whose provider has a key (review L2). Not every
+     * language a provider could speak: with no alias of it, nothing reads that
+     * text (#325), and whether it counts is asked of Max.
+     *
+     * From the service's snapshots of the primaries and the keys. Before
+     * they arrive (Android calls [onLoadLanguage] from `onCreate`), one read
+     * of the primaries, so a cloud-only phone language isn't answered "not
+     * supported" with an install notice (re-check F1). The keys are read then
+     * only off the main thread, where the Keystore may be waited on; on it,
+     * any key stored counts (review L3). A failed read is none.
+     */
+    private fun cloudLanguageVoices(): List<VoiceMeta> = runCatching {
+        val stored = primariesSnapshot ?: runBlocking { storedPrimaries() }
+        val keyed: (String) -> Boolean = cloudKeysSnapshot?.let { keys -> { it in keys } }
+            ?: if (Looper.myLooper() == Looper.getMainLooper()) {
+                settings.anyCloudApiKeyStored().let { any -> { any } }
+            } else {
+                keysWithValues(runBlocking { settings.cloudApiKeysNow() }).let { keys -> { it in keys } }
+            }
+        CloudLanguageVoices.of(runBlocking { primaryAliases.of(stored) }, keyed, installedVoices())
+    }.getOrElse {
+        // While the primaries can't be read (a failing update, REPO-MAP), no cloud language counts.
+        Log.w(TAG, "couldn't read the cloud primaries' languages", it)
+        emptyList()
+    }
+
+    private fun keysWithValues(keys: Map<String, String>): Set<String> = keys.filterValues(String::isNotBlank).keys
 
     /**
      * Speech, or a language load, failed for want of [language]'s Pocket
@@ -450,6 +507,7 @@ class MarmaladeTtsService : TextToSpeechService() {
                 serviceScope.launch {
                     settings.enabledRules(engineName).collect { rules ->
                         rulesCache[engineName] = rules
+                        lineAudio.clear() // the rules shape a line's words (re-check F4)
                     }
                 }
             }
@@ -515,7 +573,7 @@ class MarmaladeTtsService : TextToSpeechService() {
      * Widened to public for MarmaladeTtsServiceTest.
      */
     public override fun onGetVoices(): MutableList<Voice> =
-        installedVoices().map { meta ->
+        (installedVoices() + cloudLanguageVoices()).map { meta ->
             val network = meta.engine == CloudApiVoiceCatalog.ENGINE
             Voice(
                 meta.id,
@@ -542,6 +600,10 @@ class MarmaladeTtsService : TextToSpeechService() {
      */
     override fun onLoadVoice(voiceName: String?): Int {
         if (voiceName.isNullOrEmpty()) return TextToSpeech.ERROR
+        // A cloud primary's voice for its language (#328): while it is listed.
+        if (CloudLanguageVoices.isOne(voiceName)) {
+            return if (cloudLanguageVoices().any { it.id == voiceName }) TextToSpeech.SUCCESS else TextToSpeech.ERROR
+        }
         if (emptyVoiceOf(voiceName, filesDir) != null) return TextToSpeech.ERROR
         val live = liveVoiceName(voiceName)
         // Cache-first: every voice the catalog ships gets seeded into
@@ -587,7 +649,8 @@ class MarmaladeTtsService : TextToSpeechService() {
         country: String?,
         variant: String?,
     ): String = defaultVoiceNameFor(lang, country, variant).also { name ->
-        if (name.startsWith(CloudApiVoiceCatalog.ENGINE + ":") && cloudDefaults.add(name)) {
+        // A cloud primary's language voice needs no record: a request naming one is never a pick (resolveSpeaker).
+        if (name.startsWith(CloudApiVoiceCatalog.ENGINE + ":") && !CloudLanguageVoices.isOne(name) && cloudDefaults.add(name)) {
             // Written before the client can stamp it into a request.
             runCatching { runBlocking { settings.addCloudDefaultVoice(name) } }
                 .onFailure { Log.w(TAG, "couldn't keep the cloud default $name", it) }
@@ -614,6 +677,12 @@ class MarmaladeTtsService : TextToSpeechService() {
         val listedRight = primary != null && (!PrimaryAliases.isCloud(primary) || TtsLocales.toIso2Language(listedAs) == language)
         if (primary != null && primaryAliases.languageOf(primary) == language && listedRight) {
             named(primary)?.let { return it }
+        }
+        // A cloud primary listed under another language: its voice for this one,
+        // so the client's requests keep the language it asked for (#328 review M1).
+        if (primary != null && PrimaryAliases.isCloud(primary) && !listedRight) {
+            cloudLanguageVoices().firstOrNull { it.languageCode == language && CloudLanguageVoices.parse(it.id)?.first == primary.voiceId }
+                ?.let { return it.id }
         }
         // Never a cloud voice but the language's primary's (#325 review H1):
         // Android stamps the answer into the client's requests, and a cloud
@@ -660,13 +729,82 @@ class MarmaladeTtsService : TextToSpeechService() {
         val params = resolveSpeaker(request)
         if (params.nobody) {
             // Nobody may read it (#325): quiet and no error, as for text no
-            // voice reads (#295), with its notice when the text has letters.
+            // voice reads (#295), with its notice when the text has letters;
+            // a screen reader hears #327's line instead of the quiet.
             Log.i(TAG, "onSynthesizeText: nobody on the phone may read it chars=${rawText.length}")
-            clientCallback.start(NOBODY_SAMPLE_RATE, AudioFormat.ENCODING_PCM_16BIT, 1)
-            clientCallback.done()
-            if (rawText.any(Char::isLetter)) speechNotices(null, voiceInstalled = true, fellBack = null, unread = rawText)
+            val letters = rawText.any(Char::isLetter)
+            if (!letters || !sayNoVoiceLine(request, params, clientCallback)) {
+                clientCallback.start(NOBODY_SAMPLE_RATE, AudioFormat.ENCODING_PCM_16BIT, 1)
+                clientCallback.done()
+            }
+            if (letters) speechNotices(null, voiceInstalled = true, fellBack = null, unread = rawText)
             return
         }
+        speak(request, rawText, params, clientCallback)
+    }
+
+    /**
+     * #327 (Max 2026-12-04): a screen reader that is on, whose text nothing
+     * here reads, hears "TalkBack requested a language with no voice set up"
+     * from [SpeakerResolver.noVoiceLine]'s voice, instead of silence. Never
+     * an error: a failure ends as a quiet success ([NeverAnError]). False
+     * when the caller is no screen reader that is on, or nobody can say it;
+     * then nothing was sent to [clientCallback].
+     */
+    private fun sayNoVoiceLine(request: SynthesisRequest, params: SynthParams, clientCallback: SynthesisCallback): Boolean {
+        // Its set-up (accessibility, the line's voice and settings) never turns the quiet into an error.
+        val (label, line) = runCatching {
+            val caller = resolveCallerPackage(request) ?: return false
+            val label = screenReaderLabelOf(caller) ?: return false
+            label to params.noVoiceLine(caller, label)
+        }.getOrElse {
+            Log.w(TAG, "speaker: no-voice line failed to set up, quiet as before", it)
+            return false
+        }
+        if (line == null) {
+            Log.i(TAG, "speaker: no-voice line for $label → nobody can say it")
+            return false
+        }
+        val quiet = NeverAnError(clientCallback)
+        val key = LineAudio.Key(
+            line.voiceId, line.speed, line.effectBlocks, line.sentencePauseMs, line.phonemizationLanguage, line.text!!,
+            marked = watermark.isOn(),
+        )
+        // Said before in this process: its audio again, no render or provider request (review N1).
+        lineAudio[key]?.let { audio ->
+            Log.i(TAG, "speaker: no-voice line for $label → the same line again, from memory")
+            audio.replay(quiet)
+            return true
+        }
+        val recorded = LineAudio.Recorder(quiet)
+        val whole = try {
+            speak(request, line.text, line, recorded, isLine = true)
+        } catch (e: Exception) {
+            // Its start-up (a Room or DataStore read) failing is no error to the screen reader either (review L1).
+            Log.w(TAG, "speaker: no-voice line failed to start, closing it quietly", e)
+            quiet.error()
+            false
+        }
+        if (whole && !stopRequested) recorded.audio()?.let { lineAudio[key] = it }
+        return true
+    }
+
+    /** The no-voice lines said in this process, by voice, settings and text (review N1). */
+    private val lineAudio = LineAudio.Cache()
+
+    /**
+     * [rawText] spoken by [params]'s voice: the request's text, or #327's line
+     * ([isLine]: its notices are the request's, posted by the caller, and the
+     * line has no line of its own). True when that voice spoke all of it: no
+     * stop, failure or stand-in.
+     */
+    private fun speak(
+        request: SynthesisRequest,
+        rawText: String,
+        params: SynthParams,
+        clientCallback: SynthesisCallback,
+        isLine: Boolean = false,
+    ): Boolean {
         val voiceId = params.voiceId
         val engineName = engineNameFor(voiceId)
         val activeSampleRate = sampleRateFor(voiceId, engineName)
@@ -678,18 +816,21 @@ class MarmaladeTtsService : TextToSpeechService() {
             // Open + close so the system isn't left waiting on us.
             callback.start(activeSampleRate, AudioFormat.ENCODING_PCM_16BIT, 1)
             callback.done()
-            return
+            return false
         }
         // The text this voice gets, before the notices: a stand-in that finds
         // nothing it can read didn't speak for anyone (#295).
         val voiceInstalled = anyVoiceInstalled(voiceId)
         val prepared = if (voiceInstalled) textFor(rawText, engineName, voiceId, params.phonemizationLanguage) else PreparedText("")
+        // Nothing here reads the text: a screen reader hears #327's line.
+        val sayLine = !isLine && prepared.text.isBlank() && prepared.unread != null && sayNoVoiceLine(request, params, clientCallback)
         // A speech attempt (#302): the upgrade notice comes back while its
         // intro is due; an alias with no voice gets its own notice, which
         // replaces engine-missing for this request, and one the primary
         // spoke for gets the silent one.
-        speechNotices(params.emptyAlias, voiceInstalled, params.fellBack.takeIf { prepared.text.isNotBlank() }, prepared.unread)
-        val engineMissingMayPost = SpeechNotices.engineMissingMayPost(params.emptyAlias, voiceInstalled)
+        if (!isLine) speechNotices(params.emptyAlias, voiceInstalled, params.fellBack.takeIf { prepared.text.isNotBlank() }, prepared.unread)
+        if (sayLine) return false
+        val engineMissingMayPost = !isLine && SpeechNotices.engineMissingMayPost(params.emptyAlias, voiceInstalled)
         if (!voiceInstalled) {
             // No voice yet (the APK carries none, #112): the framework's code
             // for "voice data not downloaded", without a start(). error() only
@@ -697,10 +838,10 @@ class MarmaladeTtsService : TextToSpeechService() {
             // and FileSynthesisCallback dispatch onError from done(), and the
             // framework calls done() for us only after a start()).
             Log.i(TAG, "onSynthesizeText: no voice installed")
-            engineMissing(request.language)
+            if (!isLine) engineMissing(request.language)
             callback.error(TextToSpeech.ERROR_NOT_INSTALLED_YET)
             callback.done()
-            return
+            return false
         }
 
         // Info, so release builds keep it: the release gate checks that each
@@ -724,7 +865,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         if (startResult != TextToSpeech.SUCCESS) {
             Log.w(TAG, "callback.start() returned $startResult — aborting")
             callback.error()
-            return
+            return false
         }
 
         audioDelivered = false
@@ -769,6 +910,7 @@ class MarmaladeTtsService : TextToSpeechService() {
                     synthJob = null
                 }
             }
+            return true
         } catch (e: CancellationException) {
             // onStop() fired mid-synthesis. Not an error — close the
             // callback cleanly; the framework discards anything after stop.
@@ -800,8 +942,8 @@ class MarmaladeTtsService : TextToSpeechService() {
                 val (prepared, speaker) = instead
                 // Not one that was stopped, or read nothing, before a sound.
                 val spoke = audioDelivered && !NetworkState.looksOffline(this, e)
-                speechNotices(null, voiceInstalled, speaker.fellBack.takeIf { spoke }, prepared.unread)
-                return
+                if (!isLine) speechNotices(null, voiceInstalled, speaker.fellBack.takeIf { spoke }, prepared.unread)
+                return false
             }
             Log.e(TAG, "Synthesis failed", e)
             // A voice whose engine isn't installed (an alias or a client's saved voice, #269).
@@ -810,6 +952,7 @@ class MarmaladeTtsService : TextToSpeechService() {
             }
             callback.error()
         }
+        return false
     }
 
     /** [SpeechNotices.onSpeechAttempt]; a notice is optional, so its failure (a binder call) never costs the speech. */
@@ -1088,8 +1231,16 @@ class MarmaladeTtsService : TextToSpeechService() {
         val emptyAlias: VoiceAlias? = null,
         /** A stand-in speaks for an alias with no voice ([SpeakerChoice.standsFor]): the silent notice names both (#302C). */
         val fellBack: SpeechNotices.FellBack? = null,
-        /** [Speaker.Nobody]: nobody on the phone may read the text; the other fields are unused. */
+        /** [Speaker.Nobody]: nobody on the phone may read the text; the other fields are unused but [noVoiceLine]. */
         val nobody: Boolean = false,
+        /** What this voice says instead of the request's text: #327's line. */
+        val text: String? = null,
+        /**
+         * #327's line for the screen reader of package `caller` named `label`,
+         * asked only when nothing here reads the text: its voice's parameters,
+         * with [text]; null: nobody can say it ([SpeakerResolver.noVoiceLine]).
+         */
+        val noVoiceLine: (caller: String, label: String) -> SynthParams? = { _, _ -> null },
     )
 
     /**
@@ -1108,24 +1259,49 @@ class MarmaladeTtsService : TextToSpeechService() {
         val ask = SpeechAsk(
             text = request.charSequenceText?.toString().orEmpty(),
             appAlias = route?.let { r -> primaries.ordered.firstOrNull { it.id == r.aliasId } },
-            voiceName = request.voiceName?.takeIf { it.isNotBlank() }?.let(::liveVoiceName)?.takeIf { isKnownVoice(it) },
+            // A cloud primary's language voice (#328) is our default for its language, never a pick:
+            // the request's language, which Android took from it, decides.
+            voiceName = request.voiceName?.takeIf { it.isNotBlank() && !CloudLanguageVoices.isOne(it) }
+                ?.let(::liveVoiceName)?.takeIf { isKnownVoice(it) },
             language = request.language,
             country = request.country,
         )
         val choice = resolver.choose(ask)
+        // #327's line, asked only when nothing here reads the text, by a screen reader.
+        val noVoiceLine = { caller: String, label: String ->
+            resolver.noVoiceLine(ask, choice.language) { language -> NoVoiceLine.text(this@MarmaladeTtsService, language, caller, label) }
+                ?.let { said ->
+                    val params = runBlocking { paramsOf(said.choice, said.ask, resolver, request) { said.ifCloudFails() } }
+                    // The line is ours, never the user's text; its language and voice only.
+                    Log.i(TAG, "speaker: no-voice line for $label (text=${choice.language}) → ${said.choice.language} alias=${(said.choice.speaker as? Speaker.OfAlias)?.alias?.id} voice=${params.voiceId} speed=${params.speed}")
+                    params.copy(text = said.ask.text)
+                }
+        }
         if (choice.speaker == Speaker.Nobody) {
             Log.d(TAG, "speaker: lang=${request.language} text=${choice.language} requested=${request.voiceName} → nobody")
-            return@runBlocking SynthParams(voiceId = "", speed = 1f, effectBlocks = emptyList(), nobody = true)
+            return@runBlocking SynthParams(voiceId = "", speed = 1f, effectBlocks = emptyList(), nobody = true, noVoiceLine = noVoiceLine)
         }
+        val params = paramsOf(choice, ask, resolver, request)
+        Log.d(TAG, "speaker: lang=${request.language} text=${choice.language} requested=${request.voiceName} → alias=${(choice.speaker as? Speaker.OfAlias)?.alias?.id} voice=${params.voiceId} speed=${params.speed}")
+        params.copy(noVoiceLine = noVoiceLine)
+    }
+
+    /** [choice]'s synthesis parameters for [ask], with its stand-in for a failing cloud voice ([standIn]). */
+    private suspend fun paramsOf(
+        choice: SpeakerChoice,
+        ask: SpeechAsk,
+        resolver: SpeakerResolver,
+        request: SynthesisRequest,
+        standIn: (VoiceAlias) -> Speaker? = { resolver.standIn(it, ask, choice.language) },
+    ): SynthParams {
         val params = paramsFor(choice.speaker, choice.language, request)
         val alias = (choice.speaker as? Speaker.OfAlias)?.alias
-        Log.d(TAG, "speaker: lang=${request.language} text=${choice.language} requested=${request.voiceName} → alias=${alias?.id} voice=${params.voiceId} speed=${params.speed}")
-        params.copy(
+        return params.copy(
             emptyAlias = choice.empty,
             fellBack = choice.standsFor?.let { SpeechNotices.FellBack(it, nameOf(choice.speaker)) },
             cloudAlias = alias?.takeIf(PrimaryAliases::isCloud),
             ifCloudFails = {
-                alias?.takeIf(PrimaryAliases::isCloud)?.let { resolver.standIn(it, ask, choice.language) }?.let { speaker ->
+                alias?.takeIf(PrimaryAliases::isCloud)?.let(standIn)?.let { speaker ->
                     runBlocking { paramsFor(speaker, choice.language, request) }
                         .copy(fellBack = SpeechNotices.FellBack(alias, nameOf(speaker), cloudFailed = true))
                 }
@@ -1136,12 +1312,27 @@ class MarmaladeTtsService : TextToSpeechService() {
     @Volatile
     private var following: Job? = null
 
+    /** The providers with a key, kept like [primariesSnapshot] ([cloudLanguageVoices]); null before the first emission. */
+    @Volatile
+    private var cloudKeysSnapshot: Set<String>? = null
+
+    /** Keep [cloudKeysSnapshot] current while the service lives; a failure drops it. */
+    internal fun followCloudKeys(): Job = serviceScope.launch {
+        settings.cloudApiKeys
+            .catch { Log.w(TAG, "following the cloud keys failed", it) }
+            .onCompletion { cloudKeysSnapshot = null }
+            .collect { cloudKeysSnapshot = keysWithValues(it) }
+    }
+
     /** Keep [primariesSnapshot] current while the service lives; a failure drops it, so nothing old is kept. */
     internal fun followPrimaries(): Job = serviceScope.launch {
         primaryAliases.stored
             .catch { Log.w(TAG, "following the primaries failed, reading them per request", it) }
             .onCompletion { primariesSnapshot = null }
-            .collect { primariesSnapshot = it }
+            .collect {
+                primariesSnapshot = it
+                lineAudio.clear() // an alias's voice or settings changed (re-check F4)
+            }
     }.also { following = it }
 
     private suspend fun storedPrimaries(): StoredPrimaries {

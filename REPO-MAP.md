@@ -873,7 +873,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     ever). Order in `decide`: the intro, "has no voice", this, then "is
     speaking for", which a request nobody could read never posts or uses up.
     Never for partly skipped, blank, emoji-only or punctuation-only text, nor
-    in-app speech. The language is the text's (`lang/UnreadLanguage.kt`, null
+    in-app speech. A screen reader also hears #327's no-voice line (under "Who
+    speaks"); the notice posts as for anyone. The language is the text's (`lang/UnreadLanguage.kt`, null
     unless the text settles it; not `LangDetector.script`, which answers "hi"
     for Marathi), never the request's. `unreadAbout`: no voice in this
     flavour's `EngineCatalog.visibleTo` (hidden languages included) →
@@ -3280,6 +3281,31 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     `VoiceForLanguage.installedVoiceFor`); a cloud voice answers only for a
     language no on-device voice speaks. Whether other apps may pick or be
     offered cloud voices at all is #122.
+  - **A cloud primary's language is available** (#328, Max 2026-12-04;
+    `service/CloudLanguageVoices.kt`, `cloudLanguageVoices()`). A cloud voice
+    is listed in its catalog language (OpenAI's all en-US), and Android stamps
+    a client's requests with the locale of the voice the default names, so a
+    German cloud primary's own voice would turn a `setLanguage(GERMAN)`
+    client's requests English and short German text would miss the alias
+    (review M1). So for each cloud primary whose provider has a key and whose
+    voice is listed under another language (`CloudLanguageVoices.of`; one
+    listed in its own, region aside, gets none), the service lists a voice
+    `<voiceId>@<language>` in that language (`onGetVoices`, network;
+    `onLoadVoice` accepts it while listed), `onGetDefaultVoiceNameFor` names
+    it for that language, `onIsLanguageAvailable` counts only that language
+    (never English by itself, review L2), and `onLoadLanguage` reports it.
+    A request naming one is our echo, never a pick: `resolveSpeaker` drops
+    the name and the request's language, which Android took from that voice,
+    decides (row 3). Not recorded in `cloud_default_voices`. Not every
+    language a provider could speak with no alias of it: asked of Max.
+    Read from the service's snapshots of the primaries and the keys
+    (`followCloudKeys`). Before they arrive (`onLoadLanguage` runs in
+    `onCreate` on the main thread), one read of the primaries, so a
+    cloud-only phone language isn't "not supported" with an install notice;
+    the keys then only off the main thread (the Keystore may be waited on),
+    while on it any key stored counts (`anyCloudApiKeyStored`, review L3). A
+    failed read is none. `CheckVoiceDataActivity` (CHECK_TTS_DATA, which
+    Android's TTS settings read) reports the same languages available.
   - **Country matches** (`TtsLocales.availability`): a language/region is
     `LANG_COUNTRY_AVAILABLE` when an installed voice carries that region;
     English with any voice installed is at least `LANG_AVAILABLE`, and en-US
@@ -3422,7 +3448,10 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   primary's language takes its place there, and #295's filter, which a cloud
   voice skips (`ReadableText.scriptsOf` is null for it), keeps letters nobody
   reads quiet. With no on-device voice at all, `Speaker.Nobody`: the service
-  answers start and done with no audio and posts #295's notice. The same holds
+  answers start and done with no audio and posts #295's notice. Also
+  `Speaker.Nobody` (#327, Max 2026-12-04): an app routed to a cloud alias
+  sends text clearly in a language nobody here speaks; the cloud alias never
+  reads it, nor its fallback (row 1, replacing #325 review L5's keep). The same holds
   in-app: `VoiceForLanguage`'s last step never hands a cloud main alias a
   language nothing speaks, `LanguageVoiceSelector` counts unclear text as the
   phone's language, a one-shot with no voice named follows its text's
@@ -3441,6 +3470,50 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   process's death): a request carrying one is an echo even once that alias
   is no longer a primary (review M1). A different voice picked by name stays deliberate, a cloud
   one too if we never named it.
+- **The no-voice line** (#327, Max 2026-12-04; `service/NoVoiceLine.kt`,
+  `SpeakerResolver.noVoiceLine`). A screen reader that is on (an enabled
+  spoken-feedback accessibility service of the caller's package that can
+  explore by touch, `NoVoiceLine.screenReaderOf`; `screenReaderLabelOf`, which
+  tests replace) whose request ends in `Speaker.Nobody` with letters, or
+  whose voice's `PreparedText` is blank with `unread` set, hears
+  `screen_reader_no_voice_line` ("%1$s requested a language with no voice set
+  up", %1$s its accessibility service's label, "TalkBack", not the app's
+  "Android Accessibility Suite"; TalkBack's name comes from
+  `screen_reader_talkback_spoken_name`, katakana/Devanagari where a Japanese or
+  Hindi voice would spell Latin out). Who: the phone language's primary,
+  on-device or cloud, in its language; else the first primary, on-device
+  before cloud, in its own (Max, decided on #327); each only in a language of
+  `NoVoiceLine.APP_LOCALES` (the 8 app locales) or `VOICE_ONLY_LINES`
+  (German and Dutch, kept in code: `values-de`/`-nl` would turn the app's own
+  text German or Dutch; Ukrainian's developer pack has none), and only if it
+  can speak now.
+  A cloud one's stand-in (offline at once, or after an online failure,
+  `LineChoice.ifCloudFails`) must speak that language and read the line
+  (rows a to c only, never row e's any-language pick); offline with none,
+  the next candidate. None when the text's language, as the resolver chose it
+  or as the text itself says (a voice picked by name leaves the choice in the
+  phone's language), has a voice set up that reads it (`hasVoiceSetUp`: an
+  offline cloud primary, or one with no voice, that couldn't speak this
+  time). Its set-up failing (a binder or Room read) leaves the request quiet
+  as before, never an error.
+  `SynthParams.noVoiceLine` builds its parameters (speed, effect, pause and the
+  cloud stand-in, as `paramsOf` does for any request) with `text` = the line;
+  `MarmaladeTtsService.speak(isLine = true)` speaks it with no notices of its
+  own (the request's #295 notice still posts, rate limit as ever) through
+  `NeverAnError`: a failure ends start + done, never `error()`, its start-up
+  throwing too (review L1). A cloud voice gets only the line. A line played
+  to its end is kept in memory (`LineAudio`, the last 8, by voice, speed,
+  effect, pause, reading language, text and watermark state; cleared when
+  the voice rows, an engine's text rules or the primaries change, and a new
+  setting that changes a line's sound must clear it too) and replayed from
+  there (review N1: every
+  unreadable item a swipe reaches says it, a render or a provider request
+  each time). **Select to Speak** declares spoken feedback and ships in
+  TalkBack's package (6a, `dumpsys accessibility`) but can't explore by
+  touch: on alone it gets no line (quiet with the notice); with TalkBack on,
+  their requests share a package and get TalkBack's line. Partly readable text, letterless text and every other
+  caller are unchanged. Logs: `speaker: no-voice line for TalkBack (text=hi) →
+  en alias=… voice=… speed=…`, or `→ nobody can say it`.
 - A cloud alias's failure: `SynthParams.ifCloudFails` (asked only then) speaks
   the whole utterance, only while no audio was delivered. `service/StartAtFirstAudio`
   holds `callback.start()` back until the first audio, so the fallback can

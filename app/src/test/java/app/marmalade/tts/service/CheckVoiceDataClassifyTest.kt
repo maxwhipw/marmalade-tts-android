@@ -198,4 +198,20 @@ class CheckVoiceDataClassifyTest {
         )
         assertEquals(emptyList<VoiceMeta>(), advertised)
     }
+
+    /** #328 re-check F3: a keyed cloud primary's language is reported available, as onIsLanguageAvailable says. */
+    @Test
+    fun `a keyed cloud primary's language is available`() {
+        var seen: List<VoiceMeta>? = null
+        val (available, unavailable) = CheckVoiceDataActivity.classifyVoices(
+            listOf(kathleen, alba),
+            isEngineInstalled = { it == pocket },
+            installedPocketVoices = kathleenOnDisk,
+            installedVitsPacks = { emptyList() },
+            cloudLanguages = { seen = it; listOf("de") },
+        )
+        assertEquals(listOf("eng-USA", TtsLocales.bcp47ToTtsTag("de")), available)
+        assertEquals(emptyList<String>(), unavailable)
+        assertEquals(listOf(kathleen), seen)
+    }
 }

@@ -8,7 +8,9 @@ import androidx.activity.ComponentActivity
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.HiddenLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.PrimaryAliasRepository
 import app.marmalade.tts.data.ScreenReaderGrace
+import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.allRetirements
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.data.db.VoiceMetaDao
@@ -44,6 +46,8 @@ import kotlinx.coroutines.runBlocking
  * When no engine is installed we still return `CHECK_VOICE_DATA_PASS`
  * with an empty available list — that's enough for the framework to
  * enumerate us; the user can then install engines through Marmalade.
+ * A keyed cloud primary's language counts as available too, as in
+ * `onIsLanguageAvailable` ([CloudLanguageVoices.of], #328 re-check F3).
  */
 @AndroidEntryPoint
 class CheckVoiceDataActivity : ComponentActivity() {
@@ -55,6 +59,8 @@ class CheckVoiceDataActivity : ComponentActivity() {
     @Inject lateinit var vits: VitsDirectEngine
     @Inject lateinit var cloudApi: CloudApiEngine
     @Inject lateinit var engines: EngineRegistry
+    @Inject lateinit var primaryAliases: PrimaryAliasRepository
+    @Inject lateinit var settings: SettingsRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,9 +74,11 @@ class CheckVoiceDataActivity : ComponentActivity() {
         // per CHECK_TTS_DATA dispatch, not subscribing.
         val voices = runBlocking { voiceDao.getAll().first() }
         val (available, unavailable) =
-            classifyVoices(voices, ::isEngineInstalled, ::installedPocketVoices, { vits.installedPackIds() }) {
-                isRetiredOnDisk(it, filesDir)
-            }
+            classifyVoices(
+                voices, ::isEngineInstalled, ::installedPocketVoices, { vits.installedPackIds() },
+                isRetired = { isRetiredOnDisk(it, filesDir) },
+                cloudLanguages = ::cloudLanguages,
+            )
 
         val data = Intent().apply {
             putStringArrayListExtra(
@@ -90,6 +98,23 @@ class CheckVoiceDataActivity : ComponentActivity() {
 
         setResult(TextToSpeech.Engine.CHECK_VOICE_DATA_PASS, data)
         finish()
+    }
+
+    /**
+     * The languages keyed cloud primaries add to [advertised]
+     * ([CloudLanguageVoices.of]); a failed read is none. The keys come from
+     * the Keystore here (this activity answers once, blocking anyway); while
+     * it can't be read, any key stored counts, as the service does on the
+     * main thread.
+     */
+    private fun cloudLanguages(advertised: List<VoiceMeta>): List<String> = runCatching {
+        val primaries = runBlocking { primaryAliases.now() }
+        val keys = runCatching { runBlocking { settings.cloudApiKeysNow() }.filterValues(String::isNotBlank).keys }.getOrNull()
+        val any = keys == null && settings.anyCloudApiKeyStored()
+        CloudLanguageVoices.of(primaries, { keys?.contains(it) ?: any }, advertised).map { it.languageCode }
+    }.getOrElse {
+        Log.w(TAG, "couldn't read the cloud primaries' languages", it)
+        emptyList()
     }
 
     /** A Pocket engine's built-in voices on disk; see [MarmaladeTtsService.advertisableVoices]. */
@@ -121,8 +146,10 @@ class CheckVoiceDataActivity : ComponentActivity() {
          * through; everything else (engine or pack not installed, an
          * unreleased pack, developer-only rows) counts as unavailable, except a
          * [HiddenLanguages] voice, which is in neither list (#264: Android
-         * would offer an unavailable language as installable). Pure so the
-         * classification is unit-testable without Robolectric.
+         * would offer an unavailable language as installable). A language
+         * [cloudLanguages] adds to the advertised voices is available too
+         * (#328). Pure so the classification is unit-testable without
+         * Robolectric.
          */
         internal fun classifyVoices(
             voices: List<VoiceMeta>,
@@ -130,10 +157,11 @@ class CheckVoiceDataActivity : ComponentActivity() {
             installedPocketVoices: (engine: String) -> Collection<String>,
             installedVitsPacks: () -> Collection<String>,
             isRetired: (voiceId: String) -> Boolean = { it in allRetirements },
+            cloudLanguages: (advertised: List<VoiceMeta>) -> Collection<String> = { emptyList() },
         ): Pair<ArrayList<String>, ArrayList<String>> {
-            val advertised = MarmaladeTtsService
+            val advertisedVoices = MarmaladeTtsService
                 .advertisableVoices(voices, isEngineInstalled, installedPocketVoices, installedVitsPacks, isRetired)
-                .mapTo(HashSet()) { it.id }
+            val advertised = advertisedVoices.mapTo(HashSet()) { it.id }
             val available = ArrayList<String>()
             val unavailable = ArrayList<String>()
             for (v in voices) {
@@ -149,6 +177,9 @@ class CheckVoiceDataActivity : ComponentActivity() {
                         unavailable.add(tag)
                     }
                 }
+            }
+            for (language in cloudLanguages(advertisedVoices)) {
+                TtsLocales.bcp47ToTtsTag(language)?.let { if (!available.contains(it)) available.add(it) }
             }
             // A language can be reported by both an installed and an
             // uninstalled engine — available wins, drop the duplicate.
