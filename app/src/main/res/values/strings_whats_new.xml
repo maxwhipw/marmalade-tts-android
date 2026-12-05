@@ -3,7 +3,7 @@
     <!-- "What's new" pop-up (#41, ui/whatsnew/WhatsNewDialog.kt). A release
          with notes adds its title string and items string-array here, in
          all 8 locales, and points WhatsNew.CURRENT_NOTES at them; see the
-         steps in WhatsNew.kt. 1.4.0 has none (#273). -->
+         steps in WhatsNew.kt. 2.0.0 has none (#273). -->
     <string name="whats_new_got_it">Got it</string>
 
     <!-- Settings → About row that reopens it. -->

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    The spoken warning of the 1.4.0 screen-reader grace period (#266,
+    The spoken warning of the 2.0.0 screen-reader grace period (#266,
     engine/GraceWarning.kt): spoken, never shown, before speech in a kept
     Kitten or Kokoro voice, at most every 10 minutes, in the voice's language
     where the app translates it. APPROVED: Max signed off the English
