@@ -3113,7 +3113,8 @@ and `MarmaladeSynthService` is its foreground host. System TTS
 - `data/db/MarmaladeDb.kt` — RoomDatabase, schema v13 (history in its
   kdoc). Every step has a migration except 1→2 (v1 held no user data) and 9→10
   (alias re-key): the armed `fallbackToDestructiveMigration()` resets
-  those on purpose.
+  those on purpose. Every migration is in `MIGRATIONS`; `MigrationChainTest`
+  fails when a version from v10 to the newest exported schema has none.
   The fallback would also hide a broken new migration by wiping aliases,
   so test each one without it: `Migration12To13Test` builds a real v12
   file from `app/schemas/.../12.json` and opens it with the migration
