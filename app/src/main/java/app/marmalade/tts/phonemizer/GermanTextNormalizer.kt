@@ -142,8 +142,12 @@ internal object GermanTextNormalizer {
         } catch (e: NumberFormatException) {
             return sym + num
         }
-        val centsTotal = value.multiply(BigDecimal.valueOf(100))
-            .setScale(0, RoundingMode.HALF_UP).toLong()
+        // Exact: toLong() wrapped an amount past Long's range into another number (review L31).
+        val centsTotal = try {
+            value.multiply(BigDecimal.valueOf(100)).setScale(0, RoundingMode.HALF_UP).longValueExact()
+        } catch (e: ArithmeticException) {
+            return sym + num
+        }
         val euros = centsTotal / 100
         val cents = centsTotal % 100
         return if (cents == 0L) {

@@ -61,4 +61,12 @@ class GermanTextNormalizerTest {
         assertEquals("eine Million", GermanTextNormalizer.intToDe(1_000_000))
         assertEquals("eine Milliarde ein", GermanTextNormalizer.intToDe(1_000_000_001))
     }
+
+    /** Review L31: an amount past Long's range stays as written instead of wrapping into another number of euros. */
+    @Test
+    fun `a huge currency amount isn't wrapped into another number`() {
+        val out = GermanTextNormalizer.normalize("Das kostet 100000000000000000000 €")
+        assertFalse(out, "Euro" in out)
+        assertEquals("zwölf Euro", GermanTextNormalizer.normalize("12 €"))
+    }
 }
