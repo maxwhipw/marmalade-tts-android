@@ -213,6 +213,29 @@ internal class SpeakerResolver(
         return null
     }
 
+    /**
+     * The language [choice]'s voice reads [ask]'s text in without speaking it
+     * (#334, Max 2026-12-05), for the download hint; null when there's none.
+     * The text is clearly ([clearLanguage], the same evidence rule) in one of
+     * [DOWNLOAD_HINT_LANGUAGES] against the language of the voice that reads
+     * it, and no alias (a cloud one, or one whose voice is gone, included) or
+     * installed voice speaks that language. Who speaks doesn't change: this
+     * only asks. A screen-reader grace user's any-language voice reads the
+     * text's own language, so it gets none, and nobody reading gets none.
+     */
+    fun downloadHint(ask: SpeechAsk, choice: SpeakerChoice): String? {
+        val reader = when (val speaker = choice.speaker) {
+            Speaker.Nobody -> return null
+            is Speaker.OfAlias -> languageOf(speaker.alias)
+            is Speaker.OfVoice -> if (speaker.anyLanguage) return null else PrimaryAliases.onDeviceLanguageOf(live(speaker.voiceId))
+        } ?: home
+        if (choice.empty != null) return null
+        val language = clearLanguage(ask.text, reader)
+        if (language == reader || language !in DOWNLOAD_HINT_LANGUAGES) return null
+        if (primaries.ordered.any { languageOf(it) == language } || hasVoiceFor(language, ask)) return null
+        return language
+    }
+
     /** Whether the user has a voice for [language] that reads [ask]'s letters: rows 3 and 4 would find one. */
     private fun hasVoiceSetUp(language: String, ask: SpeechAsk): Boolean {
         if (!isWrittenIn(language, ask.text)) return false
@@ -421,6 +444,15 @@ internal class SpeakerResolver(
      * a language identifier (#100) is the proper fix.
      */
     private fun clearLanguage(text: String, expected: String): String {
+        // Rows and the download hint ask the same question of one request's text: one detection each.
+        clear?.takeIf { it.first === text && it.second == expected }?.let { return it.third }
+        return judgeLanguage(text, expected).also { clear = Triple(text, expected, it) }
+    }
+
+    /** [clearLanguage]'s last answer: the text, the language expected, the answer. */
+    private var clear: Triple<String, String, String>? = null
+
+    private fun judgeLanguage(text: String, expected: String): String {
         if (mainScripts(text) != LATIN) return route.utteranceLanguage(text, expected)
         val start = judgedPart(text)
         val words = WORD.findAll(start).map { it.value.lowercase() }.toList()
@@ -521,6 +553,13 @@ internal class SpeakerResolver(
          * length").
          */
         const val MIN_EVIDENCE_LETTERS = 30
+
+        /**
+         * The languages whose clear paragraphs get the download hint when
+         * nothing here speaks them (#334): the six Max named, which the
+         * detector recognises (Dutch by its words).
+         */
+        val DOWNLOAD_HINT_LANGUAGES = setOf("es", "fr", "de", "it", "pt", "nl")
 
         /**
          * A longer text's language is judged on this many characters of its

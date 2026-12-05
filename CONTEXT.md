@@ -229,7 +229,14 @@ its entry here in the same change.
 - **Speech attempt** (#302). A system-TTS synthesis request with text, from
   another app. What makes the speech notices come back: the upgrade notice
   while the upgrade intro is due, "<alias> has no voice", and the silent
-  fall-back and "couldn't read some text" (#295) notices. In-app speech isn't one. Code: `service/SpeechNotices.kt`.
+  fall-back and "couldn't read some text" (#295) notices, and the *download hint*. In-app speech isn't one. Code: `service/SpeechNotices.kt`.
+- **Download hint** (#334, Max 2026-12-05). The silent "Looks like you're
+  reading Italian" notice: a clear paragraph (the 30-letter evidence rule) in
+  Spanish, French, German, Italian, Portuguese or Dutch, with no voice for it,
+  was read by a voice of another language, accent and all, and the catalog
+  has that language's engine. At most every 6 h across languages; a
+  per-language "Don't remind me" turns it off. Short foreign bits ("Bonjour")
+  never trigger it. Code: `SpeakerResolver.downloadHint`, `service/SpeechNotices.kt`.
 - **Readable text** (#295). The part of a text a voice can read: the scripts
   it reads (Latin for most, kana, Han and Latin for Japanese) and numbers.
   The rest is *skipped text*; a text with letters and none readable is

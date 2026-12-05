@@ -183,6 +183,14 @@
         </receiver>
 
         <!--
+          The download hint's "Don't remind me for <language>" button (#334). Not exported:
+          only the notification's own explicit PendingIntent reaches it.
+        -->
+        <receiver
+            android:name="app.marmalade.tts.service.DownloadHintReceiver"
+            android:exported="false" />
+
+        <!--
           System TTS engine — registered so Android Settings can select it.
           The DEFAULT category on TTS_SERVICE is required: Android enumerates
           engines via an implicit intent and won't see a service that lacks

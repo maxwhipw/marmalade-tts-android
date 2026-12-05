@@ -166,6 +166,18 @@ open class SettingsRepository internal constructor(
         dataStore.edit { it[KEY_CLOUD_DEFAULT_VOICES] = it[KEY_CLOUD_DEFAULT_VOICES].orEmpty() + voiceId }
     }
 
+    /**
+     * The languages whose download hint the user turned off with "Don't
+     * remind me for <language>" (#334, Max 2026-12-05), as ISO-639-1 codes.
+     * Only grows, a language at a time.
+     */
+    open val downloadHintMuted: Flow<Set<String>> = dataStore.data.map { it[KEY_DOWNLOAD_HINT_MUTED].orEmpty() }
+
+    /** Add [language] to [downloadHintMuted]. */
+    open suspend fun muteDownloadHint(language: String) {
+        dataStore.edit { it[KEY_DOWNLOAD_HINT_MUTED] = it[KEY_DOWNLOAD_HINT_MUTED].orEmpty() + language }
+    }
+
     private fun pointersIn(prefs: Preferences): PrimaryPointers {
         val stored = prefs[KEY_PRIMARY_ALIAS_IDS]
         // An early 2.0.0 build's "<language>=!" (a cloud primary turned off) is
@@ -870,6 +882,7 @@ open class SettingsRepository internal constructor(
         // One primary alias per language (#319), as "<language>=<alias id>".
         private val KEY_PRIMARY_ALIAS_IDS = stringSetPreferencesKey("primary_alias_ids")
         private val KEY_CLOUD_DEFAULT_VOICES = stringSetPreferencesKey("cloud_default_voices")
+        private val KEY_DOWNLOAD_HINT_MUTED = stringSetPreferencesKey("download_hint_muted_languages")
 
         /** In place of an alias id in it, from early 2.0.0 builds: the user turned that language's cloud primary off. Read as no pointer. */
         private const val OLD_TURNED_OFF = "!"

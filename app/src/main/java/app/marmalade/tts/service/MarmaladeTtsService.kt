@@ -40,7 +40,9 @@ import app.marmalade.tts.BuildConfig
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.EngineInstaller
 import app.marmalade.tts.install.FirstVoice
+import app.marmalade.tts.install.InstallState
 import app.marmalade.tts.install.InstalledBundle
+import app.marmalade.tts.install.isInFlight
 import app.marmalade.tts.audio.StreamingEffectChain
 import app.marmalade.tts.audio.watermark.Watermark
 import app.marmalade.tts.audio.watermark.markedInOrder
@@ -828,7 +830,10 @@ class MarmaladeTtsService : TextToSpeechService() {
         // intro is due; an alias with no voice gets its own notice, which
         // replaces engine-missing for this request, and one the primary
         // spoke for gets the silent one.
-        if (!isLine) speechNotices(params.emptyAlias, voiceInstalled, params.fellBack.takeIf { prepared.text.isNotBlank() }, prepared.unread)
+        if (!isLine) {
+            val spoken = prepared.text.isNotBlank()
+            speechNotices(params.emptyAlias, voiceInstalled, params.fellBack.takeIf { spoken }, prepared.unread, params.foreignLanguage.takeIf { spoken })
+        }
         if (sayLine) return false
         val engineMissingMayPost = !isLine && SpeechNotices.engineMissingMayPost(params.emptyAlias, voiceInstalled)
         if (!voiceInstalled) {
@@ -955,15 +960,27 @@ class MarmaladeTtsService : TextToSpeechService() {
         return false
     }
 
+    /** Downloading, unpacking or on disk: the download hint doesn't offer it (#334). */
+    private fun fetched(state: InstallState): Boolean =
+        state.isInFlight || state == InstallState.Installed || state is InstallState.Outdated
+
     /** [SpeechNotices.onSpeechAttempt]; a notice is optional, so its failure (a binder call) never costs the speech. */
     private fun speechNotices(
         emptyAlias: VoiceAlias?,
         voiceInstalled: Boolean,
         fellBack: SpeechNotices.FellBack?,
         unread: String? = null,
+        foreignLanguage: String? = null,
     ) {
         val unreadText = unread?.let { SpeechNotices.UnreadText(it) { installedVoices().flatMap(ScreenReaderGrace::languagesOf) } }
-        runCatching { SpeechNotices.onSpeechAttempt(this, emptyAlias, voiceInstalled, fellBack, unreadText) }
+        val foreign = foreignLanguage?.let { language ->
+            SpeechNotices.ForeignText(
+                language,
+                muted = { runCatching { runBlocking { settings.downloadHintMuted.first() } }.getOrNull() },
+                fetched = { engine, pack -> fetched(installer.state(engine).value) || pack?.let { fetched(installer.packState(it).value) } == true },
+            )
+        }
+        runCatching { SpeechNotices.onSpeechAttempt(this, emptyAlias, voiceInstalled, fellBack, unreadText, foreign) }
             .onFailure { Log.w(TAG, "speech notices failed", it) }
     }
 
@@ -1231,6 +1248,8 @@ class MarmaladeTtsService : TextToSpeechService() {
         val emptyAlias: VoiceAlias? = null,
         /** A stand-in speaks for an alias with no voice ([SpeakerChoice.standsFor]): the silent notice names both (#302C). */
         val fellBack: SpeechNotices.FellBack? = null,
+        /** The language the text is clearly in, which this voice reads without speaking it: the download hint's (#334, [SpeakerResolver.downloadHint]). */
+        val foreignLanguage: String? = null,
         /** [Speaker.Nobody]: nobody on the phone may read the text; the other fields are unused but [noVoiceLine]. */
         val nobody: Boolean = false,
         /** What this voice says instead of the request's text: #327's line. */
@@ -1281,7 +1300,9 @@ class MarmaladeTtsService : TextToSpeechService() {
             Log.d(TAG, "speaker: lang=${request.language} text=${choice.language} requested=${request.voiceName} → nobody")
             return@runBlocking SynthParams(voiceId = "", speed = 1f, effectBlocks = emptyList(), nobody = true, noVoiceLine = noVoiceLine)
         }
-        val params = paramsOf(choice, ask, resolver, request)
+        // The hint is optional: its failure never costs the speech.
+        val foreign = runCatching { resolver.downloadHint(ask, choice) }.onFailure { Log.w(TAG, "download hint failed", it) }.getOrNull()
+        val params = paramsOf(choice, ask, resolver, request).copy(foreignLanguage = foreign)
         Log.d(TAG, "speaker: lang=${request.language} text=${choice.language} requested=${request.voiceName} → alias=${(choice.speaker as? Speaker.OfAlias)?.alias?.id} voice=${params.voiceId} speed=${params.speed}")
         params.copy(noVoiceLine = noVoiceLine)
     }

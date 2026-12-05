@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_hint_title">%1$sを読んでいるようです</string>
+    <string name="download_hint_text">ダウンロードできる%1$sのボイスがあります（%2$s）。タップして表示します。</string>
+    <string name="download_hint_mute">%1$sについては通知しない</string>
+</resources>

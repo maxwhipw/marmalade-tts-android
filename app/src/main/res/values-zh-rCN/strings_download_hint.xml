@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_hint_title">您似乎正在阅读%1$s</string>
+    <string name="download_hint_text">有可供下载的%1$s语音（%2$s）。点按即可查看。</string>
+    <string name="download_hint_mute">对%1$s不再提醒</string>
+</resources>

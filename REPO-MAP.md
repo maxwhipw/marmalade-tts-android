@@ -885,6 +885,35 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     (`FirstVoiceNotification.offers`; its extras carry the engine). Fresh
     installs get it, the offer too: `OFFER_DOWNLOAD_ON_FRESH_INSTALLS`, asked
     of Max. Strings DRAFT, English only (`strings_unread_notice.xml`).
+  - **"Looks like you're reading Italian" (#334, Max 2026-12-05)**: the
+    download hint. `SpeakerResolver.downloadHint` (asked in `resolveSpeaker`,
+    carried as `SynthParams.foreignLanguage`) names the language when the text
+    is clearly (`clearLanguage`, the 30-letter rule, measured against the
+    reading voice's language) in one of `DOWNLOAD_HINT_LANGUAGES` (es fr de it
+    pt nl) and no alias (cloud or voiceless included) or installed voice
+    speaks it; it never changes who speaks, and is null for Nobody, an empty
+    alias and the grace any-language voice. `clearLanguage` keeps its last
+    answer, so the hint's question is usually free. Posted only when the
+    voice spoke something (not unread text), last in `decide` (any other due
+    notice takes its place; "is speaking for" within its six hours doesn't).
+    Silent, own id (`HINT_ID` = 334), own six hours across languages
+    (`files/download-hint-notice-at.txt`, mirrors #295's limiter, written
+    before posting). Not when: the language is in
+    `SettingsRepository.downloadHintMuted` (DataStore
+    `download_hint_muted_languages`; unreadable settings = not posted), the
+    engine or its pack is downloading, unpacking or on disk
+    (`EngineInstaller` state), this flavour's catalog has no engine for it
+    (`offerFor`, shared with #295's offer), or engine-missing offers it. Tap:
+    `openEnginesTap` on that engine. Button "Don't remind me for <language>"
+    → `DownloadHintReceiver` (Hilt, not exported, `goAsync`) via
+    `hintMuteRequested`, which takes the notice down; an engine install takes
+    it down too (`cancelOfferOf`). One log line per post or suppression
+    (info once per language and reason in a row, then debug: a screen reader
+    repeats it per utterance), never the text. A suppressed hint asks only
+    its own file, the catalog, the settings and the installer, before any
+    binder call; `resolveSpeaker` guards `downloadHint` so it never costs
+    speech. Strings signed off, all 8 locales
+    (`strings_download_hint.xml`).
   - **"Screen reader on"** = `ScreenReaderGrace.screenReaderOn` (touch
     exploration, or an enabled `FEEDBACK_SPOKEN` accessibility service),
     the grace period's own test.

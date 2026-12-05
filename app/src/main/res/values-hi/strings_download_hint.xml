@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_hint_title">लगता है आप %1$s पढ़ रहे हैं</string>
+    <string name="download_hint_text">आप %1$s आवाज़ें डाउनलोड कर सकते हैं (%2$s)। देखने के लिए टैप करें।</string>
+    <string name="download_hint_mute">%1$s के लिए याद न दिलाएं</string>
+</resources>
