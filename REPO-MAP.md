@@ -3489,8 +3489,15 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   cloud stand-in, as `paramsOf` does for any request) with `text` = the line;
   `MarmaladeTtsService.speak(isLine = true)` speaks it with no notices of its
   own (the request's #295 notice still posts, rate limit as ever) through
-  `NeverAnError`: a failure ends start + done, never `error()`. A cloud voice
-  gets only the line. Partly readable text, letterless text and every other
+  `NeverAnError`: a failure ends start + done, never `error()`, its start-up
+  throwing too (review L1). A cloud voice gets only the line. A line played
+  to its end is kept in memory (`LineAudio`, the last 8, by voice, speed,
+  effect, pause and text) and replayed from there (review N1: every
+  unreadable item a swipe reaches says it, a render or a provider request
+  each time). **Select to Speak** declares spoken feedback and ships in
+  TalkBack's package (6a, `dumpsys accessibility`) but can't explore by
+  touch: on alone it gets no line (quiet with the notice); with TalkBack on,
+  their requests share a package and get TalkBack's line. Partly readable text, letterless text and every other
   caller are unchanged. Logs: `speaker: no-voice line for TalkBack (text=hi) →
   en alias=… voice=… speed=…`, or `→ nobody can say it`.
 - A cloud alias's failure: `SynthParams.ifCloudFails` (asked only then) speaks

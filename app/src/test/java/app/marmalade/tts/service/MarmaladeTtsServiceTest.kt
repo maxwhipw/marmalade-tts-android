@@ -3641,19 +3641,26 @@ class MarmaladeTtsServiceTest {
         assertEquals(emptyList<String>(), shade())
     }
 
-    /** A cloud primary of the phone's language: the provider gets only the line, never the text; failing, its fallback says it. */
+    /** A cloud primary of the phone's language: the provider gets only the line, never the text; failing, its fallback says it; its own line is kept. */
     @Test
     fun noVoiceLine_aCloudPrimarySaysOnlyTheLine_andFailingItsFallbackDoes() {
         val cloud = installCloudPrimaryWithPocketFallback()
-        cloud.nextPcm = ShortArray(1024) { 1 }
-        assertSpokeWithoutError(speak(fromScreenReader(devanagari)))
-        assertEquals(listOf(line), cloud.texts)
-
         cloud.synthesizeException = java.io.IOException("offline")
         fakeEngine.nextPcm = ShortArray(1024) { 1 }
         assertSpokeWithoutError(speak(fromScreenReader(devanagari)))
         assertEquals(line, fakeEngine.calls.single().first)
+        assertEquals(listOf(line), cloud.texts)
+
+        // The stand-in's line isn't kept as the cloud voice's: the next one asks the provider again.
+        cloud.synthesizeException = null
+        cloud.nextPcm = ShortArray(1024) { 1 }
+        assertSpokeWithoutError(speak(fromScreenReader(devanagari)))
         assertEquals(listOf(line, line), cloud.texts)
+
+        // Its own line is (review N1): played again without a request.
+        assertSpokeWithoutError(speak(fromScreenReader(devanagari)))
+        assertEquals(listOf(line, line), cloud.texts)
+        assertEquals(1, fakeEngine.calls.size)
     }
 
     /** The line's voice failing with nobody to stand in: still no error to the screen reader. */
@@ -3665,6 +3672,32 @@ class MarmaladeTtsServiceTest {
         assertTrue(callback.events.first() is FakeSynthesisCallback.Event.Start)
         assertEquals(FakeSynthesisCallback.Event.Done, callback.events.last())
         assertTrue(callback.events.none { it is FakeSynthesisCallback.Event.Error })
+    }
+
+    /** Review N1: the same line again is played from memory, not rendered (or sent to a provider) again. */
+    @Test
+    fun noVoiceLine_theSameLineAgainIsPlayedFromMemory() {
+        installPocketPrimary()
+        fakeEngine.nextPcm = ShortArray(4096) { (it % 100).toShort() }
+        val first = speak(fromScreenReader(devanagari))
+        val second = speak(fromScreenReader(devanagari))
+        assertEquals(1, fakeEngine.calls.size)
+        assertSpokeWithoutError(second)
+        assertEquals(audioBytes(first), audioBytes(second))
+    }
+
+    /** Review L1: the line's start-up failing (a DataStore read) closes quietly, never an error to the screen reader. */
+    @Test
+    fun noVoiceLine_aStartUpFailureIsNoError() {
+        val cloud = installCloudVoices("bf_alice")
+        installRoutes(alias("sky", cloudAlice.id), primary = alias("narrator", kathleen))
+        cloud.nextPcm = ShortArray(1024) { 1 }
+        fakeSettings.rulesFail = true
+        val callback = speak(fromScreenReader("das Wetter ist heute sehr schön und wir gehen mit den Kindern in den großen Park", caller = CALLER))
+        assertTrue(callback.events.first() is FakeSynthesisCallback.Event.Start)
+        assertEquals(FakeSynthesisCallback.Event.Done, callback.events.last())
+        assertTrue(callback.events.none { it is FakeSynthesisCallback.Event.Error })
+        assertEquals(0, cloud.calls)
     }
 
     /**

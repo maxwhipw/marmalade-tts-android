@@ -769,14 +769,35 @@ class MarmaladeTtsService : TextToSpeechService() {
             Log.i(TAG, "speaker: no-voice line for $label → nobody can say it")
             return false
         }
-        speak(request, line.text!!, line, NeverAnError(clientCallback), isLine = true)
+        val quiet = NeverAnError(clientCallback)
+        val key = LineAudio.Key(line.voiceId, line.speed, line.effectBlocks, line.sentencePauseMs, line.text!!)
+        // Said before in this process: its audio again, no render or provider request (review N1).
+        lineAudio[key]?.let { audio ->
+            Log.i(TAG, "speaker: no-voice line for $label → the same line again, from memory")
+            audio.replay(quiet)
+            return true
+        }
+        val recorded = LineAudio.Recorder(quiet)
+        val whole = try {
+            speak(request, line.text, line, recorded, isLine = true)
+        } catch (e: Exception) {
+            // Its start-up (a Room or DataStore read) failing is no error to the screen reader either (review L1).
+            Log.w(TAG, "speaker: no-voice line failed to start, closing it quietly", e)
+            quiet.error()
+            false
+        }
+        if (whole && !stopRequested) recorded.audio()?.let { lineAudio[key] = it }
         return true
     }
+
+    /** The no-voice lines said in this process, by voice, settings and text (review N1). */
+    private val lineAudio = LineAudio.Cache()
 
     /**
      * [rawText] spoken by [params]'s voice: the request's text, or #327's line
      * ([isLine]: its notices are the request's, posted by the caller, and the
-     * line has no line of its own).
+     * line has no line of its own). True when that voice spoke all of it: no
+     * stop, failure or stand-in.
      */
     private fun speak(
         request: SynthesisRequest,
@@ -784,7 +805,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         params: SynthParams,
         clientCallback: SynthesisCallback,
         isLine: Boolean = false,
-    ) {
+    ): Boolean {
         val voiceId = params.voiceId
         val engineName = engineNameFor(voiceId)
         val activeSampleRate = sampleRateFor(voiceId, engineName)
@@ -796,7 +817,7 @@ class MarmaladeTtsService : TextToSpeechService() {
             // Open + close so the system isn't left waiting on us.
             callback.start(activeSampleRate, AudioFormat.ENCODING_PCM_16BIT, 1)
             callback.done()
-            return
+            return false
         }
         // The text this voice gets, before the notices: a stand-in that finds
         // nothing it can read didn't speak for anyone (#295).
@@ -809,7 +830,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         // replaces engine-missing for this request, and one the primary
         // spoke for gets the silent one.
         if (!isLine) speechNotices(params.emptyAlias, voiceInstalled, params.fellBack.takeIf { prepared.text.isNotBlank() }, prepared.unread)
-        if (sayLine) return
+        if (sayLine) return false
         val engineMissingMayPost = !isLine && SpeechNotices.engineMissingMayPost(params.emptyAlias, voiceInstalled)
         if (!voiceInstalled) {
             // No voice yet (the APK carries none, #112): the framework's code
@@ -821,7 +842,7 @@ class MarmaladeTtsService : TextToSpeechService() {
             if (!isLine) engineMissing(request.language)
             callback.error(TextToSpeech.ERROR_NOT_INSTALLED_YET)
             callback.done()
-            return
+            return false
         }
 
         // Info, so release builds keep it: the release gate checks that each
@@ -845,7 +866,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         if (startResult != TextToSpeech.SUCCESS) {
             Log.w(TAG, "callback.start() returned $startResult — aborting")
             callback.error()
-            return
+            return false
         }
 
         audioDelivered = false
@@ -890,6 +911,7 @@ class MarmaladeTtsService : TextToSpeechService() {
                     synthJob = null
                 }
             }
+            return true
         } catch (e: CancellationException) {
             // onStop() fired mid-synthesis. Not an error — close the
             // callback cleanly; the framework discards anything after stop.
@@ -922,7 +944,7 @@ class MarmaladeTtsService : TextToSpeechService() {
                 // Not one that was stopped, or read nothing, before a sound.
                 val spoke = audioDelivered && !NetworkState.looksOffline(this, e)
                 if (!isLine) speechNotices(null, voiceInstalled, speaker.fellBack.takeIf { spoke }, prepared.unread)
-                return
+                return false
             }
             Log.e(TAG, "Synthesis failed", e)
             // A voice whose engine isn't installed (an alias or a client's saved voice, #269).
@@ -931,6 +953,7 @@ class MarmaladeTtsService : TextToSpeechService() {
             }
             callback.error()
         }
+        return false
     }
 
     /** [SpeechNotices.onSpeechAttempt]; a notice is optional, so its failure (a binder call) never costs the speech. */

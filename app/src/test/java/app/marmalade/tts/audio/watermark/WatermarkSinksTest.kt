@@ -32,8 +32,10 @@ class WatermarkSinksTest {
             filesUsing(Regex("""AudioTrack\.Builder\(|AudioTrack\(""")),
         )
         assertEquals(
-            // StartAtFirstAudio (#319) and NeverAnError (#327) only pass on what streamPcm hands them.
+            // StartAtFirstAudio (#319) and NeverAnError (#327) only pass on what streamPcm hands them;
+            // LineAudio (#327) plays again what passed through them.
             listOf(
+                "app/marmalade/tts/service/LineAudio.kt",
                 "app/marmalade/tts/service/MarmaladeTtsService.kt",
                 "app/marmalade/tts/service/NeverAnError.kt",
                 "app/marmalade/tts/service/StartAtFirstAudio.kt",
