@@ -84,7 +84,8 @@ the true peak under −1 dBTP.
 
 **Changing the level:** `TARGET_LUFS` in `gains.py` is the one place it is set (Max picks it by ear, #285), or
 `run.sh --target <LUFS>` for one run; the generated Kotlin's header says which target it was solved at. A new
-target needs a new solve (no renders): `run.sh --steps gains [--target T]`.
+target needs a new solve (no renders): `run.sh --steps gains [--target T]`, then the audition samples' gains
+(`scripts/voice-samples/render.py level`, #330; `VoiceSamplesTest` fails until then).
 
 Before #285 the gain brought each render to −14 LUFS *before* the limiter (#233), so the limiter took 0–4 LU
 off some voices and the output spread 2.7 LU across the offered pairs (median −15.3). Solved after it, the
