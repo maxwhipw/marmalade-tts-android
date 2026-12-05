@@ -1108,7 +1108,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
 - **Consent trail** (#276, Max 2026-11-27: data-curator curates the voices;
   the app makes no consent or clearance judgment): what ships is exactly
   the `ship` rows of data-curator's release list (config.json's
-  `release_list`, `research/release-1.4.0-voices.tsv`, read at its HEAD) that
+  `release_list`, `research/release-2.0.0-voices.tsv`, read at its HEAD) that
   the app carries. `sync_library.py` stops on a shipped (not withheld)
   library or kept voice without a ready manifest and a `ship` row, and
   writes each one's `record` as `VoiceLibraryData.consentRecords`;

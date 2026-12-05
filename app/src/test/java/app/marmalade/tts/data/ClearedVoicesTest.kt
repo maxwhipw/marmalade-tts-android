@@ -22,7 +22,7 @@ import java.nio.file.Files
  * #276 (Max, 2026-11-27): his native-voices-lab clone ratings are rulings, so a voice whose clone he rated "no"
  * is withheld too, but for three he cleared afterwards: Kathleen (rated on an older clip; she ships on ref8) and
  * Kurage and Ei (rated on the stock Japanese engine; cleared on the fine-tune 2.0.0 ships). What ships is
- * exactly data-curator's 2.0.0 release list's `ship` rows that the app carries (research/release-1.4.0-voices.tsv,
+ * exactly data-curator's 2.0.0 release list's `ship` rows that the app carries (research/release-2.0.0-voices.tsv,
  * cdd0cc3).
  *
  * #283 (Max, 2026-11-29, data-curator 23d7164): his seven English shortlist picks ship in 2.0.0 too, so English
@@ -108,7 +108,7 @@ class ClearedVoicesTest {
 
     @Test
     fun `each language offers exactly data-curator's 2_0_0 voices`() {
-        // research/release-1.4.0-voices.tsv's `ship` rows the app carries, per engine, in the engine's order.
+        // research/release-2.0.0-voices.tsv's `ship` rows the app carries, per engine, in the engine's order.
         fun keys(engine: String) = SharedVoices.forEngine(engine).map { it.key }
         assertEquals(
             listOf("alba", "kathleen", "ramone") + SEVEN_ENGLISH,

@@ -338,7 +338,7 @@
     "vladas": "pending-max at data-curator: out of the build until Max clears it (#274; why: config.json's held)"
   },
   "attribution_table": "research/apk-source-clip-redistribution-2026-11.md",
-  "release_list": "research/release-1.4.0-voices.tsv",
+  "release_list": "research/release-2.0.0-voices.tsv",
   "_consent_exceptions_note": "consent_exceptions (#276): key -> the consent trail in words, for a shipped voice data-curator has no record of. Gaijin's goes here when it lands in the app, under its app key: \"Max's own recording (Max is the speaker)\", until data-curator's private record lands.",
   "consent_exceptions": {}
 }
