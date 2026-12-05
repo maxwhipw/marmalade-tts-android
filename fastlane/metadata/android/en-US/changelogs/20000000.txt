@@ -1,0 +1,6 @@
+Marmalade TTS 2.0.0, a major update.
+- Pocket TTS now speaks English, German, French, Spanish, Portuguese, Italian, Dutch and Japanese, each with voices recorded in that language.
+- Kokoro and Kitten are gone: every voice now comes from a speaker who agreed to speech synthesis. After updating, download the new engine in the app.
+- Each language has its own primary alias.
+- Hindi and Chinese are held back for now.
+- Speech made on the phone carries a watermark meant to be inaudible.
