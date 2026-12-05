@@ -126,9 +126,11 @@ class MarmaladeKeepaliveService : Service() {
             stopWaited = pendingStarts.foregrounded()
         }
         if (stopWaited) {
-            // A stop came while this start was on its way (see [stop]).
+            // A stop came while this start was on its way (see [stop]). By this
+            // start's id: a newer start sent meanwhile keeps the service, as it
+            // must still reach its startForeground (R3 review L1).
             Log.d(TAG, "Stop requested during start — stopping now")
-            stopSelf()
+            stopSelfResult(startId)
             return START_NOT_STICKY
         }
         persistent = newPersistent
