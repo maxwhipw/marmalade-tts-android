@@ -2,6 +2,7 @@ package app.marmalade.tts.service
 
 import android.os.SystemClock
 import android.media.AudioFormat
+import android.os.Looper
 import android.speech.tts.SynthesisCallback
 import android.speech.tts.SynthesisRequest
 import android.speech.tts.TextToSpeech
@@ -318,6 +319,7 @@ class MarmaladeTtsService : TextToSpeechService() {
             }
         }
         followPrimaries()
+        followCloudKeys()
         // Which download each engine on disk came from, once per start: the
         // release gate reads these lines to refuse timing an outdated bundle (#51).
         serviceScope.launch {
@@ -388,7 +390,8 @@ class MarmaladeTtsService : TextToSpeechService() {
                     else TtsLocales.iso3TripleFor(voice.languageCode)
                 }
                 // A cloud primary's language no on-device voice speaks (#328).
-                ?: TtsLocales.toIso2Language(lang)?.takeIf { it in cloudPrimaryLanguages() }?.let(TtsLocales::iso3TripleFor)
+                ?: TtsLocales.toIso2Language(lang)?.takeIf { l -> cloudLanguageVoices().any { it.languageCode == l } }
+                    ?.let(TtsLocales::iso3TripleFor)
                 ?: DEFAULT_LANGUAGE
             warmUpEngine(lang, country)
         }
@@ -396,34 +399,58 @@ class MarmaladeTtsService : TextToSpeechService() {
     }
 
     /**
-     * [TtsLocales.availability] of the installed voices' languages; for a
-     * language they don't speak, the languages cloud aliases are primary for
-     * too (#328). Read only then: Android calls this from `onCreate` on the
-     * main thread, before the primaries are followed.
+     * [TtsLocales.availability] of the installed voices' languages; a language
+     * they don't speak is available when a cloud alias is its primary
+     * ([cloudLanguageVoices], #328): only that language, never English by
+     * itself (review L2).
      */
     private fun availability(lang: String?, country: String?): Int {
-        val installed = installedVoices().flatMap(ScreenReaderGrace::languagesOf)
-        val result = TtsLocales.availability(lang, country, installed)
+        val result = TtsLocales.availability(lang, country, installedVoices().flatMap(ScreenReaderGrace::languagesOf))
         if (result != TextToSpeech.LANG_NOT_SUPPORTED && result != TextToSpeech.LANG_MISSING_DATA) return result
-        val cloud = cloudPrimaryLanguages().takeIf { it.isNotEmpty() } ?: return result
-        return TtsLocales.availability(lang, country, installed + cloud)
+        val language = TtsLocales.toIso2Language(lang) ?: return result
+        return if (cloudLanguageVoices().any { it.languageCode == language }) TextToSpeech.LANG_AVAILABLE else result
     }
 
     /**
-     * The languages a cloud alias is primary for: it reads their text, so they
-     * are available (#328, Max 2026-12-04: a cloud provider the user set up
-     * "should be factored into the mix"). A cloud voice is listed in its
-     * catalog's language (OpenAI's as en-US), not in the one its alias speaks.
-     * Not every language a provider could speak: with no alias of it, nothing
-     * reads that text (#325), and whether it counts is asked of Max.
+     * A voice for each language a cloud alias is primary for whose own voice
+     * is listed under another language (#328, Max 2026-12-04: a cloud provider
+     * the user set up "should be factored into the mix"): OpenAI's voices are
+     * all en-US. Named [CloudLanguageVoices.name] and listed in that
+     * language, so [onGetVoices] offers it, [onGetDefaultVoiceNameFor] names it
+     * and Android stamps a client's requests with the language it asked for
+     * (review M1). Only aliases whose provider has a key (review L2). Not every
+     * language a provider could speak: with no alias of it, nothing reads that
+     * text (#325), and whether it counts is asked of Max.
+     *
+     * From the service's snapshots of the primaries and the keys; before they
+     * arrive, read here only off the main thread (review L3: Android calls
+     * [onLoadLanguage] from `onCreate` there), else none. A failed read is none.
      */
-    private fun cloudPrimaryLanguages(): Set<String> = runCatching {
-        runBlocking { primaryAliases.of(storedPrimaries()) }.byLanguage.filterValues(PrimaryAliases::isCloud).keys
+    private fun cloudLanguageVoices(): List<VoiceMeta> = runCatching {
+        val mayBlock = Looper.myLooper() != Looper.getMainLooper()
+        val stored = primariesSnapshot ?: (if (mayBlock) runBlocking { storedPrimaries() } else null) ?: return emptyList()
+        val keys = cloudKeysSnapshot ?: (if (mayBlock) keysWithValues(runBlocking { settings.cloudApiKeysNow() }) else null)
+            ?: return emptyList()
+        if (keys.isEmpty()) return emptyList()
+        val primaries = runBlocking { primaryAliases.of(stored) }
+        val listed = installedVoices()
+        primaries.byLanguage.mapNotNull { (language, alias) ->
+            val provider = CloudApiVoiceCatalog.parseVoiceId(alias.voiceId)?.providerId ?: return@mapNotNull null
+            val row = listed.firstOrNull { it.id == alias.voiceId }
+            when {
+                provider !in keys || row == null || TtsLocales.toIso2Language(language) == null -> null
+                // Its own voice is listed in the language already.
+                TtsLocales.toIso2Language(row.languageCode) == language -> null
+                else -> row.copy(id = CloudLanguageVoices.name(row.id, language), displayName = "${row.displayName} ($language)", languageCode = language)
+            }
+        }
     }.getOrElse {
         // While the primaries can't be read (a failing update, REPO-MAP), no cloud language counts.
         Log.w(TAG, "couldn't read the cloud primaries' languages", it)
-        emptySet()
+        emptyList()
     }
+
+    private fun keysWithValues(keys: Map<String, String>): Set<String> = keys.filterValues(String::isNotBlank).keys
 
     /**
      * Speech, or a language load, failed for want of [language]'s Pocket
@@ -550,7 +577,7 @@ class MarmaladeTtsService : TextToSpeechService() {
      * Widened to public for MarmaladeTtsServiceTest.
      */
     public override fun onGetVoices(): MutableList<Voice> =
-        installedVoices().map { meta ->
+        (installedVoices() + cloudLanguageVoices()).map { meta ->
             val network = meta.engine == CloudApiVoiceCatalog.ENGINE
             Voice(
                 meta.id,
@@ -577,6 +604,10 @@ class MarmaladeTtsService : TextToSpeechService() {
      */
     override fun onLoadVoice(voiceName: String?): Int {
         if (voiceName.isNullOrEmpty()) return TextToSpeech.ERROR
+        // A cloud primary's voice for its language (#328): while it is listed.
+        if (CloudLanguageVoices.isOne(voiceName)) {
+            return if (cloudLanguageVoices().any { it.id == voiceName }) TextToSpeech.SUCCESS else TextToSpeech.ERROR
+        }
         if (emptyVoiceOf(voiceName, filesDir) != null) return TextToSpeech.ERROR
         val live = liveVoiceName(voiceName)
         // Cache-first: every voice the catalog ships gets seeded into
@@ -622,7 +653,8 @@ class MarmaladeTtsService : TextToSpeechService() {
         country: String?,
         variant: String?,
     ): String = defaultVoiceNameFor(lang, country, variant).also { name ->
-        if (name.startsWith(CloudApiVoiceCatalog.ENGINE + ":") && cloudDefaults.add(name)) {
+        // A cloud primary's language voice needs no record: a request naming one is never a pick (resolveSpeaker).
+        if (name.startsWith(CloudApiVoiceCatalog.ENGINE + ":") && !CloudLanguageVoices.isOne(name) && cloudDefaults.add(name)) {
             // Written before the client can stamp it into a request.
             runCatching { runBlocking { settings.addCloudDefaultVoice(name) } }
                 .onFailure { Log.w(TAG, "couldn't keep the cloud default $name", it) }
@@ -649,6 +681,12 @@ class MarmaladeTtsService : TextToSpeechService() {
         val listedRight = primary != null && (!PrimaryAliases.isCloud(primary) || TtsLocales.toIso2Language(listedAs) == language)
         if (primary != null && primaryAliases.languageOf(primary) == language && listedRight) {
             named(primary)?.let { return it }
+        }
+        // A cloud primary listed under another language: its voice for this one,
+        // so the client's requests keep the language it asked for (#328 review M1).
+        if (primary != null && PrimaryAliases.isCloud(primary) && !listedRight) {
+            cloudLanguageVoices().firstOrNull { it.languageCode == language && CloudLanguageVoices.parse(it.id)?.first == primary.voiceId }
+                ?.let { return it.id }
         }
         // Never a cloud voice but the language's primary's (#325 review H1):
         // Android stamps the answer into the client's requests, and a cloud
@@ -1199,7 +1237,10 @@ class MarmaladeTtsService : TextToSpeechService() {
         val ask = SpeechAsk(
             text = request.charSequenceText?.toString().orEmpty(),
             appAlias = route?.let { r -> primaries.ordered.firstOrNull { it.id == r.aliasId } },
-            voiceName = request.voiceName?.takeIf { it.isNotBlank() }?.let(::liveVoiceName)?.takeIf { isKnownVoice(it) },
+            // A cloud primary's language voice (#328) is our default for its language, never a pick:
+            // the request's language, which Android took from it, decides.
+            voiceName = request.voiceName?.takeIf { it.isNotBlank() && !CloudLanguageVoices.isOne(it) }
+                ?.let(::liveVoiceName)?.takeIf { isKnownVoice(it) },
             language = request.language,
             country = request.country,
         )
@@ -1248,6 +1289,18 @@ class MarmaladeTtsService : TextToSpeechService() {
 
     @Volatile
     private var following: Job? = null
+
+    /** The providers with a key, kept like [primariesSnapshot] ([cloudLanguageVoices]); null before the first emission. */
+    @Volatile
+    private var cloudKeysSnapshot: Set<String>? = null
+
+    /** Keep [cloudKeysSnapshot] current while the service lives; a failure drops it. */
+    internal fun followCloudKeys(): Job = serviceScope.launch {
+        settings.cloudApiKeys
+            .catch { Log.w(TAG, "following the cloud keys failed", it) }
+            .onCompletion { cloudKeysSnapshot = null }
+            .collect { cloudKeysSnapshot = keysWithValues(it) }
+    }
 
     /** Keep [primariesSnapshot] current while the service lives; a failure drops it, so nothing old is kept. */
     internal fun followPrimaries(): Job = serviceScope.launch {

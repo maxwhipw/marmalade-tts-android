@@ -3488,6 +3488,26 @@ class MarmaladeTtsServiceTest {
 
     // -- #328: a cloud alias's language counts as available -------------------------
 
+    /** [block] on another thread than the test's, which Robolectric runs as the main one. */
+    private fun <T> offMain(block: () -> T): T {
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            return executor.submit(java.util.concurrent.Callable(block)).get()
+        } finally {
+            executor.shutdown()
+        }
+    }
+
+    /** A cloud alias on Alice (listed en-GB) set to [language] and made its primary; [others] beside it. */
+    private fun installCloudPrimaryOf(language: String, key: Boolean = true, others: Map<String, app.marmalade.tts.data.db.VoiceAlias> = emptyMap()): FakeCloudEngine {
+        val cloud = installCloudVoices("bf_alice")
+        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = cloudAlice.id, phonemizationLanguage = language, others = others.values.toList())
+        fakeSettings.setPrimaries(mapOf(language to "id-test") + others.mapValues { it.value.id })
+        if (key) fakeSettings.keys.value = mapOf("venice" to "made-up-key")
+        cloud.nextPcm = ShortArray(1024) { 1 }
+        return cloud
+    }
+
     /**
      * Max 2026-12-04 (#328): a cloud provider the user set up "should be
      * factored into the mix". A cloud alias that is Hindi's primary makes
@@ -3496,18 +3516,70 @@ class MarmaladeTtsServiceTest {
      */
     @Test
     fun cloudPrimaryLanguage_isAvailable_loaded_andReported() {
-        installCloudVoices("bf_alice")
-        val alloy = "${CloudApiVoiceCatalog.ENGINE}:openai:gpt-4o-mini-tts:alloy"
-        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = alloy, phonemizationLanguage = "hi")
-        fakeSettings.setPrimaries(mapOf("hi" to "id-test"))
-        assertEquals(TextToSpeech.LANG_AVAILABLE, service.onIsLanguageAvailable("hin", "IND", ""))
-        assertEquals(TextToSpeech.LANG_AVAILABLE, service.onLoadLanguage("hin", "IND", ""))
-        assertEquals("hin", service.onGetLanguage()[0])
-        // A language the provider could speak, with no alias of it: not counted.
-        assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("jpn", "JPN", ""))
+        installCloudPrimaryOf("hi")
+        offMain {
+            assertEquals(TextToSpeech.LANG_AVAILABLE, service.onIsLanguageAvailable("hin", "IND", ""))
+            assertEquals(TextToSpeech.LANG_AVAILABLE, service.onLoadLanguage("hin", "IND", ""))
+            assertEquals("hin", service.onGetLanguage()[0])
+            // A language the provider could speak, with no alias of it: not counted.
+            assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("jpn", "JPN", ""))
+        }
         // No longer a primary: Hindi isn't available.
         fakeSettings.setPrimaries(emptyMap())
-        assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("hin", "IND", ""))
+        offMain { assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("hin", "IND", "")) }
+    }
+
+    /**
+     * #328 review M1: Android stamps a client's requests with the locale of
+     * the voice the default names. A German cloud primary on a voice listed
+     * en-GB gets a voice of its own for German, named German's default, so
+     * after setLanguage(GERMAN) short German text ("Guten Tag": no 30 letters
+     * of evidence) still reaches it, as the language the app asked for (row
+     * 3), with an on-device English primary beside it.
+     */
+    @Test
+    fun cloudPrimaryLanguage_keepsTheAskedLanguageThroughSetLanguage() {
+        val narrator = alias("narrator", kathleen)
+        val cloud = installCloudPrimaryOf("de", others = mapOf("en" to narrator))
+        val name = "${cloudAlice.id}@de"
+        offMain {
+            assertEquals(TextToSpeech.LANG_AVAILABLE, service.onIsLanguageAvailable("deu", "", ""))
+            assertEquals(name, service.onGetDefaultVoiceNameFor("deu", "", ""))
+            val voice = service.onGetVoices().single { it.name == name }
+            assertEquals("de", voice.locale.language)
+            assertTrue(voice.isNetworkConnectionRequired)
+            assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(name))
+            // Not an on-device voice, and no German one is offered.
+            assertTrue(service.onGetVoices().none { it.locale.language == "de" && it.name != name })
+        }
+        // It's never kept as a cloud default (a pick it can't be).
+        assertTrue(fakeSettings.cloudDefaults.value.none { it.contains('@') })
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        val request = newRequestWithVoice("Guten Tag", name).also { setLanguage(it, "deu", "") }
+        assertTrue(audioBytes(speak(request)) > 0)
+        assertEquals(1, cloud.calls)
+        assertTrue(fakeEngine.calls.isEmpty())
+    }
+
+    /** #328 review L2: a cloud primary whose provider has no key makes nothing available. */
+    @Test
+    fun cloudPrimaryLanguage_withoutItsProvidersKey_isNotAvailable() {
+        installCloudPrimaryOf("de", key = false)
+        offMain {
+            assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("deu", "", ""))
+            assertTrue(service.onGetVoices().none { it.name.contains('@') })
+        }
+        // A key for another provider doesn't count either.
+        fakeSettings.keys.value = mapOf("openai" to "made-up-key")
+        offMain { assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("deu", "", "")) }
+    }
+
+    /** #328 review L3: on the main thread (onCreate's onLoadLanguage), before the snapshots arrive, nothing is read. */
+    @Test
+    fun cloudPrimaryLanguage_isNotReadOnTheMainThreadBeforeTheSnapshot() {
+        installCloudPrimaryOf("de")
+        assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("deu", "", ""))
+        offMain { assertEquals(TextToSpeech.LANG_AVAILABLE, service.onIsLanguageAvailable("deu", "", "")) }
     }
 
     // -- #327: a screen reader whose text nothing reads hears a line ------------------
@@ -3965,11 +4037,22 @@ internal class FakePreprocessSettings(
 
     /** An engine's own rule set, where a test gives one; every other engine gets [rules]. */
     val rulesByEngine = HashMap<String, Set<String>>()
-    override fun enabledRules(engineName: String): Flow<Set<String>> =
-        rulesByEngine[engineName]?.let { MutableStateFlow(it) } ?: rules
+    override fun enabledRules(engineName: String): Flow<Set<String>> {
+        if (rulesFail) throw java.io.IOException("rules unreadable")
+        return rulesByEngine[engineName]?.let { MutableStateFlow(it) } ?: rules
+    }
     override suspend fun setEnabledRules(engineName: String, rules: Set<String>) {
         this.rules.value = rules
     }
+
+    /** The cloud providers' keys, in memory. */
+    val keys = MutableStateFlow(emptyMap<String, String>())
+    override val cloudApiKeys: Flow<Map<String, String>> = keys
+    override suspend fun cloudApiKeysNow(): Map<String, String> = keys.value
+    override fun anyCloudApiKeyStored(): Boolean = keys.value.isNotEmpty()
+
+    /** Rule reads throw while set: a DataStore failure. */
+    var rulesFail = false
 
     /** The cloud default names on "disk" (#325 review N1). */
     val cloudDefaults = MutableStateFlow(emptySet<String>())

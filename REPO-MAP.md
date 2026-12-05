@@ -3275,15 +3275,26 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     `VoiceForLanguage.installedVoiceFor`); a cloud voice answers only for a
     language no on-device voice speaks. Whether other apps may pick or be
     offered cloud voices at all is #122.
-  - **A cloud primary's language is available** (#328, Max 2026-12-04):
-    `onIsLanguageAvailable` counts the installed voices' languages, and for a
-    language they don't speak also `cloudPrimaryLanguages()` (the languages a
-    cloud alias is primary for; a cloud voice is listed in its catalog
-    language, OpenAI's as en-US), and `onLoadLanguage` then reports that
-    language. Read only then: the framework calls it from `onCreate` on the
-    main thread, before the primaries are followed; a failed read counts as
-    none. Not every language a provider
-    could speak with no alias of it: asked of Max.
+  - **A cloud primary's language is available** (#328, Max 2026-12-04;
+    `service/CloudLanguageVoices.kt`, `cloudLanguageVoices()`). A cloud voice
+    is listed in its catalog language (OpenAI's all en-US), and Android stamps
+    a client's requests with the locale of the voice the default names, so a
+    German cloud primary's own voice would turn a `setLanguage(GERMAN)`
+    client's requests English and short German text would miss the alias
+    (review M1). So for each cloud primary whose provider has a key and whose
+    voice is listed under another language, the service lists a voice
+    `<voiceId>@<language>` in that language (`onGetVoices`, network;
+    `onLoadVoice` accepts it while listed), `onGetDefaultVoiceNameFor` names
+    it for that language, `onIsLanguageAvailable` counts only that language
+    (never English by itself, review L2), and `onLoadLanguage` reports it.
+    A request naming one is our echo, never a pick: `resolveSpeaker` drops
+    the name and the request's language, which Android took from that voice,
+    decides (row 3). Not recorded in `cloud_default_voices`. Not every
+    language a provider could speak with no alias of it: asked of Max.
+    Read from the service's snapshots of the primaries and the keys
+    (`followCloudKeys`); before they arrive, read only off the main thread
+    (`onLoadLanguage` runs in `onCreate` there, review L3), else none; a
+    failed read is none.
   - **Country matches** (`TtsLocales.availability`): a language/region is
     `LANG_COUNTRY_AVAILABLE` when an installed voice carries that region;
     English with any voice installed is at least `LANG_AVAILABLE`, and en-US
