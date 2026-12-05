@@ -252,8 +252,8 @@ open class VitsDirectEngine @Inject constructor(
     ): kotlinx.coroutines.flow.Flow<SynthAudio> = kotlinx.coroutines.flow.channelFlow {
         val voice = voiceFrom(voiceId)
         val packId = voice.packId
-        val pack = ensureLoadedSuspending(packId)
-        val sid = sidFor(pack, voice)
+        var pack = ensureLoadedSuspending(packId)
+        var sid = sidFor(pack, voice)
         // phonemizationLanguage is a no-op here: a grapheme or pinyin pack
         // has no G2P whose language could be overridden (pinyin is Mandarin
         // only), and the ids are the model's own table. Left unread rather
@@ -291,7 +291,16 @@ open class VitsDirectEngine @Inject constructor(
             if (chunk.isBlank()) continue
             val startNs = System.nanoTime()
             // Infer under the synth lock: an ORT session is not reentrant.
-            val audio = synthLock.withLock { renderChunk(pack, chunk, sid) }
+            val audio = synthLock.withLock {
+                // Released since the last chunk (a pack update or reinstall, B L11):
+                // its session is closed, so load the pack again and go on with it.
+                if (loaded[packId] !== pack) {
+                    pack = ensureLoadedSuspending(packId)
+                    sid = sidFor(pack, voice)
+                    Log.i(TAG, "pack $packId released mid-read: loaded again, continuing")
+                }
+                renderChunk(pack, chunk, sid)
+            }
             if (audio.pcm.isEmpty()) continue
             val inferMs = (System.nanoTime() - startNs) / 1_000_000
             val audioMs = audio.pcm.size * 1000L / audio.sampleRate

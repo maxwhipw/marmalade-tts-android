@@ -13,6 +13,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -78,9 +79,10 @@ class AutoUpdatesTest {
         free: Boolean,
         installScope: CoroutineScope = backgroundScope,
         visibility: AppVisibility = AppVisibility.ALWAYS_VISIBLE,
+        inUse: (String) -> Boolean = { false },
     ): Run {
         val run = Run(installer, on, free)
-        val updates = AutoUpdates(installer, run.enabled, run.unmetered, installScope, visibility)
+        val updates = AutoUpdates(installer, run.enabled, run.unmetered, installScope, visibility, inUse = inUse)
         backgroundScope.launch { updates.run() }
         runCurrent()
         return run
@@ -188,6 +190,81 @@ class AutoUpdatesTest {
         run.unmetered.value = false
         runCurrent()
         run.unmetered.value = true
+        runCurrent()
+        assertEquals(listOf(pocket, pocket), installer.installs)
+    }
+
+    /** Fa L25: it waited for the network to drop and come back, which may not happen for days. */
+    @Test
+    fun `a cut-off download goes again later while the phone stays on Wi-Fi`() = runTest {
+        val installer = FakeInstaller(mutableMapOf(pocket to outdated))
+        installer.gate.complete(Result.failure(InstallInterruptedException()))
+        start(installer, on = true, free = true)
+        installer.gate = CompletableDeferred()
+        assertEquals(listOf(pocket), installer.installs)
+        advanceTimeBy(AutoUpdates.RETRY_MS - 1_000)
+        runCurrent()
+        assertEquals(listOf(pocket), installer.installs)
+        advanceTimeBy(2_000)
+        runCurrent()
+        assertEquals(listOf(pocket, pocket), installer.installs)
+    }
+
+    /** Fa L25: a Wi-Fi drop reaches the socket before the network change stops the update. */
+    @Test
+    fun `a dropped connection isn't counted as tried, a failure is`() = runTest {
+        val installer = FakeInstaller(mutableMapOf(pocket to outdated))
+        installer.gate.complete(Result.failure(java.net.SocketException("Software caused connection abort")))
+        val run = start(installer, on = true, free = true)
+        installer.gate = CompletableDeferred()
+        installer.gate.complete(Result.failure(IOException("HTTP 404")))
+        run.unmetered.value = false
+        runCurrent()
+        run.unmetered.value = true
+        runCurrent()
+        assertEquals(listOf(pocket, pocket), installer.installs)
+        // The 404 counted: no third try, and no retry timer.
+        advanceTimeBy(AutoUpdates.RETRY_MS * 2)
+        runCurrent()
+        assertEquals(listOf(pocket, pocket), installer.installs)
+    }
+
+    /** Fa L25 review: a download host that never answers isn't retried forever. */
+    @Test
+    fun `a cut-off download stops being retried after a few tries`() = runTest {
+        val installer = FakeInstaller(mutableMapOf(pocket to outdated))
+        installer.gate.complete(Result.failure(InstallInterruptedException()))
+        start(installer, on = true, free = true)
+        repeat(AutoUpdates.MAX_CUT_OFFS + 2) {
+            advanceTimeBy(AutoUpdates.RETRY_MS + 1_000)
+            runCurrent()
+        }
+        assertEquals(List(AutoUpdates.MAX_CUT_OFFS) { pocket }, installer.installs)
+    }
+
+    /** R3 review M1: an engine in use (a reader session, TalkBack) isn't updated now, but later. */
+    @Test
+    fun `an engine in use is left until it's free`() = runTest {
+        val installer = FakeInstaller(mutableMapOf(pocket to outdated))
+        installer.gate.complete(Result.success(Unit))
+        var busy = true
+        start(installer, on = true, free = true, inUse = { it == pocket && busy })
+        assertEquals(emptyList<String>(), installer.installs)
+        busy = false
+        advanceTimeBy(AutoUpdates.RETRY_MS + 1_000)
+        runCurrent()
+        assertEquals(listOf(pocket), installer.installs)
+    }
+
+    /** R3 review M1: a swap deferred because the engine came into use goes again later. */
+    @Test
+    fun `a deferred update goes again and isn't counted as tried`() = runTest {
+        val installer = FakeInstaller(mutableMapOf(pocket to outdated))
+        installer.gate.complete(Result.failure(InstallDeferredException()))
+        start(installer, on = true, free = true)
+        installer.gate = CompletableDeferred()
+        installer.gate.complete(Result.success(Unit))
+        advanceTimeBy(AutoUpdates.RETRY_MS + 1_000)
         runCurrent()
         assertEquals(listOf(pocket, pocket), installer.installs)
     }

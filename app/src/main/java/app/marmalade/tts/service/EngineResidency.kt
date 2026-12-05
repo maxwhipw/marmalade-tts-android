@@ -209,6 +209,34 @@ class EngineResidency internal constructor(
         }
     }
 
+    /** Is a synthesis (system TTS, or a reader or Speak session) holding [engine], or is it being released? */
+    fun inUse(engine: String): Boolean = synchronized(stateLock) { (inFlight[engine] ?: 0) > 0 || engine in evicting }
+
+    /**
+     * Runs [swap] (an automatic update's folder swap and release of [engine])
+     * only if nothing is using the engine, and returns whether it ran (Fa M10,
+     * R3 review M1): an update the user never started must never cut speech
+     * off, and a reader holds its engine for the whole article, so this never
+     * waits. As in a sweep, the engine is marked [evicting] in the same locked
+     * section that found it idle, so a synthesis starting meanwhile waits in
+     * [awaitRelease] and then loads the new files.
+     */
+    fun swapIfIdle(engine: String, swap: () -> Unit): Boolean {
+        synchronized(stateLock) {
+            if ((inFlight[engine] ?: 0) > 0 || engine in evicting) return false
+            evicting += engine
+        }
+        try {
+            swap()
+        } finally {
+            synchronized(stateLock) {
+                evicting -= engine
+                (stateLock as Object).notifyAll()
+            }
+        }
+        return true
+    }
+
     /**
      * The Speak screen selected a voice backed by [engineName]. Loading is
      * the caller's job (`Synthesizer.preload`); this only records which
@@ -326,6 +354,7 @@ class EngineResidency internal constructor(
          * and the Speak screen's selection, at ~290 MB native each for Pocket.
          */
         const val MAX_RESIDENT = 3
+
 
         /** Above this share of the Java heap cap, a sweep releases everything it may (#181). */
         const val HEAP_LOW_FRACTION = 0.75

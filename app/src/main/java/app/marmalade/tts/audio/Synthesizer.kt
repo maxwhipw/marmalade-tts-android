@@ -196,52 +196,64 @@ class Synthesizer @Inject constructor(
         // the service posts this request id's terminal state on every exit,
         // including its own teardown.
         val requestId = completions.newRequestId()
-        // Subscribe BEFORE the service starts so a fast completion can't
-        // slip through between startForegroundService and the collector.
-        val completion = async(start = CoroutineStart.UNDISPATCHED) {
-            completions.events.first { it.requestId == requestId }
-        }
-        // Intent extras cross a binder transaction (~1 MB cap) even
-        // same-process; the old in-process path had no cap, so huge pastes
-        // travel as a cache file the service consumes (reads + deletes).
-        val textFile = if (text.length > LARGE_TEXT_CHARS) {
-            val file = java.io.File(appContext.cacheDir, "speak-$requestId.txt")
-            try {
-                withContext(Dispatchers.IO) { file.writeText(text) }
-            } catch (e: java.io.IOException) {
-                // Storage full (#318): a failed speak, and the half-written file goes.
-                file.delete()
-                completion.cancel()
-                return@coroutineScope Result.failure(SynthesizerException.SynthesisFailed(e))
-            }
-            file
-        } else {
-            null
-        }
-        val intent = Intent(appContext, MarmaladeSynthService::class.java).apply {
-            action = MarmaladeSynthService.ACTION_SPEAK
-            if (textFile == null) {
-                putExtra(MarmaladeSynthService.EXTRA_TEXT, text)
-            } else {
-                putExtra(MarmaladeSynthService.EXTRA_TEXT_FILE, textFile.absolutePath)
-            }
-            // Explicit voice → the service skips its primary-alias rerouting.
-            putExtra(MarmaladeSynthService.EXTRA_VOICE, voiceId)
-            putExtra(MarmaladeSynthService.EXTRA_SPEED, speed)
-            putExtra(
-                MarmaladeSynthService.EXTRA_EFFECT_BLOCKS,
-                EffectBlockJson.encode(effectBlocks),
-            )
-            phonemizationLanguage?.let { putExtra(MarmaladeSynthService.EXTRA_LANG, it) }
-            if (sentencePauseMs > 0) putExtra(MarmaladeSynthService.EXTRA_SENTENCE_PAUSE_MS, sentencePauseMs)
-            if (preview) putExtra(MarmaladeSynthService.EXTRA_PREVIEW, true)
-            putExtra(MarmaladeSynthService.EXTRA_REQUEST_ID, requestId)
-        }
+        // Before the first suspension (#204's review, B L2): a Stop during the
+        // large-text file write below must find this request.
         activeRequestId = requestId
         val done = try {
+            // Subscribe BEFORE the service starts so a fast completion can't
+            // slip through between startForegroundService and the collector.
+            val completion = async(start = CoroutineStart.UNDISPATCHED) {
+                completions.events.first { it.requestId == requestId }
+            }
+            // Intent extras cross a binder transaction (~1 MB cap) even
+            // same-process; the old in-process path had no cap, so huge pastes
+            // travel as a cache file the service consumes (reads + deletes).
+            // Every way out before the service has it deletes it: it holds the
+            // user's text (Fa L11).
+            val textFile = if (text.length > LARGE_TEXT_CHARS) {
+                val file = java.io.File(appContext.cacheDir, "speak-$requestId.txt")
+                try {
+                    withContext(Dispatchers.IO) { file.writeText(text) }
+                } catch (t: Throwable) {
+                    file.delete()
+                    completion.cancel()
+                    // Storage full (#318): a failed speak. A cancel goes on up.
+                    if (t is java.io.IOException) return@coroutineScope Result.failure(SynthesizerException.SynthesisFailed(t))
+                    throw t
+                }
+                file
+            } else {
+                null
+            }
+            // Stopped while the file was written: nothing to send.
+            if (stoppedRequestId == requestId) {
+                textFile?.delete()
+                completion.cancel()
+                return@coroutineScope Result.success(Unit)
+            }
+            val intent = Intent(appContext, MarmaladeSynthService::class.java).apply {
+                action = MarmaladeSynthService.ACTION_SPEAK
+                if (textFile == null) {
+                    putExtra(MarmaladeSynthService.EXTRA_TEXT, text)
+                } else {
+                    putExtra(MarmaladeSynthService.EXTRA_TEXT_FILE, textFile.absolutePath)
+                }
+                // Explicit voice → the service skips its primary-alias rerouting.
+                putExtra(MarmaladeSynthService.EXTRA_VOICE, voiceId)
+                putExtra(MarmaladeSynthService.EXTRA_SPEED, speed)
+                putExtra(
+                    MarmaladeSynthService.EXTRA_EFFECT_BLOCKS,
+                    EffectBlockJson.encode(effectBlocks),
+                )
+                phonemizationLanguage?.let { putExtra(MarmaladeSynthService.EXTRA_LANG, it) }
+                if (sentencePauseMs > 0) putExtra(MarmaladeSynthService.EXTRA_SENTENCE_PAUSE_MS, sentencePauseMs)
+                if (preview) putExtra(MarmaladeSynthService.EXTRA_PREVIEW, true)
+                putExtra(MarmaladeSynthService.EXTRA_REQUEST_ID, requestId)
+            }
             try {
                 appContext.startForegroundService(intent)
             } catch (t: Throwable) {
+                textFile?.delete()
                 completion.cancel()
                 return@coroutineScope Result.failure(SynthesizerException.SynthesisFailed(t))
             }
@@ -308,6 +320,8 @@ class Synthesizer @Inject constructor(
         // case the service isn't running and there is nothing to stop.
         val id = activeRequestId
         if (id == 0L) return
+        // A request still writing its text file isn't at the service yet; send() checks this.
+        stoppedRequestId = id
         runCatching {
             appContext.startService(
                 Intent(appContext, MarmaladeSynthService::class.java)
@@ -320,6 +334,10 @@ class Synthesizer @Inject constructor(
     /** The in-flight in-app request, so [cancel] can target exactly it. */
     @Volatile
     private var activeRequestId: Long = 0L
+
+    /** The last request [cancel] stopped. */
+    @Volatile
+    private var stoppedRequestId: Long = 0L
 
     companion object {
         private const val TAG = "Synthesizer"

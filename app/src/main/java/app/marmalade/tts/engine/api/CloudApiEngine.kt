@@ -7,6 +7,7 @@ import app.marmalade.tts.data.cloud.CloudProviderDirectory
 import app.marmalade.tts.engine.EngineNotInstalledException
 import app.marmalade.tts.engine.SynthAudio
 import app.marmalade.tts.engine.TtsEngine
+import app.marmalade.tts.net.HttpLimits
 import java.io.DataInputStream
 import java.io.EOFException
 import java.io.IOException
@@ -243,7 +244,7 @@ class CloudApiEngine @Inject constructor(
             // Compressed payload (MP3). These models never stream, so
             // the whole body is already waiting — buffer, decode, emit
             // once. See CompressedAudioDecoder for why this is a seam.
-            val bytes = stream.readBytes()
+            val bytes = HttpLimits.readCapped(stream, MAX_COMPRESSED_BYTES)
             // Interruptible, so a Stop ends a decode that hangs (#309 L17).
             val decoded = kotlinx.coroutines.runInterruptible { decoder.decode(bytes) }
             if (decoded.sampleRate != expectedRate) {
@@ -316,6 +317,13 @@ class CloudApiEngine @Inject constructor(
 
         /** Enough to tell RIFF from anything else. */
         private const val SNIFF_BYTES = 4
+
+        /**
+         * A compressed reply is buffered whole before decoding. A request is
+         * at most [maxInputChars] characters, a minute or two of speech: a few
+         * MB even at 320 kbps.
+         */
+        private const val MAX_COMPRESSED_BYTES = 16 * 1024 * 1024
 
         private fun isRiff(b: ByteArray): Boolean =
             b.size >= 4 && b[0] == 'R'.code.toByte() && b[1] == 'I'.code.toByte() &&
@@ -507,8 +515,11 @@ class UrlCloudSpeechHttp @Inject constructor() : CloudSpeechHttp {
             connectTimeout = 15_000
             readTimeout = 60_000
             doOutput = true
+            // A redirect would carry the key to wherever it points (Fa L12).
+            instanceFollowRedirects = false
             setRequestProperty("Authorization", "Bearer $apiKey")
             setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("User-Agent", HttpLimits.USER_AGENT)
         }
         // disconnect() from another thread closes the socket under a
         // blocked connect, write, responseCode or read.

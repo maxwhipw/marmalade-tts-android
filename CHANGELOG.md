@@ -758,6 +758,20 @@ pack is held back too (#307).
 - **The speed estimate resets after an engine update even if you leave the
   screen**: an update that finished after you left the Engines screen kept
   the old version's measured speed, which drives the speed-up warning.
+- **An article no longer starts reading by itself half an hour after you
+  paused a shared text read over it** (#340). Both now stop, and Play picks
+  the article up at its place.
+- **A paragraph with an emoji starts speaking as soon as any other does**
+  (#340). Its emotion's tone used to need the whole paragraph rendered
+  first, a long silence for a long paragraph.
+- **"Loading article…" gives up after a minute on a site that answers very
+  slowly** (#340), instead of waiting until it had sent 5 MB.
+- **An automatic update never cuts off speech** (#340): while the screen
+  reader, the reader or Speak is using an engine, its update waits and is
+  applied once the engine is free. One cut off by a dropped connection is
+  tried again within 15 minutes while the phone stays on Wi-Fi.
+- **Stop works while Speak is still preparing a very long text** (#340). A
+  tap in that moment was missed, and the text then played anyway.
 
 ## [1.3.4] - 2026-11-07
 

@@ -7,7 +7,8 @@ import java.net.ServerSocket
 import java.net.SocketException
 
 /**
- * Minimal loopback HTTP server for [ArticleFetcherTest].
+ * Minimal loopback HTTP server for [ArticleFetcherTest] and the app's own
+ * request tests (headers, redirects).
  *
  * Hand-rolled on a plain [ServerSocket] rather than `com.sun.net.httpserver`
  * because the JDK's HTTP server is not on the Android unit-test compile
@@ -34,6 +35,11 @@ class LoopbackHttpServer(private val handler: (path: String) -> Response) : Auto
     )
 
     private val socket = ServerSocket(0, 16, InetAddress.getByName("127.0.0.1"))
+
+    /** The last request's headers, names lower-cased. */
+    @Volatile
+    var lastHeaders: Map<String, String> = emptyMap()
+        private set
 
     /** Number of requests served — lets tests assert on redirect-chain length. */
     @Volatile
@@ -69,13 +75,19 @@ class LoopbackHttpServer(private val handler: (path: String) -> Response) : Auto
         }
     }
 
-    /** Read the request line + headers, discard them, return the request path. */
+    /** Read the request line, headers (kept in [lastHeaders]) and any body; return the request path. */
     private fun readRequest(input: InputStream): String? {
         val requestLine = readLine(input) ?: return null
+        val headers = LinkedHashMap<String, String>()
         while (true) {
             val header = readLine(input) ?: break
             if (header.isEmpty()) break
+            val colon = header.indexOf(':')
+            if (colon > 0) headers[header.substring(0, colon).trim().lowercase()] = header.substring(colon + 1).trim()
         }
+        lastHeaders = headers
+        // Drain a POST body, so closing the socket doesn't reset the client's read.
+        repeat(headers["content-length"]?.toIntOrNull() ?: 0) { if (input.read() < 0) return@repeat }
         // "GET /path HTTP/1.1"
         return requestLine.split(' ').getOrNull(1)
     }

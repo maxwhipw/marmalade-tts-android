@@ -15,7 +15,10 @@ import java.net.InetAddress
  * The check resolves the name the same way the connection will
  * ([InetAddress.getAllByName]; Android caches the answer for a couple of
  * seconds, which keeps a DNS-rebinding window narrow but not closed) and
- * requires every address to be public.
+ * requires every address to be public. A name rebound to a private address
+ * inside that window still gets no request: every hop is https, and the
+ * device there can't present a certificate for the name, so the TLS
+ * handshake fails before anything is sent (B L5).
  */
 internal object PublicAddress {
 

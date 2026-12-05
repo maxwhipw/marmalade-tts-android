@@ -7,6 +7,7 @@ import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.SmallPocket
 import app.marmalade.tts.engine.pocket.PocketVoiceFiles
 import app.marmalade.tts.engine.pocket.PocketVoiceLatents
+import app.marmalade.tts.net.HttpLimits
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.IOException
@@ -134,6 +135,13 @@ open class InstallCancelledException(message: String = "Install cancelled") : IO
 class InstallInterruptedException : InstallCancelledException("Download interrupted in the background")
 
 /**
+ * An automatic update was downloaded and checked, but its engine was speaking
+ * at the swap (R3 review M1): the old install is untouched and the verified
+ * archive kept, so [AutoUpdates] tries again later without the network.
+ */
+class InstallDeferredException : InstallCancelledException("Update deferred: the engine is in use")
+
+/**
  * Told after an install puts new files under an engine: its bundle or a voice
  * pack. Production drops the engine's
  * measured RTF ([app.marmalade.tts.data.SettingsRepository.clearEngineRtf]),
@@ -257,6 +265,7 @@ object UrlHttpFetcher : HttpFetcher {
             instanceFollowRedirects = true
             requestMethod = "GET"
             setRequestProperty("Accept-Encoding", "identity")
+            setRequestProperty("User-Agent", HttpLimits.USER_AGENT)
             if (fromBytes > 0L) {
                 // Open-ended range — GitHub releases (S3-backed) responds
                 // with 206 + Content-Range; servers that don't support
@@ -838,6 +847,7 @@ open class EngineInstaller @Inject constructor(
                     stateKey = key,
                     // Only this pack: an update of one pack must not stop a
                     // read in another (#119).
+                    engine = pack.engine,
                     release = { engineHandle.releasePack(pack.engine, pack.id) },
                     label = "pack ${pack.id}",
                     archive = pack.archive,
@@ -945,6 +955,7 @@ open class EngineInstaller @Inject constructor(
                 if (current) return@withLock Result.success(Unit)
                 runArchiveInstall(
                     stateKey = descriptor.name,
+                    engine = descriptor.name,
                     release = { engineHandle.release(descriptor.name) },
                     label = descriptor.name,
                     archive = descriptor.archive,
@@ -1017,6 +1028,7 @@ open class EngineInstaller @Inject constructor(
      */
     private fun runArchiveInstall(
         stateKey: String,
+        engine: String,
         release: () -> Unit,
         label: String,
         archive: EngineArchive,
@@ -1123,9 +1135,6 @@ open class EngineInstaller @Inject constructor(
             ticket.throwIfCancelled()
             pastCancelPoint = true
 
-            // 4. Delete the archive scratch file — it's served its purpose.
-            deletePartial(archiveTmp)
-
             // 5. Stamp the install meta, recording which catalog entry produced
             // this bundle so [verifyLayout] can tell when the catalog has since
             // changed (URL/sha256 swapped server-side) and surface
@@ -1148,8 +1157,19 @@ open class EngineInstaller @Inject constructor(
 
             // 7. Swap the new bundle in. Only now — with the download,
             // extraction and layout check all passed — does a reinstall or
-            // update drop the old working engine.
-            swapIn(release, scratchDir, finalDir)
+            // update drop the old working engine. An automatic update swaps
+            // only while nothing speaks with the engine (R3 review M1);
+            // otherwise the old engine stays, the verified archive stays for
+            // the next try (which skips the network), and it's deferred.
+            if (!ticket.swap(engine) { swapIn(release, scratchDir, finalDir) }) {
+                Log.i(TAG, "Update of $label deferred: $engine is in use")
+                scratchDir.deleteRecursively()
+                sf.value = if (finalDir.isDirectory) verify(finalDir) else InstallState.NotInstalled
+                return Result.failure(InstallDeferredException())
+            }
+
+            // 8. Delete the archive — it's served its purpose.
+            deletePartial(archiveTmp)
 
             // One line per install, so a slow "finishing" phase can be
             // pinned on the right step from logcat (#65).
@@ -1188,6 +1208,9 @@ open class EngineInstaller @Inject constructor(
                 return Result.failure(InstallInterruptedException())
             }
             Log.w(TAG, "Install of $label failed", t)
+            // Past the cancel point the archive has served (a failed layout
+            // check or swap would fail the same way from it again).
+            if (pastCancelPoint) deletePartial(archiveTmp)
             // Tear down the partial scratch dir (post-extract state is
             // unrecoverable), but KEEP the partial archive on disk so the
             // user's next attempt can resume the download instead of
@@ -1781,6 +1804,14 @@ open class EngineInstaller @Inject constructor(
                         output.write(buf, 0, read)
                         digest.update(buf, 0, read)
                         bytesSoFar += read
+                        // Well past the catalog's size it can't be the archive (Fa L13): stop,
+                        // and the SHA-256 check rejects and deletes it. A margin, not the
+                        // exact size: the hash is what proves the bytes, and a size a little
+                        // off in the catalog mustn't break every download of it.
+                        if (totalBytes > 0L && bytesSoFar > totalBytes + totalBytes / SIZE_MARGIN_DIVISOR) {
+                            Log.w(TAG, "Over 10% more than the expected $totalBytes bytes from $url; stopping")
+                            break
+                        }
                         bytesSinceEmit += read
                         if (bytesSinceEmit >= emitThreshold) {
                             onProgress(bytesSoFar)
@@ -2082,6 +2113,9 @@ open class EngineInstaller @Inject constructor(
         // overhead.
         private const val BUFFER_SIZE = 32 * 1024
 
+        /** A download may run 1/10 past its catalog size before it's cut off (Fa L13). */
+        private const val SIZE_MARGIN_DIVISOR = 10L
+
         // Minimum emit interval for download progress (256 KB). Throttles
         // the StateFlow at the high end when 1% of total is < 256 KB.
         private const val PROGRESS_MIN_BYTES: Long = 256L * 1024L
@@ -2162,6 +2196,14 @@ internal class InstallTicket(private val generation: AtomicLong, val stop: Insta
     fun throwIfCancelled() {
         if (cancelled) throw InstallCancelledException()
     }
+
+    /** Runs the final [swap] for [engine] and returns true, or for an automatic update only while the engine is idle. */
+    fun swap(engine: String, swap: () -> Unit): Boolean {
+        val stop = stop
+        if (stop != null) return stop.swapIfIdle(engine, swap)
+        swap()
+        return true
+    }
 }
 
 /**
@@ -2180,7 +2222,7 @@ private fun Throwable.isOutOfSpace(): Boolean =
  * frozen process's does when it thaws (#313 M7b). An HTTP error status, a
  * full disk or a wrong download is not.
  */
-private fun Throwable.isConnectionLoss(): Boolean =
+internal fun Throwable.isConnectionLoss(): Boolean =
     generateSequence(this) { it.cause }.any {
         it is java.io.InterruptedIOException || it is java.net.SocketException || it is java.net.UnknownHostException
     }
@@ -2209,7 +2251,15 @@ private val HEX_CHARS = "0123456789abcdef".toCharArray()
  * began. A network failure of its download then returns
  * [InstallInterruptedException] instead of a failure (#313 M7b).
  */
-class InstallStop(internal val backgrounded: () -> Boolean = { false }) {
+class InstallStop(
+    internal val backgrounded: () -> Boolean = { false },
+    /**
+     * Runs the final folder swap and release of an engine if it's idle, and
+     * says whether it ran (R3 review M1): an automatic update never cuts
+     * speech off ([app.marmalade.tts.service.EngineResidency.swapIfIdle]).
+     */
+    internal val swapIfIdle: (engine: String, swap: () -> Unit) -> Boolean = { _, swap -> swap(); true },
+) {
     @Volatile
     internal var requested: Boolean = false
         private set

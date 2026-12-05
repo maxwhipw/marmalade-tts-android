@@ -45,7 +45,8 @@ import app.marmalade.tts.data.SmallPocket
  *               `${filesDir}/engines/<name>/<file>` regardless of the
  *               archive's wrapper-dir name.
  * @property sha256 Hex-encoded SHA-256 of the archive bytes, lower case.
- * @property sizeBytes Expected archive size in bytes (for progress UI).
+ * @property sizeBytes The archive's size in bytes, exact: the progress UI's
+ *               total, and a download more than 10% past it is cut off (Fa L13).
  * @property archiveRoot Name of the wrapper directory inside the archive
  *               to strip during extraction, with trailing `/`. Empty
  *               string means "extract entries as-is, no stripping" —

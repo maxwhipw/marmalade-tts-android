@@ -321,6 +321,51 @@ class EngineResidencyTest {
         synth.join(5_000)
     }
 
+    private fun quietResidency() = EngineResidency(
+        releasers = linkedMapOf<String, () -> Unit>(pocket to {}),
+        keepaliveMode = { KeepaliveMode.Smart },
+        clock = { now },
+        idleTimeoutMs = SMART_TIMEOUT_MS,
+        // Not part of these tests: markSynth's own fire-and-forget sweep.
+        scope = CoroutineScope(kotlinx.coroutines.Job().apply { cancel() }),
+    )
+
+    /** R3 review M1: an automatic update swaps only while nothing uses the engine, and never waits. */
+    @Test
+    fun `swapIfIdle skips an engine in use, and a synthesis starting during the swap waits for it`() {
+        val r = quietResidency()
+        r.markSynth(pocket)
+        assertTrue(r.inUse(pocket))
+        var ran = false
+        assertFalse("swapped while Pocket was in use", r.swapIfIdle(pocket) { ran = true })
+        assertFalse(ran)
+        r.endSynth(pocket)
+        assertFalse(r.inUse(pocket))
+
+        val swapping = CountDownLatch(1)
+        val swapMayFinish = CountDownLatch(1)
+        var swapped = false
+        val updater = thread {
+            swapped = r.swapIfIdle(pocket) {
+                swapping.countDown()
+                swapMayFinish.await()
+            }
+        }
+        assertTrue("never swapped once idle", swapping.await(5, TimeUnit.SECONDS))
+        assertTrue("in use while swapping", r.inUse(pocket))
+        val synthStarted = CountDownLatch(1)
+        val synth = thread {
+            r.beginSynth(pocket)
+            synthStarted.countDown()
+        }
+        assertFalse("a synthesis started mid-swap", synthStarted.await(300, TimeUnit.MILLISECONDS))
+        swapMayFinish.countDown()
+        assertTrue("beginSynth never returned", synthStarted.await(5, TimeUnit.SECONDS))
+        updater.join(5_000)
+        synth.join(5_000)
+        assertTrue(swapped)
+    }
+
     /**
      * #306 M8: the Narrator's loop marked its engine through beginSynth, so a
      * release in progress (seconds, when it waits for a load) held Stop, Pause

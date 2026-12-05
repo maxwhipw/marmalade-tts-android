@@ -1,6 +1,7 @@
 package app.marmalade.tts.reader
 
 import java.net.URL
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -380,6 +381,80 @@ class ArticleFetcherTest {
             assertEquals(server.url("/tls/two"), (result as FetchResult.Success).finalUrl)
             assertEquals(listOf("/plain/one", "/plain/two"), seen)
             assertEquals(2, server.requestCount)
+        }
+    }
+
+    // -- C L3 / Fa L14 / B L4: a deadline over the whole fetch, and a cancel closes it ----------
+
+    /** Answers 200, then sends one byte every 100 ms until the client hangs up. */
+    private class TricklingServer : AutoCloseable {
+        private val socket = java.net.ServerSocket(0, 4, java.net.InetAddress.getByName("127.0.0.1"))
+        @Volatile var clientGone = false
+        private val thread = Thread {
+            try {
+                socket.accept().use { client ->
+                    val input = client.getInputStream()
+                    // Up to the blank line that ends the request head.
+                    var crlf = 0
+                    while (crlf < 4) {
+                        val c = input.read()
+                        if (c < 0) break
+                        crlf = if ((c == '\r'.code && crlf % 2 == 0) || (c == '\n'.code && crlf % 2 == 1)) crlf + 1 else 0
+                    }
+                    val out = client.getOutputStream()
+                    // No Content-Length, as CloudApiEngineTest's stalling server: with one, the
+                    // JDK's disconnect() first drains the keep-alive body (Android's doesn't).
+                    out.write("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\n\r\n".toByteArray())
+                    out.flush()
+                    try {
+                        while (true) {
+                            out.write('a'.code)
+                            out.flush()
+                            Thread.sleep(100)
+                        }
+                    } catch (e: java.io.IOException) {
+                        clientGone = true
+                    }
+                }
+            } catch (e: Exception) {
+                // closed
+            }
+        }.apply { isDaemon = true; start() }
+
+        fun url(path: String) = "http://127.0.0.1:${socket.localPort}$path"
+
+        override fun close() {
+            socket.close()
+            thread.join(2_000)
+        }
+    }
+
+    @Test
+    fun `a server that trickles its body is cut off at the deadline`() = kotlinx.coroutines.runBlocking {
+        val quick = ArticleFetcher(secureHop = { it }, isPublicHost = { true }, deadlineMs = 1_000)
+        TricklingServer().use { server ->
+            val started = System.nanoTime()
+            val result = quick.fetch(server.url("/slow"))
+            val tookMs = (System.nanoTime() - started) / 1_000_000
+            assertTrue("expected NetworkError, got $result", result is FetchResult.NetworkError)
+            assertTrue("took $tookMs ms", tookMs < 5_000)
+        }
+    }
+
+    @Test
+    fun `cancelling a fetch closes its connection at once`() = kotlinx.coroutines.runBlocking {
+        TricklingServer().use { server ->
+            val job = launch(kotlinx.coroutines.Dispatchers.IO) { fetcher.fetch(server.url("/slow")) }
+            kotlinx.coroutines.delay(500)
+            val started = System.nanoTime()
+            job.cancel()
+            job.join()
+            val tookMs = (System.nanoTime() - started) / 1_000_000
+            assertTrue("cancel took $tookMs ms", tookMs < 2_000)
+            // The server sees the hang-up on its next write.
+            val until = System.nanoTime() + 3_000_000_000L
+            while (!server.clientGone && System.nanoTime() < until) Thread.sleep(50)
+            assertTrue("connection closed", server.clientGone)
         }
     }
 }

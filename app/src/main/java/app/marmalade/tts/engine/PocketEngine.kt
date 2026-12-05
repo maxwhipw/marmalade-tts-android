@@ -182,7 +182,7 @@ open class PocketEngine(
      * while it renders) aborts at its next per-frame check instead
      * of making release wait out the full AR loop.
      */
-    private val releaseRequested = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val releaseRequested = java.util.concurrent.atomic.AtomicInteger(0)
 
     /** Counts releases (under [synthLock] or the failed load's loadLock), so a render that let go of the lock can tell it was released meanwhile. */
     @Volatile private var releases = 0
@@ -764,10 +764,8 @@ open class PocketEngine(
         // TTFA diagnostic: split the load wait from the first render, so a
         // cold start's load + warmup shows up apart from synthesis.
         val streamStartNs = System.nanoTime()
-        ensureLoadedSuspending()
+        val (bundle, tokenizer) = loadedForPlanning()
         val loadWaitMs = (System.nanoTime() - streamStartNs) / 1_000_000
-        val bundle = bundle ?: error("bundle missing after load")
-        val tokenizer = tokenizer ?: error("tokenizer missing after load")
 
         // `speed` is deliberately unused: the AR graphs have no speed input.
         // The services time-stretch instead — see [supportsNativeSpeed].
@@ -1299,7 +1297,7 @@ open class PocketEngine(
             // count); without this check, a Stop tap couldn't take effect
             // until the current mini-chunk finished its full AR loop.
             coroutineContext.ensureActive()
-            check(!releaseRequested.get()) { "Pocket engine released mid-synthesis" }
+            check(releaseRequested.get() == 0) { "Pocket engine released mid-synthesis" }
             val step = stepAr(ar) ?: break
             for (v in step.latent) {
                 if (!v.isFinite()) { sawNonFinite = true; continue }
@@ -1389,6 +1387,23 @@ open class PocketEngine(
         return PocketTokenSplit.pack(segments.filter { modelText(it, bundle).isNotBlank() }, maxTokens, chunkTokens)
     }
 
+    /**
+     * The bundle and tokenizer, loaded, for planning the request's chunks. A
+     * release can land between the load and these unlocked reads (an
+     * update's swap, an uninstall): load again rather than fail the request
+     * (C L6); the render itself re-checks under the lock ([LockedRender.lockLoaded]).
+     */
+    private suspend fun loadedForPlanning(): Pair<PocketBundle, PocketTokenizer> {
+        repeat(PLANNING_LOAD_TRIES) {
+            ensureLoadedSuspending()
+            val b = bundle
+            val t = tokenizer
+            if (b != null && t != null) return b to t
+            Log.i(TAG, "engine released right after loading: loading again")
+        }
+        error("bundle missing after load")
+    }
+
     override fun release() {
         try {
             // Closing a session another thread is mid-run() on is a native
@@ -1401,13 +1416,15 @@ open class PocketEngine(
             // both locks are held at once (load never waits on synthLock;
             // synth takes loadLock only via ensureLoadedSuspending, before
             // acquiring synthLock).
-            releaseRequested.set(true)
+            // A count, not a flag (Fa L24): two releases at once must not let
+            // the first one's end clear the second one's request.
+            releaseRequested.incrementAndGet()
             try {
                 kotlinx.coroutines.runBlocking {
                     synthLock.withLock { loadLock.withLock { releaseInternal() } }
                 }
             } finally {
-                releaseRequested.set(false)
+                releaseRequested.decrementAndGet()
             }
         } catch (t: Throwable) {
             Log.w(TAG, "release() ignored failure: ${t.message}")
@@ -2170,6 +2187,9 @@ open class PocketEngine(
         /** Logcat tag for the P-A streaming perf diagnostic — `adb logcat -s StreamPerf`. */
         private const val PERF_TAG = "StreamPerf"
         const val ENGINE_NAME = "pocket-tts-en-v2026_04"
+
+        /** Loads [loadedForPlanning] tries; a release landing in every gap means the engine is going away. */
+        private const val PLANNING_LOAD_TRIES = 3
 
         /**
          * Files that exist in every Pocket bundle regardless of variant.

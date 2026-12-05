@@ -130,7 +130,7 @@ its rate with no effect (`routing.py`). A request for the advertised default
 reads as an auto-filled echo and goes to the primary alias, so no row asks for
 it (speed takes Kathleen, English's women's default). The gate also checks the APK's espeak/Open JTalk/MeCab
 entries against `APK_CARRIES_GPL` (`gpl_problem`): in 2.0.0 (GPL, #266) it fails
-an APK that lacks them; from 2.0.1 (the switch flipped) one that has them. **Which cores it measures:** Android's TTS manager
+an APK that lacks them, each native library in every ABI the APK ships (C L11); from 2.0.1 (the switch flipped) one that has them. **Which cores it measures:** Android's TTS manager
 (system_server) binds the engine for every client with
 `BIND_SCHEDULE_LIKE_TOP_APP` (`dumpsys activity services`: client `system`,
 flags `0x80001`, "SLTA"), so system TTS runs on the `top-app` cpuset, X1 cores
@@ -212,6 +212,7 @@ app/src/main/
     di/               Hilt DI graph (single AppModule)
     engine/           TtsEngine + EngineRegistry; pocket/, vits/, api/ (cloud)
     install/          EngineCatalog + EngineInstaller (HTTP + tar.gz/tar.bz2)
+    net/              HttpLimits: the app's own requests' fixed User-Agent and body caps
     preprocessing/    Text rules + emoji prosody + ProsodyApplier
     service/          TTS service, foreground synth, helpers
     ui/               Compose screens, ViewModels, navigation, theme
@@ -304,7 +305,11 @@ When investigating **{concern}**, start at **{files}**:
 - `audio/SynthesisPipeline.kt` — the emoji-prosody/effects chain; its one
   caller is `MarmaladeTtsService.batchedSynthesis` (an utterance with an
   emotion emoji)
-- `audio/Synthesizer.kt` — in-app Speak path
+- `audio/Synthesizer.kt` — in-app Speak path. Text over 50,000 chars goes
+  to the service as `cacheDir/speak-<id>.txt`; the request id is set before
+  that write, so a Stop during it sends nothing (B L2), every way out before
+  the service has it deletes the file, and `MarmaladeSynthService` sweeps
+  `speak-*`/`cloud-audio*` files over an hour old at its start (Fa L11)
 - `service/MarmaladeTtsService.kt` — system TTS service (external
   apps call here); has `runBlocking` hot-path caches (v0.1.16) for
   voice→engine and rule lookup
@@ -976,7 +981,21 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   (`isConnectionLoss`: a timeout, socket error or DNS failure in the cause
   chain); an HTTP error status, a full disk or a sha mismatch stays a
   failure, so a persistent server error is still tried once, not refetched
-  on every Wi-Fi spell. Only AutoUpdates' stops
+  on every Wi-Fi spell. AutoUpdates itself (Fa L25) doesn't count a
+  connection loss as a try even with the app on screen (that one still shows
+  Failed: a Wi-Fi drop reaches the socket before the network change), and
+  retries a cut-off download every `RETRY_MS` (15 min) while the network
+  stays allowed, at most `MAX_CUT_OFFS` (4) times per process. **An
+  automatic update never cuts speech off** (Fa M10, R3 review M1): a target
+  whose engine is `EngineResidency.inUse` (a synthesis holds it: TalkBack
+  per utterance, a reader session for the whole article, Speak) isn't
+  started, and the final swap goes through `InstallStop.swapIfIdle` →
+  `EngineResidency.swapIfIdle`, which never waits: idle, it marks the engine
+  `evicting` in the same locked section and runs the renames and the release
+  (a synthesis starting then waits in `awaitRelease` and loads the new
+  files); in use, the install returns `InstallDeferredException`, the old
+  engine stays, and the verified archive is kept (deleted only after a swap)
+  so the retry every `RETRY_MS` swaps from it without the network. Only AutoUpdates' stops
   carry it: a user's download that fails stays Failed with Retry (which
   resumes), since onboarding's Installing step has no Retry for a
   NotInstalled row and couldn't continue. Nothing holds the process during a
@@ -2412,6 +2431,9 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   and one RTF sample per job (chunks after a permit wait are skewed: the
   engines keep rendering into their own buffer meanwhile — cut from the
   channelFlow's 64 to `ENGINE_AHEAD_CHUNKS = 8` by a fused `.buffer(8)`).
+  A segment with an emoji's emotion streams too: each chunk goes through
+  `ProsodyApplier.Stream`, which carries the resampler, tremolo and
+  low-pass state across chunks (Fa M12; it used to render the segment whole).
 - Device side (step C1): `di/NarratorModule.kt` builds the one `Narrator`
   (`NarratorConfig(todaysDepthOnly = true)` until G, loop on
   `Narrator.newLoopDispatcher()`, logcat tag `Narrator`) over
@@ -2428,7 +2450,10 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   `EngineResidency`
   (the `ResidencyPort`), `KeepaliveCoordinator` (session start; a process
   start only brings back Persistent, with an engine installed: since #235
-  every app update starts the process, #240) and
+  every app update starts the process, #240; `MarmaladeKeepaliveService.stop`
+  never stops a start still on its way to `startForeground`, which Android
+  punishes with a crash: `PendingStarts` lets the service stop itself once
+  foreground, C L2) and
   `service/AudioTrackOutput.kt` — the writer (step C2): ONE thread,
   `narrator-writer`, is the only caller of the in-app AudioTracks (at most two:
   `Track.Main`, `Track.Interrupt`). It runs `playback/TrackWriter.kt` — pure
@@ -3091,8 +3116,9 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   - `TextToSpeech.LANG_NOT_SUPPORTED` is -2, as is `STOPPED`: passing it to
     `callback.error` ends the utterance without telling the client.
 - `preprocessing/EmojiProsody.kt` — detects emoji → emotion mapping
-- `preprocessing/ProsodyApplier.kt` — applies emotion to engine
-  params (speed, energy)
+- `preprocessing/ProsodyApplier.kt` — shapes PCM for an emotion (one
+  resample for pitch and rate, gain, tremolo, distortion, low-pass); `apply`
+  for a whole buffer, `Stream` piece by piece with the same output
 - espeak-ng's text and IPA fixups (`phonemizer/EspeakPhonemizer`,
   `EsTextFixups`, `SymbolWords`, `DegreeFixups`, `EnPhonemeFixups`, the JNI
   shim's clause-punctuation and dash re-injection, `tools/espeak-shim-check`)
@@ -3732,7 +3758,12 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   public.example while the OkHttp that connects goes to 127.0.0.1, and the
   JDK's URL rejects it outright, so a parsed URL can't be trusted there. The
   confirm card shows such an authority whole. Every fetch drops tracking query
-  parameters on every hop (`reader/TrackingParameters`). Note `am start` of
+  parameters on every hop (`reader/TrackingParameters`). The whole fetch,
+  every hop and the body, has a 60 s deadline (`ArticleFetcher.DEADLINE_MS`,
+  inside `ArticleLoadHold`'s 90 s), and a cancel or the deadline disconnects
+  the open connection from a watcher, since blocking reads don't see a
+  coroutine cancel (C L3). A name rebound to a private address between the
+  check and the connect gets no request: https fails its handshake first. Note `am start` of
   MainActivity with extras while its task is up only brings the task forward
   (no `onNewIntent`), so emulator checks of this path start cold. MainActivity takes a request only from a fresh
   launch or `onNewIntent` — not a recreation or a Recents replay (a
@@ -4180,6 +4211,17 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   Marmalade code.
 
 ## Known quirks / recent gotchas
+
+- **The app's own HTTP requests** (cloud speech, the provider and voice
+  lists, engine downloads) send `HttpLimits.USER_AGENT`, never Android's
+  default, which names the phone model and build (Fa M7). A request that
+  carries an API key follows a redirect only by hand, on the same scheme,
+  host and port (Fa L12); bodies read whole are capped
+  (`HttpLimits.readCapped`; 16 MB for compressed speech, which also may
+  decode to at most 10 minutes, 8 MB for JSON), and a download stops once
+  10% past the catalog's `sizeBytes` (Fa L13; the sizes are exact, checked
+  against the files for 2.0.0, and the SHA-256 is what proves the bytes). The reader's
+  article fetch keeps its own browser headers and redirect handling.
 
 - **A list row at width 0 crashes Material 3 1.3.1's `ListItem`** (#298).
   It takes its padding and leading/trailing widths off the width it gets

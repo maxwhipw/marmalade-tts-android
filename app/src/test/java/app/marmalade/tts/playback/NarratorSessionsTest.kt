@@ -550,4 +550,29 @@ class NarratorSessionsTest {
         h.runUntil { h.firstHeard(id, 1, after = t) != null }
         h.done()
     }
+
+    /** Fa M11: the one-shot's time-out must not set the article it interrupted speaking again. */
+    @Test
+    fun `Q7b - a share paused over the article for 30 minutes stops both, the article stays silent`() = runTest {
+        val h = harness()
+        h.open(article(4))
+        val id = h.narrator.articleId()!!
+        h.runUntil { h.firstHeard(id, 1) != null }
+        val handle = h.narrator.speakOneShot(share(paragraphs = 3))
+        h.runUntil { h.state.oneShot?.status == Status.Playing }
+        h.narrator.pause()
+        h.settle()
+        assertEquals(Status.Paused(PausedBy.User), h.state.oneShot?.status)
+        h.run(30 * 60_000L + 10)
+        assertEquals(Outcome.Stopped, handle.outcome.getCompleted())
+        val t = h.now()
+        h.run(10_000L)
+        assertEquals(Status.Idle, h.article.status)
+        assertEquals("article silent after the time-out", 0.0, h.audibleMs(Track.Main, from = t), 0.0)
+        assertFalse(h.state.focusHeld)
+        h.checkInvariants()
+        h.narrator.play()
+        h.runUntil { h.heardStarts().any { it.first > t && it.second.sessionId == id } }
+        h.done()
+    }
 }

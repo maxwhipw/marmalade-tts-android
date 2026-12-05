@@ -127,6 +127,48 @@ class EngineInstallerTest {
         assertFalse(File(filesDir, "engines/ferret.archive.tmp").exists())
     }
 
+    /** Fa L13: a server that keeps sending past the catalog's size can't fill the disk. */
+    @Test
+    fun aBodyPastTheCatalogSizeStopsAndFailsTheShaCheck() = runTest {
+        val archive = buildArchive(BUNDLE_LAYOUT, archiveRootName = ARCHIVE_ROOT)
+        val descriptor = engineDescriptor(
+            name = "ferret",
+            url = "https://test/ferret.tar.bz2",
+            archiveBytes = archive,
+        )
+        var served = 0L
+        fetcher.streams[descriptor.archive.url] = {
+            object : InputStream() {
+                override fun read(): Int = 0.also { served++ }
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    java.util.Arrays.fill(b, off, off + len, 0)
+                    served += len
+                    return len
+                }
+            }
+        }
+
+        val result = installer.install(descriptor) {}
+
+        assertTrue("expected failure", result.isFailure)
+        assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("SHA-256 mismatch"))
+        assertTrue("read $served of ${archive.size}", served <= archive.size * 11 / 10 + 64 * 1024)
+        assertFalse(File(filesDir, "engines/ferret.archive.tmp").exists())
+        assertFalse(File(filesDir, "engines/ferret").exists())
+    }
+
+    /** R3 review M2: the size cap has a margin, so a catalog size a little low doesn't break the download. */
+    @Test
+    fun aCatalogSizeALittleLowStillInstalls() = runTest {
+        val descriptor = stageBundle(BUNDLE_LAYOUT)
+        val understated = descriptor.copy(
+            archive = descriptor.archive.copy(sizeBytes = descriptor.archive.sizeBytes - 100),
+            downloadSizeBytes = descriptor.archive.sizeBytes - 100,
+        )
+
+        assertTrue(installer.install(understated) {}.isSuccess)
+    }
+
     // -- network failure mid-stream ---------------------------------------
 
     @Test
@@ -360,6 +402,46 @@ class EngineInstallerTest {
             "reinstall should release the native handle before deleting model files",
             fakeEngine.released,
         )
+    }
+
+    /**
+     * R3 review M1: an automatic update whose engine is in use at the swap is
+     * deferred: the old install untouched, the verified archive kept, and the
+     * next try swaps from it without the network.
+     */
+    @Test
+    fun anAutomaticUpdateDefersItsSwapWhileTheEngineIsInUse() = runTest {
+        val v1Descriptor = stageBundle(BUNDLE_LAYOUT.toMutableMap().apply { this["tokenizer.model"] = "v1".toByteArray() })
+        assertTrue(installer.install(v1Descriptor) {}.isSuccess)
+        val v2Archive = buildArchive(
+            BUNDLE_LAYOUT.toMutableMap().apply { this["tokenizer.model"] = "v2".toByteArray() },
+            archiveRootName = ARCHIVE_ROOT,
+        )
+        fetcher.payloads[v1Descriptor.archive.url] = v2Archive
+        val v2Descriptor = v1Descriptor.copy(
+            archive = v1Descriptor.archive.copy(sha256 = sha256Hex(v2Archive), sizeBytes = v2Archive.size.toLong()),
+            downloadSizeBytes = v2Archive.size.toLong(),
+        )
+        val asked = mutableListOf<String>()
+        val busy = InstallStop(swapIfIdle = { engine, _ -> asked += engine; false })
+
+        val deferred = installer.installViaDescriptor(v2Descriptor, onProgress = {}, stop = busy)
+
+        assertTrue("got $deferred", deferred.exceptionOrNull() is InstallDeferredException)
+        assertEquals(listOf(ENGINE_NAME), asked)
+        assertFalse("the engine in use wasn't released", fakeEngine.released)
+        assertEquals("v1", File(filesDir, "engines/$ENGINE_NAME/tokenizer.model").readText())
+        assertEquals(v2Archive.size.toLong(), File(filesDir, "engines/$ENGINE_NAME.archive.tmp").length())
+        assertFalse(File(filesDir, "engines/$ENGINE_NAME.tmp").exists())
+        assertTrue(installer.state(ENGINE_NAME).value !is InstallState.Failed)
+
+        val fetches = fetcher.requested.size
+        val idle = InstallStop()
+        assertTrue(installer.installViaDescriptor(v2Descriptor, onProgress = {}, stop = idle).isSuccess)
+        assertEquals("v2", File(filesDir, "engines/$ENGINE_NAME/tokenizer.model").readText())
+        assertEquals("swapped from the kept archive", fetches, fetcher.requested.size)
+        assertTrue(fakeEngine.released)
+        assertFalse(File(filesDir, "engines/$ENGINE_NAME.archive.tmp").exists())
     }
 
     /**

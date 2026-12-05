@@ -71,10 +71,10 @@ DEFAULT_VOICE = (re.search(r'const val ENGINE = "([^"]+)"', _POCKET_CATALOG).gro
 # GPL_LEFTOVERS match fails the gate again.
 APK_CARRIES_GPL = True
 GPL_LEFTOVERS = re.compile(r"(?i)espeak|jtalk|mecab")
+# Native libraries the grace period needs in EVERY ABI the APK ships (C L11): a
+# phone runs only its own ABI's copy.
+GPL_EXPECTED_LIBS = ("libespeak-ng.so", "libespeak-jni.so", "libopenjtalk-jni.so")
 GPL_EXPECTED = (
-    re.compile(r"^lib/[^/]+/libespeak-ng\.so$"),
-    re.compile(r"^lib/[^/]+/libespeak-jni\.so$"),
-    re.compile(r"^lib/[^/]+/libopenjtalk-jni\.so$"),
     re.compile(r"^assets/espeak/espeak-ng-data/phontab$"),
     re.compile(r"^assets/espeak/espeak-ng-data/en_dict$"),
     re.compile(r"^assets/licenses/GPL-3\.0\.txt$"),
@@ -236,11 +236,15 @@ def gpl_leftovers(apk: Path) -> list[str]:
 
 
 def gpl_missing(apk: Path) -> list[str]:
-    """The GPL_EXPECTED patterns no entry of the APK matches: empty for a 2.0.0 build that
-    carries espeak-ng and Open JTalk for the grace period (#266)."""
+    """What of espeak-ng and Open JTalk the APK lacks: a GPL_EXPECTED pattern no entry matches, or
+    lib/<abi>/<lib> for a GPL_EXPECTED_LIBS library missing from one of the ABIs it ships. Empty
+    for a 2.0.0 build that carries them for the grace period (#266)."""
     with zipfile.ZipFile(apk) as z:
-        names = z.namelist()
-    return [p.pattern for p in GPL_EXPECTED if not any(p.search(n) for n in names)]
+        names = set(z.namelist())
+    abis = sorted({n.split("/")[1] for n in names if n.startswith("lib/") and n.count("/") == 2})
+    missing = [f"lib/{abi}/{lib}" for lib in GPL_EXPECTED_LIBS for abi in (abis or ["<abi>"])
+               if f"lib/{abi}/{lib}" not in names]
+    return missing + [p.pattern for p in GPL_EXPECTED if not any(p.search(n) for n in names)]
 
 
 def gpl_problem(apk: Path, carries_gpl: bool = APK_CARRIES_GPL) -> str | None:

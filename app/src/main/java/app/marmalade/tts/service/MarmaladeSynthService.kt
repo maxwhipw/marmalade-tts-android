@@ -165,6 +165,7 @@ class MarmaladeSynthService : Service() {
         ensureNotificationChannel()
         ensureMediaSession()
         lockWatch.start()
+        scope.launch(Dispatchers.IO) { sweepOrphanedTextFiles(cacheDir, System.currentTimeMillis()) }
         shim.onSettled = {
             scope.launch {
                 leaveForegroundIfIdle()
@@ -700,6 +701,23 @@ class MarmaladeSynthService : Service() {
          * prefix test let `cache/../files/…` and a sibling `cache2/…` through.
          * The service isn't exported, so only our own code sends this.
          */
+        /**
+         * Speak's large-text files and cloud replies left in the cache by a
+         * process that died before it consumed them (Fa L11): they hold the
+         * user's text or speech. An hour old means orphaned; nothing survives
+         * a process death here (START_NOT_STICKY), and a request's own file
+         * is seconds old.
+         */
+        internal fun sweepOrphanedTextFiles(cacheDir: java.io.File, now: Long) {
+            val files = cacheDir.listFiles() ?: return
+            for (f in files) {
+                val ours = (f.name.startsWith("speak-") && f.name.endsWith(".txt")) || f.name.startsWith("cloud-audio")
+                if (ours && f.isFile && now - f.lastModified() > ORPHAN_AGE_MS) f.delete()
+            }
+        }
+
+        private const val ORPHAN_AGE_MS = 60 * 60_000L
+
         internal fun cacheFileAt(cacheDir: java.io.File, path: String): java.io.File? {
             val file = runCatching { java.io.File(path).canonicalFile }.getOrNull() ?: return null
             val dir = runCatching { cacheDir.canonicalPath }.getOrNull() ?: return null

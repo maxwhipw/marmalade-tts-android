@@ -6,6 +6,7 @@ import android.util.Log
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.db.VoiceMetaDao
+import app.marmalade.tts.net.HttpLimits
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
@@ -365,17 +366,41 @@ fun interface CloudJsonHttp {
 /** Production [CloudJsonHttp] on HttpURLConnection (no extra deps). */
 class UrlCloudJsonHttp @Inject constructor() : CloudJsonHttp {
     override fun get(url: String, apiKey: String?): String {
-        val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
-            connectTimeout = 10_000
-            readTimeout = 30_000
-            if (apiKey != null) setRequestProperty("Authorization", "Bearer $apiKey")
+        var current = java.net.URL(url)
+        repeat(MAX_REDIRECTS + 1) {
+            val conn = (current.openConnection() as java.net.HttpURLConnection).apply {
+                connectTimeout = 10_000
+                readTimeout = 30_000
+                if (apiKey != null) setRequestProperty("Authorization", "Bearer $apiKey")
+                // A keyed request follows a redirect only by hand, on the same
+                // scheme, host and port, so the key never goes elsewhere (Fa L12,
+                // R3 review L3). An unkeyed one (the provider list) follows any.
+                instanceFollowRedirects = apiKey == null
+                setRequestProperty("User-Agent", HttpLimits.USER_AGENT)
+            }
+            try {
+                val code = conn.responseCode
+                if (apiKey != null && code in REDIRECT_CODES) {
+                    val next = conn.getHeaderField("Location")?.let { runCatching { java.net.URL(current, it) }.getOrNull() }
+                    if (next == null || next.protocol != current.protocol || next.host != current.host || next.port != current.port) {
+                        throw IOException("GET $url: HTTP $code to another host")
+                    }
+                    current = next
+                    return@repeat
+                }
+                if (code !in 200..299) throw IOException("GET $url: HTTP $code")
+                return conn.inputStream.use { HttpLimits.readCapped(it, MAX_JSON_BYTES).toString(Charsets.UTF_8) }
+            } finally {
+                conn.disconnect()
+            }
         }
-        try {
-            val code = conn.responseCode
-            if (code !in 200..299) throw IOException("GET $url: HTTP $code")
-            return conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
-        } finally {
-            conn.disconnect()
-        }
+        throw IOException("GET $url: too many redirects")
+    }
+
+    private companion object {
+        /** The provider list and a provider's voice list are KB; a big `/models` a few MB. */
+        const val MAX_JSON_BYTES = 8 * 1024 * 1024
+        const val MAX_REDIRECTS = 3
+        val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
     }
 }
