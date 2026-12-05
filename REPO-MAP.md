@@ -3676,7 +3676,12 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   public.example while the OkHttp that connects goes to 127.0.0.1, and the
   JDK's URL rejects it outright, so a parsed URL can't be trusted there. The
   confirm card shows such an authority whole. Every fetch drops tracking query
-  parameters on every hop (`reader/TrackingParameters`). Note `am start` of
+  parameters on every hop (`reader/TrackingParameters`). The whole fetch,
+  every hop and the body, has a 60 s deadline (`ArticleFetcher.DEADLINE_MS`,
+  inside `ArticleLoadHold`'s 90 s), and a cancel or the deadline disconnects
+  the open connection from a watcher, since blocking reads don't see a
+  coroutine cancel (C L3). A name rebound to a private address between the
+  check and the connect gets no request: https fails its handshake first. Note `am start` of
   MainActivity with extras while its task is up only brings the task forward
   (no `onNewIntent`), so emulator checks of this path start cold. MainActivity takes a request only from a fresh
   launch or `onNewIntent` — not a recreation or a Recents replay (a

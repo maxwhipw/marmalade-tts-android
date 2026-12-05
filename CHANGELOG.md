@@ -734,6 +734,8 @@ pack is held back too (#307).
 - **A paragraph with an emoji starts speaking as soon as any other does**
   (#340). Its emotion's tone used to need the whole paragraph rendered
   first, a long silence for a long paragraph.
+- **"Loading article…" gives up after a minute on a site that answers very
+  slowly** (#340), instead of waiting until it had sent 5 MB.
 
 ## [1.3.4] - 2026-11-07
 

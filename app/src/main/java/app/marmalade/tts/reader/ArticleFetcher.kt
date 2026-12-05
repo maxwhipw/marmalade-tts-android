@@ -5,10 +5,17 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 // -----------------------------------------------------------------------------
 // ArticleFetcher — hand-rolled HTTP GET for the reader-mode pipeline.
@@ -107,6 +114,8 @@ open class ArticleFetcher internal constructor(
     private val secureHop: (URL) -> URL,
     /** [PublicAddress.isPublicHost] in the app; injectable so a JVM test can stand a loopback host in for a public one. */
     private val isPublicHost: (String) -> Boolean = PublicAddress::isPublicHost,
+    /** The whole fetch, every hop and the body included; a test shortens it. */
+    private val deadlineMs: Long = DEADLINE_MS,
 ) {
 
     @Inject
@@ -117,22 +126,53 @@ open class ArticleFetcher internal constructor(
      * Every hop to a host that isn't public is refused before anything is
      * sent to it.
      *
-     * Never throws: every failure mode is a [FetchResult] variant.
+     * Never throws: every failure mode is a [FetchResult] variant. A cancel
+     * (the user left the reader) still throws, after closing the connection.
+     *
+     * The connect and read timeouts are per call, so a server trickling bytes
+     * could hold a fetch until the size cap: [deadlineMs] bounds the whole
+     * fetch. Blocking I/O doesn't see a coroutine cancel, so on a cancel or
+     * the deadline the open connection is disconnected from a watcher, and
+     * the blocked read throws (C L3, Fa L14, B L4).
      */
     open suspend fun fetch(url: String): FetchResult = withContext(Dispatchers.IO) {
+        val live = AtomicReference<HttpURLConnection?>()
+        val result = withTimeoutOrNull(deadlineMs) {
+            coroutineScope {
+                val watcher = launch(start = CoroutineStart.UNDISPATCHED) {
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        live.getAndSet(null)?.disconnect()
+                    }
+                }
+                try {
+                    fetchHops(url, live)
+                } finally {
+                    watcher.cancel()
+                }
+            }
+        }
+        result ?: FetchResult.NetworkError("Timed out after ${deadlineMs / 1000} s")
+    }
+
+    private suspend fun kotlinx.coroutines.CoroutineScope.fetchHops(
+        url: String,
+        live: AtomicReference<HttpURLConnection?>,
+    ): FetchResult {
         var current = url
         // One iteration per request: the initial GET plus up to MAX_REDIRECTS
         // hops. Falling out of the loop means the chain was longer than that.
         for (attempt in 0..MAX_REDIRECTS) {
             val link = TrackingParameters.strip(current)
-            if (PublicAddress.hasAmbiguousAuthority(link)) return@withContext refuseNotPublic()
+            if (PublicAddress.hasAmbiguousAuthority(link)) return refuseNotPublic()
             val parsed = try {
                 URL(link)
             } catch (e: Exception) {
-                return@withContext FetchResult.NetworkError("Malformed URL: ${e.message}")
+                return FetchResult.NetworkError("Malformed URL: ${e.message}")
             }
             if (!isFetchableScheme(parsed.protocol)) {
-                return@withContext FetchResult.NetworkError(
+                return FetchResult.NetworkError(
                     "Refusing non-http(s) URL scheme: ${parsed.protocol}",
                 )
             }
@@ -144,44 +184,48 @@ open class ArticleFetcher internal constructor(
                 isPublicHost(requested.host)
             } catch (e: IOException) {
                 // The name doesn't resolve: offline, usually. Nothing was sent.
-                return@withContext FetchResult.NetworkError(e.message ?: "Unknown host")
+                return FetchResult.NetworkError(e.message ?: "Unknown host")
             } catch (e: SecurityException) {
-                return@withContext FetchResult.NetworkError(e.message ?: "Network access denied")
+                return FetchResult.NetworkError(e.message ?: "Network access denied")
             }
-            if (!isPublic) return@withContext refuseNotPublic()
+            if (!isPublic) return refuseNotPublic()
 
+            ensureActive()
             val conn = try {
                 openConnection(requested)
             } catch (e: IOException) {
-                return@withContext FetchResult.NetworkError(e.message ?: "Connection failed")
+                return FetchResult.NetworkError(e.message ?: "Connection failed")
             }
+            live.set(conn)
+            // A cancel that landed before the set had no connection to close.
+            ensureActive()
 
             try {
                 val code = try {
                     conn.responseCode
                 } catch (e: IOException) {
-                    return@withContext FetchResult.NetworkError(e.message ?: "No response")
+                    return FetchResult.NetworkError(e.message ?: "No response")
                 } catch (e: SecurityException) {
                     // Hardened OSes (GrapheneOS "Network" toggle) surface a revoked
                     // INTERNET permission as an unchecked SecurityException from the
                     // socket/DNS layer, not an IOException. Treat it as offline.
-                    return@withContext FetchResult.NetworkError(e.message ?: "Network access denied")
+                    return FetchResult.NetworkError(e.message ?: "Network access denied")
                 }
 
                 if (code in REDIRECT_CODES) {
                     val location = conn.getHeaderField("Location")
-                        ?: return@withContext FetchResult.HttpError(code)
+                        ?: return FetchResult.HttpError(code)
                     // Before resolving: the JDK's URL would reject some of
                     // these as malformed, Android's accepts them.
                     if (PublicAddress.hasAmbiguousAuthority(location)) {
-                        return@withContext refuseNotPublic()
+                        return refuseNotPublic()
                     }
                     // Location is allowed to be relative ("/article/2026/x") —
                     // resolve it against the URL we just requested.
                     current = try {
                         URL(requested, location).toString()
                     } catch (e: Exception) {
-                        return@withContext FetchResult.NetworkError(
+                        return FetchResult.NetworkError(
                             "Bad redirect target: $location",
                         )
                     }
@@ -189,32 +233,33 @@ open class ArticleFetcher internal constructor(
                     continue
                 }
 
-                if (code !in 200..299) return@withContext FetchResult.HttpError(code)
+                if (code !in 200..299) return FetchResult.HttpError(code)
 
                 val contentType = conn.getHeaderField("Content-Type")
                 rejectedMediaType(contentType)?.let {
-                    return@withContext FetchResult.NotHtml(it)
+                    return FetchResult.NotHtml(it)
                 }
 
                 val body = try {
                     readCapped(conn)
                 } catch (e: IOException) {
-                    return@withContext FetchResult.NetworkError(e.message ?: "Read failed")
+                    return FetchResult.NetworkError(e.message ?: "Read failed")
                 } catch (e: SecurityException) {
-                    return@withContext FetchResult.NetworkError(e.message ?: "Network access denied")
-                } ?: return@withContext FetchResult.TooLarge
+                    return FetchResult.NetworkError(e.message ?: "Network access denied")
+                } ?: return FetchResult.TooLarge
 
-                return@withContext FetchResult.Success(
+                return FetchResult.Success(
                     bytes = body,
                     finalUrl = current,
                     statusCode = code,
                     contentType = contentType,
                 )
             } finally {
+                live.compareAndSet(conn, null)
                 conn.disconnect()
             }
         }
-        FetchResult.TooManyRedirects
+        return FetchResult.TooManyRedirects
     }
 
     private fun openConnection(url: URL): HttpURLConnection =
@@ -302,6 +347,9 @@ open class ArticleFetcher internal constructor(
 
         /** Hard ceiling on body size. A long article is well under 1 MB of HTML. */
         const val MAX_BODY_BYTES: Long = 5L * 1024L * 1024L
+
+        /** The whole fetch; inside [app.marmalade.tts.service.ArticleLoadHold]'s 90 s, with room to extract. */
+        const val DEADLINE_MS = 60_000L
 
         private const val CONNECT_TIMEOUT_MS = 15_000
         private const val READ_TIMEOUT_MS = 15_000
