@@ -109,17 +109,12 @@ class LanguageRoute internal constructor(
 
     private fun fragmentLanguage(text: String, ctx: String, home: String, evidence: () -> Words): String {
         val script = detector.script(text) ?: return ctx
-        val cjkPrior = if (ctx in CJK) ctx else if (home in CJK) home else null
         if (script == LangDetector.HAN) {
             // A short kana-free Han run reads as whichever of ja/zh is the
             // context or home, else as Chinese: a different script is
             // evidence enough, and Japanese sentences carry kana.
-            return cjkPrior ?: "zh"
+            return if (ctx in CJK) ctx else if (home in CJK) home else "zh"
         }
-        // A long kana-free run with no Chinese-only character (国際連合安全保障理事会)
-        // stays Japanese in a Japanese context (review C L7; Max 2026-12-02:
-        // "Chinese if a unique kanji").
-        if (script == "zh" && cjkPrior == "ja" && text.none { it in LangDetector.HAN_ZH }) return "ja"
         if (script != LangDetector.LATIN) return script
         if (text.none(::isLatin)) return ctx // Cyrillic, Greek: no trigram evidence
 

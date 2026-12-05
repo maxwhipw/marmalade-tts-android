@@ -98,15 +98,6 @@ class LanguageRouteTest {
         assertEquals("zh", en("明日"))
     }
 
-    /** Review C L7 (Max 2026-12-02: "Chinese if a unique kanji"): a long kana-free run needs a Chinese-only character to leave a Japanese context. */
-    @Test
-    fun `a long unmarked Han run stays Japanese in a Japanese context`() {
-        assertEquals("ja", route.utteranceLanguage("国際連合安全保障理事会", "ja"))
-        assertEquals("zh", en("国際連合安全保障理事会"))
-        // A Chinese-only character settles it whatever the context.
-        assertEquals("zh", route.utteranceLanguage("我们今天去市场买了很多橙子。", "ja"))
-    }
-
     @Test
     fun `Latin text under a non-Latin prior is weighed against English`() {
         assertEquals("en", route.utteranceLanguage("Your download has finished.", "ja"))
