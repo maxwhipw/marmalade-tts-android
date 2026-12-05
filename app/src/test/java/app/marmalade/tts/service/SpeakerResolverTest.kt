@@ -818,8 +818,8 @@ class SpeakerResolverTest {
         assertEquals("cloud", who(online.choose(japaneseAsk)))
         assertNull(online.choose(japaneseAsk).unreachable)
         assertEquals("en", who(online.unavailable(cloudJa, japaneseAsk, "ja")!!.choice))
-        // A routed cloud alias offline, in its own language, with no other voice of it: the same.
-        assertEquals(cloud, rig(fr, cloud, offline = true).choose(ask(english, app = cloud)).unreachable)
+        // A routed cloud alias offline, in its own language, and only voices that can't read the letters: the same.
+        assertEquals(cloudJa, rig(fr, cloudJa, offline = true).choose(ask(japanese, app = cloudJa)).unreachable)
     }
 
     /** "with an offline fallback, the fallback just reads it as usual": its picked one or Automatic's, of its language. */
@@ -868,9 +868,9 @@ class SpeakerResolverTest {
      */
     @Test
     fun `335 B2 F4 - a cloud sayer that fails too leaves the line to an on-device voice`() {
-        val cloudEs = alias("es-cloud", "cloud-api-v1:openai:gpt-4o-mini-tts:nova").withLanguage("es")
-        val rig = rig(cloud, cloudEs, fr, pointers = mapOf("en" to cloud, "es" to cloudEs, "fr" to fr))
-        val line = rig.unavailable(cloudEs, ask("hola, buenos días a todos", language = "spa"), "es")!!
+        val japaneseCloud = alias("ja-cloud", "cloud-api-v1:openai:gpt-4o-mini-tts:nova").withLanguage("ja")
+        val rig = rig(cloud, japaneseCloud, fr, pointers = mapOf("en" to cloud, "ja" to japaneseCloud, "fr" to fr))
+        val line = rig.unavailable(japaneseCloud, ask(japanese, language = "jpn"), "ja")!!
         assertEquals(listOf("cloud", "online line in English"), listOf(who(line.choice), line.ask.text))
         val instead = line.ifCloudFails()!!
         assertEquals(listOf("fr", "fr", "ligne en ligne en français"), listOf(who(instead.choice), instead.choice.language, instead.ask.text))
@@ -879,9 +879,31 @@ class SpeakerResolverTest {
     /** The cloud voice that can't be reached never says it: the next primary does, else nobody. */
     @Test
     fun `335 B2 - the unreachable cloud voice never says the line itself`() {
-        val line = rig(cloud, fr, pointers = mapOf("en" to cloud, "fr" to fr)).unavailable(cloud, ask(english), "en")!!
+        val line = rig(cloud, fr, pointers = mapOf("en" to cloud, "fr" to fr)).unavailable(cloud, ask(russian), "en")!!
         assertEquals(listOf("fr", "ligne en ligne en français"), listOf(who(line.choice), line.ask.text))
-        assertNull(rig(cloud, pointers = mapOf("en" to cloud)).unavailable(cloud, ask(english), "en"))
+        assertNull(rig(cloud, pointers = mapOf("en" to cloud)).unavailable(cloud, ask(russian), "en"))
+    }
+
+    /**
+     * Review F1, decided by Max 2026-12-05: the language's cloud voice can't
+     * be reached and it has no offline fallback, but a voice on the phone
+     * reads the text's letters: that voice reads it, accent and all ("if
+     * they have the German offline voice it should just read"). The line
+     * plays only when no voice here reads the letters.
+     */
+    @Test
+    fun `335 B2 F1 - a voice on the phone that reads the letters reads the text, no line`() {
+        val cloudEs = alias("es-cloud", "cloud-api-v1:openai:gpt-4o-mini-tts:nova").withLanguage("es")
+        val spanish = ask("hola a todos, hoy hace muy buen tiempo y vamos al parque con los niños", language = "spa")
+        val offline = rig(en, cloudEs, pointers = mapOf("en" to en, "es" to cloudEs), offline = true)
+        assertEquals("en", offline.said(spanish))
+        assertNull(offline.choose(spanish).unreachable)
+        assertNull(offline.unavailable(cloudEs, spanish, "es"))
+        assertNull(rig(en, cloudEs, pointers = mapOf("en" to en, "es" to cloudEs)).unavailable(cloudEs, spanish, "es"))
+        // A routed English cloud alias offline, with only a French voice here: French reads the English.
+        assertNull(rig(fr, cloud, offline = true).choose(ask(english, app = cloud)).unreachable)
+        // Letters no voice here reads: the line.
+        assertEquals(cloudJa, rig(en, cloudJa, pointers = mapOf("en" to en, "ja" to cloudJa), offline = true).choose(ask(japanese, language = "jpn")).unreachable)
     }
 
     // -- Helpers -------------------------------------------------------------------

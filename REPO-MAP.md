@@ -3533,11 +3533,12 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
 - **The online-voice line** (#335 B2, Max 2026-12-05; `NoVoiceLine.Line.ONLINE_VOICE_UNAVAILABLE`,
   `screen_reader_online_voice_unavailable_line`, "%1$s requested a language
   whose online voice isn't available", German and Dutch in `Line.voiceOnly`).
-  When the text's alias is a cloud voice that can't be reached and nobody
-  reads for it (`hasFallback`: a voice of its language, rows a to c, or the
-  fallback the user picked, whatever its language, if it reads the letters,
-  review F2), a screen reader hears it instead of row e's other stand-ins
-  reading (or skipping) the text. Offline the resolver
+  When the text's alias is a cloud voice that can't be reached and no voice
+  on the phone reads the text's letters (`hasFallback`: its stand-in, rows a
+  to e, reads them; a voice of its language, the picked fallback whatever its
+  language, review F2, or any voice, accent and all, review F1 decided by Max
+  2026-12-05: "if they have the German offline voice it should just read"),
+  a screen reader hears it instead of the stand-in skipping the text. Offline the resolver
   marks the choice (`SpeakerChoice.unreachable` → `SynthParams.cloudUnreachable`,
   `speak()` checks it before the #327 line); online, `speakInstead` asks after
   the call failed with no audio, before looking for a stand-in, so with none
