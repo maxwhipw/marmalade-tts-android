@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavHostController
@@ -124,7 +125,9 @@ import app.marmalade.tts.ui.whatsnew.WhatsNewDialog
 //   Bottom-nav tabs use popUpTo(startDestinationId) + saveState/restoreState
 //   so tab switching never grows the back stack — matches marmalade-android.
 //   Detail screens are reached via navigate() and dismissed with
-//   popBackStack(); the nav bar hides on them (showBottomBar).
+//   popBackStack(); the nav bar hides on them (showBottomBar). Each pop is
+//   wrapped in dropUnlessResumed, so a double tap on a back arrow pops once
+//   instead of popping the tab under it too and leaving an empty screen.
 //
 //   Per-app voice routing used to be a Routes.AppMappings detail screen off
 //   Settings. It now lives on the Aliases tab, on the alias each route points
@@ -648,8 +651,8 @@ fun AppRoot(
                 ),
             ) {
                 VoicePickerScreen(
-                    onBack = { navController.popBackStack() },
-                    onVoiceSelected = { navController.popBackStack() },
+                    onBack = dropUnlessResumed { navController.popBackStack() },
+                    onVoiceSelected = dropUnlessResumed { navController.popBackStack() },
                 )
             }
             composable(Routes.Engines) {
@@ -663,7 +666,7 @@ fun AppRoot(
                 )
             }
             composable(Routes.Languages) {
-                LanguagesScreen(onDone = { navController.popBackStack() })
+                LanguagesScreen(onDone = dropUnlessResumed { navController.popBackStack() })
             }
             composable(Routes.Settings) {
                 SettingsScreen(
@@ -680,7 +683,7 @@ fun AppRoot(
             }
             composable(Routes.AdvancedSettings) {
                 AdvancedSettingsScreen(
-                    onBack = { navController.popBackStack() },
+                    onBack = dropUnlessResumed { navController.popBackStack() },
                     onNavigateToBenchmark = if (BuildConfig.DEBUG) {
                         { navController.navigate(Routes.Benchmark) }
                     } else {
@@ -735,7 +738,7 @@ fun AppRoot(
                     },
                 ),
             ) {
-                EffectEditorScreen(onBack = { navController.popBackStack() })
+                EffectEditorScreen(onBack = dropUnlessResumed { navController.popBackStack() })
             }
             composable(
                 route = Routes.ReaderPattern,
@@ -751,26 +754,26 @@ fun AppRoot(
                     },
                 ),
             ) {
-                ReaderScreen(onBack = { navController.popBackStack() })
+                ReaderScreen(onBack = dropUnlessResumed { navController.popBackStack() })
             }
             composable(Routes.Benchmark) {
-                BenchmarkScreen(onBack = { navController.popBackStack() })
+                BenchmarkScreen(onBack = dropUnlessResumed { navController.popBackStack() })
             }
             composable(Routes.Licenses) {
                 LicensesScreen(
-                    onBack = { navController.popBackStack() },
+                    onBack = dropUnlessResumed { navController.popBackStack() },
                     onViewComponentText = { key -> navController.navigate(Routes.licenseText(key)) },
                 )
             }
             composable(Routes.Privacy) {
-                PrivacyPolicyScreen(onBack = { navController.popBackStack() })
+                PrivacyPolicyScreen(onBack = dropUnlessResumed { navController.popBackStack() })
             }
             composable(
                 route = "${Routes.LicenseText}/{key}",
                 arguments = listOf(navArgument("key") { type = NavType.StringType }),
             ) { entry ->
                 val key = entry.arguments?.getString("key") ?: return@composable
-                LicenseTextScreen(componentKey = key, onBack = { navController.popBackStack() })
+                LicenseTextScreen(componentKey = key, onBack = dropUnlessResumed { navController.popBackStack() })
             }
             composable(
                 route = "${Routes.EngineDetail}/{name}",
@@ -779,7 +782,7 @@ fun AppRoot(
                 val name = entry.arguments?.getString("name") ?: return@composable
                 EngineDetailScreen(
                     engineName = name,
-                    onBack = { navController.popBackStack() },
+                    onBack = dropUnlessResumed { navController.popBackStack() },
                     onShowVoices = { navController.navigate(Routes.voicesFor(name)) },
                 )
             }
