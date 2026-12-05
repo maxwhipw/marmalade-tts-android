@@ -56,6 +56,11 @@ object AppUpgrade {
      * "older" would re-run the 2.0.0 intro and notice. It is written to a
      * temporary file and renamed into place, so a power cut can't leave a
      * truncated version ("1004") that reads as older.
+     *
+     * An upgrade's marker files are created first, and the version only once
+     * they are there (R4 Fa L1): a process killed in between, or a marker
+     * that couldn't be created, leaves the old version, so the next start
+     * sees the upgrade again instead of never.
      */
     fun recordStart(filesDir: File, currentVersion: Long, hadDatabase: Boolean): Boolean {
         val file = File(filesDir, VERSION_FILE)
@@ -65,18 +70,24 @@ object AppUpgrade {
             file.exists() -> false
             else -> hadDatabase
         }
-        if (previous != currentVersion) runCatching {
+        val marked = !upgraded || runCatching {
+            mark(filesDir, NOTICE_PENDING_FILE)
+            mark(filesDir, UPGRADED_FILE)
+            // No version file means 1.3.x or older too.
+            if ((previous ?: 0L) < FIRST_AFTER_1_3_X) mark(filesDir, INTRO_PENDING_FILE)
+        }.isSuccess
+        if (marked && previous != currentVersion) runCatching {
             val tmp = File(filesDir, "$VERSION_FILE.tmp")
             tmp.writeText(currentVersion.toString())
             check(tmp.renameTo(file)) { "couldn't replace $VERSION_FILE" }
         }
-        if (upgraded) runCatching {
-            File(filesDir, NOTICE_PENDING_FILE).createNewFile()
-            File(filesDir, UPGRADED_FILE).createNewFile()
-            // No version file means 1.3.x or older too.
-            if ((previous ?: 0L) < FIRST_AFTER_1_3_X) File(filesDir, INTRO_PENDING_FILE).createNewFile()
-        }
         return upgraded
+    }
+
+    /** Create the marker [name]; throws when it isn't there afterwards. */
+    private fun mark(filesDir: File, name: String) {
+        val marker = File(filesDir, name)
+        check(marker.createNewFile() || marker.exists()) { "couldn't create $name" }
     }
 
     /** Whether the upgrade intro is still due: an upgrade from 1.3.x or earlier whose setup hasn't reached "Update completed" (#268, #290). */
